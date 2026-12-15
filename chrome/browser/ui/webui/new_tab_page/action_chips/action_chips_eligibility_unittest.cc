@@ -12,6 +12,7 @@
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/webui/new_tab_page/composebox/variations/composebox_fieldtrial.h"
+#include "chrome/test/base/scoped_browser_locale.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/search/ntp_features.h"
@@ -158,6 +159,65 @@ TEST_F(ActionChipsEligibilityTest, StarterChipCountsTowardCreateImagesTools) {
         /*disabled_features=*/{ntp_features::kNtpScaledActionChips,
                                ntp_features::kNtpScaledActionChipsSmall});
     EXPECT_TRUE(AreActionChipsEligible(profile_.get()));
+  }
+}
+
+TEST_F(ActionChipsEligibilityTest,
+       ScaledActionChipsDefaultEnabledOnlyForEnUsAndEnGb) {
+  {
+    ScopedBrowserLocale locale("en-US");
+    EXPECT_TRUE(IsScaledActionChipsEnabled());
+    EXPECT_TRUE(IsScaledActionChipsSmallEnabled());
+    EXPECT_TRUE(AreActionChipsEligible(profile_.get()));
+  }
+
+  {
+    ScopedBrowserLocale locale("en-GB");
+    EXPECT_TRUE(IsScaledActionChipsEnabled());
+    EXPECT_TRUE(IsScaledActionChipsSmallEnabled());
+    EXPECT_TRUE(AreActionChipsEligible(profile_.get()));
+  }
+
+  for (const char* non_launched_locale : {"en", "en-CA", "fr", "de"}) {
+    ScopedBrowserLocale locale(non_launched_locale);
+    EXPECT_FALSE(IsScaledActionChipsEnabled()) << non_launched_locale;
+    EXPECT_FALSE(IsScaledActionChipsSmallEnabled()) << non_launched_locale;
+    EXPECT_FALSE(AreActionChipsEligible(profile_.get())) << non_launched_locale;
+  }
+}
+
+TEST_F(ActionChipsEligibilityTest,
+       ScaledActionChipsExplicitOverrideTakesPrecedenceOverLocale) {
+  // Explicit enable override works in non-en-US/en-GB locales.
+  {
+    ScopedBrowserLocale locale("fr");
+    base::test::ScopedFeatureList features;
+    features.InitAndEnableFeature(ntp_features::kNtpScaledActionChips);
+    EXPECT_TRUE(IsScaledActionChipsEnabled());
+    EXPECT_FALSE(IsScaledActionChipsSmallEnabled());
+    EXPECT_TRUE(AreActionChipsEligible(profile_.get()));
+  }
+
+  {
+    ScopedBrowserLocale locale("fr");
+    base::test::ScopedFeatureList features;
+    features.InitAndEnableFeature(ntp_features::kNtpScaledActionChipsSmall);
+    EXPECT_FALSE(IsScaledActionChipsEnabled());
+    EXPECT_TRUE(IsScaledActionChipsSmallEnabled());
+    EXPECT_TRUE(AreActionChipsEligible(profile_.get()));
+  }
+
+  // Explicit disable override works in en-US and en-GB locales.
+  for (const char* launched_locale : {"en-US", "en-GB"}) {
+    ScopedBrowserLocale locale(launched_locale);
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        /*enabled_features=*/{},
+        /*disabled_features=*/{ntp_features::kNtpScaledActionChips,
+                               ntp_features::kNtpScaledActionChipsSmall});
+    EXPECT_FALSE(IsScaledActionChipsEnabled()) << launched_locale;
+    EXPECT_FALSE(IsScaledActionChipsSmallEnabled()) << launched_locale;
+    EXPECT_FALSE(AreActionChipsEligible(profile_.get())) << launched_locale;
   }
 }
 

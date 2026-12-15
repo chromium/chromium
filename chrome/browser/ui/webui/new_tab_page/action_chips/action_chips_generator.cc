@@ -28,6 +28,7 @@
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips.mojom-forward.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips.mojom-shared.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips.mojom.h"
+#include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips_eligibility.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips_metrics.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/remote_suggestions_service_simple.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/tab_id_generator.h"
@@ -73,15 +74,14 @@ using ::tabs::TabInterface;
 const size_t kMaxActionChips = 3;
 
 size_t GetMaxNumChips() {
-  return static_cast<size_t>(
-      base::FeatureList::IsEnabled(ntp_features::kNtpScaledActionChipsSmall)
-          ? ntp_features::kNtpMaxSmallChips.Get()
-          : kMaxActionChips);
+  return static_cast<size_t>(action_chips::IsScaledActionChipsSmallEnabled()
+                                 ? ntp_features::kNtpMaxSmallChips.Get()
+                                 : kMaxActionChips);
 }
 
 bool IsScaledChipsEnabled() {
-  return base::FeatureList::IsEnabled(ntp_features::kNtpScaledActionChips) ||
-         base::FeatureList::IsEnabled(ntp_features::kNtpScaledActionChipsSmall);
+  return action_chips::IsScaledActionChipsEnabled() ||
+         action_chips::IsScaledActionChipsSmallEnabled();
 }
 
 // Creates a SuggestTemplateInfoPtr with the given icon and unstyled text. The
@@ -518,7 +518,8 @@ void ActionChipsGeneratorImpl::GenerateActionChips(
   loader_.reset();
 
   if (ntp_features::kNtpNextShowStaticTextParam.Get() ||
-      ntp_features::kNtpScaledActionChipsShowFallback.Get()) {
+      (action_chips::IsScaledActionChipsEnabled() &&
+       ntp_features::kNtpScaledActionChipsShowFallback.Get())) {
     std::move(callback).Run(CreateChipsForSteadyState(
         CreateTabInfo(*tab_id_generator_, tab), aim_eligibility_service_));
     return;

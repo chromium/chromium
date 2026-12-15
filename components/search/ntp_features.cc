@@ -197,9 +197,15 @@ BASE_FEATURE(kNtpOutlookCalendarModule,
 
 // If enabled, scaled merchandising action chips (e.g., dynamic tool
 // suggestions and resource pickers) will be shown on the NTP.
+// Default enablement is gated to `en-US` and `en-GB` locales; check via
+// `action_chips::IsScaledActionChipsEnabled()` instead of
+// `base::FeatureList::IsEnabled()`.
 BASE_FEATURE(kNtpScaledActionChips, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // If enabled, scaled merchandising action chips will be in a smaller format.
+// Default enablement is gated to `en-US` and `en-GB` locales; check via
+// `action_chips::IsScaledActionChipsSmallEnabled()` instead of
+// `base::FeatureList::IsEnabled()`.
 BASE_FEATURE(kNtpScaledActionChipsSmall, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // If enabled, small scaled merchandising action chips have no max width.
