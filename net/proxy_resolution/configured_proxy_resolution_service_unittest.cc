@@ -258,13 +258,13 @@ class ConfiguredProxyResolutionServiceTest : public ::testing::Test,
   void SetUp() override {
     testing::Test::SetUp();
     previous_policy_ =
-        ConfiguredProxyResolutionService::set_pac_script_poll_policy(
+        ConfiguredProxyResolutionService::SetPacScriptPollPolicyForTesting(
             &never_poll_policy_);
   }
 
   void TearDown() override {
     // Restore the original policy.
-    ConfiguredProxyResolutionService::set_pac_script_poll_policy(
+    ConfiguredProxyResolutionService::SetPacScriptPollPolicyForTesting(
         previous_policy_);
     testing::Test::TearDown();
   }
@@ -4111,7 +4111,8 @@ TEST_F(ConfiguredProxyResolutionServiceTest, PACScriptRefetchAfterFailure) {
   // Change the retry policy to wait a mere 1 ms before retrying, so the test
   // runs quickly.
   ImmediatePollPolicy poll_policy;
-  ConfiguredProxyResolutionService::set_pac_script_poll_policy(&poll_policy);
+  ConfiguredProxyResolutionService::SetPacScriptPollPolicyForTesting(
+      &poll_policy);
 
   auto config_service =
       std::make_unique<MockProxyConfigService>("http://foopy/proxy.pac");
@@ -4226,7 +4227,8 @@ TEST_F(ConfiguredProxyResolutionServiceTest,
   // Change the retry policy to wait a mere 1 ms before retrying, so the test
   // runs quickly.
   ImmediatePollPolicy poll_policy;
-  ConfiguredProxyResolutionService::set_pac_script_poll_policy(&poll_policy);
+  ConfiguredProxyResolutionService::SetPacScriptPollPolicyForTesting(
+      &poll_policy);
 
   auto config_service =
       std::make_unique<MockProxyConfigService>("http://foopy/proxy.pac");
@@ -4347,7 +4349,8 @@ TEST_F(ConfiguredProxyResolutionServiceTest,
   // Change the retry policy to wait a mere 1 ms before retrying, so the test
   // runs quickly.
   ImmediatePollPolicy poll_policy;
-  ConfiguredProxyResolutionService::set_pac_script_poll_policy(&poll_policy);
+  ConfiguredProxyResolutionService::SetPacScriptPollPolicyForTesting(
+      &poll_policy);
 
   auto config_service =
       std::make_unique<MockProxyConfigService>("http://foopy/proxy.pac");
@@ -4464,7 +4467,8 @@ TEST_F(ConfiguredProxyResolutionServiceTest, PACScriptRefetchAfterSuccess) {
   // Change the retry policy to wait a mere 1 ms before retrying, so the test
   // runs quickly.
   ImmediatePollPolicy poll_policy;
-  ConfiguredProxyResolutionService::set_pac_script_poll_policy(&poll_policy);
+  ConfiguredProxyResolutionService::SetPacScriptPollPolicyForTesting(
+      &poll_policy);
 
   auto config_service =
       std::make_unique<MockProxyConfigService>("http://foopy/proxy.pac");
@@ -4643,7 +4647,8 @@ TEST_F(ConfiguredProxyResolutionServiceTest, PACScriptPollingPolicy) {
 // polling occurs in response to user activity.
 TEST_F(ConfiguredProxyResolutionServiceTest, PACScriptRefetchAfterActivity) {
   ImmediateAfterActivityPollPolicy poll_policy;
-  ConfiguredProxyResolutionService::set_pac_script_poll_policy(&poll_policy);
+  ConfiguredProxyResolutionService::SetPacScriptPollPolicyForTesting(
+      &poll_policy);
 
   auto config_service =
       std::make_unique<MockProxyConfigService>("http://foopy/proxy.pac");
@@ -4757,7 +4762,8 @@ TEST_F(ConfiguredProxyResolutionServiceTest, PACScriptRefetchAfterActivity) {
 
 TEST_F(ConfiguredProxyResolutionServiceTest, IpAddressChangeResetsProxy) {
   NeverPollPolicy poll_policy;
-  ConfiguredProxyResolutionService::set_pac_script_poll_policy(&poll_policy);
+  ConfiguredProxyResolutionService::SetPacScriptPollPolicyForTesting(
+      &poll_policy);
 
   MockAsyncProxyResolver resolver;
   auto factory = std::make_unique<MockAsyncProxyResolverFactory>(
@@ -4829,7 +4835,8 @@ TEST_F(ConfiguredProxyResolutionServiceTest, IpAddressChangeResetsProxy) {
 
 TEST_F(ConfiguredProxyResolutionServiceTest, DnsChangeTriggersPoll) {
   ImmediateAfterActivityPollPolicy poll_policy;
-  ConfiguredProxyResolutionService::set_pac_script_poll_policy(&poll_policy);
+  ConfiguredProxyResolutionService::SetPacScriptPollPolicyForTesting(
+      &poll_policy);
 
   MockAsyncProxyResolver resolver;
   auto factory = std::make_unique<MockAsyncProxyResolverFactory>(
@@ -4909,7 +4916,8 @@ TEST_F(ConfiguredProxyResolutionServiceTest, DnsChangeTriggersPoll) {
 
 TEST_F(ConfiguredProxyResolutionServiceTest, DnsChangeNoopWithoutResolver) {
   ImmediateAfterActivityPollPolicy poll_policy;
-  ConfiguredProxyResolutionService::set_pac_script_poll_policy(&poll_policy);
+  ConfiguredProxyResolutionService::SetPacScriptPollPolicyForTesting(
+      &poll_policy);
 
   MockAsyncProxyResolver resolver;
   ConfiguredProxyResolutionService service(

@@ -8,8 +8,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <algorithm>
-#include <array>
 #include <memory>
 #include <optional>
 #include <set>
@@ -24,7 +22,6 @@
 #include "base/synchronization/waitable_event.h"
 #include "base/threading/thread_checker.h"
 #include "base/time/time.h"
-#include "base/timer/timer.h"
 #include "net/base/completion_once_callback.h"
 #include "net/base/load_states.h"
 #include "net/base/net_errors.h"
@@ -33,6 +30,7 @@
 #include "net/base/network_handle.h"
 #include "net/dns/host_resolver.h"
 #include "net/log/net_log_with_source.h"
+#include "net/proxy_resolution/pac_retry_throttler.h"
 #include "net/proxy_resolution/proxy_config_service.h"
 #include "net/proxy_resolution/proxy_config_with_annotation.h"
 #include "net/proxy_resolution/proxy_info.h"
@@ -52,7 +50,9 @@ namespace net {
 
 class ConfiguredProxyResolutionRequest;
 class DhcpPacFileFetcher;
+class InitProxyResolver;
 class NetLog;
+class PacFileDeciderPoller;
 class PacFileFetcher;
 class ProxyDelegate;
 class ProxyResolverFactory;
@@ -276,7 +276,7 @@ class NET_EXPORT ConfiguredProxyResolutionService
 
   // This method should only be used by unit tests. Returns the previously
   // active policy.
-  static const PacPollPolicy* set_pac_script_poll_policy(
+  static const PacPollPolicy* SetPacScriptPollPolicyForTesting(
       const PacPollPolicy* policy);
 
   // This method should only be used by unit tests. Creates an instance
@@ -302,8 +302,6 @@ class NET_EXPORT ConfiguredProxyResolutionService
                            UpdateConfigAfterFailedAutodetect);
   FRIEND_TEST_ALL_PREFIXES(ProxyResolutionServiceTest,
                            UpdateConfigFromPACToDirect);
-  class InitProxyResolver;
-  class PacFileDeciderPoller;
   class SystemProxyResolver;
 
   typedef std::set<raw_ptr<ConfiguredProxyResolutionRequest, DanglingUntriaged>>
@@ -578,74 +576,11 @@ class NET_EXPORT ConfiguredProxyResolutionService
 
   raw_ptr<ProxyDelegate> proxy_delegate_ = nullptr;
 
-  // --- PAC runtime failure backoff handling ---
-  // We throttle repeated PAC evaluations after runtime/parse errors to avoid
-  // repeatedly invoking the resolver (e.g., WinHTTP) and re-fetching the PAC
-  // script aggressively. This backoff is separate from the fetch poller
-  // (PacFileDeciderPoller), which already schedules retries for initial fetch
-  // failures.
-  class PacRetryThrottler {
-   public:
-    PacRetryThrottler() = default;
-
-    // Returns whether a retry is currently scheduled.
-    bool IsScheduled() const { return retry_schedule_timer_.IsRunning(); }
-
-    bool IsInBackoffWindow() const {
-      return !next_retry_time_.is_null() &&
-             base::TimeTicks::Now() < next_retry_time_;
-    }
-
-    bool HasFailedDuringCurrentLoad() const {
-      return has_failed_during_current_load_;
-    }
-
-    // Clears throttling and cancels any scheduled retry.
-    void ResetRetryState() {
-      retry_attempt_count_ = 0;
-      has_failed_during_current_load_ = false;
-      retry_schedule_timer_.Stop();
-      next_retry_time_ = base::TimeTicks();
-    }
-
-    // Records a runtime PAC failure and schedules a delayed reload if one
-    // isn't already scheduled for the current resolver load cycle.
-    void OnRuntimeFailure(
-        base::WeakPtr<ConfiguredProxyResolutionService> service);
-    // Timer fires: allow new failures to schedule another retry and request a
-    // config reload via the owning service.
-    void OnRetryScheduleTimerFired();
-
-   private:
-    // Backoff cadence matches documented fetch failure policy; see docs:
-    // https://chromium.googlesource.com/chromium/src/+/HEAD/net/docs/proxy.md
-    // 8s -> 32s -> 2m -> 4h (then stay at 4h).
-    base::TimeDelta CalculateRetryDelay() const {
-      static constexpr std::array<base::TimeDelta, 4> kRetryIntervals{
-          base::Seconds(8), base::Seconds(32), base::Minutes(2),
-          base::Hours(4)};
-      size_t idx = std::min(static_cast<size_t>(retry_attempt_count_),
-                            kRetryIntervals.size() - 1);
-      return kRetryIntervals[idx];
-    }
-
-    void IncrementRetryCount() { ++retry_attempt_count_; }
-
-    void MaybeScheduleScriptReloadWithDelay(
-        base::WeakPtr<ConfiguredProxyResolutionService> service);
-
-    int retry_attempt_count_ = 0;                  // Backoff steps applied.
-    bool has_failed_during_current_load_ = false;  // Prevent double-scheduling.
-    base::OneShotTimer retry_schedule_timer_;      // Schedules ForceReload.
-    base::TimeTicks next_retry_time_;
-  };
-
   // Schedule throttled reload after a PAC runtime/parse error.
   void HandlePacScriptLoadError();
   // Reset throttler after a successful PAC evaluation.
   void ResetPacRetryThrottler();
   bool ShouldResetPacRetryStateForNextReset();
-  void OnRetryScheduleTimerFired();
 
   PacRetryThrottler pac_retry_throttler_;
 
