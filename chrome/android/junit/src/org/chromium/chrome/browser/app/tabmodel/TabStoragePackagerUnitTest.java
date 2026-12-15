@@ -26,6 +26,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -50,7 +51,6 @@ import java.util.List;
 /** Unit tests for {@link TabStoragePackager}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabStoragePackagerUnitTest {
-    private static final int TAB_ID = 456;
     private static final String TITLE = "test_title";
     private static final String URL = "https://example.com";
     private static final long METADATA_PTR = 12345L;
@@ -58,7 +58,8 @@ public class TabStoragePackagerUnitTest {
     private static final int THEME_COLOR = 0xFF00FF;
     private static final long LAST_NAV_MILLIS = 2000L;
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Tab mTab;
     @Mock private Profile mProfile;
@@ -72,14 +73,6 @@ public class TabStoragePackagerUnitTest {
     public void setUp() {
         TabStoragePackagerJni.setInstanceForTesting(mTabStoragePackagerJni);
         WebContentsStateJni.setInstanceForTesting(mWebContentsStateJni);
-
-        doReturn(TAB_ID).when(mTab).getId();
-        doReturn(TIMESTAMP_MILLIS).when(mTab).getTimestampMillis();
-        doReturn(THEME_COLOR).when(mTab).getThemeColor();
-        doReturn(LAST_NAV_MILLIS).when(mTab).getLastNavigationCommittedTimestampMillis();
-        doReturn(false).when(mTab).getTabHasSensitiveContent();
-        doReturn(new UserDataHost()).when(mTab).getUserDataHost();
-        doReturn(mProfile).when(mTab).getProfile();
     }
 
     @After
@@ -109,6 +102,7 @@ public class TabStoragePackagerUnitTest {
 
     @Test
     public void testFetchTabStorageMetadata_noPendingLoadParams_passesFalseAndNullBuffer() {
+        setUpTabForMetadataFetch();
         doReturn(null).when(mTab).getPendingLoadParams();
 
         TabStoragePackager.fetchTabStorageMetadata(mTab, METADATA_PTR);
@@ -127,6 +121,8 @@ public class TabStoragePackagerUnitTest {
 
     @Test
     public void testFetchTabStorageMetadata_hasPendingLoadParams_singleNavigationState() {
+        setUpTabForMetadataFetch();
+        doReturn(mProfile).when(mTab).getProfile();
         LoadUrlParams params = new LoadUrlParams(URL);
         doReturn(params).when(mTab).getPendingLoadParams();
         doReturn(TITLE).when(mTab).getTitle();
@@ -154,6 +150,8 @@ public class TabStoragePackagerUnitTest {
 
     @Test
     public void testFetchTabStorageMetadata_hasPendingLoadParams_emptyBuffer_passesNull() {
+        setUpTabForMetadataFetch();
+        doReturn(mProfile).when(mTab).getProfile();
         LoadUrlParams params = new LoadUrlParams(URL);
         doReturn(params).when(mTab).getPendingLoadParams();
         doReturn(TITLE).when(mTab).getTitle();
@@ -183,6 +181,8 @@ public class TabStoragePackagerUnitTest {
     @Test
     public void
             testFetchTabStorageMetadata_liveWebContentsWithPendingLoad_appendsPendingNavigation() {
+        setUpTabForMetadataFetch();
+        doReturn(mProfile).when(mTab).getProfile();
         WebContents webContents = mock(WebContents.class);
         doReturn(webContents).when(mTab).getWebContents();
         LoadUrlParams params = new LoadUrlParams(URL);
@@ -296,6 +296,14 @@ public class TabStoragePackagerUnitTest {
 
         TabStoragePackager packager = new TabStoragePackager();
         assertEquals("3", packager.getWindowTag(otrProfile, collection));
+    }
+
+    private void setUpTabForMetadataFetch() {
+        doReturn(TIMESTAMP_MILLIS).when(mTab).getTimestampMillis();
+        doReturn(THEME_COLOR).when(mTab).getThemeColor();
+        doReturn(LAST_NAV_MILLIS).when(mTab).getLastNavigationCommittedTimestampMillis();
+        doReturn(false).when(mTab).getTabHasSensitiveContent();
+        doReturn(new UserDataHost()).when(mTab).getUserDataHost();
     }
 
     private JniRawPtr<TabStripCollection> createTestCollectionPtr(long fakePtr) {
