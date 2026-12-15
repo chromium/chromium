@@ -13,6 +13,7 @@
 
 #include "base/barrier_closure.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/gmock_callback_support.h"
@@ -451,6 +452,105 @@ TEST_F(WebUsbServiceImplFrameTest, GetPermissionWhenInactive) {
   service->GetPermission(blink::mojom::WebUsbRequestDeviceOptions::New(),
                          future.GetCallback());
   EXPECT_TRUE(future.Get().is_null());
+}
+
+// Verifies that an inactive document cannot get a device it has permission for.
+TEST_F(WebUsbServiceImplFrameTest, GetDeviceWhenInactive) {
+  const auto& service = GetService(kCreateForFrame);
+  auto device_info = ConnectDevice(CreateFakeDevice(), nullptr);
+
+  static_cast<RenderFrameHostImpl*>(contents()->GetPrimaryMainFrame())
+      ->SetLifecycleState(
+          RenderFrameHostLifecycleStateImpl::kRunningUnloadHandlers);
+  EXPECT_FALSE(contents()->GetPrimaryMainFrame()->IsActive());
+
+  EXPECT_CALL(delegate(), GetDevice).Times(0);
+
+  mojo::Remote<device::mojom::UsbDevice> device;
+  service->GetDevice(device_info->guid, device.BindNewPipeAndPassReceiver());
+  TestFuture<void> disconnect_future;
+  device.set_disconnect_handler(disconnect_future.GetCallback());
+  EXPECT_TRUE(disconnect_future.Wait());
+}
+
+// Verifies that an unopened device pipe is closed when the document becomes
+// inactive, preventing the device from being opened or counted as in use.
+TEST_F(WebUsbServiceImplFrameTest, OpenWhenInactive) {
+  const auto& service = GetService(kCreateForFrame);
+
+  device::MockUsbMojoDevice mock_device;
+  auto device_info = ConnectDevice(CreateFakeDevice(), &mock_device);
+
+  // Blink gets the device eagerly, so it is bound while the frame is active.
+  mojo::Remote<device::mojom::UsbDevice> device;
+  service->GetDevice(device_info->guid, device.BindNewPipeAndPassReceiver());
+  device.FlushForTesting();
+
+  EXPECT_CALL(delegate(), IncrementConnectionCount).Times(0);
+  EXPECT_CALL(mock_device, Open).Times(0);
+
+  TestFuture<void> disconnect_future;
+  device.set_disconnect_handler(disconnect_future.GetCallback());
+
+  static_cast<RenderFrameHostImpl*>(contents()->GetPrimaryMainFrame())
+      ->SetLifecycleState(
+          RenderFrameHostLifecycleStateImpl::kRunningUnloadHandlers);
+  EXPECT_FALSE(contents()->GetPrimaryMainFrame()->IsActive());
+
+  device->Open(base::DoNothing());
+  EXPECT_TRUE(disconnect_future.Wait());
+  CheckIsConnected(kCreateForFrame, false);
+}
+
+// Verifies that a device already opened while active remains connected when
+// the document transitions to pending deletion.
+TEST_F(WebUsbServiceImplFrameTest, OpenedDeviceKeptWhenInactive) {
+  const auto& service = GetService(kCreateForFrame);
+
+  device::MockUsbMojoDevice mock_device;
+  auto device_info = ConnectDevice(CreateFakeDevice(), &mock_device);
+
+  mojo::Remote<device::mojom::UsbDevice> device;
+  service->GetDevice(device_info->guid, device.BindNewPipeAndPassReceiver());
+
+  EXPECT_CALL(mock_device, Open)
+      .WillOnce(RunOnceCallback<0>(NewUsbOpenDeviceSuccess()));
+  TestFuture<device::mojom::UsbOpenDeviceResultPtr> open_future;
+  device->Open(open_future.GetCallback());
+  EXPECT_TRUE(open_future.Get()->is_success());
+  CheckIsConnected(kCreateForFrame, true);
+
+  static_cast<RenderFrameHostImpl*>(contents()->GetPrimaryMainFrame())
+      ->SetLifecycleState(
+          RenderFrameHostLifecycleStateImpl::kRunningUnloadHandlers);
+  EXPECT_FALSE(contents()->GetPrimaryMainFrame()->IsActive());
+
+  device.FlushForTesting();
+  EXPECT_TRUE(device.is_connected());
+  CheckIsConnected(kCreateForFrame, true);
+
+  EXPECT_CALL(mock_device, Close).WillOnce(RunOnceCallback<0>());
+  TestFuture<void> close_future;
+  device->Close(close_future.GetCallback());
+  EXPECT_TRUE(close_future.Wait());
+  CheckIsConnected(kCreateForFrame, false);
+}
+
+// Verifies that an inactive document cannot revoke the origin's permission.
+TEST_F(WebUsbServiceImplFrameTest, ForgetDeviceWhenInactive) {
+  const auto& service = GetService(kCreateForFrame);
+  auto device_info = ConnectDevice(CreateFakeDevice(), nullptr);
+
+  static_cast<RenderFrameHostImpl*>(contents()->GetPrimaryMainFrame())
+      ->SetLifecycleState(
+          RenderFrameHostLifecycleStateImpl::kRunningUnloadHandlers);
+  EXPECT_FALSE(contents()->GetPrimaryMainFrame()->IsActive());
+
+  EXPECT_CALL(delegate(), RevokeDevicePermissionWebInitiated).Times(0);
+
+  TestFuture<void> future;
+  service->ForgetDevice(device_info->guid, future.GetCallback());
+  EXPECT_TRUE(future.Wait());
 }
 
 TEST_F(WebUsbServiceImplFrameTest, OpenAndNavigateCrossOrigin) {

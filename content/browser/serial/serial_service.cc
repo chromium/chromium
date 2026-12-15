@@ -131,7 +131,8 @@ void SerialService::OpenPort(
     mojo::PendingRemote<device::mojom::SerialPortClient> client,
     OpenPortCallback callback) {
   SerialDelegate* delegate = GetContentClient()->browser()->GetSerialDelegate();
-  if (!delegate) {
+  // Inactive documents (e.g. pending deletion) must not open ports.
+  if (!delegate || !render_frame_host().IsActive()) {
     std::move(callback).Run(mojo::NullRemote());
     return;
   }
@@ -154,14 +155,28 @@ void SerialService::OpenPort(
   watcher_ids_.insert({token, receiver_id});
 
   delegate->GetPortManager(&render_frame_host())
-      ->OpenPort(token, /*use_alternate_path=*/false, std::move(options),
-                 std::move(client), std::move(watcher), std::move(callback));
+      ->OpenPort(
+          token, /*use_alternate_path=*/false, std::move(options),
+          std::move(client), std::move(watcher),
+          base::BindOnce(&SerialService::FinishOpenPort,
+                         weak_factory_.GetWeakPtr(), std::move(callback)));
+}
+
+void SerialService::FinishOpenPort(
+    OpenPortCallback callback,
+    mojo::PendingRemote<device::mojom::SerialPort> port) {
+  if (!port || !render_frame_host().IsActive()) {
+    std::move(callback).Run(mojo::NullRemote());
+    return;
+  }
+
+  std::move(callback).Run(std::move(port));
 }
 
 void SerialService::ForgetPort(const base::UnguessableToken& token,
                                ForgetPortCallback callback) {
   SerialDelegate* delegate = GetContentClient()->browser()->GetSerialDelegate();
-  if (delegate) {
+  if (delegate && render_frame_host().IsActive()) {
     delegate->RevokePortPermissionWebInitiated(&render_frame_host(), token);
   }
   std::move(callback).Run();

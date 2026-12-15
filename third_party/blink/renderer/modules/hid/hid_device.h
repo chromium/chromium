@@ -111,7 +111,7 @@ class MODULES_EXPORT HIDDevice
 
   void FinishOpen(ScriptPromiseResolver<IDLUndefined>*,
                   mojo::PendingRemote<device::mojom::blink::HidConnection>);
-  void FinishForget(ScriptPromiseResolver<IDLUndefined>*);
+  void FinishForget(ScriptPromiseResolver<IDLUndefined>*, bool success);
   void FinishSendReport(ScriptPromiseResolver<IDLUndefined>*, bool success);
   void FinishSendFeatureReport(ScriptPromiseResolver<IDLUndefined>*,
                                bool success);

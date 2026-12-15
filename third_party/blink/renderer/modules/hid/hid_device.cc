@@ -27,6 +27,7 @@ const char kDeviceStateChangeInProgress[] =
 const char kDeviceIsForgotten[] = "The device is forgotten.";
 const char kOpenRequired[] = "The device must be opened first.";
 const char kOpenFailed[] = "Failed to open the device.";
+const char kForgetFailed[] = "Failed to forget the device.";
 const char kSendReportFailed[] = "Failed to write the report.";
 const char kSendFeatureReportFailed[] = "Failed to write the feature report.";
 const char kReceiveFeatureReportFailed[] =
@@ -509,8 +510,15 @@ void HIDDevice::FinishOpen(
   }
 }
 
-void HIDDevice::FinishForget(ScriptPromiseResolver<IDLUndefined>* resolver) {
+void HIDDevice::FinishForget(ScriptPromiseResolver<IDLUndefined>* resolver,
+                             bool success) {
   device_state_change_in_progress_ = false;
+  if (!success) {
+    resolver->RejectWithDOMException(DOMExceptionCode::kInvalidStateError,
+                                     kForgetFailed);
+    return;
+  }
+
   device_is_forgotten_ = true;
   connection_.reset();
   receiver_.reset();

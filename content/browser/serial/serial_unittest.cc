@@ -239,6 +239,86 @@ TEST_F(SerialTest, RequestPortWhenInactive) {
   EXPECT_TRUE(future.Get().is_null());
 }
 
+// Verifies that an inactive document cannot open a port it has permission for.
+TEST_F(SerialTest, OpenPortWhenInactive) {
+  NavigateAndCommit(GURL(kTestUrl));
+
+  mojo::Remote<blink::mojom::SerialService> service;
+  contents()->GetPrimaryMainFrame()->BindSerialService(
+      service.BindNewPipeAndPassReceiver());
+
+  auto token = base::UnguessableToken::Create();
+  auto port_info = device::mojom::SerialPortInfo::New();
+  port_info->token = token;
+  port_manager()->AddPort(port_info->Clone());
+  ON_CALL(delegate(), GetPortInfo).WillByDefault(Return(port_info.get()));
+  ON_CALL(delegate(), HasPortPermission).WillByDefault(Return(true));
+
+  static_cast<RenderFrameHostImpl*>(contents()->GetPrimaryMainFrame())
+      ->SetLifecycleState(
+          RenderFrameHostLifecycleStateImpl::kRunningUnloadHandlers);
+  EXPECT_FALSE(contents()->GetPrimaryMainFrame()->IsActive());
+
+  TestFuture<mojo::PendingRemote<device::mojom::SerialPort>> future;
+  service->OpenPort(token, device::mojom::SerialConnectionOptions::New(),
+                    device::FakeSerialPortClient::Create(),
+                    future.GetCallback());
+  EXPECT_FALSE(future.Take().is_valid());
+  EXPECT_FALSE(
+      contents()->IsCapabilityActive(WebContentsCapabilityType::kSerial));
+}
+
+// Verifies that if a document becomes inactive while OpenPort() is in flight,
+// FinishOpenPort() drops the port and clears the active frame indicator.
+TEST_F(SerialTest, OpenPortBecomesInactiveBeforeCompletion) {
+  NavigateAndCommit(GURL(kTestUrl));
+
+  mojo::Remote<blink::mojom::SerialService> service;
+  contents()->GetPrimaryMainFrame()->BindSerialService(
+      service.BindNewPipeAndPassReceiver());
+
+  auto token = base::UnguessableToken::Create();
+  auto port_info = device::mojom::SerialPortInfo::New();
+  port_info->token = token;
+  port_manager()->AddPort(port_info->Clone());
+  ON_CALL(delegate(), GetPortInfo).WillByDefault(Return(port_info.get()));
+  ON_CALL(delegate(), HasPortPermission).WillByDefault(Return(true));
+  EXPECT_CALL(delegate(), GetPortManager).WillOnce([&](RenderFrameHost* rfh) {
+    static_cast<RenderFrameHostImpl*>(rfh)->SetLifecycleState(
+        RenderFrameHostLifecycleStateImpl::kRunningUnloadHandlers);
+    return port_manager();
+  });
+
+  TestFuture<mojo::PendingRemote<device::mojom::SerialPort>> future;
+  service->OpenPort(token, device::mojom::SerialConnectionOptions::New(),
+                    device::FakeSerialPortClient::Create(),
+                    future.GetCallback());
+  EXPECT_FALSE(future.Take().is_valid());
+  task_environment()->RunUntilIdle();
+  EXPECT_FALSE(
+      contents()->IsCapabilityActive(WebContentsCapabilityType::kSerial));
+}
+
+// Verifies that an inactive document cannot revoke the origin's permission.
+TEST_F(SerialTest, ForgetPortWhenInactive) {
+  NavigateAndCommit(GURL(kTestUrl));
+
+  mojo::Remote<blink::mojom::SerialService> service;
+  contents()->GetPrimaryMainFrame()->BindSerialService(
+      service.BindNewPipeAndPassReceiver());
+
+  static_cast<RenderFrameHostImpl*>(contents()->GetPrimaryMainFrame())
+      ->SetLifecycleState(
+          RenderFrameHostLifecycleStateImpl::kRunningUnloadHandlers);
+  EXPECT_FALSE(contents()->GetPrimaryMainFrame()->IsActive());
+
+  EXPECT_CALL(delegate(), RevokePortPermissionWebInitiated).Times(0);
+
+  TestFuture<void> future;
+  service->ForgetPort(base::UnguessableToken::Create(), future.GetCallback());
+  EXPECT_TRUE(future.Wait());
+}
+
 TEST_F(SerialTest, OpenAndClosePort) {
   NavigateAndCommit(GURL(kTestUrl));
 

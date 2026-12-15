@@ -70,6 +70,8 @@ class SerialService : public blink::mojom::SerialService,
                       std::vector<device::mojom::SerialPortInfoPtr> ports);
   void FinishRequestPort(RequestPortCallback callback,
                          device::mojom::SerialPortInfoPtr port);
+  void FinishOpenPort(OpenPortCallback callback,
+                      mojo::PendingRemote<device::mojom::SerialPort> port);
   void OnWatcherConnectionError();
   void DecrementActiveFrameCount();
 

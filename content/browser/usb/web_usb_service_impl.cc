@@ -115,10 +115,20 @@ class WebUsbServiceImpl::UsbDeviceClient
   }
 
   const std::string& device_guid() const { return device_guid_; }
+  bool opened() const { return opened_; }
 
   // device::mojom::UsbDeviceClient implementation:
   void OnDeviceOpened() override {
     CHECK(!opened_, base::NotFatalUntil::M158);
+    // The renderer opens the device directly with the device service, so this
+    // is the earliest point an open from an inactive document (e.g. pending
+    // deletion) can be refused. Removing this client closes the device.
+    // Deletes `this`.
+    if (service_->render_frame_host_ &&
+        !service_->render_frame_host_->IsActive()) {
+      service_->RemoveDeviceClient(this);
+      return;
+    }
     opened_ = true;
     service_->IncrementConnectionCount();
   }
@@ -140,7 +150,10 @@ WebUsbServiceImpl::WebUsbServiceImpl(
     RenderFrameHostImpl* render_frame_host,
     base::WeakPtr<ServiceWorkerVersion> service_worker_version,
     const url::Origin& origin)
-    : render_frame_host_(render_frame_host),
+    : WebContentsObserver(render_frame_host ? WebContents::FromRenderFrameHost(
+                                                  render_frame_host)
+                                            : nullptr),
+      render_frame_host_(render_frame_host),
       service_worker_version_(std::move(service_worker_version)),
       origin_(origin) {
   auto* delegate = GetContentClient()->browser()->GetUsbDelegate();
@@ -310,7 +323,8 @@ void WebUsbServiceImpl::GetDevice(
     const std::string& guid,
     mojo::PendingReceiver<device::mojom::UsbDevice> device_receiver) {
   auto* delegate = GetContentClient()->browser()->GetUsbDelegate();
-  if (!delegate) {
+  // Inactive documents (e.g. pending deletion) must not open devices.
+  if (!delegate || (render_frame_host_ && !render_frame_host_->IsActive())) {
     return;
   }
 
@@ -381,7 +395,7 @@ void WebUsbServiceImpl::GetPermission(
 void WebUsbServiceImpl::ForgetDevice(const std::string& guid,
                                      ForgetDeviceCallback callback) {
   auto* delegate = GetContentClient()->browser()->GetUsbDelegate();
-  if (delegate) {
+  if (delegate && (!render_frame_host_ || render_frame_host_->IsActive())) {
     auto* browser_context = GetBrowserContext();
     auto* device_info = delegate->GetDeviceInfo(browser_context, guid);
     if (device_info &&
@@ -467,6 +481,21 @@ void WebUsbServiceImpl::OnDeviceRemoved(
 void WebUsbServiceImpl::OnDeviceManagerConnectionError() {
   // Close the connection with blink.
   clients_.Clear();
+}
+
+void WebUsbServiceImpl::RenderFrameHostStateChanged(
+    RenderFrameHost* render_frame_host,
+    RenderFrameHost::LifecycleState old_state,
+    RenderFrameHost::LifecycleState new_state) {
+  if (render_frame_host != render_frame_host_ ||
+      new_state != RenderFrameHost::LifecycleState::kPendingDeletion) {
+    return;
+  }
+
+  // Drop eagerly bound, unopened device pipes before unload handlers run so
+  // the inactive document cannot open devices or trigger OS permission prompts.
+  std::erase_if(device_clients_,
+                [](const auto& client) { return !client->opened(); });
 }
 
 // device::mojom::UsbDeviceClient implementation:

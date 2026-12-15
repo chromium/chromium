@@ -502,7 +502,9 @@ void HidService::Connect(
     ConnectCallback callback) {
   auto* browser_context = GetBrowserContext();
 
-  if (!browser_context) {
+  // Inactive documents (e.g. pending deletion) must not open devices.
+  if (!browser_context ||
+      (render_frame_host_ && !render_frame_host_->IsActive())) {
     std::move(callback).Run(mojo::NullRemote());
     return;
   }
@@ -544,12 +546,15 @@ void HidService::Connect(
 void HidService::Forget(device::mojom::HidDeviceInfoPtr device_info,
                         ForgetCallback callback) {
   auto* browser_context = GetBrowserContext();
-
-  if (browser_context) {
-    GetContentClient()->browser()->GetHidDelegate()->RevokeDevicePermission(
-        browser_context, render_frame_host_, origin_, *device_info);
+  if (!browser_context ||
+      (render_frame_host_ && !render_frame_host_->IsActive())) {
+    std::move(callback).Run(false);
+    return;
   }
-  std::move(callback).Run();
+
+  GetContentClient()->browser()->GetHidDelegate()->RevokeDevicePermission(
+      browser_context, render_frame_host_, origin_, *device_info);
+  std::move(callback).Run(true);
 }
 
 void HidService::OnWatcherRemoved(bool cleanup_watcher_ids,
@@ -778,7 +783,7 @@ void HidService::FinishRequestDevice(
 void HidService::FinishConnect(
     ConnectCallback callback,
     mojo::PendingRemote<device::mojom::HidConnection> connection) {
-  if (!connection) {
+  if (!connection || (render_frame_host_ && !render_frame_host_->IsActive())) {
     std::move(callback).Run(mojo::NullRemote());
     return;
   }

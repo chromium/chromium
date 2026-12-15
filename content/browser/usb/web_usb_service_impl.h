@@ -16,6 +16,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/usb_chooser.h"
 #include "content/public/browser/usb_delegate.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote_set.h"
@@ -33,7 +34,8 @@ class RenderFrameHostImpl;
 // permission model as well as permission granted by the user through a device
 // chooser UI.
 class CONTENT_EXPORT WebUsbServiceImpl : public blink::mojom::WebUsbService,
-                                         public UsbDelegate::Observer {
+                                         public UsbDelegate::Observer,
+                                         public WebContentsObserver {
  public:
   WebUsbServiceImpl(RenderFrameHostImpl* render_frame_host,
                     base::WeakPtr<ServiceWorkerVersion> service_worker_version,
@@ -72,6 +74,12 @@ class CONTENT_EXPORT WebUsbServiceImpl : public blink::mojom::WebUsbService,
       const device::mojom::UsbDeviceInfo& device_info) override;
   void OnDeviceManagerConnectionError() override;
   void OnPermissionRevoked(const url::Origin& origin) override;
+
+  // WebContentsObserver implementation:
+  void RenderFrameHostStateChanged(
+      RenderFrameHost* render_frame_host,
+      RenderFrameHost::LifecycleState old_state,
+      RenderFrameHost::LifecycleState new_state) override;
 
   const mojo::AssociatedRemoteSet<device::mojom::UsbDeviceManagerClient>&
   clients() const {

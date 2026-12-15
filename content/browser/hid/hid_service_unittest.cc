@@ -588,6 +588,94 @@ TEST_P(HidServiceTest, RequestDeviceWhenInactive) {
   EXPECT_EQ(0u, future.Get().size());
 }
 
+// Verifies that an inactive document cannot open a connection to a device it
+// already has permission for.
+TEST_P(HidServiceTest, ConnectWhenInactive) {
+  if (GetParam() != kCreateUsingRenderFrameHost) {
+    return;
+  }
+  const auto& service = GetService(GetParam());
+
+  auto device_info = CreateDeviceWithOneReport();
+  ConnectDevice(*device_info);
+
+  auto* rfh =
+      static_cast<TestWebContents*>(web_contents_)->GetPrimaryMainFrame();
+  static_cast<RenderFrameHostImpl*>(rfh)->SetLifecycleState(
+      RenderFrameHostLifecycleStateImpl::kRunningUnloadHandlers);
+  EXPECT_FALSE(rfh->IsActive());
+
+  ON_CALL(hid_delegate(), GetDeviceInfo)
+      .WillByDefault(Return(device_info.get()));
+  ON_CALL(hid_delegate(), HasDevicePermission).WillByDefault(Return(true));
+  EXPECT_CALL(hid_delegate(), IncrementConnectionCount).Times(0);
+
+  mojo::PendingRemote<device::mojom::HidConnectionClient> hid_connection_client;
+  connection_client()->Bind(
+      hid_connection_client.InitWithNewPipeAndPassReceiver());
+  TestFuture<mojo::PendingRemote<device::mojom::HidConnection>> future;
+  service->Connect(kTestGuid, std::move(hid_connection_client),
+                   future.GetCallback());
+  EXPECT_FALSE(future.Take());
+  CheckHidServiceConnectedState(GetParam(), false);
+}
+
+// Verifies that if a document becomes inactive while Connect() is in flight,
+// FinishConnect() drops the connection and decrements the active frame count.
+TEST_P(HidServiceTest, ConnectBecomesInactiveBeforeCompletion) {
+  if (GetParam() != kCreateUsingRenderFrameHost) {
+    return;
+  }
+  const auto& service = GetService(GetParam());
+
+  auto device_info = CreateDeviceWithOneReport();
+  ConnectDevice(*device_info);
+
+  auto* rfh = static_cast<RenderFrameHostImpl*>(
+      static_cast<TestWebContents*>(web_contents_)->GetPrimaryMainFrame());
+  ON_CALL(hid_delegate(), GetDeviceInfo)
+      .WillByDefault(Return(device_info.get()));
+  ON_CALL(hid_delegate(), HasDevicePermission).WillByDefault(Return(true));
+  EXPECT_CALL(hid_delegate(), IncrementConnectionCount).WillOnce([&]() {
+    rfh->SetLifecycleState(
+        RenderFrameHostLifecycleStateImpl::kRunningUnloadHandlers);
+  });
+  TestFuture<void> decrement_future;
+  EXPECT_CALL(hid_delegate(), DecrementConnectionCount).WillOnce([&]() {
+    decrement_future.SetValue();
+  });
+
+  mojo::PendingRemote<device::mojom::HidConnectionClient> hid_connection_client;
+  connection_client()->Bind(
+      hid_connection_client.InitWithNewPipeAndPassReceiver());
+  TestFuture<mojo::PendingRemote<device::mojom::HidConnection>> future;
+  service->Connect(kTestGuid, std::move(hid_connection_client),
+                   future.GetCallback());
+  EXPECT_FALSE(future.Take());
+  EXPECT_TRUE(decrement_future.Wait());
+  CheckHidServiceConnectedState(GetParam(), false);
+}
+
+// Verifies that an inactive document cannot revoke the origin's permission.
+TEST_P(HidServiceTest, ForgetWhenInactive) {
+  if (GetParam() != kCreateUsingRenderFrameHost) {
+    return;
+  }
+  const auto& service = GetService(GetParam());
+
+  auto* rfh =
+      static_cast<TestWebContents*>(web_contents_)->GetPrimaryMainFrame();
+  static_cast<RenderFrameHostImpl*>(rfh)->SetLifecycleState(
+      RenderFrameHostLifecycleStateImpl::kRunningUnloadHandlers);
+  EXPECT_FALSE(rfh->IsActive());
+
+  EXPECT_CALL(hid_delegate(), RevokeDevicePermission).Times(0);
+
+  TestFuture<bool> future;
+  service->Forget(CreateDeviceWithOneReport(), future.GetCallback());
+  EXPECT_FALSE(future.Get());
+}
+
 TEST_P(HidServiceTest, OpenAndCloseHidConnection) {
   auto service_creation_type = GetParam();
   const auto& service = GetService(service_creation_type);
@@ -1076,7 +1164,7 @@ TEST_P(HidServiceTest, Forget) {
         hid_delegate().OnPermissionRevoked(origin);
       });
   base::MockCallback<blink::mojom::HidService::ForgetCallback> forget_callback;
-  EXPECT_CALL(forget_callback, Run);
+  EXPECT_CALL(forget_callback, Run(true));
   EXPECT_CALL(hid_delegate(),
               DecrementConnectionCount(GetBrowserContext(service_creation_type),
                                        url::Origin::Create(GURL(kTestUrl))));
@@ -1904,9 +1992,9 @@ TEST_F(HidServiceServiceWorkerBrowserContextDestroyedTest, Forget) {
 
   DestroyBrowserContext();
   EXPECT_CALL(hid_delegate(), RevokeDevicePermission).Times(0);
-  base::RunLoop run_loop;
-  service_->Forget(std::move(device_info), run_loop.QuitClosure());
-  run_loop.Run();
+  TestFuture<bool> future;
+  service_->Forget(std::move(device_info), future.GetCallback());
+  EXPECT_FALSE(future.Get());
 }
 
 TEST_F(HidServiceServiceWorkerBrowserContextDestroyedTest, RejectOpaqueOrigin) {
