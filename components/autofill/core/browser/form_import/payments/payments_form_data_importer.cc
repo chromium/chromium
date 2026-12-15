@@ -402,20 +402,11 @@ PaymentsFormDataImporter::ProcessExtractedCreditCard(
                : CreditCardImportOutcome::kNoPrompt;
   }
 
-  auto* virtual_card_enrollment_manager =
-      client_->GetPaymentsAutofillClient()->GetVirtualCardEnrollmentManager();
-  auto& context = fetched_payments_data_context();
-  if (virtual_card_enrollment_manager &&
-      virtual_card_enrollment_manager->ShouldOfferVirtualCardEnrollment(
-          *extracted_credit_card, context.fetched_card_instrument_id,
-          context.card_was_fetched_from_cache,
-          VirtualCardEnrollmentSource::kDownstream)) {
-    if (is_wallet_reminder_notice_eligible) {
-      autofill_metrics::LogWalletReminderNoticeShowResult(
-          autofill_metrics::WalletReminderNoticeShowResult::
-              kNotShownDueToVcnEnrollment,
-          WalletReminderNoticeManager::FlowType::kChromeDownstream);
-    }
+  const bool should_offer_virtual_card_enrollment =
+      ShouldOfferVirtualCardEnrollment(*extracted_credit_card);
+  if (should_offer_virtual_card_enrollment &&
+      !base::FeatureList::IsEnabled(
+          features::kAutofillEnablePrioritizeCvcSaveOverVcn)) {
     if (const CreditCard* existing_server_card =
             GetServerCardForCardholderNameUpdate(
                 *extracted_credit_card, is_credit_card_upstream_enabled)) {
@@ -428,11 +419,8 @@ PaymentsFormDataImporter::ProcessExtractedCreditCard(
               .value_or(autofill_metrics::CardholderNameUpdateFlowEligibility::
                             kSuppressedByVcnEnrollment));
     }
-    virtual_card_enrollment_manager->InitVirtualCardEnroll(
-        *extracted_credit_card, VirtualCardEnrollmentSource::kDownstream,
-        base::BindOnce(
-            &VirtualCardEnrollmentManager::ShowVirtualCardEnrollBubble,
-            base::Unretained(virtual_card_enrollment_manager)));
+    OfferVirtualCardEnrollment(*extracted_credit_card,
+                               is_wallet_reminder_notice_eligible);
     return CreditCardImportOutcome::kPromptPotentiallyShown;
   }
 
@@ -460,6 +448,12 @@ PaymentsFormDataImporter::ProcessExtractedCreditCard(
               kNotShownDueToCardOrCvcSave,
           WalletReminderNoticeManager::FlowType::kChromeDownstream);
     }
+    return CreditCardImportOutcome::kPromptPotentiallyShown;
+  }
+
+  if (should_offer_virtual_card_enrollment) {
+    OfferVirtualCardEnrollment(*extracted_credit_card,
+                               is_wallet_reminder_notice_eligible);
     return CreditCardImportOutcome::kPromptPotentiallyShown;
   }
 
@@ -542,6 +536,36 @@ bool PaymentsFormDataImporter::
     return true;
   }
   return false;
+}
+
+bool PaymentsFormDataImporter::ShouldOfferVirtualCardEnrollment(
+    const CreditCard& extracted_credit_card) const {
+  VirtualCardEnrollmentManager* virtual_card_enrollment_manager =
+      client_->GetPaymentsAutofillClient()->GetVirtualCardEnrollmentManager();
+  const auto& context = fetched_payments_data_context_;
+  return virtual_card_enrollment_manager &&
+         virtual_card_enrollment_manager->ShouldOfferVirtualCardEnrollment(
+             extracted_credit_card, context.fetched_card_instrument_id,
+             context.card_was_fetched_from_cache,
+             VirtualCardEnrollmentSource::kDownstream);
+}
+
+void PaymentsFormDataImporter::OfferVirtualCardEnrollment(
+    const CreditCard& extracted_credit_card,
+    bool is_wallet_reminder_notice_eligible) {
+  VirtualCardEnrollmentManager* virtual_card_enrollment_manager =
+      client_->GetPaymentsAutofillClient()->GetVirtualCardEnrollmentManager();
+  CHECK(virtual_card_enrollment_manager);
+  if (is_wallet_reminder_notice_eligible) {
+    autofill_metrics::LogWalletReminderNoticeShowResult(
+        autofill_metrics::WalletReminderNoticeShowResult::
+            kNotShownDueToVcnEnrollment,
+        WalletReminderNoticeManager::FlowType::kChromeDownstream);
+  }
+  virtual_card_enrollment_manager->InitVirtualCardEnroll(
+      extracted_credit_card, VirtualCardEnrollmentSource::kDownstream,
+      base::BindOnce(&VirtualCardEnrollmentManager::ShowVirtualCardEnrollBubble,
+                     base::Unretained(virtual_card_enrollment_manager)));
 }
 
 Iban PaymentsFormDataImporter::ExtractIbanFromForm(const FormStructure& form) {

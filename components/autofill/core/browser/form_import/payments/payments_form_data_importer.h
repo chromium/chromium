@@ -200,6 +200,20 @@ class PaymentsFormDataImporter {
   // false.
   bool ProceedWithCardMandatoryReauthOptInIfApplicable();
 
+  // Returns whether downstream virtual card enrollment should be offered for
+  // `extracted_credit_card`.
+  bool ShouldOfferVirtualCardEnrollment(
+      const CreditCard& extracted_credit_card) const;
+
+  // Starts the downstream virtual card enrollment flow for
+  // `extracted_credit_card`. Must only be called if
+  // `ShouldOfferVirtualCardEnrollment()` returned true.
+  // `is_wallet_reminder_notice_eligible` indicates whether the Wallet reminder
+  // notice would otherwise have been eligible, in which case its suppression by
+  // virtual card enrollment is logged.
+  void OfferVirtualCardEnrollment(const CreditCard& extracted_credit_card,
+                                  bool is_wallet_reminder_notice_eligible);
+
   // Helper function which extracts the IBAN from the form structure.
   Iban ExtractIbanFromForm(const FormStructure& form);
 

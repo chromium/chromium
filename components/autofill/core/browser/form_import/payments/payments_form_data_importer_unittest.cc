@@ -2305,6 +2305,123 @@ TEST_F(
       1);
 }
 
+// Test that when `kAutofillEnablePrioritizeCvcSaveOverVcn` is disabled, virtual
+// card enrollment is offered before card or CVC save is attempted.
+TEST_F(PaymentsFormDataImporterTest,
+       ProcessExtractedCreditCard_VcnOfferedBeforeSave_FlagOff) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAutofillEnablePrioritizeCvcSaveOverVcn);
+
+  CreditCard card = test::GetMaskedServerCard();
+  card.SetNetworkForMaskedCard(kAmericanExpressCard);
+  card.set_instrument_id(1111);
+  card.set_virtual_card_enrollment_state(
+      CreditCard::VirtualCardEnrollmentState::kUnenrolledAndEligible);
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructDefaultCreditCardFormStructure();
+  test_api(payments_form_data_importer())
+      .set_credit_card_import_type(
+          PaymentsFormDataImporter::CreditCardImportType::kServerCard);
+  payments_form_data_importer()
+      .fetched_payments_data_context()
+      .fetched_card_instrument_id = 1111;
+
+  EXPECT_CALL(credit_card_save_manager(), ProceedWithSavingIfApplicable)
+      .Times(0);
+  EXPECT_CALL(virtual_card_enrollment_manager(),
+              InitVirtualCardEnroll(_, VirtualCardEnrollmentSource::kDownstream,
+                                    _, _, _, _));
+
+  EXPECT_EQ(test_api(payments_form_data_importer())
+                .ProcessExtractedCreditCard(
+                    *form_structure, card,
+                    /*is_credit_card_upstream_enabled=*/true, ukm_source_id()),
+            PaymentsFormDataImporter::CreditCardImportOutcome::
+                kPromptPotentiallyShown);
+}
+
+// Test that when `kAutofillEnablePrioritizeCvcSaveOverVcn` is enabled and card
+// or CVC save is offered, virtual card enrollment is not offered.
+TEST_F(PaymentsFormDataImporterTest,
+       ProcessExtractedCreditCard_SaveOffered_VcnNotOffered) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAutofillEnablePrioritizeCvcSaveOverVcn);
+
+  CreditCard card = test::GetMaskedServerCard();
+  card.SetNetworkForMaskedCard(kAmericanExpressCard);
+  card.set_instrument_id(1111);
+  card.set_virtual_card_enrollment_state(
+      CreditCard::VirtualCardEnrollmentState::kUnenrolledAndEligible);
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructDefaultCreditCardFormStructure();
+  test_api(payments_form_data_importer())
+      .set_credit_card_import_type(
+          PaymentsFormDataImporter::CreditCardImportType::kServerCard);
+  payments_form_data_importer()
+      .fetched_payments_data_context()
+      .fetched_card_instrument_id = 1111;
+
+  EXPECT_CALL(credit_card_save_manager(), ProceedWithSavingIfApplicable)
+      .WillOnce(Return(true));
+  EXPECT_CALL(virtual_card_enrollment_manager(), InitVirtualCardEnroll)
+      .Times(0);
+
+  EXPECT_EQ(test_api(payments_form_data_importer())
+                .ProcessExtractedCreditCard(
+                    *form_structure, card,
+                    /*is_credit_card_upstream_enabled=*/true, ukm_source_id()),
+            PaymentsFormDataImporter::CreditCardImportOutcome::
+                kPromptPotentiallyShown);
+}
+
+// Test that when `kAutofillEnablePrioritizeCvcSaveOverVcn` is enabled and card
+// or CVC save is not offered, virtual card enrollment is offered as a fallback.
+TEST_F(PaymentsFormDataImporterTest,
+       ProcessExtractedCreditCard_SaveNotOffered_VcnOffered) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kAutofillEnablePrioritizeCvcSaveOverVcn,
+       features::kAutofillEnableWalletReminderNotice},
+      {});
+
+  CreditCard card = test::GetMaskedServerCard();
+  card.SetNetworkForMaskedCard(kAmericanExpressCard);
+  card.set_instrument_id(1111);
+  card.set_virtual_card_enrollment_state(
+      CreditCard::VirtualCardEnrollmentState::kUnenrolledAndEligible);
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructDefaultCreditCardFormStructure();
+  test_api(payments_form_data_importer())
+      .set_credit_card_import_type(
+          PaymentsFormDataImporter::CreditCardImportType::kServerCard);
+  payments_form_data_importer()
+      .fetched_payments_data_context()
+      .fetched_card_instrument_id = 1111;
+
+  {
+    testing::InSequence s;
+    EXPECT_CALL(credit_card_save_manager(), ProceedWithSavingIfApplicable)
+        .WillOnce(Return(false));
+    EXPECT_CALL(virtual_card_enrollment_manager(),
+                InitVirtualCardEnroll(
+                    _, VirtualCardEnrollmentSource::kDownstream, _, _, _, _));
+  }
+
+  base::HistogramTester histogram_tester;
+  EXPECT_EQ(test_api(payments_form_data_importer())
+                .ProcessExtractedCreditCard(
+                    *form_structure, card,
+                    /*is_credit_card_upstream_enabled=*/true, ukm_source_id()),
+            PaymentsFormDataImporter::CreditCardImportOutcome::
+                kPromptPotentiallyShown);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.WalletReminderNotice.ShowResult",
+      autofill_metrics::WalletReminderNoticeShowResult::
+          kNotShownDueToVcnEnrollment,
+      1);
+}
+
 // Tests that when no higher-priority credit card prompt applies in
 // `ProcessExtractedCreditCard()`, an eligible server card returns
 // `kWalletReminderNoticeEligible`.
