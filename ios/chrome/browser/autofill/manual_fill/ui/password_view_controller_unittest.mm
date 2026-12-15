@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/autofill/manual_fill/ui/password_view_controller.h"
 
 #import "base/apple/foundation_util.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/webauthn/ios/features.h"
 #import "ios/chrome/browser/autofill/manual_fill/model/manual_fill_credential.h"
@@ -21,6 +22,26 @@ enum ItemType : NSInteger {
   kItemTypeSampleOne = kItemTypeEnumZero,
   kItemTypeSampleTwo
 };
+
+// Creates a sample password credential item for table view tests.
+ManualFillCredentialItem* CreatePasswordCredentialItem() {
+  ManualFillCredential* credential =
+      [[ManualFillCredential alloc] initWithUsername:@"test@example.com"
+                                            password:@""
+                                         displayName:nil
+                                            siteName:@""
+                                                host:@""
+                                                 URL:GURL("https://example.com")
+                                  isBackupCredential:NO];
+  return [[ManualFillCredentialItem alloc]
+               initWithCredential:credential
+                          mutator:nil
+                      menuActions:@[]
+                        cellIndex:0
+      cellIndexAccessibilityLabel:nil
+           showAutofillFormButton:NO
+                   credentialType:ManualFillCredentialType::kPassword];
+}
 
 }  // namespace
 
@@ -78,24 +99,8 @@ TEST_F(PasswordViewControllerTest, CheckNoDataItemsMessageRemoved) {
   EXPECT_EQ(GetTableViewItemType(/*section=*/1, /*item=*/0),
             kItemTypeSampleOne);
 
-  ManualFillCredential* credential =
-      [[ManualFillCredential alloc] initWithUsername:@"test@example.com"
-                                            password:@""
-                                         displayName:nil
-                                            siteName:@""
-                                                host:@""
-                                                 URL:GURL("https://example.com")
-                                  isBackupCredential:NO];
-
-  // Add an password data item.
-  ManualFillCredentialItem* password_item = [[ManualFillCredentialItem alloc]
-               initWithCredential:credential
-                          mutator:nil
-                      menuActions:@[]
-                        cellIndex:0
-      cellIndexAccessibilityLabel:nil
-           showAutofillFormButton:NO
-                   credentialType:ManualFillCredentialType::kPassword];
+  // Add a password data item.
+  ManualFillCredentialItem* password_item = CreatePasswordCredentialItem();
   [password_view_controller presentCredentials:@[ password_item ]];
   // Override the type for the test.
   password_item.type = kItemTypeSampleTwo;
@@ -112,6 +117,41 @@ TEST_F(PasswordViewControllerTest, CheckNoDataItemsMessageRemoved) {
   EXPECT_EQ(GetTableViewItemType(/*section=*/0,
                                  /*item=*/0),
             kItemTypeSampleTwo);
+}
+
+// Tests that `clearCredentials` removes displayed credentials and any existing
+// empty-state header without recording a `0`-count presentation histogram
+// sample or showing the empty-state message.
+TEST_F(PasswordViewControllerTest,
+       ClearCredentialsRemovesItemsWithoutLoggingOrEmptyState) {
+  PasswordViewController* password_view_controller =
+      base::apple::ObjCCastStrict<PasswordViewController>(controller());
+  [password_view_controller
+      presentCredentials:@[ CreatePasswordCredentialItem() ]];
+  ASSERT_EQ(NumberOfSections(), 1);
+  ASSERT_EQ(NumberOfItemsInSection(0), 1);
+
+  base::HistogramTester histogram_tester;
+  [password_view_controller clearCredentials];
+
+  EXPECT_EQ(NumberOfSections(), 0);
+  EXPECT_EQ(password_view_controller.noRegularDataItemsToShowHeaderItem, nil);
+  histogram_tester.ExpectTotalCount("ManualFallback.PresentedOptions.Passwords",
+                                    0);
+
+  // Also verify clearing from an empty state removes the empty-state header
+  // without recording an extra histogram sample.
+  [password_view_controller presentCredentials:@[]];
+  ASSERT_NE(password_view_controller.noRegularDataItemsToShowHeaderItem, nil);
+  histogram_tester.ExpectTotalCount("ManualFallback.PresentedOptions.Passwords",
+                                    1);
+
+  [password_view_controller clearCredentials];
+
+  EXPECT_EQ(NumberOfSections(), 0);
+  EXPECT_EQ(password_view_controller.noRegularDataItemsToShowHeaderItem, nil);
+  histogram_tester.ExpectTotalCount("ManualFallback.PresentedOptions.Passwords",
+                                    1);
 }
 
 // Tests that the cell subtitle correctly displays the credential type subtexts

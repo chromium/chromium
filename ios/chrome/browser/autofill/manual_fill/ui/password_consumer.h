@@ -16,7 +16,12 @@
 // Tells the consumer to show the passed credentials.
 - (void)presentCredentials:(NSArray<ManualFillCredentialItem*>*)credentials;
 
-// Asks the consumer to present the passed actions
+// Clears any displayed credentials without recording presentation metrics or
+// showing the empty-state message (e.g. while refetching credentials for a
+// newly focused origin).
+- (void)clearCredentials;
+
+// Asks the consumer to present the passed actions.
 - (void)presentActions:(NSArray<ManualFillActionItem*>*)actions;
 
 @end

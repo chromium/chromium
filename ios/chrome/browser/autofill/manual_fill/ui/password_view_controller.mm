@@ -155,6 +155,11 @@ enum ManualFallbackItemType : NSInteger {
   [self presentDataItems:credentials];
 }
 
+- (void)clearCredentials {
+  self.noRegularDataItemsToShowHeaderItem = nil;
+  [self presentDataItems:@[]];
+}
+
 - (void)presentActions:(NSArray<ManualFillActionItem*>*)actions {
   [self presentActionItems:actions];
 }
