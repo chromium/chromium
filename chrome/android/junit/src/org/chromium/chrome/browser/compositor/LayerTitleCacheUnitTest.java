@@ -29,6 +29,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -53,7 +54,8 @@ import org.chromium.url.GURL;
 @RunWith(BaseRobolectricTestRunner.class)
 @DisableFeatures({TabGroupsFeatureMap.UPDATE_TAB_GROUP_COLORS})
 public class LayerTitleCacheUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private static final int TAB_STRIP_HEIGHT_PX = 40;
     private static final int TAB_ID = 7;
@@ -63,7 +65,6 @@ public class LayerTitleCacheUnitTest {
     @Mock private ResourceManager mResourceManager;
     @Mock private DynamicResourceLoader mDynamicResourceLoader;
     @Mock private TabModelSelector mTabModelSelector;
-    @Mock private TabModel mNormalModel;
     @Mock private TabModel mIncognitoModel;
     @Mock private Tab mTab;
     @Mock private TabFavicon mTabFavicon;
@@ -87,21 +88,10 @@ public class LayerTitleCacheUnitTest {
                 .thenReturn(mNativePtr);
 
         FaviconHelperJni.setInstanceForTesting(mFaviconHelperJni);
-        when(mFaviconHelperJni.init()).thenReturn(1L);
         LayerTitleCache.setIsRtlForTesting(false);
         TabFavicon.setInstanceForTesting(mTabFavicon);
 
         when(mResourceManager.getBitmapDynamicResourceLoader()).thenReturn(mDynamicResourceLoader);
-        when(mResourceManager.getDynamicResourceLoader()).thenReturn(mDynamicResourceLoader);
-        when(mTabModelSelector.getCurrentModel()).thenReturn(mNormalModel);
-        when(mTabModelSelector.getModel(false)).thenReturn(mNormalModel);
-        when(mTabModelSelector.getModel(true)).thenReturn(mIncognitoModel);
-
-        when(mTab.getId()).thenReturn(TAB_ID);
-        when(mTab.isInitialized()).thenReturn(true);
-        when(mTab.getTitle()).thenReturn("Tab Title");
-        when(mTab.getUrl()).thenReturn(new GURL("https://example.com"));
-        when(mTab.getProfile()).thenReturn(mProfile);
 
         mLayerTitleCache =
                 new LayerTitleCache(
@@ -113,8 +103,20 @@ public class LayerTitleCacheUnitTest {
         mLayerTitleCache.shutDown();
     }
 
+    private void setUpTab() {
+        when(mTab.getId()).thenReturn(TAB_ID);
+        when(mTab.getTitle()).thenReturn("Tab Title");
+        when(mTab.getUrl()).thenReturn(new GURL("https://example.com"));
+    }
+
+    private void setUpHistoryFaviconFetch() {
+        when(mFaviconHelperJni.init()).thenReturn(1L);
+        when(mTab.getProfile()).thenReturn(mProfile);
+    }
+
     @Test
     public void testGetUpdatedGroupTitle_NonCurrentModelAndNullBitmapNotCached() {
+        when(mTabModelSelector.getModel(true)).thenReturn(mIncognitoModel);
         TabGroupId tabGroupId = TabGroupId.generateNew();
         // Group does not exist yet: null render must not register or poison cache.
         when(mIncognitoModel.containsTabGroup(tabGroupId)).thenReturn(false);
@@ -138,10 +140,13 @@ public class LayerTitleCacheUnitTest {
                         anyInt(),
                         eq(true),
                         eq(false));
+        verify(mTabModelSelector, never()).getCurrentModel();
+        verify(mTabModelSelector, never()).getModel(false);
     }
 
     @Test
     public void testGetUpdatedTitleOnly_DoesNotDirtyFavicon() {
+        setUpTab();
         Bitmap liveFavicon = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
         when(mTabFavicon.getFavicon(false)).thenReturn(liveFavicon);
 
@@ -174,6 +179,8 @@ public class LayerTitleCacheUnitTest {
 
     @Test
     public void testGetUpdatedTitleOnly_RefreshesOnDefaultFaviconUrlChange() {
+        setUpTab();
+        setUpHistoryFaviconFetch();
         when(mTabFavicon.getFavicon(false)).thenReturn(null);
 
         mLayerTitleCache.getUpdatedTitle(mTab, "");
@@ -208,6 +215,7 @@ public class LayerTitleCacheUnitTest {
 
     @Test
     public void testUpdateFavicon_UsesUpdateIconWithoutRebitmappingTitle() {
+        setUpTab();
         Bitmap initialFavicon = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
         when(mTabFavicon.getFavicon(false)).thenReturn(initialFavicon);
         mLayerTitleCache.getUpdatedTitle(mTab, "");
@@ -230,6 +238,9 @@ public class LayerTitleCacheUnitTest {
 
     @Test
     public void testGetUpdatedTitleOnly_DoesNotClobberHistoryFetchedFavicon() {
+        setUpTab();
+        setUpHistoryFaviconFetch();
+        when(mTab.isInitialized()).thenReturn(true);
         when(mTabFavicon.getFavicon(false)).thenReturn(null);
         ArgumentCaptor<FaviconImageCallback> callbackCaptor =
                 ArgumentCaptor.forClass(FaviconImageCallback.class);
@@ -269,6 +280,9 @@ public class LayerTitleCacheUnitTest {
 
     @Test
     public void testGetUpdatedTitleOnly_RefreshesOnNonDefaultFaviconUrlChange() {
+        setUpTab();
+        setUpHistoryFaviconFetch();
+        when(mTab.isInitialized()).thenReturn(true);
         Bitmap liveFavicon = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
         when(mTabFavicon.getFavicon(false)).thenReturn(liveFavicon);
         mLayerTitleCache.getUpdatedTitle(mTab, "");
