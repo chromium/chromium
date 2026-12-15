@@ -324,7 +324,7 @@ typedef WebUIMochaBrowserTest CrComponentsThemeColorPickerTest;
 IN_PROC_BROWSER_TEST_F(CrComponentsThemeColorPickerTest, ThemeColor) {
   set_test_loader_host(chrome::kChromeUICustomizeChromeSidePanelHost);
   RunTest("cr_components/theme_color_picker/theme_color_test.js",
-          "mocha.run()");
+          "runMochaSuite('CrComponentsThemeColorTest')");
 }
 
 IN_PROC_BROWSER_TEST_F(CrComponentsThemeColorPickerTest, CheckMarkWrapper) {

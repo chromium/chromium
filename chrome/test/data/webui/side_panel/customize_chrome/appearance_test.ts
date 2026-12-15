@@ -67,6 +67,7 @@ suite('AppearanceTest', () => {
         '--color-theme-color-picker-option-background', 'rgb(4, 5, 6)');
     style.setProperty('--color-sys-surface-container-highest', 'rgb(1, 2, 3)');
     style.setProperty('--color-sys-surface-container-lowest', 'rgb(7, 8, 9)');
+    style.setProperty('--cr-focus-outline-color', 'rgb(10, 11, 12)');
     callbackRouterRemote.setTheme(createTheme());
     await callbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -79,6 +80,7 @@ suite('AppearanceTest', () => {
     style.removeProperty('--color-theme-color-picker-option-background');
     style.removeProperty('--color-sys-surface-container-highest');
     style.removeProperty('--color-sys-surface-container-lowest');
+    style.removeProperty('--cr-focus-outline-color');
   }
 
   function getCustomColorSwatch(): SVGElement {
@@ -93,6 +95,7 @@ suite('AppearanceTest', () => {
       assertStyle(swatch, 'background-color', 'rgb(4, 5, 6)');
       const svg = swatch.shadowRoot!.querySelector('svg')!;
       assertStyle(svg, 'border-top-style', 'none');
+      assertStyle(svg, '--cr-theme-color-swatch-focus-outline', '');
       assertStyle(
           getCustomColorSwatch(), 'background-color', 'rgba(0, 0, 0, 0)');
     } finally {
@@ -956,6 +959,13 @@ suite('AppearanceTest', () => {
         assertStyle(svg, 'border-top-style', 'solid');
         assertStyle(svg, 'border-top-color', 'rgb(1, 2, 3)');
         assertStyle(svg, 'background-color', 'rgba(0, 0, 0, 0)');
+        // Unminified builds keep the line break of the declaration.
+        const hook =
+            getComputedStyle(svg)
+                .getPropertyValue('--cr-theme-color-swatch-focus-outline')
+                .trim()
+                .replace(/\s+/g, ' ');
+        assertEquals('2px solid rgb(10, 11, 12)', hook);
       } finally {
         removeSwatchColorTokens();
       }

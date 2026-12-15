@@ -185,13 +185,16 @@ cr-theme-color-picker {
     margin-top: 16px;
   }
 
-  /* No tile behind the color swatches, just a thin border on each. The
-   * custom color swatch is filled until a color is picked. */
+  /* No tile behind the color swatches, just a thin border on each, and the
+   * focus ring hugs the swatch. The custom color swatch is filled until a
+   * color is picked. */
   cr-theme-color-picker {
     --color-theme-color-picker-option-background: transparent;
     --cr-theme-color-picker-custom-color-background:
         var(--color-sys-surface-container-lowest);
     --cr-theme-color-swatch-border: 1px solid
         var(--color-sys-surface-container-highest);
+    --cr-theme-color-swatch-focus-outline: 2px solid
+        var(--cr-focus-outline-color);
   }
 }
