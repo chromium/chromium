@@ -109,6 +109,9 @@ bool ParseBinaryListAccountsData(const std::string& data,
 // Parses base64url encoded protobuf message returned by the remote consent
 // flow, returning whether the consent was approved and the gaia id of the user
 // that was shown the consent page.
+// Intentionally ignores `encrypted_approval_data` because Chrome treats it as
+// an opaque pass-through token; the server-side IssueToken endpoint decrypts it
+// and verifies that the approved user matches the bearer credential.
 // Returns false if the method failed to decode the protobuf.
 // |approved| and |gaia_id| must not be null.
 COMPONENT_EXPORT(GOOGLE_APIS)

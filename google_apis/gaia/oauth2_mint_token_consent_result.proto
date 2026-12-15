@@ -16,7 +16,10 @@ option optimize_for = LITE_RUNTIME;
 message OAuth2MintTokenConsentResult {
   optional bool approved = 1;
 
-  // Opaque data to be passed to the IssueToken.
+  // Opaque data to be passed to IssueToken. Chrome intentionally does not
+  // decrypt or verify this field locally; IssueToken decrypts it on the server
+  // and verifies that the approved user matches the bearer credential before
+  // issuing an access token.
   // Absent if `approved` is false.
   optional bytes encrypted_approval_data = 2;
 
