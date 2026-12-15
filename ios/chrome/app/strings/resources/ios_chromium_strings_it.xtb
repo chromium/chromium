@@ -93,6 +93,7 @@ Non è possibile salvare nuovi preferiti nel tuo account finché non ne elimini 
 <translation id="2640367368802736659">Suggerimento per Chromium: cerca ciò che vedi con Google Lens</translation>
 <translation id="2650312721222849884">Per visualizzare le tue schede su tutti i dispositivi su cui utilizzi Chromium, attiva la sincronizzazione</translation>
 <translation id="2684230048001240293">Imposta Chromium come browser predefinito per la sincronizzazione di schede, password e dati di pagamento su tutti i tuoi dispositivi</translation>
+<translation id="2718579559592158649">Porta a termine le attività con la navigazione automatica di Chromium</translation>
 <translation id="2730884209570016437">Chromium non può utilizzare la videocamera perché è attualmente utilizzata da un'altra applicazione</translation>
 <translation id="2798503587425057129">Consente di aprire l'elenco di lettura di Chromium.</translation>
 <translation id="28276745681323897">Puoi <ph name="BEGIN_LINK" />gestire quali dati di Chromium salvare<ph name="END_LINK" /> nel tuo Account Google.
@@ -365,6 +366,7 @@ Solo chi conosce la tua passphrase può leggere i tuoi dati criptati. La passphr
 <translation id="8663480472502753423">Mantieni Chromium aggiornato</translation>
 <translation id="8671588626059602995">Assicurati che tutti i link si aprano sempre in Chromium.</translation>
 <translation id="8685813584220679697">Accedi a questo sito e a Chromium.</translation>
+<translation id="86879825373524322">Gemini in Chromium utilizza la navigazione automatica per intervenire direttamente nelle tue schede e aiutarti a portare a termine le attività, ad esempio prenotare appuntamenti, creare carrelli degli acquisti e altro ancora. Mostra i singoli passaggi e chiede conferma prima di eseguire quelli sensibili. Puoi interromperlo o assumere il controllo in qualsiasi momento.</translation>
 <translation id="8697693743327341604">Se selezioni o ignori un suggerimento, Chromium si adatterà per aiutarti a visualizzare suggerimenti più pertinenti in futuro.</translation>
 <translation id="869832267508702259">Imposta Chromium come predefinito per ricevere gli insight di Gemini ovunque navighi</translation>
 <translation id="8698780336333802489">Importa in Chromium</translation>

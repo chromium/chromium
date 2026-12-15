@@ -95,6 +95,7 @@
 <translation id="1086486568852410168">ค้นหาด้วย Google Lens</translation>
 <translation id="1090126737595388931">ไม่มีแอปพลิเคชันทำงานในพื้นหลัง</translation>
 <translation id="109038914521989341">โปรดป้อนเหตุผลของการคัดลอกข้อมูลนี้</translation>
+<translation id="1092336815781089546">ปิดเพื่อเปลี่ยนหน้าเป็นโหมดโฟกัส</translation>
 <translation id="1094158807129647987">ถามเกี่ยวกับ "<ph name="SELECTION" />"</translation>
 <translation id="1095879482467973146">เครื่องมือจัดการรหัสผ่านบน Google สำหรับเว็บ</translation>
 <translation id="1097016918605049747">แปลหน้านี้ไม่ได้</translation>
@@ -1915,6 +1916,7 @@
 <translation id="3088052000289932193">เว็บไซต์กำลังใช้ MIDI</translation>
 <translation id="3088325635286126843">&amp;เปลี่ยนชื่อ...</translation>
 <translation id="3089137131053189723">ล้างการค้นหาแล้ว</translation>
+<translation id="3089311951553368322">ปิดโปรโมชันแล้ว</translation>
 <translation id="3093714882666365141">ไม่อนุญาตให้เว็บไซต์ติดตั้งเครื่องจัดการการชำระเงิน</translation>
 <translation id="3094521107841754472">ราคาเปลี่ยนจาก <ph name="PREVIOUS_PRICE" /> เป็น <ph name="CURRENT_PRICE" /></translation>
 <translation id="3099754485438181407">ลองใช้สไตล์ใหม่ในการตั้งค่า คุณเปลี่ยนกลับไปใช้รูปลักษณ์แบบคลาสสิกได้ทุกเมื่อ</translation>
@@ -2927,6 +2929,7 @@
 <translation id="4135370802895537423">เปิดลิงก์ในมุมมองด้านขวา</translation>
 <translation id="4137923333452716643">ไฮไลต์ข้อความที่คุณต้องการเปิดในโหมดการอ่าน</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> - เชื่อมต่ออุปกรณ์ HID แล้ว</translation>
+<translation id="4142827529465076053">เก็บ <ph name="PRESET_NAME" /> ไว้แล้ว</translation>
 <translation id="4146026355784316281">เปิดด้วยโปรแกรมดูของระบบทุกครั้ง</translation>
 <translation id="4148957013307229264">กำลังติดตั้ง...</translation>
 <translation id="4150201353443180367">การแสดงผล</translation>
@@ -4497,6 +4500,7 @@
   Public Exponent (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> บิต):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">อนุญาตให้บันทึกข้อมูล</translation>
+<translation id="5915683862610989323">กำหนดเวลาไว้ภายหลัง</translation>
 <translation id="5916664084637901428">เปิด</translation>
 <translation id="59174027418879706">เปิดใช้งาน</translation>
 <translation id="5922493635960054020">บล็อกการเข้าถึงเครื่องมือเพิ่มประสิทธิภาพ JavaScript ในเว็บไซต์ที่เพิ่งเข้าชม ต้องใช้ Google Safe Browsing</translation>
@@ -6004,6 +6008,7 @@
 <translation id="7517292544534877198">ใช้การเข้ารหัสเริ่มต้นของ Google สำหรับรหัสผ่านในบัญชี Google</translation>
 <translation id="7517959947270534934">สมาชิกในครอบครัวของคุณไม่สามารถรับรหัสผ่านได้ในขณะนี้ ขอให้สมาชิกอัปเดต Chrome และซิงค์รหัสผ่าน</translation>
 <translation id="7518079994230200553">ตัวเลือกนี้ไม่พร้อมใช้งานในขณะนี้</translation>
+<translation id="7518369641379048523">เปลี่ยนเป็นแท็บแนวตั้งแล้ว</translation>
 <translation id="752021853309481824">ลงชื่อเข้าใช้ด้วย <ph name="EMAIL" /> เพื่อรับข้อมูลที่บันทึกไว้และข้อมูลอื่นๆ ในอุปกรณ์ทุกเครื่อง</translation>
 <translation id="752098910262610337">แสดงแป้นพิมพ์ลัด</translation>
 <translation id="7521805955117875767">ซ่อนแถบบุ๊กมาร์กแล้วเนื่องจากคุณไม่ได้ใช้แถบนี้เมื่อเร็วๆ นี้</translation>
@@ -6452,6 +6457,7 @@
 <translation id="803639495237134713">ปรับแต่งแป้นพิมพ์ลัด</translation>
 <translation id="8036504271468642248">ประโยคก่อนหน้า</translation>
 <translation id="8037117027592400564">อ่านข้อความทั้งหมดที่พูดโดยใช้เสียงสังเคราะห์</translation>
+<translation id="8037262207035689217">เปลี่ยนเป็น <ph name="PRESET_NAME" /> แล้ว</translation>
 <translation id="8037357227543935929">ขอ (ค่าเริ่มต้น)</translation>
 <translation id="803771048473350947">ไฟล์</translation>
 <translation id="8037801708772278989">เพิ่งตรวจสอบเมื่อสักครู่นี้</translation>

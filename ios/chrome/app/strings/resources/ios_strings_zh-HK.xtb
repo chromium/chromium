@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">暱稱</translation>
 <translation id="169048873465870056">要移除分頁並刪除群組嗎？</translation>
 <translation id="1692115862433274081">使用其他帳戶</translation>
+<translation id="1692775886887472370">查看自動瀏覽計劃</translation>
 <translation id="1698090540708020240">匯入密碼…</translation>
 <translation id="1700629756560807968">已選取 <ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> 個</translation>
 <translation id="1702583479431863204">已取消固定網站</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">1 個月後刪除</translation>
 <translation id="2161446265348023004">切換至已開啟的視窗</translation>
 <translation id="2164946989711475905">登入…</translation>
+<translation id="2169879829959363619">Gemini 會選擇用於完成任務的網站，並可能分享你的個人資料。你需要為 Gemini 在執行任務期間的操作負責。</translation>
 <translation id="2175927920773552910">二維條碼</translation>
 <translation id="2180338296831857171">刪除地址</translation>
 <translation id="218350106843433823">自動填入密碼與密鑰</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">在你的所有裝置上顯示最後開啟的分頁</translation>
 <translation id="325717987950204592">輕按 [私隱權和安全性]</translation>
 <translation id="3259451381796379533">此帳戶無法使用 Gemini。請以其他 Google 帳戶登入。</translation>
+<translation id="3265340268770723962">核准計劃</translation>
 <translation id="3265736395246760288">在任何已同步的裝置上更快登入。</translation>
 <translation id="3268166994745151153">目前的進度將不會儲存</translation>
 <translation id="3272527697863656322">取消</translation>
@@ -1496,6 +1499,7 @@
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">管理互連應用程式</translation>
 <translation id="567881659373499783">版本 <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">使用 Gemini 時必須謹慎<ph name="BEGIN_LINK" />安全<ph name="END_LINK" />。Gemini 在處理任務期間所執行的操作 (包括出錯和<ph name="BEGIN_LINK" />非預期的結果<ph name="END_LINK" />，例如購物) 由你自行承擔責任。</translation>
 <translation id="5683499062697987550">如要將密碼儲存至 Google 帳戶及使用當中的密碼，請驗證身分。</translation>
 <translation id="5684761169742812828">此密碼已在互聯網的資料外洩中洩露。如果無法立即變更密碼，Google 建議您保留此警告，以便稍後提醒自己。</translation>
 <translation id="5691020463738411542">在各裝置上同步安全瀏覽偏好設定</translation>
@@ -2565,6 +2569,7 @@
 <translation id="8900845556227858314">瀏覽器應用程式</translation>
 <translation id="8903042868629070803">如果你年滿 18 歲，Google 亦會使用你的記錄<ph name="BEGIN_LINK" />訓練生成式 AI 模型<ph name="END_LINK" />。你可隨時為日後的對話<ph name="BEGIN_LINK" />關閉此功能<ph name="END_LINK" />。</translation>
 <translation id="890565330728586731">返回</translation>
+<translation id="8907218563710492903">一律</translation>
 <translation id="8907722425137681851">在網頁中搜尋…</translation>
 <translation id="8909135823018751308">共用…</translation>
 <translation id="8909459547399237818">選取「密碼管理工具」，然後輕按 [新增小工具]</translation>

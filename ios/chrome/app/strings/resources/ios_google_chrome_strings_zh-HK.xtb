@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="zh-HK">
+<translation id="1074351264807130949">「Chrome 版 Gemini」會使用自動瀏覽功能在分頁中運作，助你處理大小事務，例如預約、建立購物車等。系統會顯示正在執行的步驟，並在採取敏感操作前請你確認。你可隨時停止操作或接手。</translation>
 <translation id="1076643793026027628">在無痕模式下，Chrome 會自動開啟 YouTube 無痕連結。</translation>
 <translation id="1081114897601629648">以下密碼不符合要求，因此並未匯入到「Google 密碼管理工具」。</translation>
 <translation id="1086486568852410168">使用「Google 智能鏡頭」搜尋</translation>
@@ -245,6 +246,7 @@
 <translation id="6373751563207403289">「安全檢查」能確保系統安全，避免發生資料外洩或瀏覽不安全網站等問題。你可以在 Chrome 偵測到任何私隱或安全問題時接收快訊。</translation>
 <translation id="6389317667633680932">瞭解新功能，充分發揮 Chrome 的效用。</translation>
 <translation id="6427126399757991875">您的機構正在設定 Chrome…</translation>
+<translation id="6453685805545451386">透過 Chrome 自動瀏覽功能處理大小事務</translation>
 <translation id="6481963882741794338">連結 Chrome 和其他 Google 服務，用於個人化和其他用途</translation>
 <translation id="6484712497741564393">已使用 <ph name="EMAIL" /> 的身分登入。
 

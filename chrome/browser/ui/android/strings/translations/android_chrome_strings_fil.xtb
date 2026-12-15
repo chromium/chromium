@@ -791,7 +791,6 @@ Ang taong may passphrase mo lang ang makakabasa ng iyong naka-encrypt na data. H
 <translation id="4095146165863963773">I-delete ang data ng app?</translation>
 <translation id="4095483462103784441">Gumawa ng bagong grupo ng tab</translation>
 <translation id="4098552968111329864">Para ma-secure ang iyong trabaho sa Chrome, makikita o mapapamahalaan ng organisasyon mo ang ilang partikular na impormasyon kapag naka-sign in ka sa Chrome</translation>
-<translation id="4105527135143631701">Binuksan ang update sa Google Password Manager</translation>
 <translation id="4107207375883769436">Posibleng kailanganing tingnan at pamahalaan ng organisasyon mo ang data ng pagba-browse sa iyong profile sa trabaho, tulad ng history ng pag-browse at mga password mo</translation>
 <translation id="4112868928070921050">Pahintulot na ikonekta ang Google Workspace sa mga serbisyo ng Search</translation>
 <translation id="4113030288477039509">Pinamamahalaan ng iyong administrator</translation>
@@ -863,6 +862,7 @@ Ang taong may passphrase mo lang ang makakabasa ng iyong naka-encrypt na data. H
 <translation id="4326079409704643112">Para magamit at ma-save ang data sa Chrome sa iyong Google Account, i-verify na ikaw ito</translation>
 <translation id="4335835283689002019">Naka-off ang Ligtas na Pag-browse</translation>
 <translation id="4343250402091037179">Para maghanap sa partikular na site o bahagi ng Chrome, i-type ang shortcut nito sa address bar, kasunod ang iyong gustong keyboard shortcut.</translation>
+<translation id="4349691813584114052">Hindi mabuksan ulit ang mga tab</translation>
 <translation id="4351244548802238354">Isara ang dialog</translation>
 <translation id="4352287748243729941">Gamitin ang iyong password sa <ph name="PROVIDER" />?</translation>
 <translation id="4355272626458588338">Mababalikan mo ang isang page na mahalaga sa iyo sa pamamagitan ng pagdaragdag ng bookmark</translation>
@@ -1518,7 +1518,6 @@ Halimbawa, puwedeng tumugon ang ilang website sa kahilingang ito sa pamamagitan 
 <translation id="6815692190508268848">Na-apply ang iyong mga preference sa hitsura</translation>
 <translation id="6817747507826986771">Mabilis na ibahagi ang page na ito. Para i-edit ang shortcut na ito, pindutin ito nang matagal.</translation>
 <translation id="6820686453637990663">CVC</translation>
-<translation id="6820942662346226299">Isinara ang update sa Google Password Manager</translation>
 <translation id="6824933543577433709">Isinara ang bottom sheet ng kamakailang aktibidad</translation>
 <translation id="6828070228333235514">Ihinto ang pagsubaybay ng presyo</translation>
 <translation id="6830728435402077660">Hindi secure</translation>
@@ -1573,6 +1572,7 @@ Halimbawa, puwedeng tumugon ang ilang website sa kahilingang ito sa pamamagitan 
 <translation id="6965382102122355670">OK</translation>
 <translation id="6965978654500191972">Device</translation>
 <translation id="6968350777423863208">{NUMBER_OF_TABS,plural, =1{Tingnan ang <ph name="TABS_COUNT_ONE" /> tab na may bagong aktibidad sa mga naka-share na grupo ng tab}one{Tingnan ang <ph name="TABS_COUNT_MANY" /> tab na may bagong aktibidad sa mga naka-share na grupo ng tab}other{Tingnan ang <ph name="TABS_COUNT_MANY" /> na tab na may bagong aktibidad sa mga naka-share na grupo ng tab}}</translation>
+<translation id="6970220839340059505">Hindi mabuksan ulit ang tab</translation>
 <translation id="6971555615916967190">Binuksan nang kalahati ang mga preference sa Reading mode</translation>
 <translation id="6971862865055170158">Huwag aprubahan</translation>
 <translation id="6976223255612495095"><ph name="TAB_TITLE" />, Bago o Na-update na Tab</translation>

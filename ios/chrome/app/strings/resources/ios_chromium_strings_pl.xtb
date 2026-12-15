@@ -93,6 +93,7 @@ Dopóki nie usuniesz niektórych zakładek, nie będzie można zapisywać nowych
 <translation id="2640367368802736659">Wskazówka dotycząca Chromium: wyszukaj to, co widzisz, za pomocą Obiektywu Google</translation>
 <translation id="2650312721222849884">Aby widzieć swoje karty zawsze, kiedy korzystasz z Chromium, włącz synchronizację</translation>
 <translation id="2684230048001240293">Ustaw Chromium jako przeglądarkę domyślną, aby synchronizować karty, hasła i dane kart płatniczych na wszystkich urządzeniach</translation>
+<translation id="2718579559592158649">Wykonuj różne czynności, korzystając z automatycznego przeglądania w Chromium</translation>
 <translation id="2730884209570016437">Chromium nie może użyć aparatu, bo używa go już inna aplikacja</translation>
 <translation id="2798503587425057129">Otwiera listę Do przeczytania w Chromium.</translation>
 <translation id="28276745681323897">Możesz <ph name="BEGIN_LINK" />określić, jakie dane Chromium mają być zapisywane<ph name="END_LINK" /> na koncie Google.
@@ -365,6 +366,7 @@ Twoje zaszyfrowane dane może odczytać tylko osoba znająca hasło. Nie jest on
 <translation id="8663480472502753423">Zawsze używaj aktualnej wersji Chromium</translation>
 <translation id="8671588626059602995">Otwieraj wszystkie linki w Chromium.</translation>
 <translation id="8685813584220679697">Zaloguj się w na tej stronie i w Chromium.</translation>
+<translation id="86879825373524322">Gemini w Chromium korzysta z automatycznego przeglądania, aby działać w kartach i pomagać w wykonywaniu różnych zadań, takich jak rezerwowanie terminów czy tworzenie koszyków na zakupy. Wyświetla swoje kroki i próbuje potwierdzić działania, zanim zrobi coś, co wymaga wykorzystania informacji poufnych. W każdej chwili możesz przerwać działanie lub przejąć pełną kontrolę.</translation>
 <translation id="8697693743327341604">Jeśli wybierzesz lub zignorujesz sugestię, Chromium dostosuje się tak, aby w przyszłości wyświetlać trafniejsze sugestie.</translation>
 <translation id="869832267508702259">Ustaw Chromium jako przeglądarkę domyślną, aby otrzymywać statystyki Gemini podczas przeglądania internetu</translation>
 <translation id="8698780336333802489">Importuj do Chromium</translation>

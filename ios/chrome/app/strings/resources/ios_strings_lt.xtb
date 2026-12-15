@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Slapyvardis</translation>
 <translation id="169048873465870056">Pašalinti skirtuką ir ištrinti grupę?</translation>
 <translation id="1692115862433274081">Naudoti kitą paskyrą</translation>
+<translation id="1692775886887472370">Automatinio naršymo plano peržiūra</translation>
 <translation id="1698090540708020240">Importuoti slaptažodžius…</translation>
 <translation id="1700629756560807968">Pasirinkta: <ph name="NUMBER_OF_SELECTED_BOOKMARKS" /></translation>
 <translation id="1702583479431863204">Svetainė atsegta</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Ištrynimas po mėnesio</translation>
 <translation id="2161446265348023004">Perjungti į atidarytą langą</translation>
 <translation id="2164946989711475905">Prisijungti…</translation>
+<translation id="2169879829959363619">„Gemini“ pasirenka, kurias svetaines naudoti užduočiai atlikti, ir gali bendrinti jūsų asmens informaciją. Esate atsakingi už „Gemini“ veiksmus atliekant užduotis.</translation>
 <translation id="2175927920773552910">QR kodas</translation>
 <translation id="2180338296831857171">Ištrinti adresus</translation>
 <translation id="218350106843433823">Automatinis slaptažodžių ir prieigos raktų pildymas</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Pastarasis atidarytas skirtukas visuose įrenginiuose</translation>
 <translation id="325717987950204592">Palieskite „Privatumas ir sauga“</translation>
 <translation id="3259451381796379533">Ši paskyra neveiks su „Gemini“. Prisijunkite naudodami kitą „Google“ paskyrą.</translation>
+<translation id="3265340268770723962">Patvirtinti planą</translation>
 <translation id="3265736395246760288">Greičiau prisijunkite iš bet kurio sinchronizuoto įrenginio.</translation>
 <translation id="3268166994745151153">Tai reiškia, kad vykdomas procesas bus nutrauktas</translation>
 <translation id="3272527697863656322">Atšaukti</translation>
@@ -1496,6 +1499,7 @@ Be to, reikia įgalinti „Handoff“ nustatymų skiltyje „Bendrieji“, o įr
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Tvarkyti prijungtas programas</translation>
 <translation id="567881659373499783"><ph name="PRODUCT_VERSION" /> versija</translation>
+<translation id="5681317534997853121">Naudokite „Gemini“ atsargiai ir <ph name="BEGIN_LINK" />saugiai<ph name="END_LINK" />. Jūs atsakote už „Gemini“ veiksmus atliekant užduotį, įskaitant klaidas ir <ph name="BEGIN_LINK" />netikėtus rezultatus<ph name="END_LINK" />, pvz., pirkinius.</translation>
 <translation id="5683499062697987550">Jei norite naudoti ir saugoti slaptažodžius „Google“ paskyroje, patvirtinkite savo tapatybę.</translation>
 <translation id="5684761169742812828">Šis slaptažodis atskleistas įvykus duomenų saugos pažeidimui internete. Jei dabar neturite laiko jo pakeisti, „Google“ rekomenduoja išsaugoti šį perspėjimą, kad prisimintumėte vėliau.</translation>
 <translation id="5691020463738411542">Sinchronizuokite Saugaus naršymo nuostatas įrenginiuose</translation>
@@ -2567,6 +2571,7 @@ Galite bet kada paleisti iš naujo.</translation>
 <translation id="8900845556227858314">Naršyklės programa</translation>
 <translation id="8903042868629070803">Jei esate 18 metų ar vyresni, „Google“ taip pat naudoja jūsų istoriją <ph name="BEGIN_LINK" />generatyviniams DI modeliams mokyti<ph name="END_LINK" />. Galite bet kada <ph name="BEGIN_LINK" />išjungti šią funkciją<ph name="END_LINK" /> būsimiems pokalbiams.</translation>
 <translation id="890565330728586731">Atgal</translation>
+<translation id="8907218563710492903">Visada</translation>
 <translation id="8907722425137681851">Rasti puslapyje…</translation>
 <translation id="8909135823018751308">Bendrinti…</translation>
 <translation id="8909459547399237818">Pasirinkite Slaptažodžių tvarkyklė, tada palieskite „Pridėti valdiklį“</translation>

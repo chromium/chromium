@@ -297,6 +297,7 @@
 <translation id="2158475082070321257">複製突顯文字的連結</translation>
 <translation id="2163089732491971196">如要將 Chrome 的資料儲存至 Google 帳戶及使用這類資料，請輸入密碼短語</translation>
 <translation id="2164015935042801524">在此按一下右鍵即可直向顯示分頁</translation>
+<translation id="216428714472334158">你現可透過工具列盡情向 Gemini 發問</translation>
 <translation id="2166228530126694506">版本 <ph name="VERSION_NUMBER" /></translation>
 <translation id="2172688499998841696">圖片描述功能已關閉</translation>
 <translation id="2172905120685242547">要關閉視窗嗎？</translation>
@@ -790,7 +791,6 @@
 <translation id="4095146165863963773">要刪除應用程式資料嗎？</translation>
 <translation id="4095483462103784441">建立新分頁群組</translation>
 <translation id="4098552968111329864">為確保你在 Chrome 上的工作成果安全，你的機構將可在你登入 Chrome 時查看或管理特定資料</translation>
-<translation id="4105527135143631701">打開咗「Google 密碼管理工具」更新</translation>
 <translation id="4107207375883769436">機構可能需要查看和管理工作設定檔中的瀏覽資料 (例如瀏覽記錄和密碼)</translation>
 <translation id="4112868928070921050">同意將 Google Workspace 連結至「搜尋」服務</translation>
 <translation id="4113030288477039509">由管理員管理</translation>
@@ -1517,7 +1517,6 @@
 <translation id="6815692190508268848">已套用外觀偏好設定</translation>
 <translation id="6817747507826986771">快速分享此頁面。如要編輯此捷徑，請按住捷徑按鈕。</translation>
 <translation id="6820686453637990663">CVC</translation>
-<translation id="6820942662346226299">閂咗「Google 密碼管理工具」更新</translation>
 <translation id="6824933543577433709">近期活動頁底面板閂咗</translation>
 <translation id="6828070228333235514">停止追蹤價格</translation>
 <translation id="6830728435402077660">不安全</translation>

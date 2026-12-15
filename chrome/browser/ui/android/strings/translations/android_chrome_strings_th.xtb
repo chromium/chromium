@@ -297,6 +297,7 @@
 <translation id="2158475082070321257">คัดลอกลิงก์ไปยังไฮไลต์</translation>
 <translation id="2163089732491971196">โปรดป้อนพาสเฟรสเพื่อใช้และบันทึกข้อมูล Chrome ในบัญชี Google</translation>
 <translation id="2164015935042801524">คลิกขวาที่นี่เพื่อแสดงแท็บในแนวตั้ง</translation>
+<translation id="216428714472334158">ตอนนี้คุณสามารถขอความช่วยเหลือจาก Gemini ได้ทุกเรื่องจากแถบเครื่องมือ</translation>
 <translation id="2166228530126694506">เวอร์ชัน <ph name="VERSION_NUMBER" /></translation>
 <translation id="2172688499998841696">คำอธิบายรูปภาพปิดอยู่</translation>
 <translation id="2172905120685242547">ปิดหน้าต่างใช่ไหม</translation>
@@ -790,7 +791,6 @@
 <translation id="4095146165863963773">ลบข้อมูลแอปไหม</translation>
 <translation id="4095483462103784441">สร้างกลุ่มแท็บใหม่</translation>
 <translation id="4098552968111329864">องค์กรของคุณจะดูหรือจัดการข้อมูลบางอย่างได้เพื่อรักษาความปลอดภัยให้กับการทำงานของคุณใน Chrome เมื่อคุณลงชื่อเข้าใช้ Chrome</translation>
-<translation id="4105527135143631701">การอัปเดตเครื่องมือจัดการรหัสผ่านบน Google เปิดอยู่</translation>
 <translation id="4107207375883769436">องค์กรของคุณอาจต้องดูและจัดการข้อมูลการท่องเว็บในโปรไฟล์งาน เช่น ประวัติการท่องเว็บและรหัสผ่าน</translation>
 <translation id="4112868928070921050">ความยินยอมในการเชื่อมต่อ Google Workspace กับบริการ Search</translation>
 <translation id="4113030288477039509">มีการจัดการโดยผู้ดูแลระบบ</translation>
@@ -1517,7 +1517,6 @@
 <translation id="6815692190508268848">ใช้ค่ากำหนดลักษณะที่ปรากฏแล้ว</translation>
 <translation id="6817747507826986771">แชร์หน้านี้อย่างรวดเร็ว หากต้องการแก้ไขทางลัดนี้ ให้แตะค้างไว้</translation>
 <translation id="6820686453637990663">CVC</translation>
-<translation id="6820942662346226299">การอัปเดตเครื่องมือจัดการรหัสผ่านบน Google ปิดอยู่</translation>
 <translation id="6824933543577433709">ปิด Bottom Sheet กิจกรรมล่าสุดแล้ว</translation>
 <translation id="6828070228333235514">หยุดติดตามราคา</translation>
 <translation id="6830728435402077660">ไม่ปลอดภัย</translation>

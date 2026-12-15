@@ -95,6 +95,7 @@
 <translation id="1086486568852410168">Hae Google Lensilla</translation>
 <translation id="1090126737595388931">Ei käynnissä olevia taustasovelluksia</translation>
 <translation id="109038914521989341">Kerro, miksi kopioit tätä dataa:</translation>
+<translation id="1092336815781089546">Laita pois päältä, niin sivu siirtyy keskittymistilaan</translation>
 <translation id="1094158807129647987">Kysy tästä: "<ph name="SELECTION" />"</translation>
 <translation id="1095879482467973146">Google Salasanat verkossa</translation>
 <translation id="1097016918605049747">Sivua ei voitu kääntää</translation>
@@ -1927,6 +1928,7 @@
 <translation id="3088052000289932193">Sivusto käyttää MIDIä</translation>
 <translation id="3088325635286126843">Nimeä uudelleen...</translation>
 <translation id="3089137131053189723">Haku tyhjennetty</translation>
+<translation id="3089311951553368322">Tarjous hylätty</translation>
 <translation id="3093714882666365141">Älä salli sivustojen asentaa maksujen käsittelijöitä</translation>
 <translation id="3094521107841754472">Hinta on muuttunut. Se on nyt <ph name="CURRENT_PRICE" /> (aiemmin <ph name="PREVIOUS_PRICE" />).</translation>
 <translation id="3099754485438181407">Kokeile uutta tyyliä asetuksista. Voit milloin tahansa vaihtaa takaisin klassiseen tyyliin.</translation>
@@ -2621,6 +2623,7 @@
 <translation id="3786224729726357296">Poista sivuston <ph name="SITE" /> sivustodata ja luvat</translation>
 <translation id="3786890785076278600">Staattinen viiva</translation>
 <translation id="3787434344076711519">Odottaa käännöstä</translation>
+<translation id="378881628763859478">Seuraava kokous on huomenna klo <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">SharePoint- ja OneDrive-tiedostot</translation>
 <translation id="3789493399245366422">koko näyttö, koko näytön tila, suurenna, immersiivinen, piilota työkalupalkki, esitys, F11</translation>
 <translation id="3789841737615482174">Asenna</translation>
@@ -2899,6 +2902,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Asetukset tallennettiin. Synkronointi aloitettiin.</translation>
+<translation id="4090539374356483788">Ei kokouksia tänään</translation>
 <translation id="4091346685368677743">Jaa järjestelmän audiolle. Laite mykistetään palautteen estämiseksi.</translation>
 <translation id="4092709865241032354">Lisää käyttäjätunnuksesi tälle sivustolle, jotta Google Salasanat voi tallentaa sisäänkirjautumistiedot</translation>
 <translation id="4093955363990068916">Paikallinen tiedosto:</translation>
@@ -2938,6 +2942,7 @@
 <translation id="4135370802895537423">Avaa linkki oikeanpuoleisessa näkymässä</translation>
 <translation id="4137923333452716643">Korosta teksti, jonka haluat avata lukutilassa</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> – HID-laite yhdistetty</translation>
+<translation id="4142827529465076053"><ph name="PRESET_NAME" /> säilytetty</translation>
 <translation id="4146026355784316281">Avaa aina järjestelmän katselusovelluksella</translation>
 <translation id="4148957013307229264">Asennetaan...</translation>
 <translation id="4150201353443180367">Näyttö</translation>
@@ -4033,6 +4038,7 @@
 <translation id="5357010010552553606">Automaattinen siirtyminen koko näytön tilaan kielletty</translation>
 <translation id="5359910752122114278">1 tulos</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> välilehti</translation>
+<translation id="5361178654165527562">Seuraavien seitsemän päivän kokoukset näkyvät täällä</translation>
 <translation id="5362741141255528695">Valitse yksityinen avaintiedosto.</translation>
 <translation id="536278396489099088">ChromeOS:n järjestelmän tila ja raportit</translation>
 <translation id="5362916924854054326">Älä näytä SharePoint- ja OneDrive-tiedostoja</translation>
@@ -4512,6 +4518,7 @@
 Julkinen eksponentti (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bittiä):
 <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Salli datan tallentaminen</translation>
+<translation id="5915683862610989323">Ajasta myöhemmäksi</translation>
 <translation id="5916664084637901428">Päällä</translation>
 <translation id="59174027418879706">Käytössä</translation>
 <translation id="5922493635960054020">Estä pääsy JavaScript-optimoijaan uusilla vierailuilla sivustoilla. Edellyttää Selaussuojaa</translation>
@@ -5637,6 +5644,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="71200494435060621">Liity nimellä <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Älykkäät väliviivat</translation>
 <translation id="7123030151043029868">Useiden tiedostojen automaattinen lataaminen sallittu</translation>
+<translation id="7123552243137865079">Tämän päivän ja huomisen kokoukset näkyvät täällä</translation>
 <translation id="7124712201233930202">Sisältö ei noudata organisaation käytäntöjä</translation>
 <translation id="7125576351373654452">Kirjaudu sisään, niin voit käyttää esimerkiksi laajennuksia kaikilla laitteilla</translation>
 <translation id="7127980134843952133">Lataushistoria</translation>
@@ -6020,6 +6028,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7517292544534877198">Käytä Googlen oletussalausta Google-tilisi salasanoissa</translation>
 <translation id="7517959947270534934">Perheenjäsenesi ei voi vastaanottaa salasanoja tällä hetkellä. Pyydä häntä päivittämään Chrome ja synkronoimaan salasanat.</translation>
 <translation id="7518079994230200553">Vaihtoehto ei ole juuri nyt käytettävissä.</translation>
+<translation id="7518369641379048523">Vaihdettu pystysuuntaisiin välilehtiin</translation>
 <translation id="752021853309481824">Kirjaudu sisään käyttäjänä <ph name="EMAIL" />, niin voit käyttää esimerkiksi tallennettuja tietoja kaikilla laitteillasi</translation>
 <translation id="752098910262610337">Näytä pikakuvakkeet</translation>
 <translation id="7521805955117875767">Kirjanmerkkipalkki on piilotettu, koska et ole käyttänyt sitä viime aikoina</translation>
@@ -6468,6 +6477,7 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="803639495237134713">Muokkaa pikanäppäintä</translation>
 <translation id="8036504271468642248">Edellinen lause</translation>
 <translation id="8037117027592400564">Käyttää kaikkea puhesynteesin avulla luettua tekstiä</translation>
+<translation id="8037262207035689217"><ph name="PRESET_NAME" /> otettu käyttöön</translation>
 <translation id="8037357227543935929">Kysy (oletus)</translation>
 <translation id="803771048473350947">Tiedosto</translation>
 <translation id="8037801708772278989">Tarkistettu juuri äsken</translation>
@@ -6584,6 +6594,7 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="8160775796528709999">Laita Livetekstitys päälle asetuksista, jotta näet audion ja videon tekstitykset</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Jatka selaamista</translation>
+<translation id="8162119658466024976">Seuraava kokous on <ph name="DAY" /> klo <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Siirrä välilehti uuteen ikkunaan}other{Siirrä välilehdet uuteen ikkunaan}}</translation>
 <translation id="8163152278172770963">Älä salli sivustojen siirtyä pikkuruututilaan automaattisesti</translation>
 <translation id="8163708146810922598">vanhin</translation>

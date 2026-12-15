@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="nl">
+<translation id="1074351264807130949">Gemini in Chrome gebruikt automatisch browsen om in je tabbladen te werken en je te helpen taken uit te voeren, zoals een afspraak maken of een winkelwagen te vullen. Gemini toont de stappen die het neemt en probeert om je bevestiging te krijgen voordat het gevoelige stappen uitvoert. Je kunt op elk moment stoppen of zelf de controle overnemen.</translation>
 <translation id="1076643793026027628">Chrome opent YouTube-incognitolinks automatisch in de incognitomodus.</translation>
 <translation id="1081114897601629648">De volgende wachtwoorden zijn niet geïmporteerd in Google Wachtwoordmanager omdat ze niet voldoen aan de vereisten.</translation>
 <translation id="1086486568852410168">Zoeken met Google Lens</translation>
@@ -164,6 +165,7 @@ Je kunt pas nieuwe bookmarks opslaan in je account als je er een paar hebt verwi
 <translation id="4647910807533196601">Open mijn nieuwste tabblad in Chrome.</translation>
 <translation id="4693084815234024320">Je bent in de Chrome-incognitomodus</translation>
 <translation id="4713740144985377441">Ga terug naar Chrome om je bestand te uploaden</translation>
+<translation id="472030797110265740">Gemini in Chrome gebruikt automatisch browsen om in je tabbladen te werken en taken uit te voeren die je Gemini geeft. <ph name="BEGIN_LINK" />Meer informatie<ph name="END_LINK" /></translation>
 <translation id="4724297637870447613">Chrome overal gebruiken</translation>
 <translation id="4733290155432110050">Meteen naar Chrome</translation>
 <translation id="4738647308035481133">Google Chrome-pagina</translation>
@@ -245,6 +247,7 @@ Wacht een paar minuten voordat je van account wisselt. Als je nu van account wis
 <translation id="6373751563207403289">Veiligheidscheck beschermt je onder andere tegen gegevenslekken en onveilige websites. Krijg meldingen over privacy- of beveiligingsproblemen die Chrome voor je opspoort.</translation>
 <translation id="6389317667633680932">Ontdek nieuwe functies waarmee je alles uit Chrome kunt halen.</translation>
 <translation id="6427126399757991875">Je organisatie stelt Chrome in…</translation>
+<translation id="6453685805545451386">Krijg meer gedaan met automatisch browsen in Chrome</translation>
 <translation id="6481963882741794338">Koppel Chrome en andere Google-services voor personalisatie en andere doeleinden</translation>
 <translation id="6484712497741564393">Ingelogd als <ph name="EMAIL" />.
 

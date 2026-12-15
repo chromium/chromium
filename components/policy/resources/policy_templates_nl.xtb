@@ -656,6 +656,7 @@ Als dit beleid is ingesteld op een waarde hoger dan 0 en lager dan 2147483647, w
 
 Andere instellingen voor apparaatupdates, zoals versie vastzetten (<ph name="DEVICE_TARGET_VERSION_PREFIX_POLICY" />), updates uitzetten (<ph name="DEVICE_AUTO_UPDATE_DISABLED_POLICY" />) of instellingen voor releasekanalen (<ph name="DEVICE_RELEASE_CHANNEL_POLICY" />), kunnen voorkomen dat het apparaat de vereiste updates krijgt om met de migratie te beginnen, zelfs als hier een doeldatum is ingesteld. Beleid dat altijd moet worden toegepast. Niet ingesteld komt overeen met de Google-standaard, omdat de waarde van dit beleid van invloed kan zijn op de verwerking van het beleid voor apparaatupdates.</translation>
 <translation id="1447252610864877219">Toestaan dat de Gemini-app actie onderneemt op de webpagina's.</translation>
+<translation id="1448532609997015362">RTP-headerversleuteling (cryptex) aanzetten voor WebRTC</translation>
 <translation id="1449083855104537880">Als je het beleid instelt op True, worden de toegankelijkheidsopties weergegeven in het systeemvakmenu. Als je het beleid instelt op False, worden de opties niet weergegeven in het menu.
 
       Als je het beleid instelt, kunnen gebruikers het niet wijzigen. Als je het beleid niet instelt, worden de toegankelijkheidsopties niet weergegeven in het menu, maar kunnen gebruikers ze tonen via de pagina Instellingen.
@@ -1085,6 +1086,15 @@ In <ph name="MAC_OS_NAME" /> is deze functionaliteit alleen beschikbaar voor ins
 Als je het beleid <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> niet instelt of niet toepast, worden deze beleidsregels genegeerd op browserniveau voor beheerde apparaten. Op andere platforms dan <ph name="PRODUCT_OS_NAME" /> wordt dat beleid alleen ondersteund in browsers die zijn ingeschreven voor <ph name="PRODUCT_NAME" /> met <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" />.
 
 Als je het beleid <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> niet instelt of niet toepast voor beheerde profielen, wordt dit beleid genegeerd op profielniveau.</translation>
+<translation id="167696939740943514">Dit beleid beheert RTP-headerversleuteling zoals gedefinieerd in RFC 9335 ('cryptex') voor WebRTC.
+
+Als je dit beleid toepast, wordt RTP-headerversleuteling onderhandeld voor WebRTC, tenzij de site rtpHeaderEncryptionPolicy instelt op disable.
+
+Als je dit beleid niet toepast, wordt RTP-headerversleuteling niet aangeboden of geaccepteerd voor WebRTC, tenzij de site rtpHeaderEncryptionPolicy instelt op require.
+
+Als je dit beleid niet instelt, wordt de waarde ingesteld door het standaard uitrolproces voor RTP-headerversleuteling voor WebRTC.
+
+Dit beleid is een tijdelijke maatregel en wordt na een aantal mijlpalen verwijderd.</translation>
 <translation id="1678137412645922426">Beheert het gebruik van <ph name="AES_KL_NAME" /> voor versleuteling van gebruikersopslag (als dit wordt ondersteund)</translation>
 <translation id="1682063842123336408">Dvrije opslagruimte (in GB) die is vereist om <ph name="PLUGIN_VM_NAME" /> te installeren.
 
@@ -4007,6 +4017,7 @@ Dit is verwijderd in Chrome 145. We raden je aan in plaats daarvan de methode re
       Ga naar https://chromeenterprise.google/policies/url-patterns voor gedetailleerde informatie over geldige site-URL-patronen. Jokertekens (<ph name="WILDCARD_VALUE" />) zijn toegestaan. Dit beleid zoekt alleen overeenkomsten op basis van de oorsprong, dus elk pad in het URL-patroon wordt genegeerd.
 
       Als dit beleid niet is ingesteld voor een site, is het beleid van <ph name="DEFAULT_LOCAL_FONTS_SETTING_POLICY_NAME" /> van toepassing op de site (als dit is ingesteld), anders worden de standaardinstellingen van de browser gevolgd en kunnen gebruikers per site kiezen of ze dit recht willen verlenen.</translation>
+<translation id="3435774311504119791">Standaardwaarde gebruiken voor RTP-headerversleuteling voor WebRTC</translation>
 <translation id="3435796032110614169">Verwijderen van afdrukgeschiedenis toestaan</translation>
 <translation id="3435849940943480491">Afgedwongen geïnstalleerde extensies staan altijd aan in de geïsoleerde modus en kunnen niet worden uitgezet</translation>
 <translation id="3436217793443508863">De tijdsduur zonder gebruikersinvoer waarna het scherm wordt vergrendeld als er op de batterij wordt gewerkt (in milliseconden)</translation>
@@ -10312,6 +10323,7 @@ Als een domein niet in de lijst staat, is <ph name="PASSWORD_MANAGER_NAME" /> be
 Als je het beleid niet instelt, is <ph name="PASSWORD_MANAGER_NAME" /> beschikbaar voor alle domeinen.
 
 Ga naar https://support.google.com/chrome/a?p=url_blocklist_filter_format voor uitgebreide informatie over geldige <ph name="URL_LABEL" />-patronen.</translation>
+<translation id="7350486684289471921">RTP-headerversleuteling voor WebRTC aanzetten</translation>
 <translation id="7357148531287978404">Audio-invoer uitzetten</translation>
 <translation id="7358299261566939984">ServiceWorkerAutoPreload aanzetten</translation>
 <translation id="7358359585412734876"><ph name="LACROS_NAME" /> aanzetten</translation>
@@ -10709,6 +10721,7 @@ Ga naar https://chromeenterprise.google/policies/url-patterns voor gedetailleerd
 <translation id="7635106595080609261">Als je dit beleid toepast of niet instelt, kan Chrome dialoogvensters voor het selecteren van bestanden bekijken en kunnen gebruikers deze openen.
 
       Als je het beleid niet toepast, wordt er in plaats daarvan altijd een bericht getoond als gebruikers acties uitvoeren die een dialoogvenster voor het selecteren van bestanden aanroepen, zoals bookmarks importeren, bestanden uploaden en links opslaan. Er wordt vanuit gegaan dat de gebruiker op Annuleren heeft geklikt in het dialoogvenster voor het selecteren van bestanden.</translation>
+<translation id="7636125652726482842">RTP-headerversleuteling voor WebRTC uitzetten</translation>
 <translation id="7637522465980672147">Gezichtsbediening aanzetten</translation>
 <translation id="7638300388094655454">Google Cast</translation>
 <translation id="7638764766629234761">Systeemmeldingen toestaan</translation>

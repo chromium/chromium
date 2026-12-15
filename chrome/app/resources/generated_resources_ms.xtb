@@ -96,6 +96,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1086486568852410168">Cari dengan Google Lens</translation>
 <translation id="1090126737595388931">Tiada Apl Latar Belakang Dijalankan</translation>
 <translation id="109038914521989341">Sila masukkan sebab untuk menyalin data ini:</translation>
+<translation id="1092336815781089546">Matikan untuk menukar halaman anda kepada Fokus</translation>
 <translation id="1094158807129647987">Tanya Perihal “<ph name="SELECTION" />”</translation>
 <translation id="1095879482467973146">Google Password Manager pada web</translation>
 <translation id="1097016918605049747">Halaman ini tidak dapat diterjemahkan</translation>
@@ -1933,6 +1934,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3088052000289932193">Tapak menggunakan MIDI</translation>
 <translation id="3088325635286126843">&amp;Namakan semula...</translation>
 <translation id="3089137131053189723">Carian dikosongkan</translation>
+<translation id="3089311951553368322">Promosi diketepikan</translation>
 <translation id="3093714882666365141">Jangan benarkan laman memasang pengendali pembayaran</translation>
 <translation id="3094521107841754472">Harga telah berubah daripada <ph name="PREVIOUS_PRICE" /> kepada <ph name="CURRENT_PRICE" />.</translation>
 <translation id="3099754485438181407">Cuba gaya baharu dalam tetapan. Anda boleh beralih kembali kepada rupa klasik pada bila-bila masa.</translation>
@@ -2949,6 +2951,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4135370802895537423">Buka pautan dalam paparan kanan</translation>
 <translation id="4137923333452716643">Serlahkan teks yang mahu anda buka dalam mod membaca</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> - Peranti HID disambungkan</translation>
+<translation id="4142827529465076053"><ph name="PRESET_NAME" /> disimpan</translation>
 <translation id="4146026355784316281">Sentiasa Buka dengan Alat Lihat Sistem</translation>
 <translation id="4148957013307229264">Memasang...</translation>
 <translation id="4150201353443180367">Paparan</translation>
@@ -4526,6 +4529,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
   Eksponen Awam (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bit):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Benarkan penyimpanan data</translation>
+<translation id="5915683862610989323">Jadualkan untuk kemudian</translation>
 <translation id="5916664084637901428">Hidupkan</translation>
 <translation id="59174027418879706">Didayakan</translation>
 <translation id="5922493635960054020">Sekat akses kepada pengoptimum JavaScript pada laman yang baru dilawati. Memerlukan Penyemakan Imbas Selamat</translation>
@@ -6042,6 +6046,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="7517292544534877198">Gunakan penyulitan lalai Google untuk kata laluan dalam Google Account anda</translation>
 <translation id="7517959947270534934">Ahli keluarga anda tidak boleh menerima kata laluan sekarang. Minta mereka mengemaskinikan Chrome dan menyegerakkan kata laluan mereka.</translation>
 <translation id="7518079994230200553">Pilihan ini tidak tersedia sekarang.</translation>
+<translation id="7518369641379048523">Beralih kepada tab menegak</translation>
 <translation id="752021853309481824">Untuk mendapatkan maklumat anda yang disimpan dan pelbagai lagi pada semua peranti anda, log masuk sebagai <ph name="EMAIL" /></translation>
 <translation id="752098910262610337">Paparkan pintasan</translation>
 <translation id="7521805955117875767">Bar penanda halaman anda telah disembunyikan kerana anda tidak menggunakan bar penanda halaman tersebut baru-baru ini</translation>
@@ -6492,6 +6497,7 @@ Simpan fail kunci anda di tempat selamat. Anda akan memerlukannya untuk mencipta
 <translation id="803639495237134713">Sesuaikan Pintasan Papan Kekunci</translation>
 <translation id="8036504271468642248">Ayat sebelumnya</translation>
 <translation id="8037117027592400564">Baca semua teks yang dituturkan menggunakan pertuturan disintesiskan</translation>
+<translation id="8037262207035689217">Beralih kepada <ph name="PRESET_NAME" /></translation>
 <translation id="8037357227543935929">Tanya (lalai)</translation>
 <translation id="803771048473350947">Fail</translation>
 <translation id="8037801708772278989">Disemak sebentar tadi</translation>

@@ -95,6 +95,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="1086486568852410168">Pretraži putem Google Objektiva</translation>
 <translation id="1090126737595388931">Nema aplikacija koje rade u pozadini</translation>
 <translation id="109038914521989341">Unesite razlog kopiranja ovih podataka:</translation>
+<translation id="1092336815781089546">Isključite da biste stranicu prebacili na način rada Fokus</translation>
 <translation id="1094158807129647987">Pitajte o pojmu "<ph name="SELECTION" />"</translation>
 <translation id="1095879482467973146">Google upravitelj lozinki na webu</translation>
 <translation id="1097016918605049747">Prijevod stranice nije uspio</translation>
@@ -1925,6 +1926,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="3088052000289932193">Web lokacija koristi MIDI uređaj</translation>
 <translation id="3088325635286126843">&amp;Promijeni naziv…</translation>
 <translation id="3089137131053189723">Pretraživanje je izbrisano</translation>
+<translation id="3089311951553368322">Promocija je odbačena</translation>
 <translation id="3093714882666365141">Nemoj dozvoliti web lokacijama instaliranje obrađivača plaćanja</translation>
 <translation id="3094521107841754472">Cijena je promijenjena iz <ph name="PREVIOUS_PRICE" /> u <ph name="CURRENT_PRICE" />.</translation>
 <translation id="3099754485438181407">Isprobajte novi stil u postavkama. Uvijek se možete vratiti na klasični izgled.</translation>
@@ -2939,6 +2941,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="4135370802895537423">Otvori link u desnom prikazu</translation>
 <translation id="4137923333452716643">Istaknite tekst koji želite otvoriti u načinu rada za čitanje</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> – povezan je HID uređaj</translation>
+<translation id="4142827529465076053">Zadržano: <ph name="PRESET_NAME" /></translation>
 <translation id="4146026355784316281">Uvijek otvori u prikazivaču sistema</translation>
 <translation id="4148957013307229264">Instaliranje…</translation>
 <translation id="4150201353443180367">Ekran</translation>
@@ -4513,6 +4516,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
   Javni eksponent (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bitova):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Dozvoli pohranjivanje podataka</translation>
+<translation id="5915683862610989323">Zakaži za kasnije</translation>
 <translation id="5916664084637901428">Uključeno</translation>
 <translation id="59174027418879706">Omogućeno</translation>
 <translation id="5922493635960054020">Blokirajte pristup JavaScript optimizatoru na novoposjećenim web lokacijama. Zahtijeva Sigurno pregledanje</translation>
@@ -6025,6 +6029,7 @@ Imate još # ugroženih lozinki. Googleov Upravitelj lozinki preporučuje da odm
 <translation id="7517292544534877198">Koristi Googleovo zadano šifriranje za lozinke na Google računu</translation>
 <translation id="7517959947270534934">Član porodice trenutno ne može primiti lozinke. Zatražite da ažurira Chrome i sinhronizira lozinke.</translation>
 <translation id="7518079994230200553">Ta opcija trenutno nije dostupna.</translation>
+<translation id="7518369641379048523">Prešli ste na okomite kartice</translation>
 <translation id="752021853309481824">Da dobijate sačuvane informacije i druge stavke na svim svojim uređajima, prijavite se kao <ph name="EMAIL" /></translation>
 <translation id="752098910262610337">Prikaži prečice</translation>
 <translation id="7521805955117875767">Traka oznaka je sakrivena jer je niste koristili u posljednje vrijeme</translation>
@@ -6473,6 +6478,7 @@ Fajl ključa: <ph name="KEY_FILE" />
 <translation id="803639495237134713">Prilagodite prečicu na tastaturi</translation>
 <translation id="8036504271468642248">Prethodna rečenica</translation>
 <translation id="8037117027592400564">Čitaj naglas sav tekst koristeći sintetizirani glas</translation>
+<translation id="8037262207035689217">Prešli ste na: <ph name="PRESET_NAME" /></translation>
 <translation id="8037357227543935929">Pitaj (zadano)</translation>
 <translation id="803771048473350947">Fajl</translation>
 <translation id="8037801708772278989">Upravo provjereno</translation>

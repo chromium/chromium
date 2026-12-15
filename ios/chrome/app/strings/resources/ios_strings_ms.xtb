@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Nama panggilan</translation>
 <translation id="169048873465870056">Alih keluar tab dan padamkan kumpulan?</translation>
 <translation id="1692115862433274081">Gunakan akaun lain</translation>
+<translation id="1692775886887472370">Semak pelan semak imbas automatik</translation>
 <translation id="1698090540708020240">Import kata laluan…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> dipilih</translation>
 <translation id="1702583479431863204">Laman dinyahsematkan</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Padamkan selepas 1 Bulan</translation>
 <translation id="2161446265348023004">Tukar kepada tetingkap terbuka</translation>
 <translation id="2164946989711475905">Log masuk…</translation>
+<translation id="2169879829959363619">Gemini memilih laman yang akan digunakan untuk melengkapkan tugasan dan mungkin berkongsi maklumat peribadi anda. Anda bertanggungjawab terhadap tindakan Gemini semasa melaksanakan tugasan.</translation>
 <translation id="2175927920773552910">Kod QR</translation>
 <translation id="2180338296831857171">Padamkan alamat</translation>
 <translation id="218350106843433823">Autolengkap kata laluan &amp; kunci laluan</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Tab terakhir yang anda buka merentas semua peranti anda</translation>
 <translation id="325717987950204592">Ketik "Privasi dan Keselamatan"</translation>
 <translation id="3259451381796379533">Akaun ini tidak akan berfungsi dengan Gemini. Log masuk dengan Google Account yang lain.</translation>
+<translation id="3265340268770723962">Luluskan rancangan</translation>
 <translation id="3265736395246760288">Log masuk dengan lebih pantas daripada mana-mana peranti anda yang disegerakkan.</translation>
 <translation id="3268166994745151153">Hal ini bermakna anda akan kehilangan kemajuan semasa anda</translation>
 <translation id="3272527697863656322">Batal</translation>
@@ -1496,6 +1499,7 @@ Serah mestilah turut didayakan dalam bahagian Umum pada Tetapan dan peranti anda
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Urus Apl Disambungkan</translation>
 <translation id="567881659373499783">Versi <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Gunakan Gemini dengan berhati-hati dan <ph name="BEGIN_LINK" />selamat<ph name="END_LINK" />. Anda bertanggungjawab terhadap tindakan Gemini semasa melaksanakan tugas, termasuk kesilapan dan <ph name="BEGIN_LINK" />hasil yang tidak dijangka<ph name="END_LINK" /> seperti pembelian.</translation>
 <translation id="5683499062697987550">Untuk menggunakan dan menyimpan kata laluan dalam Google Account anda, sahkan identiti anda.</translation>
 <translation id="5684761169742812828">Kata laluan ini terdedah kepada pelanggaran data pada Internet. Jika anda tiada masa untuk menukar kata laluan sekarang, Google mengesyorkan untuk amaran ini mengingatkan anda semula nanti.</translation>
 <translation id="5691020463738411542">Segerakkan pilihan penyemakan imbas selamat merentas peranti</translation>
@@ -2567,6 +2571,7 @@ Anda boleh memulakan semula pada bila-bila masa.</translation>
 <translation id="8900845556227858314">Apl Penyemak Imbas</translation>
 <translation id="8903042868629070803">Jika anda berumur 18 tahun ke atas, Google juga menggunakan sejarah anda untuk <ph name="BEGIN_LINK" />melatih model AI generatif<ph name="END_LINK" />. Anda boleh <ph name="BEGIN_LINK" />mematikan ciri ini<ph name="END_LINK" /> untuk sembang masa hadapan pada bila-bila masa.</translation>
 <translation id="890565330728586731">Kembali</translation>
+<translation id="8907218563710492903">Sentiasa</translation>
 <translation id="8907722425137681851">Cari dalam halaman…</translation>
 <translation id="8909135823018751308">Kongsi…</translation>
 <translation id="8909459547399237818">Pilih Password Manager, kemudian ketik Tambah Widget</translation>

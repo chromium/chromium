@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Lempinimi</translation>
 <translation id="169048873465870056">Poistetaanko välilehti ja ryhmä?</translation>
 <translation id="1692115862433274081">Käytä toista tiliä</translation>
+<translation id="1692775886887472370">Tarkista automaattiselauksen paketti</translation>
 <translation id="1698090540708020240">Tuo salasanoja…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> valittu</translation>
 <translation id="1702583479431863204">Sivusto irrotettu</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Poista kuukauden päästä</translation>
 <translation id="2161446265348023004">Vaihda avoimeen ikkunaan</translation>
 <translation id="2164946989711475905">Kirjaudu sisään…</translation>
+<translation id="2169879829959363619">Gemini valitsee, mitä sivustoja käytetään tehtävän suorittamiseen, ja se voi jakaa henkilökohtaisia tietojasi. Olet vastuussa Geminin toiminnasta tehtävien aikana.</translation>
 <translation id="2175927920773552910">QR-koodi</translation>
 <translation id="2180338296831857171">Poista osoitteet</translation>
 <translation id="218350106843433823">Salasanojen ja avainkoodien automaattinen täyttö</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Viimeinen avoin välilehti kaikilla laitteillasi</translation>
 <translation id="325717987950204592">Valitse "Yksityisyys ja turvallisuus"</translation>
 <translation id="3259451381796379533">Tämä tili ei toimi Geminin kanssa. Kirjaudu toiselle Google-tilille.</translation>
+<translation id="3265340268770723962">Hyväksy suunnitelma</translation>
 <translation id="3265736395246760288">Kirjaudu sisään nopeammin kaikilla synkronoiduilla laitteilla.</translation>
 <translation id="3268166994745151153">Tämä tarkoittaa, että menetät nykyisen edistymisen</translation>
 <translation id="3272527697863656322">Peru</translation>
@@ -1496,6 +1499,7 @@ Handoff täytyy ottaa käyttöön myös Asetusten Yleiset-osiossa. Lisäksi mole
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Ylläpidä yhdistettyjä sovelluksia</translation>
 <translation id="567881659373499783">Versio <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Käytä Geminiä harkiten ja <ph name="BEGIN_LINK" />turvallisesti<ph name="END_LINK" />. Olet vastuussa siitä, mitä Gemini tekee tehtävän aikana, mukaan lukien virheet ja <ph name="BEGIN_LINK" />odottamattomat tulokset<ph name="END_LINK" />, esimerkiksi ostokset.</translation>
 <translation id="5683499062697987550">Vahvista henkilöllisyytesi, jotta voit käyttää ja tallentaa salasanoja Google-tililläsi.</translation>
 <translation id="5684761169742812828">Tämä salasana vaarantui tietosuojaloukkauksessa internetissä. Jos sinulla ei ole aikaa muuttaa sitä juuri nyt, Google suosittelee, että säilytät tämän varoituksen myöhempää varten.</translation>
 <translation id="5691020463738411542">Synkronoi selaussuoja-asetukset laitteiden välillä</translation>
@@ -2567,6 +2571,7 @@ Voit aloittaa uudelleen milloin tahansa.</translation>
 <translation id="8900845556227858314">Selainsovellus</translation>
 <translation id="8903042868629070803">Jos olet vähintään 18-vuotias, Google käyttää historiaasi myös <ph name="BEGIN_LINK" />generatiivisten tekoälymallien kouluttamiseen<ph name="END_LINK" />. Voit <ph name="BEGIN_LINK" />estää tämän<ph name="END_LINK" /> tulevien keskustelujen osalta milloin tahansa.</translation>
 <translation id="890565330728586731">Takaisin</translation>
+<translation id="8907218563710492903">Aina</translation>
 <translation id="8907722425137681851">Hae sivulta…</translation>
 <translation id="8909135823018751308">Jaa…</translation>
 <translation id="8909459547399237818">Valitse Salasanat ja sitten Lisää widget</translation>

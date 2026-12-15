@@ -93,6 +93,7 @@ Uusia kirjanmerkkejä ei voi tallentaa tilillesi, ennen kuin poistat joitakin. J
 <translation id="2640367368802736659">Chromium-vinkki: Hae näkemiäsi asioita Google Lensillä</translation>
 <translation id="2650312721222849884">Laita synkronointi päälle, niin voit nähdä Chromium-välilehtesi missä tahansa</translation>
 <translation id="2684230048001240293">Aseta Chromium oletusselaimeksi, niin voit synkronoida välilehdet, salasanat ja maksutiedot kaikilla laitteillasi</translation>
+<translation id="2718579559592158649">Hoida asioita Chromiumin automaattisella selauksella</translation>
 <translation id="2730884209570016437">Chromium ei voi käyttää kameraa, koska se on toisen sovelluksen käytössä.</translation>
 <translation id="2798503587425057129">Avaa Chromiumin lukulistan.</translation>
 <translation id="28276745681323897">Voit <ph name="BEGIN_LINK" />valita, mitä Chromium-dataa tallennetaan<ph name="END_LINK" /> Google-tilillesi.
@@ -365,6 +366,7 @@ Salattua dataa voi lukea vain tunnuslauseen avulla. Tunnuslausetta ei lähetetä
 <translation id="8663480472502753423">Pidä Chromium ajan tasalla</translation>
 <translation id="8671588626059602995">Varmista, että kaikki linkit avautuvat aina Chromiumissa.</translation>
 <translation id="8685813584220679697">Kirjaudu tälle sivustolle ja Chromiumiin.</translation>
+<translation id="86879825373524322">Gemini in Chromium käyttää automaattiselausta välilehdillä työskentelyyn ja antamiesi tehtävien hoitamiseen, esimerkiksi ajan varaamiseen tai ostoskorin täyttämiseen. Se näyttää toiminnan eri vaiheet ja yrittää saada vahvistuksen ennen arkaluontoisten asioiden tekemistä. Voit missä tahansa vaiheessa pysäyttää sen ja ottaa ohjat käsiisi.</translation>
 <translation id="8697693743327341604">Jos valitset ehdotuksen tai ohitat sen, Chromium mukautuu näyttääkseen sinulle osuvampia ehdotuksia jatkossa.</translation>
 <translation id="869832267508702259">Tee Chromiumista oletusselain, niin saat Gemini-vinkkejä mitä tahansa selaatkin</translation>
 <translation id="8698780336333802489">Tuo Chromiumiin</translation>

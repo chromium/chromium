@@ -297,6 +297,7 @@ Hanya orang yang memiliki frasa sandi Anda yang dapat membaca data terenkripsi A
 <translation id="2158475082070321257">Salin link ke sorotan</translation>
 <translation id="2163089732491971196">Untuk menggunakan dan menyimpan data Chrome di Akun Google Anda, masukkan frasa sandi</translation>
 <translation id="2164015935042801524">Klik kanan di sini untuk menampilkan tab secara vertikal</translation>
+<translation id="216428714472334158">Tanya apa saja kepada Gemini, kini dari toolbar</translation>
 <translation id="2166228530126694506">Versi <ph name="VERSION_NUMBER" /></translation>
 <translation id="2172688499998841696">Deskripsi gambar nonaktif</translation>
 <translation id="2172905120685242547">Tutup jendela?</translation>
@@ -790,7 +791,6 @@ Hanya orang yang memiliki frasa sandi Anda yang dapat membaca data terenkripsi A
 <translation id="4095146165863963773">Hapus data aplikasi?</translation>
 <translation id="4095483462103784441">Buat grup tab baru</translation>
 <translation id="4098552968111329864">Untuk mengamankan pekerjaan di Chrome, organisasi Anda akan dapat melihat atau mengelola informasi tertentu saat Anda login ke Chrome</translation>
-<translation id="4105527135143631701">Update Pengelola Sandi Google dibuka</translation>
 <translation id="4107207375883769436">Organisasi Anda mungkin perlu melihat dan mengelola data penjelajahan di profil kerja Anda, seperti histori penjelajahan dan sandi</translation>
 <translation id="4112868928070921050">Izin untuk menghubungkan Google Workspace ke layanan Penelusuran</translation>
 <translation id="4113030288477039509">Dikelola oleh administrator</translation>
@@ -1517,7 +1517,6 @@ Misalnya, beberapa situs web mungkin menanggapi permintaan ini dengan menayangka
 <translation id="6815692190508268848">Preferensi tampilan Anda diterapkan</translation>
 <translation id="6817747507826986771">Bagikan halaman ini dengan cepat. Sentuh lama untuk mengedit pintasan ini.</translation>
 <translation id="6820686453637990663">CVC</translation>
-<translation id="6820942662346226299">Update Pengelola Sandi Google ditutup</translation>
 <translation id="6824933543577433709">Sheet bawah aktivitas terbaru ditutup</translation>
 <translation id="6828070228333235514">Berhenti memantau harga</translation>
 <translation id="6830728435402077660">Tidak aman</translation>

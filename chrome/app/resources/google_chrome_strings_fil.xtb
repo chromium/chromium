@@ -867,6 +867,7 @@ Hindi mase-save ang mga bagong bookmark sa iyong account hangga't hindi ka nagde
 <translation id="93760716455950538">I-restart ang ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{I-unshare ang Tab sa Google Search}one{I-unshare ang # Tab sa Google Search}other{I-unshare ang # na Tab sa Google Search}}</translation>
 <translation id="945522503751344254">Magpadala ng feedback</translation>
+<translation id="977913350136942227">Isara ang Google Lens</translation>
 <translation id="983803489796659991">Hindi na-install dahil walang anumang data ng hash para sa application ang server ng update.</translation>
 <translation id="989816563149873169">Puwedeng magpalipat-lipat sa mga profile sa Chrome sa pamamagitan ng <ph name="SHORTCUT" /></translation>
 </translationbundle>

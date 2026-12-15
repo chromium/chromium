@@ -297,6 +297,7 @@ Vaše šifrirane podatke može čitati samo osoba koja ima vaš pristupni izraz.
 <translation id="2158475082070321257">Kopiraj link za istaknuti tekst</translation>
 <translation id="2163089732491971196">Da koristite i sačuvate podatke Chromea na Google računu, unesite pristupni izraz</translation>
 <translation id="2164015935042801524">Kliknite desnim klikom ovdje da prikažete kartice okomito</translation>
+<translation id="216428714472334158">Upotrebljavajte značajku Pitajte Gemini za sve što vas zanima, sada s alatne trake</translation>
 <translation id="2166228530126694506">Verzija <ph name="VERSION_NUMBER" /></translation>
 <translation id="2172688499998841696">Opisi slika su isključeni</translation>
 <translation id="2172905120685242547">Zatvoriti prozor?</translation>
@@ -790,7 +791,6 @@ Vaše šifrirane podatke može čitati samo osoba koja ima vaš pristupni izraz.
 <translation id="4095146165863963773">Izbrisati podatke aplikacije?</translation>
 <translation id="4095483462103784441">Kreirajte novu grupu kartica</translation>
 <translation id="4098552968111329864">Da zaštiti vaš rad u Chromeu, vaša organizacija će moći pregledati određene informacije ili upravljati njima kada ste prijavljeni u Chrome</translation>
-<translation id="4105527135143631701">Ažuriranje Google upravitelja lozinki je otvoreno</translation>
 <translation id="4107207375883769436">Vaša organizacija možda mora vidjeti podatke pregledanja na vašem radnom profilu, kao što su historija pregledanja i lozinke, te upravljati njima</translation>
 <translation id="4112868928070921050">Pristanak na povezivanje Google Workspacea s uslugama pretraživanja</translation>
 <translation id="4113030288477039509">Upravlja vaš administrator</translation>
@@ -1517,7 +1517,6 @@ Naprimjer, neke web lokacije mogu reagirati na ovaj zahtjev prikazivanjem oglasa
 <translation id="6815692190508268848">Primijenjene su postavke izgleda</translation>
 <translation id="6817747507826986771">Brzo dijelite ovu stranicu. Dodirnite i zadržite da uredite ovu prečicu.</translation>
 <translation id="6820686453637990663">CVC</translation>
-<translation id="6820942662346226299">Ažuriranje Google upravitelja lozinki je zatvoreno</translation>
 <translation id="6824933543577433709">Donja tabela nedavne aktivnosti je zatvorena</translation>
 <translation id="6828070228333235514">Zaustavi praćenje cijene</translation>
 <translation id="6830728435402077660">Nije sigurno</translation>

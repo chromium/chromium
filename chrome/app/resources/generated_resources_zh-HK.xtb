@@ -95,6 +95,7 @@
 <translation id="1086486568852410168">使用「Google 智能鏡頭」搜尋</translation>
 <translation id="1090126737595388931">沒有執行中的背景應用程式</translation>
 <translation id="109038914521989341">請輸入複製資料的原因：</translation>
+<translation id="1092336815781089546">關閉即可切換頁面至「專注模式」</translation>
 <translation id="1094158807129647987">問關於「<ph name="SELECTION" />」的問題</translation>
 <translation id="1095879482467973146">網上 Google 密碼管理工具</translation>
 <translation id="1097016918605049747">翻譯唔到呢個頁面</translation>
@@ -1927,6 +1928,7 @@
 <translation id="3088052000289932193">網站正在使用 MIDI 裝置</translation>
 <translation id="3088325635286126843">重新命名(&amp;R)…</translation>
 <translation id="3089137131053189723">已清除搜尋</translation>
+<translation id="3089311951553368322">已關閉宣傳</translation>
 <translation id="3093714882666365141">不允許網站安裝付款處理常式</translation>
 <translation id="3094521107841754472">價格已經由 <ph name="PREVIOUS_PRICE" /> 變成 <ph name="CURRENT_PRICE" />。</translation>
 <translation id="3099754485438181407">在設定中試用新樣式。你可隨時切換回傳統版外觀。</translation>
@@ -2939,6 +2941,7 @@
 <translation id="4135370802895537423">在右邊畫面中開啟連結</translation>
 <translation id="4137923333452716643">突顯要在閱讀模式下開啟的文字</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> - 已經連接 HID 裝置</translation>
+<translation id="4142827529465076053">已保留「<ph name="PRESET_NAME" />」</translation>
 <translation id="4146026355784316281">一律使用系統檢視器開啟</translation>
 <translation id="4148957013307229264">安裝中…</translation>
 <translation id="4150201353443180367">顯示屏</translation>
@@ -4509,6 +4512,7 @@
   公開指數  (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> 位元)：
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">允許儲存資料</translation>
+<translation id="5915683862610989323">預定稍後執行</translation>
 <translation id="5916664084637901428">開啟</translation>
 <translation id="59174027418879706">已啟用</translation>
 <translation id="5922493635960054020">禁止新瀏覽的網站取用 JavaScript 優化工具。需要開啟「安全瀏覽」</translation>
@@ -6016,6 +6020,7 @@
 <translation id="7517292544534877198">使用 Google 的預設方式加密 Google 帳戶中的密碼</translation>
 <translation id="7517959947270534934">你的家庭成員目前無法接收密碼。請要求他們更新 Chrome 並同步處理密碼。</translation>
 <translation id="7518079994230200553">目前無法使用此選項。</translation>
+<translation id="7518369641379048523">已切換至垂直分頁</translation>
 <translation id="752021853309481824">如要在你的所有裝置上取用已儲存的資料及其他設定，請使用 <ph name="EMAIL" /> 登入</translation>
 <translation id="752098910262610337">顯示快速鍵</translation>
 <translation id="7521805955117875767">由於你最近沒有使用，因此系統已隱藏書籤列</translation>
@@ -6462,6 +6467,7 @@
 <translation id="803639495237134713">自訂鍵盤快速鍵</translation>
 <translation id="8036504271468642248">上一句</translation>
 <translation id="8037117027592400564">讀取使用合成語音朗讀的所有文字</translation>
+<translation id="8037262207035689217">已切換至「<ph name="PRESET_NAME" />」</translation>
 <translation id="8037357227543935929">要求 (預設)</translation>
 <translation id="803771048473350947">檔案</translation>
 <translation id="8037801708772278989">剛檢查過</translation>

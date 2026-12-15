@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="pl">
+<translation id="1074351264807130949">Gemini w Chrome korzysta z automatycznego przeglądania, aby działać w kartach i pomagać w wykonywaniu różnych zadań, takich jak rezerwowanie terminów czy tworzenie koszyków na zakupy. Wyświetla swoje kroki i próbuje potwierdzić działania, zanim zrobi coś, co wymaga wykorzystania informacji poufnych. W każdej chwili możesz przerwać działanie lub przejąć pełną kontrolę.</translation>
 <translation id="1076643793026027628">Chrome automatycznie otwiera linki incognito z YouTube w trybie incognito.</translation>
 <translation id="1081114897601629648">Nie udało się zaimportować tych haseł do Menedżera haseł Google, ponieważ nie spełniają wymagań.</translation>
 <translation id="1086486568852410168">Szukaj za pomocą Obiektywu Google</translation>
@@ -245,6 +246,7 @@ Zanim przełączysz się na inne konto, odczekaj kilka minut. Jeśli przełączy
 <translation id="6373751563207403289">Kontrola zabezpieczeń chroni Cię przed przypadkami naruszenia bezpieczeństwa danych, niebezpiecznymi stronami i innymi zagrożeniami. Otrzymuj alerty o problemach związanych z prywatnością i bezpieczeństwem, które wykrywa Chrome.</translation>
 <translation id="6389317667633680932">Poznaj nowe funkcje, które pomogą Ci w pełni wykorzystać możliwości Chrome.</translation>
 <translation id="6427126399757991875">Twoja organizacja konfiguruje Chrome…</translation>
+<translation id="6453685805545451386">Wykonuj różne czynności, korzystając z automatycznego przeglądania w Chrome</translation>
 <translation id="6481963882741794338">Połącz Chrome i inne usługi Google na potrzeby personalizacji oraz w innych celach</translation>
 <translation id="6484712497741564393">Zalogowano jako <ph name="EMAIL" />.
 

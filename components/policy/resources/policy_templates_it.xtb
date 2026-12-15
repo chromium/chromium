@@ -686,6 +686,7 @@ Se questa policy viene impostata su un valore maggiore di 0 e minore di 21474836
 
 Tieni presente che altre impostazioni di aggiornamento del dispositivo, come il blocco della versione (<ph name="DEVICE_TARGET_VERSION_PREFIX_POLICY" />), la disattivazione degli aggiornamenti (<ph name="DEVICE_AUTO_UPDATE_DISABLED_POLICY" />) o le preferenze del canale di rilascio (<ph name="DEVICE_RELEASE_CHANNEL_POLICY" />), potrebbero impedire al dispositivo di ricevere gli aggiornamenti necessari per avviare la migrazione, anche se qui è stata configurata una data target. Questa policy è concepita per essere sempre erogata; se non viene configurata, viene applicata l'impostazione predefinita di Google, poiché il suo valore può influenzare l'elaborazione delle policy di aggiornamento del dispositivo.</translation>
 <translation id="1447252610864877219">Consenti all'app Gemini di eseguire azioni sulle pagine web.</translation>
+<translation id="1448532609997015362">Attiva la crittografia dell'intestazione RTP (cryptex) per WebRTC</translation>
 <translation id="1449083855104537880">Se la policy è impostata su True, le opzioni di accessibilità vengono mostrate nel menu della barra delle applicazioni. Se la policy è impostata su False, le opzioni non appaiono nel menu.
 
       Se imposti la policy, gli utenti non possono modificarla. Se la policy non è impostata, le opzioni di accessibilità non vengono mostrate nel menu, ma gli utenti possono farle apparire dalla pagina Impostazioni.
@@ -1115,6 +1116,20 @@ Su <ph name="MAC_OS_NAME" />, questa policy è disponibile soltanto per le istan
 Per i dispositivi gestiti, se il criterio <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> non viene configurato o viene disattivato, questi criteri verranno ignorati a livello di browser. Su piattaforme diverse da <ph name="PRODUCT_OS_NAME" />, questo criterio è supportato soltanto sui browser registrati con <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> per <ph name="PRODUCT_NAME" />.
 
 Per i profili gestiti, se il criterio <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> non viene configurato o viene disattivato, questi criteri vengono ignorati a livello di profilo.</translation>
+<translation id="167696939740943514">Questa policy controlla la crittografia dell'intestazione RTP come definita in RFC 9335 ("cryptex")
+per WebRTC.
+
+Se questa policy viene impostata su Attivata, la crittografia dell'intestazione RTP viene concordata per
+WebRTC, a meno che il sito non imposti rtpHeaderEncryptionPolicy su "disable".
+
+Se questa policy viene impostata su Disattivata, la crittografia dell'intestazione RTP non viene né offerta
+né accettata per WebRTC, a meno che il sito non imposti rtpHeaderEncryptionPolicy su
+"require".
+
+Se questa policy non viene impostata, il valore verrà definito dal processo di lancio
+predefinito per la crittografia dell'intestazione RTP in WebRTC.
+
+Questa policy è una misura temporanea e verrà rimossa dopo alcune versioni.</translation>
 <translation id="1678137412645922426">Controlla l'uso di <ph name="AES_KL_NAME" /> per la crittografia dello spazio di archiviazione degli utenti, se è supportata</translation>
 <translation id="1682063842123336408">Spazio libero su disco (in GB) necessario per installare <ph name="PLUGIN_VM_NAME" />.
 
@@ -4099,6 +4114,7 @@ Questa opzione è stata rimossa in Chrome 145 e al suo posto si consiglia di uti
       Per informazioni dettagliate sui pattern URL di siti validi, visita la pagina https://chromeenterprise.google/policies/url-patterns. I caratteri jolly (<ph name="WILDCARD_VALUE" />) sono consentiti. Questa policy ha corrispondenze basate soltanto sull'origine, pertanto qualsiasi percorso nel pattern URL viene ignorato.
 
       Se la policy non viene configurata per un sito, la policy di <ph name="DEFAULT_LOCAL_FONTS_SETTING_POLICY_NAME" /> viene applicata al sito, se configurata, altrimenti l'autorizzazione seguirà le impostazioni predefinite del browser e consentirà agli utenti di scegliere se concedere o meno l'autorizzazione per ciascun sito.</translation>
+<translation id="3435774311504119791">Utilizza il valore predefinito della crittografia dell'intestazione RTP per WebRTC</translation>
 <translation id="3435796032110614169">Consenti l'eliminazione della cronologia dei processi di stampa</translation>
 <translation id="3435849940943480491">Le estensioni con installazione forzata sono sempre attivate in modalità isolata e non possono essere disattivate</translation>
 <translation id="3436217793443508863">Il periodo di tempo, in millisecondi, senza input dell'utente trascorso il quale lo schermo viene bloccato quando viene usata la batteria.</translation>
@@ -10529,6 +10545,7 @@ Se un dominio non è presente nell'elenco, <ph name="PASSWORD_MANAGER_NAME" /> s
 Se la policy non viene configurata, <ph name="PASSWORD_MANAGER_NAME" /> sarà disponibile per tutti i domini.
 
 Per informazioni dettagliate sui pattern <ph name="URL_LABEL" /> validi, visita la pagina https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
+<translation id="7350486684289471921">Attiva la crittografia dell'intestazione RTP per WebRTC</translation>
 <translation id="7357148531287978404">Disattiva l'input audio</translation>
 <translation id="7358299261566939984">Abilita ServiceWorkerAutoPreload</translation>
 <translation id="7358359585412734876">Attiva <ph name="LACROS_NAME" /></translation>
@@ -10927,6 +10944,7 @@ Per informazioni dettagliate sui pattern URL validi, visita la pagina https://ch
 <translation id="7635106595080609261">La mancata configurazione o l'impostazione della policy su Attivata consente a Chrome di mostrare finestre di dialogo di selezione dei file che gli utenti possono aprire.
 
       Se la policy viene impostata su Disattivata, quando gli utenti eseguono delle azioni che comportano l'apertura di una finestra di dialogo di selezione dei file, come importare preferiti, caricare file e salvare link, viene visualizzato un messaggio. Il browser presuppone che l'utente abbia fatto clic su Annulla nella finestra di dialogo di selezione dei file.</translation>
+<translation id="7636125652726482842">Disattiva la crittografia dell'intestazione RTP per WebRTC</translation>
 <translation id="7637522465980672147">Attiva i controlli con il volto</translation>
 <translation id="7638300388094655454">Google Cast</translation>
 <translation id="7638764766629234761">Consenti l'uso delle notifiche di sistema</translation>

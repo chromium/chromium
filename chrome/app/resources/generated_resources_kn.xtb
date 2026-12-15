@@ -95,6 +95,7 @@
 <translation id="1086486568852410168">Google Lens ಬಳಸಿಕೊಂಡು ಹುಡುಕಿ</translation>
 <translation id="1090126737595388931">ಯಾವುದೇ ಹಿನ್ನೆಲೆ ಅಪ್ಲಿಕೇಶನ್‌ಗಳು ಚಾಲನೆಯಲ್ಲಿಲ್ಲ</translation>
 <translation id="109038914521989341">ಈ ಡೇಟಾವನ್ನು ಕಾಪಿ ಮಾಡಲು ಕಾರಣವನ್ನು ನಮೂದಿಸಿ:</translation>
+<translation id="1092336815781089546">ನಿಮ್ಮ ಪುಟವನ್ನು ಫೋಕಸ್‌ಗೆ ಬದಲಿಸಲು ಆಫ್ ಮಾಡಿ</translation>
 <translation id="1094158807129647987">“<ph name="SELECTION" />” ಕುರಿತು ಕೇಳಿ</translation>
 <translation id="1095879482467973146">ವೆಬ್‌ನಲ್ಲಿನ Google Password Manager</translation>
 <translation id="1097016918605049747">ಈ ಪುಟವನ್ನು ಅನುವಾದಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</translation>
@@ -1919,6 +1920,7 @@
 <translation id="3088052000289932193">ಸೈಟ್, MIDI ಅನ್ನು ಬಳಸುತ್ತಿದೆ</translation>
 <translation id="3088325635286126843">&amp;ಮರುಹೆಸರಿಸು...</translation>
 <translation id="3089137131053189723">ಹುಡುಕಾಟ ತೆರವುಗೊಳಿಸಲಾಗಿದೆ</translation>
+<translation id="3089311951553368322">ಪ್ರೋಮೋವನ್ನು ವಜಾಗೊಳಿಸಲಾಗಿದೆ</translation>
 <translation id="3093714882666365141">ಪಾವತಿ ಹ್ಯಾಂಡ್‌ಲರ್‌ಗಳನ್ನು ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಲು ಸೈಟ್‌ಗಳಿಗೆ ಅನುಮತಿಸಬೇಡಿ</translation>
 <translation id="3094521107841754472">ಬೆಲೆಯು <ph name="PREVIOUS_PRICE" /> ನಿಂದ <ph name="CURRENT_PRICE" /> ಗೆ ಬದಲಾಗಿದೆ.</translation>
 <translation id="3099754485438181407">ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಹೊಸ ಶೈಲಿಯನ್ನು ಪ್ರಯತ್ನಿಸಿ. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಕ್ಲಾಸಿಕ್ ಲುಕ್‌ಗೆ ಹಿಂತಿರುಗಬಹುದು.</translation>
@@ -2932,6 +2934,7 @@
 <translation id="4135370802895537423">ಬಲ ವೀಕ್ಷಣೆಯಲ್ಲಿ ಲಿಂಕ್ ತೆರೆಯಿರಿ</translation>
 <translation id="4137923333452716643">ಓದುವ ಮೋಡ್‌ನಲ್ಲಿ ನೀವು ತೆರೆಯಲು ಬಯಸುವ ಪಠ್ಯವನ್ನು ಹೈಲೈಟ್ ಮಾಡಿ</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> - HID ಸಾಧನವು ಕನೆಕ್ಟ್ ಆಗಿದೆ</translation>
+<translation id="4142827529465076053"><ph name="PRESET_NAME" /> ಅನ್ನು ಇರಿಸಲಾಗಿದೆ</translation>
 <translation id="4146026355784316281">ಯಾವಾಗಲೂ ಸಿಸ್ಟಂ ವೀಕ್ಷಕದ ಜೊತೆಗೆ ತೆರೆಯಿರಿ</translation>
 <translation id="4148957013307229264">ಸ್ಥಾಪನೆಗೊಳ್ಳುತ್ತಿದೆ...</translation>
 <translation id="4150201353443180367">ಡಿಸ್‌ಪ್ಲೇ</translation>
@@ -4506,6 +4509,7 @@
   ಸಾರ್ವಜನಿಕ ಪ್ರತಿಪಾದಕ (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> ಬಿಟ್‍ಗಳು):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">ಡೇಟಾವನ್ನು ಉಳಿಸಲು ಅನುಮತಿಸಿ</translation>
+<translation id="5915683862610989323">ನಂತರದ ಸಮಯಕ್ಕೆ ನಿಗದಿಪಡಿಸಿ</translation>
 <translation id="5916664084637901428">ಆನ್‌</translation>
 <translation id="59174027418879706">ಸಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ</translation>
 <translation id="5922493635960054020">ಹೊಸದಾಗಿ ಭೇಟಿ ನೀಡಿದ ಸೈಟ್‌ಗಳಲ್ಲಿ JavaScript ಆಪ್ಟಿಮೈಸರ್‌ಗೆ ಆ್ಯಕ್ಸೆಸ್ ಅನ್ನು ನಿರ್ಬಂಧಿಸಿ. ಸುರಕ್ಷಿತ ಬ್ರೌಸಿಂಗ್ ಅಗತ್ಯವಿದೆ</translation>
@@ -6016,6 +6020,7 @@
 <translation id="7517292544534877198">ನಿಮ್ಮ Google ಖಾತೆಯಲ್ಲಿರುವ ಪಾಸ್‌ವರ್ಡ್‌ಗಳಿಗಾಗಿ Google ನ ಡೀಫಾಲ್ಟ್ ಎನ್‌ಕ್ರಿಪ್ಶನ್ ಅನ್ನು ಬಳಸಿ</translation>
 <translation id="7517959947270534934">ಇದೀಗ ನಿಮ್ಮ ಕುಟುಂಬದ ಸದಸ್ಯರು ಪಾಸ್‌ವರ್ಡ್‌ಗಳನ್ನು ಸ್ವೀಕರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. Chrome ಅನ್ನು ಅಪ್‌ಡೇಟ್ ಮಾಡುವಂತೆ ಮತ್ತು ಅವರ ಪಾಸ್‌ವರ್ಡ್‌ಗಳನ್ನು ಸಿಂಕ್ ಮಾಡುವಂತೆ ಅವರಿಗೆ ತಿಳಿಸಿ.</translation>
 <translation id="7518079994230200553">ಈ ಆಯ್ಕೆಯು ಇದೀಗ ಲಭ್ಯವಿಲ್ಲ.</translation>
+<translation id="7518369641379048523">ವರ್ಟಿಕಲ್ ಟ್ಯಾಬ್‌ಗಳಿಗೆ ಬದಲಾಯಿಸಲಾಗಿದೆ</translation>
 <translation id="752021853309481824">ನಿಮ್ಮ ಎಲ್ಲಾ ಸಾಧನಗಳಲ್ಲಿ ನಿಮ್ಮ ಸೇವ್ ಮಾಡಿದ ಮಾಹಿತಿ ಮತ್ತು ಇತ್ಯಾದಿಗಳನ್ನು ಪಡೆಯಲು, <ph name="EMAIL" /> ಮೂಲಕ ಸೈನ್ ಇನ್ ಮಾಡಿ</translation>
 <translation id="752098910262610337">ಶಾರ್ಟ್‌ಕಟ್‌ಗಳನ್ನು ತೋರಿಸಿ</translation>
 <translation id="7521805955117875767">ನೀವು ಇತ್ತೀಚೆಗೆ ನಿಮ್ಮ ಬುಕ್‌ಮಾರ್ಕ್‌ಗಳ ಪಟ್ಟಿಯನ್ನು ಬಳಸದ ಕಾರಣ ಅದನ್ನು ಮರೆಮಾಡಲಾಗಿದೆ</translation>
@@ -6461,6 +6466,7 @@
 <translation id="803639495237134713">ಕೀಬೋರ್ಡ್ ಶಾರ್ಟ್‌ಕಟ್ ಅನ್ನು ಕಸ್ಟಮೈಸ್ ಮಾಡಿ</translation>
 <translation id="8036504271468642248">ಹಿಂದಿನ ವಾಕ್ಯ</translation>
 <translation id="8037117027592400564">ಸಂಯೋಜನೆ ಗೊಳಿಸಿದ ಧ್ವನಿಯನ್ನು ಬಳಸಿಕೊಂಡು ಮಾತನಾಡುವ ಎಲ್ಲಾ ಪಠ್ಯವನ್ನು ಓದಿ</translation>
+<translation id="8037262207035689217"><ph name="PRESET_NAME" /> ಗೆ ಬದಲಾಯಿಸಲಾಗಿದೆ</translation>
 <translation id="8037357227543935929">ಕೇಳಿ (ಡಿಫಾಲ್ಟ್)</translation>
 <translation id="803771048473350947">ಫೈಲ್</translation>
 <translation id="8037801708772278989">ಈಗಷ್ಟೇ ಪರಿಶೀಲಿಸಲಾಗಿದೆ</translation>
