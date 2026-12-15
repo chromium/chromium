@@ -3244,6 +3244,11 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
         return mTabGroupSyncController;
     }
 
+    @Override
+    protected Supplier<@Nullable TabGroupUiActionHandler> getTabGroupUiActionHandlerSupplier() {
+        return mTabGroupUiActionHandlerSupplier;
+    }
+
     /**
      * Returns a supplier fulfilled with {@code true} once tab group sync initialization and startup
      * group reconciliation have completed for this activity, or once setup finishes if tab group

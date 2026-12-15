@@ -12,12 +12,14 @@ import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSession;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionTab;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionWindow;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsGroupListBuilder.BuildResult;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsGroupListBuilder.ReviewEntry;
+import org.chromium.chrome.browser.recent_tabs.RestoreTabsGroupRestorer.RestoreItem;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsMetricsHelper.RestoreTabsOnFREBackPressType;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsMetricsHelper.RestoreTabsOnFREDeviceRestoredFrom;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsMetricsHelper.RestoreTabsOnFRERestoredTabsResult;
@@ -28,12 +30,18 @@ import org.chromium.chrome.browser.recent_tabs.ui.RestoreTabsDetailScreenCoordin
 import org.chromium.chrome.browser.recent_tabs.ui.RestoreTabsPromoScreenCoordinator;
 import org.chromium.chrome.browser.recent_tabs.ui.TabGroupItemProperties;
 import org.chromium.chrome.browser.recent_tabs.ui.TabItemProperties;
+import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeatures;
+import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
+import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.tabmodel.TabModelType;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.feature_engagement.EventConstants;
+import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -482,16 +490,21 @@ public class RestoreTabsMediator {
         }
 
         List<ForeignSessionTab> tabs = new ArrayList<>();
+        List<RestoreItem> restoreItems = new ArrayList<>();
         ModelList selectedTabs = mModel.get(RestoreTabsProperties.REVIEW_TABS_MODEL_LIST);
         for (ListItem item : selectedTabs) {
             if (item.type == DetailItemType.TAB && item.model.get(TabItemProperties.IS_SELECTED)) {
-                tabs.add(item.model.get(TabItemProperties.FOREIGN_SESSION_TAB));
+                ForeignSessionTab tab = item.model.get(TabItemProperties.FOREIGN_SESSION_TAB);
+                tabs.add(tab);
+                restoreItems.add(RestoreItem.forTab(tab));
             } else if (item.type == DetailItemType.TAB_GROUP
                     && !item.model.get(TabGroupItemProperties.ALREADY_OPEN)
                     && item.model.get(TabGroupItemProperties.IS_SELECTED)) {
                 ReviewEntry entry = mGroupEntries.get(item.model);
                 if (entry != null) {
                     tabs.addAll(entry.tabs);
+                    restoreItems.add(
+                            RestoreItem.forGroup(assumeNonNull(entry.groupSyncId), entry.tabs));
                 }
             }
         }
@@ -503,8 +516,29 @@ public class RestoreTabsMediator {
         // TODO(crbug.com/464253696): Consider adding a spinner if restoring the tabs becomes
         // a batched process.
         assert tabs.size() > 0 && mForeignSessionHelper != null;
-        mForeignSessionHelper.openForeignSessionTabsAsBackgroundTabs(
-                tabs, mModel.get(RestoreTabsProperties.SELECTED_DEVICE), mTabCreatorManager);
+        ForeignSession selectedDevice = mModel.get(RestoreTabsProperties.SELECTED_DEVICE);
+        TabModel regularTabModel = mDelegate.getRegularTabModel();
+        if (ChromeFeatureList.sRestoreTabGroupsOnFre.isEnabled()
+                && regularTabModel != null
+                && regularTabModel.getTabModelType() == TabModelType.STANDARD) {
+            TabGroupSyncService service =
+                    TabGroupSyncFeatures.isTabGroupSyncEnabled(mProfile)
+                            ? TabGroupSyncServiceFactory.getForProfile(mProfile)
+                            : null;
+            TabGroupSyncService initializedService =
+                    service != null && service.isInitialized() ? service : null;
+            TabGroupUiActionHandler actionHandler = mDelegate.getTabGroupUiActionHandler();
+            RestoreTabsGroupRestorer restorer =
+                    new RestoreTabsGroupRestorer(
+                            mForeignSessionHelper,
+                            regularTabModel,
+                            initializedService,
+                            actionHandler);
+            restorer.restore(selectedDevice, restoreItems);
+        } else {
+            mForeignSessionHelper.openForeignSessionTabsAsBackgroundTabs(
+                    tabs, selectedDevice, mTabCreatorManager);
+        }
 
         TrackerFactory.getTrackerForProfile(mProfile)
                 .notifyEvent(EventConstants.RESTORE_TABS_PROMO_USED);

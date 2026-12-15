@@ -25,6 +25,7 @@ import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeatures;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
+import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.FeatureConstants;
@@ -35,6 +36,7 @@ import org.chromium.components.sync.SyncService;
 import org.chromium.components.sync.TransportState;
 import org.chromium.components.sync.UserSelectableType;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 
 import java.util.List;
@@ -73,6 +75,8 @@ public class RestoreTabsFeatureHelper {
             Activity activity,
             @Nullable Profile profile,
             TabCreatorManager tabCreatorManager,
+            @Nullable TabModel regularTabModel,
+            @Nullable Supplier<@Nullable TabGroupUiActionHandler> tabGroupUiActionHandlerSupplier,
             BottomSheetController bottomSheetController,
             Supplier<Integer> gtsTabListModelSizeSupplier,
             Callback<Integer> scrollGTSToRestoredTabsCallback,
@@ -143,6 +147,8 @@ public class RestoreTabsFeatureHelper {
                     activity,
                     profile,
                     tabCreatorManager,
+                    regularTabModel,
+                    tabGroupUiActionHandlerSupplier,
                     bottomSheetController,
                     gtsTabListModelSizeSupplier,
                     scrollGTSToRestoredTabsCallback,
@@ -167,6 +173,8 @@ public class RestoreTabsFeatureHelper {
             Activity activity,
             Profile profile,
             TabCreatorManager tabCreatorManager,
+            @Nullable TabModel regularTabModel,
+            @Nullable Supplier<@Nullable TabGroupUiActionHandler> tabGroupUiActionHandlerSupplier,
             BottomSheetController bottomSheetController,
             Supplier<Integer> gtsTabListModelSizeSupplier,
             Callback<Integer> scrollGTSToRestoredTabsCallback,
@@ -211,6 +219,18 @@ public class RestoreTabsFeatureHelper {
                             @Override
                             public void scrollGTSToRestoredTabs(int tabListModelSize) {
                                 scrollGTSToRestoredTabsCallback.onResult(tabListModelSize);
+                            }
+
+                            @Override
+                            public @Nullable TabModel getRegularTabModel() {
+                                return regularTabModel;
+                            }
+
+                            @Override
+                            public @Nullable TabGroupUiActionHandler getTabGroupUiActionHandler() {
+                                return tabGroupUiActionHandlerSupplier != null
+                                        ? tabGroupUiActionHandlerSupplier.get()
+                                        : null;
                             }
                         };
     }

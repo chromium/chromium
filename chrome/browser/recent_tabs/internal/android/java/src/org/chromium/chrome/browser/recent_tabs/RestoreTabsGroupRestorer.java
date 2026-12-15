@@ -12,6 +12,8 @@ import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessi
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionTab;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
+import org.chromium.chrome.browser.tab.TabSelectionType;
+import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.components.tab_group_sync.OpeningSource;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
@@ -26,9 +28,9 @@ import java.util.Set;
  * Restores selected foreign session tabs and matched saved tab groups in source session order.
  *
  * <p>Contiguous ungrouped runs are batch-restored in the background via {@link
- * ForeignSessionHelper#openForeignSessionTabsInBackground} without changing the active tab. Matched
- * saved groups are re-validated at accept time, skipping already-open groups and falling back to
- * ungrouped restore otherwise.
+ * ForeignSessionHelper#openForeignSessionTabsInBackground}, preserving any existing active tab and
+ * selecting index 0 if the model had no active tab. Matched saved groups are re-validated at accept
+ * time, skipping already-open groups and falling back to ungrouped restore otherwise.
  */
 @NullMarked
 public final class RestoreTabsGroupRestorer {
@@ -158,6 +160,13 @@ public final class RestoreTabsGroupRestorer {
 
         // Flush any trailing loose or fallback tabs.
         restoredUngrouped += flushUngrouped(session, pending);
+
+        // Background launches leave an empty active model without a selected tab. Select index 0 so
+        // callers such as Hub navigation and window moves always see a valid active tab.
+        if (mRegularTabModel.getCount() > 0
+                && mRegularTabModel.index() == TabList.INVALID_TAB_INDEX) {
+            mRegularTabModel.setIndex(0, TabSelectionType.FROM_NEW);
+        }
 
         return new Result(opened, skipped, fallback, restoredUngrouped);
     }

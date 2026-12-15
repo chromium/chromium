@@ -28,6 +28,8 @@ import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessi
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsGroupRestorer.RestoreItem;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsGroupRestorer.Result;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabSelectionType;
+import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.components.sync_device_info.FormFactor;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
@@ -189,6 +191,30 @@ public class RestoreTabsGroupRestorerUnitTest {
 
         verify(mTabGroupSyncService, never()).getAllGroupIds();
         verify(mTabGroupUiActionHandler, never()).openTabGroup(any(), anyInt());
+    }
+
+    @Test
+    public void testRestoreIntoEmptyModelSelectsFirstTab() {
+        ForeignSessionTab t1 = tab(1);
+        stubRestoreIds(List.of(t1), 101);
+        when(mRegularTabModel.getCount()).thenReturn(1);
+        when(mRegularTabModel.index()).thenReturn(TabList.INVALID_TAB_INDEX);
+
+        mRestorer.restore(mSession, List.of(RestoreItem.forTab(t1)));
+
+        verify(mRegularTabModel).setIndex(0, TabSelectionType.FROM_NEW);
+    }
+
+    @Test
+    public void testRestoreWithExistingActiveTabPreservesSelection() {
+        ForeignSessionTab t1 = tab(1);
+        stubRestoreIds(List.of(t1), 101);
+        when(mRegularTabModel.getCount()).thenReturn(2);
+        when(mRegularTabModel.index()).thenReturn(1);
+
+        mRestorer.restore(mSession, List.of(RestoreItem.forTab(t1)));
+
+        verify(mRegularTabModel, never()).setIndex(anyInt(), anyInt());
     }
 
     private void stubGroups(SavedTabGroup... groups) {

@@ -62,6 +62,8 @@ import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeatures;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeaturesJni;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
+import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.tabmodel.TabModelType;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
@@ -70,9 +72,11 @@ import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.sync_device_info.FormFactor;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
+import org.chromium.components.tab_group_sync.OpeningSource;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.SavedTabGroupTab;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
@@ -98,6 +102,8 @@ public class RestoreTabsMediatorUnitTest {
     @Mock private BottomSheetContent mBottomSheetContent;
     @Mock private TabGroupSyncFeatures.Natives mTabGroupSyncFeaturesJni;
     @Mock private TabGroupSyncService mTabGroupSyncService;
+    @Mock private TabModel mRegularTabModel;
+    @Mock private TabGroupUiActionHandler mTabGroupUiActionHandler;
 
     private PropertyModel mModel = RestoreTabsProperties.createDefaultModel();
     private final RestoreTabsMediator mMediator = new RestoreTabsMediator();
@@ -105,6 +111,9 @@ public class RestoreTabsMediatorUnitTest {
     @Before
     public void setUp() {
         TrackerFactory.setTrackerForTests(mTracker);
+        when(mRegularTabModel.getTabModelType()).thenReturn(TabModelType.STANDARD);
+        when(mDelegate.getRegularTabModel()).thenReturn(mRegularTabModel);
+        when(mDelegate.getTabGroupUiActionHandler()).thenReturn(mTabGroupUiActionHandler);
         mMediator.initialize(mModel, mProfile, mTabCreatorManager, mBottomSheetController);
     }
 
@@ -809,15 +818,55 @@ public class RestoreTabsMediatorUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
-    public void testRestoreChosenTabs_withExpandedGroup_skipsAlreadyOpenAndChildRows() {
+    public void testRestoreChosenTabs_withExpandedGroup_usesGroupRestorerInSessionOrder() {
         RestoreTabsMetricsHelper.setPromoShownCount(1);
         ForeignSession session = setupSessionWithGroups();
+        List<String> events = new ArrayList<>();
+        when(mForeignSessionHelper.openForeignSessionTabsInBackground(
+                        any(), eq(session), eq(mRegularTabModel)))
+                .thenAnswer(
+                        invocation -> {
+                            List<ForeignSessionTab> batch = invocation.getArgument(0);
+                            for (ForeignSessionTab tab : batch) {
+                                events.add("tab:" + tab.title);
+                            }
+                            return new int[] {101};
+                        });
+        when(mTabGroupUiActionHandler.openTabGroup(
+                        "g1", OpeningSource.OPENED_FROM_RESTORE_TABS_PROMO))
+                .thenAnswer(
+                        invocation -> {
+                            events.add("group:g1");
+                            return true;
+                        });
+
         mMediator.showHomeScreen(
                 mForeignSessionHelper, new ArrayList<>(List.of(session)), mDelegate);
         mMediator.setCurrentScreen(REVIEW_TABS_SCREEN);
         ModelList items = mModel.get(REVIEW_TABS_MODEL_LIST);
         PropertyModel groupModel = items.get(1).model;
         groupModel.get(TabGroupItemProperties.ON_EXPAND_CLICK_LISTENER).onResult(groupModel);
+
+        mModel.get(REVIEW_TABS_SCREEN_DELEGATE).onSelectedTabsChosen();
+
+        Assert.assertEquals(List.of("tab:Loose 1", "group:g1", "tab:Loose 2"), events);
+        verify(mTabGroupUiActionHandler, never())
+                .openTabGroup("g2", OpeningSource.OPENED_FROM_RESTORE_TABS_PROMO);
+        verify(mForeignSessionHelper, never())
+                .openForeignSessionTabsAsBackgroundTabs(any(), any(), any());
+        RestoreTabsMetricsHelper.setPromoShownCount(0);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testRestoreChosenTabs_nullTabModel_fallsBackToLegacyBatchRestore() {
+        RestoreTabsMetricsHelper.setPromoShownCount(1);
+        when(mDelegate.getRegularTabModel()).thenReturn(null);
+        when(mDelegate.getTabGroupUiActionHandler()).thenReturn(null);
+        ForeignSession session = setupSessionWithGroups();
+        mMediator.showHomeScreen(
+                mForeignSessionHelper, new ArrayList<>(List.of(session)), mDelegate);
+        mMediator.setCurrentScreen(REVIEW_TABS_SCREEN);
 
         mModel.get(REVIEW_TABS_SCREEN_DELEGATE).onSelectedTabsChosen();
 
@@ -834,9 +883,20 @@ public class RestoreTabsMediatorUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
-    public void testRestoreChosenTabs_deselectedGroup_skipsGroupTabs() {
+    public void testRestoreChosenTabs_deselectedGroup_isNotOpened() {
         RestoreTabsMetricsHelper.setPromoShownCount(1);
         ForeignSession session = setupSessionWithGroups();
+        List<String> events = new ArrayList<>();
+        when(mForeignSessionHelper.openForeignSessionTabsInBackground(
+                        any(), eq(session), eq(mRegularTabModel)))
+                .thenAnswer(
+                        invocation -> {
+                            List<ForeignSessionTab> batch = invocation.getArgument(0);
+                            for (ForeignSessionTab tab : batch) {
+                                events.add("tab:" + tab.title);
+                            }
+                            return new int[] {101, 102};
+                        });
         mMediator.showHomeScreen(
                 mForeignSessionHelper, new ArrayList<>(List.of(session)), mDelegate);
         mMediator.setCurrentScreen(REVIEW_TABS_SCREEN);
@@ -846,10 +906,32 @@ public class RestoreTabsMediatorUnitTest {
 
         mModel.get(REVIEW_TABS_SCREEN_DELEGATE).onSelectedTabsChosen();
 
-        List<ForeignSessionTab> expectedTabs =
-                List.of(session.windows.get(0).tabs.get(0), session.windows.get(0).tabs.get(5));
-        verify(mForeignSessionHelper)
-                .openForeignSessionTabsAsBackgroundTabs(expectedTabs, session, mTabCreatorManager);
+        Assert.assertEquals(List.of("tab:Loose 1", "tab:Loose 2"), events);
+        verify(mTabGroupUiActionHandler, never())
+                .openTabGroup("g1", OpeningSource.OPENED_FROM_RESTORE_TABS_PROMO);
+        RestoreTabsMetricsHelper.setPromoShownCount(0);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testHomeScreenOnAllTabsChosen_withGroups_usesGroupRestorer() {
+        RestoreTabsMetricsHelper.setPromoShownCount(1);
+        ForeignSession session = setupSessionWithGroups();
+        when(mForeignSessionHelper.openForeignSessionTabsInBackground(
+                        any(), eq(session), eq(mRegularTabModel)))
+                .thenReturn(new int[] {101});
+        when(mTabGroupUiActionHandler.openTabGroup(
+                        "g1", OpeningSource.OPENED_FROM_RESTORE_TABS_PROMO))
+                .thenReturn(true);
+
+        mMediator.showHomeScreen(
+                mForeignSessionHelper, new ArrayList<>(List.of(session)), mDelegate);
+        mModel.get(HOME_SCREEN_DELEGATE).onAllTabsChosen();
+
+        verify(mTabGroupUiActionHandler)
+                .openTabGroup("g1", OpeningSource.OPENED_FROM_RESTORE_TABS_PROMO);
+        verify(mTabGroupUiActionHandler, never())
+                .openTabGroup("g2", OpeningSource.OPENED_FROM_RESTORE_TABS_PROMO);
         RestoreTabsMetricsHelper.setPromoShownCount(0);
     }
 

@@ -175,6 +175,7 @@ import org.chromium.chrome.browser.tab_ui.TabSwitcher;
 import org.chromium.chrome.browser.tabmodel.IncognitoStateProvider;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
+import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabstrip.StripVisibilityState;
 import org.chromium.chrome.browser.tabwindow.TabWindowInfo;
@@ -252,6 +253,7 @@ import org.chromium.components.messages.MessageDispatcherProvider;
 import org.chromium.components.messages.MessagesFactory;
 import org.chromium.components.signin.SigninFeatureMap;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
+import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
 import org.chromium.components.ukm.UkmRecorder;
 import org.chromium.components.web_distiller.core.WebDistillerUrlUtils;
 import org.chromium.content_public.browser.BrowserContextHandle;
@@ -3117,14 +3119,25 @@ public class RootUiCoordinator
                     }
                 };
 
+        TabModelSelector tabModelSelector = mTabModelSelectorSupplier.get();
+        @Nullable TabModel regularTabModel =
+                tabModelSelector != null ? tabModelSelector.getModel(/* incognito= */ false) : null;
+
         mRestoreTabsFeatureHelper.maybeShowPromo(
                 mActivity,
                 mProfileSupplier.get(),
                 mTabCreatorManagerSupplier.asNonNull().get(),
+                regularTabModel,
+                getTabGroupUiActionHandlerSupplier(),
                 assertNonNull(getBottomSheetController()),
                 gtsTabListModelSizeSupplier,
                 scrollGTSToRestoredTabsCallback,
                 mModalDialogManagerSupplier);
+    }
+
+    /** Returns a supplier for the {@link TabGroupUiActionHandler} for this activity. */
+    protected Supplier<@Nullable TabGroupUiActionHandler> getTabGroupUiActionHandlerSupplier() {
+        return () -> null;
     }
 
     private void bringTabToFront(TabWindowInfo tabWindowInfo, GURL url) {
