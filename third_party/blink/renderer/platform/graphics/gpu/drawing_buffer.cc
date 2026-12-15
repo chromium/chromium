@@ -124,33 +124,6 @@ sk_sp<SkData> TryAllocateSkDataForBitmap(viz::SharedImageFormat format,
   return TryAllocateSkData(data_size.value());
 }
 
-class ScopedDrawBuffer {
-  STACK_ALLOCATED();
-
- public:
-  explicit ScopedDrawBuffer(gpu::gles2::GLES2Interface* gl,
-                            GLenum prev_draw_buffer,
-                            GLenum new_draw_buffer)
-      : gl_(gl),
-        prev_draw_buffer_(prev_draw_buffer),
-        new_draw_buffer_(new_draw_buffer) {
-    if (prev_draw_buffer_ != new_draw_buffer_) {
-      gl_->DrawBuffersEXT(1, &new_draw_buffer_);
-    }
-  }
-
-  ~ScopedDrawBuffer() {
-    if (prev_draw_buffer_ != new_draw_buffer_) {
-      gl_->DrawBuffersEXT(1, &prev_draw_buffer_);
-    }
-  }
-
- private:
-  gpu::gles2::GLES2Interface* gl_;
-  GLenum prev_draw_buffer_;
-  GLenum new_draw_buffer_;
-};
-
 bool IsBackgroundBufferDiscardEnabled() {
   return base::FeatureList::IsEnabled(features::kWebGLDiscardBackBuffer) ||
          base::FeatureList::IsEnabled(
@@ -1601,24 +1574,30 @@ bool DrawingBuffer::ClearFramebuffersInternal(GLbitfield clear_mask,
   }
   state_restorer_->SetFramebufferBindingDirty();
 
-  GLenum prev_draw_buffer =
-      draw_buffer_ == GL_BACK ? GL_COLOR_ATTACHMENT0 : draw_buffer_;
-
   // Clear the multisample FBO, but also clear the non-multisampled buffer if
   // requested.
   if (multisample_fbo_ && clear_option == kClearAllFBOs) {
+    // When explicit MSAA is enabled, `fbo_` is an internal FBO whose draw
+    // buffer is always GL_COLOR_ATTACHMENT0.
     gl_->BindFramebuffer(GL_FRAMEBUFFER, fbo_);
-    ScopedDrawBuffer scoped_draw_buffer(gl_, prev_draw_buffer,
-                                        GL_COLOR_ATTACHMENT0);
     gl_->Clear(GL_COLOR_BUFFER_BIT);
   }
 
   if (multisample_fbo_ || clear_option == kClearAllFBOs) {
     gl_->BindFramebuffer(GL_FRAMEBUFFER,
                          multisample_fbo_ ? multisample_fbo_ : fbo_);
-    ScopedDrawBuffer scoped_draw_buffer(gl_, prev_draw_buffer,
-                                        GL_COLOR_ATTACHMENT0);
+    // Temporarily set the default FBO's draw buffer to GL_COLOR_ATTACHMENT0
+    // for the clear, then restore it to its previous value.
+    GLenum prev_draw_buffer =
+        draw_buffer_ == GL_BACK ? GL_COLOR_ATTACHMENT0 : draw_buffer_;
+    if (prev_draw_buffer != GL_COLOR_ATTACHMENT0) {
+      constexpr GLenum kColorAttachment0 = GL_COLOR_ATTACHMENT0;
+      gl_->DrawBuffersEXT(1, &kColorAttachment0);
+    }
     gl_->Clear(clear_mask);
+    if (prev_draw_buffer != GL_COLOR_ATTACHMENT0) {
+      gl_->DrawBuffersEXT(1, &prev_draw_buffer);
+    }
   }
   return true;
 }
