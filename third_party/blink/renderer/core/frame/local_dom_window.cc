@@ -1686,7 +1686,8 @@ bool LocalDOMWindow::offscreenBuffering() const {
 }
 
 bool LocalDOMWindow::alwaysOnTopPopup() const {
-  return GetFrame() && GetFrame()->GetPage()->AlwaysOnTopPopup();
+  return GetFrame() && GetFrame()->IsOutermostMainFrame() &&
+         GetFrame()->GetPage() && GetFrame()->GetPage()->AlwaysOnTopPopup();
 }
 
 int LocalDOMWindow::outerHeight() const {

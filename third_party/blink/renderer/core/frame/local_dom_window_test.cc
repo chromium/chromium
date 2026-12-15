@@ -667,6 +667,31 @@ TEST_F(LocalDOMWindowWithSubframeTest,
   EXPECT_FALSE(data_child_window->IsSecureContext());
 }
 
+// Regression test for crbug.com/546631275: alwaysOnTopPopup must return false
+// for subframes inside an always-on-top popup.
+TEST_F(LocalDOMWindowWithSubframeTest, AlwaysOnTopPopupReturnsFalseInSubframe) {
+  NavigateTo(KURL("https://www.example.com/parent.html"));
+  SetBodyInnerHTML(R"HTML(
+    <iframe id="child"></iframe>
+  )HTML");
+  LocalFrame& child = ChildFrame();
+  LocalDOMWindow* main_window = GetFrame().DomWindow();
+  LocalDOMWindow* child_window = child.DomWindow();
+  ASSERT_NE(main_window, nullptr);
+  ASSERT_NE(child_window, nullptr);
+
+  EXPECT_FALSE(main_window->alwaysOnTopPopup());
+  EXPECT_FALSE(child_window->alwaysOnTopPopup());
+
+  GetFrame().GetPage()->SetAlwaysOnTopPopup(true);
+  EXPECT_TRUE(main_window->alwaysOnTopPopup());
+  EXPECT_FALSE(child_window->alwaysOnTopPopup());
+
+  GetFrame().GetPage()->SetAlwaysOnTopPopup(false);
+  EXPECT_FALSE(main_window->alwaysOnTopPopup());
+  EXPECT_FALSE(child_window->alwaysOnTopPopup());
+}
+
 namespace {
 
 class ScopedExtensionScheme {
