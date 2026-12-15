@@ -16,6 +16,7 @@
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_recalc_in_progress_scope.h"
+#include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/intersection_observer/intersection_observer.h"
@@ -347,6 +348,36 @@ bool DisplayLockDocumentState::ShouldDeferFlatTreeTraversal() const {
           document_->IsSlotAssignmentDirty());
 }
 
+bool DisplayLockDocumentState::IsInStyleOrLayout() const {
+  return document_->InStyleRecalc() ||
+         document_->GetStyleEngine().InRebuildLayoutTree() ||
+         (document_->View() && document_->View()->IsInPerformLayout());
+}
+
+bool DisplayLockDocumentState::ShouldDeferTopLayerUpdate() const {
+  return ShouldDeferFlatTreeTraversal() || IsInStyleOrLayout();
+}
+
+void DisplayLockDocumentState::ScheduleTopLayerChecks() {
+  if (display_lock_contexts_.empty()) {
+    return;
+  }
+  for (auto context : display_lock_contexts_) {
+    // If making every DisplayLockContext check whether its in the top layer
+    // is too slow, then we could actually repeat
+    // MarkAncestorContextsHaveTopLayerElement in the next frame instead.
+    context->ScheduleTopLayerCheck();
+  }
+  // DisplayLockContext::ScheduleTopLayerCheck() calls
+  // PageAnimator::ScheduleVisualUpdate(), which drops requests while a
+  // lifecycle update for painting is active. Schedule directly on the view
+  // when deferring during style or layout so WillStartLifecycleUpdate() runs
+  // on the next frame.
+  if (IsInStyleOrLayout()) {
+    ScheduleAnimation();
+  }
+}
+
 bool DisplayLockDocumentState::NeedsNodeMoveUpdate() const {
   return !display_lock_contexts_.empty() &&
          (!document_->TopLayerElements().empty() ||
@@ -361,17 +392,12 @@ void DisplayLockDocumentState::ElementAddedToTopLayer(Element* element) {
   // element, which already owns top-layer display-lock state. Updating locks
   // when ::backdrop is created during style recalc would mutate unrelated locks
   // while `CanDirtyStyle()` is false.
-  if (element->IsBackdropPseudoElement()) {
+  if (display_lock_contexts_.empty() || element->IsBackdropPseudoElement()) {
     return;
   }
 
-  if (ShouldDeferFlatTreeTraversal()) {
-    for (auto context : display_lock_contexts_) {
-      // If making every DisplayLockContext check whether its in the top layer
-      // is too slow, then we could actually repeat
-      // MarkAncestorContextsHaveTopLayerElement in the next frame instead.
-      context->ScheduleTopLayerCheck();
-    }
+  if (ShouldDeferTopLayerUpdate()) {
+    ScheduleTopLayerChecks();
     return;
   }
 
@@ -413,13 +439,8 @@ void DisplayLockDocumentState::UpdateTopLayerElementAncestorLocks() {
   if (display_lock_contexts_.empty()) {
     return;
   }
-  if (ShouldDeferFlatTreeTraversal()) {
-    for (auto context : display_lock_contexts_) {
-      // If making every DisplayLockContext check whether its in the top layer
-      // is too slow, then we could actually repeat
-      // MarkAncestorContextsHaveTopLayerElement in the next frame instead.
-      context->ScheduleTopLayerCheck();
-    }
+  if (ShouldDeferTopLayerUpdate()) {
+    ScheduleTopLayerChecks();
     return;
   }
 

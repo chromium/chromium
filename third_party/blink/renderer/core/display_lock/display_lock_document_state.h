@@ -301,6 +301,17 @@ class CORE_EXPORT DisplayLockDocumentState final
 
   void ScheduleAnimation();
 
+  // Returns true while style recalc, layout tree rebuild, or layout is active.
+  bool IsInStyleOrLayout() const;
+
+  // Returns true when top-layer display-lock updates must wait for the next
+  // lifecycle start instead of traversing the flat tree, unlocking unrelated
+  // locks, or detaching layout trees mid-update.
+  bool ShouldDeferTopLayerUpdate() const;
+
+  // Schedules a deferred top-layer check on every registered display lock.
+  void ScheduleTopLayerChecks();
+
   // Mark element's ancestor contexts as having a top layer element. If
   // `contexts_with_top_layer` is non-null, inserts each marked ancestor
   // context into it. Returns true if at least one ancestor context is locked.
