@@ -34,13 +34,9 @@ class BroadcastChannelService::Connection
   const blink::StorageKey& storage_key() const { return storage_key_; }
   const std::string& name() const { return name_; }
 
-  void set_connection_error_handler(
-      const base::RepeatingClosure& error_handler) {
-    receiver_.set_disconnect_handler(error_handler);
-    client_.set_disconnect_handler(error_handler);
-  }
-
  private:
+  void OnDisconnect();
+
   mojo::AssociatedReceiver<blink::mojom::BroadcastChannelClient> receiver_;
   mojo::AssociatedRemote<blink::mojom::BroadcastChannelClient> client_;
 
@@ -63,7 +59,19 @@ BroadcastChannelService::Connection::Connection(
       client_(std::move(client)),
       service_(service),
       storage_key_(storage_key),
-      name_(name) {}
+      name_(name) {
+  // Bind `this` rather than `service_` so per-connection disconnect handlers
+  // do not accumulate BackupRefPtr references on the single
+  // `BroadcastChannelService` allocation.
+  auto on_disconnect =
+      base::BindRepeating(&Connection::OnDisconnect, base::Unretained(this));
+  receiver_.set_disconnect_handler(on_disconnect);
+  client_.set_disconnect_handler(on_disconnect);
+}
+
+void BroadcastChannelService::Connection::OnDisconnect() {
+  service_->UnregisterConnection(this);
+}
 
 void BroadcastChannelService::Connection::OnMessage(
     blink::CloneableMessage message) {
@@ -92,8 +100,9 @@ void BroadcastChannelService::ReceivedMessageOnConnection(
   for (auto it = connections_.lower_bound(key),
             end = connections_.upper_bound(key);
        it != end; ++it) {
-    if (it->second.get() != c)
+    if (it->second.get() != c) {
       it->second->MessageToClient(message);
+    }
   }
 }
 
@@ -105,10 +114,6 @@ void BroadcastChannelService::ConnectToChannel(
         connection) {
   std::unique_ptr<Connection> c = std::make_unique<Connection>(
       storage_key, name, std::move(client), std::move(connection), this);
-
-  c->set_connection_error_handler(
-      base::BindRepeating(&BroadcastChannelService::UnregisterConnection,
-                          base::Unretained(this), c.get()));
   connections_.emplace(std::make_pair(storage_key, name), std::move(c));
 }
 
