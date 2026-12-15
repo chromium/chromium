@@ -6,6 +6,7 @@
 
 #include "base/types/pass_key.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/user_education/browser_help_bubble.h"
@@ -19,7 +20,11 @@
 #include "components/user_education/webui/help_bubble_handler.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/gfx/native_ui_types.h"
+#include "ui/views/controls/webview/webview.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/interaction/view_subregion_anchor.h"
+#include "ui/views/widget/widget.h"
 #include "ui/webui/tracked_element/tracked_element_handler.h"
 #include "ui/webui/tracked_element/tracked_element_web_ui.h"
 
@@ -181,29 +186,48 @@ BrowserWindowInterface* BrowserFeaturePromoController::GetBrowserForView(
     return nullptr;
   }
 
-  auto* const browser_view = BrowserView::GetBrowserViewForNativeWindow(
-      view->GetWidget()->GetPrimaryWindowWidget()->GetNativeWindow());
+  const gfx::NativeWindow native_window =
+      view->GetWidget()->GetPrimaryWindowWidget()->GetNativeWindow();
+  if (auto* const browser_view =
+          BrowserView::GetBrowserViewForNativeWindow(native_window)) {
+    return browser_view->browser();
+  }
 
-  return browser_view ? browser_view->browser() : nullptr;
+  return GlobalBrowserCollection::GetInstance()->FindBrowserWithWindow(
+      native_window);
+}
+
+// static
+BrowserWindowInterface* BrowserFeaturePromoController::GetBrowserForElement(
+    const ui::TrackedElement* anchor_element) {
+  if (!anchor_element) {
+    return nullptr;
+  }
+  if (auto* const view_element =
+          anchor_element->AsA<views::TrackedElementViews>()) {
+    return GetBrowserForView(view_element->view());
+  }
+  if (auto* const subregion_element =
+          anchor_element->AsA<views::ViewSubregionAnchor>()) {
+    return GetBrowserForView(&subregion_element->view());
+  }
+  if (auto* const webui_element =
+          anchor_element->AsA<ui::TrackedElementWebUI>()) {
+    if (auto* const contents = webui_element->handler()->web_contents()) {
+      if (auto* const browser = webui::GetBrowserWindowInterface(contents)) {
+        return browser;
+      }
+    }
+    return GetBrowserForView(webui_element->GetWebView());
+  }
+  return nullptr;
 }
 
 // static
 user_education::UserEducationContextPtr
 BrowserFeaturePromoController::GetContextForHelpBubbleImpl(
     const ui::TrackedElement* anchor_element) {
-  if (!anchor_element) {
-    return nullptr;
-  }
-  BrowserWindowInterface* browser = nullptr;
-  if (auto* const view_element =
-          anchor_element->AsA<views::TrackedElementViews>()) {
-    browser = GetBrowserForView(view_element->view());
-  } else if (auto* const webui_element =
-                 anchor_element->AsA<ui::TrackedElementWebUI>()) {
-    browser = webui::GetBrowserWindowInterface(
-        webui_element->handler()->web_contents());
-  }
-  if (browser) {
+  if (auto* const browser = GetBrowserForElement(anchor_element)) {
     if (auto* interface = BrowserUserEducationInterface::From(browser)) {
       return interface->GetUserEducationContext(
           base::PassKey<BrowserFeaturePromoController>());

@@ -32,6 +32,10 @@ class BrowserFeaturePromoController
   // there isn't one.
   static BrowserWindowInterface* GetBrowserForView(const views::View* view);
 
+  // Returns the browser associated with `element`, or null if there isn't one.
+  static BrowserWindowInterface* GetBrowserForElement(
+      const ui::TrackedElement* element);
+
  protected:
   // user_education::FeaturePromoControllerImpl:
   void AddDemoPreconditionProviders(

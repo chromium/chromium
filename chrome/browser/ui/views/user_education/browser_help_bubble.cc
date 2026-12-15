@@ -9,12 +9,12 @@
 #include "base/check.h"
 #include "base/types/pass_key.h"
 #include "chrome/app/chrome_command_ids.h"
+#include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/focus/browser_focus_controller.h"
 #include "chrome/browser/ui/views/chrome_typography.h"
-#include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/user_education/impl/browser_feature_promo_controller.h"
 #include "chrome/browser/user_education/user_education_service.h"
 #include "chrome/browser/user_education/user_education_service_factory.h"
@@ -58,25 +58,24 @@ std::vector<ui::Accelerator>
 BrowserHelpBubbleDelegate::GetPaneNavigationAccelerators(
     ui::TrackedElement* anchor_element) const {
   std::vector<ui::Accelerator> result;
-  if (anchor_element->IsA<views::TrackedElementViews>()) {
-    auto* widget =
-        anchor_element->AsA<views::TrackedElementViews>()->view()->GetWidget();
-    if (widget) {
-      auto* const client_view = widget->GetPrimaryWindowWidget()->client_view();
-      if (client_view && views::IsViewClass<BrowserView>(client_view)) {
-        auto* const browser_view = static_cast<BrowserView*>(client_view);
-        ui::Accelerator accel;
-        if (browser_view->GetAccelerator(IDC_FOCUS_NEXT_PANE, &accel)) {
-          result.push_back(accel);
-        }
-        if (browser_view->GetAccelerator(IDC_FOCUS_PREVIOUS_PANE, &accel)) {
-          result.push_back(accel);
-        }
-        if (browser_view->GetAccelerator(
-                IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY, &accel)) {
-          result.push_back(accel);
-        }
-      }
+  auto* const browser =
+      BrowserFeaturePromoController::GetBrowserForElement(anchor_element);
+  auto* const window = browser ? BrowserWindow::FromBrowser(browser) : nullptr;
+  const ui::AcceleratorProvider* const accelerator_provider =
+      window ? window->GetAcceleratorProvider() : nullptr;
+  if (accelerator_provider) {
+    ui::Accelerator accel;
+    if (accelerator_provider->GetAcceleratorForCommandId(IDC_FOCUS_NEXT_PANE,
+                                                         &accel)) {
+      result.push_back(accel);
+    }
+    if (accelerator_provider->GetAcceleratorForCommandId(
+            IDC_FOCUS_PREVIOUS_PANE, &accel)) {
+      result.push_back(accel);
+    }
+    if (accelerator_provider->GetAcceleratorForCommandId(
+            IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY, &accel)) {
+      result.push_back(accel);
     }
   }
   return result;

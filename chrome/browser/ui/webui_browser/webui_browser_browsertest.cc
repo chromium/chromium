@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -62,6 +63,8 @@
 #include "chrome/browser/ui/views/tabs/groups/ephemeral_tab_group_promotion_bubble_view.h"
 #include "chrome/browser/ui/views/tabs/groups/recent_activity_bubble_dialog_view.h"
 #include "chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.h"
+#include "chrome/browser/ui/views/user_education/browser_help_bubble.h"
+#include "chrome/browser/ui/views/user_education/impl/browser_feature_promo_controller.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
 #include "chrome/browser/ui/webui/searchbox/realbox_handler.h"
@@ -110,6 +113,7 @@
 #include "ui/actions/actions.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/base_window.h"
+#include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/themes.mojom-shared.h"
@@ -120,12 +124,16 @@
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_anchor.h"
+#include "ui/views/controls/webview/webview.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/interaction/view_subregion_anchor.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
 #include "ui/views/widget/widget_observer.h"
+#include "ui/webui/tracked_element/tracked_element_handler.h"
+#include "ui/webui/tracked_element/tracked_element_web_ui.h"
 
 // Use an anonymous namespace here to avoid colliding with the other
 // WebUIBrowserTest defined in chrome/test/base/ash/web_ui_browser_test.h
@@ -1309,4 +1317,64 @@ IN_PROC_BROWSER_TEST_F(WebUIBrowserGroupBubblesTest,
   ASSERT_TRUE(bubble_view);
   EXPECT_TRUE(bubble_view->IsSameAnchor(views::BubbleAnchor(avatar_element)));
   bubble_view->GetWidget()->CloseNow();
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIBrowserTest,
+                       HelpBubbleBrowserLookupAndPaneAccelerators) {
+  auto* const window = WebUIBrowserWindow::FromBrowser(browser());
+  ASSERT_TRUE(window);
+  ASSERT_EQ(nullptr, BrowserView::GetBrowserViewForBrowser(browser()));
+
+  // Wait for the initial tab to finish embedding to avoid GetGuestIdForTabId
+  // shutdown races.
+  content::WebContents* const initial_tab =
+      browser()->GetTabStripModel()->GetWebContentsAt(0);
+  ASSERT_TRUE(initial_tab);
+  ASSERT_TRUE(content::WaitForLoadStop(initial_tab));
+  ASSERT_TRUE(base::test::RunUntil([initial_tab]() {
+    return initial_tab->GetOuterWebContents() != nullptr ||
+           initial_tab->GetSurfaceEmbedConnector() != nullptr;
+  }));
+
+  views::View* const host_view = window->widget()->GetContentsView();
+  ASSERT_TRUE(host_view);
+  EXPECT_EQ(browser(),
+            BrowserFeaturePromoController::GetBrowserForView(host_view));
+
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kHostViewElementId);
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTestElementId);
+  views::View* const subregion_host =
+      host_view->AddChildView(std::make_unique<views::View>());
+  subregion_host->SetProperty(views::kElementIdentifierKey, kHostViewElementId);
+  {
+    views::ViewSubregionAnchor subregion(kTestElementId, *subregion_host);
+    EXPECT_EQ(browser(),
+              BrowserFeaturePromoController::GetBrowserForElement(&subregion));
+
+    BrowserHelpBubbleDelegate delegate;
+    EXPECT_FALSE(delegate.GetPaneNavigationAccelerators(&subregion).empty());
+  }
+  host_view->RemoveChildViewT(subregion_host);
+
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContents::Create(
+          content::WebContents::CreateParams(browser()->GetProfile()));
+  EXPECT_EQ(nullptr, webui::GetBrowserWindowInterface(web_contents.get()));
+  views::WebView* const web_view = host_view->AddChildView(
+      std::make_unique<views::WebView>(browser()->GetProfile()));
+  web_view->SetWebContents(web_contents.get());
+
+  {
+    const ui::ElementContext context =
+        views::ElementTrackerViews::GetContextForView(host_view);
+    ui::TrackedElementHandler tracked_handler(web_contents.get(), context);
+    tracked_handler.SetWebViewForTesting(web_view);
+    ui::TrackedElementWebUI webui_element(&tracked_handler, kTestElementId, "1",
+                                          context);
+    EXPECT_EQ(browser(), BrowserFeaturePromoController::GetBrowserForElement(
+                             &webui_element));
+  }
+
+  web_view->SetWebContents(nullptr);
+  host_view->RemoveChildViewT(web_view);
 }

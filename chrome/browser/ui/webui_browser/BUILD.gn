@@ -223,6 +223,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui/views/location_bar",
     "//chrome/browser/ui/views/send_tab_to_self",
     "//chrome/browser/ui/views/tabs/groups",
+    "//chrome/browser/ui/views/user_education",
     "//chrome/browser/ui/webui:webui_util",
     "//chrome/browser/ui/webui/searchbox",
     "//chrome/common:chrome_features",
@@ -248,6 +249,8 @@ source_set("browser_tests") {
     "//ui/color",
     "//ui/gfx/geometry",
     "//ui/views",
+    "//ui/views/controls/webview",
+    "//ui/webui/tracked_element",
   ]
 
   if (!is_chromeos) {
