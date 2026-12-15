@@ -11,10 +11,12 @@
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/run_loop.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/with_feature_override.h"
@@ -182,6 +184,7 @@ class TestManagePasswordsUIController : public ManagePasswordsUIController {
       const TestManagePasswordsUIController&) = delete;
 
   void OnDialogHidden() override;
+  void OnLeakDialogHidden() override;
 
   std::unique_ptr<AccountChooserPrompt> CreateAccountChooser(
       CredentialManagerDialogController* controller) override;
@@ -200,7 +203,9 @@ class TestManagePasswordsUIController : public ManagePasswordsUIController {
   }
 
   views::Widget* current_credential_leak_widget() const {
-    return current_credential_leak_prompt_->GetWidgetForTesting();
+    return current_credential_leak_prompt_
+               ? current_credential_leak_prompt_->GetWidgetForTesting()
+               : nullptr;
   }
 
   MOCK_METHOD(void, OnDialogClosed, (), ());
@@ -227,6 +232,13 @@ void TestManagePasswordsUIController::OnDialogHidden() {
   OnDialogClosed();
 }
 
+void TestManagePasswordsUIController::OnLeakDialogHidden() {
+  // Clear the raw test pointer before `ManagePasswordsUIController` resets
+  // `dialog_controller_` and destroys the owned `CredentialLeakPrompt`.
+  current_credential_leak_prompt_ = nullptr;
+  ManagePasswordsUIController::OnLeakDialogHidden();
+}
+
 std::unique_ptr<AccountChooserPrompt>
 TestManagePasswordsUIController::CreateAccountChooser(
     CredentialManagerDialogController* controller) {
@@ -246,10 +258,40 @@ TestManagePasswordsUIController::CreateAutoSigninPrompt(
 std::unique_ptr<CredentialLeakPrompt>
 TestManagePasswordsUIController::CreateCredentialLeakPrompt(
     CredentialLeakDialogController* controller) {
-  auto prompt =
-      ManagePasswordsUIController::CreateCredentialLeakPrompt(controller);
-  current_credential_leak_prompt_ = prompt.get();
-  return prompt;
+  // Wraps the production prompt so `current_credential_leak_prompt_` is always
+  // cleared when the prompt is destroyed (including when suppressed without
+  // invoking `OnLeakDialogHidden()`).
+  class TrackingCredentialLeakPrompt : public CredentialLeakPrompt {
+   public:
+    TrackingCredentialLeakPrompt(
+        std::unique_ptr<CredentialLeakPrompt> inner,
+        raw_ptr<CredentialLeakPrompt, AcrossTasksDanglingUntriaged>& slot)
+        : inner_(std::move(inner)), slot_(slot) {
+      *slot_ = this;
+    }
+    ~TrackingCredentialLeakPrompt() override {
+      if (*slot_ == this) {
+        *slot_ = nullptr;
+      }
+    }
+
+    // CredentialLeakPrompt:
+    bool ShowCredentialLeakPrompt() override {
+      return inner_->ShowCredentialLeakPrompt();
+    }
+    views::Widget* GetWidgetForTesting() override {
+      return inner_->GetWidgetForTesting();
+    }
+
+   private:
+    std::unique_ptr<CredentialLeakPrompt> inner_;
+    const raw_ref<raw_ptr<CredentialLeakPrompt, AcrossTasksDanglingUntriaged>>
+        slot_;
+  };
+
+  return std::make_unique<TrackingCredentialLeakPrompt>(
+      ManagePasswordsUIController::CreateCredentialLeakPrompt(controller),
+      current_credential_leak_prompt_);
 }
 
 std::unique_ptr<password_manager::PasswordFormManagerForUI> WrapFormInManager(
@@ -697,6 +739,48 @@ IN_PROC_BROWSER_TEST_P(PasswordDialogViewTest, PopupCredentialsLeakedPrompt) {
   ui::Accelerator esc(ui::VKEY_ESCAPE, 0);
   EXPECT_TRUE(dialog->client_view()->AcceleratorPressed(esc));
   bubble_observer.Wait();
+  EXPECT_FALSE(controller()->current_credential_leak_widget());
+}
+
+// Verifies that when another tab-modal UI blocks `CanShowModalUI()`, attempting
+// to show a credential leak prompt cleans up its controller state rather than
+// wedging `ManagePasswordsUIController::dialog_controller_`, allowing a
+// subsequent leak prompt to appear once the modal lock is released.
+IN_PROC_BROWSER_TEST_P(PasswordDialogViewTest,
+                       PopupCredentialsLeakedPromptWhenModalUIBlocked) {
+  CredentialLeakType leak_type = CredentialLeakFlags::kPasswordSaved |
+                                 CredentialLeakFlags::kPasswordUsedOnOtherSites;
+  std::unique_ptr<tabs::ScopedTabModalUI> modal_lock =
+      browser()->GetActiveTabInterface()->ShowModalUI();
+  ASSERT_FALSE(browser()->GetActiveTabInterface()->CanShowModalUI());
+
+  // While modal UI is blocked, the prompt is suppressed without creating a
+  // widget or recording a dismissal, and releases `dialog_controller_`.
+  base::HistogramTester histogram_tester;
+  controller()->OnCredentialLeak(password_manager::LeakedPasswordDetails(
+      leak_type,
+      CreatePasswordForm(GURL("https://example.com"), u"Eve", u"qwerty"),
+      /*in_account_store=*/false));
+  EXPECT_FALSE(controller()->current_credential_leak_widget());
+  histogram_tester.ExpectTotalCount(
+      "PasswordManager.LeakDetection.DialogDismissalReason", 0);
+
+  // Releasing the modal lock allows a subsequent leak prompt on the same tab to
+  // open and close normally.
+  modal_lock.reset();
+  ASSERT_TRUE(browser()->GetActiveTabInterface()->CanShowModalUI());
+
+  controller()->OnCredentialLeak(password_manager::LeakedPasswordDetails(
+      leak_type,
+      CreatePasswordForm(GURL("https://example.com"), u"Eve", u"qwerty"),
+      /*in_account_store=*/false));
+  views::Widget* dialog = controller()->current_credential_leak_widget();
+  ASSERT_TRUE(dialog);
+  views::test::WidgetDestroyedWaiter bubble_observer(dialog);
+  ui::Accelerator esc(ui::VKEY_ESCAPE, 0);
+  EXPECT_TRUE(dialog->client_view()->AcceleratorPressed(esc));
+  bubble_observer.Wait();
+  EXPECT_FALSE(controller()->current_credential_leak_widget());
 }
 
 IN_PROC_BROWSER_TEST_P(PasswordDialogViewTest,

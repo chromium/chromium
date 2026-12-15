@@ -8,6 +8,8 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/passwords/credential_leak_dialog_controller.h"
 #include "chrome/browser/ui/passwords/password_dialog_prompts.h"
@@ -49,10 +51,10 @@ class CredentialLeakPromptImpl : public CredentialLeakPrompt {
                            content::WebContents* web_contents);
   CredentialLeakPromptImpl(const CredentialLeakPromptImpl&) = delete;
   CredentialLeakPromptImpl& operator=(const CredentialLeakPromptImpl&) = delete;
-  ~CredentialLeakPromptImpl() override = default;
+  ~CredentialLeakPromptImpl() override;
 
   // Overrides from CredentialLeakPrompt:
-  void ShowCredentialLeakPrompt() override;
+  bool ShowCredentialLeakPrompt() override;
   views::Widget* GetWidgetForTesting() override;
 
  private:
@@ -70,30 +72,53 @@ CredentialLeakPromptImpl::CredentialLeakPromptImpl(
       std::make_unique<CredentialLeakDialogView>(controller, web_contents);
 }
 
-void CredentialLeakPromptImpl::ShowCredentialLeakPrompt() {
+CredentialLeakPromptImpl::~CredentialLeakPromptImpl() {
+  if (dialog_) {
+    // Clear the `base::Unretained(this)` close callback before member
+    // destruction runs `~Widget()`, so widget teardown does not re-enter
+    // `CloseWidget()` on a partially destroyed `CredentialLeakPromptImpl`.
+    dialog_->MakeCloseSynchronous(base::NullCallback());
+  }
+}
+
+bool CredentialLeakPromptImpl::ShowCredentialLeakPrompt() {
   CHECK(credential_leak_dialog_view_);
   auto* tab_interface = tabs::TabInterface::GetFromContents(
       credential_leak_dialog_view_->web_contents());
   CHECK(tab_interface);
   if (!tab_interface->CanShowModalUI()) {
-    return;
+    // Another tab-modal UI is already blocking this tab. Drop the unattached
+    // view and return false so the caller clears `dialog_controller_` without
+    // logging a dismissal or invoking `OnLeakDialogHidden()`.
+    credential_leak_dialog_view_.reset();
+    return false;
   }
 
   credential_leak_dialog_view_->InitWindow();
   CredentialLeakDialogView* dialog_view_ptr =
       credential_leak_dialog_view_.get();
-  dialog_ = tabs::TabDialogManager::From(tab_interface)
-                ->CreateAndShowDialog(
-                    credential_leak_dialog_view_.release(),
-                    std::make_unique<tabs::TabDialogManager::Params>());
+  // Create the tab-scoped widget and install the synchronous close handler
+  // before showing, so any immediate dismissal inside `ShowDialog()` routes
+  // through `CloseWidget()`. Guard post-show focus restoration with
+  // `weak_dialog` in case `ShowDialog()` closed the widget synchronously.
+  auto* tab_dialog_manager = tabs::TabDialogManager::From(tab_interface);
+  dialog_ = tab_dialog_manager->CreateTabScopedDialog(
+      credential_leak_dialog_view_.release());
   dialog_->MakeCloseSynchronous(base::BindOnce(
       &CredentialLeakPromptImpl::CloseWidget, base::Unretained(this)));
+  base::WeakPtr<views::Widget> weak_dialog = dialog_->GetWeakPtr();
+  tab_dialog_manager->ShowDialog(
+      dialog_.get(), std::make_unique<tabs::TabDialogManager::Params>());
+  if (!weak_dialog) {
+    return true;
+  }
 
   // Workaround for crbug.com/451071356. More details in crrev.com/c/7502578.
   views::View* focused_view = dialog_view_ptr->GetInitiallyFocusedView();
   if (focused_view) {
     focused_view->RequestFocus();
   }
+  return true;
 }
 
 views::Widget* CredentialLeakPromptImpl::GetWidgetForTesting() {
@@ -105,9 +130,13 @@ void CredentialLeakPromptImpl::CloseWidget(
   auto* credential_leak_dialog_view =
       AsViewClass<CredentialLeakDialogView>(dialog_->GetClientContentsView());
   CHECK(credential_leak_dialog_view);
-  // Tell the controller to destroy its reference this class which will also
-  // destroy the |dialog_|.
-  credential_leak_dialog_view->controller()->ResetDialog();
+  // Route `TabDialogManager` / `Widget::Close()` requests through
+  // `DialogDelegate::Close()` so `OnCloseDialog()` logs dismissal metrics and
+  // notifies the controller. Hold `dialog_` in a stack local because
+  // `OnCloseDialog()` -> `ResetDialog()` destroys `this`, and the
+  // `CLIENT_OWNS_WIDGET` widget must stay alive until `Close()` unwinds.
+  auto dialog = std::move(dialog_);
+  credential_leak_dialog_view->Close();
 }
 
 }  // namespace
@@ -142,6 +171,11 @@ CredentialLeakDialogView::CredentialLeakDialogView(
   using ControllerClosureFn = void (CredentialLeakDialogController::*)();
   auto close_callback = [](raw_ptr<CredentialLeakDialogController>* controller,
                            ControllerClosureFn fn) {
+    // Widget destruction after `OnAcceptDialog()` or `OnCancelDialog()` can
+    // still run the close path once `controller_` has already been cleared.
+    if (!*controller) {
+      return;
+    }
     // Null out the controller pointer stored in the parent object, to avoid any
     // further calls to the controller and inhibit recursive closes, and invoke
     // the provided method on the controller.

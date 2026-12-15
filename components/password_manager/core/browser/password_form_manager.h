@@ -143,7 +143,27 @@ class PasswordFormManager : public PasswordFormManagerForUI,
   bool ProvisionallySaveHttpAuthForm(const PasswordForm& submitted_form);
 
   bool is_submitted() { return is_submitted_; }
-  void set_not_submitted() { is_submitted_ = false; }
+  void set_not_submitted() {
+    is_submitted_ = false;
+    is_cross_origin_iframe_submission_ = false;
+  }
+  // Clears provisionally saved submission state, pending credentials, and
+  // submission flags (`is_submitted_` and
+  // `is_cross_origin_iframe_submission_`).
+  void ResetSubmittedState();
+
+  // Returns true if the provisionally saved form originated from a subframe
+  // that is cross-site to the primary main frame, nested inside a fenced frame,
+  // or embedded beneath an untrusted cross-origin ancestor (excluding
+  // same-origin and direct-child PSL-matched login iframes).
+  bool is_cross_origin_iframe_submission() const {
+    return is_cross_origin_iframe_submission_;
+  }
+
+  // Computes whether a form at `form_url` managed by this instance's driver
+  // would be classified as a cross-origin iframe submission, without mutating
+  // submission or metrics state.
+  bool IsCrossOriginIframeForm(const GURL& form_url) const;
 
   bool IsSavingAllowed() const { return is_saving_allowed_; }
 
@@ -501,6 +521,10 @@ class PasswordFormManager : public PasswordFormManagerForUI,
   // |is_submitted_| = true means that |*this| is ready for saving.
   // TODO(https://crbug.com/875768): Come up with a better name.
   bool is_submitted_ = false;
+  // Set alongside `is_submitted_` by `CalculateSubmittedFormFrameMetric()` when
+  // the submitting subframe is cross-site to the primary main frame or has an
+  // untrusted cross-origin/fenced-frame ancestor.
+  bool is_cross_origin_iframe_submission_ = false;
   autofill::FormData submitted_form_;
   std::unique_ptr<PasswordForm> parsed_submitted_form_;
 

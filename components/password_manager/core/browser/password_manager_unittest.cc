@@ -314,6 +314,7 @@ class MockPasswordManagerClient : public StubPasswordManagerClient {
               (override));
 #endif  // BUILDFLAG(IS_ANDROID)
   MOCK_METHOD(bool, IsNewTabPage, (), (const, override));
+  MOCK_METHOD(bool, WasLastNavigationHTTPError, (), (const, override));
   MOCK_METHOD(profile_metrics::BrowserProfileType,
               GetProfileType,
               (),
@@ -368,6 +369,10 @@ class MockPasswordManagerDriver : public StubPasswordManagerDriver {
   MockPasswordManagerDriver() {
     ON_CALL(*this, GetId()).WillByDefault(Return(DriverId(1)));
     ON_CALL(*this, IsInPrimaryMainFrame()).WillByDefault(Return(true));
+    ON_CALL(*this, IsDirectChildOfPrimaryMainFrame())
+        .WillByDefault(Return(false));
+    ON_CALL(*this, IsNestedWithinFencedFrame()).WillByDefault(Return(false));
+    ON_CALL(*this, HasCrossOriginAncestor()).WillByDefault(Return(false));
     ON_CALL(*this, GetLastCommittedOrigin())
         .WillByDefault(testing::ReturnRef(origin_));
   }
@@ -389,6 +394,9 @@ class MockPasswordManagerDriver : public StubPasswordManagerDriver {
               (),
               (override));
   MOCK_METHOD(bool, IsInPrimaryMainFrame, (), (const, override));
+  MOCK_METHOD(bool, IsDirectChildOfPrimaryMainFrame, (), (const, override));
+  MOCK_METHOD(bool, IsNestedWithinFencedFrame, (), (const, override));
+  MOCK_METHOD(bool, HasCrossOriginAncestor, (), (const, override));
   MOCK_METHOD(const GURL&, GetLastCommittedURL, (), (const, override));
   MOCK_METHOD(const url::Origin&,
               GetLastCommittedOrigin,
@@ -7038,6 +7046,356 @@ TEST_P(PasswordManagerTest, DontStartLeakDetectionForSingleUsernameSubmission) {
   manager()->OnPasswordFormsParsed(&driver_, observed);
   manager()->OnPasswordFormsRendered(&driver_, observed);
 }
+
+// Verifies that a form submission inside a cross-origin iframe does not start a
+// tab-level credential leak check upon completion.
+TEST_P(PasswordManagerTest,
+       DontStartLeakDetectionForCrossOriginIframeSubmission) {
+  auto mock_factory =
+      std::make_unique<testing::StrictMock<MockLeakDetectionCheckFactory>>();
+  MockLeakDetectionCheckFactory* weak_factory = mock_factory.get();
+  manager()->set_leak_factory(std::move(mock_factory));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
+
+  FormData iframe_form_data(MakeSimpleFormData());
+  const GURL iframe_url("https://other-site.example.org/login");
+  iframe_form_data.set_url(iframe_url);
+  iframe_form_data.set_action(iframe_url);
+
+  MockPasswordManagerDriver iframe_driver;
+  iframe_driver.set_origin(url::Origin::Create(iframe_url));
+  ON_CALL(iframe_driver, IsInPrimaryMainFrame()).WillByDefault(Return(false));
+  ON_CALL(iframe_driver, HasCrossOriginAncestor()).WillByDefault(Return(true));
+  ON_CALL(iframe_driver, GetId()).WillByDefault(Return(DriverId(123)));
+
+  manager()->OnPasswordFormsParsed(&iframe_driver, {iframe_form_data});
+  manager()->OnPasswordFormSubmitted(&iframe_driver, iframe_form_data);
+  task_environment_.RunUntilIdle();
+
+  EXPECT_CALL(*weak_factory, TryCreateLeakCheck).Times(0);
+  manager()->OnDynamicFormSubmission(
+      &iframe_driver, autofill::mojom::SubmissionIndicatorEvent::XHR_SUCCEEDED);
+  task_environment_.RunUntilIdle();
+}
+
+// Verifies that legitimate first-party login iframes (same-origin to the main
+// frame with no cross-origin ancestor) still run credential leak detection.
+TEST_P(PasswordManagerTest, StartLeakDetectionForSameOriginIframeSubmission) {
+  auto mock_factory =
+      std::make_unique<testing::StrictMock<MockLeakDetectionCheckFactory>>();
+  MockLeakDetectionCheckFactory* weak_factory = mock_factory.get();
+  manager()->set_leak_factory(std::move(mock_factory));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
+
+  FormData iframe_form_data(MakeSimpleFormData());
+  MockPasswordManagerDriver iframe_driver;
+  iframe_driver.set_origin(url::Origin::Create(iframe_form_data.url()));
+  ON_CALL(iframe_driver, IsInPrimaryMainFrame()).WillByDefault(Return(false));
+  ON_CALL(iframe_driver, HasCrossOriginAncestor()).WillByDefault(Return(false));
+  ON_CALL(iframe_driver, GetId()).WillByDefault(Return(DriverId(123)));
+
+  manager()->OnPasswordFormsParsed(&iframe_driver, {iframe_form_data});
+  manager()->OnPasswordFormSubmitted(&iframe_driver, iframe_form_data);
+  task_environment_.RunUntilIdle();
+
+  auto check_instance = std::make_unique<MockLeakDetectionCheck>();
+  EXPECT_CALL(*check_instance, Start);
+  EXPECT_CALL(*weak_factory, TryCreateLeakCheck)
+      .WillOnce(Return(ByMove(std::move(check_instance))));
+  manager()->OnPasswordFormsRendered(&iframe_driver, /*visible_forms_data=*/{});
+  task_environment_.RunUntilIdle();
+}
+
+// Verifies that if a cross-origin iframe submits a password form while a
+// main-frame submission is already provisionally saved, the iframe submission
+// does not overwrite `GetSubmittedManager()`, allowing the main-frame login to
+// complete its save prompt and leak check on post-submit render.
+TEST_P(PasswordManagerTest,
+       CrossOriginIframeDoesNotPreemptMainFrameSubmission) {
+  auto mock_factory =
+      std::make_unique<testing::StrictMock<MockLeakDetectionCheckFactory>>();
+  MockLeakDetectionCheckFactory* weak_factory = mock_factory.get();
+  manager()->set_leak_factory(std::move(mock_factory));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
+
+  // Submit a password form in the primary main frame.
+  FormData main_form_data(MakeSimpleFormData());
+  manager()->OnPasswordFormsParsed(&driver_, {main_form_data});
+  manager()->OnPasswordFormsRendered(&driver_, {main_form_data});
+  task_environment_.RunUntilIdle();
+  OnPasswordFormSubmitted(main_form_data);
+
+  // Before the main-frame navigation completes, submit a form in a cross-origin
+  // iframe; it should be ignored rather than replacing the main-frame manager.
+  FormData iframe_form_data(MakeSimpleFormData());
+  const GURL iframe_url("https://other-site.example.org/login");
+  iframe_form_data.set_url(iframe_url);
+  iframe_form_data.set_action(iframe_url);
+  test_api(iframe_form_data).field(0).set_value(u"iframe_user");
+
+  MockPasswordManagerDriver iframe_driver;
+  iframe_driver.set_origin(url::Origin::Create(iframe_url));
+  ON_CALL(iframe_driver, IsInPrimaryMainFrame()).WillByDefault(Return(false));
+  ON_CALL(iframe_driver, HasCrossOriginAncestor()).WillByDefault(Return(true));
+  ON_CALL(iframe_driver, GetId()).WillByDefault(Return(DriverId(123)));
+
+  manager()->OnPasswordFormsParsed(&iframe_driver, {iframe_form_data});
+  manager()->OnPasswordFormSubmitted(&iframe_driver, iframe_form_data);
+  task_environment_.RunUntilIdle();
+
+  // Rendering in the iframe does not complete the main-frame submission.
+  EXPECT_CALL(*weak_factory, TryCreateLeakCheck).Times(0);
+  EXPECT_CALL(client_, PromptUserToSaveOrUpdatePassword).Times(0);
+  manager()->OnPasswordFormsRendered(&iframe_driver, /*visible_forms_data=*/{});
+  task_environment_.RunUntilIdle();
+  Mock::VerifyAndClearExpectations(weak_factory);
+  Mock::VerifyAndClearExpectations(&client_);
+
+  // When the main frame finishes rendering without the login form, the original
+  // main-frame credentials still trigger leak detection and the save prompt.
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
+  auto check_instance = std::make_unique<MockLeakDetectionCheck>();
+  EXPECT_CALL(*check_instance,
+              Start(Eq(LeakDetectionInitiator::kSignInCheck),
+                    Field(&PasswordForm::username_value,
+                          Eq(main_form_data.fields()[0].value())),
+                    _));
+  EXPECT_CALL(*weak_factory, TryCreateLeakCheck)
+      .WillOnce(Return(ByMove(std::move(check_instance))));
+  EXPECT_CALL(client_, PromptUserToSaveOrUpdatePassword);
+  manager()->OnPasswordFormsRendered(&driver_, /*visible_forms_data=*/{});
+  task_environment_.RunUntilIdle();
+}
+
+// Verifies that a top-level main-frame navigation drops an active cross-origin
+// iframe submission rather than carrying it into
+// `owned_submitted_form_manager_`.
+TEST_P(PasswordManagerTest,
+       DidNavigateMainFrameDropsCrossOriginIframeSubmission) {
+  auto mock_factory =
+      std::make_unique<testing::StrictMock<MockLeakDetectionCheckFactory>>();
+  MockLeakDetectionCheckFactory* weak_factory = mock_factory.get();
+  manager()->set_leak_factory(std::move(mock_factory));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
+
+  FormData iframe_form_data(MakeSimpleFormData());
+  const GURL iframe_url("https://other-site.example.org/login");
+  iframe_form_data.set_url(iframe_url);
+  iframe_form_data.set_action(iframe_url);
+
+  MockPasswordManagerDriver iframe_driver;
+  iframe_driver.set_origin(url::Origin::Create(iframe_url));
+  ON_CALL(iframe_driver, IsInPrimaryMainFrame()).WillByDefault(Return(false));
+  ON_CALL(iframe_driver, HasCrossOriginAncestor()).WillByDefault(Return(true));
+  ON_CALL(iframe_driver, GetId()).WillByDefault(Return(DriverId(123)));
+
+  manager()->OnPasswordFormsParsed(&iframe_driver, {iframe_form_data});
+  manager()->OnPasswordFormSubmitted(&iframe_driver, iframe_form_data);
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(manager()->GetSubmittedManagerForTest());
+
+  // Main-frame navigation must drop the cross-origin subframe submission.
+  manager()->DidNavigateMainFrame(/*form_may_be_submitted=*/true);
+  EXPECT_FALSE(manager()->GetSubmittedManagerForTest());
+
+  EXPECT_CALL(*weak_factory, TryCreateLeakCheck).Times(0);
+  EXPECT_CALL(client_, PromptUserToSaveOrUpdatePassword).Times(0);
+  manager()->OnPasswordFormsRendered(&driver_, /*visible_forms_data=*/{});
+  task_environment_.RunUntilIdle();
+}
+
+// Verifies that unrelated main-frame `OnPasswordFormsRendered()` calls (both
+// normal and HTTP error navigations) neither complete nor reset an active
+// cross-origin iframe submission.
+TEST_P(PasswordManagerTest,
+       MainFrameRenderAndHttpErrorDoNotAffectCrossOriginIframeSubmission) {
+  auto mock_factory =
+      std::make_unique<testing::StrictMock<MockLeakDetectionCheckFactory>>();
+  MockLeakDetectionCheckFactory* weak_factory = mock_factory.get();
+  manager()->set_leak_factory(std::move(mock_factory));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
+
+  FormData iframe_form_data(MakeSimpleFormData());
+  const GURL iframe_url("https://other-site.example.org/login");
+  iframe_form_data.set_url(iframe_url);
+  iframe_form_data.set_action(iframe_url);
+
+  MockPasswordManagerDriver iframe_driver;
+  iframe_driver.set_origin(url::Origin::Create(iframe_url));
+  ON_CALL(iframe_driver, IsInPrimaryMainFrame()).WillByDefault(Return(false));
+  ON_CALL(iframe_driver, HasCrossOriginAncestor()).WillByDefault(Return(true));
+  ON_CALL(iframe_driver, GetId()).WillByDefault(Return(DriverId(123)));
+
+  manager()->OnPasswordFormsParsed(&iframe_driver, {iframe_form_data});
+  manager()->OnPasswordFormSubmitted(&iframe_driver, iframe_form_data);
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(manager()->GetSubmittedManagerForTest());
+
+  // Normal main-frame render must not complete the cross-origin iframe
+  // submission.
+  EXPECT_CALL(*weak_factory, TryCreateLeakCheck).Times(0);
+  EXPECT_CALL(client_, PromptUserToSaveOrUpdatePassword).Times(0);
+  manager()->OnPasswordFormsRendered(&driver_, /*visible_forms_data=*/{});
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(manager()->GetSubmittedManagerForTest());
+
+  // Unrelated main-frame HTTP error must not call `OnLoginFailed()` and reset
+  // the active cross-origin iframe submission.
+  ON_CALL(client_, WasLastNavigationHTTPError()).WillByDefault(Return(true));
+  manager()->OnPasswordFormsRendered(&driver_, /*visible_forms_data=*/{});
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(manager()->GetSubmittedManagerForTest());
+
+  // Once the submitting iframe itself finishes rendering without an HTTP error,
+  // it can still prompt to save (without triggering tab-level leak detection).
+  ON_CALL(client_, WasLastNavigationHTTPError()).WillByDefault(Return(false));
+  EXPECT_CALL(client_, PromptUserToSaveOrUpdatePassword);
+  manager()->OnPasswordFormsRendered(&iframe_driver, /*visible_forms_data=*/{});
+  task_environment_.RunUntilIdle();
+}
+
+// Verifies that a direct-child PSL-matched login iframe (e.g.
+// `login.example.com` embedded directly by `www.example.com`) is treated as
+// first-party and still starts credential leak detection.
+TEST_P(PasswordManagerTest,
+       StartLeakDetectionForDirectChildPslMatchedIframeSubmission) {
+  auto mock_factory =
+      std::make_unique<testing::StrictMock<MockLeakDetectionCheckFactory>>();
+  MockLeakDetectionCheckFactory* weak_factory = mock_factory.get();
+  manager()->set_leak_factory(std::move(mock_factory));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
+
+  const GURL main_frame_url("https://www.example.com/");
+  ON_CALL(client_, GetLastCommittedURL)
+      .WillByDefault(ReturnRef(main_frame_url));
+
+  FormData iframe_form_data(MakeSimpleFormData());
+  const GURL iframe_url("https://login.example.com/signin");
+  iframe_form_data.set_url(iframe_url);
+  iframe_form_data.set_action(iframe_url);
+
+  MockPasswordManagerDriver iframe_driver;
+  iframe_driver.set_origin(url::Origin::Create(iframe_url));
+  ON_CALL(iframe_driver, IsInPrimaryMainFrame()).WillByDefault(Return(false));
+  ON_CALL(iframe_driver, IsDirectChildOfPrimaryMainFrame())
+      .WillByDefault(Return(true));
+  ON_CALL(iframe_driver, HasCrossOriginAncestor()).WillByDefault(Return(true));
+  ON_CALL(iframe_driver, IsNestedWithinFencedFrame())
+      .WillByDefault(Return(false));
+  ON_CALL(iframe_driver, GetId()).WillByDefault(Return(DriverId(123)));
+
+  manager()->OnPasswordFormsParsed(&iframe_driver, {iframe_form_data});
+  manager()->OnPasswordFormSubmitted(&iframe_driver, iframe_form_data);
+  task_environment_.RunUntilIdle();
+
+  auto check_instance = std::make_unique<MockLeakDetectionCheck>();
+  EXPECT_CALL(*check_instance, Start);
+  EXPECT_CALL(*weak_factory, TryCreateLeakCheck)
+      .WillOnce(Return(ByMove(std::move(check_instance))));
+  manager()->OnPasswordFormsRendered(&iframe_driver, /*visible_forms_data=*/{});
+  task_environment_.RunUntilIdle();
+}
+
+#if !BUILDFLAG(IS_IOS)
+// Verifies that a same-origin iframe embedded beneath a cross-origin
+// intermediate ancestor (A -> B -> A "sandwich") is treated as cross-origin and
+// does not start credential leak detection.
+TEST_P(PasswordManagerTest,
+       DontStartLeakDetectionForSandwichedSameOriginIframeSubmission) {
+  auto mock_factory =
+      std::make_unique<testing::StrictMock<MockLeakDetectionCheckFactory>>();
+  MockLeakDetectionCheckFactory* weak_factory = mock_factory.get();
+  manager()->set_leak_factory(std::move(mock_factory));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
+
+  FormData iframe_form_data(MakeSimpleFormData());
+  MockPasswordManagerDriver iframe_driver;
+  iframe_driver.set_origin(url::Origin::Create(iframe_form_data.url()));
+  ON_CALL(iframe_driver, IsInPrimaryMainFrame()).WillByDefault(Return(false));
+  ON_CALL(iframe_driver, IsDirectChildOfPrimaryMainFrame())
+      .WillByDefault(Return(false));
+  ON_CALL(iframe_driver, HasCrossOriginAncestor()).WillByDefault(Return(true));
+  ON_CALL(iframe_driver, IsNestedWithinFencedFrame())
+      .WillByDefault(Return(false));
+  ON_CALL(iframe_driver, GetId()).WillByDefault(Return(DriverId(123)));
+
+  manager()->OnPasswordFormsParsed(&iframe_driver, {iframe_form_data});
+  manager()->OnPasswordFormSubmitted(&iframe_driver, iframe_form_data);
+  task_environment_.RunUntilIdle();
+
+  EXPECT_CALL(*weak_factory, TryCreateLeakCheck).Times(0);
+  manager()->OnPasswordFormsRendered(&iframe_driver, /*visible_forms_data=*/{});
+  task_environment_.RunUntilIdle();
+}
+
+// Verifies that a PSL-matched iframe embedded beneath a cross-origin
+// intermediate ancestor (A -> B -> sub.A) is treated as cross-origin and does
+// not start credential leak detection.
+TEST_P(PasswordManagerTest,
+       DontStartLeakDetectionForSandwichedPslMatchedIframeSubmission) {
+  auto mock_factory =
+      std::make_unique<testing::StrictMock<MockLeakDetectionCheckFactory>>();
+  MockLeakDetectionCheckFactory* weak_factory = mock_factory.get();
+  manager()->set_leak_factory(std::move(mock_factory));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
+
+  const GURL main_frame_url("https://www.example.com/");
+  ON_CALL(client_, GetLastCommittedURL)
+      .WillByDefault(ReturnRef(main_frame_url));
+
+  FormData iframe_form_data(MakeSimpleFormData());
+  const GURL iframe_url("https://login.example.com/signin");
+  iframe_form_data.set_url(iframe_url);
+  iframe_form_data.set_action(iframe_url);
+
+  MockPasswordManagerDriver iframe_driver;
+  iframe_driver.set_origin(url::Origin::Create(iframe_url));
+  ON_CALL(iframe_driver, IsInPrimaryMainFrame()).WillByDefault(Return(false));
+  ON_CALL(iframe_driver, IsDirectChildOfPrimaryMainFrame())
+      .WillByDefault(Return(false));
+  ON_CALL(iframe_driver, HasCrossOriginAncestor()).WillByDefault(Return(true));
+  ON_CALL(iframe_driver, IsNestedWithinFencedFrame())
+      .WillByDefault(Return(false));
+  ON_CALL(iframe_driver, GetId()).WillByDefault(Return(DriverId(123)));
+
+  manager()->OnPasswordFormsParsed(&iframe_driver, {iframe_form_data});
+  manager()->OnPasswordFormSubmitted(&iframe_driver, iframe_form_data);
+  task_environment_.RunUntilIdle();
+
+  EXPECT_CALL(*weak_factory, TryCreateLeakCheck).Times(0);
+  manager()->OnPasswordFormsRendered(&iframe_driver, /*visible_forms_data=*/{});
+  task_environment_.RunUntilIdle();
+}
+
+// Verifies that a form submission inside a fenced frame is treated as
+// cross-origin and does not start credential leak detection.
+TEST_P(PasswordManagerTest, DontStartLeakDetectionForFencedFrameSubmission) {
+  auto mock_factory =
+      std::make_unique<testing::StrictMock<MockLeakDetectionCheckFactory>>();
+  MockLeakDetectionCheckFactory* weak_factory = mock_factory.get();
+  manager()->set_leak_factory(std::move(mock_factory));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
+
+  FormData iframe_form_data(MakeSimpleFormData());
+  MockPasswordManagerDriver iframe_driver;
+  iframe_driver.set_origin(url::Origin::Create(iframe_form_data.url()));
+  ON_CALL(iframe_driver, IsInPrimaryMainFrame()).WillByDefault(Return(false));
+  ON_CALL(iframe_driver, IsDirectChildOfPrimaryMainFrame())
+      .WillByDefault(Return(false));
+  ON_CALL(iframe_driver, HasCrossOriginAncestor()).WillByDefault(Return(false));
+  ON_CALL(iframe_driver, IsNestedWithinFencedFrame())
+      .WillByDefault(Return(true));
+  ON_CALL(iframe_driver, GetId()).WillByDefault(Return(DriverId(123)));
+
+  manager()->OnPasswordFormsParsed(&iframe_driver, {iframe_form_data});
+  manager()->OnPasswordFormSubmitted(&iframe_driver, iframe_form_data);
+  task_environment_.RunUntilIdle();
+
+  EXPECT_CALL(*weak_factory, TryCreateLeakCheck).Times(0);
+  manager()->OnPasswordFormsRendered(&iframe_driver, /*visible_forms_data=*/{});
+  task_environment_.RunUntilIdle();
+}
+#endif  // !BUILDFLAG(IS_IOS)
 
 TEST_P(PasswordManagerTest, ParsingNewFormsTriggersSettingFetch) {
   // Check that seeing the form for the first time triggers fetching settings.

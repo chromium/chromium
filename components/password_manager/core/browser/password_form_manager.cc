@@ -910,6 +910,8 @@ std::unique_ptr<PasswordFormManager> PasswordFormManager::Clone() const {
         std::make_unique<PasswordForm>(*parsed_submitted_form_);
   }
   result->is_submitted_ = is_submitted_;
+  result->is_cross_origin_iframe_submission_ =
+      is_cross_origin_iframe_submission_;
   result->password_save_manager_->Init(
       result->client_, result->form_fetcher_, result->metrics_recorder_,
       result->votes_uploader_.has_value() ? &result->votes_uploader_.value()
@@ -1119,10 +1121,7 @@ bool PasswordFormManager::ProvisionallySave(
 
   if (!have_password_to_save) {
     // In case of error during parsing, reset the state.
-    parsed_submitted_form_.reset();
-    submitted_form_ = FormData();
-    password_save_manager_->ResetPendingCredentials();
-    is_submitted_ = false;
+    ResetSubmittedState();
     return false;
   }
 
@@ -1160,6 +1159,13 @@ bool PasswordFormManager::ProvisionallySaveHttpAuthForm(
   is_submitted_ = true;
   CreatePendingCredentials();
   return true;
+}
+
+void PasswordFormManager::ResetSubmittedState() {
+  parsed_submitted_form_.reset();
+  submitted_form_ = FormData();
+  password_save_manager_->ResetPendingCredentials();
+  set_not_submitted();
 }
 
 bool PasswordFormManager::IsHttpAuth() const {
@@ -1524,33 +1530,94 @@ void PasswordFormManager::CalculateFillingAssistanceAndCorrectnessMetrics(
       saved_password_values);
 }
 
+namespace {
+
+metrics_util::SubmittedFormFrame ClassifySubmittedFormFrame(
+    const PasswordManagerDriver& driver,
+    const GURL& main_frame_url,
+    const GURL& form_url,
+    const std::string& form_signon_realm) {
+  if (driver.IsInPrimaryMainFrame()) {
+    return metrics_util::SubmittedFormFrame::MAIN_FRAME;
+  }
+  if (form_url == main_frame_url) {
+    return metrics_util::SubmittedFormFrame::IFRAME_WITH_SAME_URL_AS_MAIN_FRAME;
+  }
+  std::string main_frame_signon_realm = GetSignonRealm(main_frame_url);
+  if (main_frame_signon_realm == form_signon_realm) {
+    return metrics_util::SubmittedFormFrame::
+        IFRAME_WITH_DIFFERENT_URL_SAME_SIGNON_REALM_AS_MAIN_FRAME;
+  }
+  if (IsPublicSuffixDomainMatch(form_signon_realm, main_frame_signon_realm)) {
+    return metrics_util::SubmittedFormFrame::
+        IFRAME_WITH_PSL_MATCHED_SIGNON_REALM;
+  }
+  return metrics_util::SubmittedFormFrame::
+      IFRAME_WITH_DIFFERENT_AND_NOT_PSL_MATCHED_SIGNON_REALM;
+}
+
+// Classifies whether a subframe submission is cross-origin relative to the
+// top-level page so `PasswordManager` can scope tab-wide submission tracking
+// and leak checks:
+// - `is_cross_site_to_main_frame` covers subframes whose signon realm is
+//   neither same-origin nor PSL-matched to `main_frame_url`.
+// - `has_cross_site_ancestor` catches fenced frames and A -> B -> A "sandwich"
+//   frames where the leaf subframe matches the main frame's realm
+//   (`!is_cross_site_to_main_frame`) via an intermediate cross-origin embedder.
+//   Direct-child PSL-matched iframes (e.g. `login.example.com` framed directly
+//   by `www.example.com`) have a cross-origin parent (the main frame itself)
+//   without any third-party ancestor, so they remain treated as first-party
+//   login iframes.
+bool IsCrossOriginIframeFrame(const PasswordManagerDriver& driver,
+                              const GURL& main_frame_url,
+                              metrics_util::SubmittedFormFrame frame) {
+  if (driver.IsInPrimaryMainFrame()) {
+    return false;
+  }
+  const bool is_cross_site_to_main_frame =
+      !main_frame_url.is_empty() &&
+      frame == metrics_util::SubmittedFormFrame::
+                   IFRAME_WITH_DIFFERENT_AND_NOT_PSL_MATCHED_SIGNON_REALM;
+#if BUILDFLAG(IS_IOS)
+  // TODO(crbug.com/539923959): Use HasCrossOriginAncestor() once implemented
+  // on iOS.
+  const bool has_cross_site_ancestor = false;
+#else
+  const bool has_cross_site_ancestor =
+      !is_cross_site_to_main_frame &&
+      (driver.IsNestedWithinFencedFrame() ||
+       (driver.HasCrossOriginAncestor() &&
+        !(frame == metrics_util::SubmittedFormFrame::
+                       IFRAME_WITH_PSL_MATCHED_SIGNON_REALM &&
+          driver.IsDirectChildOfPrimaryMainFrame())));
+#endif  // BUILDFLAG(IS_IOS)
+  return is_cross_site_to_main_frame || has_cross_site_ancestor;
+}
+
+}  // namespace
+
+bool PasswordFormManager::IsCrossOriginIframeForm(const GURL& form_url) const {
+  if (!driver_) {
+    return false;
+  }
+  const GURL& main_frame_url = client_->GetLastCommittedURL();
+  metrics_util::SubmittedFormFrame frame = ClassifySubmittedFormFrame(
+      *driver_, main_frame_url, form_url, GetSignonRealm(form_url));
+  return IsCrossOriginIframeFrame(*driver_, main_frame_url, frame);
+}
+
 void PasswordFormManager::CalculateSubmittedFormFrameMetric() {
+  is_cross_origin_iframe_submission_ = false;
   if (!driver_) {
     return;
   }
 
   const PasswordForm& form = *GetSubmittedForm();
-  metrics_util::SubmittedFormFrame frame;
-  if (driver_->IsInPrimaryMainFrame()) {
-    frame = metrics_util::SubmittedFormFrame::MAIN_FRAME;
-  } else if (form.url == client_->GetLastCommittedURL()) {
-    frame =
-        metrics_util::SubmittedFormFrame::IFRAME_WITH_SAME_URL_AS_MAIN_FRAME;
-  } else {
-    std::string main_frame_signon_realm =
-        GetSignonRealm(client_->GetLastCommittedURL());
-    if (main_frame_signon_realm == form.signon_realm) {
-      frame = metrics_util::SubmittedFormFrame::
-          IFRAME_WITH_DIFFERENT_URL_SAME_SIGNON_REALM_AS_MAIN_FRAME;
-    } else if (IsPublicSuffixDomainMatch(form.signon_realm,
-                                         main_frame_signon_realm)) {
-      frame = metrics_util::SubmittedFormFrame::
-          IFRAME_WITH_PSL_MATCHED_SIGNON_REALM;
-    } else {
-      frame = metrics_util::SubmittedFormFrame::
-          IFRAME_WITH_DIFFERENT_AND_NOT_PSL_MATCHED_SIGNON_REALM;
-    }
-  }
+  const GURL& main_frame_url = client_->GetLastCommittedURL();
+  metrics_util::SubmittedFormFrame frame = ClassifySubmittedFormFrame(
+      *driver_, main_frame_url, form.url, form.signon_realm);
+  is_cross_origin_iframe_submission_ =
+      IsCrossOriginIframeFrame(*driver_, main_frame_url, frame);
   metrics_recorder_->set_submitted_form_frame(frame);
 }
 

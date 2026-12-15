@@ -154,7 +154,7 @@ class CredentialManagementDialogPromptMock : public AccountChooserPrompt,
 
 class PasswordLeakDialogMock : public CredentialLeakPrompt {
  public:
-  MOCK_METHOD(void, ShowCredentialLeakPrompt, (), (override));
+  MOCK_METHOD(bool, ShowCredentialLeakPrompt, (), (override));
   MOCK_METHOD(views::Widget*, GetWidgetForTesting, (), (override));
 };
 
@@ -2425,7 +2425,7 @@ TEST_F(ManagePasswordsUIControllerTest, SaveBubbleAfterLeakCheck) {
   // Leak detection dialog hides the bubble.
   auto dialog_prompt = std::make_unique<PasswordLeakDialogMock>();
   CredentialLeakDialogController* dialog_controller = nullptr;
-  EXPECT_CALL(*dialog_prompt, ShowCredentialLeakPrompt);
+  EXPECT_CALL(*dialog_prompt, ShowCredentialLeakPrompt).WillOnce(Return(true));
   EXPECT_CALL(*controller(), CreateCredentialLeakPrompt)
       .WillOnce(DoAll(SaveArg<0>(&dialog_controller),
                       Return(std::move(dialog_prompt))));
@@ -2468,7 +2468,7 @@ TEST_F(ManagePasswordsUIControllerTest,
   // Leak detection dialog hides the bubble.
   auto dialog_prompt = std::make_unique<PasswordLeakDialogMock>();
   CredentialLeakDialogController* dialog_controller = nullptr;
-  EXPECT_CALL(*dialog_prompt, ShowCredentialLeakPrompt);
+  EXPECT_CALL(*dialog_prompt, ShowCredentialLeakPrompt).WillOnce(Return(true));
   EXPECT_CALL(*controller(), CreateCredentialLeakPrompt)
       .WillOnce(DoAll(SaveArg<0>(&dialog_controller),
                       Return(std::move(dialog_prompt))));
@@ -2510,7 +2510,8 @@ TEST_F(ManagePasswordsUIControllerTest, UpdateBubbleAfterLeakCheck) {
   EXPECT_CALL(*controller(), CreateCredentialLeakPrompt)
       .WillOnce(DoAll(SaveArg<0>(&dialog_controller),
                       Return(std::move(dialog_prompt))));
-  EXPECT_CALL(*dialog_prompt_ptr, ShowCredentialLeakPrompt);
+  EXPECT_CALL(*dialog_prompt_ptr, ShowCredentialLeakPrompt)
+      .WillOnce(Return(true));
   controller()->OnCredentialLeak(password_manager::LeakedPasswordDetails(
       password_manager::CreateLeakType(password_manager::IsSaved(true),
                                        password_manager::IsReused(false),
@@ -2549,7 +2550,8 @@ TEST_F(ManagePasswordsUIControllerTest,
   EXPECT_CALL(*controller(), CreateCredentialLeakPrompt)
       .WillOnce(DoAll(SaveArg<0>(&dialog_controller),
                       Return(std::move(dialog_prompt))));
-  EXPECT_CALL(*dialog_prompt_ptr, ShowCredentialLeakPrompt);
+  EXPECT_CALL(*dialog_prompt_ptr, ShowCredentialLeakPrompt)
+      .WillOnce(Return(true));
   controller()->OnCredentialLeak(password_manager::LeakedPasswordDetails(
       password_manager::CreateLeakType(
           password_manager::IsSaved(true), password_manager::IsReused(false),
@@ -2569,6 +2571,50 @@ TEST_F(ManagePasswordsUIControllerTest,
   EXPECT_TRUE(controller()->opened_automatic_bubble());
   EXPECT_EQ(password_manager::ui::PENDING_PASSWORD_UPDATE_STATE,
             controller()->GetState());
+}
+
+// Verifies that if `ShowCredentialLeakPrompt()` returns false (e.g. another
+// tab-modal UI is blocking the tab), `ManagePasswordsUIController` clears
+// `dialog_controller_` without calling `OnLeakDialogHidden()` (so it neither
+// re-triggers `UpdateBubbleAndIconVisibility()` nor wedges subsequent prompts).
+TEST_F(ManagePasswordsUIControllerTest,
+       SuppressedLeakPromptClearsDialogControllerWithoutUpdatingBubble) {
+  std::vector<PasswordForm> matches = {test_local_form()};
+  auto test_form_manager =
+      CreateFormManagerWithBestMatches(matches, &submitted_form());
+  EXPECT_CALL(*controller(), OnUpdateBubbleAndIconVisibility());
+  controller()->OnUpdatePasswordSubmitted(std::move(test_form_manager));
+  EXPECT_TRUE(controller()->opened_automatic_bubble());
+
+  // First leak prompt is suppressed when `ShowCredentialLeakPrompt()` returns
+  // false; the bubble was hidden before showing and must not be re-triggered by
+  // `OnLeakDialogHidden()`.
+  auto suppressed_prompt = std::make_unique<PasswordLeakDialogMock>();
+  EXPECT_CALL(*suppressed_prompt, ShowCredentialLeakPrompt)
+      .WillOnce(Return(false));
+  EXPECT_CALL(*controller(), CreateCredentialLeakPrompt)
+      .WillOnce(Return(std::move(suppressed_prompt)));
+  EXPECT_CALL(*controller(), OnUpdateBubbleAndIconVisibility()).Times(0);
+  controller()->OnCredentialLeak(password_manager::LeakedPasswordDetails(
+      password_manager::CreateLeakType(password_manager::IsSaved(true),
+                                       password_manager::IsReused(false),
+                                       password_manager::IsSyncing(false)),
+      CreatePasswordForm(kExampleUrl, kExampleUsername, kExamplePassword),
+      /*in_account_store=*/false));
+  EXPECT_FALSE(controller()->opened_automatic_bubble());
+
+  // Because `dialog_controller_` was cleared on suppression, a subsequent leak
+  // prompt can be created and shown normally.
+  auto shown_prompt = std::make_unique<PasswordLeakDialogMock>();
+  EXPECT_CALL(*shown_prompt, ShowCredentialLeakPrompt).WillOnce(Return(true));
+  EXPECT_CALL(*controller(), CreateCredentialLeakPrompt)
+      .WillOnce(Return(std::move(shown_prompt)));
+  controller()->OnCredentialLeak(password_manager::LeakedPasswordDetails(
+      password_manager::CreateLeakType(password_manager::IsSaved(true),
+                                       password_manager::IsReused(false),
+                                       password_manager::IsSyncing(false)),
+      CreatePasswordForm(kExampleUrl, kExampleUsername, kExamplePassword),
+      /*in_account_store=*/false));
 }
 
 TEST_F(ManagePasswordsUIControllerTest, OpenBubbleForMovableForm) {

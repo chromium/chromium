@@ -52,8 +52,9 @@ class CredentialLeakPrompt {
  public:
   virtual ~CredentialLeakPrompt() = default;
 
-  // Shows the dialog.
-  virtual void ShowCredentialLeakPrompt() = 0;
+  // Shows the dialog. Returns false if the dialog could not be shown (e.g.
+  // another tab-modal UI is already blocking the tab).
+  virtual bool ShowCredentialLeakPrompt() = 0;
 
   // Returns the underlying Widget associated with the on-screen prompt. For
   // Testing Only!

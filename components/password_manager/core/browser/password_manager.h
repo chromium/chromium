@@ -430,6 +430,18 @@ class PasswordManager : public PasswordManagerInterface {
   // actively engaged with Password Manager (filled a form manually).
   void MaybeTriggerHatsSurvey(PasswordFormManager& form_manager);
 
+  // Returns true if `candidate_manager` (for `form_url`) is a cross-origin
+  // iframe submission that must not preempt an already-active first-party
+  // submission.
+  bool ShouldRejectCrossOriginPreemption(
+      const PasswordFormManager& candidate_manager,
+      const GURL& form_url) const;
+
+  // Clears the submitted state on all form managers in `password_form_cache_`
+  // other than `submitted_manager`.
+  void ClearSubmittedStateOnOtherFormManagers(
+      const PasswordFormManager& submitted_manager);
+
 #if BUILDFLAG(IS_IOS)
   // Even though the formal submission might not happen, the manager
   // could still be provisionally saved on user input or have autofilled data,

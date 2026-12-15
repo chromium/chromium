@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "base/memory/raw_ref.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "chrome/browser/ui/passwords/password_dialog_prompts.h"
@@ -35,6 +36,7 @@ using password_manager::IsSyncing;
 using password_manager::metrics_util::LeakDialogDismissalReason;
 using password_manager::metrics_util::LeakDialogMetricsRecorder;
 using password_manager::metrics_util::LeakDialogType;
+using testing::Return;
 using testing::StrictMock;
 using UkmEntry = ukm::builders::PasswordManager_LeakWarningDialog;
 
@@ -45,7 +47,7 @@ class MockCredentialLeakPrompt : public CredentialLeakPrompt {
   MockCredentialLeakPrompt(const MockCredentialLeakPrompt&) = delete;
   MockCredentialLeakPrompt& operator=(const MockCredentialLeakPrompt&) = delete;
 
-  MOCK_METHOD(void, ShowCredentialLeakPrompt, (), (override));
+  MOCK_METHOD(bool, ShowCredentialLeakPrompt, (), (override));
   MOCK_METHOD(views::Widget*, GetWidgetForTesting, (), (override));
 };
 
@@ -75,6 +77,8 @@ class CredentialLeakDialogControllerTest : public testing::Test {
   }
 
   CredentialLeakDialogControllerImpl& controller() { return *controller_; }
+
+  void ResetController() { controller_.reset(); }
 
  private:
   base::test::TaskEnvironment task_environment_;
@@ -107,8 +111,8 @@ TEST_F(CredentialLeakDialogControllerTest, CredentialLeakDialogClose) {
 
   auto leak_prompt = SetupLeakPrompt();
 
-  EXPECT_CALL(*leak_prompt, ShowCredentialLeakPrompt());
-  controller().ShowCredentialLeakPrompt(std::move(leak_prompt));
+  EXPECT_CALL(*leak_prompt, ShowCredentialLeakPrompt()).WillOnce(Return(true));
+  EXPECT_TRUE(controller().ShowCredentialLeakPrompt(std::move(leak_prompt)));
 
   EXPECT_CALL(ui_controller_mock(), OnLeakDialogHidden());
   controller().OnCloseDialog();
@@ -131,8 +135,8 @@ TEST_F(CredentialLeakDialogControllerTest, CredentialLeakDialogOk) {
 
   auto leak_prompt = SetupLeakPrompt();
 
-  EXPECT_CALL(*leak_prompt, ShowCredentialLeakPrompt());
-  controller().ShowCredentialLeakPrompt(std::move(leak_prompt));
+  EXPECT_CALL(*leak_prompt, ShowCredentialLeakPrompt()).WillOnce(Return(true));
+  EXPECT_TRUE(controller().ShowCredentialLeakPrompt(std::move(leak_prompt)));
 
   EXPECT_CALL(ui_controller_mock(), OnLeakDialogHidden());
   controller().OnAcceptDialog();
@@ -156,8 +160,8 @@ TEST_F(CredentialLeakDialogControllerTest, CredentialLeakDialogCancel) {
 
   auto leak_prompt = SetupLeakPrompt();
 
-  EXPECT_CALL(*leak_prompt, ShowCredentialLeakPrompt());
-  controller().ShowCredentialLeakPrompt(std::move(leak_prompt));
+  EXPECT_CALL(*leak_prompt, ShowCredentialLeakPrompt()).WillOnce(Return(true));
+  EXPECT_TRUE(controller().ShowCredentialLeakPrompt(std::move(leak_prompt)));
 
   EXPECT_CALL(ui_controller_mock(), OnLeakDialogHidden());
   controller().OnCancelDialog();
@@ -181,8 +185,8 @@ TEST_F(CredentialLeakDialogControllerTest, CredentialLeakDialogCheckPasswords) {
 
   auto leak_prompt = SetupLeakPrompt();
 
-  EXPECT_CALL(*leak_prompt, ShowCredentialLeakPrompt());
-  controller().ShowCredentialLeakPrompt(std::move(leak_prompt));
+  EXPECT_CALL(*leak_prompt, ShowCredentialLeakPrompt()).WillOnce(Return(true));
+  EXPECT_TRUE(controller().ShowCredentialLeakPrompt(std::move(leak_prompt)));
 
   EXPECT_CALL(
       ui_controller_mock(),
@@ -202,6 +206,61 @@ TEST_F(CredentialLeakDialogControllerTest, CredentialLeakDialogCheckPasswords) {
   CheckUkmMetricsExpectations(
       test_ukm_recorder(), LeakDialogType::kCheckup,
       LeakDialogDismissalReason::kClickedCheckPasswords);
+}
+
+// Verifies that destroying the controller while a leak prompt is still open
+// tears down the prompt while `this` is still alive and suppresses any
+// re-entrant `OnCloseDialog()` callback during teardown, without logging a
+// dismissal metric or re-entering `delegate_->OnLeakDialogHidden()`.
+TEST_F(CredentialLeakDialogControllerTest,
+       ControllerDestructionClosesPromptBeforeMetricsTeardown) {
+  // Simulates a prompt whose destructor invokes `OnCloseDialog()` during
+  // teardown (defense-in-depth; production `CredentialLeakPromptImpl` clears
+  // `MakeCloseSynchronous()` before destroying its `Widget`).
+  class ClosingOnTeardownPrompt : public MockCredentialLeakPrompt {
+   public:
+    explicit ClosingOnTeardownPrompt(CredentialLeakDialogController& controller)
+        : controller_(controller) {}
+    ~ClosingOnTeardownPrompt() override { controller_->OnCloseDialog(); }
+
+   private:
+    const raw_ref<CredentialLeakDialogController> controller_;
+  };
+
+  SetUpController(
+      CreateLeakType(IsSaved(false), IsReused(false), IsSyncing(false)));
+  auto leak_prompt =
+      std::make_unique<StrictMock<ClosingOnTeardownPrompt>>(controller());
+  EXPECT_CALL(*leak_prompt, ShowCredentialLeakPrompt()).WillOnce(Return(true));
+  EXPECT_TRUE(controller().ShowCredentialLeakPrompt(std::move(leak_prompt)));
+
+  // `ui_controller_mock()` is a `StrictMock`, so omitting an expectation on
+  // `OnLeakDialogHidden()` verifies it is not invoked during teardown.
+  ResetController();
+
+  histogram_tester().ExpectTotalCount(
+      "PasswordManager.LeakDetection.DialogDismissalReason", 0);
+  EXPECT_TRUE(
+      test_ukm_recorder().GetEntriesByName(UkmEntry::kEntryName).empty());
+}
+
+// Verifies that when `CredentialLeakPrompt::ShowCredentialLeakPrompt()` returns
+// false (e.g. another tab-modal UI is blocking the tab), the controller resets
+// the prompt and returns false without logging a dismissal or notifying the
+// delegate.
+TEST_F(CredentialLeakDialogControllerTest,
+       SuppressedPromptDoesNotLogMetricsOrNotifyDelegate) {
+  SetUpController(
+      CreateLeakType(IsSaved(false), IsReused(false), IsSyncing(false)));
+  auto leak_prompt = SetupLeakPrompt();
+  EXPECT_CALL(*leak_prompt, ShowCredentialLeakPrompt()).WillOnce(Return(false));
+
+  EXPECT_FALSE(controller().ShowCredentialLeakPrompt(std::move(leak_prompt)));
+
+  histogram_tester().ExpectTotalCount(
+      "PasswordManager.LeakDetection.DialogDismissalReason", 0);
+  EXPECT_TRUE(
+      test_ukm_recorder().GetEntriesByName(UkmEntry::kEntryName).empty());
 }
 
 }  // namespace

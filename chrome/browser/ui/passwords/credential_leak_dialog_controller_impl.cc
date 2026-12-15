@@ -22,14 +22,27 @@ CredentialLeakDialogControllerImpl::CredentialLeakDialogControllerImpl(
       leak_dialog_traits_(CreateDialogTraits(leak_type)),
       metrics_recorder_(std::move(metrics_recorder)) {}
 
-CredentialLeakDialogControllerImpl::~CredentialLeakDialogControllerImpl() =
-    default;
+CredentialLeakDialogControllerImpl::~CredentialLeakDialogControllerImpl() {
+  // Tear down any open prompt while `this` is still alive so
+  // `CredentialLeakDialogView::controller_` never dangles. In production,
+  // `CredentialLeakPromptImpl::~CredentialLeakPromptImpl()` clears
+  // `MakeCloseSynchronous()` before destroying its `Widget`, so `ResetDialog()`
+  // does not invoke `OnCloseDialog()`. Guard with `is_destroying_` as
+  // defense-in-depth so a prompt that calls `OnCloseDialog()` during teardown
+  // cannot log a dismissal or re-enter `delegate_->OnLeakDialogHidden()`.
+  is_destroying_ = true;
+  ResetDialog();
+}
 
-void CredentialLeakDialogControllerImpl::ShowCredentialLeakPrompt(
+bool CredentialLeakDialogControllerImpl::ShowCredentialLeakPrompt(
     std::unique_ptr<CredentialLeakPrompt> dialog) {
   CHECK(dialog, base::NotFatalUntil::M162);
   credential_leak_dialog_ = std::move(dialog);
-  credential_leak_dialog_->ShowCredentialLeakPrompt();
+  if (!credential_leak_dialog_->ShowCredentialLeakPrompt()) {
+    ResetDialog();
+    return false;
+  }
+  return true;
 }
 
 bool CredentialLeakDialogControllerImpl::IsShowingAccountChooser() const {
@@ -39,6 +52,10 @@ bool CredentialLeakDialogControllerImpl::IsShowingAccountChooser() const {
 void CredentialLeakDialogControllerImpl::OnCancelDialog() {
   metrics_recorder_->LogLeakDialogTypeAndDismissalReason(
       LeakDialogDismissalReason::kClickedClose);
+  // Release the prompt before notifying `delegate_`, as `OnLeakDialogHidden()`
+  // destroys `this`. `CredentialLeakDialogView` has already cleared its
+  // controller pointer before invoking this callback.
+  ResetDialog();
   delegate_->OnLeakDialogHidden();
 }
 
@@ -52,12 +69,17 @@ void CredentialLeakDialogControllerImpl::OnAcceptDialog() {
     metrics_recorder_->LogLeakDialogTypeAndDismissalReason(
         LeakDialogDismissalReason::kClickedOk);
   }
+  ResetDialog();
   delegate_->OnLeakDialogHidden();
 }
 
 void CredentialLeakDialogControllerImpl::OnCloseDialog() {
+  if (is_destroying_) {
+    return;
+  }
   metrics_recorder_->LogLeakDialogTypeAndDismissalReason(
       LeakDialogDismissalReason::kNoDirectInteraction);
+  ResetDialog();
   delegate_->OnLeakDialogHidden();
 }
 
