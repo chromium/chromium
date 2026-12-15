@@ -4,11 +4,13 @@
 
 #include "media/gpu/mac/vt_video_encode_accelerator_mac.h"
 
+#include <CoreFoundation/CoreFoundation.h>
 #import <Foundation/Foundation.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -17,6 +19,7 @@
 #include "base/apple/bridging.h"
 #include "base/apple/foundation_util.h"
 #include "base/apple/osstatus_logging.h"
+#include "base/check.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/span.h"
 #include "base/functional/callback_helpers.h"
@@ -482,6 +485,57 @@ base::apple::ScopedCFTypeRef<CFDictionaryRef> CreateSourceImageBufferAttributes(
       NSToCFOwnershipCast(attrs));
 }
 
+void* ZeroingCFAllocate(CFIndex alloc_size,
+                        CFOptionFlags /*hint*/,
+                        void* /*info*/) {
+  if (alloc_size < 0) {
+    return nullptr;
+  }
+  return std::calloc(1, alloc_size == 0 ? 1 : static_cast<size_t>(alloc_size));
+}
+
+void* ZeroingCFReallocate(void* ptr,
+                          CFIndex new_size,
+                          CFOptionFlags hint,
+                          void* info) {
+  if (new_size <= 0) {
+    std::free(ptr);
+    return nullptr;
+  }
+  if (!ptr) {
+    return ZeroingCFAllocate(new_size, hint, info);
+  }
+  return std::realloc(ptr, static_cast<size_t>(new_size));
+}
+
+void ZeroingCFDeallocate(void* ptr, void* /*info*/) {
+  std::free(ptr);
+}
+
+// Returns a process-global CFAllocator backed by calloc() for
+// VTCompressionSessionCreate().
+// TODO(crbug.com/597012836): Remove once fixed in macOS VideoToolbox
+// (see also crbug.com/594747437).
+CFAllocatorRef GetZeroingCFAllocator() {
+  static const CFAllocatorRef kAllocator = [] {
+    CFAllocatorContext context = {
+        .version = 0,
+        .info = nullptr,
+        .retain = nullptr,
+        .release = nullptr,
+        .copyDescription = nullptr,
+        .allocate = &ZeroingCFAllocate,
+        .reallocate = &ZeroingCFReallocate,
+        .deallocate = &ZeroingCFDeallocate,
+        .preferredSize = nullptr,
+    };
+    CFAllocatorRef allocator = CFAllocatorCreate(kCFAllocatorDefault, &context);
+    CHECK(allocator);
+    return allocator;
+  }();
+  return kAllocator;
+}
+
 base::expected<video_toolbox::ScopedVTCompressionSessionRef, OSStatus>
 CreateCompressionSession(
     VideoCodecProfile profile,
@@ -558,7 +612,7 @@ CreateCompressionSession(
     // pool when Scheduler-Loop Quarantine is enabled (crbug.com/584749151).
     base::ScopedSafetyChecksExclusion excluded;
     return VTCompressionSessionCreate(
-        kCFAllocatorDefault, input_size.width(), input_size.height(),
+        GetZeroingCFAllocator(), input_size.width(), input_size.height(),
         VideoCodecToCMVideoCodec(VideoCodecProfileToVideoCodec(profile)),
         NSToCFPtrCast(encoder_spec), source_image_buffer_attributes,
         /*compressedDataAllocator=*/nullptr, output_callback,

@@ -4,19 +4,25 @@
 
 #include "media/gpu/mac/vt_video_encode_accelerator_mac.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <map>
 #include <memory>
 #include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/shared_memory_mapping.h"
 #include "base/memory/unsafe_shared_memory_region.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/viz/common/resources/shared_image_format.h"
 #include "gpu/command_buffer/client/client_shared_image.h"
@@ -27,7 +33,9 @@
 #include "gpu/command_buffer/service/shared_image/shared_image_manager.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
 #include "gpu/command_buffer/service/sync_point_manager.h"
+#include "media/base/bitrate.h"
 #include "media/base/bitstream_buffer.h"
+#include "media/base/encoder_status.h"
 #include "media/base/media_switches.h"
 #include "media/base/media_util.h"
 #include "media/base/video_codecs.h"
@@ -42,6 +50,9 @@
 #include "media/video/video_encode_accelerator.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/color_space.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/gfx/mac/io_surface.h"
 
 namespace media {
@@ -1492,6 +1503,140 @@ TEST(VTVideoEncodeAcceleratorTest, EncodeCpuI420FrameInNv12Session) {
   EXPECT_EQ(client.bitstream_buffer_count(), 1u);
   EXPECT_EQ(client.keyframe_count(), 1u);
   EXPECT_FALSE(client.last_status().has_value());
+}
+
+// Regression test for crbug.com/597012836: when VideoToolbox's internal pixel
+// transfer fails during a low-latency encode (for example, a frame carrying a
+// SMPTE 240M matrix and custom transfer function sent into a BT.709 session),
+// the encoder must report an error or finish cleanly without crashing.
+TEST(VTVideoEncodeAcceleratorTest, HandlesPixelTransferErrorWithoutCrashing) {
+  base::test::TaskEnvironment task_environment;
+  const gfx::Size encoder_size(640, 480);
+
+  class ErrorTolerantVEAClient : public BaseTestVEAClient {
+   public:
+    void SetEncoder(VideoEncodeAccelerator* encoder) { encoder_ = encoder; }
+    void DetachEncoder() { encoder_ = nullptr; }
+    void SetErrorCallback(base::OnceClosure error_cb) {
+      error_cb_ = std::move(error_cb);
+    }
+
+    size_t bitstream_buffer_count() const { return bitstream_buffer_count_; }
+
+    void RequireBitstreamBuffers(unsigned int /*input_count*/,
+                                 const gfx::Size& /*input_coded_size*/,
+                                 size_t output_buffer_size) override {
+      output_buffer_size_ = output_buffer_size;
+      ProvideBitstreamBuffer();
+    }
+
+    void BitstreamBufferReady(
+        int32_t bitstream_buffer_id,
+        const BitstreamBufferMetadata& /*metadata*/) override {
+      ++bitstream_buffer_count_;
+      mappings_.erase(bitstream_buffer_id);
+      ProvideBitstreamBuffer();
+    }
+
+    void NotifyErrorStatus(const EncoderStatus& status) override {
+      BaseTestVEAClient::NotifyErrorStatus(status);
+      if (error_cb_) {
+        std::move(error_cb_).Run();
+      }
+    }
+
+   private:
+    void ProvideBitstreamBuffer() {
+      auto region = base::UnsafeSharedMemoryRegion::Create(output_buffer_size_);
+      ASSERT_TRUE(region.IsValid());
+      auto mapping = region.Map();
+      ASSERT_TRUE(mapping.IsValid());
+      const int32_t buffer_id = next_buffer_id_++;
+      mappings_[buffer_id] = std::move(mapping);
+      encoder_->UseOutputBitstreamBuffer(
+          BitstreamBuffer(buffer_id, std::move(region), output_buffer_size_));
+    }
+
+    raw_ptr<VideoEncodeAccelerator> encoder_ = nullptr;
+    base::OnceClosure error_cb_;
+    size_t output_buffer_size_ = 0;
+    int32_t next_buffer_id_ = 0;
+    size_t bitstream_buffer_count_ = 0;
+    std::map<int32_t, base::WritableSharedMemoryMapping> mappings_;
+  };
+
+  base::RunLoop warmup_loop;
+  base::RunLoop error_loop;
+  ErrorTolerantVEAClient client;
+  std::unique_ptr<VideoEncodeAccelerator> encoder(
+      new VTVideoEncodeAccelerator());
+  client.SetEncoder(encoder.get());
+  base::ScopedClosureRunner detach_encoder(base::BindLambdaForTesting([&] {
+    client.SetErrorCallback(base::NullCallback());
+    client.DetachEncoder();
+    encoder.reset();
+  }));
+
+  VideoEncodeAccelerator::Config config(
+      PIXEL_FORMAT_I420, encoder_size, H264PROFILE_BASELINE,
+      Bitrate::ConstantBitrate(1000000u), 30,
+      VideoEncodeAccelerator::Config::StorageType::kShmem,
+      VideoEncodeAccelerator::Config::ContentType::kCamera);
+  config.require_low_delay = kRequireLowDelay;
+
+  if (!encoder->Initialize(config, &client, std::make_unique<NullMediaLog>())
+           .is_ok()) {
+    GTEST_SKIP() << "VideoToolbox compression session unavailable";
+  }
+
+  // Encode one valid BT.709 frame so the session locks to BT.709 and warms up
+  // low-latency rate control.
+  auto warmup_frame = VideoFrame::CreateZeroInitializedFrame(
+      PIXEL_FORMAT_I420, encoder_size, gfx::Rect(encoder_size), encoder_size,
+      base::Microseconds(0));
+  ASSERT_TRUE(warmup_frame);
+  warmup_frame->set_color_space(gfx::ColorSpace::CreateREC709());
+
+  client.SetErrorCallback(warmup_loop.QuitClosure());
+  encoder->Encode(std::move(warmup_frame), /*force_keyframe=*/true);
+  encoder->Flush(base::IgnoreArgs<bool>(warmup_loop.QuitClosure()));
+  warmup_loop.Run();
+  client.SetErrorCallback(base::NullCallback());
+
+  if (client.last_status().has_value() &&
+      client.last_status()->code() ==
+          EncoderStatus::Codes::kOutOfPlatformEncoders) {
+    GTEST_SKIP() << "VideoToolbox encoder is not available now";
+  }
+  ASSERT_FALSE(client.last_status().has_value())
+      << client.last_status()->message();
+  ASSERT_GE(client.bitstream_buffer_count(), 1u);
+
+  // Submit an I420 frame with a custom transfer function and SMPTE 240M
+  // matrix. VideoToolbox's pixel transfer cannot convert SMPTE 240M to BT.709
+  // and fails asynchronously with kVTPixelTransferNotSupportedErr.
+  auto bad_frame = VideoFrame::CreateZeroInitializedFrame(
+      PIXEL_FORMAT_I420, encoder_size, gfx::Rect(encoder_size), encoder_size,
+      base::Microseconds(33333));
+  ASSERT_TRUE(bad_frame);
+  bad_frame->set_color_space(gfx::ColorSpace(
+      gfx::ColorSpace::PrimaryID::BT709, gfx::ColorSpace::TransferID::CUSTOM,
+      gfx::ColorSpace::MatrixID::SMPTE240M, gfx::ColorSpace::RangeID::LIMITED));
+
+  client.SetErrorCallback(error_loop.QuitClosure());
+  encoder->Encode(std::move(bad_frame), /*force_keyframe=*/false);
+  encoder->Flush(base::IgnoreArgs<bool>(error_loop.QuitClosure()));
+  error_loop.Run();
+  client.SetErrorCallback(base::NullCallback());
+
+  // Depending on OS version or software fallback, VideoToolbox either reports
+  // an encode error or completes cleanly without crashing.
+  if (client.last_status().has_value()) {
+    EXPECT_THAT(client.last_status()->code(),
+                AnyOf(EncoderStatus::Codes::kSystemAPICallError,
+                      EncoderStatus::Codes::kEncoderFailedFlush,
+                      EncoderStatus::Codes::kOutOfPlatformEncoders));
+  }
 }
 
 }  // namespace media
