@@ -41,7 +41,6 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
-import org.chromium.base.Token;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.R;
@@ -366,7 +365,7 @@ public class ReparentingTaskUnitTest {
     }
 
     private static TabGroupMetadata createTabGroupMetadata(
-            int sourceWindowId, Token tabGroupId, int tabId1, int tabId2) {
+            int sourceWindowId, TabGroupId tabGroupId, int tabId1, int tabId2) {
         ArrayList<Map.Entry<Integer, String>> tabIdsToUrls =
                 new ArrayList<>(
                         List.of(
@@ -397,11 +396,10 @@ public class ReparentingTaskUnitTest {
         when(mTab.getWindowAndroidChecked()).thenReturn(mWindowAndroid);
 
         final int sourceWindowId = 1;
-        final Token tabGroupId = new Token(123L, 456L);
+        final TabGroupId tabGroupId = TabGroupId.generateNew();
         final TabWindowManager tabWindowManager = mock(TabWindowManager.class);
         TabWindowManagerSingleton.setTabWindowManagerForTesting(tabWindowManager);
-        when(tabWindowManager.getGroupedTabsByWindow(
-                        sourceWindowId, TabGroupId.fromRawToken(tabGroupId), false))
+        when(tabWindowManager.getGroupedTabsByWindow(sourceWindowId, tabGroupId, false))
                 .thenReturn(List.of(mTab, tab2));
 
         final TabGroupMetadata metadata =
@@ -455,11 +453,10 @@ public class ReparentingTaskUnitTest {
         when(mTab.getWindowAndroidChecked()).thenReturn(mWindowAndroid);
 
         final int sourceWindowId = 1;
-        final Token tabGroupId = new Token(123L, 456L);
+        final TabGroupId tabGroupId = TabGroupId.generateNew();
         final TabWindowManager tabWindowManager = mock(TabWindowManager.class);
         TabWindowManagerSingleton.setTabWindowManagerForTesting(tabWindowManager);
-        when(tabWindowManager.getGroupedTabsByWindow(
-                        sourceWindowId, TabGroupId.fromRawToken(tabGroupId), false))
+        when(tabWindowManager.getGroupedTabsByWindow(sourceWindowId, tabGroupId, false))
                 .thenReturn(List.of(mTab, tab2));
 
         final TabGroupMetadata metadata =

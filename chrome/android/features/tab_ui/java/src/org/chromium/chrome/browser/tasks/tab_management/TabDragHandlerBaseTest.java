@@ -30,7 +30,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -416,11 +415,10 @@ public class TabDragHandlerBaseTest {
                 mTabDragHandler.prepareMultiTabDropData(new ArrayList<>(List.of(tab1, tab2)), tab1);
         assertEquals(3, multiTabDropData.windowId);
 
-        Token groupId = new Token(1L, 2L);
-        when(tab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(tab1, tab2));
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(groupId))).thenReturn("Group");
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(tab1.getTabGroupId()).thenReturn(groupId);
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(tab1, tab2));
+        when(mTabModel.getTabGroupTitle(groupId)).thenReturn("Group");
         ChromeTabGroupDropDataAndroid groupDropData =
                 (ChromeTabGroupDropDataAndroid) mTabDragHandler.prepareGroupDropData(groupId);
         assertNotNull(groupDropData.tabGroupMetadata);

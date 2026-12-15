@@ -2469,7 +2469,8 @@ public class VerticalTabListCoordinatorUnitTest {
         // When group contains all tabs in window (1 == 1), drag out is delegated to
         // TabSwitcherDragHandler to support multi-window drag.
         getOnDragOutListener().onDragOut(createViewHolder(model), /* dX= */ 100f, /* dY= */ 50f);
-        verify(mTabSwitcherDragHandler).startGroupDragAction(any(), eq(groupId), any(), any());
+        verify(mTabSwitcherDragHandler)
+                .startGroupDragAction(any(), eq(TabGroupId.fromRawToken(groupId)), any(), any());
     }
 
     @Test
@@ -2483,7 +2484,8 @@ public class VerticalTabListCoordinatorUnitTest {
         model.set(TabProperties.TAB_GROUP_HEADER_ID, tabGroupId);
 
         getOnDragOutListener().onDragOut(createViewHolder(model), /* dX= */ 100f, /* dY= */ 50f);
-        verify(mTabSwitcherDragHandler).startGroupDragAction(any(), eq(tabGroupId), any(), any());
+        verify(mTabSwitcherDragHandler)
+                .startGroupDragAction(any(), eq(TabGroupId.fromRawToken(tabGroupId)), any(), any());
     }
 
     @Test
@@ -3172,7 +3174,8 @@ public class VerticalTabListCoordinatorUnitTest {
         model.set(TabProperties.TAB_GROUP_HEADER_ID, tabGroupId);
 
         getOnDragOutListener().onDragOut(createViewHolder(model), /* dX= */ 100f, /* dY= */ 50f);
-        verify(mTabSwitcherDragHandler).startGroupDragAction(any(), eq(tabGroupId), any(), any());
+        verify(mTabSwitcherDragHandler)
+                .startGroupDragAction(any(), eq(TabGroupId.fromRawToken(tabGroupId)), any(), any());
 
         ArgumentCaptor<TabSwitcherDragHandler.DragHandlerDelegate> restoredCaptor =
                 ArgumentCaptor.forClass(TabSwitcherDragHandler.DragHandlerDelegate.class);
@@ -3423,7 +3426,11 @@ public class VerticalTabListCoordinatorUnitTest {
         getOnDragOutListener().onDragOut(createViewHolder(model), /* dX= */ 100f, /* dY= */ 50f);
 
         verify(mTabSwitcherDragHandler)
-                .startGroupDragAction(any(), eq(tabGroupId), any(), mShadowViewCaptor.capture());
+                .startGroupDragAction(
+                        any(),
+                        eq(TabGroupId.fromRawToken(tabGroupId)),
+                        any(),
+                        mShadowViewCaptor.capture());
         View shadowView = mShadowViewCaptor.getValue();
         assertNotNull("Shadow view should not be null.", shadowView);
         assertNotNull(
@@ -3841,7 +3848,7 @@ public class VerticalTabListCoordinatorUnitTest {
 
         when(mTabSwitcherDragHandler.isDragSourceInstance()).thenReturn(false);
 
-        Token sourceGroupId = new Token(10L, 20L);
+        TabGroupId sourceGroupId = TabGroupId.generateNew();
         ArrayList<Map.Entry<Integer, String>> tabIdsToUrls = new ArrayList<>();
         tabIdsToUrls.add(new AbstractMap.SimpleEntry<>(101, "https://google.com"));
         tabIdsToUrls.add(new AbstractMap.SimpleEntry<>(102, "https://chromium.org"));

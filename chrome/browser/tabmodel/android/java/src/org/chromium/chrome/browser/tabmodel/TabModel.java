@@ -541,8 +541,8 @@ public interface TabModel extends TabList {
      *
      * @deprecated Do not rely on mutable last-shown representative tab state for tab groups.
      *     Operate on {@link TabGroupId} {@code tabGroupId} and {@link #getTabsInGroup(TabGroupId)}
-     *     directly, or use {@link TabGroupUtils#getSelectedOrFirstTabInGroup(TabModel, Token)} or
-     *     {@link TabGroupUtils#getFirstTabIdInGroup(TabModel, Token)}.
+     *     directly, or use {@link TabGroupUtils#getSelectedOrFirstTabInGroup(TabModel, TabGroupId)}
+     *     or {@link TabGroupUtils#getFirstTabIdInGroup(TabModel, TabGroupId)}.
      */
     // TODO(crbug.com/517544602): Delete once sAndroidTabUiRefactor launches.
     @Deprecated

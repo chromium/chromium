@@ -22,7 +22,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DoNotBatch;
@@ -879,7 +878,7 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
                     doReturn(true).when(incognitoTab).isIncognitoBranded();
                     doReturn(9999).when(incognitoTab).getId();
 
-                    Token groupId = new Token(3L, 3L);
+                    TabGroupId groupId = TabGroupId.generateNew();
                     TabGroupMetadata metadata =
                             new TabGroupMetadata(
                                     /* selectedTabId= */ 9999,

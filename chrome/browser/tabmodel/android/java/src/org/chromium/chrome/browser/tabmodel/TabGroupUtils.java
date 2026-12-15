@@ -10,7 +10,6 @@ import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -47,7 +46,7 @@ public class TabGroupUtils {
          *
          * @param tabGroupId The tab group ID of the newly-created tab group.
          */
-        void onTabGroupCreated(Token tabGroupId);
+        void onTabGroupCreated(TabGroupId tabGroupId);
     }
 
     /** A callback to run after a tab moves groups or is ungrouped. */
@@ -82,7 +81,7 @@ public class TabGroupUtils {
      * Tab#INVALID_TAB_ID} if the group does not exist or is empty.
      *
      * @param tabModel The {@link TabModel} that owns the tab group.
-     * @param tabGroupId The {@link Token} of the tab group.
+     * @param tabGroupId The {@link TabGroupId} of the tab group.
      * @return The ID of the first {@link Tab} in the group, or {@link Tab#INVALID_TAB_ID}.
      */
     public static @TabId int getFirstTabIdInGroup(
@@ -123,7 +122,7 @@ public class TabGroupUtils {
      *
      * @param tabModel The {@link TabModel} to act on.
      * @param url The url to load the new tab with.
-     * @param tabGroupId The {@link Token} of the tab group.
+     * @param tabGroupId The {@link TabGroupId} of the tab group.
      * @param type The launch type of the new tab.
      */
     public static void openUrlInGroup(
@@ -139,7 +138,7 @@ public class TabGroupUtils {
      *
      * @param tabModel The {@link TabModel} to act on.
      * @param loadUrlParams The {@link LoadUrlParams} to load the new tab with.
-     * @param tabGroupId The {@link Token} of the tab group.
+     * @param tabGroupId The {@link TabGroupId} of the tab group.
      * @param type The launch type of the new tab.
      */
     public static void openUrlInGroup(
@@ -169,7 +168,7 @@ public class TabGroupUtils {
             TabGroupMetadata tabGroupMetadata,
             boolean shouldApplyCollapse) {
         // 1. Extract tab group properties from the metadata.
-        TabGroupId tabGroupId = TabGroupId.fromRawToken(tabGroupMetadata.tabGroupId);
+        TabGroupId tabGroupId = tabGroupMetadata.tabGroupId;
         String tabGroupTitle = tabGroupMetadata.tabGroupTitle;
         boolean tabGroupCollapsed = tabGroupMetadata.tabGroupCollapsed;
         int tabGroupColor = tabGroupMetadata.tabGroupColor;
@@ -202,7 +201,7 @@ public class TabGroupUtils {
      *
      * @param tabModel The {@link TabModel} that owns the tabs.
      * @param tabs The list of tabs to be checked.
-     * @param destGroupId The group id of the destination . If not null, then tabs with the same
+     * @param destGroupId The group id of the destination. If not null, then tabs with the same
      *     group will be allowed.
      */
     public static boolean areAnyTabsPartOfSharedGroup(
@@ -274,7 +273,7 @@ public class TabGroupUtils {
      *
      * @return The tab group id if they are, null otherwise.
      */
-    public static @Nullable Token findSingleTabGroupIfPresent(List<Tab> tabs) {
+    public static @Nullable TabGroupId findSingleTabGroupIfPresent(List<Tab> tabs) {
         if (tabs.isEmpty()) {
             return null;
         }
@@ -287,7 +286,7 @@ public class TabGroupUtils {
                 return null;
             }
         }
-        return firstGroupId.getToken();
+        return firstGroupId;
     }
 
     /** Creates a new group containing {@code tabs} ({@code tabs} must be non-empty). */
@@ -317,7 +316,7 @@ public class TabGroupUtils {
                     tabs, tab, /* notify= */ TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
         }
 
-        Token tabGroupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
+        TabGroupId tabGroupId = tab.getTabGroupId();
         if (tabGroupId != null && tabGroupCreationCallback != null) {
             tabGroupCreationCallback.onTabGroupCreated(tabGroupId);
         }

@@ -136,7 +136,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 @CommandLineFlags.Add({ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE})
 @Batch(Batch.PER_CLASS)
 public class ChromeTabbedActivityTest {
-    private static final Token TAB_GROUP_ID = new Token(2L, 2L);
+    private static final TabGroupId TAB_GROUP_ID = TabGroupId.fromRawToken(new Token(2L, 2L));
     private static final String TAB_GROUP_TITLE = "Regrouped tabs";
     private static final ArrayList<Map.Entry<Integer, String>> TAB_IDS_TO_URLS =
             new ArrayList<>(
@@ -968,25 +968,16 @@ public class ChromeTabbedActivityTest {
                     for (int i = 1; i < tabModel.getCount() - 1; i++) {
                         Tab curTab = tabModel.getTabAt(i);
                         Assert.assertEquals(
-                                "tabGroupId is incorrect",
-                                TAB_GROUP_ID,
-                                TabGroupId.toOptionalToken(curTab.getTabGroupId()));
+                                "tabGroupId is incorrect", TAB_GROUP_ID, curTab.getTabGroupId());
                     }
 
                     // Verify other tab group properties.
-                    Assert.assertEquals(
-                            TAB_GROUP_TITLE,
-                            tabModel.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID)));
-                    Assert.assertEquals(
-                            0, tabModel.getTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID)));
+                    Assert.assertEquals(TAB_GROUP_TITLE, tabModel.getTabGroupTitle(TAB_GROUP_ID));
+                    Assert.assertEquals(0, tabModel.getTabGroupColor(TAB_GROUP_ID));
                     if (shouldApplyCollapse) {
-                        Assert.assertTrue(
-                                tabModel.getTabGroupCollapsed(
-                                        TabGroupId.fromRawToken(TAB_GROUP_ID)));
+                        Assert.assertTrue(tabModel.getTabGroupCollapsed(TAB_GROUP_ID));
                     } else {
-                        Assert.assertFalse(
-                                tabModel.getTabGroupCollapsed(
-                                        TabGroupId.fromRawToken(TAB_GROUP_ID)));
+                        Assert.assertFalse(tabModel.getTabGroupCollapsed(TAB_GROUP_ID));
                     }
                 });
     }

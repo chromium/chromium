@@ -18,7 +18,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
@@ -26,6 +25,7 @@ import org.chromium.chrome.browser.dragdrop.ChromeDropDataAndroid;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.dragdrop.DragAndDropDelegate;
 import org.chromium.ui.dragdrop.DragDropGlobalState;
 import org.chromium.ui.interpolators.Interpolators;
@@ -218,7 +218,7 @@ public class TabSwitcherDragHandler extends TabDragHandlerBase {
      */
     public boolean startGroupDragAction(
             View dragSourceView,
-            Token tabGroupId,
+            TabGroupId tabGroupId,
             PointF startPoint,
             @Nullable View dragShadowView) {
         if (!canStartGroupDrag(tabGroupId)) {

@@ -174,7 +174,8 @@ import java.util.function.Supplier;
         assert shouldShowAddToGroup(currentTab);
         TabModel tabModel = mTabModelSelector.getCurrentModel();
         List<Tab> targetTabs = getTargetTabs(tabModel, currentTab);
-        @Nullable Token currentGroupId = TabGroupUtils.findSingleTabGroupIfPresent(targetTabs);
+        @Nullable Token currentGroupId =
+                TabGroupId.toOptionalToken(TabGroupUtils.findSingleTabGroupIfPresent(targetTabs));
         @Nullable TabGroupSyncService syncService = mTabGroupSyncServiceSupplier.get();
         GroupWindowChecker windowChecker = new GroupWindowChecker(mContext, syncService, tabModel);
         String title =
@@ -321,7 +322,8 @@ import java.util.function.Supplier;
 
         boolean isTabStateInitialized = mTabModelSelector.isTabStateInitialized();
         List<Tab> targetTabs = getTargetTabs(tabModel, currentTab);
-        @Nullable Token currentGroupId = TabGroupUtils.findSingleTabGroupIfPresent(targetTabs);
+        @Nullable Token currentGroupId =
+                TabGroupId.toOptionalToken(TabGroupUtils.findSingleTabGroupIfPresent(targetTabs));
         boolean hasOtherGroups = windowChecker.hasOtherGroups(currentGroupId);
         if (isTabStateInitialized && hasOtherGroups) {
             String title =
@@ -605,7 +607,8 @@ import java.util.function.Supplier;
     }
 
     private @Nullable Token getCurrentGroupId(TabModel tabModel, @Nullable Tab currentTab) {
-        return TabGroupUtils.findSingleTabGroupIfPresent(getTargetTabs(tabModel, currentTab));
+        return TabGroupId.toOptionalToken(
+                TabGroupUtils.findSingleTabGroupIfPresent(getTargetTabs(tabModel, currentTab)));
     }
 
     private List<Tab> getTargetTabs(TabModel tabModel, @Nullable Tab currentTab) {

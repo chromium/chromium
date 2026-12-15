@@ -19,9 +19,9 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.IntentHandler;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.AbstractMap;
 import java.util.ArrayList;
@@ -38,7 +38,7 @@ public class TabGroupMetadataUnitTest {
                             new AbstractMap.SimpleEntry<>(1, "https://www.amazon.com"),
                             new AbstractMap.SimpleEntry<>(2, "https://www.youtube.com"),
                             new AbstractMap.SimpleEntry<>(3, "https://www.facebook.com")));
-    private static final Token TAB_GROUP_ID = new Token(2L, 2L);
+    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
     private static final int SELECTED_TAB_ID = 2;
     private static final int SOURCE_WINDOW_INDEX = 5;
     private static final @ColorInt int TAB_GROUP_COLOR = 0;

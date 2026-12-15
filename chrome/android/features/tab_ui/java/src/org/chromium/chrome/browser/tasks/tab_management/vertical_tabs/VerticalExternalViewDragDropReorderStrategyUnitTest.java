@@ -1487,7 +1487,7 @@ public class VerticalExternalViewDragDropReorderStrategyUnitTest {
 
     @Test
     public void testCalculateDropTarget_WithChromeTabGroupDropData() {
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         Tab tab = createMockTab(5, /* isPinned= */ false);
         TabGroupMetadata metadata =
                 new TabGroupMetadata(

@@ -14,6 +14,7 @@ import androidx.annotation.VisibleForTesting;
 import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.ArrayList;
 import java.util.Map;
@@ -37,7 +38,7 @@ public class TabGroupMetadata {
 
     public final int selectedTabId;
     public final int sourceWindowId;
-    public final Token tabGroupId;
+    public final TabGroupId tabGroupId;
     public final @ColorInt int tabGroupColor;
     public final String tabGroupTitle;
     public final @Nullable String mhtmlTabTitle;
@@ -69,7 +70,7 @@ public class TabGroupMetadata {
     public TabGroupMetadata(
             int selectedTabId,
             int sourceWindowId,
-            Token tabGroupId,
+            TabGroupId tabGroupId,
             ArrayList<Map.Entry<Integer, String>> tabIdsToUrls,
             @ColorInt int tabGroupColor,
             String tabGroupTitle,
@@ -96,7 +97,7 @@ public class TabGroupMetadata {
         Bundle bundle = new Bundle();
         bundle.putInt(KEY_SELECTED_TAB_ID, selectedTabId);
         bundle.putInt(KEY_SOURCE_WINDOW_ID, sourceWindowId);
-        bundle.putBundle(KEY_TAB_GROUP_ID, tabGroupId.toBundle());
+        bundle.putBundle(KEY_TAB_GROUP_ID, tabGroupId.getToken().toBundle());
         bundle.putSerializable(KEY_TAB_IDS_TO_URLS, tabIdsToUrls);
         bundle.putInt(KEY_TAB_GROUP_COLOR, tabGroupColor);
         bundle.putString(KEY_TAB_GROUP_TITLE, tabGroupTitle);
@@ -114,8 +115,9 @@ public class TabGroupMetadata {
         if (bundle == null) return null;
 
         // A valid bundle should have all required properties.
-        @Nullable Token tabGroupIdFromBundle =
-                Token.maybeCreateFromBundle(bundle.getBundle(KEY_TAB_GROUP_ID));
+        @Nullable TabGroupId tabGroupIdFromBundle =
+                TabGroupId.fromOptionalToken(
+                        Token.maybeCreateFromBundle(bundle.getBundle(KEY_TAB_GROUP_ID)));
         // Cast from Serializable to generic ArrayList is unchecked due to type erasure.
         @SuppressWarnings("unchecked")
         ArrayList<Map.Entry<Integer, String>> tabIdsToUrls =

@@ -189,7 +189,8 @@ public class TabListEditorAddToGroupAction extends TabListEditorAction {
             List<Tab> tabs, TabModel tabModel, Profile profile, BottomSheetController controller) {
         assert !tabs.isEmpty();
         TabGroupCreationCallback groupCreationCallback =
-                tabGroupId -> mTabGroupCreationDialogManager.showDialog(tabGroupId, tabModel);
+                tabGroupId ->
+                        mTabGroupCreationDialogManager.showDialog(tabGroupId.getToken(), tabModel);
 
         mTabGroupListBottomSheetCoordinator =
                 mFactory.create(
@@ -234,7 +235,8 @@ public class TabListEditorAddToGroupAction extends TabListEditorAction {
                         ? TabGroupSyncServiceFactory.getForProfile(profile)
                         : null;
         GroupWindowChecker checker = new GroupWindowChecker(mActivity, syncService, tabModel);
-        Token commonGroupId = TabGroupUtils.findSingleTabGroupIfPresent(tabs);
+        Token commonGroupId =
+                TabGroupId.toOptionalToken(TabGroupUtils.findSingleTabGroupIfPresent(tabs));
         return checker.hasOtherGroups(commonGroupId);
     }
 

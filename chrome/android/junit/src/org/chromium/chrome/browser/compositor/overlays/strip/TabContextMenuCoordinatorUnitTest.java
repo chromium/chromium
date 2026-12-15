@@ -1214,7 +1214,7 @@ public class TabContextMenuCoordinatorUnitTest {
                 COLLABORATION_ID,
                 /* listViewTouchTracker= */ null);
         verify(mTabModel, times(1)).createSingleTabGroup(mTab1);
-        verify(mTabGroupCreationCallback, times(1)).onTabGroupCreated(TAB_GROUP_ID.getToken());
+        verify(mTabGroupCreationCallback, times(1)).onTabGroupCreated(TAB_GROUP_ID);
     }
 
     @Test
@@ -1230,7 +1230,7 @@ public class TabContextMenuCoordinatorUnitTest {
                         eq(List.of(mTab1, mTab2)),
                         eq(mTab1),
                         eq(TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP));
-        verify(mTabGroupCreationCallback, times(1)).onTabGroupCreated(TAB_GROUP_ID.getToken());
+        verify(mTabGroupCreationCallback, times(1)).onTabGroupCreated(TAB_GROUP_ID);
     }
 
     @Test

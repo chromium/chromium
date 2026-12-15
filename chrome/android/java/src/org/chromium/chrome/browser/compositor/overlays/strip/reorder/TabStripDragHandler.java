@@ -223,11 +223,11 @@ public class TabStripDragHandler extends TabDragHandlerBase {
             PointF startPoint,
             float positionX,
             float widthDp) {
-        if (!canStartGroupDrag(tabGroupId.getToken())) {
+        if (!canStartGroupDrag(tabGroupId)) {
             return false;
         }
 
-        ChromeDropDataAndroid dropData = prepareGroupDropData(tabGroupId.getToken());
+        ChromeDropDataAndroid dropData = prepareGroupDropData(tabGroupId);
 
         // Initialize drag shadow.
         initShadowView(dragSourceView);

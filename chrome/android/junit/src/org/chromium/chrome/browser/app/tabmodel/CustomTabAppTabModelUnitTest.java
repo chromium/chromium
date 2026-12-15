@@ -612,7 +612,7 @@ public class CustomTabAppTabModelUnitTest {
 
         TabUngrouper tabUngrouper = model.getTabUngrouper();
         List<Tab> singleTabList = List.of(liveTab);
-        TabGroupId groupId = TabGroupId.fromOptionalToken(new Token(1L, 2L));
+        TabGroupId groupId = TabGroupId.generateNew();
         UndoGroupMetadata undoGroupMetadata = mock(UndoGroupMetadata.class);
         SplitTabId splitTabId = SplitTabId.fromRawToken(new Token(3L, 4L));
         SplitTabVisualData splitVisualData =

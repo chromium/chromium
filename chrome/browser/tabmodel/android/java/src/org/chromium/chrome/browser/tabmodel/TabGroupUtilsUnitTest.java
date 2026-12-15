@@ -38,7 +38,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -285,9 +284,7 @@ public class TabGroupUtilsUnitTest {
     @Test
     public void testFindSingleTabGroupIfPresent_oneTabInGroup() {
         when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID1);
-        assertEquals(
-                TAB_GROUP_ID1.getToken(),
-                TabGroupUtils.findSingleTabGroupIfPresent(List.of(mTab1)));
+        assertEquals(TAB_GROUP_ID1, TabGroupUtils.findSingleTabGroupIfPresent(List.of(mTab1)));
     }
 
     @Test
@@ -296,8 +293,7 @@ public class TabGroupUtilsUnitTest {
         when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID1);
 
         assertEquals(
-                TAB_GROUP_ID1.getToken(),
-                TabGroupUtils.findSingleTabGroupIfPresent(List.of(mTab1, mTab2)));
+                TAB_GROUP_ID1, TabGroupUtils.findSingleTabGroupIfPresent(List.of(mTab1, mTab2)));
     }
 
     @Test
@@ -331,7 +327,7 @@ public class TabGroupUtilsUnitTest {
 
     @Test
     public void testCreateNewGroupForTabs_multiTab_multipleGroupsAndUngrouped() {
-        Token newGroupId = new Token(9L, 9L);
+        TabGroupId newGroupId = TabGroupId.generateNew();
         when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID1);
         when(mTab2.getTabGroupId()).thenReturn(null);
         when(mTab3.getTabGroupId()).thenReturn(TAB_GROUP_ID2);
@@ -348,12 +344,9 @@ public class TabGroupUtilsUnitTest {
                 .ungroupTabs(groupedTabs, /* trailing= */ false, /* allowDialog= */ false);
         doAnswer(
                         invocation -> {
-                            when(mTab1.getTabGroupId())
-                                    .thenReturn(TabGroupId.fromRawToken(newGroupId));
-                            when(mTab2.getTabGroupId())
-                                    .thenReturn(TabGroupId.fromRawToken(newGroupId));
-                            when(mTab3.getTabGroupId())
-                                    .thenReturn(TabGroupId.fromRawToken(newGroupId));
+                            when(mTab1.getTabGroupId()).thenReturn(newGroupId);
+                            when(mTab2.getTabGroupId()).thenReturn(newGroupId);
+                            when(mTab3.getTabGroupId()).thenReturn(newGroupId);
                             return null;
                         })
                 .when(mTabModel)
@@ -417,7 +410,7 @@ public class TabGroupUtilsUnitTest {
                 new TabGroupMetadata(
                         /* selectedTabId= */ TAB1_ID,
                         /* sourceWindowId= */ 1,
-                        TAB_GROUP_ID1.getToken(),
+                        TAB_GROUP_ID1,
                         TAB_IDS_TO_URLS,
                         /* tabGroupColor= */ 0,
                         TAB_GROUP_TITLE,
@@ -475,7 +468,7 @@ public class TabGroupUtilsUnitTest {
                 new TabGroupMetadata(
                         /* selectedTabId= */ TAB1_ID,
                         /* sourceWindowId= */ 1,
-                        TAB_GROUP_ID1.getToken(),
+                        TAB_GROUP_ID1,
                         TAB_IDS_TO_URLS,
                         /* tabGroupColor= */ 0,
                         TAB_GROUP_TITLE,

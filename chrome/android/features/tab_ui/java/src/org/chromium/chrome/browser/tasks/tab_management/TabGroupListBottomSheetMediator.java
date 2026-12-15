@@ -28,6 +28,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.Stat
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modelutil.MVCListAdapter;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -165,7 +166,8 @@ public class TabGroupListBottomSheetMediator {
      */
     private void populateList(List<Tab> tabs) {
         mModelList.clear();
-        @Nullable Token groupToNotBeIncluded = findSingleTabGroupIfPresent(tabs);
+        @Nullable Token groupToNotBeIncluded =
+                TabGroupId.toOptionalToken(findSingleTabGroupIfPresent(tabs));
         if (mShowNewGroup) {
             insertNewGroupRow(tabs);
         }

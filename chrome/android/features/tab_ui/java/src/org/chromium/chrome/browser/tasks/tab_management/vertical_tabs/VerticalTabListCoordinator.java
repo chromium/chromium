@@ -1357,12 +1357,14 @@ public class VerticalTabListCoordinator {
 
                     boolean isGroupHeader = TabProperties.isTabGroupHeader(model);
                     @Nullable Tab tab = null;
-                    @Nullable Token tabGroupId = null;
+                    @Nullable TabGroupId tabGroupId = null;
                     @Nullable Tab firstGroupTab = null;
                     if (isGroupHeader) {
-                        tabGroupId = assumeNonNull(model.get(TabProperties.TAB_GROUP_HEADER_ID));
-                        List<Tab> groupTabs =
-                                tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId));
+                        tabGroupId =
+                                TabGroupId.fromRawToken(
+                                        assumeNonNull(
+                                                model.get(TabProperties.TAB_GROUP_HEADER_ID)));
+                        List<Tab> groupTabs = tabModel.getTabsInGroup(tabGroupId);
                         if (groupTabs.isEmpty()) return;
                         firstGroupTab = groupTabs.get(0);
                     } else {
@@ -2211,7 +2213,7 @@ public class VerticalTabListCoordinator {
             TabGroupCreationCallback tabGroupCreationCallback =
                     (newTabGroupId) -> {
                         if (newTabGroupId != null) {
-                            showTabGroupHeaderContextMenuForGroupId(newTabGroupId);
+                            showTabGroupHeaderContextMenuForGroupId(newTabGroupId.getToken());
                         }
                     };
 

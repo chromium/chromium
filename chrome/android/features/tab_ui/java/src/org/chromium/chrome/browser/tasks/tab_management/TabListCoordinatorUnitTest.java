@@ -30,7 +30,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -181,10 +180,10 @@ public class TabListCoordinatorUnitTest {
     public void handleLongPress_WithProvider_StartsGroupDrag() {
         mCoordinator = createCoordinator(mDataProvider);
         MockTab tab = new MockTab(TAB_ID, mProfile);
-        Token groupToken = Token.createRandom();
-        tab.setTabGroupId(TabGroupId.fromRawToken(groupToken));
+        TabGroupId tabGroupId = TabGroupId.generateNew();
+        tab.setTabGroupId(tabGroupId);
         when(mDataProvider.getTabById(TAB_ID)).thenReturn(tab);
-        when(mTabSwitcherDragHandler.startGroupDragAction(any(), eq(groupToken), any(), isNull()))
+        when(mTabSwitcherDragHandler.startGroupDragAction(any(), eq(tabGroupId), any(), isNull()))
                 .thenReturn(true);
 
         TabGridView child = addAndLayoutCard(UiType.TAB_GROUP);
@@ -193,7 +192,7 @@ public class TabListCoordinatorUnitTest {
 
         assertTrue(dispatchLongPressAtCenter(child));
         verify(mTabSwitcherDragHandler)
-                .startGroupDragAction(eq(child), eq(groupToken), any(), isNull());
+                .startGroupDragAction(eq(child), eq(tabGroupId), any(), isNull());
     }
 
     @Test

@@ -1116,7 +1116,7 @@ public class TabListCoordinator implements PriceWelcomeMessageProvider, DestroyO
             if (selectedIndex != -1) {
                 Tab tab = mMediator.getTabForIndex(selectedIndex);
                 if (tab == null) return false;
-                Token groupToken = TabGroupId.toOptionalToken(tab.getTabGroupId());
+                @Nullable TabGroupId tabGroupId = tab.getTabGroupId();
 
                 FrameLayout colorViewContainer =
                         view.findViewById(R.id.tab_group_color_view_container);
@@ -1127,10 +1127,10 @@ public class TabListCoordinator implements PriceWelcomeMessageProvider, DestroyO
                 // supportsReorder() (single-model), matching TabDragHandlerBase's
                 // getCurrentModel() assumption.
                 assumeNonNull(mTabSwitcherDragHandler);
-                if (isGroupTile && groupToken != null) {
+                if (isGroupTile && tabGroupId != null) {
                     res =
                             mTabSwitcherDragHandler.startGroupDragAction(
-                                    view, groupToken, touchPoint, /* dragShadowView= */ null);
+                                    view, tabGroupId, touchPoint, /* dragShadowView= */ null);
                 } else if (!isGroupTile) {
                     res =
                             mTabSwitcherDragHandler.startTabDragAction(

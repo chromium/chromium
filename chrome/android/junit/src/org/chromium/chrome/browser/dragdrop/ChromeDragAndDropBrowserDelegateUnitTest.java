@@ -53,7 +53,6 @@ import org.robolectric.shadows.ShadowContentResolver;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -69,6 +68,7 @@ import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabGroupMetadata;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.common.ContentFeatures;
 import org.chromium.ui.base.MimeTypeUtils;
 import org.chromium.ui.base.UiAndroidFeatures;
@@ -88,6 +88,7 @@ import java.util.Map.Entry;
 @Features.DisableFeatures(ChromeFeatureList.ANIMATED_IMAGE_DRAG_SHADOW)
 public class ChromeDragAndDropBrowserDelegateUnitTest {
     private static final int CUSTOM_INTERVAL_MS = 10_000;
+    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
 
     /** An Activity that returns canned {@link DragAndDropPermissions}. */
     private static class TestDragAndDropActivity extends Activity {
@@ -450,7 +451,6 @@ public class ChromeDragAndDropBrowserDelegateUnitTest {
     }
 
     private TabGroupMetadata buildTabGroupMetadata() {
-        Token tabGroupId = new Token(2L, 2L);
         String tabGroupTitle = "Regrouped tabs";
         ArrayList<Entry<Integer, String>> tabIdsToUrls =
                 new ArrayList<>(
@@ -462,7 +462,7 @@ public class ChromeDragAndDropBrowserDelegateUnitTest {
         return new TabGroupMetadata(
                 /* selectedTabId= */ 1,
                 /* sourceWindowId= */ TabWindowManager.INVALID_WINDOW_ID,
-                tabGroupId,
+                TAB_GROUP_ID,
                 tabIdsToUrls,
                 /* tabGroupColor= */ 0,
                 tabGroupTitle,

@@ -37,6 +37,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabGroupMergeNotificationType;
 import org.chromium.chrome.browser.tabmodel.TabGroupMetadata;
 import org.chromium.chrome.browser.tasks.tab_management.TabDragHandlerBase;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.dragdrop.DragDropGlobalState;
 
 import java.util.ArrayList;
@@ -493,7 +494,7 @@ public class ExternalViewDragDropReorderStrategyTest extends ReorderStrategyTest
                     new TabGroupMetadata(
                             /* selectedTabId= */ INTERACTING_VIEW_ID,
                             /* sourceWindowId= */ 1,
-                            /* tabGroupId= */ new Token(2L, 2L),
+                            /* tabGroupId= */ TabGroupId.generateNew(),
                             /* tabIdsToUrls= */ new ArrayList<>(),
                             /* tabGroupColor= */ 0,
                             /* tabGroupTitle= */ "Collaboration Group",

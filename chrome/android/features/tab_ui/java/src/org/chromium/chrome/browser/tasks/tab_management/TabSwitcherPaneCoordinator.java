@@ -1232,7 +1232,8 @@ public class TabSwitcherPaneCoordinator implements BackPressHandler {
                         mActivity,
                         profile,
                         tabGroupId ->
-                                tabGroupCreationDialogManager.showDialog(tabGroupId, tabModel),
+                                tabGroupCreationDialogManager.showDialog(
+                                        tabGroupId.getToken(), tabModel),
                         /* tabMovedCallback= */ null,
                         tabModel,
                         mBottomSheetController,

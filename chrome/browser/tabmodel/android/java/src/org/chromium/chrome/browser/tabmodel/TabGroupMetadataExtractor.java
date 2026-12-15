@@ -74,7 +74,7 @@ public class TabGroupMetadataExtractor {
         return new TabGroupMetadata(
                 selectedTabId,
                 sourceWindowIndex,
-                tabGroupId.getToken(),
+                tabGroupId,
                 tabIdsToUrls,
                 tabGroupColor,
                 tabGroupTitle,

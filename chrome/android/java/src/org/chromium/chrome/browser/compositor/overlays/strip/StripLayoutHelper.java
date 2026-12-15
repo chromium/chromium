@@ -2889,8 +2889,7 @@ public class StripLayoutHelper
             TabGroupCreationCallback tabGroupCreationCallback =
                     (newTabGroupId) ->
                             showTabGroupContextMenu(
-                                    findGroupTitle(TabGroupId.fromRawToken(newTabGroupId)),
-                                    /* shouldWaitForUpdate= */ true);
+                                    findGroupTitle(newTabGroupId), /* shouldWaitForUpdate= */ true);
             if (mTabGroupListBottomSheetCoordinator == null) {
                 mTabGroupListBottomSheetCoordinator =
                         mTabGroupListBottomSheetCoordinatorFactory.create(

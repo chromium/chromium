@@ -56,7 +56,6 @@ import org.robolectric.shadows.ShadowPowerManager;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -90,6 +89,7 @@ import org.chromium.chrome.browser.webapps.WebappLauncherActivity;
 import org.chromium.chrome.test.util.browser.webapps.WebappTestHelper;
 import org.chromium.components.external_intents.ExternalNavigationHandler;
 import org.chromium.components.search_engines.TemplateUrlService;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content.browser.BrowserStartupControllerImpl;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.common.Referrer;
@@ -1201,7 +1201,7 @@ public class IntentHandlerRobolectricTest {
                 new TabGroupMetadata(
                         /* selectedTabId= */ 1,
                         /* sourceWindowId= */ 0,
-                        /* tabGroupId= */ new Token(1L, 2L),
+                        /* tabGroupId= */ TabGroupId.generateNew(),
                         tabIdsToUrls,
                         /* tabGroupColor= */ 0,
                         /* tabGroupTitle= */ "Title",

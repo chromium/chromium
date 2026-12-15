@@ -27,7 +27,6 @@ import org.robolectric.annotation.Config;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features;
 import org.chromium.chrome.browser.IntentHandler;
@@ -44,6 +43,7 @@ import org.chromium.chrome.browser.tabmodel.MultiTabMetadata;
 import org.chromium.chrome.browser.tabmodel.SupportedProfileType;
 import org.chromium.chrome.browser.tabmodel.TabGroupMetadata;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.UrlIntentSource;
 import org.chromium.url.JUnitTestGURLs;
 
@@ -57,6 +57,8 @@ import java.util.Map.Entry;
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(sdk = 31)
 public class DragAndDropLauncherActivityUnitTest {
+    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
+
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
     @Rule public ExpectedException exception = ExpectedException.none();
     @Mock private Profile mProfile;
@@ -348,7 +350,6 @@ public class DragAndDropLauncherActivityUnitTest {
     }
 
     private TabGroupMetadata buildTabGroupMetadata() {
-        Token tabGroupId = new Token(2L, 2L);
         String tabGroupTitle = "Regrouped tabs";
         ArrayList<Entry<Integer, String>> tabIdsToUrls =
                 new ArrayList<>(
@@ -361,7 +362,7 @@ public class DragAndDropLauncherActivityUnitTest {
                 new TabGroupMetadata(
                         /* selectedTabId= */ 1,
                         /* sourceWindowId= */ TabWindowManager.INVALID_WINDOW_ID,
-                        tabGroupId,
+                        TAB_GROUP_ID,
                         tabIdsToUrls,
                         /* tabGroupColor= */ 0,
                         tabGroupTitle,

@@ -604,7 +604,8 @@ public class TabGridDialogMediator
             TabGroupCreationDialogManager tabGroupCreationDialogManager =
                     new TabGroupCreationDialogManager(activity, modalDialogManager, null);
             TabGroupCreationCallback tabGroupCreationCallback =
-                    groupId -> tabGroupCreationDialogManager.showDialog(groupId, tabModel);
+                    groupId ->
+                            tabGroupCreationDialogManager.showDialog(groupId.getToken(), tabModel);
 
             // Dismiss the dialog if open. The dialog should be open when the bottom sheet is
             // visible.

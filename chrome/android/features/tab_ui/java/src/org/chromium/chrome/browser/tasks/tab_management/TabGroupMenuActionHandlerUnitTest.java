@@ -244,7 +244,7 @@ public class TabGroupMenuActionHandlerUnitTest {
         mHandler.handleAddToGroupAction(List.of(mTab));
 
         assertNotNull(mTabGroupCreationCallback);
-        mTabGroupCreationCallback.onTabGroupCreated(Token.createRandom());
+        mTabGroupCreationCallback.onTabGroupCreated(TabGroupId.generateNew());
         verify(mTabModel, never()).createSingleTabGroup(mTab);
     }
 

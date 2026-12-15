@@ -942,7 +942,8 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
     private ListItem createMoveToTabGroupItem(
             AnchorInfo anchorInfo, List<Tab> tabs, boolean isIncognito) {
         // Available tab groups.
-        @Nullable Token groupToNotBeIncluded = TabGroupUtils.findSingleTabGroupIfPresent(tabs);
+        @Nullable Token groupToNotBeIncluded =
+                TabGroupId.toOptionalToken(TabGroupUtils.findSingleTabGroupIfPresent(tabs));
         TabModel tabModel = getTabModel();
         GroupWindowChecker windowChecker =
                 new GroupWindowChecker(mActivity, mTabGroupSyncService, tabModel);
@@ -973,7 +974,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         TabModel tabModel = getTabModel();
         List<Tab> liveTabs = TabModelUtils.getTabsById(tabIds, tabModel, /* allowClosing= */ false);
         @Nullable TabGroupId groupToNotBeIncluded =
-                TabGroupId.fromOptionalToken(TabGroupUtils.findSingleTabGroupIfPresent(liveTabs));
+                TabGroupUtils.findSingleTabGroupIfPresent(liveTabs);
 
         // "Add to new group" item
         OnClickListener newGroupClickListener = (v) -> onAddToNewGroupClicked(tabIds, isIncognito);
