@@ -403,6 +403,21 @@ shared_gpu.try_.linux_manual_builder(
     ),
 )
 
+# Exposed as a manual trybot despite being part of dawn-linux-x64-deps-rel so
+# certain autorollers can test rolls without wasting hardware capacity. See
+# crbug.com/559526702#comment14.
+shared_gpu.try_.linux_manual_builder(
+    name = "dawn-try-linux-x64-sw-deps-rel",
+    mirrors = [
+        "ci/Dawn Linux x64 DEPS Builder",
+        "ci/Dawn Linux x64 DEPS Release (Software)",
+    ],
+    gn_args = "ci/Dawn Linux x64 DEPS Builder",
+    test_presentation = resultdb.test_presentation(
+        grouping_keys = ["status", "v.test_suite", "v.gpu"],
+    ),
+)
+
 shared_gpu.try_.mac_manual_builder(
     name = "dawn-try-mac-amd-555x-rel",
     mirrors = [
@@ -538,6 +553,21 @@ shared_gpu.try_.win_manual_builder(
         "ci/Dawn Win10 x64 Experimental Release (NVIDIA)",
     ],
     gn_args = "ci/Dawn Win10 x64 Builder",
+    test_presentation = resultdb.test_presentation(
+        grouping_keys = ["status", "v.test_suite", "v.gpu"],
+    ),
+)
+
+# Exposed as a manual trybot despite being part of dawn-win-x64-deps-rel so
+# certain autorollers can test rolls without wasting hardware capacity. See
+# crbug.com/559526702#comment14.
+shared_gpu.try_.win_manual_builder(
+    name = "dawn-try-win-x64-sw-deps-rel",
+    mirrors = [
+        "ci/Dawn Win10 x64 DEPS Builder",
+        "ci/Dawn Win x64 DEPS Release (Software)",
+    ],
+    gn_args = "ci/Dawn Win10 x64 DEPS Builder",
     test_presentation = resultdb.test_presentation(
         grouping_keys = ["status", "v.test_suite", "v.gpu"],
     ),

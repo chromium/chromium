@@ -148,6 +148,10 @@
         {
           "builder": "dawn-linux-x64-deps-rel",
           "group": "tryserver.chromium.dawn"
+        },
+        {
+          "builder": "dawn-try-linux-x64-sw-deps-rel",
+          "group": "tryserver.chromium.dawn"
         }
       ],
       "targets_spec_directory": "infra/config/generated/builders/ci/Dawn Linux x64 DEPS Builder/targets"

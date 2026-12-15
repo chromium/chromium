@@ -146,6 +146,10 @@
       ],
       "mirroring_builder_group_and_names": [
         {
+          "builder": "dawn-try-win-x64-sw-deps-rel",
+          "group": "tryserver.chromium.dawn"
+        },
+        {
           "builder": "dawn-win10-x64-deps-rel",
           "group": "tryserver.chromium.dawn"
         }
