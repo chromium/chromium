@@ -241,7 +241,7 @@ public class ClipboardAndroidTest {
         when(mMockClipboardManager.getPrimaryClipDescription()).thenReturn(null);
         clipboard.onWindowFocusChanged(true);
 
-        verify(mMockClipboardNatives).onPrimaryClipUnavailable(nativeClipboard);
+        verify(mMockClipboardNatives).onPrimaryClipUnavailable(nativeClipboard, false);
         verify(mMockClipboardNatives, never())
                 .onPrimaryClipTimestampInvalidated(anyLong(), anyLong());
         verify(mMockClipboardNatives, never()).clearLocalOnlyFormats(nativeClipboard);

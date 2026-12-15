@@ -150,7 +150,7 @@ class ClipboardMap {
       ClipboardBuffer buffer);
   void OnPrimaryClipboardChanged();
   void OnPrimaryClipTimestampInvalidated(base::Time timestamp);
-  void OnPrimaryClipUnavailable();
+  void OnPrimaryClipUnavailable(bool clip_changed);
   void ClearLocalOnlyFormats();
   void OnNativeImageClipWritten(base::Time timestamp);
   void Set(const ClipboardFormatType& format, std::string_view data);
@@ -413,10 +413,13 @@ void ClipboardMap::OnPrimaryClipTimestampInvalidated(base::Time timestamp) {
   map_state_ = MapState::kOutOfDate;
 }
 
-void ClipboardMap::OnPrimaryClipUnavailable() {
+void ClipboardMap::OnPrimaryClipUnavailable(bool clip_changed) {
   base::AutoLock lock(lock_);
   ++png_read_epoch_;
-  if (map_state_ == MapState::kUpToDate) {
+  if (map_state_ == MapState::kPreparingCommit) {
+    return;
+  }
+  if (clip_changed || map_state_ == MapState::kUpToDate) {
     sequence_number_ = ClipboardSequenceNumberToken();
     map_state_ = MapState::kOutOfDate;
   }
@@ -755,8 +758,8 @@ void ClipboardAndroid::OnPrimaryClipTimestampInvalidated(
   }
 }
 
-void ClipboardAndroid::OnPrimaryClipUnavailable() {
-  GetClipboardMap().OnPrimaryClipUnavailable();
+void ClipboardAndroid::OnPrimaryClipUnavailable(bool clip_changed) {
+  GetClipboardMap().OnPrimaryClipUnavailable(clip_changed);
 }
 
 void ClipboardAndroid::ClearLocalOnlyFormats() {

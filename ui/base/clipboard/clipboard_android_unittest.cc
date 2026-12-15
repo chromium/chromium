@@ -182,7 +182,7 @@ TEST_F(ClipboardAndroidTest, OnPrimaryClipUnavailableInvalidatesCache) {
   const auto seq_before =
       clipboard_->GetSequenceNumber(ClipboardBuffer::kCopyPaste);
 
-  android_clipboard->OnPrimaryClipUnavailable();
+  android_clipboard->OnPrimaryClipUnavailable(/*clip_changed=*/false);
   const auto seq_after =
       clipboard_->GetSequenceNumber(ClipboardBuffer::kCopyPaste);
   EXPECT_NE(seq_before, seq_after);
@@ -195,9 +195,31 @@ TEST_F(ClipboardAndroidTest, OnPrimaryClipUnavailableInvalidatesCache) {
       base::BindLambdaForTesting([](std::optional<DataTransferEndpoint> src) {
         EXPECT_FALSE(src.has_value());
       }));
-  android_clipboard->OnPrimaryClipUnavailable();
+  android_clipboard->OnPrimaryClipUnavailable(/*clip_changed=*/false);
   EXPECT_EQ(seq_after,
             clipboard_->GetSequenceNumber(ClipboardBuffer::kCopyPaste));
+}
+
+TEST_F(ClipboardAndroidTest, OnPrimaryClipUnavailableClipChanged) {
+  clipboard_->Clear(ClipboardBuffer::kCopyPaste);
+  {
+    ScopedClipboardWriter writer(ClipboardBuffer::kCopyPaste);
+    writer.WriteText(u"hello");
+  }
+  auto* android_clipboard = static_cast<ClipboardAndroid*>(clipboard_);
+  const base::Time last_modified = clipboard_->GetLastModifiedTime();
+  const auto seq0 = clipboard_->GetSequenceNumber(ClipboardBuffer::kCopyPaste);
+
+  // A clip-change with null description bumps sequence number without advancing
+  // last_modified_time_, even when already out of date.
+  android_clipboard->OnPrimaryClipUnavailable(/*clip_changed=*/true);
+  const auto seq1 = clipboard_->GetSequenceNumber(ClipboardBuffer::kCopyPaste);
+  EXPECT_NE(seq0, seq1);
+  EXPECT_EQ(last_modified, clipboard_->GetLastModifiedTime());
+
+  android_clipboard->OnPrimaryClipUnavailable(/*clip_changed=*/true);
+  EXPECT_NE(seq1, clipboard_->GetSequenceNumber(ClipboardBuffer::kCopyPaste));
+  EXPECT_EQ(last_modified, clipboard_->GetLastModifiedTime());
 }
 
 TEST_F(ClipboardAndroidTest, OnPrimaryClipUnavailablePreservesSvg) {
@@ -205,7 +227,8 @@ TEST_F(ClipboardAndroidTest, OnPrimaryClipUnavailablePreservesSvg) {
     ScopedClipboardWriter writer(ClipboardBuffer::kCopyPaste);
     writer.WriteSvg(u"<svg></svg>");
   }
-  static_cast<ClipboardAndroid*>(clipboard_)->OnPrimaryClipUnavailable();
+  static_cast<ClipboardAndroid*>(clipboard_)
+      ->OnPrimaryClipUnavailable(/*clip_changed=*/false);
   std::u16string svg;
   clipboard_->ReadSvg(
       ClipboardBuffer::kCopyPaste, /*data_dst=*/std::nullopt,

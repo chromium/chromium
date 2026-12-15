@@ -499,9 +499,9 @@ public class Clipboard {
         ClipboardJni.get().onPrimaryClipTimestampInvalidated(mNativeClipboard, timestamp);
     }
 
-    protected void notifyPrimaryClipUnavailable() {
+    protected void notifyPrimaryClipUnavailable(boolean clipChanged) {
         if (mNativeClipboard == 0) return;
-        ClipboardJni.get().onPrimaryClipUnavailable(mNativeClipboard);
+        ClipboardJni.get().onPrimaryClipUnavailable(mNativeClipboard, clipChanged);
     }
 
     protected void clearLocalOnlyFormats() {
@@ -525,7 +525,7 @@ public class Clipboard {
 
         void onPrimaryClipTimestampInvalidated(long nativeClipboardAndroid, long timestamp);
 
-        void onPrimaryClipUnavailable(long nativeClipboardAndroid);
+        void onPrimaryClipUnavailable(long nativeClipboardAndroid, boolean clipChanged);
 
         void clearLocalOnlyFormats(long nativeClipboardAndroid);
 

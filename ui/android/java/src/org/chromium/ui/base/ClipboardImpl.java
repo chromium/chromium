@@ -933,10 +933,15 @@ public class ClipboardImpl extends Clipboard
         // attaching native already observes any pre-existing clip. Bumping the sequence number
         // again for the same clip would signal a false divergence for any listeners that captured
         // it synchronously relative to the write or read, so ignore echoes of already-seen clips.
-        // Newer non-native clips clear local-only formats and notify; empty clips notify without
-        // clearing local-only formats.
+        // Newer non-native clips clear local-only formats and notify; when the description is
+        // unavailable (empty clipboard, unfocused app, or OS DLP), mark native out of date without
+        // advancing last-modified time or clearing local-only formats.
         ClipDescription clipDescription = getPrimaryClipDescriptionNoException();
-        if (clipDescription != null && clipDescription.getTimestamp() > 0) {
+        if (clipDescription == null) {
+            notifyPrimaryClipUnavailable(/* clipChanged= */ true);
+            return;
+        }
+        if (clipDescription.getTimestamp() > 0) {
             long clipTimestamp = clipDescription.getTimestamp();
             if (clipTimestamp <= mLastObservedClipTimestamp
                     || clipTimestamp <= getLastModifiedTimeMs()) {
@@ -1012,7 +1017,7 @@ public class ClipboardImpl extends Clipboard
     private void onPrimaryClipTimestampInvalidated() {
         ClipDescription clipDescription = getPrimaryClipDescriptionNoException();
         if (clipDescription == null) {
-            notifyPrimaryClipUnavailable();
+            notifyPrimaryClipUnavailable(/* clipChanged= */ false);
             return;
         }
 

@@ -851,4 +851,27 @@ public class ClipboardTest {
         verify(mMockClipboardNatives, never()).clearLocalOnlyFormats(nativeClipboard);
         verify(mMockClipboardNatives, never()).onPrimaryClipChanged(nativeClipboard);
     }
+
+    @Test
+    public void testOnPrimaryClipChangedWithNullDescriptionNotifiesUnavailable() {
+        ClipboardJni.setInstanceForTesting(mMockClipboardNatives);
+        long nativeClipboard = 0x1234L;
+        when(mMockClipboardNatives.getLastModifiedTimeToJavaTime(nativeClipboard))
+                .thenReturn(1000L);
+
+        ClipboardImpl clipboard = new ClipboardImpl(mMockClipboardManager);
+        clipboard.setNativePtr(nativeClipboard);
+
+        when(mMockClipboardManager.getPrimaryClipDescription()).thenReturn(null);
+        clipboard.onPrimaryClipChanged();
+        verify(mMockClipboardNatives).onPrimaryClipUnavailable(nativeClipboard, true);
+        verify(mMockClipboardNatives, never()).onPrimaryClipChanged(nativeClipboard);
+        verify(mMockClipboardNatives, never()).clearLocalOnlyFormats(nativeClipboard);
+
+        when(mMockClipboardManager.getPrimaryClipDescription()).thenReturn(mMockClipDescription);
+        when(mMockClipDescription.getTimestamp()).thenReturn(1500L);
+        clipboard.onWindowFocusChanged(true);
+        verify(mMockClipboardNatives).clearLocalOnlyFormats(nativeClipboard);
+        verify(mMockClipboardNatives).onPrimaryClipTimestampInvalidated(nativeClipboard, 1500L);
+    }
 }
