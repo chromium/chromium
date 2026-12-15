@@ -29,6 +29,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "crypto/hash.h"
 #include "net/base/features.h"
 #include "net/base/hash_value.h"
@@ -46,6 +47,10 @@
 #include "net/cert/key_pinning_state_dynamic.h"
 #elif BUILDFLAG(CHROME_KEY_PINNING_SUPPORTED)
 #include "net/cert/key_pinning_state_chrome.h"
+#endif
+
+#if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED) || BUILDFLAG(IS_FUCHSIA)
+#include "net/cert/strong_key_requirements.h"
 #endif
 
 namespace net {
@@ -222,12 +227,23 @@ TransportSecurityState::TransportSecurityState(
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 }
 
-// Both HSTS and HPKP cause fatal SSL errors, so return true if a
-// host has either.
+// HSTS, HPKP, and preloaded strong key requirements all cause fatal SSL
+// errors, so return true if a host has any of them.
 bool TransportSecurityState::ShouldSSLErrorsBeFatal(std::string_view host) {
   STSState unused_sts;
-  return GetSTSState(host, &unused_sts) ||
-         key_pinning_state_->HasPublicKeyPins(host);
+  if (GetSTSState(host, &unused_sts) ||
+      key_pinning_state_->HasPublicKeyPins(host)) {
+    return true;
+  }
+#if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED) || BUILDFLAG(IS_FUCHSIA)
+  // TODO(crbug.com/41259425): Move this out of the networking layer alongside
+  // key pinning (e.g., via a CertVerifyResult flag from the cert verifier).
+  if (base::FeatureList::IsEnabled(features::kEnforceStrongKeysPreloadList) &&
+      RequiresStrongKey(host, base::Time::Now())) {
+    return true;
+  }
+#endif
+  return false;
 }
 
 base::DictValue TransportSecurityState::NetLogUpgradeToSSLParam(

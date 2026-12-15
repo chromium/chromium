@@ -35,6 +35,7 @@
 #include "base/trace_event/memory_usage_estimator.h"
 #include "base/trace_event/trace_event.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "net/base/features.h"
 #include "net/base/privacy_mode.h"
 #include "net/base/proxy_chain.h"
@@ -55,6 +56,7 @@
 #include "net/log/net_log_event_type.h"
 #include "net/log/net_log_source_type.h"
 #include "net/log/net_log_with_source.h"
+#include "net/net_buildflags.h"
 #include "net/nqe/network_quality_estimator.h"
 #include "net/quic/quic_http_utils.h"
 #include "net/socket/socket.h"
@@ -72,6 +74,10 @@
 #include "net/third_party/quiche/src/quiche/http2/core/spdy_protocol.h"
 #include "url/scheme_host_port.h"
 #include "url/url_constants.h"
+
+#if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED) || BUILDFLAG(IS_FUCHSIA)
+#include "net/cert/strong_key_requirements.h"
+#endif
 
 namespace net {
 
@@ -759,6 +765,21 @@ bool SpdySession::CanPool(TransportSecurityState* transport_security_state,
       TransportSecurityState::PKPStatus::VIOLATED) {
     return false;
   }
+
+#if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED) || BUILDFLAG(IS_FUCHSIA)
+  // TODO(crbug.com/596012881): Move this check out of the networking layer
+  // alongside the CT / key pinning / CanPool refactoring (which will also avoid
+  // checking timeliness against a different time source than verification).
+  // `new_hostname` may be preloaded as requiring strong public keys even if
+  // `old_hostname` is not. Local trust anchors are exempted, matching
+  // CertVerifyProcBuiltin and static key pinning.
+  if (ssl_info.is_issued_by_known_root &&
+      base::FeatureList::IsEnabled(features::kEnforceStrongKeysPreloadList) &&
+      !CheckStrongKeyRequirement(new_hostname, ssl_info.cert.get(),
+                                 base::Time::Now())) {
+    return false;
+  }
+#endif
 
   // TODO(crbug.com/41392053): CT enforcement is handled in the cert verifier
   // service, but SpdySession needs this to tell whether pooling between two

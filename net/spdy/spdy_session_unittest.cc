@@ -51,6 +51,7 @@
 #include "net/log/net_log_source.h"
 #include "net/log/test_net_log.h"
 #include "net/log/test_net_log_util.h"
+#include "net/net_buildflags.h"
 #include "net/nqe/network_quality_estimator_test_util.h"
 #include "net/socket/client_socket_pool.h"
 #include "net/socket/client_socket_pool_manager.h"
@@ -79,6 +80,10 @@
 
 #if BUILDFLAG(CHROME_KEY_PINNING_SUPPORTED)
 #include "net/cert/key_pinning_state_chrome_test_util.h"
+#endif
+
+#if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED) || BUILDFLAG(IS_FUCHSIA)
+#include "net/cert/strong_key_requirements_test_util.h"
 #endif
 
 using net::test::IsError;
@@ -8520,6 +8525,84 @@ TEST(CanPoolTest, CanNotPoolWithBadPins) {
                                     "www.example.org", "example.test"));
 }
 #endif  // BUILDFLAG(CHROME_KEY_PINNING_SUPPORTED)
+
+#if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED) || BUILDFLAG(IS_FUCHSIA)
+TEST(CanPoolTest, CanNotPoolWithWeakKeyWhenStrongKeyRequired) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      features::kEnforceStrongKeysPreloadList);
+  ScopedPreloadedStrongKeysSource scoped_source;
+  TransportSecurityState tss;
+  TestSSLConfigService ssl_config_service;
+
+  SSLInfo ssl_info;
+  ssl_info.is_issued_by_known_root = true;
+  ssl_info.cert = CreateWeakKeyCertChainForTesting(
+      {"www.example.org", "strong-key-preloaded.test",
+       "sub.include-subdomains-strong-key-preloaded.test"});
+
+  EXPECT_FALSE(SpdySession::CanPool(&tss, ssl_info, ssl_config_service,
+                                    "www.example.org",
+                                    "strong-key-preloaded.test"));
+  EXPECT_FALSE(SpdySession::CanPool(
+      &tss, ssl_info, ssl_config_service, "www.example.org",
+      "sub.include-subdomains-strong-key-preloaded.test"));
+}
+
+TEST(CanPoolTest, CanPoolWithWeakKeyForLocalRootWhenStrongKeyRequired) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      features::kEnforceStrongKeysPreloadList);
+  ScopedPreloadedStrongKeysSource scoped_source;
+  TransportSecurityState tss;
+  TestSSLConfigService ssl_config_service;
+
+  SSLInfo ssl_info;
+  ssl_info.is_issued_by_known_root = false;
+  ssl_info.cert = CreateWeakKeyCertChainForTesting(
+      {"www.example.org", "strong-key-preloaded.test"});
+
+  EXPECT_TRUE(SpdySession::CanPool(&tss, ssl_info, ssl_config_service,
+                                   "www.example.org",
+                                   "strong-key-preloaded.test"));
+}
+
+TEST(CanPoolTest, CanPoolWithStrongKeyWhenStrongKeyRequired) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      features::kEnforceStrongKeysPreloadList);
+  ScopedPreloadedStrongKeysSource scoped_source;
+  TransportSecurityState tss;
+  TestSSLConfigService ssl_config_service;
+
+  SSLInfo ssl_info;
+  ssl_info.is_issued_by_known_root = true;
+  ssl_info.cert = CreateStrongKeyCertChainForTesting(
+      {"www.example.org", "strong-key-preloaded.test"});
+
+  EXPECT_TRUE(SpdySession::CanPool(&tss, ssl_info, ssl_config_service,
+                                   "www.example.org",
+                                   "strong-key-preloaded.test"));
+}
+
+TEST(CanPoolTest, CanPoolWithWeakKeyWhenStrongKeyFeatureDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      features::kEnforceStrongKeysPreloadList);
+  ScopedPreloadedStrongKeysSource scoped_source;
+  TransportSecurityState tss;
+  TestSSLConfigService ssl_config_service;
+
+  SSLInfo ssl_info;
+  ssl_info.is_issued_by_known_root = true;
+  ssl_info.cert = CreateWeakKeyCertChainForTesting(
+      {"www.example.org", "strong-key-preloaded.test"});
+
+  EXPECT_TRUE(SpdySession::CanPool(&tss, ssl_info, ssl_config_service,
+                                   "www.example.org",
+                                   "strong-key-preloaded.test"));
+}
+#endif  // BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED) || BUILDFLAG(IS_FUCHSIA)
 
 TEST(CanPoolTest, CanNotPoolWithBadCTWhenCTRequired) {
   using testing::Return;

@@ -66,6 +66,10 @@
 #include "net/cert/key_pinning_state_chrome_test_util.h"
 #endif
 
+#if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED) || BUILDFLAG(IS_FUCHSIA)
+#include "net/cert/strong_key_requirements_test_util.h"
+#endif
+
 namespace net {
 
 namespace {
@@ -417,6 +421,36 @@ TEST_F(TransportSecurityStateTest, FatalSSLErrors) {
   EXPECT_TRUE(state.ShouldSSLErrorsBeFatal("example2.test"));
 #endif
 }
+
+#if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED) || BUILDFLAG(IS_FUCHSIA)
+TEST_F(TransportSecurityStateTest, FatalSSLErrorsForStrongKeyHost) {
+  ScopedPreloadedStrongKeysSource scoped_source;
+  TransportSecurityState state;
+
+  // With enforcement disabled, SSL errors are not fatal for a host that is only
+  // on the preloaded strong key list.
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndDisableFeature(
+        features::kEnforceStrongKeysPreloadList);
+    EXPECT_FALSE(state.ShouldSSLErrorsBeFatal("strong-key-preloaded.test"));
+    EXPECT_FALSE(state.ShouldSSLErrorsBeFatal(
+        "sub.include-subdomains-strong-key-preloaded.test"));
+  }
+
+  // With enforcement enabled, SSL errors are fatal for listed hosts.
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeature(
+        features::kEnforceStrongKeysPreloadList);
+    EXPECT_TRUE(state.ShouldSSLErrorsBeFatal("strong-key-preloaded.test"));
+    EXPECT_FALSE(state.ShouldSSLErrorsBeFatal("sub.strong-key-preloaded.test"));
+    EXPECT_TRUE(state.ShouldSSLErrorsBeFatal(
+        "sub.include-subdomains-strong-key-preloaded.test"));
+    EXPECT_FALSE(state.ShouldSSLErrorsBeFatal("unlisted.test"));
+  }
+}
+#endif  // BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED) || BUILDFLAG(IS_FUCHSIA)
 
 // Tests that HSTS state expires. Also tests that expired entries are pruned.
 //

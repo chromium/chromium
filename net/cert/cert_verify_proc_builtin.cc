@@ -43,6 +43,7 @@
 #include "net/cert/qwac.h"
 #include "net/cert/require_ct_delegate.h"
 #include "net/cert/signed_certificate_timestamp_and_status.h"
+#include "net/cert/strong_key_requirements.h"
 #include "net/cert/test_root_certs.h"
 #include "net/cert/time_conversions.h"
 #include "net/cert/two_qwac.h"
@@ -108,6 +109,9 @@ DEFINE_CERT_ERROR_ID(kCertValidityTooLong, "Cert validity too long");
 DEFINE_CERT_ERROR_ID(
     kNonLeafEcdsaP256PublicKey,
     "ECDSA P-256 public key is not allowed in non-leaf certificate");
+DEFINE_CERT_ERROR_ID(
+    kWeakPublicKeyForHost,
+    "Public key does not meet strong key requirement for host");
 
 base::DictValue NetLogCertParams(const CRYPTO_BUFFER* cert_handle,
                                  const bssl::CertErrors& errors) {
@@ -542,6 +546,9 @@ class PathBuilderDelegateImpl : public bssl::SimplePathBuilderDelegate {
         deadline_(deadline),
         current_time_(current_time),
         checked_revocation_for_some_path_(checked_revocation_for_some_path),
+        require_strong_keys_(base::FeatureList::IsEnabled(
+                                 features::kEnforceStrongKeysPreloadList) &&
+                             RequiresStrongKey(hostname, current_time)),
         net_log_(net_log) {}
 
   // This is called for each built chain, including ones which failed. It is
@@ -656,6 +663,19 @@ class PathBuilderDelegateImpl : public bssl::SimplePathBuilderDelegate {
                 NID_X9_62_prime256v1) {
           bssl::CertErrors* cert_errors = path->errors.GetErrorsForCert(i);
           cert_errors->AddWarning(kNonLeafEcdsaP256PublicKey);
+          cert_errors->AddError(bssl::cert_errors::kUnacceptablePublicKey);
+        }
+      }
+    }
+
+    if (require_strong_keys_ && delegate_data->is_issued_by_known_root) {
+      for (size_t i = 0; i < path->certs.size(); ++i) {
+        bssl::UniquePtr<EVP_PKEY> public_key;
+        if (!bssl::ParsePublicKey(path->certs[i]->tbs().spki_tlv,
+                                  &public_key) ||
+            !IsStrongPublicKey(public_key.get())) {
+          bssl::CertErrors* cert_errors = path->errors.GetErrorsForCert(i);
+          cert_errors->AddWarning(kWeakPublicKeyForHost);
           cert_errors->AddError(bssl::cert_errors::kUnacceptablePublicKey);
         }
       }
@@ -1178,6 +1198,7 @@ class PathBuilderDelegateImpl : public bssl::SimplePathBuilderDelegate {
   base::TimeTicks deadline_;
   base::Time current_time_;
   raw_ptr<bool> checked_revocation_for_some_path_;
+  const bool require_strong_keys_;
   raw_ref<const NetLogWithSource> net_log_;
 };
 

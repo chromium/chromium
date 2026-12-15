@@ -173,6 +173,9 @@ void SSLErrorUI::PopulateNonOverridableStrings(
     case ssl_errors::ErrorInfo::CERT_INVALID:
       help_string = IDS_SSL_NONOVERRIDABLE_INVALID;
       break;
+    case ssl_errors::ErrorInfo::CERT_WEAK_KEY:
+      help_string = IDS_SSL_NONOVERRIDABLE_WEAK_KEY;
+      break;
     default:
       if (requested_strict_enforcement_) {
         help_string = IDS_SSL_NONOVERRIDABLE_HSTS;

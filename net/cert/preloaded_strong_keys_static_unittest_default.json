@@ -8,6 +8,8 @@
   "entries": [
     { "name": "strong-key-preloaded.test" },
     { "name": "include-subdomains-strong-key-preloaded.test", "include_subdomains": true },
+    { "name": "strong-key-preloaded.example.com" },
+    { "name": "include-subdomains-strong-key-preloaded.example.com", "include_subdomains": true },
     { "name": "strong-key-example" }
   ]
 }

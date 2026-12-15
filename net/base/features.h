@@ -380,6 +380,10 @@ NET_EXPORT BASE_DECLARE_FEATURE(kCookieSameSiteConsidersRedirectChain);
 // Controls whether static key pinning is enforced.
 NET_EXPORT BASE_DECLARE_FEATURE(kStaticKeyPinningEnforcement);
 
+// Controls whether preloaded strong public key requirements are enforced in
+// certificate verification, connection pooling, and fatal SSL error checks.
+NET_EXPORT BASE_DECLARE_FEATURE(kEnforceStrongKeysPreloadList);
+
 // When enabled, cookies with a non-ASCII domain attribute will be rejected.
 NET_EXPORT BASE_DECLARE_FEATURE(kCookieDomainRejectNonASCII);
 

@@ -260,6 +260,11 @@ void AwFieldTrials::RegisterFeatureOverrides(base::FeatureList* feature_list) {
   aw_feature_overrides.DisableFeature(
       net::features::kStaticKeyPinningEnforcement);
 
+  // DISABLED_OTHER: Like static key pinning enforcement, this is disabled
+  // because webview follows android's certificate requirements, not chrome's.
+  aw_feature_overrides.DisableFeature(
+      net::features::kEnforceStrongKeysPreloadList);
+
   // DISABLED_TEMPORARY: FedCM is not yet supported on WebView.
   aw_feature_overrides.DisableFeature(::features::kFedCm);
 
