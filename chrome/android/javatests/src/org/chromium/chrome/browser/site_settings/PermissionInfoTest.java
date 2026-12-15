@@ -28,7 +28,6 @@ import org.chromium.chrome.browser.browsing_data.BrowsingDataType;
 import org.chromium.chrome.browser.browsing_data.TimePeriod;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -51,6 +50,7 @@ import java.util.concurrent.TimeoutException;
 @Batch(Batch.PER_CLASS)
 public class PermissionInfoTest {
     private static final String DSE_ORIGIN = "https://www.google.com";
+    private static Profile sRegularProfile;
 
     @Rule
     public AutoResetCtaTransitTestRule mActivityTestRule =
@@ -59,12 +59,15 @@ public class PermissionInfoTest {
     @Before
     public void setUp() throws TimeoutException {
         mActivityTestRule.startOnBlankPage();
+        sRegularProfile = mActivityTestRule.getProfile(/* incognito= */ false);
         clearPermissions();
     }
 
     @AfterClass
     public static void tearDown() throws TimeoutException {
-        clearPermissions();
+        if (sRegularProfile != null) {
+            clearPermissions();
+        }
     }
 
     private static void clearPermissions() throws TimeoutException {
@@ -82,8 +85,7 @@ public class PermissionInfoTest {
     }
 
     private static Profile getRegularProfile() {
-        return ThreadUtils.runOnUiThreadBlocking(
-                (Callable<Profile>) () -> ProfileManager.getLastUsedRegularProfile());
+        return sRegularProfile;
     }
 
     private static Profile getNonPrimaryOtrProfile() {
@@ -91,18 +93,15 @@ public class PermissionInfoTest {
                 (Callable<Profile>)
                         () -> {
                             OtrProfileId otrProfileId = OtrProfileId.createUniqueIncognitoCctId();
-                            return ProfileManager.getLastUsedRegularProfile()
-                                    .getOffTheRecordProfile(
-                                            otrProfileId, /* createIfNeeded= */ true);
+                            return sRegularProfile.getOffTheRecordProfile(
+                                    otrProfileId, /* createIfNeeded= */ true);
                         });
     }
 
     private static Profile getPrimaryOtrProfile() {
         return ThreadUtils.runOnUiThreadBlocking(
                 (Callable<Profile>)
-                        () ->
-                                ProfileManager.getLastUsedRegularProfile()
-                                        .getPrimaryOtrProfile(/* createIfNeeded= */ true));
+                        () -> sRegularProfile.getPrimaryOtrProfile(/* createIfNeeded= */ true));
     }
 
     private void setSettingAndExpectValue(
@@ -138,8 +137,7 @@ public class PermissionInfoTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     WebsitePreferenceBridgeJni.get()
-                            .resetNotificationsSettingsForTest(
-                                    ProfileManager.getLastUsedRegularProfile());
+                            .resetNotificationsSettingsForTest(sRegularProfile);
                 });
     }
 

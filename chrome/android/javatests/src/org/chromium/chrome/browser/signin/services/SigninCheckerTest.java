@@ -40,7 +40,6 @@ import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
@@ -203,6 +202,7 @@ public class SigninCheckerTest {
     @EnableFeatures({ChromeFeatureList.VERIFY_STARTUP_SIGNIN_STATE})
     public void startupSigninStateCheckDoesNotLeakActivityWhenPending() {
         startMainActivityAndResetCounter();
+        Profile profile = mActivityTestRule.getProfile(/* incognito= */ false);
         mActivityTestRule.closeAllWindowsAndDeleteInstanceAndTabState();
         TrafficControl.hopOffPublicTransit();
         AccountInfo pendingManagedAccount =
@@ -213,13 +213,13 @@ public class SigninCheckerTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         IdentityServicesProvider.get()
-                                .getSigninManager(ProfileManager.getLastUsedRegularProfile())
+                                .getSigninManager(profile)
                                 .setUserAcceptedAccountManagement(true));
         mSigninTestRule.addAccountThenSignin(pendingManagedAccount);
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         IdentityServicesProvider.get()
-                                .getSigninManager(ProfileManager.getLastUsedRegularProfile())
+                                .getSigninManager(profile)
                                 .setUserAcceptedAccountManagement(false));
         mActivityTestRule.startOnBlankPage();
     }

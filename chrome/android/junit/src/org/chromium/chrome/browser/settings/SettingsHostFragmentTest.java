@@ -91,6 +91,7 @@ public class SettingsHostFragmentTest {
             new ActivityScenarioRule<>(TestChromeBaseAppCompatActivity.class);
 
     private TestChromeBaseAppCompatActivity mActivity;
+    private Profile mProfile;
     private SettingsHostFragment mSettingsHostFragment;
 
     /** Subclass SettingsHostFragment to mock initial fragment instantiation. */
@@ -118,7 +119,8 @@ public class SettingsHostFragmentTest {
                             ApplicationStatus.onStateChangeForTesting(
                                     activity, ActivityState.RESUMED);
                         });
-        ProfileManager.setLastUsedProfileForTesting(mock(Profile.class));
+        mProfile = mock(Profile.class);
+        ProfileManager.setLastUsedProfileForTesting(mProfile);
         IdentityServicesProvider.setSigninManagerForTesting(mock(SigninManager.class));
         TemplateUrlServiceFactory.setInstanceForTesting(mock(TemplateUrlService.class));
         SyncServiceFactory.setInstanceForTesting(mock(SyncService.class));
@@ -1007,7 +1009,8 @@ public class SettingsHostFragmentTest {
         mSettingsHostFragment.getChildFragmentManager().executePendingTransactions();
         assertEquals(0, mainSettings.getSetDependenciesCount());
 
-        ProfileManager.setLastUsedProfileForTesting(mock(Profile.class));
+        mProfile = mock(Profile.class);
+        ProfileManager.setLastUsedProfileForTesting(mProfile);
         FragmentDependencyProvider provider =
                 spy(
                         createDependencyProvider(
@@ -1113,7 +1116,7 @@ public class SettingsHostFragmentTest {
         return new FragmentDependencyProvider(
                 mActivity,
                 /* shownInTab= */ true,
-                ProfileManager.getLastUsedRegularProfile(),
+                mProfile,
                 windowAndroidSupplier,
                 mActivity.getActivityResultTracker(),
                 snackbarManagerSupplier,

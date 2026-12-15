@@ -79,7 +79,6 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.segmentation_platform.SegmentationPlatformServiceFactory;
 import org.chromium.chrome.browser.share.send_tab_to_self.EntryPointDisplayReason;
 import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridge;
@@ -144,6 +143,7 @@ public class TabbedRootUiCoordinatorTest {
     @Rule public MockitoRule mockito = MockitoJUnit.rule();
 
     private WebPageStation mPage;
+    private Profile mProfile;
     private TabbedRootUiCoordinator mTabbedRootUiCoordinator;
     private @Nullable Callback<ClassificationResult> mSegmentationCallback;
 
@@ -176,15 +176,13 @@ public class TabbedRootUiCoordinatorTest {
         GlicNavigationUtils.setLauncher(null);
     }
 
-    private static void registerBookmarkBarPrefsResetter() {
+    private void registerBookmarkBarPrefsResetter() {
         ResettersForTesting.register(
                 () -> {
                     ThreadUtils.runOnUiThreadBlocking(
                             () -> {
-                                if (ProfileManager.isInitialized()) {
-                                    PrefService prefService =
-                                            UserPrefs.get(
-                                                    ProfileManager.getLastUsedRegularProfile());
+                                if (mProfile != null) {
+                                    PrefService prefService = UserPrefs.get(mProfile);
                                     prefService.clearPref(Pref.SHOW_BOOKMARK_BAR);
                                     prefService.clearPref(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
                                     prefService.clearPref(
@@ -218,6 +216,7 @@ public class TabbedRootUiCoordinatorTest {
         registerBookmarkBarPrefsResetter();
         BookmarkBarUtils.setBookmarkBarVisibleForTesting(true);
         mPage = mActivityTestRule.startOnBlankPage();
+        mProfile = mActivityTestRule.getProfile(/* incognito= */ false);
         mTabbedRootUiCoordinator =
                 (TabbedRootUiCoordinator) mPage.getActivity().getRootUiCoordinatorForTesting();
 
@@ -369,9 +368,8 @@ public class TabbedRootUiCoordinatorTest {
                     AppRatingManagerFactory.setInstanceForTesting(null);
                     ThreadUtils.runOnUiThreadBlocking(
                             () -> {
-                                if (ProfileManager.isInitialized()) {
-                                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
-                                            .clearPref(Pref.APP_RATING_PROMPT_SHOWN);
+                                if (mProfile != null) {
+                                    UserPrefs.get(mProfile).clearPref(Pref.APP_RATING_PROMPT_SHOWN);
                                 }
                             });
                 });
@@ -408,6 +406,7 @@ public class TabbedRootUiCoordinatorTest {
         HistogramWatcher noRecordWatcher =
                 HistogramWatcher.newBuilder().expectNoRecords(OPTIONAL_PROMO_HISTOGRAM).build();
         mActivityTestRule.startFromLauncherAtNtp();
+        mProfile = mActivityTestRule.getProfile(/* incognito= */ false);
         CriteriaHelper.pollUiThread(
                 () -> mSegmentationCallback != null, "App Rating never asked for segmentation.");
 
@@ -912,6 +911,7 @@ public class TabbedRootUiCoordinatorTest {
     public void testBookmarkBarMenuAction_StateChanges() {
         registerBookmarkBarPrefsResetter();
         mPage = mActivityTestRule.startOnBlankPage();
+        mProfile = mActivityTestRule.getProfile(/* incognito= */ false);
         mTabbedRootUiCoordinator =
                 (TabbedRootUiCoordinator) mPage.getActivity().getRootUiCoordinatorForTesting();
 
@@ -1089,6 +1089,7 @@ public class TabbedRootUiCoordinatorTest {
     public void testBookmarkBarToggleKeyboardShortcut_V1() {
         registerBookmarkBarPrefsResetter();
         mPage = mActivityTestRule.startOnBlankPage();
+        mProfile = mActivityTestRule.getProfile(/* incognito= */ false);
         mTabbedRootUiCoordinator =
                 (TabbedRootUiCoordinator) mPage.getActivity().getRootUiCoordinatorForTesting();
 
@@ -1130,6 +1131,7 @@ public class TabbedRootUiCoordinatorTest {
     public void testBookmarkBarToggleKeyboardShortcut_V2() {
         registerBookmarkBarPrefsResetter();
         mPage = mActivityTestRule.startOnBlankPage();
+        mProfile = mActivityTestRule.getProfile(/* incognito= */ false);
         mTabbedRootUiCoordinator =
                 (TabbedRootUiCoordinator) mPage.getActivity().getRootUiCoordinatorForTesting();
 
@@ -1200,6 +1202,7 @@ public class TabbedRootUiCoordinatorTest {
     public void testBookmarkBarVisibility_OnlyShowOnNtp() {
         registerBookmarkBarPrefsResetter();
         mPage = mActivityTestRule.startOnBlankPage();
+        mProfile = mActivityTestRule.getProfile(/* incognito= */ false);
         mTabbedRootUiCoordinator =
                 (TabbedRootUiCoordinator) mPage.getActivity().getRootUiCoordinatorForTesting();
 
