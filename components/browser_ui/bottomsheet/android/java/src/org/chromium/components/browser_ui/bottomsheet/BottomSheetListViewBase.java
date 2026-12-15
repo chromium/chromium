@@ -7,6 +7,8 @@ package org.chromium.components.browser_ui.bottomsheet;
 import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.build.NullUtil.assumeNonNull;
 
+import android.content.Context;
+import android.graphics.drawable.Drawable;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.View.MeasureSpec;
@@ -15,6 +17,7 @@ import android.view.ViewGroup.MarginLayoutParams;
 
 import androidx.annotation.Px;
 import androidx.annotation.VisibleForTesting;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -143,11 +146,16 @@ public abstract class BottomSheetListViewBase implements BottomSheetContent {
             };
 
     /**
-     * Used to access the handlebar to measure it.
+     * Used to access a custom handlebar view inside the content layout to measure it. Subclasses
+     * that use the bottom sheet framework's built-in handlebar (via {@link #showHandlebar()})
+     * should not override this method.
      *
-     * @return the {@link View} representing the drag handlebar.
+     * @return the {@link View} representing the custom drag handlebar, or {@code null} if there is
+     *     no custom handlebar (e.g. when using the built-in handlebar).
      */
-    protected abstract View getHandlebar();
+    protected @Nullable View getHandlebar() {
+        return null;
+    }
 
     /**
      * Used to access the header view to measure it.
@@ -397,7 +405,7 @@ public abstract class BottomSheetListViewBase implements BottomSheetContent {
                 return getAvailableSheetHeight();
             }
         }
-        @Px int requiredMaxHeight = getHeightWhenFullyExtendedPx();
+        @Px int requiredMaxHeight = calculateSheetHeightPx(/* showOnlyInitialItems= */ false);
         if (UiAndroidFeatureList.sBottomSheetRemeasureFix.isEnabled()
                 || requiredMaxHeight <= getAvailableSheetHeight()) {
             mCachedMaximumSheetHeightPx = requiredMaxHeight;
@@ -405,7 +413,7 @@ public abstract class BottomSheetListViewBase implements BottomSheetContent {
         }
         remeasure();
         ViewUtils.requestLayout(mContentView, "BottomSheetListViewBase.getMaximumSheetHeightPx");
-        mCachedMaximumSheetHeightPx = getHeightWhenFullyExtendedPx();
+        mCachedMaximumSheetHeightPx = calculateSheetHeightPx(/* showOnlyInitialItems= */ false);
         return mCachedMaximumSheetHeightPx;
     }
 
@@ -430,21 +438,44 @@ public abstract class BottomSheetListViewBase implements BottomSheetContent {
                 return getAvailableSheetHeight();
             }
         }
-        int height =
-                getHeightWithMarginsPx(getHandlebar(), false)
-                        + getHeightWithMarginsPx(getHeaderView(), false)
-                        + getSheetItemListHeightWithMarginsPx(true);
+        int height = calculateSheetHeightPx(/* showOnlyInitialItems= */ true);
         mCachedDesiredSheetHeightPx = height;
         return height;
     }
 
-    private @Px int getHeightWhenFullyExtendedPx() {
+    private @Px int calculateSheetHeightPx(boolean showOnlyInitialItems) {
         assert mContentView.getMeasuredHeight() > 0 : "ContentView hasn't been measured.";
-        int height =
-                getHeightWithMarginsPx(getHandlebar(), false)
-                        + getHeightWithMarginsPx(getHeaderView(), false)
-                        + getSheetItemListHeightWithMarginsPx(false);
-        return height;
+        return getHandlebarHeightPx()
+                + getHeightWithMarginsPx(getHeaderView())
+                + getMarginsPx(
+                        assumeNonNull(mSheetItemListView),
+                        /* excludeBottomMargin= */ showOnlyInitialItems)
+                + getSheetItemListHeightWithMarginsPx(showOnlyInitialItems);
+    }
+
+    // TODO(crbug.com/582307863): Query the built-in handlebar height from BottomSheetController
+    // once exposed instead of mirroring bottom_sheet.xml / bottom_sheet_desktop.xml.
+    private @Px int getHandlebarHeightPx() {
+        if (!showHandlebar()) {
+            return getHeightWithMarginsPx(getHandlebar());
+        }
+        assert getHandlebar() == null;
+        Context context = mContentView.getContext();
+        Drawable drawable = AppCompatResources.getDrawable(context, R.drawable.drag_handlebar);
+        @Px int drawableHeight = drawable != null ? drawable.getIntrinsicHeight() : 0;
+        if (mBottomSheetController.isLargeFormFactorUiEnabled(this)) {
+            @Px
+            int largeFormFactorPaddingPx =
+                    context.getResources()
+                            .getDimensionPixelSize(
+                                    R.dimen.bottom_sheet_handlebar_padding_vertical_desktop);
+            return 2 * largeFormFactorPaddingPx + drawableHeight;
+        }
+        @Px
+        int standardPaddingTopPx =
+                context.getResources()
+                        .getDimensionPixelSize(R.dimen.bottom_sheet_handlebar_padding_top);
+        return standardPaddingTopPx + drawableHeight;
     }
 
     private @Px int getSheetItemListHeightWithMarginsPx(boolean showOnlyInitialItems) {

@@ -12,6 +12,7 @@ import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import static org.chromium.base.test.util.CriteriaHelper.pollUiThread;
@@ -37,6 +38,8 @@ import static java.util.Arrays.asList;
 import android.text.method.PasswordTransformationMethod;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewGroup.MarginLayoutParams;
 import android.widget.TextView;
 
 import androidx.recyclerview.widget.RecyclerView;
@@ -196,6 +199,45 @@ public class TouchToFillPasswordManagerViewTest {
     public void testInitializesHomeScreen() {
         assertNotNull(mTouchToFillView.getSheetItemListView());
         assertNotNull(mTouchToFillView.getSheetItemListView().getAdapter());
+    }
+
+    @Test
+    @MediumTest
+    public void testUsesBuiltInHandlebar() {
+        assertTrue(mTouchToFillView.showHandlebar());
+
+        ViewGroup contentView = (ViewGroup) mTouchToFillView.getContentView();
+        assertEquals(1, contentView.getChildCount());
+        RecyclerView sheetItemList = mTouchToFillView.getSheetItemListView();
+        assertEquals(sheetItemList, contentView.getChildAt(0));
+        MarginLayoutParams listParams = (MarginLayoutParams) sheetItemList.getLayoutParams();
+        assertEquals(
+                getActivity()
+                        .getResources()
+                        .getDimensionPixelSize(R.dimen.ttf_drag_handlebar_margin),
+                listParams.topMargin);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mModel.get(SHEET_ITEMS)
+                            .addAll(
+                                    asList(
+                                            buildCredentialItem(ANA, mItemCollectionInfo),
+                                            buildConfirmationButton(ANA, true),
+                                            buildFooterItem(false)));
+                    mModel.set(VISIBLE, true);
+                });
+        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+
+        View handlebar = getActivity().findViewById(R.id.handlebar);
+        assertNotNull(handlebar);
+        assertEquals(View.VISIBLE, handlebar.getVisibility());
+        int handlebarHeight = handlebar.getMeasuredHeight();
+        assertTrue(handlebarHeight > 0);
+        View contentContainer = getActivity().findViewById(R.id.bottom_sheet_content);
+        MarginLayoutParams containerParams =
+                (MarginLayoutParams) contentContainer.getLayoutParams();
+        assertEquals(handlebarHeight, containerParams.topMargin);
     }
 
     @Test

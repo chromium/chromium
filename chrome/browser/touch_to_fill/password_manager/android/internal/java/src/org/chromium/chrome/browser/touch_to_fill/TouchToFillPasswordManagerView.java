@@ -103,8 +103,8 @@ class TouchToFillPasswordManagerView extends BottomSheetListViewBase {
     }
 
     @Override
-    protected View getHandlebar() {
-        return getContentView().findViewById(R.id.drag_handlebar);
+    public boolean showHandlebar() {
+        return true;
     }
 
     @Override

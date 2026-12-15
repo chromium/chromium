@@ -21,6 +21,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -376,7 +377,8 @@ public class BottomSheetListViewBaseUnitTest {
     }
 
     private static class RealMeasuringBottomSheetListView extends BottomSheetListViewBase {
-        private View mHandlebar;
+        private @Nullable View mHandlebar;
+        private boolean mShowHandlebar;
         private @Nullable View mHeaderView;
         private @Px int mConclusiveMarginHeightPx;
         private Set<Integer> mListedItemTypes = Set.of(0);
@@ -388,8 +390,12 @@ public class BottomSheetListViewBaseUnitTest {
             mHandlebar = contentView;
         }
 
-        void setHandlebarForTesting(View handlebar) {
+        void setHandlebarForTesting(@Nullable View handlebar) {
             mHandlebar = handlebar;
+        }
+
+        void setShowHandlebarForTesting(boolean showHandlebar) {
+            mShowHandlebar = showHandlebar;
         }
 
         void setHeaderViewForTesting(@Nullable View headerView) {
@@ -409,8 +415,13 @@ public class BottomSheetListViewBaseUnitTest {
         }
 
         @Override
-        protected View getHandlebar() {
-            return mHandlebar;
+        public boolean showHandlebar() {
+            return mShowHandlebar;
+        }
+
+        @Override
+        protected @Nullable View getHandlebar() {
+            return mHandlebar != null ? mHandlebar : super.getHandlebar();
         }
 
         @Override
@@ -1907,5 +1918,70 @@ public class BottomSheetListViewBaseUnitTest {
         assertTrue(
                 "Height ratio should reflect non-list elements instead of full available height",
                 fullRatio < 1.0f);
+    }
+
+    private @Px int measureBuiltInHandlebarHeight(Activity activity, boolean isLargeFormFactor) {
+        int layoutId = isLargeFormFactor ? R.layout.bottom_sheet_desktop : R.layout.bottom_sheet;
+        LayoutInflater inflater = LayoutInflater.from(activity);
+        BottomSheetView sheetView = (BottomSheetView) inflater.inflate(layoutId, /* root= */ null);
+        @Px int handlebarHeight = sheetView.getHandlebarMeasuredHeight(1000, 1000);
+        assertTrue(handlebarHeight > 0);
+        return handlebarHeight;
+    }
+
+    private void assertBuiltInHandlebarHeightAndListMargins(boolean isLargeFormFactor) {
+        Activity activity = Robolectric.setupActivity(Activity.class);
+        activity.setTheme(R.style.Theme_BrowserUI_DayNight);
+        @Px int handlebarHeight = measureBuiltInHandlebarHeight(activity, isLargeFormFactor);
+        final int listedType = 0;
+        final int footerType = 1;
+        final int itemHeight = 100;
+        final int footerHeight = 80;
+        final int conclusiveMargin = 22;
+        final int listTopMargin = 12;
+        final int listBottomMargin = 18;
+
+        View contentView = createMeasurableContentView(activity);
+        RealMeasuringBottomSheetListView listView =
+                new RealMeasuringBottomSheetListView(mMockBottomSheetController, contentView);
+        listView.setHandlebarForTesting(null);
+        listView.setShowHandlebarForTesting(true);
+        listView.setConclusiveMarginHeightPxForTesting(conclusiveMargin);
+        listView.setListedItemTypesForTesting(Set.of(listedType));
+        listView.setFooterItemTypesForTesting(Set.of(footerType));
+        when(mMockBottomSheetController.isLargeFormFactorUiEnabled(listView))
+                .thenReturn(isLargeFormFactor);
+
+        List<View> childViews =
+                List.of(
+                        createMeasurableChildView(activity, itemHeight, 0, 0),
+                        createMeasurableChildView(activity, footerHeight, 0, 0));
+        RecyclerView recyclerView = createMeasurableSheetRecyclerView(activity, childViews);
+        ViewGroup.MarginLayoutParams listParams =
+                new ViewGroup.MarginLayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        listParams.topMargin = listTopMargin;
+        listParams.bottomMargin = listBottomMargin;
+        recyclerView.setLayoutParams(listParams);
+        listView.setSheetItemListView(recyclerView);
+        listView.setSheetItemListAdapter(createSheetAdapter(List.of(listedType, footerType)));
+
+        assertNull(listView.getHandlebar());
+        assertEquals(
+                handlebarHeight + listTopMargin + itemHeight + conclusiveMargin,
+                listView.getDesiredSheetHeightPx());
+        assertEquals(
+                handlebarHeight + listTopMargin + listBottomMargin + itemHeight + footerHeight,
+                listView.getMaximumSheetHeightPx());
+    }
+
+    @Test
+    public void testBuiltInHandlebarHeightAndListMargins_StandardMode() {
+        assertBuiltInHandlebarHeightAndListMargins(/* isLargeFormFactor= */ false);
+    }
+
+    @Test
+    public void testBuiltInHandlebarHeightAndListMargins_LargeFormFactor() {
+        assertBuiltInHandlebarHeightAndListMargins(/* isLargeFormFactor= */ true);
     }
 }
