@@ -24,9 +24,9 @@
 // Label at the leading edge of the cell.
 @property(nonatomic, strong) UILabel* textLabel;
 
-// Displays error icon when the typed text view is not valid, it is nil
+// Displays an error icon when the typed text view is not valid, and is hidden
 // otherwise. Placed at the trailing edge of the cell, next to the label.
-@property(nonatomic, strong) UIImageView* iconView;
+@property(nonatomic, readonly, strong) UIImageView* iconView;
 
 // Text field below the label.
 @property(nonatomic, strong) UITextView* textView;

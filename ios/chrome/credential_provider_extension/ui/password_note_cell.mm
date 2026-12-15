@@ -39,12 +39,14 @@ const CGFloat kErrorIconLength = 20;
 
     _iconView = [[UIImageView alloc] initWithImage:nil];
     _iconView.translatesAutoresizingMaskIntoConstraints = NO;
+    _iconView.hidden = YES;
     [self.contentView addSubview:_iconView];
 
     _textView = [[UITextView alloc] init];
     _textView.adjustsFontForContentSizeCategory = YES;
     _textView.translatesAutoresizingMaskIntoConstraints = NO;
     _textView.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+    _textView.textColor = [UIColor colorNamed:kTextPrimaryColor];
     _textView.backgroundColor = UIColor.clearColor;
     _textView.scrollEnabled = NO;
     _textView.textContainer.lineFragmentPadding = 0;
@@ -111,8 +113,7 @@ const CGFloat kErrorIconLength = 20;
 
   self.textLabel.text = @"";
   self.textView.text = @"";
-  self.textView.textColor = nil;
-  self.iconView = nil;
+  [self setValid:YES];
   self.delegate = nil;
 }
 
