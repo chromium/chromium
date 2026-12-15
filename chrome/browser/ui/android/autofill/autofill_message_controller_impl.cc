@@ -21,7 +21,6 @@ namespace {
 bool ShouldLogMessageMetrics(AutofillMessageModel::Type type) {
   switch (type) {
     case AutofillMessageModel::Type::kEntitySaveUpdateFlow:
-    case AutofillMessageModel::Type::kResurrectChurnedUsers:
       return true;
     case AutofillMessageModel::Type::kUnspecified:
     case AutofillMessageModel::Type::kSaveCardFailure:

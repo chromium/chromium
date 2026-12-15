@@ -43,11 +43,7 @@ class AutofillMessageModel {
     kPrivateInferenceNotice = 6,
     // Used when an email has been automatically confirmed on supported sites.
     kEmailVerified = 7,
-    // Used when a user who previously disabled payment autofill
-    // (`prefs::kAutofillCreditCardEnabled` == false, i.e. a "churned" user)
-    // interacts with a credit card form. Prompts them to re-enable payment
-    // autofill ("resurrecting" them) when they accept the message.
-    kResurrectChurnedUsers = 8,
+    // Removed: kResurrectChurnedUsers = 8,
     // Used when Email Verification Protocol (EVP) verification fails.
     kEmailVerificationError = 9,
     // Used while verifying an email on subsequent Email Verification Protocol
@@ -87,9 +83,6 @@ class AutofillMessageModel {
       base::OnceClosure action_callback);
   static std::unique_ptr<AutofillMessageModel>
   CreateForEmailVerificationError();
-  static std::unique_ptr<AutofillMessageModel> CreateForResurrectChurnedUsers(
-      base::OnceClosure action_callback,
-      messages::MessageWrapper::DismissCallback dismiss_callback);
 
   // Converts a message model type to a string for debugging and metrics.
   static std::string_view TypeToString(Type message_type);

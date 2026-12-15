@@ -2194,7 +2194,7 @@ chromium-metrics-reviews@google.com.
   <int value="78" label="IntranetRedirect"/>
   <int value="79" label="PasswordSavedConfirmation"/>
   <int value="80" label="EmailVerified"/>
-  <int value="81" label="ResurrectChurnedUsers"/>
+  <int value="81" label="DEPRECATED: ResurrectChurnedUsers"/>
   <int value="82" label="EmailVerificationError"/>
   <int value="83" label="EmailVerificationLoading"/>
   <int value="84" label="InAppUpdate"/>

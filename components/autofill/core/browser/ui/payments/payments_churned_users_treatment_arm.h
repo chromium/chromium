@@ -18,10 +18,6 @@ enum class AutofillEnableResurrectingPaymentsUsersTreatmentArm {
   // the convenience and speed benefits of turning on payments autofill to the
   // user.
   kConvenience = 1,
-  // Message-banner experiment arm on Android, resulting in a lightweight
-  // top-of-screen message banner prompting the user to turn on payments
-  // autofill.
-  kMessage = 2,
 };
 
 }  // namespace autofill

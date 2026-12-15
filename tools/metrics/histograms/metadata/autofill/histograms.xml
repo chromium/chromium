@@ -271,9 +271,6 @@ chromium-metrics-reviews@google.com.
   <variant name="EntitySaveUpdateFlow"
       summary="Autofill Android Message shown to prompt a user to save an
                entity to Chrome (like password, driver's license, etc.)"/>
-  <variant name="ResurrectChurnedUsers"
-      summary="Autofill Android Message shown to prompt a churned user to
-               re-enable payment autofill"/>
 </variants>
 
 <!-- LINT.ThenChange(//chrome/browser/ui/android/autofill/autofill_message_controller_impl.cc:ShouldLogMessageMetrics) -->

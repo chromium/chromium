@@ -179,10 +179,6 @@ import org.chromium.ui.modelutil.PropertyModel;
                 return R.drawable.autofill_payments_churned_users_security_illustration;
             case AutofillEnableResurrectingPaymentsUsersTreatmentArm.CONVENIENCE:
                 return R.drawable.autofill_payments_churned_users_convenience_illustration;
-            case AutofillEnableResurrectingPaymentsUsersTreatmentArm.MESSAGE:
-            // The MESSAGE arm displays an Android Message banner via AutofillMessageController
-            // rather than this bottom sheet, so the bottom sheet should never be created for
-            // this arm.
             default:
                 assert false : "Unhandled treatment arm: " + treatmentArm;
                 return R.drawable.autofill_payments_churned_users_security_illustration;
@@ -196,10 +192,6 @@ import org.chromium.ui.modelutil.PropertyModel;
                 return R.string.autofill_churned_users_bubble_security_title;
             case AutofillEnableResurrectingPaymentsUsersTreatmentArm.CONVENIENCE:
                 return R.string.autofill_churned_users_bubble_convenience_title;
-            case AutofillEnableResurrectingPaymentsUsersTreatmentArm.MESSAGE:
-            // The MESSAGE arm displays an Android Message banner via AutofillMessageController
-            // rather than this bottom sheet, so the bottom sheet should never be created for
-            // this arm.
             default:
                 assert false : "Unhandled treatment arm: " + treatmentArm;
                 return R.string.autofill_churned_users_bubble_security_title;
@@ -213,10 +205,6 @@ import org.chromium.ui.modelutil.PropertyModel;
                 return R.string.autofill_churned_users_bubble_security_description;
             case AutofillEnableResurrectingPaymentsUsersTreatmentArm.CONVENIENCE:
                 return R.string.autofill_churned_users_bubble_convenience_description;
-            case AutofillEnableResurrectingPaymentsUsersTreatmentArm.MESSAGE:
-            // The MESSAGE arm displays an Android Message banner via AutofillMessageController
-            // rather than this bottom sheet, so the bottom sheet should never be created for
-            // this arm.
             default:
                 assert false : "Unhandled treatment arm: " + treatmentArm;
                 return R.string.autofill_churned_users_bubble_security_description;

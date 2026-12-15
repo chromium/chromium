@@ -11,8 +11,6 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/android/preferences/autofill/settings_navigation_helper.h"
-#include "chrome/browser/ui/android/autofill/autofill_message_controller_impl.h"
-#include "chrome/browser/ui/android/autofill/autofill_message_model.h"
 #include "chrome/browser/ui/android/autofill/autofill_payments_churned_users_bottom_sheet_bridge.h"
 #include "chrome/browser/ui/android/autofill/autofill_snackbar_controller_impl.h"
 #include "chrome/browser/ui/android/autofill/autofill_snackbar_type.h"
@@ -41,44 +39,22 @@ void PaymentsChurnedUsersControllerAndroid::ShowPaymentsChurnedUsersUI(
     return;
   }
 
-  const AutofillEnableResurrectingPaymentsUsersTreatmentArm treatment_arm =
-      GetTreatmentArm();
-  switch (treatment_arm) {
-    case AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity:
-    case AutofillEnableResurrectingPaymentsUsersTreatmentArm::kConvenience:
-      if (auto* bridge = GetOrCreatePaymentsChurnedUsersBottomSheetBridge()) {
-        closed_callback_ = std::move(closed_callback);
-        is_showing_opt_in_ui_ = true;
-        bridge->RequestShowContent(
-            treatment_arm,
-            base::BindOnce(
-                &PaymentsChurnedUsersControllerAndroid::OnOptInUiClosed,
-                weak_ptr_factory_.GetWeakPtr()),
-            base::BindOnce(&PaymentsChurnedUsersControllerAndroid::
-                               ShowConfirmationSnackbar,
-                           weak_ptr_factory_.GetWeakPtr()));
-        if (is_showing_opt_in_ui_) {
-          autofill_metrics::LogPaymentsChurnedUsersUiShowResult(
-              autofill_metrics::PaymentsChurnedUsersUiShowResult::kShown);
-        }
-      } else if (closed_callback) {
-        std::move(closed_callback).Run(PaymentsUiClosedReason::kUnknown);
-      }
-      break;
-    case AutofillEnableResurrectingPaymentsUsersTreatmentArm::kMessage:
-      closed_callback_ = std::move(closed_callback);
-      is_showing_opt_in_ui_ = true;
-      GetOrCreateAutofillMessageController().Show(
-          AutofillMessageModel::CreateForResurrectChurnedUsers(
-              base::BindOnce(
-                  &PaymentsChurnedUsersControllerAndroid::OnMessageAccepted,
-                  weak_ptr_factory_.GetWeakPtr()),
-              base::BindOnce(
-                  &PaymentsChurnedUsersControllerAndroid::OnMessageDismissed,
-                  weak_ptr_factory_.GetWeakPtr())));
+  if (auto* bridge = GetOrCreatePaymentsChurnedUsersBottomSheetBridge()) {
+    closed_callback_ = std::move(closed_callback);
+    is_showing_opt_in_ui_ = true;
+    bridge->RequestShowContent(
+        GetTreatmentArm(),
+        base::BindOnce(&PaymentsChurnedUsersControllerAndroid::OnOptInUiClosed,
+                       weak_ptr_factory_.GetWeakPtr()),
+        base::BindOnce(
+            &PaymentsChurnedUsersControllerAndroid::ShowConfirmationSnackbar,
+            weak_ptr_factory_.GetWeakPtr()));
+    if (is_showing_opt_in_ui_) {
       autofill_metrics::LogPaymentsChurnedUsersUiShowResult(
           autofill_metrics::PaymentsChurnedUsersUiShowResult::kShown);
-      break;
+    }
+  } else if (closed_callback) {
+    std::move(closed_callback).Run(PaymentsUiClosedReason::kUnknown);
   }
 }
 
@@ -86,12 +62,6 @@ void PaymentsChurnedUsersControllerAndroid::
     SetAutofillPaymentsChurnedUsersBottomSheetBridgeForTesting(
         std::unique_ptr<AutofillPaymentsChurnedUsersBottomSheetBridge> bridge) {
   autofill_payments_churned_users_bottom_sheet_bridge_ = std::move(bridge);
-}
-
-void PaymentsChurnedUsersControllerAndroid::
-    SetAutofillMessageControllerForTesting(
-        std::unique_ptr<AutofillMessageController> controller) {
-  autofill_message_controller_ = std::move(controller);
 }
 
 AutofillEnableResurrectingPaymentsUsersTreatmentArm
@@ -103,8 +73,6 @@ PaymentsChurnedUsersControllerAndroid::GetTreatmentArm() const {
       return AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity;
     case 2:
       return AutofillEnableResurrectingPaymentsUsersTreatmentArm::kConvenience;
-    case 3:
-      return AutofillEnableResurrectingPaymentsUsersTreatmentArm::kMessage;
     default:
       return AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity;
   }
@@ -124,16 +92,6 @@ PaymentsChurnedUsersControllerAndroid::
   return autofill_payments_churned_users_bottom_sheet_bridge_.get();
 }
 
-AutofillMessageController&
-PaymentsChurnedUsersControllerAndroid::GetOrCreateAutofillMessageController() {
-  if (!autofill_message_controller_) {
-    autofill_message_controller_ =
-        std::make_unique<AutofillMessageControllerImpl>(
-            &client_->GetWebContents());
-  }
-  return *autofill_message_controller_;
-}
-
 void PaymentsChurnedUsersControllerAndroid::OnOptInUiClosed(
     PaymentsUiClosedReason closed_reason) {
   is_showing_opt_in_ui_ = false;
@@ -144,36 +102,6 @@ void PaymentsChurnedUsersControllerAndroid::OnOptInUiClosed(
     autofill_metrics::LogPaymentsChurnedUsersUiResult(closed_reason);
   }
   std::move(closed_callback_).Run(closed_reason);
-}
-
-void PaymentsChurnedUsersControllerAndroid::OnMessageAccepted() {
-  if (!closed_callback_) {
-    return;
-  }
-  OnOptInUiClosed(PaymentsUiClosedReason::kAccepted);
-  ShowConfirmationSnackbar();
-}
-
-void PaymentsChurnedUsersControllerAndroid::OnMessageDismissed(
-    messages::DismissReason dismiss_reason) {
-  is_showing_opt_in_ui_ = false;
-  if (!closed_callback_) {
-    return;
-  }
-  switch (dismiss_reason) {
-    case messages::DismissReason::PRIMARY_ACTION:
-      // Primary action is handled in `OnMessageAccepted`.
-      closed_callback_.Reset();
-      break;
-    case messages::DismissReason::GESTURE:
-      // Since the message banner only has a primary action button, swiping the
-      // message away is treated as an explicit rejection (`kCancelled`).
-      OnOptInUiClosed(PaymentsUiClosedReason::kCancelled);
-      break;
-    default:
-      OnOptInUiClosed(PaymentsUiClosedReason::kNotInteracted);
-      break;
-  }
 }
 
 void PaymentsChurnedUsersControllerAndroid::ShowConfirmationSnackbar() {

@@ -12,12 +12,10 @@
 #include "base/memory/weak_ptr.h"
 #include "components/autofill/core/browser/ui/payments/payments_churned_users_treatment_arm.h"
 #include "components/autofill/core/browser/ui/payments/payments_ui_closed_reasons.h"
-#include "components/messages/android/message_enums.h"
 #include "components/signin/public/identity_manager/account_info.h"
 
 namespace autofill {
 
-class AutofillMessageController;
 class AutofillPaymentsChurnedUsersBottomSheetBridge;
 class ContentAutofillClient;
 
@@ -44,18 +42,13 @@ class PaymentsChurnedUsersControllerAndroid {
 
   void SetAutofillPaymentsChurnedUsersBottomSheetBridgeForTesting(
       std::unique_ptr<AutofillPaymentsChurnedUsersBottomSheetBridge> bridge);
-  void SetAutofillMessageControllerForTesting(
-      std::unique_ptr<AutofillMessageController> controller);
 
  private:
   AutofillEnableResurrectingPaymentsUsersTreatmentArm GetTreatmentArm() const;
   AutofillPaymentsChurnedUsersBottomSheetBridge*
   GetOrCreatePaymentsChurnedUsersBottomSheetBridge();
-  AutofillMessageController& GetOrCreateAutofillMessageController();
 
   void OnOptInUiClosed(PaymentsUiClosedReason closed_reason);
-  void OnMessageAccepted();
-  void OnMessageDismissed(messages::DismissReason dismiss_reason);
   void ShowConfirmationSnackbar();
 
   const raw_ref<ContentAutofillClient> client_;
@@ -63,7 +56,6 @@ class PaymentsChurnedUsersControllerAndroid {
   base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback_;
   std::unique_ptr<AutofillPaymentsChurnedUsersBottomSheetBridge>
       autofill_payments_churned_users_bottom_sheet_bridge_;
-  std::unique_ptr<AutofillMessageController> autofill_message_controller_;
 
   // Safety Invariant: base::WeakPtrFactory must remain the final member so
   // weak pointers are invalidated before bridges and controllers are destroyed
