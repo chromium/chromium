@@ -15,6 +15,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -825,6 +826,29 @@ public class BookmarkToolbarMediatorTest {
         mModel.get(BookmarkToolbarProperties.NAVIGATE_BACK_RUNNABLE).run();
         verify(mEndSearchRunnable).run();
         verify(mBookmarkDelegate, never()).openFolder(any());
+    }
+
+    @Test
+    public void testNavigateBack_deletedOrRootFolderFallsBackToDefaultFolder() {
+        BookmarkId parentId = mBookmarkModel.getMobileFolderId();
+        BookmarkId folderId = mBookmarkModel.addFolder(parentId, /* index= */ 0, "test folder");
+        mMediator.onFolderStateSet(folderId);
+
+        // Normal case: navigates to the folder's parent.
+        mModel.get(BookmarkToolbarProperties.NAVIGATE_BACK_RUNNABLE).run();
+        verify(mBookmarkDelegate).openFolder(parentId);
+        reset(mBookmarkDelegate);
+
+        // Deleted current folder: falls back to default folder instead of throwing NPE.
+        mBookmarkModel.deleteBookmark(folderId);
+        mModel.get(BookmarkToolbarProperties.NAVIGATE_BACK_RUNNABLE).run();
+        verify(mBookmarkDelegate).openFolder(mBookmarkModel.getDefaultFolderViewLocation());
+        reset(mBookmarkDelegate);
+
+        // Root folder (null parent): falls back to default folder instead of passing null.
+        mMediator.onFolderStateSet(mBookmarkModel.getRootFolderId());
+        mModel.get(BookmarkToolbarProperties.NAVIGATE_BACK_RUNNABLE).run();
+        verify(mBookmarkDelegate).openFolder(mBookmarkModel.getDefaultFolderViewLocation());
     }
 
     @Test

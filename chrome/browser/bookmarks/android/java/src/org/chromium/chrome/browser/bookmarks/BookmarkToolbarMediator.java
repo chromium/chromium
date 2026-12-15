@@ -554,7 +554,13 @@ class BookmarkToolbarMediator
             return;
         }
 
-        mBookmarkDelegate.openFolder(
-                assumeNonNull(mBookmarkModel.getBookmarkById(mCurrentFolder)).getParentId());
+        BookmarkItem currentFolder = mBookmarkModel.getBookmarkById(mCurrentFolder);
+        BookmarkId parentId =
+                currentFolder != null && currentFolder.getParentId() != null
+                        ? currentFolder.getParentId()
+                        : mBookmarkModel.getDefaultFolderViewLocation();
+        if (parentId != null) {
+            mBookmarkDelegate.openFolder(parentId);
+        }
     }
 }

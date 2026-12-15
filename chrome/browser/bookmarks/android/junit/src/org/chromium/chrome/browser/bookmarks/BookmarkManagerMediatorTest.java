@@ -3928,4 +3928,136 @@ public class BookmarkManagerMediatorTest {
                 Location.SOLO,
                 mModelList.get(0).model.get(ImprovedBookmarkRowProperties.VISUAL_LOCATION));
     }
+
+    @Test
+    public void testAncestorFolderRemoved_navigatesToParentSynchronously() {
+        finishLoading();
+        verify(mBookmarkModel).addObserver(mBookmarkModelObserverArgumentCaptor.capture());
+
+        mMediator.openFolder(mFolderId1);
+        mMediator.openFolder(mFolderId2);
+        assertEquals(mFolderId2, mMediator.getCurrentFolderId());
+
+        reset(mBookmarkUiObserver);
+        doReturn(false).when(mBookmarkModel).doesBookmarkExist(mFolderId1);
+        doReturn(false).when(mBookmarkModel).doesBookmarkExist(mFolderId2);
+        mBookmarkModelObserverArgumentCaptor
+                .getValue()
+                .bookmarkNodeRemoved(
+                        mMobileFolderItem,
+                        /* oldIndex= */ 0,
+                        mFolderItem1,
+                        /* isDoingExtensiveChanges= */ false);
+
+        // Should exit the deleted subtree synchronously before any pending refresh runs,
+        // without leaving invalid states on the stack beneath the parent folder.
+        assertEquals(mMobileFolderId, mMediator.getCurrentFolderId());
+        assertEquals(1, mMediator.getStateStackForTesting().size());
+        assertFalse(mBackPressStateSupplier.get());
+        verify(mBookmarkUiObserver).onFolderStateSet(mMobileFolderId);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_LAYOUT)
+    public void testAccountTopLevelAncestorRemoved_opensDefaultFolder() {
+        BookmarkItem rootFolderItem =
+                new BookmarkItem(
+                        mRootFolderId,
+                        "Root",
+                        /* url= */ null,
+                        /* isFolder= */ true,
+                        /* parentId= */ null,
+                        /* isEditable= */ false,
+                        /* isManaged= */ false,
+                        /* dateAdded= */ 0,
+                        /* read= */ false,
+                        /* dateLastOpened= */ 0,
+                        /* isAccountBookmark= */ false);
+        doReturn(mDesktopFolderId).when(mBookmarkModel).getDefaultFolderViewLocation();
+        finishLoading();
+        verify(mBookmarkModel).addObserver(mBookmarkModelObserverArgumentCaptor.capture());
+
+        // Open a nested folder under mMobileFolderId, then simulate mMobileFolderId being detached
+        // from root (e.g. account permanent folder on sign-out) so getTopLevelFolderIds() no
+        // longer contains it when bookmarkNodeRemoved fires.
+        mMediator.openFolder(mFolderId2);
+        reset(mBookmarkUiObserver);
+        doReturn(Collections.singletonList(mDesktopFolderId))
+                .when(mBookmarkModel)
+                .getTopLevelFolderIds();
+        doReturn(false).when(mBookmarkModel).doesBookmarkExist(mMobileFolderId);
+        doReturn(false).when(mBookmarkModel).doesBookmarkExist(mFolderId2);
+        mBookmarkModelObserverArgumentCaptor
+                .getValue()
+                .bookmarkNodeRemoved(
+                        rootFolderItem,
+                        /* oldIndex= */ 0,
+                        mMobileFolderItem,
+                        /* isDoingExtensiveChanges= */ false);
+
+        assertEquals(mDesktopFolderId, mMediator.getCurrentFolderId());
+        assertEquals(1, mMediator.getStateStackForTesting().size());
+        verify(mBookmarkUiObserver).onFolderStateSet(mDesktopFolderId);
+    }
+
+    @Test
+    @Config(qualifiers = "sw600dp")
+    public void testCurrentFolderRemovedDuringTabletSearch_navigatesToParentSynchronously() {
+        when(mBookmarkModel.searchBookmarks(eq("foo"), anyInt()))
+                .thenReturn(Collections.singletonList(mFolderId3));
+        finishLoading();
+        verify(mBookmarkModel).addObserver(mBookmarkModelObserverArgumentCaptor.capture());
+
+        // Single-entry stack (e.g. restored from lastUsedUrl without parent in mStateStack).
+        mMediator.openFolder(mFolderId2);
+        mMediator.search("foo");
+        assertEquals(BookmarkUiMode.FOLDER, mMediator.getCurrentUiMode());
+        assertEquals(mFolderId2, mMediator.getCurrentFolderId());
+
+        reset(mBookmarkUiObserver);
+        doReturn(false).when(mBookmarkModel).doesBookmarkExist(mFolderId2);
+        mBookmarkModelObserverArgumentCaptor
+                .getValue()
+                .bookmarkNodeRemoved(
+                        mFolderItem1,
+                        /* oldIndex= */ 0,
+                        mFolderItem2,
+                        /* isDoingExtensiveChanges= */ false);
+
+        // Should synchronously navigate to parent.getId() before any pending refresh runs.
+        assertEquals(mFolderId1, mMediator.getCurrentFolderId());
+        assertEquals(1, mMediator.getStateStackForTesting().size());
+        verify(mBookmarkUiObserver).onFolderStateSet(mFolderId1);
+    }
+
+    @Test
+    @Config(qualifiers = "sw600dp")
+    public void testModelChangedDuringTabletSearch_popsInvalidFolderStates() {
+        when(mBookmarkModel.searchBookmarks(eq("foo"), anyInt()))
+                .thenReturn(Collections.singletonList(mFolderId3));
+        finishLoading();
+        verify(mBookmarkModel).addObserver(mBookmarkModelObserverArgumentCaptor.capture());
+
+        // Parent present in stack: refresh() pops the deleted folder and notifies observers.
+        mMediator.openFolder(mFolderId1);
+        mMediator.openFolder(mFolderId2);
+        mMediator.search("foo");
+        reset(mBookmarkUiObserver);
+        doReturn(false).when(mBookmarkModel).doesBookmarkExist(mFolderId2);
+        mBookmarkModelObserverArgumentCaptor.getValue().bookmarkModelChanged();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertEquals(mFolderId1, mMediator.getCurrentFolderId());
+        verify(mBookmarkUiObserver).onFolderStateSet(mFolderId1);
+
+        // Single-entry stack: refresh() falls back to getDefaultFolderViewLocation().
+        mMediator.search("foo");
+        reset(mBookmarkUiObserver);
+        doReturn(false).when(mBookmarkModel).doesBookmarkExist(mFolderId1);
+        mBookmarkModelObserverArgumentCaptor.getValue().bookmarkModelChanged();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertEquals(mRootFolderId, mMediator.getCurrentFolderId());
+        verify(mBookmarkUiObserver).onFolderStateSet(mRootFolderId);
+    }
 }

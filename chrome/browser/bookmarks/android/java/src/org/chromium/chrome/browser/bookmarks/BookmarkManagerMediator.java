@@ -171,50 +171,55 @@ class BookmarkManagerMediator
                         anyTrackedBookmarkRemoved = mPriceTrackedBookmarks.remove(id);
                     }
 
-                    if (isSearching()) {
+                    // If the current folder (or an ancestor) is removed in folder mode (including
+                    // during tablet inline search), synchronously exit the deleted subtree to the
+                    // parent folder or fall back to the default folder view location.
+                    BookmarkId currentFolderId = getCurrentFolderId();
+                    if (getCurrentUiMode() == BookmarkUiMode.FOLDER
+                            && (Objects.equals(id, currentFolderId)
+                                    || (currentFolderId != null
+                                            && !mBookmarkModel.doesBookmarkExist(
+                                                    currentFolderId)))) {
+                        if (Objects.equals(parent.getId(), mBookmarkModel.getRootFolderId())
+                                || mBookmarkModel.getTopLevelFolderIds().contains(id)) {
+                            BookmarkId defaultFolder =
+                                    mBookmarkModel.getDefaultFolderViewLocation();
+                            assumeNonNull(defaultFolder);
+                            openFolder(defaultFolder);
+                        } else {
+                            openFolder(parent.getId());
+                        }
+                    } else if (isSearching()) {
                         // We cannot rely on removing the specific list item that corresponds to the
                         // removed node because the node might be a parent with children also shown
                         // in the list.
                         mPendingRefresh.trigger();
                     } else if (getCurrentUiMode() == BookmarkUiMode.FOLDER) {
-                        // If the current folder is removed in folder mode, show the parent folder
-                        // or fall back to the default folder view location.
-                        if (Objects.equals(id, getCurrentFolderId())) {
-                            if (mBookmarkModel.getTopLevelFolderIds().contains(id)) {
-                                BookmarkId defaultFolder =
-                                        mBookmarkModel.getDefaultFolderViewLocation();
-                                assumeNonNull(defaultFolder);
-                                openFolder(defaultFolder);
-                            } else {
-                                openFolder(parent.getId());
-                            }
+                        int position = getPositionForBookmark(id);
+                        // If the position couldn't be found, then do a full refresh. Otherwise
+                        // be smart and remove only the index of the removed bookmark.
+                        if (position == -1) {
+                            mPendingRefresh.trigger();
                         } else {
-                            int position = getPositionForBookmark(id);
-                            // If the position couldn't be found, then do a full refresh. Otherwise
-                            // be smart and remove only the index of the removed bookmark.
-                            if (position == -1) {
-                                mPendingRefresh.trigger();
-                            } else {
-                                mModelList.removeAt(position);
-                                updateAllLocations();
+                            mModelList.removeAt(position);
+                            updateAllLocations();
 
-                                // If the deleted node was selection, unselect it.
-                                if (mSelectionDelegate.isItemSelected(id)) {
-                                    mSelectionDelegate.toggleSelectionForItem(id);
-                                }
-                                // Update the batch upload card (in case of refresh() is not called)
-                                // to reflect the right number of the
-                                // local bookmarks.
-                                mBatchUploadCardCoordinator
-                                        .immediatelyHideBatchUploadCardAndUpdateItsVisibility();
-                                // Re-evaluate chip visibility in case that was the last tracked
-                                // item in this folder.
-                                if (anyTrackedBookmarkRemoved) {
-                                    PropertyModel searchBoxModel = getSearchBoxPropertyModel();
-                                    if (searchBoxModel != null) {
-                                        updateSearchBoxShoppingFilterVisibility(
-                                                searchBoxModel, /* refreshIfCleared= */ true);
-                                    }
+                            // If the deleted node was selection, unselect it.
+                            if (mSelectionDelegate.isItemSelected(id)) {
+                                mSelectionDelegate.toggleSelectionForItem(id);
+                            }
+                            // Update the batch upload card (in case of refresh() is not called)
+                            // to reflect the right number of the
+                            // local bookmarks.
+                            mBatchUploadCardCoordinator
+                                    .immediatelyHideBatchUploadCardAndUpdateItsVisibility();
+                            // Re-evaluate chip visibility in case that was the last tracked
+                            // item in this folder.
+                            if (anyTrackedBookmarkRemoved) {
+                                PropertyModel searchBoxModel = getSearchBoxPropertyModel();
+                                if (searchBoxModel != null) {
+                                    updateSearchBoxShoppingFilterVisibility(
+                                            searchBoxModel, /* refreshIfCleared= */ true);
                                 }
                             }
                         }
@@ -1095,6 +1100,14 @@ class BookmarkManagerMediator
             mStateStack.removeLast();
         }
 
+        // Pop any invalid states from the top of the stack (e.g. when navigating away from a
+        // deleted folder whose parent is not already in the stack).
+        if (state.mUiMode == BookmarkUiMode.FOLDER) {
+            while (!mStateStack.isEmpty() && !mStateStack.peekLast().isValid(mBookmarkModel)) {
+                mStateStack.removeLast();
+            }
+        }
+
         // If the state is already in the stack, this is a back-navigation.
         // Pop the forward history to keep our stack synced with tab history.
         if (mStateStack.contains(state)) {
@@ -1393,22 +1406,26 @@ class BookmarkManagerMediator
         assert !mIsDestroyed;
         if (mStateStack.isEmpty()) return;
 
-        // On tablets, a refresh during a search should re-run the search.
-        if (isTabletSearch()) {
-            setBookmarks(
-                    mBookmarkQueryHandler.buildBookmarkListForSearch(
-                            assumeNonNull(getCurrentSearchText()), mCurrentPowerFilter));
-            return;
-        }
-
-        // Pop any invalid states from the top of the stack (e.g. if an account bookmark folder was
-        // removed upon sign out). If the stack is now empty, fall back to the default folder.
+        // Pop any invalid states from the top of the stack (e.g. if the current folder or an
+        // ancestor was removed, including during tablet inline search). If the stack is now empty,
+        // fall back to the default folder.
+        boolean poppedInvalidState = false;
         while (!mStateStack.isEmpty() && !mStateStack.peekLast().isValid(mBookmarkModel)) {
             mStateStack.removeLast();
+            poppedInvalidState = true;
         }
         if (mStateStack.isEmpty()) {
             BookmarkId defaultFolder = assumeNonNull(mBookmarkModel.getDefaultFolderViewLocation());
             setState(BookmarkUiState.createFolderState(defaultFolder, mBookmarkModel));
+            return;
+        }
+
+        // On tablets, a refresh during a search should re-run the search unless the current folder
+        // itself became invalid and observers need the updated folder state.
+        if (isTabletSearch() && !poppedInvalidState) {
+            setBookmarks(
+                    mBookmarkQueryHandler.buildBookmarkListForSearch(
+                            assumeNonNull(getCurrentSearchText()), mCurrentPowerFilter));
             return;
         }
 
