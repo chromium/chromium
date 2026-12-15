@@ -34,6 +34,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -63,7 +64,8 @@ import java.util.List;
 /** Unit tests for {@link KeyboardShortcuts} redirection. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class KeyboardShortcutsUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private MenuOrKeyboardActionController mController;
     @Mock private TabModelSelector mTabModelSelector;
@@ -75,8 +77,6 @@ public class KeyboardShortcutsUnitTest {
 
     @Before
     public void setUp() {
-        when(mTabModelSelector.getCurrentModel()).thenReturn(mTabModel);
-        when(mTabModel.getProfile()).thenReturn(mProfile);
         IncognitoUtilsJni.setInstanceForTesting(mIncognitoUtilsJniMock);
         KeyboardShortcutsJni.setInstanceForTesting(mKeyboardShortcutsJniMock);
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
@@ -85,6 +85,8 @@ public class KeyboardShortcutsUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID)
     public void testOpenNewWindow_RedirectsToIncognito_WhenForced() {
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mTabModel);
+        when(mTabModel.getProfile()).thenReturn(mProfile);
         doReturn(true).when(mIncognitoUtilsJniMock).getIncognitoModeForced(any());
 
         assertTrue(onKeyDown(KeyEvent.KEYCODE_N, KeyEvent.META_CTRL_ON));
@@ -96,8 +98,9 @@ public class KeyboardShortcutsUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID)
     public void testOpenNewTab_RedirectsToIncognito_WhenForced() {
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mTabModel);
+        when(mTabModel.getProfile()).thenReturn(mProfile);
         doReturn(true).when(mIncognitoUtilsJniMock).getIncognitoModeForced(any());
-        when(mTabModel.isIncognito()).thenReturn(false);
 
         assertTrue(onKeyDown(KeyEvent.KEYCODE_T, KeyEvent.META_CTRL_ON));
 
@@ -365,8 +368,6 @@ public class KeyboardShortcutsUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_KEYBOARD_SHORTCUT_HINTS)
     public void testGetShortcutText_ReturnsNullOnPhone() {
-        when(mKeyboardShortcutsJniMock.getShortcutTextForCommandId(ChromeCommandIds.NEW_TAB))
-                .thenReturn("Ctrl+T");
         DeviceInput.setSupportsAlphabeticKeyboardForTesting(true);
 
         assertNull(
@@ -383,7 +384,6 @@ public class KeyboardShortcutsUnitTest {
     public void testUnifiedShortcutsEnabled_ShortCircuitsAllKeys() {
         GamepadList.setGamepadApiActiveForTesting(false);
         KeyEventUtils.setIsFromAlphabeticKeyboardForTesting(false);
-        when(mFullscreenManager.getPersistentFullscreenMode()).thenReturn(true);
 
         assertNull(dispatchKeyEvent(KeyEvent.KEYCODE_SEARCH));
         assertNull(dispatchKeyEvent(KeyEvent.KEYCODE_BUTTON_R1));
@@ -496,18 +496,6 @@ public class KeyboardShortcutsUnitTest {
         KeyEventUtils.setIsFromAlphabeticKeyboardForTesting(false);
         KeyEvent event = createKeyEvent(KeyEvent.KEYCODE_F11, /* metaState= */ 0);
 
-        when(mFullscreenManager.getPersistentFullscreenMode()).thenReturn(false);
-        assertEquals(
-                Boolean.FALSE,
-                KeyboardShortcuts.dispatchKeyEvent(
-                        event,
-                        /* uiInitialized= */ true,
-                        mFullscreenManager,
-                        mController,
-                        ApplicationProvider.getApplicationContext()));
-        assertFalse(onKeyDown(event));
-
-        when(mFullscreenManager.getPersistentFullscreenMode()).thenReturn(true);
         assertEquals(
                 Boolean.FALSE,
                 KeyboardShortcuts.dispatchKeyEvent(
@@ -526,7 +514,6 @@ public class KeyboardShortcutsUnitTest {
     public void testToggleImmersive_F11_DisabledWhenFeatureOff() {
         KeyEventUtils.setIsFromAlphabeticKeyboardForTesting(true);
         KeyEvent event = createKeyEvent(KeyEvent.KEYCODE_F11, /* metaState= */ 0);
-        when(mFullscreenManager.getPersistentFullscreenMode()).thenReturn(true);
 
         assertNull(
                 KeyboardShortcuts.dispatchKeyEvent(
