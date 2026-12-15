@@ -59,11 +59,13 @@ suite('InlineFulfillmentHost', () => {
       ['broken.js', () => Promise.reject(new Error('load failed'))],
       [
         'throws.js',
-        () => Promise.resolve({
-          create() {
-            throw new Error('create failed');
-          },
-        }),
+        () => {
+          return Promise.resolve({
+            create() {
+              throw new Error('create failed');
+            },
+          });
+        },
       ],
     ]);
     document.body.appendChild(host);
@@ -161,18 +163,20 @@ suite('InlineFulfillmentHost', () => {
     setup(() => {
       let markConsentAsked: () => void;
       consentAsked = new Promise<void>(resolve => markConsentAsked = resolve);
-      host.loaders.set('consent.js', () => Promise.resolve({
-        create() {
-          const card = fakeModule('consent').create();
-          return {
-            ...card,
-            consent: () => {
-              markConsentAsked();
-              return new Promise<boolean>(resolve => answerConsent = resolve);
-            },
-          };
-        },
-      }));
+      host.loaders.set('consent.js', () => {
+        return Promise.resolve({
+          create() {
+            const card = fakeModule('consent').create();
+            return {
+              ...card,
+              consent: () => {
+                markConsentAsked();
+                return new Promise<boolean>(resolve => answerConsent = resolve);
+              },
+            };
+          },
+        });
+      });
     });
 
     test('AsksAfterSendingChannelAndBeforeShowingCard', async () => {

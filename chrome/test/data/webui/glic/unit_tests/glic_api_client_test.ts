@@ -825,9 +825,11 @@ suite('DrivePickerApiClient', () => {
   test('showDrivePicker returns errorReason on error', async () => {
     const fakeHost = {
       handler: {
-        showDrivePicker: () => Promise.resolve({
-          result: {errorReason: DrivePickerErrorReasonMojo.kAccountMismatch},
-        }),
+        showDrivePicker: () => {
+          return Promise.resolve({
+            result: {errorReason: DrivePickerErrorReasonMojo.kAccountMismatch},
+          });
+        },
       },
     };
     const result = await GlicBrowserHostImpl.prototype.showDrivePicker!.call(

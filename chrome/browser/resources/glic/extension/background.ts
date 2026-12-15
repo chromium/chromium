@@ -456,15 +456,17 @@ chrome.runtime.onMessageExternal.addListener(
           }
         }
         return {
-          tabs: snapshot.windows.flatMap(
-              (w) => w.tabs.map((tab) => ({
-                                  tabId: tab.tabId,
-                                  title: tab.title,
-                                  ...(tab.faviconDataUrl ?
-                                          {faviconDataUrl: tab.faviconDataUrl} :
-                                          {}),
-                                  isPinned: tab.isPinned,
-                                }))),
+          tabs: snapshot.windows.flatMap((w) => {
+            return w.tabs.map((tab) => {
+              return {
+                tabId: tab.tabId,
+                title: tab.title,
+                ...(tab.faviconDataUrl ? {faviconDataUrl: tab.faviconDataUrl} :
+                                         {}),
+                isPinned: tab.isPinned,
+              };
+            });
+          }),
           maxSelectableTabs: snapshot.maxSelectableTabs,
         };
       }

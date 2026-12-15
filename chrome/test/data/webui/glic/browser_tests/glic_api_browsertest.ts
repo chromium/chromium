@@ -1612,10 +1612,10 @@ class ApiTests extends ApiTestFixtureBase {
     } else {
       // When pin-on-bind is disabled, the opened tab is daisy-chained (bound)
       // but not auto-pinned.
-      await observeSequence(this.host.getFocusedTabStateV2())
-          .waitFor(
-              state => state.hasNoFocus?.tabFocusCandidateData?.url ===
-                  'https://www.chromium.org/');
+      await observeSequence(this.host.getFocusedTabStateV2()).waitFor(state => {
+        return state.hasNoFocus?.tabFocusCandidateData?.url ===
+            'https://www.chromium.org/';
+      });
       assertEquals(1, this.host.getPinnedTabs().getCurrentValue()?.length);
     }
 
@@ -1919,10 +1919,10 @@ class ApiTests extends ApiTestFixtureBase {
     } else {
       // When pin-on-bind is disabled, the opened tab is daisy-chained (bound)
       // but not auto-pinned.
-      await observeSequence(this.host.getFocusedTabStateV2())
-          .waitFor(
-              state => state.hasNoFocus?.tabFocusCandidateData?.url ===
-                  'https://www.chromium.org/');
+      await observeSequence(this.host.getFocusedTabStateV2()).waitFor(state => {
+        return state.hasNoFocus?.tabFocusCandidateData?.url ===
+            'https://www.chromium.org/';
+      });
       assertEquals(1, this.host.getPinnedTabs().getCurrentValue()?.length);
     }
   }
@@ -2451,12 +2451,14 @@ class ApiTests extends ApiTestFixtureBase {
     const {tabId, documentId} = this.testParams;
     const doc =
         (toolNames: string[],
-         overrides: Partial<ScriptToolRejectionDocument> = {}) => ({
-          tabId,
-          documentId,
-          toolNames,
-          ...overrides,
-        });
+         overrides: Partial<ScriptToolRejectionDocument> = {}) => {
+          return {
+            tabId,
+            documentId,
+            toolNames,
+            ...overrides,
+          };
+        };
     this.host.reportScriptToolRejections(
         null as unknown as ScriptToolRejection[]);
     this.host.reportScriptToolRejections([]);
@@ -3368,9 +3370,10 @@ class ApiTests extends ApiTestFixtureBase {
 
     // Select the other tab.
     await this.advanceToNextStep();
-    focus = await focusSequence.waitFor(
-        (f) => (!!f.hasFocus && f.hasFocus.tabData.tabId !== tabId) ||
-            (expectNoFocus && !!f.hasNoFocus));
+    focus = await focusSequence.waitFor((f) => {
+      return (!!f.hasFocus && f.hasFocus.tabData.tabId !== tabId) ||
+          (expectNoFocus && !!f.hasNoFocus);
+    });
 
     // Get context and verify we have a screenshot.
     const context = await this.host.getContextFromTab(tabId, {

@@ -175,13 +175,13 @@ export class Generator {
     const plan = this.plans[dir].get(name);
     return Boolean(
         nested && !nested.isUnion && plan && !plan.isBase &&
-        nested.fields.length > 0 &&
-        nested.fields.every(
-            f => !f.isIgnored && !f.typeInfo.isNullable &&
-                !(dir === 'fromClient' && f.typeInfo.isOptional) &&
-                this.isIdentity(
-                    dir, f.typeInfo.mojomType, f.typeInfo.type,
-                    f.typeInfo.isStringlikeId)));
+        nested.fields.length > 0 && nested.fields.every(f => {
+          return !f.isIgnored && !f.typeInfo.isNullable &&
+              !(dir === 'fromClient' && f.typeInfo.isOptional) &&
+              this.isIdentity(
+                  dir, f.typeInfo.mojomType, f.typeInfo.type,
+                  f.typeInfo.isStringlikeId);
+        }));
   }
 
   private hasToClientOnlyField(
@@ -213,11 +213,12 @@ export class Generator {
     }
     visited.add(name);
     const nested = this.ifaces.get(name);
-    return Boolean(nested?.fields.some(
-        f => !f.isIgnored &&
-            this.hasToClientOnlyField(
-                f.typeInfo.mojomType, f.typeInfo.type,
-                f.typeInfo.isStringlikeId, visited)));
+    return Boolean(nested?.fields.some(f => {
+      return !f.isIgnored &&
+          this.hasToClientOnlyField(
+              f.typeInfo.mojomType, f.typeInfo.type, f.typeInfo.isStringlikeId,
+              visited);
+    }));
   }
 
   private defaultExpr(
@@ -288,10 +289,11 @@ export class Generator {
     if (needsDef && def === null) {
       return null;
     }
-    const wrapNullOrDef = (e: string, emptyVal: string) => nullable ?
-        `${access} ? ${e} : ${cfg.outNull}` :
-        needsDef ? `${access} ? ${e} : ${emptyVal}` :
-                   e;
+    const wrapNullOrDef = (e: string, emptyVal: string) => {
+      return nullable ? `${access} ? ${e} : ${cfg.outNull}` :
+          needsDef ? `${access} ? ${e} : ${emptyVal}` :
+                     e;
+    };
 
     const rule = this.ruleFor(t, ts, opts.isStringlikeId);
     if (rule) {
@@ -384,12 +386,12 @@ export class Generator {
         (partial || iface.fields.some(f => f.typeInfo.isNullable))) {
       return null;
     }
-    if (dir === 'fromClient' &&
-        iface.fields.some(
-            f => !f.isIgnored &&
-                this.hasToClientOnlyField(
-                    f.typeInfo.mojomType, f.typeInfo.type,
-                    f.typeInfo.isStringlikeId))) {
+    if (dir === 'fromClient' && iface.fields.some(f => {
+          return !f.isIgnored &&
+              this.hasToClientOnlyField(
+                  f.typeInfo.mojomType, f.typeInfo.type,
+                  f.typeInfo.isStringlikeId);
+        })) {
       return null;
     }
     const hasTsFields = dir === 'toClient' && (iface.tsFields?.length ?? 0) > 0;
@@ -518,10 +520,12 @@ export class Generator {
       outType = `Omit<${mojomType}, ${omitted.map(n => `'${n}'`).join('|')}>`;
     }
 
-    const entries = fields.map(f => ({
-                                 name: f.name,
-                                 expr: this.fieldExpr(dir, iface, f)!,
-                               }));
+    const entries = fields.map(f => {
+      return {
+        name: f.name,
+        expr: this.fieldExpr(dir, iface, f)!,
+      };
+    });
     const canSpread =
         omitted.length === 0 && iface.fields.every(f => !f.isIgnored);
     const changed = entries.filter(e => e.expr !== `v.${e.name}`);

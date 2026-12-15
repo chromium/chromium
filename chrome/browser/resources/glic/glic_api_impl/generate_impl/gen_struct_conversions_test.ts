@@ -322,46 +322,46 @@ function testTsFields() {
       'outerTsOnlyFromClient(v: glicApi.OuterTsOnly): ' +
       'mojomGlic.OuterTsOnly'));
 
-  assert.throws(
-      () => generate([{
-        name: 'Unterminated',
-        comments: ['// @generate glic_api'],
-        fields: [field('x', {kind: 'primitive', name: 'string'})],
-        bodyComments: ['// @glic_ts_field missingSemi?: boolean'],
-      }]),
-      /Unterminated @glic_ts_field/);
-  assert.throws(
-      () => generate([{
-        name: 'UnterminatedBeforeBlank',
-        comments: ['// @generate glic_api'],
-        fields: [field('x', {kind: 'primitive', name: 'string'})],
-        bodyComments: [
-          '// @glic_ts_field first?: boolean',
-          '',
-          '// @glic_ts_field second?: string;',
-        ],
-      }]),
-      /Unterminated @glic_ts_field/);
-  assert.throws(
-      () => generate([{
-        name: 'UnterminatedBackToBack',
-        comments: ['// @generate glic_api'],
-        fields: [field('x', {kind: 'primitive', name: 'string'})],
-        bodyComments: [
-          '// @glic_ts_field first?: boolean',
-          '// @glic_ts_field second?: string;',
-        ],
-      }]),
-      /Unterminated @glic_ts_field/);
-  assert.throws(
-      () => generate([{
-        name: 'Misplaced',
-        comments: ['// @generate glic_api'],
-        fields: [field('x', {kind: 'primitive', name: 'string'}, {
-          comments: ['// @glic_ts_field extra?: string;'],
-        })],
-      }]),
-      /after the last Mojom field/);
+  assert.throws(() => {
+    generate([{
+      name: 'Unterminated',
+      comments: ['// @generate glic_api'],
+      fields: [field('x', {kind: 'primitive', name: 'string'})],
+      bodyComments: ['// @glic_ts_field missingSemi?: boolean'],
+    }]);
+  }, /Unterminated @glic_ts_field/);
+  assert.throws(() => {
+    generate([{
+      name: 'UnterminatedBeforeBlank',
+      comments: ['// @generate glic_api'],
+      fields: [field('x', {kind: 'primitive', name: 'string'})],
+      bodyComments: [
+        '// @glic_ts_field first?: boolean',
+        '',
+        '// @glic_ts_field second?: string;',
+      ],
+    }]);
+  }, /Unterminated @glic_ts_field/);
+  assert.throws(() => {
+    generate([{
+      name: 'UnterminatedBackToBack',
+      comments: ['// @generate glic_api'],
+      fields: [field('x', {kind: 'primitive', name: 'string'})],
+      bodyComments: [
+        '// @glic_ts_field first?: boolean',
+        '// @glic_ts_field second?: string;',
+      ],
+    }]);
+  }, /Unterminated @glic_ts_field/);
+  assert.throws(() => {
+    generate([{
+      name: 'Misplaced',
+      comments: ['// @generate glic_api'],
+      fields: [field('x', {kind: 'primitive', name: 'string'}, {
+        comments: ['// @glic_ts_field extra?: string;'],
+      })],
+    }]);
+  }, /after the last Mojom field/);
 }
 
 testUnions();

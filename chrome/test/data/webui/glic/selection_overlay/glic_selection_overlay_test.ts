@@ -1452,15 +1452,21 @@ suite('GlicSelectionOverlay', () => {
         '#inlineFulfillmentHost')!;
     host.loaders = new Map([[
       fakeCard,
-      () => new Promise(resolve => {
-        resolveCard = () => resolve({
-          create: () => ({
-            element: document.createElement('div'),
-            interfaceName: GenericAssociatedInterface.$interfaceName,
-            remote: new GenericAssociatedInterfaceRemote(),
-          }),
+      () => {
+        return new Promise(resolve => {
+          resolveCard = () => {
+            resolve({
+              create: () => {
+                return {
+                  element: document.createElement('div'),
+                  interfaceName: GenericAssociatedInterface.$interfaceName,
+                  remote: new GenericAssociatedInterfaceRemote(),
+                };
+              },
+            });
+          };
         });
-      }),
+      },
     ]]);
     overlay.suggestedActions = [{
       id: '2',
@@ -1832,11 +1838,12 @@ suite('GlicSelectionOverlayClick', () => {
 
   // Answers as the browser does once it holds the regions with `ids`.
   async function setRegions(ids: string[]) {
-    page.setPostRegionSelections(ids.map(
-        (id, i) => ({
-          id,
-          shape: {rect: {x: 0.1 + 0.4 * i, y: 0.2, width: 0.2, height: 0.2}},
-        })));
+    page.setPostRegionSelections(ids.map((id, i) => {
+      return {
+        id,
+        shape: {rect: {x: 0.1 + 0.4 * i, y: 0.2, width: 0.2, height: 0.2}},
+      };
+    }));
     await page.$.flushForTesting();
     await microtasksFinished();
   }
@@ -2472,13 +2479,15 @@ suite('GlicSelectionOverlayClick', () => {
         const moveEvent =
             pointerEvent('pointermove', p3.x, p3.y, LEFT_BUTTON, 'touch');
         Object.defineProperty(moveEvent, 'getCoalescedEvents', {
-          value: () =>
-              [pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'touch'),
-               pointerEvent(
-                   'pointermove', p1.x + 0.5, p1.y + 0.5, LEFT_BUTTON, 'touch'),
-               pointerEvent('pointermove', p2.x, p2.y, LEFT_BUTTON, 'touch'),
-               pointerEvent('pointermove', p3.x, p3.y, LEFT_BUTTON, 'touch'),
-        ],
+          value: () => {
+            return [
+              pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'touch'),
+              pointerEvent(
+                  'pointermove', p1.x + 0.5, p1.y + 0.5, LEFT_BUTTON, 'touch'),
+              pointerEvent('pointermove', p2.x, p2.y, LEFT_BUTTON, 'touch'),
+              pointerEvent('pointermove', p3.x, p3.y, LEFT_BUTTON, 'touch'),
+            ];
+          },
         });
         overlay.dispatchEvent(
             pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'touch'));
@@ -2715,10 +2724,13 @@ suite('GlicSelectionOverlayClick', () => {
     const firstMove =
         pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'touch');
     Object.defineProperty(firstMove, 'getCoalescedEvents', {
-      value: () =>
-          [pointerEvent(
-               'pointermove', p0.x + 0.5, p0.y + 0.5, LEFT_BUTTON, 'touch'),
-           pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'touch')],
+      value: () => {
+        return [
+          pointerEvent(
+              'pointermove', p0.x + 0.5, p0.y + 0.5, LEFT_BUTTON, 'touch'),
+          pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'touch'),
+        ];
+      },
     });
     overlay.dispatchEvent(
         pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'touch'));
@@ -3512,13 +3524,17 @@ suite('GlicSelectionOverlayLayout', () => {
           query('#inlineFulfillmentHost') as InlineFulfillmentHostElement;
       host.loaders = new Map([[
         FAKE_CARD,
-        () => Promise.resolve({
-          create: () => ({
-            element: card,
-            interfaceName: GenericAssociatedInterface.$interfaceName,
-            remote: new GenericAssociatedInterfaceRemote(),
-          }),
-        }),
+        () => {
+          return Promise.resolve({
+            create: () => {
+              return {
+                element: card,
+                interfaceName: GenericAssociatedInterface.$interfaceName,
+                remote: new GenericAssociatedInterfaceRemote(),
+              };
+            },
+          });
+        },
       ]]);
       handler.resetResolver('executeSuggestedAction');
       chips()[0]!.click();
@@ -3613,14 +3629,18 @@ suite('GlicSelectionOverlayLayout', () => {
       // visible.
       host.loaders = new Map([[
         FAKE_CARD,
-        () => Promise.resolve({
-          create: () => ({
-            element: fakeCard(100),
-            interfaceName: GenericAssociatedInterface.$interfaceName,
-            remote: new GenericAssociatedInterfaceRemote(),
-            consent: () => Promise.resolve(false),
-          }),
-        }),
+        () => {
+          return Promise.resolve({
+            create: () => {
+              return {
+                element: fakeCard(100),
+                interfaceName: GenericAssociatedInterface.$interfaceName,
+                remote: new GenericAssociatedInterfaceRemote(),
+                consent: () => Promise.resolve(false),
+              };
+            },
+          });
+        },
       ]]);
       handler.resetResolver('executeSuggestedAction');
       chips()[0]!.click();

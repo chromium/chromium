@@ -34,9 +34,10 @@ class GlicCueTargetApiTest extends ApiTestFixtureBase {
 
   async testOnClickAutoSubmitEnabled() {
     const client = this.client as InvokeClient;
-    await runUntil(
-        () => client.receivedOptions !== null &&
-            client.receivedPanelOpeningData !== null);
+    await runUntil(() => {
+      return client.receivedOptions !== null &&
+          client.receivedPanelOpeningData !== null;
+    });
     assertTrue(client.receivedOptions!.autoSubmit === true);
     assertEquals(
         'test prompt auto submit', client.receivedOptions!.prompts?.[0]);
@@ -46,9 +47,10 @@ class GlicCueTargetApiTest extends ApiTestFixtureBase {
 
   async testOnEditPrompt() {
     const client = this.client as InvokeClient;
-    await runUntil(
-        () => client.receivedOptions !== null &&
-            client.receivedPanelOpeningData !== null);
+    await runUntil(() => {
+      return client.receivedOptions !== null &&
+          client.receivedPanelOpeningData !== null;
+    });
     assertTrue(client.receivedOptions!.autoSubmit === false);
     assertEquals(
         'test prompt edit prompt', client.receivedOptions!.prompts?.[0]);
@@ -58,9 +60,10 @@ class GlicCueTargetApiTest extends ApiTestFixtureBase {
 
   async testOnClickMessageFirstFreEnabled() {
     const client = this.client as InvokeClient;
-    await runUntil(
-        () => client.receivedOptions !== null &&
-            client.receivedPanelOpeningData !== null);
+    await runUntil(() => {
+      return client.receivedOptions !== null &&
+          client.receivedPanelOpeningData !== null;
+    });
     assertTrue(client.receivedOptions!.autoSubmit === true);
     assertEquals(
         'test prompt message first fre', client.receivedOptions!.prompts?.[0]);
@@ -71,9 +74,10 @@ class GlicCueTargetApiTest extends ApiTestFixtureBase {
 
   async testOnClickMessageFirstFreEnabledHasConsented() {
     const client = this.client as InvokeClient;
-    await runUntil(
-        () => client.receivedOptions !== null &&
-            client.receivedPanelOpeningData !== null);
+    await runUntil(() => {
+      return client.receivedOptions !== null &&
+          client.receivedPanelOpeningData !== null;
+    });
     assertTrue(client.receivedOptions!.autoSubmit === true);
     assertEquals(
         'test prompt message first fre consented',
