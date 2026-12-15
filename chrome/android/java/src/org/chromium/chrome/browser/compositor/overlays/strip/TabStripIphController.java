@@ -234,14 +234,11 @@ public class TabStripIphController {
             case IphType.TAB_TEARING_XR: // fallthrough
             case IphType.TAB_NOTIFICATION_BUBBLE:
                 assert tab != null;
+                float contentPaddingStart = tab.getContentPaddingStart();
                 float left =
-                        isRtl
-                                ? -tab.getContentPaddingX() - tab.getFaviconSize()
-                                : tab.getContentPaddingX();
+                        isRtl ? -contentPaddingStart - tab.getFaviconSize() : contentPaddingStart;
                 float right =
-                        isRtl
-                                ? -tab.getContentPaddingX()
-                                : tab.getContentPaddingX() + tab.getFaviconSize();
+                        isRtl ? -contentPaddingStart : contentPaddingStart + tab.getFaviconSize();
                 xOffset = (isRtl ? tab.getDrawX() + tab.getWidth() : tab.getDrawX()) * dpToPx;
                 anchorRect.left = (int) (left * dpToPx);
                 anchorRect.right = (int) (right * dpToPx);

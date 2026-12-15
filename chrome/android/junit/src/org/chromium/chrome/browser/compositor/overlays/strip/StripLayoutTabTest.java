@@ -668,4 +668,64 @@ public class StripLayoutTabTest {
                 TabUiThemeUtil.getTabStripBackgroundColor(mContext, /* isIncognito= */ false),
                 nonDragReorderBg);
     }
+
+    @Test
+    public void testSplitViewPosition_AsymmetricPaddingAndCloseButtonOffsets() {
+        LocalizationUtils.setRtlForTesting(/* shouldBeRtl= */ false);
+
+        // Tablet density: close button aligns to outer touch target (12dp) or inner seam (14dp).
+        StripLayoutTab tabletTab = createStripLayoutTab(/* incognito= */ false);
+        assertEquals(12, tabletTab.getCloseButtonOffsetX());
+        tabletTab.setSplitViewPosition(SplitViewPosition.START);
+        assertEquals(14, tabletTab.getCloseButtonOffsetX());
+        tabletTab.setSplitViewPosition(SplitViewPosition.END);
+        assertEquals(12, tabletTab.getCloseButtonOffsetX());
+
+        DeviceInfo.setIsDesktopForTesting(/* isDesktop= */ true);
+        mContext.getTheme()
+                .applyStyle(R.style.ThemeOverlay_BrowserUI_DesktopDensity, /* force= */ true);
+        mContext.getTheme()
+                .applyStyle(
+                        R.style.ThemeOverlay_BrowserUI_DesktopDensity_TabStrip, /* force= */ true);
+
+        StripLayoutTab tab = createStripLayoutTab(/* incognito= */ false);
+        tab.setDrawX(100f);
+        tab.setWidth(146.5f);
+
+        // NONE: symmetric 26dp outer padding, 24dp desktop close button offset.
+        assertEquals(26f, tab.getContentPaddingStart(), /* delta= */ 0.001f);
+        assertEquals(26f, tab.getContentPaddingEnd(), /* delta= */ 0.001f);
+        assertEquals(0f, tab.getHorizontalPaddingReduction(), /* delta= */ 0.001f);
+        assertEquals(24, tab.getCloseButtonOffsetX());
+        assertEquals(
+                100f + 146.5f - 20f - 24f, tab.getCloseButton().getDrawX(), /* delta= */ 0.001f);
+
+        // START: outer start padding (26dp), inner seam end padding (24dp), 22dp close offset.
+        tab.setSplitViewPosition(SplitViewPosition.START);
+        assertEquals(26f, tab.getContentPaddingStart(), /* delta= */ 0.001f);
+        assertEquals(24f, tab.getContentPaddingEnd(), /* delta= */ 0.001f);
+        assertEquals(2f, tab.getHorizontalPaddingReduction(), /* delta= */ 0.001f);
+        assertEquals(22, tab.getCloseButtonOffsetX());
+        assertEquals(
+                100f + 146.5f - 20f - 22f, tab.getCloseButton().getDrawX(), /* delta= */ 0.001f);
+
+        // END: inner seam start padding (24dp), outer end padding (26dp), 24dp close offset.
+        tab.setSplitViewPosition(SplitViewPosition.END);
+        assertEquals(24f, tab.getContentPaddingStart(), /* delta= */ 0.001f);
+        assertEquals(26f, tab.getContentPaddingEnd(), /* delta= */ 0.001f);
+        assertEquals(2f, tab.getHorizontalPaddingReduction(), /* delta= */ 0.001f);
+        assertEquals(24, tab.getCloseButtonOffsetX());
+        assertEquals(
+                100f + 146.5f - 20f - 24f, tab.getCloseButton().getDrawX(), /* delta= */ 0.001f);
+
+        // Split halves save 2dp padding, lowering the favicon-hide threshold from 86dp to 84dp.
+        tab.getCloseButton().setOpacity(1.f);
+        tab.setWidth(85f);
+        assertFalse(tab.shouldHideFavicon(/* alertIndicatorIsPresent= */ false));
+        tab.setWidth(84f);
+        assertTrue(tab.shouldHideFavicon(/* alertIndicatorIsPresent= */ false));
+        tab.setSplitViewPosition(SplitViewPosition.NONE);
+        tab.setWidth(85f);
+        assertTrue(tab.shouldHideFavicon(/* alertIndicatorIsPresent= */ false));
+    }
 }

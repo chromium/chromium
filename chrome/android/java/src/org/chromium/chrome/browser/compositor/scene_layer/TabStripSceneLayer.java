@@ -39,11 +39,13 @@ import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutUtils;
 import org.chromium.chrome.browser.layouts.scene_layer.SceneLayer;
 import org.chromium.chrome.browser.layouts.scene_layer.SceneOverlayLayer;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.tab.SplitViewPosition;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
+import org.chromium.ui.base.LocalizationUtils;
 import org.chromium.ui.resources.ResourceManager;
 import org.chromium.ui.util.StyleUtils;
 
@@ -128,6 +130,7 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                         StripLayoutTab.TAB_UNDERLINE_THICKNESS_DP * mDpToPx,
                         StripLayoutTab.TAB_UNDERLINE_CORNER_RADIUS_DP * mDpToPx,
                         StripLayoutTab.TAB_UNDERLINE_BOTTOM_MARGIN_DP * mDpToPx,
+                        StripLayoutTab.SPLIT_SEAM_DIVIDER_WIDTH_DP * mDpToPx,
                         activityCreationUptimeMs);
     }
 
@@ -176,7 +179,6 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
      * @param stripLayoutTabsToRender Array of strip layout tabs.
      * @param stripLayoutGroupTitlesToRender Array of strip layout group titles.
      * @param yOffset Current browser controls offset in dp.
-     * @param selectedTabId The ID of the selected tab.
      * @param scrimColor The color of the scrim overlay that covers the tab strip.
      * @param scrimOpacity The opacity of the scrim overlay that covers the tab strip.
      * @param leftPaddingDp The left padding for the tab strip in dp.
@@ -191,7 +193,6 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
             StripLayoutTab[] stripLayoutTabsToRender,
             StripLayoutGroupTitle[] stripLayoutGroupTitlesToRender,
             float yOffset,
-            @TabId int selectedTabId,
             @ColorInt int scrimColor,
             float scrimOpacity,
             float leftPaddingDp,
@@ -222,7 +223,7 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                     rightPaddingPx,
                     topPaddingPx);
             pushGroupIndicators(stripLayoutGroupTitlesToRender);
-            pushStripTabs(layoutHelper, stripLayoutTabsToRender, selectedTabId);
+            pushStripTabs(layoutHelper, stripLayoutTabsToRender);
             pushLinkDropIndicator(layoutHelper);
         }
         TabStripSceneLayerJni.get().finishBuildingFrame(mNativePtr);
@@ -436,9 +437,7 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
 
     @VisibleForTesting
     /* package */ void pushStripTabs(
-            StripLayoutHelperManager layoutHelper,
-            StripLayoutTab[] stripTabs,
-            @TabId int selectedTabId) {
+            StripLayoutHelperManager layoutHelper, StripLayoutTab[] stripTabs) {
         if (mNativePtr == null) return;
         if (stripTabs.length == 0) return;
         final int tabsCount = stripTabs.length;
@@ -457,15 +456,15 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
         final int underlineWidthThresholdPx =
                 Math.round(StripLayoutTab.FAVICON_WIDTH * 2 * mDpToPx);
 
+        boolean isRtl = LocalizationUtils.isLayoutRtl();
         // TODO(crbug.com/40270147): Cleanup params, as some don't change and others are now
         //  unused.
         for (int i = 0; i < tabsCount; i++) {
             final StripLayoutTab st = stripTabs[i];
-            boolean isSelected = st.getTabId() == selectedTabId;
             boolean shouldShowOutline = layoutHelper.shouldShowTabOutline(st);
             @DrawableRes
             int focusBackground =
-                    isSelected && shouldShowOutline
+                    shouldShowOutline
                             ? TabUiThemeUtil.getSelectedTabInTabGroupKeyboardFocusDrawableRes()
                             : TabUiThemeUtil.getTabKeyboardFocusDrawableRes();
             TintedCompositorButton closeButton = st.getCloseButton();
@@ -474,7 +473,19 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
             boolean shouldShowAlertIndicator = st.shouldShowAlertIndicator();
 
             boolean isPinned = st.getIsPinned();
-            int tabDesktopMinWidthPx = (applyDesktopDensity || isPinned) ? desktopMinTabWidthPx : 0;
+            float paddingReduction = st.getHorizontalPaddingReduction();
+            int adjustedDesktopMinTabWidthPx =
+                    paddingReduction == 0.f
+                            ? desktopMinTabWidthPx
+                            : Math.round(
+                                    (StripLayoutUtils.MIN_TAB_WIDTH_DESKTOP_DP - paddingReduction)
+                                            * mDpToPx);
+            int tabDesktopMinWidthPx = applyDesktopDensity ? adjustedDesktopMinTabWidthPx : 0;
+
+            @SplitViewPosition int splitViewPosition = st.getSplitViewPosition();
+            int drawXPx = Math.round(st.getDrawX() * mDpToPx);
+            int widthPx = Math.round(st.getWidth() * mDpToPx);
+            int splitSeamInsetPx = computeSplitSeamInsetPx(st, drawXPx, widthPx, isRtl);
 
             TabStripSceneLayerJni.get()
                     .putStripTabLayer(
@@ -508,15 +519,16 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                             st.getAlertIndicatorOverlayRotation(),
                             Math.round(st.getAlertIndicatorOverlayWidth() * mDpToPx),
                             toolbarWidthPx,
-                            Math.round(st.getDrawX() * mDpToPx),
+                            drawXPx,
                             Math.round(st.getDrawY() * mDpToPx),
-                            Math.round(st.getWidth() * mDpToPx),
+                            widthPx,
                             Math.round(st.getHeight() * mDpToPx),
                             contentOffsetYPx,
                             Math.round(st.getDividerOffsetX() * mDpToPx),
                             Math.round(st.getBottomMargin() * mDpToPx),
                             topMarginPx,
-                            Math.round(st.getContentPaddingX() * mDpToPx),
+                            Math.round(st.getContentPaddingStart() * mDpToPx),
+                            Math.round(st.getContentPaddingEnd() * mDpToPx),
                             closeButtonPaddingPx,
                             closeButtonExtraOffsetPx,
                             closeButton.getOpacity(),
@@ -533,12 +545,36 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                             mLineWidthPx,
                             folioFootLengthPx,
                             isPinned,
+                            splitViewPosition,
+                            splitSeamInsetPx,
                             st.getUnderlineOpacity(),
                             st.getUnderlineShimmerOffset(),
                             mUnderlineStartColor,
                             mUnderlineEndColor,
                             underlineWidthThresholdPx);
         }
+    }
+
+    /**
+     * Computes each split half's inner-seam clip inset relative to its independently rounded {@code
+     * drawXPx} and {@code widthPx}. Both halves snap to the same rounded strip-space seam
+     * coordinate ({@code seamXPx}) rather than rounding {@link StripLayoutTab#SPLIT_SEAM_INSET_DP}
+     * directly, preventing a 1px gap, translucent double-blending, or the START half painting over
+     * the END half's seam hairline at fractional coordinates.
+     */
+    private int computeSplitSeamInsetPx(
+            StripLayoutTab tab, int drawXPx, int widthPx, boolean isRtl) {
+        @SplitViewPosition int splitViewPosition = tab.getSplitViewPosition();
+        if (splitViewPosition == SplitViewPosition.NONE) return 0;
+        boolean isSeamOnRight = (splitViewPosition == SplitViewPosition.START) != isRtl;
+        float seamXDp =
+                isSeamOnRight
+                        ? tab.getDrawX() + tab.getWidth() - StripLayoutTab.SPLIT_SEAM_INSET_DP
+                        : tab.getDrawX() + StripLayoutTab.SPLIT_SEAM_INSET_DP;
+        int seamXPx = Math.round(seamXDp * mDpToPx);
+        // The math here appears to cancel out, but we need to do so to ensure that rounding does
+        // not cause an overlap or a gap between two split partners.
+        return Math.max(0, isSeamOnRight ? (drawXPx + widthPx - seamXPx) : (seamXPx - drawXPx));
     }
 
     /* package */ void pushGroupIndicators(StripLayoutGroupTitle[] groupTitles) {
@@ -618,6 +654,7 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                 float tabUnderlineThickness,
                 float tabUnderlineCornerRadius,
                 float tabUnderlineBottomMargin,
+                float splitSeamWidth,
                 long activityCreationUptimeMs);
 
         void setProfile(
@@ -807,7 +844,8 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                 float dividerOffsetX,
                 float bottomMargin,
                 float topMargin,
-                float contentPaddingX,
+                float contentPaddingStart,
+                float contentPaddingEnd,
                 float closeButtonPadding,
                 float closeButtonExtraOffset,
                 float closeButtonAlpha,
@@ -824,6 +862,8 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                 int strokeWidth,
                 float folioFootLength,
                 boolean isPinned,
+                @SplitViewPosition @JniType("tabs::SplitViewPosition") int splitViewPosition,
+                int splitSeamInset,
                 float underlineOpacity,
                 float underlineShimmerOffset,
                 @ColorInt int underlineStartColor,

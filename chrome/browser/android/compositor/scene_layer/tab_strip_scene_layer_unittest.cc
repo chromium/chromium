@@ -19,6 +19,7 @@
 #include "chrome/browser/android/compositor/layer/group_indicator_layer.h"
 #include "chrome/browser/android/compositor/layer/tab_handle_layer.h"
 #include "chrome/browser/android/compositor/layer_title_cache.h"
+#include "chrome/browser/tab/split_view_position.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -357,7 +358,8 @@ TEST_F(TabStripSceneLayerTest, UnshownTabAndGroupResourcesSkippedSafely) {
         /*alert_indicator_overlay_width=*/12.0f, /*toolbar_width=*/400.0f,
         /*x=*/0.0f, /*y=*/0.0f, /*width=*/120.0f, /*height=*/40.0f,
         /*content_offset_y=*/4.0f, /*divider_offset_x=*/2.0f,
-        /*bottom_margin=*/0.0f, /*top_margin=*/0.0f, /*content_padding_x=*/8.0f,
+        /*bottom_margin=*/0.0f, /*top_margin=*/0.0f,
+        /*content_padding_start=*/8.0f, /*content_padding_end=*/8.0f,
         /*close_button_padding=*/4.0f, /*close_button_extra_offset=*/0.0f,
         close_button_alpha, /*desktop_min_tab_width=*/48.0f,
         /*is_start_divider_visible=*/false, /*is_end_divider_visible=*/false,
@@ -365,6 +367,7 @@ TEST_F(TabStripSceneLayerTest, UnshownTabAndGroupResourcesSkippedSafely) {
         /*is_keyboard_focused=*/shown, kFocusRingResId, SK_ColorBLUE,
         /*keyboard_focus_ring_offset=*/2, /*stroke_width=*/2,
         /*folio_foot_length=*/4.0f, /*is_pinned=*/false,
+        tabs::SplitViewPosition::kNone, /*split_seam_inset=*/0,
         /*underline_opacity=*/0.0f, /*underline_shimmer_offset=*/0.0f,
         SK_ColorTRANSPARENT, SK_ColorTRANSPARENT,
         /*underline_width_threshold=*/0);

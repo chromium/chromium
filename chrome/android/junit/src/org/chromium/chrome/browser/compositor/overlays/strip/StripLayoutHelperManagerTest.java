@@ -542,13 +542,6 @@ public class StripLayoutHelperManagerTest {
     @SuppressWarnings("DirectInvocationOnMock")
     @Config(sdk = 30)
     public void testGetUpdatedSceneOverlayTree() {
-        // Setup and stub required mocks.
-        int selectedTabId = 2;
-
-        when(mStandardTabModel.index()).thenReturn(selectedTabId);
-        when(mStandardTabModel.getTabAt(selectedTabId)).thenReturn(mSelectedTab);
-        when(mSelectedTab.getId()).thenReturn(selectedTabId);
-
         // Update the paddings.
         int leftPadding = 10;
         int rightPadding = 20;
@@ -581,7 +574,6 @@ public class StripLayoutHelperManagerTest {
                         any(),
                         any(),
                         eq(0f),
-                        eq(selectedTabId),
                         anyInt(),
                         anyFloat(),
                         eq((float) leftPadding),
@@ -1238,7 +1230,6 @@ public class StripLayoutHelperManagerTest {
                         any(),
                         /* yOffset= */ eq(0f),
                         anyInt(),
-                        anyInt(),
                         /* scrimOpacity= */ scrimOpacityCaptor.capture(),
                         anyFloat(),
                         anyFloat(),
@@ -1261,7 +1252,6 @@ public class StripLayoutHelperManagerTest {
                         any(),
                         any(),
                         /* yOffset= */ eq(0f),
-                        anyInt(),
                         anyInt(),
                         /* scrimOpacity= */ scrimOpacityCaptor.capture(),
                         anyFloat(),
@@ -1294,7 +1284,6 @@ public class StripLayoutHelperManagerTest {
                         any(),
                         anyFloat(),
                         anyInt(),
-                        anyInt(),
                         anyFloat(),
                         anyFloat(),
                         anyFloat(),
@@ -1312,7 +1301,6 @@ public class StripLayoutHelperManagerTest {
                         any(),
                         any(),
                         /* yOffset= */ eq(-10f / density),
-                        anyInt(),
                         anyInt(),
                         anyFloat(),
                         anyFloat(),
@@ -1344,7 +1332,6 @@ public class StripLayoutHelperManagerTest {
                         any(),
                         any(),
                         /* yOffset= */ eq(-20f / density),
-                        anyInt(),
                         anyInt(),
                         anyFloat(),
                         anyFloat(),

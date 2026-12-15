@@ -3344,7 +3344,7 @@ public class StripLayoutHelper
 
     void setLastHoveredTabForTesting(StripLayoutTab tab) {
         mLastHoveredTab = tab;
-        mTabDelegate.setIsTabHovered(tab, true);
+        setIsTabHovered(tab, /* isHovered= */ true);
     }
 
     @Nullable StripLayoutTab getLastHoveredTab() {
@@ -5541,13 +5541,10 @@ public class StripLayoutHelper
      *     2. the folio container is attached. False otherwise.
      */
     protected boolean shouldShowTabOutline(StripLayoutTab stripLayoutTab) {
-        // Return false if null tab (e.g. placeholders have invalid tab IDs), split, ungrouped, or
+        // Return false if null tab (e.g. placeholders have invalid tab IDs), ungrouped, or
         // temporarily hidden while delete dialog is showing.
-        // TODO(crbug.com/590251597): Support unified Tab Group outline around Split Views in
-        // TabStripSceneLayer so outlines do not draw down the inner seam.
         Tab tab = getTabById(stripLayoutTab.getTabId());
         if (tab == null
-                || tab.getSplitTabId() != null
                 || mModel == null
                 || !mModel.isTabInTabGroup(tab)
                 || assumeNonNull(tab.getTabGroupId()).equals(mGroupIdToHideSupplier.get())) {

@@ -8969,7 +8969,7 @@ public class StripLayoutHelperTest {
     }
 
     @Test
-    public void testSplitView_GroupBottomIndicatorAndNoOutline() {
+    public void testSplitView_GroupBottomIndicatorAndOutline() {
         initializeTest(/* tabIndex= */ 1, /* numTabs= */ 4);
 
         Tab tab1 = mModel.getTabAt(1);
@@ -8982,8 +8982,11 @@ public class StripLayoutHelperTest {
 
         StripLayoutTab[] stripTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
         assertEquals(stripTabs[2], StripLayoutUtils.findSplitPartner(stripTabs, stripTabs[1]));
-        // Active split pane does not show a per-half tab outline inside a Tab Group.
-        assertFalse(mStripLayoutHelper.shouldShowTabOutline(stripTabs[1]));
+        // Both halves of an active grouped Split View show the unified outline (clipped at the
+        // inner seam in TabHandleLayer), while inactive grouped tabs do not.
+        assertTrue(mStripLayoutHelper.shouldShowTabOutline(stripTabs[1]));
+        assertTrue(mStripLayoutHelper.shouldShowTabOutline(stripTabs[2]));
+        assertFalse(mStripLayoutHelper.shouldShowTabOutline(stripTabs[3]));
 
         // Group bottom indicator spans 2 tab slots: 1 Split View + 1 standalone grouped tab.
         StripLayoutGroupTitle groupTitle =

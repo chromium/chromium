@@ -275,6 +275,7 @@ void TabStripSceneLayer::SetConstants(int32_t reorder_background_top_margin,
                                       float tab_underline_thickness,
                                       float tab_underline_corner_radius,
                                       float tab_underline_bottom_margin,
+                                      float split_seam_width,
                                       int64_t activity_creation_uptime_ms) {
   GroupIndicatorLayer::SetConstants(
       reorder_background_top_margin, reorder_background_bottom_margin,
@@ -283,8 +284,7 @@ void TabStripSceneLayer::SetConstants(int32_t reorder_background_top_margin,
 
   TabHandleLayer::SetConstants(tab_underline_thickness,
                                tab_underline_corner_radius,
-                               tab_underline_bottom_margin,
-                               /*split_seam_width=*/1.f);
+                               tab_underline_bottom_margin, split_seam_width);
 
   if (activity_creation_uptime_ms > 0) {
     static_cast<TabStripRootLayer*>(layer().get())
@@ -975,7 +975,8 @@ void TabStripSceneLayer::PutStripTabLayer(
     float divider_offset_x,
     float bottom_margin,
     float top_margin,
-    float content_padding_x,
+    float content_padding_start,
+    float content_padding_end,
     float close_button_padding,
     float close_button_extra_offset,
     float close_button_alpha,
@@ -992,6 +993,8 @@ void TabStripSceneLayer::PutStripTabLayer(
     int32_t stroke_width,
     float folio_foot_length,
     bool is_pinned,
+    tabs::SplitViewPosition split_view_position,
+    int32_t split_seam_inset,
     float underline_opacity,
     float underline_shimmer_offset,
     int32_t underline_start_color,
@@ -1073,15 +1076,14 @@ void TabStripSceneLayer::PutStripTabLayer(
       alert_indicator_opacity, alert_indicator_overlay_drawable,
       alert_indicator_overlay_rotation, alert_indicator_overlay_width,
       toolbar_width, x, y, width, height, content_offset_y, divider_offset_x,
-      bottom_margin, top_margin, content_padding_x, content_padding_x,
+      bottom_margin, top_margin, content_padding_start, content_padding_end,
       close_button_padding, close_button_extra_offset, close_button_alpha,
       is_start_divider_visible, is_end_divider_visible, is_loading,
       spinner_rotation, opacity, is_keyboard_focused,
       keyboard_focus_ring_drawable, keyboard_focus_ring_offset, stroke_width,
-      folio_foot_length, desktop_min_tab_width, tabs::SplitViewPosition::kNone,
-      /*split_seam_inset=*/0, static_cast<SkColor>(divider_tint),
-      underline_opacity, underline_shimmer_offset,
-      static_cast<SkColor>(underline_start_color),
+      folio_foot_length, desktop_min_tab_width, split_view_position,
+      split_seam_inset, static_cast<SkColor>(divider_tint), underline_opacity,
+      underline_shimmer_offset, static_cast<SkColor>(underline_start_color),
       static_cast<SkColor>(underline_end_color), underline_width_threshold);
 }
 

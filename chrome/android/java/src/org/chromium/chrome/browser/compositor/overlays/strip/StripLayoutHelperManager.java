@@ -1016,14 +1016,6 @@ public class StripLayoutHelperManager
                 TraceEvent.scoped("StripLayoutHelperManager.getUpdatedSceneOverlayTree")) {
             assert mTabStripTreeProvider != null;
 
-            Tab activeTab =
-                    mTabModelSelector == null
-                            ? null
-                            : mTabModelSelector
-                                    .getCurrentModel()
-                                    .getTabAt(mTabModelSelector.getCurrentModel().index());
-            int activeTabId = activeTab == null ? TabModel.INVALID_TAB_INDEX : activeTab.getId();
-
             // When tab strip is hiding, animation will trigger the toolbar moving up and tab strip
             // fade-out in place. We use the visible height to decide the transition progress then
             // update the scrim opacity.
@@ -1043,7 +1035,6 @@ public class StripLayoutHelperManager
                     getActiveStripLayoutHelper().getStripLayoutTabsToRender(),
                     getActiveStripLayoutHelper().getStripLayoutGroupTitlesToRender(),
                     mSceneLayerYOffset,
-                    activeTabId,
                     getStripTransitionScrimColor(),
                     mStripTransitionScrimOpacity,
                     getActiveStripLayoutHelper().getLeftPaddingToDraw(),
