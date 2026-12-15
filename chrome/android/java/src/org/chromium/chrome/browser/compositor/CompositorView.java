@@ -282,13 +282,9 @@ public class CompositorView extends FrameLayout
                     !topChanged
                             && !isMultiWindow
                             && getMeasuredWidth() == MeasureSpec.getSize(widthMeasureSpec)
-                            && getMeasuredHeight() > MeasureSpec.getSize(heightMeasureSpec);
-            if (retainHeight
-                    && ChromeFeatureList.sCompositorViewShrinkWhenKeyboardHidden.isEnabled()) {
-                retainHeight =
-                        mWindowAndroid != null
-                                && mWindowAndroid.getKeyboardDelegate().isKeyboardObscuring(this);
-            }
+                            && getMeasuredHeight() > MeasureSpec.getSize(heightMeasureSpec)
+                            && mWindowAndroid != null
+                            && mWindowAndroid.getKeyboardDelegate().isKeyboardObscuring(this);
             if (retainHeight) {
                 heightMeasureSpec =
                         MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY);

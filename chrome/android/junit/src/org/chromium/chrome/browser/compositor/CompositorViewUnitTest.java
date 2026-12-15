@@ -44,11 +44,8 @@ import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.base.test.util.Features.DisableFeatures;
-import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.compositor.layouts.LayoutRenderHost;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.ui.KeyboardVisibilityDelegate;
@@ -126,7 +123,6 @@ public class CompositorViewUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.COMPOSITOR_VIEW_SHRINK_WHEN_KEYBOARD_HIDDEN)
     public void testOnMeasure_shrinksWhenKeyboardHidden() {
         setUpForMeasure();
         when(mWindowAndroid.getKeyboardDelegate()).thenReturn(mKeyboardDelegate);
@@ -149,7 +145,6 @@ public class CompositorViewUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.COMPOSITOR_VIEW_SHRINK_WHEN_KEYBOARD_HIDDEN)
     public void testOnMeasure_retainsHeightWhileKeyboardShowing() {
         setUpForMeasure();
         when(mWindowAndroid.getKeyboardDelegate()).thenReturn(mKeyboardDelegate);
@@ -175,26 +170,6 @@ public class CompositorViewUnitTest {
         mCompositorView.forceLayout();
         measure(1080, 1704);
         assertEquals(1704, mCompositorView.getMeasuredHeight());
-    }
-
-    @Test
-    @DisableFeatures(ChromeFeatureList.COMPOSITOR_VIEW_SHRINK_WHEN_KEYBOARD_HIDDEN)
-    public void testOnMeasure_legacyRetainsHeightWhenFlagDisabled() {
-        setUpForMeasure();
-
-        // Warm-up measure.
-        measure(1080, 1704);
-        mCompositorView.forceLayout();
-
-        // Expands.
-        measure(1080, 1848);
-        assertEquals(1848, mCompositorView.getMeasuredHeight());
-
-        // When flag is disabled, legacy behavior retains the larger height even with keyboard
-        // hidden.
-        mCompositorView.forceLayout();
-        measure(1080, 1704);
-        assertEquals(1848, mCompositorView.getMeasuredHeight());
     }
 
     @Test

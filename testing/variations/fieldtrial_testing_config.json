@@ -10393,7 +10393,6 @@
                         "BottomControlsJankImprovement",
                         "BrowserControlsExtraHideGestures",
                         "BrowserControlsLockoutDuration",
-                        "CompositorViewShrinkWhenKeyboardHidden",
                         "ContextualCueing",
                         "Glic",
                         "GlicActor",
