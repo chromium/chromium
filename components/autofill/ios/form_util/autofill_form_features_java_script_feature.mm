@@ -62,6 +62,15 @@ GetReplacements() {
                 ::kAutofillScopeFormActivityToFocusedFieldIos)
         ? @"true"
         : @"false",
+    @"gCrWebPlaceholderAutofillReportHiddenForms" :
+            base::FeatureList::IsEnabled(::kAutofillReportHiddenFormsIos)
+        ? @"true"
+        : @"false",
+    @"gCrWebPlaceholderAutofillSubmissionDetectionIframes" :
+            base::FeatureList::IsEnabled(
+                ::kAutofillSubmissionDetectionIframesIos)
+        ? @"true"
+        : @"false",
   };
 }
 }  // namespace

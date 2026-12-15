@@ -66,7 +66,9 @@ NSString* GetAutofillTestPlaceholders(const AutofillPlaceholderConfig& config) {
            "var gCrWebPlaceholderAutofillCountFormSubmissionInRenderer = %s;"
            "var gCrWebPlaceholderAutofillSupportContentEditable = %s;"
            "var gCrWebPlaceholderAutofillIgnoreTabIndexForFocusability = %s;"
-           "var gCrWebPlaceholderAutofillScopeFormActivityToFocusedField = %s;",
+           "var gCrWebPlaceholderAutofillScopeFormActivityToFocusedField = %s;"
+           "var gCrWebPlaceholderAutofillReportHiddenForms = %s;"
+           "var gCrWebPlaceholderAutofillSubmissionDetectionIframes = %s;",
           config.autofill_disallow_more_hyphen_like_labels ? "true" : "false",
           config.autofill_support_date_input ? "true" : "false",
           config.autofill_allow_default_prevented_submission ? "true" : "false",
@@ -77,7 +79,9 @@ NSString* GetAutofillTestPlaceholders(const AutofillPlaceholderConfig& config) {
           config.autofill_support_content_editable ? "true" : "false",
           config.autofill_ignore_tab_index_for_focusability ? "true" : "false",
           config.autofill_scope_form_activity_to_focused_field ? "true"
-                                                               : "false"];
+                                                               : "false",
+          config.autofill_report_hidden_forms ? "true" : "false",
+          config.autofill_submission_detection_iframes ? "true" : "false"];
 }
 
 }  // namespace autofill::test

@@ -57,6 +57,7 @@
 #import "ios/web/public/test/web_test_with_web_state.h"
 #import "ios/web/public/ui/crw_web_view_proxy.h"
 #import "testing/gmock/include/gmock/gmock.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "url/origin.h"
 
@@ -1829,6 +1830,848 @@ INSTANTIATE_TEST_SUITE_P(
     [](const ::testing::TestParamInfo<FormMutationTestParams>& info) {
       return std::string(info.param.name);
     });
+
+namespace {
+
+// HTML containing a form with two text fields in a container, and a class
+// hiding the elements.
+constexpr NSString* kHiddenFieldsTestHTML =
+    @"<style>.gone { display: none; }</style>"
+     "<div id='outer'>"
+     "<form id='f'><input id='a'><input id='b'></form>"
+     "</div>";
+
+// Hides the form in `kHiddenFieldsTestHTML`.
+constexpr NSString* kHideFormScript =
+    @"document.getElementById('f').style.display = 'none';";
+
+// Returns the value of the JS feature placeholder wired to
+// `kAutofillReportHiddenFormsIos`.
+constexpr NSString* kIsHiddenFormsFeatureEnabledScript =
+    @"__gCrWeb.getRegisteredApi('autofill_form_features')"
+     ".getFunction('isAutofillReportHiddenFormsEnabled')()";
+
+// Returns true if `form.removal` messages were recorded and all of them report
+// removed forms.
+constexpr NSString* kRemovalMessagesReportRemovedFormsScript =
+    @"window.__gCrRemovalMessages.length > 0 &&"
+     " window.__gCrRemovalMessages.every(m => 'removedFormIDs' in m)";
+
+// Records the `form.removal` messages sent to the browser in
+// `window.__gCrRemovalMessages`, since the browser ignores the messages only
+// reporting hidden elements. Also records whether the last `input` event was
+// trusted in `window.__gCrLastInputTrusted`.
+constexpr NSString* kRecordFormRemovalMessagesScript =
+    @"(() => {"
+     "  window.__gCrRemovalMessages = [];"
+     "  const proto = Object.getPrototypeOf("
+     "      window.webkit.messageHandlers['FormHandlersMessage']);"
+     "  const postMessage = proto.postMessage;"
+     "  proto.postMessage = function(message) {"
+     "    if (message && message.command === 'form.removal') {"
+     "      window.__gCrRemovalMessages.push(message);"
+     "    }"
+     "    return postMessage.apply(this, arguments);"
+     "  };"
+     "  document.addEventListener('input', (event) => {"
+     "    window.__gCrLastInputTrusted = event.isTrusted;"
+     "  }, true);"
+     "})();"
+     "true;";
+
+}  // namespace
+
+// Test fixture base for the reports of typed-in fields that become hidden.
+// Classes setting up features must be listed before it in the base classes, so
+// that the features are initialized before the helper.
+class FormHiddenFieldsTestBase : public FormActivityTabHelperTest {
+ protected:
+  // Loads `html`, tracks form mutations, focuses the web view so that typing
+  // dispatches trusted events, and records the `form.removal` messages.
+  [[nodiscard]] bool LoadHtmlAndTrack(NSString* html) {
+    LoadHtml(html);
+    WebFrame* main_frame = WaitForMainFrame();
+    if (!main_frame) {
+      return false;
+    }
+    TrackFormMutations(main_frame);
+    if (HasFatalFailure() || !FocusWebViewInKeyWindow()) {
+      return false;
+    }
+    if (![ExecuteJavaScript(kRecordFormRemovalMessagesScript) isEqual:@YES]) {
+      ADD_FAILURE() << "Failed to record the form.removal messages.";
+      return false;
+    }
+    return true;
+  }
+
+  // Focuses the field with `field_id` and types text in it, which must dispatch
+  // a trusted `input` event.
+  [[nodiscard]] bool TypeInto(NSString* field_id) {
+    ExecuteJavaScript([NSString
+        stringWithFormat:@"(() => {"
+                          "  window.__gCrLastInputTrusted = false;"
+                          "  document.getElementById('%@').focus();"
+                          "  document.execCommand('insertText', false, 'abc');"
+                          "})();"
+                          "true;",
+                         field_id]);
+    if (![ExecuteJavaScript(@"window.__gCrLastInputTrusted") isEqual:@YES]) {
+      ADD_FAILURE() << "Typing in '" << base::SysNSStringToUTF8(field_id)
+                    << "' didn't dispatch a trusted input event.";
+      return false;
+    }
+    return true;
+  }
+
+  // Waits until the pending checks for hidden typed-in fields ran. They are
+  // scheduled before the timer used here, and with a shorter delay, which makes
+  // the expectations of no report deterministic.
+  [[nodiscard]] bool FlushChecks() {
+    ExecuteJavaScript([NSString
+        stringWithFormat:@"window.__gCrFlushed = false;"
+                          "setTimeout(() => { window.__gCrFlushed = true; }, "
+                          "%d);"
+                          "true;",
+                         3 * kTrackFormMutationsDelayInMs]);
+    return WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+      return [ExecuteJavaScript(@"window.__gCrFlushed") isEqual:@YES];
+    });
+  }
+
+  // Returns the renderer ID of the element with `element_id`.
+  NSString* RendererId(NSString* element_id) {
+    return ExecuteJavaScript([NSString
+        stringWithFormat:
+            @"document.getElementById('%@').getAttribute('__gCrUniqueID')",
+            element_id]);
+  }
+
+  // Returns the `HiddenMessages()` entry of a message reporting the form with
+  // `form_id` as hidden.
+  NSString* HiddenFormEntry(NSString* form_id) {
+    return [NSString stringWithFormat:@"[\"%@\"]|[]", RendererId(form_id)];
+  }
+
+  // Returns the `HiddenMessages()` entry of a message reporting the unowned
+  // field with `field_id` as hidden.
+  NSString* HiddenFieldEntry(NSString* field_id) {
+    return [NSString stringWithFormat:@"[]|[\"%@\"]", RendererId(field_id)];
+  }
+
+  // Returns the hidden forms and fields of each recorded `form.removal` message
+  // reporting hidden elements, as "<hiddenFormIDs>|<hiddenFieldIDs>" entries
+  // separated by ";".
+  NSString* HiddenMessages() {
+    return ExecuteJavaScript(
+        @"window.__gCrRemovalMessages"
+        @"    .filter(m => 'hiddenFormIDs' in m || 'hiddenFieldIDs' in m)"
+        @"    .map(m => m.hiddenFormIDs + '|' + m.hiddenFieldIDs)"
+        @"    .join(';')");
+  }
+
+  // Waits until `HiddenMessages()` returns `expected`, and checks that it still
+  // does once the pending checks ran, i.e. that no other message follows.
+  [[nodiscard]] ::testing::AssertionResult WaitForHiddenMessages(
+      NSString* expected) {
+    const bool received =
+        WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+          return [expected isEqual:HiddenMessages()];
+        });
+    if (!FlushChecks()) {
+      return ::testing::AssertionFailure()
+             << "The pending checks for hidden fields didn't run.";
+    }
+    NSString* messages = HiddenMessages();
+    if (!received || ![expected isEqual:messages]) {
+      return ::testing::AssertionFailure()
+             << "Expected the hidden messages \""
+             << base::SysNSStringToUTF8(expected) << "\", got \""
+             << base::SysNSStringToUTF8([messages description]) << "\".";
+    }
+    return ::testing::AssertionSuccess();
+  }
+};
+
+// Enables `kAutofillReportHiddenFormsIos` before `FormActivityTabHelperTest`
+// constructs its `WebTaskEnvironment`, so that the JS feature placeholders are
+// replaced with these values. `kAutofillSubmissionDetectionIframesIos` is
+// disabled, so that only the edits of text and password fields are tracked.
+class EnableHiddenFormsSetup {
+ public:
+  EnableHiddenFormsSetup() {
+    scoped_feature_list_.InitWithFeatures(
+        {kAutofillReportHiddenFormsIos},
+        {kAutofillSubmissionDetectionIframesIos});
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Test fixture verifying that the typed-in fields that become hidden are
+// reported in `form.removal` messages. `EnableHiddenFormsSetup` must stay first
+// for the feature flag to be initialized before the helper.
+class FormHiddenFieldsTest : public EnableHiddenFormsSetup,
+                             public FormHiddenFieldsTestBase {
+ protected:
+  // Types in a field of the form in `kHiddenFieldsTestHTML`, runs
+  // `hide_script`, and expects the form to be reported once as hidden.
+  void ExpectTrackedFormReportedAfter(NSString* hide_script) {
+    ASSERT_TRUE(LoadHtmlAndTrack(kHiddenFieldsTestHTML));
+    ASSERT_TRUE(TypeInto(@"a"));
+
+    ExecuteJavaScript(hide_script);
+
+    EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"f")));
+    // The message has no batch metadata, so that the form mutation metrics are
+    // unchanged.
+    EXPECT_NSEQ(@NO, ExecuteJavaScript(@"window.__gCrRemovalMessages.some("
+                                       @"    m => 'metadata' in m)"));
+    // The browser ignores the messages only reporting hidden elements.
+    EXPECT_FALSE(observer_->form_removal_info());
+  }
+};
+
+// Tests that `kAutofillReportHiddenFormsIos` is wired to the JS feature
+// placeholder.
+TEST_F(FormHiddenFieldsTest, FeatureWiredToPlaceholder) {
+  LoadHtml(@"<div></div>");
+  ASSERT_TRUE(WaitForMainFrame());
+
+  EXPECT_NSEQ(@YES, ExecuteJavaScript(kIsHiddenFormsFeatureEnabledScript));
+}
+
+// Tests that the tracked form hidden with `display: none` is reported.
+TEST_F(FormHiddenFieldsTest, HidesTrackedFormWithDisplayNone) {
+  ExpectTrackedFormReportedAfter(kHideFormScript);
+}
+
+// Tests that the tracked form hidden with `visibility: hidden` is reported.
+TEST_F(FormHiddenFieldsTest, HidesTrackedFormWithVisibilityHidden) {
+  ExpectTrackedFormReportedAfter(
+      @"document.getElementById('f').style.visibility = 'hidden';");
+}
+
+// Tests that the tracked form hidden with the `hidden` attribute is reported.
+TEST_F(FormHiddenFieldsTest, HidesTrackedFormWithHiddenAttribute) {
+  ExpectTrackedFormReportedAfter(
+      @"document.getElementById('f').hidden = true;");
+}
+
+// Tests that the tracked form hidden by a class added to an ancestor is
+// reported.
+TEST_F(FormHiddenFieldsTest, HidesTrackedFormWithAncestorClass) {
+  ExpectTrackedFormReportedAfter(
+      @"document.getElementById('outer').classList.add('gone');");
+}
+
+// Tests that the tracked form hidden by the inline style of an ancestor is
+// reported.
+TEST_F(FormHiddenFieldsTest, HidesTrackedFormWithAncestorStyle) {
+  ExpectTrackedFormReportedAfter(
+      @"document.getElementById('outer').style.display = 'none';");
+}
+
+// Tests that the tracked form is reported when the `<dialog>` containing it is
+// closed, which removes its `open` attribute.
+TEST_F(FormHiddenFieldsTest, TrackedFormHiddenByClosingDialog) {
+  ASSERT_TRUE(LoadHtmlAndTrack(
+      @"<dialog id='d' open><form id='f'><input id='a'></form></dialog>"));
+  ASSERT_TRUE(TypeInto(@"a"));
+
+  ExecuteJavaScript(@"document.getElementById('d').close();");
+
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"f")));
+}
+
+// Tests that hiding a form where the user didn't type isn't reported.
+TEST_F(FormHiddenFieldsTest, UntouchedFormNotReported) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<form id='f1'><input id='a1'></form>"
+                                "<form id='f2'><input id='a2'></form>"));
+  ASSERT_TRUE(TypeInto(@"a1"));
+
+  ExecuteJavaScript(@"document.getElementById('f2').style.display = 'none';");
+  ASSERT_TRUE(WaitForHiddenMessages(@""));
+
+  ExecuteJavaScript(@"document.getElementById('f1').style.display = 'none';");
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"f1")));
+}
+
+// Tests that hiding a form isn't reported if the user didn't type.
+TEST_F(FormHiddenFieldsTest, NoTypingNoReport) {
+  ASSERT_TRUE(LoadHtmlAndTrack(kHiddenFieldsTestHTML));
+
+  ExecuteJavaScript(kHideFormScript);
+
+  EXPECT_TRUE(WaitForHiddenMessages(@""));
+}
+
+// Tests that fields edited with untrusted events aren't tracked.
+TEST_F(FormHiddenFieldsTest, UntrustedInputNotTracked) {
+  ASSERT_TRUE(LoadHtmlAndTrack(kHiddenFieldsTestHTML));
+  ExecuteJavaScript(
+      @"(() => {"
+      @"  const field = document.getElementById('a');"
+      @"  field.focus();"
+      @"  field.value = 'abc';"
+      @"  field.dispatchEvent(new Event('input', {bubbles: true}));"
+      @"})();"
+      @"true;");
+
+  ExecuteJavaScript(kHideFormScript);
+
+  EXPECT_TRUE(WaitForHiddenMessages(@""));
+}
+
+// Tests that the tracked form is reported when a container inside the form
+// hides all its fields.
+TEST_F(FormHiddenFieldsTest, ContainerInsideFormHidden) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<form id='f'><div id='inner'>"
+                                "<input id='a'><input id='b'>"
+                                "</div></form>"));
+  ASSERT_TRUE(TypeInto(@"a"));
+
+  ExecuteJavaScript(
+      @"document.getElementById('inner').style.display = 'none';");
+
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"f")));
+}
+
+// Tests that the tracked form isn't reported while one of its fields is
+// visible, and that it is reported once that field is hidden even though the
+// user didn't type in it.
+TEST_F(FormHiddenFieldsTest, FormReportedOnlyWhenAllFieldsHidden) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<form id='f'>"
+                                "<div id='step1'><input id='a'></div>"
+                                "<div id='step2'><input id='b'></div>"
+                                "</form>"));
+  ASSERT_TRUE(TypeInto(@"a"));
+
+  ExecuteJavaScript(
+      @"document.getElementById('step1').style.display = 'none';");
+  ASSERT_TRUE(WaitForHiddenMessages(@""));
+
+  ExecuteJavaScript(
+      @"document.getElementById('step2').style.display = 'none';");
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"f")));
+}
+
+// Tests that a visible control that isn't autofillable, e.g. a submit input,
+// doesn't keep the tracked form visible.
+TEST_F(FormHiddenFieldsTest, VisibleNonAutofillableControlIgnored) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<form id='f'>"
+                                "<div id='inner'><input id='a'></div>"
+                                "<input type='submit'>"
+                                "</form>"));
+  ASSERT_TRUE(TypeInto(@"a"));
+
+  ExecuteJavaScript(
+      @"document.getElementById('inner').style.display = 'none';");
+
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"f")));
+}
+
+// Tests that the tracked form is reported when its controls are replaced with a
+// confirmation message, since the form itself isn't removed.
+TEST_F(FormHiddenFieldsTest, FormReplacedWithConfirmationReported) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<form id='f'><input id='a'>"
+                                "<input type='submit'></form>"));
+  ASSERT_TRUE(TypeInto(@"a"));
+
+  ExecuteJavaScript(@"document.getElementById('f').innerHTML ="
+                    @"    '<p>Thank you</p>'; true;");
+
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"f")));
+}
+
+// Tests that a hidden unowned typed-in field is reported.
+TEST_F(FormHiddenFieldsTest, HiddenUnownedFieldReported) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<div id='c'><input id='u'></div>"));
+  ASSERT_TRUE(TypeInto(@"u"));
+
+  ExecuteJavaScript(@"document.getElementById('c').hidden = true;");
+
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFieldEntry(@"u")));
+  // The browser ignores the messages only reporting hidden elements.
+  EXPECT_FALSE(observer_->form_removal_info());
+}
+
+// Tests that typing in a `<textarea>`, which doesn't update the browser's last
+// interacted form, neither replaces the tracked form nor is reported when it is
+// hidden.
+TEST_F(FormHiddenFieldsTest, TextAreaEditKeepsTrackedForm) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<form id='f'><input id='a'></form>"
+                                "<textarea id='t'></textarea>"));
+  ASSERT_TRUE(TypeInto(@"a"));
+  ASSERT_TRUE(TypeInto(@"t"));
+
+  ExecuteJavaScript(@"document.getElementById('f').style.display = 'none';"
+                    @"document.getElementById('t').hidden = true;");
+
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"f")));
+}
+
+// Tests that a visible `<textarea>` keeps the tracked form visible until it is
+// hidden too. Unlike the tracked field types (text fields and `<select>`
+// elements), the controls that keep a form visible include every autofillable
+// control.
+TEST_F(FormHiddenFieldsTest, VisibleTextAreaKeepsTrackedFormVisible) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<form id='f'>"
+                                "<div id='s1'><input id='a'></div>"
+                                "<textarea id='t'></textarea>"
+                                "</form>"));
+  ASSERT_TRUE(TypeInto(@"a"));
+
+  ExecuteJavaScript(@"document.getElementById('s1').hidden = true;");
+  ASSERT_TRUE(WaitForHiddenMessages(@""));
+
+  ExecuteJavaScript(@"document.getElementById('t').hidden = true;");
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"f")));
+}
+
+// Tests that each unowned typed-in field is reported once, when it is hidden.
+TEST_F(FormHiddenFieldsTest, EachUnownedFieldReportedOnce) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<div id='c1'><input id='u1'></div>"
+                                "<div id='c2'><input id='u2'></div>"));
+  ASSERT_TRUE(TypeInto(@"u1"));
+  ASSERT_TRUE(TypeInto(@"u2"));
+
+  ExecuteJavaScript(@"document.getElementById('c1').hidden = true;");
+  ASSERT_TRUE(WaitForHiddenMessages(HiddenFieldEntry(@"u1")));
+
+  ExecuteJavaScript(@"document.getElementById('c2').hidden = true;");
+  EXPECT_TRUE(WaitForHiddenMessages(
+      [NSString stringWithFormat:@"%@;%@", HiddenFieldEntry(@"u1"),
+                                 HiddenFieldEntry(@"u2")]));
+}
+
+// Tests that the tracked form is reported once while it stays hidden.
+TEST_F(FormHiddenFieldsTest, ReportedOncePerHide) {
+  ASSERT_TRUE(LoadHtmlAndTrack(kHiddenFieldsTestHTML));
+  ASSERT_TRUE(TypeInto(@"a"));
+  NSString* hidden_form_entry = HiddenFormEntry(@"f");
+
+  ExecuteJavaScript(kHideFormScript);
+  ASSERT_TRUE(WaitForHiddenMessages(hidden_form_entry));
+
+  ExecuteJavaScript(@"document.getElementById('f').className = 'other';");
+  EXPECT_TRUE(WaitForHiddenMessages(hidden_form_entry));
+}
+
+// Tests that the tracked form isn't reported again when it is shown and hidden
+// again, since its first report submits it, until the user types in it again.
+TEST_F(FormHiddenFieldsTest, ReportedAgainOnlyAfterNewEdit) {
+  ASSERT_TRUE(LoadHtmlAndTrack(kHiddenFieldsTestHTML));
+  ASSERT_TRUE(TypeInto(@"a"));
+  NSString* hidden_form_entry = HiddenFormEntry(@"f");
+  NSString* show_form_script =
+      @"document.getElementById('f').style.display = '';";
+
+  ExecuteJavaScript(kHideFormScript);
+  ASSERT_TRUE(WaitForHiddenMessages(hidden_form_entry));
+
+  ExecuteJavaScript(show_form_script);
+  ASSERT_TRUE(WaitForHiddenMessages(hidden_form_entry));
+  ExecuteJavaScript(kHideFormScript);
+  ASSERT_TRUE(WaitForHiddenMessages(hidden_form_entry));
+
+  ExecuteJavaScript(show_form_script);
+  ASSERT_TRUE(TypeInto(@"a"));
+  ExecuteJavaScript(kHideFormScript);
+  EXPECT_TRUE(WaitForHiddenMessages([NSString
+      stringWithFormat:@"%@;%@", hidden_form_entry, hidden_form_entry]));
+}
+
+// Tests that the tracked form is reported again once the user types in a field
+// shown after the form was reported hidden, e.g. in the next step of a form,
+// even though the nodes showing that field aren't observed.
+TEST_F(FormHiddenFieldsTest, ReportedAgainAfterTypingInNewlyShownField) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<form id='f'>"
+                                "<div id='step1'><input id='a'></div>"
+                                "<div id='step2' hidden><input id='b'></div>"
+                                "</form>"));
+  ASSERT_TRUE(TypeInto(@"a"));
+  NSString* hidden_form_entry = HiddenFormEntry(@"f");
+
+  ExecuteJavaScript(@"document.getElementById('step1').hidden = true;");
+  ASSERT_TRUE(WaitForHiddenMessages(hidden_form_entry));
+
+  ExecuteJavaScript(@"document.getElementById('step2').hidden = false;");
+  ASSERT_TRUE(TypeInto(@"b"));
+  ExecuteJavaScript(@"document.getElementById('step2').hidden = true;");
+  EXPECT_TRUE(WaitForHiddenMessages([NSString
+      stringWithFormat:@"%@;%@", hidden_form_entry, hidden_form_entry]));
+}
+
+// Tests that the tracked form is replaced by the form of the last typed-in
+// field, like the browser's last interacted form.
+TEST_F(FormHiddenFieldsTest, TrackedScopeFollowsLastTypedForm) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<form id='f1'><input id='a1'></form>"
+                                "<form id='f2'><input id='a2'></form>"));
+  ASSERT_TRUE(TypeInto(@"a1"));
+  ASSERT_TRUE(TypeInto(@"a2"));
+
+  ExecuteJavaScript(@"document.getElementById('f1').style.display = 'none';");
+  ASSERT_TRUE(WaitForHiddenMessages(@""));
+
+  ExecuteJavaScript(@"document.getElementById('f2').style.display = 'none';");
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"f2")));
+}
+
+// Tests that a typed-in field moved to another form stops being tracked, and
+// that it keeps the tracked form visible again once the user types in it after
+// it moves back.
+TEST_F(FormHiddenFieldsTest, FieldMovedToOtherFormAndBackTrackedAgain) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<form id='f'><div id='c1'><input id='a'></div>"
+                                "<div id='c2'><input id='b'></div></form>"
+                                "<form id='g'></form>"));
+  ASSERT_TRUE(TypeInto(@"a"));
+  ExecuteJavaScript(@"document.getElementById('g').appendChild("
+                    @"    document.getElementById('a')); true;");
+  ASSERT_TRUE(WaitForHiddenMessages(@""));
+  ExecuteJavaScript(@"document.getElementById('c1').appendChild("
+                    @"    document.getElementById('a')); true;");
+  ASSERT_TRUE(TypeInto(@"a"));
+
+  ExecuteJavaScript(@"document.getElementById('c2').hidden = true;");
+  ASSERT_TRUE(WaitForHiddenMessages(@""));
+
+  ExecuteJavaScript(@"document.getElementById('c1').hidden = true;");
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"f")));
+}
+
+// Tests that the ancestors of a form with a control named `parentElement`,
+// which shadows `HTMLFormElement.parentElement`, are observed.
+TEST_F(FormHiddenFieldsTest, AncestorOfFormWithControlNamedParentElement) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<div id='outer'><form id='f'><input id='a'>"
+                                "<input name='parentElement'></form></div>"));
+  ASSERT_TRUE(TypeInto(@"a"));
+
+  ExecuteJavaScript(@"document.getElementById('outer').hidden = true;");
+
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"f")));
+}
+
+// Tests that a form with two controls named `parentElement`, for which
+// `HTMLFormElement.parentElement` returns a `RadioNodeList`, is reported.
+TEST_F(FormHiddenFieldsTest, FormWithControlsNamedParentElement) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<form id='f'><input id='a'>"
+                                "<input name='parentElement'>"
+                                "<input name='parentElement'></form>"));
+  ASSERT_TRUE(TypeInto(@"a"));
+
+  ExecuteJavaScript(kHideFormScript);
+
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"f")));
+}
+
+// Tests that a removed form with a control named `isConnected`, which shadows
+// `HTMLFormElement.isConnected`, stops being tracked like other removed forms,
+// so that hiding it after it is added back isn't reported.
+TEST_F(FormHiddenFieldsTest, RemovedFormWithControlNamedIsConnected) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<form id='f'><input id='a'>"
+                                "<input name='isConnected'></form>"));
+  ASSERT_TRUE(TypeInto(@"a"));
+  ExecuteJavaScript(@"window.__gCrTestForm = document.getElementById('f');"
+                    @"window.__gCrTestForm.remove(); true;");
+  ASSERT_TRUE(WaitForHiddenMessages(@""));
+
+  ExecuteJavaScript(@"document.body.appendChild(window.__gCrTestForm);"
+                    @"window.__gCrTestForm.style.display = 'none'; true;");
+
+  EXPECT_TRUE(WaitForHiddenMessages(@""));
+}
+
+// Tests that, without `kAutofillSubmissionDetectionIframesIos`, typing in an
+// email field doesn't replace the tracked form, since the browser's last
+// interacted form only follows text and password fields.
+TEST_F(FormHiddenFieldsTest, OtherTextFieldTypeEditKeepsTrackedForm) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<form id='f'><input id='a'></form>"
+                                "<form id='g'><input id='e' type='email'>"
+                                "</form>"));
+  ASSERT_TRUE(TypeInto(@"a"));
+  ASSERT_TRUE(TypeInto(@"e"));
+
+  ExecuteJavaScript(@"document.getElementById('f').style.display = 'none';"
+                    @"document.getElementById('g').style.display = 'none';");
+
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"f")));
+}
+
+// Tests that typing in an unowned field after typing in a form replaces the
+// tracked form with the unowned fields, like the browser's last interacted
+// form.
+TEST_F(FormHiddenFieldsTest, TrackedScopeSwitchesFromFormToUnownedFields) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<form id='f'><input id='a'></form>"
+                                "<div id='c'><input id='u'></div>"));
+  ASSERT_TRUE(TypeInto(@"a"));
+  ASSERT_TRUE(TypeInto(@"u"));
+
+  ExecuteJavaScript(kHideFormScript);
+  ASSERT_TRUE(WaitForHiddenMessages(@""));
+
+  ExecuteJavaScript(@"document.getElementById('c').hidden = true;");
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFieldEntry(@"u")));
+}
+
+// Tests that typing in a form after typing in an unowned field replaces the
+// tracked unowned fields with the form.
+TEST_F(FormHiddenFieldsTest, TrackedScopeSwitchesFromUnownedFieldsToForm) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<form id='f'><input id='a'></form>"
+                                "<div id='c'><input id='u'></div>"));
+  ASSERT_TRUE(TypeInto(@"u"));
+  ASSERT_TRUE(TypeInto(@"a"));
+
+  ExecuteJavaScript(@"document.getElementById('c').hidden = true;");
+  ASSERT_TRUE(WaitForHiddenMessages(@""));
+
+  ExecuteJavaScript(kHideFormScript);
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"f")));
+}
+
+// Tests that typing in a field in a shadow tree, which isn't extracted on iOS,
+// doesn't replace the tracked form.
+TEST_F(FormHiddenFieldsTest, ShadowTreeFieldNotTracked) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<form id='f'><input id='a'></form>"
+                                "<div id='host'></div>"));
+  ASSERT_TRUE(TypeInto(@"a"));
+  ExecuteJavaScript(
+      @"(() => {"
+      @"  const root ="
+      @"      document.getElementById('host').attachShadow({mode: 'open'});"
+      @"  root.innerHTML = '<input id=\"s\">';"
+      @"  window.__gCrLastInputTrusted = false;"
+      @"  root.getElementById('s').focus();"
+      @"  document.execCommand('insertText', false, 'abc');"
+      @"})();"
+      @"true;");
+  ASSERT_NSEQ(@YES, ExecuteJavaScript(@"window.__gCrLastInputTrusted"));
+
+  ExecuteJavaScript(kHideFormScript);
+
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"f")));
+}
+
+// Tests that the typed-in fields aren't tracked anymore once form mutations
+// aren't tracked.
+TEST_F(FormHiddenFieldsTest, StopTrackingStopsHiddenChecks) {
+  ASSERT_TRUE(LoadHtmlAndTrack(kHiddenFieldsTestHTML));
+  ASSERT_TRUE(TypeInto(@"a"));
+
+  ExecuteJavaScript(@"__gCrWeb.getRegisteredApi('formHandlers')"
+                    @"    .getFunction('trackFormMutations')(0);"
+                    @"true;");
+  ExecuteJavaScript(kHideFormScript);
+
+  EXPECT_TRUE(WaitForHiddenMessages(@""));
+}
+
+// Enables `kAutofillReportHiddenFormsIos` and
+// `kAutofillSubmissionDetectionIframesIos` before `FormActivityTabHelperTest`
+// constructs its `WebTaskEnvironment`.
+class EnableHiddenFormsAndIframesSetup {
+ public:
+  EnableHiddenFormsAndIframesSetup() {
+    scoped_feature_list_.InitWithFeatures(
+        {kAutofillReportHiddenFormsIos, kAutofillSubmissionDetectionIframesIos},
+        {});
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Test fixture for the typed-in fields that are only tracked with
+// `kAutofillSubmissionDetectionIframesIos`.
+class FormHiddenFieldsIframesTest : public EnableHiddenFormsAndIframesSetup,
+                                    public FormHiddenFieldsTestBase {};
+
+// Tests that, with `kAutofillSubmissionDetectionIframesIos`, typing in an email
+// field replaces the tracked form, like the browser's last interacted form.
+TEST_F(FormHiddenFieldsIframesTest, OtherTextFieldTypeEditReplacesTrackedForm) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<form id='f'><input id='a'></form>"
+                                "<form id='g'><input id='e' type='email'>"
+                                "</form>"));
+  ASSERT_TRUE(TypeInto(@"a"));
+  ASSERT_TRUE(TypeInto(@"e"));
+
+  ExecuteJavaScript(@"document.getElementById('f').style.display = 'none';");
+  ASSERT_TRUE(WaitForHiddenMessages(@""));
+
+  ExecuteJavaScript(@"document.getElementById('g').style.display = 'none';");
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"g")));
+}
+
+// Parameters for `FormHiddenFieldsMutationTest` covering both form mutation
+// tracking strategies.
+struct FormHiddenFieldsMutationTestParams {
+  const char* name;
+  bool optimize_track_form_mutations;
+};
+
+void PrintTo(const FormHiddenFieldsMutationTestParams& params,
+             std::ostream* os) {
+  *os << params.name;
+}
+
+// Initializes feature flags before `FormActivityTabHelperTest` constructs its
+// `WebTaskEnvironment`, so that the JS feature placeholders are replaced with
+// these values.
+class FormHiddenFieldsMutationFeatureSetup
+    : public ::testing::WithParamInterface<FormHiddenFieldsMutationTestParams> {
+ public:
+  FormHiddenFieldsMutationFeatureSetup() {
+    scoped_feature_list_.InitWithFeatureStates({
+        {kAutofillReportHiddenFormsIos, true},
+        {features::kAutofillTrackFormMutationsOptimizationIos,
+         GetParam().optimize_track_form_mutations},
+    });
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Test fixture verifying the reports of typed-in fields that become hidden
+// together with the form mutations that both form mutation tracking strategies
+// report. `FormHiddenFieldsMutationFeatureSetup` must stay first for the
+// feature flags to be initialized before the helper.
+class FormHiddenFieldsMutationTest
+    : public FormHiddenFieldsMutationFeatureSetup,
+      public FormHiddenFieldsTestBase {};
+
+// Tests that the tracked form moved into a hidden container is reported.
+TEST_P(FormHiddenFieldsMutationTest, FormMovedIntoHiddenContainer) {
+  ASSERT_TRUE(LoadHtmlAndTrack(@"<div id='stash' hidden></div>"
+                                "<div id='modal'>"
+                                "<form id='f'><input id='a'></form>"
+                                "</div>"));
+  ASSERT_TRUE(TypeInto(@"a"));
+
+  // The standard form mutation tracking may also report the moved form as
+  // removed, so only the hidden elements are checked.
+  ExecuteJavaScript(@"document.getElementById('stash').appendChild("
+                    @"    document.getElementById('f'));"
+                    @"true;");
+
+  EXPECT_TRUE(WaitForHiddenMessages(HiddenFormEntry(@"f")));
+}
+
+// Tests that a removed tracked form is only reported as removed, without the
+// hidden elements.
+TEST_P(FormHiddenFieldsMutationTest, RemovedFormNotReportedAsHidden) {
+  ASSERT_TRUE(LoadHtmlAndTrack(kHiddenFieldsTestHTML));
+  ASSERT_TRUE(TypeInto(@"a"));
+
+  ExecuteJavaScript(@"document.getElementById('f').remove();");
+
+  TestFormActivityObserver* block_observer = observer_.get();
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return block_observer->form_removal_info() != nullptr;
+  }));
+  EXPECT_THAT(observer_->form_removal_info()->form_removal_params.removed_forms,
+              SizeIs(1));
+  EXPECT_TRUE(WaitForHiddenMessages(@""));
+  EXPECT_NSEQ(@YES,
+              ExecuteJavaScript(kRemovalMessagesReportRemovedFormsScript));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    /* No InstantiationName */,
+    FormHiddenFieldsMutationTest,
+    ::testing::Values(
+        FormHiddenFieldsMutationTestParams{
+            .name = "Standard",
+            .optimize_track_form_mutations = false,
+        },
+        FormHiddenFieldsMutationTestParams{
+            .name = "TrackFormMutations",
+            .optimize_track_form_mutations = true,
+        }),
+    [](const ::testing::TestParamInfo<FormHiddenFieldsMutationTestParams>&
+           info) { return std::string(info.param.name); });
+
+namespace {
+
+// Disables `kAutofillReportHiddenFormsIos` before `FormActivityTabHelperTest`
+// constructs its `WebState`, so that the test doesn't depend on the field trial
+// configs.
+class DisableHiddenFormsSetup {
+ public:
+  DisableHiddenFormsSetup() {
+    scoped_feature_list_.InitAndDisableFeature(kAutofillReportHiddenFormsIos);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+class FormHiddenFieldsDisabledTest : public DisableHiddenFormsSetup,
+                                     public FormHiddenFieldsTestBase {};
+
+// Tests that disabling `kAutofillReportHiddenFormsIos` wires the JS feature
+// placeholder to false, and that the typed-in fields that become hidden aren't
+// reported while the `form.removal` messages are unchanged.
+TEST_F(FormHiddenFieldsDisabledTest, NoHiddenMessageWhenDisabled) {
+  ASSERT_TRUE(LoadHtmlAndTrack(kHiddenFieldsTestHTML));
+  EXPECT_NSEQ(@NO, ExecuteJavaScript(kIsHiddenFormsFeatureEnabledScript));
+  ASSERT_TRUE(TypeInto(@"a"));
+
+  ExecuteJavaScript(kHideFormScript);
+  ASSERT_TRUE(WaitForHiddenMessages(@""));
+
+  ExecuteJavaScript(@"document.getElementById('f').remove();");
+  TestFormActivityObserver* block_observer = observer_.get();
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return block_observer->form_removal_info() != nullptr;
+  }));
+  EXPECT_TRUE(WaitForHiddenMessages(@""));
+  EXPECT_NSEQ(@YES,
+              ExecuteJavaScript(kRemovalMessagesReportRemovedFormsScript));
+}
+
+}  // namespace
+
+// Tests that the `form.removal` messages only reporting hidden forms and fields
+// are ignored, so that the browser behavior doesn't change yet.
+// TODO(b/585267572): Update once the browser handles the hidden forms and
+// fields.
+TEST_F(FormActivityTabHelperUnitTest, HiddenOnlyFormRemovalIgnored) {
+  web::FakeWebState fake_web_state;
+  auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
+  web::FakeWebFramesManager* frames_manager_ptr = frames_manager.get();
+  fake_web_state.SetWebFramesManager(
+      ContentWorldForAutofillJavascriptFeatures(), std::move(frames_manager));
+  auto main_frame =
+      web::FakeWebFrame::CreateMainWebFrame(GURL("https://chromium.test/"));
+  const std::string frame_id = main_frame->GetFrameId();
+  const url::Origin frame_origin = main_frame->GetSecurityOrigin();
+  frames_manager_ptr->AddWebFrame(std::move(main_frame));
+
+  FormActivityTabHelper* tab_helper =
+      FormActivityTabHelper::GetOrCreateForWebState(&fake_web_state);
+  TestFormActivityObserver test_observer(&fake_web_state);
+  tab_helper->AddObserver(&test_observer);
+  base::HistogramTester histogram_tester;
+
+  web::ScriptMessage message(
+      std::make_unique<base::Value>(base::DictValue()
+                                        .Set("command", "form.removal")
+                                        .Set("frameID", frame_id)
+                                        .Set("hiddenFormIDs", "[\"1\"]")
+                                        .Set("hiddenFieldIDs", "[\"2\"]")),
+      /*is_user_interacting=*/true,
+      /*is_main_frame=*/true,
+      /*request_url=*/std::nullopt, frame_origin);
+  tab_helper->OnFormMessageReceived(&fake_web_state, message);
+
+  tab_helper->RemoveObserver(&test_observer);
+
+  EXPECT_FALSE(test_observer.form_removal_info());
+  EXPECT_EQ(0, test_observer.number_of_events_received());
+  histogram_tester.ExpectTotalCount("Autofill.iOS.FormActivity.SendCount", 0);
+}
 
 class FormContentEditableTest : public base::test::WithFeatureOverride,
                                 public FormActivityTabHelperTest {

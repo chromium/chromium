@@ -67,6 +67,11 @@ BASE_DECLARE_FEATURE(kAutofillRejectFormSubmissionsWithoutUserGesture);
 // Reports JS errors that occur upon handling form submission in the renderer.
 BASE_DECLARE_FEATURE(kAutofillReportFormSubmissionErrors);
 
+// Kill switch for reporting, from JS, the typed-in forms and fields that become
+// hidden. `kAutofillSubmissionDetectionHiddenFormsIos` gates submitting them in
+// the browser.
+BASE_DECLARE_FEATURE(kAutofillReportHiddenFormsIos);
+
 // Scopes keyboard accessory state and form activity event delivery to the
 // active focused field. Acts as a kill switch.
 BASE_DECLARE_FEATURE(kAutofillScopeFormActivityToFocusedFieldIos);

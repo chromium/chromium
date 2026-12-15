@@ -10,13 +10,13 @@
 
 import {processChildFrameMessage} from '//components/autofill/ios/form_util/resources/child_frame_registration_lib.js';
 import {type FormControlElement, HAS_BEEN_PASSWORD_SYMBOL, type PasswordTrackedElement} from '//components/autofill/ios/form_util/resources/fill_constants.js';
-import {isAutofillableElement} from '//components/autofill/ios/form_util/resources/fill_element_inference_util.js';
+import {isAutofillableElement, isSelectElement} from '//components/autofill/ios/form_util/resources/fill_element_inference_util.js';
 import * as fillUtil from '//components/autofill/ios/form_util/resources/fill_util.js';
 import {formSubmitted, reportFormSubmissionError, wasEditedByUser} from '//components/autofill/ios/form_util/resources/fill_web_form.js';
-import {getFieldIdentifier, getFormIdentifier, reportDetectedFormSubmission} from '//components/autofill/ios/form_util/resources/form_utils.js';
+import {getFieldIdentifier, getFormControlElements, getFormIdentifier, reportDetectedFormSubmission} from '//components/autofill/ios/form_util/resources/form_utils.js';
 import {getElementMap} from '//components/autofill/ios/form_util/resources/renderer_id.js';
 import {CrWebApi, gCrWeb} from '//ios/web/public/js_messaging/resources/gcrweb.js';
-import {sendWebKitMessage} from '//ios/web/public/js_messaging/resources/utils.js';
+import {isTextField, sendWebKitMessage} from '//ios/web/public/js_messaging/resources/utils.js';
 
 /**
  * The name of the message handler in the browser layer which will process
@@ -146,6 +146,70 @@ let numberOfPendingMessages: number = 0;
 let formMsgBatchMetadata: FormMsgBatchMetadata = {dropCount: 0};
 
 /**
+ * Attributes whose changes can hide the tracked scope of typed-in fields (see
+ * `observeTrackedScope()`). `open` is removed when a `<dialog>` is closed.
+ */
+const VISIBILITY_ATTRIBUTES = ['style', 'class', 'hidden', 'open'];
+
+// The named controls of a form shadow its properties (e.g. a control named
+// `parentElement`), so these getters are read from `Node.prototype`.
+const isConnectedGetter =
+    Object.getOwnPropertyDescriptor(Node.prototype, 'isConnected')!.get!;
+const parentElementGetter =
+    Object.getOwnPropertyDescriptor(Node.prototype, 'parentElement')!.get!;
+
+/**
+ * Throttling delay of the checks for typed-in fields that became hidden, or 0
+ * if typed-in fields aren't tracked.
+ */
+let hiddenFieldsCheckDelay = 0;
+
+/**
+ * The `MutationObserver` tracking the nodes that can hide the tracked scope of
+ * typed-in fields.
+ */
+let trackedScopeObserver: MutationObserver|null = null;
+
+/**
+ * Timer handle for the throttled checks for typed-in fields that became hidden.
+ */
+let hiddenFieldsCheckTimeout: ReturnType<typeof setTimeout>|null = null;
+
+/**
+ * Form owning the typed-in fields, or null if they are unowned. Like the
+ * browser's last interacted form, it is replaced when the user edits a field
+ * outside of it.
+ */
+let trackedForm: WeakRef<HTMLFormElement>|null = null;
+
+/**
+ * Fields of the tracked scope that the user edited (see `trackTypedInField()`).
+ */
+let typedInFields: Array<WeakRef<FormControlElement>> = [];
+
+/**
+ * Elements of `typedInFields`, for fast lookups.
+ */
+let typedInFieldSet = new WeakSet<Element>();
+
+/**
+ * Visible control of `trackedForm` found while all the typed-in fields are
+ * hidden, which keeps the form visible.
+ */
+let lastVisibleControl: WeakRef<Element>|null = null;
+
+/**
+ * Nodes observed by `trackedScopeObserver`.
+ */
+let observedNodes = new WeakSet<Node>();
+
+/**
+ * Unowned typed-in fields reported as hidden and not seen visible since, so
+ * that each field is reported once per hide.
+ */
+let reportedHiddenElements = new WeakSet<Element>();
+
+/**
  * Retrieves the registered 'autofill_form_features' CrWebApi
  * instance for use in this file.
  */
@@ -198,6 +262,24 @@ function isAutofillTrackFormMutationsOptimizationEnabled(): boolean {
 function isAutofillScopeFormActivityToFocusedFieldEnabled(): boolean {
   return autofillFormFeaturesApi.getFunction(
       'isAutofillScopeFormActivityToFocusedFieldEnabled')();
+}
+
+/**
+ * Returns true if the typed-in forms and fields that become hidden are reported
+ * in `form.removal` messages.
+ */
+function isAutofillReportHiddenFormsEnabled(): boolean {
+  return autofillFormFeaturesApi.getFunction(
+      'isAutofillReportHiddenFormsEnabled')();
+}
+
+/**
+ * Returns true if the edits of all text field types and `<select>` elements
+ * update the last interacted form, rather than only text and password fields.
+ */
+function isAutofillSubmissionDetectionIframesEnabled(): boolean {
+  return autofillFormFeaturesApi.getFunction(
+      'isAutofillSubmissionDetectionIframesEnabled')();
 }
 
 /**
@@ -361,6 +443,11 @@ function formActivity(evt: Event): void {
     'hasUserGesture': evt.isTrusted,
   };
   sendMessageOnNextLoop(msg);
+
+  // Only tracks the edits reported to the browser.
+  if (hiddenFieldsCheckDelay > 0 && updatesLastInteractedForm(evt, target)) {
+    trackTypedInField(target);
+  }
 }
 
 
@@ -928,6 +1015,270 @@ function retainNewTrackedElements(): void {
   scannedEntryCount = elementMap.size;
 }
 
+// Reports the typed-in forms and fields that become hidden, since many pages
+// hide a form after sending it with XHR instead of removing it. Only the nodes
+// that can hide them are observed, to keep the cost low.
+
+/**
+ * Returns true if `node` is connected, even if it is a form with a control
+ * named `isConnected`.
+ */
+function isNodeConnected<T extends Node>(node: T|null|undefined): node is T {
+  return !!node && isConnectedGetter.call(node);
+}
+
+/**
+ * Returns the parent element of `node`, even if it is a form with a control
+ * named `parentElement`.
+ */
+function getParentElement(node: Node): Element|null {
+  return parentElementGetter.call(node);
+}
+
+/**
+ * Returns true if the user's `evt` in `field` updates the browser's last
+ * interacted form (see `ShouldReportInputEvents()` in autofill_agent.mm).
+ */
+function updatesLastInteractedForm(evt: Event, field: Element): boolean {
+  if (!evt.isTrusted) {
+    return false;
+  }
+  const allTypes = isAutofillSubmissionDetectionIframesEnabled();
+  if (evt.type === 'input') {
+    const isTextOrPassword = field instanceof HTMLInputElement &&
+        (field.type === 'text' || field.type === 'password');
+    return isTextOrPassword || (allTypes && isTextField(field));
+  }
+  return evt.type === 'change' && allTypes && isSelectElement(field);
+}
+
+/**
+ * Adds `field` to the typed-in fields, starting a new scope if it is outside
+ * the current one.
+ */
+function trackTypedInField(field: Element): void {
+  // Fields in shadow trees aren't extracted on iOS.
+  if (field.getRootNode() !== document) {
+    return;
+  }
+  const form = (field as FormControlElement).form;
+  const isInTrackedScope =
+      trackedForm ? trackedForm.deref() === form : form === null;
+  if (!isInTrackedScope) {
+    resetTrackedScope();
+    trackedForm = form ? new WeakRef(form) : null;
+  }
+  // A trusted edit shows that the field is visible again.
+  reportedHiddenElements.delete(field);
+  // Already tracked and observed, e.g. on each keystroke.
+  if (typedInFieldSet.has(field) && observedNodes.has(field)) {
+    return;
+  }
+  if (!typedInFieldSet.has(field)) {
+    typedInFields.push(new WeakRef(field as FormControlElement));
+    typedInFieldSet.add(field);
+  }
+  if (!trackedScopeObserver) {
+    trackedScopeObserver = new MutationObserver(onTrackedScopeMutations);
+  }
+  observeTrackedScope();
+}
+
+/**
+ * Observes the `VISIBILITY_ATTRIBUTES` and the direct children (not the
+ * subtrees) of the typed-in fields, the tracked form, `lastVisibleControl` and
+ * their ancestors, which are the nodes that can hide them.
+ */
+function observeTrackedScope(): void {
+  if (!trackedScopeObserver) {
+    return;
+  }
+  trackedScopeObserver.disconnect();
+  observedNodes = new WeakSet();
+  // Drops the fields that were garbage-collected or moved to another form, but
+  // keeps the detached ones in case they are reattached. `undefined` if the
+  // tracked form was garbage-collected, so that no field matches.
+  const form = trackedForm ? trackedForm.deref() : null;
+  typedInFields = typedInFields.filter(ref => {
+    const field = ref.deref();
+    if (!field) {
+      return false;
+    }
+    if (!isNodeConnected(field) || field.form === form) {
+      return true;
+    }
+    typedInFieldSet.delete(field);
+    return false;
+  });
+  const roots: Array<Element|undefined> = [
+    ...typedInFields.map(ref => ref.deref()),
+    trackedForm?.deref(),
+    lastVisibleControl?.deref(),
+  ];
+  for (const root of roots) {
+    // Stops at the first node already observed for a previous root, since its
+    // ancestors are observed too.
+    for (let node: Element|null = isNodeConnected(root) ? root : null;
+         node && !observedNodes.has(node); node = getParentElement(node)) {
+      trackedScopeObserver.observe(node, {
+        attributes: true,
+        attributeFilter: VISIBILITY_ATTRIBUTES,
+        // Detects the observed nodes moved elsewhere, e.g. into a hidden
+        // container.
+        childList: true,
+      });
+      observedNodes.add(node);
+    }
+  }
+}
+
+/**
+ * Schedules a check of the tracked scope if `mutations` may have hidden it.
+ * Mutations are ignored while a check is scheduled, since that check reads the
+ * state when it runs. This bounds the checks to one per delay and guarantees
+ * progress under continuous mutations.
+ */
+function onTrackedScopeMutations(mutations: MutationRecord[]): void {
+  if (hiddenFieldsCheckTimeout) {
+    return;
+  }
+  if (!mutations.some(
+          mutation => mutation.type === 'attributes' ||
+              hasRemovedObservedNode(mutation))) {
+    return;
+  }
+  hiddenFieldsCheckTimeout = setTimeout(() => {
+    hiddenFieldsCheckTimeout = null;
+    reportHiddenTypedInFields();
+  }, hiddenFieldsCheckDelay);
+}
+
+/**
+ * Returns true if `mutation` removed an observed node from its parent, e.g. to
+ * move it elsewhere. Only reads the direct children removed from the target.
+ */
+function hasRemovedObservedNode(mutation: MutationRecord): boolean {
+  for (const node of mutation.removedNodes) {
+    if (observedNodes.has(node)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Returns true if none of the autofillable controls of `form` is visible, or if
+ * it has none left (e.g. replaced with a confirmation message), like desktop's
+ * `FormSubmissionTracker::CanInferFormSubmitted()`. Other controls (e.g.
+ * buttons) are ignored, so that a form collapsed to a summary with a visible
+ * button counts as hidden. Also updates `lastVisibleControl`.
+ */
+function isTrackedFormHidden(form: HTMLFormElement): boolean {
+  lastVisibleControl = null;
+  // The typed-in fields are checked first since one of them is usually visible,
+  // which avoids walking the controls of the form.
+  for (const ref of typedInFields) {
+    const field = ref.deref();
+    if (field && field.form === form && fillUtil.isVisibleNode(field)) {
+      return false;
+    }
+  }
+  for (const control of getFormControlElements(form)) {
+    if (!typedInFieldSet.has(control) && isAutofillableElement(control) &&
+        fillUtil.isVisibleNode(control)) {
+      // While the typed-in fields are hidden, hiding this control must trigger
+      // a check too.
+      lastVisibleControl = new WeakRef(control);
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Updates the hidden state of `element`. Returns true if `element` just became
+ * hidden and must be reported.
+ */
+function updateHiddenState(element: Element, isHidden: boolean): boolean {
+  if (!isHidden) {
+    // Reports `element` again if it is hidden again later.
+    reportedHiddenElements.delete(element);
+    return false;
+  }
+  if (reportedHiddenElements.has(element)) {
+    return false;
+  }
+  reportedHiddenElements.add(element);
+  return true;
+}
+
+/**
+ * Sends a `form.removal` message reporting the tracked form or the unowned
+ * typed-in fields that became hidden, if any. A field is hidden when
+ * `fillUtil.isVisibleNode()` is false, as for `FormFieldData::is_focusable`.
+ */
+function reportHiddenTypedInFields(): void {
+  const hiddenFormIDs: string[] = [];
+  const hiddenFieldIDs: string[] = [];
+  if (trackedForm) {
+    const form = trackedForm.deref();
+    if (!isNodeConnected(form)) {
+      // Removed forms are reported by `formMutationObserver`.
+      resetTrackedScope();
+      return;
+    }
+    if (isTrackedFormHidden(form)) {
+      hiddenFormIDs.push(fillUtil.getUniqueID(form));
+      // Stops tracking, since submitting the form clears the browser's last
+      // interacted form until the user types again, which starts a new scope.
+      resetTrackedScope();
+    }
+  } else {
+    for (const ref of typedInFields) {
+      const field = ref.deref();
+      // Removed fields are reported by `formMutationObserver`, and fields moved
+      // into a form aren't unowned anymore.
+      if (!isNodeConnected(field) || field.form) {
+        continue;
+      }
+      if (updateHiddenState(field, !fillUtil.isVisibleNode(field))) {
+        hiddenFieldIDs.push(fillUtil.getUniqueID(field));
+      }
+    }
+  }
+  // Follows the observed nodes that moved, and `lastVisibleControl`.
+  observeTrackedScope();
+  if (hiddenFormIDs.length === 0 && hiddenFieldIDs.length === 0) {
+    return;
+  }
+  // Sent right away rather than with `sendFormMutationMessagesAfterDelay()`,
+  // whose throttling could drop it, and without batch metadata so that the form
+  // mutation metrics are unchanged.
+  sendWebKitMessage(NATIVE_MESSAGE_HANDLER, {
+    'command': 'form.removal',
+    'frameID': gCrWeb.getFrameId(),
+    'hiddenFormIDs': fillUtil.stringify(hiddenFormIDs),
+    'hiddenFieldIDs': fillUtil.stringify(hiddenFieldIDs),
+  });
+}
+
+/**
+ * Stops tracking the typed-in fields, until the user types again.
+ */
+function resetTrackedScope(): void {
+  trackedScopeObserver?.disconnect();
+  if (hiddenFieldsCheckTimeout) {
+    clearTimeout(hiddenFieldsCheckTimeout);
+    hiddenFieldsCheckTimeout = null;
+  }
+  trackedForm = null;
+  typedInFields = [];
+  typedInFieldSet = new WeakSet();
+  lastVisibleControl = null;
+  observedNodes = new WeakSet();
+  reportedHiddenElements = new WeakSet();
+}
+
 /**
  * Initializes the password field type observer.
  */
@@ -967,6 +1318,9 @@ function cleanUpFormMutationTracking(): void {
   }
   resetDebounceWindowState();
   lastFocusedElement = null;
+  resetTrackedScope();
+  trackedScopeObserver = null;
+  hiddenFieldsCheckDelay = 0;
 }
 
 /**
@@ -987,12 +1341,20 @@ function observeFormMutations(observer: MutationObserver|null): void {
  * |delay| would stop the MutationObserver, if any. Batches
  * messages for removed and added forms together. This relaxes the messages
  * throttling and allows correctly handling form replacements.
+ * If `isAutofillReportHiddenFormsEnabled()`, also reports the typed-in fields
+ * that become hidden, with checks throttled with |delay| (see
+ * `trackTypedInField()`).
  */
 function trackFormMutations(delay: number): void {
   cleanUpFormMutationTracking();
 
   if (!delay) {
     return;
+  }
+
+  // Track the typed-in fields that become hidden.
+  if (isAutofillReportHiddenFormsEnabled()) {
+    hiddenFieldsCheckDelay = delay;
   }
 
   // Track password field mutations.
