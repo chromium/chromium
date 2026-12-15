@@ -150,6 +150,45 @@ public class PrefService {
     }
 
     /**
+     * @param preference The name of a dictionary preference.
+     * @param key The key in the dictionary.
+     * @return The integer value of {@code key}, or 0 if it isn't set.
+     */
+    public int getDictionaryInteger(String preference, String key) {
+        return PrefServiceJni.get()
+                .getDictionaryInteger(mNativePrefServiceAndroid, preference, key);
+    }
+
+    /**
+     * @param preference The name of a dictionary preference.
+     * @param key The key in the dictionary.
+     * @param value The value {@code key} will be set to.
+     */
+    public void setDictionaryInteger(String preference, String key, int value) {
+        PrefServiceJni.get()
+                .setDictionaryInteger(mNativePrefServiceAndroid, preference, key, value);
+    }
+
+    /**
+     * @param preference The name of a dictionary preference.
+     * @param key The key in the dictionary.
+     * @return The long value of {@code key}, or 0 if it isn't set. Longs are stored as strings,
+     *     like base::Int64ToValue().
+     */
+    public long getDictionaryLong(String preference, String key) {
+        return PrefServiceJni.get().getDictionaryLong(mNativePrefServiceAndroid, preference, key);
+    }
+
+    /**
+     * @param preference The name of a dictionary preference.
+     * @param key The key in the dictionary.
+     * @param value The value {@code key} will be set to.
+     */
+    public void setDictionaryLong(String preference, String key, long value) {
+        PrefServiceJni.get().setDictionaryLong(mNativePrefServiceAndroid, preference, key, value);
+    }
+
+    /**
      * @param preference The name of the preference.
      * @return Whether the specified preference is managed.
      */
@@ -286,6 +325,37 @@ public class PrefService {
         }
 
         @Override
+        public int getDictionaryInteger(String preference, String key) {
+            return (Integer) getDictionary(preference).getOrDefault(key, 0);
+        }
+
+        @Override
+        public void setDictionaryInteger(String preference, String key, int value) {
+            setDictionaryValue(preference, key, value);
+        }
+
+        @Override
+        public long getDictionaryLong(String preference, String key) {
+            return (Long) getDictionary(preference).getOrDefault(key, 0L);
+        }
+
+        @Override
+        public void setDictionaryLong(String preference, String key, long value) {
+            setDictionaryValue(preference, key, value);
+        }
+
+        @SuppressWarnings("unchecked")
+        private Map<String, Object> getDictionary(String preference) {
+            return (Map<String, Object>) mValues.getOrDefault(preference, Map.of());
+        }
+
+        private void setDictionaryValue(String preference, String key, Object value) {
+            Map<String, Object> dictionary = new HashMap<>(getDictionary(preference));
+            dictionary.put(key, value);
+            setValue(preference, dictionary);
+        }
+
+        @Override
         public boolean isManagedPreference(String preference) {
             return false;
         }
@@ -377,6 +447,28 @@ public class PrefService {
                 long nativePrefServiceAndroid,
                 @JniType("std::string") String preference,
                 @JniType("std::string") String value);
+
+        int getDictionaryInteger(
+                long nativePrefServiceAndroid,
+                @JniType("std::string") String preference,
+                @JniType("std::string") String key);
+
+        void setDictionaryInteger(
+                long nativePrefServiceAndroid,
+                @JniType("std::string") String preference,
+                @JniType("std::string") String key,
+                int value);
+
+        long getDictionaryLong(
+                long nativePrefServiceAndroid,
+                @JniType("std::string") String preference,
+                @JniType("std::string") String key);
+
+        void setDictionaryLong(
+                long nativePrefServiceAndroid,
+                @JniType("std::string") String preference,
+                @JniType("std::string") String key,
+                long value);
 
         boolean isManagedPreference(
                 long nativePrefServiceAndroid, @JniType("std::string") String preference);

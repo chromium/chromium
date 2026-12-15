@@ -37,3 +37,14 @@ robolectric_library("junit") {
     "//third_party/mockito:mockito_java",
   ]
 }
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "pref_service_android_unittest.cc" ]
+  deps = [
+    "//base",
+    "//components/prefs",
+    "//components/prefs:test_support",
+    "//testing/gtest",
+  ]
+}

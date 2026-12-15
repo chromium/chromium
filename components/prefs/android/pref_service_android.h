@@ -32,22 +32,33 @@ class COMPONENTS_PREFS_EXPORT PrefServiceAndroid {
   base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   void ClearPref(const std::string& preference);
-  bool HasPrefPath(const std::string& preference);
-  bool GetBoolean(const std::string& preference);
+  bool HasPrefPath(const std::string& preference) const;
+  bool GetBoolean(const std::string& preference) const;
   void SetBoolean(const std::string& preference, bool value);
-  int32_t GetInteger(const std::string& preference);
+  int32_t GetInteger(const std::string& preference) const;
   void SetInteger(const std::string& preference, int32_t value);
-  double GetDouble(const std::string& preference);
+  double GetDouble(const std::string& preference) const;
   void SetDouble(const std::string& preference, double value);
-  int64_t GetLong(const std::string& preference);
+  int64_t GetLong(const std::string& preference) const;
   void SetLong(const std::string& preference, int64_t value);
-  std::string GetString(const std::string& preference);
+  std::string GetString(const std::string& preference) const;
   void SetString(const std::string& preference, const std::string& value);
-  bool IsManagedPreference(const std::string& preference);
-  bool HasRecommendation(const std::string& preference);
-  bool IsFollowingRecommendation(const std::string& preference);
-  bool IsRecommendedPreference(const std::string& preference);
-  bool IsDefaultValuePreference(const std::string& preference);
+  // Missing keys read as 0. Longs are stored with base::Int64ToValue().
+  int32_t GetDictionaryInteger(const std::string& preference,
+                               const std::string& key) const;
+  void SetDictionaryInteger(const std::string& preference,
+                            const std::string& key,
+                            int32_t value);
+  int64_t GetDictionaryLong(const std::string& preference,
+                            const std::string& key) const;
+  void SetDictionaryLong(const std::string& preference,
+                         const std::string& key,
+                         int64_t value);
+  bool IsManagedPreference(const std::string& preference) const;
+  bool HasRecommendation(const std::string& preference) const;
+  bool IsFollowingRecommendation(const std::string& preference) const;
+  bool IsRecommendedPreference(const std::string& preference) const;
+  bool IsDefaultValuePreference(const std::string& preference) const;
 
  private:
   raw_ptr<PrefService> pref_service_;
