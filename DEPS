@@ -2373,7 +2373,7 @@ deps = {
     Var('chromium_git') + '/codecs/libgav1.git' + '@' + 'a0774c7f2b727de2bf028f61e9e9318ea7b9212c',
 
   'src/third_party/google-truth/src': {
-      'url': Var('chromium_git') + '/external/github.com/google/truth.git' + '@' + 'b2d781d0a7eb8f89554eb08f91c774c2530c2791',
+      'url': Var('chromium_git') + '/external/github.com/google/truth.git' + '@' + 'ca4b147f35dc568860d07b7efb46d2a1e19a4719',
       'condition': 'checkout_android',
   },
 

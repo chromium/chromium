@@ -2,7 +2,7 @@ Name: Fluent assertions for Java
 Short Name: google-truth
 URL: https://github.com/google/truth
 Version: N/A
-Revision: b2d781d0a7eb8f89554eb08f91c774c2530c2791
+Revision: ca4b147f35dc568860d07b7efb46d2a1e19a4719
 Update Mechanism: Autoroll
 License: Apache-2.0
 License File: LICENSE
