@@ -325,6 +325,56 @@ TEST_F(CredentialProviderServiceTest, TwoStores) {
       UnorderedElementsAre(GURL(kTestUrl1).host(), GURL(kTestUrl2).host()));
 }
 
+// Verifies that when the same login exists in both account and profile password
+// stores, the account store entry takes precedence over the profile store
+// entry.
+TEST_F(CredentialProviderServiceTest, DuplicateLoginPrefersAccountStore) {
+  CoreAccountInfo core_account =
+      identity_test_environment_.MakeAccountAvailable(kEmailFoo)
+          .GetCoreAccountInfo();
+  identity_test_environment_.SetPrimaryAccount(kEmailFoo,
+                                               signin::ConsentLevel::kSignin);
+  CreateCredentialProviderService(/*with_account_store=*/true);
+
+  password_manager::PasswordForm account_form;
+  account_form.url = GURL(kTestUrl1);
+  account_form.username_value = kTestUsername1;
+  account_form.password_value =
+      password_manager::PasswordString(kTestPassword2);
+  account_form.in_store = password_manager::PasswordForm::Store::kAccountStore;
+  account_password_store_->AddLogin(
+      password_manager::FromPasswordForm(account_form));
+  ASSERT_TRUE(WaitForCredentialCount(1u));
+
+  // Add a duplicate login with a different password plus a unique login to the
+  // profile store. Waiting for the unique login ensures the merge ran with both
+  // stores populated.
+  password_manager::PasswordForm profile_duplicate_form = account_form;
+  profile_duplicate_form.password_value =
+      password_manager::PasswordString(kTestPassword1);
+  profile_duplicate_form.in_store =
+      password_manager::PasswordForm::Store::kProfileStore;
+  password_store_->AddLogin(
+      password_manager::FromPasswordForm(profile_duplicate_form));
+
+  password_manager::PasswordForm profile_unique_form;
+  profile_unique_form.url = GURL(kTestUrl2);
+  profile_unique_form.username_value = kTestUsername2;
+  profile_unique_form.password_value =
+      password_manager::PasswordString(kTestPassword1);
+  password_store_->AddLogin(
+      password_manager::FromPasswordForm(profile_unique_form));
+
+  ASSERT_TRUE(WaitForCredentialCount(2u));
+  id<Credential> merged_credential = [credential_store_
+      credentialWithRecordIdentifier:RecordIdentifierForPasswordForm(
+                                         account_form)];
+  ASSERT_TRUE(merged_credential);
+  EXPECT_NSEQ(merged_credential.password,
+              base::SysUTF16ToNSString(kTestPassword2));
+  EXPECT_NSEQ(merged_credential.gaia, core_account.gaia.ToNSString());
+}
+
 // Test that CredentialProviderService observes changes in the password store.
 TEST_F(CredentialProviderServiceTest, PasswordChanges) {
   CreateCredentialProviderService();

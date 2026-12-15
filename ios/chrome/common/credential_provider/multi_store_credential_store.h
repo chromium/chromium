@@ -15,9 +15,9 @@
 // support saving data to disk.
 @interface MultiStoreCredentialStore : NSObject <CredentialStore>
 
-// Initializes the store. `stores` are used as data providers. If 2, or more,
-// credentials share the same unique identifier, the first stores will take
-// precedence.
+// Initializes the store. `stores` are used as data providers. If multiple
+// credentials share the same `recordIdentifier`, earlier stores in `stores`
+// take precedence.
 - (instancetype)initWithStores:(NSArray<id<CredentialStore>>*)stores
     NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;

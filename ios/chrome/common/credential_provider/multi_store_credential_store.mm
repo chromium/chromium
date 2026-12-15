@@ -29,13 +29,16 @@
 #pragma mark - CredentialStore
 
 - (NSArray<id<Credential>>*)credentials {
-  NSMutableSet<id<Credential>>* uniqueCredentials = [[NSMutableSet alloc] init];
-  for (id<CredentialStore> store in self.stores) {
-    for (id<Credential> credential in store.credentials) {
-      [uniqueCredentials addObject:credential];
+  NSArray<id<CredentialStore>>* stores = self.stores;
+  NSMutableArray<NSArray<id<Credential>>*>* credentialLists =
+      [NSMutableArray arrayWithCapacity:stores.count];
+  for (id<CredentialStore> store in stores) {
+    NSArray<id<Credential>>* storeCredentials = store.credentials;
+    if (storeCredentials) {
+      [credentialLists addObject:storeCredentials];
     }
   }
-  return uniqueCredentials.allObjects;
+  return credential_store_util::MergeCredentials(credentialLists);
 }
 
 - (void)getCredentialsWithCompletion:(CredentialFetchCompletion)completion {

@@ -388,6 +388,8 @@ void CredentialProviderService::SyncStore() {
       base::BindOnce(&CredentialProviderService::CompleteSync,
                      weak_ptr_factory_.GetWeakPtr()));
 
+  // Pass `account_credential_store_` first so account credentials take
+  // precedence over duplicate `profile_credential_store_` entries.
   credential_store_util::ReadFromMultipleCredentialStoresAsync(
       @[ account_credential_store_, profile_credential_store_ ],
       std::move(update_store_on_current_thread));
