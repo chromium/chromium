@@ -9,6 +9,7 @@ import android.content.Context;
 import org.chromium.base.Callback;
 import org.chromium.base.CallbackController;
 import org.chromium.base.CancelableRunnable;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.base.task.PostTask;
@@ -33,7 +34,9 @@ public class ReaderModeBottomSheetManager implements Destroyable {
     private static int sBottomSheetPeekDelay = 1500;
 
     static void setBottomSheetPeekDelayForTesting(int delayMs) {
+        int oldValue = sBottomSheetPeekDelay;
         sBottomSheetPeekDelay = delayMs;
+        ResettersForTesting.register(() -> sBottomSheetPeekDelay = oldValue);
     }
 
     private final TabObserver mTabObserver =

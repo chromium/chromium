@@ -31,6 +31,9 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.shadows.ShadowLooper;
 
+import org.chromium.base.FeatureList;
+import org.chromium.base.FeatureOverrides;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -130,7 +133,6 @@ public class ReaderModeBottomSheetManagerTest {
 
     @After
     public void tearDown() {
-        ReaderModeBottomSheetManager.setBottomSheetPeekDelayForTesting(2000);
         if (mManager != null) {
             mManager.destroy();
             mManager = null;
@@ -197,6 +199,31 @@ public class ReaderModeBottomSheetManagerTest {
         // Fast forward past the delay, should not show.
         ShadowLooper.idleMainLooper(2000, TimeUnit.MILLISECONDS);
         verify(mBottomSheetController, never()).requestShowContent(any(), anyBoolean());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.READER_MODE_DELAY_BOTTOM_SHEET_PEEK)
+    public void testPeekDelayOverrideResetsAfterTest() {
+        ReaderModeBottomSheetManager.setBottomSheetPeekDelayForTesting(2000);
+
+        // Run the resetters the test runner runs between tests. This also undoes the
+        // BaseRobolectricTestRule feature setup and @EnableFeatures, so redo those here.
+        try {
+            ResettersForTesting.afterHooksDidExecute();
+        } finally {
+            ResettersForTesting.beforeHooksWillExecute();
+        }
+        FeatureList.setDisableNativeForTesting(true);
+        FeatureOverrides.enable(ChromeFeatureList.READER_MODE_DELAY_BOTTOM_SHEET_PEEK);
+
+        createManagerAndGetTabObserver();
+
+        // The 1500ms default is back: neither setUp()'s 0 nor this test's 2000 leaked.
+        verify(mBottomSheetController, never()).requestShowContent(any(), anyBoolean());
+        ShadowLooper.idleMainLooper(1499, TimeUnit.MILLISECONDS);
+        verify(mBottomSheetController, never()).requestShowContent(any(), anyBoolean());
+        ShadowLooper.idleMainLooper(1, TimeUnit.MILLISECONDS);
+        verify(mBottomSheetController).requestShowContent(any(), anyBoolean());
     }
 
     @Test
