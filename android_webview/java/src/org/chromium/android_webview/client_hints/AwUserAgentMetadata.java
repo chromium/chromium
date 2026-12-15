@@ -7,6 +7,7 @@ package org.chromium.android_webview.client_hints;
 import androidx.annotation.NonNull;
 import androidx.annotation.StringDef;
 
+import org.jni_zero.AccessedByNative;
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniType;
@@ -27,16 +28,29 @@ import java.util.Objects;
  */
 @JNINamespace("android_webview")
 public class AwUserAgentMetadata {
-    private String[][] mBrandVersionList;
-    private String mFullVersion;
-    private String mPlatform;
-    private String mPlatformVersion;
-    private String mArchitecture;
-    private String mModel;
-    private boolean mMobile;
-    private int mBitness;
-    private boolean mWow64;
-    private @FormFactors String[] mFormFactors;
+    @AccessedByNative private String[][] mBrandVersionList;
+
+    @AccessedByNative
+    private @JniType("std::string") String mFullVersion;
+
+    @AccessedByNative
+    private @JniType("std::string") String mPlatform;
+
+    @AccessedByNative
+    private @JniType("std::string") String mPlatformVersion;
+
+    @AccessedByNative
+    private @JniType("std::string") String mArchitecture;
+
+    @AccessedByNative
+    private @JniType("std::string") String mModel;
+
+    @AccessedByNative private boolean mMobile;
+    @AccessedByNative private int mBitness;
+    @AccessedByNative private boolean mWow64;
+
+    @AccessedByNative
+    private @FormFactors @JniType("std::vector<std::string>") String[] mFormFactors;
 
     /** Key for the user-agent metadata properties. */
     @StringDef({
@@ -135,56 +149,6 @@ public class AwUserAgentMetadata {
             }
         }
         return "";
-    }
-
-    @CalledByNative
-    private String[][] getBrandVersionList() {
-        return mBrandVersionList;
-    }
-
-    @CalledByNative
-    private @JniType("std::string") String getFullVersion() {
-        return mFullVersion;
-    }
-
-    @CalledByNative
-    private @JniType("std::string") String getPlatform() {
-        return mPlatform;
-    }
-
-    @CalledByNative
-    private @JniType("std::string") String getPlatformVersion() {
-        return mPlatformVersion;
-    }
-
-    @CalledByNative
-    private @JniType("std::string") String getArchitecture() {
-        return mArchitecture;
-    }
-
-    @CalledByNative
-    private @JniType("std::string") String getModel() {
-        return mModel;
-    }
-
-    @CalledByNative
-    private boolean isMobile() {
-        return mMobile;
-    }
-
-    @CalledByNative
-    private int getBitness() {
-        return mBitness;
-    }
-
-    @CalledByNative
-    private boolean isWow64() {
-        return mWow64;
-    }
-
-    @CalledByNative
-    private @FormFactors @JniType("std::vector<std::string>") String[] getFormFactors() {
-        return mFormFactors;
     }
 
     /**
