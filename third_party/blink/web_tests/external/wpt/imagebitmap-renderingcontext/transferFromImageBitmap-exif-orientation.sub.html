@@ -34,8 +34,7 @@ async function waitForPlaceholderResize(canvas, initialWidth, initialHeight) {
   }
 }
 
-function assertCanvasPixelsMatch(actualCtx, expectedCtx, width, height) {
-  const actual = actualCtx.getImageData(0, 0, width, height).data;
+function assertPixelsMatch(actual, expectedCtx, width, height) {
   const expected = expectedCtx.getImageData(0, 0, width, height).data;
   for (let y = 40; y < height; y += 80) {
     for (let x = 40; x < width; x += 80) {
@@ -46,6 +45,12 @@ function assertCanvasPixelsMatch(actualCtx, expectedCtx, width, height) {
           2, `Pixel at (${x}, ${y}) should match oriented reference`);
     }
   }
+}
+
+function assertCanvasPixelsMatch(actualCtx, expectedCtx, width, height) {
+  assertPixelsMatch(
+      actualCtx.getImageData(0, 0, width, height).data, expectedCtx, width,
+      height);
 }
 
 async function assertExportedImageMatches(
@@ -69,6 +74,12 @@ async function assertExportedBlobMatches(
   await assertExportedImageMatches(
       url, refCtx, expectedWidth, expectedHeight, label);
 }
+
+// Reuse one WebGL context across orientations to avoid hitting context limits.
+const glCanvas = document.createElement("canvas");
+const gl = glCanvas.getContext("webgl");
+const glTexture = gl ? gl.createTexture() : null;
+const glFramebuffer = gl ? gl.createFramebuffer() : null;
 
 for (const orientation of ORIENTATIONS) {
   promise_test(async t => {
@@ -159,6 +170,9 @@ for (const orientation of ORIENTATIONS) {
   }, `Same-origin OffscreenCanvas placeholder renders oriented pixels for EXIF orientation ${orientation}`);
 
   promise_test(async t => {
+    t.add_cleanup(() => {
+      while (gl && gl.getError() !== gl.NO_ERROR) {}
+    });
     const img = await loadImage(`${SAME_ORIGIN_BASE}/squares_${orientation}.jpg`);
     const expectedWidth = img.naturalWidth;
     const expectedHeight = img.naturalHeight;
@@ -202,7 +216,26 @@ for (const orientation of ORIENTATIONS) {
     await assertExportedBlobMatches(
         t, offscreenBlob, refCtx, expectedWidth, expectedHeight,
         "convertToBlob");
-  }, `Same-origin bitmaprenderer canvas drawImage, toDataURL, toBlob, and convertToBlob render oriented pixels for EXIF orientation ${orientation}`);
+
+    // Upload to WebGL via texImage2D must use oriented dimensions and pixels.
+    assert_not_equals(gl, null, "webgl context");
+    gl.bindTexture(gl.TEXTURE_2D, glTexture);
+    gl.texImage2D(
+        gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    assert_equals(gl.getError(), gl.NO_ERROR, "texImage2D error");
+    gl.bindFramebuffer(gl.FRAMEBUFFER, glFramebuffer);
+    gl.framebufferTexture2D(
+        gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, glTexture, 0);
+    assert_equals(
+        gl.checkFramebufferStatus(gl.FRAMEBUFFER), gl.FRAMEBUFFER_COMPLETE,
+        "framebuffer complete");
+    const glPixels = new Uint8Array(expectedWidth * expectedHeight * 4);
+    gl.readPixels(
+        0, 0, expectedWidth, expectedHeight, gl.RGBA, gl.UNSIGNED_BYTE,
+        glPixels);
+    assert_equals(gl.getError(), gl.NO_ERROR, "readPixels error");
+    assertPixelsMatch(glPixels, refCtx, expectedWidth, expectedHeight);
+  }, `Same-origin bitmaprenderer canvas drawImage, toDataURL, toBlob, convertToBlob, and WebGL texImage2D render oriented pixels for EXIF orientation ${orientation}`);
 }
 </script>
 </body>

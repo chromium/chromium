@@ -82,6 +82,7 @@
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/geometry/dom_rect_read_only.h"
+#include "third_party/blink/renderer/core/html/canvas/canvas_rendering_context.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.h"
 #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
 #include "third_party/blink/renderer/core/html/canvas/image_data.h"
@@ -5982,7 +5983,7 @@ void WebGLRenderingContextBase::TexImageStaticBitmapImage(
 
   // Copy using the GPU, if possible.
   if (allow_copy_via_gpu && image->IsTextureBacked() &&
-      CanUseTexImageViaGPU(params)) {
+      image->HasDefaultOrientation() && CanUseTexImageViaGPU(params)) {
     TexImageViaGPU(params, static_cast<AcceleratedStaticBitmapImage*>(image),
                    nullptr);
     return;
@@ -5990,20 +5991,28 @@ void WebGLRenderingContextBase::TexImageStaticBitmapImage(
 
   // Apply orientation if necessary. This should be merged into the
   // transformations performed inside TexImageSkImage.
-  PaintImage paint_image = image->PaintImageForCurrentFrame();
+  sk_sp<SkImage> sk_image;
   if (!image->HasDefaultOrientation()) {
-    paint_image = Image::ResizeAndOrientImage(paint_image, image->Orientation(),
-                                              gfx::Vector2dF(1, 1), 1,
-                                              kInterpolationNone);
+    const gfx::Size oriented_size = image->PreferredDisplaySize();
+    const SkImageInfo src_info =
+        image->PaintImageForCurrentFrame().GetSkImageInfo();
+    SkBitmap oriented_bitmap;
+    if (oriented_bitmap.tryAllocPixels(
+            src_info.makeWH(oriented_size.width(), oriented_size.height())) &&
+        image->ReadPixelsWithOrientation(oriented_bitmap.pixmap())) {
+      oriented_bitmap.setImmutable();
+      sk_image = oriented_bitmap.asImage();
+    }
+  } else {
+    sk_image = image->PaintImageForCurrentFrame().GetSwSkImage();
   }
-
-  sk_sp<SkImage> sk_image = paint_image.GetSwSkImage();
   if (!sk_image) {
     SynthesizeGLError(GL_INVALID_VALUE, func_name, "bad image data");
     return;
   }
-  DCHECK_EQ(sk_image->width(), image->width());
-  DCHECK_EQ(sk_image->height(), image->height());
+  const gfx::Size expected_size = image->PreferredDisplaySize();
+  DCHECK_EQ(sk_image->width(), expected_size.width());
+  DCHECK_EQ(sk_image->height(), expected_size.height());
 
   TexImageSkImage(params, std::move(sk_image));
 }
@@ -6562,10 +6571,21 @@ void WebGLRenderingContextBase::TexImageHelperCanvasRenderingContextHost(
   const char* func_name = GetTexImageFunctionName(params.function_id);
   if (isContextLost())
     return;
+  gfx::Size host_size = context_host->Size();
+  // A `bitmaprenderer` canvas's transferred `StaticBitmapImage` can have
+  // oriented dimensions (`PreferredDisplaySize()`) that differ from the host
+  // `<canvas>` attributes (`context_host->Size()`). Fall back to
+  // `context_host->Size()` if `GetImage()` is null.
+  if (context_host->IsImageBitmapRenderingContext()) {
+    if (scoped_refptr<StaticBitmapImage> host_image =
+            context_host->RenderingContext()->GetImage()) {
+      host_size = host_image->PreferredDisplaySize();
+    }
+  }
   if (!params.width)
-    params.width = context_host->width();
+    params.width = host_size.width();
   if (!params.height)
-    params.height = context_host->height();
+    params.height = host_size.height();
   if (!params.depth)
     params.depth = 1;
 
@@ -6586,7 +6606,7 @@ void WebGLRenderingContextBase::TexImageHelperCanvasRenderingContextHost(
   // copy case, but is redundant for the software upload case
   // (texImageImpl).
   bool selecting_sub_rectangle = false;
-  if (!ValidateTexImageSubRectangle(params, context_host,
+  if (!ValidateTexImageSubRectangle(params, &host_size,
                                     &selecting_sub_rectangle)) {
     return;
   }
