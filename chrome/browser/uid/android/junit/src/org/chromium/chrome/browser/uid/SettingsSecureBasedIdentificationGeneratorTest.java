@@ -15,7 +15,6 @@ import org.mockito.Spy;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Feature;
-import org.chromium.chrome.browser.util.HashUtil;
 
 /** Unit tests for {@link SettingsSecureBasedIdentificationGenerator}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -33,7 +32,8 @@ public class SettingsSecureBasedIdentificationGeneratorTest {
     public void testAndroidIdSuccessWithSalt() {
         String androidId = "42";
         String salt = "mySalt";
-        String expected = HashUtil.getMd5Hash(new HashUtil.Params(androidId).withSalt(salt));
+        // MD5 of "42mySalt" (the Android ID followed by the salt), as lowercase hex.
+        String expected = "47b45cb65086a6380dbc6c7dec107ca8";
         runTest(androidId, salt, expected);
     }
 
@@ -41,7 +41,8 @@ public class SettingsSecureBasedIdentificationGeneratorTest {
     @Feature({"ChromeToMobile", "Omaha"})
     public void testAndroidIdSuccessWithoutSalt() {
         String androidId = "42";
-        String expected = HashUtil.getMd5Hash(new HashUtil.Params(androidId));
+        // MD5 of "42" (the Android ID, no salt), as lowercase hex.
+        String expected = "a1d0c6e83f027327d8461063f4ac58a6";
         runTest(androidId, null, expected);
     }
 
