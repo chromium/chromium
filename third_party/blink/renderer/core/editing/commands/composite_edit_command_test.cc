@@ -7,12 +7,15 @@
 #include "third_party/blink/renderer/core/css/css_property_value_set.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/text.h"
+#include "third_party/blink/renderer/core/editing/commands/create_link_command.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/editing/selection_template.h"
 #include "third_party/blink/renderer/core/editing/testing/editing_test_base.h"
 #include "third_party/blink/renderer/core/editing/visible_position.h"
 #include "third_party/blink/renderer/core/editing/visible_units.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/html/forms/html_input_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
 #include "third_party/blink/renderer/core/html/html_br_element.h"
 #include "third_party/blink/renderer/core/keywords.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
@@ -476,6 +479,81 @@ TEST_F(CompositeEditCommandTest,
   text = To<Text>(div->firstChild());
   // No replacement should occur; the text remains unchanged.
   EXPECT_FALSE(text->data().contains(uchar::kNoBreakSpace));
+}
+
+TEST_F(CompositeEditCommandTest, CreateLinkDisallowedInPlainTextControls) {
+  SetBodyContent(
+      "<input id='inp' value='hello'>"
+      "<textarea id='ta'>world</textarea>"
+      "<div id='plain' contenteditable='plaintext-only'>plain</div>"
+      "<div id='rich' contenteditable='true'>rich</div>");
+
+  auto* input = To<HTMLInputElement>(GetElementById("inp"));
+  Element* input_editor = input->InnerEditorElement();
+  input->Focus();
+  input->SetSelectionRange(2, 2);
+  EXPECT_FALSE(
+      MakeGarbageCollected<CreateLinkCommand>(GetDocument(), "https://a.test/")
+          ->Apply());
+  EXPECT_EQ(nullptr, input_editor->QuerySelector(AtomicString("a")));
+  EXPECT_EQ("hello", input->Value());
+
+  input->select();
+  EXPECT_FALSE(
+      MakeGarbageCollected<CreateLinkCommand>(GetDocument(), "https://a.test/")
+          ->Apply());
+  EXPECT_EQ(nullptr, input_editor->QuerySelector(AtomicString("a")));
+  EXPECT_EQ("hello", input->Value());
+
+  auto* textarea = To<HTMLTextAreaElement>(GetElementById("ta"));
+  Element* textarea_editor = textarea->InnerEditorElement();
+  textarea->Focus();
+  textarea->SetSelectionRange(2, 2);
+  EXPECT_FALSE(
+      MakeGarbageCollected<CreateLinkCommand>(GetDocument(), "https://a.test/")
+          ->Apply());
+  EXPECT_EQ(nullptr, textarea_editor->QuerySelector(AtomicString("a")));
+  EXPECT_EQ("world", textarea->Value());
+
+  textarea->select();
+  EXPECT_FALSE(
+      MakeGarbageCollected<CreateLinkCommand>(GetDocument(), "https://a.test/")
+          ->Apply());
+  EXPECT_EQ(nullptr, textarea_editor->QuerySelector(AtomicString("a")));
+  EXPECT_EQ("world", textarea->Value());
+
+  Element* plain = GetElementById("plain");
+  Selection().SetSelection(SelectionInDomTree::Builder()
+                               .Collapse(Position(plain->firstChild(), 2))
+                               .Build(),
+                           SetSelectionOptions());
+  EXPECT_FALSE(
+      MakeGarbageCollected<CreateLinkCommand>(GetDocument(), "https://a.test/")
+          ->Apply());
+  EXPECT_EQ("plain", plain->GetInnerHTMLString());
+
+  Selection().SetSelection(
+      SelectionInDomTree::Builder()
+          .SetBaseAndExtent(Position(plain->firstChild(), 0),
+                            Position(plain->firstChild(), 5))
+          .Build(),
+      SetSelectionOptions());
+  EXPECT_FALSE(
+      MakeGarbageCollected<CreateLinkCommand>(GetDocument(), "https://a.test/")
+          ->Apply());
+  EXPECT_EQ("plain", plain->GetInnerHTMLString());
+
+  Element* rich = GetElementById("rich");
+  Selection().SetSelection(
+      SelectionInDomTree::Builder()
+          .SetBaseAndExtent(Position(rich->firstChild(), 0),
+                            Position(rich->firstChild(), 4))
+          .Build(),
+      SetSelectionOptions());
+  EXPECT_TRUE(
+      MakeGarbageCollected<CreateLinkCommand>(GetDocument(), "https://a.test/")
+          ->Apply());
+  EXPECT_EQ("<a href=\"https://a.test/\">rich</a>", rich->GetInnerHTMLString());
 }
 
 }  // namespace blink
