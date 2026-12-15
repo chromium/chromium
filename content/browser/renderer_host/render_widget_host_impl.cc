@@ -3388,7 +3388,10 @@ void RenderWidgetHostImpl::UpdateTooltipFromKeyboard(
     const std::u16string& tooltip_text,
     base::i18n::TextDirection text_direction_hint,
     const gfx::Rect& bounds) {
-  if (!GetView()) {
+  if (!GetView() ||
+      (!base::FeatureList::IsEnabled(features::kKeyboardAccessibleTooltip) &&
+       !base::CommandLine::ForCurrentProcess()->HasSwitch(
+           switches::kEnableExperimentalWebPlatformFeatures))) {
     return;
   }
 
@@ -3397,7 +3400,10 @@ void RenderWidgetHostImpl::UpdateTooltipFromKeyboard(
 }
 
 void RenderWidgetHostImpl::ClearKeyboardTriggeredTooltip() {
-  if (!GetView()) {
+  if (!GetView() ||
+      (!base::FeatureList::IsEnabled(features::kKeyboardAccessibleTooltip) &&
+       !base::CommandLine::ForCurrentProcess()->HasSwitch(
+           switches::kEnableExperimentalWebPlatformFeatures))) {
     return;
   }
 

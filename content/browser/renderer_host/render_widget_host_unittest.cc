@@ -15,6 +15,7 @@
 
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/i18n/rtl.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -23,6 +24,7 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_tick_clock.h"
 #include "base/time/time.h"
@@ -97,6 +99,7 @@
 #include "third_party/blink/public/mojom/input/touch_event.mojom.h"
 #include "ui/base/clipboard/clipboard_constants.h"
 #include "ui/base/cursor/cursor.h"
+#include "ui/base/ui_base_features.h"
 #include "ui/display/display_util.h"
 #include "ui/display/screen.h"
 #include "ui/events/base_event_utils.h"
@@ -107,6 +110,7 @@
 #include "ui/events/keycodes/keyboard_code_conversion.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/canvas.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
 
@@ -313,6 +317,27 @@ class TestView : public TestRenderWidgetHostView {
   bool HasActiveUnboundedSurface() const override {
     return has_active_unbounded_surface_;
   }
+  void UpdateTooltipFromKeyboard(const std::u16string& tooltip_text,
+                                 const gfx::Rect& bounds) override {
+    ++keyboard_tooltip_update_count_;
+    last_keyboard_tooltip_text_ = tooltip_text;
+    last_keyboard_tooltip_bounds_ = bounds;
+  }
+  void ClearKeyboardTriggeredTooltip() override {
+    ++keyboard_tooltip_clear_count_;
+  }
+  int keyboard_tooltip_update_count() const {
+    return keyboard_tooltip_update_count_;
+  }
+  int keyboard_tooltip_clear_count() const {
+    return keyboard_tooltip_clear_count_;
+  }
+  const std::u16string& last_keyboard_tooltip_text() const {
+    return last_keyboard_tooltip_text_;
+  }
+  const gfx::Rect& last_keyboard_tooltip_bounds() const {
+    return last_keyboard_tooltip_bounds_;
+  }
 
  protected:
   WebMouseWheelEvent unhandled_wheel_event_;
@@ -330,6 +355,10 @@ class TestView : public TestRenderWidgetHostView {
   std::vector<base::OnceCallback<void(const CopyFromSurfaceResult&)>>
       copy_from_surface_callbacks_;
   bool has_active_unbounded_surface_ = false;
+  int keyboard_tooltip_update_count_ = 0;
+  int keyboard_tooltip_clear_count_ = 0;
+  std::u16string last_keyboard_tooltip_text_;
+  gfx::Rect last_keyboard_tooltip_bounds_;
 };
 
 // MockRenderViewHostDelegateView ------------------------------------------
@@ -5045,6 +5074,41 @@ TEST_F(RenderWidgetHostTest, ExpectedUserActivationNotificationHistograms) {
   }
   histogram_tester.ExpectBucketCount(
       "Event.UserActivation.Verification.QueueSize", max_notifications, 1);
+}
+
+TEST_F(RenderWidgetHostTest, UpdateTooltipFromKeyboardFeatureGate) {
+  const gfx::Rect bounds(10, 20, 30, 40);
+
+  // Disabled by default: requests are ignored.
+  host_->UpdateTooltipFromKeyboard(u"tooltip", base::i18n::LEFT_TO_RIGHT,
+                                   bounds);
+  host_->ClearKeyboardTriggeredTooltip();
+  EXPECT_EQ(0, view_->keyboard_tooltip_update_count());
+  EXPECT_EQ(0, view_->keyboard_tooltip_clear_count());
+
+  // Enabled via kKeyboardAccessibleTooltip feature flag.
+  {
+    base::test::ScopedFeatureList scoped_feature_list(
+        features::kKeyboardAccessibleTooltip);
+    host_->UpdateTooltipFromKeyboard(u"tooltip", base::i18n::LEFT_TO_RIGHT,
+                                     bounds);
+    host_->ClearKeyboardTriggeredTooltip();
+    EXPECT_EQ(1, view_->keyboard_tooltip_update_count());
+    EXPECT_EQ(1, view_->keyboard_tooltip_clear_count());
+    EXPECT_EQ(bounds, view_->last_keyboard_tooltip_bounds());
+  }
+
+  // Enabled via --enable-experimental-web-platform-features switch.
+  {
+    base::test::ScopedCommandLine scoped_command_line;
+    scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+        switches::kEnableExperimentalWebPlatformFeatures);
+    host_->UpdateTooltipFromKeyboard(u"tooltip", base::i18n::LEFT_TO_RIGHT,
+                                     bounds);
+    host_->ClearKeyboardTriggeredTooltip();
+    EXPECT_EQ(2, view_->keyboard_tooltip_update_count());
+    EXPECT_EQ(2, view_->keyboard_tooltip_clear_count());
+  }
 }
 
 }  // namespace content
