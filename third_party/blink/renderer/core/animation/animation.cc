@@ -120,6 +120,12 @@ namespace {
 #define VERIFY_PAINT_CLEAN_LOG_ONCE()
 #endif
 
+bool ShouldDeferPromiseSettlement() {
+  return ScriptForbiddenScope::IsScriptForbidden() ||
+         (ScriptForbiddenScope::WillBeScriptForbidden() &&
+          RuntimeEnabledFeatures::PreserveScriptForbiddenInLifecycleEnabled());
+}
+
 enum class PseudoPriority {
   kNone,
   kScrollMarkerGroupBefore,
@@ -1632,8 +1638,14 @@ void Animation::ResetPendingTasks() {
   // 6. Let animation’s current ready promise be the result of creating a new
   //    resolved Promise object with value animation in the relevant Realm of
   //    animation.
-  if (ready_promise_)
-    RejectAndResetPromiseMaybeAsync(ready_promise_.Get());
+  if (ready_promise_) {
+    // Detach synchronously so subsequent reads of `ready` observe a fresh
+    // resolved promise even when rejection is deferred to a task.
+    AnimationPromise* old_promise = ready_promise_.Release();
+    if (old_promise->GetState() == AnimationPromise::kPending) {
+      RejectPromiseMaybeAsync(old_promise);
+    }
+  }
 }
 
 // ----------------------------------------------
@@ -1708,7 +1720,7 @@ void Animation::PauseInternal(ExceptionState& exception_state) {
   if (pending_play_) {
     pending_play_ = false;
   } else if (ready_promise_) {
-    ready_promise_->Reset();
+    ready_promise_ = nullptr;
   }
 
   // 10. Schedule a task to be executed at the first possible moment where both
@@ -1920,7 +1932,7 @@ void Animation::PlayInternal(AutoRewind auto_rewind,
   // 12. If has pending ready promise is false, let animation’s current ready
   //     promise be a new promise in the relevant Realm of animation.
   if (ready_promise_ && !has_pending_ready_promise) {
-    ready_promise_->Reset();
+    ready_promise_ = nullptr;
   }
 
   // 13. Schedule a task to run as soon as animation is ready.
@@ -2055,6 +2067,9 @@ void Animation::UpdateFinishedState(UpdateType update_type,
     inactive_ = false;
     pending_finish_notification_ = false;
     committed_finish_notification_ = false;
+    if (IsFinishedPromiseResolved()) {
+      ResetFinishedPromise();
+    }
     return;
   }
 
@@ -2144,9 +2159,8 @@ void Animation::UpdateFinishedState(UpdateType update_type,
     //    create a new promise.
     inactive_ = pending_finish_notification_ = committed_finish_notification_ =
         false;
-    if (finished_promise_ &&
-        finished_promise_->GetState() == AnimationPromise::kResolved) {
-      finished_promise_->Reset();
+    if (IsFinishedPromiseResolved()) {
+      ResetFinishedPromise();
     }
   }
 }
@@ -2196,9 +2210,12 @@ void Animation::CommitFinishNotification() {
   }
 
   // 2. Resolve animation’s current finished promise object with animation.
-  if (finished_promise_ &&
+  if (finished_promise_ && !IsFinishedPromiseResolved() &&
       finished_promise_->GetState() == AnimationPromise::kPending) {
     ResolvePromiseMaybeAsync(finished_promise_.Get());
+    if (finished_promise_->GetState() == AnimationPromise::kPending) {
+      is_finished_promise_resolve_pending_ = true;
+    }
   }
 
   // 3. Create an AnimationPlaybackEvent, finishEvent.
@@ -2337,7 +2354,7 @@ bool Animation::HasPendingActivity() const {
   // processed.
   bool has_pending_promise =
       (CalculateAnimationPlayState() != V8AnimationPlayState::Enum::kIdle) &&
-      finished_promise_ &&
+      finished_promise_ && !IsFinishedPromiseResolved() &&
       finished_promise_->GetState() == AnimationPromise::kPending;
 
   bool can_trigger = false;
@@ -3470,10 +3487,14 @@ void Animation::cancel() {
     ResetPendingTasks();
 
     if (finished_promise_) {
-      if (finished_promise_->GetState() == AnimationPromise::kPending)
-        RejectAndResetPromiseMaybeAsync(finished_promise_.Get());
-      else
-        finished_promise_->Reset();
+      if (!IsFinishedPromiseResolved() &&
+          finished_promise_->GetState() == AnimationPromise::kPending) {
+        AnimationPromise* old_promise = finished_promise_;
+        ResetFinishedPromise();
+        RejectPromiseMaybeAsync(old_promise);
+      } else {
+        ResetFinishedPromise();
+      }
     }
 
     const AtomicString& event_type = event_type_names::kCancel;
@@ -3734,33 +3755,54 @@ void Animation::InvalidateNormalizedTiming() {
     effect()->InvalidateNormalizedTiming();
 }
 
+bool Animation::IsFinishedPromiseResolved() const {
+  return finished_promise_ &&
+         (is_finished_promise_resolve_pending_ ||
+          finished_promise_->GetState() == AnimationPromise::kResolved);
+}
+
+void Animation::ResetFinishedPromise() {
+  is_finished_promise_resolve_pending_ = false;
+  if (!finished_promise_) {
+    return;
+  }
+  if (ExecutionContext* context = GetExecutionContext()) {
+    finished_promise_ = MakeGarbageCollected<AnimationPromise>(context);
+    // Do not report unhandled rejections of the finished promise.
+    finished_promise_->MarkAsHandled();
+  } else {
+    finished_promise_ = nullptr;
+  }
+}
+
 void Animation::ResolvePromiseMaybeAsync(AnimationPromise* promise) {
-  if (ScriptForbiddenScope::IsScriptForbidden()) {
-    GetExecutionContext()
-        ->GetTaskRunner(TaskType::kDOMManipulation)
-        ->PostTask(FROM_HERE,
-                   BindOnce(&AnimationPromise::Resolve<Animation*>,
-                            WrapPersistent(promise), WrapPersistent(this)));
+  if (ShouldDeferPromiseSettlement()) {
+    if (ExecutionContext* context = GetExecutionContext()) {
+      context->GetTaskRunner(TaskType::kDOMManipulation)
+          ->PostTask(FROM_HERE,
+                     BindOnce(&AnimationPromise::Resolve<Animation*>,
+                              WrapPersistent(promise), WrapPersistent(this)));
+    }
   } else {
     promise->Resolve(this);
   }
 }
 
-void Animation::RejectAndResetPromise(AnimationPromise* promise) {
+// static
+void Animation::RejectPromise(AnimationPromise* promise) {
   promise->Reject(
       MakeGarbageCollected<DOMException>(DOMExceptionCode::kAbortError));
-  promise->Reset();
 }
 
-void Animation::RejectAndResetPromiseMaybeAsync(AnimationPromise* promise) {
-  if (ScriptForbiddenScope::IsScriptForbidden()) {
-    GetExecutionContext()
-        ->GetTaskRunner(TaskType::kDOMManipulation)
-        ->PostTask(FROM_HERE,
-                   BindOnce(&Animation::RejectAndResetPromise,
-                            WrapPersistent(this), WrapPersistent(promise)));
+void Animation::RejectPromiseMaybeAsync(AnimationPromise* promise) {
+  if (ShouldDeferPromiseSettlement()) {
+    if (ExecutionContext* context = GetExecutionContext()) {
+      context->GetTaskRunner(TaskType::kDOMManipulation)
+          ->PostTask(FROM_HERE, BindOnce(&Animation::RejectPromise,
+                                         WrapPersistent(promise)));
+    }
   } else {
-    RejectAndResetPromise(promise);
+    RejectPromise(promise);
   }
 }
 

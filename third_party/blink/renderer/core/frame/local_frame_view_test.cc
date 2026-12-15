@@ -25,9 +25,12 @@
 #include "third_party/blink/renderer/core/css/css_style_declaration.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/exported/web_plugin_container_impl.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
+#include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_input_element.h"
 #include "third_party/blink/renderer/core/html/html_anchor_element.h"
 #include "third_party/blink/renderer/core/html/html_div_element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
@@ -52,6 +55,7 @@
 #include "third_party/blink/renderer/core/view_transition/view_transition.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition_skip_reason.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition_utils.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_artifact.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_controller.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
@@ -2611,6 +2615,241 @@ TEST_F(LocalFrameViewTest, PluginsMutationUsesSnapshotWhenKillSwitchDisabled) {
   container1->Dispose();
   container2->Dispose();
   container3->Dispose();
+}
+
+TEST_F(LocalFrameViewSimTest,
+       OuterScriptForbiddenScopePreservedInUpdateStyleAndLayout) {
+  ResizeView(gfx::Size(800, 600));
+
+  for (bool preserve : {false, true}) {
+    SCOPED_TRACE(testing::Message() << "preserve=" << preserve);
+    ScopedPreserveScriptForbiddenInLifecycleForTest flag(preserve);
+
+    SimRequest main_resource("https://example.com/", "text/html");
+    LoadURL("https://example.com/");
+    main_resource.Complete(R"HTML(
+      <!doctype html>
+      <style>
+        @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+        #target { animation: fade 10s linear; }
+      </style>
+      <div id="target"></div>
+      <script>
+        const anim = document.getElementById('target').getAnimations()[0];
+        anim.finished.catch(() => {
+          document.title = 'rejected';
+        });
+      </script>
+    )HTML");
+    Compositor().BeginFrame();
+    GetDocument().GetAgent().PerformMicrotaskCheckpoint();
+    EXPECT_TRUE(GetDocument().title().empty());
+
+    GetElementById("target")->setAttribute(html_names::kStyleAttr,
+                                           AtomicString("animation: none"));
+    {
+      ScriptForbiddenScope forbid_script;
+      GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kTest);
+    }
+    GetDocument().GetAgent().PerformMicrotaskCheckpoint();
+
+    if (preserve) {
+      // Outer ScriptForbiddenScope stayed active in UpdateStyleAndLayout(), so
+      // promise rejection was deferred to a DOMManipulation task.
+      EXPECT_TRUE(GetDocument().title().empty());
+      test::RunPendingTasks();
+      EXPECT_EQ(GetDocument().title(), "rejected");
+    } else {
+      // Legacy AllowUserAgentScript overrode the outer ScriptForbiddenScope.
+      EXPECT_EQ(GetDocument().title(), "rejected");
+    }
+  }
+}
+
+TEST_F(LocalFrameViewSimTest,
+       ContainerQueryChangeEventDeferredUnderOuterScriptForbiddenScope) {
+  ScopedElementMatchContainerForTest enable_match_container(true);
+  ResizeView(gfx::Size(800, 600));
+
+  for (bool preserve : {false, true}) {
+    SCOPED_TRACE(testing::Message() << "preserve=" << preserve);
+    ScopedPreserveScriptForbiddenInLifecycleForTest flag(preserve);
+
+    SimRequest main_resource("https://example.com/", "text/html");
+    LoadURL("https://example.com/");
+    main_resource.Complete(R"HTML(
+      <!doctype html>
+      <div id="c" style="container-type: inline-size; width: 50px; height: 50px">
+        <div id="t"></div>
+      </div>
+      <script>
+        window.changeCount = 0;
+        window.cql = document.getElementById('t').matchContainer('(width > 100px)');
+        window.cql.addEventListener('change', () => {
+          window.changeCount++;
+          document.title = 'changed=' + window.changeCount;
+        });
+      </script>
+    )HTML");
+    Compositor().BeginFrame();
+    EXPECT_TRUE(GetDocument().title().empty());
+    EXPECT_FALSE(Compositor().NeedsBeginFrame());
+
+    // When no container query changed, an outer ScriptForbiddenScope must not
+    // schedule a spurious follow-up frame.
+    GetDocument().View()->ScheduleAnimation();
+    {
+      ScriptForbiddenScope forbid_script;
+      Compositor().BeginFrame();
+    }
+    EXPECT_FALSE(Compositor().NeedsBeginFrame());
+
+    GetElementById("c")->setAttribute(
+        html_names::kStyleAttr,
+        AtomicString(
+            "container-type: inline-size; width: 200px; height: 50px"));
+    {
+      ScriptForbiddenScope forbid_script;
+      Compositor().BeginFrame();
+      if (preserve) {
+        EXPECT_TRUE(GetDocument().title().empty());
+      } else {
+        EXPECT_EQ(GetDocument().title(), "changed=1");
+      }
+    }
+    // With preserve=true, RunContainerQueryListSteps() must schedule a
+    // follow-up frame to deliver the deferred change event.
+    EXPECT_EQ(Compositor().NeedsBeginFrame(), preserve);
+
+    if (preserve) {
+      // On a subsequent clean frame, the deferred change event is delivered.
+      Compositor().BeginFrame();
+      EXPECT_EQ(GetDocument().title(), "changed=1");
+      EXPECT_FALSE(Compositor().NeedsBeginFrame());
+    }
+  }
+}
+
+TEST_F(LocalFrameViewSimTest,
+       CssAnimationCancelReplacesFinishedPromiseSynchronouslyInBeginFrame) {
+  ResizeView(gfx::Size(800, 600));
+
+  for (bool preserve : {false, true}) {
+    SCOPED_TRACE(testing::Message() << "preserve=" << preserve);
+    ScopedPreserveScriptForbiddenInLifecycleForTest flag(preserve);
+
+    SimRequest main_resource("https://example.com/", "text/html");
+    LoadURL("https://example.com/");
+    main_resource.Complete(R"HTML(
+      <!doctype html>
+      <style>
+        @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+        #target { animation: fade 10s linear; }
+      </style>
+      <div id="target"></div>
+      <div id="box" style="width: 50px; height: 50px"></div>
+      <script>
+        window.anim = document.getElementById('target').getAnimations()[0];
+        window.oldFinished = window.anim.finished;
+        window.oldRejected = false;
+        window.newRejected = false;
+        window.replacedBeforeRO = false;
+        window.oldFinished.catch(() => { window.oldRejected = true; });
+        new ResizeObserver(() => {
+          if (window.checkOnResize) {
+            window.checkOnResize = false;
+            window.replacedBeforeRO = (window.anim.finished !== window.oldFinished);
+            window.anim.play();
+            window.anim.finished.catch(() => { window.newRejected = true; });
+            document.title = 'ro=' + window.replacedBeforeRO;
+          }
+        }).observe(document.getElementById('box'));
+      </script>
+    )HTML");
+    Compositor().BeginFrame();
+    GetDocument().GetAgent().PerformMicrotaskCheckpoint();
+
+    // Cancel the CSS animation and resize #box so ResizeObserver runs in the
+    // same BeginFrame after UpdateStyleAndLayout(), before any queued task.
+    ClassicScript::CreateUnspecifiedScript("window.checkOnResize = true;")
+        ->RunScript(GetDocument().domWindow());
+    GetElementById("target")->setAttribute(html_names::kStyleAttr,
+                                           AtomicString("animation: none"));
+    GetElementById("box")->setAttribute(
+        html_names::kStyleAttr, AtomicString("width: 100px; height: 50px"));
+    Compositor().BeginFrame();
+    GetDocument().GetAgent().PerformMicrotaskCheckpoint();
+
+    // Even when rejection is deferred to a task under WillBeScriptForbidden(),
+    // `anim.finished` must be replaced synchronously before ResizeObserver
+    // runs.
+    EXPECT_EQ(GetDocument().title(), "ro=true");
+
+    test::RunPendingTasks();
+    GetDocument().GetAgent().PerformMicrotaskCheckpoint();
+
+    ClassicScript::CreateUnspecifiedScript(
+        "document.title = 'old=' + window.oldRejected + ',new=' + "
+        "window.newRejected + ',state=' + window.anim.playState;")
+        ->RunScript(GetDocument().domWindow());
+    EXPECT_EQ(GetDocument().title(), "old=true,new=false,state=running");
+  }
+}
+
+TEST_F(LocalFrameViewSimTest,
+       CanvasSensitiveStateClearDeferredUnderOuterScriptForbiddenScope) {
+  ScopedCanvasDrawElementForTest forced_canvas_draw_element_feature(true);
+  ResizeView(gfx::Size(800, 600));
+
+  for (bool preserve : {false, true}) {
+    SCOPED_TRACE(testing::Message() << "preserve=" << preserve);
+    ScopedPreserveScriptForbiddenInLifecycleForTest flag(preserve);
+
+    SimRequest main_resource("https://example.com/", "text/html");
+    LoadURL("https://example.com/");
+    main_resource.Complete(R"HTML(
+      <!doctype html>
+      <canvas id="canvas" content="drawable" width="200" height="200">
+        <input id="input_id" drawable>
+      </canvas>
+    )HTML");
+
+    auto* canvas = To<HTMLCanvasElement>(GetElementById("canvas"));
+    auto* input = To<HTMLInputElement>(GetElementById("input_id"));
+    input->SetSuggestedValue("secret_input");
+
+    // Run style/layout first so DidRecalcStyle() schedules sensitive-state
+    // clearing before the BeginFrame() below resets NeedsBeginFrame().
+    GetDocument().View()->UpdateLifecycleToLayoutClean(
+        DocumentUpdateReason::kTest);
+    EXPECT_TRUE(GetDocument().HasScheduledSensitiveStateClearForCanvas());
+
+    {
+      ScriptForbiddenScope forbid_script;
+      Compositor().BeginFrame();
+      if (preserve) {
+        EXPECT_EQ(input->SuggestedValue(), "secret_input");
+        // Must not expose painted sensitive pixels while clear is pending.
+        EXPECT_FALSE(canvas->GetCanvasDrawablePaintRecord(input->GetDomNodeId())
+                         .has_value());
+      } else {
+        EXPECT_TRUE(input->SuggestedValue().IsNull());
+        EXPECT_TRUE(canvas->GetCanvasDrawablePaintRecord(input->GetDomNodeId())
+                        .has_value());
+      }
+    }
+
+    if (preserve) {
+      // ClearScheduledSensitiveStateForCanvas() must schedule a follow-up frame
+      // when deferring under an outer ScriptForbiddenScope.
+      EXPECT_TRUE(Compositor().NeedsBeginFrame());
+      Compositor().BeginFrame();
+      EXPECT_TRUE(input->SuggestedValue().IsNull());
+      EXPECT_EQ(WebAutofillState::kNotFilled, input->GetAutofillState());
+      EXPECT_TRUE(canvas->GetCanvasDrawablePaintRecord(input->GetDomNodeId())
+                      .has_value());
+    }
+  }
 }
 
 }  // namespace

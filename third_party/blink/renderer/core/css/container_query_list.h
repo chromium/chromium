@@ -33,6 +33,7 @@ class CORE_EXPORT ContainerQueryList final
   String query() const;
 
   bool UpdateMatches();
+  bool NeedsMatchUpdate();
   void MarkCacheStale();
   Element* GetElement() const { return element_.Get(); }
 

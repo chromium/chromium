@@ -111,6 +111,21 @@ bool ContainerQueryListController::NotifyChanges() {
   return dispatched;
 }
 
+bool ContainerQueryListController::HasPendingChanges() const {
+  for (Element* element : elements_) {
+    auto it = lists_by_element_.find(element);
+    if (it == lists_by_element_.end()) {
+      continue;
+    }
+    for (ContainerQueryList* list : *it->value) {
+      if (list->NeedsMatchUpdate()) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 void ContainerQueryListController::Trace(Visitor* visitor) const {
   visitor->Trace(elements_);
   visitor->Trace(lists_by_element_);

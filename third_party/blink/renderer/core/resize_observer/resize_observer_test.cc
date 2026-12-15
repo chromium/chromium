@@ -20,8 +20,10 @@
 #include "third_party/blink/renderer/core/testing/sim/sim_compositor.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/loader/fetch/script_fetch_options.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 
 namespace blink {
@@ -283,6 +285,132 @@ TEST_F(ResizeObserverUnitTest, TestMemoryLeaks) {
   ThreadState::Current()->CollectAllGarbageForTesting();
   WebHeap::CollectAllGarbageForTesting();
   ASSERT_EQ(observers.empty(), true);
+}
+
+TEST_F(ResizeObserverUnitTest,
+       PendingNotificationDeferredUnderOuterScriptForbiddenScope) {
+  ResizeView(gfx::Size(800, 600));
+  for (bool preserve : {false, true}) {
+    SCOPED_TRACE(testing::Message() << "preserve=" << preserve);
+    ScopedPreserveScriptForbiddenInLifecycleForTest flag(preserve);
+    ConsoleMessages().clear();
+
+    SimRequest main_resource("https://example.com/", "text/html");
+    LoadURL("https://example.com/");
+    main_resource.Complete(R"HTML(
+      <!doctype html>
+      <div id="target" style="width: 100px; height: 100px"></div>
+      <script>
+        window.resizeCount = 0;
+        const ro = new ResizeObserver(() => {
+          window.resizeCount++;
+          document.title = 'count=' + window.resizeCount;
+        });
+        ro.observe(document.getElementById('target'));
+      </script>
+    )HTML");
+
+    // Also observe with an internal C++ ResizeObserver::Delegate, which does
+    // not execute author script and should still run when script is forbidden.
+    auto* delegate = MakeGarbageCollected<TestResizeObserverDelegate>(Window());
+    ResizeObserver* internal_observer =
+        ResizeObserver::Create(&Window(), delegate);
+    internal_observer->observe(GetElementById("target"));
+
+    {
+      ScriptForbiddenScope forbid_script;
+      Compositor().BeginFrame();
+      EXPECT_EQ(delegate->CallCount(), 1);
+      if (preserve) {
+        EXPECT_TRUE(GetDocument().title().empty());
+      } else {
+        EXPECT_EQ(GetDocument().title(), "count=1");
+      }
+    }
+    // With preserve=true, NotifyResizeObservers() must schedule a follow-up
+    // frame for the deferred script observations.
+    EXPECT_EQ(Compositor().NeedsBeginFrame(), preserve);
+
+    if (preserve) {
+      // On the next clean frame, the deferred JS observation is delivered
+      // without re-firing the already-delivered C++ delegate.
+      Compositor().BeginFrame();
+      EXPECT_EQ(delegate->CallCount(), 1);
+      EXPECT_EQ(GetDocument().title(), "count=1");
+      EXPECT_FALSE(Compositor().NeedsBeginFrame());
+    }
+    EXPECT_TRUE(ConsoleMessages().empty());
+  }
+}
+
+TEST_F(ResizeObserverUnitTest,
+       LoopLimitErrorDeferredUnderOuterScriptForbiddenScope) {
+  class ResizingDelegate final : public ResizeObserver::Delegate {
+   public:
+    explicit ResizingDelegate(Element* element_to_resize)
+        : element_to_resize_(element_to_resize) {}
+
+    void OnResize(
+        const HeapVector<Member<ResizeObserverEntry>>& entries) override {
+      if (!did_resize_ && element_to_resize_) {
+        did_resize_ = true;
+        element_to_resize_->setAttribute(
+            html_names::kStyleAttr, AtomicString("width: 200px; height: 50px"));
+      }
+    }
+
+    void Trace(Visitor* visitor) const override {
+      ResizeObserver::Delegate::Trace(visitor);
+      visitor->Trace(element_to_resize_);
+    }
+
+   private:
+    Member<Element> element_to_resize_;
+    bool did_resize_ = false;
+  };
+
+  ResizeView(gfx::Size(800, 600));
+  ConsoleMessages().clear();
+
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!doctype html>
+    <div id="outer" style="width: 100px; height: 50px">
+      <div id="inner" style="width: 50px; height: 50px"></div>
+    </div>
+    <script>
+      window.errorCount = 0;
+      window.addEventListener('error', () => {
+        window.errorCount++;
+        document.title = 'error=' + window.errorCount;
+      });
+    </script>
+  )HTML");
+
+  // Observing #inner at a deeper depth and resizing its shallower ancestor
+  // #outer triggers SkippedObservations() (the ResizeObserver loop limit).
+  Element* outer = GetElementById("outer");
+  Element* inner = GetElementById("inner");
+  auto* outer_delegate =
+      MakeGarbageCollected<TestResizeObserverDelegate>(Window());
+  auto* inner_delegate = MakeGarbageCollected<ResizingDelegate>(outer);
+  ResizeObserver::Create(&Window(), outer_delegate)->observe(outer);
+  ResizeObserver::Create(&Window(), inner_delegate)->observe(inner);
+
+  {
+    ScriptForbiddenScope forbid_script;
+    Compositor().BeginFrame();
+  }
+
+  // Must not crash or fire window.onerror while script is forbidden, and must
+  // schedule a follow-up frame for the skipped observation.
+  EXPECT_TRUE(GetDocument().title().empty());
+  EXPECT_TRUE(Compositor().NeedsBeginFrame());
+
+  // On the subsequent clean frame, #outer's deferred observation delivers.
+  Compositor().BeginFrame();
+  EXPECT_EQ(outer_delegate->CallCount(), 2);
 }
 
 }  // namespace blink

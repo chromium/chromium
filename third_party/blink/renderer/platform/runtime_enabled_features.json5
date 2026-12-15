@@ -5886,6 +5886,16 @@
       base_feature: "none",
     },
     {
+      // When enabled, LocalFrameView lifecycle updates do not use
+      // ScriptForbiddenScope::AllowUserAgentScript to override an outer
+      // ScriptForbiddenScope, and isolated SVG document
+      // lifecycle/setup/shutdown paths enter ScriptForbiddenScope.
+      // Kill switch for https://crbug.com/595753124.
+      // Landed in M161, remove after M163.
+      name: "PreserveScriptForbiddenInLifecycle",
+      status: "stable",
+    },
+    {
       // When enabled, a range selection whose endpoint has no visible position
       // but is itself editable keeps its raw position during selection
       // canonicalization instead of collapsing to a caret. This keeps

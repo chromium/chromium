@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/svg/svg_resource_document_content.h"
 
+#include "base/run_loop.h"
+#include "base/test/bind.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/svg/svg_document_resource_tracker.h"
@@ -36,6 +38,22 @@ class SVGResourceDocumentContentSimTest : public SimTest {
     GetDocument()
         .GetTaskRunner(task_queue)
         ->PostTask(FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  // Completes `resource` inside a networking task so the end-of-task microtask
+  // checkpoint runs nested <image> loader microtasks (matching browser
+  // networking tasks), since IsolatedSVGDocumentHost suppresses ad-hoc
+  // microtask checkpoints while ScriptForbiddenScope is active.
+  void CompleteResourceInNetworkingTask(SimSubresourceRequest& resource,
+                                        const String& content) {
+    base::RunLoop run_loop;
+    GetDocument()
+        .GetTaskRunner(TaskType::kNetworking)
+        ->PostTask(FROM_HERE, base::BindLambdaForTesting([&] {
+                     resource.Complete(content);
+                     run_loop.Quit();
+                   }));
     run_loop.Run();
   }
 };
@@ -128,7 +146,7 @@ TEST_F(SVGResourceDocumentContentSimTest, AsyncLoadCompleteCallbackRace) {
       "<!doctype html><svg><use href='resource.svg#root'/></svg>");
 
   svg_resource.Start();
-  svg_resource.Complete(R"SVG(
+  CompleteResourceInNetworkingTask(svg_resource, R"SVG(
     <svg id="root" xmlns="http://www.w3.org/2000/svg">
       <rect width="100" height="100" fill="url(#p)"/>
       <defs>
@@ -182,15 +200,11 @@ TEST_F(SVGResourceDocumentContentSimTest,
       <image href="data:image/gif;base64,R0lGODdhCQAJAKEAAO6C7v8A/6Ag8AAAACwAAAAACQAJAAACFISPaWLhLhh4UNIQG81zswiGIlgAADs="/>
     </svg>)SVG");
   svg_resource.Start();
-  svg_resource.Complete(svg_resource_content);
+  CompleteResourceInNetworkingTask(svg_resource, svg_resource_content);
 
   // Flush tasks on the "internal loading" task queue. IsolatedSVGDocumentHost
   // will post/run the async-loading-complete callback on this task queue.
-  base::RunLoop run_loop;
-  GetDocument()
-      .GetTaskRunner(TaskType::kInternalLoading)
-      ->PostTask(FROM_HERE, run_loop.QuitClosure());
-  run_loop.Run();
+  FlushTaskQueue(TaskType::kInternalLoading);
 
   // We don't expect the below to trigger a revalidation, but a new load, so
   // setup the subresource again.

@@ -21,6 +21,7 @@
 #include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
 #include "third_party/blink/renderer/core/dom/document_lifecycle.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
+#include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
@@ -33,13 +34,16 @@
 #include "third_party/blink/renderer/core/svg/animation/smil_time_container.h"
 #include "third_party/blink/renderer/core/svg/graphics/svg_image_chrome_client.h"
 #include "third_party/blink/renderer/core/svg/graphics/svg_image_for_container.h"
+#include "third_party/blink/renderer/core/svg/svg_image_element.h"
 #include "third_party/blink/renderer/core/svg/svg_svg_element.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/graphics/graphics_context.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_canvas.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/loader/fetch/ad_tagging_utils.h"
+#include "third_party/blink/renderer/platform/loader/fetch/memory_cache.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
@@ -1352,6 +1356,83 @@ TEST_F(SVGImageTest, AllowedDuringOuterSlotAssignmentRecalcForbiddenScope) {
   ASSERT_TRUE(SlotAssignmentRecalcForbiddenScope::IsForbidden());
   PumpFrame();
   EXPECT_TRUE(SlotAssignmentRecalcForbiddenScope::IsForbidden());
+}
+
+TEST_F(SVGImageTest, PaintRecordForCurrentFrameForbidsScript) {
+  class ScriptForbiddenLifecycleObserver final
+      : public GarbageCollected<ScriptForbiddenLifecycleObserver>,
+        public LocalFrameView::LifecycleNotificationObserver {
+   public:
+    void WillStartLifecycleUpdate(const LocalFrameView&) override {
+      ++call_count_;
+      was_script_forbidden_ = ScriptForbiddenScope::IsScriptForbidden();
+    }
+    void DidFinishLifecycleUpdate(const LocalFrameView&) override {}
+
+    int CallCount() const { return call_count_; }
+    bool WasScriptForbidden() const { return was_script_forbidden_; }
+
+   private:
+    int call_count_ = 0;
+    bool was_script_forbidden_ = false;
+  };
+
+  static constexpr char kSimpleSvg[] = R"SVG(
+    <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
+      <rect width="100" height="100" fill="green"/>
+    </svg>
+  )SVG";
+
+  for (bool preserve : {false, true}) {
+    SCOPED_TRACE(testing::Message() << "preserve=" << preserve);
+    ScopedPreserveScriptForbiddenInLifecycleForTest flag(preserve);
+
+    Load(base::span_from_cstring(kSimpleSvg), /*should_pause=*/false);
+    auto* frame = To<LocalFrame>(GetImage().GetPageForTesting()->MainFrame());
+    auto* observer = MakeGarbageCollected<ScriptForbiddenLifecycleObserver>();
+    frame->View()->RegisterForLifecycleNotifications(observer);
+
+    PumpFrame();
+
+    EXPECT_EQ(observer->CallCount(), 1);
+    EXPECT_EQ(observer->WasScriptForbidden(), preserve);
+    frame->View()->UnregisterFromLifecycleNotifications(observer);
+    ResetImage();
+  }
+}
+
+TEST_F(SVGImageTest, IsolatedDocumentHostForbidsScriptDuringLoad) {
+  static constexpr char kSvgWithDataImage[] = R"SVG(
+    <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
+      <image id="img" href="data:image/gif;base64,R0lGODdhCQAJAKEAAO6C7v8A/6Ag8AAAACwAAAAACQAJAAACFISPaWLhLhh4UNIQG81zswiGIlgAADs="/>
+    </svg>
+  )SVG";
+
+  for (bool preserve : {false, true}) {
+    SCOPED_TRACE(testing::Message() << "preserve=" << preserve);
+    ScopedPreserveScriptForbiddenInLifecycleForTest flag(preserve);
+    MemoryCache::Get()->EvictResources();
+
+    scoped_refptr<SVGImage> image = SVGImage::CreateForTesting(nullptr);
+    image->SetData(
+        SharedBuffer::Create(base::span_from_cstring(kSvgWithDataImage)),
+        /*all_data_received=*/true);
+
+    // When PreserveScriptForbiddenInLifecycle is enabled,
+    // IsolatedSVGDocumentHost enters ScriptForbiddenScope during setup,
+    // suppressing FinishedParsing()'s ad-hoc microtask checkpoint so the nested
+    // <image> loader microtask has not yet populated CachedImage().
+    Document* svg_doc =
+        To<LocalFrame>(image->GetPageForTesting()->MainFrame())->GetDocument();
+    ASSERT_TRUE(svg_doc);
+    auto* img =
+        To<SVGImageElement>(svg_doc->getElementById(AtomicString("img")));
+    ASSERT_TRUE(img);
+    EXPECT_EQ(img->CachedImage() == nullptr, preserve);
+
+    svg_doc->GetAgent().PerformMicrotaskCheckpoint();
+    EXPECT_NE(img->CachedImage(), nullptr);
+  }
 }
 
 TEST_F(SVGImageSimTest, ClearImageDefersSVGImageRelease) {

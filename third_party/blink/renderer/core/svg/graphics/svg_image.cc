@@ -27,6 +27,8 @@
 
 #include "third_party/blink/renderer/core/svg/graphics/svg_image.h"
 
+#include <optional>
+
 #include "base/check.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
@@ -505,6 +507,11 @@ std::optional<PaintRecord> SVGImage::PaintRecordForCurrentFrame(
   // re-laying out the image.
   ImageObserverDisabler disable_image_observer(this);
 
+  std::optional<ScriptForbiddenScope> forbid_script;
+  if (RuntimeEnabledFeatures::PreserveScriptForbiddenInLifecycleEnabled()) {
+    forbid_script.emplace();
+  }
+
   if (LayoutSVGRoot* layout_root = LayoutRoot()) {
     layout_root->SetContainerSize(
         PhysicalSize::FromSizeFFloor(draw_info.ContainerSize()));
@@ -890,6 +897,10 @@ void SVGImage::UpdateLifecycleForUse(
   // Temporarily disable change notifications triggered by the lifecycle
   // update.
   ImageObserverDisabler disable_image_observer(this);
+  std::optional<ScriptForbiddenScope> forbid_script;
+  if (RuntimeEnabledFeatures::PreserveScriptForbiddenInLifecycleEnabled()) {
+    forbid_script.emplace();
+  }
   SlotAssignmentRecalcForbiddenScope::AllowForSVGImage allow_slot_recalc(
       base::PassKey<SVGImage>(), *GetFrame()->GetDocument());
   GetFrame()->View()->UpdateAllLifecyclePhasesExceptPaint(

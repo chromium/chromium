@@ -2109,6 +2109,9 @@ class CORE_EXPORT Document : public ContainerNode,
   // true if any element's state actually changed. Called from the document
   // lifecycle, before paint.
   bool ClearScheduledSensitiveStateForCanvas();
+  bool HasScheduledSensitiveStateClearForCanvas() const {
+    return !elements_needing_canvas_sensitive_state_clear_.empty();
+  }
 
 #if EXPENSIVE_DCHECKS_ARE_ON()
   void AssertLayoutTreeUpdatedAfterLayout();

@@ -608,9 +608,11 @@ class CORE_EXPORT Animation : public EventTarget,
                               int group) override {}
 
   using AnimationPromise = ScriptPromiseProperty<Animation, DOMException>;
+  bool IsFinishedPromiseResolved() const;
+  void ResetFinishedPromise();
   void ResolvePromiseMaybeAsync(AnimationPromise*);
-  void RejectAndResetPromise(AnimationPromise*);
-  void RejectAndResetPromiseMaybeAsync(AnimationPromise*);
+  static void RejectPromise(AnimationPromise*);
+  void RejectPromiseMaybeAsync(AnimationPromise*);
 
   // Updates the finished state of the animation. If the update is the result of
   // a discontinuous time change then the value for current time is not bound by
@@ -734,6 +736,10 @@ class CORE_EXPORT Animation : public EventTarget,
 
   // Indicates finish notification has been handled.
   bool committed_finish_notification_;
+  // Indicates `finished_promise_` has a queued task to resolve it, so its
+  // ScriptPromiseProperty state is still kPending even though resolution was
+  // committed.
+  bool is_finished_promise_resolve_pending_ = false;
   // Holds a 'finished' event queued for asynchronous dispatch via the
   // ScriptedAnimationController. This object remains active until the
   // event is actually dispatched.

@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/resize_observer/resize_observer_controller.h"
 
+#include <algorithm>
+
 #include "base/auto_reset.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/resize_observer/resize_observer.h"
@@ -64,6 +66,11 @@ bool ResizeObserverController::SkippedObservations() {
       return true;
   }
   return false;
+}
+
+bool ResizeObserverController::HasPendingScriptObservations() const {
+  return std::ranges::any_of(observers_,
+                             &ResizeObserver::HasPendingScriptObservations);
 }
 
 void ResizeObserverController::DeliverObservations() {

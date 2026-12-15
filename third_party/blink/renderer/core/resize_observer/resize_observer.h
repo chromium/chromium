@@ -69,6 +69,7 @@ class CORE_EXPORT ResizeObserver final
   // Returns depth of shallowest observed node, kDepthLimit if none.
   size_t GatherObservations(size_t deeper_than);
   bool SkippedObservations() { return skipped_observations_; }
+  bool HasPendingScriptObservations() const;
   void DeliverObservations();
   void ClearObservations();
 

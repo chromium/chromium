@@ -2451,6 +2451,51 @@ TEST_P(AnimationAnimationTestNoCompositing,
   EXPECT_FALSE(animation->HasPendingActivity());
 }
 
+TEST_P(AnimationAnimationTestNoCompositing,
+       DeferredFinishThenPlayAndCancelDoesNotCrash) {
+  ScriptState* script_state =
+      ToScriptStateForMainWorld(GetDocument().GetFrame());
+  ScriptState::Scope scope(script_state);
+
+  // 1. Positive duration: deferred finish resolution followed by play() and
+  // cancel() before the queued DOMManipulation task runs must detach the old
+  // promise cleanly and not hit DCHECK_EQ(GetState(), kPending).
+  v8::Local<v8::Promise> old_finished =
+      animation->finished(script_state).V8Promise();
+  {
+    BlinkLifecycleScopeWillBeScriptForbidden forbid_script;
+    animation->finish(ASSERT_NO_EXCEPTION);
+  }
+  EXPECT_EQ(old_finished->State(), v8::Promise::kPending);
+
+  animation->play();
+  v8::Local<v8::Promise> new_finished =
+      animation->finished(script_state).V8Promise();
+  EXPECT_NE(old_finished, new_finished);
+  EXPECT_TRUE(animation->HasPendingActivity());
+
+  animation->cancel();
+  test::RunPendingTasks();
+  EXPECT_EQ(old_finished->State(), v8::Promise::kFulfilled);
+  EXPECT_EQ(new_finished->State(), v8::Promise::kRejected);
+
+  // 2. Zero duration: deferred finish resolution followed by play() and
+  // microtask checkpoint before the queued DOMManipulation task runs must not
+  // double-resolve the old promise.
+  Animation* zero_anim = Animation::Create(
+      MakeAnimation(0), &GetDocument().Timeline(), ASSERT_NO_EXCEPTION);
+  v8::Local<v8::Promise> zero_finished =
+      zero_anim->finished(script_state).V8Promise();
+  {
+    BlinkLifecycleScopeWillBeScriptForbidden forbid_script;
+    zero_anim->finish(ASSERT_NO_EXCEPTION);
+  }
+  zero_anim->play();
+  SimulateMicrotask();
+  test::RunPendingTasks();
+  EXPECT_EQ(zero_finished->State(), v8::Promise::kFulfilled);
+}
+
 class MockEventListener final : public NativeEventListener {
  public:
   MOCK_METHOD2(Invoke, void(ExecutionContext*, Event*));

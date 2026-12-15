@@ -1848,6 +1848,11 @@ void HTMLCanvasElement::DiscardResources() {
 
 std::optional<CanvasDrawablePaintRecord>
 HTMLCanvasElement::GetCanvasDrawablePaintRecord(DOMNodeId drawable_id) const {
+  // Do not expose cached canvas drawable paint records while privacy-sensitive
+  // state clearing was deferred (e.g. during an outer ScriptForbiddenScope).
+  if (GetDocument().HasScheduledSensitiveStateClearForCanvas()) {
+    return std::nullopt;
+  }
   if (auto* view = GetDocument().View()) {
     if (auto* pac = view->GetPaintArtifactCompositor()) {
       return pac->GetCanvasDrawablePaintRecord(drawable_id);

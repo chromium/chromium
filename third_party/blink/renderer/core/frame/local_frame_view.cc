@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/auto_reset.h"
@@ -2603,6 +2604,9 @@ bool LocalFrameView::NotifyResizeObservers() {
 
   size_t min_depth = resize_controller->GatherObservations();
 
+  const bool is_script_forbidden =
+      ScriptForbiddenScope::IsScriptForbidden() ||
+      ScriptForbiddenScope::WillBeScriptForbidden();
   bool needs_to_repeat_lifecycle = false;
   if (min_depth != ResizeObserverController::kDepthBottom) {
     resize_controller->DeliverObservations();
@@ -2613,7 +2617,9 @@ bool LocalFrameView::NotifyResizeObservers() {
   } else if (resize_controller->SkippedObservations()) {
     // Observation depth limit reached.
     resize_controller->ClearObservations();
-    if (!resize_controller->IsLoopLimitErrorDispatched()) {
+    if (is_script_forbidden) {
+      ScheduleAnimation();
+    } else if (!resize_controller->IsLoopLimitErrorDispatched()) {
       ErrorEvent* error = ErrorEvent::Create(
           "ResizeObserver loop completed with undelivered notifications.",
           CaptureSourceLocation(frame_->DomWindow()), nullptr);
@@ -2629,6 +2635,9 @@ bool LocalFrameView::NotifyResizeObservers() {
       // re-run the lifecycle.
       needs_to_repeat_lifecycle = true;
     }
+  } else if (is_script_forbidden &&
+             resize_controller->HasPendingScriptObservations()) {
+    ScheduleAnimation();
   }
 
   return needs_to_repeat_lifecycle;
@@ -2833,9 +2842,10 @@ cc::PropertyChangeForcesCommitCriteria LocalFrameView::ForceCommitCriteria()
 void LocalFrameView::UpdateLifecyclePhasesInternal(
     DocumentLifecycle::LifecycleState target_state,
     DocumentUpdateReason reason) {
-  // TODO(https://crbug.com/1196853): Switch to ScriptForbiddenScope once
+  // TODO(crbug.com/40055486): Switch to ScriptForbiddenScope once
   // failures are fixed.
-  BlinkLifecycleScopeWillBeScriptForbidden forbid_script;
+  std::optional<BlinkLifecycleScopeWillBeScriptForbidden> forbid_script(
+      std::in_place);
 
   // RunPostLayoutSnapshotClientSteps must not run more than once.
   bool should_run_post_layout_snapshot_client_steps = true;
@@ -2845,11 +2855,24 @@ void LocalFrameView::UpdateLifecyclePhasesInternal(
 
   auto old_force_commit_criteria = ForceCommitCriteria();
 
-  // Runs `func` on every non-throttled local frame view, with script allowed.
-  // Returns true if `func` returned true for any of them, meaning the
-  // lifecycle needs to be repeated.
-  auto run_with_script_allowed = [this](auto func) -> bool {
-    ScriptForbiddenScope::AllowUserAgentScript allow_script;
+  // Runs `func` on every non-throttled local frame view, pausing this
+  // function's script-forbidden scope while preserving any outer
+  // script-forbidden scope. Returns true if `func` returned true for any of
+  // them, meaning the lifecycle needs to be repeated.
+  auto run_with_script_allowed = [this, &forbid_script](auto func) -> bool {
+    const bool should_preserve =
+        RuntimeEnabledFeatures::PreserveScriptForbiddenInLifecycleEnabled();
+    std::optional<ScriptForbiddenScope::AllowUserAgentScript> allow_script;
+    if (should_preserve) {
+      forbid_script.reset();
+    } else {
+      allow_script.emplace();
+    }
+    absl::Cleanup reenter = [&] {
+      if (should_preserve) {
+        forbid_script.emplace();
+      }
+    };
     base::AutoReset<DocumentLifecycle::LifecycleState> saved_target_state(
         &target_state_, DocumentLifecycle::kUninitialized);
     bool result = false;
@@ -3190,6 +3213,13 @@ bool LocalFrameView::RunContainerQueryListSteps() {
   if (ContainerQueryListController* controller =
           ContainerQueryListController::FromIfExists(
               *GetFrame().GetDocument())) {
+    if (ScriptForbiddenScope::IsScriptForbidden() ||
+        ScriptForbiddenScope::WillBeScriptForbidden()) {
+      if (controller->HasPendingChanges()) {
+        ScheduleAnimation();
+      }
+      return false;
+    }
     return controller->NotifyChanges();
   }
   return false;
@@ -3927,9 +3957,10 @@ void LocalFrameView::UpdateStyleAndLayout() {
 
   bool did_layout = false;
   {
-    // Script is allowed during the initial style and layout as we will rerun
-    // at least once more if anything was invalidated.
-    ScriptForbiddenScope::AllowUserAgentScript allow_script;
+    std::optional<ScriptForbiddenScope::AllowUserAgentScript> allow_script;
+    if (!RuntimeEnabledFeatures::PreserveScriptForbiddenInLifecycleEnabled()) {
+      allow_script.emplace();
+    }
     did_layout = UpdateStyleAndLayoutInternal();
   }
 

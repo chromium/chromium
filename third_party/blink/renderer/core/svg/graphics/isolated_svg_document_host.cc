@@ -27,6 +27,8 @@
 
 #include "third_party/blink/renderer/core/svg/graphics/isolated_svg_document_host.h"
 
+#include <optional>
+
 #include "base/notreached.h"
 #include "base/trace_event/trace_event.h"
 #include "base/unguessable_token.h"
@@ -40,7 +42,9 @@
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/svg/graphics/svg_image_chrome_client.h"
 #include "third_party/blink/renderer/core/svg/svg_svg_element.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/instrumentation/histogram.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
@@ -98,6 +102,10 @@ IsolatedSVGDocumentHost::IsolatedSVGDocumentHost(
   // allow this since it means an SVG data url can synchronously load like other
   // image types.
   EventDispatchForbiddenScope::AllowUserAgentEvents allow_user_agent_events;
+  std::optional<ScriptForbiddenScope> forbid_script;
+  if (RuntimeEnabledFeatures::PreserveScriptForbiddenInLifecycleEnabled()) {
+    forbid_script.emplace();
+  }
 
   CHECK_EQ(load_state_, kNotStarted);
   load_state_ = kPending;
@@ -262,6 +270,10 @@ void IsolatedSVGDocumentHost::Shutdown() {
   // execution. All script execution is forbidden when an SVG is loaded as an
   // image subresource - see SetScriptEnabled in IsolatedSVGDocumentHost().
   EventDispatchForbiddenScope::AllowUserAgentEvents allow_events;
+  std::optional<ScriptForbiddenScope> forbid_script;
+  if (RuntimeEnabledFeatures::PreserveScriptForbiddenInLifecycleEnabled()) {
+    forbid_script.emplace();
+  }
   Page* current_page = page_.Release();
   // Break both the loader and view references to the frame.
   current_page->WillBeDestroyed();

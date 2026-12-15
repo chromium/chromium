@@ -42,6 +42,7 @@ class CORE_EXPORT ResizeObserverController final
   // Returns true if gatherObservations has skipped observations
   // because they were too shallow.
   bool SkippedObservations();
+  bool HasPendingScriptObservations() const;
   void DeliverObservations();
   void ClearObservations();
 

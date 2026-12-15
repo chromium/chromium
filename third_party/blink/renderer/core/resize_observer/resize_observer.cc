@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/resize_observer/resize_observer.h"
 
+#include <algorithm>
+
 #include "base/auto_reset.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_resize_observer_callback.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_resize_observer_options.h"
@@ -15,6 +17,7 @@
 #include "third_party/blink/renderer/core/resize_observer/resize_observation.h"
 #include "third_party/blink/renderer/core/resize_observer/resize_observer_controller.h"
 #include "third_party/blink/renderer/core/resize_observer/resize_observer_entry.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 
 namespace blink {
 
@@ -145,6 +148,14 @@ size_t ResizeObserver::GatherObservations(size_t deeper_than) {
   CHECK(!gathering_observations_);
   base::AutoReset<bool> reentry_guard(&gathering_observations_, true);
 
+  // Defer author callbacks when an outer script-forbidden scope is active,
+  // leaving observation sizes unsynced so notifications are not lost.
+  // Internal C++ delegates do not run author script and still run normally.
+  if (callback_ && (ScriptForbiddenScope::IsScriptForbidden() ||
+                    ScriptForbiddenScope::WillBeScriptForbidden())) {
+    return ResizeObserverController::kDepthBottom;
+  }
+
   size_t min_observed_depth = ResizeObserverController::kDepthBottom;
   for (ResizeObservation* observation : observations_) {
     if (!observation->ObservationSizeOutOfSync()) {
@@ -159,6 +170,14 @@ size_t ResizeObserver::GatherObservations(size_t deeper_than) {
     }
   }
   return min_observed_depth;
+}
+
+bool ResizeObserver::HasPendingScriptObservations() const {
+  if (!callback_) {
+    return false;
+  }
+  return std::ranges::any_of(observations_,
+                             &ResizeObservation::ObservationSizeOutOfSync);
 }
 
 void ResizeObserver::DeliverObservations() {

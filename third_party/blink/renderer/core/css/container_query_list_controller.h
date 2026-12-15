@@ -30,6 +30,7 @@ class CORE_EXPORT ContainerQueryListController final
   void AddContainerQueryList(Element&, ContainerQueryList&);
 
   bool NotifyChanges();
+  bool HasPendingChanges() const;
 
   uint64_t SelectorCacheGeneration() const {
     return selector_cache_generation_;

@@ -9988,6 +9988,13 @@ bool Document::ClearScheduledSensitiveStateForCanvas() {
   if (elements_needing_canvas_sensitive_state_clear_.empty()) {
     return false;
   }
+  if (ScriptForbiddenScope::IsScriptForbidden() ||
+      ScriptForbiddenScope::WillBeScriptForbidden()) {
+    if (LocalFrameView* view = View()) {
+      view->ScheduleAnimation();
+    }
+    return false;
+  }
   // Check HasInCanvasSubtreeStyle() before clearing any element, since
   // clearing can dirty style, mutate the DOM, and run script (which can queue
   // more elements).

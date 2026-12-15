@@ -22,6 +22,8 @@
 
 #include "third_party/blink/renderer/core/svg/svg_resource_document_content.h"
 
+#include <optional>
+
 #include "base/auto_reset.h"
 #include "base/notreached.h"
 #include "base/task/single_thread_task_runner.h"
@@ -34,8 +36,10 @@
 #include "third_party/blink/renderer/core/svg/svg_element.h"
 #include "third_party/blink/renderer/core/svg/svg_resource_document_observer.h"
 #include "third_party/blink/renderer/core/svg/svg_svg_element.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_parameters.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/supplementable.h"
 
 namespace blink {
@@ -238,6 +242,10 @@ void SVGResourceDocumentContent::UpdateLifecycleForUse() {
   // Temporarily disable content-changed notifications triggered by the
   // lifecycle update.
   base::AutoReset validate_scope(&inhibit_content_change_, true);
+  std::optional<ScriptForbiddenScope> forbid_script;
+  if (RuntimeEnabledFeatures::PreserveScriptForbiddenInLifecycleEnabled()) {
+    forbid_script.emplace();
+  }
   LocalFrame* frame = document_host_->GetFrame();
   frame->View()->UpdateAllLifecyclePhasesExceptPaint(
       DocumentUpdateReason::kSVGImage);

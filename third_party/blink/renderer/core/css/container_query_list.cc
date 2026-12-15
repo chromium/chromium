@@ -50,6 +50,13 @@ bool ContainerQueryList::UpdateMatches() {
   return changed;
 }
 
+bool ContainerQueryList::NeedsMatchUpdate() {
+  if (!HasPendingActivity()) {
+    return false;
+  }
+  return !evaluated_ || ComputeMatches() != matches_;
+}
+
 String ContainerQueryList::query() const {
   if (!container_query_set_) {
     return String();
