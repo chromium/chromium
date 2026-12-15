@@ -196,6 +196,7 @@ android_library("javatests") {
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/LegacyResizingPlaceholderRenderTest.java",
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/TabBottomSheetManagerTest.java",
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/TabBottomSheetPeekViewRenderTest.java",
+    "java/src/org/chromium/chrome/browser/tab_bottom_sheet/TabBottomSheetSkeletonRenderTest.java",
   ]
   deps = [
     ":java",
