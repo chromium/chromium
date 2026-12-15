@@ -305,9 +305,13 @@ id<GREYMatcher> SignOutSnackbarLabelMatcher() {
 }
 
 + (void)submitSyncPassphrase:(NSString*)passphrase {
-  [[EarlGrey selectElementWithMatcher:
-                 grey_accessibilityID(
-                     kSyncEncryptionPassphraseTextFieldAccessibilityIdentifier)]
+  id<GREYMatcher> passphraseFieldMatcher = grey_accessibilityID(
+      kSyncEncryptionPassphraseTextFieldAccessibilityIdentifier);
+  // Waits for the passphrase view controller to finish presenting before
+  // entering text.
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:passphraseFieldMatcher];
+  [[EarlGrey selectElementWithMatcher:passphraseFieldMatcher]
       performAction:grey_replaceText(passphrase)];
   // grey_replaceText triggers textFieldDidEndEditing, which the
   // SyncEncryptionPassphraseTableViewController will treat as a signInPressed,

@@ -688,7 +688,6 @@ crbug.com/591879811 [ iOS27 Simulator ] AutofillAddCreditCardTestCase [ Pass Fai
 crbug.com/589720907 [ iOS27 Simulator ] PasswordManagerDetailsTestCase/testTappingEmptyNoteInPasswordDetailsWhenNotEditing [ Pass Failure ]
 
 # Gardening suppression 2026-12-14
-crbug.com/595749849 [ iOS26 iOS27 Simulator ] OverflowMenuTestCase/testAITierRingOnIdentityRow [ Pass Failure ]
 crbug.com/595674525 [ iPad Simulator ] SideSwipeBottomOmniboxTestCase/testSideSwipeTopToolbar [ Pass Failure ]
 crbug.com/596939774 [ iOS18 Simulator ] CredentialSuggestionBottomSheetEGTest/testOpenCredentialBottomSheetDeletePassword [ Pass Failure ]
 crbug.com/596939584 [ Device ] SafeBrowsingTestCase/testBackForwardNavigationWithWarning [ Pass Failure ]

@@ -197,12 +197,14 @@ const int kMaxNumberOfAttemptsAtTypingTextInOmnibox = 3;
     return;
   }
   if (@available(iOS 26.0, *)) {
-    // In iOS26, the assumption that a scrim coverts the whole window is
-    // violated. Therefore, the solution is to tap on the PopoverDismissRegion
-    // embedded within the ToolsMenu to dismiss the popover.
-    [[EarlGrey
-        selectElementWithMatcher:grey_accessibilityID(@"PopoverDismissRegion")]
-        performAction:grey_tap()];
+    // In iOS 26+, tapping `PopoverDismissRegion` via EarlGrey's in-process
+    // `grey_tap()` taps the center of the screen, which can pass through to
+    // underlying views (e.g. a Most Visited tile on iPad), and in-process taps
+    // do not reliably dismiss native popovers on iOS 27. Tap outside the
+    // popover container via XCUITest instead.
+    [self tapOutsideElementWithMatcher:ToolsMenuView()
+           excludingPresentedContainer:YES];
+    [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:ToolsMenuView()];
   } else {
     // A scrim covers the whole window and tapping on this scrim dismisses the
     // tools menu.  The "Tools Menu" button happens to be outside of the bounds
