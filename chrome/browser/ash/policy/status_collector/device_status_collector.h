@@ -273,6 +273,8 @@ class DeviceStatusCollector : public StatusCollector,
   bool GetAudioStatus(enterprise_management::DeviceStatusReportRequest* status);
   bool GetOsUpdateStatus(
       enterprise_management::DeviceStatusReportRequest* status);
+  bool GetOsMigrationStatus(
+      enterprise_management::DeviceStatusReportRequest* status);
   bool GetRunningKioskApp(
       enterprise_management::DeviceStatusReportRequest* status);
   bool GetDeviceBootMode(

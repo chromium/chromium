@@ -2783,6 +2783,19 @@ bool DeviceStatusCollector::GetDemoModeDimensions(
   return anything_reported;
 }
 
+bool DeviceStatusCollector::GetOsMigrationStatus(
+    em::DeviceStatusReportRequest* status) {
+  if (!ash::features::IsDeviceOsMigrationEnabled()) {
+    return false;
+  }
+
+  // TODO(b/581274429): Query OS migration service for eligibility and state,
+  // and combine with kDeviceOsMigrationTargetDate.
+  status->mutable_os_migration_status()->set_eligibility(
+      em::OsMigrationStatus::ELIGIBILITY_UNSPECIFIED);
+  return true;
+}
+
 void DeviceStatusCollector::GetStorageStatus(
     scoped_refptr<DeviceStatusCollectorState> state) {
   state->FetchStatefulPartitionInfo(stateful_partition_info_fetcher_);
@@ -2921,6 +2934,9 @@ void DeviceStatusCollector::GetDeviceStatus(
 
   // Demo Mode dimensions are only reported when the device is in Demo Mode.
   anything_reported |= GetDemoModeDimensions(status);
+
+  // OS migration status is only reported when OS migration is enabled.
+  anything_reported |= GetOsMigrationStatus(status);
 
   // Mark if any of the above functions reported data so that the response is
   // sent.

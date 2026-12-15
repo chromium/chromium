@@ -1959,6 +1959,44 @@ message DeviceStatusReportRequest {
   // Information specific to Demo Mode about the device and the demo context.
   // Only included for devices in Demo Mode.
   optional DemoModeDimensions demo_mode_dimensions = 49;
+
+  // Status of OS migration.
+  optional OsMigrationStatus os_migration_status = 50;
+}
+
+// Status of OS migration.
+message OsMigrationStatus {
+  enum Eligibility {
+    // Eligibility is unknown or has not been reported.
+    ELIGIBILITY_UNSPECIFIED = 0;
+    // The device is not eligible for OS migration.
+    NOT_ELIGIBLE = 1;
+    // The device is eligible for OS migration.
+    ELIGIBLE = 2;
+  }
+
+  enum MigrationStatus {
+    // Migration status is unknown or has not been reported.
+    MIGRATION_STATUS_UNSPECIFIED = 0;
+    // The device is eligible, but not targeted by admin policy.
+    NOT_TARGETED = 1;
+    // The device is eligible and targeted for OS migration by admin policy.
+    TARGETED = 2;
+    // Pre-download of the OS migration image has started.
+    PRE_DOWNLOAD_STARTED = 3;
+    // Pre-download of the OS migration image has finished.
+    PRE_DOWNLOAD_FINISHED = 4;
+    // All pre-flight readiness checks are met and the device is ready to start
+    // migration.
+    READY = 5;
+  }
+
+  // Hardware/OS eligibility for OS migration.
+  optional Eligibility eligibility = 1;
+
+  // Current OS migration status of the device. Only populated when eligibility
+  // is ELIGIBLE.
+  optional MigrationStatus migration_status = 2;
 }
 
 message OsUpdateStatus {

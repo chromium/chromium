@@ -3879,6 +3879,23 @@ TEST_F(DeviceStatusCollectorTest, DemoModeDimensions) {
                                        expected);
 }
 
+TEST_F(DeviceStatusCollectorTest, OsMigrationStatusFeatureDisabled) {
+  scoped_feature_list_.InitAndDisableFeature(ash::features::kDeviceOsMigration);
+  GetStatus();
+  EXPECT_FALSE(device_status_.has_os_migration_status());
+}
+
+TEST_F(DeviceStatusCollectorTest, OsMigrationStatusUnspecified) {
+  scoped_feature_list_.InitAndEnableFeature(ash::features::kDeviceOsMigration);
+
+  // TODO(b/581274429): Update once OS migration service eligibility is wired.
+  GetStatus();
+  ASSERT_TRUE(device_status_.has_os_migration_status());
+  EXPECT_EQ(em::OsMigrationStatus::ELIGIBILITY_UNSPECIFIED,
+            device_status_.os_migration_status().eligibility());
+  EXPECT_FALSE(device_status_.os_migration_status().has_migration_status());
+}
+
 struct FakeSimSlotInfo {
   const char* object_path;
   const char* eid;
