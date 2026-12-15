@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_markdown_formatter.h"
+#import "ios/chrome/browser/intelligence/actor/ui/markdown_formatter.h"
 
 #import "base/check.h"
 #import "net/base/apple/url_conversions.h"

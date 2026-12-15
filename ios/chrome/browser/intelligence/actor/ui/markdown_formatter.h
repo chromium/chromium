@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef IOS_CHROME_BROWSER_INTELLIGENCE_BWG_COORDINATOR_GEMINI_MARKDOWN_FORMATTER_H_
-#define IOS_CHROME_BROWSER_INTELLIGENCE_BWG_COORDINATOR_GEMINI_MARKDOWN_FORMATTER_H_
+#ifndef IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_UI_MARKDOWN_FORMATTER_H_
+#define IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_UI_MARKDOWN_FORMATTER_H_
 
 #import <UIKit/UIKit.h>
 
@@ -16,4 +16,4 @@ NSAttributedString* AttributedStringFromMarkdown(NSString* markdown,
                                                  UIFont* font,
                                                  UIColor* text_color);
 
-#endif  // IOS_CHROME_BROWSER_INTELLIGENCE_BWG_COORDINATOR_GEMINI_MARKDOWN_FORMATTER_H_
+#endif  // IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_UI_MARKDOWN_FORMATTER_H_

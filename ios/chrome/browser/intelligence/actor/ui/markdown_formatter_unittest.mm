@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_markdown_formatter.h"
+#import "ios/chrome/browser/intelligence/actor/ui/markdown_formatter.h"
 
 #import <UIKit/UIKit.h>
 
@@ -23,7 +23,7 @@ NSString* const kCvsTaskPlan =
     @"and **draft a message** to the user's primary care doctor/provider "
     @"containing the gathered prescription list **without sending it**.";
 
-class GeminiMarkdownFormatterTest : public PlatformTest {
+class MarkdownFormatterTest : public PlatformTest {
  protected:
   // Returns `markdown` formatted in the fixture's font and color.
   NSAttributedString* Format(NSString* markdown) {
@@ -84,7 +84,7 @@ class GeminiMarkdownFormatterTest : public PlatformTest {
 // Tests that numbered list items are laid out in two columns with space
 // between them, bold text uses the bold font, HTTP(S) links keep their URLs in
 // the bold font and all text has the given color.
-TEST_F(GeminiMarkdownFormatterTest, FormatsNumberedStepsWithBoldAndLinks) {
+TEST_F(MarkdownFormatterTest, FormatsNumberedStepsWithBoldAndLinks) {
   NSAttributedString* plan = Format(kCvsTaskPlan);
 
   EXPECT_NSEQ(@"\t1.\tGo to cvs.com, log in using browser-saved credentials "
@@ -122,7 +122,7 @@ TEST_F(GeminiMarkdownFormatterTest, FormatsNumberedStepsWithBoldAndLinks) {
 
 // Tests that a number in the middle of a line or after indentation isn't laid
 // out as a list item.
-TEST_F(GeminiMarkdownFormatterTest, KeepsNumbersWithinLinesAsText) {
+TEST_F(MarkdownFormatterTest, KeepsNumbersWithinLinesAsText) {
   NSAttributedString* plan = Format(@"Step 1. Go\n  2. Indented");
 
   EXPECT_NSEQ(@"Step 1. Go\n  2. Indented", plan.string);
@@ -131,7 +131,7 @@ TEST_F(GeminiMarkdownFormatterTest, KeepsNumbersWithinLinesAsText) {
 }
 
 // Tests that a bold number's column fits the number in the bold font.
-TEST_F(GeminiMarkdownFormatterTest, FitsBoldNumbersInTheirColumn) {
+TEST_F(MarkdownFormatterTest, FitsBoldNumbersInTheirColumn) {
   NSAttributedString* plan = Format(@"**1.** Step");
 
   EXPECT_NSEQ(@"\t1.\tStep", plan.string);
@@ -143,12 +143,12 @@ TEST_F(GeminiMarkdownFormatterTest, FitsBoldNumbersInTheirColumn) {
 }
 
 // Tests that empty text stays empty.
-TEST_F(GeminiMarkdownFormatterTest, FormatsEmptyText) {
+TEST_F(MarkdownFormatterTest, FormatsEmptyText) {
   EXPECT_EQ(0u, Format(@"").length);
 }
 
 // Tests that only numbered list items get a hanging indent.
-TEST_F(GeminiMarkdownFormatterTest, IndentsOnlyNumberedSteps) {
+TEST_F(MarkdownFormatterTest, IndentsOnlyNumberedSteps) {
   NSAttributedString* plan = Format(@"Here's the plan:\n\n1. Do it");
 
   EXPECT_NSEQ(@"Here's the plan:\n\n\t1.\tDo it", plan.string);
@@ -159,7 +159,7 @@ TEST_F(GeminiMarkdownFormatterTest, IndentsOnlyNumberedSteps) {
 
 // Tests that numbers with more digits don't push their item's text further,
 // since all numbers fit in the widest one's column.
-TEST_F(GeminiMarkdownFormatterTest, AlignsTextOfStepsWithLongerNumbers) {
+TEST_F(MarkdownFormatterTest, AlignsTextOfStepsWithLongerNumbers) {
   NSAttributedString* plan = Format(@"9. Short step\n10. Next step");
 
   NSParagraphStyle* short_style = ParagraphStyleOf(plan, @"Short");
@@ -171,7 +171,7 @@ TEST_F(GeminiMarkdownFormatterTest, AlignsTextOfStepsWithLongerNumbers) {
 
 // Tests that italics and inline code are shown as regular text, and bold
 // italics as bold.
-TEST_F(GeminiMarkdownFormatterTest, ShowsOtherFormattingAsRegularText) {
+TEST_F(MarkdownFormatterTest, ShowsOtherFormattingAsRegularText) {
   NSAttributedString* plan =
       Format(@"Past *2 years* with `code` and ***both***.");
 
@@ -180,7 +180,7 @@ TEST_F(GeminiMarkdownFormatterTest, ShowsOtherFormattingAsRegularText) {
 }
 
 // Tests that links other than valid HTTP(S) ones are shown as plain text.
-TEST_F(GeminiMarkdownFormatterTest, ShowsNonWebLinksAsPlainText) {
+TEST_F(MarkdownFormatterTest, ShowsNonWebLinksAsPlainText) {
   NSAttributedString* plan =
       Format(@"[Run](javascript:alert(1)), [mail](mailto:a@example.com), "
              @"[broken](https://) or [open](HTTP://example.com).");
@@ -192,7 +192,7 @@ TEST_F(GeminiMarkdownFormatterTest, ShowsNonWebLinksAsPlainText) {
 
 // Tests that text the Markdown parser rejects, here because of an unpaired
 // surrogate, is shown unparsed in the base style.
-TEST_F(GeminiMarkdownFormatterTest, FallsBackToUnparsedText) {
+TEST_F(MarkdownFormatterTest, FallsBackToUnparsedText) {
   const unichar kUnpairedSurrogate = 0xD800;
   NSString* unparsable =
       [NSString stringWithFormat:@"%C **bold**", kUnpairedSurrogate];

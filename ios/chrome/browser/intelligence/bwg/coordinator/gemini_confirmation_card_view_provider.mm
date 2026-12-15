@@ -6,7 +6,7 @@
 
 #import "base/apple/foundation_util.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_task_card_view.h"
-#import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_markdown_formatter.h"
+#import "ios/chrome/browser/intelligence/actor/ui/markdown_formatter.h"
 #import "ios/chrome/browser/intelligence/bwg/model/bwg_link_opening_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_block_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_actuation_confirmation_card.h"

@@ -2,6 +2,19 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+source_set("markdown_formatter") {
+  sources = [
+    "markdown_formatter.h",
+    "markdown_formatter.mm",
+  ]
+  deps = [
+    "//base",
+    "//net",
+    "//url",
+  ]
+  frameworks = [ "UIKit.framework" ]
+}
+
 source_set("ui") {
   sources = [
     "actor_input_plate_view.h",
@@ -98,9 +111,11 @@ source_set("unit_tests") {
     "actuation_worklog_view_controller_unittest.mm",
     "actuation_worklog_view_data_builders_unittest.mm",
     "actuation_worklog_view_unittest.mm",
+    "markdown_formatter_unittest.mm",
   ]
   deps = [
     ":close_tab_confirmation_alert",
+    ":markdown_formatter",
     ":ui",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/app_bar/ui:constants",
@@ -111,6 +126,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/shared/ui/symbols",
     "//ios/chrome/browser/shared/ui/util",
     "//ios/chrome/browser/shared/ui/util:util_swift",
+    "//ios/chrome/common/ui/colors",
     "//ios/chrome/common/ui/util",
     "//ios/chrome/test:test_support",
     "//ios/chrome/test/app:test_support",
