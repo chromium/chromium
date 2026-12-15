@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -15,6 +16,8 @@
 #include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/format_macros.h"
+#include "base/memory/ref_counted_memory.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/numerics/angle_conversions.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/path_service.h"
@@ -67,6 +70,8 @@
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_operations.h"
+#include "ui/gfx/image/image_skia_rep.h"
+#include "ui/gfx/image/image_skia_source.h"
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/native_theme/native_theme.h"
 #include "url/url_canon.h"
@@ -126,6 +131,25 @@ static_assert(kAvatarWithDottedRingParamsNoPadding.dotted_ring_radius >
               0.5 - kAvatarWithDottedRingParamsNoPadding.image_padding +
                   kAvatarWithDottedRingParamsNoPadding.ring_stroke_width);
 
+// Preserve ImageSkia's fractional-scale behavior without retaining the resize
+// source or rasterizing a CanvasImageSource's paint record.
+class SizedAvatarSource final : public gfx::ImageSkiaSource {
+ public:
+  explicit SizedAvatarSource(std::vector<gfx::ImageSkiaRep> reps)
+      : reps_(std::move(reps)) {
+    CHECK(!reps_.empty());
+  }
+
+  gfx::ImageSkiaRep GetImageForScale(float scale) override {
+    auto it =
+        std::ranges::lower_bound(reps_, scale, {}, &gfx::ImageSkiaRep::scale);
+    return it == reps_.end() ? reps_.back() : *it;
+  }
+
+ private:
+  const std::vector<gfx::ImageSkiaRep> reps_;
+};
+
 #if BUILDFLAG(IS_WIN)
 // Returns a copied SkBitmap for the given image that can be safely passed to
 // another thread.
@@ -182,7 +206,6 @@ class AvatarImageSource : public gfx::CanvasImageSource {
   gfx::ImageSkia avatar_;
   const gfx::Size canvas_size_;
   const int width_;
-  const int height_;
   const AvatarPosition position_;
   const profiles::AvatarShape shape_;
 };
@@ -195,12 +218,19 @@ AvatarImageSource::AvatarImageSource(gfx::ImageSkia avatar,
     : gfx::CanvasImageSource(canvas_size),
       canvas_size_(canvas_size),
       width_(width),
-      height_(GetScaledAvatarHeightForWidth(width, avatar)),
       position_(position),
       shape_(shape) {
+  const int height = GetScaledAvatarHeightForWidth(width, avatar);
   avatar_ = gfx::ImageSkiaOperations::CreateResizedImage(
-      avatar, skia::ImageOperations::RESIZE_BEST,
-      gfx::Size(width_, height_));
+      avatar, skia::ImageOperations::RESIZE_BEST, gfx::Size(width_, height));
+  if (position == POSITION_CENTER && height > canvas_size.height()) {
+    // A paint record would otherwise keep offscreen rows of a portrait photo.
+    // Copy the visible rows, preserving the existing bottom or center crop.
+    const int excess = height - canvas_size.height();
+    const int top = shape == profiles::SHAPE_CIRCLE ? excess : excess / 2;
+    avatar_ = gfx::ImageSkiaOperations::CreateTiledImage(
+        avatar_, 0, top, width_, canvas_size.height());
+  }
 }
 
 AvatarImageSource::AvatarImageSource(gfx::ImageSkia avatar,
@@ -222,10 +252,10 @@ void AvatarImageSource::Draw(gfx::Canvas* canvas) {
 
   if (position_ == POSITION_CENTER) {
     // Draw the avatar centered on the canvas.
-    y = (canvas_size_.height() - height_) / 2;
+    y = (canvas_size_.height() - avatar_.height()) / 2;
   } else {
     // Draw the avatar on the bottom center of the canvas, leaving 1px below.
-    y = canvas_size_.height() - height_ - 1;
+    y = canvas_size_.height() - avatar_.height() - 1;
   }
 
 #if BUILDFLAG(IS_ANDROID)
@@ -236,7 +266,7 @@ void AvatarImageSource::Draw(gfx::Canvas* canvas) {
     // Draw the avatar on the bottom center of the canvas; overrides the
     // previous position specification to avoid leaving visible gap below the
     // avatar.
-    y = canvas_size_.height() - height_;
+    y = canvas_size_.height() - avatar_.height();
 
     // Calculate the circular mask that will be used to display the avatar
     // image.
@@ -511,6 +541,59 @@ class AvatarEmbeddedImageSource : public gfx::CanvasImageSource {
   const size_t avatar_size_;
 };
 
+gfx::Image RenderSizedAvatar(const gfx::Image& image,
+                             const gfx::Size& size,
+                             std::optional<profiles::AvatarShape> shape) {
+  if (image.IsEmpty() || size.IsEmpty()) {
+    return {};
+  }
+  // Photos loaded from disk are 1x PNGs. Decode them in private storage so
+  // that `image` doesn't keep the full-size pixels.
+  scoped_refptr<base::RefCountedMemory> png;
+  if (image.HasRepresentation(gfx::Image::kImageRepPNG) &&
+      image.RepresentationCount() == 1) {
+    png = image.As1xPNGBytes();
+  }
+  const bool decode_privately = png && png->size() > 0;
+  const gfx::ImageSkia source =
+      decode_privately ? gfx::Image::CreateFrom1xPNGBytes(png).AsImageSkia()
+                       : image.AsImageSkia();
+  if (source.size().IsEmpty()) {
+    return {};
+  }
+  if (source.size() == size) {
+    if (shape != profiles::SHAPE_CIRCLE) {
+      return decode_privately ? gfx::Image(source) : image;
+    }
+    if (size.width() == size.height()) {
+      return gfx::Image(CircleImageSource::CropCircle(source));
+    }
+  }
+
+  gfx::ImageSkia icon =
+      shape ? gfx::ImageSkia(
+                  std::make_unique<AvatarImageSource>(
+                      source, size, std::min(size.width(), size.height()),
+                      AvatarImageSource::POSITION_CENTER, *shape),
+                  size)
+            : gfx::ImageSkiaOperations::CreateResizedImage(
+                  source, skia::ImageOperations::RESIZE_BEST, size);
+  if (size.width() >= source.width() && size.height() >= source.height()) {
+    return gfx::Image(icon);
+  }
+
+  // ImageSkia stores at most one generated rep per actual (not requested)
+  // scale, including when several scales fall back to 1x.
+  icon.EnsureRepsForSupportedScales();
+  auto reps = icon.image_reps();
+  if (reps.empty()) {
+    return {};
+  }
+  std::ranges::sort(reps, {}, &gfx::ImageSkiaRep::scale);
+  return gfx::Image(gfx::ImageSkia(
+      std::make_unique<SizedAvatarSource>(std::move(reps)), size));
+}
+
 }  // namespace
 
 namespace profiles {
@@ -578,28 +661,7 @@ gfx::Image GetSizedAvatarIcon(const gfx::Image& image,
                               int width,
                               int height,
                               AvatarShape shape) {
-  gfx::Size size(width, height);
-
-  // No need to resize.
-  if (image.Size() == size) {
-    switch (shape) {
-      case AvatarShape::SHAPE_CIRCLE:
-        if (width == height) {
-          return gfx::Image(
-              CircleImageSource::CropCircle(*image.ToImageSkia()));
-        }
-        break;
-      case AvatarShape::SHAPE_SQUARE:
-        return image;
-    }
-  }
-
-  // Source for a centered, sized icon.
-  std::unique_ptr<gfx::ImageSkiaSource> source(
-      new AvatarImageSource(*image.ToImageSkia(), size, std::min(width, height),
-                            AvatarImageSource::POSITION_CENTER, shape));
-
-  return gfx::Image(gfx::ImageSkia(std::move(source), size));
+  return RenderSizedAvatar(image, gfx::Size(width, height), shape);
 }
 
 gfx::Image GetSizedAvatarIcon(const gfx::Image& image, int width, int height) {
@@ -609,15 +671,12 @@ gfx::Image GetSizedAvatarIcon(const gfx::Image& image, int width, int height) {
 ui::ImageModel GetSizedAvatarImageModel(const ui::ImageModel& image, int size) {
   CHECK(!image.IsImageGenerator(),
         base::NotFatalUntil::M162);  // Not prepared to handle these.
-  if (image.Size() == gfx::Size(size, size)) {
-    return image;
-  }
   if (image.IsImage()) {
-    gfx::ImageSkia image_skia = image.GetImage().AsImageSkia();
-    return ui::ImageModel::FromImageSkia(
-        gfx::ImageSkiaOperations::CreateResizedImage(
-            image_skia, skia::ImageOperations::RESIZE_BEST,
-            gfx::Size(size, size)));
+    return ui::ImageModel::FromImage(RenderSizedAvatar(
+        image.GetImage(), gfx::Size(size, size), std::nullopt));
+  }
+  if (image.IsEmpty() || image.Size() == gfx::Size(size, size)) {
+    return image;
   }
   const ui::VectorIconModel& model = image.GetVectorIcon();
   return ui::ImageModel::FromVectorIcon(*model.vector_icon(), model.color(),
@@ -646,6 +705,9 @@ gfx::ImageSkia GetAvatarWithDottedRing(
   // Shrink the avatar to fit inside the dotted ring.
   gfx::ImageSkia sized_avatar_image =
       GetSizedAvatarImageModel(image, avatar_size).Rasterize(&color_provider);
+  if (sized_avatar_image.isNull()) {
+    return {};
+  }
   // Crop to a circle.
   sized_avatar_image = CircleImageSource::CropCircle(sized_avatar_image);
   // Add padding.

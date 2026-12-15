@@ -22,6 +22,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/with_feature_override.h"
 #include "base/values.h"
@@ -1575,9 +1576,9 @@ TEST_F(ProfileAttributesStorageTest, DownloadHighResAvatarTest) {
       base::BindOnce(&ProfileAttributesStorage::SaveAvatarImageAtPathNoCallback,
                      base::Unretained(storage()), entry->GetPath()));
 
-  // Put a real bitmap into "bitmap": a 2x2 bitmap of green 32 bit pixels.
+  // Use a bitmap larger than the toolbar icon.
   SkBitmap bitmap;
-  bitmap.allocN32Pixels(2, 2);
+  bitmap.allocN32Pixels(64, 64);
   bitmap.eraseColor(SK_ColorGREEN);
 
   avatar_downloader.OnFetchComplete(GURL("http://www.google.com/avatar.png"),
@@ -1605,9 +1606,26 @@ TEST_F(ProfileAttributesStorageTest, DownloadHighResAvatarTest) {
   content::RunAllTasksUntilIdle();
   VerifyAndResetCallExpectations();
 
-  // Clean up.
   EXPECT_NE(std::string::npos, icon_path.MaybeAsASCII().find(icon_filename));
   ASSERT_TRUE(base::PathExists(icon_path));
+  // Reload the default avatar from disk, as on restart.
+  storage()->cached_avatar_images_.erase(icon_filename);
+  EXPECT_CALL(observer(), OnProfileHighResAvatarLoaded(profile_path)).Times(1);
+  EXPECT_FALSE(entry->GetHighResAvatar());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return entry->GetHighResAvatar() != nullptr; }));
+  VerifyAndResetCallExpectations();
+  const gfx::Image* original = entry->GetHighResAvatar();
+  ASSERT_TRUE(original);
+  const auto [image, type] =
+      entry->GetAvatarIconWithType(24, /*use_high_res_file=*/true);
+  EXPECT_EQ(AvatarIconType::kNonPlaceholder, type);
+  ASSERT_EQ(*original, image);
+  const auto thumbnail =
+      profiles::GetSizedAvatarIcon(image, 24, 24, profiles::SHAPE_CIRCLE);
+  EXPECT_EQ(SK_ColorGREEN, thumbnail.AsBitmap().getColor(12, 12));
+  EXPECT_FALSE(original->HasRepresentation(gfx::Image::kImageRepSkia));
+
   EXPECT_TRUE(base::DeleteFile(icon_path));
   EXPECT_FALSE(base::PathExists(icon_path));
 }

@@ -4,22 +4,28 @@
 
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 
+#include "base/memory/ref_counted_memory.h"
+#include "base/test/bind.h"
+#include "base/threading/thread.h"
 #include "build/build_config.h"
 #include "chrome/grit/theme_resources.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkPixelRef.h"
+#include "third_party/skia/include/core/SkRect.h"
 #include "ui/base/resource/resource_bundle.h"
+#include "ui/base/resource/resource_scale_factor.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_rep.h"
+#include "ui/gfx/image/image_skia_source.h"
 #include "ui/gfx/image/image_unittest_util.h"
 
 #if BUILDFLAG(IS_WIN)
 #include <algorithm>
 
 #include "base/win/windows_version.h"
-#include "third_party/skia/include/core/SkBitmap.h"
-#include "third_party/skia/include/core/SkColor.h"
-#include "third_party/skia/include/core/SkRect.h"
 #endif
 
 namespace {
@@ -50,6 +56,97 @@ TEST(ProfileInfoUtilTest, SizedMenuIcon) {
       profiles::GetSizedAvatarIcon(rect_picture, size.width(), size.height());
 
   VerifyScaling(result, size);
+}
+
+gfx::Image RenderToolbarIcon(const gfx::Image& photo) {
+  return profiles::GetSizedAvatarIcon(photo, 24, 24, profiles::SHAPE_CIRCLE);
+}
+
+TEST(AvatarThumbnailTest, ColdPhotoPreservesPixelsAndFullSizeAccess) {
+  ui::test::ScopedSetSupportedResourceScaleFactors scales(
+      {ui::k100Percent, ui::k200Percent});
+  for (int height : {256, 144}) {
+    SCOPED_TRACE(height);
+    SkBitmap bitmap = gfx::test::CreateBitmap(256, height, SK_ColorTRANSPARENT);
+    bitmap.erase(SK_ColorBLUE, SkIRect::MakeXYWH(17, 29, 103, 77));
+    auto png = gfx::Image::CreateFrom1xBitmap(bitmap).As1xPNGBytes();
+    gfx::Image cached = gfx::Image::CreateFrom1xPNGBytes(png);
+    const gfx::Image icon = RenderToolbarIcon(cached);
+    const gfx::Image expected =
+        RenderToolbarIcon(gfx::Image::CreateFrom1xBitmap(bitmap));
+    for (float scale : {1.f, 1.25f, 1.5f, 2.f}) {
+      SCOPED_TRACE(scale);
+      const auto& actual = icon.ToImageSkia()->GetRepresentation(scale);
+      EXPECT_EQ(scale, actual.scale());
+      EXPECT_TRUE(gfx::test::AreBitmapsEqual(
+          expected.ToImageSkia()->GetRepresentation(scale).GetBitmap(),
+          actual.GetBitmap()));
+    }
+    EXPECT_FALSE(cached.HasRepresentation(gfx::Image::kImageRepSkia));
+    EXPECT_TRUE(gfx::test::AreBitmapsEqual(bitmap, *cached.ToSkBitmap()));
+  }
+}
+
+TEST(AvatarThumbnailTest, DoesNotEvictOrPinAnAlreadyDecodedPhoto) {
+  sk_sp<SkPixelRef> pixels;
+  gfx::Image icon;
+  ui::ImageModel model;
+  {
+    const gfx::Image photo =
+        gfx::Image::CreateFrom1xBitmap(gfx::test::CreateBitmap(256));
+    pixels = sk_ref_sp(photo.ToSkBitmap()->pixelRef());
+    icon = RenderToolbarIcon(photo);
+    model = profiles::GetSizedAvatarImageModel(ui::ImageModel::FromImage(photo),
+                                               18);
+    EXPECT_EQ(pixels.get(), photo.ToSkBitmap()->pixelRef());
+  }
+  EXPECT_TRUE(pixels->unique());
+  EXPECT_EQ(gfx::Size(24, 24), icon.Size());
+  EXPECT_EQ(gfx::Size(18, 18), model.Size());
+}
+
+TEST(AvatarThumbnailTest, PortraitKeepsOnlyTheVisibleRows) {
+  sk_sp<SkPixelRef> pixels;
+  gfx::Image circle;
+  gfx::Image square;
+  {
+    SkBitmap bitmap = gfx::test::CreateBitmap(24, 144, SK_ColorGREEN);
+    bitmap.erase(SK_ColorRED, SkIRect::MakeXYWH(0, 120, 24, 24));
+    pixels = sk_ref_sp(bitmap.pixelRef());
+    const auto photo = gfx::Image::CreateFrom1xBitmap(bitmap);
+    circle = RenderToolbarIcon(photo);
+    square = profiles::GetSizedAvatarIcon(photo, 24, 24);
+  }
+  EXPECT_TRUE(pixels->unique());
+  EXPECT_EQ(SK_ColorRED, circle.AsBitmap().getColor(12, 12));
+  EXPECT_EQ(SK_ColorGREEN, square.AsBitmap().getColor(12, 12));
+}
+
+TEST(AvatarThumbnailTest, CanHandTheSizedImageToAnotherSequence) {
+  auto icon = RenderToolbarIcon(gfx::test::CreateImage(128, 128, SK_ColorBLUE))
+                  .AsImageSkia();
+  base::Thread reader("Read avatar");
+  ASSERT_TRUE(reader.Start());
+  SkColor center = SK_ColorTRANSPARENT;
+  reader.task_runner()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&] {
+        center = icon.GetRepresentation(1.25f).GetBitmap().getColor(15, 15);
+      }));
+  reader.FlushForTesting();
+  EXPECT_EQ(SK_ColorBLUE, center);
+}
+
+TEST(AvatarThumbnailTest, EmptySourceDoesNotProduceAThumbnail) {
+  class EmptySource : public gfx::ImageSkiaSource {
+   public:
+    gfx::ImageSkiaRep GetImageForScale(float) override { return {}; }
+  };
+  EXPECT_TRUE(RenderToolbarIcon(gfx::Image()).IsEmpty());
+  const auto empty = ui::ImageModel::FromImageSkia(
+      gfx::ImageSkia(std::make_unique<EmptySource>(), gfx::Size(128, 128)));
+  const auto result = profiles::GetSizedAvatarImageModel(empty, 24);
+  EXPECT_TRUE(result.IsEmpty());
+  EXPECT_TRUE(result.Rasterize(nullptr).GetRepresentation(1.25f).is_null());
 }
 
 TEST(ProfileInfoUtilTest, WebUIIcon) {
