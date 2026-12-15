@@ -417,16 +417,6 @@ void ChromeBrowserFieldTrials::RegisterFeatureOverrides(
   feature_overrides.EnableFeature(
       features::kObserveURLLoaderFactoryDisconnectInProcess);
 
-  // Enables vertical tabs launched on desktop Android.
-  // TODO(crbug.com/511772298): Remove when this is enabled by default for
-  // all form factors.
-  feature_overrides.EnableFeature(chrome::android::kAndroidVerticalTabs);
-
-  // Enables tab search launched on desktop Android.
-  // TODO(crbug.com/530208549): Remove when this is enabled by default for
-  // all form factors.
-  feature_overrides.EnableFeature(chrome::android::kTabSearchForDesktop);
-
 #endif  // BUILDFLAG(IS_DESKTOP_ANDROID)
   // Desktop-first features which are past incubation should either end up here,
   // or to a finch trial that enables it for all form factors.
