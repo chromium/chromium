@@ -1,0 +1,11 @@
+This is a testharness.js-based test.
+[FAIL] :host rule referencing anchor-name in document tree resolves it
+  assert_equals: expected 120 but got 37
+[FAIL] :host rule using position-anchor resolves anchor-name in document tree
+  assert_equals: expected 120 but got 37
+[FAIL] ::slotted() rule referencing anchor-name in document tree resolves it
+  assert_equals: expected 120 but got 37
+[FAIL] shadow-tree ::part() rule can reference anchor-name in document tree
+  assert_equals: expected 120 but got 37
+Harness: the test ran to completion.
+

@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] A below-viewport iframe stays deferred when loading changes to 'LAZY'
+  assert_unreached: The iframe should not load before the window load event Reached unreachable code
+Harness: the test ran to completion.
+
