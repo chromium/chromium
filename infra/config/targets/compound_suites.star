@@ -91,7 +91,6 @@ targets.legacy_compound_suite(
     basic_suites = [
         "gpu_passthrough_telemetry_tests",
         "gpu_webgl2_conformance_d3d11_passthrough_telemetry_tests",
-        "gpu_webgl_conformance_d3d11_passthrough_telemetry_tests",
 
         # Migrated individual tests below.
         # TODO(crbug.com/541312843): Remove this comment once all tests are
@@ -103,6 +102,7 @@ targets.legacy_compound_suite(
         "legacy_screenshot_sync_passthrough_graphite_tests",
         "legacy_trace_test",
         "legacy_webcodecs_tests",
+        "legacy_webgl_conformance_d3d11_passthrough_tests",
         "legacy_webrtc_tests",
     ],
 )

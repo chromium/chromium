@@ -3340,12 +3340,12 @@ targets.bundle(
     name = "gpu_angle_win_intel_nvidia_telemetry_tests",
     targets = [
         "gpu_webgl2_conformance_d3d11_passthrough_telemetry_tests",
-        "gpu_webgl_conformance_d3d11_passthrough_telemetry_tests",
 
         # Migrated individual tests below.
         # TODO(crbug.com/541312843): Remove this comment once all tests are
         # directly included.
         "info_collection_tests",
+        "webgl_conformance_d3d11_passthrough_tests",
     ],
 )
 
@@ -4737,11 +4737,6 @@ targets.bundle(
 targets.bundle(
     name = "gpu_win_release_telemetry_tests",
     targets = [
-        "gpu_webgl_conformance_d3d11_passthrough_telemetry_tests",
-
-        # Migrated individual tests below.
-        # TODO(crbug.com/541312843): Remove this comment once all tests are
-        # directly included.
         "context_lost_passthrough_tests",
         "expected_color_pixel_passthrough_test",
         "gpu_process_launch_tests",
@@ -4749,6 +4744,7 @@ targets.bundle(
         "info_collection_tests",
         "pixel_skia_gold_passthrough_test",
         "screenshot_sync_passthrough_tests",
+        "webgl_conformance_d3d11_passthrough_tests",
     ],
 )
 
