@@ -292,6 +292,29 @@ TEST_F(CaptionBubbleTest, LiveCaptionLanguageChangeResetsAllModels) {
   EXPECT_EQ(u"Spanish", source_language_button->GetText());
 }
 
+// Pressing Escape while the caption bubble is focused must not close or destroy
+// the bubble. Regression test for b/595188435.
+TEST_F(CaptionBubbleTest, EscapeKeyDoesNotCloseBubble) {
+  pref_service_.SetBoolean(prefs::kLiveCaptionEnabled, true);
+  AddLine("Caption text");
+  ASSERT_TRUE(widget_->IsVisible());
+
+  base::HistogramTester histogram_tester;
+  widget_->Activate();
+  for (int i = 0; i < 2; ++i) {
+    ui::KeyEvent esc_event(ui::EventType::kKeyPressed, ui::VKEY_ESCAPE,
+                           ui::EF_NONE);
+    widget_->OnKeyEvent(&esc_event);
+    EXPECT_TRUE(esc_event.handled());
+    EXPECT_FALSE(widget_->IsClosed());
+    EXPECT_TRUE(widget_->IsVisible());
+    EXPECT_FALSE(model_->IsClosed());
+    EXPECT_TRUE(pref_service_.GetBoolean(prefs::kLiveCaptionEnabled));
+  }
+  histogram_tester.ExpectBucketCount("Accessibility.LiveCaption.Session2",
+                                     SessionEvent::kCloseButtonClicked, 0);
+}
+
 // With Live Translate enabled, switching between models must update both the
 // language labels and the visibility of the translation header views when the
 // source language matches or differs from the target language.

@@ -848,6 +848,8 @@ CaptionBubble::CaptionBubble(
   SetShowTitle(false);
   SetTitle(IDS_LIVE_CAPTION_BUBBLE_TITLE);
   set_has_parent(false);
+  // Prevent Escape from closing the bubble.
+  SetCancelCallbackWithClose(base::BindRepeating([]() { return false; }));
 
   controls_animation_.SetSlideDuration(kAnimationDuration);
   controls_animation_.SetTweenType(gfx::Tween::LINEAR);
