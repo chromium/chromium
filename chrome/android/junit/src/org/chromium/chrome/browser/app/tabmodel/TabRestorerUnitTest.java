@@ -19,6 +19,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import androidx.annotation.Nullable;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -28,6 +30,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -64,7 +67,8 @@ import java.util.Set;
 /** Unit tests for {@link TabRestorer}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabRestorerUnitTest {
-    public @Rule MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private @Mock TabRestorerDelegate mDelegate;
     private @Mock TabCreator mTabCreator;
@@ -82,14 +86,8 @@ public class TabRestorerUnitTest {
     @Before
     public void setUp() {
         WebContentsStateJni.setInstanceForTesting(mWebContentsStateJni);
-        when(mWebContentsStateJni.createSingleNavigationStateAsByteBuffer(
-                        any(), any(), any(), any(), anyInt(), any()))
-                .thenReturn(ByteBuffer.allocateDirect(16));
         NotificationProxyUtils.setNotificationEnabledForTest(true);
         when(mTabModelSelector.getModel(anyBoolean())).thenReturn(mTabModel);
-        when(mTabModel.iterator()).thenReturn(Collections.emptyIterator());
-        when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mProfile.isOffTheRecord()).thenReturn(false);
 
         mRestorer =
                 new TabRestorer(
@@ -111,7 +109,7 @@ public class TabRestorerUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.GLIC_BACKGROUND_ACTUATION)
     public void testRestoreTab_interceptedByBackgroundTabPool() {
-        BackgroundTabPoolManager.setPoolForTesting(mBackgroundTabPool);
+        setUpBackgroundTabPool();
         when(mBackgroundTabPool.getAllPlaceholderTabIds()).thenReturn(Set.of(1));
         when(mBackgroundTabPool.loadTabByPlaceholderId(1)).thenReturn(mBackgroundPoolTab);
 
@@ -139,7 +137,7 @@ public class TabRestorerUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.GLIC_BACKGROUND_ACTUATION)
     public void testOnCachedActiveTabLoaded_interceptedByBackgroundTabPool() {
-        BackgroundTabPoolManager.setPoolForTesting(mBackgroundTabPool);
+        setUpBackgroundTabPool();
         when(mBackgroundTabPool.getAllPlaceholderTabIds()).thenReturn(Set.of(101));
         when(mBackgroundTabPool.loadTabByPlaceholderId(101)).thenReturn(mBackgroundPoolTab);
 
@@ -164,7 +162,6 @@ public class TabRestorerUnitTest {
         LoadedTabState tornOriginalData = createLoadedTabState(555, UrlConstants.GOOGLE_URL);
         when(mStorageLoadedData.getLoadedTabStates())
                 .thenReturn(new LoadedTabState[] {placeholderData, tornOriginalData});
-        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(0);
         when(mBackgroundTabPool.claimTabIdsWithoutPlaceholders())
                 .thenReturn(Collections.emptySet());
 
@@ -188,7 +185,6 @@ public class TabRestorerUnitTest {
         when(mStorageLoadedData.getLoadedTabStates()).thenReturn(new LoadedTabState[] {state});
         when(mStorageLoadedData.getActiveTabIndex()).thenReturn(0);
         Tab tab = mock(Tab.class);
-        when(tab.getId()).thenReturn(1);
         when(tab.getUrl()).thenReturn(new GURL(UrlConstants.GOOGLE_URL));
         when(mTabCreator.createFrozenTab(any(), eq(1), eq(0), eq(TabLaunchType.FROM_RESTORE)))
                 .thenReturn(tab);
@@ -221,7 +217,6 @@ public class TabRestorerUnitTest {
         when(mStorageLoadedData.getLoadedTabStates()).thenReturn(new LoadedTabState[] {state});
         when(mStorageLoadedData.getActiveTabIndex()).thenReturn(0);
         Tab tab = mock(Tab.class);
-        when(tab.getId()).thenReturn(1);
         when(tab.getUrl()).thenReturn(new GURL(UrlConstants.GOOGLE_URL));
         when(mTabCreator.createFrozenTab(any(), eq(1), eq(0), eq(TabLaunchType.FROM_RESTORE)))
                 .thenReturn(tab);
@@ -249,13 +244,11 @@ public class TabRestorerUnitTest {
                         mTabModelSelector,
                         /* isFromRecreating= */ false,
                         /* isAuthoritative= */ false);
-        when(mBackgroundTabPool.getAllPlaceholderTabIds()).thenReturn(Set.of(1));
 
         LoadedTabState state = createLoadedTabState(1, UrlConstants.GOOGLE_URL);
         when(mStorageLoadedData.getLoadedTabStates()).thenReturn(new LoadedTabState[] {state});
         when(mStorageLoadedData.getActiveTabIndex()).thenReturn(0);
         Tab tab = mock(Tab.class);
-        when(tab.getId()).thenReturn(1);
         when(tab.getUrl()).thenReturn(new GURL(UrlConstants.GOOGLE_URL));
         when(mTabCreator.createFrozenTab(any(), eq(1), eq(0), eq(TabLaunchType.FROM_RESTORE)))
                 .thenReturn(tab);
@@ -283,13 +276,11 @@ public class TabRestorerUnitTest {
                         mTabModelSelector,
                         /* isFromRecreating= */ false,
                         /* isAuthoritative= */ true);
-        when(mBackgroundTabPool.getAllPlaceholderTabIds()).thenReturn(Set.of(1));
 
         LoadedTabState state = createLoadedTabState(1, UrlConstants.GOOGLE_URL);
         when(mStorageLoadedData.getLoadedTabStates()).thenReturn(new LoadedTabState[] {state});
         when(mStorageLoadedData.getActiveTabIndex()).thenReturn(0);
         Tab tab = mock(Tab.class);
-        when(tab.getId()).thenReturn(1);
         when(tab.getUrl()).thenReturn(new GURL(UrlConstants.GOOGLE_URL));
         when(mTabCreator.createFrozenTab(any(), eq(1), eq(0), eq(TabLaunchType.FROM_RESTORE)))
                 .thenReturn(tab);
@@ -306,7 +297,7 @@ public class TabRestorerUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.GLIC_BACKGROUND_ACTUATION)
     public void testRestoreTab_poolLoadFailure_fallsBackToCreateFrozenTab() {
-        BackgroundTabPoolManager.setPoolForTesting(mBackgroundTabPool);
+        setUpBackgroundTabPool();
         when(mBackgroundTabPool.getAllPlaceholderTabIds()).thenReturn(Set.of(1));
         when(mBackgroundTabPool.loadTabByPlaceholderId(1)).thenReturn(null);
 
@@ -314,7 +305,6 @@ public class TabRestorerUnitTest {
         when(mStorageLoadedData.getLoadedTabStates()).thenReturn(new LoadedTabState[] {state});
         when(mStorageLoadedData.getActiveTabIndex()).thenReturn(0);
         Tab tab = mock(Tab.class);
-        when(tab.getId()).thenReturn(1);
         when(tab.getUrl()).thenReturn(new GURL(UrlConstants.GOOGLE_URL));
         when(mTabCreator.createFrozenTab(any(), eq(1), eq(0), eq(TabLaunchType.FROM_RESTORE)))
                 .thenReturn(tab);
@@ -350,7 +340,6 @@ public class TabRestorerUnitTest {
         states[0] = createLoadedTabState(1, UrlConstants.GOOGLE_URL);
         states[1] = createLoadedTabState(2, UrlConstants.CHROME_DINO_URL);
         when(mStorageLoadedData.getLoadedTabStates()).thenReturn(states);
-        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(0);
 
         mRestorer.onDataLoaded(mStorageLoadedData);
         mRestorer.start(/* restoreActiveTabImmediately= */ false);
@@ -370,7 +359,6 @@ public class TabRestorerUnitTest {
         when(mStorageLoadedData.getLoadedTabStates()).thenReturn(states);
         when(mStorageLoadedData.getActiveTabIndex()).thenReturn(0);
         Tab tab = mock(Tab.class);
-        when(tab.getId()).thenReturn(1);
         when(tab.getUrl()).thenReturn(new GURL(UrlConstants.GOOGLE_URL));
         when(mTabCreator.createFrozenTab(any(), eq(1), eq(0), eq(TabLaunchType.FROM_RESTORE)))
                 .thenReturn(tab);
@@ -412,7 +400,6 @@ public class TabRestorerUnitTest {
         states[0] = createLoadedTabState(1, UrlConstants.GOOGLE_URL);
         states[1] = createLoadedTabState(2, UrlConstants.CHROME_DINO_URL);
         when(mStorageLoadedData.getLoadedTabStates()).thenReturn(states);
-        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(0);
         Tab tab = mock(Tab.class);
         when(tab.getUrl()).thenReturn(new GURL(UrlConstants.CHROME_DINO_URL));
         when(mTabCreator.createFrozenTab(any(), eq(2), eq(1), eq(TabLaunchType.FROM_RESTORE)))
@@ -435,7 +422,6 @@ public class TabRestorerUnitTest {
         states[0] = createLoadedTabState(1, UrlConstants.GOOGLE_URL);
         states[1] = createLoadedTabState(2, UrlConstants.CHROME_DINO_URL);
         when(mStorageLoadedData.getLoadedTabStates()).thenReturn(states);
-        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(0);
         Tab tab = mock(Tab.class);
         when(tab.getUrl()).thenReturn(new GURL(UrlConstants.CHROME_DINO_URL));
         when(mTabCreator.createFrozenTab(any(), eq(2), eq(1), eq(TabLaunchType.FROM_RESTORE)))
@@ -452,8 +438,6 @@ public class TabRestorerUnitTest {
     public void testOnCachedActiveTabLoaded() {
         LoadedTabState state = createLoadedTabState(1, UrlConstants.GOOGLE_URL);
         Tab tab = mock(Tab.class);
-        when(tab.getId()).thenReturn(1);
-        when(tab.getUrl()).thenReturn(new GURL(UrlConstants.GOOGLE_URL));
         when(mTabCreator.createFrozenTab(any(), eq(1), eq(0), eq(TabLaunchType.FROM_RESTORE)))
                 .thenReturn(tab);
         when(mTabModel.getCount()).thenReturn(0);
@@ -529,7 +513,6 @@ public class TabRestorerUnitTest {
         when(mStorageLoadedData.getActiveTabIndex()).thenReturn(0);
         when(mTabCreator.isReparenting(eq(1))).thenReturn(true);
         Tab tab = mock(Tab.class);
-        when(tab.getId()).thenReturn(1);
         when(tab.getUrl()).thenReturn(new GURL(UrlConstants.GOOGLE_URL));
         when(mTabCreator.createFrozenTab(any(), eq(1), eq(0), eq(TabLaunchType.FROM_RESTORE)))
                 .thenReturn(tab);
@@ -563,10 +546,8 @@ public class TabRestorerUnitTest {
         LoadedTabState[] states = new LoadedTabState[1];
         states[0] = createLoadedTabState(1, UrlConstants.GOOGLE_URL);
         when(mStorageLoadedData.getLoadedTabStates()).thenReturn(states);
-        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(-1);
         when(mTabCreator.isReparenting(eq(1))).thenReturn(true);
         Tab tab = mock(Tab.class);
-        when(tab.getId()).thenReturn(1);
         when(tab.getUrl()).thenReturn(new GURL(UrlConstants.GOOGLE_URL));
         when(mTabCreator.createFrozenTab(any(), eq(1), eq(0), eq(TabLaunchType.FROM_RESTORE)))
                 .thenReturn(tab);
@@ -595,12 +576,12 @@ public class TabRestorerUnitTest {
 
     @Test
     public void testMaybeRestoreTab_noContentsState() {
+        stubSynthesizeWebContentsState(ByteBuffer.allocateDirect(16));
         TabState tabState = new TabState();
         tabState.url = new GURL(UrlConstants.GOOGLE_URL);
         LoadedTabState state = new LoadedTabState(1, tabState);
 
         Tab tab = mock(Tab.class);
-        when(tab.getId()).thenReturn(1);
         when(mTabCreator.createFrozenTab(any(), anyInt(), anyInt(), eq(TabLaunchType.FROM_RESTORE)))
                 .thenReturn(tab);
 
@@ -620,7 +601,6 @@ public class TabRestorerUnitTest {
 
         LoadedTabState[] states = new LoadedTabState[] {new LoadedTabState(1, tabState)};
         when(mStorageLoadedData.getLoadedTabStates()).thenReturn(states);
-        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(-1);
 
         mRestorer.onDataLoaded(mStorageLoadedData);
         mRestorer.start(/* restoreActiveTabImmediately= */ false);
@@ -633,6 +613,7 @@ public class TabRestorerUnitTest {
 
     @Test
     public void testMaybeRestoreTab_isRecreatingNtp() {
+        stubSynthesizeWebContentsState(ByteBuffer.allocateDirect(16));
         mRestorer =
                 new TabRestorer(
                         TabOrchestratorType.TABBED,
@@ -645,7 +626,6 @@ public class TabRestorerUnitTest {
                         /* isAuthoritative= */ true);
 
         Tab tab = mock(Tab.class);
-        when(tab.getId()).thenReturn(1);
         when(tab.getUrl()).thenReturn(new GURL(UrlConstants.NTP_URL));
         when(mTabCreator.createFrozenTab(any(), anyInt(), anyInt(), eq(TabLaunchType.FROM_RESTORE)))
                 .thenReturn(tab);
@@ -654,7 +634,6 @@ public class TabRestorerUnitTest {
         tabState.url = new GURL(UrlConstants.NTP_URL);
         LoadedTabState[] states = new LoadedTabState[] {new LoadedTabState(1, tabState)};
         when(mStorageLoadedData.getLoadedTabStates()).thenReturn(states);
-        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(-1);
 
         mRestorer.onDataLoaded(mStorageLoadedData);
         mRestorer.start(/* restoreActiveTabImmediately= */ false);
@@ -669,8 +648,8 @@ public class TabRestorerUnitTest {
 
     @Test
     public void testMaybeRestoreTab_noContentsState_NonActiveTab() {
+        stubSynthesizeWebContentsState(ByteBuffer.allocateDirect(16));
         Tab tab = mock(Tab.class);
-        when(tab.getId()).thenReturn(1);
         when(tab.getUrl()).thenReturn(new GURL(UrlConstants.GOOGLE_URL));
         when(mTabCreator.createFrozenTab(any(), anyInt(), anyInt(), eq(TabLaunchType.FROM_RESTORE)))
                 .thenReturn(tab);
@@ -680,7 +659,6 @@ public class TabRestorerUnitTest {
 
         LoadedTabState[] states = new LoadedTabState[] {new LoadedTabState(1, tabState)};
         when(mStorageLoadedData.getLoadedTabStates()).thenReturn(states);
-        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(-1);
 
         mRestorer.onDataLoaded(mStorageLoadedData);
         mRestorer.start(/* restoreActiveTabImmediately= */ false);
@@ -696,15 +674,12 @@ public class TabRestorerUnitTest {
 
     @Test
     public void testMaybeRestoreTab_noContentsState_fallbackWhenSynthesisFails() {
-        when(mWebContentsStateJni.createSingleNavigationStateAsByteBuffer(
-                        any(), any(), any(), any(), anyInt(), any()))
-                .thenReturn(null);
+        stubSynthesizeWebContentsState(null);
         TabState tabState = new TabState();
         tabState.url = new GURL(UrlConstants.GOOGLE_URL);
 
         LoadedTabState[] states = new LoadedTabState[] {new LoadedTabState(1, tabState)};
         when(mStorageLoadedData.getLoadedTabStates()).thenReturn(states);
-        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(-1);
 
         mRestorer.onDataLoaded(mStorageLoadedData);
         mRestorer.start(/* restoreActiveTabImmediately= */ false);
@@ -746,7 +721,6 @@ public class TabRestorerUnitTest {
         LoadedTabState state = new LoadedTabState(1, tabState);
 
         Tab tab = mock(Tab.class);
-        when(tab.getId()).thenReturn(1);
         when(mTabCreator.createNewTab(any(), anyInt(), any(), anyInt())).thenReturn(tab);
 
         incognitoRestorer.onCachedActiveTabLoaded(state);
@@ -760,14 +734,13 @@ public class TabRestorerUnitTest {
     public void testMaybeRestoreTab_emptyBuffer() {
         TabState tabState = new TabState();
         tabState.url = new GURL(UrlConstants.GOOGLE_URL);
-        tabState.contentsState = mock(WebContentsState.class);
-        when(tabState.contentsState.getVirtualUrlFromState()).thenReturn(UrlConstants.GOOGLE_URL);
-        ByteBuffer buffer = ByteBuffer.allocate(0);
-        when(tabState.contentsState.buffer()).thenReturn(buffer);
+        tabState.contentsState =
+                new WebContentsState(
+                        ByteBuffer.allocateDirect(0),
+                        WebContentsState.CONTENTS_STATE_CURRENT_VERSION);
 
         LoadedTabState[] states = new LoadedTabState[] {new LoadedTabState(1, tabState)};
         when(mStorageLoadedData.getLoadedTabStates()).thenReturn(states);
-        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(-1);
 
         mRestorer.onDataLoaded(mStorageLoadedData);
         mRestorer.start(/* restoreActiveTabImmediately= */ false);
@@ -803,8 +776,6 @@ public class TabRestorerUnitTest {
     public void testRestoreTab_CachedActiveTabWithNegativeActiveTabIndex() {
         LoadedTabState cachedState = createLoadedTabState(1, UrlConstants.GOOGLE_URL);
         Tab tab1 = mock(Tab.class);
-        when(tab1.getId()).thenReturn(1);
-        when(tab1.getUrl()).thenReturn(new GURL(UrlConstants.GOOGLE_URL));
         when(mTabCreator.createFrozenTab(any(), eq(1), eq(0), eq(TabLaunchType.FROM_RESTORE)))
                 .thenReturn(tab1);
         mRestorer.onCachedActiveTabLoaded(cachedState);
@@ -813,10 +784,8 @@ public class TabRestorerUnitTest {
         LoadedTabState dbState2 = createLoadedTabState(2, UrlConstants.GOOGLE_URL);
         when(mStorageLoadedData.getLoadedTabStates())
                 .thenReturn(new LoadedTabState[] {dbState1, dbState2});
-        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(-1);
 
         Tab tab2 = mock(Tab.class);
-        when(tab2.getId()).thenReturn(2);
         when(tab2.getUrl()).thenReturn(new GURL(UrlConstants.GOOGLE_URL));
         when(mTabCreator.createFrozenTab(any(), eq(2), eq(1), eq(TabLaunchType.FROM_RESTORE)))
                 .thenReturn(tab2);
@@ -837,25 +806,40 @@ public class TabRestorerUnitTest {
         verify(mDelegate).onFinished(/* incognito= */ eq(false));
     }
 
+    private void setUpBackgroundTabPool() {
+        BackgroundTabPoolManager.setPoolForTesting(mBackgroundTabPool);
+        when(mTabModel.getProfile()).thenReturn(mProfile);
+    }
+
+    private void stubSynthesizeWebContentsState(@Nullable ByteBuffer buffer) {
+        when(mTabModel.getProfile()).thenReturn(mProfile);
+        when(mWebContentsStateJni.createSingleNavigationStateAsByteBuffer(
+                        any(), any(), any(), any(), anyInt(), any()))
+                .thenReturn(buffer);
+    }
+
     private LoadedTabState createLoadedTabState(int id, String url) {
         TabState tabState = new TabState();
         tabState.url = new GURL(url);
-        tabState.contentsState = mock(WebContentsState.class);
-        when(tabState.contentsState.getVirtualUrlFromState()).thenReturn(url);
-        ByteBuffer buffer = ByteBuffer.allocate(1);
-        when(tabState.contentsState.buffer()).thenReturn(buffer);
+        tabState.contentsState =
+                new WebContentsState(
+                        ByteBuffer.allocateDirect(1),
+                        WebContentsState.CONTENTS_STATE_CURRENT_VERSION) {
+                    @Override
+                    public String getVirtualUrlFromState() {
+                        return url;
+                    }
+                };
         return new LoadedTabState(id, tabState);
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.GLIC_BACKGROUND_ACTUATION)
     public void testOnFinished_restoresRemainingBackgroundTabsAtEnd() {
-        BackgroundTabPoolManager.setPoolForTesting(mBackgroundTabPool);
+        setUpBackgroundTabPool();
         when(mBackgroundTabPool.claimTabIdsWithoutPlaceholders()).thenReturn(Set.of(201));
-        when(mBackgroundTabPool.getLiveTab(201)).thenReturn(null);
         BackgroundPoolTab remainingTab = mock(BackgroundPoolTab.class);
         Tab restoredTab = mock(Tab.class);
-        when(restoredTab.getId()).thenReturn(201);
         when(mBackgroundTabPool.loadTabByOriginalId(201)).thenReturn(remainingTab);
         when(mTabModel.getCount()).thenReturn(1);
         when(remainingTab.attachTab(eq(mTabModel), eq(1))).thenReturn(restoredTab);
@@ -873,13 +857,11 @@ public class TabRestorerUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.GLIC_BACKGROUND_ACTUATION)
     public void testOnFinished_claimsRemainingBackgroundTabsAndRestoresOnlyRemainingAtEnd() {
-        BackgroundTabPoolManager.setPoolForTesting(mBackgroundTabPool);
+        setUpBackgroundTabPool();
         when(mBackgroundTabPool.getAllPlaceholderTabIds()).thenReturn(Set.of(101));
         when(mBackgroundTabPool.claimTabIdsWithoutPlaceholders()).thenReturn(Set.of(201));
-        when(mBackgroundTabPool.getLiveTab(201)).thenReturn(null);
         BackgroundPoolTab remainingTab = mock(BackgroundPoolTab.class);
         Tab restoredTab = mock(Tab.class);
-        when(restoredTab.getId()).thenReturn(201);
         when(mBackgroundTabPool.loadTabByOriginalId(201)).thenReturn(remainingTab);
         when(mTabModel.getCount()).thenReturn(2);
         when(remainingTab.attachTab(eq(mTabModel), eq(2))).thenReturn(restoredTab);
