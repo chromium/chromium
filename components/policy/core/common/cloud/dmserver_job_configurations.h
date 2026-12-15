@@ -9,9 +9,11 @@
 #include <optional>
 #include <string>
 
+#include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/time/time.h"
 #include "components/policy/core/common/cloud/device_management_service.h"
 #include "components/policy/core/common/cloud/dm_auth.h"
 #include "components/policy/policy_export.h"
@@ -97,6 +99,8 @@ class POLICY_EXPORT DMServerJobConfiguration : public JobConfigurationBase {
     bool use_cookies = false;
     scoped_refptr<network::SharedURLLoaderFactory> factory;
     DMServerJobConfiguration::Callback callback;
+    // HTTP status codes eligible for automatic retry (e.g. HTTP 429).
+    base::flat_set<int> retryable_http_status_codes;
   };
 
   explicit DMServerJobConfiguration(CreateParams params);
@@ -139,6 +143,9 @@ class POLICY_EXPORT DMServerJobConfiguration : public JobConfigurationBase {
   // JobConfiguration interface.
   std::string GetPayload() override;
   std::string GetUmaName() override;
+  DeviceManagementService::Job::RetryMethod ShouldRetry(
+      int response_code,
+      const std::string& response_body) override;
   void OnBeforeRetry(int response_code,
                      const std::string& response_body) override {}
   void OnURLLoadComplete(DeviceManagementService::Job* job,
@@ -154,6 +161,7 @@ class POLICY_EXPORT DMServerJobConfiguration : public JobConfigurationBase {
   std::string scope_key_;
   enterprise_management::DeviceManagementRequest request_;
   Callback callback_;
+  base::flat_set<int> retryable_http_status_codes_;
 };
 
 // A configuration for sending registration requests to the DM server.  These

@@ -91,8 +91,9 @@ class POLICY_EXPORT DeviceManagementService {
   static constexpr int kTosHasNotBeenAccepted = 906;
   static constexpr int kIllegalAccountForPackagedEDULicense = 907;
 
-  // Number of times to retry on ERR_NETWORK_CHANGED errors.
-  static const int kMaxRetries = 3;
+  // Maximum number of retries per retry category (connection errors and
+  // configuration-requested retries).
+  static constexpr int kMaxRetries = 3;
 
   // Obtains the parameters used to contact the server.
   // This allows creating the DeviceManagementService early and getting these

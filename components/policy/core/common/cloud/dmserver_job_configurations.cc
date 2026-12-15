@@ -6,12 +6,14 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 
 #include "base/feature_list.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/to_string.h"
+#include "base/time/time.h"
 #include "components/policy/core/common/cloud/cloud_policy_client.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/device_management_service.h"
@@ -200,7 +202,9 @@ DMServerJobConfiguration::DMServerJobConfiguration(CreateParams params)
                            params.use_cookies,
                            params.factory),
       server_url_(params.service->configuration()->GetDMServerUrl()),
-      callback_(std::move(params.callback)) {
+      callback_(std::move(params.callback)),
+      retryable_http_status_codes_(
+          std::move(params.retryable_http_status_codes)) {
   AddParameter(dm_protocol::kParamRequest, JobTypeToRequestType(params.type));
   AddParameter(dm_protocol::kParamDeviceType, dm_protocol::kValueDeviceType);
   AddParameter(dm_protocol::kParamAppType, dm_protocol::kValueAppType);
@@ -364,6 +368,14 @@ std::string DMServerJobConfiguration::GetUmaName() {
   return "Enterprise.DMServerRequestSuccess." + GetJobTypeAsString(GetType());
 }
 
+DeviceManagementService::Job::RetryMethod DMServerJobConfiguration::ShouldRetry(
+    int response_code,
+    const std::string& response_body) {
+  return retryable_http_status_codes_.contains(response_code)
+             ? DeviceManagementService::Job::RETRY_WITH_DELAY
+             : DeviceManagementService::Job::NO_RETRY;
+}
+
 void DMServerJobConfiguration::OnURLLoadComplete(
     DeviceManagementService::Job* job,
     int net_error,
@@ -483,12 +495,28 @@ void RegistrationJobConfiguration::SetTimeoutDuration(base::TimeDelta timeout) {
 void RegistrationJobConfiguration::OnBeforeRetry(
     int response_code,
     const std::string& response_body) {
-  // If the initial request managed to get to the server but the response
-  // didn't arrive at the client then retrying with the same client ID will
-  // fail. Set the re-registration flag so that the server accepts it.
-  // If the server hasn't seen the client ID before then it will also accept
-  // the re-registration.
-  request()->mutable_register_request()->set_reregister(true);
+  // Only set `reregister` when retrying a transport/network failure
+  // (`response_code == 0`, or `DeviceManagementService::kSuccess` when the
+  // response headers were parsed before the connection dropped), where the
+  // server may have already processed the initial request. When retrying an
+  // explicit HTTP error response (e.g. HTTP 429), the server rejected the
+  // request and the payload must not be mutated.
+  if (response_code != 0 &&
+      response_code != DeviceManagementService::kSuccess) {
+    return;
+  }
+
+  // Only populate `reregister` on the proto field actually used by this
+  // registration job type so other types (e.g. cert-based registration) do not
+  // receive a stray top-level `register_request`.
+  if (request()->has_register_request()) {
+    request()->mutable_register_request()->set_reregister(true);
+  } else if (request()->has_token_based_device_register_request()) {
+    request()
+        ->mutable_token_based_device_register_request()
+        ->mutable_device_register_request()
+        ->set_reregister(true);
+  }
 }
 
 }  // namespace policy

@@ -12,10 +12,12 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/rand_util.h"
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -47,8 +49,9 @@ namespace {
 
 const char kPostContentType[] = "application/protobuf";
 
-// Number of times to retry on ERR_NETWORK_CHANGED errors.
-static_assert(DeviceManagementService::kMaxRetries <
+// Maximum total retries (connection errors plus configuration-requested
+// retries) must fit below the kRequestFailed UMA sentinel.
+static_assert(2 * DeviceManagementService::kMaxRetries <
                   static_cast<int>(DMServerRequestSuccess::kRequestFailed),
               "Maximum retries must be less than 10 which is uma sample of "
               "request failed.");
@@ -792,13 +795,19 @@ class DeviceManagementService::JobImpl : public Job {
                           int response_code,
                           int net_error,
                           bool was_fetched_via_proxy);
-  int GetRetryDelay(RetryMethod method);
+  base::TimeDelta GetRetryDelay(RetryMethod method) const;
+  int total_retries() const {
+    return connection_retries_count_ + config_retries_count_;
+  }
 
   std::unique_ptr<JobConfiguration> config_;
   bool bypass_proxy_ = false;
 
   // Number of times that this job has been retried due to connection errors.
-  int retries_count_ = 0;
+  int connection_retries_count_ = 0;
+
+  // Number of times that this job has been retried per JobConfiguration.
+  int config_retries_count_ = 0;
 
   // Network error code passed of last call to HandleResponseData().
   int last_error_ = 0;
@@ -904,14 +913,15 @@ DeviceManagementService::JobImpl::OnURLLoaderCompleteInternal(
   }
 
   config_->OnBeforeRetry(response_code, response_body);
-  int retry_delay = GetRetryDelay(retry_method);
+  const base::TimeDelta retry_delay = GetRetryDelay(retry_method);
   LOG_POLICY(WARNING, CBCM_ENROLLMENT)
       << "Request of type "
       << JobConfiguration::GetJobTypeAsString(config_->GetType())
       << " failed (net_error = " << net::ErrorToString(net_error) << " ("
       << net_error
       << "), response_code = " << ResponseCodeToString(response_code) << "( "
-      << response_code << ")), retrying in " << retry_delay << "ms.";
+      << response_code << ")), retrying in " << retry_delay.InMilliseconds()
+      << "ms.";
   if (!is_test) {
     // Release the slot during delayed backoff so waiting jobs can proceed.
     // Immediate retries retain their active lease (if not watchdog-evicted) so
@@ -926,13 +936,13 @@ DeviceManagementService::JobImpl::OnURLLoaderCompleteInternal(
           FROM_HERE,
           base::BindOnce(&DeviceManagementService::JobImpl::OnRetryTimerFired,
                          GetWeakPtr()),
-          base::Milliseconds(retry_delay));
+          retry_delay);
       return retry_method;
     }
     task_runner_->PostDelayedTask(
         FROM_HERE,
         base::BindOnce(&DeviceManagementService::JobImpl::Start, GetWeakPtr()),
-        base::Milliseconds(retry_delay));
+        retry_delay);
   }
   return retry_method;
 }
@@ -975,16 +985,17 @@ DeviceManagementService::JobImpl::HandleResponseData(
           response_code);
     }
   } else {
-    // Success with retries_count_ retries.
-    if (retries_count_) {
+    // Success with total_retries() retries.
+    const int retries = total_retries();
+    if (retries) {
       LOG_POLICY(WARNING, CBCM_ENROLLMENT)
           << "Request of type "
           << JobConfiguration::GetJobTypeAsString(config_->GetType())
-          << " succeeded after " << retries_count_ << " retries.";
+          << " succeeded after " << retries << " retries.";
     }
     if (config_->ShouldRecordUma()) {
       base::UmaHistogramExactLinear(
-          config_->GetUmaName(), retries_count_,
+          config_->GetUmaName(), retries,
           static_cast<int>(DMServerRequestSuccess::kMaxValue) + 1);
     }
   }
@@ -1012,30 +1023,49 @@ DeviceManagementService::JobImpl::ShouldRetry(const std::string& response_body,
   // often interrupted during ChromeOS startup when network is not yet ready.
   // Allowing the fetcher to retry once after that is enough to recover; allow
   // it to retry up to 3 times just in case.
-  if (IsConnectionError(net_error) && retries_count_ < kMaxRetries) {
-    ++retries_count_;
+  if (IsConnectionError(net_error) && connection_retries_count_ < kMaxRetries) {
+    ++connection_retries_count_;
     if (config_->GetType() ==
         DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH) {
       // We must not delay when retrying policy fetch, because it is a blocking
       // call when logging in.
       return RETRY_IMMEDIATELY;
-    } else {
-      return RETRY_WITH_DELAY;
+    }
+    return RETRY_WITH_DELAY;
+  }
+
+  // The request didn't fail due to a retryable network error, or the limit of
+  // network retry attempts has been reached. Ask the config if the response
+  // should be retried.
+  if (config_retries_count_ < kMaxRetries) {
+    RetryMethod retry_method =
+        config_->ShouldRetry(response_code, response_body);
+    if (retry_method != NO_RETRY) {
+      ++config_retries_count_;
+      return retry_method;
     }
   }
 
-  // The request didn't fail, or the limit of retry attempts has been reached.
-  // Ask the config if this is a valid response.
-  return config_->ShouldRetry(response_code, response_body);
+  return NO_RETRY;
 }
 
-int DeviceManagementService::JobImpl::GetRetryDelay(RetryMethod method) {
+base::TimeDelta DeviceManagementService::JobImpl::GetRetryDelay(
+    RetryMethod method) const {
   switch (method) {
-    case RETRY_WITH_DELAY:
-      return g_retry_delay_ms << (retries_count_ - 1);
+    case RETRY_WITH_DELAY: {
+      CHECK_GT(total_retries(), 0);
+      const int exponent = std::min(total_retries(), kMaxRetries) - 1;
+      const base::TimeDelta max_delay =
+          base::Milliseconds(int64_t{g_retry_delay_ms} << exponent);
+      // Apply 50% downward jitter ([50%, 100%) of the exponential delay) to
+      // desynchronize concurrent client retries (e.g. HTTP 429 bursts).
+      return max_delay.is_positive()
+                 ? base::RandTimeDelta(max_delay / 2, max_delay)
+                 : base::TimeDelta();
+    }
     case RETRY_IMMEDIATELY:
-      return 0;
-    default:
+      return base::TimeDelta();
+    case NO_RETRY:
       NOTREACHED();
   }
 }

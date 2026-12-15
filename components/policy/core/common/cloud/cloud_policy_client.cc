@@ -725,6 +725,8 @@ void CloudPolicyClient::RegisterDeviceWithEnrollmentToken(
   params.callback =
       base::BindOnce(&CloudPolicyClient::OnTokenBasedRegisterDeviceCompleted,
                      weak_ptr_factory_.GetWeakPtr());
+  params.retryable_http_status_codes = {
+      DeviceManagementService::kTooManyRequests};
   std::unique_ptr<RegistrationJobConfiguration> config =
       std::make_unique<RegistrationJobConfiguration>(std::move(params));
 
@@ -803,6 +805,8 @@ void CloudPolicyClient::OnRegisterWithCertificateRequestSigned(
       this);
   params.callback = base::BindOnce(&CloudPolicyClient::OnRegisterCompleted,
                                    weak_ptr_factory_.GetWeakPtr());
+  params.retryable_http_status_codes = {
+      DeviceManagementService::kTooManyRequests};
 
   std::unique_ptr<RegistrationJobConfiguration> config =
       std::make_unique<RegistrationJobConfiguration>(std::move(params));

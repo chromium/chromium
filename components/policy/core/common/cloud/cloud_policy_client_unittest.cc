@@ -1676,6 +1676,131 @@ TEST_F(CloudPolicyClientTest, RetryRegistration) {
   EXPECT_FALSE(client_->is_registered());
 }
 
+TEST_F(CloudPolicyClientTest, RetryCertBasedRegistrationOnHttp429) {
+  DeviceManagementService::JobConfiguration::JobType job_type =
+      DeviceManagementService::JobConfiguration::TYPE_INVALID;
+  DeviceManagementService::JobForTesting job;
+  std::string initial_payload;
+  EXPECT_CALL(job_creation_handler_, OnJobCreation)
+      .WillOnce(DoAll(service_.CaptureJobType(&job_type),
+                      service_.CapturePayload(&initial_payload),
+                      SaveArg<0>(&job)));
+
+  StrictMock<MockCloudPolicyClientObserverWithObservation> client_observer(
+      client_.get());
+  base::test::TestFuture<void> error_future;
+  EXPECT_CALL(client_observer, OnClientError)
+      .WillOnce(RunOnceClosure(error_future.GetCallback()));
+
+  auto fake_signing_service = std::make_unique<FakeSigningService>();
+  fake_signing_service->set_success(true);
+  CloudPolicyClient::RegistrationParameters device_attestation(
+      em::DeviceRegisterRequest::DEVICE,
+      em::DeviceRegisterRequest::FLAVOR_ENROLLMENT_ATTESTATION);
+  client_->RegisterWithCertificate(
+      device_attestation, /*client_id=*/std::string(), kEnrollmentCertificate,
+      /*sub_organization=*/std::string(), std::move(fake_signing_service));
+
+  EXPECT_EQ(
+      DeviceManagementService::JobConfiguration::TYPE_CERT_BASED_REGISTRATION,
+      job_type);
+  ASSERT_TRUE(job.IsActive());
+
+  // Up to kMaxRetries retries on HTTP 429 with unmodified signed payload.
+  for (int i = 0; i < DeviceManagementService::kMaxRetries; ++i) {
+    service_.SendJobResponseNow(&job, net::OK,
+                                DeviceManagementService::kTooManyRequests);
+    ASSERT_TRUE(job.IsActive());
+    EXPECT_FALSE(error_future.IsReady());
+    EXPECT_EQ(job.GetConfigurationForTesting()->GetPayload(), initial_payload);
+  }
+
+  // Fourth HTTP 429 exhausts retries and notifies client error.
+  service_.SendJobResponseNow(&job, net::OK,
+                              DeviceManagementService::kTooManyRequests);
+  EXPECT_TRUE(error_future.Wait());
+  EXPECT_FALSE(job.IsActive());
+  EXPECT_FALSE(client_->is_registered());
+  EXPECT_EQ(DM_STATUS_SERVICE_TOO_MANY_REQUESTS, client_->last_dm_status());
+}
+
+TEST_F(CloudPolicyClientTest, RetryTokenBasedRegistrationOnHttp429Recovers) {
+  CreateFlexClient();
+
+  EXPECT_CALL(device_dmtoken_callback_observer_,
+              OnDeviceDMTokenRequested(
+                  /*user_affiliation_ids=*/std::vector<std::string>()))
+      .WillOnce(Return(kDeviceDMToken));
+
+  DeviceManagementService::JobConfiguration::JobType job_type =
+      DeviceManagementService::JobConfiguration::TYPE_INVALID;
+  DeviceManagementService::JobForTesting job;
+  std::string initial_payload;
+  EXPECT_CALL(job_creation_handler_, OnJobCreation)
+      .WillOnce(DoAll(service_.CaptureJobType(&job_type),
+                      service_.CapturePayload(&initial_payload),
+                      SaveArg<0>(&job)));
+
+  StrictMock<MockCloudPolicyClientObserverWithObservation> client_observer(
+      client_.get());
+  base::test::TestFuture<void> registered_future;
+  EXPECT_CALL(client_observer, OnRegistrationStateChanged)
+      .WillOnce(RunOnceClosure(registered_future.GetCallback()));
+
+  CloudPolicyClient::RegistrationParameters params(
+      em::DeviceRegisterRequest::DEVICE,
+      em::DeviceRegisterRequest::FLAVOR_ENROLLMENT_TOKEN_INITIAL_SERVER_FORCED);
+  client_->RegisterDeviceWithEnrollmentToken(
+      params, /*client_id=*/std::string(),
+      DMAuth::FromEnrollmentToken(kFlexEnrollmentToken));
+
+  EXPECT_EQ(DeviceManagementService::JobConfiguration::
+                TYPE_TOKEN_BASED_DEVICE_REGISTRATION,
+            job_type);
+  ASSERT_TRUE(job.IsActive());
+
+  // Two HTTP 429 responses keep the job active without mutating the payload.
+  for (int i = 0; i < 2; ++i) {
+    service_.SendJobResponseNow(&job, net::OK,
+                                DeviceManagementService::kTooManyRequests);
+    ASSERT_TRUE(job.IsActive());
+    EXPECT_FALSE(registered_future.IsReady());
+    EXPECT_EQ(job.GetConfigurationForTesting()->GetPayload(), initial_payload);
+  }
+
+  // Third attempt succeeds.
+  service_.SendJobOKNow(&job, GetTokenBasedRegistrationResponse());
+  EXPECT_TRUE(registered_future.Wait());
+  EXPECT_FALSE(job.IsActive());
+  EXPECT_TRUE(client_->is_registered());
+  EXPECT_EQ(DM_STATUS_SUCCESS, client_->last_dm_status());
+}
+
+TEST_F(CloudPolicyClientTest, ManualRegistrationDoesNotRetryOnHttp429) {
+  DeviceManagementService::JobForTesting job;
+  EXPECT_CALL(job_creation_handler_, OnJobCreation).WillOnce(SaveArg<0>(&job));
+
+  StrictMock<MockCloudPolicyClientObserverWithObservation> client_observer(
+      client_.get());
+  base::test::TestFuture<void> error_future;
+  EXPECT_CALL(client_observer, OnClientError)
+      .WillOnce(RunOnceClosure(error_future.GetCallback()));
+
+  CloudPolicyClient::RegistrationParameters register_user(
+      em::DeviceRegisterRequest::USER,
+      em::DeviceRegisterRequest::FLAVOR_ENROLLMENT_MANUAL);
+  client_->Register(register_user, /*client_id=*/std::string(), kOAuthToken);
+  ASSERT_TRUE(job.IsActive());
+
+  // Manual OAuth registration must fail immediately on HTTP 429.
+  service_.SendJobResponseNow(&job, net::OK,
+                              DeviceManagementService::kTooManyRequests);
+  EXPECT_TRUE(error_future.Wait());
+  EXPECT_FALSE(job.IsActive());
+  EXPECT_FALSE(client_->is_registered());
+  EXPECT_EQ(DM_STATUS_SERVICE_TOO_MANY_REQUESTS, client_->last_dm_status());
+}
+
 TEST_F(CloudPolicyClientTest, PolicyUpdate) {
   RegisterClient();
 
