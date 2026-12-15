@@ -2112,6 +2112,14 @@ public class ExternalNavigationHandler implements ExternalNavigationHelper {
             targetIntent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
         }
 
+        if (isDigitalCredentialsIntent(params.getUrl(), targetIntent)) {
+            if (isBlockedByServerControlledIntentFilter(
+                    targetIntent, resolvingInfos, resolveActivity)) {
+                return OverrideUrlLoadingResult.forNoOverride();
+            }
+            return handleDigitalCredentialsIntent(params, targetIntent);
+        }
+
         if (params.isIncognito()) {
             return handleIncognitoIntent(
                     params,
@@ -2120,14 +2128,6 @@ public class ExternalNavigationHandler implements ExternalNavigationHelper {
                     resolvingInfos,
                     resolveActivity,
                     browserFallbackUrl);
-        }
-
-        if (isDigitalCredentialsIntent(params.getUrl(), targetIntent)) {
-            if (isBlockedByServerControlledIntentFilter(
-                    targetIntent, resolvingInfos, resolveActivity)) {
-                return OverrideUrlLoadingResult.forNoOverride();
-            }
-            return handleDigitalCredentialsIntent(params, targetIntent);
         }
 
         if (launchWebApkIfSoleIntentHandler(

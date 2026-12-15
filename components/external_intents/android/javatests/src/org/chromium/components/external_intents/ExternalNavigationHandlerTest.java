@@ -1673,7 +1673,17 @@ public class ExternalNavigationHandlerTest {
 
     @Test
     @MediumTest
-    public void testDigitalCredentialsWarningDialog_PositiveClick() {
+    public void testDigitalCredentialsWarningDialog_PositiveClick_Regular() {
+        testDigitalCredentialsWarningDialog_PositiveClick(false);
+    }
+
+    @Test
+    @MediumTest
+    public void testDigitalCredentialsWarningDialog_PositiveClick_Incognito() {
+        testDigitalCredentialsWarningDialog_PositiveClick(true);
+    }
+
+    public void testDigitalCredentialsWarningDialog_PositiveClick(boolean incognito) {
         mUrlHandler.sendIntentsForReal();
         IntentFilter filter = new IntentFilter(Intent.ACTION_VIEW);
         filter.addCategory(Intent.CATEGORY_BROWSABLE);
@@ -1699,6 +1709,7 @@ public class ExternalNavigationHandlerTest {
                     () -> {
                         checkUrl(DIGITAL_CREDENTIALS_URL, redirectHandlerForLinkClick())
                                 .withHasUserGesture(true)
+                                .withIsIncognito(incognito)
                                 .expecting(
                                         OverrideUrlLoadingResultType.OVERRIDE_WITH_ASYNC_ACTION,
                                         IGNORE);
