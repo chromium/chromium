@@ -31,6 +31,7 @@ import org.chromium.components.omnibox.ToolModeProtoIntDef.ToolMode;
 import org.chromium.components.omnibox.action.OmniboxAction;
 import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.content_public.browser.NavigationHandle;
+import org.chromium.content_public.browser.NavigationHandle.NativeNavigationHandle;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.omnibox.mojom.NavigationPredictor;
 import org.chromium.url.GURL;
@@ -557,7 +558,7 @@ public class AutocompleteController {
         // Create a navigation observer.
         void createNavigationObserver(
                 long nativeAutocompleteControllerAndroid,
-                long mNativeNavigationHandle,
+                @Nullable JniPtr<NativeNavigationHandle> navigationHandle,
                 long nativeAutocompleteMatch);
 
         // Pass the information about the height of the visible Omnibox Dropdown area and

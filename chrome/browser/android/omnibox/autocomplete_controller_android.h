@@ -23,6 +23,10 @@
 #include "content/public/browser/browser_context.h"
 #include "url/gurl.h"
 
+namespace content {
+class NavigationHandle;
+}  // namespace content
+
 class AutocompleteResult;
 class ChromeAutocompleteProviderClient;
 class Profile;
@@ -114,7 +118,7 @@ class AutocompleteControllerAndroid : public AutocompleteController::Observer,
       int32_t dropdown_height_with_keyboard_active_px,
       int32_t suggestion_height_px);
 
-  void CreateNavigationObserver(uintptr_t navigation_handle_ptr,
+  void CreateNavigationObserver(content::NavigationHandle* navigation_handle,
                                 uintptr_t match_ptr);
 
   // Extracts a valid keyword from the provided text and returns the

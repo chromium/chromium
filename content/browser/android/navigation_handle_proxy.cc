@@ -14,6 +14,7 @@
 #include "content/public/common/content_client.h"
 #include "net/http/http_response_headers.h"
 #include "third_party/blink/public/mojom/loader/referrer.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
 
@@ -77,7 +78,7 @@ NavigationHandleProxy::NavigationHandleProxy(
   JNIEnv* env = AttachCurrentThread();
 
   java_navigation_handle_ = Java_NavigationHandle_Constructor(
-      env, reinterpret_cast<int64_t>(cpp_navigation_handle),
+      env, jni_zero::MakeRaw(cpp_navigation_handle),
       url::GURLAndroid::FromNativeGURL(env, cpp_navigation_handle_->GetURL()),
       cpp_navigation_handle_->IsRendererInitiated(),
       cpp_navigation_handle_->GetReloadType() != content::ReloadType::NONE,

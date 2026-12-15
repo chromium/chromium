@@ -22,7 +22,10 @@ static void JNI_TabGroupSyncUtils_OnDidFinishNavigation(
     Profile* profile,
     const jni_zero::JavaRef<jobject>& j_group_id,
     int32_t j_tab_id,
-    int64_t navigation_handle_ptr) {
+    content::NavigationHandle* navigation_handle) {
+  if (!navigation_handle) {
+    return;
+  }
   CHECK(profile);
   tab_groups::TabGroupSyncService* service =
       tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile);
@@ -35,9 +38,6 @@ static void JNI_TabGroupSyncUtils_OnDidFinishNavigation(
     return;
   }
   auto tab_id = tab_groups::FromJavaTabId(j_tab_id);
-
-  auto* navigation_handle =
-      reinterpret_cast<content::NavigationHandle*>(navigation_handle_ptr);
 
   tab_groups::TabGroupSyncUtils::RecordSavedTabGroupNavigationUkmMetrics(
       tab_id,
@@ -51,7 +51,10 @@ static void JNI_TabGroupSyncUtils_UpdateTabRedirectChain(
     Profile* profile,
     const jni_zero::JavaRef<jobject>& j_group_id,
     int32_t j_tab_id,
-    int64_t navigation_handle_ptr) {
+    content::NavigationHandle* navigation_handle) {
+  if (!navigation_handle) {
+    return;
+  }
   CHECK(profile);
   tab_groups::TabGroupSyncService* service =
       tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile);
@@ -65,8 +68,6 @@ static void JNI_TabGroupSyncUtils_UpdateTabRedirectChain(
   }
   auto tab_id = tab_groups::FromJavaTabId(j_tab_id);
 
-  auto* navigation_handle =
-      reinterpret_cast<content::NavigationHandle*>(navigation_handle_ptr);
   tab_groups::SavedTabGroupTabBuilder tab_builder;
   tab_builder.SetRedirectURLChain(navigation_handle->GetRedirectChain());
   service->UpdateTabProperties(group_id, tab_id, tab_builder);
@@ -102,10 +103,10 @@ static bool JNI_TabGroupSyncUtils_IsUrlInTabRedirectChain(
 static bool JNI_TabGroupSyncUtils_IsSaveableNavigation(
     JNIEnv* env,
     bool is_extension_navigation_allowed,
-    int64_t navigation_handle_ptr) {
-  auto* navigation_handle =
-      reinterpret_cast<content::NavigationHandle*>(navigation_handle_ptr);
-
+    content::NavigationHandle* navigation_handle) {
+  if (!navigation_handle) {
+    return false;
+  }
   return tab_groups::TabGroupSyncUtils::IsSaveableNavigation(
       is_extension_navigation_allowed, navigation_handle);
 }

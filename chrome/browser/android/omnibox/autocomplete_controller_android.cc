@@ -585,10 +585,8 @@ void AutocompleteControllerAndroid::OnSuggestionDropdownHeightChanged(
 }
 
 void AutocompleteControllerAndroid::CreateNavigationObserver(
-    uintptr_t navigation_handle_ptr,
+    content::NavigationHandle* navigation_handle,
     uintptr_t match_ptr) {
-  auto* navigation_handle =
-      reinterpret_cast<content::NavigationHandle*>(navigation_handle_ptr);
   if (!navigation_handle) {
     return;
   }

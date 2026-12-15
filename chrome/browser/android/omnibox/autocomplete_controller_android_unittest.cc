@@ -217,9 +217,8 @@ TEST_F(AutocompleteControllerAndroidTest,
   AutocompleteMatch match;
   match.transition = ui::PAGE_TRANSITION_TYPED;
 
-  controller()->CreateNavigationObserver(
-      reinterpret_cast<uintptr_t>(&navigation_handle),
-      reinterpret_cast<uintptr_t>(&match));
+  controller()->CreateNavigationObserver(&navigation_handle,
+                                         reinterpret_cast<uintptr_t>(&match));
 
   auto* holder =
       page_load_metrics::NavigationInitiatorHolder::GetForNavigationHandle(
@@ -235,9 +234,8 @@ TEST_F(AutocompleteControllerAndroidTest,
   AutocompleteMatch match;
   match.transition = ui::PAGE_TRANSITION_GENERATED;
 
-  controller()->CreateNavigationObserver(
-      reinterpret_cast<uintptr_t>(&navigation_handle),
-      reinterpret_cast<uintptr_t>(&match));
+  controller()->CreateNavigationObserver(&navigation_handle,
+                                         reinterpret_cast<uintptr_t>(&match));
 
   auto* holder =
       page_load_metrics::NavigationInitiatorHolder::GetForNavigationHandle(

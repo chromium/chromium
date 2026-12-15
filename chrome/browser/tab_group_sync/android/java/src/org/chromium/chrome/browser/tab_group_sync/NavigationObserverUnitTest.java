@@ -8,7 +8,6 @@ import static org.junit.Assert.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
@@ -84,7 +83,7 @@ public class NavigationObserverUnitTest {
         mSavedTabGroup = new SavedTabGroup();
         mSavedTabGroup.collaborationId = null;
         doReturn(mSavedTabGroup).when(mTabGroupSyncService).getGroup(LOCAL_TAB_GROUP_ID_1);
-        when(mTabGroupSyncUtilsJni.isSaveableNavigation(anyBoolean(), anyLong())).thenReturn(true);
+        when(mTabGroupSyncUtilsJni.isSaveableNavigation(anyBoolean(), any())).thenReturn(true);
     }
 
     private void mockTab(
@@ -133,7 +132,7 @@ public class NavigationObserverUnitTest {
                         eq(mTestUrl),
                         eq(-1));
         verify(mTabGroupSyncUtilsJni)
-                .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), anyLong());
+                .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), any());
     }
 
     @Test
@@ -155,7 +154,7 @@ public class NavigationObserverUnitTest {
                         eq(mTestUrl),
                         eq(-1));
         verify(mTabGroupSyncUtilsJni)
-                .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), anyLong());
+                .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), any());
 
         mockTab(
                 TAB_ID_2,
@@ -168,8 +167,7 @@ public class NavigationObserverUnitTest {
         LocalTabGroupId id2 = new LocalTabGroupId(TAB_GROUP_ID_2);
         verify(mTabGroupSyncService)
                 .updateTab(eq(id2), eq(TAB_ID_2), eq(mTestTitle), eq(mTestUrl2), eq(-1));
-        verify(mTabGroupSyncUtilsJni)
-                .onDidFinishNavigation(any(), eq(id2), eq(TAB_ID_2), anyLong());
+        verify(mTabGroupSyncUtilsJni).onDidFinishNavigation(any(), eq(id2), eq(TAB_ID_2), any());
     }
 
     @Test
@@ -185,7 +183,7 @@ public class NavigationObserverUnitTest {
         simulateNavigation(PageTransition.LINK);
         verifyNoInteractions(mTabGroupSyncService);
         verify(mTabGroupSyncUtilsJni)
-                .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), anyLong());
+                .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), any());
     }
 
     @Test
@@ -222,7 +220,7 @@ public class NavigationObserverUnitTest {
                         eq(TabGroupSyncUtils.UNSAVEABLE_URL_OVERRIDE),
                         eq(-1));
         verify(mTabGroupSyncUtilsJni)
-                .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), anyLong());
+                .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), any());
     }
 
     @Test
@@ -244,7 +242,7 @@ public class NavigationObserverUnitTest {
                         eq(TabGroupSyncUtils.UNSAVEABLE_URL_OVERRIDE),
                         eq(-1));
         verify(mTabGroupSyncUtilsJni)
-                .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), anyLong());
+                .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), any());
     }
 
     @Test
@@ -266,7 +264,7 @@ public class NavigationObserverUnitTest {
                         eq(TabGroupSyncUtils.NTP_URL),
                         eq(-1));
         verify(mTabGroupSyncUtilsJni)
-                .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), anyLong());
+                .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), any());
     }
 
     @Test
@@ -295,15 +293,15 @@ public class NavigationObserverUnitTest {
         verify(mTabGroupSyncService).getGroup(LOCAL_TAB_GROUP_ID_1);
         verifyNoMoreInteractions(mTabGroupSyncService);
         verify(mTabGroupSyncUtilsJni)
-                .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), anyLong());
+                .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), any());
         verify(mTabGroupSyncUtilsJni, never())
-                .updateTabRedirectChain(any(), any(), anyInt(), anyLong());
+                .updateTabRedirectChain(any(), any(), anyInt(), any());
     }
 
     @Test
     public void testSyncInitiatedNavigationUpdatesRedirectChainWhenNotSaveable() {
         mNavigationObserver.enableObservers(true);
-        when(mTabGroupSyncUtilsJni.isSaveableNavigation(anyBoolean(), anyLong())).thenReturn(false);
+        when(mTabGroupSyncUtilsJni.isSaveableNavigation(anyBoolean(), any())).thenReturn(false);
         mockTab(
                 TAB_ID_1,
                 TAB_GROUP_ID_1,
@@ -328,7 +326,7 @@ public class NavigationObserverUnitTest {
 
         assertFalse(mNavigationTracker.wasNavigationFromSync(navigation.getUserDataHost()));
         verify(mTabGroupSyncUtilsJni)
-                .updateTabRedirectChain(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), anyLong());
+                .updateTabRedirectChain(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), any());
         verify(mTabGroupSyncService).getGroup(LOCAL_TAB_GROUP_ID_1);
         verifyNoMoreInteractions(mTabGroupSyncService);
     }
@@ -336,7 +334,7 @@ public class NavigationObserverUnitTest {
     @Test
     public void testRestoreNavigationUpdatesRedirectChainWithoutSyncing() {
         mNavigationObserver.enableObservers(true);
-        when(mTabGroupSyncUtilsJni.isSaveableNavigation(anyBoolean(), anyLong())).thenReturn(false);
+        when(mTabGroupSyncUtilsJni.isSaveableNavigation(anyBoolean(), any())).thenReturn(false);
         mockTab(
                 TAB_ID_1,
                 TAB_GROUP_ID_1,
@@ -363,7 +361,7 @@ public class NavigationObserverUnitTest {
         doReturn(true).when(errorRestore).isBack();
         mNavigationObserver.onDidFinishNavigationInPrimaryMainFrame(mTab, errorRestore);
         verify(mTabGroupSyncUtilsJni, never())
-                .updateTabRedirectChain(any(), any(), anyInt(), anyLong());
+                .updateTabRedirectChain(any(), any(), anyInt(), any());
 
         NavigationHandle navigation =
                 spy(
@@ -380,7 +378,7 @@ public class NavigationObserverUnitTest {
         mNavigationObserver.onDidFinishNavigationInPrimaryMainFrame(mTab, navigation);
 
         verify(mTabGroupSyncUtilsJni)
-                .updateTabRedirectChain(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), anyLong());
+                .updateTabRedirectChain(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), any());
         verify(mTabGroupSyncService, times(3)).getGroup(LOCAL_TAB_GROUP_ID_1);
         verifyNoMoreInteractions(mTabGroupSyncService);
     }
@@ -388,7 +386,7 @@ public class NavigationObserverUnitTest {
     @Test
     public void testNotSaveableNavigation() {
         mNavigationObserver.enableObservers(true);
-        when(mTabGroupSyncUtilsJni.isSaveableNavigation(anyBoolean(), anyLong())).thenReturn(false);
+        when(mTabGroupSyncUtilsJni.isSaveableNavigation(anyBoolean(), any())).thenReturn(false);
         mockTab(
                 TAB_ID_1,
                 TAB_GROUP_ID_1,
@@ -400,9 +398,9 @@ public class NavigationObserverUnitTest {
         verify(mTabGroupSyncService).getGroup(LOCAL_TAB_GROUP_ID_1);
         verifyNoMoreInteractions(mTabGroupSyncService);
         verify(mTabGroupSyncUtilsJni)
-                .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), anyLong());
+                .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), any());
         verify(mTabGroupSyncUtilsJni, never())
-                .updateTabRedirectChain(any(), any(), anyInt(), anyLong());
+                .updateTabRedirectChain(any(), any(), anyInt(), any());
     }
 
     @Test

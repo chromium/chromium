@@ -11,7 +11,10 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniPtr;
+import org.jni_zero.JniRawPtr;
 import org.jni_zero.JniType;
+import org.jni_zero.JniTypeToken;
 
 import org.chromium.base.UserDataHost;
 import org.chromium.build.annotations.NullMarked;
@@ -35,7 +38,10 @@ import java.util.Map;
 @JNINamespace("content")
 @NullMarked
 public class NavigationHandle {
-    private long mNativeNavigationHandle;
+    @JniType("::content::NavigationHandle")
+    public interface NativeNavigationHandle extends JniTypeToken {}
+
+    private @Nullable JniRawPtr<NativeNavigationHandle> mNativeNavigationHandle;
     private boolean mIsInPrimaryMainFrame;
     private final boolean mIsRendererInitiated;
     private boolean mIsSameDocument;
@@ -135,7 +141,7 @@ public class NavigationHandle {
                 : "Back/forward navigation must be a history navigation";
         NavigationHandle handle =
                 new NavigationHandle(
-                        0,
+                        /* nativeNavigationHandle= */ null,
                         url,
                         isRendererInitiated,
                         isReload,
@@ -165,8 +171,8 @@ public class NavigationHandle {
     }
 
     @CalledByNative
-    private NavigationHandle(
-            long nativeNavigationHandle,
+    NavigationHandle(
+            @Nullable JniRawPtr<NativeNavigationHandle> nativeNavigationHandle,
             GURL url,
             boolean isRendererInitiated,
             boolean isReload,
@@ -353,10 +359,13 @@ public class NavigationHandle {
     /** Release the C++ pointer. */
     @CalledByNative
     private void release() {
-        mNativeNavigationHandle = 0;
+        if (mNativeNavigationHandle != null) {
+            mNativeNavigationHandle.release();
+            mNativeNavigationHandle = null;
+        }
     }
 
-    public long nativeNavigationHandlePtr() {
+    public @Nullable JniPtr<NativeNavigationHandle> nativeNavigationHandlePtr() {
         return mNativeNavigationHandle;
     }
 

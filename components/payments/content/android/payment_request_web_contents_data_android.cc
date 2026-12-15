@@ -59,9 +59,7 @@ static int32_t JNI_PaymentRequestWebContentsData_GetSPCTransactionMode(
 // static
 static void JNI_PaymentRequestWebContentsData_DisableBFCacheForPreviousFrame(
     JNIEnv* env,
-    int64_t native_navigation_handle) {
-  auto* navigation_handle =
-      reinterpret_cast<content::NavigationHandle*>(native_navigation_handle);
+    content::NavigationHandle* navigation_handle) {
   if (!navigation_handle) {
     return;
   }

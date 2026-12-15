@@ -7,12 +7,14 @@ package org.chromium.components.payments;
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniPtr;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.UserData;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.content_public.browser.NavigationHandle;
+import org.chromium.content_public.browser.NavigationHandle.NativeNavigationHandle;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.WebContents.UserDataFactory;
 import org.chromium.content_public.browser.WebContentsObserver;
@@ -106,6 +108,7 @@ public class PaymentRequestWebContentsData extends WebContentsObserver implement
 
         int getSPCTransactionMode(WebContents webContents);
 
-        void disableBFCacheForPreviousFrame(long navigationHandle);
+        void disableBFCacheForPreviousFrame(
+                @Nullable JniPtr<NativeNavigationHandle> navigationHandle);
     }
 }
