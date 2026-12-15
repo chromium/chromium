@@ -168,7 +168,7 @@ class CORE_EXPORT AnimationEffect : public ScriptWrappable {
   }
   void ClearEventDelegate() { event_delegate_ = nullptr; }
 
-  virtual void UpdateChildrenAndEffects() const = 0;
+  virtual void UpdateChildrenAndEffects(bool has_current_changed) const = 0;
 
   // This is the value of the iteration duration when it is specified as 'auto'.
   // In web-animations-1, auto is treated as "the value zero for the purpose of

@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <algorithm>
+
 #include "base/containers/span.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/unguessable_token.h"
@@ -18,12 +20,18 @@
 #include "cc/trees/layer_tree_host.h"
 #include "cc/trees/scroll_node.h"
 #include "cc/trees/transform_node.h"
+#include "content/test/test_blink_web_unit_test_support.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/web/web_script_source.h"
+#include "third_party/blink/renderer/core/animation/animation.h"
+#include "third_party/blink/renderer/core/animation/compositor_animations.h"
+#include "third_party/blink/renderer/core/animation/element_animations.h"
+#include "third_party/blink/renderer/core/animation/keyframe_effect.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/editing/selection_template.h"
+#include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/execution_context/security_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
@@ -1675,6 +1683,30 @@ class CompositingSimTest : public PaintTestConfigurations, public SimTest {
     return MainFrame().GetFrameView()->GetPaintArtifactCompositor();
   }
 
+  bool HasClipAxisAlignmentRenderSurface() {
+    return std::ranges::any_of(
+        GetPropertyTrees()->effect_tree().nodes(), [](const auto& node) {
+          return node.render_surface_reason ==
+                 cc::RenderSurfaceReason::kClipAxisAlignment;
+        });
+  }
+
+  wtf_size_t CountCompositedAnimations(const char* element_id) {
+    auto* element = GetElementById(element_id);
+    auto* element_animations =
+        element ? element->GetElementAnimations() : nullptr;
+    if (!element_animations) {
+      return 0;
+    }
+    wtf_size_t count = 0;
+    for (const auto& entry : element_animations->Animations()) {
+      if (entry.key->HasActiveAnimationsOnCompositor()) {
+        ++count;
+      }
+    }
+    return count;
+  }
+
   size_t GetPictureLayerTotalOpCount(const cc::Layer* layer) const {
     return static_cast<const cc::PictureLayer*>(layer)
         ->GetRecordingSourceForTesting()
@@ -2937,6 +2969,614 @@ TEST_P(CompositingSimTest, NoRenderSurfaceWithAxisAlignedTransformAnimation) {
     EXPECT_NE(cc::RenderSurfaceReason::kClipAxisAlignment,
               effect_node.render_surface_reason);
   }
+}
+
+namespace {
+
+class ScopedThreadedAnimationEnabled {
+  STACK_ALLOCATED();
+
+ public:
+  ScopedThreadedAnimationEnabled()
+      : was_enabled_(
+            content::TestBlinkWebUnitTestSupport::SetThreadedAnimationEnabled(
+                true)) {}
+  ~ScopedThreadedAnimationEnabled() {
+    content::TestBlinkWebUnitTestSupport::SetThreadedAnimationEnabled(
+        was_enabled_);
+  }
+
+ private:
+  bool was_enabled_;
+};
+
+}  // namespace
+
+TEST_P(CompositingSimTest,
+       RenderSurfaceCreatedAfterSetKeyframesChangesToRotation) {
+  ScopedThreadedAnimationEnabled threaded_animations;
+  InitializeWithHTML(R"HTML(
+      <!DOCTYPE html>
+      <style>
+        #target { width: 100px; height: 100px; overflow: hidden; }
+        #compchild { width: 10px; height: 200px; background: lightblue;
+                     will-change: transform; }
+      </style>
+      <div id="target"><div id="compchild"></div></div>
+      <script>
+        window.anim = document.getElementById('target').animate(
+            [{ transform: 'translateX(0px)' }, { transform: 'translateX(20px)' }],
+            { duration: 1000000 });
+      </script>
+  )HTML");
+  Compositor().BeginFrame();
+
+  auto* target_object = GetElementById("target")->GetLayoutObject();
+  const auto* transform =
+      target_object->FirstFragment().PaintProperties()->Transform();
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->HasActiveTransformAnimation());
+  EXPECT_TRUE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_FALSE(HasClipAxisAlignmentRenderSurface());
+  EXPECT_EQ(1u, CountCompositedAnimations("target"));
+
+  // Swap keyframes to a rotating curve whose initial value is still
+  // axis-aligned (rotate(0deg)) so the swap frame has no matrix axis-alignment
+  // change.
+  MainFrame().ExecuteScript(WebScriptSource(R"JS(
+    window.anim.effect.setKeyframes([
+      { transform: 'rotate(0deg)', offset: 0 },
+      { transform: 'rotate(0deg)', offset: 0.25 },
+      { transform: 'rotate(45deg)', offset: 0.5 },
+      { transform: 'rotate(45deg)', offset: 1 },
+    ]);
+  )JS"));
+  Compositor().BeginFrame();
+
+  transform = target_object->FirstFragment().PaintProperties()->Transform();
+  ASSERT_TRUE(transform);
+  EXPECT_FALSE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_TRUE(HasClipAxisAlignmentRenderSurface());
+  EXPECT_EQ(1u, CountCompositedAnimations("target"));
+
+  // Swapping back to axis-aligned keyframes drops the render surface.
+  MainFrame().ExecuteScript(WebScriptSource(R"JS(
+    window.anim.effect.setKeyframes([
+      { transform: 'translateX(0px)' },
+      { transform: 'translateX(10px)' },
+    ]);
+  )JS"));
+  Compositor().BeginFrame();
+
+  transform = target_object->FirstFragment().PaintProperties()->Transform();
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_FALSE(HasClipAxisAlignmentRenderSurface());
+  EXPECT_EQ(1u, CountCompositedAnimations("target"));
+}
+
+TEST_P(CompositingSimTest,
+       RenderSurfaceCreatedAfterAnimationUpdatesToRotation) {
+  ScopedThreadedAnimationEnabled threaded_animations;
+  struct Case {
+    const char* name;
+    const char* script;
+    wtf_size_t expected_composited;
+  };
+  const Case kCases[] = {
+      {
+          "cssom_keyframes_mutation",
+          R"JS(
+            const rule = document.getElementById('sheet').sheet.cssRules[0];
+            rule.deleteRule('0%');
+            rule.deleteRule('100%');
+            rule.appendRule('0% { transform: rotate(0deg); }');
+            rule.appendRule('100% { transform: rotate(45deg); }');
+          )JS",
+          1u,
+      },
+      {
+          "animation_name_swap",
+          "document.getElementById('target').style.animationName = 'spin';",
+          1u,
+      },
+      {
+          "custom_property_keyframe_update",
+          R"JS(
+            const target = document.getElementById('target');
+            target.style.setProperty('--start', 'rotate(0deg)');
+            target.style.setProperty('--end', 'rotate(45deg)');
+          )JS",
+          1u,
+      },
+      {
+          "concurrent_waapi_animate",
+          R"JS(
+            document.getElementById('target').animate(
+                [{ transform: 'rotate(0deg)' }, { transform: 'rotate(45deg)' }],
+                { duration: 1000000 });
+          )JS",
+          // Two simultaneous animations on `transform` are incompatible on cc.
+          0u,
+      },
+      {
+          "concurrent_individual_rotate",
+          R"JS(
+            document.getElementById('target').animate(
+                [{ rotate: '0deg' }, { rotate: '45deg' }],
+                { duration: 1000000 });
+          )JS",
+          2u,
+      },
+      {
+          "animation_effect_swap",
+          R"JS(
+            const target = document.getElementById('target');
+            const anim = target.getAnimations()[0];
+            anim.effect = new KeyframeEffect(
+                target,
+                [{ transform: 'rotate(0deg)' }, { transform: 'rotate(45deg)' }],
+                { duration: 1000000 });
+          )JS",
+          1u,
+      },
+      {
+          "keyframe_effect_retarget",
+          R"JS(
+            const target = document.getElementById('target');
+            const other = document.getElementById('other');
+            const anim = other.animate(
+                [{ transform: 'rotate(0deg)' }, { transform: 'rotate(45deg)' }],
+                { duration: 1000000 });
+            anim.effect.target = target;
+          )JS",
+          0u,
+      },
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.name);
+    InitializeWithHTML(R"HTML(
+        <!DOCTYPE html>
+        <style id="sheet">
+          @keyframes slide {
+            0% { transform: var(--start, translateX(0px)); }
+            100% { transform: var(--end, translateX(20px)); }
+          }
+          @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(45deg); }
+          }
+          #target { animation: slide 1000s linear;
+                    width: 100px; height: 100px; overflow: hidden; }
+          #compchild { width: 10px; height: 200px; background: lightblue;
+                       will-change: transform; }
+        </style>
+        <div id="target"><div id="compchild"></div></div>
+        <div id="other"></div>
+    )HTML");
+    Compositor().BeginFrame();
+
+    auto* target_object = GetElementById("target")->GetLayoutObject();
+    const auto* transform =
+        target_object->FirstFragment().PaintProperties()->Transform();
+    ASSERT_TRUE(transform);
+    EXPECT_TRUE(transform->TransformAnimationIsAxisAligned());
+    EXPECT_FALSE(HasClipAxisAlignmentRenderSurface());
+    EXPECT_EQ(1u, CountCompositedAnimations("target"));
+
+    MainFrame().ExecuteScript(
+        WebScriptSource(WebString::FromUtf8(test_case.script)));
+    Compositor().BeginFrame();
+
+    const auto* paint_properties =
+        target_object->FirstFragment().PaintProperties();
+    transform = paint_properties->Transform();
+    ASSERT_TRUE(transform);
+    EXPECT_FALSE(transform->TransformAnimationIsAxisAligned());
+    if (const auto* rotate = paint_properties->Rotate()) {
+      EXPECT_FALSE(rotate->TransformAnimationIsAxisAligned());
+    }
+    EXPECT_TRUE(HasClipAxisAlignmentRenderSurface());
+    EXPECT_EQ(test_case.expected_composited,
+              CountCompositedAnimations("target"));
+  }
+}
+
+TEST_P(CompositingSimTest,
+       RenderSurfacePreservedWhenCSSAnimationHasAPIOverrides) {
+  ScopedThreadedAnimationEnabled threaded_animations;
+  // Case 1: setKeyframes() + updateTiming() detach keyframes and timing from
+  // CSS updates; mutating @keyframes + duration to expired axis-aligned must
+  // preserve the rotating render surface and composited animation.
+  InitializeWithHTML(R"HTML(
+      <!DOCTYPE html>
+      <style id="sheet">
+        @keyframes anim {
+          0% { transform: translateX(0px); }
+          100% { transform: translateX(20px); }
+        }
+        #target { animation: anim 1000s linear;
+                  width: 100px; height: 100px; overflow: hidden; }
+        #compchild { width: 10px; height: 200px; background: lightblue;
+                     will-change: transform; }
+      </style>
+      <div id="target"><div id="compchild"></div></div>
+  )HTML");
+  Compositor().BeginFrame();
+
+  MainFrame().ExecuteScript(WebScriptSource(R"JS(
+    const target = document.getElementById('target');
+    const anim = target.getAnimations()[0];
+    anim.effect.setKeyframes([
+      { transform: 'rotate(0deg)' },
+      { transform: 'rotate(45deg)' },
+    ]);
+    anim.effect.updateTiming({ duration: 1000000 });
+    const rule = document.getElementById('sheet').sheet.cssRules[0];
+    rule.deleteRule('100%');
+    rule.appendRule('100% { transform: translateX(30px); }');
+    target.style.animationDuration = '0s';
+  )JS"));
+  Compositor().BeginFrame();
+
+  auto* target_object = GetElementById("target")->GetLayoutObject();
+  const auto* transform =
+      target_object->FirstFragment().PaintProperties()->Transform();
+  ASSERT_TRUE(transform);
+  EXPECT_FALSE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_TRUE(HasClipAxisAlignmentRenderSurface());
+  EXPECT_EQ(1u, CountCompositedAnimations("target"));
+
+  // Case 2: updateTiming() alone preserves the active duration while CSS
+  // mutates @keyframes to rotate and sets animation-duration: 0s.
+  InitializeWithHTML(R"HTML(
+      <!DOCTYPE html>
+      <style id="sheet">
+        @keyframes anim {
+          0% { transform: translateX(0px); }
+          100% { transform: translateX(20px); }
+        }
+        #target { animation: anim 1000s linear;
+                  width: 100px; height: 100px; overflow: hidden; }
+        #compchild { width: 10px; height: 200px; background: lightblue;
+                     will-change: transform; }
+      </style>
+      <div id="target"><div id="compchild"></div></div>
+  )HTML");
+  Compositor().BeginFrame();
+
+  MainFrame().ExecuteScript(WebScriptSource(R"JS(
+    const target = document.getElementById('target');
+    const anim = target.getAnimations()[0];
+    anim.effect.updateTiming({ duration: 1000000 });
+    const rule = document.getElementById('sheet').sheet.cssRules[0];
+    rule.deleteRule('0%');
+    rule.deleteRule('100%');
+    rule.appendRule('0% { transform: rotate(0deg); }');
+    rule.appendRule('100% { transform: rotate(45deg); }');
+    target.style.animationDuration = '0s';
+  )JS"));
+  Compositor().BeginFrame();
+
+  target_object = GetElementById("target")->GetLayoutObject();
+  transform = target_object->FirstFragment().PaintProperties()->Transform();
+  ASSERT_TRUE(transform);
+  EXPECT_FALSE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_TRUE(HasClipAxisAlignmentRenderSurface());
+  EXPECT_EQ(1u, CountCompositedAnimations("target"));
+}
+
+TEST_P(CompositingSimTest,
+       RenderSurfaceCreatedAfterBeforePhaseAnimationUpdatesToRotation) {
+  ScopedThreadedAnimationEnabled threaded_animations;
+  // Case 1: setKeyframes() during the before phase (fill: none, no sampled
+  // effect) updates axis alignment before the active phase starts.
+  InitializeWithHTML(R"HTML(
+      <!DOCTYPE html>
+      <style>
+        #target { width: 100px; height: 100px; overflow: hidden; }
+        #compchild { width: 10px; height: 200px; background: lightblue;
+                     will-change: transform; }
+      </style>
+      <div id="target"><div id="compchild"></div></div>
+      <script>
+        window.anim = document.getElementById('target').animate(
+            [{ transform: 'translateX(0px)' }, { transform: 'translateX(20px)' }],
+            { duration: 1000000, delay: 500000, fill: 'none' });
+      </script>
+  )HTML");
+  Compositor().BeginFrame();
+
+  auto* target_object = GetElementById("target")->GetLayoutObject();
+  const auto* transform =
+      target_object->FirstFragment().PaintProperties()->Transform();
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_FALSE(HasClipAxisAlignmentRenderSurface());
+  EXPECT_EQ(1u, CountCompositedAnimations("target"));
+
+  MainFrame().ExecuteScript(WebScriptSource(R"JS(
+    window.anim.effect.setKeyframes([
+      { transform: 'rotate(0deg)' },
+      { transform: 'rotate(45deg)' },
+    ]);
+  )JS"));
+  Compositor().BeginFrame();
+
+  transform = target_object->FirstFragment().PaintProperties()->Transform();
+  ASSERT_TRUE(transform);
+  EXPECT_FALSE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_TRUE(HasClipAxisAlignmentRenderSurface());
+  EXPECT_EQ(1u, CountCompositedAnimations("target"));
+
+  // Case 2: canceling a before-phase axis-aligned animation and playing a
+  // pre-snapshotted idle rotating before-phase animation without triggering a
+  // style recalc must defer compositing until the render surface exists.
+  InitializeWithHTML(R"HTML(
+      <!DOCTYPE html>
+      <style>
+        #target { width: 100px; height: 100px; overflow: hidden; }
+        #compchild { width: 10px; height: 200px; background: lightblue;
+                     will-change: transform; }
+      </style>
+      <div id="target"><div id="compchild"></div></div>
+      <script>
+        const target = document.getElementById('target');
+        window.a1 = target.animate(
+            [{ transform: 'translateX(0px)' }, { transform: 'translateX(20px)' }],
+            { duration: 1000000, delay: 500000, fill: 'none' });
+        window.a2 = new Animation(new KeyframeEffect(
+            target,
+            [{ transform: 'rotate(0deg)' }, { transform: 'rotate(45deg)' }],
+            { duration: 1000000, delay: 500000, fill: 'none' }));
+      </script>
+  )HTML");
+  Compositor().BeginFrame();
+
+  target_object = GetElementById("target")->GetLayoutObject();
+  transform = target_object->FirstFragment().PaintProperties()->Transform();
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_FALSE(HasClipAxisAlignmentRenderSurface());
+  EXPECT_EQ(1u, CountCompositedAnimations("target"));
+
+  MainFrame().ExecuteScript(
+      WebScriptSource("window.a1.cancel(); window.a2.play();"));
+  // Entering current state in the before phase invalidates target style so
+  // PrePaint allocates kClipAxisAlignment before a2 starts on the compositor
+  // in the same frame.
+  Compositor().BeginFrame();
+  transform = target_object->FirstFragment().PaintProperties()->Transform();
+  ASSERT_TRUE(transform);
+  EXPECT_FALSE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_TRUE(HasClipAxisAlignmentRenderSurface());
+  EXPECT_EQ(1u, CountCompositedAnimations("target"));
+
+  // Case 3: two simultaneous before-phase rotating animations on a
+  // `will-change: transform, rotate` target with no prior animation both
+  // composite with kClipAxisAlignment in the same frame.
+  InitializeWithHTML(R"HTML(
+      <!DOCTYPE html>
+      <style>
+        #target { width: 100px; height: 100px; overflow: hidden;
+                  will-change: transform, rotate; }
+        #compchild { width: 10px; height: 200px; background: lightblue;
+                     will-change: transform; }
+      </style>
+      <div id="target"><div id="compchild"></div></div>
+      <script>
+        const target = document.getElementById('target');
+        window.a1 = new Animation(new KeyframeEffect(
+            target,
+            [{ transform: 'rotate(0deg)' }, { transform: 'rotate(45deg)' }],
+            { duration: 1000000, delay: 500000, fill: 'none' }));
+        window.a2 = new Animation(new KeyframeEffect(
+            target,
+            [{ rotate: '0deg' }, { rotate: '45deg' }],
+            { duration: 1000000, delay: 500000, fill: 'none' }));
+      </script>
+  )HTML");
+  Compositor().BeginFrame();
+  EXPECT_FALSE(HasClipAxisAlignmentRenderSurface());
+
+  MainFrame().ExecuteScript(
+      WebScriptSource("window.a1.play(); window.a2.play();"));
+  Compositor().BeginFrame();
+  target_object = GetElementById("target")->GetLayoutObject();
+  transform = target_object->FirstFragment().PaintProperties()->Transform();
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->HasActiveTransformAnimation());
+  EXPECT_FALSE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_TRUE(HasClipAxisAlignmentRenderSurface());
+  EXPECT_EQ(2u, CountCompositedAnimations("target"));
+}
+
+TEST_P(CompositingSimTest,
+       NonCurrentDisplayLockedOrStaleRotationDoesNotBypassAxisAlignment) {
+  ScopedThreadedAnimationEnabled threaded_animations;
+  // Case 1: a non-current rotating animation (in endDelay or playbackRate=0)
+  // alongside an axis-aligned animation must not dirty paint properties or
+  // block its ready promise.
+  InitializeWithHTML(R"HTML(
+      <!DOCTYPE html>
+      <style>
+        #target { width: 100px; height: 100px; overflow: hidden; }
+        #compchild { width: 10px; height: 200px; background: lightblue;
+                     will-change: transform; }
+      </style>
+      <div id="target"><div id="compchild"></div></div>
+      <script>
+        const target = document.getElementById('target');
+        window.a1 = target.animate(
+            [{ translate: '0px' }, { translate: '20px' }],
+            { duration: 1000000 });
+      </script>
+  )HTML");
+  Compositor().BeginFrame();
+
+  MainFrame().ExecuteScript(WebScriptSource(R"JS(
+    {
+      let readyCount = 0;
+      const a2 = target.animate(
+          [{ transform: 'rotate(0deg)' }, { transform: 'rotate(45deg)' }],
+          { duration: 1000, endDelay: 500000, fill: 'none' });
+      a2.currentTime = 2000;
+      a2.ready.then(() => { document.body.dataset.readyCount = ++readyCount; });
+      const a3 = target.animate(
+          [{ rotate: '0deg' }, { rotate: '45deg' }],
+          { duration: 1000000, delay: 500000, fill: 'none' });
+      a3.playbackRate = 0;
+      a3.ready.then(() => { document.body.dataset.readyCount = ++readyCount; });
+    }
+  )JS"));
+  Compositor().BeginFrame();
+  test::RunPendingTasks();
+  GetDocument().GetAgent().PerformMicrotaskCheckpoint();
+  EXPECT_FALSE(
+      GetElementById("target")->GetLayoutObject()->NeedsPaintPropertyUpdate());
+  EXPECT_FALSE(HasClipAxisAlignmentRenderSurface());
+  EXPECT_EQ(1u, CountCompositedAnimations("target"));
+  EXPECT_EQ("2", GetDocument().body()->getAttribute(
+                     AtomicString("data-ready-count")));
+
+  // Case 2: a display-locked ancestor skips PrePaint; the pending rotating
+  // animation must fail closed instead of compositing on a stale node.
+  InitializeWithHTML(R"HTML(
+      <!DOCTYPE html>
+      <style>
+        #target { width: 100px; height: 100px; overflow: hidden; }
+        #compchild { width: 10px; height: 200px; background: lightblue;
+                     will-change: transform; }
+      </style>
+      <div id="lock"><div id="target"><div id="compchild"></div></div></div>
+      <script>
+        const target = document.getElementById('target');
+        window.a1 = target.animate(
+            [{ transform: 'translateX(0px)' }, { transform: 'translateX(20px)' }],
+            { duration: 1000000, delay: 500000, fill: 'none' });
+        window.a2 = new Animation(new KeyframeEffect(
+            target,
+            [{ transform: 'rotate(0deg)' }, { transform: 'rotate(45deg)' }],
+            { duration: 1000000, delay: 500000, fill: 'none' }));
+      </script>
+  )HTML");
+  Compositor().BeginFrame();
+
+  MainFrame().ExecuteScript(WebScriptSource(R"JS(
+    document.getElementById('lock').style.contentVisibility = 'hidden';
+    window.a1.cancel();
+    window.a2.play();
+  )JS"));
+  Compositor().BeginFrame();
+  if (Compositor().NeedsBeginFrame()) {
+    Compositor().BeginFrame();
+  }
+  EXPECT_EQ(0u, CountCompositedAnimations("target"));
+
+  // Case 3: CheckCanStartElementOnCompositor fails closed if a non-axis-aligned
+  // animation targets a stale TransformPaintPropertyNode before PrePaint runs,
+  // then succeeds once style recalc and PrePaint allocate kClipAxisAlignment.
+  InitializeWithHTML(R"HTML(
+      <!DOCTYPE html>
+      <style>
+        #target { width: 100px; height: 100px; overflow: hidden;
+                  will-change: transform, rotate; }
+        #compchild { width: 10px; height: 200px; background: lightblue;
+                     will-change: transform; }
+      </style>
+      <div id="target"><div id="compchild"></div></div>
+      <script>
+        const target = document.getElementById('target');
+        window.a1 = target.animate(
+            [{ transform: 'rotate(0deg)' }, { transform: 'rotate(45deg)' }],
+            { duration: 1000000, delay: 500000, fill: 'none' });
+        window.a2 = target.animate(
+            [{ rotate: '0deg' }, { rotate: '45deg' }],
+            { duration: 1000000, delay: 500000, fill: 'none' });
+      </script>
+  )HTML");
+  // Frame 1 snapshots keyframes on a1 and a2 and composites both.
+  Compositor().BeginFrame();
+  ASSERT_EQ(2u, CountCompositedAnimations("target"));
+
+  // Cancel both so TransformPaintPropertyNodes return to clean axis-aligned
+  // state (!HasActiveTransformAnimation()) while retaining snapshots.
+  MainFrame().ExecuteScript(
+      WebScriptSource("window.a1.cancel(); window.a2.cancel();"));
+  Compositor().BeginFrame();
+  ASSERT_EQ(0u, CountCompositedAnimations("target"));
+  ASSERT_FALSE(HasClipAxisAlignmentRenderSurface());
+
+  Element* target = GetElementById("target");
+  ElementAnimations* element_animations = target->GetElementAnimations();
+  ASSERT_TRUE(element_animations);
+  wtf_size_t checked = 0;
+  for (const auto& entry : element_animations->Animations()) {
+    auto* effect = DynamicTo<KeyframeEffect>(entry.key->effect());
+    ASSERT_TRUE(effect);
+    AnimationCompositingDecisionState state;
+    state.disposition = CompositorAnimations::kNoFailure;
+    EXPECT_EQ(
+        CompositorAnimations::kTargetHasInvalidCompositingState,
+        CompositorAnimations::CheckCanStartAnimationOnCompositor(
+            effect->SpecifiedTiming(), effect->NormalizedTiming(), *target,
+            entry.key, state, *effect->Model(), paint_artifact_compositor(),
+            /*animation_playback_rate=*/1.0));
+    ++checked;
+  }
+  EXPECT_EQ(2u, checked);
+
+  // Playing triggers style recalc + PrePaint, allocates kClipAxisAlignment,
+  // and composites both animations.
+  MainFrame().ExecuteScript(
+      WebScriptSource("window.a1.play(); window.a2.play();"));
+  Compositor().BeginFrame();
+  EXPECT_TRUE(HasClipAxisAlignmentRenderSurface());
+  EXPECT_EQ(2u, CountCompositedAnimations("target"));
+}
+
+TEST_P(CompositingSimTest,
+       RenderSurfaceCreatedAfterTransitionRetargetedToRotation) {
+  ScopedThreadedAnimationEnabled threaded_animations;
+  InitializeWithHTML(R"HTML(
+      <!DOCTYPE html>
+      <style>
+        #target { width: 100px; height: 100px; overflow: hidden;
+                  transform: matrix(1, 0, 0, 1, 0, 0);
+                  transition: transform 1000s linear; }
+        #compchild { width: 10px; height: 200px; background: lightblue;
+                     will-change: transform; }
+      </style>
+      <div id="target"><div id="compchild"></div></div>
+  )HTML");
+  Compositor().BeginFrame();
+
+  MainFrame().ExecuteScript(
+      WebScriptSource("document.getElementById('target').style.transform = "
+                      "'matrix(1, 0, 0, 1, 20, 0)';"));
+  Compositor().BeginFrame();
+
+  auto* target_object = GetElementById("target")->GetLayoutObject();
+  const auto* transform =
+      target_object->FirstFragment().PaintProperties()->Transform();
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_FALSE(HasClipAxisAlignmentRenderSurface());
+  EXPECT_EQ(1u, CountCompositedAnimations("target"));
+
+  // Retarget the running axis-aligned matrix() transition to a 2D rotation
+  // matrix() so interpolation stays 2D without forcing a 3D compositing change.
+  MainFrame().ExecuteScript(
+      WebScriptSource("document.getElementById('target').style.transform = "
+                      "'matrix(0.7, 0.7, -0.7, 0.7, 0, 0)';"));
+  Compositor().BeginFrame();
+
+  transform = target_object->FirstFragment().PaintProperties()->Transform();
+  ASSERT_TRUE(transform);
+  EXPECT_FALSE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_TRUE(HasClipAxisAlignmentRenderSurface());
+  EXPECT_EQ(1u, CountCompositedAnimations("target"));
 }
 
 TEST_P(CompositingSimTest, PromoteCrossOriginIframe) {

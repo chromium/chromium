@@ -169,7 +169,7 @@ struct CORE_EXPORT Timing {
   bool HasTimingOverride(AnimationTimingOverride override) {
     return timing_overrides & override;
   }
-  bool HasTimingOverrides() { return timing_overrides != kOverrideNode; }
+  bool HasTimingOverrides() const { return timing_overrides != kOverrideNode; }
 
   V8CSSNumberish* ToComputedValue(std::optional<AnimationTimeDelta>,
                                   std::optional<AnimationTimeDelta>) const;

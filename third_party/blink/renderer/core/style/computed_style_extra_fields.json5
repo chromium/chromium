@@ -829,6 +829,14 @@
       invalidate: ["compositing", "has-transform"],
     },
     {
+      name: "HasCurrentNonAxisAlignedTransformAnimation",
+      field_template: "primitive",
+      type_name: "bool",
+      field_group: "*",
+      default_value: "false",
+      invalidate: ["compositing"],
+    },
+    {
       name: "HasCurrentFilterAnimation",
       field_template: "primitive",
       type_name: "bool",

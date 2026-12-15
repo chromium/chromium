@@ -762,6 +762,9 @@ TEST_F(ComputedStyleTest, AnimationFlags) {
   TestAnimationFlag(FLAG_PARAMS(HasCurrentTransformAnimation),
                     ComputedStyle::Difference::kNonInherited,
                     kCompositingReasonsChanged);
+  TestAnimationFlag(FLAG_PARAMS(HasCurrentNonAxisAlignedTransformAnimation),
+                    ComputedStyle::Difference::kNonInherited,
+                    kCompositingReasonsChanged);
   TestAnimationFlag(FLAG_PARAMS(HasCurrentScaleAnimation),
                     ComputedStyle::Difference::kNonInherited,
                     kCompositingReasonsChanged);

@@ -104,7 +104,7 @@ class TestAnimationEffect : public AnimationEffect {
   }
 
   bool Affects(const PropertyHandle&) const override { return false; }
-  void UpdateChildrenAndEffects() const override {
+  void UpdateChildrenAndEffects(bool has_current_changed) const override {
     ++update_children_and_effects_count_;
   }
   int UpdateChildrenAndEffectsCount() const {

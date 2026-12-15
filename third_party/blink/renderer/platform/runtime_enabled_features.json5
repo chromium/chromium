@@ -7879,6 +7879,13 @@
       status: "experimental",
     },
     {
+      // Tracks whether active transform animations preserve 2D axis alignment
+      // in ComputedStyle so mid-flight keyframe/animation updates trigger a
+      // paint-property update before compositing.
+      name: "TrackTransformAnimationAxisAlignmentInStyle",
+      status: "stable",
+    },
+    {
       name: "TransferableRTCDataChannel",
       status: "stable",
     },

@@ -2334,14 +2334,32 @@ void UpdateAnimationFlagsForEffect(const AnimationEffect& effect,
   };
   if (affects(GetCSSPropertyOpacity()))
     builder.SetHasCurrentOpacityAnimation(true);
-  if (affects(GetCSSPropertyTransform()))
+  bool affects_transform = false;
+  if (affects(GetCSSPropertyTransform())) {
     builder.SetHasCurrentTransformAnimation(true);
-  if (affects(GetCSSPropertyRotate()))
+    affects_transform = true;
+  }
+  if (affects(GetCSSPropertyRotate())) {
     builder.SetHasCurrentRotateAnimation(true);
-  if (affects(GetCSSPropertyScale()))
+    affects_transform = true;
+  }
+  if (affects(GetCSSPropertyScale())) {
     builder.SetHasCurrentScaleAnimation(true);
-  if (affects(GetCSSPropertyTranslate()))
+    affects_transform = true;
+  }
+  if (affects(GetCSSPropertyTranslate())) {
     builder.SetHasCurrentTranslateAnimation(true);
+    affects_transform = true;
+  }
+  if (affects_transform &&
+      !builder.HasCurrentNonAxisAlignedTransformAnimation() &&
+      RuntimeEnabledFeatures::
+          TrackTransformAnimationAxisAlignmentInStyleEnabled()) {
+    const KeyframeEffectModelBase* model = GetKeyframeEffectModelBase(&effect);
+    if (!model || !model->PreservesTransformAxisAlignment()) {
+      builder.SetHasCurrentNonAxisAlignedTransformAnimation(true);
+    }
+  }
   if (affects(GetCSSPropertyFilter()))
     builder.SetHasCurrentFilterAnimation(true);
   if (affects(GetCSSPropertyBackdropFilter())) {
@@ -2377,18 +2395,23 @@ void UpdateAnimationFlagsForInertEffect(
   UpdateAnimationFlagsForEffect(effect, filter, builder);
 }
 
+bool AnimationHasTriggers(const Animation& animation,
+                          ComputedStyleBuilder& builder) {
+  if (!RuntimeEnabledFeatures::AnimationTriggerEnabled()) {
+    return false;
+  }
+  const CSSAnimation* css_animation = DynamicTo<CSSAnimation>(&animation);
+  return css_animation &&
+         HasAnimationTrigger(css_animation->AnimationIndex(), builder);
+}
+
 // Called for existing animations that are not modified in this update.
 void UpdateAnimationFlagsForAnimation(const Animation& animation,
                                       const CascadeFilter& filter,
                                       ComputedStyleBuilder& builder) {
   const AnimationEffect& effect = *animation.effect();
-
-  const CSSAnimation* css_animation = DynamicTo<CSSAnimation>(&animation);
-  bool has_triggers =
-      RuntimeEnabledFeatures::AnimationTriggerEnabled() && css_animation &&
-      HasAnimationTrigger(css_animation->AnimationIndex(), builder);
-
-  if (!effect.IsCurrent() && !effect.IsInEffect() && !has_triggers) {
+  if (!effect.IsCurrent() && !effect.IsInEffect() &&
+      !AnimationHasTriggers(animation, builder)) {
     return;
   }
 
@@ -2431,6 +2454,31 @@ void CSSAnimations::UpdateAnimationFlags(Element& animating_element,
   }
 
   for (const auto& updated_animation : update.AnimationsWithUpdates()) {
+    if (RuntimeEnabledFeatures::
+            TrackTransformAnimationAxisAlignmentInStyleEnabled()) {
+      if (auto* existing_effect =
+              DynamicTo<KeyframeEffect>(updated_animation.animation->effect());
+          existing_effect &&
+          (existing_effect->GetIgnoreCSSKeyframes() ||
+           existing_effect->SpecifiedTiming().HasTimingOverrides())) {
+        // When setKeyframes() or updateTiming() detached keyframes or timing
+        // from CSS updates, the CSS InertEffect may disagree with the effect
+        // MaybeApplyPendingUpdate() will preserve. Evaluate flags against the
+        // effective keyframes whenever either timing is current/in-effect.
+        if (existing_effect->EffectTarget() == &animating_element &&
+            (updated_animation.effect->IsCurrent() ||
+             existing_effect->IsCurrent() || existing_effect->IsInEffect() ||
+             AnimationHasTriggers(*updated_animation.animation, builder))) {
+          const AnimationEffect& effective_effect =
+              existing_effect->GetIgnoreCSSKeyframes()
+                  ? static_cast<const AnimationEffect&>(*existing_effect)
+                  : static_cast<const AnimationEffect&>(
+                        *updated_animation.effect);
+          UpdateAnimationFlagsForEffect(effective_effect, filter, builder);
+        }
+        continue;
+      }
+    }
     UpdateAnimationFlagsForInertEffect(*updated_animation.effect, filter,
                                        builder);
   }

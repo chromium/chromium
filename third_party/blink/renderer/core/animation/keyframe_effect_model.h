@@ -47,6 +47,7 @@
 #include "third_party/blink/renderer/platform/animation/timing_function.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/transforms/transform_operation.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
@@ -333,7 +334,24 @@ class CORE_EXPORT KeyframeEffectModelBase : public EffectModel {
 
   bool HasNamedRangeKeyframes() { return has_named_range_keyframes_; }
 
+  struct TransformAxisAlignmentInfo {
+    bool has_transform = false;
+    bool preserves_axis_alignment = true;
+    TransformOperation::BoxSizeDependency box_size_dependencies =
+        TransformOperation::kDependsNone;
+  };
+
   bool RequiresPropertyNode() const;
+
+  // Summarizes transform-related keyframes in this model: whether any
+  // transform property is animated, whether all snapshotted keyframes preserve
+  // 2D axis alignment, and any box-size dependencies. Fails closed
+  // (preserves_axis_alignment = false) when a transform keyframe has not been
+  // snapshotted or is invalid.
+  TransformAxisAlignmentInfo GetTransformAxisAlignmentInfo() const;
+  bool PreservesTransformAxisAlignment() const {
+    return GetTransformAxisAlignmentInfo().preserves_axis_alignment;
+  }
 
   // Update properties used in resolving logical properties. Returns true if
   // one or more keyframes changed as a result of the update.

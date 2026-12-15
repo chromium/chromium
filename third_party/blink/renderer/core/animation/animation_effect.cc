@@ -334,6 +334,7 @@ void AnimationEffect::UpdateInheritedTime(
   last_update_time_ = inherited_time;
   last_is_idle_ = is_idle;
 
+  bool has_current_changed = false;
   if (needs_update) {
     Timing::CalculatedTiming calculated = SpecifiedTiming().CalculateTimings(
         inherited_time, is_idle, NormalizedTiming(), direction,
@@ -342,6 +343,7 @@ void AnimationEffect::UpdateInheritedTime(
 
     const bool was_canceled = calculated.phase != calculated_.phase &&
                               calculated.phase == Timing::kPhaseNone;
+    has_current_changed = calculated_.is_current != calculated.is_current;
 
     // If the animation was canceled, we need to fire the event condition before
     // updating the calculated timing so that the cancellation time can be
@@ -370,7 +372,7 @@ void AnimationEffect::UpdateInheritedTime(
   }
 
   if (needs_update) {
-    UpdateChildrenAndEffects();
+    UpdateChildrenAndEffects(has_current_changed);
   }
 
   // The time to the next effect change depends on whether iteration events are

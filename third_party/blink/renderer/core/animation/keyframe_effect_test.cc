@@ -538,4 +538,21 @@ TEST_F(KeyframeEffectTest, RotationsDoNotPreserveAxisAlignment) {
       effect->UpdateBoxSizeAndCheckTransformAxisAlignment(gfx::SizeF()));
 }
 
+TEST_F(KeyframeEffectTest, UnsnapshottedTransformsDoNotPreserveAxisAlignment) {
+  StringKeyframe* from = MakeGarbageCollected<StringKeyframe>();
+  from->SetOffset(0.0);
+  from->SetCSSPropertyValue(CSSPropertyID::kTransform, "translateX(0px)",
+                            SecureContextMode::kInsecureContext, nullptr);
+  StringKeyframe* to = MakeGarbageCollected<StringKeyframe>();
+  to->SetOffset(1.0);
+  to->SetCSSPropertyValue(CSSPropertyID::kTransform, "translateX(10px)",
+                          SecureContextMode::kInsecureContext, nullptr);
+  StringKeyframeVector frames{from, to};
+  auto* model = MakeGarbageCollected<StringKeyframeEffectModel>(frames);
+  auto* effect =
+      MakeGarbageCollected<KeyframeEffect>(element.Get(), model, Timing());
+  EXPECT_FALSE(
+      effect->UpdateBoxSizeAndCheckTransformAxisAlignment(gfx::SizeF()));
+}
+
 }  // namespace blink

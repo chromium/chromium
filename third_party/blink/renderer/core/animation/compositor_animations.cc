@@ -649,6 +649,34 @@ bool CompositorAnimations::CompositorPropertyAnimationsHaveNoEffect(
   return false;
 }
 
+namespace {
+
+// Returns true if `model` contains non-axis-aligned transform keyframes while
+// an affected TransformPaintPropertyNode in `paint_properties` would cause
+// PropertyTreeManager to omit the kClipAxisAlignment render surface (either
+// HasActiveTransformAnimation() is false or TransformAnimationIsAxisAligned()
+// is true).
+bool HasStaleAxisAlignedTransformNode(
+    const ObjectPaintProperties& paint_properties,
+    const KeyframeEffectModelBase& model) {
+  if (model.PreservesTransformAxisAlignment()) {
+    return false;
+  }
+  auto is_stale = [&](const CSSProperty& property,
+                      const TransformPaintPropertyNode* node) {
+    return node &&
+           (!node->HasActiveTransformAnimation() ||
+            node->TransformAnimationIsAxisAligned()) &&
+           model.Affects(PropertyHandle(property));
+  };
+  return is_stale(GetCSSPropertyTransform(), paint_properties.Transform()) ||
+         is_stale(GetCSSPropertyRotate(), paint_properties.Rotate()) ||
+         is_stale(GetCSSPropertyScale(), paint_properties.Scale()) ||
+         is_stale(GetCSSPropertyTranslate(), paint_properties.Translate());
+}
+
+}  // namespace
+
 CompositorAnimations::FailureReasons
 CompositorAnimations::CheckCanStartElementOnCompositor(
     const Element& target_element,
@@ -680,6 +708,8 @@ CompositorAnimations::CheckCanStartElementOnCompositor(
     // DCHECK_GE(GetDocument().Lifecycle().GetState(),
     //           DocumentLifecycle::kPrePaintClean);
     bool has_direct_compositing_reasons = false;
+    const KeyframeEffectModelBase& keyframe_model =
+        To<KeyframeEffectModelBase>(model);
     if (layout_object->IsFragmented()) {
       // Composited animation on multiple fragments is not supported.
       state.disposition |= kTargetHasInvalidCompositingState;
@@ -698,9 +728,14 @@ CompositorAnimations::CheckCanStartElementOnCompositor(
           (translate && translate->HasDirectCompositingReasons()) ||
           (effect && effect->HasDirectCompositingReasons()) ||
           (filter && filter->HasDirectCompositingReasons());
+      if (RuntimeEnabledFeatures::
+              TrackTransformAnimationAxisAlignmentInStyleEnabled() &&
+          HasStaleAxisAlignedTransformNode(*paint_properties, keyframe_model)) {
+        state.disposition |= kTargetHasInvalidCompositingState;
+      }
     }
     if (!has_direct_compositing_reasons &&
-        To<KeyframeEffectModelBase>(model).RequiresPropertyNode()) {
+        keyframe_model.RequiresPropertyNode()) {
       state.disposition |= kTargetHasInvalidCompositingState;
     }
   } else {

@@ -36,6 +36,7 @@
 #include "third_party/blink/renderer/core/animation/animation_effect.h"
 #include "third_party/blink/renderer/core/animation/compositor_animations.h"
 #include "third_party/blink/renderer/core/animation/css/compositor_keyframe_invalid.h"
+#include "third_party/blink/renderer/core/animation/css/compositor_keyframe_transform.h"
 #include "third_party/blink/renderer/core/animation/keyframe.h"
 #include "third_party/blink/renderer/core/animation/property_handle.h"
 #include "third_party/blink/renderer/core/core_export.h"
@@ -49,6 +50,7 @@
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/stable_sort.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_hash.h"
 #include "ui/gfx/geometry/transform.h"
 
@@ -577,6 +579,42 @@ void KeyframeEffectModelBase::EnsureKeyframeGroups() const {
     entry.value->RemoveRedundantKeyframes();
     entry.value->CheckIfStatic(*this);
   }
+}
+
+KeyframeEffectModelBase::TransformAxisAlignmentInfo
+KeyframeEffectModelBase::GetTransformAxisAlignmentInfo() const {
+  TransformAxisAlignmentInfo info;
+  static const std::array<const CSSProperty*, 4> kTransformProperties{
+      &GetCSSPropertyTransform(), &GetCSSPropertyScale(),
+      &GetCSSPropertyRotate(), &GetCSSPropertyTranslate()};
+  const bool fail_closed_on_missing_snapshot = RuntimeEnabledFeatures::
+      TrackTransformAnimationAxisAlignmentInStyleEnabled();
+  for (const auto* property : kTransformProperties) {
+    const auto* keyframes =
+        GetPropertySpecificKeyframes(PropertyHandle(*property));
+    if (!keyframes) {
+      continue;
+    }
+    info.has_transform = true;
+    for (const auto& keyframe : *keyframes) {
+      const auto* value = keyframe->GetCompositorKeyframeValue();
+      if (!value || !value->IsTransform()) {
+        if (fail_closed_on_missing_snapshot) {
+          info.preserves_axis_alignment = false;
+        }
+        continue;
+      }
+      const auto& transform_operations =
+          To<CompositorKeyframeTransform>(value)->GetTransformOperations();
+      if (!transform_operations.PreservesAxisAlignment()) {
+        info.preserves_axis_alignment = false;
+      }
+      info.box_size_dependencies = TransformOperation::CombineDependencies(
+          info.box_size_dependencies,
+          transform_operations.BoxSizeDependencies());
+    }
+  }
+  return info;
 }
 
 bool KeyframeEffectModelBase::RequiresPropertyNode() const {

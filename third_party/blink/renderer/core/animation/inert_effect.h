@@ -65,7 +65,7 @@ class CORE_EXPORT InertEffect final : public AnimationEffect {
   void Trace(Visitor*) const override;
 
  protected:
-  void UpdateChildrenAndEffects() const override {}
+  void UpdateChildrenAndEffects(bool has_current_changed) const override {}
   AnimationTimeDelta CalculateTimeToEffectChange(
       bool forwards,
       std::optional<AnimationTimeDelta> inherited_time,

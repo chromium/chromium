@@ -157,12 +157,21 @@ class CORE_EXPORT KeyframeEffect final : public AnimationEffect {
   void UpdateEffectTarget(PseudoElement* new_effect_target);
 
  private:
+  enum class TargetStyleInvalidation {
+    kNotInvalidated,
+    kInvalidated,
+  };
+
   EffectModel::CompositeOperation CompositeInternal() const;
 
-  void ApplyEffects();
-  void ClearEffects();
+  // Samples and applies the effect, returning whether target style was
+  // invalidated.
+  TargetStyleInvalidation ApplyEffects();
+  // Clears any active sampled effect, returning whether target style was
+  // invalidated.
+  TargetStyleInvalidation ClearEffects();
   void InvalidateEffectTargetStyle();
-  void UpdateChildrenAndEffects() const override;
+  void UpdateChildrenAndEffects(bool has_current_changed) const override;
   void Attach(AnimationEffectOwner*) override;
   void Detach() override;
   void AttachTarget(Animation*);

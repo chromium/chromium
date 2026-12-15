@@ -482,7 +482,18 @@ void KeyframeEffect::SetKeyframes(StringKeyframeVector keyframes) {
 
   // Changing the keyframes will invalidate any sampled effect, as well as
   // potentially affect the effect owner.
-  ClearEffects();
+  const TargetStyleInvalidation style_invalidation = ClearEffects();
+  // ClearEffects() only invalidates target style when a sampled effect was
+  // present. When the effect is current without a sampled effect (e.g. in its
+  // before phase with fill: none), style recalc is still required to snapshot
+  // the new keyframes and refresh ComputedStyle animation flags. This only runs
+  // on explicit setKeyframes() calls, not per-frame ticks.
+  if (style_invalidation == TargetStyleInvalidation::kNotInvalidated &&
+      IsCurrent() &&
+      RuntimeEnabledFeatures::
+          TrackTransformAnimationAxisAlignmentInStyleEnabled()) {
+    InvalidateEffectTargetStyle();
+  }
   InvalidateAndNotifyOwner();
   CountAnimatedProperties();
 }
@@ -662,38 +673,17 @@ const TransformPropertiesArray& TransformProperties() {
 
 bool KeyframeEffect::UpdateBoxSizeAndCheckTransformAxisAlignment(
     const gfx::SizeF& box_size) {
-  bool preserves_axis_alignment = true;
-  bool has_transform = false;
-  TransformOperation::BoxSizeDependency size_dependencies =
-      TransformOperation::kDependsNone;
-  for (const auto* property : TransformProperties()) {
-    const auto* keyframes =
-        Model()->GetPropertySpecificKeyframes(PropertyHandle(*property));
-    if (!keyframes)
-      continue;
-
-    has_transform = true;
-    for (const auto& keyframe : *keyframes) {
-      const auto* value = keyframe->GetCompositorKeyframeValue();
-      if (!value)
-        continue;
-      const auto& transform_operations =
-          To<CompositorKeyframeTransform>(value)->GetTransformOperations();
-      if (!transform_operations.PreservesAxisAlignment())
-        preserves_axis_alignment = false;
-      size_dependencies = TransformOperation::CombineDependencies(
-          size_dependencies, transform_operations.BoxSizeDependencies());
-    }
-  }
-
-  if (!has_transform)
+  const KeyframeEffectModelBase::TransformAxisAlignmentInfo info =
+      Model()->GetTransformAxisAlignmentInfo();
+  if (!info.has_transform) {
     return true;
+  }
 
   if (Animation* animation = GetAnimation(); animation && effect_target_size_) {
     bool restart_required =
-        ((size_dependencies & TransformOperation::kDependsWidth) &&
+        ((info.box_size_dependencies & TransformOperation::kDependsWidth) &&
          (effect_target_size_->width() != box_size.width())) ||
-        ((size_dependencies & TransformOperation::kDependsHeight) &&
+        ((info.box_size_dependencies & TransformOperation::kDependsHeight) &&
          (effect_target_size_->height() != box_size.height()));
     if (restart_required) {
       animation->RestartAnimationOnCompositor(
@@ -703,7 +693,7 @@ bool KeyframeEffect::UpdateBoxSizeAndCheckTransformAxisAlignment(
 
   effect_target_size_ = box_size;
 
-  return preserves_axis_alignment;
+  return info.preserves_axis_alignment;
 }
 
 bool KeyframeEffect::IsIdentityOrTranslation() const {
@@ -730,10 +720,11 @@ EffectModel::CompositeOperation KeyframeEffect::CompositeInternal() const {
   return model_->Composite();
 }
 
-void KeyframeEffect::ApplyEffects() {
+KeyframeEffect::TargetStyleInvalidation KeyframeEffect::ApplyEffects() {
   DCHECK(IsInEffect());
-  if (!effect_target_ || !model_->HasFrames())
-    return;
+  if (!effect_target_ || !model_->HasFrames()) {
+    return TargetStyleInvalidation::kNotInvalidated;
+  }
 
   if (GetAnimation() && HasIncompatibleStyle()) {
     GetAnimation()->SetCompositorPending(
@@ -768,18 +759,20 @@ void KeyframeEffect::ApplyEffects() {
           sampled_effect);
       changed = true;
     } else {
-      return;
+      return TargetStyleInvalidation::kNotInvalidated;
     }
   }
 
   if (changed) {
     InvalidateEffectTargetStyle();
+    return TargetStyleInvalidation::kInvalidated;
   }
+  return TargetStyleInvalidation::kNotInvalidated;
 }
 
-void KeyframeEffect::ClearEffects() {
+KeyframeEffect::TargetStyleInvalidation KeyframeEffect::ClearEffects() {
   if (!sampled_effect_) {
-    return;
+    return TargetStyleInvalidation::kNotInvalidated;
   }
   sampled_effect_->Clear();
   sampled_effect_ = nullptr;
@@ -787,6 +780,7 @@ void KeyframeEffect::ClearEffects() {
     GetAnimation()->RestartAnimationOnCompositor();
   InvalidateEffectTargetStyle();
   Invalidate();
+  return TargetStyleInvalidation::kInvalidated;
 }
 
 void KeyframeEffect::InvalidateEffectTargetStyle() {
@@ -846,15 +840,26 @@ void KeyframeEffect::InvalidateEffectTargetStyle() {
   effect_target_->SetNeedsAnimationStyleRecalc();
 }
 
-void KeyframeEffect::UpdateChildrenAndEffects() const {
+void KeyframeEffect::UpdateChildrenAndEffects(bool has_current_changed) const {
   if (!model_->HasFrames())
     return;
   DCHECK(owner_);
+  TargetStyleInvalidation style_invalidation =
+      TargetStyleInvalidation::kNotInvalidated;
   if (IsInEffect() && !owner_->EffectSuppressed() &&
       !owner_->ReplaceStateRemoved()) {
-    const_cast<KeyframeEffect*>(this)->ApplyEffects();
+    style_invalidation = const_cast<KeyframeEffect*>(this)->ApplyEffects();
   } else {
-    const_cast<KeyframeEffect*>(this)->ClearEffects();
+    style_invalidation = const_cast<KeyframeEffect*>(this)->ClearEffects();
+  }
+  // ComputedStyle animation flags depend on IsCurrent(). When an effect enters
+  // or leaves the current state without being in effect (e.g. before phase with
+  // fill: none), ApplyEffects()/ClearEffects() did not invalidate target style.
+  if (style_invalidation == TargetStyleInvalidation::kNotInvalidated &&
+      has_current_changed &&
+      RuntimeEnabledFeatures::
+          TrackTransformAnimationAxisAlignmentInStyleEnabled()) {
+    const_cast<KeyframeEffect*>(this)->InvalidateEffectTargetStyle();
   }
 }
 

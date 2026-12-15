@@ -1655,7 +1655,8 @@ void FragmentPaintPropertyTreeBuilder::UpdateIndividualTransform(
         // that's interesting, not the total LayoutBox size.
         state.animation_is_axis_aligned =
             UpdateBoxSizeAndCheckActiveAnimationAxisAlignment(
-                box, full_context_.direct_compositing_reasons);
+                box, full_context_.direct_compositing_reasons) &&
+            !style.HasCurrentNonAxisAlignedTransformAnimation();
       }
 
       state.direct_compositing_reasons =
