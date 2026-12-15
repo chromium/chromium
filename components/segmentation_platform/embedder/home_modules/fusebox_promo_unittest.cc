@@ -10,9 +10,7 @@
 
 #include "base/memory/stack_allocated.h"
 #include "base/test/scoped_feature_list.h"
-#include "components/omnibox/browser/omnibox_pref_names.h"
 #include "components/omnibox/common/omnibox_features.h"
-#include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/segmentation_platform/embedder/home_modules/card_selection_signals.h"
 #include "components/segmentation_platform/embedder/home_modules/constants.h"
@@ -38,13 +36,12 @@ class FuseboxPromoTest : public testing::Test {
 
   static void RegisterPrefs(TestingPrefServiceSimple& prefs) {
     FuseboxPromo::RegisterProfilePrefs(prefs.registry());
-    prefs.registry()->RegisterBooleanPref(omnibox::kFuseboxAimQuerySubmitted,
-                                          false);
   }
 
   void TestComputeCardResultImpl(bool has_fusebox_promo_interacted,
-                                 bool has_submitted_aim_query,
                                  float educational_tip_shown_count,
+                                 float fusebox_attachment_submission_count,
+                                 float fusebox_non_conventional_query_count,
                                  float fusebox_promo_shown_count,
                                  float is_fusebox_eligible,
                                  EphemeralHomeModuleRank position) {
@@ -55,16 +52,20 @@ class FuseboxPromoTest : public testing::Test {
     if (has_fusebox_promo_interacted) {
       card->OnInteract(&prefs, nullptr);
     }
-    prefs.SetBoolean(omnibox::kFuseboxAimQuerySubmitted,
-                     has_submitted_aim_query);
 
     // Signals are ordered alphabetically by SignalKey in GetInputs() map:
     // 1. kEducationalTipShownCount ("educational_tip_shown_count")
-    // 2. kFuseboxPromoShownCount ("fusebox_promo_shown_count")
-    // 3. kIsFuseboxEligible ("is_fusebox_eligible")
+    // 2. kFuseboxAttachmentSubmissionCount
+    //    ("fusebox_attachment_submission_count")
+    // 3. kFuseboxNonConventionalQueryCount
+    //    ("fusebox_non_conventional_query_count")
+    // 4. kFuseboxPromoShownCount ("fusebox_promo_shown_count")
+    // 5. kIsFuseboxEligible ("is_fusebox_eligible")
     AllCardSignals all_signals = CreateAllCardSignals(
-        card.get(), {educational_tip_shown_count, fusebox_promo_shown_count,
-                     is_fusebox_eligible});
+        card.get(),
+        {educational_tip_shown_count, fusebox_attachment_submission_count,
+         fusebox_non_conventional_query_count, fusebox_promo_shown_count,
+         is_fusebox_eligible});
     CardSelectionSignals card_signal(&all_signals, kFuseboxPromo);
     CardSelectionInfo::ShowResult result = card->ComputeCardResult(card_signal);
     EXPECT_EQ(position, result.position);
@@ -80,7 +81,13 @@ TEST_F(FuseboxPromoTest, GetInputsReturnsExpectedInputs) {
   auto card = std::make_unique<FuseboxPromo>(&pref_service_);
   STACK_ALLOCATED_IGNORE("https://crbug.com/350256130")
   std::map<SignalKey, FeatureQuery> inputs = card->GetInputs();
-  EXPECT_EQ(inputs.size(), 3u);
+  EXPECT_EQ(inputs.size(), 5u);
+  EXPECT_NE(
+      inputs.find(segmentation_platform::kFuseboxAttachmentSubmissionCount),
+      inputs.end());
+  EXPECT_NE(
+      inputs.find(segmentation_platform::kFuseboxNonConventionalQueryCount),
+      inputs.end());
   EXPECT_NE(inputs.find(segmentation_platform::kFuseboxPromoShownCount),
             inputs.end());
   EXPECT_NE(inputs.find(segmentation_platform::kEducationalTipShownCount),
@@ -95,40 +102,53 @@ TEST_F(FuseboxPromoTest, ComputeCardResult) {
   const struct {
     const char* description;
     bool has_interacted;
-    bool has_submitted_aim_query;
     float count_educational_tip_shown;
+    float count_fusebox_attachment_submissions;
+    float count_fusebox_non_conventional_queries;
     float count_fusebox_promo_shown;
     float is_fusebox_eligible;
     EphemeralHomeModuleRank expected_rank;
   } kTestCases[] = {
       {"All conditions met: card shown at last position",
-       /*has_interacted=*/false, /*has_submitted_aim_query=*/false,
-       /*count_educational_tip_shown=*/0,
+       /*has_interacted=*/false, /*count_educational_tip_shown=*/0,
+       /*count_fusebox_attachment_submissions=*/0,
+       /*count_fusebox_non_conventional_queries=*/0,
        /*count_fusebox_promo_shown=*/0, /*is_fusebox_eligible=*/1,
        EphemeralHomeModuleRank::kLast},
       {"Disabled: Fusebox is not eligible",
-       /*has_interacted=*/false, /*has_submitted_aim_query=*/false,
-       /*count_educational_tip_shown=*/0,
+       /*has_interacted=*/false, /*count_educational_tip_shown=*/0,
+       /*count_fusebox_attachment_submissions=*/0,
+       /*count_fusebox_non_conventional_queries=*/0,
        /*count_fusebox_promo_shown=*/0, /*is_fusebox_eligible=*/0,
        EphemeralHomeModuleRank::kNotShown},
-      {"Disabled: AI Mode query already submitted",
-       /*has_interacted=*/false, /*has_submitted_aim_query=*/true,
-       /*count_educational_tip_shown=*/0,
+      {"Disabled: non-conventional query submitted in past 28 days",
+       /*has_interacted=*/false, /*count_educational_tip_shown=*/0,
+       /*count_fusebox_attachment_submissions=*/0,
+       /*count_fusebox_non_conventional_queries=*/1,
+       /*count_fusebox_promo_shown=*/0, /*is_fusebox_eligible=*/1,
+       EphemeralHomeModuleRank::kNotShown},
+      {"Disabled: attachment submitted in past 28 days",
+       /*has_interacted=*/false, /*count_educational_tip_shown=*/0,
+       /*count_fusebox_attachment_submissions=*/1,
+       /*count_fusebox_non_conventional_queries=*/0,
        /*count_fusebox_promo_shown=*/0, /*is_fusebox_eligible=*/1,
        EphemeralHomeModuleRank::kNotShown},
       {"Disabled: promo shown within per-card cooldown",
-       /*has_interacted=*/false, /*has_submitted_aim_query=*/false,
-       /*count_educational_tip_shown=*/0,
+       /*has_interacted=*/false, /*count_educational_tip_shown=*/0,
+       /*count_fusebox_attachment_submissions=*/0,
+       /*count_fusebox_non_conventional_queries=*/0,
        /*count_fusebox_promo_shown=*/1, /*is_fusebox_eligible=*/1,
        EphemeralHomeModuleRank::kNotShown},
       {"Disabled: user already interacted",
-       /*has_interacted=*/true, /*has_submitted_aim_query=*/false,
-       /*count_educational_tip_shown=*/0,
+       /*has_interacted=*/true, /*count_educational_tip_shown=*/0,
+       /*count_fusebox_attachment_submissions=*/0,
+       /*count_fusebox_non_conventional_queries=*/0,
        /*count_fusebox_promo_shown=*/0, /*is_fusebox_eligible=*/1,
        EphemeralHomeModuleRank::kNotShown},
       {"Disabled: educational tip shown within general cooldown",
-       /*has_interacted=*/false, /*has_submitted_aim_query=*/false,
-       /*count_educational_tip_shown=*/1,
+       /*has_interacted=*/false, /*count_educational_tip_shown=*/1,
+       /*count_fusebox_attachment_submissions=*/0,
+       /*count_fusebox_non_conventional_queries=*/0,
        /*count_fusebox_promo_shown=*/0, /*is_fusebox_eligible=*/1,
        EphemeralHomeModuleRank::kNotShown},
   };
@@ -136,19 +156,29 @@ TEST_F(FuseboxPromoTest, ComputeCardResult) {
   for (const auto& test_case : kTestCases) {
     SCOPED_TRACE(test_case.description);
     TestComputeCardResultImpl(
-        test_case.has_interacted, test_case.has_submitted_aim_query,
-        test_case.count_educational_tip_shown,
+        test_case.has_interacted, test_case.count_educational_tip_shown,
+        test_case.count_fusebox_attachment_submissions,
+        test_case.count_fusebox_non_conventional_queries,
         test_case.count_fusebox_promo_shown, test_case.is_fusebox_eligible,
         test_case.expected_rank);
   }
 }
 
-// Validates that `IsEnabled()` returns false when the guided tour feature flag
-// is disabled.
-TEST_F(FuseboxPromoTest, IsEnabledReturnsFalseWhenFeatureDisabled) {
+// Validates that `IsEnabled()` still returns true when the guided tour feature
+// flag is disabled so Segmentation pre-collects the 28-day UMA signals ahead of
+// rollout, while `ComputeCardResult()` suppresses display.
+TEST_F(FuseboxPromoTest,
+       IsEnabledTrueButComputeCardResultNotShownWhenFeatureDisabled) {
   feature_list_.Reset();
   feature_list_.InitAndDisableFeature(omnibox::kOmniboxFuseboxUserEdGuidedTour);
-  EXPECT_FALSE(FuseboxPromo::IsEnabled(&pref_service_));
+  EXPECT_TRUE(FuseboxPromo::IsEnabled(&pref_service_));
+  TestComputeCardResultImpl(/*has_fusebox_promo_interacted=*/false,
+                            /*educational_tip_shown_count=*/0,
+                            /*fusebox_attachment_submission_count=*/0,
+                            /*fusebox_non_conventional_query_count=*/0,
+                            /*fusebox_promo_shown_count=*/0,
+                            /*is_fusebox_eligible=*/1,
+                            EphemeralHomeModuleRank::kNotShown);
 }
 
 // Validates that `IsEnabled()` returns true when under the impression limit
@@ -181,16 +211,6 @@ TEST_F(FuseboxPromoTest, IsEnabledReturnsFalseAfterInteraction) {
   EXPECT_FALSE(FuseboxPromo::IsEnabled(&pref_service_));
 }
 
-// Validates that `IsEnabled()` returns false once the user has submitted an AI
-// Mode query.
-TEST_F(FuseboxPromoTest, IsEnabledReturnsFalseAfterAimQuerySubmitted) {
-  EXPECT_TRUE(FuseboxPromo::IsEnabled(&pref_service_));
-
-  pref_service_.SetBoolean(omnibox::kFuseboxAimQuerySubmitted, true);
-
-  EXPECT_FALSE(FuseboxPromo::IsEnabled(&pref_service_));
-}
-
 // Validates that multiple `OnShow()` calls within the same session only count
 // as a single impression.
 TEST_F(FuseboxPromoTest, MultipleOnShowCallsInOneSessionCountOnce) {
@@ -215,14 +235,18 @@ TEST_F(FuseboxPromoTest, MultipleOnShowCallsInOneSessionCountOnce) {
 TEST_F(FuseboxPromoTest, ComputeCardResultReturnsNotShownWhenSignalMissing) {
   auto card = std::make_unique<FuseboxPromo>(&pref_service_);
   const std::vector<SignalKey> kRequiredSignals = {
-      kEducationalTipShownCount, kFuseboxPromoShownCount, kIsFuseboxEligible};
+      kEducationalTipShownCount, kFuseboxAttachmentSubmissionCount,
+      kFuseboxNonConventionalQueryCount, kFuseboxPromoShownCount,
+      kIsFuseboxEligible};
 
   for (const SignalKey& missing_signal : kRequiredSignals) {
     SCOPED_TRACE("Missing signal: " + missing_signal);
-    AllCardSignals all_signals =
-        CreateAllCardSignals(card.get(), {/*educational_tip_shown_count=*/0,
-                                          /*fusebox_promo_shown_count=*/0,
-                                          /*is_fusebox_eligible=*/1});
+    AllCardSignals all_signals = CreateAllCardSignals(
+        card.get(), {/*educational_tip_shown_count=*/0,
+                     /*fusebox_attachment_submission_count=*/0,
+                     /*fusebox_non_conventional_query_count=*/0,
+                     /*fusebox_promo_shown_count=*/0,
+                     /*is_fusebox_eligible=*/1});
     all_signals.signal_map_[kFuseboxPromo].erase(missing_signal);
     CardSelectionSignals card_signal(&all_signals, kFuseboxPromo);
     CardSelectionInfo::ShowResult result = card->ComputeCardResult(card_signal);
@@ -239,19 +263,20 @@ TEST_F(FuseboxPromoTest, ForceShowOverridesChecks) {
         {{features::kEphemeralCardRankerForceShowCardParam, kFuseboxPromo}}}},
       {omnibox::kOmniboxFuseboxUserEdGuidedTour});
 
-  // Set both suppression prefs (already interacted and AI Mode query
-  // submitted) that would normally hide the card.
+  // Set the interaction suppression pref that would normally hide the card.
   auto card = std::make_unique<FuseboxPromo>(&pref_service_);
   card->OnInteract(&pref_service_, nullptr);
-  pref_service_.SetBoolean(omnibox::kFuseboxAimQuerySubmitted, true);
 
   EXPECT_TRUE(FuseboxPromo::IsEnabled(&pref_service_));
 
-  // Pass ineligible signals (cooldowns active and Fusebox ineligible).
-  AllCardSignals all_signals =
-      CreateAllCardSignals(card.get(), {/*educational_tip_shown_count=*/1,
-                                        /*fusebox_promo_shown_count=*/1,
-                                        /*is_fusebox_eligible=*/0});
+  // Pass ineligible signals (cooldowns active, non-conventional query and
+  // attachment submitted, and Fusebox ineligible).
+  AllCardSignals all_signals = CreateAllCardSignals(
+      card.get(), {/*educational_tip_shown_count=*/1,
+                   /*fusebox_attachment_submission_count=*/1,
+                   /*fusebox_non_conventional_query_count=*/1,
+                   /*fusebox_promo_shown_count=*/1,
+                   /*is_fusebox_eligible=*/0});
   CardSelectionSignals card_signal(&all_signals, kFuseboxPromo);
   CardSelectionInfo::ShowResult result = card->ComputeCardResult(card_signal);
   EXPECT_EQ(EphemeralHomeModuleRank::kLast, result.position);
@@ -273,10 +298,12 @@ TEST_F(FuseboxPromoTest, ForceHideOverridesChecks) {
 
   // Pass otherwise-eligible signals and verify the card is still hidden.
   auto card = std::make_unique<FuseboxPromo>(&pref_service_);
-  AllCardSignals all_signals =
-      CreateAllCardSignals(card.get(), {/*educational_tip_shown_count=*/0,
-                                        /*fusebox_promo_shown_count=*/0,
-                                        /*is_fusebox_eligible=*/1});
+  AllCardSignals all_signals = CreateAllCardSignals(
+      card.get(), {/*educational_tip_shown_count=*/0,
+                   /*fusebox_attachment_submission_count=*/0,
+                   /*fusebox_non_conventional_query_count=*/0,
+                   /*fusebox_promo_shown_count=*/0,
+                   /*is_fusebox_eligible=*/1});
   CardSelectionSignals card_signal(&all_signals, kFuseboxPromo);
   CardSelectionInfo::ShowResult result = card->ComputeCardResult(card_signal);
   EXPECT_EQ(EphemeralHomeModuleRank::kNotShown, result.position);

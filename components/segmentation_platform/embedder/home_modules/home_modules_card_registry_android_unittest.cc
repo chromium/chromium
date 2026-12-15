@@ -9,9 +9,7 @@
 #include <vector>
 
 #include "base/test/scoped_feature_list.h"
-#include "components/omnibox/browser/omnibox_pref_names.h"
 #include "components/omnibox/common/omnibox_features.h"
-#include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/segmentation_platform/embedder/home_modules/auxiliary_search_promo.h"
 #include "components/segmentation_platform/embedder/home_modules/constants.h"
@@ -42,8 +40,6 @@ class HomeModulesCardRegistryAndroidTest : public testing::Test {
         profile_pref_service_.registry());
     HomeModulesCardRegistryAndroid::RegisterLocalStatePrefs(
         local_state_pref_service_.registry());
-    profile_pref_service_.registry()->RegisterBooleanPref(
-        omnibox::kFuseboxAimQuerySubmitted, false);
   }
 
  protected:
@@ -283,10 +279,27 @@ TEST_F(HomeModulesCardRegistryAndroidTest, TestFuseboxPromoCardEnabled) {
   registry_ = HomeModulesCardRegistry::Create(&profile_pref_service_,
                                               &local_state_pref_service_);
 
-  EXPECT_GE(registry_->all_cards_input_size(), 3u);
+  EXPECT_GE(registry_->all_cards_input_size(), 5u);
   ExpectCardRegistered(
       registry_.get(), kFuseboxPromo,
-      {kFuseboxPromoShownCount, kEducationalTipShownCount, kIsFuseboxEligible});
+      {kFuseboxAttachmentSubmissionCount, kFuseboxNonConventionalQueryCount,
+       kFuseboxPromoShownCount, kEducationalTipShownCount, kIsFuseboxEligible});
+}
+
+// Tests that the Registry still registers the FuseboxPromo card when the
+// guided tour feature flag is disabled so Segmentation pre-collects its 28-day
+// UMA signals ahead of rollout.
+TEST_F(HomeModulesCardRegistryAndroidTest,
+       TestFuseboxPromoCardRegisteredWhenFeatureDisabled) {
+  feature_list_.InitAndDisableFeature(omnibox::kOmniboxFuseboxUserEdGuidedTour);
+  registry_ = HomeModulesCardRegistry::Create(&profile_pref_service_,
+                                              &local_state_pref_service_);
+
+  EXPECT_GE(registry_->all_cards_input_size(), 5u);
+  ExpectCardRegistered(
+      registry_.get(), kFuseboxPromo,
+      {kFuseboxAttachmentSubmissionCount, kFuseboxNonConventionalQueryCount,
+       kFuseboxPromoShownCount, kEducationalTipShownCount, kIsFuseboxEligible});
 }
 
 // Tests that the Registry won't register the FuseboxPromo card when it is
@@ -303,7 +316,8 @@ TEST_F(HomeModulesCardRegistryAndroidTest, TestFuseboxPromoCardDisabled) {
 
   ExpectCardNotRegistered(
       registry_.get(), kFuseboxPromo,
-      {kFuseboxPromoShownCount, kEducationalTipShownCount, kIsFuseboxEligible});
+      {kFuseboxAttachmentSubmissionCount, kFuseboxNonConventionalQueryCount,
+       kFuseboxPromoShownCount, kEducationalTipShownCount, kIsFuseboxEligible});
 }
 
 }  // namespace segmentation_platform::home_modules

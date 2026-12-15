@@ -88,6 +88,10 @@ const char kNtpThemeIphShownCount[] = "ntp_theme_iph_shown_count";
 const char kIsEligibleToTipsOptIn[] = "is_eligible_to_tips_opt_in";
 const char kTipsNotificationsPromoShownCount[] =
     "tips_notifications_promo_shown_count";
+inline constexpr char kFuseboxAttachmentSubmissionCount[] =
+    "fusebox_attachment_submission_count";
+inline constexpr char kFuseboxNonConventionalQueryCount[] =
+    "fusebox_non_conventional_query_count";
 inline constexpr char kFuseboxPromoShownCount[] = "fusebox_promo_shown_count";
 inline constexpr char kIsFuseboxEligible[] = "is_fusebox_eligible";
 

@@ -10,7 +10,6 @@
 
 #include "base/feature_list.h"
 #include "base/memory/stack_allocated.h"
-#include "components/omnibox/browser/omnibox_pref_names.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
@@ -33,6 +32,15 @@ constexpr char kEducationalTipModuleHistogramName[] =
 
 // Corresponds to ModuleDelegate.java ModuleType.FUSEBOX_PROMO = 21.
 constexpr int32_t kFuseboxPromoId = 21;
+
+constexpr char kFuseboxToolAtNavigationHistogramName[] =
+    "Omnibox.MobileFusebox.ToolAtNavigation";
+
+constexpr char kFuseboxAttachmentTypeAtSubmissionHistogramName[] =
+    "Omnibox.MobileFusebox.AttachmentTypeAtSubmission";
+
+// Number of days to look back for Fusebox tool or attachment queries.
+constexpr int kFuseboxUsageLookbackDays = 28;
 
 }  // namespace
 
@@ -71,6 +79,25 @@ std::map<SignalKey, FeatureQuery> FuseboxPromo::GetInputs() {
   map.emplace(kFuseboxPromoShownCount,
               std::move(countOfFuseboxPromoShownTimes));
 
+  // Define signal for number of AI Mode / tool queries submitted from AI
+  // Omnibox in the past 28 days. ToolAtNavigation is only recorded for AI Mode
+  // requests, so counting all enum buckets covers plain AI Mode and all tools.
+  DEFINE_UMA_FEATURE_ENUM_COUNT(countOfFuseboxNonConventionalQueries,
+                                kFuseboxToolAtNavigationHistogramName,
+                                /* enum_ids= */ nullptr, /* enum_ids_size= */ 0,
+                                /* bucket_count= */ kFuseboxUsageLookbackDays);
+  map.emplace(kFuseboxNonConventionalQueryCount,
+              std::move(countOfFuseboxNonConventionalQueries));
+
+  // Define signal for number of attachments submitted from AI Omnibox in the
+  // past 28 days.
+  DEFINE_UMA_FEATURE_ENUM_COUNT(countOfFuseboxAttachmentSubmissions,
+                                kFuseboxAttachmentTypeAtSubmissionHistogramName,
+                                /* enum_ids= */ nullptr, /* enum_ids_size= */ 0,
+                                /* bucket_count= */ kFuseboxUsageLookbackDays);
+  map.emplace(kFuseboxAttachmentSubmissionCount,
+              std::move(countOfFuseboxAttachmentSubmissions));
+
   // Define signal for whether Fusebox is currently eligible for the user.
   map.emplace(kIsFuseboxEligible,
               FeatureQuery::FromCustomInput(MetadataWriter::CustomInput{
@@ -96,12 +123,20 @@ CardSelectionInfo::ShowResult FuseboxPromo::ComputeCardResult(
   CardSelectionInfo::ShowResult result;
   result.result_label = kFuseboxPromo;
 
-  if (profile_prefs_->GetBoolean(kFuseboxPromoInteractedPref) ||
-      profile_prefs_->GetBoolean(omnibox::kFuseboxAimQuerySubmitted)) {
+  if (!base::FeatureList::IsEnabled(omnibox::kOmniboxFuseboxUserEdGuidedTour)) {
     result.position = EphemeralHomeModuleRank::kNotShown;
     return result;
   }
 
+  if (profile_prefs_->GetBoolean(kFuseboxPromoInteractedPref)) {
+    result.position = EphemeralHomeModuleRank::kNotShown;
+    return result;
+  }
+
+  std::optional<float> result_for_fusebox_non_conventional_query_count =
+      signals.GetSignal(kFuseboxNonConventionalQueryCount);
+  std::optional<float> result_for_fusebox_attachment_submission_count =
+      signals.GetSignal(kFuseboxAttachmentSubmissionCount);
   std::optional<float> result_for_fusebox_promo_shown_count =
       signals.GetSignal(kFuseboxPromoShownCount);
   std::optional<float> result_for_educational_tip_shown_count =
@@ -109,16 +144,21 @@ CardSelectionInfo::ShowResult FuseboxPromo::ComputeCardResult(
   std::optional<float> result_for_is_fusebox_eligible =
       signals.GetSignal(kIsFuseboxEligible);
 
-  if (!result_for_fusebox_promo_shown_count.has_value() ||
+  if (!result_for_fusebox_non_conventional_query_count.has_value() ||
+      !result_for_fusebox_attachment_submission_count.has_value() ||
+      !result_for_fusebox_promo_shown_count.has_value() ||
       !result_for_educational_tip_shown_count.has_value() ||
       !result_for_is_fusebox_eligible.has_value()) {
     result.position = EphemeralHomeModuleRank::kNotShown;
     return result;
   }
 
-  // Show the promo card if Fusebox is eligible, the user has never submitted an
-  // AI Mode query, and the card has not been shown within the frequency limits.
+  // Show the promo card if Fusebox is eligible, the user has not submitted a
+  // query with a tool or attachment from AI Omnibox in the past 28 days, and
+  // the card has not been shown within the frequency limits.
   if (result_for_is_fusebox_eligible.value() > 0 &&
+      result_for_fusebox_non_conventional_query_count.value() < 1 &&
+      result_for_fusebox_attachment_submission_count.value() < 1 &&
       result_for_fusebox_promo_shown_count.value() < 1 &&
       result_for_educational_tip_shown_count.value() < 1) {
     result.position = EphemeralHomeModuleRank::kLast;
@@ -139,12 +179,12 @@ bool FuseboxPromo::IsEnabled(PrefService* profile_prefs) {
     return forced_result.value().position != EphemeralHomeModuleRank::kNotShown;
   }
 
-  if (!base::FeatureList::IsEnabled(omnibox::kOmniboxFuseboxUserEdGuidedTour)) {
-    return false;
-  }
-
-  if (profile_prefs->GetBoolean(kFuseboxPromoInteractedPref) ||
-      profile_prefs->GetBoolean(omnibox::kFuseboxAimQuerySubmitted)) {
+  // Intentionally does not gate on `omnibox::kOmniboxFuseboxUserEdGuidedTour`
+  // so `HomeModulesCardRegistryAndroid` registers `FuseboxPromo`'s
+  // `GetInputs()` UMA signals ahead of Finch rollout and Segmentation collects
+  // 28 days of local history before the study starts. `ComputeCardResult()`
+  // gates display on the feature flag instead.
+  if (profile_prefs->GetBoolean(kFuseboxPromoInteractedPref)) {
     return false;
   }
 

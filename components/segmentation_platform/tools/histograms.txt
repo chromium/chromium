@@ -36,6 +36,8 @@ MobileStartup.LaunchCause
 NewTabPage.Customization.BottomSheet.Shown
 NewTabPage.TimeSpent
 Notifications.Scheduler.NotificationLifeCycleEvent.Tips
+Omnibox.MobileFusebox.AttachmentTypeAtSubmission
+Omnibox.MobileFusebox.ToolAtNavigation
 Omnibox.SuggestionUsed.ClientSummarizedResultType
 Omnibox.SuggestionUsed.SearchVsUrl
 PasswordManager.AccountStore.TotalAccountsHiRes3.ByType.Overall

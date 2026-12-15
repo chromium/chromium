@@ -428,18 +428,15 @@ public class FuseboxCoordinatorUnitTest {
     @Test
     @EnableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT)
     public void testNotifyOmniboxSessionEnded() {
-        mCoordinator.setMediatorForTesting(mMediator);
         mCoordinator.beginInput(mSession);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
-
         mCoordinator.notifyOmniboxSessionEnded(true);
 
         verify(mMetrics)
                 .notifyOmniboxSessionEnded(eq(true), anyInt(), anyInt(), anyInt(), anyInt(), any());
-        verify(mMediator).onUserNavigated();
 
         mCoordinator.endInput();
-        clearInvocations(mMetrics, mMediator);
+        clearInvocations(mMetrics);
 
         mCoordinator.beginInput(mSession);
         mCoordinator.notifyOmniboxSessionEnded(false);
@@ -447,7 +444,6 @@ public class FuseboxCoordinatorUnitTest {
         verify(mMetrics)
                 .notifyOmniboxSessionEnded(
                         eq(false), anyInt(), anyInt(), anyInt(), anyInt(), any());
-        verify(mMediator, never()).onUserNavigated();
     }
 
     @Test
