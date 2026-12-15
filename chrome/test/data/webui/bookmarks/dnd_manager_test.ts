@@ -170,6 +170,15 @@ suite('drag and drop', function() {
         ])
         .then(() => {
           return microtasksFinished();
+        })
+        .then(() => {
+          // Wait two animation frames so the rendering lifecycle unlocks
+          // cr-lazy-list's content-visibility: auto chunk before
+          // document.elementFromPoint() hit-testing runs (see
+          // history_list_test.ts).
+          return new Promise<void>(
+              resolve => requestAnimationFrame(
+                  () => requestAnimationFrame(() => resolve())));
         });
   });
 
