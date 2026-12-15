@@ -517,6 +517,10 @@ void EncodeDouble(double value, std::string* into) {
   if (recursion_level > IndexedDBKey::kMaximumDepth) {
     return false;
   }
+  // `IsValid()` is recursive for arrays, so avoid potential nested recursion.
+  if (value.type() != blink::mojom::IDBKeyType::Array && !value.IsValid()) {
+    return false;
+  }
 
   size_t previous_size = into->size();
   switch (value.type()) {
@@ -556,8 +560,8 @@ void EncodeDouble(double value, std::string* into) {
     case blink::mojom::IDBKeyType::None:
     case blink::mojom::IDBKeyType::Invalid:
     case blink::mojom::IDBKeyType::Min:
-    default:
-      return false;
+      // These should have already been caught by the IsValid() check.
+      NOTREACHED();
   }
 }
 

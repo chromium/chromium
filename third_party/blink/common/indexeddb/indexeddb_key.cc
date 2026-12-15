@@ -5,6 +5,7 @@
 #include "third_party/blink/public/common/indexeddb/indexeddb_key.h"
 
 #include <algorithm>
+#include <cmath>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -79,9 +80,11 @@ bool IndexedDBKey::IsValid() const {
       return std::ranges::all_of(array_, &IndexedDBKey::IsValid);
     case mojom::IDBKeyType::Binary:
     case mojom::IDBKeyType::String:
-    case mojom::IDBKeyType::Date:
-    case mojom::IDBKeyType::Number:
       return true;
+    case mojom::IDBKeyType::Date:
+      return std::isfinite(number_);
+    case mojom::IDBKeyType::Number:
+      return !std::isnan(number_);
     case mojom::IDBKeyType::Invalid:
     case mojom::IDBKeyType::None:
     case mojom::IDBKeyType::Min:

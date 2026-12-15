@@ -26,6 +26,7 @@
 #include "third_party/blink/renderer/modules/indexeddb/idb_key.h"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <variant>
 
@@ -53,6 +54,18 @@ size_t CalculateIDBKeyArraySize(const IDBKey::KeyArray& keys) {
 }
 
 }  // namespace
+
+// static
+std::unique_ptr<IDBKey> IDBKey::CreateNumber(double number) {
+  std::unique_ptr<IDBKey> key = base::WrapUnique(new IDBKey(number));
+  return key->IsValid() ? std::move(key) : CreateInvalid();
+}
+
+// static
+std::unique_ptr<IDBKey> IDBKey::CreateDate(double date) {
+  std::unique_ptr<IDBKey> key = base::WrapUnique(new IDBKey(DateKey{date}));
+  return key->IsValid() ? std::move(key) : CreateInvalid();
+}
 
 // static
 std::unique_ptr<IDBKey> IDBKey::Clone(const IDBKey* rkey) {
@@ -131,14 +144,17 @@ double IDBKey::Number() const {
 }
 
 bool IDBKey::IsValid() const {
-  return std::visit(absl::Overload{
-                        [](const InvalidKey&) { return false; },
-                        [](const KeyArray& array) {
-                          return std::ranges::all_of(array, &IDBKey::IsValid);
-                        },
-                        [](const auto&) { return true; },
-                    },
-                    value_);
+  return std::visit(
+      absl::Overload{
+          [](const InvalidKey&) { return false; },
+          [](const KeyArray& array) {
+            return std::ranges::all_of(array, &IDBKey::IsValid);
+          },
+          [](double number) { return !std::isnan(number); },
+          [](const DateKey& date) { return std::isfinite(date.value); },
+          [](const auto&) { return true; },
+      },
+      value_);
 }
 
 namespace {

@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/modules/indexeddb/idb_key.h"
 
+#include <limits>
 #include <memory>
 #include <utility>
 
@@ -115,6 +116,18 @@ TEST(IDBKeyTest, ArrayValidity) {
     auto key = IDBKey::CreateArray(std::move(array));
     EXPECT_FALSE(key->IsValid());
   }
+}
+
+TEST(IDBKeyTest, NumericValidity) {
+  constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+  constexpr double infinity = std::numeric_limits<double>::infinity();
+
+  EXPECT_TRUE(IDBKey::CreateNumber(infinity)->IsValid());
+  EXPECT_TRUE(IDBKey::CreateNumber(-infinity)->IsValid());
+  EXPECT_FALSE(IDBKey::CreateNumber(nan)->IsValid());
+  EXPECT_FALSE(IDBKey::CreateDate(nan)->IsValid());
+  EXPECT_FALSE(IDBKey::CreateDate(infinity)->IsValid());
+  EXPECT_FALSE(IDBKey::CreateDate(-infinity)->IsValid());
 }
 
 TEST(IDBKeyTest, ComparisonBetweenTypes) {

@@ -6,6 +6,7 @@
 
 #include <stddef.h>
 
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -53,6 +54,30 @@ TEST(IndexedDBKeyTest, KeySizeEstimates) {
   for (size_t i = 0; i < keys.size(); ++i) {
     EXPECT_EQ(estimates[i], keys[i].size_estimate());
   }
+}
+
+TEST(IndexedDBKeyTest, NumericValidity) {
+  constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+  constexpr double infinity = std::numeric_limits<double>::infinity();
+
+  EXPECT_TRUE(IndexedDBKey(0.0, mojom::IDBKeyType::Number).IsValid());
+  EXPECT_TRUE(IndexedDBKey(infinity, mojom::IDBKeyType::Number).IsValid());
+  EXPECT_TRUE(IndexedDBKey(-infinity, mojom::IDBKeyType::Number).IsValid());
+  EXPECT_FALSE(IndexedDBKey(nan, mojom::IDBKeyType::Number).IsValid());
+
+  EXPECT_TRUE(IndexedDBKey(0.0, mojom::IDBKeyType::Date).IsValid());
+  EXPECT_FALSE(IndexedDBKey(infinity, mojom::IDBKeyType::Date).IsValid());
+  EXPECT_FALSE(IndexedDBKey(-infinity, mojom::IDBKeyType::Date).IsValid());
+  EXPECT_FALSE(IndexedDBKey(nan, mojom::IDBKeyType::Date).IsValid());
+}
+
+TEST(IndexedDBKeyTest, ArrayValidity) {
+  IndexedDBKey::KeyArray array;
+  array.emplace_back(1.0, mojom::IDBKeyType::Number);
+  array.emplace_back(std::numeric_limits<double>::quiet_NaN(),
+                     mojom::IDBKeyType::Number);
+
+  EXPECT_FALSE(IndexedDBKey(std::move(array)).IsValid());
 }
 
 }  // namespace

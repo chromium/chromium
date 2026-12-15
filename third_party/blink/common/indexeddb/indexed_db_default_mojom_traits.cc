@@ -108,28 +108,28 @@ bool UnionTraits<blink::mojom::IDBKeyDataView, blink::IndexedDBKey>::Read(
       data.GetBinaryDataView(&byte_view);
       std::string binary(base::as_string_view(byte_view));
       *out = blink::IndexedDBKey(std::move(binary));
-      return true;
+      break;
     }
     case blink::mojom::IDBKeyDataView::Tag::kString: {
       std::u16string string;
       if (!data.ReadString(&string))
         return false;
       *out = blink::IndexedDBKey(std::move(string));
-      return true;
+      break;
     }
     case blink::mojom::IDBKeyDataView::Tag::kDate:
       *out = blink::IndexedDBKey(data.date(), blink::mojom::IDBKeyType::Date);
-      return true;
+      break;
     case blink::mojom::IDBKeyDataView::Tag::kNumber:
       *out =
           blink::IndexedDBKey(data.number(), blink::mojom::IDBKeyType::Number);
-      return true;
+      break;
     case blink::mojom::IDBKeyDataView::Tag::kOtherNone:
       *out = blink::IndexedDBKey(blink::mojom::IDBKeyType::None);
       return true;
   }
 
-  return false;
+  return out->IsValid();
 }
 
 // static

@@ -139,10 +139,10 @@ bool UnionTraits<blink::mojom::IDBKeyDataView, std::unique_ptr<blink::IDBKey>>::
     }
     case blink::mojom::IDBKeyDataView::Tag::kDate:
       *out = blink::IDBKey::CreateDate(data.date());
-      return true;
+      return (*out)->IsValid();
     case blink::mojom::IDBKeyDataView::Tag::kNumber:
       *out = blink::IDBKey::CreateNumber(data.number());
-      return true;
+      return (*out)->IsValid();
     case blink::mojom::IDBKeyDataView::Tag::kOtherNone:
       *out = blink::IDBKey::CreateNone();
       return true;

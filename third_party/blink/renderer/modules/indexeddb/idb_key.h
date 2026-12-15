@@ -64,9 +64,7 @@ class MODULES_EXPORT IDBKey {
     return base::WrapUnique(new IDBKey(NoneKey{}));
   }
 
-  static std::unique_ptr<IDBKey> CreateNumber(double number) {
-    return base::WrapUnique(new IDBKey(number));
-  }
+  static std::unique_ptr<IDBKey> CreateNumber(double number);
 
   static std::unique_ptr<IDBKey> CreateBinary(
       scoped_refptr<base::RefCountedData<Vector<char>>> binary) {
@@ -77,9 +75,7 @@ class MODULES_EXPORT IDBKey {
     return base::WrapUnique(new IDBKey(string));
   }
 
-  static std::unique_ptr<IDBKey> CreateDate(double date) {
-    return base::WrapUnique(new IDBKey(DateKey{date}));
-  }
+  static std::unique_ptr<IDBKey> CreateDate(double date);
 
   static std::unique_ptr<IDBKey> CreateArray(KeyArray array) {
     return base::WrapUnique(new IDBKey(std::move(array)));

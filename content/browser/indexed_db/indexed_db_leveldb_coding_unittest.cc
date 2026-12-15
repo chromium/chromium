@@ -549,6 +549,10 @@ TEST(IndexedDBLevelDBCodingTest, EncodeDecodeIDBKey) {
 
   auto test_cases = std::to_array(
       {IndexedDBKey(1234, blink::mojom::IDBKeyType::Number),
+       IndexedDBKey(std::numeric_limits<double>::infinity(),
+                    blink::mojom::IDBKeyType::Number),
+       IndexedDBKey(-std::numeric_limits<double>::infinity(),
+                    blink::mojom::IDBKeyType::Number),
        IndexedDBKey(7890, blink::mojom::IDBKeyType::Date),
        IndexedDBKey(u"Hello World!"), IndexedDBKey(std::string("\x01\x02")),
        IndexedDBKey(IndexedDBKey::KeyArray()), IndexedDBKey(std::move(array))});
@@ -568,6 +572,27 @@ TEST(IndexedDBLevelDBCodingTest, EncodeDecodeIDBKey) {
 
     slice = std::string_view(&*v.begin(), static_cast<size_t>(0));
     EXPECT_FALSE(DecodeIDBKey(&slice).IsValid());
+  }
+}
+
+TEST(IndexedDBLevelDBCodingTest, EncodeIDBKeyRejectsInvalidNumericKeys) {
+  const std::array<IndexedDBKey, 4> keys = {
+      IndexedDBKey(std::numeric_limits<double>::quiet_NaN(),
+                   blink::mojom::IDBKeyType::Number),
+      IndexedDBKey(std::numeric_limits<double>::quiet_NaN(),
+                   blink::mojom::IDBKeyType::Date),
+      IndexedDBKey(std::numeric_limits<double>::infinity(),
+                   blink::mojom::IDBKeyType::Date),
+      IndexedDBKey(-std::numeric_limits<double>::infinity(),
+                   blink::mojom::IDBKeyType::Date)};
+
+  for (const IndexedDBKey& key : keys) {
+    SCOPED_TRACE(key.DebugString());
+    std::string encoded;
+    EXPECT_FALSE(MaybeEncodeIDBKey(key, &encoded));
+    encoded.clear();
+    EXPECT_FALSE(
+        MaybeEncodeIDBKey(CreateArrayIDBKey(CreateArrayIDBKey(key)), &encoded));
   }
 }
 

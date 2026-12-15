@@ -610,10 +610,14 @@ static std::unique_ptr<IDBKey> IdbKeyFromInspectorObject(
     idb_key = IDBKey::CreateDate(key->getDate(0));
   } else if (type == String::FromLiteral<"array">()) {
     IDBKey::KeyArray key_array;
-    auto* array = key->getArray(nullptr);
-    if (array) {
+    if (const protocol::Array<protocol::IndexedDB::Key>* array =
+            key->getArray(nullptr)) {
       for (const std::unique_ptr<protocol::IndexedDB::Key>& elem : *array) {
-        key_array.emplace_back(IdbKeyFromInspectorObject(elem.get()));
+        std::unique_ptr<IDBKey> subkey = IdbKeyFromInspectorObject(elem.get());
+        if (!subkey) {
+          return nullptr;
+        }
+        key_array.emplace_back(std::move(subkey));
       }
     }
     idb_key = IDBKey::CreateArray(std::move(key_array));
@@ -628,13 +632,13 @@ static IDBKeyRange* IdbKeyRangeFromKeyRange(
     protocol::IndexedDB::KeyRange* key_range) {
   std::unique_ptr<IDBKey> idb_lower =
       IdbKeyFromInspectorObject(key_range->getLower(nullptr));
-  if (key_range->hasLower() && !idb_lower) {
+  if (key_range->hasLower() && (!idb_lower || !idb_lower->IsValid())) {
     return nullptr;
   }
 
   std::unique_ptr<IDBKey> idb_upper =
       IdbKeyFromInspectorObject(key_range->getUpper(nullptr));
-  if (key_range->hasUpper() && !idb_upper) {
+  if (key_range->hasUpper() && (!idb_upper || !idb_upper->IsValid())) {
     return nullptr;
   }
 

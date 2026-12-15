@@ -59,7 +59,6 @@
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/wtf/atomic_operations.h"
-#include "third_party/blink/renderer/platform/wtf/math_extras.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "v8/include/v8-isolate.h"
 
@@ -81,16 +80,18 @@ static std::unique_ptr<IDBKey> CreateIDBKeyFromSimpleValue(
     ExceptionState& exception_state) {
   DCHECK(!value->IsArray());
 
-  if (value->IsNumber() && !std::isnan(value.As<v8::Number>()->Value()))
+  if (value->IsNumber()) {
     return IDBKey::CreateNumber(value.As<v8::Number>()->Value());
+  }
 
   if (value->IsString()) {
     SCOPED_CRASH_KEY_NUMBER("CreateIDBKey", "String",
                             value.As<v8::String>()->Length());
     return IDBKey::CreateString(ToCoreString(isolate, value.As<v8::String>()));
   }
-  if (value->IsDate() && !std::isnan(value.As<v8::Date>()->ValueOf()))
+  if (value->IsDate()) {
     return IDBKey::CreateDate(value.As<v8::Date>()->ValueOf());
+  }
 
   if (value->IsArrayBuffer()) {
     DOMArrayBuffer* buffer = NativeValueTraits<DOMArrayBuffer>::NativeValue(
