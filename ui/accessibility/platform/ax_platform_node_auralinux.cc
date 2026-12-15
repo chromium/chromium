@@ -2241,15 +2241,17 @@ AtkRelationSet* RefRelationSet(AtkObject* atk_object) {
       AXPlatformNodeAuraLinux::FromAtkObject(atk_object);
   if (!obj)
     return atk_relation_set_new();
+  // Enables AX mode. Most AT does not call AtkRefRelationSet, but Orca does,
+  // which is why it's a good signal to enable accessibility for Orca users
+  // without too many false positives.
+  if (!obj->IsNativeAdaptedWebContents()) {
+    AXPlatform::GetInstance().OnExtendedPropertiesUsedInWebContent();
+  }
   return obj->GetAtkRelations();
 }
 
 AtkRelationSet* AtkRefRelationSet(AtkObject* atk_object) {
   RecordAccessibilityAtkApi(UmaAtkApi::kRefRelationSet);
-  // Enables AX mode. Most AT does not call AtkRefRelationSet, but Orca does,
-  // which is why it's a good signal to enable accessibility for Orca users
-  // without too many false positives.
-  AXPlatform::GetInstance().OnExtendedPropertiesUsedInWebContent();
   return RefRelationSet(atk_object);
 }
 
@@ -2261,15 +2263,17 @@ AtkAttributeSet* GetAttributes(AtkObject* atk_object) {
   if (!obj)
     return nullptr;
 
+  // Enables AX mode. Most AT does not call AtkGetAttributes, but Orca does,
+  // which is why it's a good signal to enable accessibility for Orca users
+  // without too many false positives.
+  if (!obj->IsNativeAdaptedWebContents()) {
+    AXPlatform::GetInstance().OnExtendedPropertiesUsedInWebContent();
+  }
   return obj->GetAtkAttributes();
 }
 
 AtkAttributeSet* AtkGetAttributes(AtkObject* atk_object) {
   RecordAccessibilityAtkApi(UmaAtkApi::kGetAttributes);
-  // Enables AX mode. Most AT does not call AtkGetAttributes, but Orca does,
-  // which is why it's a good signal to enable accessibility for Orca users
-  // without too many false positives.
-  AXPlatform::GetInstance().OnExtendedPropertiesUsedInWebContent();
   return GetAttributes(atk_object);
 }
 
@@ -5204,7 +5208,7 @@ bool AXPlatformNodeAuraLinux::ScrollSubstringToPoint(
 }
 
 void AXPlatformNodeAuraLinux::OnInlineTextBoxesUsed() const {
-  if (IsWebContent()) {
+  if (IsWebContent() && !IsNativeAdaptedWebContents()) {
     AXPlatform::GetInstance().OnInlineTextBoxesUsedInWebContent();
   }
 }

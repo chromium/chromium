@@ -1193,7 +1193,9 @@ IFACEMETHODIMP BrowserAccessibilityComWin::get_attributes(USHORT max_attribs,
   if (!attrib_names || !name_space_id || !attrib_values || !num_attribs)
     return E_INVALIDARG;
 
-  AXPlatform::GetInstance().OnHTMLAttributesUsed();
+  if (!IsNativeAdaptedWebContents()) {
+    AXPlatform::GetInstance().OnHTMLAttributesUsed();
+  }
 
 #define ADD_ATTRIBUTE(name, value)                       \
   if (index < max_attribs) {                             \

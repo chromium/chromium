@@ -950,6 +950,15 @@ bool BrowserAccessibility::IsWebContent() const {
   return delegate->AccessibilityIsWebContentSource();
 }
 
+bool BrowserAccessibility::IsNativeAdaptedWebContents() const {
+  // Query this manager's own delegate rather than GetDelegateFromRootManager()
+  // so the mode stays scoped to this node's WebContents and works before a
+  // subframe links to its parent tree.
+  AXPlatformTreeManagerDelegate* delegate = manager_->delegate();
+  return delegate && delegate->GetScopedAccessibilityMode().has_mode(
+                         ui::AXMode::kNativeAdaptedWebContents);
+}
+
 bool BrowserAccessibility::IsTopLevelWebContentRoot() const {
   return manager_->IsRootFrameManager() &&
          manager_->GetBrowserAccessibilityRoot() == this;
@@ -1137,11 +1146,7 @@ bool BrowserAccessibility::IsPlatformDocument() const {
     return true;
   }
 
-  AXPlatformTreeManagerDelegate* delegate =
-      manager()->GetDelegateFromRootManager();
-  return delegate &&
-         delegate->GetScopedAccessibilityMode().has_mode(
-             ui::AXMode::kNativeAdaptedWebContents) &&
+  return IsNativeAdaptedWebContents() &&
          manager()->GetBrowserAccessibilityRoot() == this;
 }
 

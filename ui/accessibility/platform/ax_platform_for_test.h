@@ -27,14 +27,28 @@ class AXPlatformForTest : public AXPlatform::Delegate {
 
   // AXPlatform::Delegate:
   AXMode GetAccessibilityMode() override;
+  void OnPropertiesUsedInBrowserUI() override;
+  void OnPropertiesUsedInWebContent() override;
   void OnInlineTextBoxesUsedInWebContent() override;
+  void OnExtendedPropertiesUsedInWebContent() override;
+  void OnHTMLAttributesUsed() override;
 #if BUILDFLAG(IS_WIN)
   AXPlatform::ProductStrings GetProductStrings() override;
 #endif
 
+  int properties_used_in_browser_ui_count() const {
+    return properties_used_in_browser_ui_count_;
+  }
+  int properties_used_in_web_content_count() const {
+    return properties_used_in_web_content_count_;
+  }
   int inline_text_boxes_used_in_web_content_count() const {
     return inline_text_boxes_used_in_web_content_count_;
   }
+  int extended_properties_used_in_web_content_count() const {
+    return extended_properties_used_in_web_content_count_;
+  }
+  int html_attributes_used_count() const { return html_attributes_used_count_; }
 
  private:
   friend class ScopedAXModeSetter;
@@ -42,7 +56,11 @@ class AXPlatformForTest : public AXPlatform::Delegate {
   AXPlatform ax_platform_{*this};
 
   AXMode mode_;
+  int properties_used_in_browser_ui_count_ = 0;
+  int properties_used_in_web_content_count_ = 0;
   int inline_text_boxes_used_in_web_content_count_ = 0;
+  int extended_properties_used_in_web_content_count_ = 0;
+  int html_attributes_used_count_ = 0;
 };
 
 // Provides a way for tests to temporarily override the accessibility mode flags

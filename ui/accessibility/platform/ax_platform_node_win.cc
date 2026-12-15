@@ -9192,7 +9192,7 @@ void AXPlatformNodeWin::OnPropertiesUsed(WinApiType api) const {
   } else {
     AXPlatform::GetInstance().SetUiaActive();
   }
-  if (IsWebContent()) {
+  if (IsWebContent() && !IsNativeAdaptedWebContents()) {
     AXPlatform::GetInstance().OnPropertiesUsedInWebContent();
   } else {
     AXPlatform::GetInstance().OnPropertiesUsedInBrowserUI();
@@ -9205,7 +9205,7 @@ void AXPlatformNodeWin::OnExtendedPropertiesUsed(WinApiType api) const {
   } else {
     AXPlatform::GetInstance().SetUiaActive();
   }
-  if (IsWebContent()) {
+  if (IsWebContent() && !IsNativeAdaptedWebContents()) {
     AXPlatform::GetInstance().OnExtendedPropertiesUsedInWebContent();
   }
 }
@@ -9216,7 +9216,7 @@ void AXPlatformNodeWin::OnInlineTextBoxesUsed(WinApiType api) const {
   } else {
     AXPlatform::GetInstance().SetUiaActive();
   }
-  if (IsWebContent()) {
+  if (IsWebContent() && !IsNativeAdaptedWebContents()) {
     AXPlatform::GetInstance().OnInlineTextBoxesUsedInWebContent();
   }
 }

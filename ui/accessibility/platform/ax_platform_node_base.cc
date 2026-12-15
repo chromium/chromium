@@ -521,6 +521,10 @@ bool AXPlatformNodeBase::IsWebContent() const {
   return GetDelegate()->IsWebContent();
 }
 
+bool AXPlatformNodeBase::IsNativeAdaptedWebContents() const {
+  return GetDelegate()->IsNativeAdaptedWebContents();
+}
+
 AXPlatformNodeDelegate* AXPlatformNodeBase::GetDelegate() const {
   return &CHECK_DEREF(delegate_.get());
 }

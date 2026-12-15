@@ -467,6 +467,12 @@ class COMPONENT_EXPORT(AX_PLATFORM) AXPlatformNodeDelegate {
   // Get whether this node is in the web content vs. the Views layer.
   virtual bool IsWebContent() const;
 
+  // Returns true when this node belongs to a WebContents adapted for native
+  // browser UI (`AXMode::kNativeAdaptedWebContents`), so platform API usage
+  // should not escalate process-wide accessibility modes beyond
+  // `AXMode::kNativeAPIs`.
+  virtual bool IsNativeAdaptedWebContents() const;
+
   // Get whether this node is the root of the top-level web content.
   virtual bool IsTopLevelWebContentRoot() const;
 
