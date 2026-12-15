@@ -167,7 +167,7 @@ Network.requestWillBeSentExtraInfo {
         Referer : https://127.0.0.1:8443/inspector-protocol/prefetch/resources/prefetch.https.html?url=%2Fresources%2Fredirect.php%3Furl%3Dhttps%253A%252F%252Flocalhost%253A8443%252Fresources%252Fblank.html
         Sec-Fetch-Dest : document
         Sec-Fetch-Mode : navigate
-        Sec-Fetch-Site : none
+        Sec-Fetch-Site : same-origin
         Sec-Purpose : prefetch
         Sec-Speculation-Tags : null
         Upgrade-Insecure-Requests : 1
@@ -277,7 +277,7 @@ Network.requestWillBeSentExtraInfo {
         Referer : https://127.0.0.1:8443/
         Sec-Fetch-Dest : document
         Sec-Fetch-Mode : navigate
-        Sec-Fetch-Site : none
+        Sec-Fetch-Site : cross-site
         Sec-Purpose : prefetch
         Upgrade-Insecure-Requests : 1
         User-Agent : <string>

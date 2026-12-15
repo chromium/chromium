@@ -184,6 +184,11 @@ CONTENT_EXPORT BASE_DECLARE_FEATURE(kPrefetchRevampAcceptHeader);
 CONTENT_EXPORT BASE_DECLARE_FEATURE(
     kPrefetchStopDecoyOnNonUserStateIneligibleRedirect);
 
+// Kill switch for setting `request_initiator` and `is_outermost_main_frame` on
+// prefetch requests, as navigations do.
+// TODO(crbug.com/497335365): Remove it after confirming stability.
+CONTENT_EXPORT BASE_DECLARE_FEATURE(kPrefetchSetRequestInitiator);
+
 }  // namespace features
 
 #endif  // CONTENT_BROWSER_PRELOADING_PREFETCH_PREFETCH_FEATURES_H_

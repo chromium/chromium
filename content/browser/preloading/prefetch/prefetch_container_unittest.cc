@@ -172,15 +172,15 @@ class PrefetchContainerTestBase : public PrefetchingMetricsTestBase,
   std::unique_ptr<const PrefetchRequest> CreateBrowserContextPrefetchRequest(
       const GURL& prefetch_url,
       const net::HttpRequestHeaders& additional_headers = {},
-      bool should_append_variations_header = true) {
+      bool should_append_variations_header = true,
+      const std::optional<url::Origin>& referring_origin = std::nullopt) {
     return PrefetchRequest::CreateBrowserInitiatedWithoutWebContents(
         browser_context(), prefetch_url,
         PrefetchType(PreloadingTriggerType::kEmbedder,
                      /*use_prefetch_proxy=*/false),
         test::kPreloadingEmbedderHistogramSuffixForTesting,
         blink::mojom::Referrer(),
-        /*javascript_enabled=*/true,
-        /*referring_origin=*/std::nullopt,
+        /*javascript_enabled=*/true, referring_origin,
         /*no_vary_search_hint=*/std::nullopt,
         /*priority=*/PrefetchPriority::kHighest,
         PreloadPipelineInfo::Create(
@@ -2097,6 +2097,43 @@ TEST_P(PrefetchContainerTest, PrivacyHeaders) {
         "Network.GlobalPrivacyControlSource.Subsampled",
         blink::GPCSignalSourceType::kPrefetch, 3);
   }
+}
+
+TEST_P(PrefetchContainerTest, SpeculationRulesPrefetchSetsRequestInitiator) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://test.com/referrer"));
+  auto request = MakeInitialResourceRequestForPrefetch(
+      *CreateSpeculationRulesPrefetchRequest(GURL("https://test.com"), {}),
+      /*is_decoy=*/false);
+  EXPECT_EQ(request->request_initiator,
+            url::Origin::Create(GURL("https://test.com")));
+  EXPECT_TRUE(request->is_outermost_main_frame);
+}
+
+TEST_P(PrefetchContainerTest, EmbedderPrefetchSetsRequestInitiator) {
+  auto request = MakeInitialResourceRequestForPrefetch(
+      *CreateBrowserContextPrefetchRequest(
+          GURL("https://test.com"),
+          /*additional_headers=*/{},
+          /*should_append_variations_header=*/true,
+          /*referring_origin=*/
+          url::Origin::Create(GURL("https://embedder.com"))),
+      /*is_decoy=*/false);
+  EXPECT_EQ(request->request_initiator,
+            url::Origin::Create(GURL("https://embedder.com")));
+  EXPECT_TRUE(request->is_outermost_main_frame);
+}
+
+TEST_P(PrefetchContainerTest, EmbedderPrefetchWithoutOriginRequestInitiator) {
+  auto request = MakeInitialResourceRequestForPrefetch(
+      *CreateBrowserContextPrefetchRequest(
+          GURL("https://test.com"),
+          /*additional_headers=*/{},
+          /*should_append_variations_header=*/true,
+          /*referring_origin=*/std::nullopt),
+      /*is_decoy=*/false);
+  EXPECT_EQ(request->request_initiator, std::nullopt);
+  EXPECT_TRUE(request->is_outermost_main_frame);
 }
 
 TEST_P(PrefetchContainerTest, RedirectUpdatesNavigationRedirectChain) {

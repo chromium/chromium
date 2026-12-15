@@ -155,6 +155,10 @@ class NavPrefetchBrowserTest : public ContentBrowserTest,
         ua_it != request.headers.end()) {
       request_user_agent_by_path_[path] = ua_it->second;
     }
+    if (auto fs_it = request.headers.find("Sec-Fetch-Site");
+        fs_it != request.headers.end()) {
+      request_sec_fetch_site_by_path_[path] = fs_it->second;
+    }
     if (request_quit_closures_.contains(path)) {
       std::move(request_quit_closures_[path]).Run();
       request_quit_closures_.erase(path);
@@ -185,6 +189,14 @@ class NavPrefetchBrowserTest : public ContentBrowserTest,
     EXPECT_TRUE(BrowserThread::CurrentlyOn(BrowserThread::UI));
     base::AutoLock auto_lock(lock_);
     return request_user_agent_by_path_[url.PathForRequest()];
+  }
+
+  std::string GetLastReceivedSecFetchSite(const GURL& url) {
+    EXPECT_TRUE(BrowserThread::CurrentlyOn(BrowserThread::UI));
+    base::AutoLock auto_lock(lock_);
+    auto it = request_sec_fetch_site_by_path_.find(url.PathForRequest());
+    return it != request_sec_fetch_site_by_path_.end() ? it->second
+                                                       : std::string();
   }
 
   // BackForwardCacheMetricsTestMatcher implementation.
@@ -241,6 +253,8 @@ class NavPrefetchBrowserTest : public ContentBrowserTest,
 
   std::map<std::string, int> request_count_by_path_ GUARDED_BY(lock_);
   std::map<std::string, std::string> request_user_agent_by_path_
+      GUARDED_BY(lock_);
+  std::map<std::string, std::string> request_sec_fetch_site_by_path_
       GUARDED_BY(lock_);
   std::map<std::string, base::OnceClosure> request_quit_closures_
       GUARDED_BY(lock_);
@@ -822,6 +836,60 @@ IN_PROC_BROWSER_TEST_F(NavPrefetchBrowserTest,
     EXPECT_EQ(GetRequestCount(destination_url_2), 1);
     ASSERT_EQ(GetLastReceivedUserAgent(destination_url_2), default_ua);
   }
+}
+
+IN_PROC_BROWSER_TEST_F(NavPrefetchBrowserTest, SecFetchSiteReflectsInitiator) {
+  GURL initiator_url = GetUrl("a.test", "/empty.html");
+  GURL same_origin_url = GetUrl("a.test", "/title1.html");
+  GURL same_site_url = GetUrl("sub.a.test", "/simple_page.html");
+  GURL cross_site_url = GetUrl("b.test", "/title2.html");
+  GURL redirect_target_url = GetUrl("a.test", "/title3.html");
+  GURL cross_site_redirect_url =
+      GetUrl("b.test", "/server-redirect?" + redirect_target_url.spec());
+  GURL multi_hop_target_url = GetUrl("a.test", "/hello.html");
+  GURL cross_site_hop_url =
+      GetUrl("b.test", "/server-redirect?" + multi_hop_target_url.spec());
+  GURL same_origin_to_cross_site_redirect_url =
+      GetUrl("a.test", "/server-redirect?" + cross_site_hop_url.spec());
+
+  ASSERT_TRUE(NavigateToURL(shell(), initiator_url));
+
+  test::TestPrefetchWatcher test_prefetch_watcher;
+  StartPrefetch(same_origin_url);
+  test_prefetch_watcher.WaitUntilPrefetchResponseCompleted(
+      GetPrimaryMainFrameHost().GetDocumentToken(), same_origin_url);
+  ASSERT_EQ(GetRequestCount(same_origin_url), 1);
+  EXPECT_EQ(GetLastReceivedSecFetchSite(same_origin_url), "same-origin");
+
+  StartPrefetch(same_site_url);
+  test_prefetch_watcher.WaitUntilPrefetchResponseCompleted(
+      GetPrimaryMainFrameHost().GetDocumentToken(), same_site_url);
+  ASSERT_EQ(GetRequestCount(same_site_url), 1);
+  EXPECT_EQ(GetLastReceivedSecFetchSite(same_site_url), "same-site");
+
+  StartPrefetch(cross_site_url);
+  test_prefetch_watcher.WaitUntilPrefetchResponseCompleted(
+      GetPrimaryMainFrameHost().GetDocumentToken(), cross_site_url);
+  ASSERT_EQ(GetRequestCount(cross_site_url), 1);
+  EXPECT_EQ(GetLastReceivedSecFetchSite(cross_site_url), "cross-site");
+
+  StartPrefetch(cross_site_redirect_url);
+  test_prefetch_watcher.WaitUntilPrefetchResponseCompleted(
+      GetPrimaryMainFrameHost().GetDocumentToken(), cross_site_redirect_url);
+  ASSERT_EQ(GetRequestCount(redirect_target_url), 1);
+  EXPECT_EQ(GetLastReceivedSecFetchSite(redirect_target_url), "cross-site");
+
+  StartPrefetch(same_origin_to_cross_site_redirect_url);
+  test_prefetch_watcher.WaitUntilPrefetchResponseCompleted(
+      GetPrimaryMainFrameHost().GetDocumentToken(),
+      same_origin_to_cross_site_redirect_url);
+  ASSERT_EQ(GetRequestCount(same_origin_to_cross_site_redirect_url), 1);
+  EXPECT_EQ(GetLastReceivedSecFetchSite(same_origin_to_cross_site_redirect_url),
+            "same-origin");
+  ASSERT_EQ(GetRequestCount(cross_site_hop_url), 1);
+  EXPECT_EQ(GetLastReceivedSecFetchSite(cross_site_hop_url), "cross-site");
+  ASSERT_EQ(GetRequestCount(multi_hop_target_url), 1);
+  EXPECT_EQ(GetLastReceivedSecFetchSite(multi_hop_target_url), "cross-site");
 }
 
 class PrePrefetchBrowserTest : public NavPrefetchBrowserTest {

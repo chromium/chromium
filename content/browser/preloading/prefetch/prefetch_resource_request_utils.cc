@@ -803,6 +803,10 @@ MakeInitialResourceRequestWithoutHeadersForPrefetch(
       network::mojom::RequestDestination::kDocument,
       prefetch_request.initial_referrer(), isolation_info,
       std::move(devtools_observer_remote), priority, is_main_frame);
+  if (base::FeatureList::IsEnabled(features::kPrefetchSetRequestInitiator)) {
+    resource_request->request_initiator = prefetch_request.referring_origin();
+    resource_request->is_outermost_main_frame = is_main_frame;
+  }
 
   // Note: Even without LOAD_DISABLE_CACHE, a cross-site prefetch uses a
   // separate network context, which means responses cached before the prefetch
