@@ -662,6 +662,18 @@ export namespace Permissions {
   // keep-sorted end
 }
 
+// TODO(https://crbug.com/40265040): Switch to the generated schema once
+// https://github.com/whatwg/bluetooth/pull/672 merges.
+// Kept outside `generated/` so `tools/update_bidi_types.py` does not drop it.
+const SimulateGattMtuChangeParametersSchema = z.object({
+  // Target browsing context ID.
+  context: z.string(),
+  // Simulated peripheral address.
+  address: z.string(),
+  // Proposed CDDL defines `mtu` as `uint`.
+  mtu: z.number().int().nonnegative(),
+});
+
 export namespace Bluetooth {
   // keep-sorted start block=yes
 
@@ -753,9 +765,10 @@ export namespace Bluetooth {
   export function parseSimulateGattMtuChangeParams(
     params: unknown,
   ): Protocol.Bluetooth.SimulateGattMtuChangeParameters {
+    // Use the local schema until upstream CDDL includes this command.
     return parseObject(
       params,
-      WebDriverBidiBluetooth.Bluetooth.SimulateGattMtuChangeParametersSchema,
+      SimulateGattMtuChangeParametersSchema,
     ) as Protocol.Bluetooth.SimulateGattMtuChangeParameters;
   }
   export function parseSimulatePreconnectedPeripheralParams(

@@ -112,6 +112,7 @@ ts_library("protocol") {
   runs_in = "node"
   sources = [
     "protocol/ErrorResponse.ts",
+    "protocol/bluetooth.ts",
     "protocol/cdp.ts",
     "protocol/chromium-bidi.ts",
     "protocol/generated/goog.ts",

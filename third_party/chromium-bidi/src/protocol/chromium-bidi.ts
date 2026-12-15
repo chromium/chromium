@@ -22,7 +22,8 @@ import type {
   GoogSession as WebDriverBidiGoogSession,
 } from './generated/goog.js';
 import type * as WebDriverBidiAutofill from './generated/webdriver-bidi-autofill.js';
-import type * as WebDriverBidiBluetooth from './generated/webdriver-bidi-bluetooth.js';
+// Import via `bluetooth.ts` so `Command` includes pending unmerged commands.
+import type * as WebDriverBidiBluetooth from './bluetooth.js';
 import type * as WebDriverBidiSpeculation from './generated/webdriver-bidi-nav-speculation.ts';
 import type * as WebDriverBidiPermissions from './generated/webdriver-bidi-permissions.js';
 import type * as WebDriverBidiUAClientHints from './generated/webdriver-bidi-ua-client-hints.js';

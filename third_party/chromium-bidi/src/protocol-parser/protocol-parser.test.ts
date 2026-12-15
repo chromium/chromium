@@ -21,6 +21,7 @@ import {z} from 'zod';
 import {InvalidArgumentException} from '../protocol/protocol.js';
 
 import {
+  Bluetooth,
   GoogBrowsingContext,
   GoogCdp,
   GoogSession,
@@ -340,6 +341,45 @@ describe('GoogSession', () => {
         () => GoogSession.parseRevokeAccessRequest({grants: [123]}),
         InvalidArgumentException,
       );
+    });
+  });
+});
+
+describe('Bluetooth', () => {
+  describe('parseSimulateGattMtuChangeParams', () => {
+    it('should parse valid MTU change parameters', () => {
+      const params = {
+        context: 'context-1',
+        address: '00:11:22:33:44:55',
+        mtu: 100,
+      };
+
+      const result: unknown =
+        Bluetooth.parseSimulateGattMtuChangeParams(params);
+      // Valid payload should round-trip with empty `goog:params`.
+      assert.deepEqual(result, {
+        ...params,
+        'goog:params': {},
+      });
+    });
+
+    it('should throw for missing or invalid fields', () => {
+      // CDDL requires string `context`/`address` and non-negative integer `mtu`.
+      for (const params of [
+        {address: '00:11:22:33:44:55', mtu: 100},
+        {context: 'context-1', mtu: 100},
+        {context: 'context-1', address: '00:11:22:33:44:55'},
+        {context: 1, address: '00:11:22:33:44:55', mtu: 100},
+        {context: 'context-1', address: 1, mtu: 100},
+        {context: 'context-1', address: '00:11:22:33:44:55', mtu: -1},
+        {context: 'context-1', address: '00:11:22:33:44:55', mtu: 23.5},
+        {context: 'context-1', address: '00:11:22:33:44:55', mtu: '100'},
+      ]) {
+        assert.throws(
+          () => Bluetooth.parseSimulateGattMtuChangeParams(params),
+          InvalidArgumentException,
+        );
+      }
     });
   });
 });

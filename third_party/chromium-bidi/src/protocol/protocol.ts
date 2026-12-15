@@ -19,7 +19,8 @@ export * as ChromiumBidi from './chromium-bidi.js';
 export * from './generated/webdriver-bidi.js';
 export * from './ErrorResponse.js';
 export * from './generated/webdriver-bidi-permissions.js';
-export * from './generated/webdriver-bidi-bluetooth.js';
+// Re-export via `bluetooth.ts` to include pending unmerged spec types.
+export * from './bluetooth.js';
 export * from './generated/webdriver-bidi-nav-speculation.js';
 export * from './generated/webdriver-bidi-digital-credentials.js';
 export * from './generated/webdriver-bidi-autofill.js';
