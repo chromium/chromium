@@ -2360,7 +2360,6 @@ source_set("browser") {
     "//chrome/browser/btm:impl",
     "//chrome/browser/client_hints",
     "//chrome/browser/collaboration:impl",
-    "//chrome/browser/collaboration/comments:impl",
     "//chrome/browser/collaboration/messaging:impl",
     "//chrome/browser/commerce",
     "//chrome/browser/commerce:impl",

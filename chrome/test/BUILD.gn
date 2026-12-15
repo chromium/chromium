@@ -2556,7 +2556,6 @@ test("unit_tests") {
     "//chrome/browser/btm:unit_tests",
     "//chrome/browser/chooser_controller:unit_tests",
     "//chrome/browser/collaboration:unit_tests",
-    "//chrome/browser/collaboration/comments:unit_tests",
     "//chrome/browser/collaboration/messaging:unit_tests",
     "//chrome/browser/complex_tasks:unit_tests",
     "//chrome/browser/component_updater:unit_tests",
