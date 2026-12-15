@@ -18,6 +18,7 @@
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
 #include "components/payments/content/mock_content_payment_request_delegate.h"
 #include "components/payments/content/payment_request_display_manager.h"
@@ -482,6 +483,10 @@ class MockPaymentRequestClient
               (override));
   MOCK_METHOD(void, OnComplete, (), (override));
   MOCK_METHOD(void, OnAbort, (bool aborted_successfully), (override));
+  MOCK_METHOD(void,
+              OnCanMakePayment,
+              (mojom::CanMakePaymentQueryResult result),
+              (override));
 };
 
 // Tests that OnPaymentResponseAvailable handles synchronous teardown of the
@@ -1071,7 +1076,37 @@ class PaymentRequestFlowRulesTest : public PaymentRequestTestBase {
     return request;
   }
 
+  // Turns the kCanMakePaymentEnabled pref off, then creates a request for
+  // `method_data` and inits it. Service worker payment apps are turned off
+  // first, so that the SPC app factory is the only factory. The mock delegate
+  // has no authenticator, so that factory finishes synchronously without
+  // creating an app, and the list of payment apps is final, and empty, once
+  // Init() is done. Returns the delegate.
+  MockContentPaymentRequestDelegate& InitWithPrefDisabled(
+      std::vector<mojom::PaymentMethodDataPtr> method_data) {
+    app_factory_features_.InitAndDisableFeature(
+        ::features::kServiceWorkerPaymentApps);
+    pref_service_.SetBoolean(kCanMakePaymentEnabled, false);
+    std::unique_ptr<MockContentPaymentRequestDelegate> delegate =
+        CreateMockDelegate();
+    MockContentPaymentRequestDelegate& delegate_ref = *delegate;
+    CreateRequest(std::move(delegate));
+    Init(std::move(method_data));
+    payment_request_.FlushForTesting();
+    return delegate_ref;
+  }
+
+  // Calls canMakePayment() and returns the answer.
+  mojom::CanMakePaymentQueryResult CanMakePayment() {
+    base::test::TestFuture<mojom::CanMakePaymentQueryResult> future;
+    ON_CALL(client_, OnCanMakePayment)
+        .WillByDefault(base::test::InvokeFuture(future));
+    payment_request_->CanMakePayment();
+    return future.Take();
+  }
+
   base::test::ScopedFeatureList scoped_features_;
+  base::test::ScopedFeatureList app_factory_features_;
   mojo::Remote<mojom::PaymentRequest> payment_request_;
   testing::NiceMock<MockPaymentRequestClient> client_;
   mojo::Receiver<mojom::PaymentRequestClient> client_receiver_{&client_};
@@ -1108,6 +1143,38 @@ TEST_F(PaymentRequestFlowRulesTest,
   EXPECT_EQ(errors::kSecurePaymentConfirmationUpdateWithNotAllowed,
             bad_message_observer.WaitForBadMessage());
   EXPECT_FALSE(request);
+}
+
+// With the kCanMakePaymentEnabled pref off, PR doesn't check its payment apps
+// and canMakePayment() always answers true, so the site can't learn whether the
+// user can pay. It records that the pref blocked the call.
+TEST_F(PaymentRequestFlowRulesTest,
+       PaymentRequestCanMakePaymentIsTrueWithPrefDisabled) {
+  base::HistogramTester histogram_tester;
+  InitWithPrefDisabled(PaymentRequestMethodData());
+
+  EXPECT_EQ(mojom::CanMakePaymentQueryResult::CAN_MAKE_PAYMENT,
+            CanMakePayment());
+  histogram_tester.ExpectUniqueSample(
+      "PaymentRequest.CanMakePayment.CallAllowedByPref", false, 1);
+}
+
+// SPC's canMakePayment() is only feature detection and doesn't talk to payment
+// apps, so it ignores the kCanMakePaymentEnabled pref.
+TEST_F(PaymentRequestFlowRulesTest,
+       SecurePaymentConfirmationCanMakePaymentIgnoresPref) {
+  base::HistogramTester histogram_tester;
+  MockContentPaymentRequestDelegate& delegate =
+      InitWithPrefDisabled(SecurePaymentConfirmationMethodData());
+  EXPECT_CALL(delegate, GetPrefService()).Times(0);
+
+  // The answer comes from the payment apps. There is no SPC app, because the
+  // mock delegate has no authenticator, so the answer is "false". With the pref
+  // applied, it would have been "true".
+  EXPECT_EQ(mojom::CanMakePaymentQueryResult::CANNOT_MAKE_PAYMENT,
+            CanMakePayment());
+  histogram_tester.ExpectTotalCount(
+      "PaymentRequest.CanMakePayment.CallAllowedByPref", 0);
 }
 
 class PaymentRequestDiscardTest : public PaymentRequestTestBase {
