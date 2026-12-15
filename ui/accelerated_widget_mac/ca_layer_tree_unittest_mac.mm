@@ -3,11 +3,13 @@
 // found in the LICENSE file.
 
 #import <AVFoundation/AVFoundation.h>
+#import <QuartzCore/QuartzCore.h>
 
 #include <array>
 #include <memory>
 #include <optional>
 
+#include "base/apple/foundation_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/metal_util/hdr_copier_layer.h"
 #include "components/viz/common/resources/shared_image_format.h"
@@ -23,10 +25,6 @@
 #include "ui/gfx/mac/io_surface.h"
 #include "ui/gl/ca_renderer_layer_params.h"
 
-@interface CALayer (Private)
-@property BOOL wantsExtendedDynamicRangeContent;
-@end
-
 API_AVAILABLE(macos(26.0), ios(26.0))
 @interface CALayer (ContentsHeadroom)
 @property float contentsHeadroom;
@@ -35,6 +33,13 @@ API_AVAILABLE(macos(26.0), ios(26.0))
 namespace gpu {
 
 namespace {
+
+// Returns true if `layer` is an HDRCopierLayer (a CAMetalLayer subclass) with
+// extended dynamic range content enabled.
+bool IsHDRCopierLayer(CALayer* layer) {
+  CAMetalLayer* metal_layer = base::apple::ObjCCast<CAMetalLayer>(layer);
+  return metal_layer && metal_layer.wantsExtendedDynamicRangeContent;
+}
 
 struct CALayerProperties {
   CALayerProperties() = default;
@@ -1160,12 +1165,48 @@ TEST_F(CALayerTreeTest, HDRTrigger) {
   ca_layer_trees[0]->CommitScheduledCALayers(
       superlayer_, nullptr, properties.rect.size(), properties.scale_factor);
 
-  // Validate that the root layer has is triggering HDR.
+  // Validate that the content layer is triggering HDR.
   CALayer* content_layer = GetOnlyContentLayer();
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wunguarded-availability-new"
-  EXPECT_TRUE([content_layer wantsExtendedDynamicRangeContent]);
-#pragma clang diagnostic pop
+  if (@available(macOS 26, *)) {
+    if (![content_layer isKindOfClass:[CAMetalLayer class]]) {
+      // With UseCALayerContentsHeadroom enabled on macOS 26+, HDR is configured
+      // directly on a plain CALayer via preferredDynamicRange and
+      // contentsHeadroom, reusing the same layer across SDR/HDR transitions.
+      EXPECT_NSEQ(content_layer.preferredDynamicRange, CADynamicRangeHigh);
+      EXPECT_GT(content_layer.contentsHeadroom, 1.f);
+
+      // Commit the SDR layer.
+      properties.io_surface = sdr_image;
+      properties.color_space = gfx::ColorSpace::CreateSRGB();
+      result = ScheduleCALayer(ca_layer_trees[1].get(), &properties);
+      EXPECT_TRUE(result);
+      ca_layer_trees[1]->CommitScheduledCALayers(
+          superlayer_, std::move(ca_layer_trees[0]), properties.rect.size(),
+          properties.scale_factor);
+
+      // Validate that HDR is off and the content layer was reused.
+      EXPECT_EQ(content_layer, GetOnlyContentLayer());
+      EXPECT_NSEQ(content_layer.preferredDynamicRange, CADynamicRangeStandard);
+      EXPECT_EQ(content_layer.contentsHeadroom, 1.f);
+
+      // Commit the HDR layer again.
+      properties.io_surface = hdr_image;
+      properties.color_space = gfx::ColorSpace::CreateExtendedSRGB();
+      result = ScheduleCALayer(ca_layer_trees[2].get(), &properties);
+      EXPECT_TRUE(result);
+      ca_layer_trees[2]->CommitScheduledCALayers(
+          superlayer_, std::move(ca_layer_trees[1]), properties.rect.size(),
+          properties.scale_factor);
+
+      // Validate that HDR is back on and the content layer was reused.
+      EXPECT_EQ(content_layer, GetOnlyContentLayer());
+      EXPECT_NSEQ(content_layer.preferredDynamicRange, CADynamicRangeHigh);
+      EXPECT_GT(content_layer.contentsHeadroom, 1.f);
+      return;
+    }
+  }
+
+  EXPECT_TRUE(IsHDRCopierLayer(content_layer));
 
   // Commit the SDR layer.
   properties.io_surface = sdr_image;
@@ -1180,10 +1221,7 @@ TEST_F(CALayerTreeTest, HDRTrigger) {
   // un-parented.
   EXPECT_EQ([content_layer superlayer], nil);
   content_layer = GetOnlyContentLayer();
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wunguarded-availability-new"
-  EXPECT_FALSE([content_layer wantsExtendedDynamicRangeContent]);
-#pragma clang diagnostic pop
+  EXPECT_FALSE(IsHDRCopierLayer(content_layer));
 
   // Commit the tricky SDR layer.
   properties.io_surface = tricky_sdr_image;
@@ -1196,10 +1234,7 @@ TEST_F(CALayerTreeTest, HDRTrigger) {
 
   // Validate that HDR is still off, and that the content layer hasn't changed.
   EXPECT_EQ(content_layer, GetOnlyContentLayer());
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wunguarded-availability-new"
-  EXPECT_FALSE([content_layer wantsExtendedDynamicRangeContent]);
-#pragma clang diagnostic pop
+  EXPECT_FALSE(IsHDRCopierLayer(content_layer));
 
   // Commit the HDR layer.
   properties.io_surface = hdr_image;
@@ -1214,10 +1249,7 @@ TEST_F(CALayerTreeTest, HDRTrigger) {
   // been un-parented.
   EXPECT_EQ([content_layer superlayer], nil);
   content_layer = GetOnlyContentLayer();
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wunguarded-availability-new"
-  EXPECT_TRUE([content_layer wantsExtendedDynamicRangeContent]);
-#pragma clang diagnostic pop
+  EXPECT_TRUE(IsHDRCopierLayer(content_layer));
 }
 
 // An SDR layer sharing a window with an EDR layer must keep SDR headroom so
