@@ -442,14 +442,10 @@ void ExternalSVGResourceDocumentContent::Load(
   params.SetFromOriginDirtyStyleSheet(!is_from_origin_clean_style_sheet_);
 
   ResourceRequest& resource_request = params.MutableResourceRequest();
-  if (modifiers_.referrer_policy) {
-    resource_request.SetReferrerPolicy(*modifiers_.referrer_policy);
-  } else {
-    resource_request.SetReferrerPolicy(
-        ReferrerUtils::MojoReferrerPolicyResolveDefault(
-            referrer_.referrer_policy));
-  }
-  resource_request.SetReferrerString(referrer_.referrer);
+  SetCSSSubresourceReferrer(resource_request, referrer_.referrer,
+                            ReferrerUtils::MojoReferrerPolicyResolveDefault(
+                                referrer_.referrer_policy),
+                            modifiers_);
 
   CrossOriginAttributeValue effective_cross_origin =
       modifiers_.cross_origin != kCrossOriginAttributeNotSet

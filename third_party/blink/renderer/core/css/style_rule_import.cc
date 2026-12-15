@@ -22,7 +22,9 @@
 
 #include "third_party/blink/renderer/core/css/style_rule_import.h"
 
+#include "services/network/public/mojom/referrer_policy.mojom-blink.h"
 #include "third_party/blink/renderer/core/core_probes_inl.h"
+#include "third_party/blink/renderer/core/css/css_url_data.h"
 #include "third_party/blink/renderer/core/css/style_scope.h"
 #include "third_party/blink/renderer/core/css/style_sheet_contents.h"
 #include "third_party/blink/renderer/core/dom/document.h"
@@ -32,10 +34,12 @@
 #include "third_party/blink/renderer/core/loader/resource/css_style_sheet_resource.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/loader/fetch/fetch_client_settings_object.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_initiator_type_names.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_parameters.h"
 #include "third_party/blink/renderer/platform/loader/fetch/integrity_metadata.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher_properties.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_loader_options.h"
 #include "third_party/blink/renderer/platform/loader/subresource_integrity.h"
 
@@ -195,12 +199,21 @@ void StyleRuleImport::RequestStyleSheet() {
     resource_request.SetSkipServiceWorker(true);
   }
 
-  if (modifiers_.referrer_policy) {
-    resource_request.SetReferrerPolicy(*modifiers_.referrer_policy);
-  } else {
-    resource_request.SetReferrerPolicy(referrer.referrer_policy);
+  // TODO(https://crbug.com/596777456): Resolve `kDefault` with
+  // `ReferrerUtils::MojoReferrerPolicyResolveDefault()` like other CSS
+  // subresource loaders. For now, this replaces `kDefault` with the fetch
+  // client's referrer policy, as `blink::SetReferrer()` does, so that
+  // `SetCSSSubresourceReferrer()` gets the referrer policy that applies without
+  // request URL modifiers.
+  network::mojom::blink::ReferrerPolicy referrer_policy =
+      referrer.referrer_policy;
+  if (referrer_policy == network::mojom::blink::ReferrerPolicy::kDefault) {
+    referrer_policy = fetcher->GetProperties()
+                          .GetFetchClientSettingsObject()
+                          .GetReferrerPolicy();
   }
-  resource_request.SetReferrerString(referrer.referrer);
+  SetCSSSubresourceReferrer(resource_request, referrer.referrer,
+                            referrer_policy, modifiers_);
 
   if (parser_context->IsAdRelated()) {
     resource_request.SetIsAdResource();

@@ -79,19 +79,10 @@ FetchParameters CSSImageValue::PrepareFetch(
   ResourceRequest resource_request(
       url_data.ResolveUrl(*document.GetExecutionContext()));
 
-  if (modifiers.referrer_policy) {
-    resource_request.SetReferrerPolicy(*modifiers.referrer_policy);
-  } else {
-    resource_request.SetReferrerPolicy(
-        ReferrerUtils::MojoReferrerPolicyResolveDefault(
-            referrer.referrer_policy));
-  }
-  // The referrer URL in the Referrer object is the referrer before any
-  // stripping due to the referrer policy. For external stylesheets this is the
-  // stylesheet URL, for inline styles it is the document URL. It is correct to
-  // set it regardless of whether the policy was overridden by a URL modifier;
-  // the policy determines how this URL is transformed, not which URL is used.
-  resource_request.SetReferrerString(referrer.referrer);
+  SetCSSSubresourceReferrer(
+      resource_request, referrer.referrer,
+      ReferrerUtils::MojoReferrerPolicyResolveDefault(referrer.referrer_policy),
+      modifiers);
 
   if (url_data.IsAdRelated()) {
     resource_request.SetIsAdResource();

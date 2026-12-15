@@ -175,14 +175,10 @@ FontResource& CSSFontFaceSrcValue::Fetch(ExecutionContext* context,
     const Referrer& referrer = url_data.GetReferrer();
     ResourceRequest resource_request(url_data.ResolveUrl(*context));
 
-    if (modifiers.referrer_policy) {
-      resource_request.SetReferrerPolicy(*modifiers.referrer_policy);
-    } else {
-      resource_request.SetReferrerPolicy(
-          ReferrerUtils::MojoReferrerPolicyResolveDefault(
-              referrer.referrer_policy));
-    }
-    resource_request.SetReferrerString(referrer.referrer);
+    SetCSSSubresourceReferrer(resource_request, referrer.referrer,
+                              ReferrerUtils::MojoReferrerPolicyResolveDefault(
+                                  referrer.referrer_policy),
+                              modifiers);
 
     if (url_data.IsAdRelated()) {
       resource_request.SetIsAdResource();

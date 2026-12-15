@@ -25,6 +25,7 @@
 #include "third_party/blink/renderer/core/css_value_keywords.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource_request.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/blink/renderer/platform/wtf/text/text_encoding.h"
@@ -78,6 +79,25 @@ void CSSUrlRequestModifiers::AppendCssText(StringBuilder& result) const {
     result.Append(GetCSSValueNameAs<StringView>(value_id));
     result.Append(')');
   }
+}
+
+void SetCSSSubresourceReferrer(
+    ResourceRequest& resource_request,
+    const String& referrer,
+    network::mojom::blink::ReferrerPolicy referrer_policy,
+    const CSSUrlRequestModifiers& modifiers) {
+  // `referrer` is the referrer before any stripping due to the referrer policy.
+  // It is correct to set it regardless of the `<referrer-policy-modifier>`; the
+  // referrer policy determines how this URL is transformed, not which URL is
+  // used.
+  resource_request.SetReferrerString(referrer);
+  if (!modifiers.referrer_policy) {
+    resource_request.SetReferrerPolicy(referrer_policy);
+    return;
+  }
+  // The modifier sets the request's referrer policy, per
+  // https://drafts.csswg.org/css-values-5/#typedef-request-url-modifier-referrer-policy-modifier.
+  resource_request.SetReferrerPolicy(*modifiers.referrer_policy);
 }
 
 CSSUrlData::CSSUrlData(const AtomicString& unresolved_url,
