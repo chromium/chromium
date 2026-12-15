@@ -25,6 +25,15 @@ class ReferrerUtils {
   // resolved to a valid value.
   static BLINK_COMMON_EXPORT network::mojom::ReferrerPolicy
       MojoReferrerPolicyResolveDefault(network::mojom::ReferrerPolicy);
+
+  // Returns the most permissive referrer policy that never reveals more of the
+  // referrer URL than either `a` or `b` for any request, after resolving
+  // `kDefault` to the default referrer policy. See the implementation comment
+  // in `referrer_utils.cc` for details.
+  // https://github.com/w3c/webappsec-referrer-policy/pull/180
+  static BLINK_COMMON_EXPORT network::mojom::ReferrerPolicy
+  RestrictReferrerPolicy(network::mojom::ReferrerPolicy a,
+                         network::mojom::ReferrerPolicy b);
 };
 
 }  // namespace blink
