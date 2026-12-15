@@ -37,7 +37,6 @@ import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.Restriction;
@@ -137,7 +136,6 @@ public class AppHeaderCoordinatorBrowserTest {
 
     @Test
     @MediumTest
-    @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // crbug.com/511287385
     public void testTabStripHeightChangeInDesktopWindow() {
         ChromeTabbedActivity activity = mActivityTestRule.getActivity();
         triggerDesktopWindowingModeChange(activity, true);
@@ -163,7 +161,6 @@ public class AppHeaderCoordinatorBrowserTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "crbug.com/540949052")
     public void testToggleTabStripVisibilityInDesktopWindow() {
         ChromeTabbedActivity activity = mActivityTestRule.getActivity();
         triggerDesktopWindowingModeChange(activity, true);
@@ -174,7 +171,9 @@ public class AppHeaderCoordinatorBrowserTest {
                 "Tab strip transition coordinator is null.", tabStripTransitionCoordinator);
 
         var stripLayoutHelperManager = activity.getLayoutManager().getStripLayoutHelperManager();
-        int fadeTransitionThresholdDp = stripLayoutHelperManager.getFadeTransitionThresholdDp();
+        int fadeTransitionThresholdDp =
+                ThreadUtils.runOnUiThreadBlocking(
+                        stripLayoutHelperManager::getFadeTransitionThresholdDp);
 
         // A small strip width should hide the strip by adding the strip fade transition scrim.
         int smallStripWidth = ViewUtils.dpToPx(activity, fadeTransitionThresholdDp - 1);
