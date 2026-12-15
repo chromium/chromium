@@ -161,15 +161,12 @@ NSString* gSearchTerm;
 
 - (void)userDismissedFindNavigatorForManager:(web::FindInPageManager*)manager {
   // User dismissed the Find panel so mark the Find UI as inactive.
-  if (IsFullscreenRefactoringEnabled()) {
-    FindTabHelper* helper = FindTabHelper::FromWebState(_webState);
-    if (helper) {
-      helper->SetFindUIActive(false);
-    }
+  if (FindTabHelper* helper = FindTabHelper::FromWebState(_webState)) {
+    helper->SetFindUIActive(false);
   } else {
     self.findInPageModel.enabled = NO;
-    [self exitFullscreen];
   }
+  [self exitFullscreen];
 }
 
 - (void)detachFromWebState {

@@ -342,7 +342,6 @@ crbug.com/40940589 FindInPageTestCase/testFindInPageSwitchingTabs [ Pass Failure
 crbug.com/366752786 FindInPageTestCase/testFindInPageRTL [ Pass Failure ]
 crbug.com/437314322 [ iOS26 iOS27 ] FindInPageTestCase/testFindInPagePDF [ Pass Failure ]
 crbug.com/437314322 FindInPageTestCase/testWithBottomOmnibox [ Pass Failure ]
-crbug.com/437314322 [ iPhone Simulator iOS27 ] FindInPageTestCase/testWithBottomOmnibox [ Failure ]
 crbug.com/360362288 [ Simulator iOS18 ] FindInPageTestCase/testFindInPageCopyPaste [ Pass Failure ]
 crbug.com/461735565 ZZZFullscreenTestCase/testChromeToChromeURLKeepsHeaderOnScreen [ Pass Failure ]
 crbug.com/461735565 FullscreenBottomOmniboxTestCase/testChromeToChromeURLKeepsHeaderOnScreen [ Pass Failure ]

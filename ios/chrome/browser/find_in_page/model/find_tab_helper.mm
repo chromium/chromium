@@ -13,6 +13,11 @@
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/web/public/navigation/navigation_context.h"
 
+void FindTabHelper::Observer::OnFindUIActiveChanged(FindTabHelper* helper,
+                                                    bool active) {}
+
+void FindTabHelper::Observer::OnFindTabHelperDestroyed(FindTabHelper* helper) {}
+
 FindTabHelper::FindTabHelper(web::WebState* web_state) {
   DCHECK(web_state);
   CHECK(web_state->IsRealized());
@@ -21,6 +26,7 @@ FindTabHelper::FindTabHelper(web::WebState* web_state) {
 }
 
 FindTabHelper::~FindTabHelper() {
+  observers_.Notify(&Observer::OnFindTabHelperDestroyed, this);
   CHECK(!controller_);
 }
 
@@ -103,15 +109,35 @@ bool FindTabHelper::IsFindUIActive() const {
 }
 
 void FindTabHelper::SetFindUIActive(bool active) {
+  const bool was_active = IsFindUIActive();
   controller_.findInPageModel.enabled = active;
+  // Notify observers before starting or exiting forced fullscreen so toolbar
+  // position changes (e.g. moving the bottom omnibox to the top toolbar) happen
+  // before the fullscreen animation begins and height/design animate in sync.
+  if (was_active != active) {
+    observers_.Notify(&Observer::OnFindUIActiveChanged, this, active);
+  }
   if (IsFullscreenRefactoringEnabled()) {
     if (active) {
-      scoped_force_fullscreen_ = std::make_unique<ScopedForceFullscreen>(
-          fullscreen_handler_, ForceFullscreenFeature::kFindInPage);
+      // Only acquire forced fullscreen once: replacing an existing
+      // `ScopedForceFullscreen` constructs the new one before destroying the
+      // old one, which would release `kFindInPage` while Find is still active.
+      if (!scoped_force_fullscreen_) {
+        scoped_force_fullscreen_ = std::make_unique<ScopedForceFullscreen>(
+            fullscreen_handler_, ForceFullscreenFeature::kFindInPage);
+      }
     } else {
       scoped_force_fullscreen_.reset();
     }
   }
+}
+
+void FindTabHelper::AddObserver(Observer* observer) {
+  observers_.AddObserver(observer);
+}
+
+void FindTabHelper::RemoveObserver(Observer* observer) {
+  observers_.RemoveObserver(observer);
 }
 
 void FindTabHelper::PersistSearchTerm() {

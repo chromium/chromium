@@ -13,6 +13,7 @@
 class FullscreenBrowserAgent;
 @class BrowserLayoutState;
 @class DefaultBrowserBannerPromoAppAgent;
+@protocol FindInPageCommands;
 @protocol FullscreenCommands;
 class FullscreenController;
 @protocol SettingsCommands;
@@ -49,6 +50,9 @@ class WebStateList;
 
 // Delegate that handles the toolbars height.
 @property(nonatomic, weak) id<ToolbarHeightDelegate> toolbarHeightDelegate;
+
+// Handler for Find in Page commands.
+@property(nonatomic, weak) id<FindInPageCommands> findInPageHandler;
 
 // Commands handler for fullscreen.
 @property(nonatomic, weak) id<FullscreenCommands> fullscreenCommands;

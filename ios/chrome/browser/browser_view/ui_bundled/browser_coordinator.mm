@@ -2038,8 +2038,12 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
           /*insets_update_enabled=*/true,
           FullscreenModeTransitionTrigger::kForcedByFindInPage);
     }
-    helper->SetFindUIActive(true);
   }
+  // Always mark the Find UI active, even if it already is: the navigator may
+  // have been dismissed (e.g. by a cancelled side swipe) while the Find UI
+  // stayed active, releasing forced fullscreen that must be re-acquired. This
+  // is a no-op when forced fullscreen is already held.
+  helper->SetFindUIActive(true);
 
   // If the Native Find in Page variant does not use the Chrome Find bar, it
   // is sufficient to call `StartFinding()` directly on the Find tab helper of

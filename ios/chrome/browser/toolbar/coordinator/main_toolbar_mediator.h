@@ -9,14 +9,19 @@
 
 @class BrowserLayoutState;
 class PrefService;
+class ReaderModeBrowserAgent;
+class WebStateList;
 
 /// Mediator for the main toolbar, observing omnibox position.
 @interface MainToolbarMediator : NSObject
 
-/// Initializes the mediator with the preference service and browser layout
-/// state.
+/// Initializes the mediator with the preference service, browser layout state,
+/// web state list, and optional reader mode browser agent.
 - (instancetype)initWithPrefService:(PrefService*)prefService
                  browserLayoutState:(BrowserLayoutState*)browserLayoutState
+                       webStateList:(WebStateList*)webStateList
+             readerModeBrowserAgent:
+                 (ReaderModeBrowserAgent*)readerModeBrowserAgent
     NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 

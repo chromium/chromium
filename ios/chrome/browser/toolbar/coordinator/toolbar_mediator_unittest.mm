@@ -13,7 +13,9 @@
 #import "ios/chrome/browser/banner_promo/model/fake_default_browser_banner_promo_app_agent.h"
 #import "ios/chrome/browser/default_browser/model/promo_source.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
+#import "ios/chrome/browser/find_in_page/model/find_tab_helper.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/test/test_fullscreen_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_capabilities_manager_factory.h"
@@ -29,6 +31,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/find_in_page_commands.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/shared/public/commands/page_side_swipe_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
@@ -551,6 +554,50 @@ TEST_P(ToolbarMediatorTest, TestKeyboardForcesFullscreenWhenRefactored) {
                                        CreateToolbarKey()];
   EXPECT_OCMOCK_VERIFY(mock_fullscreen_commands);
   EXPECT_OCMOCK_VERIFY(consumer_);
+}
+
+// Tests that tapping the collapsed toolbar to exit fullscreen closes Find in
+// Page when the Find navigator is active, and always exits forced fullscreen
+// (in case other features keep it forced).
+TEST_P(ToolbarMediatorTest, TestExitFullscreenClosesFindInPage) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kFullscreenRefactoring);
+
+  auto web_state = std::make_unique<web::FakeWebState>();
+  FindTabHelper::CreateForWebState(web_state.get());
+  FindTabHelper* find_tab_helper = FindTabHelper::FromWebState(web_state.get());
+  id mock_find_fullscreen_handler =
+      OCMProtocolMock(@protocol(FullscreenCommands));
+  find_tab_helper->SetFullscreenHandler(mock_find_fullscreen_handler);
+  browser_->GetWebStateList()->InsertWebState(
+      std::move(web_state),
+      WebStateList::InsertionParams::Automatic().Activate());
+
+  id mock_find_in_page_handler =
+      OCMStrictProtocolMock(@protocol(FindInPageCommands));
+  mediator_.findInPageHandler = mock_find_in_page_handler;
+  id mock_fullscreen_handler =
+      OCMStrictProtocolMock(@protocol(FullscreenCommands));
+  mediator_.fullscreenCommands = mock_fullscreen_handler;
+
+  // Find active: Find in Page is closed and forced fullscreen is exited.
+  find_tab_helper->SetFindUIActive(true);
+  OCMExpect([mock_find_in_page_handler closeFindInPage]);
+  OCMExpect([mock_fullscreen_handler
+      exitForceFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                         kUserTappedCollapsedToolbar]);
+  [mediator_ exitFullscreen];
+  EXPECT_OCMOCK_VERIFY(mock_find_in_page_handler);
+  EXPECT_OCMOCK_VERIFY(mock_fullscreen_handler);
+
+  // Find inactive: only forced fullscreen is exited.
+  find_tab_helper->SetFindUIActive(false);
+  OCMExpect([mock_fullscreen_handler
+      exitForceFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                         kUserTappedCollapsedToolbar]);
+  [mediator_ exitFullscreen];
+  EXPECT_OCMOCK_VERIFY(mock_fullscreen_handler);
+  EXPECT_OCMOCK_VERIFY(mock_find_in_page_handler);
 }
 
 INSTANTIATE_TEST_SUITE_P(ToolbarMediatorTest,

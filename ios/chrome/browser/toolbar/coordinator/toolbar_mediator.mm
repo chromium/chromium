@@ -6,6 +6,7 @@
 
 #import "ios/chrome/browser/banner_promo/model/default_browser_banner_promo_app_agent.h"
 #import "ios/chrome/browser/default_browser/model/promo_source.h"
+#import "ios/chrome/browser/find_in_page/model/find_in_page_util.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
@@ -14,6 +15,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/active_web_state_observation_forwarder.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list_observer_bridge.h"
+#import "ios/chrome/browser/shared/public/commands/find_in_page_commands.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -157,6 +159,13 @@
 #pragma mark - ToolbarMutator
 
 - (void)exitFullscreen {
+  // Close Find in Page first so it releases its forced fullscreen, then still
+  // exit fullscreen in case other features (e.g. Hide Toolbars) keep it forced.
+  if (_webStateList &&
+      IsFindNavigatorVisibleInTab(_webStateList->GetActiveWebState())) {
+    [self.findInPageHandler closeFindInPage];
+  }
+
   FullscreenModeTransitionTrigger trigger =
       FullscreenModeTransitionTrigger::kUserTappedCollapsedToolbar;
 

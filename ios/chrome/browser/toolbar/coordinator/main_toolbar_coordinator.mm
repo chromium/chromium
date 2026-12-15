@@ -26,6 +26,7 @@
 #import "ios/chrome/browser/orchestrator/ui_bundled/omnibox_focus_orchestrator.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_presentation_context.h"
 #import "ios/chrome/browser/prerender/model/prerender_browser_agent.h"
+#import "ios/chrome/browser/reader_mode/model/reader_mode_browser_agent.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
@@ -312,14 +313,17 @@ inline LayoutStateToolbarPassKey PassKey() {
                      forProtocol:@protocol(GuidedTourCommands)];
   }
 
+  WebStateList* webStateList = browser->GetWebStateList();
   self.legacyToolbarMediator = [[LegacyToolbarMediator alloc]
-      initWithWebStateList:browser->GetWebStateList()
+      initWithWebStateList:webStateList
                isIncognito:browser->GetProfile()->IsOffTheRecord()];
   self.legacyToolbarMediator.delegate = self;
 
   _mainToolbarMediator = [[MainToolbarMediator alloc]
-      initWithPrefService:GetApplicationContext()->GetLocalState()
-       browserLayoutState:_browserLayoutState];
+         initWithPrefService:GetApplicationContext()->GetLocalState()
+          browserLayoutState:_browserLayoutState
+                webStateList:webStateList
+      readerModeBrowserAgent:ReaderModeBrowserAgent::FromBrowser(browser)];
   [browser->GetCommandDispatcher()
       startDispatchingToTarget:self
                    forProtocol:@protocol(ReaderModeChipCommands)];
@@ -1675,12 +1679,15 @@ inline LayoutStateToolbarPassKey PassKey() {
             fullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(browser)
                        topPosition:topPosition
       defaultBrowserBannerAppAgent:agent];
+  CommandDispatcher* dispatcher = browser->GetCommandDispatcher();
   if (IsFullscreenRefactoringEnabled()) {
     toolbarMediator.fullscreenCommands =
-        HandlerForProtocol(browser->GetCommandDispatcher(), FullscreenCommands);
+        HandlerForProtocol(dispatcher, FullscreenCommands);
   }
+  toolbarMediator.findInPageHandler =
+      HandlerForProtocol(dispatcher, FindInPageCommands);
   toolbarMediator.settingsHandler =
-      HandlerForProtocol(browser->GetCommandDispatcher(), SettingsCommands);
+      HandlerForProtocol(dispatcher, SettingsCommands);
   toolbarMediator.delegate = self;
   toolbarMediator.browserLayoutState = _browserLayoutState;
 

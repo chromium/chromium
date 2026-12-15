@@ -7,7 +7,10 @@
 #import "ios/chrome/browser/find_in_page/model/find_tab_helper.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_tab_helper.h"
 
-bool IsFindNavigatorVisibleInTab(web::WebState* tab) {
+FindTabHelper* GetFindTabHelperForTab(web::WebState* tab) {
+  if (!tab) {
+    return nullptr;
+  }
   web::WebState* target_web_state = tab;
   // If the tab has Reader mode active, use the Reader Mode web state.
   ReaderModeTabHelper* reader_mode_tab_helper =
@@ -19,5 +22,10 @@ bool IsFindNavigatorVisibleInTab(web::WebState* tab) {
       target_web_state = reader_mode_web_state;
     }
   }
-  return FindTabHelper::FromWebState(target_web_state)->IsFindUIActive();
+  return FindTabHelper::FromWebState(target_web_state);
+}
+
+bool IsFindNavigatorVisibleInTab(web::WebState* tab) {
+  FindTabHelper* find_tab_helper = GetFindTabHelperForTab(tab);
+  return find_tab_helper && find_tab_helper->IsFindUIActive();
 }
