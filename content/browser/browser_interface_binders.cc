@@ -956,17 +956,31 @@ void BindCrossOriginStorageManager(
 void BindCrossOriginStorageManagerForDedicatedWorker(
     DedicatedWorkerHost* host,
     mojo::PendingReceiver<blink::mojom::CrossOriginStorageManager> receiver) {
-  // TODO(crbug.com/562705553): Check the Permissions Policy on
-  // `DedicatedWorkerHost` itself once it tracks its own Permissions Policy,
-  // instead of checking the ancestor `RenderFrameHost`.
-  auto* ancestor_render_frame_host = host->GetAncestorRenderFrameHost();
-  if (!ancestor_render_frame_host ||
-      !ancestor_render_frame_host->IsFeatureEnabled(
-          network::mojom::PermissionsPolicyFeature::kCrossOriginStorage)) {
-    // Drop cleanly rather than reporting a bad message: the ancestor frame may
-    // be detached, or a synchronous `about:blank` commit may have downgraded
-    // its Permissions Policy without terminating this live `DedicatedWorker`.
-    return;
+  if (base::FeatureList::IsEnabled(
+          blink::features::kPermissionsPolicyForDedicatedWorkers)) {
+    if (!host->IsFeatureEnabled(
+            network::mojom::PermissionsPolicyFeature::kCrossOriginStorage)) {
+      // Drop cleanly rather than reporting a bad message:
+      // `creator_permissions_policy_` is snapshotted at worker creation over an
+      // unassociated pipe, so an initial-empty-document or synchronous
+      // `about:blank` commit can legitimately leave it stricter than Blink's
+      // policy.
+      return;
+    }
+  } else {
+    // TODO(crbug.com/547302825): Remove this fallback once
+    // `PermissionsPolicyForDedicatedWorkers` is enabled by default.
+    RenderFrameHostImpl* ancestor_render_frame_host =
+        host->GetAncestorRenderFrameHost();
+    if (!ancestor_render_frame_host ||
+        !ancestor_render_frame_host->IsFeatureEnabled(
+            network::mojom::PermissionsPolicyFeature::kCrossOriginStorage)) {
+      // Drop cleanly rather than reporting a bad message: the ancestor frame
+      // may be detached, or a synchronous `about:blank` commit may have
+      // downgraded its Permissions Policy without terminating this live
+      // `DedicatedWorker`.
+      return;
+    }
   }
   CrossOriginStorageManagerImpl::BindForWorker(
       host, host->GetProcessHost(), host->GetWorkerStorageKey(),

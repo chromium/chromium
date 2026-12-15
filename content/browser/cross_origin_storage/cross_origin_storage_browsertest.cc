@@ -35,6 +35,7 @@
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/mojom/devtools/console_message.mojom.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_error.mojom.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_file_writer.mojom.h"
 #include "url/gurl.h"
@@ -198,6 +199,56 @@ std::string RunSharedWorkerScript(
                                       options_js, action);
 }
 
+// Returns script that creates a `DedicatedWorker` with `script_url_expr` (a JS
+// expression evaluating to the URL) and `options_js`, posts `action`, and
+// resolves to the worker's response, `'worker_error'` (non-`ErrorEvent` error
+// such as script-start failure), `'worker_runtime_error:' + event.message`
+// (uncaught worker runtime `ErrorEvent`), or `'ctor:' + err.name`.
+std::string RunDedicatedWorkerUrlExprScript(std::string_view script_url_expr,
+                                            std::string_view options_js = "{}",
+                                            std::string_view action = "write") {
+  return base::StrCat({R"(
+    (async () => {
+      try {
+        const worker = new Worker()",
+                       script_url_expr, ", ", options_js, R"();
+        return await new Promise((resolve) => {
+          worker.onmessage = (e) => {
+            worker.terminate();
+            resolve(e.data);
+          };
+          worker.onerror = (event) => {
+            worker.terminate();
+            resolve(event instanceof ErrorEvent
+                        ? 'worker_runtime_error:' + event.message
+                        : 'worker_error');
+          };
+          worker.postMessage(')",
+                       action, R"(');
+        });
+      } catch (err) {
+        return 'ctor:' + err.name;
+      }
+    })()
+  )"});
+}
+
+struct DedicatedWorkerScriptOptions {
+  std::string_view script_url = "/cos_dedicated_worker.js";
+  std::string_view options_js = "{}";
+  std::string_view action = "write";
+};
+
+// Returns script that creates a `DedicatedWorker` for `options.script_url` with
+// `options.options_js` and posts `options.action` ('write', 'read', or
+// 'invalid').
+std::string RunDedicatedWorkerScript(
+    DedicatedWorkerScriptOptions options = {}) {
+  return RunDedicatedWorkerUrlExprScript(
+      base::StrCat({"'", options.script_url, "'"}), options.options_js,
+      options.action);
+}
+
 }  // namespace
 
 class CrossOriginStorageBrowserTest : public ContentBrowserTest {
@@ -206,6 +257,7 @@ class CrossOriginStorageBrowserTest : public ContentBrowserTest {
       std::vector<base::test::FeatureRef> enabled_features =
           {blink::features::kCrossOriginStorage},
       std::vector<base::test::FeatureRef> disabled_features = {
+          blink::features::kPermissionsPolicyForDedicatedWorkers,
           blink::features::kPermissionsPolicyForSharedWorkers}) {
     scoped_feature_list_.InitWithFeatures(enabled_features, disabled_features);
   }
@@ -321,20 +373,28 @@ class CrossOriginStorageBrowserTest : public ContentBrowserTest {
         request.relative_url == "/cos_shared_worker_disallowed.js" ||
         request.relative_url == "/cos_shared_worker_wildcard_header.js" ||
         request.relative_url == "/cos_shared_worker_toplevel.js" ||
-        request.relative_url == "/cos_shared_worker_toplevel_disallowed.js") {
+        request.relative_url == "/cos_shared_worker_toplevel_disallowed.js" ||
+        request.relative_url == "/cos_dedicated_worker.js" ||
+        request.relative_url == "/cos_dedicated_worker_disallowed.js" ||
+        request.relative_url == "/cos_dedicated_worker_wildcard_header.js" ||
+        request.relative_url == "/cos_dedicated_worker_toplevel.js" ||
+        request.relative_url ==
+            "/cos_dedicated_worker_toplevel_disallowed.js") {
       auto response = std::make_unique<net::test_server::BasicHttpResponse>();
       response->set_code(net::HTTP_OK);
       response->set_content_type("text/javascript");
       if (request.relative_url.ends_with("_disallowed.js")) {
         response->AddCustomHeader("Permissions-Policy",
                                   "cross-origin-storage=()");
-      } else if (request.relative_url ==
-                 "/cos_shared_worker_wildcard_header.js") {
+      } else if (request.relative_url.ends_with("_wildcard_header.js")) {
         response->AddCustomHeader("Permissions-Policy",
                                   "cross-origin-storage=*");
       }
+      const bool is_dedicated =
+          request.relative_url.starts_with("/cos_dedicated_worker");
       const bool is_toplevel =
-          request.relative_url.starts_with("/cos_shared_worker_toplevel");
+          request.relative_url.starts_with("/cos_shared_worker_toplevel") ||
+          request.relative_url.starts_with("/cos_dedicated_worker_toplevel");
       const std::string helpers = base::StrCat({R"(
         async function performWrite() {
           try {
@@ -373,7 +433,26 @@ class CrossOriginStorageBrowserTest : public ContentBrowserTest {
           }
         }
       )"});
-      if (is_toplevel) {
+      if (is_dedicated && is_toplevel) {
+        response->set_content(base::StrCat({helpers, R"(
+          const topLevelResult = performWrite();
+          self.onmessage = async () => {
+            self.postMessage(await topLevelResult);
+          };
+        )"}));
+      } else if (is_dedicated) {
+        response->set_content(base::StrCat({helpers, R"(
+          self.onmessage = async (msg) => {
+            if (msg.data === 'read') {
+              self.postMessage(await performRead());
+            } else if (msg.data === 'invalid') {
+              self.postMessage(await performInvalid());
+            } else {
+              self.postMessage(await performWrite());
+            }
+          };
+        )"}));
+      } else if (is_toplevel) {
         response->set_content(base::StrCat({helpers, R"(
           const topLevelResult = performWrite();
           self.onconnect = (event) => {
@@ -399,6 +478,40 @@ class CrossOriginStorageBrowserTest : public ContentBrowserTest {
           };
         )"}));
       }
+      return response;
+    }
+    if (request.relative_url == "/cos_dedicated_worker_nested_launcher.js" ||
+        request.relative_url ==
+            "/cos_dedicated_worker_nested_launcher_disallowed.js") {
+      std::unique_ptr<net::test_server::BasicHttpResponse> response =
+          std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/javascript");
+      if (request.relative_url.ends_with("_disallowed.js")) {
+        response->AddCustomHeader("Permissions-Policy",
+                                  "cross-origin-storage=()");
+      }
+      response->set_content(R"(
+        self.onmessage = (e) => {
+          const { innerUrl, innerOptions, action } = e.data;
+          try {
+            const inner = new Worker(innerUrl, innerOptions);
+            inner.onmessage = (msg) => {
+              inner.terminate();
+              self.postMessage(msg.data);
+            };
+            inner.onerror = (event) => {
+              inner.terminate();
+              self.postMessage(event instanceof ErrorEvent
+                                   ? 'inner_runtime_error:' + event.message
+                                   : 'inner_worker_error');
+            };
+            inner.postMessage(action || 'read');
+          } catch (err) {
+            self.postMessage('inner_ctor:' + err.name);
+          }
+        };
+      )");
       return response;
     }
     if (request.relative_url != "/cos_service_worker.js") {
@@ -527,6 +640,98 @@ class CrossOriginStorageSharedWorkerPermissionsPolicyBrowserTest
                                   blink::features::
                                       kPermissionsPolicyForSharedWorkers},
             /*disabled_features=*/{}) {}
+};
+
+class CrossOriginStorageDedicatedWorkerPermissionsPolicyBrowserTest
+    : public CrossOriginStorageBrowserTest {
+ public:
+  CrossOriginStorageDedicatedWorkerPermissionsPolicyBrowserTest()
+      : CrossOriginStorageBrowserTest(
+            /*enabled_features=*/{blink::features::kCrossOriginStorage,
+                                  blink::features::
+                                      kPermissionsPolicyForDedicatedWorkers},
+            /*disabled_features=*/{}) {}
+
+ protected:
+  static constexpr char kDelegationConsoleErrorPattern[] =
+      "Permissions-Policy feature 'cross-origin-storage' specified in the "
+      "'allow' option cannot be delegated by the creating context to the "
+      "worker script's origin.";
+
+  EvalJsResult RunNestedDedicatedWorker(std::string_view outer_url,
+                                        std::string_view outer_options,
+                                        std::string_view inner_url,
+                                        std::string_view inner_options,
+                                        std::string_view action = "read",
+                                        bool defer_outer_terminate = false) {
+    const std::string_view onmessage_cleanup =
+        defer_outer_terminate ? "window.__pendingOuterWorker = outer;"
+                              : "outer.terminate();";
+    return EvalJs(shell(), base::StrCat({R"(
+      (async () => {
+        const outer = new Worker(')",
+                                         outer_url, "', ", outer_options, R"();
+        return await new Promise((resolve) => {
+          outer.onmessage = (e) => {
+            )",
+                                         onmessage_cleanup, R"(
+            resolve(e.data);
+          };
+          outer.onerror = (event) => {
+            outer.terminate();
+            resolve(event instanceof ErrorEvent
+                        ? 'outer_runtime_error:' + event.message
+                        : 'outer_worker_error');
+          };
+          outer.postMessage({innerUrl: ')",
+                                         inner_url, R"(', innerOptions: )",
+                                         inner_options, ", action: '", action,
+                                         R"('});
+        });
+      })()
+    )"}));
+  }
+
+  // Runs `script` in `adapter` and verifies that `WorkerOptions.allow`
+  // delegation fails with both a non-`ErrorEvent` `'worker_error'` and the
+  // `AbstractWorker::ParsePermissionsPolicy()` console error.
+  void ExpectDedicatedWorkerDelegationError(const ToRenderFrameHost& adapter,
+                                            std::string_view script) {
+    WebContentsConsoleObserver console_observer(shell()->web_contents());
+    console_observer.SetPattern(kDelegationConsoleErrorPattern);
+    EXPECT_EQ("worker_error", EvalJs(adapter, script));
+    ASSERT_TRUE(console_observer.Wait());
+    ASSERT_EQ(1u, console_observer.messages().size());
+    EXPECT_EQ(blink::mojom::ConsoleMessageLevel::kError,
+              console_observer.messages()[0].log_level);
+  }
+
+  // Runs a nested worker and verifies that inner `WorkerOptions.allow`
+  // delegation fails with `'inner_worker_error'` and the
+  // `AbstractWorker::ParsePermissionsPolicy()` console error. Defers
+  // terminating the outer worker until `console_observer.Wait()` finishes so
+  // `ThreadedMessagingProxyBase::ReportConsoleMessage()` cannot race with
+  // `outer.terminate()`.
+  void ExpectNestedDedicatedWorkerDelegationError(
+      std::string_view outer_url,
+      std::string_view outer_options,
+      std::string_view inner_url,
+      std::string_view inner_options,
+      std::string_view action = "read") {
+    WebContentsConsoleObserver console_observer(shell()->web_contents());
+    console_observer.SetPattern(kDelegationConsoleErrorPattern);
+    EXPECT_EQ("inner_worker_error",
+              RunNestedDedicatedWorker(outer_url, outer_options, inner_url,
+                                       inner_options, action,
+                                       /*defer_outer_terminate=*/true));
+    ASSERT_TRUE(console_observer.Wait());
+    ASSERT_EQ(1u, console_observer.messages().size());
+    EXPECT_EQ(blink::mojom::ConsoleMessageLevel::kError,
+              console_observer.messages()[0].log_level);
+    EXPECT_TRUE(ExecJs(shell(),
+                       "window.__pendingOuterWorker?.terminate();"
+                       "delete window.__pendingOuterWorker;"));
+  }
 };
 
 class CrossOriginStorageFeatureDisabledBrowserTest
@@ -3027,6 +3232,336 @@ IN_PROC_BROWSER_TEST_F(CrossOriginStorageBrowserTest,
   )"})));
   EXPECT_TRUE(BlobExistsOnDisk(kContentDigest));
   EXPECT_TRUE(StagingIsEmpty());
+}
+
+// Verifies `DedicatedWorker` Permissions Policy enforcement via
+// `DedicatedWorkerHost::IsFeatureEnabled()` when
+// `PermissionsPolicyForDedicatedWorkers` is enabled: worker response headers,
+// `WorkerOptions.allow` restrictions, non-escalation from disallowed documents,
+// and top-level script evaluation without racing against
+// `SetPermissionsPolicyHeader()`.
+IN_PROC_BROWSER_TEST_F(
+    CrossOriginStorageDedicatedWorkerPermissionsPolicyBrowserTest,
+    DedicatedWorkerHeaderAllowOptionAndTopLevelEvaluation) {
+  // Disallowed document: even a worker response carrying
+  // `Permissions-Policy: cross-origin-storage=*` cannot escalate beyond its
+  // creator document's policy, and requesting `{allow: 'cross-origin-storage'}`
+  // fails worker creation.
+  ASSERT_TRUE(NavigateToURL(
+      shell(),
+      https_server()->GetURL(kOriginA, "/permissions_policy_disallowed.html")));
+  EXPECT_EQ(
+      "NotAllowedError",
+      EvalJs(shell(),
+             RunDedicatedWorkerScript(
+                 {.script_url = "/cos_dedicated_worker_wildcard_header.js"})));
+  ASSERT_NO_FATAL_FAILURE(ExpectDedicatedWorkerDelegationError(
+      shell(), RunDedicatedWorkerScript(
+                   {.options_js = "{allow: 'cross-origin-storage'}"})));
+  EXPECT_FALSE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+
+  // Allowed document: worker response carrying
+  // `Permissions-Policy: cross-origin-storage=()` rejects writes and invalid
+  // args with `NotAllowedError` (preceding `TypeError`).
+  ASSERT_NO_FATAL_FAILURE(NavigateToHost(kOriginA));
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(shell(),
+                   RunDedicatedWorkerScript(
+                       {.script_url = "/cos_dedicated_worker_disallowed.js"})));
+  EXPECT_EQ(
+      "NotAllowedError",
+      EvalJs(shell(), RunDedicatedWorkerScript(
+                          {.script_url = "/cos_dedicated_worker_disallowed.js",
+                           .action = "invalid"})));
+  EXPECT_FALSE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+
+  // Allowed document: `WorkerOptions.allow` with `'none'` restricts access,
+  // and a permissive worker response header cannot override it.
+  EXPECT_EQ(
+      "NotAllowedError",
+      EvalJs(shell(),
+             RunDedicatedWorkerScript(
+                 {.options_js = R"({allow: "cross-origin-storage 'none'"})"})));
+  EXPECT_EQ(
+      "NotAllowedError",
+      EvalJs(shell(),
+             RunDedicatedWorkerScript(
+                 {.script_url = "/cos_dedicated_worker_wildcard_header.js",
+                  .options_js = R"({allow: "cross-origin-storage 'none'"})"})));
+  EXPECT_FALSE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+
+  // Top-level evaluation with an HTTP `Permissions-Policy` response header
+  // disallowing `cross-origin-storage` rejects cleanly.
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(shell(),
+                   RunDedicatedWorkerScript(
+                       {.script_url =
+                            "/cos_dedicated_worker_toplevel_disallowed.js"})));
+  EXPECT_FALSE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+
+  // Top-level evaluation on an allowed worker succeeds without racing against
+  // `SetPermissionsPolicyHeader()`.
+  EXPECT_EQ("ok",
+            EvalJs(shell(),
+                   RunDedicatedWorkerScript(
+                       {.script_url = "/cos_dedicated_worker_toplevel.js"})));
+  EXPECT_TRUE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+
+  // Subsequent reads and writes with an explicit allowing header follow the
+  // same policy: allowed workers succeed, while header-disallowed and
+  // `allow`-restricted workers reject with `NotAllowedError`.
+  EXPECT_EQ(
+      "ok",
+      EvalJs(shell(),
+             RunDedicatedWorkerScript(
+                 {.script_url = "/cos_dedicated_worker_wildcard_header.js"})));
+  EXPECT_EQ(kSharedContent,
+            EvalJs(shell(), RunDedicatedWorkerScript({.action = "read"})));
+  EXPECT_EQ(kSharedContent,
+            EvalJs(shell(), RunDedicatedWorkerScript(
+                                {.script_url =
+                                     "/cos_dedicated_worker_wildcard_header.js",
+                                 .action = "read"})));
+  EXPECT_EQ(
+      "NotAllowedError",
+      EvalJs(shell(), RunDedicatedWorkerScript(
+                          {.script_url = "/cos_dedicated_worker_disallowed.js",
+                           .action = "read"})));
+  EXPECT_EQ(
+      "NotAllowedError",
+      EvalJs(shell(),
+             RunDedicatedWorkerScript(
+                 {.options_js = R"({allow: "cross-origin-storage 'none'"})",
+                  .action = "read"})));
+}
+
+// Verifies nested `DedicatedWorker` Permissions Policy inheritance when
+// `PermissionsPolicyForDedicatedWorkers` is enabled, covering unrestricted
+// outer workers as well as outer workers restricted by HTTP
+// `Permissions-Policy` header or `WorkerOptions.allow` (even when the ancestor
+// document allows COS).
+IN_PROC_BROWSER_TEST_F(
+    CrossOriginStorageDedicatedWorkerPermissionsPolicyBrowserTest,
+    DedicatedWorkerNestedPermissionsPolicy) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToHost(kOriginA));
+  ASSERT_EQ("ok",
+            EvalJs(shell(), WriteContentScript(kSharedContent,
+                                               kSharedContentDigest, "'*'")));
+  ASSERT_TRUE(BlobExistsOnDisk(kSharedContentDigest));
+
+  // Unrestricted outer worker: inner worker follows its own header / `allow`.
+  EXPECT_EQ(kSharedContent,
+            RunNestedDedicatedWorker("/cos_dedicated_worker_nested_launcher.js",
+                                     "{}", "/cos_dedicated_worker.js", "{}"));
+  EXPECT_EQ(
+      "NotAllowedError",
+      RunNestedDedicatedWorker("/cos_dedicated_worker_nested_launcher.js", "{}",
+                               "/cos_dedicated_worker_disallowed.js", "{}"));
+  EXPECT_EQ(
+      "NotAllowedError",
+      RunNestedDedicatedWorker("/cos_dedicated_worker_nested_launcher.js", "{}",
+                               "/cos_dedicated_worker.js",
+                               R"({allow: "cross-origin-storage 'none'"})"));
+
+  // Header-disallowed outer worker: inner workers inherit restriction and
+  // cannot escalate via response header or `WorkerOptions.allow`.
+  EXPECT_EQ("NotAllowedError",
+            RunNestedDedicatedWorker(
+                "/cos_dedicated_worker_nested_launcher_disallowed.js", "{}",
+                "/cos_dedicated_worker.js", "{}"));
+  EXPECT_EQ("NotAllowedError",
+            RunNestedDedicatedWorker(
+                "/cos_dedicated_worker_nested_launcher_disallowed.js", "{}",
+                "/cos_dedicated_worker_wildcard_header.js", "{}"));
+  ASSERT_NO_FATAL_FAILURE(ExpectNestedDedicatedWorkerDelegationError(
+      "/cos_dedicated_worker_nested_launcher_disallowed.js", "{}",
+      "/cos_dedicated_worker.js", "{allow: 'cross-origin-storage'}"));
+
+  // `WorkerOptions.allow`-restricted outer worker: inner workers inherit
+  // restriction and cannot escalate.
+  EXPECT_EQ("NotAllowedError", RunNestedDedicatedWorker(
+                                   "/cos_dedicated_worker_nested_launcher.js",
+                                   R"({allow: "cross-origin-storage 'none'"})",
+                                   "/cos_dedicated_worker.js", "{}"));
+  EXPECT_EQ("NotAllowedError",
+            RunNestedDedicatedWorker(
+                "/cos_dedicated_worker_nested_launcher.js",
+                R"({allow: "cross-origin-storage 'none'"})",
+                "/cos_dedicated_worker_wildcard_header.js", "{}"));
+  ASSERT_NO_FATAL_FAILURE(ExpectNestedDedicatedWorkerDelegationError(
+      "/cos_dedicated_worker_nested_launcher.js",
+      R"({allow: "cross-origin-storage 'none'"})", "/cos_dedicated_worker.js",
+      "{allow: 'cross-origin-storage'}"));
+}
+
+// Verifies `blob:` and `data:` URL `DedicatedWorker`s (exercising local-scheme
+// / headerless policy paths in
+// `DedicatedWorkerHost::SetPermissionsPolicyHeader()`) and delegated
+// cross-origin subframes when `PermissionsPolicyForDedicatedWorkers` is
+// enabled.
+IN_PROC_BROWSER_TEST_F(
+    CrossOriginStorageDedicatedWorkerPermissionsPolicyBrowserTest,
+    DedicatedWorkerLocalSchemeAndSubframeDelegation) {
+  const std::string blob_worker_url_expr = base::StrCat(
+      {"URL.createObjectURL(new Blob([`self.onmessage = async (msg) => { try { "
+       "if (msg.data === 'read') { const handle = await "
+       "navigator.crossOriginStorage.getFileHandle({algorithm: 'SHA-256', "
+       "value: '",
+       kSharedContentDigest,
+       "'}); const file = await handle.getFile(); self.postMessage(await "
+       "file.text()); } else { const handle = await "
+       "navigator.crossOriginStorage.getFileHandle({algorithm: 'SHA-256', "
+       "value: '",
+       kSharedContentDigest,
+       "'}, {create: true, origins: '*'}); const writable = await "
+       "handle.createWritable(); await writable.write('",
+       kSharedContent,
+       "'); await writable.close(); self.postMessage('ok'); } } catch (err) { "
+       "self.postMessage(err.name); } };`], {type: 'text/javascript'}))"});
+
+  // Disallowed document: `blob:` worker inherits disallow and cannot escalate.
+  ASSERT_TRUE(NavigateToURL(
+      shell(),
+      https_server()->GetURL(kOriginA, "/permissions_policy_disallowed.html")));
+  EXPECT_EQ(
+      "NotAllowedError",
+      EvalJs(shell(), RunDedicatedWorkerUrlExprScript(blob_worker_url_expr)));
+  ASSERT_NO_FATAL_FAILURE(ExpectDedicatedWorkerDelegationError(
+      shell(), RunDedicatedWorkerUrlExprScript(
+                   blob_worker_url_expr, "{allow: 'cross-origin-storage'}")));
+  EXPECT_FALSE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+
+  // Allowed document: `blob:` worker inherits allow by default and can be
+  // restricted via `WorkerOptions.allow`.
+  ASSERT_NO_FATAL_FAILURE(NavigateToHost(kOriginA));
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(shell(), RunDedicatedWorkerUrlExprScript(
+                                blob_worker_url_expr,
+                                R"({allow: "cross-origin-storage 'none'"})")));
+  EXPECT_FALSE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_EQ(
+      "ok",
+      EvalJs(shell(), RunDedicatedWorkerUrlExprScript(blob_worker_url_expr)));
+  EXPECT_TRUE(BlobExistsOnDisk(kSharedContentDigest));
+  EXPECT_TRUE(StagingIsEmpty());
+  EXPECT_EQ(kSharedContent,
+            EvalJs(shell(), RunDedicatedWorkerUrlExprScript(
+                                blob_worker_url_expr, "{}", "read")));
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(shell(),
+                   RunDedicatedWorkerUrlExprScript(
+                       blob_worker_url_expr,
+                       R"({allow: "cross-origin-storage 'none'"})", "read")));
+
+  // Cross-origin iframes (`sub.a.test` and `b.test`):
+  // - `sub.a.test` without `allow` rejects `DedicatedWorker` access and
+  //   delegation attempts (`worker_error`).
+  // - `sub.a.test` with `allow="cross-origin-storage"` delegates access to
+  //   `DedicatedWorker`s, which can still be restricted by worker header or
+  //   `WorkerOptions.allow`.
+  // - `b.test` with `allow="cross-origin-storage"` passes Blink policy
+  //   (`TypeError` for invalid args) while browser `IsThirdPartyContext()`
+  //   still rejects valid calls (`NotAllowedError`).
+  EXPECT_TRUE(ExecJs(shell(), R"(
+    const dwUnallowedSub = document.createElement('iframe');
+    dwUnallowedSub.id = 'dw_unallowed_sub_iframe';
+    document.body.appendChild(dwUnallowedSub);
+
+    const dwAllowedSub = document.createElement('iframe');
+    dwAllowedSub.id = 'dw_allowed_sub_iframe';
+    dwAllowedSub.allow = 'cross-origin-storage';
+    document.body.appendChild(dwAllowedSub);
+
+    const dwAllowedCrossSite = document.createElement('iframe');
+    dwAllowedCrossSite.id = 'dw_allowed_cross_site_iframe';
+    dwAllowedCrossSite.allow = 'cross-origin-storage';
+    document.body.appendChild(dwAllowedCrossSite);
+  )"));
+  const GURL sub_origin_url =
+      https_server()->GetURL("sub.a.test", "/empty.html");
+  const GURL cross_origin_url = https_server()->GetURL(kOriginB, "/empty.html");
+  ASSERT_TRUE(NavigateIframeToURL(shell()->web_contents(),
+                                  "dw_unallowed_sub_iframe", sub_origin_url));
+  ASSERT_TRUE(NavigateIframeToURL(shell()->web_contents(),
+                                  "dw_allowed_sub_iframe", sub_origin_url));
+  ASSERT_TRUE(NavigateIframeToURL(shell()->web_contents(),
+                                  "dw_allowed_cross_site_iframe",
+                                  cross_origin_url));
+
+  RenderFrameHost* dw_unallowed_sub =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 0);
+  RenderFrameHost* dw_allowed_sub =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 1);
+  RenderFrameHost* dw_allowed_cross_site =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 2);
+  ASSERT_TRUE(dw_unallowed_sub);
+  ASSERT_TRUE(dw_allowed_sub);
+  ASSERT_TRUE(dw_allowed_cross_site);
+
+  EXPECT_EQ(
+      "NotAllowedError",
+      EvalJs(dw_unallowed_sub, RunDedicatedWorkerScript({.action = "read"})));
+  ASSERT_NO_FATAL_FAILURE(ExpectDedicatedWorkerDelegationError(
+      dw_unallowed_sub,
+      RunDedicatedWorkerScript(
+          {.options_js = "{allow: 'cross-origin-storage'}"})));
+
+  EXPECT_EQ(
+      kSharedContent,
+      EvalJs(dw_allowed_sub, RunDedicatedWorkerScript({.action = "read"})));
+  EXPECT_EQ("ok", EvalJs(dw_allowed_sub, RunDedicatedWorkerScript()));
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(dw_allowed_sub,
+                   RunDedicatedWorkerScript(
+                       {.script_url = "/cos_dedicated_worker_disallowed.js",
+                        .action = "read"})));
+  EXPECT_EQ(
+      "NotAllowedError",
+      EvalJs(dw_allowed_sub,
+             RunDedicatedWorkerScript(
+                 {.options_js = R"({allow: "cross-origin-storage 'none'"})",
+                  .action = "read"})));
+
+  EXPECT_EQ("TypeError",
+            EvalJs(dw_allowed_cross_site,
+                   RunDedicatedWorkerScript({.action = "invalid"})));
+  EXPECT_EQ("NotAllowedError",
+            EvalJs(dw_allowed_cross_site, RunDedicatedWorkerScript()));
+
+  // Opaque `data:` URL `DedicatedWorker`:
+  // - Without `allow`, `getFileHandle()` rejects at Permissions Policy.
+  // - With `{allow: 'cross-origin-storage'}` from a page with no declared
+  //   policy, delegation reaches the opaque worker, which `IsOpaque()` still
+  //   rejects with `NotAllowedError`.
+  // - From a page with `Permissions-Policy: cross-origin-storage=(self)`,
+  //   delegation to an opaque `data:` worker fails with `worker_error`.
+  const std::string data_worker_url_expr = base::StrCat(
+      {"'data:text/javascript,' + encodeURIComponent(`self.onmessage = async "
+       "() => { try { await navigator.crossOriginStorage.getFileHandle("
+       "{algorithm: 'SHA-256', value: '",
+       kSharedContentDigest,
+       "'}, {create: true, origins: '*'}); self.postMessage('unexpected'); } "
+       "catch (err) { self.postMessage(err.name + ':' + err.message); } };`)"});
+  EXPECT_EQ(
+      kPolicyNotAllowedError,
+      EvalJs(shell(), RunDedicatedWorkerUrlExprScript(data_worker_url_expr)));
+  EXPECT_EQ(kOpaqueNotAllowedError,
+            EvalJs(shell(), RunDedicatedWorkerUrlExprScript(
+                                data_worker_url_expr,
+                                "{allow: 'cross-origin-storage'}")));
+
+  ASSERT_TRUE(NavigateToURL(
+      shell(),
+      https_server()->GetURL(kOriginA, "/permissions_policy_self.html")));
+  ASSERT_NO_FATAL_FAILURE(ExpectDedicatedWorkerDelegationError(
+      shell(), RunDedicatedWorkerUrlExprScript(
+                   data_worker_url_expr, "{allow: 'cross-origin-storage'}")));
 }
 
 }  // namespace content

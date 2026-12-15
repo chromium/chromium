@@ -45,6 +45,7 @@
 #include "content/browser/file_system_access/file_system_access_file_handle_impl.h"
 #include "content/browser/file_system_access/file_system_access_manager_impl.h"
 #include "content/browser/file_system_access/fixed_file_system_access_permission_grant.h"
+#include "content/browser/network/cross_origin_embedder_policy_reporter.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/policy_container_host.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
@@ -68,6 +69,7 @@
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_renderer_host.h"
+#include "content/public/test/url_loader_interceptor.h"
 #include "content/test/test_render_frame_host.h"
 #include "crypto/hash.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -120,7 +122,10 @@
 #include "third_party/blink/public/mojom/loader/fetch_client_settings_object.mojom.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
 #include "third_party/blink/public/mojom/script/script_type.mojom.h"
+#include "third_party/blink/public/mojom/service_worker/controller_service_worker.mojom.h"
+#include "third_party/blink/public/mojom/service_worker/service_worker_container.mojom.h"
 #include "third_party/blink/public/mojom/worker/dedicated_worker_host.mojom.h"
+#include "third_party/blink/public/mojom/worker/dedicated_worker_host_factory.mojom.h"
 #include "third_party/blink/public/mojom/worker/shared_worker_creation_context_type.mojom.h"
 #include "third_party/blink/public/mojom/worker/shared_worker_factory.mojom.h"
 #include "third_party/blink/public/mojom/worker/shared_worker_host.mojom.h"
@@ -1477,6 +1482,65 @@ TEST_F(CrossOriginStorageBinderTest, BindForFramePermissionsPolicy) {
   EXPECT_TRUE(handle.is_valid());
 }
 
+struct DedicatedWorkerHostTestOptions {
+  network::ParsedPermissionsPolicy allow_parameter;
+  std::optional<GURL> final_response_url;
+  std::optional<network::ParsedPermissionsPolicy> header_policy;
+  raw_ptr<DedicatedWorkerHost> creator_worker = nullptr;
+};
+
+class TestDedicatedWorkerHostFactoryClient
+    : public blink::mojom::DedicatedWorkerHostFactoryClient {
+ public:
+  TestDedicatedWorkerHostFactoryClient() = default;
+  ~TestDedicatedWorkerHostFactoryClient() override = default;
+
+  mojo::Remote<blink::mojom::DedicatedWorkerHostFactoryClient>
+  BindNewPipeAndPassRemote() {
+    return mojo::Remote<blink::mojom::DedicatedWorkerHostFactoryClient>(
+        receiver_.BindNewPipeAndPassRemote());
+  }
+
+  bool WaitForScriptLoadStarted() { return script_load_future_.Take(); }
+
+  // blink::mojom::DedicatedWorkerHostFactoryClient:
+  void OnWorkerHostCreated(
+      mojo::PendingRemote<blink::mojom::BrowserInterfaceBroker>
+          browser_interface_broker,
+      mojo::PendingRemote<blink::mojom::DedicatedWorkerHost> host,
+      const url::Origin& origin,
+      const blink::DevToolsWorkerToken& devtools_worker_token) override {}
+
+  void OnScriptLoadStarted(
+      blink::mojom::ServiceWorkerContainerInfoForClientPtr
+          service_worker_container_info,
+      blink::mojom::WorkerMainScriptLoadParamsPtr main_script_load_params,
+      std::unique_ptr<blink::PendingURLLoaderFactoryBundle>
+          subresource_loader_factories,
+      mojo::PendingReceiver<blink::mojom::SubresourceLoaderUpdater>
+          subresource_loader_updater,
+      blink::mojom::ControllerServiceWorkerInfoPtr controller_info,
+      mojo::PendingRemote<blink::mojom::BackForwardCacheControllerHost>
+          back_forward_cache_controller_host,
+      blink::mojom::PolicyContainerPtr policy_container,
+      mojo::PendingReceiver<blink::mojom::ReportingObserver>
+          coep_reporting_observer_receiver,
+      mojo::PendingReceiver<blink::mojom::ReportingObserver>
+          dip_reporting_observer_receiver,
+      const std::optional<url::Origin>& updated_origin) override {
+    script_load_future_.SetValue(true);
+  }
+
+  void OnScriptLoadStartFailed() override {
+    script_load_future_.SetValue(false);
+  }
+
+ private:
+  mojo::Receiver<blink::mojom::DedicatedWorkerHostFactoryClient> receiver_{
+      this};
+  base::test::TestFuture<bool> script_load_future_;
+};
+
 class CrossOriginStorageBinderFeatureEnabledTest
     : public CrossOriginStorageBinderTest {
  public:
@@ -1484,7 +1548,8 @@ class CrossOriginStorageBinderFeatureEnabledTest
       std::vector<base::test::FeatureRef> enabled_features =
           {blink::features::kCrossOriginStorage,
            blink::features::kPermissionsPolicyForSharedWorkers},
-      std::vector<base::test::FeatureRef> disabled_features = {}) {
+      std::vector<base::test::FeatureRef> disabled_features = {
+          blink::features::kPermissionsPolicyForDedicatedWorkers}) {
     scoped_feature_list_.InitWithFeatures(enabled_features, disabled_features);
   }
 
@@ -1629,25 +1694,75 @@ class CrossOriginStorageBinderFeatureEnabledTest
       const url::Origin& origin,
       const blink::StorageKey& storage_key,
       mojo::Remote<blink::mojom::DedicatedWorkerHost>* host_remote,
-      mojo::Remote<blink::mojom::BrowserInterfaceBroker>* broker) {
-    auto* worker_service = static_cast<StoragePartitionImpl*>(
-                               browser_context()->GetDefaultStoragePartition())
-                               ->GetDedicatedWorkerService();
-    auto* host = new DedicatedWorkerHost(
+      mojo::Remote<blink::mojom::BrowserInterfaceBroker>* broker,
+      DedicatedWorkerHostTestOptions options = {}) {
+    DedicatedWorkerServiceImpl* worker_service =
+        static_cast<StoragePartitionImpl*>(
+            browser_context()->GetDefaultStoragePartition())
+            ->GetDedicatedWorkerService();
+    DedicatedWorkerCreator creator =
+        options.creator_worker
+            ? DedicatedWorkerCreator(options.creator_worker->GetToken())
+            : DedicatedWorkerCreator(ancestor_rfh->GetGlobalId());
+    const network::PermissionsPolicy* creator_permissions_policy =
+        options.creator_worker ? options.creator_worker->GetPermissionsPolicy()
+                               : ancestor_rfh->GetPermissionsPolicy();
+    base::WeakPtr<CrossOriginEmbedderPolicyReporter> creator_coep_reporter =
+        ancestor_rfh->coep_reporter()
+            ? ancestor_rfh->coep_reporter()->GetWeakPtr()
+            : nullptr;
+    DedicatedWorkerHost* host = new DedicatedWorkerHost(
         worker_service, blink::DedicatedWorkerToken(),
-        ancestor_rfh->GetProcess(), ancestor_rfh->GetGlobalId(),
-        ancestor_rfh->GetWeakDocumentPtr(), origin, storage_key, origin,
+        ancestor_rfh->GetProcess(), creator, ancestor_rfh->GetWeakDocumentPtr(),
+        origin, storage_key, origin,
         net::IsolationInfo::CreateTransient(/*nonce=*/std::nullopt),
         network::mojom::ClientSecurityState::New(), PolicyContainerPolicies(),
-        /*creator_coep_reporter=*/nullptr,
+        std::move(creator_coep_reporter),
         /*creator_network_restrictions_id=*/base::UnguessableToken::Create(),
         host_remote->BindNewPipeAndPassReceiver(),
-        net::StorageAccessApiStatus::kNone,
-        ancestor_rfh->GetPermissionsPolicy(),
-        /*allow_parameter=*/network::ParsedPermissionsPolicy());
-    host->MarkScriptLoadStartedForTesting();
+        net::StorageAccessApiStatus::kNone, creator_permissions_policy,
+        std::move(options.allow_parameter));
+    if (options.header_policy.has_value()) {
+      CHECK(options.final_response_url.has_value());
+    }
     host->BindBrowserInterfaceBrokerReceiver(
         broker->BindNewPipeAndPassReceiver());
+    if (options.final_response_url.has_value()) {
+      const GURL worker_url = *options.final_response_url;
+      URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
+          [worker_url](URLLoaderInterceptor::RequestParams* params) {
+            if (params->url_request.url != worker_url) {
+              return false;
+            }
+            URLLoaderInterceptor::WriteResponse(
+                "HTTP/1.1 200 OK\nContent-Type: text/javascript\n\n",
+                /*body=*/"", params->client.get(),
+                /*ssl_info=*/std::nullopt, worker_url);
+            return true;
+          }));
+
+      blink::mojom::FetchClientSettingsObjectPtr fetch_client_settings =
+          blink::mojom::FetchClientSettingsObject::New();
+      fetch_client_settings->policy_container_policies =
+          blink::mojom::PolicyContainerPolicies::New();
+
+      TestDedicatedWorkerHostFactoryClient factory_client;
+      host->StartScriptLoad(worker_url,
+                            network::mojom::CredentialsMode::kSameOrigin,
+                            std::move(fetch_client_settings),
+                            /*blob_url_token=*/mojo::NullRemote(),
+                            factory_client.BindNewPipeAndPassRemote(),
+                            net::StorageAccessApiStatus::kNone);
+      EXPECT_TRUE(factory_client.WaitForScriptLoadStarted());
+      EXPECT_EQ(worker_url, host->GetFinalResponseURL());
+    } else {
+      host->MarkScriptLoadStartedForTesting();
+    }
+    if (options.header_policy.has_value()) {
+      (*host_remote)->SetPermissionsPolicyHeader(*options.header_policy);
+      host_remote->FlushForTesting();
+      EXPECT_NE(nullptr, host->GetPermissionsPolicy());
+    }
     return host;
   }
 
@@ -1831,6 +1946,291 @@ TEST_F(CrossOriginStorageBinderFeatureEnabledTest,
       /*expect_bad_message=*/false);
 
   ResetDedicatedWorkerHost(host, broker, host_remote);
+}
+
+class CrossOriginStorageBinderDedicatedWorkerPolicyEnabledTest
+    : public CrossOriginStorageBinderFeatureEnabledTest {
+ public:
+  CrossOriginStorageBinderDedicatedWorkerPolicyEnabledTest()
+      : CrossOriginStorageBinderFeatureEnabledTest(
+            /*enabled_features=*/
+            {blink::features::kCrossOriginStorage,
+             blink::features::kPermissionsPolicyForDedicatedWorkers},
+            /*disabled_features=*/{}) {}
+};
+
+TEST_F(CrossOriginStorageBinderDedicatedWorkerPolicyEnabledTest,
+       BindCrossOriginStorageManagerDedicatedWorkerAllowedWithPolicyFlag) {
+  const GURL kWorkerUrl("https://a.example.com/worker.js");
+  const url::Origin kOrigin = url::Origin::Create(kWorkerUrl);
+  const blink::StorageKey kStorageKey =
+      blink::StorageKey::CreateFirstParty(kOrigin);
+
+  NavigateAndCommit(GURL("https://a.example.com/index.html"));
+
+  mojo::Remote<blink::mojom::DedicatedWorkerHost> host_remote;
+  mojo::Remote<blink::mojom::BrowserInterfaceBroker> broker;
+  DedicatedWorkerHost* host = CreateDedicatedWorkerHost(
+      main_test_rfh(), kOrigin, kStorageKey, &host_remote, &broker,
+      {.final_response_url = kWorkerUrl,
+       .header_policy = network::ParsedPermissionsPolicy()});
+
+  mojo::Remote<blink::mojom::CrossOriginStorageManager> remote;
+  broker->GetInterface(remote.BindNewPipeAndPassReceiver());
+  remote.FlushForTesting();
+  EXPECT_TRUE(remote.is_connected());
+  EXPECT_EQ(0, main_test_rfh()->GetProcess()->bad_msg_count());
+
+  ResetDedicatedWorkerHost(host, broker, host_remote);
+}
+
+TEST_F(CrossOriginStorageBinderDedicatedWorkerPolicyEnabledTest,
+       BindCrossOriginStorageManagerDedicatedWorkerDisallowedByCreatorPolicy) {
+  const GURL kWorkerUrl("https://a.example.com/worker.js");
+  const url::Origin kOrigin = url::Origin::Create(kWorkerUrl);
+  const blink::StorageKey kStorageKey =
+      blink::StorageKey::CreateFirstParty(kOrigin);
+
+  NavigateAndCommit(GURL("https://a.example.com/index.html"));
+  TestRenderFrameHost* child_rfh =
+      CreateDisallowedSubframe(GURL("https://a.example.com/subframe.html"));
+
+  // Even a permissive worker `Permissions-Policy` header cannot escalate past
+  // a disallowed creator document.
+  network::ParsedPermissionsPolicy permissive_header;
+  permissive_header.emplace_back(
+      network::mojom::PermissionsPolicyFeature::kCrossOriginStorage,
+      std::vector<network::OriginWithPossibleWildcards>(),
+      /*self_if_matches=*/std::nullopt, /*matches_all_origins=*/true,
+      /*matches_opaque_src=*/false);
+
+  mojo::Remote<blink::mojom::DedicatedWorkerHost> host_remote;
+  mojo::Remote<blink::mojom::BrowserInterfaceBroker> broker;
+  DedicatedWorkerHost* host = CreateDedicatedWorkerHost(
+      child_rfh, kOrigin, kStorageKey, &host_remote, &broker,
+      {.final_response_url = kWorkerUrl, .header_policy = permissive_header});
+
+  ExpectBrokerBindRejected(broker.get(), child_rfh->GetProcess(),
+                           /*expect_bad_message=*/false);
+
+  ResetDedicatedWorkerHost(host, broker, host_remote);
+}
+
+TEST_F(CrossOriginStorageBinderDedicatedWorkerPolicyEnabledTest,
+       BindCrossOriginStorageManagerDedicatedWorkerDisallowedByWorkerHeader) {
+  const GURL kWorkerUrl("https://a.example.com/worker.js");
+  const url::Origin kOrigin = url::Origin::Create(kWorkerUrl);
+  const blink::StorageKey kStorageKey =
+      blink::StorageKey::CreateFirstParty(kOrigin);
+
+  NavigateAndCommit(GURL("https://a.example.com/index.html"));
+  ASSERT_TRUE(main_test_rfh()->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kCrossOriginStorage));
+
+  network::ParsedPermissionsPolicy disallow_header;
+  disallow_header.emplace_back(
+      network::mojom::PermissionsPolicyFeature::kCrossOriginStorage);
+
+  mojo::Remote<blink::mojom::DedicatedWorkerHost> host_remote;
+  mojo::Remote<blink::mojom::BrowserInterfaceBroker> broker;
+  DedicatedWorkerHost* host = CreateDedicatedWorkerHost(
+      main_test_rfh(), kOrigin, kStorageKey, &host_remote, &broker,
+      {.final_response_url = kWorkerUrl, .header_policy = disallow_header});
+
+  ExpectBrokerBindRejected(broker.get(), main_test_rfh()->GetProcess(),
+                           /*expect_bad_message=*/false);
+
+  ResetDedicatedWorkerHost(host, broker, host_remote);
+}
+
+TEST_F(CrossOriginStorageBinderDedicatedWorkerPolicyEnabledTest,
+       BindCrossOriginStorageManagerDedicatedWorkerDisallowedByAllowParameter) {
+  const GURL kWorkerUrl("https://a.example.com/worker.js");
+  const url::Origin kOrigin = url::Origin::Create(kWorkerUrl);
+  const blink::StorageKey kStorageKey =
+      blink::StorageKey::CreateFirstParty(kOrigin);
+
+  NavigateAndCommit(GURL("https://a.example.com/index.html"));
+  ASSERT_TRUE(main_test_rfh()->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kCrossOriginStorage));
+
+  network::ParsedPermissionsPolicy disallow_allow_parameter;
+  disallow_allow_parameter.emplace_back(
+      network::mojom::PermissionsPolicyFeature::kCrossOriginStorage);
+
+  // Even a permissive worker `Permissions-Policy` header cannot override
+  // `WorkerOptions.allow`.
+  network::ParsedPermissionsPolicy permissive_header;
+  permissive_header.emplace_back(
+      network::mojom::PermissionsPolicyFeature::kCrossOriginStorage,
+      std::vector<network::OriginWithPossibleWildcards>(),
+      /*self_if_matches=*/std::nullopt, /*matches_all_origins=*/true,
+      /*matches_opaque_src=*/false);
+
+  mojo::Remote<blink::mojom::DedicatedWorkerHost> host_remote;
+  mojo::Remote<blink::mojom::BrowserInterfaceBroker> broker;
+  DedicatedWorkerHost* host = CreateDedicatedWorkerHost(
+      main_test_rfh(), kOrigin, kStorageKey, &host_remote, &broker,
+      {.allow_parameter = std::move(disallow_allow_parameter),
+       .final_response_url = kWorkerUrl,
+       .header_policy = permissive_header});
+
+  ExpectBrokerBindRejected(broker.get(), main_test_rfh()->GetProcess(),
+                           /*expect_bad_message=*/false);
+
+  ResetDedicatedWorkerHost(host, broker, host_remote);
+}
+
+TEST_F(CrossOriginStorageBinderDedicatedWorkerPolicyEnabledTest,
+       BindCrossOriginStorageManagerDedicatedWorkerUnsetPolicyHeader) {
+  const GURL kWorkerUrl("https://a.example.com/worker.js");
+  const url::Origin kOrigin = url::Origin::Create(kWorkerUrl);
+  const blink::StorageKey kStorageKey =
+      blink::StorageKey::CreateFirstParty(kOrigin);
+
+  NavigateAndCommit(GURL("https://a.example.com/index.html"));
+
+  // `DedicatedWorkerHost::BindBrowserInterfaceBrokerReceiver()` defers binding
+  // `broker_receiver_` until `SetPermissionsPolicyHeader()` runs. Direct
+  // invocation before policy initialization must fail closed cleanly, and a
+  // queued `GetInterface()` call on `broker` must succeed once an allowing
+  // header arrives.
+  mojo::Remote<blink::mojom::DedicatedWorkerHost> host_remote;
+  mojo::Remote<blink::mojom::BrowserInterfaceBroker> broker;
+  DedicatedWorkerHost* host = CreateDedicatedWorkerHost(
+      main_test_rfh(), kOrigin, kStorageKey, &host_remote, &broker,
+      {.final_response_url = kWorkerUrl});
+  ASSERT_FALSE(
+      host->browser_interface_broker_receiver_for_testing().is_bound());
+
+  ExpectBindRejected(host, main_test_rfh()->GetProcess(),
+                     /*expect_bad_message=*/false);
+
+  mojo::Remote<blink::mojom::CrossOriginStorageManager> queued_remote;
+  broker->GetInterface(queued_remote.BindNewPipeAndPassReceiver());
+  host_remote->SetPermissionsPolicyHeader(network::ParsedPermissionsPolicy());
+  host_remote.FlushForTesting();
+  ASSERT_TRUE(host->browser_interface_broker_receiver_for_testing().is_bound());
+  queued_remote.FlushForTesting();
+  EXPECT_TRUE(queued_remote.is_connected());
+  EXPECT_EQ(0, main_test_rfh()->GetProcess()->bad_msg_count());
+
+  ResetDedicatedWorkerHost(host, broker, host_remote);
+
+  // Symmetric negative path: a queued `GetInterface()` call must be dropped
+  // cleanly without a bad message when a disallowing header arrives.
+  mojo::Remote<blink::mojom::DedicatedWorkerHost> disallowed_host_remote;
+  mojo::Remote<blink::mojom::BrowserInterfaceBroker> disallowed_broker;
+  DedicatedWorkerHost* disallowed_host = CreateDedicatedWorkerHost(
+      main_test_rfh(), kOrigin, kStorageKey, &disallowed_host_remote,
+      &disallowed_broker, {.final_response_url = kWorkerUrl});
+  ASSERT_FALSE(disallowed_host->browser_interface_broker_receiver_for_testing()
+                   .is_bound());
+
+  mojo::Remote<blink::mojom::CrossOriginStorageManager>
+      disallowed_queued_remote;
+  disallowed_broker->GetInterface(
+      disallowed_queued_remote.BindNewPipeAndPassReceiver());
+  network::ParsedPermissionsPolicy disallow_header;
+  disallow_header.emplace_back(
+      network::mojom::PermissionsPolicyFeature::kCrossOriginStorage);
+  disallowed_host_remote->SetPermissionsPolicyHeader(disallow_header);
+  disallowed_host_remote.FlushForTesting();
+  ASSERT_TRUE(disallowed_host->browser_interface_broker_receiver_for_testing()
+                  .is_bound());
+  disallowed_queued_remote.FlushForTesting();
+  EXPECT_FALSE(disallowed_queued_remote.is_connected());
+  EXPECT_EQ(0, main_test_rfh()->GetProcess()->bad_msg_count());
+
+  ResetDedicatedWorkerHost(disallowed_host, disallowed_broker,
+                           disallowed_host_remote);
+}
+
+TEST_F(CrossOriginStorageBinderDedicatedWorkerPolicyEnabledTest,
+       BindCrossOriginStorageManagerDedicatedWorkerDetachedAncestor) {
+  const GURL kWorkerUrl("https://a.example.com/worker.js");
+  const url::Origin kOrigin = url::Origin::Create(kWorkerUrl);
+  const blink::StorageKey kStorageKey =
+      blink::StorageKey::CreateFirstParty(kOrigin);
+
+  NavigateAndCommit(GURL("https://a.example.com/index.html"));
+  TestRenderFrameHost* child_rfh = main_test_rfh()->AppendChild("subframe");
+  NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://a.example.com/subframe.html"), child_rfh);
+  ASSERT_TRUE(child_rfh->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kCrossOriginStorage));
+
+  mojo::Remote<blink::mojom::DedicatedWorkerHost> host_remote;
+  mojo::Remote<blink::mojom::BrowserInterfaceBroker> broker;
+  DedicatedWorkerHost* host = CreateDedicatedWorkerHost(
+      child_rfh, kOrigin, kStorageKey, &host_remote, &broker,
+      {.final_response_url = kWorkerUrl,
+       .header_policy = network::ParsedPermissionsPolicy()});
+  RenderFrameHostTester::For(child_rfh)->Detach();
+  ASSERT_EQ(nullptr, host->GetAncestorRenderFrameHost());
+
+  // With `PermissionsPolicyForDedicatedWorkers` enabled, the worker checks its
+  // own initialized `permissions_policy_` rather than the ancestor frame.
+  mojo::Remote<blink::mojom::CrossOriginStorageManager> remote;
+  broker->GetInterface(remote.BindNewPipeAndPassReceiver());
+  remote.FlushForTesting();
+  EXPECT_TRUE(remote.is_connected());
+  EXPECT_EQ(0, static_cast<MockRenderProcessHost*>(host->GetProcessHost())
+                   ->bad_msg_count());
+
+  ResetDedicatedWorkerHost(host, broker, host_remote);
+}
+
+TEST_F(CrossOriginStorageBinderDedicatedWorkerPolicyEnabledTest,
+       BindCrossOriginStorageManagerNestedDedicatedWorkerDisallowedByParent) {
+  const GURL kParentWorkerUrl("https://a.example.com/parent_worker.js");
+  const GURL kNestedWorkerUrl("https://a.example.com/nested_worker.js");
+  const url::Origin kOrigin = url::Origin::Create(kParentWorkerUrl);
+  const blink::StorageKey kStorageKey =
+      blink::StorageKey::CreateFirstParty(kOrigin);
+
+  NavigateAndCommit(GURL("https://a.example.com/index.html"));
+  ASSERT_TRUE(main_test_rfh()->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kCrossOriginStorage));
+
+  network::ParsedPermissionsPolicy disallow_header;
+  disallow_header.emplace_back(
+      network::mojom::PermissionsPolicyFeature::kCrossOriginStorage);
+
+  mojo::Remote<blink::mojom::DedicatedWorkerHost> parent_host_remote;
+  mojo::Remote<blink::mojom::BrowserInterfaceBroker> parent_broker;
+  DedicatedWorkerHost* parent_host =
+      CreateDedicatedWorkerHost(main_test_rfh(), kOrigin, kStorageKey,
+                                &parent_host_remote, &parent_broker,
+                                {.final_response_url = kParentWorkerUrl,
+                                 .header_policy = disallow_header});
+  ASSERT_FALSE(parent_host->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kCrossOriginStorage));
+
+  // Nested worker created by the disallowed parent worker must be rejected even
+  // when the ancestor `RenderFrameHost` allows `cross-origin-storage` and the
+  // nested worker serves a permissive `Permissions-Policy` header.
+  network::ParsedPermissionsPolicy permissive_header;
+  permissive_header.emplace_back(
+      network::mojom::PermissionsPolicyFeature::kCrossOriginStorage,
+      std::vector<network::OriginWithPossibleWildcards>(),
+      /*self_if_matches=*/std::nullopt, /*matches_all_origins=*/true,
+      /*matches_opaque_src=*/false);
+
+  mojo::Remote<blink::mojom::DedicatedWorkerHost> nested_host_remote;
+  mojo::Remote<blink::mojom::BrowserInterfaceBroker> nested_broker;
+  DedicatedWorkerHost* nested_host =
+      CreateDedicatedWorkerHost(main_test_rfh(), kOrigin, kStorageKey,
+                                &nested_host_remote, &nested_broker,
+                                {.final_response_url = kNestedWorkerUrl,
+                                 .header_policy = permissive_header,
+                                 .creator_worker = parent_host});
+
+  ExpectBrokerBindRejected(nested_broker.get(), main_test_rfh()->GetProcess(),
+                           /*expect_bad_message=*/false);
+
+  ResetDedicatedWorkerHost(nested_host, nested_broker, nested_host_remote);
+  ResetDedicatedWorkerHost(parent_host, parent_broker, parent_host_remote);
 }
 
 TEST_F(CrossOriginStorageBinderFeatureEnabledTest,
