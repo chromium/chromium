@@ -12,11 +12,11 @@
 #include "chrome/browser/actor/tools/tool.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 #include "components/sessions/core/session_id.h"
 
-class BrowserWindowInterface;
 class ProfileBrowserCollection;
 
 namespace actor {
@@ -71,6 +71,10 @@ class WindowManagementTool : public Tool, public BrowserCollectionObserver {
   // Called once the window requested by kCreate exists, or with nullptr if it
   // couldn't be created.
   void OnBrowserWindowCreated(BrowserWindowInterface* browser);
+#else
+  // Called when closing the browser with `window_id_` was cancelled.
+  void OnBrowserCloseCancelled(BrowserWindowInterface* browser,
+                               BrowserWindowInterface::ClosingStatus status);
 #endif
 
   // Finishes the invocation when `browser` next becomes the active window.
@@ -90,6 +94,12 @@ class WindowManagementTool : public Tool, public BrowserCollectionObserver {
   // Subscription to the close event for the BrowserWindowInterface
   // corresponding to `window_id_`.
   base::CallbackListSubscription browser_did_close_subscription_;
+
+#if !BUILDFLAG(IS_ANDROID)
+  // Subscription to the close-cancelled event for the BrowserWindowInterface
+  // corresponding to `window_id_`.
+  base::CallbackListSubscription browser_close_cancelled_subscription_;
+#endif
 
   // The window whose activation completes the invocation, if waiting for one.
   std::optional<SessionID> awaited_active_window_id_;
