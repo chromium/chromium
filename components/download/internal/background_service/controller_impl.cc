@@ -8,7 +8,9 @@
 
 #include <algorithm>
 #include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -334,6 +336,11 @@ void ControllerImpl::ChangeDownloadCriteria(const std::string& guid,
   }
 
   UpdateDriverState(entry);
+  // UpdateDriverState() can call into the client, which may remove the entry.
+  entry = model_->Get(guid);
+  if (!entry) {
+    return;
+  }
 
   // Update the scheduling parameters.
   entry->scheduling_params = params;
@@ -969,8 +976,15 @@ void ControllerImpl::ResolveInitialRequestStates() {
 void ControllerImpl::UpdateDriverStates() {
   DCHECK(startup_status_.Complete());
 
-  for (auto* entry : model_->PeekEntries())
-    UpdateDriverState(entry);
+  // UpdateDriverState() can call into clients, which can remove entries from
+  // the model, so iterate over a copy of the GUIDs rather than the entries.
+  std::vector<std::string> guids;
+  for (const Entry* entry : model_->PeekEntries()) {
+    guids.push_back(entry->guid);
+  }
+  for (const std::string& guid : guids) {
+    UpdateDriverStateWithGuid(guid);
+  }
 }
 
 void ControllerImpl::UpdateDriverStateWithGuid(const std::string& guid) {
@@ -981,6 +995,10 @@ void ControllerImpl::UpdateDriverStateWithGuid(const std::string& guid) {
 
 void ControllerImpl::UpdateDriverState(Entry* entry) {
   DCHECK_EQ(controller_state_, State::READY);
+
+  // Some of the calls below can synchronously run client code that removes
+  // `entry` from the model, so keep a copy of its GUID to look it up again.
+  const std::string guid = entry->guid;
 
   if ((entry->state != Entry::State::ACTIVE &&
        entry->state != Entry::State::PAUSED) ||
@@ -1063,29 +1081,40 @@ void ControllerImpl::UpdateDriverState(Entry* entry) {
     } else {
       if (driver_entry.has_value() && entry->has_upload_data) {
         // HTTP POST requests cannot be resumed, they must be restarted.
-        driver_->Remove(entry->guid, /*remove_file=*/false);
+        driver_->Remove(guid, /*remove_file=*/false);
+        entry = model_->Get(guid);
+        if (!entry) {
+          return;
+        }
       }
       stats::LogEntryEvent(stats::DownloadEvent::START);
       PrepareToStartDownload(entry);
+      // The client is asked for upload data synchronously, and may remove the
+      // entry in response, e.g. when Background Fetch aborts the job.
+      if (!model_->Get(guid)) {
+        return;
+      }
     }
   }
 
-  log_sink_->OnServiceDownloadChanged(entry->guid);
+  log_sink_->OnServiceDownloadChanged(guid);
 }
 
 void ControllerImpl::PrepareToStartDownload(Entry* entry) {
-  pending_uploads_.insert(entry->guid);
+  // GetUploadData() below can remove `entry`, so don't use it after that.
+  const std::string guid = entry->guid;
+  pending_uploads_.insert(guid);
 
   auto* client = clients_->GetClient(entry->client);
   DCHECK(client);
 
   auto callback = base::BindOnce(&ControllerImpl::OnDownloadReadyToStart,
-                                 weak_ptr_factory_.GetWeakPtr(), entry->guid);
+                                 weak_ptr_factory_.GetWeakPtr(), guid);
 
   // To ensure no re-entrancy, we post the response again after receiving from
   // the client
-  client->GetUploadData(entry->guid, base::BindOnce(&RunOnDownloadReadyToStart,
-                                                    std::move(callback)));
+  client->GetUploadData(
+      guid, base::BindOnce(&RunOnDownloadReadyToStart, std::move(callback)));
 
   // Reset the timeout timer in case client doesn't respond.
   cancel_uploads_callback_.Reset(base::BindOnce(
@@ -1346,10 +1375,20 @@ void ControllerImpl::ScheduleKillDownloadTaskIfNecessary() {
 }
 
 void ControllerImpl::KillTimedOutDownloads() {
+  // HandleCompleteDownload() can start other downloads, which can call into
+  // clients and remove entries, so collect the GUIDs first.
+  std::vector<std::string> guids_to_kill;
+  const base::Time now = base::Time::Now();
   for (const Entry* entry : model_->PeekEntries()) {
     if (entry->state != Entry::State::COMPLETE &&
-        entry->scheduling_params.cancel_time <= base::Time::Now()) {
-      HandleCompleteDownload(CompletionType::TIMEOUT, entry->guid);
+        entry->scheduling_params.cancel_time <= now) {
+      guids_to_kill.push_back(entry->guid);
+    }
+  }
+  for (const std::string& guid : guids_to_kill) {
+    if (const Entry* entry = model_->Get(guid);
+        entry && entry->state != Entry::State::COMPLETE) {
+      HandleCompleteDownload(CompletionType::TIMEOUT, guid);
     }
   }
 
