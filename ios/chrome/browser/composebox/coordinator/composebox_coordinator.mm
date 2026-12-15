@@ -372,7 +372,7 @@
 }
 
 - (UIView*)closeButtonForAnimation {
-  return _viewController.closeButton;
+  return _viewController.visibleCloseButton;
 }
 
 - (UIView*)popupViewForAnimation {

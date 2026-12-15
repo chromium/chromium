@@ -16,10 +16,14 @@
 #import "ios/chrome/browser/omnibox/public/omnibox_constants.h"
 #import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_util.h"
 #import "ios/chrome/browser/shared/ui/elements/extended_touch_target_button.h"
+#import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
+#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
+#import "ios/chrome/grit/ios_strings.h"
+#import "ui/base/l10n/l10n_util.h"
 
 namespace {
 /// The padding for the close button.
@@ -34,6 +38,10 @@ const CGFloat kInputPlateTopPadding = 4.0f;
 const CGFloat kMinInputPlateTopPadding = 8.0f;
 /// The size for the close button.
 const CGFloat kCloseButtonSize = 30.0f;
+/// The sizes of the vertical bar close button and its symbol, matching the
+/// vertical sidebar's buttons.
+const CGFloat kVerticalBarCloseButtonSize = 38.0f;
+const CGFloat kVerticalBarCloseSymbolPointSize = 22.0f;
 /// The amount of padding to add vertically to the incognito view content.
 const CGFloat kIncognitoVerticalPadding = 24.0f;
 /// The bottom margin between the composebox and the container.
@@ -93,6 +101,19 @@ UIImage* CloseButtonImage(UIColor* backgroundColor, BOOL highlighted) {
 
   // The view containing the incognito informations.
   IncognitoView* _incognitoView;
+  // On iPhone Duo, superview of `_incognitoView`, which sizes its content to
+  // its superview, so the content stays out of the vertical bar column. Nil on
+  // other devices.
+  UIView* _incognitoContainer;
+
+  // Hosts `_verticalBarCloseButton` over the system vertical bar column while
+  // it's active (iPhone Duo folded), in place of `_closeButton`. Created when
+  // the column first appears.
+  VerticalSidebarView* _verticalSidebar;
+  UIButton* _verticalBarCloseButton;
+  // Whether the current constraints were set up for the vertical bar column,
+  // to rebuild them when the column appears or goes away.
+  BOOL _usesVerticalBarColumnLayout;
 
   // Whether the view is visible.
   BOOL _viewVisible;
@@ -191,6 +212,7 @@ UIImage* CloseButtonImage(UIColor* backgroundColor, BOOL highlighted) {
 
 - (void)viewWillLayoutSubviews {
   [super viewWillLayoutSubviews];
+  [self updateVerticalSidebar];
   // If the view is visible and the incognito is scrolled to top, keep the
   // position when the content offset are readjusted.
   // (e.g. when laying out the subviews after a device orientation change).
@@ -202,6 +224,8 @@ UIImage* CloseButtonImage(UIColor* backgroundColor, BOOL highlighted) {
 - (void)viewDidLayoutSubviews {
   [super viewDidLayoutSubviews];
   [_inputViewController.view layoutIfNeeded];
+  // Sizes `_incognitoView` before its insets are computed.
+  [_incognitoContainer layoutIfNeeded];
   _fadeGradient.frame = _progressiveBlurEffect.bounds;
 
   [self computeScrollInsets];
@@ -310,7 +334,13 @@ UIImage* CloseButtonImage(UIColor* backgroundColor, BOOL highlighted) {
   _incognitoView.delegate = self;
   _incognitoView.hidden = YES;
 
-  [self.view insertSubview:_incognitoView atIndex:0];
+  if (IsDuoVerticalBarSupported()) {
+    _incognitoContainer = [[UIView alloc] init];
+    _incognitoContainer.translatesAutoresizingMaskIntoConstraints = NO;
+    [_incognitoContainer addSubview:_incognitoView];
+    AddSameConstraints(_incognitoView, _incognitoContainer);
+  }
+  [self.view insertSubview:(_incognitoContainer ?: _incognitoView) atIndex:0];
 
   [self registerForTraitChanges:@[ UITraitPreferredContentSizeCategory.class ]
                      withAction:@selector(preferredContentSizeCategoryChanged)];
@@ -324,6 +354,7 @@ UIImage* CloseButtonImage(UIColor* backgroundColor, BOOL highlighted) {
   _constraintsForCurrentPosition = [[NSMutableArray alloc] init];
 
   UILayoutGuide* safeAreaGuide = self.view.safeAreaLayoutGuide;
+  _usesVerticalBarColumnLayout = [self isVerticalBarColumnActive];
 
   // Close button.
   NSLayoutConstraint* closeButtonTrailingConstraint =
@@ -351,17 +382,25 @@ UIImage* CloseButtonImage(UIColor* backgroundColor, BOOL highlighted) {
   // explicitly: passing nil anchors to the array literal below would raise an
   // exception. See crbug.com/562100200.
   if (_theme.useIncognitoViewFallback && _incognitoView) {
+    // Intentionally exceeding the safe area. Internally the inconito view
+    // resizes to be as big as the superview, regardless the superview. The
+    // vertical bar column is excluded though, as its sidebar would cover the
+    // incognito view's content.
+    UIView* view = self.view;
+    NSLayoutXAxisAnchor* incognitoLeadingAnchor = view.leadingAnchor;
+    NSLayoutXAxisAnchor* incognitoTrailingAnchor = view.trailingAnchor;
+    if (_usesVerticalBarColumnLayout) {
+      incognitoLeadingAnchor = safeAreaGuide.leadingAnchor;
+      incognitoTrailingAnchor = safeAreaGuide.trailingAnchor;
+    }
+    UIView* incognitoView = _incognitoContainer ?: _incognitoView;
     [_constraintsForCurrentPosition addObjectsFromArray:@[
-      [_incognitoView.topAnchor
-          constraintEqualToAnchor:safeAreaGuide.topAnchor],
-      [_incognitoView.bottomAnchor
-          constraintEqualToAnchor:self.view.bottomAnchor],
-      // Intentionally exceeding the safe area. Internally the inconito view
-      // resizes to be as big as the superview, regardless the superview.
-      [_incognitoView.leadingAnchor
-          constraintEqualToAnchor:self.view.leadingAnchor],
-      [_incognitoView.trailingAnchor
-          constraintEqualToAnchor:self.view.trailingAnchor]
+      [incognitoView.topAnchor constraintEqualToAnchor:safeAreaGuide.topAnchor],
+      [incognitoView.bottomAnchor constraintEqualToAnchor:view.bottomAnchor],
+      [incognitoView.leadingAnchor
+          constraintEqualToAnchor:incognitoLeadingAnchor],
+      [incognitoView.trailingAnchor
+          constraintEqualToAnchor:incognitoTrailingAnchor]
     ]];
   }
 
@@ -369,13 +408,16 @@ UIImage* CloseButtonImage(UIColor* backgroundColor, BOOL highlighted) {
   [_closeButton removeFromSuperview];
 
   [self.view insertSubview:_closeButton belowSubview:_inputViewController.view];
-  _closeButton.hidden = NO;
+  // The vertical bar column shows its own close button.
+  _closeButton.hidden = _usesVerticalBarColumnLayout;
   if (!ShouldApplyOmniboxPopoutLayout(self)) {
     self.view.layer.cornerRadius = 0;
     self.view.clipsToBounds = NO;
   }
   switch ([self currentInputPlatePosition]) {
     case ComposeboxInputPlatePosition::kBottom: {
+      // Keeps the hidden `_closeButton`'s space for the vertical bar column:
+      // iPhone Duo only uses the top and popout positions.
       _progressiveBlurEffect = [self
           createBlurBackgroundEffectForPosition:[self
                                                     currentInputPlatePosition]];
@@ -453,9 +495,18 @@ UIImage* CloseButtonImage(UIColor* backgroundColor, BOOL highlighted) {
         }
       }
 
+      // While the vertical bar column shows its own close button, the input
+      // plate spans the full width instead of making room for `_closeButton`.
+      NSLayoutXAxisAnchor* inputPlateTrailingAnchor =
+          _closeButton.leadingAnchor;
+      CGFloat inputPlateTrailingMargin = kInputPlateTrailingPadding;
+      if (_usesVerticalBarColumnLayout) {
+        inputPlateTrailingAnchor = safeAreaGuide.trailingAnchor;
+        inputPlateTrailingMargin = kInputPlateMargin;
+      }
       _constraintToCloseButton = [_inputViewController.view.trailingAnchor
-          constraintEqualToAnchor:_closeButton.leadingAnchor
-                         constant:-kInputPlateTrailingPadding];
+          constraintEqualToAnchor:inputPlateTrailingAnchor
+                         constant:-inputPlateTrailingMargin];
       _constraintToLeadingEdge = [_inputViewController.view.leadingAnchor
           constraintEqualToAnchor:safeAreaGuide.leadingAnchor
                          constant:leadingMargin];
@@ -679,6 +730,76 @@ UIImage* CloseButtonImage(UIColor* backgroundColor, BOOL highlighted) {
 - (ComposeboxInputPlatePosition)currentInputPlatePosition {
   return _inputViewController.view ? _theme.inputPlatePosition
                                    : ComposeboxInputPlatePosition::kMissing;
+}
+
+// Returns the frame of the system vertical bar column in the view, or
+// `CGRectNull` if the vertical sidebar shouldn't show. Only iPhone Duo uses the
+// sidebar, while other devices may also report a column.
+- (CGRect)verticalBarColumnFrame {
+  return IsDuoVerticalBarSupported() ? VerticalBarColumnFrame(self.view)
+                                     : CGRectNull;
+}
+
+// Returns whether the vertical sidebar shows over the system vertical bar
+// column.
+- (BOOL)isVerticalBarColumnActive {
+  return !CGRectIsNull([self verticalBarColumnFrame]);
+}
+
+// Shows the vertical sidebar over the system vertical bar column while it's
+// active, and rebuilds the constraints when the column appears or goes away.
+// Runs on layout, since the column's safe area inset appears after UIKit
+// re-queries the window root's vertical bar preference.
+- (void)updateVerticalSidebar {
+  CGRect column = [self verticalBarColumnFrame];
+  BOOL active = !CGRectIsNull(column);
+  if (active) {
+    if (!_verticalSidebar) {
+      _verticalBarCloseButton = [self makeVerticalBarCloseButton];
+      _verticalSidebar = [[VerticalSidebarView alloc] initWithFrame:CGRectZero];
+      [_verticalSidebar setTopGroups:@[ @[ _verticalBarCloseButton ] ]
+                        bottomGroups:@[]];
+      [self.view addSubview:_verticalSidebar];
+    }
+    BOOL onRight = CGRectGetMinX(column) > CGRectGetMinX(self.view.bounds);
+    _verticalSidebar.outerEdge = onRight ? UIRectEdgeRight : UIRectEdgeLeft;
+    _verticalSidebar.frame = column;
+  }
+  _verticalSidebar.hidden = !active;
+  if (_inputViewController && active != _usesVerticalBarColumnLayout) {
+    [self setupConstraints];
+  }
+}
+
+// Returns the close button shown in the vertical sidebar.
+- (UIButton*)makeVerticalBarCloseButton {
+  UIButtonConfiguration* configuration =
+      [UIButtonConfiguration plainButtonConfiguration];
+  configuration.image =
+      SymbolWithPointSize(SymbolXMark, kVerticalBarCloseSymbolPointSize);
+  configuration.contentInsets = NSDirectionalEdgeInsetsZero;
+  // Like the vertical sidebar's enabled toolbar buttons.
+  configuration.baseForegroundColor = [UIColor colorNamed:kSolidBlackColor];
+  UIButton* button = [UIButton buttonWithConfiguration:configuration
+                                         primaryAction:nil];
+  button.translatesAutoresizingMaskIntoConstraints = NO;
+  // Shares `_closeButton`'s identifier, as only one of them is ever visible.
+  button.accessibilityIdentifier = kOmniboxCancelButtonAccessibilityIdentifier;
+  button.accessibilityLabel = l10n_util::GetNSString(IDS_IOS_ICON_CLOSE);
+  [button addTarget:self
+                action:@selector(closeButtonTapped)
+      forControlEvents:UIControlEventTouchUpInside];
+  [NSLayoutConstraint activateConstraints:@[
+    [button.widthAnchor constraintEqualToConstant:kVerticalBarCloseButtonSize],
+    [button.heightAnchor constraintEqualToConstant:kVerticalBarCloseButtonSize],
+  ]];
+  return button;
+}
+
+#pragma mark - Properties
+
+- (UIButton*)visibleCloseButton {
+  return _usesVerticalBarColumnLayout ? _verticalBarCloseButton : _closeButton;
 }
 
 #pragma mark - UIContentContainer

@@ -42,6 +42,10 @@
 // The close button.
 @property(nonatomic, readonly) UIButton* closeButton;
 
+// The close button that is shown: the one over the system vertical bar column
+// while it's active (iPhone Duo folded), `closeButton` otherwise.
+@property(nonatomic, readonly) UIButton* visibleCloseButton;
+
 // Container for the omnibox popup.
 @property(nonatomic, readonly) UIView* omniboxPopupContainer;
 
