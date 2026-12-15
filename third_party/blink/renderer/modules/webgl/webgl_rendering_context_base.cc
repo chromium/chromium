@@ -1941,9 +1941,13 @@ WebGLRenderingContextBase::ClearIfComposited(
   }
 
   if (!GetDrawingBuffer()->BufferClearNeeded() ||
-      (mask && framebuffer_binding_) ||
-      (rasterizer_discard_enabled_ && caller == kClearCallerDrawOrClear))
+      (mask && framebuffer_binding_)) {
     return kSkipped;
+  }
+
+  if (rasterizer_discard_enabled_ && caller == kClearCallerDrawOrClear) {
+    return kClearNeededButDiscarded;
+  }
 
   if (isContextLost()) {
     // Unlikely, but context was lost.
@@ -3100,7 +3104,8 @@ void WebGLRenderingContextBase::clear(GLbitfield mask) {
   ScopedRGBEmulationColorMask emulation_color_mask(this, color_mask_.data(),
                                                    drawing_buffer_.get());
 
-  if (ClearIfComposited(kClearCallerDrawOrClear, mask) != kCombinedClear) {
+  HowToClear how_to_clear = ClearIfComposited(kClearCallerDrawOrClear, mask);
+  if (how_to_clear != kCombinedClear) {
     // If clearing the default back buffer's depth buffer, also clear the
     // stencil buffer, if one was allocated implicitly. This avoids performance
     // problems on some GPUs.
@@ -3113,8 +3118,10 @@ void WebGLRenderingContextBase::clear(GLbitfield mask) {
     }
     ContextGL()->Clear(mask);
   }
-  MarkContextChanged(kCanvasChanged,
-                     CanvasPerformanceMonitor::DrawType::kOther);
+  if (how_to_clear != kClearNeededButDiscarded) {
+    MarkContextChanged(kCanvasChanged,
+                       CanvasPerformanceMonitor::DrawType::kOther);
+  }
 }
 
 void WebGLRenderingContextBase::clearColor(GLfloat r,
@@ -9200,8 +9207,9 @@ bool WebGLRenderingContextBase::ValidateFramebufferStatus(
 
 void WebGLRenderingContextBase::OnBeforeDrawCall(
     CanvasPerformanceMonitor::DrawType draw_type) {
-  ClearIfComposited(kClearCallerDrawOrClear);
-  MarkContextChanged(kCanvasChanged, draw_type);
+  if (ClearIfComposited(kClearCallerDrawOrClear) != kClearNeededButDiscarded) {
+    MarkContextChanged(kCanvasChanged, draw_type);
+  }
 }
 
 void WebGLRenderingContextBase::DispatchContextLostEvent(TimerBase*) {

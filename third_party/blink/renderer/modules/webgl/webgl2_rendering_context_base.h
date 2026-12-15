@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 
+#include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_extension.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h"
 
@@ -25,7 +26,8 @@ class WebGLTransformFeedback;
 class WebGLUniformLocation;
 class WebGLVertexArrayObject;
 
-class WebGL2RenderingContextBase : public WebGLRenderingContextBase {
+class MODULES_EXPORT WebGL2RenderingContextBase
+    : public WebGLRenderingContextBase {
  public:
   void DestroyContext() override;
 
