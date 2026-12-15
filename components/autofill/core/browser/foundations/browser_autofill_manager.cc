@@ -599,16 +599,27 @@ void MaybeImportFromSubmittedForm(AutofillClient& client,
   ProfileTokenQuality::SaveObservationsForFilledFormForAllSubmittedProfiles(
       form, client.GetPersonalDataManager().address_data_manager());
 
-  AutofillAiManager* const ai_manager = client.GetAutofillAiManager();
-  const bool autofill_ai_shows_bubble =
-      ai_manager && (ai_manager->OnFormSubmitted(form, ukm_source_id) ||
-                     ai_manager->MaybeShowWalletReminderNotice(form));
-  if (!autofill_ai_shows_bubble) {
-    // Update Personal Data with the form's submitted data.
+  if (base::FeatureList::IsEnabled(
+          features::kAutofillPrioritizePaymentsSaveOverAutofillAi)) {
+    // Update Personal Data and Autofill AI with the form's submitted data,
+    // prioritizing Payments > Autofill AI > Addresses.
     client.GetFormDataImporter()->ImportAndProcessFormData(
         form, client.IsAutofillProfileEnabled(),
         client.GetPaymentsAutofillClient()->IsAutofillPaymentMethodsEnabled(),
         ukm_source_id);
+  } else {
+    AutofillAiManager* const ai_manager = client.GetAutofillAiManager();
+    const bool autofill_ai_prompt_potentially_shown =
+        ai_manager && (ai_manager->OnFormSubmitted(form, ukm_source_id,
+                                                   /*allow_prompt=*/true) ||
+                       ai_manager->MaybeShowWalletReminderNotice(form));
+    if (!autofill_ai_prompt_potentially_shown) {
+      // Update Personal Data with the form's submitted data.
+      client.GetFormDataImporter()->ImportAndProcessFormData(
+          form, client.IsAutofillProfileEnabled(),
+          client.GetPaymentsAutofillClient()->IsAutofillPaymentMethodsEnabled(),
+          ukm_source_id);
+    }
   }
   client.GetSingleFieldFillRouter().OnWillSubmitForm(form.ToFormData(), &form);
 }

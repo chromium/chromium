@@ -5,13 +5,17 @@
 #include "chrome/browser/ui/autofill/bubble_manager_impl.h"
 
 #include <memory>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "base/memory/raw_ref.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/autofill/bubble_controller_base.h"
 #include "chrome/browser/ui/autofill/bubble_manager.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/autofill/core/common/autofill_features.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_web_contents_factory.h"
@@ -1123,5 +1127,87 @@ TEST_F(BubbleManagerImplTest,
   EXPECT_FALSE(bubble_manager().HasConflictingPendingBubble(
       BubbleType::kSaveUpdateAddress));
 }
+
+struct BubblePriorityTestCase {
+  std::string test_name;
+  bool prioritize_payments_over_autofill_ai;
+  BubbleType initial_type;
+  BubbleType preempting_type;
+};
+
+class BubbleManagerImplPriorityTest
+    : public BubbleManagerImplTest,
+      public ::testing::WithParamInterface<BubblePriorityTestCase> {
+ public:
+  BubbleManagerImplPriorityTest() {
+    feature_list_.InitWithFeatureState(
+        features::kAutofillPrioritizePaymentsSaveOverAutofillAi,
+        GetParam().prioritize_payments_over_autofill_ai);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Tests bubble preemption order under
+// `kAutofillPrioritizePaymentsSaveOverAutofillAi` (enabled vs. disabled).
+TEST_P(BubbleManagerImplPriorityTest, PreemptsLowerPriorityBubble) {
+  const BubblePriorityTestCase& test_case = GetParam();
+  std::unique_ptr<MockBubbleController> initial_controller =
+      CreateController(test_case.initial_type);
+  std::unique_ptr<MockBubbleController> preempting_controller =
+      CreateController(test_case.preempting_type);
+
+  bubble_manager().RequestShowController(*initial_controller,
+                                         /*force_show=*/false);
+  ASSERT_TRUE(initial_controller->IsShowingBubble());
+
+  bubble_manager().RequestShowController(*preempting_controller,
+                                         /*force_show=*/false);
+  EXPECT_FALSE(initial_controller->IsShowingBubble());
+  EXPECT_TRUE(preempting_controller->IsShowingBubble());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    BubbleManagerImplPriorityTest,
+    ::testing::Values(
+        BubblePriorityTestCase{
+            .test_name = "SaveCardPreemptsAutofillAi",
+            .prioritize_payments_over_autofill_ai = true,
+            .initial_type = BubbleType::kSaveUpdateAutofillAi,
+            .preempting_type = BubbleType::kSaveUpdateCard},
+        BubblePriorityTestCase{
+            .test_name = "VcnEnrollPreemptsAutofillAi",
+            .prioritize_payments_over_autofill_ai = true,
+            .initial_type = BubbleType::kSaveUpdateAutofillAi,
+            .preempting_type = BubbleType::kVirtualCardEnrollConfirmation},
+        BubblePriorityTestCase{
+            .test_name = "SaveIbanPreemptsAutofillAi",
+            .prioritize_payments_over_autofill_ai = true,
+            .initial_type = BubbleType::kSaveUpdateAutofillAi,
+            .preempting_type = BubbleType::kSaveIban},
+        BubblePriorityTestCase{
+            .test_name = "MandatoryReauthPreemptsAutofillAi",
+            .prioritize_payments_over_autofill_ai = true,
+            .initial_type = BubbleType::kSaveUpdateAutofillAi,
+            .preempting_type = BubbleType::kMandatoryReauth},
+        BubblePriorityTestCase{.test_name = "PasswordPreemptsSaveCard",
+                               .prioritize_payments_over_autofill_ai = true,
+                               .initial_type = BubbleType::kSaveUpdateCard,
+                               .preempting_type = BubbleType::kPassword},
+        BubblePriorityTestCase{
+            .test_name = "AutofillAiPreemptsAddress",
+            .prioritize_payments_over_autofill_ai = true,
+            .initial_type = BubbleType::kSaveUpdateAddress,
+            .preempting_type = BubbleType::kSaveUpdateAutofillAi},
+        BubblePriorityTestCase{
+            .test_name = "FlagOff_AutofillAiPreemptsSaveCard",
+            .prioritize_payments_over_autofill_ai = false,
+            .initial_type = BubbleType::kSaveUpdateCard,
+            .preempting_type = BubbleType::kSaveUpdateAutofillAi}),
+    [](const ::testing::TestParamInfo<BubblePriorityTestCase>& info) {
+      return info.param.test_name;
+    });
 
 }  // namespace autofill

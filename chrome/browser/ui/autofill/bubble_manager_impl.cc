@@ -10,11 +10,13 @@
 #include "base/auto_reset.h"
 #include "base/callback_list.h"
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/autofill/bubble_controller_base.h"
+#include "components/autofill/core/common/autofill_features.h"
 #include "components/tabs/public/tab_interface.h"
 
 namespace autofill {
@@ -26,6 +28,10 @@ constexpr base::TimeDelta kPendingRequestTimeout = base::Seconds(3600);
 // Helper to get the priority for a given bubble `type`. Higher number
 // indicates higher priority.
 int GetPriorityForBubbleType(BubbleType type) {
+  auto prioritize_payments_over_autofill_ai = [] {
+    return base::FeatureList::IsEnabled(
+        features::kAutofillPrioritizePaymentsSaveOverAutofillAi);
+  };
   switch (type) {
     case BubbleType::kOmniboxAutofill:
       return 14;
@@ -34,15 +40,15 @@ int GetPriorityForBubbleType(BubbleType type) {
     case BubbleType::kPassword:
       return 12;
     case BubbleType::kSaveUpdateAutofillAi:
-      return 11;
+      return prioritize_payments_over_autofill_ai() ? 7 : 11;
     case BubbleType::kSaveUpdateCard:
-      return 10;
+      return prioritize_payments_over_autofill_ai() ? 11 : 10;
     case BubbleType::kVirtualCardEnrollConfirmation:
-      return 9;
+      return prioritize_payments_over_autofill_ai() ? 10 : 9;
     case BubbleType::kSaveIban:
-      return 8;
+      return prioritize_payments_over_autofill_ai() ? 9 : 8;
     case BubbleType::kMandatoryReauth:
-      return 7;
+      return prioritize_payments_over_autofill_ai() ? 8 : 7;
     case BubbleType::kSaveUpdateAddress:
       return 6;
     case BubbleType::kOfferNotification:

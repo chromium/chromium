@@ -31,7 +31,7 @@ class MockAutofillAiManager : public AutofillAiManager {
               (override));
   MOCK_METHOD(bool,
               OnFormSubmitted,
-              (const FormStructure&, ukm::SourceId),
+              (const FormStructure&, ukm::SourceId, bool),
               (override));
   MOCK_METHOD(bool,
               MaybeShowWalletReminderNotice,

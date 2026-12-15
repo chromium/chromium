@@ -30,7 +30,6 @@
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
-#include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
@@ -552,7 +551,8 @@ AutofillAiManager::GetRecentUserInteractionForHats(FormGlobalId form_id) const {
 }
 
 bool AutofillAiManager::OnFormSubmitted(const FormStructure& form,
-                                        ukm::SourceId ukm_source_id) {
+                                        ukm::SourceId ukm_source_id,
+                                        bool allow_prompt) {
   logger_.RecordFormMetrics(form, ukm_source_id, /*submission_state=*/true,
                             GetAutofillAiOptInStatus(*client_));
   // There are a few prompt/import scenarios a user can find, depending on
@@ -570,57 +570,64 @@ bool AutofillAiManager::OnFormSubmitted(const FormStructure& form,
   //    entity. If the user has Wallet enabled and the resulting entity is not a
   //    duplicate of data saved in Wallet, a save prompt to Wallet is shown. On
   //    acceptance, the local entity is removed.
-  return MaybeImportForm(form, ukm_source_id);
+  return MaybeImportForm(form, ukm_source_id, allow_prompt);
 }
 
 bool AutofillAiManager::MaybeImportForm(const FormStructure& form,
-                                        ukm::SourceId ukm_source_id) {
+                                        ukm::SourceId ukm_source_id,
+                                        bool allow_prompt) {
   std::vector<EntityImportPromptCandidate> prompt_candidates =
       GetEntityPromptCandidates(form);
-
-  bool prompt_shown = false;
-  for (auto& [prompt_type, candidate_entity] : prompt_candidates) {
-    base::UmaHistogramBoolean(
-        base::StringPrintf("Autofill.Ai.PromptSuppression.%s.%s",
-                           EntityPromptTypeToMetricsString(prompt_type),
-                           EntityTypeToMetricsString(candidate_entity.type())),
-        prompt_shown);
-
-    if (prompt_shown) {
-      continue;
-    }
-
-    prompt_shown = true;
-    std::optional<EntityInstance> old_entity;
-    if (prompt_type == AutofillClient::AutofillAiImportPromptType::kUpdate) {
-      old_entity = *client_->GetEntityDataManager()->GetEntityInstance(
-          candidate_entity.guid());
-    }
-    const bool is_save_synchronous = !IsSaveAsynchronous(
-        candidate_entity.type(), candidate_entity.record_type());
-    const bool is_save_prompt =
-        prompt_type == AutofillClient::AutofillAiImportPromptType::kSave;
-    WalletPassAccessManager* const wallet_pass_access_manager =
-        client_->GetWalletPassAccessManager();
-    if (wallet_pass_access_manager &&
-        IsEligibleForWalletPassDisclosure(is_save_prompt, candidate_entity)) {
-      LogWalletNoticeFunnelEvent(
-          AutofillAiWalletNoticeFunnelEvents::kFetchingUpsertDetails);
-      const EntityType entity_type = candidate_entity.type();
-      wallet_pass_access_manager->GetDetailsForUpsertPass(
-          entity_type,
-          base::BindOnce(&AutofillAiManager::OnGetDetailsForUpsertPassResponse,
-                         GetWeakPtr(), form.ToFormData(), ukm_source_id,
-                         prompt_type, std::move(candidate_entity),
-                         std::move(old_entity), is_save_synchronous));
-    } else {
-      ShowEntityImportBubble(form.ToFormData(), ukm_source_id, prompt_type,
-                             std::move(candidate_entity), std::move(old_entity),
-                             is_save_synchronous, /*public_passes_notice=*/{},
-                             /*legal_message_token=*/std::nullopt);
-    }
+  if (prompt_candidates.empty()) {
+    return false;
   }
-  return prompt_shown;
+
+  auto& [prompt_type, candidate_entity] = prompt_candidates[0];
+  LogPromptSuppressionMetrics(
+      prompt_type, candidate_entity.type(),
+      allow_prompt ? AutofillAiPromptSuppressionCause::kNotSuppressed
+                   : AutofillAiPromptSuppressionCause::
+                         kSuppressedByHigherPriorityPrompt);
+  for (const auto& [suppressed_prompt_type, suppressed_entity] :
+       base::span(prompt_candidates).subspan<1>()) {
+    LogPromptSuppressionMetrics(
+        suppressed_prompt_type, suppressed_entity.type(),
+        AutofillAiPromptSuppressionCause::kSuppressedByAutofillAiPrompt);
+  }
+
+  if (!allow_prompt) {
+    return false;
+  }
+
+  std::optional<EntityInstance> old_entity;
+  if (prompt_type == AutofillClient::AutofillAiImportPromptType::kUpdate) {
+    old_entity = *client_->GetEntityDataManager()->GetEntityInstance(
+        candidate_entity.guid());
+  }
+  const bool is_save_synchronous = !IsSaveAsynchronous(
+      candidate_entity.type(), candidate_entity.record_type());
+  const bool is_save_prompt =
+      prompt_type == AutofillClient::AutofillAiImportPromptType::kSave;
+  WalletPassAccessManager* const wallet_pass_access_manager =
+      client_->GetWalletPassAccessManager();
+  if (wallet_pass_access_manager &&
+      IsEligibleForWalletPassDisclosure(is_save_prompt, candidate_entity)) {
+    LogWalletNoticeFunnelEvent(
+        AutofillAiWalletNoticeFunnelEvents::kFetchingUpsertDetails);
+    const EntityType entity_type = candidate_entity.type();
+    wallet_pass_access_manager->GetDetailsForUpsertPass(
+        entity_type,
+        base::BindOnce(&AutofillAiManager::OnGetDetailsForUpsertPassResponse,
+                       GetWeakPtr(), form.ToFormData(), ukm_source_id,
+                       prompt_type, std::move(candidate_entity),
+                       std::move(old_entity), is_save_synchronous));
+  } else {
+    ShowEntityImportBubble(form.ToFormData(), ukm_source_id, prompt_type,
+                           std::move(candidate_entity), std::move(old_entity),
+                           is_save_synchronous, /*public_passes_notice=*/{},
+                           /*legal_message_token=*/std::nullopt);
+  }
+  return true;
 }
 
 bool AutofillAiManager::MaybeShowWalletReminderNotice(

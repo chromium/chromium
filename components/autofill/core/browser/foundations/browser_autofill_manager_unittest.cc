@@ -6540,9 +6540,33 @@ TEST_F(BrowserAutofillManagerTest_MockAutofillAi,
               Contains(EqualsSuggestion(SuggestionType::kAddressEntry)));
 }
 
+class BrowserAutofillManagerTest_MockAutofillAi_ImportPriority
+    : public BrowserAutofillManagerTest_MockAutofillAi,
+      public testing::WithParamInterface<bool> {
+ public:
+  BrowserAutofillManagerTest_MockAutofillAi_ImportPriority() {
+    feature_list_.InitWithFeatureState(
+        features::kAutofillPrioritizePaymentsSaveOverAutofillAi,
+        prioritize_payments_over_autofill_ai());
+  }
+
+  bool prioritize_payments_over_autofill_ai() const { return GetParam(); }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    BrowserAutofillManagerTest_MockAutofillAi_ImportPriority,
+    testing::Bool(),
+    [](const testing::TestParamInfo<bool>& info) {
+      return info.param ? "PrioritizePayments" : "Default";
+    });
+
 // Tests that an Autofill profile is not imported into the address data manager
 // when the submitted form was imported by AutofillAI.
-TEST_F(BrowserAutofillManagerTest_MockAutofillAi,
+TEST_P(BrowserAutofillManagerTest_MockAutofillAi_ImportPriority,
        ProfileNotImportedOnSuccessfulAutofillAiImport) {
   TestAddressDataManager& adm = personal_data().test_address_data_manager();
   FormData form = CreateTestAddressFormData();
@@ -6560,7 +6584,8 @@ TEST_F(BrowserAutofillManagerTest_MockAutofillAi,
   // prediction improvements.
   adm.ClearProfiles();
   ASSERT_TRUE(adm.GetProfiles().empty());
-  EXPECT_CALL(mock_ai_manager(), OnFormSubmitted).WillOnce(Return(true));
+  EXPECT_CALL(mock_ai_manager(), OnFormSubmitted(_, _, /*allow_prompt=*/true))
+      .WillOnce(Return(true));
   EXPECT_CALL(mock_ai_manager(), MaybeShowWalletReminderNotice).Times(0);
   FormSubmitted(response_data);
   EXPECT_TRUE(adm.GetProfiles().empty());
@@ -6568,7 +6593,7 @@ TEST_F(BrowserAutofillManagerTest_MockAutofillAi,
 
 // Tests that an Autofill profile is imported into the address data manager when
 // the submitted form was not imported by AutofillAI.
-TEST_F(BrowserAutofillManagerTest_MockAutofillAi,
+TEST_P(BrowserAutofillManagerTest_MockAutofillAi_ImportPriority,
        ProfileImportedOnFailedAutofillAiImport) {
   TestAddressDataManager& adm = personal_data().test_address_data_manager();
   FormData form = CreateTestAddressFormData();
@@ -6585,9 +6610,18 @@ TEST_F(BrowserAutofillManagerTest_MockAutofillAi,
   // that the profile is imported again.
   adm.ClearProfiles();
   ASSERT_TRUE(adm.GetProfiles().empty());
-  EXPECT_CALL(mock_ai_manager(), OnFormSubmitted).WillOnce(Return(false));
-  EXPECT_CALL(mock_ai_manager(), MaybeShowWalletReminderNotice)
+  EXPECT_CALL(mock_ai_manager(), OnFormSubmitted(_, _, /*allow_prompt=*/true))
       .WillOnce(Return(false));
+  if (prioritize_payments_over_autofill_ai()) {
+    // With the flag on, the address prompt suppresses Autofill AI's Wallet
+    // reminder notice.
+    EXPECT_CALL(mock_ai_manager(), MaybeShowWalletReminderNotice).Times(0);
+  } else {
+    // With the flag off, Autofill AI's Wallet reminder notice is checked before
+    // `FormDataImporter` runs.
+    EXPECT_CALL(mock_ai_manager(), MaybeShowWalletReminderNotice)
+        .WillOnce(Return(false));
+  }
   FormSubmitted(response_data);
   EXPECT_FALSE(adm.GetProfiles().empty());
 }
@@ -6597,6 +6631,9 @@ TEST_F(BrowserAutofillManagerTest_MockAutofillAi,
 // notice.
 TEST_F(BrowserAutofillManagerTest_MockAutofillAi,
        ProfileNotImportedWhenAutofillAiShowsWalletReminderNotice) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAutofillPrioritizePaymentsSaveOverAutofillAi);
   TestAddressDataManager& adm = personal_data().test_address_data_manager();
   FormData form = CreateTestAddressFormData();
   FormsSeen({form});
@@ -6607,7 +6644,8 @@ TEST_F(BrowserAutofillManagerTest_MockAutofillAi,
 
   adm.ClearProfiles();
   ASSERT_TRUE(adm.GetProfiles().empty());
-  EXPECT_CALL(mock_ai_manager(), OnFormSubmitted).WillOnce(Return(false));
+  EXPECT_CALL(mock_ai_manager(), OnFormSubmitted(_, _, /*allow_prompt=*/true))
+      .WillOnce(Return(false));
   EXPECT_CALL(mock_ai_manager(), MaybeShowWalletReminderNotice)
       .WillOnce(Return(true));
   FormSubmitted(response_data);

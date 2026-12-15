@@ -366,7 +366,7 @@ TEST_F(AutofillAiManagerTest, OnFieldTypesDetermined_UpdatesLoggerReadiness) {
       /*small_forms_were_parsed=*/false);
 
   base::HistogramTester histogram_tester;
-  manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+  manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}, /*allow_prompt=*/true);
   histogram_tester.ExpectUniqueSample("Autofill.Ai.KeyMetrics.FillingReadiness",
                                       1, 1);
   histogram_tester.ExpectUniqueSample(
@@ -506,7 +506,8 @@ TEST_F(AutofillAiManagerTest,
       /*update_suggestions_callback=*/{});
 
   base::HistogramTester histogram_tester;
-  manager().OnFormSubmitted(form_structure, /*ukm_source_id=*/{});
+  manager().OnFormSubmitted(form_structure, /*ukm_source_id=*/{},
+                            /*allow_prompt=*/true);
 
   histogram_tester.ExpectUniqueSample(
       "Autofill.Ai.KeyMetrics.FillingAssistance.Order.PersonalContext", false,
@@ -558,7 +559,8 @@ TEST_F(AutofillAiManagerTest,
       /*update_suggestions_callback=*/{});
 
   base::HistogramTester histogram_tester;
-  manager().OnFormSubmitted(form_structure, /*ukm_source_id=*/{});
+  manager().OnFormSubmitted(form_structure, /*ukm_source_id=*/{},
+                            /*allow_prompt=*/true);
 
   histogram_tester.ExpectUniqueSample(
       "Autofill.Ai.KeyMetrics.FillingAssistance.Shipment.PersonalContext",
@@ -598,7 +600,8 @@ TEST_F(AutofillAiManagerTest,
       /*update_suggestions_callback=*/{});
 
   base::HistogramTester histogram_tester;
-  manager().OnFormSubmitted(form_structure, /*ukm_source_id=*/{});
+  manager().OnFormSubmitted(form_structure, /*ukm_source_id=*/{},
+                            /*allow_prompt=*/true);
 
   histogram_tester.ExpectTotalCount(
       "Autofill.Ai.KeyMetrics.FillingAcceptance.Order.PersonalContext", 0);
@@ -723,7 +726,8 @@ TEST_F(AutofillAiManagerImportFormTest,
       .WillOnce(
           RunOnceCallback<4>(kDeclineBubble, std::nullopt, kDeclineUIContext));
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form_edited, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form_edited, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 
   // 3. Scenario B: The user submits the form WITHOUT editing anything.
   // The observed entity matches the personal context entity exactly (subset).
@@ -739,8 +743,8 @@ TEST_F(AutofillAiManagerImportFormTest,
   // We expect ShowEntityImportBubble NOT to be called.
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
 
-  EXPECT_FALSE(
-      manager().OnFormSubmitted(*form_not_edited, /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().OnFormSubmitted(*form_not_edited, /*ukm_source_id=*/{},
+                                         /*allow_prompt=*/true));
 }
 
 class AutofillAiManagerPersonalContextSaveTest
@@ -791,7 +795,8 @@ TEST_F(AutofillAiManagerPersonalContextSaveTest,
   form->field(1)->set_value(u"12345678");
 
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
-  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                         /*allow_prompt=*/true));
 }
 
 // Tests that editing an unconfirmed personal context entity offers to save only
@@ -814,7 +819,8 @@ TEST_F(AutofillAiManagerPersonalContextSaveTest,
           SaveArg<0>(&offered_entity),
           RunOnceCallback<4>(kDeclineBubble, std::nullopt, kDeclineUIContext)));
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   ASSERT_TRUE(offered_entity.has_value());
   EXPECT_THAT(
       *offered_entity,
@@ -859,7 +865,8 @@ TEST_F(AutofillAiManagerPersonalContextSaveTest,
   EXPECT_CALL(wallet_manager(), SaveWalletEntityInstance)
       .WillOnce(WithArgs<0, 2>(ReplyWithMaskedEntity()));
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   ASSERT_TRUE(offered_entity.has_value());
   EXPECT_EQ(offered_entity->record_type(),
             EntityInstance::RecordType::kServerWallet);
@@ -910,7 +917,8 @@ TEST_F(AutofillAiManagerPersonalContextSaveTest,
       .WillOnce(
           RunOnceCallback<4>(kAcceptBubble, std::nullopt, kAcceptUIContext));
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 
   // Wait for the DB write first so `RunUntil()` only polls in-memory state
   // while `ThreadPool` deduplicates the personal context entity, avoiding
@@ -959,7 +967,8 @@ TEST_F(AutofillAiManagerPersonalContextSaveTest,
           SaveArg<0>(&offered_entity),
           RunOnceCallback<4>(kDeclineBubble, std::nullopt, kDeclineUIContext)));
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   ASSERT_TRUE(offered_entity.has_value());
   EXPECT_THAT(
       *offered_entity,
@@ -1020,7 +1029,8 @@ TEST_F(AutofillAiManagerPersonalContextSaveTest,
           SaveArg<0>(&offered_entity),
           RunOnceCallback<4>(kDeclineBubble, std::nullopt, kDeclineUIContext)));
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   ASSERT_TRUE(offered_entity.has_value());
   EXPECT_FALSE(offered_entity->IsMaskedEntity());
   EXPECT_THAT(
@@ -1074,24 +1084,25 @@ TEST_F(AutofillAiManagerImportFormTest, StrikesForSavePromptsPerUrl) {
                                      kDeclineUIContext));
   }
 
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
   ASSERT_TRUE(manager().OnFormSubmitted(
-      *CreatePassportForm(kOtherPassportNumber), /*ukm_source_id=*/{}));
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
+  ASSERT_TRUE(
+      manager().OnFormSubmitted(*CreatePassportForm(kOtherPassportNumber),
+                                /*ukm_source_id=*/{}, /*allow_prompt=*/true));
   // The fourth attempt is ignored.
-  EXPECT_FALSE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
 
   // But submitting on a different page leads to a prompt.
   check.Call();
   EXPECT_TRUE(manager().OnFormSubmitted(
       *CreatePassportForm(kDefaultPassportNumber, "https://other.com"),
-      /*ukm_source_id=*/{}));
+      /*ukm_source_id=*/{}, /*allow_prompt=*/true));
   // And so does submitting a different entity type on the original page.
-  EXPECT_TRUE(
-      manager().OnFormSubmitted(*CreateVehicleForm(), /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(
+      *CreateVehicleForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
 }
 
 // Tests that save prompts are only shown three times per strike attribute (in
@@ -1122,26 +1133,26 @@ TEST_F(AutofillAiManagerImportFormTest, StrikesForSavePromptsPerAttribute) {
                                      kDeclineUIContext));
   }
 
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
   // The next attempt is ignored, even though it is a different domain.
   EXPECT_FALSE(manager().OnFormSubmitted(
       *CreatePassportForm(kDefaultPassportNumber, "https://other.com"),
-      /*ukm_source_id*/ {}));
+      /*ukm_source_id*/ {}, /*allow_prompt=*/true));
 
   // But submitting a different passport number leads to a prompt.
   check.Call();
   EXPECT_TRUE(manager().OnFormSubmitted(
       *CreatePassportForm(kOtherPassportNumber, "https://other.com"),
-      /*ukm_source_id*/ {}));
+      /*ukm_source_id*/ {}, /*allow_prompt=*/true));
 }
 
 // Tests that migration prompts are only shown three times per strike attribute
@@ -1184,24 +1195,31 @@ TEST_F(AutofillAiManagerImportFormTest,
   }
 
   std::unique_ptr<FormStructure> form = CreateVehicleForm();
-  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
-  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
-  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
-  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
-  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
+  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
+  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
+  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
+  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 
   // The next attempt is ignored, even though it is a different domain.
   std::unique_ptr<FormStructure> different_domain =
       CreateVehicleForm(kDefaultLicensePlate, "https://other.com");
   EXPECT_FALSE(manager().OnFormSubmitted(*different_domain,
-                                         /*ukm_source_id*/ {}));
+                                         /*ukm_source_id*/ {},
+                                         /*allow_prompt=*/true));
 
   // But submitting a different license plate and vin number leads to a prompt.
   std::unique_ptr<FormStructure> different_plate_form =
       CreateVehicleForm(kOtherLicensePlate, "https://other.com");
   check.Call();
   EXPECT_TRUE(manager().OnFormSubmitted(*different_plate_form,
-                                        /*ukm_source_id*/ {}));
+                                        /*ukm_source_id*/ {},
+                                        /*allow_prompt=*/true));
 }
 
 // Tests that update prompts are only shown three times per entity that is to
@@ -1256,41 +1274,41 @@ TEST_F(AutofillAiManagerImportFormTest, StrikesForUpdates) {
             kDeclineBubble, std::nullopt, kDeclineUIContext));
   }
 
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
   // The first dialog was accepted.
   EXPECT_THAT(GetEntityInstances(), SizeIs(1));
 
   // Simulate three submissions - the last prompt is accepted.
   ASSERT_TRUE(manager().OnFormSubmitted(
       *CreatePassportForm(kDefaultPassportNumber, kDefaultUrl, kOtherName),
-      /*ukm_source_id=*/{}));
+      /*ukm_source_id=*/{}, /*allow_prompt=*/true));
   ASSERT_TRUE(manager().OnFormSubmitted(
       *CreatePassportForm(kDefaultPassportNumber, kDefaultUrl, kOtherName),
-      /*ukm_source_id=*/{}));
+      /*ukm_source_id=*/{}, /*allow_prompt=*/true));
   ASSERT_TRUE(manager().OnFormSubmitted(
       *CreatePassportForm(kDefaultPassportNumber, kDefaultUrl, kOtherName),
-      /*ukm_source_id=*/{}));
+      /*ukm_source_id=*/{}, /*allow_prompt=*/true));
 
   // Simulate six more submissions - 2 ignored, 3 declined and 1 blocked prompt.
   EXPECT_TRUE(manager().OnFormSubmitted(
       *CreatePassportForm(kDefaultPassportNumber, kDefaultUrl, kOtherName2),
-      /*ukm_source_id=*/{}));
+      /*ukm_source_id=*/{}, /*allow_prompt=*/true));
   EXPECT_TRUE(manager().OnFormSubmitted(
       *CreatePassportForm(kDefaultPassportNumber, kDefaultUrl, kOtherName2),
-      /*ukm_source_id=*/{}));
+      /*ukm_source_id=*/{}, /*allow_prompt=*/true));
   EXPECT_TRUE(manager().OnFormSubmitted(
       *CreatePassportForm(kDefaultPassportNumber, kDefaultUrl, kOtherName2),
-      /*ukm_source_id=*/{}));
+      /*ukm_source_id=*/{}, /*allow_prompt=*/true));
   EXPECT_TRUE(manager().OnFormSubmitted(
       *CreatePassportForm(kDefaultPassportNumber, kDefaultUrl, kOtherName2),
-      /*ukm_source_id=*/{}));
+      /*ukm_source_id=*/{}, /*allow_prompt=*/true));
   EXPECT_TRUE(manager().OnFormSubmitted(
       *CreatePassportForm(kDefaultPassportNumber, kDefaultUrl, kOtherName2),
-      /*ukm_source_id=*/{}));
+      /*ukm_source_id=*/{}, /*allow_prompt=*/true));
   EXPECT_FALSE(manager().OnFormSubmitted(
       *CreatePassportForm(kDefaultPassportNumber, kDefaultUrl, kOtherName2),
-      /*ukm_source_id=*/{}));
+      /*ukm_source_id=*/{}, /*allow_prompt=*/true));
 }
 
 // Tests that accepting a save prompt for an entity resets the strike counter
@@ -1341,30 +1359,34 @@ TEST_F(AutofillAiManagerImportFormTest, AcceptingResetsStrikesPerUrl) {
             kDeclineBubble, std::nullopt, kDeclineUIContext));
   }
 
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreateVehicleForm(), /*ukm_source_id=*/{}));
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreateVehicleForm(), /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreateVehicleForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreateVehicleForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
   check.Call();
 
   // This one will be accepted.
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
 
   // Now attempt to show more dialogs.
   EXPECT_TRUE(manager().OnFormSubmitted(*CreateVehicleForm(kOtherLicensePlate),
-                                        /*ukm_source_id=*/{}));
+                                        /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   // This one will be ignored because strikes were only reset for passports.
   EXPECT_FALSE(manager().OnFormSubmitted(*CreateVehicleForm(kOtherLicensePlate),
-                                         /*ukm_source_id=*/{}));
-  EXPECT_TRUE(manager().OnFormSubmitted(
-      *CreatePassportForm(kOtherPassportNumber), /*ukm_source_id=*/{}));
-  EXPECT_TRUE(manager().OnFormSubmitted(
-      *CreatePassportForm(kOtherPassportNumber), /*ukm_source_id=*/{}));
+                                         /*ukm_source_id=*/{},
+                                         /*allow_prompt=*/true));
+  EXPECT_TRUE(
+      manager().OnFormSubmitted(*CreatePassportForm(kOtherPassportNumber),
+                                /*ukm_source_id=*/{}, /*allow_prompt=*/true));
+  EXPECT_TRUE(
+      manager().OnFormSubmitted(*CreatePassportForm(kOtherPassportNumber),
+                                /*ukm_source_id=*/{}, /*allow_prompt=*/true));
 }
 
 // Tests that accepting a save prompt for an entity resets the strike counter
@@ -1399,22 +1421,22 @@ TEST_F(AutofillAiManagerImportFormTest, AcceptingResetsStrikesPerAttribute) {
             kDeclineBubble, std::nullopt, kDeclineUIContext));
   }
 
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
   // This one will be accepted.
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
 
   // User deletes the passport.
   ASSERT_THAT(GetEntityInstances(), SizeIs(1));
   RemoveEntityInstance(GetEntityInstances()[0].guid());
 
-  EXPECT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
-  EXPECT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
+  EXPECT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
 }
 
 // Same as above, but the user now accepts the prompt by pressing the "Done"
@@ -1450,22 +1472,22 @@ TEST_F(AutofillAiManagerImportFormTest,
             kDeclineBubble, std::nullopt, kDeclineUIContext));
   }
 
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
   // This one will be accepted.
-  ASSERT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
 
   // User deletes the passport.
   ASSERT_THAT(GetEntityInstances(), SizeIs(1));
   RemoveEntityInstance(GetEntityInstances()[0].guid());
 
-  EXPECT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
-  EXPECT_TRUE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
+  EXPECT_TRUE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
 }
 
 // Tests that the import prompt is not shown for a private pass when
@@ -1482,8 +1504,8 @@ TEST_F(AutofillAiManagerImportFormTest,
   base::HistogramTester histogram_tester;
 
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
-  EXPECT_FALSE(
-      manager().OnFormSubmitted(*CreatePassportForm(), /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().OnFormSubmitted(
+      *CreatePassportForm(), /*ukm_source_id=*/{}, /*allow_prompt=*/true));
   histogram_tester.ExpectUniqueSample(
       "Autofill.Ai.Import.CapabilityUnknown.EquallyWeightedButtons", true, 1);
 }
@@ -1524,27 +1546,32 @@ TEST_F(AutofillAiManagerImportFormTest, StrikesForMigrationPromptsPerUrl) {
 
   std::unique_ptr<FormStructure> submitted_form_entity_with_default_plate =
       CreateVehicleForm();
-  ASSERT_TRUE(manager().OnFormSubmitted(
-      *submitted_form_entity_with_default_plate, /*ukm_source_id=*/{}));
-  ASSERT_TRUE(manager().OnFormSubmitted(
-      *submitted_form_entity_with_default_plate, /*ukm_source_id=*/{}));
+  ASSERT_TRUE(
+      manager().OnFormSubmitted(*submitted_form_entity_with_default_plate,
+                                /*ukm_source_id=*/{}, /*allow_prompt=*/true));
+  ASSERT_TRUE(
+      manager().OnFormSubmitted(*submitted_form_entity_with_default_plate,
+                                /*ukm_source_id=*/{}, /*allow_prompt=*/true));
   // Note that this leads to a regular save prompt, however it is counted
   // towards the same strike database.
   std::unique_ptr<FormStructure> submitted_form_entity_with_other_plate =
       CreateVehicleForm(kOtherLicensePlate);
   ASSERT_TRUE(manager().OnFormSubmitted(*submitted_form_entity_with_other_plate,
-                                        /*ukm_source_id=*/{}));
+                                        /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 
   // The fourth attempt is ignored.
-  EXPECT_FALSE(manager().OnFormSubmitted(
-      *submitted_form_entity_with_default_plate, /*ukm_source_id=*/{}));
+  EXPECT_FALSE(
+      manager().OnFormSubmitted(*submitted_form_entity_with_default_plate,
+                                /*ukm_source_id=*/{}, /*allow_prompt=*/true));
   check.Call();
 
   // But submitting on a different page leads to a prompt.
   std::unique_ptr<FormStructure> other_domain_form =
       CreateVehicleForm(kDefaultLicensePlate, "https://other.com");
   EXPECT_TRUE(manager().OnFormSubmitted(*other_domain_form,
-                                        /*ukm_source_id=*/{}));
+                                        /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 }
 
 // Tests that accepting a migration prompt for an entity resets the strike
@@ -1588,20 +1615,25 @@ TEST_F(AutofillAiManagerImportFormTest, AcceptingMigrationResetsStrikesPerUrl) {
   }
 
   std::unique_ptr<FormStructure> form = CreateVehicleForm();
-  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
-  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
+  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   check.Call();
 
   // This one will be accepted.
-  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 
   // Now attempt to show more dialogs.
   std::unique_ptr<FormStructure> other_plate_form =
       CreateVehicleForm(kOtherLicensePlate);
   EXPECT_TRUE(manager().OnFormSubmitted(*other_plate_form,
-                                        /*ukm_source_id=*/{}));
+                                        /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   EXPECT_TRUE(manager().OnFormSubmitted(*other_plate_form,
-                                        /*ukm_source_id=*/{}));
+                                        /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 }
 
 // Tests that accepting a migration prompt for an entity resets the strike
@@ -1638,13 +1670,18 @@ TEST_F(AutofillAiManagerImportFormTest,
   }
 
   std::unique_ptr<FormStructure> form = CreateVehicleForm();
-  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
-  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
+  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 
   // This one will be accepted.
-  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 }
 
 // Test that disabling the property for, say, identity-related entities
@@ -1670,12 +1707,14 @@ TEST_F(AutofillAiManagerImportFormTest,
   autofill_client().GetPrefs()->SetBoolean(
       prefs::kAutofillAiIdentityEntitiesEnabled, false);
   check.Call("pref disabled");
-  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                         /*allow_prompt=*/true));
 
   autofill_client().GetPrefs()->SetBoolean(
       prefs::kAutofillAiIdentityEntitiesEnabled, true);
   check.Call("pref enabled");
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 }
 
 TEST_F(AutofillAiManagerImportFormTest,
@@ -1694,7 +1733,8 @@ TEST_F(AutofillAiManagerImportFormTest,
   EXPECT_CALL(wallet_manager(), SaveWalletEntityInstance)
       .WillOnce(WithArgs<0, 2>(ReplyWithMaskedEntity()));
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   // This is a save bubble, `old_entity` should not exist.
   EXPECT_FALSE(old_entity.has_value());
   EXPECT_EQ(new_entity->record_type(),
@@ -1729,7 +1769,8 @@ TEST_F(AutofillAiManagerImportFormTest,
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble)
       .WillOnce(MoveArg<4>(&save_callback));
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 
   // Decline the bubble.
   std::move(save_callback).Run(kDeclineBubble, std::nullopt, kDeclineUIContext);
@@ -1747,7 +1788,8 @@ TEST_F(AutofillAiManagerImportFormTest,
   form->field(1)->set_value(u"1234321");
 
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
-  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                         /*allow_prompt=*/true));
 
   // Tests that no entity was saved.
   base::span<const EntityInstance> saved_entities = GetEntityInstances();
@@ -1771,7 +1813,8 @@ TEST_F(AutofillAiManagerImportFormTest, EntityAlreadyStored_DoNotShowPrompt) {
   AddOrUpdateEntityInstance(entity);
 
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
-  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                         /*allow_prompt=*/true));
 
   // Tests that no entity was saved.
   base::span<const EntityInstance> saved_entities = GetEntityInstances();
@@ -1797,7 +1840,8 @@ TEST_F(AutofillAiManagerImportFormTest, NewEntity_ShowPromptAndAccept) {
   EXPECT_CALL(wallet_manager(), SaveWalletEntityInstance)
       .WillOnce(WithArgs<0, 2>(ReplyWithMaskedEntity()));
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   // This is a save bubble, `old_entity` should not exist.
   EXPECT_FALSE(old_entity.has_value());
 
@@ -1834,7 +1878,8 @@ TEST_F(AutofillAiManagerImportFormTest, NewEntity_ShowPromptAndAcceptEdits) {
       .WillOnce(DoAll(SaveArg<0>(&entity), SaveArg<1>(&old_entity),
                       MoveArg<4>(&save_callback)));
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   // This is a save bubble, `old_entity` should not exist.
   EXPECT_FALSE(old_entity.has_value());
 
@@ -1866,7 +1911,8 @@ TEST_F(AutofillAiManagerImportFormTest,
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble)
       .WillOnce(DoAll(SaveArg<0>(&new_entity), SaveArg<1>(&old_entity),
                       MoveArg<4>(&save_callback)));
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   // This is a save bubble, `old_entity` should not exist.
   EXPECT_FALSE(old_entity.has_value());
   EXPECT_EQ(new_entity->record_type(),
@@ -1898,7 +1944,8 @@ TEST_F(AutofillAiManagerImportFormTest, PassportSaveToWallet) {
     EXPECT_CALL(autofill_client(), CloseEntityImportBubble());
   }
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   ASSERT_TRUE(entity_to_save.has_value());
   EXPECT_THAT(GetEntityInstances(),
               ElementsAre(MaskEntityInstance(*entity_to_save)));
@@ -1935,7 +1982,8 @@ TEST_F(AutofillAiManagerImportFormTest, PassportSaveToWalletConsent) {
   }
 
   std::unique_ptr<FormStructure> form = CreatePassportForm();
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 
   // Expect that the consent details are populated correctly and that the same
   // session ID passed to the ConsentAuditor is passed to the Upsert call.
@@ -1969,7 +2017,8 @@ TEST_F(AutofillAiManagerImportFormTest, PassportSaveToWalletConsentDisabled) {
     EXPECT_CALL(autofill_client(), CloseEntityImportBubble());
   }
   std::unique_ptr<FormStructure> form = CreatePassportForm();
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 }
 
 // Tests that if saving a passport to the Wallet fails, it is saved locally
@@ -1999,7 +2048,8 @@ TEST_F(AutofillAiManagerImportFormTest, PassportSaveToWalletFails) {
     EXPECT_CALL(autofill_client(), ShowAutofillAiLocalSaveNotification());
   }
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   ASSERT_TRUE(entity_to_save.has_value());
   EXPECT_THAT(GetEntityInstances(),
               ElementsAre(entity_to_save->CopyWithNewRecordType(
@@ -2039,7 +2089,8 @@ TEST_F(AutofillAiManagerImportFormTest, PassportUpdateToWallet) {
     EXPECT_CALL(autofill_client(), CloseEntityImportBubble());
   }
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   ASSERT_TRUE(entity_to_update.has_value());
   EXPECT_THAT(GetEntityInstances(),
               ElementsAre(MaskEntityInstance(*entity_to_update)));
@@ -2057,7 +2108,8 @@ TEST_F(AutofillAiManagerImportFormTest,
   form->field(2)->set_value(u"ABC1234");
 
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
-  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                         /*allow_prompt=*/true));
 }
 
 // This test ensures that no update prompt is shown for an entity type
@@ -2079,7 +2131,8 @@ TEST_F(AutofillAiManagerImportFormTest,
   form->field(2)->set_value(u"differentCode");
 
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
-  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                         /*allow_prompt=*/true));
 }
 
 TEST_F(AutofillAiManagerImportFormTest, UpdateEntity_NewInfo) {
@@ -2114,7 +2167,8 @@ TEST_F(AutofillAiManagerImportFormTest, UpdateEntity_NewInfo) {
       .WillOnce(WithArgs<0, 1>(ReplyWithMaskedEntity()));
 
   // An update bubble should be shown.
-  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   ASSERT_TRUE(old_entity.has_value());
   ASSERT_EQ(new_entity->record_type(),
             EntityInstance::RecordType::kServerWallet);
@@ -2168,7 +2222,8 @@ TEST_F(AutofillAiManagerImportFormTest,
                       MoveArg<4>(&save_callback)));
 
   // An update bubble should be shown.
-  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   ASSERT_TRUE(old_entity.has_value());
   ASSERT_EQ(existing_entity_without_license_plate, *old_entity);
   ASSERT_EQ(old_entity->record_type(), EntityInstance::RecordType::kLocal);
@@ -2209,7 +2264,8 @@ TEST_F(AutofillAiManagerImportFormTest, WalletableEntity_UpdateAndMigrate) {
                       MoveArg<4>(&save_callback)));
 
   // A migration bubble should be shown.
-  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   ASSERT_FALSE(old_entity.has_value());
   EXPECT_EQ(new_entity->record_type(),
             EntityInstance::RecordType::kServerWallet);
@@ -2248,7 +2304,8 @@ TEST_F(AutofillAiManagerImportFormTest,
       syncer::UserSelectableType::kPayments, false);
 
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
-  ASSERT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  ASSERT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                         /*allow_prompt=*/true));
 }
 
 TEST_F(AutofillAiManagerImportFormTest, UpdateEntity_UpdateInfo) {
@@ -2280,7 +2337,8 @@ TEST_F(AutofillAiManagerImportFormTest, UpdateEntity_UpdateInfo) {
       .WillOnce(WithArgs<0, 1>(ReplyWithMaskedEntity()));
 
   // An update bubble should be shown.
-  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   ASSERT_TRUE(old_entity.has_value());
   // Accept the bubble.
   std::move(save_callback).Run(kAcceptBubble, std::nullopt, kAcceptUIContext);
@@ -2332,7 +2390,8 @@ TEST_F(AutofillAiManagerImportFormTest,
 
   // Since the current entity instance is read only, no prompt should be shown.
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
-  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                         /*allow_prompt=*/true));
 }
 
 TEST_F(AutofillAiManagerImportFormTest, PromptSuppressionMetric) {
@@ -2357,7 +2416,8 @@ TEST_F(AutofillAiManagerImportFormTest, PromptSuppressionMetric) {
   form->field(2)->set_value(u"2025");
 
   base::HistogramTester histogram_tester;
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 
   // Expect that the save prompt for the driver's license was shown and
   // consequently suppressed the update prompt for the vehicle.
@@ -2365,6 +2425,98 @@ TEST_F(AutofillAiManagerImportFormTest, PromptSuppressionMetric) {
       "Autofill.Ai.PromptSuppression.SavePrompt.DriversLicense", 0, 1);
   histogram_tester.ExpectUniqueSample(
       "Autofill.Ai.PromptSuppression.UpdatePrompt.Vehicle", 1, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.Ai.PromptSuppressionWithCause.SavePrompt.DriversLicense",
+      AutofillAiPromptSuppressionCause::kNotSuppressed, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.Ai.PromptSuppressionWithCause.SavePrompt.AllEntities",
+      AutofillAiPromptSuppressionCause::kNotSuppressed, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.Ai.PromptSuppressionWithCause.UpdatePrompt.Vehicle",
+      AutofillAiPromptSuppressionCause::kSuppressedByAutofillAiPrompt, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.Ai.PromptSuppressionWithCause.UpdatePrompt.AllEntities",
+      AutofillAiPromptSuppressionCause::kSuppressedByAutofillAiPrompt, 1);
+}
+
+// Tests that when `allow_prompt` is false, all qualifying entity import
+// candidates are recorded as suppressed: the highest-priority candidate records
+// suppression by a higher-priority prompt and remaining candidates record
+// suppression by another Autofill AI prompt, with no import bubble shown.
+TEST_F(AutofillAiManagerImportFormTest,
+       PromptSuppressionMetric_AllowPromptFalse) {
+  std::unique_ptr<FormStructure> form =
+      CreateFormStructure({DRIVERS_LICENSE_NUMBER, VEHICLE_VIN, VEHICLE_YEAR});
+
+  EntityInstance vehicle = GetVehicleEntityInstance(
+      {.number = u"987654",
+       .year = u"",
+       .record_type = EntityInstance::RecordType::kServerWallet});
+  // Clear vehicle year information so that it qualifies for an update prompt at
+  // submission time.
+  AddOrUpdateEntityInstance(vehicle);
+
+  // Qualifies for a save prompt for the driver's license.
+  form->field(0)->set_value(u"123456");
+
+  // Qualifies for an update prompt for the vehicle.
+  form->field(1)->set_value(
+      vehicle.attribute(AttributeType(AttributeTypeName::kVehicleVin))
+          ->GetRawInfo(VEHICLE_VIN));
+  form->field(2)->set_value(u"2025");
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
+  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                         /*allow_prompt=*/false));
+
+  // Both candidates are recorded as suppressed in the boolean metric; the
+  // cause metric attributes the first to the higher-priority prompt and the
+  // second to the first Autofill AI prompt.
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.Ai.PromptSuppression.SavePrompt.DriversLicense", true, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.Ai.PromptSuppression.UpdatePrompt.Vehicle", true, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.Ai.PromptSuppressionWithCause.SavePrompt.DriversLicense",
+      AutofillAiPromptSuppressionCause::kSuppressedByHigherPriorityPrompt, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.Ai.PromptSuppressionWithCause.SavePrompt.AllEntities",
+      AutofillAiPromptSuppressionCause::kSuppressedByHigherPriorityPrompt, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.Ai.PromptSuppressionWithCause.UpdatePrompt.Vehicle",
+      AutofillAiPromptSuppressionCause::kSuppressedByAutofillAiPrompt, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.Ai.PromptSuppressionWithCause.UpdatePrompt.AllEntities",
+      AutofillAiPromptSuppressionCause::kSuppressedByAutofillAiPrompt, 1);
+}
+
+// Tests that when `allow_prompt` is false, `OnFormSubmitted` suppresses entity
+// import prompts while still recording submission key, funnel, and
+// `PromptSuppression` metrics.
+TEST_F(AutofillAiManagerImportFormTest,
+       OnFormSubmitted_AllowPromptFalse_DoesNotShowBubbleButRecordsMetrics) {
+  std::unique_ptr<FormStructure> form = CreatePassportForm();
+  manager().UpdateLoggerReadinessData(*form);
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
+  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                         /*allow_prompt=*/false));
+
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.Ai.KeyMetrics.FillingReadiness.Passport", false, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.Ai.Funnel.Submitted.ReadinessAfterEligibility.Passport", false,
+      1);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.Ai.PromptSuppression.SavePrompt.Passport", true, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.Ai.PromptSuppressionWithCause.SavePrompt.Passport",
+      AutofillAiPromptSuppressionCause::kSuppressedByHigherPriorityPrompt, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.Ai.PromptSuppressionWithCause.SavePrompt.AllEntities",
+      AutofillAiPromptSuppressionCause::kSuppressedByHigherPriorityPrompt, 1);
 }
 
 TEST_F(AutofillAiManagerImportFormTest,
@@ -2376,7 +2528,8 @@ TEST_F(AutofillAiManagerImportFormTest,
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble)
       .WillOnce(DoAll(SaveArg<0>(&entity_to_save), MoveArg<4>(&save_callback)));
 
-  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   ASSERT_EQ(entity_to_save->record_type(),
             EntityInstance::RecordType::kServerWallet);
 
@@ -2412,7 +2565,8 @@ TEST_F(AutofillAiManagerImportFormTest,
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble)
       .WillOnce(DoAll(SaveArg<0>(&entity_to_save), MoveArg<4>(&save_callback)));
 
-  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  ASSERT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   ASSERT_EQ(entity_to_save->record_type(),
             EntityInstance::RecordType::kServerWallet);
 
@@ -2467,7 +2621,8 @@ TEST_F(AutofillAiManagerImportFormTest,
                   Eq(std::nullopt), /*save_is_synchronous=*/true, _, _))
       .WillOnce(DoAll(SaveArg<3>(&actual_notice), MoveArg<4>(&save_callback)));
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   EXPECT_EQ(actual_notice, expected_notice);
 
   std::move(save_callback).Run(kAcceptBubble, std::nullopt, kAcceptUIContext);
@@ -2518,7 +2673,8 @@ TEST_F(AutofillAiManagerImportFormTest,
       .WillOnce(
           RunOnceCallback<4>(kDeclineBubble, std::nullopt, kDeclineUIContext));
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 
   EXPECT_THAT(
       histogram_tester.GetAllSamples("Autofill.Ai.WalletNotice.Save.Funnel"),
@@ -2559,7 +2715,8 @@ TEST_F(AutofillAiManagerImportFormTest,
       .WillOnce(DoAll(SaveArg<3>(&actual_notice), MoveArg<4>(&save_callback)));
 
   std::unique_ptr<FormStructure> form = CreateVehicleForm();
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   EXPECT_THAT(actual_notice, IsEmpty());
 
   std::move(save_callback).Run(kAcceptBubble, std::nullopt, kAcceptUIContext);
@@ -2612,7 +2769,8 @@ TEST_F(
       .WillOnce(DoAll(SaveArg<3>(&actual_notice), MoveArg<4>(&save_callback)));
 
   std::unique_ptr<FormStructure> form = CreateVehicleForm();
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   EXPECT_THAT(actual_notice, IsEmpty());
 
   std::move(save_callback).Run(kAcceptBubble, std::nullopt, kAcceptUIContext);
@@ -2662,7 +2820,8 @@ TEST_F(AutofillAiManagerImportFormTest,
       .WillOnce(DoAll(SaveArg<3>(&actual_notice), MoveArg<4>(&save_callback)));
 
   std::unique_ptr<FormStructure> form = CreateVehicleForm();
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   EXPECT_THAT(actual_notice, IsEmpty());
 
   std::move(save_callback).Run(kAcceptBubble, std::nullopt, kAcceptUIContext);
@@ -2708,7 +2867,8 @@ TEST_F(AutofillAiManagerImportFormTest,
                   Eq(std::nullopt), /*save_is_synchronous=*/true, _, _))
       .WillOnce(DoAll(SaveArg<3>(&actual_notice), MoveArg<4>(&save_callback)));
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   EXPECT_TRUE(actual_notice.empty());
 
   std::move(save_callback).Run(kAcceptBubble, std::nullopt, kAcceptUIContext);
@@ -2749,7 +2909,8 @@ TEST_F(AutofillAiManagerImportFormTest,
                   Eq(std::nullopt), _, _, _))
       .WillOnce(SaveArg<3>(&actual_notice));
 
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   EXPECT_TRUE(actual_notice.empty());
 }
 
@@ -3043,7 +3204,8 @@ TEST_F(AutofillAiManagerUpstreamTest, LocalEntity_ShowsMigrationPrompt) {
           ->GetRawInfo(VEHICLE_LICENSE_PLATE));
 
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble);
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 }
 
 // Tests that a migration prompt is not shown for flight reservations.
@@ -3070,7 +3232,8 @@ TEST_F(AutofillAiManagerUpstreamTest,
           ->GetRawInfo(FLIGHT_RESERVATION_FLIGHT_NUMBER));
 
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble);
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 }
 
 // This tests check that if more than one migration candidate exists, the one
@@ -3104,7 +3267,8 @@ TEST_F(AutofillAiManagerUpstreamTest,
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble)
       .WillOnce(DoAll(SaveArg<0>(&entity_to_upstream), SaveArg<1>(&old_entity),
                       MoveArg<4>(&upstream_callback)));
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
   ASSERT_FALSE(old_entity);
   ASSERT_TRUE(entity_to_upstream);
   // `local_entity_2` was recently used.
@@ -3137,7 +3301,8 @@ TEST_F(AutofillAiManagerUpstreamTest, FeatureOff_DoNotShowMigrationPrompt) {
           ->GetRawInfo(VEHICLE_LICENSE_PLATE));
 
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
-  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                         /*allow_prompt=*/true));
 }
 
 // Tests that disabling the pref for, say, travel-related entities suppresses
@@ -3171,12 +3336,14 @@ TEST_F(AutofillAiManagerUpstreamTest,
   autofill_client().GetPrefs()->SetBoolean(
       prefs::kAutofillAiTravelEntitiesEnabled, false);
   check.Call("pref disabled");
-  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                         /*allow_prompt=*/true));
 
   autofill_client().GetPrefs()->SetBoolean(
       prefs::kAutofillAiTravelEntitiesEnabled, true);
   check.Call("pref enabled");
-  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_TRUE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                        /*allow_prompt=*/true));
 }
 
 // Tests that a migration prompt is not shown if the user entered data in the
@@ -3199,7 +3366,8 @@ TEST_F(AutofillAiManagerUpstreamTest, ServerEntity_DoNotShowMigrationPrompt) {
           ->GetRawInfo(VEHICLE_LICENSE_PLATE));
 
   EXPECT_CALL(autofill_client(), ShowEntityImportBubble).Times(0);
-  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}));
+  EXPECT_FALSE(manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                                         /*allow_prompt=*/true));
 }
 
 TEST_F(AutofillAiManagerTest, LoadedServerPredictionsToSuggestionsShownTiming) {

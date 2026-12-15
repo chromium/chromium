@@ -392,6 +392,16 @@ Called by update_autofill_enums.py.-->
 
 <!-- LINT.ThenChange(/components/autofill/core/browser/integrators/autofill_ai/metrics/personal_context_metrics.h:PersonalContextPrefetchTriggerResult) -->
 
+<!-- LINT.IfChange(AutofillAiPromptSuppressionCause) -->
+
+<enum name="AutofillAiPromptSuppressionCause">
+  <int value="0" label="Not suppressed"/>
+  <int value="1" label="Suppressed by another Autofill AI prompt"/>
+  <int value="2" label="Suppressed by a higher-priority prompt"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/autofill/core/browser/integrators/autofill_ai/metrics/autofill_ai_metrics.h:AutofillAiPromptSuppressionCause) -->
+
 <enum name="AutofillAiReauthResultByFieldType">
 <!-- Generated from components/autofill/core/browser/field_types.h.
 Called by update_autofill_enums.py.-->
@@ -4843,6 +4853,7 @@ Called by update_autofill_enums.py.-->
   <int value="5" label="Not shown: preempted by VCN enrollment"/>
   <int value="6" label="Not shown: preempted by card or CVC save"/>
   <int value="7" label="Not shown: preempted by cardholder name update"/>
+  <int value="8" label="Not shown: preempted by Autofill AI"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/autofill/core/browser/metrics/payments/wallet_reminder_notice_metrics.h:WalletReminderNoticeShowResult) -->

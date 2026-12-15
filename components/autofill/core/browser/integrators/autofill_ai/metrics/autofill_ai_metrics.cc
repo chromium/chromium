@@ -264,4 +264,26 @@ void LogUnmaskResult(EntityInstance::RecordType record_type,
       result);
 }
 
+void LogPromptSuppressionMetrics(
+    AutofillClient::AutofillAiImportPromptType prompt_type,
+    EntityType entity_type,
+    AutofillAiPromptSuppressionCause cause) {
+  const std::string_view prompt_str =
+      EntityPromptTypeToMetricsString(prompt_type);
+  const std::string_view entity_str = EntityTypeToMetricsString(entity_type);
+
+  base::UmaHistogramBoolean(
+      base::StrCat(
+          {"Autofill.Ai.PromptSuppression.", prompt_str, ".", entity_str}),
+      cause != AutofillAiPromptSuppressionCause::kNotSuppressed);
+  base::UmaHistogramEnumeration(
+      base::StrCat({"Autofill.Ai.PromptSuppressionWithCause.", prompt_str, ".",
+                    entity_str}),
+      cause);
+  base::UmaHistogramEnumeration(
+      base::StrCat({"Autofill.Ai.PromptSuppressionWithCause.", prompt_str,
+                    ".AllEntities"}),
+      cause);
+}
+
 }  // namespace autofill

@@ -1043,6 +1043,14 @@ BASE_FEATURE(kAutofillPopupUseDeleteSoon, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kAutofillPostTaskAfterFillOrPreviewForm,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// When enabled, Payments save prompts (credit card, CVC, VCN enrollment,
+// cardholder name update, IBAN, and mandatory reauth) are prioritized over
+// Autofill AI save/update/migrate prompts, while Autofill AI remains
+// prioritized over Address save prompts.
+// TODO(crbug.com/592164165): Remove when launched.
+BASE_FEATURE(kAutofillPrioritizePaymentsSaveOverAutofillAi,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Controls whether iframe subqueries use their host form's structural
 // signature and omit main-form-only metadata.
 BASE_FEATURE(kAutofillQueryPerIframeStructuralSignatures,

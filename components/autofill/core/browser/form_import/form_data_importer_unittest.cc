@@ -58,7 +58,9 @@
 #include "components/autofill/core/browser/form_structure.h"
 #include "components/autofill/core/browser/form_structure_test_api.h"
 #include "components/autofill/core/browser/foundations/test_autofill_client.h"
+#include "components/autofill/core/browser/integrators/autofill_ai/mock_autofill_ai_manager.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics_util.h"
+#include "components/autofill/core/browser/metrics/payments/wallet_reminder_notice_metrics.h"
 #include "components/autofill/core/browser/payments/payments_autofill_client.h"
 #include "components/autofill/core/browser/payments/test/mock_mandatory_reauth_manager.h"
 #include "components/autofill/core/browser/payments/test/mock_multiple_request_payments_network_interface.h"
@@ -91,6 +93,7 @@
 namespace autofill {
 namespace {
 
+using ::testing::_;
 using ::testing::Return;
 using ::testing::Truly;
 using ::testing::UnorderedElementsAre;
@@ -306,6 +309,10 @@ class FormDataImporterTest : public testing::Test {
   MockWalletReminderNoticeManager& wallet_reminder_notice_manager() {
     return *static_cast<MockWalletReminderNoticeManager*>(
         payments_client().GetWalletReminderNoticeManager());
+  }
+  MockAutofillAiManager& autofill_ai_manager() {
+    return *static_cast<MockAutofillAiManager*>(
+        client().GetAutofillAiManager());
   }
   FormDataImporter& form_data_importer() {
     return *client().GetFormDataImporter();
@@ -815,5 +822,287 @@ TEST_F(FormDataImporterTest,
           /*payment_methods_autofill_enabled=*/true, ukm_source_id());
 }
 
+// Tests that when `kAutofillPrioritizePaymentsSaveOverAutofillAi` is enabled
+// and a credit card prompt is potentially shown, `AutofillAiManager` is still
+// notified of the form submission with `allow_prompt=false` and the address
+// profile save prompt is suppressed.
+TEST_F(FormDataImporterTest,
+       ImportAndProcessFormData_CreditCardSuppressesAutofillAiPrompt) {
+  base::test::ScopedFeatureList feature_list{
+      features::kAutofillPrioritizePaymentsSaveOverAutofillAi};
+  base::HistogramTester histogram_tester;
+
+  // Credit card save claims the prompt slot, so Autofill AI still records the
+  // submission with `allow_prompt=false` and cannot show a reminder notice.
+  EXPECT_CALL(credit_card_save_manager(), ProceedWithSavingIfApplicable)
+      .WillOnce(Return(true));
+  EXPECT_CALL(autofill_ai_manager(),
+              OnFormSubmitted(_, _, /*allow_prompt=*/false))
+      .WillOnce(Return(false));
+  EXPECT_CALL(autofill_ai_manager(), MaybeShowWalletReminderNotice).Times(0);
+
+  // Submit a form containing both a new address and a new credit card.
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructAddressAndCreditCardForm();
+  test_api(form_data_importer())
+      .ImportAndProcessFormData(
+          *form_structure, /*profile_autofill_enabled=*/true,
+          /*payment_methods_autofill_enabled=*/true, ukm_source_id());
+
+  // Address import is suppressed by the credit card prompt, while prompt-status
+  // metrics still reflect that both candidates were present.
+  EXPECT_TRUE(address_data_manager().GetProfiles().empty());
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.PromptStatus",
+      AutofillMetrics::AutofillPromptStatus::kAddressAndCreditCardShown, 1);
+}
+
+// Tests that when `kAutofillPrioritizePaymentsSaveOverAutofillAi` is enabled
+// and no payments prompt is shown, `AutofillAiManager` is allowed to prompt,
+// and if it shows a prompt, the address prompt and `kAddressShown` status are
+// suppressed.
+TEST_F(FormDataImporterTest,
+       ImportAndProcessFormData_AutofillAiPromptSuppressesAddressPrompt) {
+  base::test::ScopedFeatureList feature_list{
+      features::kAutofillPrioritizePaymentsSaveOverAutofillAi};
+  base::HistogramTester histogram_tester;
+
+  // Credit card save declines to prompt, so Autofill AI is allowed to prompt
+  // and claims the prompt slot (suppressing its own Wallet reminder notice).
+  EXPECT_CALL(credit_card_save_manager(), ProceedWithSavingIfApplicable)
+      .WillOnce(Return(false));
+  EXPECT_CALL(autofill_ai_manager(),
+              OnFormSubmitted(_, _, /*allow_prompt=*/true))
+      .WillOnce(Return(true));
+  EXPECT_CALL(autofill_ai_manager(), MaybeShowWalletReminderNotice).Times(0);
+
+  // Submit a form containing both a new address and a new credit card.
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructAddressAndCreditCardForm();
+  test_api(form_data_importer())
+      .ImportAndProcessFormData(
+          *form_structure, /*profile_autofill_enabled=*/true,
+          /*payment_methods_autofill_enabled=*/true, ukm_source_id());
+
+  // Because Autofill AI showed a prompt, address import is suppressed and
+  // `Autofill.PromptStatus` does not log `kAddressShown`.
+  EXPECT_TRUE(address_data_manager().GetProfiles().empty());
+  histogram_tester.ExpectTotalCount("Autofill.PromptStatus", 0);
+}
+
+// Tests that when `kAutofillPrioritizePaymentsSaveOverAutofillAi` is enabled
+// and neither Payments nor Autofill AI shows a prompt, the address profile is
+// imported normally and Autofill AI's Wallet reminder notice is suppressed.
+TEST_F(FormDataImporterTest,
+       ImportAndProcessFormData_NoPaymentsOrAutofillAiPromptAllowsAddress) {
+  base::test::ScopedFeatureList feature_list{
+      features::kAutofillPrioritizePaymentsSaveOverAutofillAi};
+  base::HistogramTester histogram_tester;
+
+  // No credit card is present and Autofill AI declines to prompt, so the new
+  // address prompt runs next and suppresses Autofill AI's Wallet reminder
+  // notice.
+  EXPECT_CALL(credit_card_save_manager(), ProceedWithSavingIfApplicable)
+      .Times(0);
+  EXPECT_CALL(autofill_ai_manager(),
+              OnFormSubmitted(_, _, /*allow_prompt=*/true))
+      .WillOnce(Return(false));
+  EXPECT_CALL(autofill_ai_manager(), MaybeShowWalletReminderNotice).Times(0);
+
+  // Submit a new address-only form (auto-accepted by `TestAddressDataManager`).
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructDefaultProfileFormStructure();
+  test_api(form_data_importer())
+      .ImportAndProcessFormData(
+          *form_structure, /*profile_autofill_enabled=*/true,
+          /*payment_methods_autofill_enabled=*/true, ukm_source_id());
+
+  // Verify the address was imported and `kAddressShown` was recorded.
+  EXPECT_EQ(address_data_manager().GetProfiles().size(), 1u);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.PromptStatus",
+      AutofillMetrics::AutofillPromptStatus::kAddressShown, 1);
+}
+
+// IBAN extraction and save prompts are not supported on iOS.
+#if !BUILDFLAG(IS_IOS)
+// Tests that when `kAutofillPrioritizePaymentsSaveOverAutofillAi` is enabled
+// and an IBAN save prompt is offered, `AutofillAiManager` receives
+// `allow_prompt=false`.
+TEST_F(FormDataImporterTest,
+       ImportAndProcessFormData_IbanSuppressesAutofillAiPrompt) {
+  base::test::ScopedFeatureList feature_list{
+      features::kAutofillPrioritizePaymentsSaveOverAutofillAi};
+
+  // Submitting a new IBAN offers an IBAN save prompt, so Autofill AI is called
+  // with `allow_prompt=false` and cannot show its Wallet reminder notice.
+  EXPECT_CALL(autofill_ai_manager(),
+              OnFormSubmitted(_, _, /*allow_prompt=*/false))
+      .WillOnce(Return(false));
+  EXPECT_CALL(autofill_ai_manager(), MaybeShowWalletReminderNotice).Times(0);
+
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructFormStructureFromFormData(test::CreateTestIbanFormData());
+  test_api(form_data_importer())
+      .ImportAndProcessFormData(
+          *form_structure, /*profile_autofill_enabled=*/true,
+          /*payment_methods_autofill_enabled=*/true, ukm_source_id());
+}
+#endif  // !BUILDFLAG(IS_IOS)
+
+// Tests that when `kAutofillPrioritizePaymentsSaveOverAutofillAi` is disabled,
+// `FormDataImporter` does not invoke `AutofillAiManager::OnFormSubmitted()` or
+// `MaybeShowWalletReminderNotice()` (which are invoked prior to
+// `ImportAndProcessFormData()`).
+TEST_F(FormDataImporterTest,
+       ImportAndProcessFormData_FlagDisabled_DoesNotCallAutofillAiManager) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAutofillPrioritizePaymentsSaveOverAutofillAi);
+
+  // With the flag off, `FormDataImporter` must not touch `AutofillAiManager`.
+  EXPECT_CALL(autofill_ai_manager(), OnFormSubmitted).Times(0);
+  EXPECT_CALL(autofill_ai_manager(), MaybeShowWalletReminderNotice).Times(0);
+
+  // Submit a new address form and verify standard address import still runs.
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructDefaultProfileFormStructure();
+  test_api(form_data_importer())
+      .ImportAndProcessFormData(
+          *form_structure, /*profile_autofill_enabled=*/true,
+          /*payment_methods_autofill_enabled=*/true, ukm_source_id());
+
+  EXPECT_EQ(address_data_manager().GetProfiles().size(), 1u);
+}
+
+// Tests that an Autofill AI import prompt suppresses a deferred
+// `kChromeDownstream` Wallet reminder notice and logs
+// `kNotShownDueToAutofillAi`.
+TEST_F(
+    FormDataImporterTest,
+    ImportAndProcessFormData_AutofillAiPromptSuppressesPaymentsWalletReminderNotice) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kAutofillPrioritizePaymentsSaveOverAutofillAi,
+       features::kAutofillEnableWalletReminderNotice},
+      /*disabled_features=*/{});
+
+  // Add a matching masked server card so the submitted card qualifies for a
+  // `kChromeDownstream` Wallet reminder notice.
+  CreditCard masked_card(CreditCard::RecordType::kMaskedServerCard, "server");
+  test::SetCreditCardInfo(&masked_card, "Jane Doe", "1111", "01", "2999", "1");
+  masked_card.SetNetworkForMaskedCard(kVisaCard);
+  payments_data_manager().AddServerCreditCard(masked_card);
+
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructFormStructureFromTypeValuePairs({
+          {CREDIT_CARD_NAME_FULL, "Jane Doe"},
+          {CREDIT_CARD_NUMBER, "4111111111111111"},
+          {CREDIT_CARD_EXP_MONTH, "01"},
+          {CREDIT_CARD_EXP_4_DIGIT_YEAR, "2999"},
+      });
+
+  // Decline card save so the Payments notice is eligible, then have Autofill AI
+  // show an import prompt — suppressing both Wallet reminder notices.
+  EXPECT_CALL(credit_card_save_manager(), ProceedWithSavingIfApplicable)
+      .WillOnce(Return(false));
+  EXPECT_CALL(autofill_ai_manager(),
+              OnFormSubmitted(_, _, /*allow_prompt=*/true))
+      .WillOnce(Return(true));
+  EXPECT_CALL(wallet_reminder_notice_manager(), ShowWalletReminderNotice)
+      .Times(0);
+  EXPECT_CALL(autofill_ai_manager(), MaybeShowWalletReminderNotice).Times(0);
+
+  base::HistogramTester histogram_tester;
+  test_api(form_data_importer())
+      .ImportAndProcessFormData(
+          *form_structure, /*profile_autofill_enabled=*/true,
+          /*payment_methods_autofill_enabled=*/true, ukm_source_id());
+
+  // Verify the preemption reason was logged for `kChromeDownstream`.
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.WalletReminderNotice.ShowResult.ChromeDownstream",
+      autofill_metrics::WalletReminderNoticeShowResult::
+          kNotShownDueToAutofillAi,
+      1);
+}
+
+// Tests that when no save/update prompts are shown and a `kChromeDownstream`
+// Wallet reminder notice is eligible, it takes precedence over Autofill AI's
+// `MaybeShowWalletReminderNotice()` (preventing concurrent RPC clobbering).
+TEST_F(
+    FormDataImporterTest,
+    ImportAndProcessFormData_PaymentsWalletReminderNoticeSuppressesAutofillAiWalletReminderNotice) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kAutofillPrioritizePaymentsSaveOverAutofillAi,
+       features::kAutofillEnableWalletReminderNotice},
+      /*disabled_features=*/{});
+
+  // Add a matching masked server card so the submitted card qualifies for a
+  // `kChromeDownstream` Wallet reminder notice.
+  CreditCard masked_card(CreditCard::RecordType::kMaskedServerCard, "server");
+  test::SetCreditCardInfo(&masked_card, "Jane Doe", "1111", "01", "2999", "1");
+  masked_card.SetNetworkForMaskedCard(kVisaCard);
+  payments_data_manager().AddServerCreditCard(masked_card);
+
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructFormStructureFromTypeValuePairs({
+          {CREDIT_CARD_NAME_FULL, "Jane Doe"},
+          {CREDIT_CARD_NUMBER, "4111111111111111"},
+          {CREDIT_CARD_EXP_MONTH, "01"},
+          {CREDIT_CARD_EXP_4_DIGIT_YEAR, "2999"},
+      });
+
+  // Neither Payments nor Autofill AI shows a save prompt; the Payments Wallet
+  // reminder notice wins and suppresses Autofill AI's reminder notice.
+  EXPECT_CALL(credit_card_save_manager(), ProceedWithSavingIfApplicable)
+      .WillOnce(Return(false));
+  EXPECT_CALL(autofill_ai_manager(),
+              OnFormSubmitted(_, _, /*allow_prompt=*/true))
+      .WillOnce(Return(false));
+  EXPECT_CALL(
+      wallet_reminder_notice_manager(),
+      ShowWalletReminderNotice(
+          payments::WalletReminderNoticeManager::FlowType::kChromeDownstream));
+  EXPECT_CALL(autofill_ai_manager(), MaybeShowWalletReminderNotice).Times(0);
+
+  test_api(form_data_importer())
+      .ImportAndProcessFormData(
+          *form_structure, /*profile_autofill_enabled=*/true,
+          /*payment_methods_autofill_enabled=*/true, ukm_source_id());
+}
+
+// Tests that when `kAutofillPrioritizePaymentsSaveOverAutofillAi` is enabled
+// and no save/update prompts or Payments Wallet reminder notice apply,
+// `AutofillAiManager::MaybeShowWalletReminderNotice()` is invoked.
+TEST_F(
+    FormDataImporterTest,
+    ImportAndProcessFormData_NoSavePrompts_ShowsAutofillAiWalletReminderNotice) {
+  base::test::ScopedFeatureList feature_list{
+      features::kAutofillPrioritizePaymentsSaveOverAutofillAi};
+
+  // Pre-save the profile so re-submitting it triggers no address prompt.
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructDefaultProfileFormStructure();
+  test_api(form_data_importer())
+      .ImportAndProcessFormData(
+          *form_structure, /*profile_autofill_enabled=*/true,
+          /*payment_methods_autofill_enabled=*/false, ukm_source_id());
+  ASSERT_EQ(address_data_manager().GetProfiles().size(), 1u);
+
+  // With no Payments, Autofill AI, or address save prompts, Autofill AI is
+  // given a chance to show its Wallet reminder notice.
+  EXPECT_CALL(autofill_ai_manager(),
+              OnFormSubmitted(_, _, /*allow_prompt=*/true))
+      .WillOnce(Return(false));
+  EXPECT_CALL(autofill_ai_manager(), MaybeShowWalletReminderNotice)
+      .WillOnce(Return(true));
+
+  test_api(form_data_importer())
+      .ImportAndProcessFormData(
+          *form_structure, /*profile_autofill_enabled=*/true,
+          /*payment_methods_autofill_enabled=*/true, ukm_source_id());
+}
 }  // namespace
 }  // namespace autofill

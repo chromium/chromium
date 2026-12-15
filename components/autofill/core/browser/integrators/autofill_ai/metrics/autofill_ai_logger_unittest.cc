@@ -361,7 +361,8 @@ TEST_F(BaseAutofillAiTest, NumberOfFilledFields) {
   {
     manager().UpdateLoggerReadinessData(*form);
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
 
     // Only one field should be recorded, since Autocomplete is excluded from
     // the counts.
@@ -376,7 +377,8 @@ TEST_F(BaseAutofillAiTest, NumberOfFilledFields) {
     form->field(2)->AddFieldModifier(FieldModifier::kAutofill);
     form->field(2)->set_filling_product(FillingProduct::kAutofillAi);
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     histogram_tester.ExpectUniqueSample(
         "Autofill.Ai.NumberOfFilledFields.Total.OptedIn", 2, 1);
     histogram_tester.ExpectUniqueSample(
@@ -443,7 +445,8 @@ class AutofillAiFunnelMetricsTest
 
   void SubmitOrAbandonForm(const FormStructure& form) {
     if (submitted()) {
-      manager().OnFormSubmitted(form, /*ukm_source_id=*/{});
+      manager().OnFormSubmitted(form, /*ukm_source_id=*/{},
+                                /*allow_prompt=*/true);
     } else {
       // The destructor would trigger the logging of *Funnel*Abandoned* metrics.
       RecreateManager();
@@ -682,7 +685,8 @@ TEST_P(AutofillAiKeyMetricsTest, FillingReadiness) {
   {
     manager().UpdateLoggerReadinessData(*form);
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     ExpectKeyMetricsRecording(histogram_tester, "FillingReadiness",
                               /*sample=*/0);
   }
@@ -690,7 +694,8 @@ TEST_P(AutofillAiKeyMetricsTest, FillingReadiness) {
     AddOrUpdateEntityInstance(CreateEntity());
     manager().UpdateLoggerReadinessData(*form);
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     ExpectKeyMetricsRecording(histogram_tester, "FillingReadiness",
                               /*sample=*/1);
   }
@@ -703,7 +708,8 @@ TEST_P(AutofillAiKeyMetricsTest, FillingAssistance) {
   AddOrUpdateEntityInstance(entity);
   {
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     ExpectKeyMetricsRecording(histogram_tester, "FillingAssistance",
                               /*sample=*/0);
   }
@@ -715,7 +721,8 @@ TEST_P(AutofillAiKeyMetricsTest, FillingAssistance) {
                                   /*filled_fields=*/{},
                                   /*ukm_source_id=*/{});
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     ExpectKeyMetricsRecording(histogram_tester, "FillingAssistance",
                               /*sample=*/1);
   }
@@ -731,7 +738,8 @@ TEST_P(AutofillAiKeyMetricsTest, FillingAcceptance) {
       /*ukm_source_id=*/{}, /*update_suggestions_callback=*/{});
   {
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     ExpectKeyMetricsRecording(histogram_tester, "FillingAcceptance",
                               /*sample=*/0);
   }
@@ -740,7 +748,8 @@ TEST_P(AutofillAiKeyMetricsTest, FillingAcceptance) {
                                   /*filled_fields=*/{},
                                   /*ukm_source_id=*/{});
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     ExpectKeyMetricsRecording(histogram_tester, "FillingAcceptance",
                               /*sample=*/1);
   }
@@ -759,7 +768,8 @@ TEST_P(AutofillAiKeyMetricsTest, FillingCorrectness) {
                                 /*ukm_source_id=*/{});
   {
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     ExpectKeyMetricsRecording(histogram_tester, "FillingCorrectness",
                               /*sample=*/1);
   }
@@ -767,7 +777,8 @@ TEST_P(AutofillAiKeyMetricsTest, FillingCorrectness) {
     manager().OnEditedAutofilledField(*form, *form->field(0),
                                       /*ukm_source_id=*/{});
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     ExpectKeyMetricsRecording(histogram_tester, "FillingCorrectness",
                               /*sample=*/0);
   }
@@ -805,14 +816,16 @@ TEST_P(AutofillAiKeyMetricsTest, FillingCorrectnessMergeConstraints) {
       };
   {
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     expect_merge_constraints_recording(histogram_tester, /*sample=*/1);
   }
   if (form->field(0) != &merge_constraint_field) {
     manager().OnEditedAutofilledField(*form, *form->field(0),
                                       /*ukm_source_id=*/{});
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     ExpectKeyMetricsRecording(histogram_tester, "FillingCorrectness",
                               /*sample=*/0);
     expect_merge_constraints_recording(histogram_tester, /*sample=*/1);
@@ -821,7 +834,8 @@ TEST_P(AutofillAiKeyMetricsTest, FillingCorrectnessMergeConstraints) {
     manager().OnEditedAutofilledField(*form, merge_constraint_field,
                                       /*ukm_source_id=*/{});
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     ExpectKeyMetricsRecording(histogram_tester, "FillingCorrectness",
                               /*sample=*/0);
     expect_merge_constraints_recording(histogram_tester, /*sample=*/0);
@@ -869,7 +883,8 @@ TEST_F(BaseAutofillAiTest, KeyMetrics_MixedForm) {
                                     /*ukm_source_id=*/{});
 
   base::HistogramTester histogram_tester;
-  manager().OnFormSubmitted(*mixed_form, /*ukm_source_id=*/{});
+  manager().OnFormSubmitted(*mixed_form, /*ukm_source_id=*/{},
+                            /*allow_prompt=*/true);
 
   histogram_tester.ExpectUniqueSample(
       "Autofill.Ai.KeyMetrics.FillingReadiness.Vehicle", 1, 1);
@@ -933,7 +948,7 @@ TEST_F(BaseAutofillAiTest, KeyMetrics_PerRecordType) {
                                 /*ukm_source_id=*/{});
 
   base::HistogramTester histogram_tester;
-  manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+  manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}, /*allow_prompt=*/true);
 
   histogram_tester.ExpectUniqueSample(
       "Autofill.Ai.KeyMetrics.FillingReadiness.PersonalContext", 1, 1);
@@ -1064,7 +1079,8 @@ TEST_P(AutofillAiAffiliatedKeyMetricsTest, FillingReadiness) {
   {
     manager().UpdateLoggerReadinessData(*form);
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     histogram_tester.ExpectUniqueSample(GetHistogramName("FillingReadiness"), 0,
                                         1);
     histogram_tester.ExpectUniqueSample(
@@ -1080,7 +1096,8 @@ TEST_P(AutofillAiAffiliatedKeyMetricsTest, FillingReadiness) {
         u"non-affiliated.com", u"ID_NON_AFF", record_type()));
     manager().UpdateLoggerReadinessData(*form);
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     histogram_tester.ExpectUniqueSample(GetHistogramName("FillingReadiness"), 0,
                                         1);
     histogram_tester.ExpectUniqueSample(
@@ -1093,7 +1110,8 @@ TEST_P(AutofillAiAffiliatedKeyMetricsTest, FillingReadiness) {
         CreateShoppingEntity(u"affiliated.com", u"ID_AFF", record_type()));
     manager().UpdateLoggerReadinessData(*form);
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     histogram_tester.ExpectUniqueSample(GetHistogramName("FillingReadiness"), 1,
                                         1);
     histogram_tester.ExpectUniqueSample(
@@ -1114,7 +1132,8 @@ TEST_P(AutofillAiAffiliatedKeyMetricsTest, FillingAssistance) {
   manager().UpdateLoggerReadinessData(*form);
   {
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     histogram_tester.ExpectUniqueSample(GetHistogramName("FillingAssistance"),
                                         0, 1);
     histogram_tester.ExpectUniqueSample(
@@ -1127,7 +1146,8 @@ TEST_P(AutofillAiAffiliatedKeyMetricsTest, FillingAssistance) {
                                   /*filled_fields=*/{form->field(0)},
                                   /*ukm_source_id=*/{});
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     histogram_tester.ExpectUniqueSample(GetHistogramName("FillingAssistance"),
                                         0, 1);
     histogram_tester.ExpectUniqueSample(
@@ -1140,7 +1160,8 @@ TEST_P(AutofillAiAffiliatedKeyMetricsTest, FillingAssistance) {
                                   /*filled_fields=*/{form->field(0)},
                                   /*ukm_source_id=*/{});
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     histogram_tester.ExpectUniqueSample(GetHistogramName("FillingAssistance"),
                                         1, 1);
     histogram_tester.ExpectUniqueSample(
@@ -1165,7 +1186,8 @@ TEST_P(AutofillAiAffiliatedKeyMetricsTest, FillingAcceptance) {
         /*metadata=*/{}, /*ukm_source_id=*/{},
         /*update_suggestions_callback=*/{});
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     histogram_tester.ExpectTotalCount(GetHistogramName("FillingAcceptance"), 0);
     histogram_tester.ExpectTotalCount(
         GetHistogramName("FillingAcceptance", record_type()), 0);
@@ -1180,7 +1202,8 @@ TEST_P(AutofillAiAffiliatedKeyMetricsTest, FillingAcceptance) {
                                   /*filled_fields=*/{form->field(0)},
                                   /*ukm_source_id=*/{});
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     histogram_tester.ExpectUniqueSample(GetHistogramName("FillingAcceptance"),
                                         0, 1);
     histogram_tester.ExpectUniqueSample(
@@ -1193,7 +1216,8 @@ TEST_P(AutofillAiAffiliatedKeyMetricsTest, FillingAcceptance) {
                                   /*filled_fields=*/{form->field(0)},
                                   /*ukm_source_id=*/{});
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     histogram_tester.ExpectUniqueSample(GetHistogramName("FillingAcceptance"),
                                         1, 1);
     histogram_tester.ExpectUniqueSample(
@@ -1217,7 +1241,8 @@ TEST_P(AutofillAiAffiliatedKeyMetricsTest, FillingCorrectness) {
                                   /*filled_fields=*/{form->field(1)},
                                   /*ukm_source_id=*/{});
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     histogram_tester.ExpectTotalCount(GetHistogramName("FillingCorrectness"),
                                       0);
     histogram_tester.ExpectTotalCount(
@@ -1232,7 +1257,8 @@ TEST_P(AutofillAiAffiliatedKeyMetricsTest, FillingCorrectness) {
     manager().OnEditedAutofilledField(*form, *form->field(1),
                                       /*ukm_source_id=*/{});
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     histogram_tester.ExpectUniqueSample(GetHistogramName("FillingCorrectness"),
                                         1, 1);
     histogram_tester.ExpectUniqueSample(
@@ -1244,7 +1270,8 @@ TEST_P(AutofillAiAffiliatedKeyMetricsTest, FillingCorrectness) {
     manager().OnEditedAutofilledField(*form, *form->field(0),
                                       /*ukm_source_id=*/{});
     base::HistogramTester histogram_tester;
-    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+    manager().OnFormSubmitted(*form, /*ukm_source_id=*/{},
+                              /*allow_prompt=*/true);
     histogram_tester.ExpectUniqueSample(GetHistogramName("FillingCorrectness"),
                                         0, 1);
     histogram_tester.ExpectUniqueSample(
@@ -1267,7 +1294,7 @@ TEST_F(BaseAutofillAiTest, NonShoppingFormDoesNotEmitAffiliatedKeyMetrics) {
                                 /*ukm_source_id=*/{});
 
   base::HistogramTester histogram_tester;
-  manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+  manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}, /*allow_prompt=*/true);
   for (const auto& [name, count] :
        histogram_tester.GetTotalCountsForPrefix("Autofill.Ai.KeyMetrics.")) {
     EXPECT_FALSE(name.ends_with(".Affiliated")) << name;
@@ -1349,7 +1376,7 @@ TEST_F(AutofillAiPersonalContextSuppressionTest, Submitted) {
       ShowPersonalContextEntitiesAndSuppressOne();
 
   base::HistogramTester histogram_tester;
-  manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+  manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}, /*allow_prompt=*/true);
   EXPECT_THAT(histogram_tester.GetAllSamples(
                   "Autofill.Ai.Suppression.Passport.PersonalContext"),
               BucketsAre(Bucket(false, 1), Bucket(true, 1)));
@@ -1397,7 +1424,7 @@ TEST_F(AutofillAiPersonalContextSuppressionTest, NoneShown) {
       /*ukm_source_id=*/{}, /*update_suggestions_callback=*/{});
 
   base::HistogramTester histogram_tester;
-  manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+  manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}, /*allow_prompt=*/true);
   histogram_tester.ExpectTotalCount(
       "Autofill.Ai.Suppression.Passport.PersonalContext", 0);
   histogram_tester.ExpectTotalCount("Autofill.Ai.Suppression.PersonalContext",
@@ -1428,7 +1455,7 @@ TEST_F(AutofillAiPersonalContextSuppressionTest,
                                          /*update_suggestions_callback=*/{});
 
   base::HistogramTester histogram_tester;
-  manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+  manager().OnFormSubmitted(*form, /*ukm_source_id=*/{}, /*allow_prompt=*/true);
   histogram_tester.ExpectTotalCount(
       "Autofill.Ai.KeyMetrics.FillingAcceptance.Passport.PersonalContext", 0);
   histogram_tester.ExpectTotalCount(

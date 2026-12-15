@@ -30,9 +30,10 @@ class AutofillClient;
 class PaymentsDataManager;
 class SourceId;
 
-// Manages logic for importing address profiles and credit card information from
-// web forms into the user's Autofill profile via the `AddressDataManager` and
-// the `PaymentsDataManager`. Owned by `AutofillClient` implementations.
+// Manages logic for importing address profiles and payment methods from web
+// forms into the user's Autofill data via the `AddressDataManager` and
+// `PaymentsDataManager`, and coordinates post-submission import prompts with
+// `AutofillAiManager`. Owned by `AutofillClient` implementations.
 class FormDataImporter : public history::HistoryServiceObserver {
  public:
   // The parameters should outlive the FormDataImporter.
@@ -44,9 +45,12 @@ class FormDataImporter : public history::HistoryServiceObserver {
 
   ~FormDataImporter() override;
 
-  // Imports the form data submitted by the user. If a new credit card was
-  // detected and `payment_methods_autofill_enabled` is set to `true`, also
-  // begins the process to offer local or upload credit card save.
+  // Imports the form data submitted by the user, coordinating post-submission
+  // prompts across payments, Autofill AI (when
+  // `kAutofillPrioritizePaymentsSaveOverAutofillAi` is enabled), and address
+  // profiles. If a new credit card was detected and
+  // `payment_methods_autofill_enabled` is set to `true`, also begins the
+  // process to offer local or upload credit card save.
   void ImportAndProcessFormData(const FormStructure& submitted_form,
                                 bool profile_autofill_enabled,
                                 bool payment_methods_autofill_enabled,
