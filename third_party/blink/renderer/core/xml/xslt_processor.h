@@ -26,6 +26,9 @@
 #include <libxml/parserInternals.h>
 #include <libxslt/documents.h>
 
+#include <memory>
+#include <optional>
+
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
@@ -102,6 +105,32 @@ class XSLTProcessor final : public ScriptWrappable {
   void Trace(Visitor*) const override;
 
  private:
+  struct TransformResult {
+    STACK_ALLOCATED();
+
+   public:
+    struct StylesheetDeleter {
+      void operator()(xsltStylesheetPtr stylesheet) const {
+        xsltFreeStylesheet(stylesheet);
+      }
+    };
+    struct DocDeleter {
+      void operator()(xmlDocPtr doc) const { xmlFreeDoc(doc); }
+    };
+
+    // `sheet` must be declared before `result_doc` so `result_doc` is freed
+    // before `sheet` (members are destroyed in reverse declaration order).
+    std::unique_ptr<xsltStylesheet, StylesheetDeleter> sheet;
+    std::unique_ptr<xmlDoc, DocDeleter> result_doc;
+  };
+
+  // Compiles the stylesheet and applies it to `source_node` (must be non-null).
+  // If `force_html_output` is true and the stylesheet has no explicit output
+  // method, forces HTML output for the transform. Returns std::nullopt on
+  // failure.
+  std::optional<TransformResult> ApplyStylesheet(Node* source_node,
+                                                 bool force_html_output);
+
   Member<XSLStyleSheet> stylesheet_;
   Member<Node> stylesheet_root_node_;
   Member<Document> document_;
