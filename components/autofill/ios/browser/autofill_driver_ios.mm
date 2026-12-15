@@ -927,12 +927,30 @@ void AutofillDriverIOS::OnAfterFormsSeen(
 
 void AutofillDriverIOS::FormsRemoved(
     const std::set<FormRendererId>& removed_forms,
-    const std::set<FieldRendererId>& removed_unowned_fields) {
-  bool submission_detected = DetectFormSubmissionAfterFormRemoval(
-      removed_forms, removed_unowned_fields);
-  RecordFormRemoval(
-      submission_detected, /*removed_forms_count=*/removed_forms.size(),
-      /*removed_unowned_fields_count=*/removed_unowned_fields.size());
+    const std::set<FieldRendererId>& removed_unowned_fields,
+    const std::set<FormRendererId>& hidden_forms,
+    const std::set<FieldRendererId>& hidden_unowned_fields) {
+  const bool submission_detected_after_removal =
+      DetectFormSubmissionAfterFormRemoval(removed_forms,
+                                           removed_unowned_fields);
+  // Only the removals are recorded, so that the reports of hidden forms and
+  // fields don't change the form removal metrics.
+  if (!removed_forms.empty() || !removed_unowned_fields.empty()) {
+    RecordFormRemoval(
+        submission_detected_after_removal,
+        /*removed_forms_count=*/removed_forms.size(),
+        /*removed_unowned_fields_count=*/removed_unowned_fields.size());
+  }
+
+  // Many pages hide a form after sending it with XHR instead of removing it, so
+  // hidden forms and fields follow the same rule. The feature is checked last,
+  // so that only the submissions that it adds activate its field trial.
+  const bool submission_detected =
+      submission_detected_after_removal ||
+      (DetectFormSubmissionAfterFormRemoval(hidden_forms,
+                                            hidden_unowned_fields) &&
+       base::FeatureList::IsEnabled(
+           kAutofillSubmissionDetectionHiddenFormsIos));
 
   if (submission_detected) {
     // Desktop also uses `SAME_DOCUMENT_NAVIGATION` for forms that disappear
@@ -949,7 +967,9 @@ void AutofillDriverIOS::FormsRemoved(
             : mojom::SubmissionSource::XHR_SUCCEEDED);
   }
 
-  // Report the removed forms so Autofill can be synced with the DOM state.
+  // Report the removed forms so Autofill can be synced with the DOM state. The
+  // hidden forms and fields are still in the DOM, so they stay known to
+  // Autofill.
 
   std::vector<FormGlobalId> forms_to_report =
       base::ToVector(removed_forms, [&](const auto& renderer_id) {
@@ -1022,9 +1042,11 @@ bool AutofillDriverIOS::DetectFormSubmissionAfterFormRemoval(
 
   const auto& last_formless_field_id = last_interacted_form_->formless_field;
 
-  // Check if the last interacted formless field was removed.
-  return removed_unowned_fields.find(last_formless_field_id) !=
-         removed_unowned_fields.end();
+  // Check if the last interacted formless field was removed. A null id, which
+  // means that the last interaction wasn't with a formless field, must not
+  // match the null ids that the renderer may report.
+  return last_formless_field_id &&
+         removed_unowned_fields.contains(last_formless_field_id);
 }
 
 void AutofillDriverIOS::Unregister() {

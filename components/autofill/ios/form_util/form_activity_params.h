@@ -157,7 +157,8 @@ struct FormActivityParams : public BaseFormActivityParams {
 
 std::ostream& operator<<(std::ostream& buffer, const FormActivityParams& form);
 
-// Wraps information about the form removal.
+// Wraps information about the form removal, which also reports the forms and
+// unowned fields that the user edited and that became hidden.
 struct FormRemovalParams : public BaseFormActivityParams {
   FormRemovalParams();
   FormRemovalParams(const FormRemovalParams& other);
@@ -169,6 +170,14 @@ struct FormRemovalParams : public BaseFormActivityParams {
   // Renderer ids of removed unowned fields.
   std::set<FieldRendererId> removed_unowned_fields;
 
+  // Renderer ids of hidden forms, which are still in the DOM.
+  std::set<FormRendererId> hidden_forms;
+
+  // Renderer ids of hidden unowned fields, which are still in the DOM.
+  std::set<FieldRendererId> hidden_unowned_fields;
+
+  // Reads data from a message into a FormRemovalParams object. Returns whether
+  // the message reports removed or hidden forms or unowned fields.
   static bool FromMessage(const web::ScriptMessage& message,
                           FormRemovalParams* params);
 };

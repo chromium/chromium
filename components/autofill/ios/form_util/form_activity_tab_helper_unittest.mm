@@ -7,6 +7,7 @@
 #import <UIKit/UIKit.h>
 
 #import <algorithm>
+#import <cstdint>
 #import <optional>
 #import <ostream>
 #import <string>
@@ -17,6 +18,7 @@
 #import "base/feature_list.h"
 #import "base/memory/raw_ptr.h"
 #import "base/scoped_observation.h"
+#import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/bind.h"
 #import "base/test/ios/wait_util.h"
@@ -1858,9 +1860,9 @@ constexpr NSString* kRemovalMessagesReportRemovedFormsScript =
      " window.__gCrRemovalMessages.every(m => 'removedFormIDs' in m)";
 
 // Records the `form.removal` messages sent to the browser in
-// `window.__gCrRemovalMessages`, since the browser ignores the messages only
-// reporting hidden elements. Also records whether the last `input` event was
-// trusted in `window.__gCrLastInputTrusted`.
+// `window.__gCrRemovalMessages`, since `TestFormActivityObserver` only keeps
+// the last one. Also records whether the last `input` event was trusted in
+// `window.__gCrLastInputTrusted`.
 constexpr NSString* kRecordFormRemovalMessagesScript =
     @"(() => {"
      "  window.__gCrRemovalMessages = [];"
@@ -1947,6 +1949,36 @@ class FormHiddenFieldsTestBase : public FormActivityTabHelperTest {
             element_id]);
   }
 
+  // Returns the renderer ID of the element with `element_id`, as parsed by the
+  // browser.
+  template <typename IDType>
+  IDType ParsedRendererId(NSString* element_id) {
+    uint32_t renderer_id = 0;
+    EXPECT_TRUE(base::StringToUint(
+        base::SysNSStringToUTF8(RendererId(element_id)), &renderer_id));
+    return IDType(renderer_id);
+  }
+
+  // Waits until the browser passes the params of a `form.removal` message
+  // reporting hidden elements to the observer, and returns a copy of them, or
+  // `std::nullopt` if it doesn't. The copy stays valid when a later message
+  // replaces the observer's params, e.g. while `ExecuteJavaScript()` spins the
+  // run loop.
+  std::optional<FormRemovalParams> WaitForHiddenElementsParams() {
+    TestFormActivityObserver* block_observer = observer_.get();
+    const bool received =
+        WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+          const TestFormRemovalInfo* info = block_observer->form_removal_info();
+          return info &&
+                 (!info->form_removal_params.hidden_forms.empty() ||
+                  !info->form_removal_params.hidden_unowned_fields.empty());
+        });
+    if (!received) {
+      return std::nullopt;
+    }
+    return observer_->form_removal_info()->form_removal_params;
+  }
+
   // Returns the `HiddenMessages()` entry of a message reporting the form with
   // `form_id` as hidden.
   NSString* HiddenFormEntry(NSString* form_id) {
@@ -2028,8 +2060,14 @@ class FormHiddenFieldsTest : public EnableHiddenFormsSetup,
     // unchanged.
     EXPECT_NSEQ(@NO, ExecuteJavaScript(@"window.__gCrRemovalMessages.some("
                                        @"    m => 'metadata' in m)"));
-    // The browser ignores the messages only reporting hidden elements.
-    EXPECT_FALSE(observer_->form_removal_info());
+    // The browser passes the hidden form to the observers.
+    std::optional<FormRemovalParams> params = WaitForHiddenElementsParams();
+    ASSERT_TRUE(params);
+    EXPECT_THAT(params->hidden_forms,
+                ElementsAre(ParsedRendererId<FormRendererId>(@"f")));
+    EXPECT_THAT(params->hidden_unowned_fields, IsEmpty());
+    EXPECT_THAT(params->removed_forms, IsEmpty());
+    EXPECT_THAT(params->removed_unowned_fields, IsEmpty());
   }
 };
 
@@ -2193,8 +2231,14 @@ TEST_F(FormHiddenFieldsTest, HiddenUnownedFieldReported) {
   ExecuteJavaScript(@"document.getElementById('c').hidden = true;");
 
   EXPECT_TRUE(WaitForHiddenMessages(HiddenFieldEntry(@"u")));
-  // The browser ignores the messages only reporting hidden elements.
-  EXPECT_FALSE(observer_->form_removal_info());
+  // The browser passes the hidden unowned field to the observers.
+  std::optional<FormRemovalParams> params = WaitForHiddenElementsParams();
+  ASSERT_TRUE(params);
+  EXPECT_THAT(params->hidden_unowned_fields,
+              ElementsAre(ParsedRendererId<FieldRendererId>(@"u")));
+  EXPECT_THAT(params->hidden_forms, IsEmpty());
+  EXPECT_THAT(params->removed_forms, IsEmpty());
+  EXPECT_THAT(params->removed_unowned_fields, IsEmpty());
 }
 
 // Tests that typing in a `<textarea>`, which doesn't update the browser's last
@@ -2633,44 +2677,84 @@ TEST_F(FormHiddenFieldsDisabledTest, NoHiddenMessageWhenDisabled) {
 
 }  // namespace
 
-// Tests that the `form.removal` messages only reporting hidden forms and fields
-// are ignored, so that the browser behavior doesn't change yet.
-// TODO(b/585267572): Update once the browser handles the hidden forms and
-// fields.
-TEST_F(FormActivityTabHelperUnitTest, HiddenOnlyFormRemovalIgnored) {
-  web::FakeWebState fake_web_state;
-  auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
-  web::FakeWebFramesManager* frames_manager_ptr = frames_manager.get();
-  fake_web_state.SetWebFramesManager(
-      ContentWorldForAutofillJavascriptFeatures(), std::move(frames_manager));
-  auto main_frame =
-      web::FakeWebFrame::CreateMainWebFrame(GURL("https://chromium.test/"));
-  const std::string frame_id = main_frame->GetFrameId();
-  const url::Origin frame_origin = main_frame->GetSecurityOrigin();
-  frames_manager_ptr->AddWebFrame(std::move(main_frame));
+namespace {
 
-  FormActivityTabHelper* tab_helper =
-      FormActivityTabHelper::GetOrCreateForWebState(&fake_web_state);
-  TestFormActivityObserver test_observer(&fake_web_state);
-  tab_helper->AddObserver(&test_observer);
+// Test fixture for the `form.removal` messages that the main frame sends to
+// `FormActivityTabHelper`.
+class FormActivityTabHelperFormRemovalTest : public PlatformTest {
+ protected:
+  FormActivityTabHelperFormRemovalTest() {
+    auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
+    web::FakeWebFramesManager* frames_manager_ptr = frames_manager.get();
+    web_state_.SetWebFramesManager(ContentWorldForAutofillJavascriptFeatures(),
+                                   std::move(frames_manager));
+    auto main_frame =
+        web::FakeWebFrame::CreateMainWebFrame(GURL("https://chromium.test/"));
+    frame_id_ = main_frame->GetFrameId();
+    frame_origin_ = main_frame->GetSecurityOrigin();
+    frames_manager_ptr->AddWebFrame(std::move(main_frame));
+
+    tab_helper_ = FormActivityTabHelper::GetOrCreateForWebState(&web_state_);
+    tab_helper_->AddObserver(&test_observer_);
+  }
+
+  ~FormActivityTabHelperFormRemovalTest() override {
+    tab_helper_->RemoveObserver(&test_observer_);
+  }
+
+  // Sends a `form.removal` message from the main frame, with the ids of the
+  // removed and hidden elements in `ids`.
+  void SendFormRemovalMessage(base::DictValue ids) {
+    web::ScriptMessage message(
+        std::make_unique<base::Value>(std::move(ids)
+                                          .Set("command", "form.removal")
+                                          .Set("frameID", frame_id_)),
+        /*is_user_interacting=*/true,
+        /*is_main_frame=*/true,
+        /*request_url=*/std::nullopt, frame_origin_);
+    tab_helper_->OnFormMessageReceived(&web_state_, message);
+  }
+
+  web::FakeWebState web_state_;
+  TestFormActivityObserver test_observer_{&web_state_};
+  std::string frame_id_;
+  url::Origin frame_origin_;
+  raw_ptr<FormActivityTabHelper> tab_helper_;
+};
+
+}  // namespace
+
+// Tests that the `form.removal` messages only reporting hidden forms and fields
+// are passed to the observers, without recording the form mutation metrics.
+TEST_F(FormActivityTabHelperFormRemovalTest, HiddenOnlyFormRemovalReported) {
   base::HistogramTester histogram_tester;
 
-  web::ScriptMessage message(
-      std::make_unique<base::Value>(base::DictValue()
-                                        .Set("command", "form.removal")
-                                        .Set("frameID", frame_id)
-                                        .Set("hiddenFormIDs", "[\"1\"]")
-                                        .Set("hiddenFieldIDs", "[\"2\"]")),
-      /*is_user_interacting=*/true,
-      /*is_main_frame=*/true,
-      /*request_url=*/std::nullopt, frame_origin);
-  tab_helper->OnFormMessageReceived(&fake_web_state, message);
+  SendFormRemovalMessage(base::DictValue()
+                             .Set("hiddenFormIDs", "[\"1\"]")
+                             .Set("hiddenFieldIDs", "[\"2\"]"));
 
-  tab_helper->RemoveObserver(&test_observer);
-
-  EXPECT_FALSE(test_observer.form_removal_info());
-  EXPECT_EQ(0, test_observer.number_of_events_received());
+  ASSERT_TRUE(test_observer_.form_removal_info());
+  EXPECT_EQ(1, test_observer_.number_of_events_received());
+  const FormRemovalParams& params =
+      test_observer_.form_removal_info()->form_removal_params;
+  EXPECT_THAT(params.hidden_forms, ElementsAre(FormRendererId(1)));
+  EXPECT_THAT(params.hidden_unowned_fields, ElementsAre(FieldRendererId(2)));
+  EXPECT_THAT(params.removed_forms, IsEmpty());
+  EXPECT_THAT(params.removed_unowned_fields, IsEmpty());
   histogram_tester.ExpectTotalCount("Autofill.iOS.FormActivity.SendCount", 0);
+}
+
+// Tests that the `form.removal` messages reporting neither removed nor hidden
+// forms and fields are ignored.
+TEST_F(FormActivityTabHelperFormRemovalTest, EmptyFormRemovalIgnored) {
+  SendFormRemovalMessage(base::DictValue()
+                             .Set("removedFormIDs", "[]")
+                             .Set("removedFieldIDs", "[]")
+                             .Set("hiddenFormIDs", "[]")
+                             .Set("hiddenFieldIDs", "[]"));
+
+  EXPECT_FALSE(test_observer_.form_removal_info());
+  EXPECT_EQ(0, test_observer_.number_of_events_received());
 }
 
 class FormContentEditableTest : public base::test::WithFeatureOverride,

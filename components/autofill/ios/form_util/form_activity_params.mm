@@ -4,6 +4,8 @@
 
 #import "components/autofill/ios/form_util/form_activity_params.h"
 
+#import <optional>
+
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/autofill/ios/browser/autofill_util.h"
@@ -121,6 +123,19 @@ const char* ToString(FormActivityParams::FieldType field_type) {
     case FormActivityParams::FieldType::kUnknown:
       return kFieldTypeUnknown;
   }
+}
+
+// Returns the renderer ids in the JSON array that `message_body` stores at
+// `key`, or an empty set if the array is missing or invalid.
+template <typename IDType>
+std::set<IDType> ParseRendererIds(const base::DictValue& message_body,
+                                  std::string_view key) {
+  const std::optional<std::string_view> ids = message_body.FindStr(key);
+  if (!ids) {
+    return {};
+  }
+  return ExtractIDs<IDType>(SysUTF8ToNSString(*ids))
+      .value_or(std::set<IDType>());
 }
 
 }  // namespace
@@ -370,27 +385,21 @@ bool FormRemovalParams::FromMessage(const web::ScriptMessage& message,
     return false;
   }
 
-  // Parse array of form id's.
-  if (const std::string* removed_form_ids =
-          message_body->FindString("removedFormIDs")) {
-    if (const auto extracted_form_ids =
-            ExtractIDs<FormRendererId>(SysUTF8ToNSString(*removed_form_ids))) {
-      params->removed_forms = std::move(*extracted_form_ids);
-    }
-  }
+  params->removed_forms =
+      ParseRendererIds<FormRendererId>(*message_body, "removedFormIDs");
+  params->removed_unowned_fields =
+      ParseRendererIds<FieldRendererId>(*message_body, "removedFieldIDs");
+  params->hidden_forms =
+      ParseRendererIds<FormRendererId>(*message_body, "hiddenFormIDs");
+  params->hidden_unowned_fields =
+      ParseRendererIds<FieldRendererId>(*message_body, "hiddenFieldIDs");
 
-  // Parse array of field id's.
-  if (const std::string* removed_field_ids =
-          message_body->FindString("removedFieldIDs")) {
-    if (const auto extracted_field_ids = ExtractIDs<FieldRendererId>(
-            SysUTF8ToNSString(*removed_field_ids))) {
-      params->removed_unowned_fields = *extracted_field_ids;
-    }
-  }
-
-  // Params are valid if there are removed forms and/or removed unowned fields.
+  // Params are valid if there are removed or hidden forms and/or unowned
+  // fields.
   return !params->removed_forms.empty() ||
-         !params->removed_unowned_fields.empty();
+         !params->removed_unowned_fields.empty() ||
+         !params->hidden_forms.empty() ||
+         !params->hidden_unowned_fields.empty();
 }
 
 }  // namespace autofill

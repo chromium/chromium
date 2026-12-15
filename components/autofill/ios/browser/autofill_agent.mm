@@ -936,7 +936,9 @@ bool HasGuid(const Suggestion::Payload& payload) {
     didRegisterFormRemoval:(const autofill::FormRemovalParams&)params
                    inFrame:(web::WebFrame*)frame {
   CHECK_EQ(_webState, webState);
-  CHECK(!params.removed_forms.empty() || !params.removed_unowned_fields.empty())
+  CHECK(!params.removed_forms.empty() ||
+        !params.removed_unowned_fields.empty() ||
+        !params.hidden_forms.empty() || !params.hidden_unowned_fields.empty())
       << "Invalid params. Form removal events with missing input should have "
          "been filtered out by FormActivityTabHelper.";
 
@@ -946,8 +948,9 @@ bool HasGuid(const Suggestion::Payload& payload) {
     return;
   }
 
-  autofillDriver->FormsRemoved(params.removed_forms,
-                               params.removed_unowned_fields);
+  autofillDriver->FormsRemoved(
+      params.removed_forms, params.removed_unowned_fields, params.hidden_forms,
+      params.hidden_unowned_fields);
 }
 
 #pragma mark - PrefObserverDelegate

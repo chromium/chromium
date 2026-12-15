@@ -213,8 +213,17 @@ class AutofillDriverIOS final : public AutofillDriver,
   // renderer does not have API's to detect async form submissions, we use he
   // removal last interacted form or formless field as an indication that the
   // form was submitted asynchronously.
-  void FormsRemoved(const std::set<FormRendererId>& removed_forms,
-                    const std::set<FieldRendererId>& removed_unowned_fields);
+  //
+  // `hidden_forms` and `hidden_unowned_fields` are the forms and formless
+  // fields that the user edited and that became hidden. Many pages hide a form
+  // after sending it with XHR instead of removing it, so with
+  // `kAutofillSubmissionDetectionHiddenFormsIos`, they are treated like removed
+  // ones. They are still in the DOM though, so they stay known to Autofill.
+  void FormsRemoved(
+      const std::set<FormRendererId>& removed_forms,
+      const std::set<FieldRendererId>& removed_unowned_fields,
+      const std::set<FormRendererId>& hidden_forms = {},
+      const std::set<FieldRendererId>& hidden_unowned_fields = {});
 
   // Submits the last interacted form with `submission_source`, after updating
   // it with the field values in `FieldDataManager`. Does nothing if there is no
@@ -230,10 +239,10 @@ class AutofillDriverIOS final : public AutofillDriver,
   // Called when the frame finishes a same-document navigation, e.g. when a
   // single-page app shows the next step of a checkout with
   // `history.pushState()`. iOS reports these navigations only for the main
-  // frame. If the page then removes the last interacted form, the inferred
-  // submission has `SubmissionSource::SAME_DOCUMENT_NAVIGATION` instead of
-  // `SubmissionSource::XHR_SUCCEEDED`, unless the user edited or autofilled a
-  // form of the frame in between.
+  // frame. If the page then removes or hides the last interacted form, the
+  // inferred submission has `SubmissionSource::SAME_DOCUMENT_NAVIGATION`
+  // instead of `SubmissionSource::XHR_SUCCEEDED`, unless the user edited or
+  // autofilled a form of the frame in between.
   void DidFinishSameDocumentNavigation();
 
   // Unregisters the driver as a standalone node which means that the
@@ -308,7 +317,8 @@ class AutofillDriverIOS final : public AutofillDriver,
   // `AutofillManager`.
   void UpdateLastInteractedFormFromFieldDataManager();
 
-  // Whether a form submission can be inferred after a form removal event.
+  // Whether a form submission can be inferred after a form removal event. Also
+  // used for the hidden forms and formless fields, which follow the same rule.
   bool DetectFormSubmissionAfterFormRemoval(
       const std::set<FormRendererId>& removed_forms,
       const std::set<FieldRendererId>& removed_unowned_fields) const;

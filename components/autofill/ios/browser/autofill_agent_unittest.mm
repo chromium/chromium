@@ -126,6 +126,12 @@ class MockAutofillManager : public autofill::BrowserAutofillManager {
                const autofill::FieldGlobalId& field_id,
                autofill::AutofillManager::RendererEventPassKey pass_key),
               (override));
+  MOCK_METHOD(void,
+              OnFormSubmitted,
+              (const autofill::FormData& form,
+               autofill::mojom::SubmissionSource source,
+               autofill::AutofillManager::RendererEventPassKey pass_key),
+              (override));
 };
 
 constexpr char kTestFrameId[] = "11111111111111111111111111111111";
@@ -2914,6 +2920,34 @@ TEST_F(AutofillAgentFormActivityTest,
   RegisterFormActivity(ActivityType::kChange, FieldType::kSelectOne,
                        "select-one", /*has_user_gesture=*/false);
   web::test::WaitForBackgroundTasks();
+}
+
+// Tests that a `form.removal` message only reporting the last interacted form
+// as hidden triggers a submission detection.
+TEST_F(AutofillAgentFormActivityTest, HiddenLastInteractedFormSubmitted) {
+  base::test::ScopedFeatureList feature_list(
+      kAutofillSubmissionDetectionHiddenFormsIos);
+  base::test::TestFuture<void> text_field_value_changed;
+  EXPECT_CALL(main_frame_manager(), OnTextFieldValueChanged)
+      .WillOnce(
+          base::test::RunOnceClosure(text_field_value_changed.GetCallback()));
+  RegisterFormActivity(ActivityType::kInput, FieldType::kText, "text",
+                       /*has_user_gesture=*/true);
+  ASSERT_TRUE(text_field_value_changed.Wait());
+
+  base::test::TestFuture<void> form_submitted;
+  EXPECT_CALL(main_frame_manager(),
+              OnFormSubmitted(testing::_,
+                              autofill::mojom::SubmissionSource::XHR_SUCCEEDED,
+                              testing::_))
+      .WillOnce(base::test::RunOnceClosure(form_submitted.GetCallback()));
+  autofill::FormRemovalParams params;
+  params.frame_id = kTestFrameId;
+  params.hidden_forms = {FormRendererId(1)};
+  autofill::TestFormActivityTabHelper(&fake_web_state_)
+      .FormRemovalRegistered(fake_main_frame_, params);
+
+  EXPECT_TRUE(form_submitted.Wait());
 }
 
 // Test fixture for 'input' events in "text" and "password" fields.

@@ -1660,9 +1660,17 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
     return;
   }
   CHECK_EQ(_webState, webState);
-  CHECK(!params.removed_forms.empty() || !params.removed_unowned_fields.empty())
+  CHECK(!params.removed_forms.empty() ||
+        !params.removed_unowned_fields.empty() ||
+        !params.hidden_forms.empty() || !params.hidden_unowned_fields.empty())
       << "Invalid params. Form removal events with missing input should have "
          "been filtered out by FormActivityTabHelper.";
+
+  // Only Autofill detects submissions from hidden forms and fields, which are
+  // still in the DOM.
+  if (params.removed_forms.empty() && params.removed_unowned_fields.empty()) {
+    return;
+  }
 
   auto* driver = static_cast<IOSPasswordManagerDriver*>(
       [_driverHelper PasswordManagerDriver:frame]);

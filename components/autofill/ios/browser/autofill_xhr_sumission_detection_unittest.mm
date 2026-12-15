@@ -16,6 +16,7 @@
 #import "base/time/time.h"
 #import "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #import "components/autofill/core/browser/foundations/test_autofill_client.h"
+#import "components/autofill/core/browser/foundations/test_autofill_manager_waiter.h"
 #import "components/autofill/core/common/autofill_constants.h"
 #import "components/autofill/core/common/autofill_test_util.h"
 #import "components/autofill/core/common/field_data_manager.h"
@@ -65,6 +66,25 @@ FormFieldData MakeField(const FormData& form,
   field.set_host_frame(form.host_frame());
   field.set_value(std::move(value));
   return field;
+}
+
+// Returns a form of the frame of `driver` with one text field. A null
+// `form_id` makes it the synthetic form of the frame's unowned fields.
+FormData CreateFormWithField(const AutofillDriverIOS& driver,
+                             FormRendererId form_id,
+                             FieldRendererId field_id) {
+  FormData form;
+  form.set_renderer_id(form_id);
+  form.set_host_frame(driver.GetFrameToken());
+  // Only the forms of web pages are parsed and cached.
+  form.set_url(GURL("https://example.com"));
+  FormFieldData field;
+  field.set_renderer_id(field_id);
+  field.set_host_form_id(form_id);
+  field.set_host_frame(driver.GetFrameToken());
+  field.set_value(u"value");
+  form.set_fields({field});
+  return form;
 }
 
 }  // namespace
@@ -455,6 +475,32 @@ TEST_F(AutofillXHRSubmissionDetectionTest,
       /*expected_bucket_count=*/1);
 }
 
+// Tests that the removal of an unowned field with a null id doesn't trigger a
+// submission detection, although the last autofilled form has a null formless
+// field id too.
+TEST_F(AutofillXHRSubmissionDetectionTest,
+       NoSubmissionDetectedAfterFieldWithNullIdRemoved) {
+  auto* autofill_driver = main_frame_driver();
+  ASSERT_TRUE(autofill_driver);
+  const FormData form_data = CreateFormWithField(
+      *autofill_driver, FormRendererId(1), FieldRendererId(2));
+
+  // Simulate autofilling the form.
+  autofill_driver->DidAutofillForm(form_data);
+
+  // Simulate the removal of an unowned field with a null id.
+  autofill_driver->FormsRemoved(/*removed_forms=*/{},
+                                /*removed_unowned_fields=*/{FieldRendererId()});
+
+  EXPECT_FALSE(main_frame_manager().submitted_form());
+  histogram_tester_->ExpectTotalCount(
+      /*name=*/kAutofillSubmissionDetectionSourceHistogram,
+      /*expected_count=*/0);
+  histogram_tester_->ExpectUniqueSample(
+      /*name=*/kFormSubmissionAfterFormRemovalHistogram, /*sample=*/false,
+      /*expected_bucket_count=*/1);
+}
+
 // Tests that a removed form detected as submitted is updated with data from
 // FieldDataManager.
 TEST_F(AutofillXHRSubmissionDetectionTest,
@@ -538,6 +584,333 @@ TEST_F(AutofillXHRSubmissionDetectionTest,
                   Property(&FormFieldData::value, u"picked_option"),
                   Property(&FormFieldData::properties_mask,
                            FieldPropertiesFlags::kAutofilledOnUserTrigger))));
+}
+
+// Tests that hiding the last interacted form triggers a submission detection,
+// like removing it, without being recorded as a form removal. Removing the form
+// afterwards doesn't trigger a second submission detection.
+TEST_F(AutofillXHRSubmissionDetectionTest,
+       SubmissionDetectedAfterLastInteractedFormHidden) {
+  base::test::ScopedFeatureList feature_list(
+      kAutofillSubmissionDetectionHiddenFormsIos);
+  auto* autofill_driver = main_frame_driver();
+  ASSERT_TRUE(autofill_driver);
+  const FormData form_data = CreateFormWithField(
+      *autofill_driver, FormRendererId(1), FieldRendererId(2));
+
+  // Simulate the user typing in the form.
+  autofill_driver->TextFieldValueChanged(
+      form_data, form_data.fields()[0].global_id(), base::TimeTicks::Now());
+
+  // Simulate the form becoming hidden.
+  autofill_driver->FormsRemoved(/*removed_forms=*/{},
+                                /*removed_unowned_fields=*/{},
+                                /*hidden_forms=*/{form_data.renderer_id()},
+                                /*hidden_unowned_fields=*/{});
+
+  // Validate that the form was detected as submitted and sent to
+  // AutofillManager.
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(form_data));
+
+  histogram_tester_->ExpectUniqueSample(
+      /*name=*/kAutofillSubmissionDetectionSourceHistogram,
+      /*sample=*/mojom::SubmissionSource::XHR_SUCCEEDED,
+      /*expected_bucket_count=*/1);
+  histogram_tester_->ExpectTotalCount(
+      /*name=*/kFormSubmissionAfterFormRemovalHistogram,
+      /*expected_count=*/0);
+  histogram_tester_->ExpectTotalCount(
+      /*name=*/kFormRemovalRemovedUnownedFieldsHistogram,
+      /*expected_count=*/0);
+
+  // Simulate the removal of the hidden form.
+  autofill_driver->FormsRemoved(/*removed_forms=*/{form_data.renderer_id()},
+                                /*removed_unowned_fields=*/{});
+
+  // Validate that the removal didn't trigger a second submission detection,
+  // since the first one cleared the last interacted form.
+  histogram_tester_->ExpectUniqueSample(
+      /*name=*/kAutofillSubmissionDetectionSourceHistogram,
+      /*sample=*/mojom::SubmissionSource::XHR_SUCCEEDED,
+      /*expected_bucket_count=*/1);
+  histogram_tester_->ExpectUniqueSample(
+      /*name=*/kFormSubmissionAfterFormRemovalHistogram, /*sample=*/false,
+      /*expected_bucket_count=*/1);
+}
+
+// Tests that hiding the last interacted formless field triggers a submission
+// detection.
+TEST_F(AutofillXHRSubmissionDetectionTest,
+       SubmissionDetectedAfterLastInteractedFormlessFieldHidden) {
+  base::test::ScopedFeatureList feature_list(
+      kAutofillSubmissionDetectionHiddenFormsIos);
+  auto* autofill_driver = main_frame_driver();
+  ASSERT_TRUE(autofill_driver);
+  const FormData form_data = CreateFormWithField(
+      *autofill_driver, FormRendererId(0), FieldRendererId(1));
+  const FormFieldData& field = form_data.fields()[0];
+
+  // Simulate the user typing in the formless field.
+  autofill_driver->TextFieldValueChanged(form_data, field.global_id(),
+                                         base::TimeTicks::Now());
+
+  // Simulate the formless field becoming hidden.
+  autofill_driver->FormsRemoved(
+      /*removed_forms=*/{}, /*removed_unowned_fields=*/{},
+      /*hidden_forms=*/{}, /*hidden_unowned_fields=*/{field.renderer_id()});
+
+  // Validate that the formless form was detected as submitted and sent to
+  // AutofillManager.
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(form_data));
+
+  histogram_tester_->ExpectUniqueSample(
+      /*name=*/kAutofillSubmissionDetectionSourceHistogram,
+      /*sample=*/mojom::SubmissionSource::XHR_SUCCEEDED,
+      /*expected_bucket_count=*/1);
+}
+
+// Tests that hiding the last interacted form after a same-document navigation
+// gets the same submission source as removing it.
+TEST_F(AutofillXHRSubmissionDetectionTest,
+       SameDocumentNavigationLabelAfterLastInteractedFormHidden) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{kAutofillSubmissionDetectionHiddenFormsIos,
+                            kAutofillSubmissionDetectionNavigationIos},
+      /*disabled_features=*/{});
+  auto* autofill_driver = main_frame_driver();
+  ASSERT_TRUE(autofill_driver);
+  const FormData form_data = CreateFormWithField(
+      *autofill_driver, FormRendererId(1), FieldRendererId(2));
+
+  // Simulate the user typing in the form, a same-document navigation, and the
+  // form becoming hidden.
+  autofill_driver->TextFieldValueChanged(
+      form_data, form_data.fields()[0].global_id(), base::TimeTicks::Now());
+  autofill_driver->DidFinishSameDocumentNavigation();
+  autofill_driver->FormsRemoved(/*removed_forms=*/{},
+                                /*removed_unowned_fields=*/{},
+                                /*hidden_forms=*/{form_data.renderer_id()},
+                                /*hidden_unowned_fields=*/{});
+
+  ASSERT_TRUE(main_frame_manager().submitted_form());
+  histogram_tester_->ExpectUniqueSample(
+      /*name=*/kAutofillSubmissionDetectionSourceHistogram,
+      /*sample=*/mojom::SubmissionSource::SAME_DOCUMENT_NAVIGATION,
+      /*expected_bucket_count=*/1);
+}
+
+// Tests that hiding a form that isn't the last interacted form doesn't trigger
+// a submission detection.
+TEST_F(AutofillXHRSubmissionDetectionTest,
+       NoSubmissionDetectedAfterOtherFormHidden) {
+  base::test::ScopedFeatureList feature_list(
+      kAutofillSubmissionDetectionHiddenFormsIos);
+  auto* autofill_driver = main_frame_driver();
+  ASSERT_TRUE(autofill_driver);
+  const FormData form_data1 = CreateFormWithField(
+      *autofill_driver, FormRendererId(1), FieldRendererId(2));
+  const FormData form_data2 = CreateFormWithField(
+      *autofill_driver, FormRendererId(3), FieldRendererId(4));
+
+  // Simulate the user typing in the second form.
+  autofill_driver->TextFieldValueChanged(
+      form_data2, form_data2.fields()[0].global_id(), base::TimeTicks::Now());
+
+  // Simulate the first form becoming hidden.
+  autofill_driver->FormsRemoved(/*removed_forms=*/{},
+                                /*removed_unowned_fields=*/{},
+                                /*hidden_forms=*/{form_data1.renderer_id()},
+                                /*hidden_unowned_fields=*/{});
+
+  EXPECT_FALSE(main_frame_manager().submitted_form());
+  histogram_tester_->ExpectTotalCount(
+      /*name=*/kAutofillSubmissionDetectionSourceHistogram,
+      /*expected_count=*/0);
+}
+
+// Tests that an unowned field with a null id becoming hidden doesn't trigger a
+// submission detection, although the last interacted form, which isn't
+// formless, has a null formless field id too.
+TEST_F(AutofillXHRSubmissionDetectionTest,
+       NoSubmissionDetectedAfterFieldWithNullIdHidden) {
+  base::test::ScopedFeatureList feature_list(
+      kAutofillSubmissionDetectionHiddenFormsIos);
+  auto* autofill_driver = main_frame_driver();
+  ASSERT_TRUE(autofill_driver);
+  const FormData form_data = CreateFormWithField(
+      *autofill_driver, FormRendererId(1), FieldRendererId(2));
+
+  // Simulate the user typing in the form.
+  autofill_driver->TextFieldValueChanged(
+      form_data, form_data.fields()[0].global_id(), base::TimeTicks::Now());
+
+  // Simulate an unowned field with a null id becoming hidden.
+  autofill_driver->FormsRemoved(/*removed_forms=*/{},
+                                /*removed_unowned_fields=*/{},
+                                /*hidden_forms=*/{},
+                                /*hidden_unowned_fields=*/{FieldRendererId()});
+
+  EXPECT_FALSE(main_frame_manager().submitted_form());
+  histogram_tester_->ExpectTotalCount(
+      /*name=*/kAutofillSubmissionDetectionSourceHistogram,
+      /*expected_count=*/0);
+}
+
+// Tests that hiding the last interacted form doesn't trigger a submission
+// detection if `kAutofillSubmissionDetectionHiddenFormsIos` is disabled, so
+// that removing the form afterwards still does.
+TEST_F(AutofillXHRSubmissionDetectionTest,
+       NoSubmissionDetectedAfterFormHiddenIfFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      kAutofillSubmissionDetectionHiddenFormsIos);
+  auto* autofill_driver = main_frame_driver();
+  ASSERT_TRUE(autofill_driver);
+  const FormData form_data = CreateFormWithField(
+      *autofill_driver, FormRendererId(1), FieldRendererId(2));
+
+  // Simulate the user typing in the form.
+  autofill_driver->TextFieldValueChanged(
+      form_data, form_data.fields()[0].global_id(), base::TimeTicks::Now());
+
+  // Simulate the form becoming hidden.
+  autofill_driver->FormsRemoved(/*removed_forms=*/{},
+                                /*removed_unowned_fields=*/{},
+                                /*hidden_forms=*/{form_data.renderer_id()},
+                                /*hidden_unowned_fields=*/{});
+
+  EXPECT_FALSE(main_frame_manager().submitted_form());
+  histogram_tester_->ExpectTotalCount(
+      /*name=*/kAutofillSubmissionDetectionSourceHistogram,
+      /*expected_count=*/0);
+
+  // Simulate the removal of the hidden form.
+  autofill_driver->FormsRemoved(/*removed_forms=*/{form_data.renderer_id()},
+                                /*removed_unowned_fields=*/{});
+
+  // Validate that the removal still triggered a submission detection, since the
+  // hidden form was ignored.
+  ASSERT_TRUE(main_frame_manager().submitted_form());
+  EXPECT_THAT(WithoutVersion(*main_frame_manager().submitted_form()),
+              FormDataEq(form_data));
+  histogram_tester_->ExpectUniqueSample(
+      /*name=*/kAutofillSubmissionDetectionSourceHistogram,
+      /*sample=*/mojom::SubmissionSource::XHR_SUCCEEDED,
+      /*expected_bucket_count=*/1);
+  histogram_tester_->ExpectUniqueSample(
+      /*name=*/kFormSubmissionAfterFormRemovalHistogram, /*sample=*/true,
+      /*expected_bucket_count=*/1);
+}
+
+// Tests that a hidden form, which is still in the DOM, stays known to Autofill
+// after it is detected as submitted.
+TEST_F(AutofillXHRSubmissionDetectionTest, HiddenFormStaysInFormCache) {
+  base::test::ScopedFeatureList feature_list(
+      kAutofillSubmissionDetectionHiddenFormsIos);
+  auto* autofill_driver = main_frame_driver();
+  ASSERT_TRUE(autofill_driver);
+  const FormData form_data = CreateFormWithField(
+      *autofill_driver, FormRendererId(1), FieldRendererId(2));
+  auto& autofill_manager = main_frame_manager();
+
+  // Simulate the extraction of the form.
+  TestAutofillManagerWaiter waiter(autofill_manager,
+                                   {AutofillManagerEvent::kFormsSeen});
+  autofill_driver->FormsSeen({form_data}, /*removed_forms=*/{});
+  ASSERT_TRUE(waiter.Wait());
+  ASSERT_TRUE(autofill_manager.FindCachedFormById(form_data.global_id()));
+
+  // Simulate the user typing in the form, and the form becoming hidden.
+  autofill_driver->TextFieldValueChanged(
+      form_data, form_data.fields()[0].global_id(), base::TimeTicks::Now());
+  autofill_driver->FormsRemoved(/*removed_forms=*/{},
+                                /*removed_unowned_fields=*/{},
+                                /*hidden_forms=*/{form_data.renderer_id()},
+                                /*hidden_unowned_fields=*/{});
+
+  EXPECT_TRUE(autofill_manager.submitted_form());
+  EXPECT_TRUE(autofill_manager.FindCachedFormById(form_data.global_id()));
+}
+
+// Tests that the synthetic form of a hidden formless field, which is still in
+// the DOM, stays known to Autofill after it is detected as submitted.
+TEST_F(AutofillXHRSubmissionDetectionTest,
+       HiddenFormlessFieldStaysInFormCache) {
+  base::test::ScopedFeatureList feature_list(
+      kAutofillSubmissionDetectionHiddenFormsIos);
+  auto* autofill_driver = main_frame_driver();
+  ASSERT_TRUE(autofill_driver);
+  const FormData form_data = CreateFormWithField(
+      *autofill_driver, FormRendererId(0), FieldRendererId(1));
+  const FormFieldData& field = form_data.fields()[0];
+  auto& autofill_manager = main_frame_manager();
+
+  // Simulate the extraction of the formless field.
+  TestAutofillManagerWaiter waiter(autofill_manager,
+                                   {AutofillManagerEvent::kFormsSeen});
+  autofill_driver->FormsSeen({form_data}, /*removed_forms=*/{});
+  ASSERT_TRUE(waiter.Wait());
+  ASSERT_TRUE(autofill_manager.FindCachedFormById(form_data.global_id()));
+
+  // Simulate the user typing in the formless field, and the field becoming
+  // hidden.
+  autofill_driver->TextFieldValueChanged(form_data, field.global_id(),
+                                         base::TimeTicks::Now());
+  autofill_driver->FormsRemoved(
+      /*removed_forms=*/{}, /*removed_unowned_fields=*/{},
+      /*hidden_forms=*/{}, /*hidden_unowned_fields=*/{field.renderer_id()});
+
+  EXPECT_TRUE(autofill_manager.submitted_form());
+  EXPECT_TRUE(autofill_manager.FindCachedFormById(form_data.global_id()));
+}
+
+// Tests that if a report has both removed and hidden forms, the form removal
+// metrics only record whether the removals triggered a submission detection.
+TEST_F(AutofillXHRSubmissionDetectionTest,
+       FormRemovalMetricsIgnoreHiddenFormsInMixedReport) {
+  base::test::ScopedFeatureList feature_list(
+      kAutofillSubmissionDetectionHiddenFormsIos);
+  auto* autofill_driver = main_frame_driver();
+  ASSERT_TRUE(autofill_driver);
+  const FormData form_data1 = CreateFormWithField(
+      *autofill_driver, FormRendererId(1), FieldRendererId(2));
+  const FormData form_data2 = CreateFormWithField(
+      *autofill_driver, FormRendererId(3), FieldRendererId(4));
+
+  // Simulate the user typing in the first form.
+  autofill_driver->TextFieldValueChanged(
+      form_data1, form_data1.fields()[0].global_id(), base::TimeTicks::Now());
+
+  // Simulate the removal of the second form while the first form becomes
+  // hidden.
+  autofill_driver->FormsRemoved(/*removed_forms=*/{form_data2.renderer_id()},
+                                /*removed_unowned_fields=*/{},
+                                /*hidden_forms=*/{form_data1.renderer_id()},
+                                /*hidden_unowned_fields=*/{});
+
+  // Validate that the hidden form was detected as submitted, while the removal
+  // is recorded as not triggering a submission detection.
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(form_data1));
+  histogram_tester_->ExpectUniqueSample(
+      /*name=*/kAutofillSubmissionDetectionSourceHistogram,
+      /*sample=*/mojom::SubmissionSource::XHR_SUCCEEDED,
+      /*expected_bucket_count=*/1);
+  histogram_tester_->ExpectUniqueSample(
+      /*name=*/kFormSubmissionAfterFormRemovalHistogram, /*sample=*/false,
+      /*expected_bucket_count=*/1);
+  histogram_tester_->ExpectUniqueSample(
+      /*name=*/kFormRemovalRemovedUnownedFieldsHistogram, /*sample=*/0,
+      /*expected_bucket_count=*/1);
 }
 
 // Test fixture for refreshing the last interacted form with the forms of a

@@ -4,6 +4,7 @@
 
 #import "components/password_manager/ios/shared_password_controller.h"
 
+#import <set>
 #import <utility>
 
 #import "base/base64.h"
@@ -2157,6 +2158,39 @@ TEST_F(SharedPasswordControllerTest,
   autofill::FormRemovalParams params;
   params.removed_forms = {autofill::FormRendererId()};
 
+  [controller_ webState:&web_state_
+      didRegisterFormRemoval:params
+                     inFrame:frame];
+}
+
+// Tests that didRegisterFormRemoval ignores the hidden forms and fields, which
+// only Autofill uses, and only passes the removed ones to the password manager.
+TEST_F(SharedPasswordControllerTest, DidRegisterFormRemovalIgnoresHiddenForms) {
+  web_state_.SetCurrentURL(GURL());
+  web_state_.SetContentIsHTML(true);
+
+  auto web_frame =
+      web::FakeWebFrame::Create(SysNSStringToUTF8(kTestFrameID),
+                                /*is_main_frame=*/false, GURL(kTestURL));
+  web::WebFrame* frame = web_frame.get();
+  AddWebFrame(std::move(web_frame));
+
+  // A report of hidden forms and fields only is ignored.
+  autofill::FormRemovalParams params;
+  params.hidden_forms = {FormRendererId(1)};
+  params.hidden_unowned_fields = {FieldRendererId(2)};
+  EXPECT_CALL(password_manager_, OnPasswordFormsRemoved).Times(0);
+  [controller_ webState:&web_state_
+      didRegisterFormRemoval:params
+                     inFrame:frame];
+  testing::Mock::VerifyAndClearExpectations(&password_manager_);
+
+  // A report of removed forms also reporting hidden ones only passes the
+  // removed forms.
+  params.removed_forms = {FormRendererId(3)};
+  EXPECT_CALL(password_manager_,
+              OnPasswordFormsRemoved(_, _, std::set{FormRendererId(3)},
+                                     std::set<FieldRendererId>()));
   [controller_ webState:&web_state_
       didRegisterFormRemoval:params
                      inFrame:frame];
