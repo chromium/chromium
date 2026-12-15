@@ -234,6 +234,7 @@ if (use_gtk) {
       "//ui/events",
       "//ui/gfx",
       "//ui/gfx:test_support",
+      "//ui/gfx/codec",
       "//ui/linux:linux_ui",
       "//ui/native_theme",
       "//ui/shell_dialogs",

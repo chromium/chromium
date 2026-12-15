@@ -1,4 +1,5 @@
 GdkPixbuf* gdk_pixbuf_new(GdkColorspace colorspace, gboolean has_alpha, int bits_per_sample, int width, int height);
+GdkPixbuf* gdk_pixbuf_add_alpha(const GdkPixbuf* pixbuf, gboolean substitute_color, guchar r, guchar g, guchar b);
 gboolean gdk_pixbuf_get_has_alpha(const GdkPixbuf* pixbuf);
 int gdk_pixbuf_get_bits_per_sample(const GdkPixbuf* pixbuf);
 guchar* gdk_pixbuf_get_pixels(const GdkPixbuf* pixbuf);

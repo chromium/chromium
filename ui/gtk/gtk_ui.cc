@@ -4,7 +4,6 @@
 
 #include "ui/gtk/gtk_ui.h"
 
-#include <cairo.h>
 #include <glib.h>
 #include <pango/pango.h>
 
@@ -34,6 +33,8 @@
 #include "chrome/browser/themes/theme_properties.h"  // nogncheck
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkImageInfo.h"
+#include "third_party/skia/include/core/SkPixmap.h"
 #include "third_party/skia/include/core/SkShader.h"
 #include "ui/base/glib/glib_cast.h"
 #include "ui/base/glib/gsettings.h"
@@ -473,8 +474,8 @@ gfx::Image GtkUi::GetIconForContentType(const std::string& content_type,
 
   std::string content_types[] = {content_type, kUnknownContentType};
 
-  for (size_t i = 0; i < std::size(content_types); ++i) {
-    auto icon = TakeGObject(g_content_type_get_icon(content_type.c_str()));
+  for (const std::string& type : content_types) {
+    auto icon = TakeGObject(g_content_type_get_icon(type.c_str()));
     SkBitmap bitmap;
     if (GtkCheckVersion(4)) {
       auto icon_paintable = Gtk4IconThemeLookupByGicon(
@@ -504,28 +505,37 @@ gfx::Image GtkUi::GetIconForContentType(const std::string& content_type,
       if (!icon_info) {
         continue;
       }
-      auto* surface =
-          gtk_icon_info_load_surface(icon_info.get(), nullptr, nullptr);
-      if (!surface) {
+      // Load the GdkPixbuf directly rather than via gtk_icon_info_load_surface,
+      // which routes through gdk_window_create_similar_image_surface on the
+      // root window (yielding a Cairo error surface with CAIRO_FORMAT_INVALID
+      // on Cairo/X11 failure, or CAIRO_FORMAT_RGB24 with zero alpha byte for
+      // alpha-less theme icons).
+      auto pixbuf =
+          TakeGObject(gtk_icon_info_load_icon(icon_info.get(), nullptr));
+      if (!pixbuf) {
         continue;
       }
-      CHECK_EQ(cairo_surface_get_type(surface), CAIRO_SURFACE_TYPE_IMAGE,
-               base::NotFatalUntil::M163);
-      CHECK_EQ(cairo_image_surface_get_format(surface), CAIRO_FORMAT_ARGB32,
-               base::NotFatalUntil::M163);
-
-      SkImageInfo image_info =
-          SkImageInfo::Make(cairo_image_surface_get_width(surface),
-                            cairo_image_surface_get_height(surface),
-                            kBGRA_8888_SkColorType, kUnpremul_SkAlphaType);
-      if (!bitmap.installPixels(
-              image_info, cairo_image_surface_get_data(surface),
-              image_info.minRowBytes(),
-              [](void*, void* surface) {
-                cairo_surface_destroy(
-                    reinterpret_cast<cairo_surface_t*>(surface));
-              },
-              surface)) {
+      if (!gdk_pixbuf_get_has_alpha(pixbuf)) {
+        pixbuf = TakeGObject(gdk_pixbuf_add_alpha(pixbuf, FALSE, 0, 0, 0));
+        if (!pixbuf) {
+          continue;
+        }
+      }
+      if (gdk_pixbuf_get_bits_per_sample(pixbuf) != 8) {
+        continue;
+      }
+      const int width = gdk_pixbuf_get_width(pixbuf);
+      const int height = gdk_pixbuf_get_height(pixbuf);
+      const int rowstride = gdk_pixbuf_get_rowstride(pixbuf);
+      const guchar* pixels = gdk_pixbuf_get_pixels(pixbuf);
+      if (width <= 0 || height <= 0 || rowstride <= 0 || !pixels) {
+        continue;
+      }
+      SkImageInfo src_info = SkImageInfo::Make(
+          width, height, kRGBA_8888_SkColorType, kUnpremul_SkAlphaType);
+      if (static_cast<size_t>(rowstride) < src_info.minRowBytes() ||
+          !bitmap.tryAllocN32Pixels(width, height) ||
+          !bitmap.writePixels(SkPixmap(src_info, pixels, rowstride))) {
         continue;
       }
     }
