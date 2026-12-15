@@ -1,4 +1,7 @@
 <div id="track">
+  ${this.dayBoundaryPercents_.map(item => html`
+    <div class="day-divider" style="--divider-position: ${item}%;"></div>
+  `)}
   ${this.blocks_.map(item => html`
     <div class="event-block"
         style="${this.getBlockStyle_(item)}"
@@ -12,10 +15,13 @@
   ` : ''}
 </div>
 <div id="labels" aria-hidden="true">
-  ${this.labels_.map((item, index) => html`
+  ${this.ticks_.map(item => html`
     <span class="label"
-        style="--label-position: ${this.getLabelPosition_(index)}%;">
-      ${item}
+        ?day-boundary="${item.isDayBoundary}"
+        ?edge-start="${item.positionPercent <= 0}"
+        ?edge-end="${item.positionPercent >= 100}"
+        style="--label-position: ${item.positionPercent}%;">
+      ${item.label}
     </span>
   `)}
 </div>
