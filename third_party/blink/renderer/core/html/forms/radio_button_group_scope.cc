@@ -49,8 +49,12 @@ class RadioButtonGroup : public GarbageCollected<RadioButtonGroup> {
   void Trace(Visitor*) const;
 
  private:
+  friend class IndeterminatePseudoMutationScope;
+
   void SetNeedsValidityCheckForAllButtons();
+  void PseudoStateIndeterminateChangedForAllButtons();
   bool IsValid() const;
+  bool IsIndeterminate() const { return !CheckedButton(); }
   void SetCheckedButton(HTMLInputElement*);
 
   // The map records the 'required' state of each (button) element.
@@ -64,6 +68,40 @@ class RadioButtonGroup : public GarbageCollected<RadioButtonGroup> {
   Member<HTMLInputElement> checked_button_ = nullptr;
   Member<HTMLInputElement> last_focused_button_ = nullptr;
   size_t required_count_ = 0;
+};
+
+// Tracks whether the :indeterminate pseudo-class could have changed
+// during its lifetime.
+class IndeterminatePseudoMutationScope {
+  STACK_ALLOCATED();
+
+ public:
+  // Accepts a group, and a button which is added to that group, removed from
+  // that group, or modified (particularly checked state) within that group.
+  IndeterminatePseudoMutationScope(RadioButtonGroup* group,
+                                   HTMLInputElement* button)
+      : group_(group),
+        button_(button),
+        was_indeterminate_(group_->IsIndeterminate()) {
+    DCHECK(group_);
+    DCHECK(button_);
+  }
+
+  ~IndeterminatePseudoMutationScope() {
+    if (was_indeterminate_ != group_->IsIndeterminate()) {
+      group_->PseudoStateIndeterminateChangedForAllButtons();
+    }
+    // Note that `button_` may no longer be part of the group at this point
+    // (for the removal case), or the group's indeterminate state may not have
+    // changed (e.g. an unchecked button joining a checked group). We therefore
+    // also invalidate it here.
+    button_->PseudoStateChanged(CSSSelector::kPseudoIndeterminate);
+  }
+
+ private:
+  RadioButtonGroup* group_;
+  HTMLInputElement* button_;
+  bool was_indeterminate_;
 };
 
 RadioButtonGroup::RadioButtonGroup() = default;
@@ -100,6 +138,7 @@ void RadioButtonGroup::Add(HTMLInputElement* button) {
   auto add_result = members_.insert(button, false);
   if (!add_result.is_new_entry)
     return;
+  IndeterminatePseudoMutationScope indeterminate_scope(this, button);
   bool group_was_valid = IsValid();
   UpdateRequiredButton(*add_result.stored_value, button->IsRequired());
   if (button->Checked())
@@ -118,6 +157,7 @@ void RadioButtonGroup::Add(HTMLInputElement* button) {
 void RadioButtonGroup::UpdateCheckedState(HTMLInputElement* button) {
   DCHECK_EQ(button->FormControlType(), FormControlType::kInputRadio);
   DCHECK(members_.Contains(button));
+  IndeterminatePseudoMutationScope indeterminate_scope(this, button);
   bool was_valid = IsValid();
   if (button->Checked()) {
     SetCheckedButton(button);
@@ -132,10 +172,6 @@ void RadioButtonGroup::UpdateCheckedState(HTMLInputElement* button) {
   }
   if (was_valid != IsValid())
     SetNeedsValidityCheckForAllButtons();
-  for (auto& member : members_) {
-    HTMLInputElement* const input_element = member.key;
-    input_element->PseudoStateChanged(CSSSelector::kPseudoIndeterminate);
-  }
 }
 
 void RadioButtonGroup::UpdateLastFocusedState(HTMLInputElement* button) {
@@ -163,6 +199,7 @@ void RadioButtonGroup::Remove(HTMLInputElement* button) {
   auto it = members_.find(button);
   if (it == members_.end())
     return;
+  IndeterminatePseudoMutationScope indeterminate_scope(this, button);
   bool was_valid = IsValid();
   DCHECK_EQ(it->value, button->IsRequired());
   UpdateRequiredButton(*it, false);
@@ -192,6 +229,14 @@ void RadioButtonGroup::SetNeedsValidityCheckForAllButtons() {
     HTMLInputElement* const button = element.key;
     DCHECK_EQ(button->FormControlType(), FormControlType::kInputRadio);
     button->SetNeedsValidityCheck();
+  }
+}
+
+void RadioButtonGroup::PseudoStateIndeterminateChangedForAllButtons() {
+  for (auto& element : members_) {
+    HTMLInputElement* const button = element.key;
+    DCHECK_EQ(button->FormControlType(), FormControlType::kInputRadio);
+    button->PseudoStateChanged(CSSSelector::kPseudoIndeterminate);
   }
 }
 
