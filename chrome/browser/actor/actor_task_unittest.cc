@@ -2657,6 +2657,64 @@ TEST_F(ActorTaskFlowLoggingTest, BrowserActuatorTaskActEmitsNoResume) {
                 HasTaskStepIndex(1))));
 }
 
+TEST_F(ActorTaskFlowLoggingTest,
+       BrowserActuatorTaskAttachesPendingFailureOnFailedState) {
+  FlowRecorder recorder;
+  ActorTask& task =
+      CreateTaskWithFlowLogging(BrowserActuatorSource(), recorder.GetSink(),
+                                /*initial_turn_index=*/1);
+  ASSERT_NE(task.flow_logger(), nullptr);
+
+  task.flow_logger()->SetPendingFailure(ActuationFlowLogger::FailureDetails{
+      ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_PAGE_CRASHED,
+      static_cast<int32_t>(mojom::ActionResultCode::kTabWentAway)});
+  ActorKeyedService::Get(profile_.get())
+      ->StopTask(task.id(), ActorTask::StoppedReason::kChromeFailure);
+
+  ASSERT_EQ(recorder.batches().size(), 1u);
+  EXPECT_THAT(
+      recorder.flow(0).steps(),
+      ElementsAre(
+          HasType(Step::ACTUATION_TURN_FLOW_START),
+          AllOf(HasType(Step::ACTUATION_TURN_FAILED),
+                HasFailureReason(
+                    ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_PAGE_CRASHED),
+                HasActionResultCode(mojom::ActionResultCode::kTabWentAway))));
+}
+
+class ActorTaskFlowLoggingNonChromeFailureTest
+    : public ActorTaskFlowLoggingTest,
+      public testing::WithParamInterface<ActorTask::StoppedReason> {};
+
+TEST_P(ActorTaskFlowLoggingNonChromeFailureTest,
+       BrowserActuatorTaskIgnoresPendingFailure) {
+  FlowRecorder recorder;
+  ActorTask& task =
+      CreateTaskWithFlowLogging(BrowserActuatorSource(), recorder.GetSink(),
+                                /*initial_turn_index=*/1);
+  ASSERT_NE(task.flow_logger(), nullptr);
+
+  task.flow_logger()->SetPendingFailure(ActuationFlowLogger::FailureDetails{
+      ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_PAGE_CRASHED,
+      static_cast<int32_t>(mojom::ActionResultCode::kTabWentAway)});
+  ActorKeyedService::Get(profile_.get())->StopTask(task.id(), GetParam());
+
+  ASSERT_EQ(recorder.batches().size(), 1u);
+  EXPECT_THAT(
+      recorder.flow(0).steps(),
+      ElementsAre(
+          HasType(Step::ACTUATION_TURN_FLOW_START),
+          AllOf(HasType(Step::ACTUATION_TURN_FAILED),
+                HasFailureReason(ActuationTurnMetadata::UNKNOWN_FAILURE_REASON),
+                HasFailureCode("UNKNOWN"), HasNoActionResultCode())));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ActorTaskFlowLoggingNonChromeFailureTest,
+    testing::Values(ActorTask::StoppedReason::kAbortedByPolicy,
+                    ActorTask::StoppedReason::kModelError));
+
 }  // namespace
 
 }  // namespace actor

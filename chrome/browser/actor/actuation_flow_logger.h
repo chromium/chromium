@@ -23,6 +23,10 @@
 
 namespace actor {
 
+namespace proto {
+class ObservationConfig;
+}  // namespace proto
+
 struct TaskSourceInfo;
 
 // Records `BrowserActuatorFlow` telemetry for a single browser actuator task.
@@ -63,6 +67,11 @@ class ActuationFlowLogger {
       browser_actuator::BrowserActuatorClient client,
       std::vector<browser_actuator::BrowserActuatorFlow> flows)>;
 
+  struct FailureDetails {
+    FailureReason reason = ActuationTurnMetadata::UNKNOWN_FAILURE_REASON;
+    std::optional<int32_t> action_result_code;
+  };
+
   // Returns nullptr unless flow logging is enabled, `source_info` comes from
   // the browser actuator, `transport_session_id` is non-empty, and `sink` is
   // non-null.
@@ -78,6 +87,20 @@ class ActuationFlowLogger {
   // "ACT_<FailureReason>", or "UNKNOWN".
   static std::string FormatFailureCode(FailureReason failure_reason);
 
+  // Returns why `result` is unusable: a tab observation that
+  // `observation_config` expects but that is missing or failed, or
+  // `PERFORM_ACTIONS_FAILED` when `result` carries no tab observations and
+  // `action_result` is not `kOk`. Window observations are not checked, because
+  // transport responses do not carry them. When the level expects both APC and
+  // a screenshot, a missing screenshot is not a failure if APC is present. When
+  // tab observations are present, non-`kOk` action result codes do not fail
+  // classification on their own and are carried in `action_result_code` when an
+  // observation fails. Cancelled, paused, and `OBSERVATION_LEVEL_NONE` actions
+  // return `std::nullopt`. Returns `std::nullopt` if `result` is usable.
+  static std::optional<FailureDetails> ClassifyActionsResultFailure(
+      const optimization_guide::proto::ActionsResult& result,
+      const proto::ObservationConfig* observation_config = nullptr);
+
   static Platform GetCurrentPlatform();
 
   ActuationFlowLogger(const ActuationFlowLogger&) = delete;
@@ -88,6 +111,14 @@ class ActuationFlowLogger {
   // when `turn_index` matches its turn; otherwise flushes any open flow and
   // opens a new one.
   void LogCreateTask(std::optional<int32_t> turn_index = std::nullopt);
+
+  // Starts the flow of a new turn of `action_count` browser actions. If
+  // `has_previous_turn` is true and the previous turn's flow is still open,
+  // first closes it with `ACTUATION_TURN_ACTION_RESPONSE_RECEIVED`.
+  void LogModelResponseWithBrowserActionsReceived(
+      bool has_previous_turn,
+      std::optional<int32_t> turn_index,
+      std::optional<int32_t> action_count);
 
   // Logs a user pause and flushes the active flow.
   void LogActuationPaused();
@@ -109,6 +140,16 @@ class ActuationFlowLogger {
       base::TimeTicks perform_actions_start_time,
       const Actions& actions);
 
+  // Log the start and end of the upload of a response to the model. Both do
+  // nothing unless a flow is open, so calls after a pause or a task end do not
+  // open an orphan flow. Callers skip both when the response sends no
+  // observations (for example, a resume under `OBSERVATION_LEVEL_NONE`).
+  // `action_count` defaults to the action count of the current turn.
+  void LogApcScreenshotUploadStart(
+      std::optional<int32_t> action_count = std::nullopt);
+  void LogApcScreenshotUploadEnd(
+      std::optional<int32_t> action_count = std::nullopt);
+
   // Task-end steps flush the current flow and ignore all later steps. Each
   // returns the final `task_step_index`, or `std::nullopt` if no flow started
   // or the task already ended.
@@ -116,7 +157,26 @@ class ActuationFlowLogger {
   std::optional<int32_t> LogTaskStoppedByUser(TaskDisposition task_disposition);
   std::optional<int32_t> LogActuationFailed(
       FailureReason failure_reason,
-      std::optional<std::string_view> failure_code = std::nullopt);
+      std::optional<int32_t> action_result_code = std::nullopt,
+      std::optional<std::string_view> failure_code = std::nullopt,
+      std::optional<int32_t> action_count = std::nullopt);
+
+  // Stages the failure to log if the task later enters
+  // `ActorTask::State::kFailed`. `std::nullopt` clears it.
+  void SetPendingFailure(std::optional<FailureDetails> failure);
+  const std::optional<FailureDetails>& pending_failure() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return pending_failure_;
+  }
+
+  // Returns true once the task has moved past its creation flow, for example
+  // after its first actions, a pause, or a resume. Returns false before
+  // `LogCreateTask()` runs.
+  bool has_started_turn_beyond_creation() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return has_started_actions_ || task_step_index_ > 1 ||
+           (task_step_index_ > 0 && !is_flow_open_);
+  }
 
   // Sends the open flow, if any, to the sink.
   void Flush();
@@ -147,6 +207,10 @@ class ActuationFlowLogger {
 
   void StartNewFlow(base::TimeTicks step_time);
 
+  // Returns `action_count`, or the current turn's action count if unset.
+  std::optional<int32_t> ActionCountOrCurrent(
+      std::optional<int32_t> action_count) const;
+
   const std::string transport_session_id_;
   const std::optional<int32_t> task_id_;
   const browser_actuator::BrowserActuatorClient client_;
@@ -154,15 +218,20 @@ class ActuationFlowLogger {
 
   bool task_ended_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
   bool is_flow_open_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
+  bool has_started_actions_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
 
   int32_t task_step_index_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
   std::optional<int32_t> open_flow_turn_index_
       GUARDED_BY_CONTEXT(sequence_checker_);
   std::optional<int32_t> current_turn_index_
       GUARDED_BY_CONTEXT(sequence_checker_);
+  std::optional<int32_t> current_turn_action_count_
+      GUARDED_BY_CONTEXT(sequence_checker_);
   // Actions logged by earlier `LogLatencyInfo()` calls in the current turn.
   int32_t number_of_actions_in_current_turn_
       GUARDED_BY_CONTEXT(sequence_checker_) = 0;
+  std::optional<FailureDetails> pending_failure_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 
   base::TimeTicks flow_start_ticks_ GUARDED_BY_CONTEXT(sequence_checker_);
   std::optional<browser_actuator::BrowserActuatorFlow> pending_flow_

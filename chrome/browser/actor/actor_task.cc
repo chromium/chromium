@@ -1558,10 +1558,24 @@ void ActorTask::RecordFlowStateTransition(State old_state, State new_state) {
             stopped_reason_.value_or(StoppedReason::kStoppedByUser)));
       }
       return;
-    case kFailed:
-      flow_logger_->LogActuationFailed(
-          ActuationFlowLogger::ActuationTurnMetadata::UNKNOWN_FAILURE_REASON);
+    case kFailed: {
+      // Only a Chrome-side failure can come from the staged `ActionsResult`
+      // failure. Policy aborts and model errors log an unknown reason.
+      // TODO(b/596111161): No `StopTaskRequest::Reason` maps to
+      // `StoppedReason::kChromeFailure` yet, so a server stop never logs a
+      // staged failure from `Act()` or `ResumeTask()`. Extend the stop reason
+      // proto and the adapter mapping.
+      const bool use_pending_failure =
+          !stopped_reason_.has_value() ||
+          *stopped_reason_ == StoppedReason::kChromeFailure;
+      const ActuationFlowLogger::FailureDetails failure =
+          use_pending_failure ? flow_logger_->pending_failure().value_or(
+                                    ActuationFlowLogger::FailureDetails())
+                              : ActuationFlowLogger::FailureDetails();
+      flow_logger_->LogActuationFailed(failure.reason,
+                                       failure.action_result_code);
       return;
+    }
     case kCreated:
     case kPausedByActor:
     case kWaitingOnUser:
