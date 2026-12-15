@@ -13,7 +13,7 @@ component("identifier") {
     "unique_identifier.h",
   ]
 
-  deps = [ "//base" ]
+  public_deps = [ "//base" ]
 
   sources = [ "unique_identifier.cc" ]
 }

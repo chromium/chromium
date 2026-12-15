@@ -21,10 +21,12 @@ component("interaction") {
     "safe_castable.h",
   ]
 
-  public_deps = [ "//ui/base/identifier" ]
+  public_deps = [
+    "//base",
+    "//ui/base/identifier",
+  ]
 
   deps = [
-    "//base",
     "//ui/gfx:native_ui_types",
     "//ui/gfx/geometry",
   ]
