@@ -26,6 +26,7 @@ import org.chromium.components.browser_ui.adaptive_ui.AdaptiveUiScope;
 import org.chromium.components.browser_ui.adaptive_ui.DismissReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.UserCriticalFeature;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -81,10 +82,36 @@ class NoPasskeysBottomSheetMediator implements NoPasskeysBottomSheetContent.Dele
         if (bottomSheetController == null) {
             return false;
         }
-        mBottomSheetContent =
+        BottomSheetContent content =
                 new NoPasskeysBottomSheetContent(
                         context, createSubtitleText(context, origin), this);
-        return bottomSheetController.requestShowContent(mBottomSheetContent, true);
+        mBottomSheetContent = content;
+        @ShowContentResult
+        int result =
+                bottomSheetController.requestShowContentWithResult(content, /* animate= */ true);
+        switch (result) {
+            case ShowContentResult.SHOWN:
+                return true;
+            case ShowContentResult.QUEUED:
+                // Clear before hiding and returning false so destroy() -> dismiss() (or an
+                // onDestroy() callback fired inside hideContent()) skips calling
+                // hideContent(..., true). Unlike the AdaptiveUiController branch above, this path
+                // retracts here instead of leaving cleanup to destroy().
+                mBottomSheetContent = null;
+                // Give up instead of waiting in the queue; retract before the coordinator's
+                // destroy() notifies native dismissal so the sheet cannot reappear later.
+                bottomSheetController.hideContent(content, /* animate= */ false);
+                return false;
+            case ShowContentResult.FAILED:
+                break;
+            default:
+                assert false : "Unexpected ShowContentResult: " + result;
+                break;
+        }
+        // Clear before returning false so destroy() -> dismiss() skips calling
+        // hideContent(..., true).
+        mBottomSheetContent = null;
+        return false;
     }
 
     private AdaptiveUiEntry buildAdaptiveUiEntry(Context context, String origin) {
