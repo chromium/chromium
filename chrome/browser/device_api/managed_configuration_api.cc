@@ -82,17 +82,20 @@ constexpr net::NetworkTrafficAnnotationTag kTrafficAnnotation =
         semantics {
           sender: "Web App Managed Configuration Downloader"
           description:
-            "Fetches JSON managed configuration from the DM server, for the "
-            "origins configured in the ManagedConfigurationPerOrigin policy. "
-            "This enables the navigatior.device.getManagedConfiguration(keys) "
-            "JavaScript function, to obtain the values of this configuration "
-            "that correspond to provided keys. This configuration can only be "
-            "set for force-installed web applications, which are defined by "
+            "Fetches JSON managed configuration from the URL configured in "
+            "the ManagedConfigurationPerOrigin policy. This enables the "
+            "navigator.managed.getManagedConfiguration(keys) JavaScript "
+            "function, to obtain the values of this configuration that "
+            "correspond to provided keys. This configuration can only be set "
+            "for force-installed web applications, which are defined by "
             "WebAppInstallForceList policy."
           trigger:
             "Changes in the ManagedConfigurationPerOrigin policy."
           data: "No user data."
-          destination: GOOGLE_OWNED_SERVICE
+          destination: OTHER
+          destination_other:
+            "The URL specified by the ManagedConfigurationPerOrigin enterprise "
+            "policy."
         }
         policy {
           cookies_allowed: NO
