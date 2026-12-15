@@ -4,24 +4,37 @@
 
 #include "gpu/command_buffer/service/shared_image/shared_image_copy_manager.h"
 
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
 
 #include "base/test/bind.h"
 #include "build/build_config.h"
+#include "components/viz/common/resources/shared_image_format.h"
+#include "gpu/command_buffer/common/mailbox.h"
+#include "gpu/command_buffer/common/shared_image_info.h"
+#include "gpu/command_buffer/common/shared_image_usage.h"
 #include "gpu/command_buffer/service/shared_image/cpu_readback_upload_copy_strategy.h"
 #include "gpu/command_buffer/service/shared_image/dawn_copy_strategy.h"
 #include "gpu/command_buffer/service/shared_image/dawn_image_backing.h"
 #include "gpu/command_buffer/service/shared_image/dawn_image_backing_factory.h"
+#include "gpu/command_buffer/service/shared_image/shared_image_backing.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_format_service_utils.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_test_base.h"
 #include "gpu/command_buffer/service/shared_image/shared_memory_image_backing.h"
 #include "gpu/command_buffer/service/shared_image/shared_memory_image_backing_factory.h"
 #include "gpu/command_buffer/service/shared_image/test_image_backing.h"
 #include "gpu/command_buffer/service/shared_image/wrapped_sk_image_backing_factory.h"
+#include "gpu/ipc/common/surface_handle.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkAlphaType.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/gpu/ganesh/GrTypes.h"
+#include "ui/gfx/buffer_types.h"
+#include "ui/gfx/color_space.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/gl/test/gl_surface_test_support.h"
 
 #if BUILDFLAG(SKIA_USE_DAWN)
@@ -140,7 +153,9 @@ TEST_F(SharedImageCopyManagerTest, CopySharedMemoryDirectViaCpuStrategy) {
   EXPECT_TRUE(test_backing->GetUploadFromMemoryCalledAndReset());
   EXPECT_FALSE(test_backing->GetReadbackToMemoryCalledAndReset());
 
-  // Copy from Test to SharedMemory backing reads back directly in 1 hop.
+  // Copy from Test to SharedMemory backing reads back directly in 1 hop once
+  // the source backing is fully cleared.
+  test_backing->SetCleared();
   EXPECT_TRUE(copy_manager_->CopyImage(test_backing.get(), shm_backing.get()));
   EXPECT_TRUE(test_backing->GetReadbackToMemoryCalledAndReset());
   EXPECT_FALSE(test_backing->GetUploadFromMemoryCalledAndReset());
@@ -188,7 +203,9 @@ TEST_F(SharedImageCopyManagerTest, CopyImageAsyncToSharedMemoryAndFallback) {
       1024);
 
   // 1. GPU -> SharedMemory delegates to ReadbackToMemoryAsync() into the
-  //    destination SharedMemoryImageBacking's pixmaps without blocking.
+  //    destination SharedMemoryImageBacking's pixmaps without blocking once
+  //    the source backing is fully cleared.
+  async_src->SetCleared();
   std::optional<bool> async_result;
   copy_manager_->CopyImageAsync(async_src.get(), shm_backing.get(),
                                 base::BindLambdaForTesting([&](bool success) {
@@ -223,6 +240,77 @@ TEST_F(SharedImageCopyManagerTest, CopyImageAsyncToSharedMemoryAndFallback) {
       base::BindLambdaForTesting([&](bool success) { fail_result = success; }));
   ASSERT_TRUE(fail_result.has_value());
   EXPECT_FALSE(*fail_result);
+}
+
+TEST_F(SharedImageCopyManagerTest,
+       CopyToSharedMemoryRejectsUnclearedAndPartiallyClearedSource) {
+  copy_manager_->AddStrategy(std::make_unique<CPUReadbackUploadCopyStrategy>());
+
+  constexpr viz::SharedImageFormat format = viz::SinglePlaneFormat::kRGBA_8888;
+  constexpr gfx::Size size(16, 16);
+  constexpr SharedImageUsageSet usage = {SHARED_IMAGE_USAGE_CPU_READ,
+                                         SHARED_IMAGE_USAGE_CPU_WRITE_ONLY};
+
+  std::unique_ptr<SharedImageBacking> shm_backing =
+      SharedMemoryImageBackingFactory().CreateSharedImage(
+          Mailbox::Generate(),
+          {format, size, gfx::ColorSpace::CreateSRGB(),
+           kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType, usage, "ShmLabel"},
+          kNullSurfaceHandle, /*is_thread_safe=*/false,
+          gfx::BufferUsage::GPU_READ_CPU_READ_WRITE);
+  auto sync_src = std::make_unique<TestImageBacking>(
+      Mailbox::Generate(),
+      SharedImageInfo(format, size, gfx::ColorSpace::CreateSRGB(),
+                      kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType, usage,
+                      "SyncSrc"),
+      1024);
+  auto async_src = std::make_unique<AsyncReadbackTestImageBacking>(
+      Mailbox::Generate(),
+      SharedImageInfo(format, size, gfx::ColorSpace::CreateSRGB(),
+                      kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType, usage,
+                      "AsyncSrc"),
+      1024);
+
+  auto run_async_copy = [&]() {
+    std::optional<bool> result;
+    copy_manager_->CopyImageAsync(
+        async_src.get(), shm_backing.get(),
+        base::BindLambdaForTesting([&](bool success) { result = success; }));
+    EXPECT_TRUE(result.has_value());
+    return result.value_or(true);
+  };
+
+  // Uncleared (0x0) source must fail both sync and async copies without
+  // invoking ReadbackToMemory[Async].
+  EXPECT_FALSE(copy_manager_->CopyImage(sync_src.get(), shm_backing.get()));
+  EXPECT_FALSE(sync_src->GetReadbackToMemoryCalledAndReset());
+  EXPECT_FALSE(run_async_copy());
+  EXPECT_FALSE(async_src->has_pending_readback());
+
+  // Partially cleared (1x1) source must also fail both sync and async copies.
+  sync_src->SetClearedRect(gfx::Rect(0, 0, 1, 1));
+  async_src->SetClearedRect(gfx::Rect(0, 0, 1, 1));
+  EXPECT_FALSE(copy_manager_->CopyImage(sync_src.get(), shm_backing.get()));
+  EXPECT_FALSE(sync_src->GetReadbackToMemoryCalledAndReset());
+  EXPECT_FALSE(run_async_copy());
+  EXPECT_FALSE(async_src->has_pending_readback());
+
+  // Fully cleared source succeeds for both sync and async copies.
+  sync_src->SetCleared();
+  EXPECT_TRUE(copy_manager_->CopyImage(sync_src.get(), shm_backing.get()));
+  EXPECT_TRUE(sync_src->GetReadbackToMemoryCalledAndReset());
+
+  async_src->SetCleared();
+  std::optional<bool> async_result;
+  copy_manager_->CopyImageAsync(async_src.get(), shm_backing.get(),
+                                base::BindLambdaForTesting([&](bool success) {
+                                  async_result = success;
+                                }));
+  ASSERT_TRUE(async_src->has_pending_readback());
+  async_src->CompletePendingReadback(/*success=*/true,
+                                     /*pixel_value=*/0x12345678u);
+  ASSERT_TRUE(async_result.has_value());
+  EXPECT_TRUE(*async_result);
 }
 
 TEST(SharedImageCopyManagerUnitTest, GetEffectiveCopyFormat) {
@@ -283,6 +371,7 @@ TEST(SharedImageCopyManagerUnitTest,
       gfx::BufferUsage::GPU_READ_CPU_READ_WRITE);
   EXPECT_TRUE(strategy.CanCopy(ext_src.get(), shm_rgba.get()));
   EXPECT_FALSE(strategy.CanCopy(shm_rgba.get(), ext_src.get()));
+  ext_src->SetCleared();
   EXPECT_TRUE(strategy.Copy(ext_src.get(), shm_rgba.get()));
   EXPECT_TRUE(ext_src->GetReadbackToMemoryCalledAndReset());
 }

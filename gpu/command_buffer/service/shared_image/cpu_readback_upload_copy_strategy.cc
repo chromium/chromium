@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/logging.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_backing.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_format_service_utils.h"
 #include "gpu/command_buffer/service/shared_image/shared_memory_image_backing.h"
@@ -52,6 +53,14 @@ bool CPUReadbackUploadCopyStrategy::Copy(SharedImageBacking* src_backing,
     return dst_backing->UploadFromMemory(src_shm_backing->pixmaps());
   }
   if (dst_is_shm) {
+    // Readback into client-mapped shared memory copies full planes, so require
+    // the source backing to be fully cleared to avoid leaking uninitialized
+    // GPU memory.
+    if (!src_backing->IsCleared()) {
+      DLOG(ERROR) << "Attempt to read back uninitialized "
+                  << src_backing->GetName() << " into shared memory";
+      return false;
+    }
     auto* dst_shm_backing = static_cast<SharedMemoryImageBacking*>(dst_backing);
     return src_backing->ReadbackToMemory(dst_shm_backing->pixmaps());
   }
@@ -93,6 +102,15 @@ void CPUReadbackUploadCopyStrategy::CopyAsync(
     base::OnceCallback<void(bool)> callback) {
   if (src_backing->GetType() != SharedImageBackingType::kSharedMemory &&
       dst_backing->GetType() == SharedImageBackingType::kSharedMemory) {
+    // Readback into client-mapped shared memory copies full planes, so require
+    // the source backing to be fully cleared to avoid leaking uninitialized
+    // GPU memory.
+    if (!src_backing->IsCleared()) {
+      DLOG(ERROR) << "Attempt to read back uninitialized "
+                  << src_backing->GetName() << " into shared memory";
+      std::move(callback).Run(false);
+      return;
+    }
     auto* dst_shm_backing = static_cast<SharedMemoryImageBacking*>(dst_backing);
     src_backing->ReadbackToMemoryAsync(dst_shm_backing->pixmaps(),
                                        std::move(callback));

@@ -2386,4 +2386,337 @@ TEST_F(CompoundImageBackingCopyToGpuMemoryBufferTest,
   EXPECT_TRUE(gpu_backing->IsCleared());
 }
 
+TEST_F(CompoundImageBackingCopyToGpuMemoryBufferTest,
+       MemoryReadRejectsUnclearedAndPartiallyClearedGpuBacking) {
+  std::unique_ptr<SharedImageBacking> backing = CreateCompoundBacking(
+      {SHARED_IMAGE_USAGE_GLES2_READ, SHARED_IMAGE_USAGE_GLES2_WRITE,
+       SHARED_IMAGE_USAGE_RASTER_READ, SHARED_IMAGE_USAGE_RASTER_WRITE});
+  auto* compound_backing = static_cast<CompoundImageBacking*>(backing.get());
+  std::unique_ptr<SharedImageRepresentationFactoryRef> factory_rep =
+      manager_.Register(std::move(backing), &memory_type_tracker_);
+
+  std::unique_ptr<MemoryImageRepresentation> mem_rep = manager_.ProduceMemory(
+      compound_backing->mailbox(), &memory_type_tracker_);
+  ASSERT_TRUE(mem_rep);
+
+  // Discarding cleared state while shared memory holds the latest content ID
+  // must reject memory reads.
+  compound_backing->SetClearedRect(gfx::Rect());
+  EXPECT_FALSE(compound_backing->IsCleared());
+  EXPECT_FALSE(mem_rep->BeginScopedReadAccess());
+
+  std::unique_ptr<SkiaImageRepresentation> skia_rep =
+      manager_.ProduceSkia(compound_backing->mailbox(), &memory_type_tracker_,
+                           /*context_state=*/nullptr, /*required_usages=*/{});
+  ASSERT_TRUE(skia_rep);
+  TestImageBacking* gpu_backing = GetGpuBacking(compound_backing);
+  ASSERT_TRUE(gpu_backing);
+
+  // An uncleared GPU write after discard must not upload discarded shared
+  // memory or re-mark the backing fully cleared; setting a 1x1 partial clear
+  // must keep memory reads blocked without reading back uninitialized GPU
+  // pixels into shared memory.
+  std::vector<GrBackendSemaphore> begin_semaphores;
+  std::vector<GrBackendSemaphore> end_semaphores;
+  {
+    std::unique_ptr<SkiaImageRepresentation::ScopedWriteAccess> skia_write =
+        skia_rep->BeginScopedWriteAccess(
+            &begin_semaphores, &end_semaphores,
+            SharedImageRepresentation::AllowUnclearedAccess::kYes);
+    ASSERT_TRUE(skia_write);
+    EXPECT_FALSE(gpu_backing->GetUploadFromMemoryCalledAndReset());
+    EXPECT_FALSE(gpu_backing->IsCleared());
+    skia_rep->SetClearedRect(gfx::Rect(0, 0, 1, 1));
+  }
+  EXPECT_EQ(compound_backing->ClearedRect(), gfx::Rect(0, 0, 1, 1));
+  EXPECT_FALSE(compound_backing->IsCleared());
+  EXPECT_TRUE(GetGpuHasLatestContent(compound_backing));
+  EXPECT_FALSE(GetShmHasLatestContent(compound_backing));
+
+  EXPECT_FALSE(mem_rep->BeginScopedReadAccess());
+  EXPECT_FALSE(gpu_backing->GetReadbackToMemoryCalledAndReset());
+  EXPECT_FALSE(GetShmHasLatestContent(compound_backing));
+  EXPECT_EQ(compound_backing->ClearedRect(), gfx::Rect(0, 0, 1, 1));
+
+  // Directly invoking CompoundImageBacking::NotifyBeginAccess on the shared
+  // memory element must also fail without reading back.
+  EXPECT_FALSE(compound_backing->NotifyBeginAccess(
+      GetShmImageBacking(compound_backing), RepresentationAccessMode::kRead,
+      SharedImageAccessStream::kMemory));
+  EXPECT_FALSE(gpu_backing->GetReadbackToMemoryCalledAndReset());
+
+  // Once the GPU backing is fully cleared, reading via ProduceMemory syncs to
+  // shared memory and succeeds.
+  {
+    std::unique_ptr<SkiaImageRepresentation::ScopedWriteAccess> skia_write =
+        skia_rep->BeginScopedWriteAccess(
+            &begin_semaphores, &end_semaphores,
+            SharedImageRepresentation::AllowUnclearedAccess::kYes);
+    ASSERT_TRUE(skia_write);
+    skia_rep->SetCleared();
+  }
+  EXPECT_TRUE(compound_backing->IsCleared());
+
+  std::unique_ptr<MemoryImageRepresentation::ScopedReadAccess> mem_read =
+      mem_rep->BeginScopedReadAccess();
+  ASSERT_TRUE(mem_read);
+  EXPECT_TRUE(gpu_backing->GetReadbackToMemoryCalledAndReset());
+  EXPECT_TRUE(GetShmHasLatestContent(compound_backing));
+}
+
+TEST_F(CompoundImageBackingCopyToGpuMemoryBufferTest,
+       CopyToGpuMemoryBufferRejectsUnclearedAndPartiallyClearedGpuBacking) {
+  std::unique_ptr<SharedImageBacking> backing = CreateCompoundBacking(
+      {SHARED_IMAGE_USAGE_GLES2_READ, SHARED_IMAGE_USAGE_GLES2_WRITE,
+       SHARED_IMAGE_USAGE_RASTER_READ, SHARED_IMAGE_USAGE_RASTER_WRITE});
+  auto* compound_backing = static_cast<CompoundImageBacking*>(backing.get());
+  std::unique_ptr<SharedImageRepresentationFactoryRef> factory_rep =
+      manager_.Register(std::move(backing), &memory_type_tracker_);
+
+  auto run_async_copy = [&]() {
+    bool called = false;
+    bool result = true;
+    compound_backing->CopyToGpuMemoryBufferAsync(base::BindOnce(
+        [](bool* called_out, bool* result_out, bool success) {
+          *called_out = true;
+          *result_out = success;
+        },
+        &called, &result));
+    EXPECT_TRUE(called);
+    return result;
+  };
+
+  // Discarded while shared memory still has latest_content_id_.
+  compound_backing->SetClearedRect(gfx::Rect());
+  EXPECT_FALSE(compound_backing->CopyToGpuMemoryBuffer());
+  EXPECT_FALSE(run_async_copy());
+
+  std::unique_ptr<SkiaImageRepresentation> skia_rep =
+      manager_.ProduceSkia(compound_backing->mailbox(), &memory_type_tracker_,
+                           /*context_state=*/nullptr, /*required_usages=*/{});
+  ASSERT_TRUE(skia_rep);
+  TestImageBacking* gpu_backing = GetGpuBacking(compound_backing);
+  ASSERT_TRUE(gpu_backing);
+
+  // Uncleared (0x0) GPU write.
+  std::vector<GrBackendSemaphore> begin_semaphores;
+  std::vector<GrBackendSemaphore> end_semaphores;
+  {
+    std::unique_ptr<SkiaImageRepresentation::ScopedWriteAccess> skia_write =
+        skia_rep->BeginScopedWriteAccess(
+            &begin_semaphores, &end_semaphores,
+            SharedImageRepresentation::AllowUnclearedAccess::kYes);
+    ASSERT_TRUE(skia_write);
+  }
+  EXPECT_FALSE(compound_backing->CopyToGpuMemoryBuffer());
+  EXPECT_FALSE(run_async_copy());
+  EXPECT_FALSE(gpu_backing->GetReadbackToMemoryCalledAndReset());
+  EXPECT_FALSE(GetShmHasLatestContent(compound_backing));
+
+  // Partially cleared (1x1) GPU write.
+  {
+    std::unique_ptr<SkiaImageRepresentation::ScopedWriteAccess> skia_write =
+        skia_rep->BeginScopedWriteAccess(
+            &begin_semaphores, &end_semaphores,
+            SharedImageRepresentation::AllowUnclearedAccess::kYes);
+    ASSERT_TRUE(skia_write);
+    skia_rep->SetClearedRect(gfx::Rect(0, 0, 1, 1));
+  }
+  EXPECT_FALSE(compound_backing->CopyToGpuMemoryBuffer());
+  EXPECT_FALSE(run_async_copy());
+  EXPECT_FALSE(gpu_backing->GetReadbackToMemoryCalledAndReset());
+  EXPECT_FALSE(GetShmHasLatestContent(compound_backing));
+
+  // Fully cleared GPU write allows CopyToGpuMemoryBuffer[Async] to succeed.
+  {
+    std::unique_ptr<SkiaImageRepresentation::ScopedWriteAccess> skia_write =
+        skia_rep->BeginScopedWriteAccess(
+            &begin_semaphores, &end_semaphores,
+            SharedImageRepresentation::AllowUnclearedAccess::kYes);
+    ASSERT_TRUE(skia_write);
+    skia_rep->SetCleared();
+  }
+  EXPECT_TRUE(compound_backing->CopyToGpuMemoryBuffer());
+  EXPECT_TRUE(gpu_backing->GetReadbackToMemoryCalledAndReset());
+  EXPECT_TRUE(GetShmHasLatestContent(compound_backing));
+  EXPECT_TRUE(run_async_copy());
+}
+
+TEST_F(CompoundImageBackingCopyToGpuMemoryBufferTest,
+       TransientPartialWriteDoesNotSyncToSharedMemory) {
+  SharedImageManager thread_safe_manager(
+      /*thread_safe=*/true, /*display_context_on_another_thread=*/true);
+  SharedImageFactory factory(
+      GpuPreferences(), GpuDriverBugWorkarounds(), GpuFeatureInfo(),
+      /*context_state=*/nullptr, &thread_safe_manager, memory_tracker_,
+      /*is_for_display_compositor=*/false);
+  factory.RegisterSharedImageBackingFactoryForTesting(&test_factory_);
+
+  SharedImageUsageSet usage = {SHARED_IMAGE_USAGE_GLES2_READ,
+                               SHARED_IMAGE_USAGE_GLES2_WRITE};
+  std::unique_ptr<SharedImageBacking> backing =
+      CreateCompoundBackingWithFactory(usage, factory.GetFactoryRef());
+  ASSERT_TRUE(backing);
+  auto* compound_backing = static_cast<CompoundImageBacking*>(backing.get());
+  ASSERT_TRUE(compound_backing->is_thread_safe());
+  std::unique_ptr<SharedImageRepresentationFactoryRef> factory_rep =
+      thread_safe_manager.Register(std::move(backing), &memory_type_tracker_);
+
+  compound_backing->SetClearedRect(gfx::Rect());
+
+  SharedImageInfo transient_info(viz::SinglePlaneFormat::kRGBA_8888,
+                                 compound_backing->size(), gfx::ColorSpace(),
+                                 kTopLeft_GrSurfaceOrigin, kOpaque_SkAlphaType,
+                                 usage, "TransientTest");
+  auto transient = std::make_unique<TestImageBacking>(
+      compound_backing->mailbox(), transient_info, kTestBackingSize);
+
+  // A transient write that leaves ClearedRect empty must not read back or leave
+  // the compound without a latest-content element.
+  ASSERT_TRUE(compound_backing->NotifyBeginAccess(
+      transient.get(), RepresentationAccessMode::kWrite,
+      SharedImageAccessStream::kDawn));
+  compound_backing->NotifyEndAccess(transient.get(),
+                                    RepresentationAccessMode::kWrite);
+  EXPECT_FALSE(transient->GetReadbackToMemoryCalledAndReset());
+
+  // A subsequent transient write with a 1x1 partial clear syncs to the
+  // permanent GPU backing, but NOT to shared memory.
+  ASSERT_TRUE(compound_backing->NotifyBeginAccess(
+      transient.get(), RepresentationAccessMode::kWrite,
+      SharedImageAccessStream::kDawn));
+  transient->SetClearedRect(gfx::Rect(0, 0, 1, 1));
+  compound_backing->NotifyEndAccess(transient.get(),
+                                    RepresentationAccessMode::kWrite);
+  EXPECT_TRUE(transient->GetReadbackToMemoryCalledAndReset());
+  EXPECT_FALSE(GetShmHasLatestContent(compound_backing));
+  TestImageBacking* gpu_backing = GetGpuBacking(compound_backing);
+  ASSERT_TRUE(gpu_backing);
+  EXPECT_EQ(gpu_backing->ClearedRect(), gfx::Rect(0, 0, 1, 1));
+  EXPECT_EQ(compound_backing->ClearedRect(), gfx::Rect(0, 0, 1, 1));
+
+  // Once the transient write clears the full image, shared memory is synced.
+  ASSERT_TRUE(compound_backing->NotifyBeginAccess(
+      transient.get(), RepresentationAccessMode::kWrite,
+      SharedImageAccessStream::kDawn));
+  transient->SetClearedRect(gfx::Rect(compound_backing->size()));
+  compound_backing->NotifyEndAccess(transient.get(),
+                                    RepresentationAccessMode::kWrite);
+  EXPECT_TRUE(GetShmHasLatestContent(compound_backing));
+  EXPECT_TRUE(compound_backing->IsCleared());
+}
+
+TEST_F(CompoundImageBackingCopyToGpuMemoryBufferTest,
+       SharedMemoryUpdateRestoresClearedStateAfterDiscard) {
+  std::unique_ptr<SharedImageBacking> backing = CreateCompoundBacking(
+      {SHARED_IMAGE_USAGE_GLES2_READ, SHARED_IMAGE_USAGE_GLES2_WRITE,
+       SHARED_IMAGE_USAGE_RASTER_READ, SHARED_IMAGE_USAGE_RASTER_WRITE});
+  auto* compound_backing = static_cast<CompoundImageBacking*>(backing.get());
+  std::unique_ptr<SharedImageRepresentationFactoryRef> factory_rep =
+      manager_.Register(std::move(backing), &memory_type_tracker_);
+
+  std::unique_ptr<MemoryImageRepresentation> mem_rep = manager_.ProduceMemory(
+      compound_backing->mailbox(), &memory_type_tracker_);
+  ASSERT_TRUE(mem_rep);
+  std::unique_ptr<SkiaImageRepresentation> skia_rep =
+      manager_.ProduceSkia(compound_backing->mailbox(), &memory_type_tracker_,
+                           /*context_state=*/nullptr, /*required_usages=*/{});
+  ASSERT_TRUE(skia_rep);
+  TestImageBacking* gpu_backing = GetGpuBacking(compound_backing);
+  ASSERT_TRUE(gpu_backing);
+
+  // Discard cleared state and write a 1x1 partial clear on GPU.
+  compound_backing->SetClearedRect(gfx::Rect());
+  std::vector<GrBackendSemaphore> begin_semaphores;
+  std::vector<GrBackendSemaphore> end_semaphores;
+  {
+    std::unique_ptr<SkiaImageRepresentation::ScopedWriteAccess> skia_write =
+        skia_rep->BeginScopedWriteAccess(
+            &begin_semaphores, &end_semaphores,
+            SharedImageRepresentation::AllowUnclearedAccess::kYes);
+    ASSERT_TRUE(skia_write);
+    skia_rep->SetClearedRect(gfx::Rect(0, 0, 1, 1));
+  }
+  EXPECT_FALSE(compound_backing->IsCleared());
+  EXPECT_FALSE(mem_rep->BeginScopedReadAccess());
+
+  // An external CPU shared-memory Update() supersedes the partial GPU write
+  // without reading back from GPU, restores cleared state, and uploads the new
+  // CPU pixels on the next GPU access.
+  compound_backing->Update(gfx::GpuFenceHandle());
+  EXPECT_TRUE(compound_backing->IsCleared());
+  EXPECT_TRUE(GetShmHasLatestContent(compound_backing));
+  EXPECT_FALSE(GetGpuHasLatestContent(compound_backing));
+  EXPECT_FALSE(gpu_backing->GetReadbackToMemoryCalledAndReset());
+
+  EXPECT_TRUE(mem_rep->BeginScopedReadAccess());
+  EXPECT_FALSE(gpu_backing->GetReadbackToMemoryCalledAndReset());
+
+  {
+    std::unique_ptr<SkiaImageRepresentation::ScopedReadAccess> skia_read =
+        skia_rep->BeginScopedReadAccess(&begin_semaphores, &end_semaphores);
+    ASSERT_TRUE(skia_read);
+  }
+  EXPECT_TRUE(gpu_backing->GetUploadFromMemoryCalledAndReset());
+  EXPECT_TRUE(gpu_backing->IsCleared());
+}
+
+TEST_F(CompoundImageBackingCopyToGpuMemoryBufferTest,
+       AsyncCopyCompletingAfterDiscardKeepsSharedImageUncleared) {
+  copy_manager_ = base::MakeRefCounted<SharedImageCopyManager>();
+  auto owned_strategy = std::make_unique<DeferredReadbackCopyStrategy>();
+  DeferredReadbackCopyStrategy* strategy = owned_strategy.get();
+  copy_manager_->AddStrategy(std::move(owned_strategy));
+
+  std::unique_ptr<SharedImageBacking> backing = CreateCompoundBacking(
+      {SHARED_IMAGE_USAGE_GLES2_READ, SHARED_IMAGE_USAGE_GLES2_WRITE});
+  ASSERT_TRUE(backing);
+  auto* compound_backing = static_cast<CompoundImageBacking*>(backing.get());
+  ASSERT_FALSE(compound_backing->is_thread_safe());
+  std::unique_ptr<SharedImageRepresentationFactoryRef> factory_rep =
+      manager_.Register(std::move(backing), &memory_type_tracker_);
+  std::unique_ptr<MemoryImageRepresentation> mem_rep = manager_.ProduceMemory(
+      compound_backing->mailbox(), &memory_type_tracker_);
+  ASSERT_TRUE(mem_rep);
+  std::unique_ptr<GLTexturePassthroughImageRepresentation> gl_rep =
+      manager_.ProduceGLTexturePassthrough(compound_backing->mailbox(),
+                                           &memory_type_tracker_);
+  ASSERT_TRUE(gl_rep);
+  {
+    std::unique_ptr<GLTexturePassthroughImageRepresentation::ScopedAccess>
+        gl_access = gl_rep->BeginScopedAccess(
+            GL_SHARED_IMAGE_ACCESS_MODE_READWRITE_CHROMIUM,
+            SharedImageRepresentation::AllowUnclearedAccess::kNo);
+    ASSERT_TRUE(gl_access);
+  }
+  ASSERT_FALSE(GetShmHasLatestContent(compound_backing));
+
+  TestImageBacking* gpu_backing = GetGpuBacking(compound_backing);
+  ASSERT_TRUE(gpu_backing);
+
+  bool callback_ran = false;
+  compound_backing->CopyToGpuMemoryBufferAsync(
+      base::BindLambdaForTesting([&](bool success) {
+        callback_ran = true;
+        EXPECT_FALSE(success);
+      }));
+  ASSERT_TRUE(strategy->HasPendingCopy());
+
+  // Discarding cleared state while the async copy is pending causes
+  // CPUReadbackUploadCopyStrategy to reject reading back the discarded GPU
+  // backing and keeps the compound uncleared.
+  compound_backing->SetClearedRect(gfx::Rect());
+  strategy->RunPendingCopy();
+  EXPECT_TRUE(callback_ran);
+  EXPECT_FALSE(gpu_backing->GetReadbackToMemoryCalledAndReset());
+  EXPECT_FALSE(compound_backing->IsCleared());
+  EXPECT_FALSE(mem_rep->BeginScopedReadAccess());
+  EXPECT_FALSE(compound_backing->CopyToGpuMemoryBuffer());
+
+  // Updating shared memory externally restores cleared state.
+  compound_backing->Update(gfx::GpuFenceHandle());
+  EXPECT_TRUE(compound_backing->IsCleared());
+  EXPECT_TRUE(mem_rep->BeginScopedReadAccess());
+}
+
 }  // namespace gpu

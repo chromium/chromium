@@ -1378,6 +1378,17 @@ void CompoundImageBacking::NotifyEndAccess(SharedImageBacking* backing,
     // here, even to those that will never be read. This can be a performance
     // bottleneck when there are multiple backings.
     if (is_thread_safe() && is_transient_backing) {
+      if (backing->ClearedRect().IsEmpty()) {
+        // Nothing was initialized by the transient write. Restore the previous
+        // content version if no permanent element holds `latest_content_id_`
+        // so future accesses can still synchronize.
+        if (!GetElementWithLatestContent(/*exclude_element=*/nullptr) &&
+            latest_content_id_ > 1) {
+          --latest_content_id_;
+        }
+        return;
+      }
+
       for (auto& element : elements_) {
         auto* dst_backing = element.GetBacking();
         if (!dst_backing || dst_backing == backing ||
@@ -1486,6 +1497,13 @@ CompoundImageBacking::PrepareCopyToGpuMemoryBuffer(bool is_async) {
     return {};
   }
   ElementHolder& dst_element = elements_[0];
+  // Copying to a client-mapped GpuMemoryBuffer reads back full planes, so both
+  // the container and source backing must be fully cleared.
+  if (!IsClearedInternal()) {
+    DLOG(ERROR) << "Attempt to copy uninitialized CompoundImageBacking to "
+                   "GpuMemoryBuffer";
+    return {};
+  }
   if (HasLatestContent(dst_element)) {
     return {.already_current = true};
   }
@@ -1496,7 +1514,7 @@ CompoundImageBacking::PrepareCopyToGpuMemoryBuffer(bool is_async) {
 
   ElementHolder* src_element =
       GetElementWithLatestContent(/*exclude_element=*/&dst_element);
-  if (!src_element) {
+  if (!src_element || !src_element->GetBacking()->IsCleared()) {
     LOG(ERROR) << "Failed to copy to shared memory";
     return {};
   }

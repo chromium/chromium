@@ -67,6 +67,10 @@ DisplayResourceProviderSoftware::LockForRead(ResourceId id) {
     }
 
     access->read_access = access->representation->BeginScopedReadAccess();
+    // Fail cleanly if the SharedImage is uncleared or read access fails.
+    if (!access->read_access) {
+      return nullptr;
+    }
     resource_shared_images_.emplace(id, std::move(access));
     resource->shared_image_representation_created_and_set = true;
   }

@@ -1157,6 +1157,7 @@ class GPU_GLES2_EXPORT MemoryImageRepresentation
                             MemoryTypeTracker* tracker)
       : SharedImageRepresentation(manager, backing, tracker) {}
 
+  // Returns nullptr if the SharedImage is not cleared or if read access fails.
   std::unique_ptr<ScopedReadAccess> BeginScopedReadAccess();
 
  protected:

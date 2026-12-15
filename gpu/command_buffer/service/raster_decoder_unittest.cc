@@ -21,12 +21,15 @@
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_span.h"
+#include "base/memory/shared_memory_mapping.h"
+#include "base/memory/unsafe_shared_memory_region.h"
 #include "build/build_config.h"
 #include "cc/paint/paint_cache.h"
 #include "cc/paint/paint_flags.h"
 #include "cc/paint/paint_op.h"
 #include "cc/paint/paint_op_buffer.h"
 #include "cc/paint/paint_op_buffer_serializer.h"
+#include "components/viz/common/resources/shared_image_format.h"
 #include "gpu/command_buffer/client/client_font_manager.h"
 #include "gpu/command_buffer/client/client_test_helper.h"
 #include "gpu/command_buffer/common/buffer.h"
@@ -34,12 +37,15 @@
 #include "gpu/command_buffer/common/gles2_cmd_utils.h"
 #include "gpu/command_buffer/common/mailbox.h"
 #include "gpu/command_buffer/common/raster_cmd_format.h"
+#include "gpu/command_buffer/common/shared_image_info.h"
 #include "gpu/command_buffer/common/shared_image_usage.h"
 #include "gpu/command_buffer/service/error_state.h"
 #include "gpu/command_buffer/service/query_manager.h"
 #include "gpu/command_buffer/service/raster_decoder_unittest_base.h"
 #include "gpu/command_buffer/service/shared_context_state.h"
+#include "gpu/command_buffer/service/shared_image/compound_image_backing.h"
 #include "gpu/command_buffer/service/shared_image/gl_texture_image_backing_factory.h"
+#include "gpu/command_buffer/service/shared_image/shared_image_backing.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_factory.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_manager.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
@@ -50,6 +56,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
+#include "third_party/skia/include/core/SkAlphaType.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
 #include "third_party/skia/include/core/SkColorSpace.h"
@@ -60,9 +67,14 @@
 #include "third_party/skia/include/core/SkTextBlob.h"
 #include "third_party/skia/include/gpu/ganesh/GrBackendSemaphore.h"
 #include "third_party/skia/include/gpu/ganesh/GrBackendSurface.h"
+#include "third_party/skia/include/gpu/ganesh/GrTypes.h"
 #include "third_party/skia/include/gpu/ganesh/gl/GrGLBackendSurface.h"
 #include "third_party/skia/include/gpu/ganesh/gl/GrGLTypes.h"
 #include "third_party/skia/include/private/chromium/GrPromiseImageTexture.h"
+#include "ui/gfx/color_space.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/gpu_memory_buffer_handle.h"
 #include "ui/gl/gl_context_stub.h"
 #include "ui/gl/gl_mock.h"
 #include "ui/gl/gl_surface_stub.h"
@@ -1578,6 +1590,76 @@ TEST_F(RasterDecoderOOPTest, MAYBE_DeserializesFontsWhenBeginRasterFails) {
       CreateMailbox(viz::SinglePlaneFormat::kRGBA_8888, 32, 32, false);
   run_tile(valid_mailbox, GL_NO_ERROR, raster_size2, font_size2, GL_NO_ERROR);
   EXPECT_FALSE(handle.IsLockedForTesting());
+}
+
+TEST_F(RasterDecoderOOPTest,
+       CopySharedImageRejectsPartiallyClearedCompoundMemorySource) {
+  constexpr int kWidth = 16;
+  constexpr int kHeight = 1;
+  constexpr size_t kByteSize = kWidth * kHeight * 4;
+  constexpr uint8_t kSentinel = 0xA5;
+
+  base::UnsafeSharedMemoryRegion shm_region =
+      base::UnsafeSharedMemoryRegion::Create(kByteSize);
+  ASSERT_TRUE(shm_region.IsValid());
+  base::WritableSharedMemoryMapping shm_mapping = shm_region.Map();
+  ASSERT_TRUE(shm_mapping.IsValid());
+  std::ranges::fill(shm_mapping.GetMemoryAsSpan<uint8_t>(), kSentinel);
+
+  gfx::GpuMemoryBufferHandle gmb_handle(shm_region.Duplicate());
+  gmb_handle.offset = 0;
+  gmb_handle.stride = kWidth * 4;
+
+  Mailbox compound_mailbox = Mailbox::Generate();
+  SharedImageInfo si_info(
+      viz::SinglePlaneFormat::kRGBA_8888, gfx::Size(kWidth, kHeight),
+      gfx::ColorSpace::CreateSRGB(), kTopLeft_GrSurfaceOrigin,
+      kPremul_SkAlphaType,
+      {SHARED_IMAGE_USAGE_CPU_WRITE_ONLY, SHARED_IMAGE_USAGE_RASTER_READ,
+       SHARED_IMAGE_USAGE_RASTER_WRITE},
+      "TestShmCompound");
+  std::unique_ptr<SharedImageBacking> compound_backing =
+      CompoundImageBacking::Create(shared_image_factory_.get(),
+                                   compound_mailbox, si_info,
+                                   std::move(gmb_handle));
+  if (!compound_backing) {
+    GTEST_SKIP() << "SharedMemory+GPU CompoundImageBacking not supported.";
+  }
+  std::unique_ptr<SharedImageRepresentationFactoryRef> compound_ref =
+      shared_image_manager()->Register(std::move(compound_backing),
+                                       &memory_tracker_);
+
+  Mailbox src_1x1 = CreateMailbox(viz::SinglePlaneFormat::kRGBA_8888,
+                                  /*width=*/1, /*height=*/1, /*cleared=*/true);
+  Mailbox dst_1x1 = CreateMailbox(viz::SinglePlaneFormat::kRGBA_8888,
+                                  /*width=*/1, /*height=*/1, /*cleared=*/false);
+
+  // Discard cleared state (simulating WEBGPU_MAILBOX_DISCARD) and partially
+  // clear only a 1x1 region on the GPU backing.
+  compound_ref->SetClearedRect(gfx::Rect());
+  EXPECT_FALSE(compound_ref->IsCleared());
+
+  GLbyte mailboxes[sizeof(gpu::Mailbox) * 2];
+  CopyMailboxes(mailboxes, src_1x1, compound_mailbox);
+  auto& write_cmd = *GetImmediateAs<cmds::CopySharedImageINTERNALImmediate>();
+  write_cmd.Init(0, 0, 0, 0, 1, 1, 1, 1, mailboxes);
+  EXPECT_EQ(error::kNoError, ExecuteImmediateCmd(write_cmd, sizeof(mailboxes)));
+  EXPECT_EQ(GL_NO_ERROR, GetGLError());
+  EXPECT_EQ(compound_ref->ClearedRect(), gfx::Rect(0, 0, 1, 1));
+  EXPECT_FALSE(compound_ref->IsCleared());
+
+  // Attempting to read a 1x1 subrect from the partially cleared compound
+  // backing must fail with GL_INVALID_VALUE without reading back uninitialized
+  // GPU texture bytes into client-mapped shared memory.
+  CopyMailboxes(mailboxes, compound_mailbox, dst_1x1);
+  auto& read_cmd = *GetImmediateAs<cmds::CopySharedImageINTERNALImmediate>();
+  read_cmd.Init(0, 0, 0, 0, 1, 1, 1, 1, mailboxes);
+  EXPECT_EQ(error::kNoError, ExecuteImmediateCmd(read_cmd, sizeof(mailboxes)));
+  EXPECT_EQ(GL_INVALID_VALUE, GetGLError());
+
+  for (uint8_t byte : shm_mapping.GetMemoryAsSpan<uint8_t>()) {
+    EXPECT_EQ(byte, kSentinel);
+  }
 }
 
 // Exercises RasterDecoderImpl::DoReadbackARGBImagePixelsINTERNAL ->

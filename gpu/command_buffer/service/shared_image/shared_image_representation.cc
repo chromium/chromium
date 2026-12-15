@@ -7,6 +7,7 @@
 #include <tuple>
 #include <utility>
 
+#include "base/logging.h"
 #include "base/notreached.h"
 #include "base/strings/stringprintf.h"
 #include "build/build_config.h"
@@ -1186,8 +1187,22 @@ MemoryImageRepresentation::ScopedReadAccess::~ScopedReadAccess() = default;
 
 std::unique_ptr<MemoryImageRepresentation::ScopedReadAccess>
 MemoryImageRepresentation::BeginScopedReadAccess() {
+  // Memory readers consume the raw SkPixmap directly and cannot clamp to a
+  // partial ClearedRect(), so require full initialization before read access.
+  if (!IsCleared()) {
+    DLOG(ERROR)
+        << "Attempt to read from an uninitialized SharedImage. debug_label: "
+        << debug_label();
+    return nullptr;
+  }
+
+  SkPixmap pixmap = BeginReadAccess();
+  if (pixmap.isEmpty() || !pixmap.addr()) {
+    return nullptr;
+  }
+
   return std::make_unique<ScopedReadAccess>(
-      base::PassKey<MemoryImageRepresentation>(), this, BeginReadAccess());
+      base::PassKey<MemoryImageRepresentation>(), this, std::move(pixmap));
 }
 
 ///////////////////////////////////////////////////////////////////////////////
