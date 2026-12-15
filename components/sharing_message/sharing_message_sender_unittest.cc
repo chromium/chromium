@@ -566,6 +566,7 @@ TEST_F(SharingMessageSenderTest,
   base::MockCallback<SharingMessageSender::ResponseCallback> mock_callback;
   EXPECT_CALL(mock_callback, Run).Times(0);
   EXPECT_CALL(*mock_sharing_channel_sender_, SendMessageToFcmTarget).Times(0);
+  EXPECT_CALL(mock_sync_flare_, Run).Times(0);
 
   sharing_message_sender_->SendMessageToDevice(
       device_info, kTimeToLive, components_sharing_message::SharingMessage(),
@@ -946,6 +947,49 @@ TEST_F(SharingMessageSenderTest,
       kSenderMessageID,
       std::make_unique<components_sharing_message::ResponseMessage>(
           expected_response));
+}
+
+// Tests that a solo `SendAckMessageToFcmTarget()` call queued while both
+// `LocalDeviceInfo` and Sync are uninitialized triggers `start_sync_flare_` and
+// flushes as soon as `SHARING_MESSAGE` becomes active, without waiting for
+// `LocalDeviceInfo`.
+TEST_F(SharingMessageSenderTest,
+       SendAckMessageToFcmTarget_PostponedUntilSharingMessageSyncActive) {
+  fake_device_info_sync_service_.GetLocalDeviceInfoProvider()->SetReady(false);
+  test_sync_service_.SetMaxTransportState(
+      syncer::SyncService::TransportState::START_DEFERRED);
+
+  base::MockCallback<SharingMessageSender::SendAckCallback> ack_callback;
+  EXPECT_CALL(ack_callback, Run).Times(0);
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendMessageToFcmTarget).Times(0);
+  EXPECT_CALL(mock_sync_flare_, Run(syncer::SHARING_MESSAGE));
+
+  sharing_message_sender_->SendAckMessageToFcmTarget(
+      CreateTestFcmChannel(), "original_message_id", /*response=*/nullptr,
+      ack_callback.Get());
+  testing::Mock::VerifyAndClearExpectations(&ack_callback);
+  testing::Mock::VerifyAndClearExpectations(mock_sharing_channel_sender_);
+  testing::Mock::VerifyAndClearExpectations(&mock_sync_flare_);
+
+  EXPECT_CALL(mock_sync_flare_, Run).Times(0);
+  components_sharing_message::SharingMessage actual_sent_message;
+  EXPECT_CALL(*mock_sharing_channel_sender_,
+              SendMessageToFcmTarget(testing::_, kSharingAckMessageTTL,
+                                     testing::_, testing::_))
+      .WillOnce(testing::DoAll(
+          MoveArg<2>(&actual_sent_message),
+          base::test::RunOnceCallback<3>(SharingSendMessageResult::kSuccessful,
+                                         kSenderMessageID,
+                                         SharingChannelType::kFcmSenderId)));
+  EXPECT_CALL(ack_callback, Run(SharingSendMessageResult::kSuccessful));
+
+  test_sync_service_.SetMaxTransportState(
+      syncer::SyncService::TransportState::ACTIVE);
+  test_sync_service_.FireStateChanged();
+
+  ASSERT_TRUE(actual_sent_message.has_ack_message());
+  EXPECT_EQ("original_message_id",
+            actual_sent_message.ack_message().original_message_id());
 }
 
 // Tests that `FailPendingMessages()` fails queued device and ack messages
