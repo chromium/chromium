@@ -6,6 +6,7 @@
 
 #include "base/command_line.h"
 #include "base/functional/callback.h"
+#include "base/functional/function_ref.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/notreached.h"
@@ -54,8 +55,10 @@ void UpdaterServiceDelegate::OnServiceControlStop() {
   GetAppServerWinInstance()->Stop();
 }
 
-HRESULT UpdaterServiceDelegate::Run(const base::CommandLine& command_line,
-                                    base::OnceClosure on_service_stopping) {
+HRESULT UpdaterServiceDelegate::Run(
+    const base::CommandLine& command_line,
+    base::OnceClosure on_service_stopping,
+    base::FunctionRef<HRESULT(base::OnceClosure)> /*register_class_objects*/) {
   // Allow this thread to run tasks.
   base::SingleThreadTaskExecutor task_executor;
 

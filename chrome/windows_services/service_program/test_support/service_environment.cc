@@ -79,6 +79,10 @@ base::Process ServiceEnvironment::GetRunningService() {
                                             : base::Process();
 }
 
+bool ServiceEnvironment::StopService() {
+  return is_valid() && service_->is_valid() && service_->StopService();
+}
+
 void ServiceEnvironment::SetLogMessageCallback(
     ScopedLogGrabber::LogMessageCallback callback) {
   log_grabber_.SetLogMessageCallback(std::move(callback));

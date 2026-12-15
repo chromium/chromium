@@ -12,6 +12,7 @@
 #include "base/logging.h"
 #include "base/memory/ref_counted.h"
 #include "base/process/memory.h"
+#include "base/process/process.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/syslog_logging.h"
 #include "base/win/process_startup_helper.h"
@@ -102,6 +103,12 @@ int ServiceProgramMain(ServiceDelegate& delegate) {
 
   // Run the COM service.
   auto service = base::MakeRefCounted<Service>(delegate);
+  if (!service->InitWithCommandLine(cmd_line)) {
+    return -1;
+  }
 
-  return service->InitWithCommandLine(cmd_line) ? service->Start() : -1;
+  // Terminate immediately once the service has stopped and Delegate::PostRun()
+  // has completed to avoid COM MTA, AtExitManager, and CRT teardown races or
+  // hangs with lingering background and RPC threads.
+  base::Process::TerminateCurrentProcessImmediately(service->Start());
 }

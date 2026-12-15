@@ -11,6 +11,9 @@
 #include <utility>
 
 #include "base/command_line.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/function_ref.h"
 #include "base/message_loop/message_pump_type.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
@@ -36,9 +39,12 @@ class SystemTracingSessionClassFactory : public Microsoft::WRL::ClassFactory<> {
   SystemTracingSessionClassFactory& operator=(
       const SystemTracingSessionClassFactory&) = delete;
 
-  // Sets the task runner to be used for general main-thread processing.
-  void set_task_runner(scoped_refptr<base::SequencedTaskRunner> task_runner) {
+  // Sets the task runner to be used for general main-thread processing and the
+  // registry shared with the service delegate.
+  void Initialize(scoped_refptr<base::SequencedTaskRunner> task_runner,
+                  scoped_refptr<SessionRegistry> session_registry) {
     task_runner_ = std::move(task_runner);
+    session_registry_ = std::move(session_registry);
   }
 
   // IClassFactory:
@@ -61,20 +67,26 @@ class SystemTracingSessionClassFactory : public Microsoft::WRL::ClassFactory<> {
       return CLASS_E_NOAGGREGATION;
     }
 
+    if (session_registry_->IsStopping()) {
+      return CO_E_SERVER_STOPPING;
+    }
+
     Microsoft::WRL::ComPtr<IUnknown> unknown;
     HRESULT hr = Microsoft::WRL::MakeAndInitialize<SystemTracingSession>(
-        &unknown, task_runner_);
+        &unknown, task_runner_, session_registry_);
     return SUCCEEDED(hr) ? unknown.CopyTo(riid, ppvObject) : hr;
   }
 
  private:
   // The task runner to be used for general main-thread processing.
   scoped_refptr<base::SequencedTaskRunner> task_runner_;
+  scoped_refptr<SessionRegistry> session_registry_;
 };
 
 }  // namespace
 
-Delegate::Delegate() = default;
+Delegate::Delegate()
+    : session_registry_(base::MakeRefCounted<SessionRegistry>()) {}
 
 Delegate::~Delegate() = default;
 
@@ -97,16 +109,18 @@ Delegate::CreateClassFactories() {
                                         __uuidof(IClassFactory), &unknown);
   if (SUCCEEDED(hr)) {
     hr = unknown.As(&result[0].factory);
-    // CreateClassFactory doesn't support passing arguments while constructing
-    // the factory, so pass a task runner to be the "main" runner to the factory
-    // ex post facto.
-    static_cast<SystemTracingSessionClassFactory*>(result[0].factory.Get())
-        ->set_task_runner(
-            base::ThreadPool::CreateSequencedTaskRunner({base::MayBlock{}}));
   }
   if (FAILED(hr)) {
     return base::unexpected(hr);
   }
+
+  // CreateClassFactory doesn't support passing arguments while constructing the
+  // factory, so pass the task runner and session registry to the factory ex
+  // post facto.
+  static_cast<SystemTracingSessionClassFactory*>(result[0].factory.Get())
+      ->Initialize(
+          base::ThreadPool::CreateSequencedTaskRunner({base::MayBlock{}}),
+          session_registry_);
 
   result[0].clsid = base::CommandLine::ForCurrentProcess()->HasSwitch(
                         switches::kSystemTracingClsIdForTestingSwitch)
@@ -132,17 +146,37 @@ bool Delegate::PreRun() {
   tracing::InitTracingPostFeatureList(/*enable_consumer=*/false,
                                       /*will_trace_thread_restart=*/false);
 
-  // Create the global SessionRegistry.
-  session_registry_ = base::MakeRefCounted<SessionRegistry>();
-
-  return false;  // This delegate does not implement `Run()`.
+  return true;  // This delegate implements `Run()`.
 }
 
-void Delegate::PostRun() {
-  base::ThreadPoolInstance::Get()->Shutdown();
+HRESULT Delegate::Run(
+    const base::CommandLine& /*command_line*/,
+    base::OnceClosure /*on_service_stopping*/,
+    base::FunctionRef<HRESULT(base::OnceClosure)> register_class_objects) {
+  // `on_service_stopping` is intentionally ignored: this delegate performs no
+  // teardown before returning from `Run()`, so reporting `SERVICE_STOP_PENDING`
+  // would only add an extra SCM round-trip before `SERVICE_STOPPED`.
+  if (session_registry_->IsStopping()) {
+    return S_OK;
+  }
 
-  // Destroy the global SessionRegistry.
-  session_registry_.reset();
+  // Register the service's class objects with a callback to request shutdown
+  // when the module's last reference is released.
+  if (const HRESULT hr = register_class_objects(
+          base::BindOnce(&SessionRegistry::RequestShutdown, session_registry_));
+      FAILED(hr)) {
+    return hr;
+  }
+  session_registry_->WaitForShutdown();
+  return S_OK;
+}
+
+void Delegate::OnServiceControlStop() {
+  session_registry_->RequestShutdown();
+}
+
+SessionRegistry& Delegate::session_registry_for_testing() {
+  return *session_registry_;
 }
 
 }  // namespace elevated_tracing_service

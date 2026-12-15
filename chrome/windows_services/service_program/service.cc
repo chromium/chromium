@@ -21,9 +21,11 @@
 #include "base/containers/heap_array.h"
 #include "base/debug/crash_logging.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/synchronization/waitable_event.h"
+#include "base/threading/platform_thread.h"
 #include "base/win/atl.h"
 #include "base/win/scoped_com_initializer.h"
 #include "chrome/windows_services/service_program/process_wrl_module.h"
@@ -180,11 +182,8 @@ HRESULT Service::RegisterClassObjects(ServiceDelegate& delegate,
 }
 
 // static
-void Service::UnregisterClassObjects(base::HeapArray<DWORD>& cookies) {
+void Service::RevokeClassObjects(base::HeapArray<DWORD>& cookies) {
   if (!cookies.empty()) {
-    // Clear the callback registered with the process's WRL module.
-    SetModuleReleasedCallback({});
-
     const HRESULT hr =
         Microsoft::WRL::Module<Microsoft::WRL::OutOfProc>::GetModule()
             .UnregisterCOMObject(nullptr, cookies.data(), cookies.size());
@@ -192,6 +191,17 @@ void Service::UnregisterClassObjects(base::HeapArray<DWORD>& cookies) {
       LOG(ERROR) << "UnregisterCOMObject failed; hr: 0x" << std::hex << hr;
     }
     cookies = base::HeapArray<DWORD>();
+  }
+}
+
+// static
+void Service::UnregisterClassObjects(base::HeapArray<DWORD>& cookies) {
+  if (!cookies.empty()) {
+    RevokeClassObjects(cookies);
+    // Clear the module-release callback after revoking class objects so a
+    // racing final `Release()` still synchronizes on `lock_` until revocation
+    // completes.
+    SetModuleReleasedCallback({});
   }
 }
 
@@ -245,6 +255,7 @@ void Service::StopService() {
 
 void Service::ServiceMainImpl(const base::CommandLine& command_line) {
   base::AutoLock lock(lock_);
+  service_main_thread_id_ = base::PlatformThread::CurrentId();
 
   service_status_handle_ = ::RegisterServiceCtrlHandler(
       kWindowsServiceName, &Service::ServiceControlHandler);
@@ -276,6 +287,15 @@ void Service::ServiceMainImpl(const base::CommandLine& command_line) {
     // Shut down immediately if the delegate provided its own `Run()`.
     SetServiceStatus(SERVICE_STOPPED);
   }
+
+  if (delegate_implements_run_) {
+    // Clear the module-release callback only after reporting `SERVICE_STOPPED`
+    // so a racing final `Release()` still synchronizes on `lock_` instead of
+    // returning to the client before the SCM observes `SERVICE_STOPPED`.
+    SetModuleReleasedCallback({});
+    // Wake any RPC thread waiting in `OnDelegateModuleReleased()`.
+    service_stopped_event_.Signal();
+  }
 }
 
 int Service::RunInteractive() {
@@ -286,6 +306,9 @@ int Service::RunInteractive() {
   base::AutoLock lock(lock_);
   if (HRESULT hr = Run(*base::CommandLine::ForCurrentProcess());
       FAILED(hr) || delegate_implements_run_) {
+    if (delegate_implements_run_) {
+      SetModuleReleasedCallback({});
+    }
     // Return immediately on error or if the service provided its own `Run()`.
     return hr;
   }
@@ -345,8 +368,8 @@ HRESULT Service::Run(const base::CommandLine& command_line) {
   // Enable fast rundown so that COM stubs are run down (i.e., have their
   // outstanding reference counts released) more quickly upon client
   // termination. Testing shows that "fast" rundown still takes on the order of
-  // ten seconds, so it is not a substitute for the elevated tracing service's
-  // ProcessWatcher.
+  // ten seconds, so it is not a substitute for the elevated tracing service
+  // watching its client process handle directly.
   // https://learn.microsoft.com/nb-no/archive/blogs/distributedservices/com-server-cleanup-now-you-can-opt-for-a-fast-rundown
   if (Microsoft::WRL::ComPtr<IGlobalOptions> options; SUCCEEDED(
           ::CoCreateInstance(CLSID_GlobalOptions, nullptr, CLSCTX_INPROC_SERVER,
@@ -354,30 +377,45 @@ HRESULT Service::Run(const base::CommandLine& command_line) {
     options->Set(COMGLB_RO_SETTINGS, COMGLB_FAST_RUNDOWN);
   }
 
-  // If `PreRun` returned `true`, the delegate's `Run` method is expected to do
-  // all the logic of registering/unregistering classes and running the COM
-  // server.
+  // If `PreRun` returned `true`, the delegate's `Run` method drives the COM
+  // server, either managing class registration itself or invoking
+  // `register_class_objects`.
   if (delegate_implements_run_) {
-    // The `lock_` (acquired at the beginning of `ServiceMainImpl`) is released
-    // here.
-    base::AutoUnlock unlock(lock_);
+    HRESULT hr;
+    {
+      // Release `lock_` (acquired at the beginning of `ServiceMainImpl()` /
+      // `RunInteractive()`) while `delegate_->Run()` executes.
+      base::AutoUnlock unlock(lock_);
 
-    // `OnStopRequested()` will be called on the service control dispatcher
-    // thread if the service receives a stop request. The delegate should
-    // implement `OnServiceControlStop()` and stop itself (i.e., return from
-    // `delegate_->Run()`) when `OnStopRequested()` is called.
-    return delegate_->Run(
-        command_line, base::BindOnce(&Service::LockAndSetServiceStatus, this,
-                                     SERVICE_STOP_PENDING));
+      // `OnStopRequested()` will be called on the service control dispatcher
+      // thread if the service receives a stop request. The delegate should
+      // implement `OnServiceControlStop()` and stop itself (i.e., return from
+      // `delegate_->Run()`) when `OnStopRequested()` is called.
+      bool registered = false;
+      hr = delegate_->Run(
+          command_line,
+          base::BindOnce(&Service::LockAndSetServiceStatus, this,
+                         SERVICE_STOP_PENDING),
+          [this, &registered](base::OnceClosure on_module_released) {
+            CHECK(!std::exchange(registered, true));
+            return LockAndRegisterClassObjects(std::move(on_module_released));
+          });
+    }
+
+    // Revoke any class objects that were registered via
+    // `register_class_objects`. `ServiceMainImpl()` (after reporting
+    // `SERVICE_STOPPED`) or `RunInteractive()` clears the module-release
+    // callback so a racing final `Release()` waits on `lock_` until
+    // `SERVICE_STOPPED` has been sent.
+    RevokeClassObjects(cookies_);
+    return hr;
   }
 
   // Registering class objects is sufficient for the service to be running.
-  // Unretained is safe here because the callback is cleared in
-  // `UnregisterClassObjects()`, which is run under lock during shutdown.
+  // Hold a reference to `this` so a racing module-release callback can safely
+  // acquire `lock_` and observe whether `cookies_` has already been cleared.
   return RegisterClassObjects(
-      *delegate_,
-      base::BindOnce(&Service::OnModuleReleased, base::Unretained(this)),
-      cookies_);
+      *delegate_, base::BindOnce(&Service::OnModuleReleased, this), cookies_);
 }
 
 // static
@@ -423,10 +461,48 @@ HRESULT Service::InitializeComSecurity() {
       nullptr);
 }
 
+HRESULT Service::LockAndRegisterClassObjects(
+    base::OnceClosure on_module_released) {
+  base::AutoLock lock(lock_);
+  CHECK(cookies_.empty());
+  return RegisterClassObjects(
+      *delegate_,
+      base::BindOnce(&Service::OnDelegateModuleReleased, this,
+                     std::move(on_module_released)),
+      cookies_);
+}
+
+void Service::OnDelegateModuleReleased(base::OnceClosure on_module_released) {
+  bool wait_for_service_stopped = false;
+  {
+    base::AutoLock lock(lock_);
+    if (cookies_.empty()) {
+      return;
+    }
+    wait_for_service_stopped =
+        service_status_handle_ != nullptr &&
+        base::PlatformThread::CurrentId() != service_main_thread_id_ &&
+        !on_module_released.is_null();
+    UnregisterClassObjects(cookies_);
+  }
+  if (on_module_released) {
+    std::move(on_module_released).Run();
+  }
+  if (wait_for_service_stopped) {
+    // Wait until `ServiceMainImpl()` has reported `SERVICE_STOPPED` to the SCM
+    // before returning from COM `Release()`, avoiding rapid-reuse activation
+    // failures when a client immediately calls `::CoCreateInstance()`.
+    service_stopped_event_.Wait();
+  }
+}
+
 void Service::OnModuleReleased() {
   CHECK(!delegate_implements_run_);
 
   base::AutoLock lock(lock_);
+  if (cookies_.empty()) {
+    return;
+  }
 
   // It is tempting to send a STOP_PENDING message to the service control
   // manager to tell it that shutdown has started. Unfortunately, it seems that

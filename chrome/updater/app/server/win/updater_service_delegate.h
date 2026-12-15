@@ -6,6 +6,7 @@
 #define CHROME_UPDATER_APP_SERVER_WIN_UPDATER_SERVICE_DELEGATE_H_
 
 #include "base/functional/callback_forward.h"
+#include "base/functional/function_ref.h"
 #include "base/win/windows_types.h"
 #include "chrome/windows_services/service_program/service_delegate.h"
 
@@ -29,7 +30,9 @@ class UpdaterServiceDelegate : public ServiceDelegate {
 
   // Runs the main logic of the service.
   HRESULT Run(const base::CommandLine& command_line,
-              base::OnceClosure on_service_stopping) override;
+              base::OnceClosure on_service_stopping,
+              base::FunctionRef<HRESULT(base::OnceClosure)>
+                  register_class_objects) override;
   void OnServiceControlStop() override;
 };
 

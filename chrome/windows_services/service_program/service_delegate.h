@@ -10,6 +10,7 @@
 
 #include "base/containers/heap_array.h"
 #include "base/functional/callback_forward.h"
+#include "base/functional/function_ref.h"
 #include "base/types/expected.h"
 #include "base/win/windows_types.h"
 #include "chrome/windows_services/service_program/factory_and_clsid.h"
@@ -38,24 +39,41 @@ class ServiceDelegate {
   // * return `false` to rely on the `Service` to register/unregister COM
   //   classes (including calling `CreateClassFactories` and calling `PostRun`),
   //   and run a `RunLoop` on behalf of the `ServiceDelegate`.
-  // * return `true` to have the `Service` delegate these responsibilities to
-  //   this instance's `Run` method. The expectation is that `Run` does all the
-  //   logic of registering/unregistering classes and running the COM server.
+  // * return `true` to have the `Service` delegate running the COM server to
+  //   this instance's `Run` method, which may either manage COM class
+  //   registration itself or invoke the `register_class_objects` callback
+  //   passed to `Run`.
   virtual bool PreRun();
 
   // Only invoked by the `Service` if `PreRun` returns `true`. This method is
-  // called by the `Service` to delegate all the logic of
-  // registering/unregistering classes and running the COM server. The service
-  // is stopped when this method returns.
-  // `on_service_stopping` should be called as early as possible when the
-  // delegate begins its own self-motivated shutdown sequence. The delegate must
-  // either run or destroy the closure before returning from `Run`.
-  virtual HRESULT Run(const base::CommandLine& command_line,
-                      base::OnceClosure on_service_stopping);
+  // called by the `Service` to run the COM server. The service is stopped when
+  // this method returns.
+  // `on_service_stopping` may be called as early as possible when the delegate
+  // begins a self-motivated shutdown sequence that performs work before
+  // returning from `Run` (delegates that return immediately can skip it to
+  // avoid delaying `SERVICE_STOPPED`). The delegate must either run or destroy
+  // `on_service_stopping` before returning from `Run`.
+  // `register_class_objects` may be invoked synchronously from `Run` (at most
+  // once) to register the class factories returned by `CreateClassFactories()`.
+  // Its `on_module_released` callback will be invoked on an arbitrary RPC
+  // thread when the last reference to the process's WRL module is released
+  // (after class objects have been unregistered), and may race with shutdown
+  // (including running after `Run`, `PostRun`, or delegate destruction); it
+  // must therefore not bind unretained pointers to `this` or `Run` locals.
+  // When running as a Windows service with a non-null `on_module_released`,
+  // the RPC thread waits for `SERVICE_STOPPED` to be reported before returning
+  // to the COM client; a non-null `on_module_released` must therefore cause
+  // `Run` to return.
+  // Any class objects registered via `register_class_objects` are also
+  // automatically unregistered when `Run` returns.
+  virtual HRESULT Run(
+      const base::CommandLine& command_line,
+      base::OnceClosure on_service_stopping,
+      base::FunctionRef<HRESULT(base::OnceClosure)> register_class_objects);
 
-  // This method is only called if `PreRun` returns `false`, see `PreRun` above
-  // for more details. Returns the service's class factories and corresponding
-  // CLSIDs. Called on the service's main thread.
+  // Returns the service's class factories and corresponding CLSIDs. Called on
+  // the service's main thread when `PreRun` returns `false`, or when `Run`
+  // invokes `register_class_objects`.
   virtual base::expected<base::HeapArray<FactoryAndClsid>, HRESULT>
   CreateClassFactories();
 

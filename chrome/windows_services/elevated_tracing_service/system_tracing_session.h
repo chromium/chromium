@@ -13,6 +13,8 @@
 #include <optional>
 
 #include "base/memory/scoped_refptr.h"
+#include "base/synchronization/lock.h"
+#include "base/thread_annotations.h"
 #include "chrome/windows_services/elevated_tracing_service/session_registry.h"
 #include "chrome/windows_services/elevated_tracing_service/tracing_service_idl.h"
 
@@ -35,6 +37,10 @@ inline constexpr char kSystemTracingClsIdForTestingSwitch[] =
     "system-tracing-clsid-for-testing";
 }  // namespace switches
 
+// COM MTA object exposing `ISystemTraceSession`. `AcceptInvitation()` may be
+// invoked concurrently on arbitrary RPC threads; `lock_` guards
+// `accepting_invitation_` and `session_` and is never held across RPC,
+// `SessionRegistry`, or Mojo calls.
 class SystemTracingSession
     : public Microsoft::WRL::RuntimeClass<
           Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
@@ -50,7 +56,8 @@ class SystemTracingSession
   SystemTracingSession& operator=(const SystemTracingSession&) = delete;
 
   HRESULT RuntimeClassInitialize(
-      scoped_refptr<base::SequencedTaskRunner> task_runner);
+      scoped_refptr<base::SequencedTaskRunner> task_runner,
+      scoped_refptr<SessionRegistry> session_registry);
 
   // ISystemTraceSession:
   IFACEMETHODIMP AcceptInvitation(UINT32 endpoint_handle, DWORD* pid) override;
@@ -59,7 +66,12 @@ class SystemTracingSession
   ~SystemTracingSession() override;
 
   scoped_refptr<base::SequencedTaskRunner> task_runner_;
-  std::unique_ptr<SessionRegistry::ScopedSession> session_;
+  scoped_refptr<SessionRegistry> session_registry_;
+  base::Lock lock_;
+  // True while an `AcceptInvitation()` call is in progress on this instance,
+  // preventing concurrent calls from racing before `session_` is assigned.
+  bool accepting_invitation_ GUARDED_BY(lock_) = false;
+  std::unique_ptr<SessionRegistry::ScopedSession> session_ GUARDED_BY(lock_);
 };
 
 }  // namespace elevated_tracing_service

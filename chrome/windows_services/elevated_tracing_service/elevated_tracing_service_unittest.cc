@@ -328,6 +328,9 @@ class TracingServiceTest : public elevated_tracing_service::WithChildTest {
     return service_environment_->GetRunningService();
   }
 
+  // Sends `SERVICE_CONTROL_STOP` to the installed service.
+  bool StopService() { return service_environment_->StopService(); }
+
  private:
   static ServiceEnvironment* service_environment_;
 };
@@ -522,6 +525,36 @@ TEST_F(TracingServiceTest, ServiceTerminatesOnChildTermination) {
                 service_process.Handle(),
                 TestTimeouts::action_max_timeout().InMilliseconds()),
             WAIT_OBJECT_0);
+}
+
+// Tests that the service terminates promptly on SERVICE_CONTROL_STOP while a
+// session is active without waiting for the client to disconnect.
+TEST_F(TracingServiceTest, ServiceTerminatesOnControlStop) {
+  auto child =
+      SpawnChildWithEventHandles("ConnectToServiceAndTerminateInChild");
+  ASSERT_TRUE(child.IsValid());
+  absl::Cleanup child_stopper = [this] { SignalChildTermination(); };
+
+  // Wait for the child to attach to the service.
+  WaitForChildStart();
+
+  // Get a handle to the service process.
+  auto service_process = GetRunningService();
+  ASSERT_TRUE(service_process.IsValid());
+
+  // Send SERVICE_CONTROL_STOP while the child still holds an active session.
+  ASSERT_TRUE(StopService());
+
+  // Wait for the service to terminate promptly.
+  ASSERT_EQ(::WaitForSingleObject(
+                service_process.Handle(),
+                TestTimeouts::action_max_timeout().InMilliseconds()),
+            WAIT_OBJECT_0);
+
+  // Confirm the child process is still alive (the service exited due to the
+  // stop control, not client termination).
+  EXPECT_EQ(::WaitForSingleObject(child.Handle(), 0),
+            static_cast<DWORD>(WAIT_TIMEOUT));
 }
 
 namespace {

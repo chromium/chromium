@@ -41,6 +41,10 @@ class ServiceEnvironment {
   // process otherwise.
   base::Process GetRunningService();
 
+  // Sends `SERVICE_CONTROL_STOP` to the installed service. Returns true if the
+  // control request was accepted by the SCM.
+  bool StopService();
+
   // Sets a callback to be run for each message received from a service process.
   // The callback is run with the process ID of the service and the log message.
   // The message is not emitted to the test process's stderr if the callback

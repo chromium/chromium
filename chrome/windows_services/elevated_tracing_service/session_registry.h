@@ -5,21 +5,22 @@
 #ifndef CHROME_WINDOWS_SERVICES_ELEVATED_TRACING_SERVICE_SESSION_REGISTRY_H_
 #define CHROME_WINDOWS_SERVICES_ELEVATED_TRACING_SERVICE_SESSION_REGISTRY_H_
 
-#include <unknwn.h>
-
 #include <atomic>
 #include <memory>
 
-#include "base/functional/callback.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/process/process.h"
-#include "chrome/windows_services/elevated_tracing_service/process_watcher.h"
+#include "base/synchronization/lock.h"
+#include "base/synchronization/waitable_event.h"
+#include "base/thread_annotations.h"
+#include "base/types/expected.h"
 
 namespace elevated_tracing_service {
 
-// A registry of active tracing sessions that allows only a single instance to
-// be active at a time and monitors that session's client for termination.
+// A registry that admits at most one tracing session over the lifetime of the
+// service process and coordinates shutdown when the session is destroyed, its
+// client process terminates, or shutdown is explicitly requested.
 class SessionRegistry : public base::RefCountedThreadSafe<SessionRegistry> {
  public:
   class ScopedSession {
@@ -30,54 +31,63 @@ class SessionRegistry : public base::RefCountedThreadSafe<SessionRegistry> {
 
    private:
     friend class SessionRegistry;
-    ScopedSession(base::Process client_process,
-                  base::OnceClosure on_session_destroyed,
-                  base::OnceClosure on_client_terminated);
+    explicit ScopedSession(scoped_refptr<SessionRegistry> registry);
 
-    ProcessWatcher client_process_watcher_;
-    base::OnceClosure on_session_destroyed_;
+    scoped_refptr<SessionRegistry> registry_;
   };
 
-  // Constructs the process-global registry.
+  enum class RegisterError {
+    kSessionInProgress,
+    kStopping,
+  };
+
   SessionRegistry();
   SessionRegistry(const SessionRegistry&) = delete;
   SessionRegistry& operator=(const SessionRegistry&) = delete;
 
-  // Registers `session`, being used by `client_process`, as the single active
-  // session. Returns a scoper to be destroyed along with the session, or null
-  // if there already is an active session. This is called on an arbitrary RPC
-  // thread.
-  static std::unique_ptr<ScopedSession> RegisterActiveSession(
-      IUnknown* session,
-      base::Process client_process);
+  // Registers `client_process` (which must be valid and have SYNCHRONIZE
+  // rights) as the single active session. Returns a scoper to be destroyed
+  // along with the session, or an error if a session is already active or
+  // shutdown has begun. May be called on any thread.
+  base::expected<std::unique_ptr<ScopedSession>, RegisterError>
+  RegisterActiveSession(base::Process client_process);
 
-  // Sets a closure to be run (on an arbitrary thread) when the active session
-  // is cleared.
-  void SetSessionClearedClosureForTesting(base::OnceClosure on_session_cleared);
+  // Returns true if shutdown has already been requested. May be called on any
+  // thread.
+  bool IsStopping() const;
+
+  // Requests shutdown of the service. Transitions the registry to the stopping
+  // state (rejecting any future `RegisterActiveSession()` calls) and signals
+  // `WaitForShutdown()` to return. Idempotent and safe to call from any thread.
+  void RequestShutdown();
+
+  // Blocks until `RequestShutdown()` is called, the active `ScopedSession` is
+  // destroyed, or the active session's client process terminates. Transitions
+  // the registry to the stopping state before returning. Must be called at most
+  // once.
+  void WaitForShutdown();
 
  private:
-  class SessionCore;
-  friend class ScopedSession;
-  friend class base::RefCountedThreadSafe<SessionRegistry>;
+  enum class State {
+    kIdle,
+    kActive,
+    kStopping,
+  };
 
+  friend class base::RefCountedThreadSafe<SessionRegistry>;
   ~SessionRegistry();
 
-  // Called upon destruction of a session (on an arbitrary RPC thread).
-  void OnSessionDestroyed(scoped_refptr<SessionCore> core);
+  mutable base::Lock lock_;
+  State state_ GUARDED_BY(lock_) = State::kIdle;
+  base::Process client_process_ GUARDED_BY(lock_);
 
-  // Called after termination of the client process associated with a session
-  // (on an arbitrary thread pool thread).
-  void OnClientTerminated(scoped_refptr<SessionCore> core);
+  // Enforces that `WaitForShutdown()` is called at most once.
+  std::atomic_flag wait_started_;
 
-  // Clears the active session following either its destruction or termination
-  // of the client.
-  void ClearActiveSession(SessionCore* core);
-
-  std::atomic<SessionCore*> active_session_ = nullptr;
-
-  // An optional closure to be run (on an arbitrary thread) when the active
-  // session is cleared.
-  base::OnceClosure on_session_cleared_;
+  // Manual-reset events signaled when a session is registered or shutdown is
+  // requested, respectively.
+  base::WaitableEvent session_registered_event_;
+  base::WaitableEvent shutdown_event_;
 };
 
 }  // namespace elevated_tracing_service

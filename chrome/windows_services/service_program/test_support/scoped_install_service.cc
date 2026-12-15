@@ -93,3 +93,25 @@ base::Process ScopedInstallService::GetRunningService() {
   }
   return base::Process();
 }
+
+bool ScopedInstallService::StopService() {
+  if (service_name_.empty()) {
+    return false;
+  }
+
+  ScopedScHandle scm(::OpenSCManager(/*lpMachineName=*/nullptr,
+                                     /*lpDatabaseName=*/nullptr,
+                                     SC_MANAGER_CONNECT));
+  if (!scm) {
+    return false;
+  }
+
+  ScopedScHandle service(
+      ::OpenService(scm.get(), service_name_.c_str(), SERVICE_STOP));
+  if (!service) {
+    return false;
+  }
+
+  SERVICE_STATUS status = {};
+  return ::ControlService(service.get(), SERVICE_CONTROL_STOP, &status) != 0;
+}

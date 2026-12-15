@@ -135,6 +135,7 @@ source_set("lib") {
   ]
   visibility = [
     ":service_program_main",
+    ":unit_tests",
     "//chrome/elevation_service:elevation_service_unittests",
     "//chrome/updater:base",
     "//chrome/windows_services/elevated_tracing_service:elevated_tracing_service_unittests",
@@ -197,7 +198,14 @@ executable("test_service") {
 source_set("unit_tests") {
   testonly = true
   sources = [ "service_unittest.cc" ]
+  configs -= [ "//build/config/win:winver" ]
+  configs += [
+    ":classic_com",
+    ":winver",
+  ]
   deps = [
+    ":delegate",
+    ":lib",
     ":test_service_idl",
     "//base",
     "//base/test:test_support",

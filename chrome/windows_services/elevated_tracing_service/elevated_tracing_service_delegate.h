@@ -7,8 +7,12 @@
 
 #include <optional>
 
+#include "base/containers/heap_array.h"
+#include "base/functional/callback_forward.h"
+#include "base/functional/function_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/threading/thread.h"
+#include "base/win/windows_types.h"
 #include "chrome/windows_services/service_program/service_delegate.h"
 #include "mojo/core/embedder/scoped_ipc_support.h"
 
@@ -21,12 +25,19 @@ class Delegate : public ServiceDelegate {
   Delegate();
   ~Delegate() override;
 
+  // ServiceDelegate:
   uint16_t GetLogEventCategory() override;
   uint32_t GetLogEventMessageId() override;
   base::expected<base::HeapArray<FactoryAndClsid>, HRESULT>
   CreateClassFactories() override;
   bool PreRun() override;
-  void PostRun() override;
+  HRESULT Run(const base::CommandLine& command_line,
+              base::OnceClosure on_service_stopping,
+              base::FunctionRef<HRESULT(base::OnceClosure)>
+                  register_class_objects) override;
+  void OnServiceControlStop() override;
+
+  SessionRegistry& session_registry_for_testing();
 
  private:
   base::Thread ipc_thread_{"IPC"};

@@ -6,6 +6,7 @@
 
 #include <wrl/module.h>
 
+#include <functional>
 #include <memory>
 #include <utility>
 
@@ -14,9 +15,11 @@
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/immediate_crash.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/process/process.h"
+#include "base/synchronization/waitable_event.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/threading/platform_thread.h"
 #include "base/threading/thread.h"
@@ -132,14 +135,24 @@ class TestServiceImpl
       user_crash_state = UserCrashState::Create(impersonate, client_process);
     }
 
-    // Use the elevated tracing service's process type, to avoid tripping on the
-    // allowlist in InitializeCrashpadImpl.
-    windows_services::StartCrashHandler(
-        std::move(user_crash_state),
-        /*directory_name=*/
-        FILE_PATH_LITERAL(PRODUCT_SHORTNAME_STRING)
-            FILE_PATH_LITERAL("TestService"),
-        /*process_type=*/"elevated-tracing-service", CrashThreadTaskRunner());
+    base::WaitableEvent event;
+    CrashThreadTaskRunner()->PostTask(
+        FROM_HERE, base::BindOnce(
+                       [](std::unique_ptr<UserCrashState> user_crash_state,
+                          base::WaitableEvent& event) {
+                         // Use the elevated tracing service's process type, to
+                         // avoid tripping on the allowlist in
+                         // InitializeCrashpadImpl.
+                         windows_services::StartCrashHandler(
+                             std::move(user_crash_state),
+                             /*directory_name=*/
+                             FILE_PATH_LITERAL(PRODUCT_SHORTNAME_STRING)
+                                 FILE_PATH_LITERAL("TestService"),
+                             /*process_type=*/"elevated-tracing-service");
+                         event.Signal();
+                       },
+                       std::move(user_crash_state), std::ref(event)));
+    event.Wait();
 
     crash_handler_started_ = true;
   }

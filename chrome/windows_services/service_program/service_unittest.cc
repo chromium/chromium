@@ -2,10 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/windows_services/service_program/service.h"
+
 #include <objbase.h>
 
 #include <shlobj.h>
 #include <wrl/client.h>
+#include <wrl/implements.h>
+#include <wrl/module.h>
 
 #include <map>
 #include <memory>
@@ -17,21 +21,31 @@
 
 #include "base/barrier_closure.h"
 #include "base/base_paths.h"
+#include "base/check.h"
+#include "base/check_op.h"
+#include "base/command_line.h"
+#include "base/containers/heap_array.h"
 #include "base/environment.h"
 #include "base/files/file_path_watcher.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/function_ref.h"
 #include "base/logging.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/path_service.h"
+#include "base/process/launch.h"
 #include "base/process/process.h"
 #include "base/process/process_handle.h"
 #include "base/rand_util.h"
 #include "base/run_loop.h"
 #include "base/synchronization/lock.h"
+#include "base/synchronization/waitable_event.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner_thread_mode.h"
 #include "base/task/thread_pool.h"
 #include "base/test/bind.h"
+#include "base/test/multiprocess_test.h"
 #include "base/test/task_environment.h"
 #include "base/threading/sequence_bound.h"
 #include "base/threading/thread.h"
@@ -43,9 +57,12 @@
 #include "base/win/windows_handle_util.h"
 #include "base/win/windows_version.h"
 #include "chrome/common/env_vars.h"
+#include "chrome/windows_services/service_program/factory_and_clsid.h"
+#include "chrome/windows_services/service_program/service_delegate.h"
 #include "chrome/windows_services/service_program/test_service_idl.h"
 #include "chrome/windows_services/service_program/test_support/service_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "testing/multiprocess_func_list.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/crashpad/crashpad/client/crash_report_database.h"
 #include "third_party/crashpad/crashpad/client/prune_crash_reports.h"
@@ -570,3 +587,166 @@ TEST_F(ServiceCrashTest, InduceCrashSoon) {
 }
 
 #endif  // !defined(ADDRESS_SANITIZER)
+
+namespace {
+
+// {2C7E91D4-8E2D-4C2B-9A41-6F3B12E8C0A1}
+constexpr CLSID kDelegateRunTestClsid = {
+    0x2C7E91D4,
+    0x8E2D,
+    0x4C2B,
+    {0x9A, 0x41, 0x6F, 0x3B, 0x12, 0xE8, 0xC0, 0xA1}};
+
+class DelegateRunTestObject
+    : public Microsoft::WRL::RuntimeClass<
+          Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
+          IUnknown> {
+ public:
+  DelegateRunTestObject() = default;
+  DelegateRunTestObject(const DelegateRunTestObject&) = delete;
+  DelegateRunTestObject& operator=(const DelegateRunTestObject&) = delete;
+
+ private:
+  ~DelegateRunTestObject() override = default;
+};
+
+class DelegateRunTestDelegate : public ServiceDelegate {
+ public:
+  explicit DelegateRunTestDelegate(bool trigger_module_release)
+      : trigger_module_release_(trigger_module_release) {}
+
+  bool module_released_called() const { return module_released_called_; }
+  bool post_run_called() const { return post_run_called_; }
+
+  // ServiceDelegate:
+  base::expected<base::HeapArray<FactoryAndClsid>, HRESULT>
+  CreateClassFactories() override {
+    unsigned int flags = Microsoft::WRL::ModuleType::OutOfProc;
+    auto result = base::HeapArray<FactoryAndClsid>::WithSize(1);
+    Microsoft::WRL::ComPtr<IUnknown> unknown;
+    HRESULT hr = Microsoft::WRL::Details::CreateClassFactory<
+        Microsoft::WRL::SimpleClassFactory<DelegateRunTestObject>>(
+        &flags, nullptr, __uuidof(IClassFactory), &unknown);
+    if (SUCCEEDED(hr)) {
+      hr = unknown.As(&result[0].factory);
+    }
+    if (FAILED(hr)) {
+      return base::unexpected(hr);
+    }
+    result[0].clsid = kDelegateRunTestClsid;
+    return base::ok(std::move(result));
+  }
+
+  bool PreRun() override { return true; }
+
+  HRESULT Run(const base::CommandLine& /*command_line*/,
+              base::OnceClosure /*on_service_stopping*/,
+              base::FunctionRef<HRESULT(base::OnceClosure)>
+                  register_class_objects) override {
+    const HRESULT hr =
+        register_class_objects(base::BindLambdaForTesting([this] {
+          // Class objects must already be revoked before `on_module_released`
+          // runs.
+          Microsoft::WRL::ComPtr<IClassFactory> factory;
+          CHECK_EQ(
+              ::CoGetClassObject(kDelegateRunTestClsid, CLSCTX_LOCAL_SERVER,
+                                 nullptr, IID_PPV_ARGS(&factory)),
+              REGDB_E_CLASSNOTREG);
+          module_released_called_ = true;
+          module_released_event_.Signal();
+        }));
+    if (FAILED(hr)) {
+      return hr;
+    }
+
+    Microsoft::WRL::ComPtr<IUnknown> object;
+    CHECK(SUCCEEDED(::CoCreateInstance(kDelegateRunTestClsid, nullptr,
+                                       CLSCTX_LOCAL_SERVER,
+                                       IID_PPV_ARGS(&object))));
+    if (trigger_module_release_) {
+      // Releasing the sole object drops WRL's module count to zero and must
+      // synchronously revoke class objects and invoke `on_module_released`.
+      object.Reset();
+      module_released_event_.Wait();
+    } else {
+      // Keep the object alive across the return from `Run()` so WRL's module
+      // count stays non-zero and revocation is driven solely by `Run()`
+      // returning.
+      held_object_ = std::move(object);
+    }
+    return S_OK;
+  }
+
+  void PostRun() override {
+    // Class objects must be revoked before `PostRun()`.
+    Microsoft::WRL::ComPtr<IClassFactory> factory;
+    CHECK_EQ(::CoGetClassObject(kDelegateRunTestClsid, CLSCTX_LOCAL_SERVER,
+                                nullptr, IID_PPV_ARGS(&factory)),
+             REGDB_E_CLASSNOTREG);
+    // Releasing any surviving object after `Run()` returned must not invoke
+    // `on_module_released` since `Service` already cleared the callback.
+    held_object_.Reset();
+    post_run_called_ = true;
+  }
+
+ private:
+  const bool trigger_module_release_;
+  base::WaitableEvent module_released_event_;
+  Microsoft::WRL::ComPtr<IUnknown> held_object_;
+  bool module_released_called_ = false;
+  bool post_run_called_ = false;
+};
+
+int RunDelegateRunChild(bool trigger_module_release) {
+  base::win::ScopedCOMInitializer com_initializer(
+      base::win::ScopedCOMInitializer::kMTA);
+  CHECK(com_initializer.Succeeded());
+
+  // The test suite's `Initialize()` has already created the process WRL module
+  // before invoking this child process entrypoint.
+  DelegateRunTestDelegate delegate(trigger_module_release);
+  auto service = base::MakeRefCounted<Service>(delegate);
+  base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+  command_line.AppendSwitch("console");
+  CHECK(service->InitWithCommandLine(&command_line));
+  CHECK_EQ(service->Start(), S_OK);
+  CHECK_EQ(delegate.module_released_called(), trigger_module_release);
+  CHECK(delegate.post_run_called());
+  return 0;
+}
+
+}  // namespace
+
+MULTIPROCESS_TEST_MAIN(ServiceDelegateRunModuleReleaseChild) {
+  return RunDelegateRunChild(/*trigger_module_release=*/true);
+}
+
+MULTIPROCESS_TEST_MAIN(ServiceDelegateRunRevokesOnReturnChild) {
+  return RunDelegateRunChild(/*trigger_module_release=*/false);
+}
+
+// Tests that `Service` revokes class objects before running the delegate's
+// `on_module_released` callback when a `PreRun() == true` delegate uses
+// `register_class_objects`.
+TEST(ServiceDelegateRunTest, ModuleReleaseRevokesClassObjects) {
+  base::Process child = base::SpawnMultiProcessTestChild(
+      "ServiceDelegateRunModuleReleaseChild",
+      base::GetMultiProcessTestChildBaseCommandLine(), base::LaunchOptions());
+  ASSERT_TRUE(child.IsValid());
+  int exit_code = -1;
+  ASSERT_TRUE(child.WaitForExit(&exit_code));
+  EXPECT_EQ(exit_code, 0);
+}
+
+// Tests that `Service` automatically revokes class objects registered via
+// `register_class_objects` when `ServiceDelegate::Run()` returns without a
+// module-release event.
+TEST(ServiceDelegateRunTest, ReturnFromRunRevokesClassObjects) {
+  base::Process child = base::SpawnMultiProcessTestChild(
+      "ServiceDelegateRunRevokesOnReturnChild",
+      base::GetMultiProcessTestChildBaseCommandLine(), base::LaunchOptions());
+  ASSERT_TRUE(child.IsValid());
+  int exit_code = -1;
+  ASSERT_TRUE(child.WaitForExit(&exit_code));
+  EXPECT_EQ(exit_code, 0);
+}

@@ -6,12 +6,17 @@
 
 #include <windows.h>
 
-#include <wrl/client.h>
-#include <wrl/implements.h>
+#include <memory>
+#include <utility>
 
-#include "base/run_loop.h"
-#include "base/task/sequenced_task_runner.h"
-#include "base/win/scoped_com_initializer.h"
+#include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/process/process.h"
+#include "base/synchronization/waitable_event.h"
+#include "base/test/gmock_expected_support.h"
+#include "base/threading/thread.h"
 #include "chrome/windows_services/elevated_tracing_service/with_child_test.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -21,95 +26,190 @@ namespace elevated_tracing_service {
 
 namespace {
 
-class DummyUnknown
-    : public Microsoft::WRL::RuntimeClass<
-          Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
-          IUnknown> {
+// Runs `SessionRegistry::WaitForShutdown()` on a dedicated thread and joins it
+// cleanly on destruction.
+class ScopedShutdownWaiter {
  public:
-  DummyUnknown() = default;
-  DummyUnknown(const DummyUnknown&) = delete;
-  DummyUnknown& operator=(const DummyUnknown&) = delete;
+  explicit ScopedShutdownWaiter(scoped_refptr<SessionRegistry> registry)
+      : registry_(std::move(registry)), thread_("SessionRegistryWaiter") {
+    CHECK(thread_.Start());
+    thread_.task_runner()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&ScopedShutdownWaiter::RunWait, base::Unretained(this)));
+  }
 
-  using Microsoft::WRL::RuntimeClass<
-      Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
-      IUnknown>::CastToUnknown;
+  ScopedShutdownWaiter(const ScopedShutdownWaiter&) = delete;
+  ScopedShutdownWaiter& operator=(const ScopedShutdownWaiter&) = delete;
+
+  ~ScopedShutdownWaiter() {
+    registry_->RequestShutdown();
+    thread_.Stop();
+  }
+
+  void Wait() { completed_.Wait(); }
+
+ private:
+  void RunWait() {
+    registry_->WaitForShutdown();
+    completed_.Signal();
+  }
+
+  scoped_refptr<SessionRegistry> registry_;
+  base::Thread thread_;
+  base::WaitableEvent completed_;
 };
 
 }  // namespace
 
-class SessionRegistryTest : public WithChildTest {
- protected:
-  void SetUp() override { ASSERT_TRUE(scoped_com_initializer_.Succeeded()); }
+using SessionRegistryTest = WithChildTest;
 
-  SessionRegistry& session_registry() { return *session_registry_; }
+// Tests that at most one session may be registered over the lifetime of the
+// registry and that destroying it initiates shutdown.
+TEST_F(SessionRegistryTest, OnlyOneSessionPerLifetime) {
+  auto registry = base::MakeRefCounted<SessionRegistry>();
+  ScopedShutdownWaiter waiter(registry);
 
- private:
-  base::win::ScopedCOMInitializer scoped_com_initializer_;
-  scoped_refptr<SessionRegistry> session_registry_{
-      base::MakeRefCounted<SessionRegistry>()};
-};
-
-// Tests that only a single session may be active at a time.
-TEST_F(SessionRegistryTest, OnlyOneActiveSession) {
   auto child_process = SpawnChildWithEventHandles(kExitWhenSignaled);
   ASSERT_TRUE(child_process.IsValid());
   absl::Cleanup child_stopper = [this] { SignalChildTermination(); };
-
   WaitForChildStart();
 
-  auto dummy = Microsoft::WRL::Make<DummyUnknown>();
-  ASSERT_TRUE(bool(dummy));
+  ASSERT_OK_AND_ASSIGN(
+      auto session, registry->RegisterActiveSession(child_process.Duplicate()));
+  EXPECT_FALSE(registry->IsStopping());
 
-  auto session = SessionRegistry::RegisterActiveSession(
-      dummy->CastToUnknown(), child_process.Duplicate());
-  ASSERT_TRUE(session);
+  // A second registration while active fails with kSessionInProgress.
+  EXPECT_THAT(
+      registry->RegisterActiveSession(child_process.Duplicate()),
+      base::test::ErrorIs(SessionRegistry::RegisterError::kSessionInProgress));
 
-  // A second registration should fail.
-  ASSERT_FALSE(SessionRegistry::RegisterActiveSession(
-      dummy->CastToUnknown(), child_process.Duplicate()));
-
-  // Release the first session.
+  // Destroying the session initiates shutdown and unblocks `WaitForShutdown()`.
   session.reset();
+  waiter.Wait();
+  EXPECT_TRUE(registry->IsStopping());
 
-  // And now a new one can be registered.
-  ASSERT_TRUE(SessionRegistry::RegisterActiveSession(dummy->CastToUnknown(),
-                                                     std::move(child_process)));
+  // Subsequent registrations are rejected with kStopping for the remainder of
+  // the lifetime.
+  EXPECT_THAT(registry->RegisterActiveSession(std::move(child_process)),
+              base::test::ErrorIs(SessionRegistry::RegisterError::kStopping));
 }
 
-// Tests that termination of the client is handled.
+// Tests that termination of the active client process initiates shutdown even
+// while the ScopedSession is still alive.
 TEST_F(SessionRegistryTest, ClientTerminates) {
+  auto registry = base::MakeRefCounted<SessionRegistry>();
+  ScopedShutdownWaiter waiter(registry);
+
   auto child_process = SpawnChildWithEventHandles(kExitWhenSignaled);
   ASSERT_TRUE(child_process.IsValid());
   absl::Cleanup child_stopper = [this] { SignalChildTermination(); };
-
   WaitForChildStart();
 
-  auto dummy = Microsoft::WRL::Make<DummyUnknown>();
-  ASSERT_TRUE(bool(dummy));
+  ASSERT_OK_AND_ASSIGN(
+      auto session, registry->RegisterActiveSession(child_process.Duplicate()));
 
-  auto session = SessionRegistry::RegisterActiveSession(
-      dummy->CastToUnknown(), child_process.Duplicate());
-  ASSERT_TRUE(session);
-
-  base::RunLoop run_loop;
-  session_registry().SetSessionClearedClosureForTesting(run_loop.QuitClosure());
-
-  // Tell the child to terminate.
+  // Terminate the child while `session` is still held.
   std::move(child_stopper).Invoke();
-
-  // Wait for the child to terminate.
   ASSERT_EQ(::WaitForSingleObject(child_process.Handle(), INFINITE),
             WAIT_OBJECT_0);
 
-  // Wait for the registry to clear the session.
-  run_loop.Run();
+  waiter.Wait();
+  EXPECT_TRUE(registry->IsStopping());
 
-  // It should now be possible to register a new session.
-  child_process = SpawnChildWithEventHandles(kExitWhenSignaled);
+  // Subsequent registrations are rejected with kStopping.
+  EXPECT_THAT(
+      registry->RegisterActiveSession(base::Process::Current().Duplicate()),
+      base::test::ErrorIs(SessionRegistry::RegisterError::kStopping));
+
+  // Destroying the ScopedSession after shutdown is a safe no-op.
+  session.reset();
+}
+
+// Tests that RequestShutdown() before any session is registered unblocks
+// WaitForShutdown() and rejects later registrations.
+TEST_F(SessionRegistryTest, RequestShutdownBeforeSession) {
+  auto registry = base::MakeRefCounted<SessionRegistry>();
+  ScopedShutdownWaiter waiter(registry);
+
+  registry->RequestShutdown();
+  waiter.Wait();
+  EXPECT_TRUE(registry->IsStopping());
+
+  EXPECT_THAT(
+      registry->RegisterActiveSession(base::Process::Current().Duplicate()),
+      base::test::ErrorIs(SessionRegistry::RegisterError::kStopping));
+}
+
+// Tests that RequestShutdown() while a session is active unblocks
+// WaitForShutdown() immediately without waiting for the client to exit.
+TEST_F(SessionRegistryTest, RequestShutdownWhileSessionActive) {
+  auto registry = base::MakeRefCounted<SessionRegistry>();
+  ScopedShutdownWaiter waiter(registry);
+
+  auto child_process = SpawnChildWithEventHandles(kExitWhenSignaled);
   ASSERT_TRUE(child_process.IsValid());
-  absl::Cleanup child_stopper2 = [this] { SignalChildTermination(); };
-  ASSERT_TRUE(SessionRegistry::RegisterActiveSession(
-      dummy->CastToUnknown(), child_process.Duplicate()));
+  absl::Cleanup child_stopper = [this] { SignalChildTermination(); };
+  WaitForChildStart();
+
+  ASSERT_OK_AND_ASSIGN(
+      auto session, registry->RegisterActiveSession(child_process.Duplicate()));
+
+  registry->RequestShutdown();
+  waiter.Wait();
+  EXPECT_EQ(::WaitForSingleObject(child_process.Handle(), 0),
+            static_cast<DWORD>(WAIT_TIMEOUT));
+}
+
+// Tests that WaitForShutdown() returns immediately when a session is registered
+// and destroyed before WaitForShutdown() starts.
+TEST_F(SessionRegistryTest, SessionDestroyedBeforeWaitForShutdown) {
+  auto registry = base::MakeRefCounted<SessionRegistry>();
+
+  ASSERT_OK_AND_ASSIGN(auto session, registry->RegisterActiveSession(
+                                         base::Process::Current().Duplicate()));
+  session.reset();
+  EXPECT_TRUE(registry->IsStopping());
+
+  // Both `shutdown_event_` and `session_registered_event_` are signaled;
+  // `WaitForShutdown()` must return immediately without waiting on the current
+  // process.
+  registry->WaitForShutdown();
+}
+
+// Tests that WaitForShutdown() returns promptly when registered with an
+// already-exited client process handle.
+TEST_F(SessionRegistryTest, AlreadyExitedClientProcess) {
+  auto registry = base::MakeRefCounted<SessionRegistry>();
+
+  auto child_process = SpawnChildWithEventHandles(kExitWhenSignaled);
+  ASSERT_TRUE(child_process.IsValid());
+  WaitForChildStart();
+  SignalChildTermination();
+  ASSERT_EQ(::WaitForSingleObject(child_process.Handle(), INFINITE),
+            WAIT_OBJECT_0);
+
+  ASSERT_OK_AND_ASSIGN(
+      auto session, registry->RegisterActiveSession(std::move(child_process)));
+
+  registry->WaitForShutdown();
+  EXPECT_TRUE(registry->IsStopping());
+}
+
+// Tests that ScopedSession retains a reference to SessionRegistry so it can be
+// destroyed safely even after the caller drops its reference.
+TEST_F(SessionRegistryTest, ScopedSessionOutlivesRegistryReference) {
+  auto registry = base::MakeRefCounted<SessionRegistry>();
+
+  auto child_process = SpawnChildWithEventHandles(kExitWhenSignaled);
+  ASSERT_TRUE(child_process.IsValid());
+  absl::Cleanup child_stopper = [this] { SignalChildTermination(); };
+  WaitForChildStart();
+
+  ASSERT_OK_AND_ASSIGN(
+      auto session, registry->RegisterActiveSession(child_process.Duplicate()));
+
+  registry.reset();
+  session.reset();
 }
 
 }  // namespace elevated_tracing_service

@@ -15,12 +15,13 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/ref_counted.h"
 #include "base/synchronization/lock.h"
+#include "base/synchronization/waitable_event.h"
 #include "base/thread_annotations.h"
+#include "base/threading/platform_thread.h"
 
 namespace base {
 
 class CommandLine;
-class WaitableEvent;
 
 }  // namespace base
 
@@ -99,6 +100,19 @@ class Service : public base::RefCountedThreadSafe<Service> {
   // within the server.
   static HRESULT InitializeComSecurity();
 
+  // Revokes `cookies` with the process's WRL module without clearing the
+  // module-release callback.
+  static void RevokeClassObjects(base::HeapArray<DWORD>& cookies);
+
+  // Takes `lock_` and then calls `RegisterClassObjects()`, wrapping
+  // `on_module_released` so class objects are revoked before notifying the
+  // delegate.
+  HRESULT LockAndRegisterClassObjects(base::OnceClosure on_module_released);
+
+  // Revokes class objects under `lock_` and then invokes `on_module_released`
+  // when the last object is released for a delegate that implements `Run()`.
+  void OnDelegateModuleReleased(base::OnceClosure on_module_released);
+
   // Revokes the service's class objects and stops the service. Called when the
   // last object is released.
   void OnModuleReleased();
@@ -140,6 +154,17 @@ class Service : public base::RefCountedThreadSafe<Service> {
 
   // Identifier of registered class objects used for revocation.
   base::HeapArray<DWORD> cookies_ GUARDED_BY(lock_);
+
+  // Thread ID of `ServiceMainImpl()`, used to avoid waiting on
+  // `service_stopped_event_` if `OnDelegateModuleReleased()` runs on the
+  // service main thread itself.
+  base::PlatformThreadId service_main_thread_id_ GUARDED_BY(lock_) =
+      base::kInvalidThreadId;
+
+  // Signaled in `ServiceMainImpl()` after `SetServiceStatus(SERVICE_STOPPED)`
+  // so `OnDelegateModuleReleased()` does not return from COM `Release()`
+  // before the SCM observes `SERVICE_STOPPED`.
+  base::WaitableEvent service_stopped_event_;
 };
 
 #endif  // CHROME_WINDOWS_SERVICES_SERVICE_PROGRAM_SERVICE_H_

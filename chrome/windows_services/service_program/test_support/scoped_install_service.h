@@ -34,6 +34,10 @@ class ScopedInstallService {
   // process otherwise.
   base::Process GetRunningService();
 
+  // Sends `SERVICE_CONTROL_STOP` to the installed service. Returns true if the
+  // control request was accepted by the SCM.
+  bool StopService();
+
  private:
   std::wstring service_name_;
   std::unique_ptr<installer::InstallServiceWorkItem> work_item_;

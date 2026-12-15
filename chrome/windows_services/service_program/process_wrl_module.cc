@@ -29,8 +29,11 @@ class ModuleReleaseHelper {
   // Sets the callback to be run when the last reference to the module is
   // released.
   void SetModuleReleasedCallback(base::OnceClosure callback) {
-    base::AutoLock lock(lock_);
-    callback_ = std::move(callback);
+    {
+      base::AutoLock lock(lock_);
+      std::swap(callback_, callback);
+    }
+    // Destroy the previous callback outside `lock_`.
   }
 
   // A method invoked by the WRL::Module's release notifier. Runs the held

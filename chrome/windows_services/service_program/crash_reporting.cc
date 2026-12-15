@@ -18,8 +18,6 @@
 #include "base/functional/bind.h"
 #include "base/path_service.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/synchronization/waitable_event.h"
-#include "base/task/sequenced_task_runner.h"
 #include "base/version_info/channel.h"
 #include "chrome/common/chrome_version.h"
 #include "chrome/install_static/install_util.h"
@@ -228,9 +226,13 @@ void CrashClient::UpdateUploadConsent() {
   }
 }
 
-void StartCrashHandlerImpl(std::unique_ptr<UserCrashState> user_crash_state,
-                           base::FilePath::StringViewType directory_name,
-                           std::string_view process_type) {
+}  // namespace
+
+namespace windows_services {
+
+void StartCrashHandler(std::unique_ptr<UserCrashState> user_crash_state,
+                       base::FilePath::StringViewType directory_name,
+                       std::string_view process_type) {
   // The child process requires that the directory holding the client's "crash
   // dump location" already exists, so create it now before launching the child.
   base::FilePath crashpad_dir = GetCrashpadDir(directory_name);
@@ -239,8 +241,8 @@ void StartCrashHandlerImpl(std::unique_ptr<UserCrashState> user_crash_state,
   }
 
   // Only one crash handler may be created for the lifetime of a process.
-  // Allow multiple calls to `StartCrashHandlerImpl`, but ensure that they are
-  // all on behalf of the same user.
+  // Allow multiple calls to `StartCrashHandler`, but ensure that they are all
+  // on behalf of the same user.
   static auto* const client =
       new CrashClient(std::move(crashpad_dir), std::move(user_crash_state));
   ANNOTATE_LEAKING_OBJECT_PTR(client);
@@ -272,35 +274,6 @@ void StartCrashHandlerImpl(std::unique_ptr<UserCrashState> user_crash_state,
       /*initial_client=*/true, std::string(process_type),
       /*user_data_dir=*/std::string(),
       /*exe_path=*/base::FilePath());
-}
-
-}  // namespace
-
-namespace windows_services {
-
-void StartCrashHandler(std::unique_ptr<UserCrashState> user_crash_state,
-                       base::FilePath::StringViewType directory_name,
-                       std::string_view process_type,
-                       scoped_refptr<base::SequencedTaskRunner> task_runner) {
-  if (task_runner) {
-    base::WaitableEvent event;
-    task_runner->PostTask(
-        FROM_HERE,
-        base::BindOnce(
-            [](std::unique_ptr<UserCrashState> user_crash_state,
-               base::FilePath::StringViewType directory_name,
-               std::string_view process_type, base::WaitableEvent& event) {
-              StartCrashHandlerImpl(std::move(user_crash_state), directory_name,
-                                    process_type);
-              event.Signal();
-            },
-            std::move(user_crash_state), directory_name, process_type,
-            std::ref(event)));
-    event.Wait();
-    return;
-  }
-  StartCrashHandlerImpl(std::move(user_crash_state), directory_name,
-                        process_type);
 }
 
 }  // namespace windows_services
