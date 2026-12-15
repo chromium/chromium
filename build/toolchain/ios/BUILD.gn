@@ -15,6 +15,8 @@ template("ios_single_toolchain") {
     forward_variables_from(invoker, "*", [ "toolchain_args" ])
 
     sdk_developer_dir = ios_sdk_developer_dir
+    xcode_build = xcode_build
+    xcode_version_int = xcode_version_int
     deployment_target = ios_deployment_target
     target_environment = target_environment
     bin_path = ios_bin_path

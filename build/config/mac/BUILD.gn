@@ -17,6 +17,18 @@ import("//build/toolchain/siso.gni")
 config("compiler") {
   # These flags are shared between the C compiler and linker.
   common_mac_flags = []
+  swiftflags = [
+    "-swift-version=6",
+
+    # macOS 13.0 already ships the Swift 5.7 runtime in the OS; the only
+    # static compatibility archive Swift autolinks for macOS 13 is
+    # libswiftCompatibilityPacks.a (for Swift 5.9 parameter packs on macOS
+    # < 14), which Chromium's hermetic macOS Xcode strips and the Linux
+    # Swift toolchain does not ship. Disable compatibility autolinking;
+    # macOS shims must not use parameter packs unguarded below macOS 14.
+    "-runtime-compatibility-version",
+    "none",
+  ]
 
   # CPU architecture.
   if (defined(archs_mapping[current_os])) {
@@ -25,6 +37,10 @@ config("compiler") {
       _archs_mapping_os_cpu = _archs_mapping_os[current_cpu]
       clang_arch = _archs_mapping_os_cpu.clang_arch
       common_mac_flags += [ "--target=$clang_arch-apple-macos" ]
+      swiftflags += [
+        "-target",
+        "$clang_arch-apple-macos$mac_deployment_target",
+      ]
     }
   }
 
@@ -61,10 +77,20 @@ config("runtime_library") {
   asmflags = common_flags
   cflags = common_flags
   ldflags = common_flags
+  swiftflags = [
+    "-sdk",
+    rebase_path(sysroot, root_build_dir),
+  ]
 
   # TODO(https://crbug.com/442128549): see if we can convince upstream rust to
   # add an -isysroot flag instead.
   rustenv = [ "SDKROOT=" + rebase_path(sysroot, root_build_dir) ]
+}
+
+# Lets binaries that link Swift code find the Swift runtime libraries, which
+# ship with macOS. The SDK has their link stubs.
+config("swift_runtime") {
+  lib_dirs = [ "$mac_sdk_path/usr/lib/swift" ]
 }
 
 # On Mac, this is used for everything except static libraries.

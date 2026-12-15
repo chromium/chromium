@@ -22,6 +22,9 @@ if (enable_swift_cxx_interop) {
   #   sources:
   #       Array of strings, list of C++ header files to be imported.
   template("swift_cxx_import") {
+    assert(
+        !is_mac,
+        "swift_cxx_import is not supported on macOS; bridge via Objective-C++.")
     assert(defined(invoker.sources))
     assert(
         !defined(invoker.deps),
@@ -213,6 +216,9 @@ template("swift_source_set") {
 
   if (defined(invoker.cxx_import_deps)) {
     _cxx_imports_target = "${target_name}__cxx_import_deps"
+    assert(
+        !is_mac,
+        "cxx_import_deps is not supported on macOS; bridge via Objective-C++.")
     assert(enable_swift_cxx_interop,
            "enable_swift_cxx_interop must be true to use cxx_import_deps")
 
@@ -269,12 +275,16 @@ template("swift_source_set") {
       deps += [ ":${_cxx_imports_target}" ]
     }
 
-    # C++ and obj-C++ targets with a direct dependency on a swift_source_set
-    # need to be able to indirectly include headers from the SDK.
-    if (!defined(public_configs)) {
-      public_configs = []
+    if (is_mac) {
+      configs += [ "//build/config/mac:swift_runtime" ]
+    } else if (is_ios) {
+      # C++ and obj-C++ targets with a direct dependency on a swift_source_set
+      # need to be able to indirectly include headers from the SDK.
+      if (!defined(public_configs)) {
+        public_configs = []
+      }
+      public_configs += [ "//build/config/ios:swift_cxx_interop_includes" ]
     }
-    public_configs += [ "//build/config/ios:swift_cxx_interop_includes" ]
   }
 }
 

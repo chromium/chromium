@@ -18,15 +18,6 @@ import("//build/toolchain/rbe.gni")
 import("//build/toolchain/toolchain.gni")
 import("//build_overrides/build.gni")
 
-# TODO(crbug.com/40869822): This import is required to detect whether the
-# build is for the catalyst environment in order to disable the hermetic
-# swift compiler (as it does not include support for catalyst). Remove it
-# once the support is available.
-if (is_ios) {
-  import("//build/config/apple/mobile_config.gni")
-  import("//build/config/ios/ios_sdk.gni")
-}
-
 assert((target_os == "ios" && host_os == "mac") || host_os != "win")
 
 declare_args() {
@@ -46,26 +37,37 @@ declare_args() {
   swift_toolchain_path = -1
 }
 
-# TODO(crbug.com/40869822): Remove this and replace with `build_with_chromium`
-# once the support for catalyst is available in the hermetic swift compiler.
+_user_swift_toolchain_path = swift_toolchain_path
+
+# Version of the hermetic compiler. Needs to be updated when a new version
+# of the compiler is rolled to ensure that all outputs are regenerated. It
+# must be kept in sync with `swift_toolchain_version` in //DEPS.
+# TODO(crbug.com/568440770): Read this from the toolchain's top-level VERSION
+# file once the next 3pp roll lands (crrev.com/c/8828740).
+_hermetic_swiftc_version = "swift-6.4.0-release"
+if (host_os == "mac") {
+  if (host_cpu == "x64") {
+    _hermetic_swift_toolchain_path = "//third_party/swift-toolchain/mac-amd64"
+  } else {
+    _hermetic_swift_toolchain_path = "//third_party/swift-toolchain/mac-arm64"
+  }
+} else if (host_os == "linux" && host_cpu == "x64") {
+  _hermetic_swift_toolchain_path = "//third_party/swift-toolchain/linux-amd64"
+} else {
+  _hermetic_swift_toolchain_path = ""
+}
+
+# TODO(crbug.com/40915887): Enable the hermetic swift toolchain on iOS once it
+# works with Xcode 26+ (and see crbug.com/40869822 for catalyst support).
 _can_use_hermetic_swift =
-    build_with_chromium && is_ios && target_environment != "catalyst"
+    build_with_chromium && _hermetic_swift_toolchain_path != "" && is_mac
 
 if (swift_toolchain_path == -1) {
-  # TODO(crbug.com/40915887) The custom swift toolchain not does currently work
-  # with Xcode 15 beta 1.
-  if (_can_use_hermetic_swift && !(is_ios && xcode_version_int >= 1500)) {
-    # Version of the hermetic compiler. Needs to be updated when a new version
-    # of the compiler is rolled to ensure that all outputs are regenerated. It
-    # must be kept in sync with `swift_toolchain_version` in //DEPS.
-    swiftc_version = "swift-6.4.0-release"
+  if (_can_use_hermetic_swift) {
+    swiftc_version = _hermetic_swiftc_version
 
     # Use the hermetic swift toolchain.
-    if (host_cpu == "x64") {
-      swift_toolchain_path = "//third_party/swift-toolchain/mac-amd64"
-    } else {
-      swift_toolchain_path = "//third_party/swift-toolchain/mac-arm64"
-    }
+    swift_toolchain_path = _hermetic_swift_toolchain_path
   } else {
     swift_toolchain_path = ""
   }
@@ -135,8 +137,12 @@ template("single_apple_toolchain") {
       host_toolchain = host_toolchain
     }
 
-    # bin_path is only used in some builds.
-    not_needed(invoker, [ "bin_path" ])
+    # bin_path and xcode_version_int are only used in some builds.
+    not_needed(invoker,
+               [
+                 "bin_path",
+                 "xcode_version_int",
+               ])
 
     # When the invoker has explicitly overridden cc_wrapper in the
     # toolchain args, use those values, otherwise default to the global one.
@@ -786,171 +792,186 @@ template("single_apple_toolchain") {
       pool = "//build/toolchain/apple:bundle_pool($default_toolchain)"
     }
 
-    # Swift is only used on iOS, not macOS. We want to minimize the number
-    # of Xcode-based tools used by the macOS toolchain, so we intentionally
-    # disallow future uses of Swift on macOS. https://crbug.com/965663.
-    if (toolchain_args.current_os == "ios") {
-      tool("swift") {
-        _tool = rebase_path("//build/toolchain/apple/swiftc.py", root_build_dir)
+    # Swift is used on iOS, and on macOS for thin Objective-C++-bridged shims
+    # around Swift-only system APIs (https://crbug.com/40628476).
+    tool("swift") {
+      _tool = rebase_path("//build/toolchain/apple/swiftc.py", root_build_dir)
 
-        depfile = "{{target_out_dir}}/{{module_name}}.d"
-        depsformat = "gcc"
-
-        _header_path = "{{target_gen_dir}}/{{target_output_name}}.h"
-        _output_dir = "{{target_out_dir}}/{{label_name}}"
-
-        outputs = [
-          _header_path,
-          "$_output_dir/{{module_name}}-OutputFileMap.json",
-          "$_output_dir/{{module_name}}.SwiftFileList",
-          "$_output_dir/{{module_name}}.abi.json",
-          "$_output_dir/{{module_name}}.d",
-          "$_output_dir/{{module_name}}.dia",
-          "$_output_dir/{{module_name}}.swiftdoc",
-          "$_output_dir/{{module_name}}.swiftmodule",
-          "$_output_dir/{{module_name}}.swiftsourceinfo",
-        ]
-
-        partial_outputs = [ "$_output_dir/{{source_name_part}}.o" ]
-
-        # The list of outputs and partial_outputs change whether the whole
-        # module optimization is enabled or not.
-        if (swift_whole_module_optimization) {
-          outputs += [ "$_output_dir/{{module_name}}.swiftconstvalues" ]
-
-          # This seems broken in Xcode 26 beta 1. The OutputFileMap.json
-          # confirms the file should be there, but when
-          # whole-module-optimization is enabled it's not there.
-          if (xcode_version_int < 2600) {
-            outputs += [ "$_output_dir/{{module_name}}.swiftdeps" ]
-          }
-        } else {
-          outputs += [ "$_output_dir/{{module_name}}.priors" ]
-          partial_outputs += [
-            "$_output_dir/{{source_name_part}}.d",
-            "$_output_dir/{{source_name_part}}.dia",
-            "$_output_dir/{{source_name_part}}.swiftdeps",
-            "$_output_dir/{{source_name_part}}.swiftconstvalues",
-          ]
-        }
-
-        # If configured to keep the intermediate build files, pass the flag
-        # to the script and inform gn of the stamp file only (as the other
-        # files have names that cannot be predicted without invoking swiftc).
-        if (swift_keep_intermediate_files) {
-          _derived_data_dir = "$_output_dir/DerivedData"
-          outputs += [ "$_derived_data_dir/{{module_name}}.stamp" ]
-        }
-
-        # Additional flags passed to the wrapper script but that are only
-        # set conditionally.
-        _extra_flags = ""
-
-        # Environment variables passed to the wrapper script. Considered
-        # part of the command-line by ninja (and thus cause the build to
-        # be considered dirty if they change) without having to be parsed
-        # by the script.
-        _env_vars = "TOOL_VERSION=${tool_versions.swiftc} " +
-                    "JSON_VERSION=${tool_versions.swift_const_gather_protocols}"
-
-        # Include the version of the compiler on the command-line. This causes
-        # `ninja` to consider all the compilation output to be dirty when the
-        # version changes.
+      # Select the Swift toolchain based on this toolchain's OS (rather than the
+      # default toolchain's `is_ios`/`is_mac`), so macOS host toolchains used
+      # during iOS or Android builds still use the hermetic Swift toolchain.
+      if (_user_swift_toolchain_path != -1) {
+        _swift_toolchain_path = _user_swift_toolchain_path
+      } else if (toolchain_args.current_os == "mac" && build_with_chromium &&
+                 _hermetic_swift_toolchain_path != "") {
+        _swift_toolchain_path = _hermetic_swift_toolchain_path
+        _swiftc_version = _hermetic_swiftc_version
+      } else {
+        _swift_toolchain_path = swift_toolchain_path
         if (defined(swiftc_version)) {
-          _env_vars += " SWIFTC_VERSION=$swiftc_version"
+          _swiftc_version = swiftc_version
         }
-
-        # Include the version of Xcode on the command-line (if specified via
-        # toolchain_args). This causes `ninja` to consider all the compilation
-        # outputs to be dirty when the version change.
-        #
-        # This is required because sometimes module dependency changes between
-        # different version of Xcode (e.g. when moving from Xcode 14 beta 6 to
-        # Xcode 14 RC). If the swiftmodule are not rebuilt when the version
-        # changes, they may encode dependency on now non-existing frameworks
-        # causing linker failures ultimately.
-        if (defined(toolchain_args.xcode_build)) {
-          _env_vars += " XCODE_VERSION=${toolchain_args.xcode_build}"
-        }
-
-        if (invoker.sdk_developer_dir != "") {
-          _env_vars += " DEVELOPER_DIR=${invoker.sdk_developer_dir}"
-        }
-
-        if (swift_toolchain_path != "") {
-          _extra_flags += " --swift-toolchain-path " +
-                          rebase_path(swift_toolchain_path, root_build_dir)
-        }
-
-        if (swift_whole_module_optimization) {
-          _extra_flags += " --whole-module-optimization"
-        }
-
-        if (swift_keep_intermediate_files) {
-          _extra_flags += " --swift-keep-intermediate-files" +
-                          " --derived-data-dir $_derived_data_dir"
-        }
-
-        # The Swift compiler assumes that the generated header will be used by
-        # Objective-C code compiled with module support enabled (-fmodules).
-        #
-        # As Chromium code is compiled without support for modules (i.e. the
-        # code is compiled without `-fmodules`), the dependent modules are not
-        # imported from the generated header, which causes compilation failure
-        # if the client code does not first import the required modules (see
-        # https://crbug.com/1316061 for details).
-        #
-        # Secondly, the Swift compiler uses absolute path when importing other
-        # modules' generated headers or Objective-C bridging headers. This
-        # causes issues with the distributed compiler (i.e. reclient or siso)
-        # as they want all paths to be relative to the source directory.
-        #
-        # Instruct swiftc.py to rewrite the generated header use relative
-        # import and to use the old #import syntax for system frameworks.
-        _extra_flags += " --fix-generated-header"
-
-        _src_dir = rebase_path("//", root_build_dir)
-        _gen_dir = rebase_path(root_gen_dir, root_build_dir)
-        _const_gather_protocols_file = rebase_path(
-                "//build/toolchain/apple/swift_const_gather_protocols.json",
-                root_build_dir)
-
-        _swiftc_args =
-            "--module-name {{module_name}} " +
-            "--header-path $_header_path --target-out-dir $_output_dir " +
-            "--const-gather-protocols-file $_const_gather_protocols_file " +
-            "--depfile-path $depfile --src-dir $_src_dir --gen-dir $_gen_dir " +
-            "--bridge-header {{bridge_header}} {{include_dirs}} " +
-            "{{module_dirs}} {{framework_dirs}} {{swiftflags}} " +
-            "{{inputs}}$_extra_flags"
-
-        if (apple_tool_wrapper_script == "") {
-          command = "$_env_vars $python_path $_tool $_swiftc_args"
-        } else {
-          _wrapper = rebase_path(apple_tool_wrapper_script, root_build_dir)
-          _wrapper_args = ""
-          if (apple_tool_wrapper != "") {
-            # Implicit inputs of every Swift step, such as a macro server
-            # that another target builds. Paths are relative to
-            # `root_build_dir`, which all toolchains share, so every
-            # toolchain's Swift steps wait for the same file.
-            inputs = []
-            foreach(_input, apple_tool_wrapper_swift_inputs) {
-              _path = "$root_build_dir/$_input"
-              inputs += [ _path ]
-              _wrapper_args += " --input " + rebase_path(_path, root_build_dir)
-            }
-          }
-          command = "$_env_vars ${apple_tool_wrapper_env}$python_path " +
-                    "$_wrapper --tool=swift$_wrapper_args -- $_tool " +
-                    "$_swiftc_args"
-          if (apple_tool_wrapper != "") {
-            pool = apple_tool_wrapper_pool
-          }
-        }
-
-        description = "SWIFT $_output_dir/{{module_name}}.swiftmodule"
       }
+
+      depfile = "{{target_out_dir}}/{{module_name}}.d"
+      depsformat = "gcc"
+
+      _header_path = "{{target_gen_dir}}/{{target_output_name}}.h"
+      _output_dir = "{{target_out_dir}}/{{label_name}}"
+
+      outputs = [
+        _header_path,
+        "$_output_dir/{{module_name}}-OutputFileMap.json",
+        "$_output_dir/{{module_name}}.SwiftFileList",
+        "$_output_dir/{{module_name}}.abi.json",
+        "$_output_dir/{{module_name}}.d",
+        "$_output_dir/{{module_name}}.dia",
+        "$_output_dir/{{module_name}}.swiftdoc",
+        "$_output_dir/{{module_name}}.swiftmodule",
+        "$_output_dir/{{module_name}}.swiftsourceinfo",
+      ]
+
+      partial_outputs = [ "$_output_dir/{{source_name_part}}.o" ]
+
+      # The list of outputs and partial_outputs change whether the whole
+      # module optimization is enabled or not.
+      if (swift_whole_module_optimization) {
+        outputs += [ "$_output_dir/{{module_name}}.swiftconstvalues" ]
+
+        # Xcode 26+ (and Swift 6.2+ / hermetic Swift 6.4) no longer emits
+        # `{{module_name}}.swiftdeps` when whole-module optimization is enabled.
+        if (_swift_toolchain_path == "" && defined(invoker.xcode_version_int) &&
+            invoker.xcode_version_int < 2600) {
+          outputs += [ "$_output_dir/{{module_name}}.swiftdeps" ]
+        }
+      } else {
+        outputs += [ "$_output_dir/{{module_name}}.priors" ]
+        partial_outputs += [
+          "$_output_dir/{{source_name_part}}.d",
+          "$_output_dir/{{source_name_part}}.dia",
+          "$_output_dir/{{source_name_part}}.swiftdeps",
+          "$_output_dir/{{source_name_part}}.swiftconstvalues",
+        ]
+      }
+
+      # If configured to keep the intermediate build files, pass the flag
+      # to the script and inform gn of the stamp file only (as the other
+      # files have names that cannot be predicted without invoking swiftc).
+      if (swift_keep_intermediate_files) {
+        _derived_data_dir = "$_output_dir/DerivedData"
+        outputs += [ "$_derived_data_dir/{{module_name}}.stamp" ]
+      }
+
+      # Additional flags passed to the wrapper script but that are only
+      # set conditionally.
+      _extra_flags = ""
+
+      # Environment variables passed to the wrapper script. Considered
+      # part of the command-line by ninja (and thus cause the build to
+      # be considered dirty if they change) without having to be parsed
+      # by the script.
+      _env_vars = "TOOL_VERSION=${tool_versions.swiftc} " +
+                  "JSON_VERSION=${tool_versions.swift_const_gather_protocols}"
+
+      # Include the version of the compiler on the command-line. This causes
+      # `ninja` to consider all the compilation output to be dirty when the
+      # version changes.
+      if (defined(_swiftc_version)) {
+        _env_vars += " SWIFTC_VERSION=$_swiftc_version"
+      }
+
+      # Include the version of Xcode on the command-line. This causes `ninja` to
+      # consider all the compilation outputs to be dirty when the version
+      # changes.
+      #
+      # This is required because sometimes module dependency changes between
+      # different version of Xcode (e.g. when moving from Xcode 14 beta 6 to
+      # Xcode 14 RC). If the swiftmodule are not rebuilt when the version
+      # changes, they may encode dependency on now non-existing frameworks
+      # causing linker failures ultimately.
+      if (defined(invoker.xcode_build) && invoker.xcode_build != "") {
+        _env_vars += " XCODE_VERSION=${invoker.xcode_build}"
+      } else if (defined(toolchain_args.xcode_build)) {
+        _env_vars += " XCODE_VERSION=${toolchain_args.xcode_build}"
+      }
+
+      if (defined(invoker.sdk_developer_dir) &&
+          invoker.sdk_developer_dir != "") {
+        _env_vars += " DEVELOPER_DIR=${invoker.sdk_developer_dir}"
+      }
+
+      if (_swift_toolchain_path != "") {
+        _extra_flags += " --swift-toolchain-path " +
+                        rebase_path(_swift_toolchain_path, root_build_dir)
+      }
+
+      if (swift_whole_module_optimization) {
+        _extra_flags += " --whole-module-optimization"
+      }
+
+      if (swift_keep_intermediate_files) {
+        _extra_flags += " --swift-keep-intermediate-files" +
+                        " --derived-data-dir $_derived_data_dir"
+      }
+
+      # The Swift compiler assumes that the generated header will be used by
+      # Objective-C code compiled with module support enabled (-fmodules).
+      #
+      # As Chromium code is compiled without support for modules (i.e. the
+      # code is compiled without `-fmodules`), the dependent modules are not
+      # imported from the generated header, which causes compilation failure
+      # if the client code does not first import the required modules (see
+      # https://crbug.com/1316061 for details).
+      #
+      # Secondly, the Swift compiler uses absolute path when importing other
+      # modules' generated headers or Objective-C bridging headers. This
+      # causes issues with the distributed compiler (i.e. reclient or siso)
+      # as they want all paths to be relative to the source directory.
+      #
+      # Instruct swiftc.py to rewrite the generated header use relative
+      # import and to use the old #import syntax for system frameworks.
+      _extra_flags += " --fix-generated-header"
+
+      _src_dir = rebase_path("//", root_build_dir)
+      _gen_dir = rebase_path(root_gen_dir, root_build_dir)
+      _const_gather_protocols_file = rebase_path(
+              "//build/toolchain/apple/swift_const_gather_protocols.json",
+              root_build_dir)
+
+      _swiftc_args =
+          "--module-name {{module_name}} " +
+          "--header-path $_header_path --target-out-dir $_output_dir " +
+          "--const-gather-protocols-file $_const_gather_protocols_file " +
+          "--depfile-path $depfile --src-dir $_src_dir --gen-dir $_gen_dir " +
+          "--bridge-header {{bridge_header}} {{include_dirs}} " +
+          "{{module_dirs}} {{framework_dirs}} {{swiftflags}} " +
+          "{{inputs}}$_extra_flags"
+
+      if (apple_tool_wrapper_script == "") {
+        command = "$_env_vars $python_path $_tool $_swiftc_args"
+      } else {
+        _wrapper = rebase_path(apple_tool_wrapper_script, root_build_dir)
+        _wrapper_args = ""
+        if (apple_tool_wrapper != "") {
+          # Implicit inputs of every Swift step, such as a macro server
+          # that another target builds. Paths are relative to
+          # `root_build_dir`, which all toolchains share, so every
+          # toolchain's Swift steps wait for the same file.
+          inputs = []
+          foreach(_input, apple_tool_wrapper_swift_inputs) {
+            _path = "$root_build_dir/$_input"
+            inputs += [ _path ]
+            _wrapper_args += " --input " + rebase_path(_path, root_build_dir)
+          }
+        }
+        command = "$_env_vars ${apple_tool_wrapper_env}$python_path " +
+                  "$_wrapper --tool=swift$_wrapper_args -- $_tool $_swiftc_args"
+        if (apple_tool_wrapper != "") {
+          pool = apple_tool_wrapper_pool
+        }
+      }
+
+      description = "SWIFT $_output_dir/{{module_name}}.swiftmodule"
     }
 
     # xcassets are only used on iOS, not macOS. We want to minimize the number

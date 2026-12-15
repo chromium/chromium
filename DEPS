@@ -584,8 +584,8 @@ vars = {
 
   # CIPD version of the src/third_party/swift-toolchain/* packages. Override
   # it in .gclient custom_vars to try a different Swift release without
-  # editing DEPS. Keep `swiftc_version` in build/toolchain/apple/toolchain.gni
-  # in sync when changing it here.
+  # editing DEPS. Keep `_hermetic_swiftc_version` in
+  # build/toolchain/apple/toolchain.gni in sync when changing it here.
   'swift_toolchain_version': 'version:2@6.4.0-release',
 
   # ninja CIPD package.
@@ -3150,7 +3150,7 @@ deps = {
               'version': Var('swift_toolchain_version'),
           },
       ],
-      'condition': 'checkout_ios and host_os == "linux" and non_git_source',
+      'condition': '(checkout_ios or checkout_mac) and host_os == "linux" and non_git_source',
       'dep_type': 'cipd',
   },
 

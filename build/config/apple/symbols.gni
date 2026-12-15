@@ -28,6 +28,9 @@ declare_args() {
   enable_swift_cxx_interop = false
 }
 
+assert(!(is_mac && enable_swift_cxx_interop),
+       "Swift/C++ interop is not supported on macOS; bridge via Objective-C++.")
+
 # Save unstripped copies of targets with a ".unstripped" suffix. This is
 # useful to preserve the original output when enable_stripping=true but
 # we're not actually generating real dSYMs.

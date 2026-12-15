@@ -16,6 +16,10 @@ template("mac_toolchain") {
   apple_toolchain(target_name) {
     forward_variables_from(invoker, "*", [ "toolchain_args" ])
 
+    # The macOS build uses the SDK path directly, not a developer directory.
+    sdk_developer_dir = ""
+    xcode_build = xcode_build
+    xcode_version_int = xcode_version_int
     bin_path = mac_bin_path
 
     toolchain_args = {
@@ -46,6 +50,10 @@ template("mac_toolchain") {
         # iOS supports being build with or without blink, but macOS requires
         # it to be enabled, even if iOS build force disable it in args.gn.
         use_blink = true
+
+        # `enable_swift_cxx_interop` is not supported on macOS, and thus needs
+        # to be disabled for the host toolchain even if enabled for iOS.
+        enable_swift_cxx_interop = false
       }
     }
   }
