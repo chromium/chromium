@@ -8,7 +8,6 @@
 #include "remoting/base/directory_service_client.h"
 #include "remoting/base/environment_details.h"
 #include "remoting/base/logging.h"
-#include "remoting/base/oauth_token_getter_impl.h"
 #include "remoting/base/protobuf_http_client.h"
 #include "remoting/proto/remoting/v1/directory_messages.pb.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"

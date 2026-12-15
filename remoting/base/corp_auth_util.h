@@ -9,7 +9,7 @@
 #include <string>
 
 #include "base/memory/scoped_refptr.h"
-#include "remoting/base/oauth_token_getter_impl.h"
+#include "remoting/base/oauth_token_manager.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
 namespace remoting {

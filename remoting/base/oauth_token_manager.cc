@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "remoting/base/oauth_token_getter_impl.h"
+#include "remoting/base/oauth_token_manager.h"
 
 #include <memory>
 #include <utility>

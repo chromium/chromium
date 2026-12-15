@@ -14,7 +14,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "google_apis/google_api_keys.h"
 #include "remoting/base/fake_oauth_token_getter.h"
-#include "remoting/base/oauth_token_getter_impl.h"
+#include "remoting/base/oauth_token_manager.h"
 #include "remoting/base/url_request_context_getter.h"
 #include "remoting/test/cli_util.h"
 #include "remoting/test/test_token_storage.h"

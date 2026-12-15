@@ -21,7 +21,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "remoting/base/oauth_token_getter.h"
-#include "remoting/base/oauth_token_getter_impl.h"
+#include "remoting/base/oauth_token_manager.h"
 #include "remoting/base/url_request_context_getter.h"
 #include "remoting/host/host_config.h"
 #include "remoting/proto/session_authz_service.h"

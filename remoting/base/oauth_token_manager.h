@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef REMOTING_BASE_OAUTH_TOKEN_GETTER_IMPL_H_
-#define REMOTING_BASE_OAUTH_TOKEN_GETTER_IMPL_H_
+#ifndef REMOTING_BASE_OAUTH_TOKEN_MANAGER_H_
+#define REMOTING_BASE_OAUTH_TOKEN_MANAGER_H_
 
 #include <memory>
 #include <string>
@@ -77,4 +77,4 @@ class OAuthTokenGetterImpl : public OAuthTokenGetter,
 
 }  // namespace remoting
 
-#endif  // REMOTING_BASE_OAUTH_TOKEN_GETTER_IMPL_H_
+#endif  // REMOTING_BASE_OAUTH_TOKEN_MANAGER_H_

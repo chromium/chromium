@@ -11,8 +11,8 @@
 #include "base/task/sequenced_task_runner.h"
 #include "remoting/base/corp_auth_util.h"
 #include "remoting/base/corp_session_authz_service_client.h"
-#include "remoting/base/oauth_token_getter_impl.h"
 #include "remoting/base/oauth_token_getter_proxy.h"
+#include "remoting/base/oauth_token_manager.h"
 
 namespace remoting {
 

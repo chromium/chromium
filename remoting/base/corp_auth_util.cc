@@ -5,7 +5,7 @@
 #include "remoting/base/corp_auth_util.h"
 
 #include "base/check.h"
-#include "remoting/base/oauth_token_getter_impl.h"
+#include "remoting/base/oauth_token_manager.h"
 
 namespace remoting {
 namespace {
