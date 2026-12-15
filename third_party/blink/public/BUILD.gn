@@ -22,6 +22,12 @@ if (is_android) {
 blink_public_output_dir = "$root_gen_dir/third_party/blink/public"
 
 group("blink") {
+  # The embedder supplies the in-process WebNN provider. Android also links
+  # the service through WebView's synchronous compositor (crbug.com/805739).
+  if (!is_android) {
+    assert_no_deps = [ "//services/webnn:webnn_service" ]
+  }
+
   public_deps = [ ":blink_headers" ]
   deps = [
     "//third_party/blink/renderer/controller",
@@ -438,6 +444,7 @@ source_set("blink_headers") {
     "//net",
     "//services/network/public/mojom:mojom_shared",
     "//services/service_manager/public/cpp",
+    "//services/webnn/public/cpp:webgpu_context_properties",
     "//skia",
     "//third_party/blink/public/common",
     "//third_party/blink/public/common:headers",

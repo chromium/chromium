@@ -50,7 +50,7 @@
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
-#include "services/webnn/public/cpp/in_process_context_provider.h"  // nogncheck
+#include "services/webnn/in_process_context_provider.h"
 #include "services/webnn/public/cpp/webgpu_context_properties.h"
 #include "third_party/dawn/include/dawn/dawn_proc_table.h"
 #include "third_party/litert/buildflags.h"  // nogncheck
@@ -4487,23 +4487,20 @@ TEST(WebNNLiteRtInRendererTest, GpuFallsBackToCpuWhenWebGpuUnavailable) {
 
   base::test::TaskEnvironment task_environment;
   bool helper_invoked = false;
-  mojo::ScopedMessagePipeHandle in_process_pipe =
-      webnn::CreateInProcessContextProvider(
-          /*weights_file_creator_pipe=*/mojo::ScopedMessagePipeHandle(),
-          task_environment.GetMainThreadTaskRunner(),
-          base::BindRepeating(
-              [](bool* helper_invoked,
-                 scoped_refptr<base::SingleThreadTaskRunner> worker_task_runner,
-                 WebGpuContextHelperOnceCallback callback) {
-                *helper_invoked = true;
-                worker_task_runner->PostTask(
-                    FROM_HERE, base::BindOnce(std::move(callback),
-                                              WebGpuContextProperties()));
-              },
-              &helper_invoked));
-  mojo::Remote<mojom::WebNNContextProvider> provider_remote(
-      mojo::PendingRemote<mojom::WebNNContextProvider>(
-          std::move(in_process_pipe), 0u));
+  mojo::Remote<mojom::WebNNContextProvider> provider_remote;
+  BindInProcessContextProvider(
+      provider_remote.BindNewPipeAndPassReceiver(), mojo::NullRemote(),
+      task_environment.GetMainThreadTaskRunner(),
+      base::BindRepeating(
+          [](bool* helper_invoked,
+             scoped_refptr<base::SingleThreadTaskRunner> worker_task_runner,
+             WebGpuContextHelperOnceCallback callback) {
+            *helper_invoked = true;
+            worker_task_runner->PostTask(
+                FROM_HERE,
+                base::BindOnce(std::move(callback), WebGpuContextProperties()));
+          },
+          &helper_invoked));
 
   base::test::TestFuture<mojom::CreateContextResultPtr> create_context_future;
   provider_remote->CreateWebNNContext(

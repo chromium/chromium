@@ -105,9 +105,16 @@ source_set("webnn_service_base") {
 component("webnn_service") {
   defines = [ "IS_WEBNN_SERVICE_IMPL" ]
 
-  sources = []
+  sources = [
+    "in_process_context_provider.cc",
+    "in_process_context_provider.h",
+  ]
 
-  public_deps = [ ":webnn_service_base" ]
+  public_deps = [
+    ":webnn_service_base",
+    "//services/webnn/public/cpp:webgpu_context_properties",
+    "//services/webnn/public/mojom",
+  ]
 
   deps = [
     ":buildflags",
@@ -118,7 +125,6 @@ component("webnn_service") {
     "//gpu/config",
     "//mojo/public/cpp/bindings",
     "//services/viz/privileged/mojom/gl",
-    "//services/webnn/public/mojom",
     "//third_party/tflite:buildflags",
   ]
 
@@ -273,10 +279,6 @@ source_set("webnn_test_support") {
     "//services/webnn/public/cpp",
   ]
 
-  if (webnn_use_tflite || webnn_use_litert) {
-    deps += [ "//services/webnn/public/cpp:in_process_context_provider" ]
-  }
-
   if (webnn_use_litert) {
     sources += [
       "webnn_dawn_wire_test_helper.cc",
@@ -359,7 +361,6 @@ source_set("tests") {
 
   if (webnn_use_litert) {
     deps += [
-      "//services/webnn/public/cpp:in_process_context_provider",
       "//third_party/dawn/include/dawn:headers",
       "//third_party/litert:buildflags",
     ]

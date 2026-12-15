@@ -45,7 +45,6 @@ component("cpp") {
     "range.h",
     "supported_data_types.h",
     "supported_tensors.h",
-    "webgpu_context_properties.h",
     "webnn_errors.cc",
     "webnn_errors.h",
     "webnn_trace.cc",
@@ -55,6 +54,7 @@ component("cpp") {
 
   public_deps = [
     ":buildflags",
+    ":webgpu_context_properties",
     "//base",
     "//third_party/blink/public/common/tokens:tokens_headers",
   ]
@@ -77,25 +77,9 @@ component("cpp") {
   defines = [ "IS_WEBNN_PUBLIC_CPP_IMPL" ]
 }
 
-# Provides a factory function for creating an in-process TFLite/LiteRT
-# WebNNContextProvider.
-source_set("in_process_context_provider") {
-  sources = [
-    "in_process_context_provider.cc",
-    "in_process_context_provider.h",
-  ]
-
-  public_deps = [
-    ":cpp",
-    "//base",
-    "//mojo/public/cpp/system",
-  ]
-
-  deps = [
-    "//mojo/public/cpp/bindings",
-    "//services/webnn:webnn_service",
-    "//services/webnn/public/mojom",
-  ]
+source_set("webgpu_context_properties") {
+  sources = [ "webgpu_context_properties.h" ]
+  public_deps = [ "//base" ]
 }
 
 if (is_win) {

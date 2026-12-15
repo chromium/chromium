@@ -9,10 +9,10 @@
 
 #include "gpu/command_buffer/client/webgpu_interface.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-blink.h"
-#include "services/webnn/public/cpp/in_process_context_provider.h"
 #include "services/webnn/public/cpp/webnn_trace.h"
 #include "services/webnn/public/mojom/webnn_context_provider.mojom-blink-forward.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
+#include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/public/platform/web_graphics_context_3d_provider.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_ml_context_options.h"
@@ -452,27 +452,17 @@ void ML::EnsureInProcessServiceConnection() {
       GetExecutionContext()->GetTaskRunner(TaskType::kMachineLearning);
 
   // Get a WebNNWeightsFileCreator remote from the browser process to create
-  // weight files for the in-renderer context provider. The remote is passed
-  // to the provider as a raw message pipe handle.
+  // weight files for the in-renderer context provider.
   mojo::PendingRemote<webnn::mojom::blink::WebNNWeightsFileCreator>
       weights_file_creator;
   GetExecutionContext()->GetBrowserInterfaceBroker().GetInterface(
       weights_file_creator.InitWithNewPipeAndPassReceiver());
 
-  // Create the in-renderer context provider via the thin factory.
-  // The factory returns a raw pipe handle for a WebNNContextProvider remote.
-  // We wrap it into a blink-variant PendingRemote — this works because blink
-  // and non-blink Mojo variants use the same wire format.
-  mojo::ScopedMessagePipeHandle context_provider_pipe =
-      webnn::CreateInProcessContextProvider(
-          weights_file_creator.PassPipe(), task_runner,
-          blink::BindRepeating(&ML::GetWebGpuContextHelper,
-                               WrapWeakPersistent(this)));
-  in_process_context_provider_.Bind(
-      mojo::PendingRemote<webnn::mojom::blink::WebNNContextProvider>(
-          std::move(context_provider_pipe), 0u),
-      task_runner);
-  CHECK(in_process_context_provider_.is_bound());
+  Platform::Current()->BindInProcessWebNNContextProvider(
+      in_process_context_provider_.BindNewPipeAndPassReceiver(task_runner),
+      std::move(weights_file_creator), task_runner,
+      blink::BindRepeating(&ML::GetWebGpuContextHelper,
+                           WrapWeakPersistent(this)));
   in_process_context_provider_.set_disconnect_handler(BindOnce(
       &ML::OnInProcessServiceConnectionError, WrapWeakPersistent(this)));
 }

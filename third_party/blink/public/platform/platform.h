@@ -48,6 +48,7 @@
 #include "media/base/audio_capturer_source.h"
 #include "media/base/audio_latency.h"
 #include "media/base/audio_renderer_sink.h"
+#include "services/webnn/public/cpp/webgpu_context_properties.h"
 #include "third_party/blink/public/common/security/protocol_handler_security_level.h"
 #include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
 #include "third_party/blink/public/mojom/cpu_performance.mojom-shared.h"
@@ -116,6 +117,11 @@ class Context;
 namespace viz {
 class RasterContextProvider;
 }
+
+namespace webnn::mojom {
+class WebNNContextProviderInterfaceBase;
+class WebNNWeightsFileCreatorInterfaceBase;
+}  // namespace webnn::mojom
 
 namespace cppgc {
 class StackStartMarker;
@@ -554,6 +560,19 @@ class BLINK_PLATFORM_EXPORT Platform {
       WebGPUReplyThread reply_thread,
       base::OnceCallback<
           void(std::unique_ptr<blink::WebGraphicsContext3DProvider>)> callback);
+
+  // Binds the renderer-side provider when the GPU service requests a fallback.
+  // Bind `receiver` on the calling execution context's sequence and invoke
+  // `webgpu_context_helper` on that sequence. `task_runner` must run tasks on
+  // the same sequence. The provider uses it for the weights file remote and
+  // to reply after a worker creates a context.
+  virtual void BindInProcessWebNNContextProvider(
+      CrossVariantMojoReceiver<webnn::mojom::WebNNContextProviderInterfaceBase>
+          receiver,
+      CrossVariantMojoRemote<webnn::mojom::WebNNWeightsFileCreatorInterfaceBase>
+          weights_file_creator,
+      scoped_refptr<base::SingleThreadTaskRunner> task_runner,
+      webnn::WebGPUContextHelperCallback webgpu_context_helper);
 
   // When true, animations will run on a compositor thread independently from
   // the blink main thread.

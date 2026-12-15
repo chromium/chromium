@@ -102,6 +102,14 @@ class CONTENT_EXPORT RendererBlinkPlatformImpl : public BlinkPlatformImpl {
   std::unique_ptr<blink::URLLoaderThrottleProvider>
   CreateURLLoaderThrottleProviderForWorker(
       blink::URLLoaderThrottleProviderType provider_type) override;
+  void BindInProcessWebNNContextProvider(
+      blink::CrossVariantMojoReceiver<
+          webnn::mojom::WebNNContextProviderInterfaceBase> receiver,
+      blink::CrossVariantMojoRemote<
+          webnn::mojom::WebNNWeightsFileCreatorInterfaceBase>
+          weights_file_creator,
+      scoped_refptr<base::SingleThreadTaskRunner> task_runner,
+      webnn::WebGPUContextHelperCallback webgpu_context_helper) override;
   void CreateWebGPUGraphicsContext3DProviderAsync(
       const blink::WebURL& document_url,
       WebGPUReplyThread reply_thread,

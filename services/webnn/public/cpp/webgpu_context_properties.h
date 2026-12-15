@@ -7,9 +7,14 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 
 struct WGPUDeviceImpl;
 struct DawnProcTable;
+
+namespace base {
+class SingleThreadTaskRunner;
+}
 
 namespace webnn {
 
@@ -33,6 +38,10 @@ struct WebGpuContextProperties {
 
 using WebGpuContextHelperOnceCallback =
     base::OnceCallback<void(WebGpuContextProperties)>;
+
+using WebGPUContextHelperCallback =
+    base::RepeatingCallback<void(scoped_refptr<base::SingleThreadTaskRunner>,
+                                 WebGpuContextHelperOnceCallback)>;
 
 }  // namespace webnn
 

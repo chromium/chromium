@@ -12,7 +12,6 @@
 #include "base/task/single_thread_task_runner.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/shared_remote.h"
-#include "services/webnn/public/cpp/in_process_context_provider.h"  // nogncheck
 #include "services/webnn/public/cpp/webgpu_context_properties.h"
 #include "services/webnn/public/mojom/webnn_context_provider.mojom.h"
 #include "services/webnn/webnn_context_provider_impl.h"

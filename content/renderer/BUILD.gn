@@ -289,6 +289,7 @@ target(link_target_type, "renderer") {
     "//services/service_manager/public/mojom",
     "//services/tracing/public/cpp",
     "//services/viz/public/cpp/gpu",
+    "//services/webnn:webnn_service",
     "//skia",
     "//storage/common",
     "//third_party/blink/public:blink",

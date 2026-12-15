@@ -27,7 +27,7 @@
 
 #if BUILDFLAG(WEBNN_USE_TFLITE) || BUILDFLAG(WEBNN_USE_LITERT)
 #include "services/webnn/host/weights_file_creator_impl.h"
-#include "services/webnn/public/cpp/in_process_context_provider.h"  // nogncheck
+#include "services/webnn/in_process_context_provider.h"
 #endif
 
 #if BUILDFLAG(WEBNN_USE_LITERT)
@@ -277,17 +277,14 @@ class InProcessFallbackContextProvider : public mojom::WebNNContextProvider {
     WeightsFileCreatorImpl::Create(
         weights_file_creator.InitWithNewPipeAndPassReceiver(), url::Origin(),
         is_incognito_);
-    mojo::ScopedMessagePipeHandle in_process_pipe =
-        webnn::CreateInProcessContextProvider(
-            weights_file_creator.PassPipe(), task_runner_,
+    WebGPUContextHelperCallback webgpu_context_helper;
 #if BUILDFLAG(WEBNN_USE_LITERT)
-            base::BindRepeating(&CreateTestWebGpuContext)
-#else
-            WebGPUContextHelperCallback()
+    webgpu_context_helper = base::BindRepeating(&CreateTestWebGpuContext);
 #endif
-        );
-    in_process_remote_.Bind(mojo::PendingRemote<mojom::WebNNContextProvider>(
-        std::move(in_process_pipe), 0u));
+    BindInProcessContextProvider(
+        in_process_remote_.BindNewPipeAndPassReceiver(),
+        std::move(weights_file_creator), task_runner_,
+        std::move(webgpu_context_helper));
   }
 #endif  // BUILDFLAG(WEBNN_USE_TFLITE) || BUILDFLAG(WEBNN_USE_LITERT)
 

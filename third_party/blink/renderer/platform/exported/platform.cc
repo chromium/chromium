@@ -304,6 +304,14 @@ void Platform::CreateWebGPUGraphicsContext3DProviderAsync(
     base::OnceCallback<
         void(std::unique_ptr<blink::WebGraphicsContext3DProvider>)> callback) {}
 
+void Platform::BindInProcessWebNNContextProvider(
+    CrossVariantMojoReceiver<webnn::mojom::WebNNContextProviderInterfaceBase>
+        receiver,
+    CrossVariantMojoRemote<webnn::mojom::WebNNWeightsFileCreatorInterfaceBase>
+        weights_file_creator,
+    scoped_refptr<base::SingleThreadTaskRunner> task_runner,
+    webnn::WebGPUContextHelperCallback webgpu_context_helper) {}
+
 scoped_refptr<viz::RasterContextProvider>
 Platform::SharedMainThreadContextProvider() {
   return nullptr;
