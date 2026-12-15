@@ -175,31 +175,36 @@ void AnimationFrameTimingMonitor::MeasureConditional(
 
 void AnimationFrameTimingMonitor::BeginMainFrame(
     LocalDOMWindow& local_root_window,
-    viz::BeginFrameId frame_id) {
+    viz::BeginFrameId frame_id,
+    base::TimeTicks render_start_time) {
   current_begin_frame_id_ = frame_id;
-  DOMWindowPerformance::performance(local_root_window)
-      ->OnBeginMainFrame(frame_id);
 
-  base::TimeTicks now = base::TimeTicks::Now();
   if (!current_frame_timing_info_) {
     current_frame_timing_info_ =
-        MakeGarbageCollected<AnimationFrameTimingInfo>(now);
+        MakeGarbageCollected<AnimationFrameTimingInfo>(render_start_time);
   }
 
-  current_frame_timing_info_->SetRenderStartTime(now);
+  current_frame_timing_info_->SetRenderStartTime(render_start_time);
   current_frame_timing_info_->SetBeginFrameId(frame_id);
   render_style_intervals_.clear();
   render_layout_intervals_.clear();
   render_style_during_layout_intervals_.clear();
   render_layout_depth_ = 0;
   state_ = State::kRenderingFrame;
-  task_intervals_.push_back(TimingInterval(current_task_start_, now));
-
-  WindowPerformance* performance = DOMWindowPerformance::performance(
-      *local_root_window.GetFrame()->DomWindow());
-  performance->SetRenderStartTimeForPendingEvents(now);
+  task_intervals_.push_back(
+      TimingInterval(current_task_start_, render_start_time));
 
   RequestPresentationTimeForTracing(*local_root_window.GetFrame());
+}
+
+void AnimationFrameTimingMonitor::DidBeginMainFrame() {
+  // If BeginMainFrame completed without reaching paint (e.g., throttled,
+  // printing, or aborted), transition out of kRenderingFrame into kPendingFrame
+  // (or kIdle if no frame timing info is active) so that subsequent synchronous
+  // non-BeginMainFrame paints are ignored.
+  if (state_ == State::kRenderingFrame) {
+    state_ = current_frame_timing_info_ ? State::kPendingFrame : State::kIdle;
+  }
 }
 
 void AnimationFrameTimingMonitor::WillPerformStyleAndLayoutCalculation() {

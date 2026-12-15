@@ -194,14 +194,14 @@ void ResponsivenessMetrics::RecordUserInteractionUKM(
   base::TimeTicks event_end = entry.GetEndTime();
   base::TimeTicks event_queued_main_thread =
       reporting_info->enqueued_to_main_thread_time;
-  base::TimeTicks event_commit_finish = reporting_info->commit_finish_time;
+  base::TimeTicks event_paint_time = reporting_info->paint_time;
   base::TimeDelta duration = event_end - event_start;
 
   if (!event_start.is_null() && duration.InMilliseconds() >= 0) {
     if (window->GetFrame()) {
       window->GetFrame()->Client()->DidObserveUserInteraction(
           event_start, event_queued_main_thread, event_processing_start,
-          event_commit_finish, event_end, *interaction_id, navigation_id);
+          event_paint_time, event_end, *interaction_id, navigation_id);
     }
   }
 
@@ -377,12 +377,11 @@ void ResponsivenessMetrics::EndAnimationFrameTracing(
   auto flowid = perfetto::Flow::ProcessScoped(frame_index);
   const auto* last_event_reporting_info =
       frame_entries.back()->GetEventTimingReportingInfo();
-  const auto& last_event_commit_finish_time =
-      last_event_reporting_info->commit_finish_time;
+  const auto& last_event_paint_time = last_event_reporting_info->paint_time;
   const auto& last_event_presentation_time =
       last_event_reporting_info->presentation_time;
-  const auto& frame_end_time = !last_event_commit_finish_time.is_null()
-                                   ? last_event_commit_finish_time
+  const auto& frame_end_time = !last_event_paint_time.is_null()
+                                   ? last_event_paint_time
                                    : last_event_reporting_info->fallback_time;
 
   TRACE_EVENT_END("latency", parent_track, frame_end_time);
@@ -440,8 +439,7 @@ void ResponsivenessMetrics::ReportAnimationFrameHistograms(
       last_event_reporting_info->processing_end_time;
   const auto& last_event_render_start_time =
       last_event_reporting_info->render_start_time;
-  const auto& last_event_commit_finish_time =
-      last_event_reporting_info->commit_finish_time;
+  const auto& last_event_paint_time = last_event_reporting_info->paint_time;
   const auto& last_event_presentation_time =
       last_event_reporting_info->presentation_time;
 
@@ -483,7 +481,7 @@ void ResponsivenessMetrics::ReportAnimationFrameHistograms(
 
   // Presentation delay breakdown.
   if (!last_event_presentation_time.is_null() &&
-      !last_event_commit_finish_time.is_null() &&
+      !last_event_paint_time.is_null() &&
       !last_event_render_start_time.is_null()) {
     ReportPerAnimationFrameHistograms(
         kHistogramProcessingEndToRenderStartTimePerAnimationFrame,
@@ -491,11 +489,10 @@ void ResponsivenessMetrics::ReportAnimationFrameHistograms(
         last_event_render_start_time - last_event_processing_end_time);
     ReportPerAnimationFrameHistograms(
         kHistogramRenderStartTimeToCommitTimePerAnimationFrame,
-        histogram_suffix,
-        last_event_commit_finish_time - last_event_render_start_time);
+        histogram_suffix, last_event_paint_time - last_event_render_start_time);
     ReportPerAnimationFrameHistograms(
         kHistogramCommitToPresentationTimePerAnimationFrame, histogram_suffix,
-        last_event_presentation_time - last_event_commit_finish_time);
+        last_event_presentation_time - last_event_paint_time);
     ReportPerAnimationFrameHistograms(
         kHistogramProcessingEndToPresentationTimePerAnimationFrame,
         histogram_suffix,
@@ -504,8 +501,7 @@ void ResponsivenessMetrics::ReportAnimationFrameHistograms(
     // Overall durations
     ReportPerAnimationFrameHistograms(
         kHistogramEventQueueTimeToCommitPerAnimationFrame, histogram_suffix,
-        last_event_commit_finish_time -
-            first_event_enqueued_to_main_thread_time);
+        last_event_paint_time - first_event_enqueued_to_main_thread_time);
     ReportPerAnimationFrameHistograms(
         kHistogramEventCreationToPresentationTimePerAnimationFrame,
         histogram_suffix,

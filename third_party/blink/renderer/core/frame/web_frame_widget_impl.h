@@ -383,6 +383,8 @@ class CORE_EXPORT WebFrameWidgetImpl
 
   AnimationFrameTimingInfo* RecordRenderingUpdateEndTime(
       base::TimeTicks) override;
+  base::TimeTicks CurrentRenderStartTime() const override;
+  uint64_t LastBeginMainFrameSourceId() const override;
   void OnFirstContentfulPaint() override;
   void MarkConditional(const AtomicString& name,
                        base::TimeTicks start_time,
@@ -1195,6 +1197,11 @@ class CORE_EXPORT WebFrameWidgetImpl
   // True when `this` should ignore input events.
   bool ShouldIgnoreInputEvents();
 
+  // Returns true when rendering lifecycle hooks should be recorded for timing:
+  // outside a re-entrant BeginMainFrame call and while the local root window
+  // exists and is not context-paused (e.g. during modal dialogs or printing).
+  bool ShouldRecordRenderingUpdate() const;
+
   // Triggers onmove event for window.
   void EnqueueMoveEvent();
 
@@ -1349,6 +1356,20 @@ class CORE_EXPORT WebFrameWidgetImpl
   Member<ScreenMetricsEmulator> device_emulator_;
 
   Member<AnimationFrameTimingMonitor> animation_frame_timing_monitor_;
+  // Tracks whether WebFrameWidgetImpl::BeginMainFrame is currently on the stack
+  // so that nested BeginMainFrame calls and synchronous lifecycle/paint updates
+  // triggered during BeginMainFrame (e.g. hover/animation steps before
+  // UpdateVisualState runs the real rendering lifecycle update) are ignored by
+  // AnimationFrameTimingMonitor and Event Timing.
+  bool in_begin_main_frame_ = false;
+  // Render start time captured at the start of an unpaused, non-nested
+  // BeginMainFrame, cleared once the corresponding UpdateLifecycle(kAll) or
+  // DidBeginMainFrame completes.
+  base::TimeTicks current_render_start_time_;
+  // Most recent non-zero BeginFrameId::source_id from an unpaused, non-nested
+  // BeginMainFrame. Used by Event Timing to detect GPU crashes across frames
+  // (crbug.com/324877581).
+  uint64_t last_begin_main_frame_source_id_ = 0;
 
   // Receiving document; see ResetScrollTimingForNewDocument().
   WeakMember<Document> scroll_timing_document_;

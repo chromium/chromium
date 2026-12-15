@@ -38,6 +38,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_pointer_event_init.h"
 #include "third_party/blink/renderer/core/dom/document_init.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
+#include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/events/composition_event.h"
 #include "third_party/blink/renderer/core/events/input_event.h"
 #include "third_party/blink/renderer/core/events/keyboard_event.h"
@@ -47,12 +48,15 @@
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/performance_monitor.h"
+#include "third_party/blink/renderer/core/frame/web_frame_widget_impl.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/loader/document_load_timing.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
+#include "third_party/blink/renderer/core/page/scoped_page_pauser.h"
 #include "third_party/blink/renderer/core/performance_entry_names.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/core/testing/mock_policy_container_host.h"
+#include "third_party/blink/renderer/core/testing/sim/sim_compositor.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
@@ -196,10 +200,9 @@ class WindowPerformanceTest : public testing::Test,
   void AddLongAnimationFrameEntry(PerformanceEntry* entry) {
     performance_->AddLongAnimationFrameEntry(entry);
   }
-  void SimulatePaintAndCommit() {
-    performance_->OnPaintFinished();
-    performance_->SetCommitFinishTimeStampForPendingEvents(
-        base::TimeTicks::Now());
+  void SimulateBeginMainFrameAndPaint() {
+    base::TimeTicks now = base::TimeTicks::Now();
+    performance_->OnPaintFinished(now, now);
   }
   void SimulateJustPresentationTime(uint64_t frame_index,
                                     uint64_t expected_frame_source_id = 1,
@@ -214,7 +217,7 @@ class WindowPerformanceTest : public testing::Test,
 
   void SimulateAllRenderingStages() {
     uint64_t frame_index = GetCurrentFrameIndex();
-    SimulatePaintAndCommit();
+    SimulateBeginMainFrameAndPaint();
     SimulateJustPresentationTime(frame_index);
   }
 
@@ -602,8 +605,26 @@ TEST_P(WindowPerformanceTest, QueuedTimestampScopingAndFallback) {
         entry2->GetEventTimingReportingInfo()->processing_start_time);
   }
 
-  // 3. When queued timestamp is valid (>= creation_time), use queued timestamp.
+  // 2b. When queued timestamp is after processing_start, fallback to
+  // processing_start.
+  base::TimeTicks future_queued_time =
+      base::TimeTicks::Now() + base::Milliseconds(10);
+  {
+    EventQueuedTimestampScope scoped_queued_time(future_queued_time);
+    auto* event2b =
+        CreatePointerEvent(event_type_names::kPointerdown, creation_time, 2);
+    UIEventTiming timing2b(GetFrame(), *event2b);
+    PerformanceEventTiming* entry2b = timing2b.GetEntry();
+    ASSERT_TRUE(entry2b);
+    EXPECT_EQ(
+        entry2b->GetEventTimingReportingInfo()->enqueued_to_main_thread_time,
+        entry2b->GetEventTimingReportingInfo()->processing_start_time);
+  }
+
+  // 3. When queued timestamp is valid (creation_time <= queued <=
+  // processing_start), use queued timestamp.
   base::TimeTicks valid_queued_time = creation_time + base::Milliseconds(5);
+  FastForwardBy(base::Milliseconds(10));
   {
     EventQueuedTimestampScope scoped_queued_time(valid_queued_time);
     auto* event3 =
@@ -723,12 +744,8 @@ TEST_P(WindowPerformanceTest, MultipleEventsThenPresent) {
           .size());
 }
 
-// Test the case where commit finish timestamps are recorded on all pending
-// EventTimings.
-TEST_P(WindowPerformanceTest,
-       CommitFinishTimeRecordedOnAllPendingEventTimings) {
+TEST_P(WindowPerformanceTest, PaintFinishTimeRecordedOnAllPendingEventTimings) {
   FastForwardBy(base::Seconds(3));
-
   size_t num_events = 3;
   for (size_t i = 0; i < num_events; ++i) {
     auto* event =
@@ -740,54 +757,108 @@ TEST_P(WindowPerformanceTest,
   auto* event_timing_entries = GetEventTimingEntriesStillWaitingForReporting();
   EXPECT_EQ(event_timing_entries->size(), 3u);
   for (const auto event_data : *event_timing_entries) {
-    EXPECT_TRUE(event_data->GetEventTimingReportingInfo()
-                    ->commit_finish_time.is_null());
+    EXPECT_TRUE(
+        event_data->GetEventTimingReportingInfo()->paint_time.is_null());
     EXPECT_FALSE(event_data->GetEventTimingReportingInfo()
                      ->processing_end_time.is_null());
     EXPECT_TRUE(
         event_data->GetEventTimingReportingInfo()->fallback_time.is_null());
   }
-  base::TimeTicks commit_finish_time = base::TimeTicks::Now();
-  performance_->SetCommitFinishTimeStampForPendingEvents(commit_finish_time);
+  SimulateBeginMainFrameAndPaint();
   for (const auto event_data : *event_timing_entries) {
-    EXPECT_FALSE(event_data->GetEventTimingReportingInfo()
-                     ->commit_finish_time.is_null());
-    EXPECT_EQ(event_data->GetEventTimingReportingInfo()->commit_finish_time,
-              commit_finish_time);
+    EXPECT_FALSE(
+        event_data->GetEventTimingReportingInfo()->paint_time.is_null());
+    EXPECT_FALSE(
+        event_data->GetEventTimingReportingInfo()->render_start_time.is_null());
   }
 }
 
-// Test the case where a new commit finish timestamps does not affect previous
-// EventTiming who has already seen a commit finish.
-TEST_P(WindowPerformanceTest, NewCommitNotOverwritePreviousEventTimings) {
+TEST_P(WindowPerformanceTest, NewPaintNotOverwritePreviousEventTimings) {
   FastForwardBy(base::Seconds(3));
 
   auto* event =
       CreatePointerEvent(event_type_names::kClick,
                          base::TimeTicks::Now() - base::Milliseconds(100), 4);
   SimulateEventDispatch(*event, base::Milliseconds(100));
-  base::TimeTicks commit_finish_time_1 = base::TimeTicks::Now();
-  performance_->OnPaintFinished();
-  performance_->SetCommitFinishTimeStampForPendingEvents(commit_finish_time_1);
+  base::TimeTicks paint_time_1 = base::TimeTicks::Now();
+  SimulateBeginMainFrameAndPaint();
   auto* event_timing_entries = GetEventTimingEntriesStillWaitingForReporting();
   EXPECT_EQ(event_timing_entries->size(), 1u);
-  EXPECT_EQ(event_timing_entries->at(0)
-                ->GetEventTimingReportingInfo()
-                ->commit_finish_time,
-            commit_finish_time_1);
+  EXPECT_EQ(
+      event_timing_entries->at(0)->GetEventTimingReportingInfo()->paint_time,
+      paint_time_1);
 
-  // Set a new commit finish timestamp.
-  base::TimeTicks commit_finish_time_2 =
-      commit_finish_time_1 + base::Seconds(1);
-  performance_->SetCommitFinishTimeStampForPendingEvents(commit_finish_time_2);
-  EXPECT_EQ(event_timing_entries->at(0)
-                ->GetEventTimingReportingInfo()
-                ->commit_finish_time,
-            commit_finish_time_1);
-  EXPECT_NE(event_timing_entries->at(0)
-                ->GetEventTimingReportingInfo()
-                ->commit_finish_time,
-            commit_finish_time_2);
+  // Trigger another paint and verify it does not overwrite paint_time on
+  // entries from the previous frame.
+  FastForwardBy(base::Seconds(1));
+  base::TimeTicks paint_time_2 = base::TimeTicks::Now();
+  SimulateBeginMainFrameAndPaint();
+  EXPECT_EQ(
+      event_timing_entries->at(0)->GetEventTimingReportingInfo()->paint_time,
+      paint_time_1);
+  EXPECT_NE(
+      event_timing_entries->at(0)->GetEventTimingReportingInfo()->paint_time,
+      paint_time_2);
+}
+
+TEST_P(
+    WindowPerformanceTest,
+    PresentationPromiseResolvedDuringActiveEventDispatchDoesNotAdvanceFrameIndex) {
+  FastForwardBy(base::Seconds(3));
+
+  // First event finishes and requests presentation for frame_index_1.
+  uint64_t frame_index_1 = GetCurrentFrameIndex();
+  auto* first_event = CreatePointerEvent(event_type_names::kPointerdown,
+                                         base::TimeTicks::Now(), 4);
+  PerformanceEventTiming* first_entry =
+      SimulateEventDispatch(*first_event, base::Milliseconds(4));
+
+  // Second event begins dispatching in the same frame group.
+  auto* second_event =
+      CreatePointerEvent(event_type_names::kClick, base::TimeTicks::Now(), 4);
+  Event* nested_input = CreateInputEvent();
+  PerformanceEventTiming* second_entry = nullptr;
+  PerformanceEventTiming* nested_entry = nullptr;
+  {
+    UIEventTiming outer_timing(GetFrame(), *second_event);
+    second_entry = outer_timing.GetEntry();
+    FastForwardBy(base::Milliseconds(5));
+
+    // Simulate a broken presentation promise resolving mid-dispatch (e.g.
+    // during alert() or window.print()). It must NOT finalize frame_index_1
+    // or advance current_frame_index_ while an event is still active.
+    SimulateJustPresentationTime(frame_index_1);
+    EXPECT_EQ(GetCurrentFrameIndex(), frame_index_1);
+    EXPECT_TRUE(
+        first_entry->GetEventTimingReportingInfo()->fallback_time.is_null());
+    EXPECT_TRUE(
+        second_entry->GetEventTimingReportingInfo()->fallback_time.is_null());
+
+    // A nested event dispatched afterwards must still be in frame_index_1.
+    {
+      UIEventTiming inner_timing(GetFrame(), *nested_input);
+      nested_entry = inner_timing.GetEntry();
+      FastForwardBy(base::Milliseconds(2));
+    }
+    EXPECT_EQ(nested_entry->GetEventTimingReportingInfo()->frame_index,
+              frame_index_1);
+    FastForwardBy(base::Milliseconds(3));
+  }
+
+  // Once the outer event finishes, a subsequent paint and presentation resolves
+  // all three events cleanly in frame_index_1.
+  SimulateBeginMainFrameAndPaint();
+  FastForwardBy(base::Milliseconds(10));
+  SimulateJustPresentationTime(frame_index_1);
+  EXPECT_TRUE(GetEventTimingEntriesStillWaitingForReporting()->empty());
+  for (PerformanceEventTiming* entry :
+       {first_entry, second_entry, nested_entry}) {
+    const auto* info = entry->GetEventTimingReportingInfo();
+    EXPECT_EQ(info->frame_index, frame_index_1);
+    EXPECT_FALSE(info->paint_time.is_null());
+    EXPECT_FALSE(info->presentation_time.is_null());
+    EXPECT_THAT(entry, testing::Not(IsFallbackPainted()));
+  }
 }
 
 // Test for existence of 'first-input' given different types of first events.
@@ -1239,7 +1310,7 @@ TEST_P(WindowPerformanceTest, KeyupFinishLastButCallbackInvokedFirst) {
   PerformanceEventTiming* keydown_entry =
       SimulateEventDispatch(*keydown_event, base::Milliseconds(4));
   const uint64_t presentation_index_keydown = GetCurrentFrameIndex();
-  SimulatePaintAndCommit();
+  SimulateBeginMainFrameAndPaint();
 
   // Keyup
   auto* keyup_event = CreateKeyboardEvent(
@@ -1358,7 +1429,7 @@ TEST_P(WindowPerformanceTest, GPUCrashedAndFrameSourceIdChanged) {
   uint64_t expected_frame_source_id = 4294967300;
   uint64_t actual_frame_source_id = expected_frame_source_id;
   uint64_t frame_index_1 = GetCurrentFrameIndex();
-  SimulatePaintAndCommit();
+  SimulateBeginMainFrameAndPaint();
   SimulateJustPresentationTime(frame_index_1, expected_frame_source_id,
                                actual_frame_source_id);
 
@@ -1383,7 +1454,7 @@ TEST_P(WindowPerformanceTest, GPUCrashedAndFrameSourceIdChanged) {
   actual_frame_source_id = expected_frame_source_id + 1;
   uint64_t frame_index_2 = GetCurrentFrameIndex();
   FastForwardBy(base::Milliseconds(1));
-  SimulatePaintAndCommit();
+  SimulateBeginMainFrameAndPaint();
   FastForwardBy(base::Seconds(1));
   SimulateJustPresentationTime(frame_index_2, expected_frame_source_id,
                                actual_frame_source_id);
@@ -2169,6 +2240,370 @@ TEST_P(WindowPerformanceTest, LongAnimationFrameUseCounters) {
   AddLongAnimationFrameEntry(
       MakeGarbageCollected<DummyLongAnimationFrameEntry>(GetWindow()));
   EXPECT_TRUE(document.IsUseCounted(WebFeature::kLongAnimationFrameObserved));
+}
+
+TEST_P(WindowPerformanceTest, ModalDialogFallbackPreservedWithoutNextPaint) {
+  auto* event_a = CreateKeyboardEvent(
+      event_type_names::kKeydown, base::TimeTicks::Now(), ui::DomCode::US_A);
+  PerformanceEventTiming* entry_a =
+      SimulateEventDispatch(*event_a, base::Milliseconds(10));
+  ASSERT_TRUE(entry_a);
+  EXPECT_TRUE(entry_a->NeedsNextPaintMeasurement());
+  const uint64_t frame_index =
+      entry_a->GetEventTimingReportingInfo()->frame_index;
+
+  // Start dispatching a second event in the same frame and trigger a modal
+  // dialog mid-dispatch (e.g. window.print() or alert()).
+  auto* event_p = CreateKeyboardEvent(
+      event_type_names::kKeydown, base::TimeTicks::Now(), ui::DomCode::US_P);
+  PerformanceEventTiming* entry_p =
+      performance_->EventTimingProcessingStart(*event_p);
+  ASSERT_TRUE(entry_p);
+  FastForwardBy(base::Milliseconds(10));
+  const base::TimeTicks dialog_time = base::TimeTicks::Now();
+  performance_->WillShowModalDialog();
+
+  // Both entries in current_frame_index_ must be stamped eagerly.
+  for (PerformanceEventTiming* entry : {entry_a, entry_p}) {
+    const auto* info = entry->GetEventTimingReportingInfo();
+    EXPECT_FALSE(entry->NeedsNextPaintMeasurement());
+    EXPECT_EQ(info->fallback_reason, FallbackReason::kModalDialog);
+    EXPECT_EQ(info->fallback_time, dialog_time);
+  }
+
+  // Presentation callback resolves mid-dispatch during the nested event loop;
+  // it must not advance current_frame_index_ or overwrite kModalDialog.
+  FastForwardBy(base::Milliseconds(500));
+  SimulateJustPresentationTime(frame_index);
+  EXPECT_EQ(GetCurrentFrameIndex(), frame_index);
+
+  // Event finishes after the modal closes, and no subsequent paint occurs
+  // (e.g. dirty state was already painted while context was paused).
+  performance_->EventTimingProcessingEnd(entry_p, *event_p);
+  FastForwardBy(base::Milliseconds(500));
+  SimulateJustPresentationTime(frame_index);
+
+  // ReportEventTimingsWithoutNextPaint must preserve kModalDialog at
+  // dialog_time instead of overwriting with the delayed post-dialog timestamp.
+  EXPECT_TRUE(GetEventTimingEntriesStillWaitingForReporting()->empty());
+  for (PerformanceEventTiming* entry : {entry_a, entry_p}) {
+    const auto* info = entry->GetEventTimingReportingInfo();
+    EXPECT_EQ(info->fallback_reason, FallbackReason::kModalDialog);
+    EXPECT_EQ(info->fallback_time, dialog_time);
+    EXPECT_TRUE(info->paint_time.is_null());
+    EXPECT_TRUE(info->presentation_time.is_null());
+  }
+}
+
+TEST_P(WindowPerformanceTest,
+       ModalDialogFallbackAppliesToPreviouslyQueuedEvent) {
+  const base::TimeTicks queued_before_dialog = base::TimeTicks::Now();
+  FastForwardBy(base::Milliseconds(10));
+  const base::TimeTicks dialog_time = base::TimeTicks::Now();
+  performance_->WillShowModalDialog();
+
+  // Event created before the dialog opened but dispatched only after it closes
+  // gets stamped eagerly in EventTimingProcessingStart.
+  FastForwardBy(base::Milliseconds(500));
+  auto* pre_dialog_event = CreateKeyboardEvent(
+      event_type_names::kKeydown, queued_before_dialog, ui::DomCode::US_A);
+  PerformanceEventTiming* pre_entry =
+      SimulateEventDispatch(*pre_dialog_event, base::Milliseconds(5));
+  ASSERT_TRUE(pre_entry);
+  EXPECT_FALSE(pre_entry->NeedsNextPaintMeasurement());
+  EXPECT_EQ(pre_entry->GetEventTimingReportingInfo()->fallback_reason,
+            FallbackReason::kModalDialog);
+  EXPECT_EQ(pre_entry->GetEventTimingReportingInfo()->fallback_time,
+            dialog_time);
+
+  // Event created after the dialog opened is unaffected and resolves normally.
+  FastForwardBy(base::Milliseconds(10));
+  auto* post_dialog_event = CreateKeyboardEvent(
+      event_type_names::kKeydown, base::TimeTicks::Now(), ui::DomCode::US_B);
+  PerformanceEventTiming* post_entry =
+      SimulateEventDispatch(*post_dialog_event, base::Milliseconds(5));
+  ASSERT_TRUE(post_entry);
+  EXPECT_TRUE(post_entry->NeedsNextPaintMeasurement());
+
+  SimulateAllRenderingStages();
+  EXPECT_TRUE(GetEventTimingEntriesStillWaitingForReporting()->empty());
+  EXPECT_EQ(pre_entry->GetEventTimingReportingInfo()->fallback_reason,
+            FallbackReason::kModalDialog);
+  EXPECT_EQ(pre_entry->GetEventTimingReportingInfo()->fallback_time,
+            dialog_time);
+  EXPECT_THAT(post_entry, testing::Not(IsFallbackPainted()));
+  EXPECT_FALSE(
+      post_entry->GetEventTimingReportingInfo()->presentation_time.is_null());
+}
+
+TEST_P(WindowPerformanceTest, ModalDialogDoesNotAffectAlreadyPaintedFrame) {
+  auto* event_a = CreateKeyboardEvent(
+      event_type_names::kKeydown, base::TimeTicks::Now(), ui::DomCode::US_A);
+  PerformanceEventTiming* entry_a =
+      SimulateEventDispatch(*event_a, base::Milliseconds(10));
+  ASSERT_TRUE(entry_a);
+  const uint64_t painted_frame_index =
+      entry_a->GetEventTimingReportingInfo()->frame_index;
+
+  // Frame finishes painting and awaits presentation feedback.
+  SimulateBeginMainFrameAndPaint();
+  EXPECT_GT(GetCurrentFrameIndex(), painted_frame_index);
+
+  // A modal dialog opened in the next frame must not retroactively stamp the
+  // already-painted frame.
+  FastForwardBy(base::Milliseconds(10));
+  performance_->WillShowModalDialog();
+  EXPECT_TRUE(entry_a->NeedsNextPaintMeasurement());
+  EXPECT_TRUE(entry_a->GetEventTimingReportingInfo()->fallback_time.is_null());
+
+  FastForwardBy(base::Milliseconds(10));
+  SimulateJustPresentationTime(painted_frame_index);
+  EXPECT_TRUE(GetEventTimingEntriesStillWaitingForReporting()->empty());
+  EXPECT_THAT(entry_a, testing::Not(IsFallbackPainted()));
+  EXPECT_FALSE(
+      entry_a->GetEventTimingReportingInfo()->presentation_time.is_null());
+}
+
+class NestedRenderingModalEventListener final : public NativeEventListener {
+ public:
+  NestedRenderingModalEventListener(Element* target, WebFrameWidgetImpl* widget)
+      : target_(target), widget_(widget) {}
+
+  void Invoke(ExecutionContext*, Event* event) override {
+    auto* key_event = To<KeyboardEvent>(event);
+    if (key_event->code() == "KeyA") {
+      target_->setAttribute(html_names::kStyleAttr,
+                            AtomicString("background-color: pink;"));
+    } else if (key_event->code() == "KeyS") {
+      target_->setAttribute(html_names::kStyleAttr,
+                            AtomicString("background-color: green;"));
+      widget_->UpdateLifecycle(WebLifecycleUpdate::kAll,
+                               DocumentUpdateReason::kTest);
+    } else if (key_event->code() == "KeyP") {
+      target_->setAttribute(html_names::kStyleAttr,
+                            AtomicString("background-color: blue;"));
+      LocalDOMWindow* window = target_->GetDocument().domWindow();
+      DOMWindowPerformance::performance(*window)->WillShowModalDialog();
+      ScopedPagePauser pauser;
+      EXPECT_TRUE(window->IsContextPaused());
+      viz::BeginFrameArgs args;
+      args.frame_time = base::TimeTicks::Now();
+      widget_->BeginMainFrame(args);
+      widget_->UpdateLifecycle(WebLifecycleUpdate::kAll,
+                               DocumentUpdateReason::kBeginMainFrame);
+    }
+  }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(target_);
+    visitor->Trace(widget_);
+    NativeEventListener::Trace(visitor);
+  }
+
+ private:
+  Member<Element> target_;
+  Member<WebFrameWidgetImpl> widget_;
+};
+
+class WindowPerformanceEventTimingSimTest : public SimTest {
+ public:
+  WindowPerformanceEventTimingSimTest()
+      : SimTest(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+
+  void AttachKeydownListenerAndFocus(Element* target) {
+    ASSERT_TRUE(target);
+    auto* listener = MakeGarbageCollected<NestedRenderingModalEventListener>(
+        target, &GetWebFrameWidget());
+    target->addEventListener(event_type_names::kKeydown, listener);
+    target->Focus();
+  }
+
+  void LoadButtonDocument() {
+    SimRequest main_resource("https://example.com/test.html", "text/html");
+    LoadURL("https://example.com/test.html");
+    main_resource.Complete(R"HTML(
+      <!DOCTYPE html>
+      <button id="target">Button</button>
+    )HTML");
+    Compositor().BeginFrame();
+    AttachKeydownListenerAndFocus(
+        GetDocument().getElementById(AtomicString("target")));
+  }
+
+  const HeapVector<Member<PerformanceEventTiming>>&
+  GetPendingEventTimingEntries(LocalDOMWindow* window = nullptr) {
+    return DOMWindowPerformance::performance(
+               *(window ? window : GetDocument().domWindow()))
+        ->event_timing_entries_;
+  }
+
+  PerformanceEventTiming* SendKeyDown(ui::DomCode dom_code,
+                                      LocalDOMWindow* window = nullptr) {
+    WebKeyboardEvent event(WebInputEvent::Type::kRawKeyDown,
+                           WebInputEvent::kNoModifiers, base::TimeTicks::Now());
+    event.dom_code = static_cast<int>(dom_code);
+    event.windows_key_code =
+        static_cast<int>(ui::DomCodeToUsLayoutKeyboardCode(dom_code));
+    GetWebFrameWidget().HandleInputEvent(
+        WebCoalescedInputEvent(event, ui::LatencyInfo()));
+    const auto& entries = GetPendingEventTimingEntries(window);
+    return entries.empty() ? nullptr : entries.back().Get();
+  }
+
+  void CompositeAndPresentFrame() {
+    task_environment().FastForwardBy(base::Milliseconds(16));
+    Compositor().BeginFrame(/*time_delta_in_seconds=*/0.016, /*raster=*/true);
+    task_environment().FastForwardBy(base::Milliseconds(16));
+    auto* frame_sink = GetWebFrameWidget().LastCreatedFrameSink();
+    CHECK(frame_sink && frame_sink->last_sent_frame());
+    viz::FrameTimingDetails timing_details;
+    timing_details.presentation_feedback = gfx::PresentationFeedback(
+        base::TimeTicks::Now(), base::Milliseconds(16), 0);
+    frame_sink->NotifyDidPresentCompositorFrame(
+        frame_sink->last_sent_frame()->metadata.frame_token, timing_details);
+    RunPendingTasks();
+  }
+};
+
+TEST_F(WindowPerformanceEventTimingSimTest,
+       NestedRenderingDuringContextPausePainted) {
+  LoadButtonDocument();
+
+  // Normal dirtying event followed by a synchronous non-BeginMainFrame paint
+  // during dispatch must stay pending in the same frame group.
+  PerformanceEventTiming* entry_a = SendKeyDown(ui::DomCode::US_A);
+  PerformanceEventTiming* entry_s = SendKeyDown(ui::DomCode::US_S);
+  ASSERT_TRUE(entry_a);
+  ASSERT_TRUE(entry_s);
+  EXPECT_TRUE(entry_a->NeedsNextPaintMeasurement());
+  EXPECT_TRUE(entry_s->NeedsNextPaintMeasurement());
+
+  // Event triggering modal dialog, context pause, and nested BeginMainFrame
+  // must eagerly stamp kModalDialog on all entries in the frame group and
+  // ignore the paused rendering updates.
+  PerformanceEventTiming* entry_p = SendKeyDown(ui::DomCode::US_P);
+  ASSERT_TRUE(entry_p);
+  EXPECT_THAT(GetPendingEventTimingEntries(),
+              testing::ElementsAre(entry_a, entry_s, entry_p));
+  const uint64_t frame_index =
+      entry_a->GetEventTimingReportingInfo()->frame_index;
+  for (PerformanceEventTiming* entry : {entry_a, entry_s, entry_p}) {
+    const auto* info = entry->GetEventTimingReportingInfo();
+    EXPECT_FALSE(entry->NeedsNextPaintMeasurement());
+    EXPECT_EQ(info->frame_index, frame_index);
+    EXPECT_TRUE(info->render_start_time.is_null());
+    EXPECT_TRUE(info->paint_time.is_null());
+  }
+
+  CompositeAndPresentFrame();
+
+  EXPECT_TRUE(GetPendingEventTimingEntries().empty());
+  for (PerformanceEventTiming* entry : {entry_a, entry_s, entry_p}) {
+    const auto* info = entry->GetEventTimingReportingInfo();
+    EXPECT_TRUE(info->render_start_time.is_null());
+    EXPECT_TRUE(info->paint_time.is_null());
+    EXPECT_TRUE(info->presentation_time.is_null());
+    EXPECT_THAT(entry, IsFallbackPainted());
+    EXPECT_EQ(info->fallback_reason, FallbackReason::kModalDialog);
+  }
+}
+
+TEST_F(WindowPerformanceEventTimingSimTest,
+       MultipleBeginMainFramesBeforePaintUsesFinalRenderStartTime) {
+  LoadButtonDocument();
+
+  PerformanceEventTiming* entry_a = SendKeyDown(ui::DomCode::US_A);
+  ASSERT_TRUE(entry_a);
+
+  // First BeginMainFrame completes via DidBeginMainFrame without painting.
+  task_environment().FastForwardBy(base::Milliseconds(5));
+  base::TimeTicks aborted_bmf_time = base::TimeTicks::Now();
+  viz::BeginFrameArgs args;
+  args.frame_time = aborted_bmf_time;
+  GetWebFrameWidget().BeginMainFrame(args);
+  Compositor().LayerTreeHost()->DidBeginMainFrame();
+
+  EXPECT_TRUE(
+      entry_a->GetEventTimingReportingInfo()->render_start_time.is_null());
+  EXPECT_TRUE(entry_a->GetEventTimingReportingInfo()->paint_time.is_null());
+
+  // Subsequent real frame stamps render_start_time from the painting frame.
+  CompositeAndPresentFrame();
+
+  EXPECT_TRUE(GetPendingEventTimingEntries().empty());
+  const auto* info = entry_a->GetEventTimingReportingInfo();
+  EXPECT_GT(info->render_start_time, aborted_bmf_time);
+  EXPECT_GE(info->paint_time, info->render_start_time);
+  EXPECT_FALSE(info->presentation_time.is_null());
+}
+
+TEST_F(WindowPerformanceEventTimingSimTest,
+       SubframeEventTimingPaintedAndContextPause) {
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  SimRequest sub_resource("https://example.com/subframe.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <iframe id="child" src="https://example.com/subframe.html"></iframe>
+  )HTML");
+  sub_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <button id="target">Subframe Button</button>
+  )HTML");
+  Compositor().BeginFrame();
+
+  auto* child_frame =
+      To<LocalFrame>(GetDocument().GetFrame()->Tree().FirstChild());
+  ASSERT_TRUE(child_frame);
+  LocalDOMWindow* child_window = child_frame->DomWindow();
+  ASSERT_TRUE(child_window);
+  AttachKeydownListenerAndFocus(
+      child_frame->GetDocument()->getElementById(AtomicString("target")));
+
+  // 1. Normal painted interaction (including an ignored synchronous mid-event
+  // paint) receives OnPaintFinished via per-document PaintTiming.
+  PerformanceEventTiming* entry_1 =
+      SendKeyDown(ui::DomCode::US_A, child_window);
+  PerformanceEventTiming* entry_s =
+      SendKeyDown(ui::DomCode::US_S, child_window);
+  ASSERT_TRUE(entry_1);
+  ASSERT_TRUE(entry_s);
+  EXPECT_EQ(entry_1->GetEventTimingReportingInfo()->frame_index,
+            entry_s->GetEventTimingReportingInfo()->frame_index);
+  CompositeAndPresentFrame();
+  EXPECT_TRUE(GetPendingEventTimingEntries(child_window).empty());
+  for (PerformanceEventTiming* entry : {entry_1, entry_s}) {
+    const auto* info = entry->GetEventTimingReportingInfo();
+    EXPECT_FALSE(info->render_start_time.is_null());
+    EXPECT_FALSE(info->paint_time.is_null());
+    EXPECT_FALSE(info->presentation_time.is_null());
+    EXPECT_THAT(entry, testing::Not(IsFallbackPainted()));
+  }
+
+  // 2. Context-paused nested BeginMainFrame in the subframe is ignored until
+  // the next real frame presents.
+  PerformanceEventTiming* entry_a =
+      SendKeyDown(ui::DomCode::US_A, child_window);
+  PerformanceEventTiming* entry_p =
+      SendKeyDown(ui::DomCode::US_P, child_window);
+  ASSERT_TRUE(entry_a);
+  ASSERT_TRUE(entry_p);
+  EXPECT_EQ(entry_a->GetEventTimingReportingInfo()->frame_index,
+            entry_p->GetEventTimingReportingInfo()->frame_index);
+  EXPECT_TRUE(entry_a->GetEventTimingReportingInfo()->paint_time.is_null());
+  EXPECT_TRUE(entry_p->GetEventTimingReportingInfo()->paint_time.is_null());
+
+  CompositeAndPresentFrame();
+
+  EXPECT_TRUE(GetPendingEventTimingEntries(child_window).empty());
+  for (PerformanceEventTiming* entry : {entry_a, entry_p}) {
+    const auto* info = entry->GetEventTimingReportingInfo();
+    EXPECT_TRUE(info->render_start_time.is_null());
+    EXPECT_TRUE(info->paint_time.is_null());
+    EXPECT_TRUE(info->presentation_time.is_null());
+    EXPECT_THAT(entry, IsFallbackPainted());
+    EXPECT_EQ(info->fallback_reason, FallbackReason::kModalDialog);
+  }
 }
 
 INSTANTIATE_TEST_SUITE_P(All, WindowPerformanceTest, ::testing::Bool());

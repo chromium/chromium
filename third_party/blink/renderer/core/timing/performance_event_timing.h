@@ -62,9 +62,11 @@ class CORE_EXPORT PerformanceEventTiming final : public PerformanceEntry {
 
     base::TimeTicks processing_end_time;
 
-    // This is the timestamp when the commit has finished on compositor thread.
-    // Only not null for event timings that have a next paint.
-    base::TimeTicks commit_finish_time;
+    // The frame's rendering update end time (captured in
+    // PaintTiming::MarkPaintTiming, matching PaintTimingMixin::paintTime and
+    // LoAF renderEnd). Only available for event timings that need next paint.
+    // TODO(crbug.com/40821329): Expose via PaintTimingMixin `paintTime`.
+    base::TimeTicks paint_time;
 
     // Other than reporting to UKM, this is also used by eventTiming trace
     // events to report accurate ending time.

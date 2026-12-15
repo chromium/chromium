@@ -409,12 +409,6 @@ std::unique_ptr<TracedValue> PerformanceEventTiming::ToTracedValue(
       "enqueuedToMainThreadTime",
       (reporting_info_.enqueued_to_main_thread_time - origin_time)
           .InMillisecondsF());
-
-  if (!reporting_info_.commit_finish_time.is_null()) {
-    traced_value->SetDouble(
-        "commitFinishTime",
-        (reporting_info_.commit_finish_time - origin_time).InMillisecondsF());
-  }
   return traced_value;
 }
 

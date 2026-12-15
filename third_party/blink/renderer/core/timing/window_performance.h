@@ -35,7 +35,6 @@
 
 #include "base/feature_list.h"
 #include "base/time/time.h"
-#include "components/viz/common/frame_sinks/begin_frame_args.h"
 #include "third_party/blink/public/mojom/timing/resource_timing.mojom-blink-forward.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_navigation_type.h"
 #include "third_party/blink/renderer/core/core_export.h"
@@ -80,6 +79,7 @@ class CORE_EXPORT WindowPerformance final : public Performance,
                                             public ExecutionContextClient,
                                             public PageVisibilityObserver {
   friend class WindowPerformanceTest;
+  friend class WindowPerformanceEventTimingSimTest;
 
  public:
   explicit WindowPerformance(LocalDOMWindow*);
@@ -141,18 +141,10 @@ class CORE_EXPORT WindowPerformance final : public Performance,
   void EventTimingProcessingEnd(PerformanceEventTiming* entry,
                                 const Event& event);
 
-  // Set commit finish time for all pending events that have finished processing
-  // and are watiting for presentation promise to resolve.
-  void SetCommitFinishTimeStampForPendingEvents(
-      base::TimeTicks commit_finish_time);
-
   void ReportEventTimingsWithoutNextPaint(base::TimeTicks fallback_time);
 
-  // Set render start time for all pending events that have finished processing.
-  void SetRenderStartTimeForPendingEvents(base::TimeTicks render_start_time);
-
-  void OnPaintFinished();
-  void OnBeginMainFrame(viz::BeginFrameId frame_id);
+  void OnPaintFinished(base::TimeTicks render_start_time,
+                       base::TimeTicks paint_time);
 
   void AddElementTiming(PerformanceElementTiming*);
 
@@ -284,14 +276,12 @@ class CORE_EXPORT WindowPerformance final : public Performance,
   // The last time the page visibility was changed.
   base::TimeTicks last_hidden_timestamp_;
 
-  // A list of timestamps that javascript modal dialogs was showing. These are
-  // timestamps right before start showing each dialog.
-  Deque<base::TimeTicks> show_modal_dialog_timestamps_;
+  // The timestamp recorded right before the most recent modal dialog (e.g.
+  // alert() or window.print()) was shown. Used to stamp events that were
+  // already queued before the dialog opened when they begin processing
+  // afterward.
+  base::TimeTicks last_modal_dialog_timestamp_;
 
-  // Frame source id from BeginMainFrame args. Event Timing compares it with
-  // frame source id from presentation feedback to identify GPU crashes.
-  // crbug.com/324877581
-  uint64_t begin_main_frame_source_id_ = 0;
   // Event Timing entries are grouped together by animation frame (or by task
   // for cases where there is no next paint).
   uint64_t current_frame_index_ = 1;

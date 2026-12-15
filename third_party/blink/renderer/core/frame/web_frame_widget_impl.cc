@@ -37,6 +37,7 @@
 
 #include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/containers/to_vector.h"
 #include "base/debug/crash_logging.h"
@@ -1977,17 +1978,34 @@ void WebFrameWidgetImpl::OnTaskCompletedForFrame(base::TimeTicks start_time,
   }
 }
 
+bool WebFrameWidgetImpl::ShouldRecordRenderingUpdate() const {
+  if (in_begin_main_frame_) {
+    return false;
+  }
+  LocalFrame* local_root_frame =
+      LocalRootImpl() ? LocalRootImpl()->GetFrame() : nullptr;
+  LocalDOMWindow* local_root_window =
+      local_root_frame ? local_root_frame->DomWindow() : nullptr;
+  return local_root_window && !local_root_window->IsContextPaused();
+}
+
 AnimationFrameTimingInfo* WebFrameWidgetImpl::RecordRenderingUpdateEndTime(
     base::TimeTicks rendering_update_time) {
-  if (!animation_frame_timing_monitor_) {
+  if (!animation_frame_timing_monitor_ || !ShouldRecordRenderingUpdate()) {
     return nullptr;
   }
 
-  LocalFrame* local_root_frame = LocalRootImpl()->GetFrame();
-  CHECK(local_root_frame);
-  CHECK(local_root_frame->DomWindow());
   return animation_frame_timing_monitor_->RecordRenderingUpdateEndTime(
-      *local_root_frame->DomWindow(), rendering_update_time);
+      *LocalRootImpl()->GetFrame()->DomWindow(), rendering_update_time);
+}
+
+base::TimeTicks WebFrameWidgetImpl::CurrentRenderStartTime() const {
+  return ShouldRecordRenderingUpdate() ? current_render_start_time_
+                                       : base::TimeTicks();
+}
+
+uint64_t WebFrameWidgetImpl::LastBeginMainFrameSourceId() const {
+  return last_begin_main_frame_source_id_;
 }
 
 void WebFrameWidgetImpl::MarkConditional(const AtomicString& name,
@@ -2015,6 +2033,13 @@ void WebFrameWidgetImpl::DidBeginMainFrame() {
   LocalFrame* local_root_frame = LocalRootImpl()->GetFrame();
   CHECK(local_root_frame);
 
+  if (ShouldRecordRenderingUpdate()) {
+    current_render_start_time_ = base::TimeTicks();
+    if (animation_frame_timing_monitor_) {
+      animation_frame_timing_monitor_->DidBeginMainFrame();
+    }
+  }
+
   if (LocalFrameView* frame_view = local_root_frame->View()) {
     frame_view->DidBeginMainFrame();
   }
@@ -2031,8 +2056,9 @@ void WebFrameWidgetImpl::UpdateLifecycle(WebLifecycleUpdate requested_update,
     return;
   }
 
+  const bool should_record_rendering_update = ShouldRecordRenderingUpdate();
   if (requested_update == WebLifecycleUpdate::kAll &&
-      animation_frame_timing_monitor_) {
+      animation_frame_timing_monitor_ && should_record_rendering_update) {
     animation_frame_timing_monitor_->WillPerformStyleAndLayoutCalculation();
   }
 
@@ -2040,6 +2066,10 @@ void WebFrameWidgetImpl::UpdateLifecycle(WebLifecycleUpdate requested_update,
                              reason);
   if (requested_update != WebLifecycleUpdate::kAll) {
     return;
+  }
+
+  if (should_record_rendering_update) {
+    current_render_start_time_ = base::TimeTicks();
   }
 
   UpdatePointerLockInputState();
@@ -3311,15 +3341,25 @@ void WebFrameWidgetImpl::UpdateUnboundedElementBounds(const gfx::Rect& bounds) {
 }
 
 void WebFrameWidgetImpl::BeginMainFrame(const viz::BeginFrameArgs& args) {
+  const bool should_record_rendering_update = ShouldRecordRenderingUpdate();
+  base::AutoReset<bool> in_begin_main_frame(&in_begin_main_frame_, true);
   base::TimeTicks last_frame_time = args.frame_time;
   TRACE_EVENT1("blink", "WebFrameWidgetImpl::BeginMainFrame", "frameTime",
                last_frame_time);
   DCHECK(!last_frame_time.is_null());
   CHECK(LocalRootImpl());
 
-  if (animation_frame_timing_monitor_) {
-    animation_frame_timing_monitor_->BeginMainFrame(
-        *LocalRootImpl()->GetFrame()->DomWindow(), args.frame_id);
+  LocalDOMWindow& local_root_window =
+      CHECK_DEREF(LocalRootImpl()->GetFrame()->DomWindow());
+  if (should_record_rendering_update) {
+    current_render_start_time_ = base::TimeTicks::Now();
+    if (args.frame_id.source_id != 0) {
+      last_begin_main_frame_source_id_ = args.frame_id.source_id;
+    }
+    if (animation_frame_timing_monitor_) {
+      animation_frame_timing_monitor_->BeginMainFrame(
+          local_root_window, args.frame_id, current_render_start_time_);
+    }
   }
 
   // Dirty bit on MouseEventManager is not cleared in OOPIFs after scroll
@@ -3417,10 +3457,6 @@ void WebFrameWidgetImpl::EndCommitCompositorFrame(
       ->GetMetricsAggregator()
       ->RecordImplCompositorSample(commit_compositor_frame_start_time_.value(),
                                    commit_start_time, commit_finish_time);
-  WindowPerformance* performance = DOMWindowPerformance::performance(
-      *LocalRootImpl()->GetFrame()->DomWindow());
-  performance->SetCommitFinishTimeStampForPendingEvents(commit_finish_time);
-
   commit_compositor_frame_start_time_ =
       next_commit_compositor_frame_start_time_;
   next_commit_compositor_frame_start_time_.reset();

@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_WIDGET_FRAME_WIDGET_H_
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_WIDGET_FRAME_WIDGET_H_
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -382,6 +383,16 @@ class PLATFORM_EXPORT FrameWidget {
   // other parameters are recorded earlier).
   virtual AnimationFrameTimingInfo* RecordRenderingUpdateEndTime(
       base::TimeTicks) = 0;
+
+  // Render start time for the active unpaused, non-nested BeginMainFrame
+  // rendering update, or null when context-paused or outside a real
+  // post-animate lifecycle update (e.g. while BeginMainFrame is on the stack
+  // or during synchronous non-BeginMainFrame paints).
+  virtual base::TimeTicks CurrentRenderStartTime() const = 0;
+
+  // Most recent non-zero BeginFrameId::source_id observed by an unpaused,
+  // non-nested BeginMainFrame, or 0 if none has been observed yet.
+  virtual uint64_t LastBeginMainFrameSourceId() const = 0;
   // https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/ConditionalTracing/explainer-for-loaf.md
   // `window` is the window creating the entry. Its origin restricts access to
   // the mark or measure, and its identity scopes which marks a measure can

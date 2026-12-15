@@ -7,22 +7,78 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "third_party/blink/public/common/metrics/document_update_reason.h"
+#include "third_party/blink/public/platform/task_type.h"
+#include "third_party/blink/public/web/web_lifecycle_update.h"
 #include "third_party/blink/public/web/web_script_source.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/core/core_probe_sink.h"
+#include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/scripted_animation_controller.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/web_frame_widget_impl.h"
+#include "third_party/blink/renderer/core/page/scoped_page_pauser.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_compositor.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/core/timing/animation_frame_timing_info.h"
 #include "third_party/blink/renderer/platform/bindings/lazy_source_location.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
+#include "third_party/blink/renderer/platform/widget/widget_base_client.h"
+#include "third_party/blink/renderer/platform/wtf/functional.h"
 
 namespace blink {
 
+namespace {
+
+class FakeAnimationFrameTimingMonitorClient final
+    : public GarbageCollected<FakeAnimationFrameTimingMonitorClient>,
+      public AnimationFrameTimingMonitor::Client {
+ public:
+  void ReportLongTaskTiming(base::TimeTicks,
+                            base::TimeTicks,
+                            ExecutionContext*) override {}
+  bool ShouldReportLongAnimationFrameTiming() const override { return true; }
+  bool RequestedMainFramePending() override { return true; }
+  ukm::UkmRecorder* MainFrameUkmRecorder() override { return nullptr; }
+  ukm::SourceId MainFrameUkmSourceId() override {
+    return ukm::kInvalidSourceId;
+  }
+};
+
+class ScopedMonitor {
+ public:
+  ScopedMonitor()
+      : client_(MakeGarbageCollected<FakeAnimationFrameTimingMonitorClient>()),
+        monitor_(MakeGarbageCollected<AnimationFrameTimingMonitor>(
+            *client_,
+            /*sink=*/nullptr)) {}
+  ~ScopedMonitor() { monitor_->Shutdown(); }
+
+  AnimationFrameTimingMonitor* operator->() const { return monitor_.Get(); }
+
+ private:
+  Persistent<FakeAnimationFrameTimingMonitorClient> client_;
+  Persistent<AnimationFrameTimingMonitor> monitor_;
+};
+
+}  // namespace
+
 class AnimationFrameTimingMonitorTest : public SimTest {
  protected:
+  void LoadEmptyDocument() {
+    SimRequest main_resource("https://example.com/test.html", "text/html");
+    LoadURL("https://example.com/test.html");
+    main_resource.Complete("<!doctype html>");
+    Compositor().BeginFrame();
+  }
+
   void TestAttribution(const String& url, const bool expected_presence) {
     constexpr char kHTMLString[] = R"HTML(
         <div id='update'></div>
@@ -382,6 +438,209 @@ TEST_F(AnimationFrameTimingMonitorTest,
       [&]() { return eval_string("window.promiseAttribution") != ""; }));
   EXPECT_EQ(eval_string("window.promiseAttribution"),
             "descendant|true|https://a.example.com/child.js");
+}
+
+TEST_F(AnimationFrameTimingMonitorTest,
+       NestedRenderingDuringContextPauseIgnored) {
+  LoadEmptyDocument();
+
+  LocalFrame* frame = MainFrame().GetFrame();
+  LocalDOMWindow& window = *frame->DomWindow();
+  WebFrameWidgetImpl& widget = GetWebFrameWidget();
+
+  const base::TimeTicks t0 = base::TimeTicks::Now() - base::Milliseconds(200);
+  const base::TimeTicks t1 = t0 + base::Milliseconds(60);
+  GetDocument()
+      .GetTaskRunner(TaskType::kInternalTest)
+      ->PostTask(FROM_HERE,
+                 blink::BindOnce(
+                     [](cc::LayerTreeHost* layer_tree_host,
+                        WebFrameWidgetImpl* widget, LocalFrame* frame,
+                        base::TimeTicks start, base::TimeTicks end) {
+                       layer_tree_host->SetNeedsAnimate();
+                       widget->OnTaskCompletedForFrame(start, end, frame);
+                     },
+                     blink::Unretained(Compositor().LayerTreeHost()),
+                     WrapPersistent(&widget), WrapPersistent(frame), t0, t1));
+  test::RunPendingTasks();
+
+  viz::BeginFrameArgs nested_args;
+  nested_args.frame_id = viz::BeginFrameId(/*source_id=*/2,
+                                           /*sequence_number=*/20);
+  nested_args.frame_time = base::TimeTicks::Now();
+
+  viz::BeginFrameArgs outer_args;
+  outer_args.frame_id = viz::BeginFrameId(/*source_id=*/1,
+                                          /*sequence_number=*/10);
+  outer_args.frame_time = nested_args.frame_time;
+
+  // Paused nested rendering before an outer BeginMainFrame (kPendingFrame) must
+  // be ignored and leave the pending frame and widget render state untouched.
+  {
+    ScopedPagePauser pauser;
+    ASSERT_TRUE(window.IsContextPaused());
+    widget.BeginMainFrame(nested_args);
+    EXPECT_TRUE(widget.CurrentRenderStartTime().is_null());
+    widget.UpdateLifecycle(WebLifecycleUpdate::kAll,
+                           DocumentUpdateReason::kTest);
+    EXPECT_EQ(widget.RecordRenderingUpdateEndTime(base::TimeTicks::Now()),
+              nullptr);
+    static_cast<WidgetBaseClient&>(widget).DidBeginMainFrame();
+  }
+  EXPECT_TRUE(widget.CurrentRenderStartTime().is_null());
+  EXPECT_NE(widget.LastBeginMainFrameSourceId(),
+            nested_args.frame_id.source_id);
+
+  const base::TimeTicks before_outer_bmf = base::TimeTicks::Now();
+  widget.BeginMainFrame(outer_args);
+  const base::TimeTicks after_outer_bmf = base::TimeTicks::Now();
+  EXPECT_FALSE(widget.CurrentRenderStartTime().is_null());
+  EXPECT_EQ(widget.LastBeginMainFrameSourceId(), outer_args.frame_id.source_id);
+
+  // Paused nested rendering while already in kRenderingFrame must neither
+  // overwrite outer frame metadata nor transition out of kRenderingFrame.
+  {
+    ScopedPagePauser pauser;
+    ASSERT_TRUE(window.IsContextPaused());
+    EXPECT_TRUE(widget.CurrentRenderStartTime().is_null());
+    widget.BeginMainFrame(nested_args);
+    widget.UpdateLifecycle(WebLifecycleUpdate::kAll,
+                           DocumentUpdateReason::kTest);
+    EXPECT_EQ(widget.RecordRenderingUpdateEndTime(base::TimeTicks::Now()),
+              nullptr);
+    static_cast<WidgetBaseClient&>(widget).DidBeginMainFrame();
+  }
+
+  EXPECT_FALSE(widget.CurrentRenderStartTime().is_null());
+  EXPECT_EQ(widget.LastBeginMainFrameSourceId(), outer_args.frame_id.source_id);
+
+  const base::TimeTicks end_time = base::TimeTicks::Now();
+  AnimationFrameTimingInfo* info =
+      widget.RecordRenderingUpdateEndTime(end_time);
+
+  ASSERT_NE(info, nullptr);
+  EXPECT_EQ(info->FrameStartTime(), t0);
+  EXPECT_EQ(info->BeginFrameId(), outer_args.frame_id);
+  EXPECT_EQ(info->RenderStartTime(), widget.CurrentRenderStartTime());
+  EXPECT_GE(info->RenderStartTime(), before_outer_bmf);
+  EXPECT_LE(info->RenderStartTime(), after_outer_bmf);
+  EXPECT_TRUE(info->StyleAndLayoutStartTime().is_null());
+  EXPECT_EQ(info->RenderEndTime(), end_time);
+  EXPECT_THAT(info->TaskIntervals(), testing::Contains(TimingInterval(t0, t1)));
+
+  static_cast<WidgetBaseClient&>(widget).DidBeginMainFrame();
+  EXPECT_TRUE(widget.CurrentRenderStartTime().is_null());
+}
+
+TEST_F(AnimationFrameTimingMonitorTest,
+       DidBeginMainFrameWithoutPaintReturnsToPendingFrame) {
+  LoadEmptyDocument();
+
+  LocalFrame* frame = MainFrame().GetFrame();
+  LocalDOMWindow& window = *frame->DomWindow();
+  ScopedMonitor monitor;
+
+  const base::TimeTicks t0 = base::TimeTicks::Now() - base::Milliseconds(200);
+  const base::TimeTicks t1 = t0 + base::Milliseconds(60);
+  monitor->WillProcessTask(t0);
+  monitor->OnMainThreadTaskCompleted(t0, t1, frame);
+
+  const viz::BeginFrameId aborted_frame_id(/*source_id=*/1,
+                                           /*sequence_number=*/10);
+  const viz::BeginFrameId final_frame_id(/*source_id=*/1,
+                                         /*sequence_number=*/11);
+
+  // BeginMainFrame finishes via DidBeginMainFrame without reaching paint.
+  const base::TimeTicks aborted_task_start = base::TimeTicks::Now();
+  monitor->WillProcessTask(aborted_task_start);
+  monitor->BeginMainFrame(window, aborted_frame_id, aborted_task_start);
+  monitor->DidBeginMainFrame();
+  monitor->OnMainThreadTaskCompleted(aborted_task_start, aborted_task_start,
+                                     /*frame=*/nullptr);
+
+  // Stray non-BeginMainFrame lifecycle work must now be ignored.
+  monitor->WillPerformStyleAndLayoutCalculation();
+  EXPECT_EQ(
+      monitor->RecordRenderingUpdateEndTime(window, base::TimeTicks::Now()),
+      nullptr);
+
+  // Subsequent frame-related task duration must still accumulate because the
+  // monitor returned to kPendingFrame (rather than kIdle or kRenderingFrame).
+  const base::TimeTicks t2 = t1 + base::Milliseconds(10);
+  const base::TimeTicks t3 = t2 + base::Milliseconds(80);
+  monitor->WillProcessTask(t2);
+  monitor->OnMainThreadTaskCompleted(t2, t3, frame);
+
+  const base::TimeTicks final_bmf_start = base::TimeTicks::Now();
+  monitor->WillProcessTask(final_bmf_start);
+  monitor->BeginMainFrame(window, final_frame_id, final_bmf_start);
+  const base::TimeTicks end_time = base::TimeTicks::Now();
+  AnimationFrameTimingInfo* info =
+      monitor->RecordRenderingUpdateEndTime(window, end_time);
+
+  ASSERT_NE(info, nullptr);
+  EXPECT_EQ(info->FrameStartTime(), t0);
+  EXPECT_EQ(info->BeginFrameId(), final_frame_id);
+  EXPECT_EQ(info->RenderStartTime(), final_bmf_start);
+  EXPECT_TRUE(info->StyleAndLayoutStartTime().is_null());
+  EXPECT_EQ(info->RenderEndTime(), end_time);
+  EXPECT_THAT(info->TaskIntervals(), testing::Contains(TimingInterval(t0, t1)));
+  EXPECT_THAT(info->TaskIntervals(), testing::Contains(TimingInterval(t2, t3)));
+}
+
+TEST_F(AnimationFrameTimingMonitorTest,
+       WebFrameWidgetNestedBeginMainFrameAndSyncPaintIgnored) {
+  LoadEmptyDocument();
+
+  viz::BeginFrameArgs outer_args;
+  outer_args.frame_id = viz::BeginFrameId(/*source_id=*/1,
+                                          /*sequence_number=*/10);
+  outer_args.frame_time = base::TimeTicks::Now();
+
+  viz::BeginFrameArgs nested_args;
+  nested_args.frame_id = viz::BeginFrameId(/*source_id=*/2,
+                                           /*sequence_number=*/20);
+  nested_args.frame_time = outer_args.frame_time;
+
+  bool nested_callback_ran = false;
+  GetDocument().GetScriptedAnimationController().EnqueueTask(blink::BindOnce(
+      [](WebFrameWidgetImpl* widget, const viz::BeginFrameArgs& nested_args,
+         bool* ran) {
+        *ran = true;
+        // Re-entrant rendering calls during BeginMainFrame's animate step
+        // (without context pause) must all be ignored by LoAF tracking.
+        // Calling BeginMainFrame first also confirms its AutoReset restores
+        // in_begin_main_frame_ to true for the subsequent calls.
+        widget->BeginMainFrame(nested_args);
+        EXPECT_TRUE(widget->CurrentRenderStartTime().is_null());
+        widget->UpdateLifecycle(WebLifecycleUpdate::kAll,
+                                DocumentUpdateReason::kTest);
+        EXPECT_EQ(widget->RecordRenderingUpdateEndTime(base::TimeTicks::Now() +
+                                                       base::Milliseconds(60)),
+                  nullptr);
+        static_cast<WidgetBaseClient*>(widget)->DidBeginMainFrame();
+      },
+      WrapPersistent(&GetWebFrameWidget()), nested_args,
+      blink::Unretained(&nested_callback_ran)));
+
+  GetWebFrameWidget().BeginMainFrame(outer_args);
+  ASSERT_TRUE(nested_callback_ran);
+  EXPECT_FALSE(GetWebFrameWidget().CurrentRenderStartTime().is_null());
+  EXPECT_EQ(GetWebFrameWidget().LastBeginMainFrameSourceId(),
+            outer_args.frame_id.source_id);
+
+  const base::TimeTicks end_time =
+      base::TimeTicks::Now() + base::Milliseconds(60);
+  AnimationFrameTimingInfo* info =
+      GetWebFrameWidget().RecordRenderingUpdateEndTime(end_time);
+
+  ASSERT_NE(info, nullptr);
+  EXPECT_EQ(info->BeginFrameId(), outer_args.frame_id);
+  EXPECT_TRUE(info->StyleAndLayoutStartTime().is_null());
+  EXPECT_EQ(info->RenderEndTime(), end_time);
+
+  static_cast<WidgetBaseClient&>(GetWebFrameWidget()).DidBeginMainFrame();
+  EXPECT_TRUE(GetWebFrameWidget().CurrentRenderStartTime().is_null());
 }
 
 }  // namespace blink
