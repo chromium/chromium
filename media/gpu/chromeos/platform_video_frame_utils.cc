@@ -491,11 +491,17 @@ gfx::GpuMemoryBufferHandle CreateGpuMemoryBufferHandle(
   switch (video_frame->storage_type()) {
     case VideoFrame::STORAGE_MAPPABLE_SHARED_IMAGE:
       handle = video_frame->GetGpuMemoryBufferHandle();
-      // TODO(crbug.com/1097956): handle a failure gracefully.
-      CHECK_EQ(handle.type, gfx::NATIVE_PIXMAP)
-          << "The cloned handle has an unexpected type: " << handle.type;
-      CHECK(!handle.native_pixmap_handle().planes.empty())
-          << "The cloned handle has no planes";
+      // A MappableSI-backed frame may surface a shared-memory handle instead
+      // of a NATIVE_PIXMAP (e.g. canvas.captureStream() feeding a VA-API
+      // encoder). Fail gracefully so the encoder can report an error instead
+      // of crashing the GPU process.
+      if (handle.type != gfx::NATIVE_PIXMAP ||
+          handle.native_pixmap_handle().planes.empty()) {
+        LOG(ERROR) << __func__
+                   << "(): cloned handle is not a non-empty NATIVE_PIXMAP "
+                   << "(type=" << handle.type << ")";
+        return gfx::GpuMemoryBufferHandle();
+      }
       break;
     case VideoFrame::STORAGE_DMABUFS: {
       const size_t num_planes = VideoFrame::NumPlanes(video_frame->format());

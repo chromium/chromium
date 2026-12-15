@@ -197,4 +197,43 @@ TEST(PlatformVideoFrameUtilsTest, CreateVideoFrame) {
   }
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+// Verifies that CreateGpuMemoryBufferHandle() returns an empty handle rather
+// than CHECK-crashing when a MappableSharedImage-backed VideoFrame surfaces a
+// shared-memory handle (crbug.com/539219223). The CHECK used to take down the
+// GPU process when VA-API encoders received frames produced by e.g.
+// canvas.captureStream().
+TEST(PlatformVideoFrameUtilsTest,
+     CreateGpuMemoryBufferHandleFailsGracefullyForSharedMemory) {
+  auto test_sii = base::MakeRefCounted<gpu::TestSharedImageInterface>();
+  constexpr VideoPixelFormat kPixelFormat = PIXEL_FORMAT_NV12;
+  constexpr gfx::Size kCodedSize(320, 240);
+  constexpr gfx::Rect kVisibleRect(kCodedSize);
+  constexpr gfx::Size kNaturalSize(kCodedSize);
+  constexpr gfx::ColorSpace kColorSpace(gfx::ColorSpace::CreateREC709());
+  constexpr gfx::BufferUsage kBufferUsage =
+      gfx::BufferUsage::VEA_READ_CAMERA_AND_CPU_READ_WRITE;
+
+  const std::optional<viz::SharedImageFormat> si_format =
+      VideoPixelFormatToSharedImageFormat(kPixelFormat);
+  ASSERT_TRUE(si_format);
+
+  gfx::GpuMemoryBufferHandle shmem_handle =
+      gpu::TestSharedImageInterface::CreateGMBHandle(*si_format, kCodedSize);
+  ASSERT_EQ(shmem_handle.type, gfx::SHARED_MEMORY_BUFFER);
+
+  scoped_refptr<VideoFrame> frame = CreateVideoFrameFromGpuMemoryBufferHandle(
+      std::move(shmem_handle), kPixelFormat, kColorSpace, kCodedSize,
+      kVisibleRect, kNaturalSize, base::TimeDelta(), kBufferUsage,
+      test_sii.get());
+  ASSERT_TRUE(frame);
+  ASSERT_EQ(frame->storage_type(), VideoFrame::STORAGE_MAPPABLE_SHARED_IMAGE);
+
+  gfx::GpuMemoryBufferHandle handle = CreateGpuMemoryBufferHandle(frame.get());
+  EXPECT_TRUE(handle.is_null());
+  EXPECT_NE(handle.type, gfx::NATIVE_PIXMAP);
+
+  EXPECT_FALSE(CreateNativePixmapDmaBuf(frame.get()));
+}
+
 }  // namespace media
