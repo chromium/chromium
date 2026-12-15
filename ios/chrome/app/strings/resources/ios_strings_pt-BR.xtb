@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Apelido</translation>
 <translation id="169048873465870056">Remover guia e excluir grupo?</translation>
 <translation id="1692115862433274081">Usar outra conta</translation>
+<translation id="1692775886887472370">Analise o plano de navegação automática</translation>
 <translation id="1698090540708020240">Importar senhas…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> selecionados</translation>
 <translation id="1702583479431863204">Site liberado</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Excluir em 1 mês</translation>
 <translation id="2161446265348023004">Mudar para janela aberta</translation>
 <translation id="2164946989711475905">Fazer login…</translation>
+<translation id="2169879829959363619">O Gemini escolhe quais sites vai usar para concluir essa tarefa e pode compartilhar suas informações pessoais. Você é responsável pelas ações do Gemini durante as ações.</translation>
 <translation id="2175927920773552910">QR code</translation>
 <translation id="2180338296831857171">Excluir endereços</translation>
 <translation id="218350106843433823">Preenchimento automático de senhas e chaves de acesso</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Mostra a última guia aberta em todos os dispositivos</translation>
 <translation id="325717987950204592">Toque em "Privacidade e segurança"</translation>
 <translation id="3259451381796379533">Esta conta não funciona com o Gemini. Faça login com outra Conta do Google.</translation>
+<translation id="3265340268770723962">Aprovar plano</translation>
 <translation id="3265736395246760288">Faça login mais rápido em qualquer dispositivo sincronizado.</translation>
 <translation id="3268166994745151153">Isso significa que você vai perder seu progresso atual</translation>
 <translation id="3272527697863656322">Cancelar</translation>
@@ -1496,6 +1499,7 @@ A "Transição" também deve ser ativada na seção "Geral" das configurações.
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Gerenciar apps conectados</translation>
 <translation id="567881659373499783">Versão <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Use o Gemini com cuidado e <ph name="BEGIN_LINK" />segurança<ph name="END_LINK" />. Você é responsável pelas ações do Gemini durante uma tarefa, incluindo erros e <ph name="BEGIN_LINK" />resultados inesperados<ph name="END_LINK" />, como compras.</translation>
 <translation id="5683499062697987550">Para usar e salvar senhas na sua Conta do Google, confirme sua identidade.</translation>
 <translation id="5684761169742812828">Esta senha foi exposta em um vazamento de dados na Internet. Caso você não possa mudar sua senha agora, o Google recomenda manter este aviso ativo para se lembrar de fazer isso mais tarde.</translation>
 <translation id="5691020463738411542">Sincronize as preferências da Navegação Segura entre dispositivos</translation>
@@ -2567,6 +2571,7 @@ Você pode reiniciar a qualquer momento.</translation>
 <translation id="8900845556227858314">App de navegador</translation>
 <translation id="8903042868629070803">Se você é maior de 18 anos, o Google também usa seu histórico para <ph name="BEGIN_LINK" />treinar modelos de IA generativa<ph name="END_LINK" />. Você pode <ph name="BEGIN_LINK" />desativar essa opção<ph name="END_LINK" /> para futuras conversas quando quiser.</translation>
 <translation id="890565330728586731">Voltar</translation>
+<translation id="8907218563710492903">Sempre</translation>
 <translation id="8907722425137681851">Encontrar na página…</translation>
 <translation id="8909135823018751308">Compartilhar...</translation>
 <translation id="8909459547399237818">Selecione o Gerenciador de senhas e toque em "Adicionar widget".</translation>

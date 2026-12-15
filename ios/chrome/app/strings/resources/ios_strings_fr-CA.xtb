@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Pseudo</translation>
 <translation id="169048873465870056">Retirer l'onglet et supprimer le groupe?</translation>
 <translation id="1692115862433274081">Utiliser un autre compte</translation>
+<translation id="1692775886887472370">Examiner le plan de navigation automatique</translation>
 <translation id="1698090540708020240">Importer des mots de passe…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> sélectionnés</translation>
 <translation id="1702583479431863204">Épinglage du site annulé</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Supprimer le fichier dans 1 mois</translation>
 <translation id="2161446265348023004">Retourner à la fenêtre ouverte</translation>
 <translation id="2164946989711475905">Se connecter…</translation>
+<translation id="2169879829959363619">Gemini choisit les sites à utiliser pour effectuer la tâche et pourrait partager vos renseignements personnels. Vous êtes responsable des actions de Gemini pendant l'exécution des tâches.</translation>
 <translation id="2175927920773552910">Code QR</translation>
 <translation id="2180338296831857171">Supprimer les adresses</translation>
 <translation id="218350106843433823">Remplissage automatique des mots de passe et des clés d'accès</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Votre dernier onglet ouvert sur tous vos appareils</translation>
 <translation id="325717987950204592">Touchez « Confidentialité et sécurité »</translation>
 <translation id="3259451381796379533">Ce compte ne fonctionnera pas avec Gemini. Se connecter avec un autre compte Google.</translation>
+<translation id="3265340268770723962">Approuver le plan</translation>
 <translation id="3265736395246760288">Connectez-vous plus rapidement à partir de l'un de vos appareils synchronisés.</translation>
 <translation id="3268166994745151153">Cela signifie que vous perdrez votre progression actuelle</translation>
 <translation id="3272527697863656322">Annuler</translation>
@@ -1496,6 +1499,7 @@ La fonction de transfert doit également être activée dans la section Généra
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Gérer les applis connectées</translation>
 <translation id="567881659373499783">Version <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Utilisez Gemini avec prudence et <ph name="BEGIN_LINK" />de manière sécuritaire<ph name="END_LINK" />. Vous êtes responsable des actions de Gemini pendant une tâche, y compris des erreurs et des <ph name="BEGIN_LINK" />résultats inattendus<ph name="END_LINK" /> comme les achats.</translation>
 <translation id="5683499062697987550">Pour utiliser et enregistrer des mots de passe dans votre compte Google, confirmez qu'il s'agit bien de vous.</translation>
 <translation id="5684761169742812828">Ce mot de passe a été exposé lors d'une violation de données sur Internet. Si vous n'avez pas le temps de le modifier maintenant, Google vous recommande de conserver cet avertissement pour vous en souvenir plus tard.</translation>
 <translation id="5691020463738411542">Synchronisez les préférences de navigation sécurisée sur tous les appareils</translation>
@@ -2567,6 +2571,7 @@ Vous pouvez le redémarrer à tout moment.</translation>
 <translation id="8900845556227858314">Appli de navigation</translation>
 <translation id="8903042868629070803">Si vous avez 18 ans ou plus, Google utilise également votre historique pour <ph name="BEGIN_LINK" />entraîner des modèles d'IA générative<ph name="END_LINK" />. Vous pouvez <ph name="BEGIN_LINK" />désactiver cette option<ph name="END_LINK" /> pour les clavardages futurs à tout moment.</translation>
 <translation id="890565330728586731">Retour</translation>
+<translation id="8907218563710492903">Toujours</translation>
 <translation id="8907722425137681851">Rechercher dans la page…</translation>
 <translation id="8909135823018751308">Partager...</translation>
 <translation id="8909459547399237818">Sélectionnez Gestionnaire de mots de passe, puis touchez Ajouter un widget</translation>

@@ -95,6 +95,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1086486568852410168">Søg med Google Lens</translation>
 <translation id="1090126737595388931">Ingen apps kører i baggrunden</translation>
 <translation id="109038914521989341">Angiv en årsag til, at du vil kopiere disse data:</translation>
+<translation id="1092336815781089546">Deaktiver for at skifte din side til Fokus</translation>
 <translation id="1094158807129647987">Spørg om "<ph name="SELECTION" />"</translation>
 <translation id="1095879482467973146">Google Adgangs­kode­admin­istrator på nettet</translation>
 <translation id="1097016918605049747">Denne side kunne ikke oversættes</translation>
@@ -1928,6 +1929,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3088052000289932193">Websitet anvender MIDI</translation>
 <translation id="3088325635286126843">&amp;Omdøb...</translation>
 <translation id="3089137131053189723">Søgningen blev ryddet</translation>
+<translation id="3089311951553368322">Promoveringen er afvist</translation>
 <translation id="3093714882666365141">Tillad ikke, at websites installerer betalingshandlers</translation>
 <translation id="3094521107841754472">Prisen er blevet ændret fra <ph name="PREVIOUS_PRICE" /> til <ph name="CURRENT_PRICE" />.</translation>
 <translation id="3099754485438181407">Prøv den nye stil i indstillingerne. Du kan altid gå tilbage til det klassiske udseende.</translation>
@@ -2942,6 +2944,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="4135370802895537423">Åbn link i højre visning</translation>
 <translation id="4137923333452716643">Fremhæv den tekst, du vil åbne i læsetilstand</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> – HID-enhed er tilsluttet</translation>
+<translation id="4142827529465076053"><ph name="PRESET_NAME" /> er beholdt</translation>
 <translation id="4146026355784316281">Åbn altid med systemets visningsprogram</translation>
 <translation id="4148957013307229264">Installerer...</translation>
 <translation id="4150201353443180367">Skærm</translation>
@@ -4515,6 +4518,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
   Offentlig eksponent (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bit):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Tillad, at data gemmes</translation>
+<translation id="5915683862610989323">Planlæg til senere</translation>
 <translation id="5916664084637901428">Til</translation>
 <translation id="59174027418879706">Aktiveret</translation>
 <translation id="5922493635960054020">Bloker adgang til JavaScript-optimeringen på nyligt besøgte websites. Kræver Beskyttet browsing</translation>
@@ -6025,6 +6029,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="7517292544534877198">Brug Googles standardkryptering til adgangskoderne på din Google-konto</translation>
 <translation id="7517959947270534934">Dit familiemedlem kan ikke modtage adgangskoder lige nu. Bed medlemmet om at opdatere Chrome og synkronisere sine adgangskoder.</translation>
 <translation id="7518079994230200553">Denne mulighed er ikke tilgængelig lige nu.</translation>
+<translation id="7518369641379048523">Skiftet til lodrette faner</translation>
 <translation id="752021853309481824">Log ind som <ph name="EMAIL" /> for at få adgang til dine gemte oplysninger m.m. på alle dine enheder</translation>
 <translation id="752098910262610337">Se genveje</translation>
 <translation id="7521805955117875767">Din bogmærkelinje blev skjult, fordi du ikke har brugt den for nylig</translation>
@@ -6473,6 +6478,7 @@ Opbevar din nøglefil på et sikkert sted. Du skal bruge den til at oprette nye 
 <translation id="803639495237134713">Tilpas tastaturgenvej</translation>
 <translation id="8036504271468642248">Forrige sætning</translation>
 <translation id="8037117027592400564">Læs hele teksten højt ved hjælp af talesyntese</translation>
+<translation id="8037262207035689217">Skiftet til <ph name="PRESET_NAME" /></translation>
 <translation id="8037357227543935929">Spørg (standardindstilling)</translation>
 <translation id="803771048473350947">Fil</translation>
 <translation id="8037801708772278989">Tjekket lige nu</translation>

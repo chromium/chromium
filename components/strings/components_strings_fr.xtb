@@ -415,6 +415,7 @@ Par défaut, ce type d'accès est bloqué par vos paramètres de confidentialit�
 <translation id="1683083957814090281">Mettez à jour votre véhicule de manière sécurisée</translation>
 <translation id="168693727862418163">La valeur de la règle n'a pas été validée par rapport à son schéma et sera ignorée.</translation>
 <translation id="168841957122794586">Le certificat du serveur contient une clé de chiffrement faible.</translation>
+<translation id="1688473540025662423">Supprimer <ph name="ATTACHMENT_TITLE" /></translation>
 <translation id="1688718429648938412">Enregistrez la carte de fidélité dans Wallet</translation>
 <translation id="1689333818294560261">Nom de la carte</translation>
 <translation id="1699651774646344471">Vous pouvez désormais utiliser les adresses de votre compte Google</translation>
@@ -905,6 +906,7 @@ Par défaut, ce type d'accès est bloqué par vos paramètres de confidentialit�
 <translation id="2482878487686419369">Notifications</translation>
 <translation id="248348093745724435">Règles associées à la machine</translation>
 <translation id="248395913932153421">Jour</translation>
+<translation id="2484466472376869486">Votre historique s'affichera ici</translation>
 <translation id="2491120439723279231">Le certificat du serveur contient des erreurs.</translation>
 <translation id="2491414235131909199">Cette page a été bloquée par une extension</translation>
 <translation id="2493122313108999546">Redimensionnée</translation>

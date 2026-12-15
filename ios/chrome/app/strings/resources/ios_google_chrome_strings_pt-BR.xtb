@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="pt-BR">
+<translation id="1074351264807130949">O Gemini no Chrome usa a navegação automática para acessar suas guias e ajudar no dia a dia, agendando compromissos, criando carrinhos de compras e muito mais. Ele mostra as etapas e pede sua confirmação antes de realizar ações sensíveis. Você pode parar ou assumir o controle a qualquer momento.</translation>
 <translation id="1076643793026027628">O Chrome abre automaticamente os links anônimos do YouTube na navegação anônima.</translation>
 <translation id="1081114897601629648">As senhas a seguir não foram importadas para o Gerenciador de Senhas do Google porque não atendem aos requisitos.</translation>
 <translation id="1086486568852410168">Pesquisar com o Lens</translation>
@@ -243,6 +244,7 @@ Aguarde alguns minutos antes de trocar de conta. Se você mudar de conta agora, 
 <translation id="6373751563207403289">A Confirmação de segurança protege você contra violações de dados, sites perigosos e muito mais. Receba alertas sobre problemas de privacidade ou segurança que o Chrome detectar.</translation>
 <translation id="6389317667633680932">Conheça novos recursos para aproveitar o navegador ao máximo.</translation>
 <translation id="6427126399757991875">Sua organização está configurando o Chrome…</translation>
+<translation id="6453685805545451386">Use a navegação automática do Chrome para ter mais produtividade</translation>
 <translation id="6481963882741794338">Vincular o Chrome e outros Serviços do Google para personalização e outras finalidades</translation>
 <translation id="6484712497741564393">Login feito como <ph name="EMAIL" />.
 

@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Přezdívka</translation>
 <translation id="169048873465870056">Odstranit kartu a smazat skupinu?</translation>
 <translation id="1692115862433274081">Použít jiný účet</translation>
+<translation id="1692775886887472370">Zkontrolujte plán automatického procházení</translation>
 <translation id="1698090540708020240">Importovat hesla…</translation>
 <translation id="1700629756560807968">Počet vybraných položek: <ph name="NUMBER_OF_SELECTED_BOOKMARKS" /></translation>
 <translation id="1702583479431863204">Web byl odepnut</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Za měsíc smazat</translation>
 <translation id="2161446265348023004">Přepnout na otevřené okno</translation>
 <translation id="2164946989711475905">Přihlásit se…</translation>
+<translation id="2169879829959363619">Gemini vybere, které weby použije k dokončení úkolu, a může sdílet vaše osobní údaje. Za akce Gemini během plnění úkolů nesete odpovědnost.</translation>
 <translation id="2175927920773552910">QR kód</translation>
 <translation id="2180338296831857171">Smazat adresy</translation>
 <translation id="218350106843433823">Automatické vyplňování hesel a přístupových klíčů</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Naposledy otevřená karta ze všech vašich zařízení</translation>
 <translation id="325717987950204592">Klepněte na Ochrana soukromí a zabezpečení</translation>
 <translation id="3259451381796379533">Tento účet nebude s Gemini fungovat. Přihlaste se pomocí jiného účtu Google.</translation>
+<translation id="3265340268770723962">Schválit plán</translation>
 <translation id="3265736395246760288">Přihlašujte se ze svých synchronizovaných zařízení rychleji.</translation>
 <translation id="3268166994745151153">Přijdete o aktuální postup</translation>
 <translation id="3272527697863656322">Zrušit</translation>
@@ -1496,6 +1499,7 @@ Funkce Handoff musí být povolena také v Nastavení v sekci Obecné a zaříze
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Spravovat připojené aplikace</translation>
 <translation id="567881659373499783">Verze <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Používejte Gemini opatrně a <ph name="BEGIN_LINK" />bezpečně<ph name="END_LINK" />. Nesete odpovědnost za akce Gemini během úkolu, včetně chyb a <ph name="BEGIN_LINK" />neočekávaných výsledků<ph name="END_LINK" />, jako jsou nákupy.</translation>
 <translation id="5683499062697987550">Pokud chcete používat a ukládat hesla ve svém účtu Google, ověřte svoji totožnost.</translation>
 <translation id="5684761169742812828">Toto heslo bylo vyzrazeno při porušení zabezpečení údajů na internetu. Pokud nemáte čas hned ho změnit, doporučuje Google ponechat si toto upozornění jako připomenutí na později.</translation>
 <translation id="5691020463738411542">Synchronizujte nastavení bezpečného prohlížení mezi zařízeními</translation>
@@ -2567,6 +2571,7 @@ Kdykoli můžete začít znovu.</translation>
 <translation id="8900845556227858314">Prohlížeč</translation>
 <translation id="8903042868629070803">Pokud je vám alespoň 18 let, Google vaši historii používá také k <ph name="BEGIN_LINK" />trénování modelů generativní umělé inteligence<ph name="END_LINK" />. Pro budoucí chaty to můžete kdykoli <ph name="BEGIN_LINK" />vypnout<ph name="END_LINK" />.</translation>
 <translation id="890565330728586731">Zpět</translation>
+<translation id="8907218563710492903">Vždy</translation>
 <translation id="8907722425137681851">Najít na stránce…</translation>
 <translation id="8909135823018751308">Sdílet…</translation>
 <translation id="8909459547399237818">Vyberte Správce hesel a potom klepněte na Přidat widget</translation>

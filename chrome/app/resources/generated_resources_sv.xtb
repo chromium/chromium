@@ -2623,6 +2623,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3786224729726357296">Radera webbplatsdata och behörigheter för <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Statisk rad</translation>
 <translation id="3787434344076711519">Väntar på översättning</translation>
+<translation id="378881628763859478">Nästa möte är i morgon kl. <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">SharePoint- och OneDrive-filer</translation>
 <translation id="3789493399245366422">helskärmsläge, maximera, visa i helskärm, dölj verktygsfält, presentation, F11</translation>
 <translation id="3789841737615482174">Installera</translation>
@@ -2904,6 +2905,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Inställningarna har sparats och synkroniseringen startats.</translation>
+<translation id="4090539374356483788">Inga möten i dag</translation>
 <translation id="4091346685368677743">Dela med systemljud. Ljudet stängs av på enheten för att undvika rundgång.</translation>
 <translation id="4092709865241032354">Hjälp Google Lösenordshantering att spara dina inloggningsuppgifter genom att lägga till ditt användarnamn för den här webbplatsen</translation>
 <translation id="4093955363990068916">Lokal fil:</translation>
@@ -4038,6 +4040,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5357010010552553606">Får inte aktivera helskärm automatiskt</translation>
 <translation id="5359910752122114278">1 resultat</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> flik</translation>
+<translation id="5361178654165527562">Möten för de kommande sju dagarna visas här</translation>
 <translation id="5362741141255528695">Välj privat nyckelfil.</translation>
 <translation id="536278396489099088">Systemstatus och rapporter för ChromeOS</translation>
 <translation id="5362916924854054326">Visa inte SharePoint- och OneDrive-filer</translation>
@@ -5643,6 +5646,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="71200494435060621">Gå med som <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Smarta bindestreck</translation>
 <translation id="7123030151043029868">Får ladda ned flera filer automatiskt</translation>
+<translation id="7123552243137865079">Möten för i dag och i morgon visas här</translation>
 <translation id="7124712201233930202">Organisationens policyer efterlevdes inte</translation>
 <translation id="7125576351373654452">Logga in om du vill ha dina tillägg med mera på alla dina enheter</translation>
 <translation id="7127980134843952133">Nedladdningshistorik</translation>
@@ -6592,6 +6596,7 @@ Spara nyckelfilen på ett säkert ställe. Den behövs om du ska skapa nya versi
 <translation id="8160775796528709999">Få ljud- och videouppspelning textad genom att aktivera Livetextning i inställningarna</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Fortsätt surfa</translation>
+<translation id="8162119658466024976">Nästa möte är på <ph name="DAY" /> kl. <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Flytta fliken till ett nytt fönster}other{Flytta flikarna till ett nytt fönster}}</translation>
 <translation id="8163152278172770963">Tillåt inte webbplatser att öppna bild-i-bild automatiskt</translation>
 <translation id="8163708146810922598">äldsta</translation>

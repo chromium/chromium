@@ -95,6 +95,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="1086486568852410168">Caută cu Google Lens</translation>
 <translation id="1090126737595388931">Nu rulează aplicații în fundal</translation>
 <translation id="109038914521989341">Introdu un motiv pentru copierea acestor date:</translation>
+<translation id="1092336815781089546">Dezactivează pentru a comuta pagina la modul Focalizare</translation>
 <translation id="1094158807129647987">Întreabă despre <ph name="SELECTION" /></translation>
 <translation id="1095879482467973146">Managerul de parole Google pe web</translation>
 <translation id="1097016918605049747">Pagina nu a putut fi tradusă</translation>
@@ -1914,6 +1915,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="3088052000289932193">Site-ul folosește dispozitive MIDI</translation>
 <translation id="3088325635286126843">&amp;Redenumiți...</translation>
 <translation id="3089137131053189723">Căutarea a fost ștearsă</translation>
+<translation id="3089311951553368322">Promoția a fost închisă</translation>
 <translation id="3093714882666365141">Nu permite site-urilor să instaleze handlere pentru plăți</translation>
 <translation id="3094521107841754472">Prețul s-a modificat de la <ph name="PREVIOUS_PRICE" /> la <ph name="CURRENT_PRICE" />.</translation>
 <translation id="3099754485438181407">Încearcă noul stil în setări. Poți reveni oricând la aspectul clasic.</translation>
@@ -2927,6 +2929,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="4135370802895537423">Deschide linkul în afișarea din dreapta</translation>
 <translation id="4137923333452716643">Evidențiază textul pe care vrei să-l deschizi în modul de lectură</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> – dispozitiv HID conectat</translation>
+<translation id="4142827529465076053">S-a păstrat <ph name="PRESET_NAME" /></translation>
 <translation id="4146026355784316281">Deschide întotdeauna cu Utilitarul de vizualizare al sistemului</translation>
 <translation id="4148957013307229264">Se instalează...</translation>
 <translation id="4150201353443180367">Ecran</translation>
@@ -4498,6 +4501,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
   Exponent public (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> (de) biți):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Permite salvarea datelor</translation>
+<translation id="5915683862610989323">Programează pe mai târziu</translation>
 <translation id="5916664084637901428">Activat</translation>
 <translation id="59174027418879706">Activat</translation>
 <translation id="5922493635960054020">Blochează accesul la instrumentul de optimizare pentru JavaScript pe site-urile accesate recent. Este necesară Navigarea sigură</translation>
@@ -6008,6 +6012,7 @@ Mai ai # de parole compromise. Managerul de parole Google recomandă să verific
 <translation id="7517292544534877198">Folosește criptarea prestabilită de la Google pentru parolele din Contul Google</translation>
 <translation id="7517959947270534934">Momentan, membrul familiei nu poate primi parole. Solicită-i să actualizeze Chrome și să-și sincronizeze parolele.</translation>
 <translation id="7518079994230200553">Momentan, opțiunea nu este disponibilă.</translation>
+<translation id="7518369641379048523">S-a trecut la filele verticale</translation>
 <translation id="752021853309481824">Pentru a accesa informațiile salvate și alte date pe toate dispozitivele, conectează-te ca <ph name="EMAIL" /></translation>
 <translation id="752098910262610337">Afișează comenzile rapide</translation>
 <translation id="7521805955117875767">Bara de marcaje a fost ascunsă deoarece nu ai folosit-o recent</translation>
@@ -6456,6 +6461,7 @@ Păstrează fișierul cu cheia într-un loc sigur. Acesta va fi necesar la crear
 <translation id="803639495237134713">Personalizează comanda rapidă de la tastatură</translation>
 <translation id="8036504271468642248">Propoziția anterioară</translation>
 <translation id="8037117027592400564">Citește tot textul rostit folosind vorbirea sintetizată</translation>
+<translation id="8037262207035689217">S-a trecut la <ph name="PRESET_NAME" /></translation>
 <translation id="8037357227543935929">Solicită (în mod prestabilit)</translation>
 <translation id="803771048473350947">Fișier</translation>
 <translation id="8037801708772278989">A rulat adineauri</translation>

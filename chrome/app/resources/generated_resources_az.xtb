@@ -2618,6 +2618,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="3786224729726357296"><ph name="SITE" /> üçün sayt datasını və icazələri silin</translation>
 <translation id="3786890785076278600">Statik sətir</translation>
 <translation id="3787434344076711519">Tərcümə gözlənilir</translation>
+<translation id="378881628763859478">Növbəti görüşünüz sabah saat <ph name="START_TIME" /> radələrindədir</translation>
 <translation id="3789432704615470433">SharePoint və OneDrive faylları</translation>
 <translation id="3789493399245366422">tam ekran, tam-ekran, böyütmək, immersiv, alətlər panelini gizlətmək, təqdimat, F11</translation>
 <translation id="3789841737615482174">Quraşdırın</translation>
@@ -2897,6 +2898,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="4086790464420017258">Tapşırığınızı başlatmağa hazırlanır…</translation>
 <translation id="4087089424473531098">Artırma yaradıldı: <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Ayar yadda saxlandı. Sinxronizasiya başladı.</translation>
+<translation id="4090539374356483788">Bu gün görüş yoxdur</translation>
 <translation id="4091346685368677743">Sistem audiosu ilə paylaşın. Rəyin qarşısını almaq üçün bu cihaz səssiz ediləcək.</translation>
 <translation id="4092709865241032354">Google Parol Menecerinin giriş məlumatlarını yadda saxlaması üçün bu sayt üzrə istifadəçi adı əlavə edin</translation>
 <translation id="4093955363990068916">Yerli fayl:</translation>
@@ -4032,6 +4034,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="5357010010552553606">Tam ekrana avtomatik daxil olmaq icazəsi verilməyib</translation>
 <translation id="5359910752122114278">1 nəticə</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> Tab</translation>
+<translation id="5361178654165527562">Növbəti 7 gün üçün görüşlər burada göstərilir</translation>
 <translation id="5362741141255528695">Xüsusi açar faylını seçin.</translation>
 <translation id="536278396489099088">ChromeOS sistem vəziyyəti və hesabatları</translation>
 <translation id="5362916924854054326">SharePoint və OneDrive fayllarını göstərməyin</translation>
@@ -5641,6 +5644,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="71200494435060621"><ph name="OWNER_FULL_NAME" /> olaraq qoşulun</translation>
 <translation id="7121728544325372695">Ağıllı Tirelər</translation>
 <translation id="7123030151043029868">Çoxsaylı faylların avtomatik endirilməsinə icazə verilib</translation>
+<translation id="7123552243137865079">Bu gün və sabah üçün görüşlər burada göstərilir</translation>
 <translation id="7124712201233930202">Təşkilatınızın siyasətlərinə cavab verilmir</translation>
 <translation id="7125576351373654452">Daxil olaraq bütün cihazlarda artırmaları və daha çoxunu əldə edin</translation>
 <translation id="7127980134843952133">Endirmə tarixi</translation>
@@ -6595,6 +6599,7 @@ Açar faylınızı güvənli yerdə saxlayın.</translation>
 <translation id="8160775796528709999">Ayarlarda Canlı Altyazını aktivləşdirməklə audio və videonuz üçün altyazılar əldə edin</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Baxmağa davam edin</translation>
+<translation id="8162119658466024976">Növbəti görüşünüz <ph name="DAY" /> saat <ph name="START_TIME" /> radələrindədir</translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Tabeli Yeni Pəncərəyə Köçürün}other{Tabelləri Yeni Pəncərəyə Köçürün}}</translation>
 <translation id="8163152278172770963">Saytlara şəkildə şəkil rejiminə avtomatik daxil olmaq icazəsi verməyin</translation>
 <translation id="8163708146810922598">ən köhnə</translation>

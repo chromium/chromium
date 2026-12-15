@@ -95,6 +95,7 @@
 <translation id="1086486568852410168">使用 Google 智能镜头搜索</translation>
 <translation id="1090126737595388931">没有任何后台应用在运行</translation>
 <translation id="109038914521989341">请输入复制此数据的原因：</translation>
+<translation id="1092336815781089546">关闭此选项可将页面切换到专注模式</translation>
 <translation id="1094158807129647987">就“<ph name="SELECTION" />”提问</translation>
 <translation id="1095879482467973146">网页版 Google 密码管理工具</translation>
 <translation id="1097016918605049747">无法翻译此网页</translation>
@@ -1914,6 +1915,7 @@
 <translation id="3088052000289932193">此网站正在使用 MIDI</translation>
 <translation id="3088325635286126843">重命名(&amp;R)...</translation>
 <translation id="3089137131053189723">搜索记录已清除</translation>
+<translation id="3089311951553368322">已关闭宣传横幅</translation>
 <translation id="3093714882666365141">不允许网站安装付款处理程序</translation>
 <translation id="3094521107841754472">价格已从 <ph name="PREVIOUS_PRICE" /> 变为 <ph name="CURRENT_PRICE" />。</translation>
 <translation id="3099754485438181407">在设置中试试新风格。您随时可以切换回经典外观。</translation>
@@ -2925,6 +2927,7 @@
 <translation id="4135370802895537423">在右侧视图中打开链接</translation>
 <translation id="4137923333452716643">选中您想在阅读模式下打开的文字</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> - HID 设备已连接</translation>
+<translation id="4142827529465076053">已保留<ph name="PRESET_NAME" /></translation>
 <translation id="4146026355784316281">始终使用系统查看器打开</translation>
 <translation id="4148957013307229264">正在安装...</translation>
 <translation id="4150201353443180367">显示</translation>
@@ -4494,6 +4497,7 @@
   公开指数（<ph name="PUBLIC_EXPONENT_NUM_BITS" />位）：
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">允许保存数据</translation>
+<translation id="5915683862610989323">安排在以后重启</translation>
 <translation id="5916664084637901428">已启用</translation>
 <translation id="59174027418879706">已启用</translation>
 <translation id="5922493635960054020">禁止在新访问的网站上使用 JavaScript 优化工具。需要启用安全浏览功能</translation>
@@ -6001,6 +6005,7 @@
 <translation id="7517292544534877198">使用 Google 的默认加密方式加密您 Google 账号中的密码</translation>
 <translation id="7517959947270534934">您的家庭成员目前无法接收密码。请让他们更新 Chrome 并同步其密码。</translation>
 <translation id="7518079994230200553">目前无法使用此选项。</translation>
+<translation id="7518369641379048523">已切换到垂直标签页</translation>
 <translation id="752021853309481824">如需获取您所有设备上保存的各种信息，请以 <ph name="EMAIL" /> 的身份登录</translation>
 <translation id="752098910262610337">显示快捷方式</translation>
 <translation id="7521805955117875767">书签栏已被隐藏，因为您近期没有使用过它</translation>
@@ -6449,6 +6454,7 @@
 <translation id="803639495237134713">自定义键盘快捷键</translation>
 <translation id="8036504271468642248">上一句</translation>
 <translation id="8037117027592400564">读取使用合成语音说出的所有文字</translation>
+<translation id="8037262207035689217">已切换到<ph name="PRESET_NAME" /></translation>
 <translation id="8037357227543935929">询问（默认）</translation>
 <translation id="803771048473350947">文件</translation>
 <translation id="8037801708772278989">刚刚检查过</translation>

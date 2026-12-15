@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="ro">
+<translation id="1074351264807130949">Gemini în Chrome folosește navigarea automată pentru a lucra în filele tale și a te ajuta să faci mai multe, de exemplu, să programezi întâlniri, să creezi coșuri de cumpărături și multe altele. Acesta îți arată care sunt pașii pe care îi parcurge și încearcă să confirme înainte de a face acțiuni sensibile. Poți să oprești serviciul sau să preiei controlul oricând.</translation>
 <translation id="1076643793026027628">Chrome deschide automat linkurile YouTube incognito în modul incognito.</translation>
 <translation id="1081114897601629648">Următoarele parole nu au fost importate în Managerul de parole Google deoarece nu corespund cerințelor.</translation>
 <translation id="1086486568852410168">Caută cu Google Lens</translation>
@@ -245,6 +246,7 @@ Așteaptă câteva minute înainte să schimbi contul. Dacă schimbi conturile a
 <translation id="6373751563207403289">Verificarea de siguranță te protejează împotriva încălcării securității datelor, a site-urilor nesigure și nu numai. Primește alerte cu privire la orice probleme de confidențialitate sau de securitate pe care Chrome le detectează pentru tine.</translation>
 <translation id="6389317667633680932">Explorează noile funcții care te ajută să profiți din plin de Chrome.</translation>
 <translation id="6427126399757991875">Organizația ta configurează Chrome...</translation>
+<translation id="6453685805545451386">Lucrează productiv cu navigarea automată în Chrome</translation>
 <translation id="6481963882741794338">Conectează Chrome și alte servicii Google pentru personalizare și alte scopuri</translation>
 <translation id="6484712497741564393">Te-ai conectat ca <ph name="EMAIL" />.
 

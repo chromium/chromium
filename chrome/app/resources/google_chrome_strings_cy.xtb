@@ -417,6 +417,7 @@ Os nad yw'r dudalen hon yn gweithio fel y disgwylir, rhowch gynnig ar ganiatáu 
 <translation id="5152381187352661267">Sgiliau yn Chrome</translation>
 <translation id="5163087008893166964">Croeso i Chrome; agorwyd ffenestr porwr newydd</translation>
 <translation id="5166439563123238795">Mae angen caniatâd i olrhain eich dwylo ar Chrome</translation>
+<translation id="5168954962162525521">Gofyn am y dudalen hon</translation>
 <translation id="5169778651486082413">Defnyddiwch eich cyfrineiriau gyda Chrome ar eich ffôn</translation>
 <translation id="5170938038195470297">Ni ellir defnyddio'ch proffil oherwydd ei fod yn dod o fersiwn mwy diweddar o Google Chrome.
 
@@ -867,6 +868,7 @@ Ni ellir cadw nodau tudalen newydd yn eich cyfrif nes i chi ddileu rhai. Os bydd
 <translation id="93760716455950538">Ailddechrau ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Dad-rannu Tab gyda Google Search}zero{Dad-rannu # Tab gyda Google Search}two{Dad-rannu # Dab gyda Google Search}few{Dad-rannu # Thab gyda Google Search}many{Dad-rannu # Thab gyda Google Search}other{Dad-rannu # Tab gyda Google Search}}</translation>
 <translation id="945522503751344254">Danfon adborth</translation>
+<translation id="977913350136942227">Cau Google Lens</translation>
 <translation id="983803489796659991">Methodd y gosodiad oherwydd nad oes gan y gweinydd diweddaru unrhyw ddata hash ar gyfer yr ap.</translation>
 <translation id="989816563149873169">Gall <ph name="SHORTCUT" /> newid rhwng proffiliau Chrome</translation>
 </translationbundle>

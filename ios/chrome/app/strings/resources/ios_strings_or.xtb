@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">ଡାକନାମ</translation>
 <translation id="169048873465870056">ଟାବକୁ କାଢ଼ି ଦେଇ ଗ୍ରୁପକୁ ଡିଲିଟ କରିବେ?</translation>
 <translation id="1692115862433274081">ଅନ୍ୟ ଏକ ଆକାଉଣ୍ଟ ବ୍ୟବହାର କରନ୍ତୁ</translation>
+<translation id="1692775886887472370">ସ୍ୱତଃ ବ୍ରାଉଜ ପ୍ଲାନର ରିଭ୍ୟୁ କରନ୍ତୁ</translation>
 <translation id="1698090540708020240">ପାସୱାର୍ଡଗୁଡ଼ିକୁ ଇମ୍ପୋର୍ଟ କରନ୍ତୁ…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> ଚୟନ କରାଯାଇଛି</translation>
 <translation id="1702583479431863204">ସାଇଟକୁ ଅନପିନ କରାଯାଇଛି</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">1 ମାସରେ ଡିଲିଟ କରନ୍ତୁ</translation>
 <translation id="2161446265348023004">ଖୋଲା ଥିବା ୱିଣ୍ଡୋକୁ ସୁଇଚ କରନ୍ତୁ</translation>
 <translation id="2164946989711475905">ସାଇନ ଇନ କରନ୍ତୁ…</translation>
+<translation id="2169879829959363619">ଟାସ୍କ ସମ୍ପୂର୍ଣ୍ଣ କରିବା ପାଇଁ କେଉଁ ସାଇଟଗୁଡ଼ିକୁ ବ୍ୟବହାର କରିବ ତାହା Gemini ବାଛେ ଏବଂ ଆପଣଙ୍କ ବ୍ୟକ୍ତିଗତ ସୂଚନାକୁ ସେୟାର କରିପାରେ। ଟାସ୍କଗୁଡ଼ିକ ଚାଲିଥିବା ସମୟରେ Geminiର କାର୍ଯ୍ୟ ପାଇଁ ଆପଣ ଦାୟୀ ଅଟନ୍ତି।</translation>
 <translation id="2175927920773552910">QR କୋଡ୍</translation>
 <translation id="2180338296831857171">ଠିକଣାଗୁଡ଼ିକୁ ଡିଲିଟ କରନ୍ତୁ</translation>
 <translation id="218350106843433823">ପାସୱାର୍ଡ ଏବଂ ପାସକୀ ଅଟୋଫିଲ କରନ୍ତୁ</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">ଆପଣଙ୍କର ସମସ୍ତ ଡିଭାଇସରେ ଆପଣଙ୍କ ଗତ ଖୋଲା ଥିବା ଟାବ</translation>
 <translation id="325717987950204592">"ଗୋପନୀୟତା ଏବଂ ସୁରକ୍ଷା" ଟାପ କରନ୍ତୁ</translation>
 <translation id="3259451381796379533">ଏହି ଆକାଉଣ୍ଟ Gemini ସହ କାମ କରିବ ନାହିଁ। ଏକ ଭିନ୍ନ Google ଆକାଉଣ୍ଟ ମାଧ୍ୟମରେ ସାଇନ ଇନ କରନ୍ତୁ।</translation>
+<translation id="3265340268770723962">ପ୍ଲାନକୁ ଅନୁମୋଦନ କରନ୍ତୁ</translation>
 <translation id="3265736395246760288">ଆପଣଙ୍କର ସିଙ୍କ ହୋଇଥିବା ଯେ କୌଣସି ଡିଭାଇସରୁ ଶୀଘ୍ର ସାଇନ ଇନ କରନ୍ତୁ।</translation>
 <translation id="3268166994745151153">ଏହାର ଅର୍ଥ ହେଉଛି ଆପଣ ଆପଣଙ୍କ ବର୍ତ୍ତମାନର ପ୍ରୋଗ୍ରେସ ହରାଇବେ</translation>
 <translation id="3272527697863656322">ବାତିଲ୍ କରନ୍ତୁ</translation>
@@ -1496,6 +1499,7 @@ Handoff, ନିଶ୍ଚିତ ରୂପେ ସେଟିଂସ୍‍ର ସା�
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">କନେକ୍ଟ ହୋଇଥିବା ଆପ୍ସକୁ ପରିଚାଳନା କରନ୍ତୁ</translation>
 <translation id="567881659373499783"><ph name="PRODUCT_VERSION" /> ସଂସ୍କରଣ</translation>
+<translation id="5681317534997853121">ସାବଧାନତାର ସହ ଏବଂ <ph name="BEGIN_LINK" />ସୁରକ୍ଷିତ ଭାବେ<ph name="END_LINK" /> Gemini ବ୍ୟବହାର କରନ୍ତୁ। ଏକ ଟାସ୍କ ଚାଲିଥିବା ସମୟରେ ତ୍ରୁଟି ଏବଂ କ୍ରୟ ପରି <ph name="BEGIN_LINK" />ଅପ୍ରତ୍ୟାଶିତ ଫଳାଫଳ<ph name="END_LINK" /> ସମେତ Geminiର କାର୍ଯ୍ୟ ପାଇଁ ଆପଣ ଦାୟୀ ଅଟନ୍ତି।</translation>
 <translation id="5683499062697987550">ଆପଣଙ୍କ Google ଆକାଉଣ୍ଟରେ ପାସୱାର୍ଡଗୁଡ଼ିକୁ ବ୍ୟବହାର ଏବଂ ସେଭ କରିବା ପାଇଁ ଏହା ଆପଣ ବୋଲି ଯାଞ୍ଚ କରନ୍ତୁ।</translation>
 <translation id="5684761169742812828">ଇଣ୍ଟରନେଟରେ ଏକ ଡାଟା ଉଲ୍ଲଙ୍ଘନ ଯୋଗୁଁ ଏହି ପାସୱାର୍ଡଟି ଚୋରି ହୋଇଯାଇଛି। ବର୍ତ୍ତମାନ ଏହାକୁ ପରିବର୍ତ୍ତନ କରିବା ପାଇଁ ଯଦି ଆପଣଙ୍କର ସମୟ ନାହିଁ, ତେବେ ଆପଣ ପରେ ନିଜକୁ ରିମାଇଣ୍ଡ କରିବା ପାଇଁ ଏହି ଚେତାବନୀ ରଖିବାକୁ Google ସୁପାରିଶ କରେ।</translation>
 <translation id="5691020463738411542">ସମଗ୍ର ଡିଭାଇସରେ ସୁରକ୍ଷିତ ବ୍ରାଉଜିଂ ପସନ୍ଦଗୁଡ଼ିକୁ ସିଙ୍କ କରନ୍ତୁ</translation>
@@ -2567,6 +2571,7 @@ Handoff, ନିଶ୍ଚିତ ରୂପେ ସେଟିଂସ୍‍ର ସା�
 <translation id="8900845556227858314">ବ୍ରାଉଜର ଆପ</translation>
 <translation id="8903042868629070803">ଯଦି ଆପଣଙ୍କ ବୟସ 18 ବର୍ଷ କିମ୍ବା ତା'ଠାରୁ ଅଧିକ ହୋଇଥାଏ, ତେବେ Google <ph name="BEGIN_LINK" />ଜେନେରେଟିଭ AI ମଡେଲଗୁଡ଼ିକୁ ଟ୍ରେନ କରିବା<ph name="END_LINK" /> ପାଇଁ ମଧ୍ୟ ଆପଣଙ୍କ ଇତିହାସକୁ ବ୍ୟବହାର କରେ। ଆପଣ ଯେ କୌଣସି ସମୟରେ ଭବିଷ୍ୟତର ଚାଟଗୁଡ଼ିକ ପାଇଁ <ph name="BEGIN_LINK" />ଏହାକୁ ବନ୍ଦ<ph name="END_LINK" /> କରିପାରିବେ।</translation>
 <translation id="890565330728586731">ପଛକୁ ଫେରନ୍ତୁ</translation>
+<translation id="8907218563710492903">ସର୍ବଦା</translation>
 <translation id="8907722425137681851">ପୃଷ୍ଠାରେ ଖୋଜନ୍ତୁ…</translation>
 <translation id="8909135823018751308">ସେୟାର୍ କରନ୍ତୁ…</translation>
 <translation id="8909459547399237818">Password Managerକୁ ଚୟନ କରି 'ୱିଜେଟ ଯୋଗ କରନ୍ତୁ'ରେ ଟାପ କରନ୍ତୁ</translation>
