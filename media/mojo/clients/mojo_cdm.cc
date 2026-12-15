@@ -15,12 +15,12 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/types/optional_util.h"
-#include "build/build_config.h"
 #include "media/base/callback_timeout_helpers.h"
 #include "media/base/cdm_context.h"
 #include "media/base/cdm_key_information.h"
 #include "media/base/cdm_promise.h"
 #include "media/base/key_systems.h"
+#include "media/base/renderer.h"
 #include "media/media_buildflags.h"
 #include "media/mojo/clients/mojo_decryptor.h"
 #include "media/mojo/common/media_type_converters.h"
@@ -61,10 +61,7 @@ MojoCdm::MojoCdm(mojo::Remote<mojom::ContentDecryptionModule> remote_cdm,
     : remote_cdm_(std::move(remote_cdm)),
       cdm_id_(cdm_context->cdm_id),
       decryptor_remote_(std::move(cdm_context->decryptor)),
-#if BUILDFLAG(IS_WIN)
-      requires_media_foundation_renderer_(
-          cdm_context->requires_media_foundation_renderer),
-#endif  // BUILDFLAG(IS_WIN)
+      required_renderer_type_(cdm_context->required_renderer_type),
       cdm_config_(cdm_config),
       session_message_cb_(session_message_cb),
       session_closed_cb_(session_closed_cb),
@@ -316,14 +313,14 @@ std::optional<base::UnguessableToken> MojoCdm::GetCdmId() const {
   return cdm_id_;
 }
 
-#if BUILDFLAG(IS_WIN)
-bool MojoCdm::RequiresMediaFoundationRenderer() {
+std::optional<RendererType> MojoCdm::GetRequiredRendererType() const {
   base::AutoLock auto_lock(lock_);
-  DVLOG(2) << __func__ << ": requires_media_foundation_renderer_="
-           << requires_media_foundation_renderer_;
-  return requires_media_foundation_renderer_;
+  DVLOG(2) << __func__ << ": required_renderer_type_="
+           << (required_renderer_type_
+                   ? GetRendererName(*required_renderer_type_)
+                   : "none");
+  return required_renderer_type_;
 }
-#endif  // BUILDFLAG(IS_WIN)
 
 void MojoCdm::OnSessionMessage(const std::string& session_id,
                                MessageType message_type,

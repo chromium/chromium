@@ -677,8 +677,9 @@ CdmContext* MediaFoundationCdm::GetCdmContext() {
   return this;
 }
 
-bool MediaFoundationCdm::RequiresMediaFoundationRenderer() {
-  return true;
+std::optional<RendererType> MediaFoundationCdm::GetRequiredRendererType()
+    const {
+  return RendererType::kMediaFoundation;
 }
 
 scoped_refptr<MediaFoundationCdmProxy>

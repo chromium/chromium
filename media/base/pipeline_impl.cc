@@ -718,19 +718,17 @@ void PipelineImpl::RendererWrapper::CreateRendererInternal(
   DCHECK(cdm_context_ || !HasEncryptedStream())
       << "CDM should be available now if has encrypted stream";
 
-  std::optional<RendererType> renderer_type;
+  std::optional<RendererType> renderer_type =
+      cdm_context_ ? cdm_context_->GetRequiredRendererType() : std::nullopt;
 
 #if BUILDFLAG(IS_WIN)
-  if (cdm_context_) {
-    if (cdm_context_->RequiresMediaFoundationRenderer()) {
-      renderer_type = RendererType::kMediaFoundation;
-    } else if (media::SupportMediaFoundationClearPlayback()) {
-      // When MediaFoundation for Clear is enabled, the base renderer
-      // type is set to MediaFoundation. In order to ensure DRM systems
-      // built on non-Media Foundation pipelines continue to work we
-      // explicitly set renderer_type to Default.
-      renderer_type = RendererType::kRendererImpl;
-    }
+  if (cdm_context_ && !renderer_type &&
+      media::SupportMediaFoundationClearPlayback()) {
+    // When MediaFoundation for Clear is enabled, the base renderer
+    // type is set to MediaFoundation. In order to ensure DRM systems
+    // built on non-Media Foundation pipelines continue to work we
+    // explicitly set renderer_type to Default.
+    renderer_type = RendererType::kRendererImpl;
   }
 #endif  // BUILDFLAG(IS_WIN)
 

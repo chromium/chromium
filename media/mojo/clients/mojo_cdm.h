@@ -16,13 +16,13 @@
 #include "base/memory/weak_ptr.h"
 #include "base/synchronization/lock.h"
 #include "base/threading/thread_checker.h"
-#include "build/build_config.h"
 #include "media/base/callback_registry.h"
 #include "media/base/cdm_context.h"
 #include "media/base/cdm_initialized_promise.h"
 #include "media/base/cdm_promise_adapter.h"
 #include "media/base/cdm_session_tracker.h"
 #include "media/base/content_decryption_module.h"
+#include "media/base/renderer.h"
 #include "media/mojo/mojom/content_decryption_module.mojom.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -84,9 +84,7 @@ class MojoCdm final : public ContentDecryptionModule,
   std::unique_ptr<CallbackRegistration> RegisterEventCB(EventCB event_cb) final;
   Decryptor* GetDecryptor() final;
   std::optional<base::UnguessableToken> GetCdmId() const final;
-#if BUILDFLAG(IS_WIN)
-  bool RequiresMediaFoundationRenderer() final;
-#endif  // BUILDFLAG(IS_WIN)
+  std::optional<RendererType> GetRequiredRendererType() const final;
 
  private:
   ~MojoCdm() final;
@@ -127,7 +125,7 @@ class MojoCdm final : public ContentDecryptionModule,
       this};
 
   // Protects |cdm_id_|, |decryptor_remote_|, |decryptor_|,
-  // |decryptor_task_runner_| and |requires_media_foundation_renderer_|, which
+  // |decryptor_task_runner_| and |required_renderer_type_|, which
   // could be accessed from other threads. See CdmContext implementation above.
   mutable base::Lock lock_;
 
@@ -148,9 +146,7 @@ class MojoCdm final : public ContentDecryptionModule,
   scoped_refptr<base::SingleThreadTaskRunner> decryptor_task_runner_
       GUARDED_BY(lock_);
 
-#if BUILDFLAG(IS_WIN)
-  bool requires_media_foundation_renderer_ GUARDED_BY(lock_) = false;
-#endif  // BUILDFLAG(IS_WIN)
+  std::optional<RendererType> required_renderer_type_ GUARDED_BY(lock_);
 
   CdmConfig cdm_config_;
 

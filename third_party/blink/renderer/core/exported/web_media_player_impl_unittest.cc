@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -45,6 +46,7 @@
 #include "media/base/mock_audio_renderer_sink.h"
 #include "media/base/mock_filters.h"
 #include "media/base/mock_media_log.h"
+#include "media/base/renderer.h"
 #include "media/base/test_data_util.h"
 #include "media/base/test_helpers.h"
 #include "media/cdm/clear_key_cdm_common.h"
@@ -2083,6 +2085,9 @@ TEST_F(WebMediaPlayerImplTest, Encrypted) {
   EXPECT_CALL(mock_cdm_context_, GetDecryptor())
       .Times(AnyNumber())
       .WillRepeatedly(Return(nullptr));
+  EXPECT_CALL(mock_cdm_context_, GetRequiredRendererType())
+      .Times(AnyNumber())
+      .WillRepeatedly(Return(std::nullopt));
 
   {
     // Wait for kNetworkStateFormatError caused by Renderer initialization
@@ -2165,8 +2170,8 @@ TEST_F(WebMediaPlayerImplTest, FallbackToMediaFoundationRenderer) {
   // Foundation Renderer.
   EXPECT_CALL(mock_cdm_context_, GetDecryptor())
       .WillRepeatedly(Return(nullptr));
-  EXPECT_CALL(mock_cdm_context_, RequiresMediaFoundationRenderer())
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(mock_cdm_context_, GetRequiredRendererType())
+      .WillRepeatedly(Return(media::RendererType::kMediaFoundation));
 
   CreateCdm();
   SetCdm();
@@ -2306,8 +2311,8 @@ TEST_F(WebMediaPlayerImplTest,
   // Foundation Renderer.
   EXPECT_CALL(mock_cdm_context_, GetDecryptor())
       .WillRepeatedly(Return(nullptr));
-  EXPECT_CALL(mock_cdm_context_, RequiresMediaFoundationRenderer())
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(mock_cdm_context_, GetRequiredRendererType())
+      .WillRepeatedly(Return(media::RendererType::kMediaFoundation));
 
   CreateCdm();
   SetCdm();
@@ -2379,8 +2384,8 @@ TEST_F(WebMediaPlayerImplTest,
   // Foundation Renderer.
   EXPECT_CALL(mock_cdm_context_, GetDecryptor())
       .WillRepeatedly(Return(nullptr));
-  EXPECT_CALL(mock_cdm_context_, RequiresMediaFoundationRenderer())
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(mock_cdm_context_, GetRequiredRendererType())
+      .WillRepeatedly(Return(media::RendererType::kMediaFoundation));
 
   CreateCdm();
   SetCdm();
@@ -2504,8 +2509,8 @@ TEST_F(WebMediaPlayerImplTest,
   // Foundation Renderer.
   EXPECT_CALL(mock_cdm_context_, GetDecryptor())
       .WillRepeatedly(Return(nullptr));
-  EXPECT_CALL(mock_cdm_context_, RequiresMediaFoundationRenderer())
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(mock_cdm_context_, GetRequiredRendererType())
+      .WillRepeatedly(Return(media::RendererType::kMediaFoundation));
 
   CreateCdm();
   SetCdm();
@@ -2623,8 +2628,8 @@ TEST_F(WebMediaPlayerImplTest,
   // Foundation Renderer.
   EXPECT_CALL(mock_cdm_context_, GetDecryptor())
       .WillRepeatedly(Return(nullptr));
-  EXPECT_CALL(mock_cdm_context_, RequiresMediaFoundationRenderer())
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(mock_cdm_context_, GetRequiredRendererType())
+      .WillRepeatedly(Return(media::RendererType::kMediaFoundation));
 
   CreateCdm();
   SetCdm();
@@ -2768,8 +2773,8 @@ TEST_F(WebMediaPlayerImplTest,
   // Foundation Renderer.
   EXPECT_CALL(mock_cdm_context_, GetDecryptor())
       .WillRepeatedly(Return(nullptr));
-  EXPECT_CALL(mock_cdm_context_, RequiresMediaFoundationRenderer())
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(mock_cdm_context_, GetRequiredRendererType())
+      .WillRepeatedly(Return(media::RendererType::kMediaFoundation));
 
   CreateCdm();
   SetCdm();

@@ -12,6 +12,7 @@
 #include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "media/base/media_export.h"
+#include "media/base/renderer.h"
 #include "media/media_buildflags.h"
 
 #if BUILDFLAG(IS_WIN)
@@ -96,12 +97,13 @@ class MEDIA_EXPORT CdmContext {
 
   static std::string CdmIdToString(const base::UnguessableToken* cdm_id);
 
-#if BUILDFLAG(IS_WIN)
-  // Returns whether the CDM requires Media Foundation-based media Renderer.
-  // This is separate from GetMediaFoundationCdmProxy() since it needs to be
-  // a sync call called in the render process to setup the media pipeline.
-  virtual bool RequiresMediaFoundationRenderer();
+  // Returns the specific `RendererType` required by this CDM (e.g.
+  // `RendererType::kMediaFoundation` on Windows), or `std::nullopt` if the
+  // CDM works with the default renderer. This must be safe to call
+  // synchronously in the render process to configure the media pipeline.
+  virtual std::optional<RendererType> GetRequiredRendererType() const;
 
+#if BUILDFLAG(IS_WIN)
   // Returns a MediaFoundationCdmProxy to expose an IMFTrustedInput instance for
   // use in a Media Foundation rendering pipeline. Returns nullptr if the CDM is
   // in an invalid state or if MediaFoundationCdmProxy is not available.

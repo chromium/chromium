@@ -166,9 +166,9 @@ struct CdmContext {
   // The remote Decryptor if the CDM implementation provides one.
   pending_remote<Decryptor>? decryptor;
 
-  // Whether MediaFoundationRenderer is required by the CDM.
-  [EnableIf=is_win]
-  bool requires_media_foundation_renderer;
+  // The specific RendererType required by the CDM (e.g. MediaFoundation on
+  // Windows), or null if the default renderer is used.
+  RendererType? required_renderer_type;
 };
 
 // Factory interface used for creating ContentDecryptionModule instances.

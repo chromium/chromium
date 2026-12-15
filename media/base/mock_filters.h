@@ -741,9 +741,12 @@ class MockCdmContext : public CdmContext {
               (EventCB event_cb),
               (override));
   MOCK_METHOD(Decryptor*, GetDecryptor, (), (override));
+  MOCK_METHOD(std::optional<RendererType>,
+              GetRequiredRendererType,
+              (),
+              (const, override));
 
 #if BUILDFLAG(IS_WIN)
-  MOCK_METHOD(bool, RequiresMediaFoundationRenderer, (), (override));
   MOCK_METHOD(scoped_refptr<MediaFoundationCdmProxy>,
               GetMediaFoundationCdmProxy,
               (),

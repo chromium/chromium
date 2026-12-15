@@ -30,11 +30,11 @@ std::string CdmContext::CdmIdToString(const base::UnguessableToken* cdm_id) {
   return cdm_id ? cdm_id->ToString() : "null";
 }
 
-#if BUILDFLAG(IS_WIN)
-bool CdmContext::RequiresMediaFoundationRenderer() {
-  return false;
+std::optional<RendererType> CdmContext::GetRequiredRendererType() const {
+  return std::nullopt;
 }
 
+#if BUILDFLAG(IS_WIN)
 scoped_refptr<MediaFoundationCdmProxy>
 CdmContext::GetMediaFoundationCdmProxy() {
   return nullptr;

@@ -10,6 +10,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,7 @@
 #include "media/base/cdm_context.h"
 #include "media/base/content_decryption_module.h"
 #include "media/base/media_export.h"
+#include "media/base/renderer.h"
 #include "media/cdm/cdm_document_service.h"
 #include "media/cdm/win/media_foundation_cdm_util.h"
 #include "media/cdm/win/virtual_core_window_impl.h"
@@ -98,7 +100,7 @@ class MEDIA_EXPORT MediaFoundationCdm final : public ContentDecryptionModule,
   CdmContext* GetCdmContext() override;
 
   // CdmContext implementation.
-  bool RequiresMediaFoundationRenderer() override;
+  std::optional<RendererType> GetRequiredRendererType() const override;
   scoped_refptr<MediaFoundationCdmProxy> GetMediaFoundationCdmProxy() override;
 
  private:

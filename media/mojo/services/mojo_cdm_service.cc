@@ -11,7 +11,6 @@
 #include "base/functional/bind.h"
 #include "base/synchronization/lock.h"
 #include "base/types/optional_util.h"
-#include "build/build_config.h"
 #include "media/base/cdm_config.h"
 #include "media/base/cdm_context.h"
 #include "media/base/cdm_factory.h"
@@ -180,10 +179,8 @@ void MojoCdmService::OnCdmCreated(
       mojo_cdm_context->decryptor = std::move(decryptor_remote);
     }
 
-#if BUILDFLAG(IS_WIN)
-    mojo_cdm_context->requires_media_foundation_renderer =
-        cdm_context->RequiresMediaFoundationRenderer();
-#endif  // BUILDFLAG(IS_WIN)
+    mojo_cdm_context->required_renderer_type =
+        cdm_context->GetRequiredRendererType();
   }
 
   std::move(init_cb).Run(std::move(mojo_cdm_context),

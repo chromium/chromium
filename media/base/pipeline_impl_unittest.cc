@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -24,6 +25,7 @@
 #include "base/time/time.h"
 #include "media/base/media_util.h"
 #include "media/base/mock_filters.h"
+#include "media/base/renderer.h"
 #include "media/base/test_helpers.h"
 #include "media/base/time_delta_interpolator.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -295,8 +297,20 @@ class PipelineImplTest : public ::testing::Test {
   }
 
   std::unique_ptr<Renderer> TakeRenderer(
-      std::optional<RendererType> /* renderer_type */) {
+      std::optional<RendererType> renderer_type) {
+    requested_renderer_types_.push_back(renderer_type);
+    if (next_renderer_ && !scoped_renderer_) {
+      return std::move(next_renderer_);
+    }
     return std::move(scoped_renderer_);
+  }
+
+  void PrepareNextRenderer(RendererType renderer_type) {
+    next_renderer_ = std::make_unique<StrictMock<MockRenderer>>(renderer_type);
+    renderer_ = next_renderer_->AsWeakPtr();
+    EXPECT_CALL(*renderer_, GetMediaTime())
+        .WillRepeatedly(Return(base::TimeDelta()));
+    EXPECT_CALL(*renderer_, SetPreservesPitch(true)).Times(AnyNumber());
   }
 
   void ResetRenderer() {
@@ -360,7 +374,9 @@ class PipelineImplTest : public ::testing::Test {
   NiceMock<MockCdmContext> cdm_context_;
 
   std::unique_ptr<StrictMock<MockRenderer>> scoped_renderer_;
+  std::unique_ptr<StrictMock<MockRenderer>> next_renderer_;
   base::WeakPtr<MockRenderer> renderer_;
+  std::vector<std::optional<RendererType>> requested_renderer_types_;
   std::unique_ptr<StrictMock<MockDemuxerStream>> audio_stream_;
   std::unique_ptr<StrictMock<MockDemuxerStream>> video_stream_;
   std::vector<raw_ptr<DemuxerStream>> streams_;
@@ -557,6 +573,74 @@ TEST_F(PipelineImplTest, EncryptedStream_SetCdmAfterStart) {
   EXPECT_CALL(callbacks_, OnStart(HasStatusCode(PIPELINE_OK)));
   SetRendererPostStartExpectations();
   SetCdmAndExpect(true);
+}
+
+TEST_F(PipelineImplTest, EncryptedStream_RequiredRendererType) {
+  CreateEncryptedVideoStream();
+  SetDemuxerExpectations();
+
+  base::WeakPtr<MockRenderer> default_renderer = renderer_;
+  PrepareNextRenderer(RendererType::kMediaFoundation);
+
+  EXPECT_CALL(cdm_context_, GetRequiredRendererType())
+      .WillOnce(Return(RendererType::kMediaFoundation));
+
+  SetCdmAndExpect(true);
+  StartPipelineAndExpect(PIPELINE_OK);
+
+  EXPECT_FALSE(default_renderer);
+  EXPECT_TRUE(renderer_);
+  EXPECT_EQ(requested_renderer_types_,
+            (std::vector<std::optional<RendererType>>{
+                std::nullopt, RendererType::kMediaFoundation}));
+}
+
+TEST_F(PipelineImplTest,
+       EncryptedStream_RequiredRendererType_SetCdmAfterStart) {
+  CreateEncryptedVideoStream();
+  SetDemuxerExpectations();
+
+  base::WeakPtr<MockRenderer> default_renderer = renderer_;
+
+  // Demuxer initialization and metadata reporting don't wait for CDM.
+  EXPECT_CALL(callbacks_, OnMetadata(_)).WillOnce(SaveArg<0>(&metadata_));
+
+  base::RunLoop run_loop;
+  EXPECT_CALL(callbacks_, OnWaiting(_))
+      .WillOnce(RunClosure(run_loop.QuitClosure()));
+  pipeline_->Start(
+      Pipeline::StartType::kNormal, demuxer_.get(), &callbacks_,
+      base::BindOnce(&CallbackHelper::OnStart, base::Unretained(&callbacks_)));
+  run_loop.Run();
+
+  PrepareNextRenderer(RendererType::kMediaFoundation);
+  EXPECT_CALL(cdm_context_, GetRequiredRendererType())
+      .WillOnce(Return(RendererType::kMediaFoundation));
+
+  ExpectRendererInitialization();
+  EXPECT_CALL(callbacks_, OnStart(HasStatusCode(PIPELINE_OK)));
+  SetRendererPostStartExpectations();
+  SetCdmAndExpect(true);
+
+  EXPECT_FALSE(default_renderer);
+  EXPECT_TRUE(renderer_);
+  EXPECT_EQ(requested_renderer_types_,
+            (std::vector<std::optional<RendererType>>{
+                std::nullopt, RendererType::kMediaFoundation}));
+}
+
+TEST_F(PipelineImplTest, EncryptedStream_NoRequiredRendererType) {
+  CreateEncryptedVideoStream();
+  SetDemuxerExpectations();
+
+  EXPECT_CALL(cdm_context_, GetRequiredRendererType())
+      .WillOnce(Return(std::nullopt));
+
+  SetCdmAndExpect(true);
+  StartPipelineAndExpect(PIPELINE_OK);
+
+  EXPECT_EQ(requested_renderer_types_,
+            std::vector<std::optional<RendererType>>{std::nullopt});
 }
 
 TEST_F(PipelineImplTest, Seek) {
