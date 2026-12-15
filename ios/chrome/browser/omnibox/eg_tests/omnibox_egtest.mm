@@ -7,12 +7,14 @@
 #import "base/apple/foundation_util.h"
 #import "base/functional/bind.h"
 #import "base/ios/ios_util.h"
+#import "base/strings/strcat.h"
 #import "base/strings/stringprintf.h"
 #import "base/test/ios/wait_util.h"
 #import "build/build_config.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/omnibox/browser/omnibox_pref_names.h"
 #import "components/strings/grit/components_strings.h"
+#import "components/variations/net/variations_flags.h"
 #import "ios/chrome/browser/browser_content/ui_bundled/edit_menu_app_interface.h"
 #import "ios/chrome/browser/content_suggestions/public/ntp_home_constants.h"
 #import "ios/chrome/browser/omnibox/eg_tests/omnibox_app_interface.h"
@@ -258,6 +260,13 @@ void FocusFakebox() {
 - (AppLaunchConfiguration)appConfigurationForTestCase {
   AppLaunchConfiguration config = [super appConfigurationForTestCase];
   config.relaunch_policy = ForceRelaunchByCleanShutdown;
+  if ([self isRunningTest:@selector(testXClientData)]) {
+    // The test rewrites a Google URL to the HTTP localhost test server. Allow
+    // localhost to retain `X-Client-Data` while keeping
+    // `VariationsHeaderRedirectTabHelper` active.
+    config.additional_args.push_back(base::StrCat(
+        {"--", variations::kAppendVariationsHeadersToLocalhostForTesting}));
+  }
   return config;
 }
 

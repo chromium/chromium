@@ -9,3 +9,10 @@ namespace web {
 BASE_FEATURE(kWebPageTextZoomIPad, base::FEATURE_DISABLED_BY_DEFAULT);
 
 }  // namespace web
+
+BASE_FEATURE(kStripVariationsHeaderOnRedirect,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+bool IsStripVariationsHeaderOnRedirectEnabled() {
+  return base::FeatureList::IsEnabled(kStripVariationsHeaderOnRedirect);
+}

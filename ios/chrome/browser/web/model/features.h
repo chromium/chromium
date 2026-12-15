@@ -14,4 +14,9 @@ BASE_DECLARE_FEATURE(kWebPageTextZoomIPad);
 
 }  // namespace web
 
+// Killswitch for stripping the X-Client-Data variations header on redirects to
+// ineligible destinations.
+BASE_DECLARE_FEATURE(kStripVariationsHeaderOnRedirect);
+bool IsStripVariationsHeaderOnRedirectEnabled();
+
 #endif  // IOS_CHROME_BROWSER_WEB_MODEL_FEATURES_H_

@@ -38,6 +38,8 @@
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
+#import "ios/chrome/browser/web/model/features.h"
+#import "ios/chrome/browser/web/model/variations_header_redirect_tab_helper.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
@@ -457,6 +459,26 @@ TEST_P(TabHelperUtilTest, LocationBarBadgeTabHelperNotCreatedWhenDisabled) {
   AttachTabHelpers(&web_state_, tab_helper_filter());
 
   EXPECT_FALSE(LocationBarBadgeTabHelper::FromWebState(&web_state_));
+}
+
+// Tests that `VariationsHeaderRedirectTabHelper` is created for all web states
+// by default.
+TEST_P(TabHelperUtilTest, VariationsHeaderRedirectTabHelper) {
+  AttachTabHelpers(&web_state_, tab_helper_filter());
+
+  EXPECT_TRUE(VariationsHeaderRedirectTabHelper::FromWebState(&web_state_));
+}
+
+// Tests that `VariationsHeaderRedirectTabHelper` is not created when its
+// killswitch is disabled.
+TEST_P(TabHelperUtilTest,
+       VariationsHeaderRedirectTabHelperNotCreatedWhenDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kStripVariationsHeaderOnRedirect);
+
+  AttachTabHelpers(&web_state_, tab_helper_filter());
+
+  EXPECT_FALSE(VariationsHeaderRedirectTabHelper::FromWebState(&web_state_));
 }
 
 INSTANTIATE_TEST_SUITE_P(,

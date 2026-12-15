@@ -134,6 +134,7 @@
 #import "ios/chrome/browser/web/model/blocked_popup_tab_helper.h"
 #import "ios/chrome/browser/web/model/choose_file/choose_file_tab_helper.h"
 #import "ios/chrome/browser/web/model/choose_file/last_tap_location_tab_helper.h"
+#import "ios/chrome/browser/web/model/features.h"
 #import "ios/chrome/browser/web/model/font_size/font_size_tab_helper.h"
 #import "ios/chrome/browser/web/model/image_fetch/image_fetch_tab_helper.h"
 #import "ios/chrome/browser/web/model/invalid_url_tab_helper.h"
@@ -142,6 +143,7 @@
 #import "ios/chrome/browser/web/model/print/print_tab_helper.h"
 #import "ios/chrome/browser/web/model/repost_form_tab_helper.h"
 #import "ios/chrome/browser/web/model/sad_tab_tab_helper.h"
+#import "ios/chrome/browser/web/model/variations_header_redirect_tab_helper.h"
 #import "ios/chrome/browser/web/model/web_performance_metrics/web_performance_metrics_tab_helper.h"
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper.h"
 #import "ios/chrome/browser/web_distiller/model/distiller_service_factory.h"
@@ -382,6 +384,12 @@ void AttachTabHelpers(web::WebState* web_state, TabHelperFilter filter_flags) {
   attacher.Create<HttpsOnlyModeUpgradeTabHelper>(
       profile->GetPrefs(), HttpsUpgradeServiceFactory::GetForProfile(profile));
   attacher.Create<HttpsOnlyModeContainer>();
+  // Must be attached after `HttpsOnlyModeUpgradeTabHelper` so HTTPS-Upgrades
+  // can intercept HTTPS->HTTP redirects before cleartext hits the wire (its
+  // upgraded load omits `extra_headers`). Any remaining ineligible redirects
+  // fall through here and have `X-Client-Data` stripped.
+  attacher.CreateWhen<VariationsHeaderRedirectTabHelper>(
+      IsStripVariationsHeaderOnRedirectEnabled());
 
   attacher
       .CreateDeferredWhen<TypedNavigationUpgradeTabHelper>(
