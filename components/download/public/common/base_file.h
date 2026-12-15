@@ -113,6 +113,11 @@ class COMPONENTS_DOWNLOAD_EXPORT BaseFile {
   //
   // |bytes_wasted|: Address of an integer that will handle bytes_wasted if
   //     there is a significant amount (ie. greater than 0).
+  //
+  // `disallow_parent_symlinks`: When true (and
+  //     `features::kPreventDownloadSymlinkTraversal` is enabled), rejects
+  //     symbolic links on the parent storage directory during open, rename,
+  //     and cancel operations.
   DownloadInterruptReason Initialize(
       const base::FilePath& full_path,
       const base::FilePath& default_directory,
@@ -121,7 +126,8 @@ class COMPONENTS_DOWNLOAD_EXPORT BaseFile {
       const std::string& hash_so_far,
       std::optional<crypto::hash::Hasher> hash_state,
       bool is_sparse_file,
-      int64_t* const bytes_wasted);
+      int64_t* const bytes_wasted,
+      bool disallow_parent_symlinks = false);
 
   // Write a new chunk of data to the file. Returns a DownloadInterruptReason
   // indicating the result of the operation. Works only if |is_sparse_file| is
@@ -298,6 +304,9 @@ class COMPONENTS_DOWNLOAD_EXPORT BaseFile {
   // OnQuarantineServiceError after manually applying mark-of-the-web.
   void OnFileQuarantined(quarantine::mojom::QuarantineFileResult result);
 
+  // Returns true if parent-directory symlink checks are active for this file.
+  bool ShouldDisallowParentSymlinks() const;
+
   // Full path to the file including the file name.
   base::FilePath full_path_;
 
@@ -321,6 +330,10 @@ class COMPONENTS_DOWNLOAD_EXPORT BaseFile {
   // TODO(qinmin): pass the slice information to this class so that we can
   // verify that writes are not overlapping.
   bool is_sparse_file_ = false;
+
+  // Whether opening, renaming, or deleting `full_path_` must reject symbolic
+  // links on the parent storage directory.
+  bool disallow_parent_symlinks_ = false;
 
   // ID of the download, used for trace events.
   uint32_t download_id_;

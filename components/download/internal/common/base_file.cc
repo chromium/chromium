@@ -4,6 +4,7 @@
 
 #include "components/download/public/common/base_file.h"
 
+#include <algorithm>
 #include <memory>
 #include <utility>
 
@@ -11,20 +12,25 @@
 #include "base/containers/heap_array.h"
 #include "base/feature_list.h"
 #include "base/files/file.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/format_macros.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/pickle.h"
+#include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
+#include "base/threading/scoped_blocking_call.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
 #include "components/download/public/common/download_features.h"
+#include "components/download/public/common/download_file_utils.h"
 #include "components/download/public/common/download_interrupt_reasons_utils.h"
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_stats.h"
@@ -35,6 +41,14 @@
 #include "base/android/content_uri_utils.h"
 #include "components/download/internal/common/android/download_collection_bridge.h"
 #endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_POSIX)
+#include <fcntl.h>
+#include <unistd.h>
+
+#include "base/files/scoped_file.h"
+#include "base/posix/eintr_wrapper.h"
+#endif  // BUILDFLAG(IS_POSIX)
 
 #define CONDITIONAL_TRACE(trace)                  \
   do {                                            \
@@ -75,6 +89,104 @@ class FileErrorData : public base::trace_event::ConvertableToTraceFormat {
   int os_error_;
   DownloadInterruptReason interrupt_reason_;
 };
+
+// Returns true if `dir` is invalid or has a symlink/junction on its trailing
+// managed storage components (`Files`, `Download Service/Files`, or
+// `<profile>/Download Service/Files`).
+bool IsDisallowedStorageDir(const base::FilePath& dir) {
+#if BUILDFLAG(IS_POSIX)
+  return !OpenDirNoFollow(dir).is_valid();
+#else
+  const base::FilePath parent = dir.StripTrailingSeparators();
+  if (parent.empty() || !parent.IsAbsolute() || parent.ReferencesParent() ||
+      parent == base::FilePath(base::FilePath::kCurrentDirectory) ||
+      std::ranges::contains(parent.GetComponents(),
+                            base::FilePath::kCurrentDirectory) ||
+      base::IsLink(parent)) {
+    return true;
+  }
+  if (base::EqualsCaseInsensitiveASCII(parent.BaseName().value(),
+                                       FILE_PATH_LITERAL("Files"))) {
+    const base::FilePath service_dir = parent.DirName();
+    if (base::IsLink(service_dir)) {
+      return true;
+    }
+    if (base::EqualsCaseInsensitiveASCII(
+            service_dir.BaseName().value(),
+            FILE_PATH_LITERAL("Download Service")) &&
+        base::IsLink(service_dir.DirName())) {
+      return true;
+    }
+  }
+  return false;
+#endif  // BUILDFLAG(IS_POSIX)
+}
+
+bool HasSymlinkParentDir(const base::FilePath& file_path) {
+#if BUILDFLAG(IS_ANDROID)
+  if (file_path.IsContentUri()) {
+    return false;
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
+  return IsDisallowedStorageDir(file_path.DirName());
+}
+
+#if BUILDFLAG(IS_POSIX)
+void InitializeFileNoFollowParent(base::File* file,
+                                  const base::FilePath& file_path) {
+#if BUILDFLAG(IS_ANDROID)
+  if (file_path.IsContentUri()) {
+    *file = DownloadCollectionBridge::OpenIntermediateUri(file_path);
+    return;
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::MAY_BLOCK);
+  const base::FilePath basename = file_path.BaseName();
+  if (basename.empty() || basename.value() == "." || basename.value() == "..") {
+    *file = base::File(base::File::FILE_ERROR_INVALID_OPERATION);
+    return;
+  }
+  base::ScopedFD dir_fd = OpenDirNoFollow(file_path.DirName());
+  if (!dir_fd.is_valid()) {
+    *file = base::File(base::File::GetLastFileError());
+    return;
+  }
+  mode_t mode = S_IRUSR | S_IWUSR;
+#if BUILDFLAG(IS_CHROMEOS)
+  mode |= S_IRGRP | S_IROTH;
+#endif  // BUILDFLAG(IS_CHROMEOS)
+  base::ScopedFD fd(
+      HANDLE_EINTR(openat(dir_fd.get(), basename.value().c_str(),
+                          O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, mode)));
+  if (!fd.is_valid()) {
+    *file = base::File(base::File::GetLastFileError());
+    return;
+  }
+  *file = base::File(std::move(fd));
+}
+
+void DeleteFileNoFollowParent(const base::FilePath& file_path) {
+#if BUILDFLAG(IS_ANDROID)
+  if (file_path.IsContentUri()) {
+    DownloadCollectionBridge::DeleteIntermediateUri(file_path);
+    return;
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::MAY_BLOCK);
+  const base::FilePath basename = file_path.BaseName();
+  if (file_path.ReferencesParent() || basename.empty() ||
+      basename.value() == "." || basename.value() == "..") {
+    return;
+  }
+  base::ScopedFD dir_fd = OpenDirNoFollow(file_path.DirName());
+  if (!dir_fd.is_valid()) {
+    return;
+  }
+  unlinkat(dir_fd.get(), basename.value().c_str(), 0);
+}
+#endif  // BUILDFLAG(IS_POSIX)
 
 void InitializeFile(base::File* file, const base::FilePath& file_path) {
 #if BUILDFLAG(IS_ANDROID)
@@ -133,9 +245,11 @@ DownloadInterruptReason BaseFile::Initialize(
     const std::string& hash_so_far,
     std::optional<crypto::hash::Hasher> hash_state,
     bool is_sparse_file,
-    int64_t* const bytes_wasted) {
+    int64_t* const bytes_wasted,
+    bool disallow_parent_symlinks) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(!detached_);
+  disallow_parent_symlinks_ = disallow_parent_symlinks;
 
 #if BUILDFLAG(IS_WIN)
   constexpr uint32_t kTempFileFlags =
@@ -144,9 +258,11 @@ DownloadInterruptReason BaseFile::Initialize(
 #endif
 
   if (full_path.empty()) {
+    const bool disallow_parent = ShouldDisallowParentSymlinks();
     base::FilePath temp_file;
     base::File temp_base_file;
-    if (!default_directory.empty()) {
+    if (!default_directory.empty() &&
+        (!disallow_parent || !IsDisallowedStorageDir(default_directory))) {
 #if BUILDFLAG(IS_WIN)
       temp_base_file = base::CreateAndOpenTemporaryFileInDirWithFlags(
           default_directory, &temp_file, kTempFileFlags);
@@ -161,6 +277,14 @@ DownloadInterruptReason BaseFile::Initialize(
       if (!base::GetTempDir(&system_temp_dir)) {
         return LogInterruptReason("Unable to find temp directory", 0,
                                   DOWNLOAD_INTERRUPT_REASON_FILE_FAILED);
+      }
+      if (disallow_parent) {
+        base::FilePath canonical_temp;
+        if (!base::NormalizeFilePath(system_temp_dir, &canonical_temp)) {
+          return LogInterruptReason("Unable to resolve temp directory", 0,
+                                    DOWNLOAD_INTERRUPT_REASON_FILE_FAILED);
+        }
+        system_temp_dir = std::move(canonical_temp);
       }
 #if BUILDFLAG(IS_WIN)
       temp_base_file = base::CreateAndOpenTemporaryFileInDirWithFlags(
@@ -177,7 +301,8 @@ DownloadInterruptReason BaseFile::Initialize(
     full_path_ = temp_file;
     file_ = std::move(temp_base_file);
   } else {
-    if (full_path.ReferencesParent()) {
+    if (full_path.ReferencesParent() ||
+        (ShouldDisallowParentSymlinks() && HasSymlinkParentDir(full_path))) {
       return LogInterruptReason("Initialize", 0,
                                 DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED);
     }
@@ -291,6 +416,12 @@ DownloadInterruptReason BaseFile::Rename(const base::FilePath& new_path) {
   if (new_path == full_path_)
     return DOWNLOAD_INTERRUPT_REASON_NONE;
 
+  if (ShouldDisallowParentSymlinks() &&
+      (HasSymlinkParentDir(full_path_) || HasSymlinkParentDir(new_path))) {
+    return LogInterruptReason("Rename", 0,
+                              DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED);
+  }
+
   // Save the information whether the download is in progress because
   // it will be overwritten by closing the file.
   bool was_in_progress = in_progress();
@@ -309,7 +440,9 @@ DownloadInterruptReason BaseFile::Rename(const base::FilePath& new_path) {
   }
 #endif
   if (need_to_move_file) {
-    base::CreateDirectory(new_path.DirName());
+    if (!ShouldDisallowParentSymlinks()) {
+      base::CreateDirectory(new_path.DirName());
+    }
 
     // A simple rename wouldn't work here since we want the file to have
     // permissions / security descriptors that makes sense in the new directory.
@@ -350,9 +483,23 @@ void BaseFile::Cancel() {
   Close();
 
   if (!full_path_.empty()) {
-    CONDITIONAL_TRACE(
-        INSTANT0("download", "DownloadFileDeleted", TRACE_EVENT_SCOPE_THREAD));
-    DeleteFileWrapper(full_path_);
+    if (ShouldDisallowParentSymlinks()) {
+#if BUILDFLAG(IS_POSIX)
+      CONDITIONAL_TRACE(INSTANT0("download", "DownloadFileDeleted",
+                                 TRACE_EVENT_SCOPE_THREAD));
+      DeleteFileNoFollowParent(full_path_);
+#else
+      if (!HasSymlinkParentDir(full_path_)) {
+        CONDITIONAL_TRACE(INSTANT0("download", "DownloadFileDeleted",
+                                   TRACE_EVENT_SCOPE_THREAD));
+        DeleteFileWrapper(full_path_);
+      }
+#endif  // BUILDFLAG(IS_POSIX)
+    } else {
+      CONDITIONAL_TRACE(INSTANT0("download", "DownloadFileDeleted",
+                                 TRACE_EVENT_SCOPE_THREAD));
+      DeleteFileWrapper(full_path_);
+    }
   }
 
   Detach();
@@ -482,6 +629,12 @@ DownloadInterruptReason BaseFile::Open(const std::string& hash_so_far,
     if (base::FeatureList::IsEnabled(
             features::kPreventDownloadSymlinkTraversal)) {
       InitializeFileWin(&file_, full_path_);
+    } else {
+      InitializeFile(&file_, full_path_);
+    }
+#elif BUILDFLAG(IS_POSIX)
+    if (ShouldDisallowParentSymlinks()) {
+      InitializeFileNoFollowParent(&file_, full_path_);
     } else {
       InitializeFile(&file_, full_path_);
     }
@@ -697,6 +850,12 @@ GURL BaseFile::GetEffectiveAuthorityURL(
     return referrer_url;
 
   return GURL();
+}
+
+bool BaseFile::ShouldDisallowParentSymlinks() const {
+  return disallow_parent_symlinks_ &&
+         base::FeatureList::IsEnabled(
+             features::kPreventDownloadSymlinkTraversal);
 }
 
 void BaseFile::OnFileQuarantined(

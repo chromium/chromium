@@ -96,6 +96,11 @@ struct COMPONENTS_DOWNLOAD_EXPORT DownloadSaveInfo {
   // Whether the file contents need to be obfuscated.
   bool needs_obfuscation = false;
 
+  // Whether opening, renaming, or deleting this download must reject symbolic
+  // links on its parent storage directory (used for transient/background
+  // service downloads stored under profile-managed directories).
+  bool disallow_parent_symlinks = false;
+
   // The size of the response body. If content-length response header is not
   // presented or can't be parse, set to 0.
   int64_t total_bytes = 0;

@@ -363,6 +363,144 @@ TEST_F(DownloadFileUtilsTest, CopyFileCrossDeviceNoFollowMultiChunkAndMode) {
         << "Found leftover temp file: " << name;
   }
 }
+
+TEST_F(DownloadFileUtilsTest,
+       OpenDirNoFollowPinsTrailingComponentsAndRejectsInvalidPaths) {
+  // Valid 1-, 2-, and 3-component directories (with and without trailing sep).
+  base::FilePath single_dir = temp_dir_.GetPath().AppendASCII("single");
+  ASSERT_TRUE(base::CreateDirectory(single_dir));
+  EXPECT_TRUE(OpenDirNoFollow(single_dir).is_valid());
+  EXPECT_TRUE(OpenDirNoFollow(single_dir.AsEndingWithSeparator()).is_valid());
+
+  base::FilePath two_level =
+      temp_dir_.GetPath().AppendASCII("CustomParent").AppendASCII("Files");
+  ASSERT_TRUE(base::CreateDirectory(two_level));
+  EXPECT_TRUE(OpenDirNoFollow(two_level).is_valid());
+
+  base::FilePath three_level = temp_dir_.GetPath()
+                                   .AppendASCII("Default")
+                                   .AppendASCII("Download Service")
+                                   .AppendASCII("Files");
+  ASSERT_TRUE(base::CreateDirectory(three_level));
+  EXPECT_TRUE(OpenDirNoFollow(three_level).is_valid());
+  EXPECT_TRUE(OpenDirNoFollow(three_level.AsEndingWithSeparator()).is_valid());
+
+  // Symlink at each of the 3 pinned levels fails with `ELOOP`.
+  base::FilePath target_dir = temp_dir_.GetPath().AppendASCII("target");
+  ASSERT_TRUE(base::CreateDirectory(target_dir));
+
+  base::FilePath link_leaf = temp_dir_.GetPath().AppendASCII("link_leaf");
+  ASSERT_TRUE(base::CreateSymbolicLink(target_dir, link_leaf));
+  errno = 0;
+  EXPECT_FALSE(OpenDirNoFollow(link_leaf).is_valid());
+  EXPECT_TRUE(errno == ELOOP || errno == ENOTDIR);
+
+  base::FilePath target_with_files =
+      temp_dir_.GetPath().AppendASCII("target_with_files");
+  ASSERT_TRUE(base::CreateDirectory(target_with_files.AppendASCII("Files")));
+  base::FilePath link_service = temp_dir_.GetPath().AppendASCII("link_service");
+  ASSERT_TRUE(base::CreateSymbolicLink(target_with_files, link_service));
+  errno = 0;
+  EXPECT_FALSE(OpenDirNoFollow(link_service.AppendASCII("Files")).is_valid());
+  EXPECT_TRUE(errno == ELOOP || errno == ENOTDIR);
+
+  base::FilePath target_profile =
+      temp_dir_.GetPath().AppendASCII("target_profile");
+  ASSERT_TRUE(base::CreateDirectory(
+      target_profile.AppendASCII("Download Service").AppendASCII("Files")));
+  base::FilePath link_profile = temp_dir_.GetPath().AppendASCII("ProfileLink");
+  ASSERT_TRUE(base::CreateSymbolicLink(target_profile, link_profile));
+  errno = 0;
+  EXPECT_FALSE(
+      OpenDirNoFollow(
+          link_profile.AppendASCII("Download Service").AppendASCII("Files"))
+          .is_valid());
+  EXPECT_TRUE(errno == ELOOP || errno == ENOTDIR);
+
+  // Invalid inputs (`.`, `..`, empty, `/`, relative) fail with `EINVAL`.
+  for (const base::FilePath& invalid : {
+           base::FilePath(),
+           base::FilePath(FILE_PATH_LITERAL("/")),
+           base::FilePath(FILE_PATH_LITERAL(".")),
+           base::FilePath(FILE_PATH_LITERAL("relative")),
+           base::FilePath(FILE_PATH_LITERAL("relative/Files")),
+           three_level.AppendASCII("."),
+           temp_dir_.GetPath()
+               .AppendASCII("Default")
+               .AppendASCII("Download Service")
+               .AppendASCII(".")
+               .AppendASCII("Files"),
+           three_level.AppendASCII("..").AppendASCII("Files"),
+       }) {
+    errno = 0;
+    EXPECT_FALSE(OpenDirNoFollow(invalid).is_valid())
+        << "Expected EINVAL for: " << invalid;
+    EXPECT_EQ(EINVAL, errno);
+  }
+
+  // Missing path -> `ENOENT`, regular file -> `ENOTDIR`.
+  errno = 0;
+  EXPECT_FALSE(
+      OpenDirNoFollow(temp_dir_.GetPath().AppendASCII("missing")).is_valid());
+  EXPECT_EQ(ENOENT, errno);
+
+  base::FilePath regular_file = temp_dir_.GetPath().AppendASCII("regular.txt");
+  ASSERT_TRUE(base::WriteFile(regular_file, "data"));
+  errno = 0;
+  EXPECT_FALSE(OpenDirNoFollow(regular_file).is_valid());
+  EXPECT_EQ(ENOTDIR, errno);
+}
+
+TEST_F(DownloadFileUtilsTest,
+       ReplaceFileWithPermissionsInDirsValidatesAndMoves) {
+  base::FilePath src_dir = temp_dir_.GetPath().AppendASCII("src");
+  base::FilePath dst_dir = temp_dir_.GetPath().AppendASCII("dst");
+  ASSERT_TRUE(base::CreateDirectory(src_dir));
+  ASSERT_TRUE(base::CreateDirectory(dst_dir));
+
+  base::ScopedFD src_fd = OpenDirNoFollow(src_dir);
+  base::ScopedFD dst_fd = OpenDirNoFollow(dst_dir);
+  ASSERT_TRUE(src_fd.is_valid());
+  ASSERT_TRUE(dst_fd.is_valid());
+
+  // Invalid dir FDs and basenames fail with `EINVAL`.
+  errno = 0;
+  EXPECT_FALSE(ReplaceFileWithPermissionsInDirs(
+      -1, base::FilePath(FILE_PATH_LITERAL("a")), dst_fd.get(),
+      base::FilePath(FILE_PATH_LITERAL("b"))));
+  EXPECT_EQ(EINVAL, errno);
+
+  errno = 0;
+  EXPECT_FALSE(ReplaceFileWithPermissionsInDirs(
+      src_fd.get(), base::FilePath(FILE_PATH_LITERAL("sub/a")), dst_fd.get(),
+      base::FilePath(FILE_PATH_LITERAL("b"))));
+  EXPECT_EQ(EINVAL, errno);
+
+  // Leaf symlink source fails with `ELOOP`.
+  base::FilePath real_target = temp_dir_.GetPath().AppendASCII("secret.txt");
+  ASSERT_TRUE(base::WriteFile(real_target, "secret"));
+  ASSERT_TRUE(
+      base::CreateSymbolicLink(real_target, src_dir.AppendASCII("link.bin")));
+  errno = 0;
+  EXPECT_FALSE(ReplaceFileWithPermissionsInDirs(
+      src_fd.get(), base::FilePath(FILE_PATH_LITERAL("link.bin")), dst_fd.get(),
+      base::FilePath(FILE_PATH_LITERAL("out.bin"))));
+  EXPECT_EQ(ELOOP, errno);
+
+  // Valid regular file move succeeds and preserves existing destination mode.
+  base::FilePath src_file = src_dir.AppendASCII("payload.bin");
+  base::FilePath dst_file = dst_dir.AppendASCII("dest.bin");
+  ASSERT_TRUE(base::WriteFile(src_file, "new_payload"));
+  ASSERT_TRUE(base::WriteFile(dst_file, "old_dest"));
+  ASSERT_TRUE(base::SetPosixFilePermissions(dst_file, 0640));
+
+  EXPECT_TRUE(ReplaceFileWithPermissionsInDirs(
+      src_fd.get(), base::FilePath(FILE_PATH_LITERAL("payload.bin")),
+      dst_fd.get(), base::FilePath(FILE_PATH_LITERAL("dest.bin"))));
+  EXPECT_FALSE(base::PathExists(src_file));
+  ASSERT_NO_FATAL_FAILURE(
+      VerifyFileContentAndPermissions(dst_file, "new_payload", 0640));
+}
 #endif  // BUILDFLAG(IS_POSIX)
 
 }  // namespace

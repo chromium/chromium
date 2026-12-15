@@ -16,13 +16,18 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/feature_list.h"
 #include "base/files/scoped_file.h"
+#include "base/location.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/posix/eintr_wrapper.h"
+#include "base/strings/string_util.h"
+#include "base/threading/scoped_blocking_call.h"
 #include "base/unguessable_token.h"
 #include "components/download/public/common/download_features.h"
 #endif  // BUILDFLAG(IS_POSIX)
@@ -175,20 +180,85 @@ bool CopyFileCrossDeviceNoFollowInDir(base::ScopedFD from_fd,
 
 }  // namespace
 
-bool ReplaceFileWithPermissionsInDir(const base::FilePath& from_path,
-                                     int to_dir_fd,
-                                     const base::FilePath& to_basename,
-                                     bool reject_existing_symlink) {
-  base::FilePath from_basename = from_path.BaseName();
-  if (to_dir_fd < 0 || from_path.EndsWithSeparator() ||
-      from_path.ReferencesParent() || !IsValidSingleBasename(to_basename) ||
-      !IsValidSingleBasename(from_basename)) {
+base::ScopedFD OpenDirNoFollow(const base::FilePath& dir) {
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::MAY_BLOCK);
+  const base::FilePath normalized = dir.StripTrailingSeparators();
+  if (normalized.empty() || !normalized.IsAbsolute() ||
+      normalized.ReferencesParent() ||
+      std::ranges::contains(normalized.GetComponents(),
+                            base::FilePath::kCurrentDirectory)) {
     errno = EINVAL;
-    return false;
+    return base::ScopedFD();
   }
 
-  base::ScopedFD from_dir_fd = OpenParentDir(from_path);
-  if (!from_dir_fd.is_valid()) {
+  // Determine how many trailing components to pin with `O_NOFOLLOW`:
+  // - `.../Download Service/Files`: pin `<profile>`, `Download Service`,
+  // `Files`
+  // - `.../<parent>/Files`: pin `<parent>` and `Files`
+  // - otherwise: pin `dir.BaseName()`
+  size_t components_to_pin = 1;
+  if (base::EqualsCaseInsensitiveASCII(normalized.BaseName().value(),
+                                       "Files")) {
+    const base::FilePath parent = normalized.DirName();
+    if (!parent.empty() && parent != normalized) {
+      components_to_pin = 2;
+      if (base::EqualsCaseInsensitiveASCII(parent.BaseName().value(),
+                                           "Download Service")) {
+        const base::FilePath grandparent = parent.DirName();
+        if (!grandparent.empty() && grandparent != parent) {
+          components_to_pin = 3;
+        }
+      }
+    }
+  }
+
+  std::vector<base::FilePath::StringType> trailing;
+  base::FilePath anchor = normalized;
+  for (size_t i = 0; i < components_to_pin; ++i) {
+    const base::FilePath next = anchor.DirName();
+    if (next.empty() || next == anchor) {
+      break;
+    }
+    trailing.push_back(anchor.BaseName().value());
+    anchor = next;
+  }
+  if (trailing.empty()) {
+    errno = EINVAL;
+    return base::ScopedFD();
+  }
+
+#if BUILDFLAG(IS_MAC)
+  constexpr int kAnchorFlags = O_SEARCH | O_DIRECTORY | O_CLOEXEC;
+  constexpr int kStepFlags = O_SEARCH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC;
+#else
+  constexpr int kAnchorFlags = O_RDONLY | O_DIRECTORY | O_CLOEXEC;
+  constexpr int kStepFlags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC;
+#endif  // BUILDFLAG(IS_MAC)
+  base::ScopedFD cur_fd(
+      HANDLE_EINTR(open(anchor.value().c_str(), kAnchorFlags)));
+  if (!cur_fd.is_valid()) {
+    return base::ScopedFD();
+  }
+  for (auto it = trailing.rbegin(); it != trailing.rend(); ++it) {
+    base::ScopedFD next_fd(
+        HANDLE_EINTR(openat(cur_fd.get(), it->c_str(), kStepFlags)));
+    if (!next_fd.is_valid()) {
+      return base::ScopedFD();
+    }
+    cur_fd = std::move(next_fd);
+  }
+  return cur_fd;
+}
+
+bool ReplaceFileWithPermissionsInDirs(int from_dir_fd,
+                                      const base::FilePath& from_basename,
+                                      int to_dir_fd,
+                                      const base::FilePath& to_basename,
+                                      bool reject_existing_symlink) {
+  if (from_dir_fd < 0 || to_dir_fd < 0 || !IsValidSingleBasename(to_basename) ||
+      !IsValidSingleBasename(from_basename)) {
+    errno = EINVAL;
     return false;
   }
 
@@ -196,7 +266,7 @@ bool ReplaceFileWithPermissionsInDir(const base::FilePath& from_path,
   // `O_NOFOLLOW | O_NONBLOCK` so symlinks fail with `ELOOP` and FIFOs do not
   // block the shared download task runner.
   base::ScopedFD from_fd(
-      HANDLE_EINTR(openat(from_dir_fd.get(), from_basename.value().c_str(),
+      HANDLE_EINTR(openat(from_dir_fd, from_basename.value().c_str(),
                           O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)));
   if (!from_fd.is_valid()) {
     return false;
@@ -216,7 +286,7 @@ bool ReplaceFileWithPermissionsInDir(const base::FilePath& from_path,
     return false;
   }
 
-  if (renameat(from_dir_fd.get(), from_basename.value().c_str(), to_dir_fd,
+  if (renameat(from_dir_fd, from_basename.value().c_str(), to_dir_fd,
                to_basename.value().c_str()) == 0) {
     // Guard against source-path TOCTOU swaps between `openat()` and
     // `renameat()` to a symlink or non-regular file. Avoid requiring `st_ino`
@@ -250,11 +320,11 @@ bool ReplaceFileWithPermissionsInDir(const base::FilePath& from_path,
                                          to_basename.value(), target_mode,
                                          reject_existing_symlink)) {
       base::stat_wrapper_t cur_from_st = {};
-      if (HANDLE_EINTR(fstatat(from_dir_fd.get(), from_basename.value().c_str(),
+      if (HANDLE_EINTR(fstatat(from_dir_fd, from_basename.value().c_str(),
                                &cur_from_st, AT_SYMLINK_NOFOLLOW)) == 0 &&
           cur_from_st.st_dev == from_st.st_dev &&
           cur_from_st.st_ino == from_st.st_ino) {
-        unlinkat(from_dir_fd.get(), from_basename.value().c_str(), 0);
+        unlinkat(from_dir_fd, from_basename.value().c_str(), 0);
       }
       return true;
     }
@@ -263,6 +333,28 @@ bool ReplaceFileWithPermissionsInDir(const base::FilePath& from_path,
 
   errno = rename_errno;
   return false;
+}
+
+bool ReplaceFileWithPermissionsInDir(const base::FilePath& from_path,
+                                     int to_dir_fd,
+                                     const base::FilePath& to_basename,
+                                     bool reject_existing_symlink) {
+  base::FilePath from_basename = from_path.BaseName();
+  if (to_dir_fd < 0 || from_path.EndsWithSeparator() ||
+      from_path.ReferencesParent() || !IsValidSingleBasename(to_basename) ||
+      !IsValidSingleBasename(from_basename)) {
+    errno = EINVAL;
+    return false;
+  }
+
+  base::ScopedFD from_dir_fd = OpenParentDir(from_path);
+  if (!from_dir_fd.is_valid()) {
+    return false;
+  }
+
+  return ReplaceFileWithPermissionsInDirs(from_dir_fd.get(), from_basename,
+                                          to_dir_fd, to_basename,
+                                          reject_existing_symlink);
 }
 
 bool CopyFileCrossDeviceNoFollowForTesting(const base::FilePath& from_path,

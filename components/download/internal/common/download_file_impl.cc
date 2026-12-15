@@ -247,12 +247,12 @@ void DownloadFileImpl::Initialize(
 #endif
 
   int64_t bytes_wasted = 0;
-  DownloadInterruptReason reason =
-      file_.Initialize(save_info_->file_path, default_download_directory_,
-                       std::move(save_info_->file), bytes_so_far,
-                       save_info_->hash_of_partial_file,
-                       std::exchange(save_info_->hash_state, std::nullopt),
-                       IsSparseFile(), &bytes_wasted);
+  DownloadInterruptReason reason = file_.Initialize(
+      save_info_->file_path, default_download_directory_,
+      std::move(save_info_->file), bytes_so_far,
+      save_info_->hash_of_partial_file,
+      std::exchange(save_info_->hash_state, std::nullopt), IsSparseFile(),
+      &bytes_wasted, save_info_->disallow_parent_symlinks);
   if (reason != DOWNLOAD_INTERRUPT_REASON_NONE) {
     main_task_runner_->PostTask(
         FROM_HERE,

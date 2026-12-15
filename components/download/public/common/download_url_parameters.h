@@ -259,6 +259,15 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadUrlParameters {
   // in-memory DownloadItem objects accumulated for the user.
   void set_transient(bool transient) { transient_ = transient; }
 
+  // Whether file operations for this download must reject symbolic links on
+  // the parent storage directory.
+  void set_disallow_parent_symlinks(bool disallow_parent_symlinks) {
+    save_info_.disallow_parent_symlinks = disallow_parent_symlinks;
+  }
+  bool disallow_parent_symlinks() const {
+    return save_info_.disallow_parent_symlinks;
+  }
+
   // Sets the optional guid for the download, the guid serves as the unique
   // identitfier for the download item. If no guid is provided, download
   // system will automatically generate one.

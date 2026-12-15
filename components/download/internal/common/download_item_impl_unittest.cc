@@ -2846,6 +2846,35 @@ TEST_F(DownloadItemTest, ResumeOfNetworkFetchedDownloadSkipsServiceWorker) {
   EXPECT_EQ(100, captured_offset);
 }
 
+TEST_F(DownloadItemTest,
+       ResumePropagatesDisallowParentSymlinksForTransientDownloads) {
+  for (bool is_transient : {false, true}) {
+    create_info()->transient = is_transient;
+    DownloadItemImpl* item = CreateDownloadItem();
+    MockDownloadFile* download_file =
+        DoIntermediateRename(item, DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS);
+    ASSERT_EQ(DownloadItem::IN_PROGRESS, item->GetState());
+
+    bool captured_disallow = !is_transient;
+    base::RunLoop run_loop;
+    EXPECT_CALL(*mock_delegate(), MockResumeInterruptedDownload(_))
+        .WillOnce(
+            [&captured_disallow, &run_loop](DownloadUrlParameters* params) {
+              captured_disallow = params->disallow_parent_symlinks();
+              run_loop.Quit();
+            });
+
+    EXPECT_CALL(*download_file, Detach()).Times(AnyNumber());
+    EXPECT_CALL(*download_file, FullPath())
+        .WillRepeatedly(ReturnRefOfCopy(base::FilePath()));
+    item->DestinationObserverAsWeakPtr()->DestinationError(
+        DOWNLOAD_INTERRUPT_REASON_FILE_TRANSIENT_ERROR, 100, std::nullopt);
+    run_loop.Run();
+
+    EXPECT_EQ(is_transient, captured_disallow);
+  }
+}
+
 // On resume of a Service-Worker-fetched download, the resume must restart
 // from offset 0 (SW responses can't be range-served) and re-dispatch the
 // fetch event — i.e. NOT skip SW interception.

@@ -2701,6 +2701,7 @@ void DownloadItemImpl::ResumeInterruptedDownload(
   download_params->set_skip_service_worker_interception(
       !request_info_.fetched_via_service_worker);
   download_params->set_file_path(GetFullPath());
+  download_params->set_disallow_parent_symlinks(IsTransient());
   int64_t offset = 0;
   if (received_slices_.size() > 0) {
     std::vector<DownloadItem::ReceivedSlice> slices_to_download =

@@ -12,6 +12,10 @@
 #include "build/build_config.h"
 #include "components/download/public/common/download_export.h"
 
+#if BUILDFLAG(IS_POSIX)
+#include "base/files/scoped_file.h"
+#endif  // BUILDFLAG(IS_POSIX)
+
 namespace download {
 
 // Atomically replaces `to_path` with `from_path`, attempting to preserve
@@ -24,6 +28,25 @@ COMPONENTS_DOWNLOAD_EXPORT bool ReplaceFileWithPermissions(
     bool reject_existing_symlink = false);
 
 #if BUILDFLAG(IS_POSIX)
+// Opens `dir` without following symbolic links on its trailing managed
+// components (`Files`, `Download Service/Files`, or
+// `<profile>/Download Service/Files`). Returns an invalid `ScopedFD` on error.
+COMPONENTS_DOWNLOAD_EXPORT base::ScopedFD OpenDirNoFollow(
+    const base::FilePath& dir);
+
+// Atomically replaces `to_basename` inside `to_dir_fd` with `from_basename`
+// inside `from_dir_fd`, using descriptor-relative operations
+// (`openat()`/`fstatat()`/`renameat()`) without following symlinks. When
+// `reject_existing_symlink` is true, fails with `ELOOP` instead of replacing an
+// existing symlink at `to_basename`. Callers are expected to check
+// `features::kPreventDownloadSymlinkTraversal` before calling this function.
+COMPONENTS_DOWNLOAD_EXPORT bool ReplaceFileWithPermissionsInDirs(
+    int from_dir_fd,
+    const base::FilePath& from_basename,
+    int to_dir_fd,
+    const base::FilePath& to_basename,
+    bool reject_existing_symlink = false);
+
 // Atomically replaces `to_basename` inside the already-opened directory
 // descriptor `to_dir_fd` with `from_path`, using descriptor-relative operations
 // (`openat()`/`fstatat()`/`renameat()`) without following symlinks. When
