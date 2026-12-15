@@ -235,12 +235,16 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "base/location.h"
 #include "base/task/sequenced_task_runner.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/android/chrome_window_color_provider_delegate.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/android/tab_web_contents_delegate_android.h"
 #include "chrome/browser/android/web_contents_theme_client.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
+#include "components/actor/core/actor_surface.h"
 #include "ui/android/window_android.h"
 #include "ui/color/color_provider_key.h"
 
@@ -3512,6 +3516,42 @@ INSTANTIATE_TEST_SUITE_P(
     [](const testing::TestParamInfo<bool>& info) {
       return info.param ? "DarkMode" : "LightMode";
     });
+
+namespace {
+
+class ChromeContentBrowserClientSystemUiPopupsAndroidTest
+    : public ChromeRenderViewHostTestHarness {
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_{features::kGlicActor};
+};
+
+TEST_F(ChromeContentBrowserClientSystemUiPopupsAndroidTest,
+       BlocksPopupsForActiveHeadlessActorSurface) {
+  auto* actor_service = actor::ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+  actor::ScopedHeadlessActorSurface headless =
+      actor_service->CreateHeadlessActorSurface();
+  content::WebContents* contents =
+      headless.actor_surface_handle().Get()->GetWebContents();
+  ASSERT_TRUE(contents);
+
+  TestChromeContentBrowserClient client;
+  EXPECT_TRUE(client.ShouldAllowSystemUiPopups(contents));
+
+  actor::TaskId task_id = actor_service->CreateTask(
+      actor::TestTaskSourceInfo(), actor::NoEnterprisePolicyChecker());
+  actor::ActorTask* task = actor_service->GetTask(task_id);
+  ASSERT_TRUE(task);
+  task->AddActorSurface(headless.actor_surface_handle(),
+                        /*stop_task_on_detach=*/true, base::DoNothing());
+  EXPECT_FALSE(client.ShouldAllowSystemUiPopups(contents));
+
+  actor_service->StopTask(task_id,
+                          actor::ActorTask::StoppedReason::kTaskComplete);
+  EXPECT_TRUE(client.ShouldAllowSystemUiPopups(contents));
+}
+
+}  // namespace
 
 #endif  // BUILDFLAG(IS_ANDROID)
 

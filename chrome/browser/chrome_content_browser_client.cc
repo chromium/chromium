@@ -1628,7 +1628,6 @@ ProfileSelections GetHumanProfileSelections() {
       .Build();
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 bool IsActorActingOnWebContents(WebContents* web_contents) {
   auto* actor_service =
       actor::ActorKeyedService::Get(web_contents->GetBrowserContext());
@@ -1639,7 +1638,6 @@ bool IsActorActingOnWebContents(WebContents* web_contents) {
   return actor_service->GetActingActorTaskForWebContents(web_contents) !=
          nullptr;
 }
-#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE) && !BUILDFLAG(IS_ANDROID)
 bool ShouldGrantWindowManagementPrivilegesToIwaChildWindow(
@@ -10477,14 +10475,10 @@ bool ChromeContentBrowserClient::IsFullscreenAllowedForUnfocusedWebContents(
 #if BUILDFLAG(IS_ANDROID)
 bool ChromeContentBrowserClient::ShouldAllowSystemUiPopups(
     content::WebContents* web_contents) {
-  auto* actor_service =
-      actor::ActorKeyedService::Get(web_contents->GetBrowserContext());
-  if (!actor_service) {
-    return true;
-  }
-  const auto* tab_interface =
-      tabs::TabInterface::MaybeGetFromContents(web_contents);
-  return !(tab_interface && actor_service->IsActiveOnTab(*tab_interface));
+  // Normally system UI prompts (e.g. calendar popup) should always be allowed.
+  // However, if the tab or headless surface is actively under actor control,
+  // block them.
+  return !IsActorActingOnWebContents(web_contents);
 }
 #endif
 
