@@ -6285,12 +6285,12 @@
   {
     "name": "inline-pdf-v2",
     "owners": [ "rathomas@google.com", "clank-large-form-factors@google.com" ],
-    "expiry_milestone": 162
+    "expiry_milestone": 165
   },
   {
     "name": "inline-pdf-v2-incognito",
     "owners": [ "rathomas@google.com", "clank-large-form-factors@google.com" ],
-    "expiry_milestone": 162
+    "expiry_milestone": 165
   },
   {
     "name": "input-cursor-anchor-info-migration",
@@ -8052,7 +8052,7 @@
       "rathomas@google.com",
       "shuyng@google.com"
     ],
-    "expiry_milestone": 162
+    "expiry_milestone": 165
   },
   {
     "name": "pdf-portfolio",
