@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.profiles;
 
+import android.graphics.Bitmap;
+
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.google_apis.gaia.CoreAccountId;
@@ -65,6 +67,11 @@ public class FakeProfileAttributesStorage extends ProfileAttributesStorage {
                         @Override
                         @Nullable String getName() {
                             return data.mBaseName;
+                        }
+
+                        @Override
+                        @Nullable Bitmap getGaiaPicture() {
+                            return null;
                         }
 
                         @Override

@@ -180,6 +180,8 @@ source_set("misc") {
       "//chrome/browser/profiles/android:jni_headers",
       "//chrome/common:constants",
       "//content/public/browser",
+      "//skia",
+      "//ui/gfx",
     ]
   } else {
     deps += [

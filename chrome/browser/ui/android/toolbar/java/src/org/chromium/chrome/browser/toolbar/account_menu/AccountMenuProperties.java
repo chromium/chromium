@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.toolbar.account_menu;
 
+import android.graphics.drawable.Drawable;
 import android.view.View.OnClickListener;
 
 import androidx.annotation.DrawableRes;
@@ -233,6 +234,10 @@ public class AccountMenuProperties {
         public static final WritableObjectPropertyKey<String> NAME =
                 new WritableObjectPropertyKey<>();
 
+        /** Circular avatar drawable for the profile, or null to show the default account icon. */
+        public static final WritableObjectPropertyKey<@Nullable Drawable> AVATAR =
+                new WritableObjectPropertyKey<>();
+
         /** Click listener for the row. */
         public static final WritableObjectPropertyKey<OnClickListener> CLICK_LISTENER =
                 new WritableObjectPropertyKey<>();
@@ -246,7 +251,7 @@ public class AccountMenuProperties {
                 new WritableBooleanPropertyKey();
 
         public static final PropertyKey[] ALL_KEYS = {
-            NAME, CLICK_LISTENER, IS_SECTION_TOP, IS_SECTION_BOTTOM
+            NAME, AVATAR, CLICK_LISTENER, IS_SECTION_TOP, IS_SECTION_BOTTOM
         };
 
         private ProfileRowProperties() {}
@@ -254,11 +259,13 @@ public class AccountMenuProperties {
         /** Factory helper to create a PropertyModel. */
         public static PropertyModel createModel(
                 String name,
+                @Nullable Drawable avatar,
                 OnClickListener clickListener,
                 boolean isSectionTop,
                 boolean isSectionBottom) {
             return new PropertyModel.Builder(ALL_KEYS)
                     .with(NAME, name)
+                    .with(AVATAR, avatar)
                     .with(CLICK_LISTENER, clickListener)
                     .with(IS_SECTION_TOP, isSectionTop)
                     .with(IS_SECTION_BOTTOM, isSectionBottom)

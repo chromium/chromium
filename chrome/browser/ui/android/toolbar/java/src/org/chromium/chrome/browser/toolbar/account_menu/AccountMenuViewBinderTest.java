@@ -546,6 +546,7 @@ public class AccountMenuViewBinderTest {
         PropertyModel model =
                 ProfileRowProperties.createModel(
                         "Profile 1",
+                        /* avatar= */ null,
                         mClickListener,
                         /* isSectionTop= */ true,
                         /* isSectionBottom= */ true);

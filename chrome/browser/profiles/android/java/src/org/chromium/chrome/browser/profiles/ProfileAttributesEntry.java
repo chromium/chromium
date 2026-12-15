@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.profiles;
 
+import android.graphics.Bitmap;
+
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
@@ -57,6 +59,14 @@ class ProfileAttributesEntry {
         return ProfileAttributesEntryJni.get().getName(mProfilePath);
     }
 
+    /**
+     * Returns the Google account picture for the profile if it is using one and it is loaded in
+     * memory, or null otherwise (triggering an asynchronous load from disk if one is persisted).
+     */
+    @Nullable Bitmap getGaiaPicture() {
+        return ProfileAttributesEntryJni.get().getGaiaPicture(mProfilePath);
+    }
+
     /** Returns whether the profile is omitted, false if removed. */
     boolean isOmitted() {
         return ProfileAttributesEntryJni.get().isOmitted(mProfilePath);
@@ -75,6 +85,9 @@ class ProfileAttributesEntry {
 
         @JniType("std::optional<std::u16string>")
         @Nullable String getName(@JniType("std::string") String profilePath);
+
+        @JniType("SkBitmap")
+        @Nullable Bitmap getGaiaPicture(@JniType("std::string") String profilePath);
 
         boolean isOmitted(@JniType("std::string") String profilePath);
     }

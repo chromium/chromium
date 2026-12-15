@@ -294,11 +294,9 @@ class ProfileAttributesStorage {
   // Download and high-res avatars used by the profiles.
   void DownloadAvatars();
 
-#if !BUILDFLAG(IS_ANDROID)
   // Loads GAIA pictures (if any) for all profiles registered in the storage and
   // puts them in memory cache.
   void LoadGAIAPictureIfNeeded();
-#endif
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
   // Migrate any legacy profile names ("First user", "Default Profile") to

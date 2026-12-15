@@ -18,6 +18,7 @@ import androidx.annotation.Px;
 import androidx.appcompat.content.res.AppCompatResources;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.chrome.browser.sync.ui.IdentityErrorCardViewBinder;
 import org.chromium.chrome.browser.toolbar.R;
@@ -275,11 +276,18 @@ public class AccountMenuViewBinder {
         TextView textView = (TextView) view;
         if (propertyKey == ProfileRowProperties.NAME) {
             textView.setText(model.get(ProfileRowProperties.NAME));
-            textView.setCompoundDrawableTintList(
-                    AppCompatResources.getColorStateList(
-                            textView.getContext(), R.color.default_icon_color_tint_list));
-            textView.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                    R.drawable.ic_account_circle_24dp, 0, 0, 0);
+        } else if (propertyKey == ProfileRowProperties.AVATAR) {
+            @Nullable Drawable avatar = model.get(ProfileRowProperties.AVATAR);
+            if (avatar != null) {
+                textView.setCompoundDrawableTintList(null);
+                textView.setCompoundDrawablesRelativeWithIntrinsicBounds(avatar, null, null, null);
+            } else {
+                textView.setCompoundDrawableTintList(
+                        AppCompatResources.getColorStateList(
+                                textView.getContext(), R.color.default_icon_color_tint_list));
+                textView.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                        R.drawable.ic_account_circle_24dp, 0, 0, 0);
+            }
         } else if (propertyKey == ProfileRowProperties.CLICK_LISTENER) {
             textView.setOnClickListener(model.get(ProfileRowProperties.CLICK_LISTENER));
         } else if (propertyKey == ProfileRowProperties.IS_SECTION_TOP

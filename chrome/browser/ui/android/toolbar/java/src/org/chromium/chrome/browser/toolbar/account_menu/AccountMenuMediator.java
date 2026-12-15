@@ -11,6 +11,8 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Resources;
+import android.graphics.Bitmap;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.view.View.OnClickListener;
 
@@ -66,6 +68,7 @@ import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerBottomS
 import org.chromium.chrome.browser.ui.signin.history_sync.HistorySyncConfig;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.settings.SettingsNavigation.SettingsFragment;
+import org.chromium.components.browser_ui.util.AvatarGenerator;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.signin.AccountManagerFacadeProvider;
 import org.chromium.components.signin.SigninFeatureMap;
@@ -181,6 +184,11 @@ public class AccountMenuMediator
 
                 @Override
                 public void onProfileNameChanged(String profilePath) {
+                    updateMenuItems(/* recordShownMetrics= */ false);
+                }
+
+                @Override
+                public void onProfileAvatarChanged(String profilePath) {
                     updateMenuItems(/* recordShownMetrics= */ false);
                 }
 
@@ -713,7 +721,7 @@ public class AccountMenuMediator
 
     /**
      * Adds the "Other Chrome profiles" section with a header, then a row for each profile in {@link
-     * ProfileAttributesStorage} other than the current one, showing its name.
+     * ProfileAttributesStorage} other than the current one, showing its name and avatar.
      */
     private void addBrowseAsSection() {
         String currentProfileBaseName = mProfile.getBaseName();
@@ -725,16 +733,25 @@ public class AccountMenuMediator
         summaries.sort(
                 Comparator.comparing(ProfileSummary::getName, Collator.getInstance())
                         .thenComparing(ProfileSummary::getBaseName));
+        int iconSizePx =
+                mContext.getResources().getDimensionPixelSize(R.dimen.account_menu_item_icon_size);
         List<ListItem> profileRows = new ArrayList<>();
         for (ProfileSummary summary : summaries) {
             if (summary.getBaseName().equals(currentProfileBaseName)) {
                 continue;
             }
+            @Nullable Bitmap avatarBitmap = summary.getAvatar();
+            @Nullable Drawable avatar =
+                    avatarBitmap != null
+                            ? AvatarGenerator.makeRoundAvatar(
+                                    mContext.getResources(), avatarBitmap, iconSizePx)
+                            : null;
             profileRows.add(
                     new ListItem(
                             ItemType.PROFILE_ROW,
                             ProfileRowProperties.createModel(
                                     summary.getName(),
+                                    avatar,
                                     v -> {
                                         mDismissCallback.run();
                                         openProfileInNewWindow(summary.getProfileToken());

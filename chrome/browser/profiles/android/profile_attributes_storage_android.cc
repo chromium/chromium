@@ -18,6 +18,9 @@
 #include "content/public/browser/browser_thread.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/gfx/android/java_bitmap.h"
+#include "ui/gfx/image/image.h"
 
 // Must come after all headers that specialize `FromJniType()` / `ToJniType()`.
 #include "chrome/browser/profiles/android/jni_headers/ProfileAttributesEntry_jni.h"
@@ -76,6 +79,18 @@ void ProfileAttributesStorageAndroid::OnProfileNameChanged(
     const base::FilePath& profile_path,
     const std::u16string& old_profile_name) {
   Java_ProfileAttributesStorage_onProfileNameChanged(
+      jni_zero::AttachCurrentThread(), java_object_, profile_path.value());
+}
+
+void ProfileAttributesStorageAndroid::OnProfileAvatarChanged(
+    const base::FilePath& profile_path) {
+  Java_ProfileAttributesStorage_onProfileAvatarChanged(
+      jni_zero::AttachCurrentThread(), java_object_, profile_path.value());
+}
+
+void ProfileAttributesStorageAndroid::OnProfileHighResAvatarLoaded(
+    const base::FilePath& profile_path) {
+  Java_ProfileAttributesStorage_onProfileAvatarChanged(
       jni_zero::AttachCurrentThread(), java_object_, profile_path.value());
 }
 
@@ -152,6 +167,20 @@ static std::optional<std::u16string> JNI_ProfileAttributesEntry_GetName(
     return std::nullopt;
   }
   return entry->GetName();
+}
+
+static SkBitmap JNI_ProfileAttributesEntry_GetGaiaPicture(
+    JNIEnv* env,
+    const std::string& profile_path) {
+  ProfileAttributesEntry* entry = GetEntry(profile_path);
+  if (!entry || !entry->IsUsingGAIAPicture()) {
+    return SkBitmap();
+  }
+  const gfx::Image* image = entry->GetGAIAPicture();
+  if (!image || image->IsEmpty()) {
+    return SkBitmap();
+  }
+  return image->AsBitmap();
 }
 
 static jboolean JNI_ProfileAttributesEntry_IsOmitted(

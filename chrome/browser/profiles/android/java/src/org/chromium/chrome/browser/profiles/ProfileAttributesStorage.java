@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.profiles;
 
+import android.graphics.Bitmap;
+
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
@@ -31,11 +33,14 @@ public class ProfileAttributesStorage {
         private final String mBaseName;
         private final String mProfileToken;
         private final String mName;
+        private final @Nullable Bitmap mAvatar;
 
-        public ProfileSummary(String baseName, String profileToken, String name) {
+        public ProfileSummary(
+                String baseName, String profileToken, String name, @Nullable Bitmap avatar) {
             mBaseName = baseName;
             mProfileToken = profileToken;
             mName = name;
+            mAvatar = avatar;
         }
 
         /** Returns the base name of the profile directory (e.g. "Default", "Profile 1"). */
@@ -56,13 +61,27 @@ public class ProfileAttributesStorage {
             return mName;
         }
 
+        /**
+         * Returns the Google account avatar image for the profile, or null if no GAIA picture is
+         * currently loaded for it.
+         */
+        public @Nullable Bitmap getAvatar() {
+            return mAvatar;
+        }
+
         @Override
         public boolean equals(@Nullable Object other) {
             if (this == other) return true;
             if (!(other instanceof ProfileSummary that)) return false;
+            // Compare avatar pixels with sameAs() because each JNI lookup allocates a new Bitmap,
+            // short-circuiting on the cheaper fields first.
             return mBaseName.equals(that.mBaseName)
                     && mProfileToken.equals(that.mProfileToken)
-                    && mName.equals(that.mName);
+                    && mName.equals(that.mName)
+                    && (mAvatar == that.mAvatar
+                            || (mAvatar != null
+                                    && that.mAvatar != null
+                                    && mAvatar.sameAs(that.mAvatar)));
         }
 
         @Override
@@ -81,6 +100,12 @@ public class ProfileAttributesStorage {
 
         /** Called when the name returned by {@code ProfileAttributesEntry#getName()} changes. */
         default void onProfileNameChanged(String profilePath) {}
+
+        /**
+         * Called when the avatar returned by {@code ProfileAttributesEntry#getGaiaPicture()}
+         * changes or finishes loading from disk.
+         */
+        default void onProfileAvatarChanged(String profilePath) {}
 
         default void onProfileIsOmittedChanged(String profilePath) {}
     }
@@ -127,7 +152,8 @@ public class ProfileAttributesStorage {
             String profileToken = entry.getProfileToken();
             String name = entry.getName();
             if (baseName != null && profileToken != null && name != null) {
-                summaries.add(new ProfileSummary(baseName, profileToken, name));
+                summaries.add(
+                        new ProfileSummary(baseName, profileToken, name, entry.getGaiaPicture()));
             }
         }
         return summaries;
@@ -189,6 +215,11 @@ public class ProfileAttributesStorage {
     @CalledByNative
     void onProfileNameChanged(@JniType("std::string") String profilePath) {
         for (Observer observer : mObservers) observer.onProfileNameChanged(profilePath);
+    }
+
+    @CalledByNative
+    void onProfileAvatarChanged(@JniType("std::string") String profilePath) {
+        for (Observer observer : mObservers) observer.onProfileAvatarChanged(profilePath);
     }
 
     @CalledByNative
