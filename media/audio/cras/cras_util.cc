@@ -4,8 +4,12 @@
 
 #include "media/audio/cras/cras_util.h"
 
+#include <cras_config.h>
+
 #include "base/check.h"
 #include "base/compiler_specific.h"
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"
@@ -60,6 +64,14 @@ void CrasDisconnect(libcras_client** client) {
     libcras_client_destroy(*client);
     *client = nullptr;
   }
+}
+
+// Returns the default CRAS control socket path, or empty on error.
+base::FilePath GetDefaultCrasSocketPath() {
+  char sock_path[CRAS_MAX_SOCKET_PATH_SIZE] = {};
+  return cras_fill_socket_path(CRAS_CONTROL, sock_path) == 0
+             ? base::FilePath(sock_path)
+             : base::FilePath();
 }
 
 }  // namespace
@@ -175,14 +187,26 @@ void mergeDevices(CrasDevice& old_dev, CrasDevice& new_dev) {
 
 CrasUtil::CrasUtil() = default;
 
-CrasUtil::CrasUtil(const AudioManagerCrasBase* manager) : manager_(manager) {
+CrasUtil::CrasUtil(const AudioManagerCrasBase* manager)
+    : manager_(manager), cras_socket_path_(GetDefaultCrasSocketPath()) {
   CHECK(manager_);
 }
 
 CrasUtil::~CrasUtil() = default;
 
+void CrasUtil::SetCrasSocketPathForTesting(const base::FilePath& path) {
+  cras_socket_path_ = path;
+}
+
 libcras_client* CrasUtil::CrasConnect() {
   if (manager_ && manager_->IsShuttingDown()) {
+    return nullptr;
+  }
+
+  // Fail fast if CRAS has not created its control socket yet (such as during
+  // early boot before cras starts), avoiding a 1s poll timeout on AudioThread.
+  if (!cras_socket_path_.empty() && !base::PathExists(cras_socket_path_)) {
+    VLOG(1) << "CRAS socket does not exist yet: " << cras_socket_path_;
     return nullptr;
   }
 

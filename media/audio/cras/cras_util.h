@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
 #include "media/base/media_export.h"
 
@@ -87,6 +88,9 @@ class MEDIA_EXPORT CrasUtil {
   // Virtual for testing.
   virtual int CrasGetDefaultOutputBufferSize();
 
+  // Overrides the control socket path checked before connecting to CRAS.
+  void SetCrasSocketPathForTesting(const base::FilePath& path);
+
  protected:
   // For testing mocks only.
   CrasUtil();
@@ -103,6 +107,7 @@ class MEDIA_EXPORT CrasUtil {
   int default_output_buffer_size_ = 0;
   bool cras_effects_cached_ = false;
   raw_ptr<const AudioManagerCrasBase> manager_ = nullptr;
+  base::FilePath cras_socket_path_;
 
   // Connects to the CRAS server.
   libcras_client* CrasConnect();

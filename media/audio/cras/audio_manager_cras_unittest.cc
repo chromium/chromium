@@ -6,8 +6,10 @@
 
 #include <atomic>
 #include <memory>
+#include <optional>
 
 #include "base/command_line.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
@@ -15,6 +17,8 @@
 #include "base/synchronization/waitable_event.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
+#include "base/timer/elapsed_timer.h"
 #include "media/audio/audio_device_description.h"
 #include "media/audio/audio_io.h"
 #include "media/audio/cras/cras_util.h"
@@ -574,6 +578,32 @@ TEST(AudioManagerCrasShutdownTest, ShutdownSkipsCrasConnections) {
                                     0);
   histogram_tester.ExpectTotalCount("Media.Audio.CrasInputStreamOpenSuccess",
                                     0);
+}
+
+// Verifies that CrasUtil queries fail fast with fallback values when the CRAS
+// control socket does not exist yet (such as during early boot), instead of
+// blocking for kCrasConnectTimeoutMs on each call.
+TEST_F(AudioManagerCrasTest, FailsFastWhenSocketMissing) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+
+  CrasUtil util(audio_manager_.get());
+  util.SetCrasSocketPathForTesting(
+      temp_dir.GetPath().Append("missing_cras_socket"));
+
+  base::ElapsedTimer timer;
+  EXPECT_EQ(util.CrasGetAudioDevices(DeviceType::kInput), std::nullopt);
+  EXPECT_EQ(util.CrasGetAudioDevices(DeviceType::kOutput), std::nullopt);
+  EXPECT_EQ(util.CrasGetAecSupported(), 0);
+  EXPECT_EQ(util.CrasGetAgcSupported(), 0);
+  EXPECT_EQ(util.CrasGetNsSupported(), 0);
+  EXPECT_EQ(util.CrasGetVoiceIsolationSupported(), 0);
+  EXPECT_EQ(util.CrasGetAecGroupId(), -1);
+  EXPECT_EQ(util.CrasGetDefaultOutputBufferSize(), 0);
+
+  // Without fast-failing, the 8 connection attempts above would block for
+  // 8 * kCrasConnectTimeoutMs (8 seconds).
+  EXPECT_LT(timer.Elapsed(), base::Milliseconds(kCrasConnectTimeoutMs));
 }
 
 }  // namespace
