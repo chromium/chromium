@@ -333,7 +333,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="WebAuthentication.AutomaticPasskeyUpgrade.Result"
-    enum="PasskeyUpgradeResult" expires_after="2027-04-11">
+    enum="PasskeyUpgradeResult" expires_after="2027-06-13">
   <owner>martinkr@google.com</owner>
   <owner>chrome-webauthn@google.com</owner>
   <summary>
@@ -677,7 +677,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="WebAuthentication.Enclave.PinRenewalActionOutcome"
-    enum="EnclaveManagerActionOutcome" expires_after="2027-04-11">
+    enum="EnclaveManagerActionOutcome" expires_after="2027-06-13">
   <owner>agl@google.com</owner>
   <owner>kenrb@chromium.org</owner>
   <owner>nsatragno@chromium.org</owner>

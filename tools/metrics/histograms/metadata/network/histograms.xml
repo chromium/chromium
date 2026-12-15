@@ -2537,7 +2537,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram name="Network.SharedDictionary.DocumentRequestMetadataResult"
     enum="SharedDictionaryDocumentRequestMetadataResult"
-    expires_after="2027-04-11">
+    expires_after="2027-06-13">
   <owner>wbjacksonjr@chromium.org</owner>
   <owner>blink-network-stack@google.com</owner>
   <summary>

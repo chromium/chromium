@@ -2428,7 +2428,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.Fre.Accept.InvocationSource"
-    enum="GlicInvocationSource" expires_after="2027-04-11">
+    enum="GlicInvocationSource" expires_after="2027-06-13">
   <owner>erikchen@chromium.org</owner>
   <owner>wry@chromium.org</owner>
   <summary>
@@ -2491,7 +2491,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.Fre.TotalTime.Accepted.Onboarding"
-    units="ms" expires_after="2027-04-11">
+    units="ms" expires_after="2027-06-13">
   <owner>tommasin@chromium.org</owner>
   <owner>zalmashni@google.com</owner>
   <summary>
@@ -2631,7 +2631,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.Instance.EventCounts"
-    enum="GlicInstanceEvent" expires_after="2027-04-11">
+    enum="GlicInstanceEvent" expires_after="2027-06-13">
   <owner>birnie@google.com</owner>
   <owner>perrier@google.com</owner>
   <summary>
@@ -2721,7 +2721,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.Instance.HadEvent" enum="GlicInstanceEvent"
-    expires_after="2027-04-11">
+    expires_after="2027-06-13">
   <owner>birnie@google.com</owner>
   <owner>perrier@google.com</owner>
   <summary>
@@ -3775,7 +3775,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.ProfileEnablement.DisabledReason.{Suffix}"
-    enum="GlicProfileEnablementReason" expires_after="2027-04-11">
+    enum="GlicProfileEnablementReason" expires_after="2027-06-13">
   <owner>dewittj@chromium.org</owner>
   <owner>glic@chromium.org</owner>
   <summary>
@@ -3892,7 +3892,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.Response.Rated" enum="BooleanPositive"
-    expires_after="2027-04-11">
+    expires_after="2027-06-13">
   <owner>carlosk@chromium.org</owner>
   <owner>harringtond@chromium.org</owner>
   <owner>erikchen@chromium.org</owner>
@@ -4482,7 +4482,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.Usage.Hotkey" enum="GlicHotkeyUsage"
-    expires_after="2027-04-11">
+    expires_after="2027-06-13">
   <owner>andreaxg@google.com</owner>
   <owner>erikchen@chromium.org</owner>
   <owner>alimariam@google.com</owner>
@@ -4618,7 +4618,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.WebContentsContextMenu.{GlicContextType}"
-    enum="GlicWebContentsContextMenuResult" expires_after="2027-04-11">
+    enum="GlicWebContentsContextMenuResult" expires_after="2027-06-13">
   <owner>basiaz@google.com</owner>
   <owner>birnie@chromium.org</owner>
   <owner>alexiswu@google.com</owner>

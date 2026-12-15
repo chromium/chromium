@@ -2829,7 +2829,7 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 </histogram>
 
 <histogram name="Autofill.Ai.{PromptType}{EntityType}{RecordType}"
-    enum="AutofillAiBubbleResult" expires_after="2027-04-11">
+    enum="AutofillAiBubbleResult" expires_after="2027-06-13">
   <owner>brunobraga@google.com</owner>
   <owner>chrome-autofill-alerts@google.com</owner>
   <summary>
@@ -4088,7 +4088,7 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 
 <histogram
     name="Autofill.CreditCard.Seamless{AutofillSeamlessnessFillability}.{AutofillSeamlessnessMeasurementTime}{AutofillSeamlessnessVisibility}"
-    enum="CreditCardSeamlessFill" expires_after="2027-04-11">
+    enum="CreditCardSeamlessFill" expires_after="2027-06-13">
   <owner>schwering@google.com</owner>
   <owner>chrome-autofill-alerts@google.com</owner>
   <summary>
@@ -7685,7 +7685,7 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 </histogram>
 
 <histogram name="Autofill.PopupHidingReason.{FillingProduct}"
-    enum="AutofillSuggestionHidingReason" expires_after="2027-04-11">
+    enum="AutofillSuggestionHidingReason" expires_after="2027-06-13">
   <owner>brunobraga@google.com</owner>
   <owner>jkeitel@google.com</owner>
   <summary>
@@ -9364,7 +9364,7 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 </histogram>
 
 <histogram name="Autofill.Settings.AutofillOptionsReferrerAndroid"
-    enum="AutofillOptionsReferrer" expires_after="2027-04-11">
+    enum="AutofillOptionsReferrer" expires_after="2027-06-13">
   <owner>friedrichh@chromium.org</owner>
   <owner>chrome-autofill-alerts@google.com</owner>
   <summary>
@@ -11635,7 +11635,7 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 
 <histogram
     name="Autofill.WebView.KeyMetrics.FillingAssistance2{AutofillFormType}"
-    enum="BooleanAutofillFillingAssistance" expires_after="2027-04-11">
+    enum="BooleanAutofillFillingAssistance" expires_after="2027-06-13">
   <owner>elabadysayed@chromium.org</owner>
   <owner>pkotwicz@chromium.org</owner>
   <owner>chrome-autofill-alerts@google.com</owner>
@@ -11680,7 +11680,7 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 
 <histogram
     name="Autofill.WebView.KeyMetrics.FillingCorrectness2{AutofillFormType}"
-    enum="BooleanAutofillFillingCorrectness" expires_after="2027-04-11">
+    enum="BooleanAutofillFillingCorrectness" expires_after="2027-06-13">
   <owner>elabadysayed@chromium.org</owner>
   <owner>pkotwicz@chromium.org</owner>
   <owner>chrome-autofill-alerts@google.com</owner>
