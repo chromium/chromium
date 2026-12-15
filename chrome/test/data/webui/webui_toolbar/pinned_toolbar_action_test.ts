@@ -330,6 +330,50 @@ suite('PinnedToolbarAction', function() {
     assertEquals(1, movedByCalls[1]![1]);
   });
 
+  test('Keyboard left/right arrows are mirrored in RTL', () => {
+    const movedByCalls: Array<[number, number]> = [];
+
+    const mockHandler: Partial<ToolbarUIServiceInterface> = {
+      movePinnedToolbarActionBy: (actionId: number, delta: number) => {
+        movedByCalls.push([actionId, delta]);
+      },
+      invokePinnedToolbarAction: () => {},
+    };
+    BrowserProxyImpl.setInstance({
+      toolbarUIHandler: mockHandler as ToolbarUIServiceInterface,
+    } as BrowserProxy);
+
+    const oldDir = document.documentElement.dir;
+    try {
+      // In RTL the actions are laid out right to left, so ArrowLeft moves the
+      // action visually left by moving it toward the end of the model.
+      document.documentElement.dir = 'rtl';
+
+      const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
+      button.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'ArrowLeft',
+        ctrlKey: true,
+        bubbles: true,
+        composed: true,
+      }));
+      assertEquals(1, movedByCalls.length);
+      assertEquals(1, movedByCalls[0]![0]);
+      assertEquals(1, movedByCalls[0]![1]);
+
+      button.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        ctrlKey: true,
+        bubbles: true,
+        composed: true,
+      }));
+      assertEquals(2, movedByCalls.length);
+      assertEquals(1, movedByCalls[1]![0]);
+      assertEquals(-1, movedByCalls[1]![1]);
+    } finally {
+      document.documentElement.dir = oldDir;
+    }
+  });
+
   test('Keyboard left/right arrows do not move popped-out action', async () => {
     let moveByCalls = 0;
     const mockHandler: Partial<ToolbarUIServiceInterface> = {
