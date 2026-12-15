@@ -667,8 +667,7 @@ void ScopedFeatureList::InitWithMergedFeatures(
   if (feature_list && keep_existing_states) {
     feature_list->GetFeatureOverrides(&current_enabled_features,
                                       &current_disabled_features);
-    current_variation_country =
-        std::string(feature_list->GetVariationCountry(PassKey()));
+    current_variation_country = feature_list->GetVariationCountry(PassKey());
   }
 
   std::vector<FieldTrial::State> all_states =

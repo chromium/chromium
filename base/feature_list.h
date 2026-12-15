@@ -296,9 +296,9 @@ class BASE_EXPORT FeatureList {
   // gated so general callers use `BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS` or
   // `VariationsService` instead of branching on raw country strings. Valid
   // both before and after `FinalizeInitialization()`.
-  std::string_view GetVariationCountry(
-      PassKey<test::ScopedFeatureList, variations::VariationsCommandLine>) const
-      LIFETIME_BOUND;
+  std::string GetVariationCountry(
+      PassKey<test::ScopedFeatureList, variations::VariationsCommandLine>)
+      const;
 
   // Enables runtime mutability for the given `feature` and registers the given
   // callbacks to be invoked when the feature's state changes at runtime.

@@ -557,7 +557,7 @@ void FeatureList::SetVariationCountry(std::string_view variation_country) {
   variation_country_ = ToLowerASCII(variation_country);
 }
 
-std::string_view FeatureList::GetVariationCountry(
+std::string FeatureList::GetVariationCountry(
     PassKey<test::ScopedFeatureList, variations::VariationsCommandLine>) const {
   return variation_country_;
 }

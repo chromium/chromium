@@ -176,8 +176,8 @@ VariationsCommandLine VariationsCommandLine::GetForCurrentProcess() {
   const base::FeatureList* feature_list = base::FeatureList::GetInstance();
   feature_list->GetFeatureOverrides(&result.enable_features,
                                     &result.disable_features);
-  result.variation_country = std::string(feature_list->GetVariationCountry(
-      base::PassKey<VariationsCommandLine>()));
+  result.variation_country =
+      feature_list->GetVariationCountry(base::PassKey<VariationsCommandLine>());
   return result;
 }
 
