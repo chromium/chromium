@@ -1855,71 +1855,81 @@ NavigationRequest::NavigationRequest(
   // Whether this is an initial WebUI navigation is only decided below, so the
   // code that created `commit_params_` must have left it unset.
   CHECK(!commit_params_->is_initial_webui);
-  // A navigation is an initial WebUI navigation only in a WebContents that the
-  // embedder created for a specific initial WebUI (see
-  // `WebContents::CreateParams::is_for_initial_webui`) when it loads or reloads
-  // that initial WebUI. In any other WebContents, e.g. a tab navigated to the
-  // same URL, it is a regular navigation. This is decided once here and stored
-  // in `commit_params_`, which is what `IsInitialWebUINavigation()` returns.
+  // A navigation is an initial WebUI navigation only on the outermost main
+  // frame of a WebContents that the embedder created for a specific initial
+  // WebUI (see `WebContents::CreateParams::is_for_initial_webui`) when it loads
+  // or reloads that initial WebUI. Subframe navigations inside an initial WebUI
+  // WebContents are not supported yet and are explicitly cancelled below. In
+  // any other WebContents (e.g. a tab navigated to the same URL), it is a
+  // regular navigation. This is decided once here and stored in
+  // `commit_params_`, which is what `IsInitialWebUINavigation()` returns.
   if (GetDelegate()->IsForInitialWebUI()) {
-    BrowserContext* const navigation_browser_context =
-        frame_tree_node_->navigator().controller().GetBrowserContext();
-    const GURL& current_site_url = frame_tree_node_->current_frame_host()
-                                       ->GetSiteInstance()
-                                       ->GetSiteInfo()
-                                       .site_url();
-    // Whether the current frame's `SiteInstance` is for an initial WebUI.
-    const bool current_rfh_is_initial_webui =
-        WebUIConfigMap::GetInstance().GetInitialWebUIConfig(
-            navigation_browser_context, current_site_url) != nullptr;
-    // Whether this navigation is an initial WebUI navigation: either a load or
-    // same-origin reload of the `WebContents`'s initial WebUI, or returning to
-    // it after navigating away to `about:blank` under `kDebugTopChromeWebUI`
-    // (which switches to a different BrowsingInstance, making
-    // `current_rfh_is_initial_webui` false).
-    commit_params_->is_initial_webui =
-        WebUIConfigMap::GetInstance().GetInitialWebUIConfig(
-            navigation_browser_context, common_params_->url) != nullptr &&
-        (!current_rfh_is_initial_webui ||
-         url::IsSameOriginWith(common_params_->url, current_site_url));
-
-    // It should not be possible to navigate away from the initial WebUI page,
-    // except to `about:blank` when `kDebugTopChromeWebUI` is enabled so that
-    // DevTools can reload.
-    if (current_rfh_is_initial_webui && !IsInitialWebUINavigation() &&
-        !(base::FeatureList::IsEnabled(features::kDebugTopChromeWebUI) &&
-          GetURL().IsAboutBlank())) {
-      // TODO(crbug.com/511971445): Turn this into a CHECK again once
-      // investigation on what can cause this is finished.
+    if (frame_tree_node_->GetParentOrOuterDocumentOrEmbedder()) {
+      // Subframes are not supported in initial WebUI `WebContents` yet. Report
+      // via `DumpWithoutCrashing()` and cancel the navigation in
+      // `BeginNavigation()` rather than letting it silently proceed as a
+      // regular navigation.
       base::debug::DumpWithoutCrashing();
-      // We should not allow navigating away from initial WebUI. Mark this
-      // request for cancellation in BeginNavigation().
-      should_cancel_on_leaving_initial_webui_ = true;
-    }
-    if (IsInitialWebUINavigation()) {
-      // Initial WebUI navigations must satisfy all these conditions
-      // - Is browser initiated
-      // - Occur on the outermost main frame
-      // - Have not navigated before, or is navigating away from the initial
-      // WebUI in the cases mentioned above.
-      // TODO(crbug.com/474228715): `browser_initiated` will be used to set the
-      // `is_browser_initiated` field in `commit_params_`, but it might be
-      // overridden by the NTP checks (`OverrideNavigationParams()`). NTP
-      // override should not affect initial WebUI page so it should be
-      // acceptable to ignore that, but we may consider moving the override
-      // logic to a earlier place so that we have as many final values as
-      // possible before we perform all the CHECKs.
-      CHECK(browser_initiated);
-      CHECK(!frame_tree_node_->GetParentOrOuterDocumentOrEmbedder());
-      bool is_navigating_from_initial_empty_document =
-          frame_tree_node_->is_on_initial_empty_document() &&
-          frame_tree_node_->navigator()
-              .controller()
-              .GetLastCommittedEntry()
-              ->IsInitialEntry();
-      CHECK(base::FeatureList::IsEnabled(features::kDebugTopChromeWebUI) ||
-            is_navigating_from_initial_empty_document ||
-            current_rfh_is_initial_webui);
+      should_cancel_disallowed_initial_webui_navigation_ = true;
+    } else {
+      // True on the initial empty document before the first commit, or once
+      // `CommitNavigation()` has recorded an initial WebUI on the current frame
+      // (including synchronously on an early-swapped frame during
+      // crash-recovery reloads). False after navigating away to `about:blank`
+      // under `kDebugTopChromeWebUI`.
+      const bool is_currently_on_initial_webui =
+          frame_tree_node_->current_frame_host()->is_initial_webui() ||
+          (frame_tree_node_->is_on_initial_empty_document() &&
+           is_initial_nav_entry);
+      // Before the first commit, `WebContentsImpl::Init()` guarantees the
+      // initial `SiteInstance` has the site URL of this `WebContents`'s initial
+      // WebUI.
+      const GURL& current_site_url = frame_tree_node_->current_frame_host()
+                                         ->GetSiteInstance()
+                                         ->GetSiteInfo()
+                                         .site_url();
+      // Whether this navigation is an initial WebUI navigation: either a load
+      // or same-origin reload of the `WebContents`'s initial WebUI, or
+      // returning to it after navigating away to `about:blank` under
+      // `kDebugTopChromeWebUI` (which commits a non-initial-WebUI
+      // `RenderFrameHost`, making `is_currently_on_initial_webui` false).
+      commit_params_->is_initial_webui =
+          WebUIConfigMap::GetInstance().GetInitialWebUIConfig(
+              frame_tree_node_->navigator().controller().GetBrowserContext(),
+              common_params_->url) != nullptr &&
+          (!is_currently_on_initial_webui ||
+           url::IsSameOriginWith(common_params_->url, current_site_url));
+
+      // It should not be possible to navigate away from the initial WebUI page,
+      // except to `about:blank` when `kDebugTopChromeWebUI` is enabled so that
+      // DevTools can reload.
+      if (is_currently_on_initial_webui && !IsInitialWebUINavigation() &&
+          !(base::FeatureList::IsEnabled(features::kDebugTopChromeWebUI) &&
+            GetURL().IsAboutBlank())) {
+        // TODO(crbug.com/511971445): Turn this into a CHECK again once
+        // investigation on what can cause this is finished.
+        base::debug::DumpWithoutCrashing();
+        // We should not allow navigating away from initial WebUI. Mark this
+        // request for cancellation in BeginNavigation().
+        should_cancel_disallowed_initial_webui_navigation_ = true;
+      }
+      if (IsInitialWebUINavigation()) {
+        // Initial WebUI navigations are always browser-initiated, and start
+        // either from the initial empty document (first load) or from the
+        // initial WebUI (reload). The latter can be skipped when
+        // `kDebugTopChromeWebUI` is enabled, since we may be coming back from
+        // `about:blank`.
+        // TODO(crbug.com/474228715): `browser_initiated` will be used to set
+        // the `is_browser_initiated` field in `commit_params_`, but it might be
+        // overridden by the NTP checks (`OverrideNavigationParams()`). NTP
+        // override should not affect initial WebUI page so it should be
+        // acceptable to ignore that, but we may consider moving the override
+        // logic to a earlier place so that we have as many final values as
+        // possible before we perform all the CHECKs.
+        CHECK(browser_initiated);
+        CHECK(base::FeatureList::IsEnabled(features::kDebugTopChromeWebUI) ||
+              is_currently_on_initial_webui);
+      }
     }
   }
 
@@ -2639,9 +2649,9 @@ void NavigationRequest::BeginNavigation() {
   ScopedCrashKeys crash_keys(*this);
   UpdateNavigationHandleTimingsOnBeginNavigation();
 
-  // Cancel the navigation if it is an invalid attempt to navigate away from
-  // an initial WebUI page.
-  if (should_cancel_on_leaving_initial_webui_) {
+  // Cancel the navigation if it is disallowed in an initial WebUI `WebContents`
+  // (navigating away from the initial WebUI page, or navigating a subframe).
+  if (should_cancel_disallowed_initial_webui_navigation_) {
 #if BUILDFLAG(IS_ANDROID)
     base::WeakPtr<NavigationRequest> this_ptr(weak_factory_.GetWeakPtr());
 #endif

@@ -13563,6 +13563,16 @@ void RenderFrameHostImpl::CommitNavigation(
 
   const bool is_first_navigation = !has_committed_any_navigation_;
   has_committed_any_navigation_ = true;
+  if (!is_same_document) {
+    if (navigation_request->IsInitialWebUINavigation()) {
+      is_initial_webui_ = true;
+    } else {
+      // Once an initial WebUI is committed in a RenderFrameHost, it must not
+      // be reused to commit a non-initial-WebUI document (mirroring the CHECK
+      // in `RenderFrameImpl::CommitNavigation()`).
+      CHECK(!is_initial_webui_);
+    }
+  }
 
   UpdatePermissionsForNavigation(navigation_request);
 

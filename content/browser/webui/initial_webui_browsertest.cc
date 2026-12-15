@@ -6,11 +6,13 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ref_counted_memory.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
@@ -20,9 +22,14 @@
 #include "content/browser/webui/web_ui_data_source_impl.h"
 #include "content/common/features.h"
 #include "content/public/browser/devtools_agent_host.h"
+#include "content/public/browser/global_routing_id.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/reload_type.h"
+#include "content/public/browser/site_instance.h"
+#include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "content/public/browser/web_ui_data_source.h"
 #include "content/public/browser/webui_config.h"
 #include "content/public/browser/webui_config_map.h"
 #include "content/public/common/content_client.h"
@@ -33,20 +40,29 @@
 #include "content/public/test/content_browser_test.h"
 #include "content/public/test/content_browser_test_content_browser_client.h"
 #include "content/public/test/content_browser_test_utils.h"
+#include "content/public/test/scoped_web_ui_controller_factory_registration.h"
 #include "content/public/test/test_devtools_protocol_client.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/web_ui_browsertest_util.h"
 #include "content/shell/browser/shell.h"
 #include "content/test/content_browser_test_utils_internal.h"
+#include "net/base/net_errors.h"
 #include "services/network/public/mojom/content_security_policy.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
 namespace content {
 
 namespace {
+
+bool IsInitialWebUI(WebContents* web_contents) {
+  return static_cast<WebContentsImpl*>(web_contents)
+      ->GetPrimaryMainFrame()
+      ->is_initial_webui();
+}
 
 class TestWebUIV2EnabledConfig : public DefaultWebUIConfig<WebUIController> {
  public:
@@ -176,11 +192,13 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest, CommitInitialWebUI) {
       controller.GetBrowserContext(), "foo.top-chrome");
   source->SetResourcePathToResponse("", "<!doctype html><body>bar</body>");
 
-  // Ensure that there are no navigations yet on the new WebContents.
+  // Ensure that there are no navigations yet on the new WebContents, and the
+  // initial empty document is not marked as an initial WebUI before commit.
   FrameTreeNode* root = static_cast<WebContentsImpl*>(new_web_contents.get())
                             ->GetPrimaryFrameTree()
                             .root();
   EXPECT_FALSE(root->navigation_request());
+  EXPECT_FALSE(root->current_frame_host()->is_initial_webui());
 
   // Navigate to `url`.
   TestNavigationObserver navigation_observer(url);
@@ -189,8 +207,9 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest, CommitInitialWebUI) {
 
   // The navigation reached CommitNavigation synchronously, since it is now
   // owned by the primary main RenderFrameHost instead of the root
-  // FrameTreeNode.
+  // FrameTreeNode, and `is_initial_webui()` is already set at CommitNavigation.
   EXPECT_FALSE(root->navigation_request());
+  EXPECT_TRUE(root->current_frame_host()->is_initial_webui());
   EXPECT_TRUE(
       root->current_frame_host()->HasPendingCommitForCrossDocumentNavigation());
   {
@@ -208,6 +227,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest, CommitInitialWebUI) {
   EXPECT_EQ(navigation_observer.last_navigation_url(), url);
 
   RenderFrameHostImplWrapper rfh(root->current_frame_host());
+  EXPECT_TRUE(rfh->is_initial_webui());
   EXPECT_EQ("bar", EvalJs(rfh.get(), "document.body.innerHTML"));
 
   // Ensure that the process has the correct flag set.
@@ -271,6 +291,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
   EXPECT_FALSE(navigation.GetNavigationHandle()->IsInitialWebUINavigation());
   ASSERT_TRUE(navigation.WaitForNavigationFinished());
   EXPECT_TRUE(navigation.was_successful());
+  EXPECT_FALSE(contents()->GetPrimaryMainFrame()->is_initial_webui());
 
   // Unlike the initial WebUI page, the committed page can be navigated away
   // from.
@@ -573,6 +594,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
   // blocked.
   {
     std::unique_ptr<WebContents> web_contents = create_foo_web_contents();
+    EXPECT_FALSE(IsInitialWebUI(web_contents.get()));
     InitialWebUINavigationRecorder recorder(web_contents.get());
     {
       TestNavigationObserver observer(web_contents.get(), 1);
@@ -581,6 +603,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
       observer.Wait();
       EXPECT_EQ(true, recorder.last_is_initial_webui());
       ASSERT_TRUE(observer.last_navigation_succeeded());
+      EXPECT_TRUE(IsInitialWebUI(web_contents.get()));
     }
     {
       TestNavigationObserver observer(web_contents.get(), 1);
@@ -588,10 +611,195 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
       observer.Wait();
       EXPECT_EQ(true, recorder.last_is_initial_webui());
       EXPECT_TRUE(observer.last_navigation_succeeded());
+      EXPECT_TRUE(IsInitialWebUI(web_contents.get()));
     }
+    // Browser-initiated same-document navigations preserve
+    // `is_initial_webui()`.
+    {
+      TestNavigationObserver observer(web_contents.get(), 1);
+      web_contents->GetController().LoadURLWithParams(
+          NavigationController::LoadURLParams(foo_url.Resolve("#s")));
+      observer.Wait();
+      EXPECT_TRUE(observer.last_navigation_succeeded());
+      EXPECT_TRUE(IsInitialWebUI(web_contents.get()));
+    }
+
     EXPECT_FALSE(NavigateToURL(web_contents.get(), bar_url));
     EXPECT_EQ(false, recorder.last_is_initial_webui());
-    EXPECT_EQ(foo_url, web_contents->GetLastCommittedURL());
+    EXPECT_EQ(foo_url.Resolve("#s"), web_contents->GetLastCommittedURL());
+    EXPECT_TRUE(IsInitialWebUI(web_contents.get()));
+  }
+}
+
+class InitialWebUIReloadAfterCrashBrowserTest
+    : public InitialWebUINavigationBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  InitialWebUIReloadAfterCrashBrowserTest() {
+    if (ShouldSkipEarlyCommit()) {
+      feature_list_.InitAndEnableFeature(
+          features::kSkipEarlyCommitPendingForCrashedFrame);
+    } else {
+      feature_list_.InitAndDisableFeature(
+          features::kSkipEarlyCommitPendingForCrashedFrame);
+    }
+  }
+
+ protected:
+  bool ShouldSkipEarlyCommit() const { return GetParam(); }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         InitialWebUIReloadAfterCrashBrowserTest,
+                         testing::Bool());
+
+// Tests that `RenderFrameHostImpl::is_initial_webui()` survives a renderer
+// crash so that reloading the crashed frame is still treated as an initial
+// WebUI navigation, both with and without early RenderFrameHost swap on crash
+// recovery.
+IN_PROC_BROWSER_TEST_P(InitialWebUIReloadAfterCrashBrowserTest,
+                       ReloadAfterCrashPreservesInitialWebUI) {
+  GURL url("chrome://foo.top-chrome/");
+
+  ScopedWebUIConfigRegistration config_registration(
+      std::make_unique<TestInitialWebUIConfig>("foo.top-chrome"));
+
+  TopChromeWebUIContentBrowserClient content_browser_client;
+
+  WebUIDataSource::CreateAndAdd(contents()->GetBrowserContext(),
+                                "foo.top-chrome")
+      ->SetResourcePathToResponse("", "<!doctype html><body>foo</body>");
+
+  WebContents::CreateParams params(
+      contents()->GetBrowserContext(),
+      SiteInstance::CreateForURL(contents()->GetBrowserContext(), url));
+  params.is_for_initial_webui = true;
+  std::unique_ptr<WebContents> web_contents = WebContents::Create(params);
+
+  {
+    InitialWebUINavigationRecorder recorder(web_contents.get());
+    TestNavigationObserver observer(web_contents.get(), 1);
+    web_contents->GetController().LoadURLWithParams(
+        NavigationController::LoadURLParams(url));
+    observer.Wait();
+    EXPECT_EQ(true, recorder.last_is_initial_webui());
+    ASSERT_TRUE(observer.last_navigation_succeeded());
+    EXPECT_TRUE(IsInitialWebUI(web_contents.get()));
+  }
+
+  const GlobalRenderFrameHostId crashed_rfh_id =
+      web_contents->GetPrimaryMainFrame()->GetGlobalId();
+  CrashTab(web_contents.get());
+  EXPECT_TRUE(IsInitialWebUI(web_contents.get()));
+
+  // Starting a second reload immediately after the first reload (before
+  // DidCommit arrives) must still see `is_initial_webui()` on the active
+  // RenderFrameHost (either the crashed frame when early commit is skipped, or
+  // the early-swapped frame flagged synchronously in `CommitNavigation()`).
+  {
+    TestNavigationObserver observer(web_contents.get(), 1);
+    {
+      InitialWebUINavigationRecorder reload_recorder(web_contents.get());
+      web_contents->GetController().Reload(ReloadType::NORMAL, false);
+      EXPECT_EQ(true, reload_recorder.last_is_initial_webui());
+    }
+    if (ShouldSkipEarlyCommit()) {
+      EXPECT_EQ(web_contents->GetPrimaryMainFrame()->GetGlobalId(),
+                crashed_rfh_id);
+    } else {
+      EXPECT_NE(web_contents->GetPrimaryMainFrame()->GetGlobalId(),
+                crashed_rfh_id);
+    }
+    EXPECT_TRUE(IsInitialWebUI(web_contents.get()));
+
+    InitialWebUINavigationRecorder second_reload_recorder(web_contents.get());
+    web_contents->GetController().Reload(ReloadType::NORMAL, false);
+    observer.Wait();
+    EXPECT_NE(web_contents->GetPrimaryMainFrame()->GetGlobalId(),
+              crashed_rfh_id);
+    EXPECT_EQ(true, second_reload_recorder.last_is_initial_webui());
+    EXPECT_TRUE(observer.last_navigation_succeeded());
+    EXPECT_TRUE(IsInitialWebUI(web_contents.get()));
+  }
+}
+
+// Tests that navigating a subframe inside an initial WebUI `WebContents` is
+// cancelled (subframes are not supported in initial WebUI `WebContents` yet).
+IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
+                       SubframeNavigationInInitialWebUIWebContents) {
+  const GURL main_url("chrome://foo.top-chrome/");
+  const GURL subframe_url("chrome://foo.top-chrome/subframe");
+
+  ScopedWebUIConfigRegistration config_registration(
+      std::make_unique<TestInitialWebUIConfig>("foo.top-chrome"));
+
+  TopChromeWebUIContentBrowserClient content_browser_client;
+
+  WebUIDataSource* source = WebUIDataSource::CreateAndAdd(
+      contents()->GetBrowserContext(), "foo.top-chrome");
+  source->SetResourcePathToResponse("", "<!doctype html><body>foo</body>");
+  source->SetRequestFilter(
+      base::BindRepeating(
+          [](const std::string& path) { return path == "subframe"; }),
+      base::BindRepeating([](const std::string& path,
+                             URLDataSource::GotDataCallback callback) {
+        std::move(callback).Run(base::MakeRefCounted<base::RefCountedString>(
+            "<!doctype html><body>subframe</body>"));
+      }));
+  source->OverrideContentSecurityPolicy(
+      network::mojom::CSPDirectiveName::ChildSrc, "child-src 'self';");
+  source->OverrideContentSecurityPolicy(
+      network::mojom::CSPDirectiveName::FrameAncestors,
+      "frame-ancestors 'self';");
+  source->DisableDenyXFrameOptions();
+
+  WebContents::CreateParams params(
+      contents()->GetBrowserContext(),
+      SiteInstance::CreateForURL(contents()->GetBrowserContext(), main_url));
+  params.is_for_initial_webui = true;
+  std::unique_ptr<WebContents> web_contents = WebContents::Create(params);
+
+  {
+    InitialWebUINavigationRecorder recorder(web_contents.get());
+    TestNavigationObserver observer(web_contents.get(), 1);
+    web_contents->GetController().LoadURLWithParams(
+        NavigationController::LoadURLParams(main_url));
+    observer.Wait();
+    EXPECT_EQ(true, recorder.last_is_initial_webui());
+    ASSERT_TRUE(observer.last_navigation_succeeded());
+    EXPECT_TRUE(IsInitialWebUI(web_contents.get()));
+  }
+
+  // Navigating a subframe inside the initial WebUI `WebContents` is cancelled
+  // and does not commit.
+  {
+    InitialWebUINavigationRecorder subframe_recorder(web_contents.get());
+    TestNavigationObserver subframe_observer(
+        web_contents.get(), MessageLoopRunner::QuitMode::IMMEDIATE,
+        /*ignore_uncommitted_navigations=*/false);
+    subframe_observer.set_wait_event(
+        TestNavigationObserver::WaitEvent::kNavigationFinished);
+    ASSERT_TRUE(ExecJs(web_contents.get(), JsReplace(R"(
+        const frame = document.createElement('iframe');
+        frame.src = $1;
+        document.body.appendChild(frame);
+    )",
+                                                     subframe_url)));
+    subframe_observer.Wait();
+    EXPECT_EQ(false, subframe_recorder.last_is_initial_webui());
+    EXPECT_FALSE(subframe_observer.last_navigation_succeeded());
+    EXPECT_EQ(subframe_url, subframe_observer.last_navigation_url());
+    EXPECT_EQ(net::ERR_ABORTED, subframe_observer.last_net_error_code());
+
+    auto* subframe_rfh = static_cast<RenderFrameHostImpl*>(
+        ChildFrameAt(web_contents->GetPrimaryMainFrame(), 0));
+    ASSERT_TRUE(subframe_rfh);
+    EXPECT_TRUE(subframe_rfh->GetLastCommittedURL().is_empty());
+    EXPECT_FALSE(subframe_rfh->is_initial_webui());
+    EXPECT_TRUE(IsInitialWebUI(web_contents.get()));
   }
 }
 
@@ -636,6 +844,7 @@ IN_PROC_BROWSER_TEST_P(InitialWebUINavigationFeatureEnabledBrowserTest,
     navigation_observer.Wait();
     EXPECT_EQ(true, recorder.last_is_initial_webui());
     EXPECT_TRUE(navigation_observer.last_navigation_succeeded());
+    EXPECT_TRUE(IsInitialWebUI(new_web_contents.get()));
   }
 
   // Now try to navigate away to `about:blank`. With `kDebugTopChromeWebUI`
@@ -643,6 +852,7 @@ IN_PROC_BROWSER_TEST_P(InitialWebUINavigationFeatureEnabledBrowserTest,
   ASSERT_EQ(NavigateToURL(new_web_contents.get(), GURL(url::kAboutBlankURL)),
             ShouldAllowDebug());
   EXPECT_EQ(false, recorder.last_is_initial_webui());
+  EXPECT_EQ(!ShouldAllowDebug(), IsInitialWebUI(new_web_contents.get()));
 
   if (ShouldAllowDebug()) {
     // Navigating back to the initial WebUI after `about:blank` should still be
@@ -654,6 +864,7 @@ IN_PROC_BROWSER_TEST_P(InitialWebUINavigationFeatureEnabledBrowserTest,
     EXPECT_EQ(true, recorder.last_is_initial_webui());
     EXPECT_TRUE(navigation_observer.last_navigation_succeeded());
     EXPECT_EQ(initial_webui_url, new_web_contents->GetLastCommittedURL());
+    EXPECT_TRUE(IsInitialWebUI(new_web_contents.get()));
   }
 }
 

@@ -2288,6 +2288,9 @@ class CONTENT_EXPORT RenderFrameHostImpl
     return has_committed_any_navigation_;
   }
 
+  // See member declaration for details.
+  bool is_initial_webui() const { return is_initial_webui_; }
+
   // Whether the document in this frame currently has a navigate event handler
   // registered.
   bool has_navigate_event_handler() const {
@@ -4961,6 +4964,16 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // is_initial_empty_document() is updated at DidCommitNavigation() time,
   // whereas this field is updated at CommitNavigation() time.
   bool has_committed_any_navigation_ = false;
+
+  // Set to true at `CommitNavigation()` time once this RenderFrameHost commits
+  // an initial WebUI navigation (mirroring
+  // `RenderFrameImpl::is_initial_webui_`). Once set, this RenderFrameHost must
+  // not be reused to commit a non-initial-WebUI document. Unlike
+  // `has_committed_any_navigation_` above and
+  // `RenderFrameImpl::is_initial_webui_`, this survives renderer crashes so
+  // reloading a crashed initial WebUI frame remains an initial WebUI
+  // navigation.
+  bool is_initial_webui_ = false;
 
   // True if the RenderFrameHost should be replaced because the renderer process
   // has crashed.

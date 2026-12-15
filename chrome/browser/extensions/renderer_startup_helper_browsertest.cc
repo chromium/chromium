@@ -5,27 +5,33 @@
 #include "extensions/browser/renderer_startup_helper.h"
 
 #include <memory>
+#include <optional>
+#include <string>
+#include <utility>
 
+#include "base/functional/bind.h"
+#include "base/memory/ref_counted_memory.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
-#include "chrome/browser/chrome_content_browser_client.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/site_instance.h"
+#include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui_controller.h"
-#include "content/public/browser/web_ui_controller_factory.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "content/public/browser/webui_config.h"
-#include "content/public/browser/webui_config_map.h"
-#include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/scoped_web_ui_controller_factory_registration.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "extensions/common/extension_features.h"
 #include "ui/base/page_transition_types.h"
@@ -37,53 +43,21 @@ namespace {
 
 constexpr char kInitialWebUIHost[] = "test-initial";
 
-// A generic factory that returns a base WebUIController for any WebUI URL.
-// This avoids the dependency-heavy WebUIToolbarUI and its associated crashes.
-class WebUITestWebUIControllerFactory : public content::WebUIControllerFactory {
- public:
-  std::unique_ptr<content::WebUIController> CreateWebUIControllerForURL(
-      content::WebUI* web_ui,
-      const GURL& url) override {
-    return url.host() == kInitialWebUIHost
-               ? std::make_unique<content::WebUIController>(web_ui)
-               : nullptr;
-  }
-  content::WebUI::TypeID GetWebUIType(content::BrowserContext* browser_context,
-                                      const GURL& url) override {
-    return url.host() == kInitialWebUIHost
-               ? reinterpret_cast<content::WebUI::TypeID>(1)
-               : nullptr;
-  }
-  bool UseWebUIForURL(content::BrowserContext* browser_context,
-                      const GURL& url) override {
-    return url.host() == kInitialWebUIHost;
-  }
-};
-
-// Marks the test host as an initial WebUI with in-process resource loading V2.
-class InitialWebUITestConfig
-    : public content::DefaultWebUIConfig<content::WebUIController> {
+// Marks the test host as a Top Chrome initial WebUI with in-process resource
+// loading V2.
+class InitialWebUITestConfig : public content::WebUIConfig {
  public:
   InitialWebUITestConfig()
-      : DefaultWebUIConfig(content::kChromeUIScheme, kInitialWebUIHost) {}
+      : WebUIConfig(content::kChromeUIScheme,
+                    kInitialWebUIHost,
+                    chrome::kChromeUITopChromeDomain) {}
   bool SupportsInProcessResourceLoadingV2() const override { return true; }
   bool IsInitialWebUI() const override { return true; }
-};
-
-// Overrides the BrowserClient to mark our dummy URL as a Top Chrome WebUI.
-class TopChromeWebUIOverrideChromeContentBrowserClient
-    : public ChromeContentBrowserClient {
- public:
-  explicit TopChromeWebUIOverrideChromeContentBrowserClient(
-      const GURL& top_chrome_webui_url)
-      : top_chrome_webui_url_(top_chrome_webui_url) {}
-
-  bool ShouldUseTopChromeWebUIProcess(const GURL& site_url) override {
-    return top_chrome_webui_url_ == site_url;
+  std::unique_ptr<content::WebUIController> CreateWebUIController(
+      content::WebUI* web_ui,
+      const GURL& url) override {
+    return std::make_unique<content::WebUIController>(web_ui);
   }
-
- private:
-  GURL top_chrome_webui_url_;
 };
 
 }  // namespace
@@ -91,9 +65,6 @@ class TopChromeWebUIOverrideChromeContentBrowserClient
 class RendererStartupHelperBrowserTest : public PlatformBrowserTest {
  public:
   RendererStartupHelperBrowserTest() {
-    content::WebUIControllerFactory::RegisterFactory(
-        &webui_controller_factory_);
-
     feature_list_.InitWithFeatures(
         {extensions_features::kInitialWebUIWithoutExtensions,
          features::kInitialWebUI, features::kWebUIInProcessResourceLoadingV2},
@@ -104,14 +75,25 @@ class RendererStartupHelperBrowserTest : public PlatformBrowserTest {
     PlatformBrowserTest::SetUpOnMainThread();
     // Initial WebUI navigations load the document body in the renderer, which
     // requires in-process resource loading V2.
-    content::WebUIConfigMap::GetInstance().AddWebUIConfig(
-        std::make_unique<InitialWebUITestConfig>());
-    content::WebUIDataSource::CreateAndAdd(browser_context(), kInitialWebUIHost)
-        ->SetResourcePathToResponse("", "<!doctype html><body>bar</body>");
+    config_registration_.emplace(std::make_unique<InitialWebUITestConfig>());
+    content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
+        browser_context(), kInitialWebUIHost);
+    source->SetResourcePathToResponse("", "<!doctype html><body>bar</body>");
+    // Serve the HTML from the browser process too so a regular (non-initial)
+    // navigation to the same URL can commit in a regular tab.
+    source->SetRequestFilter(
+        base::BindRepeating([](const std::string& path) { return path == ""; }),
+        base::BindRepeating(
+            [](const std::string& path,
+               content::URLDataSource::GotDataCallback callback) {
+              std::move(callback).Run(
+                  base::MakeRefCounted<base::RefCountedString>(
+                      "<!doctype html><body>bar</body>"));
+            }));
   }
 
   void TearDownOnMainThread() override {
-    content::WebUIConfigMap::GetInstance().RemoveConfig(InitialWebUIURL());
+    config_registration_.reset();
     PlatformBrowserTest::TearDownOnMainThread();
   }
 
@@ -132,19 +114,13 @@ class RendererStartupHelperBrowserTest : public PlatformBrowserTest {
   }
 
  private:
-  WebUITestWebUIControllerFactory webui_controller_factory_;
+  std::optional<content::ScopedWebUIConfigRegistration> config_registration_;
   base::test::ScopedFeatureList feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(RendererStartupHelperBrowserTest,
                        DeferredInitializationPerNavigation) {
-  ASSERT_TRUE(embedded_test_server()->Start());
   GURL initial_url = InitialWebUIURL();
-
-  // Mark our test URL as a Top Chrome WebUI URL.
-  TopChromeWebUIOverrideChromeContentBrowserClient test_client(initial_url);
-  content::ContentBrowserClient* old_client =
-      content::SetBrowserClientForTesting(&test_client);
 
   // Create a new WebContents manually to ensure it is the "first navigation."
   content::WebContents::CreateParams params(browser_context());
@@ -175,22 +151,16 @@ IN_PROC_BROWSER_TEST_F(RendererStartupHelperBrowserTest,
   EXPECT_EQ(process, new_web_contents->GetPrimaryMainFrame()->GetProcess());
   EXPECT_FALSE(IsInitialized(process));
 
-  content::SetBrowserClientForTesting(old_client);
-  // A WebContents cannot navigate away from an initial WebUI, so unregister
-  // the test config before navigating to a regular site.
-  content::WebUIConfigMap::GetInstance().RemoveConfig(initial_url);
-
-  // Navigate to a regular site in the same WebContents.
-  GURL normal_url = embedded_test_server()->GetURL("/simple.html");
-  content::TestNavigationObserver observer2(new_web_contents.get());
-  new_web_contents->GetController().LoadURL(normal_url, content::Referrer(),
-                                            ui::PAGE_TRANSITION_TYPED,
-                                            std::string());
-  observer2.Wait();
-
-  // Verify the process should now be initialized.
+  // Navigate a regular tab (where `is_for_initial_webui` is false) to the same
+  // Top Chrome WebUI URL. It shares `process`, and because this navigation is
+  // not an initial WebUI navigation, `ExtensionWebContentsObserver` should
+  // now initialize `process` for extensions.
+  content::WebContents* regular_web_contents =
+      chrome_test_utils::GetActiveWebContents(this);
   EXPECT_TRUE(
-      IsInitialized(new_web_contents->GetPrimaryMainFrame()->GetProcess()));
+      chrome_test_utils::NavigateToURL(regular_web_contents, initial_url));
+  EXPECT_EQ(process, regular_web_contents->GetPrimaryMainFrame()->GetProcess());
+  EXPECT_TRUE(IsInitialized(process));
 }
 
 }  // namespace extensions
