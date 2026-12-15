@@ -9494,6 +9494,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="482" label="RectXywh"/>
   <int value="483" label="ShapeFunction"/>
   <int value="484" label="CrispEdges"/>
+  <int value="485" label="ToggleeventSource"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/webdx_feature.mojom:WebDXFeature) -->
