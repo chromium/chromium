@@ -1306,6 +1306,8 @@ BASE_FEATURE(kSeaPenQueryRewrite, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kSeaPenUseExptTemplate, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Enables automated control of the refresh rate for the internal display.
+// Note that this feature is controlled per-board via cros_config
+// (SEAMLESS_REFRESH_RATE_SWITCHING in cros_config_proto_converter.py).
 BASE_FEATURE(kSeamlessRefreshRateSwitching, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Enables displaying separate network icons for different networks types.
