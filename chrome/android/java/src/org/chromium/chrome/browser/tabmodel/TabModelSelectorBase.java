@@ -8,6 +8,8 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.app.Activity;
 
+import androidx.annotation.VisibleForTesting;
+
 import org.jni_zero.JniPtr;
 
 import org.chromium.base.Callback;
@@ -18,6 +20,8 @@ import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
+import org.chromium.base.supplier.SettableNonNullObservableSupplier;
+import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedBridge;
@@ -55,9 +59,9 @@ public abstract class TabModelSelectorBase
 
     private final SettableMonotonicObservableSupplier<TabModel> mTabModelSupplier =
             ObservableSuppliers.createMonotonic();
-    private final NullableObservableSupplier<Tab> mCurrentTabSupplier;
-    private final NonNullObservableSupplier<List<Tab>> mForegroundTabsSupplier;
-    private final NonNullObservableSupplier<Integer> mCurrentModelTabCountSupplier;
+    private final SettableNullableObservableSupplier<Tab> mCurrentTabSupplier;
+    private final SettableNonNullObservableSupplier<List<Tab>> mForegroundTabsSupplier;
+    private final SettableNonNullObservableSupplier<Integer> mCurrentModelTabCountSupplier;
 
     private final ObserverList<TabModelSelectorObserver> mObservers = new ObserverList<>();
     private final ObserverList<IncognitoTabModelObserver> mIncognitoObservers =
@@ -431,8 +435,23 @@ public abstract class TabModelSelectorBase
             mRecentlyClosedBridge.destroy();
             mRecentlyClosedBridge = null;
         }
+        @TabDestroyStatus int status = destroyTabModels();
+        mObservers.clear();
+        mIncognitoObservers.clear();
+        mIncognitoReauthDialogDelegate = null;
+        mCurrentTabSupplier.destroy();
+        mForegroundTabsSupplier.destroy();
+        mCurrentModelTabCountSupplier.destroy();
+        mTabModelSupplier.destroy();
+        return status;
+    }
+
+    /** Destroys and clears the underlying {@link TabModel}s without destroying this selector. */
+    @VisibleForTesting
+    protected @TabDestroyStatus int destroyTabModels() {
         if (mIncognitoTabModel != null) {
             mIncognitoTabModel.removeIncognitoObserver(this);
+            mIncognitoTabModel = null;
         }
         @TabDestroyStatus int status = TabDestroyStatus.NO_SHUTDOWN;
         for (int i = 0; i < getModels().size(); i++) {
