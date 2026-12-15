@@ -95,6 +95,7 @@
 #include "content/browser/renderer_host/local_network_access_util.h"
 #include "content/browser/renderer_host/navigation_controller_impl.h"
 #include "content/browser/renderer_host/navigation_entry_impl.h"
+#include "content/browser/renderer_host/navigation_redirect_sanitizer.h"
 #include "content/browser/renderer_host/navigation_request_info.h"
 #include "content/browser/renderer_host/navigation_state_keep_alive.h"
 #include "content/browser/renderer_host/navigator.h"
@@ -177,6 +178,7 @@
 #include "net/disk_cache/buildflags.h"
 #include "net/filter/source_stream_type.h"
 #include "net/http/http_request_headers.h"
+#include "net/http/http_response_headers.h"
 #include "net/http/http_status_code.h"
 #include "net/storage_access_api/status.h"
 #include "net/url_request/redirect_info.h"
@@ -286,12 +288,6 @@ base::TimeDelta g_commit_timeout = kDefaultCommitTimeout;
 // Timeout for locking the compositor at the beginning of navigation.
 constexpr base::TimeDelta kCompositorLockTimeout = base::Milliseconds(150);
 #endif
-
-// Flag to control whether redirect URLs are being sanitized before sending
-// them to the renderer process as part of the navigation.
-// See https://crbug.com/40095391.
-BASE_FEATURE(kSanitizeRedirectUrlsDuringNavigation,
-             base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Killswitch to replace the current NavigationEntry for same-URL navigations
 // recovering from an error document. See https://crbug.com/396645696.
@@ -7457,10 +7453,8 @@ void NavigationRequest::CommitErrorPage(
   isolation_info_for_subresources_ =
       net::IsolationInfo::CreateTransient(/*nonce=*/std::nullopt);
 
-  // Before sending the commit parameters to the renderer process, sanitize
-  // the redirect URLs to avoid leaking potentially sensitive data into
-  // processes which are cross-site. There is no dependency on the
-  // cross-site-ness, therefore just sanitize unilaterally.
+  // Sanitize redirect commit parameters unilaterally before sending the IPC so
+  // intermediate hop data is not exposed to the receiving renderer.
   SanitizeRedirectsForCommit(common_params_, commit_params_);
 
   GetRenderFrameHost()->FailedNavigation(
@@ -7694,17 +7688,20 @@ void NavigationRequest::CommitNavigation() {
       service_worker_container_info;
   blink::mojom::ControllerServiceWorkerInfoPtr controller;
 
-  // The decision to create `service_worker_handle_` was made before the
-  // request was sent, based only on the sandbox flags inherited from the frame
-  // owner element. If the response delivered a `Content-Security-Policy:
-  // sandbox` header without `allow-same-origin`, the document will commit with
-  // an opaque origin and is not eligible to use service workers, so drop the
-  // handle now instead of creating a container host for the committed document.
-  if (service_worker_handle_ &&
+  // `service_worker_handle_`, `early_hints_manager_`, and
+  // `commit_params_->lcpp_hint` are initialized before the final response
+  // arrives, based only on the pre-response origin and inherited sandbox flags.
+  // If the final policies apply an origin sandbox (e.g.
+  // `Content-Security-Policy: sandbox` without `allow-same-origin`), drop them
+  // so the opaque-origin document does not inherit pre-sandbox origin state.
+  const bool is_origin_sandboxed =
       (policy_container_builder_->FinalPolicies().sandbox_flags &
        network::mojom::WebSandboxFlags::kOrigin) ==
-          network::mojom::WebSandboxFlags::kOrigin) {
+      network::mojom::WebSandboxFlags::kOrigin;
+  if (is_origin_sandboxed) {
     service_worker_handle_.reset();
+    early_hints_manager_.reset();
+    commit_params_->lcpp_hint.reset();
   }
 
   // Notify the service worker navigation handle that navigation commit is
@@ -7906,6 +7903,14 @@ void NavigationRequest::CommitNavigation() {
   auto common_params = common_params_->Clone();
   auto commit_params = commit_params_.Clone();
   auto response_head = response_head_.Clone();
+  if (is_origin_sandboxed && response_head) {
+    // Drop service worker response metadata on the renderer-bound copy while
+    // keeping `was_fetched_via_service_worker` for DocumentLoader accounting
+    // and leaving browser-side `response_head_` intact.
+    response_head->url_list_via_service_worker.clear();
+    response_head->cache_storage_cache_name.clear();
+    response_head->service_worker_router_info.reset();
+  }
   // `OnRequestRedirected()`, `OnResponseStarted()`, and
   // `RegisterSubresourceOverride()` clear `request_cookies` on arrival so raw
   // cookies never cross into an untrusted renderer process.
@@ -7924,10 +7929,8 @@ void NavigationRequest::CommitNavigation() {
         std::move(subresource_loader_params_.prefetched_signed_exchanges);
   }
 
-  // Before sending the commit parameters to the renderer process, sanitize
-  // the redirect URLs to avoid leaking potentially sensitive data into
-  // processes which are cross-site. There is no dependency on the
-  // cross-site-ness, therefore just sanitize unilaterally.
+  // Sanitize redirect commit parameters unilaterally before sending the IPC so
+  // intermediate hop data is not exposed to the receiving renderer.
   SanitizeRedirectsForCommit(common_params, commit_params);
 
   GetRenderFrameHost()->CommitNavigation(
@@ -9203,9 +9206,8 @@ void NavigationRequest::UpdateHistoryParamsInCommitNavigationParams() {
 void NavigationRequest::SanitizeRedirectsForCommit(
     blink::mojom::CommonNavigationParamsPtr& common_params,
     blink::mojom::CommitNavigationParamsPtr& commit_params) {
-  if (!base::FeatureList::IsEnabled(kSanitizeRedirectUrlsDuringNavigation)) {
-    return;
-  }
+  const bool use_allowlist = base::FeatureList::IsEnabled(
+      features::kSanitizeRedirectParamsDuringNavigation);
 
   // TODO(crbug.com/40134629): Remove the sanitization once Subframe Error
   // Pages are isolated.
@@ -9242,54 +9244,62 @@ void NavigationRequest::SanitizeRedirectsForCommit(
     redirect = redirect.DeprecatedGetOriginAsURL();
   }
 
-  // In the redirect_params vector, the last entry contains the URL we are going
-  // to commit after following all redirects. We should not be sanitizing it, as
-  // we need to commit the real URL as part of the navigation. Make an exception
-  // if the error page commits in the initiator's process and the navigation was
-  // redirected before failing, in which case that final URL may be cross-origin
-  // to the receiving process and must be reduced to origin as well.
-  if (!commit_params->redirect_params.empty()) {
-    base::span<blink::mojom::NavigationRedirectParamsPtr> redirect_params_span(
-        commit_params->redirect_params);
-    if (!should_sanitize_final_url_for_error_page) {
-      redirect_params_span =
-          redirect_params_span.first(redirect_params_span.size() - 1);
+  // Read the final referrer from the last redirect entry rather than
+  // `common_params->referrer`, which `UpdateStateFollowingRedirect()` resets to
+  // the un-sanitized `sanitized_referrer_` on client redirects.
+  std::string final_referrer;
+  const size_t redirect_count = commit_params->redirect_params.size();
+  if (use_allowlist && redirect_count > 0) {
+    final_referrer =
+        commit_params->redirect_params.back()->redirect_info.new_referrer;
+    if (should_sanitize_final_url_for_error_page && !final_referrer.empty()) {
+      const GURL referrer_url(final_referrer);
+      if (!url::Origin::Create(referrer_url)
+               .IsSameOriginWith(current_rfh->GetLastCommittedOrigin())) {
+        final_referrer = referrer_url.DeprecatedGetOriginAsURL().spec();
+      }
     }
-    for (auto& redirect_param : redirect_params_span) {
-      redirect_param->redirect_info.new_url =
-          redirect_param->redirect_info.new_url.DeprecatedGetOriginAsURL();
+    if (common_params->referrer) {
+      common_params->referrer->url = GURL(final_referrer);
     }
   }
 
-  if (base::FeatureList::IsEnabled(
-          features::kSanitizeLocationHeadersDuringNavigation)) {
-    // The expected origin of the process that will host the committed document.
-    // We use this to determine if a redirect is cross-origin to the committing
-    // process. For successful navigations, we assume the committing process
-    // will match the origin of the destination URL. For error pages that stay
-    // in `current_rfh`'s process, use `current_rfh`'s committed origin.
-    const url::Origin expected_commit_process_origin =
-        should_sanitize_final_url_for_error_page
-            ? current_rfh->GetLastCommittedOrigin()
-            : url::Origin::Create(common_params->url);
-
-    // Sanitize the "Location" headers for redirects that are cross-origin to
-    // the final committed URL (or receiving process for error pages).
-    // TODO(crbug.com/495463654): Consider if we need to handle cases that
-    // inherit an origin (e.g. about:blank), or if we cross a CSP sandbox
-    // boundary where the origin becomes unique/opaque.
-    for (auto& redirect_param : commit_params->redirect_params) {
-      auto& response_head = redirect_param->response_head;
-      if (!response_head || !response_head->headers ||
-          !response_head->headers->HasHeader("Location")) {
-        continue;
+  std::optional<url::Origin> expected_commit_origin;
+  if (!use_allowlist && redirect_count > 0) {
+    expected_commit_origin = should_sanitize_final_url_for_error_page
+                                 ? current_rfh->GetLastCommittedOrigin()
+                                 : url::Origin::Create(common_params->url);
+  }
+  // In the redirect_params vector, the last entry contains the URL we are going
+  // to commit after following all redirects. We should not be sanitizing its
+  // URL, as we need to commit the real URL as part of the navigation. Make an
+  // exception if the error page commits in the initiator's process and the
+  // navigation was redirected before failing, in which case that final URL may
+  // be cross-origin to the receiving process and must be reduced to origin as
+  // well.
+  for (size_t i = 0; i < redirect_count; ++i) {
+    const bool is_final_entry = (i + 1 == redirect_count);
+    auto& entry = commit_params->redirect_params[i];
+    if (use_allowlist) {
+      entry = BuildSanitizedRedirectParams(
+          *entry, is_final_entry, should_sanitize_final_url_for_error_page,
+          final_referrer, commit_params->prefetched_signed_exchanges);
+    } else {
+      // Preserve prior URL and cross-origin Location sanitization when the
+      // allowlist kill switch is disabled.
+      if (!is_final_entry || should_sanitize_final_url_for_error_page) {
+        entry->redirect_info.new_url =
+            entry->redirect_info.new_url.DeprecatedGetOriginAsURL();
       }
-
-      const GURL& target_url = redirect_param->redirect_info.new_url;
-      const url::Origin target_origin = url::Origin::Create(target_url);
-      if (!target_origin.IsSameOriginWith(expected_commit_process_origin)) {
-        response_head->headers->SetHeader("Location",
-                                          target_origin.GetURL().spec());
+      auto& response_head = entry->response_head;
+      if (response_head && response_head->headers &&
+          response_head->headers->HasHeader("Location")) {
+        const url::Origin target_origin =
+            url::Origin::Create(entry->redirect_info.new_url);
+        if (!target_origin.IsSameOriginWith(*expected_commit_origin)) {
+          response_head->headers->SetHeader("Location",
+                                            target_origin.GetURL().spec());
+        }
       }
     }
   }

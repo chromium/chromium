@@ -1824,6 +1824,8 @@ source_set("browser") {
     "renderer_host/navigation_metrics_utils.h",
     "renderer_host/navigation_policy_container_builder.cc",
     "renderer_host/navigation_policy_container_builder.h",
+    "renderer_host/navigation_redirect_sanitizer.cc",
+    "renderer_host/navigation_redirect_sanitizer.h",
     "renderer_host/navigation_request.cc",
     "renderer_host/navigation_request.h",
     "renderer_host/navigation_request_info.cc",

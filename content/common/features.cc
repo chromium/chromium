@@ -766,12 +766,6 @@ BASE_FEATURE(kScrollFocusedNodeOnOSKViewportReshrink,
              base::FEATURE_ENABLED_BY_DEFAULT);
 #endif
 
-// Controls whether redirect Location headers are sanitized during navigation
-// to only include the origin when cross-origin to the final URL.
-// See https://crbug.com/495463654.
-BASE_FEATURE(kSanitizeLocationHeadersDuringNavigation,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Controls whether the final URL of a failed subframe navigation is sanitized
 // when committing an error page in the initiator's process.
 // See https://crbug.com/517156678.
@@ -782,6 +776,11 @@ BASE_FEATURE(kSanitizeFailedSubframeNavigationUrls,
 // sanitized origin when sent to the renderer on commit.
 // See https://crbug.com/495463654.
 BASE_FEATURE(kSanitizeOriginalUrlDuringNavigation,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+// Kill switch for allowlist-based sanitization of redirect commit parameters
+// before sending them to the renderer.
+BASE_FEATURE(kSanitizeRedirectParamsDuringNavigation,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kServiceWorkerAvoidMainThreadForInitialization,

@@ -18,6 +18,7 @@
 #include "components/network_session_configurator/common/network_switches.h"
 #include "content/browser/devtools/protocol/devtools_protocol_test_support.h"
 #include "content/browser/loader/navigation_early_hints_manager.h"
+#include "content/browser/renderer_host/navigation_request.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/test/browser_test.h"
@@ -29,6 +30,7 @@
 #include "content/public/test/url_loader_interceptor.h"
 #include "content/shell/browser/shell.h"
 #include "content/test/content_browser_test_utils_internal.h"
+#include "content/test/did_commit_navigation_interceptor.h"
 #include "net/base/features.h"
 #include "net/base/net_errors.h"
 #include "net/dns/mock_host_resolver.h"
@@ -581,6 +583,62 @@ IN_PROC_BROWSER_TEST_F(NavigationEarlyHintsTest, RedirectSameOrigin) {
   ASSERT_FALSE(it->second.was_canceled);
   ASSERT_TRUE(it->second.error_code.has_value());
   EXPECT_EQ(it->second.error_code.value(), net::OK);
+}
+
+IN_PROC_BROWSER_TEST_F(NavigationEarlyHintsTest,
+                       RedirectSameOriginIntoSandboxedDocument) {
+  RegisterHintedScriptResource();
+
+  ResponseEntry redirected_entry(kRedirectedPagePath, net::HTTP_OK);
+  redirected_entry.headers["content-security-policy"] = "sandbox allow-scripts";
+  redirected_entry.body = kRedirectedPageBody;
+  RegisterResponse(redirected_entry);
+
+  ResponseEntry entry(kPageWithHintedScriptPath, net::HTTP_FOUND);
+  entry.headers["location"] = kRedirectedPagePath;
+  entry.AddEarlyHints(
+      {CreatePreloadLinkForScript(),
+       HeaderField("link",
+                   base::StringPrintf(
+                       "<%s>; rel=preconnect",
+                       cross_origin_server().base_url().spec().c_str()))});
+  RegisterResponse(entry);
+
+  class EarlyHintsCommitObserver : public DidCommitNavigationInterceptor {
+   public:
+    explicit EarlyHintsCommitObserver(WebContents* web_contents)
+        : DidCommitNavigationInterceptor(web_contents) {}
+
+    bool saw_commit() const { return saw_commit_; }
+
+    bool WillProcessDidCommitNavigation(
+        RenderFrameHost* render_frame_host,
+        NavigationRequest* navigation_request,
+        mojom::DidCommitProvisionalLoadParamsPtr* params,
+        mojom::DidCommitProvisionalLoadInterfaceParamsPtr* interface_params)
+        override {
+      EXPECT_TRUE(navigation_request->WasResourceHintsReceived());
+      EXPECT_TRUE(navigation_request->commit_params()
+                      .early_hints_preloaded_resources.empty());
+      EXPECT_TRUE(
+          navigation_request->commit_params().early_hints_preconnects.empty());
+      saw_commit_ = true;
+      return true;
+    }
+
+   private:
+    bool saw_commit_ = false;
+  } commit_observer(shell()->web_contents());
+
+  EXPECT_TRUE(NavigateToURLAndWaitTitleWithCommitURL(
+      net::QuicSimpleTestServer::GetFileURL(kPageWithHintedScriptPath),
+      net::QuicSimpleTestServer::GetFileURL(kRedirectedPagePath), "Done"));
+
+  EXPECT_TRUE(commit_observer.saw_commit());
+  auto* rfh = static_cast<RenderFrameHostImpl*>(
+      shell()->web_contents()->GetPrimaryMainFrame());
+  EXPECT_TRUE(rfh->GetLastCommittedOrigin().opaque());
+  EXPECT_EQ(nullptr, GetEarlyHintsManager(rfh));
 }
 
 IN_PROC_BROWSER_TEST_F(NavigationEarlyHintsTest, RedirectCrossOrigin) {

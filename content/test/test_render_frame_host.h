@@ -27,6 +27,7 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
+#include "services/network/public/mojom/url_response_head.mojom-forward.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/devtools/inspector_issue.mojom-forward.h"
 #include "third_party/blink/public/mojom/loader/transferrable_url_loader.mojom.h"
@@ -287,6 +288,14 @@ class TestRenderFrameHost : public RenderFrameHostImpl,
     return last_commit_scheme_specific_factories_;
   }
 
+  const blink::mojom::CommitNavigationParams* last_commit_params() const {
+    return last_commit_params_.get();
+  }
+
+  const network::mojom::URLResponseHead* last_commit_response_head() const {
+    return last_commit_response_head_.get();
+  }
+
  protected:
   void SendCommitNavigation(
       NavigationRequest* navigation_request,
@@ -383,6 +392,9 @@ class TestRenderFrameHost : public RenderFrameHostImpl,
 
   // See last_commit_scheme_specific_factories() above.
   std::set<std::string> last_commit_scheme_specific_factories_;
+
+  blink::mojom::CommitNavigationParamsPtr last_commit_params_;
+  network::mojom::URLResponseHeadPtr last_commit_response_head_;
 
   std::map<NavigationRequest*,
            mojom::NavigationClient::CommitNavigationCallback>

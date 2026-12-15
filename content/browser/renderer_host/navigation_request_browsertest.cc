@@ -4626,7 +4626,7 @@ class NavigationRequestNonStandardErrorPageBrowserTest
       // Enabled:
       {
           features::kSanitizeFailedSubframeNavigationUrls,
-          features::kSanitizeLocationHeadersDuringNavigation,
+          features::kSanitizeRedirectParamsDuringNavigation,
       },
       // Disabled:
       {
