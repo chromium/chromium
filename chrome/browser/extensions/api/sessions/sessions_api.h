@@ -114,8 +114,8 @@ class SessionsRestoreFunction : public ExtensionFunction {
  private:
   ResponseValue GetRestoredTabResult(content::WebContents* contents);
   ResponseValue GetRestoredWindowResult(int window_id);
-  ResponseAction RestoreMostRecentlyClosed(BrowserWindowInterface* browser);
-  ResponseAction RestoreLocalSession(const SessionId& session_id,
+  // A null session_id restores the most recently closed entry.
+  ResponseAction RestoreLocalSession(const SessionId* session_id,
                                      BrowserWindowInterface* browser);
   ResponseAction RestoreForeignSession(const SessionId& session_id,
                                        BrowserWindowInterface* browser);

@@ -596,7 +596,7 @@ sessions::LiveTabContext* BrowserLiveTabContext::Create(
           std::move(*create_params),
           waap::NewWindowCreationSource::kSessionRestore);
 
-  return BrowserLiveTabContext::From(browser);
+  return GetLiveTabContext(browser);
 }
 
 // static

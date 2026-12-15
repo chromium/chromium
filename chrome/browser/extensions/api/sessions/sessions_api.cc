@@ -39,6 +39,7 @@
 #include "components/sessions/core/serialized_navigation_entry.h"
 #include "components/sessions/core/session_id.h"
 #include "components/sessions/core/tab_restore_service.h"
+#include "components/sessions/core/tab_restore_types.h"
 #include "components/sync_sessions/open_tabs_ui_delegate.h"
 #include "components/sync_sessions/session_sync_service.h"
 #include "components/sync_sessions/synced_session.h"
@@ -102,10 +103,9 @@ const char kRestoreInIncognitoError[] =
 const char kNoLiveTabContextError[] = "Unable to determine live tab context.";
 const char kNoActiveTabError[] = "No active tab.";
 const char kRestoreForeignTabError[] = "Unable to restore the synced tab.";
-
-#if BUILDFLAG(IS_ANDROID)
 const char kRestoreSessionError[] = "Failed to restore session.";
 
+#if BUILDFLAG(IS_ANDROID)
 // Must match Java TabWindowManager.WINDOW_INVALID_ID.
 constexpr int kInvalidWindowId = -1;
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -204,10 +204,6 @@ api::sessions::Session CreateSessionModelHelper(
     NOTREACHED();
   }
   return session_struct;
-}
-
-bool is_window_entry(const sessions::tab_restore::Entry& entry) {
-  return entry.type == sessions::tab_restore::Type::WINDOW;
 }
 
 // Returns the active web contents or null if none is found.
@@ -740,54 +736,6 @@ SessionsRestoreFunction::GetRestoredWindowResult(int window_id) {
                                std::move(*window), std::nullopt)));
 }
 
-ExtensionFunction::ResponseAction
-SessionsRestoreFunction::RestoreMostRecentlyClosed(
-    BrowserWindowInterface* browser) {
-  sessions::TabRestoreService* tab_restore_service =
-      TabRestoreServiceFactory::GetForProfile(
-          Profile::FromBrowserContext(browser_context()));
-  const sessions::TabRestoreService::Entries& entries =
-      tab_restore_service->entries();
-
-  if (entries.empty()) {
-#if BUILDFLAG(IS_ANDROID)
-    // Android only stores tab restore information in TabRestoreService, so we
-    // must also query the Java side to check for window restore information.
-    // Use instance id of kInvalidWindowId so we don't filter and just get the
-    // most recent.
-    return QueryRecentlyClosedEntitiesManager(/*instance_id=*/kInvalidWindowId);
-#else
-    // Other platforms store everything in TabRestoreService, so if there are no
-    // entries there is nothing to restore.
-    return RespondNow(Error(kNoRecentlyClosedSessionsError));
-#endif
-  }
-
-  const SessionID entry_id = entries.front()->id;
-  const bool is_window = is_window_entry(*entries.front());
-  sessions::LiveTabContext* context = GetLiveTabContextForBrowser(browser);
-  if (!context) {
-    return RespondNow(Error(kNoLiveTabContextError));
-  }
-  RestoreResult result = tab_restore_service->RestoreEntryById(
-      context, entry_id, ui::mojom::WindowOpenDisposition::kUnknown);
-  if (result.status != RestoreResult::Status::kRestored) {
-    return RespondNow(Error(kNoRecentlyClosedSessionsError));
-  }
-  if (result.restored_tabs.empty()) {
-    return RespondNow(Error(kNoActiveTabError));
-  }
-
-  sessions::ContentLiveTab* first_tab = static_cast<sessions::ContentLiveTab*>(
-      result.restored_tabs.front().get());
-  if (is_window) {
-    return RespondNow(GetRestoredWindowResult(
-        ExtensionTabUtil::GetWindowIdOfTab(&first_tab->GetWebContents())));
-  }
-
-  return RespondNow(GetRestoredTabResult(&first_tab->GetWebContents()));
-}
-
 #if BUILDFLAG(IS_ANDROID)
 ExtensionFunction::ResponseAction
 SessionsRestoreFunction::QueryRecentlyClosedEntitiesManager(int instance_id) {
@@ -922,7 +870,7 @@ void SessionsRestoreFunction::OnBrowserWindowCreated(
 #endif  // BUILDFLAG(IS_ANDROID)
 
 ExtensionFunction::ResponseAction SessionsRestoreFunction::RestoreLocalSession(
-    const SessionId& session_id,
+    const SessionId* session_id,
     BrowserWindowInterface* browser) {
   sessions::TabRestoreService* tab_restore_service =
       TabRestoreServiceFactory::GetForProfile(
@@ -930,38 +878,42 @@ ExtensionFunction::ResponseAction SessionsRestoreFunction::RestoreLocalSession(
   const sessions::TabRestoreService::Entries& entries =
       tab_restore_service->entries();
 
+  auto missing_entry = [this, session_id] {
+    return RespondNow(
+        session_id ? Error(kInvalidSessionIdError, session_id->ToString())
+                   : Error(kNoRecentlyClosedSessionsError));
+  };
   if (entries.empty()) {
 #if BUILDFLAG(IS_ANDROID)
-    // Android only stores tab restore information in TabRestoreService, so we
-    // must also query the Java side to check for window restore information.
-    return QueryRecentlyClosedEntitiesManager(session_id.id());
+    // Closed windows are stored on the Java side. Without an ID, ask for
+    // the most recent window.
+    return QueryRecentlyClosedEntitiesManager(session_id ? session_id->id()
+                                                         : kInvalidWindowId);
 #else
-    // Other platforms store everything in TabRestoreService, so if there are no
-    // entries there is nothing matching that session id.
-    return RespondNow(Error(kInvalidSessionIdError, session_id.ToString()));
+    return missing_entry();
 #endif
   }
 
-  // Check if the recently closed list contains an entry with the provided id.
-  bool is_window = false;
-  for (const auto& entry : entries) {
-    if (entry->id.id() == session_id.id()) {
-      // A full window is being restored only if the entry ID
-      // matches the provided ID and the entry type is Window.
-      is_window = is_window_entry(*entry);
-      break;
-    }
-  }
-
+  const SessionID entry_id =
+      session_id ? SessionID::FromSerializedValue(session_id->id())
+                 : entries.front()->id;
+  const auto entry =
+      std::ranges::find(entries, entry_id, &sessions::tab_restore::Entry::id);
+  const bool is_window = entry != entries.end() &&
+                         (*entry)->type == sessions::tab_restore::Type::WINDOW;
   sessions::LiveTabContext* context = GetLiveTabContextForBrowser(browser);
   if (!context) {
     return RespondNow(Error(kNoLiveTabContextError));
   }
   RestoreResult result = tab_restore_service->RestoreEntryById(
-      context, SessionID::FromSerializedValue(session_id.id()),
-      ui::mojom::WindowOpenDisposition::kUnknown);
-  if (result.status != RestoreResult::Status::kRestored) {
-    return RespondNow(Error(kInvalidSessionIdError, session_id.ToString()));
+      context, entry_id, ui::mojom::WindowOpenDisposition::kUnknown);
+  switch (result.status) {
+    case RestoreResult::Status::kEntryNotFound:
+      return missing_entry();
+    case RestoreResult::Status::kWindowCreationFailed:
+      return RespondNow(Error(kRestoreSessionError));
+    case RestoreResult::Status::kRestored:
+      break;
   }
   if (result.restored_tabs.empty()) {
     return RespondNow(Error(kNoActiveTabError));
@@ -1072,7 +1024,7 @@ ExtensionFunction::ResponseAction SessionsRestoreFunction::Run() {
   }
 
   if (!params->session_id) {
-    return RestoreMostRecentlyClosed(browser);
+    return RestoreLocalSession(/*session_id=*/nullptr, browser);
   }
 
   std::unique_ptr<SessionId> session_id(SessionId::Parse(*params->session_id));
@@ -1081,7 +1033,7 @@ ExtensionFunction::ResponseAction SessionsRestoreFunction::Run() {
   }
 
   if (!session_id->IsForeign()) {
-    return RestoreLocalSession(*session_id, browser);
+    return RestoreLocalSession(session_id.get(), browser);
   }
 
   // Foreign window restore is sometimes asynchronous, so it may return

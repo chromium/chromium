@@ -389,10 +389,11 @@ std::vector<int32_t> RecentlyClosedTabsBridge::RestoreForUndo(
       &restore_context, SessionID::FromSerializedValue(entry_id),
       ui::mojom::WindowOpenDisposition::kNewBackgroundTab);
 
-  if (result.status != RestoreResult::Status::kRestored) {
+  if (result.status == RestoreResult::Status::kEntryNotFound) {
     return {};
   }
 
+  // An existing entry gets one ID per placement, even if none were restored.
   return restore_context.GetRestoredIdsByPlacementIndex();
 }
 

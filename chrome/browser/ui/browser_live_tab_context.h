@@ -115,7 +115,8 @@ class BrowserLiveTabContext : public sessions::LiveTabContext {
       const split_tabs::SplitTabVisualData& visual_data) override;
   void CloseTab() override;
 
-  // see Browser::Create
+  // Creates a browser and returns its live tab context, or nullptr if browser
+  // window creation is disallowed.
   static sessions::LiveTabContext* Create(
       Profile* profile,
       sessions::SessionWindow::WindowType type,

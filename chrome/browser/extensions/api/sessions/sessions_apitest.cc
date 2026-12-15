@@ -33,6 +33,7 @@
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
+#include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
 #include "chrome/browser/sync/session_sync_service_factory.h"
@@ -48,11 +49,13 @@
 #include "chrome/test/base/browser_created_waiter.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/testing_browser_process.h"
+#include "components/policy/core/common/policy_pref_names.h"
 #include "components/sessions/content/content_live_tab.h"
 #include "components/sessions/core/session_id.h"
 #include "components/sessions/core/session_types.h"
 #include "components/sessions/core/tab_restore_service.h"
 #include "components/sessions/core/tab_restore_service_observer.h"
+#include "components/sessions/core/tab_restore_types.h"
 #include "components/sync/base/client_tag_hash.h"
 #include "components/sync/engine/data_type_activation_response.h"
 #include "components/sync/model/data_type_activation_request.h"
@@ -94,9 +97,7 @@
 #include "base/android/jni_android.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
-#include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
-#include "components/policy/core/common/policy_pref_names.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/test/test_support_jni_headers/TabWindowManagerNativeTestSupport_jni.h"
@@ -604,6 +605,44 @@ IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest, RestoreForeignSessionWindow) {
   }
   EXPECT_EQ(restored_id, api_test_utils::GetInteger(window, "id"));
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest,
+                       RestoreLocalSessionWhenWindowCreationDisallowed) {
+  Profile* profile = GetProfile();
+  BrowserWindowInterface* to_close = CreateBrowser(profile);
+  auto* tab_list = TabListInterface::From(to_close);
+  ASSERT_EQ(1, tab_list->GetTabCount());
+  ASSERT_TRUE(content::NavigateToURL(tab_list->GetTab(0)->GetContents(),
+                                     GURL("chrome://version/")));
+  CloseWindowAndWait(to_close);
+  auto* service = TabRestoreServiceFactory::GetForProfile(profile);
+  ASSERT_FALSE(service->entries().empty());
+  ASSERT_EQ(sessions::tab_restore::Type::WINDOW,
+            service->entries().front()->type);
+  const SessionID id = service->entries().front()->id;
+  const auto& window = static_cast<const sessions::tab_restore::Window&>(
+      *service->entries().front());
+  ASSERT_EQ(1u, window.tabs.size());
+  const SessionID tab_id = window.tabs[0]->id;
+  const size_t entry_count = service->entries().size();
+  IncognitoModePrefs::SetAvailability(
+      profile->GetPrefs(), policy::IncognitoModeAvailability::kForced);
+
+  for (const std::string& args :
+       {std::string("[]"), base::StringPrintf("[\"%d\"]", id.id()),
+        base::StringPrintf("[\"%d\"]", tab_id.id())}) {
+    EXPECT_EQ("Failed to restore session.",
+              utils::RunFunctionAndReturnError(
+                  CreateFunction<SessionsRestoreFunction>(true).get(), args,
+                  profile));
+    EXPECT_FALSE(service->IsRestoring());
+    ASSERT_EQ(entry_count, service->entries().size());
+    EXPECT_EQ(id, service->entries().front()->id);
+    EXPECT_EQ(1u, window.tabs.size());
+  }
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest, RestoreForeignSessionInvalidId) {
   CreateSessionModels();

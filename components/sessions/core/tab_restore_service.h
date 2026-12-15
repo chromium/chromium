@@ -55,7 +55,7 @@ class SESSIONS_EXPORT TabRestoreService : public KeyedService {
       DeletionPredicate;
 
   struct RestoreResult {
-    enum class Status { kRestored, kEntryNotFound };
+    enum class Status { kRestored, kEntryNotFound, kWindowCreationFailed };
     Status status = Status::kEntryNotFound;
     // A successful restore can have no surviving tabs if they closed
     // synchronously.
@@ -163,7 +163,9 @@ class SESSIONS_EXPORT TabRestoreService : public KeyedService {
   // Bulk removes the least recently used |num_to_remove| entries.
   virtual void RemoveLeastRecentlyUsedEntries(int num_to_remove) = 0;
 
-  // Restores an entry by id. Returns kEntryNotFound if |id| is unknown.
+  // Restores an entry by id. Returns kEntryNotFound if |id| is unknown, or
+  // kWindowCreationFailed if a required window could not be created. In the
+  // latter case, the entry remains available for retry.
   // On success, returns only the restored tabs that are still open.
   //
   // If |context| is NULL, this creates a new window for the entry.

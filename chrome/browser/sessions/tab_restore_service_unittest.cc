@@ -19,10 +19,12 @@
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/time/time.h"
 #include "base/uuid.h"
 #include "chrome/browser/sessions/chrome_tab_restore_service_client.h"
@@ -496,6 +498,29 @@ class TabRestoreNestedEntryTest
                 ReconstructSplit(&first_tab_, &second_tab_, split_id_, _));
   }
 
+  void RejectNewWindow() {
+    mutable_entries()->front()->timestamp =
+        time_factory_->TimeNow() - base::Minutes(1);
+    ChangeCounter change_counter;
+    base::ScopedObservation<sessions::TabRestoreService,
+                            sessions::TabRestoreServiceObserver>
+        observation{&change_counter};
+    observation.Observe(service_.get());
+    base::HistogramTester histograms;
+    EXPECT_CALL(*mock_tab_restore_service_client_,
+                CreateLiveTabContext(_, _, _, _, _, _, _, _))
+        .WillOnce(Return(nullptr));
+    EXPECT_THAT(service_->RestoreEntryById(nullptr, nested_id_,
+                                           WindowOpenDisposition::kNewWindow),
+                FieldsAre(RestoreStatus::kWindowCreationFailed, IsEmpty()));
+    EXPECT_FALSE(service_->IsRestoring());
+    EXPECT_EQ(0, change_counter.count);
+    histograms.ExpectTotalCount(
+        "TabRestore.Window.TimeBetweenClosedAndRestored", 0);
+    histograms.ExpectTotalCount("TabRestore.Group.TimeBetweenClosedAndRestored",
+                                0);
+  }
+
   void RestoreIntoOneContext(WindowOpenDisposition disposition) {
     EXPECT_CALL(*mock_tab_restore_service_client_,
                 CreateLiveTabContext(_, _, _, _, _, _, _, _))
@@ -530,6 +555,25 @@ class TabRestoreNestedEntryTest
                                            WindowOpenDisposition::kCurrentTab),
                 FieldsAre(RestoreStatus::kRestored,
                           ElementsAre(&first_tab_, &second_tab_)));
+  }
+
+  void RestoreLastTabAndExpectParentRemoved(SessionID tab_id) {
+    ChangeCounter changes;
+    base::ScopedObservation<sessions::TabRestoreService,
+                            sessions::TabRestoreServiceObserver>
+        observation{&changes};
+    observation.Observe(service_.get());
+    EXPECT_CALL(context_, AddRestoredTab(_, _, _, _, _))
+        .WillOnce(Return(&first_tab_));
+    EXPECT_CALL(context_, ShowBrowserWindow()).WillOnce([&] {
+      EXPECT_THAT(service_->entries(), IsEmpty());
+      EXPECT_EQ(0, changes.count);
+    });
+    EXPECT_THAT(
+        service_->RestoreEntryById(&context_, tab_id,
+                                   WindowOpenDisposition::kNewForegroundTab),
+        FieldsAre(RestoreStatus::kRestored, ElementsAre(&first_tab_)));
+    EXPECT_EQ(2, changes.count);
   }
 
   void ExpectRemainingWindowTab() {
@@ -572,9 +616,31 @@ TEST_F(TabRestoreGroupInWindowTest, OpensOnlyOneNewWindowForGroup) {
   ExpectRemainingWindowTab();
 }
 
+TEST_F(TabRestoreGroupInWindowTest, RejectedWindowPreservesEntryForRetry) {
+  RejectNewWindow();
+  ASSERT_EQ(1u, service_->entries().size());
+  ASSERT_EQ(sessions::tab_restore::WINDOW, service_->entries().front()->type);
+  const auto& window = static_cast<const Window&>(*service_->entries().front());
+  EXPECT_EQ(3u, window.tabs.size());
+  EXPECT_EQ(2, window.selected_tab_index);
+  EXPECT_EQ(1u, window.tab_groups.size());
+  EXPECT_TRUE(window.split_tabs.empty());
+
+  RestoreIntoOneContext(WindowOpenDisposition::kNewWindow);
+  ExpectRemainingWindowTab();
+}
+
 TEST_F(TabRestoreGroupInWindowTest, CurrentTabReplacesFirstAndAppendsNext) {
   RestoreIntoCurrentTab();
   ExpectRemainingWindowTab();
+}
+
+TEST_F(TabRestoreGroupInWindowTest, RemovesEmptiedWindowBeforeShowingBrowser) {
+  RestoreIntoOneContext(WindowOpenDisposition::kNewWindow);
+  ASSERT_EQ(1u, service_->entries().size());
+  const auto& window = static_cast<const Window&>(*service_->entries().front());
+  ASSERT_EQ(1u, window.tabs.size());
+  RestoreLastTabAndExpectParentRemoved(window.tabs.front()->id);
 }
 
 class TabRestoreSplitInWindowTest : public TabRestoreNestedEntryTest {
@@ -593,6 +659,21 @@ class TabRestoreSplitInWindowTest : public TabRestoreNestedEntryTest {
 TEST_F(TabRestoreSplitInWindowTest, ReusesChosenContextForRemainingTabs) {
   ExpectSplitReconstruction();
   RestoreIntoOneContext(WindowOpenDisposition::kUnknown);
+  ExpectRemainingWindowTab();
+}
+
+TEST_F(TabRestoreSplitInWindowTest, RejectedWindowPreservesEntryForRetry) {
+  RejectNewWindow();
+  ASSERT_EQ(1u, service_->entries().size());
+  ASSERT_EQ(sessions::tab_restore::WINDOW, service_->entries().front()->type);
+  const auto& window = static_cast<const Window&>(*service_->entries().front());
+  EXPECT_EQ(3u, window.tabs.size());
+  EXPECT_EQ(2, window.selected_tab_index);
+  EXPECT_TRUE(window.tab_groups.empty());
+  EXPECT_EQ(1u, window.split_tabs.size());
+
+  ExpectSplitReconstruction();
+  RestoreIntoOneContext(WindowOpenDisposition::kNewWindow);
   ExpectRemainingWindowTab();
 }
 
@@ -637,11 +718,117 @@ TEST_F(TabRestoreSplitInGroupTest, ReusesChosenContextForRemainingTabs) {
   ExpectRemainingGroupTab();
 }
 
+TEST_F(TabRestoreSplitInGroupTest, RejectedWindowPreservesEntryForRetry) {
+  RejectNewWindow();
+  ASSERT_EQ(1u, service_->entries().size());
+  ASSERT_EQ(sessions::tab_restore::GROUP, service_->entries().front()->type);
+  const auto& group = static_cast<const sessions::tab_restore::Group&>(
+      *service_->entries().front());
+  EXPECT_EQ(3u, group.tabs.size());
+  EXPECT_EQ(1u, group.split_tabs.size());
+
+  ExpectSplitReconstruction();
+  RestoreIntoOneContext(WindowOpenDisposition::kNewWindow);
+  ExpectRemainingGroupTab();
+}
+
 TEST_F(TabRestoreSplitInGroupTest, CurrentTabReplacesFirstAndAppendsNext) {
   ExpectSplitReconstruction();
   RestoreIntoCurrentTab();
   ExpectRemainingGroupTab();
 }
+
+TEST_F(TabRestoreSplitInGroupTest, RemovesEmptiedGroupBeforeShowingBrowser) {
+  ExpectSplitReconstruction();
+  RestoreIntoOneContext(WindowOpenDisposition::kNewWindow);
+  ASSERT_EQ(1u, service_->entries().size());
+  const auto& group = static_cast<const sessions::tab_restore::Group&>(
+      *service_->entries().front());
+  ASSERT_EQ(1u, group.tabs.size());
+  RestoreLastTabAndExpectParentRemoved(group.tabs.front()->id);
+}
+
+class TabRestoreRejectedWindowTest
+    : public TabRestoreServiceImplWithMockClientTest,
+      public testing::WithParamInterface<sessions::tab_restore::Type> {};
+
+TEST_P(TabRestoreRejectedWindowTest,
+       NotifiesAndRecordsOnlyAfterSuccessfulRetry) {
+  auto make_tab = [&]() {
+    auto tab = std::make_unique<Tab>();
+    tab->navigations.push_back(
+        ContentTestHelper::CreateNavigation(url1_.spec(), "title"));
+    tab->current_navigation_index = 0;
+    return tab;
+  };
+  std::unique_ptr<Entry> entry;
+  std::string histogram;
+  if (GetParam() == sessions::tab_restore::Type::TAB) {
+    entry = make_tab();
+    histogram = "TabRestore.Tab.TimeBetweenClosedAndRestored";
+  } else if (GetParam() == sessions::tab_restore::Type::WINDOW) {
+    auto window = std::make_unique<Window>();
+    window->tabs.push_back(make_tab());
+    window->selected_tab_index = 0;
+    entry = std::move(window);
+    histogram = "TabRestore.Window.TimeBetweenClosedAndRestored";
+  } else if (GetParam() == sessions::tab_restore::Type::GROUP) {
+    auto group = std::make_unique<sessions::tab_restore::Group>();
+    group->group_id = tab_groups::TabGroupId::GenerateNew();
+    group->tabs.push_back(make_tab());
+    group->tabs.front()->group = group->group_id;
+    entry = std::move(group);
+    histogram = "TabRestore.Group.TimeBetweenClosedAndRestored";
+  } else {
+    auto split = std::make_unique<sessions::tab_restore::Split>();
+    split->tabs.push_back(make_tab());
+    split->tabs.push_back(make_tab());
+    entry = std::move(split);
+    histogram = "TabRestore.Split.TimeBetweenClosedAndRestored";
+  }
+  entry->timestamp = time_factory_->TimeNow() - base::Minutes(1);
+  const SessionID id = entry->id;
+  mutable_entries()->push_front(std::move(entry));
+  ChangeCounter change_counter;
+  base::ScopedObservation<sessions::TabRestoreService,
+                          sessions::TabRestoreServiceObserver>
+      observation{&change_counter};
+  observation.Observe(service_.get());
+  base::HistogramTester histograms;
+  testing::NiceMock<MockLiveTabContext> context;
+  testing::NiceMock<MockLiveTab> restored_tab;
+  EXPECT_CALL(*mock_tab_restore_service_client_,
+              CreateLiveTabContext(_, _, _, _, _, _, _, _))
+      .WillOnce(Return(nullptr))
+      .WillOnce(Return(&context));
+  ON_CALL(context, AddRestoredTab(_, _, _, _, _))
+      .WillByDefault(Return(&restored_tab));
+
+  EXPECT_THAT(
+      service_->RestoreEntryById(nullptr, id, WindowOpenDisposition::kUnknown),
+      FieldsAre(RestoreStatus::kWindowCreationFailed, IsEmpty()));
+  EXPECT_FALSE(service_->IsRestoring());
+  EXPECT_EQ(0, change_counter.count);
+  histograms.ExpectTotalCount(histogram, 0);
+  ASSERT_EQ(1u, service_->entries().size());
+  EXPECT_EQ(id, service_->entries().front()->id);
+
+  testing::StrictMock<MockLiveTabContext> existing_context;
+  EXPECT_THAT(service_->RestoreEntryById(&existing_context, id,
+                                         WindowOpenDisposition::kNewWindow),
+              FieldsAre(RestoreStatus::kRestored, testing::Not(IsEmpty())));
+  // Removing the entry and completing the restore each notify observers.
+  EXPECT_EQ(2, change_counter.count);
+  histograms.ExpectTotalCount(histogram, 1);
+  EXPECT_TRUE(service_->entries().empty());
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         TabRestoreRejectedWindowTest,
+                         testing::Values(sessions::tab_restore::Type::TAB,
+                                         sessions::tab_restore::Type::WINDOW,
+                                         sessions::tab_restore::Type::GROUP,
+                                         sessions::tab_restore::Type::SPLIT));
 
 TEST_F(TabRestoreServiceImplWithMockClientTest, RestoreGroupedTabByOriginalId) {
   auto group = std::make_unique<sessions::tab_restore::Group>();
@@ -1982,6 +2169,38 @@ TEST_F(TabRestoreServiceImplWithMockClientTest,
   service_->RestoreEntryById(
       &mock_live_tab_context, entry->id,
       ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+}
+
+TEST_F(TabRestoreServiceImplWithMockClientTest,
+       RejectedSplitRestoreDoesNotScheduleSave) {
+  ON_CALL(*mock_tab_restore_service_client_, ShouldTrackURLForRestore(_))
+      .WillByDefault(Return(true));
+  testing::NiceMock<MockLiveTabContext> context;
+  testing::NiceMock<MockLiveTab> tab1, tab2;
+  const auto split_id = split_tabs::SplitTabId::GenerateNew();
+  SetupMockSplit(&context, &tab1, &tab2, url1_, url2_, split_id);
+  service_->CreateHistoricalSplit(&context, split_id);
+  ASSERT_EQ(1u, service_->entries().size());
+  const SessionID id = service_->entries().front()->id;
+  auto* storage = service_->command_storage_manager_for_testing();
+  storage->Save();
+
+  EXPECT_CALL(*mock_tab_restore_service_client_,
+              CreateLiveTabContext(_, _, _, _, _, _, _, _))
+      .WillOnce(Return(nullptr));
+  EXPECT_THAT(service_->RestoreEntryById(nullptr, id,
+                                         WindowOpenDisposition::kNewWindow),
+              FieldsAre(RestoreStatus::kWindowCreationFailed, IsEmpty()));
+  EXPECT_TRUE(storage->pending_commands().empty());
+  EXPECT_FALSE(storage->pending_reset());
+
+  RecreateService();
+  ASSERT_EQ(1u, service_->entries().size());
+  const Entry& entry = *service_->entries().front();
+  ASSERT_EQ(sessions::tab_restore::SPLIT, entry.type);
+  const auto& split = static_cast<const sessions::tab_restore::Split&>(entry);
+  EXPECT_EQ(id, split.original_id);
+  EXPECT_EQ(2u, split.tabs.size());
 }
 
 TEST_F(TabRestoreServiceImplWithMockClientTest, RestoreOneTabFromSplit) {
