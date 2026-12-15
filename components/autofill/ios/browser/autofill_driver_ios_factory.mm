@@ -190,7 +190,7 @@ void AutofillDriverIOSFactory::WebFrameBecameUnavailable(
       // Submit while the frame's forms still exist. Relies on
       // `ChildFrameRegistrar` erasing the frame's token mapping after this.
       base::WeakPtr<AutofillDriverIOS> weak_driver = driver->GetWeakPtr();
-      SubmitLastInteractedFormsOnUnload(*driver);
+      SubmitLastInteractedFormsOnUnload(*driver, removing_all_frames);
       if (!weak_driver ||
           driver->GetLifecycleState() == LifecycleState::kPendingDeletion) {
         return;
@@ -219,7 +219,8 @@ void AutofillDriverIOSFactory::DeleteDriver(const std::string& frame_id) {
 }
 
 void AutofillDriverIOSFactory::SubmitLastInteractedFormsOnUnload(
-    AutofillDriverIOS& driver) {
+    AutofillDriverIOS& driver,
+    bool removing_all_frames) {
   // `FRAME_DETACHED` only applies to subframes. The main frame unloads on a
   // cross-document navigation (a separate submission signal, e.g.
   // `PROBABLY_FORM_SUBMITTED`, rather than `FRAME_DETACHED`) or teardown.
@@ -236,6 +237,14 @@ void AutofillDriverIOSFactory::SubmitLastInteractedFormsOnUnload(
   // arbitrary order, so the form of an unloading iframe may already lack the
   // fields of its parent frames.
   if (IsCrossDocumentNavigationInProgress()) {
+    return;
+  }
+  // All frames are also removed at once when a navigation fails, web usage is
+  // disabled (e.g. to clear browsing data) or the session is restored, which
+  // aren't submissions either. Unlike this check, the navigation check above
+  // also covers frames that unload one at a time while the main frame loads a
+  // new document.
+  if (removing_all_frames) {
     return;
   }
   // Collect the drivers first, because a submission can create drivers.

@@ -338,6 +338,21 @@ class AutofillDriverIOSTest : public web::WebTest {
   void RemoveMainFrame() { RemoveFrame(main_frame_driver_); }
   void RemoveIframe() { RemoveFrame(iframe_driver_); }
 
+  // Removes the frame with `frame_id` from the frames manager, which makes the
+  // driver factory delete the frame's driver.
+  void RemoveFrameWithId(const std::string& frame_id) {
+    web_frames_manager_->RemoveWebFrame(frame_id);
+  }
+
+  // Removes all frames at once from the frames manager, which makes the driver
+  // factory delete all drivers. Resets the drivers first so that they don't
+  // dangle.
+  void RemoveAllFrames() {
+    main_frame_driver_ = nullptr;
+    iframe_driver_ = nullptr;
+    web_frames_manager_->RemoveAllWebFrames();
+  }
+
  private:
   web::WebFrame* CreateFrame(GURL url, bool main_frame) {
     auto frame = main_frame ? web::FakeWebFrame::CreateMainWebFrame(url)
@@ -727,6 +742,14 @@ class AutofillDriverIOSNestedIframesTest : public AutofillDriverIOSTest {
                         /*removed_unowned_fields=*/{});
   }
 
+  // Like `AutofillDriverIOSTest::RemoveAllFrames()`, but also resets the
+  // drivers of the nested iframes first so that they don't dangle.
+  void RemoveAllFrames() {
+    nested_iframe_1_driver_ = nullptr;
+    nested_iframe_2_driver_ = nullptr;
+    AutofillDriverIOSTest::RemoveAllFrames();
+  }
+
   // Nests a chain of `count` frames in the first nested iframe, and simulates
   // the user typing in the deepest one, which is `count + 1` levels below the
   // iframe.
@@ -1085,6 +1108,51 @@ TEST_F(AutofillDriverIOSNestedIframesTest,
   navigation.SetIsSameDocument(true);
   web_state().OnNavigationStarted(&navigation);
   RemoveFrame(nested_iframe_1_driver_);
+
+  histogram_tester.ExpectUniqueSample(
+      kAutofillSubmissionDetectionSourceHistogram,
+      mojom::SubmissionSource::FRAME_DETACHED, /*expected_count=*/1);
+}
+
+// Tests that the unloads of iframes don't submit their last interacted forms
+// when all frames are removed at once outside of a navigation, like when a
+// navigation fails or web usage is disabled to clear browsing data.
+TEST_F(AutofillDriverIOSNestedIframesTest,
+       IframeUnload_NoSubmissionWhenAllFramesAreRemoved) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{kAutofillSubmissionDetectionIframesIos,
+                            kAutofillFixXhrForXframe},
+      /*disabled_features=*/{});
+  base::HistogramTester histogram_tester;
+  TypeInForm(*nested_iframe_1_driver_, nested_iframe_1_form_);
+  TypeInForm(*nested_iframe_2_driver_, nested_iframe_2_form_);
+
+  RemoveAllFrames();
+
+  histogram_tester.ExpectTotalCount(kAutofillSubmissionDetectionSourceHistogram,
+                                    /*expected_count=*/0);
+}
+
+// Tests that the unload of an iframe submits its last interacted form again
+// after all frames were removed at once without a submission.
+TEST_F(AutofillDriverIOSNestedIframesTest,
+       IframeUnload_SubmitsAfterAllFramesWereRemoved) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{kAutofillSubmissionDetectionIframesIos,
+                            kAutofillFixXhrForXframe},
+      /*disabled_features=*/{});
+  base::HistogramTester histogram_tester;
+  TypeInForm(*nested_iframe_1_driver_, nested_iframe_1_form_);
+  TypeInForm(*nested_iframe_2_driver_, nested_iframe_2_form_);
+  RemoveAllFrames();
+
+  AutofillDriverIOS* other_iframe_driver = CreateIframeDriver(kOtherIframeId);
+  FormData other_iframe_form = MakeFormInFrame(*other_iframe_driver);
+  other_iframe_driver->FormsSeen({other_iframe_form}, /*removed_forms=*/{});
+  TypeInForm(*other_iframe_driver, other_iframe_form);
+  RemoveFrameWithId(kOtherIframeId);
 
   histogram_tester.ExpectUniqueSample(
       kAutofillSubmissionDetectionSourceHistogram,

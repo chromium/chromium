@@ -117,8 +117,10 @@ class AutofillDriverIOSFactory final
   // after the user edited it is a sign that the page submitted the edits.
   // Unlike on desktop, this includes iframes that navigate or reload, which
   // unload too. Does nothing while the main frame loads a new document, which
-  // unloads all frames.
-  void SubmitLastInteractedFormsOnUnload(AutofillDriverIOS& driver);
+  // unloads all frames, or if `removing_all_frames` is true, e.g. when a
+  // navigation fails.
+  void SubmitLastInteractedFormsOnUnload(AutofillDriverIOS& driver,
+                                         bool removing_all_frames);
 
   raw_ref<AutofillClientIOS> client_;
   AutofillDriverRouter router_;
