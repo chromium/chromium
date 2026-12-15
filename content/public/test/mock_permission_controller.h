@@ -81,6 +81,7 @@ class MockPermissionController : public PermissionController {
               IsSubscribedToPermissionChangeEvent,
               (blink::PermissionType permission,
                RenderFrameHost* render_frame_host));
+  MOCK_METHOD(void, NotifyExclusionAreaChanged, (WebContents * web_contents));
   MOCK_METHOD(void,
               RequestPermissionFromCurrentDocument,
               (RenderFrameHost * render_frame_host,

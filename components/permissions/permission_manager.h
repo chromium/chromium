@@ -5,11 +5,13 @@
 #ifndef COMPONENTS_PERMISSIONS_PERMISSION_MANAGER_H_
 #define COMPONENTS_PERMISSIONS_PERMISSION_MANAGER_H_
 
+#include <optional>
 #include <unordered_map>
 
 #include "base/containers/flat_map.h"
 #include "base/containers/id_map.h"
 #include "base/functional/callback_forward.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "components/content_settings/core/browser/content_settings_observer.h"
 #include "components/content_settings/core/common/content_settings.h"
@@ -21,6 +23,7 @@
 #include "content/public/browser/permission_controller.h"
 #include "content/public/browser/permission_controller_delegate.h"
 #include "content/public/browser/permission_result.h"
+#include "ui/gfx/geometry/rect.h"
 #include "url/origin.h"
 
 using PermissionStatus = blink::mojom::PermissionStatus;
@@ -54,6 +57,21 @@ class PermissionManager : public KeyedService,
       std::unordered_map<ContentSettingsType,
                          std::unique_ptr<PermissionContextBase>,
                          ContentSettingsTypeHash>;
+  using ExclusionAreaCallback =
+      base::RepeatingCallback<std::optional<gfx::Rect>(content::WebContents*)>;
+
+  // Registers an additional provider contributing screen-coordinate exclusion
+  // bounds for `WebContents` instances in `browser_context`. Used by permission
+  // prompts managed outside `PermissionRequestManager` (such as the File System
+  // Access restore permission bubble). When multiple exclusion areas are active
+  // simultaneously, their bounding box (`gfx::UnionRects`) is reported. Running
+  // or destroying the returned `base::ScopedClosureRunner` unregisters the
+  // provider; it is also safely cleaned up if `browser_context` is destroyed
+  // first.
+  [[nodiscard]] static base::ScopedClosureRunner RegisterExclusionAreaProvider(
+      content::BrowserContext* browser_context,
+      ExclusionAreaCallback callback);
+
   PermissionManager(content::BrowserContext* browser_context,
                     PermissionContextMap permission_contexts);
 

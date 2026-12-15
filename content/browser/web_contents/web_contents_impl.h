@@ -1555,6 +1555,11 @@ class CONTENT_EXPORT WebContentsImpl
   // Sets the spatial navigation state.
   void SetSpatialNavigationDisabled(bool disabled);
 
+  // Closes and destroys any showing popup widgets in this WebContents (and any
+  // inner WebContents) whose bounds intersect `exclusion_area_bounds`.
+  void ClosePopupWidgetsIntersectingExclusionArea(
+      const gfx::Rect& exclusion_area_bounds);
+
 #if BUILDFLAG(IS_ANDROID)
   // Sets the Stylus handwriting feature status. This status is updated to web
   // preferences.

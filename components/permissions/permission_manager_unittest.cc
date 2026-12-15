@@ -5,10 +5,12 @@
 #include "components/permissions/permission_manager.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_params.h"
@@ -47,6 +49,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
+#include "ui/gfx/geometry/rect.h"
 #include "url/origin.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -157,6 +160,11 @@ class PermissionManagerTest : public content::RenderViewHostTestHarness {
   PermissionManager* GetPermissionManager() {
     return static_cast<PermissionManager*>(
         browser_context_->GetPermissionControllerDelegate());
+  }
+
+  std::optional<gfx::Rect> GetExclusionAreaBoundsInScreen(
+      content::WebContents* contents) {
+    return GetPermissionManager()->GetExclusionAreaBoundsInScreen(contents);
   }
 
   HostContentSettingsMap* GetHostContentSettingsMap() {
@@ -1451,6 +1459,109 @@ TEST_F(PermissionManagerTest,
     EXPECT_TRUE(callback_ran);
     EXPECT_EQ(nullptr, manager);
   }
+}
+
+TEST_F(PermissionManagerTest, ExclusionAreaProviderRegistrationAndUnion) {
+  NavigateAndCommit(url());
+
+  EXPECT_EQ(std::nullopt, GetExclusionAreaBoundsInScreen(nullptr));
+  EXPECT_EQ(std::nullopt, GetExclusionAreaBoundsInScreen(web_contents()));
+
+  // Null BrowserContext or null callback safely returns an empty runner.
+  EXPECT_FALSE(PermissionManager::RegisterExclusionAreaProvider(
+      nullptr, base::BindRepeating(
+                   [](content::WebContents*) -> std::optional<gfx::Rect> {
+                     return gfx::Rect(1, 1, 10, 10);
+                   })));
+  EXPECT_FALSE(PermissionManager::RegisterExclusionAreaProvider(
+      browser_context(), PermissionManager::ExclusionAreaCallback()));
+
+  std::optional<gfx::Rect> custom_bounds;
+  base::ScopedClosureRunner registration =
+      PermissionManager::RegisterExclusionAreaProvider(
+          browser_context(), base::BindRepeating(
+                                 [](content::WebContents* expected_contents,
+                                    std::optional<gfx::Rect>* bounds,
+                                    content::WebContents* queried_contents) {
+                                   return queried_contents == expected_contents
+                                              ? *bounds
+                                              : std::nullopt;
+                                 },
+                                 base::Unretained(web_contents()),
+                                 base::Unretained(&custom_bounds)));
+
+  // Empty or unset provider bounds do not report an exclusion area.
+  EXPECT_EQ(std::nullopt, GetExclusionAreaBoundsInScreen(web_contents()));
+  custom_bounds = gfx::Rect(0, 0, 0, 0);
+  EXPECT_EQ(std::nullopt, GetExclusionAreaBoundsInScreen(web_contents()));
+
+  // Non-empty provider bounds are reported for the matching WebContents and
+  // omitted for unrelated WebContents.
+  const gfx::Rect kCustomBounds(250, 120, 180, 220);
+  custom_bounds = kCustomBounds;
+  EXPECT_EQ(kCustomBounds, GetExclusionAreaBoundsInScreen(web_contents()));
+  std::unique_ptr<content::WebContents> other_contents =
+      CreateTestWebContents();
+  EXPECT_EQ(std::nullopt, GetExclusionAreaBoundsInScreen(other_contents.get()));
+  other_contents.reset();
+
+  // Multiple simultaneous custom providers are unioned, and unregistering one
+  // leaves the remaining provider active.
+  const gfx::Rect kSecondCustomBounds(40, 60, 80, 90);
+  base::ScopedClosureRunner second_registration =
+      PermissionManager::RegisterExclusionAreaProvider(
+          browser_context(),
+          base::BindRepeating(
+              [](content::WebContents* expected_contents, gfx::Rect bounds,
+                 content::WebContents* queried_contents)
+                  -> std::optional<gfx::Rect> {
+                return queried_contents == expected_contents
+                           ? std::make_optional(bounds)
+                           : std::nullopt;
+              },
+              base::Unretained(web_contents()), kSecondCustomBounds));
+  EXPECT_EQ(gfx::UnionRects(kCustomBounds, kSecondCustomBounds),
+            GetExclusionAreaBoundsInScreen(web_contents()));
+  second_registration.RunAndReset();
+  EXPECT_EQ(kCustomBounds, GetExclusionAreaBoundsInScreen(web_contents()));
+
+  // When PermissionRequestManager also displays a prompt, both exclusion areas
+  // are unioned so neither prompt can be overlapped.
+  PermissionRequestManager::CreateForWebContents(web_contents());
+  PermissionRequestManager* manager =
+      PermissionRequestManager::FromWebContents(web_contents());
+  auto prompt_factory = std::make_unique<MockPermissionPromptFactory>(manager);
+  prompt_factory->DocumentOnLoadCompletedInPrimaryMainFrame();
+  RequestPermissionFromCurrentDocumentNonBlocking(PermissionType::NOTIFICATIONS,
+                                                  main_rfh());
+  prompt_factory->WaitForPermissionBubble();
+
+  const gfx::Rect kPrmBounds(100, 100, 100, 100);
+  EXPECT_EQ(gfx::UnionRects(kPrmBounds, kCustomBounds),
+            GetExclusionAreaBoundsInScreen(web_contents()));
+
+  // Unregistering the custom provider leaves only the PRM prompt bounds.
+  registration.RunAndReset();
+  EXPECT_EQ(kPrmBounds, GetExclusionAreaBoundsInScreen(web_contents()));
+
+  manager->Accept(/*prompt_options=*/std::monostate());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !GetExclusionAreaBoundsInScreen(web_contents()).has_value();
+  }));
+
+  // Destroying BrowserContext while a provider registration handle is still
+  // alive cleans up safely without use-after-free when the handle runs later.
+  prompt_factory.reset();
+  auto temp_context = std::make_unique<content::TestBrowserContext>();
+  base::ScopedClosureRunner late_registration =
+      PermissionManager::RegisterExclusionAreaProvider(
+          temp_context.get(),
+          base::BindRepeating(
+              [](content::WebContents*) -> std::optional<gfx::Rect> {
+                return gfx::Rect(10, 10, 50, 50);
+              }));
+  temp_context.reset();
+  late_registration.RunAndReset();
 }
 
 }  // namespace permissions

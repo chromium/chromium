@@ -115,6 +115,8 @@ class CONTENT_EXPORT PermissionControllerImpl : public PermissionController {
   std::optional<gfx::Rect> GetExclusionAreaBoundsInScreen(
       WebContents* web_contents) const;
 
+  void NotifyExclusionAreaChanged(WebContents* web_contents) override;
+
   void add_notify_listener_observer_for_tests(base::RepeatingClosure callback) {
     onchange_listeners_callback_for_tests_ = std::move(callback);
   }

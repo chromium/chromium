@@ -64,6 +64,7 @@
 #include "third_party/blink/public/common/switches.h"
 #include "third_party/blink/public/mojom/context_menu/context_menu.mojom.h"
 #include "ui/events/base_event_utils.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/switches.h"
 #include "ui/latency/latency_info.h"
@@ -931,6 +932,47 @@ IN_PROC_BROWSER_TEST_F(RenderWidgetHostSitePerProcessTest,
   EXPECT_TRUE(ExecJs(root->current_frame_host(),
                      "document.querySelector('iframe').remove();"));
 
+  EXPECT_FALSE(interceptor.popup_widget());
+  EXPECT_TRUE(contents->GetPopupWidgets().empty());
+}
+
+IN_PROC_BROWSER_TEST_F(RenderWidgetHostSitePerProcessTest,
+                       NotifyExclusionAreaChangedClosesIntersectingOpenPopup) {
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/site_isolation/page-with-select.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), main_url));
+  SimulateEndOfPaintHoldingOnPrimaryMainFrame(shell()->web_contents());
+
+  auto* contents = static_cast<WebContentsImpl*>(shell()->web_contents());
+  RenderFrameHostImpl* root_frame_host =
+      contents->GetPrimaryFrameTree().root()->current_frame_host();
+
+  PopupLifecycleTestInterceptor interceptor(root_frame_host,
+                                            /*defer_show_popup=*/false);
+  interceptor.OpenSelectPopupAndWait();
+
+  ASSERT_TRUE(interceptor.popup_widget());
+  ASSERT_EQ(1u, contents->GetPopupWidgets().size());
+  ASSERT_TRUE(contents->GetPopupWidgets()[0]->IsShowing());
+  const gfx::Rect popup_bounds =
+      contents->GetPopupWidgets()[0]->GetViewBounds();
+
+  auto* permission_controller = static_cast<PermissionControllerImpl*>(
+      root_frame_host->GetBrowserContext()->GetPermissionController());
+
+  // An exclusion area outside the open popup and its anchor leaves the popup
+  // open.
+  permission_controller->set_exclusion_area_bounds_for_tests(gfx::Rect(
+      popup_bounds.right() + 500, popup_bounds.bottom() + 500, 100, 100));
+  permission_controller->NotifyExclusionAreaChanged(contents);
+  ASSERT_TRUE(interceptor.popup_widget());
+  ASSERT_EQ(1u, contents->GetPopupWidgets().size());
+  EXPECT_TRUE(contents->GetPopupWidgets()[0]->IsShowing());
+
+  // Updating the exclusion area to overlap the open popup closes and destroys
+  // the popup widget.
+  permission_controller->set_exclusion_area_bounds_for_tests(popup_bounds);
+  permission_controller->NotifyExclusionAreaChanged(contents);
   EXPECT_FALSE(interceptor.popup_widget());
   EXPECT_TRUE(contents->GetPopupWidgets().empty());
 }

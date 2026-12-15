@@ -1419,6 +1419,9 @@ PopupExclusionAreaIntersection CheckPopupPermissionExclusionAreaIntersection(
   return PopupExclusionAreaIntersection::kIntersectsNone;
 }
 
+BASE_FEATURE(kClosePopupOnExclusionAreaUpdate,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Returns `anchor_rect` with an empty size replaced by 1x1, as Ozone/Wayland
 // sends it to the compositor, and with its top moved down to `line_of_death`.
 // On Wayland the compositor places popups below `anchor_rect` (see
@@ -6611,6 +6614,37 @@ void WebContentsImpl::ShowCreatedWidget(ChildProcessId process_id,
   // Renderer-owned popup widgets wait for the renderer to request for them
   // to be shown. We signal that this condition is satisfied by calling Init().
   render_widget_host_impl->Init();
+}
+
+void WebContentsImpl::ClosePopupWidgetsIntersectingExclusionArea(
+    const gfx::Rect& exclusion_area_bounds) {
+  if (exclusion_area_bounds.IsEmpty()) {
+    return;
+  }
+  std::vector<base::WeakPtr<RenderWidgetHostImpl>> widgets_to_destroy;
+  for (WebContentsImpl* contents :
+       GetOutermostWebContents()->GetWebContentsAndAllInner()) {
+    for (const auto& [_, host] : contents->created_widgets_) {
+      RenderWidgetHostViewBase* view = host->GetView();
+      if (host->GetPopupCreatorFrameId().has_value() && view &&
+          view->GetWidgetType() == WidgetType::kPopup && view->IsShowing() &&
+          CheckPopupPermissionExclusionAreaIntersection(
+              exclusion_area_bounds, view->GetViewBounds(),
+              host->popup_anchor_rect()) !=
+              PopupExclusionAreaIntersection::kIntersectsNone) {
+        widgets_to_destroy.push_back(host->GetWeakPtr());
+      }
+    }
+  }
+  if (widgets_to_destroy.empty() ||
+      !base::FeatureList::IsEnabled(kClosePopupOnExclusionAreaUpdate)) {
+    return;
+  }
+  for (base::WeakPtr<RenderWidgetHostImpl>& widget : widgets_to_destroy) {
+    if (widget) {
+      widget->ShutdownAndDestroyWidget(true);
+    }
+  }
 }
 
 std::optional<CreatedWindow> WebContentsImpl::GetCreatedWindow(

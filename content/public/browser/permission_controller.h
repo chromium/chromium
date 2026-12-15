@@ -29,6 +29,7 @@ class Origin;
 namespace content {
 class RenderFrameHost;
 class RenderProcessHost;
+class WebContents;
 
 // This class allows the content layer to manipulate permissions. It's behavior
 // is defined by the embedder via PermissionControllerDelegate implementation.
@@ -160,6 +161,12 @@ class CONTENT_EXPORT PermissionController
   virtual bool IsSubscribedToPermissionChangeEvent(
       blink::PermissionType permission,
       RenderFrameHost* render_frame_host) = 0;
+
+  // Notifies the controller that the permission exclusion area for
+  // `web_contents` was added or updated (e.g. a non-modal permission bubble
+  // became visible or moved), closing any open page popups that intersect the
+  // exclusion area.
+  virtual void NotifyExclusionAreaChanged(WebContents* web_contents) = 0;
 };
 
 }  // namespace content

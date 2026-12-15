@@ -6,11 +6,17 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <utility>
 
+#include "base/containers/flat_map.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
+#include "base/supports_user_data.h"
+#include "base/types/id_type.h"
 #include "build/build_config.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/browser/permission_settings_info.h"
@@ -37,6 +43,7 @@
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
+#include "ui/gfx/geometry/rect.h"
 #include "url/origin.h"
 
 using blink::PermissionType;
@@ -52,6 +59,68 @@ GURL GetEmbeddingOrigin(content::RenderFrameHost* const render_frame_host,
       .value_or(PermissionUtil::GetLastCommittedOriginAsURL(
           render_frame_host->GetMainFrame()));
 }
+
+class ExclusionAreaProviderRegistry final
+    : public base::SupportsUserData::Data {
+ public:
+  using ProviderId = base::IdTypeU64<ExclusionAreaProviderRegistry>;
+
+  ExclusionAreaProviderRegistry() = default;
+  ExclusionAreaProviderRegistry(const ExclusionAreaProviderRegistry&) = delete;
+  ExclusionAreaProviderRegistry& operator=(
+      const ExclusionAreaProviderRegistry&) = delete;
+  ~ExclusionAreaProviderRegistry() override = default;
+
+  static ExclusionAreaProviderRegistry& GetOrCreate(
+      content::BrowserContext* browser_context) {
+    if (auto* existing = static_cast<ExclusionAreaProviderRegistry*>(
+            browser_context->GetUserData(&kUserDataKey))) {
+      return *existing;
+    }
+    auto created = std::make_unique<ExclusionAreaProviderRegistry>();
+    auto* ptr = created.get();
+    browser_context->SetUserData(&kUserDataKey, std::move(created));
+    return *ptr;
+  }
+
+  static const ExclusionAreaProviderRegistry* FromBrowserContext(
+      const content::BrowserContext* browser_context) {
+    return static_cast<const ExclusionAreaProviderRegistry*>(
+        browser_context->GetUserData(&kUserDataKey));
+  }
+
+  base::ScopedClosureRunner Register(
+      PermissionManager::ExclusionAreaCallback callback) {
+    const ProviderId id = next_id_.GenerateNextId();
+    providers_.emplace(id, std::move(callback));
+    return base::ScopedClosureRunner(
+        base::BindOnce(&ExclusionAreaProviderRegistry::Unregister,
+                       weak_factory_.GetWeakPtr(), id));
+  }
+
+  std::optional<gfx::Rect> GetCombinedBoundsInScreen(
+      content::WebContents* outermost_web_contents) const {
+    std::optional<gfx::Rect> combined;
+    for (const auto& [_, callback] : providers_) {
+      std::optional<gfx::Rect> bounds = callback.Run(outermost_web_contents);
+      if (!bounds || bounds->IsEmpty()) {
+        continue;
+      }
+      combined = combined ? gfx::UnionRects(*combined, *bounds) : bounds;
+    }
+    return combined;
+  }
+
+ private:
+  static constexpr int kUserDataKey = 0;
+
+  void Unregister(ProviderId id) { providers_.erase(id); }
+
+  ProviderId::Generator next_id_;
+  base::flat_map<ProviderId, PermissionManager::ExclusionAreaCallback>
+      providers_;
+  base::WeakPtrFactory<ExclusionAreaProviderRegistry> weak_factory_{this};
+};
 
 PermissionSetting GetPermissionSettingForSubscription(
     ContentSettingsType content_settings_type,
@@ -666,11 +735,42 @@ void PermissionManager::UnsubscribeFromPermissionResultChange(
   }
 }
 
+// static
+base::ScopedClosureRunner PermissionManager::RegisterExclusionAreaProvider(
+    content::BrowserContext* browser_context,
+    ExclusionAreaCallback callback) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  if (!browser_context || !callback) {
+    return base::ScopedClosureRunner();
+  }
+  return ExclusionAreaProviderRegistry::GetOrCreate(browser_context)
+      .Register(std::move(callback));
+}
+
 std::optional<gfx::Rect> PermissionManager::GetExclusionAreaBoundsInScreen(
     content::WebContents* web_contents) const {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  auto* manager = PermissionRequestManager::FromWebContents(web_contents);
-  return manager ? manager->GetPromptBubbleViewBoundsInScreen() : std::nullopt;
+  if (!web_contents) {
+    return std::nullopt;
+  }
+  content::WebContents* outermost_web_contents =
+      web_contents->GetOutermostWebContents();
+  auto* manager =
+      PermissionRequestManager::FromWebContents(outermost_web_contents);
+  std::optional<gfx::Rect> bounds =
+      manager ? manager->GetPromptBubbleViewBoundsInScreen() : std::nullopt;
+  if (!is_shutting_down_ && browser_context_) {
+    if (const auto* registry =
+            ExclusionAreaProviderRegistry::FromBrowserContext(
+                browser_context_)) {
+      if (std::optional<gfx::Rect> provider_bounds =
+              registry->GetCombinedBoundsInScreen(outermost_web_contents)) {
+        bounds = bounds ? gfx::UnionRects(*bounds, *provider_bounds)
+                        : provider_bounds;
+      }
+    }
+  }
+  return bounds;
 }
 
 void PermissionManager::OnPermissionsRequestResponse(

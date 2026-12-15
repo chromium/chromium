@@ -277,6 +277,7 @@ source_set("permissions") {
     ":permissions_common",
     "//components/permissions/prediction_service",
     "//ui/base/unowned_user_data",
+    "//ui/gfx/geometry",
   ]
 }
 
@@ -440,6 +441,7 @@ source_set("unit_tests") {
     "//sql:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/gfx/geometry",
     "//url",
   ]
   if (is_android) {
