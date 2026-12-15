@@ -786,6 +786,14 @@ void OmniboxEverywhereUIManager::ActivateAndFocus() {
   }
 
   is_demoted_ = false;
+  // `FocusInput()` sends an async Mojo IPC to switch the WebUI out of the
+  // collapsed state (`isActive_` / `isExpanded_`). Dispatch it before
+  // `Restore()` and `Show()` so the renderer isn't racing Windows painting the
+  // first restored frame (e.g. from the taskbar), which would otherwise flash
+  // collapsed before expanding.
+  if (auto* ui = GetOmniboxEverywhereUI()) {
+    ui->FocusInput();
+  }
   if (widget_->IsMinimized()) {
     widget_->Restore();
     ApplyPendingAutoResize();
@@ -807,9 +815,6 @@ void OmniboxEverywhereUIManager::ActivateAndFocus() {
   }
   if (web_contents()) {
     web_contents()->Focus();
-  }
-  if (auto* ui = GetOmniboxEverywhereUI()) {
-    ui->FocusInput();
   }
 
   MaybeShowLensPromo();

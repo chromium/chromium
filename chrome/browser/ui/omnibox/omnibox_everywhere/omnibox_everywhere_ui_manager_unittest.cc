@@ -2044,6 +2044,19 @@ TEST_F(OmniboxEverywhereUIManagerTest, ExecuteMinimizeCommandKeepsWidgetAlive) {
   EXPECT_TRUE(ui_manager->web_contents());
 }
 
+TEST_F(OmniboxEverywhereUIManagerTest, ShowRestoresMinimizedWidget) {
+  auto ui_manager = CreateUIManager();
+  ui_manager->ShowForProfile(&profile_, GetContext());
+  ASSERT_TRUE(ui_manager->widget());
+
+  ui_manager->Minimize();
+  ASSERT_TRUE(ui_manager->widget()->IsMinimized());
+
+  ui_manager->ShowForProfile(&profile_, GetContext());
+  EXPECT_FALSE(ui_manager->widget()->IsMinimized());
+  EXPECT_TRUE(ui_manager->IsVisible());
+}
+
 TEST_F(OmniboxEverywhereUIManagerTest, MinimizeDoesNotEndFreSession) {
   auto ui_manager = CreateUIManager();
   ui_manager->ShowForProfile(&profile_, GetContext());
