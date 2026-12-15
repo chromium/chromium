@@ -7,17 +7,12 @@ import("//third_party/jni_zero/jni_zero.gni")
 
 android_resources("java_resources") {
   sources = [
-    "java/res/color-night/distilled_page_pref_background_color.xml",
-    "java/res/color/distilled_page_pref_background_color.xml",
     "java/res/color/reader_mode_prefs_font_style_button_background_color.xml",
     "java/res/color/reader_mode_prefs_font_style_button_text_color.xml",
     "java/res/color/reader_mode_prefs_theme_button_stroke_color.xml",
-    "java/res/drawable/distilled_page_prefs_button_bg.xml",
     "java/res/drawable/focusable_item_foreground.xml",
     "java/res/drawable/ic_mobile_friendly_24dp.xml",
     "java/res/font/reader_mode_lexend.xml",
-    "java/res/layout/distilled_page_font_family_spinner.xml",
-    "java/res/layout/distilled_page_prefs_view.xml",
     "java/res/layout/reader_mode_bottom_sheet.xml",
     "java/res/layout/reader_mode_prefs_bottom_content.xml",
     "java/res/layout/reader_mode_prefs_bottom_content_with_toggle_links.xml",
@@ -47,7 +42,6 @@ generate_jni("jni_headers") {
 
 android_library("java") {
   sources = [
-    "java/src/org/chromium/chrome/browser/reader_mode/DistilledPagePrefsView.java",
     "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeActionRateLimiter.java",
     "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeBottomSheetCoordinator.java",
     "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeBottomSheetManager.java",

@@ -3219,13 +3219,7 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
       <message name="IDS_LIGHT_MODE" desc="Title of button that will change theme of distilled pages to light mode.">
         Light
       </message>
-      <message name="IDS_SEPIA_MODE" desc="Title of button that will change theme of distilled pages to sepia mode.">
-        Sepia
-      </message>
-      <message name="IDS_SANS_SERIF" desc="Title of the selector button that will change the typeface of distilled pages to use a Sans Serif font.">
-        Sans Serif
-      </message>
-      <message name="IDS_SANS_SERIF_LOWERCASE" desc="Title of the font style selection button in reader mode preferences. Differs in capitalization from IDS_SANS_SERIF. No translation needed since this is a proper noun.">
+      <message name="IDS_SANS_SERIF_LOWERCASE" desc="Title of the font style selection button in reader mode preferences. No translation needed since this is a proper noun.">
         Sans serif
       </message>
       <message name="IDS_LEXEND" desc="Title of the selector button that will change the typeface of distilled pages to use a Lexend font.">
@@ -3234,10 +3228,7 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
       <message name="IDS_SERIF" desc="Title of the selector button that will change the typeface of distilled pages to use a Serif font.">
         Serif
       </message>
-      <message name="IDS_MONOSPACE" desc="Title of the selector button that will change the typeface of distilled pages to use a Monospace font.">
-        Monospace
-      </message>
-      <message name="IDS_MONOSPACE_SHORTENED" desc="A shortened version of IDS_MONOSPACE, for use in UI buttons where space is limited. No translation needed since this is a proper noun.">
+      <message name="IDS_MONOSPACE_SHORTENED" desc="A shortened version of the word 'Monospace', for use in UI buttons where space is limited. No translation needed since this is a proper noun.">
         Mono
       </message>
       <message name="IDS_TEXT_SIZE_SIGNIFIER" desc="A typical letter of the alphabet.  This is drawn on either end of a slider bar that allows the user to change the font size.  On one end, it is drawn smaller and on the other end larger.">

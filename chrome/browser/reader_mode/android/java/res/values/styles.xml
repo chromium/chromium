@@ -7,27 +7,8 @@ found in the LICENSE file.
 
 <resources>
     <!-- Distilled Page styles -->
-    <style name="DistilledPagePrefThemeButton">
-        <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_weight">1</item>
-        <item name="android:button">@null</item>
-        <item name="android:gravity">center</item>
-        <item name="android:textAppearance">
-            ?android:attr/textAppearanceMedium
-        </item>
-        <item name="android:padding">8dp</item>
-        <item name="android:background">
-            @drawable/distilled_page_prefs_button_bg
-        </item>
-    </style>
-
     <style name="TextAppearance.DistilledPagePrefTextSizeSmall">
         <item name="android:textSize">13sp</item>
-    </style>
-
-    <style name="TextAppearance.DistilledPagePrefTextSizeMedium">
-        <item name="android:textSize">17sp</item>
     </style>
 
     <style name="TextAppearance.DistilledPagePrefTextSizeLarge">

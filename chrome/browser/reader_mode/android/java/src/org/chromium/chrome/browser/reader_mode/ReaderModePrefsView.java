@@ -47,8 +47,7 @@ import java.util.Map;
 
 /**
  * A view which displays preferences for reader mode. This allows users to change the theme, font
- * size, etc. when browsing in reader mode. This has the same functionality as
- * DistilledPagePrefsView, but created to support new UI.
+ * size, etc. when browsing in reader mode.
  */
 @NullMarked
 public class ReaderModePrefsView extends LinearLayout
