@@ -2556,6 +2556,29 @@ prefs when the profile is loaded.  -->
   <summary>Records Dice responses (signin and signout).</summary>
 </histogram>
 
+<histogram name="Signin.DiceResponseHeader.IsOutermostMainFrame{DiceAction}"
+    enum="Boolean" expires_after="2027-06-30">
+  <owner>anthie@google.com</owner>
+  <owner>droger@chromium.org</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Records whether a valid Dice {DiceAction} response header was received for
+    an outermost main frame request (including subresource requests initiated by
+    an outermost main frame). Recorded in ProcessDiceResponseHeaderIfExists()
+    for every valid Dice response header on non-incognito profiles, regardless
+    of whether subframe processing is restricted.
+  </summary>
+<!-- LINT.IfChange(DiceResponseHeaderAction) -->
+
+  <token key="DiceAction">
+    <variant name=".EnableSync" summary="ENABLE_SYNC"/>
+    <variant name=".Signin" summary="SIGNIN"/>
+    <variant name=".Signout" summary="SIGNOUT"/>
+  </token>
+<!-- LINT.ThenChange(//chrome/browser/signin/chrome_signin_helper.cc:GetDiceActionHistogramSuffix) -->
+
+</histogram>
+
 <histogram name="Signin.DiceTokenBindingOutcome" enum="DiceTokenBindingOutcome"
     expires_after="2027-05-23">
   <owner>alexilin@chromium.org</owner>

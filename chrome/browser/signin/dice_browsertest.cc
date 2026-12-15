@@ -738,7 +738,7 @@ class DiceBrowserTest : public InProcessBrowserTest,
     RunClosureIfValid(std::move(chrome_signin_embedded_quit_closure_));
   }
 
-  void OnEnableSyncRequest(base::OnceClosure unblock_response_closure) {
+  virtual void OnEnableSyncRequest(base::OnceClosure unblock_response_closure) {
     EXPECT_TRUE(IsReconcilorBlocked());
     enable_sync_requested_ = true;
     RunClosureIfValid(std::move(enable_sync_requested_quit_closure_));
@@ -939,6 +939,7 @@ class DiceBrowserTest : public InProcessBrowserTest,
 
 // Checks that signin on Gaia triggers the fetch for a refresh token.
 IN_PROC_BROWSER_TEST_F(DiceBrowserTest, Signin) {
+  base::HistogramTester histogram_tester;
   EXPECT_EQ(0, reconcilor_started_count_);
 
   // Navigate to Gaia and sign in.
@@ -949,6 +950,8 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, Signin) {
   EXPECT_TRUE(GetIdentityManager()
                   ->GetPrimaryAccountId(signin::ConsentLevel::kSignin)
                   .empty());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.DiceResponseHeader.IsOutermostMainFrame.Signin", true, 1);
 }
 
 // Checks that signin via XMLHttpRequest from a top-level Gaia page triggers
@@ -956,6 +959,7 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, Signin) {
 // Note: fetch() goes through the same path as XMLHttpRequest, covered by
 // `SignoutViaFetch` below.
 IN_PROC_BROWSER_TEST_F(DiceBrowserTest, SigninViaXHR) {
+  base::HistogramTester histogram_tester;
   EXPECT_EQ(0, reconcilor_started_count_);
 
   NavigateToBlankGaiaPage();
@@ -977,6 +981,8 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, SigninViaXHR) {
                           kSigninURL, kDiceResponseHeader)));
 
   VerifySigninWithDice(initial_reconcilor_blocked_count + 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.DiceResponseHeader.IsOutermostMainFrame.Signin", true, 1);
 }
 
 #if BUILDFLAG(ENABLE_BOUND_SESSION_CREDENTIALS)
@@ -1245,6 +1251,7 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, Reauth) {
 
 // Checks that the Dice signout flow works and deletes all tokens.
 IN_PROC_BROWSER_TEST_F(DiceBrowserTest, SignoutMainAccount) {
+  base::HistogramTester histogram_tester;
   // Start from a signed-in state.
   ASSERT_NO_FATAL_FAILURE(SetupSignedInAccounts());
 
@@ -1252,6 +1259,8 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, SignoutMainAccount) {
   SignOutWithDice(kMainAccount);
 
   VerifyMainAccountSignedOut(/*expected_reconcilor_blocked_count=*/1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.DiceResponseHeader.IsOutermostMainFrame.Signout", true, 1);
 }
 
 // Checks that signout via fetch() from a top-level Gaia page invalidates the
@@ -1259,6 +1268,7 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, SignoutMainAccount) {
 // Note: XMLHttpRequest goes through the same path as fetch(), covered by
 // `SigninViaXHR` above.
 IN_PROC_BROWSER_TEST_F(DiceBrowserTest, SignoutViaFetch) {
+  base::HistogramTester histogram_tester;
   // Start from a signed-in state.
   ASSERT_NO_FATAL_FAILURE(SetupSignedInAccounts());
 
@@ -1273,6 +1283,8 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, SignoutViaFetch) {
           base::StringPrintf("%s?%i", kSignoutURL, kMainAccount))));
 
   VerifyMainAccountSignedOut(initial_reconcilor_blocked_count + 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.DiceResponseHeader.IsOutermostMainFrame.Signout", true, 1);
 }
 
 // Checks that signing out from a secondary account does not delete the main
@@ -1365,6 +1377,22 @@ class DiceIframeBrowserTest : public DiceBrowserTest {
                                           https_server_.GetURL(path).spec())));
   }
 
+  // Flushes tasks already queued on the UI thread (including any
+  // `ProcessDiceHeader` task posted by `ProcessDiceResponseHeaderIfExists()`
+  // if a Dice response header was not ignored).
+  void FlushUIThreadTasks() {
+    base::RunLoop run_loop;
+    content::GetUIThreadTaskRunner({})->PostTask(FROM_HERE,
+                                                 run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  // Expected `IsReconcilorBlocked()` state when `OnEnableSyncRequest` fires:
+  // false for direct iframe navigations (`URLLoaderThrottle`) and true for
+  // subresource fetches initiated from a Gaia iframe
+  // (`ProxyingURLLoaderFactory`).
+  std::optional<bool> expect_reconcilor_blocked_on_enable_sync_;
+
  private:
   // In an iframe navigation, Chrome attaches the Dice request header without
   // blocking AccountReconcilor (reconcilor is only blocked on outermost main
@@ -1372,6 +1400,20 @@ class DiceIframeBrowserTest : public DiceBrowserTest {
   void OnSigninRequest(const std::string& dice_request_header) override {
     EXPECT_FALSE(IsReconcilorBlocked());
     dice_request_header_ = dice_request_header;
+  }
+
+  // Immediately unblocks the ENABLE_SYNC response (so
+  // `LoadGaiaInCrossSiteIframe` and `fetch()` complete without calling
+  // `SendEnableSyncResponse()`) and verifies the expected `AccountReconcilor`
+  // state.
+  void OnEnableSyncRequest(
+      base::OnceClosure unblock_response_closure) override {
+    ASSERT_TRUE(expect_reconcilor_blocked_on_enable_sync_.has_value());
+    EXPECT_EQ(*expect_reconcilor_blocked_on_enable_sync_,
+              IsReconcilorBlocked());
+    enable_sync_requested_ = true;
+    RunClosureIfValid(std::move(enable_sync_requested_quit_closure_));
+    std::move(unblock_response_closure).Run();
   }
 };
 
@@ -1381,11 +1423,23 @@ class DiceIframeSignoutBrowserTest : public DiceIframeBrowserTest {
  protected:
   // Verifies that FakeGaia served the sign-out response and that Chrome ignored
   // it, leaving all signed-in accounts untouched.
-  void VerifyIframeSignoutIgnored() {
+  void VerifyIframeSignoutIgnored(
+      const base::HistogramTester& histogram_tester) {
     if (!signout_requested_) {
       WaitForClosure(&signout_requested_quit_closure_);
     }
     EXPECT_TRUE(signout_requested_);
+    // Wait until `ProcessDiceResponseHeaderIfExists()` has processed the
+    // response, then flush any `ProcessDiceHeader` task it would have posted.
+    ASSERT_TRUE(base::test::RunUntil([&] {
+      return histogram_tester.GetBucketCount(
+                 "Signin.DiceResponseHeader.IsOutermostMainFrame.Signout",
+                 false) == 1;
+    }));
+    FlushUIThreadTasks();
+
+    histogram_tester.ExpectUniqueSample(
+        "Signin.DiceResponseHeader.IsOutermostMainFrame.Signout", false, 1);
     EXPECT_EQ(GetMainAccountID(), GetIdentityManager()->GetPrimaryAccountId(
                                       signin::ConsentLevel::kSignin));
     EXPECT_TRUE(
@@ -1406,17 +1460,19 @@ class DiceIframeSignoutBrowserTest : public DiceIframeBrowserTest {
 // A Dice sign-out header received on an iframe navigation has no effect on the
 // accounts. Regression test for the hardening from crbug.com/499225975.
 IN_PROC_BROWSER_TEST_F(DiceIframeSignoutBrowserTest, IframeCannotSignOut) {
+  base::HistogramTester histogram_tester;
   ASSERT_NO_FATAL_FAILURE(SetupSignedInAccounts());
 
   LoadGaiaInCrossSiteIframe(
       base::StringPrintf("%s?%i", kSignoutURL, kAllAccounts));
 
-  VerifyIframeSignoutIgnored();
+  VerifyIframeSignoutIgnored(histogram_tester);
 }
 
 // A Dice sign-out header received on a fetch() request from inside a cross-site
 // Gaia iframe (ProxyingURLLoaderFactory path) has no effect on the accounts.
 IN_PROC_BROWSER_TEST_F(DiceIframeSignoutBrowserTest, IframeFetchCannotSignOut) {
+  base::HistogramTester histogram_tester;
   ASSERT_NO_FATAL_FAILURE(SetupSignedInAccounts());
 
   LoadGaiaInCrossSiteIframe(kBlankPageURL);
@@ -1433,18 +1489,94 @@ IN_PROC_BROWSER_TEST_F(DiceIframeSignoutBrowserTest, IframeFetchCannotSignOut) {
                   "fetch($1).then(response => response.text())",
                   base::StringPrintf("%s?%i", kSignoutURL, kAllAccounts))));
 
-  VerifyIframeSignoutIgnored();
+  VerifyIframeSignoutIgnored(histogram_tester);
+}
+
+// Tests that Dice ENABLE_SYNC response headers (which normally sign a
+// web-only account into Chrome) are ignored when received from subframes.
+class DiceIframeEnableSyncBrowserTest : public DiceIframeBrowserTest {
+ protected:
+  void VerifyIframeEnableSyncIgnored(
+      const base::HistogramTester& histogram_tester) {
+    if (!enable_sync_requested_) {
+      WaitForClosure(&enable_sync_requested_quit_closure_);
+    }
+    EXPECT_TRUE(enable_sync_requested_);
+    // Wait until `ProcessDiceResponseHeaderIfExists()` has processed the
+    // response, then flush any `ProcessDiceHeader` task it would have posted.
+    ASSERT_TRUE(base::test::RunUntil([&] {
+      return histogram_tester.GetBucketCount(
+                 "Signin.DiceResponseHeader.IsOutermostMainFrame.EnableSync",
+                 false) == 1;
+    }));
+    FlushUIThreadTasks();
+
+    histogram_tester.ExpectUniqueSample(
+        "Signin.DiceResponseHeader.IsOutermostMainFrame.EnableSync", false, 1);
+    EXPECT_FALSE(
+        GetIdentityManager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
+    EXPECT_TRUE(
+        GetIdentityManager()->HasAccountWithRefreshToken(GetMainAccountID()));
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_{
+      switches::kDiceEnableSyncResponseHeaderOutermostMainFrameOnly};
+};
+
+// Direct iframe navigation.
+IN_PROC_BROWSER_TEST_F(DiceIframeEnableSyncBrowserTest,
+                       IframeCannotSignInToChrome) {
+  base::HistogramTester histogram_tester;
+  expect_reconcilor_blocked_on_enable_sync_ = false;
+  signin::MakeAccountAvailable(GetIdentityManager(), main_email_);
+  ASSERT_FALSE(
+      GetIdentityManager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
+
+  LoadGaiaInCrossSiteIframe(kEnableSyncURL);
+
+  VerifyIframeEnableSyncIgnored(histogram_tester);
+}
+
+// Subresource fetch() from a cross-site Gaia iframe.
+IN_PROC_BROWSER_TEST_F(DiceIframeEnableSyncBrowserTest,
+                       IframeFetchCannotSignInToChrome) {
+  base::HistogramTester histogram_tester;
+  expect_reconcilor_blocked_on_enable_sync_ = true;
+  signin::MakeAccountAvailable(GetIdentityManager(), main_email_);
+  ASSERT_FALSE(
+      GetIdentityManager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
+
+  LoadGaiaInCrossSiteIframe(kBlankPageURL);
+  content::RenderFrameHost* iframe =
+      content::ChildFrameAt(browser()
+                                ->tab_strip_model()
+                                ->GetActiveWebContents()
+                                ->GetPrimaryMainFrame(),
+                            0);
+  ASSERT_TRUE(iframe);
+
+  EXPECT_EQ(true,
+            content::EvalJs(iframe, content::JsReplace(
+                                        "fetch($1).then(response => "
+                                        "response.headers.get($2) === null)",
+                                        kEnableSyncURL, kDiceResponseHeader)));
+
+  VerifyIframeEnableSyncIgnored(histogram_tester);
 }
 
 // A Dice SIGNIN header received on an iframe navigation is still processed
 // (e.g. for Ambient Passkeys use case).
 IN_PROC_BROWSER_TEST_F(DiceIframeBrowserTest, IframeCanSignIn) {
+  base::HistogramTester histogram_tester;
   LoadGaiaInCrossSiteIframe(kSigninURL);
 
   ExpectDiceRequestHeader(GaiaId());
   SendRefreshTokenResponse();
   EXPECT_TRUE(
       GetIdentityManager()->HasAccountWithRefreshToken(GetMainAccountID()));
+  histogram_tester.ExpectUniqueSample(
+      "Signin.DiceResponseHeader.IsOutermostMainFrame.Signin", false, 1);
 }
 
 // Checks that Dice request header is not set from request from WebUI.
@@ -1626,6 +1758,10 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, SignInAfterToken) {
   // recorded.
   histogram_tester.ExpectTotalCount(
       "Signin.SigninManager.SyncHeaderArrivalTimeWindowAfterLst", 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.DiceResponseHeader.IsOutermostMainFrame.Signin", true, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.DiceResponseHeader.IsOutermostMainFrame.EnableSync", true, 1);
 }
 
 // Tests that the account is signed in if the ENABLE_SYNC response is received
@@ -1698,6 +1834,10 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, ProfileSignInBeforeToken) {
   // recorded.
   histogram_tester.ExpectTotalCount(
       "Signin.SigninManager.SyncHeaderArrivalTimeWindowAfterLst", 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.DiceResponseHeader.IsOutermostMainFrame.Signin", true, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.DiceResponseHeader.IsOutermostMainFrame.EnableSync", true, 1);
 }
 
 class DiceBrowserSiginInInterceptionInteractiveTest

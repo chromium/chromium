@@ -247,6 +247,14 @@ BASE_DECLARE_FEATURE(kCrossDeviceSigninPromoEligibilityLogging);
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
+// Kill switch for processing Dice ENABLE_SYNC responses only for outermost
+// main frame requests (including subresource requests initiated by an
+// outermost main frame). 
+COMPONENT_EXPORT(SIGNIN_SWITCHES)
+BASE_DECLARE_FEATURE(kDiceEnableSyncResponseHeaderOutermostMainFrameOnly);
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
 // Feature flag to send `version=2` in the `X-Chrome-ID-Consistency-Request`
 // header. This signals to Gaia that Chrome supports semicolon-separated (`';'`)
 // key=value pairs in the `X-Chrome-ID-Consistency-Response` header.
