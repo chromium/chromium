@@ -120,6 +120,9 @@ class MODULES_EXPORT AIPageContentAgent final
 
       bool is_aria_disabled = false;
       bool is_aria_hidden = false;
+
+      // Offscreen-reachability state populated only in actionable mode
+      // (consumed by AddInteractionDisabledReasons()).
       bool is_in_fixed_pos_subtree = false;
       // The nearest overflow container clips descendants. It may or may not be
       // user-scrollable, because `overflow:hidden` also creates a container.
@@ -127,6 +130,7 @@ class MODULES_EXPORT AIPageContentAgent final
       // Once an overflow container cannot be reached, its descendants cannot
       // be reached through that container either.
       bool is_inside_unreachable_overflow_container = false;
+
       const ComputedStyle& document_style;
       // Visual-rect mapping flags for the current document.
       VisualRectFlags visual_rect_flags;

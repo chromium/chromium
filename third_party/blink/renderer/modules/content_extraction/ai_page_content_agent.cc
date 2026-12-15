@@ -3278,15 +3278,21 @@ bool AIPageContentAgent::ContentBuilder::WalkChildren(
                                       html_names::kAriaHiddenAttr)) {
       child_recursion_data.is_aria_hidden = true;
     }
-    const auto* child_box = DynamicTo<LayoutBox>(child);
-    const bool child_is_fixed_to_view = child_box && child_box->IsFixedToView();
-    child_recursion_data.is_in_fixed_pos_subtree =
-        recursion_data.is_in_fixed_pos_subtree || child_is_fixed_to_view;
-    if (child_is_fixed_to_view) {
-      // Viewport-fixed content escapes ancestor overflow clips and scroll
-      // offsets, so a DOM scroller ancestor should not constrain it.
-      child_recursion_data.nearest_overflow_container = nullptr;
-      child_recursion_data.is_inside_unreachable_overflow_container = false;
+    // Fixed-position tracking is only used for offscreen reachability in
+    // actionable mode.
+    const LayoutBox* child_box = nullptr;
+    if (actionable_mode()) {
+      child_box = DynamicTo<LayoutBox>(child);
+      const bool child_is_fixed_to_view =
+          child_box && child_box->IsFixedToView();
+      child_recursion_data.is_in_fixed_pos_subtree =
+          recursion_data.is_in_fixed_pos_subtree || child_is_fixed_to_view;
+      if (child_is_fixed_to_view) {
+        // Viewport-fixed content escapes ancestor overflow clips and scroll
+        // offsets, so a DOM scroller ancestor should not constrain it.
+        child_recursion_data.nearest_overflow_container = nullptr;
+        child_recursion_data.is_inside_unreachable_overflow_container = false;
+      }
     }
 
     has_visible_content |= IsVisible(*child);
@@ -3295,7 +3301,11 @@ bool AIPageContentAgent::ContentBuilder::WalkChildren(
     auto child_content_node =
         MaybeGenerateContentNode(*child, child_recursion_data);
 
-    if (child_box && child_box->IsScrollContainer()) {
+    // Overflow-container reachability is only evaluated in actionable mode
+    // (matching iOS `annotated_page_content_extraction.ts`). Skip it in default
+    // mode to avoid unnecessary geometry mapping for every scroll container
+    // (including `overflow: hidden`).
+    if (actionable_mode() && child_box && child_box->IsScrollContainer()) {
       mojom::blink::AIPageContentGeometryPtr computed_child_geometry;
       const auto& child_geometry = GetOrComputeNodeGeometry(
           *child_box, child_content_node.get(),
@@ -4285,6 +4295,14 @@ void AIPageContentAgent::ContentBuilder::AddInteractionDisabledReasons(
     ax::mojom::blink::Role aria_role,
     const RecursionData& recursion_data,
     mojom::blink::AIPageContentAttributes& attributes) const {
+  // Interaction disabled reasons and offscreen reachability are only evaluated
+  // in actionable mode (matching iOS `annotated_page_content_extraction.ts` and
+  // WalkChildren(), which skips offscreen-reachability tracking in default
+  // mode).
+  if (!actionable_mode()) {
+    return;
+  }
+
   using Reason = mojom::blink::AIPageContentInteractionDisabledReason;
   Vector<Reason> reasons;
 
@@ -4292,8 +4310,7 @@ void AIPageContentAgent::ContentBuilder::AddInteractionDisabledReasons(
   // reachable by scrolling until another control opens them. Such nodes can't
   // receive input, so drop their positive interaction signals. Unlike
   // `kDisabled` and `kPointerEventsNone`, which `AddNodeInteractionInfo()`
-  // skips up front, this check needs geometry, so it runs here. It runs before
-  // the `actionable_mode()` check because both modes emit scroller info.
+  // skips up front, this check needs geometry, so it runs here.
   if (attributes.node_interaction_info && attributes.geometry &&
       IsAnchoredOffscreen(
           object, *attributes.geometry, recursion_data.is_in_fixed_pos_subtree,
@@ -4305,7 +4322,7 @@ void AIPageContentAgent::ContentBuilder::AddInteractionDisabledReasons(
   }
 
   const auto* element = DynamicTo<Element>(object.GetNode());
-  if (!actionable_mode() || !element) {
+  if (!element) {
     return;
   }
 

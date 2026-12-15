@@ -14361,5 +14361,90 @@ TEST_F(AIPageContentAgentTest,
   }
 }
 
+TEST_F(AIPageContentAgentTest,
+       DefaultModeSkipsOffscreenReachabilityForScrollers) {
+  // Install a WebAutofillClient so IsAutofillable() returns true and
+  // `include_otps_for_redaction` populates geometry on both `<textarea>`
+  // scrollers in default mode. Without geometry,
+  // AddInteractionDisabledReasons() would not reach IsAnchoredOffscreen() in
+  // default mode even without this change.
+  ScopedTestAutofillClient autofill_client(*helper_.LocalMainFrame());
+  frame_test_helpers::LoadHTMLString(
+      helper_.LocalMainFrame(),
+      "<style>html,body{margin:0}"
+      "#offscreen{position:fixed;left:-500px;top:0;width:200px;height:80px;"
+      "overflow:scroll}"
+      "#modal{position:fixed;left:0;top:0;width:300px;height:200px;"
+      "overflow:auto}#spacer{height:1200px}"
+      "#modal-notes{width:200px;height:80px;overflow:scroll}</style>"
+      "<body><form>"
+      "<textarea id='offscreen'>1\n2\n3\n4\n5\n6\n7\n8</textarea>"
+      "</form><div id='modal'><div id='spacer'></div><form>"
+      "<textarea id='modal-notes'>1\n2\n3\n4\n5\n6\n7\n8</textarea>"
+      "</form></div></body>",
+      url_test_helpers::ToKURL("http://foobar.com"));
+
+  // Search from Content()->root_node rather than FindNodeBySelector(), whose
+  // ContentRootNode() helper assumes a single child under root_node in
+  // actionable mode (violated by position: fixed siblings).
+  auto find_node =
+      [&](const char* selector) -> const mojom::blink::AIPageContentNode* {
+    const DOMNodeId id = GetDomNodeIdForSelector(selector);
+    if (id == kInvalidDOMNodeId) {
+      return nullptr;
+    }
+    return FindNodeByDomNodeId(*Content()->root_node, id);
+  };
+
+  // Default mode skips offscreen reachability, keeping scroller_info even when
+  // redaction populates geometry on offscreen textareas.
+  {
+    auto options = GetAIPageContentOptionsForTest();
+    options->include_otps_for_redaction = true;
+    GetAIPageContent(std::move(options));
+
+    for (const char* selector : {"#offscreen", "#modal-notes"}) {
+      SCOPED_TRACE(selector);
+      const auto* textarea = find_node(selector);
+      ASSERT_TRUE(textarea && textarea->content_attributes->geometry);
+      EXPECT_TRUE(textarea->content_attributes->geometry->visible_bounding_box
+                      .IsEmpty());
+      EXPECT_FALSE(
+          textarea->content_attributes->geometry->outer_bounding_box.IsEmpty());
+      EXPECT_FALSE(
+          textarea->content_attributes->geometry->outer_bounding_box.Intersects(
+              gfx::Rect(kWindowSize)));
+      ASSERT_TRUE(textarea->content_attributes->node_interaction_info);
+      EXPECT_TRUE(
+          textarea->content_attributes->node_interaction_info->scroller_info);
+    }
+  }
+
+  // Actionable mode still evaluates offscreen reachability and overflow
+  // containers: #offscreen drops scroller_info with kVisuallyUnreachable while
+  // #modal-notes remains reachable through #modal.
+  {
+    GetAIPageContentWithActionableElements();
+
+    const auto* offscreen = find_node("#offscreen");
+    ASSERT_TRUE(offscreen &&
+                offscreen->content_attributes->node_interaction_info);
+    EXPECT_FALSE(
+        offscreen->content_attributes->node_interaction_info->scroller_info);
+    EXPECT_THAT(
+        offscreen->content_attributes->node_interaction_info
+            ->interaction_disabled_reasons,
+        testing::ElementsAre(InteractionDisabledReason::kVisuallyUnreachable));
+
+    const auto* modal_notes = find_node("#modal-notes");
+    ASSERT_TRUE(modal_notes &&
+                modal_notes->content_attributes->node_interaction_info);
+    EXPECT_TRUE(
+        modal_notes->content_attributes->node_interaction_info->scroller_info);
+    EXPECT_TRUE(modal_notes->content_attributes->node_interaction_info
+                    ->interaction_disabled_reasons.empty());
+  }
+}
+
 }  // namespace
 }  // namespace blink
