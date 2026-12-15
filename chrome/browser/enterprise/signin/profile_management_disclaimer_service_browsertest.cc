@@ -4,13 +4,24 @@
 
 #include "chrome/browser/enterprise/signin/profile_management_disclaimer_service.h"
 
+#include <atomic>
+#include <memory>
+#include <string>
+
+#include "base/command_line.h"
+#include "base/functional/bind.h"
 #include "base/json/values_util.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_mock_time_message_loop_task_runner.h"
+#include "base/test/simple_test_tick_clock.h"
 #include "base/test/test_future.h"
 #include "base/test/test_mock_time_task_runner.h"
+#include "base/time/tick_clock.h"
+#include "base/time/time.h"
 #include "base/time/time_override.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_features.h"
@@ -18,10 +29,12 @@
 #include "chrome/browser/enterprise/signin/profile_management_disclaimer_service_factory.h"
 #include "chrome/browser/enterprise/signin/signals_disclaimer_metrics.h"
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
+#include "chrome/browser/policy/chrome_browser_policy_connector.h"
 #include "chrome/browser/policy/cloud/user_policy_signin_service.h"
 #include "chrome/browser/policy/cloud/user_policy_signin_service_factory.h"
 #include "chrome/browser/policy/cloud/user_policy_signin_service_test_util.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_window.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_browser_test_base.h"
@@ -34,16 +47,34 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/profile_waiter.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/keyed_service/core/keyed_service.h"
+#include "components/policy/core/browser/cloud/user_cloud_management_status_fetcher.h"
 #include "components/policy/core/browser/signin/profile_separation_policies.h"
+#include "components/policy/core/common/cloud/cloud_policy_constants.h"
+#include "components/policy/core/common/features.h"
 #include "components/policy/core/common/policy_pref_names.h"
+#include "components/policy/core/common/policy_switches.h"
+#include "components/policy/proto/device_management_backend.pb.h"
+#include "components/prefs/pref_service.h"
+#include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
+#include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_mutator.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/test/browser_test.h"
+#include "google_apis/gaia/core_account_id.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace {
 signin::IdentityManager* GetIdentityManager(Profile* profile) {
@@ -1068,7 +1099,7 @@ IN_PROC_BROWSER_TEST_F(ProfileManagementDisclaimerServiceBrowserTest,
 
   base::test::TestFuture<void> javascript_allowed_future;
   handler->SetJavaScriptAllowedCallbackForTesting(
-    javascript_allowed_future.GetCallback());
+      javascript_allowed_future.GetCallback());
   ASSERT_TRUE(javascript_allowed_future.Wait());
 
   // Remove the account while the flow is in progress.
@@ -1106,4 +1137,319 @@ IN_PROC_BROWSER_TEST_F(ProfileManagementDisclaimerServiceBrowserTest,
   EXPECT_EQ(2u, browser_collection->GetSize());
   histogram_tester.ExpectUniqueSample(
       kEnterpriseSignalsDisclaimerModalLearnMoreClicked, true, 2);
+}
+
+// Tests for the `kMigrateSecureConnectApiToDmServer` flow, where the management
+// status comes from a DM Server request instead of a policy registration.
+// `embedded_test_server()` plays the DM Server.
+//
+// Threading and synchronization: All fixture lifecycle overrides, helpers,
+// `feature_list_`, and `tick_clock_` are accessed only on the main test thread.
+// Only `HandleManagementStatusRequest()` runs on the `embedded_test_server()`
+// IO thread. Cross-thread access to `server_behavior_` and
+// `management_status_request_count_` is synchronized via `std::atomic`, and
+// `BrowserTestBase` shuts down `embedded_test_server()` and browser contexts
+// (including keyed services) before fixture destruction.
+class ProfileManagementDisclaimerServiceDmServerBrowserTest
+    : public ProfileManagementDisclaimerServiceBrowserTest {
+ public:
+  static constexpr char kFetchResultHistogram[] =
+      "Enterprise.UserCloudManagementStatusFetcher."
+      "ProfileManagementDisclaimer.Result";
+
+  ProfileManagementDisclaimerServiceDmServerBrowserTest()
+      : ProfileManagementDisclaimerServiceDmServerBrowserTest(
+            base::FieldTrialParams()) {}
+
+  void SetUp() override {
+    embedded_test_server()->RegisterRequestHandler(base::BindRepeating(
+        &ProfileManagementDisclaimerServiceDmServerBrowserTest::
+            HandleManagementStatusRequest,
+        base::Unretained(this)));
+    ASSERT_TRUE(embedded_test_server()->InitializeAndListen());
+    ProfileManagementDisclaimerServiceBrowserTest::SetUp();
+  }
+
+  void OnWillCreateBrowserContextServices(
+      content::BrowserContext* context) override {
+    ProfileManagementDisclaimerServiceBrowserTest::
+        OnWillCreateBrowserContextServices(context);
+    ProfileManagementDisclaimerServiceFactory::GetInstance()->SetTestingFactory(
+        context,
+        base::BindRepeating(
+            [](const base::TickClock* tick_clock,
+               content::BrowserContext* context)
+                -> std::unique_ptr<KeyedService> {
+              return std::make_unique<ProfileManagementDisclaimerService>(
+                  Profile::FromBrowserContext(context), tick_clock);
+            },
+            &tick_clock_));
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    ProfileManagementDisclaimerServiceBrowserTest::SetUpCommandLine(
+        command_line);
+    command_line->AppendSwitchASCII(
+        policy::switches::kDeviceManagementUrl,
+        embedded_test_server()->GetURL("/devicemanagement").spec());
+    policy::ChromeBrowserPolicyConnector::EnableCommandLineSupportForTesting();
+  }
+
+  void SetUpOnMainThread() override {
+    ProfileManagementDisclaimerServiceBrowserTest::SetUpOnMainThread();
+    embedded_test_server()->StartAcceptingConnections();
+    identity_test_env()->SetAutomaticIssueOfAccessTokens(true);
+  }
+
+ protected:
+  // How the fake DM Server answers management status requests.
+  enum class ServerBehavior {
+    // The account belongs to a managed domain where Chrome profile management
+    // is disabled, so it cannot be subjected to enterprise policies.
+    kAnswerUnmanaged,
+    // The request fails with an HTTP error.
+    kFail,
+    // The request never gets an answer.
+    kHang,
+  };
+
+  // `feature_params` are the parameters of
+  // `kMigrateSecureConnectApiToDmServer`.
+  explicit ProfileManagementDisclaimerServiceDmServerBrowserTest(
+      const base::FieldTrialParams& feature_params) {
+    tick_clock_.SetNowTicks(base::TimeTicks::Now());
+    feature_list_.InitAndEnableFeatureWithParameters(
+        policy::features::kMigrateSecureConnectApiToDmServer, feature_params);
+  }
+
+  void set_server_behavior(ServerBehavior behavior) {
+    server_behavior_ = behavior;
+  }
+
+  void AdvanceTickClock(base::TimeDelta delta) { tick_clock_.Advance(delta); }
+
+  // Number of management status requests that reached the fake DM Server.
+  int management_status_request_count() const {
+    return management_status_request_count_;
+  }
+
+  // Number of management status fetches that ended with `result`.
+  static int FetchResultCount(
+      const base::HistogramTester& histogram_tester,
+      policy::UserCloudManagementStatusFetchResult result) {
+    return histogram_tester.GetBucketCount(kFetchResultHistogram,
+                                           static_cast<int>(result));
+  }
+
+  // Waits until `count` management status fetches have ended with `result`.
+  [[nodiscard]] static bool WaitForFetchResults(
+      const base::HistogramTester& histogram_tester,
+      policy::UserCloudManagementStatusFetchResult result,
+      int count) {
+    return base::test::RunUntil([&histogram_tester, result, count]() {
+      return FetchResultCount(histogram_tester, result) >= count;
+    });
+  }
+
+ private:
+  // Runs on the `embedded_test_server()` IO thread.
+  std::unique_ptr<net::test_server::HttpResponse> HandleManagementStatusRequest(
+      const net::test_server::HttpRequest& request) {
+    if (request.relative_url.find(
+            policy::dm_protocol::
+                kValueRequestUserManagementStatusAndPolicies) ==
+        std::string::npos) {
+      return nullptr;
+    }
+    ++management_status_request_count_;
+
+    switch (server_behavior_.load()) {
+      case ServerBehavior::kHang:
+        return std::make_unique<net::test_server::HungResponse>();
+      case ServerBehavior::kFail: {
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_code(net::HTTP_INTERNAL_SERVER_ERROR);
+        return response;
+      }
+      case ServerBehavior::kAnswerUnmanaged: {
+        enterprise_management::DeviceManagementResponse dm_response;
+        auto* status =
+            dm_response.mutable_user_management_status_and_policies_response();
+        status->set_is_account_managed(true);
+        status->set_is_chrome_profile_management_enabled(false);
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_code(net::HTTP_OK);
+        response->set_content_type("application/x-protobuffer");
+        response->set_content(dm_response.SerializeAsString());
+        return response;
+      }
+    }
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  base::SimpleTestTickClock tick_clock_;
+  std::atomic<ServerBehavior> server_behavior_ =
+      ServerBehavior::kAnswerUnmanaged;
+  std::atomic<int> management_status_request_count_ = 0;
+};
+
+// Same as `ProfileManagementDisclaimerServiceDmServerBrowserTest`, with a fetch
+// timeout short enough for a test to wait for it.
+class ProfileManagementDisclaimerServiceDmServerTimeoutBrowserTest
+    : public ProfileManagementDisclaimerServiceDmServerBrowserTest {
+ public:
+  ProfileManagementDisclaimerServiceDmServerTimeoutBrowserTest()
+      : ProfileManagementDisclaimerServiceDmServerBrowserTest(
+            {{"fetch_timeout", "100ms"}}) {}
+};
+
+// A management status fetch that fails is not an answer from the server. It
+// must not start the retry delay: the next explicit request asks the server
+// again.
+IN_PROC_BROWSER_TEST_F(ProfileManagementDisclaimerServiceDmServerBrowserTest,
+                       FailedFetchDoesNotDelayNextAttempt) {
+  base::HistogramTester histogram_tester;
+  set_server_behavior(ServerBehavior::kFail);
+
+  AccountInfo primary_account_info =
+      MakeValidPrimaryAccountInfoAvailableAndUpdate("bob@example.com",
+                                                    "example.com");
+  ASSERT_TRUE(WaitForFetchResults(
+      histogram_tester,
+      policy::UserCloudManagementStatusFetchResult::kDmServerError, 1));
+
+  EXPECT_FALSE(enterprise_util::UserAcceptedAccountManagement(GetProfile()));
+  SigninPrefs signin_prefs(*GetProfile()->GetPrefs());
+  EXPECT_FALSE(signin_prefs
+                   .GetPolicyDisclaimerLastRegistrationFailureTime(
+                       primary_account_info.GetGaiaId())
+                   .has_value());
+
+  base::test::TestFuture<Profile*, bool> future;
+  GetDisclaimerService()->EnsureManagedProfileForAccount(
+      primary_account_info.GetAccountId(),
+      signin_metrics::AccessPoint::kEnterpriseManagementDisclaimerAtStartup,
+      future.GetCallback());
+  ASSERT_TRUE(future.Wait());
+
+  // Every attempt reached the server, and none of them got an answer.
+  EXPECT_GE(management_status_request_count(), 2);
+  EXPECT_EQ(
+      FetchResultCount(histogram_tester,
+                       policy::UserCloudManagementStatusFetchResult::kSuccess),
+      0);
+  EXPECT_FALSE(signin_prefs
+                   .GetPolicyDisclaimerLastRegistrationFailureTime(
+                       primary_account_info.GetGaiaId())
+                   .has_value());
+}
+
+// A management status fetch that times out does not start the retry delay
+// either.
+IN_PROC_BROWSER_TEST_F(
+    ProfileManagementDisclaimerServiceDmServerTimeoutBrowserTest,
+    FetchTimeoutDoesNotDelayNextAttempt) {
+  base::HistogramTester histogram_tester;
+  set_server_behavior(ServerBehavior::kHang);
+
+  AccountInfo primary_account_info =
+      MakeValidPrimaryAccountInfoAvailableAndUpdate("bob@example.com",
+                                                    "example.com");
+  ASSERT_TRUE(WaitForFetchResults(
+      histogram_tester, policy::UserCloudManagementStatusFetchResult::kTimeout,
+      1));
+
+  EXPECT_FALSE(enterprise_util::UserAcceptedAccountManagement(GetProfile()));
+  SigninPrefs signin_prefs(*GetProfile()->GetPrefs());
+  EXPECT_FALSE(signin_prefs
+                   .GetPolicyDisclaimerLastRegistrationFailureTime(
+                       primary_account_info.GetGaiaId())
+                   .has_value());
+
+  base::test::TestFuture<Profile*, bool> future;
+  GetDisclaimerService()->EnsureManagedProfileForAccount(
+      primary_account_info.GetAccountId(),
+      signin_metrics::AccessPoint::kEnterpriseManagementDisclaimerAtStartup,
+      future.GetCallback());
+  ASSERT_TRUE(future.Wait());
+
+  // The explicit request started a second fetch, which timed out as well.
+  EXPECT_GE(
+      FetchResultCount(histogram_tester,
+                       policy::UserCloudManagementStatusFetchResult::kTimeout),
+      2);
+  EXPECT_FALSE(signin_prefs
+                   .GetPolicyDisclaimerLastRegistrationFailureTime(
+                       primary_account_info.GetGaiaId())
+                   .has_value());
+}
+
+// After a failed fetch, automatic attempts for the account wait for
+// `kManagementStatusFetchRetryDelay` before asking the server again, so that a
+// server outage is not retried on every trigger.
+IN_PROC_BROWSER_TEST_F(ProfileManagementDisclaimerServiceDmServerBrowserTest,
+                       FailedFetchDelaysAutomaticAttempts) {
+  base::HistogramTester histogram_tester;
+  set_server_behavior(ServerBehavior::kFail);
+  auto* disclaimer_service = GetDisclaimerService();
+
+  AccountInfo primary_account_info =
+      MakeValidPrimaryAccountInfoAvailableAndUpdate("bob@example.com",
+                                                    "example.com");
+  ASSERT_TRUE(WaitForFetchResults(
+      histogram_tester,
+      policy::UserCloudManagementStatusFetchResult::kDmServerError, 1));
+  EXPECT_EQ(management_status_request_count(), 1);
+
+  // A refresh token update is an automatic attempt. It is too early to ask the
+  // server again, so the account is not considered for management.
+  identity_test_env()->SetRefreshTokenForPrimaryAccount();
+  EXPECT_TRUE(disclaimer_service->GetAccountBeingConsideredForManagementIfAny()
+                  .empty());
+  EXPECT_EQ(management_status_request_count(), 1);
+
+  // Once the delay has passed, an automatic attempt asks the server again.
+  AdvanceTickClock(
+      ProfileManagementDisclaimerService::kManagementStatusFetchRetryDelay +
+      base::Seconds(1));
+  identity_test_env()->SetRefreshTokenForPrimaryAccount();
+  ASSERT_TRUE(WaitForFetchResults(
+      histogram_tester,
+      policy::UserCloudManagementStatusFetchResult::kDmServerError, 2));
+  EXPECT_EQ(management_status_request_count(), 2);
+}
+
+// When the server answers that the account cannot be managed, the account is
+// not checked again until the retry delay has passed.
+IN_PROC_BROWSER_TEST_F(ProfileManagementDisclaimerServiceDmServerBrowserTest,
+                       UnmanagedAnswerDelaysNextAttempt) {
+  base::HistogramTester histogram_tester;
+
+  AccountInfo primary_account_info =
+      MakeValidPrimaryAccountInfoAvailableAndUpdate("bob@example.com",
+                                                    "example.com");
+  ASSERT_TRUE(WaitForFetchResults(
+      histogram_tester, policy::UserCloudManagementStatusFetchResult::kSuccess,
+      1));
+
+  EXPECT_FALSE(enterprise_util::UserAcceptedAccountManagement(GetProfile()));
+  SigninPrefs signin_prefs(*GetProfile()->GetPrefs());
+  EXPECT_TRUE(signin_prefs
+                  .GetPolicyDisclaimerLastRegistrationFailureTime(
+                      primary_account_info.GetGaiaId())
+                  .has_value());
+
+  base::test::TestFuture<Profile*, bool> future;
+  GetDisclaimerService()->EnsureManagedProfileForAccount(
+      primary_account_info.GetAccountId(),
+      signin_metrics::AccessPoint::kEnterpriseManagementDisclaimerAtStartup,
+      future.GetCallback());
+  ASSERT_TRUE(future.Wait());
+
+  // The second attempt was answered from the stored result.
+  EXPECT_EQ(management_status_request_count(), 1);
+  histogram_tester.ExpectUniqueSample(
+      kFetchResultHistogram,
+      policy::UserCloudManagementStatusFetchResult::kSuccess, 1);
+  EXPECT_FALSE(enterprise_util::UserAcceptedAccountManagement(GetProfile()));
 }
