@@ -116,7 +116,7 @@ TEST_P(ArcCurvePathUtilPixelTest, basic) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "arc_curve_corner",
-      /*revision_number=*/0, widget.get()));
+      /*revision_number=*/1, widget.get()));
 }
 
 }  // namespace ash::util

@@ -52,7 +52,7 @@ TEST_P(DateTrayPixelTest, InactiveDateTrayInBottomAndSideShelfPositions) {
   ASSERT_FALSE(bottom_date_tray->is_active());
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("bottom_shelf_inactive_date_tray"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 1 : 0,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 2 : 1,
       bottom_date_tray));
 
   // Tests the side shelf.
@@ -81,7 +81,7 @@ TEST_P(DateTrayPixelTest, ActiveDateTrayInBottomAndSideShelfPositions) {
   ASSERT_TRUE(bottom_date_tray->is_active());
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("bottom_shelf_active_date_tray"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 1 : 0,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 2 : 1,
       bottom_date_tray));
 
   // Tests the side shelf.

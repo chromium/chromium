@@ -11,7 +11,7 @@ Tests that screenshot works with clip
 {
     id : <number>
     result : {
-        data : iVBORw0KGgoAAAANSUhEUgAAACkAAAApCAIAAAAnApehAAAAW0lEQVR4nOzY0Q2AMAhF0afpXmUTR7Fu1lHcBEV3gKS5NyR8nvBLk1wV9WO22HbJhjIbcfCuurCxsbGxsbGxsbGxsbGxsbFXtL9fz901T6X32xaT3uZe8197ewAAAP//+XWrBAAAAAZJREFUAwBCAw1StfILFAAAAABJRU5ErkJggg==
+        data : iVBORw0KGgoAAAANSUhEUgAAACkAAAApCAIAAAAnApehAAAAW0lEQVR4nOzYwQ2AMAwEwQOlr7gTSiF0llLoxGDowZai3Y+fI3+vSa6K+jFbXLtkQ5mNeHhXXdjY2NjY2NjY2NjY2NjY2Ngr2t/Wc3fNU+n9tgWf3uZes6+9PQAAAP//X+0/iQAAAAZJREFUAwBBFA1RJydAtQAAAABJRU5ErkJggg==
     }
     sessionId : <string>
 }

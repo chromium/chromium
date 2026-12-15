@@ -120,19 +120,19 @@ TEST_F(FeatureTilePixelTest, PrimaryTile) {
   widget_->GetFocusManager()->SetFocusedView(tile);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "focused",
-      /*revision_number=*/2, widget_.get()));
+      /*revision_number=*/3, widget_.get()));
 
   tile->SetToggled(true);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "toggled",
-      /*revision_number=*/2, widget_.get()));
+      /*revision_number=*/3, widget_.get()));
 
   // Test eliding.
   tile->SetLabel(u"A very very long label");
   tile->SetSubLabel(u"A very very long label");
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "elided",
-      /*revision_number=*/2, widget_.get()));
+      /*revision_number=*/3, widget_.get()));
 }
 
 TEST_F(FeatureTilePixelTest, PrimaryTileWithoutDiveInButton) {
@@ -152,19 +152,19 @@ TEST_F(FeatureTilePixelTest, PrimaryTileWithoutDiveInButton) {
   widget_->GetFocusManager()->SetFocusedView(tile);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "focused",
-      /*revision_number=*/2, widget_.get()));
+      /*revision_number=*/3, widget_.get()));
 
   tile->SetToggled(true);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "toggled",
-      /*revision_number=*/2, widget_.get()));
+      /*revision_number=*/3, widget_.get()));
 
   // Test eliding.
   tile->SetLabel(u"A very very long label");
   tile->SetSubLabel(u"A very very long label");
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "elided",
-      /*revision_number=*/2, widget_.get()));
+      /*revision_number=*/3, widget_.get()));
 }
 
 TEST_F(FeatureTilePixelTest, PrimaryTile_RTL) {
@@ -204,30 +204,30 @@ TEST_F(FeatureTilePixelTest, CompactTile) {
   widget_->GetFocusManager()->SetFocusedView(tile);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "focused",
-      /*revision_number=*/3, widget_.get()));
+      /*revision_number=*/4, widget_.get()));
 
   tile->SetToggled(true);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "toggled",
-      /*revision_number=*/3, widget_.get()));
+      /*revision_number=*/4, widget_.get()));
 
   // Test eliding.
   tile->SetLabel(u"A very very long label");
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "elided",
-      /*revision_number=*/4, widget_.get()));
+      /*revision_number=*/5, widget_.get()));
 
   // Test font descenders ("g").
   tile->SetLabel(u"Multi-line ggggg");
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "descenders",
-      /*revision_number=*/2, widget_.get()));
+      /*revision_number=*/3, widget_.get()));
 
   // Test one-line labels.
   tile->SetLabel(u"One line");
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "one_line",
-      /*revision_number=*/2, widget_.get()));
+      /*revision_number=*/3, widget_.get()));
 
   // Test one-line labels with one-line sub-labels.
   tile->SetLabel(u"One line");
@@ -235,7 +235,7 @@ TEST_F(FeatureTilePixelTest, CompactTile) {
   tile->SetSubLabelVisibility(true);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "one_line_with_sub_label",
-      /*revision_number=*/2, widget_.get()));
+      /*revision_number=*/3, widget_.get()));
 
   // Test eliding with sub-labels.
   tile->SetLabel(u"A very very long label");
@@ -243,7 +243,7 @@ TEST_F(FeatureTilePixelTest, CompactTile) {
   tile->SetSubLabelVisibility(true);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "elided_with_sub_label",
-      /*revision_number=*/2, widget_.get()));
+      /*revision_number=*/3, widget_.get()));
 }
 
 class FeatureTileVcDlcUiEnabledPixelTest : public FeatureTilePixelTest {
@@ -308,7 +308,7 @@ TEST_F(FeatureTileVcDlcUiEnabledPixelTest, CompactTileCanFillContainer) {
   widget_->GetFocusManager()->SetFocusedView(tile());
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "focused",
-      /*revision_number=*/3, widget_.get()));
+      /*revision_number=*/4, widget_.get()));
   widget_->GetFocusManager()->SetFocusedView(previous_focused_view);
 
   // Toggle the tile (and reset the toggle state after the screenshot is taken).

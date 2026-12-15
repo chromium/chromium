@@ -230,7 +230,7 @@ TEST_P(AppListItemViewPixelTest, AppListFolderItemsLayoutInIcon) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("app_list_item_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 10 : 0,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 11 : 1,
       GetItemViewAt(0), GetItemViewAt(1), GetItemViewAt(2), GetItemViewAt(3),
       GetItemViewAt(4)));
 }
@@ -269,7 +269,7 @@ TEST_P(AppListItemViewPixelTest, AppListFolderIconExtendedState) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("app_list_item_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 12 : 0,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 13 : 1,
       GetItemViewAt(0), GetItemViewAt(1), GetItemViewAt(2), GetItemViewAt(3),
       GetItemViewAt(4)));
 
@@ -415,7 +415,7 @@ TEST_P(AppListViewPromiseAppPixelTest, PromiseAppWaiting) {
       base::JoinString(
           {"promise_app_waiting", GenerateScreenshotName("app_list_item_view")},
           "."),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 4 : 0,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 1,
       GetItemViewAt(0), GetItemViewAt(1)));
 }
 
@@ -445,7 +445,7 @@ TEST_P(AppListViewPromiseAppPixelTest, PromiseAppInstalling) {
       base::JoinString({"promise_app_installing",
                         GenerateScreenshotName("app_list_item_view")},
                        "."),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 4 : 0,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 1,
       GetItemViewAt(0), GetItemViewAt(1)));
 }
 

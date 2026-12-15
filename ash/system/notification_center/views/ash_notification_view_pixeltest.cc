@@ -189,7 +189,7 @@ TEST_P(AshNotificationViewPixelTest, ProgressCollapsed) {
   // centered.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("progress_collapsed"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 8 : 3,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 9 : 4,
       notification_view));
 }
 
@@ -294,7 +294,7 @@ TEST_P(AshNotificationViewPixelTest, NotificationViewFocusRing) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("notification_view_focus_ring"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 9 : 4,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 9 : 5,
       notification_view));
 }
 
@@ -312,7 +312,7 @@ TEST_P(AshNotificationViewPixelTest, NotificationPopupFocusRing) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("notification_popup_focus_ring"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 9 : 4,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 10 : 5,
       notification_view));
 }
 

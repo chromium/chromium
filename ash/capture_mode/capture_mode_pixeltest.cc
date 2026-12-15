@@ -175,7 +175,7 @@ TEST_P(DisplayParameterizedCaptureModePixelTest,
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       base::StrCat({"screen_capture_popup_notification_",
                     GetDisplayTypeName(GetDisplayType())}),
-      /*revision_number=*/9,
+      /*revision_number=*/10,
       test_api()->GetPopupViewForId(kScreenCaptureNotificationId)));
 }
 
@@ -329,7 +329,7 @@ TEST_P(CaptureModeUiPixelTest, RegionCaptureImage) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("capture_mode_region_image"),
-      /*revision_number=*/0, Shell::GetPrimaryRootWindow()));
+      /*revision_number=*/1, Shell::GetPrimaryRootWindow()));
 
   controller->Stop();
 }
@@ -357,7 +357,7 @@ TEST_P(CaptureModeUiPixelTest, RecordingTypeMenu) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("capture_mode_recording_type_menu"),
-      /*revision_number=*/1, recording_type_menu_widget,
+      /*revision_number=*/2, recording_type_menu_widget,
       test_api.GetCaptureLabelWidget(), test_api.GetCaptureModeBarWidget()));
 
   controller->Stop();
@@ -379,7 +379,7 @@ TEST_P(CaptureModeUiPixelTest, WindowCapture) {
   ASSERT_TRUE(test_api.GetCaptureModeBarWidget());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("capture_mode_window"), /*revision_number=*/0,
+      GenerateScreenshotName("capture_mode_window"), /*revision_number=*/1,
       window1.get(), window2.get(), test_api.GetCaptureModeBarWidget()));
 
   controller->Stop();
@@ -412,7 +412,7 @@ TEST_P(CaptureModeUiPixelTest, ActionContainerError) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("capture_mode_action_container_error"),
-      /*revision_number=*/0, action_container_widget,
+      /*revision_number=*/1, action_container_widget,
       test_api.GetCaptureLabelWidget(), test_api.GetCaptureModeBarWidget()));
 
   controller->Stop();
@@ -437,7 +437,7 @@ TEST_P(CaptureModeUiPixelTest, GameCaptureBar) {
   ASSERT_TRUE(test_api.GetCaptureModeBarWidget());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("capture_mode_game_bar"), /*revision_number=*/0,
+      GenerateScreenshotName("capture_mode_game_bar"), /*revision_number=*/1,
       game_window.get()));
 
   controller->Stop();
@@ -466,7 +466,7 @@ TEST_P(CaptureModeUiPixelTest, SunfishCaptureBar) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("capture_mode_sunfish_bar"),
-      /*revision_number=*/0, test_api.GetCaptureModeBarWidget(),
+      /*revision_number=*/1, test_api.GetCaptureModeBarWidget(),
       test_api.GetCaptureLabelWidget()));
 
   controller->Stop();
@@ -492,7 +492,7 @@ TEST_P(CaptureModeUiPixelTest, SearchResultsPanel) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("capture_mode_search_results_panel"),
-      /*revision_number=*/0, background_window.get(), panel_widget.get()));
+      /*revision_number=*/1, background_window.get(), panel_widget.get()));
 }
 
 // Verifies demo tools KeyComboView and KeyItemView rendering for modifier text
@@ -523,7 +523,7 @@ TEST_P(CaptureModeUiPixelTest, KeyComboView) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("capture_mode_key_combo_view"),
-      /*revision_number=*/0, key_combo_widget.get()));
+      /*revision_number=*/1, key_combo_widget.get()));
 }
 
 }  // namespace

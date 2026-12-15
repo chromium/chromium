@@ -138,7 +138,7 @@ TEST_P(BluetoothDetailedViewImplPixelTest, Basics) {
   // Compare pixels.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("check_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 13 : 2,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 13 : 3,
       detailed_view));
 }
 

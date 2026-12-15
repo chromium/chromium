@@ -62,7 +62,7 @@ TEST_P(LocaleDetailedViewPixelTest, Basics) {
   ASSERT_TRUE(detailed_view);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("check_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 13 : 1,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 13 : 2,
       detailed_view));
 }
 

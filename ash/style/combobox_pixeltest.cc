@@ -105,7 +105,7 @@ TEST_P(ComboboxPixelTest, DropDownMenu) {
   ASSERT_TRUE(menu_widget);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("combobox_dropdown_menu"), /*revision_number=*/0,
+      GenerateScreenshotName("combobox_dropdown_menu"), /*revision_number=*/1,
       background_window.get(), widget.get(), menu_widget));
 }
 

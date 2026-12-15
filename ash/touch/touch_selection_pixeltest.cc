@@ -81,7 +81,7 @@ TEST_F(TouchSelectionPixelTest, MagnifierOnTextfield) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "touch_selection",
-      /*revision_number=*/4, widget.get()));
+      /*revision_number=*/5, widget.get()));
 }
 
 }  // namespace

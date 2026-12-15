@@ -170,7 +170,7 @@ TEST_F(CalendarViewPixelTest, EventList) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "event_list_view",
-      /*revision_number=*/15, GetEventListView()));
+      /*revision_number=*/16, GetEventListView()));
 }
 
 }  // namespace ash

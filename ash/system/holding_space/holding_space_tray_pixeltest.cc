@@ -154,7 +154,7 @@ TEST_P(HoldingSpaceTrayPixelTest, PopulatedBubble) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("holding_space_populated_bubble"),
-      /*revision_number=*/0, tray, tray->GetBubbleView()));
+      /*revision_number=*/1, tray, tray->GetBubbleView()));
 }
 
 // Verifies the holding space tray when only the pinned files child bubble is
@@ -174,7 +174,7 @@ TEST_P(HoldingSpaceTrayPixelTest, PinnedFilesOnly) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("holding_space_pinned_files_only"),
-      /*revision_number=*/0, tray, tray->GetBubbleView()));
+      /*revision_number=*/1, tray, tray->GetBubbleView()));
 }
 
 }  // namespace

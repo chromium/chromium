@@ -219,7 +219,7 @@ TEST_P(BubbleViewPixelTest, Basic) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("video_conference_bubble_view_basic"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 18 : 1,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 19 : 2,
       bubble_view()));
 }
 
@@ -273,7 +273,7 @@ TEST_P(BubbleViewPixelTest, ToggleButton) {
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName(
           "video_conference_bubble_view_with_focus_not_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 15 : 1,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 15 : 2,
       toggle_effect_button_container));
 
   // Re-toggle the button.
@@ -283,7 +283,7 @@ TEST_P(BubbleViewPixelTest, ToggleButton) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("video_conference_bubble_view_with_focus_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 14 : 1,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 14 : 2,
       toggle_effect_button_container));
 }
 

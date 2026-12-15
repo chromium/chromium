@@ -104,7 +104,7 @@ TEST_P(CaptureModeSettingsViewPixelTest, FullHeight) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("capture_mode_settings_full_height"),
-      /*revision_number=*/0, settings_widget,
+      /*revision_number=*/1, settings_widget,
       test_api.GetCaptureModeBarWidget()));
 
   controller->Stop();
@@ -133,7 +133,7 @@ TEST_P(CaptureModeSettingsViewPixelTest, ConstrainedHeight) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("capture_mode_settings_constrained_height"),
-      /*revision_number=*/0, settings_widget,
+      /*revision_number=*/1, settings_widget,
       test_api.GetCaptureModeBarWidget()));
 
   controller->Stop();

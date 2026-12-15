@@ -1,0 +1,4 @@
+This is a testharness.js-based test.
+Harness Error. harness_status.status = 1 , harness_status.message = target frame detached\nwebdriver.error.WebDriverException: target frame detached (404): target frame detached
+Harness: the test ran to completion.
+

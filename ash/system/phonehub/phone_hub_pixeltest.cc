@@ -152,7 +152,7 @@ TEST_P(PhoneHubParameterizedPixelTest, PhoneHubTrayOnShelf) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("phone_hub_tray"),
-      /* revision_number= */ pixel_test_helper()->IsSystemBlurEnabled() ? 0 : 0,
+      /* revision_number= */ pixel_test_helper()->IsSystemBlurEnabled() ? 1 : 0,
       GetPhoneHubTray()));
 }
 

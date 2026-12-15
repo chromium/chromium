@@ -101,7 +101,7 @@ TEST_P(WmPixelDiffTest, OverviewAndDesksBarBasic) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("overview_and_desks_bar_basic"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 23 : 3,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 24 : 4,
       desk_widget, overview_widget1, overview_widget2, overview_widget3));
 }
 
@@ -180,7 +180,7 @@ TEST_P(WmPixelDiffTest, WindowCycleBasic) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("window_cycle_basic"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 31 : 4,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 32 : 5,
       widget));
 }
 

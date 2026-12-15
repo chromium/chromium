@@ -224,7 +224,7 @@ TEST_P(LoginAuthUserViewPixelTest,
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("PasswordWithToggle"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 2 : 1,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 3 : 2,
       view_));
 }
 
@@ -339,7 +339,7 @@ TEST_P(LoginAuthUserViewPixelTest, ChallengeResponse) {
   views::test::RunScheduledLayout(container_);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("ChallengeResponseInitial"),
-      /*revision_number=*/0, view_));
+      /*revision_number=*/1, view_));
 
   EXPECT_CALL(*client, AuthenticateUserWithChallengeResponse_(_, _))
       .WillOnce([](const AccountId& /*account_id*/,
@@ -354,7 +354,7 @@ TEST_P(LoginAuthUserViewPixelTest, ChallengeResponse) {
   views::test::RunScheduledLayout(container_);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("ChallengeResponseFailure"),
-      /*revision_number=*/0, view_));
+      /*revision_number=*/1, view_));
 }
 
 }  // namespace ash

@@ -145,7 +145,7 @@ TEST_P(QuickInsertPixelTest, FocusedModeNoSelection) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "quick_insert_focused_no_selection",
-      /*revision_number=*/4, controller().widget_for_testing()));
+      /*revision_number=*/5, controller().widget_for_testing()));
 }
 
 TEST_P(QuickInsertPixelTest, FocusedModeHasSelection) {

@@ -100,7 +100,7 @@ TEST_P(VideoConferenceTrayPixelTest, BasicPixelTest) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("video_conference_tray_no_focus_not_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 1,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 6 : 1,
       video_conference_tray()));
 
   Shell::Get()->focus_cycler()->FocusWidget(
@@ -114,14 +114,14 @@ TEST_P(VideoConferenceTrayPixelTest, BasicPixelTest) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("video_conference_tray_audio_focused_not_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 1,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 6 : 2,
       video_conference_tray()));
 
   PressAndReleaseKey(ui::VKEY_RETURN);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("video_conference_tray_audio_focused_and_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 7 : 1,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 8 : 2,
       video_conference_tray()));
 
   // Un-toggle the audio icon, then focus the video icon.
@@ -130,14 +130,14 @@ TEST_P(VideoConferenceTrayPixelTest, BasicPixelTest) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("video_conference_tray_video_focused_not_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 4 : 1,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 2,
       video_conference_tray()));
 
   PressAndReleaseKey(ui::VKEY_RETURN);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("video_conference_tray_video_focused_and_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 4 : 1,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 2,
       video_conference_tray()));
 
   // Un-toggle the video icon, then focus the screen capture icon.
@@ -150,14 +150,14 @@ TEST_P(VideoConferenceTrayPixelTest, BasicPixelTest) {
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName(
           "video_conference_tray_toggle_bubble_focused_not_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 4 : 1,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 1,
       video_conference_tray()));
 
   PressAndReleaseKey(ui::VKEY_RETURN);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName(
           "video_conference_tray_toggle_bubble_focused_and_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 4 : 1,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 1,
       video_conference_tray()));
 }
 
@@ -198,12 +198,12 @@ TEST_P(VideoConferenceTrayPixelTest, VideoConferenceTrayIconStates) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("video_conference_tray_camera_icon_muted"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 1 : 1,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 2 : 2,
       camera_icon));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("video_conference_tray_audio_icon_muted"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 1 : 1,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 1 : 2,
       audio_icon));
 
   // Toggle again to unmute.

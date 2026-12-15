@@ -65,7 +65,7 @@ TEST_P(ShelfLayoutManagerPixelRTLTest, AutohideShelfVisibility) {
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("shelf_no_auto_hide"),
       /*revision_number=*/
-      (pixel_test_helper()->IsSystemBlurEnabled() ? 16 : 2) +
+      (pixel_test_helper()->IsSystemBlurEnabled() ? 17 : 3) +
           (IsTabletMode() ? 1 : 0),
       shelf->GetWindow(), shelf->hotseat_widget()));
 
@@ -87,7 +87,7 @@ TEST_P(ShelfLayoutManagerPixelRTLTest, AutohideShelfVisibility) {
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("shelf_show_with_auto_hide"),
       /*revision_number=*/
-      (pixel_test_helper()->IsSystemBlurEnabled() ? 18 : 3) +
+      (pixel_test_helper()->IsSystemBlurEnabled() ? 19 : 4) +
           (IsTabletMode() ? 1 : 0),
       shelf->GetWindow(), shelf->hotseat_widget()));
 }
