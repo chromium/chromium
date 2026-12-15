@@ -18,11 +18,13 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_metrics.h"
+#include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_freezing_vote_controller.h"
 #include "chrome/browser/ui/tabs/tab_group_deletion_dialog_controller.h"
@@ -565,6 +567,13 @@ class TabGroupEditorBubbleViewDialogBrowserTestWithSavedGroup
     : public TabGroupEditorBubbleViewDialogBrowserTest {
  public:
   TabGroupEditorBubbleViewDialogBrowserTestWithSavedGroup() = default;
+
+  void SetUpOnMainThread() override {
+    TabGroupEditorBubbleViewDialogBrowserTest::SetUpOnMainThread();
+    ASSERT_TRUE(tab_groups::WaitForTabGroupSyncServiceInitialized(
+        tab_groups::TabGroupSyncServiceFactory::GetForProfile(
+            browser()->GetProfile())));
+  }
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
