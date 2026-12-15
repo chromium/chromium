@@ -63,10 +63,13 @@ size_t GetMaxParallelFeatureFetchers(proto::ContextMemoryFeature feature) {
   switch (feature) {
     case proto::CONTEXT_MEMORY_FEATURE_AMBIENT_AUTOFILL:
       return 2;
+    case proto::CONTEXT_MEMORY_FEATURE_KNOWLEDGE_VAULT:
+      // Vault browsing, search, and status polls run concurrently with
+      // long-running Ask calls.
+      return 4;
     case proto::CONTEXT_MEMORY_FEATURE_AT_MEMORY:
     case proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS:
     case proto::CONTEXT_MEMORY_FEATURE_SMART_SEARCH:
-    case proto::CONTEXT_MEMORY_FEATURE_KNOWLEDGE_VAULT:
     case proto::CONTEXT_MEMORY_FEATURE_PROJECT_RESUME:
       return 1;
     default:
@@ -101,6 +104,10 @@ size_t GetMaxParallelMutateFeatureFetchers(
   switch (feature) {
     case proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS:
       return 10;
+    case proto::CONTEXT_MEMORY_FEATURE_KNOWLEDGE_VAULT:
+      // Allow overlapping capture or cold-start requests without prematurely
+      // throttling short bursts.
+      return 4;
     default:
       NOTREACHED();
   }
