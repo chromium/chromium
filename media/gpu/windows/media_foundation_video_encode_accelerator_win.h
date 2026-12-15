@@ -212,12 +212,12 @@ class MEDIA_GPU_EXPORT MediaFoundationVideoEncodeAccelerator
   // Initializes encoder parameters for real-time use.
   bool SetEncoderModes();
 
-  // Returns true when encoding H.264 CBR via AMD's HMFT without SW BRC, where
-  // excessive CBR bitrates must be clamped to raw NV12 frame size.
-  bool ShouldClampAmdH264CbrBitrate() const;
+  // Returns true when encoding CBR via AMD's HMFT without SW BRC, where
+  // excessive CBR bitrates must be clamped.
+  bool ShouldClampAmdCbrBitrate() const;
 
   // Computes the effective bitrate to configure on the HMFT after scaling for
-  // dynamic framerate changes and applying any AMD H.264 CBR limits.
+  // dynamic framerate changes and applying any AMD CBR limits.
   uint32_t GetAdjustedBitrate(uint32_t bitrate_bps,
                               uint32_t configured_framerate) const;
 
