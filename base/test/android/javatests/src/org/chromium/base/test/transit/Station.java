@@ -204,18 +204,26 @@ public abstract class Station<HostActivityT extends Activity> extends Conditiona
 
     /** Brings the task of the associated Activity to front and waits until it has focus. */
     public void bringWindowToFront() {
+        bringWindowToFront(/* possiblyAlreadyFulfilled= */ false);
+    }
+
+    /**
+     * Brings the task of the associated Activity to front and waits until it has focus.
+     *
+     * @param possiblyAlreadyFulfilled Whether the window may already have focus before bringing it
+     *     to front.
+     */
+    public void bringWindowToFront(boolean possiblyAlreadyFulfilled) {
         assert mActivityElement != null;
-        mActivityElement
-                .bringWindowToFrontTo()
-                .waitFor(
-                        SimpleConditions.instrumentationThreadCondition(
-                                String.format("%s has window focus", getName()),
-                                mActivityElement,
-                                activity ->
-                                        whether(
-                                                activity.getWindow()
-                                                        .getDecorView()
-                                                        .hasWindowFocus())));
+        TripBuilder trip = mActivityElement.bringWindowToFrontTo();
+        if (possiblyAlreadyFulfilled) {
+            trip = trip.withPossiblyAlreadyFulfilled();
+        }
+        trip.waitFor(
+                SimpleConditions.instrumentationThreadCondition(
+                        String.format("%s has window focus", getName()),
+                        mActivityElement,
+                        activity -> whether(activity.getWindow().getDecorView().hasWindowFocus())));
     }
 
     /**

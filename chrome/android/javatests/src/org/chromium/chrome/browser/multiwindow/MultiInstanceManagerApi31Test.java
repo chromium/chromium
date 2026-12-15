@@ -7,12 +7,16 @@ package org.chromium.chrome.browser.multiwindow;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build.VERSION_CODES;
 
+import androidx.test.filters.LargeTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 import androidx.test.runner.lifecycle.Stage;
@@ -26,6 +30,7 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
+import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.util.ApplicationTestUtils;
@@ -35,13 +40,18 @@ import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
+import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.CloseWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedEntriesManager;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedEntry;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedWindow;
@@ -49,12 +59,15 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.modaldialog.ModalDialogManager;
+import org.chromium.ui.test.util.DeviceRestriction;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -77,13 +90,14 @@ public class MultiInstanceManagerApi31Test {
     public FreshCtaTransitTestRule mActivityTestRule =
             ChromeTransitTestRules.freshChromeTabbedActivityRule();
 
+    private WebPageStation mFirstWindow;
     private ModalDialogManager mModalDialogManager;
     private MultiInstanceManagerApi31 mMultiInstanceManager;
     private final Set<ChromeTabbedActivity> mExtraActivities = new HashSet<>();
 
     @Before
     public void setup() throws InterruptedException {
-        mActivityTestRule.startOnBlankPage();
+        mFirstWindow = mActivityTestRule.startOnBlankPage();
         mModalDialogManager = mActivityTestRule.getActivity().getModalDialogManager();
         mMultiInstanceManager =
                 (MultiInstanceManagerApi31)
@@ -454,6 +468,129 @@ public class MultiInstanceManagerApi31Test {
                 });
         Assert.assertFalse(
                 "Target activity should not be Incognito", targetActivity.isIncognitoWindow());
+    }
+
+    @Test
+    @LargeTest
+    @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    @DisabledTest(message = "crbug.com/590138463: Opens URL in other-profile window.")
+    public void testOpenUrlInOtherWindowDoesNotCrossProfiles() {
+        Profile firstProfile = mFirstWindow.getOriginalProfile();
+        RegularNewTabPageStation secondWindow =
+                mFirstWindow.openNewWindowInNewProfileFast("Secondary");
+
+        mFirstWindow.bringWindowToFront(/* possiblyAlreadyFulfilled= */ true);
+        CtaPageStation newWindow =
+                mFirstWindow
+                        .runOnUiThreadTo(
+                                () ->
+                                        MultiInstanceOrchestratorFactory.getInstance()
+                                                .openUrlInOtherWindow(
+                                                        mFirstWindow.getActivity(),
+                                                        new LoadUrlParams("about:blank"),
+                                                        Tab.INVALID_TAB_ID,
+                                                        /* preferNew= */ false,
+                                                        /* isIncognito= */ false))
+                        .reach(CtaPageStation.newGenericBuilder().inNewWindow(firstProfile));
+
+        // openNewWindowInNewProfileFast() already opens 1 NTP tab, so secondWindow should still
+        // have only 1 tab.
+        assertEquals(1, ChromeTabUtils.getTabCountOnUiThread(secondWindow.getTabModel()));
+        // The first profile should have 1 tab in each of its two windows.
+        assertEquals(1, ChromeTabUtils.getTabCountOnUiThread(mFirstWindow.getTabModel()));
+        assertEquals(1, ChromeTabUtils.getTabCountOnUiThread(newWindow.getTabModel()));
+    }
+
+    @Test
+    @LargeTest
+    @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    @DisabledTest(message = "crbug.com/590138463: Offers other-profile window in picker.")
+    public void testMoveTabToOtherWindowDoesNotOfferDifferentProfileWindow() {
+        Profile firstProfile = mFirstWindow.getOriginalProfile();
+        mFirstWindow.openNewWindowInNewProfileFast("Secondary");
+
+        mFirstWindow.bringWindowToFront(/* possiblyAlreadyFulfilled= */ true);
+        RegularNewTabPageStation secondTab = mFirstWindow.openNewTabFast();
+        Tab movedTab = secondTab.getTab();
+
+        // With no other firstProfile window open, moving should spawn a new window directly.
+        CtaPageStation newHost =
+                secondTab
+                        .runOnUiThreadTo(
+                                () ->
+                                        MultiInstanceOrchestratorFactory.getInstance()
+                                                .moveTabsToOtherWindow(
+                                                        List.of(movedTab), NewWindowAppSource.MENU))
+                        .reach(CtaPageStation.newGenericBuilder().inNewWindow(firstProfile));
+
+        // The target-window picker should not open to offer the secondary-profile window.
+        assertFalse(ThreadUtils.runOnUiThreadBlocking(mModalDialogManager::isShowing));
+        // movedTab should be reparented into the new firstProfile window.
+        assertNotNull(
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> newHost.getTabModelSelector().getTabById(movedTab.getId())));
+    }
+
+    @Test
+    @LargeTest
+    @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    @DisabledTest(message = "crbug.com/590138463: Reopened window restores under Default profile.")
+    public void testReopeningClosedWindowByWindowIdRestoresProfileAndTabs() {
+        Profile firstProfile = mFirstWindow.getOriginalProfile();
+        RegularNewTabPageStation secondWindow =
+                mFirstWindow.openNewWindowInNewProfileFast("Secondary");
+        Profile secondProfile = secondWindow.getOriginalProfile();
+        int secondWindowId = secondWindow.getActivity().getWindowId();
+
+        // Navigate both tabs off the NTP so TabPersistenceUtils does not skip ungrouped NTP tabs
+        // when saving state on close.
+        WebPageStation secondWindowWithTwoTabs =
+                secondWindow.loadAboutBlank().openNewTabFast().loadAboutBlank();
+        assertEquals(
+                2, ChromeTabUtils.getTabCountOnUiThread(secondWindowWithTwoTabs.getTabModel()));
+        softCloseWindow(secondWindowWithTwoTabs);
+        mFirstWindow.bringWindowToFront(/* possiblyAlreadyFulfilled= */ true);
+        ThreadUtils.runOnUiThreadBlocking(() -> ProfileManager.onProfileActivated(firstProfile));
+
+        // Launch without a ProfileToken so Chrome must recover the profile from the persisted
+        // window ID alone, rather than via Default's MultiInstanceManager or the last-used profile.
+        Intent restoreIntent =
+                MultiWindowUtils.createNewWindowIntent(
+                        ContextUtils.getApplicationContext(),
+                        secondWindowId,
+                        /* preferNew= */ false,
+                        /* openAdjacently= */ false,
+                        NewWindowAppSource.UNKNOWN);
+        CtaPageStation restored =
+                Triggers.startActivityTo(restoreIntent)
+                        .reach(CtaPageStation.newGenericBuilder().inNewWindow(secondProfile));
+        assertEquals(secondWindowId, restored.getActivity().getWindowId());
+        assertEquals(2, ChromeTabUtils.getTabCountOnUiThread(restored.getTabModel()));
+    }
+
+    private static void softCloseWindow(CtaPageStation station) {
+        ChromeTabbedActivity activity = station.getActivity();
+        int taskId = activity.getTaskId();
+        station.runOnUiThreadTo(activity::finishAndRemoveTask).reachLastStop();
+        ActivityManager activityManager =
+                (ActivityManager)
+                        ContextUtils.getApplicationContext()
+                                .getSystemService(Context.ACTIVITY_SERVICE);
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    for (ActivityManager.AppTask task : activityManager.getAppTasks()) {
+                        try {
+                            ActivityManager.RecentTaskInfo info = task.getTaskInfo();
+                            if (info != null && info.taskId == taskId) return false;
+                        } catch (IllegalArgumentException e) {
+                            // Task was removed concurrently.
+                        }
+                    }
+                    return true;
+                });
     }
 
     private ChromeTabbedActivity openUrlsInOtherWindowForTesting(
