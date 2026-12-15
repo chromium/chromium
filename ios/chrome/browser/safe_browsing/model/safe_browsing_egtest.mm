@@ -521,6 +521,30 @@ void EnableEnterpriseUrlFilteringPrefs() {
           forHistogram:@"Enterprise.ReportingEventUploadFailure"]);
 }
 
+// Waits for the enterprise warning's `#proceed-button` to become interactive,
+// taps it, and waits for the interstitial to unload and the target content to
+// load.
+- (void)proceedThroughEnterpriseWarningPage {
+  // Wait for `setupEvents()` in `interstitial_large.js` to unhide
+  // `#proceed-button` and for the interstitial's clickjacking delay to elapse
+  // before tapping.
+  [ChromeEarlGrey
+      waitForJavaScriptCondition:
+          @"(function() {"
+           "  const btn = document.getElementById('proceed-button');"
+           "  return !!btn && !btn.classList.contains('hidden') &&"
+           "         typeof clickjackingDelayHasPassed === 'function' &&"
+           "         clickjackingDelayHasPassed();"
+           "})()"];
+  [ChromeEarlGrey tapWebStateElementWithID:@"proceed-button"];
+  // Wait for the interstitial to unload before checking
+  // `_enterpriseWarnContent`, since the injected error-page script
+  // (`error_page_injected.html`) embeds the full target URL (including
+  // `"echo_warn_page"`) in `document.body.textContent`.
+  [ChromeEarlGrey waitForWebStateNotContainingText:kEnterpriseWarningPage];
+  [ChromeEarlGrey waitForWebStateContainingText:_enterpriseWarnContent];
+}
+
 - (void)assertInterstitialEvent:(const UploadEventsRequest&)request
                             url:(const GURL&)url
                  clickedThrough:(BOOL)clickedThrough
@@ -1309,8 +1333,7 @@ TAG_SMOKE_TEST(SafeBrowsingTestCase, testPhishingPage);
                                  threatType:UrlFilteringInterstitialEvent::
                                                 ENTERPRISE_WARNED_SEEN];
 
-  [ChromeEarlGrey tapWebStateElementWithID:@"proceed-button"];
-  [ChromeEarlGrey waitForWebStateContainingText:_enterpriseWarnContent];
+  [self proceedThroughEnterpriseWarningPage];
 
   // Verify the server is notified about the user bypassing a flagged a
   // navigation.
@@ -1371,8 +1394,7 @@ TAG_SMOKE_TEST(SafeBrowsingTestCase, testPhishingPage);
                                  threatType:UrlFilteringInterstitialEvent::
                                                 ENTERPRISE_WARNED_SEEN];
 
-  [ChromeEarlGrey tapWebStateElementWithID:@"proceed-button"];
-  [ChromeEarlGrey waitForWebStateContainingText:_enterpriseWarnContent];
+  [self proceedThroughEnterpriseWarningPage];
 
   // Verify the server is notified about the user bypassing a flagged a
   // navigation.

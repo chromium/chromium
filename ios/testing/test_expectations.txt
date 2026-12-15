@@ -527,9 +527,6 @@ crbug.com/556842646 [ Simulator ] AutofillAIEGTest/testWalletFailureShowsErrorDi
 # Gardening suppression 2026-09-09
 crbug.com/559221484 TabGroupsTestCase/testGroupCreationFromAnotherGroupInSelectionMode [ Pass Failure ]
 
-# Gardening suppression 2026-09-14
-crbug.com/561662655 SafeBrowsingTestCase/testEnterpriseWarningPageRefreshedThenBypass [ Pass Failure ]
-
 # Gardening suppression 2026-09-17
 crbug.com/553554439 [ iPad Simulator ] ReadingListTestCase/testMarkMixedEntriesUnread [ Pass Failure ]
 

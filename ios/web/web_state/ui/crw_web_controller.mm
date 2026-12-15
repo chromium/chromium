@@ -509,6 +509,7 @@ JavaScriptCompletionBlock WrapCompletionBlock(
 
     [_webView stopLoading];
     [_webView removeFromSuperview];
+    [self.navigationHandler resetErrorPageState];
 
     // Since the WKWebView is about to be released, the kvo for the `loading`
     // state will not be received. Without manually setting loading to false,

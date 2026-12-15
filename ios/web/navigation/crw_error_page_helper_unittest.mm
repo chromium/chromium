@@ -80,6 +80,30 @@ TEST_F(CRWErrorPageHelperTest, ErrorPageFileURLWithoutDontLoad) {
   EXPECT_FALSE(net::GetValueForKeyInQuery(url, "dontLoad", &dont_load_value));
 }
 
+// Tests that `+` characters in the failed URL path and query are
+// percent-encoded as `%2B` so they round-trip intact instead of being decoded
+// as spaces.
+TEST_F(CRWErrorPageHelperTest, PreservesPlusInFailedNavigationURL) {
+  NSString* url_string = @"https://test-error-page.com/c++?q=foo+bar&p=%2B";
+  NSError* error = [NSError
+      errorWithDomain:NSURLErrorDomain
+                 code:NSURLErrorNetworkConnectionLost
+             userInfo:@{
+               NSURLErrorFailingURLErrorKey : [NSURL URLWithString:url_string]
+             }];
+  CRWErrorPageHelper* helper = [[CRWErrorPageHelper alloc] initWithError:error];
+  const GURL expected_url(base::SysNSStringToUTF8(url_string));
+
+  for (NSURL* file_url in
+       @[ helper.errorPageFileURL, helper.errorPageFileURLWithoutDontLoad ]) {
+    GURL gurl = net::GURLWithNSURL(file_url);
+    EXPECT_TRUE([CRWErrorPageHelper isErrorPageFileURL:gurl]);
+    EXPECT_EQ(expected_url, [CRWErrorPageHelper
+                                failedNavigationURLFromErrorPageFileURL:gurl]);
+    EXPECT_TRUE([helper isErrorPageFileURLForFailedNavigationURL:file_url]);
+  }
+}
+
 // Tests that the error page is correctly identified as error page.
 TEST_F(CRWErrorPageHelperTest, IsErrorPageFileURL) {
   NSString* url_string = @"https://test-error-page.com?a=1&b='2'";

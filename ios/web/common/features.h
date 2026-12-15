@@ -179,6 +179,12 @@ BASE_DECLARE_FEATURE(kOptimizeWKBackForwardListAccess);
 // next run loop iteration.
 BASE_DECLARE_FEATURE(kDeferSSLStatusUpdateOnSecurityFeaturesChange);
 
+// Kill switch for reloading error pages via `[WKWebView reload]` and tracking
+// `loadHTMLString:baseURL:` error pages committed over existing history items.
+// TODO(crbug.com/596043641): Remove this kill switch after one milestone on
+// stable.
+BASE_DECLARE_FEATURE(kUseWebViewReloadForErrorPages);
+
 }  // namespace web::features
 
 #endif  // IOS_WEB_COMMON_FEATURES_H_

@@ -117,6 +117,10 @@ class WKBackForwardListItemHolder;
 // Instructs this handler to stop loading.
 - (void)stopLoading;
 
+// Clears all tracked state associated with a displayed, committed, or pending
+// error page (e.g. when the underlying WKWebView is removed or terminated).
+- (void)resetErrorPageState;
+
 // Informs this handler that any outstanding load operations are cancelled.
 - (void)loadCancelled;
 

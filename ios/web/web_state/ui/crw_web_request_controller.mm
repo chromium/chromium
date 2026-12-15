@@ -187,34 +187,37 @@ using web::wk_navigation_util::kReferrerHeaderName;
   self.currentNavItem->SetTransitionType(
       ui::PageTransition::PAGE_TRANSITION_RELOAD);
   GURL webViewURL = net::GURLWithNSURL(self.webView.URL);
-  // Error pages loaded via `loadHTMLString:baseURL:` with an error page `file:`
-  // URL cannot be reloaded directly via `[self.webView reload]`, as WebKit
-  // would reload the empty placeholder string rather than re-requesting the
-  // failed navigation URL. Fall back to
-  // `loadCurrentURLWithRendererInitiatedNavigation:` to reload the underlying
-  // `NavigationItem` URL.
-  if (!web::GetWebClient()->IsAppSpecificURL(webViewURL) &&
-      ![CRWErrorPageHelper isErrorPageFileURL:webViewURL]) {
-    // New navigation manager can delegate directly to WKWebView to reload
-    // for non-app-specific URLs. The necessary navigation states will be
-    // updated in WKNavigationDelegate callbacks.
-    WKNavigation* navigation = [self.webView reload];
-    [self.navigationHandler.navigationStates
-             setState:web::WKNavigationState::REQUESTED
-        forNavigation:navigation];
-    std::unique_ptr<web::NavigationContextImpl> navigationContext = [self
-        registerLoadRequestForURL:URL
-                         referrer:self.currentNavItemReferrer
-                       transition:ui::PageTransition::PAGE_TRANSITION_RELOAD
-           sameDocumentNavigation:NO
-                   hasUserGesture:YES
-                rendererInitiated:rendererInitiated];
-    [self.navigationHandler.navigationStates
-           setContext:std::move(navigationContext)
-        forNavigation:navigation];
+  BOOL reloadViaLoadCurrentURL = NO;
+  if (base::FeatureList::IsEnabled(
+          web::features::kUseWebViewReloadForErrorPages)) {
+    reloadViaLoadCurrentURL = web::GetWebClient()->IsAppSpecificURL(webViewURL);
   } else {
-    [self loadCurrentURLWithRendererInitiatedNavigation:rendererInitiated];
+    reloadViaLoadCurrentURL =
+        web::GetWebClient()->IsAppSpecificURL(webViewURL) ||
+        [CRWErrorPageHelper isErrorPageFileURL:webViewURL];
   }
+  if (reloadViaLoadCurrentURL) {
+    [self loadCurrentURLWithRendererInitiatedNavigation:rendererInitiated];
+    return;
+  }
+
+  // New navigation manager can delegate directly to WKWebView to reload
+  // for non-app-specific URLs. The necessary navigation states will be
+  // updated in WKNavigationDelegate callbacks.
+  WKNavigation* navigation = [self.webView reload];
+  [self.navigationHandler.navigationStates
+           setState:web::WKNavigationState::REQUESTED
+      forNavigation:navigation];
+  std::unique_ptr<web::NavigationContextImpl> navigationContext =
+      [self registerLoadRequestForURL:URL
+                             referrer:self.currentNavItemReferrer
+                           transition:ui::PageTransition::PAGE_TRANSITION_RELOAD
+               sameDocumentNavigation:NO
+                       hasUserGesture:YES
+                    rendererInitiated:rendererInitiated];
+  [self.navigationHandler.navigationStates
+         setContext:std::move(navigationContext)
+      forNavigation:navigation];
 }
 
 - (std::unique_ptr<web::NavigationContextImpl>)

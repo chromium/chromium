@@ -2,9 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import <atomic>
 #import <functional>
 
+#import "base/apple/foundation_util.h"
 #import "base/functional/bind.h"
+#import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/scoped_feature_list.h"
@@ -32,6 +35,9 @@
 #import "net/base/apple/url_conversions.h"
 #import "net/base/net_errors.h"
 #import "net/test/embedded_test_server/default_handlers.h"
+#import "net/test/embedded_test_server/embedded_test_server.h"
+#import "net/test/embedded_test_server/http_request.h"
+#import "net/test/embedded_test_server/http_response.h"
 #import "net/test/embedded_test_server/request_handler_util.h"
 #import "url/gurl.h"
 
@@ -119,6 +125,14 @@ class TestWebStatePolicyDecider : public WebStatePolicyDecider {
 // Test fixture for error page testing. Error page simply renders the arguments
 // passed to WebClient::PrepareErrorPage, so the test also acts as integration
 // test for PrepareErrorPage WebClient method.
+//
+// Threading: Request handlers (`HandleEchoQuery`, `HandleCacheableCounter`) run
+// on `server_`'s background IO thread while test bodies run on the main thread.
+// `server_responds_with_content_` is synchronized via `std::atomic<bool>`, and
+// `cacheable_counter_` is private and accessed solely on the server IO thread.
+// `server_handle_` is declared last so its destructor shuts down `server_`'s IO
+// thread before `cacheable_counter_` or `server_responds_with_content_` are
+// destroyed.
 class ErrorPageTest : public WebTestWithWebState {
  public:
   ErrorPageTest(const ErrorPageTest&) = delete;
@@ -129,32 +143,74 @@ class ErrorPageTest : public WebTestWithWebState {
     RegisterDefaultHandlers(&server_);
     server_.RegisterRequestHandler(base::BindRepeating(
         &net::test_server::HandlePrefixedRequest, "/echo-query",
-        base::BindRepeating(::testing::HandleEchoQueryOrCloseSocket,
-                            std::cref(server_responds_with_content_))));
+        base::BindRepeating(&ErrorPageTest::HandleEchoQuery,
+                            base::Unretained(this))));
     server_.RegisterRequestHandler(
         base::BindRepeating(&net::test_server::HandlePrefixedRequest, "/iframe",
                             base::BindRepeating(::testing::HandleIFrame)));
     server_.RegisterRequestHandler(
         base::BindRepeating(&net::test_server::HandlePrefixedRequest, "/form",
                             base::BindRepeating(::testing::HandleForm)));
+    server_.RegisterRequestHandler(base::BindRepeating(
+        &net::test_server::HandlePrefixedRequest, "/cacheable-counter",
+        base::BindRepeating(&ErrorPageTest::HandleCacheableCounter,
+                            base::Unretained(this))));
   }
 
   void SetUp() override {
     WebTestWithWebState::SetUp();
 
     web_state_observer_ = std::make_unique<FakeWebStateObserver>(web_state());
-    ASSERT_TRUE(server_.Start());
+    server_handle_ = server_.StartAndReturnHandle();
+    ASSERT_TRUE(server_handle_);
   }
 
   TestDidChangeVisibleSecurityStateInfo* security_state_info() {
     return web_state_observer_->did_change_visible_security_state_info();
   }
 
+  // Written on the main test thread and read on `server_`'s IO thread.
+  std::atomic<bool> server_responds_with_content_{false};
   net::EmbeddedTestServer server_;
-  bool server_responds_with_content_ = false;
 
  private:
+  // Handles `/echo-query` requests on the server IO thread. Reads
+  // `server_responds_with_content_` atomically and delegates to
+  // `HandleEchoQueryOrCloseSocket`, returning a `BasicHttpResponse` with the
+  // request query when enabled or an empty `RawHttpResponse` otherwise.
+  std::unique_ptr<net::test_server::HttpResponse> HandleEchoQuery(
+      const net::test_server::HttpRequest& request) {
+    const bool responds = server_responds_with_content_.load();
+    return ::testing::HandleEchoQueryOrCloseSocket(responds, request);
+  }
+
+  // Handles `/cacheable-counter` requests on the server IO thread. Returns a
+  // `BasicHttpResponse` with an incrementing `"version-N"` body and
+  // `Cache-Control: max-age=0` when `server_responds_with_content_` is true, or
+  // an empty `RawHttpResponse` (closing the socket) when false. `max-age=0`
+  // forces revalidation on normal reloads (`window.location.replace()` from
+  // `error_page_loaded.html`) while allowing history navigations
+  // (`goToBackForwardListItem:`) to serve stale cached responses.
+  std::unique_ptr<net::test_server::HttpResponse> HandleCacheableCounter(
+      const net::test_server::HttpRequest& request) {
+    if (!server_responds_with_content_.load()) {
+      return std::make_unique<net::test_server::RawHttpResponse>(
+          /*headers=*/"", /*contents=*/"");
+    }
+    int count = ++cacheable_counter_;
+    auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+    response->set_content_type("text/html");
+    response->set_content("version-" + base::NumberToString(count));
+    response->AddCustomHeader("Cache-Control", "max-age=0");
+    return response;
+  }
+
+  // Accessed exclusively on `server_`'s single IO thread.
+  int cacheable_counter_ = 0;
   std::unique_ptr<FakeWebStateObserver> web_state_observer_;
+  // Must be declared last so `server_`'s IO thread shuts down before any
+  // member read or mutated by request handlers is destroyed.
+  net::test_server::EmbeddedTestServerHandle server_handle_;
 };
 
 // Tests that the error page is correctly displayed after navigating back to it
@@ -245,6 +301,131 @@ TEST_F(ErrorPageTest, ReloadPageAfterServerIsDown) {
             security_state_info()->visible_ssl_status->security_style);
   EXPECT_TRUE([@"file:"
       isEqualToString:ExecuteJavaScript(@"window.location.protocol")]);
+}
+
+// Tests that reloading an error page after a prior reload also failed (which
+// commits via `loadHTMLString:baseURL:`) loads the recovered page cleanly
+// instead of restoring a cached blank error placeholder, and preserves back
+// history.
+TEST_F(ErrorPageTest, ReloadErrorPageAfterFailedReload) {
+  NavigationManager* navigation_manager = web_state()->GetNavigationManager();
+  test::LoadUrl(web_state(), server_.GetURL("/echo"));
+  ASSERT_TRUE(test::WaitForWebViewContainingText(web_state(), "Echo"));
+
+  // Initial load fails and commits `error_page_loaded.html` via `loadFileURL:`.
+  // Include `&dontLoad=true` in the failing URL's query string to verify that
+  // stripping the outer `dontLoad` parameter preserves the embedded URL and
+  // its unencoded `://` scheme delimiter.
+  server_responds_with_content_ = false;
+  GURL failing_url = server_.GetURL("/echo-query?foo=1&dontLoad=true");
+  std::string error_text = testing::GetErrorText(
+      web_state(), failing_url, web::testing::CreateConnectionLostError(),
+      /*is_post=*/false, /*is_off_the_record=*/false,
+      /*cert_status=*/0);
+  test::LoadUrl(web_state(), failing_url);
+  ASSERT_TRUE(WaitForErrorText(web_state(), failing_url));
+
+  NSString* error_href = base::apple::ObjCCast<NSString>(
+      ExecuteJavaScript(@"window.location.href"));
+  ASSERT_TRUE(error_href);
+  EXPECT_TRUE([error_href containsString:@"url=http://"]);
+  EXPECT_FALSE([error_href containsString:@"%3A%2F%2F"]);
+  EXPECT_FALSE([error_href containsString:@"&dontLoad"]);
+
+  // Reload while still offline so the second error commits via
+  // `loadHTMLString:baseURL:`.
+  ExecuteJavaScript(@"window.__firstErrorPage = true;");
+  ASSERT_TRUE(
+      [@YES isEqual:ExecuteJavaScript(@"window.__firstErrorPage === true")]);
+  ExecuteJavaScript(@"location.reload();");
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForPageLoadTimeout, ^{
+    return [@NO isEqual:ExecuteJavaScript(@"window.__firstErrorPage === true")];
+  }));
+  ASSERT_TRUE(WaitForErrorText(web_state(), failing_url));
+  EXPECT_TRUE([@"file:"
+      isEqualToString:ExecuteJavaScript(@"window.location.protocol")]);
+
+  // Recover the server and trigger a browser reload; the page must load fresh
+  // over HTTP instead of restoring a blank BFCached `error_page_loaded.html`.
+  server_responds_with_content_ = true;
+  navigation_manager->Reload(ReloadType::NORMAL, /*check_for_repost=*/false);
+  ASSERT_TRUE(test::WaitForWebViewNotContainingText(web_state(), error_text));
+  ASSERT_TRUE(
+      test::WaitForWebViewContainingText(web_state(), "foo=1&dontLoad=true"));
+  EXPECT_TRUE([@"http:"
+      isEqualToString:ExecuteJavaScript(@"window.location.protocol")]);
+
+  // Back navigation must return directly to the previous page with no
+  // duplicate history entries.
+  ASSERT_TRUE(navigation_manager->CanGoBack());
+  navigation_manager->GoBack();
+  ASSERT_TRUE(test::WaitForWebViewContainingText(web_state(), "Echo"));
+  EXPECT_FALSE(navigation_manager->CanGoBack());
+}
+
+// Tests that when a loaded HTTP page fails on reload (committing a `file:`
+// error page via `loadHTMLString:baseURL:` over the HTTP history item), both
+// browser reload and `location.reload()` from that error page perform fresh
+// network loads instead of being blocked or serving stale cached responses,
+// while preserving back history.
+TEST_F(ErrorPageTest, ReloadLivePageAfterServerDownAndRecovery) {
+  NavigationManager* navigation_manager = web_state()->GetNavigationManager();
+  test::LoadUrl(web_state(), server_.GetURL("/echo"));
+  ASSERT_TRUE(test::WaitForWebViewContainingText(web_state(), "Echo"));
+
+  // Load a cacheable (`max-age=0`) HTTP page whose query contains `+` (e.g.
+  // search queries) to verify `+` round-trips intact across error-page reloads.
+  server_responds_with_content_ = true;
+  GURL page_url = server_.GetURL("/cacheable-counter?q=foo+bar");
+  std::string error_text = testing::GetErrorText(
+      web_state(), page_url, web::testing::CreateConnectionLostError(),
+      /*is_post=*/false, /*is_off_the_record=*/false,
+      /*cert_status=*/0);
+  test::LoadUrl(web_state(), page_url);
+  ASSERT_TRUE(test::WaitForWebViewContainingText(web_state(), "version-1"));
+
+  // Reload while offline to display the error page over the HTTP history item.
+  server_responds_with_content_ = false;
+  navigation_manager->Reload(ReloadType::NORMAL, /*check_for_repost=*/false);
+  ASSERT_TRUE(WaitForErrorText(web_state(), page_url));
+  EXPECT_TRUE([@"file:"
+      isEqualToString:ExecuteJavaScript(@"window.location.protocol")]);
+  NavigationItem* error_item = navigation_manager->GetLastCommittedItem();
+  ASSERT_TRUE(error_item);
+  EXPECT_EQ(page_url, error_item->GetVirtualURL());
+
+  // Recover the server and trigger a browser reload; this must revalidate and
+  // fetch `version-2` rather than serving stale `version-1` via
+  // `goToBackForwardListItem:`.
+  server_responds_with_content_ = true;
+  navigation_manager->Reload(ReloadType::NORMAL, /*check_for_repost=*/false);
+  ASSERT_TRUE(test::WaitForWebViewNotContainingText(web_state(), error_text));
+  ASSERT_TRUE(test::WaitForWebViewContainingText(web_state(), "version-2"));
+  EXPECT_TRUE([@"http:"
+      isEqualToString:ExecuteJavaScript(@"window.location.protocol")]);
+
+  // Fail on reload again, then recover via `location.reload()`, which must be
+  // authorized even though `currentItem.URL` is the HTTP URL.
+  server_responds_with_content_ = false;
+  navigation_manager->Reload(ReloadType::NORMAL, /*check_for_repost=*/false);
+  ASSERT_TRUE(WaitForErrorText(web_state(), page_url));
+  EXPECT_TRUE([@"file:"
+      isEqualToString:ExecuteJavaScript(@"window.location.protocol")]);
+
+  server_responds_with_content_ = true;
+  ExecuteJavaScript(@"location.reload();");
+  ASSERT_TRUE(test::WaitForWebViewNotContainingText(web_state(), error_text));
+  ASSERT_TRUE(test::WaitForWebViewContainingText(web_state(), "version-3"));
+  EXPECT_TRUE([@"http:"
+      isEqualToString:ExecuteJavaScript(@"window.location.protocol")]);
+  NavigationItem* recovered_item = navigation_manager->GetLastCommittedItem();
+  ASSERT_TRUE(recovered_item);
+  EXPECT_EQ(page_url, recovered_item->GetVirtualURL());
+
+  ASSERT_TRUE(navigation_manager->CanGoBack());
+  navigation_manager->GoBack();
+  ASSERT_TRUE(test::WaitForWebViewContainingText(web_state(), "Echo"));
+  EXPECT_FALSE(navigation_manager->CanGoBack());
 }
 
 // Sucessfully loads the page, goes back, stops the server, goes forward and

@@ -86,6 +86,13 @@ NSString* InjectedErrorPageFilePath() {
   } else {
     components.queryItems = @[ itemURL ];
   }
+  // `NSURLComponents` leaves `+` unencoded in query items, whereas both
+  // `net::GetValueForKeyInQuery()` and JS `URLSearchParams` decode `+` as a
+  // space (`application/x-www-form-urlencoded`). Percent-encode `+` as `%2B`
+  // so URLs containing `+` (e.g. search queries) round-trip intact.
+  components.percentEncodedQuery = [components.percentEncodedQuery
+      stringByReplacingOccurrencesOfString:@"+"
+                                withString:@"%2B"];
   DCHECK(components.URL) << "file URL should be valid";
   return components.URL;
 }
