@@ -5,8 +5,6 @@
 #ifndef BASE_ANDROID_SCUDO_PURGE_COORDINATOR_H_
 #define BASE_ANDROID_SCUDO_PURGE_COORDINATOR_H_
 
-#include <memory>
-
 #include "base/base_export.h"
 #include "base/functional/callback.h"
 #include "base/memory/post_delayed_memory_reduction_task.h"
@@ -33,10 +31,6 @@ class BASE_EXPORT ScudoPurgeCoordinator {
   using MalloptFn = base::RepeatingCallback<bool(int param, int value)>;
 
   struct BASE_EXPORT Configuration {
-    // Factory that initializes configuration from
-    // base::features::kPeriodicScudoPurge and its associated feature params.
-    static Configuration FromFeatures();
-
     MalloptFn mallopt_fn_for_testing;
     base::TimeDelta initial_delay = base::Seconds(60);
     base::TimeDelta periodic_interval = base::Seconds(60);
@@ -44,10 +38,6 @@ class BASE_EXPORT ScudoPurgeCoordinator {
     bool enable_foreground_periodic = true;
     bool enable_background_purge = true;
   };
-
-  // Creates a coordinator instance with Configuration::FromFeatures() if
-  // base::features::kPeriodicScudoPurge is enabled, or returns nullptr.
-  static std::unique_ptr<ScudoPurgeCoordinator> CreateIfEnabled();
 
   // Calls mallopt(param, value) directly as default MalloptFn. Returns true on
   // success.

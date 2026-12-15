@@ -10,10 +10,8 @@
 #include <string_view>
 #include <utility>
 
-#include "base/android/scudo_features.h"
 #include "base/check.h"
 #include "base/command_line.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram.h"
@@ -62,29 +60,6 @@ std::string_view ProcessTypeToString(ProcessType process_type) {
 }
 
 }  // namespace
-
-// static
-std::unique_ptr<ScudoPurgeCoordinator>
-ScudoPurgeCoordinator::CreateIfEnabled() {
-  if (!base::FeatureList::IsEnabled(base::features::kPeriodicScudoPurge)) {
-    return nullptr;
-  }
-  return std::make_unique<ScudoPurgeCoordinator>(Configuration::FromFeatures());
-}
-
-// static
-ScudoPurgeCoordinator::Configuration
-ScudoPurgeCoordinator::Configuration::FromFeatures() {
-  Configuration config;
-  config.initial_delay = base::features::kScudoInitialPurgeDelay.Get();
-  config.periodic_interval = base::features::kScudoPeriodicPurgeInterval.Get();
-  config.background_delay = base::features::kScudoBackgroundPurgeDelay.Get();
-  config.enable_foreground_periodic =
-      base::features::kScudoEnableForegroundPeriodic.Get();
-  config.enable_background_purge =
-      base::features::kScudoEnableBackgroundPurge.Get();
-  return config;
-}
 
 // static
 bool ScudoPurgeCoordinator::DefaultMallopt(int param, int value) {

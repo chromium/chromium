@@ -86,7 +86,6 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/android_info.h"
-#include "base/android/scudo_features.h"
 #include "base/android/scudo_purge_coordinator.h"
 #include "base/metrics/histogram_functions.h"
 #include "components/viz/service/gl/throw_uncaught_exception.h"
@@ -313,10 +312,9 @@ GpuServiceImpl::GpuServiceImpl(
 #if BUILDFLAG(IS_ANDROID)
   if (!in_host_process()) {
     scudo_purge_coordinator_ =
-        base::android::ScudoPurgeCoordinator::CreateIfEnabled();
-    if (scudo_purge_coordinator_) {
-      scudo_purge_coordinator_->Start();
-    }
+        std::make_unique<base::android::ScudoPurgeCoordinator>(
+            base::android::ScudoPurgeCoordinator::Configuration());
+    scudo_purge_coordinator_->Start();
   }
 #endif
 }

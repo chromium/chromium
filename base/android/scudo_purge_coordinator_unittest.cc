@@ -8,12 +8,10 @@
 #include <vector>
 
 #include "base/android/pre_freeze_background_memory_trimmer.h"
-#include "base/android/scudo_features.h"
 #include "base/functional/bind.h"
 #include "base/synchronization/lock.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_command_line.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -236,40 +234,6 @@ TEST_F(ScudoPurgeCoordinatorTest, FallbackWhenPurgeAllUnsupported) {
 
   EXPECT_THAT(GetMalloptCalls(),
               testing::ElementsAre(kScudoPurgeAll, kScudoPurge));
-}
-
-// ConfigurationFromFeatures: Verifies Configuration::FromFeatures() parses
-// feature parameters properly.
-TEST(ScudoPurgeCoordinatorFeatureTest, ConfigurationFromFeatures) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      base::features::kPeriodicScudoPurge,
-      {{base::features::kScudoInitialPurgeDelay.name, "45s"},
-       {base::features::kScudoPeriodicPurgeInterval.name, "90s"},
-       {base::features::kScudoBackgroundPurgeDelay.name, "15s"},
-       {base::features::kScudoEnableForegroundPeriodic.name, "true"},
-       {base::features::kScudoEnableBackgroundPurge.name, "false"}});
-
-  ScudoPurgeCoordinator::Configuration config =
-      ScudoPurgeCoordinator::Configuration::FromFeatures();
-
-  EXPECT_EQ(config.initial_delay, base::Seconds(45));
-  EXPECT_EQ(config.periodic_interval, base::Seconds(90));
-  EXPECT_EQ(config.background_delay, base::Seconds(15));
-  EXPECT_TRUE(config.enable_foreground_periodic);
-  EXPECT_FALSE(config.enable_background_purge);
-}
-
-// CreateIfEnabled: Verifies CreateIfEnabled() returns an instance only when
-// kPeriodicScudoPurge is enabled.
-TEST(ScudoPurgeCoordinatorFeatureTest, CreateIfEnabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(base::features::kPeriodicScudoPurge);
-  EXPECT_NE(ScudoPurgeCoordinator::CreateIfEnabled(), nullptr);
-
-  feature_list.Reset();
-  feature_list.InitAndDisableFeature(base::features::kPeriodicScudoPurge);
-  EXPECT_EQ(ScudoPurgeCoordinator::CreateIfEnabled(), nullptr);
 }
 
 // EmitsDurationHistograms: Verifies that duration metrics are recorded for

@@ -1324,8 +1324,6 @@ _base = {
       "android/scoped_service_binding_batch.h",
       "android/screen_state_receiver.cc",
       "android/screen_state_receiver.h",
-      "android/scudo_features.cc",
-      "android/scudo_features.h",
       "android/scudo_purge_coordinator.cc",
       "android/scudo_purge_coordinator.h",
       "android/self_compaction_manager.cc",
