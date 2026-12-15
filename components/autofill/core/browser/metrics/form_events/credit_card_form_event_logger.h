@@ -199,8 +199,7 @@ class CreditCardFormEventLogger : public FormEventLoggerBase {
   DenseSet<FormTypeNameForLogging> GetSupportedFormTypeNamesForLogging()
       const override;
   DenseSet<FormTypeNameForLogging> GetFormTypesForLogging(
-      const FormStructure& form,
-      AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) const override;
+      const FormStructure& form) const override;
 
   // Bringing base class' Log function into scope to allow overloading.
   using FormEventLoggerBase::Log;

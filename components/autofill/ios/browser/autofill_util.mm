@@ -34,6 +34,7 @@
 #import "ios/web/public/js_messaging/web_frames_manager.h"
 #import "ios/web/public/security/ssl_status.h"
 #import "ios/web/public/web_state.h"
+#import "net/base/url_util.h"
 #import "url/gurl.h"
 #import "url/origin.h"
 

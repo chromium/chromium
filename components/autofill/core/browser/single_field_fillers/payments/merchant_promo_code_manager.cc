@@ -116,8 +116,7 @@ void MerchantPromoCodeManager::OnBeforeFormSubmitted(AutofillManager& manager,
   const FormStructure* form_structure =
       manager.FindCachedFormById(form.global_id());
   if (!form_structure ||
-      !form_structure->GetFormTypes(GetAcUnrecognizedBehavior(client))
-           .contains(FormType::kCreditCardForm)) {
+      !form_structure->GetFormTypes().contains(FormType::kCreditCardForm)) {
     return;
   }
 

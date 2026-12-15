@@ -23,9 +23,7 @@ enum class AutofillDataUtilization {
 };
 
 // Logs filling quality metrics.
-void LogFillingQualityMetrics(
-    const FormStructure& form,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior);
+void LogFillingQualityMetrics(const FormStructure& form);
 
 }  // namespace autofill::autofill_metrics
 

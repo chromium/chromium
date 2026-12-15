@@ -103,9 +103,8 @@ OtpFormEventLogger::GetSupportedFormTypeNamesForLogging() const {
 }
 
 DenseSet<FormTypeNameForLogging> OtpFormEventLogger::GetFormTypesForLogging(
-    const FormStructure& form,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) const {
-  return GetOneTimePasswordTypesForLogging(form, ac_unrecognized_behavior);
+    const FormStructure& form) const {
+  return GetOneTimePasswordTypesForLogging(form);
 }
 
 void OtpFormEventLogger::RecordInteractionAfterParsedAsType(

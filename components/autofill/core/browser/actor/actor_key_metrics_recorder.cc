@@ -109,8 +109,7 @@ void ActorKeyMetricsRecorder::OnFillOrPreviewForm(
 
 void ActorKeyMetricsRecorder::RecordKeyMetrics(AutofillManager& manager,
                                                const FormStructure& form) {
-  DenseSet<FormType> form_types =
-      form.GetFormTypes(GetAcUnrecognizedBehavior(manager.client()));
+  DenseSet<FormType> form_types = form.GetFormTypes();
   const FormGlobalId form_id = form.global_id();
 
   auto record_product_metrics = [&](FillingProduct product, bool is_fillable) {

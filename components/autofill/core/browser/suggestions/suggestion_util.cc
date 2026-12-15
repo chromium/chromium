@@ -11,7 +11,6 @@
 #include "components/autofill/core/browser/autofill_field.h"
 #include "components/autofill/core/browser/filling/filling_product.h"
 #include "components/autofill/core/browser/filling/form_autofill_history.h"
-#include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/strings/grit/components_strings.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -44,20 +43,12 @@ void DisableSuggestionAndDescendants(Suggestion& suggestion) {
 
 }  // namespace
 
-AutocompleteUnrecognizedBehavior GetAcUnrecognizedBehavior(
-    const AutofillClient& autofill_client) {
-  return autofill_client.IsTabInActorMode()
-             ? AutocompleteUnrecognizedBehavior::kSuggestionsAllowed
-             : AutocompleteUnrecognizedBehavior::kSuggestionsSuppressed;
-}
-
 bool SuppressSuggestionsForAutocompleteUnrecognizedField(
-    const AutofillField& field,
-    AutocompleteUnrecognizedBehavior behavior) {
+    const AutofillField& field) {
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
   return false;
 #else
-  return field.ShouldSuppressSuggestionsAndFillingByDefault(behavior);
+  return field.ShouldSuppressSuggestionsAndFillingByDefault();
 #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 }
 

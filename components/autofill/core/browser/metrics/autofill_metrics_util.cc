@@ -85,10 +85,9 @@ bool IsPostalAddressForm(const FormStructure& form) {
 // types in `filter_by`.
 DenseSet<FormTypeNameForLogging> GetFormTypesForLogging(
     const FormStructure& form,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior,
     std::optional<DenseSet<FormType>> filter_by = std::nullopt) {
   DenseSet<FormTypeNameForLogging> form_types;
-  for (FormType form_type : form.GetFormTypes(ac_unrecognized_behavior)) {
+  for (FormType form_type : form.GetFormTypes()) {
     if (filter_by && !(*filter_by).contains(form_type)) {
       continue;
     }
@@ -226,37 +225,30 @@ SettingsVisibleFieldTypeForMetrics ConvertSettingsVisibleFieldTypeForMetrics(
 }
 
 DenseSet<FormTypeNameForLogging> GetFormTypesForLogging(
-    const FormStructure& form,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) {
-  return internal::GetFormTypesForLogging(form, ac_unrecognized_behavior);
+    const FormStructure& form) {
+  return internal::GetFormTypesForLogging(form);
 }
 
 DenseSet<FormTypeNameForLogging> GetAddressFormTypesForLogging(
-    const FormStructure& form,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) {
-  return internal::GetFormTypesForLogging(form, ac_unrecognized_behavior,
-                                          internal::kAddressFormTypes);
+    const FormStructure& form) {
+  return internal::GetFormTypesForLogging(form, internal::kAddressFormTypes);
 }
 
 DenseSet<FormTypeNameForLogging> GetOneTimePasswordTypesForLogging(
-    const FormStructure& form,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) {
-  return internal::GetFormTypesForLogging(form, ac_unrecognized_behavior,
+    const FormStructure& form) {
+  return internal::GetFormTypesForLogging(form,
                                           internal::kOneTimePasswordFormTypes);
 }
 
 DenseSet<FormTypeNameForLogging> GetLoyaltyFormTypesForLogging(
-    const FormStructure& form,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) {
-  return internal::GetFormTypesForLogging(form, ac_unrecognized_behavior,
+    const FormStructure& form) {
+  return internal::GetFormTypesForLogging(form,
                                           internal::kLoyaltyCardFormTypes);
 }
 
 DenseSet<FormTypeNameForLogging> GetCreditCardFormTypesForLogging(
-    const FormStructure& form,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) {
-  return internal::GetFormTypesForLogging(form, ac_unrecognized_behavior,
-                                          internal::kCreditCardFormTypes);
+    const FormStructure& form) {
+  return internal::GetFormTypesForLogging(form, internal::kCreditCardFormTypes);
 }
 
 bool IsPostalAddress(const AutofillProfile& profile) {

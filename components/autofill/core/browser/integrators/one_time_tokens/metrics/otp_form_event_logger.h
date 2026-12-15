@@ -55,8 +55,7 @@ class OtpFormEventLogger : public FormEventLoggerBase {
   DenseSet<FormTypeNameForLogging> GetSupportedFormTypeNamesForLogging()
       const override;
   DenseSet<FormTypeNameForLogging> GetFormTypesForLogging(
-      const FormStructure& form,
-      AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) const override;
+      const FormStructure& form) const override;
 
   // Also record the funnel and key metrics as
   // `OneTimePassword.GmailEligibleClients` for users who are eligible for Gmail

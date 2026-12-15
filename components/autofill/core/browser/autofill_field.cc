@@ -806,8 +806,7 @@ bool AutofillField::HasExpirationDateType() const {
   return Type().GetTypes().contains_any(kExpirationDateTypes);
 }
 
-bool AutofillField::ShouldSuppressSuggestionsAndFillingByDefault(
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) const {
+bool AutofillField::ShouldSuppressSuggestionsAndFillingByDefault() const {
   // This is an exception - a field was autofilled and then JS on site changed
   // autocomplete attribute's value to unrecognized. This is done in order to
   // preserve the ability to swap an autofilled value for a different one.
@@ -820,19 +819,9 @@ bool AutofillField::ShouldSuppressSuggestionsAndFillingByDefault(
   // 1. The autocomplete attribute is valid (can be seen in the HTML spec).
   // 2. The field's type comes from a server override.
   // 3. The field type has a credit-card-related classification.
-  if (html_type_ != HtmlFieldType::kUnrecognized ||
-      PredictionSource() == AutofillPredictionSource::kServerOverride ||
-      Type().GetCreditCardType() != UNKNOWN_TYPE) {
-    return false;
-  }
-
-  switch (ac_unrecognized_behavior) {
-    case AutocompleteUnrecognizedBehavior::kSuggestionsSuppressed:
-      return true;
-    case AutocompleteUnrecognizedBehavior::kSuggestionsAllowed:
-      return !base::FeatureList::IsEnabled(
-          features::kAutofillEnableSkippingUnrecognizedAttribute);
-  }
+  return html_type_ == HtmlFieldType::kUnrecognized &&
+         PredictionSource() != AutofillPredictionSource::kServerOverride &&
+         Type().GetCreditCardType() == UNKNOWN_TYPE;
 }
 
 void AutofillField::SetPasswordRequirements(PasswordRequirementsSpec spec) {

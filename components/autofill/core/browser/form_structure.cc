@@ -572,12 +572,10 @@ FormData FormStructure::ToFormData() const {
   return data;
 }
 
-DenseSet<FormType> FormStructure::GetFormTypes(
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) const {
+DenseSet<FormType> FormStructure::GetFormTypes() const {
   DenseSet<FormType> form_types;
   for (const auto& field : fields_) {
-    if (field->ShouldSuppressSuggestionsAndFillingByDefault(
-            ac_unrecognized_behavior)) {
+    if (field->ShouldSuppressSuggestionsAndFillingByDefault()) {
       // Types are predicted for fields with unrecognized autocomplete
       // attribute, but suggestions are suppressed. So we don't want such fields
       // to affect the key and quality metrics. We therefore exclude them from

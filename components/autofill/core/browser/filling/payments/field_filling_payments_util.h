@@ -41,8 +41,7 @@ bool WillFillCreditCardNumberOrCvc(
     base::span<const std::unique_ptr<AutofillField>> fields,
     const AutofillField& trigger_field,
     AutofillTriggerSource trigger_source,
-    bool card_has_cvc,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior);
+    bool card_has_cvc);
 
 // Payments field swapping (`kAutofillPaymentsFieldSwapping`) lets the user
 // replace a credit card that Autofill already filled into a form by selecting

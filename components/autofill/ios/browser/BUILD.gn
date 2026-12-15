@@ -94,6 +94,7 @@ source_set("util") {
     "//ios/web/public",
     "//ios/web/public/js_messaging",
     "//ios/web/public/security",
+    "//net",
     "//url",
   ]
 }

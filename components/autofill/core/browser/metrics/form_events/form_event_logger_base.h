@@ -210,8 +210,7 @@ class FormEventLoggerBase {
   // Returns the set of all form types the form event logger should log for
   // `form.`
   virtual DenseSet<FormTypeNameForLogging> GetFormTypesForLogging(
-      const FormStructure& form,
-      AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) const = 0;
+      const FormStructure& form) const = 0;
 
   // Returns a vector of strings for all parsed form types.
   std::vector<std::string_view> GetParsedFormTypesAsStringViews() const;

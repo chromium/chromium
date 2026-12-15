@@ -1788,8 +1788,7 @@ void AutofillMetrics::LogAutofillAiPrivateInferenceNoticeInteraction(
 // static
 void AutofillMetrics::LogFillingReadinessMetrics(const FormStructure& form,
                                                  AutofillClient& client) {
-  DenseSet<FormType> form_types =
-      form.GetFormTypes(GetAcUnrecognizedBehavior(client));
+  DenseSet<FormType> form_types = form.GetFormTypes();
   bool card_form = form_types.contains(FormType::kCreditCardForm);
   bool address_form = form_types.contains(FormType::kAddressForm);
 

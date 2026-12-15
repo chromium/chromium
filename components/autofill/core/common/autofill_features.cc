@@ -737,11 +737,6 @@ BASE_FEATURE(kAutofillEnableSecurityTouchEventFilteringAndroid,
 BASE_FEATURE(kAutofillEnableSingleFieldExtractionOnInadmissibleUrls,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Kill switch: If enabled, `AutofillField` may not suppress suggestions on
-// field that has autocomplete=unrecognized attribute.
-BASE_FEATURE(kAutofillEnableSkippingUnrecognizedAttribute,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // When enabled, shows the Wallet Disclosure Notice after submitting a form with
 // a public pass.
 BASE_FEATURE(kAutofillEnableWalletDisclosureNoticePublicPass,

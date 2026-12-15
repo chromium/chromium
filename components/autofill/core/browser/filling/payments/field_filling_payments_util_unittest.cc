@@ -1579,8 +1579,7 @@ TEST_F(FieldFillingPaymentsUtilTest,
 
   EXPECT_FALSE(WillFillCreditCardNumberOrCvc(
       form_structure.fields(), *form_structure.fields()[0],
-      AutofillTriggerSource::kPopup, /*card_has_cvc=*/true,
-      AutocompleteUnrecognizedBehavior::kSuggestionsSuppressed));
+      AutofillTriggerSource::kPopup, /*card_has_cvc=*/true));
 }
 
 // Verify that `WillFillCreditCardNumberOrCvc` returns false on a form where
@@ -1601,8 +1600,7 @@ TEST_F(FieldFillingPaymentsUtilTest,
 
   EXPECT_FALSE(WillFillCreditCardNumberOrCvc(
       form_structure.fields(), *form_structure.fields()[0],
-      AutofillTriggerSource::kPopup, /*card_has_cvc=*/true,
-      AutocompleteUnrecognizedBehavior::kSuggestionsSuppressed));
+      AutofillTriggerSource::kPopup, /*card_has_cvc=*/true));
 }
 
 // Verify that `WillFillCreditCardNumberOrCvc` returns false on a form where
@@ -1624,8 +1622,7 @@ TEST_F(FieldFillingPaymentsUtilTest,
 
   EXPECT_FALSE(WillFillCreditCardNumberOrCvc(
       form_structure.fields(), *form_structure.fields()[0],
-      AutofillTriggerSource::kPopup, /*card_has_cvc=*/true,
-      AutocompleteUnrecognizedBehavior::kSuggestionsSuppressed));
+      AutofillTriggerSource::kPopup, /*card_has_cvc=*/true));
 }
 
 // Verify that `WillFillCreditCardNumberOrCvc` return true on a form where the
@@ -1645,8 +1642,7 @@ TEST_F(FieldFillingPaymentsUtilTest,
 
   EXPECT_TRUE(WillFillCreditCardNumberOrCvc(
       form_structure.fields(), *form_structure.fields()[0],
-      AutofillTriggerSource::kPopup, /*card_has_cvc=*/true,
-      AutocompleteUnrecognizedBehavior::kSuggestionsSuppressed));
+      AutofillTriggerSource::kPopup, /*card_has_cvc=*/true));
 }
 
 // Verify that `WillFillCreditCardNumberOrCvc` returns true on a form with only
@@ -1663,8 +1659,7 @@ TEST_F(FieldFillingPaymentsUtilTest,
 
   EXPECT_TRUE(WillFillCreditCardNumberOrCvc(
       form_structure.fields(), *form_structure.fields()[0],
-      AutofillTriggerSource::kPopup, /*card_has_cvc=*/true,
-      AutocompleteUnrecognizedBehavior::kSuggestionsSuppressed));
+      AutofillTriggerSource::kPopup, /*card_has_cvc=*/true));
 }
 
 // Verify that `WillFillCreditCardNumberOrCvc` returns true on a form with only
@@ -1680,8 +1675,7 @@ TEST_F(FieldFillingPaymentsUtilTest,
 
   EXPECT_TRUE(WillFillCreditCardNumberOrCvc(
       form_structure.fields(), *form_structure.fields()[0],
-      AutofillTriggerSource::kPopup, /*card_has_cvc=*/true,
-      AutocompleteUnrecognizedBehavior::kSuggestionsSuppressed));
+      AutofillTriggerSource::kPopup, /*card_has_cvc=*/true));
 }
 
 // Verify that `WillFillCreditCardNumberOrCvc` returns false on a form where
@@ -1705,8 +1699,7 @@ TEST_F(FieldFillingPaymentsUtilTest,
 
   EXPECT_FALSE(WillFillCreditCardNumberOrCvc(
       form_structure.fields(), *form_structure.fields()[0],
-      AutofillTriggerSource::kPopup, /*card_has_cvc=*/true,
-      AutocompleteUnrecognizedBehavior::kSuggestionsSuppressed));
+      AutofillTriggerSource::kPopup, /*card_has_cvc=*/true));
 }
 
 // Verify that `WillFillCreditCardNumberOrCvc` returns true on a form where
@@ -1726,8 +1719,7 @@ TEST_F(FieldFillingPaymentsUtilTest,
 
   EXPECT_TRUE(WillFillCreditCardNumberOrCvc(
       form_structure.fields(), *form_structure.fields()[0],
-      AutofillTriggerSource::kPopup, /*card_has_cvc=*/true,
-      AutocompleteUnrecognizedBehavior::kSuggestionsSuppressed));
+      AutofillTriggerSource::kPopup, /*card_has_cvc=*/true));
 }
 
 // Verify that `WillFillCreditCardNumberOrCvc` returns false on a form where
@@ -1747,8 +1739,7 @@ TEST_F(FieldFillingPaymentsUtilTest,
 
   EXPECT_FALSE(WillFillCreditCardNumberOrCvc(
       form_structure.fields(), *form_structure.fields()[0],
-      AutofillTriggerSource::kPopup, /*card_has_cvc=*/false,
-      AutocompleteUnrecognizedBehavior::kSuggestionsSuppressed));
+      AutofillTriggerSource::kPopup, /*card_has_cvc=*/false));
 }
 
 // Returns a field of `types` whose current (non-empty) value was autofilled

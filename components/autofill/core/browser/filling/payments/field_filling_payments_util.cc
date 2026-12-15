@@ -557,8 +557,7 @@ bool WillFillCreditCardNumberOrCvc(
     base::span<const std::unique_ptr<AutofillField>> fields,
     const AutofillField& trigger_field,
     AutofillTriggerSource trigger_source,
-    bool card_has_cvc,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) {
+    bool card_has_cvc) {
   FieldTypeSet fillable_field_types({CREDIT_CARD_NUMBER});
   // Add CVC field types to `fillable_field_types` if CVC storage is enabled and
   // the card to be filled has a CVC saved.
@@ -585,7 +584,7 @@ bool WillFillCreditCardNumberOrCvc(
                    *field, trigger_field,
                    FormFiller::RefillOptions::NotRefill(), type_count,
                    /*blocked_fields=*/{}, FillingProduct::kCreditCard,
-                   trigger_source, ac_unrecognized_behavior)
+                   trigger_source)
                    .empty();
       };
 

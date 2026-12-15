@@ -115,8 +115,7 @@ void FormEventLoggerBase::OnDidInteractWithAutofillableForm(
 void FormEventLoggerBase::OnDidIdentifyForm(
     const FormStructure& form,
     FormIdentificationTime identification_time) {
-  DenseSet<FormTypeNameForLogging> form_types =
-      GetFormTypesForLogging(form, GetAcUnrecognizedBehavior(owner_->client()));
+  DenseSet<FormTypeNameForLogging> form_types = GetFormTypesForLogging(form);
   CHECK(!form_types.empty());
   switch (identification_time) {
     case FormIdentificationTime::kAfterLocalHeuristics:
@@ -191,8 +190,7 @@ void FormEventLoggerBase::OnWillSubmitForm(const FormStructure& form) {
   if (has_logged_will_submit_)
     return;
   has_logged_will_submit_ = true;
-  submitted_form_types_ =
-      GetFormTypesForLogging(form, GetAcUnrecognizedBehavior(owner_->client()));
+  submitted_form_types_ = GetFormTypesForLogging(form);
 
   // Determine whether logging of email-heuristic only metrics is required.
   is_heuristic_only_email_form_ =
@@ -262,8 +260,7 @@ void FormEventLoggerBase::
 void FormEventLoggerBase::Log(FormEvent event, const FormStructure& form) {
   DCHECK_LT(event, NUM_FORM_EVENTS);
   form_events_set_[form.global_id()].insert(event);
-  for (FormTypeNameForLogging form_type : GetFormTypesForLogging(
-           form, GetAcUnrecognizedBehavior(owner_->client()))) {
+  for (FormTypeNameForLogging form_type : GetFormTypesForLogging(form)) {
     std::string name(
         base::StrCat({"Autofill.FormEvents.",
                       FormTypeNameForLoggingToStringView(form_type)}));
@@ -277,9 +274,7 @@ void FormEventLoggerBase::Log(FormEvent event, const FormStructure& form) {
   // Log UKM metrics for only autofillable form events.
   if (IsAutofillable(form)) {
     client().GetFormInteractionsUkmLogger().LogFormEvent(
-        driver().GetPageUkmSourceId(), event,
-        GetFormTypesForLogging(form,
-                               GetAcUnrecognizedBehavior(owner_->client())),
+        driver().GetPageUkmSourceId(), event, GetFormTypesForLogging(form),
         form.form_parsed_timestamp());
   }
 }

@@ -90,8 +90,7 @@ class AddressFormEventLogger : public FormEventLoggerBase {
   DenseSet<FormTypeNameForLogging> GetSupportedFormTypeNamesForLogging()
       const override;
   DenseSet<FormTypeNameForLogging> GetFormTypesForLogging(
-      const FormStructure& form,
-      AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) const override;
+      const FormStructure& form) const override;
 
  private:
   // All profile categories for which the user has at least one profile stored.

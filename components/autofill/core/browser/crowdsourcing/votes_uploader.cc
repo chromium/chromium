@@ -447,7 +447,7 @@ void VotesUploader::UploadVote(
         *submitted_form, submitted_form->form_parsed_timestamp(),
         initial_interaction_timestamp, submission_timestamp,
         client_->GetFormInteractionsUkmLogger(), ukm_source_id,
-        observed_submission, GetAcUnrecognizedBehavior(*client_));
+        observed_submission);
   }
   if (!parsing_permissions.contains(FormParsingPermission::kServerUpload)) {
     return;

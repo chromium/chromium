@@ -459,21 +459,18 @@ const char* SubmissionSourceToString(SubmissionSource source) {
 
 // Checks if the `credit_card` needs to be fetched in order to complete the
 // current filling flow.
-bool ShouldFetchCreditCard(
-    const FormStructure& form,
-    const AutofillField& trigger_field,
-    const CreditCard& credit_card,
-    AutofillTriggerSource trigger_source,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) {
+bool ShouldFetchCreditCard(const FormStructure& form,
+                           const AutofillField& trigger_field,
+                           const CreditCard& credit_card,
+                           AutofillTriggerSource trigger_source) {
   if (credit_card.is_bnpl_card()) {
     // This is a BNPL VCN, so fetching is not needed because an authentication
     // already happened.
     return false;
   }
-  if (WillFillCreditCardNumberOrCvc(form.fields(), trigger_field,
-                                    trigger_source,
-                                    /*card_has_cvc=*/!credit_card.cvc().empty(),
-                                    ac_unrecognized_behavior)) {
+  if (WillFillCreditCardNumberOrCvc(
+          form.fields(), trigger_field, trigger_source,
+          /*card_has_cvc=*/!credit_card.cvc().empty())) {
     return true;
   }
   // This happens for web sites which cache all credit card details except for
@@ -1179,8 +1176,7 @@ void BrowserAutofillManager::LogSubmissionMetrics(
   if (!metrics_->initial_interaction_timestamp.is_null()) {
     base::TimeDelta time_from_interaction_to_submission =
         base::TimeTicks::Now() - metrics_->initial_interaction_timestamp;
-    DenseSet<FormType> form_types =
-        submitted_form->GetFormTypes(GetAcUnrecognizedBehavior(client()));
+    DenseSet<FormType> form_types = submitted_form->GetFormTypes();
     bool card_form = form_types.contains(FormType::kCreditCardForm);
     bool address_form = form_types.contains(FormType::kAddressForm);
     if (card_form) {
@@ -1779,8 +1775,7 @@ void BrowserAutofillManager::GenerateSuggestionsAndMaybeShowUIPhase2(
 
   const bool do_not_generate_autofill_suggestions =
       !form_structure || !autofill_field ||
-      SuppressSuggestionsForAutocompleteUnrecognizedField(
-          *autofill_field, GetAcUnrecognizedBehavior(client())) ||
+      SuppressSuggestionsForAutocompleteUnrecognizedField(*autofill_field) ||
       IsTriggerSourceOnlyRelevantForCompose(trigger_source);
   std::vector<Suggestion> suggestions =
       !do_not_generate_autofill_suggestions
@@ -2182,8 +2177,7 @@ void BrowserAutofillManager::FillOrPreviewCreditCardForm(
       case AutofillTriggerSource::kGlic:
       case AutofillTriggerSource::kOmniboxAutofill:
         return ShouldFetchCreditCard(form, trigger_field, credit_card,
-                                     trigger_source,
-                                     GetAcUnrecognizedBehavior(client()));
+                                     trigger_source);
       case AutofillTriggerSource::kScanCreditCard:
       case AutofillTriggerSource::kDevtools:
       case AutofillTriggerSource::kCreditCardSaveAndFill:
@@ -3278,8 +3272,7 @@ void BrowserAutofillManager::OnDidIdentifyFormForMetrics(
         return FormIdentificationTime::kAfterServerPredictions;
     }
   }();
-  DenseSet<FormType> form_types =
-      form_structure.GetFormTypes(GetAcUnrecognizedBehavior(client()));
+  DenseSet<FormType> form_types = form_structure.GetFormTypes();
   const bool card_form = form_types.contains(FormType::kCreditCardForm) ||
                          form_types.contains(FormType::kStandaloneCvcForm);
   const bool address_form = form_types.contains(FormType::kAddressForm);
@@ -3533,8 +3526,7 @@ void BrowserAutofillManager::ProcessFieldLogEventsInForm(
     client().GetFormInteractionsUkmLogger().LogFocusedComplexFormAtFormRemove(
         driver().GetPageUkmSourceId(), form_structure, form_events,
         metrics_->initial_interaction_timestamp,
-        metrics_->form_submitted_timestamp,
-        GetAcUnrecognizedBehavior(client()));
+        metrics_->form_submitted_timestamp);
   }
 
   for (const std::unique_ptr<AutofillField>& autofill_field : form_structure) {

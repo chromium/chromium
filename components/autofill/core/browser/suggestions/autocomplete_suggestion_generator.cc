@@ -102,18 +102,15 @@ void AutocompleteSuggestionGenerator::GenerateSuggestions(
     return;
   }
 
-  auto is_autofillable = [ac_unrecognized_behavior =
-                              GetAcUnrecognizedBehavior(client)](
-                             const std::unique_ptr<AutofillField>& field) {
-    return !field->ShouldSuppressSuggestionsAndFillingByDefault(
-               ac_unrecognized_behavior) &&
+  auto is_autofillable = [](const std::unique_ptr<AutofillField>& field) {
+    return !field->ShouldSuppressSuggestionsAndFillingByDefault() &&
            !field->Type().GetTypes().contains(UNKNOWN_TYPE);
   };
   // If Autofill (not Autocomplete) suggestions may be shown on some other field
   // of the form, we want to suppress Autocomplete suggestions on this field.
   if (trigger_autofill_field &&
       SuppressSuggestionsForAutocompleteUnrecognizedField(
-          *trigger_autofill_field, GetAcUnrecognizedBehavior(client)) &&
+          *trigger_autofill_field) &&
       std::ranges::any_of(*form_structure, is_autofillable)) {
     std::move(callback).Run({SuggestionDataSource::kAutocomplete, {}});
     return;

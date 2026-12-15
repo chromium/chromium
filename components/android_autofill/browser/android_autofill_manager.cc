@@ -45,8 +45,7 @@ namespace {
 // `FormStructure::GetFormTypes()`.
 FieldTypeGroup ComputeFieldTypeGroup(
     const AutofillField& field,
-    const password_manager::PasswordForm* pw_form,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) {
+    const password_manager::PasswordForm* pw_form) {
   if (pw_form && pw_form->IsLikelyLoginForm()) {
     if (field.renderer_id() == pw_form->username_element_renderer_id) {
       return FieldTypeGroup::kUsernameField;
@@ -55,8 +54,7 @@ FieldTypeGroup ComputeFieldTypeGroup(
       return FieldTypeGroup::kPasswordField;
     }
   }
-  if (field.ShouldSuppressSuggestionsAndFillingByDefault(
-          ac_unrecognized_behavior)) {
+  if (field.ShouldSuppressSuggestionsAndFillingByDefault()) {
     return FieldTypeGroup::kNoGroup;
   }
   return GroupTypeOfFieldType(GetMostRelevantFieldType(field.Type()));
@@ -64,13 +62,11 @@ FieldTypeGroup ComputeFieldTypeGroup(
 
 DenseSet<FormType> GetFormTypesForLogging(
     const FormStructure& form_structure,
-    const password_manager::PasswordForm* pw_form,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) {
+    const password_manager::PasswordForm* pw_form) {
   DenseSet<FormType> form_types(
       form_structure.fields(),
       [&](const std::unique_ptr<AutofillField>& field) {
-        return FieldTypeGroupToFormType(
-            ComputeFieldTypeGroup(*field, pw_form, ac_unrecognized_behavior));
+        return FieldTypeGroupToFormType(ComputeFieldTypeGroup(*field, pw_form));
       });
   form_types.erase(FormType::kUnknownFormType);
   return form_types;
@@ -432,8 +428,7 @@ AndroidAutofillManager::GetEventFormLoggers(
     const FormStructure& form_structure) {
   DenseSet<FormTypeNameForLogging> form_type_names;
   for (FormType form_type : GetFormTypesForLogging(
-           form_structure, FindCachedPasswordForm(form_structure),
-           GetAcUnrecognizedBehavior(client()))) {
+           form_structure, FindCachedPasswordForm(form_structure))) {
     form_type_names.insert_all(
         GetFormTypeNamesForLogging(form_structure, form_type));
   }
@@ -459,8 +454,7 @@ AndroidAutofillManager::GetEventFormLoggers(const FormGlobalId& form_id,
     return {};
   }
   const FormType form_type = FieldTypeGroupToFormType(
-      ComputeFieldTypeGroup(*field, FindCachedPasswordForm(*form),
-                            GetAcUnrecognizedBehavior(client())));
+      ComputeFieldTypeGroup(*field, FindCachedPasswordForm(*form)));
   std::vector<AndroidFormEventLogger*> loggers;
   for (FormTypeNameForLogging form_type_name :
        GetFormTypeNamesForLogging(*form, form_type)) {

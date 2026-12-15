@@ -227,9 +227,8 @@ AddressFormEventLogger::GetSupportedFormTypeNamesForLogging() const {
 }
 
 DenseSet<FormTypeNameForLogging> AddressFormEventLogger::GetFormTypesForLogging(
-    const FormStructure& form,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) const {
-  return GetAddressFormTypesForLogging(form, ac_unrecognized_behavior);
+    const FormStructure& form) const {
+  return GetAddressFormTypesForLogging(form);
 }
 
 }  // namespace autofill::autofill_metrics

@@ -1387,7 +1387,7 @@ void AutofillAiSuggestionGenerator::GenerateSuggestions(
 
   if ((!is_fillable && !should_show_private_inference_notice) ||
       SuppressSuggestionsForAutocompleteUnrecognizedField(
-          *trigger_autofill_field, GetAcUnrecognizedBehavior(client))) {
+          *trigger_autofill_field)) {
     callback({SuggestionDataSource::kAutofillAi, {}});
     return;
   }

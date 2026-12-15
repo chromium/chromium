@@ -147,10 +147,8 @@ bool NeedsReparse(const FormData& live_form, const FormStructure& cached_form) {
              });
 }
 
-bool IsCreditCardFormForSignaturePurposes(
-    const FormStructure& form_structure,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) {
-  return form_structure.GetFormTypes(ac_unrecognized_behavior) ==
+bool IsCreditCardFormForSignaturePurposes(const FormStructure& form_structure) {
+  return form_structure.GetFormTypes() ==
          DenseSet<FormType>{FormType::kCreditCardForm};
 }
 
@@ -1137,8 +1135,7 @@ void AutofillManager::UpdateFormCache(
                                           base::PassKey<AutofillManager>());
     apply_predictions(*cached_form_structure);
     if (preserve_signatures ||
-        IsCreditCardFormForSignaturePurposes(
-            *cached_form_structure, GetAcUnrecognizedBehavior(client()))) {
+        IsCreditCardFormForSignaturePurposes(*cached_form_structure)) {
       // Not updating signatures of credit card forms is legacy behavior. We
       // believe that the signatures are kept stable for voting purposes.
       // Credit card forms are those which contain only credit card fields.

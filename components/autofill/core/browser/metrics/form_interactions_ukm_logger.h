@@ -152,8 +152,7 @@ class FormInteractionsUkmLogger {
       const FormStructure& form_structure,
       FormEventSet form_events,
       base::TimeTicks initial_interaction_timestamp,
-      base::TimeTicks form_submitted_timestamp,
-      AutocompleteUnrecognizedBehavior ac_unrecognized_behavior);
+      base::TimeTicks form_submitted_timestamp);
   void LogKeyMetrics(ukm::SourceId ukm_source_id,
                      const DenseSet<FormTypeNameForLogging>& form_types,
                      bool data_to_fill_available,

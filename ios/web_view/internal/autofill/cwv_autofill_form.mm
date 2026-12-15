@@ -19,8 +19,7 @@
 
     _type = CWVAutofillFormTypeUnknown;
     autofill::DenseSet<autofill::FormType> formTypes =
-        formStructure.GetFormTypes(
-            autofill::AutocompleteUnrecognizedBehavior::kSuggestionsSuppressed);
+        formStructure.GetFormTypes();
     if (formTypes.contains(autofill::FormType::kAddressForm)) {
       _type |= CWVAutofillFormTypeAddresses;
     }

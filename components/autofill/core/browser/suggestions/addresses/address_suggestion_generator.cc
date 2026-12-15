@@ -670,7 +670,7 @@ MaybeFetchAddressOnTypingSuggestionData(
   }
   if (trigger_autofill_field &&
       SuppressSuggestionsForAutocompleteUnrecognizedField(
-          *trigger_autofill_field, GetAcUnrecognizedBehavior(client))) {
+          *trigger_autofill_field)) {
     return {};
   }
 
@@ -926,7 +926,7 @@ std::vector<AutofillProfile> MaybeFetchRegularAddressSuggestionData(
     return {};
   }
   if (SuppressSuggestionsForAutocompleteUnrecognizedField(
-          *trigger_autofill_field, GetAcUnrecognizedBehavior(client))) {
+          *trigger_autofill_field)) {
     return {};
   }
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)

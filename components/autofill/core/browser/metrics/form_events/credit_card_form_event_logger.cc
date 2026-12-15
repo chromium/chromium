@@ -607,8 +607,7 @@ void CreditCardFormEventLogger::Log(FormEvent event,
     };
     return ".WithBothServerAndLocalData";
   }();
-  for (FormTypeNameForLogging form_type :
-       GetFormTypesForLogging(form, GetAcUnrecognizedBehavior(client()))) {
+  for (FormTypeNameForLogging form_type : GetFormTypesForLogging(form)) {
     std::string name = base::StrCat(
         {"Autofill.FormEvents.", FormTypeNameForLoggingToStringView(form_type),
          data_suffix});
@@ -920,9 +919,8 @@ CreditCardFormEventLogger::GetSupportedFormTypeNamesForLogging() const {
 
 DenseSet<FormTypeNameForLogging>
 CreditCardFormEventLogger::GetFormTypesForLogging(
-    const FormStructure& form,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) const {
-  return GetCreditCardFormTypesForLogging(form, ac_unrecognized_behavior);
+    const FormStructure& form) const {
+  return GetCreditCardFormTypesForLogging(form);
 }
 
 FormEvent CreditCardFormEventLogger::GetCardNumberStatusFormEvent(

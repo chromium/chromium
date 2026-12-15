@@ -83,7 +83,7 @@ void IdentityCredentialSuggestionGenerator::GenerateSuggestions(
   }
 
   if (SuppressSuggestionsForAutocompleteUnrecognizedField(
-          *trigger_autofill_field, GetAcUnrecognizedBehavior(client))) {
+          *trigger_autofill_field)) {
     callback({SuggestionDataSource::kIdentityCredential, {}});
     return;
   }

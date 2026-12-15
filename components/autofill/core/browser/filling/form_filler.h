@@ -153,8 +153,7 @@ class FormFiller {
       base::flat_map<FieldType, size_t>& type_count,
       const base::flat_set<FieldGlobalId>& blocked_fields,
       FillingProduct filling_product,
-      AutofillTriggerSource trigger_source,
-      AutocompleteUnrecognizedBehavior ac_unrecognized_behavior);
+      AutofillTriggerSource trigger_source);
 
   // Resets states that FormFiller holds and maintains, and cancels pending
   // `OnAfterFillForm()` tasks.

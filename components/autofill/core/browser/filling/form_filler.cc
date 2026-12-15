@@ -658,8 +658,7 @@ DenseSet<FieldFillingSkipReason> FormFiller::GetFillingSkipReasonsForField(
     base::flat_map<FieldType, size_t>& type_count,
     const base::flat_set<FieldGlobalId>& blocked_fields,
     FillingProduct filling_product,
-    AutofillTriggerSource trigger_source,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) {
+    AutofillTriggerSource trigger_source) {
   DenseSet<FieldFillingSkipReason> skip_reasons;
   const bool is_trigger_field = field.global_id() == trigger_field.global_id();
 
@@ -686,8 +685,7 @@ DenseSet<FieldFillingSkipReason> FormFiller::GetFillingSkipReasonsForField(
   // An address fields with unrecognized autocomplete attribute is only filled
   // when it is the field triggering the filling operation.
   add_if(
-      !is_trigger_field && field.ShouldSuppressSuggestionsAndFillingByDefault(
-                               ac_unrecognized_behavior),
+      !is_trigger_field && field.ShouldSuppressSuggestionsAndFillingByDefault(),
       FieldFillingSkipReason::kUnrecognizedAutocompleteAttribute);
 
   // Don't fill unfocusable fields, with the exception of native <select>
@@ -808,9 +806,9 @@ FormFiller::GetFieldFillingSkipReasons(
     // Log events when the fields on the form are filled by autofill
     // suggestion.
     DenseSet<FieldFillingSkipReason> field_skip_reasons =
-        GetFillingSkipReasonsForField(
-            *field, trigger_field, refill_options, type_count, blocked_fields,
-            filling_product, trigger_source, GetAcUnrecognizedBehavior(client));
+        GetFillingSkipReasonsForField(*field, trigger_field, refill_options,
+                                      type_count, blocked_fields,
+                                      filling_product, trigger_source);
 
     // Usually, `skip_reasons[field_id].empty()` before executing the line
     // below. It may not be the case though because FieldGlobalIds may not be

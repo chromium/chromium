@@ -222,9 +222,7 @@ FormGroupFillingStats GetFormFillingStatsForFormType(
   return filling_stats_for_form_type;
 }
 
-void LogFieldFillingStatsAndScore(
-    const FormStructure& form,
-    AutocompleteUnrecognizedBehavior ac_unrecognized_behavior) {
+void LogFieldFillingStatsAndScore(const FormStructure& form) {
   // Tracks how many fields are filled, unfilled or corrected.
   FormGroupFillingStats address_field_stats;
   FormGroupFillingStats postal_address_field_stats;

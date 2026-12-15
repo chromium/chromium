@@ -2188,8 +2188,7 @@ TEST_F(FormStructureTestImpl, GetFormTypes_AutocompleteUnrecognized) {
         AutocompleteParsingResult{.field_type = HtmlFieldType::kUnrecognized});
   }
   FormStructure form_structure(form);
-  EXPECT_THAT(form_structure.GetFormTypes(
-                  AutocompleteUnrecognizedBehavior::kSuggestionsSuppressed),
+  EXPECT_THAT(form_structure.GetFormTypes(),
               UnorderedElementsAre(FormType::kUnknownFormType));
 }
 
