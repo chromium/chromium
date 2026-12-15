@@ -46,6 +46,7 @@
 #include "cc/layers/picture_layer.h"
 #include "cc/test/animation_test_common.h"
 #include "cc/trees/client_layer_tree_host_impl.h"
+#include "cc/trees/effect_node.h"
 #include "cc/trees/single_thread_proxy.h"
 #include "cc/trees/transform_node.h"
 #include "content/test/test_blink_web_unit_test_support.h"
@@ -115,6 +116,7 @@
 #include "third_party/blink/renderer/platform/transforms/transform_operations.h"
 #include "third_party/blink/renderer/platform/transforms/translate_transform_operation.h"
 #include "third_party/blink/renderer/platform/wtf/hash_functions.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/animation/keyframe/animation_curve.h"
 #include "ui/gfx/animation/keyframe/keyframed_animation_curve.h"
@@ -4484,6 +4486,32 @@ class CompositorAnimationTriggerTest : public SimTest {
     return GetDocument().getElementById(AtomicString(id));
   }
 
+  bool HasClipAxisAlignment() {
+    for (const auto& effect_node : GetWebFrameWidget()
+                                       .LayerTreeHostForTesting()
+                                       ->property_trees()
+                                       ->effect_tree()
+                                       .nodes()) {
+      if (effect_node.render_surface_reason ==
+          cc::RenderSurfaceReason::kClipAxisAlignment) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  const TransformPaintPropertyNode* GetTransformNode(Element* element) {
+    return element->GetLayoutObject()
+        ->FirstFragment()
+        .PaintProperties()
+        ->Transform();
+  }
+
+  void RunScript(const StringView& script) {
+    ClassicScript::CreateUnspecifiedScript(script.ToString())
+        ->RunScript(&Window());
+  }
+
   struct ExpectedValue {
     int property;
     double float_val = 0.0;
@@ -6922,6 +6950,430 @@ TEST_F(CompositorAnimationTriggerTest,
   // Trigger creation while mismatched.
   GetDocument().GetDocumentAnimations().UpdateAnimations(
       DocumentLifecycle::kLayoutClean, nullptr, false);
+}
+
+// Regression test for https://crbug.com/593915967.
+TEST_F(CompositorAnimationTriggerTest, FinishedTriggeredRotationAxisAlignment) {
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      @keyframes rot {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(45deg); }
+      }
+      #rotator {
+        position: fixed;
+        top: 50px;
+        left: 50px;
+        width: 200px;
+        height: 200px;
+        animation: rot 10s steps(1, start);
+        animation-trigger: --trig replay;
+      }
+      #clip {
+        width: 200px;
+        height: 200px;
+        overflow: hidden;
+      }
+      #child {
+        width: 400px;
+        height: 400px;
+        background: red;
+        will-change: transform;
+      }
+      #scroller {
+        width: 100px;
+        height: 100px;
+        overflow-y: scroll;
+      }
+      .spacer {
+        height: 400px;
+      }
+      #subject {
+        height: 50px;
+        timeline-trigger: --trig view() contain;
+      }
+    </style>
+    <div id="rotator"><div id="clip"><div id="child"></div></div></div>
+    <div id="scroller">
+      <div class="spacer"></div>
+      <div id="subject"></div>
+      <div class="spacer"></div>
+    </div>
+    <script>
+      document.getElementById('rotator').getAnimations()[0].finish();
+    </script>
+  )HTML");
+  Compositor().BeginFrame();
+  GetAnimationHostImpl()->PromoteScrollTimelinesPendingToActive();
+
+  Element* rotator = GetElement("rotator");
+  ASSERT_TRUE(rotator->GetElementAnimations());
+  ASSERT_EQ(rotator->GetElementAnimations()->Animations().size(), 1u);
+  Animation* anim = rotator->GetElementAnimations()->Animations().begin()->key;
+  EXPECT_EQ(anim->CalculateAnimationPlayState(),
+            V8AnimationPlayState::Enum::kFinished);
+  const auto* transform = GetTransformNode(rotator);
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->HasActiveTransformAnimation());
+  EXPECT_FALSE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_FALSE(rotator->GetElementAnimations()->IsIdentityOrTranslation());
+  EXPECT_TRUE(HasClipAxisAlignment());
+
+  // Scroll the trigger subject into view so the trigger replays the rotation.
+  RunScript("document.getElementById('scroller').scrollTop = 375;");
+  Compositor().BeginFrame(0.016, /*raster=*/true);
+  Compositor().BeginFrame(0.016, /*raster=*/true);
+
+  EXPECT_EQ(anim->CalculateAnimationPlayState(),
+            V8AnimationPlayState::Enum::kRunning);
+  transform = GetTransformNode(rotator);
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->HasActiveTransformAnimation());
+  EXPECT_FALSE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_FALSE(rotator->GetElementAnimations()->IsIdentityOrTranslation());
+  EXPECT_TRUE(HasClipAxisAlignment());
+}
+
+// Regression test for https://crbug.com/593915967.
+TEST_F(CompositorAnimationTriggerTest,
+       UnresolvedTriggerAttachmentAxisAlignment) {
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      @keyframes rot {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(45deg); }
+      }
+      #rotator {
+        width: 100px;
+        height: 100px;
+        animation: rot 10s steps(1, start);
+        animation-trigger: --missing replay;
+      }
+    </style>
+    <div id="rotator"></div>
+    <script>
+      document.getElementById('rotator').getAnimations()[0].finish();
+    </script>
+  )HTML");
+  Compositor().BeginFrame();
+
+  Element* rotator = GetElement("rotator");
+  const auto* transform = GetTransformNode(rotator);
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->HasActiveTransformAnimation());
+  EXPECT_FALSE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_FALSE(rotator->GetElementAnimations()->IsIdentityOrTranslation());
+}
+
+// Regression test for https://crbug.com/593915967.
+TEST_F(CompositorAnimationTriggerTest,
+       CSSAnimationTriggerAddedAfterFirstPaint) {
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      @keyframes slide {
+        from { transform: translateX(0px); }
+        to { transform: translateX(10px); }
+      }
+      @keyframes rot {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(45deg); }
+      }
+      #rotator {
+        width: 100px;
+        height: 100px;
+        animation: slide 10s paused, rot 10s steps(1, start);
+      }
+      #clip {
+        width: 100px;
+        height: 100px;
+        overflow: hidden;
+      }
+      #child {
+        width: 200px;
+        height: 200px;
+        background: red;
+        will-change: transform;
+      }
+      #scroller {
+        width: 100px;
+        height: 100px;
+        overflow-y: scroll;
+      }
+      .spacer { height: 400px; }
+      #subject {
+        height: 50px;
+        timeline-trigger: --trig view() contain;
+      }
+    </style>
+    <div id="rotator"><div id="clip"><div id="child"></div></div></div>
+    <div id="scroller">
+      <div class="spacer"></div>
+      <div id="subject"></div>
+      <div class="spacer"></div>
+    </div>
+    <script>
+      rotator.getAnimations()[1].finish();
+    </script>
+  )HTML");
+  Compositor().BeginFrame();
+
+  Element* rotator = GetElement("rotator");
+  const auto* transform = GetTransformNode(rotator);
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->HasActiveTransformAnimation());
+  EXPECT_TRUE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_TRUE(rotator->GetElementAnimations()->IsIdentityOrTranslation());
+  EXPECT_FALSE(HasClipAxisAlignment());
+
+  // Attach a CSS animation-trigger to the finished rotation after first paint
+  // while HasCurrentTransformAnimation is already true from `slide`.
+  RunScript("rotator.style.animationTrigger = 'none, --trig replay';");
+  Compositor().BeginFrame();
+
+  transform = GetTransformNode(rotator);
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->HasActiveTransformAnimation());
+  EXPECT_FALSE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_FALSE(rotator->GetElementAnimations()->IsIdentityOrTranslation());
+  EXPECT_TRUE(HasClipAxisAlignment());
+
+  // Removing the CSS trigger restores axis alignment.
+  RunScript("rotator.style.animationTrigger = 'none';");
+  Compositor().BeginFrame();
+
+  transform = GetTransformNode(rotator);
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->HasActiveTransformAnimation());
+  EXPECT_TRUE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_TRUE(rotator->GetElementAnimations()->IsIdentityOrTranslation());
+  EXPECT_FALSE(HasClipAxisAlignment());
+}
+
+// Regression test for https://crbug.com/593915967.
+TEST_F(CompositorAnimationTriggerTest,
+       TriggeredAnimationFlagsOnMultipleAndUpdatedCSSAnimations) {
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style id="sheet">
+      @keyframes fade {
+        from { opacity: 0.5; }
+        to { opacity: 1; }
+      }
+      @keyframes slide {
+        from { transform: translateX(0px); }
+        to { transform: translateX(10px); }
+      }
+      #target {
+        width: 100px;
+        height: 100px;
+        animation: fade 10s, slide 10s;
+        animation-trigger: none, --trig replay;
+      }
+      #scroller {
+        width: 100px;
+        height: 100px;
+        overflow-y: scroll;
+      }
+      .spacer { height: 400px; }
+      #subject {
+        height: 50px;
+        timeline-trigger: --trig view() contain;
+      }
+    </style>
+    <div id="target"></div>
+    <div id="scroller">
+      <div class="spacer"></div>
+      <div id="subject"></div>
+      <div class="spacer"></div>
+    </div>
+    <script>
+      target.getAnimations()[1].finish();
+    </script>
+  )HTML");
+  Compositor().BeginFrame();
+
+  Element* target = GetElement("target");
+  EXPECT_TRUE(target->ComputedStyleRef().HasCurrentTransformAnimation());
+  const auto* transform = GetTransformNode(target);
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->HasActiveTransformAnimation());
+  EXPECT_TRUE(transform->TransformAnimationIsAxisAligned());
+
+  // Update the finished triggered animation's keyframes via CSSOM to rotate.
+  RunScript(R"JS(
+    const sheet = document.getElementById('sheet').sheet;
+    sheet.deleteRule(1);
+    sheet.insertRule(
+        '@keyframes slide {' +
+        '  from { transform: rotate(0deg); }' +
+        '  to { transform: rotate(45deg); }' +
+        '}',
+        1);
+  )JS");
+  Compositor().BeginFrame();
+
+  EXPECT_TRUE(target->ComputedStyleRef().HasCurrentTransformAnimation());
+  transform = GetTransformNode(target);
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->HasActiveTransformAnimation());
+  EXPECT_FALSE(transform->TransformAnimationIsAxisAligned());
+}
+
+// Regression test for https://crbug.com/593915967.
+TEST_F(CompositorAnimationTriggerTest, RetargetedCSSAnimationTriggerUpdate) {
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style id="sheet">
+      @keyframes slide {
+        from { transform: translateX(0px); }
+        to { transform: translateX(10px); }
+      }
+      @keyframes rot {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(45deg); }
+      }
+      #owner {
+        width: 100px;
+        height: 100px;
+        animation: rot 10s steps(1, start);
+      }
+      #rotator {
+        width: 100px;
+        height: 100px;
+        animation: slide 10s paused;
+      }
+      #clip {
+        width: 100px;
+        height: 100px;
+        overflow: hidden;
+      }
+      #child {
+        width: 200px;
+        height: 200px;
+        background: red;
+        will-change: transform;
+      }
+      #scroller {
+        width: 100px;
+        height: 100px;
+        overflow-y: scroll;
+      }
+      .spacer { height: 400px; }
+      #subject {
+        height: 50px;
+        timeline-trigger: --trig view() contain;
+      }
+    </style>
+    <div id="owner"></div>
+    <div id="rotator"><div id="clip"><div id="child"></div></div></div>
+    <div id="scroller">
+      <div class="spacer"></div>
+      <div id="subject"></div>
+      <div class="spacer"></div>
+    </div>
+    <script>
+      const anim = owner.getAnimations()[0];
+      anim.effect.target = rotator;
+      anim.finish();
+    </script>
+  )HTML");
+  Compositor().BeginFrame();
+
+  Element* owner = GetElement("owner");
+  Element* rotator = GetElement("rotator");
+  EXPECT_FALSE(owner->ComputedStyleRef().HasCurrentTransformAnimation());
+  const auto* transform = GetTransformNode(rotator);
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->HasActiveTransformAnimation());
+  EXPECT_TRUE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_FALSE(HasClipAxisAlignment());
+
+  // Adding a CSS trigger on `#owner` must update `#rotator` (not `#owner`).
+  RunScript("owner.style.animationTrigger = '--trig replay';");
+  Compositor().BeginFrame();
+  Compositor().BeginFrame();
+
+  EXPECT_FALSE(owner->ComputedStyleRef().HasCurrentTransformAnimation());
+  transform = GetTransformNode(rotator);
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->HasActiveTransformAnimation());
+  EXPECT_FALSE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_FALSE(rotator->GetElementAnimations()->IsIdentityOrTranslation());
+  EXPECT_TRUE(HasClipAxisAlignment());
+
+  // Updating `@keyframes rot` via CSSOM to axis-aligned updates `#rotator`.
+  RunScript(R"JS(
+    {
+      const sheet = document.getElementById('sheet').sheet;
+      sheet.deleteRule(1);
+      sheet.insertRule(
+          '@keyframes rot {' +
+          '  from { transform: translateX(0px); }' +
+          '  to { transform: translateX(20px); }' +
+          '}',
+          1);
+    }
+  )JS");
+  Compositor().BeginFrame();
+  Compositor().BeginFrame();
+
+  EXPECT_FALSE(owner->ComputedStyleRef().HasCurrentTransformAnimation());
+  transform = GetTransformNode(rotator);
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->HasActiveTransformAnimation());
+  EXPECT_TRUE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_TRUE(rotator->GetElementAnimations()->IsIdentityOrTranslation());
+  EXPECT_FALSE(HasClipAxisAlignment());
+
+  // Updating `@keyframes rot` back to a rotation updates `#rotator` again.
+  RunScript(R"JS(
+    {
+      const sheet = document.getElementById('sheet').sheet;
+      sheet.deleteRule(1);
+      sheet.insertRule(
+          '@keyframes rot {' +
+          '  from { transform: rotate(0deg); }' +
+          '  to { transform: rotate(45deg); }' +
+          '}',
+          1);
+    }
+  )JS");
+  Compositor().BeginFrame();
+  Compositor().BeginFrame();
+
+  EXPECT_FALSE(owner->ComputedStyleRef().HasCurrentTransformAnimation());
+  transform = GetTransformNode(rotator);
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->HasActiveTransformAnimation());
+  EXPECT_FALSE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_FALSE(rotator->GetElementAnimations()->IsIdentityOrTranslation());
+  EXPECT_TRUE(HasClipAxisAlignment());
+
+  // Removing the CSS trigger on `#owner` restores axis alignment on `#rotator`.
+  RunScript("owner.style.animationTrigger = 'none';");
+  Compositor().BeginFrame();
+  Compositor().BeginFrame();
+
+  EXPECT_FALSE(owner->ComputedStyleRef().HasCurrentTransformAnimation());
+  transform = GetTransformNode(rotator);
+  ASSERT_TRUE(transform);
+  EXPECT_TRUE(transform->HasActiveTransformAnimation());
+  EXPECT_TRUE(transform->TransformAnimationIsAxisAligned());
+  EXPECT_TRUE(rotator->GetElementAnimations()->IsIdentityOrTranslation());
+  EXPECT_FALSE(HasClipAxisAlignment());
 }
 
 TEST_P(AnimationCompositorAnimationsTest,

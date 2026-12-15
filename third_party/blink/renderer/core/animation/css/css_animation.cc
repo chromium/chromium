@@ -150,6 +150,12 @@ CSSAnimation::PlayStateTransitionScope::~PlayStateTransitionScope() {
     animation_.ignore_css_play_state_ = true;
 }
 
+bool CSSAnimation::HasTrigger() const {
+  // A CSSAnimation that declares `animation-trigger` is considered to have a
+  // trigger in anticipation of eventually resolving to an actual trigger.
+  return trigger_attachments_ || Animation::HasTrigger();
+}
+
 void CSSAnimation::SetNamedTriggerAttachment(
     Member<const TriggerScopedName> scope,
     AnimationTrigger* trigger) {

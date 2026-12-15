@@ -4121,6 +4121,10 @@ const HeapHashSet<WeakMember<AnimationTrigger>>& Animation::GetTriggers() {
   return triggers_;
 }
 
+bool Animation::HasTrigger() const {
+  return !triggers_.empty();
+}
+
 void Animation::DisassociateTriggers() {
   if (auto* css_animation = DynamicTo<CSSAnimation>(this)) {
     // Style changes, including changes to animation-trigger, don't attach the

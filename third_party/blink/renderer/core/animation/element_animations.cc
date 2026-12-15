@@ -64,8 +64,10 @@ bool ElementAnimations::UpdateBoxSizeAndCheckTransformAxisAlignment(
   for (auto& entry : animations_) {
     Animation& animation = *entry.key;
     if (auto* effect = DynamicTo<KeyframeEffect>(animation.effect())) {
-      if (!effect->IsCurrent() && !effect->IsInEffect())
+      if (!effect->IsCurrent() && !effect->IsInEffect() &&
+          !animation.HasTrigger()) {
         continue;
+      }
       if (!effect->UpdateBoxSizeAndCheckTransformAxisAlignment(box_size))
         preserves_axis_alignment = false;
     }
@@ -75,9 +77,12 @@ bool ElementAnimations::UpdateBoxSizeAndCheckTransformAxisAlignment(
 
 bool ElementAnimations::IsIdentityOrTranslation() const {
   for (auto& entry : animations_) {
-    if (auto* effect = DynamicTo<KeyframeEffect>(entry.key->effect())) {
-      if (!effect->IsCurrent() && !effect->IsInEffect())
+    Animation& animation = *entry.key;
+    if (auto* effect = DynamicTo<KeyframeEffect>(animation.effect())) {
+      if (!effect->IsCurrent() && !effect->IsInEffect() &&
+          !animation.HasTrigger()) {
         continue;
+      }
       if (!effect->IsIdentityOrTranslation())
         return false;
     }

@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_ANIMATION_CSS_CSS_ANIMATION_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_ANIMATION_CSS_CSS_ANIMATION_H_
 
+#include "base/check.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/core/animation/animation.h"
 #include "third_party/blink/renderer/core/core_export.h"
@@ -68,6 +69,7 @@ class CORE_EXPORT CSSAnimation : public Animation {
   // the new value will be ignored.
   void SetRange(const std::optional<TimelineOffset>& range_start,
                 const std::optional<TimelineOffset>& range_end) override;
+  bool HasTrigger() const override;
 
   // When set, subsequent changes to animation-<property> no longer affect
   // <property>.
@@ -94,11 +96,13 @@ class CORE_EXPORT CSSAnimation : public Animation {
   // depends on computed values.
   void FlushPendingUpdates() const override { FlushStyles(); }
 
-  const Member<const StyleTriggerAttachmentVector>& GetTriggerAttachments() {
+  const Member<const StyleTriggerAttachmentVector>& GetTriggerAttachments()
+      const {
     return trigger_attachments_;
   }
   void SetTriggerAttachments(
       const Member<const StyleTriggerAttachmentVector>& attachments) {
+    CHECK(!attachments || !attachments->empty());
     trigger_attachments_ = attachments;
   }
 
