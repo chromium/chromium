@@ -1776,11 +1776,7 @@ void UserSessionManager::UserProfileInitialized(Profile* profile,
               &UserSessionManager::CompleteProfileCreateAfterAuthTransfer,
               GetUserSessionManagerAsWeakPtr(), profile));
     } else {
-      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE,
-          base::BindOnce(
-              &UserSessionManager::CompleteProfileCreateAfterAuthTransfer,
-              GetUserSessionManagerAsWeakPtr(), profile));
+      CompleteProfileCreateAfterAuthTransfer(profile);
     }
     return;
   }
