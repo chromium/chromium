@@ -2657,8 +2657,7 @@ TEST_F(GeminiActuationHandlerTest,
 
 // Tests that `dispatchCreateTaskRequest:` records the conversation ID in the
 // task's `TaskSourceInfo`.
-TEST_F(GeminiActuationHandlerTest,
-       DispatchCreateTaskRequest_SetsConversationIDAsSourceID) {
+TEST_F(GeminiActuationHandlerTest, DispatchCreateTaskRequest_SetsConversation) {
   GeminiActuationHandler* handler = CreateHandler();
   SendChatMessage(handler);
   TestActorTaskLifecycleObserver* observer =
@@ -2686,7 +2685,10 @@ TEST_F(GeminiActuationHandlerTest,
   ASSERT_TRUE(start_future.Wait());
   const actor::TaskSourceInfo& source_info = start_future.Get<1>();
   EXPECT_EQ(actor::TaskSourceInfo::Client::kGlic, source_info.type);
-  EXPECT_EQ(std::optional<std::string>("conversation_id"), source_info.id);
+  EXPECT_EQ((actor::TaskSourceInfo::Conversation{
+                actor::TaskSourceInfo::Conversation::Provider::kGemini,
+                "conversation_id"}),
+            source_info.conversation);
 
   [handler disconnect];
 }

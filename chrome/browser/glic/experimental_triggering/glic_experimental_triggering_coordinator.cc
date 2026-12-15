@@ -2131,8 +2131,7 @@ class ExperimentalTriggeringUpdatesHandler
           BuildChromeErrorMetadata(kErrorCodeEtCannotActOnWeb));
     }
 
-    actor::TaskSourceInfo source_info(actor::TaskSourceInfo::Client::kGlic,
-                                      context_id_);
+    actor::TaskSourceInfo source_info(actor::TaskSourceInfo::Client::kGlic);
 
     // The only thing this flow needs to return to the server is the result of
     // the script tools themselves, so disable everything else. Skipping the

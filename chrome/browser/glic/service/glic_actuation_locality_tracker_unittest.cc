@@ -405,6 +405,11 @@ class GlicActuationLocalityTrackerTest : public testing::Test {
   }
 
   void TearDown() override {
+    if (actor_handler_.is_bound()) {
+      instance_->GetActorTaskManager()->UnbindSession();
+      actor_handler_.reset();
+      actor_client_receiver_.reset();
+    }
     instance_.reset();
     actor_service_ = nullptr;
     tabs_.clear();
@@ -440,6 +445,24 @@ class GlicActuationLocalityTrackerTest : public testing::Test {
         actor::ActorSurfaceHandle::From(tab.tab_state.tab.GetHandle()),
         /*stop_task_on_detach=*/false, future.GetCallback());
     actor::ExpectOkResult(future);
+  }
+
+  actor::ActorTask* CreateTaskThroughActorTaskManager() {
+    if (!actor_handler_.is_bound()) {
+      CHECK(instance_->GetActorTaskManager());
+      instance_->GetActorTaskManager()->Bind(
+          actor_handler_.BindNewPipeAndPassReceiver(),
+          actor_client_receiver_.InitWithNewPipeAndPassRemote());
+    }
+    base::test::TestFuture<
+        base::expected<int32_t, mojom::CreateTaskErrorReason>>
+        create_future;
+    actor_handler_->CreateTask(/*task_options=*/nullptr,
+                               create_future.GetCallback());
+    if (!create_future.Get().has_value()) {
+      return nullptr;
+    }
+    return actor_service_->GetTask(actor::TaskId(create_future.Get().value()));
   }
 
   void RegisterConversation(const std::string& conversation_id) {
@@ -490,6 +513,8 @@ class GlicActuationLocalityTrackerTest : public testing::Test {
   std::unique_ptr<content::TestWebContentsFactory> web_contents_factory_;
   std::vector<std::unique_ptr<TrackerTestTab>> tabs_;
   std::unique_ptr<GlicInstanceImpl> instance_;
+  mojo::Remote<mojom::ActorHandler> actor_handler_;
+  mojo::PendingReceiver<mojom::ActorClient> actor_client_receiver_;
 };
 
 TEST_F(GlicActuationLocalityTrackerTest,
@@ -833,7 +858,19 @@ TEST_F(GlicActuationLocalityTrackerTest,
 }
 
 TEST_F(GlicActuationLocalityTrackerTest,
-       RefreshesWhenRegisterConversationBackfillsPendingTaskSourceId) {
+       CreateTaskWithRegisteredConversationSetsSourceConversation) {
+  RegisterConversation("conv-registered");
+
+  actor::ActorTask* task = CreateTaskThroughActorTaskManager();
+  ASSERT_TRUE(task);
+  EXPECT_EQ(task->source_info().conversation,
+            (actor::TaskSourceInfo::Conversation{
+                actor::TaskSourceInfo::Conversation::Provider::kGemini,
+                "conv-registered"}));
+}
+
+TEST_F(GlicActuationLocalityTrackerTest,
+       RefreshesWhenRegisterConversationBackfillsPendingTaskConversation) {
   TrackerTestTab* tab_a = CreateTab();
   std::vector<mojom::ActuationLocalityStatePtr> updates;
   auto sub = instance_->actuation_locality_tracker().AddLocalityChangedCallback(
@@ -847,28 +884,9 @@ TEST_F(GlicActuationLocalityTrackerTest,
                   .GetCurrentState()
                   ->is_not_local());
 
-  // Create a task through `GlicActorTaskManager` before registering a
-  // conversation so the task starts without a `source_info().id` and is queued
-  // for backfill.
-  ASSERT_TRUE(instance_->GetActorTaskManager());
-  mojo::Remote<mojom::ActorHandler> actor_handler;
-  mojo::PendingReceiver<mojom::ActorClient> actor_client_receiver;
-  instance_->GetActorTaskManager()->Bind(
-      actor_handler.BindNewPipeAndPassReceiver(),
-      actor_client_receiver.InitWithNewPipeAndPassRemote());
-  base::ScopedClosureRunner unbind_session(
-      base::BindOnce(&GlicActorTaskManager::UnbindSession,
-                     base::Unretained(instance_->GetActorTaskManager())));
-
-  base::test::TestFuture<base::expected<int32_t, mojom::CreateTaskErrorReason>>
-      create_future;
-  actor_handler->CreateTask(/*task_options=*/nullptr,
-                            create_future.GetCallback());
-  ASSERT_TRUE(create_future.Get().has_value());
-  actor::ActorTask* task =
-      actor_service_->GetTask(actor::TaskId(create_future.Get().value()));
+  actor::ActorTask* task = CreateTaskThroughActorTaskManager();
   ASSERT_TRUE(task);
-  EXPECT_FALSE(task->source_info().id.has_value());
+  EXPECT_FALSE(task->source_info().conversation.has_value());
 
   // Do not pump the run loop after `AddTab()`: the real
   // `GlicActorClientSession` delegate posts
@@ -881,11 +899,11 @@ TEST_F(GlicActuationLocalityTrackerTest,
       actor::ActorSurfaceHandle::From(tab_a->tab_state.tab.GetHandle())));
   EXPECT_TRUE(updates.empty());
 
-  // `GlicInstanceImpl::RegisterConversation()` backfills `task->SetSourceId()`
-  // before notifying `OnInstanceConversationRegistered()`, so the tracker
-  // immediately picks up `tab_a` without a separate `SetSourceId` hook.
   RegisterConversation("conv-backfill");
-  EXPECT_EQ(task->source_info().id, "conv-backfill");
+  EXPECT_EQ(task->source_info().conversation,
+            (actor::TaskSourceInfo::Conversation{
+                actor::TaskSourceInfo::Conversation::Provider::kGemini,
+                "conv-backfill"}));
   ASSERT_EQ(updates.size(), 1u);
   ASSERT_TRUE(updates[0]->is_local_tab());
   EXPECT_FALSE(updates[0]->get_local_tab()->is_adjacent);

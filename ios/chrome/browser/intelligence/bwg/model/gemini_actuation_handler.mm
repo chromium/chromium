@@ -809,10 +809,14 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     return;
   }
 
-  std::string sourceID = base::SysNSStringToUTF8(conversationID);
+  std::string conversationIDString = base::SysNSStringToUTF8(conversationID);
   actor::ActorTaskOptions options(
       base::SysNSStringToUTF8(request.title),
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic, sourceID),
+      actor::TaskSourceInfo(
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              conversationIDString}),
       _policyChecker);
   __weak GeminiActuationHandler* weakSelf = self;
   actor::ActorTaskId taskID = _actorService->CreateTask(
@@ -824,7 +828,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
       taskID, base::BindRepeating(&ConfirmNavigationWithProvider, weakSelf,
                                   conversationID));
   _taskToWebStateIDMap[taskID] = targetWebState->GetUniqueIdentifier();
-  _conversationToTaskIDMap[std::move(sourceID)] = taskID;
+  _conversationToTaskIDMap[std::move(conversationIDString)] = taskID;
 }
 
 - (void)finishCreateTaskWithID:(actor::ActorTaskId)taskID

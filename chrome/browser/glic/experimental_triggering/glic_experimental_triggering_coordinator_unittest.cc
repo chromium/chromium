@@ -63,6 +63,7 @@
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/aggregated_journal.h"
 #include "components/actor/core/journal_details_builder.h"
+#include "components/actor/core/task_source_info.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/optimization_guide/content/browser/page_content_proto_util.h"
 #include "components/policy/core/common/management/management_service.h"
@@ -4449,6 +4450,24 @@ TEST_F(GlicExperimentalTriggeringCoordinatorWithTabTest,
   ASSERT_TRUE(stop_response->task_update.has_value());
   EXPECT_EQ(stop_response->task_update->state, TaskUpdate::State::kStopped);
   EXPECT_EQ(coordinator_->GetUpdatesHandlerMapSizeForTesting(), 0u);
+}
+
+TEST_F(GlicExperimentalTriggeringCoordinatorWithTabTest,
+       ExecuteActions_CreatesTaskWithoutSourceId) {
+  auto* user_data = optimization_guide::DocumentIdentifierUserData::
+      GetOrCreateForCurrentDocument(web_contents_->GetPrimaryMainFrame());
+  ExperimentalTriggeringRequest request = CreateExecuteScriptToolRequest(
+      /*tab_id=*/std::nullopt, user_data->serialized_token());
+
+  auto response = SendRequest(request);
+  ASSERT_FALSE(response.has_value());
+
+  auto* actor_service =
+      actor::ActorKeyedServiceFactory::GetActorKeyedService(profile_);
+  ASSERT_TRUE(actor_service);
+  const auto& active_tasks = actor_service->GetActiveTasks();
+  ASSERT_EQ(active_tasks.size(), 1u);
+  EXPECT_FALSE(active_tasks.begin()->second->source_info().id.has_value());
 }
 
 TEST_F(GlicExperimentalTriggeringCoordinatorWithTabTest,

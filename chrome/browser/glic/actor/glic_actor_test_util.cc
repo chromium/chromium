@@ -68,7 +68,10 @@ void FindFormLabelsRecursively(
 const actor::TaskSourceInfo& MockGlicTaskSourceInfo() {
   constexpr std::string_view kMockConversationId = "123456abcdef";
   static base::NoDestructor<actor::TaskSourceInfo> task_source_info(
-      actor::TaskSourceInfo::Client::kGlic, std::string(kMockConversationId));
+      actor::TaskSourceInfo::Client::kGlic,
+      actor::TaskSourceInfo::Conversation{
+          actor::TaskSourceInfo::Conversation::Provider::kGemini,
+          std::string(kMockConversationId)});
   return *task_source_info.get();
 }
 

@@ -54,6 +54,7 @@
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/journal_details_builder.h"
+#include "components/actor/core/task_source_info.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/critical_actions/core/browser/critical_action_service.h"
 #include "components/critical_actions/core/browser/features.h"
@@ -274,11 +275,17 @@ void GlicActorClientSession::CreateTask(
   task_options.flow_delegate = manager_->actor_flow_delegate_.GetWeakPtr();
   task_options.glic_initial_invocation_source =
       instance_metrics().initial_invocation_source();
+  actor::TaskSourceInfo source_info =
+      conversation_id && !conversation_id->empty()
+          ? actor::TaskSourceInfo(
+                actor::TaskSourceInfo::Client::kGlic,
+                actor::TaskSourceInfo::Conversation{
+                    actor::TaskSourceInfo::Conversation::Provider::kGemini,
+                    *conversation_id})
+          : actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic);
   current_task_id_ = actor_keyed_service().CreateTaskWithOptions(
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                            conversation_id),
-      &actor_policy_checker(), actor::ui::ActorUiStateManager::Get(&profile()),
-      std::move(task_options));
+      source_info, &actor_policy_checker(),
+      actor::ui::ActorUiStateManager::Get(&profile()), std::move(task_options));
   CHECK(!current_task_id_.is_null());
 
   // TODO(b/561944228): CriticalActionService needs conversation_id, this is a
@@ -322,7 +329,9 @@ void GlicActorTaskManager::OnConversationRegistered(
     if (base::StringToInt(task_id_str, &task_id_int)) {
       if (actor::ActorTask* task =
               actor_keyed_service_->GetTask(actor::TaskId(task_id_int))) {
-        task->SetSourceId(conversation_id);
+        task->SetConversation(actor::TaskSourceInfo::Conversation{
+            actor::TaskSourceInfo::Conversation::Provider::kGemini,
+            conversation_id});
       }
     }
   }
