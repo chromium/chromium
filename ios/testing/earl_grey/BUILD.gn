@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//ios/build/chrome_build.gni")
 import("//testing/test.gni")
 
 source_set("eg_app_support+eg2") {
@@ -24,6 +25,13 @@ source_set("eg_app_support+eg2") {
     "coverage_utils.mm",
     "earl_grey_app.h",
   ]
+
+  frameworks = [ "UIKit.framework" ]
+
+  if (!ios_is_perf_test) {
+    sources += [ "eg_show_touches.mm" ]
+    frameworks += [ "QuartzCore.framework" ]
+  }
 }
 
 source_set("eg_test_support+eg2") {
