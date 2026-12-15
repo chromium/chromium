@@ -30,6 +30,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -43,7 +44,8 @@ import org.chromium.components.tab_groups.TabGroupsFeatureMap;
 @RunWith(BaseRobolectricTestRunner.class)
 @DisableFeatures({TabGroupsFeatureMap.UPDATE_TAB_GROUP_COLORS})
 public class TitleBitmapFactoryUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private static final int TAB_STRIP_HEIGHT_PX = 40;
     private static final float MAX_TEXT_HEIGHT = 100.f;
@@ -77,7 +79,6 @@ public class TitleBitmapFactoryUnitTest {
     public void testEnforceMaxTextHeight_AlreadyValid() {
         // Fake a valid text height.
         when(mTextPaint.getFontMetrics()).thenReturn(mFontMetrics);
-        when(mTextPaint.getTextSize()).thenReturn(VALID_TEXT_HEIGHT);
         mFontMetrics.bottom = VALID_TEXT_HEIGHT;
         mFontMetrics.top = 0.f;
 
@@ -214,6 +215,8 @@ public class TitleBitmapFactoryUnitTest {
         Context spyContext = spy(mContext);
         Resources spyResources = spy(mContext.getResources());
         when(spyContext.getResources()).thenReturn(spyResources);
+        when(spyResources.getDimensionPixelSize(R.dimen.compositor_tab_title_favicon_size))
+                .thenReturn(mFaviconDimension);
         when(spyResources.getDimensionPixelSize(R.dimen.compositor_tab_title_max_width))
                 .thenReturn(clampedMaxWidth);
         TitleBitmapFactory clampedFactory =
