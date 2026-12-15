@@ -10,22 +10,27 @@
 #include "base/synchronization/lock.h"
 #include "base/test/bind.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/browser/policy/safe_search_policy_test.h"
 #include "chrome/browser/preloading/scoped_prewarm_feature_list.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/test/base/in_process_browser_test.h"
-#include "chrome/test/base/ui_test_utils.h"
+#include "chrome/test/base/chrome_test_utils.h"
 #include "components/google/core/common/google_switches.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/policy_constants.h"
 #include "components/safe_search_api/safe_search_util.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "net/http/http_request_headers.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "url/gurl.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/test/base/in_process_browser_test.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace policy {
 
@@ -68,12 +73,16 @@ class PolicyTestGoogle : public SafeSearchPolicyTest,
     return urls_requested_;
   }
 
-  BrowserWindowInterface* GetBrowser() {
-    if (!is_incognito())
-      return browser();
-    if (!incognito_browser_)
-      incognito_browser_ = CreateIncognitoBrowser(browser()->GetProfile());
-    return incognito_browser_;
+  content::WebContents* GetWebContents() {
+#if !BUILDFLAG(IS_ANDROID)
+    if (is_incognito()) {
+      if (!incognito_browser_) {
+        incognito_browser_ = CreateIncognitoBrowser(browser()->GetProfile());
+      }
+      return incognito_browser_->GetTabStripModel()->GetActiveWebContents();
+    }
+#endif  // !BUILDFLAG(IS_ANDROID)
+    return chrome_test_utils::GetActiveWebContents(this);
   }
 
  private:
@@ -118,11 +127,19 @@ class PolicyTestGoogle : public SafeSearchPolicyTest,
   net::EmbeddedTestServer https_server_;
   base::Lock lock_;
   std::map<std::string, net::HttpRequestHeaders> urls_requested_;
+#if !BUILDFLAG(IS_ANDROID)
   raw_ptr<BrowserWindowInterface, AcrossTasksDanglingUntriaged>
       incognito_browser_ = nullptr;
+#endif  // !BUILDFLAG(IS_ANDROID)
 };
 
+#if BUILDFLAG(IS_ANDROID)
+// These tests cannot open an incognito window on Android, so they only run in
+// the regular profile there.
+INSTANTIATE_TEST_SUITE_P(, PolicyTestGoogle, ::testing::Values(false));
+#else
 INSTANTIATE_TEST_SUITE_P(, PolicyTestGoogle, ::testing::Bool());
+#endif  // BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_P(PolicyTestGoogle, ForceGoogleSafeSearch) {
   ApplySafeSearchPolicy(std::nullopt,  // ForceSafeSearch (legacy)
@@ -132,8 +149,7 @@ IN_PROC_BROWSER_TEST_P(PolicyTestGoogle, ForceGoogleSafeSearch) {
 
   GURL url = https_server()->GetURL("www.google.com",
                                     "/server-redirect?https://google.com/");
-  CheckSafeSearch(GetBrowser()->tab_strip_model()->GetActiveWebContents(), true,
-                  url.spec());
+  CheckSafeSearch(GetWebContents(), true, url.spec());
 }
 
 IN_PROC_BROWSER_TEST_P(PolicyTestGoogle, ForceYouTubeRestrict) {
@@ -148,7 +164,8 @@ IN_PROC_BROWSER_TEST_P(PolicyTestGoogle, ForceYouTubeRestrict) {
                           base::Value(youtube_restrict_mode));
     {
       // First check frame requests.
-      ASSERT_TRUE(ui_test_utils::NavigateToURL(GetBrowser(), youtube_url));
+      ASSERT_TRUE(
+          chrome_test_utils::NavigateToURL(GetWebContents(), youtube_url));
 
       CheckYouTubeRestricted(youtube_restrict_mode,
                              urls_requested()[youtube_url.GetPath()]);
@@ -156,8 +173,7 @@ IN_PROC_BROWSER_TEST_P(PolicyTestGoogle, ForceYouTubeRestrict) {
 
     {
       // Now check subresource loads.
-      FetchSubresource(GetBrowser()->tab_strip_model()->GetActiveWebContents(),
-                       youtube_script);
+      FetchSubresource(GetWebContents(), youtube_script);
 
       CheckYouTubeRestricted(youtube_restrict_mode,
                              urls_requested()[youtube_script.GetPath()]);
@@ -170,8 +186,7 @@ IN_PROC_BROWSER_TEST_P(PolicyTestGoogle, ForceYouTubeRestrict) {
                             std::nullopt,  // ForceGoogleSafeSearch
                             std::nullopt,  // ForceYouTubeSafetyMode (legacy)
                             base::Value(safe_search_api::YOUTUBE_RESTRICT_OFF));
-      FetchSubresource(GetBrowser()->tab_strip_model()->GetActiveWebContents(),
-                       youtube_script);
+      FetchSubresource(GetWebContents(), youtube_script);
 
       CheckYouTubeRestricted(safe_search_api::YOUTUBE_RESTRICT_OFF,
                              urls_requested()[youtube_script.GetPath()]);
@@ -193,7 +208,8 @@ IN_PROC_BROWSER_TEST_P(PolicyTestGoogle, AllowedDomainsForApps) {
     {
       // First check frame requests.
       GURL google_url = https_server()->GetURL("google.com", "/empty.html");
-      ASSERT_TRUE(ui_test_utils::NavigateToURL(GetBrowser(), google_url));
+      ASSERT_TRUE(
+          chrome_test_utils::NavigateToURL(GetWebContents(), google_url));
 
       CheckAllowedDomainsHeader(allowed_domain,
                                 urls_requested()[google_url.GetPath()]);
@@ -204,8 +220,7 @@ IN_PROC_BROWSER_TEST_P(PolicyTestGoogle, AllowedDomainsForApps) {
       GURL google_script =
           https_server()->GetURL("google.com", "/result_queue.js");
 
-      FetchSubresource(GetBrowser()->tab_strip_model()->GetActiveWebContents(),
-                       google_script);
+      FetchSubresource(GetWebContents(), google_script);
 
       CheckAllowedDomainsHeader(allowed_domain,
                                 urls_requested()[google_script.GetPath()]);
@@ -214,7 +229,8 @@ IN_PROC_BROWSER_TEST_P(PolicyTestGoogle, AllowedDomainsForApps) {
     {
       // Double check that a frame to a non-Google url doesn't have the header.
       GURL non_google_url = https_server()->GetURL("/empty.html");
-      ASSERT_TRUE(ui_test_utils::NavigateToURL(GetBrowser(), non_google_url));
+      ASSERT_TRUE(
+          chrome_test_utils::NavigateToURL(GetWebContents(), non_google_url));
 
       CheckAllowedDomainsHeader(std::string(),
                                 urls_requested()[non_google_url.GetPath()]);
