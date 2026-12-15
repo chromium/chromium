@@ -7,6 +7,7 @@
 
 #include <cstring>
 #include <list>
+#include <optional>
 #include <vector>
 
 #include "base/component_export.h"
@@ -16,7 +17,9 @@
 #include "base/sequence_checker.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
+#include "third_party/skia/include/core/SkRegion.h"
 #include "ui/base/x/x11_util.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/x/event.h"
 #include "ui/gfx/x/shm.h"
@@ -44,10 +47,16 @@ class COMPONENT_EXPORT(UI_BASE_X) XShmImagePool : public x11::EventObserver {
   // Is XSHM supported by the server and are the shared buffers ready for use?
   bool Ready();
 
-  // Obtain state for the current frame.
+  // Obtain state for the current frame.  CurrentBitmap() and CurrentCanvas()
+  // synchronize outdated regions from the most recently painted frame (or clear
+  // reused shared memory after an in-place resize) before returning.
   SkBitmap& CurrentBitmap();
   SkCanvas* CurrentCanvas();
   x11::Shm::Seg CurrentSegment();
+
+  // Records that `damage_rect` was painted into the current frame so other
+  // pooled frames are synchronized before use.
+  void DidPaint(const gfx::Rect& damage_rect);
 
   // Switch to the next cached frame.  CurrentBitmap() and CurrentImage() will
   // change to reflect the new frame.
@@ -69,6 +78,9 @@ class COMPONENT_EXPORT(UI_BASE_X) XShmImagePool : public x11::EventObserver {
     bool shmem_attached_to_server = false;
     SkBitmap bitmap;
     std::unique_ptr<SkCanvas> canvas;
+    // Region outdated relative to the most recently painted frame, or pending
+    // clear after an in-place resize.  Clipped to `pixel_size_`.
+    SkRegion dirty_region;
   };
 
   struct SwapClosure {
@@ -83,6 +95,7 @@ class COMPONENT_EXPORT(UI_BASE_X) XShmImagePool : public x11::EventObserver {
   void OnEvent(const x11::Event& xev) override;
 
   void Cleanup();
+  void SyncCurrentBuffer();
 
   const raw_ptr<x11::Connection> connection_;
   const x11::Drawable drawable_;
@@ -95,6 +108,7 @@ class COMPONENT_EXPORT(UI_BASE_X) XShmImagePool : public x11::EventObserver {
   std::size_t frame_bytes_ = 0;
   std::vector<FrameState> frame_states_;
   std::size_t current_frame_index_ = 0;
+  std::optional<std::size_t> last_painted_frame_index_;
   std::list<SwapClosure> swap_closures_;
 
   SEQUENCE_CHECKER(sequence_checker_);

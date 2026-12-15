@@ -18,9 +18,13 @@
 #include "base/strings/string_util.h"
 #include "build/build_config.h"
 #include "net/base/url_util.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkPixmap.h"
+#include "third_party/skia/include/core/SkRect.h"
 #include "ui/events/platform/platform_event_dispatcher.h"
 #include "ui/events/platform/platform_event_source.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/switches.h"
 #include "ui/gfx/x/extension_manager.h"
 
@@ -167,8 +171,10 @@ bool XShmImagePool::Resize(const gfx::Size& pixel_size) {
     return false;
   }
 
-  if (needed_frame_bytes > frame_bytes_ ||
-      needed_frame_bytes < frame_bytes_ * kShmResizeShrinkThreshold) {
+  const bool reallocated =
+      needed_frame_bytes > frame_bytes_ ||
+      needed_frame_bytes < frame_bytes_ * kShmResizeShrinkThreshold;
+  if (reallocated) {
     // Resize.
     Cleanup();
 
@@ -218,14 +224,20 @@ bool XShmImagePool::Resize(const gfx::Size& pixel_size) {
     }
   }
 
+  const SkIRect full_rect =
+      SkIRect::MakeWH(pixel_size.width(), pixel_size.height());
   for (FrameState& state : frame_states_) {
     state.bitmap = SkBitmap();
     if (!state.bitmap.installPixels(image_info, state.shmaddr, row_bytes))
       return false;
     state.canvas = std::make_unique<SkCanvas>(state.bitmap);
+    // Reused segments keep stale bytes across layout changes; clear lazily on
+    // next access so in-flight Shm::PutImage reads are not clobbered.
+    state.dirty_region = reallocated ? SkRegion() : SkRegion(full_rect);
   }
 
   pixel_size_ = pixel_size;
+  last_painted_frame_index_.reset();
   cleanup.release();
   ready_ = true;
   return true;
@@ -239,12 +251,14 @@ bool XShmImagePool::Ready() {
 SkBitmap& XShmImagePool::CurrentBitmap() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
+  SyncCurrentBuffer();
   return frame_states_[current_frame_index_].bitmap;
 }
 
 SkCanvas* XShmImagePool::CurrentCanvas() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
+  SyncCurrentBuffer();
   return frame_states_[current_frame_index_].canvas.get();
 }
 
@@ -252,6 +266,31 @@ x11::Shm::Seg XShmImagePool::CurrentSegment() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   return frame_states_[current_frame_index_].shmseg;
+}
+
+void XShmImagePool::DidPaint(const gfx::Rect& damage_rect) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  gfx::Rect clipped = gfx::IntersectRects(damage_rect, gfx::Rect(pixel_size_));
+  if (!ready_ || frame_states_.empty() || clipped.IsEmpty()) {
+    return;
+  }
+
+  const SkIRect sk_damage = gfx::RectToSkIRect(clipped);
+  FrameState& current = frame_states_[current_frame_index_];
+  current.dirty_region.op(sk_damage, SkRegion::kDifference_Op);
+  if (!current.dirty_region.isEmpty()) {
+    SyncCurrentBuffer();
+  }
+  if (!enable_multibuffering_ || frame_states_.size() <= 1) {
+    return;
+  }
+
+  for (std::size_t i = 0; i < frame_states_.size(); ++i) {
+    if (i != current_frame_index_) {
+      frame_states_[i].dirty_region.op(sk_damage, SkRegion::kUnion_Op);
+    }
+  }
+  last_painted_frame_index_ = current_frame_index_;
 }
 
 void XShmImagePool::SwapBuffers(
@@ -265,6 +304,36 @@ void XShmImagePool::SwapBuffers(
   swap_closure.shmseg = frame_states_[current_frame_index_].shmseg;
 
   current_frame_index_ = (current_frame_index_ + 1) % frame_states_.size();
+}
+
+void XShmImagePool::SyncCurrentBuffer() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!ready_ || frame_states_.empty() ||
+      frame_states_[current_frame_index_].dirty_region.isEmpty()) {
+    return;
+  }
+
+  FrameState& current = frame_states_[current_frame_index_];
+  SkRegion dirty_region;
+  dirty_region.swap(current.dirty_region);
+  if (!last_painted_frame_index_.has_value()) {
+    for (SkRegion::Iterator it(dirty_region); !it.done(); it.next()) {
+      current.bitmap.erase(SK_ColorTRANSPARENT, it.rect());
+    }
+    return;
+  }
+  if (*last_painted_frame_index_ == current_frame_index_) {
+    return;
+  }
+
+  const SkPixmap& src =
+      frame_states_[*last_painted_frame_index_].bitmap.pixmap();
+  for (SkRegion::Iterator it(dirty_region); !it.done(); it.next()) {
+    SkPixmap subset;
+    if (src.extractSubset(&subset, it.rect())) {
+      current.bitmap.writePixels(subset, it.rect().x(), it.rect().y());
+    }
+  }
 }
 
 void XShmImagePool::DispatchShmCompletionEvent(
@@ -293,6 +362,8 @@ void XShmImagePool::OnEvent(const x11::Event& xev) {
 
 void XShmImagePool::Cleanup() {
   for (FrameState& state : frame_states_) {
+    state.canvas.reset();
+    state.bitmap.reset();
     if (state.shmaddr)
       shmdt(state.shmaddr.ExtractAsDangling());
     if (state.shmem_attached_to_server)
@@ -301,10 +372,12 @@ void XShmImagePool::Cleanup() {
     state.shmseg = x11::Shm::Seg{};
     state.shmid = 0;
     state.shmaddr = nullptr;
+    state.dirty_region.setEmpty();
   }
   frame_bytes_ = 0;
   pixel_size_ = gfx::Size();
   current_frame_index_ = 0;
+  last_painted_frame_index_.reset();
   ready_ = false;
 }
 

@@ -83,6 +83,7 @@ component("x") {
     "//ui/gfx",
     "//ui/gfx:gfx_switches",
     "//ui/gfx/geometry",
+    "//ui/gfx/geometry:geometry_skia",
     "//ui/gfx/x",
     "//ui/platform_window/common",
     "//ui/strings:ui_strings_grit",
@@ -161,6 +162,7 @@ source_set("unittests") {
     "x11_cursor_factory_unittest.cc",
     "x11_cursor_loader_unittest.cc",
     "x11_display_util_unittest.cc",
+    "x11_shm_image_pool_unittest.cc",
     "x11_util_unittest.cc",
     "x11_whole_screen_move_loop_unittest.cc",
   ]

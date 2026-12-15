@@ -236,6 +236,7 @@ void X11SoftwareBitmapPresenter::EndPaint(const gfx::Rect& damage_rect) {
         .shmseg = shm_pool_->CurrentSegment(),
         .offset = 0,
     };
+    shm_pool_->DidPaint(rect);
     connection_->shm().PutImage(put_image_request);
     needs_swap_ = true;
     // Flush now to ensure the X server gets the request as early as
