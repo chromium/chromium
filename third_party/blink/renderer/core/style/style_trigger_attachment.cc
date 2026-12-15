@@ -4,11 +4,34 @@
 
 #include "third_party/blink/renderer/core/style/style_trigger_attachment.h"
 
+#include <algorithm>
+
+#include "base/memory/values_equivalent.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_animation_trigger_behavior.h"
 #include "third_party/blink/renderer/core/animation/animation_trigger.h"
 #include "third_party/blink/renderer/core/animation/css/css_animation.h"
 
 namespace blink {
+
+bool operator==(const StyleTriggerAttachment& lhs,
+                const StyleTriggerAttachment& rhs) {
+  return base::ValuesEquivalent(lhs.trigger_name_, rhs.trigger_name_) &&
+         lhs.enter_behavior_ == rhs.enter_behavior_ &&
+         lhs.exit_behavior_ == rhs.exit_behavior_;
+}
+
+bool TriggerAttachmentsEqual(const StyleTriggerAttachmentVector* lhs,
+                             const StyleTriggerAttachmentVector* rhs) {
+  return base::ValuesEquivalent(
+      lhs, rhs,
+      [](const StyleTriggerAttachmentVector& lhs_vec,
+         const StyleTriggerAttachmentVector& rhs_vec) {
+        return std::ranges::equal(
+            lhs_vec, rhs_vec, [](const auto& lhs_item, const auto& rhs_item) {
+              return base::ValuesEquivalent(lhs_item, rhs_item);
+            });
+      });
+}
 
 void StyleTriggerAttachment::Attach(AnimationTrigger& trigger,
                                     const TriggerScopedName& scope,

@@ -37,6 +37,11 @@ class StyleTriggerAttachment : public GarbageCollected<StyleTriggerAttachment> {
               const TriggerScopedName& scope,
               CSSAnimation& animation) const;
 
+  // Returns true if two attachments target the same trigger name and have the
+  // same enter and exit behaviors.
+  friend bool operator==(const StyleTriggerAttachment& lhs,
+                         const StyleTriggerAttachment& rhs);
+
   void Trace(Visitor* visitor) const {
     visitor->Trace(trigger_name_);
   }
@@ -51,6 +56,11 @@ class StyleTriggerAttachment : public GarbageCollected<StyleTriggerAttachment> {
 
 typedef GCedHeapVector<Member<const StyleTriggerAttachment>>
     StyleTriggerAttachmentVector;
+
+// Compares two trigger attachment lists by value. Either `lhs` or `rhs` may be
+// nullptr; two null pointers compare equal.
+bool TriggerAttachmentsEqual(const StyleTriggerAttachmentVector* lhs,
+                             const StyleTriggerAttachmentVector* rhs);
 
 }  // namespace blink
 
