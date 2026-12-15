@@ -164,8 +164,13 @@ HRESULT DoInstall(const base::FilePath& installer_path,
   LOGFN(VERBOSE) << "Install to: " << dest_path;
 
   // Ensure the ProgramData GCPW directory is created and secured with
-  // restrictive DACLs.
-  GetDataDirectory();
+  // restrictive DACLs. Do not install without it.
+  if (GetDataDirectory().empty()) {
+    LOGFN(ERROR) << "Not installing: the data directory could not be created "
+                 << "or secured. Only directories owned by SYSTEM or "
+                 << "Administrators are accepted.";
+    return HRESULT_FROM_WIN32(ERROR_CANNOT_MAKE);
+  }
 
   // Make sure nothing under the destination directory is pending delete
   // after reboot, so that files installed now won't get deleted later.

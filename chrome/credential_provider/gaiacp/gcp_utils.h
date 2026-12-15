@@ -296,15 +296,17 @@ base::FilePath GetDataDirectory();
 // redirected, false if it matches exactly.
 bool IsPathRedirected(const base::FilePath& path);
 
-// Creates a directory owned by BUILTIN\Administrators with restrictive DACLs
-// that limit access exclusively to NT AUTHORITY\SYSTEM and
-// BUILTIN\Administrators, preventing inheritance from parent folders (such as
-// ProgramData). When `grant_read_on_children` is true, also grants
-// Authenticated Users and All Application Packages inherit-only read access to
-// child objects. If the directory already exists, its owner and DACL are
-// updated to be secure. Parent directories of `path` are created as-needed.
-// Returns false if the directory could not be created or the security
-// descriptor could not be applied.
+// Creates `path` so that only SYSTEM and Administrators can access it, and
+// returns whether that succeeded. Directories above `path` that do not exist
+// yet are created too, but with default permissions: only `path` is secured.
+//
+// If `path` already exists and SYSTEM or Administrators own it, then it is
+// secured in place. If anyone else owns it, then the call fails and leaves it
+// untouched. This is to prevent that GCPW uses a directory that its creator
+// can still control, for example through a handle they opened earlier.
+//
+// If `grant_read_on_children` is true, users can also read the files inside
+// `path`.
 bool SecureCreateDirectory(const base::FilePath& path,
                            bool grant_read_on_children = false);
 

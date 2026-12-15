@@ -4,6 +4,8 @@
 
 #include "chrome/credential_provider/setup/gcp_installer_crash_reporting.h"
 
+#include <windows.h>
+
 #include <string>
 #include <utility>
 
@@ -25,7 +27,7 @@
 
 namespace credential_provider {
 
-void ConfigureGcpInstallerCrashReporting(
+HRESULT ConfigureGcpInstallerCrashReporting(
     const base::CommandLine& command_line) {
   // This is inspired by work done in various parts of Chrome startup to connect
   // to the crash service. Since the installer does not split its work between
@@ -35,7 +37,7 @@ void ConfigureGcpInstallerCrashReporting(
   base::FilePath crash_dir = GetFolderForCrashDumps();
   if (crash_dir.empty()) {
     // Crashpad cannot function without a directory in which to write.
-    return;
+    return HRESULT_FROM_WIN32(ERROR_CANNOT_MAKE);
   }
 
   GcpCrashReporterClient* crash_client =
@@ -56,6 +58,8 @@ void ConfigureGcpInstallerCrashReporting(
 
   operation.Set(is_uninstall ? "uninstall" : "install");
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+
+  return S_OK;
 }
 
 }  // namespace credential_provider

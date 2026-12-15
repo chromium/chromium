@@ -15,6 +15,7 @@
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/files/file.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/process/launch.h"
@@ -745,28 +746,27 @@ TEST_F(GcpUtilsSecureCreateDirectoryTest, GrantReadOnChildren) {
             HasSubstr(L"(A;OICIIO;RCGR;;;AC)"), Not(HasSubstr(L";;;WD)"))));
 }
 
-TEST_F(GcpUtilsSecureCreateDirectoryTest, ExistingDirectory) {
-  base::FilePath existing_dir = temp_dir_.GetPath().Append(L"ExistingDir");
-  EXPECT_TRUE(base::CreateDirectory(existing_dir));
-  EXPECT_TRUE(base::DirectoryExists(existing_dir));
+// An existing directory owned by a user is refused and left untouched, as its
+// creator could still control it.
+TEST_F(GcpUtilsSecureCreateDirectoryTest, RefusesDirectoryOwnedByUser) {
+  const base::FilePath dir = temp_dir_.GetPath().Append(L"UserOwnedDir");
+  ASSERT_TRUE(base::CreateDirectory(dir));
+  const base::FilePath file = dir.Append(L"file");
+  ASSERT_TRUE(base::WriteFile(file, "data"));
+  auto token = base::win::AccessToken::FromCurrentProcess();
+  ASSERT_TRUE(token);
+  base::win::SecurityDescriptor user_sd;
+  user_sd.set_owner(token->User());
+  ASSERT_TRUE(user_sd.WriteToFile(dir, OWNER_SECURITY_INFORMATION));
+  const std::wstring dacl = base::GetFileDacl(dir);
 
-  // Set the initial owner to the current user SID to simulate a pre-created
-  // directory owned by a user rather than Administrators.
-  if (auto token = base::win::AccessToken::FromCurrentProcess(); token) {
-    base::win::SecurityDescriptor user_sd;
-    user_sd.set_owner(token->User());
-    EXPECT_TRUE(user_sd.WriteToFile(existing_dir, OWNER_SECURITY_INFORMATION));
-  }
-
-  EXPECT_TRUE(SecureCreateDirectory(existing_dir));
-  EXPECT_THAT(base::GetFileDacl(existing_dir),
-              AllOf(StartsWith(L"D:P"), HasSubstr(L";;;BA)"),
-                    HasSubstr(L";;;SY)"), Not(HasSubstr(L";;;WD)"))));
-  auto sd = base::win::SecurityDescriptor::FromFile(existing_dir,
-                                                    OWNER_SECURITY_INFORMATION);
+  EXPECT_FALSE(SecureCreateDirectory(dir));
+  EXPECT_EQ(dacl, base::GetFileDacl(dir));
+  EXPECT_TRUE(base::PathExists(file));
+  auto sd =
+      base::win::SecurityDescriptor::FromFile(dir, OWNER_SECURITY_INFORMATION);
   ASSERT_TRUE(sd.has_value());
-  EXPECT_EQ(sd->owner(),
-            base::win::Sid(base::win::WellKnownSid::kBuiltinAdministrators));
+  EXPECT_EQ(sd->owner(), token->User());
 }
 
 TEST_F(GcpUtilsSecureCreateDirectoryTest,
@@ -782,6 +782,81 @@ TEST_F(GcpUtilsSecureCreateDirectoryTest,
   EXPECT_THAT(base::GetFileDacl(target_dir),
               AllOf(StartsWith(L"D:P"), HasSubstr(L";;;BA)"),
                     HasSubstr(L";;;SY)"), Not(HasSubstr(L";;;WD)"))));
+}
+
+// A directory owned by Administrators is hardened in place and keeps its
+// contents.
+TEST_F(GcpUtilsSecureCreateDirectoryTest, KeepsDirectoryOwnedByAdmins) {
+  const base::FilePath dir = temp_dir_.GetPath().Append(L"AdminDir");
+  ASSERT_TRUE(base::CreateDirectory(dir));
+  const base::FilePath kept = dir.Append(L"kept");
+  ASSERT_TRUE(base::WriteFile(kept, "data"));
+  base::win::SecurityDescriptor sd;
+  sd.set_owner(base::win::Sid(base::win::WellKnownSid::kBuiltinAdministrators));
+  sd.set_dacl_protected(true);
+  ASSERT_TRUE(sd.SetDaclEntry(base::win::WellKnownSid::kBuiltinAdministrators,
+                              base::win::SecurityAccessMode::kGrant,
+                              GENERIC_ALL,
+                              CONTAINER_INHERIT_ACE | OBJECT_INHERIT_ACE));
+  ASSERT_TRUE(sd.SetDaclEntry(base::win::WellKnownSid::kBuiltinUsers,
+                              base::win::SecurityAccessMode::kGrant,
+                              GENERIC_READ | GENERIC_EXECUTE,
+                              CONTAINER_INHERIT_ACE | OBJECT_INHERIT_ACE));
+  ASSERT_TRUE(sd.WriteToFile(
+      dir, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION));
+
+  EXPECT_TRUE(SecureCreateDirectory(dir));
+  EXPECT_TRUE(base::PathExists(kept));
+  EXPECT_THAT(base::GetFileDacl(dir),
+              AllOf(StartsWith(L"D:P"), HasSubstr(L";;;BA)"),
+                    HasSubstr(L";;;SY)"), Not(HasSubstr(L";;;BU)"))));
+}
+
+TEST_F(GcpUtilsSecureCreateDirectoryTest,
+       IdempotentOnSecuredDirectoryWithOpenReadHandleWithoutShareDelete) {
+  base::FilePath dir = temp_dir_.GetPath().Append(L"OpenReaderDir");
+  ASSERT_TRUE(SecureCreateDirectory(dir));
+  base::FilePath keep_file = dir.Append(L"keep.txt");
+  ASSERT_TRUE(SecureCreateFile(keep_file, "sample_data"));
+
+  base::win::ScopedHandle read_handle(::CreateFileW(
+      dir.value().c_str(), FILE_READ_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
+      nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+  ASSERT_TRUE(read_handle.is_valid());
+
+  EXPECT_TRUE(SecureCreateDirectory(dir));
+  EXPECT_TRUE(base::PathExists(keep_file));
+}
+
+TEST_F(GcpUtilsSecureCreateDirectoryTest,
+       PromotesInheritedStrictSubdirectoryUnderCompliantParent) {
+  base::FilePath parent_dir = temp_dir_.GetPath().Append(L"CompliantParent");
+  ASSERT_TRUE(SecureCreateDirectory(parent_dir));
+
+  // Simulate a pre-existing subdirectory created without explicit
+  // SECURITY_ATTRIBUTES beneath an already strictly compliant parent (so it
+  // inherits strictly SYSTEM and Administrators full-control ACEs).
+  base::FilePath child_dir = parent_dir.Append(L"Policies");
+  ASSERT_TRUE(base::CreateDirectory(child_dir));
+  base::FilePath child_file = child_dir.Append(L"PolicyFetchResponse");
+  ASSERT_TRUE(base::WriteFile(child_file, "{}"));
+
+  // Hold an open handle to a child file to verify promotion happens in place
+  // without renaming or disrupting live readers.
+  base::File open_child(child_file,
+                        base::File::FLAG_OPEN | base::File::FLAG_READ);
+  ASSERT_TRUE(open_child.IsValid());
+
+  EXPECT_TRUE(SecureCreateDirectory(child_dir));
+  EXPECT_TRUE(base::PathExists(child_file));
+  EXPECT_THAT(base::GetFileDacl(child_dir),
+              AllOf(StartsWith(L"D:P"), HasSubstr(L";;;BA)"),
+                    HasSubstr(L";;;SY)"), Not(HasSubstr(L";;;WD)"))));
+  auto sd = base::win::SecurityDescriptor::FromFile(child_dir,
+                                                    OWNER_SECURITY_INFORMATION);
+  ASSERT_TRUE(sd.has_value());
+  EXPECT_EQ(sd->owner(),
+            base::win::Sid(base::win::WellKnownSid::kBuiltinAdministrators));
 }
 
 TEST_F(GcpUtilsSecureCreateDirectoryTest, FailOnExistingFileConflict) {
