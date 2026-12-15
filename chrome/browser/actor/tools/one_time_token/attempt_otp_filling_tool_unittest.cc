@@ -25,6 +25,7 @@
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
+#include "base/types/optional_ref.h"
 #include "chrome/browser/actor/actor_surface_impl.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/tool_result_data.h"
@@ -65,6 +66,10 @@
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+namespace origin_gating {
+class TaskPolicyConfig;
+}  // namespace origin_gating
 
 namespace actor {
 
@@ -244,6 +249,10 @@ class FakeToolDelegate : public ToolDelegate {
   void OnActionTargetFrameResolved(
       content::RenderFrameHost& target_frame) override {}
   bool SupportsOffscreenTabCreation() const override { return false; }
+  base::optional_ref<const origin_gating::TaskPolicyConfig>
+  GetTaskPolicyConfig() const override {
+    return std::nullopt;
+  }
 
  private:
   raw_ptr<Profile> profile_;
@@ -594,10 +603,9 @@ TEST_F(AttemptOtpFillingToolTest,
   states.google_apps = one_time_tokens::ConsentState::kEnabled;
   std::move(consent_callback).Run(states);
 
-  histogram_tester_.ExpectUniqueSample(
-      ConsentFetchDurationHistogram("Success"), 500, 1);
-  histogram_tester_.ExpectTotalCount(
-      ConsentFetchDurationHistogram("Error"), 0);
+  histogram_tester_.ExpectUniqueSample(ConsentFetchDurationHistogram("Success"),
+                                       500, 1);
+  histogram_tester_.ExpectTotalCount(ConsentFetchDurationHistogram("Error"), 0);
 }
 
 TEST_F(AttemptOtpFillingToolTest, Validate_ConsentFetchError_RecordsDuration) {
@@ -616,10 +624,10 @@ TEST_F(AttemptOtpFillingToolTest, Validate_ConsentFetchError_RecordsDuration) {
   task_environment_.FastForwardBy(base::Milliseconds(500));
   std::move(consent_callback).Run(std::nullopt);
 
-  histogram_tester_.ExpectUniqueSample(
-      ConsentFetchDurationHistogram("Error"), 500, 1);
-  histogram_tester_.ExpectTotalCount(
-      ConsentFetchDurationHistogram("Success"), 0);
+  histogram_tester_.ExpectUniqueSample(ConsentFetchDurationHistogram("Error"),
+                                       500, 1);
+  histogram_tester_.ExpectTotalCount(ConsentFetchDurationHistogram("Success"),
+                                     0);
 }
 
 // Destroying the tool while the consent fetch is pending records
@@ -647,7 +655,8 @@ TEST_F(AttemptOtpFillingToolTest, Validate_DestroyedDuringConsentFetch) {
   std::move(consent_callback).Run(std::nullopt);
   EXPECT_EQ(counts_before_late_response,
             histogram_tester_.GetTotalCountsForPrefix("OneTimeTokens."));
-  histogram_tester_.ExpectTotalCount(ConsentFetchDurationHistogram("Success"), 0);
+  histogram_tester_.ExpectTotalCount(ConsentFetchDurationHistogram("Success"),
+                                     0);
   histogram_tester_.ExpectTotalCount(ConsentFetchDurationHistogram("Error"), 0);
 }
 

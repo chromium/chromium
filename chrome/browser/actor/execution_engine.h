@@ -73,7 +73,8 @@ class WebContents;
 
 namespace origin_gating {
 class OriginGatingService;
-}
+class TaskPolicyConfig;
+}  // namespace origin_gating
 
 namespace url {
 class Origin;
@@ -294,6 +295,8 @@ class ExecutionEngine : public ToolDelegate,
   void OnActionTargetFrameResolved(
       content::RenderFrameHost& target_frame) override;
   bool SupportsOffscreenTabCreation() const override;
+  base::optional_ref<const origin_gating::TaskPolicyConfig>
+  GetTaskPolicyConfig() const override;
 
   // actor_login::ActionSequenceDelegate:
   base::CallbackListSubscription RegisterActionSequenceEnded(

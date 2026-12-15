@@ -11,6 +11,7 @@
 #include "base/containers/flat_map.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
+#include "base/types/optional_ref.h"
 #include "chrome/browser/actor/site_policy.h"
 #include "chrome/common/actor.mojom-forward.h"
 #include "chrome/common/actor_webui.mojom.h"
@@ -43,6 +44,10 @@ class FaviconService;
 namespace gfx {
 class Image;
 }  // namespace gfx
+
+namespace origin_gating {
+class TaskPolicyConfig;
+}  // namespace origin_gating
 
 namespace actor {
 
@@ -207,6 +212,11 @@ class ToolDelegate {
   // Returns true if the current platform and configuration support provisioning
   // offscreen tabs when no visible browser activity is active.
   virtual bool SupportsOffscreenTabCreation() const = 0;
+
+  // Returns the task's container policy config, or `std::nullopt` if none has
+  // been assigned to the task.
+  virtual base::optional_ref<const origin_gating::TaskPolicyConfig>
+  GetTaskPolicyConfig() const = 0;
 };
 
 }  // namespace actor

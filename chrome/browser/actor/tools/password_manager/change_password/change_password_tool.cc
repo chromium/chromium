@@ -14,11 +14,9 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/types/expected.h"
-#include "chrome/browser/actor/actor_keyed_service.h"
+#include "base/types/optional_ref.h"
 #include "chrome/browser/actor/actor_proto_conversion.h"
 #include "chrome/browser/actor/actor_tab_data.h"
-#include "chrome/browser/actor/actor_task.h"
-#include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tools/click_tool_request.h"
 #include "chrome/browser/actor/tools/observation_delay_controller.h"
 #include "chrome/browser/actor/tools/page_target_util.h"
@@ -27,7 +25,6 @@
 #include "chrome/browser/actor/tools/tool_delegate.h"
 #include "chrome/browser/password_manager/chrome_password_change_service.h"
 #include "chrome/browser/password_manager/password_change_service_factory.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
 #include "components/actor/core/actor_surface.h"
@@ -40,9 +37,7 @@
 #include "components/optimization_guide/content/browser/page_content_proto_util.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/origin_gating/core/client_tool.h"
-#include "components/origin_gating/core/origin_gating_checker.h"
 #include "components/origin_gating/core/task_policy_config.h"
-#include "components/origin_gating/core/task_policy_config_slot.h"
 #include "components/password_manager/content/browser/content_password_manager_driver.h"
 #include "components/password_manager/core/browser/password_change/change_password_filling_helper.h"
 #include "content/public/browser/render_frame_host.h"
@@ -72,39 +67,31 @@ mojom::ActionResultPtr ToErrorResult(
 }
 
 // Verifies that both `target_origin` and `main_frame_origin` are authorized for
-// `CAPABILITY_CHANGE_PASSWORD` by the task's container policy. Fails closed on
-// opaque origins (even when `disable-actor-safety-checks` is set) and when
-// the task or its `TaskPolicyConfig` is missing. Intermediate ancestor frames
-// between the target and primary main frame are validated separately by
+// `CAPABILITY_CHANGE_PASSWORD` by `task_policy_config`. Fails closed on opaque
+// origins (even when `disable-actor-safety-checks` is set) and when
+// `task_policy_config` is missing. Intermediate ancestor frames between the
+// target and primary main frame are validated separately by
 // `actor_login::IsValidFrameAndOriginToFill()` via
 // `ChangePasswordFillingHelper::ValidateDriverAndTargetFields()`.
-bool AreFrameOriginsAllowedByContainer(Profile& profile,
-                                       TaskId task_id,
-                                       const url::Origin& target_origin,
-                                       const url::Origin& main_frame_origin) {
+bool AreFrameOriginsAllowedByContainer(
+    base::optional_ref<const origin_gating::TaskPolicyConfig>
+        task_policy_config,
+    const url::Origin& target_origin,
+    const url::Origin& main_frame_origin) {
   if (target_origin.opaque() || main_frame_origin.opaque()) {
     return false;
   }
   if (IsActorSafetyCheckDisabled()) {
     return true;
   }
-  ActorKeyedService* actor_service = ActorKeyedService::Get(&profile);
-  ActorTask* task = actor_service ? actor_service->GetTask(task_id) : nullptr;
-  if (!task) {
-    return false;
-  }
-  const origin_gating::TaskPolicyConfigSlot& config_slot =
-      task->GetExecutionEngine()
-          .GetOriginGatingChecker()
-          .task_policy_config_slot();
-  if (!config_slot.has_value()) {
+  if (!task_policy_config.has_value()) {
     return false;
   }
   const origin_gating::ClientTool tool(
       optimization_guide::proto::RuleMetadata::CAPABILITY_CHANGE_PASSWORD);
-  return config_slot.value().IsActuationAllowed(target_origin, tool) &&
+  return task_policy_config->IsActuationAllowed(target_origin, tool) &&
          (target_origin.IsSameOriginWith(main_frame_origin) ||
-          config_slot.value().IsActuationAllowed(main_frame_origin, tool));
+          task_policy_config->IsActuationAllowed(main_frame_origin, tool));
 }
 
 bool IsConfirmButtonInFrame(
@@ -248,9 +235,9 @@ mojom::ActionResultPtr ChangePasswordTool::TimeOfUseValidation(
   }
   const url::Origin& main_frame_origin =
       web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin();
-  if (!AreFrameOriginsAllowedByContainer(
-          tool_delegate().GetProfile(), task_id(),
-          rfh->GetLastCommittedOrigin(), main_frame_origin)) {
+  if (!AreFrameOriginsAllowedByContainer(tool_delegate().GetTaskPolicyConfig(),
+                                         rfh->GetLastCommittedOrigin(),
+                                         main_frame_origin)) {
     return MakeResult(
         mojom::ActionResultCode::kUrlBlocked,
         /*requires_page_stabilization=*/false,

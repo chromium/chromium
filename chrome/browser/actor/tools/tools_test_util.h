@@ -15,6 +15,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/types/optional_ref.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
@@ -43,6 +44,10 @@ class RectF;
 namespace actor_login {
 class ActorLoginDelegateClient;
 }
+
+namespace origin_gating {
+class TaskPolicyConfig;
+}  // namespace origin_gating
 
 namespace actor {
 
@@ -134,6 +139,10 @@ class MockToolDelegate : public ToolDelegate {
               (content::RenderFrameHost&),
               (override));
   MOCK_METHOD(bool, SupportsOffscreenTabCreation, (), (const, override));
+  MOCK_METHOD(base::optional_ref<const origin_gating::TaskPolicyConfig>,
+              GetTaskPolicyConfig,
+              (),
+              (const, override));
 };
 
 actor_login::Credential MakeTestCredential(const std::u16string& username,

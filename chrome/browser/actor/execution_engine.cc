@@ -99,6 +99,8 @@
 #include "components/origin_gating/core/origin_gating_cache.h"
 #include "components/origin_gating/core/origin_gating_configuration.h"
 #include "components/origin_gating/core/origin_gating_service.h"
+#include "components/origin_gating/core/task_policy_config.h"
+#include "components/origin_gating/core/task_policy_config_slot.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_service.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_service_impl.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
@@ -2447,6 +2449,16 @@ void ExecutionEngine::OnDeferredActionCompletionFinished(
 
 bool ExecutionEngine::SupportsOffscreenTabCreation() const {
   return IsBackgroundActuationEnabled();
+}
+
+base::optional_ref<const origin_gating::TaskPolicyConfig>
+ExecutionEngine::GetTaskPolicyConfig() const {
+  const origin_gating::TaskPolicyConfigSlot& slot =
+      GetOriginGatingChecker().task_policy_config_slot();
+  if (!slot.has_value()) {
+    return std::nullopt;
+  }
+  return slot.value();
 }
 
 void ExecutionEngine::OnActionTargetFrameResolved(

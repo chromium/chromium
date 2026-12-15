@@ -18,17 +18,14 @@
 #include "base/notreached.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/scoped_command_line.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/types/expected.h"
-#include "chrome/browser/actor/actor_keyed_service.h"
+#include "base/types/optional_ref.h"
 #include "chrome/browser/actor/actor_metrics.h"
 #include "chrome/browser/actor/actor_proto_conversion.h"
 #include "chrome/browser/actor/actor_surface_impl.h"
 #include "chrome/browser/actor/actor_tab_data.h"
-#include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
-#include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tools/page_target_util.h"
 #include "chrome/browser/actor/tools/sensitive_data_taint.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
@@ -36,7 +33,6 @@
 #include "chrome/browser/password_manager/mock_chrome_password_change_service.h"
 #include "chrome/browser/password_manager/password_change_service_factory.h"
 #include "chrome/common/actor.mojom.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/actor/core/actor_surface_handle.h"
@@ -54,9 +50,7 @@
 #include "components/optimization_guide/content/browser/page_content_proto_util.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/origin_gating/core/client_tool.h"
-#include "components/origin_gating/core/origin_gating_checker.h"
 #include "components/origin_gating/core/task_policy_config.h"
-#include "components/origin_gating/core/task_policy_config_slot.h"
 #include "components/password_manager/content/browser/content_password_manager_driver.h"
 #include "components/password_manager/content/browser/content_password_manager_driver_factory.h"
 #include "components/password_manager/core/browser/fake_form_fetcher.h"
@@ -244,6 +238,12 @@ class ChangePasswordToolTest : public ChromeRenderViewHostTestHarness {
         });
 
     ON_CALL(delegate_, GetProfile()).WillByDefault(ReturnRef(*profile()));
+    ON_CALL(delegate_, GetTaskPolicyConfig())
+        .WillByDefault(
+            [this]()
+                -> base::optional_ref<const origin_gating::TaskPolicyConfig> {
+              return task_policy_config_;
+            });
     SetTaskPolicyConfig(
         MakeTaskPolicyConfig(origin_gating::TaskPolicyConfig::Location(
             net::SchemefulSite(GURL("https://example.com")))));
@@ -260,13 +260,6 @@ class ChangePasswordToolTest : public ChromeRenderViewHostTestHarness {
   }
 
   void TearDown() override {
-    if (task_id_) {
-      if (ActorKeyedService* actor_service =
-              ActorKeyedService::Get(profile())) {
-        actor_service->StopTask(task_id_, ActorTask::StoppedReason::kShutdown);
-      }
-      task_id_ = TaskId();
-    }
     form_managers_.clear();
     form_fetchers_.clear();
     actor_surface_.reset();
@@ -392,24 +385,13 @@ class ChangePasswordToolTest : public ChromeRenderViewHostTestHarness {
 
   void SetTaskPolicyConfig(
       std::optional<origin_gating::TaskPolicyConfig> config) {
-    ActorKeyedService* actor_service = ActorKeyedService::Get(profile());
-    CHECK(actor_service);
-    if (task_id_) {
-      actor_service->StopTask(task_id_, ActorTask::StoppedReason::kShutdown);
-    }
-    task_id_ = actor_service->CreateTask(TestTaskSourceInfo(),
-                                         NoEnterprisePolicyChecker());
+    task_policy_config_.reset();
     if (config.has_value()) {
-      ActorTask* task = actor_service->GetTask(task_id_);
-      CHECK(task);
-      task->GetExecutionEngine()
-          .GetOriginGatingChecker()
-          .task_policy_config_slot()
-          .Assign(std::move(*config));
+      task_policy_config_.emplace(std::move(*config));
     }
   }
 
-  TaskId task_id() const { return task_id_; }
+  TaskId task_id() const { return TaskId(1); }
   NiceMock<MockToolDelegate>& delegate() { return delegate_; }
   ActorSurface& actor_surface() { return *actor_surface_; }
   MockChromePasswordChangeService& password_change_service() {
@@ -429,7 +411,6 @@ class ChangePasswordToolTest : public ChromeRenderViewHostTestHarness {
   }
 
  private:
-  base::test::ScopedFeatureList scoped_feature_list_{features::kGlicActor};
   NiceMock<MockPasswordManagerClient> password_client_;
   NiceMock<password_manager::MockPasswordManager> password_manager_;
   NiceMock<password_manager::MockPasswordFormCache> form_cache_;
@@ -438,10 +419,10 @@ class ChangePasswordToolTest : public ChromeRenderViewHostTestHarness {
   std::vector<std::unique_ptr<password_manager::PasswordFormManager>>
       form_managers_;
   NiceMock<MockToolDelegate> delegate_;
-  TaskId task_id_;
   std::unique_ptr<tabs::MockTabInterface> mock_tab_;
   std::unique_ptr<ActorSurfaceImpl> actor_surface_;
   FakePasswordAutofillAgent fake_password_agent_;
+  std::optional<origin_gating::TaskPolicyConfig> task_policy_config_;
 };
 
 TEST_F(ChangePasswordToolTest, Validate_Succeeds) {
@@ -915,24 +896,6 @@ TEST_F(ChangePasswordToolTest, TimeOfUseValidation_SameSiteSubframe_Succeeds) {
       /*confirm_button=*/std::nullopt);
 
   ExpectOkResult(*tool.TimeOfUseValidation(&subframe.observation));
-}
-
-TEST_F(ChangePasswordToolTest, TimeOfUseValidation_UnknownTask_Fails) {
-  AddFormManager({MakeFormField(20)});
-  std::string doc_token = GetMainFrameDocToken();
-  ChangePasswordTool tool(
-      TaskId(9999), delegate(), actor_surface(),
-      /*current_password_field=*/std::nullopt,
-      PageTarget(DomNode{.node_id = 20, .document_identifier = doc_token}),
-      /*confirm_new_password_field=*/std::nullopt,
-      /*confirm_button=*/std::nullopt);
-  AnnotatedPageContent observation =
-      CreateObservationWithFieldIds(doc_token, {20});
-
-  mojom::ActionResultPtr result = tool.TimeOfUseValidation(&observation);
-  EXPECT_EQ(result->code, mojom::ActionResultCode::kUrlBlocked);
-  EXPECT_EQ(result->message,
-            "Target frame or origin is not covered by the task policy.");
 }
 
 TEST_F(ChangePasswordToolTest, TimeOfUseValidation_NoTaskPolicyConfig_Fails) {

@@ -29,6 +29,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "base/types/optional_ref.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_metrics.h"
 #include "chrome/browser/actor/actor_proto_conversion.h"
@@ -82,7 +83,10 @@
 #include "components/optimization_guide/core/filters/optimization_hints_component_update_listener.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
+#include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/optimization_guide/proto/hints.pb.h"
+#include "components/origin_gating/core/client_tool.h"
+#include "components/origin_gating/core/task_policy_config.h"
 #include "components/page_content_annotations/content/mojom/page_stability.mojom.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/javascript_dialog_manager.h"
@@ -95,6 +99,7 @@
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/base/net_errors.h"
+#include "net/base/schemeful_site.h"
 #include "net/http/http_response_headers.h"
 #include "pdf/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -3810,6 +3815,23 @@ TEST_F(ExecutionEngineUrlGatingTest,
   GetExecutionEngine().GetOriginGatingChecker().AllowNavigationTo(
       url::Origin::Create(url), /*is_user_confirmed=*/true);
   CheckUrl(url, /*expected_allowed=*/true);
+}
+
+TEST_F(ExecutionEngineUrlGatingTest, GetTaskPolicyConfig_EmptyByDefault) {
+  EXPECT_FALSE(GetExecutionEngine().GetTaskPolicyConfig().has_value());
+}
+
+TEST_F(ExecutionEngineUrlGatingTest,
+       GetTaskPolicyConfig_ReturnsAssignedConfig) {
+  ExecutionEngine& engine = GetExecutionEngine();
+  origin_gating::TaskPolicyConfigSlot& slot =
+      engine.GetOriginGatingChecker().task_policy_config_slot();
+  slot.Assign(origin_gating::TaskPolicyConfig());
+
+  base::optional_ref<const origin_gating::TaskPolicyConfig> config =
+      engine.GetTaskPolicyConfig();
+  ASSERT_TRUE(config.has_value());
+  EXPECT_EQ(config.as_ptr(), &slot.value());
 }
 
 TEST_F(ExecutionEngineUrlGatingTest,
