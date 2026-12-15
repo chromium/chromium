@@ -8,7 +8,7 @@
 #include <ostream>
 #include <utility>
 
-#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/views/frame/layout/browser_view_layout_params.h"
 #include "ui/base/metadata/metadata_header_macros.h"
@@ -65,7 +65,7 @@ class BrowserFrameView : public views::FrameView {
   // teardown should check for null.
   BrowserView* GetBrowserView() const;
 
-  BrowserWidget* browser_widget() const { return browser_widget_; }
+  BrowserWidget* browser_widget() const { return &browser_widget_.get(); }
 
   // Called after BrowserView has initialized its child views. This is a useful
   // hook for performing final setup that depends on other child views, like
@@ -263,7 +263,7 @@ class BrowserFrameView : public views::FrameView {
 #endif  // BUILDFLAG(IS_WIN)
 
   // The BrowserWidget that owns this view.
-  const raw_ptr<BrowserWidget> browser_widget_;
+  const raw_ref<BrowserWidget> browser_widget_;
 
   // The BrowserView hosted within `frame_`. Have to watch to reset this so it
   // doesn't dangle.

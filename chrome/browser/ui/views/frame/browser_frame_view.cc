@@ -6,6 +6,7 @@
 
 #include <string_view>
 
+#include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/memory/raw_ref.h"
 #include "build/build_config.h"
@@ -111,8 +112,8 @@ gfx::Rect BrowserFrameView::BoundsAndMargins::ToEnclosingRect() const {
 
 BrowserFrameView::BrowserFrameView(BrowserWidget* browser_widget,
                                    BrowserView* browser_view)
-    : browser_widget_(browser_widget), browser_view_(browser_view) {
-  CHECK(browser_widget_, base::NotFatalUntil::M162);
+    : browser_widget_(CHECK_DEREF(browser_widget)),
+      browser_view_(browser_view) {
   CHECK(browser_view_, base::NotFatalUntil::M162);
   paint_as_active_subscription_ =
       browser_widget_->RegisterPaintAsActiveChangedCallback(base::BindRepeating(
