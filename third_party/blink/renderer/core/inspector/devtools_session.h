@@ -98,6 +98,37 @@ class CORE_EXPORT DevToolsSession
   // protocol::FrontendChannel implementation.
   void FlushProtocolNotifications() override;
 
+  // Defers synchronous DevTools protocol notification flushes on the current
+  // thread until the outermost scope exits. Use this around synchronous DOM or
+  // style operations that may log console warnings or inspector issues while
+  // holding references into mutable storage (such as Element attribute vectors)
+  // that a re-entrant InspectorCSSAgent flush could reallocate.
+  //
+  // Scopes must be destroyed in strict LIFO order (e.g., do not destroy an
+  // outer scope early via std::optional::reset() while an inner scope is still
+  // alive, as that would flush deferred sessions prematurely).
+  class CORE_EXPORT DeferProtocolNotificationsScope {
+    STACK_ALLOCATED();
+
+   public:
+    DeferProtocolNotificationsScope();
+    DeferProtocolNotificationsScope(const DeferProtocolNotificationsScope&) =
+        delete;
+    DeferProtocolNotificationsScope& operator=(
+        const DeferProtocolNotificationsScope&) = delete;
+    ~DeferProtocolNotificationsScope();
+
+    // Returns the outermost active scope on the current thread, or nullptr.
+    static DeferProtocolNotificationsScope* Current();
+
+    // Queues `session` to be flushed when the outermost scope exits. `session`
+    // must be non-null and is retained until the outermost scope exits.
+    void DeferSession(DevToolsSession* session);
+
+   private:
+    HeapVector<Member<DevToolsSession>> deferred_sessions_;
+  };
+
   // Core probes.
   void DidStartProvisionalLoad(LocalFrame*);
   void DidFailProvisionalLoad(LocalFrame*);

@@ -1,0 +1,4 @@
+Tests that logging a srcset parse warning while DevTools flushes active stylesheets and synchronizes the style attribute does not use-after-free the attribute vector.
+PASS
+sawSrcsetWarning: true
+

@@ -130,6 +130,7 @@
 #include "third_party/blink/renderer/core/html/html_document.h"
 #include "third_party/blink/renderer/core/html/html_frame_owner_element.h"
 #include "third_party/blink/renderer/core/html/html_head_element.h"
+#include "third_party/blink/renderer/core/inspector/devtools_session.h"
 #include "third_party/blink/renderer/core/inspector/identifiers_factory.h"
 #include "third_party/blink/renderer/core/inspector/inspected_frames.h"
 #include "third_party/blink/renderer/core/inspector/inspector_base_agent.h"
@@ -881,6 +882,7 @@ void InspectorCSSAgent::FlushPendingProtocolNotifications() {
   // `GetFrontend()->flush()`). Deferred notifications are flushed later by
   // `DevToolsSession::FlushProtocolNotifications()`.
   if (InspectorTaskRunner::IsInterruptingOnCurrentThread() ||
+      DevToolsSession::DeferProtocolNotificationsScope::Current() ||
       is_flushing_pending_protocol_notifications_) {
     return;
   }
