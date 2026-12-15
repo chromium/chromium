@@ -49,13 +49,11 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher.ActivityState;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
-import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarPrefs;
 import org.chromium.chrome.browser.ui.floating_pill.FloatingPillLayer;
 import org.chromium.chrome.browser.ui.floating_pill.FloatingPillLayer.PillType;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.settings.SettingsNavigation.SettingsFragment;
 import org.chromium.components.browser_ui.util.CustomTabLauncher;
-import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.listmenu.ListMenuHost;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
@@ -105,8 +103,6 @@ public class TtcSessionCoordinatorTest {
         TtcShortcutHandlerJni.setInstanceForTesting(mShortcutHandlerJni);
         when(mShortcutHandlerJni.init(any(), any(), any())).thenReturn(1L);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
-        UserPrefs.setPrefServiceForTesting(
-                mProfile, AdaptiveToolbarPrefs.createPrefServiceForTesting());
         when(mWindowAndroid.getUnownedUserDataHost()).thenReturn(new UnownedUserDataHost());
         when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
         when(mLifecycleDispatcher.getCurrentActivityState())

@@ -19,6 +19,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS;
+
 import android.app.Activity;
 import android.content.res.Configuration;
 import android.os.Bundle;
@@ -26,6 +28,7 @@ import android.util.Pair;
 import android.view.View;
 import android.view.View.OnLongClickListener;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -49,6 +52,8 @@ import org.chromium.chrome.browser.glic.GlicKeyedService;
 import org.chromium.chrome.browser.glic.GlicKeyedServiceFactory;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionUtil;
+import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.tab.Tab;
@@ -59,7 +64,6 @@ import org.chromium.chrome.browser.toolbar.optional_button.ButtonDataImpl;
 import org.chromium.chrome.browser.toolbar.optional_button.ButtonDataProvider;
 import org.chromium.chrome.browser.toolbar.optional_button.ButtonDataProvider.ButtonDataObserver;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
-import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.permissions.AndroidPermissionDelegate;
 
 import java.util.List;
@@ -105,16 +109,21 @@ public class AdaptiveToolbarButtonControllerTest {
         mButtonData = new ButtonDataImpl(/* canShow= */ true, /* isEnabled= */ true, buttonSpec);
         mConfiguration.screenWidthDp = 420;
         doReturn(mProfile).when(mProfile).getOriginalProfile();
-        UserPrefs.setPrefServiceForTesting(
-                mProfile, AdaptiveToolbarPrefs.createPrefServiceForTesting());
         mProfileSupplier = ObservableSuppliers.createMonotonic();
         mToolbarBehavior = AdaptiveToolbarBehavior.getDefaultBehavior(mActivity);
+    }
+
+    @After
+    public void tearDown() {
+        ChromeSharedPreferences.getInstance()
+                .removeKey(ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED);
+        ChromeSharedPreferences.getInstance().removeKey(ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS);
     }
 
     @Test
     @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testCustomization_newTab() {
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfile, true);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(true);
         AdaptiveToolbarStatePredictor.setSegmentationResultsForTesting(
                 new Pair<>(true, List.of(AdaptiveToolbarButtonVariant.NEW_TAB)));
 
@@ -135,7 +144,7 @@ public class AdaptiveToolbarButtonControllerTest {
     @Test
     @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testDynamicAction_readerModeFallbackToNewTab() {
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfile, true);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(true);
         AdaptiveToolbarStatePredictor.setSegmentationResultsForTesting(
                 new Pair<>(true, List.of(AdaptiveToolbarButtonVariant.NEW_TAB)));
 
@@ -170,7 +179,7 @@ public class AdaptiveToolbarButtonControllerTest {
     @Test
     @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testRevertToStaticAction_recordsNoPageLoadSample() {
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfile, true);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(true);
         AdaptiveToolbarStatePredictor.setSegmentationResultsForTesting(
                 new Pair<>(true, List.of(AdaptiveToolbarButtonVariant.NEW_TAB)));
         AdaptiveToolbarButtonController adaptiveToolbarButtonController = buildController();
@@ -196,7 +205,7 @@ public class AdaptiveToolbarButtonControllerTest {
 
     @Test
     public void testCustomization_share() {
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfile, true);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(true);
         AdaptiveToolbarStatePredictor.setSegmentationResultsForTesting(
                 new Pair<>(true, List.of(AdaptiveToolbarButtonVariant.SHARE)));
 
@@ -216,7 +225,7 @@ public class AdaptiveToolbarButtonControllerTest {
 
     @Test
     public void testCustomization_voice() {
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfile, true);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(true);
         AdaptiveToolbarStatePredictor.setSegmentationResultsForTesting(
                 new Pair<>(true, List.of(AdaptiveToolbarButtonVariant.VOICE)));
 
@@ -237,7 +246,7 @@ public class AdaptiveToolbarButtonControllerTest {
     @Test
     @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testCustomization_prefChangeTriggersButtonChange() {
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfile, true);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(true);
         AdaptiveToolbarStatePredictor.setSegmentationResultsForTesting(
                 new Pair<>(true, List.of(AdaptiveToolbarButtonVariant.VOICE)));
 
@@ -254,8 +263,10 @@ public class AdaptiveToolbarButtonControllerTest {
                 mVoiceToolbarButtonController,
                 adaptiveToolbarButtonController.getSingleProviderForTesting());
 
-        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(
-                mProfile, AdaptiveToolbarButtonVariant.NEW_TAB);
+        ChromeSharedPreferences.getInstance()
+                .writeInt(
+                        ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS,
+                        AdaptiveToolbarButtonVariant.NEW_TAB);
 
         verify(observer, times(2)).buttonDataChanged(true);
         assertEquals(
@@ -266,7 +277,7 @@ public class AdaptiveToolbarButtonControllerTest {
     @Test
     @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testLongPress() {
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfile, true);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(true);
         AdaptiveToolbarStatePredictor.setSegmentationResultsForTesting(
                 new Pair<>(true, List.of(AdaptiveToolbarButtonVariant.NEW_TAB)));
 
@@ -441,7 +452,7 @@ public class AdaptiveToolbarButtonControllerTest {
         mButtonData.setEnabled(true);
         when(mVoiceToolbarButtonController.get(any())).thenReturn(mButtonData);
 
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfile, true);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(true);
         AdaptiveToolbarStatePredictor.setSegmentationResultsForTesting(
                 new Pair<>(true, List.of(AdaptiveToolbarButtonVariant.VOICE)));
 
@@ -467,7 +478,7 @@ public class AdaptiveToolbarButtonControllerTest {
         mButtonData.setEnabled(true);
         when(mVoiceToolbarButtonController.get(any())).thenReturn(mButtonData);
 
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfile, true);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(true);
         AdaptiveToolbarStatePredictor.setSegmentationResultsForTesting(
                 new Pair<>(true, List.of(AdaptiveToolbarButtonVariant.VOICE)));
 
@@ -494,7 +505,7 @@ public class AdaptiveToolbarButtonControllerTest {
         when(mVoiceToolbarButtonController.get(any())).thenReturn(mButtonData);
         doReturn(true).when(mActivityLifecycleDispatcher).isNativeInitializationFinished();
 
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfile, true);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(true);
         AdaptiveToolbarStatePredictor.setSegmentationResultsForTesting(
                 new Pair<>(true, List.of(AdaptiveToolbarButtonVariant.VOICE)));
 
@@ -529,7 +540,7 @@ public class AdaptiveToolbarButtonControllerTest {
         when(mVoiceToolbarButtonController.get(any())).thenReturn(mButtonData);
         doReturn(true).when(mActivityLifecycleDispatcher).isNativeInitializationFinished();
 
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfile, true);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(true);
         AdaptiveToolbarStatePredictor.setSegmentationResultsForTesting(
                 new Pair<>(true, List.of(AdaptiveToolbarButtonVariant.VOICE)));
 
@@ -557,7 +568,7 @@ public class AdaptiveToolbarButtonControllerTest {
 
     @Test
     public void testConfigurationChangeIgnoredWhenNativeNotReady() {
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfile, true);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(true);
         AdaptiveToolbarStatePredictor.setSegmentationResultsForTesting(
                 new Pair<>(true, List.of(AdaptiveToolbarButtonVariant.VOICE)));
         // If native is not done initializing then ignore all configuration changes.

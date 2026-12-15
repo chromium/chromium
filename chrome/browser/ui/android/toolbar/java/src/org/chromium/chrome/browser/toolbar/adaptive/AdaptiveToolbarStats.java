@@ -10,7 +10,6 @@ import androidx.annotation.IntDef;
 
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarStatePredictor.UiState;
 
 import java.lang.annotation.Retention;
@@ -91,17 +90,15 @@ public class AdaptiveToolbarStats {
 
     /**
      * Called to record the toolbar shortcut toggle button state.
-     *
-     * @param profile The {@link Profile} whose toggle state is recorded.
      * @param onStartup Whether this is called on startup.
      */
-    public static void recordToolbarShortcutToggleState(Profile profile, boolean onStartup) {
+    public static void recordToolbarShortcutToggleState(boolean onStartup) {
         String histogramName =
                 onStartup
                         ? "Android.AdaptiveToolbarButton.SettingsToggle.Startup"
                         : "Android.AdaptiveToolbarButton.SettingsToggle.Changed";
         RecordHistogram.recordBooleanHistogram(
-                histogramName, AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled(profile));
+                histogramName, AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled());
     }
 
     /** Called on startup to record the selected segment from the backend. */

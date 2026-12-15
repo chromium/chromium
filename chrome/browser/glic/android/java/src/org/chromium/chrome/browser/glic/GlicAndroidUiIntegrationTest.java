@@ -104,18 +104,16 @@ public class GlicAndroidUiIntegrationTest {
         GlicEnabling.setEnabledForTesting(true, /* forwardToNative= */ false);
         ActorUiTabController.setActorUiSupportedForTesting(true);
         AdaptiveToolbarStatePredictor.setToolbarStateForTesting(AdaptiveToolbarButtonVariant.GLIC);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(
+                            AdaptiveToolbarButtonVariant.GLIC);
+                });
         ActorKeyedServiceFactory.setForTesting(mActorService);
         GlicKeyedServiceFactory.setForTesting(mGlicService);
         when(mActorService.getActiveTasks()).thenReturn(Collections.emptyList());
 
         mTab = mActivityTestRule.startOnBlankPage().getTab();
-        // The setting is stored in the profile's prefs, which are only available once native is
-        // loaded. The button controller observes the pref and updates the button.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(
-                            mTab.getProfile(), AdaptiveToolbarButtonVariant.GLIC);
-                });
 
         CriteriaHelper.pollUiThread(
                 () -> {
@@ -149,7 +147,7 @@ public class GlicAndroidUiIntegrationTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(
-                            mTab.getProfile(), AdaptiveToolbarButtonVariant.AUTO);
+                            AdaptiveToolbarButtonVariant.AUTO);
                 });
     }
 

@@ -37,7 +37,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.RuntimeEnvironment;
@@ -76,13 +75,13 @@ public class TtcSettingsUnitTest {
 
     @Mock private Profile mProfile;
     @Mock private Profile mOffTheRecordProfile;
+    @Mock private PrefService mPrefService;
     @Mock private UserPrefs.Natives mUserPrefsJni;
     @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
     @Mock private TtcKeyedService mService;
     @Mock private SettingsIndexData mSettingsIndexData;
     @Mock private TtcShortcutUtils.Natives mShortcutUtilsJni;
 
-    @Spy private PrefService mPrefService = AdaptiveToolbarPrefs.createPrefServiceForTesting();
     private TestActivity mActivity;
 
     @Before
@@ -186,15 +185,14 @@ public class TtcSettingsUnitTest {
                 pinToToolbar.getSummary().toString());
 
         // TTC is pinned on the toolbar shortcut settings page; coming back updates the summary.
-        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(
-                mProfile, AdaptiveToolbarButtonVariant.TTC);
+        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(AdaptiveToolbarButtonVariant.TTC);
         fragment.onResume();
         assertEquals(
                 mActivity.getString(R.string.ttc_settings_pin_to_toolbar_pinned_summary),
                 pinToToolbar.getSummary().toString());
 
         // Turning toolbar shortcuts off unpins it.
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfile, false);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(false);
         fragment.onResume();
         assertEquals(
                 mActivity.getString(R.string.ttc_settings_pin_to_toolbar_summary),

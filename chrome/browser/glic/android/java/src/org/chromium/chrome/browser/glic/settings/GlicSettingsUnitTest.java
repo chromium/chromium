@@ -37,7 +37,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.RuntimeEnvironment;
@@ -58,6 +57,8 @@ import org.chromium.chrome.browser.glic.GlicKeyedServiceFactory;
 import org.chromium.chrome.browser.glic.GlicPrefNames;
 import org.chromium.chrome.browser.glic.GlicUtils;
 import org.chromium.chrome.browser.glic.R;
+import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.prefs.LocalStatePrefs;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -104,13 +105,13 @@ public class GlicSettingsUnitTest {
 
     @Mock private Profile mProfileMock;
     @Mock private UserPrefs.Natives mUserPrefsJniMock;
+    @Mock private PrefService mPrefServiceMock;
     @Mock private CustomTabLauncher mCustomTabLauncher;
     @Mock private GlicKeyedService mGlicKeyedServiceMock;
     @Mock private GlicEnabling.Natives mGlicEnablingJniMock;
     @Mock private SettingsIndexData mSearchIndexDataMock;
     @Mock private SettingsNavigation mSettingsNavigation;
 
-    @Spy private PrefService mPrefServiceMock = AdaptiveToolbarPrefs.createPrefServiceForTesting();
     private boolean mBottomBarGlicButtonEnabled = true;
 
     @Before
@@ -189,7 +190,7 @@ public class GlicSettingsUnitTest {
     }
 
     private void setToolbarShortcut(@AdaptiveToolbarButtonVariant int variant) {
-        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(mProfileMock, variant);
+        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(variant);
     }
 
     private void assertGeminiShortcut(GlicSettings fragment, int summaryRes) {
@@ -305,7 +306,10 @@ public class GlicSettingsUnitTest {
 
     @Test
     public void testGlicButtonPreference_Glic() {
-        setToolbarShortcut(AdaptiveToolbarButtonVariant.GLIC);
+        ChromeSharedPreferences.getInstance()
+                .writeInt(
+                        ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS,
+                        AdaptiveToolbarButtonVariant.GLIC);
         GlicSettings fragment = launchFragment();
         Preference preference = fragment.findPreference("glic_button");
         assertEquals(
@@ -318,7 +322,10 @@ public class GlicSettingsUnitTest {
 
     @Test
     public void testGlicButtonPreference_NotGlic() {
-        setToolbarShortcut(AdaptiveToolbarButtonVariant.AUTO);
+        ChromeSharedPreferences.getInstance()
+                .writeInt(
+                        ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS,
+                        AdaptiveToolbarButtonVariant.AUTO);
         GlicSettings fragment = launchFragment();
         Preference preference = fragment.findPreference("glic_button");
         assertEquals(mActivity.getString(R.string.glic_pin), preference.getTitle());
@@ -878,7 +885,7 @@ public class GlicSettingsUnitTest {
     public void testGeminiShortcut_BottomBarOff_ToolbarShortcutGlicButSwitchOff() {
         BottomBarConfigUtils.setBottomBarUserEnabled(false);
         setToolbarShortcut(AdaptiveToolbarButtonVariant.GLIC);
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfileMock, false);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(false);
         GlicSettings fragment = launchFragmentWithGlicEnabled();
         assertGeminiShortcut(fragment, R.string.text_off);
         assertOpensAddressBarShortcutSettings(fragment);
@@ -1145,7 +1152,10 @@ public class GlicSettingsUnitTest {
         ChromeFeatureList.ANDROID_BOTTOM_BAR
     })
     public void testSearchIndex_GlicPinned() {
-        setToolbarShortcut(AdaptiveToolbarButtonVariant.GLIC);
+        ChromeSharedPreferences.getInstance()
+                .writeInt(
+                        ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS,
+                        AdaptiveToolbarButtonVariant.GLIC);
         GlicSettings.SEARCH_INDEX_DATA_PROVIDER.updateDynamicPreferences(
                 RuntimeEnvironment.getApplication(), mSearchIndexDataMock, mProfileMock);
         verify(mSearchIndexDataMock)
@@ -1169,7 +1179,10 @@ public class GlicSettingsUnitTest {
         ChromeFeatureList.ANDROID_BOTTOM_BAR
     })
     public void testSearchIndex_GlicUnpinned() {
-        setToolbarShortcut(AdaptiveToolbarButtonVariant.AUTO);
+        ChromeSharedPreferences.getInstance()
+                .writeInt(
+                        ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS,
+                        AdaptiveToolbarButtonVariant.AUTO);
         GlicSettings.SEARCH_INDEX_DATA_PROVIDER.updateDynamicPreferences(
                 RuntimeEnvironment.getApplication(), mSearchIndexDataMock, mProfileMock);
         verify(mSearchIndexDataMock)

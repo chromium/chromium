@@ -72,8 +72,7 @@ public class AdaptiveToolbarSettingsFragment extends ChromeBaseSettingsFragment 
         mToolbarShortcutSwitch =
                 (ChromeSwitchPreference) findPreference(PREF_TOOLBAR_SHORTCUT_SWITCH);
         mToolbarShortcutSwitch.setTitle(titleRes);
-        mToolbarShortcutSwitch.setChecked(
-                AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled(getProfile()));
+        mToolbarShortcutSwitch.setChecked(AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled());
         mToolbarShortcutSwitch.setOnPreferenceChangeListener(
                 (preference, newValue) -> {
                     onSettingsToggleStateChanged((boolean) newValue);
@@ -110,14 +109,12 @@ public class AdaptiveToolbarSettingsFragment extends ChromeBaseSettingsFragment 
                             /* behavior= */ null));
             mRadioButtonGroup.setOnPreferenceChangeListener(
                     (preference, newValue) -> {
-                        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(
-                                profile, (int) newValue);
+                        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride((int) newValue);
                         return true;
                     });
-            mRadioButtonGroup.setEnabled(
-                    AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled(getProfile()));
+            mRadioButtonGroup.setEnabled(AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled());
         }
-        AdaptiveToolbarStats.recordToolbarShortcutToggleState(getProfile(), /* onStartup= */ true);
+        AdaptiveToolbarStats.recordToolbarShortcutToggleState(/* onStartup= */ true);
     }
 
     private void maybeSetUiStateFromBundleArgs() {
@@ -149,9 +146,9 @@ public class AdaptiveToolbarSettingsFragment extends ChromeBaseSettingsFragment 
      * @param isChecked Whether switch is turned on.
      */
     private void onSettingsToggleStateChanged(boolean isChecked) {
-        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(getProfile(), isChecked);
+        AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(isChecked);
         mRadioButtonGroup.setEnabled(isChecked);
-        AdaptiveToolbarStats.recordToolbarShortcutToggleState(getProfile(), /* onStartup= */ false);
+        AdaptiveToolbarStats.recordToolbarShortcutToggleState(/* onStartup= */ false);
     }
 
     private boolean getCanUseVoiceSearch() {

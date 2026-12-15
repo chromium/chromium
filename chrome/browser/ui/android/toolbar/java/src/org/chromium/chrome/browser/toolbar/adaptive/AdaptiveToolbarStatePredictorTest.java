@@ -15,7 +15,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
@@ -47,14 +46,12 @@ public class AdaptiveToolbarStatePredictorTest {
     private Activity mActivity;
     @Mock private Profile mProfile;
     @Mock private AndroidPermissionDelegate mAndroidPermissionDelegate;
+    @Mock private PrefService mPrefService;
     @Mock private GlicEnabling.Natives mGlicEnablingNatives;
-
-    @Spy private PrefService mPrefService = AdaptiveToolbarPrefs.createPrefServiceForTesting();
 
     @Before
     public void setUp() {
         mActivity = Robolectric.setupActivity(Activity.class);
-        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         VoiceRecognitionUtil.setIsVoiceSearchEnabledForTesting(true);
         AdaptiveToolbarFeatures.clearParsedParamsForTesting();
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);

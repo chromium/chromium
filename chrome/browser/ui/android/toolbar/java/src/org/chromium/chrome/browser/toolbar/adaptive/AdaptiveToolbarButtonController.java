@@ -5,12 +5,15 @@
 package org.chromium.chrome.browser.toolbar.adaptive;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
+import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED;
+import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS;
 import static org.chromium.chrome.browser.toolbar.adaptive.settings.AdaptiveToolbarSettingsFragment.ARG_UI_STATE_AUTO_BUTTON_CAPTION;
 import static org.chromium.chrome.browser.toolbar.adaptive.settings.AdaptiveToolbarSettingsFragment.ARG_UI_STATE_CAN_SHOW_UI;
 import static org.chromium.chrome.browser.toolbar.adaptive.settings.AdaptiveToolbarSettingsFragment.ARG_UI_STATE_PREFERENCE_SELECTION;
 import static org.chromium.chrome.browser.toolbar.adaptive.settings.AdaptiveToolbarSettingsFragment.ARG_UI_STATE_RANKED_TOOLBAR_BUTTON_STATES;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.View;
@@ -19,6 +22,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.Callback;
 import org.chromium.base.CallbackController;
+import org.chromium.base.ContextUtils;
 import org.chromium.base.FeatureList;
 import org.chromium.base.ObserverList;
 import org.chromium.base.metrics.RecordHistogram;
@@ -48,7 +52,6 @@ import org.chromium.chrome.browser.toolbar.optional_button.ButtonDataImpl;
 import org.chromium.chrome.browser.toolbar.optional_button.ButtonDataProvider;
 import org.chromium.chrome.browser.toolbar.optional_button.ButtonDataProvider.ButtonDataObserver;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
-import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.ui.permissions.AndroidPermissionDelegate;
 
@@ -63,6 +66,7 @@ import java.util.Set;
 public class AdaptiveToolbarButtonController
         implements ButtonDataProvider,
                 ButtonDataObserver,
+                SharedPreferences.OnSharedPreferenceChangeListener,
                 ConfigurationChangedObserver,
                 AllowedChangedObserver {
 
@@ -92,7 +96,6 @@ public class AdaptiveToolbarButtonController
     private final AdaptiveToolbarBehavior mToolbarBehavior;
 
     private @Nullable AdaptiveToolbarStatePredictor mAdaptiveToolbarStatePredictor;
-    private @Nullable PrefChangeRegistrar mPrefChangeRegistrar;
     private View.@Nullable OnLongClickListener mMenuHandler;
     private final Callback<Integer> mMenuClickListener;
     private final AdaptiveButtonActionMenuCoordinator mMenuCoordinator;
@@ -117,6 +120,9 @@ public class AdaptiveToolbarButtonController
      * @param androidPermissionDelegate Delegate for checking and requesting permissions.
      * @param toolbarContainer The {@link View} containing the toolbar.
      */
+    // Suppress to observe SharedPreferences, which is discouraged; use another messaging channel
+    // instead.
+    @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
     public AdaptiveToolbarButtonController(
             Context context,
             ActivityLifecycleDispatcher lifecycleDispatcher,
@@ -243,15 +249,15 @@ public class AdaptiveToolbarButtonController
     }
 
     @Override
+    // Suppress to observe SharedPreferences, which is discouraged; use another messaging channel
+    // instead.
+    @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
     public void destroy() {
         setSingleProvider(AdaptiveToolbarButtonVariant.UNKNOWN);
         mObservers.clear();
         mCallbackController.destroy();
         mToolbarBehavior.destroy();
-        if (mPrefChangeRegistrar != null) {
-            mPrefChangeRegistrar.destroy();
-            mPrefChangeRegistrar = null;
-        }
+        ContextUtils.getAppSharedPreferences().unregisterOnSharedPreferenceChangeListener(this);
         mToolbarContainer.removeOnLayoutChangeListener(mLayoutChangeListener);
         mLifecycleDispatcher.unregister(this);
 
@@ -381,8 +387,7 @@ public class AdaptiveToolbarButtonController
         mAdaptiveToolbarStatePredictor =
                 new AdaptiveToolbarStatePredictor(
                         mContext, originalProfile, mAndroidPermissionDelegate, mToolbarBehavior);
-        mPrefChangeRegistrar =
-                AdaptiveToolbarPrefs.observe(originalProfile, this::onCustomizationPrefChanged);
+        ContextUtils.getAppSharedPreferences().registerOnSharedPreferenceChangeListener(this);
 
         mGlicKeyedService = GlicKeyedServiceFactory.getForProfile(originalProfile);
         if (mGlicKeyedService != null) {
@@ -424,9 +429,13 @@ public class AdaptiveToolbarButtonController
         return mSingleProvider;
     }
 
-    private void onCustomizationPrefChanged() {
+    @Override
+    public void onSharedPreferenceChanged(SharedPreferences sharedPrefs, @Nullable String key) {
         assert mAdaptiveToolbarStatePredictor != null;
-        mAdaptiveToolbarStatePredictor.recomputeUiState(mUiStateCallback);
+        if (ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS.equals(key)
+                || ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED.equals(key)) {
+            mAdaptiveToolbarStatePredictor.recomputeUiState(mUiStateCallback);
+        }
     }
 
     /** Called to notify the controller that a dynamic action is available and should be shown. */
