@@ -198,10 +198,6 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
   _zeroStateBackgroundView.hidden = !visible;
 }
 
-- (void)dismissKeyboard {
-  [self.view endEditing:YES];
-}
-
 - (void)setWorklogDisplayMode:(ActuationWorklogDisplayMode)displayMode {
   if (_worklogViewController.displayMode == displayMode) {
     return;

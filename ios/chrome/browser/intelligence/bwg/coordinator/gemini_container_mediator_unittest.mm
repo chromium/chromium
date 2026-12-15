@@ -127,7 +127,6 @@ NSString* const kAutoSubmitPrompt = @"Explain this page";
 @interface FakeGeminiContainerConsumer : NSObject <GeminiContainerConsumer>
 @property(nonatomic, assign, getter=isZeroState) BOOL zeroState;
 @property(nonatomic, assign) NSInteger zeroStateChangeCount;
-@property(nonatomic, assign) BOOL dismissKeyboardCalled;
 @property(nonatomic, assign) ActuationWorklogDisplayMode worklogDisplayMode;
 @property(nonatomic, assign, getter=isActuationActive) BOOL actuationActive;
 @property(nonatomic, assign) CGFloat contentHeight;
@@ -147,10 +146,6 @@ NSString* const kAutoSubmitPrompt = @"Explain this page";
 - (void)updateZeroStateVisibility:(BOOL)visible {
   _zeroState = visible;
   _zeroStateChangeCount++;
-}
-
-- (void)dismissKeyboard {
-  _dismissKeyboardCalled = YES;
 }
 
 - (void)setActuationActive:(BOOL)active {
@@ -271,6 +266,7 @@ int GetUpdateActivePageContextCallCount();
 UIImage* GetLastAttachedImage();
 std::optional<bool> GetLastShouldShowSuggestionChips();
 std::optional<bool> GetLastShouldShowInputPlate();
+bool WasFocusInputPlateCalled();
 std::optional<bool> GetLastShouldShowHeader();
 std::optional<bool> GetLastBlockQuerySubmissionWhileLoading();
 std::optional<bool> GetLastShowPageLoadingSnackbarOnOpeningInvocation();
@@ -472,6 +468,28 @@ class GeminiContainerMediatorTest : public PlatformTest {
         std::move(web_state),
         WebStateList::InsertionParams::Automatic().Activate(true));
     return web_state_ptr;
+  }
+
+  // Configures `scoped_feature_list` with `kAssistantContainer` and
+  // `kIOSGeminiBottomSheetMigration` using `focus_mode`.
+  void EnableBottomSheetWithInputPlateFocusMode(
+      base::test::ScopedFeatureList& scoped_feature_list,
+      const char* focus_mode) {
+    scoped_feature_list.InitWithFeaturesAndParameters(
+        {{kAssistantContainer, {}},
+         {kIOSGeminiBottomSheetMigration,
+          {{kIOSGeminiBottomSheetMigrationInitialInputPlateFocusParam,
+            focus_mode}}}},
+        {});
+  }
+
+  // Returns an auto-submit startup state with a non-empty prompt.
+  GeminiStartupState* CreateAutoSubmitStartupState() {
+    GeminiStartupState* startup_state = [[GeminiStartupState alloc]
+        initWithEntryPoint:gemini::EntryPoint::ContextualCueInfobar];
+    startup_state.prepopulatedPrompt = kAutoSubmitPrompt;
+    startup_state.shouldAutoSubmit = YES;
+    return startup_state;
   }
 
   web::WebTaskEnvironment task_environment_{
@@ -909,6 +927,7 @@ TEST_F(GeminiContainerMediatorTest, TestConnectTriggersInitialUIState) {
     id mediator_mock = OCMPartialMock(mediator_);
     OCMExpect([mediator_mock requestActivePageContextGeneration]);
 
+    ios::provider::ResetGemini();
     [mediator_mock didPresentContainer];
 
     EXPECT_EQ(1, shared_tabs_manager_
@@ -918,7 +937,7 @@ TEST_F(GeminiContainerMediatorTest, TestConnectTriggersInitialUIState) {
     EXPECT_NE(nil, consumer.geminiViewController);
     EXPECT_TRUE(consumer.isZeroState);
     EXPECT_EQ(1, consumer.zeroStateChangeCount);
-    EXPECT_TRUE(consumer.dismissKeyboardCalled);
+    EXPECT_FALSE(ios::provider::WasFocusInputPlateCalled());
     EXPECT_OCMOCK_VERIFY(mock_container_handler_);
     EXPECT_OCMOCK_VERIFY(mediator_mock);
     [mediator_mock stopMocking];
@@ -952,16 +971,233 @@ TEST_F(GeminiContainerMediatorTest,
     id mediator_mock = OCMPartialMock(mediator_);
     OCMExpect([mediator_mock requestActivePageContextGeneration]);
 
+    ios::provider::ResetGemini();
     [mediator_mock didPresentContainer];
 
     EXPECT_NE(nil, consumer.geminiViewController);
     EXPECT_FALSE(consumer.isZeroState);
     EXPECT_EQ(1, consumer.zeroStateChangeCount);
-    EXPECT_TRUE(consumer.dismissKeyboardCalled);
+    EXPECT_FALSE(ios::provider::WasFocusInputPlateCalled());
     EXPECT_OCMOCK_VERIFY(mock_container_handler_);
     EXPECT_OCMOCK_VERIFY(mediator_mock);
     [mediator_mock stopMocking];
   }
+}
+
+// Tests that `FocusInputPlate()` is called in zero state when the `always` arm
+// is enabled.
+TEST_F(GeminiContainerMediatorTest,
+       TestInitialInvocationFocusesInputPlateWhenAlways) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  EnableBottomSheetWithInputPlateFocusMode(
+      scoped_feature_list,
+      kIOSGeminiBottomSheetMigrationInitialInputPlateFocusAlways);
+
+  AppendActiveWebState();
+
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  mediator_.consumer = consumer;
+  mediator_.startupState = startup_state_;
+
+  ios::provider::ResetGemini();
+  [mediator_ didPresentContainer];
+
+  EXPECT_TRUE(consumer.isZeroState);
+  EXPECT_TRUE(ios::provider::WasFocusInputPlateCalled());
+}
+
+// Tests that `FocusInputPlate()` is called with an existing conversation ID
+// when the `always` arm is enabled.
+TEST_F(GeminiContainerMediatorTest,
+       TestInitialInvocationWithConversationFocusesInputPlateWhenAlways) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  EnableBottomSheetWithInputPlateFocusMode(
+      scoped_feature_list,
+      kIOSGeminiBottomSheetMigrationInitialInputPlateFocusAlways);
+
+  AppendActiveWebState();
+  gemini::CreateOrUpdateConversationIdPrefs(
+      "conversation_123", "https://example.com", profile_->GetPrefs());
+
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  consumer.zeroState = YES;
+  mediator_.consumer = consumer;
+  mediator_.startupState = startup_state_;
+
+  ios::provider::ResetGemini();
+  [mediator_ didPresentContainer];
+
+  EXPECT_FALSE(consumer.isZeroState);
+  EXPECT_TRUE(ios::provider::WasFocusInputPlateCalled());
+}
+
+// Tests that `FocusInputPlate()` is not called in zero state when the
+// `with_conversation` arm is enabled.
+TEST_F(
+    GeminiContainerMediatorTest,
+    TestInitialInvocationZeroStateDoesNotFocusInputPlateWithConversationArm) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  EnableBottomSheetWithInputPlateFocusMode(
+      scoped_feature_list,
+      kIOSGeminiBottomSheetMigrationInitialInputPlateFocusWithConversation);
+
+  AppendActiveWebState();
+
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  mediator_.consumer = consumer;
+  mediator_.startupState = startup_state_;
+
+  ios::provider::ResetGemini();
+  [mediator_ didPresentContainer];
+
+  EXPECT_TRUE(consumer.isZeroState);
+  EXPECT_FALSE(ios::provider::WasFocusInputPlateCalled());
+}
+
+// Tests that `FocusInputPlate()` is called with an existing conversation ID
+// when the `with_conversation` arm is enabled.
+TEST_F(GeminiContainerMediatorTest,
+       TestInitialInvocationWithConversationFocusesInputPlate) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  EnableBottomSheetWithInputPlateFocusMode(
+      scoped_feature_list,
+      kIOSGeminiBottomSheetMigrationInitialInputPlateFocusWithConversation);
+
+  AppendActiveWebState();
+  gemini::CreateOrUpdateConversationIdPrefs(
+      "conversation_123", "https://example.com", profile_->GetPrefs());
+
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  consumer.zeroState = YES;
+  mediator_.consumer = consumer;
+  mediator_.startupState = startup_state_;
+
+  ios::provider::ResetGemini();
+  [mediator_ didPresentContainer];
+
+  EXPECT_FALSE(consumer.isZeroState);
+  EXPECT_TRUE(ios::provider::WasFocusInputPlateCalled());
+}
+
+// Tests that auto-submit invocations do not call `FocusInputPlate()` even when
+// the `always` arm is enabled.
+TEST_F(GeminiContainerMediatorTest,
+       TestAutoSubmitDoesNotFocusInputPlateWhenAlways) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  EnableBottomSheetWithInputPlateFocusMode(
+      scoped_feature_list,
+      kIOSGeminiBottomSheetMigrationInitialInputPlateFocusAlways);
+
+  AppendActiveWebState();
+
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  mediator_.consumer = consumer;
+  mediator_.startupState = CreateAutoSubmitStartupState();
+
+  ios::provider::ResetGemini();
+  [mediator_ didPresentContainer];
+
+  EXPECT_FALSE(ios::provider::WasFocusInputPlateCalled());
+}
+
+// Tests that auto-submit invocations with an existing conversation ID do not
+// call `FocusInputPlate()` when the `with_conversation` arm is enabled.
+TEST_F(GeminiContainerMediatorTest,
+       TestAutoSubmitWithConversationDoesNotFocusInputPlate) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  EnableBottomSheetWithInputPlateFocusMode(
+      scoped_feature_list,
+      kIOSGeminiBottomSheetMigrationInitialInputPlateFocusWithConversation);
+
+  AppendActiveWebState();
+  gemini::CreateOrUpdateConversationIdPrefs(
+      "conversation_123", "https://example.com", profile_->GetPrefs());
+
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  mediator_.consumer = consumer;
+  mediator_.startupState = CreateAutoSubmitStartupState();
+
+  ios::provider::ResetGemini();
+  [mediator_ didPresentContainer];
+
+  EXPECT_FALSE(ios::provider::WasFocusInputPlateCalled());
+}
+
+// Tests that `FocusInputPlate()` is called in zero state when the
+// `zero_state_only` arm is enabled.
+TEST_F(GeminiContainerMediatorTest,
+       TestInitialInvocationZeroStateFocusesInputPlateWhenZeroStateOnly) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  EnableBottomSheetWithInputPlateFocusMode(
+      scoped_feature_list,
+      kIOSGeminiBottomSheetMigrationInitialInputPlateFocusZeroStateOnly);
+
+  AppendActiveWebState();
+
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  mediator_.consumer = consumer;
+  mediator_.startupState = startup_state_;
+
+  ios::provider::ResetGemini();
+  [mediator_ didPresentContainer];
+
+  EXPECT_TRUE(consumer.isZeroState);
+  EXPECT_TRUE(ios::provider::WasFocusInputPlateCalled());
+}
+
+// Tests that `FocusInputPlate()` is not called with an existing conversation ID
+// when the `zero_state_only` arm is enabled.
+TEST_F(GeminiContainerMediatorTest,
+       TestInitialInvocationWithConversationDoesNotFocusWhenZeroStateOnly) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  EnableBottomSheetWithInputPlateFocusMode(
+      scoped_feature_list,
+      kIOSGeminiBottomSheetMigrationInitialInputPlateFocusZeroStateOnly);
+
+  AppendActiveWebState();
+  gemini::CreateOrUpdateConversationIdPrefs(
+      "conversation_123", "https://example.com", profile_->GetPrefs());
+
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  consumer.zeroState = YES;
+  mediator_.consumer = consumer;
+  mediator_.startupState = startup_state_;
+
+  ios::provider::ResetGemini();
+  [mediator_ didPresentContainer];
+
+  EXPECT_FALSE(consumer.isZeroState);
+  EXPECT_FALSE(ios::provider::WasFocusInputPlateCalled());
+}
+
+// Tests that auto-submit invocations do not call `FocusInputPlate()` even in
+// zero state when the `zero_state_only` arm is enabled.
+TEST_F(GeminiContainerMediatorTest,
+       TestAutoSubmitDoesNotFocusInputPlateWhenZeroStateOnly) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  EnableBottomSheetWithInputPlateFocusMode(
+      scoped_feature_list,
+      kIOSGeminiBottomSheetMigrationInitialInputPlateFocusZeroStateOnly);
+
+  AppendActiveWebState();
+
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  mediator_.consumer = consumer;
+  mediator_.startupState = CreateAutoSubmitStartupState();
+
+  ios::provider::ResetGemini();
+  [mediator_ didPresentContainer];
+
+  EXPECT_FALSE(ios::provider::WasFocusInputPlateCalled());
 }
 
 // Tests that blockQuerySubmissionWhileLoading and

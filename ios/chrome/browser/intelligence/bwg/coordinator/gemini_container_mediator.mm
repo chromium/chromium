@@ -1303,8 +1303,9 @@ class GeminiContainerMediatorTabHelperObserver
 
   [self fetchZeroStateSuggestions];
 
-  // In initial zero state the view shouldn't be focused for input.
-  [self.consumer dismissKeyboard];
+  if (_stateManager.shouldFocusInputPlateOnInitialInvocation) {
+    ios::provider::FocusInputPlate();
+  }
 }
 
 - (GeminiTabHelper*)activeTabHelper {

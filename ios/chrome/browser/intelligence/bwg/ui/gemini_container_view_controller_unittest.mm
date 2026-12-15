@@ -178,16 +178,6 @@ TEST_F(GeminiContainerViewControllerTest, HandleKeyboardDidHide) {
   EXPECT_TRUE(mutator_.keyboardDidHideCalled);
 }
 
-// Tests that dismissKeyboard ends editing on the view.
-TEST_F(GeminiContainerViewControllerTest, TestDismissKeyboard) {
-  [internal_text_field_ becomeFirstResponder];
-  EXPECT_TRUE([internal_text_field_ isFirstResponder]);
-
-  [container_view_controller_ dismissKeyboard];
-
-  EXPECT_FALSE([internal_text_field_ isFirstResponder]);
-}
-
 // Tests that updateZeroStateVisibility updates
 // zeroStateViewController view hidden state and contentHeight reflects the
 // visible content.

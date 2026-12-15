@@ -1153,9 +1153,40 @@ bool IsActorServiceLoggingEnabled() {
 
 BASE_FEATURE(kIOSGeminiBottomSheetMigration, base::FEATURE_DISABLED_BY_DEFAULT);
 
+namespace {
+
+constexpr base::FeatureParam<GeminiBottomSheetInitialInputPlateFocus>::Option
+    kIOSGeminiBottomSheetInitialInputPlateFocusOptions[] = {
+        {GeminiBottomSheetInitialInputPlateFocus::kNever,
+         kIOSGeminiBottomSheetMigrationInitialInputPlateFocusNever},
+        {GeminiBottomSheetInitialInputPlateFocus::kAlways,
+         kIOSGeminiBottomSheetMigrationInitialInputPlateFocusAlways},
+        {GeminiBottomSheetInitialInputPlateFocus::kWithConversation,
+         kIOSGeminiBottomSheetMigrationInitialInputPlateFocusWithConversation},
+        {GeminiBottomSheetInitialInputPlateFocus::kZeroStateOnly,
+         kIOSGeminiBottomSheetMigrationInitialInputPlateFocusZeroStateOnly},
+};
+
+constexpr base::FeatureParam<GeminiBottomSheetInitialInputPlateFocus>
+    kIOSGeminiBottomSheetInitialInputPlateFocus{
+        &kIOSGeminiBottomSheetMigration,
+        kIOSGeminiBottomSheetMigrationInitialInputPlateFocusParam,
+        GeminiBottomSheetInitialInputPlateFocus::kNever,
+        &kIOSGeminiBottomSheetInitialInputPlateFocusOptions};
+
+}  // namespace
+
 bool IsIOSGeminiBottomSheetMigrationEnabled() {
   return IsAssistantContainerEnabled() &&
          base::FeatureList::IsEnabled(kIOSGeminiBottomSheetMigration);
+}
+
+GeminiBottomSheetInitialInputPlateFocus
+GetIOSGeminiBottomSheetInitialInputPlateFocus() {
+  if (!IsIOSGeminiBottomSheetMigrationEnabled()) {
+    return GeminiBottomSheetInitialInputPlateFocus::kNever;
+  }
+  return kIOSGeminiBottomSheetInitialInputPlateFocus.Get();
 }
 
 BASE_FEATURE(kGeminiQuizzes, base::FEATURE_ENABLED_BY_DEFAULT);
