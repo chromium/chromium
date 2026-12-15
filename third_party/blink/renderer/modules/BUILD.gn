@@ -624,6 +624,7 @@ source_set("unit_tests") {
     "peerconnection/rtc_rtp_script_transformer_test.cc",
     "peerconnection/rtc_rtp_sender_impl_test.cc",
     "peerconnection/rtc_rtp_sender_test.cc",
+    "peerconnection/rtc_rtp_sframe_encryptor_test.cc",
     "peerconnection/rtc_rtp_transceiver_impl_test.cc",
     "peerconnection/rtc_sctp_transport_test.cc",
     "peerconnection/rtc_stats_report_test.cc",

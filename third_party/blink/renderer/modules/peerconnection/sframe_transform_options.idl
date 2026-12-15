@@ -1,0 +1,31 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// https://w3c.github.io/webrtc-encoded-transform/#sframe
+//
+// Shared option types for the SFrame transform interfaces (encryptor,
+// decryptor and the transform streams).
+
+enum SFrameCipherSuite {
+    "AES_128_CTR_HMAC_SHA256_80",
+    "AES_128_CTR_HMAC_SHA256_64",
+    "AES_128_CTR_HMAC_SHA256_32",
+    "AES_128_GCM_SHA256_128",
+    "AES_256_GCM_SHA512_128",
+    "AES_256_CTR_HMAC_SHA512_80",
+    "AES_256_CTR_HMAC_SHA512_64",
+    "AES_256_CTR_HMAC_SHA512_32"
+};
+
+enum SFrameType {
+    "per-frame",
+    "per-packet"
+};
+
+dictionary SFrameTransformOptions {
+    required SFrameCipherSuite cipherSuite;
+};
+
+typedef [EnforceRange] unsigned long long SmallCryptoKeyID;
+typedef (SmallCryptoKeyID or bigint) CryptoKeyID;

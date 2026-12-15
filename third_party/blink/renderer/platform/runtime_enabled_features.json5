@@ -6387,6 +6387,10 @@
       status: "experimental",
     },
     {
+      name: "RTCRtpSFrameTransform",
+      status: "test",
+    },
+    {
       name: "RTCRtpTransport",
       status: "test",
     },

@@ -127,6 +127,8 @@ blink_modules_sources("peerconnection") {
     "rtc_rtp_sender_encoded_source_event.h",
     "rtc_rtp_sender_impl.cc",
     "rtc_rtp_sender_impl.h",
+    "rtc_rtp_sframe_encryptor.cc",
+    "rtc_rtp_sframe_encryptor.h",
     "rtc_rtp_transceiver.cc",
     "rtc_rtp_transceiver.h",
     "rtc_rtp_transceiver_impl.cc",

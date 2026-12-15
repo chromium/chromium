@@ -7937,6 +7937,10 @@ interface RTCRtpReceiver
     setter jitterBufferTarget
     setter playoutDelayHint
     setter transform
+interface RTCRtpSFrameEncryptor
+    attribute @@toStringTag
+    method constructor
+    method setEncryptionKey
 interface RTCRtpScriptTransform
     attribute @@toStringTag
     method constructor
