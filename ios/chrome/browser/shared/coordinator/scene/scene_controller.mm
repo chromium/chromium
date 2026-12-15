@@ -169,6 +169,7 @@
 #import "ios/chrome/browser/url_loading/model/scene_url_loading_service.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
+#import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/chrome/browser/web_extension/ui_bundled/web_extension_error_scene_agent.h"
 #import "ios/chrome/browser/web_state_list/model/web_usage_enabler/web_usage_enabler_browser_agent.h"
 #import "ios/chrome/browser/whats_new/coordinator/promo/whats_new_scene_agent.h"
@@ -709,11 +710,11 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
   __weak __typeof(self) weakSelf = self;
   switch (action) {
     case START_VOICE_SEARCH:
+      // TODO(crbug.com/571185104): Split widget launches into a separate
+      // action so they attribute to `VoiceSearchEntryPoint::kWidget`.
       return ^{
-        id<VoiceSearchCommands> handler = HandlerForProtocol(
-            weakSelf.currentInterface.browser->GetCommandDispatcher(),
-            VoiceSearchCommands);
-        [handler startVoiceSearch];
+        [weakSelf
+            startVoiceSearchFromEntryPoint:VoiceSearchEntryPoint::kExternal];
       };
     case START_QR_CODE_SCANNER:
       return ^{
@@ -2425,6 +2426,17 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
   id<QRScannerCommands> QRHandler = HandlerForProtocol(
       self.currentInterface.browser->GetCommandDispatcher(), QRScannerCommands);
   [QRHandler showQRScanner];
+}
+
+// Starts Voice Search on the active browser, attributed to `entryPoint`.
+- (void)startVoiceSearchFromEntryPoint:(VoiceSearchEntryPoint)entryPoint {
+  Browser* browser = self.currentInterface.browser;
+  if (!browser) {
+    return;
+  }
+  id<VoiceSearchCommands> handler =
+      HandlerForProtocol(browser->GetCommandDispatcher(), VoiceSearchCommands);
+  [handler startVoiceSearchFromEntryPoint:entryPoint];
 }
 
 - (void)startLensWithEntryPoint:(LensEntrypoint)entryPoint {

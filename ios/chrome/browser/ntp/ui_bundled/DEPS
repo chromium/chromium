@@ -94,3 +94,9 @@ include_rules = [
   "+third_party/omnibox_proto",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  "^new_tab_page_coordinator(_unittest)?\\.mm": [
+    "+ios/chrome/browser/voice/model/voice_search_metrics_constants.h",
+  ],
+}

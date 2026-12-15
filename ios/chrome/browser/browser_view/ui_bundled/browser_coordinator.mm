@@ -1843,10 +1843,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
                        }];
 }
 
-- (void)startVoiceSearch {
-  [self startVoiceSearchFromEntryPoint:VoiceSearchEntryPoint::kOther];
-}
-
 - (void)stopVoiceSearch {
   if (IsVoiceSearchEvolutionPhase1Enabled()) {
     // TODO(crbug.com/571184218): Stop spoken result playback.

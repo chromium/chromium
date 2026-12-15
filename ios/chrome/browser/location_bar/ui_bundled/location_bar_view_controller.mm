@@ -66,6 +66,7 @@
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_metrics.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_type.h"
+#import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/chrome/common/NSString+Chromium.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
@@ -988,7 +989,8 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
       referenceView:self.locationBarSteadyView.trailingButton
           underName:kVoiceSearchButtonGuide];
   base::RecordAction(base::UserMetricsAction("MobileOmniboxVoiceSearch"));
-  [self.dispatcher startVoiceSearch];
+  [self.dispatcher
+      startVoiceSearchFromEntryPoint:VoiceSearchEntryPoint::kOmnibox];
 }
 
 // Called when the share button is pressed.

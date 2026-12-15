@@ -94,6 +94,7 @@
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/fakebox_focuser.h"
 #import "ios/chrome/browser/url_loading/model/fake_url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
+#import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/fakes/fake_discover_feed_eligibility_handler.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
@@ -821,7 +822,8 @@ TEST_F(NewTabPageCoordinatorTest, NTPShortcutsMetricLogging) {
 
   // Stub mock handlers to avoid unexpected call failures.
   OCMStub([lens_handler_mock_ openLensInputSelection:[OCMArg any]]);
-  OCMStub([voice_search_handler_mock_ startVoiceSearch]);
+  OCMExpect([voice_search_handler_mock_
+      startVoiceSearchFromEntryPoint:VoiceSearchEntryPoint::kNewTabPage]);
   OCMStub([application_handler_mock_ openURLInNewTab:[OCMArg any]]);
 
   id<NewTabPageShortcutsHandler> shortcutsHandler =
@@ -836,6 +838,7 @@ TEST_F(NewTabPageCoordinatorTest, NTPShortcutsMetricLogging) {
 
   // Test Mic Tap
   [shortcutsHandler loadVoiceSearchFromView:[[UIView alloc] init]];
+  EXPECT_OCMOCK_VERIFY(voice_search_handler_mock_);
   histogram_tester_->ExpectBucketCount("IOS.NTP.Click",
                                        IOSHomeActionType::kVoiceSearch, 1);
   histogram_tester_->ExpectBucketCount("IOS.Home.Click",

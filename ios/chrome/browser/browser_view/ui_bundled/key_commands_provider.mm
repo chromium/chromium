@@ -52,6 +52,7 @@
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/tabs/model/tab_title_util.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_util.h"
+#import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/chrome/browser/web/model/web_navigation_browser_agent.h"
 #import "ios/chrome/browser/window_activities/model/window_activity_helpers.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -492,7 +493,8 @@ bool IsLockedIncognitoBrowser(Browser* browser) {
   [LayoutGuideCenterForBrowser(_browser.get())
       referenceView:nil
           underName:kVoiceSearchButtonGuide];
-  [_voiceSearchHandler startVoiceSearch];
+  [_voiceSearchHandler
+      startVoiceSearchFromEntryPoint:VoiceSearchEntryPoint::kOther];
 }
 
 - (void)keyCommand_showSettings {

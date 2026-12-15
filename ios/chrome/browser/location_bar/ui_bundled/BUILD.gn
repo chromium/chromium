@@ -119,6 +119,7 @@ source_set("ui_bundled") {
     "//ios/chrome/browser/toolbar/legacy/ui_bundled/buttons",
     "//ios/chrome/browser/toolbar/legacy/ui_bundled/public",
     "//ios/chrome/browser/url_loading/model",
+    "//ios/chrome/browser/voice/model:metrics_constants",
     "//ios/chrome/browser/voice/ui_bundled",
     "//ios/chrome/common:string_conversions",
     "//ios/chrome/common:timing",

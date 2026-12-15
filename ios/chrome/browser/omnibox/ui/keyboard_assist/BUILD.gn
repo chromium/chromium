@@ -41,6 +41,7 @@ source_set("keyboard_assist") {
     "//ios/chrome/browser/shared/ui/util",
     "//ios/chrome/browser/shared/ui/util:util_swift",
     "//ios/chrome/browser/voice/model",
+    "//ios/chrome/browser/voice/model:metrics_constants",
     "//ios/chrome/common/ui/colors",
     "//ios/chrome/common/ui/elements",
     "//ios/chrome/common/ui/util",

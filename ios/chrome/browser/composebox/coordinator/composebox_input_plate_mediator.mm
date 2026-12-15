@@ -112,6 +112,7 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_utils.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_util.h"
+#import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/chrome/browser/voice/model/voice_search_navigations_tab_helper.h"
 #import "ios/chrome/browser/voice/model/voice_search_url_rewriter.h"
 #import "ios/chrome/common/NSString+Chromium.h"
@@ -876,6 +877,21 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
   [self sendText:query additionalParams:{} fromVoiceSearch:YES];
 }
 
+- (VoiceSearchEntryPoint)voiceSearchEntryPoint {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(_sequenceChecker);
+  return [self isRegularSearchWithoutContext]
+             ? VoiceSearchEntryPoint::kComposebox
+             : VoiceSearchEntryPoint::kComposeboxWithContext;
+}
+
+// Returns whether a query would be a regular search, without an attachment,
+// AI Mode or another tool.
+- (BOOL)isRegularSearchWithoutContext {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(_sequenceChecker);
+  return _uiInputState.activeTool == ComposeboxMode::kRegularSearch &&
+         (!_items || _items.empty);
+}
+
 // Sends `text` with `additionalParams`. `fromVoiceSearch` indicates whether
 // `text` was recognized by Voice Search.
 - (void)sendText:(NSString*)text
@@ -884,10 +900,7 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(_sequenceChecker);
   // If the session is null, or if this is a regular search with no attachments,
   // the contextual session is bypassed and a standard search URL is generated.
-  BOOL isRegularSearchWithoutContext =
-      _uiInputState.activeTool == ComposeboxMode::kRegularSearch &&
-      (!_items || _items.empty);
-  if (!_contextualSearchSession || isRegularSearchWithoutContext) {
+  if (!_contextualSearchSession || [self isRegularSearchWithoutContext]) {
     if (_templateURLService) {
       [self recordFulfillmentDestinationIsAIM:NO];
       GURL URL = GetDefaultSearchURLForSearchTerms(_templateURLService,
