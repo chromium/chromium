@@ -111,8 +111,10 @@ class PrinterSettingsIntegrationTest : public AshIntegrationTest {
   const DeepQuery kAddPrinterButtonQuery =
       kManufacturerModelDialogQuery + "#addPrinterButton";
 
+  const DeepQuery kSavedPrintersQuery = kPrinterSettingsPage + "#savedPrinters";
+
   const DeepQuery kMoreActionsButtonQuery =
-      kPrinterSettingsPage + "#savedPrinters" + "#frb0" + "#moreActions";
+      kSavedPrintersQuery + "#frb0" + "#moreActions";
 
   const DeepQuery kEditButtonQuery =
       kPrinterSettingsPage + "#savedPrinters" + "#editButton";
@@ -267,11 +269,26 @@ class PrinterSettingsIntegrationTest : public AshIntegrationTest {
                  WaitForElementToRender(element_id, query));
   }
 
+  auto WaitForSecondPrinterRemoved() {
+    DEFINE_LOCAL_CUSTOM_ELEMENT_EVENT_TYPE(kSecondPrinterRemoved);
+
+    WebContentsInteractionTestUtil::StateChange state_change;
+    state_change.type = WebContentsInteractionTestUtil::StateChange::Type::
+        kExistsAndConditionTrue;
+    state_change.where = kSavedPrintersQuery;
+    state_change.test_function =
+        "(el) => { const second = el.shadowRoot.querySelector('#frb1'); "
+        "return el.printersCount === 1 && (!second || second.hidden); }";
+    state_change.event = kSecondPrinterRemoved;
+    return WaitForStateChange(kSettingsWebContentsId, state_change);
+  }
+
   auto AddPrinterManually(std::string_view printer_name) {
     return Steps(
         Log("Opening the add printer dialog"),
         WaitForElementToExistAndRender(kSettingsWebContentsId,
                                        kAddManualPrinterButton),
+        ScrollIntoView(kSettingsWebContentsId, kAddManualPrinterButton),
         ClickElement(kSettingsWebContentsId, kAddManualPrinterButton),
         Log("Inserting the printer name"),
         WaitForElementToExistAndRender(kSettingsWebContentsId, kNameInputQuery),
@@ -314,6 +331,7 @@ class PrinterSettingsIntegrationTest : public AshIntegrationTest {
         Log("Opening the edit printer dialog"),
         WaitForElementToExistAndRender(kSettingsWebContentsId,
                                        kMoreActionsButtonQuery),
+        ScrollIntoView(kSettingsWebContentsId, kMoreActionsButtonQuery),
         ClickElement(kSettingsWebContentsId, kMoreActionsButtonQuery),
         WaitForElementToExistAndRender(kSettingsWebContentsId,
                                        kEditButtonQuery),
@@ -353,6 +371,7 @@ IN_PROC_BROWSER_TEST_F(PrinterSettingsIntegrationTest, ViewPpd) {
       Log("Opening the edit dialog"),
       WaitForElementToExistAndRender(kSettingsWebContentsId,
                                      kMoreActionsButtonQuery),
+      ScrollIntoView(kSettingsWebContentsId, kMoreActionsButtonQuery),
       ClickElement(kSettingsWebContentsId, kMoreActionsButtonQuery),
       WaitForElementToExistAndRender(kSettingsWebContentsId, kEditButtonQuery),
       ClickElement(kSettingsWebContentsId, kEditButtonQuery),
@@ -392,12 +411,20 @@ IN_PROC_BROWSER_TEST_F(PrinterSettingsIntegrationTest, AddAndEditPrinter) {
       WaitForElementToExistAndRender(kSettingsWebContentsId,
                                      kSecondPrinterMoreActionsButtonQuery),
       Log("Removing the second printer"),
+      ScrollIntoView(kSettingsWebContentsId,
+                     kSecondPrinterMoreActionsButtonQuery),
       ClickElement(kSettingsWebContentsId,
                    kSecondPrinterMoreActionsButtonQuery),
       WaitForElementToExistAndRender(kSettingsWebContentsId,
                                      kRemoveButtonQuery),
       ClickElement(kSettingsWebContentsId, kRemoveButtonQuery),
+      // Wait for the second printer row to be hidden before scrolling to and
+      // clicking the first printer's menu button; otherwise async shrinking of
+      // the saved-printers list can clamp the container scroll offset mid-click
+      // on short viewports.
+      WaitForSecondPrinterRemoved(),
       Log("Removing the first printer"),
+      ScrollIntoView(kSettingsWebContentsId, kMoreActionsButtonQuery),
       ClickElement(kSettingsWebContentsId, kMoreActionsButtonQuery),
       WaitForElementToExistAndRender(kSettingsWebContentsId,
                                      kRemoveButtonQuery),
