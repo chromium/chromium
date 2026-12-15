@@ -52,7 +52,8 @@ public class HomeModulesConfigManager {
     private final ObserverList<HomeModulesStateListener> mHomepageStateListeners;
 
     // The original profile. Null for the pre-native instance until it is moved to its profile, and
-    // always null when AndroidMultiprofile is disabled.
+    // for the single instance when AndroidMultiprofile is disabled until the map gives it its
+    // profile, see PreNativeProfileKeyedMap.
     private @Nullable Profile mProfile;
 
     /**
@@ -88,8 +89,8 @@ public class HomeModulesConfigManager {
     }
 
     /**
-     * Does the profile-dependent setup, from the constructor, or when the pre-native instance is
-     * moved to its profile.
+     * Does the profile-dependent setup, from the constructor, or when the map gives the pre-native
+     * instance, or the single instance when AndroidMultiprofile is disabled, its profile.
      */
     private void initForProfile(Profile profile) {
         assert mProfile == null;

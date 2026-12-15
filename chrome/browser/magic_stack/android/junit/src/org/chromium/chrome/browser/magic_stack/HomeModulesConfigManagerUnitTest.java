@@ -71,26 +71,13 @@ public class HomeModulesConfigManagerUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     public void testPreNativeInstanceIsInitializedForProfileWhenMoved() {
-        String profileBaseName = "Default";
-        when(mProfile.getBaseName()).thenReturn(profileBaseName);
-        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
-        ChromeSharedPreferences.getInstance()
-                .writeString(
-                        ChromePreferenceKeys.PROFILES_LAST_USED_PROFILE_BASE_NAME, profileBaseName);
+        testInstanceCreatedBeforeNativeIsInitializedForProfileImpl();
+    }
 
-        ProfileManager.resetForTesting();
-        ResettersForTesting.register(ProfileManager::resetForTesting);
-        HomeModulesConfigManager.resetProfileMapAfterTestForTesting();
-
-        // The map creates the pre-native instance with a null profile.
-        HomeModulesConfigManager preNativeInstance =
-                HomeModulesConfigManager.getForProfile(/* profile= */ null);
-        assertNull(preNativeInstance.getProfileForTesting());
-
-        ProfileManager.onProfileAdded(mProfile);
-
-        assertSame(mProfile, preNativeInstance.getProfileForTesting());
-        assertSame(preNativeInstance, HomeModulesConfigManager.getForProfile(mProfile));
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testSingleInstanceIsInitializedForProfileWithoutMultiprofile() {
+        testInstanceCreatedBeforeNativeIsInitializedForProfileImpl();
     }
 
     @Test
@@ -192,10 +179,33 @@ public class HomeModulesConfigManagerUnitTest {
         } else {
             assertSame(configManager, otherConfigManager);
         }
-        // The single instance doesn't get a profile when AndroidMultiprofile is disabled.
-        assertEquals(multiprofileEnabled ? mProfile : null, configManager.getProfileForTesting());
+        // Without AndroidMultiprofile, the single instance keeps the first profile it was given.
+        assertEquals(mProfile, configManager.getProfileForTesting());
         assertEquals(
-                multiprofileEnabled ? mOtherProfile : null,
+                multiprofileEnabled ? mOtherProfile : mProfile,
                 otherConfigManager.getProfileForTesting());
+    }
+
+    private void testInstanceCreatedBeforeNativeIsInitializedForProfileImpl() {
+        String profileBaseName = "Default";
+        when(mProfile.getBaseName()).thenReturn(profileBaseName);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        ChromeSharedPreferences.getInstance()
+                .writeString(
+                        ChromePreferenceKeys.PROFILES_LAST_USED_PROFILE_BASE_NAME, profileBaseName);
+
+        ProfileManager.resetForTesting();
+        ResettersForTesting.register(ProfileManager::resetForTesting);
+        HomeModulesConfigManager.resetProfileMapAfterTestForTesting();
+
+        // The map creates the instance with a null profile.
+        HomeModulesConfigManager instance =
+                HomeModulesConfigManager.getForProfile(/* profile= */ null);
+        assertNull(instance.getProfileForTesting());
+
+        ProfileManager.onProfileAdded(mProfile);
+
+        assertSame(mProfile, instance.getProfileForTesting());
+        assertSame(instance, HomeModulesConfigManager.getForProfile(mProfile));
     }
 }

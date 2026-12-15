@@ -39,7 +39,6 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 
 /** Unit tests for {@link PreNativeProfileKeyedMap}. */
@@ -271,6 +270,66 @@ public class PreNativeProfileKeyedMapTest {
         assertEquals(1, mFactoryProfiles.size());
         assertNull(mFactoryProfiles.get(0));
         assertTrue(mDestroyedObjects.isEmpty());
+        // Only initialized for the first profile added.
+        assertEquals(List.of(mProfile), mProfileInitializedProfiles);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testSingleInstanceIsInitializedForFirstRequestedProfileWithoutMultiprofile() {
+        Object singleInstance = mMap.getForProfile(mIncognitoProfile);
+
+        mMap.getForProfile(mOtherProfile);
+        ProfileManager.onProfileAdded(mOtherProfile);
+
+        assertSame(singleInstance, mMap.getForProfile(null));
+        // Initialized once, with the original profile of the first requested profile.
+        assertEquals(List.of(mProfile), mProfileInitializedProfiles);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testSingleInstanceCreatedAfterFirstProfileWaitsForProfileWithoutMultiprofile() {
+        ProfileManager.onProfileAdded(mProfile);
+        Object singleInstance = mMap.getForProfile(null);
+        assertTrue(mProfileInitializedProfiles.isEmpty());
+
+        assertSame(singleInstance, mMap.getForProfile(mProfile));
+
+        assertEquals(List.of(mProfile), mProfileInitializedProfiles);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testDestroyBeforeSingleInstanceIsInitializedWithoutMultiprofile() {
+        Object singleInstance = mMap.getForProfile(null);
+
+        mMap.destroy();
+        ProfileManager.onProfileAdded(mProfile);
+
+        assertEquals(List.of(singleInstance), mDestroyedObjects);
+        assertTrue(mProfileInitializedProfiles.isEmpty());
+        // The map stopped observing the ProfileManager.
+        verifyNoInteractions(mProfile);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testSingleInstanceIsNotInitializedByProfileAddedDuringDestroyWithoutMultiprofile() {
+        mMap.destroy();
+        mMap =
+                new PreNativeProfileKeyedMap<>(
+                        this::createObject,
+                        this::recordProfileInitialized,
+                        object -> {
+                            mDestroyedObjects.add(object);
+                            ProfileManager.onProfileAdded(mProfile);
+                        });
+        Object singleInstance = mMap.getForProfile(null);
+
+        mMap.destroy();
+
+        assertEquals(List.of(singleInstance), mDestroyedObjects);
         assertTrue(mProfileInitializedProfiles.isEmpty());
     }
 
@@ -290,7 +349,7 @@ public class PreNativeProfileKeyedMapTest {
         mMap.destroy();
 
         assertEquals(List.of(singleInstance), mDestroyedObjects);
-        assertTrue(mProfileInitializedProfiles.isEmpty());
+        assertEquals(List.of(mProfile), mProfileInitializedProfiles);
     }
 
     @Test
@@ -326,7 +385,8 @@ public class PreNativeProfileKeyedMapTest {
         List<@Nullable LifetimeAssert> lifetimeAsserts =
                 createLifetimeAssertsInFactoryAndAction(mDestroyedObjects::add);
 
-        assertEquals(Collections.singletonList(null), lifetimeAsserts);
+        // Created for the single instance, and when it is initialized for its profile.
+        assertEquals(Arrays.asList(null, null), lifetimeAsserts);
     }
 
     private void testPreNativeInstanceImpl(@Nullable String lastUsedProfile, boolean expectMoved) {

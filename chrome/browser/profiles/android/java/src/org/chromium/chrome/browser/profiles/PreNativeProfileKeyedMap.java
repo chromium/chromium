@@ -37,9 +37,12 @@ import java.util.function.Function;
  * have been destroyed.
  *
  * <p>The above only applies when AndroidMultiprofile is enabled. When it is disabled, this map
- * keeps the behavior of the singletons that it replaces: {@link #getForProfile} ignores the
- * profile, which may be null at any time, and returns a single instance created by the factory with
- * a null profile. That instance is only destroyed when this map is destroyed.
+ * keeps the behavior of the singletons that it replaces: {@link #getForProfile} accepts a null
+ * profile at any time, and returns a single instance for all profiles. That instance is created by
+ * the factory with a null profile, and is then given its regular profile through the
+ * on-profile-initialized action, if any: the original profile of the first call that passes a
+ * profile, or the first profile added if the instance was created before that, whichever comes
+ * first. That instance is only destroyed when this map is destroyed.
  *
  * <p>All methods must be called on the UI thread.
  *
@@ -51,7 +54,8 @@ public class PreNativeProfileKeyedMap<T> {
     private final Function<@Nullable Profile, T> mFactory;
     private final @Nullable Callback<T> mDestroyAction;
 
-    // Only used for the pre-native instance; released once it is moved or discarded.
+    // Used for the pre-native instance, or for the single instance when AndroidMultiprofile is
+    // disabled; released once that instance gets its profile or is discarded.
     private @Nullable Callback2<T, Profile> mOnProfileInitializedAction;
     private @Nullable T mSingleInstance;
     private @Nullable T mPreNativeInstance;
@@ -64,13 +68,16 @@ public class PreNativeProfileKeyedMap<T> {
      * @param factory Constructs the object for a profile. It gets null when constructing the
      *     pre-native instance, or the single instance when AndroidMultiprofile is disabled.
      * @param onProfileInitializedAction The action to be taken on the pre-native instance when it
-     *     is moved to its profile, with that regular profile. Lets the pre-native instance finish
-     *     the profile-dependent initialization that the factory does for a non-null profile.
+     *     is moved to its profile, or on the single instance when AndroidMultiprofile is disabled
+     *     once its profile is known, with that regular profile. Lets the instance finish the
+     *     profile-dependent initialization that the factory does for a non-null profile.
      * @param destroyAction The action to be taken on an object when its profile is destroyed, when
      *     this map is destroyed, or when the pre-native instance isn't for the profile Chrome
-     *     started with. When it is set, {@link LifetimeAssert} creation is disabled while the
-     *     factory and the on-profile-initialized action run, so they should only construct objects
-     *     owned and cleaned up by the entry.
+     *     started with. When AndroidMultiprofile is disabled, the single instance is only destroyed
+     *     when this map is destroyed, not when its profile is destroyed. When the destroy action is
+     *     set, {@link LifetimeAssert} creation is disabled while the factory and the
+     *     on-profile-initialized action run, so they should only construct objects owned and
+     *     cleaned up by the entry.
      */
     public PreNativeProfileKeyedMap(
             Function<@Nullable Profile, T> factory,
@@ -88,13 +95,16 @@ public class PreNativeProfileKeyedMap<T> {
      * @param factory Constructs the object for a profile. It gets null when constructing the
      *     pre-native instance, or the single instance when AndroidMultiprofile is disabled.
      * @param onProfileInitializedAction The action to be taken on the pre-native instance when it
-     *     is moved to its profile, with that regular profile. Lets the pre-native instance finish
-     *     the profile-dependent initialization that the factory does for a non-null profile.
+     *     is moved to its profile, or on the single instance when AndroidMultiprofile is disabled
+     *     once its profile is known, with that regular profile. Lets the instance finish the
+     *     profile-dependent initialization that the factory does for a non-null profile.
      * @param destroyAction The action to be taken on an object when its profile is destroyed, when
      *     this map is destroyed, or when the pre-native instance isn't for the profile Chrome
-     *     started with. When it is set, {@link LifetimeAssert} creation is disabled while the
-     *     factory and the on-profile-initialized action run, so they should only construct objects
-     *     owned and cleaned up by the entry.
+     *     started with. When AndroidMultiprofile is disabled, the single instance is only destroyed
+     *     when this map is destroyed, not when its profile is destroyed. When the destroy action is
+     *     set, {@link LifetimeAssert} creation is disabled while the factory and the
+     *     on-profile-initialized action run, so they should only construct objects owned and
+     *     cleaned up by the entry.
      */
     public PreNativeProfileKeyedMap(
             @ProfileKeyedMap.ProfileSelection int profileSelection,
@@ -112,8 +122,10 @@ public class PreNativeProfileKeyedMap<T> {
      * {@link ProfileKeyedMap#getForProfile(Profile)}, this never returns null.
      *
      * @param profile The profile, or null before native is initialized for the profile that Chrome
-     *     is expected to start with. Ignored, and may be null at any time, when AndroidMultiprofile
-     *     is disabled.
+     *     is expected to start with. When AndroidMultiprofile is disabled, it may be null at any
+     *     time, and the same single instance is returned for all profiles. If that instance hasn't
+     *     been given its profile yet, the original profile of this profile is passed to the
+     *     on-profile-initialized action.
      * @return The object for the profile.
      * @throws IllegalStateException If AndroidMultiprofile is enabled and the profile is null once
      *     the first profile is added.
@@ -124,12 +136,7 @@ public class PreNativeProfileKeyedMap<T> {
         // TODO(crbug.com/579838538): Remove `mSingleInstance` and this branch once the
         // AndroidMultiprofile flag is removed.
         if (!ChromeFeatureList.sAndroidMultiprofile.isEnabled()) {
-            if (mSingleInstance == null) {
-                try (var ignored = scopedDisableLifetimeAssert()) {
-                    mSingleInstance = mFactory.apply(null);
-                }
-            }
-            return mSingleInstance;
+            return getSingleInstance(profile);
         }
 
         if (profile != null) {
@@ -151,20 +158,7 @@ public class PreNativeProfileKeyedMap<T> {
                 mPreNativeInstance = mFactory.apply(null);
             }
             mPreNativeProfileBaseName = ProfileManager.getLastUsedProfileBaseName();
-            mProfileManagerObserver =
-                    new ProfileManager.Observer() {
-                        @Override
-                        public void onProfileAdded(Profile profile) {
-                            onFirstProfileAdded(profile);
-                        }
-
-                        @Override
-                        public void onProfileDestroyed(Profile profile) {
-                            // No profile can be destroyed before the first one is added. Objects
-                            // moved to a profile are cleaned up by `mData`.
-                        }
-                    };
-            ProfileManager.addObserver(mProfileManagerObserver);
+            addProfileManagerObserver(this::onFirstProfileAdded);
         }
         return mPreNativeInstance;
     }
@@ -173,10 +167,75 @@ public class PreNativeProfileKeyedMap<T> {
     public void destroy() {
         ThreadUtils.assertOnUiThread();
 
-        destroyInstance(mSingleInstance);
+        T singleInstance = mSingleInstance;
         mSingleInstance = null;
-        destroyInstance(takePreNativeInstance());
+        // Taken first, so that a profile added while a destroy action runs doesn't give the
+        // single instance its profile. Like ProfileKeyedMap#destroy(), this also removes the
+        // ProfileManager observer first.
+        T preNativeInstance = takePreNativeInstance();
+        destroyInstance(singleInstance);
+        destroyInstance(preNativeInstance);
         mData.destroy();
+    }
+
+    private T getSingleInstance(@Nullable Profile profile) {
+        T singleInstance = mSingleInstance;
+        if (singleInstance == null) {
+            try (var ignored = scopedDisableLifetimeAssert()) {
+                singleInstance = mFactory.apply(null);
+            }
+            mSingleInstance = singleInstance;
+            if (mOnProfileInitializedAction != null && !ProfileManager.isInitialized()) {
+                addProfileManagerObserver(
+                        addedProfile ->
+                                initializeSingleInstance(addedProfile.getOriginalProfile()));
+            }
+        }
+
+        // The action is released once the single instance is initialized.
+        if (profile != null && mOnProfileInitializedAction != null) {
+            initializeSingleInstance(profile.getOriginalProfile());
+        }
+
+        return singleInstance;
+    }
+
+    /** Gives the single instance its regular profile through the on-profile-initialized action. */
+    private void initializeSingleInstance(Profile profile) {
+        removeProfileManagerObserver();
+
+        Callback2<T, Profile> onProfileInitializedAction =
+                assumeNonNull(mOnProfileInitializedAction);
+        // Released so that the single instance is only initialized once.
+        mOnProfileInitializedAction = null;
+        try (var ignored = scopedDisableLifetimeAssert()) {
+            onProfileInitializedAction.onResult(assumeNonNull(mSingleInstance), profile);
+        }
+    }
+
+    /** Observes the {@link ProfileManager} until the first profile is added. */
+    private void addProfileManagerObserver(Callback<Profile> onFirstProfileAddedCallback) {
+        mProfileManagerObserver =
+                new ProfileManager.Observer() {
+                    @Override
+                    public void onProfileAdded(Profile profile) {
+                        onFirstProfileAddedCallback.onResult(profile);
+                    }
+
+                    @Override
+                    public void onProfileDestroyed(Profile profile) {
+                        // No profile can be destroyed before the first one is added, and this
+                        // observer is removed then.
+                    }
+                };
+        ProfileManager.addObserver(mProfileManagerObserver);
+    }
+
+    private void removeProfileManagerObserver() {
+        if (mProfileManagerObserver == null) return;
+
+        ProfileManager.removeObserver(mProfileManagerObserver);
+        mProfileManagerObserver = null;
     }
 
     private void onFirstProfileAdded(Profile profile) {
@@ -220,15 +279,13 @@ public class PreNativeProfileKeyedMap<T> {
     }
 
     /**
-     * Stops tracking the pre-native instance, and returns it. Also releases the
-     * on-profile-initialized action, since creating another pre-native instance once one was taken
-     * isn't supported.
+     * Stops tracking the pre-native instance, and returns it. Also removes the ProfileManager
+     * observer and releases the on-profile-initialized action, since creating another pre-native
+     * instance once one was taken isn't supported. When AndroidMultiprofile is disabled, both
+     * belong to the single instance instead, and this is only called from {@link #destroy()}.
      */
     private @Nullable T takePreNativeInstance() {
-        if (mProfileManagerObserver != null) {
-            ProfileManager.removeObserver(mProfileManagerObserver);
-            mProfileManagerObserver = null;
-        }
+        removeProfileManagerObserver();
         T preNativeInstance = mPreNativeInstance;
         mPreNativeInstance = null;
         mPreNativeProfileBaseName = null;
