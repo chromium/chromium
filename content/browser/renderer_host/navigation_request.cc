@@ -3683,6 +3683,13 @@ void NavigationRequest::ResetForCrossDocumentRestart() {
   CHECK(HasRenderFrameHost());
   render_frame_host_ = std::nullopt;
 
+  // The same-document attempt may have reused the initiator's NavigationClient
+  // for commit. The restarted navigation may commit in a different
+  // RenderFrameHost, so it must not reuse it.
+  // TODO(crbug.com/596804838): Report a bad message and drop the navigation
+  // instead of restarting in this case, then turn this into a CHECK.
+  commit_navigation_client_.reset();
+
   // Convert the navigation type to the appropriate cross-document one.
   common_params_->navigation_type =
       ConvertToCrossDocumentType(common_params_->navigation_type);

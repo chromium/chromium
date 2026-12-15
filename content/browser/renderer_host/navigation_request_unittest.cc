@@ -17,6 +17,8 @@
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "content/browser/embedder_isolation_info.h"
+#include "content/browser/renderer_host/frame_navigation_entry.h"
+#include "content/browser/renderer_host/navigation_entry_impl.h"
 #include "content/browser/renderer_host/navigation_throttle_runner.h"
 #include "content/browser/site_info.h"
 #include "content/browser/site_shard.h"
@@ -24,6 +26,7 @@
 #include "content/browser/url_info.h"
 #include "content/browser/web_exposed_isolation_info.h"
 #include "content/common/features.h"
+#include "content/common/navigation_client.mojom.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/origin_trials_controller_delegate.h"
 #include "content/public/browser/process_selection_user_data.h"
@@ -43,6 +46,9 @@
 #include "content/test/navigation_simulator_impl.h"
 #include "content/test/test_render_frame_host.h"
 #include "content/test/test_web_contents.h"
+#include "mojo/public/cpp/bindings/pending_associated_remote.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/base/features.h"
 #include "net/base/load_flags.h"
 #include "net/cookies/cookie_util.h"
@@ -56,6 +62,7 @@
 #include "third_party/blink/public/common/navigation/navigation_params.h"
 #include "third_party/blink/public/common/navigation/navigation_params_mojom_traits.h"
 #include "third_party/blink/public/common/origin_trials/scoped_test_origin_trial_policy.h"
+#include "third_party/blink/public/common/page_state/page_state.h"
 #include "third_party/blink/public/common/runtime_feature_state/runtime_feature_state_context.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom.h"
@@ -117,6 +124,10 @@ class NavigationRequestTest : public RenderViewHostImplTestHarness {
   void CancelDeferredNavigation(
       NavigationThrottle::ThrottleCheckResult result) {
     GetNavigationRequest()->CancelDeferredNavigationInternal(result);
+  }
+
+  static bool HasCommitNavigationClient(const NavigationRequest* request) {
+    return request->commit_navigation_client_.is_bound();
   }
 
   // Helper function to call WillStartRequest on |handle|. If this function
@@ -1707,6 +1718,70 @@ TEST_F(NavigationRequestTest, AbortsDeletedNavigationInProgressWithRedirect) {
                   net::Error::ERR_ABORTED);
       });
   DeleteContents();
+}
+
+// A same-document navigation that reused the initiator's NavigationClient for
+// commit must drop it when restarted as cross-document, since the restarted
+// navigation can commit in another RenderFrameHost. See crbug.com/591900977.
+TEST_F(NavigationRequestTest, CrossDocumentRestartResetsCommitClient) {
+  const GURL kUrl("http://a.com/#frag");
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL("http://a.com/"));
+  NavigationSimulator::CreateRendererInitiated(kUrl, main_rfh())
+      ->CommitSameDocument();
+
+  // A compromised renderer can store an empty PageState, which makes a history
+  // navigation to this entry a fragment (same-document) navigation.
+  contents()
+      ->GetController()
+      .GetLastCommittedEntry()
+      ->root_node()
+      ->frame_entry->SetPageState(blink::PageState());
+
+  NavigationRequest* request = nullptr;
+  testing::NiceMock<MockWebContentsObserver> observer(contents());
+  ON_CALL(observer, DidStartNavigation(testing::_))
+      .WillByDefault([&request](NavigationHandle* handle) {
+        request = NavigationRequest::From(handle);
+      });
+
+  // Simulate a compromised renderer sending a main-frame BeginNavigation that
+  // claims to be a history navigation in a new child frame, which passes its
+  // NavigationClient to the request.
+  TestRenderFrameHost* rfh = main_test_rfh();
+  auto common_params = blink::CreateCommonNavigationParams();
+  common_params->url = kUrl;
+  common_params->initiator_origin = rfh->GetLastCommittedOrigin();
+  common_params->transition = ui::PAGE_TRANSITION_LINK;
+  common_params->request_destination =
+      network::mojom::RequestDestination::kDocument;
+  common_params->is_history_navigation_in_new_child_frame = true;
+  auto begin_params = blink::mojom::BeginNavigationParams::New();
+  begin_params->initiator_frame_token = rfh->GetFrameToken();
+  begin_params->initiator_state_token = rfh->current_initiator_state_token();
+  begin_params->initiator_document_token = rfh->GetDocumentToken();
+  begin_params->request_context_type =
+      blink::mojom::RequestContextType::HYPERLINK;
+  mojo::PendingAssociatedRemote<mojom::NavigationClient> client;
+  auto client_receiver = client.InitWithNewEndpointAndPassReceiver();
+  rfh->frame_host_receiver_for_testing().impl()->BeginNavigation(
+      std::move(common_params), std::move(begin_params), mojo::NullRemote(),
+      std::move(client), mojo::NullRemote(), mojo::NullReceiver(),
+      mojo::NullReceiver(), mojo::NullReceiver());
+
+  ASSERT_TRUE(request);
+  ASSERT_TRUE(request->IsSameDocument());
+  ASSERT_TRUE(HasCommitNavigationClient(request));
+
+  // The renderer asks for a cross-document restart (e.g. for a frameset).
+  rfh->SimulateOnSameDocumentCommitProcessed(
+      request->commit_params().navigation_token,
+      /*should_replace_current_entry=*/false,
+      blink::mojom::CommitResult::RestartCrossDocument);
+
+  ASSERT_EQ(request, rfh->frame_tree_node()->navigation_request());
+  EXPECT_FALSE(request->IsSameDocument());
+  EXPECT_FALSE(HasCommitNavigationClient(request));
 }
 
 // Test that the required CSP of every frame is computed/inherited correctly and
