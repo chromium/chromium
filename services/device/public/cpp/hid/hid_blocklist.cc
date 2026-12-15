@@ -82,6 +82,8 @@ constexpr HidBlocklist::Entry kStaticEntries[] = {
     VENDOR_PRODUCT_RULE(0x1209, 0x4321),
     // Mooltipass Arduino sketch
     VENDOR_PRODUCT_RULE(0x1209, 0x4322),
+    // RS-Key
+    VENDOR_PRODUCT_RULE(0x1209, 0xf1d2),
     // Titan
     VENDOR_PRODUCT_RULE(kVendorGoogle, kProductTitan),
     // VASCO
