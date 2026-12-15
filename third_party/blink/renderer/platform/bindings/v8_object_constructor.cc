@@ -31,6 +31,7 @@
 #include "third_party/blink/renderer/platform/bindings/v8_set_return_value.h"
 #include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
+#include "v8/include/v8-isolate.h"
 
 namespace blink {
 
@@ -76,6 +77,8 @@ v8::Local<v8::Function> V8ObjectConstructor::CreateInterfaceObject(
     v8::Isolate* isolate,
     v8::Local<v8::Function> parent_interface,
     CreationMode creation_mode) {
+  v8::Isolate::DisallowJavascriptExecutionScope disallow_js(
+      isolate, v8::Isolate::DisallowJavascriptExecutionScope::CRASH_ON_FAILURE);
   v8::Local<v8::FunctionTemplate> interface_template =
       type->GetV8ClassTemplate(isolate, world).As<v8::FunctionTemplate>();
   // Getting the function might fail if we're running out of stack or memory.

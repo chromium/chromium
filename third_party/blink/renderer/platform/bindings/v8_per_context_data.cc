@@ -44,6 +44,7 @@
 #include "third_party/blink/renderer/platform/bindings/v8_object_constructor.h"
 #include "third_party/blink/renderer/platform/bindings/wrapper_type_info.h"
 #include "third_party/blink/renderer/platform/instrumentation/instance_counters.h"
+#include "v8/include/v8-isolate.h"
 
 namespace blink {
 
@@ -93,6 +94,8 @@ v8::Local<v8::Object> V8PerContextData::CreateWrapperFromCacheSlowCase(
     v8::Isolate* isolate,
     const WrapperTypeInfo* type) {
   DCHECK(!wrapper_boilerplates_.Contains(type));
+  v8::Isolate::DisallowJavascriptExecutionScope disallow_js(
+      isolate, v8::Isolate::DisallowJavascriptExecutionScope::CRASH_ON_FAILURE);
   v8::Context::Scope scope(GetContext());
   v8::Local<v8::Function> interface_object = ConstructorForType(type);
   if (interface_object.IsEmpty()) [[unlikely]] {
@@ -115,6 +118,9 @@ v8::Local<v8::Object> V8PerContextData::CreateWrapperFromCacheSlowCase(
 v8::Local<v8::Function> V8PerContextData::ConstructorForTypeSlowCase(
     const WrapperTypeInfo* type) {
   DCHECK(!constructor_map_.Contains(type));
+  v8::Isolate::DisallowJavascriptExecutionScope disallow_js(
+      isolate_,
+      v8::Isolate::DisallowJavascriptExecutionScope::CRASH_ON_FAILURE);
   v8::Local<v8::Context> context = GetContext();
   v8::Context::Scope scope(context);
 
@@ -160,6 +166,9 @@ v8::Local<v8::Function> V8PerContextData::ConstructorForTypeSlowCase(
 
 v8::Local<v8::Object> V8PerContextData::PrototypeForType(
     const WrapperTypeInfo* type) {
+  v8::Isolate::DisallowJavascriptExecutionScope disallow_js(
+      isolate_,
+      v8::Isolate::DisallowJavascriptExecutionScope::CRASH_ON_FAILURE);
   v8::Local<v8::Object> constructor = ConstructorForType(type);
   if (constructor.IsEmpty())
     return v8::Local<v8::Object>();
