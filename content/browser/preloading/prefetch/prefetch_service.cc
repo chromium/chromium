@@ -249,7 +249,6 @@ bool IsReferrerPolicySufficientlyStrict(
 }
 
 bool IsAllowedByConnectionAllowlist(const PrefetchRequest& request,
-                                    const GURL& url,
                                     bool is_redirect) {
   // The connection allowlist base feature is the kill switch for the feature.
   // It is checked first. Then connection allowlist also requires origin trial
@@ -287,12 +286,17 @@ bool IsAllowedByConnectionAllowlist(const PrefetchRequest& request,
   std::optional<base::UnguessableToken> reporting_source =
       rfh->GetReportingSource();
 
+  // Always use the initial URL, even for redirects: a redirect is decided only
+  // by the `redirects` directive, and a violation report must not expose the
+  // redirect target URL (which can contain cross-origin path and query).
+  const GURL& initial_url = request.key().url();
+
   // Perform functional checks only after confirming the feature is active for
   // this initiator.
-  if (is_redirect && !IsRedirectAllowedByConnectionAllowlist(
-                         policies, url, network_context,
-                         network_anonymization_key, reporting_source)) {
-    return false;
+  if (is_redirect) {
+    return IsRedirectAllowedByConnectionAllowlist(
+        policies, initial_url, network_context, network_anonymization_key,
+        reporting_source);
   }
 
   // The feature currently does not impact fenced frames.
@@ -303,7 +307,7 @@ bool IsAllowedByConnectionAllowlist(const PrefetchRequest& request,
   }
 
   return ConnectionAllowlistAllowsUrlAndReportIfNeeded(
-      policies, url, network_context, network_anonymization_key,
+      policies, initial_url, network_context, network_anonymization_key,
       reporting_source);
 }
 
@@ -895,8 +899,7 @@ PrefetchService::CheckEligibilityOfPrefetch(CheckEligibilityParams params) {
   // checks provide a PrefetchStatus related to the check.
 
   // Prefetch to an URL not allowed by connection allowlist is not eligible.
-  if (!IsAllowedByConnectionAllowlist(params.request(), params.url,
-                                      params.is_redirect)) {
+  if (!IsAllowedByConnectionAllowlist(params.request(), params.is_redirect)) {
     return std::move(params).Finish(
         PreloadingEligibility::kBlockedByConnectionAllowlist);
   }

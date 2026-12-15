@@ -1,11 +1,7 @@
 This is a testharness.js-based test.
 [FAIL] Same-site prefetch to a URL not in the allowlist, redirected, reports only the initial request.
-  assert_false: A report must not contain the secret: {"connection":"https://www2.web-platform.test:8444/speculation-rules/prefetch/resources/prefetch.py?uuid={token}&secret=redirect-target-secret","disposition":"report"} expected false got true
-[FAIL] Same-site prefetch to a URL in the allowlist, redirected to a URL not in the allowlist, reports nothing.
-  assert_false: A report must not contain the secret: {"connection":"https://www2.web-platform.test:8444/speculation-rules/prefetch/resources/prefetch.py?uuid={token}&secret=redirect-target-secret","disposition":"report"} expected false got true
+  assert_array_equals: Reported connections should match the initial URL. lengths differ, expected array ["https://www2.web-platform.test:8444/reporting/resources/redirect-secret.py?target=https%3A%2F%2Fwww2.web-platform.test%3A8444%2Fspeculation-rules%2Fprefetch%2Fresources%2Fprefetch.py%3Fuuid%3D{token}"] length 1, got ["https://www2.web-platform.test:8444/reporting/resources/redirect-secret.py?target=https%3A%2F%2Fwww2.web-platform.test%3A8444%2Fspeculation-rules%2Fprefetch%2Fresources%2Fprefetch.py%3Fuuid%3D{token}", "https://www2.web-platform.test:8444/reporting/resources/redirect-secret.py?target=https%3A%2F%2Fwww2.web-platform.test%3A8444%2Fspeculation-rules%2Fprefetch%2Fresources%2Fprefetch.py%3Fuuid%3D{token}"] length 2
 [FAIL] Cross-site prefetch to a URL in the allowlist, redirected to a same-site URL not in the allowlist, reports nothing.
   assert_false: A report must not contain the secret: {"connection":"https://www2.web-platform.test:8444/speculation-rules/prefetch/resources/prefetch.py?uuid={token}&secret=redirect-target-secret","disposition":"report"} expected false got true
-[FAIL] Cross-site prefetch to a URL not in the allowlist, redirected, reports only the initial request.
-  assert_false: A report must not contain the secret: {"connection":"https://www2.not-web-platform.test:8444/speculation-rules/prefetch/resources/prefetch.py?uuid={token}&secret=redirect-target-secret","disposition":"report"} expected false got true
 Harness: the test ran to completion.
 
