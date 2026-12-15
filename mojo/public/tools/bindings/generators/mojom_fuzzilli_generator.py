@@ -85,6 +85,13 @@ class Endpoint(Enum):
   RECEIVER = 1
 
 
+class PendingEndpoint(Enum):
+  REMOTE = 0
+  ASSOCIATED_REMOTE = 1
+  RECEIVER = 2
+  ASSOCIATED_RECEIVER = 3
+
+
 # How the JS side uses an interface.
 @dataclasses.dataclass
 class InterfaceUse:
@@ -93,6 +100,43 @@ class InterfaceUse:
   js_calls: bool = False
   # JS holds a receiver of the interface, i.e. implements it.
   js_implements: bool = False
+  # Pending endpoints of the interface that JS passes to the browser.
+  js_sent_endpoints: set[PendingEndpoint] = dataclasses.field(
+    default_factory=set
+  )
+  # Pending endpoints of the interface that the browser passes to JS. JS uses
+  # the pending remotes among them directly as `Remote`s, so the profile does
+  # not need their pending types.
+  browser_sent_endpoints: set[PendingEndpoint] = dataclasses.field(
+    default_factory=set
+  )
+
+  # Whether either side passes a `pending_receiver` of the interface.
+  @property
+  def has_pending_receiver(self):
+    return (
+      PendingEndpoint.RECEIVER
+      in self.js_sent_endpoints | self.browser_sent_endpoints
+    )
+
+  # Whether either side passes a `pending_associated_receiver` of the
+  # interface.
+  @property
+  def has_pending_associated_receiver(self):
+    return (
+      PendingEndpoint.ASSOCIATED_RECEIVER
+      in self.js_sent_endpoints | self.browser_sent_endpoints
+    )
+
+  # Whether JS passes a `pending_remote` of the interface.
+  @property
+  def js_passes_pending_remote(self):
+    return PendingEndpoint.REMOTE in self.js_sent_endpoints
+
+  # Whether JS passes a `pending_associated_remote` of the interface.
+  @property
+  def js_passes_pending_associated_remote(self):
+    return PendingEndpoint.ASSOCIATED_REMOTE in self.js_sent_endpoints
 
 
 @dataclasses.dataclass(frozen=True)
@@ -123,16 +167,6 @@ class Generator(generator.Generator):
     self.primary_interface = None
     # How JS uses each interface of the profile, by unique name.
     self.interfaces_uses = {}
-
-    # TODO(crbug.com/522372048): Consider improving the organization of all
-    # these types.
-    # The following track which pending endpoint kinds of each interface are
-    # used from the JS side. An interface can be in these sets regardless of
-    # whether it is called or implemented by JS.
-    self.interface_pending_remotes = set()
-    self.interface_associated_pending_remotes = set()
-    self.interface_pending_receivers = set()
-    self.interface_associated_pending_receivers = set()
 
     # Track each type by the side whence they are used. This ensures that the
     # generated profiles do not include constructors or CodeGenerators that
@@ -186,14 +220,18 @@ class Generator(generator.Generator):
       "js_implemented_interfaces": [
         u.interface for u in uses if u.js_implements
       ],
-      "interface_pending_remotes": list(self.interface_pending_remotes),
-      "interface_associated_pending_remotes": list(
-        self.interface_associated_pending_remotes
-      ),
-      "interface_pending_receivers": list(self.interface_pending_receivers),
-      "interface_associated_pending_receivers": list(
-        self.interface_associated_pending_receivers
-      ),
+      "interface_pending_remotes": [
+        u.interface for u in uses if u.js_passes_pending_remote
+      ],
+      "interface_associated_pending_remotes": [
+        u.interface for u in uses if u.js_passes_pending_associated_remote
+      ],
+      "interface_pending_receivers": [
+        u.interface for u in uses if u.has_pending_receiver
+      ],
+      "interface_associated_pending_receivers": [
+        u.interface for u in uses if u.has_pending_associated_receiver
+      ],
       "js_arrays": list(self.js_arrays.values()),
       # Union of `js_arrays` and `browser_arrays`
       "arrays": list((self.js_arrays | self.browser_arrays).values()),
@@ -357,22 +395,17 @@ class Generator(generator.Generator):
   def _CollectInterface(self, kind, is_in_js):
     is_pending_remote = self._IsAnyPendingRemoteKind(kind)
     is_pending_receiver = self._IsAnyPendingReceiverKind(kind)
+    is_pending = is_pending_remote or is_pending_receiver
 
-    interface = None
-    if is_pending_remote or is_pending_receiver:
-      interface = kind.kind
-    else:
-      interface = kind
+    interface = kind.kind if is_pending else kind
     name = self._FormatUniqueName(interface)
     if name not in self.interfaces_uses:
       self.interfaces_uses[name] = InterfaceUse(interface)
     use = self.interfaces_uses[name]
 
-    # Track pending endpoints used from the JS side. A pending remote passed
-    # from the browser side is used directly as a `Remote`, so it is not
-    # tracked.
-    if is_pending_receiver or (is_pending_remote and is_in_js):
-      self._TrackPendingInterfaces(kind)
+    if is_pending:
+      passes = use.js_sent_endpoints if is_in_js else use.browser_sent_endpoints
+      passes.add(self._GetPendingEndpoint(kind))
 
     # True if JS side keeps a remote. False if JS side keeps a receiver.
     endpoint_kept = self._GetEndpointKept(
@@ -617,25 +650,16 @@ class Generator(generator.Generator):
     else:
       return Endpoint.REMOTE
 
-  # Stores the interface of a pending kind used from the JS side in the
-  # dictionary matching that pending kind.
-  #
-  # Note: takes the Mojom pending kind as it is used. So, this method should
-  # receive the kind `pending_remote<Foo>`, not the kind `Foo`.
-  def _TrackPendingInterfaces(self, pending_kind):
-    interface = pending_kind.kind
+  def _GetPendingEndpoint(self, pending_kind):
     if mojom.IsPendingRemoteKind(pending_kind):
-      self.interface_pending_remotes.add(interface)
-    elif mojom.IsPendingAssociatedRemoteKind(pending_kind):
-      self.interface_associated_pending_remotes.add(interface)
-    elif mojom.IsPendingReceiverKind(pending_kind):
-      self.interface_pending_receivers.add(interface)
-    elif mojom.IsPendingAssociatedReceiverKind(pending_kind):
-      self.interface_associated_pending_receivers.add(interface)
-    else:
-      assert False, (
-        f"Expected pending interface kind, received: {pending_kind}."
-      )
+      return PendingEndpoint.REMOTE
+    if mojom.IsPendingAssociatedRemoteKind(pending_kind):
+      return PendingEndpoint.ASSOCIATED_REMOTE
+    if mojom.IsPendingReceiverKind(pending_kind):
+      return PendingEndpoint.RECEIVER
+    if mojom.IsPendingAssociatedReceiverKind(pending_kind):
+      return PendingEndpoint.ASSOCIATED_RECEIVER
+    assert False, f"Expected pending interface kind, received: {pending_kind}."
 
   # Returns `interface` if JS calls it, i.e. holds a `Remote` of it, and None
   # otherwise.
