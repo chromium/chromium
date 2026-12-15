@@ -177,6 +177,9 @@ void LockedSessionWindowTracker::MaybeCloseBrowser(
     // no Boca SWA instance being tracked. Skip close for now.
     return;
   }
+  // Skip close warnings (`beforeunload`, downloads) so a close issued by this
+  // tracker cannot be deferred or cancelled by the page.
+  browser->SetSkipWarningUserOnClose(true);
   browser->Close();
 }
 

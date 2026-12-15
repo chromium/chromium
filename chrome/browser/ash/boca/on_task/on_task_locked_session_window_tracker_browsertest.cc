@@ -34,6 +34,7 @@
 #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/unload_controller.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_frame_toolbar_view.h"
 #include "chrome/common/chrome_features.h"
@@ -934,13 +935,41 @@ IN_PROC_BROWSER_TEST_P(OnTaskLockedSessionWindowTrackerBrowserTest,
       window_id, /*observers=*/{});
   ASSERT_FALSE(platform_util::IsBrowserLockedFullscreen(boca_app_browser));
 
-  // Attempt to create a new browser window and verify it is closed.
-  size_t original_browser_count =
+  // Attempt to create a new browser window and verify it stays open with
+  // `beforeunload` close warnings preserved.
+  const size_t original_browser_count =
       GlobalBrowserCollection::GetInstance()->GetSize();
-  CreateBrowser(profile());
+  BrowserWindowInterface* const new_browser = CreateBrowser(profile());
+  ASSERT_THAT(new_browser, NotNull());
   content::RunAllTasksUntilIdle();
   EXPECT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(),
             original_browser_count + 1);
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      new_browser,
+      embedded_test_server()->GetURL(kTabUrl1Host, "/title1.html")));
+  content::WebContents* const web_contents =
+      new_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_THAT(web_contents, NotNull());
+  ASSERT_TRUE(content::ExecJs(web_contents,
+                              "window.onbeforeunload = (event) => {"
+                              "  event.preventDefault();"
+                              "  event.returnValue = '';"
+                              "};"));
+  content::PrepContentsForBeforeUnloadTest(web_contents);
+  ASSERT_TRUE(web_contents->NeedToFireBeforeUnloadOrUnloadEvents());
+
+  UnloadController* const unload_controller =
+      UnloadController::From(new_browser);
+  ASSERT_THAT(unload_controller, NotNull());
+  EXPECT_FALSE(unload_controller->force_skip_warning_user_on_close());
+  EXPECT_TRUE(unload_controller->TabsNeedBeforeUnloadFired());
+  EXPECT_EQ(
+      unload_controller->GetBrowserClosingStatus(),
+      BrowserWindowInterface::ClosingStatus::kDeniedUnloadHandlersNeedTime);
+
+  // Clear the `beforeunload` handler so test teardown closes cleanly.
+  ASSERT_TRUE(content::ExecJs(web_contents, "window.onbeforeunload = null;"));
 }
 
 IN_PROC_BROWSER_TEST_P(OnTaskLockedSessionWindowTrackerBrowserTest,

@@ -10,8 +10,13 @@
 #include "ash/public/cpp/system/toast_data.h"
 #include "ash/webui/boca_ui/url_constants.h"
 #include "ash/wm/window_state.h"
+#include "base/callback_list.h"
 #include "base/containers/span.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -34,6 +39,7 @@
 #include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/unload_controller.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/interactive_test_utils.h"
@@ -54,7 +60,11 @@
 #include "content/public/test/url_loader_interceptor.h"
 #include "extensions/common/extension_urls.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "services/network/public/cpp/resource_request_body.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/base_window.h"
@@ -74,6 +84,47 @@ constexpr char kTabUrl2Host[] = "www.company.org";
 constexpr char kTabUrlRedirectHost[] = "redirect-url.com";
 constexpr char kTabGoogleHost[] = "www.google.com";
 constexpr char kTabGoogleDocsHost[] = "docs.google.com";
+
+// Runs `trigger_close` and waits for `browser` to finish closing, asserting
+// that close was not cancelled (e.g. by a `beforeunload` warning).
+void RunAndExpectCloseWithoutCancel(BrowserWindowInterface* browser,
+                                    base::OnceClosure trigger_close) {
+  ui_test_utils::BrowserDestroyedObserver closed_observer(browser);
+  bool close_cancelled = false;
+  {
+    base::RunLoop run_loop;
+    const base::CallbackListSubscription close_cancelled_subscription =
+        browser->RegisterBrowserCloseCancelled(base::BindLambdaForTesting(
+            [&close_cancelled, &run_loop](
+                BrowserWindowInterface*,
+                BrowserWindowInterface::ClosingStatus) {
+              close_cancelled = true;
+              run_loop.Quit();
+            }));
+    const base::CallbackListSubscription did_close_subscription =
+        browser->RegisterBrowserDidClose(base::BindLambdaForTesting(
+            [&run_loop](BrowserWindowInterface*) { run_loop.Quit(); }));
+
+    std::move(trigger_close).Run();
+    run_loop.Run();
+  }
+  ASSERT_FALSE(close_cancelled);
+  closed_observer.Wait();
+}
+
+// Registers a `beforeunload` handler and grants user activation on
+// `web_contents` so closing its browser triggers a close warning.
+void InstallBeforeUnloadHandler(content::WebContents* web_contents) {
+  ASSERT_THAT(web_contents, NotNull());
+  ASSERT_TRUE(
+      content::ExecJs(web_contents,
+                      "window.addEventListener('beforeunload', (event) => {"
+                      "  event.preventDefault();"
+                      "  event.returnValue = '';"
+                      "});"));
+  content::PrepContentsForBeforeUnloadTest(web_contents);
+  ASSERT_TRUE(web_contents->NeedToFireBeforeUnloadOrUnloadEvents());
+}
 
 // Fake delegate implementation for the `OnTaskNotificationsManager` to minimize
 // dependency on Ash UI.
@@ -1073,6 +1124,95 @@ IN_PROC_BROWSER_TEST_P(OnTaskLockedSessionNavigationThrottleInteractiveUITest,
 }
 
 IN_PROC_BROWSER_TEST_P(OnTaskLockedSessionNavigationThrottleInteractiveUITest,
+                       ClosePopupWithBeforeUnloadHandlerIfNotOauth) {
+  // Set up a local test server with a controllable subresource so we can
+  // register a `beforeunload` handler and grant user activation after
+  // navigation commit but before `DidFinishLoad` fires.
+  net::EmbeddedTestServer local_server;
+  net::test_server::ControllableHttpResponse delayed_script_response(
+      &local_server, "/delayed.js");
+  local_server.RegisterRequestHandler(base::BindLambdaForTesting(
+      [](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (request.relative_url != "/popup.html") {
+          return nullptr;
+        }
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_content_type("text/html");
+        response->set_content(
+            "<!doctype html><script src='/delayed.js'></script>");
+        return response;
+      }));
+  ASSERT_TRUE(local_server.Start());
+
+  // Launch OnTask SWA.
+  base::test::TestFuture<bool> launch_future;
+  system_web_app_manager()->LaunchSystemWebAppAsync(
+      launch_future.GetCallback());
+  ASSERT_TRUE(launch_future.Get());
+  BrowserWindowInterface* const boca_app_browser =
+      FindBocaSystemWebAppBrowser();
+  ASSERT_THAT(boca_app_browser, NotNull());
+  ASSERT_TRUE(IsLockedForOnTask(boca_app_browser));
+
+  // Set up window tracker to track and pin the app window.
+  const SessionID window_id = boca_app_browser->GetSessionID();
+  ASSERT_TRUE(window_id.is_valid());
+  system_web_app_manager()->SetWindowTrackerForSystemWebAppWindow(
+      window_id, /*observers=*/{});
+  system_web_app_manager()->SetPinStateForSystemWebAppWindow(/*pinned=*/true,
+                                                             window_id);
+  ASSERT_TRUE(platform_util::IsBrowserLockedFullscreen(boca_app_browser));
+
+  // Spawn a non-OAuth popup and pause after commit before load completes.
+  auto* const window_tracker =
+      LockedSessionWindowTrackerFactory::GetInstance()->GetForBrowserContext(
+          profile());
+  ASSERT_TRUE(window_tracker->CanOpenNewPopup());
+  const size_t original_browser_count =
+      GlobalBrowserCollection::GetInstance()->GetSize();
+  const GURL popup_url = local_server.GetURL(kTabUrl1Host, "/popup.html");
+  content::TestNavigationObserver navigation_observer(popup_url);
+  navigation_observer.set_wait_event(
+      content::TestNavigationObserver::WaitEvent::kNavigationFinished);
+  navigation_observer.StartWatchingNewWebContents();
+  ui_test_utils::BrowserCreatedObserver popup_created_observer;
+  ui_test_utils::NavigateToURLWithDisposition(
+      boca_app_browser, popup_url, ui::mojom::WindowOpenDisposition::kNewPopup,
+      ui_test_utils::BROWSER_TEST_NO_WAIT);
+  BrowserWindowInterface* const popup_browser = popup_created_observer.Wait();
+  ASSERT_THAT(popup_browser, NotNull());
+  ASSERT_EQ(popup_browser->GetType(), BrowserWindowInterface::TYPE_APP_POPUP);
+  navigation_observer.WaitForNavigationFinished();
+  ASSERT_TRUE(navigation_observer.last_navigation_succeeded());
+  delayed_script_response.WaitForRequest();
+  ASSERT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(),
+            original_browser_count + 1);
+  EXPECT_FALSE(window_tracker->CanOpenNewPopup());
+
+  ASSERT_NO_FATAL_FAILURE(InstallBeforeUnloadHandler(
+      popup_browser->GetTabStripModel()->GetActiveWebContents()));
+  auto* const unload_controller = UnloadController::From(popup_browser);
+  ASSERT_THAT(unload_controller, NotNull());
+  EXPECT_FALSE(unload_controller->force_skip_warning_user_on_close());
+  EXPECT_TRUE(unload_controller->TabsNeedBeforeUnloadFired());
+  EXPECT_EQ(
+      unload_controller->GetBrowserClosingStatus(),
+      BrowserWindowInterface::ClosingStatus::kDeniedUnloadHandlersNeedTime);
+
+  // Complete the popup load and verify it closes without close cancellation.
+  RunAndExpectCloseWithoutCancel(
+      popup_browser, base::BindLambdaForTesting([&delayed_script_response]() {
+        delayed_script_response.Send(net::HTTP_OK, "application/javascript",
+                                     "");
+        delayed_script_response.Done();
+      }));
+  EXPECT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(),
+            original_browser_count);
+  EXPECT_TRUE(window_tracker->CanOpenNewPopup());
+}
+
+IN_PROC_BROWSER_TEST_P(OnTaskLockedSessionNavigationThrottleInteractiveUITest,
                        RejectNonHttpOauthLoginSpoofing) {
   // Launch OnTask SWA.
   base::test::TestFuture<bool> launch_future;
@@ -1323,6 +1463,178 @@ IN_PROC_BROWSER_TEST_P(OnTaskLockedSessionNavigationThrottleInteractiveUITest,
   EXPECT_FALSE(window_tracker->oauth_in_progress());
 
   window_tracker->SetIdentityCredentialSourceForTesting(nullptr);
+}
+
+IN_PROC_BROWSER_TEST_P(
+    OnTaskLockedSessionNavigationThrottleInteractiveUITest,
+    CloseFedCmOauthPopupWithBeforeUnloadHandlerOnCompletion) {
+  // Launch OnTask SWA.
+  base::test::TestFuture<bool> launch_future;
+  system_web_app_manager()->LaunchSystemWebAppAsync(
+      launch_future.GetCallback());
+  ASSERT_TRUE(launch_future.Get());
+  BrowserWindowInterface* const boca_app_browser =
+      FindBocaSystemWebAppBrowser();
+  ASSERT_THAT(boca_app_browser, NotNull());
+  ASSERT_TRUE(IsLockedForOnTask(boca_app_browser));
+
+  // Set up window tracker to track and pin the app window.
+  const SessionID window_id = boca_app_browser->GetSessionID();
+  ASSERT_TRUE(window_id.is_valid());
+  system_web_app_manager()->SetWindowTrackerForSystemWebAppWindow(
+      window_id, /*observers=*/{});
+  system_web_app_manager()->SetPinStateForSystemWebAppWindow(/*pinned=*/true,
+                                                             window_id);
+  ASSERT_TRUE(platform_util::IsBrowserLockedFullscreen(boca_app_browser));
+
+  // Spawn tab for testing purposes.
+  const GURL url_1 = embedded_test_server()->GetURL(kTabUrl1Host, "/");
+  CreateBackgroundTabAndWait(
+      window_id, url_1, ::boca::LockedNavigationOptions::DOMAIN_NAVIGATION);
+  auto* const tab_strip_model = boca_app_browser->GetTabStripModel();
+  ASSERT_EQ(tab_strip_model->count(), 2);
+  tab_strip_model->ActivateTabAt(1);
+  WaitForUrlBlocklistUpdate();
+
+  // Set up fake `IdentityCredentialSource` to stub FedCM requests.
+  FakeIdentityCredentialSource fake_credential_source;
+  auto* const window_tracker =
+      LockedSessionWindowTrackerFactory::GetInstance()->GetForBrowserContext(
+          profile());
+  window_tracker->SetIdentityCredentialSourceForTesting(
+      &fake_credential_source);
+  base::ScopedClosureRunner reset_credential_source(base::BindOnce(
+      &LockedSessionWindowTracker::SetIdentityCredentialSourceForTesting,
+      base::Unretained(window_tracker), nullptr));
+
+  // Spawn an authorized FedCM OAuth popup.
+  const size_t original_browser_count =
+      GlobalBrowserCollection::GetInstance()->GetSize();
+  ASSERT_TRUE(window_tracker->CanOpenNewPopup());
+  NavigateParams navigate_params(
+      boca_app_browser,
+      embedded_test_server()->GetURL(kTabUrl1Host, "/title2.html"),
+      ui::PAGE_TRANSITION_LINK);
+  navigate_params.disposition = ui::mojom::WindowOpenDisposition::kNewPopup;
+  navigate_params.window_action = NavigateParams::WindowAction::kShowWindow;
+  ui_test_utils::NavigateToURL(&navigate_params);
+  BrowserWindowInterface* const popup_browser = navigate_params.browser;
+  ASSERT_THAT(popup_browser, NotNull());
+  ui_test_utils::BrowserActivationWaiter popup_activation_waiter(popup_browser);
+  popup_activation_waiter.WaitForActivation();
+  ASSERT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(),
+            original_browser_count + 1);
+  EXPECT_FALSE(window_tracker->CanOpenNewPopup());
+  ASSERT_TRUE(window_tracker->oauth_in_progress());
+  content::RunAllTasksUntilIdle();
+
+  // Register a `beforeunload` handler and grant user activation in the popup.
+  // While OAuth is in progress, the popup should retain close warnings.
+  ASSERT_NO_FATAL_FAILURE(InstallBeforeUnloadHandler(
+      popup_browser->GetTabStripModel()->GetActiveWebContents()));
+  auto* const unload_controller = UnloadController::From(popup_browser);
+  ASSERT_THAT(unload_controller, NotNull());
+  EXPECT_FALSE(unload_controller->force_skip_warning_user_on_close());
+  EXPECT_TRUE(unload_controller->TabsNeedBeforeUnloadFired());
+  EXPECT_EQ(
+      unload_controller->GetBrowserClosingStatus(),
+      BrowserWindowInterface::ClosingStatus::kDeniedUnloadHandlersNeedTime);
+
+  // Complete FedCM login and verify the popup closes without close
+  // cancellation.
+  RunAndExpectCloseWithoutCancel(
+      popup_browser,
+      base::BindOnce(&LockedSessionWindowTracker::
+                         TriggerFedCmFederatedLoginCompletionForTesting,
+                     base::Unretained(window_tracker), true));
+  EXPECT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(),
+            original_browser_count);
+  EXPECT_TRUE(window_tracker->CanOpenNewPopup());
+  EXPECT_FALSE(window_tracker->oauth_in_progress());
+}
+
+IN_PROC_BROWSER_TEST_P(
+    OnTaskLockedSessionNavigationThrottleInteractiveUITest,
+    CloseFedCmOauthPopupWithActiveBeforeUnloadDialogOnCompletion) {
+  // Launch OnTask SWA.
+  base::test::TestFuture<bool> launch_future;
+  system_web_app_manager()->LaunchSystemWebAppAsync(
+      launch_future.GetCallback());
+  ASSERT_TRUE(launch_future.Get());
+  BrowserWindowInterface* const boca_app_browser =
+      FindBocaSystemWebAppBrowser();
+  ASSERT_THAT(boca_app_browser, NotNull());
+  ASSERT_TRUE(IsLockedForOnTask(boca_app_browser));
+
+  // Set up window tracker to track and pin the app window.
+  const SessionID window_id = boca_app_browser->GetSessionID();
+  ASSERT_TRUE(window_id.is_valid());
+  system_web_app_manager()->SetWindowTrackerForSystemWebAppWindow(
+      window_id, /*observers=*/{});
+  system_web_app_manager()->SetPinStateForSystemWebAppWindow(/*pinned=*/true,
+                                                             window_id);
+  ASSERT_TRUE(platform_util::IsBrowserLockedFullscreen(boca_app_browser));
+
+  // Spawn tab for testing purposes.
+  const GURL url_1 = embedded_test_server()->GetURL(kTabUrl1Host, "/");
+  CreateBackgroundTabAndWait(
+      window_id, url_1, ::boca::LockedNavigationOptions::DOMAIN_NAVIGATION);
+  auto* const tab_strip_model = boca_app_browser->GetTabStripModel();
+  ASSERT_EQ(tab_strip_model->count(), 2);
+  tab_strip_model->ActivateTabAt(1);
+  WaitForUrlBlocklistUpdate();
+
+  // Set up fake `IdentityCredentialSource` to stub FedCM requests.
+  FakeIdentityCredentialSource fake_credential_source;
+  auto* const window_tracker =
+      LockedSessionWindowTrackerFactory::GetInstance()->GetForBrowserContext(
+          profile());
+  window_tracker->SetIdentityCredentialSourceForTesting(
+      &fake_credential_source);
+  base::ScopedClosureRunner reset_credential_source(base::BindOnce(
+      &LockedSessionWindowTracker::SetIdentityCredentialSourceForTesting,
+      base::Unretained(window_tracker), nullptr));
+
+  // Spawn an authorized FedCM OAuth popup.
+  const size_t original_browser_count =
+      GlobalBrowserCollection::GetInstance()->GetSize();
+  ASSERT_TRUE(window_tracker->CanOpenNewPopup());
+  NavigateParams navigate_params(
+      boca_app_browser,
+      embedded_test_server()->GetURL(kTabUrl1Host, "/title2.html"),
+      ui::PAGE_TRANSITION_LINK);
+  navigate_params.disposition = ui::mojom::WindowOpenDisposition::kNewPopup;
+  navigate_params.window_action = NavigateParams::WindowAction::kShowWindow;
+  ui_test_utils::NavigateToURL(&navigate_params);
+  BrowserWindowInterface* const popup_browser = navigate_params.browser;
+  ASSERT_THAT(popup_browser, NotNull());
+  ui_test_utils::BrowserActivationWaiter popup_activation_waiter(popup_browser);
+  popup_activation_waiter.WaitForActivation();
+  ASSERT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(),
+            original_browser_count + 1);
+  ASSERT_TRUE(window_tracker->oauth_in_progress());
+  content::RunAllTasksUntilIdle();
+
+  // Register a `beforeunload` handler and trigger a user close attempt so a
+  // `beforeunload` dialog is already active before OAuth completes.
+  ASSERT_NO_FATAL_FAILURE(InstallBeforeUnloadHandler(
+      popup_browser->GetTabStripModel()->GetActiveWebContents()));
+
+  popup_browser->GetWindow()->Close();
+  ASSERT_THAT(ui_test_utils::WaitForAppModalDialog(), NotNull());
+  ASSERT_FALSE(popup_browser->IsDeleteScheduled());
+
+  // Complete FedCM login and verify the popup still closes cleanly while the
+  // `beforeunload` dialog is open.
+  RunAndExpectCloseWithoutCancel(
+      popup_browser,
+      base::BindOnce(&LockedSessionWindowTracker::
+                         TriggerFedCmFederatedLoginCompletionForTesting,
+                     base::Unretained(window_tracker), true));
+  EXPECT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(),
+            original_browser_count);
+  EXPECT_TRUE(window_tracker->CanOpenNewPopup());
+  EXPECT_FALSE(window_tracker->oauth_in_progress());
 }
 
 IN_PROC_BROWSER_TEST_P(OnTaskLockedSessionNavigationThrottleInteractiveUITest,

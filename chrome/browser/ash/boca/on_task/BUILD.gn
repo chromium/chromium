@@ -119,6 +119,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui:browser_command_controller",
     "//chrome/browser/ui:browser_commands",
     "//chrome/browser/ui:browser_window_header",
+    "//chrome/browser/ui:unload_controller",
     "//chrome/browser/ui/ash/system_web_apps",
     "//chrome/browser/ui/browser_window:create_browser_window",
     "//chrome/browser/ui/chromeos/locked_state",
@@ -139,6 +140,7 @@ source_set("browser_tests") {
     "//chromeos/ash/components/system_web_apps:system_web_app_type",
     "//chromeos/resources:strings",
     "//chromeos/ui/wm",
+    "//net",
     "//net:test_support",
     "//ui/base",
   ]
