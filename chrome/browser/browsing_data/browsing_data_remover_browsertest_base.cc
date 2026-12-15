@@ -292,6 +292,7 @@ void BrowsingDataRemoverBrowserTestBase::CheckUserDirectoryForString(
   base::FileEnumerator enumerator(
       user_data_dir, true /* recursive */,
       base::FileEnumerator::FILES | base::FileEnumerator::DIRECTORIES);
+  std::vector<std::pair<base::FilePath, std::string>> leveldb_current_files;
   for (base::FilePath path = enumerator.Next(); !path.empty();
        path = enumerator.Next()) {
     // Remove |user_data_dir| part from path.
@@ -321,56 +322,10 @@ void BrowsingDataRemoverBrowserTestBase::CheckUserDirectoryForString(
                     << hostname;
     }
 
-    // Check leveldb content.
+    // Make a note of LevelDB DBs and check them later. Simply opening a DB can
+    // change its files (.log, MANIFEST).
     if (check_leveldb_content && path.BaseName().AsUTF8Unsafe() == "CURRENT") {
-      // LevelDB instances consist of a folder where most files have variable
-      // names that contain a revision number.
-      // All leveldb folders have a "CURRENT" file that points to the current
-      // manifest. We consider all folders with a CURRENT file to be leveldb
-      // instances and try to open them.
-      std::unique_ptr<leveldb::DB> db;
-      std::string db_file = path.DirName().AsUTF8Unsafe();
-      auto status = leveldb_env::OpenDB(leveldb_env::Options(), db_file, &db);
-
-      // The database may still be locked. In particular this happens when a
-      // DB is not closed on shutdown (some tasks are skipped for the sake of
-      // performance). Move the LOCK file so that we can open the database,
-      // clear the bookkeeping in `FilesystemImpl`, and try again to open it.
-      // Unfortunately this hack doesn't work on Windows where an open file
-      // can't be moved.
-      bool break_leveldb_locks = strict_checking;
-#if BUILDFLAG(IS_WIN)
-      break_leveldb_locks = false;
-#endif
-      if (!status.ok() && break_leveldb_locks) {
-        base::FilePath lock_file = path.DirName().AppendASCII("LOCK");
-        storage::FilesystemImpl::UnlockFileLocal(lock_file);
-        EXPECT_TRUE(base::ReplaceFile(
-            lock_file, lock_file.AddExtensionASCII("old"), nullptr))
-            << "Failed to move lock file: " << lock_file;
-        status = leveldb_env::OpenDB(leveldb_env::Options(), db_file, &db);
-      }
-      if (status.ok()) {
-        std::unique_ptr<leveldb::Iterator> it(
-            db->NewIterator(leveldb::ReadOptions()));
-        for (it->SeekToFirst(); it->Valid(); it->Next()) {
-          std::string entry =
-              it->key().ToString() + ":" + it->value().ToString();
-          if (entry.contains(hostname)) {
-            ADD_FAILURE() << "Found leveldb entry: " << file << " " << entry;
-          }
-        }
-      } else {
-        std::string output = base::StrCat(
-            {"Could not open leveldb file: ", file, " - ", status.ToString()});
-        if (break_leveldb_locks) {
-          ADD_FAILURE() << output;
-        } else {
-          // TODO(crbug.com/40784064): Most databases are already open and
-          // the LOCK prevents us from accessing them.
-          LOG(INFO) << output;
-        }
-      }
+      leveldb_current_files.emplace_back(path, file);
     }
 
     // TODO(crbug.com/40577815): Add support for sqlite and other formats that
@@ -398,6 +353,61 @@ void BrowsingDataRemoverBrowserTestBase::CheckUserDirectoryForString(
       ADD_FAILURE() << "Found file content: " << file << "\n"
                     << "  which had partial_content (base64 encoded): "
                     << partial_content_b64;
+    }
+  }
+
+  // Check leveldb content by opening databases. Since LevelDB compresses its
+  // contents, plaintext scans won't catch much.
+  for (const auto& [path, printable_filename] : leveldb_current_files) {
+    // LevelDB instances consist of a folder where most files have variable
+    // names that contain a revision number.
+    // All leveldb folders have a "CURRENT" file that points to the current
+    // manifest. We consider all folders with a CURRENT file to be leveldb
+    // instances and try to open them.
+    std::unique_ptr<leveldb::DB> db;
+    std::string db_file = path.DirName().AsUTF8Unsafe();
+    leveldb::Status status =
+        leveldb_env::OpenDB(leveldb_env::Options(), db_file, &db);
+
+    // The database may still be locked. In particular this happens when a
+    // DB is not closed on shutdown (some tasks are skipped for the sake of
+    // performance). Move the LOCK file so that we can open the database,
+    // clear the bookkeeping in `FilesystemImpl`, and try again to open it.
+    // Unfortunately this hack doesn't work on Windows where an open file
+    // can't be moved.
+    bool break_leveldb_locks = strict_checking;
+#if BUILDFLAG(IS_WIN)
+    break_leveldb_locks = false;
+#endif
+    if (!status.ok() && break_leveldb_locks) {
+      base::FilePath lock_file = path.DirName().AppendASCII("LOCK");
+      storage::FilesystemImpl::UnlockFileLocal(lock_file);
+      EXPECT_TRUE(base::ReplaceFile(
+          lock_file, lock_file.AddExtensionASCII("old"), nullptr))
+          << "Failed to move lock file: " << lock_file;
+      status = leveldb_env::OpenDB(leveldb_env::Options(), db_file, &db);
+    }
+    if (status.ok()) {
+      std::unique_ptr<leveldb::Iterator> it(
+          db->NewIterator(leveldb::ReadOptions()));
+      for (it->SeekToFirst(); it->Valid(); it->Next()) {
+        std::string entry = it->key().ToString() + ":" + it->value().ToString();
+        if (entry.contains(hostname)) {
+          ADD_FAILURE() << "Found leveldb entry: " << printable_filename << " "
+                        << entry;
+        }
+      }
+    } else {
+      std::string output =
+          base::StrCat({"Could not open leveldb file: ", printable_filename,
+                        " - ", status.ToString()});
+      if (break_leveldb_locks) {
+        ADD_FAILURE() << output;
+      } else {
+        // TODO(crbug.com/40784064): Most databases are already open and
+        // the LOCK prevents us from accessing them.
+        LOG(INFO) << output;
+      }
     }
   }
 }
