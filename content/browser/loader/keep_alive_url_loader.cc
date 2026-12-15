@@ -461,7 +461,7 @@ KeepAliveURLLoader::KeepAliveURLLoader(
       storage_partition_(storage_partition),
       initial_url_(resource_request.url),
       last_url_(resource_request.url),
-      throttles_getter_(throttles_getter) {
+      throttles_getter_(std::move(throttles_getter)) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
   CHECK(network_loader_factory_);
   CHECK(policy_container_host_);
@@ -521,22 +521,21 @@ void KeepAliveURLLoader::StartInternal(bool is_retry) {
   GetContentClient()->browser()->OnKeepaliveRequestStarted(
       storage_partition_->browser_context());
 
-  // Asks the network service to create a URL loader with passed in params.
-  url_loader_ = blink::ThrottlingURLLoader::CreateLoaderAndStart(
-      network_loader_factory_, throttles_getter_.Run(), request_id_, options_,
-      &resource_request_, forwarding_client_.get(),
+  // Separate `CreateLoader()` and `Start()` so `url_loader_` is already owned
+  // by `this` if a throttle synchronously cancels the request in
+  // `WillStartRequest()` (triggering `CancelWithStatus()` -> `DeleteSelf()` or
+  // `url_loader_.reset()`).
+  url_loader_ = blink::ThrottlingURLLoader::CreateLoader(
+      throttles_getter_.Run(), forwarding_client_.get(),
       is_retry ? kKeepAliveRetryAnnotationTag : traffic_annotation_,
-      base::SingleThreadTaskRunner::GetCurrentDefault(),
-      /*cors_exempt_header_list=*/std::nullopt,
       // `this`'s lifetime is at least the same as `url_loader_`.
       /*client_receiver_delegate=*/this);
-
-  // `url_loader_` now re-runs a subset of throttles that have been run
-  // in renderer, which is necessary to handle in-browser redirects.
-  // There is already a similar use case that also runs throttles in browser in
-  // `SearchPrefetchRequest::StartPrefetchRequest()`. The review discussion in
-  // https://crrev.com/c/2552723/3 suggests that running them again in browser
-  // is fine.
+  url_loader_->Start(network_loader_factory_, request_id_, options_,
+                     &resource_request_,
+                     base::SingleThreadTaskRunner::GetCurrentDefault(),
+                     /*cors_exempt_header_list=*/std::nullopt);
+  // DO NOT touch any members after this line. `this` may be deleted if a
+  // throttle synchronously cancels the request in `Start()`.
 }
 
 KeepAliveURLLoader::~KeepAliveURLLoader() {
@@ -681,8 +680,10 @@ void KeepAliveURLLoader::SetPriority(net::RequestPriority priority,
   TRACE_EVENT("loading", "KeepAliveURLLoader::SetPriority", "request_id",
               request_id_);
 
-  // Let `url_loader_` handles how to forward the action to the network service.
-  url_loader_->SetPriority(priority, intra_priority_value);
+  // Let `url_loader_` handle how to forward the action to the network service.
+  if (url_loader_) {
+    url_loader_->SetPriority(priority, intra_priority_value);
+  }
 }
 
 void KeepAliveURLLoader::EndReceiveRedirect(
@@ -1432,16 +1433,8 @@ void KeepAliveURLLoader::OnURLLoaderDisconnected() {
             kLoaderDisconnectedFromRenderer);
   }
 
-  if (!IsStarted()) {
-    // May be the last chance to start a deferred loader.
-    LogFetchLaterMetric(
-        FetchLaterBrowserMetricType::kStartedAfterInitiatorDisconnected);
-    Start();
-  }
-  // For other types of keepalive requests, this loader does not care about
-  // whether messages can be received from renderer or not.
-
-  // Prevents this loader from staying alive indefinitely.
+  // Prevents this loader from staying alive indefinitely. Start the timer
+  // before `Start()`, since `Start()` may synchronously delete `this`.
   if (!disconnected_loader_timer_.IsRunning()) {
     disconnected_loader_timer_.Start(
         FROM_HERE, GetDisconnectedKeepAliveURLLoaderTimeout(),
@@ -1449,6 +1442,17 @@ void KeepAliveURLLoader::OnURLLoaderDisconnected() {
                        // `this` owns `disconnected_loader_timer_`.
                        base::Unretained(this)));
   }
+
+  if (!IsStarted()) {
+    // May be the last chance to start a deferred loader.
+    LogFetchLaterMetric(
+        FetchLaterBrowserMetricType::kStartedAfterInitiatorDisconnected);
+    Start();
+    // DO NOT touch any members after this line. `this` may be deleted if a
+    // throttle synchronously cancels the request in `Start()`.
+  }
+  // For other types of keepalive requests, this loader does not care about
+  // whether messages can be received from renderer or not.
 }
 
 void KeepAliveURLLoader::OnDisconnectedLoaderTimerFired() {

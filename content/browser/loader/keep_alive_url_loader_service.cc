@@ -142,10 +142,8 @@ bool KeepAliveURLLoaderService::FactoryContext::IsFetchRetryEnabled() const {
 // The lifetime of an instance of a subclass must be the same as the owning
 // KeepAliveURLLoaderService.
 template <typename Interface,
-          template <typename>
-          class PendingReceiverType,
-          template <typename, typename>
-          class ReceiverSetType>
+          template <typename> class PendingReceiverType,
+          template <typename, typename> class ReceiverSetType>
 class KeepAliveURLLoaderService::KeepAliveURLLoaderFactoriesBase {
  public:
   explicit KeepAliveURLLoaderFactoriesBase(KeepAliveURLLoaderService* service)
@@ -164,8 +162,15 @@ class KeepAliveURLLoaderService::KeepAliveURLLoaderFactoriesBase {
   // Called when the BrowserContext that owns `service_` is shutting down.
   void Shutdown() {
     // Notifies every loader synchronously which may not have chance to start
-    // loading before shutting down.
+    // loading before shutting down. Snapshot WeakPtrs first because
+    // `Shutdown()` may start a deferred loader and synchronously remove it if
+    // cancelled by a throttle.
+    std::vector<base::WeakPtr<KeepAliveURLLoader>> loaders;
+    loaders.reserve(weak_ptr_loaders_.size());
     for (const auto& [_, weak_ptr_loader] : weak_ptr_loaders_) {
+      loaders.push_back(weak_ptr_loader);
+    }
+    for (const auto& weak_ptr_loader : loaders) {
       if (weak_ptr_loader) {
         weak_ptr_loader->Shutdown();
       }
@@ -247,7 +252,7 @@ class KeepAliveURLLoaderService::KeepAliveURLLoaderFactoriesBase {
   // may have already be gone, e.g. a keepalive request initiated from an
   // unload handler. But as long as `context` exists, the necessary data for a
   // loader is ensured to exist.
-  raw_ptr<KeepAliveURLLoader> CreateKeepAliveURLLoader(
+  KeepAliveURLLoader* CreateKeepAliveURLLoader(
       PendingReceiverType<Interface> receiver,
       const scoped_refptr<FactoryContext>& context,
       int32_t request_id,
@@ -353,18 +358,19 @@ class KeepAliveURLLoaderService::KeepAliveURLLoaderFactoriesBase {
     CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
     auto disconnected_loader_receiver_id = loader_receivers_.current_receiver();
 
-    // The context of `disconnected_loader_receiver_id`, an KeepAliveURLLoader
+    // The context of `disconnected_loader_receiver_id`, a KeepAliveURLLoader
     // object, has been removed from `loader_receivers_`, but it has to stay
-    // alive to handle subsequent updates from network service.
+    // alive to handle subsequent updates from network service. Move it into
+    // `disconnected_loaders_` before calling `OnURLLoaderDisconnected()`,
+    // because starting a deferred loader may synchronously cancel and remove
+    // it.
+    auto it = disconnected_loaders_
+                  .emplace(disconnected_loader_receiver_id,
+                           std::move(loader_receivers_.current_context()))
+                  .first;
 
     // Let the KeepAliveURLLoader object itself aware of being disconnected.
-    loader_receivers_.current_context()->OnURLLoaderDisconnected();
-
-    // Move all KeepAliveURLLoader objects into a different loader set to keep
-    // them alive until finish or being dropped.
-    disconnected_loaders_.emplace(
-        disconnected_loader_receiver_id,
-        std::move(loader_receivers_.current_context()));
+    it->second->OnURLLoaderDisconnected();
   }
 
   void RemoveLoader(mojo::ReceiverId loader_receiver_id) {
@@ -497,7 +503,7 @@ class KeepAliveURLLoaderService::KeepAliveURLLoaderFactories final
       return;
     }
 
-    auto raw_loader = CreateKeepAliveURLLoader(
+    auto* raw_loader = CreateKeepAliveURLLoader(
         std::move(receiver), loader_factory_receivers_.current_context(),
         request_id, options, resource_request, std::move(client),
         traffic_annotation);
@@ -507,6 +513,8 @@ class KeepAliveURLLoaderService::KeepAliveURLLoaderFactories final
 
     // `raw_loader` must only be started after the above setup.
     // For non-FetchLater requests, they should be started immediately.
+    // WARNING: `Start()` may synchronously delete `raw_loader`, so do not
+    // access `raw_loader` after this call.
     raw_loader->Start();
   }
   void Clone(mojo::PendingReceiver<network::mojom::URLLoaderFactory> receiver)

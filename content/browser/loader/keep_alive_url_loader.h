@@ -167,6 +167,9 @@ class CONTENT_EXPORT KeepAliveURLLoader
   // Kicks off loading the request, including prepare for requests, and setting
   // up communication with network service.
   // This method must only be called when `IsStarted()` is false.
+  // WARNING: This may synchronously delete `this` (e.g., if a throttle
+  // synchronously cancels the request), so callers must not access `this`
+  // after calling `Start()`.
   void Start();
 
   // Called when the receiver of URLLoader implemented by this is disconnected.
