@@ -375,6 +375,17 @@ ActorService::GetWeakTaskBackgroundWorkers() {
   return workers;
 }
 
+std::optional<std::vector<std::string>>
+ActorService::GetTaskPreapprovedSensitiveSitesForTesting(
+    ActorTaskId task_id) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tasks_.find(task_id);
+  if (it == tasks_.end() || !it->second.is_active()) {
+    return std::nullopt;
+  }
+  return it->second.task()->preapproved_sensitive_sites();
+}
+
 #pragma mark - Private
 
 void ActorService::EnqueueActiveCommand(ActorTaskId task_id,
@@ -477,7 +488,8 @@ std::unique_ptr<ActorTask> ActorService::BuildTask(ActorTaskId task_id,
       options.allow_incognito_web_states, journal_.get(), tool_factory_.get(),
       profile_context_resolver_.get(), browser_list,
       std::move(options.policy_checker),
-      base::BindOnce(&ActorService::OnTaskStopped, weak_this_, task_id));
+      base::BindOnce(&ActorService::OnTaskStopped, weak_this_, task_id),
+      std::move(options.preapproved_sensitive_sites));
   task->SetStopRequestCallback(base::BindRepeating(
       &ActorService::OnTaskRequestedStop, weak_this_, task_id));
   return task;

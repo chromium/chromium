@@ -6,6 +6,7 @@
 #define IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_PUBLIC_ACTOR_TASK_OPTIONS_H_
 
 #import <string>
+#import <vector>
 
 #import "base/memory/weak_ptr.h"
 #import "components/actor/core/task_source_info.h"
@@ -37,6 +38,10 @@ struct ActorTaskOptions {
 
   // Whether the task is permitted to act on incognito WebStates.
   bool allow_incognito_web_states = false;
+
+  // Normalized, lowercase, `www.`-stripped host suffixes of pre-approved
+  // sensitive sites.
+  std::vector<std::string> preapproved_sensitive_sites;
 };
 
 }  // namespace actor

@@ -4,7 +4,9 @@
 
 #import "ios/chrome/browser/intelligence/actor/model/actor_engine.h"
 
+#import <string>
 #import <string_view>
+#import <vector>
 
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
@@ -231,7 +233,8 @@ class ActorEngineTest : public PlatformTest {
         /*allow_incognito_web_states=*/false, journal_.get(),
         tool_factory_.get(), profile_context_resolver_.get(),
         BrowserListFactory::GetForProfile(profile_.get()),
-        policy_checker_.GetWeakPtr(), base::DoNothing());
+        policy_checker_.GetWeakPtr(), base::DoNothing(),
+        /*preapproved_sensitive_sites=*/std::vector<std::string>());
     engine_ = std::make_unique<ActorEngine>(&execution_updates_delegate_,
                                             task_.get());
   }
@@ -1770,7 +1773,8 @@ TEST_F(ActorEngineOriginGatingTest, BlocksUrlBlockedByEnterprisePolicy) {
                  /*allow_incognito_web_states=*/false, journal_.get(),
                  tool_factory_.get(), profile_context_resolver_.get(),
                  BrowserListFactory::GetForProfile(profile_.get()),
-                 policy_checker.GetWeakPtr(), base::DoNothing());
+                 policy_checker.GetWeakPtr(), base::DoNothing(),
+                 /*preapproved_sensitive_sites=*/{});
   origin_gating::OriginGatingChecker* checker =
       task.engine().GetOriginGatingChecker();
   ASSERT_NE(checker, nullptr);
@@ -1811,7 +1815,8 @@ TEST_F(ActorEngineOriginGatingTest,
                  /*allow_incognito_web_states=*/false, journal_.get(),
                  tool_factory_.get(), profile_context_resolver_.get(),
                  BrowserListFactory::GetForProfile(profile_.get()),
-                 policy_checker.GetWeakPtr(), base::DoNothing());
+                 policy_checker.GetWeakPtr(), base::DoNothing(),
+                 /*preapproved_sensitive_sites=*/{});
   origin_gating::OriginGatingChecker* checker =
       task.engine().GetOriginGatingChecker();
   ASSERT_NE(checker, nullptr);
@@ -2850,7 +2855,8 @@ TEST_F(ActorEngineOriginGatingTest,
                  /*allow_incognito_web_states=*/false, journal_.get(),
                  tool_factory_.get(), profile_context_resolver_.get(),
                  BrowserListFactory::GetForProfile(profile_.get()),
-                 policy_checker.GetWeakPtr(), base::DoNothing());
+                 policy_checker.GetWeakPtr(), base::DoNothing(),
+                 /*preapproved_sensitive_sites=*/{});
   origin_gating::OriginGatingChecker* checker =
       task.engine().GetOriginGatingChecker();
   ASSERT_NE(checker, nullptr);

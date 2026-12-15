@@ -239,6 +239,11 @@ class ActorService : public KeyedService,
     return weak_this_;
   }
 
+  // Returns the pre-approved sensitive sites stored on the active task
+  // identified by `task_id`, or `std::nullopt` if `task_id` is not active.
+  std::optional<std::vector<std::string>>
+  GetTaskPreapprovedSensitiveSitesForTesting(ActorTaskId task_id) const;
+
  private:
   friend class ActorServiceTest;
 

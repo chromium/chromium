@@ -361,7 +361,8 @@ class ActorTaskTest : public PlatformTest {
         /*allow_incognito_web_states=*/false, journal_.get(),
         tool_factory_.get(), profile_context_resolver_.get(),
         BrowserListFactory::GetForProfile(profile_.get()),
-        policy_checker_.GetWeakPtr(), base::DoNothing());
+        policy_checker_.GetWeakPtr(), base::DoNothing(),
+        /*preapproved_sensitive_sites=*/std::vector<std::string>());
   }
 
   void TearDown() override {
@@ -1056,7 +1057,8 @@ TEST_F(ActorTaskTest, StopSetsTerminalStateForReason) {
                    /*allow_incognito_web_states=*/false, journal_.get(),
                    tool_factory_.get(), profile_context_resolver_.get(),
                    BrowserListFactory::GetForProfile(profile_.get()),
-                   /*policy_checker=*/nullptr, base::DoNothing());
+                   /*policy_checker=*/nullptr, base::DoNothing(),
+                   /*preapproved_sensitive_sites=*/{});
     task.Stop(reason);
     EXPECT_EQ(expected_state, task.GetState());
   }
@@ -1635,7 +1637,8 @@ TEST_F(ActorTaskTest, KeepRenderProcessAliveFollowsControlState) {
       /*allow_incognito_web_states=*/false, journal_.get(), tool_factory_.get(),
       profile_context_resolver_.get(),
       BrowserListFactory::GetForProfile(profile_.get()),
-      policy_checker_.GetWeakPtr(), base::DoNothing());
+      policy_checker_.GetWeakPtr(), base::DoNothing(),
+      /*preapproved_sensitive_sites=*/std::vector<std::string>());
   scoped_task->Act({}, "update", base::DoNothing());
   scoped_task->AddControlledWebState(web_state3.get());
   EXPECT_TRUE(web_state3->keep_render_process_alive());
@@ -1904,7 +1907,8 @@ TEST_F(ActorTaskTest, DestructorFinalizesBackgroundTask) {
       /*allow_incognito_web_states=*/false, journal_.get(), tool_factory_.get(),
       profile_context_resolver_.get(),
       BrowserListFactory::GetForProfile(profile_.get()),
-      policy_checker_.GetWeakPtr(), base::DoNothing());
+      policy_checker_.GetWeakPtr(), base::DoNothing(),
+      /*preapproved_sensitive_sites=*/std::vector<std::string>());
   task->background_worker()->SetContext(context);
   EXPECT_FALSE(context.completed);
 
@@ -2065,7 +2069,8 @@ TEST_F(ActorTaskTest,
       /*allow_incognito_web_states=*/false, journal_.get(), tool_factory_.get(),
       profile_context_resolver_.get(),
       BrowserListFactory::GetForProfile(profile_.get()),
-      policy_checker_.GetWeakPtr(), base::DoNothing());
+      policy_checker_.GetWeakPtr(), base::DoNothing(),
+      /*preapproved_sensitive_sites=*/std::vector<std::string>());
 
   auto web_state = std::make_unique<web::FakeWebState>();
   task->AddControlledWebState(web_state.get());
@@ -3986,7 +3991,8 @@ TEST_F(ActorTaskTest, TtcTaskSourceKeepsTabHelperInactive) {
       /*allow_incognito_web_states=*/false, journal_.get(), tool_factory_.get(),
       profile_context_resolver_.get(),
       BrowserListFactory::GetForProfile(profile_.get()),
-      policy_checker_.GetWeakPtr(), base::DoNothing());
+      policy_checker_.GetWeakPtr(), base::DoNothing(),
+      /*preapproved_sensitive_sites=*/std::vector<std::string>());
 
   auto web_state = std::make_unique<web::FakeWebState>();
   ActorTabHelper::CreateForWebState(web_state.get());
@@ -5111,7 +5117,8 @@ TEST_F(ActorTaskTest, StopClearsObservedPageContentForTtcTask) {
       /*allow_incognito_web_states=*/false, journal_.get(), tool_factory_.get(),
       profile_context_resolver_.get(),
       BrowserListFactory::GetForProfile(profile_.get()),
-      policy_checker_.GetWeakPtr(), base::DoNothing());
+      policy_checker_.GetWeakPtr(), base::DoNothing(),
+      /*preapproved_sensitive_sites=*/{});
 
   web::FakeWebState web_state;
   ActorTabHelper::CreateForWebState(&web_state);

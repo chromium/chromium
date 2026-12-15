@@ -84,7 +84,8 @@ class ActorTask : public web::WebStateObserver,
             const ProfileContextResolver* profile_context_resolver,
             BrowserList* browser_list,
             base::WeakPtr<EnterprisePolicyChecker> policy_checker,
-            base::OnceClosure on_stopped);
+            base::OnceClosure on_stopped,
+            std::vector<std::string> preapproved_sensitive_sites);
   ~ActorTask() override;
 
   ActorTask(const ActorTask&) = delete;
@@ -111,6 +112,13 @@ class ActorTask : public web::WebStateObserver,
   // Returns the enterprise policy checker associated with this task.
   const base::WeakPtr<EnterprisePolicyChecker>& policy_checker() const {
     return policy_checker_;
+  }
+
+  // Returns the normalized, lowercase, `www.`-stripped host suffixes of
+  // sensitive sites pre-approved by the user on the Start Task confirmation
+  // card.
+  const std::vector<std::string>& preapproved_sensitive_sites() const {
+    return preapproved_sensitive_sites_;
   }
 
   // Returns the execution engine associated with this task.
@@ -541,6 +549,10 @@ class ActorTask : public web::WebStateObserver,
 
   // The latest non-empty task update string.
   std::string last_task_update_;
+
+  // Normalized, lowercase, `www.`-stripped host suffixes of sensitive sites
+  // pre-approved on the Start Task confirmation card.
+  std::vector<std::string> preapproved_sensitive_sites_;
 
   // The delegate handling user intervention UI. Weak reference.
   __weak id<ActorTaskInterventionDelegate> intervention_delegate_ = nil;

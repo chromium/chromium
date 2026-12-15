@@ -189,7 +189,8 @@ ActorTask::ActorTask(ActorTaskId task_id,
                      const ProfileContextResolver* profile_context_resolver,
                      BrowserList* browser_list,
                      base::WeakPtr<EnterprisePolicyChecker> policy_checker,
-                     base::OnceClosure on_stopped)
+                     base::OnceClosure on_stopped,
+                     std::vector<std::string> preapproved_sensitive_sites)
     : task_id_(task_id),
       browser_list_(browser_list),
       title_(title),
@@ -199,7 +200,8 @@ ActorTask::ActorTask(ActorTaskId task_id,
       tool_factory_(tool_factory),
       profile_context_resolver_(profile_context_resolver),
       policy_checker_(std::move(policy_checker)),
-      on_stopped_(std::move(on_stopped)) {
+      on_stopped_(std::move(on_stopped)),
+      preapproved_sensitive_sites_(std::move(preapproved_sensitive_sites)) {
   CHECK(journal);
   CHECK(tool_factory);
   CHECK(profile_context_resolver);

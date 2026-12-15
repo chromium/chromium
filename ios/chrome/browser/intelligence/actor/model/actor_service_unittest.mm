@@ -310,7 +310,8 @@ class MockActorTask : public ActorTask {
                   profile_context_resolver,
                   browser_list,
                   /*policy_checker=*/nullptr,
-                  std::move(on_stopped)),
+                  std::move(on_stopped),
+                  /*preapproved_sensitive_sites=*/{}),
         stop_called_(stop_called) {}
 
   // Records the reason of the next `Stop()` in `stop_reason`.
@@ -4264,6 +4265,28 @@ TEST_F(ActorServiceMockTimeTest,
   EXPECT_TRUE(
       GetTask(service, second_id)->IsControllingWebState(web_state.get()));
   EXPECT_EQ(ActorControlState::kActorControlled, tab_helper->GetControlState());
+}
+
+// Tests that `CreateTask()` stores `preapproved_sensitive_sites` from
+// `ActorTaskOptions` on the created `ActorTask`.
+TEST_F(ActorServiceTest, CreateTaskStoresPreapprovedSensitiveSites) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  ActorTaskOptions options("Test Task", TestSource(),
+                           null_policy_checker_.GetWeakPtr());
+  options.preapproved_sensitive_sites = {"chase.com", "myaccount.google.com"};
+  base::test::TestFuture<ActorTaskId, bool> create_future;
+  ActorTaskId task_id =
+      service->CreateTask(std::move(options), create_future.GetCallback());
+  ASSERT_TRUE(std::get<1>(create_future.Take()));
+  const ActorTask* task = GetTask(service, task_id);
+  ASSERT_NE(nullptr, task);
+  EXPECT_THAT(task->preapproved_sensitive_sites(),
+              testing::ElementsAre("chase.com", "myaccount.google.com"));
+  EXPECT_THAT(service->GetTaskPreapprovedSensitiveSitesForTesting(task_id),
+              testing::Optional(
+                  testing::ElementsAre("chase.com", "myaccount.google.com")));
 }
 
 }  // namespace actor
