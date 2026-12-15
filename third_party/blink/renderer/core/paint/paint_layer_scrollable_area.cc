@@ -163,6 +163,7 @@ PaintLayerScrollableArea::PaintLayerScrollableArea(PaintLayer& layer)
       is_scrollbar_freeze_root_(false),
       is_horizontal_scrollbar_frozen_(false),
       is_vertical_scrollbar_frozen_(false),
+      has_been_disposed_(false),
       scrollbar_manager_(*this),
       has_last_committed_scroll_offset_(false),
       scroll_corner_(nullptr),
@@ -186,6 +187,10 @@ PaintLayerScrollableArea::~PaintLayerScrollableArea() {
   CHECK(HasBeenDisposed());
 }
 
+void PaintLayerScrollableArea::WillSweep() {
+  Dispose();
+}
+
 PaintLayerScrollableArea* PaintLayerScrollableArea::FromNode(const Node& node) {
   const LayoutBox* box = node.GetLayoutBox();
   return box ? box->GetScrollableArea() : nullptr;
@@ -198,7 +203,10 @@ void PaintLayerScrollableArea::DidCompositorScroll(const gfx::PointF& position,
   CHECK(!HasBeenDisposed());
 }
 
-void PaintLayerScrollableArea::DisposeImpl() {
+void PaintLayerScrollableArea::Dispose() {
+  if (HasBeenDisposed()) {
+    return;
+  }
   rare_data_.Clear();
 
   for (ScrollMarkerGroupData* scroll_marker_group :
@@ -252,6 +260,7 @@ void PaintLayerScrollableArea::DisposeImpl() {
   ResetAnimators();
 
   layer_ = nullptr;
+  has_been_disposed_ = true;
 }
 
 void PaintLayerScrollableArea::ApplyPendingHistoryRestoreScrollOffset() {

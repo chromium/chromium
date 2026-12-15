@@ -492,7 +492,7 @@ TEST_F(ScrollbarThemeAuraTest, NinePatchScalesCorrectlyWithOverflow) {
             theme.NinePatchTrackAndButtonsAperture(*scrollbar, scale));
 }
 
-TEST_P(ScrollbarThemeAuraTest, ThumbColorAfterDispose) {
+TEST_P(ScrollbarThemeAuraTest, ThumbColorWithoutPageDoesntCrash) {
   ScrollbarThemeAuraButtonOverride theme;
   ASSERT_TRUE(theme.UsesSolidColorThumb());
   MockScrollableArea* mock_scrollable_area = CreateMockScrollableArea();
@@ -502,9 +502,6 @@ TEST_P(ScrollbarThemeAuraTest, ThumbColorAfterDispose) {
   // scrollbar->GetColorProvider() is always nullptr because the scrollable
   // area is not associated with a Page, so ThumbColor() always returns the
   // fallback color, which is case that this test is testing.
-  EXPECT_EQ(SkColors::kRed, theme.ThumbColor(*scrollbar));
-  mock_scrollable_area->Dispose();
-  EXPECT_CALL(*mock_scrollable_area, UsedColorSchemeScrollbars());
   EXPECT_EQ(SkColors::kRed, theme.ThumbColor(*scrollbar));
 }
 

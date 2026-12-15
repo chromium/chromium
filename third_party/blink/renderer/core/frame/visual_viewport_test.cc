@@ -2826,7 +2826,7 @@ TEST_P(VisualViewportTest, SetLocationBeforePrePaint) {
   // Simulate that the visual viewport is just created and FrameLoader is
   // restoring the previously saved scale and scroll state.
   VisualViewport& visual_viewport = GetFrame()->GetPage()->GetVisualViewport();
-  visual_viewport.DisposeImpl();
+  visual_viewport.ResetLayersAndPropertyNodesForTesting();
   ASSERT_FALSE(visual_viewport.LayerForScrolling());
   visual_viewport.SetScaleAndLocation(1.75, false, gfx::PointF(12, 34));
   EXPECT_EQ(gfx::PointF(12, 34), visual_viewport.ScrollPosition());

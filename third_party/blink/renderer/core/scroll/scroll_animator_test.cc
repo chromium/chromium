@@ -139,8 +139,6 @@ class MockScrollableAreaForAnimatorTest
     ScrollableArea::Trace(visitor);
   }
 
-  void DisposeImpl() override { timer_task_runner_.reset(); }
-
  private:
   bool scroll_animator_enabled_;
   ScrollOffset min_offset_;

@@ -289,7 +289,7 @@ class CORE_EXPORT VisualViewport : public GarbageCollected<VisualViewport>,
     return needs_paint_property_update_;
   }
 
-  void DisposeImpl() override;
+  void ResetLayersAndPropertyNodesForTesting();
 
   void Paint(GraphicsContext&) const;
 

@@ -59,6 +59,7 @@
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/heap/prefinalizer.h"
 #include "ui/gfx/geometry/transform.h"
 
 namespace blink {
@@ -154,10 +155,13 @@ struct CORE_EXPORT PaintLayerScrollableAreaRareData final
 class CORE_EXPORT PaintLayerScrollableArea final
     : public GarbageCollected<PaintLayerScrollableArea>,
       public ScrollableArea {
+  USING_PRE_FINALIZER(PaintLayerScrollableArea, WillSweep);
+
   friend class Internals;
   friend class PaintLayerScrollableAreaTest;
 
  private:
+  void WillSweep();
   class ScrollbarManager {
     DISALLOW_NEW();
 
@@ -604,7 +608,8 @@ class CORE_EXPORT PaintLayerScrollableArea final
   void SetSnappedQueryTargetIds(
       std::optional<cc::TargetSnapAreaElementIds>) override;
 
-  void DisposeImpl() override;
+  void Dispose();
+  bool HasBeenDisposed() const override { return has_been_disposed_; }
 
   void SetPendingHistoryRestoreScrollOffset(
       const HistoryItem::ViewState& view_state,
@@ -844,6 +849,7 @@ class CORE_EXPORT PaintLayerScrollableArea final
   unsigned is_scrollbar_freeze_root_ : 1;
   unsigned is_horizontal_scrollbar_frozen_ : 1;
   unsigned is_vertical_scrollbar_frozen_ : 1;
+  unsigned has_been_disposed_ : 1;
 
   // There are 6 possible combinations of writing mode and direction. Scroll
   // origin will be non-zero in the x or y axis if there is any reversed

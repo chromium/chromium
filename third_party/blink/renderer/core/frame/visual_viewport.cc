@@ -1327,7 +1327,7 @@ std::unique_ptr<TracedValue> VisualViewport::ViewportToTracedValue() const {
   return value;
 }
 
-void VisualViewport::DisposeImpl() {
+void VisualViewport::ResetLayersAndPropertyNodesForTesting() {
   scroll_layer_.reset();
   scrollbar_layer_horizontal_.reset();
   scrollbar_layer_vertical_.reset();

@@ -33,6 +33,7 @@
 
 #include <limits>
 
+#include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/functional/callback_helpers.h"
 #include "base/task/single_thread_task_runner.h"
@@ -121,21 +122,11 @@ ScrollableArea::ScrollableArea(
       scrollbars_hidden_if_overlay_(true),
       scrollbar_captured_(false),
       mouse_over_scrollbar_(false),
-      has_been_disposed_(false),
       compositor_task_runner_(std::move(compositor_task_runner)) {
   DCHECK(compositor_task_runner_);
 }
 
 ScrollableArea::~ScrollableArea() = default;
-
-void ScrollableArea::Dispose() {
-  if (HasBeenDisposed()) {
-    return;
-  }
-  DisposeImpl();
-  fade_overlay_scrollbars_timer_ = nullptr;
-  has_been_disposed_ = true;
-}
 
 void ScrollableArea::ResetAnimators() {
   if (mac_scrollbar_animator_)
@@ -148,8 +139,10 @@ void ScrollableArea::ResetAnimators() {
     programmatic_scroll_animator_->DetachElement();
     programmatic_scroll_animator_.Clear();
   }
-  if (fade_overlay_scrollbars_timer_)
+  if (fade_overlay_scrollbars_timer_) {
     fade_overlay_scrollbars_timer_->Value().Stop();
+    fade_overlay_scrollbars_timer_.Clear();
+  }
 }
 
 MacScrollbarAnimator* ScrollableArea::GetMacScrollbarAnimator() const {
