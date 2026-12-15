@@ -15,6 +15,7 @@
 #include "ui/color/color_id.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/controls/button/button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/menu/menu_runner.h"
 
@@ -24,6 +25,8 @@ struct VectorIcon;
 
 namespace views {
 class ImageButton;
+class ImageView;
+class MdTextButton;
 class MenuRunner;
 }  // namespace views
 

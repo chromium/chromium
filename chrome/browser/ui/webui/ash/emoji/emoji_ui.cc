@@ -31,6 +31,7 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/display/screen.h"
 #include "ui/views/bubble/bubble_anchor.h"
+#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/webui/webui_util.h"
 

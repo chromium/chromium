@@ -13,6 +13,7 @@
 #include "ui/display/screen.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/views/bubble/bubble_frame_view.h"
 
 namespace ash {
 

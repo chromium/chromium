@@ -10,6 +10,11 @@
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/button/md_text_button.h"
 
+namespace views {
+class BoxLayoutView;
+class Label;
+}  // namespace views
+
 // Creates and manages the content setting |BubbleDialogDelegate| for
 // autopip.  This view contains the setting optioms and text displayed to the
 // user.

@@ -14,6 +14,7 @@ class WebContents;
 }  // namespace content
 
 namespace views {
+class BoxLayoutView;
 class StyledLabel;
 }  // namespace views
 
