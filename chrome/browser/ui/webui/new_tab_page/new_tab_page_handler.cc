@@ -1313,13 +1313,24 @@ void NewTabPageHandler::Fetch(const GURL& url,
             "Showing or clicking on the doodle or promo on the New Tab Page. "
             "Desktop only."
           data:
-            "String identifiying todays doodle or promo and token identifying "
-            "a single interaction session. Data does not contain PII."
+            "String identifying today's doodle or promo, token identifying "
+            "a single interaction session, and user cookies to attribute "
+            "doodle logs."
           destination: GOOGLE_OWNED_SERVICE
           legacy_api_url: "https://www.google.com/"
+          internal {
+            contacts {
+              email: "chrome-desktop-ntp@google.com"
+            }
+          }
+          user_data {
+            type: USAGE_AND_PERFORMANCE_METRICS
+          }
+          last_reviewed: "2026-12-15"
         }
         policy {
-          cookies_allowed: NO
+          cookies_allowed: YES
+          cookies_store: "user"
           setting:
             "Users can control this feature via selecting a non-Google default "
             "search engine in Chrome settings under 'Search Engine'."
