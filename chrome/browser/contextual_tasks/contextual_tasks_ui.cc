@@ -1232,6 +1232,12 @@ void ContextualTasksUI::SetComposeboxHandlerForTesting(  // IN-TEST
                            : owned_composebox_handler_.get());
 }
 
+void ContextualTasksUI::SetInnerWebContentsForTesting(  // IN-TEST
+    content::WebContents* inner_contents) {
+  CHECK_IS_TEST();
+  OnInnerWebContentsCreated(inner_contents);
+}
+
 void ContextualTasksUI::MoveTaskUiToNewTab() {
   auto* browser = GetBrowser();
   if (!task_id_.has_value()) {

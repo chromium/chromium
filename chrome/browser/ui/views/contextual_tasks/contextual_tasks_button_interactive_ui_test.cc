@@ -20,6 +20,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_ui.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_interface.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
@@ -72,6 +73,7 @@
 #include "components/contextual_tasks/public/contextual_task.h"
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "components/contextual_tasks/public/features.h"
+#include "components/contextual_tasks/public/host_override.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/lens/lens_overlay_dismissal_source.h"
 #include "components/lens/lens_overlay_invocation_source.h"
@@ -86,9 +88,14 @@
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/user_education/common/user_education_data.h"
 #include "components/user_education/views/help_bubble_view.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
+#include "content/public/common/referrer.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "net/base/url_util.h"
 #include "net/dns/mock_host_resolver.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -3902,9 +3909,12 @@ IN_PROC_BROWSER_TEST_F(
       }));
 }
 
-// Under Pinning V2 with `kContextualTasksPinningV2LensToolbarButton`, the Lens
-// toolbar button is shown ephemerally, and highlighted, while the Lens overlay
-// covers the page.
+// Under Pinning V2 with `kContextualTasksPinningV2LensToolbarButton`:
+// - The unpinned Lens toolbar button is shown while the Lens overlay covers the
+//   page or the side panel is open on the Lens results page.
+// - A pinned Lens toolbar button always shows.
+// - The Lens toolbar button is highlighted while the Lens overlay covers the
+//   page.
 class ContextualTasksPinningV2LensToolbarButtonInteractiveTest
     : public ContextualTasksEphemeralPinButtonRefactorInteractiveTest {
  public:
@@ -3915,6 +3925,28 @@ class ContextualTasksPinningV2LensToolbarButtonInteractiveTest
     enabled_features.push_back(
         {contextual_tasks::kContextualTasksPinningV2LensToolbarButton, {}});
     return enabled_features;
+  }
+
+  void SetUpOnMainThread() override {
+    ContextualTasksEphemeralPinButtonRefactorInteractiveTest::
+        SetUpOnMainThread();
+    // Let the embedded test server stand in for Google so that results pages
+    // served from it are recognized as such.
+    contextual_tasks::SetForcedEmbeddedPageHostOverride(
+        contextual_tasks::HostOverride{
+            .host = "www.google.com",
+            .port = embedded_test_server()->port()});
+  }
+
+  void TearDownOnMainThread() override {
+    inner_contents_.reset();
+    contextual_tasks::SetForcedEmbeddedPageHostOverride(std::nullopt);
+    ContextualTasksEphemeralPinButtonRefactorInteractiveTest::
+        TearDownOnMainThread();
+  }
+
+  contextual_tasks::ContextualTasksPanelController* panel_controller() {
+    return contextual_tasks::ContextualTasksPanelController::From(browser());
   }
 
   PinnedToolbarActions* pinned_actions() {
@@ -3985,6 +4017,76 @@ class ContextualTasksPinningV2LensToolbarButtonInteractiveTest
     return Steps(std::move(close_overlay), FlushPostedTasks());
   }
 
+  // Opens the Contextual Tasks side panel on Lens results.
+  auto OpenSidePanelOnLensResults() {
+    auto show_panel = Do([this]() {
+      panel_controller()->Show(
+          /*transition_from_tab=*/false,
+          omnibox::ChromeAimEntryPoint::
+              DESKTOP_CHROME_LENS_CONTEXTUAL_SEARCHBOX_ENTRY_POINT);
+    });
+    return Steps(std::move(show_panel), FlushPostedTasks());
+  }
+
+  auto CloseSidePanel() {
+    return Steps(SimulateClosingContextualTaskSidePanel(), FlushPostedTasks());
+  }
+
+  // A results page URL that counts as Lens results: a Google search results
+  // page that is not an AI Mode page.
+  GURL GetLensResultsURL() {
+    return embedded_test_server()->GetURL("www.google.com", "/search?q=lens");
+  }
+
+  // A results page URL that counts as an AI Mode page.
+  GURL GetAiModeURL() {
+    return embedded_test_server()->GetURL("g.ai", "/search?udm=50");
+  }
+
+  // Navigates the results page embedded in the open side panel to `url`, as
+  // if the user had navigated within the panel. The test environment does not
+  // create the WebUI's webview, so the first navigation attaches a stand-in
+  // embedded page.
+  auto NavigateSidePanelResultsTo(const GURL& url) {
+    auto navigate = Do([this, url]() {
+      // The WebUI drops its embedded page whenever its own main frame commits
+      // a navigation. Let the WebUI finish loading first so that commit cannot
+      // land while waiting on the inner navigation below and detach the
+      // embedded page.
+      content::WebContents* const side_panel_contents =
+          GetSidePanelWebContents();
+      ASSERT_TRUE(content::WaitForLoadStop(side_panel_contents));
+      auto* const web_ui = static_cast<ContextualTasksUI*>(
+          contextual_tasks::GetWebUiInterface(side_panel_contents));
+      ASSERT_TRUE(web_ui);
+      content::WebContents* inner_contents = web_ui->GetInnerWebContents();
+      if (!inner_contents) {
+        inner_contents_ = content::WebContents::Create(
+            content::WebContents::CreateParams(browser()->GetProfile()));
+        inner_contents = inner_contents_.get();
+        web_ui->SetInnerWebContentsForTesting(inner_contents);
+      }
+      // The test server has no page at these URLs; the navigation still
+      // commits (as a 404), which is all that matters here.
+      content::TestNavigationObserver navigation_observer(inner_contents);
+      inner_contents->GetController().LoadURL(url, content::Referrer(),
+                                              ui::PAGE_TRANSITION_TYPED,
+                                              std::string());
+      navigation_observer.Wait();
+      ASSERT_EQ(web_ui->GetInnerFrameUrl(), url);
+    });
+    return Steps(std::move(navigate), FlushPostedTasks());
+  }
+
+  auto CheckLensResultsOpen(bool expected) {
+    return CheckResult(
+        [this]() {
+          return panel_controller()->IsPanelOpenForContextualTask() &&
+                 panel_controller()->IsShowingLensResults();
+        },
+        expected, "Lens results open in the side panel");
+  }
+
   auto CheckLensButtonShown(bool expected) {
     return CheckResult(
         [this]() {
@@ -4002,15 +4104,40 @@ class ContextualTasksPinningV2LensToolbarButtonInteractiveTest
         },
         expected, "Lens action highlighted");
   }
+
+  // Opens the Contextual Tasks side panel on an AI Mode thread.
+  auto OpenSidePanelOnAiMode() {
+    return Steps(SimulateOpeningContextualTaskSidePanel(), FlushPostedTasks());
+  }
+
+  auto SetPinned(actions::ActionId action_id, bool pinned) {
+    auto update_pinned_state = Do([this, action_id, pinned]() {
+      PinnedToolbarActionsModel::Get(browser()->GetProfile())
+          ->UpdatePinnedState(action_id, pinned);
+    });
+    return Steps(std::move(update_pinned_state), FlushPostedTasks());
+  }
+
+  auto CheckPinned(actions::ActionId action_id) {
+    return CheckResult(
+        [this, action_id]() {
+          return pinned_actions()->IsActionPinned(action_id);
+        },
+        true, "Action is pinned in the toolbar");
+  }
+
+ private:
+  // Stand-in for the results page embedded in the side panel WebUI.
+  std::unique_ptr<content::WebContents> inner_contents_;
 };
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
                        ShownWhileOverlayShowing) {
   RunTestSequence(SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
                   LoadTestPage(kFirstTab), CheckLensButtonShown(false),
-                  OpenLensOverlay(), CheckLensButtonShown(true),
-                  CheckLensButtonHighlighted(true), CloseLensOverlay(),
-                  CheckLensButtonShown(false),
+                  OpenLensOverlay(), CheckLensResultsOpen(false),
+                  CheckLensButtonShown(true), CheckLensButtonHighlighted(true),
+                  CloseLensOverlay(), CheckLensButtonShown(false),
                   CheckLensButtonHighlighted(false));
 }
 
@@ -4029,8 +4156,73 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
       CheckLensButtonShown(true));
 }
 
+IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
+                       ShownWhileLensResultsOpen) {
+  RunTestSequence(SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+                  CreateTaskForTab(0), OpenSidePanelOnLensResults(),
+                  CheckLensResultsOpen(true), CheckLensButtonShown(true),
+                  CloseSidePanel(), CheckLensResultsOpen(false),
+                  CheckLensButtonShown(false));
+}
+
+// The Lens toolbar button follows the open side panel as its results page
+// navigates between Lens results and AI Mode.
+IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
+                       FollowsSidePanelNavigation) {
+  RunTestSequence(SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+                  CreateTaskForTab(0), OpenSidePanelOnLensResults(),
+                  CheckLensResultsOpen(true), CheckLensButtonShown(true),
+                  // Navigating away from Lens results hides the button.
+                  NavigateSidePanelResultsTo(GetAiModeURL()),
+                  CheckLensResultsOpen(false), CheckLensButtonShown(false),
+                  // Navigating back to Lens results shows it again.
+                  NavigateSidePanelResultsTo(GetLensResultsURL()),
+                  CheckLensResultsOpen(true), CheckLensButtonShown(true));
+}
+
+// Lens pinned: the Lens toolbar button always shows.
+IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
+                       LensPinned) {
+  RunTestSequence(
+      SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+      LoadTestPage(kFirstTab),
+      SetPinned(kActionSidePanelShowLensOverlayResults, true),
+      CheckPinned(kActionSidePanelShowLensOverlayResults), CreateTaskForTab(0),
+      // AI Mode side panel.
+      OpenSidePanelOnAiMode(),
+      CheckPinned(kActionSidePanelShowLensOverlayResults),
+      // Lens overlay.
+      OpenLensOverlay(), CheckPinned(kActionSidePanelShowLensOverlayResults),
+      CheckLensButtonHighlighted(true), CloseLensOverlay(), CloseSidePanel(),
+      // Lens results.
+      OpenSidePanelOnLensResults(), CheckLensResultsOpen(true),
+      CheckPinned(kActionSidePanelShowLensOverlayResults),
+      CheckLensButtonHighlighted(false));
+}
+
+// On an AI Mode side panel the Lens toolbar button does not show.
+IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
+                       NotShownOnAiModeSidePanel) {
+  RunTestSequence(SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+                  CreateTaskForTab(0), OpenSidePanelOnAiMode(),
+                  CheckLensResultsOpen(false), CheckLensButtonShown(false));
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
+                       StaysForLensResultsAfterOverlayCloses) {
+  RunTestSequence(SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+                  LoadTestPage(kFirstTab), CreateTaskForTab(0),
+                  OpenSidePanelOnLensResults(), OpenLensOverlay(),
+                  CheckLensButtonShown(true), CheckLensButtonHighlighted(true),
+                  // The button stays for as long as the Lens results are open,
+                  // but is only highlighted while the overlay is showing.
+                  CloseLensOverlay(), CheckLensResultsOpen(true),
+                  CheckLensButtonShown(true),
+                  CheckLensButtonHighlighted(false));
+}
+
 // Clicking the Lens toolbar button while the overlay is showing dismisses the
-// overlay, which leaves nothing for the button to show for.
+// overlay. Without Lens results, nothing is left for the button to show for.
 IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
                        ClickingButtonDismissesOverlay) {
   RunTestSequence(
@@ -4042,8 +4234,22 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
       CheckLensButtonShown(false));
 }
 
+// Clicking the Lens toolbar button over open Lens results dismisses the
+// overlay, but the button stays for as long as the Lens results are open.
+IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
+                       ClickingButtonKeepsItWhileLensResultsOpen) {
+  RunTestSequence(
+      SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+      LoadTestPage(kFirstTab), CreateTaskForTab(0),
+      OpenSidePanelOnLensResults(), OpenLensOverlay(),
+      WaitForLensOverlayInitialized(), CheckLensButtonShown(true),
+      PressButton(kPinnedToolbarActionShowSidePanelLensOverlayResultsElementId),
+      WaitForHide(LensOverlayController::kOverlayId), FlushPostedTasks(),
+      CheckLensResultsOpen(true), CheckLensButtonShown(true));
+}
+
 // With `kContextualTasksPinningV2LensToolbarButton` disabled, the Lens overlay
-// does not show the Lens toolbar button.
+// and the Lens results do not show the Lens toolbar button.
 class ContextualTasksPinningV2LensToolbarButtonDisabledInteractiveTest
     : public ContextualTasksPinningV2LensToolbarButtonInteractiveTest {
  public:
@@ -4066,8 +4272,15 @@ IN_PROC_BROWSER_TEST_F(
     ContextualTasksPinningV2LensToolbarButtonDisabledInteractiveTest,
     ButtonsUnchanged) {
   RunTestSequence(SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
-                  LoadTestPage(kFirstTab), OpenLensOverlay(),
-                  CheckLensButtonShown(false));
+                  LoadTestPage(kFirstTab), CreateTaskForTab(0),
+                  // Lens overlay.
+                  OpenLensOverlay(), CheckLensButtonShown(false),
+                  CloseLensOverlay(),
+                  // Lens results.
+                  OpenSidePanelOnLensResults(), CheckLensResultsOpen(true),
+                  CheckLensButtonShown(false),
+                  // Lens overlay over the side panel.
+                  OpenLensOverlay(), CheckLensButtonShown(false));
 }
 
 class ContextualTasksWebUIPinnedToolbarSuperGInteractiveTest

@@ -220,6 +220,7 @@ class ContextualTasksSidePanelCoordinator
   bool HasUnsubmittedInput() const override;
   ContextualTasksPanelController::EntrySource GetActiveEntrySource()
       const override;
+  bool IsShowingLensResults() const override;
   bool IsOnboardingTooltipVisible() const override;
   void SetErrorPageVisible(bool visible) override;
   bool IsErrorPageVisible() const override;
@@ -248,6 +249,7 @@ class ContextualTasksSidePanelCoordinator
   size_t GetNumberOfActiveTasks() const override;
   void MoveTaskUiToNewTab() override;
   void NotifyExpandToFullTabStateChanged() override;
+  void NotifyResultsPageChanged() override;
   bool CanExpandToFullTab() const override;
   void ShowPageInfoBubble(bool is_pointer_interaction) override;
   void OnLogoPointerDown() override;
@@ -443,10 +445,6 @@ class ContextualTasksSidePanelCoordinator
   // panel rearchitecture is enabled, or an empty `GURL` if no results URL is
   // loaded.
   GURL GetActiveResultsUrl() const;
-
-  // Returns true if the active tab's side panel has Lens results loaded (e.g.
-  // a Lens Overlay entry or a non-AIM Search Results Page / Lens SRP).
-  bool IsShowingLensResults() const;
 
   // Returns true if the active tab's side panel has AIM results loaded (i.e.
   // an AIM page that is not in zero state).

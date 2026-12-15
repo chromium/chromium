@@ -2361,6 +2361,8 @@ bool ContextualTasksSidePanelCoordinator::UpdateWebContentsForActiveTab() {
     }
 #endif
     NotifyExpandToFullTabStateChanged();
+    // The panel swapped tasks in place, so the results page changed too.
+    NotifyResultsPageChanged();
   }
 
   return contents_changed;
@@ -3610,6 +3612,11 @@ void ContextualTasksSidePanelCoordinator::NotifyExpandToFullTabStateChanged() {
   for (auto& observer : observers_) {
     observer.ExpandToFullTabStateChanged();
   }
+}
+
+void ContextualTasksSidePanelCoordinator::NotifyResultsPageChanged() {
+  observers_.Notify(
+      &ContextualTasksPanelController::Observer::OnResultsPageChanged);
 }
 
 bool ContextualTasksSidePanelCoordinator::CanExpandToFullTab() const {
