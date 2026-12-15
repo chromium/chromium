@@ -49,6 +49,7 @@ struct Event {
     TAB_ADDED,
     ACTIVE_TAB_CHANGED,
     TAB_REMOVED,
+    TAB_CLOSE_CANCELLED,
     TAB_MOVED,
     TAB_REPLACED,
     SPLIT_TAB_ADDED,
@@ -154,6 +155,11 @@ class FakeObserver : public TabListInterfaceObserver {
     // The tab may be destroyed after removal, so we avoid accessing it later.
     event.tab = nullptr;
     events_.push_back(std::move(event));
+  }
+
+  void OnTabCloseCancelled(TabListInterface& tab_list,
+                           tabs::TabInterface* tab) override {
+    events_.emplace_back(Event::Type::TAB_CLOSE_CANCELLED, tab);
   }
 
   void OnTabMoved(TabListInterface& tab_list,
@@ -1153,6 +1159,70 @@ IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest,
                                              tab_list_bridge.GetTabCount(),
                                              /*foreground=*/false));
   EXPECT_EQ(1, tab_list_bridge.GetTabCount());
+
+  tab_strip_model.CloseAllTabs();
+}
+
+class NonClosableTabStripModelDelegate : public TestTabStripModelDelegate {
+ public:
+  void set_tab_closable(bool tab_closable) { tab_closable_ = tab_closable; }
+
+  bool IsTabClosable(const tabs::TabInterface* tab) const override {
+    return tab_closable_;
+  }
+
+ private:
+  bool tab_closable_ = true;
+};
+
+IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest,
+                       CloseTabNotifiesObserverWhenTabNotClosable) {
+  NonClosableTabStripModelDelegate delegate;
+  delegate.SetBrowserWindowInterface(browser());
+  TabStripModel tab_strip_model(&delegate, browser()->GetProfile());
+  ui::UnownedUserDataHost user_data_host;
+  TabListBridge tab_list_bridge(tab_strip_model, user_data_host);
+
+  tab_strip_model.AppendWebContents(
+      content::WebContents::Create(
+          content::WebContents::CreateParams(browser()->GetProfile())),
+      /*foreground=*/true);
+  tabs::TabInterface* tab = tab_list_bridge.GetTab(0);
+  ASSERT_NE(tab, nullptr);
+
+  delegate.set_tab_closable(false);
+  FakeObserver observer(&tab_list_bridge);
+
+  tab_list_bridge.CloseTab(tab->GetHandle());
+
+  EXPECT_EQ(observer.ReadEvent(Event::Type::TAB_CLOSE_CANCELLED).tab, tab);
+
+  delegate.set_tab_closable(true);
+  tab_strip_model.CloseAllTabs();
+}
+
+IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest,
+                       CloseTabNotifiesObserverWhenBeforeUnloadCancelled) {
+  TestTabStripModelDelegate delegate;
+  delegate.SetBrowserWindowInterface(browser());
+  TabStripModel tab_strip_model(&delegate, browser()->GetProfile());
+  ui::UnownedUserDataHost user_data_host;
+  TabListBridge tab_list_bridge(tab_strip_model, user_data_host);
+
+  tab_strip_model.AppendWebContents(
+      content::WebContents::Create(
+          content::WebContents::CreateParams(browser()->GetProfile())),
+      /*foreground=*/true);
+  tabs::TabInterface* tab = tab_list_bridge.GetTab(0);
+  ASSERT_NE(tab, nullptr);
+
+  FakeObserver observer(&tab_list_bridge);
+
+  tab_strip_model.NotifyTabCloseCancelled(
+      tab->GetHandle(),
+      TabStripModelObserver::TabCloseCancelReason::kDeniedByUser);
+
+  EXPECT_EQ(observer.ReadEvent(Event::Type::TAB_CLOSE_CANCELLED).tab, tab);
 
   tab_strip_model.CloseAllTabs();
 }

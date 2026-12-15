@@ -96,7 +96,10 @@ class TabStripModelPreventCloseTest : public PreventCloseTestBase,
       const TabStripModelPreventCloseTest&) = delete;
 
   // TabStripModelObserver:
-  MOCK_METHOD(void, OnTabCloseCancelled, (tabs::TabHandle tab), (override));
+  MOCK_METHOD(void,
+              OnTabCloseCancelled,
+              (tabs::TabHandle tab, TabCloseCancelReason reason),
+              (override));
 
  protected:
   void ObserveBrowser(BrowserWindowInterface* browser) {
@@ -131,7 +134,11 @@ IN_PROC_BROWSER_TEST_F(TabStripModelPreventCloseTest,
   EXPECT_EQ(!kShouldPreventClose,
             tab_strip_model->IsTabClosable(tab_strip_model->GetActiveTab()));
 
-  EXPECT_CALL(*this, OnTabCloseCancelled(_)).Times(kShouldPreventClose ? 1 : 0);
+  EXPECT_CALL(
+      *this,
+      OnTabCloseCancelled(
+          _, TabStripModelObserver::TabCloseCancelReason::kDeniedByPolicy))
+      .Times(kShouldPreventClose ? 1 : 0);
 
   tab_strip_model->CloseAllTabs();
   EXPECT_EQ(kShouldPreventClose ? 1 : 0, tab_strip_model->count());
@@ -167,7 +174,7 @@ IN_PROC_BROWSER_TEST_F(
   UnloadController::From(browser)->set_force_skip_warning_user_on_close(true);
   EXPECT_TRUE(tab_strip_model->IsTabClosable(tab_strip_model->GetActiveTab()));
 
-  EXPECT_CALL(*this, OnTabCloseCancelled(_)).Times(0);
+  EXPECT_CALL(*this, OnTabCloseCancelled(_, _)).Times(0);
 
   tab_strip_model->CloseAllTabs();
   EXPECT_EQ(0, tab_strip_model->count());
@@ -189,7 +196,7 @@ IN_PROC_BROWSER_TEST_F(TabStripModelPreventCloseTest,
   EXPECT_NE(0, tab_strip_model->count());
   EXPECT_TRUE(tab_strip_model->IsTabClosable(tab_strip_model->GetActiveTab()));
 
-  EXPECT_CALL(*this, OnTabCloseCancelled(_)).Times(0);
+  EXPECT_CALL(*this, OnTabCloseCancelled(_, _)).Times(0);
 
   tab_strip_model->CloseAllTabs();
   EXPECT_EQ(0, tab_strip_model->count());

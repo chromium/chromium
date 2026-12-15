@@ -529,6 +529,14 @@ class TabStripModelObserver {
     kCloseAllCompleted = 1,
   };
 
+  enum class TabCloseCancelReason {
+    // Tab closure was not permitted by `TabStripModel::IsTabClosable`.
+    kDeniedByPolicy,
+    // Tab closure was cancelled by a beforeunload or custom TabUnloadHandler
+    // confirmation dialog.
+    kDeniedByUser,
+  };
+
   TabStripModelObserver(const TabStripModelObserver&) = delete;
   TabStripModelObserver& operator=(const TabStripModelObserver&) = delete;
 
@@ -554,9 +562,12 @@ class TabStripModelObserver {
   // controller completing a drag before a tab is removed.
   virtual void OnTabWillBeRemoved(tabs::TabHandle tab);
 
-  // Called when a tab is attempted to be closed but the closure is not
-  // permitted by the `TabStripModel::IsTabClosable` oracle.
-  virtual void OnTabCloseCancelled(tabs::TabHandle tab);
+  // Called when a request to close `tab` is cancelled (either because closure
+  // is not permitted by `TabStripModel::IsTabClosable` or because it was
+  // cancelled by a beforeunload or custom TabUnloadHandler confirmation
+  // dialog).
+  virtual void OnTabCloseCancelled(tabs::TabHandle tab,
+                                   TabCloseCancelReason reason);
 
   // Invoked when the UI or WebContents state of `tab` changes (such as
   // loading state, title, favicon, attention indicator, or lifecycle state)

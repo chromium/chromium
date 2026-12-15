@@ -214,7 +214,9 @@ class WebAppUiManagerImpl : public BrowserCollectionObserver,
 
 #if BUILDFLAG(IS_CHROMEOS)
   // TabStripModelObserver:
-  void OnTabCloseCancelled(tabs::TabHandle tab) override;
+  void OnTabCloseCancelled(
+      tabs::TabHandle tab,
+      TabStripModelObserver::TabCloseCancelReason reason) override;
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_WIN)

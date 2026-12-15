@@ -1010,7 +1010,12 @@ void WebAppUiManagerImpl::OnBrowserClosed(BrowserWindowInterface* browser) {
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
-void WebAppUiManagerImpl::OnTabCloseCancelled(tabs::TabHandle tab) {
+void WebAppUiManagerImpl::OnTabCloseCancelled(
+    tabs::TabHandle tab,
+    TabStripModelObserver::TabCloseCancelReason reason) {
+  if (reason != TabStripModelObserver::TabCloseCancelReason::kDeniedByPolicy) {
+    return;
+  }
   const tabs::TabInterface* tab_interface = tab.Get();
   if (!tab_interface) {
     return;

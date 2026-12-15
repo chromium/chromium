@@ -990,6 +990,11 @@ class TabStripModel {
   // consistency with the user's intended action (to get rid of the group).
   void GroupCloseStopped(const tab_groups::TabGroupId& group);
 
+  // Notifies observers that closing `tab` was cancelled for `reason`.
+  void NotifyTabCloseCancelled(
+      tabs::TabHandle tab,
+      TabStripModelObserver::TabCloseCancelReason reason);
+
   // Serialise this object into a trace.
   void WriteIntoTrace(perfetto::TracedValue context) const;
 

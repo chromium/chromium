@@ -719,6 +719,17 @@ void TabListBridge::WillCloseAllTabs(TabStripModel* model) {
   }
 }
 
+void TabListBridge::OnTabCloseCancelled(tabs::TabHandle tab,
+                                        TabCloseCancelReason reason) {
+  tabs::TabInterface* tab_interface = tab.Get();
+  if (!tab_interface) {
+    return;
+  }
+  for (auto& observer : observers_) {
+    observer.OnTabCloseCancelled(*this, tab_interface);
+  }
+}
+
 // static
 // From //chrome/browser/tab_list/tab_list_interface.h
 bool TabListInterface::CanEditTabList(Profile& profile) {

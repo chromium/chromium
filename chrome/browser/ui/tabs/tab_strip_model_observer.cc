@@ -374,7 +374,8 @@ void TabStripModelObserver::OnTabWillBeAdded() {}
 
 void TabStripModelObserver::OnTabWillBeRemoved(tabs::TabHandle tab) {}
 
-void TabStripModelObserver::OnTabCloseCancelled(tabs::TabHandle tab) {}
+void TabStripModelObserver::OnTabCloseCancelled(tabs::TabHandle tab,
+                                                TabCloseCancelReason reason) {}
 
 void TabStripModelObserver::OnTabChanged(tabs::TabHandle tab,
                                          TabChangeType change_type) {}

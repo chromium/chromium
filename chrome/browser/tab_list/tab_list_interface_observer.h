@@ -56,6 +56,13 @@ class TabListInterfaceObserver : public base::CheckedObserver {
                             tabs::TabInterface* tab,
                             TabRemovedReason removed_reason) {}
 
+  // Called when a request to close `tab` in `tab_list` is cancelled (for
+  // example, when the tab is not closable or the user cancels a beforeunload
+  // or custom unload confirmation dialog).
+  // Note: Currently only called on Desktop; not yet wired on Android.
+  virtual void OnTabCloseCancelled(TabListInterface& tab_list,
+                                   tabs::TabInterface* tab) {}
+
   // Called when a tab is moved within the tab list from `from_index` to
   // `to_index`.
   virtual void OnTabMoved(TabListInterface& tab_list,

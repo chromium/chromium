@@ -464,6 +464,13 @@ bool UnloadController::BeforeUnloadFired(content::WebContents* contents,
   if (!is_attempting_to_close_browser()) {
     if (!proceed) {
       contents->SetClosedByUserGesture(false);
+      TabStripModel* const tab_strip_model = browser_->tab_strip_model();
+      const int tab_index = tab_strip_model->GetIndexOfWebContents(contents);
+      if (tab_index != TabStripModel::kNoTab) {
+        tab_strip_model->NotifyTabCloseCancelled(
+            tab_strip_model->GetTabAtIndex(tab_index)->GetHandle(),
+            TabStripModelObserver::TabCloseCancelReason::kDeniedByUser);
+      }
     }
     return proceed;
   }

@@ -4780,6 +4780,14 @@ tabs::TabInterface* TabStripModel::GetTabForWebContents(
   return GetTabAtIndex(GetIndexOfWebContents(contents));
 }
 
+void TabStripModel::NotifyTabCloseCancelled(
+    tabs::TabHandle tab,
+    TabStripModelObserver::TabCloseCancelReason reason) {
+  for (auto& observer : observers_) {
+    observer.OnTabCloseCancelled(tab, reason);
+  }
+}
+
 void TabStripModel::CloseTabs(base::span<content::WebContents* const> items,
                               uint32_t close_types) {
   std::vector<content::WebContents*> filtered_items;
@@ -4788,9 +4796,9 @@ void TabStripModel::CloseTabs(base::span<content::WebContents* const> items,
     if (IsTabClosable(tab)) {
       filtered_items.push_back(contents);
     } else {
-      for (auto& observer : observers_) {
-        observer.OnTabCloseCancelled(tab->GetHandle());
-      }
+      NotifyTabCloseCancelled(
+          tab->GetHandle(),
+          TabStripModelObserver::TabCloseCancelReason::kDeniedByPolicy);
     }
   }
 
