@@ -162,7 +162,8 @@ async def websocket(test_headless_mode, capabilities, current_test_name):
                     "--disable-features=HttpsFirstBalancedModeAutoEnable,HttpsUpgrades,LocalNetworkAccessChecks",
                     # Required for bluetooth testing.
                     # Required for digital credentials testing.
-                    "--enable-features=WebBluetooth,WebIdentityDigitalCredentials",
+                    # Required for WebMCP testing.
+                    "--enable-features=WebBluetooth,WebIdentityDigitalCredentials,WebMCP",
                     # Prevent throttling.
                     "--disable-background-networking",
                     "--disable-background-timer-throttling",

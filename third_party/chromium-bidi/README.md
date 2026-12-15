@@ -65,6 +65,59 @@ top-level browsing context. The command implements the specification draft
 - The value of a relation property in `properties`, for example `labelledby`, is
   the space-separated list of the shared IDs of the related DOM nodes.
 
+### Module `goog:webmcp`
+
+The module exposes the [WebMCP](https://webmachinelearning.github.io/webmcp)
+tools that documents register, on top of the CDP `WebMCP` domain. It is a proof
+of concept of the `webmcp` module in a draft of the WebMCP specification, with
+the same shapes and the `goog:` prefix. `src/protocol/goog.cddl` defines the
+types.
+
+A browsing context is a WebDriver BiDi
+[navigable](https://html.spec.whatwg.org/#navigable): a tab's top-level frame,
+or an iframe. Its ID is the DevTools frame ID, which in Chromium identifies a
+`FrameTreeNode`. Unlike a `RenderFrameHost`, a `Document` or a `DOMWindow`, it
+stays the same when the frame navigates. Tools belong to the browsing context of
+the document that registered them.
+
+- Command `goog:webmcp.getTools` returns the tools registered in `context` and
+  its descendant browsing contexts (iframes, at any depth). The tools are
+  ordered by browsing context in tree order, and by registration within a
+  browsing context.
+- Command `goog:webmcp.invokeTool` starts an invocation of the tool `tool` in
+  `context` with `input`, and returns its `invocation` ID. It does not wait for
+  the result.
+- Command `goog:webmcp.cancelInvocation` cancels the pending invocation
+  `invocation` in `context`.
+- Events `goog:webmcp.toolsAdded` and `goog:webmcp.toolsRemoved` report tools
+  registered and unregistered in a browsing context.
+- Events `goog:webmcp.toolInvoked` and `goog:webmcp.toolResponded` report the
+  start and the result of an invocation, whoever started it. `output` is
+  untrusted content of the page.
+
+Notes and limitations:
+
+- The mapper enables the CDP `WebMCP` domain on a target the first time a client
+  subscribes to `goog:webmcp` for it, or runs a `goog:webmcp` command for it.
+  Enabling the domain makes CDP report ("replay") the tools that are already
+  registered, as `WebMCP.toolsAdded` events. The mapper keeps these tools for
+  `goog:webmcp.getTools`, but does not emit `goog:webmcp.toolsAdded` events for
+  them, since they were not just added. Subscribe first, then get the tools.
+- `goog:webmcp.toolInvoked` is only emitted for registered tools. Invoking a
+  tool that is not registered only emits `goog:webmcp.toolResponded` with
+  status `error`.
+- Tools that a same-process iframe registered before the mapper enabled the CDP
+  `WebMCP` domain are missing, because `WebMCP.enable` replays only the tools of
+  the target's root frame.
+- When a document goes away (navigation, iframe removal), its tools are dropped
+  without `goog:webmcp.toolsRemoved` events. A document restored from the
+  back/forward cache doesn't get its tools back.
+- An unknown `tool` or `invocation` causes an `invalid argument` error, and an
+  unknown or closed `context` a `no such frame` error. A browser without the
+  CDP `WebMCP` domain causes an `unsupported operation` error. With the WebMCP
+  feature disabled, there are no tools, so invoking one causes an
+  `invalid argument` error.
+
 ### Events `goog:cdp`
 
 The event `goog:cdp.<CDP Event Name>` contains a CDP event.
@@ -114,8 +167,9 @@ In a standard (non-restricted) session, both commands fail with
 - Supported events are `browsingContext.contextCreated`,
   `browsingContext.contextDestroyed`, `browsingContext.fragmentNavigated`,
   `browsingContext.historyUpdated`, `browsingContext.navigationCommitted`,
-  `browsingContext.userPromptClosed`, `browsingContext.userPromptOpened` and
-  `log.entryAdded`. All of them need a grant for a navigable.
+  `browsingContext.userPromptClosed`, `browsingContext.userPromptOpened`,
+  `log.entryAdded` and the `goog:webmcp` events. All of them need a grant for a
+  navigable.
 - The request is all-or-nothing: an item without commands and events, with an
   unsupported command or event, out of the scope of its `context`, or with an
   unknown or non-top-level `context` fails the request and adds no grants.
