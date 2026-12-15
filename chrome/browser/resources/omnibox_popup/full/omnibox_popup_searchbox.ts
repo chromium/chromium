@@ -354,13 +354,6 @@ export class OmniboxPopupSearchboxElement extends
 
   override accessor virtualFocusEnabled: boolean = true;
 
-  override setSelection(selection: OmniboxPopupSelection) {
-    super.setSelection(selection);
-    if (this.virtualFocusEnabled &&
-        this.selectedMatchIndex !== selection.line) {
-      this.selectedMatchIndex = selection.line;
-    }
-  }
   accessor canShowSecondarySide: boolean =
       canShowSecondarySideMediaQueryList.matches;
   accessor hasSecondarySide: boolean = false;
@@ -691,16 +684,6 @@ export class OmniboxPopupSearchboxElement extends
   }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
-    if (this.virtualFocusEnabled &&
-        changedProperties.has('selectedMatchIndex') &&
-        this.selectedMatchIndex !== this.selection.line) {
-      this.setSelection(this.selectedMatchIndex === -1 ? kDefaultSelection : {
-        line: this.selectedMatchIndex,
-        state: SelectionLineState.kNormal,
-        actionIndex: 0,
-      });
-    }
-
     super.willUpdate(changedProperties);
 
     if (this.selectedMatch) {
@@ -747,60 +730,45 @@ export class OmniboxPopupSearchboxElement extends
 
     this.maybeRequestAimHint_();
 
-    if (changedProperties.has('selection') ||
-        changedProperties.has('selectedMatchIndex')) {
+    if (changedProperties.has('selection')) {
       // Guard against transient out-of-bounds indices when autocomplete
       // results are being cleared or updated asynchronously. The backend will
       // be synced once the new valid results are rendered.
-      if (this.selectedMatchIndex !== -1 &&
+      if (this.selection.line !== -1 &&
           (!this.result || !this.result.matches ||
-           this.selectedMatchIndex >= this.result.matches.length)) {
+           this.selection.line >= this.result.matches.length)) {
         return;
       }
-      if (this.virtualFocusEnabled) {
-        this.searchboxPageHandler_.setPopupSelection(
-            selectionIsNativelySupported(this.selection) ? this.selection :
-                                                           kDefaultSelection);
+      this.searchboxPageHandler_.setPopupSelection(
+          selectionIsNativelySupported(this.selection) ? this.selection :
+                                                         kDefaultSelection);
 
-        // Virtual focus changes are narrated via `getSelectionA11yLabel()`, so
-        // these buttons must not announce themselves too.
-        const entrypoint = this.getContextualEntrypointButton();
-        if (entrypoint) {
-          entrypoint.announcesVirtualFocus = false;
-          entrypoint.hasVirtualFocus = this.isContextEntrypointVirtualFocused();
-        }
+      // Virtual focus changes are narrated via `getSelectionA11yLabel()`, so
+      // these buttons must not announce themselves too.
+      const entrypoint = this.getContextualEntrypointButton();
+      if (entrypoint) {
+        entrypoint.announcesVirtualFocus = false;
+        entrypoint.hasVirtualFocus = this.isContextEntrypointVirtualFocused();
+      }
 
-        const contextualChip = this.getContextualChipElement();
-        if (contextualChip) {
-          if ('announcesVirtualFocus' in contextualChip) {
-            contextualChip.announcesVirtualFocus = false;
-          }
-          contextualChip.hasVirtualFocus =
-              this.isContextualChipVirtualFocused();
+      const contextualChip = this.getContextualChipElement();
+      if (contextualChip) {
+        if ('announcesVirtualFocus' in contextualChip) {
+          contextualChip.announcesVirtualFocus = false;
         }
+        contextualChip.hasVirtualFocus = this.isContextualChipVirtualFocused();
+      }
 
-        const lensIcon = this.getLensSearchIconElement();
-        if (lensIcon) {
-          lensIcon.announcesVirtualFocus = false;
-          lensIcon.hasVirtualFocus = this.isLensSearchVirtualFocused();
-        }
-      } else {
-        // Synchronize selection changes driven by WebUI back to C++. This
-        // ensures the backend edit model is aware of the active selection and
-        // can preserve it across tab switches.
-        this.searchboxPageHandler_.setPopupSelection(
-            this.selectedMatchIndex === -1 ? kDefaultSelection : {
-              line: this.selectedMatchIndex,
-              state: SelectionLineState.kNormal,
-              actionIndex: 0,
-            });
+      const lensIcon = this.getLensSearchIconElement();
+      if (lensIcon) {
+        lensIcon.announcesVirtualFocus = false;
+        lensIcon.hasVirtualFocus = this.isLensSearchVirtualFocused();
       }
     }
 
     const changedPrivateProperties =
         changedProperties as Map<PropertyKey, unknown>;
-    if (changedProperties.has('selectedMatchIndex') ||
-        changedProperties.has('selection') ||
+    if (changedProperties.has('selection') ||
         changedProperties.has('selectedMatch') ||
         changedProperties.has('result') ||
         changedPrivateProperties.has('aimButtonVisible_')) {
@@ -835,7 +803,7 @@ export class OmniboxPopupSearchboxElement extends
   }
 
   override shouldTabWaitForResults(): boolean {
-    return this.virtualFocusEnabled;
+    return true;
   }
 
   override isBackgroundTabNavigation(e: KeyboardEvent|MouseEvent): boolean {
@@ -2863,16 +2831,10 @@ export class OmniboxPopupSearchboxElement extends
   }
 
   /**
-   * Returns true if any popup element or match row is currently selected,
-   * bridging the legacy DOM focus model and the Virtual Focus model (gated by
-   * `virtualFocusEnabled`). When legacy focus is eventually
-   * deprecated and removed along with `selectedMatchIndex`, this can be
-   * simplified to just `!selectionsEqual(this.selection, kDefaultSelection)`.
+   * Returns true if any popup element or match row is currently selected.
    */
   private get hasSelection_(): boolean {
-    return this.virtualFocusEnabled ?
-        !selectionsEqual(this.selection, kDefaultSelection) :
-        this.selectedMatchIndex !== -1;
+    return !selectionsEqual(this.selection, kDefaultSelection);
   }
 
   override async handleKeyNavigation(e: KeyboardEvent) {
@@ -2931,17 +2893,6 @@ export class OmniboxPopupSearchboxElement extends
       const isInputFocused = this.$.input === this.shadowRoot?.activeElement;
 
       if (this.dropdownIsVisible) {
-        if (!this.virtualFocusEnabled) {
-          if (!isShift &&
-              this.keywordModeManager.acceptTab(
-                  this.selectedMatch, this.matchIndex)) {
-            e.preventDefault();
-            return;
-          }
-          if (this.acceptInlineAutocomplete(e)) {
-            return;
-          }
-        }
         await super.handleKeyNavigation(e);
         return;
       }
@@ -2989,7 +2940,6 @@ export class OmniboxPopupSearchboxElement extends
   }
 
   private handleEscapeKey_() {
-    const dropdown = this.getDropdownElement();
     const inputEl = this.getInputElement();
 
     // Stage 1 (`kRevertTemporaryText`): If temporary text is active (a match
@@ -2998,12 +2948,6 @@ export class OmniboxPopupSearchboxElement extends
     // initial line: the default match, or no match if there is none (e.g.
     // zero-prefix suggestions). Dropdown stays open and focus stays in
     // Omnibox.
-    const currentSelection: OmniboxPopupSelection =
-        this.virtualFocusEnabled ? this.selection : {
-          line: this.selectedMatchIndex,
-          state: dropdown?.selection?.state ?? SelectionLineState.kNormal,
-          actionIndex: dropdown?.selection?.actionIndex ?? 0,
-        };
     // The initial line is the default match if there is one, else none (e.g.
     // zero-prefix suggestions), like
     // `OmniboxEditModel::IsPopupSelectionOnInitialLine()`.
@@ -3014,18 +2958,9 @@ export class OmniboxPopupSearchboxElement extends
         kDefaultSelection;
     // Any selection other than `initialSelection` (another match, or a
     // highlighted button/action) unwinds in Stage 1.
-    const hasTemporaryText =
-        !selectionsEqual(currentSelection, initialSelection);
+    const hasTemporaryText = !selectionsEqual(this.selection, initialSelection);
     if (this.dropdownIsVisible && hasTemporaryText) {
-      if (hasDefaultMatch) {
-        dropdown.selectFirst();
-      } else {
-        dropdown.unselect();
-      }
-      this.selectedMatchIndex = initialSelection.line;
-      if (this.virtualFocusEnabled) {
-        this.setSelection(initialSelection);
-      }
+      this.setSelection(initialSelection);
       // Revert the edit model the same way.
       this.popupPageHandler_.revertTemporaryText(this.currentSequenceNum_);
       const defaultMatch =
@@ -3039,11 +2974,9 @@ export class OmniboxPopupSearchboxElement extends
         additionalText: defaultMatch ? defaultMatch.additionalText : '',
         moveCursorToEnd: inlineText.length === 0,
       });
-      if (this.virtualFocusEnabled) {
-        // Narrate the restored selection rather than the restored input text.
-        inputEl.setSelectionA11yLabel(
-            this.getSelectionA11yLabel(defaultMatch, initialSelection));
-      }
+      // Narrate the restored selection rather than the restored input text.
+      inputEl.setSelectionA11yLabel(
+          this.getSelectionA11yLabel(defaultMatch, initialSelection));
       this.updateUrlEmphasisFromMatch_();
       this.popupPageHandler_.logEscapeAction(
           OmniboxEscapeAction.kRevertTemporaryText);
