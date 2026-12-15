@@ -1423,20 +1423,24 @@ int ChromeBrowserMainParts::PreCreateThreadsImpl() {
   }
 #endif
 
-  // Get the Keychain API to register for distributed notifications on the main
-  // thread, which has a proper CFRunloop, instead of later on the I/O thread,
-  // which doesn't. This ensures those notifications will get delivered
-  // properly. See issue 37766.
-  // (Note that the callback mask here is empty. I don't want to register for
-  // any callbacks, I just want to initialize the mechanism.)
-
-  // Much of the Keychain API was marked deprecated as of the macOS 13 SDK.
-  // Removal of its use is tracked in https://crbug.com/40233280 but deprecation
-  // warnings are disabled in the meanwhile.
+  if (!base::FeatureList::IsEnabled(
+          features::kInitialWebUIChromeOptimizations) ||
+      !features::kSkipEagerMacKeychainCallback.Get()) {
+    // Legacy 2010 workaround (see issue 37766) to initialize Keychain
+    // distributed notifications on the main thread's CFRunLoop with an empty
+    // callback mask. All remaining `//net` Keychain listeners now register on
+    // `NetworkNotificationThreadMac` (which has its own CFRunLoop).
+    // `GetSecurityFrameworkLock()` is not needed here because `ThreadPool` is
+    // still fenced until `BrowserMainLoop::CreateThreads()`.
+    //
+    // Much of the Keychain API was marked deprecated as of the macOS 13 SDK.
+    // Removal of its use is tracked in https://crbug.com/40233280 but
+    // deprecation warnings are disabled in the meanwhile.
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-  SecKeychainAddCallback(&KeychainCallback, 0, nullptr);
+    SecKeychainAddCallback(&KeychainCallback, 0, nullptr);
 #pragma clang diagnostic pop
+  }
 
 #endif  // BUILDFLAG(IS_MAC)
 

@@ -1537,6 +1537,18 @@ BASE_FEATURE_PARAM(bool,
                    &kInitialWebUIChromeOptimizations,
                    true);
 
+#if BUILDFLAG(IS_MAC)
+// Skips the legacy 2010 `SecKeychainAddCallback()` priming call in
+// `PreCreateThreadsImpl()` while verifying via Finch that live Keychain
+// notifications (`Net.Certificate.ChangeNotification`) remain intact on macOS.
+// TODO(crbug.com/40233280): Remove this param, `KeychainCallback()`, the
+// guarded call, and `#include <Security/Security.h>` once launched.
+BASE_FEATURE_PARAM(bool,
+                   kSkipEagerMacKeychainCallback,
+                   &kInitialWebUIChromeOptimizations,
+                   true);
+#endif  // BUILDFLAG(IS_MAC)
+
 // If enabled, the initial WebUI skips spell check initialization on startup for
 // NTP.
 BASE_FEATURE(kInitialWebUIWithoutSpellCheckForNtp,
