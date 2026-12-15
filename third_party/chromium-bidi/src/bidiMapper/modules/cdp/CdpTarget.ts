@@ -18,7 +18,11 @@
 import type {Protocol} from 'devtools-protocol';
 
 import type {CdpClient} from '../../../cdp/CdpClient.js';
-import {Bluetooth, Speculation} from '../../../protocol/chromium-bidi.js';
+import {
+  BiDiModule,
+  Bluetooth,
+  Speculation,
+} from '../../../protocol/chromium-bidi.js';
 import {
   type Browser,
   type BrowsingContext,
@@ -29,6 +33,7 @@ import {
   UnknownErrorException,
   UnsupportedOperationException,
 } from '../../../protocol/protocol.js';
+import {CdpErrorConstants} from '../../../utils/cdpErrorConstants.js';
 import {Deferred} from '../../../utils/Deferred.js';
 import type {LoggerFn} from '../../../utils/log.js';
 import {LogType} from '../../../utils/log.js';
@@ -85,6 +90,10 @@ export class CdpTarget {
   #deviceAccessEnabled = false;
   #cacheDisableState = false;
   #preloadEnabled = false;
+  // Resolves when `WebMCP.enable` succeeded. Once enabled, the domain stays
+  // enabled for the lifetime of the target.
+  #webMcpEnabled: Promise<void> | undefined;
+  #isWebMcpReplaying = false;
   #fetchDomainStages: FetchStages = {
     request: false,
     response: false,
@@ -327,6 +336,7 @@ export class CdpTarget {
       this.#initAndEvaluatePreloadScripts(),
       this.toggleDeviceAccessIfNeeded(),
       this.togglePreloadIfNeeded(),
+      this.toggleWebMcpIfNeeded(),
     );
 
     // Attach settlement handlers in the same turn so a target detach while
@@ -649,6 +659,74 @@ export class CdpTarget {
       this.#logger?.(LogType.debugError)?.(err);
       this.#preloadEnabled = !enabled;
       if (!this.#isExpectedError(err)) {
+        throw err;
+      }
+    }
+  }
+
+  /**
+   * Whether `WebMCP.enable` is in flight. `WebMCP.enable` replays the tools that
+   * are already registered as `WebMCP.toolsAdded` events before it responds.
+   *
+   * Unlike the other domains, this state lives here rather than in the module's
+   * processor: the domain is enabled both from here, when the subscriptions
+   * change, and by `WebMcpProcessor`, for its commands, and the processor must
+   * tell replayed tools from new ones in either case.
+   */
+  get isWebMcpReplaying(): boolean {
+    return this.#isWebMcpReplaying;
+  }
+
+  /**
+   * Enables the CDP `WebMCP` domain once. The domain is not disabled again.
+   * Rejects with "method not found" if the browser has no CDP `WebMCP` domain.
+   * Enabling succeeds even if the WebMCP feature is disabled; the frames then
+   * have no tools.
+   */
+  enableWebMcp(): Promise<void> {
+    if (!CdpTarget.isFrameTarget(this.#targetType)) {
+      // The WebMCP domain is only supported on frame targets.
+      return Promise.resolve();
+    }
+    this.#webMcpEnabled ??= (async () => {
+      this.#isWebMcpReplaying = true;
+      try {
+        await this.#cdpClient.sendCommand('WebMCP.enable');
+      } catch (err) {
+        // Allow a later call to retry.
+        this.#webMcpEnabled = undefined;
+        throw err;
+      } finally {
+        this.#isWebMcpReplaying = false;
+      }
+    })();
+    return this.#webMcpEnabled;
+  }
+
+  /**
+   * Enables the CDP `WebMCP` domain if the session is subscribed to the
+   * `goog:webmcp` module, or to one of its events, for this target's top-level
+   * browsing context.
+   *
+   * Unlike the other `toggle*IfNeeded` methods, this one never disables the
+   * domain once it is enabled, e.g. after `session.unsubscribe`:
+   * `WebMcpProcessor` answers `goog:webmcp.getTools` from the tools that the
+   * domain reports, and they would go stale while it is disabled.
+   */
+  async toggleWebMcpIfNeeded(): Promise<void> {
+    if (!this.isSubscribedTo(BiDiModule.WebMcp)) {
+      return;
+    }
+    try {
+      await this.enableWebMcp();
+    } catch (err) {
+      this.#logger?.(LogType.debugError)?.(err);
+      // A browser without the CDP `WebMCP` domain fails with "method not
+      // found". Subscribing still succeeds, and `goog:webmcp` commands report
+      // `unsupported operation`.
+      const isMethodNotFound =
+        (err as {code?: unknown})?.code === CdpErrorConstants.METHOD_NOT_FOUND;
+      if (!isMethodNotFound && !this.#isExpectedError(err)) {
         throw err;
       }
     }

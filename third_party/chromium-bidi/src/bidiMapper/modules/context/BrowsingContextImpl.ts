@@ -1716,6 +1716,7 @@ export class BrowsingContextImpl {
       this.#cdpTarget.toggleNetworkIfNeeded(),
       this.#cdpTarget.toggleDeviceAccessIfNeeded(),
       this.#cdpTarget.togglePreloadIfNeeded(),
+      this.#cdpTarget.toggleWebMcpIfNeeded(),
     ]);
   }
 
