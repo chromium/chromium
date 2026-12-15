@@ -78,7 +78,6 @@
 #include "ui/events/base_event_utils.h"
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/button.h"
-#include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/combobox/combobox.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/interaction/element_tracker_views.h"
@@ -87,6 +86,7 @@
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/test_widget_observer.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/views/view.h"
 #include "ui/views/widget/any_widget_observer.h"
 #include "ui/views/widget/widget.h"
 
@@ -1287,14 +1287,11 @@ IN_PROC_BROWSER_TEST_P(
   views::Textfield* cardholder_name_textfield = static_cast<views::Textfield*>(
       FindViewInBubbleById(DialogViewId::CARDHOLDER_NAME_TEXTFIELD));
   cardholder_name_textfield->InsertOrReplaceText(u"");
-  views::LabelButton* save_button = static_cast<views::LabelButton*>(
-      FindViewInBubbleById(DialogViewId::OK_BUTTON));
-  EXPECT_EQ(save_button->GetState(),
-            views::LabelButton::ButtonState::STATE_DISABLED);
+  views::View* save_button = FindViewInBubbleById(DialogViewId::OK_BUTTON);
+  EXPECT_FALSE(save_button->GetEnabled());
   // Setting a cardholder name should enable the [Save] button.
   cardholder_name_textfield->InsertOrReplaceText(u"John Smith");
-  EXPECT_EQ(save_button->GetState(),
-            views::LabelButton::ButtonState::STATE_NORMAL);
+  EXPECT_TRUE(save_button->GetEnabled());
 }
 
 // Tests the upload save bubble. Ensures that if the cardholder name textfield
@@ -1310,27 +1307,23 @@ IN_PROC_BROWSER_TEST_P(
   views::Textfield* cardholder_name_textfield = static_cast<views::Textfield*>(
       FindViewInBubbleById(DialogViewId::CARDHOLDER_NAME_TEXTFIELD));
   ASSERT_NE(nullptr, cardholder_name_textfield);
-  views::LabelButton* save_button = static_cast<views::LabelButton*>(
-      FindViewInBubbleById(DialogViewId::OK_BUTTON));
+  views::View* save_button = FindViewInBubbleById(DialogViewId::OK_BUTTON);
   ASSERT_NE(nullptr, save_button);
 
   // Name containing digits disables the [Save] button.
   cardholder_name_textfield->SetText(u"");
   cardholder_name_textfield->InsertOrReplaceText(u"John 123");
-  EXPECT_EQ(save_button->GetState(),
-            views::LabelButton::ButtonState::STATE_DISABLED);
+  EXPECT_FALSE(save_button->GetEnabled());
 
   // Name containing prohibited special characters disables the [Save] button.
   cardholder_name_textfield->SetText(u"");
   cardholder_name_textfield->InsertOrReplaceText(u"John@Smith");
-  EXPECT_EQ(save_button->GetState(),
-            views::LabelButton::ButtonState::STATE_DISABLED);
+  EXPECT_FALSE(save_button->GetEnabled());
 
   // Valid name re-enables the [Save] button.
   cardholder_name_textfield->SetText(u"");
   cardholder_name_textfield->InsertOrReplaceText(u"John Smith");
-  EXPECT_EQ(save_button->GetState(),
-            views::LabelButton::ButtonState::STATE_NORMAL);
+  EXPECT_TRUE(save_button->GetEnabled());
 }
 
 // Tests the upload save bubble. Ensures that if cardholder name is explicitly
@@ -1730,24 +1723,19 @@ IN_PROC_BROWSER_TEST_P(
 
   // [Save] button is disabled by default when requesting expiration date,
   // because there are no preselected values in the dropdown lists.
-  views::LabelButton* save_button = static_cast<views::LabelButton*>(
-      FindViewInBubbleById(DialogViewId::OK_BUTTON));
-  EXPECT_EQ(save_button->GetState(),
-            views::LabelButton::ButtonState::STATE_DISABLED);
+  views::View* save_button = FindViewInBubbleById(DialogViewId::OK_BUTTON);
+  EXPECT_FALSE(save_button->GetEnabled());
   // Selecting only month or year will disable [Save] button.
   year_input()->SetSelectedRow(2);
-  EXPECT_EQ(save_button->GetState(),
-            views::LabelButton::ButtonState::STATE_DISABLED);
+  EXPECT_FALSE(save_button->GetEnabled());
   year_input()->SetSelectedRow(0);
   month_input()->SetSelectedRow(2);
-  EXPECT_EQ(save_button->GetState(),
-            views::LabelButton::ButtonState::STATE_DISABLED);
+  EXPECT_FALSE(save_button->GetEnabled());
 
   // Selecting both month and year will enable [Save] button.
   month_input()->SetSelectedRow(2);
   year_input()->SetSelectedRow(2);
-  EXPECT_EQ(save_button->GetState(),
-            views::LabelButton::ButtonState::STATE_NORMAL);
+  EXPECT_TRUE(save_button->GetEnabled());
 }
 
 // Tests the upload save bubble. Ensures that if the user is selecting an
@@ -1760,8 +1748,7 @@ IN_PROC_BROWSER_TEST_P(
   SubmitFormAndWaitForCardUploadSaveBubble();
   VerifyExpirationDateDropdownsAreVisible();
 
-  views::LabelButton* save_button = static_cast<views::LabelButton*>(
-      FindViewInBubbleById(DialogViewId::OK_BUTTON));
+  views::View* save_button = FindViewInBubbleById(DialogViewId::OK_BUTTON);
 
   // Set now to next month. Setting test_clock will not affect the dropdown to
   // be selected, so selecting the current January will always be expired.
@@ -1771,8 +1758,7 @@ IN_PROC_BROWSER_TEST_P(
   // Selecting expired date will disable [Save] button.
   month_input()->SetSelectedRow(1);
   year_input()->SetSelectedRow(1);
-  EXPECT_EQ(save_button->GetState(),
-            views::LabelButton::ButtonState::STATE_DISABLED);
+  EXPECT_FALSE(save_button->GetEnabled());
 }
 
 // Tests the upload save bubble. Ensures that the bubble surfaces a pair of
@@ -2360,18 +2346,8 @@ IN_PROC_BROWSER_TEST_P(SaveCardBubbleViewsFullFormBrowserTest,
 
 // Tests dynamic input validation of the [Confirm] button in the cardholder name
 // update offer bubble using `IsValidNameOnCard`.
-// TODO(crbug.com/597109098): Re-enable on Windows once button enabled state is
-// checked without relying on non-hovered visual state (`STATE_NORMAL`).
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_CardholderNameUpdate_ConfirmButtonDynamicValidation \
-  DISABLED_CardholderNameUpdate_ConfirmButtonDynamicValidation
-#else
-#define MAYBE_CardholderNameUpdate_ConfirmButtonDynamicValidation \
-  CardholderNameUpdate_ConfirmButtonDynamicValidation
-#endif
-IN_PROC_BROWSER_TEST_P(
-    SaveCardBubbleViewsFullFormBrowserTest,
-    MAYBE_CardholderNameUpdate_ConfirmButtonDynamicValidation) {
+IN_PROC_BROWSER_TEST_P(SaveCardBubbleViewsFullFormBrowserTest,
+                       CardholderNameUpdate_ConfirmButtonDynamicValidation) {
   ASSERT_TRUE(SetupSync());
 
   OfferUploadCardholderNameUpdate(u"Elisa B. Lee");
@@ -2379,11 +2355,9 @@ IN_PROC_BROWSER_TEST_P(
   views::Textfield* cardholder_name_textfield = static_cast<views::Textfield*>(
       FindViewInBubbleById(DialogViewId::CARDHOLDER_NAME_TEXTFIELD));
   ASSERT_NE(nullptr, cardholder_name_textfield);
-  views::LabelButton* confirm_button = static_cast<views::LabelButton*>(
-      FindViewInBubbleById(DialogViewId::OK_BUTTON));
+  views::View* confirm_button = FindViewInBubbleById(DialogViewId::OK_BUTTON);
   ASSERT_NE(nullptr, confirm_button);
-  EXPECT_EQ(confirm_button->GetState(),
-            views::LabelButton::ButtonState::STATE_NORMAL);
+  EXPECT_TRUE(confirm_button->GetEnabled());
 
   // Clear existing text with SetText(u"") before calling InsertOrReplaceText()
   // because InsertOrReplaceText() appends at the cursor when no text is
@@ -2391,27 +2365,23 @@ IN_PROC_BROWSER_TEST_P(
   // Empty or whitespace-only name disables the [Confirm] button.
   cardholder_name_textfield->SetText(u"");
   cardholder_name_textfield->InsertOrReplaceText(u"   ");
-  EXPECT_EQ(confirm_button->GetState(),
-            views::LabelButton::ButtonState::STATE_DISABLED);
+  EXPECT_FALSE(confirm_button->GetEnabled());
 
   // Name containing digits disables the [Confirm] button.
   cardholder_name_textfield->SetText(u"");
   cardholder_name_textfield->InsertOrReplaceText(u"Elisa 123");
-  EXPECT_EQ(confirm_button->GetState(),
-            views::LabelButton::ButtonState::STATE_DISABLED);
+  EXPECT_FALSE(confirm_button->GetEnabled());
 
   // Name containing prohibited special characters disables the [Confirm]
   // button.
   cardholder_name_textfield->SetText(u"");
   cardholder_name_textfield->InsertOrReplaceText(u"Elisa@Lee");
-  EXPECT_EQ(confirm_button->GetState(),
-            views::LabelButton::ButtonState::STATE_DISABLED);
+  EXPECT_FALSE(confirm_button->GetEnabled());
 
   // Valid name re-enables the [Confirm] button.
   cardholder_name_textfield->SetText(u"");
   cardholder_name_textfield->InsertOrReplaceText(u"Jane Doe");
-  EXPECT_EQ(confirm_button->GetState(),
-            views::LabelButton::ButtonState::STATE_NORMAL);
+  EXPECT_TRUE(confirm_button->GetEnabled());
 }
 
 // Tests that clicking the [Confirm] button in the cardholder name update offer
