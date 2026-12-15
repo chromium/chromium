@@ -5,11 +5,11 @@
 import 'chrome://history/history.js';
 
 import type {HistoryAppElement} from 'chrome://history/history.js';
-import {BrowserProxyImpl} from 'chrome://history/history.js';
+import {BrowserProxyImpl, CrRouter} from 'chrome://history/history.js';
 import type {HistoryEntry, QueryResult} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
 import {createHistoryEntry, createHistoryInfo} from './test_util.js';
@@ -17,6 +17,7 @@ import {createHistoryEntry, createHistoryInfo} from './test_util.js';
 // <if expr="is_android">
 // clang-format off
 import type {HistoryToolbarElement} from 'chrome://history/history.js';
+import {MockTimer} from 'chrome://webui-test/mock_timer.js';
 
 import {assertPx} from './test_util.js';
 // clang-format on
@@ -99,6 +100,180 @@ suite('history-toolbar', function() {
     });
     await microtasksFinished();
     assertFalse(toolbar.spinnerActive);
+  });
+
+  // <if expr="not is_android">
+  test('UsesDefaultSearchDelayOnDesktop', async function() {
+    const toolbar = app.$.toolbar;
+    await toolbar.$.mainToolbar.updateComplete;
+    assertEquals(undefined, toolbar.searchField.searchDelay);
+  });
+  // </if>
+});
+
+suite('history-superseded-query', function() {
+  let app: HistoryAppElement;
+  let testProxy: TestHistoryBrowserProxy;
+  // One resolver per queryHistory call, in call order.
+  let queryResolvers: Array<PromiseResolver<{results: QueryResult}>>;
+  const TEST_HISTORY_RESULTS: [HistoryEntry] =
+      [createHistoryEntry('2016-03-15', 'https://google.com')];
+
+  // The handler resolves a superseded call with null `info`.
+  const SUPERSEDED_RESULT = {results: {info: null, value: []}};
+
+  function realResult(term: string, value: HistoryEntry[] = []) {
+    return {results: {info: createHistoryInfo(term), value}};
+  }
+
+  async function createApp(expectedQueries = 1) {
+    queryResolvers = [];
+    testProxy = new TestHistoryBrowserProxy();
+    testProxy.handler.setResultMapperFor('queryHistory', () => {
+      const resolver = new PromiseResolver<{results: QueryResult}>();
+      queryResolvers.push(resolver);
+      return resolver.promise;
+    });
+    BrowserProxyImpl.setInstance(testProxy);
+
+    app = document.createElement('history-app');
+    document.body.appendChild(app);
+    await testProxy.handler.whenCalled('queryHistory');
+    await microtasksFinished();
+    assertEquals(expectedQueries, queryResolvers.length);
+  }
+
+  async function search(term: string) {
+    const callCount = queryResolvers.length;
+    app.$.toolbar.$.mainToolbar.fire('search-changed', term);
+    await microtasksFinished();
+    assertEquals(callCount + 1, queryResolvers.length);
+  }
+
+  async function resolveQuery(index: number, result: {results: QueryResult}) {
+    queryResolvers[index]!.resolve(result);
+    await microtasksFinished();
+  }
+
+  setup(function() {
+    // Earlier searches leave `?q=` in the URL, which the new app would query.
+    window.history.replaceState({}, '', '/');
+    CrRouter.resetForTesting();
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+  });
+
+  teardown(function() {
+    document.body.classList.remove('loading');
+  });
+
+  test('SupersededResultKeepsSpinnerAndSearchedTerm', async function() {
+    await createApp();
+    await resolveQuery(0, realResult(''));
+    await search('a');
+    await resolveQuery(1, realResult('a', TEST_HISTORY_RESULTS));
+    assertEquals('a', app.$.history.searchedTerm);
+
+    await search('ab');
+    await search('abc');
+    assertTrue(app.$.toolbar.spinnerActive);
+
+    await resolveQuery(2, SUPERSEDED_RESULT);
+    assertTrue(app.$.toolbar.spinnerActive);
+    assertEquals('a', app.$.history.searchedTerm);
+
+    await resolveQuery(3, realResult('abc', TEST_HISTORY_RESULTS));
+    assertFalse(app.$.toolbar.spinnerActive);
+    assertEquals('abc', app.$.history.searchedTerm);
+  });
+
+  test('SupersededResultDoesNotRevealPage', async function() {
+    document.body.classList.add('loading');
+    await createApp();
+    await search('a');
+
+    await resolveQuery(0, SUPERSEDED_RESULT);
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    assertTrue(document.body.classList.contains('loading'));
+    assertEquals(0, testProxy.getCallCount('recordTime'));
+
+    await resolveQuery(1, realResult('a', TEST_HISTORY_RESULTS));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    assertFalse(document.body.classList.contains('loading'));
+    assertEquals(
+        document.visibilityState === 'visible',
+        testProxy.getArgs('recordTime')
+            .some(args => args[0] === 'HistoryPage.TimeToFirstVisibleContent'));
+  });
+
+  test('SupersededStartupQueryDoesNotRevealPage', async function() {
+    // A `?q=` load queries from the router and again from initialize().
+    window.history.replaceState({}, '', '/?q=x');
+    CrRouter.resetForTesting();
+    document.body.classList.add('loading');
+    await createApp(/* expectedQueries= */ 2);
+    assertEquals('x', testProxy.handler.getArgs('queryHistory')[0][0]);
+
+    await resolveQuery(0, SUPERSEDED_RESULT);
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    assertTrue(document.body.classList.contains('loading'));
+    assertEquals(0, testProxy.getCallCount('recordTime'));
+
+    await resolveQuery(1, realResult('x', TEST_HISTORY_RESULTS));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    assertFalse(document.body.classList.contains('loading'));
+    assertEquals(
+        document.visibilityState === 'visible',
+        testProxy.getArgs('recordTime')
+            .some(args => args[0] === 'HistoryPage.TimeToFirstVisibleContent'));
+  });
+
+  test('SupersededResultDoesNotAppend', async function() {
+    await createApp();
+    // Unfinished, so scrolling may request a continuation.
+    await resolveQuery(
+        0, {results: {info: {finished: false, term: ''}, value: []}});
+    app.$.history.setScrollDebounceForTest(0);
+
+    await search('a');
+    await search('ab');
+    await resolveQuery(1, SUPERSEDED_RESULT);
+    assertTrue(app.$.history.queryState.querying);
+
+    const scrollTimeout =
+        eventToPromise('scroll-timeout-for-test', app.$.history);
+    app.getScrollTargetForTesting().dispatchEvent(new Event('scroll'));
+    await scrollTimeout;
+    assertEquals(0, testProxy.handler.getCallCount('queryHistoryContinuation'));
+
+    await resolveQuery(2, realResult('ab', TEST_HISTORY_RESULTS));
+    // Only checks that the real result renders. The initial result is empty,
+    // so an append would give the same count.
+    assertEquals(
+        TEST_HISTORY_RESULTS.length,
+        app.$.history.shadowRoot.querySelectorAll('history-item').length);
+  });
+
+  test('SupersededContinuationIsDropped', async function() {
+    await createApp();
+    await resolveQuery(0, realResult(''));
+    const continuation = new PromiseResolver<{results: QueryResult}>();
+    testProxy.handler.setResultFor(
+        'queryHistoryContinuation', continuation.promise);
+    app.$.history.fire('query-history', true);
+    await testProxy.handler.whenCalled('queryHistoryContinuation');
+
+    await search('a');
+    continuation.resolve(SUPERSEDED_RESULT);
+    await microtasksFinished();
+    assertTrue(app.$.toolbar.spinnerActive);
+    assertTrue(app.$.history.queryState.querying);
+
+    await resolveQuery(1, realResult('a', TEST_HISTORY_RESULTS));
+    assertFalse(app.$.toolbar.spinnerActive);
+    assertEquals('a', app.$.history.searchedTerm);
+    assertEquals(
+        TEST_HISTORY_RESULTS.length,
+        app.$.history.shadowRoot.querySelectorAll('history-item').length);
   });
 });
 
@@ -193,6 +368,34 @@ suite('history-toolbar-android', function() {
     assertTrue(
         narrowFieldRect.height < wideFieldRect.height,
         `narrow: ${narrowFieldRect.height}, wide: ${wideFieldRect.height}`);
+  });
+
+  test('UsesFixedSearchDelayOnAndroid', async function() {
+    const toolbar = document.createElement('history-toolbar');
+    document.body.appendChild(toolbar);
+    await toolbar.$.mainToolbar.updateComplete;
+    assertEquals(150, toolbar.searchField.searchDelay);
+
+    const mockTimer = new MockTimer();
+    mockTimer.install();
+    try {
+      const searches: string[] = [];
+      toolbar.addEventListener('search-changed', (e: Event) => {
+        searches.push((e as CustomEvent<string>).detail);
+      });
+
+      const searchInput = toolbar.searchField.getSearchInput();
+      searchInput.value = 'p';
+      searchInput.dispatchEvent(new InputEvent('input'));
+
+      mockTimer.tick(149);
+      assertEquals(0, searches.length);
+      mockTimer.tick(1);
+      assertEquals(1, searches.length);
+      assertEquals('p', searches[0]);
+    } finally {
+      mockTimer.uninstall();
+    }
   });
 });
 // </if>

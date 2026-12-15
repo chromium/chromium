@@ -18,6 +18,13 @@ import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {getCss} from './history_toolbar.css.js';
 import {getHtml} from './history_toolbar.html.js';
 
+// <if expr="is_android">
+// Fixed search debounce delay on Android (ms), replacing cr-search-field's
+// 500/400/300/200 ms length-based defaults so short queries feel responsive
+// without firing a remote Web History RPC on every keystroke.
+const ANDROID_SEARCH_DELAY_MS = 150;
+// </if>
+
 export interface HistoryToolbarElement {
   $: {
     mainToolbar: CrToolbarElement,
@@ -96,6 +103,15 @@ export class HistoryToolbarElement extends CrLitElement {
       this.changeToolbarView_();
     }
   }
+
+  // <if expr="is_android">
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
+    this.$.mainToolbar.updateComplete.then(() => {
+      this.searchField.searchDelay = ANDROID_SEARCH_DELAY_MS;
+    });
+  }
+  // </if>
 
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);

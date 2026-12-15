@@ -995,6 +995,51 @@ TEST_F(BrowsingHistoryHandlerDomainFilterTest, QueryHistoryIgnoresHostPrefix) {
   }
 }
 
+// chrome://history ignores results from superseded queries, so it relies on the
+// handler always running the superseded callback (with null `info`) when a
+// newer query starts. Then the newest call is the one that resolves with real
+// results, and no Mojo responder is dropped while the pipe is bound.
+TEST_F(BrowsingHistoryHandlerTest, SupersededQueryHistoryResolvesWithNullInfo) {
+  // No action, so the first query is still in flight when the second starts.
+  EXPECT_CALL(*handler()->mock_service(),
+              QueryHistory(std::u16string(u"first"), _))
+      .Times(1);
+  base::test::TestFuture<mojom::QueryResultPtr> first_result;
+  handler()->QueryHistory(
+      "first", /*max_count=*/150, std::nullopt, std::nullopt,
+      /*include_user_visits=*/true,
+      /*include_actor_visits=*/true,
+      /*client_ids=*/{}, /*domain=*/"", first_result.GetCallback());
+  EXPECT_FALSE(first_result.IsReady());
+
+  MockHistoryServiceCall(u"second", QueryOptions());
+  mojom::QueryResultPtr second_result = RunQueryHistory("second");
+
+  ASSERT_TRUE(first_result.IsReady());
+  EXPECT_FALSE(first_result.Get()->info);
+  EXPECT_TRUE(first_result.Get()->value.empty());
+  ASSERT_TRUE(second_result->info);
+  EXPECT_EQ("second", second_result->info->term);
+  EXPECT_EQ(1u, second_result->value.size());
+}
+
+// Same contract for a pending `QueryHistoryContinuation()` call.
+TEST_F(BrowsingHistoryHandlerTest, SupersededContinuationResolvesWithNullInfo) {
+  // No stored continuation, so the call stays pending until the next query.
+  base::test::TestFuture<mojom::QueryResultPtr> continuation_result;
+  handler()->QueryHistoryContinuation(continuation_result.GetCallback());
+  EXPECT_FALSE(continuation_result.IsReady());
+
+  MockHistoryServiceCall(u"second", QueryOptions());
+  mojom::QueryResultPtr second_result = RunQueryHistory("second");
+
+  ASSERT_TRUE(continuation_result.IsReady());
+  EXPECT_FALSE(continuation_result.Get()->info);
+  EXPECT_TRUE(continuation_result.Get()->value.empty());
+  ASSERT_TRUE(second_result->info);
+  EXPECT_EQ("second", second_result->info->term);
+}
+
 #if !BUILDFLAG(IS_ANDROID)
 class BrowsingHistoryHandlerHistorySyncPromoTest
     : public BrowsingHistoryHandlerTest,
