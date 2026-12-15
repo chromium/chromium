@@ -21,7 +21,6 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "chromeos/ash/components/dbus/session_manager/fake_session_manager_client.h"
 #include "chromeos/ash/components/policy/device_policy/device_policy_builder.h"
-#include "chromeos/ash/components/system/fake_statistics_provider.h"
 #include "components/account_id/account_id.h"
 #include "components/ownership/mock_owner_key_util.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
@@ -90,12 +89,9 @@ class DeviceDisablingManagerTestBase : public testing::Test,
   std::unique_ptr<ash::test::UserSessionTestEnvironment>
       user_session_test_environment_;
   std::unique_ptr<DeviceDisablingManager> device_disabling_manager_;
-  FakeStatisticsProvider statistics_provider_;
 };
 
-DeviceDisablingManagerTestBase::DeviceDisablingManagerTestBase() {
-  StatisticsProvider::SetTestProvider(&statistics_provider_);
-}
+DeviceDisablingManagerTestBase::DeviceDisablingManagerTestBase() = default;
 
 void DeviceDisablingManagerTestBase::SetUp() {
   user_session_test_environment_ =
@@ -177,8 +173,6 @@ class DeviceDisablingManagerOOBETest : public DeviceDisablingManagerTestBase {
  private:
   void OnDeviceDisabledChecked(bool device_disabled);
 
-  FakeStatisticsProvider statistics_provider_;
-
   bool device_disabled_ = false;
 };
 
@@ -190,7 +184,6 @@ DeviceDisablingManagerOOBETest::DeviceDisablingManagerOOBETest() {
 void DeviceDisablingManagerOOBETest::SetUp() {
   DeviceDisablingManagerTestBase::SetUp();
   CreateDeviceDisablingManager();
-  StatisticsProvider::SetTestProvider(&statistics_provider_);
 }
 
 void DeviceDisablingManagerOOBETest::TearDown() {

@@ -19,7 +19,6 @@
 #include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_controller.h"
 #include "chromeos/ash/components/settings/cros_settings_names.h"
 #include "chromeos/ash/components/settings/cros_settings_provider.h"
-#include "chromeos/ash/components/system/statistics_provider.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/session_manager/core/session_manager.h"
 
@@ -124,10 +123,6 @@ void DeviceDisablingManager::CheckWhetherDeviceDisabledDuringOOBE(
   // Update the enrollment domain.
   enrollment_domain_ =
       policy::GetDeviceStateManagementDomain(local_state_.get());
-
-  // Update the serial number.
-  serial_number_ = std::string(
-      StatisticsProvider::GetInstance()->GetMachineID().value_or(""));
 
   // Update the disabled message.
   CacheDisabledMessageAndNotify(
@@ -237,10 +232,6 @@ void DeviceDisablingManager::Update() {
 
   // Cache the enrollment domain.
   enrollment_domain_ = InstallAttributes::Get()->GetDomain();
-
-  // Cache the device serial number.
-  serial_number_ = std::string(
-      StatisticsProvider::GetInstance()->GetMachineID().value_or(""));
 
   // If no session or login is in progress, show the device disabled screen.
   delegate_->ShowDeviceDisabledScreen();

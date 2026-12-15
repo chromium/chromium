@@ -13,6 +13,7 @@
 #include "chrome/browser/browser_process_platform_part_ash.h"
 #include "chrome/browser/ui/webui/ash/login/device_disabled_screen_handler.h"
 #include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_controller.h"
+#include "chromeos/ash/components/system/statistics_provider.h"
 #include "ui/chromeos/devicetype_utils.h"
 
 namespace ash {
@@ -42,7 +43,8 @@ void DeviceDisabledScreen::ShowImpl() {
   }
 
   DeviceDisabledScreenView::Params params;
-  params.serial = DeviceDisablingManager()->serial_number();
+  params.serial = std::string(
+      system::StatisticsProvider::GetInstance()->GetMachineID().value_or(""));
   params.domain = DeviceDisablingManager()->enrollment_domain();
   params.message = DeviceDisablingManager()->disabled_message();
   params.location_tracking_enabled =

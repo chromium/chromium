@@ -118,10 +118,6 @@ class DeviceDisablingManager
   // triggered.
   bool location_tracking_enabled() const { return location_tracking_enabled_; }
 
-  // Returns the cached serial_number. The value is only guaranteed to be
-  // up to date if the disabled screen was triggered.
-  const std::string& serial_number() const { return serial_number_; }
-
   // Performs a check whether the device is disabled during OOBE. |callback|
   // will be invoked with the result of the check.
   void CheckWhetherDeviceDisabledDuringOOBE(
@@ -175,9 +171,6 @@ class DeviceDisablingManager
 
   // A cached copy of whether location tracking is enabled.
   bool location_tracking_enabled_ = false;
-
-  // A cached copy of the serial number to show on the device disabled screen.
-  std::string serial_number_;
 
   base::WeakPtrFactory<DeviceDisablingManager> weak_factory_{this};
 };
