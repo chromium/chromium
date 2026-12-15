@@ -8897,7 +8897,6 @@ class LayerTreeHostTestSubmitFrameMetadata : public LayerTreeHostTest {
     EXPECT_EQ(1, ++num_swaps_);
 
     EXPECT_EQ(drawn_viewport_, frame.render_pass_list.back()->output_rect);
-    EXPECT_EQ(0.5f, frame.metadata.min_page_scale_factor);
     EXPECT_EQ(0u, frame.resource_list.size());
     EXPECT_EQ(1u, frame.render_pass_list.size());
 

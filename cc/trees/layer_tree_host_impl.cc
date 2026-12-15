@@ -2717,7 +2717,6 @@ viz::CompositorFrameMetadata LayerTreeHostImpl::MakeCompositorFrameMetadata(
   metadata.page_scale_factor = active_tree_->current_page_scale_factor();
   metadata.surface_backing_size_scale_factor =
       active_tree_->external_page_scale_factor();
-  metadata.scrollable_viewport_size = active_tree_->ScrollableViewportSize();
 
   if (InnerViewportScrollNode()) {
     // Uses InnerViewportScrollNode's container bounds in since it represents
@@ -2738,9 +2737,6 @@ viz::CompositorFrameMetadata LayerTreeHostImpl::MakeCompositorFrameMetadata(
   metadata.is_handling_interaction = IsHandlingInteraction();
   metadata.prefers_low_latency = UpdateAndQueryPrefersLowLatency();
 
-  auto active_types = FrameSequenceTrackerActiveTypes();
-  metadata.is_handling_animation = HasMainThreadAnimation(active_types) ||
-                                   HasCompositorThreadAnimation(active_types);
   // TODO(crbug.com/592608024): Propagate is_main_thread_scroll for TreesInViz.
   metadata.is_main_thread_scroll = IsCurrentScrollMainRepainted();
 
@@ -2753,8 +2749,6 @@ viz::CompositorFrameMetadata LayerTreeHostImpl::MakeCompositorFrameMetadata(
   if (last_draw_referenced_surfaces_ != referenced_surfaces) {
     last_draw_referenced_surfaces_ = referenced_surfaces;
   }
-
-  metadata.min_page_scale_factor = active_tree_->min_page_scale_factor();
 
   if (browser_controls_offset_manager_->TopControlsHeight() > 0) {
     float visible_height =

@@ -112,8 +112,6 @@ class VIZ_COMMON_EXPORT CompositorFrameMetadata {
   // missing Mojo field are treated as 1.
   float surface_backing_size_scale_factor = 1.f;
 
-  gfx::SizeF scrollable_viewport_size;
-
   // The size of the viewport for the visible region in pixels.
   gfx::Size visible_viewport_size;
 
@@ -129,9 +127,6 @@ class VIZ_COMMON_EXPORT CompositorFrameMetadata {
   // True when an outermost main-frame document is presenting navigation frames
   // that prefer the earliest achievable VSync deadline.
   bool prefers_low_latency = false;
-
-  // True if this compositor frame contains animations.
-  bool is_handling_animation = false;
 
   // True if the currently active scroll requires a main thread repaint to
   // produce new pixels (e.g. because the scroller isn't composited).
@@ -188,10 +183,6 @@ class VIZ_COMMON_EXPORT CompositorFrameMetadata {
   // frame is sent to embedder of the frame. This is helpful when the embedder
   // wants to do something after a particular frame is processed.
   bool send_frame_token_to_embedder = false;
-
-  // These limits can be used together with the scroll/scale fields above to
-  // determine if scrolling/scaling in a particular direction is possible.
-  float min_page_scale_factor = 0.f;
 
   // The visible height of the top-controls. If the value is not set, then the
   // visible height should be the same as in the latest submitted frame with a

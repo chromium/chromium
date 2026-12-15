@@ -37,9 +37,6 @@ StructTraits<viz::mojom::CompositorFrameMetadataDataView,
   out->page_scale_factor = data.page_scale_factor();
   out->surface_backing_size_scale_factor =
       data.surface_backing_size_scale_factor();
-  if (!data.ReadScrollableViewportSize(&out->scrollable_viewport_size)) {
-    return base::unexpected(DeserializationError());
-  }
   if (!data.ReadVisibleViewportSize(&out->visible_viewport_size)) {
     return base::unexpected(DeserializationError());
   }
@@ -58,10 +55,8 @@ StructTraits<viz::mojom::CompositorFrameMetadataDataView,
   out->has_shared_element_resources = data.has_shared_element_resources();
   out->is_handling_interaction = data.is_handling_interaction();
   out->prefers_low_latency = data.prefers_low_latency();
-  out->is_handling_animation = data.is_handling_animation();
   out->is_main_thread_scroll = data.is_main_thread_scroll();
   out->send_frame_token_to_embedder = data.send_frame_token_to_embedder();
-  out->min_page_scale_factor = data.min_page_scale_factor();
   out->is_mobile_optimized = data.is_mobile_optimized();
   out->is_software = data.is_software();
   out->top_controls_visible_height = data.top_controls_visible_height();

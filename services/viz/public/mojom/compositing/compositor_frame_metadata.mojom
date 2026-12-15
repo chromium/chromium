@@ -39,7 +39,6 @@ struct CompositorFrameMetadata {
   // backing resolution, not its intended on-screen scale. Invalid values and a
   // missing field are treated as 1.
   float surface_backing_size_scale_factor;
-  gfx.mojom.SizeF scrollable_viewport_size;
   gfx.mojom.Size visible_viewport_size;
   bool may_contain_video;
   bool may_throttle_if_undrawn_frames;
@@ -48,7 +47,6 @@ struct CompositorFrameMetadata {
   // honors this only on direct child surfaces of the root surface and treats
   // real root-surface damage as low latency directly.
   bool prefers_low_latency;
-  bool is_handling_animation;
   bool is_main_thread_scroll;
   skia.mojom.SkColor4f root_background_color;
   array<ui.mojom.LatencyInfo> latency_info;
@@ -60,8 +58,6 @@ struct CompositorFrameMetadata {
   bool send_frame_token_to_embedder;
   float? top_controls_visible_height;
   uint32? view_transition_deadline_in_frames;
-
-  float min_page_scale_factor;
 
   gfx.mojom.OverlayTransform display_transform_hint;
 

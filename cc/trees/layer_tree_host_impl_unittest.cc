@@ -6191,8 +6191,6 @@ TEST_P(LayerTreeHostImplTest, CompositorFrameMetadata) {
         host_impl_->MakeCompositorFrameMetadata(FrameData());
     EXPECT_EQ(gfx::PointF(), metadata.root_scroll_offset);
     EXPECT_EQ(1, metadata.page_scale_factor);
-    EXPECT_EQ(gfx::SizeF(50, 50), metadata.scrollable_viewport_size);
-    EXPECT_EQ(0.5f, metadata.min_page_scale_factor);
   }
 
   // Scrolling should update metadata immediately.
@@ -6232,8 +6230,6 @@ TEST_P(LayerTreeHostImplTest, CompositorFrameMetadata) {
         host_impl_->MakeCompositorFrameMetadata(FrameData());
     EXPECT_EQ(gfx::PointF(0, 10), metadata.root_scroll_offset);
     EXPECT_EQ(2, metadata.page_scale_factor);
-    EXPECT_EQ(gfx::SizeF(25, 25), metadata.scrollable_viewport_size);
-    EXPECT_EQ(0.5f, metadata.min_page_scale_factor);
   }
 
   // Likewise if set from the main thread.
@@ -6245,8 +6241,6 @@ TEST_P(LayerTreeHostImplTest, CompositorFrameMetadata) {
         host_impl_->MakeCompositorFrameMetadata(FrameData());
     EXPECT_EQ(gfx::PointF(0, 10), metadata.root_scroll_offset);
     EXPECT_EQ(4, metadata.page_scale_factor);
-    EXPECT_EQ(gfx::SizeF(12.5f, 12.5f), metadata.scrollable_viewport_size);
-    EXPECT_EQ(0.5f, metadata.min_page_scale_factor);
   }
 }
 

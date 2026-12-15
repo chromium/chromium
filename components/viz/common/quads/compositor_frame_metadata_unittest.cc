@@ -58,11 +58,9 @@ TEST(CompositorFrameMetadata, Clone) {
   metadata.root_scroll_offset = gfx::PointF(4.f, 5.f);
   metadata.page_scale_factor = 6.7f;
   metadata.surface_backing_size_scale_factor = 8.9f;
-  metadata.scrollable_viewport_size = gfx::SizeF(89.0f, 12.3f);
   metadata.may_contain_video = true;
   metadata.is_handling_interaction = true;
   metadata.prefers_low_latency = true;
-  metadata.is_handling_animation = true;
   metadata.root_background_color = SkColors::kBlue;
   metadata.latency_info.emplace_back();
   metadata.referenced_surfaces.emplace_back(
@@ -74,7 +72,6 @@ TEST(CompositorFrameMetadata, Clone) {
   metadata.begin_frame_ack = BeginFrameAck(999, 888, true, 777);
   metadata.frame_token = 6;
   metadata.send_frame_token_to_embedder = true;
-  metadata.min_page_scale_factor = 123.3f;
   metadata.top_controls_visible_height.emplace(0.5);
   metadata.view_transition_deadline_in_frames.emplace(240u);
   metadata.display_transform_hint = gfx::OVERLAY_TRANSFORM_FLIP_VERTICAL;
@@ -92,11 +89,9 @@ TEST(CompositorFrameMetadata, Clone) {
   EXPECT_FLOAT_EQ(clone.page_scale_factor, metadata.page_scale_factor);
   EXPECT_FLOAT_EQ(clone.surface_backing_size_scale_factor,
                   metadata.surface_backing_size_scale_factor);
-  EXPECT_EQ(clone.scrollable_viewport_size, metadata.scrollable_viewport_size);
   EXPECT_EQ(clone.may_contain_video, metadata.may_contain_video);
   EXPECT_EQ(clone.is_handling_interaction, metadata.is_handling_interaction);
   EXPECT_EQ(clone.prefers_low_latency, metadata.prefers_low_latency);
-  EXPECT_EQ(clone.is_handling_animation, metadata.is_handling_animation);
   EXPECT_EQ(clone.root_background_color, metadata.root_background_color);
 
   EXPECT_EQ(clone.latency_info.size(), metadata.latency_info.size());
@@ -113,7 +108,6 @@ TEST(CompositorFrameMetadata, Clone) {
   EXPECT_EQ(clone.frame_token, metadata.frame_token);
   EXPECT_EQ(clone.send_frame_token_to_embedder,
             metadata.send_frame_token_to_embedder);
-  EXPECT_FLOAT_EQ(clone.min_page_scale_factor, metadata.min_page_scale_factor);
   EXPECT_EQ(clone.top_controls_visible_height,
             metadata.top_controls_visible_height);
   EXPECT_FLOAT_EQ(*clone.top_controls_visible_height,
