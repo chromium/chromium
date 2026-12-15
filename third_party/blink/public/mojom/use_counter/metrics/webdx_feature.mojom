@@ -547,6 +547,9 @@ enum WebDXFeature {
   kShapeFunction = 483,
   kCrispEdges = 484,
   kToggleeventSource = 485,
+  kTextDecorationSkipInkAll = 486,
+  kTextIndentEachLine = 487,
+  kTextIndentHanging = 488,
 
   // Add new features immediately above this line. Don't change assigned
   // numbers of any item, and don't reuse removed slots.

@@ -4077,6 +4077,11 @@ void CountKeywordOnlyPropertyUsage(CSSPropertyID property,
         context.Count(WebDXFeature::kCrispEdges);
       }
       break;
+    case CSSPropertyID::kTextDecorationSkipInk:
+      if (value_id == CSSValueID::kAll) {
+        context.Count(WebDXFeature::kTextDecorationSkipInkAll);
+      }
+      break;
     default:
       break;
   }

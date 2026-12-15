@@ -10262,9 +10262,11 @@ const CSSValue* TextIndent::ParseSingleValue(
   CSSValueList* list = CSSValueList::CreateSpaceSeparated();
   list->Append(*length_percentage);
   if (hanging) {
+    context.Count(WebDXFeature::kTextIndentHanging);
     list->Append(*hanging);
   }
   if (each_line) {
+    context.Count(WebDXFeature::kTextIndentEachLine);
     list->Append(*each_line);
   }
   return list;
