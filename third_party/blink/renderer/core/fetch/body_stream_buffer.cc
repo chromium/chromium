@@ -9,6 +9,7 @@
 #include "base/auto_reset.h"
 #include "base/compiler_specific.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/task/single_thread_task_runner.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
@@ -391,6 +392,20 @@ void BodyStreamBuffer::OnStateChange() {
     return;
   }
 
+  if (GetExecutionContext()->IsContextFrozenOrPaused()) {
+    // `OnStateChange()` may run on an unfreezable task runner while the
+    // context is frozen or paused (e.g. in the back/forward cache). Defer
+    // processing to a freezable and pausable task runner so V8 is not entered
+    // until the context resumes.
+    if (!deferred_state_change_task_.IsActive()) {
+      deferred_state_change_task_ = PostCancellableTask(
+          *GetExecutionContext()->GetTaskRunner(TaskType::kNetworking),
+          FROM_HERE,
+          BindOnce(&BodyStreamBuffer::OnStateChange, WrapPersistent(this)));
+    }
+    return;
+  }
+
   // `consumer_` can call this from a task, with no script running. Fulfilling
   // a read request can still run script, e.g. a "then" getter on the result. A
   // callback called from that script must not perform a microtask checkpoint,
@@ -561,6 +576,7 @@ void BodyStreamBuffer::RaiseOOMError() {
 }
 
 void BodyStreamBuffer::CancelConsumer() {
+  deferred_state_change_task_.Cancel();
   cached_metadata_.reset();
   virtual_time_pauser_.UnpauseVirtualTime();
   if (consumer_) {
@@ -730,6 +746,7 @@ BytesConsumer* BodyStreamBuffer::ReleaseHandle(
   const bool is_closed = IsStreamClosed();
   const bool is_errored = IsStreamErrored();
 
+  deferred_state_change_task_.Cancel();
   BytesConsumer* consumer = consumer_.Release();
 
   CloseAndLockAndDisturb(exception_state);
