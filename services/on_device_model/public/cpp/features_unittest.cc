@@ -10,9 +10,15 @@
 namespace on_device_model::features {
 namespace {
 
-TEST(OnDeviceModelFeaturesTest, ConversationBackendDisabledByDefault) {
-  EXPECT_FALSE(IsConversationBackendEnabled());
+TEST(OnDeviceModelFeaturesTest, ConversationBackendEnabledByDefault) {
+  EXPECT_TRUE(IsConversationBackendEnabled());
   EXPECT_EQ(kOnDeviceModelConversationModel.Get(), ConversationModel::kAll);
+}
+
+TEST(OnDeviceModelFeaturesTest, ConversationBackendDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kOnDeviceModelConversationBackend);
+  EXPECT_FALSE(IsConversationBackendEnabled());
 }
 
 TEST(OnDeviceModelFeaturesTest, ConversationBackendDefaultAll) {
