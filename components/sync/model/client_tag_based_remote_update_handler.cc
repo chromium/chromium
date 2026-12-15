@@ -133,6 +133,8 @@ ClientTagBasedRemoteUpdateHandler::ProcessIncrementalUpdate(
   }
 
   if (gc_directive && gc_directive->has_collaboration_gc()) {
+    // `DataTypeWorker` strips `collaboration_gc` for non-shared types.
+    CHECK(SharedTypes().Has(type_));
     auto active_collaborations = base::MakeFlatSet<std::string>(
         gc_directive->collaboration_gc().active_collaboration_ids());
     std::vector<std::string> removed_storage_keys =

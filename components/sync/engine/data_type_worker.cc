@@ -9,9 +9,11 @@
 #include <algorithm>
 #include <map>
 #include <set>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/format_macros.h"
@@ -521,42 +523,15 @@ void DataTypeWorker::ProcessGetUpdatesResponse(
   // TODO(rlarocque): Handle data type context conflicts.
   *data_type_state_.mutable_type_context() = mutated_context;
 
-  if (progress_marker.has_gc_directive()) {
-    if (progress_marker.gc_directive().has_version_watermark() ||
-        progress_marker.gc_directive().clear_metadata()) {
-      // Clean up all the pending updates because a new GC directive has been
-      // received which means that all existing data should be cleaned up.
-      pending_updates_.clear();
-      updates_pending_decryption_by_server_id_.clear();
-      // Since there are no more entries pending decryption, there are also no
-      // more unknown encryption keys.
-      unknown_encryption_keys_by_name_.clear();
-    }
-
-    // Ignore collaboration GC for non-shared types.
-    if (progress_marker.gc_directive().has_collaboration_gc() &&
-        SharedTypes().Has(type_)) {
-      // Clean up all the pending updates related to inactive collaborations for
-      // the shared types.
-      auto active_collaborations =
-          base::MakeFlatSet<std::string>(progress_marker.gc_directive()
-                                             .collaboration_gc()
-                                             .active_collaboration_ids());
-      std::erase_if(pending_updates_, [&active_collaborations](
-                                          const UpdateResponseData& update) {
-        return !update.entity.collaboration_metadata.has_value() ||
-               !active_collaborations.contains(
-                   update.entity.collaboration_metadata->collaboration_id()
-                       .value());
-      });
-      std::erase_if(updates_pending_decryption_by_server_id_,
-                    [&active_collaborations](const auto& pending_decryption) {
-                      const sync_pb::SyncEntity& entity =
-                          pending_decryption.second;
-                      return !active_collaborations.contains(
-                          entity.collaboration().collaboration_id());
-                    });
-    }
+  if (progress_marker.gc_directive().has_version_watermark() ||
+      progress_marker.gc_directive().clear_metadata()) {
+    // Clean up all the pending updates because a new GC directive has been
+    // received which means that all existing data should be cleaned up.
+    pending_updates_.clear();
+    updates_pending_decryption_by_server_id_.clear();
+    // Since there are no more entries pending decryption, there are also no
+    // more unknown encryption keys.
+    unknown_encryption_keys_by_name_.clear();
   }
 
   *data_type_state_.mutable_progress_marker() = progress_marker;
@@ -633,6 +608,38 @@ void DataTypeWorker::ProcessGetUpdatesResponse(
         SyncRecordDataTypeUpdateDropReason(UpdateDropReason::kFailedToDecrypt,
                                            type_);
         break;
+    }
+  }
+
+  // Filter out pending updates (including those from the current response) that
+  // belong to inactive collaborations so they are never forwarded alongside a
+  // collaboration GC directive.
+  if (pending_gc_directive_.has_value() &&
+      pending_gc_directive_->has_collaboration_gc()) {
+    // ExtractGcDirective() drops `collaboration_gc` for non-shared types.
+    CHECK(SharedTypes().Has(type_));
+    if (!pending_updates_.empty() ||
+        !updates_pending_decryption_by_server_id_.empty()) {
+      base::flat_set<std::string_view> active_collaborations =
+          base::MakeFlatSet<std::string_view>(
+              pending_gc_directive_->collaboration_gc()
+                  .active_collaboration_ids());
+      std::erase_if(pending_updates_, [&active_collaborations](
+                                          const UpdateResponseData& update) {
+        return !update.entity.collaboration_metadata.has_value() ||
+               !active_collaborations.contains(
+                   update.entity.collaboration_metadata->collaboration_id()
+                       .value());
+      });
+      std::erase_if(updates_pending_decryption_by_server_id_,
+                    [&active_collaborations](
+                        const std::pair<const std::string, sync_pb::SyncEntity>&
+                            pending_decryption) {
+                      const sync_pb::SyncEntity& entity =
+                          pending_decryption.second;
+                      return !active_collaborations.contains(
+                          entity.collaboration().collaboration_id());
+                    });
     }
   }
 
@@ -1303,6 +1310,10 @@ void DataTypeWorker::ExtractGcDirective() {
     // server returns all the entities anyway and some entities could be removed
     // in the meantime).
     pending_gc_directive_ = data_type_state_.progress_marker().gc_directive();
+    if (!SharedTypes().Has(type_)) {
+      // Ignore collaboration GC for non-shared types.
+      pending_gc_directive_->clear_collaboration_gc();
+    }
     data_type_state_.mutable_progress_marker()->clear_gc_directive();
     return;
   }
