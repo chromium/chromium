@@ -22,6 +22,7 @@
 #include "ash/session/session_controller_impl.h"
 #include "ash/shell.h"
 #include "ash/wm/native_cursor_manager_ash.h"
+#include "base/check.h"
 #include "base/command_line.h"
 #include "components/prefs/pref_service.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -525,27 +526,29 @@ void CursorWindowController::SetCursorCompositingEnabled(bool enabled) {
     return;
 
   is_cursor_compositing_enabled_ = enabled;
-  if (display_.is_valid())
-    UpdateCursorImage();
 
-  UpdateContainer();
+  // `display_` is updated before the cursor location when crossing displays.
+  if (!enabled) {
+    SetContainer(nullptr);
+  } else if (!UpdateContainerForDisplay()) {
+    UpdateContainerFromCursorLocation();
+  }
   for (auto& obs : observers_)
     obs.OnCursorCompositingStateChanged(is_cursor_compositing_enabled_);
 }
 
-void CursorWindowController::UpdateContainer() {
+void CursorWindowController::UpdateContainerFromCursorLocation() {
   if (is_cursor_compositing_enabled_) {
     display::Screen* screen = display::Screen::Get();
     display::Display display =
         screen->GetDisplayNearestPoint(screen->GetCursorScreenPoint());
     DCHECK(display.is_valid());
-    if (display.is_valid())
+    if (display.is_valid()) {
       SetDisplay(display);
+    }
   } else {
     SetContainer(nullptr);
   }
-  // Updates the hot point based on the current display.
-  UpdateCursorImage();
 }
 
 void CursorWindowController::SetDisplay(const display::Display& display) {
@@ -567,19 +570,9 @@ void CursorWindowController::SetDisplay(const display::Display& display) {
   // Make sure next mouse event will update the cursor.
   last_updated_.reset();
 
-  aura::Window* root_window = Shell::GetRootWindowForDisplayId(display.id());
-  if (!root_window)
-    return;
-
-  if (!is_cursor_compositing_enabled_) {
-    return;
+  if (is_cursor_compositing_enabled_) {
+    UpdateContainerForDisplay();
   }
-
-  SetContainer(RootWindowController::ForWindow(root_window)
-                   ->GetContainer(kShellWindowId_MouseCursorContainer));
-  SetBoundsInScreenAndRotation(display.bounds(), display.rotation());
-  // Updates the hot point based on the current display.
-  UpdateCursorImage();
 }
 
 void CursorWindowController::OnDockedMagnifierResizingStateChanged(
@@ -719,6 +712,31 @@ void CursorWindowController::SetContainer(aura::Window* container) {
   UpdateCursorMode();
   UpdateCursorVisibility();
   UpdateLocation();
+}
+
+bool CursorWindowController::UpdateContainerForDisplay() {
+  if (!Shell::Get()->display_manager()->IsActiveDisplayId(display_.id())) {
+    return false;
+  }
+
+  aura::Window* root_window = Shell::GetRootWindowForDisplayId(display_.id());
+  RootWindowController* root_window_controller =
+      root_window ? RootWindowController::ForWindow(root_window) : nullptr;
+  if (!root_window_controller) {
+    return false;
+  }
+
+  aura::Window* container =
+      root_window_controller->GetContainer(kShellWindowId_MouseCursorContainer);
+  CHECK(container);
+  if (container_.get() == container) {
+    SetBoundsInScreenAndRotation(display_.bounds(), display_.rotation());
+    // Updates the hot point based on the current display.
+    UpdateCursorImage();
+  } else {
+    SetContainer(container);
+  }
+  return true;
 }
 
 void CursorWindowController::SetBoundsInScreenAndRotation(
