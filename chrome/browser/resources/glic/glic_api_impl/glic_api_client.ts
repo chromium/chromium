@@ -115,8 +115,9 @@ import {                                     //
   actuationLocalityStateToClient,            //
   additionalContextToClient,                 //
   bitmapN32ToRGBAImage,                      //
-  captureRegionParamsFromClientBase,         //
+  captureRegionParamsFromClient,             //
   captureRegionResultToClient,               //
+  clampPdfSizeLimit,                         //
   conversationInfoFromClient,                //
   conversationStatusToMojo,                  //
   conversionSettings,                        //
@@ -878,7 +879,7 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
       Promise<TabContextResult> {
     const {result: {errorReason, tabContext}} =
         await this.handler.getContextFromFocusedTab(
-            tabContextOptionsFromClient(options));
+            tabContextOptionsFromClient(clampPdfSizeLimit(options)));
     if (!tabContext) {
       throw new Error(`getContextFromFocusedTab failed: ${errorReason}`);
     }
@@ -895,7 +896,8 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
       (tabId: string, options: TabContextOptions): Promise<TabContextResult> {
     const {result: {errorReason, tabContext}} =
         await this.handler.getContextFromTab(
-            idFromClient(tabId), tabContextOptionsFromClient(options));
+            idFromClient(tabId),
+            tabContextOptionsFromClient(clampPdfSizeLimit(options)));
     if (!tabContext) {
       throw new Error(`getContextFromTab failed: ${errorReason}`);
     }
@@ -1520,10 +1522,10 @@ export class CaptureRegionObservable extends
       const remote = this.receiver.$.bindNewPipeAndPassRemote();
       this.handler.captureRegion(
           remote,
-          this.params ? {
-            ...captureRegionParamsFromClientBase(this.params),
-            options: tabContextOptionsFromClient(this.params.options),
-          } :
+          this.params ? captureRegionParamsFromClient({
+            ...this.params,
+            options: clampPdfSizeLimit(this.params.options),
+          }) :
                         null);
     } else {
       this.complete();

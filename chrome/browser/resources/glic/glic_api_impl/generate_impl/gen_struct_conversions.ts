@@ -63,22 +63,6 @@ export type ConversionErrata = Record<Dir, Record<string, string[]>>;
 export const CONVERSION_ERRATA: ConversionErrata = {
   toClient: {},
   fromClient: {
-    // `screenshot_compression_quality` has no `= kMedium` default in
-    // `glic.mojom`, and the hand-written helper treats `0` as falsy and maps
-    // `undefined` to a non-null struct. Remove by adding the mojom default,
-    // making `TabContextOptions.screenshot_collection_options` nullable, and
-    // preserving `0`-valued enums.
-    'ScreenshotCollectionOptions':
-        ['screenshotCompressionQuality', 'screenshotImageFormat'],
-    // Applies JS byte-limit defaults, clamps `pdfSizeLimit`, and infers
-    // `viewportScreenshot` when `screenshotCollectionOptions` is set (cascades
-    // `*Base` to `CaptureRegionParams`). Remove by adding explicit defaults
-    // and nullable `screenshot_collection_options?` in `glic.mojom`, inferring
-    // screenshot capture and guarding `pdf_size_limit > 0` in
-    // `glic_page_context_fetcher.cc`, and clamping `pdfSizeLimit` at call
-    // sites.
-    'TabContextOptions':
-        ['innerTextBytesLimit', 'pdfSizeLimit', 'viewportScreenshot'],
     // `scriptToolRejectionsFromClient()` validates/normalizes `documentId` via
     // `normalizeUnguessableToken()` (invalid/all-zero tokens throw or close the
     // pipe), checks `reason` range, and filters empty `toolNames`/`documents`;

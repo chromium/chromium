@@ -75,8 +75,10 @@ struct TypeConverter<base::Value, glic::mojom::TabContextOptions> {
     out.Set("pdfSizeLimit", static_cast<int>(in.pdf_size_limit));
     out.Set("annotatedPageContentMode",
             static_cast<int>(in.annotated_page_content_mode));
-    out.Set("screenshotCollectionOptions",
-            ConvertToValue(in.screenshot_collection_options));
+    if (in.screenshot_collection_options) {
+      out.Set("screenshotCollectionOptions",
+              ConvertToValue(*in.screenshot_collection_options));
+    }
     return raw_out;
   }
 };

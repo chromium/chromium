@@ -3,22 +3,37 @@
 // found in the LICENSE file.
 
 import type {PageMetadata as PageMetadataMojo} from '//webui-test/glic/ai_page_content_metadata.mojom-webui.js';
-import {DrivePickerErrorReason as DrivePickerErrorReasonMojo, HostCapability as HostCapabilityMojo} from '//webui-test/glic/glic.mojom-webui.js';
+import {                                                             //
+  DrivePickerErrorReason as DrivePickerErrorReasonMojo,              //
+  HostCapability as HostCapabilityMojo,                              //
+  ScreenshotCompressionQuality as ScreenshotCompressionQualityMojo,  //
+  ScreenshotImageFormat as ScreenshotImageFormatMojo,                //
+} from '//webui-test/glic/glic.mojom-webui.js';
 import type {WebClientHandlerRemote, WebClientInitialState} from '//webui-test/glic/glic.mojom-webui.js';
-import {DrivePickerErrorReason, ExecuteToolErrorReason} from '//webui-test/glic/glic_api/glic_api.js';
+import {                           //
+  DEFAULT_INNER_TEXT_BYTES_LIMIT,  //
+  DEFAULT_PDF_SIZE_LIMIT,          //
+  DrivePickerErrorReason,          //
+  ExecuteToolErrorReason,          //
+  ScreenshotCompressionQuality,    //
+  ScreenshotImageFormat,           //
+} from '//webui-test/glic/glic_api/glic_api.js';
 import type {PageMetadata} from '//webui-test/glic/glic_api/glic_api.js';
-import {                         //
-  bigIntFromClient,              //
-  byteArrayFromClient,           //
-  byteArrayToClient,             //
-  byteStreamToClient,            //
-  byteStringFromClient,          //
-  byteStringToClient,            //
-  driveFileSelectionToClient,    //
-  drivePickerOptionsFromClient,  //
-  drivePickerResultToClient,     //
-  numberToClient,                //
-  originToClientOpaqueAsNull,    //
+import {                                  //
+  bigIntFromClient,                       //
+  byteArrayFromClient,                    //
+  byteArrayToClient,                      //
+  byteStreamToClient,                     //
+  byteStringFromClient,                   //
+  byteStringToClient,                     //
+  clampPdfSizeLimit,                      //
+  driveFileSelectionToClient,             //
+  drivePickerOptionsFromClient,           //
+  drivePickerResultToClient,              //
+  numberToClient,                         //
+  originToClientOpaqueAsNull,             //
+  screenshotCollectionOptionsFromClient,  //
+  tabContextOptionsFromClient,            //
 } from '//webui-test/glic/glic_api_impl/conversions.js';
 import {GlicBrowserHostImpl, GlicClientStorageImpl, PageMetadataObservableSet} from '//webui-test/glic/glic_api_impl/glic_api_client.js';
 import type {ClientStorageHandler, PageMetadataHandler} from '//webui-test/glic/glic_api_impl/glic_api_client.js';
@@ -675,6 +690,40 @@ suite('DrivePickerApiClient', () => {
         drivePickerOptionsFromClient({accountId: '12345'}),
         {accountId: '12345'});
     assertEquals(drivePickerOptionsFromClient(undefined), null);
+  });
+
+  test('screenshotCollectionOptionsFromClient preserves zero enums', () => {
+    assertEquals(screenshotCollectionOptionsFromClient(undefined), null);
+    assertDeepEquals(screenshotCollectionOptionsFromClient({}), {
+      maxWidth: 0,
+      maxHeight: 0,
+      screenshotImageFormat: ScreenshotImageFormatMojo.kJpeg,
+      screenshotCompressionQuality: ScreenshotCompressionQualityMojo.kMedium,
+    });
+    assertDeepEquals(
+        screenshotCollectionOptionsFromClient({
+          screenshotImageFormat: ScreenshotImageFormat.JPEG,
+          screenshotCompressionQuality: ScreenshotCompressionQuality.NONE,
+        }),
+        {
+          maxWidth: 0,
+          maxHeight: 0,
+          screenshotImageFormat: ScreenshotImageFormatMojo.kJpeg,
+          screenshotCompressionQuality: ScreenshotCompressionQualityMojo.kNone,
+        });
+  });
+
+  test('clampPdfSizeLimit clamps pdfSizeLimit and preserves defaults', () => {
+    assertDeepEquals(clampPdfSizeLimit({}), {});
+    assertDeepEquals(
+        clampPdfSizeLimit({innerTextBytesLimit: 100, pdfSizeLimit: Infinity}),
+        {innerTextBytesLimit: 100, pdfSizeLimit: Number.MAX_SAFE_INTEGER});
+    assertDeepEquals(
+        clampPdfSizeLimit({pdfSizeLimit: 1024}), {pdfSizeLimit: 1024});
+    const defaults = tabContextOptionsFromClient(clampPdfSizeLimit({}));
+    assertEquals(defaults.innerTextBytesLimit, DEFAULT_INNER_TEXT_BYTES_LIMIT);
+    assertEquals(defaults.pdfSizeLimit, DEFAULT_PDF_SIZE_LIMIT);
+    assertEquals(defaults.screenshotCollectionOptions, null);
   });
 
   test('conversion helpers handle boundary values', async () => {

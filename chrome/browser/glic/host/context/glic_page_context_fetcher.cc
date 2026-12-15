@@ -347,13 +347,14 @@ void FetchPageContext(
   if (tab_context_options.inner_text) {
     options.inner_text_bytes_limit = tab_context_options.inner_text_bytes_limit;
   }
-  if (tab_context_options.pdf_data) {
+  if (tab_context_options.pdf_data && tab_context_options.pdf_size_limit > 0) {
     options.pdf_options.emplace(
         page_content_annotations::PdfOptions::Format::kBytes,
         tab_context_options.pdf_size_limit);
   }
 
-  if (tab_context_options.viewport_screenshot &&
+  if ((tab_context_options.viewport_screenshot ||
+       tab_context_options.screenshot_collection_options.has_value()) &&
       !IsScreenshotBlockedByEnterprisePolicy(web_contents)) {
     // Disable paint preview backend for glic, and capture the viewport only.
     options.screenshot_options =

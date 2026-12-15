@@ -1494,10 +1494,19 @@ void SelectionOverlayController::StartScreenshotFlow() {
 
   // For region selection overlay, skip the screenshot size cap. See
   // https://crbug.com/512915349
-  if (base::FeatureList::IsEnabled(kGlicSelectionOverlayFullSizeScreenshot) &&
-      WouldCapDownscaleCapture(tab_, options->screenshot_collection_options)) {
-    options->screenshot_collection_options.max_width = 0;
-    options->screenshot_collection_options.max_height = 0;
+  if (base::FeatureList::IsEnabled(kGlicSelectionOverlayFullSizeScreenshot)) {
+    if (options->screenshot_collection_options) {
+      if (WouldCapDownscaleCapture(tab_,
+                                   *options->screenshot_collection_options)) {
+        options->screenshot_collection_options->max_width = 0;
+        options->screenshot_collection_options->max_height = 0;
+      }
+    } else if (options->viewport_screenshot) {
+      auto& screenshot_options =
+          options->screenshot_collection_options.emplace();
+      screenshot_options.max_width = 0;
+      screenshot_options.max_height = 0;
+    }
   }
 
   auto progress_listener =

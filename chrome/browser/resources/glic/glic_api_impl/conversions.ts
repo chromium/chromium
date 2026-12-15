@@ -6,9 +6,8 @@
 // Most struct/union converters are generated at build time into
 // `../struct_conversions.js` by `generate_impl/gen_struct_conversions.ts`.
 // This file re-exports those alongside leaf helpers (`conversion_helpers.ts`),
-// thin wrappers around `*Base` helpers (see `CONVERSION_ERRATA` in
-// `gen_struct_conversions.ts` for removal plans), and the few structurally
-// custom converters.
+// thin wrappers around `*Base` helpers (for structs with `@glic_ts_field`
+// members or non-generated fields), and the few structurally custom converters.
 
 import {enumFromClient, enumToClient} from '../enum_conversions.js';
 import type {                                                                //
@@ -23,19 +22,12 @@ import type {                                                                //
              InvokeOptions as InvokeOptionsMojo,                             //
              PanelOpeningData as PanelOpeningDataMojo,                       //
              PinCandidate as PinCandidateMojo,                               //
-             ScreenshotCollectionOptions as ScreenshotCollectionOptionsMojo, //
              ScriptToolRejection as ScriptToolRejectionMojo,                 //
              ScriptToolRejectionDocument as ScriptToolRejectionDocumentMojo, //
-             TabContextOptions as TabContextOptionsMojo,                     //
              TabContextResult as TabContextResultMojo,                       //
              TabData as TabDataMojo,                                         //
 } from '../glic.mojom-webui.js';
-import {                                                             //
-  MicrophoneStatus as MicrophoneStatusMojo,                          //
-  ScreenshotCompressionQuality as ScreenshotCompressionQualityMojo,  //
-  ScreenshotImageFormat as ScreenshotImageFormatMojo,                //
-  WebClientMode as WebClientModeMojo,                                //
-} from '../glic.mojom-webui.js';
+import {MicrophoneStatus as MicrophoneStatusMojo, WebClientMode as WebClientModeMojo} from '../glic.mojom-webui.js';
 import type {                                                   //
              ActuationLocalityState,                            //
              AdditionalContext,                                 //
@@ -48,36 +40,27 @@ import type {                                                   //
              InvokeOptions,                                     //
              PanelOpeningData,                                  //
              PinCandidate,                                      //
-             ScreenshotCollectionOptions,                       //
              ScriptToolRejection,                               //
              TabContextOptions,                                 //
              TabContextResult,                                  //
              TabData,                                           //
 } from '../glic_api/glic_api.js';
-import {                           //
-  ActuationLocality,               //
-  DEFAULT_INNER_TEXT_BYTES_LIMIT,  //
-  DEFAULT_PDF_SIZE_LIMIT,          //
-  MicrophoneStatus,                //
-  WebClientMode,                   //
-} from '../glic_api/glic_api.js';
-import {                                      //
-  additionalContextToClientBase,              //
-  annotatedPageDataToClient,                  //
-  capturedRegionToClient,                     //
-  conversationStatusFromClient,               //
-  imageBytesResultToClientBase,               //
-  invokeOptionsToClientBase,                  //
-  panelOpeningDataToClientBase,               //
-  parentConversationMetadataToClient,         //
-  pdfDocumentDataToClient,                    //
-  pendingCapturedRegionToClient,              //
-  screenshotCollectionOptionsFromClientBase,  //
-  screenshotToClient,                         //
-  tabContextOptionsFromClientBase,            //
-  tabContextResultToClientBase,               //
-  tabDataToClientBase,                        //
-  webPageDataToClient,                        //
+import {ActuationLocality, MicrophoneStatus, WebClientMode} from '../glic_api/glic_api.js';
+import {                               //
+  additionalContextToClientBase,       //
+  annotatedPageDataToClient,           //
+  capturedRegionToClient,              //
+  conversationStatusFromClient,        //
+  imageBytesResultToClientBase,        //
+  invokeOptionsToClientBase,           //
+  panelOpeningDataToClientBase,        //
+  parentConversationMetadataToClient,  //
+  pdfDocumentDataToClient,             //
+  pendingCapturedRegionToClient,       //
+  screenshotToClient,                  //
+  tabContextResultToClientBase,        //
+  tabDataToClientBase,                 //
+  webPageDataToClient,                 //
 } from '../struct_conversions.js';
 
 import {                        //
@@ -94,8 +77,7 @@ import {rgbaImageToBlob} from './image_utils.js';
 export * from './conversion_helpers.js';
 export * from '../struct_conversions.js';
 
-// Thin wrappers around generated `*Base` converters (corresponding entries are
-// listed in `CONVERSION_ERRATA` in `generate_impl/gen_struct_conversions.ts`).
+// Thin wrappers around generated `*Base` converters.
 
 export function tabDataToClient(tabData: TabDataMojo): TabData;
 export function tabDataToClient(tabData: TabDataMojo|null): TabData|undefined;
@@ -147,33 +129,16 @@ export function tabContextToClient(tabContext: TabContextResultMojo):
   };
 }
 
-export function screenshotCollectionOptionsFromClient(
-    options: ScreenshotCollectionOptions|
-    undefined): ScreenshotCollectionOptionsMojo {
+// Clamps pdfSizeLimit to Number.MAX_SAFE_INTEGER before Mojo uint32
+// serialization so Infinity maps to 0xFFFFFFFF instead of wrapping to 0.
+export function clampPdfSizeLimit(options: TabContextOptions):
+    TabContextOptions {
+  if (options.pdfSizeLimit === undefined) {
+    return options;
+  }
   return {
-    ...screenshotCollectionOptionsFromClientBase(options ?? {}),
-    screenshotImageFormat: options?.screenshotImageFormat ?
-        enumFromClient(options.screenshotImageFormat) :
-        ScreenshotImageFormatMojo.kJpeg,
-    screenshotCompressionQuality: options?.screenshotCompressionQuality ?
-        enumFromClient(options.screenshotCompressionQuality) :
-        ScreenshotCompressionQualityMojo.kMedium,
-  };
-}
-
-export function tabContextOptionsFromClient(options: TabContextOptions):
-    TabContextOptionsMojo {
-  return {
-    ...tabContextOptionsFromClientBase(options),
-    innerTextBytesLimit:
-        options.innerTextBytesLimit ?? DEFAULT_INNER_TEXT_BYTES_LIMIT,
-    viewportScreenshot: options.viewportScreenshot === true ||
-        options.screenshotCollectionOptions !== undefined,
-    pdfSizeLimit: options.pdfSizeLimit === undefined ?
-        DEFAULT_PDF_SIZE_LIMIT :
-        Math.min(Number.MAX_SAFE_INTEGER, options.pdfSizeLimit),
-    screenshotCollectionOptions: screenshotCollectionOptionsFromClient(
-        options.screenshotCollectionOptions),
+    ...options,
+    pdfSizeLimit: Math.min(Number.MAX_SAFE_INTEGER, options.pdfSizeLimit),
   };
 }
 

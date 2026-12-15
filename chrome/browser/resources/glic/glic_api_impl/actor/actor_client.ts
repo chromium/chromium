@@ -70,6 +70,7 @@ import {                                         //
   autofillSuggestionToClientBase,                //
   bitmapN32ToRGBAImage,                          //
   byteArrayFromClient,                           //
+  clampPdfSizeLimit,                             //
   createActorTabOptionsFromClient,               //
   credentialToClientBase,                        //
   formFillingRequestToClientBase,                //
@@ -237,7 +238,8 @@ export class GlicBrowserHostActor implements ActorClientInterface,
     assert(this.actorHandler);
     const {result: {errorReason, tabContext}} =
         await this.actorHandler.getContextForActorFromTab(
-            idFromClient(tabId), tabContextOptionsFromClient(options));
+            idFromClient(tabId),
+            tabContextOptionsFromClient(clampPdfSizeLimit(options)));
     if (!tabContext) {
       throw new Error(`tabContext failed: ${errorReason}`);
     }
@@ -308,7 +310,8 @@ export class GlicBrowserHostActor implements ActorClientInterface,
       },
     } =
         await this.actorHandler.resumeActorTask(
-            taskId, tabContextOptionsFromClient(tabContextOptions));
+            taskId,
+            tabContextOptionsFromClient(clampPdfSizeLimit(tabContextOptions)));
     if (!getContextResult.tabContext || actionResult === null) {
       throw new Error(
           `resumeActorTask failed: ${getContextResult.errorReason}`);

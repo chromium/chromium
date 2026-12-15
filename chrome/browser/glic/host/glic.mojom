@@ -413,7 +413,7 @@ struct ScreenshotCollectionOptions {
   // The compression quality of the screenshot. If not set, the screenshot will
   // be returned with medium compression quality.
   // @glic_optional
-  ScreenshotCompressionQuality screenshot_compression_quality;
+  ScreenshotCompressionQuality screenshot_compression_quality = kMedium;
 };
 
 // @generate glic_api
@@ -430,7 +430,7 @@ struct TabContextOptions {
   // Defaults to DEFAULT_INNER_TEXT_BYTES_LIMIT. If it is zero or negative,
   // the innerText will be empty.
   // @glic_optional
-  uint32 inner_text_bytes_limit;
+  uint32 inner_text_bytes_limit = 20000;
 
   // @deprecated Use `screenshotCollectionOptions` instead.
   //
@@ -461,7 +461,7 @@ struct TabContextOptions {
   // Defaults to DEFAULT_PDF_SIZE_LIMIT. If it is zero or negative, PDF bytes
   // will never be returned.
   // @glic_optional
-  uint32 pdf_size_limit;
+  uint32 pdf_size_limit = 67108864;
 
   // The mode of the annotated page content if included in the response. This
   // maps directly to the AnnotatedPageContentMode enum in the proto.
@@ -471,8 +471,7 @@ struct TabContextOptions {
   // If set, the screenshot collection options will be used to capture the
   // screenshot. Otherwise, the screenshot will be captured with the default
   // options.
-  // @glic_optional
-  ScreenshotCollectionOptions screenshot_collection_options;
+  ScreenshotCollectionOptions? screenshot_collection_options;
 };
 
 // @generate glic_api

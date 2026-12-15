@@ -3951,8 +3951,10 @@ IN_PROC_BROWSER_TEST_P(SelectionOverlayInteractiveScreenshotSizeCapTest,
         auto options = mojom::TabContextOptions::New();
         options->viewport_screenshot = true;
         options->annotated_page_content = true;
-        options->screenshot_collection_options.max_width = 10;
-        options->screenshot_collection_options.max_height = 10;
+        auto& screenshot_options =
+            options->screenshot_collection_options.emplace();
+        screenshot_options.max_width = 10;
+        screenshot_options.max_height = 10;
         controller->Show(std::move(options),
                          ::selection::EntryPoint::kKeyboardShortcut);
       }),
