@@ -24,6 +24,7 @@ specific_include_rules = {
         "+cc/test/paint_op_matchers.h",
         "+gpu/GLES2/gl2extchromium.h",
         "+gpu/command_buffer/client/test_shared_image_interface.h",
+        "+services/network/public/cpp/resource_request.h",
         "+ui/accessibility",
         "+ui/gfx/skia_util.h",
     ]
