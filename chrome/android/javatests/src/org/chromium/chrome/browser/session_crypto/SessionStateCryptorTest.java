@@ -78,6 +78,7 @@ public class SessionStateCryptorTest {
     public void testTabStateStorageKeySaveAndRestore() {
         // Set a key initially.
         byte[] originalKey = getRandomBytes(SessionStateCryptor.GCM_KEY_LENGTH);
+        byte[] expectedOriginalKey = originalKey.clone();
         mSessionStateCryptor.setKeyForTabStateStorage(originalKey);
 
         // Save to bundle.
@@ -100,6 +101,12 @@ public class SessionStateCryptorTest {
         newSessionStateCryptor.restoreFromBundle(differentBundle);
         assertArrayEquals(originalKey, newSessionStateCryptor.getKeyForTabStateStorage());
 
+        // Clearing the restored cryptor must not mutate the Bundle-held key bytes.
+        newSessionStateCryptor.clearKeys();
+        assertArrayEquals(
+                expectedOriginalKey,
+                bundle.getByteArray(SessionStateCryptor.BUNDLE_TAB_STATE_STORAGE_KEY));
+
         // Ensure GCM key and tab state storage key are independent.
         Bundle gcmBundle = new Bundle();
         gcmBundle.putByteArray(
@@ -111,6 +118,48 @@ public class SessionStateCryptorTest {
         assertTrue(anotherSessionStateCryptor.restoreFromBundle(gcmBundle));
         assertArrayEquals(differentKey, anotherSessionStateCryptor.getKeyForTabStateStorage());
         assertNotNull(anotherSessionStateCryptor.getGcmKey(false));
+    }
+
+    @Test
+    @SmallTest
+    @UiThreadTest
+    public void testClearKeys_rotatesGcmAndTabStateStorageKeys() {
+        byte[] oldCiphertext = mSessionStateCryptor.encrypt(INPUT_DATA);
+        assertNotNull(oldCiphertext);
+        byte[] oldStorageKey = getRandomBytes(SessionStateCryptor.GCM_KEY_LENGTH);
+        byte[] expectedOldStorageKey = oldStorageKey.clone();
+        mSessionStateCryptor.setKeyForTabStateStorage(oldStorageKey);
+        byte[] returnedOldStorageKey = mSessionStateCryptor.getKeyForTabStateStorage();
+        Bundle bundleBeforeClear = new Bundle();
+        mSessionStateCryptor.saveToBundle(bundleBeforeClear);
+
+        mSessionStateCryptor.clearKeys();
+
+        assertNull(mSessionStateCryptor.getGcmKey(false));
+        assertNull(mSessionStateCryptor.getKeyForTabStateStorage());
+        assertNull(mSessionStateCryptor.decrypt(oldCiphertext));
+        // Defensive copies on ingress and egress must survive clearKeys() zeroing.
+        assertArrayEquals(expectedOldStorageKey, oldStorageKey);
+        assertArrayEquals(expectedOldStorageKey, returnedOldStorageKey);
+        assertArrayEquals(
+                expectedOldStorageKey,
+                bundleBeforeClear.getByteArray(SessionStateCryptor.BUNDLE_TAB_STATE_STORAGE_KEY));
+
+        // Cleared cryptor must not persist any keys to a Bundle.
+        Bundle clearedBundle = new Bundle();
+        mSessionStateCryptor.saveToBundle(clearedBundle);
+        assertFalse(clearedBundle.containsKey(SessionStateCryptor.BUNDLE_KEY_GCM));
+        assertFalse(clearedBundle.containsKey(SessionStateCryptor.BUNDLE_TAB_STATE_STORAGE_KEY));
+
+        // Subsequent session generates fresh keys and cannot decrypt prior session ciphertext.
+        byte[] newCiphertext = mSessionStateCryptor.encrypt(INPUT_DATA);
+        assertNotNull(newCiphertext);
+        assertArrayEquals(INPUT_DATA, mSessionStateCryptor.decrypt(newCiphertext));
+        assertNull(mSessionStateCryptor.decrypt(oldCiphertext));
+
+        byte[] newStorageKey = getRandomBytes(SessionStateCryptor.GCM_KEY_LENGTH);
+        mSessionStateCryptor.setKeyForTabStateStorage(newStorageKey);
+        assertArrayEquals(newStorageKey, mSessionStateCryptor.getKeyForTabStateStorage());
     }
 
     @Test

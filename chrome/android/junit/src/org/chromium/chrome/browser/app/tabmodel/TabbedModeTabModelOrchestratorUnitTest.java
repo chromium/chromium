@@ -169,6 +169,7 @@ public class TabbedModeTabModelOrchestratorUnitTest {
         mNativeRecentlyClosedBridge = JniUniquePtr.createForTesting(1L);
         when(mRecentlyClosedBridgeJni.init(any(), any())).thenReturn(mNativeRecentlyClosedBridge);
         TabStateStorageServiceFactory.setForTesting(mTabStateStorageService);
+        when(mTabStateStorageService.generateKey(any())).thenReturn(new byte[1]);
         PersistentStoreCleanerFactory.setForTesting(mPersistentStoreCleaner);
     }
 
