@@ -14,7 +14,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "chromeos/ui/base/app_types.h"
-#include "chromeos/ui/base/window_properties.h"
 #include "chromeos/ui/wm/fullscreen/pref_names.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/client/aura_constants.h"
@@ -28,14 +27,6 @@ constexpr char kActiveUrl[] = "https://wwww.test.com";
 constexpr char kNonMatchingPattern[] = "google.com";
 constexpr char kMatchingPattern[] = "test.com";
 constexpr char kWildcardPattern[] = "*";
-
-bool IsOfficialBuildWithoutDcheck() {
-#if defined(OFFICIAL_BUILD) && !DCHECK_IS_ON()
-  return true;
-#else
-  return false;
-#endif
-}
 
 class FullscreenControllerTest : public AshTestBase {
  public:
@@ -200,44 +191,6 @@ TEST_F(FullscreenControllerTest, KeepFullscreenIfUnsetUrlWildcardPref) {
   run_loop.Run();
 
   EXPECT_TRUE(window_state_->IsFullscreen());
-}
-
-TEST_F(FullscreenControllerTest, KeepFullscreenIfNoExitPropertySet) {
-  window_->SetProperty(chromeos::kUseOverviewToExitFullscreen, true);
-  window_->SetProperty(chromeos::kNoExitFullscreenOnLock, true);
-  window_->SetProperty(chromeos::kAppTypeKey, chromeos::AppType::CROSTINI_APP);
-
-  ASSERT_TRUE(window_state_->IsFullscreen());
-
-  base::RunLoop run_loop;
-  Shell::Get()->session_controller()->PrepareForLock(run_loop.QuitClosure());
-  GetSessionControllerClient()->LockScreen();
-  EXPECT_TRUE(window_state_->IsFullscreen());
-  GetSessionControllerClient()->UnlockScreen();
-  run_loop.Run();
-  EXPECT_TRUE(window_state_->IsFullscreen());
-}
-
-TEST_F(FullscreenControllerTest,
-       NoExitPropertyNotAllowedIfOverviewPropertyIsNotSet) {
-  // CHECK macro discards error message for the official build with
-  // dcheck=false. See the definition in base/check.h for details.
-  std::string expected_error_message =
-      IsOfficialBuildWithoutDcheck() ? "" : "Property combination not allowed";
-
-  EXPECT_DEATH(
-      {
-        window_->SetProperty(chromeos::kUseOverviewToExitFullscreen, false);
-        window_->SetProperty(chromeos::kNoExitFullscreenOnLock, true);
-
-        ASSERT_TRUE(window_state_->IsFullscreen());
-
-        base::RunLoop run_loop;
-        Shell::Get()->session_controller()->PrepareForLock(
-            run_loop.QuitClosure());
-        GetSessionControllerClient()->LockScreen();
-      },
-      expected_error_message);
 }
 
 }  // namespace

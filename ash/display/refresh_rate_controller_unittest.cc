@@ -12,11 +12,11 @@
 #include "ash/shell.h"
 #include "ash/system/power/power_status.h"
 #include "ash/test/ash_test_base.h"
+#include "ash/wm/window_state.h"
 #include "base/command_line.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/scoped_feature_list.h"
-#include "chromeos/ash/components/game_mode/game_mode_controller.h"
 #include "chromeos/dbus/power_manager/power_supply_properties.pb.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/window_tree_host.h"
@@ -45,12 +45,10 @@ using display::FakeDisplaySnapshot;
 using display::NativeDisplayDelegate;
 using display::test::ActionLogger;
 using display::test::TestNativeDisplayDelegate;
-using game_mode::GameModeController;
 using power_manager::PowerSupplyProperties;
 
 using ModeState = DisplayPerformanceModeController::ModeState;
 using DisplayStateList = display::DisplayConfigurator::DisplayStateList;
-using GameMode = ResourcedClient::GameMode;
 
 constexpr int kDefaultVsyncRateMin = 48;
 
@@ -175,13 +173,6 @@ class RefreshRateControllerTest : public AshTestBase {
         new testing::NiceMock<MockNativeDisplayDelegate>(logger_.get());
     display_manager()->configurator()->SetDelegateForTesting(
         std::unique_ptr<NativeDisplayDelegate>(native_display_delegate_));
-    game_mode_controller_ = std::make_unique<GameModeController>();
-    game_mode_controller_->set_game_mode_changed_callback(
-        base::BindRepeating([](aura::Window* window, GameMode game_mode) {
-          ash::Shell::Get()->refresh_rate_controller()->SetGameMode(
-              window, game_mode == GameMode::BOREALIS);
-        }));
-
     performance_controller_ =
         Shell::Get()->display_performance_mode_controller();
     controller_ = Shell::Get()->refresh_rate_controller();
@@ -195,7 +186,6 @@ class RefreshRateControllerTest : public AshTestBase {
     display_manager()->configurator()->RemoveObserver(
         display_change_observer_.get());
     display_change_observer_.reset();
-    game_mode_controller_.reset();
     controller_ = nullptr;
     performance_controller_ = nullptr;
     native_display_delegate_ = nullptr;
@@ -204,6 +194,10 @@ class RefreshRateControllerTest : public AshTestBase {
   }
 
  protected:
+  void SetGameMode(WindowState* window_state, bool game_mode_on) {
+    controller_->SetGameMode(window_state->window(), game_mode_on);
+  }
+
   void SetUpDisplays(std::vector<std::unique_ptr<DisplaySnapshot>> snapshots) {
     display::DisplayConfigurator::TestApi test_api(
         display_manager()->configurator());
@@ -224,7 +218,6 @@ class RefreshRateControllerTest : public AshTestBase {
   }
 
   std::unique_ptr<ActionLogger> logger_;
-  std::unique_ptr<GameModeController> game_mode_controller_;
   std::unique_ptr<display::DisplayChangeObserver> display_change_observer_;
   // Not owned.
   raw_ptr<RefreshRateController> controller_;
@@ -330,8 +323,7 @@ TEST_F(RefreshRateControllerTest, ShouldThrottleWithBatterySaverMode) {
   }
 
   // Set the game mode to indicate the user is gaming.
-  game_mode_controller_->NotifySetGameMode(GameMode::BOREALIS,
-                                           ash::WindowState::Get(window.get()));
+  SetGameMode(WindowState::Get(window.get()), true);
 
   // Expect the new state to still be 60Hz.
   {
@@ -341,8 +333,7 @@ TEST_F(RefreshRateControllerTest, ShouldThrottleWithBatterySaverMode) {
     EXPECT_EQ(snapshot->current_mode()->refresh_rate(), 60.f);
   }
 
-  game_mode_controller_->NotifySetGameMode(GameMode::OFF,
-                                           ash::WindowState::Get(window.get()));
+  SetGameMode(WindowState::Get(window.get()), false);
 }
 
 TEST_F(RefreshRateControllerTest, ShouldThrottleOnBattery) {
@@ -406,8 +397,7 @@ TEST_F(RefreshRateControllerTest,
   }
 
   // Set the game mode to indicate the user is gaming.
-  game_mode_controller_->NotifySetGameMode(GameMode::BOREALIS,
-                                           ash::WindowState::Get(window.get()));
+  SetGameMode(WindowState::Get(window.get()), true);
 
   // Expect the new state to be 120 Hz.
   {
@@ -417,8 +407,7 @@ TEST_F(RefreshRateControllerTest,
     EXPECT_EQ(snapshot->current_mode()->refresh_rate(), 120.f);
   }
 
-  game_mode_controller_->NotifySetGameMode(GameMode::OFF,
-                                           ash::WindowState::Get(window.get()));
+  SetGameMode(WindowState::Get(window.get()), false);
 }
 
 TEST_F(RefreshRateControllerTest,
@@ -458,8 +447,7 @@ TEST_F(RefreshRateControllerTest,
   }
 
   // Set the game mode to indicate the user is gaming on the external display.
-  game_mode_controller_->NotifySetGameMode(GameMode::BOREALIS,
-                                           ash::WindowState::Get(window.get()));
+  SetGameMode(WindowState::Get(window.get()), true);
 
   // Expect the state to be unaffected.
   {
@@ -469,8 +457,7 @@ TEST_F(RefreshRateControllerTest,
     EXPECT_EQ(snapshot->current_mode()->refresh_rate(), 60.f);
   }
 
-  game_mode_controller_->NotifySetGameMode(GameMode::OFF,
-                                           ash::WindowState::Get(window.get()));
+  SetGameMode(WindowState::Get(window.get()), false);
 }
 
 TEST_F(RefreshRateControllerTest, ThrottlingUpdatesWhenBorealisWindowMoves) {
@@ -493,8 +480,7 @@ TEST_F(RefreshRateControllerTest, ThrottlingUpdatesWhenBorealisWindowMoves) {
   controller_->OnPowerStatusChanged();
 
   // Set the game mode to indicate the user is gaming on the external display.
-  game_mode_controller_->NotifySetGameMode(GameMode::BOREALIS,
-                                           ash::WindowState::Get(window.get()));
+  SetGameMode(WindowState::Get(window.get()), true);
 
   // Expect the state to be 60Hz.
   {
@@ -517,8 +503,7 @@ TEST_F(RefreshRateControllerTest, ThrottlingUpdatesWhenBorealisWindowMoves) {
     EXPECT_EQ(snapshot->current_mode()->refresh_rate(), 120.f);
   }
 
-  game_mode_controller_->NotifySetGameMode(GameMode::OFF,
-                                           ash::WindowState::Get(window.get()));
+  SetGameMode(WindowState::Get(window.get()), false);
 }
 
 TEST_F(RefreshRateControllerTest, ThrottlingUpdatesWhenDisplaysChange) {
@@ -541,8 +526,7 @@ TEST_F(RefreshRateControllerTest, ThrottlingUpdatesWhenDisplaysChange) {
   controller_->OnPowerStatusChanged();
 
   // Set the game mode to indicate the user is gaming on the external display.
-  game_mode_controller_->NotifySetGameMode(GameMode::BOREALIS,
-                                           ash::WindowState::Get(window.get()));
+  SetGameMode(WindowState::Get(window.get()), true);
 
   // Expect the state to be 60Hz.
   {
@@ -565,8 +549,7 @@ TEST_F(RefreshRateControllerTest, ThrottlingUpdatesWhenDisplaysChange) {
     EXPECT_EQ(snapshot->current_mode()->refresh_rate(), 120.f);
   }
 
-  game_mode_controller_->NotifySetGameMode(GameMode::OFF,
-                                           ash::WindowState::Get(window.get()));
+  SetGameMode(WindowState::Get(window.get()), false);
 }
 
 TEST_F(RefreshRateControllerTest, ShouldNotThrottleExternalDisplay) {
@@ -665,8 +648,7 @@ TEST_F(RefreshRateControllerTest, ShouldEnableVrrForBorealis) {
   }
 
   // Set the game mode to indicate the user is gaming.
-  game_mode_controller_->NotifySetGameMode(GameMode::BOREALIS,
-                                           ash::WindowState::Get(window.get()));
+  SetGameMode(WindowState::Get(window.get()), true);
 
   // Expect the new state to have VRR enabled on the Borealis display only.
   {
@@ -690,8 +672,7 @@ TEST_F(RefreshRateControllerTest, ShouldEnableVrrForBorealis) {
   }
 
   // Reset the game mode.
-  game_mode_controller_->NotifySetGameMode(GameMode::OFF,
-                                           ash::WindowState::Get(window.get()));
+  SetGameMode(WindowState::Get(window.get()), false);
 
   // Expect the new state to have VRR disabled.
   {
@@ -714,8 +695,7 @@ TEST_F(RefreshRateControllerTest, ShouldEnableVrrForBorealis) {
               GetCompositorForDisplayId(external_id)->vrr_state_for_testing());
   }
 
-  game_mode_controller_->NotifySetGameMode(GameMode::OFF,
-                                           ash::WindowState::Get(window.get()));
+  SetGameMode(WindowState::Get(window.get()), false);
 }
 
 TEST_F(RefreshRateControllerTest, ShouldDisableVrrWithBatterySaverMode) {
@@ -728,8 +708,7 @@ TEST_F(RefreshRateControllerTest, ShouldDisableVrrWithBatterySaverMode) {
       {.bounds = GetPrimaryDisplay().work_area(), .window_id = 0}));
 
   // Set the game mode to indicate the user is gaming.
-  game_mode_controller_->NotifySetGameMode(GameMode::BOREALIS,
-                                           ash::WindowState::Get(window.get()));
+  SetGameMode(WindowState::Get(window.get()), true);
 
   // Expect the initial state to have VRR enabled.
   {
@@ -763,8 +742,7 @@ TEST_F(RefreshRateControllerTest, ShouldDisableVrrWithBatterySaverMode) {
               GetCompositorForDisplayId(display_id)->vrr_state_for_testing());
   }
 
-  game_mode_controller_->NotifySetGameMode(GameMode::OFF,
-                                           ash::WindowState::Get(window.get()));
+  SetGameMode(WindowState::Get(window.get()), false);
 }
 
 TEST_F(RefreshRateControllerTest, VrrUpdatesWhenBorealisWindowMoves) {
@@ -815,8 +793,7 @@ TEST_F(RefreshRateControllerTest, VrrUpdatesWhenBorealisWindowMoves) {
   }
 
   // Set the game mode to indicate the user is gaming on the internal display.
-  game_mode_controller_->NotifySetGameMode(GameMode::BOREALIS,
-                                           ash::WindowState::Get(window.get()));
+  SetGameMode(WindowState::Get(window.get()), true);
 
   // Expect the new state to have VRR enabled on the internal display only.
   {
@@ -873,8 +850,7 @@ TEST_F(RefreshRateControllerTest, VrrUpdatesWhenBorealisWindowMoves) {
         GetCompositorForDisplayId(external.id())->vrr_state_for_testing());
   }
 
-  game_mode_controller_->NotifySetGameMode(GameMode::OFF,
-                                           ash::WindowState::Get(window.get()));
+  SetGameMode(WindowState::Get(window.get()), false);
 }
 
 TEST_F(RefreshRateControllerTest,

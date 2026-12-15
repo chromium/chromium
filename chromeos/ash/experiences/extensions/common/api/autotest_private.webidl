@@ -909,10 +909,6 @@ interface AutotestPrivate {
   // |PromiseValue|: canBeAllowed
   static Promise<boolean> couldAllowCrostini();
 
-  // Installs Borealis without showing the normal installer UI.
-  // |Returns|: Promise that resolves when the operation has completed.
-  static Promise<undefined> installBorealis();
-
   // Register a component with ComponentManagerAsh.
   // |name|: The name of the component.
   // |path|: Path to the component.

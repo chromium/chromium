@@ -87,10 +87,6 @@
 #include "chrome/browser/ash/arc/session/arc_session_manager.h"
 #include "chrome/browser/ash/arc/tracing/arc_app_performance_tracing.h"
 #include "chrome/browser/ash/arc/tracing/arc_app_performance_tracing_session.h"
-#include "chrome/browser/ash/borealis/borealis_installer.h"
-#include "chrome/browser/ash/borealis/borealis_service.h"
-#include "chrome/browser/ash/borealis/borealis_service_factory.h"
-#include "chrome/browser/ash/borealis/borealis_types.mojom.h"
 #include "chrome/browser/ash/bruschetta/bruschetta_installer.h"
 #include "chrome/browser/ash/bruschetta/bruschetta_service.h"
 #include "chrome/browser/ash/bruschetta/bruschetta_service_factory.h"
@@ -2713,77 +2709,6 @@ void AutotestPrivateImportCrostiniFunction::CrostiniImported(
     Respond(NoArguments());
   } else {
     Respond(Error("Error importing crostini"));
-  }
-}
-
-///////////////////////////////////////////////////////////////////////////////
-// AutotestPrivateInstallBorealisFunction
-///////////////////////////////////////////////////////////////////////////////
-
-class AutotestPrivateInstallBorealisFunction::InstallationObserver
-    : public borealis::BorealisInstaller::Observer {
- public:
-  InstallationObserver(
-      Profile* profile,
-      base::OnceCallback<void(std::string)> completion_callback)
-      : observation_(this),
-        completion_callback_(std::move(completion_callback)) {
-    observation_.Observe(
-        &borealis::BorealisServiceFactory::GetForProfile(profile)->Installer());
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(
-            [](Profile* profile) {
-              borealis::BorealisServiceFactory::GetForProfile(profile)
-                  ->Installer()
-                  .Start();
-            },
-            profile));
-  }
-
-  void OnProgressUpdated(double fraction_complete) override {}
-
-  void OnStateUpdated(
-      borealis::BorealisInstaller::InstallingState new_state) override {}
-
-  void OnInstallationEnded(borealis::mojom::InstallResult result,
-                           const std::string& error_description) override {
-    std::move(completion_callback_)
-        .Run(result == borealis::mojom::InstallResult::kSuccess
-                 ? ""
-                 : "Failed to install Borealis: " + error_description);
-  }
-
-  void OnCancelInitiated() override {}
-
- private:
-  base::ScopedObservation<borealis::BorealisInstaller,
-                          borealis::BorealisInstaller::Observer>
-      observation_;
-  base::OnceCallback<void(std::string)> completion_callback_;
-};
-
-AutotestPrivateInstallBorealisFunction::
-    AutotestPrivateInstallBorealisFunction() = default;
-
-AutotestPrivateInstallBorealisFunction::
-    ~AutotestPrivateInstallBorealisFunction() = default;
-
-ExtensionFunction::ResponseAction
-AutotestPrivateInstallBorealisFunction::Run() {
-  Profile* profile = Profile::FromBrowserContext(browser_context());
-  installation_observer_ = std::make_unique<InstallationObserver>(
-      profile,
-      base::BindOnce(&AutotestPrivateInstallBorealisFunction::Complete, this));
-  return RespondLater();
-}
-
-void AutotestPrivateInstallBorealisFunction::Complete(
-    std::string error_or_empty) {
-  if (error_or_empty.empty()) {
-    Respond(NoArguments());
-  } else {
-    Respond(Error(error_or_empty));
   }
 }
 

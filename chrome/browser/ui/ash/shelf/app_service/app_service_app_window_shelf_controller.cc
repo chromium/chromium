@@ -517,11 +517,6 @@ void AppServiceAppWindowShelfController::RegisterWindow(
         arc_tracker_) {
       OnItemDelegateDiscarded(item_controller);
     }
-  } else if (ash::borealis::IsBorealisWindow(window)) {
-    window->SetProperty(chromeos::kUseOverviewToExitFullscreen, true);
-    window->SetProperty(chromeos::kNoExitFullscreenOnLock, true);
-    window->SetProperty(chromeos::kUseOverviewToExitPointerLock, true);
-    window->SetProperty(ash::kShowCursorOnKeypress, true);
   } else if (crostini::IsCrostiniWindow(window)) {
     window->SetProperty(chromeos::kUseOverviewToExitFullscreen, true);
     window->SetProperty(chromeos::kUseOverviewToExitPointerLock, true);

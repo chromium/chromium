@@ -114,7 +114,6 @@ source_set("unit_tests") {
     "//chrome/browser/ash/floating_sso:unit_tests",
     "//chrome/browser/ash/floating_workspace:unit_tests",
     "//chrome/browser/ash/fusebox:unit_tests",
-    "//chrome/browser/ash/game_mode:unit_tests",
     "//chrome/browser/ash/geolocation:unit_tests",
     "//chrome/browser/ash/growth:unit_tests",
     "//chrome/browser/ash/guest_os:unit_tests",

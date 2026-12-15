@@ -10,7 +10,6 @@
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_switches.h"
 #include "ash/constants/webui_url_constants.h"
-#include "ash/display/refresh_rate_controller.h"
 #include "ash/metrics/login_unlock_throughput_recorder.h"
 #include "ash/multi_user/multi_user_window_manager.h"
 #include "ash/public/cpp/new_window_delegate.h"
@@ -108,9 +107,7 @@
 #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/components/browser_delegate/browser_controller.h"
 #include "chromeos/ash/components/dbus/dbus_thread_manager.h"
-#include "chromeos/ash/components/dbus/resourced/resourced_client.h"
 #include "chromeos/ash/components/dbus/session_manager/session_manager_client.h"
-#include "chromeos/ash/components/game_mode/game_mode_controller.h"
 #include "chromeos/ash/components/geolocation/system_location_provider.h"
 #include "chromeos/ash/components/heatmap/heatmap_palm_detector_impl.h"
 #include "chromeos/ash/components/login/readahead/login_readahead_performer.h"
@@ -172,8 +169,6 @@ void CheckIfSanitizeCompleted(const AccountId& account_id) {
 }
 
 }  // namespace
-
-using GameMode = ash::ResourcedClient::GameMode;
 
 namespace internal {
 
@@ -554,14 +549,6 @@ void ChromeBrowserMainExtraPartsAsh::PostProfileInit(Profile* profile,
 
   oobe_dialog_util_ = std::make_unique<ash::OobeDialogUtilImpl>();
 
-  game_mode_controller_ = std::make_unique<game_mode::GameModeController>();
-
-  game_mode_controller_->set_game_mode_changed_callback(
-      base::BindRepeating([](aura::Window* window, GameMode game_mode) {
-        ash::Shell::Get()->refresh_rate_controller()->SetGameMode(
-            window, game_mode == GameMode::BOREALIS);
-      }));
-
   if (ash::features::IsGraduationEnabled()) {
     graduation_manager_ =
         std::make_unique<ash::graduation::GraduationManagerImpl>(
@@ -634,7 +621,6 @@ void ChromeBrowserMainExtraPartsAsh::PostMainMessageLoopRun() {
   tab_cluster_ui_client_.reset();
 
   // Initialized in PostProfileInit (which may not get called in some tests).
-  game_mode_controller_.reset();
   oobe_dialog_util_.reset();
   quick_insert_client_.reset();
   ash_web_view_factory_.reset();

@@ -4579,7 +4579,6 @@ test("ash_unittests") {
     "//chromeos/ash/components/favicon:test_support",
     "//chromeos/ash/components/feature_usage",
     "//chromeos/ash/components/fwupd",
-    "//chromeos/ash/components/game_mode",
     "//chromeos/ash/components/geolocation",
     "//chromeos/ash/components/growth:test_support",
     "//chromeos/ash/components/human_presence",

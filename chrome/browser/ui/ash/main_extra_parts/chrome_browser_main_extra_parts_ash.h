@@ -53,10 +53,6 @@ namespace enterprise_connectors {
 class AshAttestationCleanupManager;
 }
 
-namespace game_mode {
-class GameModeController;
-}
-
 namespace policy {
 class DisplaySettingsHandler;
 }
@@ -176,7 +172,6 @@ class ChromeBrowserMainExtraPartsAsh : public ChromeBrowserMainExtraParts {
   std::unique_ptr<ProjectorClientImpl> projector_client_;
   std::unique_ptr<ProjectorAppClientImpl> projector_app_client_;
   std::unique_ptr<AnnotatorClientImpl> annotator_client_;
-  std::unique_ptr<game_mode::GameModeController> game_mode_controller_;
   std::unique_ptr<ash::VideoConferenceTrayController>
       video_conference_tray_controller_;
   std::unique_ptr<enterprise_connectors::AshAttestationCleanupManager>

@@ -85,8 +85,6 @@ static_library("main_extra_parts") {
     "//chromeos/ash/components/browser_context_helper",
     "//chromeos/ash/components/browser_delegate",
     "//chromeos/ash/components/dbus",
-    "//chromeos/ash/components/dbus/resourced",
-    "//chromeos/ash/components/game_mode",
     "//chromeos/ash/components/geolocation",
     "//chromeos/ash/components/heatmap",
     "//chromeos/ash/components/login/readahead",
