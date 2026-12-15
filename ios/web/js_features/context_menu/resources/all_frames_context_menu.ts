@@ -404,18 +404,11 @@ function processElementForFindElementAtPoint(
       x: centerX - absoluteLeft,
       y: centerY - absoluteTop,
     };
-    // The message will not be sent if `targetOrigin` is null or "about:blank",
-    // so use * which allows the message to be delievered to the contentWindow
-    // regardless of the origin.
-    if (element instanceof HTMLIFrameElement) {
-      let targetOrigin = '*';
-      const iframeSrc = element.src;
-      if (iframeSrc && !iframeSrc.startsWith('about:')) {
-        targetOrigin = iframeSrc;
-      }
-      if (element.contentWindow) {
-        element.contentWindow.postMessage(payload, targetOrigin);
-      }
+    // Use '*' because `element.src` may be empty, invalid, opaque (e.g.
+    // `about:`, `data:`, `javascript:`), or differ from `contentWindow`'s
+    // current origin after redirects, navigations, or sandboxing.
+    if (element instanceof HTMLIFrameElement && element.contentWindow) {
+      element.contentWindow.postMessage(payload, '*');
     }
     return true;
   }

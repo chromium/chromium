@@ -28,6 +28,7 @@
 #import "net/test/embedded_test_server/http_request.h"
 #import "net/test/embedded_test_server/http_response.h"
 #import "testing/gtest_mac.h"
+#import "url/gurl.h"
 
 using base::test::ios::kWaitForJSCompletionTimeout;
 using base::test::ios::WaitUntilConditionOrTimeout;
@@ -709,6 +710,44 @@ TEST_F(ContextMenuJavaScriptFeatureTest, RejectsMalformedContextMenuMessages) {
   EXPECT_EQ("http://child-destination/", flush_params->link_url.spec());
 
   EXPECT_FALSE(pending_future.IsReady());
+}
+
+// Tests that `GetElementAtPoint` resolves a link inside a `data:` iframe with
+// an opaque origin while running in the isolated content world.
+TEST_F(ContextMenuJavaScriptFeatureTest, FetchLinkElementInsideDataIframe) {
+  NSString* html =
+      @"<html><head>"
+       "<meta name='viewport' content='user-scalable=no, width=250'>"
+       "<style>html,body{margin:0;padding:0;}</style>"
+       "<script>"
+       "window.childReady = false;"
+       "window.addEventListener('message', (e) => {"
+       "  if (e.data && e.data.event === 'ready') window.childReady = true;"
+       "});"
+       "</script></head><body>"
+       "<iframe id='child' src=\"data:text/html,"
+       "<html><head><style>html,body{margin:0;padding:0;}</style><script>"
+       "window.addEventListener('load', () => {"
+       "  window.top.postMessage({event: 'ready'}, '*');"
+       "});"
+       "</script></head><body>"
+       "<a href='http://data-destination/' "
+       "style='display:block;width:200px;height:200px;'>DataLink</a>"
+       "</body></html>\" "
+       "style='position:fixed;top:0;left:0;width:200px;height:200px;"
+       "border:none;'></iframe>"
+       "</body></html>";
+  LoadHtml(html);
+
+  ASSERT_TRUE(WaitForFramesReady(@"window.childReady", 2u));
+
+  std::optional<ContextMenuParams> params =
+      FetchElementAtPoint("data-iframe", CGPointMake(50.0, 50.0));
+  ASSERT_TRUE(params.has_value());
+  EXPECT_FALSE(params->is_main_frame);
+  EXPECT_TRUE(params->frame_security_origin.opaque());
+  EXPECT_NSEQ(@"DataLink", params->text);
+  EXPECT_EQ(GURL("http://data-destination/"), params->link_url);
 }
 
 }  // namespace web

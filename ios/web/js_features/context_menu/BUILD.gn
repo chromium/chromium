@@ -73,6 +73,7 @@ source_set("unittests") {
     "//ios/web/test/fakes",
     "//net:test_support",
     "//testing/gtest",
+    "//url",
   ]
 
   sources = [
