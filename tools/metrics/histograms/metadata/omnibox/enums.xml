@@ -462,6 +462,20 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_ui.h:OmniboxEverywhereScreenshareOption) -->
 
+<!-- LINT.IfChange(OmniboxEverywhereWindowChipResult) -->
+
+<enum name="OmniboxEverywhereWindowChipResult">
+  <summary>What happened when the user clicked a window chip.</summary>
+  <int value="0" label="Attached"/>
+  <int value="1" label="Stale chip"/>
+  <int value="2" label="Window closed"/>
+  <int value="3" label="Window not visible"/>
+  <int value="4" label="Busy"/>
+  <int value="5" label="Capture or attach failed"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_ui.h:OmniboxEverywhereWindowChipResult) -->
+
 <!-- LINT.IfChange(OmniboxInlineLocationSuggestionShown) -->
 
 <enum name="OmniboxInlineLocationSuggestionShown">

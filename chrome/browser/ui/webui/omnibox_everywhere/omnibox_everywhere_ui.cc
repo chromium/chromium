@@ -11,6 +11,7 @@
 #include "base/functional/callback.h"
 #include "base/i18n/rtl.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
@@ -127,6 +128,37 @@ bool IsScreenshotCommand(int command_id) {
 // Minimum preferred width for the screenshot Views menu, matching UX specs
 // and the previous dropdown implementation (320px).
 constexpr int kScreenshotMenuWidth = 320;
+
+OmniboxEverywhereUI::WindowChipResult ToWindowChipResult(
+    omnibox_everywhere::WindowChips::AddChipError error) {
+  using AddChipError = omnibox_everywhere::WindowChips::AddChipError;
+  using WindowChipResult = OmniboxEverywhereUI::WindowChipResult;
+  switch (error) {
+    case AddChipError::kWindowClosed:
+      return WindowChipResult::kWindowClosed;
+    case AddChipError::kWindowNotVisible:
+      return WindowChipResult::kWindowNotVisible;
+    case AddChipError::kCaptureFailed:
+      return WindowChipResult::kCaptureFailed;
+  }
+  NOTREACHED();
+}
+
+void RecordWindowChipResult(OmniboxEverywhereUI::WindowChipResult result) {
+  base::UmaHistogramEnumeration("OmniboxEverywhere.WindowChips.Result", result);
+}
+
+void RecordWindowChipAttachDone(
+    base::OnceCallback<void(bool)> callback,
+    base::expected<base::UnguessableToken,
+                   omnibox_everywhere::WindowChips::AddChipError> result) {
+  if (result.has_value()) {
+    RecordWindowChipResult(OmniboxEverywhereUI::WindowChipResult::kAttached);
+  } else {
+    RecordWindowChipResult(ToWindowChipResult(result.error()));
+  }
+  std::move(callback).Run(result.has_value());
+}
 
 class OmniboxEverywhereMostVisitedPrefObserver
     : public MostVisitedPrefObserver {
@@ -1022,15 +1054,29 @@ void OmniboxEverywhereUI::GetWindowChips(
 void OmniboxEverywhereUI::AddWindowChipContext(
     uint32_t chip_id,
     base::OnceCallback<void(bool attached)> callback) {
-  // Resolve the chip now: the chip list can change while the disclosure is
-  // open.
-  std::optional<omnibox_everywhere::WindowId> window =
-      window_chips_ ? window_chips_->GetWindowId(chip_id) : std::nullopt;
   // There is no picker, so the browser requires recent user input in a visible
   // popup.
   content::RenderFrameHost* frame = web_ui()->GetRenderFrameHost();
-  if (!window || !CanCaptureWindowChip() || IsAnyScreenshareInProgress() ||
-      !frame || !frame->ConsumeTransientUserActivation()) {
+  if (!frame || !frame->HasTransientUserActivation() ||
+      !CanCaptureWindowChip()) {
+    std::move(callback).Run(false);
+    return;
+  }
+  // Resolve the chip now: the chip list can change while the disclosure is
+  // open.
+  std::optional<omnibox_everywhere::WindowId> window =
+      window_chips_->GetWindowId(chip_id);
+  if (!window) {
+    RecordWindowChipResult(WindowChipResult::kStaleChip);
+    std::move(callback).Run(false);
+    return;
+  }
+  if (IsAnyScreenshareInProgress()) {
+    RecordWindowChipResult(WindowChipResult::kBusy);
+    std::move(callback).Run(false);
+    return;
+  }
+  if (!frame->ConsumeTransientUserActivation()) {
     std::move(callback).Run(false);
     return;
   }
@@ -1100,6 +1146,17 @@ bool OmniboxEverywhereUI::CanCaptureWindowChip() const {
          CanUseWindowChips() && IsCommandIdEnabled(kScreenshotWindow);
 }
 
+bool OmniboxEverywhereUI::CanStartWindowChipCaptureOrRecordBusy() {
+  if (!CanCaptureWindowChip()) {
+    return false;
+  }
+  if (IsAnyScreenshareInProgress()) {
+    RecordWindowChipResult(WindowChipResult::kBusy);
+    return false;
+  }
+  return true;
+}
+
 bool OmniboxEverywhereUI::IsAnyScreenshareInProgress() const {
   // A capture started from the searchbox keeps running on the omnibox
   // handler's controller after the composebox opens, so check both.
@@ -1112,7 +1169,7 @@ void OmniboxEverywhereUI::CaptureWindowChip(
     omnibox_everywhere::WindowId window,
     base::OnceCallback<void(bool attached)> callback) {
   // The disclosure may have been open for a while, so check again.
-  if (!CanCaptureWindowChip() || IsAnyScreenshareInProgress()) {
+  if (!CanStartWindowChipCaptureOrRecordBusy()) {
     std::move(callback).Run(false);
     return;
   }
@@ -1120,20 +1177,16 @@ void OmniboxEverywhereUI::CaptureWindowChip(
       window,
       base::BindOnce(&OmniboxEverywhereUI::StartWindowChipCapture,
                      weak_factory_.GetWeakPtr()),
-      base::BindOnce(
-          [](base::OnceCallback<void(bool)> callback,
-             base::expected<base::UnguessableToken,
-                            omnibox_everywhere::WindowChips::AddChipError>
-                 result) { std::move(callback).Run(result.has_value()); },
-          std::move(callback)));
+      base::BindOnce(&RecordWindowChipAttachDone, std::move(callback)));
 }
 
 void OmniboxEverywhereUI::StartWindowChipCapture(
     const content::DesktopMediaID& window,
     omnibox_everywhere::WindowChips::CaptureDoneCallback done) {
   // Things may have changed during the window re-check. Returning drops `done`,
-  // which replies false via the wrapper in `AddWindowChipContext()`.
-  if (!CanCaptureWindowChip() || IsAnyScreenshareInProgress()) {
+  // which replies false via the wrapper in `AddWindowChipContext()` without
+  // recording a capture failure.
+  if (!CanStartWindowChipCaptureOrRecordBusy()) {
     return;
   }
   GetContextualSearchboxHandler()->CaptureWindow(window, std::move(done));
