@@ -22,7 +22,6 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/views/accessibility/view_accessibility.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/styled_label.h"
@@ -95,28 +94,6 @@ void VirtualCardEnrollBubbleViews::OnDialogDeclined() {
   if (controller_) {
     controller_->OnDeclineButton();
   }
-}
-
-void VirtualCardEnrollBubbleViews::AddedToWidget() {
-  auto header_view = std::make_unique<views::BoxLayoutView>();
-  header_view->SetOrientation(views::BoxLayout::Orientation::kVertical);
-  header_view->SetInsideBorderInsets(ChromeLayoutProvider::Get()
-                                         ->GetInsetsMetric(views::INSETS_DIALOG)
-                                         .set_bottom(0));
-
-  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
-  auto image =
-      std::make_unique<views::ImageView>(bundle.GetThemedLottieImageNamed(
-          IDR_AUTOFILL_VIRTUAL_CARD_ENROLL_DIALOG_LOTTIE));
-  image->GetViewAccessibility().SetIsInvisible(true);
-  header_view->AddChildView(std::move(image));
-
-  GetBubbleFrameView()->SetHeaderView(std::move(header_view));
-  auto title_view = std::make_unique<views::Label>(
-      GetWindowTitle(), views::style::CONTEXT_DIALOG_TITLE);
-  title_view->SetHorizontalAlignment(gfx::ALIGN_TO_HEAD);
-  title_view->SetMultiLine(true);
-  GetBubbleFrameView()->SetTitleView(std::move(title_view));
 }
 
 std::u16string VirtualCardEnrollBubbleViews::GetWindowTitle() const {
@@ -225,6 +202,26 @@ void VirtualCardEnrollBubbleViews::Init() {
       ->SetID(DialogViewId::LEGAL_MESSAGE_VIEW);
 
   loading_progress_row_ = AddChildView(CreateLoadingProgressRow());
+
+  auto header_view = std::make_unique<views::BoxLayoutView>();
+  header_view->SetOrientation(views::BoxLayout::Orientation::kVertical);
+  header_view->SetInsideBorderInsets(ChromeLayoutProvider::Get()
+                                         ->GetInsetsMetric(views::INSETS_DIALOG)
+                                         .set_bottom(0));
+
+  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+  auto image =
+      std::make_unique<views::ImageView>(bundle.GetThemedLottieImageNamed(
+          IDR_AUTOFILL_VIRTUAL_CARD_ENROLL_DIALOG_LOTTIE));
+  image->GetViewAccessibility().SetIsInvisible(true);
+  header_view->AddChildView(std::move(image));
+
+  SetHeaderView(std::move(header_view));
+  auto title_view = std::make_unique<views::Label>(
+      GetWindowTitle(), views::style::CONTEXT_DIALOG_TITLE);
+  title_view->SetHorizontalAlignment(gfx::ALIGN_TO_HEAD);
+  title_view->SetMultiLine(true);
+  SetTitleView(std::move(title_view));
 }
 
 std::unique_ptr<views::View>

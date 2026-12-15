@@ -36,7 +36,6 @@
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/border.h"
 #include "ui/views/bubble/bubble_border.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/bubble/tooltip_icon.h"
 #include "ui/views/controls/combobox/combobox.h"
 #include "ui/views/controls/label.h"
@@ -82,6 +81,38 @@ void SaveCardOfferBubbleViews::Init() {
   }
 
   SetExtraView(CreateUploadExplanationView());
+
+  int lottie_resource_id;
+  switch (controller()->GetPaymentsBubbleType()) {
+    case PaymentsBubbleType::kUploadSave:
+    case PaymentsBubbleType::kUploadCardholderNameUpdate:
+    case PaymentsBubbleType::kUploadInProgress:
+    case PaymentsBubbleType::kUploadComplete:
+      if (base::FeatureList::IsEnabled(
+              features::kAutofillEnableWalletBrandingV2)) {
+        lottie_resource_id =
+            base::FeatureList::IsEnabled(
+                features::kAutofillEnableGradientGoogleLogos)
+                ? IDR_AUTOFILL_SAVE_CARD_TO_WALLET_GRADIENT_LOTTIE
+                : IDR_AUTOFILL_SAVE_CARD_TO_WALLET_LOTTIE;
+      } else {
+        lottie_resource_id = IDR_AUTOFILL_SAVE_CARD_SECURE_LOTTIE;
+      }
+      break;
+    case PaymentsBubbleType::kLocalCvcSave:
+    case PaymentsBubbleType::kUploadCvcSave:
+      lottie_resource_id = IDR_AUTOFILL_SAVE_SECURITY_CODE_LOTTIE;
+      break;
+    default:
+      lottie_resource_id = IDR_AUTOFILL_SAVE_CARD_LOCAL_LOTTIE;
+  }
+
+  // Set the header image.
+  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+  auto image_view = std::make_unique<views::ImageView>(
+      bundle.GetThemedLottieImageNamed(lottie_resource_id));
+  image_view->GetViewAccessibility().SetIsInvisible(true);
+  SetHeaderView(std::move(image_view));
 }
 
 bool SaveCardOfferBubbleViews::Accept() {
@@ -160,41 +191,6 @@ bool SaveCardOfferBubbleViews::IsDialogButtonEnabled(
   }
 
   return true;
-}
-
-void SaveCardOfferBubbleViews::AddedToWidget() {
-  SaveCardBubbleViews::AddedToWidget();
-  int lottie_resource_id;
-  switch (controller()->GetPaymentsBubbleType()) {
-    case PaymentsBubbleType::kUploadSave:
-    case PaymentsBubbleType::kUploadCardholderNameUpdate:
-    case PaymentsBubbleType::kUploadInProgress:
-    case PaymentsBubbleType::kUploadComplete:
-      if (base::FeatureList::IsEnabled(
-              features::kAutofillEnableWalletBrandingV2)) {
-        lottie_resource_id =
-            base::FeatureList::IsEnabled(
-                features::kAutofillEnableGradientGoogleLogos)
-                ? IDR_AUTOFILL_SAVE_CARD_TO_WALLET_GRADIENT_LOTTIE
-                : IDR_AUTOFILL_SAVE_CARD_TO_WALLET_LOTTIE;
-      } else {
-        lottie_resource_id = IDR_AUTOFILL_SAVE_CARD_SECURE_LOTTIE;
-      }
-      break;
-    case PaymentsBubbleType::kLocalCvcSave:
-    case PaymentsBubbleType::kUploadCvcSave:
-      lottie_resource_id = IDR_AUTOFILL_SAVE_SECURITY_CODE_LOTTIE;
-      break;
-    default:
-      lottie_resource_id = IDR_AUTOFILL_SAVE_CARD_LOCAL_LOTTIE;
-  }
-
-  // Set the header image.
-  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
-  auto image_view = std::make_unique<views::ImageView>(
-      bundle.GetThemedLottieImageNamed(lottie_resource_id));
-  image_view->GetViewAccessibility().SetIsInvisible(true);
-  GetBubbleFrameView()->SetHeaderView(std::move(image_view));
 }
 
 void SaveCardOfferBubbleViews::ContentsChanged(

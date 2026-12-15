@@ -20,7 +20,6 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
 #include "ui/gfx/vector_icon_utils.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/layout/box_layout.h"
@@ -41,6 +40,8 @@ AutofillErrorDialogViewNativeViews::AutofillErrorDialogViewNativeViews(
   SetShowCloseButton(false);
   set_margins(ChromeLayoutProvider::Get()->GetDialogInsetsForContentType(
       views::DialogContentType::kControl, views::DialogContentType::kControl));
+  SetTitleView(std::make_unique<TitleWithIconAfterLabelView>(
+      controller_->GetTitle(), TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
 }
 
 AutofillErrorDialogViewNativeViews::~AutofillErrorDialogViewNativeViews() {
@@ -95,12 +96,6 @@ views::View* AutofillErrorDialogViewNativeViews::GetContentsView() {
   }
 
   return this;
-}
-
-void AutofillErrorDialogViewNativeViews::AddedToWidget() {
-  GetBubbleFrameView()->SetTitleView(
-      std::make_unique<TitleWithIconAfterLabelView>(
-          GetWindowTitle(), TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
 }
 
 std::u16string AutofillErrorDialogViewNativeViews::GetWindowTitle() const {

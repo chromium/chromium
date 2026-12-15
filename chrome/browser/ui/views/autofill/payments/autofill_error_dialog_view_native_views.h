@@ -30,7 +30,6 @@ class AutofillErrorDialogViewNativeViews : public AutofillErrorDialogView,
 
   // DialogDelegate:
   views::View* GetContentsView() override;
-  void AddedToWidget() override;
   std::u16string GetWindowTitle() const override;
   void OnWidgetInitialized() override;
   base::WeakPtr<AutofillErrorDialogView> GetWeakPtr() override;

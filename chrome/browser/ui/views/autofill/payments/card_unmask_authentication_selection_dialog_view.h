@@ -37,7 +37,6 @@ class CardUnmaskAuthenticationSelectionDialogView
   // views::DialogDelegateView:
   bool Accept() override;
   std::u16string GetWindowTitle() const override;
-  void AddedToWidget() override;
 
  private:
   // Initializes the contents of the view and all of its child views.

@@ -31,7 +31,6 @@
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
 #include "ui/views/border.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/combobox/combobox.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
@@ -56,6 +55,9 @@ CardUnmaskPromptViews::CardUnmaskPromptViews(
   SetModalType(ui::mojom::ModalType::kChild);
   set_fixed_width(views::LayoutProvider::Get()->GetDistanceMetric(
       views::DISTANCE_MODAL_DIALOG_PREFERRED_WIDTH));
+  SetTitleView(std::make_unique<TitleWithIconAfterLabelView>(
+      controller_->GetWindowTitle(),
+      TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
 }
 
 CardUnmaskPromptViews::~CardUnmaskPromptViews() {
@@ -208,12 +210,6 @@ void CardUnmaskPromptViews::ShowNewCardLink() {
 views::View* CardUnmaskPromptViews::GetContentsView() {
   InitIfNecessary();
   return this;
-}
-
-void CardUnmaskPromptViews::AddedToWidget() {
-  GetBubbleFrameView()->SetTitleView(
-      std::make_unique<TitleWithIconAfterLabelView>(
-          GetWindowTitle(), TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
 }
 
 std::u16string CardUnmaskPromptViews::GetWindowTitle() const {

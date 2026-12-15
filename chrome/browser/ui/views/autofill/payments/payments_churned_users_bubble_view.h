@@ -40,7 +40,6 @@ class PaymentsChurnedUsersBubbleView : public AutofillLocationBarBubble {
   void Hide() override;
 
   // LocationBarBubbleDelegateView:
-  void AddedToWidget() override;
   std::u16string GetWindowTitle() const override;
   void WindowClosing() override;
   void Init() override;

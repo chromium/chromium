@@ -20,7 +20,6 @@
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/views/accessibility/view_accessibility.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/controls/throbber.h"
@@ -72,46 +71,6 @@ void SaveIbanBubbleView::Hide() {
         GetPaymentsUiClosedReasonFromWidget(GetWidget()));
   }
   controller_ = nullptr;
-}
-
-void SaveIbanBubbleView::AddedToWidget() {
-  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
-  int lottie_resource_id = IDR_AUTOFILL_SAVE_IBAN_LOTTIE;
-  if (base::FeatureList::IsEnabled(features::kAutofillEnableWalletBrandingV2)) {
-    lottie_resource_id = base::FeatureList::IsEnabled(
-                             features::kAutofillEnableGradientGoogleLogos)
-                             ? IDR_AUTOFILL_SAVE_IBAN_TO_WALLET_GRADIENT_LOTTIE
-                             : IDR_AUTOFILL_SAVE_IBAN_TO_WALLET_LOTTIE;
-  }
-  auto image_view = std::make_unique<views::ImageView>(
-      bundle.GetThemedLottieImageNamed(lottie_resource_id));
-  image_view->GetViewAccessibility().SetIsInvisible(true);
-
-  GetBubbleFrameView()->SetHeaderView(std::move(image_view));
-
-  if (controller_->IsUploadSave()) {
-    if (base::FeatureList::IsEnabled(
-            features::kAutofillEnableWalletBrandingV2)) {
-      auto title_view = std::make_unique<views::Label>(
-          GetWindowTitle(), views::style::CONTEXT_DIALOG_TITLE);
-      title_view->SetHorizontalAlignment(gfx::ALIGN_TO_HEAD);
-      title_view->SetMultiLine(true);
-      GetBubbleFrameView()->SetTitleView(std::move(title_view));
-    } else {
-      GetBubbleFrameView()->SetTitleView(
-          std::make_unique<TitleWithIconAfterLabelView>(
-              GetWindowTitle(),
-              TitleWithIconAfterLabelView::Icon::GOOGLE_WALLET));
-    }
-  } else {
-    // Failed server saves should not show a Google Wallet logo, as the card did
-    // not successfully save there.
-    auto title_view = std::make_unique<views::Label>(
-        GetWindowTitle(), views::style::CONTEXT_DIALOG_TITLE);
-    title_view->SetHorizontalAlignment(gfx::ALIGN_TO_HEAD);
-    title_view->SetMultiLine(true);
-    GetBubbleFrameView()->SetTitleView(std::move(title_view));
-  }
 }
 
 std::u16string SaveIbanBubbleView::GetWindowTitle() const {
@@ -299,6 +258,42 @@ void SaveIbanBubbleView::Init() {
     if (controller_->GetIbanBubbleType() == IbanBubbleType::kUploadInProgress) {
       ShowThrobber();
     }
+  }
+
+  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+  int lottie_resource_id = IDR_AUTOFILL_SAVE_IBAN_LOTTIE;
+  if (base::FeatureList::IsEnabled(features::kAutofillEnableWalletBrandingV2)) {
+    lottie_resource_id = base::FeatureList::IsEnabled(
+                             features::kAutofillEnableGradientGoogleLogos)
+                             ? IDR_AUTOFILL_SAVE_IBAN_TO_WALLET_GRADIENT_LOTTIE
+                             : IDR_AUTOFILL_SAVE_IBAN_TO_WALLET_LOTTIE;
+  }
+  auto image_view = std::make_unique<views::ImageView>(
+      bundle.GetThemedLottieImageNamed(lottie_resource_id));
+  image_view->GetViewAccessibility().SetIsInvisible(true);
+
+  SetHeaderView(std::move(image_view));
+
+  if (controller_->IsUploadSave()) {
+    if (base::FeatureList::IsEnabled(
+            features::kAutofillEnableWalletBrandingV2)) {
+      auto title_view = std::make_unique<views::Label>(
+          GetWindowTitle(), views::style::CONTEXT_DIALOG_TITLE);
+      title_view->SetHorizontalAlignment(gfx::ALIGN_TO_HEAD);
+      title_view->SetMultiLine(true);
+      SetTitleView(std::move(title_view));
+    } else {
+      SetTitleView(std::make_unique<TitleWithIconAfterLabelView>(
+          GetWindowTitle(), TitleWithIconAfterLabelView::Icon::GOOGLE_WALLET));
+    }
+  } else {
+    // Failed server saves should not show a Google Wallet logo, as the card did
+    // not successfully save there.
+    auto title_view = std::make_unique<views::Label>(
+        GetWindowTitle(), views::style::CONTEXT_DIALOG_TITLE);
+    title_view->SetHorizontalAlignment(gfx::ALIGN_TO_HEAD);
+    title_view->SetMultiLine(true);
+    SetTitleView(std::move(title_view));
   }
 }
 

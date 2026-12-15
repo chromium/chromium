@@ -16,7 +16,6 @@
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/views/accessibility/view_accessibility.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/layout/fill_layout.h"
 #include "ui/views/view_class_properties.h"
@@ -98,6 +97,9 @@ PaymentsWindowUserConsentDialogView::PaymentsWindowUserConsentDialogView(
   consent_dialog_description_label->SetMultiLine(true);
 
   SetProperty(views::kElementIdentifierKey, kTopViewId);
+  SetTitleView(std::make_unique<TitleWithIconAfterLabelView>(
+      payments_window_user_consent_dialog_controller_->GetWindowTitle(),
+      TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
 }
 
 PaymentsWindowUserConsentDialogView::~PaymentsWindowUserConsentDialogView() =
@@ -110,12 +112,6 @@ void PaymentsWindowUserConsentDialogView::Dismiss() {
 base::WeakPtr<PaymentsWindowUserConsentDialog>
 PaymentsWindowUserConsentDialogView::GetWeakPtr() {
   return weak_ptr_factory_.GetWeakPtr();
-}
-
-void PaymentsWindowUserConsentDialogView::AddedToWidget() {
-  GetBubbleFrameView()->SetTitleView(
-      std::make_unique<TitleWithIconAfterLabelView>(
-          GetWindowTitle(), TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
 }
 
 std::u16string PaymentsWindowUserConsentDialogView::GetWindowTitle() const {

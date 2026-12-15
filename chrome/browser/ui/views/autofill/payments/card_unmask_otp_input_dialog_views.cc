@@ -22,7 +22,6 @@
 #include "ui/color/color_id.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/border.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/controls/throbber.h"
@@ -49,6 +48,9 @@ CardUnmaskOtpInputDialogViews::CardUnmaskOtpInputDialogViews(
   set_margins(ChromeLayoutProvider::Get()->GetDialogInsetsForContentType(
       views::DialogContentType::kControl, views::DialogContentType::kText));
   InitViews();
+  SetTitleView(std::make_unique<TitleWithIconAfterLabelView>(
+      controller_->GetWindowTitle(),
+      TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
 }
 
 CardUnmaskOtpInputDialogViews::~CardUnmaskOtpInputDialogViews() {
@@ -110,12 +112,6 @@ CardUnmaskOtpInputDialogViews::GetWeakPtr() {
 
 std::u16string CardUnmaskOtpInputDialogViews::GetWindowTitle() const {
   return controller_ ? controller_->GetWindowTitle() : u"";
-}
-
-void CardUnmaskOtpInputDialogViews::AddedToWidget() {
-  GetBubbleFrameView()->SetTitleView(
-      std::make_unique<TitleWithIconAfterLabelView>(
-          GetWindowTitle(), TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
 }
 
 bool CardUnmaskOtpInputDialogViews::Accept() {

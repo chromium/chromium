@@ -38,7 +38,6 @@ class BnplTosDialog : public views::DialogDelegateView {
   }
 
   // DialogDelegate:
-  void AddedToWidget() override;
   void OnWidgetInitialized() override;
 
   // Callback for when the tab is detached (closed or moved). Logs to

@@ -35,7 +35,6 @@ class PaymentsWindowUserConsentDialogView
   base::WeakPtr<PaymentsWindowUserConsentDialog> GetWeakPtr() override;
 
   // DialogDelegate:
-  void AddedToWidget() override;
   std::u16string GetWindowTitle() const override;
 
   void OnDialogClosing();

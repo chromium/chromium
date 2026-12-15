@@ -46,7 +46,6 @@ class SaveCardOfferBubbleViews : public SaveCardBubbleViews,
   void Init() override;
   bool Accept() override;
   bool IsDialogButtonEnabled(ui::mojom::DialogButton button) const override;
-  void AddedToWidget() override;
 
   // views::TextfieldController:
   void ContentsChanged(views::Textfield* sender,

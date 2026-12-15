@@ -20,7 +20,6 @@
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/border.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/styled_label.h"
@@ -84,34 +83,6 @@ void SaveCardBubbleViews::OnBeforeBubbleWidgetInit(
     views::Widget::InitParams* params,
     views::Widget* widget) const {
   params->name = "SaveCardBubble";
-}
-
-void SaveCardBubbleViews::AddedToWidget() {
-  // Use a custom title container if offering to upload a server card.
-  // Done when this view is added to the widget, so the bubble frame
-  // view is guaranteed to exist.
-  if (!controller_->IsUploadSave()) {
-    return;
-  }
-
-  bool is_upload_cvc_only_save = controller()->GetPaymentsBubbleType() ==
-                                 PaymentsBubbleType::kUploadCvcSave;
-  if (is_upload_cvc_only_save ||
-      base::FeatureList::IsEnabled(features::kAutofillEnableWalletBrandingV2)) {
-    // CVC-only saves should not show a Google Wallet logo. When
-    // `kAutofillEnableWalletBrandingV2` is enabled the Google Wallet logo
-    // should not be shown during any type of upload save.
-    auto title_view = std::make_unique<views::Label>(
-        GetWindowTitle(), views::style::CONTEXT_DIALOG_TITLE);
-    title_view->SetHorizontalAlignment(gfx::ALIGN_TO_HEAD);
-    title_view->SetMultiLine(true);
-    GetBubbleFrameView()->SetTitleView(std::move(title_view));
-  } else {
-    GetBubbleFrameView()->SetTitleView(
-        std::make_unique<TitleWithIconAfterLabelView>(
-            GetWindowTitle(),
-            TitleWithIconAfterLabelView::Icon::GOOGLE_WALLET));
-  }
 }
 
 std::u16string SaveCardBubbleViews::GetWindowTitle() const {
@@ -320,6 +291,28 @@ void SaveCardBubbleViews::Init() {
           ? views::DialogContentType::kText
           : views::DialogContentType::kControl));
   AddChildView(CreateMainContentView());
+
+  // Use a custom title container if offering to upload a server card.
+  if (!controller_->IsUploadSave()) {
+    return;
+  }
+
+  bool is_upload_cvc_only_save = controller()->GetPaymentsBubbleType() ==
+                                 PaymentsBubbleType::kUploadCvcSave;
+  if (is_upload_cvc_only_save ||
+      base::FeatureList::IsEnabled(features::kAutofillEnableWalletBrandingV2)) {
+    // CVC-only saves should not show a Google Wallet logo. When
+    // `kAutofillEnableWalletBrandingV2` is enabled the Google Wallet logo
+    // should not be shown during any type of upload save.
+    auto title_view = std::make_unique<views::Label>(
+        GetWindowTitle(), views::style::CONTEXT_DIALOG_TITLE);
+    title_view->SetHorizontalAlignment(gfx::ALIGN_TO_HEAD);
+    title_view->SetMultiLine(true);
+    SetTitleView(std::move(title_view));
+  } else {
+    SetTitleView(std::make_unique<TitleWithIconAfterLabelView>(
+        GetWindowTitle(), TitleWithIconAfterLabelView::Icon::GOOGLE_WALLET));
+  }
 }
 
 BEGIN_METADATA(SaveCardBubbleViews)

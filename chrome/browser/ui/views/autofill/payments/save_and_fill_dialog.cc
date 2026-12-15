@@ -14,7 +14,6 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/views/accessibility/view_accessibility.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/controls/throbber.h"
@@ -68,7 +67,7 @@ void SaveAndFillDialog::AddedToWidget() {
       GetWindowTitle(), views::style::CONTEXT_DIALOG_TITLE);
   title_view->SetHorizontalAlignment(gfx::ALIGN_TO_HEAD);
   title_view->SetMultiLine(true);
-  GetBubbleFrameView()->SetTitleView(std::move(title_view));
+  SetTitleView(std::move(title_view));
   SetAccessibleTitle(GetWindowTitle());
 }
 
@@ -276,19 +275,17 @@ void SaveAndFillDialog::DismissThrobberAndUpdateMainView() {
     return;
   }
   if (controller_->GetDialogState() == SaveAndFillDialogState::kUploadDialog) {
-    GetBubbleFrameView()->SetTitleView(
-        std::make_unique<TitleWithIconAfterLabelView>(
-            GetWindowTitle(),
-            base::FeatureList::IsEnabled(
-                features::kAutofillEnableWalletBrandingV2)
-                ? TitleWithIconAfterLabelView::Icon::GOOGLE_WALLET
-                : TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
+    SetTitleView(std::make_unique<TitleWithIconAfterLabelView>(
+        GetWindowTitle(),
+        base::FeatureList::IsEnabled(features::kAutofillEnableWalletBrandingV2)
+            ? TitleWithIconAfterLabelView::Icon::GOOGLE_WALLET
+            : TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
   } else {
     auto title_view = std::make_unique<views::Label>(
         GetWindowTitle(), views::style::CONTEXT_DIALOG_TITLE);
     title_view->SetHorizontalAlignment(gfx::ALIGN_TO_HEAD);
     title_view->SetMultiLine(true);
-    GetBubbleFrameView()->SetTitleView(std::move(title_view));
+    SetTitleView(std::move(title_view));
   }
   SetAccessibleTitle(GetWindowTitle());
 

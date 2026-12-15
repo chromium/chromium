@@ -18,7 +18,6 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/resource/resource_bundle.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/layout_provider.h"
@@ -46,16 +45,6 @@ void MandatoryReauthConfirmationBubbleView::Hide() {
   CloseBubble();
   WindowClosing();
   controller_ = nullptr;
-}
-
-void MandatoryReauthConfirmationBubbleView::AddedToWidget() {
-  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
-  auto* mandatory_reauth_opt_in_banner =
-      bundle.GetImageSkiaNamed(IDR_AUTOFILL_MANDATORY_REAUTH_CONFIRMATION);
-  GetBubbleFrameView()->SetHeaderView(
-      std::make_unique<ThemeTrackingNonAccessibleImageView>(
-          *mandatory_reauth_opt_in_banner, *mandatory_reauth_opt_in_banner,
-          background_color()));
 }
 
 std::u16string MandatoryReauthConfirmationBubbleView::GetWindowTitle() const {
@@ -108,6 +97,13 @@ void MandatoryReauthConfirmationBubbleView::Init() {
                                              link_offset + link_text.length()),
                                   style_info)
                    .Build());
+
+  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+  auto* mandatory_reauth_opt_in_banner =
+      bundle.GetImageSkiaNamed(IDR_AUTOFILL_MANDATORY_REAUTH_CONFIRMATION);
+  SetHeaderView(std::make_unique<ThemeTrackingNonAccessibleImageView>(
+      *mandatory_reauth_opt_in_banner, *mandatory_reauth_opt_in_banner,
+      background_color()));
 }
 
 }  // namespace autofill

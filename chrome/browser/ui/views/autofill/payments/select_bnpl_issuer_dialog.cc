@@ -30,7 +30,6 @@
 #include "ui/base/mojom/dialog_button.mojom-shared.h"
 #include "ui/base/ui_base_types.h"
 #include "ui/views/accessibility/view_accessibility.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/throbber.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/box_layout_view.h"
@@ -175,6 +174,14 @@ SelectBnplIssuerDialog::SelectBnplIssuerDialog(
       link_text.text, std::move(link_info)));
   bnpl_footnote_view_->SetProperty(views::kElementIdentifierKey,
                                    SelectBnplIssuerDialog::kFootnoteViewId);
+
+  std::u16string title = controller_->GetTitle();
+  SetTitleView(std::make_unique<TitleWithIconAfterLabelView>(
+      title, TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
+  SetAccessibleWindowRole(ax::mojom::Role::kDialog);
+  SetAccessibleTitle(l10n_util::GetStringFUTF16(
+      IDS_AUTOFILL_BNPL_SELECT_PROVIDER_TITLE_DESCRIPTION, title,
+      l10n_util::GetStringUTF16(IDS_AUTOFILL_GOOGLE_PAY_LOGO_ACCESSIBLE_NAME)));
 }
 
 SelectBnplIssuerDialog::~SelectBnplIssuerDialog() = default;
@@ -198,19 +205,6 @@ bool SelectBnplIssuerDialog::OnCancelled() {
   // after `controller_->OnUserCancelled()`.
   controller_->OnUserCancelled();
   return false;
-}
-
-void SelectBnplIssuerDialog::AddedToWidget() {
-  std::u16string title = controller_->GetTitle();
-  // The BubbleFrameView is only available after this view is added to the
-  // Widget.
-  GetBubbleFrameView()->SetTitleView(
-      std::make_unique<TitleWithIconAfterLabelView>(
-          title, TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
-  SetAccessibleWindowRole(ax::mojom::Role::kDialog);
-  SetAccessibleTitle(l10n_util::GetStringFUTF16(
-      IDS_AUTOFILL_BNPL_SELECT_PROVIDER_TITLE_DESCRIPTION, title,
-      l10n_util::GetStringUTF16(IDS_AUTOFILL_GOOGLE_PAY_LOGO_ACCESSIBLE_NAME)));
 }
 
 void SelectBnplIssuerDialog::CreateThrobberView() {

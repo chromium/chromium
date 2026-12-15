@@ -10,7 +10,6 @@
 #include "chrome/grit/theme_resources.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/resource/resource_bundle.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/metadata/view_factory.h"
@@ -42,16 +41,6 @@ void MandatoryReauthOptInBubbleView::Hide() {
   controller_ = nullptr;
 }
 
-void MandatoryReauthOptInBubbleView::AddedToWidget() {
-  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
-  auto* mandatory_reauth_opt_in_banner =
-      bundle.GetImageSkiaNamed(IDR_AUTOFILL_MANDATORY_REAUTH_OPT_IN);
-  GetBubbleFrameView()->SetHeaderView(
-      std::make_unique<ThemeTrackingNonAccessibleImageView>(
-          *mandatory_reauth_opt_in_banner, *mandatory_reauth_opt_in_banner,
-          background_color()));
-}
-
 std::u16string MandatoryReauthOptInBubbleView::GetWindowTitle() const {
   return controller_ ? controller_->GetWindowTitle() : std::u16string();
 }
@@ -78,6 +67,13 @@ void MandatoryReauthOptInBubbleView::Init() {
                    .SetMultiLine(true)
                    .SetHorizontalAlignment(gfx::ALIGN_LEFT)
                    .Build());
+
+  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+  auto* mandatory_reauth_opt_in_banner =
+      bundle.GetImageSkiaNamed(IDR_AUTOFILL_MANDATORY_REAUTH_OPT_IN);
+  SetHeaderView(std::make_unique<ThemeTrackingNonAccessibleImageView>(
+      *mandatory_reauth_opt_in_banner, *mandatory_reauth_opt_in_banner,
+      background_color()));
 }
 
 }  // namespace autofill

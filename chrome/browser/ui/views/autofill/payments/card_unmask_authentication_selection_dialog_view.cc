@@ -20,7 +20,6 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/border.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/radio_button.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
@@ -79,6 +78,9 @@ CardUnmaskAuthenticationSelectionDialogView::
   set_margins(ChromeLayoutProvider::Get()->GetDialogInsetsForContentType(
       views::DialogContentType::kText, views::DialogContentType::kText));
   InitViews();
+  SetTitleView(std::make_unique<TitleWithIconAfterLabelView>(
+      controller_->GetWindowTitle(),
+      TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
 }
 
 CardUnmaskAuthenticationSelectionDialogView::
@@ -117,12 +119,6 @@ bool CardUnmaskAuthenticationSelectionDialogView::Accept() {
 std::u16string CardUnmaskAuthenticationSelectionDialogView::GetWindowTitle()
     const {
   return controller_->GetWindowTitle();
-}
-
-void CardUnmaskAuthenticationSelectionDialogView::AddedToWidget() {
-  GetBubbleFrameView()->SetTitleView(
-      std::make_unique<TitleWithIconAfterLabelView>(
-          GetWindowTitle(), TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
 }
 
 void CardUnmaskAuthenticationSelectionDialogView::InitViews() {

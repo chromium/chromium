@@ -71,15 +71,14 @@ void OmniboxAutofillBubbleView::WindowClosing() {
 
 void OmniboxAutofillBubbleView::AddedToWidget() {
   if (controller_ && controller_->ShouldShowGooglePayLogo()) {
-    GetBubbleFrameView()->SetTitleView(
-        std::make_unique<TitleWithIconAfterLabelView>(
-            GetWindowTitle(), TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
+    SetTitleView(std::make_unique<TitleWithIconAfterLabelView>(
+        GetWindowTitle(), TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
   } else {
     auto title_view = std::make_unique<views::Label>(
         GetWindowTitle(), views::style::CONTEXT_DIALOG_TITLE);
     title_view->SetHorizontalAlignment(gfx::ALIGN_TO_HEAD);
     title_view->SetMultiLine(true);
-    GetBubbleFrameView()->SetTitleView(std::move(title_view));
+    SetTitleView(std::move(title_view));
   }
 
   // Set `scroll_view_` after the title view is created that way

@@ -14,7 +14,6 @@
 #include "ui/color/color_id.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/accessibility/view_accessibility.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/separator.h"
 #include "ui/views/controls/styled_label.h"
@@ -124,19 +123,16 @@ void FilledCardInformationBubbleViews::Init() {
   }
 
   AddCardDetailButtons(this);
-}
 
-void FilledCardInformationBubbleViews::AddedToWidget() {
   if (controller_->ShouldShowGooglePayIconInTitle()) {
-    GetBubbleFrameView()->SetTitleView(
-        std::make_unique<TitleWithIconAfterLabelView>(
-            GetWindowTitle(), TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
+    SetTitleView(std::make_unique<TitleWithIconAfterLabelView>(
+        GetWindowTitle(), TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
   } else {
     auto title_view = std::make_unique<views::Label>(
         GetWindowTitle(), views::style::CONTEXT_DIALOG_TITLE);
     title_view->SetHorizontalAlignment(gfx::ALIGN_TO_HEAD);
     title_view->SetMultiLine(true);
-    GetBubbleFrameView()->SetTitleView(std::move(title_view));
+    SetTitleView(std::move(title_view));
   }
 }
 

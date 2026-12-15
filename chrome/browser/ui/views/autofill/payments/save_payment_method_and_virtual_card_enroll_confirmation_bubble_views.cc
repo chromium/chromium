@@ -15,7 +15,6 @@
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/views/accessibility/view_accessibility.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/styled_label.h"
 
@@ -48,36 +47,6 @@ void SavePaymentMethodAndVirtualCardEnrollConfirmationBubbleViews::Hide() {
   if (!controller_hide_callback_.is_null()) {
     std::move(controller_hide_callback_)
         .Run(GetPaymentsUiClosedReasonFromWidget(GetWidget()));
-  }
-}
-
-void SavePaymentMethodAndVirtualCardEnrollConfirmationBubbleViews::
-    AddedToWidget() {
-  if (ui_params_.is_success) {
-    ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
-    auto image =
-        std::make_unique<views::ImageView>(bundle.GetThemedLottieImageNamed(
-            IDR_AUTOFILL_VIRTUAL_CARD_ENROLL_SUCCESS_LOTTIE));
-    image->GetViewAccessibility().SetIsInvisible(true);
-    image->SetBorder(
-        views::CreateEmptyBorder(ChromeLayoutProvider::Get()
-                                     ->GetInsetsMetric(views::INSETS_DIALOG)
-                                     .set_bottom(0)));
-    GetBubbleFrameView()->SetHeaderView(std::move(image));
-  }
-
-  if (ui_params_.should_display_wallet_logo) {
-    GetBubbleFrameView()->SetTitleView(
-        std::make_unique<TitleWithIconAfterLabelView>(
-            GetWindowTitle(),
-            TitleWithIconAfterLabelView::Icon::GOOGLE_WALLET));
-  } else {
-    // Logo visibility is decided by the UI params factories.
-    auto title_view = std::make_unique<views::Label>(
-        GetWindowTitle(), views::style::CONTEXT_DIALOG_TITLE);
-    title_view->SetHorizontalAlignment(gfx::ALIGN_TO_HEAD);
-    title_view->SetMultiLine(true);
-    GetBubbleFrameView()->SetTitleView(std::move(title_view));
   }
 }
 
@@ -125,6 +94,31 @@ void SavePaymentMethodAndVirtualCardEnrollConfirmationBubbleViews::Init() {
         style_info);
   }
   AddChildView(std::move(description));
+
+  if (ui_params_.is_success) {
+    ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+    auto image =
+        std::make_unique<views::ImageView>(bundle.GetThemedLottieImageNamed(
+            IDR_AUTOFILL_VIRTUAL_CARD_ENROLL_SUCCESS_LOTTIE));
+    image->GetViewAccessibility().SetIsInvisible(true);
+    image->SetBorder(
+        views::CreateEmptyBorder(ChromeLayoutProvider::Get()
+                                     ->GetInsetsMetric(views::INSETS_DIALOG)
+                                     .set_bottom(0)));
+    SetHeaderView(std::move(image));
+  }
+
+  if (ui_params_.should_display_wallet_logo) {
+    SetTitleView(std::make_unique<TitleWithIconAfterLabelView>(
+        GetWindowTitle(), TitleWithIconAfterLabelView::Icon::GOOGLE_WALLET));
+  } else {
+    // Logo visibility is decided by the UI params factories.
+    auto title_view = std::make_unique<views::Label>(
+        GetWindowTitle(), views::style::CONTEXT_DIALOG_TITLE);
+    title_view->SetHorizontalAlignment(gfx::ALIGN_TO_HEAD);
+    title_view->SetMultiLine(true);
+    SetTitleView(std::move(title_view));
+  }
 }
 
 SavePaymentMethodAndVirtualCardEnrollConfirmationBubbleViews::

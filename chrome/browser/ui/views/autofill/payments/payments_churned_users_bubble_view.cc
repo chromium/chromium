@@ -21,7 +21,6 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/views/accessibility/view_accessibility.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/throbber.h"
 #include "ui/views/layout/box_layout.h"
@@ -92,32 +91,6 @@ void PaymentsChurnedUsersBubbleView::Hide() {
         GetPaymentsUiClosedReasonFromWidget(GetWidget()));
   }
   controller_ = nullptr;
-}
-
-void PaymentsChurnedUsersBubbleView::AddedToWidget() {
-  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
-  int resource_id;
-  switch (
-      controller_->GetAutofillEnableResurrectingPaymentsUsersTreatmentArm()) {
-    case AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity: {
-      resource_id = IDR_AUTOFILL_SAVE_CARD_SECURE_LOTTIE;
-      break;
-    }
-    case AutofillEnableResurrectingPaymentsUsersTreatmentArm::kConvenience: {
-      resource_id = IDR_AUTOFILL_TURN_ON_PAYMENTS_AUTOFILL_CONVENIENTLY_LOTTIE;
-      break;
-    }
-    case AutofillEnableResurrectingPaymentsUsersTreatmentArm::kMessage:
-      NOTREACHED();
-  }
-  auto image = std::make_unique<views::ImageView>(
-      bundle.GetThemedLottieImageNamed(resource_id));
-  image->GetViewAccessibility().SetIsInvisible(true);
-  image->SetBorder(
-      views::CreateEmptyBorder(ChromeLayoutProvider::Get()
-                                   ->GetInsetsMetric(views::INSETS_DIALOG)
-                                   .set_bottom(0)));
-  GetBubbleFrameView()->SetHeaderView(std::move(image));
 }
 
 std::u16string PaymentsChurnedUsersBubbleView::GetWindowTitle() const {
@@ -202,6 +175,30 @@ void PaymentsChurnedUsersBubbleView::Init() {
       main_content_view->AddChildView(CreateLoadingProgressRow());
 
   AddChildView(std::move(main_content_view));
+
+  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+  int resource_id;
+  switch (
+      controller_->GetAutofillEnableResurrectingPaymentsUsersTreatmentArm()) {
+    case AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity: {
+      resource_id = IDR_AUTOFILL_SAVE_CARD_SECURE_LOTTIE;
+      break;
+    }
+    case AutofillEnableResurrectingPaymentsUsersTreatmentArm::kConvenience: {
+      resource_id = IDR_AUTOFILL_TURN_ON_PAYMENTS_AUTOFILL_CONVENIENTLY_LOTTIE;
+      break;
+    }
+    case AutofillEnableResurrectingPaymentsUsersTreatmentArm::kMessage:
+      NOTREACHED();
+  }
+  auto image = std::make_unique<views::ImageView>(
+      bundle.GetThemedLottieImageNamed(resource_id));
+  image->GetViewAccessibility().SetIsInvisible(true);
+  image->SetBorder(
+      views::CreateEmptyBorder(ChromeLayoutProvider::Get()
+                                   ->GetInsetsMetric(views::INSETS_DIALOG)
+                                   .set_bottom(0)));
+  SetHeaderView(std::move(image));
 }
 
 }  // namespace autofill

@@ -56,7 +56,6 @@ class CardUnmaskOtpInputDialogViews : public CardUnmaskOtpInputDialogView,
 
   // views::DialogDelegateView:
   std::u16string GetWindowTitle() const override;
-  void AddedToWidget() override;
   bool Accept() override;
   views::View* GetInitiallyFocusedView() override;
 

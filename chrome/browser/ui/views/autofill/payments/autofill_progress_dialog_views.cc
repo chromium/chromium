@@ -19,7 +19,6 @@
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/views/accessibility/view_accessibility.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/throbber.h"
 #include "ui/views/layout/box_layout.h"
@@ -181,10 +180,9 @@ void AutofillProgressDialogViews::Dismiss(bool show_confirmation_before_closing,
     label_->GetViewAccessibility().AnnouncePolitely(
         controller_->GetConfirmationMessage());
     progress_throbber_->SetChecked(true);
-    GetBubbleFrameView()->SetTitleView(
-        std::make_unique<TitleWithIconAfterLabelView>(
-            controller_->GetConfirmationTitle(),
-            TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
+    SetTitleView(std::make_unique<TitleWithIconAfterLabelView>(
+        controller_->GetConfirmationTitle(),
+        TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
         FROM_HERE,
         base::BindOnce(&AutofillProgressDialogViews::CloseWidget,
@@ -205,9 +203,8 @@ void AutofillProgressDialogViews::AddedToWidget() {
   CHECK(progress_throbber_, base::NotFatalUntil::M162);
   progress_throbber_->Start();
 
-  GetBubbleFrameView()->SetTitleView(
-      std::make_unique<TitleWithIconAfterLabelView>(
-          GetWindowTitle(), TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
+  SetTitleView(std::make_unique<TitleWithIconAfterLabelView>(
+      GetWindowTitle(), TitleWithIconAfterLabelView::Icon::GOOGLE_PAY));
 }
 
 std::u16string AutofillProgressDialogViews::GetWindowTitle() const {

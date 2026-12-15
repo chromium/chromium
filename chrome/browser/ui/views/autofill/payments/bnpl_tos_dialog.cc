@@ -19,7 +19,6 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/accessibility/view_accessibility.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/separator.h"
 #include "ui/views/controls/throbber.h"
@@ -116,21 +115,17 @@ BnplTosDialog::BnplTosDialog(
                          BnplTosDialog::kThrobberId);
   throbber_->GetViewAccessibility().AnnouncePolitely(l10n_util::GetStringUTF16(
       IDS_AUTOFILL_BNPL_PROGRESS_DIALOG_LOADING_MESSAGE));
-}
 
-BnplTosDialog::~BnplTosDialog() = default;
-
-void BnplTosDialog::AddedToWidget() {
   std::u16string title = controller_->GetTitle();
-  // The view needs to be added to the widget before we can get the bubble frame
-  // view.
-  GetBubbleFrameView()->SetTitleView(
+  SetTitleView(
       std::make_unique<TitleWithIconAfterLabelView>(title, GetTitleIcon()));
   SetAccessibleWindowRole(ax::mojom::Role::kDialog);
   SetAccessibleTitle(
       l10n_util::GetStringFUTF16(IDS_AUTOFILL_BNPL_TOS_TITLE_DESCRIPTION, title,
                                  GetTitleIconAccessibilityString()));
 }
+
+BnplTosDialog::~BnplTosDialog() = default;
 
 void BnplTosDialog::OnWidgetInitialized() {
   views::DialogDelegateView::OnWidgetInitialized();

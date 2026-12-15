@@ -113,14 +113,11 @@ void OfferNotificationBubbleViews::Init() {
               : base::BindRepeating(
                     &OfferNotificationBubbleViews::OnOfferDetailsLinkClicked,
                     base::Unretained(this))));
-}
 
-void OfferNotificationBubbleViews::AddedToWidget() {
   // Offers are surfaced from the user's Google Wallet, so they show the Google
   // Wallet logo next to the title.
-  GetBubbleFrameView()->SetTitleView(
-      std::make_unique<TitleWithIconAfterLabelView>(
-          GetWindowTitle(), TitleWithIconAfterLabelView::Icon::GOOGLE_WALLET));
+  SetTitleView(std::make_unique<TitleWithIconAfterLabelView>(
+      GetWindowTitle(), TitleWithIconAfterLabelView::Icon::GOOGLE_WALLET));
 
   // The Google Wallet logo is shown next to the title, so include it in the
   // accessible title.

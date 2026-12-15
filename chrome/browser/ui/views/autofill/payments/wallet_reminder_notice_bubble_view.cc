@@ -17,7 +17,6 @@
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/views/accessibility/view_accessibility.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/layout/box_layout.h"
@@ -55,21 +54,6 @@ void WalletReminderNoticeBubbleView::Hide() {
   WindowClosing();
 }
 
-void WalletReminderNoticeBubbleView::AddedToWidget() {
-  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
-  auto image_view =
-      std::make_unique<views::ImageView>(bundle.GetThemedLottieImageNamed(
-          IDR_AUTOFILL_WALLET_REMINDER_NOTICE_LOTTIE));
-  image_view->GetViewAccessibility().SetIsInvisible(true);
-  GetBubbleFrameView()->SetHeaderView(std::move(image_view));
-
-  auto title_view = std::make_unique<views::Label>(
-      GetWindowTitle(), views::style::CONTEXT_DIALOG_TITLE);
-  title_view->SetHorizontalAlignment(gfx::ALIGN_TO_HEAD);
-  title_view->SetMultiLine(true);
-  GetBubbleFrameView()->SetTitleView(std::move(title_view));
-}
-
 std::u16string WalletReminderNoticeBubbleView::GetWindowTitle() const {
   return controller_ ? controller_->GetWindowTitle() : std::u16string();
 }
@@ -85,21 +69,32 @@ void WalletReminderNoticeBubbleView::Init() {
   SetLayoutManager(std::make_unique<views::BoxLayout>(
       views::BoxLayout::Orientation::kVertical));
 
-  if (!controller_) {
-    return;
-  }
-  const LegalMessageLines& legal_message_lines =
-      controller_->GetLegalMessageLines();
-  if (legal_message_lines.empty()) {
-    return;
+  if (controller_) {
+    const LegalMessageLines& legal_message_lines =
+        controller_->GetLegalMessageLines();
+    if (!legal_message_lines.empty()) {
+      AddChildView(CreateLegalMessageView(
+          legal_message_lines,
+          /*user_email=*/std::u16string(),
+          /*user_avatar=*/ui::ImageModel(),
+          base::BindRepeating(
+              &WalletReminderNoticeBubbleController::OnLinkClicked,
+              controller_)));
+    }
   }
 
-  AddChildView(CreateLegalMessageView(
-      legal_message_lines,
-      /*user_email=*/std::u16string(),
-      /*user_avatar=*/ui::ImageModel(),
-      base::BindRepeating(&WalletReminderNoticeBubbleController::OnLinkClicked,
-                          controller_)));
+  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+  auto image_view =
+      std::make_unique<views::ImageView>(bundle.GetThemedLottieImageNamed(
+          IDR_AUTOFILL_WALLET_REMINDER_NOTICE_LOTTIE));
+  image_view->GetViewAccessibility().SetIsInvisible(true);
+  SetHeaderView(std::move(image_view));
+
+  auto title_view = std::make_unique<views::Label>(
+      GetWindowTitle(), views::style::CONTEXT_DIALOG_TITLE);
+  title_view->SetHorizontalAlignment(gfx::ALIGN_TO_HEAD);
+  title_view->SetMultiLine(true);
+  SetTitleView(std::move(title_view));
 }
 
 BEGIN_METADATA(WalletReminderNoticeBubbleView)
