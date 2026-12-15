@@ -178,7 +178,7 @@ const base::FeatureParam<bool> kOmniboxEverywhereProfilePickerParam{
     &kOmniboxEverywhere, "ProfilePicker", true};
 // Controls whether WebUI menus in OmniboxEverywhere use unbounded dialogs.
 const base::FeatureParam<bool> kOmniboxEverywhereUnboundedParam{
-    &kOmniboxEverywhere, "OmniboxEverywhereUnbounded", false};
+    &kOmniboxEverywhere, "OmniboxEverywhereUnbounded", true};
 // Controls showing most visited tiles in OmniboxEverywhere.
 const base::FeatureParam<bool> kOmniboxEverywhereMostVisitedParam{
     &kOmniboxEverywhere, "MostVisited", true};
@@ -405,6 +405,11 @@ bool ShouldHostUnboundedOmniboxInLocationBar() {
   // of the location bar. Without it the dropdown would be clipped.
   return internal::IsWebUIOmniboxFullPopupEnabled() &&
          kWebUIOmniboxFullPopupHostUnboundedInLocationBar.Get() &&
+         base::FeatureList::IsEnabled(blink::features::kUnboundedElement);
+}
+
+bool IsOmniboxEverywhereUnboundedEnabled() {
+  return kOmniboxEverywhereUnboundedParam.Get() &&
          base::FeatureList::IsEnabled(blink::features::kUnboundedElement);
 }
 
