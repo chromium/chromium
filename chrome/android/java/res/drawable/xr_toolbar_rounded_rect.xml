@@ -11,7 +11,6 @@ found in the LICENSE file.
     android:width="24dp"
     android:height="24dp"
     android:gravity="center"
-    android:background="@color/xr_toolbar_bg"
     android:shape="rectangle">
     <solid android:color="?attr/colorSurface"/>
     <corners android:radius="@dimen/hub_xr_background_rounded_corner_radius"/>
