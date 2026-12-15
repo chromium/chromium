@@ -57,6 +57,11 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
   // Measured heights of the worklog and the intervention.
   NSLayoutConstraint* _worklogHeightConstraint;
   NSLayoutConstraint* _interventionHeightConstraint;
+  // Pins the intervention to the bottom of `self.view`, lifted above the
+  // keyboard while it has focus.
+  NSLayoutConstraint* _interventionBottomConstraint;
+  // Last keyboard end frame, in screen coordinates.
+  CGRect _keyboardFrame;
   // Width at which `_interventionHeightConstraint` was last measured.
   CGFloat _interventionMeasurementWidth;
   // Pins `_geminiContentView` between the worklog and the intervention, instead
@@ -139,6 +144,10 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
 
   if (_worklogViewController) {
     [self addActuationSubviews];
+    [defaultCenter addObserver:self
+                      selector:@selector(keyboardWillChangeFrame:)
+                          name:UIKeyboardWillChangeFrameNotification
+                        object:nil];
   }
   // Applies the actuation state set before the view loaded.
   [self updateActuationLayout];
@@ -153,6 +162,8 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
       [self interventionWidth] != _interventionMeasurementWidth) {
     [self updateInterventionHeight];
   }
+  // The sheet expands as the keyboard shows, changing the keyboard overlap.
+  [self updateInterventionKeyboardLift];
 }
 
 #pragma mark - ActuationWorklogViewControllerDelegate
@@ -338,6 +349,31 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
       fittingHeightForWidth:_interventionMeasurementWidth];
 }
 
+// Lifts the focused intervention above the keyboard, capped at the worklog to
+// keep `_interventionBottomConstraint` satisfiable without affecting the sheet.
+- (void)updateInterventionKeyboardLift {
+  if (!_worklogViewController) {
+    return;
+  }
+  CGFloat lift = 0;
+  // Converting `_keyboardFrame` from screen coordinates requires a window.
+  if (_actuationActive && self.view.window && !CGRectIsEmpty(_keyboardFrame) &&
+      GetFirstResponderSubview(_interventionViewController.view)) {
+    CGRect keyboardFrame =
+        [self.view convertRect:_keyboardFrame
+            fromCoordinateSpace:self.view.window.screen.coordinateSpace];
+    CGFloat overlap =
+        CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(keyboardFrame);
+    CGFloat actuationHeight = _worklogHeightConstraint.constant +
+                              _interventionHeightConstraint.constant;
+    CGFloat room = CGRectGetHeight(self.view.bounds) -
+                   [self containerHeightForActuationHeight:actuationHeight];
+    lift = std::max<CGFloat>(0, std::min(overlap, room));
+  }
+  _interventionBottomConstraint.constant =
+      kActuationContainerInsets.bottom + lift;
+}
+
 // Adds the zero-state view controller to `containerStack`.
 - (void)addZeroStateToContainer:(UIStackView*)containerStack {
   _zeroStateBackgroundView =
@@ -387,25 +423,14 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
   _interventionHeightConstraint =
       [interventionView.heightAnchor constraintEqualToConstant:0];
   // Optional, so that the intervention slides below the worklog and is clipped
-  // when the sheet is too short for both. Lower than
-  // `interventionKeyboardConstraint` so the keyboard pushes it up.
-  NSLayoutConstraint* interventionBottomConstraint = [self.view.bottomAnchor
+  // when the sheet is too short for both.
+  _interventionBottomConstraint = [self.view.bottomAnchor
       constraintEqualToAnchor:interventionView.bottomAnchor
                      constant:kActuationContainerInsets.bottom];
-  interventionBottomConstraint.priority = UILayoutPriorityRequired - 2;
-  // Lifts the intervention above the keyboard, without overlapping the worklog.
-  // Ignoring the bottom safe area makes this a no-op without a keyboard.
-  self.view.keyboardLayoutGuide.usesBottomSafeArea = NO;
-  NSLayoutConstraint* interventionKeyboardConstraint =
-      [self.view.keyboardLayoutGuide.topAnchor
-          constraintGreaterThanOrEqualToAnchor:interventionView.bottomAnchor
-                                      constant:kActuationContainerInsets
-                                                   .bottom];
-  interventionKeyboardConstraint.priority = UILayoutPriorityRequired - 1;
+  _interventionBottomConstraint.priority = UILayoutPriorityRequired - 1;
   [NSLayoutConstraint activateConstraints:@[
     _interventionHeightConstraint,
-    interventionBottomConstraint,
-    interventionKeyboardConstraint,
+    _interventionBottomConstraint,
     // Never overlaps the worklog.
     [interventionView.topAnchor
         constraintGreaterThanOrEqualToAnchor:worklogView.bottomAnchor],
@@ -426,6 +451,9 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
 
 // Called right before the keyboard is shown.
 - (void)keyboardWillShow:(NSNotification*)notification {
+  // Focus may move to or from the intervention without a keyboard frame change.
+  [self updateInterventionKeyboardLiftAlongsideKeyboard:notification];
+
   // Only proceed if the keyboard appeared because the view inside this
   // container or its subviews are the first responder.
   if (!GetFirstResponderSubview(self.view)) {
@@ -443,6 +471,42 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
 // Called after the keyboard is hidden.
 - (void)keyboardDidHide:(NSNotification*)notification {
   [self.mutator keyboardDidHide];
+}
+
+// Called before the keyboard shows, hides or changes frame.
+- (void)keyboardWillChangeFrame:(NSNotification*)notification {
+  _keyboardFrame =
+      [notification.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+  [self updateInterventionKeyboardLiftAlongsideKeyboard:notification];
+}
+
+// Updates the intervention's keyboard lift, animated alongside the keyboard
+// change described by `notification`.
+- (void)updateInterventionKeyboardLiftAlongsideKeyboard:
+    (NSNotification*)notification {
+  if (!_worklogViewController) {
+    return;
+  }
+  CGFloat previousConstant = _interventionBottomConstraint.constant;
+  [self updateInterventionKeyboardLift];
+  // Leaves the layout of the Gemini SDK view out of the keyboard animation.
+  if (_interventionBottomConstraint.constant == previousConstant) {
+    return;
+  }
+  NSDictionary* userInfo = notification.userInfo;
+  NSTimeInterval duration =
+      [userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue];
+  // Shifts the keyboard curve into the options' curve bits to match its motion.
+  UIViewAnimationOptions options =
+      [userInfo[UIKeyboardAnimationCurveUserInfoKey] integerValue] << 16 |
+      UIViewAnimationOptionBeginFromCurrentState;
+  [UIView animateWithDuration:duration
+                        delay:0
+                      options:options
+                   animations:^{
+                     [self.view layoutIfNeeded];
+                   }
+                   completion:nil];
 }
 
 @end
