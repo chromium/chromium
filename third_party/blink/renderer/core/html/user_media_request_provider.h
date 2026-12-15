@@ -26,6 +26,8 @@ class CORE_EXPORT UserMediaRequestProvider
       HTMLMediaCaptureElementBase*,
       const Vector<mojom::blink::PermissionDescriptorPtr>&) = 0;
 
+  virtual void CancelRequest(HTMLMediaCaptureElementBase*);
+
   void Trace(Visitor*) const override;
 
  protected:

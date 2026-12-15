@@ -72,6 +72,7 @@ class MockUserMediaRequestProvider final
               (HTMLMediaCaptureElementBase*,
                const Vector<mojom::blink::PermissionDescriptorPtr>&),
               (override));
+  MOCK_METHOD(void, CancelRequest, (HTMLMediaCaptureElementBase*), (override));
 
   static MockUserMediaRequestProvider* CreateAndProvideTo(
       LocalDOMWindow& window) {
@@ -99,6 +100,35 @@ TEST_F(HTMLUserMediaElementTest, BranchingLogicBasedOnTypeAttribute) {
   // Setting type should not change the element to legacy mode.
   element->setAttribute(html_names::kTypeAttr, AtomicString("camera"));
   EXPECT_FALSE(element->IsLegacyMode());
+}
+
+TEST_F(HTMLUserMediaElementTest, CancelRequestOnRemovedFrom) {
+  MockUserMediaRequestProvider* provider =
+      MockUserMediaRequestProvider::CreateAndProvideTo(
+          *GetDocument().domWindow());
+
+  auto* element = MakeGarbageCollected<HTMLUserMediaElement>(GetDocument());
+  GetDocument().body()->appendChild(element);
+  element->SetMediaStreamRequestStartTimeForTesting(base::TimeTicks::Now());
+  EXPECT_FALSE(element->MediaStreamRequestStartTime().is_null());
+
+  EXPECT_CALL(*provider, CancelRequest(element)).Times(1);
+  element->remove();
+  EXPECT_TRUE(element->MediaStreamRequestStartTime().is_null());
+}
+
+TEST_F(HTMLUserMediaElementTest,
+       NoCancelRequestOnRemovedFromWhenNoRequestInFlight) {
+  MockUserMediaRequestProvider* provider =
+      MockUserMediaRequestProvider::CreateAndProvideTo(
+          *GetDocument().domWindow());
+
+  auto* element = MakeGarbageCollected<HTMLUserMediaElement>(GetDocument());
+  GetDocument().body()->appendChild(element);
+  EXPECT_TRUE(element->MediaStreamRequestStartTime().is_null());
+
+  EXPECT_CALL(*provider, CancelRequest(testing::_)).Times(0);
+  element->remove();
 }
 
 TEST_F(HTMLUserMediaElementTest, StartRequestOnClick) {

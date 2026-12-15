@@ -69,6 +69,18 @@ void HTMLMediaCaptureElementBase::Trace(Visitor* visitor) const {
   Supplementable<HTMLMediaCaptureElementBase>::Trace(visitor);
 }
 
+void HTMLMediaCaptureElementBase::RemovedFrom(ContainerNode& insertion_point) {
+  HTMLCapabilityElementBase::RemovedFrom(insertion_point);
+  if (!media_stream_request_start_time_.is_null()) {
+    ResetMediaStreamRequestTime();
+    if (LocalDOMWindow* window = GetDocument().domWindow()) {
+      if (auto* provider = UserMediaRequestProvider::From(*window)) {
+        provider->CancelRequest(this);
+      }
+    }
+  }
+}
+
 void HTMLMediaCaptureElementBase::OnPermissionStatusChange(
     mojom::blink::PermissionName permission_name,
     mojom::blink::PermissionStatus status) {

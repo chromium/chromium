@@ -21,6 +21,8 @@ UserMediaRequestProvider* UserMediaRequestProvider::From(
 UserMediaRequestProvider::UserMediaRequestProvider(LocalDOMWindow& window)
     : Supplement<LocalDOMWindow>(window) {}
 
+void UserMediaRequestProvider::CancelRequest(HTMLMediaCaptureElementBase*) {}
+
 void UserMediaRequestProvider::Trace(Visitor* visitor) const {
   Supplement<LocalDOMWindow>::Trace(visitor);
 }

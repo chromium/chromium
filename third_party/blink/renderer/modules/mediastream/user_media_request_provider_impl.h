@@ -8,6 +8,7 @@
 #include "third_party/blink/renderer/core/html/user_media_request_provider.h"
 #include "third_party/blink/renderer/modules/mediastream/user_media_request.h"
 #include "third_party/blink/renderer/modules/modules_export.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 
 namespace blink {
 
@@ -28,10 +29,16 @@ class MODULES_EXPORT UserMediaRequestProviderCallbacks final
                CaptureController* capture_controller,
                UserMediaRequestResult result) override;
 
+  void Cancel() { cancelled_ = true; }
+  void SetRequest(UserMediaRequest* request) { request_ = request; }
+  UserMediaRequest* Request() { return request_; }
+
   void Trace(Visitor* visitor) const override;
 
  private:
   WeakMember<HTMLMediaCaptureElementBase> element_;
+  WeakMember<UserMediaRequest> request_;
+  bool cancelled_ = false;
 };
 
 class MODULES_EXPORT UserMediaRequestProviderImpl final
@@ -45,6 +52,15 @@ class MODULES_EXPORT UserMediaRequestProviderImpl final
   void StartRequest(
       HTMLMediaCaptureElementBase*,
       const Vector<mojom::blink::PermissionDescriptorPtr>&) override;
+
+  void CancelRequest(HTMLMediaCaptureElementBase*) override;
+
+  void Trace(Visitor* visitor) const override;
+
+ private:
+  HeapHashMap<WeakMember<HTMLMediaCaptureElementBase>,
+              WeakMember<UserMediaRequestProviderCallbacks>>
+      pending_requests_;
 };
 
 }  // namespace blink

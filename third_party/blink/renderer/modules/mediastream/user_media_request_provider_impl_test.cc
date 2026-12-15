@@ -493,4 +493,95 @@ TEST_F(UserMediaRequestProviderImplTest, MetricsCallbacksOnErrorAndCancel) {
   }
 }
 
+TEST_F(UserMediaRequestProviderImplTest,
+       CallbacksOnSuccessStopsTracksWhenCancelled) {
+  auto* element = MakeGarbageCollected<HTMLUserMediaElement>(GetDocument());
+  auto* callbacks =
+      MakeGarbageCollected<UserMediaRequestProviderCallbacks>(element);
+
+  auto* stream_listener = MakeGarbageCollected<TestEventListener>();
+  element->addEventListener(event_type_names::kStream, stream_listener);
+
+  auto* mock_track = MakeGarbageCollected<MockMediaStreamTrack>();
+  EXPECT_CALL(*mock_track, stopTrack(testing::_)).Times(1);
+
+  MediaStreamTrackVector tracks = {mock_track};
+  auto* stream =
+      MediaStream::Create(GetDocument().GetExecutionContext(), tracks);
+  MediaStreamVector streams = {stream};
+
+  callbacks->Cancel();
+  callbacks->OnSuccess(streams, /*capture_controller=*/nullptr);
+
+  EXPECT_EQ(HTMLUserMediaElementMediaStream::stream(*element), nullptr);
+  test::RunPendingTasks();
+  EXPECT_FALSE(stream_listener->fired());
+}
+
+TEST_F(UserMediaRequestProviderImplTest,
+       CallbacksOnSuccessStopsTracksWhenElementNull) {
+  auto* callbacks =
+      MakeGarbageCollected<UserMediaRequestProviderCallbacks>(nullptr);
+
+  auto* mock_track = MakeGarbageCollected<MockMediaStreamTrack>();
+  EXPECT_CALL(*mock_track, stopTrack(testing::_)).Times(1);
+
+  MediaStreamTrackVector tracks = {mock_track};
+  auto* stream =
+      MediaStream::Create(GetDocument().GetExecutionContext(), tracks);
+  MediaStreamVector streams = {stream};
+
+  callbacks->OnSuccess(streams, /*capture_controller=*/nullptr);
+}
+
+TEST_F(UserMediaRequestProviderImplTest,
+       CallbacksOnErrorSuppressedWhenCancelled) {
+  V8TestingScope scope;
+  auto* element = MakeGarbageCollected<HTMLUserMediaElement>(GetDocument());
+  auto* callbacks =
+      MakeGarbageCollected<UserMediaRequestProviderCallbacks>(element);
+
+  auto* error_listener = MakeGarbageCollected<TestEventListener>();
+  element->addEventListener(event_type_names::kError, error_listener);
+
+  DOMException* dom_exception =
+      DOMException::Create("Some error", "NotReadableError");
+  V8MediaStreamError* error =
+      MakeGarbageCollected<V8UnionDOMExceptionOrOverconstrainedError>(
+          dom_exception);
+
+  callbacks->Cancel();
+  callbacks->OnError(nullptr, error, nullptr,
+                     UserMediaRequestResult::kNotReadableError);
+  test::RunPendingTasks();
+
+  EXPECT_FALSE(error_listener->fired());
+  EXPECT_EQ(element->error(), nullptr);
+}
+
+TEST_F(UserMediaRequestProviderImplTest,
+       CallbacksOnSuccessStopsTracksWhenNoMatchingTrack) {
+  ScopedCameraAndMicrophoneElementsForTest scoped_feature(true);
+  auto* element = MakeGarbageCollected<HTMLCameraElement>(GetDocument());
+  auto* callbacks =
+      MakeGarbageCollected<UserMediaRequestProviderCallbacks>(element);
+
+  // Provide an audio track when a camera element expects a video track.
+  auto* mock_audio_track = MakeGarbageCollected<MockMediaStreamTrack>();
+  mock_audio_track->SetKind("audio");
+  EXPECT_CALL(*mock_audio_track, stopTrack(testing::_)).Times(1);
+
+  MediaStreamTrackVector tracks = {mock_audio_track};
+  auto* stream =
+      MediaStream::Create(GetDocument().GetExecutionContext(), tracks);
+  MediaStreamVector streams = {stream};
+
+  callbacks->OnSuccess(streams, /*capture_controller=*/nullptr);
+}
+
+TEST_F(UserMediaRequestProviderImplTest, CancelRequestNullElementIsNoOp) {
+  auto* provider = UserMediaRequestProvider::From(*GetDocument().domWindow());
+  provider->CancelRequest(nullptr);
+}
+
 }  // namespace blink

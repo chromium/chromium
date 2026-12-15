@@ -33,6 +33,7 @@ class CORE_EXPORT HTMLMediaCaptureElementBase
   bool IsHTMLMediaCaptureElementBase() const final { return true; }
 
   // HTMLCapabilityElementBase
+  void RemovedFrom(ContainerNode& insertion_point) override;
   void OnPermissionStatusChange(mojom::blink::PermissionName permission_name,
                                 mojom::blink::PermissionStatus status) override;
   void OnEmbeddedPermissionsDecided(

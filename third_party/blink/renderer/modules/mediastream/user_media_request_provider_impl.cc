@@ -32,6 +32,23 @@
 
 namespace blink {
 
+namespace {
+
+void StopAllTracks(const MediaStreamVector& streams) {
+  for (MediaStream* stream : streams) {
+    if (!stream) {
+      continue;
+    }
+    for (MediaStreamTrack* track : stream->getTracks()) {
+      if (track) {
+        track->stopTrack(track->GetExecutionContext());
+      }
+    }
+  }
+}
+
+}  // namespace
+
 UserMediaRequestProviderCallbacks::UserMediaRequestProviderCallbacks(
     HTMLMediaCaptureElementBase* element)
     : element_(element) {}
@@ -39,7 +56,9 @@ UserMediaRequestProviderCallbacks::UserMediaRequestProviderCallbacks(
 void UserMediaRequestProviderCallbacks::OnSuccess(
     const MediaStreamVector& streams,
     CaptureController* capture_controller) {
-  if (!element_) {
+  request_ = nullptr;
+  if (cancelled_ || !element_) {
+    StopAllTracks(streams);
     return;
   }
 
@@ -71,6 +90,7 @@ void UserMediaRequestProviderCallbacks::OnSuccess(
       track_element->EnqueueEvent(*Event::Create(event_type_names::kTrack),
                                   TaskType::kDOMManipulation);
     } else {
+      StopAllTracks(streams);
       element_->SetError(MakeGarbageCollected<DOMException>(
           DOMExceptionCode::kNotFoundError, "No matching media track found"));
       element_->EnqueueEvent(*Event::Create(event_type_names::kError),
@@ -89,7 +109,8 @@ void UserMediaRequestProviderCallbacks::OnError(
     const V8MediaStreamError* error,
     CaptureController* capture_controller,
     UserMediaRequestResult result) {
-  if (element_ && element_->GetExecutionContext()) {
+  request_ = nullptr;
+  if (!cancelled_ && element_ && element_->GetExecutionContext()) {
     base::TimeTicks start_time = element_->MediaStreamRequestStartTime();
     element_->ResetMediaStreamRequestTime();
     DOMException* dom_exception = nullptr;
@@ -161,6 +182,7 @@ void UserMediaRequestProviderCallbacks::OnError(
 
 void UserMediaRequestProviderCallbacks::Trace(Visitor* visitor) const {
   visitor->Trace(element_);
+  visitor->Trace(request_);
   UserMediaRequest::Callbacks::Trace(visitor);
 }
 
@@ -316,10 +338,11 @@ void UserMediaRequestProviderImpl::StartRequest(
   }
 
   ExceptionState exception_state(window->GetIsolate());
-  UserMediaRequest* request = UserMediaRequest::Create(
-      window, client, UserMediaRequestType::kUserMedia, request_constraints,
-      MakeGarbageCollected<UserMediaRequestProviderCallbacks>(element),
-      exception_state);
+  auto* callbacks =
+      MakeGarbageCollected<UserMediaRequestProviderCallbacks>(element);
+  UserMediaRequest* request =
+      UserMediaRequest::Create(window, client, UserMediaRequestType::kUserMedia,
+                               request_constraints, callbacks, exception_state);
 
   if (exception_state.HadException()) {
     RecordCapabilityElementMediaRequestOutcome(
@@ -336,8 +359,42 @@ void UserMediaRequestProviderImpl::StartRequest(
   }
 
   if (request) {
+    CancelRequest(element);
+    callbacks->SetRequest(request);
+    pending_requests_.Set(element, callbacks);
     request->Start();
   }
+}
+
+void UserMediaRequestProviderImpl::CancelRequest(
+    HTMLMediaCaptureElementBase* element) {
+  if (!element) {
+    return;
+  }
+  auto it = pending_requests_.find(element);
+  if (it == pending_requests_.end()) {
+    return;
+  }
+  UserMediaRequestProviderCallbacks* callbacks = it->value;
+  pending_requests_.erase(it);
+  if (!callbacks) {
+    return;
+  }
+  callbacks->Cancel();
+  UserMediaRequest* request = callbacks->Request();
+  if (!request) {
+    return;
+  }
+  if (LocalDOMWindow* window = GetSupplementable()) {
+    if (UserMediaClient* client = UserMediaClient::From(window)) {
+      client->CancelUserMediaRequest(request);
+    }
+  }
+}
+
+void UserMediaRequestProviderImpl::Trace(Visitor* visitor) const {
+  visitor->Trace(pending_requests_);
+  UserMediaRequestProvider::Trace(visitor);
 }
 
 }  // namespace blink
