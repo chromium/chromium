@@ -31,6 +31,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "cached_storage_area_test.cc",
+    "dom_window_storage_test.cc",
     "storage_area_map_test.cc",
     "storage_controller_test.cc",
     "storage_namespace_test.cc",

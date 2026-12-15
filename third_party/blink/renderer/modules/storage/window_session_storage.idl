@@ -6,6 +6,6 @@
 [
     ImplementedAs=DOMWindowStorage
 ] interface mixin WindowSessionStorage {
-  [LogActivity=GetterOnly, RaisesException=Getter] readonly attribute Storage sessionStorage;
+  [CallWith=ScriptState, LogActivity=GetterOnly, RaisesException=Getter] readonly attribute Storage sessionStorage;
 };
 Window includes WindowSessionStorage;

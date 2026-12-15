@@ -14,6 +14,7 @@ namespace blink {
 
 class ExceptionState;
 class LocalDOMWindow;
+class ScriptState;
 class StorageArea;
 
 class DOMWindowStorage final : public GarbageCollected<DOMWindowStorage>,
@@ -22,8 +23,12 @@ class DOMWindowStorage final : public GarbageCollected<DOMWindowStorage>,
   static const char kSupplementName[];
 
   static DOMWindowStorage& From(LocalDOMWindow&);
-  static StorageArea* sessionStorage(LocalDOMWindow&, ExceptionState&);
-  static StorageArea* localStorage(LocalDOMWindow&, ExceptionState&);
+  static StorageArea* sessionStorage(ScriptState*,
+                                     LocalDOMWindow&,
+                                     ExceptionState&);
+  static StorageArea* localStorage(ScriptState*,
+                                   LocalDOMWindow&,
+                                   ExceptionState&);
 
   explicit DOMWindowStorage(LocalDOMWindow&);
 

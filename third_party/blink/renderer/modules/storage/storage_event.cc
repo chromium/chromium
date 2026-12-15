@@ -28,6 +28,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_storage_event_init.h"
 #include "third_party/blink/renderer/modules/event_modules.h"
 #include "third_party/blink/renderer/modules/storage/storage_area.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 
 namespace blink {
 
@@ -104,6 +105,12 @@ void StorageEvent::initStorageEvent(const AtomicString& type,
 
 const AtomicString& StorageEvent::InterfaceName() const {
   return event_interface_names::kStorageEvent;
+}
+
+bool StorageEvent::CanBeDispatchedInWorld(const DOMWrapperWorld& world) const {
+  // Restricted isolated worlds never see StorageEvents, preventing both payload
+  // reads and obtaining a `Storage` object via `storageArea`.
+  return !world.IsRestrictedIsolatedWorld();
 }
 
 void StorageEvent::Trace(Visitor* visitor) const {

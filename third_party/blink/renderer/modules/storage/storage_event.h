@@ -32,6 +32,7 @@
 
 namespace blink {
 
+class DOMWrapperWorld;
 class StorageArea;
 class StorageEventInit;
 
@@ -80,6 +81,7 @@ class StorageEvent final : public Event {
   //     in DOMString urlArg, StorageArea storageAreaArg);
 
   const AtomicString& InterfaceName() const override;
+  bool CanBeDispatchedInWorld(const DOMWrapperWorld&) const override;
 
   void Trace(Visitor*) const override;
 
