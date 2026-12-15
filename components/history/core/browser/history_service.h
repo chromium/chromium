@@ -1031,16 +1031,6 @@ class HistoryService : public KeyedService,
       favicon_base::FaviconRawBitmapCallback callback,
       base::CancelableTaskTracker* tracker);
 
-  // Used by the FaviconService to get the favicon bitmap which most closely
-  // matches `desired_size` from the favicon with `favicon_id` from the history
-  // backend. If `desired_size` is 0, the largest favicon bitmap for
-  // `favicon_id` is returned.
-  base::CancelableTaskTracker::TaskId GetFaviconForID(
-      favicon_base::FaviconID favicon_id,
-      int desired_size,
-      favicon_base::FaviconResultsCallback callback,
-      base::CancelableTaskTracker* tracker);
-
   // Maps `page_urls` to the favicon at `icon_url` if there is an entry in the
   // database for `icon_url` and `icon_type`. This occurs when there is a
   // regular (non-redirect) mapping from a same-origin page URL to `icon_url`.

@@ -90,12 +90,6 @@ class MockFaviconService : public FaviconService {
               (const base::flat_set<GURL>& page_urls,
                favicon_base::IconType icon_type),
               (override));
-  MOCK_METHOD(base::CancelableTaskTracker::TaskId,
-              GetLargestRawFaviconForID,
-              (favicon_base::FaviconID favicon_id,
-               favicon_base::FaviconRawBitmapCallback callback,
-               base::CancelableTaskTracker* tracker),
-              (override));
   MOCK_METHOD(void,
               SetFaviconOutOfDateForPage,
               (const GURL& page_url),

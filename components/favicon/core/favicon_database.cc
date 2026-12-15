@@ -259,19 +259,6 @@ std::optional<std::string> GetOriginPrefix(const url::Origin& origin) {
 
 }  // namespace
 
-FaviconDatabase::IconMappingEnumerator::IconMappingEnumerator() = default;
-
-FaviconDatabase::IconMappingEnumerator::~IconMappingEnumerator() = default;
-
-bool FaviconDatabase::IconMappingEnumerator::GetNextIconMapping(
-    IconMapping* icon_mapping) {
-  if (!statement_.Step())
-    return false;
-  FillIconMapping(GURL(statement_.ColumnStringView(4)), statement_,
-                  icon_mapping);
-  return true;
-}
-
 FaviconDatabase::FaviconDatabase()
     : db_(sql::DatabaseOptions()
               // Favicons db only stores favicons, so we don't need that big a
@@ -895,21 +882,6 @@ FaviconDatabase::GetFaviconsLastUpdatedBefore(base::Time time, int max_count) {
   while (statement.Step())
     ids.push_back(statement.ColumnInt64(0));
   return ids;
-}
-
-bool FaviconDatabase::InitIconMappingEnumerator(
-    favicon_base::IconType type,
-    IconMappingEnumerator* enumerator) {
-  DCHECK(!enumerator->statement_.is_valid());
-  enumerator->statement_.Assign(db_.GetCachedStatement(
-      SQL_FROM_HERE,
-      "SELECT icon_mapping.id, icon_mapping.icon_id, favicons.icon_type, "
-      "favicons.url, icon_mapping.page_url "
-      "FROM icon_mapping JOIN favicons ON ("
-      "icon_mapping.icon_id = favicons.id) "
-      "WHERE favicons.icon_type = ?"));
-  enumerator->statement_.BindInt(0, ToPersistedIconType(type));
-  return enumerator->statement_.is_valid();
 }
 
 bool FaviconDatabase::RetainDataForPageUrls(

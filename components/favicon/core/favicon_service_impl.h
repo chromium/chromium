@@ -95,10 +95,6 @@ class FaviconServiceImpl : public FaviconService {
       base::CancelableTaskTracker* tracker) override;
   void DeleteFaviconMappings(const base::flat_set<GURL>& page_urls,
                              favicon_base::IconType icon_type) override;
-  base::CancelableTaskTracker::TaskId GetLargestRawFaviconForID(
-      favicon_base::FaviconID favicon_id,
-      favicon_base::FaviconRawBitmapCallback callback,
-      base::CancelableTaskTracker* tracker) override;
   void SetFaviconOutOfDateForPage(const GURL& page_url) override;
   void TouchOnDemandFavicon(const GURL& icon_url) override;
   void SetImportedFavicons(

@@ -201,21 +201,6 @@ FaviconBackend::GetFaviconsForUrl(const GURL& page_url,
   return bitmap_results;
 }
 
-std::vector<favicon_base::FaviconRawBitmapResult>
-FaviconBackend::GetFaviconForId(favicon_base::FaviconID favicon_id,
-                                int desired_size) {
-  TRACE_EVENT0("browser", "FaviconBackend::GetFaviconForID");
-
-  std::vector<favicon_base::FaviconRawBitmapResult> bitmap_results =
-      GetFaviconBitmapResultsForBestMatch({favicon_id}, {desired_size});
-  if (!bitmap_results.empty()) {
-    bitmap_results.assign(1, favicon_base::ResizeFaviconBitmapResult(
-                                 desired_size, bitmap_results));
-  }
-
-  return bitmap_results;
-}
-
 UpdateFaviconMappingsResult FaviconBackend::UpdateFaviconMappingsAndFetch(
     const base::flat_set<GURL>& page_urls,
     const GURL& icon_url,

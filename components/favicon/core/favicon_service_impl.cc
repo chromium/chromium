@@ -193,23 +193,6 @@ void FaviconServiceImpl::DeleteFaviconMappings(
   return history_service_->DeleteFaviconMappings(page_urls, icon_type);
 }
 
-base::CancelableTaskTracker::TaskId
-FaviconServiceImpl::GetLargestRawFaviconForID(
-    favicon_base::FaviconID favicon_id,
-    favicon_base::FaviconRawBitmapCallback callback,
-    base::CancelableTaskTracker* tracker) {
-  TRACE_EVENT0("browser", "FaviconServiceImpl::GetLargestRawFaviconForID");
-  // Use 0 as `desired_size` to get the largest bitmap for `favicon_id` without
-  // any resizing.
-  int desired_size = 0;
-  favicon_base::FaviconResultsCallback callback_runner =
-      base::BindOnce(&favicon_base::ResizeFaviconBitmapResult, desired_size)
-          .Then(std::move(callback));
-
-  return history_service_->GetFaviconForID(favicon_id, desired_size,
-                                           std::move(callback_runner), tracker);
-}
-
 void FaviconServiceImpl::SetFaviconOutOfDateForPage(const GURL& page_url) {
   history_service_->SetFaviconsOutOfDateForPage(page_url);
 }

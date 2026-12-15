@@ -1006,21 +1006,6 @@ base::CancelableTaskTracker::TaskId HistoryService::GetLargestFaviconForURL(
       std::move(callback));
 }
 
-base::CancelableTaskTracker::TaskId HistoryService::GetFaviconForID(
-    favicon_base::FaviconID favicon_id,
-    int desired_size,
-    favicon_base::FaviconResultsCallback callback,
-    base::CancelableTaskTracker* tracker) {
-  TRACE_EVENT0("browser", "HistoryService::GetFaviconForID");
-  DCHECK(backend_runner_) << "History service being called after cleanup";
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return tracker->PostTaskAndReplyWithResult(
-      GetBackendTaskRunner(), FROM_HERE,
-      base::BindOnce(&HistoryBackend::GetFaviconForID, history_backend_,
-                     favicon_id, desired_size),
-      std::move(callback));
-}
-
 base::CancelableTaskTracker::TaskId
 HistoryService::UpdateFaviconMappingsAndFetch(
     const base::flat_set<GURL>& page_urls,

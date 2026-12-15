@@ -94,15 +94,6 @@ class FaviconService : public CoreFaviconService {
       favicon_base::FaviconRawBitmapCallback callback,
       base::CancelableTaskTracker* tracker) = 0;
 
-  // Used to request a bitmap for the favicon with `favicon_id` which is not
-  // resized from the size it is stored at in the database. If there are
-  // multiple favicon bitmaps for `favicon_id`, the largest favicon bitmap is
-  // returned.
-  virtual base::CancelableTaskTracker::TaskId GetLargestRawFaviconForID(
-      favicon_base::FaviconID favicon_id,
-      favicon_base::FaviconRawBitmapCallback callback,
-      base::CancelableTaskTracker* tracker) = 0;
-
   // Mark that the on-demand favicon at `icon_url` was requested now. This
   // postpones the automatic eviction of the favicon from the database. Not all
   // calls end up in a write into the DB:

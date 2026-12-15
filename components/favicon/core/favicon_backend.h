@@ -71,11 +71,6 @@ class FaviconBackend {
       const std::vector<int>& desired_sizes,
       bool fallback_to_host);
 
-  // See function of same name in HistoryService for details.
-  std::vector<favicon_base::FaviconRawBitmapResult> GetFaviconForId(
-      favicon_base::FaviconID favicon_id,
-      int desired_size);
-
   // Used by both UpdateFaviconMappingsAndFetch() and GetFavicon().
   // If there is a favicon stored in the database for `icon_url`, a mapping is
   // added to the database from each element in `page_urls` (and all redirects)

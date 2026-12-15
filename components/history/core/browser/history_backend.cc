@@ -3242,15 +3242,6 @@ HistoryBackend::GetFaviconsForURL(const GURL& page_url,
                                              desired_sizes, fallback_to_host);
 }
 
-std::vector<favicon_base::FaviconRawBitmapResult>
-HistoryBackend::GetFaviconForID(favicon_base::FaviconID favicon_id,
-                                int desired_size) {
-  if (!favicon_backend_) {
-    return {};
-  }
-  return favicon_backend_->GetFaviconForId(favicon_id, desired_size);
-}
-
 std::vector<GURL> HistoryBackend::GetFaviconURLsForURL(const GURL& page_url) {
   if (!favicon_backend_) {
     return {};

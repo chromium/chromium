@@ -458,10 +458,6 @@ class HistoryBackend : public base::RefCountedThreadSafe<HistoryBackend>,
       const std::vector<int>& desired_sizes,
       bool fallback_to_host);
 
-  std::vector<favicon_base::FaviconRawBitmapResult> GetFaviconForID(
-      favicon_base::FaviconID favicon_id,
-      int desired_size);
-
   std::vector<GURL> GetFaviconURLsForURL(const GURL& page_url) override;
 
   std::vector<favicon_base::FaviconRawBitmapResult>
