@@ -139,6 +139,58 @@ var TESTS = [
     runNextTestOrQuit();
   },
 
+  async function testOpenWindowThenPopupDelegation() {
+    const e = await synthesizeNotificationClick();
+    let resolveTest;
+    e.waitUntil(new Promise(resolve => {
+      resolveTest = resolve;
+    }));
+
+    await clients.openWindow('blank.html');
+    try {
+      client.postMessage({type: 'delegate-popup'}, {delegate: 'popup'});
+      self.postMessage('openWindow then postMessage should have thrown');
+    } catch (err) {
+      self.postMessage('openWindow then postMessage threw: ' + err.name);
+    }
+
+    resolveTest();
+    await new Promise(r => setTimeout(r, 0));
+    runNextTestOrQuit();
+  },
+
+  async function testPopupDelegationThenOpenWindowAndFocus() {
+    const e = await synthesizeNotificationClick();
+    let resolveTest;
+    e.waitUntil(new Promise(resolve => {
+      resolveTest = resolve;
+    }));
+
+    let resultPromise = waitForPopupResult();
+    client.postMessage({type: 'delegate-popup'}, {delegate: 'popup'});
+
+    try {
+      await clients.openWindow('blank.html');
+      self.postMessage('postMessage then openWindow should have rejected');
+    } catch (err) {
+      self.postMessage('postMessage then openWindow threw: ' + err.name);
+    }
+
+    try {
+      await client.focus();
+      self.postMessage('focus after postMessage: success');
+    } catch (err) {
+      self.postMessage('focus after postMessage threw: ' + err.name);
+    }
+
+    let result = await resultPromise;
+    self.postMessage('postMessage then openWindow popup result: ' + result);
+
+    resolveTest();
+    await new Promise(r => setTimeout(r, 0));
+    runNextTestOrQuit();
+  },
+
   async function testConcurrentNotificationClickIsolation() {
     let resolveA;
     let resolveB;

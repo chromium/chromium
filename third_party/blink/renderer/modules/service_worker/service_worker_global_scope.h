@@ -163,14 +163,29 @@ class MODULES_EXPORT ServiceWorkerGlobalScope final
 
   const blink::BlinkStorageKey& storage_key() const { return storage_key_; }
 
-  // Manages popup capability delegation from `notificationclick` events.
-  // `popup_capability_grants_` uses pooled FIFO consumption with per-`event_id`
-  // revocation on event completion or abort (so finishing one click does not
-  // revoke an overlapping click's grant). See crbug.com/542314185.
-  void AllowPopupCapabilityDelegation(int event_id);
-  void RevokePopupCapabilityDelegation(int event_id);
+  // Tracks active window-interaction event grants (`notificationclick`,
+  // `paymentrequest`, and `backgroundfetchclick`) with per-`event_id`
+  // revocation on event completion or abort, enforcing 1:1 coupling between
+  // `openWindow()` and `notificationclick` popup capability delegation.
+  //
+  // `ConsumeWindowInteractionForOpenWindow()` prefers least-capable grants
+  // first (`kBackgroundFetchClick`, then `kPaymentRequest`, then
+  // `kNotificationClick`) and intentionally ignores the 5-second popup expiry
+  // to preserve the existing 10-second `openWindow()` window.
+  //
+  // `ConsumePaymentRequestForOpenWindow()` consumes strictly `kPaymentRequest`.
+  enum class WindowInteractionKind : uint8_t {
+    kNotificationClick,
+    kPaymentRequest,
+    kBackgroundFetchClick,
+  };
+  void AllowWindowInteractionGrant(int event_id, WindowInteractionKind kind);
+  void RevokeWindowInteractionGrant(int event_id);
+  void MarkNotificationClickOpenWindowExpired(int event_id);
   bool ConsumePopupCapabilityDelegation();
   bool IsPopupCapabilityDelegationAllowed() const;
+  bool ConsumeWindowInteractionForOpenWindow();
+  bool ConsumePaymentRequestForOpenWindow();
   void SetPopupCapabilityTickClockForTesting(const base::TickClock* tick_clock);
 
   // Implements WorkerGlobalScope:
@@ -610,9 +625,12 @@ class MODULES_EXPORT ServiceWorkerGlobalScope final
   void AbortCallbackForFetchEvent(
       int event_id,
       mojom::blink::ServiceWorkerEventStatus status);
-  void AbortCallbackForNotificationClickEvent(
+  template <typename MapType>
+  void AbortCallbackForWindowInteractionEvent(
+      MapType ServiceWorkerGlobalScope::* map_member,
       int event_id,
       mojom::blink::ServiceWorkerEventStatus status);
+  bool ConsumeEarliestWindowInteraction(WindowInteractionKind kind);
 
   // Dispatches the event synchronously. Enqueued by Dispatch*Event methods to
   // the event queue, and executed immediately or sometimes later.
@@ -943,16 +961,18 @@ class MODULES_EXPORT ServiceWorkerGlobalScope final
       associated_interfaces_receiver_{this, this};
   AssociatedInterfaceRegistry associated_inteface_registy_;
 
-  // Tracks active `notificationclick` popup delegation grants using pooled
-  // FIFO consumption with per-`event_id` revocation on event completion or
-  // abort, so finishing an overlapping event does not revoke another event's
-  // grant.
-  struct PopupCapabilityGrant {
+  // Tracks active window-interaction event grants using pooled FIFO consumption
+  // per kind with per-`event_id` revocation on event completion or abort, so
+  // finishing an overlapping event does not revoke another event's grant.
+  struct WindowInteractionGrant {
     int event_id;
-    base::TimeTicks expiry;
+    WindowInteractionKind kind;
+    // Populated only for `kNotificationClick` grants.
+    std::optional<base::TimeTicks> popup_expiry;
     bool consumed = false;
+    bool open_window_expired = false;
   };
-  Vector<PopupCapabilityGrant> popup_capability_grants_;
+  Vector<WindowInteractionGrant> window_interaction_grants_;
   // `popup_capability_tick_clock_` outlives `this`.
   raw_ptr<const base::TickClock> popup_capability_tick_clock_;
 };

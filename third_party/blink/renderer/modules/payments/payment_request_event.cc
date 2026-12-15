@@ -266,7 +266,10 @@ PaymentRequestEvent::openWindow(
     return promise;
   }
 
-  if (!context->IsWindowInteractionAllowed()) {
+  auto* global_scope = context->IsWindowInteractionAllowed()
+                           ? To<ServiceWorkerGlobalScope>(context)
+                           : nullptr;
+  if (!global_scope || !global_scope->ConsumePaymentRequestForOpenWindow()) {
     resolver->Reject(MakeGarbageCollected<DOMException>(
         DOMExceptionCode::kNotAllowedError,
         "Not allowed to open a window without user activation"));
@@ -274,12 +277,9 @@ PaymentRequestEvent::openWindow(
   }
   context->ConsumeWindowInteraction();
 
-  To<ServiceWorkerGlobalScope>(context)
-      ->GetServiceWorkerHost()
-      ->OpenPaymentHandlerWindow(
-          parsed_url_to_open, std::move(mojo_options),
-          ServiceWorkerWindowClient::CreateResolveWindowClientCallback(
-              resolver));
+  global_scope->GetServiceWorkerHost()->OpenPaymentHandlerWindow(
+      parsed_url_to_open, std::move(mojo_options),
+      ServiceWorkerWindowClient::CreateResolveWindowClientCallback(resolver));
   return promise;
 }
 

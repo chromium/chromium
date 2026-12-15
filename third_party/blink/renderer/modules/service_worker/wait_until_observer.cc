@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/modules/service_worker/wait_until_observer.h"
 
+#include "base/notreached.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_event_status.mojom-blink.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_function.h"
@@ -14,7 +15,6 @@
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/modules/service_worker/service_worker_global_scope.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
-#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/event_loop.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread.h"
 #include "third_party/blink/renderer/platform/web_test_support.h"
@@ -92,14 +92,26 @@ void WaitUntilObserver::WillDispatchEvent() {
   // between willDispatchEvent() and didDispatchEvent().
   if (type_ == kNotificationClick || type_ == kPaymentRequest ||
       type_ == kBackgroundFetchClick) {
-    GetExecutionContext()->AllowWindowInteraction();
-  }
-
-  if (auto* global_scope =
-          DynamicTo<ServiceWorkerGlobalScope>(GetExecutionContext());
-      type_ == kNotificationClick && global_scope &&
-      RuntimeEnabledFeatures::CapabilityDelegationPopupEnabled(global_scope)) {
-    global_scope->AllowPopupCapabilityDelegation(event_id_);
+    ExecutionContext* context = GetExecutionContext();
+    context->AllowWindowInteraction();
+    if (auto* global_scope = DynamicTo<ServiceWorkerGlobalScope>(context)) {
+      using Kind = ServiceWorkerGlobalScope::WindowInteractionKind;
+      Kind kind;
+      switch (type_) {
+        case kNotificationClick:
+          kind = Kind::kNotificationClick;
+          break;
+        case kPaymentRequest:
+          kind = Kind::kPaymentRequest;
+          break;
+        case kBackgroundFetchClick:
+          kind = Kind::kBackgroundFetchClick;
+          break;
+        default:
+          NOTREACHED();
+      }
+      global_scope->AllowWindowInteractionGrant(event_id_, kind);
+    }
   }
 
   DCHECK_EQ(EventDispatchState::kInitial, event_dispatch_state_);
@@ -264,10 +276,7 @@ void WaitUntilObserver::MaybeCompleteEvent() {
                                                                    status);
       consume_window_interaction_timer_.Stop();
       ConsumeWindowInteraction(nullptr);
-      if (RuntimeEnabledFeatures::CapabilityDelegationPopupEnabled(
-              service_worker_global_scope)) {
-        service_worker_global_scope->RevokePopupCapabilityDelegation(event_id_);
-      }
+      service_worker_global_scope->RevokeWindowInteractionGrant(event_id_);
       break;
     case kNotificationClose:
       service_worker_global_scope->DidHandleNotificationCloseEvent(event_id_,
@@ -290,6 +299,7 @@ void WaitUntilObserver::MaybeCompleteEvent() {
     case kPaymentRequest:
       service_worker_global_scope->DidHandlePaymentRequestEvent(event_id_,
                                                                 status);
+      service_worker_global_scope->RevokeWindowInteractionGrant(event_id_);
       break;
     case kBackgroundFetchAbort:
       service_worker_global_scope->DidHandleBackgroundFetchAbortEvent(event_id_,
@@ -298,6 +308,7 @@ void WaitUntilObserver::MaybeCompleteEvent() {
     case kBackgroundFetchClick:
       service_worker_global_scope->DidHandleBackgroundFetchClickEvent(event_id_,
                                                                       status);
+      service_worker_global_scope->RevokeWindowInteractionGrant(event_id_);
       break;
     case kBackgroundFetchFail:
       service_worker_global_scope->DidHandleBackgroundFetchFailEvent(event_id_,
@@ -314,9 +325,14 @@ void WaitUntilObserver::MaybeCompleteEvent() {
   }
 }
 
-void WaitUntilObserver::ConsumeWindowInteraction(TimerBase*) {
-  if (ExecutionContext* context = GetExecutionContext())
+void WaitUntilObserver::ConsumeWindowInteraction(TimerBase* timer) {
+  if (ExecutionContext* context = GetExecutionContext()) {
+    if (auto* global_scope = DynamicTo<ServiceWorkerGlobalScope>(context);
+        timer && type_ == kNotificationClick && global_scope) {
+      global_scope->MarkNotificationClickOpenWindowExpired(event_id_);
+    }
     context->ConsumeWindowInteraction();
+  }
 }
 
 void WaitUntilObserver::Trace(Visitor* visitor) const {

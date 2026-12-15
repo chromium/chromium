@@ -1514,17 +1514,18 @@ void ServiceWorkerGlobalScope::AbortCallbackForFetchEvent(
   fetch_event_callbacks_.erase(event_callback_iter);
 }
 
-void ServiceWorkerGlobalScope::AbortCallbackForNotificationClickEvent(
+template <typename MapType>
+void ServiceWorkerGlobalScope::AbortCallbackForWindowInteractionEvent(
+    MapType ServiceWorkerGlobalScope::* map_member,
     int event_id,
     mojom::blink::ServiceWorkerEventStatus status) {
-  auto iter = notification_click_event_callbacks_.find(event_id);
-  CHECK(iter != notification_click_event_callbacks_.end());
+  MapType& map = this->*map_member;
+  auto iter = map.find(event_id);
+  CHECK(iter != map.end());
   auto callback = std::move(iter->value);
-  notification_click_event_callbacks_.erase(iter);
+  map.erase(iter);
   std::move(callback).Run(status);
-  if (RuntimeEnabledFeatures::CapabilityDelegationPopupEnabled(this)) {
-    RevokePopupCapabilityDelegation(event_id);
-  }
+  RevokeWindowInteractionGrant(event_id);
 }
 
 void ServiceWorkerGlobalScope::StartFetchEvent(
@@ -1898,7 +1899,11 @@ void ServiceWorkerGlobalScope::DispatchBackgroundFetchClickEvent(
       event_id,
       BindOnce(&ServiceWorkerGlobalScope::StartBackgroundFetchClickEvent,
                WrapWeakPersistent(this), std::move(registration)),
-      CreateAbortCallback(&background_fetch_click_event_callbacks_),
+      blink::BindOnce(
+          &ServiceWorkerGlobalScope::AbortCallbackForWindowInteractionEvent<
+              decltype(background_fetch_click_event_callbacks_)>,
+          WrapWeakPersistent(this),
+          &ServiceWorkerGlobalScope::background_fetch_click_event_callbacks_),
       std::nullopt);
 }
 
@@ -2077,9 +2082,11 @@ void ServiceWorkerGlobalScope::DispatchNotificationClickEvent(
       BindOnce(&ServiceWorkerGlobalScope::StartNotificationClickEvent,
                WrapWeakPersistent(this), notification_id,
                std::move(notification_data), action_index, reply),
-      BindOnce(
-          &ServiceWorkerGlobalScope::AbortCallbackForNotificationClickEvent,
-          WrapWeakPersistent(this)),
+      blink::BindOnce(
+          &ServiceWorkerGlobalScope::AbortCallbackForWindowInteractionEvent<
+              decltype(notification_click_event_callbacks_)>,
+          WrapWeakPersistent(this),
+          &ServiceWorkerGlobalScope::notification_click_event_callbacks_),
       std::nullopt);
 }
 
@@ -2418,7 +2425,12 @@ void ServiceWorkerGlobalScope::DispatchPaymentRequestEvent(
       BindOnce(&ServiceWorkerGlobalScope::StartPaymentRequestEvent,
                WrapWeakPersistent(this), std::move(event_data),
                std::move(response_callback)),
-      CreateAbortCallback(&payment_request_event_callbacks_), std::nullopt);
+      blink::BindOnce(
+          &ServiceWorkerGlobalScope::AbortCallbackForWindowInteractionEvent<
+              decltype(payment_request_event_callbacks_)>,
+          WrapWeakPersistent(this),
+          &ServiceWorkerGlobalScope::payment_request_event_callbacks_),
+      std::nullopt);
 }
 
 void ServiceWorkerGlobalScope::StartPaymentRequestEvent(
@@ -2957,26 +2969,42 @@ void ServiceWorkerGlobalScope::OnRaceNetworkRequestDisconnected(
   }
 }
 
-void ServiceWorkerGlobalScope::AllowPopupCapabilityDelegation(int event_id) {
-  popup_capability_grants_.push_back(
-      PopupCapabilityGrant{event_id,
-                           popup_capability_tick_clock_->NowTicks() +
-                               kPopupCapabilityDelegationLifespan,
-                           /*consumed=*/false});
+void ServiceWorkerGlobalScope::AllowWindowInteractionGrant(
+    int event_id,
+    WindowInteractionKind kind) {
+  if (!RuntimeEnabledFeatures::CapabilityDelegationPopupEnabled(this)) {
+    return;
+  }
+  const std::optional<base::TimeTicks> popup_expiry =
+      kind == WindowInteractionKind::kNotificationClick
+          ? std::make_optional(popup_capability_tick_clock_->NowTicks() +
+                               kPopupCapabilityDelegationLifespan)
+          : std::nullopt;
+  window_interaction_grants_.emplace_back(event_id, kind, popup_expiry);
 }
 
-void ServiceWorkerGlobalScope::RevokePopupCapabilityDelegation(int event_id) {
-  EraseIf(popup_capability_grants_,
-          [event_id](const PopupCapabilityGrant& grant) {
+void ServiceWorkerGlobalScope::RevokeWindowInteractionGrant(int event_id) {
+  EraseIf(window_interaction_grants_,
+          [event_id](const WindowInteractionGrant& grant) {
             return grant.event_id == event_id;
           });
+}
+
+void ServiceWorkerGlobalScope::MarkNotificationClickOpenWindowExpired(
+    int event_id) {
+  for (WindowInteractionGrant& grant : window_interaction_grants_) {
+    if (grant.event_id == event_id) {
+      grant.open_window_expired = true;
+    }
+  }
 }
 
 bool ServiceWorkerGlobalScope::ConsumePopupCapabilityDelegation() {
   const base::TimeTicks now = popup_capability_tick_clock_->NowTicks();
   // Pooled FIFO consumption across overlapping `notificationclick` grants.
-  for (PopupCapabilityGrant& grant : popup_capability_grants_) {
-    if (!grant.consumed && now <= grant.expiry) {
+  for (WindowInteractionGrant& grant : window_interaction_grants_) {
+    if (grant.kind == WindowInteractionKind::kNotificationClick &&
+        !grant.consumed && grant.popup_expiry && now <= *grant.popup_expiry) {
       grant.consumed = true;
       return true;
     }
@@ -2986,10 +3014,47 @@ bool ServiceWorkerGlobalScope::ConsumePopupCapabilityDelegation() {
 
 bool ServiceWorkerGlobalScope::IsPopupCapabilityDelegationAllowed() const {
   const base::TimeTicks now = popup_capability_tick_clock_->NowTicks();
-  return std::ranges::any_of(popup_capability_grants_,
-                             [now](const PopupCapabilityGrant& grant) {
-                               return !grant.consumed && now <= grant.expiry;
-                             });
+  return std::ranges::any_of(
+      window_interaction_grants_, [now](const WindowInteractionGrant& grant) {
+        return grant.kind == WindowInteractionKind::kNotificationClick &&
+               !grant.consumed && grant.popup_expiry &&
+               now <= *grant.popup_expiry;
+      });
+}
+
+bool ServiceWorkerGlobalScope::ConsumeEarliestWindowInteraction(
+    WindowInteractionKind kind) {
+  for (WindowInteractionGrant& grant : window_interaction_grants_) {
+    if (grant.kind == kind && !grant.consumed && !grant.open_window_expired) {
+      grant.consumed = true;
+      return true;
+    }
+  }
+  return false;
+}
+
+bool ServiceWorkerGlobalScope::ConsumeWindowInteractionForOpenWindow() {
+  if (!RuntimeEnabledFeatures::CapabilityDelegationPopupEnabled(this)) {
+    return true;
+  }
+  // Consume least-capable to most-specialized so `clients.openWindow()` avoids
+  // starving overlapping `paymentrequest` or `notificationclick` capabilities.
+  // Intentionally ignores the 5-second popup expiry so `clients.openWindow()`
+  // preserves its existing 10-second allowance on `notificationclick`.
+  return ConsumeEarliestWindowInteraction(
+             WindowInteractionKind::kBackgroundFetchClick) ||
+         ConsumeEarliestWindowInteraction(
+             WindowInteractionKind::kPaymentRequest) ||
+         ConsumeEarliestWindowInteraction(
+             WindowInteractionKind::kNotificationClick);
+}
+
+bool ServiceWorkerGlobalScope::ConsumePaymentRequestForOpenWindow() {
+  if (!RuntimeEnabledFeatures::CapabilityDelegationPopupEnabled(this)) {
+    return true;
+  }
+  return ConsumeEarliestWindowInteraction(
+      WindowInteractionKind::kPaymentRequest);
 }
 
 void ServiceWorkerGlobalScope::SetPopupCapabilityTickClockForTesting(

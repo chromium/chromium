@@ -250,7 +250,8 @@ ServiceWorkerClients::openWindow(ScriptState* script_state, const String& url) {
     return promise;
   }
 
-  if (!global_scope->IsWindowInteractionAllowed()) {
+  if (!global_scope->IsWindowInteractionAllowed() ||
+      !global_scope->ConsumeWindowInteractionForOpenWindow()) {
     resolver->Reject(MakeGarbageCollected<DOMException>(
         DOMExceptionCode::kInvalidAccessError,
         "Not allowed to open a window."));
