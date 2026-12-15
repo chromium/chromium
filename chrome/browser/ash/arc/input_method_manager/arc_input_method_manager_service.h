@@ -29,6 +29,10 @@ namespace content {
 class BrowserContext;
 }  // namespace content
 
+namespace ui {
+class InputMethod;
+}  // namespace ui
+
 namespace arc {
 
 class ArcBridgeService;

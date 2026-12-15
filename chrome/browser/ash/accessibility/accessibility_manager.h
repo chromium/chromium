@@ -12,7 +12,6 @@
 #include <string_view>
 #include <vector>
 
-#include "ash/public/cpp/window_tree_host_lookup.h"
 #include "base/callback_list.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
@@ -20,7 +19,6 @@
 #include "base/scoped_multi_source_observation.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
-#include "chrome/browser/ash/accessibility/chromevox_panel.h"
 #include "chrome/browser/extensions/api/braille_display_private/braille_controller.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_observer.h"
@@ -33,11 +31,8 @@
 #include "components/session_manager/core/session_manager_observer.h"
 #include "components/soda/soda_installer.h"
 #include "components/user_manager/user_manager.h"
-#include "content/public/browser/scoped_accessibility_mode.h"
-#include "extensions/browser/event_router.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_registry_observer.h"
-#include "extensions/browser/extension_system.h"
 #include "facegaze_settings_event_handler.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/accessibility/public/mojom/assistive_technology_type.mojom.h"
@@ -47,7 +42,7 @@
 #include "ui/events/base_event_utils.h"
 #include "ui/events/devices/input_device_event_observer.h"
 #include "ui/events/keycodes/keyboard_codes.h"
-#include "ui/wm/core/coordinate_conversion.h"
+#include "ui/events/types/event_type.h"
 
 class ApplicationLocaleStorage;
 class PrefService;
@@ -57,6 +52,7 @@ class LanguageTag;
 }  // namespace base::i18n
 
 namespace content {
+class ScopedAccessibilityMode;
 struct FocusedNodeDetails;
 }  // namespace content
 
@@ -72,6 +68,7 @@ struct PackResult;
 
 class AccessibilityDlcInstaller;
 class AccessibilityExtensionLoader;
+class ChromeVoxPanel;
 class Dictation;
 class SelectToSpeakEventHandlerDelegateImpl;
 enum class SelectToSpeakState;

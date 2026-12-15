@@ -16,6 +16,7 @@
 #include "base/i18n/rtl.h"
 #include "base/i18n/tag_converters.h"
 #include "base/json/json_reader.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/speech/extension_api/tts_engine_extension_api.h"

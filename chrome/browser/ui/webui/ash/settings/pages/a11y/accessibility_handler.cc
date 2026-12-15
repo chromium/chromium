@@ -16,6 +16,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/tag_converters.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/strings/string_split.h"
 #include "chrome/browser/ash/accessibility/accessibility_manager.h"
 #include "chrome/browser/ash/accessibility/dictation.h"
 #include "chrome/browser/extensions/extension_tab_util.h"

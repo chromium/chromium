@@ -13,6 +13,7 @@
 #include "extensions/browser/process_manager.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "ui/events/blink/web_input_event.h"
+#include "ui/events/event.h"
 
 namespace ash {
 

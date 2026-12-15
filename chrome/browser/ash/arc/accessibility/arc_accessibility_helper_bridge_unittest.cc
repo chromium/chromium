@@ -40,6 +40,7 @@
 #include "ui/message_center/public/cpp/notification.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_delegate.h"
 #include "ui/wm/public/activation_change_observer.h"
 
 using ash::ArcNotificationItem;
