@@ -90,8 +90,6 @@ found in the LICENSE file.
   <variant name="SyncEsbOnWithoutActionButton"
       summary="ESB synced to on without action button"/>
   <variant name="TabGroupFocusExited" summary="tab group focus mode exited"/>
-  <variant name="TabGroupSharingVersionUpToDate"
-      summary="shared tab groups version up to date"/>
   <variant name="TabGroupSyncRemovedFromGroup"
       summary="removed from shared tab group"/>
   <variant name="TabGroupSyncTabRemoved"

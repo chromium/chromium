@@ -214,7 +214,6 @@ if (!is_android) {
 
   source_set("tab_group") {
     sources = [
-      "shared_tab_group_version_upgrade_modal.h",
       "tab_group_attention_indicator.h",
       "tab_group_data.h",
       "tab_group_deletion_dialog_controller.h",
@@ -240,7 +239,6 @@ if (!is_android) {
 
   source_set("tab_group_impl") {
     sources = [
-      "shared_tab_group_version_upgrade_modal.cc",
       "tab_group_attention_indicator.cc",
       "tab_group_data.cc",
       "tab_group_deletion_dialog_controller.cc",
@@ -263,15 +261,12 @@ if (!is_android) {
       "//chrome/browser/tab_group_sync:factories",
       "//chrome/browser/themes",
       "//chrome/browser/ui:browser_element_identifiers",
-      "//chrome/browser/ui:chrome_pages",
       "//chrome/browser/ui:tab_ui_helper",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/color:color_headers",
       "//chrome/browser/ui/dialogs",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/tabs/saved_tab_groups",
-      "//chrome/browser/ui/toasts",
-      "//chrome/browser/ui/toasts/api:toasts",
       "//chrome/common",
       "//components/saved_tab_groups/internal:tab_group_sync_bridge",
       "//components/tab_groups",

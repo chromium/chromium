@@ -52,7 +52,6 @@
 #include "chrome/browser/ui/startup/startup_tab.h"
 #include "chrome/browser/ui/startup/startup_tab_provider.h"
 #include "chrome/browser/ui/startup/startup_types.h"
-#include "chrome/browser/ui/tabs/shared_tab_group_version_upgrade_modal.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
@@ -612,9 +611,6 @@ void StartupBrowserCreatorImpl::DetermineURLsAndLaunch(
 
   BrowserWindowInterface* browser = RestoreOrCreateBrowser(
       tabs, behavior, restore_options, process_startup, is_post_crash_launch);
-
-  tab_groups::MaybeShowSharedTabGroupVersionOutOfDateModal(browser);
-  tab_groups::MaybeShowSharedTabGroupVersionUpToDateToast(browser);
 
   if (base::FeatureList::IsEnabled(features::kNonMilestoneUpdateToast)) {
     std::string_view current_version_string =

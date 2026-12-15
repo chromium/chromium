@@ -75,7 +75,8 @@ chromium-metrics-reviews@google.com.
   <int value="16" label="Close pinned tab confirmation toast"/>
   <int value="17" label="Gemini will keep working on task"/>
   <int value="18" label="Dice user migrated"/>
-  <int value="19" label="SharedGroups is now available after version update"/>
+  <int value="19"
+      label="(Deprecated) SharedGroups is now available after version update"/>
   <int value="20"
       label="Autofilled email got automatically verified by the browser"/>
   <int value="21" label="Sharing image with Gemini failed"/>

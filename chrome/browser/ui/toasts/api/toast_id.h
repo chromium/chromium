@@ -39,7 +39,7 @@ enum class ToastId {
   kClosePinnedTab = 16,
   kGeminiWorkingOnTask = 17,
   kDiceUserMigrated = 18,
-  kTabGroupSharingVersionUpToDate = 19,
+  // kTabGroupSharingVersionUpToDate = 19,
   kEmailVerified = 20,
   kGlicShareImageFailed = 21,
   kCopiedToClipboard = 22,

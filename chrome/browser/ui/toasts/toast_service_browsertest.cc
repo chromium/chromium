@@ -56,7 +56,8 @@ constexpr auto kDeprecatedToastIds =
     std::to_array<std::underlying_type_t<ToastId>>(
         {/*kLensOverlay=*/4, /*kAddedToComparisonTable=*/6,
          /*kClearBrowsingData=*/7, /*kPlusAddressOverride=*/8,
-         /*kRecordReplay=*/29, /*kMultistepFilterSuggestion=*/31,
+         /*kTabGroupSharingVersionUpToDate=*/19, /*kRecordReplay=*/29,
+         /*kMultistepFilterSuggestion=*/31,
          /*kMultistepFilterSuggestionRecent=*/32,
          /*kAtMemorySpiiFetchErrorMessage=*/55});
 

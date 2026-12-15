@@ -253,7 +253,6 @@ source_set("impl") {
       "//chrome/browser/ui/omnibox/omnibox_everywhere",
       "//chrome/browser/ui/startup/focus",
       "//chrome/browser/ui/tabs",
-      "//chrome/browser/ui/tabs:tab_group",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/toasts",
       "//chrome/browser/ui/toasts/api:toasts",
