@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "components/bookmarks/browser/bookmark_node_data.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/clipboard/clipboard_constants.h"
 #include "url/gurl.h"
@@ -100,6 +101,43 @@ TEST(BookmarkPasteboardHelperMacTest,
   base::FilePath profile_path;
   EXPECT_FALSE(ReadBookmarksFromPasteboard(pb, &elements, &profile_path));
   EXPECT_TRUE(elements.empty());
+}
+
+TEST(BookmarkPasteboardHelperMacTest, WriteAndReadBookmarksRoundTrip) {
+  NSPasteboard* pb = [NSPasteboard pasteboardWithUniqueName];
+
+  BookmarkNodeData::Element child;
+  child.is_url = true;
+  child.set_id(42);
+  child.title = u"Child\nBookmark\tTitle";
+  child.url = GURL("https://example.com/page");
+  child.meta_info_map["key"] = "value";
+
+  BookmarkNodeData::Element folder;
+  folder.is_url = false;
+  folder.set_id(7);
+  folder.title = u"Parent\rFolder";
+  folder.children.push_back(child);
+
+  const base::FilePath kProfilePath(FILE_PATH_LITERAL("/tmp/profile"));
+  WriteBookmarksToPasteboard(pb, {folder}, kProfilePath,
+                             /*is_off_the_record=*/false);
+
+  std::vector<BookmarkNodeData::Element> read_elements;
+  base::FilePath read_profile_path;
+  ASSERT_TRUE(
+      ReadBookmarksFromPasteboard(pb, &read_elements, &read_profile_path));
+  EXPECT_EQ(kProfilePath, read_profile_path);
+  ASSERT_EQ(1u, read_elements.size());
+  EXPECT_FALSE(read_elements[0].is_url);
+  EXPECT_EQ(7, read_elements[0].id());
+  EXPECT_EQ(u"Parent Folder", read_elements[0].title);
+  ASSERT_EQ(1u, read_elements[0].children.size());
+  EXPECT_TRUE(read_elements[0].children[0].is_url);
+  EXPECT_EQ(42, read_elements[0].children[0].id());
+  EXPECT_EQ(u"Child Bookmark Title", read_elements[0].children[0].title);
+  EXPECT_EQ(GURL("https://example.com/page"), read_elements[0].children[0].url);
+  EXPECT_EQ(child.meta_info_map, read_elements[0].children[0].meta_info_map);
 }
 
 }  // namespace

@@ -8,13 +8,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <memory>
-
 #include "base/apple/foundation_util.h"
 #include "base/files/file_path.h"
 #include "base/strings/sys_string_conversions.h"
-#include "base/uuid.h"
 #include "components/bookmarks/browser/bookmark_node.h"
+#include "components/bookmarks/browser/bookmark_node_data.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/clipboard_constants.h"
 #include "ui/base/clipboard/clipboard_util_mac.h"
@@ -99,29 +97,24 @@ bool ConvertNSArrayToElements(NSArray* input,
       url = GURL(base::SysNSStringToUTF8(url_string));
     }
 
-    auto new_node = std::make_unique<BookmarkNode>(
-        /*id=*/0, base::Uuid::GenerateRandomV4(), url);
+    BookmarkNodeData::Element e;
+    e.is_url = !is_folder && !url.is_empty();
+    e.url = url;
 
     NSNumber* node_id =
         base::apple::ObjCCast<NSNumber>(bookmark_dict[kChromiumBookmarkIdKey]);
-    if (node_id)
-      new_node->set_id(node_id.longLongValue);
+    if (node_id) {
+      e.set_id(node_id.longLongValue);
+    }
 
     NSDictionary* meta_info = base::apple::ObjCCast<NSDictionary>(
         bookmark_dict[kChromiumBookmarkMetaInfoKey]);
-    if (meta_info)
-      new_node->SetMetaInfoMap(MetaInfoMapFromDictionary(meta_info));
+    if (meta_info) {
+      e.meta_info_map = MetaInfoMapFromDictionary(meta_info);
+    }
 
     NSString* title = base::apple::ObjCCast<NSString>(bookmark_dict[kTitleKey]);
-    new_node->SetTitle(base::SysNSStringToUTF16(title));
-
-    BookmarkNodeData::Element e = BookmarkNodeData::Element(new_node.get());
-    // BookmarkNodeData::Element::ReadFromPickle explicitly zeroes out the two
-    // date fields so do so too. TODO(avi): Refactor this code to be a member
-    // function of BookmarkNodeData::Element so that it can write the id_ field
-    // directly and avoid the round-trip through BookmarkNode.
-    e.date_added = base::Time();
-    e.date_folder_modified = base::Time();
+    e.title = BookmarkNode::SanitizeTitle(base::SysNSStringToUTF16(title));
 
     if (is_folder && !ConvertNSArrayToElements(bookmark_dict[kChildrenKey],
                                                &e.children, depth + 1)) {

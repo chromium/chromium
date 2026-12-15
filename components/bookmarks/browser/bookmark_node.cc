@@ -117,12 +117,15 @@ void BookmarkNode::ReorderChildren(const std::vector<size_t>& new_order) {
   children_ = std::move(new_children);
 }
 
+// static
+std::u16string BookmarkNode::SanitizeTitle(std::u16string_view title) {
+  std::u16string sanitized_title;
+  base::ReplaceChars(title, kInvalidChars, u" ", &sanitized_title);
+  return sanitized_title;
+}
+
 void BookmarkNode::SetTitle(const std::u16string& title) {
-  // Replace newlines and other problematic whitespace characters in
-  // folder/bookmark names with spaces.
-  std::u16string trimmed_title;
-  base::ReplaceChars(title, kInvalidChars, u" ", &trimmed_title);
-  title_ = std::move(trimmed_title);
+  title_ = SanitizeTitle(title);
 }
 
 bool BookmarkNode::IsVisible() const {

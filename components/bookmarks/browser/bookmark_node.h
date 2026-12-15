@@ -119,6 +119,10 @@ class BookmarkNode : public TitledUrlNode {
   // the root).
   bool is_permanent_node() const { return is_permanent_node_; }
 
+  // Replaces newlines and other problematic whitespace characters in `title`
+  // with spaces.
+  static std::u16string SanitizeTitle(std::u16string_view title);
+
   // Set the node's internal title. Note that this neither invokes observers
   // nor updates any bookmark model this node may be in. For that functionality,
   // BookmarkModel::SetTitle(..) should be used instead.

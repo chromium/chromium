@@ -89,6 +89,7 @@ struct BookmarkNodeData {
     BookmarkNode::MetaInfoMap meta_info_map;
 
     int64_t id() const { return id_; }
+    void set_id(int64_t id) { id_ = id; }
 
    private:
     friend struct BookmarkNodeData;
