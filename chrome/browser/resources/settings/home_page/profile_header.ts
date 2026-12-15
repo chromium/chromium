@@ -4,6 +4,7 @@
 
 import type {ProfileInfo, ProfileInfoBrowserProxy} from '/shared/settings/people_page/profile_info_browser_proxy.js';
 import {ProfileInfoBrowserProxyImpl} from '/shared/settings/people_page/profile_info_browser_proxy.js';
+import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {CrLitElement, nothing} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './profile_header.css.js';
@@ -16,7 +17,9 @@ export interface ProfileHeaderElement {
   };
 }
 
-export class ProfileHeaderElement extends CrLitElement {
+const ProfileHeaderElementBase = WebUiListenerMixinLit(CrLitElement);
+
+export class ProfileHeaderElement extends ProfileHeaderElementBase {
   static get is() {
     return 'profile-header';
   }
@@ -43,9 +46,14 @@ export class ProfileHeaderElement extends CrLitElement {
   override connectedCallback() {
     super.connectedCallback();
 
-    this.profileInfoBrowserProxy_.getProfileInfo().then(info => {
-      this.profileInfo_ = info;
-    });
+    this.profileInfoBrowserProxy_.getProfileInfo().then(
+        this.handleProfileInfo_.bind(this));
+    this.addWebUiListener(
+        'profile-info-changed', this.handleProfileInfo_.bind(this));
+  }
+
+  private handleProfileInfo_(info: ProfileInfo) {
+    this.profileInfo_ = info;
   }
 
   protected getAvatarUrl_(): string|typeof nothing {

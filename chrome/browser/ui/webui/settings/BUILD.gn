@@ -655,6 +655,7 @@ if (!is_android) {
       "//chrome/browser/tab_list:test_support",
       "//chrome/browser/ui:chrome_pages",
       "//chrome/browser/ui:test_support",
+      "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/desktop_to_mobile_promos:service",
       "//chrome/browser/ui/hats",

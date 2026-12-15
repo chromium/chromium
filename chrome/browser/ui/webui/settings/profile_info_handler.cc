@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/webui/settings/profile_info_handler.h"
 
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/browser_process.h"
@@ -11,6 +12,7 @@
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/common/pref_names.h"
+#include "content/public/browser/web_ui.h"
 #include "ui/base/webui/web_ui_util.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -22,12 +24,12 @@
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/profiles/profile_statistics.h"
 #include "chrome/browser/profiles/profile_statistics_factory.h"
+#include "chrome/browser/ui/ui_features.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #endif
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "chrome/browser/ui/chrome_pages.h"
-#include "content/public/browser/web_ui.h"
 #endif
 
 namespace settings {
@@ -105,6 +107,14 @@ void ProfileInfoHandler::OnProfileAvatarChanged(
   PushProfileInfo();
 }
 
+void ProfileInfoHandler::OnProfileHighResAvatarLoaded(
+    const base::FilePath& profile_path) {
+  if (profile_path != profile_->GetPath()) {
+    return;
+  }
+  PushProfileInfo();
+}
+
 void ProfileInfoHandler::HandleGetProfileInfo(const base::ListValue& args) {
   AllowJavascript();
 
@@ -171,9 +181,13 @@ base::DictValue ProfileInfoHandler::GetAccountNameAndIcon() {
     // TODO(crbug.com/40515148): return chrome://theme/IDR_PROFILE_AVATAR_*
     // and update theme_source.cc to get high res avatar icons. This does less
     // work here, sends less over IPC, and is more stable with returned results.
-    int kAvatarIconSize = 40.f * web_ui()->GetDeviceScaleFactor();
-    gfx::Image icon = profiles::GetSizedAvatarIcon(
-        entry->GetAvatarIcon(), kAvatarIconSize, kAvatarIconSize);
+    const float avatar_size_dip =
+        features::IsSettingsRefresh2026Enabled() ? 104.0f : 40.0f;
+    const int avatar_icon_size =
+        avatar_size_dip * web_ui()->GetDeviceScaleFactor();
+    gfx::Image icon =
+        profiles::GetSizedAvatarIcon(entry->GetAvatarIcon(avatar_icon_size),
+                                     avatar_icon_size, avatar_icon_size);
     icon_url = webui::GetBitmapDataUrl(icon.AsBitmap());
   }
 #endif  // BUILDFLAG(IS_CHROMEOS)

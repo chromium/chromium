@@ -5,8 +5,10 @@
 #include "chrome/browser/ui/webui/settings/profile_info_handler.h"
 
 #include <memory>
+#include <string>
 
 #include "base/containers/span.h"
+#include "base/files/file_path.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/values.h"
@@ -27,6 +29,9 @@
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
 #include "components/user_manager/scoped_user_manager.h"
+#else
+#include "base/test/scoped_feature_list.h"
+#include "chrome/browser/ui/ui_features.h"
 #endif
 
 namespace settings {
@@ -43,6 +48,7 @@ class TestProfileInfoHandler : public ProfileInfoHandler {
   explicit TestProfileInfoHandler(Profile* profile)
       : ProfileInfoHandler(profile) {}
 
+  using ProfileInfoHandler::AllowJavascript;
   using ProfileInfoHandler::set_web_ui;
 };
 
@@ -51,8 +57,7 @@ class TestProfileInfoHandler : public ProfileInfoHandler {
 class ProfileInfoHandlerTest : public testing::Test {
  public:
   ProfileInfoHandlerTest()
-      : profile_manager_(TestingBrowserProcess::GetGlobal()),
-        profile_(nullptr) {}
+      : ProfileInfoHandlerTest(/*enable_settings_refresh_2026=*/false) {}
 
   void SetUp() override {
     ASSERT_TRUE(profile_manager_.SetUp());
@@ -71,7 +76,8 @@ class ProfileInfoHandlerTest : public testing::Test {
     handler_->set_web_ui(&web_ui_);
   }
 
-  void VerifyProfileInfo(const base::Value* call_argument) {
+  void VerifyProfileInfo(const base::Value* call_argument,
+                         [[maybe_unused]] int expected_icon_size = 40) {
     ASSERT_TRUE(call_argument->is_dict());
     const base::DictValue& dict = call_argument->GetDict();
 
@@ -92,6 +98,8 @@ class ProfileInfoHandlerTest : public testing::Test {
     EXPECT_EQ("image/png", mime);
     SkBitmap bitmap = gfx::PNGCodec::Decode(base::as_byte_span(data));
     EXPECT_FALSE(bitmap.isNull());
+    EXPECT_EQ(expected_icon_size, bitmap.width());
+    EXPECT_EQ(expected_icon_size, bitmap.height());
 #endif
   }
 
@@ -99,8 +107,44 @@ class ProfileInfoHandlerTest : public testing::Test {
   Profile* profile() const { return profile_; }
   TestProfileInfoHandler* handler() const { return handler_.get(); }
 
+  void VerifyGetProfileInfoResponse(
+      [[maybe_unused]] int expected_icon_size = 40) {
+    ASSERT_EQ(1U, web_ui()->call_data().size());
+
+    const content::TestWebUI::CallData& data = *web_ui()->call_data().back();
+    EXPECT_EQ("cr.webUIResponse", data.function_name());
+
+    ASSERT_TRUE(data.arg1()->is_string());
+    EXPECT_EQ("get-profile-info-callback-id", data.arg1()->GetString());
+
+    ASSERT_TRUE(data.arg2()->is_bool());
+    EXPECT_TRUE(data.arg2()->GetBool());
+
+    VerifyProfileInfo(data.arg3(), expected_icon_size);
+  }
+
+ protected:
+  explicit ProfileInfoHandlerTest(
+      [[maybe_unused]] bool enable_settings_refresh_2026)
+      : profile_manager_(TestingBrowserProcess::GetGlobal()),
+        profile_(nullptr) {
+#if !BUILDFLAG(IS_CHROMEOS)
+    if (enable_settings_refresh_2026) {
+      scoped_feature_list_.InitWithFeatures(
+          {features::kWebuiRefresh2026, features::kSettingsRefresh2026}, {});
+    } else {
+      scoped_feature_list_.InitAndDisableFeature(
+          features::kSettingsRefresh2026);
+    }
+#endif
+    task_environment_ = std::make_unique<content::BrowserTaskEnvironment>();
+  }
+
  private:
-  content::BrowserTaskEnvironment task_environment_;
+#if !BUILDFLAG(IS_CHROMEOS)
+  base::test::ScopedFeatureList scoped_feature_list_;
+#endif
+  std::unique_ptr<content::BrowserTaskEnvironment> task_environment_;
   TestingProfileManager profile_manager_;
   content::TestWebUI web_ui_;
 
@@ -112,24 +156,32 @@ class ProfileInfoHandlerTest : public testing::Test {
   std::unique_ptr<TestProfileInfoHandler> handler_;
 };
 
+#if !BUILDFLAG(IS_CHROMEOS)
+class ProfileInfoHandlerSettingsRefresh2026Test
+    : public ProfileInfoHandlerTest {
+ public:
+  ProfileInfoHandlerSettingsRefresh2026Test()
+      : ProfileInfoHandlerTest(/*enable_settings_refresh_2026=*/true) {}
+};
+#endif
+
 TEST_F(ProfileInfoHandlerTest, GetProfileInfo) {
   base::ListValue list_args;
   list_args.Append("get-profile-info-callback-id");
   handler()->HandleGetProfileInfo(list_args);
 
-  EXPECT_EQ(1U, web_ui()->call_data().size());
-
-  const content::TestWebUI::CallData& data = *web_ui()->call_data().back();
-  EXPECT_EQ("cr.webUIResponse", data.function_name());
-
-  ASSERT_TRUE(data.arg1()->is_string());
-  EXPECT_EQ("get-profile-info-callback-id", data.arg1()->GetString());
-
-  ASSERT_TRUE(data.arg2()->is_bool());
-  EXPECT_TRUE(data.arg2()->GetBool());
-
-  VerifyProfileInfo(data.arg3());
+  VerifyGetProfileInfoResponse();
 }
+
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(ProfileInfoHandlerSettingsRefresh2026Test, GetProfileInfo) {
+  base::ListValue list_args;
+  list_args.Append("get-profile-info-callback-id");
+  handler()->HandleGetProfileInfo(list_args);
+
+  VerifyGetProfileInfoResponse(/*expected_icon_size=*/104);
+}
+#endif
 
 TEST_F(ProfileInfoHandlerTest, PushProfileInfo) {
   handler()->AllowJavascript();
@@ -145,6 +197,24 @@ TEST_F(ProfileInfoHandlerTest, PushProfileInfo) {
   EXPECT_EQ(ProfileInfoHandler::kProfileInfoChangedEventName,
             data.arg1()->GetString());
 
+  VerifyProfileInfo(data.arg2());
+}
+
+TEST_F(ProfileInfoHandlerTest, PushProfileInfoHighResAvatar) {
+  handler()->AllowJavascript();
+
+  handler()->OnProfileHighResAvatarLoaded(
+      base::FilePath(FILE_PATH_LITERAL("other_profile")));
+  EXPECT_TRUE(web_ui()->call_data().empty());
+
+  handler()->OnProfileHighResAvatarLoaded(profile()->GetPath());
+  ASSERT_EQ(1U, web_ui()->call_data().size());
+
+  const content::TestWebUI::CallData& data = *web_ui()->call_data().back();
+  EXPECT_EQ("cr.webUIListenerCallback", data.function_name());
+  ASSERT_TRUE(data.arg1()->is_string());
+  EXPECT_EQ(ProfileInfoHandler::kProfileInfoChangedEventName,
+            data.arg1()->GetString());
   VerifyProfileInfo(data.arg2());
 }
 
