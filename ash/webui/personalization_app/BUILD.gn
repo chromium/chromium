@@ -75,13 +75,18 @@ source_set("test_support") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "search/search_handler_unittest.cc" ]
+  sources = [
+    "mojom/personalization_app_mojom_traits_unittest.cc",
+    "search/search_handler_unittest.cc",
+  ]
   deps = [
     ":personalization_app",
     "//ash:test_support",
     "//ash/constants",
     "//ash/public/cpp",
     "//ash/public/cpp:test_support",
+    "//ash/webui/personalization_app/mojom",
+    "//ash/webui/personalization_app/proto",
     "//ash/webui/personalization_app/search:mojo_bindings",
     "//base/test:test_support",
     "//chromeos/ash/components/local_search_service/public/cpp",
@@ -91,5 +96,6 @@ source_set("unit_tests") {
     "//mojo/public/cpp/bindings",
     "//testing/gtest",
     "//ui/base",
+    "//url",
   ]
 }

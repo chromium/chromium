@@ -20,7 +20,7 @@ namespace wallpaper_handlers {
 
 namespace {
 
-constexpr char kDataUrlPrefix[] = "data:image/png;base64,";
+constexpr char kFakeImageUrlPrefix[] = "https://example.com/wallpaper/";
 constexpr uint64_t kTimeOfDayStartingAssetId = 88;
 constexpr int kMaxImageNum = 5;
 constexpr char kDarklightCollectionId[] = "dark_light_collection";
@@ -68,9 +68,13 @@ backdrop::Collection GenerateFakeBackdropCollection(int number) {
       base::StringPrintf("fake_collection_id_%i", number));
   collection.set_collection_name(
       base::StringPrintf("Test Collection %i", number));
+  // Non-http(s) preview urls should be dropped by the personalization app
+  // StructTraits before reaching the WebUI.
+  collection.add_preview()->set_image_url("data:image/png;base64,iVBORw0KGgo=");
+  collection.add_preview()->set_image_url(
+      "chrome://resources/images/error.svg");
   backdrop::Image* image = collection.add_preview();
-  // Needs a data url so that it loads.
-  image->set_image_url(kDataUrlPrefix);
+  image->set_image_url(kFakeImageUrlPrefix);
   return collection;
 }
 
@@ -78,7 +82,7 @@ backdrop::Image GenerateFakeBackdropImage(const std::string& collection_id,
                                           int asset_id) {
   backdrop::Image image;
   image.set_asset_id(asset_id);
-  image.set_image_url(kDataUrlPrefix + base::NumberToString(asset_id));
+  image.set_image_url(kFakeImageUrlPrefix + base::NumberToString(asset_id));
   for (auto line = 0; line < 2; line++) {
     image.add_attribution()->set_text(
         base::StringPrintf("fake_attribution_%s_asset_id_%i_line_%i",
@@ -103,7 +107,7 @@ std::vector<backdrop::Image> GenerateDarkLightBackdropImagePair(
     // Generates Light variant.
     backdrop::Image image;
     image.set_asset_id(asset_id);
-    image.set_image_url(kDataUrlPrefix + base::NumberToString(asset_id));
+    image.set_image_url(kFakeImageUrlPrefix + base::NumberToString(asset_id));
     for (auto line = 0; line < 2; line++) {
       image.add_attribution()->set_text(
           base::StringPrintf("fake_attribution_%s_asset_id_%i_line_%i",
@@ -118,7 +122,8 @@ std::vector<backdrop::Image> GenerateDarkLightBackdropImagePair(
     backdrop::Image image;
     const auto dark_asset_id = asset_id + 1;
     image.set_asset_id(dark_asset_id);
-    image.set_image_url(kDataUrlPrefix + base::NumberToString(dark_asset_id));
+    image.set_image_url(kFakeImageUrlPrefix +
+                        base::NumberToString(dark_asset_id));
     for (auto line = 0; line < 2; line++) {
       image.add_attribution()->set_text(
           base::StringPrintf("fake_attribution_%s_asset_id_%i_line_%i",
@@ -151,8 +156,7 @@ void FakeBackdropCollectionInfoFetcher::Start(
       time_of_day_collection.set_description_content(
           "Dawn to dark collection description");
       backdrop::Image* image = time_of_day_collection.add_preview();
-      // Needs a data url so that it loads.
-      image->set_image_url(kDataUrlPrefix);
+      image->set_image_url(kFakeImageUrlPrefix);
       collections.push_back(std::move(time_of_day_collection));
     }
   }
@@ -164,8 +168,7 @@ void FakeBackdropCollectionInfoFetcher::Start(
     dark_light_collection.set_description_content(
         "Dark Light collection description");
     backdrop::Image* image = dark_light_collection.add_preview();
-    // Needs a data url so that it loads.
-    image->set_image_url(kDataUrlPrefix);
+    image->set_image_url(kFakeImageUrlPrefix);
     collections.push_back(std::move(dark_light_collection));
   }
   for (auto i = 0; i < 3; i++) {

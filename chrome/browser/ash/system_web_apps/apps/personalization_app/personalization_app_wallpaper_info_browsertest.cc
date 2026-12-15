@@ -48,7 +48,7 @@ namespace ash::personalization_app {
 
 namespace {
 
-constexpr char kDummyUrl[] = "data:image/png;base64,20";
+constexpr char kDummyUrl[] = "https://example.com/wallpaper/20";
 constexpr char kDummyCollectionId[] = "fake_collection_id_0";
 
 const uint64_t kAssetId = 20;

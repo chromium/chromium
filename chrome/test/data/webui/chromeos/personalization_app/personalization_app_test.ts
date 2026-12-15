@@ -329,6 +329,14 @@ suite('wallpaper subpage', () => {
                   .find(tile => tile.primaryText === 'Test Collection 2'),
           'waiting for online tile with title Test Collection 2 to load');
 
+      const previewImgs =
+          onlineTileToClick.shadowRoot!.querySelectorAll<HTMLImageElement>(
+              'img[is="cr-auto-img"]');
+      assertEquals(1, previewImgs.length, 'only http(s) preview is rendered');
+      assertTrue(
+          previewImgs[0]!.getAttribute('src')!.startsWith(
+              'chrome://image?https://'),
+          'collection preview loads via chrome://image');
       onlineTileToClick.click();
 
       const wallpaperImages = await waitUntil(
@@ -351,6 +359,12 @@ suite('wallpaper subpage', () => {
                       'wallpaper-grid-item:not([placeholder]):nth-of-type(2)'),
           'failed waiting for grid items to load');
 
+      const wallpaperImg = gridItem.shadowRoot!.querySelector<HTMLImageElement>(
+          'img[is="cr-auto-img"]');
+      assertTrue(
+          !!wallpaperImg?.getAttribute('src')?.startsWith(
+              'chrome://image?https://'),
+          'wallpaper image loads via chrome://image');
       assertFalse(gridItem.selected!, 'wallpaper tile does not start selected');
       gridItem.click();
 

@@ -4,8 +4,10 @@
 
 #include "ash/webui/personalization_app/mojom/personalization_app_mojom_traits.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "ash/public/cpp/ambient/common/ambient_settings.h"
@@ -33,6 +35,17 @@ using MojomOnlineImageType = ash::personalization_app::mojom::OnlineImageType;
 using MojomTemperatureUnit = ash::personalization_app::mojom::TemperatureUnit;
 using MojomAmbientUiVisibility =
     ash::personalization_app::mojom::AmbientUiVisibility;
+
+namespace {
+
+// The Backdrop service only serves images over http(s). Urls with any other
+// scheme cannot be proxied by the chrome://image data source and are not
+// representable in the personalization app mojom.
+bool IsSupportedBackdropImageUrl(const GURL& image_url) {
+  return image_url.is_valid() && image_url.SchemeIsHTTPOrHTTPS();
+}
+
+}  // namespace
 
 MojomWallpaperLayout
 EnumTraits<MojomWallpaperLayout, ash::WallpaperLayout>::ToMojom(
@@ -194,7 +207,10 @@ std::vector<GURL> StructTraits<
     backdrop::Collection>::previews(const backdrop::Collection& collection) {
   std::vector<GURL> previews;
   for (const auto& image : collection.preview()) {
-    previews.push_back(GURL(image.image_url()));
+    GURL preview_url(image.image_url());
+    if (IsSupportedBackdropImageUrl(preview_url)) {
+      previews.push_back(std::move(preview_url));
+    }
   }
   return previews;
 }
@@ -212,7 +228,9 @@ bool StructTraits<ash::personalization_app::mojom::WallpaperCollectionDataView,
                   backdrop::Collection>::IsNull(const backdrop::Collection&
                                                     collection) {
   return !(collection.has_collection_id() && collection.has_collection_name() &&
-           collection.preview_size() > 0);
+           std::ranges::any_of(collection.preview(), [](const auto& image) {
+             return IsSupportedBackdropImageUrl(GURL(image.image_url()));
+           }));
 }
 
 GURL StructTraits<ash::personalization_app::mojom::WallpaperImageDataView,
@@ -260,8 +278,9 @@ bool StructTraits<ash::personalization_app::mojom::WallpaperImageDataView,
   if (!image.has_image_url() || !image.has_asset_id())
     return true;
   GURL image_url(image.image_url());
-  if (!image_url.is_valid())
+  if (!IsSupportedBackdropImageUrl(image_url)) {
     return true;
+  }
   return false;
 }
 

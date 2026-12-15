@@ -59,6 +59,7 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/struct_traits.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/aura/window.h"
@@ -859,7 +860,16 @@ void PersonalizationAppWallpaperProviderImpl::OnFetchCollections(
 
   std::optional<std::vector<backdrop::Collection>> result;
   if (success && !collections.empty()) {
-    result = std::move(collections);
+    std::vector<backdrop::Collection> valid_collections;
+    for (const auto& collection : collections) {
+      if (!mojo::StructTraits<mojom::WallpaperCollectionDataView,
+                              backdrop::Collection>::IsNull(collection)) {
+        valid_collections.push_back(collection);
+      }
+    }
+    if (!valid_collections.empty()) {
+      result = std::move(valid_collections);
+    }
   }
 
   for (auto& callback : pending_collections_callbacks_) {
@@ -877,23 +887,32 @@ void PersonalizationAppWallpaperProviderImpl::OnFetchCollectionImages(
     const std::vector<backdrop::Image>& images) {
   std::optional<std::vector<backdrop::Image>> result;
   if (success && !images.empty()) {
-    // Do first pass to clear all unit_id associated with the images.
-    std::ranges::for_each(images, [&](auto& proto_image) {
-      image_unit_id_map_.erase(proto_image.unit_id());
-    });
-    // Do second pass to repopulate the map with fresh data.
-    std::ranges::for_each(images, [&](auto& proto_image) {
-      if (proto_image.has_asset_id() && proto_image.has_unit_id() &&
-          proto_image.has_image_url()) {
-        image_unit_id_map_[proto_image.unit_id()].push_back(
-            ImageInfo(GURL(proto_image.image_url()), collection_id,
-                      proto_image.asset_id(), proto_image.unit_id(),
-                      proto_image.has_image_type()
-                          ? proto_image.image_type()
-                          : backdrop::Image::IMAGE_TYPE_UNKNOWN));
+    std::vector<backdrop::Image> valid_images;
+    for (const auto& proto_image : images) {
+      if (!mojo::StructTraits<mojom::WallpaperImageDataView,
+                              backdrop::Image>::IsNull(proto_image)) {
+        valid_images.push_back(proto_image);
       }
-    });
-    result = std::move(images);
+    }
+    if (!valid_images.empty()) {
+      // Do first pass to clear all unit_id associated with the images.
+      std::ranges::for_each(valid_images, [&](auto& proto_image) {
+        image_unit_id_map_.erase(proto_image.unit_id());
+      });
+      // Do second pass to repopulate the map with fresh data.
+      std::ranges::for_each(valid_images, [&](auto& proto_image) {
+        if (proto_image.has_asset_id() && proto_image.has_unit_id() &&
+            proto_image.has_image_url()) {
+          image_unit_id_map_[proto_image.unit_id()].push_back(
+              ImageInfo(GURL(proto_image.image_url()), collection_id,
+                        proto_image.asset_id(), proto_image.unit_id(),
+                        proto_image.has_image_type()
+                            ? proto_image.image_type()
+                            : backdrop::Image::IMAGE_TYPE_UNKNOWN));
+        }
+      });
+      result = std::move(valid_images);
+    }
   }
   std::move(callback).Run(std::move(result));
 }
