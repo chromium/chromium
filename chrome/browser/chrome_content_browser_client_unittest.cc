@@ -857,6 +857,25 @@ TEST_F(ChromeContentBrowserClientKioskTest,
   ASSERT_FALSE(
       client.ShouldAllowBackForwardCacheForCacheControlNoStorePage(profile()));
 }
+
+TEST_F(ChromeContentBrowserClientTest, CanUseFileSystemCustomData) {
+  ChromeContentBrowserClient client;
+  const url::Origin file_manager_origin =
+      url::Origin::Create(GURL("chrome://file-manager/"));
+  EXPECT_TRUE(client.CanUseFileSystemCustomData(file_manager_origin));
+  EXPECT_TRUE(client.CanUseFileSystemCustomData(
+      url::Origin::Create(GURL("chrome://file-manager/main.html"))));
+
+  EXPECT_FALSE(client.CanUseFileSystemCustomData(
+      url::Origin::Create(GURL("chrome-untrusted://file-manager/"))));
+  EXPECT_FALSE(client.CanUseFileSystemCustomData(
+      url::Origin::Create(GURL("chrome://settings/"))));
+  EXPECT_FALSE(client.CanUseFileSystemCustomData(
+      url::Origin::Create(GURL("https://example.com/"))));
+  EXPECT_FALSE(client.CanUseFileSystemCustomData(
+      file_manager_origin.DeriveNewOpaqueOrigin()));
+  EXPECT_FALSE(client.CanUseFileSystemCustomData(url::Origin()));
+}
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if !BUILDFLAG(IS_ANDROID)
