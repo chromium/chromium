@@ -5,7 +5,7 @@
 #ifndef CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_WEB_APP_TAG_H_
 #define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_WEB_APP_TAG_H_
 
-#include "chrome/browser/task_manager/providers/web_contents/web_contents_tag.h"
+#include "components/task_manager/providers/web_contents/web_contents_tag.h"
 #include "components/webapps/common/web_app_id.h"
 
 namespace task_manager {

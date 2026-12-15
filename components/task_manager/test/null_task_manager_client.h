@@ -6,6 +6,7 @@
 #define COMPONENTS_TASK_MANAGER_TEST_NULL_TASK_MANAGER_CLIENT_H_
 
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "build/build_config.h"
@@ -13,8 +14,8 @@
 
 namespace task_manager {
 
-// A TaskManagerClient with no task providers. Lets tests run the task manager
-// and its tasks without an embedder.
+// A TaskManagerClient with no task providers, empty names and no favicons.
+// Lets tests run the task manager and its tasks without an embedder.
 class NullTaskManagerClient : public TaskManagerClient {
  public:
   NullTaskManagerClient();
@@ -24,6 +25,13 @@ class NullTaskManagerClient : public TaskManagerClient {
 
   // TaskManagerClient:
   std::vector<std::unique_ptr<TaskProvider>> CreateTaskProviders() override;
+  std::u16string GetProfileName(
+      content::BrowserContext& browser_context) override;
+  std::u16string GetSiteDisplayName(content::BrowserContext& browser_context,
+                                    const GURL& site_url) override;
+  std::unique_ptr<TaskFaviconWatcher> WatchFavicon(
+      content::WebContents& web_contents,
+      base::RepeatingClosure on_changed) override;
 #if BUILDFLAG(IS_WIN)
   base::FilePath GetBrowserProcessExecutableName() const override;
 #endif

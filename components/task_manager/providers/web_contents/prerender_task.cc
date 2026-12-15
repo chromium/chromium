@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/providers/web_contents/prerender_task.h"
+#include "components/task_manager/providers/web_contents/prerender_task.h"
 
 #include "base/check.h"
 #include "base/strings/utf_string_conversions.h"
-#include "chrome/browser/task_manager/providers/web_contents/web_contents_task_provider.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/task_manager/providers/web_contents/web_contents_task_provider.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "ui/base/l10n/l10n_util.h"

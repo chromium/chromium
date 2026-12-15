@@ -6,7 +6,7 @@
 #define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_PRINTING_TAG_H_
 
 #include "chrome/browser/task_manager/providers/web_contents/printing_task.h"
-#include "chrome/browser/task_manager/providers/web_contents/web_contents_tag.h"
+#include "components/task_manager/providers/web_contents/web_contents_tag.h"
 
 namespace task_manager {
 

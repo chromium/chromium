@@ -5,7 +5,7 @@
 #ifndef CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_TOOL_TASK_H_
 #define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_TOOL_TASK_H_
 
-#include "chrome/browser/task_manager/providers/web_contents/renderer_task.h"
+#include "components/task_manager/providers/web_contents/renderer_task.h"
 
 namespace task_manager {
 

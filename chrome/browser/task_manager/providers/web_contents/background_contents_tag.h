@@ -7,7 +7,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/task_manager/providers/web_contents/background_contents_task.h"
-#include "chrome/browser/task_manager/providers/web_contents/web_contents_tag.h"
+#include "components/task_manager/providers/web_contents/web_contents_tag.h"
 
 class BackgroundContents;
 

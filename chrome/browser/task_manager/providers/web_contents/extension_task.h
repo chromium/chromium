@@ -7,7 +7,7 @@
 
 #include <memory>
 
-#include "chrome/browser/task_manager/providers/web_contents/renderer_task.h"
+#include "components/task_manager/providers/web_contents/renderer_task.h"
 #include "extensions/browser/extension_icon_image.h"
 #include "extensions/common/mojom/view_type.mojom.h"
 

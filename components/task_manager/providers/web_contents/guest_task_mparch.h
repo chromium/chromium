@@ -2,11 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_GUEST_TASK_MPARCH_H_
-#define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_GUEST_TASK_MPARCH_H_
+#ifndef COMPONENTS_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_GUEST_TASK_MPARCH_H_
+#define COMPONENTS_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_GUEST_TASK_MPARCH_H_
 
 #include "base/memory/raw_ptr.h"
-#include "chrome/browser/task_manager/providers/web_contents/renderer_task.h"
+#include "components/task_manager/providers/web_contents/renderer_task.h"
 #include "content/public/browser/frame_tree_node_id.h"
 
 namespace content {
@@ -47,4 +47,4 @@ class GuestTaskMPArch : public RendererTask {
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_GUEST_TASK_MPARCH_H_
+#endif  // COMPONENTS_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_GUEST_TASK_MPARCH_H_

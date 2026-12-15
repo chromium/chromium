@@ -2,6 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//components/guest_view/buildflags/buildflags.gni")
+
 if (is_android) {
   import("//build/config/android/rules.gni")
 }
@@ -29,6 +31,20 @@ source_set("task_manager") {
     "providers/render_process_host_task_provider.h",
     "providers/spare_render_process_host_task_provider.cc",
     "providers/spare_render_process_host_task_provider.h",
+    "providers/web_contents/back_forward_cache_task.cc",
+    "providers/web_contents/back_forward_cache_task.h",
+    "providers/web_contents/prerender_task.cc",
+    "providers/web_contents/prerender_task.h",
+    "providers/web_contents/renderer_task.cc",
+    "providers/web_contents/renderer_task.h",
+    "providers/web_contents/subframe_task.cc",
+    "providers/web_contents/subframe_task.h",
+    "providers/web_contents/web_contents_tag.cc",
+    "providers/web_contents/web_contents_tag.h",
+    "providers/web_contents/web_contents_tags_manager.cc",
+    "providers/web_contents/web_contents_tags_manager.h",
+    "providers/web_contents/web_contents_task_provider.cc",
+    "providers/web_contents/web_contents_task_provider.h",
     "providers/worker_task.cc",
     "providers/worker_task.h",
     "providers/worker_task_provider.cc",
@@ -43,6 +59,7 @@ source_set("task_manager") {
     "sampling/vm_memory_sampler.h",
     "task.cc",
     "task.h",
+    "task_favicon_watcher.h",
     "task_manager_client.cc",
     "task_manager_client.h",
     "task_manager_interface.cc",
@@ -69,9 +86,11 @@ source_set("task_manager") {
   deps = [
     "//base:i18n",
     "//components/resources:components_scaled_resources",
+    "//components/sessions",
     "//components/strings",
     "//content/public/common:result_codes",
     "//mojo/public/cpp/bindings",
+    "//pdf:buildflags",
     "//services/network/public/cpp",
     "//services/network/public/mojom",
     "//sql",
@@ -86,6 +105,14 @@ source_set("task_manager") {
     libs = [ "ntdll.lib" ]
   } else {
     sources += [ "sampling/shared_sampler_stub.cc" ]
+  }
+
+  if (enable_guest_view) {
+    sources += [
+      "providers/web_contents/guest_task_mparch.cc",
+      "providers/web_contents/guest_task_mparch.h",
+    ]
+    deps += [ "//components/guest_view/browser" ]
   }
 }
 
@@ -110,7 +137,10 @@ source_set("test_support") {
     "test/null_task_manager_client.h",
   ]
   public_deps = [ ":task_manager" ]
-  deps = [ "//base" ]
+  deps = [
+    "//base",
+    "//url",
+  ]
 }
 
 source_set("unit_tests") {

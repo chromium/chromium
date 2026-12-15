@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/providers/web_contents/guest_task_mparch.h"
+#include "components/task_manager/providers/web_contents/guest_task_mparch.h"
 
 #include "base/i18n/rtl.h"
 #include "base/strings/utf_string_conversions.h"
@@ -76,10 +76,12 @@ void GuestTaskMPArch::UpdateFavicon() {
     return;
   }
 
+  // Theme the default favicon. Unlike TaskFaviconWatcher, this does not ask
+  // the embedder whether to theme the favicons of its internal pages.
   const content::FaviconStatus& status = entry->GetFavicon();
   set_icon(
       status.image.IsEmpty() ? gfx::ImageSkia() : *status.image.ToImageSkia(),
-      ShouldThemifyFaviconOfEntry(entry));
+      !status.valid);
 }
 
 void GuestTaskMPArch::Activate() {

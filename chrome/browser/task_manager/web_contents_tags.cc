@@ -15,7 +15,6 @@
 #include "chrome/browser/task_manager/providers/web_contents/tab_contents_tag.h"
 #include "chrome/browser/task_manager/providers/web_contents/tool_tag.h"
 #include "chrome/browser/task_manager/providers/web_contents/web_app_tag.h"
-#include "chrome/browser/task_manager/providers/web_contents/web_contents_tags_manager.h"
 #include "components/guest_view/buildflags/buildflags.h"
 #include "components/webapps/common/web_app_id.h"
 #include "content/public/browser/web_contents.h"
@@ -42,21 +41,6 @@
 namespace task_manager {
 
 namespace {
-
-// Adds the |tag| to |contents|. It also adds the |tag| to the
-// |WebContentsTagsManager|.
-// Note: This will fail if |contents| is already tagged by |tag|.
-void TagWebContents(content::WebContents* contents,
-                    std::unique_ptr<WebContentsTag> tag,
-                    const void* tag_key) {
-  CHECK(contents, base::NotFatalUntil::M162);
-  CHECK(tag, base::NotFatalUntil::M162);
-  CHECK(WebContentsTag::FromWebContents(contents) == nullptr,
-        base::NotFatalUntil::M162);
-  WebContentsTag* tag_ptr = tag.get();
-  contents->SetUserData(tag_key, std::move(tag));
-  WebContentsTagsManager::GetInstance()->AddTag(tag_ptr);
-}
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 bool IsExtensionWebContents(content::WebContents* contents) {
@@ -85,10 +69,9 @@ void WebContentsTags::CreateForBackgroundContents(
     content::WebContents* web_contents,
     BackgroundContents* background_contents) {
   if (!WebContentsTag::FromWebContents(web_contents)) {
-    TagWebContents(web_contents,
-                   base::WrapUnique(new BackgroundContentsTag(
-                       web_contents, background_contents)),
-                   WebContentsTag::kTagKey);
+    WebContentsTag::Attach(web_contents,
+                           base::WrapUnique(new BackgroundContentsTag(
+                               web_contents, background_contents)));
   }
 }
 #endif
@@ -97,9 +80,8 @@ void WebContentsTags::CreateForBackgroundContents(
 void WebContentsTags::CreateForDevToolsContents(
     content::WebContents* web_contents) {
   if (!WebContentsTag::FromWebContents(web_contents)) {
-    TagWebContents(web_contents,
-                   base::WrapUnique(new DevToolsTag(web_contents)),
-                   WebContentsTag::kTagKey);
+    WebContentsTag::Attach(web_contents,
+                           base::WrapUnique(new DevToolsTag(web_contents)));
   }
 }
 
@@ -107,9 +89,8 @@ void WebContentsTags::CreateForDevToolsContents(
 void WebContentsTags::CreateForNoStatePrefetchContents(
     content::WebContents* web_contents) {
   if (!WebContentsTag::FromWebContents(web_contents)) {
-    TagWebContents(web_contents,
-                   base::WrapUnique(new NoStatePrefetchTag(web_contents)),
-                   WebContentsTag::kTagKey);
+    WebContentsTag::Attach(
+        web_contents, base::WrapUnique(new NoStatePrefetchTag(web_contents)));
   }
 }
 
@@ -117,18 +98,16 @@ void WebContentsTags::CreateForNoStatePrefetchContents(
 void WebContentsTags::CreateForPrerenderNewTabContents(
     content::WebContents* web_contents) {
   if (!WebContentsTag::FromWebContents(web_contents)) {
-    TagWebContents(web_contents,
-                   base::WrapUnique(new PrerenderNewTabTag(web_contents)),
-                   WebContentsTag::kTagKey);
+    WebContentsTag::Attach(
+        web_contents, base::WrapUnique(new PrerenderNewTabTag(web_contents)));
   }
 }
 
 // static
 void WebContentsTags::CreateForTabContents(content::WebContents* web_contents) {
   if (!WebContentsTag::FromWebContents(web_contents)) {
-    TagWebContents(web_contents,
-                   base::WrapUnique(new TabContentsTag(web_contents)),
-                   WebContentsTag::kTagKey);
+    WebContentsTag::Attach(web_contents,
+                           base::WrapUnique(new TabContentsTag(web_contents)));
   }
 }
 
@@ -137,9 +116,8 @@ void WebContentsTags::CreateForPrintingContents(
     content::WebContents* web_contents) {
 #if BUILDFLAG(ENABLE_PRINT_PREVIEW)
   if (!WebContentsTag::FromWebContents(web_contents)) {
-    TagWebContents(web_contents,
-                   base::WrapUnique(new PrintingTag(web_contents)),
-                   WebContentsTag::kTagKey);
+    WebContentsTag::Attach(web_contents,
+                           base::WrapUnique(new PrintingTag(web_contents)));
   }
 #endif  // BUILDFLAG(ENABLE_PRINT_PREVIEW)
 }
@@ -153,8 +131,8 @@ void WebContentsTags::CreateForGuestContents(
   CHECK(!base::FeatureList::IsEnabled(features::kGuestViewMPArch));
   CHECK(guest_view::GuestViewBase::IsGuest(web_contents));
   if (!WebContentsTag::FromWebContents(web_contents)) {
-    TagWebContents(web_contents, base::WrapUnique(new GuestTag(web_contents)),
-                   WebContentsTag::kTagKey);
+    WebContentsTag::Attach(web_contents,
+                           base::WrapUnique(new GuestTag(web_contents)));
   }
 }
 #endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
@@ -167,9 +145,8 @@ void WebContentsTags::CreateForExtension(
   CHECK(IsExtensionWebContents(web_contents), base::NotFatalUntil::M162);
 
   if (!WebContentsTag::FromWebContents(web_contents)) {
-    TagWebContents(web_contents,
-                   base::WrapUnique(new ExtensionTag(web_contents, view_type)),
-                   WebContentsTag::kTagKey);
+    WebContentsTag::Attach(web_contents, base::WrapUnique(new ExtensionTag(
+                                             web_contents, view_type)));
   }
 }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -179,10 +156,9 @@ void WebContentsTags::CreateForWebApp(content::WebContents* web_contents,
                                       const webapps::AppId& app_id,
                                       const bool is_isolated_web_app) {
   if (!WebContentsTag::FromWebContents(web_contents)) {
-    TagWebContents(web_contents,
-                   base::WrapUnique(new WebAppTag(web_contents, app_id,
-                                                  is_isolated_web_app)),
-                   WebContentsTag::kTagKey);
+    WebContentsTag::Attach(
+        web_contents, base::WrapUnique(new WebAppTag(web_contents, app_id,
+                                                     is_isolated_web_app)));
   }
 }
 
@@ -190,9 +166,8 @@ void WebContentsTags::CreateForWebApp(content::WebContents* web_contents,
 void WebContentsTags::CreateForToolContents(content::WebContents* web_contents,
                                             int tool_name) {
   if (!WebContentsTag::FromWebContents(web_contents)) {
-    TagWebContents(web_contents,
-                   base::WrapUnique(new ToolTag(web_contents, tool_name)),
-                   WebContentsTag::kTagKey);
+    WebContentsTag::Attach(
+        web_contents, base::WrapUnique(new ToolTag(web_contents, tool_name)));
   }
 }
 
@@ -200,11 +175,7 @@ void WebContentsTags::CreateForToolContents(content::WebContents* web_contents,
 void WebContentsTags::ClearTag(content::WebContents* web_contents) {
   // Some callers may clear the tag of a contents that is currently untagged
   // (for example, it may have previously been cleared). Doing so is a no-op.
-  const WebContentsTag* tag = WebContentsTag::FromWebContents(web_contents);
-  if (!tag)
-    return;
-  WebContentsTagsManager::GetInstance()->ClearFromProvider(tag);
-  web_contents->RemoveUserData(WebContentsTag::kTagKey);
+  WebContentsTag::Detach(web_contents);
 }
 
 }  // namespace task_manager

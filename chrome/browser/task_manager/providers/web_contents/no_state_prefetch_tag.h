@@ -6,7 +6,7 @@
 #define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_NO_STATE_PREFETCH_TAG_H_
 
 #include "chrome/browser/task_manager/providers/web_contents/no_state_prefetch_task.h"
-#include "chrome/browser/task_manager/providers/web_contents/web_contents_tag.h"
+#include "components/task_manager/providers/web_contents/web_contents_tag.h"
 
 namespace task_manager {
 

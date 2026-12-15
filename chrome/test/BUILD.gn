@@ -2975,6 +2975,7 @@ test("unit_tests") {
       "//chrome/browser/safety_hub/android:unit_tests",
       "//chrome/browser/sharing/optimization_guide:unit_tests",
       "//chrome/browser/tab:unit_tests",
+      "//chrome/browser/task_manager:unit_tests",
       "//chrome/browser/themes/cross_device:unit_tests",
       "//chrome/browser/thumbnail:unit_tests",
       "//chrome/browser/tips/features:unit_tests",

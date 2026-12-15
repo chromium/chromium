@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/providers/web_contents/web_contents_task_provider.h"
+#include "components/task_manager/providers/web_contents/web_contents_task_provider.h"
 
 #include <memory>
 
@@ -13,11 +13,11 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
-#include "chrome/browser/task_manager/providers/web_contents/back_forward_cache_task.h"
-#include "chrome/browser/task_manager/providers/web_contents/guest_task_mparch.h"
-#include "chrome/browser/task_manager/providers/web_contents/prerender_task.h"
-#include "chrome/browser/task_manager/providers/web_contents/subframe_task.h"
-#include "chrome/browser/task_manager/providers/web_contents/web_contents_tags_manager.h"
+#include "components/task_manager/providers/web_contents/back_forward_cache_task.h"
+#include "components/task_manager/providers/web_contents/guest_task_mparch.h"
+#include "components/task_manager/providers/web_contents/prerender_task.h"
+#include "components/task_manager/providers/web_contents/subframe_task.h"
+#include "components/task_manager/providers/web_contents/web_contents_tags_manager.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
@@ -179,8 +179,9 @@ void WebContentsTaskProvider::WebContentsEntry::ClearAllTasks(
     task->set_termination_status(web_contents()->GetCrashedStatus());
     task->set_termination_error_code(web_contents()->GetCrashedErrorCode());
 
-    if (notify_observer)
+    if (notify_observer) {
       provider_->NotifyObserverTaskRemoved(task);
+    }
   }
 
   site_instance_infos_.clear();
@@ -192,12 +193,14 @@ WebContentsTaskProvider::WebContentsEntry::GetTaskForFrame(
     RenderFrameHost* render_frame_host) const {
   SiteInstance* site_instance = render_frame_host->GetSiteInstance();
   auto itr = site_instance_infos_.find(site_instance);
-  if (itr == site_instance_infos_.end())
+  if (itr == site_instance_infos_.end()) {
     return nullptr;
+  }
 
   // Only local roots are in the frame list.
-  if (!itr->second.frames.count(FindLocalRoot(render_frame_host)))
+  if (!itr->second.frames.count(FindLocalRoot(render_frame_host))) {
     return nullptr;
+  }
 
   return itr->second.renderer_task->AsWeakPtr();
 }
@@ -238,11 +241,13 @@ void WebContentsTaskProvider::WebContentsEntry::RenderFrameHostStateChanged(
     RenderFrameHost* render_frame_host,
     RenderFrameHost::LifecycleState old_state,
     RenderFrameHost::LifecycleState new_state) {
-  if (old_state == RenderFrameHost::LifecycleState::kInBackForwardCache)
+  if (old_state == RenderFrameHost::LifecycleState::kInBackForwardCache) {
     ClearTaskForFrame(render_frame_host);
+  }
 
-  if (new_state == RenderFrameHost::LifecycleState::kInBackForwardCache)
+  if (new_state == RenderFrameHost::LifecycleState::kInBackForwardCache) {
     CreateTaskForFrame(render_frame_host);
+  }
 
   // |RenderFrameDeleted| is not fired for prerender page activation so we need
   // to delete prerender task. |RenderFrameHostStateChanged| is the earliest
@@ -260,8 +265,9 @@ void WebContentsTaskProvider::WebContentsEntry::RenderFrameReady(
   // IsReady state. This might mean we know its process ID.
   content::RenderFrameHost* render_frame_host =
       content::RenderFrameHost::FromID(render_process_id, render_frame_id);
-  if (!render_frame_host)
+  if (!render_frame_host) {
     return;
+  }
 
   base::WeakPtr<Task> task = GetTaskForFrame(render_frame_host);
   if (!task) {
@@ -355,9 +361,8 @@ void WebContentsTaskProvider::WebContentsEntry::DidFinishNavigation(
     task->UpdateTitle();
 
     // Call RendererTask::UpdateFavicon() to set the current favicon to the
-    // default favicon. If the page has a non-default favicon,
-    // RendererTask::OnFaviconUpdated() will update the current favicon once
-    // FaviconDriver figures out the correct favicon for the page.
+    // default favicon. If the page has a non-default favicon, the task's
+    // TaskFaviconWatcher reports it later, and the task updates its icon then.
     task->UpdateFavicon();
   }
 }
@@ -481,13 +486,15 @@ void WebContentsTaskProvider::WebContentsEntry::ClearTaskForFrame(
   CHECK(render_frame_host, base::NotFatalUntil::M162);
   content::SiteInstance* site_instance = render_frame_host->GetSiteInstance();
   auto itr = site_instance_infos_.find(site_instance);
-  if (itr == site_instance_infos_.end())
+  if (itr == site_instance_infos_.end()) {
     return;
+  }
 
   auto& frames = itr->second.frames;
   size_t count = frames.erase(render_frame_host);
-  if (!count)
+  if (!count) {
     return;
+  }
 
   if (frames.empty()) {
     std::unique_ptr<RendererTask> renderer_task =
@@ -495,8 +502,9 @@ void WebContentsTaskProvider::WebContentsEntry::ClearTaskForFrame(
     site_instance_infos_.erase(itr);
     provider_->NotifyObserverTaskRemoved(renderer_task.get());
 
-    if (site_instance == primary_main_frame_site_instance_)
+    if (site_instance == primary_main_frame_site_instance_) {
       primary_main_frame_site_instance_ = nullptr;
+    }
   }
 
 #if DCHECK_IS_ON()
@@ -527,8 +535,9 @@ void WebContentsTaskProvider::WebContentsEntry::ClearTasksForDescendantsOf(
     RenderFrameHost* ancestor) {
   ancestor->ForEachRenderFrameHost(
       [this, ancestor](content::RenderFrameHost* render_frame_host) {
-        if (render_frame_host == ancestor)
+        if (render_frame_host == ancestor) {
           return;
+        }
         ClearTaskForFrame(render_frame_host);
       });
 }
@@ -594,8 +603,9 @@ base::WeakPtr<Task> WebContentsTaskProvider::GetTaskOfFrame(
   content::WebContents* web_contents =
       content::WebContents::FromRenderFrameHost(rfh);
 
-  if (!web_contents)
+  if (!web_contents) {
     return nullptr;
+  }
 
   auto itr = entries_map_.find(web_contents);
   if (itr == entries_map_.end()) {

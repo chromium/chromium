@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/providers/web_contents/web_contents_tags_manager.h"
+#include "components/task_manager/providers/web_contents/web_contents_tags_manager.h"
 
 #include <algorithm>
 
 #include "base/memory/singleton.h"
-#include "chrome/browser/task_manager/providers/web_contents/web_contents_task_provider.h"
+#include "components/task_manager/providers/web_contents/web_contents_task_provider.h"
 
 namespace task_manager {
 
@@ -20,8 +20,9 @@ void WebContentsTagsManager::AddTag(WebContentsTag* tag) {
   CHECK(tag, base::NotFatalUntil::M162);
   tracked_tags_.push_back(tag);
 
-  if (provider_)
+  if (provider_) {
     provider_->OnWebContentsTagCreated(tag);
+  }
 }
 
 void WebContentsTagsManager::RemoveTag(WebContentsTag* tag) {
@@ -34,8 +35,9 @@ void WebContentsTagsManager::RemoveTag(WebContentsTag* tag) {
 
   // We must however make sure that the provider has already forgotten about the
   // tag and its associated web_contents.
-  if (provider_)
+  if (provider_) {
     CHECK(!provider_->HasWebContents(tag->web_contents()));
+  }
 }
 
 void WebContentsTagsManager::SetProvider(WebContentsTaskProvider* provider) {
@@ -50,13 +52,12 @@ void WebContentsTagsManager::ClearProvider() {
 }
 
 void WebContentsTagsManager::ClearFromProvider(const WebContentsTag* tag) {
-  if (provider_)
+  if (provider_) {
     provider_->OnWebContentsTagRemoved(tag);
+  }
 }
 
-WebContentsTagsManager::WebContentsTagsManager()
-    : provider_(nullptr) {
-}
+WebContentsTagsManager::WebContentsTagsManager() : provider_(nullptr) {}
 
 WebContentsTagsManager::~WebContentsTagsManager() = default;
 

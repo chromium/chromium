@@ -118,6 +118,7 @@ include_rules = [
   "+components/sync/test",
   "+components/sync_preferences",
   "+components/tabs/public",
+  "+components/task_manager",
   "+components/touch_to_search/core/browser",
   "+components/unified_consent",
   "+components/update_client",

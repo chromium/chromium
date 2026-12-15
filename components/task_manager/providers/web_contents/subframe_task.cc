@@ -2,14 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/providers/web_contents/subframe_task.h"
+#include "components/task_manager/providers/web_contents/subframe_task.h"
 
 #include <string>
 
-#include "base/strings/utf_string_conversions.h"
-#include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/url_identity.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/task_manager/task_manager_client.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
@@ -19,17 +17,6 @@
 #include "ui/base/l10n/l10n_util.h"
 
 namespace task_manager {
-
-namespace {
-
-// Expected URL types for `UrlIdentity::CreateFromUrl(`.
-constexpr UrlIdentity::TypeSet kUrlIdentityAllowedTypes = {
-    UrlIdentity::Type::kDefault, UrlIdentity::Type::kFile,
-    UrlIdentity::Type::kIsolatedWebApp, UrlIdentity::Type::kChromeExtension};
-constexpr UrlIdentity::FormatOptions kUrlIdentityOptions = {
-    .default_options = {UrlIdentity::DefaultFormatOptions::kRawSpec}};
-
-}  // namespace
 
 SubframeTask::SubframeTask(content::RenderFrameHost* render_frame_host,
                            base::WeakPtr<RendererTask> main_task)
@@ -65,37 +52,32 @@ void SubframeTask::Activate() {
 std::u16string SubframeTask::GetTitle() {
   CHECK(site_instance_, base::NotFatalUntil::M162);
 
-  // Subframe rows display the UrlIdentity of the SiteInstance URL.
-  //
-  // By default, subframe rows display the site, like this:
+  // Subframe rows display the site of the SiteInstance URL, like this:
   //     "Subframe: http://example.com/"
-  // For Extensions, subframe rows display extension name:
-  //     "Subframe: Example Extension"
-  // For Isolated Web Apps, subframe rows display IWA name:
-  //     "Subframe: Example Isolated Web App"
+  // The embedder may use a friendlier name for some sites, e.g. an extension
+  // or app name. See TaskManagerClient::GetSiteDisplayName().
 
   const GURL& site_url =
       site_instance_->GetSecurityPrincipal().GetDeprecatedSiteURL();
-  Profile* profile =
-      Profile::FromBrowserContext(site_instance_->GetBrowserContext());
+  content::BrowserContext* browser_context =
+      site_instance_->GetBrowserContext();
 
-  return l10n_util::GetStringFUTF16(
-      GetMessageId(profile),
-      UrlIdentity::CreateFromUrl(profile, site_url, kUrlIdentityAllowedTypes,
-                                 kUrlIdentityOptions)
-          .name);
+  std::u16string site_name =
+      TaskManagerClient::Get().GetSiteDisplayName(*browser_context, site_url);
+  return l10n_util::GetStringFUTF16(GetMessageId(browser_context), site_name);
 }
 
-int SubframeTask::GetMessageId(Profile* profile) {
+int SubframeTask::GetMessageId(content::BrowserContext* browser_context) {
 #if BUILDFLAG(ENABLE_PDF)
   if (site_instance_->HasProcess() && site_instance_->GetProcess()->IsPdf()) {
-    return profile->IsOffTheRecord()
+    return browser_context->IsOffTheRecord()
                ? IDS_TASK_MANAGER_PDF_SUBFRAME_INCOGNITO_PREFIX
                : IDS_TASK_MANAGER_PDF_SUBFRAME_PREFIX;
   }
 #endif  // BUILDFLAG(ENABLE_PDF)
-  return profile->IsOffTheRecord() ? IDS_TASK_MANAGER_SUBFRAME_INCOGNITO_PREFIX
-                                   : IDS_TASK_MANAGER_SUBFRAME_PREFIX;
+  return browser_context->IsOffTheRecord()
+             ? IDS_TASK_MANAGER_SUBFRAME_INCOGNITO_PREFIX
+             : IDS_TASK_MANAGER_SUBFRAME_PREFIX;
 }
 
 }  // namespace task_manager

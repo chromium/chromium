@@ -9,9 +9,16 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/host/guest_util.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_attributes_entry.h"
+#include "chrome/browser/profiles/profile_attributes_storage.h"
+#include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/task_manager/chrome_task_favicon_watcher.h"
 #include "chrome/browser/task_manager/providers/chrome_worker_task_provider.h"
-#include "chrome/browser/task_manager/providers/web_contents/web_contents_task_provider.h"
+#include "chrome/browser/ui/url_identity.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/theme_resources.h"
 #include "components/task_manager/providers/browser_process_task_provider.h"
@@ -19,7 +26,9 @@
 #include "components/task_manager/providers/fallback_task_provider.h"
 #include "components/task_manager/providers/render_process_host_task_provider.h"
 #include "components/task_manager/providers/spare_render_process_host_task_provider.h"
+#include "components/task_manager/providers/web_contents/web_contents_task_provider.h"
 #include "components/task_manager/task_provider.h"
+#include "content/public/browser/web_contents.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/gfx/image/image_skia.h"
@@ -37,6 +46,12 @@
 namespace task_manager {
 
 namespace {
+
+constexpr UrlIdentity::TypeSet kUrlIdentityAllowedTypes = {
+    UrlIdentity::Type::kDefault, UrlIdentity::Type::kFile,
+    UrlIdentity::Type::kIsolatedWebApp, UrlIdentity::Type::kChromeExtension};
+constexpr UrlIdentity::FormatOptions kUrlIdentityOptions = {
+    .default_options = {UrlIdentity::DefaultFormatOptions::kRawSpec}};
 
 // Returns the image with `resource_id`, or an empty image. The returned copy
 // shares the image's refcounted storage, so it does not depend on the
@@ -99,6 +114,35 @@ ChromeTaskManagerClient::CreateTaskProviders() {
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
   return task_providers;
+}
+
+std::u16string ChromeTaskManagerClient::GetProfileName(
+    content::BrowserContext& browser_context) {
+  Profile* profile = Profile::FromBrowserContext(&browser_context);
+  ProfileAttributesEntry* entry =
+      g_browser_process->profile_manager()
+          ->GetProfileAttributesStorage()
+          .GetProfileAttributesWithPath(
+              profile->GetOriginalProfile()->GetPath());
+  return entry ? entry->GetName() : std::u16string();
+}
+
+std::u16string ChromeTaskManagerClient::GetSiteDisplayName(
+    content::BrowserContext& browser_context,
+    const GURL& site_url) {
+  // By default this is the site, like "http://example.com/". For extensions
+  // and Isolated Web Apps it is the extension/app name.
+  return UrlIdentity::CreateFromUrl(
+             Profile::FromBrowserContext(&browser_context), site_url,
+             kUrlIdentityAllowedTypes, kUrlIdentityOptions)
+      .name;
+}
+
+std::unique_ptr<TaskFaviconWatcher> ChromeTaskManagerClient::WatchFavicon(
+    content::WebContents& web_contents,
+    base::RepeatingClosure on_changed) {
+  return std::make_unique<ChromeTaskFaviconWatcher>(web_contents,
+                                                    std::move(on_changed));
 }
 
 #if BUILDFLAG(IS_WIN)

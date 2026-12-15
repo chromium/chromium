@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_RENDERER_TASK_H_
-#define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_RENDERER_TASK_H_
+#ifndef COMPONENTS_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_RENDERER_TASK_H_
+#define COMPONENTS_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_RENDERER_TASK_H_
 
 #include <stdint.h>
 
@@ -12,12 +12,11 @@
 #include "base/byte_size.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "components/favicon/core/favicon_driver_observer.h"
 #include "components/task_manager/task.h"
+#include "components/task_manager/task_favicon_watcher.h"
 #include "content/public/common/child_process_id.h"
 
 namespace content {
-class NavigationEntry;
 class RenderFrameHost;
 class RenderProcessHost;
 class WebContents;
@@ -29,8 +28,7 @@ class ProcessResourceUsage;
 
 // Defines an abstract base class for various types of renderer process tasks
 // such as background contents, tab contents, ... etc.
-class RendererTask : public Task,
-                     public favicon::FaviconDriverObserver {
+class RendererTask : public Task {
  public:
   RendererTask(const std::u16string& title,
                const gfx::ImageSkia* icon,
@@ -48,9 +46,8 @@ class RendererTask : public Task,
   // they set it.
   virtual void UpdateTitle() = 0;
 
-  // An abstract method that will be called when the event
-  // FaviconDriverObserver::OnFaviconUpdated() occurs, so that concrete tasks
-  // can update their favicons.
+  // An abstract method that will be called when the favicon of web_contents()
+  // changes, so that concrete tasks can update their favicons.
   virtual void UpdateFavicon() = 0;
 
   // task_manager::Task:
@@ -72,13 +69,6 @@ class RendererTask : public Task,
   bool ReportsWebCacheStats() const override;
   blink::WebCacheResourceTypeStats GetWebCacheStats() const override;
 
-  // favicon::FaviconDriverObserver:
-  void OnFaviconUpdated(favicon::FaviconDriver* driver,
-                        NotificationIconType notification_icon_type,
-                        const GURL& icon_url,
-                        bool icon_url_changed,
-                        const gfx::Image& image) override;
-
   void set_termination_status(base::TerminationStatus status) {
     termination_status_ = status;
   }
@@ -96,10 +86,6 @@ class RendererTask : public Task,
   static std::u16string GetTitleFromWebContents(
       content::WebContents* web_contents);
 
-  // Returns true if the favicon of |entry| is athemeable favicon, i.e. one the
-  // UI must recolor to keep it visible against the background it's painted on.
-  static bool ShouldThemifyFaviconOfEntry(content::NavigationEntry* entry);
-
   // Prefixes the given renderer |title| with the appropriate string based on
   // whether it's an app, an extension, incognito or a background page or
   // contents.
@@ -109,11 +95,10 @@ class RendererTask : public Task,
                                                   bool is_incognito,
                                                   bool is_background);
 
-  // Sets the icon to the current favicon of web_contents() (see
-  // GetFaviconFromWebContents()), flagged for theming when it is a themeable
-  // favicon (see ShouldThemifyFaviconOfEntry()). Tasks whose icon is the
-  // favicon of their WebContents use this both to initialize the icon in
-  // their constructor and to refresh it from UpdateFavicon().
+  // Sets the icon to the current favicon of web_contents(), flagged for
+  // theming when the embedder says so (see TaskFaviconWatcher). Tasks whose
+  // icon is the favicon of their WebContents use this both to initialize the
+  // icon in their constructor and to refresh it from UpdateFavicon().
   void DefaultUpdateFaviconImpl();
 
  private:
@@ -122,10 +107,7 @@ class RendererTask : public Task,
                content::WebContents* web_contents,
                content::RenderProcessHost* render_process_host);
 
-  // Returns the favicon of the given |web_contents| if any, and returns
-  // |nullptr| otherwise.
-  static std::unique_ptr<gfx::ImageSkia> GetFaviconFromWebContents(
-      content::WebContents* web_contents);
+  void OnFaviconChanged();
 
   // The WebContents of the task this object represents.
   const raw_ptr<content::WebContents> web_contents_;
@@ -160,9 +142,13 @@ class RendererTask : public Task,
       base::TERMINATION_STATUS_STILL_RUNNING;
   int termination_error_code_ = 0;
 
+  // Watches the favicon of `web_contents_`. Calls OnFaviconChanged() until
+  // destroyed, so it is declared after everything that method uses.
+  std::unique_ptr<TaskFaviconWatcher> favicon_watcher_;
+
   base::WeakPtrFactory<RendererTask> weak_ptr_factor_{this};
 };
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_RENDERER_TASK_H_
+#endif  // COMPONENTS_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_RENDERER_TASK_H_

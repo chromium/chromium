@@ -2,13 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/providers/web_contents/back_forward_cache_task.h"
+#include "components/task_manager/providers/web_contents/back_forward_cache_task.h"
 
 #include <string>
 
 #include "base/strings/utf_string_conversions.h"
-#include "chrome/browser/task_manager/providers/web_contents/web_contents_task_provider.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/task_manager/providers/web_contents/web_contents_task_provider.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/security_principal.h"

@@ -12,7 +12,6 @@ source_set("task_manager") {
   sources = [
     "chrome_task_manager_client.h",
     "providers/chrome_worker_task_provider.h",
-    "providers/web_contents/back_forward_cache_task.h",
     "providers/web_contents/devtools_tag.h",
     "providers/web_contents/devtools_task.h",
     "providers/web_contents/isolated_web_app_task.h",
@@ -20,20 +19,14 @@ source_set("task_manager") {
     "providers/web_contents/no_state_prefetch_task.h",
     "providers/web_contents/prerender_new_tab_tag.h",
     "providers/web_contents/prerender_new_tab_task.h",
-    "providers/web_contents/prerender_task.h",
     "providers/web_contents/printing_tag.h",
     "providers/web_contents/printing_task.h",
-    "providers/web_contents/renderer_task.h",
-    "providers/web_contents/subframe_task.h",
     "providers/web_contents/tab_contents_tag.h",
     "providers/web_contents/tab_contents_task.h",
     "providers/web_contents/tool_tag.h",
     "providers/web_contents/tool_task.h",
     "providers/web_contents/web_app_tag.h",
     "providers/web_contents/web_app_task.h",
-    "providers/web_contents/web_contents_tag.h",
-    "providers/web_contents/web_contents_tags_manager.h",
-    "providers/web_contents/web_contents_task_provider.h",
     "task_manager_metrics_recorder.h",
     "web_contents_tags.h",
   ]
@@ -42,7 +35,6 @@ source_set("task_manager") {
     "//chrome/browser/profiles:profile",
     "//chrome/browser/profiles:profile_util",
     "//chrome/common:buildflags",
-    "//components/favicon/core",
     "//components/guest_view/buildflags",
     "//components/sessions:session_id",
     "//components/task_manager",
@@ -82,7 +74,6 @@ source_set("task_manager") {
       "providers/web_contents/extension_task.h",
       "providers/web_contents/guest_tag.h",
       "providers/web_contents/guest_task.h",
-      "providers/web_contents/guest_task_mparch.h",
       "task_manager_prefs.h",
     ]
     public_deps += [
@@ -98,9 +89,10 @@ source_set("task_manager") {
 # //chrome/browser/ui.
 source_set("impl") {
   sources = [
+    "chrome_task_favicon_watcher.cc",
+    "chrome_task_favicon_watcher.h",
     "chrome_task_manager_client.cc",
     "providers/chrome_worker_task_provider.cc",
-    "providers/web_contents/back_forward_cache_task.cc",
     "providers/web_contents/devtools_tag.cc",
     "providers/web_contents/devtools_task.cc",
     "providers/web_contents/isolated_web_app_task.cc",
@@ -108,20 +100,14 @@ source_set("impl") {
     "providers/web_contents/no_state_prefetch_task.cc",
     "providers/web_contents/prerender_new_tab_tag.cc",
     "providers/web_contents/prerender_new_tab_task.cc",
-    "providers/web_contents/prerender_task.cc",
     "providers/web_contents/printing_tag.cc",
     "providers/web_contents/printing_task.cc",
-    "providers/web_contents/renderer_task.cc",
-    "providers/web_contents/subframe_task.cc",
     "providers/web_contents/tab_contents_tag.cc",
     "providers/web_contents/tab_contents_task.cc",
     "providers/web_contents/tool_tag.cc",
     "providers/web_contents/tool_task.cc",
     "providers/web_contents/web_app_tag.cc",
     "providers/web_contents/web_app_task.cc",
-    "providers/web_contents/web_contents_tag.cc",
-    "providers/web_contents/web_contents_tags_manager.cc",
-    "providers/web_contents/web_contents_task_provider.cc",
     "task_manager_metrics_recorder.cc",
     "web_contents_tags.cc",
   ]
@@ -145,6 +131,8 @@ source_set("impl") {
     "//chrome/common",
     "//chrome/common:constants",
     "//chrome/common:non_code_constants",
+    "//components/favicon/content",
+    "//components/favicon/core",
     "//components/prefs",
     "//components/resources:components_scaled_resources",
     "//components/sessions",
@@ -207,7 +195,6 @@ source_set("impl") {
     sources += [
       "providers/web_contents/guest_tag.cc",
       "providers/web_contents/guest_task.cc",
-      "providers/web_contents/guest_task_mparch.cc",
     ]
   }
   if (enable_extensions_core) {
@@ -238,7 +225,6 @@ source_set("test_support") {
 
   deps = [
     ":task_manager",
-    "//base",
     "//chrome/app:generated_resources",
     "//content/public/browser",
     "//testing/gtest",
@@ -269,21 +255,26 @@ source_set("test_support") {
 source_set("unit_tests") {
   testonly = true
 
-  sources = []
+  sources = [ "chrome_task_favicon_watcher_unittest.cc" ]
 
   deps = [
+    ":impl",
     ":task_manager",
-    ":test_support",
     "//base",
     "//base/test:test_support",
     "//chrome/browser/task_manager/common",
     "//chrome/test:test_support",
+    "//chrome/test/base:chrome_render_view_host_test_harness",
     "//chrome/test/base:testing_browser_process",
-    "//components/task_manager:test_support",
+    "//components/favicon/content",
+    "//components/favicon/core",
     "//content/public/browser",
     "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/gfx",
+    "//ui/gfx:test_support",
+    "//url",
   ]
 
   if (!is_android) {

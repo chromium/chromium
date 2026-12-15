@@ -2,19 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_SUBFRAME_TASK_H_
-#define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_SUBFRAME_TASK_H_
+#ifndef COMPONENTS_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_SUBFRAME_TASK_H_
+#define COMPONENTS_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_SUBFRAME_TASK_H_
 
 #include "base/memory/raw_ptr.h"
-#include "chrome/browser/task_manager/providers/web_contents/renderer_task.h"
+#include "components/task_manager/providers/web_contents/renderer_task.h"
 
 namespace content {
+class BrowserContext;
 class RenderFrameHost;
 class SiteInstance;
 class WebContents;
 }  // namespace content
-
-class Profile;
 
 namespace task_manager {
 
@@ -39,7 +38,7 @@ class SubframeTask : public RendererTask {
  private:
   std::u16string GetTitle();
 
-  int GetMessageId(Profile* profile);
+  int GetMessageId(content::BrowserContext* browser_context);
 
   raw_ptr<content::SiteInstance, DanglingUntriaged> site_instance_;
 
@@ -49,4 +48,4 @@ class SubframeTask : public RendererTask {
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_SUBFRAME_TASK_H_
+#endif  // COMPONENTS_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_SUBFRAME_TASK_H_

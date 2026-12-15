@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_WEB_CONTENTS_TAG_H_
-#define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_WEB_CONTENTS_TAG_H_
+#ifndef COMPONENTS_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_WEB_CONTENTS_TAG_H_
+#define COMPONENTS_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_WEB_CONTENTS_TAG_H_
 
 #include <memory>
 
@@ -24,8 +24,7 @@ class WebContentsTaskProvider;
 // key. We have a concrete type for each WebContents owning service that the
 // task manager is interested in tracking.
 //
-// To instantiate a |WebContentsTag|, use the factory functions in
-// |task_manager::WebContentsTags|.
+// The embedder creates the concrete tags and attaches them with Attach().
 class WebContentsTag : public base::SupportsUserData::Data {
  public:
   WebContentsTag(const WebContentsTag&) = delete;
@@ -38,6 +37,15 @@ class WebContentsTag : public base::SupportsUserData::Data {
   static const WebContentsTag* FromWebContents(
       const content::WebContents* contents);
 
+  // Attaches `tag` to `contents` and registers it with the
+  // WebContentsTagsManager. `contents` must not have a tag yet.
+  static void Attach(content::WebContents* contents,
+                     std::unique_ptr<WebContentsTag> tag);
+
+  // Removes the tag of `contents` from its task provider and destroys it.
+  // Does nothing if `contents` has no tag.
+  static void Detach(content::WebContents* contents);
+
   // The concrete Tags know how to instantiate a |RendererTask| that corresponds
   // to the owning WebContents and Service. This will be used by the
   // WebContentsTaskProvider to create the appropriate Tasks. |task_provicer| is
@@ -48,8 +56,6 @@ class WebContentsTag : public base::SupportsUserData::Data {
   content::WebContents* web_contents() const { return web_contents_; }
 
  protected:
-  friend class WebContentsTags;
-
   explicit WebContentsTag(content::WebContents* contents);
 
  private:
@@ -62,4 +68,4 @@ class WebContentsTag : public base::SupportsUserData::Data {
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_WEB_CONTENTS_TAG_H_
+#endif  // COMPONENTS_TASK_MANAGER_PROVIDERS_WEB_CONTENTS_WEB_CONTENTS_TAG_H_
