@@ -2472,8 +2472,16 @@ bool IsFullscreenNextIAEnabled() {
 
 - (void)fullscreenWillUpdateState:(FullscreenBrowserAgent*)agent {
   CHECK(IsFullscreenRefactoringEnabled());
-  [self updateHeadersForFullscreenProgress:agent->top_progress()];
-  [self updateFootersForFullscreenProgress:agent->bottom_progress()];
+  // Skip zero-duration state updates received mid-animation (e.g. keyboard
+  // inset changes), which would otherwise snap the toolbars to their final
+  // height ahead of the in-flight animation. Inset range invalidations are
+  // still applied, as `FullscreenBrowserAgent` does, because they change the
+  // toolbar heights themselves.
+  if (!agent->is_animating() || !agent->animation_duration().is_zero() ||
+      agent->invalidating_inset_range()) {
+    [self updateHeadersForFullscreenProgress:agent->top_progress()];
+    [self updateFootersForFullscreenProgress:agent->bottom_progress()];
+  }
 
   [self getSafeAreaInsets:^(UIRectEdge edge, CGFloat amount) {
     if (edge == UIRectEdgeBottom) {
@@ -2483,6 +2491,15 @@ bool IsFullscreenNextIAEnabled() {
     }
     agent->AddObscuredInset(edge, amount);
   }];
+}
+
+- (void)fullscreen:(FullscreenBrowserAgent*)agent
+     didTransition:(FullscreenTransition)transition {
+  // Re-applies the final progress to headers and footers, since state updates
+  // skipped in `-fullscreenWillUpdateState:` while animating are not sent
+  // again when the animation ends.
+  [self updateHeadersForFullscreenProgress:agent->top_progress()];
+  [self updateFootersForFullscreenProgress:agent->bottom_progress()];
 }
 
 - (void)fullscreenDidUpdateState:(FullscreenBrowserAgent*)agent {
