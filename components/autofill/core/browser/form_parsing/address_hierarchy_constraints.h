@@ -63,12 +63,11 @@ class AddressHierarchyConstraints {
   // All field types existing in the address model of the specified country.
   FieldTypeSet supported_field_types_;
 
-  // All field types that are incompatible with the key field type meaning that
-  // those field types must not be produced by the same execution of
-  // `AddressFieldParserNG::Parse()` (e.g. because a ClassifiedFieldSequence
-  // should not contain multiple instances of the same field type or because
-  // address lines 1, 2, 3 should not co-exist with a landmark; see
-  // `incompatible_field_types()`).
+  // All field types that are incompatible with the key field type, meaning that
+  // those field types must not be assigned together within a single address
+  // block classification (e.g. because a classification should not contain
+  // multiple instances of the same field type or because address lines 1, 2, 3
+  // should not co-exist with a landmark; see `incompatible_field_types()`).
   base::flat_map<FieldType, FieldTypeSet> incompatible_;
 
   friend std::ostream& operator<<(

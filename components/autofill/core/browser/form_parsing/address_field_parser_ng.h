@@ -8,7 +8,6 @@
 #include <memory>
 #include <optional>
 
-#include "base/containers/flat_map.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "components/autofill/core/browser/country_type.h"
@@ -16,44 +15,24 @@
 #include "components/autofill/core/browser/form_parsing/autofill_scanner.h"
 #include "components/autofill/core/browser/form_parsing/field_candidates.h"
 #include "components/autofill/core/browser/form_parsing/form_field_parser.h"
+#include "components/autofill/core/browser/form_parsing/parse_frontier.h"
 
 namespace autofill {
 
 class AddressHierarchyConstraints;
 
-// A partial or final interpretation of fields.
-// A `ClassifiedFieldSequence` assigns field types to fields such that
-// - no field type can be assigned to two different fields.
-// - no field can be assigned more than one type.
-struct ClassifiedFieldSequence {
-  ClassifiedFieldSequence();
-  ~ClassifiedFieldSequence();
-
-  // A `ClassifiedFieldSequence` is better than another if it contains more
-  // classified fields. In case of an equal number of classified fields,
-  // the `score` is used as a tiebreaker.
-  bool BetterThan(const ClassifiedFieldSequence& other) const;
-
-  base::flat_map<FieldType, raw_ptr<const FormFieldData>> assignments;
-  // The set of field types that exist in `assignments`. As a performance
-  // optimization, we don't delete entries from `assignments` (flat_map is slow
-  // when the keyset is modified) but write null entries instead.
-  // `contained_types` is a quick way to check whether a value is currently
-  // assigned in `assignments`.
-  FieldTypeSet contained_types;
-  // The index of the last field in the form which was assigned a field type.
-  std::optional<AutofillScanner::Position> last_classified_field_index;
-  // The score of a classification. Bigger is better. Tiebreaker in case two
-  // `ClassifiedFieldSequence`s have the same number of classified fields.
-  double score = 0.0;
-};
-
-// This is an address field parser that is based on backtracing to find the
-// highest scoring set of assignments of types to fields while respecting a set
-// of constraints (e.g. which field types may co-occur, the order in which field
-// types may occur, ...).
+// Address field parser that uses forward dynamic programming to find the
+// highest-scoring set of assignments of types to fields while respecting
+// hierarchy and ordering constraints.
 class AddressFieldParserNG : public FormFieldParser {
  public:
+  // Attempts to parse an address block starting at `scanner`'s current
+  // position. Returns `nullptr` (leaving `scanner` unchanged) if no valid
+  // classification is found or if the initial field only matches an
+  // `UNKNOWN_TYPE` skip rule; callers scanning a full form (such as
+  // `FormFieldParser::ParseFormFieldsPass()` or
+  // `ClassifyAndVerifyWithMultipleParses()`) advance past leading skipped
+  // fields and retry on subsequent cursors.
   static std::unique_ptr<FormFieldParser> Parse(ParsingContext& context,
                                                 AutofillScanner& scanner);
 
@@ -80,40 +59,23 @@ class AddressFieldParserNG : public FormFieldParser {
   // assigned different scores.
   std::optional<double> FindScoreOfBestMatchingRule(FieldType field_type) const;
 
-  // The core backtracking algorithm.
-  //
-  // For the field at the current cursor position it tries to assign all
-  // possible field types and proceed recursively on the next field. If all
-  // fields have a type assigned or no new field type can be assigned to the
-  // current cursor position, the current classification is considered for being
-  // a new best classification.
-  //
-  // `prev_was_line2` indicates whether the immediately preceding field was
-  // classified as `ADDRESS_HOME_LINE2`.
-  //
-  // The following invariant is maintained: After a call of `ParseRecursively`
-  // returns, `partial_classification_` and `scanner_` must be in the same state
-  // as before (`partial_classification_` must contain the same assignments and
-  // `scanner_` put point to the same field). The `best_classification_` may be
-  // updated.
-  void ParseRecursively(bool prev_was_line2 = false);
+  // Advances `scanner_` step-by-step using forward dynamic programming to
+  // populate `best_classification_` while collapsing equivalent prefix
+  // permutations. Returns the scanner position of the last classified field,
+  // or `std::nullopt` if no valid classification was found.
+  std::optional<AutofillScanner::Position> FindBestClassification();
 
   // Prepared work for the address hierarchy corresponding to the country of the
   // client.
   const raw_ref<const AddressHierarchyConstraints> constraints_;
 
-  // The best classification encountered so far.
-  ClassifiedFieldSequence best_classification_;
+  // The best classification found by `FindBestClassification()`.
+  std::optional<ParseFrontier::Result> best_classification_;
 
   // The following variables are only set and valid while a `Parse()` operation
   // is in progress and must not be accessed afterwards:
-  raw_ptr<ParsingContext> context_;
-  raw_ptr<AutofillScanner> scanner_;
-  raw_ptr<const FormFieldData> initial_field_;
-
-  // An intermediate classification (assignment of field types to fields) that
-  // is being worked on during the parsing.
-  ClassifiedFieldSequence partial_classification_;
+  raw_ptr<ParsingContext> context_ = nullptr;
+  raw_ptr<AutofillScanner> scanner_ = nullptr;
 };
 
 }  // namespace autofill
