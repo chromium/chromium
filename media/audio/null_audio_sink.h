@@ -39,6 +39,7 @@ class MEDIA_EXPORT NullAudioSink : public SwitchableAudioRendererSink {
   OutputDeviceInfo GetOutputDeviceInfo() override;
   void GetOutputDeviceInfoAsync(OutputDeviceInfoCB info_cb) override;
   bool IsOptimizedForHardwareParameters() override;
+  bool PrefersStreamChannelLayout() override;
   bool CurrentThreadIsRenderingThread() override;
   void SwitchOutputDevice(const std::string& device_id,
                           OutputDeviceStatusCB callback) override;

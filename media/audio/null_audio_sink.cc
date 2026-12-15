@@ -103,6 +103,10 @@ bool NullAudioSink::IsOptimizedForHardwareParameters() {
   return false;
 }
 
+bool NullAudioSink::PrefersStreamChannelLayout() {
+  return false;
+}
+
 bool NullAudioSink::CurrentThreadIsRenderingThread() {
   return task_runner_->RunsTasksInCurrentSequence();
 }

@@ -172,6 +172,10 @@ bool WebEngineAudioOutputDevice::IsOptimizedForHardwareParameters() {
   return false;
 }
 
+bool WebEngineAudioOutputDevice::PrefersStreamChannelLayout() {
+  return false;
+}
+
 bool WebEngineAudioOutputDevice::CurrentThreadIsRenderingThread() {
   return task_runner_->BelongsToCurrentThread();
 }

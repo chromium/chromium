@@ -58,4 +58,8 @@ bool MockAudioRendererSink::IsOptimizedForHardwareParameters() {
   return false;
 }
 
+bool MockAudioRendererSink::PrefersStreamChannelLayout() {
+  return false;
+}
+
 }  // namespace media

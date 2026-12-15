@@ -60,6 +60,7 @@ class WEB_ENGINE_EXPORT WebEngineAudioOutputDevice
   media::OutputDeviceInfo GetOutputDeviceInfo() override;
   void GetOutputDeviceInfoAsync(OutputDeviceInfoCB info_cb) override;
   bool IsOptimizedForHardwareParameters() override;
+  bool PrefersStreamChannelLayout() override;
   bool CurrentThreadIsRenderingThread() override;
 
  private:

@@ -66,6 +66,7 @@ class BLINK_MODULES_EXPORT AudioRendererMixerInput
   void GetOutputDeviceInfoAsync(OutputDeviceInfoCB info_cb) override;
 
   bool IsOptimizedForHardwareParameters() override;
+  bool PrefersStreamChannelLayout() override;
   void Initialize(const media::AudioParameters& params,
                   media::AudioRendererSink::RenderCallback* renderer) override;
   void SwitchOutputDevice(const std::string& device_id,

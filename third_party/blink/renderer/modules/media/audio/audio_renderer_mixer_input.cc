@@ -197,6 +197,10 @@ bool AudioRendererMixerInput::IsOptimizedForHardwareParameters() {
   return true;
 }
 
+bool AudioRendererMixerInput::PrefersStreamChannelLayout() {
+  return false;
+}
+
 bool AudioRendererMixerInput::CurrentThreadIsRenderingThread() {
   return mixer_->CurrentThreadIsRenderingThread();
 }

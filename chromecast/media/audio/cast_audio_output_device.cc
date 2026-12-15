@@ -430,6 +430,10 @@ bool CastAudioOutputDevice::IsOptimizedForHardwareParameters() {
   return false;
 }
 
+bool CastAudioOutputDevice::PrefersStreamChannelLayout() {
+  return false;
+}
+
 bool CastAudioOutputDevice::CurrentThreadIsRenderingThread() {
   return task_runner_->RunsTasksInCurrentSequence();
 }

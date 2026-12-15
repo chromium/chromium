@@ -116,6 +116,7 @@ class MEDIA_EXPORT AudioOutputDevice : public AudioRendererSink,
   OutputDeviceInfo GetOutputDeviceInfo() override;
   void GetOutputDeviceInfoAsync(OutputDeviceInfoCB info_cb) override;
   bool IsOptimizedForHardwareParameters() override;
+  bool PrefersStreamChannelLayout() override;
   bool CurrentThreadIsRenderingThread() override;
 
   // Methods called on IO thread ----------------------------------------------

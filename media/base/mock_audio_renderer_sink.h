@@ -39,6 +39,7 @@ class MockAudioRendererSink : public SwitchableAudioRendererSink {
   void GetOutputDeviceInfoAsync(OutputDeviceInfoCB info_cb) override;
 
   bool IsOptimizedForHardwareParameters() override;
+  bool PrefersStreamChannelLayout() override;
 
   void SwitchOutputDevice(const std::string& device_id,
                           OutputDeviceStatusCB callback) override;

@@ -98,7 +98,6 @@ source_set("base") {
     "audio_push_fifo.h",
     "audio_renderer.cc",
     "audio_renderer.h",
-    "audio_renderer_sink.cc",
     "audio_renderer_sink.h",
     "audio_sample_types.h",
     "audio_shifter.cc",

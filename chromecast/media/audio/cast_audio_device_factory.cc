@@ -186,6 +186,13 @@ class NonSwitchableAudioRendererSink
     return false;
   }
 
+  bool PrefersStreamChannelLayout() override {
+    if (output_device_) {
+      return output_device_->PrefersStreamChannelLayout();
+    }
+    return false;
+  }
+
   bool CurrentThreadIsRenderingThread() override {
     return output_device_ && output_device_->CurrentThreadIsRenderingThread();
   }

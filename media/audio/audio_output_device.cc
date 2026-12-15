@@ -194,6 +194,10 @@ bool AudioOutputDevice::IsOptimizedForHardwareParameters() {
   return true;
 }
 
+bool AudioOutputDevice::PrefersStreamChannelLayout() {
+  return false;
+}
+
 bool AudioOutputDevice::CurrentThreadIsRenderingThread() {
   // Since this function is supposed to be called on the rendering thread,
   // it's safe to access |audio_callback_| here. It will always be valid when

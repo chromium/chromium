@@ -55,6 +55,7 @@ class CastAudioOutputDevice : public ::media::AudioRendererSink {
   ::media::OutputDeviceInfo GetOutputDeviceInfo() override;
   void GetOutputDeviceInfoAsync(OutputDeviceInfoCB info_cb) override;
   bool IsOptimizedForHardwareParameters() override;
+  bool PrefersStreamChannelLayout() override;
   bool CurrentThreadIsRenderingThread() override;
 
   const scoped_refptr<base::SequencedTaskRunner> task_runner_;
