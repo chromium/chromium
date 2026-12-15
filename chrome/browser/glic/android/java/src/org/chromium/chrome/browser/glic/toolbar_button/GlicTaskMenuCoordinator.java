@@ -330,7 +330,6 @@ public class GlicTaskMenuCoordinator {
     @VisibleForTesting
     ModelList buildModelList(List<ActorTask> tasks) {
         ModelList modelList = new ModelList();
-        // TODO(crbug.com/498721993): Listen to the task and update menu item when needed.
         for (ActorTask task : tasks) {
             boolean needsReview =
                     GlicButtonStateController.mapTaskStateToButtonState(task.getState())
