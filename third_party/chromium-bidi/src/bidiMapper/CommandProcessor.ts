@@ -145,7 +145,10 @@ export class CommandProcessor extends EventEmitter<CommandProcessorEventsMap> {
       cdpConnection,
       browserCdpClient,
     );
-    this.#emulationProcessor = new EmulationProcessor(contextConfigStorage);
+    this.#emulationProcessor = new EmulationProcessor(
+      contextConfigStorage,
+      browserCdpClient,
+    );
     this.#inputProcessor = new InputProcessor(browsingContextStorage);
     this.#networkProcessor = new NetworkProcessor(
       browsingContextStorage,

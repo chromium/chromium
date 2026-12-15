@@ -101,6 +101,13 @@ experimental domain SystemInfo
       # process since the process start.
       number cpuTime
 
+  # Scrollbar type of `Emulation.setDeviceMetricsOverride`.
+  type ScrollbarType extends string
+    enum
+      overlay
+      classic
+      default
+
   # Returns information about the system.
   command getInfo
     returns
@@ -122,6 +129,12 @@ experimental domain SystemInfo
       string featureState
     returns
       boolean featureEnabled
+
+  # Returns the scrollbar types that `Emulation.setDeviceMetricsOverride`
+  # supports on this platform.
+  command getSupportedScrollbarTypes
+    returns
+      array of ScrollbarType scrollbarTypes
 
   # Returns information about all running processes.
   command getProcessInfo

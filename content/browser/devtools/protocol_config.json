@@ -197,7 +197,7 @@
             },
             {
                 "domain": "SystemInfo",
-                "include": ["getInfo", "getProcessInfo", "getFeatureState"],
+                "include": ["getInfo", "getProcessInfo", "getFeatureState", "getSupportedScrollbarTypes"],
                 "async": ["getInfo", "getProcessInfo"]
             },
             {

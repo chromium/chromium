@@ -843,7 +843,7 @@ export class CdpTarget {
         mobile: false,
         screenWidth: screenArea?.width,
         screenHeight: screenArea?.height,
-        scrollbarType: scrollbarType === 'overlay' ? 'overlay' : 'default',
+        scrollbarType: scrollbarType ?? 'default',
         viewportMeta: viewportMeta === true ? 'enable' : 'default',
         textLayoutMode: textLayoutMode === 'mobile' ? 'mobile' : 'default',
       };

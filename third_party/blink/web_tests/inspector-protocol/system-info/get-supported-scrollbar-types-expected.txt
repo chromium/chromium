@@ -1,0 +1,4 @@
+Tests SystemInfo.getSupportedScrollbarTypes
+scrollbarTypes: overlay, classic, default
+page target: SystemInfo.getSupportedScrollbarTypes is only supported on the browser target
+

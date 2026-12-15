@@ -2827,7 +2827,6 @@ crbug.com/589897660 external/wpt/accname/name/comp_content_visibility.tentative.
 crbug.com/589801257 external/wpt/css/css-align/abspos/justify-self-static-position-top-layer.html [ Failure ]
 crbug.com/589900537 external/wpt/css/css-ui/accent-color-currentcolor-color-accentcolor-rendering-dynamic.html [ Failure ]
 crbug.com/589889383 external/wpt/webdriver/tests/bidi/emulation/set_scrollbar_type_override/contexts.py [ Failure ]
-crbug.com/589889383 external/wpt/webdriver/tests/bidi/emulation/set_scrollbar_type_override/rendering.py [ Failure ]
 crbug.com/589889383 external/wpt/webdriver/tests/bidi/emulation/set_scrollbar_type_override/scrollbar_type.py [ Failure ]
 crbug.com/589889383 external/wpt/webdriver/tests/classic/execute_script/promise.py [ Failure ]
 external/wpt/webrtc/protocol/handover-failure.html [ Skip Timeout ]

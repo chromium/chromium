@@ -37,6 +37,9 @@ class SystemInfoHandler : public DevToolsDomainHandler,
       std::unique_ptr<GetProcessInfoCallback> callback) override;
   Response GetFeatureState(const String& in_featureState,
                            bool* featureEnabled) override;
+  // Only available in browser targets.
+  Response GetSupportedScrollbarTypes(
+      std::unique_ptr<protocol::Array<String>>* out_scrollbar_types) override;
 
  private:
   const bool is_browser_session_;

@@ -29,6 +29,7 @@
 #include "gpu/config/gpu_info.h"
 #include "gpu/config/gpu_switches.h"
 #include "media/base/video_codecs.h"
+#include "third_party/blink/public/common/widget/device_emulation_params.h"
 
 namespace content {
 namespace protocol {
@@ -395,6 +396,29 @@ void SystemInfoHandler::GetProcessInfo(
 Response SystemInfoHandler::GetFeatureState(const String& in_featureState,
                                             bool* featureEnabled) {
   return Response::InvalidParams("Unknown feature");
+}
+
+Response SystemInfoHandler::GetSupportedScrollbarTypes(
+    std::unique_ptr<protocol::Array<String>>* out_scrollbar_types) {
+  if (!is_browser_session_) {
+    return Response::ServerError(
+        "SystemInfo.getSupportedScrollbarTypes is only supported on the "
+        "browser target");
+  }
+  using blink::mojom::ScrollbarTypeOverride;
+  namespace ScrollbarTypeEnum = SystemInfo::ScrollbarTypeEnum;
+  static constexpr std::pair<ScrollbarTypeOverride, const char*> kTypes[] = {
+      {ScrollbarTypeOverride::kOverlay, ScrollbarTypeEnum::Overlay},
+      {ScrollbarTypeOverride::kClassic, ScrollbarTypeEnum::Classic},
+      {ScrollbarTypeOverride::kDefault, ScrollbarTypeEnum::Default},
+  };
+  *out_scrollbar_types = std::make_unique<protocol::Array<String>>();
+  for (const auto& [type, name] : kTypes) {
+    if (blink::IsScrollbarTypeOverrideSupported(type)) {
+      (*out_scrollbar_types)->push_back(name);
+    }
+  }
+  return Response::Success();
 }
 
 }  // namespace protocol

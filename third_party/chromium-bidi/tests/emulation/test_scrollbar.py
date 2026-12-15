@@ -78,9 +78,8 @@ async def test_scrollbar_type_per_browsing_context(
         },
     )
 
-    # 4. Verify scrollbar width matches initial (if the system default is overlay, then
-    # `classic` does not have effect).
-    assert await get_scrollbar_width(context_id) == initial_scrollbar_width
+    # 4. Verify scrollbar takes space.
+    assert await get_scrollbar_width(context_id) > 0
 
     # 5. Reset override (null).
     await execute_command(

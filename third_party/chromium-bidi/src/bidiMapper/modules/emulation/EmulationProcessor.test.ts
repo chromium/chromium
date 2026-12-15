@@ -16,14 +16,116 @@
  *
  */
 
-import {describe, it} from 'node:test';
+import {beforeEach, describe, it} from 'node:test';
 import {assert} from 'chai';
+import sinon from 'sinon';
+
+import type {CdpClient} from '../../../cdp/CdpClient.js';
+import {UnsupportedOperationException} from '../../../protocol/protocol.js';
+import {ContextConfigStorage} from '../browser/ContextConfigStorage.js';
+import {UserContextStorage} from '../browser/UserContextStorage.js';
+import {BrowsingContextStorage} from '../context/BrowsingContextStorage.js';
 
 import {
+  EmulationProcessor,
   isTimeZoneOffsetString,
   isValidLocale,
   isValidTimezone,
 } from './EmulationProcessor.js';
+
+describe('EmulationProcessor', () => {
+  describe('setScrollbarTypeOverride', () => {
+    let sendCommand: sinon.SinonStub;
+    let contextConfigStorage: ContextConfigStorage;
+    let processor: EmulationProcessor;
+
+    function setClassicScrollbarSupported(supported: boolean) {
+      sendCommand.withArgs('SystemInfo.getSupportedScrollbarTypes').resolves({
+        scrollbarTypes: supported
+          ? ['overlay', 'classic', 'default']
+          : ['overlay', 'default'],
+      });
+    }
+
+    beforeEach(() => {
+      const browsingContextStorage = sinon.createStubInstance(
+        BrowsingContextStorage,
+      );
+      browsingContextStorage.getTopLevelContexts.returns([]);
+      contextConfigStorage = new ContextConfigStorage(
+        browsingContextStorage,
+        sinon.createStubInstance(UserContextStorage),
+      );
+      sendCommand = sinon.stub();
+      processor = new EmulationProcessor(contextConfigStorage, {
+        sendCommand,
+      } as unknown as CdpClient);
+    });
+
+    it('rejects classic without storing it when it is not supported', async () => {
+      setClassicScrollbarSupported(false);
+
+      try {
+        await processor.setScrollbarTypeOverride({scrollbarType: 'classic'});
+        assert.fail('Expected UnsupportedOperationException to be thrown');
+      } catch (error) {
+        assert.instanceOf(error, UnsupportedOperationException);
+      }
+
+      assert.isUndefined(contextConfigStorage.getGlobalConfig().scrollbarType);
+    });
+
+    it('stores classic when it is supported', async () => {
+      setClassicScrollbarSupported(true);
+
+      await processor.setScrollbarTypeOverride({scrollbarType: 'classic'});
+
+      assert.strictEqual(
+        contextConfigStorage.getGlobalConfig().scrollbarType,
+        'classic',
+      );
+    });
+
+    it('asks the browser about classic support only once', async () => {
+      setClassicScrollbarSupported(true);
+
+      await processor.setScrollbarTypeOverride({scrollbarType: 'classic'});
+      await processor.setScrollbarTypeOverride({scrollbarType: 'classic'});
+
+      sinon.assert.calledOnce(sendCommand);
+    });
+
+    it('asks the browser again if the previous attempt failed', async () => {
+      sendCommand
+        .withArgs('SystemInfo.getSupportedScrollbarTypes')
+        .onFirstCall()
+        .rejects(new Error('failure'))
+        .onSecondCall()
+        .resolves({scrollbarTypes: ['overlay', 'classic', 'default']});
+
+      try {
+        await processor.setScrollbarTypeOverride({scrollbarType: 'classic'});
+        assert.fail('Expected the CDP error to be thrown');
+      } catch (error) {
+        assert.strictEqual((error as Error).message, 'failure');
+      }
+      await processor.setScrollbarTypeOverride({scrollbarType: 'classic'});
+
+      sinon.assert.calledTwice(sendCommand);
+      assert.strictEqual(
+        contextConfigStorage.getGlobalConfig().scrollbarType,
+        'classic',
+      );
+    });
+
+    it('does not ask the browser about other scrollbar types', async () => {
+      await processor.setScrollbarTypeOverride({scrollbarType: 'overlay'});
+      await processor.setScrollbarTypeOverride({scrollbarType: null});
+
+      sinon.assert.notCalled(sendCommand);
+    });
+  });
+});
 
 describe('EmulationProcessor helper functions', () => {
   describe('isValidLocale', () => {

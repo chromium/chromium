@@ -19,6 +19,7 @@ import {
   InvalidArgumentException,
   UnsupportedOperationException,
 } from '../../../protocol/protocol.js';
+import type {CdpClient} from '../../../cdp/CdpClient.js';
 import type {
   EmptyResult,
   Emulation,
@@ -40,9 +41,26 @@ const SUPPORTED_MEDIA_FEATURES = new Set([
 
 export class EmulationProcessor {
   #contextConfigStorage: ContextConfigStorage;
+  #browserCdpClient: CdpClient;
+  #supportedScrollbarTypes?: Promise<string[]>;
 
-  constructor(contextConfigStorage: ContextConfigStorage) {
+  constructor(
+    contextConfigStorage: ContextConfigStorage,
+    browserCdpClient: CdpClient,
+  ) {
     this.#contextConfigStorage = contextConfigStorage;
+    this.#browserCdpClient = browserCdpClient;
+  }
+
+  async #isClassicScrollbarSupported(): Promise<boolean> {
+    this.#supportedScrollbarTypes ??= this.#browserCdpClient
+      .sendCommand('SystemInfo.getSupportedScrollbarTypes')
+      .then(({scrollbarTypes}) => scrollbarTypes)
+      .catch((error: unknown) => {
+        this.#supportedScrollbarTypes = undefined;
+        throw error;
+      });
+    return (await this.#supportedScrollbarTypes).includes('classic');
   }
 
   async setForcedColorsModeThemeOverride(
@@ -251,6 +269,15 @@ export class EmulationProcessor {
   async setScrollbarTypeOverride(
     params: Emulation.SetScrollbarTypeOverrideParameters,
   ): Promise<EmptyResult> {
+    if (
+      params.scrollbarType === 'classic' &&
+      !(await this.#isClassicScrollbarSupported())
+    ) {
+      throw new UnsupportedOperationException(
+        'Classic scrollbars are not supported on this platform',
+      );
+    }
+
     const relatedBrowsingContexts =
       await this.#contextConfigStorage.updateConfig(
         {
