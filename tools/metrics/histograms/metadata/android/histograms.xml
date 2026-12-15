@@ -2319,9 +2319,10 @@ chromium-metrics-reviews@google.com.
     Android desktop: from the first time the button appears until it hides (e.g.
     on auto-hide, cancellation, or removal). Each window records separately, so
     N open windows record N times, and opening a new window or recreating an
-    activity while a download is active records immediately. Tracked in memory
-    only, so it resets across process restarts. Temporary hides from switching
-    between incognito and regular tabs do not double-count the same show cycle.
+    activity while a download is active or lingering records immediately. Also
+    records on a cold start if a download completed within the auto-hide
+    interval. Temporary hides from switching between incognito and regular tabs
+    do not double-count the same show cycle.
   </summary>
 </histogram>
 

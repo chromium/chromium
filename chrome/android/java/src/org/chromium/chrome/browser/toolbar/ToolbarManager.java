@@ -91,7 +91,6 @@ import org.chromium.chrome.browser.download.DownloadFeatures;
 import org.chromium.chrome.browser.download.DownloadStateModel;
 import org.chromium.chrome.browser.download.DownloadToolbarButtonController;
 import org.chromium.chrome.browser.download.DownloadToolbarButtonState;
-import org.chromium.chrome.browser.download.items.OfflineContentAggregatorFactory;
 import org.chromium.chrome.browser.download.tray.DownloadTrayCoordinator;
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinator;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
@@ -477,7 +476,6 @@ public class ToolbarManager
     private @MonotonicNonNull ForwardButtonCoordinator mForwardButtonCoordinator;
     private @Nullable ExtensionsToolbarCoordinator mExtensionsToolbarCoordinator;
 
-    private @Nullable DownloadStateModel mDownloadStateModel;
     private @Nullable DownloadToolbarButtonController mDownloadToolbarButtonController;
     private @Nullable DownloadTrayCoordinator mDownloadTrayCoordinator;
     private final Callback<DownloadToolbarButtonState> mDownloadButtonStateObserver =
@@ -2958,18 +2956,19 @@ public class ToolbarManager
         if (DownloadFeatures.isDownloadToolbarButtonEnabled()
                 && mToolbarLayout instanceof ToolbarTablet) {
             // Only ToolbarTablet has the download button stub, and the offline content aggregator
-            // requires native, so the download model, controller and tray are created here.
-            mDownloadStateModel = new DownloadStateModel(OfflineContentAggregatorFactory.get());
+            // requires native, so the download controller and tray are created here over the
+            // process-wide DownloadStateModel.
+            DownloadStateModel downloadStateModel = DownloadStateModel.getInstance();
             mDownloadToolbarButtonController =
                     new DownloadToolbarButtonController(
-                            mDownloadStateModel, mIncognitoStateProvider);
+                            downloadStateModel, mIncognitoStateProvider);
             mDownloadToolbarButtonController
                     .getStateSupplier()
                     .addSyncObserverAndCall(mDownloadButtonStateObserver);
             mDownloadTrayCoordinator =
                     new DownloadTrayCoordinator(
                             mActivity,
-                            mDownloadStateModel,
+                            downloadStateModel,
                             this::getDownloadButtonView,
                             // As on desktop (the profile's last active browser), only the last
                             // focused window pops up the tray; unlike window focus, this still
@@ -3249,11 +3248,6 @@ public class ToolbarManager
                     .removeObserver(mDownloadButtonStateObserver);
             mDownloadToolbarButtonController.destroy();
             mDownloadToolbarButtonController = null;
-        }
-
-        if (mDownloadStateModel != null) {
-            mDownloadStateModel.destroy();
-            mDownloadStateModel = null;
         }
 
         if (mOverviewModeMenuButtonCoordinator != null) {

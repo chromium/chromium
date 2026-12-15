@@ -94,6 +94,7 @@ import org.chromium.chrome.browser.compositor.CompositorViewHolder;
 import org.chromium.chrome.browser.compositor.layouts.LayoutManagerImpl;
 import org.chromium.chrome.browser.compositor.overlay_panel.OverlayPanelManager;
 import org.chromium.chrome.browser.data_sharing.DataSharingTabManager;
+import org.chromium.chrome.browser.download.DownloadStateModel;
 import org.chromium.chrome.browser.download.items.OfflineContentAggregatorFactory;
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinator;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
@@ -1852,6 +1853,7 @@ public class ToolbarManagerUnitTest {
     public void testDownloadToolbarButtonSetup_tabletToolbar() {
         OfflineContentProvider provider = mock(OfflineContentProvider.class);
         OfflineContentAggregatorFactory.setOfflineContentProviderForTests(provider);
+        DownloadStateModel.setInstanceForTesting(null);
 
         mToolbarManager.destroy();
         DeviceInfo.setIsDesktopForTesting(true);
@@ -1868,6 +1870,7 @@ public class ToolbarManagerUnitTest {
     public void testDownloadToolbarButtonSetup_nonTabletToolbarSkipped() {
         OfflineContentProvider provider = mock(OfflineContentProvider.class);
         OfflineContentAggregatorFactory.setOfflineContentProviderForTests(provider);
+        DownloadStateModel.setInstanceForTesting(null);
 
         mToolbarManager.destroy();
         DeviceInfo.setIsDesktopForTesting(true);
