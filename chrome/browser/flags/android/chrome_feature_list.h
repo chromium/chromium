@@ -57,6 +57,7 @@ BASE_DECLARE_FEATURE(kAndroidDesktopBookmarkPopup);
 BASE_DECLARE_FEATURE(kAndroidDesktopHistoryLayout);
 BASE_DECLARE_FEATURE(kAndroidDesktopWebUiDownloads);
 BASE_DECLARE_FEATURE(kAndroidDesktopWebUiHistory);
+BASE_DECLARE_FEATURE(kAndroidDevToolsDocking);
 BASE_DECLARE_FEATURE(kAndroidDeviceSignalsDisclaimer);
 BASE_DECLARE_FEATURE(kAndroidElegantTextHeight);
 BASE_DECLARE_FEATURE(kAndroidFirstRunLaunchBounds);
