@@ -11,6 +11,8 @@
 #include "base/auto_reset.h"
 #include "base/functional/callback.h"
 
+class Profile;
+
 namespace ui {
 class WindowAndroid;
 }
@@ -32,6 +34,25 @@ bool IsWindowVisible(ui::WindowAndroid* window_android);
 // `base::AutoReset`.
 [[nodiscard]] base::AutoReset<std::optional<bool>> SetWindowVisibleForTesting(
     bool visible);
+
+// Active Android UI entry point for an eligible, post-FRE Glic profile.
+// A Java counterpart will be generated for this enum.
+// GENERATED_JAVA_ENUM_PACKAGE: org.chromium.chrome.browser.glic
+enum class AndroidEntryPoint : int32_t {
+  kThreeDotOnly = 0,
+  kBottomBar = 1,
+  kTabstrip = 2,
+  kAdaptiveToolbar = 3,
+};
+
+// Returns the active Android Glic UI entry point for `profile`. `profile` is
+// not retained.
+AndroidEntryPoint GetAndroidEntryPoint(Profile& profile);
+
+// Overrides `GetAndroidEntryPoint()` for the lifetime of the returned
+// `base::AutoReset`.
+[[nodiscard]] base::AutoReset<std::optional<AndroidEntryPoint>>
+SetAndroidEntryPointForTesting(AndroidEntryPoint entry_point);
 
 // Result of Chrome's camera dialog for Glic.
 // A Java counterpart will be generated for this enum.

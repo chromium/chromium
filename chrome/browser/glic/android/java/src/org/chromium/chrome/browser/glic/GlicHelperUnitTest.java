@@ -25,6 +25,8 @@ import android.app.PictureInPictureParams;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -40,18 +42,28 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
 
 import org.chromium.base.ActivityState;
+import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ContextUtils;
+import org.chromium.base.DeviceInfo;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.actor.ActorKeyedService;
 import org.chromium.chrome.browser.actor.ActorKeyedServiceFactory;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.settings.GlicNavigationUtils;
 import org.chromium.chrome.browser.glic.settings.GlicSettings;
+import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
+import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarButtonVariant;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.SnackbarController;
@@ -101,12 +113,23 @@ public class GlicHelperUnitTest {
         }
     }
 
+    /** Activity whose resources come from a custom configuration context. */
+    private static class ConfiguredResourcesActivity extends Activity {
+        private Resources mOverrideResources;
+
+        @Override
+        public Resources getResources() {
+            return mOverrideResources != null ? mOverrideResources : super.getResources();
+        }
+    }
+
     @Before
     public void setUp() {
         mUserActionTester = new UserActionTester();
         when(mSnackbarManageableMock.getSnackbarManager()).thenReturn(mSnackbarManagerMock);
         ActorKeyedServiceFactory.setForTesting(mActorServiceMock);
         UserPrefsJni.setInstanceForTesting(mUserPrefsJniMock);
+        when(mProfileMock.getOriginalProfile()).thenReturn(mProfileMock);
         when(mUserPrefsJniMock.get(mProfileMock)).thenReturn(mPrefServiceMock);
     }
 
@@ -726,5 +749,134 @@ public class GlicHelperUnitTest {
 
         when(mWindowAndroidMock.getActivityState()).thenReturn(ActivityState.DESTROYED);
         assertFalse(GlicHelper.isWindowVisible(mWindowAndroidMock));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":show_glic_setting_toggle/true")
+    public void testGetAndroidEntryPoint_BottomBar() {
+        GlicEnabling.setEnabledForTesting(true);
+        // Even with adaptive toolbar set to GLIC, bottom bar takes precedence.
+        ChromeSharedPreferences.getInstance()
+                .writeInt(
+                        ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS,
+                        AdaptiveToolbarButtonVariant.GLIC);
+
+        when(mPrefServiceMock.getBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED)).thenReturn(true);
+        assertEquals(AndroidEntryPoint.BOTTOM_BAR, GlicHelper.getAndroidEntryPoint(mProfileMock));
+
+        when(mPrefServiceMock.getBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED)).thenReturn(false);
+        assertEquals(
+                AndroidEntryPoint.THREE_DOT_ONLY, GlicHelper.getAndroidEntryPoint(mProfileMock));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
+    public void testGetAndroidEntryPoint_SidePanelTabstrip() {
+        GlicEnabling.setEnabledForTesting(true);
+        GlicUtils.setIsSidePanelFormFactorForTesting(true);
+        // Even with adaptive toolbar set to GLIC, side-panel form factor takes precedence.
+        ChromeSharedPreferences.getInstance()
+                .writeInt(
+                        ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS,
+                        AdaptiveToolbarButtonVariant.GLIC);
+
+        when(mPrefServiceMock.getBoolean(GlicPrefNames.GLIC_PINNED_TO_TABSTRIP)).thenReturn(true);
+        assertEquals(AndroidEntryPoint.TABSTRIP, GlicHelper.getAndroidEntryPoint(mProfileMock));
+
+        when(mPrefServiceMock.getBoolean(GlicPrefNames.GLIC_PINNED_TO_TABSTRIP)).thenReturn(false);
+        assertEquals(
+                AndroidEntryPoint.THREE_DOT_ONLY, GlicHelper.getAndroidEntryPoint(mProfileMock));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
+    public void testGetAndroidEntryPoint_AdaptiveToolbarSelection() {
+        GlicEnabling.setEnabledForTesting(true);
+        ChromeSharedPreferences.getInstance()
+                .writeInt(
+                        ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS,
+                        AdaptiveToolbarButtonVariant.GLIC);
+        assertEquals(
+                AndroidEntryPoint.ADAPTIVE_TOOLBAR, GlicHelper.getAndroidEntryPoint(mProfileMock));
+
+        ChromeSharedPreferences.getInstance()
+                .writeInt(
+                        ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS,
+                        AdaptiveToolbarButtonVariant.NEW_TAB);
+        assertEquals(
+                AndroidEntryPoint.THREE_DOT_ONLY, GlicHelper.getAndroidEntryPoint(mProfileMock));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
+    public void testGetAndroidEntryPoint_ThreeDotOnlyWhenCustomizationDisabled() {
+        GlicEnabling.setEnabledForTesting(true);
+        ChromeSharedPreferences.getInstance()
+                .writeInt(
+                        ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS,
+                        AdaptiveToolbarButtonVariant.GLIC);
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED, false);
+        assertEquals(
+                AndroidEntryPoint.THREE_DOT_ONLY, GlicHelper.getAndroidEntryPoint(mProfileMock));
+    }
+
+    @Test
+    @Config(qualifiers = "sw600dp")
+    @DisableFeatures({
+        ChromeFeatureList.ANDROID_BOTTOM_BAR,
+        ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL,
+    })
+    public void testGetAndroidEntryPoint_NonFoldableTabletExcludesAdaptiveToolbar() {
+        GlicEnabling.setEnabledForTesting(true);
+        DeviceInfo.setIsDesktopForTesting(false);
+        ChromeSharedPreferences.getInstance()
+                .writeInt(
+                        ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS,
+                        AdaptiveToolbarButtonVariant.GLIC);
+
+        // Non-foldable tablets do not show Glic in the adaptive toolbar.
+        assertEquals(
+                AndroidEntryPoint.THREE_DOT_ONLY, GlicHelper.getAndroidEntryPoint(mProfileMock));
+
+        // Unfolded foldables still support the adaptive toolbar shortcut.
+        DeviceInfo.setIsFoldableForTesting(true);
+        assertEquals(
+                AndroidEntryPoint.ADAPTIVE_TOOLBAR, GlicHelper.getAndroidEntryPoint(mProfileMock));
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.ANDROID_BOTTOM_BAR + ":show_glic_setting_toggle/true",
+        ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL,
+        ChromeFeatureList.GLIC_ANDROID_TABLET,
+    })
+    public void testGetAndroidEntryPoint_UsesLastTrackedFocusedActivityContext() {
+        GlicEnabling.setEnabledForTesting(true);
+        DeviceInfo.setIsDesktopForTesting(false);
+        when(mPrefServiceMock.getBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED)).thenReturn(true);
+        when(mPrefServiceMock.getBoolean(GlicPrefNames.GLIC_PINNED_TO_TABSTRIP)).thenReturn(true);
+
+        // Without a focused Activity, falls back to phone ApplicationContext -> BOTTOM_BAR.
+        assertEquals(AndroidEntryPoint.BOTTOM_BAR, GlicHelper.getAndroidEntryPoint(mProfileMock));
+
+        // Register a focused Activity with a tablet configuration (bottom bar ineligible, side
+        // panel form factor enabled) and verify form-factor detection uses the Activity context.
+        Configuration tabletConfig =
+                new Configuration(
+                        ContextUtils.getApplicationContext().getResources().getConfiguration());
+        tabletConfig.smallestScreenWidthDp = 600;
+        Context tabletContext =
+                ContextUtils.getApplicationContext().createConfigurationContext(tabletConfig);
+        ActivityController<ConfiguredResourcesActivity> controller =
+                Robolectric.buildActivity(ConfiguredResourcesActivity.class).setup();
+        ConfiguredResourcesActivity tabletActivity = controller.get();
+        tabletActivity.mOverrideResources = tabletContext.getResources();
+        try {
+            assertEquals(tabletActivity, ApplicationStatus.getLastTrackedFocusedActivity());
+            assertEquals(AndroidEntryPoint.TABSTRIP, GlicHelper.getAndroidEntryPoint(mProfileMock));
+        } finally {
+            controller.pause().stop().destroy();
+        }
     }
 }

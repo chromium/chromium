@@ -31,6 +31,10 @@ import org.chromium.chrome.browser.glic.settings.GlicSettingsPage;
 import org.chromium.chrome.browser.glic.ui.GlicMicPermissionDialogCoordinator;
 import org.chromium.chrome.browser.glic.ui.GlicUiUtils;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarButtonVariant;
+import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarFeatures;
+import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarPrefs;
+import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.SnackbarController;
@@ -436,5 +440,43 @@ public class GlicHelper {
         return state == ActivityState.STARTED
                 || state == ActivityState.RESUMED
                 || state == ActivityState.PAUSED;
+    }
+
+    /**
+     * Returns a {@link Context} for evaluating the active display's form factor at UMA log time.
+     * Prefers the last tracked focused {@link Activity} (retained across backgrounding until
+     * destroyed) so foldables and external displays reflect the active display configuration, and
+     * falls back to the application context when no {@link Activity} is alive.
+     */
+    private static Context getContextForFormFactor() {
+        Context context = ApplicationStatus.getLastTrackedFocusedActivity();
+        return context != null ? context : ContextUtils.getApplicationContext();
+    }
+
+    /**
+     * Returns the active Android Glic UI entry point for an eligible, post-FRE {@code profile}.
+     * Precedence matches Glic settings UI: bottom bar, side-panel tabstrip, adaptive toolbar
+     * shortcut, then three-dot menu fallback.
+     */
+    @CalledByNative
+    static @AndroidEntryPoint int getAndroidEntryPoint(@JniType("Profile*") Profile profile) {
+        Context context = getContextForFormFactor();
+        if (BottomBarConfigUtils.isBottomBarEnabled(context)) {
+            return BottomBarConfigUtils.isGlicButtonEnabled(profile)
+                    ? AndroidEntryPoint.BOTTOM_BAR
+                    : AndroidEntryPoint.THREE_DOT_ONLY;
+        }
+        if (GlicUtils.isSidePanelFormFactor(context)) {
+            return GlicUtils.isButtonPinnedToTabStrip(profile)
+                    ? AndroidEntryPoint.TABSTRIP
+                    : AndroidEntryPoint.THREE_DOT_ONLY;
+        }
+        if (AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled()
+                && AdaptiveToolbarPrefs.getCustomizationSetting()
+                        == AdaptiveToolbarButtonVariant.GLIC
+                && AdaptiveToolbarFeatures.isGlicEnabledForAdaptiveToolbar(context, profile)) {
+            return AndroidEntryPoint.ADAPTIVE_TOOLBAR;
+        }
+        return AndroidEntryPoint.THREE_DOT_ONLY;
     }
 }

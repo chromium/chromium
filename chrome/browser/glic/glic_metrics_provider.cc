@@ -7,21 +7,32 @@
 #include <algorithm>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_pref_names_internal.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_provider_metrics.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/service/glic_onboarding_status.h"
 #include "chrome/browser/metrics/chrome_metrics_service_accessor.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/common/chrome_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/variations/synthetic_trials.h"
 #include "third_party/metrics_proto/chrome_user_metrics_extension.pb.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/notreached.h"
+#include "chrome/browser/glic/android/glic_helper_android.h"
+#else
+#include "chrome/browser/glic/public/glic_feature.h"
+#endif
 
 namespace glic {
 
@@ -47,6 +58,94 @@ std::string_view GetOnboardingStatusGroupName(OnboardingStatus status) {
   }
 }
 
+bool IsRegularGlicProfile(Profile* profile) {
+  if (!profile->IsRegularProfile()) {
+    return false;
+  }
+#if BUILDFLAG(IS_CHROMEOS)
+  if (!GlicEnabling::IsChromeOSProfileEligible(profile)) {
+    return false;
+  }
+#endif
+  return true;
+}
+
+EntryPointStatus2 ComputePostFreEntryPointStatus2(Profile* profile) {
+#if BUILDFLAG(IS_ANDROID)
+  switch (GetAndroidEntryPoint(*profile)) {
+    case AndroidEntryPoint::kBottomBar:
+      return EntryPointStatus2::kAfterFreAndroidBottomBar;
+    case AndroidEntryPoint::kTabstrip:
+      return EntryPointStatus2::kAfterFreAndroidTabstrip;
+    case AndroidEntryPoint::kAdaptiveToolbar:
+      return EntryPointStatus2::kAfterFreAndroidAdaptiveToolbar;
+    case AndroidEntryPoint::kThreeDotOnly:
+      return EntryPointStatus2::kAfterFreThreeDotOnly;
+  }
+  NOTREACHED();
+#else
+  const bool is_pinned =
+      profile->GetPrefs()->GetBoolean(prefs::kGlicPinnedToTabstrip);
+  const PrefService* local_state = g_browser_process->local_state();
+  const bool is_os_entrypoint_enabled =
+      local_state &&
+      GetGlicProviderSpec(profile).SupportsFeature(
+          GlicFeature::kOsEntryPoints) &&
+      local_state->GetBoolean(prefs::kGlicLauncherEnabled);
+  if (is_pinned && is_os_entrypoint_enabled) {
+    return EntryPointStatus2::kAfterFreBrowserAndOs;
+  }
+  if (is_pinned) {
+    return EntryPointStatus2::kAfterFreBrowserOnly;
+  }
+  if (is_os_entrypoint_enabled) {
+    return EntryPointStatus2::kAfterFreOsOnly;
+  }
+  return EntryPointStatus2::kAfterFreThreeDotOnly;
+#endif
+}
+
+EntryPointStatus2 ComputeEntryPointStatus2(
+    Profile* profile,
+    const GlicEnabling::ProfileEnablement& enablement) {
+  const prefs::FreStatus fre_status = GlicEnabling::GetCompletedFre(profile);
+
+#if !BUILDFLAG(IS_ANDROID)
+  // Check anchoring before `!enablement.IsEnabled()`: on the
+  // `!global_criteria_met` path `anchor_entrypoint_override_active` leaves
+  // `feature_enabled` true, so `IsEnabled()` can still be true while anchored.
+  if (enablement.ShouldShowAnchoredGlicButton()) {
+    return EntryPointStatus2::kAfterFreAnchoredButIneligible;
+  }
+#endif
+
+  if (!enablement.IsEnabled()) {
+    switch (fre_status) {
+      case prefs::FreStatus::kNotStarted:
+        return EntryPointStatus2::kBeforeFreNotEligible;
+      case prefs::FreStatus::kIncomplete:
+        return EntryPointStatus2::kIncompleteFreNotEligible;
+      case prefs::FreStatus::kCompleted:
+        return EntryPointStatus2::kAfterFreNotEligible;
+    }
+    // Intentionally reachable: `FreStore::GetStatus()` casts the persisted
+    // pref integer without range checks.
+    return EntryPointStatus2::kBeforeFreNotEligible;
+  }
+
+  switch (fre_status) {
+    case prefs::FreStatus::kNotStarted:
+      return EntryPointStatus2::kBeforeFreAndEligible;
+    case prefs::FreStatus::kIncomplete:
+      return EntryPointStatus2::kIncompleteFreAndEligible;
+    case prefs::FreStatus::kCompleted:
+      return ComputePostFreEntryPointStatus2(profile);
+  }
+  // Intentionally reachable: `FreStore::GetStatus()` casts the persisted
+  // pref integer without range checks.
+  return EntryPointStatus2::kBeforeFreAndEligible;
+}
+
 }  // namespace
 
 GlicMetricsProvider::GlicMetricsProvider() = default;
@@ -60,6 +159,8 @@ void GlicMetricsProvider::ProvideCurrentSessionData(
   }
 
   std::vector<Profile*> profile_list = profile_manager->GetLoadedProfiles();
+  const bool glic_feature_enabled =
+      base::FeatureList::IsEnabled(features::kGlic);
   int tiered_rollout_count = 0;
   int enabled_count = 0;
   OnboardingStatus onboarding_progression = OnboardingStatus::kNoInteraction;
@@ -80,7 +181,14 @@ void GlicMetricsProvider::ProvideCurrentSessionData(
       most_recent_glic_profile = profile;
     }
 
-    GlicEnabling::RecordSteadyStateMetrics(profile);
+    const GlicEnabling::ProfileEnablement enablement =
+        GlicEnabling::EnablementForProfile(profile);
+    GlicEnabling::RecordSteadyStateMetrics(profile, enablement);
+
+    if (glic_feature_enabled && IsRegularGlicProfile(profile)) {
+      GlicMetricReporter(profile).RecordEnumeration(
+          "EntryPoint.Status2", ComputeEntryPointStatus2(profile, enablement));
+    }
 
     if (GlicEnabling::HasConsentedForProfile(profile)) {
       base::UmaHistogramSparse(
@@ -88,7 +196,7 @@ void GlicMetricsProvider::ProvideCurrentSessionData(
           profile->GetPrefs()->GetInteger(glic::prefs::kGlicZoomLevel));
     }
 
-    if (GlicEnabling::IsEnabledForProfile(profile)) {
+    if (enablement.IsEnabled()) {
       enabled_count++;
       if (GlicEnabling::IsEligibleForGlicTieredRollout(profile)) {
         tiered_rollout_count++;

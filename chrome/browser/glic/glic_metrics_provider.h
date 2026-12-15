@@ -21,6 +21,30 @@ enum class GlicProfilesAllSomeNone {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicProfilesAllSomeNone)
 
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(EntryPointStatus2)
+enum class EntryPointStatus2 {
+  kBeforeFreNotEligible = 0,
+  kIncompleteFreNotEligible = 1,
+  kAfterFreNotEligible = 2,
+  kAfterFreAnchoredButIneligible = 3,
+  kBeforeFreAndEligible = 4,
+  kIncompleteFreAndEligible = 5,
+  // Desktop post-FRE states.
+  kAfterFreBrowserOnly = 6,
+  kAfterFreOsOnly = 7,
+  kAfterFreBrowserAndOs = 8,
+  // Android post-FRE states.
+  kAfterFreAndroidBottomBar = 9,
+  kAfterFreAndroidAdaptiveToolbar = 10,
+  kAfterFreAndroidTabstrip = 11,
+  // Shared post-FRE fallback.
+  kAfterFreThreeDotOnly = 12,
+  kMaxValue = kAfterFreThreeDotOnly,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicEntryPointStatus2)
+
 class GlicMetricsProvider : public metrics::MetricsProvider {
  public:
   GlicMetricsProvider();

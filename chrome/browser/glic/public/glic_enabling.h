@@ -626,6 +626,10 @@ class GlicEnabling final : public signin::IdentityManager::Observer,
     // enterprise admin policy, or if the user is not in the rollout group.
     bool ShouldShowGlicButton() const;
 
+    // Returns true if the Glic button is kept visible via the onboarding anchor
+    // override despite the profile failing an overridable eligibility check.
+    bool ShouldShowAnchoredGlicButton() const;
+
     bool EligibleForLive() const;
 
     bool EligibleForShareImage() const;
@@ -740,7 +744,8 @@ class GlicEnabling final : public signin::IdentityManager::Observer,
   // them.
   void MaybeRecordStartupMetrics();
 
-  static void RecordSteadyStateMetrics(Profile* profile);
+  static void RecordSteadyStateMetrics(Profile* profile,
+                                       const ProfileEnablement& enablement);
 
   static void RecordProfileEnablementMetricsForTesting(
       Profile* profile,

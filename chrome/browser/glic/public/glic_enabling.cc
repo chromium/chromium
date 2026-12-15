@@ -804,8 +804,7 @@ void GlicEnabling::RecordProfileEnablementMetrics(
       base::StrCat(
           {"ProfileEnablement.IsPrimaryAccountFullySignedIn.", suffix}),
       enablement.primary_account_is_fully_signed_in);
-  if (enablement.anchor_entrypoint_override_active &&
-      enablement.ShouldShowGlicButton()) {
+  if (enablement.ShouldShowAnchoredGlicButton()) {
     RecordAnchoredDespiteEligibilityReasonsWith(enablement, reporter, suffix);
   }
 
@@ -861,6 +860,10 @@ bool GlicEnabling::ProfileEnablement::ShouldShowGlicButton() const {
     return !DisallowedByAdmin() && is_rolled_out;
   }
   return false;
+}
+
+bool GlicEnabling::ProfileEnablement::ShouldShowAnchoredGlicButton() const {
+  return anchor_entrypoint_override_active && ShouldShowGlicButton();
 }
 
 bool GlicEnabling::ProfileEnablement::EligibleForLive() const {
@@ -2049,9 +2052,11 @@ void GlicEnabling::MaybeRecordStartupMetrics() {
 }
 
 // static
-void GlicEnabling::RecordSteadyStateMetrics(Profile* profile) {
+void GlicEnabling::RecordSteadyStateMetrics(
+    Profile* profile,
+    const ProfileEnablement& enablement) {
   RecordProfileEnablementMetrics(profile, EnablementMetricsPhase::kSteadyState,
-                                 EnablementForProfile(profile));
+                                 enablement);
 }
 
 // static

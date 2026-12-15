@@ -875,7 +875,8 @@ ApiRequestType variants; see go/geic-metrics-split. -->
     entry points. There are three entry points for glic: Tabstrip, OS, and
     Three-Dot. The entry points are only shown if a profile is eligible to use
     glic. The Three-Dot menu entry is always shown but the Tabstrip and OS
-    entrypoints can be removed based on user configuration.
+    entrypoints can be removed based on user configuration. Superseded by
+    Glic{GlicProvider}.EntryPoint.Status2.
   </summary>
 </histogram>
 
@@ -2257,6 +2258,32 @@ ApiRequestType variants; see go/geic-metrics-split. -->
     Glic{GlicProvider}.EntryPoint.Click.{{TabContext}} (Context menu text
     selection bucket) to form a click to successful-send funnel for the text
     selection entry point. Scope: {GlicProvider}.
+  </summary>
+  <token key="GlicProvider" variants="GlicProvider"/>
+</histogram>
+
+<histogram name="Glic{GlicProvider}.EntryPoint.Status2"
+    enum="GlicEntryPointStatus2" expires_after="2027-12-10">
+  <owner>birnie@google.com</owner>
+  <owner>chrome-intelligence-core@google.com</owner>
+  <summary>
+    Recorded once per UMA log in GlicMetricsProvider::ProvideCurrentSessionData
+    for each loaded regular profile (and eligible user profile on ChromeOS) when
+    the Glic feature flag is enabled. Reports the joint eligibility, FRE
+    completion, and active UI entry-point configuration for the profile.
+    Successor to Glic.EntryPoint.Status (still recorded until consumers migrate,
+    running on a 15-minute per-profile timer gated on GlicKeyedService
+    instantiation). Buckets 6-12 apply only to eligible profiles that have
+    completed the FRE (eligible pre-FRE profiles remain in buckets 4-5). Bucket
+    3 (anchored but ineligible) is desktop-only and reflects the onboarding
+    anchor override without checking tabstrip pinning. Desktop OS entry-point
+    buckets (7-8) are gated on provider support (GlicFeature::kOsEntryPoints)
+    and check only the browser-wide OS launcher pref (kGlicLauncherEnabled), not
+    global hotkey scope (kGlicHotkeyGlobalScopeEnabled). Android reports
+    distinct post-FRE buckets for bottom bar, adaptive toolbar shortcut, and
+    tabstrip pinning, evaluating form factor against the last focused Activity
+    (falling back to the application context if none is focused, e.g. on a
+    background log close). Scope: {GlicProvider}.
   </summary>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>

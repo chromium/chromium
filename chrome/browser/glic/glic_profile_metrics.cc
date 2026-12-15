@@ -254,7 +254,10 @@ void GlicProfileMetrics::OnImpressionTimerFired() {
     }
 #endif
   }
-  // TODO(crbug.com/520136927): Move this metric to glic_metrics_provider.cc.
+  // TODO(b/520136927): Remove V1 (along with its only Android callers,
+  // GlicKeyedService::IsGlicShortcutActive and IsBottomBarEnabled) once
+  // consumers migrate to Glic{GlicProvider}.EntryPoint.Status2 in
+  // glic_metrics_provider.cc.
   // Justification: See the first Glic.EntryPoint.Status call above.
   base::UmaHistogramEnumeration("Glic.EntryPoint.Status", impression);
 

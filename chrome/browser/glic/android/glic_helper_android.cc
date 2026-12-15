@@ -14,6 +14,7 @@
 #include "base/check_is_test.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "chrome/browser/profiles/profile.h"
 #include "ui/android/window_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -27,6 +28,7 @@ constexpr char kRecordAudioPermission[] = "android.permission.RECORD_AUDIO";
 constexpr char kCameraPermission[] = "android.permission.CAMERA";
 
 std::optional<bool> g_window_visible_override_for_testing;
+std::optional<AndroidEntryPoint> g_android_entry_point_override_for_testing;
 
 }  // namespace
 
@@ -51,6 +53,22 @@ base::AutoReset<std::optional<bool>> SetWindowVisibleForTesting(bool visible) {
   CHECK_IS_TEST();
   return base::AutoReset<std::optional<bool>>(
       &g_window_visible_override_for_testing, visible);
+}
+
+AndroidEntryPoint GetAndroidEntryPoint(Profile& profile) {
+  if (g_android_entry_point_override_for_testing.has_value()) {
+    CHECK_IS_TEST();
+    return *g_android_entry_point_override_for_testing;
+  }
+  return static_cast<AndroidEntryPoint>(Java_GlicHelper_getAndroidEntryPoint(
+      jni_zero::AttachCurrentThread(), &profile));
+}
+
+base::AutoReset<std::optional<AndroidEntryPoint>>
+SetAndroidEntryPointForTesting(AndroidEntryPoint entry_point) {
+  CHECK_IS_TEST();
+  return base::AutoReset<std::optional<AndroidEntryPoint>>(
+      &g_android_entry_point_override_for_testing, entry_point);
 }
 
 void MicPermissionUi::ShowMicPermissionDialog(
