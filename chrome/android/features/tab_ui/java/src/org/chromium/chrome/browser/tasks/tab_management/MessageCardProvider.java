@@ -46,6 +46,17 @@ public class MessageCardProvider<MessageT, UiT> {
     }
 
     /**
+     * Unbinds the {@link MessageHostDelegate} if it matches the given delegate.
+     *
+     * @param messageHostDelegate The {@link MessageHostDelegate} to unbind.
+     */
+    public void unbindHostDelegate(MessageHostDelegate<MessageT, UiT> messageHostDelegate) {
+        if (mMessageHostDelegate == messageHostDelegate) {
+            mMessageHostDelegate = null;
+        }
+    }
+
+    /**
      * Subscribes to a {@link MessageService} to get any message changes. @see MessageObserver.
      *
      * @param service The {@link MessageService} to subscribe.
@@ -91,6 +102,7 @@ public class MessageCardProvider<MessageT, UiT> {
     /** Clean up all member fields. */
     public void destroy() {
         mMessageServices.clear();
+        mMessageHostDelegate = null;
     }
 
     Map<MessageT, MessageService<MessageT, UiT>> getMessageServicesMapForTesting() {

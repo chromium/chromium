@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.tasks.tab_management;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -495,6 +496,16 @@ public class TabSwitcherMessageManagerUnitTest {
         verify(mTabListCoordinator, times(2))
                 .removeSpecialListItem(UiType.INCOGNITO_REAUTH_PROMO_MESSAGE, messageType);
         verify(mMessageUpdateObserver).onRemovedMessage();
+    }
+
+    @Test
+    public void testDestroy_clearsPriceWelcomeMessageController() {
+        assertNotNull(mMessageManager.getPriceWelcomeMessageController());
+
+        mMessageManager.destroy();
+
+        assertNull(mMessageManager.getPriceWelcomeMessageController());
+        assertFalse(mCurrentTabModelSupplier.hasObservers());
     }
 
     private TabModelObserver getTabModelObserver(int i) {

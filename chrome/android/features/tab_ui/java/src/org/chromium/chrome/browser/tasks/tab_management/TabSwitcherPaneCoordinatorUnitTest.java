@@ -53,6 +53,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -189,6 +190,9 @@ public class TabSwitcherPaneCoordinatorUnitTest {
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private KeyboardVisibilityDelegate mKeyboardVisibilityDelegate;
 
+    @Captor
+    private ArgumentCaptor<MessageHostDelegate<Integer, Integer>> mMessageHostDelegateCaptor;
+
     private final SettableNonNullObservableSupplier<Boolean> mHubSearchBoxVisibilitySupplier =
             ObservableSuppliers.createNonNull(false);
     private final SettableMonotonicObservableSupplier<TabModel> mTabModelSupplier =
@@ -321,7 +325,7 @@ public class TabSwitcherPaneCoordinatorUnitTest {
 
         mIsVisibleSupplier.set(true);
 
-        verify(mMessageManager).registerMessageHostDelegate(any());
+        verify(mMessageManager).registerMessageHostDelegate(mMessageHostDelegateCaptor.capture());
         verify(mMessageManager).bind(any(), any(), any(), any());
 
         ArgumentCaptor<TabModelObserver> tabModelObserverCaptor =
@@ -959,6 +963,17 @@ public class TabSwitcherPaneCoordinatorUnitTest {
 
         // Must recreate the coordinator to satisfy the #tearDown() assertions.
         mTabModelSupplier.set(mTabModel);
+        reset(mMessageManager);
+        onActivityCreated(mActivity);
+    }
+
+    @Test
+    public void testDestroyUnregistersMessageHostDelegate() {
+        MessageHostDelegate<Integer, Integer> delegate = mMessageHostDelegateCaptor.getValue();
+        mCoordinator.destroy();
+        verify(mMessageManager).unregisterMessageHostDelegate(delegate);
+
+        // Must recreate the coordinator to satisfy the #tearDown() assertions.
         reset(mMessageManager);
         onActivityCreated(mActivity);
     }

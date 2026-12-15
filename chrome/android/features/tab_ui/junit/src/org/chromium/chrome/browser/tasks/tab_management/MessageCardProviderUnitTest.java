@@ -12,6 +12,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -364,6 +365,40 @@ public class MessageCardProviderUnitTest {
         assertTrue(
                 mProvider.isMessageShown(
                         MessageType.PRICE_MESSAGE, PriceMessageType.PRICE_WELCOME));
+    }
+
+    @Test
+    public void unbindHostDelegate_clearsMatchingDelegateOnly() {
+        MessageHostDelegate<@MessageType Integer, @UiType Integer> delegate1 = mock();
+        MessageHostDelegate<@MessageType Integer, @UiType Integer> delegate2 = mock();
+        mProvider.bindHostDelegate(delegate1);
+
+        // Unbinding a different delegate leaves delegate1 bound.
+        mProvider.unbindHostDelegate(delegate2);
+        MessageService<@MessageType Integer, @UiType Integer> service1 =
+                initService(MessageType.ALL);
+        mProvider.subscribeMessageService(service1);
+        verify(delegate1).registerService(service1);
+
+        // Unbinding the matching delegate detaches it.
+        mProvider.unbindHostDelegate(delegate1);
+        MessageService<@MessageType Integer, @UiType Integer> service2 =
+                initService(MessageType.TAB_GROUP_SUGGESTION_MESSAGE);
+        mProvider.subscribeMessageService(service2);
+        verify(delegate1, never()).registerService(service2);
+    }
+
+    @Test
+    public void destroy_clearsHostDelegate() {
+        MessageHostDelegate<@MessageType Integer, @UiType Integer> delegate = mock();
+        mProvider.bindHostDelegate(delegate);
+
+        mProvider.destroy();
+
+        MessageService<@MessageType Integer, @UiType Integer> service =
+                initService(MessageType.ALL);
+        mProvider.subscribeMessageService(service);
+        verify(delegate, never()).registerService(service);
     }
 
     private List<Message<@MessageType Integer>> getMessageItemsForService(

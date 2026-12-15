@@ -90,6 +90,8 @@ import org.chromium.chrome.browser.tasks.tab_management.TabListCoordinator.DragO
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.TabListEditorController;
 import org.chromium.chrome.browser.tasks.tab_management.TabListMediator.TabListItemOnClickListenerProvider;
 import org.chromium.chrome.browser.tasks.tab_management.TabListMediator.TabListLayoutType;
+import org.chromium.chrome.browser.tasks.tab_management.TabProperties.UiType;
+import org.chromium.chrome.browser.tasks.tab_management.TabSwitcherMessageManager.MessageType;
 import org.chromium.chrome.browser.tasks.tab_management.TabSwitcherMessageManager.MessageUpdateObserver;
 import org.chromium.chrome.browser.tasks.tab_management.TabSwitcherPaneMediator.TabIndexLookup;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.GroupedTabListDataProvider;
@@ -224,6 +226,7 @@ public class TabSwitcherPaneCoordinator implements BackPressHandler {
     private final TabListEditorManager mTabListEditorManager;
     private final ViewGroup mParentView;
     private final TabSwitcherMessageManager mMessageManager;
+    private final MessageHostDelegate<@MessageType Integer, @UiType Integer> mMessageHostDelegate;
     private final ModalDialogManager mModalDialogManager;
     private final BottomSheetController mBottomSheetController;
     private final Runnable mOnDestroyed;
@@ -478,7 +481,7 @@ public class TabSwitcherPaneCoordinator implements BackPressHandler {
                             /* ungroupBarStatusHandler= */ null,
                             TabProperties.TabActionState.CLOSABLE,
                             /* selectionDelegateProvider= */ null,
-                            this::getPriceWelcomeMessageController,
+                            messageManager::getPriceWelcomeMessageController,
                             parentView,
                             /* attachToParent= */ false,
                             TabComponentId.GRID_TAB_SWITCHER,
@@ -646,8 +649,8 @@ public class TabSwitcherPaneCoordinator implements BackPressHandler {
                     mTabListEditorManager.getControllerSupplier());
 
             mMessageManager = messageManager;
-            mMessageManager.registerMessageHostDelegate(
-                    MessageHostDelegateFactory.build(tabListCoordinator));
+            mMessageHostDelegate = MessageHostDelegateFactory.build(tabListCoordinator);
+            mMessageManager.registerMessageHostDelegate(mMessageHostDelegate);
 
             CollaborationService collaborationService =
                     CollaborationServiceFactory.getForProfile(profile);
@@ -717,6 +720,7 @@ public class TabSwitcherPaneCoordinator implements BackPressHandler {
             priceWelcomeMessageController.removeObserver(mPriceMessageUpdateObserver);
         }
         mMessageManager.unbind(mTabListCoordinator);
+        mMessageManager.unregisterMessageHostDelegate(mMessageHostDelegate);
         mMediator.destroy();
         mTabListCoordinator.onDestroy();
         if (mDataProvider != null) mDataProvider.destroy();

@@ -270,4 +270,18 @@ public class PriceWelcomeMessageControllerUnitTest {
         verify(mMessageCardProvider, never()).subscribeMessageService(any());
         assertFalse(tabModelSupplier.hasObservers());
     }
+
+    @Test
+    public void testDestroy_removesTabModelObserverAndClearsObservers() {
+        TabModelObserver observer = mTabModelObserverCaptor.getValue();
+        assertTrue(mTabModelSupplier.hasObservers());
+
+        mController.destroy();
+
+        verify(mTabModel).removeObserver(observer);
+        assertFalse(mTabModelSupplier.hasObservers());
+
+        mController.removePriceWelcomeMessage();
+        verify(mPriceMessageUpdateObserver, never()).onRemovePriceWelcomeMessage();
+    }
 }

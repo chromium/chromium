@@ -157,7 +157,9 @@ public class PriceWelcomeMessageController {
 
     /** Destroys the controller. */
     public void destroy() {
+        removeObserver(mCurrentTabModelSupplier.get());
         mCurrentTabModelSupplier.removeObserver(mOnTabModelChanged);
+        mObservers.clear();
     }
 
     /**

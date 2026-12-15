@@ -269,6 +269,16 @@ public class TabSwitcherMessageManager {
     }
 
     /**
+     * Unregisters a {@link MessageHostDelegate} if it is currently registered.
+     *
+     * @param messageHostDelegate The {@link MessageHostDelegate} to unregister.
+     */
+    public void unregisterMessageHostDelegate(
+            MessageHostDelegate<@MessageType Integer, @UiType Integer> messageHostDelegate) {
+        mMessageCardProvider.unbindHostDelegate(messageHostDelegate);
+    }
+
+    /**
      * Bind the message manager to emit messages on a specific {@link TabListCoordinator}. If
      * already bound to a coordinator messages are removed from the previous coordinator.
      *
@@ -447,6 +457,7 @@ public class TabSwitcherMessageManager {
         mCurrentTabModelSupplier.removeObserver(mOnTabModelChanged);
         if (mPriceWelcomeMessageController != null) {
             mPriceWelcomeMessageController.destroy();
+            mPriceWelcomeMessageController = null;
         }
 
         mMessageCardProvider.destroy();
