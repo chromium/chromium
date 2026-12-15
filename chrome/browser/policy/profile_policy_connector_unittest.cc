@@ -39,6 +39,7 @@
 #include "components/policy/policy_constants.h"
 #include "components/policy/proto/device_management_backend.pb.h"
 #include "components/user_manager/user.h"
+#include "components/version_info/channel.h"
 #include "content/public/test/browser_task_environment.h"
 #include "services/network/test/test_network_connection_tracker.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -49,6 +50,17 @@
 #include "chromeos/ash/components/install_attributes/stub_install_attributes.h"
 #include "components/user_manager/scoped_user_manager.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "chrome/browser/android/tab_android.h"
+#include "chrome/browser/ui/android/tab_model/tab_model.h"
+#include "chrome/browser/ui/android/tab_model/tab_model_test_helper.h"
+#include "chrome/test/base/testing_profile.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/test/test_renderer_host.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 using testing::_;
 using testing::NiceMock;
@@ -440,6 +452,56 @@ TEST_F(ProfilePolicyConnectorTest, LocalTestProviderUseAndRevert) {
       ->SetLocalTestPolicyProviderForTesting(nullptr);
   connector.Shutdown();
 }
+
+#if BUILDFLAG(IS_ANDROID)
+class ProfilePolicyConnectorAndroidTabTest : public ProfilePolicyConnectorTest {
+ protected:
+  content::RenderViewHostTestEnabler rvh_test_enabler_;
+  TestingProfile profile_;
+};
+
+// Regression test for crbug.com/504596542 and crbug.com/576986508: applying and
+// reverting local test policies must not crash when a tab has no `WebContents`
+// (e.g. a discarded or not-yet-restored tab on Android).
+TEST_F(ProfilePolicyConnectorAndroidTabTest,
+       LocalTestProviderUseAndRevertWithTabWithoutWebContents) {
+  OwningTestTabModel tab_model(&profile_);
+  TabAndroid* tab_without_contents = tab_model.AddEmptyTab(
+      /*index=*/0, /*select=*/true, TabModel::TabLaunchType::FROM_CHROME_UI);
+  std::unique_ptr<content::WebContents> released_contents =
+      tab_without_contents->ReleaseWebContentsForTesting();
+  ASSERT_FALSE(tab_without_contents->web_contents());
+
+  std::unique_ptr<LocalTestPolicyProvider> local_test_policy_provider =
+      LocalTestPolicyProvider::CreateIfAllowed(version_info::Channel::DEFAULT);
+  g_browser_process->browser_policy_connector()
+      ->SetLocalTestPolicyProviderForTesting(local_test_policy_provider.get());
+  base::ScopedClosureRunner reset_local_test_policy_provider(
+      base::BindOnce([]() {
+        g_browser_process->browser_policy_connector()
+            ->SetLocalTestPolicyProviderForTesting(nullptr);
+      }));
+
+  ProfilePolicyConnector connector;
+  connector.Init(/*user=*/nullptr, &schema_registry_,
+                 cloud_policy_manager_.get(), cloud_policy_store_.get(),
+                 g_browser_process->browser_policy_connector(),
+                 /*force_immediate_load=*/false);
+  base::ScopedClosureRunner shutdown_connector(base::BindOnce(
+      &ProfilePolicyConnector::Shutdown, base::Unretained(&connector)));
+
+  local_test_policy_provider->LoadJsonPolicies(R"([
+      {"level": 1,"scope": 0,"source": 2,
+      "name": "CloudReportingEnabled","value": false}
+      ])");
+
+  connector.UseLocalTestPolicyProvider();
+  EXPECT_TRUE(connector.IsUsingLocalTestPolicyProvider());
+
+  connector.RevertUseLocalTestPolicyProvider();
+  EXPECT_FALSE(connector.IsUsingLocalTestPolicyProvider());
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 TEST_F(ProfilePolicyConnectorTest, AffiliationMetrics_UserUnmanaged) {
   base::HistogramTester histogram_tester;

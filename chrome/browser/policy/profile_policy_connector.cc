@@ -292,7 +292,7 @@ class LocalTestInfoBarVisibilityManager :
     TabModelList::ForEachAll([this](TabModel* model) {
       for (int index = 0; index < model->GetTabCount(); ++index) {
         TabAndroid* tab = model->GetTabAt(index);
-        if (tab) {
+        if (tab && tab->web_contents()) {
           DismissInfobarForActiveLocalTestPolicies(tab->web_contents());
         }
       }
@@ -320,9 +320,13 @@ class LocalTestInfoBarVisibilityManager :
 
   void DismissInfobarForActiveLocalTestPolicies(
       content::WebContents* web_contents) {
-    infobars::ContentInfoBarManager::CreateForWebContents(web_contents);
+    // If the tab has no infobar manager, it cannot be showing the infobar, so
+    // there is nothing to dismiss.
     auto* infobar_manager =
         infobars::ContentInfoBarManager::FromWebContents(web_contents);
+    if (!infobar_manager) {
+      return;
+    }
     const auto it = std::ranges::find(
         infobar_manager->infobars(),
         infobars::InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR,

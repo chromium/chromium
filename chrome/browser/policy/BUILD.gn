@@ -958,6 +958,7 @@ source_set("unit_tests") {
     "//components/reporting/util:test_callbacks_support",
     "//components/site_isolation",
     "//components/skills/public",
+    "//components/version_info:channel",
     "//crypto",
     "//extensions/buildflags",
     "//services/device/public/cpp:device_features",
@@ -1020,7 +1021,10 @@ source_set("unit_tests") {
       "client_data_delegate_android_unittest.cc",
     ]
     deps += [
+      "//chrome/browser/android:tabs_public",
       "//chrome/browser/net",
+      "//chrome/browser/ui/android/tab_model",
+      "//chrome/browser/ui/android/tab_model:test_support",
       "//components/signin/public/base",
     ]
   }
