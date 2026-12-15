@@ -161,7 +161,8 @@ public final class DualControlLayout extends ViewGroup {
         }
     }
 
-    private final int mHorizontalMarginBetweenViews;
+    /** Margin between the controls when they're side by side. */
+    private int mHorizontalMarginBetweenViews;
 
     /** Define how the controls will be laid out. */
     @DualControlLayoutAlignment private int mAlignment = DualControlLayoutAlignment.START;
@@ -212,6 +213,13 @@ public final class DualControlLayout extends ViewGroup {
     /** See {@link #mStackedMargin}. */
     public int getStackedMargin() {
         return mStackedMargin;
+    }
+
+    /** See {@link #mHorizontalMarginBetweenViews}. */
+    public void setHorizontalMarginBetweenViews(int margin) {
+        if (mHorizontalMarginBetweenViews == margin) return;
+        mHorizontalMarginBetweenViews = margin;
+        requestLayout();
     }
 
     @Override

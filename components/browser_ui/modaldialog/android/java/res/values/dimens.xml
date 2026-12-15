@@ -11,6 +11,10 @@ found in the LICENSE file.
     <dimen name="button_group_large_radius">16dp</dimen>
     <dimen name="button_group_small_radius">8dp</dimen>
     <dimen name="modal_dialog_bottom_spacer_height">16dp</dimen>
+    <dimen name="modal_dialog_button_bar_bottom_padding">20dp</dimen>
+    <dimen name="modal_dialog_button_bar_horizontal_padding">24dp</dimen>
+    <dimen name="modal_dialog_button_bar_spacing">12dp</dimen>
+    <dimen name="modal_dialog_button_bar_top_padding">16dp</dimen>
     <dimen name="modal_dialog_button_group_padding">18dp</dimen>
     <dimen name="modal_dialog_button_with_icon_start_padding">12dp</dimen>
     <dimen name="modal_dialog_button_with_icon_text_padding">8dp</dimen>
@@ -22,7 +26,12 @@ found in the LICENSE file.
     <dimen name="modal_dialog_max_width_major">@dimen/abc_dialog_min_width_major</dimen>
     <dimen name="modal_dialog_max_width_minor">@dimen/abc_dialog_min_width_minor</dimen>
     <dimen name="modal_dialog_min_width">280dp</dimen>
+    <dimen name="modal_dialog_title_close_button_end_inset">12dp</dimen>
+    <dimen name="modal_dialog_title_close_button_top_inset">10dp</dimen>
     <dimen name="modal_dialog_title_end_icon_start_margin">16dp</dimen>
+    <dimen name="modal_dialog_title_icon_end_margin">12dp</dimen>
+    <dimen name="modal_dialog_title_icon_size">24dp</dimen>
+    <dimen name="modal_dialog_title_top_padding">24dp</dimen>
     <dimen name="modal_dialog_title_with_icons_padding">12dp</dimen>
     <dimen name="modal_dialog_view_external_margin">16dp</dimen>
     <dimen name="modal_dialog_view_horizontal_margin_lff">16dp</dimen>

@@ -37,6 +37,7 @@ import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.ui.LayoutInflaterUtils;
+import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.insets.InsetObserver;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
@@ -348,7 +349,7 @@ public class AppModalPresenter extends ModalDialogManager.Presenter {
                     mContext.getResources()
                             .getDimensionPixelSize(R.dimen.modal_dialog_view_external_margin);
         }
-        int horizontalMargin = mFixedMargin;
+        int horizontalMargin = hasFixedHorizontalMargin() ? mFixedMargin : 0;
         int verticalMargin =
                 ModalDialogFeatureMap.isLargeFormFactorUiEnabled(mContext)
                         ? mContext.getResources()
@@ -412,6 +413,18 @@ public class AppModalPresenter extends ModalDialogManager.Presenter {
 
     private boolean isEdgeToEdgeActive() {
         return mEdgeToEdgeStateSupplier != null && mEdgeToEdgeStateSupplier.get();
+    }
+
+    /**
+     * Whether the dialog keeps a fixed distance from the app window's left and right edges. On
+     * phones, the theme's minimum window width already keeps the window off the edges, and a fixed
+     * margin would make the dialog view narrower than its window and background.
+     *
+     * <p>TODO(crbug.com/552592781): Drop the flag check once ModalDialogUiPolish is removed.
+     */
+    private boolean hasFixedHorizontalMargin() {
+        return !ModalDialogFeatureMap.sModalDialogUiPolish.isEnabled()
+                || DeviceFormFactor.isNonMultiDisplayContextOnTablet(mContext);
     }
 
     private boolean isFullScreenDialog(Context context, @Nullable PropertyModel model) {

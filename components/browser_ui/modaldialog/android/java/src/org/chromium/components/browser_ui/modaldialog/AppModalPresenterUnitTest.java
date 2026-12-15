@@ -34,6 +34,7 @@ import org.chromium.base.DeviceInfo;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.insets.InsetObserver;
@@ -642,6 +643,47 @@ public class AppModalPresenterUnitTest {
     }
 
     @Test
+    @EnableFeatures(ModalDialogFeatureList.MODAL_DIALOG_UI_POLISH)
+    public void addDialogView_UiPolish_Phone_NoFixedHorizontalMargin() {
+        mAppModalPresenter.setInsetObserver(null);
+
+        addDialogView();
+
+        // The dialog view fills its window, so it is as wide as the window's background.
+        verifyDialogMargins(/* expectedHorizontalMargin= */ 0, /* expectedVerticalMargin= */ 16);
+    }
+
+    @Test
+    @EnableFeatures(ModalDialogFeatureList.MODAL_DIALOG_UI_POLISH)
+    public void addDialogView_UiPolish_Phone_EdgeToEdge_HorizontalMarginFromInsets() {
+        setupWindow(
+                WINDOW_WIDTH,
+                WINDOW_HEIGHT,
+                /* leftInset= */ 25,
+                /* topInset= */ 40,
+                /* rightInset= */ 20,
+                /* bottomInset= */ 32,
+                /* isEdgeToEdgeActive= */ true);
+
+        addDialogView();
+
+        // max(left, right) = max(25, 20) = 25; max(top, bottom, fixedMargin) = max(40, 32, 16) =
+        // 40.
+        verifyDialogMargins(/* expectedHorizontalMargin= */ 25, /* expectedVerticalMargin= */ 40);
+    }
+
+    @Test
+    @Config(qualifiers = "sw600dp")
+    @EnableFeatures(ModalDialogFeatureList.MODAL_DIALOG_UI_POLISH)
+    public void addDialogView_UiPolish_Tablet_KeepsFixedHorizontalMargin() {
+        mAppModalPresenter.setInsetObserver(null);
+
+        addDialogView();
+
+        verifyDialogMargins(/* expectedHorizontalMargin= */ 16, /* expectedVerticalMargin= */ 24);
+    }
+
+    @Test
     @Config(qualifiers = "sw600dp")
     public void addDialogView_LargeFormFactorUi_Tablet_VerticalMargin24dpAndDimAmount() {
         mAppModalPresenter.setInsetObserver(null);
@@ -686,5 +728,16 @@ public class AppModalPresenterUnitTest {
                 0.40f,
                 window != null ? window.getAttributes().dimAmount : 0f,
                 0.01f);
+    }
+
+    // TODO(crbug.com/552592781): Remove once ModalDialogUiPolish is removed.
+    @Test
+    @DisableFeatures(ModalDialogFeatureList.MODAL_DIALOG_UI_POLISH)
+    public void addDialogView_UiPolishDisabled_Phone_KeepsFixedHorizontalMargin() {
+        mAppModalPresenter.setInsetObserver(null);
+
+        addDialogView();
+
+        verifyDialogMargins(/* expectedHorizontalMargin= */ 16, /* expectedVerticalMargin= */ 16);
     }
 }
