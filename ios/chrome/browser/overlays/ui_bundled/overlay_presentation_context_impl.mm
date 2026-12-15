@@ -448,6 +448,10 @@ void OverlayPresentationContextImpl::DismissPresentedUI(
 void OverlayPresentationContextImpl::OverlayUIWasDismissed() {
   DCHECK(request_id_);
   DCHECK(GetRequestUIState(request_id_)->has_callback());
+  // Re-evaluate layout in case the presented overlay VC dismissed itself
+  // (e.g., `UIAlertController` action tap or popover dismissal) without
+  // invoking `-dismissViewControllerAnimated:completion:` on the context VC.
+  [presentation_context_view_controller_.view setNeedsLayout];
   // If there is another request in the active WebState's OverlayRequestQueue,
   // executing the state's dismissal callback will trigger the presentation of
   // the next request.  If the presented request remains unchanged after calling

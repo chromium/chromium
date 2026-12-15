@@ -95,10 +95,25 @@ BOOL CGSizeAlmostEqualToSize(CGSize size1, CGSize size2) {
 - (void)presentViewController:(UIViewController*)viewController
                      animated:(BOOL)animated
                    completion:(void (^)(void))completion {
+  UIView* view = self.view;
+  // `view` stays at `CGRectZero` until presentation begins, so redirect popover
+  // anchors targeting `view` onto the presenter's view centered.
+  UIPopoverPresentationController* popover =
+      viewController.popoverPresentationController;
+  if (popover && popover.sourceView == view && CGRectIsEmpty(view.bounds)) {
+    UIView* layoutView = self.presentingViewController.view;
+    if (layoutView) {
+      CGRect bounds = layoutView.bounds;
+      popover.sourceView = layoutView;
+      popover.sourceRect =
+          CGRectMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds), 0, 0);
+    }
+  }
+
   // Trigger a layout of the presentation context before presenting.  This
-  // allows the presentation context to be resized appropriately during the the
+  // allows the presentation context to be resized appropriately during the
   // presentation animation.
-  [self.view setNeedsLayout];
+  [view setNeedsLayout];
 
   [super presentViewController:viewController
                       animated:animated

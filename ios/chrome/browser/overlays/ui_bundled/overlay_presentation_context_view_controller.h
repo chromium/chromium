@@ -8,7 +8,9 @@
 #import <UIKit/UIKit.h>
 
 // View controller that manages the presentation context upon which overlay UI
-// is presented.
+// is presented. While nothing is presented, this view controller's view has an
+// empty frame; popovers anchored directly to `self.view` while its bounds are
+// empty are re-anchored to the center of `presentingViewController.view`.
 @interface OverlayPresentationContextViewController : UIViewController
 @end
 

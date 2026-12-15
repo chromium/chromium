@@ -200,3 +200,89 @@ TEST_F(OverlayPresentationContextViewControllerTest, ResizingPresentedOverlay) {
   EXPECT_TRUE(CGRectEqualToRect(container_view.frame, CGRectZero));
   EXPECT_TRUE(CGRectEqualToRect(view.frame, CGRectZero));
 }
+
+// Tests that presenting a popover anchored to `view_controller_.view` while it
+// is at `CGRectZero` redirects the anchor to `root_view_controller_.view`
+// centered, while leaving explicit anchor views untouched.
+TEST_F(OverlayPresentationContextViewControllerTest,
+       PopoverFallbackRedirectsFromEmptyContextView) {
+  UIView* context_view = view_controller_.view;
+  [context_view setNeedsLayout];
+  [context_view layoutIfNeeded];
+  ASSERT_TRUE(CGRectIsEmpty(context_view.bounds));
+
+  UIViewController* popover_vc = [[UIViewController alloc] init];
+  popover_vc.modalPresentationStyle = UIModalPresentationPopover;
+  UIPopoverPresentationController* popover =
+      popover_vc.popoverPresentationController;
+  ASSERT_NE(nil, popover);
+  popover.sourceView = context_view;
+  popover.sourceRect = CGRectZero;
+
+  __block bool presentation_finished = NO;
+  [view_controller_ presentViewController:popover_vc
+                                 animated:NO
+                               completion:^{
+                                 presentation_finished = YES;
+                               }];
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, ^bool {
+    return presentation_finished;
+  }));
+
+  UIView* root_view = root_view_controller_.view;
+  CGRect root_bounds = root_view.bounds;
+  ASSERT_FALSE(CGRectIsEmpty(root_bounds));
+  CGRect expected_rect =
+      CGRectMake(CGRectGetMidX(root_bounds), CGRectGetMidY(root_bounds), 0, 0);
+  EXPECT_EQ(root_view, popover.sourceView);
+  EXPECT_TRUE(CGRectEqualToRect(expected_rect, popover.sourceRect));
+
+  __block bool dismissal_finished = NO;
+  [view_controller_ dismissViewControllerAnimated:NO
+                                       completion:^{
+                                         dismissal_finished = YES;
+                                       }];
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, ^bool {
+    return dismissal_finished;
+  }));
+
+  // Verify an explicit anchor view is not overwritten even when `context_view`
+  // is empty.
+  [context_view setNeedsLayout];
+  [context_view layoutIfNeeded];
+  ASSERT_TRUE(CGRectIsEmpty(context_view.bounds));
+
+  UIView* explicit_anchor =
+      [[UIView alloc] initWithFrame:CGRectMake(10, 20, 100, 30)];
+  [root_view addSubview:explicit_anchor];
+  UIViewController* explicit_popover_vc = [[UIViewController alloc] init];
+  explicit_popover_vc.modalPresentationStyle = UIModalPresentationPopover;
+  UIPopoverPresentationController* explicit_popover =
+      explicit_popover_vc.popoverPresentationController;
+  ASSERT_NE(nil, explicit_popover);
+  explicit_popover.sourceView = explicit_anchor;
+  explicit_popover.sourceRect = explicit_anchor.bounds;
+
+  presentation_finished = NO;
+  [view_controller_ presentViewController:explicit_popover_vc
+                                 animated:NO
+                               completion:^{
+                                 presentation_finished = YES;
+                               }];
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, ^bool {
+    return presentation_finished;
+  }));
+
+  EXPECT_EQ(explicit_anchor, explicit_popover.sourceView);
+  EXPECT_TRUE(
+      CGRectEqualToRect(explicit_anchor.bounds, explicit_popover.sourceRect));
+
+  dismissal_finished = NO;
+  [view_controller_ dismissViewControllerAnimated:NO
+                                       completion:^{
+                                         dismissal_finished = YES;
+                                       }];
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, ^bool {
+    return dismissal_finished;
+  }));
+}
