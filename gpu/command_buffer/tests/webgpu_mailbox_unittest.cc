@@ -2,10 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <algorithm>
+#include <array>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
+
 #include "base/bits.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/functional/callback.h"
+#include "base/memory/unsafe_shared_memory_region.h"
 #include "base/strings/stringprintf.h"
+#include "base/synchronization/waitable_event.h"
 #include "base/test/bind.h"
 #include "build/build_config.h"
 #include "components/viz/test/test_gpu_service_holder.h"
@@ -16,13 +26,16 @@
 #include "gpu/command_buffer/common/shared_image_usage.h"
 #include "gpu/command_buffer/service/graphite_shared_context.h"
 #include "gpu/command_buffer/service/webgpu_decoder.h"
+#include "gpu/command_buffer/tests/webgpu_mailbox_test_utils.h"
 #include "gpu/command_buffer/tests/webgpu_test.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "gpu/config/gpu_test_config.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/color_space.h"
+#include "ui/gfx/gpu_memory_buffer_handle.h"
 #include "ui/gl/gl_context.h"
+#include "ui/gl/gl_implementation.h"
 #include "ui/gl/gl_surface.h"
 #include "ui/gl/gl_utils.h"
 #include "ui/gl/init/gl_factory.h"
@@ -1686,6 +1699,150 @@ INSTANTIATE_TEST_SUITE_P(
     WebGPUMailboxTextureTest,
     ::testing::ValuesIn(WebGPUMailboxTextureTest::TestParams()),
     ::testing::PrintToStringParamName());
+
+// Runs WebGPU on Dawn's OpenGLES backend, which makes its own GL context
+// natively current without going through ui/gl.
+class WebGPUMailboxOpenGLESTest : public WebGPUMailboxTestBase {
+ protected:
+  void SetUp() override {
+    SKIP_TEST_IF(!WebGPUSupported());
+    SKIP_TEST_IF(gl::GetGLImplementation() != gl::kGLImplementationEGLANGLE);
+    WebGPUTest::SetUp();
+
+    Options options;
+    options.feature_level = wgpu::FeatureLevel::Compatibility;
+    options.use_webgpu_adapter = WebGPUAdapterName::kOpenGLES;
+    options.allow_no_adapter = true;
+    Initialize(options);
+    SKIP_TEST_IF(!adapter_);
+
+    wgpu::AdapterInfo adapter_info = {};
+    adapter_.GetInfo(&adapter_info);
+    SKIP_TEST_IF(adapter_info.backendType != wgpu::BackendType::OpenGLES);
+
+    device_ = GetNewDevice();
+  }
+
+  void TearDown() override {
+    if (device_) {
+      PollUntilIdle();
+      device_ = nullptr;
+    }
+    WebGPUTest::TearDown();
+  }
+
+  void RunOnGpuMainAndWait(base::OnceClosure task) {
+    base::WaitableEvent done;
+    GetGpuServiceHolder()->ScheduleGpuMainTask(std::move(task).Then(
+        base::BindLambdaForTesting([&]() { done.Signal(); })));
+    done.Wait();
+  }
+
+  struct AssociateMailboxCmdStorage {
+    webgpu::cmds::AssociateMailboxImmediate cmd;
+
+    // Immediate data is copied into the space immediately following `cmd`.
+    GLbyte data[GL_MAILBOX_SIZE_CHROMIUM];
+  };
+
+  wgpu::Device device_;
+};
+
+// Regression test for crbug.com/582925832. `AssociateMailbox` can lazily create
+// the GL texture of a shared memory image while Dawn's own GL context is the
+// natively current one. The texture's name must refer to that texture in the
+// shared GL context too, rather than alias an unrelated texture there.
+TEST_F(WebGPUMailboxOpenGLESTest,
+       AssociateMailboxCreatesGLTextureInSharedContext) {
+  const auto format = viz::SinglePlaneFormat::kRGBA_8888;
+  const gfx::Size size(4, 4);
+
+  // The lazily created GPU backing has to be a GL one. With Skia on Vulkan
+  // that's only the case if ANGLE is on Vulkan too. CPU adapters are fine
+  // either way, as they access the image through Skia.
+  std::optional<bool> skia_uses_gl;
+  RunOnGpuMainAndWait(base::BindLambdaForTesting([&]() {
+    skia_uses_gl = SharedContextUsesGLForSkia(GetGpuServiceHolder());
+  }));
+  // There is no shared context if Skia couldn't be initialized.
+  SKIP_TEST_IF(!skia_uses_gl.has_value());
+  SKIP_TEST_IF(!IsUsingFallbackAdapter() && !skia_uses_gl.value() &&
+               gl::GetANGLEImplementation() !=
+                   gl::ANGLEImplementation::kVulkan);
+
+  // Shared memory image whose GL texture is created lazily, by the first
+  // access that needs it.
+  // RGBA_8888 rows are tightly packed.
+  const uint32_t stride = size.width() * 4;
+  auto region = base::UnsafeSharedMemoryRegion::Create(stride * size.height());
+  ASSERT_TRUE(region.IsValid());
+  gfx::GpuMemoryBufferHandle handle(std::move(region));
+  handle.stride = stride;
+  scoped_refptr<gpu::ClientSharedImage> shared_image =
+      GetSharedImageInterface()->CreateSharedImage(
+          {format, size, gfx::ColorSpace::CreateSRGB(),
+           SHARED_IMAGE_USAGE_GLES2_READ | SHARED_IMAGE_USAGE_GLES2_WRITE |
+               SHARED_IMAGE_USAGE_WEBGPU_READ,
+           "TestLabel"},
+          std::move(handle));
+  ASSERT_TRUE(shared_image);
+
+  // Texture names that are already taken in the shared GL context. Dawn's
+  // context hands out names from its own namespace starting at 1, so a texture
+  // wrongly created there would alias one of these.
+  std::vector<uint32_t> existing_textures;
+  RunOnGpuMainAndWait(base::BindLambdaForTesting([&]() {
+    existing_textures =
+        CreateGLTexturesInSharedContext(GetGpuServiceHolder(), 32);
+  }));
+  ASSERT_FALSE(existing_textures.empty());
+
+  // Have Dawn do some GL work so that its context is the natively current one.
+  wgpu::BufferDescriptor buffer_desc = {
+      .usage = wgpu::BufferUsage::CopyDst,
+      .size = 4,
+  };
+  wgpu::Buffer buffer = device_.CreateBuffer(&buffer_desc);
+  WaitForCompletion(device_);
+
+  webgpu::ReservedTexture reservation = webgpu()->ReserveTexture(device_.Get());
+  wgpu::Texture texture = wgpu::Texture::Acquire(reservation.texture);
+
+  RunOnGpuMainAndWait(base::BindLambdaForTesting([&]() {
+    // The command decoder doesn't make a GL context current for WebGPU
+    // commands, so run them directly rather than through the scheduler.
+    const gpu::Mailbox& mailbox = shared_image->mailbox();
+    AssociateMailboxCmdStorage cmd;
+    cmd.cmd.Init(reservation.deviceId, reservation.deviceGeneration,
+                 reservation.id, reservation.generation,
+                 WGPUTextureUsage_TextureBinding, 0u,
+                 webgpu::WEBGPU_MAILBOX_NONE, 0u,
+                 ComputeNumEntries(sizeof(mailbox.name)),
+                 reinterpret_cast<const GLuint*>(&mailbox.name));
+    EXPECT_EQ(error::kNoError,
+              ExecuteImmediateCmd(GetDecoder(), cmd.cmd, sizeof(mailbox.name)));
+
+    webgpu::cmds::DissociateMailbox dissociate_cmd;
+    dissociate_cmd.Init(reservation.id, reservation.generation);
+    EXPECT_EQ(error::kNoError, ExecuteCmd(GetDecoder(), dissociate_cmd));
+
+    std::optional<SharedContextGLTextureInfo> texture_info =
+        GetGLTextureInSharedContext(GetGpuServiceHolder(), mailbox);
+    ASSERT_TRUE(texture_info);
+    const uint32_t service_id = texture_info->service_id;
+    EXPECT_NE(service_id, 0u);
+    EXPECT_TRUE(texture_info->exists)
+        << "GL texture " << service_id
+        << " doesn't exist in the shared GL context.";
+    EXPECT_FALSE(std::ranges::contains(existing_textures, service_id))
+        << "GL texture " << service_id
+        << " aliases a texture that already existed in the shared GL context.";
+  }));
+
+  RunOnGpuMainAndWait(base::BindLambdaForTesting([&]() {
+    DeleteGLTexturesInSharedContext(GetGpuServiceHolder(), existing_textures);
+  }));
+}
 
 class WebGPUMailboxBufferTest : public WebGPUMailboxTestBase {
  public:
