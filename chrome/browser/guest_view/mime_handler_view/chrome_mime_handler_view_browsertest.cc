@@ -1266,15 +1266,15 @@ IN_PROC_BROWSER_TEST_P(ChromeMimeHandlerViewTest,
   EXPECT_EQ("hey", content::EvalJs(main_rfh, kEchoScript));
 }
 
-// Verifies that synchronous destruction of `extensions::PostMessageSupport` via
-// JavaScript setters triggered during lazy V8 context initialization inside
-// `blink::WebFrame::GlobalProxy()` in
-// `extensions::PostMessageSupport::PostJavaScriptMessage()`:
-// - does not cause a heap-use-after-free,
-// - does not crash the renderer process.
+// Verifies that lazy V8 context initialization inside
+// `blink::WebFrame::GlobalProxy()` during
+// `extensions::PostMessageSupport::PostJavaScriptMessage()` does not invoke a
+// `loadTimes` setter defined on a child frame named `chrome` and does not crash
+// the renderer process.
 // Regression test for https://crbug.com/569674220.
-IN_PROC_BROWSER_TEST_P(ChromeMimeHandlerViewTest,
-                       PostMessageTargetContextCreationDestroysSupport) {
+IN_PROC_BROWSER_TEST_P(
+    ChromeMimeHandlerViewTest,
+    PostMessageTargetContextCreationDoesNotInvokeChromeSetter) {
   // Register the test `extensions::MimeHandlerViewGuest` and navigate to the
   // test page.
   TestGuestViewManager* manager = GetGuestViewManager();
@@ -1339,109 +1339,55 @@ IN_PROC_BROWSER_TEST_P(ChromeMimeHandlerViewTest,
       await targetLoaded;
 
       // Name `target`'s child frame `'chrome'` (reached via its grandchild so
-      // `target.contentWindow` is not accessed early) so `window.chrome` on
-      // `target` resolves to `child` during lazy V8 context creation.
+      // `target.contentWindow` is not accessed early) and define a `loadTimes`
+      // setter on it. Installing `LoadTimesBindings` during `target`'s V8
+      // context creation must not resolve `child` or invoke this setter.
       const child = window.open('', 'below').parent;
       child.name = 'chrome';
 
-      // When `LoadTimesBindings::Install()` sets `chrome.loadTimes` during
-      // `target`'s V8 context creation, remove `iframe` to synchronously
-      // destroy `extensions::PostMessageSupport` inside `savedPostMessage({})`.
       let loadTimesSetterRan = false;
       Object.defineProperty(child, 'loadTimes', {
         configurable: true,
         set() {
           loadTimesSetterRan = true;
-          iframe.remove();
         }
       });
 
       if (loadTimesSetterRan) {
-        return false;
+        return 'unexpected_early_setter';
       }
       savedPostMessage({});
       return loadTimesSetterRan;
     })();
   )";
 
-  // Executing `kReproScript` invokes `savedPostMessage({})` and returns true
-  // only if the `loadTimes` setter ran synchronously during that call.
-  EXPECT_EQ(true, content::EvalJs(web_contents, kReproScript));
-}
-
-// Verifies that synchronous destruction of `extensions::PostMessageSupport`
-// during lazy V8 context initialization of the source frame inside
-// `extensions::PostMessageSupport::SetActive()` is handled safely without
-// crashing the renderer process.
-IN_PROC_BROWSER_TEST_P(ChromeMimeHandlerViewTest,
-                       SetActiveSourceContextCreationDestroysSupport) {
-  TestGuestViewManager* manager = GetGuestViewManager();
-  TestMimeHandlerViewGuest::RegisterTestGuestViewType(manager);
-  ASSERT_TRUE(LoadTestExtension());
-  ASSERT_NO_FATAL_FAILURE(SetUpLazyContextSourceDocument());
-
-  content::WebContents* main_contents = GetEmbedderWebContents();
-
-  const char kQueueAndSetupSetterScript[] = R"(
-    (async () => {
-      const doc = window.lazyContextDoc;
-      doc.body.innerHTML =
-          '<embed src="/testEmbedded.csv" type="text/csv"><iframe></iframe>';
-      const [embed, frame] = doc.body.children;
-      const childWin = frame.contentWindow;
-      childWin.name = 'chrome';
-
-      while (typeof embed.postMessage !== 'function') {
-        await new Promise(r => setTimeout(r, 0));
-      }
-      const savedPostMessage = embed.postMessage;
-
-      let setterRan = false;
-      window.activationSetterDone = new Promise(resolve => {
-        Object.defineProperty(childWin, 'loadTimes', {
-          configurable: true,
-          set() {
-            setterRan = true;
-            embed.remove();
-            savedPostMessage('during_init');
-            setTimeout(() => resolve(true), 0);
-          }
-        });
-      });
-
-      if (setterRan) {
-        return false;
-      }
-      savedPostMessage('queued_before_load');
-      return !setterRan;
-    })();
-  )";
-
-  ASSERT_EQ(true, content::EvalJs(main_contents, kQueueAndSetupSetterScript));
-  EXPECT_EQ(true,
-            content::EvalJs(main_contents, "window.activationSetterDone"));
-  manager->WaitForAllGuestsDeleted();
+  // `LoadTimesBindings::Install()` installs `chrome` as a real own data
+  // property without resolving the child frame named `chrome`, so the
+  // `loadTimes` setter must not run during `savedPostMessage({})`.
+  EXPECT_EQ(false, content::EvalJs(web_contents, kReproScript));
 }
 
 // Verifies that if `extensions::PostMessageSupport::SetActive()` ran while the
 // message queue was empty (leaving the source frame's V8 context
-// uninitialized), detaching the `<embed>` element during lazy source context
-// initialization inside `PostMessageSupport::PostJavaScriptMessage()`
-// re-validates the target frame and does not dereference a detached frame.
-IN_PROC_BROWSER_TEST_P(ChromeMimeHandlerViewTest,
-                       PostMessageSourceContextCreationDetachesTarget) {
+// uninitialized), lazy source context initialization inside
+// `PostMessageSupport::PostJavaScriptMessage()` delivers messages without
+// invoking a `loadTimes` setter defined on a child frame named `chrome`.
+IN_PROC_BROWSER_TEST_P(
+    ChromeMimeHandlerViewTest,
+    PostMessageSourceContextCreationDoesNotInvokeChromeSetter) {
   TestGuestViewManager* manager = GetGuestViewManager();
   TestMimeHandlerViewGuest::RegisterTestGuestViewType(manager);
   ASSERT_TRUE(LoadTestExtension());
   ASSERT_NO_FATAL_FAILURE(SetUpLazyContextSourceDocument());
 
+  extensions::ResultCatcher catcher;
   content::WebContents* main_contents = GetEmbedderWebContents();
 
   const char kInsertEmbedScript[] = R"(
     (async () => {
       const doc = window.lazyContextDoc;
       doc.body.innerHTML =
-          '<embed src="/testEmbedded.csv" type="text/csv"><iframe></iframe>';
+          '<embed src="/testPostMessage.csv" type="text/csv"><iframe></iframe>';
       const [embed, frame] = doc.body.children;
       const childWin = frame.contentWindow;
       childWin.name = 'chrome';
@@ -1450,13 +1396,11 @@ IN_PROC_BROWSER_TEST_P(ChromeMimeHandlerViewTest,
         await new Promise(r => setTimeout(r, 0));
       }
       window.savedPostMessage = embed.postMessage;
-      window.targetEmbed = embed;
       window.setterRan = false;
       Object.defineProperty(childWin, 'loadTimes', {
         configurable: true,
         set() {
           window.setterRan = true;
-          window.targetEmbed.remove();
         }
       });
       return !window.setterRan;
@@ -1470,17 +1414,22 @@ IN_PROC_BROWSER_TEST_P(ChromeMimeHandlerViewTest,
   ASSERT_TRUE(manager->WaitUntilAttachedAndLoaded(guest));
 
   // No messages were queued, so `SetActive()` left the source context
-  // uninitialized; sending a message now initializes it and detaches `embed`.
+  // uninitialized; sending the `testPostMessage` sequence now initializes it
+  // and proves delivery without invoking the `loadTimes` setter on `childWin`.
   EXPECT_EQ(false, content::EvalJs(main_contents, "window.setterRan"));
-  EXPECT_EQ(true, content::EvalJs(main_contents,
-                                  "window.savedPostMessage('after_load');"
-                                  "window.setterRan"));
-  manager->WaitForAllGuestsDeleted();
+  ASSERT_TRUE(content::ExecJs(main_contents,
+                              "window.savedPostMessage('hey');"
+                              "window.savedPostMessage(100);"
+                              "window.savedPostMessage(25.0);"
+                              "window.savedPostMessage('succeed');"));
+  ASSERT_TRUE(catcher.GetNextResult()) << catcher.message();
+  EXPECT_EQ(false, content::EvalJs(main_contents, "window.setterRan"));
 }
 
 // Verifies that queued messages in a same-origin embedder frame with an
 // uninitialized V8 context are still delivered in order once `SetActive()`
-// initializes the context without detaching the `<embed>`.
+// initializes the context without invoking a `loadTimes` setter on a child
+// frame named `chrome`.
 IN_PROC_BROWSER_TEST_P(ChromeMimeHandlerViewTest,
                        SetActiveDeliversQueuedMessagesOnLazyContextCreation) {
   TestGuestViewManager* manager = GetGuestViewManager();
@@ -1527,5 +1476,5 @@ IN_PROC_BROWSER_TEST_P(ChromeMimeHandlerViewTest,
 
   ASSERT_EQ(true, content::EvalJs(main_contents, kQueueMessagesScript));
   ASSERT_TRUE(catcher.GetNextResult()) << catcher.message();
-  EXPECT_EQ(true, content::EvalJs(main_contents, "window.setterRan"));
+  EXPECT_EQ(false, content::EvalJs(main_contents, "window.setterRan"));
 }

@@ -274,11 +274,10 @@ IN_PROC_BROWSER_TEST_F(GaiaRemoteConsentFlowParamBrowserTest,
       FROM_HERE, std::move(keep_alive));
 }
 
-// Regression test for crbug.com/581302318: ensure that page-defined accessors
-// or Proxy traps on `window.OAuthConsent` are not invoked synchronously during
-// `GoogleAccountsPrivateApiExtension::InjectScript()` (which could otherwise
-// detach the frame and destroy `GoogleAccountsPrivateApiExtension` while
-// `InjectScript()` is still on the stack).
+// Verifies that installing `window.OAuthConsent` during
+// `GoogleAccountsPrivateApiExtension::InjectScript()` does not resolve or
+// mutate a child frame named `OAuthConsent`, which could synchronously run
+// page script, detach the frame, and destroy the extension while on the stack.
 IN_PROC_BROWSER_TEST_F(GaiaRemoteConsentFlowParamBrowserTest,
                        ShouldNotRunScriptDuringInstall) {
   content::WebContents* web_contents =
@@ -297,131 +296,36 @@ IN_PROC_BROWSER_TEST_F(GaiaRemoteConsentFlowParamBrowserTest,
     (async () => {
       let callbackCalls = 0;
 
-      async function runCase(armTarget) {
-        const target = document.createElement('iframe');
-        target.setAttribute('sandbox', 'allow-same-origin');
-        target.srcdoc =
-            '<iframe srcdoc="<iframe name=below></iframe>"></iframe>';
-        await new Promise(r => {
-          target.onload = r;
-          document.body.appendChild(target);
-        });
+      const target = document.createElement('iframe');
+      target.setAttribute('sandbox', 'allow-same-origin');
+      target.srcdoc =
+          '<iframe srcdoc="<iframe name=below></iframe>"></iframe>';
+      await new Promise(r => {
+        target.onload = r;
+        document.body.appendChild(target);
+      });
 
-        const child = window.open('', 'below').parent;
-        child.name = 'chrome';
-        let armed = false;
-        let alreadyInstalled = false;
-        Object.defineProperty(child, 'loadTimes', {
-          configurable: true,
-          set() {
-            armed = true;
-            alreadyInstalled = Boolean(
-                Object.getOwnPropertyDescriptor(
-                    target.contentWindow, 'OAuthConsent'));
-            armTarget(target);
-          },
-        });
+      const child = window.open('', 'below').parent;
+      child.name = 'OAuthConsent';
+      Object.defineProperty(child, 'setConsentResult', {
+        configurable: true,
+        set() {
+          callbackCalls++;
+          target.remove();
+        },
+      });
 
-        // Trigger lazy main-world initialization of `target`.
-        void target.contentWindow;
-        target.remove();
+      // Trigger lazy main-world initialization of `target`.
+      const win = target.contentWindow;
+      const installed =
+          Boolean(Object.getOwnPropertyDescriptor(win, 'OAuthConsent')) &&
+          win.OAuthConsent !== child &&
+          typeof win.OAuthConsent.setConsentResult === 'function';
+      target.remove();
 
-        if (!armed) {
-          throw new Error(
-              'loadTimes setter did not run during target initialization');
-        }
-        if (alreadyInstalled) {
-          throw new Error(
-              'OAuthConsent was already installed before armTarget ran');
-        }
+      if (!installed) {
+        throw new Error('OAuthConsent was not installed as an own property');
       }
-
-      // Case 1: Own getter on `window.OAuthConsent` that removes the frame.
-      await runCase((target) => {
-        Object.defineProperty(target.contentWindow, 'OAuthConsent', {
-          configurable: true,
-          get() {
-            callbackCalls++;
-            target.remove();
-            return {};
-          },
-        });
-      });
-
-      // Case 2: Foreign-realm object with a `setConsentResult` setter.
-      await runCase((target) => {
-        const hook = {};
-        Object.defineProperty(hook, 'setConsentResult', {
-          configurable: true,
-          set() {
-            callbackCalls++;
-            target.remove();
-          },
-        });
-        Object.defineProperty(target.contentWindow, 'OAuthConsent', {
-          configurable: true,
-          value: hook,
-        });
-      });
-
-      // Case 3: Same-realm object with a `setConsentResult` setter.
-      await runCase((target) => {
-        const hook = new target.contentWindow.Object();
-        target.contentWindow.Object.defineProperty(
-            hook, 'setConsentResult', {
-              configurable: true,
-              set() {
-                callbackCalls++;
-                target.remove();
-              },
-            });
-        Object.defineProperty(target.contentWindow, 'OAuthConsent', {
-          configurable: true,
-          value: hook,
-        });
-      });
-
-      // Case 4: Same-realm Proxy with a `defineProperty` trap.
-      await runCase((target) => {
-        const proxy = new target.contentWindow.Proxy({}, {
-          defineProperty() {
-            callbackCalls++;
-            target.remove();
-            return true;
-          },
-        });
-        Object.defineProperty(target.contentWindow, 'OAuthConsent', {
-          configurable: true,
-          value: proxy,
-        });
-      });
-
-      // Case 5: Accessor on `Object.prototype.OAuthConsent`.
-      await runCase((target) => {
-        target.contentWindow.Object.defineProperty(
-            target.contentWindow.Object.prototype, 'OAuthConsent', {
-              configurable: true,
-              get() {
-                callbackCalls++;
-                target.remove();
-                return {};
-              },
-              set() {
-                callbackCalls++;
-                target.remove();
-              },
-            });
-      });
-
-      // Case 6: Non-configurable non-object `window.OAuthConsent` (should bail
-      // out cleanly rather than CHECK-crashing).
-      await runCase((target) => {
-        Object.defineProperty(target.contentWindow, 'OAuthConsent', {
-          configurable: false,
-          writable: false,
-          value: null,
-        });
-      });
 
       return callbackCalls;
     })()

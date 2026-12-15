@@ -466,6 +466,7 @@ if (!is_android) {
       "chrome_content_settings_agent_delegate_browsertest.cc",
       "chrome_render_frame_observer_browsertest.cc",
       "commerce/commerce_web_extractor_browsertest.cc",
+      "google_accounts_private_api_extension_browsertest.cc",
       "indigo/indigo_agent_browsertest.cc",
       "media/chrome_speech_recognition_client_browsertest.cc",
       "password_manager/remote_actor_credential_sharing_extension_browsertest.cc",

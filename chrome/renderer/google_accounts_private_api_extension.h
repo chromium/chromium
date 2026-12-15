@@ -35,6 +35,8 @@ class GoogleAccountsPrivateApiExtension : public content::RenderFrameObserver {
                               int32_t world_id) override;
 
  private:
+  friend class GoogleAccountsPrivateApiExtensionTest;
+
   explicit GoogleAccountsPrivateApiExtension(content::RenderFrame* frame);
 
   void InjectScript();

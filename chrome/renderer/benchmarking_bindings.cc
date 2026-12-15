@@ -4,6 +4,8 @@
 
 #include "chrome/renderer/benchmarking_bindings.h"
 
+#include <tuple>
+
 #include "base/base_switches.h"
 #include "base/command_line.h"
 #include "base/no_destructor.h"
@@ -24,6 +26,7 @@
 #include "third_party/blink/public/platform/web_cache.h"
 #include "v8/include/cppgc/allocation.h"
 #include "v8/include/v8-context.h"
+#include "v8/include/v8-exception.h"
 #include "v8/include/v8-function.h"
 #include "v8/include/v8-isolate.h"
 #include "v8/include/v8-microtask-queue.h"
@@ -121,19 +124,22 @@ void BenchmarkingBindings::InstallConditionally(
     return;
   }
 
-  v8::Local<v8::Object> chrome =
-      content::GetOrCreateChromeObject(isolate, context);
-  chrome->Set(context, gin::StringToSymbol(isolate, "benchmarking"), wrapper)
-      .ToChecked();
+  v8::Local<v8::Object> chrome;
+  {
+    v8::Isolate::DisallowJavascriptExecutionScope disallow_js(
+        isolate,
+        v8::Isolate::DisallowJavascriptExecutionScope::THROW_ON_FAILURE);
+    v8::TryCatch try_catch(isolate);
+    chrome = content::GetOrCreateChromeObject(isolate, context);
+    std::ignore = chrome->CreateDataProperty(
+        context, gin::StringToSymbol(isolate, "benchmarking"), wrapper);
+  }
 
   if (enable_benchmarking) {
     v8::Local<v8::String> source =
         gin::StringToV8(isolate,
                         "(function() {"
-                        "  if (typeof(chrome) == 'undefined') {"
-                        "    chrome = {};"
-                        "  }"
-                        "  chrome.Interval = function() {"
+                        "  return function() {"
                         "    var start_ = 0;"
                         "    var stop_ = 0;"
                         "    this.start = function() {"
@@ -155,8 +161,14 @@ void BenchmarkingBindings::InstallConditionally(
                         "})();");
     v8::TryCatch try_catch(isolate);
     v8::Local<v8::Script> script;
-    if (v8::Script::Compile(context, source).ToLocal(&script)) {
-      std::ignore = script->Run(context);
+    v8::Local<v8::Value> interval_func;
+    if (v8::Script::Compile(context, source).ToLocal(&script) &&
+        script->Run(context).ToLocal(&interval_func)) {
+      v8::Isolate::DisallowJavascriptExecutionScope disallow_js(
+          isolate,
+          v8::Isolate::DisallowJavascriptExecutionScope::THROW_ON_FAILURE);
+      std::ignore = chrome->CreateDataProperty(
+          context, gin::StringToSymbol(isolate, "Interval"), interval_func);
     }
   }
 }

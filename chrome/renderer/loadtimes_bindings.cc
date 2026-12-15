@@ -5,10 +5,12 @@
 #include "chrome/renderer/loadtimes_bindings.h"
 
 #include <string_view>
+#include <tuple>
 
 #include "base/time/time.h"
 #include "content/public/renderer/chrome_object_extensions_utils.h"
 #include "content/public/renderer/render_frame.h"
+#include "gin/converter.h"
 #include "gin/object_template_builder.h"
 #include "net/http/http_connection_info.h"
 #include "third_party/blink/public/platform/scheduler/web_agent_group_scheduler.h"
@@ -19,6 +21,7 @@
 #include "third_party/blink/public/web/web_performance_timings.h"
 #include "v8/include/cppgc/allocation.h"
 #include "v8/include/v8-context.h"
+#include "v8/include/v8-exception.h"
 #include "v8/include/v8-function.h"
 #include "v8/include/v8-isolate.h"
 #include "v8/include/v8-microtask-queue.h"
@@ -147,19 +150,25 @@ void LoadTimesBindings::Install(v8::Local<v8::Context> context) {
     return;
   }
 
+  v8::Isolate::DisallowJavascriptExecutionScope disallow_js(
+      isolate, v8::Isolate::DisallowJavascriptExecutionScope::THROW_ON_FAILURE);
+  v8::TryCatch try_catch(isolate);
+
   v8::Local<v8::Object> chrome =
       content::GetOrCreateChromeObject(isolate, context);
 
   v8::Local<v8::Function> load_times_func;
   if (v8::Function::New(context, LoadTimesCallback, wrapper)
           .ToLocal(&load_times_func)) {
-    chrome->Set(context, gin::StringToV8(isolate, "loadTimes"), load_times_func)
-        .Check();
+    std::ignore = chrome->CreateDataProperty(
+        context, gin::StringToSymbol(isolate, "loadTimes"), load_times_func);
   }
+  try_catch.Reset();
 
   v8::Local<v8::Function> csi_func;
   if (v8::Function::New(context, CSICallback, wrapper).ToLocal(&csi_func)) {
-    chrome->Set(context, gin::StringToV8(isolate, "csi"), csi_func).Check();
+    std::ignore = chrome->CreateDataProperty(
+        context, gin::StringToSymbol(isolate, "csi"), csi_func);
   }
 }
 

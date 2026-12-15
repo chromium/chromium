@@ -16,6 +16,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/threading/platform_thread.h"
 #include "chrome/common/chrome_switches.h"
@@ -40,6 +41,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
+#include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_frame_widget.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_view.h"
@@ -399,6 +401,50 @@ TEST_F(ChromeRenderFrameObserverWithBenchmarkingTest,
   result = -1;
   EXPECT_TRUE(ExecuteJavaScriptAndReturnIntValue(
       u"typeof chrome.benchmarking.clearCache === 'undefined' ? 1 : 0",
+      &result));
+  EXPECT_EQ(1, result);
+}
+
+TEST_F(ChromeRenderFrameObserverWithBenchmarkingTest,
+       BenchmarkingDoesNotInvokeChildFrameNamedChromeSetter) {
+  LoadHTMLWithUrlOverride(
+      "<html><body>"
+      "<iframe id='outer' sandbox='allow-same-origin' "
+      "srcdoc='<iframe srcdoc=\"<iframe name=below></iframe>\"></iframe>'>"
+      "</iframe></body></html>",
+      "http://example.com/");
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return GetMainFrame()->FindFrameByName(
+               blink::WebString::FromUtf8("below")) != nullptr;
+  }));
+
+  int result = -1;
+  EXPECT_TRUE(ExecuteJavaScriptAndReturnIntValue(
+      u"(() => {"
+      u"  const outer = document.getElementById('outer');"
+      u"  const below = window.open('', 'below');"
+      u"  const child = below.parent;"
+      u"  if (child === below) return 0;"
+      u"  child.name = 'chrome';"
+      u"  let setterCalled = false;"
+      u"  Object.defineProperty(child, 'benchmarking', {"
+      u"    configurable: true,"
+      u"    set() { setterCalled = true; },"
+      u"  });"
+      u"  Object.defineProperty(child, 'Interval', {"
+      u"    configurable: true,"
+      u"    set() { setterCalled = true; },"
+      u"  });"
+      u"  const chromeObj = outer.contentWindow.chrome;"
+      u"  const interval = new chromeObj.Interval();"
+      u"  interval.start();"
+      u"  interval.stop();"
+      u"  return !setterCalled && child.parent === outer.contentWindow &&"
+      u"         chromeObj !== child &&"
+      u"         typeof chromeObj.benchmarking === 'object' &&"
+      u"         typeof chromeObj.Interval === 'function' &&"
+      u"         interval.microseconds() >= 0 ? 1 : 0;"
+      u"})()",
       &result));
   EXPECT_EQ(1, result);
 }
