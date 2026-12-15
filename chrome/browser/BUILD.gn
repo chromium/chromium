@@ -5423,6 +5423,7 @@ if (!is_android) {
         "//chrome/browser/bookmarks:test_support",
         "//chrome/browser/prefs",
         "//chrome/browser/shortcuts",
+        "//chrome/browser/ui/cocoa",
         "//chrome/browser/ui/cocoa/test:test_support",
         "//chrome/browser/ui/profiles:test_support",
         "//chrome/browser/ui/search:test_support_ui",
