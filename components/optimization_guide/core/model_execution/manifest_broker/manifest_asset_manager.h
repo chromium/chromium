@@ -127,12 +127,13 @@ class ManifestAssetManager : public UsageTracker::Observer,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:OnDeviceModelMidSessionLowDiskRecoveryTime)
 
-  // Constructs a ManifestAssetManager, and begins provide assets to the given
-  // `factory`. `model_observers` (and other referenced objects) are retained
-  // and must outlive `ManifestAssetManager`.
+  // Constructs a ManifestAssetManager, and begins providing assets to the given
+  // `factory`. `ledger`, `model_observers`, and other referenced objects are
+  // retained and must outlive `ManifestAssetManager`.
   ManifestAssetManager(
       PrefService& local_state,
       UsageTracker& usage_tracker,
+      AssetLedger& ledger,
       ManifestAssetManagerDelegate& delegate,
       component_updater::ComponentUpdateService* component_update_service,
       base::ObserverList<OnDeviceModelControl::Observer>& model_observers,
@@ -332,10 +333,10 @@ class ManifestAssetManager : public UsageTracker::Observer,
   const raw_ref<base::ObserverList<OnDeviceModelControl::Observer>>
       model_observers_ GUARDED_BY_CONTEXT(sequence_checker_);
 
-  // Tracks the state of all components known to the manager. Keyed by the
-  // component public key hex and computed for the union of components in the
-  // manifest and persisted contexts.
-  AssetLedger ledger_ GUARDED_BY_CONTEXT(sequence_checker_);
+  // Tracks the state of all components known to the broker, owned by
+  // `ManifestBrokerState`. Keyed by the component public key hex and computed
+  // for the union of components in the manifest and persisted contexts.
+  const raw_ref<AssetLedger> ledger_ GUARDED_BY_CONTEXT(sequence_checker_);
 
   std::unordered_map<std::string, UseCaseProgressManager> progress_managers_
       GUARDED_BY_CONTEXT(sequence_checker_);

@@ -88,6 +88,9 @@ ManifestBrokerState::ManifestBrokerState(
   service_disconnect_subscription_ = service_client_.AddOnDisconnectCallback(
       base::BindRepeating(&ManifestBrokerState::OnServiceDisconnected,
                           weak_ptr_factory_.GetWeakPtr()));
+  // Load persistent state from the ledger before registering the manifest
+  // callback, which can synchronously construct `ManifestAssetManager`.
+  ledger_.Load();
   manifest_monitor_.SetCallback(base::BindRepeating(
       &ManifestBrokerState::OnManifestUpdated, weak_ptr_factory_.GetWeakPtr()));
   base::UmaHistogramBoolean(
@@ -287,6 +290,10 @@ void ManifestBrokerState::OnManifestUpdated(
 
   model_broker_impl_.SetFeatureConfigs(GetFeatureConfigs(*manifest));
 
+  // Make sure the ledger tracks all assets and current asset IDs before
+  // creating or updating the solution factory and asset manager.
+  ledger_.TrackAssets(*manifest);
+
   // Init will complete the first time we finish loading all available assets
   // for a manifest.
   const bool has_assets = manifest->HasAssets();
@@ -300,8 +307,8 @@ void ManifestBrokerState::OnManifestUpdated(
           weak_ptr_factory_.GetWeakPtr()));
   if (!asset_manager_) {
     asset_manager_ = std::make_unique<ManifestAssetManager>(
-        *local_state_, usage_tracker_, *delegate_, component_update_service_,
-        model_observers_, std::move(factory));
+        *local_state_, usage_tracker_, ledger_, *delegate_,
+        component_update_service_, model_observers_, std::move(factory));
   } else {
     asset_manager_->UpdateSolutionFactory(std::move(factory));
   }

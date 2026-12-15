@@ -237,6 +237,7 @@ ClassifyUpdateAttemptOutcome(update_client::ComponentState state,
 ManifestAssetManager::ManifestAssetManager(
     PrefService& local_state,
     UsageTracker& usage_tracker,
+    AssetLedger& ledger,
     ManifestAssetManagerDelegate& delegate,
     component_updater::ComponentUpdateService* component_update_service,
     base::ObserverList<OnDeviceModelControl::Observer>& model_observers,
@@ -246,15 +247,12 @@ ManifestAssetManager::ManifestAssetManager(
       delegate_(delegate),
       component_update_service_(component_update_service),
       model_observers_(model_observers),
-      ledger_(local_state),
+      ledger_(ledger),
       disk_space_status_(
           delegate,
           base::BindRepeating(&ManifestAssetManager::OnDiskSpaceEvaluated,
                               base::Unretained(this))) {
   delegate_->SetAssetManager(weak_ptr_factory_.GetWeakPtr());
-
-  // Load persistent state from the ledger immediately on startup.
-  ledger_.Load();
 
   // Update with the initial factory. This will call UpdateRegistration.
   UpdateSolutionFactory(std::move(factory));
@@ -313,7 +311,7 @@ void ManifestAssetManager::OnAssetUpdateEvent(
   if (!outcome) {
     return;
   }
-  const ComponentContext* context = ledger_.GetContext(public_key);
+  const ComponentContext* context = ledger_->GetContext(public_key);
   if (!context || context->state() == ComponentState::kNotRegistered ||
       context->state() == ComponentState::kUninstalling ||
       !IsBaseModelAsset(factory_->manifest(), context->asset_id())) {
@@ -440,28 +438,6 @@ void ManifestAssetManager::UpdateSolutionFactory(
                              ManifestSolutionFactory::AssetInfo{
                                  .path = factory_->manifest().GetDirectory()});
 
-  // Make sure the ledger tracks all assets in the new manifest.
-  std::vector<std::string> keys_to_save;
-  for (const auto& [asset_id, component] :
-       factory_->manifest().GetAssets().on_demand_components()) {
-    ComponentContext& context =
-        *ledger_.GetOrCreateContext(component.public_key());
-    OnDeviceBaseModel base_model =
-        GetBaseModelForComponent(asset_id, component);
-    if ((context.asset_id() != asset_id ||
-         context.base_model() != base_model) &&
-        (context.NeedsCleanup() ||
-         context.install_state() !=
-             OnDeviceModelControl::ModelInstallState::kNeverInstalled)) {
-      keys_to_save.push_back(component.public_key());
-    }
-    context.SetAssetId(asset_id);
-    context.SetBaseModel(base_model);
-  }
-  if (!keys_to_save.empty()) {
-    ledger_.SaveContexts(keys_to_save);
-  }
-
   RecomputeAssetPriorities();
 }
 
@@ -511,7 +487,7 @@ void ManifestAssetManager::OnUserBlockingUsageRequested(
       continue;
     }
     const ComponentContext* context =
-        ledger_.GetContext(component->public_key());
+        ledger_->GetContext(component->public_key());
     if (!context || context->state() == ComponentState::kRegistering ||
         context->state() == ComponentState::kUninstalling) {
       continue;
@@ -559,7 +535,7 @@ void ManifestAssetManager::InstallCapability(OnDeviceBaseModel base_model) {
   }
   for (const auto& [asset_id, component] :
        factory_->manifest().GetAssets().on_demand_components()) {
-    ComponentContext* context = ledger_.GetContext(component.public_key());
+    ComponentContext* context = ledger_->GetContext(component.public_key());
     if (GetBaseModelForComponent(asset_id, component) != base_model ||
         ComputeModelStatus(context, component) !=
             OnDeviceModelControl::ModelStatus::kDownloadable) {
@@ -585,7 +561,7 @@ void ManifestAssetManager::UninstallCapability(OnDeviceBaseModel base_model) {
   for (const auto& [asset_id, component] :
        factory_->manifest().GetAssets().on_demand_components()) {
     if (GetBaseModelForComponent(asset_id, component) != base_model ||
-        ComputeModelStatus(ledger_.GetContext(component.public_key()),
+        ComputeModelStatus(ledger_->GetContext(component.public_key()),
                            component) !=
             OnDeviceModelControl::ModelStatus::kReady) {
       continue;
@@ -622,14 +598,14 @@ void ManifestAssetManager::OnOrphanedAssetsFound(
   std::vector<std::string> keys_to_save;
   for (const auto& asset : installed_assets) {
     ComponentContext& context =
-        *ledger_.GetOrCreateContext(asset.public_key_hex);
+        *ledger_->GetOrCreateContext(asset.public_key_hex);
     if (!context.NeedsCleanup()) {
       context.SetOrphaned(asset.version);
       keys_to_save.push_back(asset.public_key_hex);
     }
   }
   if (!keys_to_save.empty()) {
-    ledger_.SaveContexts(keys_to_save);
+    ledger_->SaveContexts(keys_to_save);
     UpdateRegistrations();
   }
 }
@@ -681,7 +657,7 @@ void ManifestAssetManager::MaybeRecordDemandedInstallStagingFreeDiskSpace(
 
 bool ManifestAssetManager::HasReadyComponent() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return std::ranges::any_of(ledger_.contexts(), [](const auto& entry) {
+  return std::ranges::any_of(ledger_->contexts(), [](const auto& entry) {
     return entry.second.state() == ComponentState::kReady;
   });
 }
@@ -900,7 +876,7 @@ void ManifestAssetManager::UpdateRetryTimer() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   std::optional<base::TimeTicks> earliest_retry_time;
   if (!delegate_->IsConnectionMetered()) {
-    for (const auto& [public_key, context] : ledger_.contexts()) {
+    for (const auto& [public_key, context] : ledger_->contexts()) {
       if (context.state() != ComponentState::kRegistered ||
           !ShouldRequestForegroundDownload(context) ||
           !context.retry_backoff().IsActive()) {
@@ -938,7 +914,7 @@ void ManifestAssetManager::OnRetryTimerFired() {
 void ManifestAssetManager::RecordEvictableAssetsCount() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   int evictable_assets_count = 0;
-  for (const auto& [public_key, context] : ledger_.contexts()) {
+  for (const auto& [public_key, context] : ledger_->contexts()) {
     const proto::OnDemandComponent* component =
         factory_->manifest().GetAssetByPublicKey(public_key);
     if (component &&
@@ -993,7 +969,7 @@ bool ManifestAssetManager::AnyAssetIsUserBlockingAndNotReady() const {
     if (!asset_priorities_.IsAtLeast(AssetPriority::kUserBlocking, asset_id)) {
       continue;
     }
-    const auto* context = ledger_.GetContext(component.public_key());
+    const auto* context = ledger_->GetContext(component.public_key());
     CHECK(context);
     if (!context->IsReadyFor(component.target_version())) {
       return true;
@@ -1021,7 +997,7 @@ void ManifestAssetManager::UpdateRegistrations() {
   RecordEvictableAssetsCount();
 
   std::vector<std::string> keys_to_save;
-  for (auto& [public_key, context] : ledger_.GetMutableContexts()) {
+  for (auto& [public_key, context] : ledger_->GetMutableContexts()) {
     if (context.state() == ComponentState::kRegistering) {
       // Can't do anything right now during registering, wait for callbacks.
       continue;
@@ -1095,7 +1071,7 @@ void ManifestAssetManager::UpdateRegistrations() {
           context.state() == ComponentState::kReady);
   }
   if (!keys_to_save.empty()) {
-    ledger_.SaveContexts(keys_to_save);
+    ledger_->SaveContexts(keys_to_save);
   }
   UpdateRetryTimer();
 }
@@ -1111,7 +1087,7 @@ void ManifestAssetManager::OnAssetUninstalled(const std::string& public_key) {
   TRACE_EVENT("optimization_guide", "ManifestAssetManager::OnAssetUninstalled",
               perfetto::Flow::FromPointer(this), "public_key", public_key);
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  ComponentContext* context = ledger_.GetContext(public_key);
+  ComponentContext* context = ledger_->GetContext(public_key);
   if (!context) {
     // The component is not tracked by this manager, so there is no state to
     // update.
@@ -1121,7 +1097,7 @@ void ManifestAssetManager::OnAssetUninstalled(const std::string& public_key) {
   // else (e.g. the component updater unregistering the component).
   const bool was_installed = context->SetUninstallComplete();
   OnReadyComponentStateChanged();
-  ledger_.SaveContexts({public_key});
+  ledger_->SaveContexts({public_key});
   const proto::OnDemandComponent* component =
       factory_->manifest().GetAssetByPublicKey(public_key);
   if (component) {
@@ -1141,7 +1117,7 @@ void ManifestAssetManager::InstallerRegistered(const std::string& public_key,
               perfetto::Flow::FromPointer(this), "public_key", public_key,
               "version", version, "is_already_installed", is_already_installed);
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  ComponentContext* context = ledger_.GetContext(public_key);
+  ComponentContext* context = ledger_->GetContext(public_key);
   CHECK(context);  // Any asset that is registered should be in the ledger.
   if (context->state() == ComponentState::kUninstalling) {
     return;
@@ -1182,7 +1158,7 @@ void ManifestAssetManager::OnAssetReady(const std::string& public_key,
   TRACE_EVENT("optimization_guide", "ManifestAssetManager::OnAssetReady",
               perfetto::Flow::FromPointer(this), "public_key", public_key);
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  ComponentContext* context = ledger_.GetContext(public_key);
+  ComponentContext* context = ledger_->GetContext(public_key);
   CHECK(context);  // Any asset that is ready should be in the ledger.
   if (context->state() == ComponentState::kUninstalling) {
     return;
@@ -1194,7 +1170,7 @@ void ManifestAssetManager::OnAssetReady(const std::string& public_key,
       context->SetReady(install_dir, version);
   if (previous_install_state !=
       OnDeviceModelControl::ModelInstallState::kInstalled) {
-    ledger_.SaveContexts({public_key});
+    ledger_->SaveContexts({public_key});
   }
 
   OnDeviceBaseModel model_enum = context->base_model();
@@ -1222,7 +1198,7 @@ void ManifestAssetManager::OnUpdateRequestComplete(
               "ManifestAssetManager::OnUpdateRequestComplete",
               perfetto::Flow::FromPointer(this), "public_key", public_key);
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  ComponentContext* context = ledger_.GetContext(public_key);
+  ComponentContext* context = ledger_->GetContext(public_key);
   if (context && context->state() != ComponentState::kNotRegistered &&
       context->state() != ComponentState::kUninstalling &&
       IsBaseModelAsset(factory_->manifest(), context->asset_id())) {
@@ -1255,7 +1231,7 @@ void ManifestAssetManager::OnMeteredConnectionChanged() {
   // updates on cost changes; here we reset failure backoff, refresh factory
   // eligibility, and start pending foreground downloads via
   // `UpdateRegistrations()`.
-  for (auto& [public_key, context] : ledger_.GetMutableContexts()) {
+  for (auto& [public_key, context] : ledger_->GetMutableContexts()) {
     context.retry_backoff().OnMeteredConnectionChanged(
         context.state() == ComponentState::kOnDemandDownloading);
     const proto::OnDemandComponent* component =
@@ -1327,7 +1303,7 @@ std::vector<mojom::BrokerAssetInfoPtr> ManifestAssetManager::GetBrokerAssets()
     const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   std::vector<mojom::BrokerAssetInfoPtr> assets;
-  for (const auto& [public_key, context] : ledger_.contexts()) {
+  for (const auto& [public_key, context] : ledger_->contexts()) {
     const proto::OnDemandComponent* component =
         factory_->manifest().GetAssetByPublicKey(public_key);
     if (!component && !context.NeedsCleanup()) {
@@ -1384,7 +1360,7 @@ ManifestAssetManager::GetCapabilities() const {
       continue;
     }
     const ComponentContext* context =
-        ledger_.GetContext(component.public_key());
+        ledger_->GetContext(component.public_key());
     OnDeviceModelControl::ModelStatus status =
         ComputeModelStatus(context, component);
     base::FilePath install_dir =

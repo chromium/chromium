@@ -136,8 +136,8 @@ class AssetLedger {
     void SetBaseModel(OnDeviceBaseModel base_model);
 
     // ComponentState transitions methods:
-    // Resets the context after the component was uninstalled (or unregistered by
-    // the component updater). A registration in flight is left to complete.
+    // Resets the context after the component was uninstalled (or unregistered
+    // by the component updater). A registration in flight is left to complete.
     // Returns whether `install_state_` transitioned out of `kInstalled`.
     bool SetUninstallComplete();
     void SetRegistering(const std::string& target_version);
@@ -192,6 +192,11 @@ class AssetLedger {
 
   // Flush the contexts for the given public keys to prefs.
   void SaveContexts(const std::vector<std::string>& public_keys);
+
+  // Ensures the ledger tracks all on-demand components in `manifest` and
+  // persists updated asset IDs and base models for contexts with existing
+  // install/cleanup state.
+  void TrackAssets(const Manifest& manifest);
 
   static ModelInstallState GetModelInstallState(const PrefService& local_state,
                                                 OnDeviceBaseModel model);

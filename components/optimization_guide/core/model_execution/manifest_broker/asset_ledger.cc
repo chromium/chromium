@@ -377,6 +377,27 @@ void AssetLedger::SaveContexts(const std::vector<std::string>& public_keys) {
   }
 }
 
+void AssetLedger::TrackAssets(const Manifest& manifest) {
+  std::vector<std::string> keys_to_save;
+  for (const auto& [asset_id, component] :
+       manifest.GetAssets().on_demand_components()) {
+    ComponentContext& context = *GetOrCreateContext(component.public_key());
+    OnDeviceBaseModel base_model =
+        GetBaseModelForComponent(asset_id, component);
+    if ((context.asset_id() != asset_id ||
+         context.base_model() != base_model) &&
+        (context.NeedsCleanup() ||
+         context.install_state() != ModelInstallState::kNeverInstalled)) {
+      keys_to_save.push_back(component.public_key());
+    }
+    context.SetAssetId(asset_id);
+    context.SetBaseModel(base_model);
+  }
+  if (!keys_to_save.empty()) {
+    SaveContexts(keys_to_save);
+  }
+}
+
 AssetLedger::ModelInstallState AssetLedger::GetModelInstallState(
     const PrefService& local_state,
     OnDeviceBaseModel model) {
