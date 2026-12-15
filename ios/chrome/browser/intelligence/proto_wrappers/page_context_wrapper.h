@@ -51,9 +51,10 @@ using PageContextWrapperCallbackResponse =
 
 // A wrapper/helper around the `optimization_guide::proto::PageContext` proto
 // which handles populating all the necessary PageContext fields asynchronously.
-// By default, no async tasks will be executed, only the title and URL fields
-// will be set (synchronous work). Please use the setters below to "enable" some
-// or all of those async tasks before calling `populatePageContextFieldsAsync`.
+// By default, no extraction tasks are enabled and only the title and URL
+// fields will be set, though an async detachment check still runs before
+// completing. Please use the setters below to "enable" some or all of those
+// extraction tasks before calling `populatePageContextFieldsAsync`.
 // There are performance implications to enabling some of these, especially if
 // the caller is populating PageContext protos for lots of tabs. When adding a
 // new async task, ensure a related setter is also created to keep the

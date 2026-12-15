@@ -5,7 +5,10 @@
 #import "ios/public/provider/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_api.h"
 
 #import <string>
+#import <utility>
 
+#import "base/functional/callback.h"
+#import "base/no_destructor.h"
 #import "ios/chrome/test/providers/intelligence/proto_wrappers/test_page_context_wrapper_api.h"
 #import "url/gurl.h"
 
@@ -28,6 +31,12 @@ constexpr char16_t kTestShouldDetachPageContextScript[] = uR"JS(
 // `SetProtectedUrlForTesting()`.
 bool g_is_protected_url_for_testing = false;
 
+base::RepeatingCallback<bool(const GURL&)>& ProtectedUrlCallback() {
+  static base::NoDestructor<base::RepeatingCallback<bool(const GURL&)>>
+      callback;
+  return *callback;
+}
+
 }  // namespace
 
 namespace ios::provider {
@@ -36,11 +45,22 @@ namespace test {
 
 void SetProtectedUrlForTesting(bool is_protected) {
   g_is_protected_url_for_testing = is_protected;
+  ProtectedUrlCallback().Reset();
+}
+
+void SetProtectedUrlCallbackForTesting(
+    base::RepeatingCallback<bool(const GURL&)> callback) {
+  g_is_protected_url_for_testing = false;
+  ProtectedUrlCallback() = std::move(callback);
 }
 
 }  // namespace test
 
 bool IsProtectedUrl(const GURL& url) {
+  const auto& callback = ProtectedUrlCallback();
+  if (callback) {
+    return callback.Run(url);
+  }
   return g_is_protected_url_for_testing;
 }
 

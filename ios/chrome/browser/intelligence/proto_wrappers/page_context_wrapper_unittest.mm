@@ -74,6 +74,7 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/snapshots/model/model_swift.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
+#import "ios/chrome/test/providers/intelligence/proto_wrappers/test_page_context_wrapper_api.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/testing/embedded_test_server_handlers.h"
 #import "ios/web/common/features.h"
@@ -515,6 +516,15 @@ class PageContextWrapperTest : public PlatformTest {
         web_state(), base::SysUTF8ToNSString(script), extractor_feature());
   }
 
+  // Configures the main frame's JS detach signal in `web_state()`.
+  void EnableJsDetachSignal() {
+    CallJavascript(R"(
+        if (!window.__gCrWeb) { window.__gCrWeb = {}; }
+        window.__gCrWeb.pageContext = {shouldDetach: true};
+        true;
+    )");
+  }
+
   // Waits until `url` is committed and has finished loading.
   // Uses `TestTimeouts::action_max_timeout()` because real `WKWebView`
   // navigations on freshly booted iOS simulators can stall in WebKit's
@@ -820,6 +830,7 @@ class PageContextWrapperTest : public PlatformTest {
   FakeWebStateForFailureTest* fake_web_state() { return fake_web_state_.get(); }
 
   void TearDown() override {
+    ios::provider::test::SetProtectedUrlForTesting(false);
     autofill_manager_injector_.reset();
     PlatformTest::TearDown();
   }
@@ -12298,4 +12309,322 @@ TEST_F(PageContextWrapperTest, PopulatePageContext_RangeDataDefaultMode) {
   EXPECT_EQ(text_spinbutton.min_value(), 1.0);
   EXPECT_EQ(text_spinbutton.max_value(), 12.0);
   EXPECT_EQ(text_spinbutton.current_value(), 6.0);
+}
+
+// Tests that snapshot-only extraction detaches on a protected main frame URL
+// without crashing on unstarted APC/InnerText timers.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_SnapshotOnly_DetachesOnProtectedMainUrl) {
+  auto page_structure = HtmlPage("", Paragraph("Hello"));
+  web::test::LoadHtml(
+      base::SysUTF8ToNSString(page_helper_->Build(page_structure)),
+      test_server_.GetURL(kMainPagePath), web_state());
+
+  ios::provider::test::SetProtectedUrlForTesting(true);
+  base::HistogramTester histogram_tester;
+
+  PageContextWrapperCallbackResponse response =
+      RunPageContextWrapper(web_state(), ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetSnapshot = YES;
+      });
+
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
+  histogram_tester.ExpectTotalCount(
+      "IOS.PageContext.Overall.PageProtected.Latency", 1);
+  histogram_tester.ExpectTotalCount("IOS.PageContext.Overall.Success.Latency",
+                                    0);
+}
+
+// Tests that snapshot-only extraction detaches when any subframe's URL is
+// protected.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_SnapshotOnly_DetachesOnProtectedSubframeUrl) {
+  auto page_structure =
+      HtmlPage("Main", Paragraph("Main"),
+               Iframe(TestOrigin::kCrossB,
+                      HtmlPage("Child", Paragraph("Child")), "child_frame"));
+  std::string main_html = page_helper_->Build(page_structure);
+  GURL child_url = page_helper_->GetUrlForId("child_frame");
+  GURL cross_site_child_url =
+      xorigin_test_server_b_.GetURL("localhost", child_url.path());
+  base::ReplaceSubstringsAfterOffset(&main_html, 0, child_url.spec(),
+                                     cross_site_child_url.spec());
+
+  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  auto* frames_manager = extractor_feature()->GetWebFramesManager(web_state());
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, /*run_message_loop=*/true,
+      ^bool {
+        for (web::WebFrame* frame : frames_manager->GetAllWebFrames()) {
+          if (frame && !frame->IsMainFrame() &&
+              frame->GetUrl() == cross_site_child_url) {
+            return true;
+          }
+        }
+        return false;
+      }));
+
+  ios::provider::test::SetProtectedUrlCallbackForTesting(base::BindRepeating(
+      [](const GURL& target_url, const GURL& url) { return url == target_url; },
+      cross_site_child_url));
+
+  PageContextWrapperCallbackResponse response =
+      RunPageContextWrapper(web_state(), ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetSnapshot = YES;
+      });
+
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
+}
+
+// Tests that snapshot-only extraction detaches when the JS detach signal fires.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_SnapshotOnly_DetachesOnJsSignal) {
+  auto page_structure = HtmlPage("", Paragraph("Hello"));
+  web::test::LoadHtml(
+      base::SysUTF8ToNSString(page_helper_->Build(page_structure)),
+      test_server_.GetURL(kMainPagePath), web_state());
+
+  EnableJsDetachSignal();
+
+  PageContextWrapperCallbackResponse response =
+      RunPageContextWrapper(web_state(), ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetSnapshot = YES;
+      });
+
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
+}
+
+// Tests that PDF-only extraction detaches on both protected URLs and the JS
+// detach signal.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_PDFOnly_DetachesOnProtectedUrlAndJsSignal) {
+  auto page_structure = HtmlPage("", Paragraph("Hello PDF"));
+  web::test::LoadHtml(
+      base::SysUTF8ToNSString(page_helper_->Build(page_structure)),
+      test_server_.GetURL(kMainPagePath), web_state());
+
+  ios::provider::test::SetProtectedUrlForTesting(true);
+  PageContextWrapperCallbackResponse protected_url_response =
+      RunPageContextWrapper(web_state(), ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetFullPagePDF = YES;
+      });
+  ASSERT_FALSE(protected_url_response.has_value());
+  EXPECT_EQ(protected_url_response.error(),
+            PageContextWrapperError::kForceDetachError);
+
+  ios::provider::test::SetProtectedUrlForTesting(false);
+  EnableJsDetachSignal();
+  PageContextWrapperCallbackResponse js_detach_response =
+      RunPageContextWrapper(web_state(), ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetFullPagePDF = YES;
+      });
+  ASSERT_FALSE(js_detach_response.has_value());
+  EXPECT_EQ(js_detach_response.error(),
+            PageContextWrapperError::kForceDetachError);
+}
+
+// Tests that 0-field extraction detaches when the JS detach signal fires so
+// metadata is not returned for protected pages.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_NoFields_DetachesOnJsSignal) {
+  auto page_structure = HtmlPage("Secret", Paragraph("Hello"));
+  web::test::LoadHtml(
+      base::SysUTF8ToNSString(page_helper_->Build(page_structure)),
+      test_server_.GetURL(kMainPagePath), web_state());
+
+  EnableJsDetachSignal();
+
+  PageContextWrapperCallbackResponse response =
+      RunPageContextWrapper(web_state(), nil);
+
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
+}
+
+// Tests that extraction detaches in both light and rich APC modes when a hidden
+// `about:blank` iframe inside an open shadow root sets the JS detach signal.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_DetachesOnHiddenAboutBlankIframeInOpenShadowDom) {
+  auto page_structure = HtmlPage("Main", Paragraph("Hello"));
+  web::test::LoadHtml(
+      base::SysUTF8ToNSString(page_helper_->Build(page_structure)),
+      test_server_.GetURL(kMainPagePath), web_state());
+
+  CallJavascript(R"(
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      const shadow = host.attachShadow({mode: 'open'});
+      const iframe = document.createElement('iframe');
+      iframe.src = 'about:blank';
+      iframe.style.display = 'none';
+      shadow.appendChild(iframe);
+      iframe.contentWindow.__gCrWeb = {pageContext: {shouldDetach: true}};
+      true;
+  )");
+
+  for (bool use_rich_extraction : {false, true}) {
+    SCOPED_TRACE(use_rich_extraction);
+    PageContextWrapperConfig config =
+        PageContextWrapperConfigBuilder()
+            .SetUseRichExtraction(use_rich_extraction)
+            .Build();
+    PageContextWrapperCallbackResponse response =
+        RunPageContextWrapperWithConfig(
+            web_state(), config, ^(PageContextWrapper* wrapper) {
+              wrapper.shouldGetAnnotatedPageContent = YES;
+            });
+    ASSERT_FALSE(response.has_value());
+    EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
+  }
+}
+
+// Tests that `include_same_site_only` still runs detach checks on excluded
+// cross-site iframes.
+TEST_F(
+    PageContextWrapperTest,
+    PopulatePageContext_IncludeSameSiteOnly_DetachesOnCrossSiteIframeJsSignal) {
+  auto page_structure = HtmlPage(
+      "Main", Paragraph("Main"),
+      Iframe(TestOrigin::kCrossB, HtmlPage("CrossSite", Paragraph("CrossSite")),
+             "cross_site"));
+  std::string main_html = page_helper_->Build(page_structure);
+  GURL cross_site_url = page_helper_->GetUrlForId("cross_site");
+  GURL resolved_cross_site_url =
+      xorigin_test_server_b_.GetURL("localhost", cross_site_url.path());
+  base::ReplaceSubstringsAfterOffset(&main_html, 0, cross_site_url.spec(),
+                                     resolved_cross_site_url.spec());
+
+  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  auto* frames_manager = extractor_feature()->GetWebFramesManager(web_state());
+  web::WebFrame* cross_site_frame = nullptr;
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, /*run_message_loop=*/true,
+      ^bool {
+        for (web::WebFrame* frame : frames_manager->GetAllWebFrames()) {
+          if (frame && !frame->IsMainFrame() &&
+              frame->GetSecurityOrigin().host() == "localhost") {
+            return true;
+          }
+        }
+        return false;
+      }));
+  for (web::WebFrame* frame : frames_manager->GetAllWebFrames()) {
+    if (frame && !frame->IsMainFrame() &&
+        frame->GetSecurityOrigin().host() == "localhost") {
+      cross_site_frame = frame;
+      break;
+    }
+  }
+  ASSERT_TRUE(cross_site_frame);
+
+  base::test::TestFuture<const base::Value*> js_future;
+  ASSERT_TRUE(cross_site_frame->ExecuteJavaScript(
+      u"window.__gCrWeb = window.__gCrWeb || {}; "
+      u"window.__gCrWeb.pageContext = {shouldDetach: true}; true;",
+      js_future.GetCallback()));
+  ASSERT_TRUE(js_future.Wait());
+
+  PageContextWrapperConfig config = PageContextWrapperConfigBuilder()
+                                        .SetGraftCrossOriginFrameContent(true)
+                                        .SetIncludeSameSiteOnly(true)
+                                        .SetUseRichExtraction(true)
+                                        .Build();
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(), config, ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+      });
+
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
+}
+
+// Tests that force-detach metrics are recorded as protected and never
+// overwritten by success histograms.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_ForceDetachMetricsNotOverwrittenBySuccess) {
+  auto page_structure = HtmlPage("Main", Paragraph("Hello"));
+  web::test::LoadHtml(
+      base::SysUTF8ToNSString(page_helper_->Build(page_structure)),
+      test_server_.GetURL(kMainPagePath), web_state());
+
+  EnableJsDetachSignal();
+
+  base::HistogramTester histogram_tester;
+  PageContextWrapperCallbackResponse response =
+      RunPageContextWrapper(web_state(), ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+        wrapper.shouldGetInnerText = YES;
+      });
+
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
+  histogram_tester.ExpectTotalCount(
+      "IOS.PageContext.Overall.PageProtected.Latency", 1);
+  histogram_tester.ExpectTotalCount("IOS.PageContext.Overall.Success.Latency",
+                                    0);
+  histogram_tester.ExpectTotalCount(
+      "IOS.PageContext.InnerText.PageProtected.Latency", 1);
+  histogram_tester.ExpectTotalCount("IOS.PageContext.InnerText.Success.Latency",
+                                    0);
+  histogram_tester.ExpectTotalCount(
+      "IOS.PageContext.AnnotatedPageContent.PageProtected.InnerTextOnly."
+      "Latency",
+      1);
+  histogram_tester.ExpectTotalCount(
+      "IOS.PageContext.AnnotatedPageContent.Success.InnerTextOnly.Latency", 0);
+}
+
+// Tests that a page whose URL becomes protected while extraction is in flight
+// is detached before completion.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_DetachesWhenUrlBecomesProtectedMidExtraction) {
+  auto item = web::NavigationItem::Create();
+  item->SetURL(GURL("https://example.com/"));
+  ConfigureFakeWebStateForNavigation(item.get());
+
+  base::test::TestFuture<PageContextWrapperCallbackResponse> future;
+  SnapshotHoldingPageContextWrapper* wrapper =
+      [[SnapshotHoldingPageContextWrapper alloc]
+            initWithWebState:fake_web_state()
+          completionCallback:future.GetCallback()];
+  wrapper.shouldGetSnapshot = YES;
+
+  [wrapper populatePageContextFieldsAsyncWithTimeout:kNeverTimeOut];
+  ASSERT_TRUE(wrapper.snapshotHeld);
+
+  ios::provider::test::SetProtectedUrlForTesting(true);
+  [wrapper releaseHeldSnapshot];
+
+  PageContextWrapperCallbackResponse response = future.Take();
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
+}
+
+// Tests that extraction detaches when `GetVisibleURL()` is protected even if
+// `GetLastCommittedURL()` is not.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_DetachesOnProtectedVisibleUrl) {
+  const GURL safe_committed_url("https://example.com/");
+  const GURL protected_visible_url("https://protected.example.com/");
+  fake_web_state()->SetVisibleURL(protected_visible_url);
+  fake_web_state()->SetLastCommittedURL(safe_committed_url);
+  ASSERT_EQ(fake_web_state()->GetLastCommittedURL(), safe_committed_url);
+  ASSERT_EQ(fake_web_state()->GetVisibleURL(), protected_visible_url);
+
+  ios::provider::test::SetProtectedUrlCallbackForTesting(base::BindRepeating(
+      [](const GURL& target_url, const GURL& url) { return url == target_url; },
+      protected_visible_url));
+
+  PageContextWrapperCallbackResponse response =
+      RunPageContextWrapper(fake_web_state(), nil);
+
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
 }

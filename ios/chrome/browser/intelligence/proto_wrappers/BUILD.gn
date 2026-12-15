@@ -285,6 +285,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/snapshots/model",
     "//ios/chrome/browser/snapshots/model:model_swift",
     "//ios/chrome/test:test_support",
+    "//ios/chrome/test/providers/intelligence/proto_wrappers",
     "//ios/testing:embedded_test_server_support",
     "//ios/web/common:features",
     "//ios/web/find_in_page",

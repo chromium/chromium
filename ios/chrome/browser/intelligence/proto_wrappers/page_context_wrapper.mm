@@ -182,6 +182,10 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
   // Whether the PageContext should be detached. Likely a protected page.
   BOOL _forceDetachPageContext;
 
+  // Whether `PageContextTask::kAnnotatedPageContent` or `kInnerText` metrics
+  // timers have been started.
+  BOOL _APCOrInnerTextTasksStarted;
+
   // Whether the PageContext is not extractable.
   BOOL _notExtractable;
 
@@ -388,9 +392,56 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
 // Returns the WebFramesManager to use for executing Page Context script on
 // frames.
 - (web::WebFramesManager*)webFramesManager {
+  if (!_webState) {
+    return nullptr;
+  }
   return _webState->GetWebFramesManager(
       PageContextExtractorJavaScriptFeature::GetInstance()
           ->GetSupportedContentWorld());
+}
+
+// Returns YES if the WebState's committed URL, visible URL, or any of its
+// WebFrames' URLs is protected.
+- (BOOL)hasProtectedURL {
+  if (!_webState) {
+    return NO;
+  }
+  if (ios::provider::IsProtectedUrl(_webState->GetLastCommittedURL()) ||
+      ios::provider::IsProtectedUrl(_webState->GetVisibleURL())) {
+    return YES;
+  }
+  web::WebFramesManager* manager = [self webFramesManager];
+  if (!manager) {
+    return NO;
+  }
+  for (web::WebFrame* webFrame : manager->GetAllWebFrames()) {
+    if (webFrame && ios::provider::IsProtectedUrl(webFrame->GetUrl())) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+// Marks the page context as force-detached and records `kProtected` metrics
+// for started APC/InnerText tasks once.
+- (void)markForceDetachPageContext {
+  if (_forceDetachPageContext) {
+    return;
+  }
+  _forceDetachPageContext = YES;
+
+  if (_APCOrInnerTextTasksStarted) {
+    if (_shouldGetAnnotatedPageContent) {
+      [_pageContextMetrics
+          executionFinishedForTask:PageContextTask::kAnnotatedPageContent
+              withCompletionStatus:PageContextCompletionStatus::kProtected];
+    }
+    if (_shouldGetInnerText) {
+      [_pageContextMetrics
+          executionFinishedForTask:PageContextTask::kInnerText
+              withCompletionStatus:PageContextCompletionStatus::kProtected];
+    }
+  }
 }
 
 // Populates the fields of the PageContext proto which necessitate async
@@ -400,13 +451,13 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
   _pageContextMetrics = [[PageContextWrapperMetrics alloc]
       initWithAPCConfigVariant:_config->GetApcConfigVariant()];
 
-  if (!_webState || _asyncTasksToComplete == 0 ||
-      [self hasNavigatedSinceConstruction]) {
+  if (!_webState || [self hasNavigatedSinceConstruction]) {
     [self asyncWorkCompletedForPageContext];
     return;
   }
 
-  if (!CanExtractPageContextForWebState(_webState.get(),
+  if (_asyncTasksToComplete > 0 &&
+      !CanExtractPageContextForWebState(_webState.get(),
                                         _shouldGetFullPagePDF)) {
     _notExtractable = YES;
     [self asyncWorkCompletedForPageContext];
@@ -420,6 +471,12 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
     return;
   }
 
+  if ([self hasProtectedURL]) {
+    [self markForceDetachPageContext];
+    [self asyncWorkCompletedForPageContext];
+    return;
+  }
+
   __weak PageContextWrapper* weakSelf = self;
 
   // Start the timer.
@@ -427,13 +484,18 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
                         [weakSelf onTimeout];
                       }));
 
+  const BOOL needsStandaloneDetachCheck =
+      !_shouldGetAnnotatedPageContent && !_shouldGetInnerText;
+  const NSInteger totalAsyncTasks =
+      _asyncTasksToComplete + (needsStandaloneDetachCheck ? 1 : 0);
+
   // Use a `BarrierClosure` to ensure all async tasks are completed before
   // executing the overall completion callback. The BarrierClosure will wait
-  // until the `pageContextBarrier` callback is itself run
-  // `_asyncTasksToComplete` times, then post the completion handler to
-  // execute on the next loop of the current sequence.
+  // until the `pageContextBarrier` callback is itself run `totalAsyncTasks`
+  // times, then post the completion handler to execute on the next loop of the
+  // current sequence.
   base::RepeatingClosure pageContextBarrier = base::BarrierClosure(
-      _asyncTasksToComplete,
+      totalAsyncTasks,
       base::BindPostTask(base::SequencedTaskRunner::GetCurrentDefault(),
                          base::BindOnce(^{
                            [weakSelf asyncWorkCompletedForPageContext];
@@ -453,6 +515,8 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
 
   if (_shouldGetAnnotatedPageContent || _shouldGetInnerText) {
     [self processAnnotatedPageContentWithBarrier:pageContextBarrier];
+  } else {
+    [self processDetachCheckWithBarrier:pageContextBarrier];
   }
 
   // Create full page PDF representation of the WebState, if enabled.
@@ -581,6 +645,51 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
                      DeserializeFrameIdAsLocalFrameToken(frame->GetFrameId())));
 }
 
+// Runs the JS detach check on `frame` and marks force-detach if it returns
+// true. Always invokes `barrier`.
+- (void)checkShouldDetachForFrame:(web::WebFrame*)frame
+                          barrier:(base::RepeatingClosure)barrier {
+  PageContextExtractorJavaScriptFeature* extractorFeature =
+      PageContextExtractorJavaScriptFeature::GetInstance();
+  __weak PageContextWrapper* weakSelf = self;
+  base::TimeDelta jsTimeout = _timeoutTimer.GetCurrentDelay() * 2;
+
+  extractorFeature->CheckShouldDetach(
+      frame, jsTimeout, base::BindOnce(^(std::optional<bool> shouldDetach) {
+                          if (shouldDetach.value_or(false)) {
+                            [weakSelf markForceDetachPageContext];
+                          }
+                        }).Then(std::move(barrier)));
+}
+
+// Evaluates detach signals across all WebFrames when APC/InnerText extraction
+// is not enabled. Always invokes `barrier`.
+- (void)processDetachCheckWithBarrier:(base::RepeatingClosure)barrier {
+  web::WebFramesManager* manager = [self webFramesManager];
+  if (!manager) {
+    barrier.Run();
+    return;
+  }
+
+  std::set<web::WebFrame*> webFrames = manager->GetAllWebFrames();
+  if (webFrames.empty()) {
+    barrier.Run();
+    return;
+  }
+
+  base::RepeatingClosure detachBarrier =
+      base::BarrierClosure(webFrames.size(), barrier);
+
+  for (web::WebFrame* webFrame : webFrames) {
+    if (!webFrame) {
+      detachBarrier.Run();
+      continue;
+    }
+
+    [self checkShouldDetachForFrame:webFrame barrier:detachBarrier];
+  }
+}
+
 // Get the WebState's AnnotatedPageContent filled with innerTexts. The
 // barrier's callback will be executed for all codepaths in this method.
 - (void)processAnnotatedPageContentWithBarrier:(base::RepeatingClosure)barrier {
@@ -592,10 +701,15 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
   if (_shouldGetInnerText) {
     [_pageContextMetrics executionStartedForTask:PageContextTask::kInnerText];
   }
+  _APCOrInnerTextTasksStarted = YES;
 
   web::WebFramesManager* manager = [self webFramesManager];
-  std::set<web::WebFrame*> webFrames = manager->GetAllWebFrames();
-  web::WebFrame* mainFrame = manager->GetMainWebFrame();
+  std::set<web::WebFrame*> webFrames;
+  web::WebFrame* mainFrame = nullptr;
+  if (manager) {
+    webFrames = manager->GetAllWebFrames();
+    mainFrame = manager->GetMainWebFrame();
+  }
 
   if (webFrames.empty() || !mainFrame) {
     if (_shouldGetAnnotatedPageContent) {
@@ -658,26 +772,16 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
     PopulateAutofillInformation(_webState.get(), autofillInformation);
   }
 
-  if (ios::provider::IsProtectedUrl(mainFrame->GetUrl())) {
-    _forceDetachPageContext = YES;
-    annotatedPageContentBarrier.Run();
-  } else {
-    [self extractPageContextForFrame:mainFrame
-                         isMainFrame:YES
-                               nonce:nonce
-         annotatedPageContentBarrier:annotatedPageContentBarrier];
-  }
+  [self extractPageContextForFrame:mainFrame
+                       isMainFrame:YES
+                             nonce:nonce
+       annotatedPageContentBarrier:annotatedPageContentBarrier];
 
   // Execute the JavaScript on each other WebFrame and pass in the callback
   // (which executes the barrier when run).
   for (web::WebFrame* webFrame : webFrames) {
-    if (ios::provider::IsProtectedUrl(webFrame->GetUrl())) {
-      _forceDetachPageContext = YES;
-    }
-
-    // Skip if it's the main frame since it was already processed above, or
-    // if Page Context should already be force detached.
-    if (!webFrame || webFrame->IsMainFrame() || _forceDetachPageContext) {
+    // Skip if it's the main frame since it was already processed above.
+    if (!webFrame || webFrame->IsMainFrame()) {
       annotatedPageContentBarrier.Run();
       continue;
     }
@@ -685,7 +789,8 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
     if (_config->include_same_site_only()) {
       net::SchemefulSite childSite(webFrame->GetSecurityOrigin());
       if (_mainFrameSite != childSite) {
-        annotatedPageContentBarrier.Run();
+        [self checkShouldDetachForFrame:webFrame
+                                barrier:annotatedPageContentBarrier];
         continue;
       }
     }
@@ -713,6 +818,15 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
   if (_webState && _config->block_unsafe_pages() &&
       IsWebStateSecurityLevelDangerous(_webState.get())) {
     _unsafePageBlocked = YES;
+  }
+
+  // Re-check protected URLs in case a frame navigated to a protected URL while
+  // extraction was in flight, unless the request is already failing for another
+  // reason.
+  if (_webState && !_forceDetachPageContext && !_notExtractable &&
+      !_unsafePageBlocked && ![self hasNavigatedSinceConstruction] &&
+      [self hasProtectedURL]) {
+    [self markForceDetachPageContext];
   }
 
   PageContextWrapperCallbackResponse response;
@@ -1048,6 +1162,9 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
 // If it exists, convert the PDF data to base64 encoded string and set it in
 // the PageContext proto.
 - (void)setEncodedPDFData:(std::string)base64PDFData {
+  if (_forceDetachPageContext) {
+    return;
+  }
   _pageContext->set_pdf_data(std::move(base64PDFData));
 
   [_pageContextMetrics
@@ -1059,6 +1176,11 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
 // the PageContext proto.
 - (void)encodeAndSetFullPagePDF:(NSData*)PDFData
                         barrier:(base::RepeatingClosure)barrier {
+  if (_forceDetachPageContext) {
+    barrier.Run();
+    return;
+  }
+
   if (!PDFData || PDFData.length > kMaxPDFByteLimit) {
     [_pageContextMetrics
         executionFinishedForTask:PageContextTask::kPDF
@@ -1325,25 +1447,10 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
   const base::DictValue& valueAsDict = value->GetDict();
 
   // Check if PageContext should be force detached.
-  // TODO(crbug.com/471244309): Force detaching PageContext shouldn't depend on
-  // fetching innerText/APC, it should always be enabled.
   std::optional<bool> shouldDetachPageContext =
       valueAsDict.FindBool(kShouldDetachPageContext);
   if (shouldDetachPageContext.has_value() && shouldDetachPageContext.value()) {
-    _forceDetachPageContext = YES;
-
-    if (_shouldGetAnnotatedPageContent) {
-      [_pageContextMetrics
-          executionFinishedForTask:PageContextTask::kAnnotatedPageContent
-              withCompletionStatus:PageContextCompletionStatus::kProtected];
-    }
-
-    if (_shouldGetInnerText) {
-      [_pageContextMetrics
-          executionFinishedForTask:PageContextTask::kInnerText
-              withCompletionStatus:PageContextCompletionStatus::kProtected];
-    }
-
+    [self markForceDetachPageContext];
     return;
   }
 
@@ -1392,6 +1499,11 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
 // frame registration waiting logic before finalizing the APC tree.
 - (void)handlePageContentExtractionCompletedWithBarrier:
     (base::RepeatingClosure)barrier {
+  if (_forceDetachPageContext) {
+    barrier.Run();
+    return;
+  }
+
   [self webFramesAnnotatedPageContentFetchCompleted];
 
   if (!_config->graft_cross_origin_frame_content()) {
