@@ -135,6 +135,64 @@ bool IsObject(WebGLRenderingContextWebGPUBase* context,
          gl_is_fn(object->Object()) == GL_TRUE;
 }
 
+// ANGLE accepts formats from extensions it enables internally (including
+// non-WebGL ones like BGRA_EXT) and returns INVALID_OPERATION instead of
+// INVALID_ENUM for non-copyable ES3 formats, so filter them here.
+//
+// TODO(crbug.com/413078308): Enforce WebGL copyTexImage2D internalformats in
+// ANGLE's WebGL compatibility mode (including extension formats once
+// getExtension() is implemented) and remove this check.
+bool IsWebGLCopyTexImageFormat(GLenum internalformat, bool is_webgl2) {
+  switch (internalformat) {
+    case GL_ALPHA:
+    case GL_LUMINANCE:
+    case GL_LUMINANCE_ALPHA:
+    case GL_RGB:
+    case GL_RGBA:
+      return true;
+
+    case GL_R8:
+    case GL_RG8:
+    case GL_RGB565:
+    case GL_RGB8:
+    case GL_RGBA4:
+    case GL_RGB5_A1:
+    case GL_RGBA8:
+    case GL_RGB10_A2:
+    case GL_RGB10_A2UI:
+    case GL_SRGB8:
+    case GL_SRGB8_ALPHA8:
+    case GL_R8I:
+    case GL_R8UI:
+    case GL_R16I:
+    case GL_R16UI:
+    case GL_R32I:
+    case GL_R32UI:
+    case GL_RG8I:
+    case GL_RG8UI:
+    case GL_RG16I:
+    case GL_RG16UI:
+    case GL_RG32I:
+    case GL_RG32UI:
+    case GL_RGB8I:
+    case GL_RGB8UI:
+    case GL_RGB16I:
+    case GL_RGB16UI:
+    case GL_RGB32I:
+    case GL_RGB32UI:
+    case GL_RGBA8I:
+    case GL_RGBA8UI:
+    case GL_RGBA16I:
+    case GL_RGBA16UI:
+    case GL_RGBA32I:
+    case GL_RGBA32UI:
+      return is_webgl2;
+
+    default:
+      return false;
+  }
+}
+
 const DawnProcTable* GetDawnProcs() {
 #if BUILDFLAG(USE_DAWN)
   return &dawn::wire::client::GetProcs();
@@ -1309,7 +1367,19 @@ void WebGLRenderingContextWebGPUBase::copyTexImage2D(GLenum target,
                                                      GLsizei width,
                                                      GLsizei height,
                                                      GLint border) {
-  NOTIMPLEMENTED();
+  if (IsLost() || !ValidateTexImage2DBinding("copyTexImage2D", target)) {
+    return;
+  }
+  if (!IsWebGLCopyTexImageFormat(internalformat, IsWebGL2())) {
+    InsertGLError(GL_INVALID_ENUM, "copyTexImage2D", "invalid internalformat");
+    return;
+  }
+
+  if (!read_framebuffer_binding_) {
+    EnsureDefaultFramebuffer();
+  }
+  GLFN(driver_, glCopyTexImage2D)(target, level, internalformat, x, y, width,
+                                  height, border);
 }
 
 void WebGLRenderingContextWebGPUBase::copyTexSubImage2D(GLenum target,
@@ -1320,7 +1390,15 @@ void WebGLRenderingContextWebGPUBase::copyTexSubImage2D(GLenum target,
                                                         GLint y,
                                                         GLsizei width,
                                                         GLsizei height) {
-  NOTIMPLEMENTED();
+  if (IsLost() || !ValidateTexImage2DBinding("copyTexSubImage2D", target)) {
+    return;
+  }
+
+  if (!read_framebuffer_binding_) {
+    EnsureDefaultFramebuffer();
+  }
+  GLFN(driver_, glCopyTexSubImage2D)(target, level, xoffset, yoffset, x, y,
+                                     width, height);
 }
 
 WebGLBuffer* WebGLRenderingContextWebGPUBase::createBuffer() {
@@ -2893,34 +2971,9 @@ void WebGLRenderingContextWebGPUBase::TexImageFromSource(
 
 WebGLTexture* WebGLRenderingContextWebGPUBase::ValidateTexImageSourceParams(
     const TexImageSourceParams& params) {
-  // ANGLE has default textures, so check the binding here to not upload to
-  // texture 0.
-  //
-  // TODO(crbug.com/413078308): Reject default texture 0 in ANGLE's WebGL
-  // compatibility mode and remove this check.
-  TextureTarget texture_target;
-  switch (params.target) {
-    case GL_TEXTURE_2D:
-      texture_target = TextureTarget::k2D;
-      break;
-    case GL_TEXTURE_CUBE_MAP_POSITIVE_X:
-    case GL_TEXTURE_CUBE_MAP_NEGATIVE_X:
-    case GL_TEXTURE_CUBE_MAP_POSITIVE_Y:
-    case GL_TEXTURE_CUBE_MAP_NEGATIVE_Y:
-    case GL_TEXTURE_CUBE_MAP_POSITIVE_Z:
-    case GL_TEXTURE_CUBE_MAP_NEGATIVE_Z:
-      texture_target = TextureTarget::kCubeMap;
-      break;
-    default:
-      InsertGLError(GL_INVALID_ENUM, params.FunctionName(),
-                    "invalid texture target");
-      return nullptr;
-  }
-  WebGLTexture* texture = bound_textures_[static_cast<size_t>(texture_target)]
-                                         [active_texture_unit_];
+  WebGLTexture* texture =
+      ValidateTexImage2DBinding(params.FunctionName(), params.target);
   if (!texture) {
-    InsertGLError(GL_INVALID_OPERATION, params.FunctionName(),
-                  "no texture bound to target");
     return nullptr;
   }
 
@@ -6214,6 +6267,39 @@ void WebGLRenderingContextWebGPUBase::PrintWarningToConsole(
         mojom::blink::ConsoleMessageSource::kRendering,
         mojom::blink::ConsoleMessageLevel::kWarning, message));
   }
+}
+
+// TODO(crbug.com/413078308): Reject default texture 0 in ANGLE's WebGL
+// compatibility mode and remove this check.
+WebGLTexture* WebGLRenderingContextWebGPUBase::ValidateTexImage2DBinding(
+    const char* function_name,
+    GLenum target) {
+  TextureTarget texture_target;
+  switch (target) {
+    case GL_TEXTURE_2D:
+      texture_target = TextureTarget::k2D;
+      break;
+    case GL_TEXTURE_CUBE_MAP_POSITIVE_X:
+    case GL_TEXTURE_CUBE_MAP_NEGATIVE_X:
+    case GL_TEXTURE_CUBE_MAP_POSITIVE_Y:
+    case GL_TEXTURE_CUBE_MAP_NEGATIVE_Y:
+    case GL_TEXTURE_CUBE_MAP_POSITIVE_Z:
+    case GL_TEXTURE_CUBE_MAP_NEGATIVE_Z:
+      texture_target = TextureTarget::kCubeMap;
+      break;
+    default:
+      InsertGLError(GL_INVALID_ENUM, function_name, "invalid target");
+      return nullptr;
+  }
+
+  WebGLTexture* texture = bound_textures_[static_cast<size_t>(texture_target)]
+                                         [active_texture_unit_];
+  if (!texture) {
+    InsertGLError(GL_INVALID_OPERATION, function_name,
+                  "no texture bound to target");
+    return nullptr;
+  }
+  return texture;
 }
 
 WebGLFramebuffer* WebGLRenderingContextWebGPUBase::GetBoundFramebuffer(

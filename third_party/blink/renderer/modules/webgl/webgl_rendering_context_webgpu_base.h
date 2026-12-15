@@ -1423,6 +1423,11 @@ class MODULES_EXPORT WebGLRenderingContextWebGPUBase
   bool ValidateProgramOrShader(const char* function_name,
                                const WebGLObject* object);
 
+  // Returns the WebGLTexture bound to `target` (TEXTURE_2D or a cube map face);
+  // otherwise generates INVALID_ENUM or INVALID_OPERATION and returns nullptr.
+  WebGLTexture* ValidateTexImage2DBinding(const char* function_name,
+                                          GLenum target);
+
   // Helper function for delete* (deleteBuffer, deleteProgram, etc) functions.
   // Return false if caller should return without further processing.
   bool DeleteObject(WebGLObject* object);
