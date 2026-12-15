@@ -152,7 +152,12 @@ public class WebappLauncherActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         // Triggers UnsafeIntentLaunch lint warning. https://crbug.com/40255207
-        Intent intent = getIntent();
+        Intent intent = IntentUtils.sanitizeIntent(getIntent());
+        if (intent == null) {
+            finish();
+            return;
+        }
+        setIntent(intent);
         BrowserIntentUtils.addLauncherTimestampsToIntent(intent);
 
         if (WebappActionsNotificationManager.handleNotificationAction(intent)) {
@@ -169,12 +174,12 @@ public class WebappLauncherActivity extends Activity {
         ChromeWebApkHost.init();
 
         LaunchData launchData = extractLaunchData(intent);
-        if (!shouldLaunchWebapp(intent, launchData)) {
+        if (launchData == null || !shouldLaunchWebapp(intent, launchData)) {
             launchData = null;
 
             // This is not a valid WebAPK. Modify the intent so that WebApkInfo#create() (in the
             // first run logic) returns null.
-            intent.removeExtra(EXTRA_WEBAPK_PACKAGE_NAME);
+            IntentUtils.safeRemoveExtra(intent, EXTRA_WEBAPK_PACKAGE_NAME);
         }
 
         if (shouldRelaunchWebApk(intent, launchData)) {
@@ -203,11 +208,12 @@ public class WebappLauncherActivity extends Activity {
      * Extracts {@link LaunchData} from the passed-in intent. Does not validate whether the intent
      * is a valid webapp or WebAPK launch intent.
      */
-    private static LaunchData extractLaunchData(Intent intent) {
-        String webApkPackageName = WebappIntentUtils.getWebApkPackageName(intent);
-
+    private static @Nullable LaunchData extractLaunchData(Intent intent) {
         String url = WebappIntentUtils.getUrl(intent);
-        assert url != null;
+        if (url == null) {
+            return null;
+        }
+        String webApkPackageName = WebappIntentUtils.getWebApkPackageName(intent);
         if (!TextUtils.isEmpty(webApkPackageName)) {
             boolean isSplashProvidedByWebApk =
                     IntentUtils.safeGetBooleanExtra(intent, EXTRA_SPLASH_PROVIDED_BY_WEBAPK, false);
@@ -300,12 +306,15 @@ public class WebappLauncherActivity extends Activity {
         // Strip internal verified-data tokens so external callers cannot supply or replay them.
         WebAppLaunchHandler.stripVerifiedDataTokens(launchIntent);
 
-        // Stash verified share data if present
+        // Stash verified share data from the sanitized launch intent if present.
         boolean attachedShareGrants = false;
         if (launchData.isForWebApk && isShareIntent(intent)) {
             attachedShareGrants =
                     WebAppLaunchHandler.copyShareDataPermissionsForWebApk(
-                            launchingActivity, intent, launchIntent, launchData.webApkPackageName);
+                            launchingActivity,
+                            launchIntent,
+                            launchIntent,
+                            launchData.webApkPackageName);
         }
 
         WarmupManager.getInstance()
@@ -355,7 +364,7 @@ public class WebappLauncherActivity extends Activity {
             Intent sourceIntent, @Nullable LaunchData launchData) {
         return launchData != null
                 && launchData.isForWebApk
-                && sourceIntent.hasExtra(EXTRA_RELAUNCH);
+                && IntentUtils.safeHasExtra(sourceIntent, EXTRA_RELAUNCH);
     }
 
     /** Relaunches WebAPK. */
@@ -444,6 +453,9 @@ public class WebappLauncherActivity extends Activity {
             }
         } else {
             WebappIntentUtils.copyWebappLaunchIntentExtras(intent, launchIntent);
+            if (!launchData.isIconTrusted) {
+                launchIntent.removeExtra(WebappConstants.EXTRA_ICON);
+            }
             launchIntent.putExtra(WebappConstants.EXTRA_IS_ICON_TRUSTED, launchData.isIconTrusted);
         }
 
