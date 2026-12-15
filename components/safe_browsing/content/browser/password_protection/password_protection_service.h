@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_SAFE_BROWSING_CONTENT_BROWSER_PASSWORD_PROTECTION_PASSWORD_PROTECTION_SERVICE_H_
 #define COMPONENTS_SAFE_BROWSING_CONTENT_BROWSER_PASSWORD_PROTECTION_PASSWORD_PROTECTION_SERVICE_H_
 
+#include "base/memory/weak_ptr.h"
 #include "build/build_config.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/password_manager/core/browser/password_reuse_detector.h"
@@ -169,7 +170,7 @@ class PasswordProtectionService : public PasswordProtectionServiceBase {
       PasswordProtectionRequest* request) override;
 
   void OnOtpHighConfidenceAllowlistCheckCompleted(
-      content::WebContents* web_contents,
+      base::WeakPtr<content::WebContents> web_contents,
       const GURL& main_frame_url,
       PasswordProtectionRequest::OtpPhishingVerdictCallback callback,
       bool did_match_allowlist,

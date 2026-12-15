@@ -716,6 +716,39 @@ TEST_F(PasswordProtectionServiceTest,
   run_loop.Run();
 }
 
+TEST_F(
+    PasswordProtectionServiceTest,
+    MaybeStartOtpPhishingRequest_WebContentsDestroyedBeforeAllowlistCallback) {
+  std::unique_ptr<content::WebContents> test_web_contents =
+      CreateTestWebContentsInstance();
+  SafeBrowsingDatabaseManager::CheckUrlForHighConfidenceAllowlistCallback
+      captured_callback;
+  EXPECT_CALL(*database_manager_, IsDatabaseReady())
+      .WillRepeatedly(Return(true));
+  EXPECT_CALL(*database_manager_, CheckUrlForHighConfidenceAllowlist(_, _))
+      .WillOnce(testing::WithArgs<1>(
+          [&](SafeBrowsingDatabaseManager::
+                  CheckUrlForHighConfidenceAllowlistCallback callback) {
+            captured_callback = std::move(callback);
+          }));
+  EXPECT_CALL(*password_protection_service_, IsPingingEnabled(_, _)).Times(0);
+
+  base::RunLoop run_loop;
+  OtpPhishingVerdict verdict_result = OtpPhishingVerdict::kPhishing;
+  password_protection_service_->MaybeStartOtpPhishingRequest(
+      test_web_contents.get(), GURL(kTargetUrl),
+      base::BindLambdaForTesting([&](OtpPhishingVerdict verdict) {
+        verdict_result = verdict;
+        run_loop.Quit();
+      }));
+
+  ASSERT_TRUE(captured_callback);
+  test_web_contents.reset();
+  std::move(captured_callback).Run(/*did_match_allowlist=*/false, std::nullopt);
+  run_loop.Run();
+  EXPECT_EQ(verdict_result, OtpPhishingVerdict::kCheckFailed);
+}
+
 TEST_F(PasswordProtectionServiceTest, NoSendPingPrivateIpHostname) {
   EXPECT_CALL(*password_protection_service_, IsPingingEnabled(_, _))
       .WillRepeatedly(Return(true));

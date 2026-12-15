@@ -157,7 +157,8 @@ void PasswordProtectionService::MaybeStartOtpPhishingRequest(
     content::WebContents* web_contents,
     const GURL& main_frame_url,
     PasswordProtectionRequest::OtpPhishingVerdictCallback callback) {
-  if (!database_manager()->IsDatabaseReady()) {
+  if (!web_contents || web_contents->IsBeingDestroyed() ||
+      !database_manager()->IsDatabaseReady()) {
     std::move(callback).Run(OtpPhishingVerdict::kCheckFailed);
     return;
   }
@@ -165,12 +166,12 @@ void PasswordProtectionService::MaybeStartOtpPhishingRequest(
       main_frame_url,
       base::BindOnce(&PasswordProtectionService::
                          OnOtpHighConfidenceAllowlistCheckCompleted,
-                     weak_ptr_factory_.GetWeakPtr(), web_contents,
+                     weak_ptr_factory_.GetWeakPtr(), web_contents->GetWeakPtr(),
                      main_frame_url, std::move(callback)));
 }
 
 void PasswordProtectionService::OnOtpHighConfidenceAllowlistCheckCompleted(
-    content::WebContents* web_contents,
+    base::WeakPtr<content::WebContents> web_contents,
     const GURL& main_frame_url,
     PasswordProtectionRequest::OtpPhishingVerdictCallback callback,
     bool did_match_allowlist,
@@ -179,6 +180,10 @@ void PasswordProtectionService::OnOtpHighConfidenceAllowlistCheckCompleted(
         logging_details) {
   if (did_match_allowlist) {
     std::move(callback).Run(OtpPhishingVerdict::kNotPhishing);
+    return;
+  }
+  if (!web_contents || web_contents->IsBeingDestroyed()) {
+    std::move(callback).Run(OtpPhishingVerdict::kCheckFailed);
     return;
   }
 
@@ -204,7 +209,7 @@ void PasswordProtectionService::OnOtpHighConfidenceAllowlistCheckCompleted(
   // OTP detection is not tied to a specific password field.
   scoped_refptr<PasswordProtectionRequest> request(
       base::MakeRefCounted<PasswordProtectionRequestContent>(
-          web_contents, main_frame_url, /*password_form_action=*/GURL(),
+          web_contents.get(), main_frame_url, /*password_form_action=*/GURL(),
           /*password_form_frame_url=*/GURL(),
           web_contents->GetContentsMimeType(), /*username=*/"",
           PasswordType::PASSWORD_TYPE_UNKNOWN,
