@@ -5,12 +5,17 @@
 #ifndef CHROME_BROWSER_UI_TABS_VERTICAL_TAB_IPH_CONTROLLER_H_
 #define CHROME_BROWSER_UI_TABS_VERTICAL_TAB_IPH_CONTROLLER_H_
 
+#include "base/memory/raw_ptr.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
+#include "components/tabs/public/tab_interface.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
-#include "ui/views/view.h"
 
 class BrowserWindowInterface;
+
+namespace ui {
+class TrackedElement;
+}  // namespace ui
 
 namespace views {
 class View;
@@ -43,7 +48,10 @@ class VerticalTabIphController : public TabStripModelObserver {
 
  private:
   void MaybeShowPromo();
-  bool IsTabShrunk(views::View* tab);
+  bool IsTabShrunk(const views::View* tab) const;
+  bool IsTabElementShrunk(const ui::TrackedElement* element,
+                          const tabs::TabInterface* tab) const;
+  const ui::TrackedElement* FindTabElement(tabs::TabHandle handle) const;
 
   base::OneShotTimer promo_timer_;
   const raw_ptr<BrowserWindowInterface> browser_window_interface_;

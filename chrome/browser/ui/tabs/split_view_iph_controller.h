@@ -12,8 +12,6 @@
 #include "components/tabs/public/tab_interface.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
-class BrowserView;
-
 namespace ui {
 class TrackedElement;
 }  // namespace ui
@@ -37,8 +35,8 @@ class SplitViewIphController : public TabStripModelObserver {
 
   static SplitViewIphController* From(BrowserWindowInterface* interface);
 
-  // Returns the most recently inactive tab
-  ui::TrackedElement* GetTabSwitchIPHAnchor(BrowserView* browser_view);
+  // Returns the tracked element for the most recently inactive tab, or nullptr.
+  ui::TrackedElement* GetTabSwitchIPHAnchor();
 
   int get_recent_tabs_size() const { return recent_tabs_.size(); }
   int get_tab_switch_count() const { return tab_switch_count_; }

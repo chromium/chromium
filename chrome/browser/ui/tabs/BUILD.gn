@@ -766,6 +766,7 @@ if (!is_android) {
       "//components/blocked_content",
       "//components/breadcrumbs/core",
       "//components/breadcrumbs/core:status",
+      "//components/browser_apis/tab_strip/types",
       "//components/captive_portal/core:buildflags",
       "//components/client_hints/browser",
       "//components/commerce/content/browser",
@@ -823,7 +824,9 @@ if (!is_android) {
       "//net",
       "//printing/buildflags",
       "//ui/base/clipboard",
+      "//ui/base/interaction",
       "//ui/base/unowned_user_data",
+      "//ui/views",
       "//ui/webui",
     ]
 
@@ -1197,6 +1200,7 @@ if (!is_android) {
       "tab_strip_model_selection_state_unittest.cc",
       "tab_strip_model_stats_recorder_unittest.cc",
       "tab_strip_model_unittest.cc",
+      "vertical_tab_iph_controller_unittest.cc",
       "vertical_tab_strip_state_controller_unittest.cc",
     ]
 
@@ -1234,6 +1238,7 @@ if (!is_android) {
       "//chrome/browser/glic/test_support",
       "//chrome/browser/optimization_guide",
       "//chrome/browser/prefs",
+      "//chrome/browser/profiles:profile",
       "//chrome/browser/sync",
       "//chrome/browser/ui:browser_actions",
       "//chrome/browser/ui:browser_command_controller",
@@ -1266,6 +1271,7 @@ if (!is_android) {
       "//chrome/test/base:menu_model_test",
       "//chrome/test/base:testing_browser_process",
       "//chrome/test/user_education:impl",
+      "//components/browser_apis/tab_strip/types",
       "//components/collaboration/public",
       "//components/commerce/core:account_checker_test_support",
       "//components/commerce/core:feature_list",
@@ -1278,6 +1284,7 @@ if (!is_android) {
       "//components/contextual_tasks/public:feature_list",
       "//components/contextual_tasks/public:test_support",
       "//components/data_sharing/public",
+      "//components/feature_engagement/public",
       "//components/omnibox/common:features",
       "//components/optimization_guide/core",
       "//components/optimization_guide/core:features",

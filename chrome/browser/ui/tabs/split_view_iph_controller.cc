@@ -4,16 +4,23 @@
 
 #include "chrome/browser/ui/tabs/split_view_iph_controller.h"
 
+#include <string>
+
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
 #include "chrome/common/pref_names.h"
+#include "components/browser_apis/tab_strip/types/node_id.h"
 #include "components/feature_engagement/public/event_constants.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/prefs/pref_service.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/views/interaction/element_tracker_views.h"
 
 namespace {
@@ -110,8 +117,7 @@ void SplitViewIphController::RemoveTabFromTracker(
   }
 }
 
-ui::TrackedElement* SplitViewIphController::GetTabSwitchIPHAnchor(
-    BrowserView* browser_view) {
+ui::TrackedElement* SplitViewIphController::GetTabSwitchIPHAnchor() {
   if (recent_tabs_.size() < kNumTabsTracked) {
     return nullptr;
   }
@@ -127,12 +133,29 @@ ui::TrackedElement* SplitViewIphController::GetTabSwitchIPHAnchor(
     return nullptr;
   }
 
-  views::View* tab_view = browser_view->tab_strip_view()->GetTabAnchorView(
-      inactive_tab->GetHandle());
-  return tab_view
-             ? views::ElementTrackerViews::GetInstance()->GetElementForView(
-                   tab_view)
-             : nullptr;
+  if (BrowserView* const browser_view =
+          BrowserView::GetBrowserViewForBrowser(browser_window_interface_);
+      browser_view && browser_view->tab_strip_view()) {
+    views::View* tab_view = browser_view->tab_strip_view()->GetTabAnchorView(
+        inactive_tab->GetHandle());
+    return tab_view
+               ? views::ElementTrackerViews::GetInstance()->GetElementForView(
+                     tab_view)
+               : nullptr;
+  }
+
+  if (auto* const browser_elements =
+          BrowserElements::From(browser_window_interface_)) {
+    const std::string expected_id(
+        tabs_api::NodeId::FromTabHandle(inactive_tab->GetHandle()).Id());
+    for (ui::TrackedElement* const element :
+         browser_elements->GetAllElements(kTabElementId)) {
+      if (element->GetSecondaryIdentifier() == expected_id) {
+        return element;
+      }
+    }
+  }
+  return nullptr;
 }
 
 void SplitViewIphController::MaybeShowPromo(const base::Feature& feature) {

@@ -4,15 +4,24 @@
 
 #include "chrome/browser/ui/tabs/vertical_tab_iph_controller.h"
 
+#include <string>
+
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
 #include "chrome/common/pref_names.h"
+#include "components/browser_apis/tab_strip/types/node_id.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/prefs/pref_service.h"
+#include "ui/base/interaction/element_tracker.h"
+#include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/view.h"
 
 namespace {
 // Delay before showing the IPH to avoid interrupting the user's immediate flow.
@@ -41,6 +50,12 @@ VerticalTabIphController::VerticalTabIphController(
 
 VerticalTabIphController::~VerticalTabIphController() = default;
 
+// static
+VerticalTabIphController* VerticalTabIphController::From(
+    BrowserWindowInterface* interface) {
+  return interface ? Get(interface->GetUnownedUserDataHost()) : nullptr;
+}
+
 void VerticalTabIphController::OnTabStripModelChanged(
     TabStripModel* tab_strip_model,
     const TabStripModelChange& change,
@@ -67,14 +82,8 @@ void VerticalTabIphController::MaybeShowPromo() {
     return;
   }
 
-  BrowserView* browser_view =
-      BrowserView::GetBrowserViewForBrowser(browser_window_interface_);
-  if (!browser_view || !browser_view->tab_strip_view()) {
-    return;
-  }
-
-  int first_unpinned_index = tab_strip_model->IndexOfFirstNonPinnedTab();
-  if (first_unpinned_index == tab_strip_model->count()) {
+  const int first_unpinned_index = tab_strip_model->IndexOfFirstNonPinnedTab();
+  if (first_unpinned_index >= tab_strip_model->count()) {
     return;
   }
 
@@ -85,9 +94,20 @@ void VerticalTabIphController::MaybeShowPromo() {
   if (!first_unpinned_tab) {
     return;
   }
-  views::View* tab = browser_view->tab_strip_view()->GetTabAnchorView(
-      first_unpinned_tab->GetHandle());
-  if (IsTabShrunk(tab) ||
+
+  bool is_tab_shrunk = false;
+  if (BrowserView* const browser_view =
+          BrowserView::GetBrowserViewForBrowser(browser_window_interface_);
+      browser_view && browser_view->tab_strip_view()) {
+    views::View* tab = browser_view->tab_strip_view()->GetTabAnchorView(
+        first_unpinned_tab->GetHandle());
+    is_tab_shrunk = IsTabShrunk(tab);
+  } else if (const ui::TrackedElement* const tab_element =
+                 FindTabElement(first_unpinned_tab->GetHandle())) {
+    is_tab_shrunk = IsTabElementShrunk(tab_element, first_unpinned_tab);
+  }
+
+  if (is_tab_shrunk ||
       feature_engagement::kIPHVerticalTabstripTutorialMinTabsParam.Get() <
           feature_engagement::kIPHVerticalTabstripTutorialMinTabsParam
               .default_value) {
@@ -97,7 +117,7 @@ void VerticalTabIphController::MaybeShowPromo() {
   }
 }
 
-bool VerticalTabIphController::IsTabShrunk(views::View* tab) {
+bool VerticalTabIphController::IsTabShrunk(const views::View* tab) const {
   if (!tab) {
     return false;
   }
@@ -105,11 +125,52 @@ bool VerticalTabIphController::IsTabShrunk(views::View* tab) {
   const int current_width = tab->width();
   const int standard_width = tab->GetPreferredSize().width();
 
-  if (standard_width <= 0) {
+  if (current_width <= 0 || standard_width <= 0) {
     return false;
   }
 
   const float shrinkage_ratio =
       static_cast<float>(current_width) / standard_width;
   return shrinkage_ratio < kTabShrinkageThreshold;
+}
+
+bool VerticalTabIphController::IsTabElementShrunk(
+    const ui::TrackedElement* element,
+    const tabs::TabInterface* tab) const {
+  if (!element || !tab) {
+    return false;
+  }
+
+  if (const auto* const view_el = element->AsA<views::TrackedElementViews>()) {
+    return IsTabShrunk(view_el->view());
+  }
+
+  const int current_width = element->GetScreenBounds().width();
+  const int standard_width = TabStyle::Get()->GetStandardWidth(tab->IsSplit());
+
+  // TrackedElementWebUI::GetBoundsInWebContents() clamps widths < 1 to 1.
+  if (current_width <= 1 || standard_width <= 0) {
+    return false;
+  }
+
+  const float shrinkage_ratio =
+      static_cast<float>(current_width) / standard_width;
+  return shrinkage_ratio < kTabShrinkageThreshold;
+}
+
+const ui::TrackedElement* VerticalTabIphController::FindTabElement(
+    tabs::TabHandle handle) const {
+  auto* const browser_elements =
+      BrowserElements::From(browser_window_interface_);
+  if (!browser_elements) {
+    return nullptr;
+  }
+  const std::string expected_id(tabs_api::NodeId::FromTabHandle(handle).Id());
+  for (ui::TrackedElement* const element :
+       browser_elements->GetAllElements(kTabElementId)) {
+    if (element->GetSecondaryIdentifier() == expected_id) {
+      return element;
+    }
+  }
+  return nullptr;
 }

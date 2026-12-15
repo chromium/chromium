@@ -5,18 +5,24 @@
 #include "chrome/browser/ui/tabs/split_view_iph_controller.h"
 
 #include <memory>
+#include <optional>
+#include <string>
 
 #include "base/strings/string_number_conversions.h"
 #include "base/test/gtest_util.h"
 #include "chrome/browser/ui/browser_actions.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/user_education/mock_browser_user_education_interface.h"
+#include "components/browser_apis/tab_strip/types/node_id.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
@@ -25,6 +31,31 @@
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
+#include "ui/base/interaction/element_test_util.h"
+#include "ui/base/interaction/element_tracker.h"
+#include "ui/base/interaction/safe_castable.h"
+#include "url/gurl.h"
+
+namespace {
+
+class TestBrowserElements : public BrowserElements {
+ public:
+  DECLARE_SAFE_CAST_TARGET()
+
+  explicit TestBrowserElements(BrowserWindowInterface& browser)
+      : BrowserElements(browser),
+        context_(ui::ElementContext::CreateFakeContextForTesting(this)) {}
+  ~TestBrowserElements() override = default;
+
+  ui::ElementContext GetContext() override { return context_; }
+
+ private:
+  const ui::ElementContext context_;
+};
+
+DEFINE_SAFE_CAST_TARGET(TestBrowserElements)
+
+}  // namespace
 
 class SplitViewIphControllerTest : public ChromeRenderViewHostTestHarness {
  public:
@@ -42,6 +73,11 @@ class SplitViewIphControllerTest : public ChromeRenderViewHostTestHarness {
         .WillByDefault(testing::ReturnRef(user_data_host_));
     ON_CALL(mock_browser_window_interface_, GetProfile())
         .WillByDefault(::testing::Return(profile()));
+    ON_CALL(mock_browser_window_interface_, GetActiveTabInterface())
+        .WillByDefault([this]() { return tab_strip_model_->GetActiveTab(); });
+    ON_CALL(mock_browser_window_interface_, GetWindow())
+        .WillByDefault(::testing::Return(nullptr));
+    browser_elements_.emplace(mock_browser_window_interface_);
     user_education_.emplace(&mock_browser_window_interface_);
     ON_CALL(*user_education_, MaybeShowFeaturePromo(testing::_))
         .WillByDefault([](user_education::FeaturePromoParams params) {
@@ -50,10 +86,16 @@ class SplitViewIphControllerTest : public ChromeRenderViewHostTestHarness {
   }
 
   void TearDown() override {
+    user_education_.reset();
+    browser_elements_.reset();
     DeleteContents();
     tab_strip_model_.reset();
     test_tab_strip_model_delegate_.SetBrowserWindowInterface(nullptr);
     ChromeRenderViewHostTestHarness::TearDown();
+  }
+
+  ui::ElementContext element_context() {
+    return browser_elements_->GetContext();
   }
 
   TabStripModel* tab_strip_model() { return tab_strip_model_.get(); }
@@ -106,6 +148,7 @@ class SplitViewIphControllerTest : public ChromeRenderViewHostTestHarness {
   std::unique_ptr<TabStripModel> tab_strip_model_;
   ui::UnownedUserDataHost user_data_host_;
   ui::UserDataFactory::ScopedOverride user_ed_override_;
+  std::optional<TestBrowserElements> browser_elements_;
   std::optional<MockBrowserUserEducationInterface> user_education_;
   const tabs::TabModel::PreventFeatureInitializationForTesting prevent_;
 };
@@ -248,4 +291,32 @@ TEST_F(SplitViewIphControllerTest, NoPromoWhenSplitCreatedWhenAlreadyPinned) {
   tab_strip_model()->AddToNewSplit(
       {0}, split_tabs::SplitTabVisualData(),
       split_tabs::SplitTabCreatedSource::kTabContextMenu);
+}
+
+TEST_F(SplitViewIphControllerTest,
+       GetTabSwitchIPHAnchorResolvesNonViewsTabElement) {
+  SplitViewIphController iph_controller{browser_window_interface()};
+  EXPECT_EQ(nullptr, iph_controller.GetTabSwitchIPHAnchor());
+
+  tabs::TabInterface* tab_1 = AddTab(tab_strip_model(), GURL("http://tab1"));
+  tabs::TabInterface* tab_2 = AddTab(tab_strip_model(), GURL("http://tab2"));
+
+  // Without tracked elements registered, returns nullptr safely.
+  EXPECT_EQ(nullptr, iph_controller.GetTabSwitchIPHAnchor());
+
+  const std::string tab_1_id(
+      tabs_api::NodeId::FromTabHandle(tab_1->GetHandle()).Id());
+  const std::string tab_2_id(
+      tabs_api::NodeId::FromTabHandle(tab_2->GetHandle()).Id());
+  ui::test::TestElement el_1(kTabElementId, element_context(), tab_1_id);
+  ui::test::TestElement el_2(kTabElementId, element_context(), tab_2_id);
+  el_1.Show();
+  el_2.Show();
+
+  // tab_2 is active, so inactive recent tab is tab_1.
+  EXPECT_EQ(&el_1, iph_controller.GetTabSwitchIPHAnchor());
+
+  // Switch to tab_1; inactive recent tab should now be tab_2.
+  tab_strip_model()->SelectTabAt(0);
+  EXPECT_EQ(&el_2, iph_controller.GetTabSwitchIPHAnchor());
 }
