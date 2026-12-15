@@ -13,6 +13,10 @@ namespace content {
 class WebContents;
 }  // namespace content
 
+namespace url {
+class Origin;
+}  // namespace url
+
 namespace chrome_security_state {
 
 // Returns the security state of `web_contents`' visible navigation entry,
@@ -44,6 +48,20 @@ security_state::SecurityLevel GetCommittedSecurityLevel(
 // Browsing is unavailable.
 security_state::MaliciousContentStatus GetMaliciousContentStatus(
     content::WebContents* web_contents);
+
+// Returns true if `origin` (or its precursor, if `origin` is opaque) has a
+// cryptographic scheme and its host has a TLS certificate error allow
+// exception in the storage partition of `web_contents`' primary main frame,
+// either currently or at any point during this browsing session.
+// `web_contents` must be non-null.
+//
+// Use this before releasing sensitive data (e.g. passwords or payment card
+// numbers) to a document. Unlike the committed `SSLStatus`, this also covers
+// documents that inherit an origin from a page reached by proceeding through a
+// certificate interstitial without inheriting its `SSLStatus`, such as
+// opener-written `about:blank` popups or same-origin `blob:` documents.
+bool HasCertErrorAllowException(content::WebContents* web_contents,
+                                const url::Origin& origin);
 
 // Overrides the malicious content status returned by
 // GetMaliciousContentStatus() (and therefore the one written into

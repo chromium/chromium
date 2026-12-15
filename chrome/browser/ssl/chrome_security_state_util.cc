@@ -15,16 +15,19 @@
 #include "chrome/browser/net/qwac_web_contents_observer.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ssl/https_only_mode_tab_helper.h"
+#include "chrome/browser/ssl/stateful_ssl_host_state_delegate_factory.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/buildflags.h"
 #include "components/safe_browsing/content/browser/interstitials/ui_manager.h"
+#include "components/security_interstitials/content/stateful_ssl_host_state_delegate.h"
 #include "components/security_interstitials/core/pref_names.h"
 #include "components/security_state/content/content_utils.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/page_type.h"
 #include "content/public/common/url_constants.h"
@@ -303,6 +306,32 @@ security_state::MaliciousContentStatus GetMaliciousContentStatus(
     content::WebContents* web_contents) {
   return GetMaliciousContentStatusForEntry(
       web_contents, web_contents->GetController().GetVisibleEntry());
+}
+
+bool HasCertErrorAllowException(content::WebContents* web_contents,
+                                const url::Origin& origin) {
+  const url::SchemeHostPort& tuple = origin.GetTupleOrPrecursorTupleIfOpaque();
+  if (!tuple.IsValid() || !GURL::SchemeIsCryptographic(tuple.scheme()) ||
+      tuple.host().empty()) {
+    return false;
+  }
+
+  StatefulSSLHostStateDelegate* const ssl_delegate =
+      StatefulSSLHostStateDelegateFactory::GetForProfile(
+          Profile::FromBrowserContext(web_contents->GetBrowserContext()));
+  if (!ssl_delegate) {
+    return false;
+  }
+
+  // `HadCertAllowExceptionInSession()` survives `RevokeUserAllowExceptions()`,
+  // which a network attacker can trigger by serving a single valid-TLS
+  // subresource. `HasCertAllowException()` additionally covers exceptions
+  // persisted from a previous session.
+  content::StoragePartition* const storage_partition =
+      web_contents->GetPrimaryMainFrame()->GetStoragePartition();
+  return ssl_delegate->HadCertAllowExceptionInSession(tuple.host(),
+                                                      storage_partition) ||
+         ssl_delegate->HasCertAllowException(tuple.host(), storage_partition);
 }
 
 ScopedMaliciousContentStatusForTesting::ScopedMaliciousContentStatusForTesting(

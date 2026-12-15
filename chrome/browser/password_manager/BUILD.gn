@@ -197,7 +197,6 @@ source_set("impl") {
     "//components/prefs",
     "//components/profile_metrics",
     "//components/safe_browsing/core/common:features",
-    "//components/security_interstitials/content:security_interstitial_page",
     "//components/sessions",
     "//components/signin/public/identity_manager",
     "//components/site_engagement/content",
