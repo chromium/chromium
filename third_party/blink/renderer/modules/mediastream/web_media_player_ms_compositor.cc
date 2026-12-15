@@ -64,8 +64,7 @@ enum class ReasonToClearRenderBuffer {
 
 // This function copies |frame| to a new I420 or YV12A media::VideoFrame.
 scoped_refptr<media::VideoFrame> CopyFrame(
-    scoped_refptr<media::VideoFrame> frame,
-    media::PaintCanvasVideoRenderer* video_renderer) {
+    scoped_refptr<media::VideoFrame> frame) {
   scoped_refptr<media::VideoFrame> new_frame;
   if (frame->HasSharedImage()) {
     DCHECK(frame->format() == media::PIXEL_FORMAT_ARGB ||
@@ -87,7 +86,8 @@ scoped_refptr<media::VideoFrame> CopyFrame(
     cc::SkiaPaintCanvas paint_canvas(bitmap);
 
     DCHECK(provider->RasterInterface());
-    video_renderer->Copy(frame.get(), &paint_canvas, provider.get());
+    media::PaintCanvasVideoRenderer video_renderer;
+    video_renderer.Copy(frame.get(), &paint_canvas, provider.get());
 
     bitmap.setImmutable();
     new_frame =
@@ -1151,18 +1151,27 @@ void WebMediaPlayerMSCompositor::StopRenderingInternal() {
 void WebMediaPlayerMSCompositor::ReplaceCurrentFrameWithACopy() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   scoped_refptr<media::VideoFrame> current_frame_ref;
+  base::WeakPtr<WebMediaPlayerMS> player;
   {
     base::AutoLock auto_lock(current_frame_lock_);
     if (!current_frame_ || !player_ || current_frame_is_copy_)
       return;
     current_frame_ref = current_frame_;
+    player = player_;
   }
   // Copy the frame so that rendering can show the last received frame.
   // The original frame must not be referenced when the player is paused since
   // there might be a finite number of available buffers. E.g, video that
   // originates from a video camera, HW decoded frames.
-  scoped_refptr<media::VideoFrame> copied_frame =
-      CopyFrame(current_frame_ref, player_->GetPaintCanvasVideoRenderer());
+  scoped_refptr<media::VideoFrame> copied_frame = CopyFrame(current_frame_ref);
+  if (!player || !copied_frame) {
+    // Pending GPU channel callbacks flushed while `CopyFrame()` accesses the
+    // context provider or copies the frame may trigger garbage collection and
+    // run `WebMediaPlayerMS::Shutdown()`, which posts `this` for deletion on
+    // another thread. Do not access any members of `this` when `player` has
+    // been invalidated.
+    return;
+  }
   // Copying frame can take time, so only set the copied frame if
   // |current_frame_| hasn't been changed.
   {
