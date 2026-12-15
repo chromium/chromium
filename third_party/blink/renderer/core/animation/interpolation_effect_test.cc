@@ -44,8 +44,7 @@ Interpolation* CreateInterpolation(int from, int to) {
   InterpolationValue start(MakeGarbageCollected<InterpolableNumber>(from));
   InterpolationValue end(MakeGarbageCollected<InterpolableNumber>(to));
   return MakeGarbageCollected<TransitionInterpolation>(
-      property_handle, interpolation_type, std::move(start), std::move(end),
-      nullptr, nullptr);
+      property_handle, interpolation_type, std::move(start), std::move(end));
 }
 
 // Helper class for tests that use InvalidatableInterpolation

@@ -38,7 +38,7 @@ class AnimationInterpolableValueTest : public testing::Test {
     TransitionInterpolation* interpolation =
         MakeGarbageCollected<TransitionInterpolation>(
             property_handle, interpolation_type, std::move(start),
-            std::move(end), nullptr, nullptr);
+            std::move(end));
 
     interpolation->Interpolate(0, progress,
                                EffectModel::kIterationCompositeReplace);

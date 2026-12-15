@@ -90,6 +90,13 @@ class CORE_EXPORT TransitionKeyframe : public Keyframe {
     const CompositorKeyframeValue* GetCompositorKeyframeValue() const final {
       return compositor_value_.Get();
     }
+    bool PopulateCompositorKeyframeValue(
+        const PropertyHandle&,
+        Element&,
+        const ComputedStyle& base_style,
+        const ComputedStyle* parent_style) const final;
+    void SetInvalidCompositorKeyframe(
+        CompositorKeyframeInvalid& invalid) const final;
 
     bool IsNeutral() const final { return false; }
     bool IsRevert() const final { return false; }
@@ -113,7 +120,7 @@ class CORE_EXPORT TransitionKeyframe : public Keyframe {
 
    private:
     Member<TypedInterpolationValue> value_;
-    Member<CompositorKeyframeValue> compositor_value_;
+    mutable Member<CompositorKeyframeValue> compositor_value_;
     bool is_attr_tainted_;
   };
 

@@ -2962,6 +2962,209 @@ TEST_P(AnimationCompositorAnimationsTest,
 }
 
 TEST_P(AnimationCompositorAnimationsTest,
+       TranslateTransitionUpdatesCompositorKeyframesOnZoomChange) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #target {
+        width: 100px;
+        height: 100px;
+        translate: 10px 0px;
+        transition: translate 10s linear;
+      }
+      #target.moved {
+        translate: 100px 0px;
+      }
+      #target.zoomed {
+        zoom: 2;
+      }
+      #simultaneous {
+        width: 100px;
+        height: 100px;
+        translate: 50px 0px;
+        transition: translate 10s linear;
+      }
+      #simultaneous.moved-and-zoomed {
+        translate: 100px 0px;
+        zoom: 2;
+      }
+    </style>
+    <div id="target"></div>
+    <div id="simultaneous"></div>
+  )HTML");
+
+  UpdateAllLifecyclePhasesForTest();
+
+  auto get_translate_curve = [](Animation* animation) {
+    const cc::KeyframeModel* keyframe_model =
+        cc::KeyframeModel::ToCcKeyframeModel(
+            animation->GetCompositorAnimation()
+                ->CcAnimation()
+                ->keyframe_effect()
+                ->GetKeyframeModel(cc::TargetProperty::TRANSLATE));
+    return keyframe_model
+               ? gfx::TransformAnimationCurve::ToTransformAnimationCurve(
+                     keyframe_model->curve())
+               : nullptr;
+  };
+
+  Element* target = GetElementById("target");
+  target->setAttribute(html_names::kClassAttr, AtomicString("moved"));
+  UpdateAllLifecyclePhasesForTest();
+
+  ASSERT_TRUE(target->GetElementAnimations());
+  ASSERT_EQ(1u, target->GetElementAnimations()->Animations().size());
+  Animation* animation =
+      target->GetElementAnimations()->Animations().begin()->key;
+  EXPECT_TRUE(animation->HasActiveAnimationsOnCompositor());
+
+  const gfx::TransformAnimationCurve* curve = get_translate_curve(animation);
+  ASSERT_NE(nullptr, curve);
+  EXPECT_EQ(
+      gfx::Vector2dF(10, 0),
+      curve
+          ->GetTransformedValue(base::Seconds(0),
+                                gfx::TimingFunction::LimitDirection::RIGHT)
+          .Apply()
+          .To2dTranslation());
+  EXPECT_EQ(
+      gfx::Vector2dF(100, 0),
+      curve
+          ->GetTransformedValue(base::Seconds(10),
+                                gfx::TimingFunction::LimitDirection::RIGHT)
+          .Apply()
+          .To2dTranslation());
+
+  // Changing zoom mid-transition must re-snapshot TransitionKeyframe
+  // compositor values and update the compositor curve to match main-thread
+  // zoomed translate geometry.
+  target->setAttribute(html_names::kClassAttr, AtomicString("moved zoomed"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(animation->HasActiveAnimationsOnCompositor());
+
+  curve = get_translate_curve(animation);
+  ASSERT_NE(nullptr, curve);
+  EXPECT_EQ(
+      gfx::Vector2dF(20, 0),
+      curve
+          ->GetTransformedValue(base::Seconds(0),
+                                gfx::TimingFunction::LimitDirection::RIGHT)
+          .Apply()
+          .To2dTranslation());
+  EXPECT_EQ(
+      gfx::Vector2dF(200, 0),
+      curve
+          ->GetTransformedValue(base::Seconds(10),
+                                gfx::TimingFunction::LimitDirection::RIGHT)
+          .Apply()
+          .To2dTranslation());
+
+  // Starting a translate transition in the same style update as a zoom change
+  // must snapshot both start and end keyframes at the new zoom.
+  Element* simultaneous = GetElementById("simultaneous");
+  simultaneous->setAttribute(html_names::kClassAttr,
+                             AtomicString("moved-and-zoomed"));
+  UpdateAllLifecyclePhasesForTest();
+
+  ASSERT_TRUE(simultaneous->GetElementAnimations());
+  ASSERT_EQ(1u, simultaneous->GetElementAnimations()->Animations().size());
+  Animation* simultaneous_animation =
+      simultaneous->GetElementAnimations()->Animations().begin()->key;
+  EXPECT_TRUE(simultaneous_animation->HasActiveAnimationsOnCompositor());
+
+  curve = get_translate_curve(simultaneous_animation);
+  ASSERT_NE(nullptr, curve);
+  EXPECT_EQ(
+      gfx::Vector2dF(100, 0),
+      curve
+          ->GetTransformedValue(base::Seconds(0),
+                                gfx::TimingFunction::LimitDirection::RIGHT)
+          .Apply()
+          .To2dTranslation());
+  EXPECT_EQ(
+      gfx::Vector2dF(200, 0),
+      curve
+          ->GetTransformedValue(base::Seconds(10),
+                                gfx::TimingFunction::LimitDirection::RIGHT)
+          .Apply()
+          .To2dTranslation());
+}
+
+TEST_P(AnimationCompositorAnimationsTest,
+       ZoomedSVGTransformTransitionUpdatesAndCancelsOnZoomChange) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #rect, #foreign {
+        transform: translateX(0px);
+        transition: transform 10s linear;
+      }
+      #rect.moved, #foreign.moved {
+        transform: translateX(100px);
+      }
+      #rect.zoomed, #foreign.zoomed {
+        zoom: 2;
+      }
+    </style>
+    <svg width="200" height="200">
+      <rect id="rect" x="0" y="0" width="40" height="50" fill="green"/>
+      <foreignObject id="foreign" width="40" height="50">
+        <div style="width: 40px; height: 50px"></div>
+      </foreignObject>
+    </svg>
+  )HTML");
+
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* rect = GetElementById("rect");
+  Element* foreign = GetElementById("foreign");
+  rect->setAttribute(html_names::kClassAttr, AtomicString("moved"));
+  foreign->setAttribute(html_names::kClassAttr, AtomicString("moved"));
+  UpdateAllLifecyclePhasesForTest();
+
+  ASSERT_TRUE(rect->GetElementAnimations());
+  ASSERT_EQ(1u, rect->GetElementAnimations()->Animations().size());
+  Animation* rect_animation =
+      rect->GetElementAnimations()->Animations().begin()->key;
+  EXPECT_TRUE(rect_animation->HasActiveAnimationsOnCompositor());
+
+  ASSERT_TRUE(foreign->GetElementAnimations());
+  ASSERT_EQ(1u, foreign->GetElementAnimations()->Animations().size());
+  Animation* foreign_animation =
+      foreign->GetElementAnimations()->Animations().begin()->key;
+  EXPECT_TRUE(foreign_animation->HasActiveAnimationsOnCompositor());
+
+  auto get_rect_end_translation = [&]() {
+    const cc::KeyframeModel* keyframe_model =
+        cc::KeyframeModel::ToCcKeyframeModel(
+            rect_animation->GetCompositorAnimation()
+                ->CcAnimation()
+                ->keyframe_effect()
+                ->GetKeyframeModel(cc::TargetProperty::TRANSFORM));
+    EXPECT_NE(nullptr, keyframe_model);
+    const gfx::TransformAnimationCurve* curve =
+        gfx::TransformAnimationCurve::ToTransformAnimationCurve(
+            keyframe_model->curve());
+    EXPECT_NE(nullptr, curve);
+    return curve
+        ->GetTransformedValue(base::Seconds(10),
+                              gfx::TimingFunction::LimitDirection::RIGHT)
+        .Apply()
+        .To2dTranslation();
+  };
+
+  EXPECT_EQ(gfx::Vector2dF(100, 0), get_rect_end_translation());
+
+  // Changing zoom mid-transition must rescale the SVG <rect> compositor curve
+  // into SVG user units and cancel the composited <foreignObject> transition.
+  rect->setAttribute(html_names::kClassAttr, AtomicString("moved zoomed"));
+  foreign->setAttribute(html_names::kClassAttr, AtomicString("moved zoomed"));
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_TRUE(rect_animation->HasActiveAnimationsOnCompositor());
+  EXPECT_EQ(gfx::Vector2dF(50, 0), get_rect_end_translation());
+  EXPECT_FALSE(foreign_animation->HasActiveAnimationsOnCompositor());
+}
+
+TEST_P(AnimationCompositorAnimationsTest,
        CancelIncompatibleSVGTransformCompositorAnimation) {
   SetBodyInnerHTML(R"HTML(
     <style>

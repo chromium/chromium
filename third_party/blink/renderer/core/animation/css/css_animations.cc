@@ -44,7 +44,6 @@
 #include "third_party/blink/renderer/core/animation/animation.h"
 #include "third_party/blink/renderer/core/animation/animation_utils.h"
 #include "third_party/blink/renderer/core/animation/compositor_animations.h"
-#include "third_party/blink/renderer/core/animation/css/compositor_keyframe_value_factory.h"
 #include "third_party/blink/renderer/core/animation/css/css_animation.h"
 #include "third_party/blink/renderer/core/animation/css/css_keyframe_effect_model.h"
 #include "third_party/blink/renderer/core/animation/css/css_timeline_map.h"
@@ -3086,16 +3085,6 @@ void CSSAnimations::CalculateTransitionUpdateForPropertyHandle(
   end_keyframe->SetOffset(1);
   end_keyframe->SetIsAttrTainted(end.is_attr_tainted || is_attr_tainted);
   keyframes.push_back(end_keyframe);
-
-  if (property.GetCSSProperty().IsCompositableProperty() &&
-      CompositorAnimations::CompositedPropertyRequiresSnapshot(property)) {
-    CompositorKeyframeValue* from = CompositorKeyframeValueFactory::Create(
-        property, *state.before_change_style, start_keyframe->Offset().value());
-    CompositorKeyframeValue* to = CompositorKeyframeValueFactory::Create(
-        property, after_change_style, end_keyframe->Offset().value());
-    start_keyframe->SetCompositorValue(from);
-    end_keyframe->SetCompositorValue(to);
-  }
 
   auto* model = MakeGarbageCollected<TransitionKeyframeEffectModel>(keyframes);
   state.update.StartTransition(

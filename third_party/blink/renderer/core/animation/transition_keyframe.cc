@@ -9,6 +9,8 @@
 #include "third_party/blink/renderer/core/animation/animation_input_helpers.h"
 #include "third_party/blink/renderer/core/animation/animation_utils.h"
 #include "third_party/blink/renderer/core/animation/compositor_animations.h"
+#include "third_party/blink/renderer/core/animation/css/compositor_keyframe_invalid.h"
+#include "third_party/blink/renderer/core/animation/css/compositor_keyframe_value_factory.h"
 #include "third_party/blink/renderer/core/animation/css_interpolation_environment.h"
 #include "third_party/blink/renderer/core/animation/interpolation_type.h"
 #include "third_party/blink/renderer/core/animation/interpolation_types_map.h"
@@ -17,7 +19,10 @@
 #include "third_party/blink/renderer/core/animation/transition_interpolation.h"
 #include "third_party/blink/renderer/core/css/properties/css_property_ref.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
+#include "third_party/blink/renderer/core/css/resolver/style_resolver_state.h"
+#include "third_party/blink/renderer/core/css/style_request.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 
 namespace blink {
@@ -104,6 +109,31 @@ TransitionKeyframe::CreatePropertySpecificKeyframe(
       is_attr_tainted_);
 }
 
+bool TransitionKeyframe::PropertySpecificKeyframe::
+    PopulateCompositorKeyframeValue(const PropertyHandle& property,
+                                    Element& element,
+                                    const ComputedStyle& base_style,
+                                    const ComputedStyle* parent_style) const {
+  Document& document = element.GetDocument();
+  StyleResolverState state(document, element, /*style_recalc_context=*/nullptr,
+                           StyleRequest(parent_style));
+  state.CreateNewClonedStyle(base_style);
+  InterpolationTypesMap map(document.GetPropertyRegistry(), document);
+  CSSInterpolationEnvironment environment(property, map, state);
+  value_->GetType()->Apply(value_->GetInterpolableValue(),
+                           value_->GetNonInterpolableValue(), environment,
+                           is_attr_tainted_);
+  const ComputedStyle* style = state.TakeStyle();
+  compositor_value_ =
+      CompositorKeyframeValueFactory::Create(property, *style, offset_);
+  return true;
+}
+
+void TransitionKeyframe::PropertySpecificKeyframe::SetInvalidCompositorKeyframe(
+    CompositorKeyframeInvalid& invalid) const {
+  compositor_value_ = &invalid;
+}
+
 Interpolation*
 TransitionKeyframe::PropertySpecificKeyframe::CreateInterpolation(
     const PropertyHandle& property,
@@ -113,7 +143,7 @@ TransitionKeyframe::PropertySpecificKeyframe::CreateInterpolation(
   DCHECK(value_->GetType() == other.value_->GetType());
   return MakeGarbageCollected<TransitionInterpolation>(
       property, value_->GetType(), value_->Value().Clone(),
-      other.value_->Value().Clone(), compositor_value_, other.compositor_value_,
+      other.value_->Value().Clone(),
       is_attr_tainted_ || other.is_attr_tainted_);
 }
 

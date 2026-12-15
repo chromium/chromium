@@ -15,6 +15,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_cssnumericvalue_double.h"
 #include "third_party/blink/renderer/core/animation/animation.h"
 #include "third_party/blink/renderer/core/animation/animation_test_helpers.h"
+#include "third_party/blink/renderer/core/animation/css/compositor_keyframe_transform.h"
 #include "third_party/blink/renderer/core/animation/css/css_animation.h"
 #include "third_party/blink/renderer/core/animation/css/css_animation_update.h"
 #include "third_party/blink/renderer/core/animation/deferred_timeline.h"
@@ -5673,6 +5674,60 @@ TEST_P(CSSAnimationsTest, TreeCountingCheckerPreservesSiblingFunctionsFlag) {
   scale = target->GetComputedStyle()->Scale();
   ASSERT_TRUE(scale);
   EXPECT_NEAR(scale->X(), 2.0, kTolerance);
+}
+
+TEST_P(CSSAnimationsTest, TransitionKeyframeReSnapshotUpdatesZoomedTranslate) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #target {
+        width: 100px;
+        height: 100px;
+        translate: 10px 0px;
+        transition: translate 10s linear;
+      }
+      #target.moved {
+        translate: 100px 0px;
+      }
+      #target.zoomed {
+        zoom: 2;
+      }
+    </style>
+    <div id="target"></div>
+  )HTML");
+
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* target = GetElementById("target");
+  target->setAttribute(html_names::kClassAttr, AtomicString("moved"));
+  UpdateAllLifecyclePhasesForTest();
+
+  ASSERT_TRUE(target->GetElementAnimations());
+  ASSERT_EQ(1u, target->GetElementAnimations()->Animations().size());
+  Animation* animation =
+      target->GetElementAnimations()->Animations().begin()->key;
+  auto* model = To<KeyframeEffect>(animation->effect())->Model();
+  PropertyHandle translate_property(GetCSSPropertyTranslate());
+
+  auto get_snapshot_x = [&](wtf_size_t index) {
+    const auto* keyframes =
+        model->GetPropertySpecificKeyframes(translate_property);
+    EXPECT_TRUE(keyframes);
+    const auto* value = To<CompositorKeyframeTransform>(
+        (*keyframes)[index]->GetCompositorKeyframeValue());
+    EXPECT_TRUE(value);
+    gfx::Transform m;
+    value->GetTransformOperations().Apply(gfx::SizeF(), m);
+    return m.To2dTranslation().x();
+  };
+
+  EXPECT_NEAR(10.0f, get_snapshot_x(0), kTolerance);
+  EXPECT_NEAR(100.0f, get_snapshot_x(1), kTolerance);
+
+  target->setAttribute(html_names::kClassAttr, AtomicString("moved zoomed"));
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_NEAR(20.0f, get_snapshot_x(0), kTolerance);
+  EXPECT_NEAR(200.0f, get_snapshot_x(1), kTolerance);
 }
 
 }  // namespace blink
