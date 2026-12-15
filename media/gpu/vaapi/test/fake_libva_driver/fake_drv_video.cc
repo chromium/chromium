@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <stdbool.h>
 #include <va/va.h>
 #include <va/va_backend.h>
 #include <va/va_drmcommon.h>

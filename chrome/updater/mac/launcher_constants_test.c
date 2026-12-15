@@ -4,8 +4,6 @@
 
 #include "chrome/updater/mac/launcher_constants.h"
 
-#include <stdbool.h>
-
 #include "chrome/updater/mac/launcher_version.h"
 #include "chrome/updater/updater_branding.h"
 
