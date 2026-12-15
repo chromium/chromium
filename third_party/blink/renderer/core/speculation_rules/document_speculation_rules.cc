@@ -8,6 +8,7 @@
 
 #include "base/containers/enum_set.h"
 #include "base/no_destructor.h"
+#include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/state_transitions.h"
 #include "third_party/blink/public/common/dom/dom_node_id.h"
@@ -33,6 +34,7 @@
 #include "third_party/blink/renderer/core/speculation_rules/speculation_rules_metrics.h"
 #include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
+#include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/event_loop.h"
 #include "third_party/blink/renderer/platform/weborigin/referrer.h"
@@ -176,6 +178,42 @@ std::optional<Referrer> GetReferrer(const SpeculationRule* rule,
   }
 
   return referrer;
+}
+
+SpeculationRulesLoadOutcome ClassifyLoadOutcome(
+    const SpeculationRuleSet& rule_set) {
+  if (!rule_set.ShouldReportUMAForError()) {
+    return SpeculationRulesLoadOutcome::kSuccess;
+  }
+  const auto* source = rule_set.source();
+  if (source->IsFromRequest()) {
+    return SpeculationRulesLoadOutcome::kParseErrorFetched;
+  }
+  if (source->IsFromInlineScript()) {
+    return SpeculationRulesLoadOutcome::kParseErrorInline;
+  }
+  if (source->IsFromBrowserInjected()) {
+    return SpeculationRulesLoadOutcome::kParseErrorBrowserInjected;
+  }
+  NOTREACHED() << "error with unknown rule source";
+}
+
+void RecordRuleSetActionUseCounters(Document& document,
+                                    const SpeculationRuleSet& rule_set) {
+  // Record some use counters about the kinds of actions being proposed.
+  const bool is_browser_injected = rule_set.source()->IsFromBrowserInjected();
+  if (!rule_set.prefetch_rules().empty()) {
+    UseCounter::Count(document,
+                      is_browser_injected
+                          ? WebFeature::kSpeculationRulesBrowserPrefetchRule
+                          : WebFeature::kSpeculationRulesAuthorPrefetchRule);
+  }
+  if (!rule_set.prerender_rules().empty()) {
+    UseCounter::Count(document,
+                      is_browser_injected
+                          ? WebFeature::kSpeculationRulesBrowserPrerenderRule
+                          : WebFeature::kSpeculationRulesAuthorPrerenderRule);
+  }
 }
 
 // Invokes `callback(action, rules)` for each active rule list in `rule_set`.
@@ -338,18 +376,9 @@ void DocumentSpeculationRules::OnLCPPredicted(const Element*) {
 }
 
 void DocumentSpeculationRules::AddRuleSet(SpeculationRuleSet* rule_set) {
-  SpeculationRulesLoadOutcome outcome = SpeculationRulesLoadOutcome::kSuccess;
-  if (rule_set->ShouldReportUMAForError()) {
-    if (rule_set->source()->IsFromRequest()) {
-      outcome = SpeculationRulesLoadOutcome::kParseErrorFetched;
-    } else if (rule_set->source()->IsFromInlineScript()) {
-      outcome = SpeculationRulesLoadOutcome::kParseErrorInline;
-    } else if (rule_set->source()->IsFromBrowserInjected()) {
-      outcome = SpeculationRulesLoadOutcome::kParseErrorBrowserInjected;
-    } else {
-      NOTREACHED() << "error with unknown rule source";
-    }
-  } else if (rule_set->source()->IsFromBrowserInjectedAndRespectsOptOut()) {
+  const SpeculationRulesLoadOutcome outcome = ClassifyLoadOutcome(*rule_set);
+  if (outcome == SpeculationRulesLoadOutcome::kSuccess &&
+      rule_set->source()->IsFromBrowserInjectedAndRespectsOptOut()) {
     // Don't insert browser-injected rule sets that respect the opt-out on pages
     // that have other rules.
     for (const auto& other_rule_set : rule_sets_) {
@@ -392,19 +421,7 @@ void DocumentSpeculationRules::AddRuleSet(SpeculationRuleSet* rule_set) {
 
   probe::DidAddSpeculationRuleSet(*GetSupplementable(), *rule_set);
 
-  // Record some use counters about the kinds of actions being proposed.
-  if (rule_set->prefetch_rules().size()) {
-    UseCounter::Count(GetSupplementable(),
-                      rule_set->source()->IsFromBrowserInjected()
-                          ? WebFeature::kSpeculationRulesBrowserPrefetchRule
-                          : WebFeature::kSpeculationRulesAuthorPrefetchRule);
-  }
-  if (rule_set->prerender_rules().size()) {
-    UseCounter::Count(GetSupplementable(),
-                      rule_set->source()->IsFromBrowserInjected()
-                          ? WebFeature::kSpeculationRulesBrowserPrerenderRule
-                          : WebFeature::kSpeculationRulesAuthorPrerenderRule);
-  }
+  RecordRuleSetActionUseCounters(*GetSupplementable(), *rule_set);
 
   // If non-browser-injected speculation rules are injected, then remove all
   // opt-out respecting browser-injected speculation rules.
