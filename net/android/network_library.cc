@@ -226,9 +226,8 @@ bool GetDnsServersInternal(JNIEnv* env,
                            std::string* dns_over_tls_hostname,
                            std::vector<std::string>* search_suffixes) {
   // Parse the DNS servers.
-  std::vector<std::vector<uint8_t>> dns_servers_data;
-  base::android::JavaArrayOfByteArrayToBytesVector(
-      env, Java_DnsStatus_getDnsServers(env, dns_status), &dns_servers_data);
+  std::vector<std::vector<uint8_t>> dns_servers_data =
+      Java_DnsStatus_getDnsServers(env, dns_status);
   for (const std::vector<uint8_t>& dns_address_data : dns_servers_data) {
     IPAddress dns_address(dns_address_data);
     IPEndPoint dns_server(dns_address, dns_protocol::kDefaultPort);

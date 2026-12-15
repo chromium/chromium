@@ -33,7 +33,6 @@
 using base::android::AppendJavaStringArrayToStringVector;
 using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
-using base::android::JavaArrayOfByteArrayToBytesVector;
 using base::android::JavaByteArrayToByteVector;
 using base::android::JavaIntArrayToIntVector;
 using base::android::JavaRef;
@@ -210,10 +209,10 @@ void BluetoothAdapterAndroid::CreateOrUpdateDeviceOnScan(
     int32_t rssi,
     const JavaRef<jobjectArray>& advertised_uuids,  // Java Type: String[]
     int32_t tx_power,
-    const JavaRef<jobjectArray>& service_data_keys,    // Java Type: String[]
-    const JavaRef<jobjectArray>& service_data_values,  // Java Type: byte[]
+    const JavaRef<jobjectArray>& service_data_keys,  // Java Type: String[]
+    const std::vector<std::vector<uint8_t>>& service_data_values,
     const JavaRef<jintArray>& manufacturer_data_keys,  // Java Type: int[]
-    const JavaRef<jobjectArray>& manufacturer_data_values,  // Java Type: byte[]
+    const std::vector<std::vector<uint8_t>>& manufacturer_data_values,
     int32_t advertisement_flags) {
   std::string device_address = ConvertJavaStringToUTF8(env, address);
   auto iter = devices_.find(device_address);
@@ -240,28 +239,22 @@ void BluetoothAdapterAndroid::CreateOrUpdateDeviceOnScan(
   }
 
   std::vector<std::string> service_data_keys_vector;
-  std::vector<std::vector<uint8_t>> service_data_values_vector;
   AppendJavaStringArrayToStringVector(env, service_data_keys,
                                       &service_data_keys_vector);
-  JavaArrayOfByteArrayToBytesVector(env, service_data_values,
-                                    &service_data_values_vector);
   BluetoothDeviceAndroid::ServiceDataMap service_data_map;
   for (size_t i = 0; i < service_data_keys_vector.size(); i++) {
-    service_data_map.insert({BluetoothUUID(service_data_keys_vector[i]),
-                             service_data_values_vector[i]});
+    service_data_map.insert(
+        {BluetoothUUID(service_data_keys_vector[i]), service_data_values[i]});
   }
 
   std::vector<int32_t> manufacturer_data_keys_vector;
-  std::vector<std::vector<uint8_t>> manufacturer_data_values_vector;
   JavaIntArrayToIntVector(env, manufacturer_data_keys,
                           &manufacturer_data_keys_vector);
-  JavaArrayOfByteArrayToBytesVector(env, manufacturer_data_values,
-                                    &manufacturer_data_values_vector);
   BluetoothDeviceAndroid::ManufacturerDataMap manufacturer_data_map;
   for (size_t i = 0; i < manufacturer_data_keys_vector.size(); i++) {
     manufacturer_data_map.insert(
         {static_cast<uint16_t>(manufacturer_data_keys_vector[i]),
-         manufacturer_data_values_vector[i]});
+         manufacturer_data_values[i]});
   }
 
   int8_t clamped_tx_power = BluetoothDevice::ClampPower(tx_power);

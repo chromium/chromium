@@ -265,7 +265,8 @@ public class OptimizationGuideBridge {
 
     /** Returns a 2D byte array of all cached push notifications for the given optimization type. */
     @CalledByNative
-    private static byte @Nullable [][] getEncodedPushNotifications(int optimizationTypeInt) {
+    private static @JniType("std::vector<std::vector<uint8_t>>") byte @Nullable [][]
+            getEncodedPushNotifications(int optimizationTypeInt) {
         OptimizationType optimizationType = OptimizationType.forNumber(optimizationTypeInt);
         if (optimizationType == null) return null;
 

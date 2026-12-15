@@ -6,6 +6,7 @@ package org.chromium.net;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -37,7 +38,7 @@ public class DnsStatus {
     }
 
     @CalledByNative
-    public byte[][] getDnsServers() {
+    public @JniType("std::vector<std::vector<uint8_t>>") byte[][] getDnsServers() {
         byte[][] dnsServers = new byte[mDnsServers.size()][];
         for (int i = 0; i < mDnsServers.size(); i++) {
             dnsServers[i] = mDnsServers.get(i).getAddress();

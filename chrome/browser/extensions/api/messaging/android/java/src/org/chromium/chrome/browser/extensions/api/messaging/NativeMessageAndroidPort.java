@@ -110,7 +110,7 @@ public class NativeMessageAndroidPort {
             @JniType("std::string") String packageName,
             @JniType("std::string") String extensionId,
             boolean isVerifiedExtension,
-            byte[][] certificates) {
+            @JniType("extensions::SigningCertificates") byte[][] certificates) {
         NativeMessagingManager manager = NativeMessagingManager.getForProfile(profile);
         return manager.addPort(packageName, extensionId, isVerifiedExtension, certificates, this);
     }
@@ -239,7 +239,8 @@ public class NativeMessageAndroidPort {
         // Forwards a message received from the external Android app to the C++
         // NativeMessageAndroidPort, which delivers it to the extension.
         void postMessageFromApp(
-                JniPtr<NativeNativeMessageAndroidPort> self, @JniType("std::string") String message);
+                JniPtr<NativeNativeMessageAndroidPort> self,
+                @JniType("std::string") String message);
 
         // Notifies the C++ NativeMessageAndroidPort that the channel has been closed
         // (e.g. by the app, due to an error, or during teardown), closing the port

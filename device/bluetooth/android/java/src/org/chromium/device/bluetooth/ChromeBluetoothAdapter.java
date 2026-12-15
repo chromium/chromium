@@ -522,9 +522,9 @@ final class ChromeBluetoothAdapter extends BroadcastReceiver {
                 String[] advertisedUuids,
                 int txPower,
                 String[] serviceDataKeys,
-                Object[] serviceDataValues,
+                @JniType("std::vector<std::vector<uint8_t>>") byte[][] serviceDataValues,
                 int[] manufacturerDataKeys,
-                Object[] manufacturerDataValues,
+                @JniType("std::vector<std::vector<uint8_t>>") byte[][] manufacturerDataValues,
                 int advertiseFlags);
 
         // Binds to BluetoothAdapterAndroid::PopulateOrUpdatePairedDevice.

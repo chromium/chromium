@@ -30,7 +30,6 @@
 #include "chrome/browser/optimization_guide/android/jni_headers/OptimizationGuideBridge_jni.h"
 
 using base::android::AttachCurrentThread;
-using base::android::JavaArrayOfByteArrayToBytesVector;
 using base::android::JavaByteArrayToString;
 using base::android::JavaRef;
 using base::android::ScopedJavaGlobalRef;
@@ -102,15 +101,9 @@ std::vector<proto::HintNotificationPayload>
 OptimizationGuideBridge::GetCachedNotifications(
     proto::OptimizationType optimization_type) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobjectArray> j_encoded_notifications =
+  std::vector<std::vector<uint8_t>> encoded_notifications =
       Java_OptimizationGuideBridge_getEncodedPushNotifications(
           env, static_cast<int>(optimization_type));
-  if (!j_encoded_notifications)
-    return {};
-
-  std::vector<std::vector<uint8_t>> encoded_notifications;
-  JavaArrayOfByteArrayToBytesVector(env, j_encoded_notifications,
-                                    &encoded_notifications);
 
   std::vector<proto::HintNotificationPayload> notifications;
   for (const auto& encoded_notification : encoded_notifications) {

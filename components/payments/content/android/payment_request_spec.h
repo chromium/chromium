@@ -6,7 +6,10 @@
 #define COMPONENTS_PAYMENTS_CONTENT_ANDROID_PAYMENT_REQUEST_SPEC_H_
 
 #include <jni.h>
+
+#include <cstdint>
 #include <memory>
+#include <vector>
 
 #include "base/android/scoped_java_ref.h"
 #include "components/payments/content/payment_request_spec.h"
@@ -67,7 +70,7 @@ class PaymentRequestSpec {
   base::android::ScopedJavaLocalRef<jbyteArray> GetPaymentOptions(JNIEnv* env);
 
   // Returns the method data.
-  base::android::ScopedJavaLocalRef<jobjectArray> GetMethodData(JNIEnv* env);
+  std::vector<std::vector<uint8_t>> GetMethodData(JNIEnv* env);
 
   ~PaymentRequestSpec();
 

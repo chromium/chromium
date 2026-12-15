@@ -5,8 +5,10 @@
 #ifndef DEVICE_BLUETOOTH_BLUETOOTH_ADAPTER_ANDROID_H_
 #define DEVICE_BLUETOOTH_BLUETOOTH_ADAPTER_ANDROID_H_
 
+#include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "base/android/jni_android.h"
 #include "base/android/scoped_java_ref.h"
@@ -110,12 +112,10 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterAndroid final
       int32_t tx_power,
       const base::android::JavaRef<jobjectArray>&
           service_data_keys,  // Java Type: String[]
-      const base::android::JavaRef<jobjectArray>&
-          service_data_values,  // Java Type: byte[]
+      const std::vector<std::vector<uint8_t>>& service_data_values,
       const base::android::JavaRef<jintArray>&
           manufacturer_data_keys,  // Java Type: int[]
-      const base::android::JavaRef<jobjectArray>&
-          manufacturer_data_values,  // Java Type: byte[]
+      const std::vector<std::vector<uint8_t>>& manufacturer_data_values,
       int32_t advertisement_flags);
 
   // Called when a new paired device is found or an existing device becomes

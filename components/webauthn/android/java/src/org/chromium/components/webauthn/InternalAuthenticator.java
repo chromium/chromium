@@ -12,6 +12,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ContextUtils;
@@ -205,7 +206,9 @@ public class InternalAuthenticator {
      */
     @CalledByNative
     public void getMatchingCredentialIds(
-            String relyingPartyId, byte[][] credentialIds, boolean requireThirdPartyPayment) {
+            String relyingPartyId,
+            @JniType("base::span<const std::vector<uint8_t>>") byte[][] credentialIds,
+            boolean requireThirdPartyPayment) {
         mAuthenticator.getMatchingCredentialIds(
                 relyingPartyId,
                 credentialIds,
@@ -246,6 +249,7 @@ public class InternalAuthenticator {
                 long nativeInternalAuthenticatorAndroid, boolean isUVPAA);
 
         void invokeGetMatchingCredentialIdsResponse(
-                long nativeInternalAuthenticatorAndroid, byte[][] matchingCredentialIds);
+                long nativeInternalAuthenticatorAndroid,
+                @JniType("std::vector<std::vector<uint8_t>>") byte[][] matchingCredentialIds);
     }
 }

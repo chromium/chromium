@@ -248,6 +248,7 @@ public class PaymentRequestSpec {
 
         byte[] getPaymentDetails(JniPtr<NativePaymentRequestSpec> self);
 
+        @JniType("std::vector<std::vector<uint8_t>>")
         byte[][] getMethodData(JniPtr<NativePaymentRequestSpec> self);
 
         byte[] getPaymentOptions(JniPtr<NativePaymentRequestSpec> self);

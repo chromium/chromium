@@ -491,7 +491,7 @@ public class TrustedVaultClient {
             long nativeTrustedVaultClientAndroid,
             @SecurityDomainId int securityDomainId,
             @JniType("GaiaId") GaiaId gaiaId,
-            byte[][] keys,
+            @JniType("std::vector<std::vector<uint8_t>>") byte[][] keys,
             int lastKeyVersion) {
         assert isNativeRegistered(nativeTrustedVaultClientAndroid, securityDomainId);
         get(securityDomainId).mBackend.storeKeys(gaiaId, Arrays.asList(keys), lastKeyVersion);

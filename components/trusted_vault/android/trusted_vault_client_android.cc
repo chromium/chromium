@@ -253,11 +253,9 @@ void TrustedVaultClientAndroid::StoreKeys(
     std::optional<TrustedVaultUserActionTriggerForUMA> trigger) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   JNIEnv* const env = base::android::AttachCurrentThread();
-  const base::android::ScopedJavaLocalRef<jobjectArray> java_keys =
-      base::android::ToJavaArrayOfByteArray(env, keys);
   Java_TrustedVaultClient_storeKeys(env, reinterpret_cast<intptr_t>(this),
                                     static_cast<int32_t>(security_domain_id_),
-                                    gaia_id, java_keys, last_key_version);
+                                    gaia_id, keys, last_key_version);
 }
 
 void TrustedVaultClientAndroid::MarkLocalKeysAsStale(
