@@ -867,18 +867,38 @@ void Canvas2DRecorderContext::reset() {
   ResetInternal();
 }
 
+namespace {
+
+// Returns true if `image_source` must always respect EXIF orientation,
+// regardless of CSS `image-orientation: none` on the destination 2D canvas.
+bool MustRespectImageOrientation(const CanvasImageSource* image_source) {
+  if (image_source->WouldTaintOrigin()) {
+    return true;
+  }
+  const CanvasRenderingContextHost* host = nullptr;
+  if (image_source->IsCanvasElement()) {
+    host = static_cast<const HTMLCanvasElement*>(image_source);
+  } else if (image_source->IsOffscreenCanvas()) {
+    host = static_cast<const OffscreenCanvas*>(image_source);
+  }
+  return host && host->IsImageBitmapRenderingContext();
+}
+
+}  // namespace
+
 RespectImageOrientationEnum
 Canvas2DRecorderContext::RespectImageOrientationInternal(
     CanvasImageSource* image_source) {
-  if (image_source->WouldTaintOrigin()) {
+  if (MustRespectImageOrientation(image_source)) {
     return kRespectImageOrientation;
   }
-  RespectImageOrientationEnum respect_orientation = RespectImageOrientation();
+  const RespectImageOrientationEnum respect_orientation =
+      RespectImageOrientation();
   // `RespectImageOrientation()` can synchronously update style and layout,
-  // which could mutate `image_source` into a cross-origin source. Re-check
-  // tainting so cross-origin images always respect EXIF orientation.
+  // which could mutate `image_source` into a cross-origin or `bitmaprenderer`
+  // source via JS re-entry. Re-check so both always respect EXIF orientation.
   if (respect_orientation != kRespectImageOrientation &&
-      image_source->WouldTaintOrigin()) {
+      MustRespectImageOrientation(image_source)) {
     return kRespectImageOrientation;
   }
   return respect_orientation;

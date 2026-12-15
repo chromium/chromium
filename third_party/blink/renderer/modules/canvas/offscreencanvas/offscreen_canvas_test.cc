@@ -46,6 +46,7 @@
 #include "third_party/blink/renderer/core/html/canvas/unique_font_selector.h"
 #include "third_party/blink/renderer/core/imagebitmap/image_bitmap.h"
 #include "third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.h"
+#include "third_party/blink/renderer/modules/canvas/canvas2d/canvas_rendering_context_2d.h"
 #include "third_party/blink/renderer/modules/canvas/htmlcanvas/html_canvas_element_module.h"
 #include "third_party/blink/renderer/modules/canvas/imagebitmap/image_bitmap_rendering_context.h"
 #include "third_party/blink/renderer/modules/canvas/offscreencanvas2d/offscreen_canvas_rendering_context_2d.h"
@@ -788,6 +789,80 @@ TEST_F(OffscreenCanvasTest,
   mapping.reset();
   software_si.reset();
   std::move(sw_release_callback).Run(gpu::SyncToken(), /*is_lost=*/false);
+}
+
+// Tests that `ElementSize` and `CanvasRenderingContext2D::drawImage` respect
+// EXIF orientation on both `<canvas>` and `OffscreenCanvas` `bitmaprenderer`
+// sources even when CSS `image-orientation: none` is set.
+TEST_F(OffscreenCanvasTest,
+       BitmapRendererElementSizeAndDrawImageIgnoreImageOrientationNone) {
+  ScriptState::Scope scope(GetScriptState());
+  GetDocument().documentElement()->SetInnerHTMLWithoutTrustedTypes(
+      "<body>"
+      "<canvas id='src_br' width='10' height='10'></canvas>"
+      "<canvas id='dst_2d' style='image-orientation: none' width='4' "
+      "height='8'></canvas>"
+      "</body>");
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+
+  auto* src_canvas = To<HTMLCanvasElement>(
+      GetDocument().getElementById(AtomicString("src_br")));
+  auto* dst_canvas = To<HTMLCanvasElement>(
+      GetDocument().getElementById(AtomicString("dst_2d")));
+  auto* src_ctx = static_cast<ImageBitmapRenderingContext*>(
+      src_canvas->GetCanvasRenderingContext(
+          GetWindow(), "bitmaprenderer",
+          CanvasContextCreationAttributesCore()));
+  CanvasContextCreationAttributesCore dst_attrs;
+  dst_attrs.will_read_frequently =
+      CanvasContextCreationAttributesCore::WillReadFrequently::kTrue;
+  auto* dst_ctx = static_cast<CanvasRenderingContext2D*>(
+      dst_canvas->GetCanvasRenderingContext(GetWindow(), "2d", dst_attrs));
+  ASSERT_EQ(dst_ctx->RespectImageOrientation(), kDoNotRespectImageOrientation);
+
+  auto expect_drawn_exif6 = [&]() {
+    scoped_refptr<StaticBitmapImage> drawn =
+        dst_ctx->PaintRenderingResultsToSnapshot(kFrontBuffer);
+    ASSERT_TRUE(drawn);
+    sk_sp<SkImage> sw_image = drawn->PaintImageForCurrentFrame().GetSwSkImage();
+    ASSERT_TRUE(sw_image);
+    SkBitmap bitmap;
+    bitmap.allocPixels(SkImageInfo::MakeN32Premul(4, 8));
+    ASSERT_TRUE(
+        sw_image->readPixels(/*context=*/nullptr, bitmap.pixmap(), 0, 0));
+    ExpectExif6Corners(bitmap.pixmap());
+  };
+
+  src_ctx->transferFromImageBitmap(
+      MakeGarbageCollected<ImageBitmap>(CreateOrientedTestImage(
+          8, 4, ImageOrientationEnum::kOriginRightTop, /*origin_clean=*/true)),
+      ASSERT_NO_EXCEPTION);
+  EXPECT_EQ(src_canvas->ElementSize(gfx::SizeF(), kRespectImageOrientation),
+            gfx::SizeF(4, 8));
+  EXPECT_EQ(
+      src_canvas->ElementSize(gfx::SizeF(), kDoNotRespectImageOrientation),
+      gfx::SizeF(4, 8));
+  dst_ctx->drawImage(src_canvas, 0, 0, 4, 8, 0, 0, 4, 8, ASSERT_NO_EXCEPTION);
+  expect_drawn_exif6();
+
+  auto* src_offscreen = OffscreenCanvas::Create(GetScriptState(), 10, 10);
+  auto* src_offscreen_ctx = static_cast<ImageBitmapRenderingContext*>(
+      src_offscreen->GetCanvasRenderingContext(
+          GetWindow(),
+          CanvasRenderingContext::CanvasRenderingAPI::kBitmaprenderer, {}));
+  src_offscreen_ctx->transferFromImageBitmap(
+      MakeGarbageCollected<ImageBitmap>(CreateOrientedTestImage(
+          8, 4, ImageOrientationEnum::kOriginRightTop, /*origin_clean=*/true)),
+      ASSERT_NO_EXCEPTION);
+  EXPECT_EQ(src_offscreen->ElementSize(gfx::SizeF(), kRespectImageOrientation),
+            gfx::SizeF(4, 8));
+  EXPECT_EQ(
+      src_offscreen->ElementSize(gfx::SizeF(), kDoNotRespectImageOrientation),
+      gfx::SizeF(4, 8));
+  dst_ctx->clearRect(0, 0, 4, 8);
+  dst_ctx->drawImage(src_offscreen, 0, 0, 4, 8, 0, 0, 4, 8,
+                     ASSERT_NO_EXCEPTION);
+  expect_drawn_exif6();
 }
 
 const TestParams kTestCases[] = {

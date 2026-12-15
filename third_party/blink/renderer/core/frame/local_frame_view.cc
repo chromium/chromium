@@ -249,7 +249,13 @@ std::optional<cc::PaintRecord> GetCanvasSnapshot(DOMNodeId id) {
       DCHECK(!snapshot->IsTextureBacked());
       PaintRecordBuilder builder;
       gfx::RectF dest_rect(nested_layout_obj->ReplacedContentRect());
-      gfx::RectF src_rect(gfx::SizeF(nested_canvas->Size()));
+      // For `bitmaprenderer`, `transferFromImageBitmap()` replaces the output
+      // bitmap without changing `nested_canvas->Size()`, and `DrawImage()`
+      // expects `src_rect` in raw coded pixel coordinates when applying
+      // `snapshot`'s orientation.
+      gfx::RectF src_rect(nested_canvas->IsImageBitmapRenderingContext()
+                              ? gfx::SizeF(snapshot->Size())
+                              : gfx::SizeF(nested_canvas->Size()));
       {
         DrawingRecorder recorder(
             builder.Context(), *nested_canvas->GetLayoutObject(),

@@ -35,6 +35,8 @@
 #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
 #include "third_party/blink/renderer/core/html/canvas/image_data.h"
 #include "third_party/blink/renderer/core/html/html_image_element.h"
+#include "third_party/blink/renderer/core/imagebitmap/image_bitmap.h"
+#include "third_party/blink/renderer/core/layout/geometry/physical_rect.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/loader/resource/image_resource_content.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
@@ -48,9 +50,12 @@
 #include "third_party/blink/renderer/modules/canvas/canvas2d/mesh_2d_uv_buffer.h"
 #include "third_party/blink/renderer/modules/canvas/canvas2d/mesh_2d_vertex_buffer.h"
 #include "third_party/blink/renderer/modules/canvas/imagebitmap/image_bitmap_factories.h"
+#include "third_party/blink/renderer/modules/canvas/imagebitmap/image_bitmap_rendering_context.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
+#include "third_party/blink/renderer/platform/graphics/canvas_drawable_paint_record.h"
+#include "third_party/blink/renderer/platform/graphics/image_orientation.h"
 #include "third_party/blink/renderer/platform/graphics/paint/drawing_recorder.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_record_builder.h"
 #include "third_party/blink/renderer/platform/graphics/unaccelerated_static_bitmap_image.h"
@@ -63,8 +68,10 @@
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/core/SkImage.h"
 #include "third_party/skia/include/core/SkPoint.h"
+#include "third_party/skia/include/core/SkRect.h"
 #include "v8/include/v8-context.h"
 #include "v8/include/v8-local-handle.h"
 
@@ -947,6 +954,147 @@ TEST_F(CanvasRenderingContext2DAPITest,
   // Filtering with strip_read_back_disallowed_ops=true omits the tainted
   // canvas's DrawImageRectOp rather than leaving the snapshot pixels behind.
   EXPECT_EQ(raster_filtered_pixel(tainted_record), SK_ColorTRANSPARENT);
+}
+
+namespace {
+
+constexpr int kBitmapRendererTargetSize = 4;
+
+struct BitmapRendererOrientationCase {
+  const char* name;
+  ImageOrientationEnum orientation;
+  SkColor tl;
+  SkColor tr;
+  SkColor bl;
+  SkColor br;
+};
+
+constexpr BitmapRendererOrientationCase kBitmapRendererOrientationCases[] = {
+    {"EXIF 1 (default)", ImageOrientationEnum::kOriginTopLeft, SK_ColorRED,
+     SK_ColorGREEN, SK_ColorBLUE, SK_ColorYELLOW},
+    {"EXIF 6 (90 deg CW)", ImageOrientationEnum::kOriginRightTop, SK_ColorBLUE,
+     SK_ColorRED, SK_ColorYELLOW, SK_ColorGREEN},
+};
+
+// Creates an 8x4 four-quadrant image (TL=red, TR=green, BL=blue, BR=yellow)
+// tagged with `orientation`. Non-square coded dimensions exceed both the 2x2
+// test canvas `Size()` and the 4x4 raster target so cropping or mis-oriented
+// `src_rect` changes the corner colors.
+scoped_refptr<UnacceleratedStaticBitmapImage> CreateFourQuadrantOrientedImage(
+    ImageOrientationEnum orientation) {
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(8, 4);
+  bitmap.erase(SK_ColorRED, SkIRect::MakeXYWH(0, 0, 4, 2));
+  bitmap.erase(SK_ColorGREEN, SkIRect::MakeXYWH(4, 0, 4, 2));
+  bitmap.erase(SK_ColorBLUE, SkIRect::MakeXYWH(0, 2, 4, 2));
+  bitmap.erase(SK_ColorYELLOW, SkIRect::MakeXYWH(4, 2, 4, 2));
+  bitmap.setImmutable();
+  return UnacceleratedStaticBitmapImage::Create(
+      SkImages::RasterFromBitmap(bitmap), orientation);
+}
+
+SkBitmap RasterizeRecord(const cc::PaintRecord& record) {
+  SkBitmap out;
+  out.allocN32Pixels(kBitmapRendererTargetSize, kBitmapRendererTargetSize);
+  out.eraseColor(SK_ColorTRANSPARENT);
+  SkCanvas sk_canvas(out);
+  record.Playback(&sk_canvas);
+  return out;
+}
+
+void ExpectQuadrantCorners(const SkBitmap& bitmap,
+                           const BitmapRendererOrientationCase& tc) {
+  constexpr int kMax = kBitmapRendererTargetSize - 1;
+  EXPECT_EQ(bitmap.getColor(0, 0), tc.tl);
+  EXPECT_EQ(bitmap.getColor(kMax, 0), tc.tr);
+  EXPECT_EQ(bitmap.getColor(0, kMax), tc.bl);
+  EXPECT_EQ(bitmap.getColor(kMax, kMax), tc.br);
+}
+
+}  // namespace
+
+// Tests that `HTMLCanvasElement::PaintInternal` uses the transferred bitmap's
+// raw coded size as `src_rect` (rather than the mismatched canvas `Size()`)
+// for both default-oriented and EXIF-rotated `bitmaprenderer` snapshots.
+TEST_F(CanvasRenderingContext2DAPITest,
+       BitmapRendererPaintInternalUsesSnapshotSizeAndOrientation) {
+  ScriptState::Scope scope(GetScriptState());
+  SetBodyInnerHTML("<canvas id='br' width='2' height='2'></canvas>");
+  auto* canvas =
+      To<HTMLCanvasElement>(GetDocument().getElementById(AtomicString("br")));
+  auto* context = static_cast<ImageBitmapRenderingContext*>(
+      canvas->GetCanvasRenderingContext(GetDocument().GetExecutionContext(),
+                                        "bitmaprenderer",
+                                        CanvasContextCreationAttributesCore()));
+  ASSERT_NE(context, nullptr);
+  UpdateAllLifecyclePhasesForTest();
+
+  const gfx::Rect target_rect(kBitmapRendererTargetSize,
+                              kBitmapRendererTargetSize);
+  for (const auto& tc : kBitmapRendererOrientationCases) {
+    SCOPED_TRACE(tc.name);
+    context->transferFromImageBitmap(
+        MakeGarbageCollected<ImageBitmap>(
+            CreateFourQuadrantOrientedImage(tc.orientation)),
+        ASSERT_NO_EXCEPTION);
+
+    PaintRecordBuilder builder;
+    {
+      DrawingRecorder recorder(builder.Context(), *canvas->GetLayoutObject(),
+                               DisplayItem::kDocumentBackground, target_rect);
+      canvas->Paint(builder.Context(), PhysicalRect(target_rect),
+                    /*flatten_composited_layers=*/true);
+    }
+    ExpectQuadrantCorners(RasterizeRecord(builder.EndRecording()), tc);
+  }
+}
+
+// Tests that `LocalFrameView::GetCanvasSnapshot` uses the transferred bitmap's
+// raw coded size as `src_rect` when snapshotting a nested `bitmaprenderer`
+// canvas for HTML-in-Canvas.
+TEST_F(CanvasRenderingContext2DSimTest,
+       BitmapRendererNestedCanvasSnapshotUsesSnapshotSizeAndOrientation) {
+  ScopedCanvasDrawElementForTest forced_canvas_draw_element_feature(true);
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <body style="margin: 0;">
+      <canvas id="c" width="20" height="20" content="drawable">
+        <div id="holder" drawable style="width: 4px; height: 4px;">
+          <canvas id="nested" width="2" height="2"
+                  style="display: block; width: 4px; height: 4px;"></canvas>
+        </div>
+      </canvas>
+    </body>
+  )HTML");
+  Compositor().BeginFrame();
+
+  ScriptState* script_state =
+      ToScriptStateForMainWorld(GetDocument().GetFrame());
+  ScriptState::Scope scope(script_state);
+  auto* outer =
+      To<HTMLCanvasElement>(GetDocument().getElementById(AtomicString("c")));
+  auto* nested = To<HTMLCanvasElement>(
+      GetDocument().getElementById(AtomicString("nested")));
+  auto* nested_ctx = static_cast<ImageBitmapRenderingContext*>(
+      nested->GetCanvasRenderingContext(ExecutionContext::From(script_state),
+                                        "bitmaprenderer",
+                                        CanvasContextCreationAttributesCore()));
+  ASSERT_NE(nested_ctx, nullptr);
+  Element* holder = GetDocument().getElementById(AtomicString("holder"));
+
+  for (const auto& tc : kBitmapRendererOrientationCases) {
+    SCOPED_TRACE(tc.name);
+    nested_ctx->transferFromImageBitmap(
+        MakeGarbageCollected<ImageBitmap>(
+            CreateFourQuadrantOrientedImage(tc.orientation)),
+        ASSERT_NO_EXCEPTION);
+    std::optional<CanvasDrawablePaintRecord> drawable_record =
+        outer->GetCanvasDrawablePaintRecord(holder->GetDomNodeId());
+    ASSERT_TRUE(drawable_record.has_value());
+    ExpectQuadrantCorners(RasterizeRecord(drawable_record->record), tc);
+  }
 }
 
 TEST_F(CanvasRenderingContext2DAPITest, AccentColorTracksCanvasStyle) {

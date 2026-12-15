@@ -427,6 +427,18 @@ scoped_refptr<Image> OffscreenCanvas::GetSourceImageForCanvas(
   return image;
 }
 
+gfx::SizeF OffscreenCanvas::ElementSize(
+    const gfx::SizeF& default_object_size,
+    const RespectImageOrientationEnum) const {
+  if (IsImageBitmapRenderingContext()) {
+    scoped_refptr<Image> image = RenderingContext()->GetImage();
+    if (image) {
+      return gfx::SizeF(image->PreferredDisplaySize());
+    }
+  }
+  return gfx::SizeF(width(), height());
+}
+
 ScriptPromise<ImageBitmap> OffscreenCanvas::CreateImageBitmap(
     ScriptState* script_state,
     std::optional<gfx::Rect> crop_rect,

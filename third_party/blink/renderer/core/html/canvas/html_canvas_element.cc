@@ -1395,7 +1395,12 @@ void HTMLCanvasElement::PaintInternal(GraphicsContext& context,
         !context_ || context_->CreationAttributes().alpha
             ? SkBlendMode::kSrcOver
             : SkBlendMode::kSrc;
-    gfx::RectF src_rect((gfx::SizeF(Size())));
+    // For `bitmaprenderer`, `transferFromImageBitmap()` replaces the output
+    // bitmap without changing `Size()`, and `DrawImage()` expects `src_rect`
+    // in raw coded pixel coordinates when applying `snapshot`'s orientation.
+    gfx::RectF src_rect(IsImageBitmapRenderingContext()
+                            ? gfx::SizeF(snapshot->Size())
+                            : gfx::SizeF(Size()));
 
     // GraphicsContext cannot handle gpu resource serialization.
     snapshot = snapshot->MakeUnaccelerated();
@@ -2077,7 +2082,7 @@ gfx::SizeF HTMLCanvasElement::ElementSize(
   if (IsImageBitmapRenderingContext()) {
     scoped_refptr<Image> image = RenderingContext()->GetImage();
     if (image) {
-      return gfx::SizeF(image->width(), image->height());
+      return gfx::SizeF(image->PreferredDisplaySize());
     }
     return gfx::SizeF(0, 0);
   }

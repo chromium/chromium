@@ -135,6 +135,31 @@ for (const orientation of ORIENTATIONS) {
     actualCtx.drawImage(placeholder, 0, 0);
     assertCanvasPixelsMatch(actualCtx, refCtx, expectedWidth, expectedHeight);
   }, `Same-origin OffscreenCanvas placeholder renders oriented pixels for EXIF orientation ${orientation}`);
+
+  promise_test(async () => {
+    const img = await loadImage(`${SAME_ORIGIN_BASE}/squares_${orientation}.jpg`);
+    const expectedWidth = img.naturalWidth;
+    const expectedHeight = img.naturalHeight;
+
+    const refCanvas = document.createElement("canvas");
+    refCanvas.width = expectedWidth;
+    refCanvas.height = expectedHeight;
+    const refCtx = refCanvas.getContext("2d");
+    refCtx.drawImage(img, 0, 0);
+
+    const bitmap = await createImageBitmap(img);
+    const canvas = document.createElement("canvas");
+    canvas.width = 10;
+    canvas.height = 10;
+    canvas.getContext("bitmaprenderer").transferFromImageBitmap(bitmap);
+
+    const actualCanvas = document.createElement("canvas");
+    actualCanvas.width = expectedWidth;
+    actualCanvas.height = expectedHeight;
+    const actualCtx = actualCanvas.getContext("2d");
+    actualCtx.drawImage(canvas, 0, 0);
+    assertCanvasPixelsMatch(actualCtx, refCtx, expectedWidth, expectedHeight);
+  }, `Same-origin bitmaprenderer canvas drawImage renders oriented pixels for EXIF orientation ${orientation}`);
 }
 </script>
 </body>
