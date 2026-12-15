@@ -7,7 +7,6 @@
 
 #include <string_view>
 
-#include "chrome/browser/ash/input_method/suggester.h"
 #include "components/prefs/pref_service.h"
 
 namespace ash {
@@ -19,14 +18,14 @@ bool IsPredictiveWritingPrefEnabled(const PrefService& pref_service,
 bool IsDiacriticsOnLongpressPrefEnabled(PrefService* pref_service,
                                         std::string_view engine_id);
 
-int GetPrefValue(std::string_view pref_name, Profile& profile);
+int GetPrefValue(std::string_view pref_name, PrefService& pref_service);
 
 // Increment int value for the given pref_name by 1 every time the function is
 // called. The function has no effect after the int value becomes equal to the
 // max_value.
 void IncrementPrefValueUntilCapped(std::string_view pref_name,
                                    int max_value,
-                                   Profile& profile);
+                                   PrefService& pref_service);
 
 }  // namespace input_method
 }  // namespace ash

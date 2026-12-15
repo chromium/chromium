@@ -414,7 +414,7 @@ void AutocorrectManager::ProcessSetAutocorrectRangeDone(
       /*start_time=*/base::TimeTicks::Now(),
       /*virtual_keyboard_visible=*/IsVkAutocorrect(),
       /*learn_more_button_visible=*/
-      GetPrefValue(kUndoWindowShowSettingCount, *profile_) <
+      GetPrefValue(kUndoWindowShowSettingCount, *profile_->GetPrefs()) <
           kUndoWindowShowSettingMaxCount);
 
   LogAssistiveAutocorrectInternalState(
@@ -1023,7 +1023,8 @@ void AutocorrectManager::ShowUndoWindow(gfx::Range range,
           true);
     }
     IncrementPrefValueUntilCapped(kUndoWindowShowSettingCount,
-                                  kUndoWindowShowSettingMaxCount, *profile_);
+                                  kUndoWindowShowSettingMaxCount,
+                                  *profile_->GetPrefs());
     pending_autocorrect_->window_shown_logged = true;
   }
 

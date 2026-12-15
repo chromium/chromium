@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "ash/constants/ash_pref_names.h"
+#include "base/strings/strcat.h"
 #include "base/values.h"
 #include "chrome/browser/ash/input_method/input_method_settings.h"
 #include "chrome/browser/ash/input_method/input_method_settings_consts.h"
@@ -36,8 +37,8 @@ bool IsDiacriticsOnLongpressPrefEnabled(PrefService* pref_service,
   return pref_service->GetBoolean(ash::prefs::kLongPressDiacriticsEnabled);
 }
 
-int GetPrefValue(std::string_view pref_name, Profile& profile) {
-  ScopedDictPrefUpdate update(profile.GetPrefs(),
+int GetPrefValue(std::string_view pref_name, PrefService& pref_service) {
+  ScopedDictPrefUpdate update(&pref_service,
                               prefs::kAssistiveInputFeatureSettings);
   auto value = update->FindInt(pref_name);
   if (!value.has_value()) {
@@ -49,10 +50,10 @@ int GetPrefValue(std::string_view pref_name, Profile& profile) {
 
 void IncrementPrefValueUntilCapped(std::string_view pref_name,
                                    int max_value,
-                                   Profile& profile) {
-  int value = GetPrefValue(pref_name, profile);
+                                   PrefService& pref_service) {
+  int value = GetPrefValue(pref_name, pref_service);
   if (value < max_value) {
-    ScopedDictPrefUpdate update(profile.GetPrefs(),
+    ScopedDictPrefUpdate update(&pref_service,
                                 ash::prefs::kAssistiveInputFeatureSettings);
     update->Set(pref_name, value + 1);
   }
