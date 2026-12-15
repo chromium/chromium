@@ -504,7 +504,17 @@ suite('SettingsSearch2026', () => {
     createSettingsUi();
     assertFalse(!!ui.shadowRoot.querySelector('settings-search-dropdown'));
 
+    // Stub the legacy in-page search. Searching every lazy-loaded section
+    // would otherwise keep running after the test ends and stall the suite
+    // for tens of seconds on slow bots.
+    let searchedQuery: string|null = null;
+    ui.$.main.searchContents = (query: string) => {
+      searchedQuery = query;
+      return Promise.resolve();
+    };
+
     searchField.setValue('theme');
+    assertEquals('theme', searchedQuery);
     assertEquals(0, handler.getCallCount('search'));
     assertEquals(
         'search=theme', Router.getInstance().getQueryParameters().toString());
