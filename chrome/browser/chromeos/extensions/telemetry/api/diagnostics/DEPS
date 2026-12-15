@@ -13,12 +13,12 @@ include_rules = [
   # this list.
   "+chrome/browser/chromeos/extensions/telemetry/api/common",
   "+chrome/browser/chromeos/extensions/telemetry/api/routines",
-  "+chrome/test",
 ]
 
 specific_include_rules = {
   "diagnostics_api_v2_browsertest\\.cc": [
     "+chrome/browser/ui/tabs/tab_enums.h",
     "+chrome/browser/ui/tabs/tab_strip_model.h",
+    "+chrome/test",
   ],
 }

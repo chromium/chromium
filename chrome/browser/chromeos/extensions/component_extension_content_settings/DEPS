@@ -13,7 +13,6 @@ include_rules = [
   # dependencies to this list.
   "+chrome/browser/extensions/component_extensions_allowlist/allowlist.h",
   "+chrome/browser/profiles",
-  "+chrome/test",
 ]
 
 specific_include_rules = {
@@ -21,5 +20,6 @@ specific_include_rules = {
   "component_extension_content_settings_provider_unittest\\.cc": [
     "+chrome/browser/content_settings/host_content_settings_map_factory.h",
     "+chrome/common/extensions/extension_constants.h",
+    "+chrome/test",
   ],
 }

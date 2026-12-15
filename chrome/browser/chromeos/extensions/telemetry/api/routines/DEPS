@@ -12,7 +12,6 @@ include_rules = [
   # b/332804822. Whenever possible, avoid adding new //chrome dependencies to
   # this list.
   "+chrome/browser/chromeos/extensions/telemetry/api/common",
-  "+chrome/test",
 ]
 
 specific_include_rules = {
@@ -22,6 +21,7 @@ specific_include_rules = {
     "+chrome/browser/ui/navigator/browser_navigator_params.h",
     "+chrome/browser/ui/tabs/tab_enums.h",
     "+chrome/browser/ui/tabs/tab_strip_model.h",
+    "+chrome/test",
   ],
   "(diagnostic_routine_manager_browsertest\\.cc|diagnostic_routine_observation_browsertest\\.cc)": [
     "+chrome/browser/profiles/profile.h",
