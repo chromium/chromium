@@ -98,26 +98,41 @@ class TrustedVaultClient {
   virtual void AddObserver(Observer* observer) = 0;
   virtual void RemoveObserver(Observer* observer) = 0;
 
-  // Attempts to fetch decryption keys and their versions, required by
-  // consumers (such as sync or passkeys) to resume. Implementations are
-  // expected to NOT prompt the user for actions. `cb` is called on completion
-  // with known keys and their versions (ordered by ascending version from
-  // oldest to newest, where the last element is the most recent), or an empty
-  // list if none are known.
+  // Asynchronously fetches the encryption keys for `account_info` without
+  // prompting the user.
+  //
+  // `cb` is invoked with the known keys ordered by ascending version (oldest to
+  // newest; the last element is the most recent), or an empty list if none are
+  // available.
+  //
+  // Caching and rate limits:
+  // - Locally cached keys are returned directly unless they were marked stale.
+  // - If no usable keys are cached or keys were marked stale, the
+  //   implementation may contact the server to recover newer keys. Responses
+  //   confirming no newer keys exist are not throttled, so callers must not
+  //   poll `FetchKeys()` when it returns empty; wait for
+  //   `Observer::OnTrustedVaultKeysChanged()` instead.
   virtual void FetchKeys(
       const CoreAccountInfo& account_info,
       base::OnceCallback<void(const std::vector<TrustedVaultKeyAndVersion>&)>
           cb) = 0;
 
-  // Invoked when the result of FetchKeys() contains keys that cannot decrypt
-  // the pending cryptographer (Nigori) keys, which should only be possible if
-  // the provided keys are not up-to-date. |cb| is run upon completion and
-  // returns false if the call did not make any difference (e.g. the operation
-  // is unsupported) or true if some change may have occurred (which indicates a
-  // second FetchKeys() attempt is worth). During the execution, before |cb| is
-  // invoked, the behavior is unspecified if FetchKeys() is invoked, that is,
-  // FetchKeys() may or may not treat existing keys as stale (only guaranteed
-  // upon completion of MarkLocalKeysAsStale()).
+  // Marks locally cached keys for `account_info` as potentially out of date so
+  // the next `FetchKeys()` contacts the server to verify them or fetch newer
+  // keys.
+  //
+  // `cb` is invoked with `true` if local state may have changed (meaning a
+  // follow-up `FetchKeys()` is worthwhile), or `false` if the call had no
+  // effect (e.g. keys were already stale, absent, or the operation is
+  // unsupported).
+  //
+  // Usage rules:
+  // - Wait for `cb` before calling `FetchKeys()`; calling `FetchKeys()` while
+  //   `MarkLocalKeysAsStale()` is in flight has unspecified ordering.
+  // - Do not run `MarkLocalKeysAsStale()` + `FetchKeys()` in a retry loop.
+  //   Server checks that confirm keys are up to date are not throttled, so
+  //   limit this flow to decryption failures, explicit reset signals, or
+  //   user-initiated encryption flows, and cap retries (typically to one).
   virtual void MarkLocalKeysAsStale(const CoreAccountInfo& account_info,
                                     base::OnceCallback<void(bool)> cb) = 0;
 

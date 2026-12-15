@@ -4,7 +4,9 @@
 
 #include "components/trusted_vault/physical_device_recovery_factor.h"
 
+#include "base/feature_list.h"
 #include "base/task/bind_post_task.h"
+#include "components/trusted_vault/features.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
 #include "components/trusted_vault/securebox.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
@@ -324,12 +326,20 @@ void PhysicalDeviceRecoveryFactor::OnKeysDownloaded(
       break;
     }
     case TrustedVaultDownloadKeysStatus::kNoNewKeys: {
-      // The registration itself exists, but there's no additional keys to
-      // download. This is bad because key download attempts are triggered for
-      // the case where local keys have been marked as stale, which means the
-      // user is likely in an unrecoverable state.
-      connection_->RecordFailedRequestForThrottling(primary_account_,
-                                                    security_domain_id);
+      // Behind `kTrustedVaultClearLocalStateOnReset`, do not throttle
+      // `kNoNewKeys` (matching mobile platforms): confirming current keys is
+      // expected during user-initiated freshness checks (e.g. passkeys) and
+      // reset verification, and callers are expected not to loop
+      // `MarkLocalKeysAsStale()` + `FetchKeys()` or poll `FetchKeys()` when no
+      // keys are cached.
+      if (!base::FeatureList::IsEnabled(kTrustedVaultClearLocalStateOnReset)) {
+        // The registration itself exists, but there's no additional keys to
+        // download. This is bad because key download attempts are triggered for
+        // the case where local keys have been marked as stale, which means the
+        // user is likely in an unrecoverable state.
+        connection_->RecordFailedRequestForThrottling(primary_account_,
+                                                      security_domain_id);
+      }
       recovery_status = RecoveryStatus::kNoNewKeys;
       break;
     }

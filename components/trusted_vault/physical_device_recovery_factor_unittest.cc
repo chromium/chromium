@@ -15,8 +15,10 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/signin/public/identity_manager/account_info.h"
+#include "components/trusted_vault/features.h"
 #include "components/trusted_vault/local_domains_storage.h"
 #include "components/trusted_vault/local_recovery_factor.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
@@ -38,6 +40,7 @@ namespace trusted_vault {
 using testing::_;
 using testing::ElementsAre;
 using testing::Eq;
+using testing::IsEmpty;
 using testing::Mock;
 using testing::NiceMock;
 using testing::Return;
@@ -553,6 +556,9 @@ TEST_F(PhysicalDeviceRecoveryFactorTest, ShouldThrottleKeysDownloading) {
 
 TEST_F(PhysicalDeviceRecoveryFactorTest,
        ShouldThrottleIfDownloadingReturnedNoNewKeys) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      kTrustedVaultClearLocalStateOnReset);
   StoreKeysAndMimicDeviceRegistration(account_info(), {kVaultKey},
                                       kLastKeyVersion);
 
@@ -591,6 +597,86 @@ TEST_F(PhysicalDeviceRecoveryFactorTest,
       /*expected_bucket_count=*/1);
 
   Mock::VerifyAndClearExpectations(connection());
+}
+
+TEST_F(PhysicalDeviceRecoveryFactorTest,
+       ShouldNotThrottleIfDownloadingReturnedNoNewKeysWhenEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kTrustedVaultClearLocalStateOnReset);
+  StoreKeysAndMimicDeviceRegistration(account_info(), {kVaultKey},
+                                      kLastKeyVersion);
+
+  TrustedVaultConnection::DownloadNewKeysCallback download_keys_callback;
+  ON_CALL(*connection(),
+          DownloadNewKeys(account_info(), Eq(SecurityDomainId::kChromeSync), _,
+                          _, _))
+      .WillByDefault(
+          [&](const CoreAccountInfo&, SecurityDomainId,
+              const std::vector<TrustedVaultKeyAndVersion>&,
+              std::unique_ptr<SecureBoxKeyPair> key_pair,
+              TrustedVaultConnection::DownloadNewKeysCallback callback) {
+            download_keys_callback = std::move(callback);
+            return std::make_unique<TrustedVaultConnection::Request>();
+          });
+
+  base::HistogramTester histogram_tester;
+  base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
+      recovery_callback;
+  recovery_factor()->AttemptRecovery(SecurityDomainId::kChromeSync,
+                                     recovery_callback.Get());
+  ASSERT_FALSE(download_keys_callback.is_null());
+
+  EXPECT_CALL(*connection(), RecordFailedRequestForThrottling).Times(0);
+  EXPECT_CALL(
+      recovery_callback,
+      Run(SecurityDomainId::kChromeSync,
+          LocalRecoveryFactor::RecoveryStatus::kNoNewKeys, IsEmpty(), 0));
+  std::move(download_keys_callback)
+      .Run(TrustedVaultDownloadKeysStatus::kNoNewKeys,
+           std::vector<std::vector<uint8_t>>(), 0);
+  histogram_tester.ExpectUniqueSample(
+      "TrustedVault.DownloadKeysStatus." +
+          GetLocalRecoveryFactorNameForUma(
+              LocalRecoveryFactorType::kPhysicalDevice) +
+          "." + GetSecurityDomainNameForUma(SecurityDomainId::kChromeSync),
+      /*sample=*/TrustedVaultDownloadKeysStatusForUMA::kNoNewKeys,
+      /*expected_bucket_count=*/1);
+}
+
+TEST_F(PhysicalDeviceRecoveryFactorTest,
+       ShouldStillThrottleOtherErrorWhenClearLocalStateOnResetEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kTrustedVaultClearLocalStateOnReset);
+  StoreKeysAndMimicDeviceRegistration(account_info(), {kVaultKey},
+                                      kLastKeyVersion);
+
+  TrustedVaultConnection::DownloadNewKeysCallback download_keys_callback;
+  ON_CALL(*connection(),
+          DownloadNewKeys(account_info(), Eq(SecurityDomainId::kChromeSync), _,
+                          _, _))
+      .WillByDefault(
+          [&](const CoreAccountInfo&, SecurityDomainId,
+              const std::vector<TrustedVaultKeyAndVersion>&,
+              std::unique_ptr<SecureBoxKeyPair> key_pair,
+              TrustedVaultConnection::DownloadNewKeysCallback callback) {
+            download_keys_callback = std::move(callback);
+            return std::make_unique<TrustedVaultConnection::Request>();
+          });
+
+  base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
+      recovery_callback;
+  recovery_factor()->AttemptRecovery(SecurityDomainId::kChromeSync,
+                                     recovery_callback.Get());
+  ASSERT_FALSE(download_keys_callback.is_null());
+
+  EXPECT_CALL(*connection(), RecordFailedRequestForThrottling(
+                                 _, SecurityDomainId::kChromeSync));
+  EXPECT_CALL(recovery_callback,
+              Run(SecurityDomainId::kChromeSync,
+                  LocalRecoveryFactor::RecoveryStatus::kFailure, _, _));
+  std::move(download_keys_callback)
+      .Run(TrustedVaultDownloadKeysStatus::kOtherError,
+           std::vector<std::vector<uint8_t>>(), 0);
 }
 
 TEST_F(PhysicalDeviceRecoveryFactorTest, ShouldDownloadNewKeys) {
