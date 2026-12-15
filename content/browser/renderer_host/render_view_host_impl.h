@@ -407,6 +407,12 @@ class CONTENT_EXPORT RenderViewHostImpl
   // the renderer crashes.
   bool renderer_view_created_ = false;
 
+  // Whether a renderer process exit has been reported to `delegate_` since the
+  // renderer-side `blink::WebView` was last created. Used to avoid reporting
+  // the exit again when the browser later ends the process because nothing
+  // live is left in it.
+  bool reported_renderer_exit_ = false;
+
   // Routing ID for the main frame's RenderFrameHost.
   int main_frame_routing_id_;
 
