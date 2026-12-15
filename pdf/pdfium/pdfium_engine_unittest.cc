@@ -2345,6 +2345,19 @@ class PDFiumEnginePageMutationTest : public PDFiumEngineTest {
     engine->InvalidateAllPages();
   }
 
+  void LoadPageSizes(PDFiumEngine* engine,
+                     const DocumentLayout::Options& options) {
+    engine->LoadPageSizes(options);
+  }
+
+  int GetVisiblePageIndex(PDFiumEngine* engine, FPDF_PAGE page) {
+    return engine->GetVisiblePageIndex(page);
+  }
+
+  const std::vector<uint32_t>& GetVisiblePages(PDFiumEngine* engine) const {
+    return engine->visible_pages_;
+  }
+
   void SetLastFocusedPage(PDFiumEngine* engine, int page_index) {
     engine->last_focused_page_ = page_index;
   }
@@ -2501,6 +2514,77 @@ TEST_P(PDFiumEnginePageMutationTest, ForEachPageMidIterationPageDeletion) {
   // Iteration should complete safely without crashing or accessing deleted
   // page.
   EXPECT_EQ(1, visited_count);
+}
+
+TEST_P(PDFiumEnginePageMutationTest, GetVisiblePageIndexDoesNotLoadPages) {
+  NiceMock<MockTestClient> client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine = InitializeEngine(
+      &client, FILE_PATH_LITERAL("annotation_form_fields.pdf"));
+  ASSERT_TRUE(engine);
+  ASSERT_EQ(2, engine->GetNumberOfPages());
+
+  engine->PluginSizeUpdated({1024, 4096});
+  ASSERT_TRUE(engine->IsPageVisible(0));
+  ASSERT_TRUE(engine->IsPageVisible(1));
+  // `SetCurrentPage(0)` loads page 0; unload it so an earlier visible page is
+  // unloaded before looking up page 1.
+  ASSERT_TRUE(GetPDFiumPage(*engine, 0).Unload());
+  ASSERT_FALSE(GetPDFiumPage(*engine, 0).page());
+
+  // Load only page 1; looking it up must not load page 0.
+  FPDF_PAGE page1 = GetPDFiumPage(*engine, 1).GetPage();
+  ASSERT_TRUE(page1);
+  EXPECT_EQ(1, GetVisiblePageIndex(engine.get(), page1));
+  EXPECT_FALSE(GetPDFiumPage(*engine, 0).page());
+  EXPECT_EQ(-1, GetVisiblePageIndex(engine.get(), nullptr));
+  EXPECT_FALSE(GetPDFiumPage(*engine, 0).page());
+}
+
+TEST_P(PDFiumEnginePageMutationTest, LoadPageSizesPrunesVisiblePages) {
+  NiceMock<MockTestClient> client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine = InitializeEngine(
+      &client, FILE_PATH_LITERAL("annotation_form_fields.pdf"));
+  ASSERT_TRUE(engine);
+  ASSERT_EQ(2, engine->GetNumberOfPages());
+
+  engine->PluginSizeUpdated({1024, 4096});
+  ASSERT_THAT(GetVisiblePages(engine.get()), ElementsAre(0, 1));
+
+  // Deleting page 1 and calling `LoadPageSizes()` directly should prune
+  // out-of-bounds indices from `visible_pages_` immediately.
+  FPDFPage_Delete(GetDoc(engine.get()), 1);
+  LoadPageSizes(engine.get(), DocumentLayout::Options());
+  ASSERT_EQ(1, engine->GetNumberOfPages());
+  EXPECT_THAT(GetVisiblePages(engine.get()), ElementsAre(0));
+  EXPECT_TRUE(engine->IsPageVisible(0));
+  EXPECT_FALSE(engine->IsPageVisible(1));
+
+  // Deleting the remaining page should empty `visible_pages_`.
+  FPDFPage_Delete(GetDoc(engine.get()), 0);
+  LoadPageSizes(engine.get(), DocumentLayout::Options());
+  ASSERT_EQ(0, engine->GetNumberOfPages());
+  EXPECT_THAT(GetVisiblePages(engine.get()), IsEmpty());
+  EXPECT_FALSE(engine->IsPageVisible(0));
+}
+
+TEST_P(PDFiumEnginePageMutationTest, InvalidateAllPagesWithZeroPages) {
+  NiceMock<MockTestClient> client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine = InitializeEngine(
+      &client, FILE_PATH_LITERAL("annotation_form_fields.pdf"));
+  ASSERT_TRUE(engine);
+  ASSERT_EQ(2, engine->GetNumberOfPages());
+
+  engine->PluginSizeUpdated({1024, 4096});
+  ASSERT_THAT(GetVisiblePages(engine.get()), ElementsAre(0, 1));
+
+  // Delete all pages and trigger `InvalidateAllPages()`. Even though
+  // `CalculateVisiblePages()` returns early when `pages_` is empty,
+  // `LoadPageSizes()` must still have cleared `visible_pages_`.
+  FPDFPage_Delete(GetDoc(engine.get()), 1);
+  FPDFPage_Delete(GetDoc(engine.get()), 0);
+  InvalidateAllPages(engine.get());
+  ASSERT_EQ(0, engine->GetNumberOfPages());
+  EXPECT_THAT(GetVisiblePages(engine.get()), IsEmpty());
 }
 
 INSTANTIATE_TEST_SUITE_P(All, PDFiumEnginePageMutationTest, testing::Bool());

@@ -4006,6 +4006,9 @@ std::vector<gfx::Size> PDFiumEngine::LoadPageSizes(
     if (most_visible_page_ >= static_cast<int>(new_page_count)) {
       most_visible_page_ = -1;
     }
+    std::erase_if(visible_pages_, [new_page_count](uint32_t page_index) {
+      return page_index >= new_page_count;
+    });
     // Clear deferred unloads to prevent stale, out-of-bounds indices. This is
     // guaranteed to be repopulated by the subsequent CalculateVisiblePages()
     // call.
@@ -4927,11 +4930,14 @@ gfx::Point PDFiumEngine::DeviceToScreen(const gfx::PointF& device_point) const {
 }
 
 int PDFiumEngine::GetVisiblePageIndex(FPDF_PAGE page) {
-  // Copy `visible_pages_` since it can change as a result of loading the page
-  // in GetPage(). See https://crbug.com/822091.
-  std::vector<uint32_t> visible_pages_copy(visible_pages_);
-  for (uint32_t page_index : visible_pages_copy) {
-    if (pages_[page_index]->GetPage() == page) {
+  if (!page) {
+    return -1;  // don't search the list for nullptr
+  }
+  for (uint32_t page_index : visible_pages_) {
+    // Don't call GetPage() because it can load pages and cause visible_pages_
+    // to change if XFA code changes the page count.
+    // See https://crbug.com/822091.
+    if (pages_[page_index]->page() == page) {
       return page_index;
     }
   }
