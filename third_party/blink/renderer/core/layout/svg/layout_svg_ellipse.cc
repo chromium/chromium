@@ -43,14 +43,7 @@ bool GeometryPropertiesChanged(const ComputedStyle& old_style,
 }
 
 bool TreatAsAuto(const Length& dimension, float resolved_value) {
-  if (dimension.IsAuto()) {
-    return true;
-  }
-  if (resolved_value < 0 &&
-      RuntimeEnabledFeatures::SvgIgnoreNegativeEllipseRadiiEnabled()) {
-    return true;
-  }
-  return false;
+  return dimension.IsAuto() || resolved_value < 0;
 }
 
 }  // namespace
@@ -130,8 +123,8 @@ void LayoutSVGEllipse::CalculateRadiiAndCenter() {
     }
   }
 
-  // "Clamp any remaining negative values to zero to disable rendering. This
-  // shouldn't happen, but we still allow negative values to be parsed."
+  // Clamp any remaining negative values to zero to disable rendering. This
+  // shouldn't happen, but we still allow negative values to be parsed.
   radius_x_ = std::max(radius_x_, 0.f);
   radius_y_ = std::max(radius_y_, 0.f);
 }

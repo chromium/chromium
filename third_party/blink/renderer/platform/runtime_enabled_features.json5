@@ -7432,10 +7432,6 @@
       status: "experimental",
     },
     {
-      name: "SvgIgnoreNegativeEllipseRadii",
-      status: "stable",
-    },
-    {
       name: "SvgImageAnimationReset",
       status: "stable",
     },
