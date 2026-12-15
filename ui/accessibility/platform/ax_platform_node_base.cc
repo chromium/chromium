@@ -2267,8 +2267,9 @@ void AXPlatformNodeBase::GetSelectionOffsetsFromTree(
 
   int child_index = index_iter->second;
   CHECK_GE(child_index, 0, base::NotFatalUntil::M163);
-  CHECK_LT(static_cast<size_t>(child_index), GetChildCount(),
-           base::NotFatalUntil::M163);
+  // TODO(crbug.com/596849365): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_LT(static_cast<size_t>(child_index), GetChildCount());
   AXPlatformNodeBase* hyperlink = static_cast<AXPlatformNodeBase*>(
       AXPlatformNode::FromNativeViewAccessible(ChildAtIndex(child_index)));
   if (!hyperlink)
