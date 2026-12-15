@@ -491,13 +491,6 @@ BASE_FEATURE(kWebViewRestrictClipboardPaste, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kWebViewRestrictContentUrlSubresources,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// When isolated sites are configured, marks a new WebView's unused renderer as
-// used in the default shard if another used renderer already exists, so
-// isolated-site navigations reuse the existing isolated renderer, and releases
-// that host if it never started a process. Kill switch for b/597054870.
-BASE_FEATURE(kWebViewReuseIsolatedSiteRenderer,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Enables using a single shared gpu::SharedContextState across all
 // OutputSurfaceProviderWebView instances.
 BASE_FEATURE(kWebViewSingleSharedContextState,

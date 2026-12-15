@@ -9,7 +9,6 @@
 
 #include "android_webview/browser/aw_render_process.h"
 #include "android_webview/common/aw_features.h"
-#include "base/feature_list.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "content/public/browser/browser_thread.h"
@@ -63,7 +62,7 @@ AwRenderProcessKeepAlive::AwRenderProcessKeepAlive(
 
 AwRenderProcessKeepAlive::~AwRenderProcessKeepAlive() = default;
 
-void AwRenderProcessKeepAlive::AddAwContents(bool has_isolated_sites) {
+void AwRenderProcessKeepAlive::AddAwContents() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   // A renderer that is kept alive without any AwContents is pending reuse.
   if (kept_alive_ && aw_contents_count_ == 0) {
@@ -81,29 +80,6 @@ void AwRenderProcessKeepAlive::AddAwContents(bool has_isolated_sites) {
     }
   }
   aw_contents_count_++;
-  // When isolated sites are configured and another renderer is already in use,
-  // mark an unused host as used in the default shard so an isolated-site
-  // navigation swaps to the existing isolated renderer instead of turning this
-  // host into another isolated renderer.
-  if (has_isolated_sites &&
-      base::FeatureList::IsEnabled(
-          features::kWebViewReuseIsolatedSiteRenderer) &&
-      render_process_host_->IsUnused()) {
-    content::BrowserContext* browser_context =
-        render_process_host_->GetBrowserContext();
-    for (content::RenderProcessHost::iterator it =
-             content::RenderProcessHost::AllHostsIterator();
-         !it.IsAtEnd(); it.Advance()) {
-      content::RenderProcessHost* host = it.GetCurrentValue();
-      if (host != render_process_host_ &&
-          host->GetBrowserContext() == browser_context && !host->IsSpare() &&
-          !host->IsUnused()) {
-        render_process_host_->SetIsUsed();
-        marked_used_for_default_shard_ = true;
-        break;
-      }
-    }
-  }
   if (!kept_alive_) {
     render_process_host_->IncrementPendingReuseRefCount();
     kept_alive_ = true;
@@ -115,13 +91,6 @@ void AwRenderProcessKeepAlive::RemoveAwContents() {
   CHECK_GT(aw_contents_count_, 0);
   aw_contents_count_--;
   if (aw_contents_count_ == 0 && kept_alive_) {
-    if (marked_used_for_default_shard_ &&
-        !render_process_host_->IsInitializedAndNotDead() &&
-        !render_process_host_->AreRefCountsDisabled()) {
-      render_process_host_->DecrementPendingReuseRefCount();
-      kept_alive_ = false;
-      return;
-    }
     RecordKeepAliveEvent(RendererKeepAliveEvent::kPendingReuse);
     keep_alive_start_time_ = base::TimeTicks::Now();
   }

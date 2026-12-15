@@ -1672,10 +1672,6 @@ public final class ProductionSupportedFlagList {
                 AwFeatures.WEBVIEW_RESTRICT_CONTENT_URL_SUBRESOURCES,
                 "Only lets renderers permitted by ChildProcessSecurityPolicy load content://"
                         + " subresources."),
-        Flag.baseFeature(
-                AwFeatures.WEBVIEW_REUSE_ISOLATED_SITE_RENDERER,
-                "Reuses the isolated sites' renderer in new WebViews when isolated sites are"
-                        + " configured."),
         Flag.commandLine(
                 AwSwitches.WEBVIEW_RUN_STARTUP_TASKS_SYNC,
                 "Forces WebView startup tasks to run synchronously on the UI thread instead of "
