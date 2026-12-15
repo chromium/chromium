@@ -70,10 +70,18 @@ interface AutofillAgent {
   // TODO(crbug.com/583682385): Add support for custom form controls.
   ExtractFormWithField(FieldRendererId field_id) => (FormData? form);
 
-  // Tries to extract the node value from the DOM and returns the extracted
-  // value back to the browser process. The response string contains the
-  // node value if present. If the string is empty, it means no node value
-  // was found.
+  // Searches the DOM for a text node matching `value_regex` that is associated
+  // with a nearby label text node matching `label_regex`, and returns the
+  // matched value node's text (or an empty string if none is found).
+  //
+  // For each text node matching `value_regex`, the search walks up to
+  // `number_of_ancestor_levels_to_search` ancestor levels looking for an
+  // ancestor whose subtree contains a text node matching `label_regex` and no
+  // other text node matching `value_regex`. If multiple value nodes qualify,
+  // returns the first match at the smallest ancestor distance.
+  //
+  // Used, for example, by Payments Autofill to extract a checkout page's final
+  // amount (e.g., "$56.70" next to a "Total amount:" label).
   // See `form_util::ExtractFinalCheckoutAmountFromDom()` for details.
   ExtractLabeledTextNodeValue(mojo_base.mojom.String16 value_regex,
                               mojo_base.mojom.String16 label_regex,
