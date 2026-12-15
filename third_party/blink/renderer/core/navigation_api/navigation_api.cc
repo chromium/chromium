@@ -1039,8 +1039,9 @@ void NavigationApi::InformAboutCanceledNavigation(
 void NavigationApi::TraverseCancelled(
     const String& key,
     mojom::blink::TraverseCancelledReason reason) {
-  auto traversal = upcoming_traverse_api_method_trackers_.find(key);
-  if (traversal == upcoming_traverse_api_method_trackers_.end()) {
+  NavigationApiMethodTracker* tracker =
+      upcoming_traverse_api_method_trackers_.Take(key);
+  if (!tracker) {
     return;
   }
 
@@ -1063,9 +1064,7 @@ void NavigationApi::TraverseCancelled(
         DOMExceptionCode::kAbortError, "Navigation was aborted");
   }
   CHECK(exception);
-  traversal->value->RejectFinishedPromise(
-      ScriptValue::From(script_state, exception));
-  upcoming_traverse_api_method_trackers_.erase(traversal);
+  tracker->RejectFinishedPromise(ScriptValue::From(script_state, exception));
 }
 
 bool NavigationApi::HasNonDroppedOngoingNavigation() const {
