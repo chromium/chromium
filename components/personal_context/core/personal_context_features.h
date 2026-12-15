@@ -25,10 +25,12 @@ BASE_DECLARE_FEATURE_WITH_COUNTRY_RESTRICTIONS(
 BASE_DECLARE_FEATURE(kPersonalContextRequireSettingsToggleForEncryption);
 
 // Controls whether Driver's license entities are supported in Ambient Autofill.
-BASE_DECLARE_FEATURE(kAutofillAmbientAutofillDriversLicense);
+BASE_DECLARE_FEATURE_WITH_COUNTRY_RESTRICTIONS(
+    kAutofillAmbientAutofillDriversLicense);
 
 // Controls whether Passport entities are supported in Ambient Autofill.
-BASE_DECLARE_FEATURE(kAutofillAmbientAutofillPassport);
+BASE_DECLARE_FEATURE_WITH_COUNTRY_RESTRICTIONS(
+    kAutofillAmbientAutofillPassport);
 
 // Controls whether OAuth tokens requested for the Context Memory Service
 // include read-only Google Workspace scopes (Calendar and Drive).

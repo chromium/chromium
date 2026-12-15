@@ -451,8 +451,9 @@ BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(
     "us");
 
 // Controls whether the spii cache is enabled for Ambient Autofill.
-BASE_FEATURE(kAutofillAmbientAutofillSpiiCache,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kAutofillAmbientAutofillSpiiCache,
+                                       base::FEATURE_ENABLED_FOR_COUNTRIES,
+                                       "us");
 
 // Controls whether pContext suggestion suppression in Ambient Autofill is
 // enabled, including the UI to suppress suggestions.
