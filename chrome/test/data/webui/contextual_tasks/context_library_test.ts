@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import 'chrome://contextual-tasks/contextual_tasks_extension/context_library.js';
+import 'chrome://contextual-tasks/strings.m.js';
 
 import {ExtensionBrowserProxyImpl} from 'chrome://contextual-tasks/contextual_tasks_browser_proxy.js';
 import {setComposeboxProxyForTesting} from 'chrome://contextual-tasks/contextual_tasks_extension/context_library.js';
@@ -10,6 +11,7 @@ import type {ContextLibraryElement} from 'chrome://contextual-tasks/contextual_t
 import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
 import {ComposeboxProxyImpl} from 'chrome://resources/cr_components/composebox/composebox_proxy.js';
 import {getFaviconForPageURL, getUrlForCss} from 'chrome://resources/js/icon.js';
+import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {TrackedElementManager} from 'chrome://resources/js/tracked_element/tracked_element_manager.js';
 import {PageCallbackRouter as SearchboxPageCallbackRouter, PageHandlerRemote as SearchboxPageHandlerRemote} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import type {TabInfo} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
@@ -485,4 +487,50 @@ suite('ContextLibraryTest', () => {
       document.documentElement.style.removeProperty('--debug-ui-border-radius');
     }
   });
+
+  test(
+      'Applies debug UI borders on connect when enabled and cleans up on ' +
+          'disconnect',
+      async () => {
+        assertFalse(document.documentElement.hasAttribute('debug-ui-borders'));
+
+        app.remove();
+        loadTimeData.overrideValues({debugUiBordersEnabled: true});
+        const enabledApp = document.createElement('context-library');
+        const secondApp = document.createElement('context-library');
+        try {
+          document.body.appendChild(enabledApp);
+          await microtasksFinished();
+          assertTrue(document.documentElement.hasAttribute('debug-ui-borders'));
+
+          const afterStyle = getComputedStyle(enabledApp, '::after');
+          assertEquals('2px', afterStyle.borderTopWidth);
+          assertEquals('dashed', afterStyle.borderTopStyle);
+          assertEquals('rgb(255, 0, 0)', afterStyle.borderTopColor);
+          assertEquals('9999px', afterStyle.borderRadius);
+          assertEquals('none', afterStyle.pointerEvents);
+          assertEquals('fixed', afterStyle.position);
+
+          // Mounting a second element refcounts active observers: removing one
+          // keeps the border active until the final element disconnects.
+          document.body.appendChild(secondApp);
+          await microtasksFinished();
+          assertTrue(document.documentElement.hasAttribute('debug-ui-borders'));
+
+          enabledApp.remove();
+          assertTrue(document.documentElement.hasAttribute('debug-ui-borders'));
+
+          secondApp.remove();
+          assertFalse(
+              document.documentElement.hasAttribute('debug-ui-borders'));
+          assertEquals(
+              '',
+              document.documentElement.style.getPropertyValue(
+                  '--debug-ui-border-radius'));
+        } finally {
+          enabledApp.remove();
+          secondApp.remove();
+          loadTimeData.overrideValues({debugUiBordersEnabled: false});
+        }
+      });
 });

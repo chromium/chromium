@@ -17,6 +17,7 @@ import type {TabInfo} from 'chrome://resources/mojo/components/omnibox/browser/s
 
 import {getCss} from './context_library.css.js';
 import {getHtml} from './context_library.html.js';
+import {applyDebugUiBorders} from './debug_ui_borders.js';
 
 // Sets the `ComposeboxProxyImpl` singleton inside this Rollup bundle (`optimize
 // = true` in `BUILD.gn` bundles `composebox_proxy.js` into
@@ -67,6 +68,7 @@ export class ContextLibraryElement extends CrLitElement {
   private resizeObserver_: ResizeObserver|null = null;
   private subframeOcclusionObserver_: IntersectionObserver|null = null;
   private listenerIds_: number[] = [];
+  private stopObservingDebugUiBorders_: (() => void)|null = null;
 
   override connectedCallback() {
     super.connectedCallback();
@@ -104,6 +106,8 @@ export class ContextLibraryElement extends CrLitElement {
           this.submittedTabIds = new Set(submittedTabIds);
           this.smartTabSharingActive = smartTabSharingState.active;
         }));
+    this.stopObservingDebugUiBorders_ =
+        applyDebugUiBorders({borderRadius: '9999px'});
     this.updateFaviconTracking_();
   }
 
@@ -123,6 +127,8 @@ export class ContextLibraryElement extends CrLitElement {
       callbackRouter.removeListener(id);
     }
     this.listenerIds_ = [];
+    this.stopObservingDebugUiBorders_?.();
+    this.stopObservingDebugUiBorders_ = null;
   }
 
   override updated(changedProperties: PropertyValues<this>) {

@@ -6138,6 +6138,36 @@ TEST_F(ContextualTasksUiTest,
       nullptr);
 }
 
+TEST_F(ContextualTasksUiTest,
+       GetContextualTasksLoadTimeData_IncludesDebugUiBordersEnabled) {
+  EXPECT_EQ(
+      ContextualTasksUIBase::GetContextualTasksLoadTimeData(profile_).FindBool(
+          "debugUiBordersEnabled"),
+      false);
+  EXPECT_EQ(
+      ContextualTasksUI::GetContextualTasksLoadTimeData(profile_).FindBool(
+          "debugUiBordersEnabled"),
+      false);
+
+  contextual_tasks::ContextualTasksUiService::
+      SetDebugUiBordersEnabledForProfile(profile_, true);
+  EXPECT_EQ(
+      ContextualTasksUIBase::GetContextualTasksLoadTimeData(profile_).FindBool(
+          "debugUiBordersEnabled"),
+      true);
+  EXPECT_EQ(
+      ContextualTasksUI::GetContextualTasksLoadTimeData(profile_).FindBool(
+          "debugUiBordersEnabled"),
+      true);
+
+  contextual_tasks::ContextualTasksUiService::
+      SetDebugUiBordersEnabledForProfile(profile_, false);
+  EXPECT_EQ(
+      ContextualTasksUIBase::GetContextualTasksLoadTimeData(profile_).FindBool(
+          "debugUiBordersEnabled"),
+      false);
+}
+
 #if !BUILDFLAG(IS_ANDROID)
 TEST_F(ContextualTasksUiTest, ShowThreadHistory_NoPanelController_SafeNoOp) {
   content::TestWebUI web_ui;
