@@ -205,10 +205,16 @@ void ExclusiveAccessBubbleViews::Update(
     ExclusiveAccessBubbleHideCallback first_hide_callback) {
   CHECK(EXCLUSIVE_ACCESS_BUBBLE_TYPE_NONE != params.type || params.has_download,
         base::NotFatalUntil::M162);
-  bool already_shown = IsShowing() || IsVisible();
+  // A bubble mid-fade-out stays visible until opacity reaches 0, so exclude
+  // closing animations when checking whether the notice is already shown.
+  bool already_shown = IsShowing() || (IsVisible() && !animation_->IsClosing());
   if (params_.type == params.type && params_.origin == params.origin &&
       params_.has_download == params.has_download && !params.force_update &&
       already_shown) {
+    if (first_hide_callback) {
+      std::move(first_hide_callback)
+          .Run(ExclusiveAccessBubbleHideReason::kNotShown);
+    }
     return;
   }
 
@@ -273,11 +279,16 @@ void ExclusiveAccessBubbleViews::RepositionIfVisible() {
 }
 
 void ExclusiveAccessBubbleViews::HideImmediately() {
-  if (!IsShowing() && !popup_->IsVisible()) {
+  if (!IsShowing() && !IsVisible()) {
     return;
   }
 
   RunHideCallbackIfNeeded(ExclusiveAccessBubbleHideReason::kInterrupted);
+  StopHideTimer();
+  presentation_cb_.Reset();
+  presentation_weak_factory_.InvalidateWeakPtrs();
+  waiting_for_bubble_presentation_ = false;
+  presentation_watchdog_timer_.Stop();
 
   animation_->SetSlideDuration(base::Milliseconds(150));
   animation_->Hide();
@@ -435,19 +446,7 @@ void ExclusiveAccessBubbleViews::AnimationProgressed(
   if (opacity == 0) {
     popup_->Hide();
   } else {
-    if (presentation_cb_) {
-      ui::Compositor* compositor = popup_->GetCompositor();
-      if (simulate_gpu_hang_for_testing_) {
-        // Do nothing. presentation_cb_ will never be called, triggering
-        // watchdog.
-      } else if (!compositor || skip_presentation_delay_for_testing_) {
-        // Start the hide timer immediately, since we won't get any feedback.
-        std::move(presentation_cb_).Run({});
-      } else {
-        compositor->RequestSuccessfulPresentationTimeForNextFrame(
-            std::move(presentation_cb_));
-      }
-    }
+    RequestPresentationFeedback();
     popup_->Show();
     popup_->SetOpacity(opacity);
   }
@@ -533,21 +532,25 @@ void ExclusiveAccessBubbleViews::Hide() {
                               ? ExclusiveAccessBubbleHideReason::kInterrupted
                               : ExclusiveAccessBubbleHideReason::kTimeout);
   presentation_cb_.Reset();
+  presentation_weak_factory_.InvalidateWeakPtrs();
+  waiting_for_bubble_presentation_ = false;
+  presentation_watchdog_timer_.Stop();
 
   animation_->SetSlideDuration(base::Milliseconds(700));
   animation_->Hide();
 }
 
 void ExclusiveAccessBubbleViews::Show() {
-  if (animation_->IsShowing()) {
-    return;
+  const bool already_fully_shown =
+      animation_->IsShowing() && !animation_->is_animating();
+  if (!animation_->IsShowing()) {
+    if (base::FeatureList::IsEnabled(features::kFullscreenBubbleElideOrigin)) {
+      // Layout skips hidden bubbles, so their available width may have changed.
+      UpdateBounds();
+    }
+    animation_->SetSlideDuration(base::Milliseconds(350));
+    animation_->Show();
   }
-  if (base::FeatureList::IsEnabled(features::kFullscreenBubbleElideOrigin)) {
-    // Layout skips hidden bubbles, so their available width may have changed.
-    UpdateBounds();
-  }
-  animation_->SetSlideDuration(base::Milliseconds(350));
-  animation_->Show();
 
 #if !BUILDFLAG(IS_MAC)
   // presentation_watchdog_timer_ does not play nicely with the OS-native
@@ -566,6 +569,12 @@ void ExclusiveAccessBubbleViews::Show() {
     ArmPresentationWatchdog();
   }
 #endif
+
+  if (already_fully_shown) {
+    // Already fully visible; AnimationProgressed() will not run, so request
+    // presentation feedback directly to restart the hide timer.
+    RequestPresentationFeedback();
+  }
 }
 
 void ExclusiveAccessBubbleViews::ArmPresentationWatchdog() {
@@ -622,11 +631,33 @@ void ExclusiveAccessBubbleViews::SimulateBrowserWindowPresentedForTesting() {
 }
 
 void ExclusiveAccessBubbleViews::ShowAndStartTimers() {
+  StopHideTimer();
+  presentation_weak_factory_.InvalidateWeakPtrs();
   presentation_cb_ =
       base::BindOnce(&ExclusiveAccessBubbleViews::OnFirstPresentation,
-                     weak_ptr_factory_.GetWeakPtr());
+                     presentation_weak_factory_.GetWeakPtr());
   Show();
   Snooze();
+}
+
+void ExclusiveAccessBubbleViews::RequestPresentationFeedback() {
+  if (!presentation_cb_) {
+    return;
+  }
+  ui::Compositor* compositor = popup_->GetCompositor();
+  if (simulate_gpu_hang_for_testing_) {
+    // Do nothing. presentation_cb_ will never be called, triggering watchdog.
+  } else if (!compositor || skip_presentation_delay_for_testing_) {
+    // Start the hide timer immediately, since we won't get any feedback.
+    std::move(presentation_cb_).Run({});
+  } else {
+    compositor->RequestSuccessfulPresentationTimeForNextFrame(
+        std::move(presentation_cb_));
+    // A re-show that leaves the text and opacity unchanged damages nothing, and
+    // undamaged frames are not drawn, so force minimal damage to guarantee the
+    // presentation feedback.
+    compositor->ScheduleMinimalDamageOnNextCommit();
+  }
 }
 
 void ExclusiveAccessBubbleViews::OnWidgetDestroyed(views::Widget* widget) {

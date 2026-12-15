@@ -7,6 +7,7 @@
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
+#include "base/test/test_future.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -24,6 +25,7 @@
 #include "ui/base/ozone_buildflags.h"
 #include "ui/base/test/ui_controls.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/animation/slide_animation.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/controls/menu/menu_runner.h"
@@ -79,6 +81,11 @@ class ExclusiveAccessBubbleViewsTest : public ExclusiveAccessTest,
 
   bool MustShowOnNextInteraction() {
     return GetExclusiveAccessBubbleView()->must_show_next_interaction_;
+  }
+
+  bool IsHideTimerRunning() {
+    ExclusiveAccessBubbleViews* bubble = GetExclusiveAccessBubbleView();
+    return bubble && bubble->hide_timeout_.IsRunning();
   }
 
   // Opens a menu owned by the browser window. Views menus are asynchronous, so
@@ -580,3 +587,150 @@ IN_PROC_BROWSER_TEST_F(ExclusiveAccessBubbleViewsTest,
 }
 
 #endif  // !BUILDFLAG(IS_MAC)
+
+// Updating a bubble with identical params while it is mid-fade-out after
+// HideImmediately() must re-show the bubble and preserve its hide callback
+// rather than early-returning (crbug.com/583171677).
+IN_PROC_BROWSER_TEST_F(ExclusiveAccessBubbleViewsTest,
+                       UpdateDuringHideFadeOutReshowsBubble) {
+  auto task_runner = base::MakeRefCounted<base::TestMockTimeTaskRunner>();
+  base::TestMockTimeTaskRunner::ScopedContext scoped_context(task_runner.get());
+
+  const ExclusiveAccessBubbleParams params{
+      .origin = url::Origin::Create(GURL("http://example.com")),
+      .type = EXCLUSIVE_ACCESS_BUBBLE_TYPE_POINTERLOCK_EXIT_INSTRUCTION};
+  GetExclusiveAccessManager()->context()->UpdateExclusiveAccessBubble(
+      params, base::NullCallback());
+  ExclusiveAccessBubbleViews* bubble = GetExclusiveAccessBubbleView();
+  ASSERT_TRUE(bubble);
+  FinishExclusiveAccessBubbleAnimation();
+  ASSERT_TRUE(bubble->IsVisible());
+
+  // Start the 150 ms HideImmediately() fade-out; popup_ stays visible while
+  // animation_->IsClosing() is true.
+  bubble->HideImmediately();
+  ASSERT_TRUE(bubble->IsVisible());
+  ASSERT_TRUE(bubble->animation_for_test()->IsClosing());
+
+  // A notice-required re-request arriving during the fade-out must reverse the
+  // hide animation and run the new hide callback on timeout.
+  base::test::TestFuture<ExclusiveAccessBubbleHideReason> hide_reason;
+  bubble->Update(params, hide_reason.GetCallback());
+  EXPECT_TRUE(bubble->animation_for_test()->IsShowing());
+
+  FinishExclusiveAccessBubbleAnimation();
+  EXPECT_TRUE(bubble->IsVisible());
+  task_runner->FastForwardBy(ExclusiveAccessBubble::kShowTime * 2);
+  ASSERT_TRUE(hide_reason.IsReady());
+  EXPECT_EQ(ExclusiveAccessBubbleHideReason::kTimeout, hide_reason.Get());
+}
+
+// Updating an already-visible bubble to a new exclusive-access mode must
+// restart hide_timeout_ so the previous mode's timer does not dismiss the new
+// notice prematurely (crbug.com/566305734, crbug.com/540031294).
+IN_PROC_BROWSER_TEST_F(ExclusiveAccessBubbleViewsTest,
+                       UpdateWhileVisibleRestartsHideTimer) {
+  auto task_runner = base::MakeRefCounted<base::TestMockTimeTaskRunner>();
+  base::TestMockTimeTaskRunner::ScopedContext scoped_context(task_runner.get());
+
+  const url::Origin origin = url::Origin::Create(GURL("http://example.com"));
+  GetExclusiveAccessManager()->context()->UpdateExclusiveAccessBubble(
+      {.origin = origin,
+       .type = EXCLUSIVE_ACCESS_BUBBLE_TYPE_POINTERLOCK_EXIT_INSTRUCTION},
+      base::NullCallback());
+  ExclusiveAccessBubbleViews* bubble = GetExclusiveAccessBubbleView();
+  ASSERT_TRUE(bubble);
+  // Complete the fade-in so animation_->IsShowing() is true while
+  // animation_->is_animating() is false.
+  FinishExclusiveAccessBubbleAnimation();
+  ASSERT_TRUE(bubble->animation_for_test()->IsShowing());
+  ASSERT_FALSE(bubble->animation_for_test()->is_animating());
+
+  // Advance close to the first notice's hide deadline, then transition to
+  // fullscreen + pointer lock (crbug.com/540031294).
+  task_runner->FastForwardBy(ExclusiveAccessBubble::kShowTime -
+                             base::Milliseconds(200));
+  bubble->Update(
+      {.origin = origin,
+       .type =
+           EXCLUSIVE_ACCESS_BUBBLE_TYPE_FULLSCREEN_POINTERLOCK_EXIT_INSTRUCTION},
+      base::NullCallback());
+
+  // Crossing the first notice's deadline must not hide the updated notice.
+  task_runner->FastForwardBy(base::Milliseconds(500));
+  EXPECT_TRUE(bubble->animation_for_test()->IsShowing());
+  EXPECT_TRUE(bubble->IsVisible());
+
+  // Likewise when transitioning from tab fullscreen back to browser fullscreen
+  // just before the hide deadline (crbug.com/566305734).
+  task_runner->FastForwardBy(ExclusiveAccessBubble::kShowTime -
+                             base::Milliseconds(700));
+  bubble->Update(
+      {.type =
+           EXCLUSIVE_ACCESS_BUBBLE_TYPE_BROWSER_FULLSCREEN_EXIT_INSTRUCTION},
+      base::NullCallback());
+  task_runner->FastForwardBy(base::Milliseconds(500));
+  EXPECT_TRUE(bubble->animation_for_test()->IsShowing());
+  EXPECT_TRUE(bubble->IsVisible());
+}
+
+#if !BUILDFLAG(IS_MAC)
+IN_PROC_BROWSER_TEST_F(ExclusiveAccessBubbleViewsTest,
+                       UpdateWhileVisibleArmsWatchdogWithRealPresentation) {
+  ExclusiveAccessBubbleViews::set_skip_presentation_delay_for_testing(false);
+  absl::Cleanup reset_hooks = [] {
+    ExclusiveAccessBubbleViews::set_simulate_gpu_hang_for_testing(false);
+    ExclusiveAccessBubbleViews::set_skip_presentation_delay_for_testing(true);
+  };
+
+  EnterActiveTabFullscreen();
+  ExclusiveAccessBubbleViews* bubble = GetExclusiveAccessBubbleView();
+  ASSERT_TRUE(bubble);
+  FinishExclusiveAccessBubbleAnimation();
+  ASSERT_TRUE(bubble->animation_for_test()->IsShowing());
+  ASSERT_FALSE(bubble->animation_for_test()->is_animating());
+
+  // Simulate a hung compositor on an update to an already-visible bubble;
+  // Show() must still arm the watchdog and exit fullscreen.
+  ExclusiveAccessBubbleViews::set_simulate_gpu_hang_for_testing(true);
+  bubble->Update(
+      {.origin = url::Origin::Create(GURL("http://example.com")),
+       .type =
+           EXCLUSIVE_ACCESS_BUBBLE_TYPE_FULLSCREEN_POINTERLOCK_EXIT_INSTRUCTION},
+      base::NullCallback());
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return !IsFullscreenForBrowser() && !IsWindowFullscreenForTabOrPending();
+  }));
+}
+
+// Fullscreen and fullscreen + pointer lock share the same text, so switching
+// between them or forcing a re-show while the bubble is visible damages
+// nothing. The bubble must still receive presentation feedback to restart
+// hide_timeout_; otherwise the watchdog exits fullscreen.
+IN_PROC_BROWSER_TEST_F(ExclusiveAccessBubbleViewsTest,
+                       UpdateWithUnchangedTextRestartsHideTimer) {
+  ExclusiveAccessBubbleViews::set_skip_presentation_delay_for_testing(false);
+  absl::Cleanup reset_hooks = [] {
+    ExclusiveAccessBubbleViews::set_skip_presentation_delay_for_testing(true);
+  };
+
+  EnterActiveTabFullscreen();
+  ExclusiveAccessBubbleViews* bubble = GetExclusiveAccessBubbleView();
+  ASSERT_TRUE(bubble);
+  FinishExclusiveAccessBubbleAnimation();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return IsHideTimerRunning(); }));
+
+  ExclusiveAccessBubbleParams params = bubble->params();
+  params.type =
+      EXCLUSIVE_ACCESS_BUBBLE_TYPE_FULLSCREEN_POINTERLOCK_EXIT_INSTRUCTION;
+  bubble->Update(params, base::NullCallback());
+  EXPECT_FALSE(IsHideTimerRunning());
+  ASSERT_TRUE(base::test::RunUntil([&]() { return IsHideTimerRunning(); }));
+
+  params.force_update = true;
+  bubble->Update(params, base::NullCallback());
+  EXPECT_FALSE(IsHideTimerRunning());
+  EXPECT_TRUE(base::test::RunUntil([&]() { return IsHideTimerRunning(); }));
+  EXPECT_TRUE(IsWindowFullscreenForTabOrPending());
+}
+#endif

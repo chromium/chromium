@@ -107,6 +107,7 @@ class ExclusiveAccessBubbleViews : public ExclusiveAccessBubble,
 
   void RunHideCallbackIfNeeded(ExclusiveAccessBubbleHideReason reason);
 
+  void RequestPresentationFeedback();
   void OnFirstPresentation(const viz::FrameTimingDetails& details);
 
   // Arms `presentation_watchdog_timer_` once the browser window is presented.
@@ -152,6 +153,11 @@ class ExclusiveAccessBubbleViews : public ExclusiveAccessBubble,
   bool waiting_for_bubble_presentation_ = false;
 
   base::OneShotTimer presentation_watchdog_timer_;
+
+  // Invalidated on hide or re-show so superseded compositor presentation
+  // callbacks cannot arm `hide_timeout_` for a newer notice.
+  base::WeakPtrFactory<ExclusiveAccessBubbleViews> presentation_weak_factory_{
+      this};
 
   base::WeakPtrFactory<ExclusiveAccessBubbleViews> weak_ptr_factory_{this};
 };

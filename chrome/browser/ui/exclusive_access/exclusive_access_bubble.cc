@@ -37,6 +37,10 @@ void ExclusiveAccessBubble::StartHideTimer() {
   Snooze();
 }
 
+void ExclusiveAccessBubble::StopHideTimer() {
+  hide_timeout_.Stop();
+}
+
 void ExclusiveAccessBubble::Snooze() {
   // Restart the snooze period; to only re-show after a period of inactivity.
   snooze_until_ = base::TimeTicks::Now() + kSnoozeTime;

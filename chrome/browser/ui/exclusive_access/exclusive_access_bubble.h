@@ -46,6 +46,9 @@ class ExclusiveAccessBubble {
   // Starts the timer to hide the bubble after a short time.
   void StartHideTimer();
 
+  // Stops the timer to hide the bubble.
+  void StopHideTimer();
+
   // Reset the timeout for user input before we auto-show again.
   void Snooze();
 
