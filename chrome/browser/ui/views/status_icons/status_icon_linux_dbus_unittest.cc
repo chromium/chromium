@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
@@ -29,6 +31,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/vector_icon_types.h"
 #include "ui/linux/status_icon_linux.h"
 #include "ui/menus/simple_menu_model.h"
 
@@ -41,7 +44,7 @@ class TestDelegate : public ui::StatusIconLinux::Delegate {
   void OnClick() override {}
   bool HasClickAction() override { return has_click_action_; }
   const gfx::ImageSkia& GetImage() const override { return image_; }
-  const gfx::VectorIcon* GetIcon() const override { return nullptr; }
+  const gfx::VectorIcon* GetIcon() const override { return icon_; }
   const std::u16string& GetToolTip() const override { return tool_tip_; }
   ui::MenuModel* GetMenuModel() const override { return menu_model_; }
   void OnImplInitializationFailed() override { failed_count_++; }
@@ -56,6 +59,7 @@ class TestDelegate : public ui::StatusIconLinux::Delegate {
   void set_has_click_action(bool has_click_action) {
     has_click_action_ = has_click_action;
   }
+  void set_icon(const gfx::VectorIcon* icon) { icon_ = icon; }
 
  private:
   bool has_click_action_ = false;
@@ -65,6 +69,7 @@ class TestDelegate : public ui::StatusIconLinux::Delegate {
   gfx::ImageSkia image_;
   std::u16string tool_tip_;
   raw_ptr<ui::MenuModel> menu_model_ = nullptr;
+  raw_ptr<const gfx::VectorIcon> icon_ = nullptr;
 };
 
 void OnBusProxyCall(bool watcher_has_owner,
@@ -675,4 +680,69 @@ TEST_F(StatusIconLinuxDbusTest, ItemIsMenuWithoutClickAction) {
   EXPECT_FALSE(get_item_is_menu());
   ASSERT_FALSE(property_signals.empty());
   EXPECT_NE(property_signals.back().find("ItemIsMenu"), std::string::npos);
+}
+
+// Vector icons are written as symbolic SVGs that fill with currentColor in the
+// "ColorScheme-Text" class, since KDE recolors only such elements.
+TEST_F(StatusIconLinuxDbusTest, VectorIconIsSymbolicSvg) {
+  std::map<std::pair<std::string, std::string>,
+           dbus::ExportedObject::MethodCallCallback>
+      callbacks;
+  EXPECT_CALL(*exported_item_object_, ExportMethod(_, _, _, _))
+      .WillRepeatedly(
+          [&](const std::string& interface_name, const std::string& method_name,
+              dbus::ExportedObject::MethodCallCallback callback,
+              dbus::ExportedObject::OnExportedCallback on_exported_callback) {
+            callbacks[{interface_name, method_name}] = callback;
+            std::move(on_exported_callback)
+                .Run(interface_name, method_name, true);
+          });
+
+  const gfx::PathElement path[] = {
+      gfx::CANVAS_DIMENSIONS, 16, gfx::MOVE_TO,   2,  2,
+      gfx::H_LINE_TO,         14, gfx::V_LINE_TO, 14, gfx::CLOSE};
+  const gfx::VectorIconRep reps[] = {{path}};
+  const gfx::VectorIcon icon(reps, std::size(reps), "test");
+
+  TestDelegate delegate;
+  delegate.set_icon(&icon);
+  auto status_icon = base::MakeRefCounted<StatusIconLinuxDbus>(bus_);
+  status_icon->SetDelegate(&delegate);
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return delegate.initialized_count(); }));
+
+  auto get_callback = callbacks[{"org.freedesktop.DBus.Properties", "Get"}];
+  ASSERT_TRUE(get_callback);
+  auto get_string_property = [&](const std::string& property) {
+    dbus::MethodCall method_call("org.freedesktop.DBus.Properties", "Get");
+    method_call.SetSerial(1);
+    dbus::MessageWriter writer(&method_call);
+    writer.AppendString("org.kde.StatusNotifierItem");
+    writer.AppendString(property);
+    base::test::TestFuture<std::unique_ptr<dbus::Response>> future;
+    get_callback.Run(&method_call, future.GetCallback());
+    std::unique_ptr<dbus::Response> response = future.Take();
+    std::string value;
+    if (response) {
+      dbus::MessageReader reader(response.get());
+      EXPECT_TRUE(reader.PopVariantOfString(&value));
+    }
+    return value;
+  };
+  // The icon file is written asynchronously.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !get_string_property("IconName").empty(); }));
+  const std::string icon_name = get_string_property("IconName");
+  ASSERT_TRUE(icon_name.ends_with("-symbolic"));
+
+  std::string svg;
+  ASSERT_TRUE(base::ReadFileToString(
+      base::FilePath(get_string_property("IconThemePath"))
+          .Append(icon_name + ".svg"),
+      &svg));
+  EXPECT_NE(svg.find("<style id=\"current-color-scheme\""), std::string::npos);
+  EXPECT_NE(svg.find("<g class=\"ColorScheme-Text\" fill=\"currentColor\">"),
+            std::string::npos);
+  EXPECT_NE(svg.find("<path"), std::string::npos);
+  EXPECT_NE(svg.find("</g></svg>"), std::string::npos);
 }
