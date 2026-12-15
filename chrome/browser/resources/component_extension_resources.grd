@@ -30,13 +30,6 @@
       <include name="IDR_GLIC_EXTENSION_TAB_PICKER_HTML" file="glic/extension/tab_picker.html" resource_path="glic_extension/tab_picker.html" type="BINDATA" />
       <include name="IDR_GLIC_EXTENSION_TAB_PICKER_JS" file="${root_gen_dir}/chrome/browser/resources/glic/extension/tab_picker_bundled/tab_picker.rollup.js" use_base_dir="false" resource_path="glic_extension/tab_picker.js" type="BINDATA" />
 
-      <!-- Hangout Services extension, included in Google Chrome builds only. -->
-      <if expr="_google_chrome or enable_hangout_services_extension">
-        <include name="IDR_HANGOUT_SERVICES_BACKGROUND_HTML" file="hangout_services/background.html" type="BINDATA" />
-        <include name="IDR_HANGOUT_SERVICES_THUNK_JS" file="hangout_services/thunk.js" type="BINDATA" />
-      </if>
-
-
       <!-- Desk API extension, enabled on managed ChromeOS devices -->
       <if expr="is_chromeos">
         <include name="IDR_DESK_API_TEMPLATES_ICON" file="chromeos/desk_api/templates_icon.png" type="BINDATA" />

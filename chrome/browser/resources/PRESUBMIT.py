@@ -124,7 +124,6 @@ def CheckWebUI(input_api, output_api):
           'incognito_navigation_blocked_page/'
         ),
         'chrome/browser/resources/gaia_auth_host/',
-        'chrome/browser/resources/hangout_services/',
         'chrome/browser/resources/inspect/',
         'chrome/browser/resources/net_internals/',
         'chrome/browser/resources/network_speech_synthesis/',

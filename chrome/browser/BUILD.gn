@@ -4740,10 +4740,6 @@ grit("resources") {
 
   defines += [ "enable_src_internal=$enable_src_internal" ]
 
-  if (enable_hangout_services_extension) {
-    defines += [ "enable_hangout_services_extension" ]
-  }
-
   output_dir = "$root_gen_dir/chrome"
   outputs = [
     "grit/browser_resources.h",

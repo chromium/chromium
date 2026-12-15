@@ -333,10 +333,6 @@ inline constexpr char kEnableExtensionActivityLogging[] =
 inline constexpr char kEnableExtensionActivityLogTesting[] =
     "enable-extension-activity-log-testing";
 
-// Force enabling HangoutServicesExtension.
-inline constexpr char kEnableHangoutServicesExtensionForTesting[] =
-    "enable-hangout-services-extension-for-testing";
-
 // Enables the network-related benchmarking extensions.
 inline constexpr char kEnableNetBenchmarking[] = "enable-net-benchmarking";
 

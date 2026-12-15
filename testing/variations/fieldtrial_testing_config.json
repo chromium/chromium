@@ -11332,25 +11332,6 @@
             ]
         }
     ],
-    "HangoutsExtensionV3": [
-        {
-            "platforms": [
-                "chromeos",
-                "fuchsia",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "HangoutsExtensionV3"
-                    ]
-                }
-            ]
-        }
-    ],
     "HappinessTrackingBluetoothAudio": [
         {
             "platforms": [
@@ -18257,24 +18238,6 @@
                     "name": "Enabled",
                     "enable_features": [
                         "RemoteActorCredentialSharingSearch"
-                    ]
-                }
-            ]
-        }
-    ],
-    "RemoveHangoutsExtension": [
-        {
-            "platforms": [
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled_20261012",
-                    "enable_features": [
-                        "RemoveHangoutsExtension"
                     ]
                 }
             ]

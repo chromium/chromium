@@ -57,10 +57,6 @@ declare_args() {
   # TODO(debug.com/470475787): Remove this after migration.
   skip_android_unmigrated_actor_files = is_android
 
-  # Hangout services is an extension that adds extra features to Hangouts.
-  # It is enableable separately to facilitate testing.
-  enable_hangout_services_extension = enable_src_internal
-
   # TODO(crbug.com/429684535): Document this argument. It's not immediately
   # clear what it controls.
   enable_service_discovery = enable_mdns
@@ -94,7 +90,6 @@ chrome_grit_defines = [
   "enable_printing=$enable_printing",
   "enable_extensions=$enable_extensions",
   "enable_extensions_core=$enable_extensions_core",
-  "enable_hangout_services_extension=$enable_hangout_services_extension",
   "enable_pdf_ink2=$enable_pdf_ink2",
   "enable_pdf_save_to_drive=$enable_pdf_save_to_drive",
   "enable_dice_support=$enable_dice_support",

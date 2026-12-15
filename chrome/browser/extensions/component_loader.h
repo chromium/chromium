@@ -23,7 +23,6 @@
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
-#include "chrome/common/buildflags.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension_id.h"
@@ -227,11 +226,6 @@ class ComponentLoader : public KeyedService {
 
   void AddDefaultComponentExtensionsWithBackgroundPages(
       bool skip_session_components);
-  void AddDefaultComponentExtensionsWithBackgroundPagesForKioskMode();
-
-#if BUILDFLAG(ENABLE_HANGOUT_SERVICES_EXTENSION)
-  void AddHangoutServicesExtension();
-#endif  // BUILDFLAG(ENABLE_HANGOUT_SERVICES_EXTENSION)
 
   void AddNetworkSpeechSynthesisExtension();
 
