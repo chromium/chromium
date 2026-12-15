@@ -602,10 +602,12 @@ void Shell::DoInitialWorkspaceAnimation() {
 
 void Shell::ShowContextMenu(const gfx::Point& location_in_screen,
                             ui::mojom::MenuSourceType source_type) {
-  // Bail with no active user session, in the lock screen, or in app/kiosk mode.
+  // Bail with no active user session, in the lock screen, in app/kiosk mode,
+  // or while a window is pinned.
   if (session_controller_->NumberOfLoggedInUsers() < 1 ||
       session_controller_->IsScreenLocked() ||
-      session_controller_->IsRunningInAppMode()) {
+      session_controller_->IsRunningInAppMode() ||
+      screen_pinning_controller_->IsPinned()) {
     return;
   }
 
@@ -654,6 +656,13 @@ void Shell::NotifyFullscreenStateChanged(bool is_fullscreen,
 void Shell::NotifyPinnedStateChanged(aura::Window* pinned_window) {
   if (shutting_down_) {
     return;
+  }
+  if (screen_pinning_controller_->IsPinned()) {
+    // Close any pre-existing desktop context menus across all displays so they
+    // do not stay interactive above a pinned window.
+    for (RootWindowController* controller : GetAllRootWindowControllers()) {
+      controller->CloseContextMenu();
+    }
   }
   for (auto& observer : shell_observers_) {
     observer.OnPinnedStateChanged(pinned_window);

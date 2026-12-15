@@ -863,6 +863,12 @@ void RootWindowController::ShowContextMenu(
           views::MenuRunner::FIXED_ANCHOR);
 }
 
+void RootWindowController::CloseContextMenu() {
+  if (root_window_menu_model_adapter_) {
+    root_window_menu_model_adapter_->Cancel();
+  }
+}
+
 void RootWindowController::UpdateAfterLoginStatusChange(LoginStatus status) {
   StatusAreaWidget* status_area_widget =
       shelf_->shelf_widget()->status_area_widget();

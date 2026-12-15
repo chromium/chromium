@@ -842,6 +842,54 @@ TEST_F(RootWindowControllerTest, ContextMenuDisappearsInTabletMode) {
   EXPECT_FALSE(controller->root_window_menu_model_adapter_);
 }
 
+TEST_F(RootWindowControllerTest, ContextMenuClosedAndBlockedInPinnedMode) {
+  UpdateDisplay("800x600,800x600");
+  const auto controllers = Shell::GetAllRootWindowControllers();
+  ASSERT_EQ(2u, controllers.size());
+  RootWindowController* primary_controller =
+      Shell::GetPrimaryRootWindowController();
+  RootWindowController* secondary_controller =
+      controllers[0] == primary_controller ? controllers[1] : controllers[0];
+
+  ui::test::EventGenerator primary_generator(
+      primary_controller->GetRootWindow());
+  ui::test::EventGenerator secondary_generator(
+      secondary_controller->GetRootWindow());
+
+  for (bool trusted : {false, true}) {
+    SCOPED_TRACE(trusted);
+    for (RootWindowController* menu_controller :
+         {primary_controller, secondary_controller}) {
+      // Open a context menu on `menu_controller` before entering pinned mode.
+      ui::test::EventGenerator& menu_generator =
+          menu_controller == primary_controller ? primary_generator
+                                                : secondary_generator;
+      menu_generator.PressRightButton();
+      menu_generator.ReleaseRightButton();
+      ASSERT_TRUE(menu_controller->IsContextMenuShownForTest());
+
+      // Entering pinned mode closes the existing menu on every display.
+      const std::unique_ptr<aura::Window> window = CreateTestWindowInShell({});
+      window_util::PinWindow(window.get(), trusted);
+      EXPECT_FALSE(primary_controller->IsContextMenuShownForTest());
+      EXPECT_FALSE(secondary_controller->IsContextMenuShownForTest());
+
+      // Right-clicking on the dimmed secondary display does not open a menu.
+      secondary_generator.PressRightButton();
+      secondary_generator.ReleaseRightButton();
+      EXPECT_FALSE(secondary_controller->IsContextMenuShownForTest());
+      EXPECT_FALSE(primary_controller->IsContextMenuShownForTest());
+
+      // Unpinning restores context menu availability.
+      WindowState::Get(window.get())->Restore();
+      primary_generator.PressRightButton();
+      primary_generator.ReleaseRightButton();
+      EXPECT_TRUE(primary_controller->IsContextMenuShownForTest());
+      primary_controller->CloseContextMenu();
+    }
+  }
+}
+
 class VirtualKeyboardRootWindowControllerTest
     : public RootWindowControllerTest {
  public:

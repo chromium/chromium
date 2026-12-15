@@ -906,7 +906,8 @@ class ASH_EXPORT Shell : public SessionObserver,
   void NotifyFullscreenStateChanged(bool is_fullscreen,
                                     aura::Window* container);
 
-  // Notifies observers that |pinned_window| changed its pinned window state.
+  // Notifies observers that `pinned_window` changed its pinned window state,
+  // and closes any open root-window context menus when entering pinned mode.
   void NotifyPinnedStateChanged(aura::Window* pinned_window);
 
   // Notifies observers that |root_window|'s user work area insets have changed.
