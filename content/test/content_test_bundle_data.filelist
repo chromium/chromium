@@ -6917,7 +6917,11 @@ data/accessibility/html/table-layout-expected-mac.txt
 data/accessibility/html/table-layout-expected-uia-win.txt
 data/accessibility/html/table-layout-expected-win.txt
 data/accessibility/html/table-layout.html
+data/accessibility/html/table-multiple-row-and-column-headers-expected-auralinux.txt
 data/accessibility/html/table-multiple-row-and-column-headers-expected-blink.txt
+data/accessibility/html/table-multiple-row-and-column-headers-expected-mac.txt
+data/accessibility/html/table-multiple-row-and-column-headers-expected-uia-win.txt
+data/accessibility/html/table-multiple-row-and-column-headers-expected-win.txt
 data/accessibility/html/table-multiple-row-and-column-headers.html
 data/accessibility/html/table-presentation-expected-android-assist-data.txt
 data/accessibility/html/table-presentation-expected-android-external.txt
@@ -6951,6 +6955,7 @@ data/accessibility/html/table-spans-expected-auralinux.txt
 data/accessibility/html/table-spans-expected-blink.txt
 data/accessibility/html/table-spans-expected-fuchsia.txt
 data/accessibility/html/table-spans-expected-mac.txt
+data/accessibility/html/table-spans-expected-uia-win.txt
 data/accessibility/html/table-spans-expected-win.txt
 data/accessibility/html/table-spans.html
 data/accessibility/html/table-th-colheader-expected-android-assist-data.txt

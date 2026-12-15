@@ -11,7 +11,7 @@ rootWebArea name='Table example with rowspan and colspan'
 ++++++++++++++staticText name='BC'
 ++++++++++++++++inlineTextBox name='BC'
 ++++++++++row
-++++++++++++cell name='EF' ariaCellColumnIndex=1 tableCellColumnIndex=1
+++++++++++++cell name='EF' ariaCellColumnIndex=2 tableCellColumnIndex=1
 ++++++++++++++staticText name='EF'
 ++++++++++++++++inlineTextBox name='EF'
 ++++++table ariaColumnCount=3 tableColumnCount=3
@@ -24,9 +24,9 @@ rootWebArea name='Table example with rowspan and colspan'
 ++++++++++++++staticText name='BC'
 ++++++++++++++++inlineTextBox name='BC'
 ++++++++++row
-++++++++++++cell name='EF' ariaCellColumnIndex=1 tableCellColumnIndex=1
+++++++++++++cell name='EF' ariaCellColumnIndex=2 tableCellColumnIndex=1
 ++++++++++++++staticText name='EF'
 ++++++++++++++++inlineTextBox name='EF'
-++++++++++++cell name='GH' ariaCellColumnIndex=2 tableCellColumnIndex=2
+++++++++++++cell name='GH' ariaCellColumnIndex=3 tableCellColumnIndex=2
 ++++++++++++++staticText name='GH'
 ++++++++++++++++inlineTextBox name='GH'

@@ -1,0 +1,65 @@
+[document web] name='Table example - multiple row and column headers'
+++[table] cols=6 headers=('Mars Produced', 'Mars Sold', 'Venus Produced', 'Venus Sold'); rows=6 headers=('For Toddlers Teddy Bears', 'For Toddlers Action Figures', 'For Teens Board Games', 'For Teens Video Games'); caption=false; spans=(cell at 0,0: 2x2, cell at 0,1: 2x2, cell at 0,2: 1x2, cell at 0,3: 1x2, cell at 0,4: 1x2, cell at 0,5: 1x2, cell at 1,0: 2x2, cell at 1,1: 2x2, cell at 2,0: 2x1, cell at 3,0: 2x1, cell at 4,0: 2x1, cell at 5,0: 2x1)
+++++[table row]
+++++++[table cell] table-cell-index:0 (row=0, col=0, row_span=2, col_span=2, n_row_headers=0, n_col_headers=0)
+++++++[column header] name='Mars' table-cell-index:1 (row=0, col=2, row_span=1, col_span=2, n_row_headers=0, n_col_headers=0)
+++++++++[static] name='Mars'
+++++++[column header] name='Venus' table-cell-index:2 (row=0, col=4, row_span=1, col_span=2, n_row_headers=0, n_col_headers=0)
+++++++++[static] name='Venus'
+++++[table row]
+++++++[column header] name='Produced' table-cell-index:3 (row=1, col=2, row_span=1, col_span=1, n_row_headers=0, n_col_headers=0)
+++++++++[static] name='Produced'
+++++++[column header] name='Sold' table-cell-index:4 (row=1, col=3, row_span=1, col_span=1, n_row_headers=0, n_col_headers=0)
+++++++++[static] name='Sold'
+++++++[column header] name='Produced' table-cell-index:5 (row=1, col=4, row_span=1, col_span=1, n_row_headers=0, n_col_headers=0)
+++++++++[static] name='Produced'
+++++++[column header] name='Sold' table-cell-index:6 (row=1, col=5, row_span=1, col_span=1, n_row_headers=0, n_col_headers=0)
+++++++++[static] name='Sold'
+++++[table row]
+++++++[row header] name='For Toddlers' table-cell-index:7 (row=2, col=0, row_span=2, col_span=1, n_row_headers=0, n_col_headers=0)
+++++++++[static] name='For Toddlers'
+++++++[row header] name='Teddy Bears' table-cell-index:8 (row=2, col=1, row_span=1, col_span=1, n_row_headers=0, n_col_headers=0)
+++++++++[static] name='Teddy Bears'
+++++++[table cell] name='50,000' table-cell-index:9 (row=2, col=2, row_span=1, col_span=1, n_row_headers=2, n_col_headers=2)
+++++++++[static] name='50,000'
+++++++[table cell] name='30,000' table-cell-index:10 (row=2, col=3, row_span=1, col_span=1, n_row_headers=2, n_col_headers=2)
+++++++++[static] name='30,000'
+++++++[table cell] name='100,000' table-cell-index:11 (row=2, col=4, row_span=1, col_span=1, n_row_headers=2, n_col_headers=2)
+++++++++[static] name='100,000'
+++++++[table cell] name='80,000' table-cell-index:12 (row=2, col=5, row_span=1, col_span=1, n_row_headers=2, n_col_headers=2)
+++++++++[static] name='80,000'
+++++[table row]
+++++++[row header] name='Action Figures' table-cell-index:13 (row=3, col=1, row_span=1, col_span=1, n_row_headers=0, n_col_headers=0)
+++++++++[static] name='Action Figures'
+++++++[table cell] name='25,000' table-cell-index:14 (row=3, col=2, row_span=1, col_span=1, n_row_headers=2, n_col_headers=2)
+++++++++[static] name='25,000'
+++++++[table cell] name='15,000' table-cell-index:15 (row=3, col=3, row_span=1, col_span=1, n_row_headers=2, n_col_headers=2)
+++++++++[static] name='15,000'
+++++++[table cell] name='50,000' table-cell-index:16 (row=3, col=4, row_span=1, col_span=1, n_row_headers=2, n_col_headers=2)
+++++++++[static] name='50,000'
+++++++[table cell] name='40,000' table-cell-index:17 (row=3, col=5, row_span=1, col_span=1, n_row_headers=2, n_col_headers=2)
+++++++++[static] name='40,000'
+++++[table row]
+++++++[row header] name='For Teens' table-cell-index:18 (row=4, col=0, row_span=2, col_span=1, n_row_headers=0, n_col_headers=0)
+++++++++[static] name='For Teens'
+++++++[row header] name='Board Games' table-cell-index:19 (row=4, col=1, row_span=1, col_span=1, n_row_headers=0, n_col_headers=0)
+++++++++[static] name='Board Games'
+++++++[table cell] name='5,000' table-cell-index:20 (row=4, col=2, row_span=1, col_span=1, n_row_headers=2, n_col_headers=2)
+++++++++[static] name='5,000'
+++++++[table cell] name='2,000' table-cell-index:21 (row=4, col=3, row_span=1, col_span=1, n_row_headers=2, n_col_headers=2)
+++++++++[static] name='2,000'
+++++++[table cell] name='6,000' table-cell-index:22 (row=4, col=4, row_span=1, col_span=1, n_row_headers=2, n_col_headers=2)
+++++++++[static] name='6,000'
+++++++[table cell] name='4,000' table-cell-index:23 (row=4, col=5, row_span=1, col_span=1, n_row_headers=2, n_col_headers=2)
+++++++++[static] name='4,000'
+++++[table row]
+++++++[row header] name='Video Games' table-cell-index:24 (row=5, col=1, row_span=1, col_span=1, n_row_headers=0, n_col_headers=0)
+++++++++[static] name='Video Games'
+++++++[table cell] name='10,000' table-cell-index:25 (row=5, col=2, row_span=1, col_span=1, n_row_headers=2, n_col_headers=2)
+++++++++[static] name='10,000'
+++++++[table cell] name='5,000' table-cell-index:26 (row=5, col=3, row_span=1, col_span=1, n_row_headers=2, n_col_headers=2)
+++++++++[static] name='5,000'
+++++++[table cell] name='12,000' table-cell-index:27 (row=5, col=4, row_span=1, col_span=1, n_row_headers=2, n_col_headers=2)
+++++++++[static] name='12,000'
+++++++[table cell] name='9,000' table-cell-index:28 (row=5, col=5, row_span=1, col_span=1, n_row_headers=2, n_col_headers=2)
+++++++++[static] name='9,000'

@@ -12,16 +12,16 @@ rootWebArea name='Table example - multiple row and column headers'
 ++++++++++++++staticText name='Venus'
 ++++++++++++++++inlineTextBox name='Venus'
 ++++++++++row
-++++++++++++columnHeader name='Produced' ariaCellColumnIndex=1 tableCellColumnIndex=2
+++++++++++++columnHeader name='Produced' ariaCellColumnIndex=3 tableCellColumnIndex=2
 ++++++++++++++staticText name='Produced'
 ++++++++++++++++inlineTextBox name='Produced'
-++++++++++++columnHeader name='Sold' ariaCellColumnIndex=2 tableCellColumnIndex=3
+++++++++++++columnHeader name='Sold' ariaCellColumnIndex=4 tableCellColumnIndex=3
 ++++++++++++++staticText name='Sold'
 ++++++++++++++++inlineTextBox name='Sold'
-++++++++++++columnHeader name='Produced' ariaCellColumnIndex=3 tableCellColumnIndex=4
+++++++++++++columnHeader name='Produced' ariaCellColumnIndex=5 tableCellColumnIndex=4
 ++++++++++++++staticText name='Produced'
 ++++++++++++++++inlineTextBox name='Produced'
-++++++++++++columnHeader name='Sold' ariaCellColumnIndex=4 tableCellColumnIndex=5
+++++++++++++columnHeader name='Sold' ariaCellColumnIndex=6 tableCellColumnIndex=5
 ++++++++++++++staticText name='Sold'
 ++++++++++++++++inlineTextBox name='Sold'
 ++++++++++row
@@ -44,19 +44,19 @@ rootWebArea name='Table example - multiple row and column headers'
 ++++++++++++++staticText name='80,000'
 ++++++++++++++++inlineTextBox name='80,000'
 ++++++++++row
-++++++++++++rowHeader name='Action Figures' ariaCellColumnIndex=1 tableCellColumnIndex=1
+++++++++++++rowHeader name='Action Figures' ariaCellColumnIndex=2 tableCellColumnIndex=1
 ++++++++++++++staticText name='Action Figures'
 ++++++++++++++++inlineTextBox name='Action Figures'
-++++++++++++cell name='25,000' ariaCellColumnIndex=2 tableCellColumnIndex=2
+++++++++++++cell name='25,000' ariaCellColumnIndex=3 tableCellColumnIndex=2
 ++++++++++++++staticText name='25,000'
 ++++++++++++++++inlineTextBox name='25,000'
-++++++++++++cell name='15,000' ariaCellColumnIndex=3 tableCellColumnIndex=3
+++++++++++++cell name='15,000' ariaCellColumnIndex=4 tableCellColumnIndex=3
 ++++++++++++++staticText name='15,000'
 ++++++++++++++++inlineTextBox name='15,000'
-++++++++++++cell name='50,000' ariaCellColumnIndex=4 tableCellColumnIndex=4
+++++++++++++cell name='50,000' ariaCellColumnIndex=5 tableCellColumnIndex=4
 ++++++++++++++staticText name='50,000'
 ++++++++++++++++inlineTextBox name='50,000'
-++++++++++++cell name='40,000' ariaCellColumnIndex=5 tableCellColumnIndex=5
+++++++++++++cell name='40,000' ariaCellColumnIndex=6 tableCellColumnIndex=5
 ++++++++++++++staticText name='40,000'
 ++++++++++++++++inlineTextBox name='40,000'
 ++++++++++row
@@ -79,18 +79,18 @@ rootWebArea name='Table example - multiple row and column headers'
 ++++++++++++++staticText name='4,000'
 ++++++++++++++++inlineTextBox name='4,000'
 ++++++++++row
-++++++++++++rowHeader name='Video Games' ariaCellColumnIndex=1 tableCellColumnIndex=1
+++++++++++++rowHeader name='Video Games' ariaCellColumnIndex=2 tableCellColumnIndex=1
 ++++++++++++++staticText name='Video Games'
 ++++++++++++++++inlineTextBox name='Video Games'
-++++++++++++cell name='10,000' ariaCellColumnIndex=2 tableCellColumnIndex=2
+++++++++++++cell name='10,000' ariaCellColumnIndex=3 tableCellColumnIndex=2
 ++++++++++++++staticText name='10,000'
 ++++++++++++++++inlineTextBox name='10,000'
-++++++++++++cell name='5,000' ariaCellColumnIndex=3 tableCellColumnIndex=3
+++++++++++++cell name='5,000' ariaCellColumnIndex=4 tableCellColumnIndex=3
 ++++++++++++++staticText name='5,000'
 ++++++++++++++++inlineTextBox name='5,000'
-++++++++++++cell name='12,000' ariaCellColumnIndex=4 tableCellColumnIndex=4
+++++++++++++cell name='12,000' ariaCellColumnIndex=5 tableCellColumnIndex=4
 ++++++++++++++staticText name='12,000'
 ++++++++++++++++inlineTextBox name='12,000'
-++++++++++++cell name='9,000' ariaCellColumnIndex=5 tableCellColumnIndex=5
+++++++++++++cell name='9,000' ariaCellColumnIndex=6 tableCellColumnIndex=5
 ++++++++++++++staticText name='9,000'
 ++++++++++++++++inlineTextBox name='9,000'

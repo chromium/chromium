@@ -1,0 +1,150 @@
+AXWebArea AXTitle='Table example - multiple row and column headers'
+++AXTable
+++++AXRow AXIndex=0
+++++++AXCell AXARIAColumnIndex=1 AXARIARowIndex=1 AXColumnIndexRange={loc: 0, len: 2} AXRowIndexRange={loc: 0, len: 2}
+++++++AXCell AXARIAColumnIndex=3 AXARIARowIndex=1 AXColumnIndexRange={loc: 2, len: 2} AXRowIndexRange={loc: 0, len: 1}
+++++++++AXStaticText AXValue='Mars'
+++++++AXCell AXARIAColumnIndex=5 AXARIARowIndex=1 AXColumnIndexRange={loc: 4, len: 2} AXRowIndexRange={loc: 0, len: 1}
+++++++++AXStaticText AXValue='Venus'
+++++AXRow AXIndex=1
+++++++AXCell AXARIAColumnIndex=3 AXARIARowIndex=2 AXColumnIndexRange={loc: 2, len: 1} AXRowIndexRange={loc: 1, len: 1}
+++++++++AXStaticText AXValue='Produced'
+++++++AXCell AXARIAColumnIndex=4 AXARIARowIndex=2 AXColumnIndexRange={loc: 3, len: 1} AXRowIndexRange={loc: 1, len: 1}
+++++++++AXStaticText AXValue='Sold'
+++++++AXCell AXARIAColumnIndex=5 AXARIARowIndex=2 AXColumnIndexRange={loc: 4, len: 1} AXRowIndexRange={loc: 1, len: 1}
+++++++++AXStaticText AXValue='Produced'
+++++++AXCell AXARIAColumnIndex=6 AXARIARowIndex=2 AXColumnIndexRange={loc: 5, len: 1} AXRowIndexRange={loc: 1, len: 1}
+++++++++AXStaticText AXValue='Sold'
+++++AXRow AXIndex=2
+++++++AXCell AXARIAColumnIndex=1 AXARIARowIndex=3 AXColumnIndexRange={loc: 0, len: 1} AXRowIndexRange={loc: 2, len: 2}
+++++++++AXStaticText AXValue='For Toddlers'
+++++++AXCell AXARIAColumnIndex=2 AXARIARowIndex=3 AXColumnIndexRange={loc: 1, len: 1} AXRowIndexRange={loc: 2, len: 1}
+++++++++AXStaticText AXValue='Teddy Bears'
+++++++AXCell AXARIAColumnIndex=3 AXARIARowIndex=3 AXColumnIndexRange={loc: 2, len: 1} AXRowIndexRange={loc: 2, len: 1}
+++++++++AXStaticText AXValue='50,000'
+++++++AXCell AXARIAColumnIndex=4 AXARIARowIndex=3 AXColumnIndexRange={loc: 3, len: 1} AXRowIndexRange={loc: 2, len: 1}
+++++++++AXStaticText AXValue='30,000'
+++++++AXCell AXARIAColumnIndex=5 AXARIARowIndex=3 AXColumnIndexRange={loc: 4, len: 1} AXRowIndexRange={loc: 2, len: 1}
+++++++++AXStaticText AXValue='100,000'
+++++++AXCell AXARIAColumnIndex=6 AXARIARowIndex=3 AXColumnIndexRange={loc: 5, len: 1} AXRowIndexRange={loc: 2, len: 1}
+++++++++AXStaticText AXValue='80,000'
+++++AXRow AXIndex=3
+++++++AXCell AXARIAColumnIndex=2 AXARIARowIndex=4 AXColumnIndexRange={loc: 1, len: 1} AXRowIndexRange={loc: 3, len: 1}
+++++++++AXStaticText AXValue='Action Figures'
+++++++AXCell AXARIAColumnIndex=3 AXARIARowIndex=4 AXColumnIndexRange={loc: 2, len: 1} AXRowIndexRange={loc: 3, len: 1}
+++++++++AXStaticText AXValue='25,000'
+++++++AXCell AXARIAColumnIndex=4 AXARIARowIndex=4 AXColumnIndexRange={loc: 3, len: 1} AXRowIndexRange={loc: 3, len: 1}
+++++++++AXStaticText AXValue='15,000'
+++++++AXCell AXARIAColumnIndex=5 AXARIARowIndex=4 AXColumnIndexRange={loc: 4, len: 1} AXRowIndexRange={loc: 3, len: 1}
+++++++++AXStaticText AXValue='50,000'
+++++++AXCell AXARIAColumnIndex=6 AXARIARowIndex=4 AXColumnIndexRange={loc: 5, len: 1} AXRowIndexRange={loc: 3, len: 1}
+++++++++AXStaticText AXValue='40,000'
+++++AXRow AXIndex=4
+++++++AXCell AXARIAColumnIndex=1 AXARIARowIndex=5 AXColumnIndexRange={loc: 0, len: 1} AXRowIndexRange={loc: 4, len: 2}
+++++++++AXStaticText AXValue='For Teens'
+++++++AXCell AXARIAColumnIndex=2 AXARIARowIndex=5 AXColumnIndexRange={loc: 1, len: 1} AXRowIndexRange={loc: 4, len: 1}
+++++++++AXStaticText AXValue='Board Games'
+++++++AXCell AXARIAColumnIndex=3 AXARIARowIndex=5 AXColumnIndexRange={loc: 2, len: 1} AXRowIndexRange={loc: 4, len: 1}
+++++++++AXStaticText AXValue='5,000'
+++++++AXCell AXARIAColumnIndex=4 AXARIARowIndex=5 AXColumnIndexRange={loc: 3, len: 1} AXRowIndexRange={loc: 4, len: 1}
+++++++++AXStaticText AXValue='2,000'
+++++++AXCell AXARIAColumnIndex=5 AXARIARowIndex=5 AXColumnIndexRange={loc: 4, len: 1} AXRowIndexRange={loc: 4, len: 1}
+++++++++AXStaticText AXValue='6,000'
+++++++AXCell AXARIAColumnIndex=6 AXARIARowIndex=5 AXColumnIndexRange={loc: 5, len: 1} AXRowIndexRange={loc: 4, len: 1}
+++++++++AXStaticText AXValue='4,000'
+++++AXRow AXIndex=5
+++++++AXCell AXARIAColumnIndex=2 AXARIARowIndex=6 AXColumnIndexRange={loc: 1, len: 1} AXRowIndexRange={loc: 5, len: 1}
+++++++++AXStaticText AXValue='Video Games'
+++++++AXCell AXARIAColumnIndex=3 AXARIARowIndex=6 AXColumnIndexRange={loc: 2, len: 1} AXRowIndexRange={loc: 5, len: 1}
+++++++++AXStaticText AXValue='10,000'
+++++++AXCell AXARIAColumnIndex=4 AXARIARowIndex=6 AXColumnIndexRange={loc: 3, len: 1} AXRowIndexRange={loc: 5, len: 1}
+++++++++AXStaticText AXValue='5,000'
+++++++AXCell AXARIAColumnIndex=5 AXARIARowIndex=6 AXColumnIndexRange={loc: 4, len: 1} AXRowIndexRange={loc: 5, len: 1}
+++++++++AXStaticText AXValue='12,000'
+++++++AXCell AXARIAColumnIndex=6 AXARIARowIndex=6 AXColumnIndexRange={loc: 5, len: 1} AXRowIndexRange={loc: 5, len: 1}
+++++++++AXStaticText AXValue='9,000'
+++++AXColumn AXIndex=0
+++++++AXCell AXARIAColumnIndex=1 AXARIARowIndex=1 AXColumnIndexRange={loc: 0, len: 2} AXRowIndexRange={loc: 0, len: 2}
+++++++AXCell AXARIAColumnIndex=1 AXARIARowIndex=3 AXColumnIndexRange={loc: 0, len: 1} AXRowIndexRange={loc: 2, len: 2}
+++++++++AXStaticText AXValue='For Toddlers'
+++++++AXCell AXARIAColumnIndex=1 AXARIARowIndex=5 AXColumnIndexRange={loc: 0, len: 1} AXRowIndexRange={loc: 4, len: 2}
+++++++++AXStaticText AXValue='For Teens'
+++++AXColumn AXIndex=1
+++++++AXCell AXARIAColumnIndex=1 AXARIARowIndex=1 AXColumnIndexRange={loc: 0, len: 2} AXRowIndexRange={loc: 0, len: 2}
+++++++AXCell AXARIAColumnIndex=2 AXARIARowIndex=3 AXColumnIndexRange={loc: 1, len: 1} AXRowIndexRange={loc: 2, len: 1}
+++++++++AXStaticText AXValue='Teddy Bears'
+++++++AXCell AXARIAColumnIndex=2 AXARIARowIndex=4 AXColumnIndexRange={loc: 1, len: 1} AXRowIndexRange={loc: 3, len: 1}
+++++++++AXStaticText AXValue='Action Figures'
+++++++AXCell AXARIAColumnIndex=2 AXARIARowIndex=5 AXColumnIndexRange={loc: 1, len: 1} AXRowIndexRange={loc: 4, len: 1}
+++++++++AXStaticText AXValue='Board Games'
+++++++AXCell AXARIAColumnIndex=2 AXARIARowIndex=6 AXColumnIndexRange={loc: 1, len: 1} AXRowIndexRange={loc: 5, len: 1}
+++++++++AXStaticText AXValue='Video Games'
+++++AXColumn AXIndex=2
+++++++AXCell AXARIAColumnIndex=3 AXARIARowIndex=1 AXColumnIndexRange={loc: 2, len: 2} AXRowIndexRange={loc: 0, len: 1}
+++++++++AXStaticText AXValue='Mars'
+++++++AXCell AXARIAColumnIndex=3 AXARIARowIndex=2 AXColumnIndexRange={loc: 2, len: 1} AXRowIndexRange={loc: 1, len: 1}
+++++++++AXStaticText AXValue='Produced'
+++++++AXCell AXARIAColumnIndex=3 AXARIARowIndex=3 AXColumnIndexRange={loc: 2, len: 1} AXRowIndexRange={loc: 2, len: 1}
+++++++++AXStaticText AXValue='50,000'
+++++++AXCell AXARIAColumnIndex=3 AXARIARowIndex=4 AXColumnIndexRange={loc: 2, len: 1} AXRowIndexRange={loc: 3, len: 1}
+++++++++AXStaticText AXValue='25,000'
+++++++AXCell AXARIAColumnIndex=3 AXARIARowIndex=5 AXColumnIndexRange={loc: 2, len: 1} AXRowIndexRange={loc: 4, len: 1}
+++++++++AXStaticText AXValue='5,000'
+++++++AXCell AXARIAColumnIndex=3 AXARIARowIndex=6 AXColumnIndexRange={loc: 2, len: 1} AXRowIndexRange={loc: 5, len: 1}
+++++++++AXStaticText AXValue='10,000'
+++++AXColumn AXIndex=3
+++++++AXCell AXARIAColumnIndex=3 AXARIARowIndex=1 AXColumnIndexRange={loc: 2, len: 2} AXRowIndexRange={loc: 0, len: 1}
+++++++++AXStaticText AXValue='Mars'
+++++++AXCell AXARIAColumnIndex=4 AXARIARowIndex=2 AXColumnIndexRange={loc: 3, len: 1} AXRowIndexRange={loc: 1, len: 1}
+++++++++AXStaticText AXValue='Sold'
+++++++AXCell AXARIAColumnIndex=4 AXARIARowIndex=3 AXColumnIndexRange={loc: 3, len: 1} AXRowIndexRange={loc: 2, len: 1}
+++++++++AXStaticText AXValue='30,000'
+++++++AXCell AXARIAColumnIndex=4 AXARIARowIndex=4 AXColumnIndexRange={loc: 3, len: 1} AXRowIndexRange={loc: 3, len: 1}
+++++++++AXStaticText AXValue='15,000'
+++++++AXCell AXARIAColumnIndex=4 AXARIARowIndex=5 AXColumnIndexRange={loc: 3, len: 1} AXRowIndexRange={loc: 4, len: 1}
+++++++++AXStaticText AXValue='2,000'
+++++++AXCell AXARIAColumnIndex=4 AXARIARowIndex=6 AXColumnIndexRange={loc: 3, len: 1} AXRowIndexRange={loc: 5, len: 1}
+++++++++AXStaticText AXValue='5,000'
+++++AXColumn AXIndex=4
+++++++AXCell AXARIAColumnIndex=5 AXARIARowIndex=1 AXColumnIndexRange={loc: 4, len: 2} AXRowIndexRange={loc: 0, len: 1}
+++++++++AXStaticText AXValue='Venus'
+++++++AXCell AXARIAColumnIndex=5 AXARIARowIndex=2 AXColumnIndexRange={loc: 4, len: 1} AXRowIndexRange={loc: 1, len: 1}
+++++++++AXStaticText AXValue='Produced'
+++++++AXCell AXARIAColumnIndex=5 AXARIARowIndex=3 AXColumnIndexRange={loc: 4, len: 1} AXRowIndexRange={loc: 2, len: 1}
+++++++++AXStaticText AXValue='100,000'
+++++++AXCell AXARIAColumnIndex=5 AXARIARowIndex=4 AXColumnIndexRange={loc: 4, len: 1} AXRowIndexRange={loc: 3, len: 1}
+++++++++AXStaticText AXValue='50,000'
+++++++AXCell AXARIAColumnIndex=5 AXARIARowIndex=5 AXColumnIndexRange={loc: 4, len: 1} AXRowIndexRange={loc: 4, len: 1}
+++++++++AXStaticText AXValue='6,000'
+++++++AXCell AXARIAColumnIndex=5 AXARIARowIndex=6 AXColumnIndexRange={loc: 4, len: 1} AXRowIndexRange={loc: 5, len: 1}
+++++++++AXStaticText AXValue='12,000'
+++++AXColumn AXIndex=5
+++++++AXCell AXARIAColumnIndex=5 AXARIARowIndex=1 AXColumnIndexRange={loc: 4, len: 2} AXRowIndexRange={loc: 0, len: 1}
+++++++++AXStaticText AXValue='Venus'
+++++++AXCell AXARIAColumnIndex=6 AXARIARowIndex=2 AXColumnIndexRange={loc: 5, len: 1} AXRowIndexRange={loc: 1, len: 1}
+++++++++AXStaticText AXValue='Sold'
+++++++AXCell AXARIAColumnIndex=6 AXARIARowIndex=3 AXColumnIndexRange={loc: 5, len: 1} AXRowIndexRange={loc: 2, len: 1}
+++++++++AXStaticText AXValue='80,000'
+++++++AXCell AXARIAColumnIndex=6 AXARIARowIndex=4 AXColumnIndexRange={loc: 5, len: 1} AXRowIndexRange={loc: 3, len: 1}
+++++++++AXStaticText AXValue='40,000'
+++++++AXCell AXARIAColumnIndex=6 AXARIARowIndex=5 AXColumnIndexRange={loc: 5, len: 1} AXRowIndexRange={loc: 4, len: 1}
+++++++++AXStaticText AXValue='4,000'
+++++++AXCell AXARIAColumnIndex=6 AXARIARowIndex=6 AXColumnIndexRange={loc: 5, len: 1} AXRowIndexRange={loc: 5, len: 1}
+++++++++AXStaticText AXValue='9,000'
+++++AXGroup
+++++++AXCell AXARIAColumnIndex=3 AXARIARowIndex=1 AXColumnIndexRange={loc: 2, len: 2} AXRowIndexRange={loc: 0, len: 1}
+++++++++AXStaticText AXValue='Mars'
+++++++AXCell AXARIAColumnIndex=3 AXARIARowIndex=1 AXColumnIndexRange={loc: 2, len: 2} AXRowIndexRange={loc: 0, len: 1}
+++++++++AXStaticText AXValue='Mars'
+++++++AXCell AXARIAColumnIndex=5 AXARIARowIndex=1 AXColumnIndexRange={loc: 4, len: 2} AXRowIndexRange={loc: 0, len: 1}
+++++++++AXStaticText AXValue='Venus'
+++++++AXCell AXARIAColumnIndex=5 AXARIARowIndex=1 AXColumnIndexRange={loc: 4, len: 2} AXRowIndexRange={loc: 0, len: 1}
+++++++++AXStaticText AXValue='Venus'
+++++++AXCell AXARIAColumnIndex=3 AXARIARowIndex=2 AXColumnIndexRange={loc: 2, len: 1} AXRowIndexRange={loc: 1, len: 1}
+++++++++AXStaticText AXValue='Produced'
+++++++AXCell AXARIAColumnIndex=4 AXARIARowIndex=2 AXColumnIndexRange={loc: 3, len: 1} AXRowIndexRange={loc: 1, len: 1}
+++++++++AXStaticText AXValue='Sold'
+++++++AXCell AXARIAColumnIndex=5 AXARIARowIndex=2 AXColumnIndexRange={loc: 4, len: 1} AXRowIndexRange={loc: 1, len: 1}
+++++++++AXStaticText AXValue='Produced'
+++++++AXCell AXARIAColumnIndex=6 AXARIARowIndex=2 AXColumnIndexRange={loc: 5, len: 1} AXRowIndexRange={loc: 1, len: 1}
+++++++++AXStaticText AXValue='Sold'

@@ -357,6 +357,15 @@ void AXTableInfo::BuildCellData(AXNode* cell,
         state.spanned_col_index =
             spanned_cell_data.dom_col_index + spanned_cell_data.dom_col_span;
 
+        // Skip the same columns when inferring the ARIA column index.
+        // The row is unchanged. BuildCellDataVectorFromRowAndCellNodes()
+        // and BuildCellDataVectorFromCellNodes() increment
+        // current_aria_row_index at the end of each row.
+        if (!cell_data.aria_col_index) {
+          state.current_aria_col_index +=
+              state.spanned_col_index - cell_data.dom_col_index;
+        }
+
         // Adjust the actual col index to be the best fit with the existing
         // spanned cell data.
         cell_data.dom_col_index = state.spanned_col_index;

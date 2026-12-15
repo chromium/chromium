@@ -1,0 +1,21 @@
+Document Name='Table example with rowspan and colspan'
+++Table Grid.ColumnCount=2 Grid.RowCount=2 Table.RowOrColumnMajor='RowMajor'
+++++DataItem
+++++++DataItem Name='AD' GridItem.Column=0 GridItem.ColumnSpan=1 GridItem.Row=0 GridItem.RowSpan=2
+++++++++Text Name='AD' IsControlElement=false
+++++++DataItem Name='BC' GridItem.Column=1 GridItem.ColumnSpan=1 GridItem.Row=0 GridItem.RowSpan=1
+++++++++Text Name='BC' IsControlElement=false
+++++DataItem
+++++++DataItem Name='EF' GridItem.Column=1 GridItem.ColumnSpan=1 GridItem.Row=1 GridItem.RowSpan=1
+++++++++Text Name='EF' IsControlElement=false
+++Table Grid.ColumnCount=3 Grid.RowCount=2 Table.RowOrColumnMajor='RowMajor'
+++++DataItem
+++++++DataItem Name='AD' GridItem.Column=0 GridItem.ColumnSpan=1 GridItem.Row=0 GridItem.RowSpan=2
+++++++++Text Name='AD' IsControlElement=false
+++++++DataItem Name='BC' GridItem.Column=1 GridItem.ColumnSpan=2 GridItem.Row=0 GridItem.RowSpan=1
+++++++++Text Name='BC' IsControlElement=false
+++++DataItem
+++++++DataItem Name='EF' GridItem.Column=1 GridItem.ColumnSpan=1 GridItem.Row=1 GridItem.RowSpan=1
+++++++++Text Name='EF' IsControlElement=false
+++++++DataItem Name='GH' GridItem.Column=2 GridItem.ColumnSpan=1 GridItem.Row=1 GridItem.RowSpan=1
+++++++++Text Name='GH' IsControlElement=false

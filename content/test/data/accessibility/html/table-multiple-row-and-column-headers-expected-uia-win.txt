@@ -1,0 +1,65 @@
+Document Name='Table example - multiple row and column headers'
+++Table Grid.ColumnCount=6 Grid.RowCount=6 Table.RowOrColumnMajor='RowMajor'
+++++DataItem
+++++++DataItem GridItem.Column=0 GridItem.ColumnSpan=2 GridItem.Row=0 GridItem.RowSpan=2
+++++++DataItem Name='Mars' GridItem.Column=2 GridItem.ColumnSpan=2 GridItem.Row=0 GridItem.RowSpan=1
+++++++++Text Name='Mars' IsControlElement=false
+++++++DataItem Name='Venus' GridItem.Column=4 GridItem.ColumnSpan=2 GridItem.Row=0 GridItem.RowSpan=1
+++++++++Text Name='Venus' IsControlElement=false
+++++DataItem
+++++++DataItem Name='Produced' GridItem.Column=2 GridItem.ColumnSpan=1 GridItem.Row=1 GridItem.RowSpan=1
+++++++++Text Name='Produced' IsControlElement=false
+++++++DataItem Name='Sold' GridItem.Column=3 GridItem.ColumnSpan=1 GridItem.Row=1 GridItem.RowSpan=1
+++++++++Text Name='Sold' IsControlElement=false
+++++++DataItem Name='Produced' GridItem.Column=4 GridItem.ColumnSpan=1 GridItem.Row=1 GridItem.RowSpan=1
+++++++++Text Name='Produced' IsControlElement=false
+++++++DataItem Name='Sold' GridItem.Column=5 GridItem.ColumnSpan=1 GridItem.Row=1 GridItem.RowSpan=1
+++++++++Text Name='Sold' IsControlElement=false
+++++DataItem
+++++++DataItem Name='For Toddlers' GridItem.Column=0 GridItem.ColumnSpan=1 GridItem.Row=2 GridItem.RowSpan=2
+++++++++Text Name='For Toddlers' IsControlElement=false
+++++++DataItem Name='Teddy Bears' GridItem.Column=1 GridItem.ColumnSpan=1 GridItem.Row=2 GridItem.RowSpan=1
+++++++++Text Name='Teddy Bears' IsControlElement=false
+++++++DataItem Name='50,000' GridItem.Column=2 GridItem.ColumnSpan=1 GridItem.Row=2 GridItem.RowSpan=1
+++++++++Text Name='50,000' IsControlElement=false
+++++++DataItem Name='30,000' GridItem.Column=3 GridItem.ColumnSpan=1 GridItem.Row=2 GridItem.RowSpan=1
+++++++++Text Name='30,000' IsControlElement=false
+++++++DataItem Name='100,000' GridItem.Column=4 GridItem.ColumnSpan=1 GridItem.Row=2 GridItem.RowSpan=1
+++++++++Text Name='100,000' IsControlElement=false
+++++++DataItem Name='80,000' GridItem.Column=5 GridItem.ColumnSpan=1 GridItem.Row=2 GridItem.RowSpan=1
+++++++++Text Name='80,000' IsControlElement=false
+++++DataItem
+++++++DataItem Name='Action Figures' GridItem.Column=1 GridItem.ColumnSpan=1 GridItem.Row=3 GridItem.RowSpan=1
+++++++++Text Name='Action Figures' IsControlElement=false
+++++++DataItem Name='25,000' GridItem.Column=2 GridItem.ColumnSpan=1 GridItem.Row=3 GridItem.RowSpan=1
+++++++++Text Name='25,000' IsControlElement=false
+++++++DataItem Name='15,000' GridItem.Column=3 GridItem.ColumnSpan=1 GridItem.Row=3 GridItem.RowSpan=1
+++++++++Text Name='15,000' IsControlElement=false
+++++++DataItem Name='50,000' GridItem.Column=4 GridItem.ColumnSpan=1 GridItem.Row=3 GridItem.RowSpan=1
+++++++++Text Name='50,000' IsControlElement=false
+++++++DataItem Name='40,000' GridItem.Column=5 GridItem.ColumnSpan=1 GridItem.Row=3 GridItem.RowSpan=1
+++++++++Text Name='40,000' IsControlElement=false
+++++DataItem
+++++++DataItem Name='For Teens' GridItem.Column=0 GridItem.ColumnSpan=1 GridItem.Row=4 GridItem.RowSpan=2
+++++++++Text Name='For Teens' IsControlElement=false
+++++++DataItem Name='Board Games' GridItem.Column=1 GridItem.ColumnSpan=1 GridItem.Row=4 GridItem.RowSpan=1
+++++++++Text Name='Board Games' IsControlElement=false
+++++++DataItem Name='5,000' GridItem.Column=2 GridItem.ColumnSpan=1 GridItem.Row=4 GridItem.RowSpan=1
+++++++++Text Name='5,000' IsControlElement=false
+++++++DataItem Name='2,000' GridItem.Column=3 GridItem.ColumnSpan=1 GridItem.Row=4 GridItem.RowSpan=1
+++++++++Text Name='2,000' IsControlElement=false
+++++++DataItem Name='6,000' GridItem.Column=4 GridItem.ColumnSpan=1 GridItem.Row=4 GridItem.RowSpan=1
+++++++++Text Name='6,000' IsControlElement=false
+++++++DataItem Name='4,000' GridItem.Column=5 GridItem.ColumnSpan=1 GridItem.Row=4 GridItem.RowSpan=1
+++++++++Text Name='4,000' IsControlElement=false
+++++DataItem
+++++++DataItem Name='Video Games' GridItem.Column=1 GridItem.ColumnSpan=1 GridItem.Row=5 GridItem.RowSpan=1
+++++++++Text Name='Video Games' IsControlElement=false
+++++++DataItem Name='10,000' GridItem.Column=2 GridItem.ColumnSpan=1 GridItem.Row=5 GridItem.RowSpan=1
+++++++++Text Name='10,000' IsControlElement=false
+++++++DataItem Name='5,000' GridItem.Column=3 GridItem.ColumnSpan=1 GridItem.Row=5 GridItem.RowSpan=1
+++++++++Text Name='5,000' IsControlElement=false
+++++++DataItem Name='12,000' GridItem.Column=4 GridItem.ColumnSpan=1 GridItem.Row=5 GridItem.RowSpan=1
+++++++++Text Name='12,000' IsControlElement=false
+++++++DataItem Name='9,000' GridItem.Column=5 GridItem.ColumnSpan=1 GridItem.Row=5 GridItem.RowSpan=1
+++++++++Text Name='9,000' IsControlElement=false

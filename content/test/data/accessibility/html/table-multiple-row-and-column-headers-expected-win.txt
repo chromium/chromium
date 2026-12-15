@@ -1,0 +1,65 @@
+ROLE_SYSTEM_DOCUMENT name='Table example - multiple row and column headers' READONLY FOCUSABLE
+++ROLE_SYSTEM_TABLE table_rows=6 table_columns=6
+++++ROLE_SYSTEM_ROW
+++++++ROLE_SYSTEM_CELL table-cell-index:0 ia2_table_cell_column_index=0 ia2_table_cell_row_index=0
+++++++ROLE_SYSTEM_COLUMNHEADER name='Mars' table-cell-index:1 column_headers='<Mars,Produced>' ia2_table_cell_column_index=2 ia2_table_cell_row_index=0
+++++++++ROLE_SYSTEM_STATICTEXT name='Mars'
+++++++ROLE_SYSTEM_COLUMNHEADER name='Venus' table-cell-index:2 column_headers='<Venus,Produced>' ia2_table_cell_column_index=4 ia2_table_cell_row_index=0
+++++++++ROLE_SYSTEM_STATICTEXT name='Venus'
+++++ROLE_SYSTEM_ROW
+++++++ROLE_SYSTEM_COLUMNHEADER name='Produced' table-cell-index:3 column_headers='<Mars,Produced>' ia2_table_cell_column_index=2 ia2_table_cell_row_index=1
+++++++++ROLE_SYSTEM_STATICTEXT name='Produced'
+++++++ROLE_SYSTEM_COLUMNHEADER name='Sold' table-cell-index:4 column_headers='<Mars,Sold>' ia2_table_cell_column_index=3 ia2_table_cell_row_index=1
+++++++++ROLE_SYSTEM_STATICTEXT name='Sold'
+++++++ROLE_SYSTEM_COLUMNHEADER name='Produced' table-cell-index:5 column_headers='<Venus,Produced>' ia2_table_cell_column_index=4 ia2_table_cell_row_index=1
+++++++++ROLE_SYSTEM_STATICTEXT name='Produced'
+++++++ROLE_SYSTEM_COLUMNHEADER name='Sold' table-cell-index:6 column_headers='<Venus,Sold>' ia2_table_cell_column_index=5 ia2_table_cell_row_index=1
+++++++++ROLE_SYSTEM_STATICTEXT name='Sold'
+++++ROLE_SYSTEM_ROW
+++++++ROLE_SYSTEM_ROWHEADER name='For Toddlers' table-cell-index:7 row_headers='<For Toddlers,Teddy Bears>' ia2_table_cell_column_index=0 ia2_table_cell_row_index=2
+++++++++ROLE_SYSTEM_STATICTEXT name='For Toddlers'
+++++++ROLE_SYSTEM_ROWHEADER name='Teddy Bears' table-cell-index:8 row_headers='<For Toddlers,Teddy Bears>' ia2_table_cell_column_index=1 ia2_table_cell_row_index=2
+++++++++ROLE_SYSTEM_STATICTEXT name='Teddy Bears'
+++++++ROLE_SYSTEM_CELL name='50,000' table-cell-index:9 row_headers='<For Toddlers,Teddy Bears>' column_headers='<Mars,Produced>' ia2_table_cell_column_index=2 ia2_table_cell_row_index=2
+++++++++ROLE_SYSTEM_STATICTEXT name='50,000'
+++++++ROLE_SYSTEM_CELL name='30,000' table-cell-index:10 row_headers='<For Toddlers,Teddy Bears>' column_headers='<Mars,Sold>' ia2_table_cell_column_index=3 ia2_table_cell_row_index=2
+++++++++ROLE_SYSTEM_STATICTEXT name='30,000'
+++++++ROLE_SYSTEM_CELL name='100,000' table-cell-index:11 row_headers='<For Toddlers,Teddy Bears>' column_headers='<Venus,Produced>' ia2_table_cell_column_index=4 ia2_table_cell_row_index=2
+++++++++ROLE_SYSTEM_STATICTEXT name='100,000'
+++++++ROLE_SYSTEM_CELL name='80,000' table-cell-index:12 row_headers='<For Toddlers,Teddy Bears>' column_headers='<Venus,Sold>' ia2_table_cell_column_index=5 ia2_table_cell_row_index=2
+++++++++ROLE_SYSTEM_STATICTEXT name='80,000'
+++++ROLE_SYSTEM_ROW
+++++++ROLE_SYSTEM_ROWHEADER name='Action Figures' table-cell-index:13 row_headers='<For Toddlers,Action Figures>' ia2_table_cell_column_index=1 ia2_table_cell_row_index=3
+++++++++ROLE_SYSTEM_STATICTEXT name='Action Figures'
+++++++ROLE_SYSTEM_CELL name='25,000' table-cell-index:14 row_headers='<For Toddlers,Action Figures>' column_headers='<Mars,Produced>' ia2_table_cell_column_index=2 ia2_table_cell_row_index=3
+++++++++ROLE_SYSTEM_STATICTEXT name='25,000'
+++++++ROLE_SYSTEM_CELL name='15,000' table-cell-index:15 row_headers='<For Toddlers,Action Figures>' column_headers='<Mars,Sold>' ia2_table_cell_column_index=3 ia2_table_cell_row_index=3
+++++++++ROLE_SYSTEM_STATICTEXT name='15,000'
+++++++ROLE_SYSTEM_CELL name='50,000' table-cell-index:16 row_headers='<For Toddlers,Action Figures>' column_headers='<Venus,Produced>' ia2_table_cell_column_index=4 ia2_table_cell_row_index=3
+++++++++ROLE_SYSTEM_STATICTEXT name='50,000'
+++++++ROLE_SYSTEM_CELL name='40,000' table-cell-index:17 row_headers='<For Toddlers,Action Figures>' column_headers='<Venus,Sold>' ia2_table_cell_column_index=5 ia2_table_cell_row_index=3
+++++++++ROLE_SYSTEM_STATICTEXT name='40,000'
+++++ROLE_SYSTEM_ROW
+++++++ROLE_SYSTEM_ROWHEADER name='For Teens' table-cell-index:18 row_headers='<For Teens,Board Games>' ia2_table_cell_column_index=0 ia2_table_cell_row_index=4
+++++++++ROLE_SYSTEM_STATICTEXT name='For Teens'
+++++++ROLE_SYSTEM_ROWHEADER name='Board Games' table-cell-index:19 row_headers='<For Teens,Board Games>' ia2_table_cell_column_index=1 ia2_table_cell_row_index=4
+++++++++ROLE_SYSTEM_STATICTEXT name='Board Games'
+++++++ROLE_SYSTEM_CELL name='5,000' table-cell-index:20 row_headers='<For Teens,Board Games>' column_headers='<Mars,Produced>' ia2_table_cell_column_index=2 ia2_table_cell_row_index=4
+++++++++ROLE_SYSTEM_STATICTEXT name='5,000'
+++++++ROLE_SYSTEM_CELL name='2,000' table-cell-index:21 row_headers='<For Teens,Board Games>' column_headers='<Mars,Sold>' ia2_table_cell_column_index=3 ia2_table_cell_row_index=4
+++++++++ROLE_SYSTEM_STATICTEXT name='2,000'
+++++++ROLE_SYSTEM_CELL name='6,000' table-cell-index:22 row_headers='<For Teens,Board Games>' column_headers='<Venus,Produced>' ia2_table_cell_column_index=4 ia2_table_cell_row_index=4
+++++++++ROLE_SYSTEM_STATICTEXT name='6,000'
+++++++ROLE_SYSTEM_CELL name='4,000' table-cell-index:23 row_headers='<For Teens,Board Games>' column_headers='<Venus,Sold>' ia2_table_cell_column_index=5 ia2_table_cell_row_index=4
+++++++++ROLE_SYSTEM_STATICTEXT name='4,000'
+++++ROLE_SYSTEM_ROW
+++++++ROLE_SYSTEM_ROWHEADER name='Video Games' table-cell-index:24 row_headers='<For Teens,Video Games>' ia2_table_cell_column_index=1 ia2_table_cell_row_index=5
+++++++++ROLE_SYSTEM_STATICTEXT name='Video Games'
+++++++ROLE_SYSTEM_CELL name='10,000' table-cell-index:25 row_headers='<For Teens,Video Games>' column_headers='<Mars,Produced>' ia2_table_cell_column_index=2 ia2_table_cell_row_index=5
+++++++++ROLE_SYSTEM_STATICTEXT name='10,000'
+++++++ROLE_SYSTEM_CELL name='5,000' table-cell-index:26 row_headers='<For Teens,Video Games>' column_headers='<Mars,Sold>' ia2_table_cell_column_index=3 ia2_table_cell_row_index=5
+++++++++ROLE_SYSTEM_STATICTEXT name='5,000'
+++++++ROLE_SYSTEM_CELL name='12,000' table-cell-index:27 row_headers='<For Teens,Video Games>' column_headers='<Venus,Produced>' ia2_table_cell_column_index=4 ia2_table_cell_row_index=5
+++++++++ROLE_SYSTEM_STATICTEXT name='12,000'
+++++++ROLE_SYSTEM_CELL name='9,000' table-cell-index:28 row_headers='<For Teens,Video Games>' column_headers='<Venus,Sold>' ia2_table_cell_column_index=5 ia2_table_cell_row_index=5
+++++++++ROLE_SYSTEM_STATICTEXT name='9,000'

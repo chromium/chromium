@@ -1,14 +1,21 @@
-#<skip - we don't dump table attrs on win yet>
 ROLE_SYSTEM_DOCUMENT name='Table example with rowspan and colspan' READONLY FOCUSABLE
-++ROLE_SYSTEM_TABLE
+++ROLE_SYSTEM_TABLE table_rows=2 table_columns=2
 ++++ROLE_SYSTEM_ROW
-++++++ROLE_SYSTEM_CELL
+++++++ROLE_SYSTEM_CELL name='AD' table-cell-index:0 ia2_table_cell_column_index=0 ia2_table_cell_row_index=0
 ++++++++ROLE_SYSTEM_STATICTEXT name='AD'
-++++++ROLE_SYSTEM_CELL
+++++++ROLE_SYSTEM_CELL name='BC' table-cell-index:1 ia2_table_cell_column_index=1 ia2_table_cell_row_index=0
 ++++++++ROLE_SYSTEM_STATICTEXT name='BC'
 ++++ROLE_SYSTEM_ROW
-++++++ROLE_SYSTEM_CELL
+++++++ROLE_SYSTEM_CELL name='EF' table-cell-index:2 ia2_table_cell_column_index=1 ia2_table_cell_row_index=1
 ++++++++ROLE_SYSTEM_STATICTEXT name='EF'
-++++ROLE_SYSTEM_COLUMN
-++++ROLE_SYSTEM_COLUMN
-++++IA2_ROLE_SECTION
+++ROLE_SYSTEM_TABLE table_rows=2 table_columns=3
+++++ROLE_SYSTEM_ROW
+++++++ROLE_SYSTEM_CELL name='AD' table-cell-index:0 ia2_table_cell_column_index=0 ia2_table_cell_row_index=0
+++++++++ROLE_SYSTEM_STATICTEXT name='AD'
+++++++ROLE_SYSTEM_CELL name='BC' table-cell-index:1 ia2_table_cell_column_index=1 ia2_table_cell_row_index=0
+++++++++ROLE_SYSTEM_STATICTEXT name='BC'
+++++ROLE_SYSTEM_ROW
+++++++ROLE_SYSTEM_CELL name='EF' table-cell-index:2 ia2_table_cell_column_index=1 ia2_table_cell_row_index=1
+++++++++ROLE_SYSTEM_STATICTEXT name='EF'
+++++++ROLE_SYSTEM_CELL name='GH' table-cell-index:3 ia2_table_cell_column_index=2 ia2_table_cell_row_index=1
+++++++++ROLE_SYSTEM_STATICTEXT name='GH'
