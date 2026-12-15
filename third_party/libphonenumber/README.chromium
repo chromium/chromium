@@ -2,7 +2,7 @@ Name: International Phone Number Library
 Short Name: libphonenumber
 URL: https://github.com/googlei18n/libphonenumber/
 Version: N/A
-Revision: 3c945df4a4e706de718ca26a8170cf820c09b482
+Revision: cf144d069ccc680d092a462ac43612a0805d8463
 Update Mechanism: Autoroll
 License: Apache-2.0
 License File: LICENSE
