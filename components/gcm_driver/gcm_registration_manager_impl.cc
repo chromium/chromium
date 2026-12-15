@@ -117,19 +117,16 @@ InstanceIDRequestTargets BuildInstanceIDRequestTargets(
 
 GCMRegistrationManagerImpl::GCMRegistrationManagerImpl(
     GCMClient& gcm_client,
-    GCMStore& gcm_store,
     base::Clock& clock,
     fcm::ChromeBuildInfo chrome_build_info,
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-    scoped_refptr<base::SequencedTaskRunner> io_task_runner,
-    GCMStatsRecorder& recorder)
+    scoped_refptr<base::SequencedTaskRunner> io_task_runner)
     : gcm_client_(gcm_client),
-      gcm_store_(gcm_store),
       clock_(clock),
       chrome_build_info_(std::move(chrome_build_info)),
       url_loader_factory_(std::move(url_loader_factory)),
-      io_task_runner_(std::move(io_task_runner)),
-      recorder_(recorder) {
+      io_task_runner_(std::move(io_task_runner)) {
+  CHECK(gcm_client_->GetGCMStore());
   gcm_client_observation_.Observe(&gcm_client);
 }
 
@@ -247,7 +244,7 @@ void GCMRegistrationManagerImpl::StartRegistrationRequest(
                      pending_requests_weak_ptr_factory_.GetWeakPtr(),
                      registration_info, std::move(callback)),
       kMaxRegistrationRetries, url_loader_factory_, io_task_runner_,
-      &recorder_.get(), source_to_record);
+      &gcm_client_->GetStatsRecorder(), source_to_record);
   registration_request->Start();
   AddPendingRegistrationRequest(std::move(registration_info),
                                 std::move(registration_request));
@@ -292,7 +289,7 @@ void GCMRegistrationManagerImpl::OnRegisterCompleted(
     registrations_[registration_info] = registration_id;
 
     // Save it in the persistent store.
-    gcm_store_->AddRegistration(
+    gcm_client_->GetGCMStore()->AddRegistration(
         registration_info->GetSerializedKey(),
         registration_info->GetSerializedValue(registration_id),
         base::BindOnce(&GCMRegistrationManagerImpl::UpdateRegistrationCallback,
@@ -313,7 +310,7 @@ bool GCMRegistrationManagerImpl::RemoveCachedRegistration(
   }
   registrations_.erase(iter);
 
-  gcm_store_->RemoveRegistration(
+  gcm_client_->GetGCMStore()->RemoveRegistration(
       registration_info->GetSerializedKey(),
       base::BindOnce(&GCMRegistrationManagerImpl::UpdateRegistrationCallback,
                      weak_ptr_factory_.GetWeakPtr()));
@@ -344,7 +341,7 @@ void GCMRegistrationManagerImpl::StartUnregistrationRequest(
           pending_requests_weak_ptr_factory_.GetWeakPtr(), registration_info,
           std::move(callback)),
       kMaxUnregistrationRetries, url_loader_factory_, io_task_runner_,
-      &recorder_.get(), source_to_record);
+      &gcm_client_->GetStatsRecorder(), source_to_record);
   unregistration_request->Start();
   pending_unregistration_requests_.emplace(std::move(registration_info),
                                            std::move(unregistration_request));
@@ -560,7 +557,7 @@ void GCMRegistrationManagerImpl::AddInstanceIDData(
   // TODO(crbug.com/40109289): If this call fails, a registration may be leaked
   // (the entry stored in `instance_id_data_` would be used for a registration
   // but not persisted).
-  gcm_store_->AddInstanceIDData(
+  gcm_client_->GetGCMStore()->AddInstanceIDData(
       app_id, SerializeInstanceIDData(instance_id, extra_data),
       base::DoNothing());
 }
@@ -571,7 +568,7 @@ void GCMRegistrationManagerImpl::RemoveInstanceIDData(
   DCHECK(is_store_loaded_);
   instance_id_data_.erase(app_id);
   // TODO(crbug.com/40691191): Implement proper error handling.
-  gcm_store_->RemoveInstanceIDData(app_id, base::DoNothing());
+  gcm_client_->GetGCMStore()->RemoveInstanceIDData(app_id, base::DoNothing());
 }
 
 std::pair<std::string, std::string>
@@ -596,7 +593,7 @@ bool GCMRegistrationManagerImpl::RemoveAllCachedInstanceIDTokens(
     if (!cached_token_info || cached_token_info->app_id != app_id) {
       return false;
     }
-    gcm_store_->RemoveRegistration(
+    gcm_client_->GetGCMStore()->RemoveRegistration(
         cached_token_info->GetSerializedKey(),
         base::BindOnce(&GCMRegistrationManagerImpl::UpdateRegistrationCallback,
                        weak_ptr_factory_.GetWeakPtr()));
@@ -638,8 +635,9 @@ void GCMRegistrationManagerImpl::RemoveDeprecatedData() {
   auto deprecated_info = base::MakeRefCounted<GCMRegistrationInfo>();
   deprecated_info->app_id = kDeprecatedGCMAccountMapperAppId;
   if (registrations_.erase(deprecated_info)) {
-    gcm_store_->RemoveRegistration(kDeprecatedGCMAccountMapperAppId,
-                                   /*callback=*/base::DoNothing());
+    gcm_client_->GetGCMStore()->RemoveRegistration(
+        kDeprecatedGCMAccountMapperAppId,
+        /*callback=*/base::DoNothing());
   }
 }
 

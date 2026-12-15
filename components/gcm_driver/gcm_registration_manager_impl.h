@@ -36,22 +36,18 @@ class SharedURLLoaderFactory;
 
 namespace gcm {
 
-class GCMStatsRecorder;
-
 // `GCMRegistrationManager` implementation that caches and persists registration
 // and Instance ID data in `GCMStore`.
 class GCMRegistrationManagerImpl : public GCMRegistrationManager {
  public:
-  // `gcm_client`, `gcm_store`, `clock`, and `recorder` must outlive this
-  // instance.
+  // `gcm_client` and `clock` must outlive this instance, and `gcm_client` must
+  // already be initialized (so `GetGCMStore()` is non-null).
   GCMRegistrationManagerImpl(
       GCMClient& gcm_client,
-      GCMStore& gcm_store,
       base::Clock& clock,
       fcm::ChromeBuildInfo chrome_build_info,
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-      scoped_refptr<base::SequencedTaskRunner> io_task_runner,
-      GCMStatsRecorder& recorder);
+      scoped_refptr<base::SequencedTaskRunner> io_task_runner);
 
   GCMRegistrationManagerImpl(const GCMRegistrationManagerImpl&) = delete;
   GCMRegistrationManagerImpl& operator=(const GCMRegistrationManagerImpl&) =
@@ -75,11 +71,6 @@ class GCMRegistrationManagerImpl : public GCMRegistrationManager {
                            RegisterCallback callback,
                            RegistrationRequest::Status status,
                            const std::string& registration_id);
-
-  // Returns a `WeakPtr` invalidated by `CancelPendingRequests()`.
-  base::WeakPtr<GCMRegistrationManagerImpl> GetPendingRequestWeakPtr() {
-    return pending_requests_weak_ptr_factory_.GetWeakPtr();
-  }
 
   // GCMRegistrationManager implementation:
   void Register(scoped_refptr<GCMRegistrationInfo> registration_info,
@@ -170,22 +161,20 @@ class GCMRegistrationManagerImpl : public GCMRegistrationManager {
   // persistent store.
   void RemoveDeprecatedData();
 
-  // Callback for persisting registration info in `gcm_store_`.
+  // Callback for persisting registration info in `GCMStore`.
   void UpdateRegistrationCallback(bool success);
 
   const raw_ref<GCMClient> gcm_client_;
-  const raw_ref<GCMStore> gcm_store_;
   const raw_ref<base::Clock> clock_;
   const fcm::ChromeBuildInfo chrome_build_info_;
   const scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
   const scoped_refptr<base::SequencedTaskRunner> io_task_runner_;
-  const raw_ref<GCMStatsRecorder> recorder_;
 
   base::ScopedObservation<GCMClient, GCMClient::Observer>
       gcm_client_observation_{this};
 
   // True once registration and Instance ID data has been loaded from
-  // `gcm_store_` and until the store is closed.
+  // `GCMStore` and until the store is closed.
   // TODO(crbug.com/589587357): Upgrade `DCHECK(is_store_loaded_)` calls to
   // `CHECK` once `GCMDriverDesktop::OnStoreReset()` re-gates
   // `delayed_task_controller_`.

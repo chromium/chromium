@@ -59,7 +59,6 @@ namespace gcm {
 class CheckinRequest;
 class ConnectionFactory;
 class GCMClientImplTest;
-class GCMRegistrationManagerImpl;
 
 // Implements the GCM Client. It is used to coordinate MCS Client (communication
 // with MCS) and other pieces of GCM infrastructure like Registration and
@@ -123,7 +122,8 @@ class GCMClientImpl : public GCMClient,
   void WaitForInitialConnectionReady(base::OnceClosure callback) override;
   const fcm::CheckinInfo& GetDeviceCheckinInfo() const override;
   const GServicesSettings& GetGServicesSettings() const override;
-  GCMRegistrationManager* GetRegistrationManager() override;
+  GCMStore* GetGCMStore() override;
+  GCMStatsRecorder& GetStatsRecorder() override;
 
   // GCMStatsRecorder::Delegate implemenation.
   void OnActivityRecorded() override;
@@ -250,11 +250,6 @@ class GCMClientImpl : public GCMClient,
   // Persistent data store for keeping device credentials, messages and user to
   // serial number mappings.
   std::unique_ptr<GCMStore> gcm_store_;
-
-  // Manages registrations and Instance ID data. Must be declared after
-  // `gcm_store_`, `clock_`, and `recorder_` so they outlive it.
-  // TODO(b/545115204): Move ownership to `GCMDriverDesktop::IOWorker`.
-  std::unique_ptr<GCMRegistrationManagerImpl> registration_manager_;
 
   // Data loaded from the GCM store.
   std::unique_ptr<GCMStore::LoadResult> load_result_;

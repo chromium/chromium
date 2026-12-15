@@ -26,7 +26,6 @@
 #include "base/timer/timer.h"
 #include "components/fcm/base/fcm_backoff_policy.h"
 #include "components/fcm/crypto/fcm_decryption_result.h"
-#include "components/gcm_driver/gcm_registration_manager_impl.h"
 #include "google_apis/gcm/base/encryptor.h"
 #include "google_apis/gcm/base/gcm_features.h"
 #include "google_apis/gcm/base/mcs_message.h"
@@ -126,9 +125,6 @@ void GCMClientImpl::Initialize(
   chrome_build_info_ = chrome_build_info;
   gcm_store_ = std::make_unique<GCMStoreImpl>(path, blocking_task_runner,
                                               std::move(encryptor));
-  registration_manager_ = std::make_unique<GCMRegistrationManagerImpl>(
-      *this, *gcm_store_, *clock_, chrome_build_info, url_loader_factory,
-      io_task_runner, recorder_);
   io_task_runner_ = std::move(io_task_runner);
   recorder_.SetDelegate(this);
   state_ = INITIALIZED;
@@ -605,8 +601,12 @@ const GServicesSettings& GCMClientImpl::GetGServicesSettings() const {
   return gservices_settings_;
 }
 
-GCMRegistrationManager* GCMClientImpl::GetRegistrationManager() {
-  return registration_manager_.get();
+GCMStore* GCMClientImpl::GetGCMStore() {
+  return gcm_store_.get();
+}
+
+GCMStatsRecorder& GCMClientImpl::GetStatsRecorder() {
+  return recorder_;
 }
 
 void GCMClientImpl::OnActivityRecorded() {

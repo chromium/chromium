@@ -8,7 +8,6 @@
 #include <optional>
 #include <string>
 
-#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/strcat.h"
@@ -20,7 +19,6 @@
 #include "base/time/time.h"
 #include "components/fcm/engine/checkin_info.h"
 #include "components/fcm/engine/chrome_build_info.h"
-#include "components/fcm/engine/fcm_stats_recorder_impl.h"
 #include "components/gcm_driver/fake_gcm_client.h"
 #include "components/gcm_driver/registration_info.h"
 #include "google_apis/gcm/base/gcm_features.h"
@@ -94,6 +92,7 @@ class GCMRegistrationManagerImplTest : public testing::Test {
  public:
   GCMRegistrationManagerImplTest() {
     clock_.SetNow(base::Time::Now());
+    gcm_client_.set_gcm_store(&gcm_store_);
     gcm_client_.set_device_checkin_info(
         fcm::CheckinInfo(kDeviceAndroidId, kDeviceSecurityToken));
     registration_manager_ = CreateRegistrationManager();
@@ -112,10 +111,10 @@ class GCMRegistrationManagerImplTest : public testing::Test {
 
   std::unique_ptr<GCMRegistrationManagerImpl> CreateRegistrationManager() {
     return std::make_unique<GCMRegistrationManagerImpl>(
-        gcm_client_, gcm_store_, clock_, CreateChromeBuildInfo(),
+        gcm_client_, clock_, CreateChromeBuildInfo(),
         base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
             &test_url_loader_factory_),
-        base::SingleThreadTaskRunner::GetCurrentDefault(), recorder_);
+        base::SingleThreadTaskRunner::GetCurrentDefault());
   }
 
   void RegisterToken(scoped_refptr<InstanceIDTokenInfo> token_info,
@@ -132,11 +131,10 @@ class GCMRegistrationManagerImplTest : public testing::Test {
 
  private:
   base::test::SingleThreadTaskEnvironment task_environment_;
+  FakeGCMStore gcm_store_;
   FakeGCMClient gcm_client_{base::SingleThreadTaskRunner::GetCurrentDefault(),
                             base::SingleThreadTaskRunner::GetCurrentDefault()};
-  FakeGCMStore gcm_store_;
   base::SimpleTestClock clock_;
-  fcm::FcmStatsRecorderImpl recorder_;
   network::TestURLLoaderFactory test_url_loader_factory_;
   std::unique_ptr<GCMRegistrationManagerImpl> registration_manager_;
 };
@@ -454,20 +452,14 @@ TEST_F(GCMRegistrationManagerImplTest, OnRegisterCompletedServerError) {
 TEST_F(GCMRegistrationManagerImplTest,
        OnClientStoppedCancelsPendingRegistration) {
   scoped_refptr<GCMRegistrationInfo> gcm_info =
-      CreateGCMRegistrationInfo(kTestAppId, {kSenderId});
-  registration_manager().AddPendingRegistrationRequest(gcm_info,
-                                                       /*request=*/nullptr);
+      CreateGCMRegistrationInfo(kExtensionAppId, {kSenderId});
 
   base::test::TestFuture<const std::string&, GCMClient::Result> future;
-  RegistrationRequest::RegistrationCallback request_callback =
-      base::BindOnce(&GCMRegistrationManagerImpl::OnRegisterCompleted,
-                     registration_manager().GetPendingRequestWeakPtr(),
-                     gcm_info, future.GetCallback());
+  registration_manager().Register(gcm_info, future.GetCallback());
+  ASSERT_EQ(1, url_loader_factory().NumPending());
 
-  registration_manager().OnClientStopped();
-  std::move(request_callback)
-      .Run(RegistrationRequest::SUCCESS, kRegistrationId);
-
+  gcm_client().Stop();
+  EXPECT_EQ(0, url_loader_factory().NumPending());
   EXPECT_FALSE(future.IsReady());
   EXPECT_THAT(registration_manager().GetRegisteredAppIds(), IsEmpty());
   EXPECT_THAT(gcm_store().registrations(), IsEmpty());
@@ -1059,7 +1051,7 @@ TEST_F(GCMRegistrationManagerImplTest, OnClientStoppedCancelsPendingGetToken) {
   registration_manager().GetToken(token_info, future.GetCallback());
   ASSERT_EQ(1, url_loader_factory().NumPending());
 
-  registration_manager().OnClientStopped();
+  gcm_client().Stop();
   EXPECT_EQ(0, url_loader_factory().NumPending());
   EXPECT_FALSE(future.IsReady());
 }
@@ -1076,7 +1068,7 @@ TEST_F(GCMRegistrationManagerImplTest,
   registration_manager().DeleteToken(token_info, delete_future.GetCallback());
   ASSERT_EQ(1, url_loader_factory().NumPending());
 
-  registration_manager().OnClientStopped();
+  gcm_client().Stop();
   EXPECT_EQ(0, url_loader_factory().NumPending());
   EXPECT_FALSE(delete_future.IsReady());
 }

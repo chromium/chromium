@@ -40,7 +40,7 @@ class SharedURLLoaderFactory;
 namespace gcm {
 
 class Encryptor;
-class GCMRegistrationManager;
+class GCMStatsRecorder;
 class GServicesSettings;
 
 // Interface that encapsulates the network communications with the Google Cloud
@@ -247,10 +247,12 @@ class GCMClient {
   // Returns the current G-services settings.
   virtual const GServicesSettings& GetGServicesSettings() const = 0;
 
-  // Returns the registration manager for this client.
-  // TODO(b/545115204): Move `GCMRegistrationManager` ownership to
-  // `GCMDriverDesktop::IOWorker` and remove this accessor.
-  virtual GCMRegistrationManager* GetRegistrationManager() = 0;
+  // Returns the persistent store owned by this client, or nullptr before
+  // `Initialize()`.
+  virtual GCMStore* GetGCMStore() = 0;
+
+  // Returns the stats recorder owned by this client.
+  virtual GCMStatsRecorder& GetStatsRecorder() = 0;
 };
 
 }  // namespace gcm

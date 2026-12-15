@@ -130,8 +130,12 @@ const GServicesSettings& FakeGCMClient::GetGServicesSettings() const {
   return gservices_settings_;
 }
 
-GCMRegistrationManager* FakeGCMClient::GetRegistrationManager() {
-  return &registration_manager_;
+GCMStore* FakeGCMClient::GetGCMStore() {
+  return gcm_store_;
+}
+
+GCMStatsRecorder& FakeGCMClient::GetStatsRecorder() {
+  return recorder_;
 }
 
 void FakeGCMClient::PerformDelayedStart() {

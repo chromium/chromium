@@ -10,7 +10,6 @@
 #include <memory>
 #include <utility>
 
-#include "base/check.h"
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -21,19 +20,14 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
-#include "base/test/test_future.h"
 #include "base/time/clock.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "components/fcm/engine/checkin_info.h"
 #include "components/fcm/engine/chrome_build_info.h"
 #include "components/fcm/engine/fcm_internals_builder.h"
-#include "components/gcm_driver/gcm_registration_manager.h"
-#include "components/gcm_driver/registration_info.h"
 #include "google_apis/gcm/base/fake_encryptor.h"
-#include "google_apis/gcm/base/gcm_features.h"
 #include "google_apis/gcm/base/mcs_message.h"
 #include "google_apis/gcm/base/mcs_util.h"
 #include "google_apis/gcm/engine/checkin_request.h"
@@ -61,10 +55,8 @@ namespace gcm {
 namespace {
 
 using ::testing::_;
-using ::testing::Contains;
 using ::testing::InSequence;
 using ::testing::NiceMock;
-using ::testing::Not;
 
 class MockObserver : public GCMClient::Observer {
  public:
@@ -113,7 +105,6 @@ const uint64_t kDeviceSecurityToken2 = 2222;
 const int64_t kSettingsCheckinInterval = 16 * 60 * 60;
 const char kProductCategoryForSubtypes[] = "com.chrome.macosx";
 const char kExtensionAppId[] = "abcdefghijklmnopabcdefghijklmnop";
-constexpr char kDeprecatedAppId[] = "com.google.android.gms";
 const char kSubtypeAppId[] = "app_id";
 const char kSender[] = "project_id";
 const char kSender2[] = "project_id2";
@@ -310,9 +301,6 @@ class GCMClientImplTest : public testing::Test, public GCMClient::Observer {
   void BuildGCMClient(base::TimeDelta clock_step);
   void InitializeGCMClient();
   void StartGCMClient();
-  // Writes a registration directly to `gcm_store_` without updating the
-  // in-memory registration cache until the client reloads.
-  void AddRegistrationToStore(const std::string& app_id);
   void ReceiveMessageFromMCS(const MCSMessage& message);
   void ReceiveOnMessageSentToMCS(const std::string& app_id,
                                  const std::string& message_id,
@@ -535,17 +523,6 @@ void GCMClientImplTest::StartGCMClient() {
   PumpLoopUntilIdle();
 }
 
-void GCMClientImplTest::AddRegistrationToStore(const std::string& app_id) {
-  auto registration = base::MakeRefCounted<GCMRegistrationInfo>();
-  registration->app_id = app_id;
-  registration->sender_ids = {kSender};
-  base::test::TestFuture<bool> future;
-  gcm_client_->gcm_store_->AddRegistration(
-      registration->GetSerializedKey(),
-      registration->GetSerializedValue("reg_id"), future.GetCallback());
-  CHECK(future.Get());
-}
-
 void GCMClientImplTest::ReceiveMessageFromMCS(const MCSMessage& message) {
   gcm_client_->recorder_.RecordConnectionInitiated(std::string());
   gcm_client_->recorder_.RecordConnectionSuccess();
@@ -724,24 +701,6 @@ TEST_F(GCMClientImplTest, DestroyStoreWhenNotNeededCancelledOnStop) {
   FastForwardBy(base::Seconds(100));
   PumpLoopUntilIdle();
   EXPECT_EQ(GCMClientImpl::INITIALIZED, gcm_client_state());
-}
-
-// Tests that stopping the GCMClient also deletes pending registration requests.
-// This is tested by checking that url fetcher contained in the request was
-// deleted.
-TEST_F(GCMClientImplTest, DeletePendingRequestsWhenStopping) {
-  auto gcm_info = base::MakeRefCounted<GCMRegistrationInfo>();
-  gcm_info->app_id = kExtensionAppId;
-  gcm_info->sender_ids = {kSender};
-  base::test::TestFuture<const std::string&, GCMClient::Result> future;
-  gcm_client()->GetRegistrationManager()->Register(std::move(gcm_info),
-                                                   future.GetCallback());
-  ASSERT_EQ(1, url_loader_factory()->NumPending());
-
-  gcm_client()->Stop();
-  PumpLoopUntilIdle();
-  EXPECT_EQ(0, url_loader_factory()->NumPending());
-  EXPECT_FALSE(future.IsReady());
 }
 
 TEST_F(GCMClientImplTest, DispatchDownstreamMessage) {
@@ -1230,88 +1189,33 @@ TEST_F(GCMClientImplStartAndStopTest, DelayedStart) {
   ASSERT_NO_FATAL_FAILURE(DefaultCompleteCheckin());
   EXPECT_EQ(GCMClientImpl::READY, gcm_client_state());
 
-  // Persist a registration in the store.
-  AddRegistrationToStore(kExtensionAppId);
-
   // Stop the GCM.
   gcm_client()->Stop();
   PumpLoopUntilIdle();
   EXPECT_EQ(GCMClientImpl::INITIALIZED, gcm_client_state());
 
-  // Delay start the GCM. GCM is indeed started without delay because the
-  // registration record has been found.
+  // Delay start the GCM with an observer that promotes to `IMMEDIATE_START`
+  // once the store finishes loading.
   BuildGCMClient(base::TimeDelta());
   InitializeGCMClient();
+  MockObserver observer;
+  base::ScopedObservation<GCMClient, GCMClient::Observer> observation(
+      &observer);
+  observation.Observe(gcm_client());
+  EXPECT_CALL(observer, OnStoreLoaded(_)).WillOnce([this]() {
+    gcm_client()->Start(GCMClient::IMMEDIATE_START);
+  });
+  EXPECT_CALL(observer, OnGCMReady());
+
   gcm_client()->Start(GCMClient::DELAYED_START);
   PumpLoopUntilIdle();
   EXPECT_EQ(GCMClientImpl::READY, gcm_client_state());
-  EXPECT_THAT(gcm_client()->GetRegistrationManager()->GetRegisteredAppIds(),
-              Contains(kExtensionAppId));
-}
-
-TEST_F(GCMClientImplStartAndStopTest,
-       DelayedStartWithDeprecatedAccountMapperRegistration) {
-  // Start the GCM immediately and complete the checkin.
-  gcm_client()->Start(GCMClient::IMMEDIATE_START);
-  PumpLoopUntilIdle();
-  EXPECT_EQ(GCMClientImpl::INITIAL_DEVICE_CHECKIN, gcm_client_state());
-  ASSERT_NO_FATAL_FAILURE(DefaultCompleteCheckin());
-  EXPECT_EQ(GCMClientImpl::READY, gcm_client_state());
-
-  // Persist a registration under the deprecated GCMAccountMapper app ID.
-  AddRegistrationToStore(kDeprecatedAppId);
-
-  // Stop the GCM.
-  gcm_client()->Stop();
-  PumpLoopUntilIdle();
-  EXPECT_EQ(GCMClientImpl::INITIALIZED, gcm_client_state());
-
-  // Delay start the GCM. The deprecated GCMAccountMapper registration should be
-  // removed on load and should not cause GCM to start.
-  BuildGCMClient(base::TimeDelta());
-  InitializeGCMClient();
-  gcm_client()->Start(GCMClient::DELAYED_START);
-  PumpLoopUntilIdle();
-  EXPECT_EQ(GCMClientImpl::LOADED, gcm_client_state());
-  EXPECT_THAT(gcm_client()->GetRegistrationManager()->GetRegisteredAppIds(),
-              Not(Contains(kDeprecatedAppId)));
-}
-
-TEST_F(GCMClientImplStartAndStopTest,
-       DelayedStartWithDeprecatedAccountMapperRegistrationWhenFeatureDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(features::kGCMRemoveDeprecatedStoreData);
-
-  // Start the GCM immediately and complete the checkin.
-  gcm_client()->Start(GCMClient::IMMEDIATE_START);
-  PumpLoopUntilIdle();
-  EXPECT_EQ(GCMClientImpl::INITIAL_DEVICE_CHECKIN, gcm_client_state());
-  ASSERT_NO_FATAL_FAILURE(DefaultCompleteCheckin());
-  EXPECT_EQ(GCMClientImpl::READY, gcm_client_state());
-
-  // Persist a registration under the deprecated GCMAccountMapper app ID.
-  AddRegistrationToStore(kDeprecatedAppId);
-
-  // Stop the GCM.
-  gcm_client()->Stop();
-  PumpLoopUntilIdle();
-  EXPECT_EQ(GCMClientImpl::INITIALIZED, gcm_client_state());
-
-  // Delay start the GCM. When the kill switch is disabled, the deprecated
-  // registration is retained on load and causes GCM to start.
-  BuildGCMClient(base::TimeDelta());
-  InitializeGCMClient();
-  gcm_client()->Start(GCMClient::DELAYED_START);
-  PumpLoopUntilIdle();
-  EXPECT_EQ(GCMClientImpl::READY, gcm_client_state());
-  EXPECT_THAT(gcm_client()->GetRegistrationManager()->GetRegisteredAppIds(),
-              Contains(kDeprecatedAppId));
 }
 
 TEST_F(GCMClientImplStartAndStopTest,
        MultipleObserversRequestImmediateStartDuringOnStoreLoaded) {
-  // Start the GCM immediately and complete the checkin so valid device
-  // credentials exist on disk without any persisted registrations.
+  // Start the GCM immediately and complete the check-in so valid device
+  // credentials exist on disk.
   gcm_client()->Start(GCMClient::IMMEDIATE_START);
   PumpLoopUntilIdle();
   ASSERT_EQ(GCMClientImpl::INITIAL_DEVICE_CHECKIN, gcm_client_state());
