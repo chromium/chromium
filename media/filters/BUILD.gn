@@ -485,6 +485,10 @@ source_set("unit_tests") {
   if (proprietary_codecs) {
     sources += [ "h264_to_annex_b_bitstream_converter_unittest.cc" ]
 
+    if (is_mac) {
+      sources += [ "mac/audio_toolbox_audio_encoder_unittest.cc" ]
+    }
+
     if (enable_platform_hevc) {
       sources += [ "h265_to_annex_b_bitstream_converter_unittest.cc" ]
     }
