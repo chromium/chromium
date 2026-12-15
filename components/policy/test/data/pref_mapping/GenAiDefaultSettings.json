@@ -482,6 +482,9 @@
           },
           "autofill.personal_context.find_and_fill_with_gemini_settings": {
             "value": 0
+          },
+          "devtools.gen_ai_settings": {
+            "value": 0
           }
         }
       },
@@ -503,6 +506,9 @@
             "value": 0
           },
           "autofill.personal_context.find_and_fill_with_gemini_settings": {
+            "value": 1
+          },
+          "devtools.gen_ai_settings": {
             "value": 1
           }
         }
@@ -526,6 +532,9 @@
           },
           "autofill.personal_context.find_and_fill_with_gemini_settings": {
             "value": 2
+          },
+          "devtools.gen_ai_settings": {
+            "value": 2
           }
         }
       },
@@ -546,6 +555,9 @@
           },
           "autofill.personal_context.find_and_fill_with_gemini_settings": {
             "default_value": 0
+          },
+          "devtools.gen_ai_settings": {
+            "default_value": 0
           }
         }
       },
@@ -556,7 +568,8 @@
           "SearchContentSharingSettings": 1,
           "FindsSettings": 1,
           "ThirdPartyAiChatSettings": 1,
-          "AutofillGenAiSettings": 1
+          "AutofillGenAiSettings": 1,
+          "DevToolsGenAiSettings": 2
         },
         "prefs": {
           "omnibox.ai_mode_settings": {
@@ -573,6 +586,9 @@
           },
           "autofill.personal_context.find_and_fill_with_gemini_settings": {
             "value": 1
+          },
+          "devtools.gen_ai_settings": {
+            "value": 2
           }
         }
       },
@@ -583,7 +599,8 @@
           "SearchContentSharingSettings": 1,
           "FindsSettings": 1,
           "ThirdPartyAiChatSettings": 1,
-          "AutofillGenAiSettings": 2
+          "AutofillGenAiSettings": 2,
+          "DevToolsGenAiSettings": 1
         },
         "prefs": {
           "omnibox.ai_mode_settings": {
@@ -600,6 +617,9 @@
           },
           "autofill.personal_context.find_and_fill_with_gemini_settings": {
             "value": 2
+          },
+          "devtools.gen_ai_settings": {
+            "value": 1
           }
         }
       }

@@ -43,6 +43,7 @@ schema:
   - 1
   type: integer
 supported_on:
+- android:161-
 - chrome.*:125-
 - chrome_os:125-
 tags: []
