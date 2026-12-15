@@ -138,17 +138,16 @@ void PasswordProtectionRequestContent::Cancel(bool timed_out) {
 }
 
 void PasswordProtectionRequestContent::ResumeDeferredNavigations() {
-  for (auto itr = deferred_navigations_.begin();
-       itr != deferred_navigations_.end();) {
-    // ResumeNavigation will lead to the condition being destroyed which may
-    // remove it from deferred_navigations_. Make sure we move the iterator
-    // before calling it.
+  scoped_refptr<PasswordProtectionRequestContent> self(this);
+  while (!deferred_navigations_.empty()) {
+    // ResumeNavigation may destroy the condition (removing it from
+    // deferred_navigations_) or synchronously close the WebContents (clearing
+    // deferred_navigations_), so erase before invoking ResumeNavigation().
+    auto itr = deferred_navigations_.begin();
     PasswordProtectionCommitDeferringCondition* condition = *itr;
-    itr++;
+    deferred_navigations_.erase(itr);
     condition->ResumeNavigation();
   }
-
-  deferred_navigations_.clear();
 }
 
 base::WeakPtr<PasswordProtectionRequest>

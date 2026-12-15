@@ -640,6 +640,53 @@ TEST_F(PasswordProtectionServiceTest,
 }
 
 TEST_F(PasswordProtectionServiceTest,
+       RemoveWarningRequestsByWebContentsHandlesReEntrantDestruction) {
+  std::unique_ptr<TestModalWarningService> service =
+      CreateModalWarningService();
+  std::unique_ptr<content::WebContents> test_web_contents =
+      CreateTestWebContentsInstance();
+  const std::vector<password_manager::MatchingReusedCredential> credentials = {
+      {kSavedDomain, GURL(kSavedDomain), u"username"}};
+
+  service->StartRequestForTesting(
+      test_web_contents.get(), GURL(kTargetUrl), GURL(), GURL(), kUserName,
+      PasswordType::SAVED_PASSWORD, credentials,
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+      /*password_field_exists=*/true);
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(1u, service->get_pending_requests_for_testing().size());
+
+  PasswordProtectionRequest* raw_request =
+      service->get_pending_requests_for_testing().begin()->get();
+  auto response = std::make_unique<LoginReputationClientResponse>();
+  response->set_verdict_type(LoginReputationClientResponse::PHISHING);
+  raw_request->finish_for_testing(RequestOutcome::SUCCEEDED,
+                                  std::move(response));
+  ASSERT_EQ(1u, service->get_warning_requests_for_testing().size());
+
+  content::MockNavigationHandle mock_handle(
+      GURL("https://redirect.example/"),
+      test_web_contents->GetPrimaryMainFrame());
+  mock_handle.set_is_renderer_initiated(true);
+  std::unique_ptr<PasswordProtectionCommitDeferringCondition> condition =
+      service->MaybeCreateCommitDeferringCondition(mock_handle);
+  ASSERT_NE(nullptr, condition);
+
+  bool navigation_resumed = false;
+  EXPECT_EQ(content::CommitDeferringCondition::Result::kDefer,
+            condition->WillCommitNavigation(base::BindLambdaForTesting([&]() {
+              navigation_resumed = true;
+              condition.reset();
+              test_web_contents.reset();
+            })));
+
+  content::WebContents* raw_web_contents = test_web_contents.get();
+  service->RemoveWarningRequestsByWebContents(raw_web_contents);
+  EXPECT_TRUE(navigation_resumed);
+  EXPECT_TRUE(service->get_warning_requests_for_testing().empty());
+}
+
+TEST_F(PasswordProtectionServiceTest,
        MaybeStartOtpPhishingRequest_DatabaseReady) {
   EXPECT_CALL(*database_manager_, IsDatabaseReady())
       .WillRepeatedly(Return(true));

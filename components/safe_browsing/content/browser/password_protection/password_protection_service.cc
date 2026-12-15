@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -291,7 +292,21 @@ PasswordProtectionService::MaybeCreateCommitDeferringCondition(
     return nullptr;
 
   content::WebContents* web_contents = navigation_handle.GetWebContents();
-  for (scoped_refptr<PasswordProtectionRequest> request : pending_requests_) {
+  if (!web_contents) {
+    return nullptr;
+  }
+  for (const scoped_refptr<PasswordProtectionRequest>& request :
+       warning_requests_) {
+    PasswordProtectionRequestContent* request_content =
+        static_cast<PasswordProtectionRequestContent*>(request.get());
+    if (request_content->web_contents() == web_contents) {
+      return std::make_unique<PasswordProtectionCommitDeferringCondition>(
+          navigation_handle, *request_content);
+    }
+  }
+
+  for (const scoped_refptr<PasswordProtectionRequest>& request :
+       pending_requests_) {
     PasswordProtectionRequestContent* request_content =
         static_cast<PasswordProtectionRequestContent*>(request.get());
     if (request_content->web_contents() == web_contents &&
@@ -304,30 +319,29 @@ PasswordProtectionService::MaybeCreateCommitDeferringCondition(
           navigation_handle, *request_content);
     }
   }
-
-  for (scoped_refptr<PasswordProtectionRequest> request : warning_requests_) {
-    PasswordProtectionRequestContent* request_content =
-        static_cast<PasswordProtectionRequestContent*>(request.get());
-    if (request_content->web_contents() == web_contents) {
-      return std::make_unique<PasswordProtectionCommitDeferringCondition>(
-          navigation_handle, *request_content);
-    }
-  }
   return nullptr;
 }
 
 void PasswordProtectionService::RemoveWarningRequestsByWebContents(
     content::WebContents* web_contents) {
+  if (!web_contents) {
+    return;
+  }
+  std::vector<scoped_refptr<PasswordProtectionRequestContent>>
+      requests_to_resume;
   for (auto it = warning_requests_.begin(); it != warning_requests_.end();) {
     PasswordProtectionRequestContent* request_content =
         static_cast<PasswordProtectionRequestContent*>(it->get());
     if (request_content->web_contents() == web_contents) {
       request_content->set_is_modal_warning_showing(false);
-      request_content->ResumeDeferredNavigations();
+      requests_to_resume.emplace_back(request_content);
       it = warning_requests_.erase(it);
     } else {
       ++it;
     }
+  }
+  for (const auto& request_content : requests_to_resume) {
+    request_content->ResumeDeferredNavigations();
   }
 }
 

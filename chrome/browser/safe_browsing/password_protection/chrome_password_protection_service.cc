@@ -725,12 +725,14 @@ void ChromePasswordProtectionService::OnUserAction(
     LogWarningAction(ui_type, action, password_type);
   }
 
+  base::WeakPtr<ChromePasswordProtectionService> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   switch (ui_type) {
     case WarningUIType::PAGE_INFO:
       HandleUserActionOnPageInfo(web_contents.get(), password_type, action);
       break;
     case WarningUIType::MODAL_DIALOG:
-      HandleUserActionOnModalWarning(web_contents.get(), password_type, outcome,
+      HandleUserActionOnModalWarning(web_contents, password_type, outcome,
                                      verdict_type, verdict_token, action);
       break;
     case WarningUIType::INTERSTITIAL:
@@ -740,6 +742,9 @@ void ChromePasswordProtectionService::OnUserAction(
       break;
     default:
       NOTREACHED();
+  }
+  if (!weak_this) {
+    return;
   }
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -1156,12 +1161,17 @@ GURL ChromePasswordProtectionService::GetDefaultChangePasswordURL() const {
 }
 
 void ChromePasswordProtectionService::HandleUserActionOnModalWarning(
-    content::WebContents* web_contents,
+    base::WeakPtr<content::WebContents> web_contents,
     ReusedPasswordAccountType password_type,
     RequestOutcome outcome,
     LoginReputationClientResponse::VerdictType verdict_type,
     const std::string& verdict_token,
     WarningAction action) {
+  if (!web_contents || web_contents->IsBeingDestroyed()) {
+    return;
+  }
+  base::WeakPtr<ChromePasswordProtectionService> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   const Origin origin =
       web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin();
   int64_t navigation_id =
@@ -1174,9 +1184,10 @@ void ChromePasswordProtectionService::HandleUserActionOnModalWarning(
   if (action == WarningAction::CHANGE_PASSWORD) {
     RecordAction(UserMetricsAction(
         "PasswordProtection.ModalWarning.ChangePasswordButtonClicked"));
-    LogDialogMetricsOnChangePassword(web_contents, password_type, navigation_id,
-                                     outcome, verdict_type, verdict_token);
-    OpenPasswordCheck(web_contents, password_type);
+    LogDialogMetricsOnChangePassword(web_contents.get(), password_type,
+                                     navigation_id, outcome, verdict_type,
+                                     verdict_token);
+    OpenPasswordCheck(web_contents.get(), password_type);
   } else if (action == WarningAction::IGNORE_WARNING &&
              password_type.is_account_syncing()) {
     RecordAction(UserMetricsAction(
@@ -1192,9 +1203,15 @@ void ChromePasswordProtectionService::HandleUserActionOnModalWarning(
     MaybeLogPasswordReuseDialogInteraction(
         navigation_id, PasswordReuseDialogInteraction::WARNING_UI_IGNORED);
   }
-  RemoveWarningRequestsByWebContents(web_contents);
+  if (!weak_this || !web_contents || web_contents->IsBeingDestroyed()) {
+    return;
+  }
+  RemoveWarningRequestsByWebContents(web_contents.get());
+  if (!weak_this || !web_contents || web_contents->IsBeingDestroyed()) {
+    return;
+  }
   MaybeFinishCollectingThreatDetails(
-      web_contents,
+      web_contents.get(),
       /*did_proceed=*/action == WarningAction::CHANGE_PASSWORD);
 }
 
@@ -1294,9 +1311,9 @@ void ChromePasswordProtectionService::OpenPasswordCheck(
     // reuses.
     RecordAction(UserMetricsAction(
         "PasswordProtection.NonGaiaEnterprise.ChangePasswordButtonClicked"));
+    web_contents_with_unhandled_enterprise_reuses_.erase(web_contents);
     OpenUrl(web_contents, GetEnterpriseChangePasswordURL(), content::Referrer(),
             /*in_new_tab=*/true);
-    web_contents_with_unhandled_enterprise_reuses_.erase(web_contents);
   } else if (password_type.account_type() !=
              ReusedPasswordAccountType::SAVED_PASSWORD) {
     // Opens accounts.google.com in a new tab.

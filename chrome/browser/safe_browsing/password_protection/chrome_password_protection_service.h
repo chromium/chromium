@@ -371,7 +371,7 @@ class ChromePasswordProtectionService
       const LoginReputationClientResponse* response) override;
 
   void HandleUserActionOnModalWarning(
-      content::WebContents* web_contents,
+      base::WeakPtr<content::WebContents> web_contents,
       ReusedPasswordAccountType password_type,
       RequestOutcome outcome,
       LoginReputationClientResponse::VerdictType verdict_type,
@@ -492,6 +492,9 @@ class ChromePasswordProtectionService
       VerifyOnPolicySpecifiedPasswordReuseDetectedEventForPhishingReuse);
   FRIEND_TEST_ALL_PREFIXES(ChromePasswordProtectionServiceTest,
                            VerifyGetWarningDetailTextSavedDomains);
+  FRIEND_TEST_ALL_PREFIXES(
+      ChromePasswordProtectionServiceTest,
+      OnUserActionEnterpriseChangePasswordErasesBeforeOpenUrl);
 
   // Gets prefs associated with |profile_|.
   PrefService* GetPrefs() const;

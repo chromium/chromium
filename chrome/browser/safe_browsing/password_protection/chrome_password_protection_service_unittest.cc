@@ -74,6 +74,7 @@
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
 #include "content/public/test/mock_navigation_handle.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "net/http/http_util.h"
@@ -1939,6 +1940,73 @@ TEST_F(ChromePasswordProtectionServiceTest,
   EXPECT_TRUE(service_->get_warning_requests_for_testing().empty());
 }
 
+TEST_F(ChromePasswordProtectionServiceTest,
+       OnUserActionEnterpriseChangePasswordErasesBeforeOpenUrl) {
+  class EnterpriseOpenUrlDestroyingDelegate
+      : public content::WebContentsDelegate {
+   public:
+    EnterpriseOpenUrlDestroyingDelegate(
+        content::WebContents* web_contents,
+        base::OnceCallback<void(content::WebContents*)> on_open_url)
+        : web_contents_(web_contents->GetWeakPtr()),
+          on_open_url_(std::move(on_open_url)) {
+      web_contents->SetDelegate(this);
+    }
+
+    ~EnterpriseOpenUrlDestroyingDelegate() override {
+      if (web_contents_ && web_contents_->GetDelegate() == this) {
+        web_contents_->SetDelegate(nullptr);
+      }
+    }
+
+    // content::WebContentsDelegate:
+    content::WebContents* OpenURLFromTab(
+        content::WebContents* source,
+        const content::OpenURLParams& params,
+        base::OnceCallback<void(content::NavigationHandle&)>
+            navigation_handle_callback) override {
+      if (on_open_url_) {
+        std::move(on_open_url_).Run(source);
+      }
+      return nullptr;
+    }
+
+   private:
+    base::WeakPtr<content::WebContents> web_contents_;
+    base::OnceCallback<void(content::WebContents*)> on_open_url_;
+  };
+
+  service_->web_contents_with_unhandled_enterprise_reuses_.insert(
+      web_contents());
+  ASSERT_TRUE(service_->HasUnhandledEnterprisePasswordReuse(web_contents()));
+
+  bool open_url_called = false;
+  bool erased_before_open_url = false;
+  EnterpriseOpenUrlDestroyingDelegate delegate(
+      web_contents(),
+      base::BindLambdaForTesting([&](content::WebContents* source) {
+        open_url_called = true;
+        erased_before_open_url =
+            !service_->HasUnhandledEnterprisePasswordReuse(source);
+        DeleteContents();
+        service_.reset();
+      }));
+
+  ReusedPasswordAccountType password_account_type;
+  password_account_type.set_account_type(
+      ReusedPasswordAccountType::NON_GAIA_ENTERPRISE);
+  EXPECT_CALL(*security_event_recorder_, RecordGaiaPasswordReuse(_)).Times(1);
+  service_->OnUserAction(
+      web_contents()->GetWeakPtr(), password_account_type,
+      RequestOutcome::SUCCEEDED, LoginReputationClientResponse::PHISHING,
+      "token", WarningUIType::MODAL_DIALOG, WarningAction::CHANGE_PASSWORD);
+
+  EXPECT_TRUE(open_url_called);
+  EXPECT_TRUE(erased_before_open_url);
+  EXPECT_EQ(nullptr, web_contents());
+  EXPECT_EQ(nullptr, service_);
+}
+
 namespace {
 
 TEST_F(ChromePasswordProtectionServiceTest,
@@ -2185,6 +2253,43 @@ TEST_F(ChromePasswordProtectionServiceTest,
   histograms.ExpectTotalCount(
       "PasswordProtection.Verdict.PasswordReuseEvent.SiteEngagementScore.Safe",
       0);
+}
+
+TEST_F(ChromePasswordProtectionServiceTest,
+       OnUserActionModalWarningHandlesReEntrantWebContentsAndServiceTeardown) {
+  InitializeRequest(LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+                    PasswordType::SAVED_PASSWORD);
+  request_->set_is_modal_warning_showing(true);
+  service_->get_warning_requests_for_testing().insert(request_);
+
+  content::MockNavigationHandle mock_handle(
+      GURL("https://redirect.example/"), web_contents()->GetPrimaryMainFrame());
+  mock_handle.set_is_renderer_initiated(true);
+  std::unique_ptr<PasswordProtectionCommitDeferringCondition> condition =
+      service_->MaybeCreateCommitDeferringCondition(mock_handle);
+  ASSERT_NE(nullptr, condition);
+
+  bool navigation_resumed = false;
+  EXPECT_EQ(content::CommitDeferringCondition::Result::kDefer,
+            condition->WillCommitNavigation(base::BindLambdaForTesting([&]() {
+              navigation_resumed = true;
+              condition.reset();
+              request_ = nullptr;
+              DeleteContents();
+              service_.reset();
+            })));
+
+  ReusedPasswordAccountType password_account_type;
+  password_account_type.set_account_type(
+      ReusedPasswordAccountType::SAVED_PASSWORD);
+  service_->OnUserAction(
+      web_contents()->GetWeakPtr(), password_account_type,
+      RequestOutcome::SUCCEEDED, LoginReputationClientResponse::PHISHING,
+      "token", WarningUIType::MODAL_DIALOG, WarningAction::IGNORE_WARNING);
+
+  EXPECT_TRUE(navigation_resumed);
+  EXPECT_EQ(nullptr, web_contents());
+  EXPECT_EQ(nullptr, service_);
 }
 
 }  // namespace
