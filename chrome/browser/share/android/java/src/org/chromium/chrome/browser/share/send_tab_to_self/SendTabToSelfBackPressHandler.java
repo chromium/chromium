@@ -206,6 +206,11 @@ public final class SendTabToSelfBackPressHandler implements BackPressHandler, De
     }
 
     @Override
+    public boolean invokeBackActionOnEscape() {
+        return false;
+    }
+
+    @Override
     public void destroy() {
         reset();
     }

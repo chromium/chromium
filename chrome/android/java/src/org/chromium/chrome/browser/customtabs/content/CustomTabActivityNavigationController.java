@@ -335,6 +335,11 @@ public class CustomTabActivityNavigationController
         return mBackPressStateSupplier;
     }
 
+    @Override
+    public boolean invokeBackActionOnEscape() {
+        return false;
+    }
+
     /** Handles close button navigation. */
     public void navigateOnClose() {
         if (ChromeFeatureList.sCctCloseLogging.isEnabled()) {

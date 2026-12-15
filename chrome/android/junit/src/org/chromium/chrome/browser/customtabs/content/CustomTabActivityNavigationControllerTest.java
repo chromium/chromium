@@ -607,4 +607,10 @@ public class CustomTabActivityNavigationControllerTest {
         verify(mTabController).retainTabsOnFinish();
         verify(mTabController, never()).closeAndForgetTab();
     }
+
+    @Test
+    public void doesNotInvokeBackActionOnEscape() {
+        assertFalse(mNavigationController.invokeBackActionOnEscape());
+        assertNull(mNavigationController.handleEscPress());
+    }
 }

@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.share.send_tab_to_self;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -527,5 +528,11 @@ public class SendTabToSelfBackPressHandlerTest {
 
         assertFalse(mHandler.getHandleBackPressChangedSupplier().get());
         assertEquals(Tab.INVALID_TAB_ID, mHandler.getReceivedTabIdForTesting());
+    }
+
+    @Test
+    public void testInvokeBackActionOnEscape() {
+        assertFalse(mHandler.invokeBackActionOnEscape());
+        assertNull(mHandler.handleEscPress());
     }
 }
