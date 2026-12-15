@@ -4,10 +4,12 @@
 
 /* #css_wrapper_metadata_start
  * #type=style-lit
+ * #import=chrome://resources/cr_elements/cr_shared_vars.css.js
  * #css_wrapper_metadata_end */
 
 :host {
-  container-type: inline-size;
+  container-name: chrome-shortcuts-widget;
+  container-type: size;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -15,5 +17,149 @@
 }
 
 ntp-module-header {
-  margin: 8px 8px 4px;
+  margin: 0;
+}
+
+#shortcutsGrid {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 8px;
+  grid-auto-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0 0 6px;
+  min-height: 0;
+}
+
+.shortcut-tile {
+  align-items: stretch;
+  appearance: none;
+  background-color: var(--color-new-tab-page-module-item-background);
+  border: none;
+  border-radius: var(--ntp-module-item-border-radius, 12px);
+  box-sizing: border-box;
+  color: var(--color-new-tab-page-primary-foreground);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  font-family: inherit;
+  height: 100%;
+  justify-content: space-between;
+  min-height: 0;
+  min-width: 0;
+  padding: 12px;
+  text-align: start;
+}
+
+.shortcut-tile:hover {
+  background-color: var(--color-new-tab-page-module-item-background-hovered);
+}
+
+:host-context(.focus-outline-visible) .shortcut-tile:focus,
+.shortcut-tile:focus-visible {
+  box-shadow: var(--ntp-focus-shadow);
+  outline: none;
+}
+
+.tile-header {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.icon-badge {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  height: 36px;
+  justify-content: center;
+  position: relative;
+  width: 36px;
+}
+
+.badge-shape {
+  --iron-icon-fill-color: var(--color-new-tab-page-module-background);
+  --iron-icon-height: 36px;
+  --iron-icon-width: 36px;
+  inset: 0;
+  position: absolute;
+}
+
+.tile-icon {
+  --iron-icon-fill-color: var(--color-new-tab-page-primary-foreground);
+  --iron-icon-height: 18px;
+  --iron-icon-width: 18px;
+  position: relative;
+}
+
+.tile-count {
+  color: var(--color-new-tab-page-secondary-foreground);
+  flex-shrink: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.tile-label {
+  color: var(--color-new-tab-page-primary-foreground);
+  font-size: var(--ntp-module-text-size, 13px);
+  font-weight: 500;
+  line-height: var(--ntp-module-line-height, 20px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  width: 100%;
+}
+
+/* Single-row multi-column widget-platform spans (2+ cols x 1 row: >= 460px
+ * inner width, 276px cell / 250px inner height): lay out shortcuts in one
+ * horizontal row matching the wide card shape. */
+@container chrome-shortcuts-widget (min-width: 460px) and (max-height: 320px) {
+  #shortcutsGrid {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    grid-template-columns: none;
+  }
+}
+
+/* Narrow multi-row widget-platform spans (1 col x 2+ rows: 312px cell / 280px
+ * inner width, >= 560px cell height): stack shortcuts in a single column so
+ * tiles stay well-proportioned instead of tall narrow strips. */
+@container chrome-shortcuts-widget (max-width: 459px) and (min-height: 321px) {
+  #shortcutsGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Expanded multi-column, multi-row widget-platform spans (2+ cols x 2+ rows):
+ * keep the 2x2 grid with roomier tile padding for larger cards. */
+@container chrome-shortcuts-widget (min-width: 460px) and (min-height: 321px) {
+  .shortcut-tile {
+    padding: 16px;
+  }
+}
+
+@container chrome-shortcuts-widget (max-width: 240px) {
+  #shortcutsGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (forced-colors: active) {
+  .shortcut-tile {
+    outline: var(--cr-border-hcm);
+    outline-offset: -2px;
+  }
+
+  .badge-shape {
+    display: none;
+  }
+
+  .icon-badge {
+    border: 1px solid CanvasText;
+    border-radius: 50%;
+    box-sizing: border-box;
+  }
 }

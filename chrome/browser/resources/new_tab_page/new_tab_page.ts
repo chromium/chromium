@@ -49,6 +49,8 @@ export {browserProxyFactory as newTabPageProxyFactory} from './new_tab_page.mojo
 export type {ActionChip, PageRemote as ActionChipsPageRemote, TabInfo} from './action_chips.mojom-webui.js';
 export {ActionChipsHandlerRemote, browserProxyFactory as actionChipsProxyFactory} from './action_chips.mojom-webui.js';
 export type {CalendarEvent, Attachment} from './calendar_data.mojom-webui.js';
+export type {ChromeShortcut} from './chrome_shortcuts.mojom-webui.js';
+export {ChromeShortcutType, PageHandlerRemote as ChromeShortcutsPageHandlerRemote} from './chrome_shortcuts.mojom-webui.js';
 export type {Promo as NtpPromo, NtpPromoHandlerInterface} from './ntp_promo.mojom-webui.js';
 export {BrowserPromoType, browserProxyFactory as ntpPromoProxyFactory, ShowNtpPromosResult} from './ntp_promo.mojom-webui.js';
 export type {CustomizeChromePageRemote} from './customize_chrome.mojom-webui.js';

@@ -511,6 +511,7 @@ if (!is_android) {
       "//chrome/browser/launchpad",
       "//chrome/browser/launchpad/mojom:mojo_bindings",
       "//chrome/browser/new_tab_page",
+      "//chrome/browser/new_tab_page/modules/chrome_shortcuts:mojo_bindings",
       "//chrome/browser/new_tab_page/modules/file_suggestion:mojo_bindings",
       "//chrome/browser/new_tab_page/modules/v2/calendar:mojo_bindings",
       "//chrome/browser/new_tab_page/modules/v2/tab_groups:mojo_bindings",

@@ -16,6 +16,28 @@ export function getHtml(this: ChromeShortcutsWidgetElement) {
         '', 'modulesMoreActions', 'modulesChromeShortcutsTitle')}"
     @disable-button-click="${this.onDisableButtonClick_}">
 </ntp-module-header>
+<div id="shortcutsGrid">
+  ${this.shortcuts.map((item, index) => html`
+    <button class="shortcut-tile" type="button"
+        data-index="${index}"
+        aria-label="${this.getTileAriaLabel_(item)}"
+        @click="${this.onShortcutClick_}">
+      <div class="tile-header">
+        <span class="icon-badge" aria-hidden="true">
+          <cr-icon class="badge-shape" icon="chrome_shortcuts:badge-shape">
+          </cr-icon>
+          <cr-icon class="tile-icon"
+              icon="${this.getShortcutIcon_(item.type)}">
+          </cr-icon>
+        </span>
+        ${this.hasItemCount_(item) ? html`
+          <span class="tile-count" aria-hidden="true">${item.itemCount}</span>
+        ` : ''}
+      </div>
+      <span class="tile-label" aria-hidden="true">${item.title}</span>
+    </button>
+  `)}
+</div>
 <!--_html_template_end_-->`;
   // clang-format on
 }

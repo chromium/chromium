@@ -18,6 +18,7 @@
 #include "chrome/browser/history_clusters/history_clusters_service_factory.h"
 #include "chrome/browser/launchpad/features.h"
 #include "chrome/browser/launchpad/mojom/launchpad.mojom.h"
+#include "chrome/browser/new_tab_page/modules/chrome_shortcuts/chrome_shortcuts.mojom.h"
 #include "chrome/browser/new_tab_page/modules/file_suggestion/microsoft_files.mojom.h"
 #include "chrome/browser/new_tab_page/modules/v2/calendar/outlook_calendar.mojom.h"
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups.mojom.h"
@@ -344,6 +345,12 @@ void PopulateChromeWebUIFrameBindersPartsDesktop(
   if (base::FeatureList::IsEnabled(ntp_features::kNtpTabGroupsModule)) {
     RegisterWebUIControllerInterfaceBinder<ntp::tab_groups::mojom::PageHandler,
                                            NewTabPageUI>(map);
+  }
+
+  if (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform) &&
+      ntp_features::kNtpWidgetPlatformChromeShortcutsParam.Get()) {
+    RegisterWebUIControllerInterfaceBinder<
+        ntp::chrome_shortcuts::mojom::PageHandler, NewTabPageUI>(map);
   }
 
   if (base::FeatureList::IsEnabled(launchpad::features::kLaunchpad)) {
