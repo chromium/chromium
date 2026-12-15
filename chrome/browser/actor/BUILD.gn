@@ -1032,6 +1032,7 @@ source_set("browser_tests") {
       "//components/password_manager/core/browser:test_support",
       "//components/translate/core/browser",
       "//components/translate/core/common",
+      "//ui/events/platform",
     ]
   }
   if (!is_android) {

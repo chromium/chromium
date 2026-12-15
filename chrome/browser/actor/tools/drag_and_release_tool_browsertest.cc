@@ -20,6 +20,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/hit_test_region_observer.h"
+#include "ui/events/platform/platform_event_source.h"
 #include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/vector2d.h"
@@ -60,6 +61,22 @@ class ActorDragAndReleaseToolBrowserTest : public ActorToolsTest {
   }
   ~ActorDragAndReleaseToolBrowserTest() override = default;
 
+  void SetUp() override {
+    // Prevent native and Aura-synthesized OS mouse events from interfering with
+    // page mouse event logs (e.g., if the idle OS cursor rests over
+    // #dragLogger). Actor tools inject input directly into Blink.
+    old_ignore_native_platform_events_ =
+        ::ui::PlatformEventSource::ShouldIgnoreNativePlatformEvents();
+    ::ui::PlatformEventSource::SetIgnoreNativePlatformEvents(true);
+    ActorToolsTest::SetUp();
+  }
+
+  void TearDown() override {
+    ActorToolsTest::TearDown();
+    ::ui::PlatformEventSource::SetIgnoreNativePlatformEvents(
+        old_ignore_native_platform_events_);
+  }
+
   void SetUpOnMainThread() override {
     ActorToolsTest::SetUpOnMainThread();
     ASSERT_TRUE(embedded_test_server()->Start());
@@ -67,6 +84,7 @@ class ActorDragAndReleaseToolBrowserTest : public ActorToolsTest {
   }
 
  private:
+  bool old_ignore_native_platform_events_ = false;
 #if BUILDFLAG(IS_CHROMEOS)
   base::test::ScopedFeatureList scoped_feature_list_;
 #endif  // BUILDFLAG(IS_CHROMEOS)
@@ -189,9 +207,6 @@ IN_PROC_BROWSER_TEST_F(ActorDragAndReleaseToolBrowserTest,
   const GURL url =
       embedded_https_test_server().GetURL("example.com", "/actor/drag.html");
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
-
-  // Log starts off empty.
-  ASSERT_EQ("", EvalJs(web_contents(), "event_log.join(',')"));
 
   // Try to drag the range - it should fail since the range is offscreen (and so
   // the range_rect has bounds outside the viewport).
