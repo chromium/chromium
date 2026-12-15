@@ -1665,8 +1665,24 @@ bool SimpleSynchronousEntry::CheckHeaderAndKey(CacheFile* file,
     return false;
   }
 
-  size_t expected_header_size = GetHeaderSize(header->key_length);
+  if (key_.has_value() && header->key_length != key_->size()) {
+    RecordSyncOpenResult(cache_type_, OPEN_ENTRY_KEY_MISMATCH);
+    return false;
+  }
+
+  size_t expected_header_size = 0;
+  if (!base::CheckAdd(sizeof(SimpleFileHeader), header->key_length)
+           .AssignIfValid(&expected_header_size)) {
+    RecordSyncOpenResult(cache_type_, OPEN_ENTRY_CANT_READ_KEY);
+    return false;
+  }
   if (header_data.size() < expected_header_size) {
+    const int64_t file_length = file->GetLength();
+    if (file_length < 0 ||
+        static_cast<uint64_t>(file_length) < expected_header_size) {
+      RecordSyncOpenResult(cache_type_, OPEN_ENTRY_CANT_READ_KEY);
+      return false;
+    }
     size_t old_size = header_data.size();
     size_t bytes_to_read = expected_header_size - old_size;
     // This resize will invalidate iterators, since it is enlarging header_data.
@@ -2278,8 +2294,18 @@ bool SimpleSynchronousEntry::ScanSparseFile(CacheFile* sparse_file,
     return false;
   }
 
-  size_t expected_header_size = GetHeaderSize(header.key_length);
-  if (expected_header_size > static_cast<size_t>(sparse_file->GetLength())) {
+  if (key_.has_value() && header.key_length != key_->size()) {
+    return false;
+  }
+
+  size_t expected_header_size = 0;
+  if (!base::CheckAdd(sizeof(SimpleFileHeader), header.key_length)
+           .AssignIfValid(&expected_header_size)) {
+    return false;
+  }
+  const int64_t file_length = sparse_file->GetLength();
+  if (file_length < 0 ||
+      static_cast<uint64_t>(file_length) < expected_header_size) {
     return false;
   }
 
