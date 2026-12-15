@@ -73,6 +73,13 @@ std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForHashUtil(
     std::string_view value);
 }  // namespace chromecast
 
+namespace chromeos::onc {
+[[nodiscard]] bool VerifyHmacSha1ForEncryptedOnc(
+    base::span<const uint8_t> key,
+    base::span<const uint8_t> data,
+    base::span<const uint8_t, crypto::obsolete::kSha1Size> hmac);
+}  // namespace chromeos::onc
+
 namespace component_updater {
 std::string HashUsername(std::string_view username);
 }
@@ -267,6 +274,10 @@ class CRYPTO_EXPORT Sha1 {
   bookmarks_api::Sha1ForBookmarkApiUuid(std::string_view name);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size>
   chromecast::Sha1ForHashUtil(std::string_view value);
+  friend bool chromeos::onc::VerifyHmacSha1ForEncryptedOnc(
+      base::span<const uint8_t> key,
+      base::span<const uint8_t> data,
+      base::span<const uint8_t, crypto::obsolete::kSha1Size> hmac);
   friend std::string component_updater::HashUsername(std::string_view username);
   friend std::string content::Sha1AsHexForCacheStorage(std::string_view data);
   friend std::string crx_file::id_util::HashedIdInHex(std::string_view id);

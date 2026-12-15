@@ -4,11 +4,14 @@
 
 #include "chromeos/components/onc/onc_utils.h"
 
+#include <array>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "base/base64.h"
+#include "base/containers/span.h"
 #include "base/json/json_reader.h"
 #include "base/logging.h"
 #include "base/notreached.h"
@@ -21,8 +24,8 @@
 #include "chromeos/components/onc/variable_expander.h"
 #include "components/device_event_log/device_event_log.h"
 #include "crypto/aes_cbc.h"
-#include "crypto/hmac.h"
 #include "crypto/kdf.h"
+#include "crypto/obsolete/sha1.h"
 #include "net/cert/x509_certificate.h"
 #include "third_party/boringssl/src/pki/pem.h"
 
@@ -640,7 +643,7 @@ struct UnpackedMessage {
   std::vector<uint8_t> salt;
   std::array<uint8_t, crypto::aes_cbc::kBlockSize> iv;
   std::vector<uint8_t> ciphertext;
-  std::array<uint8_t, crypto::hash::kSha1Size> hmac;
+  std::array<uint8_t, crypto::obsolete::kSha1Size> hmac;
   crypto::kdf::Pbkdf2HmacSha1Params kdf_params;
 };
 
@@ -696,7 +699,7 @@ std::optional<UnpackedMessage> UnpackMessage(const base::DictValue& root) {
       !base::Base64Decode(ciphertext, &ciphertext) ||
       !base::Base64Decode(hmac, &hmac) ||
       iv.length() != crypto::aes_cbc::kBlockSize ||
-      hmac.length() != crypto::hash::kSha1Size) {
+      hmac.length() != crypto::obsolete::kSha1Size) {
     NET_LOG(ERROR) << kUnableToDecode;
     return std::nullopt;
   }
@@ -714,6 +717,13 @@ crypto::SubtlePassKey MakeCryptoPassKey() {
   return crypto::SubtlePassKey{};
 }
 
+bool VerifyHmacSha1ForEncryptedOnc(
+    base::span<const uint8_t> key,
+    base::span<const uint8_t> data,
+    base::span<const uint8_t, crypto::obsolete::kSha1Size> hmac) {
+  return crypto::obsolete::Sha1::VerifyHmac(key, data, hmac);
+}
+
 // Given a message (passed in as a base::DictValue), unpack and validate it,
 // check the HMAC on its contained ciphertext, deobfuscate, then unpack the
 // deobfuscated plaintext as a JSON dictionary and return it. If any of these
@@ -729,7 +739,7 @@ std::optional<base::DictValue> Decrypt(const base::DictValue& root) {
   crypto::kdf::Pbkdf2HmacSha1(m->kdf_params, base::span<const uint8_t>(),
                               m->salt, key, MakeCryptoPassKey());
 
-  if (!crypto::hmac::VerifySha1(key, m->ciphertext, m->hmac)) {
+  if (!VerifyHmacSha1ForEncryptedOnc(key, m->ciphertext, m->hmac)) {
     NET_LOG(ERROR) << kUnableToDecrypt;
     return std::nullopt;
   }
