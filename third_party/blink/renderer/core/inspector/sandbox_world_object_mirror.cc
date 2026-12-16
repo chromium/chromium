@@ -174,6 +174,50 @@ bool IsDestroyedOrMissingMirrorProp(const v8::PropertyCallbackInfo<T>& info,
   return false;
 }
 
+// Unwraps nested main-world JS Proxy objects via non-executing
+// v8::Proxy::GetTarget() (zero JS execution, zero Proxy trap invocations) with
+// a strict depth bound and creation-context check. Returns false if any proxy
+// in the chain is revoked, exceeds the nesting limit, has a non-object target,
+// or resolves outside `main_context`.
+bool UnwrapMainWorldProxy(v8::Isolate* isolate,
+                          v8::Local<v8::Context> main_context,
+                          v8::Local<v8::Object> maybe_proxy,
+                          v8::Local<v8::Object>& out_target) {
+  if (maybe_proxy.IsEmpty() || main_context.IsEmpty()) {
+    return false;
+  }
+  // Cap nested JS Proxy unwrapping depth so deeply nested proxy chains fail
+  // closed without unbounded work.
+  static constexpr int kMaxProxyUnwrapDepth = 16;
+  v8::Local<v8::Object> current = maybe_proxy;
+  int depth = 0;
+  while (current->IsProxy()) {
+    if (depth >= kMaxProxyUnwrapDepth) {
+      return false;
+    }
+    auto proxy = current.As<v8::Proxy>();
+    if (proxy->IsRevoked()) {
+      return false;
+    }
+    v8::Local<v8::Value> target = proxy->GetTarget();
+    if (target.IsEmpty() || !target->IsObject()) {
+      return false;
+    }
+    current = target.As<v8::Object>();
+    ++depth;
+  }
+  // Enforce main-context ownership here so callers that bypass
+  // WrapObjectAsProxy (such as the Node branch in MirrorValue) also fail
+  // closed on cross-realm proxy targets.
+  v8::Local<v8::Context> creation_context;
+  if (!current->GetCreationContext(isolate).ToLocal(&creation_context) ||
+      creation_context != main_context) {
+    return false;
+  }
+  out_target = current;
+  return true;
+}
+
 // Filters out Blink WebIDL globals (constructors, methods, namespaces, and
 // non-Node wrappers) when exposing own data properties on `window`. Returns
 // true if `value` may be exposed; returns false when `value` is filtered out or
@@ -193,10 +237,13 @@ bool IsAllowedMainWorldGlobalValue(v8::Isolate* isolate,
   }
   auto obj = value.As<v8::Object>();
   if (obj->IsProxy()) {
-    // Proxies surface as opaque empty proxies.
-    //
-    // TODO(crbug.com/597227343): Support non-executing proxy unwrapping.
-    return true;
+    v8::Local<v8::Object> unwrapped;
+    if (!UnwrapMainWorldProxy(isolate, main_context, obj, unwrapped)) {
+      // Fail closed on revoked, cross-realm, or over-depth proxy chains on
+      // `window` so proxied forbidden APIs remain hidden.
+      return false;
+    }
+    obj = unwrapped;
   }
   if (obj->IsFunction()) {
     v8::Local<v8::Context> creation_context;
@@ -1104,12 +1151,19 @@ v8::MaybeLocal<v8::Value> SandboxWorldObjectMirror::MirrorValue(
   }
   if (raw_value->IsObject()) {
     v8::Local<v8::Object> obj = raw_value.As<v8::Object>();
+    // Unwrap main-world JS Proxy objects via non-executing GetTarget() so
+    // reactive stores (Vue 3, Pinia, SolidJS) expose their raw backing state
+    // with zero Proxy trap execution.
     if (obj->IsProxy()) {
-      v8::Local<v8::Proxy> opaque;
-      if (!CreateOpaqueProxy().ToLocal(&opaque)) {
-        return v8::MaybeLocal<v8::Value>();
+      v8::Local<v8::Object> unwrapped;
+      if (!UnwrapMainWorldProxy(isolate, main_context, obj, unwrapped)) {
+        v8::Local<v8::Proxy> opaque;
+        if (!CreateOpaqueProxy().ToLocal(&opaque)) {
+          return v8::MaybeLocal<v8::Value>();
+        }
+        return opaque;
       }
-      return opaque;
+      obj = unwrapped;
     }
     // Mirror same-window DOM Nodes as SandboxWorldNode so framework references
     // (such as React fiber stateNode) stay inside the sandbox DOM model.

@@ -61,10 +61,21 @@
     });
 
     const root = document.getElementById('root');
+    const proxy = new Proxy({hidden: 42}, {
+      get() {
+        window.traps.push('proxy-get');
+        return 99;
+      },
+      ownKeys() {
+        window.traps.push('proxy-ownKeys');
+        return ['trappedKey'];
+      },
+    });
     const childState = {
       memoizedProps: {
         total: '$49.00',
         items,
+        proxy,
         win: window,
       },
     };
@@ -144,6 +155,8 @@
       isArray: Array.isArray(props.items),
       itemsJson: JSON.stringify(props.items),
       mapped0: props.items.map(x => x)[0],
+      proxyKeys: Object.keys(props.proxy),
+      proxyRead: String(props.proxy.hidden),
       winKeys: Object.keys(props.win),
       winDoc: String(props.win.document),
       getterVal: String(fiber.sideEffectGetter),

@@ -37,6 +37,11 @@ class ScriptValue;
 // - Uses sandbox-local shadow-on-write on `globalThis` (so sloppy-mode writes
 //   and top-level `var` create local sandbox properties without modifying the
 //   main world), while nested mirrored objects reject all writes.
+// - Unwraps main-world JS Proxy objects via non-executing v8::Proxy::GetTarget
+//   (loop-bounded and creation-context checked) so reactive stores (Vue 3,
+//   Pinia, SolidJS) are readable with zero trap execution. By design, a
+//   main-world Proxy and its raw target map to the same sandbox mirror
+//   identity (e.g. `proxiedObj === obj` and `proxiedDoc === document`).
 // - Uses phantom weak references so unreferenced proxies and stale main-world
 //   graphs can be garbage-collected, while preserving identity for live graphs
 //   and clearing all target references when the owning world is destroyed.

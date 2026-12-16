@@ -632,4 +632,143 @@ TEST_F(SandboxWorldObjectMirrorTest, TransparentDomExpandosAndFormFailClosed) {
       Run(context, "try { 'foo' in savedRoot; 'ok' } catch (e) { e }"));
 }
 
+TEST_F(SandboxWorldObjectMirrorTest, UnwrapsMainWorldProxiesWithoutTraps) {
+  SetBodyInnerHTML("<div id='root'>hello</div>");
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+
+  // Create a target object in a separate V8 realm so we can wrap it in a
+  // main-world Proxy and verify cross-realm proxy targets fail closed.
+  {
+    v8::Local<v8::Context> other_context = v8::Context::New(isolate);
+    v8::Local<v8::Object> foreign_target;
+    {
+      v8::Context::Scope other_scope(other_context);
+      foreign_target = v8::Object::New(isolate);
+      ASSERT_TRUE(foreign_target
+                      ->CreateDataProperty(other_context,
+                                           V8String(isolate, "secret"),
+                                           V8String(isolate, "other-realm"))
+                      .FromMaybe(false));
+    }
+    v8::Context::Scope main_scope(main_context);
+    ASSERT_TRUE(main_context->Global()
+                    ->CreateDataProperty(main_context,
+                                         V8String(isolate, "crossRealmTarget"),
+                                         foreign_target)
+                    .FromMaybe(false));
+  }
+
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    window.traps = [];
+    const inner = new Proxy([10, 20], {
+      get() { window.traps.push('innerGet'); return 999; },
+      ownKeys() { window.traps.push('innerOwnKeys'); return []; },
+    });
+    window.reactiveStore = new Proxy({count: 42, items: inner}, {
+      get() { window.traps.push('outerGet'); return 0; },
+      ownKeys() { window.traps.push('outerOwnKeys'); return []; },
+      getOwnPropertyDescriptor() {
+        window.traps.push('outerDesc');
+        return undefined;
+      },
+    });
+    const revocable = Proxy.revocable({secret: 7}, {
+      get() { window.traps.push('revokedGet'); return 999; },
+    });
+    revocable.revoke();
+    window.revokedProxy = revocable.proxy;
+
+    const wrapDepth = (target, depth) => {
+      let current = target;
+      for (let level = 0; level < depth; level++) {
+        current = new Proxy(current, {
+          get() { window.traps.push('deepGet'); return 'bad'; },
+        });
+      }
+      return current;
+    };
+    window.depth16Proxy = wrapDepth({leaf: 'ok16'}, 16);
+    window.depth17Proxy = wrapDepth({leaf: 'no17'}, 17);
+    window.depth17Fetch = wrapDepth(window.fetch, 17);
+
+    function proxiedHelper() { window.traps.push('fnApply'); }
+    proxiedHelper.tag = 'helper-tag';
+    window.proxiedFn = new Proxy(proxiedHelper, {
+      get() { window.traps.push('fnGet'); return 'bad'; },
+      apply() { window.traps.push('fnTrapApply'); },
+    });
+
+    window.crossRealmProxy = new Proxy(window.crossRealmTarget, {
+      get() { window.traps.push('iframeGet'); return 'bad'; },
+    });
+
+    window.nestedProxies = {
+      revoked: revocable.proxy,
+      depth16: window.depth16Proxy,
+      depth17: window.depth17Proxy,
+      crossRealm: window.crossRealmProxy,
+    };
+    window.proxiedFetch = new Proxy(window.fetch, {
+      apply() { window.traps.push('fetchApply'); },
+    });
+    window.proxiedDoc = new Proxy(document, {
+      get() { window.traps.push('docGet'); return 'bad'; },
+    });
+    'setup';
+  )JS"));
+
+  SandboxWorldContext* sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  EXPECT_EQ("42", Run(context, "String(reactiveStore.count)"));
+  EXPECT_EQ("true", Run(context, "String(Array.isArray(reactiveStore.items))"));
+  EXPECT_EQ("[10,20]", Run(context, "JSON.stringify(reactiveStore.items)"));
+  EXPECT_EQ("count,items",
+            Run(context, "Object.keys(reactiveStore).sort().join(',')"));
+
+  // Revoked, over-depth (17 levels), and cross-realm proxies remain hidden on
+  // `window`, while 16-level chains unwrap cleanly.
+  EXPECT_EQ("ok16", Run(context, "String(depth16Proxy.leaf)"));
+  EXPECT_EQ("undefined", Run(context, "typeof depth17Proxy"));
+  EXPECT_EQ("undefined", Run(context, "typeof depth17Fetch"));
+  EXPECT_EQ("undefined", Run(context, "typeof revokedProxy"));
+  EXPECT_EQ("undefined", Run(context, "typeof crossRealmProxy"));
+  EXPECT_EQ("undefined", Run(context, "typeof proxiedFetch"));
+
+  // Nested revoked, over-depth (17 levels), and cross-realm proxies surface as
+  // opaque empty proxies; 16 levels unwrap.
+  EXPECT_EQ("ok16", Run(context, "String(nestedProxies.depth16.leaf)"));
+  EXPECT_EQ("0",
+            Run(context, "String(Object.keys(nestedProxies.depth17).length)"));
+  EXPECT_EQ("undefined", Run(context, "typeof nestedProxies.depth17.leaf"));
+  EXPECT_EQ("0",
+            Run(context, "String(Object.keys(nestedProxies.revoked).length)"));
+  EXPECT_EQ("undefined", Run(context, "typeof nestedProxies.revoked.secret"));
+  EXPECT_EQ("0", Run(context,
+                     "String(Object.keys(nestedProxies.crossRealm).length)"));
+  EXPECT_EQ("undefined",
+            Run(context, "typeof nestedProxies.crossRealm.secret"));
+
+  // Proxy around a JS function mirrors as a non-callable object with metadata.
+  EXPECT_EQ("object", Run(context, "typeof proxiedFn"));
+  EXPECT_EQ("proxiedHelper", Run(context, "String(proxiedFn.name)"));
+  EXPECT_EQ("helper-tag", Run(context, "String(proxiedFn.tag)"));
+  EXPECT_EQ("TypeError", Run(context, R"JS(
+    (() => {
+      try { proxiedFn(); return 'ok'; } catch (e) { return e.name; }
+    })()
+  )JS"));
+
+  // Proxy around a same-window DOM node shares identity with its mirror.
+  EXPECT_EQ("true", Run(context, "String(proxiedDoc === document)"));
+
+  EXPECT_EQ("0", Run(main_context, "String(window.traps.length)"));
+}
+
 }  // namespace blink
