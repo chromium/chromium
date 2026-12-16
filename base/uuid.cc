@@ -20,7 +20,15 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/types/pass_key.h"
+#include "build/build_config.h"
+#include "build/robolectric_buildflags.h"
 #include "third_party/abseil-cpp/absl/numeric/int128.h"
+
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_ROBOLECTRIC)
+#include "base/android/jni_string.h"
+// Must come after all headers that specialize FromJniType() / ToJniType().
+#include "base/system_jni/UUID_jni.h"
+#endif
 
 namespace base {
 
@@ -180,3 +188,31 @@ size_t UuidHash::operator()(const Uuid& uuid) const {
 }
 
 }  // namespace base
+
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_ROBOLECTRIC)
+namespace jni_zero {
+
+// static
+base::Uuid FromJniTrait<base::Uuid, JUUID>::Convert(JNIEnv* env,
+                                                    JavaRef<JUUID> obj) {
+  if (!obj) {
+    return base::Uuid();
+  }
+  return base::Uuid::ParseLowercase(
+      FromJniType<std::string>(obj->toString(env)));
+}
+
+// static
+ScopedJavaLocalRef<JUUID> ToJniTrait<JUUID, base::Uuid>::Convert(
+    JNIEnv* env,
+    const base::Uuid& uuid) {
+  if (!uuid.is_valid()) {
+    return nullptr;
+  }
+  absl::uint128 value = uuid.AsInteger();
+  return UUIDJni::New(env, static_cast<int64_t>(absl::Uint128High64(value)),
+                      static_cast<int64_t>(absl::Uint128Low64(value)));
+}
+
+}  // namespace jni_zero
+#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_ROBOLECTRIC)

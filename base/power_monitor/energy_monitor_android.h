@@ -5,16 +5,11 @@
 #ifndef BASE_POWER_MONITOR_ENERGY_MONITOR_ANDROID_H_
 #define BASE_POWER_MONITOR_ENERGY_MONITOR_ANDROID_H_
 
-#include <jni.h>
-
 #include <cstdint>
-#include <utility>
+#include <string>
 #include <vector>
 
-#include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/base_export.h"
-#include "build/build_config.h"
 
 namespace base {
 namespace android {
@@ -33,11 +28,6 @@ struct PowerMonitorReading {
   int64_t total_energy;
 };
 
-// Java -> Native conversion function.
-PowerMonitorReading FromJavaPowerMonitorReading(
-    JNIEnv* env,
-    const JavaRef<jobject>& jobject);
-
 // Read and return the total energy consumed per subsystem since boot in
 // microwatt-seconds. Only supported on specific devices with Android >= Vanilla
 // Ice Cream. Returns an empty vector if unsupported. This should be called only
@@ -49,17 +39,5 @@ std::vector<PowerMonitorReading> BASE_EXPORT GetTotalEnergyConsumed();
 
 }  // namespace android
 }  // namespace base
-
-namespace jni_zero {
-
-template <>
-inline base::android::PowerMonitorReading
-FromJniType<base::android::PowerMonitorReading>(
-    JNIEnv* env,
-    const JavaRef<jobject>& jobject) {
-  return base::android::FromJavaPowerMonitorReading(env, jobject);
-}
-
-}  // namespace jni_zero
 
 #endif  // BASE_POWER_MONITOR_ENERGY_MONITOR_ANDROID_H_

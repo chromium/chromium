@@ -531,17 +531,21 @@ COMPONENT_EXPORT(URL) bool IsSameOriginWith(const GURL& a, const GURL& b);
     !BUILDFLAG(CRONET_BUILD)
 namespace jni_zero {
 
-// @JniType conversion function.
+// @JniType conversion traits.
 template <>
-inline url::Origin FromJniType<url::Origin>(JNIEnv* env,
-                                            const JavaRef<jobject>& j_obj) {
-  return url::Origin::FromJavaObject(env, j_obj);
-}
+struct FromJniTrait<url::Origin, JOrigin> {
+  static url::Origin Convert(JNIEnv* env, JavaRef<JOrigin> j_obj) {
+    return url::Origin::FromJavaObject(env, j_obj);
+  }
+};
+
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType(JNIEnv* env,
+struct ToJniTrait<JOrigin, url::Origin> {
+  static ScopedJavaLocalRef<JOrigin> Convert(JNIEnv* env,
                                              const url::Origin& obj) {
-  return obj.ToJavaObject(env);
-}
+    return obj.ToJavaObject(env);
+  }
+};
 
 }  // namespace jni_zero
 #endif

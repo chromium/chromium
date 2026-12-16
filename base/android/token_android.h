@@ -13,6 +13,7 @@
 #include "base/base_export.h"
 #include "base/containers/span.h"
 #include "base/token.h"
+#include "base/token_jni/Token_shared_jni.h"
 
 namespace base::android {
 
@@ -33,17 +34,24 @@ class BASE_EXPORT TokenAndroid {
 }  // namespace base::android
 
 namespace jni_zero {
+
 template <>
-inline base::Token FromJniType<base::Token>(JNIEnv* env,
-                                            const JavaRef<jobject>& j_object) {
-  return base::android::TokenAndroid::FromJavaToken(env, j_object);
-}
+struct FromJniTrait<base::Token, ::org::chromium::base::JToken> {
+  static base::Token Convert(JNIEnv* env,
+                             JavaRef<::org::chromium::base::JToken> j_token) {
+    return base::android::TokenAndroid::FromJavaToken(env, j_token);
+  }
+};
+
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<base::Token>(
-    JNIEnv* env,
-    const base::Token& token) {
-  return base::android::TokenAndroid::Create(env, token);
-}
+struct ToJniTrait<::org::chromium::base::JToken, base::Token> {
+  static ScopedJavaLocalRef<::org::chromium::base::JToken> Convert(
+      JNIEnv* env,
+      const base::Token& token) {
+    return base::android::TokenAndroid::Create(env, token);
+  }
+};
+
 }  // namespace jni_zero
 
 #endif  // BASE_ANDROID_TOKEN_ANDROID_H_

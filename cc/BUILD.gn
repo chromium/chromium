@@ -564,7 +564,7 @@ cc_component("cc") {
       "input/android/offset_tag_android.h",
     ]
 
-    deps += [ ":cc_jni_headers" ]
+    public_deps += [ ":cc_jni_headers" ]
   }
 
   defines = [ "CC_IMPLEMENTATION=1" ]

@@ -19,9 +19,7 @@
 #include "third_party/abseil-cpp/absl/base/config.h"
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_ROBOLECTRIC)
-#include "base/android/jni_string.h"
-#include "base/system_jni/UUID_jni.h"
-#include "third_party/abseil-cpp/absl/numeric/int128.h"
+#include "base/system_jni/UUID_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -118,28 +116,14 @@ BASE_EXPORT std::ostream& operator<<(std::ostream& out, const Uuid& uuid);
 namespace jni_zero {
 
 template <>
-inline base::Uuid FromJniType<base::Uuid>(
-    JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj) {
-  if (!obj) {
-    return base::Uuid();
-  }
-  return base::Uuid::ParseLowercase(
-      FromJniType<std::string>(env, JNI_UUID::Java_UUID_toString(env, obj)));
-}
+struct BASE_EXPORT FromJniTrait<base::Uuid, JUUID> {
+  static base::Uuid Convert(JNIEnv* env, JavaRef<JUUID> obj);
+};
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<base::Uuid>(
-    JNIEnv* env,
-    const base::Uuid& uuid) {
-  if (!uuid.is_valid()) {
-    return nullptr;
-  }
-  absl::uint128 value = uuid.AsInteger();
-  return JNI_UUID::Java_UUID_Constructor(
-      env, static_cast<jlong>(absl::Uint128High64(value)),
-      static_cast<jlong>(absl::Uint128Low64(value)));
-}
+struct BASE_EXPORT ToJniTrait<JUUID, base::Uuid> {
+  static ScopedJavaLocalRef<JUUID> Convert(JNIEnv* env, const base::Uuid& uuid);
+};
 
 }  // namespace jni_zero
 #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_ROBOLECTRIC)

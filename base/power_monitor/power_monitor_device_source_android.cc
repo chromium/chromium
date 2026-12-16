@@ -4,6 +4,7 @@
 
 #include "base/power_monitor/power_monitor_device_source.h"
 
+#include "base/android/jni_string.h"
 #include "base/android/scoped_java_ref.h"
 #include "base/power_monitor/energy_monitor_android.h"
 #include "base/power_monitor/power_monitor.h"
@@ -12,6 +13,21 @@
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/base_jni/PowerMonitorReading_jni.h"
+
+namespace jni_zero {
+
+template <>
+struct FromJniTrait<base::android::PowerMonitorReading, JPowerMonitorReading> {
+  static base::android::PowerMonitorReading Convert(
+      JNIEnv* env,
+      JavaRef<JPowerMonitorReading> j_reading) {
+    return {j_reading->getConsumer(env), j_reading->getTotalEnergy(env)};
+  }
+};
+
+}  // namespace jni_zero
+
+// Must come after the FromJniTrait specialization for PowerMonitorReading.
 #include "base/base_jni/PowerMonitor_jni.h"
 
 namespace base {
@@ -89,13 +105,6 @@ int GetRemainingBatteryCapacity() {
 std::vector<PowerMonitorReading> GetTotalEnergyConsumed() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return base::android::Java_PowerMonitor_getTotalEnergyConsumed(env);
-}
-
-PowerMonitorReading FromJavaPowerMonitorReading(
-    JNIEnv* env,
-    const JavaRef<jobject>& jobject) {
-  return {Java_PowerMonitorReading_getConsumer(env, jobject),
-          Java_PowerMonitorReading_getTotalEnergy(env, jobject)};
 }
 
 // Note: Android does not have the concept of suspend / resume as it's known by

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "base/android/jni_android.h"
+#include "base/android/jni_string.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"

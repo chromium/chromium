@@ -5,6 +5,7 @@
 #include "chrome/browser/extensions/api/messaging/android/native_messaging_manager.h"
 
 #include "base/android/jni_android.h"
+#include "base/android/jni_string.h"
 #include "base/android/scoped_java_ref.h"
 #include "chrome/browser/profiles/profile.h"
 #include "extensions/common/extension.h"

@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "base/android/jni_android.h"
-#include "chrome/android/chrome_jni_headers/ExtensionRequestNotificationHelper_jni.h"
+#include "base/android/jni_string.h"
 #include "chrome/browser/enterprise/reporting/extension_request/extension_request_notification.h"
 #include "chrome/browser/enterprise/reporting/extension_request/extension_request_observer.h"
 #include "chrome/browser/notifications/notification_display_service.h"
@@ -16,6 +16,9 @@
 #include "chrome/browser/notifications/notification_handler.h"
 #include "chrome/browser/profiles/profile.h"
 #include "url/gurl.h"
+
+// Must come after all headers that specialize FromJniType() / ToJniType().
+#include "chrome/android/chrome_jni_headers/ExtensionRequestNotificationHelper_jni.h"
 
 namespace enterprise_reporting {
 

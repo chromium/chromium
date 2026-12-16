@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "base/android/jni_string.h"
 #include "base/check_op.h"
 #include "components/autofill/core/browser/ui/autofill_ai/entity_source_attribution_utils.h"
 #include "url/android/gurl_android.h"

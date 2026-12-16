@@ -7,6 +7,7 @@
 
 #include "base/android/scoped_java_ref.h"
 #include "cc/cc_export.h"
+#include "cc/cc_jni_headers/OffsetTag_shared_jni.h"
 #include "cc/input/browser_controls_offset_tag_modifications.h"
 #include "cc/input/browser_controls_offset_tags.h"
 #include "components/viz/common/quads/offset_tag.h"
@@ -31,12 +32,14 @@ FromJavaBrowserControlsOffsetTagModifications(
 }  // namespace cc::android
 
 namespace jni_zero {
+
 template <>
-inline viz::OffsetTag FromJniType<viz::OffsetTag>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_obj) {
-  return cc::android::FromJavaOffsetTag(env, j_obj);
-}
+struct FromJniTrait<viz::OffsetTag, JOffsetTag> {
+  static viz::OffsetTag Convert(JNIEnv* env, JavaRef<JOffsetTag> j_obj) {
+    return cc::android::FromJavaOffsetTag(env, j_obj);
+  }
+};
+
 }  // namespace jni_zero
 
 #endif  // CC_INPUT_ANDROID_OFFSET_TAG_ANDROID_H_
