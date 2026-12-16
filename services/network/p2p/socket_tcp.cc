@@ -21,6 +21,7 @@
 #include "components/webrtc/fake_ssl_client_socket.h"
 #include "net/base/io_buffer.h"
 #include "net/base/ip_address.h"
+#include "net/base/ip_endpoint.h"
 #include "net/base/net_errors.h"
 #include "net/base/network_anonymization_key.h"
 #include "net/base/port_util.h"
@@ -250,8 +251,10 @@ bool P2PSocketTcpBase::DoSendSocketCreateMsg() {
   if (!remote_address.address().empty()) {
     VLOG(1) << "Remote address: " << remote_address.ToString();
     if (remote_address_.ip_address.address().empty()) {
-      // Save |remote_address| if address is empty.
-      remote_address_.ip_address = remote_address;
+      // Save `remote_address` without its scope ID, since Mojo IPEndPoints
+      // compared with it in SendPacket() never have one.
+      remote_address_.ip_address =
+          net::IPEndPoint(remote_address.address(), remote_address.port());
     }
   } else {
     VLOG(1) << "Remote address is unknown since connection is proxied";

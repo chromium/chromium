@@ -32,6 +32,8 @@
 #include "net/base/address_list.h"
 #include "net/base/features.h"
 #include "net/base/host_port_pair.h"
+#include "net/base/ip_address.h"
+#include "net/base/ip_endpoint.h"
 #include "net/base/network_anonymization_key.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/socket/socket_test_util.h"
@@ -47,9 +49,11 @@
 #include "third_party/webrtc/rtc_base/time_utils.h"
 
 using ::testing::_;
+using ::testing::Assign;
 using ::testing::DeleteArg;
 using ::testing::DoAll;
 using ::testing::Return;
+using ::testing::SaveArg;
 
 namespace network {
 
@@ -109,6 +113,15 @@ class P2PSocketTcpTestBase : public testing::Test {
     socket_impl_->remote_address_ = dest_;
     socket_impl_->OnConnected(net::OK);
     base::RunLoop().RunUntilIdle();
+  }
+
+  // Opens the socket again as if it had connected by hostname to
+  // `peer_address`. Test-only shortcut: `SetUp()` already opened the socket.
+  void ReconnectWithPeerAddress(const net::IPEndPoint& peer_address) {
+    socket_->SetPeerAddress(peer_address);
+    socket_impl_->remote_address_.ip_address =
+        net::IPEndPoint(net::IPAddress(), peer_address.port());
+    socket_impl_->OnConnected(net::OK);
   }
 
   std::string IntToSize(int size) {
@@ -1226,6 +1239,39 @@ TEST(P2PSocketTcpBaseTest, InitConnectsToIpAddressWithoutPortRestrictions) {
   InitAndExpectConnection(
       MakeRemoteAddress("", "127.0.0.1", kRestrictedLocalhostPort),
       ParseAddress("127.0.0.1", kRestrictedLocalhostPort));
+}
+
+TEST_F(P2PSocketTcpTest, SendPacketAllowsLinkLocalIpv6WithScopeId) {
+  net::IPAddress link_local_ip;
+  ASSERT_TRUE(link_local_ip.AssignFromIPLiteral("fe80::1"));
+  net::IPEndPoint peer_with_scope(link_local_ip, kTestPort1, /*scope_id=*/7);
+
+  // Simulate a connect by hostname whose OS peer address has a link-local
+  // scope ID, and send to the remote address that the client is given.
+  net::IPEndPoint client_remote_address;
+  base::RunLoop created_loop;
+  EXPECT_CALL(*fake_client_, SocketCreated)
+      .WillOnce(DoAll(SaveArg<1>(&client_remote_address),
+                      base::test::RunOnceClosure(created_loop.QuitClosure())));
+  ReconnectWithPeerAddress(peer_with_scope);
+  created_loop.Run();
+
+  ASSERT_EQ(client_remote_address.address(), link_local_ip);
+
+  std::vector<uint8_t> request_packet;
+  CreateStunRequest(&request_packet);
+
+  bool send_completed = false;
+  EXPECT_CALL(*fake_client_, SendComplete)
+      .WillOnce(Assign(&send_completed, true));
+  socket_impl_->Send(request_packet,
+                     P2PPacketInfo(client_remote_address,
+                                   webrtc::AsyncSocketPacketOptions(), 0));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return send_completed || fake_client_->connection_error(); }));
+
+  EXPECT_TRUE(send_completed);
+  EXPECT_FALSE(fake_client_->connection_error());
 }
 
 }  // namespace network
