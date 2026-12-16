@@ -60,11 +60,17 @@ enum class AgentPaneChangeReason {
   // Triggered by an extension API call (`bindToTabs`, `showAsTab`, `closePane`,
   // or agent unload).
   kApi,
-  // Triggered directly by the user (e.g. closing the side panel or tab).
+  // Triggered directly by the user (e.g. closing the side panel or tab, or
+  // dragging a `kTab` pane into another window).
   kUserAction,
   // Another pane was bound to one or more of this pane's target tabs,
   // displacing this pane's binding.
   kBindingReplaced,
+  // A bound target tab was closed.
+  kTabClosed,
+  // A bound target tab was dragged into a different browser window and
+  // synchronously unbound from this pane.
+  kTabDetachedToOtherWindow,
 };
 
 // Snapshot of an agent pane's current metadata and presentation state.
@@ -113,6 +119,8 @@ struct AgentPanePresentationChange {
   // Updated pane snapshot. When `new_mode` is `kClosed`, carries the last known
   // `pane_id`, `agent_id`, `conversation_id`, and `url` with `mode == kClosed`.
   AgentPaneInfo pane;
+  // Set when `reason == kTabDetachedToOtherWindow`.
+  tabs::TabHandle detached_tab;
 };
 
 // Options for `AgentPaneManager::CreatePane()`.
@@ -383,12 +391,23 @@ class AgentPaneManager : public ProfileObserver {
       std::vector<AgentPanePresentationChange>& out_changes,
       base::flat_set<BrowserWindowInterface*>& out_affected_windows);
 
-  // Clears `entry`'s `target_tabs` and reverse index entries.
+  // Removes a single bound `tab` from `entry` and `tab_to_pane_id_`.
+  void RemoveBoundTab(PaneEntry& entry, tabs::TabHandle tab);
+
+  // Clears `entry`'s `target_tabs`, reverse index entries, and bound-tab
+  // subscriptions.
   void ClearBoundTabs(PaneEntry& entry);
 
-  // Installs `target_tabs` on `entry` and updates `tab_to_pane_id_`.
+  // Installs `target_tabs` on `entry`, updating `tab_to_pane_id_` and
+  // subscribing to `WillDetach` on each tab.
   void InstallBoundTabs(PaneEntry& entry,
                         const std::vector<tabs::TabHandle>& target_tabs);
+
+  // Subscribes to lifecycle callbacks on `hosted_tab` for a `kTab` pane.
+  void ObserveHostedTab(PaneEntry& entry, tabs::TabInterface* hosted_tab);
+
+  // Clears `entry`'s `hosted_tab` handle and hosted-tab subscriptions.
+  void ClearHostedTab(PaneEntry& entry);
 
   // Shared close/untrack helper used by `ClosePane()`,
   // `ClosePaneFromUserAction()`, and `RemovePanesForAgent()`.
@@ -396,9 +415,20 @@ class AgentPaneManager : public ProfileObserver {
                          AgentPaneChangeReason reason,
                          bool close_hosted_tab);
 
-  // Handles an externally owned (`kTab`) `WebContents` being destroyed while
-  // still tracked by `AgentPaneManager`.
-  void OnHostedWebContentsDestroyed(const std::string& pane_id);
+  // Callbacks from tab and `WebContents` observations:
+  void OnBoundTabWillDetach(const std::string& pane_id,
+                            tabs::TabInterface* tab,
+                            tabs::TabInterface::DetachReason reason);
+  void OnHostedTabWillDetach(const std::string& pane_id,
+                             tabs::TabInterface* tab,
+                             tabs::TabInterface::DetachReason reason);
+  void OnHostedTabDidInsert(const std::string& pane_id,
+                            tabs::TabInterface* tab);
+  void OnHostedTabWillDiscardContents(const std::string& pane_id,
+                                      tabs::TabInterface* tab,
+                                      content::WebContents* old_contents,
+                                      content::WebContents* new_contents);
+  void OnHostedTabClosed(const std::string& pane_id);
 
   const raw_ptr<Profile> profile_;
   AgentLookup agent_lookup_;

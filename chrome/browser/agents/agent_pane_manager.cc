@@ -193,9 +193,14 @@ class AgentPaneManager::PaneWebContentsObserver
   PaneWebContentsObserver& operator=(const PaneWebContentsObserver&) = delete;
   ~PaneWebContentsObserver() override = default;
 
+  void Reobserve(content::WebContents* web_contents) { Observe(web_contents); }
+
   // content::WebContentsObserver:
   void WebContentsDestroyed() override {
-    manager_->OnHostedWebContentsDestroyed(pane_id_);
+    // Handles externally owned (`kTab`) `WebContents` destroyed without
+    // `TabInterface::WillDetach(kDelete)` (e.g., a detached `TabModel`
+    // destroyed on a cancelled cross-window drag).
+    manager_->OnHostedTabClosed(pane_id_);
   }
 
  private:
@@ -230,6 +235,12 @@ struct AgentPaneManager::PaneEntry {
   // Raw pointer to the pane's live `WebContents`.
   raw_ptr<content::WebContents> web_contents = nullptr;
   std::unique_ptr<PaneWebContentsObserver> web_contents_observer;
+
+  base::flat_map<tabs::TabHandle, base::CallbackListSubscription>
+      bound_tab_subscriptions;
+  base::CallbackListSubscription hosted_tab_will_detach_subscription;
+  base::CallbackListSubscription hosted_tab_did_insert_subscription;
+  base::CallbackListSubscription hosted_tab_will_discard_subscription;
 };
 
 AgentPaneManager::AgentPaneManager(Profile* profile, AgentLookup agent_lookup)
@@ -356,7 +367,7 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePane(
       tabs::TabInterface* new_tab = InsertWebContentsAsTab(
           target_window, std::move(web_contents), std::nullopt, options.active);
       entry->window_id = GetValidSessionId(target_window);
-      entry->hosted_tab = new_tab->GetHandle();
+      ObserveHostedTab(*entry, new_tab);
       break;
     }
     case AgentPaneMode::kHidden: {
@@ -538,7 +549,9 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::BindToTabs(
           "Hosted tab is not in an eligible browser window.");
     }
     const tabs::TabHandle hosted_handle = entry->hosted_tab;
-    entry->hosted_tab = tabs::TabHandle::Null();
+    // Clear subscriptions before detaching so `OnHostedTabWillDetach` does not
+    // treat this intentional dock as a user-initiated tab closure.
+    ClearHostedTab(*entry);
     entry->owned_web_contents =
         DetachTabForDocking(*hosted_window->GetTabStripModel(), hosted_handle);
     CHECK_EQ(entry->owned_web_contents.get(), entry->web_contents);
@@ -628,7 +641,7 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::ShowAsTab(
 
   entry->mode = AgentPaneMode::kTab;
   entry->window_id = GetValidSessionId(target_window);
-  entry->hosted_tab = new_tab->GetHandle();
+  ObserveHostedTab(*entry, new_tab);
 
   SyncHost(old_window);
 
@@ -791,6 +804,8 @@ void AgentPaneManager::Shutdown() {
   for (auto& [pane_id, entry] : local_panes) {
     BrowserWindowInterface* cobrowse_window = entry->cobrowse_window;
     ClearCobrowseWindow(*entry);
+    entry->bound_tab_subscriptions.clear();
+    ClearHostedTab(*entry);
     entry->web_contents_observer.reset();
     if (entry->owned_web_contents) {
       DetachFromHost(cobrowse_window, entry->web_contents);
@@ -1006,7 +1021,7 @@ AgentPaneManager::UpdateOrMoveHostedTab(PaneEntry& entry,
   // Move the tab to `target_window`.
   const std::optional<SessionID> previous_window_id = entry.window_id;
   const tabs::TabHandle hosted_handle = entry.hosted_tab;
-  entry.hosted_tab = tabs::TabHandle::Null();
+  ClearHostedTab(entry);
   std::unique_ptr<tabs::TabModel> detached_tab =
       current_strip->DetachTabForInsertion(hosted_handle);
 
@@ -1022,7 +1037,7 @@ AgentPaneManager::UpdateOrMoveHostedTab(PaneEntry& entry,
   CHECK(moved_tab);
 
   entry.window_id = GetValidSessionId(target_window);
-  entry.hosted_tab = moved_tab->GetHandle();
+  ObserveHostedTab(entry, moved_tab);
 
   AgentPaneInfo info = BuildPaneInfo(entry);
   if (entry.window_id != previous_window_id) {
@@ -1081,12 +1096,7 @@ void AgentPaneManager::DisplaceExistingBindings(
     out_affected_windows.insert(displaced_window);
 
     for (tabs::TabHandle tab : displaced_tabs) {
-      std::erase(displaced.target_tabs, tab);
-      auto reverse_it = tab_to_pane_id_.find(tab);
-      if (reverse_it != tab_to_pane_id_.end() &&
-          reverse_it->second == displaced_pane_id) {
-        tab_to_pane_id_.erase(reverse_it);
-      }
+      RemoveBoundTab(displaced, tab);
     }
 
     if (displaced.target_tabs.empty()) {
@@ -1099,6 +1109,16 @@ void AgentPaneManager::DisplaceExistingBindings(
   }
 }
 
+void AgentPaneManager::RemoveBoundTab(PaneEntry& entry, tabs::TabHandle tab) {
+  std::erase(entry.target_tabs, tab);
+  entry.bound_tab_subscriptions.erase(tab);
+  auto reverse_it = tab_to_pane_id_.find(tab);
+  if (reverse_it != tab_to_pane_id_.end() &&
+      reverse_it->second == entry.pane_id) {
+    tab_to_pane_id_.erase(reverse_it);
+  }
+}
+
 void AgentPaneManager::ClearBoundTabs(PaneEntry& entry) {
   for (tabs::TabHandle tab : entry.target_tabs) {
     auto it = tab_to_pane_id_.find(tab);
@@ -1107,6 +1127,7 @@ void AgentPaneManager::ClearBoundTabs(PaneEntry& entry) {
     }
   }
   entry.target_tabs.clear();
+  entry.bound_tab_subscriptions.clear();
 }
 
 void AgentPaneManager::InstallBoundTabs(
@@ -1114,8 +1135,35 @@ void AgentPaneManager::InstallBoundTabs(
     const std::vector<tabs::TabHandle>& target_tabs) {
   entry.target_tabs = target_tabs;
   for (tabs::TabHandle handle : target_tabs) {
+    tabs::TabInterface* tab = handle.Get();
+    CHECK(tab);
     tab_to_pane_id_[handle] = entry.pane_id;
+    entry.bound_tab_subscriptions.emplace(
+        handle, tab->RegisterWillDetach(base::BindRepeating(
+                    &AgentPaneManager::OnBoundTabWillDetach,
+                    base::Unretained(this), entry.pane_id)));
   }
+}
+
+void AgentPaneManager::ObserveHostedTab(PaneEntry& entry,
+                                        tabs::TabInterface* hosted_tab) {
+  CHECK(hosted_tab);
+  entry.hosted_tab = hosted_tab->GetHandle();
+  entry.hosted_tab_did_insert_subscription = {};
+  entry.hosted_tab_will_detach_subscription = hosted_tab->RegisterWillDetach(
+      base::BindRepeating(&AgentPaneManager::OnHostedTabWillDetach,
+                          base::Unretained(this), entry.pane_id));
+  entry.hosted_tab_will_discard_subscription =
+      hosted_tab->RegisterWillDiscardContents(
+          base::BindRepeating(&AgentPaneManager::OnHostedTabWillDiscardContents,
+                              base::Unretained(this), entry.pane_id));
+}
+
+void AgentPaneManager::ClearHostedTab(PaneEntry& entry) {
+  entry.hosted_tab = tabs::TabHandle::Null();
+  entry.hosted_tab_will_detach_subscription = {};
+  entry.hosted_tab_did_insert_subscription = {};
+  entry.hosted_tab_will_discard_subscription = {};
 }
 
 bool AgentPaneManager::ClosePaneInternal(std::string_view pane_id,
@@ -1132,9 +1180,11 @@ bool AgentPaneManager::ClosePaneInternal(std::string_view pane_id,
   const AgentPaneMode previous_mode = entry->mode;
   const GURL last_url = ResolveLiveUrl(entry->web_contents, entry->initial_url);
   BrowserWindowInterface* old_window = entry->cobrowse_window;
+  const tabs::TabHandle hosted_tab = entry->hosted_tab;
 
   ClearBoundTabs(*entry);
   ClearCobrowseWindow(*entry);
+  ClearHostedTab(*entry);
   entry->web_contents_observer.reset();
   web_contents_to_pane_id_.erase(entry->web_contents);
 
@@ -1142,13 +1192,13 @@ bool AgentPaneManager::ClosePaneInternal(std::string_view pane_id,
     DetachFromHost(old_window, entry->web_contents);
     entry->web_contents = nullptr;
     entry->owned_web_contents.reset();
-  } else if (close_hosted_tab && entry->hosted_tab != tabs::TabHandle::Null()) {
+  } else if (close_hosted_tab && hosted_tab != tabs::TabHandle::Null()) {
     entry->web_contents = nullptr;
-    if (tabs::TabInterface* tab = entry->hosted_tab.Get()) {
+    if (tabs::TabInterface* tab = hosted_tab.Get()) {
       BrowserWindowInterface* window = tab->GetBrowserWindowInterface();
       TabStripModel* tab_strip = window ? window->GetTabStripModel() : nullptr;
       if (tab_strip && !tab_strip->closing_all()) {
-        tab_strip->CloseTab(entry->hosted_tab, TabCloseTypes::CLOSE_NONE);
+        tab_strip->CloseTab(hosted_tab, TabCloseTypes::CLOSE_NONE);
       }
     }
   } else {
@@ -1164,8 +1214,108 @@ bool AgentPaneManager::ClosePaneInternal(std::string_view pane_id,
   return true;
 }
 
-void AgentPaneManager::OnHostedWebContentsDestroyed(
-    const std::string& pane_id) {
+void AgentPaneManager::OnBoundTabWillDetach(
+    const std::string& pane_id,
+    tabs::TabInterface* tab,
+    tabs::TabInterface::DetachReason reason) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!in_host_call_);
+  CHECK(!is_shutdown_);
+  auto it = panes_.find(pane_id);
+  CHECK(it != panes_.end());
+  PaneEntry& entry = *it->second;
+  CHECK_EQ(entry.mode, AgentPaneMode::kCobrowse);
+  BrowserWindowInterface* old_window = entry.cobrowse_window;
+  CHECK(old_window);
+  const tabs::TabHandle detached_handle = tab->GetHandle();
+  const AgentPaneMode previous_mode = entry.mode;
+
+  RemoveBoundTab(entry, detached_handle);
+
+  if (entry.target_tabs.empty()) {
+    LeaveCobrowse(entry);
+    if (!old_window->IsDeleteScheduled() &&
+        !old_window->GetTabStripModel()->closing_all()) {
+      SyncHost(old_window);
+    }
+  }
+
+  const bool moved_to_other_window =
+      reason == tabs::TabInterface::DetachReason::kInsertIntoOtherWindow;
+  AgentPanePresentationChange change = MakePresentationChange(
+      BuildPaneInfo(entry), previous_mode,
+      moved_to_other_window ? AgentPaneChangeReason::kTabDetachedToOtherWindow
+                            : AgentPaneChangeReason::kTabClosed);
+  if (moved_to_other_window) {
+    change.detached_tab = detached_handle;
+  }
+  observers_.Notify(&Observer::OnPanePresentationChanged, change);
+}
+
+void AgentPaneManager::OnHostedTabWillDetach(
+    const std::string& pane_id,
+    tabs::TabInterface* tab,
+    tabs::TabInterface::DetachReason reason) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!in_host_call_);
+  CHECK(!is_shutdown_);
+  auto it = panes_.find(pane_id);
+  CHECK(it != panes_.end());
+
+  if (reason == tabs::TabInterface::DetachReason::kInsertIntoOtherWindow) {
+    it->second->hosted_tab_did_insert_subscription = tab->RegisterDidInsert(
+        base::BindRepeating(&AgentPaneManager::OnHostedTabDidInsert,
+                            base::Unretained(this), pane_id));
+    return;
+  }
+
+  OnHostedTabClosed(pane_id);
+}
+
+void AgentPaneManager::OnHostedTabDidInsert(const std::string& pane_id,
+                                            tabs::TabInterface* tab) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!in_host_call_);
+  CHECK(!is_shutdown_);
+  auto it = panes_.find(pane_id);
+  CHECK(it != panes_.end());
+  PaneEntry& entry = *it->second;
+  entry.hosted_tab_did_insert_subscription = {};
+
+  const std::optional<SessionID> new_window_id =
+      GetValidSessionId(tab->GetBrowserWindowInterface());
+  if (entry.window_id == new_window_id) {
+    return;
+  }
+  entry.window_id = new_window_id;
+
+  observers_.Notify(
+      &Observer::OnPanePresentationChanged,
+      MakePresentationChange(BuildPaneInfo(entry), AgentPaneMode::kTab,
+                             AgentPaneChangeReason::kUserAction));
+}
+
+void AgentPaneManager::OnHostedTabWillDiscardContents(
+    const std::string& pane_id,
+    tabs::TabInterface* tab,
+    content::WebContents* old_contents,
+    content::WebContents* new_contents) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!in_host_call_);
+  CHECK(!is_shutdown_);
+  CHECK(old_contents);
+  CHECK(new_contents);
+  auto it = panes_.find(pane_id);
+  CHECK(it != panes_.end());
+  PaneEntry& entry = *it->second;
+  CHECK_EQ(entry.web_contents, old_contents);
+  web_contents_to_pane_id_.erase(old_contents);
+  entry.web_contents = new_contents;
+  web_contents_to_pane_id_[new_contents] = entry.pane_id;
+  entry.web_contents_observer->Reobserve(new_contents);
+}
+
+void AgentPaneManager::OnHostedTabClosed(const std::string& pane_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(!in_host_call_);
   CHECK(!is_shutdown_);
@@ -1177,6 +1327,7 @@ void AgentPaneManager::OnHostedWebContentsDestroyed(
   panes_.erase(it);
 
   const GURL last_url = ResolveLiveUrl(entry->web_contents, entry->initial_url);
+  ClearHostedTab(*entry);
   entry->web_contents_observer.reset();
   web_contents_to_pane_id_.erase(entry->web_contents);
   entry->web_contents = nullptr;

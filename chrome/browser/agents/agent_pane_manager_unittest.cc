@@ -624,12 +624,12 @@ TEST_F(AgentPaneManagerTest,
   ASSERT_TRUE(pane2.has_value());
   content::WebContents* wc2 = manager()->GetWebContents(pane2->pane_id);
 
-  // Even if `tab1` is closed before `ClosePane()`, the manager still tracks
-  // `cobrowse_window` directly and detaches `wc1` from the window's host.
-  window->tab_strip_model.CloseWebContentsAt(0, TabCloseTypes::CLOSE_NONE);
+  // Closing `tab1` unbinds `pane1` and detaches `wc1` immediately, leaving
+  // `pane1` hidden so subsequent `ClosePane()` succeeds without touching the
+  // window host again.
   observer().Clear();
   window->pane_host.Clear();
-  ASSERT_TRUE(manager()->ClosePane(kAgentA, pane1->pane_id).has_value());
+  window->tab_strip_model.CloseWebContentsAt(0, TabCloseTypes::CLOSE_NONE);
   ASSERT_EQ(2u, window->pane_host.events.size());
   EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kDetach,
             window->pane_host.events[0].kind);
@@ -637,6 +637,10 @@ TEST_F(AgentPaneManagerTest,
             window->pane_host.events[0].web_contents_addr);
   EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
             window->pane_host.events[1].kind);
+  EXPECT_EQ(AgentPaneMode::kHidden, manager()->GetPane(pane1->pane_id)->mode);
+  window->pane_host.Clear();
+  ASSERT_TRUE(manager()->ClosePane(kAgentA, pane1->pane_id).has_value());
+  EXPECT_TRUE(window->pane_host.events.empty());
 
   // Closing the window detaches `pane2` from the host, clears the window
   // pointer via `RegisterBrowserDidClose()`, and transitions it to `kHidden`.
@@ -1008,6 +1012,260 @@ TEST_F(AgentPaneManagerTest, ClosingHostedTabDirectlyUntracksPaneAndNotifies) {
   EXPECT_EQ(AgentPaneMode::kClosed, observer().changes[0].pane.mode);
   EXPECT_EQ(GURL("https://agent-a.example/tab"),
             observer().changes[0].pane.url);
+}
+
+TEST_F(AgentPaneManagerTest, BoundTabClosedDetachesAndTransitionsToHidden) {
+  TestWindow window(profile(), next_seq());
+  tabs::TabInterface* tab1 = window.AppendTab(profile());
+  tabs::TabInterface* tab2 = window.AppendTab(profile());
+
+  CreatePaneOptions opts;
+  opts.url = GURL("chrome-extension://" + kAgentA + "/panel.html");
+  opts.mode = AgentPaneMode::kCobrowse;
+  opts.target_tabs = {tab1->GetHandle(), tab2->GetHandle()};
+  auto pane = manager()->CreatePane(kAgentA, std::move(opts));
+  ASSERT_TRUE(pane.has_value());
+  content::WebContents* wc = manager()->GetWebContents(pane->pane_id);
+
+  // Closing one of two bound tabs keeps the pane in `kCobrowse` on `tab2`.
+  observer().Clear();
+  window.pane_host.Clear();
+  window.tab_strip_model.CloseTab(tab1->GetHandle(), TabCloseTypes::CLOSE_NONE);
+  EXPECT_TRUE(window.pane_host.events.empty());
+  ASSERT_EQ(1u, observer().changes.size());
+  EXPECT_EQ(AgentPaneMode::kCobrowse, observer().changes[0].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kTabClosed, observer().changes[0].reason);
+  EXPECT_THAT(observer().changes[0].pane.target_tabs,
+              ElementsAre(tab2->GetHandle()));
+
+  // Closing the last bound tab detaches from `AgentPaneHost`, syncs the host,
+  // and emits `kTabClosed` while keeping `WebContents` alive.
+  observer().Clear();
+  window.pane_host.Clear();
+  window.tab_strip_model.CloseTab(tab2->GetHandle(), TabCloseTypes::CLOSE_NONE);
+
+  ASSERT_EQ(2u, window.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kDetach,
+            window.pane_host.events[0].kind);
+  EXPECT_EQ(reinterpret_cast<uintptr_t>(wc),
+            window.pane_host.events[0].web_contents_addr);
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
+            window.pane_host.events[1].kind);
+  ASSERT_EQ(1u, observer().changes.size());
+  EXPECT_LT(window.pane_host.events[1].sequence_index,
+            observer().change_sequence_indices[0]);
+  EXPECT_EQ(AgentPaneMode::kCobrowse, observer().changes[0].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kHidden, observer().changes[0].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kTabClosed, observer().changes[0].reason);
+  EXPECT_EQ(wc, manager()->GetWebContents(pane->pane_id));
+}
+
+TEST_F(AgentPaneManagerTest, BoundTabCloseAllTabsSkipsHostSync) {
+  TestWindow window(profile(), next_seq());
+  tabs::TabInterface* tab1 = window.AppendTab(profile());
+
+  CreatePaneOptions opts;
+  opts.url = GURL("chrome-extension://" + kAgentA + "/panel.html");
+  opts.mode = AgentPaneMode::kCobrowse;
+  opts.target_tabs = {tab1->GetHandle()};
+  auto pane = manager()->CreatePane(kAgentA, std::move(opts));
+  ASSERT_TRUE(pane.has_value());
+  content::WebContents* wc = manager()->GetWebContents(pane->pane_id);
+
+  observer().Clear();
+  window.pane_host.Clear();
+  window.tab_strip_model.CloseAllTabs();
+
+  // Detaches `wc` from the host but skips `SyncHost` while `closing_all()`.
+  ASSERT_EQ(1u, window.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kDetach,
+            window.pane_host.events[0].kind);
+  EXPECT_EQ(reinterpret_cast<uintptr_t>(wc),
+            window.pane_host.events[0].web_contents_addr);
+  ASSERT_EQ(1u, observer().changes.size());
+  EXPECT_EQ(AgentPaneMode::kCobrowse, observer().changes[0].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kHidden, observer().changes[0].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kTabClosed, observer().changes[0].reason);
+}
+
+TEST_F(AgentPaneManagerTest, BoundTabDraggedToOtherWindowUnbindsAndNotifies) {
+  TestWindow window1(profile(), next_seq());
+  TestWindow window2(profile(), next_seq());
+  tabs::TabInterface* tab1 = window1.AppendTab(profile());
+  tabs::TabInterface* tab2 = window1.AppendTab(profile());
+  window2.AppendTab(profile());
+
+  CreatePaneOptions opts;
+  opts.url = GURL("chrome-extension://" + kAgentA + "/panel.html");
+  opts.mode = AgentPaneMode::kCobrowse;
+  opts.target_tabs = {tab1->GetHandle()};
+  auto pane = manager()->CreatePane(kAgentA, std::move(opts));
+  ASSERT_TRUE(pane.has_value());
+
+  // Reordering within the same window is a no-op and emits no event.
+  observer().Clear();
+  window1.tab_strip_model.MoveWebContentsAt(0, 1, /*select_after_move=*/false);
+  EXPECT_TRUE(observer().changes.empty());
+  EXPECT_EQ(pane->pane_id,
+            manager()->GetBoundPaneForTab(tab1->GetHandle())->pane_id);
+
+  // Dragging `tab1` into `window2` unbinds it, detaches & syncs `window1`'s
+  // host, and synchronously emits `kTabDetachedToOtherWindow` with
+  // `detached_tab`.
+  observer().Clear();
+  window1.pane_host.Clear();
+  const tabs::TabHandle dragged_handle = tab1->GetHandle();
+  std::unique_ptr<tabs::TabModel> detached =
+      window1.tab_strip_model.DetachTabForInsertion(dragged_handle);
+  EXPECT_EQ(AgentPaneMode::kHidden, manager()->GetPane(pane->pane_id)->mode);
+  ASSERT_EQ(2u, window1.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kDetach,
+            window1.pane_host.events[0].kind);
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
+            window1.pane_host.events[1].kind);
+  ASSERT_EQ(1u, observer().changes.size());
+  EXPECT_EQ(AgentPaneMode::kCobrowse, observer().changes[0].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kHidden, observer().changes[0].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kTabDetachedToOtherWindow,
+            observer().changes[0].reason);
+  EXPECT_EQ(dragged_handle, observer().changes[0].detached_tab);
+  EXPECT_EQ(std::nullopt, manager()->GetBoundPaneForTab(dragged_handle));
+
+  window2.tab_strip_model.InsertDetachedTabAt(1, std::move(detached),
+                                              ADD_ACTIVE);
+  EXPECT_EQ(1u, observer().changes.size());
+  EXPECT_EQ(1, window1.tab_strip_model.count());
+  EXPECT_EQ(tab2, window1.tab_strip_model.GetTabAtIndex(0));
+}
+
+TEST_F(AgentPaneManagerTest, MultiTabCrossWindowDragEmitsMonotonicTransitions) {
+  TestWindow window1(profile(), next_seq());
+  TestWindow window2(profile(), next_seq());
+  tabs::TabInterface* tab1 = window1.AppendTab(profile());
+  tabs::TabInterface* tab2 = window1.AppendTab(profile());
+  window1.AppendTab(profile());
+  window2.AppendTab(profile());
+
+  CreatePaneOptions opts;
+  opts.url = GURL("chrome-extension://" + kAgentA + "/panel.html");
+  opts.mode = AgentPaneMode::kCobrowse;
+  opts.target_tabs = {tab1->GetHandle(), tab2->GetHandle()};
+  auto pane = manager()->CreatePane(kAgentA, std::move(opts));
+  ASSERT_TRUE(pane.has_value());
+
+  // Multi-tab drags detach both tabs before inserting either into `window2`.
+  observer().Clear();
+  const tabs::TabHandle handle1 = tab1->GetHandle();
+  const tabs::TabHandle handle2 = tab2->GetHandle();
+  std::unique_ptr<tabs::TabModel> detached1 =
+      window1.tab_strip_model.DetachTabForInsertion(handle1);
+  std::unique_ptr<tabs::TabModel> detached2 =
+      window1.tab_strip_model.DetachTabForInsertion(handle2);
+  window2.tab_strip_model.InsertDetachedTabAt(1, std::move(detached1),
+                                              ADD_NONE);
+  window2.tab_strip_model.InsertDetachedTabAt(2, std::move(detached2),
+                                              ADD_ACTIVE);
+
+  ASSERT_EQ(2u, observer().changes.size());
+  EXPECT_EQ(AgentPaneMode::kCobrowse, observer().changes[0].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kCobrowse, observer().changes[0].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kTabDetachedToOtherWindow,
+            observer().changes[0].reason);
+  EXPECT_EQ(handle1, observer().changes[0].detached_tab);
+  EXPECT_THAT(observer().changes[0].pane.target_tabs, ElementsAre(handle2));
+
+  EXPECT_EQ(AgentPaneMode::kCobrowse, observer().changes[1].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kHidden, observer().changes[1].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kTabDetachedToOtherWindow,
+            observer().changes[1].reason);
+  EXPECT_EQ(handle2, observer().changes[1].detached_tab);
+  EXPECT_TRUE(observer().changes[1].pane.target_tabs.empty());
+}
+
+TEST_F(AgentPaneManagerTest, HostedTabUserCloseDragAndDiscard) {
+  TestWindow window1(profile(), next_seq());
+  TestWindow window2(profile(), next_seq());
+  window1.AppendTab(profile());
+  window2.AppendTab(profile());
+
+  CreatePaneOptions opts;
+  opts.url = GURL("https://agent-a.example/tab");
+  opts.mode = AgentPaneMode::kTab;
+  opts.window = &window1.browser;
+  auto pane = manager()->CreatePane(kAgentA, std::move(opts));
+  ASSERT_TRUE(pane.has_value());
+
+  // User drags the hosted `kTab` pane into `window2`.
+  observer().Clear();
+  std::unique_ptr<tabs::TabModel> detached =
+      window1.tab_strip_model.DetachTabForInsertion(pane->tab);
+  window2.tab_strip_model.InsertDetachedTabAt(1, std::move(detached),
+                                              ADD_ACTIVE);
+  ASSERT_EQ(1u, observer().changes.size());
+  EXPECT_EQ(AgentPaneMode::kTab, observer().changes[0].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kTab, observer().changes[0].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kUserAction, observer().changes[0].reason);
+  EXPECT_EQ(window2.session_id, observer().changes[0].pane.window_id);
+
+  // Discarding the hosted tab's `WebContents` updates manager tracking without
+  // closing the pane.
+  content::WebContents* old_wc = manager()->GetWebContents(pane->pane_id);
+  auto replacement = content::WebContents::Create(
+      content::WebContents::CreateParams(profile()));
+  content::WebContents* new_wc = replacement.get();
+  observer().Clear();
+  std::unique_ptr<content::WebContents> discarded =
+      window2.tab_strip_model.DiscardWebContents(old_wc,
+                                                 std::move(replacement));
+  discarded.reset();
+  EXPECT_TRUE(observer().changes.empty());
+  EXPECT_EQ(new_wc, manager()->GetWebContents(pane->pane_id));
+  EXPECT_EQ(std::nullopt, manager()->GetPaneForWebContents(old_wc));
+  ASSERT_TRUE(manager()->GetPaneForWebContents(new_wc).has_value());
+  EXPECT_EQ(pane->pane_id, manager()->GetPaneForWebContents(new_wc)->pane_id);
+
+  // User closing the hosted tab emits `kClosed` with `kUserAction`.
+  observer().Clear();
+  window2.tab_strip_model.CloseTab(pane->tab, TabCloseTypes::CLOSE_NONE);
+  EXPECT_EQ(std::nullopt, manager()->GetPane(pane->pane_id));
+  EXPECT_EQ(std::nullopt, manager()->GetPaneForWebContents(new_wc));
+  ASSERT_EQ(1u, observer().changes.size());
+  EXPECT_EQ(AgentPaneMode::kTab, observer().changes[0].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kClosed, observer().changes[0].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kUserAction, observer().changes[0].reason);
+}
+
+TEST_F(AgentPaneManagerTest,
+       DetachedHostedTabDestroyedWithoutDeleteCleansUpWithoutDangling) {
+  TestWindow window(profile(), next_seq());
+  window.AppendTab(profile());
+
+  CreatePaneOptions opts;
+  opts.url = GURL("https://agent-a.example/tab");
+  opts.mode = AgentPaneMode::kTab;
+  opts.window = &window.browser;
+  auto pane = manager()->CreatePane(kAgentA, std::move(opts));
+  ASSERT_TRUE(pane.has_value());
+  content::WebContents* wc = manager()->GetWebContents(pane->pane_id);
+  ASSERT_NE(nullptr, wc);
+
+  // Simulate an aborted drag of a `kTab` pane: detach for cross-window
+  // insertion and destroy the `TabModel` directly without
+  // `WillDetach(kDelete)`.
+  observer().Clear();
+  std::unique_ptr<tabs::TabModel> detached =
+      window.tab_strip_model.DetachTabForInsertion(pane->tab);
+  EXPECT_TRUE(observer().changes.empty());
+  EXPECT_TRUE(manager()->GetPane(pane->pane_id).has_value());
+
+  detached.reset();
+  EXPECT_EQ(std::nullopt, manager()->GetPane(pane->pane_id));
+  EXPECT_EQ(std::nullopt, manager()->GetPaneForWebContents(wc));
+  EXPECT_EQ(nullptr, manager()->GetWebContents(pane->pane_id));
+  ASSERT_EQ(1u, observer().changes.size());
+  EXPECT_EQ(AgentPaneMode::kTab, observer().changes[0].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kClosed, observer().changes[0].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kUserAction, observer().changes[0].reason);
 }
 
 }  // namespace
