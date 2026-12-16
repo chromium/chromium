@@ -94,8 +94,9 @@ void AuthHubAttemptHandler::OnFactorsChecked(AuthFactorsSet available_factors,
   if (same_factor_list) {
     for (AshAuthFactor f : failed_initial) {
       // Create entry, but mark as failed.
-      factor_state_[f].engine_failed = true;
-      CalculateFactorState(f, factor_state_[f]);
+      FactorAttemptState& state = factor_state_[f];
+      state.engine_failed = true;
+      CalculateFactorState(f, state);
     }
   }
 
@@ -105,7 +106,7 @@ void AuthHubAttemptHandler::OnFactorsChecked(AuthFactorsSet available_factors,
       it = engines_.erase(it);
       continue;
     }
-    FillAllStatusValues(it->first, factor_state_[it->first]);
+    FillAllStatusValues(it->first, it->second, factor_state_[it->first]);
     it++;
   }
 
@@ -142,7 +143,7 @@ void AuthHubAttemptHandler::PropagateEnginesEnabledStatus() {
   for (auto& state : factor_state_) {
     if (state.second.intended_usage != state.second.engine_usage) {
       state.second.engine_usage = state.second.intended_usage;
-      engines_[state.first]->SetUsageAllowed(state.second.engine_usage);
+      engines_.at(state.first)->SetUsageAllowed(state.second.engine_usage);
     }
   }
 }
@@ -203,49 +204,41 @@ void AuthHubAttemptHandler::OnFactorAttemptResult(AshAuthFactor factor,
 }
 
 void AuthHubAttemptHandler::OnPolicyChanged(AshAuthFactor factor) {
-  CHECK(factor_state_.contains(factor));
-  auto& state = factor_state_[factor];
+  FactorAttemptState& state = factor_state_.at(factor);
   if (state.engine_failed) {
     return;
   }
-  CHECK(engines_.contains(factor));
-  auto* engine = engines_[factor].get();
-  state.disabled_by_policy = engine->IsDisabledByPolicy();
+  state.disabled_by_policy = engines_.at(factor)->IsDisabledByPolicy();
   CalculateFactorState(factor, state);
   PropagateStatusUpdates();
 }
 
 void AuthHubAttemptHandler::OnLockoutChanged(AshAuthFactor factor) {
-  CHECK(factor_state_.contains(factor));
-  auto& state = factor_state_[factor];
+  FactorAttemptState& state = factor_state_.at(factor);
   if (state.engine_failed) {
     return;
   }
-  CHECK(engines_.contains(factor));
-  auto* engine = engines_[factor].get();
-  state.locked_out = engine->IsLockedOut();
+  state.locked_out = engines_.at(factor)->IsLockedOut();
   CalculateFactorState(factor, state);
   PropagateStatusUpdates();
 }
 
 void AuthHubAttemptHandler::OnFactorSpecificRestrictionsChanged(
     AshAuthFactor factor) {
-  CHECK(factor_state_.contains(factor));
-  auto& state = factor_state_[factor];
+  FactorAttemptState& state = factor_state_.at(factor);
   if (state.engine_failed) {
     return;
   }
-  CHECK(engines_.contains(factor));
-  auto* engine = engines_[factor].get();
-  state.factor_specific_restricted = engine->IsFactorSpecificRestricted();
+  state.factor_specific_restricted =
+      engines_.at(factor)->IsFactorSpecificRestricted();
   CalculateFactorState(factor, state);
   PropagateStatusUpdates();
 }
 
 void AuthHubAttemptHandler::OnCriticalError(AshAuthFactor factor) {
-  CHECK(factor_state_.contains(factor));
-  factor_state_[factor].engine_failed = true;
-  CalculateFactorState(factor, factor_state_[factor]);
+  FactorAttemptState& state = factor_state_.at(factor);
+  state.engine_failed = true;
+  CalculateFactorState(factor, state);
   PropagateStatusUpdates();
 }
 
@@ -255,9 +248,8 @@ void AuthHubAttemptHandler::OnFactorCustomSignal(AshAuthFactor factor) {
 }
 
 void AuthHubAttemptHandler::FillAllStatusValues(AshAuthFactor factor,
+                                                AuthFactorEngine* engine,
                                                 FactorAttemptState& state) {
-  CHECK(engines_.contains(factor));
-  auto* engine = engines_[factor].get();
   state.disabled_by_policy = engine->IsDisabledByPolicy();
   state.locked_out = engine->IsLockedOut();
   state.factor_specific_restricted = engine->IsFactorSpecificRestricted();
@@ -316,8 +308,7 @@ void AuthHubAttemptHandler::CalculateFactorState(AshAuthFactor factor,
 }
 
 AuthFactorEngine* AuthHubAttemptHandler::GetEngine(AshAuthFactor factor) {
-  CHECK(engines_.contains(factor));
-  return engines_[factor];
+  return engines_.at(factor);
 }
 
 }  // namespace ash

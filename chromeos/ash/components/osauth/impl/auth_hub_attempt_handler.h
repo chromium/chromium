@@ -111,7 +111,9 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_OSAUTH) AuthHubAttemptHandler
     AuthFactorState reported_state = AuthFactorState::kCheckingForPresence;
   };
 
-  void FillAllStatusValues(AshAuthFactor factor, FactorAttemptState& state);
+  void FillAllStatusValues(AshAuthFactor factor,
+                           AuthFactorEngine* engine,
+                           FactorAttemptState& state);
   void CalculateFactorState(AshAuthFactor factor, FactorAttemptState& state);
   void PropagateEnginesEnabledStatus();
   void PropagateStatusUpdates();
