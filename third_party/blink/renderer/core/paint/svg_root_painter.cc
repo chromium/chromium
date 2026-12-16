@@ -109,6 +109,9 @@ void SVGRootPainter::PaintReplaced(const PaintInfo& paint_info,
   // override when painting another fragment (e.g. in a repeated table header),
   // so that descendants can tell that case apart in O(1) (see
   // `SVGModelObjectPainter::IsPaintingNonFirstFragmentOfSVGRoot()`).
+  //
+  // TODO(crbug.com/434108536): Remove this once the physical fragments of SVG
+  // descendants are cloned along with a repeated SVG root.
   PaintInfo children_paint_info(paint_info);
   if (paint_info.FragmentDataOverride() == &layout_svg_root_.FirstFragment()) {
     children_paint_info.SetFragmentDataOverride(nullptr);
