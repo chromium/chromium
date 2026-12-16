@@ -14,8 +14,9 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/types/id_type.h"
 #include "base/values.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
-#include "chrome/browser/glic/test_support/interactive_glic_test.h"
+#include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
 #include "components/actor/public/mojom/actor_types.mojom-forward.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
 #include "components/tabs/public/tab_interface.h"
@@ -34,7 +35,7 @@ namespace glic::test {
 // DEPRECATED: Do not use this test fixture for new code.
 // Please use `chrome/browser/glic/test_support/glic_browser_test.h` instead.
 // =============================================================================
-class GlicActorUiTest : public test::InteractiveGlicTest {
+class GlicActorUiTest : public GlicBrowserInteractiveTest {
  public:
   using InteractiveTestApi::MultiStep;
   using ActionProtoProvider = base::OnceCallback<std::string()>;
@@ -287,7 +288,10 @@ class GlicActorUiTest : public test::InteractiveGlicTest {
   mojom::ScreenshotPtr viewport_screenshot_;
 
  private:
+  GlicInstanceImpl* GetActorGlicInstance();
+
   bool include_screenshot_ = false;
+  std::optional<InstanceId> glic_instance_id_;
   std::optional<optimization_guide::proto::ActionsResult>
       last_execution_result_;
   base::test::ScopedFeatureList scoped_feature_list_;

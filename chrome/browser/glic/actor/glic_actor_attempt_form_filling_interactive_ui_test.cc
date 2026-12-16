@@ -16,9 +16,6 @@
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/browser/glic/actor/glic_actor_interactive_uitest_common.h"
 #include "chrome/browser/glic/actor/glic_actor_test_util.h"
-#include "chrome/browser/glic/test_support/interactive_glic_test.h"
-#include "chrome/browser/glic/test_support/interactive_test_util.h"
-#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/common/chrome_features.h"
 #include "components/actor/core/actor_features.h"
 #include "components/autofill/core/browser/actor/mock_actor_form_filling_service.h"
@@ -311,7 +308,7 @@ class GlicActorAttemptFormFillingUiTest : public GlicActorUiTest {
     MultiStep steps = Steps(
         InstrumentTab(kNewActorTabId), CaptureTabHandle(kNewActorTabId),
         NavigateWebContents(kNewActorTabId, url),
-        OpenGlic(GlicInstrumentMode::kHostAndContents),
+        OpenGlicSidePanel(/*instrument=*/false),
         VerifyAutofillHandlerIsListening(),
         CreateTask(/*out_task=*/task_id, "Attempt to fill form (test action)"),
         GetApcAndFormLabelsMap(),

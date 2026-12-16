@@ -401,8 +401,8 @@ IN_PROC_BROWSER_TEST_F(GlicActorGeneralUiTest, StartTaskWithDevtoolsOpen) {
   // Ensure a new tab can be created without crashing when the most recently
   // focused browser window is not a normal tabbed browser (e.g. a DevTools
   // window).
-  TrackFloatingGlicInstance();
-  RunTestSequence(OpenGlicFloatingWindow(), OpenDevToolsWindow(),
+  RunTestSequence(OpenGlicFloatingWindow(/*instrument=*/false),
+                  OpenDevToolsWindow(),
                   StartActorTaskInNewTab(task_url, kNewActorTabId));
 }
 
@@ -425,10 +425,11 @@ struct GlicActorEnabling {
 };
 
 class GlicActorWithActorDisabledUiTest
-    : public test::InteractiveGlicTest,
+    : public GlicBrowserInteractiveTest,
       public testing::WithParamInterface<GlicActorEnabling> {
  public:
   GlicActorWithActorDisabledUiTest() {
+    SetGlicPagePath("/glic/test_client/index.html");
     const GlicActorEnabling& params = GetParam();
     std::vector<base::test::FeatureRef> enabled_features;
     std::vector<base::test::FeatureRef> disabled_features;
@@ -451,7 +452,7 @@ class GlicActorWithActorDisabledUiTest
 };
 
 IN_PROC_BROWSER_TEST_P(GlicActorWithActorDisabledUiTest, ActorNotAvailable) {
-  RunTestSequence(DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+  RunTestSequence(OpenGlicSidePanel(),
                   InAnyContext(CheckJsResult(
                       kGlicContentsElementId,
                       "() => { return !(client.browser.actInFocusedTab); }")));
@@ -575,7 +576,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorGeneralUiTest, WaitObserveTabFirstAction) {
   RunTestSequence(
       // Create a task without taking any actions so as not to add a tab to the
       // task's acting set.
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+      OpenGlicSidePanel(/*instrument=*/false),
       CreateTask(task_id_, ""),
 
       // Add two tabs to ensure the correct tab is being added to the
@@ -665,7 +666,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorGeneralUiTest,
 
   // clang-format off
   RunTestSequence(
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+      OpenGlicSidePanel(/*instrument=*/false),
       CreateTask(task_id_, ""),
 
       // Add tab1, then tab2, so that tab1 is neither focused nor pinned.
@@ -695,7 +696,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorGeneralUiTest,
   actor::TaskId second_task_id;
   // clang-format off
   RunTestSequence(
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+      OpenGlicSidePanel(/*instrument=*/false),
       CreateTask(first_task_id, ""),
 
       // Attempting to create a second task should fail and it shouldn't affect
@@ -733,7 +734,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorGeneralUiTestWithoutPolicyExemption,
                        CreateTaskFails) {
   // clang-format off
   RunTestSequence(
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+      OpenGlicSidePanel(/*instrument=*/false),
 
       // Since policy exemption isn't enabled creating a task should fail with
       // the policy block reason.
@@ -1341,11 +1342,10 @@ IN_PROC_BROWSER_TEST_F(GlicActorGeneralUiTest, CloseFloatyShowsToast) {
   const GURL task_url = embedded_https_test_server().GetURL(
       "example.com", "/actor/page_with_clickable_element.html");
 
-  TrackFloatingGlicInstance();
   RunTestSequence(
-      OpenGlicFloatingWindow(),
+      OpenGlicFloatingWindow(/*instrument=*/false),
       StartActorTaskInNewTab(task_url, kNewActorTabId),
-      WaitForWebContentsReady(kNewActorTabId, task_url), CloseGlicWindow(),
+      WaitForWebContentsReady(kNewActorTabId, task_url), CloseGlicPanel(),
       PollState(
           kToastState,
           [this]() { return prefs()->GetInteger(actor::ui::kToastShown); }),
@@ -1364,7 +1364,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorGeneralUiTest, CloseSidePanelShowsToast) {
       InitializeWithOpenGlicWindow(),
       StartActorTaskInNewTab(task_url, kNewActorTabId,
                              /*open_in_foreground=*/false),
-      WaitForWebContentsReady(kNewActorTabId, task_url), CloseGlicWindow(),
+      WaitForWebContentsReady(kNewActorTabId, task_url), CloseGlicPanel(),
       PollState(
           kToastState,
           [this]() { return prefs()->GetInteger(actor::ui::kToastShown); }),
@@ -1515,14 +1515,13 @@ IN_PROC_BROWSER_TEST_F(GlicActorUiTest, ScreenshotInMinimizedWindowWithFloaty) {
   // Ensure a new tab can be created without crashing when the most recently
   // focused browser window is not a normal tabbed browser (e.g. a DevTools
   // window).
-  TrackFloatingGlicInstance();
   RunTestSequence(
       // clang-format off
     SetOnIncompatibleAction(OnIncompatibleAction::kSkipTest,
                             kActivateSurfaceIncompatibilityNotice),
     InstrumentTab(kNewActorTabId),
     NavigateWebContents(kNewActorTabId, task_url),
-    OpenGlicFloatingWindow(),
+    OpenGlicFloatingWindow(/*instrument=*/false),
     WaitForWebContentsReady(kNewActorTabId),
     WithElement(kNewActorTabId, [this](ui::TrackedElement* el){
       content::WebContents* tab_contents =

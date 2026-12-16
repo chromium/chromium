@@ -28,8 +28,7 @@
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
-#include "chrome/browser/glic/test_support/interactive_glic_test.h"
-#include "chrome/browser/glic/test_support/interactive_test_util.h"
+#include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
 #include "chrome/common/actor/action_result.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/interaction/webcontents_interaction_test_util.h"
@@ -102,10 +101,9 @@ GlicActorUiTest::GlicActorUiTest() {
        {features::kGlicActorToctouValidation, {}},
        {optimization_guide::features::
             kAnnotatedPageContentWithActionableElements,
-        {}},
-       {features::kGlicMultiInstance, {}}},
+        {}}},
       /*disabled_features=*/{});
-  SetUseElementIdentifiers(false);
+  SetGlicPagePath("/glic/test_client/index.html");
 }
 GlicActorUiTest::~GlicActorUiTest() = default;
 
@@ -114,7 +112,7 @@ void GlicActorUiTest::SetUpOnMainThread() {
   embedded_https_test_server().ServeFilesFromSourceDirectory(
       "components/test/data");
   // Add rule for resolving cross origin host names.
-  InteractiveGlicTest::SetUpOnMainThread();
+  GlicBrowserInteractiveTest::SetUpOnMainThread();
   host_resolver()->AddRule("*", "127.0.0.1");
   if (!embedded_https_test_server().Started()) {
     ASSERT_TRUE(embedded_https_test_server().Start());
@@ -126,8 +124,20 @@ const actor::ActorTask* GlicActorUiTest::GetActorTask() {
   return actor_service->GetTask(task_id_);
 }
 
+GlicInstanceImpl* GlicActorUiTest::GetActorGlicInstance() {
+  if (!glic_instance_id_) {
+    auto* instance = GetOnlyGlicInstance();
+    CHECK(instance);
+    glic_instance_id_ = instance->id();
+  }
+  auto* instance = GetInstanceById(*glic_instance_id_);
+  CHECK(instance);
+  return instance;
+}
+
 content::WebContents* GlicActorUiTest::GetGlicContents() {
-  content::RenderFrameHost* guest_frame = FindGlicGuestMainFrame();
+  content::RenderFrameHost* guest_frame =
+      GetActorGlicInstance()->host().GetGuestMainFrame();
   CHECK(guest_frame);
   return content::WebContents::FromRenderFrameHost(guest_frame);
 }
@@ -649,9 +659,17 @@ MultiStep GlicActorUiTest::InitializeWithOpenGlicWindow() {
   const GURL start_url = embedded_https_test_server().GetURL(
       "example.com", "/actor/blank.html?start");
 
+  // Capture Tab 0's Glic instance upfront before subsequent user-initiated tabs
+  // can daisy-chain a second instance (e.g. under
+  // --disable-field-trial-config).
   return Steps(InstrumentTab(kCurrentActiveTabId),
                NavigateWebContents(kCurrentActiveTabId, start_url),
-               DeprecatedOpenGlicWindow(GlicWindowMode::kAttached));
+               OpenGlicSidePanel(/*instrument=*/false), Do([this]() {
+                 auto* tab = GetTabListInterface()->GetActiveTab();
+                 auto* instance = tab ? GetInstanceForTab(tab) : nullptr;
+                 CHECK(instance);
+                 glic_instance_id_ = instance->id();
+               }));
 }
 
 MultiStep GlicActorUiTest::GetPageContextForActorTab() {
@@ -666,7 +684,7 @@ MultiStep GlicActorUiTest::GetPageContextForActorTab() {
     EXPECT_NE(tab_handle_, TabHandle::Null())
         << "GetPageContextForActorTab must be called after starting a task in "
            "a tab, e.g. using StartActorTaskInNewTab";
-    GetGlicInstanceImpl()
+    GetActorGlicInstance()
         ->host()
         .GetSharingManagerInternal()
         .GetContextForActorFromTab(
