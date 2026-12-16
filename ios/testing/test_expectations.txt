@@ -688,3 +688,4 @@ crbug.com/597573847 AssistantAIMBottomOmniboxTestCase/testUncommittedAimNavigati
 crbug.com/597746151 LanguageSettingsTestCase/testLanguageDetails [ Pass Failure ]
 crbug.com/587096482 PasswordCheckupTestCase/testPasswordCheckupDismissCompromisedPasswordWarning [ Pass Failure ]
 crbug.com/597745874 PasswordManagerEditAndDeleteTestCase/testSavedFormDeletionInDetailViewAfterEditingFields [ Pass Failure ]
+crbug.com/597746182 [ iPhone Simulator ] IncognitoInterstitialTestCase/testOpenInChromeIncognitoFromTabSwitcher [ Pass Failure ]
