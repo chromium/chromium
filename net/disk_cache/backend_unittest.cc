@@ -212,6 +212,7 @@ class DiskCacheBackendTest : public DiskCacheTestWithCache {
   void BackendEviction();
   void BackendOpenOrCreateEntry();
   void BackendDeadOpenNextEntry();
+  void BackendDeadLiveIterator();
   void BackendIteratorConcurrentDoom();
   void BackendValidateMigrated();
 
@@ -4911,8 +4912,37 @@ void DiskCacheBackendTest::BackendDeadOpenNextEntry() {
   ASSERT_EQ(net::ERR_FAILED, result.net_error());
 }
 
+void DiskCacheBackendTest::BackendDeadLiveIterator() {
+  const char kKey[] = "key";
+  InitCache();
+  {
+    disk_cache::Entry* entry = nullptr;
+    ASSERT_EQ(net::OK, CreateEntry(kKey, &entry));
+    ASSERT_TRUE(entry != nullptr);
+
+    const int kSize = 10;
+    auto buffer = CacheTestCreateAndFillBuffer(kSize, /*no_nulls=*/false);
+    EXPECT_EQ(kSize,
+              WriteData(entry, /*index=*/1, /*offset=*/0,
+                        /*buf=*/buffer.get(), kSize, /*truncate=*/false));
+    entry->Close();
+  }
+
+  std::unique_ptr<TestIterator> iter = CreateIterator();
+  disk_cache::Entry* it_entry = nullptr;
+  ASSERT_EQ(net::OK, iter->OpenNextEntry(&it_entry));
+  EXPECT_EQ(kKey, it_entry->GetKey());
+  it_entry->Close();
+  ResetCaches();
+  EXPECT_EQ(net::ERR_FAILED, iter->OpenNextEntry(&it_entry));
+}
+
 TEST_P(DiskCacheGenericBackendTest, BackendDeadOpenNextEntry) {
   BackendDeadOpenNextEntry();
+}
+
+TEST_P(DiskCacheGenericBackendTest, BackendDeadLiveIterator) {
+  BackendDeadLiveIterator();
 }
 
 void DiskCacheBackendTest::BackendIteratorConcurrentDoom() {
@@ -5747,7 +5777,7 @@ TEST_F(DiskCacheBackendTest, BlockFileInsertAliasing) {
   entryA->Close();
 
   disk_cache::Entry* itEntry3 = nullptr;
-  EXPECT_EQ(net::OK, iter->OpenNextEntry(&itEntry3));
+  EXPECT_EQ(net::ERR_FAILED, iter->OpenNextEntry(&itEntry3));
 
   EXPECT_EQ(net::OK, DoomEntry(kKeyA));
   itEntry1->Close();
@@ -6743,6 +6773,52 @@ TEST_P(DiskCacheGenericBackendTest, SharedCacheNotSupported) {
       base::ScopedClosureRunner()));
 }
 #endif  // BUILDFLAG(ENABLE_DISK_CACHE_SQL_BACKEND)
+
+// A bug in blockfile involving concurrent deletion of entries and iterators.
+// See https://crbug.com/589865716
+TEST_F(DiskCacheBackendTest, BlockfileConcurrentEvictIterate) {
+  SetNewEviction();  // normal for HTTP.
+  SetBackendToTest(BackendToTest::kBlockfile);
+  InitCache();
+  SetTestMode();  // Don't auto-restart on fatal error.
+
+  // Add a couple of entries with some data. Nothing special.
+  for (int i = 0; i < 2; ++i) {
+    disk_cache::Entry* entry = nullptr;
+    ASSERT_THAT(CreateEntry(base::NumberToString(i), &entry), IsOk());
+    ASSERT_TRUE(entry != nullptr);
+
+    const int kSize = 10;
+    auto buffer = CacheTestCreateAndFillBuffer(kSize, /*no_nulls=*/false);
+    EXPECT_EQ(kSize,
+              WriteData(entry, /*index=*/1, /*offset=*/0,
+                        /*buf=*/buffer.get(), kSize, /*truncate=*/false));
+    entry->Close();
+  }
+
+  // Open entry "1" to move it to LOW_USE list from NO_USE. The iterator
+  // will save its ranking node as pointing to the entry to open next on
+  // the list.
+  {
+    disk_cache::Entry* entry = nullptr;
+    ASSERT_THAT(OpenEntry("1", &entry), IsOk());
+    ASSERT_TRUE(entry != nullptr);
+    entry->Close();
+  }
+
+  // Delete everything with iterator active.
+  std::unique_ptr<TestIterator> iter = CreateIterator();
+  disk_cache::Entry* it_entry = nullptr;
+  EXPECT_EQ(net::OK, iter->OpenNextEntry(&it_entry));
+  it_entry->Close();
+  it_entry = nullptr;
+  TrimForTest(/*empty=*/true);
+
+  EXPECT_EQ(net::ERR_FAILED, iter->OpenNextEntry(&it_entry));
+
+  // Should not have fatal data corruption.
+  EXPECT_FALSE(cache_impl_->IsDisabledForTesting());
+}
 
 INSTANTIATE_TEST_SUITE_P(
     /* no name */,

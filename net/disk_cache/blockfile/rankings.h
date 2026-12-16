@@ -7,19 +7,23 @@
 #ifndef NET_DISK_CACHE_BLOCKFILE_RANKINGS_H_
 #define NET_DISK_CACHE_BLOCKFILE_RANKINGS_H_
 
+#include <array>
 #include <list>
 #include <memory>
 
-#include <array>
 #include "base/memory/raw_ptr.h"
+#include "net/base/net_export.h"
 #include "net/disk_cache/blockfile/addr.h"
 #include "net/disk_cache/blockfile/mapped_file.h"
+#include "net/disk_cache/blockfile/storage_block-inl.h"
 #include "net/disk_cache/blockfile/storage_block.h"
 
 namespace disk_cache {
 
 class BackendImpl;
 struct LruData;
+class Rankings;
+class RankingsBlockHandle;
 struct RankingsNode;
 typedef StorageBlock<RankingsNode> CacheRankingsBlock;
 
@@ -51,8 +55,87 @@ enum RankCrashes {
   MAX_CRASH
 };
 
+// Base class for Rankings iterator-related functionality; extracted for
+// testability only.
+class NET_EXPORT_PRIVATE RankingsIteratorTracker {
+ public:
+  RankingsIteratorTracker();
+  ~RankingsIteratorTracker();
+
+  typedef std::pair<CacheAddr, raw_ptr<RankingsBlockHandle>> IteratorPair;
+  typedef std::list<IteratorPair> IteratorList;
+
+  IteratorList& iterators_for_testing() { return iterators_; }
+
+ protected:
+  IteratorList& iterators() { return iterators_; }
+
+ private:
+  friend class RankingsBlockHandle;
+  void TrackRankingsBlockHandle(RankingsBlockHandle& handle,
+                                bool start_tracking);
+  IteratorList iterators_;
+};
+
+// Keeps track of a unique_ptr<CacheRankingsBlock> that was received by
+// iterating on a rankings list. It keeps it registered with the
+// Rankings object to keep it up to date as mutations happen.
+//
+// Besides nodes, it can also represent positions before and after the end
+// of the list.
+class NET_EXPORT_PRIVATE RankingsBlockHandle {
+ public:
+  // Same as BeforeFirst().
+  RankingsBlockHandle();
+
+  // Takes ownership of `data`; expects `rankings` to outlast it.
+  // Registers `this` with `rankings`.
+  RankingsBlockHandle(RankingsIteratorTracker& rankings,
+                      std::unique_ptr<CacheRankingsBlock> data);
+  RankingsBlockHandle(const RankingsBlockHandle&) = delete;
+  RankingsBlockHandle(RankingsBlockHandle&&);
+  ~RankingsBlockHandle();
+
+  RankingsBlockHandle& operator=(const RankingsBlockHandle&) = delete;
+  RankingsBlockHandle& operator=(RankingsBlockHandle&&);
+
+  // Represents a position past the end of a rankings list. It does not point to
+  // a node (`get()` will return null), but Rankings::GetNext()/GetPrev()
+  // understand it.
+  static RankingsBlockHandle PastLast() {
+    RankingsBlockHandle result;
+    result.past_last_ = true;
+    return result;
+  }
+
+  // Represent a position before the beginning of a rankings list. It does not
+  // point to a node (`get()` will return null), but Rankings::GetNext()/
+  // GetPrev() understand it.
+  static RankingsBlockHandle BeforeFirst() { return RankingsBlockHandle(); }
+
+  CacheRankingsBlock* get() const { return data_.get(); }
+
+  bool IsPastLast() const;
+  bool IsBeforeFirst() const;
+
+  // Stops tracking the block, and extract it out. This should be used when
+  // the block is about to become dead.
+  std::unique_ptr<CacheRankingsBlock> ExtractBlock();
+
+ private:
+  void UpdateSubscription(bool start_tracking);
+
+  raw_ptr<RankingsIteratorTracker> rankings_;
+  std::unique_ptr<CacheRankingsBlock> data_;
+  // `past_last_` == true, with `data_` null represents that this is
+  // positioned after the end of the rankings chain.
+  // `past_last_` == false with `data_` null represents that this is
+  // positioned before the beginning of the rankings chain.
+  bool past_last_;
+};
+
 // This class handles the ranking information for the cache.
-class Rankings {
+class Rankings : public RankingsIteratorTracker {
  public:
   // Possible lists of entries.
   enum List {
@@ -64,43 +147,18 @@ class Rankings {
     LAST_ELEMENT
   };
 
-  // This class provides a specialized version of scoped_ptr, that calls
-  // Rankings whenever a CacheRankingsBlock is deleted, to keep track of cache
-  // iterators that may go stale.
-  class ScopedRankingsBlock : public std::unique_ptr<CacheRankingsBlock> {
-   public:
-    ScopedRankingsBlock();
-    explicit ScopedRankingsBlock(Rankings* rankings);
-    ScopedRankingsBlock(Rankings* rankings, CacheRankingsBlock* node);
-
-    ScopedRankingsBlock(const ScopedRankingsBlock&) = delete;
-    ScopedRankingsBlock& operator=(const ScopedRankingsBlock&) = delete;
-
-    ~ScopedRankingsBlock();
-
-    void set_rankings(Rankings* rankings) {
-      rankings_ = rankings;
-    }
-
-    void reset(CacheRankingsBlock* p = nullptr);
-
-   private:
-    raw_ptr<Rankings> rankings_;
-  };
-
   // If we have multiple lists, we have to iterate through all at the same time.
   // This structure keeps track of where we are on the iteration.
-  // TODO(crbug.com/40889343) refactor this struct to make it clearer
-  // this owns the `nodes`.
   struct Iterator {
     Iterator();
+    ~Iterator();
     void Reset();
 
     // Which entry was returned to the user.
     List list = List::NO_USE;
     // Nodes on the first three lists.
-    std::array<CacheRankingsBlock*, 3> nodes = {nullptr, nullptr, nullptr};
-    raw_ptr<Rankings> my_rankings = nullptr;
+    std::array<RankingsBlockHandle, 3> nodes;
+    bool initialized = false;
   };
 
   Rankings();
@@ -129,12 +187,8 @@ class Rankings {
   void UpdateRank(CacheRankingsBlock* node, List list);
 
   // Iterates through the list.
-  CacheRankingsBlock* GetNext(CacheRankingsBlock* node, List list);
-  CacheRankingsBlock* GetPrev(CacheRankingsBlock* node, List list);
-  void FreeRankingsBlock(CacheRankingsBlock* node);
-
-  // Controls tracking of nodes used for enumerations.
-  void TrackRankingsBlock(CacheRankingsBlock* node, bool start_tracking);
+  RankingsBlockHandle GetNext(const RankingsBlockHandle& handle, List list);
+  RankingsBlockHandle GetPrev(const RankingsBlockHandle& handle, List list);
 
   // Peforms a simple self-check of the lists, and returns the number of items
   // or an error code (negative value).
@@ -149,8 +203,6 @@ class Rankings {
   void SetContents(CacheRankingsBlock* node, CacheAddr address);
 
  private:
-  typedef std::pair<CacheAddr, CacheRankingsBlock*> IteratorPair;
-  typedef std::list<IteratorPair> IteratorList;
 
   void ReadHeads();
   void ReadTails();
@@ -213,8 +265,6 @@ class Rankings {
   // Data related to the LRU lists.
   // May point to a mapped file's unmapped memory at destruction time.
   raw_ptr<LruData, DisableDanglingPtrDetection> control_data_;
-
-  IteratorList iterators_;
 };
 
 }  // namespace disk_cache

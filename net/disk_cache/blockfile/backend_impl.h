@@ -315,6 +315,8 @@ class NET_EXPORT_PRIVATE BackendImpl : public Backend {
   void SetMaxBytes(base::ByteSize max_bytes) override;
   base::ByteSize GetMaxBytesForTesting() const override;
 
+  bool IsDisabledForTesting() const { return disabled_; }
+
  private:
   using EntriesMap = std::unordered_map<CacheAddr, EntryImpl*>;
   class IteratorImpl;
@@ -352,7 +354,7 @@ class NET_EXPORT_PRIVATE BackendImpl : public Backend {
   // |from_entry| will be updated to point to the new entry, otherwise it will
   // be set to NULL; in other words, it is used as an explicit iterator.
   bool OpenFollowingEntryFromList(Rankings::List list,
-                                  CacheRankingsBlock** from_entry,
+                                  RankingsBlockHandle& from_entry,
                                   scoped_refptr<EntryImpl>* next_entry);
 
   // Returns the entry that is pointed by |next|, from the given |list|.
