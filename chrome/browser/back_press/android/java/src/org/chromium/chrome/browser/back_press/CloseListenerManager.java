@@ -19,6 +19,7 @@ import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.ui.base.UiAndroidFeatureList;
 
 /**
  * Class responsible for ensuring a web-exposed CloseWatcher is able to intercept a back gesture and
@@ -51,6 +52,13 @@ public class CloseListenerManager implements BackPressHandler, Destroyable {
     @Override
     public NonNullObservableSupplier<Boolean> getHandleBackPressChangedSupplier() {
         return mBackPressChangedSupplier;
+    }
+
+    @Override
+    public boolean invokeBackActionOnEscape() {
+        // Under unified shortcuts, Blink's CloseWatcher already handles Escape on keydown, so
+        // opt out of BackPressManager Escape fallback to avoid signaling CloseWatcher twice.
+        return !UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled();
     }
 
     @Override
