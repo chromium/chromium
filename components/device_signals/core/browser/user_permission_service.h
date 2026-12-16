@@ -53,10 +53,6 @@ class UserPermissionService : public KeyedService {
  public:
   ~UserPermissionService() override = default;
 
-  // Returns true if consent is required based on the current context and is
-  // missing.
-  virtual bool ShouldCollectConsent() const = 0;
-
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   // Will verify whether context-aware signals can be collected
   // on behalf of the user represented by `user_context`. Returns `kGranted` if

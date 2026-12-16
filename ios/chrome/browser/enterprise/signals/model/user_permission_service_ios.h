@@ -37,7 +37,6 @@ class UserPermissionServiceIOS
   ~UserPermissionServiceIOS() override;
 
   // device_signals::UserPermissionService:
-  bool ShouldCollectConsent() const override;
   bool HasUserConsented() const override;
 };
 

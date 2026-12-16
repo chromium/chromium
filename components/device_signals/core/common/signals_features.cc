@@ -89,7 +89,4 @@ bool IsChromeOsDeviceAttestationEnabled() {
   return base::FeatureList::IsEnabled(kChromeOsDeviceAttestationEnabled);
 }
 
-BASE_FEATURE(kNewEvSignalsUnaffiliatedEnabled,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 }  // namespace enterprise_signals::features

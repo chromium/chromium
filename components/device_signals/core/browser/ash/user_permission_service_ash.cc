@@ -20,11 +20,6 @@ UserPermissionServiceAsh::UserPermissionServiceAsh(
 
 UserPermissionServiceAsh::~UserPermissionServiceAsh() = default;
 
-bool UserPermissionServiceAsh::ShouldCollectConsent() const {
-  // Consent flow is not supported on CrOS yet.
-  return false;
-}
-
 UserPermission UserPermissionServiceAsh::CanCollectSignals() const {
   if (IsDeviceCloudManaged() &&
       (user_delegate_->IsSigninContext() || user_delegate_->IsAffiliated())) {

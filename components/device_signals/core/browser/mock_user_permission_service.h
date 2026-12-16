@@ -17,7 +17,6 @@ class MockUserPermissionService : public UserPermissionService {
   ~MockUserPermissionService() override;
 
   MOCK_METHOD(bool, HasUserConsented, (), (const override));
-  MOCK_METHOD(bool, ShouldCollectConsent, (), (const override));
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   MOCK_METHOD(UserPermission,
               CanUserCollectSignals,

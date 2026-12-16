@@ -61,20 +61,6 @@ class UserPermissionServiceIOSTest : public PlatformTest {
   std::unique_ptr<UserPermissionServiceIOS> permission_service_;
 };
 
-// Tests that consent is never collected interactively on iOS for an unmanaged
-// user.
-TEST_F(UserPermissionServiceIOSTest, ShouldCollectConsent_UnmanagedUser) {
-  SetManagedUser(/*is_managed=*/false);
-  EXPECT_FALSE(permission_service_->ShouldCollectConsent());
-}
-
-// Tests that consent is never collected interactively on iOS for a managed
-// user.
-TEST_F(UserPermissionServiceIOSTest, ShouldCollectConsent_ManagedUser) {
-  SetManagedUser(/*is_managed=*/true);
-  EXPECT_FALSE(permission_service_->ShouldCollectConsent());
-}
-
 // Tests that an unmanaged user without a consent pref has not consented, and
 // therefore cannot collect signals.
 TEST_F(UserPermissionServiceIOSTest, HasUserConsented_UnmanagedUser) {

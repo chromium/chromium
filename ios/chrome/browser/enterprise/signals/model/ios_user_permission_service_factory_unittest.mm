@@ -64,7 +64,6 @@ TEST_F(IOSUserPermissionServiceFactoryTest,
   device_signals::UserPermissionService* service =
       IOSUserPermissionServiceFactory::GetForProfile(profile_.get());
   ASSERT_TRUE(service);
-  EXPECT_FALSE(service->ShouldCollectConsent());
   EXPECT_FALSE(service->HasUserConsented());
   EXPECT_EQ(service->CanCollectSignals(),
             device_signals::UserPermission::kMissingConsent);
@@ -77,7 +76,6 @@ TEST_F(IOSUserPermissionServiceFactoryTest, CanCollectSignals_ManagedProfile) {
   device_signals::UserPermissionService* service =
       IOSUserPermissionServiceFactory::GetForProfile(profile_.get());
   ASSERT_TRUE(service);
-  EXPECT_FALSE(service->ShouldCollectConsent());
   EXPECT_TRUE(service->HasUserConsented());
   EXPECT_EQ(service->CanCollectSignals(),
             device_signals::UserPermission::kGranted);

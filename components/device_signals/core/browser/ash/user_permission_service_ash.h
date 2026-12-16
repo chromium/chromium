@@ -31,7 +31,6 @@ class UserPermissionServiceAsh : public UserPermissionServiceImpl {
   ~UserPermissionServiceAsh() override;
 
   // UserPermissionService:
-  bool ShouldCollectConsent() const override;
   UserPermission CanCollectSignals() const override;
   UserPermission CanCollectReportSignals() const override;
 };

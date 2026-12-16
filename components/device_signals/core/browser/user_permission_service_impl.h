@@ -37,7 +37,6 @@ class UserPermissionServiceImpl : public UserPermissionService {
   base::WeakPtr<UserPermissionServiceImpl> GetWeakPtr();
 
   // UserPermissionService:
-  bool ShouldCollectConsent() const override;
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   UserPermission CanUserCollectSignals(
       const UserContext& user_context) const override;
@@ -48,9 +47,6 @@ class UserPermissionServiceImpl : public UserPermissionService {
   bool HasUserConsented() const override;
 
  protected:
-  // Returns true if the specific consent flow policy is enabled.
-  bool IsConsentFlowPolicyEnabled() const;
-
   // Returns true if the device is Cloud-managed.
   bool IsDeviceCloudManaged() const;
 

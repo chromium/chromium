@@ -50,10 +50,6 @@ bool IsContentBindingVersioningEnabledIOS();
 // been enabled on ChromeOS.
 bool IsChromeOsDeviceAttestationEnabled();
 
-// Feature flag for supporting the new private SecureConnect functions in
-// unaffiliated contexts via the consent flow.
-BASE_DECLARE_FEATURE(kNewEvSignalsUnaffiliatedEnabled);
-
 }  // namespace enterprise_signals::features
 
 #endif  // COMPONENTS_DEVICE_SIGNALS_CORE_COMMON_SIGNALS_FEATURES_H_

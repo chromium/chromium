@@ -20,6 +20,10 @@ inline constexpr char kUnmanagedDeviceSignalsConsentFlowEnabled[] =
 #if !BUILDFLAG(IS_ANDROID)
 // Whether the current user has given explicit consent to share device signals
 // or not. User consent may not be required in certain management contexts.
+// Legacy on desktop: read by `HasUserConsented()` to preserve consent from the
+// removed navigation consent dialog, while new desktop consent writes
+// `kDeviceSignalsPermanentConsentReceived` (iOS `AuthenticationService` still
+// writes both).
 // On Android, consent is stored per account in `SigninPrefs` instead.
 inline constexpr char kDeviceSignalsConsentReceived[] =
     "device_signals.consent_received";

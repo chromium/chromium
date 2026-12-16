@@ -95,12 +95,6 @@ class UserPermissionServiceAshTest : public testing::Test {
   std::unique_ptr<UserPermissionServiceAsh> permission_service_;
 };
 
-// Tests that ShouldCollectConsent should always return false on CrOS, as the
-// consent flow is not supported yet.
-TEST_F(UserPermissionServiceAshTest, ShouldCollectConsent_False) {
-  EXPECT_FALSE(permission_service_->ShouldCollectConsent());
-}
-
 // Tests that signals can be collected for affiliated users.
 TEST_F(UserPermissionServiceAshTest,
        CanCollectSignals_DeviceCloudManaged_AffiliatedUser) {

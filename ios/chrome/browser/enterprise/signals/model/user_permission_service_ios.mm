@@ -18,12 +18,6 @@ UserPermissionServiceIOS::UserPermissionServiceIOS(
 
 UserPermissionServiceIOS::~UserPermissionServiceIOS() = default;
 
-bool UserPermissionServiceIOS::ShouldCollectConsent() const {
-  // On iOS, there is no separate interactive consent flow for device signals;
-  // consent is established when signing into a managed profile.
-  return false;
-}
-
 bool UserPermissionServiceIOS::HasUserConsented() const {
   return UserPermissionServiceImpl::HasUserConsented() ||
          user_delegate_->IsManagedUser();
