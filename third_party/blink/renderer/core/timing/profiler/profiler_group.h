@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PROFILER_GROUP_H_
-#define THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PROFILER_GROUP_H_
+#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PROFILER_PROFILER_GROUP_H_
+#define THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PROFILER_PROFILER_GROUP_H_
 
 #include "base/memory/raw_ptr.h"
 #include "base/threading/thread_checker.h"
@@ -136,4 +136,4 @@ class DiscardedSamplesDelegate : public v8::DiscardedSamplesDelegate {
 };
 }  // namespace blink
 
-#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PROFILER_GROUP_H_
+#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PROFILER_PROFILER_GROUP_H_

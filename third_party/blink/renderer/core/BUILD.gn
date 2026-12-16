@@ -669,8 +669,8 @@ source_set("testing") {
     "testing/wait_for_event.h",
     "testing/worker_internals.cc",
     "testing/worker_internals.h",
-    "timing/internals_profiler.cc",
-    "timing/internals_profiler.h",
+    "timing/profiler/internals_profiler.cc",
+    "timing/profiler/internals_profiler.h",
   ]
 
   public_deps = [

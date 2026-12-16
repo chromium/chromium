@@ -1,0 +1,4 @@
+team_email: "speed-metrics-dev@chromium.org"
+buganizer_public: {
+  component_id: 1456231
+}

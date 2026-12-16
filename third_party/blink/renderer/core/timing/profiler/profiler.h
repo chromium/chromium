@@ -2,15 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PROFILER_H_
-#define THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PROFILER_H_
+#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PROFILER_PROFILER_H_
+#define THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PROFILER_PROFILER_H_
 
 #include "base/time/time.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/dom/dom_high_res_time_stamp.h"
 #include "third_party/blink/renderer/core/dom/events/event_target.h"
-#include "third_party/blink/renderer/core/timing/profiler_group.h"
+#include "third_party/blink/renderer/core/timing/profiler/profiler_group.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/heap/prefinalizer.h"
@@ -76,4 +76,4 @@ class CORE_EXPORT Profiler final : public EventTarget {
 
 }  // namespace blink
 
-#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PROFILER_H_
+#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PROFILER_PROFILER_H_
