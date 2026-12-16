@@ -658,4 +658,13 @@ BASE_DECLARE_FEATURE(kGeminiActuationScreenshotEncryption);
 // Returns true if `kGeminiActuationScreenshotEncryption` is enabled.
 bool IsGeminiActuationScreenshotEncryptionEnabled();
 
+// Feature flag gating Chrome on iOS BrowserActuator / StreamTransport
+// integration so iOS can roll out independently from other platforms'
+// `kBrowserActuator`.
+BASE_DECLARE_FEATURE(kIOSBrowserActuator);
+
+// Returns true if both `kIOSBrowserActuator` and
+// `browser_actuator::kBrowserActuator` are enabled.
+bool IsIOSBrowserActuatorEnabled();
+
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_FEATURES_FEATURES_H_

@@ -55,10 +55,10 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records the command variant of each downstream control payload delivered to
     ControlTransportHandler::OnMessage. Emitted once per delivered
-    PayloadType::kControl payload across all platforms except iOS, covering
-    protobuf parse failures and unset or unrecognized command fields (recorded
-    as Unspecified), and each handled ControlCommand variant. Payloads discarded
-    before handler delivery are tracked separately in
+    PayloadType::kControl payload across all platforms, covering protobuf parse
+    failures and unset or unrecognized command fields (recorded as Unspecified),
+    and each handled ControlCommand variant. Payloads discarded before handler
+    delivery are tracked separately in
     StreamTransport.Downstream.PayloadDropped.
   </summary>
 </histogram>
@@ -89,9 +89,9 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records which downstream ingress channel triggered the creation of a new
     transport session. Recorded once per newly created session in
-    TransportSessionRegistryImpl::CreateSession, on all platforms except iOS.
-    Not recorded when retrieving an already-existing session or when session
-    creation is rejected due to reaching the maximum concurrent sessions limit.
+    TransportSessionRegistryImpl::CreateSession, on all platforms. Not recorded
+    when retrieving an already-existing session or when session creation is
+    rejected due to reaching the maximum concurrent sessions limit.
   </summary>
 </histogram>
 

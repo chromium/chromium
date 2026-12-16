@@ -13,6 +13,7 @@ source_set("features") {
   deps = [
     "//base/i18n:language_tag",
     "//components/application_locale_storage",
+    "//components/browser_actuator/public:feature_list",
     "//components/feature_engagement/public:feature_constants",
     "//components/page_content_annotations/core",
     "//components/prefs",

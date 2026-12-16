@@ -18,6 +18,7 @@
 #import "base/strings/string_util.h"
 #import "base/time/time.h"
 #import "components/application_locale_storage/application_locale_storage.h"
+#import "components/browser_actuator/public/features.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
 #import "components/page_content_annotations/core/page_content_annotations_features.h"
@@ -1293,4 +1294,11 @@ BASE_FEATURE(kGeminiActuationScreenshotEncryption,
 
 bool IsGeminiActuationScreenshotEncryptionEnabled() {
   return base::FeatureList::IsEnabled(kGeminiActuationScreenshotEncryption);
+}
+
+BASE_FEATURE(kIOSBrowserActuator, base::FEATURE_DISABLED_BY_DEFAULT);
+
+bool IsIOSBrowserActuatorEnabled() {
+  return base::FeatureList::IsEnabled(kIOSBrowserActuator) &&
+         base::FeatureList::IsEnabled(browser_actuator::kBrowserActuator);
 }
