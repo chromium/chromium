@@ -6,7 +6,12 @@
 #define CHROME_BROWSER_GLIC_SERVICE_GLIC_WAYFINDING_CONTROLLER_H_
 
 #include "base/memory/raw_ptr.h"
+#include "build/build_config.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "base/memory/weak_ptr.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 class BrowserWindowInterface;
 class PrefService;
@@ -58,11 +63,15 @@ class GlicWayfindingController {
   // turns off promotions, the Ask Gemini button isn't shown in `window` or
   // can't play the cue, or another in-product help promo is showing.
   // `closed_by_user` is true for the close button, Esc or closing the tab. If
-  // it's true and the user has sent a prompt, also asks User Education to show
-  // the Wayfinding tip.
+  // it's true, or the user opened a new tab page, and the user has sent a
+  // prompt, also asks User Education to show the Wayfinding tip.
   void OnUserLeftPanel(const GlicMetricReporter& reporter,
                        BrowserWindowInterface& window,
                        bool closed_by_user);
+
+  // Called when a Glic panel shows, including on a tab where it was already
+  // open. Closes the Wayfinding tip.
+  void OnPanelShown();
 
  private:
   friend class GlicWayfindingControllerTest;
@@ -88,6 +97,11 @@ class GlicWayfindingController {
 
   raw_ptr<PrefService> pref_service_;
   const bool was_opened_before_;
+
+#if !BUILDFLAG(IS_ANDROID)
+  // The window the tip was last requested in.
+  base::WeakPtr<BrowserWindowInterface> tip_window_;
+#endif  // !BUILDFLAG(IS_ANDROID)
 };
 
 }  // namespace glic

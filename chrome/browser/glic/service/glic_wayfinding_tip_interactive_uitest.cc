@@ -20,6 +20,8 @@
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_keyed_service.h"
+#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/service/glic_ui_embedder.h"
 #include "chrome/browser/glic/service/glic_wayfinding_controller.h"
@@ -27,10 +29,14 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/user_education/interactive_feature_promo_test.h"
 #include "components/feature_engagement/public/feature_constants.h"
@@ -63,8 +69,11 @@ class GlicWayfindingTipInteractiveTest : public GlicBrowserFeaturePromoTest {
                 {feature_engagement::kIPHGlicAskGeminiWayfindingFeature,
                  feature_engagement::kIPHTabGroupsSaveV2CloseGroupFeature}),
             ClockMode::kUseDefaultClock) {
-    feature_list_.InitAndEnableFeatureWithParameters(
-        features::kGlicAskGeminiWayfinding, wayfinding_params);
+    // Disable new-tab daisy chaining by default so tests don't depend on
+    // fieldtrial_testing_config; daisy-chaining tests override this.
+    feature_list_.InitWithFeaturesAndParameters(
+        {{features::kGlicAskGeminiWayfinding, wayfinding_params}},
+        {features::kGlicDaisyChainNewTabs});
   }
 
  protected:
@@ -131,6 +140,43 @@ class GlicWayfindingTipInteractiveTest : public GlicBrowserFeaturePromoTest {
         false, "CheckNoTip");
   }
 
+  // Checks whether the tip is showing now. The tip hides itself after a while,
+  // so a test that expects an action to close it checks right after the action
+  // instead of waiting for the tip to hide.
+  auto CheckTipShowing(bool showing) {
+    return CheckResult(
+        [this]() {
+          base::RunLoop().RunUntilIdle();
+          return BrowserUserEducationInterface::From(GetBrowser())
+              ->IsFeaturePromoActive(
+                  feature_engagement::kIPHGlicAskGeminiWayfindingFeature);
+        },
+        showing, "CheckTipShowing");
+  }
+
+  // The Glic instance bound to the first window's active tab, if any. Unlike
+  // GetOnlyGlicInstance(), this works when there is more than one instance.
+  GlicInstanceImpl* GetActiveTabInstance() {
+    return GetInstanceForTab(GetTabListInterface()->GetActiveTab());
+  }
+
+  // Closes the Glic panel on the first window's active tab the way the panel's
+  // close button does, and waits for it to close. Unlike CloseFromPanel(), this
+  // works when there is more than one instance.
+  auto CloseActiveTabPanel() {
+    return Steps(Do([this]() {
+                   GlicInstanceImpl* instance = GetActiveTabInstance();
+                   ASSERT_TRUE(instance);
+                   instance->host().ClosePanel();
+                 }),
+                 PollUntil(
+                     [this]() {
+                       GlicInstanceImpl* instance = GetActiveTabInstance();
+                       return !instance || !instance->IsShowing();
+                     },
+                     "ActiveTabPanelClosed"));
+  }
+
   auto CheckCueResult(WayfindingCueResult result) {
     return CheckResult(
         [this, result]() {
@@ -183,6 +229,23 @@ IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest, TabCloseShowsTip) {
       CheckCueResult(WayfindingCueResult::kWouldCue), CheckCueCount(1));
 }
 
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest, NewTabPageShowsTip) {
+  RunTestSequence(
+      SetPromptSent(), OpenFromRightClick(), Do([this]() {
+        chrome::NewTab(GetBrowser(), NewTabTypes::kNewTabCommand);
+      }),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckCueResult(WayfindingCueResult::kWouldCue), CheckCueCount(1));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
+                       ReopeningGlicClosesTip) {
+  RunTestSequence(
+      SetPromptSent(), OpenFromRightClick(), CloseFromPanel(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckTipShowing(true), OpenFromRightClick(), CheckTipShowing(false));
+}
+
 IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
                        NoTipBeforeAPromptIsSent) {
   RunTestSequence(OpenFromRightClick(), CloseFromPanel(), CheckNoTip(),
@@ -196,6 +259,19 @@ IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest, NoTipOnTabSwitch) {
   RunTestSequence(
       SetPromptSent(), AddInstrumentedTab(kSecondTab, GURL("about:blank")),
       SelectTab(kTabStripElementId, 0), OpenFromRightClick(),
+      SelectTab(kTabStripElementId, 1), WaitForPanelHidden(), CheckNoTip(),
+      CheckCueResult(WayfindingCueResult::kWouldCue), CheckCueCount(1));
+}
+
+// Switching to a tab that navigated from another page to chrome://newtab/
+// (so it has navigation history) does not show the tip.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
+                       NoTipOnNavigatedNewTabPage) {
+  RunTestSequence(
+      AddInstrumentedTab(kSecondTab,
+                         embedded_test_server()->GetURL("/empty.html")),
+      NavigateWebContents(kSecondTab, chrome::ChromeUINewTabURLAsGURL()),
+      SelectTab(kTabStripElementId, 0), SetPromptSent(), OpenFromRightClick(),
       SelectTab(kTabStripElementId, 1), WaitForPanelHidden(), CheckNoTip(),
       CheckCueResult(WayfindingCueResult::kWouldCue), CheckCueCount(1));
 }
@@ -242,6 +318,33 @@ IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
       WaitForPanelShowing(), CheckNoTip(), CheckCueCount(0), CloseFromPanel(),
       WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
       CheckCueResult(WayfindingCueResult::kWouldCue), CheckCueCount(1));
+}
+
+// Switching to another tab where Glic is already open closes the Wayfinding
+// tip.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
+                       SwitchingToTabWithGlicOpenClosesTip) {
+  RunTestSequence(
+      SetPromptSent(), OpenFromRightClick(), Do([this]() {
+        GetOnlyGlicInstance()->CreateTab(
+            embedded_test_server()->GetURL("/empty.html"),
+            /*open_in_background=*/false, std::nullopt, base::DoNothing(),
+            /*show_side_panel=*/true);
+      }),
+      CheckResult([this]() { return GetTabListInterface()->GetTabCount(); }, 2,
+                  "DaisyChainedTabCreated"),
+      WaitForPanelShowing(), CloseFromPanel(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckTipShowing(true), SelectTab(kTabStripElementId, 0),
+      // WaitForPanelShowing() would pass too early: the selected tab shows its
+      // inactive Glic UI right away, before the panel is reshown on it.
+      PollUntil(
+          [this]() {
+            return GetOnlyGlicInstance()->GetActiveEmbedderTabForTesting() ==
+                   GetTabListInterface()->GetActiveTab();
+          },
+          "PanelReshown"),
+      CheckTipShowing(false));
 }
 
 // Closing the focused Glic panel with Esc counts as a user close and shows the
@@ -300,6 +403,30 @@ IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
         SidePanelUI::From(GetBrowser())->Show(SidePanelEntryId::kBookmarks);
       }),
       WaitForPanelHidden(), CheckNoTip(), CheckCueCount(0));
+}
+
+// Opening Glic in a second window of the same profile closes the Wayfinding tip
+// in the first window.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
+                       ReopeningGlicInSecondWindowClosesTip) {
+  BrowserWindowInterface* second_window = nullptr;
+  RunTestSequence(
+      SetPromptSent(), OpenFromRightClick(), CloseFromPanel(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckTipShowing(true), Do([this, &second_window]() {
+        second_window = CreateAdditionalBrowserWindow();
+        GlicKeyedServiceFactory::GetGlicKeyedService(GetProfile())
+            ->ShowUI(second_window,
+                     mojom::InvocationSource::kWebContentsContextMenuPage);
+      }),
+      PollUntil(
+          [this, &second_window]() {
+            GlicInstanceImpl* instance =
+                GetInstanceForTab(second_window->GetActiveTabInterface());
+            return instance && instance->IsShowing();
+          },
+          "SecondWindowGlicOpen"),
+      CheckTipShowing(false));
 }
 
 class GlicWayfindingTipOneClickAwayInteractiveTest
@@ -426,6 +553,57 @@ IN_PROC_BROWSER_TEST_F(GlicWayfindingTipNoLocalHotkeyInteractiveTest,
       WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
       CheckTipText(
           l10n_util::GetStringUTF16(IDS_GLIC_WAYFINDING_TIP_CLICK_HERE)));
+}
+
+class GlicWayfindingTipNewTabDaisyChainInteractiveTest
+    : public GlicWayfindingTipInteractiveTest {
+ public:
+  GlicWayfindingTipNewTabDaisyChainInteractiveTest() {
+    daisy_chain_feature_.InitAndEnableFeature(features::kGlicDaisyChainNewTabs);
+  }
+
+ private:
+  base::test::ScopedFeatureList daisy_chain_feature_;
+};
+
+// When new-tab daisy chaining keeps Glic open on a new tab page as a new
+// conversation, opening a new tab does not show the tip or burn a cap; closing
+// the daisy-chained panel afterward still shows the tip.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipNewTabDaisyChainInteractiveTest,
+                       NewTabDaisyChainingDoesNotShowTip) {
+  GlicInstanceImpl* first_instance = nullptr;
+  RunTestSequence(
+      SetPromptSent(), OpenFromRightClick(),
+      CheckResult(
+          [this]() {
+            return GetProfile()->GetPrefs()->GetBoolean(
+                prefs::kGlicKeepSidepanelOpenOnNewTabsEnabled);
+          },
+          true, "KeepSidePanelOpenOnNewTabsEnabled"),
+      Do([this, &first_instance]() {
+        first_instance = GetOnlyGlicInstance();
+        ASSERT_NE(first_instance, nullptr);
+        chrome::NewTab(GetBrowser(), NewTabTypes::kNewTabCommand);
+      }),
+      CheckResult([this]() { return GetTabListInterface()->GetTabCount(); }, 2,
+                  "NewTabCreated"),
+      // There are two instances now, so look up the new tab's.
+      PollUntil(
+          [this]() {
+            GlicInstanceImpl* instance = GetActiveTabInstance();
+            return instance && instance->IsShowing();
+          },
+          "NewTabGlicShowing"),
+      CheckResult(
+          [this, &first_instance]() {
+            GlicInstanceImpl* second_instance = GetActiveTabInstance();
+            return second_instance != nullptr &&
+                   second_instance != first_instance;
+          },
+          true, "NewConversationInstanceCreated"),
+      CheckNoTip(), CheckCueCount(0), CloseActiveTabPanel(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckCueResult(WayfindingCueResult::kWouldCue), CheckCueCount(1));
 }
 
 }  // namespace

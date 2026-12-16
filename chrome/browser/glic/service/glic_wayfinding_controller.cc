@@ -22,14 +22,19 @@
 #include "chrome/browser/glic/glic_hotkey.h"
 #include "chrome/browser/glic/glic_pref_names_internal.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/common/pref_names.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/feature_engagement/public/feature_constants.h"
+#include "components/tabs/public/tab_interface.h"
 #include "components/user_education/common/feature_promo/feature_promo_controller.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/web_contents.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/l10n/l10n_util.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
@@ -82,6 +87,16 @@ bool IsSelfStartedOpen(mojom::InvocationSource source) {
 }
 
 #if !BUILDFLAG(IS_ANDROID)
+// Whether `window`'s active tab is a fresh new tab page, with no navigation
+// history.
+bool IsOnNewlyOpenedNewTabPage(BrowserWindowInterface& window) {
+  TabListInterface* tab_list = TabListInterface::From(&window);
+  tabs::TabInterface* tab = tab_list ? tab_list->GetActiveTab() : nullptr;
+  content::WebContents* contents = tab ? tab->GetContents() : nullptr;
+  return contents && contents->GetController().GetEntryCount() <= 1 &&
+         contents->GetVisibleURL() == chrome::ChromeUINewTabURLAsGURL();
+}
+
 // Fills `params` with the configured Wayfinding tip copy for `window`.
 void SetWayfindingTipText(BrowserWindowInterface& window,
                           user_education::FeaturePromoParams& params) {
@@ -188,11 +203,26 @@ void GlicWayfindingController::OnUserLeftPanel(
     return;
   }
   button_controller->PlayWayfindingCue();
-  // The tip is for closing the panel or its tab, once the user has sent a
-  // prompt.
-  if (closed_by_user &&
+  // The tip is for closing the panel or its tab, or opening a new tab page,
+  // once the user has sent a prompt.
+  if ((closed_by_user || IsOnNewlyOpenedNewTabPage(window)) &&
       pref_service_->HasPrefPath(prefs::kGlicLastPromptTime)) {
+    tip_window_ = window.GetWeakPtr();
     MaybeShowWayfindingTip(window);
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
+}
+
+void GlicWayfindingController::OnPanelShown() {
+#if !BUILDFLAG(IS_ANDROID)
+  // Don't report the feature as used: that would stop the tip from ever
+  // showing, since every Wayfinding user opens Glic before the tip.
+  if (auto window = std::exchange(tip_window_, nullptr)) {
+    if (auto* user_education =
+            BrowserUserEducationInterface::From(window.get())) {
+      user_education->AbortFeaturePromo(
+          feature_engagement::kIPHGlicAskGeminiWayfindingFeature);
+    }
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
