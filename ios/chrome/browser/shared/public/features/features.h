@@ -690,12 +690,6 @@ BASE_DECLARE_FEATURE(kIncludeSystemLogInFeedback);
 // Returns true if system log should be included in user feedback reports.
 bool IsIncludeSystemLogInFeedbackEnabled();
 
-// Enables the FullscreenRefactoring feature.
-BASE_DECLARE_FEATURE(kFullscreenRefactoring);
-
-// Returns true if the FullscreenRefactoring feature or ChromeNext is enabled.
-bool IsFullscreenRefactoringEnabled();
-
 // Enables the FullscreenEasedTransitions feature.
 BASE_DECLARE_FEATURE(kFullscreenEasedTransitions);
 

@@ -871,18 +871,10 @@ bool IsIncludeSystemLogInFeedbackEnabled() {
   return base::FeatureList::IsEnabled(kIncludeSystemLogInFeedback);
 }
 
-BASE_FEATURE(kFullscreenRefactoring, base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsFullscreenRefactoringEnabled() {
-  return IsChromeNextIaEnabled() ||
-         base::FeatureList::IsEnabled(kFullscreenRefactoring);
-}
-
 BASE_FEATURE(kFullscreenEasedTransitions, base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool IsFullscreenEasedTransitionsEnabled() {
-  return IsFullscreenRefactoringEnabled() &&
-         base::FeatureList::IsEnabled(kFullscreenEasedTransitions);
+  return base::FeatureList::IsEnabled(kFullscreenEasedTransitions);
 }
 
 BASE_FEATURE(kAskAboutThisPage, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -903,7 +895,7 @@ BASE_FEATURE(kAssistantSidePanel, base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool IsAssistantSidePanelEnabled() {
   return base::FeatureList::IsEnabled(kAssistantSidePanel) &&
-         IsChromeNextIaEnabled() && IsFullscreenRefactoringEnabled();
+         IsChromeNextIaEnabled();
 }
 
 bool IsUpdateTabGroupColorsEnabled() {

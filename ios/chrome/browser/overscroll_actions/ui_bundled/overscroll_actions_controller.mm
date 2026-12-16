@@ -16,17 +16,14 @@
 #import "base/notreached.h"
 #import "base/time/time.h"
 #import "build/blink_buildflags.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h"
 #import "ios/chrome/browser/overscroll_actions/ui_bundled/overscroll_actions_gesture_recognizer.h"
 #import "ios/chrome/browser/overscroll_actions/ui_bundled/overscroll_actions_view.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/rtl_geometry.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/side_swipe/ui_bundled/side_swipe_constants.h"
 #import "ios/chrome/browser/voice/ui_bundled/voice_search_notification_names.h"
 #import "ios/chrome/common/material_timing.h"
-#import "ios/public/provider/chrome/browser/fullscreen/fullscreen_api.h"
 #import "ios/web/common/features.h"
 #import "ios/web/public/ui/crw_web_view_proxy.h"
 
@@ -633,13 +630,7 @@ UIEdgeInsets TopContentInset(UIScrollView* scrollView, CGFloat topInset) {
 }
 
 - (BOOL)viewportAdjustsContentInset {
-  if (IsFullscreenRefactoringEnabled()) {
-    return _webViewProxy.shouldUseViewContentInset;
-  }
-  if (_webViewProxy.shouldUseViewContentInset) {
-    return YES;
-  }
-  return ios::provider::IsFullscreenSmoothScrollingSupported();
+  return _webViewProxy.shouldUseViewContentInset;
 }
 
 - (void)recordMetricForTriggeredAction:(OverscrollAction)action {
@@ -969,26 +960,14 @@ UIEdgeInsets TopContentInset(UIScrollView* scrollView, CGFloat topInset) {
 
 // Creates a ScopedFullscreenDisabler.
 - (std::unique_ptr<ScopedFullscreenDisabler>)createFullscreenDisabler {
-  if (IsFullscreenRefactoringEnabled()) {
-    id<FullscreenCommands> fullscreenHandler =
-        [self.delegate fullscreenHandlerForOverscrollActionsController:self];
-    if (!fullscreenHandler) {
-      return nullptr;
-    }
-
-    return std::make_unique<ScopedFullscreenDisabler>(fullscreenHandler,
-                                                      /*animated=*/NO);
-  } else {
-    // Ask the delegate for a fullscreen controller. It may return nothing if
-    // (for example) the UI is in the middle of teardown.
-    FullscreenController* fullscreenController =
-        [self.delegate fullscreenControllerForOverscrollActionsController:self];
-    if (!fullscreenController) {
-      return nullptr;
-    }
-
-    return std::make_unique<ScopedFullscreenDisabler>(fullscreenController);
+  id<FullscreenCommands> fullscreenHandler =
+      [self.delegate fullscreenHandlerForOverscrollActionsController:self];
+  if (!fullscreenHandler) {
+    return nullptr;
   }
+
+  return std::make_unique<ScopedFullscreenDisabler>(fullscreenHandler,
+                                                    /*animated=*/NO);
 }
 
 #pragma mark - Bounce dynamic

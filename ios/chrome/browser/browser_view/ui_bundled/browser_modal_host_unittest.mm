@@ -55,7 +55,6 @@
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/first_run/coordinator/deferred_first_run_coordinator.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/test/test_fullscreen_controller.h"
 #import "ios/chrome/browser/intelligence/actor/coordinator/actor_overlay_coordinator.h"
 #import "ios/chrome/browser/omnibox/model/omnibox_focus/omnibox_focus_browser_agent.h"
 #import "ios/chrome/browser/passwords/bottom_sheet/coordinator/credential_suggestion_bottom_sheet_coordinator.h"
@@ -458,42 +457,6 @@ TEST_F(BrowserModalHostTest, ShowShareSheet_DelegateShouldStop) {
   [modal_host_ clearPresentedState];
   EXPECT_OCMOCK_VERIFY(class_mock);
 }
-
-// Tests that `-showShareSheet` exits legacy `FullscreenController` fullscreen
-// and starts the share coordinator when `kFullscreenRefactoring` is disabled.
-TEST_F(BrowserModalHostTest, ShowShareSheet_LegacyFullscreen) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures({}, {kChromeNextIa, kFullscreenRefactoring});
-
-  TestFullscreenController::CreateForBrowser(browser_.get());
-  TestFullscreenController* controller =
-      TestFullscreenController::FromBrowser(browser_.get());
-  controller->EnterFullscreen();
-  ASSERT_EQ(0.0, controller->GetProgress());
-
-  UIView* source = [[UIView alloc] init];
-
-  id classMock = OCMClassMock([SharingCoordinator class]);
-  SharingCoordinator* mockSharingCoordinator = classMock;
-  OCMExpect([classMock alloc]).andReturn(classMock);
-  OCMExpect([[classMock ignoringNonObjectArgs]
-                initWithBaseViewController:[OCMArg any]
-                                   browser:browser_.get()
-                                    params:[OCMArg any]
-                                sourceItem:source])
-      .andReturn(mockSharingCoordinator);
-  OCMExpect([mockSharingCoordinator start]);
-
-  CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
-  id<ActivityServiceCommands> handler =
-      HandlerForProtocol(dispatcher, ActivityServiceCommands);
-
-  [handler showShareSheetFromShareButton:source];
-
-  EXPECT_EQ(1.0, controller->GetProgress());
-  EXPECT_OCMOCK_VERIFY(classMock);
-}
-
 // Tests that `-showShareSheetForChromeApp` is instantiating the
 // SharingCoordinator with SharingParams where scenario is ShareChrome, leaving
 // fullscreen and starting the share coordinator.
@@ -529,45 +492,6 @@ TEST_F(BrowserModalHostTest, ShowShareSheetForChromeApp) {
 
   // Check that fullscreen is exited and `-start` has been called.
   EXPECT_OCMOCK_VERIFY(mock_fullscreen_handler);
-  EXPECT_OCMOCK_VERIFY(classMock);
-}
-
-// Tests that `-showShareSheetForChromeApp` exits legacy `FullscreenController`
-// fullscreen and starts the share coordinator when `kFullscreenRefactoring` is
-// disabled.
-TEST_F(BrowserModalHostTest, ShowShareSheetForChromeApp_LegacyFullscreen) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures({}, {kChromeNextIa, kFullscreenRefactoring});
-
-  TestFullscreenController::CreateForBrowser(browser_.get());
-  TestFullscreenController* controller =
-      TestFullscreenController::FromBrowser(browser_.get());
-  controller->EnterFullscreen();
-  ASSERT_EQ(0.0, controller->GetProgress());
-
-  id expectShareChromeScenarioArg =
-      [OCMArg checkWithBlock:^BOOL(SharingParams* params) {
-        return params.scenario == SharingScenario::ShareChrome;
-      }];
-
-  id classMock = OCMClassMock([SharingCoordinator class]);
-  SharingCoordinator* mockSharingCoordinator = classMock;
-  OCMExpect([classMock alloc]).andReturn(classMock);
-  OCMExpect([[classMock ignoringNonObjectArgs]
-                initWithBaseViewController:[OCMArg any]
-                                   browser:browser_.get()
-                                    params:expectShareChromeScenarioArg
-                                sourceItem:[OCMArg any]])
-      .andReturn(mockSharingCoordinator);
-  OCMExpect([mockSharingCoordinator start]);
-
-  CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
-  id<ActivityServiceCommands> handler =
-      HandlerForProtocol(dispatcher, ActivityServiceCommands);
-
-  [handler showShareSheetForChromeApp];
-
-  EXPECT_EQ(1.0, controller->GetProgress());
   EXPECT_OCMOCK_VERIFY(classMock);
 }
 

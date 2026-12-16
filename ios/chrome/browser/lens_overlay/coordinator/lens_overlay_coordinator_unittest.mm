@@ -825,7 +825,7 @@ class LensOverlayCoordinatorChromeNextIATest
     : public LensOverlayCoordinatorTest {
  public:
   LensOverlayCoordinatorChromeNextIATest()
-      : LensOverlayCoordinatorTest({kChromeNextIa, kFullscreenRefactoring}) {}
+      : LensOverlayCoordinatorTest({kChromeNextIa}) {}
 
   void TearDown() override {
     [app_bar_view_ removeFromSuperview];

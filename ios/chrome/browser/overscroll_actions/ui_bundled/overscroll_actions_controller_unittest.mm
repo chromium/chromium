@@ -12,7 +12,6 @@
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
 #import "ios/chrome/browser/overscroll_actions/ui_bundled/overscroll_actions_view.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/test/fakes/fake_overscroll_actions_controller_delegate.h"
 #import "ios/web/common/features.h"
 #import "ios/web/public/ui/crw_web_view_proxy.h"
@@ -25,37 +24,27 @@ namespace {
 
 constexpr CGFloat kHeaderWidth = 440;
 constexpr CGFloat kHeaderHeight = 64;
-constexpr CGFloat kLegacyWebViewTopInset = 32;
 constexpr CGFloat kBottomContentInset = 82;
 constexpr CGFloat kMaximumInsetExpansion = 56;
 
 }  // namespace
 
-// Tests pull initialization with both the legacy WebKit frame adjustment and
-// the fullscreen layout that uses the scroll view's content inset.
-class OverscrollActionsControllerInitializationTest
-    : public PlatformTest,
-      public testing::WithParamInterface<bool> {};
+// Tests pull initialization with the fullscreen layout that uses the scroll
+// view's content inset.
+class OverscrollActionsControllerInitializationTest : public PlatformTest {};
 
 // A large first scroll update must initialize the view while preserving
 // resistance beyond the ready threshold.
-TEST_P(OverscrollActionsControllerInitializationTest, FirstPullPastThreshold) {
+TEST_F(OverscrollActionsControllerInitializationTest, FirstPullPastThreshold) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatureStates(
-      {{kChromeNextIa, false},
-       {kFullscreenRefactoring, GetParam()},
-       {web::features::kSmoothScrollingDefault, false}});
+  feature_list.InitAndDisableFeature(web::features::kSmoothScrollingDefault);
   base::test::SingleThreadTaskEnvironment task_environment{
       base::test::SingleThreadTaskEnvironment::MainThreadType::UI};
   // Release the mock and its retained proxy before restoring feature flags.
   @autoreleasepool {
-    const CGFloat initial_content_inset = GetParam() ? kHeaderHeight : 0;
-    const CGFloat web_view_top_inset =
-        GetParam() ? kHeaderHeight : kLegacyWebViewTopInset;
-    // A legacy frame adjustment shifts the pull origin independently of the
-    // scroll view's resting inset. Use unequal header and proxy insets.
-    const CGFloat pull_origin_inset =
-        GetParam() ? kHeaderHeight : kHeaderHeight - web_view_top_inset;
+    const CGFloat initial_content_inset = kHeaderHeight;
+    const CGFloat web_view_top_inset = kHeaderHeight;
+    const CGFloat pull_origin_inset = kHeaderHeight;
     CRWWebViewScrollViewProxy* scroll_view_proxy =
         [[CRWWebViewScrollViewProxy alloc] init];
     UIScrollView* scroll_view = [[UIScrollView alloc] init];
@@ -66,7 +55,7 @@ TEST_P(OverscrollActionsControllerInitializationTest, FirstPullPastThreshold) {
 
     id web_view_proxy = OCMProtocolMock(@protocol(CRWWebViewProxy));
     OCMStub([web_view_proxy scrollViewProxy]).andReturn(scroll_view_proxy);
-    OCMStub([web_view_proxy shouldUseViewContentInset]).andReturn(GetParam());
+    OCMStub([web_view_proxy shouldUseViewContentInset]).andReturn(YES);
     OCMStub([web_view_proxy contentInset])
         .andReturn(
             UIEdgeInsetsMake(web_view_top_inset, 0, kBottomContentInset, 0));
@@ -149,7 +138,3 @@ TEST_P(OverscrollActionsControllerInitializationTest, FirstPullPastThreshold) {
     EXPECT_EQ(1u, delegate.toolbarSnapshotRequestCount);
   }
 }
-
-INSTANTIATE_TEST_SUITE_P(FullscreenLayouts,
-                         OverscrollActionsControllerInitializationTest,
-                         testing::Bool());

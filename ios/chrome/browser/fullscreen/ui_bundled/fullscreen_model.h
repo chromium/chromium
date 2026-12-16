@@ -216,10 +216,6 @@ class FullscreenModel : public ChromeBroadcastObserverInterface,
   // offset is updated.
   void SetLastScrollDirection(FullscreenModelScrollDirection direction);
 
-  // Updates `speed_` of the fullscreen model accordingly to
-  // fullscreen flag `fullscreen transition experiment`.
-  void UpdateSpeed();
-
   // Getter for the speed of fullscren transition.
   CGFloat GetSpeed() { return speed_; }
 

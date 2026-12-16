@@ -5,13 +5,12 @@
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller_impl.h"
 
 #import "base/memory/ptr_util.h"
-#import "ios/chrome/browser/broadcaster/ui_bundled/chrome_broadcast_observer_bridge.h"
 #import "ios/chrome/browser/broadcaster/ui_bundled/chrome_broadcaster.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
+#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller_observer.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_system_notification_observer.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/fullscreen/toolbars_size.h"
-#import "ios/web/common/features.h"
 
 // static
 std::unique_ptr<FullscreenController> FullscreenController::Create(
@@ -25,82 +24,16 @@ FullscreenControllerImpl::FullscreenControllerImpl(Browser* browser)
       model_(std::make_unique<FullscreenModel>()),
       mediator_(this, model_.get()),
       web_state_list_observer_(this, model_.get(), &mediator_),
-      bridge_(
-          [[ChromeBroadcastOberverBridge alloc] initWithObserver:model_.get()]),
       notification_observer_([[FullscreenSystemNotificationObserver alloc]
           initWithController:this
                     mediator:&mediator_]) {
   CHECK(broadcaster_);
-
-  // TODO(crbug.com/500417603): This can be removed once all calls to
-  // FullscreenController are flag guarded.
-  if (IsFullscreenRefactoringEnabled()) {
-    return;
-  }
-
-  web_state_list_observer_.SetWebStateList(browser->GetWebStateList());
-  if (web::features::ShouldUseBroadcasterForSmoothScrolling()) {
-    [broadcaster_ addObserver:bridge_
-                  forSelector:@selector(broadcastScrollViewContentSize:)];
-    [broadcaster_ addObserver:bridge_
-                  forSelector:@selector(broadcastScrollViewSize:)];
-    [broadcaster_ addObserver:bridge_
-                  forSelector:@selector(broadcastScrollViewIsScrolling:)];
-    [broadcaster_ addObserver:bridge_
-                  forSelector:@selector(broadcastScrollViewIsDragging:)];
-    [broadcaster_ addObserver:bridge_
-                  forSelector:@selector(broadcastScrollViewIsZooming:)];
-    [broadcaster_ addObserver:bridge_
-                  forSelector:@selector(broadcastScrollViewContentInset:)];
-    [broadcaster_ addObserver:bridge_
-                  forSelector:@selector(broadcastContentScrollOffset:)];
-  }
-  if (!IsRefactorToolbarsSize()) {
-    [broadcaster_ addObserver:bridge_
-                  forSelector:@selector(broadcastCollapsedTopToolbarHeight:)];
-    [broadcaster_ addObserver:bridge_
-                  forSelector:@selector(broadcastExpandedTopToolbarHeight:)];
-    [broadcaster_
-        addObserver:bridge_
-        forSelector:@selector(broadcastCollapsedBottomToolbarHeight:)];
-    [broadcaster_ addObserver:bridge_
-                  forSelector:@selector(broadcastExpandedBottomToolbarHeight:)];
-  }
 }
 
 FullscreenControllerImpl::~FullscreenControllerImpl() {
   mediator_.Disconnect();
   web_state_list_observer_.Disconnect();
   [notification_observer_ disconnect];
-  if (web::features::ShouldUseBroadcasterForSmoothScrolling()) {
-    [broadcaster_ removeObserver:bridge_
-                     forSelector:@selector(broadcastScrollViewContentSize:)];
-    [broadcaster_ removeObserver:bridge_
-                     forSelector:@selector(broadcastScrollViewSize:)];
-    [broadcaster_ removeObserver:bridge_
-                     forSelector:@selector(broadcastScrollViewIsScrolling:)];
-    [broadcaster_ removeObserver:bridge_
-                     forSelector:@selector(broadcastScrollViewIsDragging:)];
-    [broadcaster_ removeObserver:bridge_
-                     forSelector:@selector(broadcastScrollViewIsZooming:)];
-    [broadcaster_ removeObserver:bridge_
-                     forSelector:@selector(broadcastScrollViewContentInset:)];
-    [broadcaster_ removeObserver:bridge_
-                     forSelector:@selector(broadcastContentScrollOffset:)];
-  }
-  if (!IsRefactorToolbarsSize()) {
-    [broadcaster_
-        removeObserver:bridge_
-           forSelector:@selector(broadcastCollapsedTopToolbarHeight:)];
-    [broadcaster_ removeObserver:bridge_
-                     forSelector:@selector(broadcastExpandedTopToolbarHeight:)];
-    [broadcaster_
-        removeObserver:bridge_
-           forSelector:@selector(broadcastExpandedBottomToolbarHeight:)];
-    [broadcaster_
-        removeObserver:bridge_
-           forSelector:@selector(broadcastCollapsedBottomToolbarHeight:)];
-  }
 }
 
 ChromeBroadcaster* FullscreenControllerImpl::broadcaster() {

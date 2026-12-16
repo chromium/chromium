@@ -14,7 +14,6 @@
 #import "ios/chrome/browser/overlays/model/public/overlay_presenter_observer.h"
 
 class Browser;
-class AnimatedScopedFullscreenDisabler;
 class ScopedFullscreenDisabler;
 
 // A helper object that disables fullscreen while overlays are displayed.
@@ -47,7 +46,6 @@ class OverlayContainerFullscreenDisabler {
     raw_ptr<Browser> browser_ = nullptr;
     // The disabler.
     std::unique_ptr<ScopedFullscreenDisabler> disabler_;
-    std::unique_ptr<AnimatedScopedFullscreenDisabler> legacy_disabler_;
     base::ScopedObservation<OverlayPresenter, OverlayPresenterObserver>
         scoped_observation_{this};
   };

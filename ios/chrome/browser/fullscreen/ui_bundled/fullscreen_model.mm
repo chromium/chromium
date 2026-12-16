@@ -21,10 +21,6 @@
 
 namespace {
 
-// Default value of the amount the scroll must exceed to begin entering and
-// exiting fullscreen when the `kFullscreenScrollThreshold` feature is enabled.
-constexpr CGFloat kScrollThresholdDefault = 10;
-
 // Object that increments `counter` by 1 for its lifetime.
 class ScopedIncrementer {
  public:
@@ -38,20 +34,8 @@ class ScopedIncrementer {
 };
 }  // namespace
 
-FullscreenModel::FullscreenModel() {
-  // TODO(crbug.com/500417603): This can be removed once all calls to
-  // FullscreenController are flag guarded.
-  if (IsFullscreenRefactoringEnabled()) {
-    return;
-  }
-  UpdateSpeed();
-  if (web::features::IsFullscreenScrollThresholdEnabled()) {
-    scroll_threshold_ = GetFieldTrialParamByFeatureAsDouble(
-        web::features::kFullscreenScrollThreshold,
-        web::features::kFullscreenScrollThresholdAmount,
-        kScrollThresholdDefault);
-  }
-}
+FullscreenModel::FullscreenModel() = default;
+
 FullscreenModel::~FullscreenModel() {
   [toolbars_size_ removeObserver:this];
 }
@@ -450,19 +434,6 @@ void FullscreenModel::SetLastScrollDirection(
 void FullscreenModel::UpdateBaseOffset() {
   base_offset_ = y_content_offset_ -
                  (1.0 - progress_) * get_toolbar_height_delta() / speed_;
-}
-
-void FullscreenModel::UpdateSpeed() {
-  if (ios::provider::IsFullscreenSmoothScrollingSupported() ||
-      !base::FeatureList::IsEnabled(kFullscreenTransitionSpeed)) {
-    return;
-  }
-  if (FullscreenTransitionSpeedParam() == FullscreenTransitionSpeed::kSlower) {
-    speed_ = 0.50;
-  }
-  if (FullscreenTransitionSpeedParam() == FullscreenTransitionSpeed::kFaster) {
-    speed_ = 1.50;
-  }
 }
 
 void FullscreenModel::UpdateProgress() {

@@ -285,8 +285,7 @@ TEST_F(FullscreenMediatorTest, WebStateWasShownInvalidatesInsetsOnce) {
 // Tests that scrolling down past the threshold triggers EnterFullscreen.
 TEST_F(FullscreenMediatorTest, EnterFullscreenWhenThresholdHit) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {kFullscreenRefactoring, kFullscreenEasedTransitions}, {});
+  feature_list.InitAndEnableFeature(kFullscreenEasedTransitions);
 
   auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
 
@@ -307,8 +306,7 @@ TEST_F(FullscreenMediatorTest, EnterFullscreenWhenThresholdHit) {
 // an animated fullscreen transition.
 TEST_F(FullscreenMediatorTest, IncrementalScrollBelowThreshold) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {kFullscreenRefactoring, kFullscreenEasedTransitions}, {});
+  feature_list.InitAndEnableFeature(kFullscreenEasedTransitions);
 
   auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
 
@@ -330,8 +328,7 @@ TEST_F(FullscreenMediatorTest, IncrementalScrollBelowThreshold) {
 // Tests that scrolling up past the threshold triggers ExitFullscreen.
 TEST_F(FullscreenMediatorTest, ExitFullscreenWhenThresholdHit) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {kFullscreenRefactoring, kFullscreenEasedTransitions}, {});
+  feature_list.InitAndEnableFeature(kFullscreenEasedTransitions);
 
   auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
 
@@ -994,11 +991,9 @@ TEST_F(FullscreenMediatorTest, ShortPageDoesNotCollapseToolbars) {
     SCOPED_TRACE(eased_transitions ? "eased" : "default");
     base::test::ScopedFeatureList feature_list;
     if (eased_transitions) {
-      feature_list.InitWithFeatures(
-          {kFullscreenRefactoring, kFullscreenEasedTransitions}, {});
+      feature_list.InitAndEnableFeature(kFullscreenEasedTransitions);
     } else {
-      feature_list.InitWithFeatures({kFullscreenRefactoring},
-                                    {kFullscreenEasedTransitions});
+      feature_list.InitAndDisableFeature(kFullscreenEasedTransitions);
     }
 
     auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
@@ -1144,11 +1139,9 @@ TEST_F(FullscreenMediatorTest,
     SCOPED_TRACE(eased_transitions ? "eased" : "default");
     base::test::ScopedFeatureList feature_list;
     if (eased_transitions) {
-      feature_list.InitWithFeatures(
-          {kFullscreenRefactoring, kFullscreenEasedTransitions}, {});
+      feature_list.InitAndEnableFeature(kFullscreenEasedTransitions);
     } else {
-      feature_list.InitWithFeatures({kFullscreenRefactoring},
-                                    {kFullscreenEasedTransitions});
+      feature_list.InitAndDisableFeature(kFullscreenEasedTransitions);
     }
 
     auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();

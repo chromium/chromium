@@ -905,10 +905,6 @@ inline constexpr char kFullscreenEasedTransitionsName[] =
 inline constexpr char kFullscreenEasedTransitionsDescription[] =
     "Enables eased, animated threshold transitions into and out of fullscreen.";
 
-inline constexpr char kFullscreenRefactoringName[] = "FullscreenRefactoring";
-inline constexpr char kFullscreenRefactoringDescription[] =
-    "Enables the FullscreenRefactoring feature.";
-
 inline constexpr char kFullscreenScrollThresholdName[] =
     "Fullscreen Scroll Threshold";
 inline constexpr char kFullscreenScrollThresholdDescription[] =

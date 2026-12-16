@@ -9,12 +9,10 @@
 
 #import "base/apple/foundation_util.h"
 #import "ios/chrome/browser/fullscreen/coordinator/fullscreen_mediator.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/test/app/chrome_test_util.h"
@@ -55,20 +53,7 @@ UIScrollView* ActiveWebStateScrollView() {
     return UIEdgeInsetsZero;
   }
 
-  if (IsFullscreenRefactoringEnabled()) {
-    return webState->GetWebViewProxy().obscuredInsets;
-  }
-
-  Browser* browser = chrome_test_util::GetCurrentBrowser();
-  if (!browser) {
-    return UIEdgeInsetsZero;
-  }
-  FullscreenController* fullscreenController =
-      FullscreenController::FromBrowser(browser);
-  if (!fullscreenController) {
-    return UIEdgeInsetsZero;
-  }
-  return fullscreenController->GetCurrentViewportInsets();
+  return webState->GetWebViewProxy().obscuredInsets;
 }
 
 + (UIEdgeInsets)currentWindowSafeArea {
@@ -81,10 +66,6 @@ UIScrollView* ActiveWebStateScrollView() {
   return keyWindow ? CGRectGetHeight(keyWindow.bounds) : 0.0;
 }
 
-+ (BOOL)isFullscreenRefactoringEnabled {
-  return IsFullscreenRefactoringEnabled();
-}
-
 + (BOOL)isScrolledToBottom {
   web::WebState* webState = chrome_test_util::GetCurrentWebState();
   Browser* browser = chrome_test_util::GetCurrentBrowser();
@@ -95,13 +76,6 @@ UIScrollView* ActiveWebStateScrollView() {
   CRWWebViewScrollViewProxy* scrollViewProxy =
       webState->GetWebViewProxy().scrollViewProxy;
   UIEdgeInsets maxInsets = [self currentViewportInsets];
-  if (!IsFullscreenRefactoringEnabled()) {
-    FullscreenController* fullscreenController =
-        FullscreenController::FromBrowser(browser);
-    if (fullscreenController) {
-      maxInsets = fullscreenController->GetMaxViewportInsets();
-    }
-  }
   // Before WebKit commits the tall page's layout to `contentSize`,
   // `contentSize.height` can be 0 or equal to the initial screen height
   // (`<= frame.size.height + maxInsets.top + maxInsets.bottom`), which
@@ -115,20 +89,11 @@ UIScrollView* ActiveWebStateScrollView() {
     return NO;
   }
 
-  if (IsFullscreenRefactoringEnabled()) {
-    id target = [browser->GetCommandDispatcher()
-        forwardingTargetForSelector:@selector(exitForceFullscreenWithTrigger:)];
-    FullscreenMediator* mediator =
-        base::apple::ObjCCast<FullscreenMediator>(target);
-    return [mediator isScrolledToBottomForTesting];
-  }
-
-  FullscreenController* fullscreenController =
-      FullscreenController::FromBrowser(browser);
-  if (!fullscreenController) {
-    return NO;
-  }
-  return fullscreenController->IsScrolledToBottomForTesting();
+  id target = [browser->GetCommandDispatcher()
+      forwardingTargetForSelector:@selector(exitForceFullscreenWithTrigger:)];
+  FullscreenMediator* mediator =
+      base::apple::ObjCCast<FullscreenMediator>(target);
+  return [mediator isScrolledToBottomForTesting];
 }
 
 + (BOOL)shouldScrollToTopOnStatusBarTap {

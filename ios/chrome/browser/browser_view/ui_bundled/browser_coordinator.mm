@@ -257,7 +257,6 @@
 #import "ios/chrome/common/ui/util/ui_util.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
 #import "ios/chrome/grit/ios_strings.h"
-#import "ios/public/provider/chrome/browser/fullscreen/fullscreen_api.h"
 #import "ios/public/provider/chrome/browser/signin/choice_api.h"
 #import "ios/public/provider/chrome/browser/voice_search/voice_search_api.h"
 #import "ios/public/provider/chrome/browser/voice_search/voice_search_controller.h"
@@ -712,14 +711,9 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 
 // Exits fullscreen mode.
 - (void)exitFullscreen {
-  if (IsFullscreenRefactoringEnabled()) {
-    [HandlerForProtocol(_dispatcher, FullscreenCommands)
-        exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
-                         animated:YES];
-  } else {
-    _fullscreenController->ExitFullscreen(
-        FullscreenModeTransitionTrigger::kForcedByCode);
-  }
+  [HandlerForProtocol(_dispatcher, FullscreenCommands)
+      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+                       animated:YES];
 }
 
 - (void)signinCoordinatorCompletionWithCoordinator:
@@ -927,12 +921,10 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   // The FullscreenCoordinator needs to be started before child coordinators so
   // that the FullscreenCommands dispatcher is correctly registered in time for
   // them to use it (e.g., BubblePresenterCoordinator and SideSwipeCoordinator).
-  if (IsFullscreenRefactoringEnabled()) {
-    _fullscreenCoordinator = [[FullscreenCoordinator alloc]
-        initWithBaseViewController:self.viewController
-                           browser:browser];
-    [_fullscreenCoordinator start];
-  }
+  _fullscreenCoordinator = [[FullscreenCoordinator alloc]
+      initWithBaseViewController:self.viewController
+                         browser:browser];
+  [_fullscreenCoordinator start];
 
   _bubblePresenterCoordinator =
       [[BubblePresenterCoordinator alloc] initWithBrowser:browser];
@@ -1024,10 +1016,8 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   _viewControllerDependencies.toolbarCoordinator = _toolbarCoordinator;
   _viewControllerDependencies.sideSwipeCoordinator = _sideSwipeCoordinator;
   _viewControllerDependencies.bookmarksCoordinator = _bookmarksCoordinator;
-  if (IsFullscreenRefactoringEnabled()) {
-    _viewControllerDependencies.fullscreenBrowserAgent =
-        FullscreenBrowserAgent::FromBrowser(browser);
-  }
+  _viewControllerDependencies.fullscreenBrowserAgent =
+      FullscreenBrowserAgent::FromBrowser(browser);
   _viewControllerDependencies.fullscreenController = _fullscreenController;
   _viewControllerDependencies.browserCoordinatorHandler =
       HandlerForProtocol(_dispatcher, BrowserCoordinatorCommands);
@@ -2022,16 +2012,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   DCHECK(activeWebState);
   auto* helper = FindTabHelper::FromWebState(activeWebState);
 
-  if (!helper->IsFindUIActive()) {
-    // Hide the Omnibox to avoid user's confusion about which text field is
-    // currently focused. The mode is force to avoid the bottom Omnibox
-    // appearing above the find in page collapsed toolbar when scrolling.
-    if (!IsFullscreenRefactoringEnabled()) {
-      _fullscreenController->EnterForceFullscreenMode(
-          /*insets_update_enabled=*/true,
-          FullscreenModeTransitionTrigger::kForcedByFindInPage);
-    }
-  }
   // Always mark the Find UI active, even if it already is: the navigator may
   // have been dismissed (e.g. by a cancelled side swipe) while the Find UI
   // stayed active, releasing forced fullscreen that must be re-acquired. This
@@ -2475,13 +2455,8 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
     return lensOverlayTabHelper->GetSnapshotInsets();
   }
 
-  UIEdgeInsets viewportInsets;
-  if (IsFullscreenRefactoringEnabled()) {
-    viewportInsets =
-        FullscreenBrowserAgent::FromBrowser(self.browser)->insets();
-  } else {
-    viewportInsets = _fullscreenController->GetCurrentViewportInsets();
-  }
+  UIEdgeInsets viewportInsets =
+      FullscreenBrowserAgent::FromBrowser(self.browser)->insets();
 
   // The snapshot should always span the full width of the screen, so do not
   // crop the side safe areas.
@@ -2509,23 +2484,14 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
     return viewportInsets;
   } else {
     // If the NTP is inactive, the WebState's view is used as the base view for
-    // snapshotting.  If fullscreen is implemented by resizing the scroll view,
-    // then the WebState view is already laid out within the visible viewport
-    // and doesn't need to be inset.  If fullscreen uses the content inset, then
-    // the WebState view is laid out fullscreen and should be inset by the
-    // viewport insets.
-    if (IsFullscreenRefactoringEnabled()) {
-      // The WebState's view spans the vertical sidebar (iPhone Duo folded), but
-      // lays its page out beside it, so crop the sidebar's column, unlike the
-      // side safe areas.
-      UIEdgeInsets sidebarInsets = self.viewController.verticalSidebarInsets;
-      viewportInsets.left = sidebarInsets.left;
-      viewportInsets.right = sidebarInsets.right;
-      return viewportInsets;
-    } else {
-      return _fullscreenController->ResizesScrollView() ? UIEdgeInsetsZero
-                                                        : viewportInsets;
-    }
+    // snapshotting. The WebState view is laid out fullscreen and should be
+    // inset by the viewport insets. The WebState's view spans the vertical
+    // sidebar (iPhone Duo folded), but lays its page out beside it, so crop the
+    // sidebar's column, unlike the side safe areas.
+    UIEdgeInsets sidebarInsets = self.viewController.verticalSidebarInsets;
+    viewportInsets.left = sidebarInsets.left;
+    viewportInsets.right = sidebarInsets.right;
+    return viewportInsets;
   }
 }
 
@@ -2808,13 +2774,10 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   OverscrollActionsTabHelper* activeTabHelper =
       OverscrollActionsTabHelper::FromWebState(activeWebState);
   if (controller == activeTabHelper->GetOverscrollActionsController()) {
-    if (IsFullscreenRefactoringEnabled()) {
-      id<CRWWebViewProxy> webViewProxy =
-          WebViewProxyTabHelper::FromWebState(activeWebState)
-              ->GetWebViewProxy();
-      if (![webViewProxy shouldUseViewContentInset]) {
-        return 0.0;
-      }
+    id<CRWWebViewProxy> webViewProxy =
+        WebViewProxyTabHelper::FromWebState(activeWebState)->GetWebViewProxy();
+    if (![webViewProxy shouldUseViewContentInset]) {
+      return 0.0;
     }
     return self.viewController.headerHeight;
   } else {
@@ -2829,17 +2792,7 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 
 - (CGFloat)initialContentOffsetForOverscrollActionsController:
     (OverscrollActionsController*)controller {
-  if (IsFullscreenRefactoringEnabled() ||
-      ios::provider::IsFullscreenSmoothScrollingSupported()) {
-    return -[self headerInsetForOverscrollActionsController:controller];
-  } else {
-    return 0.0;
-  }
-}
-
-- (FullscreenController*)fullscreenControllerForOverscrollActionsController:
-    (OverscrollActionsController*)controller {
-  return _fullscreenController;
+  return -[self headerInsetForOverscrollActionsController:controller];
 }
 
 - (id<FullscreenCommands>)fullscreenHandlerForOverscrollActionsController:

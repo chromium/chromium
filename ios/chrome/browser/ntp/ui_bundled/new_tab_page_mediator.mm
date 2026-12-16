@@ -10,6 +10,7 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/cancelable_callback.h"
+#import "base/check.h"
 #import "base/files/file_path.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
@@ -370,12 +371,11 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
       _bottomOmniboxEnabled.observer = self;
       [_bottomOmniboxEnabled.observer booleanDidChange:_bottomOmniboxEnabled];
     }
-    if (IsFullscreenRefactoringEnabled() && fullscreenBrowserAgent) {
-      _fullscreenBrowserAgent = fullscreenBrowserAgent;
-      _fullscreenBrowserAgentObserverBridge =
-          std::make_unique<FullscreenBrowserAgentObserverBridge>(
-              self, _fullscreenBrowserAgent);
-    }
+    CHECK(fullscreenBrowserAgent);
+    _fullscreenBrowserAgent = fullscreenBrowserAgent;
+    _fullscreenBrowserAgentObserverBridge =
+        std::make_unique<FullscreenBrowserAgentObserverBridge>(
+            self, _fullscreenBrowserAgent);
   }
   return self;
 }
@@ -395,10 +395,8 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
 - (void)setScrollConsumer:(id<NewTabPageScrollConsumer>)scrollConsumer {
   _scrollConsumer = scrollConsumer;
   if (IsChromeNextIaEnabled()) {
-    if (_fullscreenBrowserAgent && IsFullscreenRefactoringEnabled()) {
-      [self.scrollConsumer
-          setFeedBottomInset:_fullscreenBrowserAgent->max_insets().bottom];
-    }
+    [self.scrollConsumer
+        setFeedBottomInset:_fullscreenBrowserAgent->max_insets().bottom];
   }
 }
 

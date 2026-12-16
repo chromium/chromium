@@ -11,7 +11,6 @@
 #import "ios/chrome/browser/fullscreen/ui_bundled/legacy_fullscreen_mediator.h"
 
 class Browser;
-@class ChromeBroadcastOberverBridge;
 @class FullscreenSystemNotificationObserver;
 enum class FullscreenModeTransitionTrigger;
 
@@ -68,8 +67,6 @@ class FullscreenControllerImpl : public FullscreenController {
   LegacyFullscreenMediator mediator_;
   // A WebStateListObserver that updates `model_` for WebStateList changes.
   FullscreenWebStateListObserver web_state_list_observer_;
-  // The bridge used to forward brodcasted UI to `model_`.
-  __strong ChromeBroadcastOberverBridge* bridge_ = nil;
   // A helper object that listens for system notifications.
   __strong FullscreenSystemNotificationObserver* notification_observer_ = nil;
   // The `toolbars_size_` that is used to determine the toolbar's visibility.

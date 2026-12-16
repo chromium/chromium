@@ -12,7 +12,6 @@
 
 @protocol CRWWebViewProxy;
 @protocol FullscreenCommands;
-class FullscreenController;
 @class OverscrollActionsController;
 
 // Describe the current state of the overscroll action controller.
@@ -58,15 +57,8 @@ enum class OverscrollState {
 // some scrollviews don't start at offset 0.
 - (CGFloat)initialContentOffsetForOverscrollActionsController:
     (OverscrollActionsController*)controller;
-// The fullscreen controller, if any, the delegate makes available for
-// overscroll. The deleagate may return nullptr if fullscreen isn't supported.
-// This method will be called each time the overscroll state might need to
-// interact with fullscreen, so it's fine for a delegate to return nullptr as
-// soon as it enters a state where fullscreen is unsupported.
-- (FullscreenController*)fullscreenControllerForOverscrollActionsController:
-    (OverscrollActionsController*)controller;
 // The fullscreen handler, if any, the delegate makes available for
-// overscroll. Used when kFullscreenRefactoring is enabled.
+// overscroll.
 - (id<FullscreenCommands>)fullscreenHandlerForOverscrollActionsController:
     (OverscrollActionsController*)controller;
 @end

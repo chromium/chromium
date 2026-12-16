@@ -10,11 +10,10 @@
 class FullscreenController;
 class LegacyFullscreenMediator;
 
-// Helper class that listens for system notifications.  This class will disable
-// fullscreen when:
-// - voice over is enabled
-// - the keyboard is visible
-// Additionally, this object notifies the mediator of foreground events.
+// Legacy helper that used to listen for system notifications on behalf of the
+// legacy `FullscreenController`. It is now inert: system notifications are
+// handled by `FullscreenMediator`.
+// TODO(crbug.com/490126971): Remove along with `FullscreenController`.
 @interface FullscreenSystemNotificationObserver : NSObject
 
 // Designated initializer that updates `controller` and `mediator` for system

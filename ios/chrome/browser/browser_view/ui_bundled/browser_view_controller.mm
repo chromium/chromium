@@ -8,6 +8,7 @@
 
 #import "base/apple/bundle_locations.h"
 #import "base/apple/foundation_util.h"
+#import "base/check.h"
 #import "base/ios/ios_util.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
@@ -37,19 +38,14 @@
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer_bridge.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_animator.h"
+#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_element.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_updater.h"
 #import "ios/chrome/browser/incognito_reauth/ui_bundled/incognito_reauth_constants.h"
 #import "ios/chrome/browser/incognito_reauth/ui_bundled/incognito_reauth_scene_agent.h"
 #import "ios/chrome/browser/incognito_reauth/ui_bundled/incognito_reauth_view.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intents/model/intents_donation_helper.h"
-#import "ios/chrome/browser/main_content/ui_bundled/main_content_ui.h"
-#import "ios/chrome/browser/main_content/ui_bundled/main_content_ui_broadcasting_util.h"
-#import "ios/chrome/browser/main_content/ui_bundled/main_content_ui_state.h"
-#import "ios/chrome/browser/main_content/ui_bundled/web_scroll_view_main_content_ui_forwarder.h"
 #import "ios/chrome/browser/metrics/model/activity_reporter.h"
 #import "ios/chrome/browser/metrics/model/tab_usage_recorder_browser_agent.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_util.h"
@@ -97,8 +93,6 @@
 #import "ios/chrome/browser/toolbar/coordinator/main_toolbar_coordinator.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/accessory/toolbar_accessory_presenter.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/toolbar_configuration.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/fullscreen/toolbars_size.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/fullscreen/toolbars_size_broadcasting_util.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
 #import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
@@ -113,9 +107,7 @@
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
 #import "ios/chrome/grit/ios_strings.h"
-#import "ios/public/provider/chrome/browser/fullscreen/fullscreen_api.h"
 #import "ios/public/provider/chrome/browser/voice_search/voice_search_controller.h"
-#import "ios/web/common/features.h"
 #import "ios/web/public/ui/crw_web_view_proxy.h"
 #import "ios/web/public/ui/crw_web_view_scroll_view_proxy.h"
 #import "ios/web/public/web_state_observer_bridge.h"
@@ -136,11 +128,6 @@ enum HeaderBehaviour {
 // The maximum number of polling attempts for the presented view controller
 // dismissal.
 const CGFloat kMaxPollingAttemptsForDismissal = 3;
-
-// Returns true if Chrome Next IA layout and full-screen refactoring are active.
-bool IsFullscreenNextIAEnabled() {
-  return IsFullscreenRefactoringEnabled() && IsChromeNextIaEnabled();
-}
 
 }  // namespace
 
@@ -190,7 +177,6 @@ bool IsFullscreenNextIAEnabled() {
                                      FullscreenBrowserAgentObserving,
                                      FullscreenUIElement,
                                      LogoAnimationControllerOwnerOwner,
-                                     MainContentUI,
                                      SceneLayoutStateObserver,
                                      SideSwipeUIControllerDelegate,
                                      UIGestureRecognizerDelegate> {
@@ -235,18 +221,6 @@ bool IsFullscreenNextIAEnabled() {
   // button.
   BookmarksCoordinator* _bookmarksCoordinator;
 
-  // Toolbars size that broadcasts changes to min and max heights.
-  ToolbarsSize* _toolbarsSize;
-
-  // The main content UI updater for the content displayed by this BVC.
-  MainContentUIStateUpdater* _mainContentUIUpdater;
-
-  // The forwarder for web scroll view interation events.
-  WebScrollViewMainContentUIForwarder* _webMainContentUIForwarder;
-
-  // The updater that adjusts the toolbar's layout for fullscreen events.
-  std::unique_ptr<FullscreenUIUpdater> _fullscreenUIUpdater;
-
   // Bridge to observe the FullscreenBrowserAgent.
   std::unique_ptr<FullscreenBrowserAgentObserverBridge>
       _fullscreenBrowserAgentObserverBridge;
@@ -287,8 +261,6 @@ bool IsFullscreenNextIAEnabled() {
   __weak id<ToolbarCommands> _toolbarHandler;
 
   NSArray<NSLayoutConstraint*>* _NTPConstraints;
-  // The last recorded view size to avoid redundant updates on layout.
-  CGSize _lastViewSize;
   // The last recorded top inset with corner adaptation to avoid redundant
   // toolbar state updates on every layout pass.
   CGFloat _lastTopInsetWithCornerAdaptation;
@@ -403,11 +375,6 @@ bool IsFullscreenNextIAEnabled() {
 @property(nonatomic, readonly, getter=isContentAreaObstructed)
     BOOL contentAreaObstructed;
 
-// When YES, the Fullscreen progress may be dirty and should be applied at
-// next opportunity even if it appears to have not changed. This is only
-// used for the legacy fullscreen implementation.
-@property(nonatomic, assign) BOOL fullscreenProgressDirty;
-
 @end
 
 @implementation BrowserViewController {
@@ -469,12 +436,10 @@ bool IsFullscreenNextIAEnabled() {
     self.fullscreenController = dependencies.fullscreenController;
     _footerFullscreenProgress = 1.0;
 
-    if (IsFullscreenRefactoringEnabled()) {
-      _fullscreenBrowserAgent = dependencies.fullscreenBrowserAgent;
-      _fullscreenBrowserAgentObserverBridge =
-          std::make_unique<FullscreenBrowserAgentObserverBridge>(
-              self, dependencies.fullscreenBrowserAgent);
-    }
+    _fullscreenBrowserAgent = dependencies.fullscreenBrowserAgent;
+    _fullscreenBrowserAgentObserverBridge =
+        std::make_unique<FullscreenBrowserAgentObserverBridge>(
+            self, dependencies.fullscreenBrowserAgent);
 
     // When starting the browser with an open tab, it is necessary to reset the
     // clipsToBounds property of the WKWebView so the page can bleed behind the
@@ -546,53 +511,8 @@ bool IsFullscreenNextIAEnabled() {
   }
   _broadcasting = broadcasting;
 
-  if (IsFullscreenRefactoringEnabled()) {
-    if (_broadcasting) {
-      [self invalidateFullscreenInsetRange];
-    }
-    // Broadcasting is not needed for FullscreenRefactoring.
-    return;
-  }
-
-  ChromeBroadcaster* broadcaster = self.fullscreenController->broadcaster();
   if (_broadcasting) {
-    _toolbarsSize = [[ToolbarsSize alloc] init];
-    // Must update _toolbarsSize with current toolbar height state before
-    // starting broadcasting.
-    [self updateToolbarState];
-    self.fullscreenController->SetToolbarsSize(_toolbarsSize);
-
-    if (!IsRefactorToolbarsSize()) {
-      StartBroadcastingToolbarsSize(_toolbarsSize, broadcaster);
-    }
-    if (web::features::ShouldUseBroadcasterForSmoothScrolling()) {
-      _mainContentUIUpdater = [[MainContentUIStateUpdater alloc]
-          initWithState:[[MainContentUIState alloc] init]];
-      _webMainContentUIForwarder = [[WebScrollViewMainContentUIForwarder alloc]
-          initWithUpdater:_mainContentUIUpdater
-             webStateList:self.webStateList];
-      StartBroadcastingMainContentUI(self, broadcaster);
-    }
-
-    if (!IsFullscreenRefactoringEnabled()) {
-      _fullscreenUIUpdater = std::make_unique<FullscreenUIUpdater>(
-          self.fullscreenController, self);
-      [self
-          updateForFullscreenProgress:self.fullscreenController->GetProgress()];
-    }
-  } else {
-    if (!IsRefactorToolbarsSize()) {
-      StopBroadcastingToolbarsSize(broadcaster);
-    }
-    _toolbarsSize = nil;
-    if (web::features::ShouldUseBroadcasterForSmoothScrolling()) {
-      StopBroadcastingMainContentUI(broadcaster);
-      _mainContentUIUpdater = nil;
-      [_webMainContentUIForwarder disconnect];
-      _webMainContentUIForwarder = nil;
-    }
-
-    _fullscreenUIUpdater = nullptr;
+    [self invalidateFullscreenInsetRange];
   }
 }
 
@@ -932,7 +852,6 @@ bool IsFullscreenNextIAEnabled() {
   DCHECK(!_isShutdown);
   _isShutdown = YES;
 
-  _fullscreenUIUpdater = nullptr;
   _fullscreenController = nullptr;
   _fullscreenBrowserAgentObserverBridge = nullptr;
   _fullscreenBrowserAgent = nullptr;
@@ -1006,9 +925,7 @@ bool IsFullscreenNextIAEnabled() {
 #pragma mark - UIViewController
 
 - (void)viewDidLoad {
-  if (IsFullscreenRefactoringEnabled()) {
-    self.view.translatesAutoresizingMaskIntoConstraints = NO;
-  }
+  self.view.translatesAutoresizingMaskIntoConstraints = NO;
   [self registerNotifications];
 
   CGRect initialViewsRect = self.view.bounds;
@@ -1020,13 +937,9 @@ bool IsFullscreenNextIAEnabled() {
   self.view.autoresizingMask = initialViewAutoresizing;
 
   [self addChildViewController:self.browserContentViewController];
-  if (IsFullscreenRefactoringEnabled()) {
-    self.contentArea.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:self.contentArea];
-    AddSameConstraints(self.view, self.contentArea);
-  } else {
-    [self.view addSubview:self.contentArea];
-  }
+  self.contentArea.translatesAutoresizingMaskIntoConstraints = NO;
+  [self.view addSubview:self.contentArea];
+  AddSameConstraints(self.view, self.contentArea);
   [self.browserContentViewController didMoveToParentViewController:self];
   [super viewDidLoad];
 
@@ -1089,7 +1002,7 @@ bool IsFullscreenNextIAEnabled() {
   // Bar's position. This is done in `viewWillLayoutSubviews` rather than
   // `viewDidLayoutSubviews` so that Auto Layout can resolve the new constraints
   // in the upcoming pass, avoiding a redundant extra layout pass.
-  if (IsFullscreenNextIAEnabled() && self.view.window) {
+  if (IsChromeNextIaEnabled() && self.view.window) {
     [self addConstraintsToAppBar];
     [self updateToolbarConstraints];
     [self updateSecondaryToolbarBottomConstraint];
@@ -1119,25 +1032,6 @@ bool IsFullscreenNextIAEnabled() {
 
   [self updateNTPSafeAreaInsets];
   [self updateVerticalSidebar];
-
-  if (!IsFullscreenRefactoringEnabled()) {
-    if (self.ntpCoordinator.isNTPActiveForCurrentWebState &&
-        self.webUsageEnabled) {
-      self.ntpCoordinator.viewController.view.frame =
-          [self ntpFrameForCurrentWebState];
-    }
-    if (!ios::provider::IsFullscreenSmoothScrollingSupported()) {
-      if (!CGSizeEqualToSize(_lastViewSize, self.view.bounds.size)) {
-        _lastViewSize = self.view.bounds.size;
-        // When BVC view bounds size changes, UIKit automatically resizes the
-        // WebView via autoresizing mask, shifting its y-position (e.g., from 62
-        // to 77). In order to force Fullscreen to resize the WebView, we toggle
-        // the toolbar height to zero and force a recalculation of its size.
-        _toolbarsSize.expandedTopToolbarHeight = 0;
-        [self updateToolbarState];
-      }
-    }
-  }
 }
 
 - (void)viewDidAppear:(BOOL)animated {
@@ -1161,8 +1055,7 @@ bool IsFullscreenNextIAEnabled() {
 }
 
 - (void)viewWillAppear:(BOOL)animated {
-  if (IsFullscreenRefactoringEnabled() &&
-      CGRectIsEmpty(self.contentArea.bounds)) {
+  if (CGRectIsEmpty(self.contentArea.bounds)) {
     [self.view.superview layoutIfNeeded];
   }
   [super viewWillAppear:animated];
@@ -1213,7 +1106,6 @@ bool IsFullscreenNextIAEnabled() {
     [self.toolbarCoordinator stop];
     self.toolbarCoordinator = nil;
     [self cleanUpToolbarConstraints];
-    _toolbarsSize = nil;
     [_sideSwipeCoordinator stop];
     _sideSwipeCoordinator = nil;
   }
@@ -1250,7 +1142,7 @@ bool IsFullscreenNextIAEnabled() {
   crash_keys::SetCurrentOrientation(GetInterfaceOrientation(),
                                     [[UIDevice currentDevice] orientation]);
 
-  if (IsFullscreenNextIAEnabled()) {
+  if (IsChromeNextIaEnabled()) {
     __weak BrowserViewController* weakSelf = self;
     [coordinator
         animateAlongsideTransition:^(
@@ -1272,9 +1164,6 @@ bool IsFullscreenNextIAEnabled() {
 }
 
 - (void)invalidateFullscreenInsets {
-  if (!IsFullscreenRefactoringEnabled()) {
-    return;
-  }
   CHECK(_fullscreenBrowserAgent);
   // Reset the keyboard inset to 0 during rotation to avoid using a stale
   // portrait height on the smaller landscape frame, which might be larger
@@ -1287,12 +1176,6 @@ bool IsFullscreenNextIAEnabled() {
   // Force updates of the toolbars' size as the toolbar height might
   // change on rotation.
   [self updateToolbarState];
-  // Resize horizontal viewport if Smooth Scrolling is on.
-  if (!IsFullscreenRefactoringEnabled() &&
-      ios::provider::IsFullscreenSmoothScrollingSupported()) {
-    self.fullscreenController->ResizeHorizontalViewport();
-  }
-
   [self.popupMenuCommandsHandler adjustPopupSize];
 }
 
@@ -1494,7 +1377,7 @@ bool IsFullscreenNextIAEnabled() {
 - (void)updateToolbarConstraints {
   CGFloat left = self.verticalSidebarInsets.left;
   CGFloat right = self.verticalSidebarInsets.right;
-  if (IsFullscreenNextIAEnabled()) {
+  if (IsChromeNextIaEnabled()) {
     switch (self.layoutState.appBarPosition) {
       case AppBarPosition::kLeft:
         left += AppBarHeightLandscape();
@@ -1558,7 +1441,7 @@ bool IsFullscreenNextIAEnabled() {
   AddSameConstraintsToSides(toolbarView, primaryToolbar,
                             LayoutSides::kHorizontal);
 
-  if (IsFullscreenNextIAEnabled()) {
+  if (IsChromeNextIaEnabled()) {
     // Create constraint for when the App Bar is not active or on the side
     // (Landscape).
     self.secondaryToolbarRegularBottomConstraint = [toolbarView.bottomAnchor
@@ -1590,7 +1473,7 @@ bool IsFullscreenNextIAEnabled() {
 - (void)addConstraintsToToolbar {
   [self addConstraintsToPrimaryToolbar];
   [self addConstraintsToSecondaryToolbar];
-  if (!IsFullscreenNextIAEnabled()) {
+  if (!IsChromeNextIaEnabled()) {
     [self.view layoutIfNeeded];
   }
 }
@@ -1680,18 +1563,7 @@ bool IsFullscreenNextIAEnabled() {
 
     // Make new content visible, resizing it first as the orientation may
     // have changed from the last time it was displayed.
-    CGRect viewFrame = self.contentArea.bounds;
-    if (!IsFullscreenRefactoringEnabled() &&
-        !ios::provider::IsFullscreenSmoothScrollingSupported()) {
-      // If the Smooth Scrolling is on, the WebState view is not
-      // resized, and should always match the bounds of the content area.  When
-      // the provider is not initialized, viewport insets resize the webview, so
-      // they should be accounted for here to prevent animation jitter.
-      UIEdgeInsets viewportInsets =
-          self.fullscreenController->GetCurrentViewportInsets();
-      viewFrame = UIEdgeInsetsInsetRect(viewFrame, viewportInsets);
-    }
-    view.frame = viewFrame;
+    view.frame = self.contentArea.bounds;
 
     [self updateToolbarState];
 
@@ -1703,26 +1575,11 @@ bool IsFullscreenNextIAEnabled() {
       self.currentWebState->GetNavigationManager()->LoadIfNecessary();
       self.browserContentViewController.contentView = nil;
       self.browserContentViewController.contentViewController = viewController;
-      if (IsFullscreenRefactoringEnabled()) {
-        viewController.view.translatesAutoresizingMaskIntoConstraints = NO;
-        [self updateNTPConstraints];
-      } else {
-        // Update the NTP frame and safe area insets after attaching
-        // `viewController` to `browserContentViewController` so
-        // `viewController.view` is in the window hierarchy and inherits its
-        // parent's `safeAreaInsets`.
-        viewController.view.frame = [self ntpFrameForCurrentWebState];
-        [self updateNTPSafeAreaInsets];
-        [viewController.view layoutIfNeeded];
-      }
+      viewController.view.translatesAutoresizingMaskIntoConstraints = NO;
+      [self updateNTPConstraints];
     } else {
       self.browserContentViewController.contentView = view;
       [self invalidateFullscreenInsets];
-    }
-    // Resize horizontal viewport if Smooth Scrolling is on.
-    if (!IsFullscreenRefactoringEnabled() &&
-        ios::provider::IsFullscreenSmoothScrollingSupported()) {
-      self.fullscreenController->ResizeHorizontalViewport();
     }
   }
 
@@ -1835,10 +1692,11 @@ bool IsFullscreenNextIAEnabled() {
   _verticalSidebar.accessibilityElementsHidden = self.contentAreaObstructed;
 }
 
-// Recomputes the refactored fullscreen engine's obscured insets after a change
-// to the toolbars or the safe area that its observers report.
+// Recomputes the fullscreen engine's obscured insets after a change to the
+// toolbars or the safe area that its observers report.
 - (void)invalidateFullscreenInsetRange {
-  if (IsFullscreenRefactoringEnabled() && _fullscreenBrowserAgent) {
+  CHECK(_fullscreenBrowserAgent, base::NotFatalUntil::M164);
+  if (_fullscreenBrowserAgent) {
     _fullscreenBrowserAgent->InvalidateInsetRange();
   }
 }
@@ -1959,7 +1817,6 @@ bool IsFullscreenNextIAEnabled() {
 
 // Updates the constraints for the NTP view.
 - (void)updateNTPConstraints {
-  CHECK(IsFullscreenRefactoringEnabled());
   if (!self.ntpCoordinator.started ||
       !self.ntpCoordinator.isNTPActiveForCurrentWebState) {
     return;
@@ -2011,39 +1868,6 @@ bool IsFullscreenNextIAEnabled() {
         constraintEqualToAnchor:primaryToolbarView.trailingAnchor],
   ];
   [NSLayoutConstraint activateConstraints:_NTPConstraints];
-}
-
-// Returns the appropriate frame for the NTP.
-- (CGRect)ntpFrameForCurrentWebState {
-  CHECK(!IsFullscreenRefactoringEnabled(), base::NotFatalUntil::M160);
-  DCHECK(self.ntpCoordinator.isNTPActiveForCurrentWebState);
-  // NTP is laid out only in the visible part of the screen.
-  UIEdgeInsets viewportInsets = UIEdgeInsetsZero;
-
-  BOOL canShowTabStrip = CanShowTabStrip(self);
-
-  if (!IsChromeNextIaEnabled() || canShowTabStrip || _isOffTheRecord) {
-    viewportInsets.bottom = [self secondaryToolbarHeightWithInset];
-  }
-
-  BOOL useTopToolbarEdgeAsInset = NO;
-  if (IsChromeNextIaEnabled()) {
-    // Toolbar is always visible when the tab strip can be shown or in
-    // incognito.
-    useTopToolbarEdgeAsInset = canShowTabStrip || _isOffTheRecord;
-  } else {
-    // Add toolbar margin to the frame for every scenario except compact-width
-    // non-otr, as that is the only case where there isn't a primary toolbar.
-    // (see crbug.com/1063173)
-    useTopToolbarEdgeAsInset =
-        canShowTabStrip || !IsSplitToolbarMode(self) || _isOffTheRecord;
-  }
-
-  if (useTopToolbarEdgeAsInset) {
-    viewportInsets.top = [self expandedTopToolbarHeight];
-  }
-
-  return UIEdgeInsetsInsetRect(self.contentArea.bounds, viewportInsets);
 }
 
 // Sets the frame for the headers.
@@ -2108,8 +1932,7 @@ bool IsFullscreenNextIAEnabled() {
     [self updateTraitsIfNeeded];
   }
 
-  if (IsFullscreenRefactoringEnabled() &&
-      self.ntpCoordinator.isNTPActiveForCurrentWebState &&
+  if (self.ntpCoordinator.isNTPActiveForCurrentWebState &&
       self.webUsageEnabled) {
     [self updateNTPConstraints];
   }
@@ -2385,67 +2208,11 @@ bool IsFullscreenNextIAEnabled() {
   }
   [self updateHeadersForFullscreenProgress:progress];
   [self updateFootersForFullscreenProgress:progress];
-  if (!IsFullscreenRefactoringEnabled() &&
-      !ios::provider::IsFullscreenSmoothScrollingSupported()) {
-    [self updateBrowserViewportForFullscreenProgress:progress];
-  }
-}
-
-- (void)updateForFullscreenEnabled:(BOOL)enabled {
-  if (self.fullscreenController &&
-      self.fullscreenController->IsForceFullscreenMode()) {
-    return;
-  }
-  if (!enabled) {
-    [self updateForFullscreenProgress:1.0];
-  }
-}
-
-- (void)animateFullscreenWithAnimator:(FullscreenAnimator*)animator {
-  // If the headers are being hidden, it's possible that this will reveal a
-  // portion of the webview beyond the top of the page's rendered content.  In
-  // order to prevent that, update the top padding and content before the
-  // animation begins.
-  CGFloat finalProgress = animator.finalProgress;
-  BOOL hidingHeaders = animator.finalProgress < animator.startProgress;
-  if (hidingHeaders) {
-    id<CRWWebViewProxy> webProxy = self.currentWebState->GetWebViewProxy();
-    CRWWebViewScrollViewProxy* scrollProxy = webProxy.scrollViewProxy;
-    CGPoint contentOffset = scrollProxy.contentOffset;
-    if (contentOffset.y - scrollProxy.contentInset.top <
-        webProxy.contentInset.top) {
-      [self updateBrowserViewportForFullscreenProgress:finalProgress];
-      contentOffset.y = -scrollProxy.contentInset.top;
-      scrollProxy.contentOffset = contentOffset;
-    }
-  }
-
-  // Add animations to update the headers and footers.
-  __weak BrowserViewController* weakSelf = self;
-  [animator addAnimations:^{
-    [weakSelf updateHeadersForFullscreenProgress:finalProgress];
-    [weakSelf updateFootersForFullscreenProgress:finalProgress];
-    // This animation can be canceled in the middle, and there is no way to
-    // know when this happens. Setting `fullscreenProgressDirty` will force
-    // a layout to happen on the next fullscreen update.
-    weakSelf.fullscreenProgressDirty = YES;
-  }];
-
-  // Animating layout changes of the rendered content in the WKWebView is not
-  // supported, so update the content padding in the completion block of the
-  // animator to trigger a rerender in the page's new viewport.
-  __weak FullscreenAnimator* weakAnimator = animator;
-  [animator addCompletion:^(UIViewAnimatingPosition finalPosition) {
-    [weakSelf updateBrowserViewportForFullscreenProgress:
-                  [weakAnimator progressForAnimatingPosition:finalPosition]];
-  }];
 }
 
 #pragma mark - FullscreenBrowserAgentObserving
 
 - (void)fullscreenWillUpdateObscuredInsetRange:(FullscreenBrowserAgent*)agent {
-  CHECK(IsFullscreenRefactoringEnabled());
-
   _reportedTopInset = [self topInset];
   [self getSafeAreaInsets:^(UIRectEdge edge, CGFloat amount) {
     CGFloat min = amount, max = amount;
@@ -2460,7 +2227,6 @@ bool IsFullscreenNextIAEnabled() {
 }
 
 - (void)fullscreenWillUpdateState:(FullscreenBrowserAgent*)agent {
-  CHECK(IsFullscreenRefactoringEnabled());
   // Skip zero-duration state updates received mid-animation (e.g. keyboard
   // inset changes), which would otherwise snap the toolbars to their final
   // height ahead of the in-flight animation. Inset range invalidations are
@@ -2544,25 +2310,9 @@ bool IsFullscreenNextIAEnabled() {
   return [self primaryToolbarHeightWithInset] + self.topToolbarInset;
 }
 
-// Updates the ToolbarsSize, which broadcasts any changes to registered
-// listeners.
+// Updates the toolbar layout state after a change to the toolbars' size.
 - (void)updateToolbarState {
-  if (IsRefactorToolbarsSize()) {
-    [_toolbarsSize
-        setCollapsedTopToolbarHeight:[self collapsedTopToolbarHeight]
-            expandedTopToolbarHeight:[self expandedTopToolbarHeight]
-         expandedBottomToolbarHeight:[self secondaryToolbarHeightWithInset]
-        collapsedBottomToolbarHeight:[self collapsedBottomToolbarHeight]];
-  } else {
-    _toolbarsSize.collapsedTopToolbarHeight = [self collapsedTopToolbarHeight];
-    _toolbarsSize.expandedTopToolbarHeight = [self expandedTopToolbarHeight];
-    _toolbarsSize.collapsedBottomToolbarHeight =
-        [self collapsedBottomToolbarHeight];
-    _toolbarsSize.expandedBottomToolbarHeight =
-        [self secondaryToolbarHeightWithInset];
-  }
-
-  if (IsFullscreenNextIAEnabled()) {
+  if (IsChromeNextIaEnabled()) {
     [self updateSecondaryToolbarBottomConstraint];
   }
 }
@@ -2602,29 +2352,15 @@ bool IsFullscreenNextIAEnabled() {
 // Returns the height difference between the fully expanded and fully collapsed
 // primary toolbar.
 - (CGFloat)primaryToolbarHeightDelta {
-  if (IsFullscreenRefactoringEnabled()) {
-    return std::max(0.0, _fullscreenBrowserAgent->max_insets().top -
-                             _fullscreenBrowserAgent->min_insets().top);
-  }
-  CGFloat fullyExpandedHeight =
-      self.fullscreenController->GetMaxViewportInsets().top;
-  CGFloat fullyCollapsedHeight =
-      self.fullscreenController->GetMinViewportInsets().top;
-  return std::max(0.0, fullyExpandedHeight - fullyCollapsedHeight);
+  return std::max(0.0, _fullscreenBrowserAgent->max_insets().top -
+                           _fullscreenBrowserAgent->min_insets().top);
 }
 
 // Returns the height difference between the fully expanded and fully collapsed
 // secondary toolbar.
 - (CGFloat)secondaryToolbarHeightDelta {
-  if (IsFullscreenRefactoringEnabled()) {
-    return std::max(0.0, [self secondaryToolbarHeightWithInset] -
-                             [self collapsedBottomToolbarHeight]);
-  }
-  CGFloat fullyExpandedHeight =
-      self.fullscreenController->GetMaxViewportInsets().bottom;
-  CGFloat fullyCollapsedHeight =
-      self.fullscreenController->GetMinViewportInsets().bottom;
-  return std::max(0.0, fullyExpandedHeight - fullyCollapsedHeight);
+  return std::max(0.0, [self secondaryToolbarHeightWithInset] -
+                           [self collapsedBottomToolbarHeight]);
 }
 
 // Translates the header views up and down according to `progress`, where a
@@ -2694,13 +2430,7 @@ bool IsFullscreenNextIAEnabled() {
     return;
   }
 
-  CGFloat expandedToolbarHeight;
-  if (IsFullscreenRefactoringEnabled()) {
-    expandedToolbarHeight = [self secondaryToolbarHeightWithInset];
-  } else {
-    expandedToolbarHeight =
-        self.fullscreenController->GetMaxViewportInsets().bottom;
-  }
+  const CGFloat expandedToolbarHeight = [self secondaryToolbarHeightWithInset];
   if (!expandedToolbarHeight) {
     // If `expandedToolbarHeight` is 0, secondary toolbar is hidden. In that
     // case don't update it's height on fullscreen progress.
@@ -2725,55 +2455,8 @@ bool IsFullscreenNextIAEnabled() {
         [view setNeedsLayout];
         [view layoutIfNeeded];
       }
-    } else if (self.fullscreenProgressDirty) {
-      CHECK(!IsFullscreenRefactoringEnabled());
-      UIView* view = self.view;
-      [view setNeedsLayout];
-      [view layoutIfNeeded];
-      self.fullscreenProgressDirty = NO;
     }
   }
-}
-
-// Updates the browser container view such that its viewport is the space
-// between the primary and secondary toolbars.
-- (void)updateBrowserViewportForFullscreenProgress:(CGFloat)progress {
-  if (!self.currentWebState) {
-    return;
-  }
-
-  // Calculate the heights of the toolbars for `progress`.  `-toolbarHeight`
-  // returns the height of the toolbar extending below this view controller's
-  // safe area, so the unsafe top height must be added.
-  CGFloat top = AlignValueToLowerPixel(
-      self.headerHeight + (progress - 1.0) * [self primaryToolbarHeightDelta]);
-  CGFloat bottom = AlignValueToLowerPixel(
-      [self secondaryToolbarHeightWithInset] +
-      (progress - 1.0) * [self secondaryToolbarHeightDelta]);
-
-  [self updateContentPaddingForTopToolbarHeight:top bottomToolbarHeight:bottom];
-}
-
-// Updates the padding of the web view proxy. This either resets the frame of
-// the WKWebView or the contentInsets of the WKWebView's UIScrollView, depending
-// on the the proxy's `shouldUseViewContentInset` property.
-- (void)updateContentPaddingForTopToolbarHeight:(CGFloat)topToolbarHeight
-                            bottomToolbarHeight:(CGFloat)bottomToolbarHeight {
-  if (!self.currentWebState) {
-    return;
-  }
-
-  id<CRWWebViewProxy> webViewProxy = self.currentWebState->GetWebViewProxy();
-  UIEdgeInsets contentPadding = webViewProxy.contentInset;
-  contentPadding.top = topToolbarHeight;
-  contentPadding.bottom = bottomToolbarHeight;
-  webViewProxy.contentInset = contentPadding;
-}
-
-#pragma mark - MainContentUI
-
-- (MainContentUIState*)mainContentUIState {
-  return _mainContentUIUpdater.state;
 }
 
 #pragma mark - TabConsumer (Public)
@@ -2965,24 +2648,6 @@ bool IsFullscreenNextIAEnabled() {
   [IntentDonationHelper donateIntent:IntentType::kOpenVoiceSearch];
 }
 
-// Returns the frame for the new tab page view for the given web state.
-- (CGRect)newPageFrameForWebState:(web::WebState*)webState {
-  CHECK(!IsFullscreenRefactoringEnabled(), base::NotFatalUntil::M160);
-  GURL tabURL = webState->GetVisibleURL();
-  BOOL isNTP = tabURL == kChromeUINewTabURL;
-
-  // The frame should cover the visible space: either the full view if it is a
-  // non-incognito NTP or the area between the toolbars.
-  if (isNTP && !_isOffTheRecord && !CanShowTabStrip(self)) {
-    return self.view.bounds;
-  }
-  if (self.ntpCoordinator.isNTPActiveForCurrentWebState &&
-      self.webUsageEnabled) {
-    return [self ntpFrameForCurrentWebState];
-  }
-  return self.contentArea.bounds;
-}
-
 // Returns the frame for the foreground tab animation view.
 - (CGRect)foregroundTabAnimationViewFrameForWebState:(web::WebState*)webState {
   CHECK(!CanShowTabStrip(self), base::NotFatalUntil::M160);
@@ -3033,9 +2698,7 @@ bool IsFullscreenNextIAEnabled() {
                                isIncognito:(BOOL)isIncognito
                                 completion:(ProceduralBlock)completion {
   newPage.userInteractionEnabled = YES;
-  if (IsFullscreenRefactoringEnabled()) {
-    newPage.translatesAutoresizingMaskIntoConstraints = NO;
-  }
+  newPage.translatesAutoresizingMaskIntoConstraints = NO;
 
   // Do not resize the same view.
   if (webStateView != newPage) {
@@ -3073,9 +2736,7 @@ bool IsFullscreenNextIAEnabled() {
   // it is the NTP.
   UIView* newPage = [self viewForWebState:webState];
   DCHECK(newPage);
-  if (IsFullscreenRefactoringEnabled()) {
-    newPage.translatesAutoresizingMaskIntoConstraints = YES;
-  }
+  newPage.translatesAutoresizingMaskIntoConstraints = YES;
   GURL tabURL = webState->GetVisibleURL();
   // Toolbar snapshot is only used for the UIRefresh animation.
   UIView* toolbarSnapshot;
@@ -3084,9 +2745,7 @@ bool IsFullscreenNextIAEnabled() {
   BOOL isIncognito = _isOffTheRecord;
   BOOL useDeviceCornerRadius = NO;
 
-  if (IsFullscreenRefactoringEnabled()) {
-    newPage.frame = [self foregroundTabAnimationViewFrameForWebState:webState];
-  }
+  newPage.frame = [self foregroundTabAnimationViewFrameForWebState:webState];
 
   if (isNTP && !isIncognito && !CanShowTabStrip(self)) {
     // Add a snapshot of the primary toolbar to the background as the

@@ -4,8 +4,6 @@
 
 source_set("ui_bundled") {
   sources = [
-    "animated_scoped_fullscreen_disabler.h",
-    "animated_scoped_fullscreen_disabler.mm",
     "fullscreen_controller.h",
     "fullscreen_controller_observer.h",
     "fullscreen_controller_observer.mm",
@@ -95,7 +93,6 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "fullscreen_model_unittest.mm",
-    "fullscreen_ui_updater_unittest.mm",
     "fullscreen_web_state_list_observer_unittest.mm",
     "fullscreen_web_state_observer_unittest.mm",
     "fullscreen_web_view_resizer_unittest.mm",

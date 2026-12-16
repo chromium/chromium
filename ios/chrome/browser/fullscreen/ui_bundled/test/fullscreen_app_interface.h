@@ -25,9 +25,6 @@ typedef NS_ENUM(NSInteger, GREYDirection);
 // 0 if unavailable.
 + (CGFloat)currentWindowHeight;
 
-// Returns whether FullscreenRefactoring is enabled.
-+ (BOOL)isFullscreenRefactoringEnabled;
-
 // Returns whether the active web view is scrolled to the bottom.
 + (BOOL)isScrolledToBottom;
 

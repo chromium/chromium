@@ -57,11 +57,6 @@
   return 0;
 }
 
-- (FullscreenController*)fullscreenControllerForOverscrollActionsController:
-    (OverscrollActionsController*)controller {
-  return nullptr;
-}
-
 - (id<FullscreenCommands>)fullscreenHandlerForOverscrollActionsController:
     (OverscrollActionsController*)controller {
   return nil;

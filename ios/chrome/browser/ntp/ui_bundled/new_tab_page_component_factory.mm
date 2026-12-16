@@ -41,7 +41,6 @@
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service_factory.h"
@@ -148,10 +147,8 @@
                 featureEngagementTracker:tracker
                    aimEligibilityService:aimEligibilityService
                   aiModeButtonServiceIOS:aiModeButtonServiceIOS
-                  fullscreenBrowserAgent:IsFullscreenRefactoringEnabled()
-                                             ? FullscreenBrowserAgent::
-                                                   FromBrowser(browser)
-                                             : nullptr];
+                  fullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
+                                             browser)];
 }
 
 - (NewTabPageViewController*)NTPViewController {

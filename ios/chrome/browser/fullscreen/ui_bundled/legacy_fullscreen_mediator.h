@@ -13,10 +13,10 @@
 #import "base/memory/weak_ptr.h"
 #import "base/observer_list.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_animator.h"
+#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller_observer.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_model_observer.h"
 
 class FullscreenController;
-class FullscreenControllerObserver;
 enum class FullscreenModeTransitionTrigger;
 enum class FullscreenModelScrollDirection;
 @class FullscreenResetAnimator;

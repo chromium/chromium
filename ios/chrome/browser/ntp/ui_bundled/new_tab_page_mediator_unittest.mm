@@ -181,10 +181,15 @@ class NewTabPageMediatorTest : public PlatformTest {
   }
 
   /// Creates mediator with optional `aim_eligibility_service` and
-  /// `fullscreen_browser_agent`.
+  /// `fullscreen_browser_agent` (defaults to the test browser's agent).
   void CreateMediator(
       bool with_aim_eligibility_service = false,
       FullscreenBrowserAgent* fullscreen_browser_agent = nullptr) {
+    if (!fullscreen_browser_agent) {
+      FullscreenBrowserAgent::CreateForBrowser(browser_.get());
+      fullscreen_browser_agent =
+          FullscreenBrowserAgent::FromBrowser(browser_.get());
+    }
     ChromeAccountManagerService* account_manager_service =
         ChromeAccountManagerServiceFactory::GetForProfile(profile_.get());
     HomeBackgroundCustomizationService* background_customization_service =
@@ -624,12 +629,9 @@ TEST_F(NewTabPageMediatorTest, TestFetchCustomBackground_NewURL) {
 }
 
 // Tests that the scroll consumer receives feed bottom inset updates from
-// FullscreenBrowserAgent when ChromeNextIa and FullscreenRefactoring are
-// enabled.
+// `FullscreenBrowserAgent` when ChromeNextIa is enabled.
 TEST_F(NewTabPageMediatorTest, TestFeedBottomInsetWithChromeNextIa) {
-  scoped_feature_list_.InitWithFeatures(
-      /*enabled_features=*/{kChromeNextIa, kFullscreenRefactoring},
-      /*disabled_features=*/{});
+  scoped_feature_list_.InitAndEnableFeature(kChromeNextIa);
   FullscreenBrowserAgent::CreateForBrowser(browser_.get());
   FullscreenBrowserAgent* fullscreen_browser_agent =
       FullscreenBrowserAgent::FromBrowser(browser_.get());

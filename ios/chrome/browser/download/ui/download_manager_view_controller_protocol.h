@@ -9,7 +9,6 @@
 
 @protocol DownloadManagerViewControllerDelegate;
 class FullscreenBrowserAgent;
-class FullscreenController;
 @class LayoutGuideCenter;
 
 // Base protocol for the DownloadManagerViewController.
@@ -25,9 +24,6 @@ class FullscreenController;
 
 // View to use as source for the "Open in" popover.
 @property(nonatomic, readonly) UIView* openInSourceView;
-
-// Sets the fullscreen controller to update UI on fullscreen changes.
-- (void)setFullscreenController:(FullscreenController*)fullscreenController;
 
 // Sets the fullscreen browser agent to update UI on fullscreen changes.
 - (void)setFullscreenBrowserAgent:

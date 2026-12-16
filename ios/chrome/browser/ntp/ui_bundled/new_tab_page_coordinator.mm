@@ -1900,12 +1900,6 @@
   return -[self headerInsetForOverscrollActionsController:controller];
 }
 
-- (FullscreenController*)fullscreenControllerForOverscrollActionsController:
-    (OverscrollActionsController*)controller {
-  // Fullscreen isn't supported here.
-  return nullptr;
-}
-
 - (id<FullscreenCommands>)fullscreenHandlerForOverscrollActionsController:
     (OverscrollActionsController*)controller {
   // Fullscreen isn't supported here.

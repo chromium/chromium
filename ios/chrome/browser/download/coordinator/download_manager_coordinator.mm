@@ -44,7 +44,6 @@
 #import "ios/chrome/browser/drive/model/drive_service_factory.h"
 #import "ios/chrome/browser/drive/model/upload_task.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/overlays/model/public/common/confirmation/confirmation_overlay_response.h"
@@ -149,15 +148,9 @@
   _viewController.incognito = isIncognito;
 
   if (_shouldObserveFullscreen) {
-    if (IsFullscreenRefactoringEnabled()) {
-      FullscreenBrowserAgent* fullscreenBrowserAgent =
-          FullscreenBrowserAgent::FromBrowser(self.browser);
-      [_viewController setFullscreenBrowserAgent:fullscreenBrowserAgent];
-    } else {
-      FullscreenController* fullscreenController =
-          FullscreenController::FromBrowser(self.browser);
-      [_viewController setFullscreenController:fullscreenController];
-    }
+    FullscreenBrowserAgent* fullscreenBrowserAgent =
+        FullscreenBrowserAgent::FromBrowser(self.browser);
+    [_viewController setFullscreenBrowserAgent:fullscreenBrowserAgent];
   }
 
   _mediator.SetIsIncognito(isIncognito);
@@ -209,11 +202,7 @@
     [self.presenter dismissAnimated:self.animatesPresentation];
     // Prevent delegate callbacks for stopped coordinator.
     _viewController.delegate = nil;
-    if (IsFullscreenRefactoringEnabled()) {
-      [_viewController setFullscreenBrowserAgent:nullptr];
-    } else {
-      [_viewController setFullscreenController:nullptr];
-    }
+    [_viewController setFullscreenBrowserAgent:nullptr];
     _viewController = nil;
   }
 
@@ -335,21 +324,11 @@
                adaptToFullscreen:(bool)adaptToFullscreen {
   _shouldObserveFullscreen = adaptToFullscreen;
   if (adaptToFullscreen) {
-    if (IsFullscreenRefactoringEnabled()) {
-      FullscreenBrowserAgent* fullscreenBrowserAgent =
-          FullscreenBrowserAgent::FromBrowser(self.browser);
-      [_viewController setFullscreenBrowserAgent:fullscreenBrowserAgent];
-    } else {
-      FullscreenController* fullscreenController =
-          FullscreenController::FromBrowser(self.browser);
-      [_viewController setFullscreenController:fullscreenController];
-    }
+    FullscreenBrowserAgent* fullscreenBrowserAgent =
+        FullscreenBrowserAgent::FromBrowser(self.browser);
+    [_viewController setFullscreenBrowserAgent:fullscreenBrowserAgent];
   } else {
-    if (IsFullscreenRefactoringEnabled()) {
-      [_viewController setFullscreenBrowserAgent:nullptr];
-    } else {
-      [_viewController setFullscreenController:nullptr];
-    }
+    [_viewController setFullscreenBrowserAgent:nullptr];
   }
 }
 

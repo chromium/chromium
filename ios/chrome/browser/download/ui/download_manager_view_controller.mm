@@ -16,9 +16,6 @@
 #import "ios/chrome/browser/download/ui/radial_progress_view.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer_bridge.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_animator.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_element.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_updater.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/file_size_util.h"
@@ -145,8 +142,7 @@ UIImageView* CreateProgressIcon(Symbol symbol) {
 
 }  // namespace
 
-@interface DownloadManagerViewController () <FullscreenBrowserAgentObserving,
-                                             FullscreenUIElement> {
+@interface DownloadManagerViewController () <FullscreenBrowserAgentObserving> {
   NSString* _fileName;
   NSString* _originatingHost;
   int64_t _countOfBytesReceived;
@@ -202,12 +198,6 @@ UIImageView* CreateProgressIcon(Symbol symbol) {
 @end
 
 @implementation DownloadManagerViewController {
-  // A FullscreenController to hide the UI along the toolbar.
-  raw_ptr<FullscreenController> _fullscreenController;
-
-  // Bridge to observe `_fullscreenController`.
-  std::unique_ptr<FullscreenUIUpdater> _fullscreenUIUpdater;
-
   // A FullscreenBrowserAgent to hide the UI during fullscreen.
   raw_ptr<FullscreenBrowserAgent> _fullscreenBrowserAgent;
 
@@ -436,19 +426,6 @@ UIImageView* CreateProgressIcon(Symbol symbol) {
 
 - (UIView*)openInSourceView {
   return self.openInButton;
-}
-
-- (void)setFullscreenController:(FullscreenController*)fullscreenController {
-  if (_fullscreenController) {
-    _fullscreenUIUpdater.reset();
-    self.view.alpha = 1;
-  }
-  _fullscreenController = fullscreenController;
-  if (_fullscreenController) {
-    _fullscreenUIUpdater =
-        std::make_unique<FullscreenUIUpdater>(_fullscreenController, self);
-    [self updateForFullscreenProgress:_fullscreenController->GetProgress()];
-  }
 }
 
 - (void)setFullscreenBrowserAgent:
@@ -1008,27 +985,6 @@ UIImageView* CreateProgressIcon(Symbol symbol) {
   }
 }
 
-#pragma mark - FullscreenUIElement
-
-- (void)updateForFullscreenProgress:(CGFloat)progress {
-  CGFloat alphaValue = fmax((progress - 0.85) / 0.15, 0);
-  self.view.alpha = alphaValue;
-}
-
-- (void)updateForFullscreenEnabled:(BOOL)enabled {
-  if (!enabled) {
-    [self updateForFullscreenProgress:1];
-  }
-}
-
-- (void)animateFullscreenWithAnimator:(FullscreenAnimator*)animator {
-  __weak __typeof(self) weakSelf = self;
-  CGFloat finalProgress = animator.finalProgress;
-  [animator addAnimations:^{
-    [weakSelf updateForFullscreenProgress:finalProgress];
-  }];
-}
-
 #pragma mark - FullscreenBrowserAgentObserving
 
 - (void)fullscreenDidUpdateState:(FullscreenBrowserAgent*)agent {
@@ -1194,6 +1150,12 @@ UIImageView* CreateProgressIcon(Symbol symbol) {
 }
 
 #pragma mark - Private
+
+// Fades the view out as the bottom toolbar collapses for fullscreen.
+- (void)updateForFullscreenProgress:(CGFloat)progress {
+  CGFloat alphaValue = fmax((progress - 0.85) / 0.15, 0);
+  self.view.alpha = alphaValue;
+}
 
 // Adds constraints to position `self.bottomMarginGuide` above the bottom safe
 // area and secondary toolbar.

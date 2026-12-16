@@ -6,8 +6,6 @@
 
 #import <WebKit/WebKit.h>
 
-#import "base/test/scoped_feature_list.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request_config.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request_queue.h"
@@ -18,7 +16,6 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_opener.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -67,36 +64,12 @@ DEFINE_STATELESS_OVERLAY_REQUEST_CONFIG(kConfig);
 
 @end
 
-// Configures `kFullscreenRefactoring` before `web::WebTaskEnvironment` starts
-// worker threads and tears it down after they finish.
-class OverlayFullscreenRefactoringFeatureState {
- protected:
-  explicit OverlayFullscreenRefactoringFeatureState(
-      bool fullscreen_refactoring_enabled) {
-    if (fullscreen_refactoring_enabled) {
-      feature_list_.InitAndEnableFeature(kFullscreenRefactoring);
-    } else {
-      feature_list_.InitWithFeatures({},
-                                     {kChromeNextIa, kFullscreenRefactoring});
-    }
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-// Test fixture for OverlayPresentationContextFullscreenDisabler, parameterized
-// by whether `kFullscreenRefactoring` is enabled.
-class OverlayPresentationContextFullscreenDisablerTest
-    : public PlatformTest,
-      public testing::WithParamInterface<bool>,
-      private OverlayFullscreenRefactoringFeatureState {
+// Test fixture for OverlayPresentationContextFullscreenDisabler.
+class OverlayPresentationContextFullscreenDisablerTest : public PlatformTest {
  public:
-  OverlayPresentationContextFullscreenDisablerTest()
-      : OverlayFullscreenRefactoringFeatureState(GetParam()) {
+  OverlayPresentationContextFullscreenDisablerTest() {
     profile_ = TestProfileIOS::Builder().Build();
     browser_ = std::make_unique<TestBrowser>(profile_.get());
-    FullscreenController::CreateForBrowser(browser_.get());
     fake_fullscreen_handler_ =
         [[FakeOverlayFullscreenCommandsHandler alloc] init];
     [browser_->GetCommandDispatcher()
@@ -130,10 +103,7 @@ class OverlayPresentationContextFullscreenDisablerTest
   }
 
   bool fullscreen_enabled() {
-    if (GetParam()) {
-      return fake_fullscreen_handler_.disabledCount == 0;
-    }
-    return FullscreenController::FromBrowser(browser_.get())->IsEnabled();
+    return fake_fullscreen_handler_.disabledCount == 0;
   }
   OverlayPresenter* overlay_presenter() {
     return OverlayPresenter::FromBrowser(browser_.get(), kModality);
@@ -156,7 +126,7 @@ class OverlayPresentationContextFullscreenDisablerTest
 
 // Tests that OverlayPresentationContextFullscreenDisabler disables fullscreen
 // when overlays are displayed.
-TEST_P(OverlayPresentationContextFullscreenDisablerTest,
+TEST_F(OverlayPresentationContextFullscreenDisablerTest,
        DisableForPresentedOverlays) {
   ASSERT_TRUE(fullscreen_enabled());
 
@@ -169,11 +139,3 @@ TEST_P(OverlayPresentationContextFullscreenDisablerTest,
   queue()->CancelAllRequests();
   EXPECT_TRUE(fullscreen_enabled());
 }
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         OverlayPresentationContextFullscreenDisablerTest,
-                         testing::Bool(),
-                         [](const testing::TestParamInfo<bool>& info) {
-                           return info.param ? "FullscreenRefactoring"
-                                             : "LegacyFullscreen";
-                         });

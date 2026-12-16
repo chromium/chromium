@@ -332,7 +332,6 @@ void EnableEnterpriseUrlFilteringPrefs() {
       std::string("--mark_as_allowlisted_for_real_time=") + _safeURL1.spec());
   config.relaunch_policy = ForceRelaunchByCleanShutdown;
   config.features_enabled.push_back(kChromeNextIa);
-  config.features_enabled.push_back(kFullscreenRefactoring);
   return config;
 }
 

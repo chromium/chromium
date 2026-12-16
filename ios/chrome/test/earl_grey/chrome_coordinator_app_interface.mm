@@ -38,7 +38,6 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_opener.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/snackbar/ui_bundled/snackbar_coordinator.h"
@@ -331,9 +330,7 @@
   StartSurfaceRecentTabBrowserAgent::CreateForBrowser(browser);
   BrowserViewVisibilityNotifierBrowserAgent::CreateForBrowser(browser);
   DiscoverFeedVisibilityBrowserAgent::CreateForBrowser(browser);
-  if (IsFullscreenRefactoringEnabled()) {
-    FullscreenBrowserAgent::CreateForBrowser(browser);
-  }
+  FullscreenBrowserAgent::CreateForBrowser(browser);
 
   // Create a dummy view for top omnibox to satisfy LayoutGuideCenter checks
   // in minimal UI tests.
