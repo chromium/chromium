@@ -8942,9 +8942,6 @@ crbug.com/527852129 [ Mac ] external/wpt/scroll-animations/animation-trigger/ani
 crbug.com/527852129 [ Linux ] virtual/compositor-timeline-trigger/external/wpt/scroll-animations/animation-trigger/animation-trigger-state.tentative.html [ Failure Pass ]
 crbug.com/527852129 [ Mac ] virtual/compositor-timeline-trigger/external/wpt/scroll-animations/animation-trigger/animation-trigger-state.tentative.html [ Failure Pass ]
 
-# Gardener 2026-10-01
-crbug.com/564804235 inspector-protocol/emulation/device-emulation-text-size-adjust-two-pages.js [ Failure ]
-
 # Gardener 2026-10-05
 # Only failing on win10 WebKit
 crbug.com/569679632 [ Win ] bindings/pass-as-span.html [ Failure Pass ]

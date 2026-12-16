@@ -702,9 +702,6 @@ bool DevToolsEmulator::SetForceTextSizeAdjust(bool force_text_size_adjust) {
       enabled) {
     return false;
   }
-  // TODO(https://crbug.com/564804235): `SetTextSizeAdjustEnabled` does not
-  // clear `MatchedPropertiesCache`, so already-rendered elements only update
-  // after navigation or cache invalidation.
   web_view_->GetPage()->GetSettings().SetTextSizeAdjustEnabled(enabled);
 
   return true;

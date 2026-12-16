@@ -8,9 +8,6 @@
       'Tests Emulation.setDeviceMetricsOverride(textLayoutMode) affects CSS text-size-adjust.');
 
   async function getState() {
-    // Navigate to apply text-size-adjust changes (https://crbug.com/564804235).
-    await session.navigate('about:blank');
-    await page.loadHTML(html);
     return await session.evaluate(() => {
       const unadjusted = parseFloat(
           getComputedStyle(document.getElementById('unadjusted')).fontSize);
@@ -36,6 +33,7 @@
     deviceScaleFactor: 1,
   };
 
+  await page.loadHTML(html);
   const initialState = await getState();
 
   testRunner.log('1. Mobile: false, textLayoutMode: "mobile"');
@@ -44,7 +42,7 @@
     mobile: false,
     textLayoutMode: 'mobile',
   });
-  await assertState(true, 'text-size-adjust is applied after navigation');
+  await assertState(true, 'text-size-adjust is applied');
 
   testRunner.log('2. Mobile: false, textLayoutMode: "default"');
   await dp.Emulation.setDeviceMetricsOverride({
@@ -52,9 +50,8 @@
     mobile: false,
     textLayoutMode: 'default',
   });
-  await assertState(
-      initialState,
-      'text-size-adjust is restored to initial default after navigation');
+  await assertState(initialState,
+                    'text-size-adjust is restored to initial default');
 
   testRunner.log('3. Mobile: true, textLayoutMode: "default"');
   await dp.Emulation.setDeviceMetricsOverride({
@@ -62,7 +59,7 @@
     mobile: true,
     textLayoutMode: 'default',
   });
-  await assertState(true, 'text-size-adjust is applied after navigation');
+  await assertState(true, 'text-size-adjust is applied');
 
   testRunner.log('4. Mobile: true, textLayoutMode: "mobile"');
   await dp.Emulation.setDeviceMetricsOverride({
@@ -70,27 +67,25 @@
     mobile: true,
     textLayoutMode: 'mobile',
   });
-  await assertState(true, 'text-size-adjust is applied after navigation');
+  await assertState(true, 'text-size-adjust is applied');
 
   testRunner.log('5. Defaulting when textLayoutMode is omitted');
   await dp.Emulation.setDeviceMetricsOverride({
     ...baseMetrics,
     mobile: false,
   });
-  await assertState(
-      initialState, 'mobile: false restores initial default after navigation');
+  await assertState(initialState, 'mobile: false restores initial default');
 
   await dp.Emulation.setDeviceMetricsOverride({
     ...baseMetrics,
     mobile: true,
   });
-  await assertState(true, 'mobile: true applies text-size-adjust after navigation');
+  await assertState(true, 'mobile: true applies text-size-adjust');
 
   testRunner.log('6. Clear device metrics override');
   await dp.Emulation.clearDeviceMetricsOverride();
-  await assertState(
-      initialState,
-      'text-size-adjust is restored to initial default after navigation');
+  await assertState(initialState,
+                    'text-size-adjust is restored to initial default');
 
   testRunner.completeTest();
 })
