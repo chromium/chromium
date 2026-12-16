@@ -537,6 +537,7 @@ class CORE_EXPORT HTMLSelectElement final
     return !IsRequiredFormControl();
   }
   bool IsRequiredFormControl() const override;
+  bool SupportsRequired() const override { return true; }
 
   bool HasPlaceholderLabelOption() const;
 

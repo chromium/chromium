@@ -114,6 +114,7 @@
 #include "third_party/blink/renderer/core/html/media/html_media_element.h"
 #include "third_party/blink/renderer/core/html/parser/html_parser_idioms.h"
 #include "third_party/blink/renderer/core/html/shadow/shadow_element_names.h"
+#include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/input/context_menu_allowed_scope.h"
 #include "third_party/blink/renderer/core/input/event_handler.h"
 #include "third_party/blink/renderer/core/input_type_names.h"
@@ -9259,6 +9260,28 @@ bool AXObject::SupportsARIAReadOnly() const {
   }
 
   return false;
+}
+
+bool AXObject::SupportsARIARequired() const {
+  if (RoleSupportsAriaAttribute(RoleValue(), html_names::kAriaRequiredAttr)) {
+    return true;
+  }
+
+  // TODO(accessibility): The ARIA spec says `aria-required` is supported on
+  // radiogroup, not individual radio buttons. However, the
+  // `aria-required-changed.html` test uses `aria-required` directly on a radio
+  // button and expects it to be supported.
+  // See https://github.com/w3c/aria/issues/2669.
+  return RoleValue() == ax::mojom::blink::Role::kRadioButton;
+}
+
+bool AXObject::SupportsRequired() const {
+  if (auto* form_control = DynamicTo<HTMLFormControlElement>(GetNode());
+      form_control && form_control->SupportsRequired()) {
+    return true;
+  }
+
+  return SupportsARIARequired();
 }
 
 ax::mojom::blink::Role AXObject::ButtonRoleType() const {

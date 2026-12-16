@@ -1,0 +1,35 @@
+Tests that CDP exposes the required property on all supporting roles.
+#checkbox-required: role=checkbox required=true (boolean)
+#checkbox-optional: role=checkbox required=false (boolean)
+#aria-checkbox-required: role=checkbox required=true (boolean)
+#switch-required: role=switch required=true (boolean)
+#switch-optional: role=switch required=false (boolean)
+#radio-required: role=radio required=true (boolean)
+#radio-optional: role=radio required=false (boolean)
+#aria-radio-required: role=radio required=true (boolean)
+#aria-radio-optional: role=radio required=false (boolean)
+#search-required: role=searchbox required=true (boolean)
+#search-optional: role=searchbox required=false (boolean)
+#select-required: role=combobox required=true (boolean)
+#select-optional: role=combobox required=false (boolean)
+#listbox-required: role=listbox required=true (boolean)
+#date-required: role=Date required=true (boolean)
+#date-optional: role=Date required=false (boolean)
+#time-required: role=InputTime required=true (boolean)
+#time-optional: role=InputTime required=false (boolean)
+#datetime-required: role=DateTime required=true (boolean)
+#datetime-optional: role=DateTime required=false (boolean)
+#file-required: role=button required=true (boolean)
+#file-optional: role=button required=false (boolean)
+#text-required: role=textbox required=true (boolean)
+#text-optional: role=textbox required=false (boolean)
+#textarea-required: role=textbox required=true (boolean)
+#textarea-optional: role=textbox required=false (boolean)
+#button: role=button required=<absent>
+#button-aria-required: role=button required=<absent>
+#button-required: role=button required=<absent>
+#range-required: role=slider required=<absent>
+#color-required: role=ColorWell required=<absent>
+#fieldset-required: role=group required=<absent>
+#output-required: role=status required=<absent>
+

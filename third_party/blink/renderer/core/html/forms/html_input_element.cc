@@ -710,6 +710,10 @@ bool HTMLInputElement::SupportsReadOnly() const {
   return input_type_->SupportsReadOnly();
 }
 
+bool HTMLInputElement::SupportsRequired() const {
+  return input_type_->SupportsRequired();
+}
+
 const AtomicString& HTMLInputElement::FormControlTypeAsString() const {
   return input_type_->FormControlTypeAsString();
 }

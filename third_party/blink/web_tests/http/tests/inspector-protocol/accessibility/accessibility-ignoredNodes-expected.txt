@@ -478,6 +478,13 @@ RootWebArea
             }
         }
         [3] : {
+            name : required
+            value : {
+                type : boolean
+                value : false
+            }
+        }
+        [4] : {
             name : expanded
             value : {
                 type : booleanOrUndefined

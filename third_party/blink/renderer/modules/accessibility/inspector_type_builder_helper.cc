@@ -398,21 +398,6 @@ bool RoleAllowsReadonly(ax::mojom::blink::Role role) {
          role == ax::mojom::blink::Role::kTreeGrid;
 }
 
-bool RoleAllowsRequired(ax::mojom::blink::Role role) {
-  return role == ax::mojom::blink::Role::kComboBoxGrouping ||
-         role == ax::mojom::blink::Role::kComboBoxMenuButton ||
-         role == ax::mojom::blink::Role::kGridCell ||
-         role == ax::mojom::blink::Role::kListBox ||
-         role == ax::mojom::blink::Role::kRadioGroup ||
-         role == ax::mojom::blink::Role::kSpinButton ||
-         role == ax::mojom::blink::Role::kTextField ||
-         role == ax::mojom::blink::Role::kTextFieldWithComboBox ||
-         role == ax::mojom::blink::Role::kTree ||
-         role == ax::mojom::blink::Role::kColumnHeader ||
-         role == ax::mojom::blink::Role::kRowHeader ||
-         role == ax::mojom::blink::Role::kTreeGrid;
-}
-
 void FillWidgetProperties(AXObject& ax_object,
                           const ui::AXNodeData& node_data,
                           protocol::Array<AXProperty>& properties) {
@@ -466,7 +451,7 @@ void FillWidgetProperties(AXObject& ax_object,
                            ax::mojom::blink::Restriction::kReadOnly)));
   }
 
-  if (RoleAllowsRequired(role)) {
+  if (ax_object.SupportsRequired()) {
     properties.emplace_back(CreateProperty(
         AXPropertyNameEnum::Required,
         CreateBooleanValue(

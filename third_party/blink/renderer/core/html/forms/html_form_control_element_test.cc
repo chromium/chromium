@@ -257,6 +257,72 @@ TEST_F(HTMLFormControlElementTest, IsReadOnly) {
   EXPECT_TRUE(textarea->IsReadOnly());
 }
 
+TEST_F(HTMLFormControlElementTest, SupportsRequired) {
+  SetHtmlInnerHTML(
+      "<body>"
+      "<input id=text type=text required>"
+      "<input id=file-opt type=file>"
+      "<input id=file-req type=file required>"
+      "<input id=checkbox type=checkbox>"
+      "<input id=radio type=radio>"
+      "<input id=date type=date>"
+      "<input id=range type=range required>"
+      "<input id=color type=color required>"
+      "<input id=submit type=submit required>"
+      "<input id=btn-input type=button required>"
+      "<select id=sel required><option>Option</option></select>"
+      "<textarea id=textarea required></textarea>"
+      "<button id=btn required>Click Me</button>"
+      "<fieldset id=fieldset required></fieldset>"
+      "<output id=output required></output>"
+      "</body>");
+
+  auto* text = To<HTMLFormControlElement>(GetElementById("text"));
+  auto* file_opt = To<HTMLFormControlElement>(GetElementById("file-opt"));
+  auto* file_req = To<HTMLFormControlElement>(GetElementById("file-req"));
+  auto* checkbox = To<HTMLFormControlElement>(GetElementById("checkbox"));
+  auto* radio = To<HTMLFormControlElement>(GetElementById("radio"));
+  auto* date = To<HTMLFormControlElement>(GetElementById("date"));
+  auto* range = To<HTMLFormControlElement>(GetElementById("range"));
+  auto* color = To<HTMLFormControlElement>(GetElementById("color"));
+  auto* submit = To<HTMLFormControlElement>(GetElementById("submit"));
+  auto* btn_input = To<HTMLFormControlElement>(GetElementById("btn-input"));
+  auto* sel = To<HTMLFormControlElement>(GetElementById("sel"));
+  auto* textarea = To<HTMLFormControlElement>(GetElementById("textarea"));
+  auto* btn = To<HTMLFormControlElement>(GetElementById("btn"));
+  auto* fieldset = To<HTMLFormControlElement>(GetElementById("fieldset"));
+  auto* output = To<HTMLFormControlElement>(GetElementById("output"));
+
+  EXPECT_TRUE(text->SupportsRequired());
+  EXPECT_TRUE(text->IsRequiredFormControl());
+  EXPECT_TRUE(file_opt->SupportsRequired());
+  EXPECT_FALSE(file_opt->IsRequiredFormControl());
+  EXPECT_TRUE(file_req->SupportsRequired());
+  EXPECT_TRUE(file_req->IsRequiredFormControl());
+  EXPECT_TRUE(checkbox->SupportsRequired());
+  EXPECT_TRUE(radio->SupportsRequired());
+  EXPECT_TRUE(date->SupportsRequired());
+  EXPECT_TRUE(sel->SupportsRequired());
+  EXPECT_TRUE(sel->IsRequiredFormControl());
+  EXPECT_TRUE(textarea->SupportsRequired());
+  EXPECT_TRUE(textarea->IsRequiredFormControl());
+
+  EXPECT_FALSE(range->SupportsRequired());
+  EXPECT_FALSE(range->IsRequiredFormControl());
+  EXPECT_FALSE(color->SupportsRequired());
+  EXPECT_FALSE(color->IsRequiredFormControl());
+  EXPECT_FALSE(submit->SupportsRequired());
+  EXPECT_FALSE(submit->IsRequiredFormControl());
+  EXPECT_FALSE(btn_input->SupportsRequired());
+  EXPECT_FALSE(btn_input->IsRequiredFormControl());
+  EXPECT_FALSE(btn->SupportsRequired());
+  EXPECT_FALSE(btn->IsRequiredFormControl());
+  EXPECT_FALSE(fieldset->SupportsRequired());
+  EXPECT_FALSE(fieldset->IsRequiredFormControl());
+  EXPECT_FALSE(output->SupportsRequired());
+  EXPECT_FALSE(output->IsRequiredFormControl());
+}
+
 class AutofillTestChromeClient : public EmptyChromeClient {
  public:
   bool IsAutofillableElement(const HTMLFormControlElement& element) override {

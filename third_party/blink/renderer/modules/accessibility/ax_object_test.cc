@@ -5436,5 +5436,68 @@ Line 2</pre>
   EXPECT_EQ(br_frame_bounds, ax_br->GetBoundsInFrameCoordinates());
 }
 
+TEST_F(AccessibilityTest, SupportsRequiredAndIsRequired) {
+  SetBodyInnerHTML(R"HTML(
+    <input id="file-optional" type="file">
+    <input id="file-required" type="file" required>
+    <select id="select-optional"><option>A</option></select>
+    <select id="select-required" required><option>A</option></select>
+    <textarea id="textarea-optional"></textarea>
+    <textarea id="textarea-required" required></textarea>
+    <input id="range-required" type="range" required>
+    <input id="color-required" type="color" required>
+    <button id="button-required" required>Click</button>
+    <button id="button-aria-required" aria-required="true">Click</button>
+    <fieldset id="fieldset-required" required></fieldset>
+    <output id="output-required" required></output>
+    <div id="switch-optional" role="switch"></div>
+    <div id="switch-required" role="switch" aria-required="true"></div>
+    <div id="radio-aria-required" role="radio" aria-required="true"></div>
+    <input id="button-as-checkbox" type="button" role="checkbox"
+           aria-required="true">
+  )HTML");
+
+  auto expect_required = [&](const char* id, bool supports_required,
+                             bool is_required) {
+    AXObject* obj = GetAXObjectByElementId(id);
+    ASSERT_NE(nullptr, obj) << id;
+    EXPECT_EQ(supports_required, obj->SupportsRequired()) << id;
+    EXPECT_EQ(is_required, obj->IsRequired()) << id;
+  };
+
+  expect_required("file-optional", /*supports_required=*/true,
+                  /*is_required=*/false);
+  expect_required("file-required", /*supports_required=*/true,
+                  /*is_required=*/true);
+  expect_required("select-optional", /*supports_required=*/true,
+                  /*is_required=*/false);
+  expect_required("select-required", /*supports_required=*/true,
+                  /*is_required=*/true);
+  expect_required("textarea-optional", /*supports_required=*/true,
+                  /*is_required=*/false);
+  expect_required("textarea-required", /*supports_required=*/true,
+                  /*is_required=*/true);
+  expect_required("range-required", /*supports_required=*/false,
+                  /*is_required=*/false);
+  expect_required("color-required", /*supports_required=*/false,
+                  /*is_required=*/false);
+  expect_required("button-required", /*supports_required=*/false,
+                  /*is_required=*/false);
+  expect_required("button-aria-required", /*supports_required=*/false,
+                  /*is_required=*/false);
+  expect_required("fieldset-required", /*supports_required=*/false,
+                  /*is_required=*/false);
+  expect_required("output-required", /*supports_required=*/false,
+                  /*is_required=*/false);
+  expect_required("switch-optional", /*supports_required=*/true,
+                  /*is_required=*/false);
+  expect_required("switch-required", /*supports_required=*/true,
+                  /*is_required=*/true);
+  expect_required("radio-aria-required", /*supports_required=*/true,
+                  /*is_required=*/true);
+  expect_required("button-as-checkbox", /*supports_required=*/true,
+                  /*is_required=*/true);
+}
+
 }  // namespace test
 }  // namespace blink

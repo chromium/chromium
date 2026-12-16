@@ -122,6 +122,7 @@ class CORE_EXPORT HTMLFormControlElement : public HTMLElement,
 
   bool IsReadOnly() const;
   virtual bool SupportsReadOnly() const { return false; }
+  virtual bool SupportsRequired() const { return false; }
   bool IsDisabledOrReadOnly() const;
 
   bool MayTriggerVirtualKeyboard() const override;

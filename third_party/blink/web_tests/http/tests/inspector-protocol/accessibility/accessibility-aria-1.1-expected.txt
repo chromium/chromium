@@ -293,13 +293,20 @@ Tests ARIA 1.1 accessibility markup.
             }
         }
         [2] : {
+            name : required
+            value : {
+                type : boolean
+                value : false
+            }
+        }
+        [3] : {
             name : checked
             value : {
                 type : tristate
                 value : true
             }
         }
-        [3] : {
+        [4] : {
             name : roledescription
             value : {
                 type : string

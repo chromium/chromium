@@ -3662,27 +3662,12 @@ AccessibilityExpanded AXNodeObject::IsExpanded() const {
 
 bool AXNodeObject::IsRequired() const {
   auto* form_control = DynamicTo<HTMLFormControlElement>(GetNode());
-  if (form_control && form_control->IsRequired())
+  if (form_control && form_control->IsRequiredFormControl()) {
     return true;
-
-  if (RoleSupportsAriaAttribute(RoleValue(), html_names::kAriaRequiredAttr)) {
-    if (IsAriaAttributeTrue(html_names::kAriaRequiredAttr)) {
-      return true;
-    }
   }
 
-  // TODO(accessibility): The ARIA spec says aria-required is supported on
-  // radiogroup, not individual radio buttons. However, the
-  // `aria-required-changed.html` test uses aria-required directly on a radio
-  // button and expects it to be supported.
-  // See https://github.com/w3c/aria/issues/2669.
-  if (RoleValue() == ax::mojom::blink::Role::kRadioButton) {
-    if (IsAriaAttributeTrue(html_names::kAriaRequiredAttr)) {
-      return true;
-    }
-  }
-
-  return false;
+  return SupportsARIARequired() &&
+         IsAriaAttributeTrue(html_names::kAriaRequiredAttr);
 }
 
 bool AXNodeObject::CanvasHasFallbackContent() const {

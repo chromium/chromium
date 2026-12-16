@@ -1025,6 +1025,8 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
 
   bool SupportsARIAExpanded() const;
   bool SupportsARIAReadOnly() const;
+  bool SupportsARIARequired() const;
+  bool SupportsRequired() const;
 
   // Returns 0-based index.
   int IndexInParent() const;
