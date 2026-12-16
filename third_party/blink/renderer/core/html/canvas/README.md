@@ -11,6 +11,7 @@ Contains canvas-related support classes, including:
 - base class for `CanvasImageSource` (used as source for `drawImage`)
 - base class for `ImageElements` (`HTMLImageElement` and `SVGImageElement`) that
 can be both a `CanvasImageSource` and a `ImageBitmapSource`
+- [HTML Canvas Accessibility Heuristics](accessibility_heuristics.md)
 
 For more information on the structure of canvas-related classes, check
 [Source/modules/canvas/README.md](../../../modules/canvas/README.md).

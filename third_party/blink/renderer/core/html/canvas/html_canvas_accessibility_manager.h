@@ -24,7 +24,8 @@ class HTMLCanvasElement;
 
 // HTMLCanvasAccessibilityManager contains the accessibility information of the
 // canvas element, determines if the canvas element needs accessibility support,
-// and adds the support if needed.
+// and adds the support if needed. See accessibility_heuristics.md in this
+// directory for the heuristic rules, precedence, edge cases, and validation.
 class CORE_EXPORT HTMLCanvasAccessibilityManager
     : public GarbageCollected<HTMLCanvasAccessibilityManager> {
  public:
@@ -89,7 +90,8 @@ class CORE_EXPORT HTMLCanvasAccessibilityManager
   HTMLCanvasAccessibilityManager& operator=(
       const HTMLCanvasAccessibilityManager&) = delete;
 
-  // Pure stateless heuristic computation.
+  // Pure stateless heuristic computation. See accessibility_heuristics.md for
+  // rule details and precedence.
   static HeuristicResult ComputeHeuristicResult(
       const HTMLCanvasElement& canvas_element,
       bool is_ignored);
