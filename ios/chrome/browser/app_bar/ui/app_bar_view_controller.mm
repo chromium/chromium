@@ -76,10 +76,6 @@ constexpr CGFloat kStackViewSpacing = 4;
 // The horizontal margins of the stack view in portrait and in landscape.
 constexpr CGFloat kStackViewHorizontalMargin = 8;
 constexpr CGFloat kStackViewLandscapeHorizontalMargin = 4;
-// Bottom inset reserved for the iOS Home Indicator (5 pt height + 8 pt bottom
-// margin) in portrait so icons sit equidistant from the top of the App Bar and
-// the Home Indicator.
-constexpr CGFloat kHomeIndicatorBottomInset = 13;
 
 // The inner padding of the buttons.
 constexpr CGFloat kButtonHorizontalPadding = 4;

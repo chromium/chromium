@@ -89,6 +89,7 @@
 #import "ios/chrome/browser/shared/public/commands/tab_picker_commands.h"
 #import "ios/chrome/browser/shared/public/commands/text_zoom_commands.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
+#import "ios/chrome/browser/shared/ui/util/layout_constants.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/named_guide.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
@@ -1205,31 +1206,64 @@ TEST_F(BrowserViewControllerVerticalSidebarTest,
   EXPECT_TRUE(sidebar.accessibilityElementsHidden);
 }
 
-// Tests that with no App Bar (e.g. on iPhone Duo), a shown bottom toolbar is at
-// the bottom of the screen, so its height includes the bottom safe area inset,
-// whatever the size classes.
+// Tests that with no App Bar (e.g. on iPhone Duo), a shown bottom toolbar caps
+// its bottom safe area inset to `kHomeIndicatorBottomInset` for both obscured
+// insets and its height constraint, across size classes, and does not exceed a
+// smaller (e.g. zero) safe area inset.
 TEST_F(BrowserViewControllerTest,
-       BottomToolbarAtScreenBottomIncludesBottomSafeArea) {
-  safe_area_provider_.fakeSafeArea =
-      UIEdgeInsetsMake(0.0, 0.0, kSafeAreaBottom, 0.0);
+       BottomToolbarAtScreenBottomCapsBottomSafeArea) {
+  static constexpr CGFloat kCollapsedToolbarHeight = 40.0;
   id toolbar_coordinator_mock = OCMPartialMock(toolbar_coordinator_);
   OCMStub([toolbar_coordinator_mock expandedSecondaryToolbarHeight])
       .andReturn(kExpandedToolbarHeight);
+  OCMStub([toolbar_coordinator_mock collapsedSecondaryToolbarHeight])
+      .andReturn(kCollapsedToolbarHeight);
   [scene_state_.layoutState
       setAppBarPosition:AppBarPosition::kNone
                 passKey:layout_state::LayoutStateTestPassKeyFactory::
                             CreateSceneKey()];
+  NSLayoutConstraint* height_constraint = SecondaryToolbarHeightConstraint();
+  ASSERT_TRUE(height_constraint);
+  id<FullscreenUIElement> fullscreen_element =
+      static_cast<id<FullscreenUIElement>>(bvc_);
   FullscreenBrowserAgent* fullscreen_agent =
       FullscreenBrowserAgent::FromBrowser(browser_.get());
   ASSERT_TRUE(fullscreen_agent);
 
-  for (UIUserInterfaceSizeClass size_class :
-       {UIUserInterfaceSizeClassRegular, UIUserInterfaceSizeClassCompact}) {
-    bvc_.traitOverrides.horizontalSizeClass = size_class;
-    [bvc_ updateTraitsIfNeeded];
-    fullscreen_agent->InvalidateInsetRange();
-    EXPECT_EQ(fullscreen_agent->max_insets().bottom,
-              kSafeAreaBottom + kExpandedToolbarHeight);
+  const struct {
+    CGFloat safe_area_bottom;
+    CGFloat expected_inset;
+  } kCases[] = {
+      {kSafeAreaBottom, kHomeIndicatorBottomInset},
+      // Non-zero top inset keeps the BVC on `fakeSafeArea` rather than falling
+      // back to `self.view.safeAreaInsets`.
+      {0.0, 0.0},
+  };
+
+  for (const auto& test_case : kCases) {
+    safe_area_provider_.fakeSafeArea =
+        UIEdgeInsetsMake(kSafeAreaTop, 0.0, test_case.safe_area_bottom, 0.0);
+    for (UIUserInterfaceSizeClass size_class :
+         {UIUserInterfaceSizeClassRegular, UIUserInterfaceSizeClassCompact}) {
+      SCOPED_TRACE(testing::Message()
+                   << "safe_area_bottom=" << test_case.safe_area_bottom
+                   << " size_class=" << size_class);
+      bvc_.traitOverrides.horizontalSizeClass = size_class;
+      [bvc_ updateTraitsIfNeeded];
+      fullscreen_agent->InvalidateInsetRange();
+
+      const CGFloat expected_expanded =
+          kExpandedToolbarHeight + test_case.expected_inset;
+      const CGFloat expected_collapsed =
+          kCollapsedToolbarHeight + test_case.expected_inset;
+      EXPECT_EQ(fullscreen_agent->max_insets().bottom, expected_expanded);
+      EXPECT_EQ(fullscreen_agent->min_insets().bottom, expected_collapsed);
+
+      [fullscreen_element updateForFullscreenProgress:1.0];
+      EXPECT_EQ(height_constraint.constant, expected_expanded);
+      [fullscreen_element updateForFullscreenProgress:0.0];
+      EXPECT_EQ(height_constraint.constant, expected_collapsed);
+    }
   }
 
   [toolbar_coordinator_mock stopMocking];

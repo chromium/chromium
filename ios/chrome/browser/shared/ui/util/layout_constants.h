@@ -13,6 +13,11 @@ extern const CGFloat kAppBarCornerRadius;
 // The maximum corner radius offset supported for layout transitions.
 extern const CGFloat kAppBarCornerRadiusMax;
 
+// Bottom inset reserved for the iOS Home Indicator (5 pt height + 8 pt bottom
+// margin) so bottom chrome elements sit equidistant from the top of their bar
+// and the Home Indicator.
+inline constexpr CGFloat kHomeIndicatorBottomInset = 13.0;
+
 // Spring constants for the assistant sheet transition animations.
 extern const CGFloat kAssistantSheetSpringStiffness;
 extern const CGFloat kAssistantSheetSpringDampingValue;

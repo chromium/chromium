@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/browser_view/ui_bundled/browser_view_controller.h"
 
+#import <algorithm>
 #import <optional>
 
 #import "base/apple/bundle_locations.h"
@@ -71,6 +72,7 @@
 #import "ios/chrome/browser/shared/public/commands/text_zoom_commands.h"
 #import "ios/chrome/browser/shared/public/commands/toolbar_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/util/layout_constants.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/named_guide.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
@@ -1289,7 +1291,7 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   }
 
   // Add the safe area inset to the toolbar height.
-  CGFloat unsafeHeight = self.rootSafeAreaInsets.bottom;
+  CGFloat unsafeHeight = [self bottomToolbarSafeAreaInset];
   return height + unsafeHeight;
 }
 
@@ -1559,14 +1561,15 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   if (sidebarInsets.right > 0) {
     callback(UIRectEdgeRight, sidebarInsets.right);
   }
-  CGFloat bottomInset = self.rootSafeAreaInsets.bottom;
+  CGFloat bottomInset = [self bottomToolbarSafeAreaInset];
   if (bottomInset <= 0) {
     return;
   }
   // Bottom UI elements report only their height above the bottom safe area, so
   // report `UIRectEdgeBottom` when the App Bar is at the bottom
   // (`AppBarPosition::kBottom`) or the bottom toolbar is at the bottom of the
-  // screen.
+  // screen (capped to `kHomeIndicatorBottomInset` to match the toolbar's own
+  // height).
   BOOL shouldReportBottomInset =
       self.layoutState.appBarPosition == AppBarPosition::kBottom ||
       [self isBottomToolbarAtScreenBottom];
@@ -2158,9 +2161,22 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   // the screen, with no App Bar below it.
   if (self.layoutState.appBarPosition == AppBarPosition::kBottom ||
       [self isBottomToolbarAtScreenBottom]) {
-    return self.rootSafeAreaInsets.bottom + height;
+    return [self bottomToolbarSafeAreaInset] + height;
   }
   return height;
+}
+
+// Returns the bottom safe area inset added below the bottom toolbar. When the
+// bottom toolbar sits at the bottom of the screen (with no App Bar below it),
+// caps the inset to `kHomeIndicatorBottomInset` — matching the App Bar — so the
+// toolbar absorbs the empty portion of the safe area above the Home Indicator
+// instead of stacking it below the pill.
+- (CGFloat)bottomToolbarSafeAreaInset {
+  CGFloat bottomInset = [self rootSafeAreaInsets].bottom;
+  if ([self isBottomToolbarAtScreenBottom]) {
+    return std::min(bottomInset, kHomeIndicatorBottomInset);
+  }
+  return bottomInset;
 }
 
 // Whether the bottom toolbar is shown at the bottom of the screen, with no App
