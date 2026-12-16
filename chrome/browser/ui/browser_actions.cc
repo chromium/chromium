@@ -475,6 +475,7 @@ void BrowserActions::InitializeBrowserActions() {
   InitializeToolbarAndMiscActions();
   InitializeNavigationActions();
   InitializeSubmenuActions();
+  InitializeActionAccelerators();
 }
 
 void BrowserActions::InitializeSidePanelActions() {
@@ -1844,6 +1845,8 @@ void BrowserActions::InitializeChromeMenuActions() {
               },
               bwi))
           .SetActionId(kActionDevToolsInspect)
+          .SetText(GetCleanTitleText(
+              l10n_util::GetStringUTF16(IDS_CONTENT_CONTEXT_INSPECTELEMENT)))
           .Build());
 
   root_action_item_->AddChild(
@@ -3213,6 +3216,8 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
               },
               bwi))
           .SetActionId(kActionCloseTab)
+          .SetText(GetCleanTitleText(
+              l10n_util::GetStringUTF16(IDS_TAB_CXMENU_CLOSETAB)))
           .Build());
 
   root_action_item_->AddChild(
@@ -3405,6 +3410,8 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
               },
               bwi))
           .SetActionId(kActionDuplicateTab)
+          .SetText(GetCleanTitleText(
+              l10n_util::GetStringUTF16(IDS_TAB_CXMENU_DUPLICATE)))
           .Build());
 
   root_action_item_->AddChild(
@@ -3624,6 +3631,8 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
               },
               bwi))
           .SetActionId(kActionCloseTabGroup)
+          .SetText(GetCleanTitleText(l10n_util::GetStringUTF16(
+              IDS_TAB_GROUP_HEADER_CXMENU_CLOSE_GROUP)))
           .Build());
 
   root_action_item_->AddChild(
@@ -3977,6 +3986,8 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
               },
               bwi))
           .SetActionId(kActionViewSource)
+          .SetText(
+              GetCleanTitleText(l10n_util::GetStringUTF16(IDS_VIEW_SOURCE)))
           .Build());
 
   root_action_item_->AddChild(
@@ -4100,6 +4111,8 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
               },
               bwi))
           .SetActionId(kActionDevToolsConsole)
+          .SetText(GetCleanTitleText(
+              l10n_util::GetStringUTF16(IDS_DEV_TOOLS_CONSOLE)))
           .Build());
 
   root_action_item_->AddChild(
@@ -4113,6 +4126,7 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
               },
               bwi))
           .SetActionId(kActionDevToolsToggle)
+          .SetText(GetCleanTitleText(l10n_util::GetStringUTF16(IDS_DEV_TOOLS)))
           .Build());
 
   root_action_item_->AddChild(
@@ -4977,6 +4991,7 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
               },
               bwi))
           .SetActionId(kActionHelpPageViaKeyboard)
+          .SetText(GetCleanTitleText(l10n_util::GetStringUTF16(IDS_HELP_PAGE)))
           .Build());
 
 #if BUILDFLAG(IS_CHROMEOS) && defined(OFFICIAL_BUILD)
@@ -5498,6 +5513,12 @@ void BrowserActions::InitializeNavigationActions() {
               },
               bwi))
           .SetActionId(kActionBack)
+          .SetText(l10n_util::GetStringUTF16(IDS_ACCNAME_BACK))
+          .SetImage(ui::ImageModel::FromVectorIcon(
+              features::IsRoundedIconsEnabled()
+                  ? vector_icons::kArrowBackIcon
+                  : vector_icons::kBackArrowChromeRefreshOldIcon,
+              ui::kColorIcon))
           .Build());
 
   root_action_item_->AddChild(
@@ -5511,6 +5532,12 @@ void BrowserActions::InitializeNavigationActions() {
               },
               bwi))
           .SetActionId(kActionReload)
+          .SetText(l10n_util::GetStringUTF16(IDS_ACCNAME_RELOAD))
+          .SetImage(ui::ImageModel::FromVectorIcon(
+              features::IsRoundedIconsEnabled()
+                  ? vector_icons::kRefreshIcon
+                  : vector_icons::kReloadChromeRefreshOldIcon,
+              ui::kColorIcon))
           .Build());
 
   root_action_item_->AddChild(
@@ -5522,6 +5549,7 @@ void BrowserActions::InitializeNavigationActions() {
               },
               bwi))
           .SetActionId(kActionStop)
+          .SetText(l10n_util::GetStringUTF16(IDS_TOOLTIP_STOP))
           .Build());
 
   root_action_item_->AddChild(
@@ -5573,6 +5601,12 @@ void BrowserActions::InitializeNavigationActions() {
               },
               bwi))
           .SetActionId(kActionHome)
+          .SetText(l10n_util::GetStringUTF16(IDS_ACCNAME_HOME))
+          .SetImage(ui::ImageModel::FromVectorIcon(
+              features::IsRoundedIconsEnabled()
+                  ? kHomeIcon
+                  : kNavigateHomeChromeRefreshOldIcon,
+              ui::kColorIcon))
           .Build());
 
   root_action_item_->AddChild(
@@ -5586,7 +5620,29 @@ void BrowserActions::InitializeNavigationActions() {
               },
               bwi))
           .SetActionId(kActionForward)
+          .SetText(l10n_util::GetStringUTF16(IDS_ACCNAME_FORWARD))
+          .SetImage(ui::ImageModel::FromVectorIcon(
+              features::IsRoundedIconsEnabled()
+                  ? vector_icons::kArrowForwardIcon
+                  : vector_icons::kForwardArrowChromeRefreshOldIcon,
+              ui::kColorIcon))
           .Build());
+}
+
+void BrowserActions::InitializeActionAccelerators() {
+  actions::ActionManager& action_manager = actions::ActionManager::Get();
+  for (const auto& mapping : GetAllAcceleratorsForCurrentPlatform()) {
+    if (!mapping.action_id.has_value()) {
+      continue;
+    }
+    actions::ActionItem* action_item =
+        action_manager.FindAction(*mapping.action_id, root_action_item_);
+    if (!action_item) {
+      continue;
+    }
+    action_item->AddAccelerator(
+        ui::Accelerator(mapping.keycode, mapping.modifiers));
+  }
 }
 
 void BrowserActions::InitializeSubmenuActions() {

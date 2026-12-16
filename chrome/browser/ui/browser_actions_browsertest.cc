@@ -272,6 +272,31 @@ IN_PROC_BROWSER_TEST_F(BrowserActionsBrowserTest, MenuActionsKeepMnemonicText) {
 }
 
 IN_PROC_BROWSER_TEST_F(BrowserActionsBrowserTest,
+                       InitializeActionAcceleratorsHydratesActionItems) {
+  auto& action_manager = actions::ActionManager::GetForTesting();
+  auto* const root_action_item =
+      BrowserActions::From(browser())->root_action_item();
+
+  // Actions with a single primary accelerator are hydrated automatically.
+  actions::ActionItem* new_tab =
+      action_manager.FindAction(kActionNewTab, root_action_item);
+  ASSERT_TRUE(new_tab);
+  EXPECT_FALSE(new_tab->GetAccelerator().IsEmpty());
+  EXPECT_FALSE(new_tab->GetAccelerators().empty());
+
+#if !BUILDFLAG(IS_MAC)
+  // Actions with multiple platform bindings (e.g. Reload: Ctrl+R, F5, ...)
+  // retain all bindings in GetAccelerators() while GetAccelerator() returns
+  // the primary binding.
+  actions::ActionItem* reload =
+      action_manager.FindAction(kActionReload, root_action_item);
+  ASSERT_TRUE(reload);
+  EXPECT_GE(reload->GetAccelerators().size(), 2u);
+  EXPECT_EQ(reload->GetAccelerator(), reload->GetAccelerators().front());
+#endif
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserActionsBrowserTest,
                        SplitSynonymsLocalizedDelimiters) {
   // Amharic (Ethiopic comma U+1363) and Burmese (Myanmar comma U+104A).
   EXPECT_EQ(BrowserActions::SplitSynonymsForTesting(u"ታሪክ፣ የአሰሳ ታሪክ፣ "),

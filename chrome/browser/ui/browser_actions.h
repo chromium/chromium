@@ -53,6 +53,7 @@ class BrowserActions {
   void InitializeToolbarAndMiscActions();
   void InitializeNavigationActions();
   void InitializeSubmenuActions();
+  void InitializeActionAccelerators();
 
   raw_ptr<actions::ActionItem> root_action_item_ = nullptr;
   const raw_ref<BrowserWindowInterface> bwi_;
