@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 
 /** Utility class for MIME type related operations. */
 @NullMarked
@@ -57,9 +58,9 @@ public class MimeUtils {
                             "application/x-wifi-config"));
 
     /**
-     * If the given MIME type is null, or one of the "generic" types (text/plain or
-     * application/octet-stream) map it to a type that Android can deal with. If the given type is
-     * not generic, return it unchanged.
+     * If the given MIME type is null/empty, or one of the "generic" types (such as text/plain or
+     * application/octet-stream), map it to a type that Android can deal with. If the given type is
+     * not generic, return it normalized (lowercased and trimmed with parameters stripped).
      *
      * @param mimeType MIME type provided by the server.
      * @param url URL of the data being loaded.
@@ -71,15 +72,20 @@ public class MimeUtils {
             @JniType("std::string") @Nullable String mimeType,
             @JniType("std::string") @Nullable String url,
             @JniType("std::string") String filename) {
-        if (TextUtils.isEmpty(mimeType)) mimeType = UNKNOWN_MIME_TYPE;
-        if (GENERIC_MIME_TYPES.contains(mimeType)) {
+        String normalizedMimeType = normalizeMimeType(mimeType);
+        if (normalizedMimeType == null || normalizedMimeType.isEmpty()) {
+            normalizedMimeType = UNKNOWN_MIME_TYPE;
+        }
+        if (GENERIC_MIME_TYPES.contains(normalizedMimeType)) {
             String extension = getFileExtension(url, filename);
-            String newMimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
+            String newMimeType =
+                    MimeTypeMap.getSingleton()
+                            .getMimeTypeFromExtension(extension.toLowerCase(Locale.ROOT));
             if (newMimeType != null) {
-                mimeType = newMimeType;
+                normalizedMimeType = newMimeType;
             }
         }
-        return mimeType;
+        return normalizedMimeType;
     }
 
     /**
@@ -130,11 +136,44 @@ public class MimeUtils {
     /**
      * Determines if the download should be immediately opened after downloading.
      *
-     * @param mimeType The mime type of the download.
+     * @param mimeType The mime type of the download (normalized before matching).
      * @return true if the downloaded content should be opened, or false otherwise.
      */
     @CalledByNative
     public static boolean canAutoOpenMimeType(@JniType("std::string") @Nullable String mimeType) {
-        return MIME_TYPES_TO_OPEN.contains(mimeType);
+        String normalizedMimeType = normalizeMimeType(mimeType);
+        return normalizedMimeType != null && MIME_TYPES_TO_OPEN.contains(normalizedMimeType);
+    }
+
+    /**
+     * Returns true if {@code mimeType} is one of the generic MIME types that Android cannot
+     * dispatch reliably without inspecting the file extension.
+     */
+    @CalledByNative
+    public static boolean isGenericMimeType(@JniType("std::string") @Nullable String mimeType) {
+        String normalizedMimeType = normalizeMimeType(mimeType);
+        return normalizedMimeType != null && GENERIC_MIME_TYPES.contains(normalizedMimeType);
+    }
+
+    /**
+     * Returns the file extension mapped by Android's {@link MimeTypeMap} for {@code mimeType}, or
+     * an empty string if none exists.
+     */
+    @CalledByNative
+    public static @JniType("std::string") String getPlatformExtensionForMimeType(
+            @JniType("std::string") @Nullable String mimeType) {
+        String normalizedMimeType = normalizeMimeType(mimeType);
+        if (normalizedMimeType == null || normalizedMimeType.isEmpty()) {
+            return "";
+        }
+        String extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(normalizedMimeType);
+        return extension != null ? extension : "";
+    }
+
+    private static @Nullable String normalizeMimeType(@Nullable String mimeType) {
+        // Intent.normalizeMimeType() trims before stripping `;...` parameters, leaving trailing
+        // whitespace when parameters follow a space (e.g. "text/plain ; charset=utf-8").
+        String normalizedMimeType = Intent.normalizeMimeType(mimeType);
+        return normalizedMimeType == null ? null : normalizedMimeType.trim();
     }
 }

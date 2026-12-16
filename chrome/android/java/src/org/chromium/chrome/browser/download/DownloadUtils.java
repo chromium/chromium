@@ -695,7 +695,9 @@ public class DownloadUtils {
             @DownloadOpenSource int source,
             @JniType("std::string") @Nullable String fileName) {
         // Mapping generic MIME type to android openable type based on URL and file extension.
-        String newMimeType = MimeUtils.remapGenericMimeType(mimeType, originalUrl, filePath);
+        String newMimeType =
+                MimeUtils.remapGenericMimeType(
+                        mimeType, originalUrl, !TextUtils.isEmpty(fileName) ? fileName : filePath);
         Activity activity = ApplicationStatus.getLastTrackedFocusedActivity();
         DownloadMessageUiController messageUiController =
                 DownloadManagerService.getDownloadManagerService().getMessageUiController(null);

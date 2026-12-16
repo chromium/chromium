@@ -571,6 +571,10 @@ void DownloadOfflineContentProvider::AddCompletedDownloadDone(
   if (!item)
     return;
 
+  if (item->GetAutoOpened()) {
+    return;
+  }
+
   if (profile_ && profile_->GetDownloadManagerDelegate() &&
       profile_->GetDownloadManagerDelegate()->ShouldOpenPdfInline() &&
       item->GetMimeType() == pdf::kPDFMimeType) {

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/download/offline_item_utils.h"
 
+#include "base/files/file_path.h"
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -115,9 +116,11 @@ OfflineItem OfflineItemUtils::CreateOfflineItem(const std::string& name_space,
   item.mime_type = download_item->GetMimeType();
   item.danger_type = download_item->GetDangerType();
 #if BUILDFLAG(IS_ANDROID)
+  base::FilePath file_name = download_item->GetFileNameToReportUser();
   item.mime_type = DownloadUtils::RemapGenericMimeType(
       item.mime_type, download_item->GetOriginalUrl(),
-      download_item->GetTargetFilePath().value());
+      file_name.empty() ? download_item->GetTargetFilePath().value()
+                        : file_name.value());
   if (off_the_record) {
     Profile* profile = Profile::FromBrowserContext(browser_context);
     item.otr_profile_id = profile->GetOTRProfileID().Serialize();

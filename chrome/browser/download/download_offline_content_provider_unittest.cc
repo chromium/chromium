@@ -4,18 +4,24 @@
 
 #include "chrome/browser/download/download_offline_content_provider.h"
 
+#include <memory>
+#include <string>
 #include <utility>
 
 #include "base/files/file_path.h"
 #include "base/functional/callback_helpers.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/gmock_callback_support.h"
 #include "base/test/run_until.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/test/test_simple_task_runner.h"
 #include "base/uuid.h"
+#include "build/build_config.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/download/public/common/download_danger_type.h"
 #include "components/download/public/common/download_interrupt_reasons.h"
+#include "components/download/public/common/download_item.h"
 #include "components/download/public/common/mock_download_item.h"
 #include "components/download/public/common/mock_simple_download_manager.h"
 #include "components/offline_items_collection/core/test_support/scoped_mock_offline_content_provider.h"
@@ -118,6 +124,23 @@ class DownloadOfflineContentProviderTest : public testing::Test {
     ASSERT_TRUE(base::test::RunUntil(
         [&]() { return task_environment_.MainThreadIsIdle(); }));
   }
+
+#if BUILDFLAG(IS_ANDROID)
+  std::unique_ptr<download::MockDownloadItem> CreateCompletedAutoOpenMockItem(
+      const std::string& guid,
+      bool auto_opened) {
+    std::unique_ptr<download::MockDownloadItem> item =
+        CreateMockDownloadItem(guid);
+    ON_CALL(*item, GetState()).WillByDefault(Return(DownloadItem::COMPLETE));
+    ON_CALL(*item, IsDone()).WillByDefault(Return(true));
+    ON_CALL(*item, GetMimeType())
+        .WillByDefault(Return("application/x-x509-ca-cert"));
+    ON_CALL(*item, HasUserGesture()).WillByDefault(Return(true));
+    ON_CALL(*item, AllowAutoOpenAfterCompletion()).WillByDefault(Return(true));
+    ON_CALL(*item, GetAutoOpened()).WillByDefault(Return(auto_opened));
+    return item;
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
 
  protected:
   // TestingProfile requires a browser-style task environment.
@@ -331,6 +354,36 @@ TEST_F(DownloadOfflineContentProviderWithSafeBrowsingTest,
   EXPECT_TRUE(sent_report.did_proceed());
 }
 #endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION) && BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(DownloadOfflineContentProviderTest,
+       AlreadyAutoOpenedDownloadIsNotReopened) {
+  const std::string guid = base::Uuid::GenerateRandomV4().AsLowercaseString();
+  std::unique_ptr<download::MockDownloadItem> item =
+      CreateCompletedAutoOpenMockItem(guid, /*auto_opened=*/true);
+
+  EXPECT_CALL(*item, OpenDownload()).Times(0);
+
+  InitializeDownloads(true);
+  provider_.OnDownloadUpdated(item.get());
+  RunUntilMainThreadIdle();
+}
+
+TEST_F(DownloadOfflineContentProviderTest,
+       NotAutoOpenedDownloadStillUsesMimeAutoOpen) {
+  const std::string guid = base::Uuid::GenerateRandomV4().AsLowercaseString();
+  std::unique_ptr<download::MockDownloadItem> item =
+      CreateCompletedAutoOpenMockItem(guid, /*auto_opened=*/false);
+
+  base::test::TestFuture<void> future;
+  EXPECT_CALL(*item, OpenDownload())
+      .WillOnce(base::test::RunOnceClosure(future.GetCallback()));
+
+  InitializeDownloads(true);
+  provider_.OnDownloadUpdated(item.get());
+  ASSERT_TRUE(future.Wait());
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_DESKTOP_ANDROID_EXTENSIONS)
 // Tests that when the UI is hidden by an extension updates do not show.

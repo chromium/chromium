@@ -28,6 +28,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/uuid.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/download/download_core_service_factory.h"
@@ -74,6 +75,7 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/shell_dialogs/fake_select_file_dialog.h"
 #include "ui/shell_dialogs/selected_file_info.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
@@ -97,6 +99,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
+#include "chrome/browser/download/android/download_utils.h"
 #include "chrome/browser/download/android/insecure_download_dialog_bridge.h"
 #include "chrome/browser/download/download_prompt_status.h"
 #endif
@@ -3988,6 +3991,127 @@ TEST_F(ChromeDownloadManagerDelegateTest,
   std::move(confirm_callback).Run(/*accepted=*/true);
 
   EXPECT_FALSE(future.IsReady());
+}
+
+TEST_F(ChromeDownloadManagerDelegateTest,
+       ShouldAutomaticallyOpenFileRejectsMismatchedNonGenericMimeType) {
+  base::ListValue extensions;
+  extensions.Append("txt");
+  extensions.Append("xml");
+  extensions.Append("ica");
+  extensions.Append("vcf");
+  extensions.Append("sh");
+  pref_service()->SetList(prefs::kDownloadExtensionsToOpenByPolicy,
+                          std::move(extensions));
+
+  const GURL url("https://example.com/download");
+  const base::FilePath txt_path(FILE_PATH_LITERAL("notes.txt"));
+  const base::FilePath xml_path(FILE_PATH_LITERAL("data.xml"));
+  const base::FilePath ica_path(FILE_PATH_LITERAL("session.ica"));
+  const base::FilePath vcf_path(FILE_PATH_LITERAL("contact.vcf"));
+  const base::FilePath sh_path(FILE_PATH_LITERAL("script.sh"));
+
+  auto check_both = [&](const base::FilePath& path, const std::string& mime,
+                        bool expected) {
+    EXPECT_EQ(expected,
+              delegate()->ShouldAutomaticallyOpenFile(url, path, mime))
+        << path.value() << " / " << mime;
+    EXPECT_EQ(expected,
+              delegate()->ShouldAutomaticallyOpenFileByPolicy(url, path, mime))
+        << path.value() << " / " << mime;
+  };
+
+  for (const char* spoofed_or_malformed : {
+           "text/html",
+           "image/svg+xml",
+           "application/x-wifi-config",
+           "application/x-x509-user-cert",
+           "application/vnd.android.package-archive",
+           "application/x-custom",
+           "vnd.android.cursor.item/vnd.example",
+           "vnd.android.cursor.dir/vnd.example",
+           "binary/unknown",
+           "text/*",
+           "TEXT/HTML; charset=utf-8",
+           "; foo",
+           "not-a-mime",
+       }) {
+    check_both(txt_path, spoofed_or_malformed, false);
+  }
+
+  for (const char* spoofed_ica : {
+           "application/vnd.android.package-archive",
+           "text/html",
+           "application/x-wifi-config",
+           "application/x-x509-user-cert",
+           "image/x-adobe-dng",
+           "application/x-pem-file",
+           "text/vcard",
+           "application/java-archive",
+           "application/x-sh",
+           "vnd.android.cursor.item/vnd.example",
+           "vnd.android.cursor.dir/vnd.example",
+       }) {
+    check_both(ica_path, spoofed_ica, false);
+  }
+
+  for (const char* benign_txt : {
+           "text/plain",
+           "text/plain; charset=utf-8",
+           "text/plain ; charset=utf-8",
+           "application/octet-stream",
+           "binary/octet-stream",
+           "BINARY/OCTET-STREAM ; charset=utf-8",
+           "binary/data",
+           "octet/stream",
+           "",
+       }) {
+    check_both(txt_path, benign_txt, true);
+  }
+
+  check_both(base::FilePath(FILE_PATH_LITERAL("notes.")), "text/plain", false);
+
+  check_both(xml_path, "application/xml", true);
+  check_both(xml_path, "text/xml", true);
+  check_both(vcf_path, "text/vcard", true);
+  check_both(sh_path, "application/x-sh", true);
+
+  for (const char* benign_ica : {
+           "application/x-ica",
+           "application/octet-stream",
+           "",
+       }) {
+    check_both(ica_path, benign_ica, true);
+  }
+}
+
+TEST_F(ChromeDownloadManagerDelegateTest,
+       IsMimeTypeConsistentWithExtensionRejectsMissingAndTrailingDot) {
+  for (const base::FilePath& invalid_path : {
+           base::FilePath(FILE_PATH_LITERAL("notes")),
+           base::FilePath(FILE_PATH_LITERAL("notes.")),
+       }) {
+    for (const char* mime : {
+             "",
+             "text/plain",
+             "application/octet-stream",
+             "application/octet-stream; charset=utf-8",
+             "application/x-unknown-custom",
+         }) {
+      EXPECT_FALSE(
+          DownloadUtils::IsMimeTypeConsistentWithExtension(invalid_path, mime))
+          << invalid_path.value() << " / " << mime;
+    }
+  }
+
+  const base::FilePath txt_path(FILE_PATH_LITERAL("notes.txt"));
+  EXPECT_TRUE(DownloadUtils::IsMimeTypeConsistentWithExtension(txt_path, ""));
+  EXPECT_TRUE(
+      DownloadUtils::IsMimeTypeConsistentWithExtension(txt_path, "text/plain"));
+  EXPECT_TRUE(DownloadUtils::IsMimeTypeConsistentWithExtension(
+      txt_path, "application/octet-stream"));
+  EXPECT_FALSE(
+      DownloadUtils::IsMimeTypeConsistentWithExtension(txt_path, "text/html"));
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

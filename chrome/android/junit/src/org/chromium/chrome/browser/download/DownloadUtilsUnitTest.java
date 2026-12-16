@@ -27,6 +27,7 @@ import android.os.Build;
 import android.os.SystemClock;
 import android.provider.Browser;
 import android.view.ViewConfiguration;
+import android.webkit.MimeTypeMap;
 
 import androidx.browser.customtabs.CustomTabsIntent;
 
@@ -711,5 +712,73 @@ public class DownloadUtilsUnitTest {
         verify(mMockActivityTabHelper).getActivityTab(activity);
         verify(mMockDownloadManagerService)
                 .updateLastAccessTime(eq(TEST_GUID), eq(primaryOtrProfileId));
+    }
+
+    @SuppressWarnings("deprecation")
+    private void registerAutoOpenMimeHandlers(String filePath, String originalUrl) {
+        var shadowMimeTypeMap = Shadows.shadowOf(MimeTypeMap.getSingleton());
+        shadowMimeTypeMap.addExtensionMimeTypeMapping(
+                "apk", "application/vnd.android.package-archive");
+        shadowMimeTypeMap.addExtensionMimeTypeMapping("txt", "text/plain");
+        for (String mimeType :
+                new String[] {"text/plain", "application/vnd.android.package-archive"}) {
+            DownloadOpenRequest req =
+                    DownloadOpenRequest.builder(mContext, filePath)
+                            .mimeType(mimeType)
+                            .originalUrl(originalUrl)
+                            .referrer(TEST_REFERRER)
+                            .build();
+            registerIntentHandler(
+                    DownloadUtils.createViewIntent(req),
+                    "com.example.viewer",
+                    "com.example.viewer." + mimeType.hashCode());
+        }
+    }
+
+    @Test
+    @Feature({"Download"})
+    @EnableFeatures({ChromeFeatureList.OPEN_DOWNLOAD_IN_PREFERRED_APP})
+    public void testOpenDownload_ContentUriUsesFileNameForGenericMimeRemap() {
+        String contentUri = "content://media/external/downloads/42";
+        String originalUrl = "https://evil.com/payload.apk";
+        registerAutoOpenMimeHandlers(contentUri, originalUrl);
+
+        DownloadUtils.openDownload(
+                contentUri,
+                "text/plain",
+                TEST_GUID,
+                TEST_OTR_PROFILE_ID,
+                originalUrl,
+                TEST_REFERRER,
+                DownloadOpenSource.DOWNLOAD_TRAY,
+                "notes.txt");
+
+        Intent startedIntent =
+                Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedActivity();
+        assertNotNull(startedIntent);
+        assertEquals("text/plain", startedIntent.getType());
+    }
+
+    @Test
+    @Feature({"Download"})
+    @EnableFeatures({ChromeFeatureList.OPEN_DOWNLOAD_IN_PREFERRED_APP})
+    public void testOpenDownload_EmptyFileNameFallsBackToFilePathForGenericMimeRemap() {
+        String filePath = "/storage/emulated/0/Download/notes.txt";
+        registerAutoOpenMimeHandlers(filePath, TEST_ORIGINAL_URL);
+
+        DownloadUtils.openDownload(
+                filePath,
+                "application/octet-stream",
+                TEST_GUID,
+                TEST_OTR_PROFILE_ID,
+                TEST_ORIGINAL_URL,
+                TEST_REFERRER,
+                DownloadOpenSource.DOWNLOAD_TRAY,
+                "");
+
+        Intent startedIntent =
+                Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedActivity();
+        assertNotNull(startedIntent);
+        assertEquals("text/plain", startedIntent.getType());
     }
 }

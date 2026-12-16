@@ -26,6 +26,13 @@ class DownloadUtils {
   static std::string RemapGenericMimeType(const std::string& mime_type,
                                           const GURL& url,
                                           const std::string& file_name);
+  // Returns whether `mime_type` is consistent with `path`'s extension for
+  // Android auto-open checks. Allows empty and generic MIME types, rejects
+  // malformed, wildcard, or non-generic non-standard top-level MIME types and
+  // missing/trailing-dot extensions, and rejects known MIME types paired with
+  // an unknown or mismatched extension.
+  static bool IsMimeTypeConsistentWithExtension(const base::FilePath& path,
+                                                const std::string& mime_type);
   static bool ShouldAutoOpenDownload(download::DownloadItem* item);
   static bool IsDownloadUserInitiated(download::DownloadItem* download);
 };

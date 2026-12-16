@@ -9,11 +9,14 @@
 #include <utility>
 #include <vector>
 
+#include "base/files/file_path.h"
+#include "build/build_config.h"
 #include "components/download/public/common/download_danger_type.h"
 #include "components/download/public/common/download_utils.h"
 #include "components/download/public/common/mock_download_item.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/page_transition_types.h"
+#include "url/gurl.h"
 
 using ContentId = offline_items_collection::ContentId;
 using OfflineItem = offline_items_collection::OfflineItem;
@@ -368,3 +371,31 @@ TEST_F(OfflineItemUtilsTest, PendingAndFailedStates) {
   EXPECT_EQ(FailState::SERVER_NO_RANGE, offline_item3.fail_state);
   EXPECT_EQ(PendingState::NOT_PENDING, offline_item3.pending_state);
 }
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(OfflineItemUtilsTest, ContentUriPrefersFileNameForGenericMimeRemap) {
+  const base::FilePath content_uri(
+      FILE_PATH_LITERAL("content://media/external/downloads/42"));
+  const base::FilePath display_name(FILE_PATH_LITERAL("notes.txt"));
+  std::unique_ptr<download::MockDownloadItem> download = CreateDownloadItem(
+      "test_guid", content_uri, display_name, "application/octet-stream",
+      download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS, DownloadItem::COMPLETE,
+      false, false, base::Time(), base::Time(), 10, 100,
+      download::DOWNLOAD_INTERRUPT_REASON_NONE);
+  ON_CALL(*download, GetOriginalUrl())
+      .WillByDefault(ReturnRefOfCopy(GURL("https://evil.com/payload.apk")));
+
+  OfflineItem offline_item =
+      OfflineItemUtils::CreateOfflineItem(kNameSpace, download.get());
+  EXPECT_EQ("text/plain", offline_item.mime_type);
+
+  ON_CALL(*download, GetFileNameToReportUser())
+      .WillByDefault(Return(base::FilePath()));
+  ON_CALL(*download, GetTargetFilePath())
+      .WillByDefault(ReturnRefOfCopy(
+          base::FilePath(FILE_PATH_LITERAL("/storage/emulated/0/notes.txt"))));
+  OfflineItem fallback_item =
+      OfflineItemUtils::CreateOfflineItem(kNameSpace, download.get());
+  EXPECT_EQ("text/plain", fallback_item.mime_type);
+}
+#endif  // BUILDFLAG(IS_ANDROID)

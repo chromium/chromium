@@ -952,6 +952,10 @@ bool ChromeDownloadManagerDelegate::ShouldAutomaticallyOpenFile(
 #endif
 
   bool should_open = download_prefs_->IsAutoOpenEnabled(url, path);
+#if BUILDFLAG(IS_ANDROID)
+  should_open = should_open && DownloadUtils::IsMimeTypeConsistentWithExtension(
+                                   path, mime_type);
+#endif
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
   int64_t file_type_uma_value =
       safe_browsing::FileTypePolicies::GetInstance()->UmaValueForFile(path);
@@ -983,7 +987,12 @@ bool ChromeDownloadManagerDelegate::ShouldAutomaticallyOpenFileByPolicy(
     return false;
   }
 #endif
+#if BUILDFLAG(IS_ANDROID)
+  return download_prefs_->IsAutoOpenByPolicy(url, path) &&
+         DownloadUtils::IsMimeTypeConsistentWithExtension(path, mime_type);
+#else
   return download_prefs_->IsAutoOpenByPolicy(url, path);
+#endif
 }
 
 // static
