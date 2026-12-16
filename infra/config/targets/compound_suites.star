@@ -73,7 +73,6 @@ targets.legacy_compound_suite(
         "gpu_webcodecs_metal_passthrough_graphite_telemetry_test",
         "gpu_webrtc_metal_passthrough_graphite_telemetry_test",
         "gpu_webgl2_conformance_metal_passthrough_graphite_telemetry_tests",
-        "gpu_webgl_conformance_metal_passthrough_graphite_telemetry_tests",
         "gpu_webgl_conformance_swangle_passthrough_representative_telemetry_tests",
 
         # Migrated individual tests below.
@@ -87,6 +86,7 @@ targets.legacy_compound_suite(
         "legacy_pixel_skia_gold_metal_passthrough_graphite_test",
         "legacy_screenshot_sync_metal_passthrough_graphite_tests",
         "legacy_trace_test",
+        "legacy_webgl_conformance_metal_passthrough_graphite_tests",
     ],
 )
 

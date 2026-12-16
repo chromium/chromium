@@ -3335,13 +3335,13 @@ targets.bundle(
     name = "gpu_angle_mac_telemetry_tests",
     targets = [
         "gpu_webgl2_conformance_metal_passthrough_graphite_telemetry_tests",
-        "gpu_webgl_conformance_metal_passthrough_graphite_telemetry_tests",
         "gpu_webgl_conformance_swangle_passthrough_representative_telemetry_tests",
 
         # Migrated individual tests below.
         # TODO(crbug.com/541312843): Remove this comment once all tests are
         # directly included.
         "info_collection_tests",
+        "webgl_conformance_metal_passthrough_graphite_tests",
     ],
 )
 
@@ -3487,11 +3487,6 @@ targets.bundle(
 targets.bundle(
     name = "gpu_common_metal_passthrough_graphite_telemetry_tests",
     targets = [
-        "gpu_webgl_conformance_metal_passthrough_graphite_telemetry_tests",
-
-        # Migrated individual tests below.
-        # TODO(crbug.com/541312843): Remove this comment once all tests are
-        # directly included.
         "context_lost_metal_passthrough_graphite_tests",
         "expected_color_pixel_metal_passthrough_graphite_test",
         "gpu_process_launch_tests",
@@ -3500,6 +3495,7 @@ targets.bundle(
         "pixel_skia_gold_metal_passthrough_graphite_test",
         "screenshot_sync_metal_passthrough_graphite_tests",
         "trace_test",
+        "webgl_conformance_metal_passthrough_graphite_tests",
     ],
 )
 
@@ -4653,11 +4649,6 @@ targets.bundle(
 targets.bundle(
     name = "gpu_mac_release_telemetry_tests",
     targets = [
-        "gpu_webgl_conformance_metal_passthrough_graphite_telemetry_tests",
-
-        # Migrated individual tests below.
-        # TODO(crbug.com/541312843): Remove this comment once all tests are
-        # directly included.
         "context_lost_metal_passthrough_graphite_tests",
         "expected_color_pixel_metal_passthrough_graphite_test",
         "gpu_process_launch_tests",
@@ -4666,6 +4657,7 @@ targets.bundle(
         "pixel_skia_gold_metal_passthrough_graphite_test",
         "screenshot_sync_metal_passthrough_graphite_tests",
         "trace_test",
+        "webgl_conformance_metal_passthrough_graphite_tests",
     ],
 )
 
