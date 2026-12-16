@@ -499,6 +499,14 @@ BASE_FEATURE(kWebViewRestrictClipboardPaste, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kWebViewRestrictContentUrlSubresources,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// When site shards are configured, marks a new WebView or prerender frame's
+// unused renderer as used in the default shard if another used renderer already
+// exists, so kEmbedderSites navigations reuse the existing kEmbedderSites
+// renderer, and releases that host if it never started a process.
+// TODO(b/597054870): Remove once the //content fix lands.
+BASE_FEATURE(kWebViewReuseIsolatedSiteRenderer,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Enables using a single shared gpu::SharedContextState across all
 // OutputSurfaceProviderWebView instances.
 BASE_FEATURE(kWebViewSingleSharedContextState,
