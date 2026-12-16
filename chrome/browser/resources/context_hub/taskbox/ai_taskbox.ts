@@ -40,6 +40,20 @@ function filterTasks(
   return tasks.filter(task => task.status === status).sort(compareTasks);
 }
 
+interface GreetingParts {
+  prefix: string;
+  countText?: string;
+  suffix?: string;
+}
+
+interface EmptyCardConfig {
+  circleClass: string;
+  icon: string;
+  title: string;
+  subtitle: string;
+  showRefresh: boolean;
+}
+
 export class AiTaskboxElement extends CrLitElement {
   static get is() {
     return 'ai-taskbox';
@@ -75,10 +89,10 @@ export class AiTaskboxElement extends CrLitElement {
   protected accessor feedbacks_: Map<string, boolean> = new Map();
 
   protected accessor isGeneratingGmailTodos_: boolean = false;
-  protected accessor hasGmailGenerationError_: boolean = false;
+  private accessor hasGmailGenerationError_: boolean = false;
   private accessor isCompletedExpanded_: boolean = false;
   private accessor isDismissedExpanded_: boolean = false;
-  protected accessor lastGmailGenerationTime_: Date|null = null;
+  private accessor lastGmailGenerationTime_: Date|null = null;
 
   protected readonly launchpadEnabled_: boolean =
       loadTimeData.valueExists('kLaunchpad') &&
@@ -356,7 +370,7 @@ export class AiTaskboxElement extends CrLitElement {
         sectionClass: 'completed-section',
         listClass: 'completed-todo-list',
         collapseId: 'completedCollapse',
-        label: 'Completed To-dos',
+        label: 'Completed',
         emptyCopy: 'To-dos you finish show up here.',
         items: this.completedTodos,
         expanded: this.isCompletedExpanded_,
@@ -366,7 +380,7 @@ export class AiTaskboxElement extends CrLitElement {
         sectionClass: 'dismissed-section',
         listClass: 'dismissed-todo-list',
         collapseId: 'dismissedCollapse',
-        label: 'Dismissed To-dos',
+        label: 'Dismissed',
         emptyCopy: 'To-dos you dismiss show up here.',
         items: this.dismissedTodos,
         expanded: this.isDismissedExpanded_,
@@ -374,9 +388,71 @@ export class AiTaskboxElement extends CrLitElement {
     ];
   }
 
-  protected getFormattedTimeAgo_(date: Date|null): string {
+  protected isInitialGenerating_(): boolean {
+    return this.isGeneratingGmailTodos_ && this.getTodosCount_() === 0;
+  }
+
+  protected getGreetingParts_(): GreetingParts {
+    if (this.isInitialGenerating_()) {
+      return {prefix: 'Finding your to-dos...'};
+    }
+    const count = this.getTodosCount_();
+    if (count === 0) {
+      return this.hasGmailGenerationError_ ?
+          {prefix: 'Your to-dos'} :
+          {prefix: 'You have ', countText: '0 to-dos'};
+    }
+    return {
+      prefix: 'You have ',
+      countText: `${count} ${count === 1 ? 'to-do' : 'to-dos'}`,
+      suffix: ' to catch up on',
+    };
+  }
+
+  protected getEmptyCardConfig_(): EmptyCardConfig {
+    if (this.hasGmailGenerationError_) {
+      return {
+        circleClass: 'error',
+        icon: 'cr:error',
+        title: 'Couldn\'t load your to-dos',
+        subtitle:
+            'Check your connection or try refreshing again in a moment.',
+        showRefresh: true,
+      };
+    }
+    if (this.lastGmailGenerationTime_ !== null) {
+      return {
+        circleClass: 'caught-up',
+        icon: 'cr:check',
+        title: 'You\'re all caught up',
+        subtitle: 'New to-dos from your apps and tabs will show up here.',
+        showRefresh: false,
+      };
+    }
+    return {
+      circleClass: 'first-run',
+      icon: 'context-hub:list',
+      title: 'No to-dos yet',
+      subtitle:
+          'To-dos from your Gmail and Chrome activity will show up here ' +
+          'once synced.',
+      showRefresh: true,
+    };
+  }
+
+  protected getRefreshStatusText_(): string {
+    if (this.isGeneratingGmailTodos_) {
+      return 'Refreshing...';
+    }
+    if (this.hasGmailGenerationError_) {
+      return 'Couldn\'t update';
+    }
+    return this.getFormattedTimeAgo_(this.lastGmailGenerationTime_);
+  }
+
+  private getFormattedTimeAgo_(date: Date|null): string {
     if (!date) {
-      return 'Click the refresh icon to generate';
+      return 'Not updated yet';
     }
     const now = Date.now();
     const diffMs = Math.max(0, now - date.getTime());
@@ -386,18 +462,15 @@ export class AiTaskboxElement extends CrLitElement {
     const diffDays = Math.floor(diffHours / 24);
 
     if (diffMin < 1) {
-      return 'Last updated just now';
+      return 'Updated just now';
     }
     if (diffHours < 1) {
-      return diffMin === 1 ? 'Last updated 1 minute ago' :
-                             `Last updated ${diffMin} minutes ago`;
+      return `Updated ${diffMin}m ago`;
     }
     if (diffDays < 1) {
-      return diffHours === 1 ? 'Last updated 1 hour ago' :
-                               `Last updated ${diffHours} hours ago`;
+      return `Updated ${diffHours}h ago`;
     }
-    return diffDays === 1 ? 'Last updated 1 day ago' :
-                            `Last updated ${diffDays} days ago`;
+    return `Updated ${diffDays}d ago`;
   }
 }
 

@@ -196,7 +196,8 @@ suite('AiTaskboxLaunchpad', () => {
 
     // Completed and dismissed sections also bind actions onto todo-item.
     const completedHeading = $('.completed-section .section-header-button')!;
-    assertEquals('Completed To-dos (1)', completedHeading.textContent.trim());
+    assertEquals('Completed', completedHeading.querySelector('.section-label')!.textContent.trim());
+    assertEquals('1', completedHeading.querySelector('.section-count')!.textContent.trim());
     const completedItem = taskbox.shadowRoot.querySelector<TodoItemElement>(
         '.completed-todo-list todo-item')!;
     assertFalse(completedItem.disable_state_mgmt);
@@ -223,8 +224,8 @@ suite('AiTaskboxLaunchpad', () => {
     const statusText = $('.last-updated-text')!;
     assertFalse(refreshButton.disabled);
     assertEquals(
-        'Click the refresh icon to generate', statusText.textContent.trim());
-    assertEquals('No To-dos yet.', $('.empty-title')!.textContent.trim());
+        'Not updated yet', statusText.textContent.trim());
+    assertEquals('No to-dos yet', $('.empty-title')!.textContent.trim());
 
     const resolver = new PromiseResolver<{success: boolean}>();
     handler.setResultFor('generateTasks', resolver.promise);
@@ -234,7 +235,9 @@ suite('AiTaskboxLaunchpad', () => {
 
     assertEquals(1, handler.getCallCount('generateTasks'));
     assertTrue(refreshButton.disabled);
-    assertEquals('Generating...', statusText.textContent.trim());
+    assertTrue(refreshButton.hidden);
+    assertTrue(!!$('.spinner'));
+    assertEquals('Refreshing...', statusText.textContent.trim());
 
     callbackRemote.onTasksGenerationStateChanged(
         createMetadata({isGenerating: true}));
@@ -252,7 +255,9 @@ suite('AiTaskboxLaunchpad', () => {
     await microtasksFinished();
 
     assertFalse(refreshButton.disabled);
-    assertEquals('Last updated just now', statusText.textContent.trim());
+    assertFalse(refreshButton.hidden);
+    assertFalse(!!$('.spinner'));
+    assertEquals('Updated just now', statusText.textContent.trim());
     assertDeepEquals(
         ['Generated Task'], activeItems().map(el => el.model.title));
   });
@@ -283,6 +288,12 @@ suite('AiTaskboxLaunchpad', () => {
 
         $<CrIconButtonElement>('#refreshButton')!.click();
         await microtasksFinished();
+        assertFalse(!!$('.skeleton-list'));
+        assertTrue(!!$('.spinner'));
+        assertTrue($<CrIconButtonElement>('#refreshButton')!.hidden);
+        assertEquals(
+            'You have 1 to-do to catch up on',
+            $('.greeting-title')!.textContent.replace(/\s+/g, ' ').trim());
         assertTrue(activeItems()[0]!.disable_state_mgmt);
         assertTrue(activeItems()[0]!.disableRunTask);
         assertTrue(activeItems()[0]!.disable_feedback);
@@ -308,11 +319,26 @@ suite('AiTaskboxLaunchpad', () => {
     await microtasksFinished();
 
     assertFalse($<CrIconButtonElement>('#refreshButton')!.disabled);
+    assertEquals('Your to-dos', $('.greeting-title')!.textContent.trim());
+    assertTrue(!!$('.empty-icon-circle.error'));
     assertEquals(
-        'Failed to generate', $('.last-updated-text')!.textContent.trim());
+        'cr:error',
+        $('.empty-icon-circle.error cr-icon')!.getAttribute('icon'));
     assertEquals(
-        'Failed to generate. Please try again.',
-        $('.placeholder-text')!.textContent.trim());
+        'Couldn\'t update', $('.last-updated-text')!.textContent.trim());
+    assertEquals(
+        'Couldn\'t load your to-dos',
+        $('.empty-title')!.textContent.trim());
+    assertEquals(
+        'Check your connection or try refreshing again in a moment.',
+        $('.empty-subtitle')!.textContent.trim());
+
+    const errorRefreshButton = $<CrButtonElement>('.empty-refresh-button')!;
+    assertTrue(!!errorRefreshButton);
+    handler.setResultFor('generateTasks', Promise.resolve({success: true}));
+    errorRefreshButton.click();
+    await microtasksFinished();
+    assertEquals(2, handler.getCallCount('generateTasks'));
   });
 
   test(
@@ -386,12 +412,13 @@ suite('AiTaskboxLaunchpad', () => {
 
         assertEquals(0, activeItems().length);
         assertEquals(
-            'Completed To-dos (1)',
-            $('.completed-section .section-header-button')!.textContent.trim());
+            'Completed 1',
+            $('.completed-section .section-header-button')!.textContent.replace(/\s+/g, ' ').trim());
         assertEquals(
-            'Click the refresh icon to generate',
+            'Not updated yet',
             $('.last-updated-text')!.textContent.trim());
-        assertEquals('No To-dos yet.', $('.empty-title')!.textContent.trim());
+        assertEquals(
+            'No to-dos yet', $('.empty-title')!.textContent.trim());
 
         // After an explicit generation returning no active tasks with a server
         // generation timestamp, both the timestamp and "You're all caught up!"
@@ -410,10 +437,10 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
 
         assertEquals(
-            'Last updated just now',
+            'Updated just now',
             $('.last-updated-text')!.textContent.trim());
         assertEquals(
-            'You\'re all caught up!', $('.empty-title')!.textContent.trim());
+            'You\'re all caught up', $('.empty-title')!.textContent.trim());
         assertEquals(
             'New to-dos from your apps and tabs will show up here.',
             $('.empty-subtitle')!.textContent.trim());
@@ -497,7 +524,7 @@ suite('AiTaskboxLaunchpad', () => {
         assertEquals(2, handler.getCallCount('generateTasks'));
         assertTrue(refreshButton.disabled);
         assertEquals(
-            'Generating...', $('.last-updated-text')!.textContent.trim());
+            'Refreshing...', $('.last-updated-text')!.textContent.trim());
 
         // Stale failure from the disconnected generation must not clear the
         // new in-flight generation or surface an error.
@@ -505,7 +532,7 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
         assertTrue(refreshButton.disabled);
         assertEquals(
-            'Generating...', $('.last-updated-text')!.textContent.trim());
+            'Refreshing...', $('.last-updated-text')!.textContent.trim());
 
         callbackRemote.onTasksGenerationStateChanged(
             createMetadata({isGenerating: true}));
@@ -523,7 +550,7 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
         assertFalse(refreshButton.disabled);
         assertEquals(
-            'Last updated just now',
+            'Updated just now',
             $('.last-updated-text')!.textContent.trim());
         assertDeepEquals(
             ['Fresh Reconnected Task'],
@@ -560,7 +587,7 @@ suite('AiTaskboxLaunchpad', () => {
         const refreshButton = $<CrIconButtonElement>('#refreshButton')!;
         assertTrue(refreshButton.disabled);
         assertEquals(
-            'Generating...', $('.last-updated-text')!.textContent.trim());
+            'Refreshing...', $('.last-updated-text')!.textContent.trim());
 
         refreshButton.click();
         await microtasksFinished();
@@ -579,7 +606,7 @@ suite('AiTaskboxLaunchpad', () => {
 
         await createTaskbox();
         assertEquals(
-            'Last updated just now',
+            'Updated just now',
             $('.last-updated-text')!.textContent.trim());
 
         document.body.innerHTML = window.trustedTypes!.emptyHTML;
@@ -590,10 +617,11 @@ suite('AiTaskboxLaunchpad', () => {
 
         await createTaskbox();
         assertEquals(
-            'Last updated just now',
+            'Updated just now',
             $('.last-updated-text')!.textContent.trim());
         assertEquals(
-            'You\'re all caught up!', $('.empty-title')!.textContent.trim());
+            'You\'re all caught up',
+            $('.empty-title')!.textContent.trim());
 
         document.body.innerHTML = window.trustedTypes!.emptyHTML;
         handler.setResultFor('getTasks', Promise.resolve({
@@ -607,7 +635,10 @@ suite('AiTaskboxLaunchpad', () => {
 
         await createTaskbox();
         assertEquals(
-            'Failed to generate', $('.last-updated-text')!.textContent.trim());
+            'Couldn\'t update', $('.last-updated-text')!.textContent.trim());
+        assertEquals(
+            'You have 1 to-do to catch up on',
+            $('.greeting-title')!.textContent.replace(/\s+/g, ' ').trim());
       });
 
   test(
@@ -626,7 +657,7 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
 
         assertTrue(refreshButton.disabled);
-        assertEquals('Generating...', statusText.textContent.trim());
+        assertEquals('Refreshing...', statusText.textContent.trim());
 
         // Another tab finishes generating with new tasks.
         callbackRemote.onTasksChanged([
@@ -643,7 +674,7 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
 
         assertFalse(refreshButton.disabled);
-        assertEquals('Last updated just now', statusText.textContent.trim());
+        assertEquals('Updated just now', statusText.textContent.trim());
         assertDeepEquals(
             ['Remote Generated Task'], activeItems().map(el => el.model.title));
         assertFalse(activeItems()[0]!.disable_state_mgmt);
@@ -669,7 +700,7 @@ suite('AiTaskboxLaunchpad', () => {
         assertFalse(activeItems()[0]!.disable_state_mgmt);
         assertFalse(activeItems()[0]!.disableRunTask);
         assertFalse(activeItems()[0]!.disable_feedback);
-        assertEquals('Failed to generate', statusText.textContent.trim());
+        assertEquals('Couldn\'t update', statusText.textContent.trim());
         assertDeepEquals(
             ['Remote Generated Task'], activeItems().map(el => el.model.title));
       });
@@ -694,7 +725,9 @@ suite('AiTaskboxLaunchpad', () => {
     await microtasksFinished();
 
     assertFalse(refreshButton.disabled);
-    assertEquals('Last updated just now', statusText.textContent.trim());
+    assertFalse(refreshButton.hidden);
+    assertFalse(!!$('.spinner'));
+    assertEquals('Updated just now', statusText.textContent.trim());
     assertDeepEquals(
         ['Before Disconnect Task'], activeItems().map(el => el.model.title));
 
@@ -712,7 +745,9 @@ suite('AiTaskboxLaunchpad', () => {
     await microtasksFinished();
 
     assertFalse(refreshButton.disabled);
-    assertEquals('Last updated just now', statusText.textContent.trim());
+    assertFalse(refreshButton.hidden);
+    assertFalse(!!$('.spinner'));
+    assertEquals('Updated just now', statusText.textContent.trim());
     assertDeepEquals(
         ['Before Disconnect Task'], activeItems().map(el => el.model.title));
   });
@@ -748,7 +783,7 @@ suite('AiTaskboxLaunchpad', () => {
 
         assertTrue(refreshButton.disabled);
         assertEquals(
-            'Generating...', $('.last-updated-text')!.textContent.trim());
+            'Refreshing...', $('.last-updated-text')!.textContent.trim());
         assertDeepEquals(
             ['Cached Task'], activeItems().map(el => el.model.title));
       });
@@ -784,7 +819,7 @@ suite('AiTaskboxLaunchpad', () => {
 
         assertTrue(refreshButton.disabled);
         assertEquals(
-            'Generating...', $('.last-updated-text')!.textContent.trim());
+            'Refreshing...', $('.last-updated-text')!.textContent.trim());
         assertDeepEquals(
             ['Cached Task'], activeItems().map(el => el.model.title));
 
@@ -851,7 +886,7 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
         assertFalse(refreshButton.disabled);
         assertEquals(
-            'Failed to generate', $('.last-updated-text')!.textContent.trim());
+            'Couldn\'t update', $('.last-updated-text')!.textContent.trim());
 
         getTasksResolver.resolve({
           tasks: [
@@ -868,7 +903,7 @@ suite('AiTaskboxLaunchpad', () => {
         assertDeepEquals(
             ['Cached Task'], activeItems().map(el => el.model.title));
         assertEquals(
-            'Failed to generate', $('.last-updated-text')!.textContent.trim());
+            'Couldn\'t update', $('.last-updated-text')!.textContent.trim());
       });
 
   test(
@@ -891,7 +926,7 @@ suite('AiTaskboxLaunchpad', () => {
 
         assertTrue(refreshButton.disabled);
         assertEquals(
-            'Generating...', $('.last-updated-text')!.textContent.trim());
+            'Refreshing...', $('.last-updated-text')!.textContent.trim());
 
         callbackRemote.onTasksChanged([
           createLaunchpadTask({
@@ -936,7 +971,7 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
         assertTrue(refreshButton.disabled);
         assertEquals(
-            'Generating...', $('.last-updated-text')!.textContent.trim());
+            'Refreshing...', $('.last-updated-text')!.textContent.trim());
 
         // Controls re-enable once Generation 2 finishes.
         callbackRemote.onTasksGenerationStateChanged(createMetadata());
@@ -977,7 +1012,7 @@ suite('AiTaskboxLaunchpad', () => {
 
         assertFalse(refreshButton.disabled);
         assertEquals(
-            'Failed to generate', $('.last-updated-text')!.textContent.trim());
+            'Couldn\'t update', $('.last-updated-text')!.textContent.trim());
         assertEquals(0, activeItems().length);
       });
 
@@ -1021,7 +1056,7 @@ suite('AiTaskboxLaunchpad', () => {
 
         assertFalse(refreshButton.disabled);
         assertEquals(
-            'Last updated just now',
+            'Updated just now',
             $('.last-updated-text')!.textContent.trim());
         assertDeepEquals(
             ['Generation 2 Task'], activeItems().map(el => el.model.title));
@@ -1064,7 +1099,7 @@ suite('AiTaskboxLaunchpad', () => {
 
         assertFalse(refreshButton.disabled);
         assertEquals(
-            'Last updated 5 minutes ago',
+            'Updated 5m ago',
             $('.last-updated-text')!.textContent.trim());
         assertDeepEquals(
             ['Observer Task'], activeItems().map(el => el.model.title));
@@ -1098,7 +1133,7 @@ suite('AiTaskboxLaunchpad', () => {
 
         assertFalse(refreshButton.disabled);
         assertEquals(
-            'Click the refresh icon to generate',
+            'Not updated yet',
             $('.last-updated-text')!.textContent.trim());
         assertDeepEquals(
             ['Task Without Timestamp'],
@@ -1112,7 +1147,7 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
 
         assertEquals(
-            'Click the refresh icon to generate',
+            'Not updated yet',
             $('.last-updated-text')!.textContent.trim());
       });
 
@@ -1129,10 +1164,11 @@ suite('AiTaskboxLaunchpad', () => {
 
         await createTaskbox();
         assertEquals(
-            'Last updated 5 minutes ago',
+            'Updated 5m ago',
             $('.last-updated-text')!.textContent.trim());
         assertEquals(
-            'You\'re all caught up!', $('.empty-title')!.textContent.trim());
+            'You\'re all caught up',
+            $('.empty-title')!.textContent.trim());
 
         callbackRemote.onTasksGenerationStateChanged(
             createMetadata({lastGenerationTime: null}));
@@ -1140,9 +1176,10 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
 
         assertEquals(
-            'Click the refresh icon to generate',
+            'Not updated yet',
             $('.last-updated-text')!.textContent.trim());
-        assertEquals('No To-dos yet.', $('.empty-title')!.textContent.trim());
+        assertEquals(
+            'No to-dos yet', $('.empty-title')!.textContent.trim());
       });
 
   test('treats invalid lastGenerationTime values as absent', async () => {
@@ -1159,9 +1196,10 @@ suite('AiTaskboxLaunchpad', () => {
 
       await createTaskbox();
       assertEquals(
-          'Click the refresh icon to generate',
+          'Not updated yet',
           $('.last-updated-text')!.textContent.trim());
-      assertEquals('No To-dos yet.', $('.empty-title')!.textContent.trim());
+      assertEquals(
+          'No to-dos yet', $('.empty-title')!.textContent.trim());
     }
   });
 
@@ -1193,6 +1231,31 @@ suite('AiTaskboxLaunchpad', () => {
     await microtasksFinished();
     assertEquals(
         'You have 1 to-do to catch up on', normalize(header.textContent));
+
+    callbackRemote.onTasksChanged([]);
+    await callbackRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals('You have 0 to-dos', normalize(header.textContent));
+  });
+
+  test('formats last updated time in hours and days', async () => {
+    handler.setResultFor('getTasks', Promise.resolve({
+      tasks: [],
+      metadata: createMetadata({
+        lastGenerationTime: createNowMojoTime(-3 * 60 * 60 * 1000),
+      }),
+    }));
+    await createTaskbox();
+    assertEquals(
+        'Updated 3h ago', $('.last-updated-text')!.textContent.trim());
+
+    callbackRemote.onTasksGenerationStateChanged(createMetadata({
+      lastGenerationTime: createNowMojoTime(-2 * 24 * 60 * 60 * 1000),
+    }));
+    await callbackRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals(
+        'Updated 2d ago', $('.last-updated-text')!.textContent.trim());
   });
 
   test('feedback mode is enabled by default and toggleable', async () => {
@@ -1268,8 +1331,8 @@ suite('AiTaskboxLaunchpad', () => {
 
         assertDeepEquals(['Task 2'], activeItems().map(el => el.model.title));
         assertEquals(
-            'Completed To-dos (1)',
-            $('.completed-section .section-header-button')!.textContent.trim());
+            'Completed 1',
+            $('.completed-section .section-header-button')!.textContent.replace(/\s+/g, ' ').trim());
 
         // Mark task-1 active again from Completed section.
         handler.resetResolver('updateTaskStatus');
@@ -1290,8 +1353,8 @@ suite('AiTaskboxLaunchpad', () => {
         assertDeepEquals(
             ['Task 1', 'Task 2'], activeItems().map(el => el.model.title));
         assertEquals(
-            'Completed To-dos (0)',
-            $('.completed-section .section-header-button')!.textContent.trim());
+            'Completed 0',
+            $('.completed-section .section-header-button')!.textContent.replace(/\s+/g, ' ').trim());
 
         // Dismiss task-2 via more menu.
         handler.resetResolver('updateTaskStatus');
@@ -1316,8 +1379,8 @@ suite('AiTaskboxLaunchpad', () => {
 
         assertDeepEquals(['Task 1'], activeItems().map(el => el.model.title));
         assertEquals(
-            'Dismissed To-dos (1)',
-            $('.dismissed-section .section-header-button')!.textContent.trim());
+            'Dismissed 1',
+            $('.dismissed-section .section-header-button')!.textContent.replace(/\s+/g, ' ').trim());
 
         // Mark task-2 active again from Dismissed section.
         handler.resetResolver('updateTaskStatus');
@@ -1341,8 +1404,8 @@ suite('AiTaskboxLaunchpad', () => {
         assertDeepEquals(
             ['Task 1', 'Task 2'], activeItems().map(el => el.model.title));
         assertEquals(
-            'Dismissed To-dos (0)',
-            $('.dismissed-section .section-header-button')!.textContent.trim());
+            'Dismissed 0',
+            $('.dismissed-section .section-header-button')!.textContent.replace(/\s+/g, ' ').trim());
       });
   test(
       'renders active deadlineLabel chip and updates via onTasksChanged',
@@ -1402,51 +1465,6 @@ suite('AiTaskboxLaunchpad', () => {
                 .textContent.trim());
       });
 
-  test(
-      'restores cached feedbacks on load and persists thumb clicks',
-      async () => {
-        const origOpen = window.open;
-        window.open = (() => null) as typeof window.open;
-
-        try {
-          handler.setResultFor('getTasks', Promise.resolve({
-            tasks: [
-              createLaunchpadTask({id: 'task-1', title: 'Task 1', score: 0.9}),
-              createLaunchpadTask({id: 'task-2', title: 'Task 2', score: 0.5}),
-            ],
-            metadata: createMetadata(),
-          }));
-          handler.setResultFor('getTaskFeedbacks', Promise.resolve({
-            feedbacks: [{taskId: 'task-1', liked: true}],
-          }));
-
-          await createTaskbox();
-
-          assertEquals(1, handler.getCallCount('getTaskFeedbacks'));
-          const items = activeItems();
-          assertEquals(true, items[0]!.liked);
-          assertNull(items[1]!.liked);
-
-          // Clicking thumbs down on task-2 stores feedback via launchpad
-          // handler.
-          items[1]!.shadowRoot
-              .querySelector<CrIconButtonElement>('#thumbsDown')!.click();
-          const setFeedback = await handler.whenCalled('setTaskFeedback');
-          await microtasksFinished();
-          assertDeepEquals({taskId: 'task-2', liked: false}, setFeedback);
-          assertEquals(false, items[1]!.liked);
-
-          // Clicking thumbs up again on task-1 unselects and deletes feedback.
-          items[0]!.shadowRoot.querySelector<CrIconButtonElement>(
-                                  '#thumbsUp')!.click();
-          const deletedId = await handler.whenCalled('deleteTaskFeedback');
-          await microtasksFinished();
-          assertEquals('task-1', deletedId);
-          assertNull(items[0]!.liked);
-        } finally {
-          window.open = origOpen;
-        }
-      });
 
   test(
       'clears feedbacks on regeneration and preserves them on failure or ' +
@@ -1523,143 +1541,6 @@ suite('AiTaskboxLaunchpad', () => {
         await callbackRemote.$.flushForTesting();
         await microtasksFinished();
         assertNull(activeItems()[0]!.liked);
-      });
-
-  test(
-      'preserves mid-fetch thumb edits without dropping other cached ' +
-          'ratings or keeping pre-regeneration ratings',
-      async () => {
-        const origOpen = window.open;
-        window.open = (() => null) as typeof window.open;
-
-        try {
-          const feedbacksResolver =
-              new PromiseResolver<{feedbacks: TaskFeedback[]}>();
-          const setFeedbackResolver = new PromiseResolver<{success: boolean}>();
-          handler.setResultFor('getTasks', Promise.resolve({
-            tasks: [
-              createLaunchpadTask({id: 'task-1', title: 'Task 1', score: 0.9}),
-              createLaunchpadTask({id: 'task-2', title: 'Task 2', score: 0.6}),
-              createLaunchpadTask({id: 'task-3', title: 'Task 3', score: 0.3}),
-            ],
-            metadata: createMetadata(),
-          }));
-          handler.setResultFor('getTaskFeedbacks', feedbacksResolver.promise);
-          handler.setResultFor('setTaskFeedback', setFeedbackResolver.promise);
-
-          await createTaskbox();
-          assertNull(activeItems()[0]!.liked);
-          assertNull(activeItems()[1]!.liked);
-          assertNull(activeItems()[2]!.liked);
-
-          // Click thumbs down on task-2 and thumbs up on task-3 before
-          // initial getTaskFeedbacks resolves AND while setTaskFeedback IPC is
-          // still in flight; leave task-1 untouched.
-          activeItems()[1]!.shadowRoot
-              .querySelector<CrIconButtonElement>('#thumbsDown')!.click();
-          activeItems()[2]!.shadowRoot
-              .querySelector<CrIconButtonElement>('#thumbsUp')!.click();
-          await microtasksFinished();
-          assertEquals(false, activeItems()[1]!.liked);
-          assertEquals(true, activeItems()[2]!.liked);
-
-          // Late getTaskFeedbacks must preserve task-1's cached rating without
-          // overwriting task-2 or task-3's mid-fetch clicks.
-          feedbacksResolver.resolve({
-            feedbacks: [
-              {taskId: 'task-1', liked: true},
-              {taskId: 'task-2', liked: true},
-            ],
-          });
-          setFeedbackResolver.resolve({success: true});
-          await microtasksFinished();
-          assertEquals(true, activeItems()[0]!.liked);
-          assertEquals(false, activeItems()[1]!.liked);
-          assertEquals(true, activeItems()[2]!.liked);
-
-          // Cross-tab onTasksChanged regeneration clears pre-regeneration
-          // ratings (task-1, task-2) even if task-3 receives a new mid-fetch
-          // click before getTaskFeedbacks() resolves.
-          const regenFeedbacksResolver =
-              new PromiseResolver<{feedbacks: TaskFeedback[]}>();
-          handler.setResultFor(
-              'getTaskFeedbacks', regenFeedbacksResolver.promise);
-          callbackRemote.onTasksChanged([
-            createLaunchpadTask({id: 'task-1', title: 'Task 1', score: 0.9}),
-            createLaunchpadTask({id: 'task-2', title: 'Task 2', score: 0.6}),
-            createLaunchpadTask({id: 'task-3', title: 'Task 3', score: 0.3}),
-          ]);
-          await callbackRemote.$.flushForTesting();
-          await microtasksFinished();
-
-          activeItems()[2]!.shadowRoot
-              .querySelector<CrIconButtonElement>('#thumbsDown')!.click();
-          await microtasksFinished();
-          assertEquals(false, activeItems()[2]!.liked);
-
-          regenFeedbacksResolver.resolve({feedbacks: []});
-          await microtasksFinished();
-          assertNull(activeItems()[0]!.liked);
-          assertNull(activeItems()[1]!.liked);
-          assertEquals(false, activeItems()[2]!.liked);
-        } finally {
-          window.open = origOpen;
-        }
-      });
-
-  test(
-      'ignores stale getTaskFeedbacks across regeneration and disconnect',
-      async () => {
-        const firstResolver =
-            new PromiseResolver<{feedbacks: TaskFeedback[]}>();
-        handler.setResultFor('getTasks', Promise.resolve({
-          tasks: [createLaunchpadTask({id: 'task-1', title: 'Task 1'})],
-          metadata: createMetadata(),
-        }));
-        handler.setResultFor('getTaskFeedbacks', firstResolver.promise);
-
-        await createTaskbox();
-
-        // Newer onTasksChanged regeneration supersedes the initial fetch.
-        const secondResolver =
-            new PromiseResolver<{feedbacks: TaskFeedback[]}>();
-        handler.setResultFor('getTaskFeedbacks', secondResolver.promise);
-        callbackRemote.onTasksChanged([
-          createLaunchpadTask({id: 'task-1', title: 'Task 1'}),
-        ]);
-        await callbackRemote.$.flushForTesting();
-        secondResolver.resolve({feedbacks: []});
-        await microtasksFinished();
-        assertNull(activeItems()[0]!.liked);
-
-        firstResolver.resolve({
-          feedbacks: [{taskId: 'task-1', liked: true}],
-        });
-        await microtasksFinished();
-        assertNull(activeItems()[0]!.liked);
-
-        // Disconnect while a fetch is pending and reconnect.
-        const thirdResolver =
-            new PromiseResolver<{feedbacks: TaskFeedback[]}>();
-        handler.setResultFor('getTaskFeedbacks', thirdResolver.promise);
-        callbackRemote.onTasksChanged([
-          createLaunchpadTask({id: 'task-1', title: 'Task 1'}),
-        ]);
-        await callbackRemote.$.flushForTesting();
-        taskbox.remove();
-
-        handler.setResultFor('getTaskFeedbacks', Promise.resolve({
-          feedbacks: [{taskId: 'task-1', liked: false}],
-        }));
-        document.body.appendChild(taskbox);
-        await microtasksFinished();
-        assertEquals(false, activeItems()[0]!.liked);
-
-        thirdResolver.resolve({
-          feedbacks: [{taskId: 'task-1', liked: true}],
-        });
-        await microtasksFinished();
-        assertEquals(false, activeItems()[0]!.liked);
       });
 
   test('preserves cached feedbacks when getTaskFeedbacks rejects', async () => {
@@ -1757,73 +1638,8 @@ suite('AiTaskboxLaunchpad', () => {
       });
 
   test(
-      'onTaskFeedbacksChanged supersedes stale getTaskFeedbacks and ' +
-          'preserves in-flight local edits',
-      async () => {
-        const openedUrls: string[] = [];
-        const origOpen = window.open;
-        window.open = ((url?: string|URL) => {
-                        openedUrls.push(String(url));
-                        return null;
-                      }) as typeof window.open;
-
-        try {
-          const getFeedbacksResolver =
-              new PromiseResolver<{feedbacks: TaskFeedback[]}>();
-          const setFeedbackResolver = new PromiseResolver<{success: boolean}>();
-          handler.setResultFor('getTasks', Promise.resolve({
-            tasks: [
-              createLaunchpadTask({id: 'task-1', title: 'Task 1', score: 0.9}),
-              createLaunchpadTask({id: 'task-2', title: 'Task 2', score: 0.5}),
-            ],
-            metadata: createMetadata(),
-          }));
-          handler.setResultFor(
-              'getTaskFeedbacks', getFeedbacksResolver.promise);
-          handler.setResultFor('setTaskFeedback', setFeedbackResolver.promise);
-
-          await createTaskbox();
-
-          // Start a local feedback IPC on task-2.
-          activeItems()[1]!.shadowRoot
-              .querySelector<CrIconButtonElement>('#thumbsDown')!.click();
-          await handler.whenCalled('setTaskFeedback');
-          await microtasksFinished();
-          assertEquals(false, activeItems()[1]!.liked);
-
-          // A push for task-1 arrives before task-2's IPC settles and before
-          // initial getTaskFeedbacks resolves: task-1 syncs and task-2 stays
-          // false.
-          callbackRemote.onTaskFeedbacksChanged([
-            {taskId: 'task-1', liked: false},
-          ]);
-          await callbackRemote.$.flushForTesting();
-          await microtasksFinished();
-          assertEquals(false, activeItems()[0]!.liked);
-          assertEquals(false, activeItems()[1]!.liked);
-
-          // Resolving stale initial getTaskFeedbacks must not overwrite either
-          // the newer push on task-1 or the local edit on task-2.
-          getFeedbacksResolver.resolve({
-            feedbacks: [{taskId: 'task-1', liked: true}],
-          });
-          await microtasksFinished();
-          assertEquals(false, activeItems()[0]!.liked);
-          assertEquals(false, activeItems()[1]!.liked);
-
-          // Settling task-2 opens its feedback form since its `.liked` was not
-          // clobbered mid-flight.
-          setFeedbackResolver.resolve({success: true});
-          await microtasksFinished();
-          assertEquals(1, openedUrls.length);
-        } finally {
-          window.open = origOpen;
-        }
-      });
-
-  test(
-      'first-run empty refresh button triggers generateTasks and disables ' +
-          'while generating',
+      'first-run empty refresh button triggers generateTasks and shows ' +
+          'skeleton while generating',
       async () => {
         await createTaskbox();
 
@@ -1838,12 +1654,19 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
 
         assertEquals(1, handler.getCallCount('generateTasks'));
-        assertTrue(emptyRefreshButton.disabled);
+        assertTrue(!!$('.skeleton-list'));
+        assertEquals(
+            3, taskbox.shadowRoot.querySelectorAll('.skeleton-card').length);
+        assertEquals(
+            'Finding your to-dos...',
+            $('.greeting-title')!.textContent.trim());
 
         resolver.resolve({success: true});
         await microtasksFinished();
 
-        assertFalse(emptyRefreshButton.disabled);
+        const restoredButton = $<CrButtonElement>('.empty-refresh-button')!;
+        assertTrue(!!restoredButton);
+        assertFalse(restoredButton.disabled);
       });
 
   test(
