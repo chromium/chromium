@@ -75,10 +75,6 @@ API_AVAILABLE(macos(13.3))
 }
 @end
 
-@interface ASAuthorizationPlatformPublicKeyCredentialAssertionRequest (Extras)
-@property(nonatomic) BOOL shouldShowHybridTransport;
-@end
-
 // ICloudKeychainDelegate receives callbacks when an `ASAuthorizationController`
 // operation completes (successfully or otherwise) and bridges to a
 // `OnceCallback`.
@@ -408,7 +404,9 @@ class API_AVAILABLE(macos(13.3)) NativeSystemInterface
                         alloc] initWithCredentialID:ToNSData(cred.id)]];
     }
     get_request.allowedCredentials = allowedCredentials;
-    [get_request setShouldShowHybridTransport:false];
+    if (@available(macOS 13.5, *)) {
+      get_request.shouldShowHybridTransport = NO;
+    }
     get_request.userVerificationPreference = Convert(request.user_verification);
     if (@available(macOS 15.0, *)) {
       if (!request.prf_inputs.empty()) {
