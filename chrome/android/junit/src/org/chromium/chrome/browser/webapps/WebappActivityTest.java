@@ -7,10 +7,13 @@ package org.chromium.chrome.browser.webapps;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
@@ -28,6 +31,7 @@ import androidx.browser.customtabs.CustomTabsIntent;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
@@ -41,9 +45,11 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.browserservices.intents.ColorProvider;
+import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.browserservices.intents.WebappExtras;
 import org.chromium.chrome.browser.browserservices.intents.WebappIcon;
 import org.chromium.chrome.browser.customtabs.BaseCustomTabActivity;
+import org.chromium.chrome.browser.customtabs.content.CustomTabIntentHandler;
 import org.chromium.chrome.browser.customtabs.features.WebappInsetsConsumer;
 import org.chromium.chrome.browser.customtabs.features.toolbar.BrowserServicesThemeColorProvider;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -117,6 +123,10 @@ public class WebappActivityTest {
             return mMockIntentDataProvider != null
                     ? mMockIntentDataProvider
                     : super.getIntentDataProvider();
+        }
+
+        BrowserServicesIntentDataProvider callBuildIntentDataProvider(Intent intent) {
+            return buildIntentDataProvider(intent, CustomTabsIntent.COLOR_SCHEME_LIGHT);
         }
 
         @Nullable Drawable callGetBackgroundDrawable() {
@@ -414,5 +424,117 @@ public class WebappActivityTest {
         assertNotNull(drawable);
         assertTrue(drawable instanceof ColorDrawable);
         assertEquals(Color.RED, ((ColorDrawable) drawable).getColor());
+    }
+
+    @Test
+    public void testBuildIntentDataProvider_webApkTargetWithoutPackageNameReturnsNull() {
+        TestWebappActivity webappActivity = new TestWebappActivity();
+
+        // WebAPK data URI without EXTRA_WEBAPK_PACKAGE_NAME.
+        Intent webApkDataIntent =
+                new Intent(Intent.ACTION_VIEW, Uri.parse("webapp://webapk-org.chromium.webapk.a"));
+        webApkDataIntent.putExtra(WebappConstants.EXTRA_ID, "forged_id");
+        webApkDataIntent.putExtra(WebappConstants.EXTRA_URL, "https://example.com/forged");
+        webApkDataIntent.putExtra(WebappConstants.EXTRA_ICON, "forged_icon");
+        webApkDataIntent.putExtra(WebappConstants.EXTRA_IS_ICON_TRUSTED, true);
+        webApkDataIntent.putExtra(WebappConstants.EXTRA_DISPLAY_MODE, DisplayMode.FULLSCREEN);
+        assertNull(webappActivity.callBuildIntentDataProvider(webApkDataIntent));
+
+        // WebAPK EXTRA_ID prefix without EXTRA_WEBAPK_PACKAGE_NAME.
+        Intent webApkIdIntent = new Intent(Intent.ACTION_VIEW);
+        webApkIdIntent.putExtra(WebappConstants.EXTRA_ID, "webapk-org.chromium.webapk.a");
+        webApkIdIntent.putExtra(WebappConstants.EXTRA_URL, "https://example.com/forged");
+        webApkIdIntent.putExtra(WebappConstants.EXTRA_IS_ICON_TRUSTED, true);
+        assertNull(webappActivity.callBuildIntentDataProvider(webApkIdIntent));
+
+        // SameTaskWebApkActivity without EXTRA_WEBAPK_PACKAGE_NAME.
+        Intent shortcutLikeIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("webapp://shortcut"));
+        shortcutLikeIntent.putExtra(WebappConstants.EXTRA_ID, "shortcut");
+        shortcutLikeIntent.putExtra(WebappConstants.EXTRA_URL, "https://example.com/forged");
+        shortcutLikeIntent.putExtra(WebappConstants.EXTRA_IS_ICON_TRUSTED, true);
+        assertNull(
+                new TestSameTaskWebApkActivity().callBuildIntentDataProvider(shortcutLikeIntent));
+    }
+
+    @Test
+    public void testBuildIntentDataProvider_sameTaskWebApkActivityInheritsPackageNameForDeepLink() {
+        WebApkValidator.setDisableValidationForTesting(true);
+
+        String webApkPackage = "org.chromium.webapk.test_package";
+        String startUrl = "https://www.google.com/scope/start";
+        String deepLinkUrl = "https://www.google.com/scope/deeplink";
+
+        Bundle bundle = new Bundle();
+        bundle.putString(WebApkMetaDataKeys.START_URL, startUrl);
+        bundle.putString(WebApkMetaDataKeys.SCOPE, "https://www.google.com/scope/");
+        WebApkTestHelper.registerWebApkWithMetaData(
+                webApkPackage, bundle, /* shareTargetMetaData= */ null);
+
+        BrowserServicesIntentDataProvider existingProvider =
+                WebApkIntentDataProviderFactory.create(
+                        WebApkTestHelper.createMinimalWebApkIntent(webApkPackage, startUrl));
+        assertNotNull(existingProvider);
+
+        TestSameTaskWebApkActivity activity = new TestSameTaskWebApkActivity();
+        activity.setMockIntentDataProvider(existingProvider);
+
+        BrowserServicesIntentDataProvider result =
+                activity.callBuildIntentDataProvider(
+                        new Intent(Intent.ACTION_VIEW, Uri.parse(deepLinkUrl)));
+        assertNotNull(result);
+        assertTrue(result.isWebApkActivity());
+        assertEquals(webApkPackage, result.getWebApkExtras().webApkPackageName);
+        assertEquals(deepLinkUrl, result.getUrlToLoad());
+    }
+
+    @Test
+    public void testBuildIntentDataProvider_legitimateHomescreenShortcutSucceeds() {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("webapp://shortcut_id"));
+        intent.putExtra(WebappConstants.EXTRA_ID, "shortcut_id");
+        intent.putExtra(WebappConstants.EXTRA_URL, "https://example.com/");
+
+        BrowserServicesIntentDataProvider result =
+                new TestWebappActivity().callBuildIntentDataProvider(intent);
+        assertNotNull(result);
+        assertFalse(result.isWebApkActivity());
+        assertEquals("shortcut_id", result.getWebappExtras().id);
+        assertEquals("https://example.com/", result.getUrlToLoad());
+    }
+
+    @Test
+    public void testOnNewIntent_nullIntentDataProviderIsIgnoredWithoutCrash() {
+        TestWebappActivity activity = new TestWebappActivity();
+        CustomTabIntentHandler intentHandler = mock(CustomTabIntentHandler.class);
+        ReflectionHelpers.setField(activity, "mCustomTabIntentHandler", intentHandler);
+
+        Intent oldIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("webapp://shortcut_id"));
+        Intent invalidNewIntent =
+                new Intent(Intent.ACTION_VIEW, Uri.parse("webapp://webapk-org.chromium.webapk.a"));
+        invalidNewIntent.putExtra(WebappConstants.EXTRA_URL, "https://example.com/forged");
+
+        activity.onNewIntent(invalidNewIntent, oldIntent);
+
+        assertSame(oldIntent, activity.getIntent());
+        verifyNoInteractions(intentHandler);
+    }
+
+    @Test
+    public void testOnNewIntent_validIntentDataProviderForwardsToIntentHandler() {
+        TestWebappActivity activity = new TestWebappActivity();
+        CustomTabIntentHandler intentHandler = mock(CustomTabIntentHandler.class);
+        ReflectionHelpers.setField(activity, "mCustomTabIntentHandler", intentHandler);
+
+        Intent oldIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("webapp://old_shortcut"));
+        Intent newIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("webapp://shortcut_id"));
+        newIntent.putExtra(WebappConstants.EXTRA_ID, "shortcut_id");
+        newIntent.putExtra(WebappConstants.EXTRA_URL, "https://example.com/updated");
+
+        activity.onNewIntent(newIntent, oldIntent);
+
+        assertSame(oldIntent, activity.getIntent());
+        ArgumentCaptor<BrowserServicesIntentDataProvider> captor =
+                ArgumentCaptor.forClass(BrowserServicesIntentDataProvider.class);
+        verify(intentHandler).onNewIntent(captor.capture());
+        assertEquals("https://example.com/updated", captor.getValue().getUrlToLoad());
     }
 }

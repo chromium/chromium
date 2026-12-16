@@ -18,6 +18,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.os.Parcelable;
 import android.os.Process;
 import android.os.SystemClock;
 import android.provider.Browser;
@@ -58,11 +59,13 @@ import org.chromium.base.test.util.Features;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.ImportantFormFactors;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
+import org.chromium.blink.mojom.DisplayMode;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.banners.AppMenuVerbiage;
 import org.chromium.chrome.browser.browserservices.intents.WebApkExtras;
+import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.browserservices.ui.controller.CurrentPageVerifier;
 import org.chromium.chrome.browser.browserservices.ui.controller.CurrentPageVerifier.VerificationStatus;
 import org.chromium.chrome.browser.customtabs.content.WebAppLaunchHandler;
@@ -105,6 +108,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -318,6 +322,18 @@ public class WebApkIntegrationTest {
             int modeFlags,
             String... expectedSubstrings)
             throws Exception {
+        return launchCrossUidAndAssertEchoContainsWithActivity(
+                        context, targetIntent, clipUri, modeFlags, expectedSubstrings)
+                .second;
+    }
+
+    private Pair<WebappActivity, String> launchCrossUidAndAssertEchoContainsWithActivity(
+            Context context,
+            Intent targetIntent,
+            @Nullable String clipUri,
+            int modeFlags,
+            String... expectedSubstrings)
+            throws Exception {
         Intent launchIntent = new Intent();
         launchIntent.setComponent(new ComponentName(SUPPORT_PACKAGE, LAUNCH_ACTIVITY));
         launchIntent.putExtra(EXTRA_TARGET_INTENT, targetIntent);
@@ -371,7 +387,7 @@ public class WebApkIntegrationTest {
                 },
                 ECHO_TIMEOUT_MS,
                 CriteriaHelper.DEFAULT_POLLING_INTERVAL);
-        return preText[0];
+        return Pair.create(lastActivity, preText[0]);
     }
 
     private static TestWebServer startStubWebApkServer() throws Exception {
@@ -825,6 +841,74 @@ public class WebApkIntegrationTest {
         Assert.assertFalse(preText.contains("Spoofed Direct Title"));
         Assert.assertFalse(preText.contains("Spoofed Direct Payload"));
         Assert.assertFalse(preText.contains("internal.txt"));
+    }
+
+    /**
+     * Tests that directly launching WebappLauncherActivity from an external UID with mismatched
+     * extra types, a mixed non-Uri EXTRA_STREAM list, and non-allowlisted extras drops all invalid
+     * extras across Binder without crashing while preserving valid share fields.
+     */
+    @Test
+    @LargeTest
+    @Feature({"Webapps"})
+    @Features.EnableFeatures("ShareTargetWaitForServiceWorker:timeout/50ms")
+    public void testDirectWebappLauncherDropsMismatchedExtrasAcrossBinder() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+
+        Uri validFileUri =
+                stageCrossUidFile(
+                        context, "mixed-valid.txt", "text/plain", "MIXED_STREAM_FILE_SECRET", null);
+
+        Intent directIntent = new Intent(WebappLauncherActivity.ACTION_START_WEBAPP);
+        directIntent.setComponent(
+                new ComponentName(
+                        context.getPackageName(), WebappLauncherActivity.class.getName()));
+        directIntent.putExtra(WebApkConstants.EXTRA_WEBAPK_PACKAGE_NAME, WEBAPK_PACKAGE);
+        directIntent.putExtra(WebApkConstants.EXTRA_URL, ECHO_URL);
+        directIntent.putExtra(
+                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
+                SHARE_ACTIVITY);
+        directIntent.putExtra(Intent.EXTRA_SUBJECT, "Safe Subject");
+        directIntent.putExtra(Intent.EXTRA_TEXT, "Safe Text Payload");
+        directIntent.putExtra(WebApkConstants.EXTRA_WEBAPK_LAUNCH_TIME, new int[] {1, 2, 3, 4});
+        directIntent.putExtra(WebApkConstants.EXTRA_SPLASH_PROVIDED_BY_WEBAPK, "true");
+        directIntent.putExtra(WebappConstants.EXTRA_SOURCE, "invalid_int");
+        directIntent.putParcelableArrayListExtra(
+                Intent.EXTRA_STREAM,
+                new ArrayList<Parcelable>(
+                        Arrays.asList(validFileUri, new ComponentName("com.example", "NotAUri"))));
+        directIntent.putExtra(WebappConstants.EXTRA_IS_ICON_TRUSTED, true);
+        directIntent.putExtra(WebappConstants.EXTRA_ICON, "forged_icon");
+        directIntent.putExtra(WebappConstants.EXTRA_DISPLAY_MODE, DisplayMode.FULLSCREEN);
+        directIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+
+        Pair<WebappActivity, String> result =
+                launchCrossUidAndAssertEchoContainsWithActivity(
+                        context,
+                        directIntent,
+                        validFileUri.toString(),
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                        "Safe Subject",
+                        "Safe Text Payload");
+        String preText = result.second;
+        Assert.assertFalse(preText.contains("MIXED_STREAM_FILE_SECRET"));
+        Assert.assertFalse(preText.contains("mixed-valid.txt"));
+
+        Intent receivedIntent = ThreadUtils.runOnUiThreadBlocking(result.first::getIntent);
+        Assert.assertEquals(
+                WEBAPK_PACKAGE,
+                IntentUtils.safeGetStringExtra(
+                        receivedIntent, WebApkConstants.EXTRA_WEBAPK_PACKAGE_NAME));
+        Assert.assertFalse(receivedIntent.hasExtra(WebApkConstants.EXTRA_WEBAPK_LAUNCH_TIME));
+        Assert.assertFalse(
+                receivedIntent.hasExtra(WebApkConstants.EXTRA_SPLASH_PROVIDED_BY_WEBAPK));
+        Assert.assertFalse(receivedIntent.hasExtra(WebappConstants.EXTRA_SOURCE));
+        Assert.assertFalse(receivedIntent.hasExtra(Intent.EXTRA_STREAM));
+        Assert.assertFalse(receivedIntent.hasExtra(WebappConstants.EXTRA_IS_ICON_TRUSTED));
+        Assert.assertFalse(receivedIntent.hasExtra(WebappConstants.EXTRA_ICON));
+        Assert.assertFalse(receivedIntent.hasExtra(WebappConstants.EXTRA_DISPLAY_MODE));
+        Assert.assertNull(receivedIntent.getClipData());
+        Assert.assertEquals(0, receivedIntent.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION);
     }
 
     /**
