@@ -35,6 +35,10 @@ enum class ComposeboxEntrypoint;
 // Records the AI mode activation source.
 - (void)recordAiModeActivationSource:(AiModeActivationSource)source;
 
+// Records the AI mode activation source implied by the recorder's entrypoint,
+// if any.
+- (void)recordAiModeActivation;
+
 // Records the type of attachment button shown.
 - (void)recordAttachmentButtonShown:(FuseboxAttachmentButtonType)buttonType;
 

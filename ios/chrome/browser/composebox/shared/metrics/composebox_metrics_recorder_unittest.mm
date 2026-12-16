@@ -38,6 +38,52 @@ TEST_F(ComposeboxMetricsRecorderTest, AiModeActivationSource) {
       static_cast<int>(AiModeActivationSource::kToolMenu), 1);
 }
 
+// Tests that New Tab Page AI entrypoints record their corresponding
+// `AiModeActivationSource` values.
+TEST_F(ComposeboxMetricsRecorderTest, AiModeActivationForNtpEntrypoints) {
+  ComposeboxMetricsRecorder* aim_recorder = [[ComposeboxMetricsRecorder alloc]
+      initWithEntrypoint:ComposeboxEntrypoint::kNTPAIMButton];
+  [aim_recorder recordAiModeActivation];
+  histogram_tester_.ExpectBucketCount(
+      "Omnibox.MobileFusebox.AiModeActivationSource",
+      AiModeActivationSource::kNTPButton, 1);
+
+  ComposeboxMetricsRecorder* image_gen_recorder =
+      [[ComposeboxMetricsRecorder alloc]
+          initWithEntrypoint:ComposeboxEntrypoint::kNTPImageGenerationButton];
+  [image_gen_recorder recordAiModeActivation];
+  histogram_tester_.ExpectBucketCount(
+      "Omnibox.MobileFusebox.AiModeActivationSource",
+      AiModeActivationSource::kNTPCreateImageButton, 1);
+
+  ComposeboxMetricsRecorder* attach_image_recorder =
+      [[ComposeboxMetricsRecorder alloc]
+          initWithEntrypoint:ComposeboxEntrypoint::kNTPAttachImageButton];
+  [attach_image_recorder recordAiModeActivation];
+  histogram_tester_.ExpectBucketCount(
+      "Omnibox.MobileFusebox.AiModeActivationSource",
+      AiModeActivationSource::kNTPGalleryButton, 1);
+
+  histogram_tester_.ExpectTotalCount(
+      "Omnibox.MobileFusebox.AiModeActivationSource", 3);
+}
+
+// Tests that non-AI Mode composebox entrypoints do not record an
+// `AiModeActivationSource` on start.
+TEST_F(ComposeboxMetricsRecorderTest, AiModeActivationForNonAimEntrypoints) {
+  constexpr ComposeboxEntrypoint kNonAimEntrypoints[] = {
+      ComposeboxEntrypoint::kNTPFakebox, ComposeboxEntrypoint::kNTPPlusButton,
+      ComposeboxEntrypoint::kCobrowse, ComposeboxEntrypoint::kVoiceSearch,
+      ComposeboxEntrypoint::kOther};
+  for (ComposeboxEntrypoint entrypoint : kNonAimEntrypoints) {
+    ComposeboxMetricsRecorder* entrypoint_recorder =
+        [[ComposeboxMetricsRecorder alloc] initWithEntrypoint:entrypoint];
+    [entrypoint_recorder recordAiModeActivation];
+  }
+  histogram_tester_.ExpectTotalCount(
+      "Omnibox.MobileFusebox.AiModeActivationSource", 0);
+}
+
 TEST_F(ComposeboxMetricsRecorderTest, AttachmentButtonShown) {
   [recorder_ recordAttachmentButtonShown:FuseboxAttachmentButtonType::kCamera];
   histogram_tester_.ExpectBucketCount(
