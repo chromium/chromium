@@ -15,7 +15,6 @@ namespace user_prefs {
 class PrefRegistrySyncable;
 }  // namespace user_prefs
 
-class Browser;
 @protocol MagicStackConsumer;
 @class MagicStackRankingModel;
 @class MostVisitedTilesMediator;

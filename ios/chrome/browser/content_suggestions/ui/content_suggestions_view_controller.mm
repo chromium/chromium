@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/content_suggestions/ui/content_suggestions_view_controller.h"
 
 #import "base/functional/bind.h"
+#import "base/memory/raw_ptr.h"
 #import "base/task/sequenced_task_runner.h"
 #import "components/ntp_tiles/constants.h"
 #import "ios/chrome/browser/content_suggestions/model/content_suggestions_metrics_recorder.h"
@@ -74,6 +75,7 @@ constexpr CGFloat kStackViewSpacing = 12.0;
   UIView* _mostVisitedView;
   // Horizontal stack view containing content suggestions modules.
   UIStackView* _contentSuggestionsModuleStackView;
+  raw_ptr<UrlLoadingBrowserAgent> _urlLoadingBrowserAgent;
 }
 
 - (instancetype)init {
@@ -81,6 +83,15 @@ constexpr CGFloat kStackViewSpacing = 12.0;
 }
 
 #pragma mark - Public
+
+- (UrlLoadingBrowserAgent*)urlLoadingBrowserAgent {
+  return _urlLoadingBrowserAgent.get();
+}
+
+- (void)setUrlLoadingBrowserAgent:
+    (UrlLoadingBrowserAgent*)urlLoadingBrowserAgent {
+  _urlLoadingBrowserAgent = urlLoadingBrowserAgent;
+}
 
 - (void)setAIMAllowed:(BOOL)isAIMAllowed {
   CHECK_EQ(GetAimButtonRefactorArm(), AimButtonRefactorArm::kAimAsModule);

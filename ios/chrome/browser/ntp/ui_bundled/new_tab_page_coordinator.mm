@@ -7,6 +7,7 @@
 #import "base/callback_list.h"
 #import "base/check_op.h"
 #import "base/feature_list.h"
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/field_trial_params.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/histogram_macros.h"
@@ -291,9 +292,6 @@
 // The coordinator contained ViewController.
 @property(nonatomic, strong) UIViewController* containedViewController;
 
-// PrefService used by this Coordinator.
-@property(nonatomic, assign) PrefService* prefService;
-
 // The view controller representing the feed.
 @property(nonatomic, weak) UIViewController* feedViewController;
 
@@ -303,15 +301,6 @@
 
 // The view controller representing the NTP feed header.
 @property(nonatomic, strong) FeedHeaderViewController* feedHeaderViewController;
-
-// Authentication Service for the user's signed-in state.
-@property(nonatomic, assign) AuthenticationService* authService;
-
-// TemplateURL used to get the search engine.
-@property(nonatomic, assign) TemplateURLService* templateURLService;
-
-// DiscoverFeed Service to display the Feed.
-@property(nonatomic, assign) DiscoverFeedService* discoverFeedService;
 
 // Metrics recorder for actions relating to the feed.
 @property(nonatomic, weak) FeedMetricsRecorder* feedMetricsRecorder;
@@ -379,6 +368,15 @@
   // Whether the browser view is currently obscured by an overlay (such as the
   // omnibox popup, voice search, or a modal).
   BOOL _isBrowserViewObscured;
+  // PrefService used by this Coordinator.
+  raw_ptr<PrefService> _prefService;
+  // Authentication Service for the user's signed-in state.
+  raw_ptr<AuthenticationService> _authService;
+  // TemplateURL used to get the search engine.
+  raw_ptr<TemplateURLService> _templateURLService;
+  // DiscoverFeed Service to display the Feed.
+  raw_ptr<DiscoverFeedService> _discoverFeedService;
+  raw_ptr<web::WebState> _webState;
 }
 
 @synthesize baseViewController = _baseViewController;
@@ -547,17 +545,13 @@
   [self.linkPreviewCoordinator stop];
   self.linkPreviewCoordinator = nil;
 
-  self.authService = nil;
-  self.templateURLService = nil;
-  self.prefService = nil;
-  _aimEligibilityService = nullptr;
-
   [self.NTPMediator shutdown];
   self.NTPMediator = nil;
 
   if (self.feedViewController) {
-    self.discoverFeedService->RemoveFeedViewController(self.feedViewController);
+    _discoverFeedService->RemoveFeedViewController(self.feedViewController);
   }
+  _discoverFeedService = nullptr;
   self.feedWrapperViewController = nil;
   self.feedViewController = nil;
   self.feedMetricsRecorder.NTPActionsDelegate = nil;
@@ -602,6 +596,11 @@
     case AimButtonRefactorArm::kDisabled:
       break;
   }
+
+  _authService = nullptr;
+  _templateURLService = nullptr;
+  _prefService = nullptr;
+  _aimEligibilityService = nullptr;
 
   self.started = NO;
 }
@@ -662,7 +661,7 @@
   if (!IsNTPRedesignEnabled()) {
     [self.NTPViewController resetStateUponReload];
   }
-  self.discoverFeedService->RefreshFeed(
+  _discoverFeedService->RefreshFeed(
       FeedRefreshTrigger::kForegroundUserTriggered);
 }
 
@@ -795,18 +794,17 @@
 - (void)initializeServices {
   ProfileIOS* profile = self.profile;
   _identityManager = IdentityManagerFactory::GetForProfile(profile);
-  self.authService = AuthenticationServiceFactory::GetForProfile(profile);
-  self.templateURLService =
-      ios::TemplateURLServiceFactory::GetForProfile(profile);
-  self.discoverFeedService = DiscoverFeedServiceFactory::GetForProfile(profile);
-  self.prefService = profile->GetPrefs();
+  _authService = AuthenticationServiceFactory::GetForProfile(profile);
+  _templateURLService = ios::TemplateURLServiceFactory::GetForProfile(profile);
+  _discoverFeedService = DiscoverFeedServiceFactory::GetForProfile(profile);
+  _prefService = profile->GetPrefs();
   _aimEligibilityService =
       IOSChromeAimEligibilityServiceFactory::GetForProfile(self.profile);
 }
 
 // Starts all NTP observers.
 - (void)startObservers {
-  DCHECK(self.prefService);
+  DCHECK(_prefService);
   DCHECK(self.headerView);
 
   // Start observing IdentityManager.
@@ -820,13 +818,12 @@
       _identityManager, self);
 
   // Start observing DiscoverFeedService.
-  _discoverFeedObserverBridge = std::make_unique<DiscoverFeedObserverBridge>(
-      self, self.discoverFeedService);
+  _discoverFeedObserverBridge =
+      std::make_unique<DiscoverFeedObserverBridge>(self, _discoverFeedService);
 
   // Start observing Authentication service.
   _authServiceObserverBridge =
-      std::make_unique<AuthenticationServiceObserverBridge>(self.authService,
-                                                            self);
+      std::make_unique<AuthenticationServiceObserverBridge>(_authService, self);
 
   BrowserViewVisibilityNotifierBrowserAgent* visibilityNotifier =
       BrowserViewVisibilityNotifierBrowserAgent::FromBrowser(self.browser);
@@ -926,10 +923,10 @@
 
   _composeboxInputStateManager = [[ComposeboxInputStateManager alloc]
        initWithWebStateList:self.browser->GetWebStateList()
-                prefService:self.prefService
+                prefService:_prefService
       aimEligibilityService:_aimEligibilityService
             identityManager:_identityManager
-         templateURLService:self.templateURLService
+         templateURLService:_templateURLService
               sessionHandle:_contextualSearchSession.get()
                  entrypoint:ComposeboxEntrypoint::kOther
                 isIncognito:profile->IsOffTheRecord()];
@@ -1629,7 +1626,7 @@
 #pragma mark - FeedWrapperViewControllerDelegate
 
 - (void)updateTheme {
-  self.discoverFeedService->UpdateTheme();
+  _discoverFeedService->UpdateTheme();
 }
 
 #pragma mark - NewTabPageContentDelegate
@@ -1663,7 +1660,7 @@
 }
 
 - (void)refreshNTPContent {
-  self.discoverFeedService->RefreshFeed(
+  _discoverFeedService->RefreshFeed(
       FeedRefreshTrigger::kForegroundFeedVisibleOther);
 }
 
@@ -1713,7 +1710,7 @@
 }
 
 - (BOOL)isGoogleDefaultSearchEngine {
-  return search::DefaultSearchProviderIsGoogle(self.templateURLService);
+  return search::DefaultSearchProviderIsGoogle(_templateURLService);
 }
 
 - (BOOL)isStartSurface {
@@ -1744,7 +1741,7 @@
 }
 
 - (BOOL)isSignInAllowed {
-  return self.authService->SigninEnabled();
+  return _authService->SigninEnabled();
 }
 
 #pragma mark - NewTabPageURLLoaderDelegate
@@ -1974,7 +1971,7 @@
 #pragma mark - AuthenticationServiceObserving
 
 - (void)onServiceStatusChanged {
-  if (!self.authService->SigninEnabled()) {
+  if (!_authService->SigninEnabled()) {
     // If sign-in becomes disabled, the sign-in promo must be disabled too.
     // TODO(crbug.com/40280872): The sign-in promo should just be hidden
     // instead of resetting the hierarchy.
@@ -2158,16 +2155,12 @@
 // Updates the feed visibility or content based on the supervision state
 // of the account defined in `value`.
 - (void)updateFeedWithIsSupervisedUser:(BOOL)value {
-  // This may be called asynchronously after the NTP has
-  // been stopped and the object has been stopped. Ignore
-  // the invocation.
-  PrefService* prefService = self.prefService;
-  if (!prefService) {
+  if (!_prefService) {
     return;
   }
 
-  prefService->SetBoolean(prefs::kNTPContentSuggestionsForSupervisedUserEnabled,
-                          !value);
+  _prefService->SetBoolean(
+      prefs::kNTPContentSuggestionsForSupervisedUserEnabled, !value);
 }
 
 - (void)updateStartForVisibilityChange:(BOOL)visible {
@@ -2189,8 +2182,7 @@
 - (void)handleChangeInModules {
   if (IsNTPRedesignEnabled()) {
     if (self.feedViewController) {
-      self.discoverFeedService->RemoveFeedViewController(
-          self.feedViewController);
+      _discoverFeedService->RemoveFeedViewController(self.feedViewController);
     }
     [_feedTopSectionCoordinator stop];
     _feedTopSectionCoordinator = nil;
@@ -2213,7 +2205,7 @@
   [self.NTPViewController resetViewHierarchy];
 
   if (self.feedViewController) {
-    self.discoverFeedService->RemoveFeedViewController(self.feedViewController);
+    _discoverFeedService->RemoveFeedViewController(self.feedViewController);
   }
 
   [_feedTopSectionCoordinator stop];
@@ -2286,6 +2278,10 @@
   _composeboxMenuCoordinator = nil;
 }
 
+- (web::WebState*)webState {
+  return _webState.get();
+}
+
 // Private setter for the `webState` property.
 - (void)setWebState:(web::WebState*)webState {
   if (_webState == webState) {
@@ -2293,9 +2289,9 @@
   }
 
   _webState = webState;
-  self.NTPMediator.webState = _webState;
-  self.contentSuggestionsCoordinator.webState = _webState;
-  [_searchEngineLogoMediator setWebState:_webState];
+  self.NTPMediator.webState = _webState.get();
+  self.contentSuggestionsCoordinator.webState = _webState.get();
+  [_searchEngineLogoMediator setWebState:_webState.get()];
 }
 
 // Called when the NTP changes visibility, either when the user navigates to
@@ -2324,13 +2320,12 @@
       [self.NTPMetricsRecorder
           recordCustomizationState:[self currentCustomizationState]];
 
-      PrefService* prefService = self.prefService;
-      BOOL safetyCheckEnabled = prefService->GetBoolean(
+      BOOL safetyCheckEnabled = _prefService->GetBoolean(
           safety_check::prefs::kSafetyCheckHomeModuleEnabled);
-      BOOL tabResumptionEnabled = prefService->GetBoolean(
+      BOOL tabResumptionEnabled = _prefService->GetBoolean(
           ntp_tiles::prefs::kTabResumptionHomeModuleEnabled);
       BOOL tipsEnabled =
-          prefService->GetBoolean(ntp_tiles::prefs::kTipsHomeModuleEnabled);
+          _prefService->GetBoolean(ntp_tiles::prefs::kTipsHomeModuleEnabled);
       [self.NTPMetricsRecorder
           recordMagicStackCustomizationStateWithSafetyCheck:safetyCheckEnabled
                                               tabResumption:tabResumptionEnabled
@@ -2432,11 +2427,10 @@
 // Returns the current customization state represnting the visibility of NTP
 // components.
 - (IOSNTPImpressionCustomizationState)currentCustomizationState {
-  PrefService* prefService = self.prefService;
   BOOL MVTEnabled =
-      prefService->GetBoolean(ntp_tiles::prefs::kMostVisitedHomeModuleEnabled);
+      _prefService->GetBoolean(ntp_tiles::prefs::kMostVisitedHomeModuleEnabled);
   BOOL magicStackEnabled =
-      prefService->GetBoolean(ntp_tiles::prefs::kMagicStackHomeModuleEnabled);
+      _prefService->GetBoolean(ntp_tiles::prefs::kMagicStackHomeModuleEnabled);
   BOOL feedEnabled = [self.NTPMediator isFeedHeaderVisible];
 
   // All components enabled/disabled.
@@ -2604,18 +2598,17 @@
 
 // Disables the Magic Stack and Discover feed and presents an undo snackbar.
 - (void)disableMagicStackAndFeedWithUndoSnackbar {
-  PrefService* prefService = self.prefService;
   Browser* browser = self.browser;
-  if (!self.started || !prefService || !browser) {
+  if (!self.started || !_prefService || !browser) {
     return;
   }
   DiscoverFeedVisibilityBrowserAgent* feedVisibilityAgent =
       DiscoverFeedVisibilityBrowserAgent::FromBrowser(browser);
   BOOL wasMagicStackEnabled =
-      prefService->GetBoolean(ntp_tiles::prefs::kMagicStackHomeModuleEnabled);
+      _prefService->GetBoolean(ntp_tiles::prefs::kMagicStackHomeModuleEnabled);
   BOOL wasFeedEnabled = feedVisibilityAgent->IsEnabled();
-  self.prefService->SetBoolean(ntp_tiles::prefs::kMagicStackHomeModuleEnabled,
-                               false);
+  _prefService->SetBoolean(ntp_tiles::prefs::kMagicStackHomeModuleEnabled,
+                           false);
   feedVisibilityAgent->SetEnabled(false);
   __weak __typeof(self) weakSelf = self;
   SnackbarMessageAction* action = [[SnackbarMessageAction alloc] init];
@@ -2642,13 +2635,13 @@
 // Restores the Magic Stack and Discover feed visibility when Undo is tapped.
 - (void)restoreMagicStackEnabled:(BOOL)magicStackEnabled
                      feedEnabled:(BOOL)feedEnabled {
-  if (!self.started || !self.prefService || !self.browser) {
+  if (!self.started || !_prefService || !self.browser) {
     return;
   }
   base::UmaHistogramEnumeration(kTipsNTPCustomizationPromoActionHistogram,
                                 IOSTipsNTPCustomizationPromoAction::kUndone);
-  self.prefService->SetBoolean(ntp_tiles::prefs::kMagicStackHomeModuleEnabled,
-                               magicStackEnabled);
+  _prefService->SetBoolean(ntp_tiles::prefs::kMagicStackHomeModuleEnabled,
+                           magicStackEnabled);
   DiscoverFeedVisibilityBrowserAgent::FromBrowser(self.browser)
       ->SetEnabled(feedEnabled);
 }
@@ -2765,7 +2758,7 @@
 }
 
 - (void)openIncognitoSearch {
-  if (IsIncognitoModeDisabled(self.prefService)) {
+  if (IsIncognitoModeDisabled(_prefService)) {
     return;
   }
   RecordHomeAction(IOSHomeActionType::kQuickActionIncognito,

@@ -6,6 +6,7 @@
 
 #import <UserNotifications/UserNotifications.h>
 
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
@@ -43,19 +44,18 @@ using base::UserMetricsAction;
       _identityObserverBridge;
 }
 
-@property(nonatomic, assign) AuthenticationService* authenticationService;
-@property(nonatomic, assign) signin::IdentityManager* identityManager;
-@property(nonatomic, assign) BOOL incognito;
-@property(nonatomic, assign) PrefService* prefService;
-
 // Consumer for this mediator.
 @property(nonatomic, weak) id<FeedTopSectionConsumer> consumer;
 
 @end
 
 @implementation FeedTopSectionMediator {
+  raw_ptr<AuthenticationService> _authenticationService;
+  raw_ptr<signin::IdentityManager> _identityManager;
+  raw_ptr<PrefService> _prefService;
   raw_ptr<ProvisionalPushNotificationService>
       _provisionalPushNotificationService;
+  BOOL _incognito;
 }
 
 // FeedTopSectionViewControllerDelegate
@@ -96,9 +96,9 @@ using base::UserMetricsAction;
   _identityObserverBridge.reset();
   _provisionalPushNotificationService = nullptr;
   _signinPromoConfigurator = nil;
-  self.authenticationService = nullptr;
-  self.identityManager = nullptr;
-  self.prefService = nullptr;
+  _authenticationService = nullptr;
+  _identityManager = nullptr;
+  _prefService = nullptr;
 }
 
 // Handles closing the promo, and the NTP and Feed Top Section layout when the
@@ -160,12 +160,12 @@ using base::UserMetricsAction;
   // Update prefs that save the dismissed times if the promo conditions are not
   // being overriden.
   int notificationsPromoTimesDismissed =
-      self.prefService->GetInteger(prefs::kNotificationsPromoTimesDismissed);
+      _prefService->GetInteger(prefs::kNotificationsPromoTimesDismissed);
   if (!experimental_flags::ShouldForceContentNotificationsPromo()) {
-    self.prefService->SetTime(prefs::kNotificationsPromoLastDismissed,
-                              base::Time::Now());
-    self.prefService->SetInteger(prefs::kNotificationsPromoTimesDismissed,
-                                 notificationsPromoTimesDismissed + 1);
+    _prefService->SetTime(prefs::kNotificationsPromoLastDismissed,
+                          base::Time::Now());
+    _prefService->SetInteger(prefs::kNotificationsPromoTimesDismissed,
+                             notificationsPromoTimesDismissed + 1);
   }
   switch (buttonType) {
     case NotificationsPromoButtonTypeClose:
@@ -181,8 +181,8 @@ using base::UserMetricsAction;
       // If notification is dismissed from secondary button, set TimesDismissed
       // > kNotificationsPromoMaxDismissedCount, to ensure the user doesn't see
       // the notifications promo anymore.
-      self.prefService->SetInteger(prefs::kNotificationsPromoTimesDismissed,
-                                   kMaxImpressionsForDismissedThreshold);
+      _prefService->SetInteger(prefs::kNotificationsPromoTimesDismissed,
+                               kMaxImpressionsForDismissedThreshold);
       [self logHistogramForAction:ContentNotificationTopOfFeedPromoAction::
                                       kDismissedFromSecondaryButton];
       break;
@@ -206,18 +206,17 @@ using base::UserMetricsAction;
 #pragma mark - Private
 
 - (BOOL)isUserSignedIn {
-  return self.identityManager->HasPrimaryAccount(signin::ConsentLevel::kSignin);
+  return _identityManager->HasPrimaryAccount(signin::ConsentLevel::kSignin);
 }
 
 // Returns true if notifications are enabled in Chime or at the OS level.
 - (BOOL)isNotificationsEnabled {
   DCHECK([self isUserSignedIn]);
-  id<SystemIdentity> identity =
-      self.authenticationService->GetPrimaryIdentity();
+  id<SystemIdentity> identity = _authenticationService->GetPrimaryIdentity();
   // Check if user has notifications enabled at the Chime level.
   BOOL isChimeEnabled =
       push_notification_settings::IsMobileNotificationsEnabledForAnyClient(
-          identity.gaiaId, self.prefService);
+          identity.gaiaId, _prefService);
   if (isChimeEnabled) {
     return true;
   }
@@ -241,9 +240,8 @@ using base::UserMetricsAction;
     return true;
   }
 
-  if (!IsContentNotificationPromoEnabled([self isUserSignedIn],
-                                         self.isDefaultSearchEngine,
-                                         self.prefService)) {
+  if (!IsContentNotificationPromoEnabled(
+          [self isUserSignedIn], self.isDefaultSearchEngine, _prefService)) {
     return false;
   }
 
@@ -253,9 +251,9 @@ using base::UserMetricsAction;
   }
 
   int notificationsPromoTimesShown =
-      self.prefService->GetInteger(prefs::kNotificationsPromoTimesShown);
+      _prefService->GetInteger(prefs::kNotificationsPromoTimesShown);
   int notificationsPromoTimesDismissed =
-      self.prefService->GetInteger(prefs::kNotificationsPromoTimesDismissed);
+      _prefService->GetInteger(prefs::kNotificationsPromoTimesDismissed);
 
   base::Time now = base::Time::Now();
   // Check if promo has been displayed `kNotificationsPromoMaxShownCount`.
@@ -272,25 +270,24 @@ using base::UserMetricsAction;
   }
   // Check if the pref has been initialized before (base::Time() returns the
   // null value for a base::Time type.
-  if (self.prefService->GetTime(prefs::kNotificationsPromoLastDismissed) !=
+  if (_prefService->GetTime(prefs::kNotificationsPromoLastDismissed) !=
       base::Time()) {
-    if (now -
-            self.prefService->GetTime(prefs::kNotificationsPromoLastDismissed) <
+    if (now - _prefService->GetTime(prefs::kNotificationsPromoLastDismissed) <
         kNotificationsPromoDismissedCooldownTime) {
       return false;
     }
   }
   // Check if it has been less than `kNotificationsPromoShownCooldownTime`.
-  if (now - self.prefService->GetTime(prefs::kNotificationsPromoLastShown) <
+  if (now - _prefService->GetTime(prefs::kNotificationsPromoLastShown) <
       kNotificationsPromoShownCooldownTime) {
     return false;
   }
   // If all the conditions pass above, update prefs and return true.
-  self.prefService->SetTime(prefs::kNotificationsPromoLastShown, now);
+  _prefService->SetTime(prefs::kNotificationsPromoLastShown, now);
   notificationsPromoTimesShown += 1;
-  self.prefService->SetTime(prefs::kNotificationsPromoLastShown, now);
-  self.prefService->SetInteger(prefs::kNotificationsPromoTimesShown,
-                               notificationsPromoTimesShown);
+  _prefService->SetTime(prefs::kNotificationsPromoLastShown, now);
+  _prefService->SetInteger(prefs::kNotificationsPromoTimesShown,
+                           notificationsPromoTimesShown);
   return true;
 }
 
@@ -302,11 +299,11 @@ using base::UserMetricsAction;
               signin_metrics::AccessPoint::kNtpFeedTopPromo
                                     signinPromoAction:SigninPromoAction::
                                                           kInstantSignin
-                                authenticationService:self.authenticationService
-                                          prefService:self.prefService]) {
+                                authenticationService:_authenticationService
+                                          prefService:_prefService]) {
     isAccountEligibleForSignInPromo = ![self isUserSignedIn];
   }
-  return !self.incognito && ![self.NTPDelegate isStartSurface] &&
+  return !_incognito && ![self.NTPDelegate isStartSurface] &&
          self.isSignInPromoEnabled && isAccountEligibleForSignInPromo;
 }
 
@@ -322,7 +319,7 @@ using base::UserMetricsAction;
 - (void)updateShouldShowPromo {
   // Don't show any promo if Set Up List is Enabled.
   if (set_up_list_utils::IsSetUpListActive(
-          GetApplicationContext()->GetLocalState(), self.prefService)) {
+          GetApplicationContext()->GetLocalState(), _prefService)) {
     // Hide promo as a safeguard in case it is being shown.
     [self setFeedTopSectionVisible:NO];
     [self.consumer hidePromo];

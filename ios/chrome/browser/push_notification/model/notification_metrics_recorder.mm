@@ -9,6 +9,7 @@
 #import <utility>
 
 #import "base/apple/foundation_util.h"
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/sequenced_task_runner.h"
@@ -32,10 +33,11 @@
 @implementation NotificationMetricsRecorder {
   // The notification center used to get the list of delivered notifications.
   UNUserNotificationCenter* _notificationCenter;
+  // A reference to the local state prefs.
+  raw_ptr<PrefService> _localState;
 }
 
 @synthesize deliveredNotifications = _deliveredNotifications;
-@synthesize localState = _localState;
 
 - (instancetype)initWithNotificationCenter:
     (UNUserNotificationCenter*)notificationCenter {
@@ -124,7 +126,7 @@
   if (!_localState) {
     _localState = GetApplicationContext()->GetLocalState();
   }
-  return _localState;
+  return _localState.get();
 }
 
 #pragma mark - Private

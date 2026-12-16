@@ -66,6 +66,11 @@ class FeedTopSectionMediatorTest : public PlatformTest {
     histogram_tester_ = std::make_unique<base::HistogramTester>();
   }
 
+  void TearDown() override {
+    [feed_top_section_mediator_ shutdown];
+    PlatformTest::TearDown();
+  }
+
   AuthenticationService* GetAuthenticationService() {
     return AuthenticationServiceFactory::GetForProfile(fake_profile_.get());
   }

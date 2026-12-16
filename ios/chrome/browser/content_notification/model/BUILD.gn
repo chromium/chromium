@@ -10,6 +10,7 @@ source_set("content_notification_service") {
     "content_notification_service.mm",
   ]
   deps = [
+    "//base",
     "//components/keyed_service/core",
     "//url",
   ]

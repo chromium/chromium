@@ -255,8 +255,6 @@ using segmentation_platform::TipIdentifier;
 
 @property(nonatomic, strong)
     ContentSuggestionsViewController* contentSuggestionsViewController;
-// Authentication Service for the user's signed-in state.
-@property(nonatomic, assign) AuthenticationService* authService;
 // The mediator used by this coordinator.
 @property(nonatomic, strong)
     ContentSuggestionsMediator* contentSuggestionsMediator;
@@ -295,6 +293,10 @@ using segmentation_platform::TipIdentifier;
 
   raw_ptr<segmentation_platform::SegmentationPlatformService>
       _segmentationService;
+  raw_ptr<web::WebState> _webState;
+
+  // Authentication Service for the user's signed-in state.
+  raw_ptr<AuthenticationService> _authService;
 
   // Ephemeral card whose visibility logging was deferred because the NTP was
   // bypassed when the card was initially shown.
@@ -327,7 +329,7 @@ using segmentation_platform::TipIdentifier;
       segmentation_platform::SegmentationPlatformServiceFactory::GetForProfile(
           profile);
 
-  self.authService = AuthenticationServiceFactory::GetForProfile(profile);
+  _authService = AuthenticationServiceFactory::GetForProfile(profile);
 
   // TODO(crbug.com/366182129): Move Safety Check provisional notification
   // enrollment to `SafetyCheckNotificationClient` once
@@ -425,8 +427,7 @@ using segmentation_platform::TipIdentifier;
   _tabResumptionMediator.NTPActionsDelegate = self.NTPActionsDelegate;
 
   [moduleMediators addObject:_tabResumptionMediator];
-  if (IsPriceTrackingPromoCardEnabled(shoppingService, self.authService,
-                                      prefs)) {
+  if (IsPriceTrackingPromoCardEnabled(shoppingService, _authService, prefs)) {
     _priceTrackingPromoMediator = [[PriceTrackingPromoMediator alloc]
         initWithShoppingService:commerce::ShoppingServiceFactory::GetForProfile(
                                     profile)
@@ -439,7 +440,7 @@ using segmentation_platform::TipIdentifier;
                      localState:GetApplicationContext()->GetLocalState()
         pushNotificationService:GetApplicationContext()
                                     ->GetPushNotificationService()
-          authenticationService:self.authService
+          authenticationService:_authService
                   faviconLoader:IOSChromeFaviconLoaderFactory::GetForProfile(
                                     profile)];
     _priceTrackingPromoMediator.dispatcher =
@@ -554,7 +555,7 @@ using segmentation_platform::TipIdentifier;
          initWithSegmentationService:_segmentationService
                      shoppingService:commerce::ShoppingServiceFactory::
                                          GetForProfile(profile)
-                         authService:self.authService
+                         authService:_authService
                          prefService:prefs
                      moduleMediators:moduleMediators
                          tipsManager:TipsManagerIOSFactory::GetForProfile(
@@ -607,6 +608,8 @@ using segmentation_platform::TipIdentifier;
   _hasRecordedTipInteraction = NO;
   _geminiTipFlowInProgress = NO;
   _segmentationService = nullptr;
+  _authService = nullptr;
+  _webState = nullptr;
   [_shortcutsMediator disconnect];
   _shortcutsMediator = nil;
   [_safetyCheckMediator disconnect];
@@ -636,6 +639,7 @@ using segmentation_platform::TipIdentifier;
   [self.contentSuggestionsMediator disconnect];
   self.contentSuggestionsMediator = nil;
   self.contentSuggestionsViewController.audience = nil;
+  self.contentSuggestionsViewController.urlLoadingBrowserAgent = nullptr;
   self.contentSuggestionsViewController = nil;
   [self clearPresentedState];
   [self.browser->GetCommandDispatcher()
@@ -677,6 +681,10 @@ using segmentation_platform::TipIdentifier;
         segmentation_platform::kNTPThemeEphemeralModule);
   }
   [_tipsMediator removeModuleWithCompletion:nil];
+}
+
+- (web::WebState*)webState {
+  return _webState.get();
 }
 
 - (void)setWebState:(web::WebState*)webState {
@@ -1264,7 +1272,7 @@ using segmentation_platform::TipIdentifier;
 
   LogSafetyCheckNotificationOptIn(viaContextMenu);
 
-  id<SystemIdentity> identity = self.authService->GetPrimaryIdentity();
+  id<SystemIdentity> identity = _authService->GetPrimaryIdentity();
 
   const PushNotificationClientId clientId =
       [self pushNotificationClientId:type];

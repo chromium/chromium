@@ -7,6 +7,7 @@
 #import "base/apple/foundation_util.h"
 #import "base/debug/dump_without_crashing.h"
 #import "base/json/values_util.h"
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
@@ -80,14 +81,13 @@ using feed::FeedUserActionType;
 // YES if the NTP is visible.
 @property(nonatomic, assign) BOOL isNTPVisible;
 
-// The ProfileIOS PrefService.
-@property(nonatomic, assign) PrefService* prefService;
-
 @end
 
 @implementation FeedMetricsRecorder {
   // Used to track Feed events for IPH display.
   raw_ptr<feature_engagement::Tracker> _featureEngagementTracker;
+  // The ProfileIOS PrefService.
+  raw_ptr<PrefService> _prefService;
 }
 
 - (instancetype)initWithPrefService:(PrefService*)prefService
@@ -143,20 +143,20 @@ using feed::FeedUserActionType;
                                   asInteraction:NO];
 
     base::Time lastInteractionTimeForDiscoverGoodVisitsDate =
-        self.prefService->GetTime(kLastInteractionTimeForDiscoverGoodVisits);
+        _prefService->GetTime(kLastInteractionTimeForDiscoverGoodVisits);
     if (lastInteractionTimeForDiscoverGoodVisitsDate != base::Time()) {
       self.lastInteractionTimeForDiscoverGoodVisits =
           lastInteractionTimeForDiscoverGoodVisitsDate;
     }
 
     // Total time spent in feed metrics.
-    self.timeSpentInFeed = base::Seconds(
-        self.prefService->GetDouble(kTimeSpentInFeedAggregateKey));
+    self.timeSpentInFeed =
+        base::Seconds(_prefService->GetDouble(kTimeSpentInFeedAggregateKey));
     [self computeActivityBuckets];
     [self recordTimeSpentInFeedIfDayIsDone];
 
     self.discoverPreviousTimeInFeedGV =
-        self.prefService->GetDouble(kLongDiscoverFeedVisitTimeAggregateKey);
+        _prefService->GetDouble(kLongDiscoverFeedVisitTimeAggregateKey);
 
     if (self.discoverPreviousTimeInFeedGV < 0) {
       base::debug::DumpWithoutCrashing();
@@ -166,7 +166,7 @@ using feed::FeedUserActionType;
     // on an article in order to be able to trigger a non-short click
     // interaction.
     base::Time articleVisitStart =
-        self.prefService->GetTime(kArticleVisitTimestampKey);
+        _prefService->GetTime(kArticleVisitTimestampKey);
 
     if (articleVisitStart != base::Time()) {
       // Report Good Visit if user came back to the NTP after spending
@@ -177,7 +177,7 @@ using feed::FeedUserActionType;
         [self recordEngagedGoodVisits];
       }
       // Clear PrefService for new session.
-      self.prefService->ClearPref(kArticleVisitTimestampKey);
+      _prefService->ClearPref(kArticleVisitTimestampKey);
     }
   } else {
     // Calculates total aggregate for the time in feed aggregate metric.
@@ -192,10 +192,10 @@ using feed::FeedUserActionType;
     self.timeSpentInFeed = now - self.feedBecameVisibleTime;
 
     [self checkEngagementGoodVisitWithInteraction:NO];
-    self.prefService->SetDouble(kTimeSpentInFeedAggregateKey,
-                                self.timeSpentInFeed.InSecondsF());
-    self.prefService->SetDouble(kLongDiscoverFeedVisitTimeAggregateKey,
-                                self.discoverPreviousTimeInFeedGV);
+    _prefService->SetDouble(kTimeSpentInFeedAggregateKey,
+                            self.timeSpentInFeed.InSecondsF());
+    _prefService->SetDouble(kLongDiscoverFeedVisitTimeAggregateKey,
+                            self.discoverPreviousTimeInFeedGV);
   }
 }
 
@@ -326,7 +326,7 @@ using feed::FeedUserActionType;
 
 - (void)recordNoticeCardShown:(BOOL)shown {
   base::UmaHistogramBoolean(kDiscoverFeedNoticeCardFulfilled, shown);
-  feed::prefs::SetLastFetchHadNoticeCard(*self.prefService, shown);
+  feed::prefs::SetLastFetchHadNoticeCard(*_prefService, shown);
 }
 
 - (void)recordFeedArticlesFetchDurationInSeconds:
@@ -421,8 +421,8 @@ using feed::FeedUserActionType;
 - (void)recordActivityLoggingEnabled:(BOOL)loggingEnabled {
   base::UmaHistogramBoolean(kDiscoverFeedActivityLoggingEnabled,
                             loggingEnabled);
-  self.prefService->SetBoolean(feed::prefs::kLastFetchHadLoggingEnabled,
-                               loggingEnabled);
+  _prefService->SetBoolean(feed::prefs::kLastFetchHadLoggingEnabled,
+                           loggingEnabled);
 }
 
 - (void)recordBrokenNTPHierarchy:(BrokenNTPHierarchyRelationship)relationship {
@@ -568,8 +568,7 @@ using feed::FeedUserActionType;
 
   // Check if the array is initialized.
   base::ListValue lastReportedArray =
-      self.prefService->GetList(kActivityBucketLastReportedDateArrayKey)
-          .Clone();
+      _prefService->GetList(kActivityBucketLastReportedDateArrayKey).Clone();
 
   // Adds a daily entry to the `lastReportedArray` array
   // only once when the user engages.
@@ -578,8 +577,8 @@ using feed::FeedUserActionType;
            base::Days(1)) ||
       lastReportedArray.size() == 0) {
     lastReportedArray.Append(TimeToValue(now));
-    self.prefService->SetList(kActivityBucketLastReportedDateArrayKey,
-                              std::move(lastReportedArray));
+    _prefService->SetList(kActivityBucketLastReportedDateArrayKey,
+                          std::move(lastReportedArray));
   }
 }
 
@@ -588,13 +587,13 @@ using feed::FeedUserActionType;
   const base::Time now = base::Time::Now();
 
   base::Time lastActivityBucket =
-      self.prefService->GetTime(kActivityBucketLastReportedDateKey);
+      _prefService->GetTime(kActivityBucketLastReportedDateKey);
   // If the `lastActivityBucket` is not set, set it to now to
   // prevent the first day from logging a metric.
   if (lastActivityBucket == base::Time()) {
     lastActivityBucket = now;
-    self.prefService->SetTime(kActivityBucketLastReportedDateKey,
-                              lastActivityBucket);
+    _prefService->SetTime(kActivityBucketLastReportedDateKey,
+                          lastActivityBucket);
   }
 
   // Nothing to do if the activity was reported recently.
@@ -605,7 +604,7 @@ using feed::FeedUserActionType;
   // Calculate activity buckets.
   // Check if the array is initialized.
   const base::ListValue& lastReportedArray =
-      self.prefService->GetList(kActivityBucketLastReportedDateArrayKey);
+      _prefService->GetList(kActivityBucketLastReportedDateArrayKey);
   base::ListValue newLastReportedArray;
 
   // Do not save in newLastReportedArray dates > 28 days.
@@ -638,15 +637,14 @@ using feed::FeedUserActionType;
       // This should never be reached, as dates should never be > 28 days.
       NOTREACHED();
   }
-  self.prefService->SetInteger(kActivityBucketKey,
-                               static_cast<int>(activityBucket));
-  self.prefService->SetList(kActivityBucketLastReportedDateArrayKey,
-                            std::move(newLastReportedArray));
+  _prefService->SetInteger(kActivityBucketKey,
+                           static_cast<int>(activityBucket));
+  _prefService->SetList(kActivityBucketLastReportedDateArrayKey,
+                        std::move(newLastReportedArray));
 
   // Activity Buckets Daily Run.
   [self recordActivityBuckets:activityBucket];
-  self.prefService->SetTime(kActivityBucketLastReportedDateKey,
-                            base::Time::Now());
+  _prefService->SetTime(kActivityBucketLastReportedDateKey, base::Time::Now());
 }
 
 // Records the engagement buckets.
@@ -804,13 +802,13 @@ using feed::FeedUserActionType;
 // kMinutesBetweenSessions minutes between sessions.
 - (void)resetGoodVisitSession {
   // Reset defaults for new session.
-  self.prefService->ClearPref(kArticleVisitTimestampKey);
-  self.prefService->ClearPref(kLongDiscoverFeedVisitTimeAggregateKey);
+  _prefService->ClearPref(kArticleVisitTimestampKey);
+  _prefService->ClearPref(kLongDiscoverFeedVisitTimeAggregateKey);
 
   base::Time now = base::Time::Now();
 
   self.lastInteractionTimeForDiscoverGoodVisits = now;
-  self.prefService->SetTime(kLastInteractionTimeForDiscoverGoodVisits, now);
+  _prefService->SetTime(kLastInteractionTimeForDiscoverGoodVisits, now);
 
   self.feedBecameVisibleTime = now;
   self.goodVisitScroll = NO;
@@ -824,7 +822,7 @@ using feed::FeedUserActionType;
   // The midnight time for the day in which the
   // `ContentSuggestions.Feed.TimeSpentInFeed` was last recorded.
   const base::Time lastInteractionReported =
-      self.prefService->GetTime(kLastDayTimeInFeedReportedKey);
+      _prefService->GetTime(kLastDayTimeInFeedReportedKey);
 
   DCHECK(self.timeSpentInFeed >= base::Seconds(0));
 
@@ -846,11 +844,11 @@ using feed::FeedUserActionType;
 
   if (shouldResetData) {
     // Update the last report time in PrefService.
-    self.prefService->SetTime(kLastDayTimeInFeedReportedKey, base::Time::Now());
+    _prefService->SetTime(kLastDayTimeInFeedReportedKey, base::Time::Now());
     // Reset time spent in feed aggregate.
     self.timeSpentInFeed = base::Seconds(0);
-    self.prefService->SetDouble(kTimeSpentInFeedAggregateKey,
-                                self.timeSpentInFeed.InSecondsF());
+    _prefService->SetDouble(kTimeSpentInFeedAggregateKey,
+                            self.timeSpentInFeed.InSecondsF());
   }
 }
 
@@ -865,7 +863,7 @@ using feed::FeedUserActionType;
 - (void)handleURLOpened {
   // Save the time of the open so we can then calculate how long the user spent
   // in that page.
-  self.prefService->SetTime(kArticleVisitTimestampKey, base::Time::Now());
+  _prefService->SetTime(kArticleVisitTimestampKey, base::Time::Now());
   [self.NTPActionsDelegate feedArticleOpened];
 }
 

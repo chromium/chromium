@@ -186,14 +186,6 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
                                   SubscriptionEligibilityServiceObserving,
                                   SyncObserverModelBridge>
 
-@property(nonatomic, assign) ChromeAccountManagerService* accountManagerService;
-// TemplateURL used to get the search engine.
-@property(nonatomic, assign) TemplateURLService* templateURLService;
-// Authentication Service to get the current user's avatar.
-@property(nonatomic, assign) AuthenticationService* authService;
-// DiscoverFeed Service to display the Feed.
-@property(nonatomic, assign) DiscoverFeedService* discoverFeedService;
-
 @end
 
 @implementation NewTabPageMediator {
@@ -275,6 +267,15 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
   PrefBackedBoolean* _bottomOmniboxEnabled;
   raw_ptr<subscription_eligibility::SubscriptionEligibilityService>
       _subscriptionEligibilityService;
+  raw_ptr<PlaceholderService> _placeholderService;
+  raw_ptr<ChromeAccountManagerService> _accountManagerService;
+  // TemplateURL used to get the search engine.
+  raw_ptr<TemplateURLService> _templateURLService;
+  // Authentication Service to get the current user's avatar.
+  raw_ptr<AuthenticationService> _authService;
+  // DiscoverFeed Service to display the Feed.
+  raw_ptr<DiscoverFeedService> _discoverFeedService;
+  raw_ptr<web::WebState> _webState;
 }
 
 // Synthesized from NewTabPageMutator.
@@ -337,8 +338,8 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
     _browserViewVisibilityNotifierBrowserAgent =
         browserViewVisibilityNotifierBrowserAgent;
     // Listen for default search engine changes.
-    _searchEngineObserver = std::make_unique<SearchEngineObserverBridge>(
-        self, self.templateURLService);
+    _searchEngineObserver =
+        std::make_unique<SearchEngineObserverBridge>(self, _templateURLService);
     _syncService = syncService;
     _syncObserver = std::make_unique<SyncObserverBridge>(self, syncService);
     _imageUpdater = imageUpdater;
@@ -423,6 +424,14 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
   _composeboxInputStateManager.delegate = self;
 }
 
+- (web::WebState*)webState {
+  return _webState.get();
+}
+
+- (void)setWebState:(web::WebState*)webState {
+  _webState = webState;
+}
+
 #pragma mark - NewTabPageMutator
 
 - (void)notifyNtpDisplayedInLandscape {
@@ -466,13 +475,13 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
 }
 
 - (void)setUp {
-  self.templateURLService->Load();
+  _templateURLService->Load();
   [self updateModuleVisibilityForConsumer];
   [self.headerConsumer
       setVoiceSearchIsEnabled:ios::provider::IsVoiceSearchEnabled()];
 
   const TemplateURL* defaultSearchEngine =
-      self.templateURLService->GetDefaultSearchProvider();
+      _templateURLService->GetDefaultSearchProvider();
   NSString* dseName =
       defaultSearchEngine
           ? [NSString
@@ -524,8 +533,11 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
   _searchEngineObserver.reset();
   _identityObserverBridge.reset();
   _subscriptionEligibilityObserverBridge.reset();
-  self.accountManagerService = nil;
-  self.discoverFeedService = nullptr;
+  self.webState = nullptr;
+  _templateURLService = nullptr;
+  _authService = nullptr;
+  _accountManagerService = nullptr;
+  _discoverFeedService = nullptr;
   _prefChangeRegistrar.reset();
   _prefObserverBridge.reset();
   _prefService = nullptr;
@@ -569,6 +581,10 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
                                 ->GetNTPScrollPosition()];
 }
 
+- (PlaceholderService*)placeholderService {
+  return _placeholderService.get();
+}
+
 - (void)setPlaceholderService:(PlaceholderService*)placeholderService {
   _placeholderService = placeholderService;
 
@@ -590,9 +606,8 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
             (BrowserViewVisibilityState)currentState
                                     fromState:(BrowserViewVisibilityState)
                                                   previousState {
-  if (self.discoverFeedService && self.NTPVisible &&
-      [self isFeedHeaderVisible]) {
-    self.discoverFeedService->UpdateFeedViewVisibilityState(
+  if (_discoverFeedService && self.NTPVisible && [self isFeedHeaderVisible]) {
+    _discoverFeedService->UpdateFeedViewVisibilityState(
         self.contentCollectionView, currentState, previousState);
   }
 }
@@ -619,7 +634,7 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
 
 - (void)searchEngineChanged {
   const TemplateURL* updatedDefaultSearchEngine =
-      self.templateURLService->GetDefaultSearchProvider();
+      _templateURLService->GetDefaultSearchProvider();
   if (_defaultSearchEngine == updatedDefaultSearchEngine) {
     return;
   }
@@ -640,7 +655,7 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
 #pragma mark - IdentityManagerObserving
 
 - (void)batchOfPrimaryAccountChangesDidEnd {
-  _signedInIdentity = self.authService->GetPrimaryIdentity();
+  _signedInIdentity = _authService->GetPrimaryIdentity();
   [self updateAccountImage];
   [self updateAccountErrorBadge];
   if (IsImageGenerationQuickActionEnabled()) {

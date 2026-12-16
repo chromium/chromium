@@ -46,12 +46,6 @@
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 
-@interface ContentSuggestionsMediator ()
-// Browser reference.
-@property(nonatomic, assign) Browser* browser;
-
-@end
-
 @implementation ContentSuggestionsMediator
 
 #pragma mark - Public
