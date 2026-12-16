@@ -6,8 +6,10 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include "base/check_op.h"
+#include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
@@ -15,6 +17,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "cc/view_transition/view_transition_request.h"
 #include "third_party/blink/public/common/frame/view_transition_state.h"
+#include "third_party/blink/public/platform/web_url.h"
 #include "third_party/blink/public/web/web_autofill_state.h"
 #include "third_party/blink/public/web/web_script_source.h"
 #include "third_party/blink/public/web/web_settings.h"
@@ -28,6 +31,8 @@
 #include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
+#include "third_party/blink/renderer/core/css/style_recalc_change.h"
+#include "third_party/blink/renderer/core/css/style_recalc_context.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_context.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_document_state.h"
 #include "third_party/blink/renderer/core/dom/abort_signal.h"
@@ -63,6 +68,7 @@
 #include "third_party/blink/renderer/core/timing/layout_shift.h"
 #include "third_party/blink/renderer/core/view_transition/dom_view_transition.h"
 #include "third_party/blink/renderer/core/view_transition/scoped_view_transition.h"
+#include "third_party/blink/renderer/core/view_transition/view_transition_pseudo_element_base.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition_skip_reason.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition_style_builder.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition_supplement.h"
@@ -84,8 +90,10 @@
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
+#include "third_party/blink/renderer/platform/wtf/casting.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "v8/include/v8-external.h"
 #include "v8/include/v8-function-callback.h"
 #include "v8/include/v8-function.h"
@@ -96,9 +104,12 @@ namespace blink {
 class ViewTransitionTest : public testing::Test,
                            public PaintTestConfigurations {
  public:
-  void SetUp() override {
+  void SetUp() override { InitializeWithClient(nullptr); }
+
+  void InitializeWithClient(frame_test_helpers::TestWebFrameClient* client) {
+    ASSERT_FALSE(web_view_helper_);
     web_view_helper_ = std::make_unique<frame_test_helpers::WebViewHelper>();
-    web_view_helper_->Initialize();
+    web_view_helper_->Initialize(client);
     web_view_helper_->Resize(gfx::Size(200, 200));
     GetDocument().GetSettings()->SetPreferCompositingToLCDTextForTesting(true);
   }
@@ -4084,6 +4095,264 @@ TEST_P(ViewTransitionTest,
   EXPECT_FALSE(lock_context->DescendantIsViewTransitionElement());
   EXPECT_EQ(lock_state.DescendantIsViewTransitionElementDisplayLockCount(), 0);
   EXPECT_TRUE(lock_context->IsLocked());
+}
+
+namespace {
+
+class SkipTransitionOnRequestClient
+    : public frame_test_helpers::TestWebFrameClient {
+ public:
+  void SetOnRequestCallback(
+      base::RepeatingCallback<void(const WebURL&)> callback) {
+    on_request_callback_ = std::move(callback);
+  }
+
+  std::optional<WebURL> WillSendRequest(
+      const WebURL& target,
+      const WebSecurityOrigin& security_origin,
+      const net::SiteForCookies& site_for_cookies,
+      ForRedirect for_redirect,
+      const WebURL& upstream_url) override {
+    if (on_request_callback_) {
+      on_request_callback_.Run(target);
+    }
+    return frame_test_helpers::TestWebFrameClient::WillSendRequest(
+        target, security_origin, site_for_cookies, for_redirect, upstream_url);
+  }
+
+ private:
+  base::RepeatingCallback<void(const WebURL&)> on_request_callback_;
+};
+
+}  // namespace
+
+class ViewTransitionRequestHookTest : public ViewTransitionTest {
+ public:
+  void SetUp() override { InitializeWithClient(&client_); }
+
+  void TearDown() override {
+    client_.SetOnRequestCallback({});
+    ViewTransitionTest::TearDown();
+  }
+
+  void SetOnRequestCallback(
+      base::RepeatingCallback<void(const WebURL&)> callback) {
+    client_.SetOnRequestCallback(std::move(callback));
+  }
+
+  DOMViewTransition* StartAnimatingTransition() {
+    ScriptState* script_state = GetScriptState();
+    ScriptState::Scope scope(script_state);
+    DOMViewTransition* transition =
+        ViewTransitionSupplement::startViewTransition(
+            script_state, GetDocument(), ASSERT_NO_EXCEPTION);
+
+    UpdateAllLifecyclePhasesAndFinishDirectives();
+    test::RunPendingTasks();
+    UpdateAllLifecyclePhasesForTest();
+    return transition;
+  }
+
+  // Runs style recalc directly on `pseudo` while permitting style invalidation
+  // so the test hook can invoke SkipTransition() synchronously mid-recalc
+  // without tripping MarkStyleDirtyAllowed() DCHECKs.
+  void RecalcPseudoStyleWithDirtyAllowed(PseudoElement* pseudo) {
+    StyleEngine::InEnsureComputedStyleScope ensure_scope(
+        GetDocument().GetStyleEngine());
+    StyleEngine::AllowMarkStyleDirtyFromRecalcScope allow_dirty(
+        GetDocument().GetStyleEngine());
+    pseudo->RecalcStyle(
+        StyleRecalcChange(StyleRecalcChange::kRecalcDescendants),
+        StyleRecalcContext());
+  }
+
+ private:
+  SkipTransitionOnRequestClient client_;
+};
+
+INSTANTIATE_PAINT_TEST_SUITE_P(ViewTransitionRequestHookTest);
+
+// Regression test for crbug.com/594373173: exercises
+// Element::UpdateTransitionPseudoElements()'s snapshot and transition validity
+// check for ::view-transition when SkipTransition() runs synchronously mid-loop
+// and frees `view_transition_names_`.
+TEST_P(ViewTransitionRequestHookTest,
+       SynchronousSkipDuringUpdateTransitionPseudoElements) {
+  bool did_trigger_a = false;
+  bool did_visit_b = false;
+
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      :root { view-transition-name: none; }
+      #a { view-transition-name: a; }
+      #b { view-transition-name: b; }
+      html.trigger::view-transition-group(a) {
+        background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' id='sync-skip-a'/>");
+      }
+      html.trigger::view-transition-group(b) {
+        background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' id='sync-skip-b'/>");
+      }
+    </style>
+    <div id="a"></div>
+    <div id="b"></div>
+  )HTML");
+
+  DOMViewTransition* transition = StartAnimatingTransition();
+  ASSERT_EQ(GetState(transition), State::kAnimating);
+
+  Element* html = GetDocument().documentElement();
+  PseudoElement* vt = html->GetPseudoElement(kPseudoIdViewTransition);
+  ASSERT_TRUE(vt);
+
+  SetOnRequestCallback(base::BindLambdaForTesting(
+      [transition, &did_trigger_a, &did_visit_b](const WebURL& url) {
+        String url_str = url.GetString();
+        if (!did_trigger_a && url_str.contains("sync-skip-a")) {
+          did_trigger_a = true;
+          transition->GetViewTransitionForTest()->SkipTransition(
+              ViewTransition::PromiseResponse::kRejectAbort,
+              ViewTransitionSkipReason::kUserSkipped);
+        } else if (url_str.contains("sync-skip-b")) {
+          did_visit_b = true;
+        }
+      }));
+
+  html->classList().Add(AtomicString("trigger"));
+  RecalcPseudoStyleWithDirtyAllowed(vt);
+
+  EXPECT_TRUE(did_trigger_a);
+  EXPECT_EQ(GetState(transition), State::kAborted);
+  EXPECT_TRUE(To<ViewTransitionPseudoElementBase>(vt)
+                  ->GetViewTransitionNames()
+                  .empty());
+  EXPECT_FALSE(did_visit_b);
+}
+
+// Exercises Element::UpdateTransitionPseudoElements()'s snapshot and transition
+// validity check for ::view-transition-group-children when SkipTransition()
+// runs synchronously mid-loop.
+TEST_P(ViewTransitionRequestHookTest,
+       SynchronousSkipDuringUpdateNestedTransitionPseudoElements) {
+  bool did_trigger_child1 = false;
+  bool did_visit_child2 = false;
+
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      :root { view-transition-name: none; }
+      #parent { view-transition-name: parent; view-transition-group: contain; }
+      #child1 { view-transition-name: child1; view-transition-group: parent; }
+      #child2 { view-transition-name: child2; view-transition-group: parent; }
+      html.trigger::view-transition-group(child1) {
+        background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' id='sync-child1'/>");
+      }
+      html.trigger::view-transition-group(child2) {
+        background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' id='sync-child2'/>");
+      }
+    </style>
+    <div id="parent">
+      <div id="child1"></div>
+      <div id="child2"></div>
+    </div>
+  )HTML");
+
+  DOMViewTransition* transition = StartAnimatingTransition();
+  ASSERT_EQ(GetState(transition), State::kAnimating);
+
+  Element* html = GetDocument().documentElement();
+  PseudoElement* vt = html->GetPseudoElement(kPseudoIdViewTransition);
+  ASSERT_TRUE(vt);
+  PseudoElement* parent_group = vt->GetPseudoElement(
+      kPseudoIdViewTransitionGroup, AtomicString("parent"));
+  ASSERT_TRUE(parent_group);
+  PseudoElement* group_children = parent_group->GetPseudoElement(
+      kPseudoIdViewTransitionGroupChildren, AtomicString("parent"));
+  ASSERT_TRUE(group_children);
+
+  SetOnRequestCallback(base::BindLambdaForTesting(
+      [transition, &did_trigger_child1, &did_visit_child2](const WebURL& url) {
+        String url_str = url.GetString();
+        if (!did_trigger_child1 && url_str.contains("sync-child1")) {
+          did_trigger_child1 = true;
+          transition->GetViewTransitionForTest()->SkipTransition(
+              ViewTransition::PromiseResponse::kRejectAbort,
+              ViewTransitionSkipReason::kUserSkipped);
+        } else if (url_str.contains("sync-child2")) {
+          did_visit_child2 = true;
+        }
+      }));
+
+  html->classList().Add(AtomicString("trigger"));
+  RecalcPseudoStyleWithDirtyAllowed(group_children);
+
+  EXPECT_TRUE(did_trigger_child1);
+  EXPECT_EQ(GetState(transition), State::kAborted);
+  EXPECT_TRUE(To<ViewTransitionPseudoElementBase>(group_children)
+                  ->GetViewTransitionNames()
+                  .empty());
+  EXPECT_FALSE(did_visit_child2);
+}
+
+// Exercises Element::UpdateTransitionPseudoElements()'s validity check for
+// ::view-transition-image-pair when SkipTransition() runs synchronously while
+// updating ::view-transition-old, stopping before updating
+// ::view-transition-new.
+TEST_P(ViewTransitionRequestHookTest,
+       SynchronousSkipDuringUpdateImagePairPseudoElement) {
+  bool did_trigger_old = false;
+  bool did_visit_new = false;
+
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      :root { view-transition-name: none; }
+      #a { view-transition-name: a; }
+      html.trigger::view-transition-old(a) {
+        background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' id='sync-old'/>");
+      }
+      html.trigger::view-transition-new(a) {
+        background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' id='sync-new'/>");
+      }
+    </style>
+    <div id="a"></div>
+  )HTML");
+
+  DOMViewTransition* transition = StartAnimatingTransition();
+  ASSERT_EQ(GetState(transition), State::kAnimating);
+
+  Element* html = GetDocument().documentElement();
+  PseudoElement* vt = html->GetPseudoElement(kPseudoIdViewTransition);
+  ASSERT_TRUE(vt);
+  PseudoElement* group_a =
+      vt->GetPseudoElement(kPseudoIdViewTransitionGroup, AtomicString("a"));
+  ASSERT_TRUE(group_a);
+  PseudoElement* image_pair = group_a->GetPseudoElement(
+      kPseudoIdViewTransitionImagePair, AtomicString("a"));
+  ASSERT_TRUE(image_pair);
+  ASSERT_TRUE(image_pair->GetPseudoElement(kPseudoIdViewTransitionNew,
+                                           AtomicString("a")));
+
+  SetOnRequestCallback(base::BindLambdaForTesting(
+      [transition, &did_trigger_old, &did_visit_new](const WebURL& url) {
+        String url_str = url.GetString();
+        if (!did_trigger_old && url_str.contains("sync-old")) {
+          did_trigger_old = true;
+          transition->GetViewTransitionForTest()->SkipTransition(
+              ViewTransition::PromiseResponse::kRejectAbort,
+              ViewTransitionSkipReason::kUserSkipped);
+        } else if (url_str.contains("sync-new")) {
+          did_visit_new = true;
+        }
+      }));
+
+  html->classList().Add(AtomicString("trigger"));
+  RecalcPseudoStyleWithDirtyAllowed(image_pair);
+
+  EXPECT_TRUE(did_trigger_old);
+  EXPECT_EQ(GetState(transition), State::kAborted);
+  EXPECT_FALSE(did_visit_new);
+  // Without the early exit in Element::UpdateTransitionPseudoElements(),
+  // UpdatePseudoElement(kPseudoIdViewTransitionNew) would clear this pseudo.
+  EXPECT_TRUE(image_pair->GetPseudoElement(kPseudoIdViewTransitionNew,
+                                           AtomicString("a")));
 }
 
 }  // namespace blink
