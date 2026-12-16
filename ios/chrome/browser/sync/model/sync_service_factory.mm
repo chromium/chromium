@@ -140,9 +140,11 @@ syncer::DataTypeController::TypeVector CreateControllers(
   builder.SetPasswordSenderService(
       IOSChromePasswordSenderServiceFactory::GetForProfile(profile));
   builder.SetPasswordStore(IOSChromeProfilePasswordStoreFactory::GetForProfile(
-                               profile, ServiceAccessType::IMPLICIT_ACCESS),
+                               profile, ServiceAccessType::IMPLICIT_ACCESS)
+                               .get(),
                            IOSChromeAccountPasswordStoreFactory::GetForProfile(
-                               profile, ServiceAccessType::IMPLICIT_ACCESS));
+                               profile, ServiceAccessType::IMPLICIT_ACCESS)
+                               .get());
   builder.SetPrefService(profile.GetPrefs());
   builder.SetPrefServiceSyncable(profile.GetSyncablePrefs());
   builder.SetSendTabToSelfSyncService(

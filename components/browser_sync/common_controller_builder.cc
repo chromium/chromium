@@ -341,10 +341,8 @@ void CommonControllerBuilder::SetPasswordSenderService(
 }
 
 void CommonControllerBuilder::SetPasswordStore(
-    const scoped_refptr<password_manager::PasswordStoreInterface>&
-        profile_password_store,
-    const scoped_refptr<password_manager::PasswordStoreInterface>&
-        account_password_store) {
+    password_manager::PasswordStoreInterface* profile_password_store,
+    password_manager::PasswordStoreInterface* account_password_store) {
   profile_password_store_.Set(profile_password_store);
   account_password_store_.Set(account_password_store);
 }

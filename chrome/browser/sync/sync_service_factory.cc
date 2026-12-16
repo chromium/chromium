@@ -271,9 +271,11 @@ syncer::DataTypeController::TypeVector CreateCommonControllers(
   builder.SetPasswordSenderService(
       PasswordSenderServiceFactory::GetForProfile(profile));
   builder.SetPasswordStore(ProfilePasswordStoreFactory::GetForProfile(
-                               profile, ServiceAccessType::IMPLICIT_ACCESS),
+                               profile, ServiceAccessType::IMPLICIT_ACCESS)
+                               .get(),
                            AccountPasswordStoreFactory::GetForProfile(
-                               profile, ServiceAccessType::IMPLICIT_ACCESS));
+                               profile, ServiceAccessType::IMPLICIT_ACCESS)
+                               .get());
   builder.SetPrefService(profile->GetPrefs());
   builder.SetPrefServiceSyncable(PrefServiceSyncableFromProfile(profile));
   builder.SetTabGroupSyncService(GetTabGroupSyncService(profile));

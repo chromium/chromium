@@ -197,10 +197,8 @@ class CommonControllerBuilder {
   void SetPasswordSenderService(
       password_manager::PasswordSenderService* password_sender_service);
   void SetPasswordStore(
-      const scoped_refptr<password_manager::PasswordStoreInterface>&
-          profile_password_store,
-      const scoped_refptr<password_manager::PasswordStoreInterface>&
-          account_password_store);
+      password_manager::PasswordStoreInterface* profile_password_store,
+      password_manager::PasswordStoreInterface* account_password_store);
   void SetPrefService(PrefService* pref_service);
   void SetPrefServiceSyncable(
       sync_preferences::PrefServiceSyncable* pref_service_syncable);
@@ -403,9 +401,9 @@ class CommonControllerBuilder {
   SafeOptional<scoped_refptr<autofill::AutofillWebDataService>>
       account_autofill_web_data_service_;
   SafeOptional<raw_ptr<AimEligibilityService>> aim_eligibility_service_;
-  SafeOptional<scoped_refptr<password_manager::PasswordStoreInterface>>
+  SafeOptional<raw_ptr<password_manager::PasswordStoreInterface>>
       profile_password_store_;
-  SafeOptional<scoped_refptr<password_manager::PasswordStoreInterface>>
+  SafeOptional<raw_ptr<password_manager::PasswordStoreInterface>>
       account_password_store_;
   SafeOptional<raw_ptr<sync_bookmarks::BookmarkSyncService>>
       local_or_syncable_bookmark_sync_service_;

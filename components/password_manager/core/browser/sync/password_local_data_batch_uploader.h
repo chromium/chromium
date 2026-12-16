@@ -7,7 +7,7 @@
 
 #include <memory>
 
-#include "base/memory/scoped_refptr.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/sync/service/data_type_local_data_batch_uploader.h"
 
@@ -18,9 +18,10 @@ class PasswordStoreInterface;
 class PasswordLocalDataBatchUploader
     : public syncer::DataTypeLocalDataBatchUploader {
  public:
-  PasswordLocalDataBatchUploader(
-      scoped_refptr<PasswordStoreInterface> profile_store,
-      scoped_refptr<PasswordStoreInterface> account_storage);
+  // `profile_store` and `account_store` must either be null or non-null and
+  // outlive this object.
+  PasswordLocalDataBatchUploader(PasswordStoreInterface* profile_store,
+                                 PasswordStoreInterface* account_store);
 
   PasswordLocalDataBatchUploader(const PasswordLocalDataBatchUploader&) =
       delete;
@@ -62,8 +63,8 @@ class PasswordLocalDataBatchUploader
   void TriggerLocalDataMigrationInternal(
       std::optional<std::vector<syncer::LocalDataItemModel::DataId>> items);
 
-  const scoped_refptr<PasswordStoreInterface> profile_store_;
-  const scoped_refptr<PasswordStoreInterface> account_store_;
+  const raw_ptr<PasswordStoreInterface> profile_store_;
+  const raw_ptr<PasswordStoreInterface> account_store_;
 
   bool trigger_local_data_migration_ongoing_ = false;
 

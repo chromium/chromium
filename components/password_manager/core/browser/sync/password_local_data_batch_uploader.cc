@@ -99,10 +99,9 @@ class PasswordLocalDataBatchUploader::PasswordFetchRequest
 };
 
 PasswordLocalDataBatchUploader::PasswordLocalDataBatchUploader(
-    scoped_refptr<PasswordStoreInterface> profile_store,
-    scoped_refptr<PasswordStoreInterface> account_store)
-    : profile_store_(std::move(profile_store)),
-      account_store_(std::move(account_store)) {}
+    PasswordStoreInterface* profile_store,
+    PasswordStoreInterface* account_store)
+    : profile_store_(profile_store), account_store_(account_store) {}
 
 PasswordLocalDataBatchUploader::~PasswordLocalDataBatchUploader() = default;
 

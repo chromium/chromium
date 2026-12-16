@@ -87,9 +87,11 @@ syncer::DataTypeController::TypeVector CreateControllers(
       WebViewDataTypeStoreServiceFactory::GetForBrowserState(browser_state));
   controller_builder.SetPasswordStore(
       WebViewProfilePasswordStoreFactory::GetForBrowserState(
-          browser_state, ServiceAccessType::IMPLICIT_ACCESS),
+          browser_state, ServiceAccessType::IMPLICIT_ACCESS)
+          .get(),
       WebViewAccountPasswordStoreFactory::GetForBrowserState(
-          browser_state, ServiceAccessType::IMPLICIT_ACCESS));
+          browser_state, ServiceAccessType::IMPLICIT_ACCESS)
+          .get());
   controller_builder.SetPrefService(prefs);
 
   // Unused.
