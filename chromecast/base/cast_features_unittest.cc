@@ -309,4 +309,30 @@ TEST_F(CastFeaturesTest, GetOverriddenFeaturesForStorage_BadParams) {
   ASSERT_EQ("foo", dval->FindStr("foo_key"));
 }
 
+TEST_F(CastFeaturesTest, StarboardAv1ChecksEnabledByDefault) {
+  base::ListValue experiments;
+  base::DictValue features;
+
+  InitializeFeatureList(features, experiments, "", "", "", "");
+  EXPECT_TRUE(chromecast::IsFeatureEnabled(kEnableStarboardAv1Checks));
+}
+
+TEST_F(CastFeaturesTest, StarboardAv1ChecksCanBeDisabledViaCommandLine) {
+  base::ListValue experiments;
+  base::DictValue features;
+
+  InitializeFeatureList(features, experiments, "",
+                        "enable_starboard_av1_checks", "", "");
+  EXPECT_FALSE(chromecast::IsFeatureEnabled(kEnableStarboardAv1Checks));
+}
+
+TEST_F(CastFeaturesTest, StarboardAv1ChecksCanBeDisabledViaDcs) {
+  base::ListValue experiments;
+  base::DictValue features;
+  features.Set("enable_starboard_av1_checks", false);
+
+  InitializeFeatureList(features, experiments, "", "", "", "");
+  EXPECT_FALSE(chromecast::IsFeatureEnabled(kEnableStarboardAv1Checks));
+}
+
 }  // namespace chromecast

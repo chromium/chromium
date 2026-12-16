@@ -99,9 +99,7 @@ bool MediaCapabilitiesShlib::IsSupportedVideoConfig(VideoCodec codec,
       base::FeatureList::IsEnabled(kEnableStarboardAv1Checks);
 
   if (codec == kCodecAV1 && !enable_av1_checks) {
-    LOG(INFO)
-        << "AV1 support is disabled (add enable_starboard_av1_checks to the "
-           "enable-features runtime flag in order to check for AV1 support).";
+    LOG(INFO) << "AV1 support is disabled via enable_starboard_av1_checks.";
     return false;
   }
 

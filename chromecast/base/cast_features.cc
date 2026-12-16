@@ -170,7 +170,7 @@ BASE_FEATURE(kEnableStarboardMimeChecks,
 // AV1 support.
 BASE_FEATURE(kEnableStarboardAv1Checks,
              "enable_starboard_av1_checks",
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 // If true, StarboardRenderer will be used instead of CastRenderer.
 BASE_FEATURE(kEnableStarboardRenderer,
