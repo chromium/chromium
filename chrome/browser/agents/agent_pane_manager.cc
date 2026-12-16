@@ -19,8 +19,10 @@
 #include "base/containers/flat_set.h"
 #include "base/containers/map_util.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/raw_ref.h"
 #include "base/notreached.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/unguessable_token.h"
 #include "chrome/browser/agents/agent_pane_host.h"
 #include "chrome/browser/profiles/profile.h"
@@ -196,6 +198,10 @@ class AgentPaneManager::PaneWebContentsObserver
   void Reobserve(content::WebContents* web_contents) { Observe(web_contents); }
 
   // content::WebContentsObserver:
+  void PrimaryPageChanged(content::Page& page) override {
+    manager_->OnPaneNavigationCommitted(pane_id_);
+  }
+
   void WebContentsDestroyed() override {
     // Handles externally owned (`kTab`) `WebContents` destroyed without
     // `TabInterface::WillDetach(kDelete)` (e.g., a detached `TabModel`
@@ -794,6 +800,7 @@ void AgentPaneManager::Shutdown() {
     return;
   }
   is_shutdown_ = true;
+  weak_ptr_factory_.InvalidateWeakPtrs();
   tab_to_pane_id_.clear();
   web_contents_to_pane_id_.clear();
 
@@ -1178,9 +1185,21 @@ bool AgentPaneManager::ClosePaneInternal(std::string_view pane_id,
   panes_.erase(it);
 
   const AgentPaneMode previous_mode = entry->mode;
-  const GURL last_url = ResolveLiveUrl(entry->web_contents, entry->initial_url);
+  const GURL last_url =
+      reason == AgentPaneChangeReason::kNavigatedAway
+          ? GURL()
+          : ResolveLiveUrl(entry->web_contents, entry->initial_url);
   BrowserWindowInterface* old_window = entry->cobrowse_window;
   const tabs::TabHandle hosted_tab = entry->hosted_tab;
+  const bool promote_to_regular_tab =
+      reason == AgentPaneChangeReason::kNavigatedAway &&
+      previous_mode == AgentPaneMode::kCobrowse && IsEligibleWindow(old_window);
+  const bool was_active_cobrowse_tab =
+      promote_to_regular_tab &&
+      old_window->GetTabStripModel()->GetActiveTab() != nullptr &&
+      std::ranges::contains(
+          entry->target_tabs,
+          old_window->GetTabStripModel()->GetActiveTab()->GetHandle());
 
   ClearBoundTabs(*entry);
   ClearCobrowseWindow(*entry);
@@ -1191,7 +1210,12 @@ bool AgentPaneManager::ClosePaneInternal(std::string_view pane_id,
   if (entry->owned_web_contents) {
     DetachFromHost(old_window, entry->web_contents);
     entry->web_contents = nullptr;
-    entry->owned_web_contents.reset();
+    if (promote_to_regular_tab) {
+      InsertWebContentsAsTab(old_window, std::move(entry->owned_web_contents),
+                             std::nullopt, was_active_cobrowse_tab);
+    } else {
+      entry->owned_web_contents.reset();
+    }
   } else if (close_hosted_tab && hosted_tab != tabs::TabHandle::Null()) {
     entry->web_contents = nullptr;
     if (tabs::TabInterface* tab = hosted_tab.Get()) {
@@ -1337,6 +1361,44 @@ void AgentPaneManager::OnHostedTabClosed(const std::string& pane_id) {
       MakePresentationChange(BuildClosedPaneInfo(*entry, last_url),
                              AgentPaneMode::kTab,
                              AgentPaneChangeReason::kUserAction));
+}
+
+void AgentPaneManager::OnPaneNavigationCommitted(const std::string& pane_id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!is_shutdown_);
+  auto it = panes_.find(pane_id);
+  CHECK(it != panes_.end());
+  const PaneEntry& entry = *it->second;
+  const Agent* agent = agent_lookup_.Run(entry.agent_id);
+  const GURL& committed_url = entry.web_contents->GetLastCommittedURL();
+  if (agent && IsUrlAllowedForAgent(*agent, committed_url)) {
+    return;
+  }
+
+  // Defer detaching or closing the `WebContents` until after
+  // `PrimaryPageChanged()` unwinds.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&AgentPaneManager::HandlePaneNavigatedAway,
+                                weak_ptr_factory_.GetWeakPtr(), pane_id));
+}
+
+void AgentPaneManager::HandlePaneNavigatedAway(const std::string& pane_id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!in_host_call_);
+  CHECK(!is_shutdown_);
+  auto it = panes_.find(pane_id);
+  if (it == panes_.end()) {
+    return;
+  }
+  const PaneEntry& entry = *it->second;
+  const Agent* agent = agent_lookup_.Run(entry.agent_id);
+  if (agent &&
+      IsUrlAllowedForAgent(*agent, entry.web_contents->GetLastCommittedURL())) {
+    return;
+  }
+
+  ClosePaneInternal(pane_id, AgentPaneChangeReason::kNavigatedAway,
+                    /*close_hosted_tab=*/false);
 }
 
 }  // namespace agents

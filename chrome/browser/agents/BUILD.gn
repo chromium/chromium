@@ -208,6 +208,7 @@ source_set("unit_tests") {
       "//components/tab_groups",
       "//content/public/browser",
       "//extensions/common:mojom",
+      "//net",
     ]
   }
 }

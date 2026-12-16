@@ -14,6 +14,10 @@
 #include "base/callback_list.h"
 #include "base/containers/flat_map.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/test/run_until.h"
+#include "base/test/test_future.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_pane_host.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -26,12 +30,14 @@
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "extensions/browser/view_type_utils.h"
 #include "extensions/common/mojom/view_type.mojom.h"
+#include "net/base/net_errors.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -1266,6 +1272,215 @@ TEST_F(AgentPaneManagerTest,
   EXPECT_EQ(AgentPaneMode::kTab, observer().changes[0].previous_mode);
   EXPECT_EQ(AgentPaneMode::kClosed, observer().changes[0].new_mode);
   EXPECT_EQ(AgentPaneChangeReason::kUserAction, observer().changes[0].reason);
+}
+
+TEST_F(AgentPaneManagerTest,
+       NavigatedAwayMovesCobrowseToRegularTabAndUntracks) {
+  TestWindow window(profile(), next_seq());
+  tabs::TabInterface* tab1 = window.AppendTab(profile());
+
+  CreatePaneOptions opts;
+  opts.url = GURL("https://agent-a.example/chat");
+  opts.mode = AgentPaneMode::kCobrowse;
+  opts.target_tabs = {tab1->GetHandle()};
+  auto pane = manager()->CreatePane(kAgentA, std::move(opts));
+  ASSERT_TRUE(pane.has_value());
+  content::WebContents* wc = manager()->GetWebContents(pane->pane_id);
+  ASSERT_NE(nullptr, wc);
+
+  // Same-origin navigations, same-document navigations, cross-origin subframes,
+  // and same-origin error pages keep the pane docked.
+  observer().Clear();
+  window.pane_host.Clear();
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc, GURL("https://agent-a.example/chat/2"));
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc, GURL("https://agent-a.example/chat/2#section"));
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(wc->GetPrimaryMainFrame())
+          ->AppendChild("subframe");
+  content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://third-party.example/embed"), subframe);
+  content::NavigationSimulator::NavigateAndFailFromBrowser(
+      wc, GURL("https://agent-a.example/missing"), net::ERR_CONNECTION_REFUSED);
+
+  // Flush the task queue so we verify no `HandlePaneNavigatedAway` task ran.
+  base::test::TestFuture<void> flushed;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, flushed.GetCallback());
+  ASSERT_TRUE(flushed.Wait());
+  EXPECT_TRUE(observer().changes.empty());
+  EXPECT_EQ(AgentPaneMode::kCobrowse, manager()->GetPane(pane->pane_id)->mode);
+
+  // Committing a cross-origin navigation (e.g., OAuth redirect) while the bound
+  // tab is active detaches from `AgentPaneHost`, moves the `WebContents` into a
+  // regular active unmanaged tab, untracks the pane, syncs the host, and
+  // notifies pure observers with `kClosed` + `kNavigatedAway` (with redacted
+  // URL).
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc, GURL("https://accounts.example/oauth"));
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !observer().changes.empty(); }));
+
+  ASSERT_EQ(2u, window.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kDetach,
+            window.pane_host.events[0].kind);
+  EXPECT_EQ(reinterpret_cast<uintptr_t>(wc),
+            window.pane_host.events[0].web_contents_addr);
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
+            window.pane_host.events[1].kind);
+  ASSERT_EQ(1u, observer().changes.size());
+  EXPECT_LT(window.pane_host.events[1].sequence_index,
+            observer().change_sequence_indices[0]);
+  EXPECT_EQ(pane->pane_id, observer().changes[0].pane_id);
+  EXPECT_EQ(AgentPaneMode::kCobrowse, observer().changes[0].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kClosed, observer().changes[0].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kNavigatedAway,
+            observer().changes[0].reason);
+  EXPECT_TRUE(observer().changes[0].pane.url.is_empty());
+  EXPECT_EQ(std::nullopt, observer().changes[0].pane.window_id);
+  EXPECT_EQ(tabs::TabHandle::Null(), observer().changes[0].pane.tab);
+  EXPECT_EQ(2, window.tab_strip_model.count());
+  EXPECT_EQ(wc, window.tab_strip_model.GetActiveWebContents());
+  EXPECT_EQ(std::nullopt, manager()->GetPane(pane->pane_id));
+  EXPECT_EQ(std::nullopt, manager()->GetPaneForWebContents(wc));
+  EXPECT_EQ(nullptr, manager()->GetWebContents(pane->pane_id));
+  EXPECT_EQ(std::nullopt, manager()->GetBoundPaneForTab(tab1->GetHandle()));
+
+  // Once the regular tab returns to the agent's origin (e.g., after OAuth), the
+  // agent can re-claim it into a co-browse pane via `CreatePaneFromTab()`.
+  tabs::TabInterface* regular_tab = window.tab_strip_model.GetActiveTab();
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc, GURL("https://agent-a.example/oauth/callback"));
+  CreatePaneFromTabOptions reclaim_opts;
+  reclaim_opts.target_tabs = {tab1->GetHandle()};
+  auto reclaimed = manager()->CreatePaneFromTab(
+      kAgentA, regular_tab->GetHandle(), std::move(reclaim_opts));
+  ASSERT_TRUE(reclaimed.has_value()) << reclaimed.error();
+  EXPECT_EQ(AgentPaneMode::kCobrowse, reclaimed->mode);
+  EXPECT_EQ(wc, manager()->GetWebContents(reclaimed->pane_id));
+  EXPECT_EQ(1, window.tab_strip_model.count());
+}
+
+TEST_F(AgentPaneManagerTest,
+       NavigatedAwayBackgroundCobrowseAndErrorPageDoNotStealFocus) {
+  TestWindow window(profile(), next_seq());
+  tabs::TabInterface* bound_tab = window.AppendTab(profile());
+  tabs::TabInterface* active_tab = window.AppendTab(profile());
+  window.tab_strip_model.ActivateTab(active_tab->GetHandle());
+  ASSERT_EQ(active_tab, window.tab_strip_model.GetActiveTab());
+
+  CreatePaneOptions opts;
+  opts.url = GURL("https://agent-a.example/chat");
+  opts.mode = AgentPaneMode::kCobrowse;
+  opts.target_tabs = {bound_tab->GetHandle()};
+  auto pane = manager()->CreatePane(kAgentA, std::move(opts));
+  ASSERT_TRUE(pane.has_value());
+  content::WebContents* wc = manager()->GetWebContents(pane->pane_id);
+  ASSERT_NE(nullptr, wc);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc, GURL("https://agent-a.example/chat"));
+
+  // A cross-origin error page on a background co-browse pane still untracks and
+  // moves into a regular tab without stealing focus from `active_tab`.
+  observer().Clear();
+  content::NavigationSimulator::NavigateAndFailFromBrowser(
+      wc, GURL("https://accounts.example/error"),
+      net::ERR_CERT_AUTHORITY_INVALID);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !observer().changes.empty(); }));
+
+  EXPECT_EQ(3, window.tab_strip_model.count());
+  EXPECT_NE(TabStripModel::kNoTab,
+            window.tab_strip_model.GetIndexOfWebContents(wc));
+  EXPECT_EQ(active_tab, window.tab_strip_model.GetActiveTab());
+  EXPECT_EQ(std::nullopt, manager()->GetPane(pane->pane_id));
+  ASSERT_EQ(1u, observer().changes.size());
+  EXPECT_EQ(AgentPaneMode::kCobrowse, observer().changes[0].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kClosed, observer().changes[0].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kNavigatedAway,
+            observer().changes[0].reason);
+  EXPECT_TRUE(observer().changes[0].pane.url.is_empty());
+}
+
+TEST_F(AgentPaneManagerTest,
+       NavigatedAwayUntracksTabClosesHiddenAndIneligibleCobrowse) {
+  TestWindow window(profile(), next_seq());
+  window.AppendTab(profile());
+
+  CreatePaneOptions tab_opts;
+  tab_opts.url = GURL("https://agent-a.example/tab");
+  tab_opts.mode = AgentPaneMode::kTab;
+  tab_opts.window = &window.browser;
+  auto tab_pane = manager()->CreatePane(kAgentA, std::move(tab_opts));
+  ASSERT_TRUE(tab_pane.has_value());
+  content::WebContents* tab_wc = manager()->GetWebContents(tab_pane->pane_id);
+
+  CreatePaneOptions hidden_opts;
+  hidden_opts.url = GURL("https://agent-a.example/hidden");
+  hidden_opts.mode = AgentPaneMode::kHidden;
+  auto hidden_pane = manager()->CreatePane(kAgentA, std::move(hidden_opts));
+  ASSERT_TRUE(hidden_pane.has_value());
+  content::WebContents* hidden_wc =
+      manager()->GetWebContents(hidden_pane->pane_id);
+
+  TestWindow ineligible_window(profile(), next_seq());
+  tabs::TabInterface* ineligible_tab = ineligible_window.AppendTab(profile());
+  CreatePaneOptions ineligible_opts;
+  ineligible_opts.url = GURL("https://agent-a.example/cobrowse");
+  ineligible_opts.mode = AgentPaneMode::kCobrowse;
+  ineligible_opts.target_tabs = {ineligible_tab->GetHandle()};
+  auto ineligible_pane =
+      manager()->CreatePane(kAgentA, std::move(ineligible_opts));
+  ASSERT_TRUE(ineligible_pane.has_value());
+  content::WebContents* ineligible_wc =
+      manager()->GetWebContents(ineligible_pane->pane_id);
+  ineligible_window.delegate.set_editable(false);
+
+  observer().Clear();
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      tab_wc, GURL("https://accounts.example/sso"));
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      hidden_wc, GURL("https://accounts.example/login"));
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      ineligible_wc, GURL("https://accounts.example/redirect"));
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return observer().changes.size() == 3u; }));
+
+  // `kTab` pane is untracked without closing the user's open tab.
+  EXPECT_EQ(std::nullopt, manager()->GetPane(tab_pane->pane_id));
+  EXPECT_EQ(std::nullopt, manager()->GetPaneForWebContents(tab_wc));
+  EXPECT_EQ(2, window.tab_strip_model.count());
+  EXPECT_NE(TabStripModel::kNoTab,
+            window.tab_strip_model.GetIndexOfWebContents(tab_wc));
+
+  // `kHidden` pane and ineligible-window `kCobrowse` pane are closed cleanly.
+  EXPECT_EQ(std::nullopt, manager()->GetPane(hidden_pane->pane_id));
+  EXPECT_EQ(nullptr, manager()->GetWebContents(hidden_pane->pane_id));
+  EXPECT_EQ(std::nullopt, manager()->GetPane(ineligible_pane->pane_id));
+  EXPECT_EQ(nullptr, manager()->GetWebContents(ineligible_pane->pane_id));
+  EXPECT_EQ(1, ineligible_window.tab_strip_model.count());
+
+  EXPECT_EQ(tab_pane->pane_id, observer().changes[0].pane_id);
+  EXPECT_EQ(AgentPaneMode::kTab, observer().changes[0].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kClosed, observer().changes[0].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kNavigatedAway,
+            observer().changes[0].reason);
+  EXPECT_TRUE(observer().changes[0].pane.url.is_empty());
+
+  EXPECT_EQ(hidden_pane->pane_id, observer().changes[1].pane_id);
+  EXPECT_EQ(AgentPaneMode::kHidden, observer().changes[1].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kClosed, observer().changes[1].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kNavigatedAway,
+            observer().changes[1].reason);
+  EXPECT_TRUE(observer().changes[1].pane.url.is_empty());
+
+  EXPECT_EQ(ineligible_pane->pane_id, observer().changes[2].pane_id);
+  EXPECT_EQ(AgentPaneMode::kCobrowse, observer().changes[2].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kClosed, observer().changes[2].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kNavigatedAway,
+            observer().changes[2].reason);
+  EXPECT_TRUE(observer().changes[2].pane.url.is_empty());
 }
 
 }  // namespace

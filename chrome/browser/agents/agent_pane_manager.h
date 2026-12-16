@@ -18,6 +18,7 @@
 #include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
 #include "base/scoped_observation.h"
@@ -71,6 +72,12 @@ enum class AgentPaneChangeReason {
   // A bound target tab was dragged into a different browser window and
   // synchronously unbound from this pane.
   kTabDetachedToOtherWindow,
+  // A pane's primary main frame navigated outside the agent's allowed origins.
+  // Docked `kCobrowse` panes are moved into a regular unmanaged tab (or closed
+  // if the window is no longer eligible), `kTab` panes are untracked without
+  // closing the tab, and `kHidden` panes are closed. `pane.url` is left empty
+  // to avoid exposing off-origin URLs.
+  kNavigatedAway,
 };
 
 // Snapshot of an agent pane's current metadata and presentation state.
@@ -429,6 +436,8 @@ class AgentPaneManager : public ProfileObserver {
                                       content::WebContents* old_contents,
                                       content::WebContents* new_contents);
   void OnHostedTabClosed(const std::string& pane_id);
+  void OnPaneNavigationCommitted(const std::string& pane_id);
+  void HandlePaneNavigatedAway(const std::string& pane_id);
 
   const raw_ptr<Profile> profile_;
   AgentLookup agent_lookup_;
@@ -451,6 +460,7 @@ class AgentPaneManager : public ProfileObserver {
 
   base::ObserverList<Observer> observers_;
   SEQUENCE_CHECKER(sequence_checker_);
+  base::WeakPtrFactory<AgentPaneManager> weak_ptr_factory_{this};
 };
 
 }  // namespace agents
