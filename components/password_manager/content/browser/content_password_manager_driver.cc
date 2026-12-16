@@ -4,10 +4,17 @@
 
 #include "components/password_manager/content/browser/content_password_manager_driver.h"
 
+#include <optional>
+#include <string_view>
 #include <utility>
 
+#include "base/check.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/strings/strcat.h"
 #include "base/task/sequenced_task_runner.h"
 #include "components/autofill/content/browser/content_autofill_client.h"
 #include "components/autofill/content/browser/content_autofill_driver.h"
@@ -27,6 +34,7 @@
 #include "components/password_manager/core/browser/password_manager.h"
 #include "components/password_manager/core/browser/password_manager_client.h"
 #include "components/password_manager/core/browser/password_manager_metrics_recorder.h"
+#include "components/password_manager/core/browser/password_manager_util.h"
 #include "components/password_manager/core/browser/password_string.h"
 #include "components/password_manager/core/browser/password_suggestion_generator.h"
 #include "components/password_manager/core/common/password_manager_features.h"
@@ -43,6 +51,7 @@
 #include "content/public/common/url_constants.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
+#include "url/origin.h"
 
 using autofill::mojom::FocusedFieldType;
 
@@ -309,16 +318,22 @@ void ContentPasswordManagerDriver::FillChangePasswordForm(
     const PasswordString& new_password,
     base::OnceCallback<void(const std::optional<autofill::FormData>&)>
         form_data_callback) {
-  if (const auto& agent = GetPasswordAutofillAgent()) {
-    // Mojo boundary: send the old and new passwords as plaintext to the
-    // renderer so it can fill the form.
-    agent->FillChangePasswordForm(
-        password_element_id, new_password_element_id,
-        confirm_password_element_id, old_password.value(), new_password.value(),
-        base::BindOnce(
-            &ContentPasswordManagerDriver::OnChangePasswordFormFilled,
-            weak_factory_.GetWeakPtr(), std::move(form_data_callback)));
+  CHECK(form_data_callback);
+  autofill::mojom::PasswordAutofillAgent* agent =
+      GetPasswordAutofillAgentForFilling("FillChangePasswordForm");
+  if (!agent) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(form_data_callback), std::nullopt));
+    return;
   }
+  // Mojo boundary: send the old and new passwords as plaintext to the
+  // renderer so it can fill the form.
+  agent->FillChangePasswordForm(
+      password_element_id, new_password_element_id, confirm_password_element_id,
+      old_password.value(), new_password.value(),
+      base::BindOnce(&ContentPasswordManagerDriver::OnChangePasswordFormFilled,
+                     weak_factory_.GetWeakPtr(),
+                     std::move(form_data_callback)));
 }
 
 void ContentPasswordManagerDriver::FillSuggestion(
@@ -744,6 +759,33 @@ ContentPasswordManagerDriver::GetPasswordAutofillAgent() {
                                       : password_autofill_agent_unbound_;
 }
 
+autofill::mojom::PasswordAutofillAgent*
+ContentPasswordManagerDriver::GetPasswordAutofillAgentForFilling(
+    std::string_view method_name) {
+  if (!base::FeatureList::IsEnabled(
+          features::kPasswordCheckFillingEnabledBeforeFill)) {
+    const auto& agent = GetPasswordAutofillAgent();
+    return agent && agent.is_connected() ? agent.get() : nullptr;
+  }
+  auto record_result = [method_name](DriverFillCheckResult result) {
+    base::UmaHistogramEnumeration(
+        base::StrCat({"PasswordManager.DriverFillCheckResult.", method_name}),
+        result);
+  };
+  if (!render_frame_host_->IsActive()) {
+    record_result(DriverFillCheckResult::kFrameInactive);
+    return nullptr;
+  }
+  const auto& agent = GetPasswordAutofillAgent();
+  if (!agent || !agent.is_connected()) {
+    record_result(DriverFillCheckResult::kAgentUnavailable);
+    return nullptr;
+  }
+  const DriverFillCheckResult result = CheckFrameCanFill();
+  record_result(result);
+  return result == DriverFillCheckResult::kAllowed ? agent.get() : nullptr;
+}
+
 const mojo::AssociatedRemote<autofill::mojom::PasswordGenerationAgent>&
 ContentPasswordManagerDriver::GetPasswordGenerationAgent() {
   DCHECK(!password_gen_agent_ ||
@@ -755,6 +797,36 @@ ContentPasswordManagerDriver::GetPasswordGenerationAgent() {
   }
 
   return password_gen_agent_;
+}
+
+ContentPasswordManagerDriver::DriverFillCheckResult
+ContentPasswordManagerDriver::CheckFrameCanFill() const {
+  switch (password_manager_util::CheckFillingEnabledForFrame(*client_, *this)) {
+    case password_manager_util::FrameFillingStatus::kAllowed:
+      break;
+    case password_manager_util::FrameFillingStatus::kTargetFrameDisabled:
+      return DriverFillCheckResult::kTargetFrameDisabled;
+    case password_manager_util::FrameFillingStatus::kMainFrameDisabled:
+      return DriverFillCheckResult::kMainFrameDisabled;
+  }
+
+  content::RenderFrameHost* outermost =
+      render_frame_host_->GetOutermostMainFrame();
+  const url::Origin main_origin = client_->GetLastCommittedOrigin();
+  const url::Origin& frame_origin =
+      render_frame_host_->GetLastCommittedOrigin();
+  for (content::RenderFrameHost* ancestor =
+           render_frame_host_->GetParentOrOuterDocument();
+       ancestor && ancestor != outermost;
+       ancestor = ancestor->GetParentOrOuterDocument()) {
+    const url::Origin& ancestor_origin = ancestor->GetLastCommittedOrigin();
+    if (!ancestor_origin.IsSameOriginWith(frame_origin) &&
+        !ancestor_origin.IsSameOriginWith(main_origin) &&
+        !client_->IsFillingEnabled(ancestor_origin)) {
+      return DriverFillCheckResult::kIntermediateAncestorDisabled;
+    }
+  }
+  return DriverFillCheckResult::kAllowed;
 }
 
 void ContentPasswordManagerDriver::OnChangePasswordFormFilled(

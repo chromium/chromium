@@ -1566,6 +1566,22 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="PasswordManager.DriverFillCheckResult.{FillMethod}"
+    enum="PasswordManagerDriverFillCheckResult" expires_after="2027-06-30">
+  <owner>talitahalboth@google.com</owner>
+  <owner>chrome-password-manager-metrics-alerts@google.com</owner>
+  <summary>
+    Records the outcome of the fill-time frame activity, Mojo agent
+    availability, and PasswordManagerClient::IsFillingEnabled() check performed
+    by ContentPasswordManagerDriver before dispatching {FillMethod} to the
+    renderer. Recorded once per {FillMethod} call when
+    kPasswordCheckFillingEnabledBeforeFill is enabled.
+  </summary>
+  <token key="FillMethod">
+    <variant name="FillChangePasswordForm" summary="FillChangePasswordForm()"/>
+  </token>
+</histogram>
+
 <histogram name="PasswordManager.DynamicFormChanges" units="units"
     expires_after="2027-03-31">
   <owner>kazinova@google.com</owner>

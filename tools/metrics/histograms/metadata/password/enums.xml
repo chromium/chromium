@@ -1283,6 +1283,19 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="Wrong"/>
 </enum>
 
+<!-- LINT.IfChange(PasswordManagerDriverFillCheckResult) -->
+
+<enum name="PasswordManagerDriverFillCheckResult">
+  <int value="0" label="Allowed"/>
+  <int value="1" label="Frame inactive"/>
+  <int value="2" label="Agent unavailable or disconnected"/>
+  <int value="3" label="Target frame filling disabled"/>
+  <int value="4" label="Main frame filling disabled"/>
+  <int value="5" label="Intermediate cross-origin ancestor filling disabled"/>
+</enum>
+
+<!-- LINT.ThenChange(/components/password_manager/content/browser/content_password_manager_driver.h:PasswordManagerDriverFillCheckResult) -->
+
 <enum name="PasswordManagerEditsInSaveBubbleEnum">
   <int value="0" label="Username unchanged, password unchanged"/>
   <int value="1" label="Username changed, password unchanged"/>

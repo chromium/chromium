@@ -6,6 +6,7 @@
 #define COMPONENTS_PASSWORD_MANAGER_CONTENT_BROWSER_CONTENT_PASSWORD_MANAGER_DRIVER_H_
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -37,6 +38,22 @@ class ContentPasswordManagerDriver final
     : public PasswordManagerDriver,
       public autofill::mojom::PasswordManagerDriver {
  public:
+  // Outcome of the fill-time security and frame-activity check performed before
+  // dispatching a credential-filling IPC to the renderer.
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  // LINT.IfChange(PasswordManagerDriverFillCheckResult)
+  enum class DriverFillCheckResult {
+    kAllowed = 0,
+    kFrameInactive = 1,
+    kAgentUnavailable = 2,
+    kTargetFrameDisabled = 3,
+    kMainFrameDisabled = 4,
+    kIntermediateAncestorDisabled = 5,
+    kMaxValue = kIntermediateAncestorDisabled,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/password/enums.xml:PasswordManagerDriverFillCheckResult)
+
   ContentPasswordManagerDriver(content::RenderFrameHost* render_frame_host,
                                PasswordManagerClient* client);
 
@@ -210,8 +227,27 @@ class ContentPasswordManagerDriver final
   const mojo::AssociatedRemote<autofill::mojom::PasswordAutofillAgent>&
   GetPasswordAutofillAgent();
 
+  // Returns the `PasswordAutofillAgent` for credential-filling IPCs, or
+  // `nullptr` if the agent is unbound/disconnected (unsupported
+  // `RenderFrameHost` or closed Mojo pipe) or, when
+  // `kPasswordCheckFillingEnabledBeforeFill` is enabled, if the frame is
+  // inactive or filling is disabled for the target frame, outermost main frame,
+  // or an intermediate cross-origin ancestor. Unsupported/disconnected frames
+  // return `nullptr` even when the kill switch is disabled so callers run their
+  // async failure callback instead of dropping it or calling an unbound remote.
+  // Records `PasswordManager.DriverFillCheckResult.<method_name>` when
+  // `kPasswordCheckFillingEnabledBeforeFill` is enabled.
+  autofill::mojom::PasswordAutofillAgent* GetPasswordAutofillAgentForFilling(
+      std::string_view method_name);
+
   const mojo::AssociatedRemote<autofill::mojom::PasswordGenerationAgent>&
   GetPasswordGenerationAgent();
+
+  // Checks whether filling is enabled for the target frame, its outermost main
+  // frame, and any intermediate cross-origin ancestors. Only performs
+  // `IsFillingEnabled()` checks; callers must verify frame activity and agent
+  // availability separately.
+  DriverFillCheckResult CheckFrameCanFill() const;
 
   void OnChangePasswordFormFilled(
       base::OnceCallback<void(const std::optional<autofill::FormData>&)>
