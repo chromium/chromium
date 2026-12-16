@@ -5,7 +5,9 @@
 #include "third_party/blink/renderer/core/editing/visual_caret_movement.h"
 
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/editing/editing_utilities.h"
+#include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/editing/position.h"
 #include "third_party/blink/renderer/core/editing/selection_modifier.h"
 #include "third_party/blink/renderer/core/editing/testing/editing_test_base.h"
@@ -690,28 +692,607 @@ TEST_F(VisualCaretMovementTest, EdgeCases_LongMixedLine) {
 }
 
 TEST_F(VisualCaretMovementTest, EdgeCases_NonEditableAtomicInline) {
-  // Atomic inline (non-editable span) should be skipped as a unit.
+  // Enable the BidiCaretAffinity dependency so SelectionModifier runs visual
+  // movement (see comment above VisualCaretMovementAffinityTest).
+  ScopedBidiCaretAffinityForTest enable_affinity(true);
+  ASSERT_TRUE(RuntimeEnabledFeatures::BidiVisualOrderCaretMovementEnabled());
+
+  // Inline non-editable span should be skipped as a single unit without
+  // placing the caret inside it.
   const SelectionInDomTree selection = SetSelectionTextToBody(
       "<p contenteditable>|abc"
       "<span contenteditable=\"false\">"
       "\xD7\x90\xD7\x91\xD7\x92"  // אבג
       "</span>def</p>");
+  Element* non_editable = QuerySelector("span");
   SelectionModifier modifier(GetFrame(), selection);
 
-  // Move right through "abc", then past the atomic inline, then through "def".
+  // Move right through "abc", then past the non-editable span, then "def".
   std::string prev =
       GetSelectionTextFromBody(modifier.Selection().AsSelection());
   int moves = 0;
   for (int i = 0; i < 20; ++i) {
     std::string next = MoveRight(modifier);
+    const SelectionInDomTree current = modifier.Selection().AsSelection();
+    EXPECT_FALSE(non_editable->contains(current.Focus().AnchorNode()))
+        << "Entered non-editable span at step " << i << ": " << next;
     if (next == prev) {
       break;
     }
     prev = next;
     ++moves;
   }
-  // abc (3) + atomic inline (1) + def (3) = 7 moves.
-  EXPECT_GE(moves, 7);
+  // abc (3) + non-editable inline span (1) + def (3) = 7 moves.
+  EXPECT_EQ(7, moves);
+  EXPECT_EQ(
+      "<p contenteditable>abc"
+      "<span contenteditable=\"false\">\xD7\x90\xD7\x91\xD7\x92</span>"
+      "def|</p>",
+      prev);
+}
+
+TEST_F(VisualCaretMovementAffinityTest,
+       EdgeCases_NonEditableInlineSpanRtlAndExtend) {
+  // Exercises FrameSelection::Modify(..., SetSelectionBy::kUser), which runs
+  // AssertUserSelection (DCHECK_EQ(anchor_editable_root, focus_editable_root)).
+  const SelectionInDomTree start = SetSelectionTextToBody(
+      "<p contenteditable dir=\"rtl\">|\xD7\x90\xD7\x91\xD7\x92 "
+      "<span contenteditable=\"false\" style=\"display: inline; "
+      "unicode-bidi: isolate\">Doc</span> "
+      "\xD7\x93\xD7\x94\xD7\x95</p>");
+  Element* non_editable = QuerySelector("span");
+  Element* root = QuerySelector("p");
+
+  // Plain ArrowLeft walk (9 moves: 4 + 1 + 4).
+  Selection().SetSelectionAndEndTyping(start);
+  std::string prev =
+      GetSelectionTextFromBody(Selection().GetSelectionInDomTree());
+  int left_moves = 0;
+  std::string after_chip;
+  for (int i = 0; i < 20; ++i) {
+    Selection().Modify(SelectionModifyAlteration::kMove,
+                       SelectionModifyDirection::kLeft,
+                       TextGranularity::kCharacter, SetSelectionBy::kUser);
+    const SelectionInDomTree cur = Selection().GetSelectionInDomTree();
+    EXPECT_EQ(root, RootEditableElementOf(cur.Focus()));
+    EXPECT_FALSE(non_editable->contains(cur.Focus().AnchorNode()));
+    std::string next = GetSelectionTextFromBody(cur);
+    if (next == prev) {
+      break;
+    }
+    prev = next;
+    ++left_moves;
+    if (left_moves == 5) {
+      after_chip = next;
+    }
+  }
+  EXPECT_EQ(9, left_moves);
+  EXPECT_EQ(
+      "<p contenteditable dir=\"rtl\">\xD7\x90\xD7\x91\xD7\x92 "
+      "<span contenteditable=\"false\" style=\"display: inline; "
+      "unicode-bidi: isolate\">Doc</span>| \xD7\x93\xD7\x94\xD7\x95</p>",
+      after_chip);
+  EXPECT_EQ(
+      "<p contenteditable dir=\"rtl\">\xD7\x90\xD7\x91\xD7\x92 "
+      "<span contenteditable=\"false\" style=\"display: inline; "
+      "unicode-bidi: isolate\">Doc</span> \xD7\x93\xD7\x94\xD7\x95|</p>",
+      prev);
+
+  // Shift+ArrowLeft grow (9 moves) then Shift+ArrowRight shrink back (9 moves).
+  Selection().SetSelectionAndEndTyping(start);
+  for (int i = 0; i < 9; ++i) {
+    Selection().Modify(SelectionModifyAlteration::kExtend,
+                       SelectionModifyDirection::kLeft,
+                       TextGranularity::kCharacter, SetSelectionBy::kUser);
+    const SelectionInDomTree cur = Selection().GetSelectionInDomTree();
+    EXPECT_EQ(root, RootEditableElementOf(cur.Anchor()));
+    EXPECT_EQ(root, RootEditableElementOf(cur.Focus()));
+  }
+  EXPECT_EQ(
+      "<p contenteditable dir=\"rtl\">^\xD7\x90\xD7\x91\xD7\x92 "
+      "<span contenteditable=\"false\" style=\"display: inline; "
+      "unicode-bidi: isolate\">Doc</span> \xD7\x93\xD7\x94\xD7\x95|</p>",
+      GetSelectionTextFromBody(Selection().GetSelectionInDomTree()));
+  for (int i = 0; i < 9; ++i) {
+    Selection().Modify(SelectionModifyAlteration::kExtend,
+                       SelectionModifyDirection::kRight,
+                       TextGranularity::kCharacter, SetSelectionBy::kUser);
+    const SelectionInDomTree cur = Selection().GetSelectionInDomTree();
+    EXPECT_EQ(root, RootEditableElementOf(cur.Anchor()));
+    EXPECT_EQ(root, RootEditableElementOf(cur.Focus()));
+  }
+  EXPECT_TRUE(Selection().GetSelectionInDomTree().IsCaret());
+}
+
+TEST_F(VisualCaretMovementAffinityTest,
+       EdgeCases_NonEditableInlineSpanMultiFragmentAndNestedEditable) {
+  // Nested separate editing root inside contenteditable="false" skipped too.
+  const SelectionInDomTree nested = SetSelectionTextToBody(
+      "<p contenteditable>|abc"
+      "<span contenteditable=\"false\">"
+      "<span contenteditable=\"true\">xy</span></span>def</p>");
+  Element* root = QuerySelector("p");
+  SelectionModifier nested_mod(GetFrame(), nested);
+  std::string prev =
+      GetSelectionTextFromBody(nested_mod.Selection().AsSelection());
+  int moves = 0;
+  for (int i = 0; i < 20; ++i) {
+    std::string next = MoveRight(nested_mod);
+    EXPECT_EQ(root, RootEditableElementOf(
+                        nested_mod.Selection().AsSelection().Focus()));
+    if (next == prev) {
+      break;
+    }
+    prev = next;
+    ++moves;
+  }
+  EXPECT_EQ(7, moves);
+}
+
+TEST_F(VisualCaretMovementAffinityTest,
+       EdgeCases_InlineEditingHostDoesNotEscapeAndReadOnlyUnaffected) {
+  // Inline editing host: caret stops at end and never enters sibling text.
+  const SelectionInDomTree inline_host =
+      SetSelectionTextToBody("<p><span contenteditable>|abc</span>outside</p>");
+  Element* host = QuerySelector("span");
+  SelectionModifier host_mod(GetFrame(), inline_host);
+  for (int i = 0; i < 6; ++i) {
+    MoveRight(host_mod);
+    EXPECT_EQ(host, RootEditableElementOf(
+                        host_mod.Selection().AsSelection().Focus()));
+  }
+  EXPECT_EQ("<p><span contenteditable>abc|</span>outside</p>",
+            GetSelectionTextFromBody(host_mod.Selection().AsSelection()));
+
+  // Inline editing host inside a ::first-letter block: the first-letter
+  // fragment maps to its backing Text node, not the non-editable block.
+  const SelectionInDomTree first_letter_host = SetSelectionTextToBody(
+      "<style>.dropcap::first-letter{font-size:200%}</style>"
+      "<div class=\"dropcap\"><span contenteditable>a|bc</span></div>");
+  SelectionModifier fl_mod(GetFrame(), first_letter_host);
+  EXPECT_EQ(
+      "<style>.dropcap::first-letter{font-size:200%}</style>"
+      "<div class=\"dropcap\"><span contenteditable>|abc</span></div>",
+      MoveLeft(fl_mod));
+  EXPECT_EQ(QuerySelector("span"),
+            RootEditableElementOf(fl_mod.Selection().AsSelection().Focus()));
+
+  // Grapheme cluster spanning an OffsetMappingUnit edge ('ß' expands to "SS"
+  // as a kVariable unit while the combining acute stays in a kIdentity unit):
+  // Left and Right must cross the whole cluster without stalling mid-cluster.
+  const SelectionInDomTree sharp_s_combining = SetSelectionTextToBody(
+      "<p contenteditable style=\"text-transform: uppercase\">"
+      "\xC3\x9F\xCC\x81"
+      "a|</p>");
+  SelectionModifier ssc_mod(GetFrame(), sharp_s_combining);
+  EXPECT_EQ(
+      "<p contenteditable style=\"text-transform: uppercase\">"
+      "\xC3\x9F\xCC\x81|a</p>",
+      MoveLeft(ssc_mod));
+  EXPECT_EQ(
+      "<p contenteditable style=\"text-transform: uppercase\">"
+      "|\xC3\x9F\xCC\x81"
+      "a</p>",
+      MoveLeft(ssc_mod));
+  EXPECT_EQ(
+      "<p contenteditable style=\"text-transform: uppercase\">"
+      "\xC3\x9F\xCC\x81|a</p>",
+      MoveRight(ssc_mod));
+  EXPECT_EQ(
+      "<p contenteditable style=\"text-transform: uppercase\">"
+      "\xC3\x9F\xCC\x81"
+      "a|</p>",
+      MoveRight(ssc_mod));
+
+  // Read-only (non-editable) text: spans are NOT skipped (3 + 3 + 3 = 9).
+  const SelectionInDomTree readonly_sel = SetSelectionTextToBody(
+      "<p>|abc<span contenteditable=\"false\">xyz</span>def</p>");
+  SelectionModifier ro_mod(GetFrame(), readonly_sel);
+  std::string prev = GetSelectionTextFromBody(ro_mod.Selection().AsSelection());
+  int moves = 0;
+  for (int i = 0; i < 20; ++i) {
+    std::string next = MoveRight(ro_mod);
+    if (next == prev) {
+      break;
+    }
+    prev = next;
+    ++moves;
+  }
+  EXPECT_EQ(9, moves);
+}
+
+TEST_F(VisualCaretMovementAffinityTest,
+       EdgeCases_NonEditablePseudoElementsInlineBlockAndImg) {
+  // Chip with ::before and ::after generated content must skip in one move.
+  const SelectionInDomTree pseudo_sel = SetSelectionTextToBody(
+      "<style>.chip::before{content:\"@\"}.chip::after{content:\"!\"}</style>"
+      "<p contenteditable>|abc"
+      "<span class=\"chip\" contenteditable=\"false\">Doc</span>def</p>");
+  SelectionModifier pseudo_mod(GetFrame(), pseudo_sel);
+  std::string prev =
+      GetSelectionTextFromBody(pseudo_mod.Selection().AsSelection());
+  int right_moves = 0;
+  for (int i = 0; i < 20; ++i) {
+    std::string next = MoveRight(pseudo_mod);
+    if (next == prev) {
+      break;
+    }
+    prev = next;
+    ++right_moves;
+  }
+  EXPECT_EQ(7, right_moves);
+  int left_moves = 0;
+  for (int i = 0; i < 20; ++i) {
+    std::string next = MoveLeft(pseudo_mod);
+    if (next == prev) {
+      break;
+    }
+    prev = next;
+    ++left_moves;
+  }
+  EXPECT_EQ(7, left_moves);
+
+  // display: inline-block contenteditable="false" chip skips in one move.
+  const SelectionInDomTree inline_block_sel = SetSelectionTextToBody(
+      "<p contenteditable>|abc"
+      "<span contenteditable=\"false\" style=\"display: inline-block\">Doc"
+      "</span>def</p>");
+  SelectionModifier ib_mod(GetFrame(), inline_block_sel);
+  prev = GetSelectionTextFromBody(ib_mod.Selection().AsSelection());
+  right_moves = 0;
+  for (int i = 0; i < 20; ++i) {
+    std::string next = MoveRight(ib_mod);
+    if (next == prev) {
+      break;
+    }
+    prev = next;
+    ++right_moves;
+  }
+  EXPECT_EQ(7, right_moves);
+  left_moves = 0;
+  for (int i = 0; i < 20; ++i) {
+    std::string next = MoveLeft(ib_mod);
+    if (next == prev) {
+      break;
+    }
+    prev = next;
+    ++left_moves;
+  }
+  EXPECT_EQ(7, left_moves);
+
+  // <img> inside contenteditable="false" skips as part of the outer span.
+  const SelectionInDomTree img_chip = SetSelectionTextToBody(
+      "<p contenteditable>|abc"
+      "<span contenteditable=\"false\"><img width=\"10\" height=\"10\"></span>"
+      "def</p>");
+  Element* img_span = QuerySelector("span");
+  SelectionModifier img_mod(GetFrame(), img_chip);
+  prev = GetSelectionTextFromBody(img_mod.Selection().AsSelection());
+  right_moves = 0;
+  for (int i = 0; i < 20; ++i) {
+    std::string next = MoveRight(img_mod);
+    EXPECT_FALSE(img_span->contains(
+        img_mod.Selection().AsSelection().Focus().AnchorNode()));
+    if (next == prev) {
+      break;
+    }
+    prev = next;
+    ++right_moves;
+  }
+  EXPECT_EQ(7, right_moves);
+}
+
+TEST_F(VisualCaretMovementAffinityTest, GeneratedContentInsideEditable) {
+  auto sweep_right_and_left = [&](const std::string& html,
+                                  const std::string& expected_end_html,
+                                  int expected_end_moves) {
+    const SelectionInDomTree sel = SetSelectionTextToBody(html);
+    Element* root = QuerySelector("p");
+    ASSERT_NE(nullptr, root);
+    SelectionModifier mod(GetFrame(), sel);
+    std::string prev = GetSelectionTextFromBody(mod.Selection().AsSelection());
+    int right_moves = 0;
+    for (int i = 0; i < 20; ++i) {
+      std::string next = MoveRight(mod);
+      EXPECT_EQ(root,
+                RootEditableElementOf(mod.Selection().AsSelection().Focus()));
+      if (next == prev) {
+        break;
+      }
+      prev = next;
+      ++right_moves;
+    }
+    EXPECT_EQ(expected_end_html, prev);
+    EXPECT_EQ(expected_end_moves, right_moves) << html;
+    int left_moves = 0;
+    for (int i = 0; i < 20; ++i) {
+      std::string next = MoveLeft(mod);
+      EXPECT_EQ(root,
+                RootEditableElementOf(mod.Selection().AsSelection().Focus()));
+      if (next == prev) {
+        break;
+      }
+      prev = next;
+      ++left_moves;
+    }
+    EXPECT_EQ(html, prev);
+    EXPECT_EQ(expected_end_moves, left_moves) << html;
+  };
+
+  // Text ::before / ::after on an editable descendant must not trap the caret.
+  sweep_right_and_left(
+      "<style>.tag::before{content:\"!\"}.tag::after{content:\"?\"}</style>"
+      "<p contenteditable>|a<span class=\"tag\">b</span>c</p>",
+      "<style>.tag::before{content:\"!\"}.tag::after{content:\"?\"}</style>"
+      "<p contenteditable>a<span class=\"tag\">b</span>c|</p>",
+      3);
+
+  // Atomic-inline ::before / ::after on an editable descendant must not hit
+  // DCHECK(CanBeAnchorNode) on PseudoElement or trap the caret.
+  sweep_right_and_left(
+      "<style>"
+      ".ib::before{content:\"x\";display:inline-block;width:10px}"
+      ".ib::after{content:\"y\";display:inline-block;width:10px}"
+      "</style>"
+      "<p contenteditable>|a<span class=\"ib\">b</span>c</p>",
+      "<style>"
+      ".ib::before{content:\"x\";display:inline-block;width:10px}"
+      ".ib::after{content:\"y\";display:inline-block;width:10px}"
+      "</style>"
+      "<p contenteditable>a<span class=\"ib\">b</span>c|</p>",
+      3);
+
+  // ::before / ::after directly on editable_root itself (both inline text and
+  // inline-block) must not trap caret movement or hit DCHECK(CanBeAnchorNode).
+  sweep_right_and_left(
+      "<style>#root::before{content:\"[\"}#root::after{content:\"]\"}</style>"
+      "<p contenteditable id=\"root\">|abc</p>",
+      "<style>#root::before{content:\"[\"}#root::after{content:\"]\"}</style>"
+      "<p contenteditable id=\"root\">abc|</p>",
+      3);
+  sweep_right_and_left(
+      "<style>"
+      "#root::before{content:\"[\";display:inline-block;width:10px}"
+      "#root::after{content:\"]\";display:inline-block;width:10px}"
+      "</style>"
+      "<p contenteditable id=\"root\">|abc</p>",
+      "<style>"
+      "#root::before{content:\"[\";display:inline-block;width:10px}"
+      "#root::after{content:\"]\";display:inline-block;width:10px}"
+      "</style>"
+      "<p contenteditable id=\"root\">abc|</p>",
+      3);
+
+  // Non-editable atomic-inline ::before also bypasses GetFirstPosition()
+  // instead of hitting DCHECK(CanBeAnchorNode) when editable_root is null.
+  const SelectionInDomTree readonly_ib = SetSelectionTextToBody(
+      "<style>"
+      ".ib::before{content:\"x\";display:inline-block;width:10px}"
+      "</style>"
+      "<p>a|<span class=\"ib\">b</span>c</p>");
+  VisualCaretMoveResult readonly_right = MoveCaretVisuallyRight(
+      {ToPositionInFlatTree(readonly_ib.Focus()), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(readonly_right.position.IsNotNull());
+  EXPECT_EQ(
+      "<style>"
+      ".ib::before{content:\"x\";display:inline-block;width:10px}"
+      "</style>"
+      "<p>a<span class=\"ib\">b|</span>c</p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(readonly_right.position.GetPosition())));
+
+  // Cross-line entry skips leading ::before generated content on the next line.
+  const SelectionInDomTree cross_line_gen = SetSelectionTextToBody(
+      "<style>.tag::before{content:\"!\"}</style>"
+      "<p contenteditable>ab|<br>"
+      "<span class=\"tag\" style=\"padding: 1px\">cd</span></p>");
+  VisualCaretMoveResult cross_line_right = MoveCaretVisuallyRight(
+      {ToPositionInFlatTree(cross_line_gen.Focus()), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(cross_line_right.position.IsNotNull());
+  EXPECT_EQ(
+      "<style>.tag::before{content:\"!\"}</style>"
+      "<p contenteditable>ab<br>"
+      "<span class=\"tag\" style=\"padding: 1px\">|cd</span></p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(cross_line_right.position.GetPosition())));
+
+  // Generated content immediately after a contenteditable="false" chip is
+  // skipped so the caret lands in the editable text beyond it.
+  const SelectionInDomTree after_chip = SetSelectionTextToBody(
+      "<style>.tag::before{content:\"!\"}</style>"
+      "<p contenteditable>abc|<span contenteditable=\"false\">Doc</span>"
+      "<span class=\"tag\">def</span></p>");
+  VisualCaretMoveResult skip_both = MoveCaretVisuallyRight(
+      {ToPositionInFlatTree(after_chip.Focus()), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(skip_both.position.IsNotNull());
+  EXPECT_EQ(
+      "<style>.tag::before{content:\"!\"}</style>"
+      "<p contenteditable>abc<span contenteditable=\"false\">Doc</span>"
+      "<span class=\"tag\">|def</span></p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(skip_both.position.GetPosition())));
+
+  // Empty non-editable chip whose only fragment is ::before is still skipped.
+  const SelectionInDomTree empty_chip = SetSelectionTextToBody(
+      "<style>.chip::before{content:\"X\"}</style>"
+      "<p contenteditable>abc|<span class=\"chip\" contenteditable=\"false\">"
+      "</span>def</p>");
+  VisualCaretMoveResult skip_empty = MoveCaretVisuallyRight(
+      {ToPositionInFlatTree(empty_chip.Focus()), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(skip_empty.position.IsNotNull());
+  EXPECT_EQ(
+      "<style>.chip::before{content:\"X\"}</style>"
+      "<p contenteditable>abc<span class=\"chip\" contenteditable=\"false\">"
+      "</span>|def</p>",
+      GetCaretTextFromBody(
+          ToPositionInDomTree(skip_empty.position.GetPosition())));
+}
+
+TEST_F(VisualCaretMovementAffinityTest, ShadowDomNonEditableInline) {
+  // Slotted light-DOM non-editable span inside a shadow editable host.
+  SetBodyContent(
+      "<div id=\"host\"><span contenteditable=\"false\">Doc</span></div>");
+  ShadowRoot* shadow = SetShadowContent(
+      "<div id=\"ed\" contenteditable>abc<slot></slot>def</div>", "host");
+  UpdateAllLifecyclePhasesForTest();
+  Element* ed = shadow->getElementById(AtomicString("ed"));
+  ASSERT_NE(nullptr, ed);
+  Node* abc = ed->firstChild();
+  Node* def = ed->lastChild();
+  ASSERT_TRUE(abc && abc->IsTextNode());
+  ASSERT_TRUE(def && def->IsTextNode());
+
+  VisualCaretMoveResult slotted_right = MoveCaretVisuallyRight(
+      {PositionInFlatTree(abc, 3), TextAffinity::kDownstream}, std::nullopt);
+  ASSERT_TRUE(slotted_right.position.IsNotNull());
+  EXPECT_EQ(PositionInFlatTree(def, 0), slotted_right.position.GetPosition());
+
+  VisualCaretMoveResult slotted_left = MoveCaretVisuallyLeft(
+      {PositionInFlatTree(def, 0), TextAffinity::kUpstream}, std::nullopt);
+  ASSERT_TRUE(slotted_left.position.IsNotNull());
+  EXPECT_EQ(PositionInFlatTree(abc, 3), slotted_left.position.GetPosition());
+
+  // Shadow-tree non-editable span between slotted nodes of an editable host.
+  SetBodyContent(
+      "<div id=\"host\" contenteditable>abc<span id=\"b\" slot=\"b\">def"
+      "</span></div>");
+  SetShadowContent("<slot></slot><span>Doc</span><slot name=\"b\"></slot>",
+                   "host");
+  UpdateAllLifecyclePhasesForTest();
+  Element* host = QuerySelector("#host");
+  Node* host_abc = host->firstChild();
+  Node* host_def = QuerySelector("#b")->firstChild();
+  ASSERT_TRUE(host_abc && host_abc->IsTextNode());
+  ASSERT_TRUE(host_def && host_def->IsTextNode());
+
+  VisualCaretMoveResult shadow_right = MoveCaretVisuallyRight(
+      {PositionInFlatTree(host_abc, 3), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(shadow_right.position.IsNotNull());
+  EXPECT_EQ(PositionInFlatTree(host_def, 0),
+            shadow_right.position.GetPosition());
+
+  VisualCaretMoveResult shadow_left = MoveCaretVisuallyLeft(
+      {PositionInFlatTree(host_def, 0), TextAffinity::kUpstream}, std::nullopt);
+  ASSERT_TRUE(shadow_left.position.IsNotNull());
+  EXPECT_EQ(PositionInFlatTree(host_abc, 3),
+            shadow_left.position.GetPosition());
+
+  // Slotted inline editing host still stops before non-editable outside text.
+  SetBodyContent(
+      "<div id=\"host\"><span id=\"ed\" contenteditable>abc</span>outside"
+      "</div>");
+  SetShadowContent("<slot></slot>", "host");
+  UpdateAllLifecyclePhasesForTest();
+  Node* inline_abc = QuerySelector("#ed")->firstChild();
+  ASSERT_TRUE(inline_abc && inline_abc->IsTextNode());
+  VisualCaretMoveResult stay_inside = MoveCaretVisuallyRight(
+      {PositionInFlatTree(inline_abc, 3), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(stay_inside.position.IsNotNull());
+  EXPECT_EQ(PositionInFlatTree(inline_abc, 3),
+            stay_inside.position.GetPosition());
+}
+
+TEST_F(VisualCaretMovementAffinityTest,
+       CollapsedWhitespaceGraphemeAndChipBoundary) {
+  // Consecutive collapsible spaces must not stall Next/PreviousGraphemeOffset.
+  const SelectionInDomTree spaces_sel =
+      SetSelectionTextToBody("<p contenteditable>|a   b</p>");
+  SelectionModifier spaces_mod(GetFrame(), spaces_sel);
+  std::string prev =
+      GetSelectionTextFromBody(spaces_mod.Selection().AsSelection());
+  int right_moves = 0;
+  for (int i = 0; i < 10; ++i) {
+    std::string next = MoveRight(spaces_mod);
+    if (next == prev) {
+      break;
+    }
+    prev = next;
+    ++right_moves;
+  }
+  EXPECT_EQ("<p contenteditable>a   b|</p>", prev);
+  EXPECT_EQ(3, right_moves);
+  int left_moves = 0;
+  for (int i = 0; i < 10; ++i) {
+    std::string next = MoveLeft(spaces_mod);
+    if (next == prev) {
+      break;
+    }
+    prev = next;
+    ++left_moves;
+  }
+  EXPECT_EQ("<p contenteditable>|a   b</p>", prev);
+  EXPECT_EQ(3, left_moves);
+
+  // Leading collapsible whitespace after a non-editable span must resolve to
+  // the non-collapsed unit ("def" at DOM offset 3), not offset 0 inside "\n  ".
+  const SelectionInDomTree chip_ws = SetSelectionTextToBody(
+      "<p contenteditable>abc|<span contenteditable=\"false\">Doc </span>\n  "
+      "def</p>");
+  VisualCaretMoveResult landed = MoveCaretVisuallyRight(
+      {ToPositionInFlatTree(chip_ws.Focus()), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(landed.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable>abc<span contenteditable=\"false\">Doc </span>\n  "
+      "|def</p>",
+      GetCaretTextFromBody(ToPositionInDomTree(landed.position.GetPosition())));
+
+  SelectionModifier chip_mod(GetFrame(), chip_ws);
+  prev = GetSelectionTextFromBody(chip_mod.Selection().AsSelection());
+  for (int i = 0; i < 10; ++i) {
+    std::string next = MoveRight(chip_mod);
+    if (next == prev) {
+      break;
+    }
+    prev = next;
+  }
+  EXPECT_EQ(
+      "<p contenteditable>abc<span contenteditable=\"false\">Doc </span>\n  "
+      "def|</p>",
+      prev);
+}
+
+TEST_F(VisualCaretMovementAffinityTest,
+       CrossLineEditableTextAdjacentToNonEditableChip) {
+  // Moving left onto line 1's RTL text touching a contenteditable="false" span
+  // passes editable_root so GetFirstPosition() does not drop the result to {}.
+  const SelectionInDomTree left_sel = SetSelectionTextToBody(
+      "<p contenteditable dir=\"ltr\">hello"
+      "<span contenteditable=\"false\">Doc</span>"
+      "\xD7\x90\xD7\x91\xD7\x92<br>|world</p>");
+  VisualCaretMoveResult left = MoveCaretVisuallyLeft(
+      {ToPositionInFlatTree(left_sel.Focus()), TextAffinity::kUpstream},
+      std::nullopt);
+  ASSERT_TRUE(left.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable dir=\"ltr\">hello"
+      "<span contenteditable=\"false\">Doc</span>"
+      "|\xD7\x90\xD7\x91\xD7\x92<br>world</p>",
+      GetCaretTextFromBody(ToPositionInDomTree(left.position.GetPosition())));
+
+  // Mirror: in an LTR paragraph, a non-culled RTL isolate on line 2 places LTR
+  // "abc" at visual-left with VisualStartOffset (0) bordering the preceding
+  // contenteditable="false" RTL span (padding keeps index 0 a kBox so upstream
+  // MoveToNextInlineLeafIgnoringLineBreak lands on "abc").
+  const SelectionInDomTree right_sel = SetSelectionTextToBody(
+      "<p contenteditable dir=\"ltr\">world|<br>"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate; padding: 1px\">"
+      "<span contenteditable=\"false\">\xD7\x90\xD7\x91</span>abc</span></p>");
+  VisualCaretMoveResult right = MoveCaretVisuallyRight(
+      {ToPositionInFlatTree(right_sel.Focus()), TextAffinity::kDownstream},
+      std::nullopt);
+  ASSERT_TRUE(right.position.IsNotNull());
+  EXPECT_EQ(
+      "<p contenteditable dir=\"ltr\">world<br>"
+      "<span dir=\"rtl\" style=\"unicode-bidi: isolate; padding: 1px\">"
+      "<span contenteditable=\"false\">\xD7\x90\xD7\x91</span>|abc</span></p>",
+      GetCaretTextFromBody(ToPositionInDomTree(right.position.GetPosition())));
 }
 
 TEST_F(VisualCaretMovementTest, EdgeCases_AntiLoopGuarantee) {

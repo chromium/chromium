@@ -8,14 +8,19 @@
 
 #include <algorithm>
 
+#include "base/containers/span.h"
+#include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
+#include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/editing/editing_utilities.h"
 #include "third_party/blink/renderer/core/editing/position.h"
 #include "third_party/blink/renderer/core/editing/position_with_affinity.h"
 #include "third_party/blink/renderer/core/editing/text_affinity.h"
+#include "third_party/blink/renderer/core/editing/visible_position.h"
 #include "third_party/blink/renderer/core/layout/inline/inline_caret_position.h"
 #include "third_party/blink/renderer/core/layout/inline/inline_cursor.h"
 #include "third_party/blink/renderer/core/layout/inline/offset_mapping.h"
+#include "third_party/blink/renderer/core/layout/layout_text_fragment.h"
 #include "third_party/blink/renderer/platform/text/text_direction.h"
 
 namespace blink {
@@ -88,6 +93,23 @@ class VisualFragment {
   const LayoutObject* GetLayoutObject() const {
     DCHECK(!IsNull());
     return line_cursor_.Current().GetLayoutObject();
+  }
+
+  // Returns the DOM node for this fragment, resolving ::first-letter text
+  // fragments to their backing Text node and anonymous ::before / ::after
+  // generated content back to its originating element.
+  const Node* GetNode() const {
+    const LayoutObject* layout_object = GetLayoutObject();
+    if (const auto* fragment = DynamicTo<LayoutTextFragment>(layout_object)) {
+      if (const Text* text = fragment->AssociatedTextNode()) {
+        return text;
+      }
+    }
+    const Node* node = layout_object ? layout_object->EnclosingNode() : nullptr;
+    if (const auto* pseudo = DynamicTo<PseudoElement>(node)) {
+      return &pseudo->UltimateOriginatingElement();
+    }
+    return node;
   }
 
   InlineCursor GetCursor() const {
@@ -477,9 +499,126 @@ VisualFragment FindFragmentForPosition(
 // Position conversion helpers
 // ---------------------------------------------------------------------------
 
+// Returns true when |box| belongs to |editable_root|. Editable atomic inlines
+// (such as <img> inside contenteditable) inherit read-write style so
+// RootEditableElement() matches |editable_root|, while non-editable
+// inline-block elements return nullptr and take the skip path below.
+bool IsFragmentInEditableRoot(const VisualFragment& box,
+                              const Element& editable_root) {
+  const Node* node = box.GetNode();
+  return !node || RootEditableElement(*node) == &editable_root;
+}
+
+// Returns the highest flat-tree ancestor of |box|'s node strictly inside
+// |editable_root| whose flat-tree parent belongs to |editable_root|. Returns
+// nullptr if |box| lies outside |editable_root|. Uses FlatTreeTraversal so
+// slotted and shadow-tree non-editable elements inside a contenteditable host
+// are skipped instead of trapping the caret.
+const Node* FindNonEditableInlineRoot(const VisualFragment& box,
+                                      const Element& editable_root) {
+  const Node* current = box.GetNode();
+  while (current && current != &editable_root) {
+    const ContainerNode* parent = FlatTreeTraversal::Parent(*current);
+    if (!parent) {
+      return nullptr;
+    }
+    if (parent == &editable_root ||
+        RootEditableElement(*parent) == &editable_root) {
+      return current;
+    }
+    current = parent;
+  }
+  return nullptr;
+}
+
+// Returns the backing DOM node for |layout_object|, resolving anonymous
+// ::first-letter LayoutTextFragments to their real Text node (returns nullptr
+// for pure generated content like ::before / ::after, including atomic-inline
+// pseudo-elements whose GetNode() is a PseudoElement).
+const Node* DomNodeForLeaf(const LayoutObject* layout_object) {
+  if (!layout_object) {
+    return nullptr;
+  }
+  if (const Node* node = layout_object->GetNode()) {
+    return node->IsPseudoElement() ? nullptr : node;
+  }
+  if (const auto* fragment = DynamicTo<LayoutTextFragment>(layout_object)) {
+    return fragment->AssociatedTextNode();
+  }
+  return nullptr;
+}
+
+// Returns true for pure generated leaves (::before / ::after) that do not
+// belong to a non-editable inline inside |editable_root|, so empty non-editable
+// chips with generated content still go through SkipNonEditableInline().
+bool IsPureGeneratedLeaf(const VisualFragment& frag,
+                         const Element* editable_root) {
+  if (frag.IsNull() || DomNodeForLeaf(frag.GetLayoutObject()) != nullptr) {
+    return false;
+  }
+  return !editable_root || IsFragmentInEditableRoot(frag, *editable_root);
+}
+
+// Advances from |frag| in |move_right| direction to the next visual leaf on the
+// same line, skipping pure generated leaves that do not belong to a
+// non-editable inline inside |editable_root|.
+VisualFragment NextNavigableLeafOnLine(const VisualFragment& frag,
+                                       bool move_right,
+                                       const Element* editable_root,
+                                       bool* skipped_generated = nullptr) {
+  VisualFragment cursor =
+      move_right ? frag.NextLeafOnLine() : frag.PrevLeafOnLine();
+  while (IsPureGeneratedLeaf(cursor, editable_root)) {
+    if (skipped_generated) {
+      *skipped_generated = true;
+    }
+    cursor = move_right ? cursor.NextLeafOnLine() : cursor.PrevLeafOnLine();
+  }
+  return cursor;
+}
+
+bool SameCanonicalCaretStop(const PositionInFlatTreeWithAffinity& a,
+                            const PositionInFlatTreeWithAffinity& b) {
+  const VisiblePositionInFlatTree vp_a = CreateVisiblePosition(a);
+  const VisiblePositionInFlatTree vp_b = CreateVisiblePosition(b);
+  return vp_a.IsNotNull() && vp_b.IsNotNull() &&
+         vp_a.DeepEquivalent() == vp_b.DeepEquivalent();
+}
+
+// Advances visually past contiguous fragments of |non_editable_root| on the
+// current line, and past any trailing pure generated leaves (::before /
+// ::after) that belong to |editable_root|.
+VisualFragment AdvancePastNonEditableInline(const VisualFragment& first,
+                                            const Node& non_editable_root,
+                                            const Element& editable_root,
+                                            bool move_right) {
+  VisualFragment cursor =
+      move_right ? first.NextLeafOnLine() : first.PrevLeafOnLine();
+  while (!cursor.IsNull() && !IsFragmentInEditableRoot(cursor, editable_root) &&
+         FindNonEditableInlineRoot(cursor, editable_root) ==
+             &non_editable_root) {
+    cursor = move_right ? cursor.NextLeafOnLine() : cursor.PrevLeafOnLine();
+  }
+  while (IsPureGeneratedLeaf(cursor, &editable_root)) {
+    cursor = move_right ? cursor.NextLeafOnLine() : cursor.PrevLeafOnLine();
+  }
+  return cursor;
+}
+
+// Checks both the container and AnchorNode() so BeforeNode/AfterNode on a
+// non-editable element (e.g. display: inline-block contenteditable="false") is
+// rejected before CanonicalPosition() can collapse inside it.
+bool IsPositionAnchoredInEditableRoot(const PositionInFlatTree& pos,
+                                      const Element& editable_root) {
+  const Node* anchor = pos.AnchorNode();
+  return anchor && RootEditableElementOf(pos) == &editable_root &&
+         RootEditableElement(*anchor) == &editable_root;
+}
+
 PositionInFlatTree TextContentOffsetToFlatTreePosition(
     const VisualFragment& box,
-    wtf_size_t text_content_offset) {
+    wtf_size_t text_content_offset,
+    const Element* editable_root = nullptr) {
   const LayoutObject* layout_object = box.GetLayoutObject();
   if (!layout_object) {
     return PositionInFlatTree();
@@ -490,20 +629,85 @@ PositionInFlatTree TextContentOffsetToFlatTreePosition(
     return PositionInFlatTree();
   }
 
-  Position dom_position = mapping->GetFirstPosition(text_content_offset);
-  if (dom_position.IsNull()) {
+  // OffsetMapping::GetFirstPosition() skips units with a null AssociatedNode()
+  // (text ::before/::after), but atomic-inline pseudo-elements (such as
+  // display: inline-block ::before) carry a non-null PseudoElement* and hit
+  // DCHECK(CanBeAnchorNode) inside Position::AfterNode(). Mirror its unit scan
+  // and bypass GetFirstPosition() when the first matching owner is a pseudo.
+  const base::span<const OffsetMappingUnit> all_units = mapping->GetUnits();
+  auto it = std::ranges::lower_bound(all_units, text_content_offset, {},
+                                     &OffsetMappingUnit::TextContentEnd);
+  bool first_unit_is_pseudo = false;
+  bool skipped_null = false;
+  for (const OffsetMappingUnit& unit :
+       all_units.subspan(static_cast<size_t>(it - all_units.begin()))) {
+    if (skipped_null && unit.TextContentStart() > text_content_offset) {
+      break;
+    }
+    if (!unit.AssociatedNode()) {
+      skipped_null = true;
+      continue;
+    }
+    first_unit_is_pseudo = unit.AssociatedNode()->IsPseudoElement();
+    break;
+  }
+
+  Position dom_position = first_unit_is_pseudo
+                              ? Position()
+                              : mapping->GetFirstPosition(text_content_offset);
+  PositionInFlatTree flat_position = dom_position.IsNotNull()
+                                         ? ToPositionInFlatTree(dom_position)
+                                         : PositionInFlatTree();
+
+  // At boundaries immediately following a contenteditable="false" span (either
+  // inline text or inline-block AfterNode) or an atomic-inline pseudo-element,
+  // GetFirstPosition() returns a position anchored on the non-editable element,
+  // its text node, or a PseudoElement. Keep the result inside |box|'s own text
+  // node instead (preferring non-collapsed units over leading collapsed
+  // whitespace) so CanonicalPosition() and AssertUserSelection() stay valid.
+  if (first_unit_is_pseudo ||
+      (editable_root &&
+       !IsPositionAnchoredInEditableRoot(flat_position, *editable_root))) {
+    if (const Node* node = DomNodeForLeaf(layout_object);
+        node && node->IsTextNode()) {
+      PositionInFlatTree collapsed_fallback;
+      for (const auto& unit :
+           mapping->GetMappingUnitsForLayoutObject(*layout_object)) {
+        if (unit.TextContentStart() <= text_content_offset &&
+            text_content_offset <= unit.TextContentEnd()) {
+          wtf_size_t dom_offset =
+              unit.ConvertTextContentToFirstDOMOffset(text_content_offset);
+          PositionInFlatTree candidate =
+              ToPositionInFlatTree(Position(*node, dom_offset));
+          if (editable_root &&
+              RootEditableElementOf(candidate) != editable_root) {
+            continue;
+          }
+          if (!unit.IsCollapsed()) {
+            return candidate;
+          }
+          if (collapsed_fallback.IsNull()) {
+            collapsed_fallback = candidate;
+          }
+        }
+      }
+      if (collapsed_fallback.IsNotNull()) {
+        return collapsed_fallback;
+      }
+    }
     return PositionInFlatTree();
   }
 
-  return ToPositionInFlatTree(dom_position);
+  return flat_position;
 }
 
 PositionInFlatTreeWithAffinity MakePositionWithAffinity(
     const VisualFragment& box,
     wtf_size_t text_content_offset,
-    TextAffinity affinity) {
-  PositionInFlatTree pos =
-      TextContentOffsetToFlatTreePosition(box, text_content_offset);
+    TextAffinity affinity,
+    const Element* editable_root = nullptr) {
+  PositionInFlatTree pos = TextContentOffsetToFlatTreePosition(
+      box, text_content_offset, editable_root);
   if (pos.IsNull()) {
     return PositionInFlatTreeWithAffinity();
   }
@@ -514,12 +718,10 @@ PositionInFlatTreeWithAffinity MakeAtomicInlinePosition(
     const VisualFragment& box,
     AtomicInlineEdge edge,
     TextAffinity affinity) {
-  const LayoutObject* layout_object = box.GetLayoutObject();
-  if (!layout_object || !layout_object->GetNode()) {
+  const Node* node = DomNodeForLeaf(box.GetLayoutObject());
+  if (!node) {
     return PositionInFlatTreeWithAffinity();
   }
-
-  const Node* node = layout_object->GetNode();
   Position dom_pos = edge == AtomicInlineEdge::kBefore
                          ? Position::BeforeNode(*node)
                          : Position::AfterNode(*node);
@@ -531,12 +733,33 @@ PositionInFlatTreeWithAffinity MakeAtomicInlinePosition(
 // Grapheme-cluster-aware offset advancement
 // ---------------------------------------------------------------------------
 
+// Maps |dom_offset| across all OffsetMappingUnits of one LayoutObject so a
+// grapheme cluster spanning a unit edge (for example 'ß' + combining mark
+// under text-transform: uppercase) does not clamp mid-cluster.
+wtf_size_t MapDomOffsetToTextContent(base::span<const OffsetMappingUnit> units,
+                                     wtf_size_t dom_offset) {
+  const OffsetMappingUnit* fallback = nullptr;
+  for (const auto& u : units) {
+    if (u.DOMStart() <= dom_offset && dom_offset <= u.DOMEnd()) {
+      if (!u.IsCollapsed()) {
+        return u.ConvertDOMOffsetToTextContent(dom_offset);
+      }
+      fallback = &u;
+    } else if (dom_offset < u.DOMStart()) {
+      return fallback ? fallback->ConvertDOMOffsetToTextContent(dom_offset)
+                      : u.TextContentStart();
+    }
+  }
+  return fallback ? fallback->ConvertDOMOffsetToTextContent(dom_offset)
+                  : units.back().TextContentEnd();
+}
+
 wtf_size_t NextGraphemeOffset(const VisualFragment& box, wtf_size_t offset) {
   const LayoutObject* layout_object = box.GetLayoutObject();
-  if (!layout_object || !layout_object->GetNode()) {
+  const Node* node = DomNodeForLeaf(layout_object);
+  if (!node) {
     return offset;
   }
-  const Node& node = *layout_object->GetNode();
   const OffsetMapping* mapping = OffsetMapping::GetFor(layout_object);
   if (!mapping) {
     return offset;
@@ -545,7 +768,8 @@ wtf_size_t NextGraphemeOffset(const VisualFragment& box, wtf_size_t offset) {
   const OffsetMappingUnit* unit = nullptr;
   auto units = mapping->GetMappingUnitsForLayoutObject(*layout_object);
   for (const auto& u : units) {
-    if (u.TextContentStart() <= offset && offset <= u.TextContentEnd()) {
+    if (!u.IsCollapsed() && u.TextContentStart() <= offset &&
+        offset < u.TextContentEnd()) {
       unit = &u;
       break;
     }
@@ -555,21 +779,20 @@ wtf_size_t NextGraphemeOffset(const VisualFragment& box, wtf_size_t offset) {
   }
 
   wtf_size_t dom_offset = unit->ConvertTextContentToFirstDOMOffset(offset);
-  wtf_size_t next_dom = NextGraphemeBoundaryOf(node, dom_offset);
+  wtf_size_t next_dom = NextGraphemeBoundaryOf(*node, dom_offset);
   if (next_dom <= dom_offset) {
     return offset;
   }
-
-  return unit->ConvertDOMOffsetToTextContent(next_dom);
+  return MapDomOffsetToTextContent(units, next_dom);
 }
 
 wtf_size_t PreviousGraphemeOffset(const VisualFragment& box,
                                   wtf_size_t offset) {
   const LayoutObject* layout_object = box.GetLayoutObject();
-  if (!layout_object || !layout_object->GetNode()) {
+  const Node* node = DomNodeForLeaf(layout_object);
+  if (!node) {
     return offset;
   }
-  const Node& node = *layout_object->GetNode();
   const OffsetMapping* mapping = OffsetMapping::GetFor(layout_object);
   if (!mapping) {
     return offset;
@@ -578,7 +801,8 @@ wtf_size_t PreviousGraphemeOffset(const VisualFragment& box,
   const OffsetMappingUnit* unit = nullptr;
   auto units = mapping->GetMappingUnitsForLayoutObject(*layout_object);
   for (const auto& u : units) {
-    if (u.TextContentStart() <= offset && offset <= u.TextContentEnd()) {
+    if (!u.IsCollapsed() && u.TextContentStart() < offset &&
+        offset <= u.TextContentEnd()) {
       unit = &u;
       break;
     }
@@ -588,12 +812,11 @@ wtf_size_t PreviousGraphemeOffset(const VisualFragment& box,
   }
 
   wtf_size_t dom_offset = unit->ConvertTextContentToFirstDOMOffset(offset);
-  wtf_size_t prev_dom = PreviousGraphemeBoundaryOf(node, dom_offset);
+  wtf_size_t prev_dom = PreviousGraphemeBoundaryOf(*node, dom_offset);
   if (prev_dom >= dom_offset) {
     return offset;
   }
-
-  return unit->ConvertDOMOffsetToTextContent(prev_dom);
+  return MapDomOffsetToTextContent(units, prev_dom);
 }
 
 // ---------------------------------------------------------------------------
@@ -601,7 +824,8 @@ wtf_size_t PreviousGraphemeOffset(const VisualFragment& box,
 // ---------------------------------------------------------------------------
 
 VisualCaretMoveResult MoveToStartOfNextVisualLine(
-    const InlineCursor& current_cursor) {
+    const InlineCursor& current_cursor,
+    const Element* editable_root = nullptr) {
   InlineCursor line_box;
   line_box.MoveTo(current_cursor);
   line_box.MoveToContainingLine();
@@ -611,17 +835,25 @@ VisualCaretMoveResult MoveToStartOfNextVisualLine(
   }
 
   InlineCursor descendants = line_box.CursorForDescendants();
+  VisualFragment first_on_line;
   descendants.MoveToNextInlineLeafIgnoringLineBreak();
-  if (!descendants) {
+  while (descendants) {
+    VisualFragment candidate(descendants);
+    if (!IsPureGeneratedLeaf(candidate, editable_root)) {
+      first_on_line = candidate;
+      break;
+    }
+    descendants.MoveToNextInlineLeafIgnoringLineBreak();
+  }
+  if (first_on_line.IsNull()) {
     return {};
   }
 
-  VisualFragment first_on_line(descendants);
   if (first_on_line.IsText()) {
     wtf_size_t start_offset =
         internal::VisualStartOffset(first_on_line.GetCursor());
     PositionInFlatTreeWithAffinity pos = MakePositionWithAffinity(
-        first_on_line, start_offset, TextAffinity::kDownstream);
+        first_on_line, start_offset, TextAffinity::kDownstream, editable_root);
     if (pos.IsNotNull()) {
       return {pos, first_on_line.BidiLevel()};
     }
@@ -637,7 +869,8 @@ VisualCaretMoveResult MoveToStartOfNextVisualLine(
 }
 
 VisualCaretMoveResult MoveToEndOfPreviousVisualLine(
-    const InlineCursor& current_cursor) {
+    const InlineCursor& current_cursor,
+    const Element* editable_root = nullptr) {
   InlineCursor line_box;
   line_box.MoveTo(current_cursor);
   line_box.MoveToContainingLine();
@@ -650,7 +883,10 @@ VisualCaretMoveResult MoveToEndOfPreviousVisualLine(
   VisualFragment last_on_line;
   descendants.MoveToNextInlineLeafIgnoringLineBreak();
   while (descendants) {
-    last_on_line = VisualFragment(descendants);
+    VisualFragment candidate(descendants);
+    if (!IsPureGeneratedLeaf(candidate, editable_root)) {
+      last_on_line = candidate;
+    }
     descendants.MoveToNextInlineLeafIgnoringLineBreak();
   }
 
@@ -661,7 +897,7 @@ VisualCaretMoveResult MoveToEndOfPreviousVisualLine(
   if (last_on_line.IsText()) {
     wtf_size_t end_offset = internal::VisualEndOffset(last_on_line.GetCursor());
     PositionInFlatTreeWithAffinity pos = MakePositionWithAffinity(
-        last_on_line, end_offset, TextAffinity::kUpstream);
+        last_on_line, end_offset, TextAffinity::kUpstream, editable_root);
     if (pos.IsNotNull()) {
       return {pos, last_on_line.BidiLevel()};
     }
@@ -750,9 +986,10 @@ VisualMovementState ResolveStartState(
 
 VisualCaretMoveResult MakeTextResult(const VisualFragment& box,
                                      wtf_size_t offset,
-                                     TextAffinity affinity) {
+                                     TextAffinity affinity,
+                                     const Element* editable_root = nullptr) {
   PositionInFlatTreeWithAffinity pos =
-      MakePositionWithAffinity(box, offset, affinity);
+      MakePositionWithAffinity(box, offset, affinity, editable_root);
   if (pos.IsNotNull()) {
     return {pos, box.BidiLevel()};
   }
@@ -768,6 +1005,90 @@ VisualCaretMoveResult MakeAtomicResult(const VisualFragment& box,
     return {pos, box.BidiLevel()};
   }
   return {};
+}
+
+// Enters an editable fragment from its visual-left (|move_right| == true) or
+// visual-right side, keeping the result inside |editable_root|.
+VisualCaretMoveResult EnterEditableFragmentFromSide(
+    const VisualFragment& fragment,
+    bool move_right,
+    const Element& editable_root,
+    bool entered_bidi_run) {
+  const TextAffinity fallback_aff =
+      move_right ? TextAffinity::kDownstream : TextAffinity::kUpstream;
+  if (fragment.IsText()) {
+    const wtf_size_t entry =
+        move_right ? internal::VisualStartOffset(fragment.GetCursor())
+                   : internal::VisualEndOffset(fragment.GetCursor());
+    const TextAffinity aff = (move_right == IsLtr(fragment.Direction()))
+                                 ? TextAffinity::kDownstream
+                                 : TextAffinity::kUpstream;
+    VisualCaretMoveResult result =
+        MakeTextResult(fragment, entry, aff, &editable_root);
+    if (result.position.IsNotNull()) {
+      result.entered_bidi_run = entered_bidi_run;
+    }
+    return result;
+  }
+  if (fragment.IsAtomicInline()) {
+    VisualCaretMoveResult result = MakeAtomicResult(
+        fragment,
+        move_right ? AtomicInlineEdge::kBefore : AtomicInlineEdge::kAfter,
+        fallback_aff);
+    if (result.position.IsNotNull()) {
+      result.entered_bidi_run = entered_bidi_run;
+    }
+    return result;
+  }
+  return {};
+}
+
+// Skips a single inline non-editable container (e.g. <span
+// contenteditable="false">) in the visual direction given by |move_right|,
+// landing on an editable position strictly inside |editable_root|.
+VisualCaretMoveResult SkipNonEditableInline(
+    const VisualFragment& non_editable_fragment,
+    const PositionInFlatTree& start_position,
+    const Element& editable_root,
+    std::optional<UBiDiLevel> input_bidi_level,
+    bool entered_bidi_run,
+    bool move_right) {
+  const TextAffinity fallback_aff =
+      move_right ? TextAffinity::kDownstream : TextAffinity::kUpstream;
+  const Node* non_editable_root =
+      FindNonEditableInlineRoot(non_editable_fragment, editable_root);
+  if (!non_editable_root) {
+    // Fragment is outside the editing host; stay inside |editable_root|.
+    return {PositionInFlatTreeWithAffinity(start_position, fallback_aff),
+            input_bidi_level, entered_bidi_run};
+  }
+
+  VisualFragment beyond = AdvancePastNonEditableInline(
+      non_editable_fragment, *non_editable_root, editable_root, move_right);
+  if (!beyond.IsNull() && IsFragmentInEditableRoot(beyond, editable_root)) {
+    VisualCaretMoveResult result = EnterEditableFragmentFromSide(
+        beyond, move_right, editable_root, entered_bidi_run);
+    if (result.position.IsNotNull()) {
+      return result;
+    }
+  }
+
+  // Line edges and adjacent non-editable inlines are not handled here; return
+  // empty so SelectionModifier falls back to logical movement.
+  return {};
+}
+
+// Final invariant backstop: if a move started inside |editable_root| and any
+// branch produces a position outside it, return empty so SelectionModifier
+// falls back to logical movement instead of failing AssertUserSelection.
+VisualCaretMoveResult EnsureResultInEditableRoot(VisualCaretMoveResult result,
+                                                 const Element* editable_root) {
+  if (editable_root && result.position.IsNotNull() &&
+      !IsPositionAnchoredInEditableRoot(result.position.GetPosition(),
+                                        *editable_root)) {
+    return {};
+  }
+  return result;
 }
 
 }  // namespace
@@ -809,10 +1130,13 @@ wtf_size_t VisualEndOffset(const InlineCursor& cursor) {
 //           line, or cross to the next line.
 // ---------------------------------------------------------------------------
 
-VisualCaretMoveResult MoveCaretVisuallyRight(
+namespace {
+
+VisualCaretMoveResult MoveCaretVisuallyRightInternal(
     const PositionInFlatTreeWithAffinity& position_with_affinity,
     std::optional<UBiDiLevel> input_bidi_level,
-    bool entered_bidi_run) {
+    bool entered_bidi_run,
+    const Element* editable_root) {
   const PositionInFlatTree& position = position_with_affinity.GetPosition();
   VisualMovementState state =
       ResolveStartState(position_with_affinity, input_bidi_level);
@@ -825,13 +1149,20 @@ VisualCaretMoveResult MoveCaretVisuallyRight(
 
   // Handle "after atomic inline" — move to next visual fragment.
   if (state.is_after_atomic && box.IsAtomicInline()) {
-    VisualFragment next = box.NextLeafOnLine();
+    VisualFragment next =
+        NextNavigableLeafOnLine(box, /*move_right=*/true, editable_root);
     if (next.IsNull()) {
-      return MoveToStartOfNextVisualLine(box.LineCursor());
+      return MoveToStartOfNextVisualLine(box.LineCursor(), editable_root);
+    }
+    if (editable_root && !IsFragmentInEditableRoot(next, *editable_root)) {
+      return SkipNonEditableInline(next, position, *editable_root,
+                                   input_bidi_level, entered_bidi_run,
+                                   /*move_right=*/true);
     }
     if (next.IsText()) {
       wtf_size_t entry = internal::VisualStartOffset(next.GetCursor());
-      return MakeTextResult(next, entry, TextAffinity::kDownstream);
+      return MakeTextResult(next, entry, TextAffinity::kDownstream,
+                            editable_root);
     }
     if (next.IsAtomicInline()) {
       return MakeAtomicResult(next, AtomicInlineEdge::kBefore,
@@ -851,8 +1182,8 @@ VisualCaretMoveResult MoveCaretVisuallyRight(
       if (offset < box.TextEndOffset()) {
         wtf_size_t new_offset = NextGraphemeOffset(box, offset);
         if (new_offset > offset && new_offset <= box.TextEndOffset()) {
-          VisualCaretMoveResult result =
-              MakeTextResult(box, new_offset, TextAffinity::kDownstream);
+          VisualCaretMoveResult result = MakeTextResult(
+              box, new_offset, TextAffinity::kDownstream, editable_root);
           result.entered_bidi_run = entered_bidi_run;
           return result;
         }
@@ -861,8 +1192,8 @@ VisualCaretMoveResult MoveCaretVisuallyRight(
       if (offset > box.TextStartOffset()) {
         wtf_size_t new_offset = PreviousGraphemeOffset(box, offset);
         if (new_offset < offset && new_offset >= box.TextStartOffset()) {
-          VisualCaretMoveResult result =
-              MakeTextResult(box, new_offset, TextAffinity::kUpstream);
+          VisualCaretMoveResult result = MakeTextResult(
+              box, new_offset, TextAffinity::kUpstream, editable_root);
           result.entered_bidi_run = entered_bidi_run;
           return result;
         }
@@ -896,8 +1227,15 @@ VisualCaretMoveResult MoveCaretVisuallyRight(
   // explicit entered_bidi_run flag from the previous keystroke can
   // distinguish "I entered this run via a bidi crossing" from "I arrived
   // here normally."
-  VisualFragment next = box.NextLeafOnLine();
+  bool skipped_generated = false;
+  VisualFragment next = NextNavigableLeafOnLine(
+      box, /*move_right=*/true, editable_root, &skipped_generated);
   if (!next.IsNull()) {
+    if (editable_root && !IsFragmentInEditableRoot(next, *editable_root)) {
+      return SkipNonEditableInline(next, position, *editable_root,
+                                   input_bidi_level, entered_bidi_run,
+                                   /*move_right=*/true);
+    }
     if (next.IsText()) {
       wtf_size_t entry = internal::VisualStartOffset(next.GetCursor());
       TextAffinity aff = IsLtr(next.Direction()) ? TextAffinity::kDownstream
@@ -927,24 +1265,34 @@ VisualCaretMoveResult MoveCaretVisuallyRight(
           advanced = PreviousGraphemeOffset(next, entry);
         }
         if (advanced != entry) {
-          VisualCaretMoveResult result = MakeTextResult(next, advanced, aff);
+          VisualCaretMoveResult result =
+              MakeTextResult(next, advanced, aff, editable_root);
           // ENTRY: set flag so future exit is detected.
           // EXIT: clear flag.
           result.entered_bidi_run = !entered_bidi_run;
           return result;
         }
         // Single-char or edge fragment: try the fragment after that.
-        VisualFragment after_next = next.NextLeafOnLine();
-        if (!after_next.IsNull() && after_next.IsText()) {
-          wtf_size_t after_entry =
-              internal::VisualStartOffset(after_next.GetCursor());
-          TextAffinity after_aff = IsLtr(after_next.Direction())
-                                       ? TextAffinity::kDownstream
-                                       : TextAffinity::kUpstream;
-          VisualCaretMoveResult result =
-              MakeTextResult(after_next, after_entry, after_aff);
-          result.entered_bidi_run = false;
-          return result;
+        VisualFragment after_next =
+            NextNavigableLeafOnLine(next, /*move_right=*/true, editable_root);
+        if (!after_next.IsNull()) {
+          if (editable_root &&
+              !IsFragmentInEditableRoot(after_next, *editable_root)) {
+            return SkipNonEditableInline(after_next, position, *editable_root,
+                                         input_bidi_level, entered_bidi_run,
+                                         /*move_right=*/true);
+          }
+          if (after_next.IsText()) {
+            wtf_size_t after_entry =
+                internal::VisualStartOffset(after_next.GetCursor());
+            TextAffinity after_aff = IsLtr(after_next.Direction())
+                                         ? TextAffinity::kDownstream
+                                         : TextAffinity::kUpstream;
+            VisualCaretMoveResult result = MakeTextResult(
+                after_next, after_entry, after_aff, editable_root);
+            result.entered_bidi_run = false;
+            return result;
+          }
         }
       } else {
         // Same-direction crossing: not a bidi boundary, just enter normally.
@@ -953,11 +1301,15 @@ VisualCaretMoveResult MoveCaretVisuallyRight(
         // exactly as computed. Check if the raw position matches the input
         // position, or stays on the same caret stop for a container-anchored
         // input (including isolate bidi-control-only gaps).
-        VisualCaretMoveResult result = MakeTextResult(next, entry, aff);
+        VisualCaretMoveResult result =
+            MakeTextResult(next, entry, aff, editable_root);
         if (result.position.IsNotNull() &&
             (result.position.GetPosition() == position ||
              IsSameCaretStopAcrossBoundary(box, next, position, offset,
-                                           entry))) {
+                                           entry) ||
+             (skipped_generated &&
+              SameCanonicalCaretStop(result.position,
+                                     position_with_affinity)))) {
           // Entry point is the same as current position. Advance
           // one grapheme into the next fragment.
           wtf_size_t advanced = entry;
@@ -967,7 +1319,7 @@ VisualCaretMoveResult MoveCaretVisuallyRight(
             advanced = PreviousGraphemeOffset(next, entry);
           }
           if (advanced != entry) {
-            result = MakeTextResult(next, advanced, aff);
+            result = MakeTextResult(next, advanced, aff, editable_root);
           }
         }
         result.entered_bidi_run = false;
@@ -982,7 +1334,7 @@ VisualCaretMoveResult MoveCaretVisuallyRight(
 
   // End of line — try Cross-Line Movement.
   VisualCaretMoveResult cross_line =
-      MoveToStartOfNextVisualLine(box.LineCursor());
+      MoveToStartOfNextVisualLine(box.LineCursor(), editable_root);
   if (cross_line.position.IsNotNull()) {
     return cross_line;
   }
@@ -993,16 +1345,17 @@ VisualCaretMoveResult MoveCaretVisuallyRight(
 }
 
 // ---------------------------------------------------------------------------
-// MoveCaretVisuallyLeft — mirror of MoveCaretVisuallyRight.
+// MoveCaretVisuallyLeftInternal - mirror of MoveCaretVisuallyRightInternal.
 //
-// IMPORTANT: This function is a mirror of MoveCaretVisuallyRight. Any
+// IMPORTANT: This function is a mirror of MoveCaretVisuallyRightInternal. Any
 // algorithmic changes here MUST be reflected there and vice versa.
 // ---------------------------------------------------------------------------
 
-VisualCaretMoveResult MoveCaretVisuallyLeft(
+VisualCaretMoveResult MoveCaretVisuallyLeftInternal(
     const PositionInFlatTreeWithAffinity& position_with_affinity,
     std::optional<UBiDiLevel> input_bidi_level,
-    bool entered_bidi_run) {
+    bool entered_bidi_run,
+    const Element* editable_root) {
   const PositionInFlatTree& position = position_with_affinity.GetPosition();
   VisualMovementState state =
       ResolveStartState(position_with_affinity, input_bidi_level);
@@ -1015,13 +1368,20 @@ VisualCaretMoveResult MoveCaretVisuallyLeft(
 
   // Handle "before atomic inline" — move to previous visual fragment.
   if (state.is_before_atomic && box.IsAtomicInline()) {
-    VisualFragment prev = box.PrevLeafOnLine();
+    VisualFragment prev =
+        NextNavigableLeafOnLine(box, /*move_right=*/false, editable_root);
     if (prev.IsNull()) {
-      return MoveToEndOfPreviousVisualLine(box.LineCursor());
+      return MoveToEndOfPreviousVisualLine(box.LineCursor(), editable_root);
+    }
+    if (editable_root && !IsFragmentInEditableRoot(prev, *editable_root)) {
+      return SkipNonEditableInline(prev, position, *editable_root,
+                                   input_bidi_level, entered_bidi_run,
+                                   /*move_right=*/false);
     }
     if (prev.IsText()) {
       wtf_size_t entry = internal::VisualEndOffset(prev.GetCursor());
-      return MakeTextResult(prev, entry, TextAffinity::kUpstream);
+      return MakeTextResult(prev, entry, TextAffinity::kUpstream,
+                            editable_root);
     }
     if (prev.IsAtomicInline()) {
       return MakeAtomicResult(prev, AtomicInlineEdge::kAfter,
@@ -1038,8 +1398,8 @@ VisualCaretMoveResult MoveCaretVisuallyLeft(
       if (offset > box.TextStartOffset()) {
         wtf_size_t new_offset = PreviousGraphemeOffset(box, offset);
         if (new_offset < offset && new_offset >= box.TextStartOffset()) {
-          VisualCaretMoveResult result =
-              MakeTextResult(box, new_offset, TextAffinity::kUpstream);
+          VisualCaretMoveResult result = MakeTextResult(
+              box, new_offset, TextAffinity::kUpstream, editable_root);
           result.entered_bidi_run = entered_bidi_run;
           return result;
         }
@@ -1048,8 +1408,8 @@ VisualCaretMoveResult MoveCaretVisuallyLeft(
       if (offset < box.TextEndOffset()) {
         wtf_size_t new_offset = NextGraphemeOffset(box, offset);
         if (new_offset > offset && new_offset <= box.TextEndOffset()) {
-          VisualCaretMoveResult result =
-              MakeTextResult(box, new_offset, TextAffinity::kDownstream);
+          VisualCaretMoveResult result = MakeTextResult(
+              box, new_offset, TextAffinity::kDownstream, editable_root);
           result.entered_bidi_run = entered_bidi_run;
           return result;
         }
@@ -1062,8 +1422,15 @@ VisualCaretMoveResult MoveCaretVisuallyLeft(
   // Mirror of MoveRight Step 3. Uses entered_bidi_run exclusively for
   // EXIT detection. The old heuristic (input_bidi_level == box.BidiLevel())
   // was removed because it caused false-positive EXIT detection.
-  VisualFragment prev = box.PrevLeafOnLine();
+  bool skipped_generated = false;
+  VisualFragment prev = NextNavigableLeafOnLine(
+      box, /*move_right=*/false, editable_root, &skipped_generated);
   if (!prev.IsNull()) {
+    if (editable_root && !IsFragmentInEditableRoot(prev, *editable_root)) {
+      return SkipNonEditableInline(prev, position, *editable_root,
+                                   input_bidi_level, entered_bidi_run,
+                                   /*move_right=*/false);
+    }
     if (prev.IsText()) {
       wtf_size_t entry = internal::VisualEndOffset(prev.GetCursor());
       TextAffinity aff = IsLtr(prev.Direction()) ? TextAffinity::kUpstream
@@ -1082,31 +1449,45 @@ VisualCaretMoveResult MoveCaretVisuallyLeft(
           retreated = NextGraphemeOffset(prev, entry);
         }
         if (retreated != entry) {
-          VisualCaretMoveResult result = MakeTextResult(prev, retreated, aff);
+          VisualCaretMoveResult result =
+              MakeTextResult(prev, retreated, aff, editable_root);
           result.entered_bidi_run = !entered_bidi_run;
           return result;
         }
-        VisualFragment before_prev = prev.PrevLeafOnLine();
-        if (!before_prev.IsNull() && before_prev.IsText()) {
-          wtf_size_t before_entry =
-              internal::VisualEndOffset(before_prev.GetCursor());
-          TextAffinity before_aff = IsLtr(before_prev.Direction())
-                                        ? TextAffinity::kUpstream
-                                        : TextAffinity::kDownstream;
-          VisualCaretMoveResult result =
-              MakeTextResult(before_prev, before_entry, before_aff);
-          result.entered_bidi_run = false;
-          return result;
+        VisualFragment before_prev =
+            NextNavigableLeafOnLine(prev, /*move_right=*/false, editable_root);
+        if (!before_prev.IsNull()) {
+          if (editable_root &&
+              !IsFragmentInEditableRoot(before_prev, *editable_root)) {
+            return SkipNonEditableInline(before_prev, position, *editable_root,
+                                         input_bidi_level, entered_bidi_run,
+                                         /*move_right=*/false);
+          }
+          if (before_prev.IsText()) {
+            wtf_size_t before_entry =
+                internal::VisualEndOffset(before_prev.GetCursor());
+            TextAffinity before_aff = IsLtr(before_prev.Direction())
+                                          ? TextAffinity::kUpstream
+                                          : TextAffinity::kDownstream;
+            VisualCaretMoveResult result = MakeTextResult(
+                before_prev, before_entry, before_aff, editable_root);
+            result.entered_bidi_run = false;
+            return result;
+          }
         }
       } else {
         // Same-direction crossing: not a bidi boundary, just enter normally.
         // Mirror of MoveRight: detect same-position entries and container-
         // anchored boundaries (including isolate bidi-control-only gaps).
-        VisualCaretMoveResult result = MakeTextResult(prev, entry, aff);
+        VisualCaretMoveResult result =
+            MakeTextResult(prev, entry, aff, editable_root);
         if (result.position.IsNotNull() &&
             (result.position.GetPosition() == position ||
              IsSameCaretStopAcrossBoundary(box, prev, position, offset,
-                                           entry))) {
+                                           entry) ||
+             (skipped_generated &&
+              SameCanonicalCaretStop(result.position,
+                                     position_with_affinity)))) {
           wtf_size_t retreated = entry;
           if (IsLtr(prev.Direction())) {
             retreated = PreviousGraphemeOffset(prev, entry);
@@ -1114,7 +1495,7 @@ VisualCaretMoveResult MoveCaretVisuallyLeft(
             retreated = NextGraphemeOffset(prev, entry);
           }
           if (retreated != entry) {
-            result = MakeTextResult(prev, retreated, aff);
+            result = MakeTextResult(prev, retreated, aff, editable_root);
           }
         }
         result.entered_bidi_run = false;
@@ -1129,7 +1510,7 @@ VisualCaretMoveResult MoveCaretVisuallyLeft(
 
   // Beginning of line — try Cross-Line Movement.
   VisualCaretMoveResult cross_line =
-      MoveToEndOfPreviousVisualLine(box.LineCursor());
+      MoveToEndOfPreviousVisualLine(box.LineCursor(), editable_root);
   if (cross_line.position.IsNotNull()) {
     return cross_line;
   }
@@ -1137,6 +1518,32 @@ VisualCaretMoveResult MoveCaretVisuallyLeft(
   // Start of document.
   return {PositionInFlatTreeWithAffinity(position, TextAffinity::kUpstream),
           input_bidi_level};
+}
+
+}  // namespace
+
+VisualCaretMoveResult MoveCaretVisuallyRight(
+    const PositionInFlatTreeWithAffinity& position_with_affinity,
+    std::optional<UBiDiLevel> input_bidi_level,
+    bool entered_bidi_run) {
+  const Element* const editable_root =
+      RootEditableElementOf(position_with_affinity.GetPosition());
+  return EnsureResultInEditableRoot(
+      MoveCaretVisuallyRightInternal(position_with_affinity, input_bidi_level,
+                                     entered_bidi_run, editable_root),
+      editable_root);
+}
+
+VisualCaretMoveResult MoveCaretVisuallyLeft(
+    const PositionInFlatTreeWithAffinity& position_with_affinity,
+    std::optional<UBiDiLevel> input_bidi_level,
+    bool entered_bidi_run) {
+  const Element* const editable_root =
+      RootEditableElementOf(position_with_affinity.GetPosition());
+  return EnsureResultInEditableRoot(
+      MoveCaretVisuallyLeftInternal(position_with_affinity, input_bidi_level,
+                                    entered_bidi_run, editable_root),
+      editable_root);
 }
 
 }  // namespace blink
