@@ -145,11 +145,6 @@ void CreateAndPostScrollWheelEvent(
   }
 }
 
-// This value is not defined. Give it the obvious name so that if it is ever
-// added there will be a handy compilation error to remind us to remove this
-// definition.
-const int kVK_RightCommand = 0x36;
-
 // Determines the minimum amount of time between attempts to waken the display
 // in response to an input event.
 const int kWakeUpDisplayIntervalMs = 1000;
