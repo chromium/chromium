@@ -67,12 +67,13 @@
 <div id="emptyStateCard"
     ?hidden="${this.isBodyHidden_() || this.getDisplayedTasks_().length > 0}">
   <div id="emptyStateIconContainer" aria-hidden="true">
-    <cr-icon id="emptyStateIcon" icon="cr:check-circle"></cr-icon>
+    <cr-icon id="emptyStateIconBackground" icon="modules:cookie"></cr-icon>
+    <cr-icon id="emptyStateIcon" icon="launchpad:empty-state"></cr-icon>
   </div>
-  <p id="emptyStateTitle">No pending to-dos right now</p>
+  <p id="emptyStateTitle">No to-dos yet</p>
   <p id="emptyStateDescription">
-    Chrome Launchpad will surface new tasks from your connected apps as they
-    come up.
+    To-dos from Gmail and Chrome history will show up here once
+    they're ready.
   </p>
   <div id="emptyStateActions">
     <cr-button id="showSampleTodosButton" class="tonal-button"

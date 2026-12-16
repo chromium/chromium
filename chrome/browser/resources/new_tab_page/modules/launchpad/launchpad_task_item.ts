@@ -27,6 +27,10 @@ import {getCss} from './launchpad_task_item.css.js';
 import {getHtml} from './launchpad_task_item.html.js';
 import {getValidatedLaunchpadHttpsUrl} from './launchpad_utils.js';
 
+const COMPLETION_ANIMATION_TIMEOUT_MS = 300;
+
+type StatusMutationState = 'idle'|'dismissing'|'completing'|'completed';
+
 // Resolved action for the CTA pill: open a single tab or a tab group.
 type OpenTabAction = {
   kind: 'url',
@@ -114,9 +118,9 @@ export class LaunchpadTaskItemElement extends CrLitElement {
       isInvokingTask_: {type: Boolean},
       isMenuOpen_: {type: Boolean},
       isOpeningTabs_: {type: Boolean},
-      isUpdatingStatus_: {type: Boolean},
       openTabAction_: {type: Object},
       sourceUrls_: {type: Array},
+      statusMutationState_: {type: String},
     };
   }
 
@@ -142,16 +146,14 @@ export class LaunchpadTaskItemElement extends CrLitElement {
   protected accessor isOpeningTabs_: boolean = false;
   protected accessor openTabAction_: OpenTabAction|null = null;
   protected accessor sourceUrls_: string[] = [];
-  private accessor isUpdatingStatus_: boolean = false;
+  private accessor statusMutationState_: StatusMutationState = 'idle';
   private openTabsEpoch_: number = 0;
   private statusUpdateEpoch_: number = 0;
+  private pendingCompletion_: {epoch: number, flush: () => void}|null = null;
 
   override disconnectedCallback() {
     super.disconnectedCallback();
-    this.openTabsEpoch_++;
-    this.statusUpdateEpoch_++;
-    this.isOpeningTabs_ = false;
-    this.isUpdatingStatus_ = false;
+    this.resetInFlightState_();
     this.closeMenu_();
   }
 
@@ -165,10 +167,7 @@ export class LaunchpadTaskItemElement extends CrLitElement {
       const previousTask = changedProperties.get('task');
       taskIdChanged = Boolean(previousTask && previousTask.id !== this.task.id);
       if (taskIdChanged) {
-        this.openTabsEpoch_++;
-        this.statusUpdateEpoch_++;
-        this.isOpeningTabs_ = false;
-        this.isUpdatingStatus_ = false;
+        this.resetInFlightState_();
       }
       this.updateActions_();
     }
@@ -193,8 +192,14 @@ export class LaunchpadTaskItemElement extends CrLitElement {
     return Boolean(this.browserTaskPrompt_ || this.openTabAction_);
   }
 
+  protected isCompleting_(): boolean {
+    return this.statusMutationState_ === 'completing' ||
+        this.statusMutationState_ === 'completed';
+  }
+
   protected isStatusMutationDisabled_(): boolean {
-    return this.controlsDisabled || this.isRefreshing || this.isUpdatingStatus_;
+    return this.controlsDisabled || this.isRefreshing ||
+        this.statusMutationState_ !== 'idle';
   }
 
   protected async onCompleteButtonClick_(e: Event) {
@@ -251,16 +256,106 @@ export class LaunchpadTaskItemElement extends CrLitElement {
     }
   }
 
+  private resetInFlightState_() {
+    this.pendingCompletion_?.flush();
+    this.openTabsEpoch_++;
+    this.statusUpdateEpoch_++;
+    this.isOpeningTabs_ = false;
+    this.statusMutationState_ = 'idle';
+  }
+
+  private areAnimationsDisabled_(): boolean {
+    return getComputedStyle(this)
+               .getPropertyValue('--cr-animations-disabled')
+               .trim() === '1' ||
+        WindowProxy.getInstance()
+            .matchMedia('(prefers-reduced-motion: reduce)')
+            .matches;
+  }
+
+  private async waitForCompletionAnimation_(taskId: string, epoch: number):
+      Promise<boolean> {
+    if (!this.isConnected || this.areAnimationsDisabled_()) {
+      return true;
+    }
+    let flushed = false;
+    let settled = false;
+    let timerId: number|null = null;
+    let resolvePromise: ((shouldSendRpc: boolean) => void)|null = null;
+
+    const cleanup = () => {
+      this.$.completeButton.removeEventListener('animationend', onAnimationEnd);
+      if (timerId !== null) {
+        WindowProxy.getInstance().clearTimeout(timerId);
+        timerId = null;
+      }
+      if (this.pendingCompletion_?.epoch === epoch) {
+        this.pendingCompletion_ = null;
+      }
+    };
+
+    const finish = (shouldSendRpc: boolean) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      cleanup();
+      resolvePromise?.(shouldSendRpc);
+    };
+
+    const onAnimationEnd = (e: AnimationEvent) => {
+      if (e.target === this.$.completeButton &&
+          e.animationName === 'launchpad-check-pop') {
+        finish(true);
+      }
+    };
+
+    this.pendingCompletion_ = {
+      epoch,
+      flush: () => {
+        if (flushed) {
+          return;
+        }
+        flushed = true;
+        finish(false);
+        void Promise
+            .resolve(launchpadProxyFactory.getInstance()
+                         .handler.updateTaskStatus(
+                             taskId, TaskStatus.kCompleted))
+            .catch(() => {});
+      },
+    };
+
+    await this.updateComplete;
+    if (settled || !this.isConnected || epoch !== this.statusUpdateEpoch_) {
+      cleanup();
+      return false;
+    }
+
+    return new Promise<boolean>(resolve => {
+      resolvePromise = resolve;
+      this.$.completeButton.addEventListener('animationend', onAnimationEnd);
+      timerId = WindowProxy.getInstance().setTimeout(() => {
+        timerId = null;
+        finish(true);
+      }, COMPLETION_ANIMATION_TIMEOUT_MS);
+    });
+  }
+
   // Updates this task's status via `LaunchpadPageHandler.updateTaskStatus()`
   // and reports NTP usage. Disables status controls while the IPC is in flight
-  // to prevent duplicate mutations from rapid clicks.
+  // to prevent duplicate mutations from rapid clicks. When completing with
+  // animations enabled, waits for the check-pop animation before sending the
+  // IPC (flushing immediately on disconnect or task reassignment).
   private async updateTaskStatus_(status: TaskStatus) {
     if (!this.isConnected || !this.task.id ||
         this.isStatusMutationDisabled_()) {
       return;
     }
+    const taskId = this.task.id;
     const epoch = ++this.statusUpdateEpoch_;
-    this.isUpdatingStatus_ = true;
+    this.statusMutationState_ =
+        status === TaskStatus.kCompleted ? 'completing' : 'dismissing';
     this.fire('usage');
     if (status === TaskStatus.kCompleted) {
       recordLaunchpadUserAction(LaunchpadUserAction.TASK_COMPLETED);
@@ -268,16 +363,27 @@ export class LaunchpadTaskItemElement extends CrLitElement {
       recordLaunchpadUserAction(LaunchpadUserAction.TASK_DISMISSED);
     }
     try {
+      if (status === TaskStatus.kCompleted) {
+        const shouldSendRpc =
+            await this.waitForCompletionAnimation_(taskId, epoch);
+        if (!shouldSendRpc) {
+          return;
+        }
+      }
       // TODO(b/585642152): Surface status update failures (`!success` or
       // rejected IPC) via an error banner or toast once UX specifies the error
       // handling.
-      await launchpadProxyFactory.getInstance().handler.updateTaskStatus(
-          this.task.id, status);
+      const {success} =
+          await launchpadProxyFactory.getInstance().handler.updateTaskStatus(
+              taskId, status);
+      if (epoch === this.statusUpdateEpoch_) {
+        this.statusMutationState_ =
+            success && status === TaskStatus.kCompleted ? 'completed' : 'idle';
+      }
     } catch {
       // Swallow rejected IPC so controls re-enable cleanly; see TODO above.
-    } finally {
       if (epoch === this.statusUpdateEpoch_) {
-        this.isUpdatingStatus_ = false;
+        this.statusMutationState_ = 'idle';
       }
     }
   }

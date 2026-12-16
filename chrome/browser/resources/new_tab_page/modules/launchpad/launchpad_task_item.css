@@ -42,6 +42,43 @@ cr-icon-button {
   --cr-icon-button-size: 32px;
 }
 
+#taskCard.completing #completeButton {
+  --cr-icon-button-fill-color: var(--color-new-tab-page-link);
+  opacity: 1;
+}
+
+#taskCard.completing #taskInfo {
+  opacity: 0.6;
+}
+
+#taskCard.completing #title {
+  text-decoration: line-through;
+}
+
+@container not style(--cr-animations-disabled: 1) {
+  #taskCard.completing #completeButton {
+    animation: launchpad-check-pop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  #taskCard.completing #taskInfo {
+    transition: opacity 200ms ease;
+  }
+}
+
+@keyframes launchpad-check-pop {
+  0% {
+    transform: scale(0.75);
+  }
+
+  55% {
+    transform: scale(1.15);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
 #taskInfo {
   display: flex;
   flex: 1;
@@ -242,5 +279,9 @@ cr-icon-button {
 
   #deadlineChip {
     border-color: CanvasText;
+  }
+
+  #taskCard.completing #completeButton {
+    --cr-icon-button-fill-color: Highlight;
   }
 }

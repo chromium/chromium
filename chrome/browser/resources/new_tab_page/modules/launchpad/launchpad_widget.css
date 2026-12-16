@@ -299,20 +299,26 @@ ntp-module-header {
 
 #emptyStateIconContainer {
   align-items: center;
-  background-color:
-      var(--color-new-tab-page-module-launchpad-success-background);
-  border-radius: 50%;
-  color: var(--color-new-tab-page-module-launchpad-success-foreground);
   display: flex;
   flex-shrink: 0;
-  height: 40px;
+  height: 44px;
   justify-content: center;
-  width: 40px;
+  position: relative;
+  width: 44px;
+}
+
+#emptyStateIconBackground {
+  color: var(--color-new-tab-page-module-background);
+  height: 100%;
+  position: absolute;
+  width: 100%;
 }
 
 #emptyStateIcon {
-  --iron-icon-height: 24px;
-  --iron-icon-width: 24px;
+  --iron-icon-height: 20px;
+  --iron-icon-width: 20px;
+  color: var(--color-new-tab-page-primary-foreground);
+  position: relative;
 }
 
 #emptyStateTitle {
@@ -430,9 +436,16 @@ ntp-module-header {
     outline-offset: -2px;
   }
 
-  #emptyStateIconContainer,
   .shimmer-bar {
     border: 1px solid CanvasText;
+  }
+
+  #emptyStateIconBackground {
+    display: none;
+  }
+
+  #emptyStateIcon {
+    color: CanvasText;
   }
 }
 

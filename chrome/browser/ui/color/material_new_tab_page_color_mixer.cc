@@ -204,18 +204,6 @@ void AddMaterialNewTabPageColorMixer(ui::ColorProvider* provider,
       ui::kColorSysOnTonalContainer};
 
   mixer[kColorNewTabPageModuleLaunchpadErrorForeground] = {ui::kColorSysError};
-  mixer[kColorNewTabPageModuleLaunchpadSuccessBackground] =
-      ui::SelectBasedOnDarkInput(
-          kColorNewTabPageModuleItemBackground,
-          ui::AlphaBlend(gfx::kGoogleGreen300,
-                         kColorNewTabPageModuleItemBackground,
-                         /* 16% opacity */ 0.16f * SK_AlphaOPAQUE),
-          gfx::kGoogleGreen050);
-  mixer[kColorNewTabPageModuleLaunchpadSuccessForeground] =
-      ui::PickGoogleColorTwoBackgrounds(
-          gfx::kGoogleGreen700, kColorNewTabPageModuleBackground,
-          kColorNewTabPageModuleLaunchpadSuccessBackground,
-          color_utils::kMinimumReadableContrastRatio);
 
   // Onboarding banner colors.
   mixer[kColorNewTabPageOnboardingBannerBackground] = {

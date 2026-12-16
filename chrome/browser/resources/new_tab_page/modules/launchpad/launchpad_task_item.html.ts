@@ -10,9 +10,13 @@ import type {LaunchpadTaskItemElement} from './launchpad_task_item.js';
 // via I18nMixinLit once UX copy is finalized.
 export function getHtml(this: LaunchpadTaskItemElement) {
   return html`<!--_html_template_start_-->
-<div id="taskCard">
+<div id="taskCard" class="${this.isCompleting_() ? 'completing' : ''}">
   <cr-icon-button id="completeButton" class="no-overlap"
-      iron-icon="launchpad:radio-button-unchecked" title="Mark complete"
+      suppress-rtl-flip
+      iron-icon="${this.isCompleting_() ?
+          'cr:check-circle' :
+          'launchpad:radio-button-unchecked'}"
+      title="Mark complete"
       aria-label="Mark ${this.task.title} as complete"
       ?disabled="${this.isStatusMutationDisabled_()}"
       @click="${this.onCompleteButtonClick_}">

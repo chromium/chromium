@@ -110,6 +110,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    document.body.style.setProperty('--cr-animations-disabled', '1');
     loadTimeData.overrideValues({
       launchpadBugReportUrl: '',
       launchpadCanActOnWeb: false,
@@ -120,6 +121,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     windowProxy = installMock(WindowProxy);
     windowProxy.setResultFor('now', 0);
     windowProxy.setResultFor('currentTimeMs', FIXED_NOW_MS);
+    windowProxy.setResultFor('matchMedia', {matches: false});
     let nextTimerId = 1;
     windowProxy.setResultMapperFor('setTimeout', () => nextTimerId++);
     handler = TestMock.fromClass(LaunchpadPageHandlerRemote);
@@ -205,10 +207,17 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     assertFalse(isVisible(module.$.greeting));
     assertTrue(isVisible(module.$.emptyStateCard));
     assertEquals(
-        'No pending to-dos right now', normalizeText(module.$.emptyStateTitle));
+        'modules:cookie',
+        module.$.emptyStateCard.querySelector('#emptyStateIconBackground')
+            ?.getAttribute('icon'));
     assertEquals(
-        'Chrome Launchpad will surface new tasks from your connected apps ' +
-            'as they come up.',
+        'launchpad:empty-state',
+        module.$.emptyStateCard.querySelector('#emptyStateIcon')
+            ?.getAttribute('icon'));
+    assertEquals('No to-dos yet', normalizeText(module.$.emptyStateTitle));
+    assertEquals(
+        'To-dos from Gmail and Chrome history will show up here once ' +
+            'they\'re ready.',
         normalizeText(module.$.emptyStateDescription));
     assertFalse(isVisible(module.$.generatingCard));
     assertFalse(isVisible(module.$.taskList));
@@ -2167,6 +2176,10 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         assertEquals(
             'false',
             task2Item.$.moreActionsButton.getAttribute('aria-expanded'));
+        assertFalse(task2Item.$.taskCard.classList.contains('completing'));
+        assertEquals(
+            'launchpad:radio-button-unchecked',
+            task2Item.$.completeButton.ironIcon);
 
         // Removing all remaining active tasks transitions to empty state.
         const allResolvedTasks: LaunchpadTask[] = [
@@ -2216,6 +2229,8 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         item.$.dismissButton.click();
         await microtasksFinished();
 
+        assertTrue(item.$.taskCard.classList.contains('completing'));
+        assertEquals('cr:check-circle', item.$.completeButton.ironIcon);
         assertFalse(item.$.menu.open);
         assertEquals(
             'false', item.$.moreActionsButton.getAttribute('aria-expanded'));
@@ -2229,6 +2244,9 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         resolver.resolve({success: false});
         await microtasksFinished();
 
+        assertFalse(item.$.taskCard.classList.contains('completing'));
+        assertEquals(
+            'launchpad:radio-button-unchecked', item.$.completeButton.ironIcon);
         assertFalse(item.$.completeButton.disabled);
         assertFalse(item.$.moreActionsButton.disabled);
         assertFalse(item.$.dismissButton.disabled);
@@ -2246,6 +2264,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         handler.setResultFor('updateTaskStatus', rejectResolver.promise);
         item.$.completeButton.click();
         await microtasksFinished();
+        assertTrue(item.$.taskCard.classList.contains('completing'));
         assertFalse(item.$.menu.open);
         assertEquals(
             'false', item.$.moreActionsButton.getAttribute('aria-expanded'));
@@ -2253,6 +2272,9 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
         rejectResolver.reject(new Error('rpc error'));
         await microtasksFinished();
+        assertFalse(item.$.taskCard.classList.contains('completing'));
+        assertEquals(
+            'launchpad:radio-button-unchecked', item.$.completeButton.ironIcon);
         assertFalse(item.$.completeButton.disabled);
         assertFalse(item.$.moreActionsButton.disabled);
         assertFalse(item.$.dismissButton.disabled);
@@ -2396,12 +2418,16 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         item.task = createTask({id: 'task-4', title: 'Task 4'});
         await microtasksFinished();
         assertFalse(item.$.completeButton.disabled);
+        assertFalse(item.$.taskCard.classList.contains('completing'));
+        assertEquals(
+            'launchpad:radio-button-unchecked', item.$.completeButton.ironIcon);
 
         const freshTaskResolver = new PromiseResolver<{success: boolean}>();
         handler.setResultFor('updateTaskStatus', freshTaskResolver.promise);
         item.$.completeButton.click();
         await microtasksFinished();
         assertTrue(item.$.completeButton.disabled);
+        assertTrue(item.$.taskCard.classList.contains('completing'));
 
         staleTaskResolver.resolve({success: true});
         await microtasksFinished();
@@ -2409,15 +2435,28 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
         freshTaskResolver.resolve({success: true});
         await microtasksFinished();
+        assertTrue(item.$.taskCard.classList.contains('completing'));
+        assertEquals('cr:check-circle', item.$.completeButton.ironIcon);
+        assertTrue(item.$.completeButton.disabled);
+        assertTrue(item.$.moreActionsButton.disabled);
+        assertTrue(item.$.dismissButton.disabled);
+
+        // Reassigning task ID resets `isCompleting_` and re-enables controls.
+        item.task = createTask({id: 'task-5', title: 'Task 5'});
+        await microtasksFinished();
+        assertFalse(item.$.taskCard.classList.contains('completing'));
+        assertEquals(
+            'launchpad:radio-button-unchecked', item.$.completeButton.ironIcon);
         assertFalse(item.$.completeButton.disabled);
 
-        // Disconnecting and reconnecting resets the lock and ignores stale
-        // completions from before disconnect.
+        // Disconnecting and reconnecting resets the lock and `isCompleting_`
+        // and ignores stale completions from before disconnect.
         const disconnectResolver = new PromiseResolver<{success: boolean}>();
         handler.setResultFor('updateTaskStatus', disconnectResolver.promise);
         item.$.completeButton.click();
         await microtasksFinished();
         assertTrue(item.$.completeButton.disabled);
+        assertTrue(item.$.taskCard.classList.contains('completing'));
 
         const parent = item.parentElement!;
         const nextSibling = item.nextSibling;
@@ -2425,6 +2464,9 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         parent.insertBefore(item, nextSibling);
         await microtasksFinished();
         assertFalse(item.$.completeButton.disabled);
+        assertFalse(item.$.taskCard.classList.contains('completing'));
+        assertEquals(
+            'launchpad:radio-button-unchecked', item.$.completeButton.ironIcon);
 
         const reconnectedResolver = new PromiseResolver<{success: boolean}>();
         handler.setResultFor('updateTaskStatus', reconnectedResolver.promise);
@@ -2438,7 +2480,8 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
         reconnectedResolver.resolve({success: true});
         await microtasksFinished();
-        assertFalse(item.$.completeButton.disabled);
+        assertTrue(item.$.completeButton.disabled);
+        assertTrue(item.$.taskCard.classList.contains('completing'));
       });
 
   test(
@@ -3146,6 +3189,103 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         assertEquals(null, module.$.taskList.shadowRoot.activeElement);
       });
 
+  test(
+      'completion waits for check-pop animation when animations enabled and ' +
+          'flushes on disconnect or task reassignment',
+      async () => {
+        document.body.style.removeProperty('--cr-animations-disabled');
+        windowProxy.setResultFor('matchMedia', {matches: false});
+
+        const tasks: LaunchpadTask[] = [
+          createTask({id: 'anim-1', title: 'Anim Task 1', score: 0.9}),
+          createTask({id: 'anim-2', title: 'Anim Task 2', score: 0.8}),
+          createTask({id: 'anim-3', title: 'Anim Task 3', score: 0.7}),
+        ];
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks,
+          metadata: createMetadata(),
+        }));
+        const module = await createLaunchpadWidget();
+        const items = module.$.taskList.shadowRoot.querySelectorAll(
+            'ntp-launchpad-task-item');
+        assertEquals(3, items.length);
+
+        // 1. Completion waits for `animationend` on `#completeButton` and
+        // clears the safety fallback timer when `animationend` arrives.
+        const item1 = items[0]!;
+        windowProxy.resetResolver('clearTimeout');
+        item1.$.completeButton.click();
+        await microtasksFinished();
+        assertTrue(item1.$.taskCard.classList.contains('completing'));
+        assertEquals('cr:check-circle', item1.$.completeButton.ironIcon);
+        assertEquals(0, handler.getCallCount('updateTaskStatus'));
+
+        item1.$.completeButton.dispatchEvent(new AnimationEvent(
+            'animationend', {animationName: 'launchpad-check-pop'}));
+        assertDeepEquals(
+            ['anim-1', LaunchpadTaskStatus.kCompleted],
+            await handler.whenCalled('updateTaskStatus'));
+        assertEquals(1, windowProxy.getCallCount('clearTimeout'));
+
+        // 2. Disconnecting before `updateComplete` resolves still flushes the
+        // pending completion immediately.
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        const item2 = items[1]!;
+        item2.$.completeButton.click();
+        assertEquals(0, handler.getCallCount('updateTaskStatus'));
+        item2.remove();
+        assertDeepEquals(
+            ['anim-2', LaunchpadTaskStatus.kCompleted],
+            await handler.whenCalled('updateTaskStatus'));
+
+        // 3. Reassigning `task.id` before `updateComplete` resolves flushes the
+        // old completion immediately.
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        const item3 = items[2]!;
+        item3.$.completeButton.click();
+        assertEquals(0, handler.getCallCount('updateTaskStatus'));
+        item3.task = createTask({id: 'anim-4', title: 'Anim Task 4'});
+        assertDeepEquals(
+            ['anim-3', LaunchpadTaskStatus.kCompleted],
+            await handler.whenCalled('updateTaskStatus'));
+        await microtasksFinished();
+
+        // 4. Fallback 300ms timeout fires `updateTaskStatus` if `animationend`
+        // never arrives.
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        windowProxy.resetResolver('setTimeout');
+        item3.$.completeButton.click();
+        await microtasksFinished();
+        assertEquals(0, handler.getCallCount('updateTaskStatus'));
+        const animTimeout = findTimeoutCall(300);
+        assertTrue(!!animTimeout);
+        animTimeout[0]();
+        assertDeepEquals(
+            ['anim-4', LaunchpadTaskStatus.kCompleted],
+            await handler.whenCalled('updateTaskStatus'));
+
+        // 5. `prefers-reduced-motion: reduce` bypasses the animation delay
+        // without `--cr-animations-disabled: 1`.
+        windowProxy.setResultFor('matchMedia', {matches: true});
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        item3.task = createTask({id: 'anim-5', title: 'Anim Task 5'});
+        await microtasksFinished();
+        windowProxy.resetResolver('setTimeout');
+        item3.$.completeButton.click();
+        assertDeepEquals(
+            ['anim-5', LaunchpadTaskStatus.kCompleted],
+            await handler.whenCalled('updateTaskStatus'));
+        assertEquals(undefined, findTimeoutCall(300));
+      });
+
   test('menu complete button marks task complete', async () => {
     const tasks: LaunchpadTask[] = [
       createTask({id: 'task-menu-complete', title: 'Menu Complete Task'}),
@@ -3178,14 +3318,24 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
     resolver.resolve({success: true});
     await microtasksFinished();
-    assertFalse(item.$.menuCompleteButton.disabled);
+    assertTrue(item.$.taskCard.classList.contains('completing'));
+    assertEquals('cr:check-circle', item.$.completeButton.ironIcon);
+    assertTrue(item.$.menuCompleteButton.disabled);
+    assertTrue(item.$.moreActionsButton.disabled);
 
-    // Refreshing disables #menuCompleteButton (and #moreActionsButton).
+    // Pushing a new task resets `isCompleting_`, and refreshing disables
+    // `#menuCompleteButton` (and `#moreActionsButton`).
+    await pushTasks([createTask({id: 'task-after-complete', title: 'Next'})]);
+    const nextItem =
+        module.$.taskList.shadowRoot.querySelector('ntp-launchpad-task-item')!;
+    assertFalse(nextItem.$.taskCard.classList.contains('completing'));
+    assertFalse(nextItem.$.menuCompleteButton.disabled);
+
     handler.setResultFor('generateTasks', new Promise(() => {}));
     module.$.refreshButton.click();
     await microtasksFinished();
-    assertTrue(item.$.menuCompleteButton.disabled);
-    assertTrue(item.$.moreActionsButton.disabled);
+    assertTrue(nextItem.$.menuCompleteButton.disabled);
+    assertTrue(nextItem.$.moreActionsButton.disabled);
   });
 
   test('menu view sources opens task source references in tabs', async () => {
@@ -3566,6 +3716,11 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             title: 'Task 2',
             actions: [createHumanAction('https://example.com/2', 'Open 2')],
           }),
+          createTask({
+            id: '3',
+            title: 'Task 3',
+            actions: [createHumanAction('https://example.com/3', 'Open 3')],
+          }),
         ],
         metadata: createMetadata(),
       }));
@@ -3573,7 +3728,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
       const module = await createLaunchpadWidget();
       const items = module.$.taskList.shadowRoot.querySelectorAll(
           'ntp-launchpad-task-item');
-      assertEquals(2, items.length);
+      assertEquals(3, items.length);
 
       // TaskUrlClicked.
       items[0]!.$.ctaButton.click();
@@ -3600,9 +3755,9 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
       // TaskCompleted (inline complete button and menu complete button).
       items[0]!.$.completeButton.click();
       await microtasksFinished();
-      items[0]!.$.moreActionsButton.click();
+      items[2]!.$.moreActionsButton.click();
       await microtasksFinished();
-      items[0]!.$.menuCompleteButton.click();
+      items[2]!.$.menuCompleteButton.click();
       await microtasksFinished();
       assertEquals(
           2,
@@ -3791,6 +3946,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
   });
 
   test('suppresses entry animation when reconnected after loading', async () => {
+    document.body.style.removeProperty('--cr-animations-disabled');
     handler.setResultFor('getTasks', Promise.resolve({
       tasks: [createTask({id: 'task-1', title: 'Task 1'})],
       metadata: createMetadata(),
