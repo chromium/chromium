@@ -33,6 +33,8 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/document_fragment.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/dom/shadow_including_tree_order_traversal.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/dom/text.h"
 #include "third_party/blink/renderer/core/editing/commands/apply_style_command.h"
 #include "third_party/blink/renderer/core/editing/commands/break_blockquote_command.h"
@@ -60,6 +62,7 @@
 #include "third_party/blink/renderer/core/html/html_body_element.h"
 #include "third_party/blink/renderer/core/html/html_br_element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
+#include "third_party/blink/renderer/core/html/html_frame_owner_element.h"
 #include "third_party/blink/renderer/core/html/html_li_element.h"
 #include "third_party/blink/renderer/core/html/html_link_element.h"
 #include "third_party/blink/renderer/core/html/html_meta_element.h"
@@ -84,6 +87,35 @@
 namespace blink {
 
 using mojom::blink::FormControlType;
+
+namespace {
+
+bool IsInUserAgentShadowTree(const Node& node) {
+  if (!node.IsInShadowTree()) {
+    return false;
+  }
+  for (const ShadowRoot* shadow_root = node.ContainingShadowRoot(); shadow_root;
+       shadow_root = shadow_root->host().ContainingShadowRoot()) {
+    if (shadow_root->IsUserAgent()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void RemoveFrameOwners(ContainerNode& root) {
+  HeapVector<Member<HTMLFrameOwnerElement>> frame_owners;
+  for (Node& node : ShadowIncludingTreeOrderTraversal::DescendantsOf(root)) {
+    if (auto* frame_owner = DynamicTo<HTMLFrameOwnerElement>(node)) {
+      frame_owners.push_back(frame_owner);
+    }
+  }
+  for (HTMLFrameOwnerElement* frame_owner : frame_owners) {
+    frame_owner->remove();
+  }
+}
+
+}  // namespace
 
 // --- ReplacementFragment helper class
 
@@ -413,6 +445,14 @@ HTMLElement* ReplacementFragment::InsertFragmentForTestRendering(
     Element* root_editable_element) {
   TRACE_EVENT0("blink", "ReplacementFragment::insertFragmentForTestRendering");
   DCHECK(document_);
+  if (RuntimeEnabledFeatures::ForbidFrameOwnerInUserAgentShadowTreeEnabled() &&
+      IsInUserAgentShadowTree(*root_editable_element)) {
+    // Strip frame owners (including those inside nested shadow trees) before
+    // temporarily attaching `fragment_` into a user-agent shadow tree, as frame
+    // owners are forbidden inside user-agent shadow trees and contribute no
+    // plain text during test rendering.
+    RemoveFrameOwners(*fragment_);
+  }
   HTMLElement* holder = CreateDefaultParagraphElement(*document_);
 
   holder->AppendChild(fragment_);
