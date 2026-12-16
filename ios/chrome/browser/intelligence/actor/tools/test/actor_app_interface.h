@@ -24,6 +24,10 @@ typedef NS_ENUM(NSInteger, ActorAppInterfaceErrorCode) {
   ActorToolExecutionResultNoMainFrame = 6,
 };
 
+// Called with the decoded screenshot bytes of a tab observation, or nil on
+// failure.
+typedef void (^TabScreenshotCompletion)(NSData* screenshot);
+
 // App interface to interact with the ActorService from integration tests.
 @interface ActorAppInterface : NSObject
 
@@ -40,6 +44,13 @@ typedef NS_ENUM(NSInteger, ActorAppInterfaceErrorCode) {
 // Fetches the latest Annotated Page Content (APC) via the PageContextWrapper
 // and returns the serialized optimization_guide::proto::PageContext.
 + (NSData*)fetchLatestAPC;
+
+// Observes the current tab like an actor task does and calls `completion` with
+// the decoded screenshot bytes of the observation, or nil on failure. Only one
+// observation may be in flight at a time; `+stopAllTasks` cancels an in-flight
+// observation without invoking `completion`.
++ (void)observeCurrentTabScreenshotWithCompletion:
+    (TabScreenshotCompletion)completion;
 
 // Waits for page stability in the current main frame and invokes `completion`.
 + (void)waitForPageStabilityWithCompletion:(void (^)(NSError* error))completion;

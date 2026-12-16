@@ -28,6 +28,10 @@ TEST_F(PageContextWrapperConfigTest, BuilderDefaults_FlagsDisabled) {
   EXPECT_EQ(config.snapshot_cache_policy(),
             PageContextWrapperConfig::SnapshotCachePolicy::
                 kCaptureWhenVisibleOrUncached);
+  EXPECT_EQ(config.screenshot_format(),
+            PageContextWrapperConfig::ScreenshotFormat::kPng);
+  EXPECT_EQ(config.screenshot_quality(), std::nullopt);
+  EXPECT_EQ(config.screenshot_mime_type(), "image/png");
 }
 
 // Tests that the builder's setter methods correctly override defaults.
@@ -45,6 +49,9 @@ TEST_F(PageContextWrapperConfigTest, BuilderSetters) {
           .SetExtractPasswordScreenshotRedactions(true)
           .SetSnapshotCachePolicy(
               PageContextWrapperConfig::SnapshotCachePolicy::kBypassCache)
+          .SetScreenshotFormat(
+              PageContextWrapperConfig::ScreenshotFormat::kJpeg)
+          .SetScreenshotQuality(0.4f)
           .Build();
 
   EXPECT_TRUE(config.graft_cross_origin_frame_content());
@@ -53,6 +60,10 @@ TEST_F(PageContextWrapperConfigTest, BuilderSetters) {
   EXPECT_TRUE(config.extract_password_screenshot_redactions());
   EXPECT_EQ(config.snapshot_cache_policy(),
             PageContextWrapperConfig::SnapshotCachePolicy::kBypassCache);
+  EXPECT_EQ(config.screenshot_format(),
+            PageContextWrapperConfig::ScreenshotFormat::kJpeg);
+  EXPECT_EQ(config.screenshot_quality(), 0.4f);
+  EXPECT_EQ(config.screenshot_mime_type(), "image/jpeg");
 }
 
 // Tests that extract_password_screenshot_redactions reflects feature flag

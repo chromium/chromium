@@ -79,6 +79,9 @@ using PageContextWrapperCallbackResponse =
 
 - (instancetype)init NS_UNAVAILABLE;
 
+// The configuration passed to `-initWithWebState:config:completionCallback:`.
+@property(nonatomic, readonly) PageContextWrapperConfig config;
+
 // Initiates the asynchronous work of populating all the PageContext fields, and
 // executes the `completionCallback` when all async work is complete.
 // Relinquishes ownership of the PageContext proto back to the handler of the

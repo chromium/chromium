@@ -667,4 +667,11 @@ BASE_DECLARE_FEATURE(kIOSBrowserActuator);
 // `browser_actuator::kBrowserActuator` are enabled.
 bool IsIOSBrowserActuatorEnabled();
 
+// Killswitch (enabled by default) controlling JPEG encoding of actor tab
+// observation screenshots, as desktop does. When disabled, they are PNG.
+BASE_DECLARE_FEATURE(kActorTabObservationScreenshotJpeg);
+
+// Returns true if `kActorTabObservationScreenshotJpeg` is enabled.
+bool IsActorTabObservationScreenshotJpegEnabled();
+
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_FEATURES_FEATURES_H_

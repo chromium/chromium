@@ -144,6 +144,8 @@ struct TabObservationResponse {
   web::WebStateID tab_id;
   PageContextWrapperCallbackResponse page_context_response;
   bool web_state_exists = true;
+  // MIME type of the screenshot in `page_context_response`.
+  std::string screenshot_mime_type;
 };
 
 // Result of a set of actions execution, including relevant PageContext

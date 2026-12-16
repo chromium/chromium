@@ -31,9 +31,6 @@ class PageContext;
 // explicit timeout.
 @property(nonatomic, readonly) std::optional<base::TimeDelta> timeout;
 
-// The configuration passed to `-initWithWebState:config:completionCallback:`.
-@property(nonatomic, readonly) PageContextWrapperConfig config;
-
 // Invokes the stored completion callback with `response`.
 - (void)completeWithResponse:(PageContextWrapperCallbackResponse)response;
 

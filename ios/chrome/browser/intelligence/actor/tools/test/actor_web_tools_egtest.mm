@@ -959,6 +959,33 @@ void AssertKeyboardStaysHidden() {
 
 #pragma mark - Tab Observation Tests
 
+// Tests that a tab observation screenshot is encoded as JPEG, like desktop.
+- (void)testObserveTab_screenshotIsJPEG {
+  [ChromeEarlGrey loadURL:[self URLForHTML:"<p>Observed page</p>"]];
+  [ChromeEarlGrey waitForWebStateContainingText:"Observed page"];
+
+  __block NSData* screenshot = nil;
+  __block BOOL completed = NO;
+  [ActorAppInterface observeCurrentTabScreenshotWithCompletion:^(NSData* data) {
+    screenshot = data;
+    completed = YES;
+  }];
+  GREYAssertTrue(
+      [[GREYCondition conditionWithName:@"Wait for tab observation"
+                                  block:^BOOL {
+                                    return completed;
+                                  }]
+          waitWithTimeout:base::test::ios::kWaitForActionTimeout.InSecondsF()],
+      @"Tab observation timed out.");
+  GREYAssertNotNil(screenshot, @"Failed to observe the tab screenshot.");
+  NSData* JPEGMagic = [NSData dataWithBytes:"\xFF\xD8\xFF" length:3];
+  GREYAssertTrue(
+      screenshot.length > JPEGMagic.length &&
+          [[screenshot subdataWithRange:NSMakeRange(0, JPEGMagic.length)]
+              isEqualToData:JPEGMagic],
+      @"Expected a JPEG tab observation screenshot.");
+}
+
 // Tests that `fetchLatestAPC` (using the tab observation config) redacts a
 // cross-site iframe, records it in `ScreenshotInfo.iframe_info` for screenshot
 // redaction, and populates `coarse_autofill_field_type` on recognized address

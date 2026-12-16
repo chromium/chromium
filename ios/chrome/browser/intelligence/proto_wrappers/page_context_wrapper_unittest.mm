@@ -1170,6 +1170,41 @@ TEST_F(PageContextWrapperTest, PopulatePageContextWithSnapshotVerification) {
   EXPECT_GT(screenshot_image.size.height, 0);
 }
 
+// Tests that the snapshot is encoded as JPEG when the config sets the JPEG
+// screenshot format.
+TEST_F(PageContextWrapperTest, PopulatePageContextWithJpegSnapshot) {
+  auto page_structure = HtmlPage("", Paragraph("Hello Snapshot"));
+  std::string main_html = page_helper_->Build(page_structure);
+  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(),
+      PageContextWrapperConfigBuilder()
+          .SetScreenshotFormat(
+              PageContextWrapperConfig::ScreenshotFormat::kJpeg)
+          .SetScreenshotQuality(0.4f)
+          .Build(),
+      ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetSnapshot = YES;
+      });
+
+  ASSERT_TRUE(response.has_value());
+  ASSERT_TRUE(response.value());
+  ASSERT_TRUE(response.value()->has_tab_screenshot());
+  std::string decoded_screenshot_data;
+  ASSERT_TRUE(base::Base64Decode(response.value()->tab_screenshot(),
+                                 &decoded_screenshot_data));
+
+  // Check that the data starts with the JPEG start-of-image marker.
+  EXPECT_TRUE(base::StartsWith(decoded_screenshot_data, "\xFF\xD8\xFF"));
+  NSData* image_data = [NSData dataWithBytes:decoded_screenshot_data.data()
+                                      length:decoded_screenshot_data.size()];
+  UIImage* screenshot_image = [UIImage imageWithData:image_data];
+  ASSERT_TRUE(screenshot_image != nil);
+  EXPECT_GT(screenshot_image.size.width, 0);
+}
+
 // Tests that the visible web viewport rect properly insets by
 // adjustedContentInset, falls back to view bounds when insets are excessive,
 // and handles nil or empty views gracefully.

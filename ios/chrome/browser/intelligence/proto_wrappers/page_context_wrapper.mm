@@ -280,6 +280,10 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
              completionCallback:std::move(completionCallback)];
 }
 
+- (PageContextWrapperConfig)config {
+  return *_config;
+}
+
 - (void)dealloc {
   _timeoutTimer.Stop();
   _registrationTimeoutTimer.Stop();
@@ -1038,7 +1042,8 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
 }
 
 // Applies form-control redactions to `image`, updates `screenshot_info`, and
-// encodes the PNG into `_pageContext`. Assumes `image` is non-nil.
+// encodes the screenshot (using the config's screenshot format) into
+// `_pageContext`. Assumes `image` is non-nil.
 - (void)applyRedactionsAndEncodeScreenshot:(UIImage*)image {
   if (_pageContext && _pageContext->has_annotated_page_content()) {
     _grafter.CollectFormControlRedactionBoxesFromTree(
@@ -1122,12 +1127,21 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
         }];
   }
 
-  NSData* imageData = UIImagePNGRepresentation(image);
+  NSData* imageData = nil;
+  switch (_config->screenshot_format()) {
+    case PageContextWrapperConfig::ScreenshotFormat::kPng:
+      imageData = UIImagePNGRepresentation(image);
+      break;
+    case PageContextWrapperConfig::ScreenshotFormat::kJpeg:
+      imageData = UIImageJPEGRepresentation(
+          image, _config->screenshot_quality().value_or(1.0f));
+      break;
+  }
   if (!imageData) {
     [_pageContextMetrics
         executionFinishedForTask:PageContextTask::kScreenshot
             withCompletionStatus:PageContextCompletionStatus::kFailure];
-    DLOG(WARNING) << "Failed to convert the screenshot to PNG.";
+    DLOG(WARNING) << "Failed to encode the screenshot.";
     return;
   }
 
@@ -1143,7 +1157,7 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
 }
 
 // Temporarily saves the raw screenshot image captured from the WebState so that
-// redactions can be applied and PNG encoding performed after APC extraction and
+// redactions can be applied and the screenshot encoded after APC extraction and
 // iframe coordinate grafting complete.
 - (void)stashRawScreenshotImage:(UIImage*)image {
   [self stopTextHighlighting];

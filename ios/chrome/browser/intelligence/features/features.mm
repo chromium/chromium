@@ -1302,3 +1302,10 @@ bool IsIOSBrowserActuatorEnabled() {
   return base::FeatureList::IsEnabled(kIOSBrowserActuator) &&
          base::FeatureList::IsEnabled(browser_actuator::kBrowserActuator);
 }
+
+BASE_FEATURE(kActorTabObservationScreenshotJpeg,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+bool IsActorTabObservationScreenshotJpegEnabled() {
+  return base::FeatureList::IsEnabled(kActorTabObservationScreenshotJpeg);
+}

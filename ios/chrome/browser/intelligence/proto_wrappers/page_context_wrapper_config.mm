@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_config.h"
 
+#import "base/check.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/metrics_constants.h"
 
@@ -26,7 +27,9 @@ PageContextWrapperConfig::PageContextWrapperConfig(
     bool extract_password_screenshot_redactions,
     bool block_unsafe_pages,
     bool include_same_site_only,
-    SnapshotCachePolicy snapshot_cache_policy)
+    SnapshotCachePolicy snapshot_cache_policy,
+    ScreenshotFormat screenshot_format,
+    std::optional<float> screenshot_quality)
     : graft_cross_origin_frame_content_(graft_cross_origin_frame_content),
       use_rich_extraction_(use_rich_extraction),
       use_rich_extraction_with_actionable_(use_rich_extraction_with_actionable),
@@ -42,7 +45,9 @@ PageContextWrapperConfig::PageContextWrapperConfig(
           extract_password_screenshot_redactions),
       block_unsafe_pages_(block_unsafe_pages),
       include_same_site_only_(include_same_site_only),
-      snapshot_cache_policy_(snapshot_cache_policy) {}
+      snapshot_cache_policy_(snapshot_cache_policy),
+      screenshot_format_(screenshot_format),
+      screenshot_quality_(screenshot_quality) {}
 
 bool PageContextWrapperConfig::graft_cross_origin_frame_content() const {
   return graft_cross_origin_frame_content_ || use_rich_extraction();
@@ -73,6 +78,24 @@ bool PageContextWrapperConfig::include_same_site_only() const {
 PageContextWrapperConfig::SnapshotCachePolicy
 PageContextWrapperConfig::snapshot_cache_policy() const {
   return snapshot_cache_policy_;
+}
+
+PageContextWrapperConfig::ScreenshotFormat
+PageContextWrapperConfig::screenshot_format() const {
+  return screenshot_format_;
+}
+
+std::optional<float> PageContextWrapperConfig::screenshot_quality() const {
+  return screenshot_quality_;
+}
+
+std::string PageContextWrapperConfig::screenshot_mime_type() const {
+  switch (screenshot_format_) {
+    case ScreenshotFormat::kPng:
+      return "image/png";
+    case ScreenshotFormat::kJpeg:
+      return "image/jpeg";
+  }
 }
 
 std::string PageContextWrapperConfig::GetApcConfigVariant() const {
@@ -125,6 +148,7 @@ PageContextWrapperConfigBuilder::PageContextWrapperConfigBuilder() {
   include_same_site_only_ = false;
   snapshot_cache_policy_ = PageContextWrapperConfig::SnapshotCachePolicy::
       kCaptureWhenVisibleOrUncached;
+  screenshot_format_ = PageContextWrapperConfig::ScreenshotFormat::kPng;
 }
 
 PageContextWrapperConfigBuilder::~PageContextWrapperConfigBuilder() = default;
@@ -230,6 +254,20 @@ PageContextWrapperConfigBuilder::SetSnapshotCachePolicy(
   return *this;
 }
 
+PageContextWrapperConfigBuilder&
+PageContextWrapperConfigBuilder::SetScreenshotFormat(
+    PageContextWrapperConfig::ScreenshotFormat screenshot_format) {
+  screenshot_format_ = screenshot_format;
+  return *this;
+}
+
+PageContextWrapperConfigBuilder&
+PageContextWrapperConfigBuilder::SetScreenshotQuality(float quality) {
+  CHECK(quality >= 0.0f && quality <= 1.0f);
+  screenshot_quality_ = quality;
+  return *this;
+}
+
 PageContextWrapperConfig PageContextWrapperConfigBuilder::Build() const {
   bool extract_autofill_credit_card_redactions =
       extract_autofill_credit_card_redactions_ ||
@@ -251,5 +289,6 @@ PageContextWrapperConfig PageContextWrapperConfigBuilder::Build() const {
       extract_autofill_credit_card_redactions,
       include_sensitive_payments_for_redaction, extract_autofill_otp_redactions,
       extract_password_screenshot_redactions, block_unsafe_pages_,
-      include_same_site_only_, snapshot_cache_policy_);
+      include_same_site_only_, snapshot_cache_policy_, screenshot_format_,
+      screenshot_quality_);
 }

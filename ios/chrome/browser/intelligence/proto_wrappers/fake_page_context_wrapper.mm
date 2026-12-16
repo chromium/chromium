@@ -15,7 +15,6 @@
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
 
 @implementation FakePageContextWrapper {
-  std::optional<PageContextWrapperConfig> _config;
   base::OnceCallback<void(PageContextWrapperCallbackResponse)>
       _completionCallback;
 }
@@ -26,17 +25,12 @@
                   (base::OnceCallback<void(PageContextWrapperCallbackResponse)>)
                       completionCallback {
   self = [super initWithWebState:webState
-                          config:config
+                          config:std::move(config)
               completionCallback:base::DoNothing()];
   if (self) {
-    _config = std::move(config);
     _completionCallback = std::move(completionCallback);
   }
   return self;
-}
-
-- (PageContextWrapperConfig)config {
-  return *_config;
 }
 
 - (void)populatePageContextFieldsAsync {

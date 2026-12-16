@@ -78,9 +78,6 @@ using ActuationCompletionBlock =
 
 namespace {
 
-// The MIME type for PNG screenshots.
-constexpr char kPNGMimeType[] = "image/png";
-
 // Returned to the SDK as the user's response once the user resumes after
 // taking over browser control.
 // TODO(crbug.com/573515833): Get the string approved and decide whether it
@@ -108,7 +105,8 @@ NSString* SuggestedResponseFromYield(NSArray<NSString*>* suggested_responses) {
 // Populates a TabObservation proto with data from a PageContext.
 void PopulateTabObservationFromPageContext(
     optimization_guide::proto::TabObservation* tabObservation,
-    const optimization_guide::proto::PageContext& pageContext) {
+    const optimization_guide::proto::PageContext& pageContext,
+    const std::string& screenshotMimeType) {
   if (pageContext.has_annotated_page_content()) {
     *tabObservation->mutable_annotated_page_content() =
         pageContext.annotated_page_content();
@@ -119,7 +117,7 @@ void PopulateTabObservationFromPageContext(
     if (base::Base64Decode(pageContext.tab_screenshot(), &decodedScreenshot)) {
       tabObservation->set_screenshot(decodedScreenshot.data(),
                                      decodedScreenshot.size());
-      tabObservation->set_screenshot_mime_type(kPNGMimeType);
+      tabObservation->set_screenshot_mime_type(screenshotMimeType);
     }
   }
 
@@ -212,7 +210,8 @@ void PopulateTabObservationFromResponse(
         response.page_context_response.error()));
   } else {
     PopulateTabObservationFromPageContext(
-        tabObservation, *response.page_context_response.value());
+        tabObservation, *response.page_context_response.value(),
+        response.screenshot_mime_type);
   }
 }
 
