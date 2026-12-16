@@ -577,6 +577,7 @@ if (_is_default_toolchain) {
       "//chrome/browser/ui/android/hats:java",
       "//chrome/browser/ui/android/hats:message_ui_delegate_java",
       "//chrome/browser/ui/android/hung_renderer:java",
+      "//chrome/browser/ui/android/interaction:element_identifiers_java",
       "//chrome/browser/ui/android/interaction:java",
       "//chrome/browser/ui/android/layouts:java",
       "//chrome/browser/ui/android/layouts/glue:java",

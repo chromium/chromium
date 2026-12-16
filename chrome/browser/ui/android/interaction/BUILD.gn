@@ -9,7 +9,11 @@ assert(is_android)
 
 source_set("interaction") {
   public = [ "element_tracker_android_jni_proxy.h" ]
-  sources = [ "element_tracker_android_jni_proxy.cc" ]
+  sources = [
+    "android_element_identifiers.cc",
+    "android_element_identifiers.h",
+    "element_tracker_android_jni_proxy.cc",
+  ]
   deps = [
     ":jni",
     "//base",
@@ -28,12 +32,25 @@ android_library("java") {
   ]
   sources = [ "java/src/org/chromium/chrome/browser/ui/interaction/ElementTrackerProxy.java" ]
   deps = [
+    ":element_identifiers_java",
     "//base:base_java",
     "//build/android:build_java",
     "//third_party/jni_zero:jni_zero_java",
     "//ui/android:ui_no_recycler_view_java",
   ]
   srcjar_deps = [ ":jni" ]
+}
+
+android_library("element_identifiers_java") {
+  sources = [
+    "java/src/org/chromium/chrome/browser/ui/interaction/ElementCustomEvents.java",
+    "java/src/org/chromium/chrome/browser/ui/interaction/ElementIdentifiers.java",
+  ]
+  deps = [
+    "//base:base_java",
+    "//build/android:build_java",
+    "//third_party/androidx:androidx_annotation_annotation_java",
+  ]
 }
 
 generate_jni("jni") {

@@ -84,6 +84,7 @@ import org.chromium.chrome.browser.toolbar.optional_button.ButtonData;
 import org.chromium.chrome.browser.toolbar.optional_button.OptionalButtonCoordinator;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeController;
 import org.chromium.chrome.browser.ui.edge_to_edge.TopInsetProvider;
+import org.chromium.chrome.browser.ui.interaction.ElementIdentifiers;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.user_education.UserEducationHelper;
 import org.chromium.components.browser_ui.accessibility.PageZoomIndicatorCoordinator;
@@ -126,9 +127,6 @@ import java.util.function.Supplier;
 @NullMarked
 public class LocationBarCoordinator
         implements LocationBar, NativeInitObserver, AutocompleteDelegate {
-    /** The `ElementTracker` identifier for the location bar. */
-    public static final String ELEMENT_IDENTIFIER = "kLocationBarElementId";
-
     private static final int COMPACT_MODE_FADE_START_DELAY_MS = 100;
     private static final int COMPACT_MODE_ANIMATION_DURATION_MS = 150;
     private final DeferredIMEWindowInsetApplicationCallback
@@ -303,7 +301,8 @@ public class LocationBarCoordinator
         Context context = mLocationBarLayout.getContext();
         mResourceProvider = resourceProvider;
 
-        TrackedElementViews.setTrackedElementIdentifier(mLocationBarLayout, ELEMENT_IDENTIFIER);
+        TrackedElementViews.setTrackedElementIdentifier(
+                mLocationBarLayout, ElementIdentifiers.LOCATION_BAR_ELEMENT_ID);
 
         OneshotSupplierImpl<TemplateUrlService> templateUrlServiceSupplier =
                 new OneshotSupplierImpl<>();

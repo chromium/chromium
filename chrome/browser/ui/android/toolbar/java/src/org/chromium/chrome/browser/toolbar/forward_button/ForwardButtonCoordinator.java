@@ -23,6 +23,7 @@ import org.chromium.chrome.browser.toolbar.ToolbarTabController;
 import org.chromium.chrome.browser.toolbar.top.NavigationPopup;
 import org.chromium.chrome.browser.toolbar.top.ToolbarChildButton;
 import org.chromium.chrome.browser.toolbar.top.ToolbarUtils;
+import org.chromium.chrome.browser.ui.interaction.ElementIdentifiers;
 import org.chromium.ui.interaction.TrackedElementViews;
 import org.chromium.ui.util.ClickWithMetaStateCallback;
 import org.chromium.ui.util.KeyEventUtils;
@@ -37,9 +38,6 @@ import java.util.function.Supplier;
  */
 @NullMarked
 public class ForwardButtonCoordinator extends ToolbarChildButton {
-    /** The `ElementTracker` identifier for the forward button. */
-    public static final String ELEMENT_IDENTIFIER = "kToolbarForwardButtonElementId";
-
     private final Context mContext;
     private final ToolbarDataProvider mToolbarDataProvider;
     private final ToolbarTabController mToolbarTabController;
@@ -87,7 +85,8 @@ public class ForwardButtonCoordinator extends ToolbarChildButton {
         mHistoryDelegate = historyDelegate;
 
         // Set element identifier and hook up activated event.
-        TrackedElementViews.setTrackedElementIdentifier(imageButton, ELEMENT_IDENTIFIER);
+        TrackedElementViews.setTrackedElementIdentifier(
+                imageButton, ElementIdentifiers.TOOLBAR_FORWARD_BUTTON_ELEMENT_ID);
         ClickWithMetaStateCallback onButtonPressed =
                 (int metaState, int buttonState) -> {
                     TrackedElementViews.maybeSendActivatedEvent(mImageButton);

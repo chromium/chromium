@@ -46,37 +46,31 @@ The steps are as follows:
        in your C++ controller or model class. Prefer this if this element is on
        a feature-specific or secondary UI surface.
 
-2. Add the element identifier to `RegisterKnownIdentifiersAndEvents()` in
-   [element_tracker_android_jni_proxy.cc](./element_tracker_android_jni_proxy.cc);
-   this ensures that the string value in Java can be translated into the native
-   identifier value.
+2. Add the element identifier to:
+   - [android_element_identifiers.cc](./android_element_identifiers.cc);
+     this ensures that the string value in Java can be translated into the native
+     identifier value.
+   - [ElementIdentifiers.java](/chrome/browser/ui/android/interaction/java/src/org/chromium/chrome/browser/ui/interaction/ElementIdentifiers.java)
+   - Ensure that the string assigned is the same as the result of calling
+     `ui::ElementIdentifier::GetName()`; there is documentation of how this
+     works in
+     [element_identifier.h](/ui/base/interaction/element_identifier.h).
 
 3. Identify the coordinator object that conceptually owns your UI element. For
    example,
    [HomeButtonCoordinator](/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/home_button/HomeButtonCoordinator.java)
    owns the home button.
 
-4. Add the identifier as a `static final` string to the coordinator class. The
-   name of an `ElementIdentifier` is uniquely determined by how it is declared;
-   this is described in
-   [element_identifier.h](/ui/base/interaction/element_identifier.h).
-   - If you have more than one Android Views `View` managed by the coordinator,
-     feel free to add multiple ID strings.
+4. In that coordinator class, set the element identifier. This is usually done
+   in the constructor, but should be done anywhere the corresponding view is
+   set.
    - Example:
 
 ```Java
-  public static final String ELEMENT_IDENTIFIER = "kMyUiElementIdentifierName";
+   TrackedElementViews.setTrackedElementIdentifier(mView, ElementIdentifiers.MY_ELEMENT_ID);
 ```
 
-5. In the same coordinator class, set the element identifier. This is usually
-   done in the constructor.
-   - Example:
-
-```Java
-   TrackedElementViews.setTrackedElementIdentifier(mView, ELEMENT_IDENTIFIER);
-```
-
-6. (Optional) If your `View` is something with a default click action, such as a
+5. (Optional) If your `View` is something with a default click action, such as a
    button, wrap the default action callback to send an "activated" event.
    - Note that if the callback can be set/changed later, you'll need to use the
      same logic to wrap the call.
@@ -100,11 +94,13 @@ The steps are as follows:
     mView.setClickCallback(actualClickCallback);
 ```
 
-7. Ensure teardown.
+6. Ensure teardown.
    - When an Android Views `View` with an element identifier leaves the view
      hierarchy, it unregisters itself, preventing leaks.
    - However, to support explicit teardown in tests, you should hook your
      coordinator's `destroy()` method and reset the identifier to `null`.
+     - You may also need to reset the ID on a view that is being removed or
+       replaced in the coordinator.
    - Ensure that any owner of a coordinator explicitly calls its `destroy()`
      method on teardown; you may need to add calls in both production code and
      in test `tearDown()` methods.
@@ -125,7 +121,42 @@ public void destroy() {
   }
 ```
 
-8. Ensure teardown in test
+7. Ensure teardown in test.
+   - If your test doesn't explicitly tear down the coordinator tree, it should.
+     This will prevent leaking elements in the tracker.
+
+### Defining Custom Events
+
+If you need to send a custom event (for example, some non-visual event that a
+Critical User Journey or test needs in order to correctly proceed), you will use
+`TrackedElement.sendCustomEvent()`,
+`TrackedElementViews.maybeSendCustomEvent()`, or similar.
+
+You need to define a custom event, however. The rules for where to define events
+and how to register them are similar to those for element identifiers above.
+
+1. Find the appropriate custom event in
+[browser_element_identifiers](/chrome/browser/ui/browser_element_identifiers.h).
+   - If this is a UI event that also exists in desktop Chrome it is strongly
+     preferred to re-use elements from this file.
+   - If it does not already exist:
+     - Declare it there and define it in the corresponding .cc file, if it is a
+       general browser event.
+     - Declare and define using `DECLARE/DEFINE_CLASS_CUSTOM_ELEMENT_EVENT_TYPE`
+       in your C++ controller or model class. Prefer this if the event is
+       specific to one subsystem.
+
+2. Add the event to:
+   - [android_element_identifiers.cc](./android_element_identifiers.cc);
+     this ensures that the string value in Java can be translated into the native
+     event.
+   - [ElementCustomEvents.java](/chrome/browser/ui/android/interaction/java/src/org/chromium/chrome/browser/ui/interaction/ElementCustomEvents.java)
+   - Ensure that the string assigned is the same as the result of calling
+     `ui::CustomElementEventType::GetName()`; the rules are the same as for
+     element identifiers.
+
+That's it - you can send your event via one of the above-mentioned functions.
+Be sure to use the string from `ElementCustomEvents`.
 
 ## Lifecycle
 

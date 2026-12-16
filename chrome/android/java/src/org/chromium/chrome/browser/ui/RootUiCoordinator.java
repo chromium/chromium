@@ -209,6 +209,7 @@ import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeUtils;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeUtils.MissingNavbarInsetsReason;
 import org.chromium.chrome.browser.ui.edge_to_edge.TopInsetProvider;
 import org.chromium.chrome.browser.ui.edge_to_edge.TransitiveTopInsetProvider;
+import org.chromium.chrome.browser.ui.interaction.ElementIdentifiers;
 import org.chromium.chrome.browser.ui.lens.LensOverlayCoordinator;
 import org.chromium.chrome.browser.ui.lens.LensOverlayInvocationSource;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
@@ -300,12 +301,6 @@ public class RootUiCoordinator
                 AppMenuBlocker,
                 ContextualSearchTabPromotionDelegate,
                 WindowFocusChangedObserver {
-    /**
-     * Element identifier always assigned to the lowest-level meaningful element in a browser or app
-     * window. This element should almost always exist.
-     */
-    public static final String BROWSER_VIEW_ELEMENT_ID = "kBrowserViewElementId";
-
     private static final String TAG = "RootUiCoordinator";
     protected final NonNullObservableSupplier<TabObscuringHandler> mTabObscuringHandlerSupplier;
 
@@ -1355,7 +1350,7 @@ public class RootUiCoordinator
         mCoordinatorView = mActivity.findViewById(R.id.coordinator);
         if (mCoordinatorView != null) {
             TrackedElementViews.setTrackedElementIdentifier(
-                    mCoordinatorView, BROWSER_VIEW_ELEMENT_ID);
+                    mCoordinatorView, ElementIdentifiers.BROWSER_VIEW_ELEMENT_ID);
         }
 
         // Ensure the bottom sheet's container has been laid out at least once before hiding it.

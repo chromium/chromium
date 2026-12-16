@@ -291,6 +291,7 @@ android_library("core_java") {
     "//chrome/browser/ui/android/extensions:java",
     "//chrome/browser/ui/android/favicon:java",
     "//chrome/browser/ui/android/favicon:java_resources",
+    "//chrome/browser/ui/android/interaction:element_identifiers_java",
     "//chrome/browser/ui/android/layouts:java",
     "//chrome/browser/ui/android/logo:java",
     "//chrome/browser/ui/android/multiwindow:java",

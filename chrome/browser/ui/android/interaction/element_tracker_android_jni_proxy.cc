@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/android/interaction/element_tracker_android_jni_proxy.h"
 
-#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -16,6 +15,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/no_destructor.h"
 #include "base/types/pass_key.h"
+#include "chrome/browser/ui/android/interaction/android_element_identifiers.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker.h"
@@ -27,27 +27,6 @@
 #include "chrome/browser/ui/android/interaction/jni/ElementTrackerProxy_jni.h"
 
 namespace {
-
-// This populates the internal name cache providing string -> identifier
-// lookups. Failure to register an identifier or event here will cause an
-// attempt to send an event about that identifier or event to crash.
-void RegisterKnownIdentifiersAndEvents() {
-  // TODO(https://crbug.com/596942429): Create a single file which gets
-  // processed to create both Java-side and C++-side tokens for this list, so
-  // these don't need to be declared in two places.
-  static constexpr auto kKnownElementIds = std::to_array<ui::ElementIdentifier>(
-      {kBrowserViewElementId, kLocationBarElementId,
-       kToolbarAppMenuButtonElementId, kToolbarBackButtonElementId,
-       kToolbarForwardButtonElementId, kToolbarHomeButtonElementId});
-  static constexpr auto kKnownEvents =
-      std::to_array<ui::CustomElementEventType>({kBrowserThemeChangedEventId});
-  for (const auto id : kKnownElementIds) {
-    id.GetName();
-  }
-  for (const auto event : kKnownEvents) {
-    event.GetName();
-  }
-}
 
 ElementTrackerAndroidJniProxy& GetInstance() {
   static base::NoDestructor<ElementTrackerAndroidJniProxy> proxy;
@@ -73,7 +52,7 @@ ui::CustomElementEventType DecodeEvent(const std::string& event) {
 }  // namespace
 
 ElementTrackerAndroidJniProxy::ElementTrackerAndroidJniProxy() {
-  RegisterKnownIdentifiersAndEvents();
+  internal::RegisterKnownAndroidElementIdentifiersAndEvents();
   ui::ElementTrackerAndroid::GetInstance()->InstallProxy(
       base::PassKey<ElementTrackerAndroidJniProxy>(), this);
 }

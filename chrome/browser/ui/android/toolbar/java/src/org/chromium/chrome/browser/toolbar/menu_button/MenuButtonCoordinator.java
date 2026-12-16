@@ -32,6 +32,7 @@ import org.chromium.chrome.browser.toolbar.top.ToolbarChildButton;
 import org.chromium.chrome.browser.ui.actions.appmenu.MenuButtonState;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuButtonHelper;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuCoordinator;
+import org.chromium.chrome.browser.ui.interaction.ElementIdentifiers;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.ViewUtils;
@@ -49,9 +50,6 @@ import java.util.function.Supplier;
  */
 @NullMarked
 public class MenuButtonCoordinator extends ToolbarChildButton {
-    /** The `ElementTracker` identifier for the menu button. */
-    public static final String ELEMENT_IDENTIFIER = "kToolbarAppMenuButtonElementId";
-
     /** Delegate for handling the visibility of the menu button. */
     public interface VisibilityDelegate {
         /**
@@ -166,7 +164,8 @@ public class MenuButtonCoordinator extends ToolbarChildButton {
                 .getMenuButtonHelperSupplier()
                 .addSyncObserverAndPostIfNonNull((helper) -> mAppMenuButtonHelper = helper);
         if (mMenuButton != null) {
-            TrackedElementViews.setTrackedElementIdentifier(mMenuButton, ELEMENT_IDENTIFIER);
+            TrackedElementViews.setTrackedElementIdentifier(
+                    mMenuButton, ElementIdentifiers.TOOLBAR_APP_MENU_BUTTON_ELEMENT_ID);
             mChangeProcessor =
                     PropertyModelChangeProcessor.create(
                             mPropertyModel, mMenuButton, new MenuButtonViewBinder());
@@ -209,7 +208,8 @@ public class MenuButtonCoordinator extends ToolbarChildButton {
         }
         mMenuButton = menuButton;
         if (mMenuButton != null) {
-            TrackedElementViews.setTrackedElementIdentifier(mMenuButton, ELEMENT_IDENTIFIER);
+            TrackedElementViews.setTrackedElementIdentifier(
+                    mMenuButton, ElementIdentifiers.TOOLBAR_APP_MENU_BUTTON_ELEMENT_ID);
         }
 
         if (mChangeProcessor != null) {

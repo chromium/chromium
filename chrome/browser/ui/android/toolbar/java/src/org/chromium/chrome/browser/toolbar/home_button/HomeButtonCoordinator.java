@@ -25,6 +25,7 @@ import org.chromium.chrome.browser.toolbar.top.ToolbarChildButton;
 import org.chromium.chrome.browser.ui.actions.ActionId;
 import org.chromium.chrome.browser.ui.actions.ActionRegistry;
 import org.chromium.chrome.browser.ui.actions.HomeActionProperties;
+import org.chromium.chrome.browser.ui.interaction.ElementIdentifiers;
 import org.chromium.components.browser_ui.widget.BrowserUiListMenuUtils;
 import org.chromium.components.browser_ui.widget.ListItemBuilder;
 import org.chromium.ui.interaction.TrackedElementViews;
@@ -44,9 +45,6 @@ import java.util.function.Supplier;
 // TODO(crbug.com/40676825): Fix the visibility bug on NTP.
 @NullMarked
 public class HomeButtonCoordinator extends ToolbarChildButton implements TintObserver {
-    /** The `ElementTracker` identifier for the home button. */
-    public static final String ELEMENT_IDENTIFIER = "kToolbarHomeButtonElementId";
-
     private static final int ID_SETTINGS = 0;
 
     private final Context mContext;
@@ -90,7 +88,8 @@ public class HomeButtonCoordinator extends ToolbarChildButton implements TintObs
                 actionRegistry != null ? actionRegistry.get(ActionId.HOME_BUTTON) : null;
 
         // Set element identifier and hook up activated event.
-        TrackedElementViews.setTrackedElementIdentifier(homeButton, ELEMENT_IDENTIFIER);
+        TrackedElementViews.setTrackedElementIdentifier(
+                homeButton, ElementIdentifiers.TOOLBAR_HOME_BUTTON_ELEMENT_ID);
         mClickCallback =
                 (int metaState, int buttonState) -> {
                     TrackedElementViews.maybeSendActivatedEvent(mHomeButton);
