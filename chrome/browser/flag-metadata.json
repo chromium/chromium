@@ -7033,14 +7033,6 @@
     "expiry_milestone": 160
   },
   {
-    "name": "notification-collision-management",
-    "owners": [
-      "gujen@google.com",
-      "bling-mony-pod@google.com"
-    ],
-    "expiry_milestone": 154
-  },
-  {
     "name": "notification-one-tap-unsubscribe-on-desktop",
     "owners": [
       "lyf@chromium.org",

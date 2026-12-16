@@ -63,7 +63,6 @@ source_set("local_state_prefs") {
     "//ios/chrome/browser/metrics/model",
     "//ios/chrome/browser/ntp/model:set_up_list_prefs",
     "//ios/chrome/browser/policy/model:policy_util",
-    "//ios/chrome/browser/push_notification/model:push_notification_client",
     "//ios/chrome/browser/push_notification/model:push_notification_service_header",
     "//ios/chrome/browser/safety_check/model",
     "//ios/chrome/browser/safety_check/model:constants",

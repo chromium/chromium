@@ -7,7 +7,6 @@ include_rules = [
   "+ios/chrome/browser/cross_platform_promos/model",
   "+ios/chrome/browser/reminder_notifications/model",
   "+ios/chrome/browser/safety_check_notifications/model",
-  "+ios/chrome/browser/safety_check_notifications/utils/constants.h",
   "+ios/chrome/browser/search_engines/model/template_url_service_factory.h",
   "+ios/chrome/browser/send_tab_to_self/model",
   "+ios/chrome/browser/signin/model",

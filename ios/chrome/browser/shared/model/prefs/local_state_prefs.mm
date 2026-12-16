@@ -47,7 +47,6 @@
 #import "ios/chrome/browser/metrics/model/ios_chrome_metrics_service_client.h"
 #import "ios/chrome/browser/ntp/model/set_up_list_prefs.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
-#import "ios/chrome/browser/push_notification/model/push_notification_prefs.h"
 #import "ios/chrome/browser/push_notification/model/push_notification_service.h"
 #import "ios/chrome/browser/safety_check/model/ios_chrome_safety_check_manager.h"
 #import "ios/chrome/browser/safety_check/model/ios_chrome_safety_check_manager_constants.h"
@@ -124,6 +123,12 @@ constexpr auto kDeprecatedPreferences = std::to_array<DeprecatedPreference>({
         .kind = PreferenceKind::kUint64,
         .name = "private_metrics.puma.client_id.rc",
     },
+
+    // Deprecated 12/2026.
+    {
+        .kind = PreferenceKind::kTime,
+        .name = "ios.sendtab.last_opened_timestamp",
+    },
 });
 
 }  // namespace
@@ -163,7 +168,6 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   PushNotificationService::RegisterLocalStatePrefs(registry);
   TipsNotificationClient::RegisterLocalStatePrefs(registry);
   auto_deletion::AutoDeletionService::RegisterLocalStatePrefs(registry);
-  push_notification_prefs::RegisterLocalStatePrefs(registry);
   feature_engagement::RegisterLocalStatePrefs(registry);
 
 #if !BUILDFLAG(IS_IOS_MACCATALYST)

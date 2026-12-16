@@ -1481,11 +1481,6 @@ inline constexpr char kNonModalSignInPromoName[] = "Non-modal sign-in promo";
 inline constexpr char kNonModalSignInPromoDescription[] =
     "Enables a non-modal sign-in promo that prompts users to sign in.";
 
-inline constexpr char kNotificationCollisionManagementName[] =
-    "Notification collision management";
-inline constexpr char kNotificationCollisionManagementDescription[] =
-    "Enables delays to notifications to space them out more";
-
 inline constexpr char kNtpAlphaBackgroundCollectionsName[] =
     "Enable alpha background collections";
 inline constexpr char kNtpAlphaBackgroundCollectionsDescription[] =

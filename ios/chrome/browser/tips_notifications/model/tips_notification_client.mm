@@ -352,23 +352,6 @@ void TipsNotificationClient::RequestNotification(
   base::TimeDelta trigger_delta = TipsNotificationTriggerDelta(
       CanSendReactivation(), user_type_, notification_type);
 
-  if (IsNotificationCollisionManagementEnabled()) {
-    ScheduledNotificationRequest request = {
-        kTipsNotificationId,
-        ContentForTipsNotificationType(notification_type, CanSendReactivation(),
-                                       profile_name),
-        trigger_delta};
-    CheckRateLimitBeforeSchedulingNotification(
-        request,
-        base::BindPostTask(
-            base::SequencedTaskRunner::GetCurrentDefault(),
-            base::BindOnce(&TipsNotificationClient::OnNotificationRequested,
-                           weak_ptr_factory_.GetWeakPtr(), notification_type)
-                .Then(std::move(completion))));
-    MarkNotificationTypeSent(notification_type);
-    return;
-  }
-
   UNNotificationRequest* request = [UNNotificationRequest
       requestWithIdentifier:kTipsNotificationId
                     content:ContentForTipsNotificationType(

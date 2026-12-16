@@ -404,12 +404,6 @@ bool IsIPHGestureRecognitionImprovementEnabled();
 // is not in the excluded list).
 bool IsMiniMapUniversalLinkEnabled();
 
-// Returns whether notification collision management is enabled.
-bool IsNotificationCollisionManagementEnabled();
-
-// Feature flag for enabling notification collision management.
-BASE_DECLARE_FEATURE(kNotificationCollisionManagement);
-
 // Feature flag to enable integration with iOS's
 // providesAppNotificationSettings.
 BASE_DECLARE_FEATURE(kIOSProvidesAppNotificationSettings);

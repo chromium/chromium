@@ -479,13 +479,6 @@ bool IsMiniMapUniversalLinkEnabled() {
   return !IsInExcludedCountry();
 }
 
-bool IsNotificationCollisionManagementEnabled() {
-  return base::FeatureList::IsEnabled(kNotificationCollisionManagement);
-}
-
-BASE_FEATURE(kNotificationCollisionManagement,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 BASE_FEATURE(kIOSProvidesAppNotificationSettings,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

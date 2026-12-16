@@ -131,12 +131,6 @@ class PushNotificationClient {
       base::OnceCallback<void(NSError*)> completion,
       std::string_view profile_name);
 
-  // Checks additional constraints before scheduling a notification `request`
-  // with `completion` callback.
-  void CheckRateLimitBeforeSchedulingNotification(
-      ScheduledNotificationRequest request,
-      base::OnceCallback<void(NSError*)> completion);
-
   // Builds a mock notification payload, title, and body for forced debugging
   // of this client. Returns the payload if successfully built, std::nullopt
   // otherwise.
@@ -201,21 +195,6 @@ class PushNotificationClient {
   void ExecuteLoadUrlInNewTab(const GURL& url,
                               base::OnceCallback<void(Browser*)> callback,
                               Browser* browser);
-
-  // Receives the result of getting all scheduled notifications as a part of
-  // scheduling notification `notif_request`.
-  void HandlePendingNotificationResult(
-      ScheduledNotificationRequest notification,
-      base::OnceCallback<void(NSError*)> completion,
-      NSArray<UNNotificationRequest*>* requests);
-
-  // Schedules a notification `request` `completion` upon finish.
-  void ScheduleNotification(ScheduledNotificationRequest request,
-                            base::OnceCallback<void(NSError*)> completion);
-
-  // Creates a `UNNotificationRequest` for an app-wide notification using the
-  // provided `request.content` and triggering after `request.time_interval`.
-  UNNotificationRequest* CreateRequest(ScheduledNotificationRequest request);
 
   // Creates a `UNNotificationRequest` specific to the given `profile_name`.
   // Uses the provided `request.content` and triggers after
