@@ -10,9 +10,10 @@ dictionary IdentityProviderConfig {
   // Not marked as required to allow implementation of digital credentials.
   // See crbug.com/1416939.
   USVString clientId;
-  // The type of Identity Provider that is compatible with the RP.
-  // Used to only use compatible providers.
-  [RuntimeEnabled=FedCmIdPRegistration] DOMString type;
+  // The URL of a federation that the RP accepts, such as
+  // "https://atproto.com". Used to only offer the registered Identity
+  // Providers that list it in their "federations".
+  [RuntimeEnabled=FedCmIdPRegistration] DOMString federation;
 };
 
 enum IdentityProviderRequestOptionsFormat {

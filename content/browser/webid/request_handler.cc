@@ -1415,7 +1415,7 @@ void RequestHandler::OnAccountSelected(const GURL& idp_config_url,
         identity_selection_type_ != kExplicit, req_->rp_mode(),
         idp_info.provider->fields, disclosure_shown_for,
         idp_info.provider->params_json.value_or(""),
-        idp_info.provider->config->type);
+        idp_info.provider->config->federation);
   }
 
   network_manager_->SendTokenRequest(
@@ -2732,7 +2732,7 @@ void RequestHandler::MaybeShowNativeAppUi(
       /*is_auto_reauthn=*/false, GetRpMode(), info->provider->fields,
       /*disclosure_shown_for=*/{},
       info->provider->params_json.value_or(std::string()),
-      info->provider->config->type);
+      info->provider->config->federation);
 
   NativeAppRequestOptions request_options(
       idp_config_url, GetEmbeddingOrigin(), assertion_params,

@@ -88,8 +88,9 @@ struct IdentityProviderConfig {
   // Whether this config comes from the IDP registration API.
   bool from_idp_registration_api;
 
-  // When using registered IDPs, this contains the type of IDP requested.
-  string? type;
+  // When using registered IDPs, the URL of the federation that the RP
+  // requested. Only the registered IDPs that list it are offered.
+  string? federation;
 
   // Can be an empty string to be omitted in the request sent to the provider.
   string client_id;

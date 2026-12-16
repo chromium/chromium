@@ -87,7 +87,8 @@ struct CONTENT_EXPORT NativeAppRequestOptions {
   url::Origin rp_origin;
 
   // URL-encoded id_assertion_endpoint request parameters (client_id, nonce,
-  // mode, fields, params, type, ...). See ComputeUrlEncodedTokenPostData().
+  // mode, fields, params, federation, ...). See
+  // ComputeUrlEncodedTokenPostData().
   std::string assertion_params;
 
   // Account filtering hints. Per spec these are used by the user agent and are
@@ -111,9 +112,9 @@ struct CONTENT_EXPORT IdentityProviderMetadata {
   GURL brand_icon_url;
   GURL idp_login_url;
   std::string requested_label;
-  // For registered IdPs, the type is used to only show the accounts when the
-  // RP is compatible.
-  std::vector<std::string> types;
+  // The URLs of the federations that the IdP's accounts belong to. A registered
+  // IdP is only offered to an RP that requests one of them.
+  std::vector<std::string> federations;
   // The token formats that are supported.
   std::vector<std::string> formats;
   // The URL of the configuration endpoint. This is stored in

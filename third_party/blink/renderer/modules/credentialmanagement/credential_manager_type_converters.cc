@@ -920,9 +920,9 @@ TypeConverter<IdentityProviderRequestOptionsPtr,
   if (blink::RuntimeEnabledFeatures::FedCmIdPRegistrationEnabled() &&
       options.configURL() == "any") {
     mojo_options->config->from_idp_registration_api = true;
-    // We only set the `type` if `configURL` is 'any'.
-    if (options.hasType()) {
-      mojo_options->config->type = options.type();
+    // We only set the `federation` if `configURL` is 'any'.
+    if (options.hasFederation()) {
+      mojo_options->config->federation = options.federation();
     }
   } else {
     mojo_options->config->config_url = blink::KURL(options.configURL());

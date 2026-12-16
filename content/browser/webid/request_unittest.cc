@@ -49,7 +49,7 @@ TEST_F(RequestTest, PassiveModeAndNonceTracking) {
   auto idp1 = blink::mojom::IdentityProviderRequestOptions::New();
   idp1->config = blink::mojom::IdentityProviderConfig::New(
       GURL("https://idp1.example/fedcm.json"),
-      /*from_idp_registration_api=*/false, /*type=*/std::nullopt,
+      /*from_idp_registration_api=*/false, /*federation=*/std::nullopt,
       /*client_id=*/"");
   idp1->nonce = "nonce123";
   providers.push_back(std::move(idp1));
@@ -58,7 +58,7 @@ TEST_F(RequestTest, PassiveModeAndNonceTracking) {
   auto idp2 = blink::mojom::IdentityProviderRequestOptions::New();
   idp2->config = blink::mojom::IdentityProviderConfig::New(
       GURL("https://idp2.example/fedcm.json"),
-      /*from_idp_registration_api=*/false, /*type=*/std::nullopt,
+      /*from_idp_registration_api=*/false, /*federation=*/std::nullopt,
       /*client_id=*/"");
   idp2->nonce = "nonce456";
   idp2->params_json = "{\"nonce\": \"nonce456\"}";
@@ -68,7 +68,7 @@ TEST_F(RequestTest, PassiveModeAndNonceTracking) {
   auto idp3 = blink::mojom::IdentityProviderRequestOptions::New();
   idp3->config = blink::mojom::IdentityProviderConfig::New(
       GURL("https://idp3.example/fedcm.json"),
-      /*from_idp_registration_api=*/false, /*type=*/std::nullopt,
+      /*from_idp_registration_api=*/false, /*federation=*/std::nullopt,
       /*client_id=*/"");
   providers.push_back(std::move(idp3));
 
@@ -122,14 +122,14 @@ TEST_F(RequestTest, BuildStandardRequestDoesNotQueryRegistry) {
   auto idp1 = blink::mojom::IdentityProviderRequestOptions::New();
   idp1->config = blink::mojom::IdentityProviderConfig::New(
       GURL("https://idp1.example/fedcm.json"),
-      /*from_idp_registration_api=*/false, /*type=*/std::nullopt,
+      /*from_idp_registration_api=*/false, /*federation=*/std::nullopt,
       /*client_id=*/"");
   providers.push_back(std::move(idp1));
 
   auto idp2 = blink::mojom::IdentityProviderRequestOptions::New();
   idp2->config = blink::mojom::IdentityProviderConfig::New(
       GURL("https://idp2.example/fedcm.json"),
-      /*from_idp_registration_api=*/false, /*type=*/std::nullopt,
+      /*from_idp_registration_api=*/false, /*federation=*/std::nullopt,
       /*client_id=*/"");
   providers.push_back(std::move(idp2));
 
@@ -165,20 +165,20 @@ TEST_F(RequestTest, BuildExpandsRegisteredIdPsInline) {
   auto named1 = blink::mojom::IdentityProviderRequestOptions::New();
   named1->config = blink::mojom::IdentityProviderConfig::New(
       GURL("https://named1.example/fedcm.json"),
-      /*from_idp_registration_api=*/false, /*type=*/std::nullopt,
+      /*from_idp_registration_api=*/false, /*federation=*/std::nullopt,
       /*client_id=*/"");
   providers.push_back(std::move(named1));
 
   auto registered = blink::mojom::IdentityProviderRequestOptions::New();
   registered->config = blink::mojom::IdentityProviderConfig::New(
-      GURL(), /*from_idp_registration_api=*/true, /*type=*/std::nullopt,
+      GURL(), /*from_idp_registration_api=*/true, /*federation=*/std::nullopt,
       /*client_id=*/"");
   providers.push_back(std::move(registered));
 
   auto named2 = blink::mojom::IdentityProviderRequestOptions::New();
   named2->config = blink::mojom::IdentityProviderConfig::New(
       GURL("https://named2.example/fedcm.json"),
-      /*from_idp_registration_api=*/false, /*type=*/std::nullopt,
+      /*from_idp_registration_api=*/false, /*federation=*/std::nullopt,
       /*client_id=*/"");
   providers.push_back(std::move(named2));
 
@@ -196,28 +196,28 @@ TEST_F(RequestTest, BuildExpandsRegisteredIdPsInline) {
   auto expected_named1 = blink::mojom::IdentityProviderRequestOptions::New();
   expected_named1->config = blink::mojom::IdentityProviderConfig::New(
       GURL("https://named1.example/fedcm.json"),
-      /*from_idp_registration_api=*/false, /*type=*/std::nullopt,
+      /*from_idp_registration_api=*/false, /*federation=*/std::nullopt,
       /*client_id=*/"");
   expected_providers.push_back(std::move(expected_named1));
 
   auto expected_reg2 = blink::mojom::IdentityProviderRequestOptions::New();
   expected_reg2->config = blink::mojom::IdentityProviderConfig::New(
       GURL("https://registered2.example/fedcm.json"),
-      /*from_idp_registration_api=*/true, /*type=*/std::nullopt,
+      /*from_idp_registration_api=*/true, /*federation=*/std::nullopt,
       /*client_id=*/"");
   expected_providers.push_back(std::move(expected_reg2));
 
   auto expected_reg1 = blink::mojom::IdentityProviderRequestOptions::New();
   expected_reg1->config = blink::mojom::IdentityProviderConfig::New(
       GURL("https://registered1.example/fedcm.json"),
-      /*from_idp_registration_api=*/true, /*type=*/std::nullopt,
+      /*from_idp_registration_api=*/true, /*federation=*/std::nullopt,
       /*client_id=*/"");
   expected_providers.push_back(std::move(expected_reg1));
 
   auto expected_named2 = blink::mojom::IdentityProviderRequestOptions::New();
   expected_named2->config = blink::mojom::IdentityProviderConfig::New(
       GURL("https://named2.example/fedcm.json"),
-      /*from_idp_registration_api=*/false, /*type=*/std::nullopt,
+      /*from_idp_registration_api=*/false, /*federation=*/std::nullopt,
       /*client_id=*/"");
   expected_providers.push_back(std::move(expected_named2));
 
@@ -243,14 +243,14 @@ TEST_F(RequestTest, BuildRegisteredPlaceholderWithEmptyRegistry) {
 
   auto registered = blink::mojom::IdentityProviderRequestOptions::New();
   registered->config = blink::mojom::IdentityProviderConfig::New(
-      GURL(), /*from_idp_registration_api=*/true, /*type=*/std::nullopt,
+      GURL(), /*from_idp_registration_api=*/true, /*federation=*/std::nullopt,
       /*client_id=*/"");
   providers.push_back(std::move(registered));
 
   auto named = blink::mojom::IdentityProviderRequestOptions::New();
   named->config = blink::mojom::IdentityProviderConfig::New(
       GURL("https://named.example/fedcm.json"),
-      /*from_idp_registration_api=*/false, /*type=*/std::nullopt,
+      /*from_idp_registration_api=*/false, /*federation=*/std::nullopt,
       /*client_id=*/"");
   providers.push_back(std::move(named));
 
@@ -266,7 +266,7 @@ TEST_F(RequestTest, BuildRegisteredPlaceholderWithEmptyRegistry) {
   auto expected_named = blink::mojom::IdentityProviderRequestOptions::New();
   expected_named->config = blink::mojom::IdentityProviderConfig::New(
       GURL("https://named.example/fedcm.json"),
-      /*from_idp_registration_api=*/false, /*type=*/std::nullopt,
+      /*from_idp_registration_api=*/false, /*federation=*/std::nullopt,
       /*client_id=*/"");
   expected_providers.push_back(std::move(expected_named));
 

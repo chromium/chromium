@@ -167,7 +167,7 @@ class IdpTestServer {
     std::string vc_issuance_endpoint_url;
     std::string metrics_endpoint_url;
     std::string login_url;
-    std::vector<std::string> types;
+    std::vector<std::string> federations;
     std::map<std::string,
              base::RepeatingCallback<std::unique_ptr<HttpResponse>(
                  const HttpRequest&)>>
@@ -261,7 +261,7 @@ class IdpTestServer {
       map["disconnect_endpoint"] =
           "\"" + details.disconnect_endpoint_url + "\"";
     }
-    std::string content = ConvertToJsonDictionary(map, details.types);
+    std::string content = ConvertToJsonDictionary(map, details.federations);
     response.set_code(details.status_code);
     response.set_content(content);
     response.set_content_type(details.content_type);
@@ -277,15 +277,15 @@ class IdpTestServer {
 
   std::string ConvertToJsonDictionary(
       const std::map<std::string, std::string>& data,
-      const std::vector<std::string>& types) {
+      const std::vector<std::string>& federations) {
     std::string out = "{";
     for (auto it : data) {
       out += "\"" + it.first + "\":" + it.second + ",";
     }
-    if (!types.empty()) {
-      out += "\"types\":[";
-      for (const auto& type : types) {
-        out += "\"" + type + "\",";
+    if (!federations.empty()) {
+      out += "\"federations\":[";
+      for (const auto& federation : federations) {
+        out += "\"" + federation + "\",";
       }
       out[out.length() - 1] = ']';
       // Adding comma which will be replaced when setting '}'.
@@ -432,7 +432,7 @@ class WebIdBrowserTest : public ContentBrowserTest {
             /*vc_issuance_endpoint_url=*/std::string(),
             /*metrics_endpoint_url=*/std::string(),
             login_url,
-            /*types=*/{},
+            /*federations=*/{},
             servlets};
   }
 
@@ -736,12 +736,13 @@ IN_PROC_BROWSER_TEST_F(WebIdIdPRegistryBrowserTest, UseRegistry) {
   histogram_tester_.ExpectTotalCount("Blink.FedCm.AccountsRequestSent", 0);
 }
 
-// Verify that when type is requested, an IDP not matching it will not show
-// up.
-IN_PROC_BROWSER_TEST_F(WebIdIdPRegistryBrowserTest, RegistryWithTypeNoMatch) {
+// Verify that when a federation is requested, an IDP that doesn't list it will
+// not show up.
+IN_PROC_BROWSER_TEST_F(WebIdIdPRegistryBrowserTest,
+                       RegistryWithFederationNoMatch) {
   GURL configURL = GURL(BaseIdpUrl());
   auto details = BuildValidConfigDetails();
-  details.types = {"idp_type"};
+  details.federations = {"https://federation.example"};
   idp_server()->SetConfigResponseDetails(details);
 
   // We navigate to the IdP's configURL so that we can run
@@ -772,7 +773,7 @@ IN_PROC_BROWSER_TEST_F(WebIdIdPRegistryBrowserTest, RegistryWithTypeNoMatch) {
                 nonce: "1234",
                 configURL: "any",
                 clientId: "https://rp.example",
-                type: "no_match"
+                federation: "https://no-match.example"
               }]
             }
           });
@@ -786,9 +787,9 @@ IN_PROC_BROWSER_TEST_F(WebIdIdPRegistryBrowserTest, RegistryWithTypeNoMatch) {
 
   WebContentsConsoleObserver console_observer(shell()->web_contents());
   console_observer.SetPattern(
-      "The requested IdP type did not match the registered IdP.");
+      "The registered IdP doesn't list the requested federation.");
 
-  // If the IdP does not have type set, it should not show up.
+  // If the IdP does not list any federation, it should not show up.
   idp_server()->SetConfigResponseDetails(BuildValidConfigDetails());
   EXPECT_EQ(expected_error, ExtractJsError(EvalJs(shell(), get_script)));
   ASSERT_TRUE(console_observer.Wait());
@@ -796,12 +797,13 @@ IN_PROC_BROWSER_TEST_F(WebIdIdPRegistryBrowserTest, RegistryWithTypeNoMatch) {
   histogram_tester_.ExpectTotalCount("Blink.FedCm.AccountsRequestSent", 0);
 }
 
-// Verify that when the type of the registered IdP matches the requested one,
-// the FedCM flow is successful.
-IN_PROC_BROWSER_TEST_F(WebIdIdPRegistryBrowserTest, RegistryWithTypeMatch) {
+// Verify that when the registered IdP lists the requested federation, the FedCM
+// flow is successful.
+IN_PROC_BROWSER_TEST_F(WebIdIdPRegistryBrowserTest,
+                       RegistryWithFederationMatch) {
   GURL configURL = GURL(BaseIdpUrl());
   auto details = BuildValidConfigDetails();
-  details.types = {"type_no_match", "idp_type"};
+  details.federations = {"https://other.example", "https://federation.example"};
   idp_server()->SetConfigResponseDetails(details);
 
   NavigateToIdpToRegisterAndSetLoginStatus(configURL);
@@ -818,7 +820,7 @@ IN_PROC_BROWSER_TEST_F(WebIdIdPRegistryBrowserTest, RegistryWithTypeMatch) {
                 nonce: "1234",
                 configURL: "any",
                 clientId: "https://rp.example",
-                type: "idp_type"
+                federation: "https://federation.example"
               }]
             }
           });

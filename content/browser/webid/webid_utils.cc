@@ -341,7 +341,7 @@ std::string GetConsoleErrorMessageFromResult(FederatedRequestResult status) {
       return "FedCM is not supported on an opaque origin.";
     }
     case FederatedRequestResult::kTypeNotMatching: {
-      return "The requested IdP type did not match the registered IdP.";
+      return "The registered IdP doesn't list the requested federation.";
     }
     case FederatedRequestResult::kUiDismissedNoEmbargo: {
       return "Prompt dismissed. API exponential cool down not "

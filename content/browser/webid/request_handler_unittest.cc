@@ -17,6 +17,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
+#include "base/strings/escape.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -182,7 +183,7 @@ struct IdentityProviderParameters {
   const char* domain_hint;
   std::optional<std::vector<std::string>> fields;
   const char* params_json;
-  std::optional<std::string> type;
+  std::optional<std::string> federation;
   bool from_idp_registration_api = false;
 };
 
@@ -236,7 +237,7 @@ struct MockConfig {
   std::optional<SkColor> brand_background_color;
   std::optional<SkColor> brand_text_color;
   std::string requested_label;
-  std::vector<std::string> types;
+  std::vector<std::string> federations;
 };
 
 struct MockIdpInfo {
@@ -431,7 +432,7 @@ class TestIdpNetworkRequestManager : public MockIdpNetworkRequestManager {
     idp_metadata.brand_icon_url = GURL(kIdpBrandIconUrl);
     idp_metadata.brand_text_color = config.brand_text_color;
     idp_metadata.requested_label = config.requested_label;
-    idp_metadata.types = config.types;
+    idp_metadata.federations = config.federations;
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(std::move(callback),
@@ -1530,8 +1531,8 @@ class RequestHandlerTest : public RenderViewHostImplTestHarness {
       if (identity_provider.params_json) {
         options->params_json = identity_provider.params_json;
       }
-      if (identity_provider.type) {
-        options->config->type = *identity_provider.type;
+      if (identity_provider.federation) {
+        options->config->federation = *identity_provider.federation;
       }
       idp_ptrs.push_back(std::move(options));
     }
@@ -4501,20 +4502,20 @@ TEST_F(RequestHandlerTest, RegisteredIdpInIdAssertion) {
   std::unique_ptr<IdpNetworkRequestManagerParamChecker> checker =
       std::make_unique<IdpNetworkRequestManagerParamChecker>();
   RequestParameters request = kDefaultRequestParameters;
-  constexpr char kType[] = "someType";
-  request.identity_providers[0].type = kType;
+  constexpr char kFederation[] = "https://federation.example";
+  request.identity_providers[0].federation = kFederation;
   checker->SetExpectedTokenPostData(
       "client_id=" + std::string(kClientId) + "&nonce=" + std::string(kNonce) +
       "&account_id=" + std::string(kAccountId) + "&disclosure_text_shown=true" +
       "&is_auto_selected=false&mode=passive&fields=name,email,picture&"
       "disclosure_shown_for="
       "name,email,picture"
-      "&type=" +
-      kType);
+      "&federation=" +
+      base::EscapeUrlEncodedData(kFederation, /*use_plus=*/true));
   SetNetworkRequestManager(std::move(checker));
 
   MockConfiguration config = kConfigurationValid;
-  config.idp_info[kProviderUrlFull].config.types = {kType};
+  config.idp_info[kProviderUrlFull].config.federations = {kFederation};
   RunTest(request, kExpectationSuccess, config);
 }
 

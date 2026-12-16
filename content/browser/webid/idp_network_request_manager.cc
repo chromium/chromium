@@ -102,7 +102,7 @@ constexpr char kVcIssuanceEndpoint[] = "vc_issuance_endpoint";
 constexpr char kClientMetadataEndpointKey[] = "client_metadata_endpoint";
 constexpr char kMetricsEndpoint[] = "metrics_endpoint";
 constexpr char kDisconnectEndpoint[] = "disconnect_endpoint";
-constexpr char kTypesKey[] = "types";
+constexpr char kFederationsKey[] = "federations";
 constexpr char kFormatsKey[] = "formats";
 constexpr char kAccountLabelKey[] = "account_label";
 
@@ -368,11 +368,11 @@ void OnConfigParsed(const GURL& provider,
   }
 
   if (IsIdPRegistrationEnabled()) {
-    const base::ListValue* types = result->FindList(kTypesKey);
-    if (types) {
-      for (const auto& type : *types) {
-        if (type.is_string()) {
-          idp_metadata.types.push_back(type.GetString());
+    const base::ListValue* federations = result->FindList(kFederationsKey);
+    if (federations) {
+      for (const auto& federation : *federations) {
+        if (federation.is_string()) {
+          idp_metadata.federations.push_back(federation.GetString());
         }
       }
     }

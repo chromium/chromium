@@ -30,7 +30,7 @@ std::string ComputeUrlEncodedTokenPostData(
     const std::optional<std::vector<std::string>>& fields,
     const std::vector<std::string>& disclosure_shown_for,
     const std::string& params_json,
-    const std::optional<std::string>& type);
+    const std::optional<std::string>& federation);
 
 // Resolves an IdP-supplied error URL against `idp_url` and classifies it
 // relative to `idp_url`'s origin. `url` may be null, empty, or relative.
