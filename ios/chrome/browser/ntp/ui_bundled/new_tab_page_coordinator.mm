@@ -684,7 +684,6 @@
 }
 
 - (void)didNavigateAwayFromNTP {
-  [self cancelOmniboxEdit];
   [self dismissCustomizationMenu];
   [self.NTPMediator saveNTPScrollPositionForWebState:self.webState];
   [self updateNTPIsVisible:NO];
@@ -1384,7 +1383,6 @@
   }
   [self.feedHeaderViewController updateForDefaultSearchEngineChanged];
   [self updateFeedLayout];
-  [self cancelOmniboxEdit];
   if (!IsNTPRedesignEnabled()) {
     [self.NTPViewController setContentOffsetToTop];
   }
@@ -1993,13 +1991,6 @@
 }
 
 #pragma mark - Private
-
-// Hides the composebox when omnibox edit state should be cancelled.
-- (void)cancelOmniboxEdit {
-  id<BrowserCoordinatorCommands> browserCoordinatorHandler = HandlerForProtocol(
-      self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
-  [browserCoordinatorHandler hideComposebox];
-}
 
 // Notifies `TipsManagerIOS` that the user engaged with AI Mode.
 - (void)notifyAIModeUsedSignal {
