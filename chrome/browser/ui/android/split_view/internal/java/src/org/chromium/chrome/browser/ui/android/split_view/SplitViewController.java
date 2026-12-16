@@ -13,6 +13,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.window.layout.WindowMetricsCalculator;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabmodel.SplitTabData;
@@ -29,6 +30,8 @@ import java.util.List;
 /** Per-window controller in the Split View feature layer coordinating Split View user journeys. */
 @NullMarked
 final class SplitViewController {
+    private static final int SPLIT_PANE_COUNT = 2;
+
     private final Activity mActivity;
 
     SplitViewController(Activity activity) {
@@ -95,6 +98,94 @@ final class SplitViewController {
             return false;
         }
         return true;
+    }
+
+    /**
+     * Separates the Split View identified by {@code splitId}, keeping both tabs open as individual
+     * tabs.
+     *
+     * @param tabModel The {@link TabModel} owning the Split View.
+     * @param splitId The {@link SplitTabId} to separate.
+     * @return {@code true} if the Split View was separated, or {@code false} if not found.
+     */
+    boolean separateViews(TabModel tabModel, SplitTabId splitId) {
+        if (tabModel.getSplitTabData(splitId) == null) {
+            return false;
+        }
+
+        tabModel.unsplit(splitId);
+        return true;
+    }
+
+    /**
+     * Closes the tab at {@code paneIndex} in the Split View identified by {@code splitId} with undo
+     * support, leaving the partner tab open as an individual tab.
+     *
+     * @param tabModel The {@link TabModel} owning the Split View.
+     * @param splitId The {@link SplitTabId} of the Split View.
+     * @param paneIndex Zero-based logical index of the pane to close (0 for start/top, 1 for
+     *     end/bottom).
+     * @return {@code true} if pane closure was initiated, or {@code false} if {@code splitId} was
+     *     not found, {@code paneIndex} was invalid, or the target tab was already closing or
+     *     destroyed.
+     */
+    boolean closePane(TabModel tabModel, SplitTabId splitId, int paneIndex) {
+        if (paneIndex < 0 || paneIndex >= SPLIT_PANE_COUNT) {
+            return false;
+        }
+
+        SplitTabData splitData = tabModel.getSplitTabData(splitId);
+        if (splitData == null) {
+            return false;
+        }
+        if (splitData.tabs.size() != SPLIT_PANE_COUNT) {
+            throw new IllegalStateException(
+                    "Split "
+                            + splitId
+                            + " expected "
+                            + SPLIT_PANE_COUNT
+                            + " tabs, found "
+                            + splitData.tabs.size()
+                            + ".");
+        }
+
+        Tab targetTab = splitData.tabs.get(paneIndex);
+        if (targetTab.isClosing() || targetTab.isDestroyed()) {
+            return false;
+        }
+
+        tabModel.getTabRemover()
+                .closeTabs(
+                        TabClosureParams.closeTab(targetTab).allowUndo(true).build(),
+                        /* allowDialog= */ true);
+        return true;
+    }
+
+    /**
+     * Toggles the Split View identified by {@code splitId} between {@link
+     * SplitTabLayout#SIDE_BY_SIDE} and {@link SplitTabLayout#STACKED}, resetting the split ratio to
+     * {@link SplitTabVisualData#DEFAULT_SPLIT_RATIO}.
+     *
+     * @param tabModel The {@link TabModel} owning the Split View.
+     * @param splitId The {@link SplitTabId} whose layout should be toggled.
+     * @return The updated {@link SplitTabVisualData}, or {@code null} if {@code splitId} was not
+     *     found.
+     */
+    @Nullable SplitTabVisualData toggleLayout(TabModel tabModel, SplitTabId splitId) {
+        SplitTabData splitData = tabModel.getSplitTabData(splitId);
+        if (splitData == null) {
+            return null;
+        }
+
+        @SplitTabLayout
+        int toggledLayout =
+                splitData.visualData.getSplitLayout() == SplitTabLayout.SIDE_BY_SIDE
+                        ? SplitTabLayout.STACKED
+                        : SplitTabLayout.SIDE_BY_SIDE;
+        SplitTabVisualData updatedVisualData =
+                new SplitTabVisualData(toggledLayout, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
+        tabModel.setSplitTabVisualData(splitId, updatedVisualData);
+        return updatedVisualData;
     }
 
     @VisibleForTesting
