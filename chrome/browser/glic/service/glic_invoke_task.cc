@@ -7,6 +7,7 @@
 #include <optional>
 #include <string_view>
 #include <utility>
+#include <variant>
 
 #include "base/barrier_closure.h"
 #include "base/functional/bind.h"
@@ -25,10 +26,13 @@
 #include "chrome/browser/glic/selection/selection_context.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/common/chrome_features.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
+#include "ui/base/base_window.h"
 
 namespace glic {
 
@@ -212,23 +216,75 @@ void SetTabPendingActuationTask::OnSequenceCompleted(bool success) {
   }
 }
 
-ShowInstanceTask::ShowInstanceTask(GlicInstanceImpl& instance,
-                                   ShowOptions options,
-                                   base::OnceCallback<void(bool)> on_shown)
+ShowInstanceTask::ShowInstanceTask(
+    GlicInstanceImpl& instance,
+    ShowOptions options,
+    bool activate_surface,
+    base::OnceCallback<void(bool)> on_shown,
+    base::OnceCallback<void(GlicInvokeError)> error_callback)
     : instance_(instance),
       options_(std::move(options)),
-      on_shown_(std::move(on_shown)) {}
+      activate_surface_(activate_surface),
+      on_shown_(std::move(on_shown)),
+      error_callback_(std::move(error_callback)) {}
 
 ShowInstanceTask::~ShowInstanceTask() = default;
 
 void ShowInstanceTask::Start(base::OnceClosure done_callback) {
   base::WeakPtr<GlicInstanceImpl> weak_instance = instance_->GetWeakPtr();
+  base::WeakPtr<ShowInstanceTask> weak_this = weak_ptr_factory_.GetWeakPtr();
+  if (activate_surface_ && options_) {
+    if (auto* side_panel_options =
+            std::get_if<SidePanelShowOptions>(&options_->embedder_options)) {
+      // Keep `options_` owned by `this` during activation so that if
+      // `ActivateTab()` or `window->Activate()` synchronously closes the tab,
+      // `~GlicInvokeHandler()` -> `~ShowInstanceTask()` destroys
+      // `SidePanelShowOptions::tab` (`raw_ref`) before `~TabInterface()`.
+      const tabs::TabHandle tab_handle = side_panel_options->tab->GetHandle();
+      // Suppress automatic activation (`OnBrowserActivated` /
+      // `OnBoundTabActivated`) so switching to a backgrounded side panel does
+      // not synchronously hijack `Show()` with `kReshowInactive` or schedule an
+      // async focus-stealing reshow.
+      base::ScopedClosureRunner automatic_activation_suppression =
+          instance_->SuppressAutomaticActivation();
+      if (BrowserWindowInterface* target_browser =
+              side_panel_options->tab->GetBrowserWindowInterface()) {
+        if (!side_panel_options->tab->IsActivated()) {
+          if (auto* tab_list = TabListInterface::From(target_browser)) {
+            tab_list->ActivateTab(tab_handle);
+          }
+          if (!weak_this) {
+            return;
+          }
+        }
+        // Re-fetch after ActivateTab() in case tab/window state changed.
+        if (tabs::TabInterface* live_tab = tab_handle.Get()) {
+          if (BrowserWindowInterface* live_browser =
+                  live_tab->GetBrowserWindowInterface()) {
+            if (auto* window = live_browser->GetWindow()) {
+              window->Activate();
+            }
+          }
+        }
+      }
+      if (!weak_this || !weak_instance) {
+        return;
+      }
+      if (!tab_handle.Get()) {
+        options_.reset();
+        if (error_callback_) {
+          std::move(error_callback_).Run(GlicInvokeError::kTabClosed);
+        }
+        return;
+      }
+    }
+  }
   auto on_shown = std::move(on_shown_);
-  if (options_) {
+  if (auto options = std::exchange(options_, std::nullopt)) {
     // Move `options_` and `on_shown_` out before `Show()`, as `Show()` can
     // synchronously close the embedder and cancel/destroy the owning
     // `GlicInvokeHandler` (and `this`).
-    instance_->Show(*std::exchange(options_, std::nullopt));
+    weak_instance->Show(std::move(*options));
   }
   if (on_shown) {
     std::move(on_shown).Run(weak_instance && weak_instance->IsShowing());

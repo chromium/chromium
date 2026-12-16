@@ -171,7 +171,9 @@ class ShowInstanceTask : public GlicInvokeTask {
 
   ShowInstanceTask(GlicInstanceImpl& instance,
                    ShowOptions options,
-                   base::OnceCallback<void(bool)> on_shown);
+                   bool activate_surface,
+                   base::OnceCallback<void(bool)> on_shown,
+                   base::OnceCallback<void(GlicInvokeError)> error_callback);
   ~ShowInstanceTask() override;
   void Start(base::OnceClosure done_callback) override;
 
@@ -180,7 +182,10 @@ class ShowInstanceTask : public GlicInvokeTask {
   // GlicInstanceCoordinatorImpl and its lifetime is tied to the instance.
   const base::raw_ref<GlicInstanceImpl> instance_;
   std::optional<ShowOptions> options_;
+  const bool activate_surface_;
   base::OnceCallback<void(bool)> on_shown_;
+  base::OnceCallback<void(GlicInvokeError)> error_callback_;
+  base::WeakPtrFactory<ShowInstanceTask> weak_ptr_factory_{this};
 };
 
 // Task that sets up the instance for a hidden panel.

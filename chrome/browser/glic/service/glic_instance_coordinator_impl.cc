@@ -1038,17 +1038,25 @@ GlicInvocationHandle GlicInstanceCoordinatorImpl::InvokeInternal(
       std::holds_alternative<LastActiveOrNew>(options.target.surface);
   if (auto* last_active_or_new =
           std::get_if<LastActiveOrNew>(&options.target.surface)) {
+    const bool activate_surface = last_active_or_new->activate_surface;
+    const bool open_in_foreground = last_active_or_new->open_in_foreground;
     std::optional<Target::Surface> last_active =
         instance->GetLastActiveSurface();
     if (last_active) {
       options.target.surface = *last_active;
     } else {
-      options.target.surface = NewTab{last_active_or_new->window,
-                                      last_active_or_new->open_in_foreground};
+      options.target.surface =
+          NewTab{last_active_or_new->window, open_in_foreground};
     }
 
     if (!resolve_surface()) {
       return nullptr;
+    }
+
+    if (auto* tab_surface =
+            std::get_if<GlicInvokeHandler::TabSurface>(&resolved_target)) {
+      tab_surface->activate =
+          activate_surface && (last_active.has_value() || open_in_foreground);
     }
   }
 

@@ -542,9 +542,13 @@ void GlicInvokeHandler::Invoke() {
   };
 
   if (should_show_panel) {
+    const auto* tab_surface = std::get_if<TabSurface>(&resolved_target_);
+    const bool activate_surface = tab_surface && tab_surface->activate;
     tasks.push_back(std::make_unique<ShowInstanceTask>(
-        *instance_, show_options,
+        *instance_, show_options, activate_surface,
         base::BindOnce(&GlicInvokeHandler::OnShowInstanceCompleted,
+                       weak_ptr_factory_.GetWeakPtr()),
+        base::BindOnce(&GlicInvokeHandler::OnError,
                        weak_ptr_factory_.GetWeakPtr())));
     if (!wait_for_panel_stabilization) {
       maybe_enqueue_on_panel_opened();

@@ -511,6 +511,8 @@ void LogGlicInvokeOptions(const GlicInvokeOptions& options,
                  base::StringPrintf("%p", last_active_or_new.window.get()),
                  ", open_in_foreground: ",
                  last_active_or_new.open_in_foreground ? "true" : "false",
+                 ", activate_surface: ",
+                 last_active_or_new.activate_surface ? "true" : "false",
                  " }"}));
           }},
       options.target.surface);

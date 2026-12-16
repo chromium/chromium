@@ -109,7 +109,9 @@ GlicSidePanelCoordinator* GlicInactiveSidePanelUi::GetGlicSidePanelCoordinator()
 void GlicInactiveSidePanelUi::OnSidePanelStateChanged(
     GlicSidePanelCoordinator::State state) {
   if (state == GlicSidePanelCoordinator::State::kShown && tab_) {
-    delegate_->Show(ShowOptions::ForSidePanel(*tab_));
+    if (!delegate_->IsAutomaticActivationSuppressed()) {
+      delegate_->Show(ShowOptions::ForSidePanel(*tab_));
+    }
   } else if (state == GlicSidePanelCoordinator::State::kClosed && tab_) {
     delegate_->DidCloseFor(SidePanelEmbedderKey{*tab_},
                            EmbedderCloseReason::kExplicitlyClosed);

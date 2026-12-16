@@ -14,6 +14,7 @@
 #include "base/auto_reset.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
@@ -357,8 +358,7 @@ void GlicInstanceImpl::NotifyInstanceChanged() {
 #endif
 }
 
-GlicInstanceImpl::EmbedderEntry::EmbedderEntry()
-    : last_active_time(base::Time::Now()) {}
+GlicInstanceImpl::EmbedderEntry::EmbedderEntry() = default;
 GlicInstanceImpl::EmbedderEntry::~EmbedderEntry() = default;
 GlicInstanceImpl::EmbedderEntry::EmbedderEntry(EmbedderEntry&&) = default;
 GlicInstanceImpl::EmbedderEntry& GlicInstanceImpl::EmbedderEntry::operator=(
@@ -1461,6 +1461,19 @@ std::vector<raw_ptr<tabs::TabInterface>> GlicInstanceImpl::GetBoundTabs()
 }
 
 std::optional<Target::Surface> GlicInstanceImpl::GetLastActiveSurface() const {
+  auto key_to_surface = [](const EmbedderKey& key) {
+    return std::visit(
+        absl::Overload{[](const SidePanelEmbedderKey& sp_key) {
+                         return Target::Surface(sp_key.tab->GetHandle());
+                       },
+                       [](const FloatingEmbedderKey&) {
+                         return Target::Surface(Floating());
+                       }},
+        key);
+  };
+  if (active_embedder_key_.has_value()) {
+    return key_to_surface(*active_embedder_key_);
+  }
   if (embedders_.empty()) {
     // A side panel closed and unbound during an experimental triggering
     // session leaves its tab pinned (DeferUnusedTabUnpinOnUnbind). That tab is
@@ -1479,25 +1492,35 @@ std::optional<Target::Surface> GlicInstanceImpl::GetLastActiveSurface() const {
       embedders_.begin(), embedders_.end(), [](const auto& a, const auto& b) {
         return a.second.last_active_time < b.second.last_active_time;
       });
-  return std::visit(
-      absl::Overload{[](const SidePanelEmbedderKey& sp_key) {
-                       return Target::Surface(sp_key.tab->GetHandle());
-                     },
-                     [](const FloatingEmbedderKey&) {
-                       return Target::Surface(Floating());
-                     }},
-      most_recent->first);
+  return key_to_surface(most_recent->first);
+}
+
+base::ScopedClosureRunner GlicInstanceImpl::SuppressAutomaticActivation() {
+  ++automatic_activation_suppression_count_;
+  return base::ScopedClosureRunner(base::BindOnce(
+      [](base::WeakPtr<GlicInstanceImpl> self) {
+        if (self) {
+          CHECK_GT(self->automatic_activation_suppression_count_, 0);
+          --self->automatic_activation_suppression_count_;
+        }
+      },
+      weak_ptr_factory_.GetWeakPtr()));
 }
 
 glic::mojom::ConversationInfoPtr GlicInstanceImpl::GetConversationInfo() const {
   return conversation_info_->Clone();
 }
 
+bool GlicInstanceImpl::IsAutomaticActivationSuppressed() const {
+  return automatic_activation_suppression_count_ > 0;
+}
+
 // Automatic activation should be suppressed if a floating embedder is active.
 // The floating UI is a more deliberate user choice, and we don't want a
 // tab switch to unexpectedly close the floating UI.
 bool GlicInstanceImpl::ShouldDoAutomaticActivation() const {
-  if (is_in_show_ || IsAnyBrowserLockedFullscreen()) {
+  if (is_in_show_ || IsAutomaticActivationSuppressed() ||
+      IsAnyBrowserLockedFullscreen()) {
     return false;
   }
   return !active_embedder_key_.has_value() ||

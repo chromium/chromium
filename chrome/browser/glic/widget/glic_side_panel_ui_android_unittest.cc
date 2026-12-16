@@ -136,6 +136,11 @@ class FakeGlicSidePanelCoordinator : public GlicSidePanelCoordinator {
                             : nullptr;
   }
 
+  void NotifyStateChanged(State state) {
+    state_ = state;
+    state_callbacks_.Notify(state_);
+  }
+
  private:
   State state_ = State::kShown;
   std::unique_ptr<GlicCoBrowseViews> co_browse_views_;
@@ -156,13 +161,20 @@ class FakeGlicUiEmbedderDelegate : public GlicUiEmbedder::Delegate {
       mojom::WebClientHandler::SwitchConversationCallback callback) override {}
   void DidCloseFor(EmbedderKey key, EmbedderCloseReason reason) override {}
   Host& host() override { return *host_; }
-  void Show(ShowOptions options) override {}
+  void Show(ShowOptions options) override { ++show_count_; }
+  bool IsAutomaticActivationSuppressed() const override {
+    return automatic_activation_suppressed_;
+  }
   void Detach(tabs::TabInterface& tab) override {}
   void Attach(tabs::TabHandle tab) override {}
   void UpdatePanelState() override {}
   void AcceptNativeFre() override { ++accept_count_; }
 
   int accept_count() const { return accept_count_; }
+  int show_count() const { return show_count_; }
+  void set_automatic_activation_suppressed(bool suppressed) {
+    automatic_activation_suppressed_ = suppressed;
+  }
 
   const std::vector<bool>& activation_changes() const {
     return activation_changes_;
@@ -176,6 +188,8 @@ class FakeGlicUiEmbedderDelegate : public GlicUiEmbedder::Delegate {
   raw_ref<Host> host_;
   std::vector<bool> activation_changes_;
   int accept_count_ = 0;
+  int show_count_ = 0;
+  bool automatic_activation_suppressed_ = false;
 };
 
 // Minimal ui::BaseWindow stub. Only activation is meaningful here; everything
@@ -905,6 +919,23 @@ TEST_F(GlicSidePanelUiAndroidTest, NativeFreLatchSurvivesActiveInactiveReshow) {
   // Consenting cleared the latch rather than only masking it.
   SetFreCompleted(false);
   EXPECT_FALSE(coordinator.GetCoBrowseViews()->IsShowingNativeFreForTesting());
+}
+
+TEST_F(GlicSidePanelUiAndroidTest,
+       InactiveSidePanelRespectsAutomaticActivationSuppression) {
+  AttachBrowserWindowToTab();
+  FakeGlicSidePanelCoordinator coordinator(tab().get());
+
+  auto inactive_ui =
+      GlicInactiveSidePanelUi::CreateForBackgroundTab(tab(), delegate());
+
+  delegate().set_automatic_activation_suppressed(true);
+  coordinator.NotifyStateChanged(GlicSidePanelCoordinator::State::kShown);
+  EXPECT_EQ(delegate().show_count(), 0);
+
+  delegate().set_automatic_activation_suppressed(false);
+  coordinator.NotifyStateChanged(GlicSidePanelCoordinator::State::kShown);
+  EXPECT_EQ(delegate().show_count(), 1);
 }
 
 class GlicSidePanelUiAndroidConsentTest : public GlicSidePanelUiAndroidTest {

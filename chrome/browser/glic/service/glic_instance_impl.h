@@ -57,6 +57,10 @@ class BrowserWindowInterface;
 class GlobalBrowserCollection;
 class Profile;
 
+namespace base {
+class ScopedClosureRunner;
+}  // namespace base
+
 namespace tabs {
 class TabInterface;
 }
@@ -331,6 +335,11 @@ class GlicInstanceImpl : public GlicInstance,
   tabs::TabInterface* GetTabFromEmbedderKey(const EmbedderKey& key) const;
 
   std::optional<Target::Surface> GetLastActiveSurface() const;
+  // Suppresses automatic embedder activation (`OnBrowserActivated`,
+  // `OnBoundTabActivated`, and inactive side-panel state notifications) while
+  // the returned runner is alive. Safe if this instance is destroyed before the
+  // runner.
+  [[nodiscard]] base::ScopedClosureRunner SuppressAutomaticActivation();
   base::CallbackListSubscription AddConversationInfoChangedCallback(
       base::RepeatingCallback<void(const mojom::ConversationInfo&)> callback);
   void CancelTask() override;
@@ -408,6 +417,7 @@ class GlicInstanceImpl : public GlicInstance,
   void Detach(tabs::TabInterface& tab) override;
   void Attach(tabs::TabHandle tab) override;
   void AcceptNativeFre() override;
+  bool IsAutomaticActivationSuppressed() const override;
 
   // GlicInstance:
   ObservableValueView<mojom::PanelState>& GetPanelState() const override;
@@ -660,6 +670,7 @@ class GlicInstanceImpl : public GlicInstance,
   // and suppress automatic activations triggered by synchronous side effects
   // (e.g. window activation changes during embedder transitions).
   bool is_in_show_ = false;
+  int automatic_activation_suppression_count_ = 0;
 
   // True if we should suppress showing the panel when a tab is added to a task.
   bool suppress_show_on_tab_added_to_task_ = false;

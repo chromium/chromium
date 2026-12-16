@@ -2165,7 +2165,107 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorBrowserTest,
 
   ASSERT_OK(WaitForSidePanelState(
       tab, GlicSidePanelCoordinator::State::kBackgrounded));
+  EXPECT_EQ(GetTabListInterface()->GetActiveTab(), new_tab);
   EXPECT_FALSE(instance->HasActiveEmbedder());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicInstanceCoordinatorBrowserTest,
+    LastActiveOrNewSurface_ActivateSurfaceActivatesBackgroundTab) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
+  auto instance_id = instance->id();
+
+  PreventDeletionOnClose(instance);
+  ASSERT_OK(CloseGlicForTabAndWait(tab));
+
+  tabs::TabInterface* other_tab = CreateAndActivateTab(GURL("about:blank"));
+  ASSERT_NE(tab, other_tab);
+
+  GlicInvokeOptions options(Target(LastActiveOrNew{.activate_surface = true}),
+                            glic::mojom::InvocationSource::kOsButton);
+  options.target.conversation = instance_id;
+
+  coordinator().Invoke(std::move(options));
+
+  ASSERT_OK(WaitForGlicOpen(instance));
+  EXPECT_EQ(GetTabListInterface()->GetActiveTab(), tab);
+  EXPECT_TRUE(tab->IsActivated());
+  ASSERT_OK(
+      WaitForSidePanelState(tab, GlicSidePanelCoordinator::State::kShown));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicInstanceCoordinatorBrowserTest,
+    LastActiveOrNewSurface_ActivateSurfaceActivatesOtherBrowserWindow) {
+  SKIP_TEST_FOR_NON_DESKTOP_ANDROID();
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
+  auto instance_id = instance->id();
+
+  PreventDeletionOnClose(instance);
+  ASSERT_OK(CloseGlicForTabAndWait(tab));
+
+  // Background `tab` inside its own window as well so both tab activation and
+  // cross-window activation are exercised together.
+  tabs::TabInterface* other_tab = CreateAndActivateTab(GURL("about:blank"));
+  ASSERT_NE(tab, other_tab);
+
+  BrowserWindowInterface* other_browser = CreateAdditionalBrowserWindow();
+
+  GlicInvokeOptions options(Target(LastActiveOrNew{.window = other_browser,
+                                                   .activate_surface = true}),
+                            glic::mojom::InvocationSource::kOsButton);
+  options.target.conversation = instance_id;
+
+  coordinator().Invoke(std::move(options));
+
+  ASSERT_OK(WaitForWindowActive(GetBrowser()));
+  ASSERT_OK(WaitForGlicOpen(instance));
+  EXPECT_EQ(TabListInterface::From(GetBrowser())->GetActiveTab(), tab);
+  EXPECT_TRUE(tab->IsActivated());
+  other_browser->GetWindow()->Close();
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicInstanceCoordinatorBrowserTest,
+    LastActiveOrNewSurface_ActivateSurfacePreservesOptionsOnBackgroundedSidePanel) {
+  SKIP_TEST_FOR_NON_DESKTOP_ANDROID();
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
+  auto instance_id = instance->id();
+
+  auto info = mojom::ConversationInfo::New();
+  info->conversation_id = "conv_backgrounded_panel";
+  instance->RegisterConversation(std::move(info), base::DoNothing());
+  PreventDeletionOnClose(instance);
+
+  // Leave the side panel open on `tab` and switch away so it becomes
+  // backgrounded in an inactive window.
+  CreateAndActivateTab(GURL("about:blank"));
+  ASSERT_OK(WaitForSidePanelState(
+      tab, GlicSidePanelCoordinator::State::kBackgrounded));
+
+  BrowserWindowInterface* other_browser = CreateAdditionalBrowserWindow();
+  base::HistogramTester histograms;
+
+  GlicInvokeOptions options(Target(LastActiveOrNew{.window = other_browser,
+                                                   .activate_surface = true}),
+                            glic::mojom::InvocationSource::kActivityListBubble);
+  options.target.conversation = instance_id;
+
+  coordinator().Invoke(std::move(options));
+
+  ASSERT_OK(WaitForWindowActive(GetBrowser()));
+  ASSERT_OK(WaitForGlicOpen(instance));
+  EXPECT_TRUE(tab->IsActivated());
+  // Automatic activation on tab/window switch must be suppressed so the
+  // caller's Show() runs with its own InvocationSource instead of being
+  // hijacked by kReshowInactive.
+  histograms.ExpectUniqueSample("Glic.Instance.ReturnSource",
+                                mojom::InvocationSource::kActivityListBubble,
+                                1);
+  other_browser->GetWindow()->Close();
 }
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -2198,6 +2298,115 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorBrowserTest,
   ASSERT_OK(WaitForGlicOpen(instance));
   EXPECT_TRUE(instance->HasActiveEmbedder());
   EXPECT_TRUE(instance->GetBoundTabs().empty());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicInstanceCoordinatorBrowserTest,
+    LastActiveOrNewSurface_ActivateSurfaceOnFloatingDoesNotSwitchTabs) {
+  tabs::TabInterface* source_tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance,
+                       OpenGlicForActiveTabAndDetach());
+  auto instance_id = instance->id();
+
+  PreventDeletionOnClose(instance);
+
+  tabs::TabInterface* other_tab = CreateAndActivateTab(GURL("about:blank"));
+  ASSERT_NE(source_tab, other_tab);
+
+  // Binding another tab while floaty is active (e.g., via link-click or
+  // pinning) must not cause `LastActiveOrNew` to steal tab focus from floaty.
+  tabs::TabInterface* background_bound_tab =
+      CreateBackgroundTab(GURL("about:blank"));
+  instance->BindTabWithoutShowing(background_bound_tab,
+                                  GlicPinTrigger::kInstanceCreation,
+                                  /*pin_on_bind=*/false);
+
+  // Invoking while floaty is already open must keep `other_tab` active.
+  {
+    base::test::TestFuture<void> success_future;
+    GlicInvokeOptions options(Target(LastActiveOrNew{.window = GetBrowser(),
+                                                     .activate_surface = true}),
+                              glic::mojom::InvocationSource::kOsButton);
+    options.target.conversation = instance_id;
+    options.on_success = success_future.GetCallback();
+    coordinator().Invoke(std::move(options));
+    ASSERT_TRUE(success_future.Wait());
+  }
+  EXPECT_EQ(GetTabListInterface()->GetActiveTab(), other_tab);
+  EXPECT_TRUE(instance->IsDetached());
+
+  // Closing the floaty and invoking again should resurrect floaty without
+  // switching back to `source_tab` or `background_bound_tab`.
+  coordinator().CloseFloatingPanel();
+  ASSERT_OK(WaitForGlicClose(instance));
+
+  {
+    base::test::TestFuture<void> success_future;
+    GlicInvokeOptions options(Target(LastActiveOrNew{.window = GetBrowser(),
+                                                     .activate_surface = true}),
+                              glic::mojom::InvocationSource::kOsButton);
+    options.target.conversation = instance_id;
+    options.on_success = success_future.GetCallback();
+    coordinator().Invoke(std::move(options));
+    ASSERT_TRUE(success_future.Wait());
+  }
+  ASSERT_OK(WaitForGlicOpen(instance));
+  EXPECT_TRUE(instance->IsDetached());
+  EXPECT_EQ(GetTabListInterface()->GetActiveTab(), other_tab);
+}
+
+// TODO(b/565538504): Run on Android once NewTab fallback works on Android.
+IN_PROC_BROWSER_TEST_F(
+    GlicInstanceCoordinatorBrowserTest,
+    LastActiveOrNewSurface_ActivateSurfaceRespectsBackgroundNewTabFallback) {
+  tabs::TabInterface* initial_tab = GetTabListInterface()->GetActiveTab();
+  const int initial_tab_count = GetTabListInterface()->GetTabCount();
+
+  base::test::TestFuture<void> success_future;
+  GlicInvokeOptions options(Target(LastActiveOrNew{.window = GetBrowser(),
+                                                   .open_in_foreground = false,
+                                                   .activate_surface = true}),
+                            glic::mojom::InvocationSource::kOsButton);
+  options.target.conversation = NewConversation{};
+  options.on_success = success_future.GetCallback();
+
+  coordinator().Invoke(std::move(options));
+
+  ASSERT_TRUE(success_future.Wait());
+  ASSERT_EQ(GetTabListInterface()->GetTabCount(), initial_tab_count + 1);
+  EXPECT_EQ(GetTabListInterface()->GetActiveTab(), initial_tab);
+  tabs::TabInterface* new_tab =
+      GetTabListInterface()->GetTab(initial_tab_count);
+  ASSERT_NE(new_tab, nullptr);
+  EXPECT_NE(GetInstanceForTab(new_tab), nullptr);
+  ASSERT_OK(WaitForSidePanelState(
+      new_tab, GlicSidePanelCoordinator::State::kBackgrounded));
+}
+
+// TODO(b/565538504): Run on Android once NewTab fallback works on Android.
+IN_PROC_BROWSER_TEST_F(
+    GlicInstanceCoordinatorBrowserTest,
+    LastActiveOrNewSurface_ActivateSurfaceActivatesFallbackWindowOnForegroundNewTab) {
+  const int initial_tab_count = GetTabListInterface()->GetTabCount();
+  BrowserWindowInterface* other_browser = CreateAdditionalBrowserWindow();
+
+  base::test::TestFuture<void> success_future;
+  GlicInvokeOptions options(Target(LastActiveOrNew{.window = GetBrowser(),
+                                                   .open_in_foreground = true,
+                                                   .activate_surface = true}),
+                            glic::mojom::InvocationSource::kOsButton);
+  options.target.conversation = NewConversation{};
+  options.on_success = success_future.GetCallback();
+
+  coordinator().Invoke(std::move(options));
+
+  ASSERT_TRUE(success_future.Wait());
+  ASSERT_OK(WaitForWindowActive(GetBrowser()));
+  auto* tab_list = TabListInterface::From(GetBrowser());
+  EXPECT_EQ(tab_list->GetTabCount(), initial_tab_count + 1);
+  tabs::TabInterface* new_tab = tab_list->GetActiveTab();
+  ASSERT_OK(WaitForGlicOpen(new_tab));
+  other_browser->GetWindow()->Close();
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorBrowserTest,

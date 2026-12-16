@@ -52,6 +52,7 @@ class GlicInvokeHandler {
   struct TabSurface {
     raw_ptr<tabs::TabInterface> tab;
     bool is_new = false;
+    bool activate = false;
   };
 
   using ResolvedTarget = std::variant<TabSurface, Floating>;

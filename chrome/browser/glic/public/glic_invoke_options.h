@@ -73,6 +73,13 @@ struct LastActiveOrNew {
   // Whether to open the new tab in the foreground, used only for the fallback
   // case where a new tab ends up being created.
   bool open_in_foreground = true;
+  // Whether to activate the resolved tab surface (bringing its tab and browser
+  // window to the foreground, including when falling back to a new foreground
+  // tab). Has no effect for `open_in_foreground = false` fallbacks, hidden
+  // invocations (`show_panel = false`), or already-open floating panels
+  // (TODO(b/594438480)). Defaults to false so background invocations do not
+  // steal tab or window focus.
+  bool activate_surface = false;
 };
 
 // Intended for internal use only. If you believe you need access to this
