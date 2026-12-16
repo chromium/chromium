@@ -360,6 +360,48 @@ enum class ClientLoadErrorReason {
 };
 // LINT.ThenChange(//tools/metrics/structured/sync/structured.xml,//chrome/browser/glic/service/metrics/glic_structured_metrics_conversions.cc:ToStructuredClientLoadErrorReason,//chrome/browser/glic/service/glic_invoke_handler.cc:ClientLoadErrorReasonToDiagnosticString)
 
+// Coarse category of a blocked Google-associated domain when a guest navigation
+// fails with ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain. Identifies
+// which Google host family was rejected by IsGuestOriginAllowed() without
+// recording URLs or hostnames.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(BlockedGoogleDomain)
+enum class BlockedGoogleDomain {
+  // Any Google-associated domain that does not match a specific bucket below.
+  kOther = 0,
+  // Regional Google Accounts or cross-domain Gaia auth hops (e.g.
+  // accounts.google.<ccTLD>, accounts.youtube.com).
+  kAccounts = 1,
+  // Consent or Google Data Sharing redirects (e.g. consent.google.*,
+  // consent.youtube.com, gds.google.com).
+  kConsentOrDataSharing = 2,
+  // Account, activity, family, or subscription pages (e.g.
+  // myaccount.google.com, myactivity.google.com, families.google.com,
+  // one.google.com, payments.google.com, pay.google.com).
+  kAccountOrBilling = 3,
+  // Help, policy, or safety links (e.g. support.google.com,
+  // policies.google.com, safety.google).
+  kSupportOrPolicies = 4,
+  // Known Gemini Enterprise production or pre-production host that differs from
+  // the profile's configured guest origin (e.g. a cross-host redirect to
+  // enterprise.gemini.google.com or business.gemini.google).
+  kGeminiEnterpriseHost = 5,
+  // A BYOID Workforce Auth Portal host (e.g. auth.cloud.google,
+  // auth.business.gemini.google) not paired with the configured guest URL.
+  kWorkforceAuthPortal = 6,
+  // Regional or non-www.google.com Google Search / /sorry/ hosts (e.g.
+  // www.google.<ccTLD>, google.<tld>, ipv4.google.com, ipv6.google.com).
+  kGoogleSearchOrSorry = 7,
+  // Other Google Cloud, Workspace, or Gemini .google hosts (e.g.
+  // *.cloud.google, console.cloud.google.com, workspace.google.com,
+  // docs.google.com, drive.google.com, mail.google.com, admin.google.com,
+  // gemini.google).
+  kCloudOrWorkspace = 8,
+  kMaxValue = kCloudOrWorkspace,
+};
+// LINT.ThenChange(//tools/metrics/structured/sync/structured.xml,//chrome/browser/glic/service/metrics/glic_structured_metrics_conversions.cc:ToStructuredBlockedGoogleDomain)
+
 // Why a Glic instance was removed. Invocations still running on the instance
 // fail with the matching GlicInvokeError::kInstanceDestroyed* value.
 enum class InstanceRemovalReason {

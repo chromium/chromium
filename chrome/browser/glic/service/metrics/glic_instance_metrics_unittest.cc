@@ -5030,6 +5030,7 @@ TEST_F(GlicInstanceMetricsTest,
               static_cast<int64_t>(kInvocationId));
     EXPECT_EQ(GetIntMetric(*events[0], "NetError"), std::nullopt);
     EXPECT_EQ(GetIntMetric(*events[0], "HttpResponseCode"), std::nullopt);
+    EXPECT_EQ(GetIntMetric(*events[0], "BlockedGoogleDomain"), std::nullopt);
   }
 }
 
@@ -5126,6 +5127,62 @@ TEST_F(GlicInstanceMetricsTest, OnClientLoadErrorRecordsHttpResponseCode) {
     auto events = capture.GetEvents("ClientLoadError");
     ASSERT_EQ(events.size(), 1u);
     EXPECT_EQ(GetIntMetric(*events[0], "HttpResponseCode"), std::nullopt);
+  }
+}
+
+TEST_F(GlicInstanceMetricsTest, OnClientLoadErrorRecordsBlockedGoogleDomain) {
+  using StructuredReason =
+      metrics::structured::events::v2::glic::GlicClientLoadErrorReason;
+  using StructuredDomain =
+      metrics::structured::events::v2::glic::GlicBlockedGoogleDomain;
+
+  struct Case {
+    BlockedGoogleDomain domain;
+    StructuredDomain structured_domain;
+  };
+  constexpr Case kCases[] = {
+      {BlockedGoogleDomain::kOther, StructuredDomain::OTHER},
+      {BlockedGoogleDomain::kAccounts, StructuredDomain::ACCOUNTS},
+      {BlockedGoogleDomain::kConsentOrDataSharing,
+       StructuredDomain::CONSENT_OR_DATA_SHARING},
+      {BlockedGoogleDomain::kAccountOrBilling,
+       StructuredDomain::ACCOUNT_OR_BILLING},
+      {BlockedGoogleDomain::kSupportOrPolicies,
+       StructuredDomain::SUPPORT_OR_POLICIES},
+      {BlockedGoogleDomain::kGeminiEnterpriseHost,
+       StructuredDomain::GEMINI_ENTERPRISE_HOST},
+      {BlockedGoogleDomain::kWorkforceAuthPortal,
+       StructuredDomain::WORKFORCE_AUTH_PORTAL},
+      {BlockedGoogleDomain::kGoogleSearchOrSorry,
+       StructuredDomain::GOOGLE_SEARCH_OR_SORRY},
+      {BlockedGoogleDomain::kCloudOrWorkspace,
+       StructuredDomain::CLOUD_OR_WORKSPACE},
+  };
+
+  for (const auto& c : kCases) {
+    SCOPED_TRACE(static_cast<int>(c.domain));
+    ScopedStructuredEventCapture capture;
+    metrics_.OnClientLoadError(
+        {.reason = ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain,
+         .blocked_google_domain = c.domain});
+    auto events = capture.GetEvents("ClientLoadError");
+    ASSERT_EQ(events.size(), 1u);
+    EXPECT_EQ(
+        GetIntMetric(*events[0], "Reason"),
+        static_cast<int>(StructuredReason::GUEST_ORIGIN_BLOCKED_GOOGLE_DOMAIN));
+    EXPECT_EQ(GetIntMetric(*events[0], "BlockedGoogleDomain"),
+              static_cast<int>(c.structured_domain));
+  }
+
+  // BlockedGoogleDomain is only emitted for kGuestOriginBlockedGoogleDomain.
+  {
+    ScopedStructuredEventCapture capture;
+    metrics_.OnClientLoadError(
+        {.reason = ClientLoadErrorReason::kGuestOriginBlocked,
+         .blocked_google_domain = BlockedGoogleDomain::kAccounts});
+    auto events = capture.GetEvents("ClientLoadError");
+    ASSERT_EQ(events.size(), 1u);
+    EXPECT_EQ(GetIntMetric(*events[0], "BlockedGoogleDomain"), std::nullopt);
   }
 }
 

@@ -982,6 +982,113 @@ TEST_F(GuestUtilTest, GetGuestOriginBlockedReason) {
             ClientLoadErrorReason::kGuestOriginBlocked);
 }
 
+TEST_F(GuestUtilTest, ClassifyBlockedGoogleDomain) {
+  // Invalid and non-HTTP(S) URLs fall back to kOther.
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL()), BlockedGoogleDomain::kOther);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL("about:blank")),
+            BlockedGoogleDomain::kOther);
+
+  // Workforce Auth Portal hosts (checked before general .google / GEiC hosts).
+  EXPECT_EQ(
+      ClassifyBlockedGoogleDomain(GURL("https://auth.cloud.google/signin")),
+      BlockedGoogleDomain::kWorkforceAuthPortal);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(
+                GURL("https://auth.business.gemini.google/account-chooser")),
+            BlockedGoogleDomain::kWorkforceAuthPortal);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(
+                GURL("https://auth-staging.corp.cloud.google/signin")),
+            BlockedGoogleDomain::kWorkforceAuthPortal);
+
+  // Allowed Gemini Enterprise prod and pre-production hosts (checked before
+  // general Cloud/Workspace hosts).
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(
+                GURL("https://enterprise.gemini.google.com/side-panel")),
+            BlockedGoogleDomain::kGeminiEnterpriseHost);
+  EXPECT_EQ(
+      ClassifyBlockedGoogleDomain(GURL("https://business.gemini.google/home")),
+      BlockedGoogleDomain::kGeminiEnterpriseHost);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(
+                GURL("https://gemini.cloud.google/side-panel")),
+            BlockedGoogleDomain::kGeminiEnterpriseHost);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(
+                GURL("https://business-staging.gemini.google/side-panel")),
+            BlockedGoogleDomain::kGeminiEnterpriseHost);
+
+  // Gaia regional and cross-domain account hops.
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(
+                GURL("https://accounts.youtube.com/accounts/SetSID")),
+            BlockedGoogleDomain::kAccounts);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(
+                GURL("https://accounts.google.de/ServiceLogin")),
+            BlockedGoogleDomain::kAccounts);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(
+                GURL("https://accounts.google.co.uk/CheckCookie")),
+            BlockedGoogleDomain::kAccounts);
+
+  // Consent and data-sharing gates.
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL("https://consent.google.com/m")),
+            BlockedGoogleDomain::kConsentOrDataSharing);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL("https://consent.google.de/m")),
+            BlockedGoogleDomain::kConsentOrDataSharing);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL("https://consent.youtube.com/m")),
+            BlockedGoogleDomain::kConsentOrDataSharing);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL("https://gds.google.com/web")),
+            BlockedGoogleDomain::kConsentOrDataSharing);
+
+  // Account management, activity, family, and billing/subscription pages.
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL("https://myaccount.google.com/")),
+            BlockedGoogleDomain::kAccountOrBilling);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(
+                GURL("https://myactivity.google.com/product/gemini")),
+            BlockedGoogleDomain::kAccountOrBilling);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL("https://families.google.com/")),
+            BlockedGoogleDomain::kAccountOrBilling);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL("https://one.google.com/ai")),
+            BlockedGoogleDomain::kAccountOrBilling);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL("https://payments.google.com/")),
+            BlockedGoogleDomain::kAccountOrBilling);
+
+  // Support and policy pages.
+  EXPECT_EQ(
+      ClassifyBlockedGoogleDomain(GURL("https://support.google.com/gemini")),
+      BlockedGoogleDomain::kSupportOrPolicies);
+  EXPECT_EQ(
+      ClassifyBlockedGoogleDomain(GURL("https://policies.google.com/privacy")),
+      BlockedGoogleDomain::kSupportOrPolicies);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL("https://safety.google/")),
+            BlockedGoogleDomain::kSupportOrPolicies);
+
+  // Regional Google Search and /sorry/ hosts.
+  EXPECT_EQ(
+      ClassifyBlockedGoogleDomain(GURL("https://www.google.co.uk/sorry/index")),
+      BlockedGoogleDomain::kGoogleSearchOrSorry);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL("https://google.com/")),
+            BlockedGoogleDomain::kGoogleSearchOrSorry);
+  EXPECT_EQ(
+      ClassifyBlockedGoogleDomain(GURL("https://ipv4.google.com/sorry/index")),
+      BlockedGoogleDomain::kGoogleSearchOrSorry);
+
+  // Other Cloud, Workspace, and Gemini .google hosts.
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(
+                GURL("https://gemini-autopush.corp.cloud.google/work/")),
+            BlockedGoogleDomain::kCloudOrWorkspace);
+  EXPECT_EQ(
+      ClassifyBlockedGoogleDomain(GURL("https://console.cloud.google.com/")),
+      BlockedGoogleDomain::kCloudOrWorkspace);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL("https://workspace.google.com/")),
+            BlockedGoogleDomain::kCloudOrWorkspace);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL("https://gemini.google/")),
+            BlockedGoogleDomain::kCloudOrWorkspace);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL("https://docs.google.com/")),
+            BlockedGoogleDomain::kCloudOrWorkspace);
+
+  // Uncategorized Google-associated domains fall back to kOther.
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL("https://www.youtube.com/")),
+            BlockedGoogleDomain::kOther);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL("https://oauth2.googleapis.com/")),
+            BlockedGoogleDomain::kOther);
+}
+
 TEST_F(GuestUtilTest, IsOriginAllowedGlicApiPortMatching) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeaturesAndParameters(

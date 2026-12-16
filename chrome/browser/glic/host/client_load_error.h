@@ -21,6 +21,9 @@ struct ClientLoadError {
   // HTTP status code when the failure came from a committed HTTP 4xx/5xx guest
   // navigation response.
   std::optional<int> http_response_code;
+  // Coarse Google domain category when `reason` is
+  // `ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain`.
+  std::optional<BlockedGoogleDomain> blocked_google_domain;
 
   bool operator==(const ClientLoadError&) const = default;
 };

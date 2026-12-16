@@ -26,6 +26,7 @@
 #include "base/timer/timer.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/public/features.h"
@@ -1545,6 +1546,11 @@ void GlicInstanceMetrics::OnClientLoadError(const ClientLoadError& error) {
   }
   if (error.http_response_code.has_value() && *error.http_response_code > 0) {
     event.SetHttpResponseCode(*error.http_response_code);
+  }
+  if (error.reason == ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain &&
+      error.blocked_google_domain.has_value()) {
+    event.SetBlockedGoogleDomain(
+        ToStructuredBlockedGoogleDomain(*error.blocked_google_domain));
   }
   if (active_invocation_id_.has_value()) {
     event.SetInvocationId(*active_invocation_id_);

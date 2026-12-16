@@ -77,6 +77,11 @@ ParsePreProductionWorkforceAuthPortalUrl(const GURL& url);
 bool IsPairedWorkforceAuthPortalOrigin(const url::Origin& candidate_origin,
                                        const GURL& guest_url);
 
+// Returns true if `url`'s host is any known production or pre-production
+// Workforce Identity (BYOID) Auth Portal host, regardless of pairing with a
+// specific guest URL.
+bool IsWorkforceAuthPortalHost(const GURL& url);
+
 // Returns true if `path` on a Workforce Auth Portal host is an interactive
 // sign-in endpoint (`/signin*`, `/login*`, `/reauth*`) that cannot silently
 // `302` back to the Gemini Enterprise host without interactive authentication.

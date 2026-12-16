@@ -86,5 +86,32 @@ ToStructuredClientLoadErrorReason(ClientLoadErrorReason reason) {
 }
 // LINT.ThenChange(//chrome/browser/glic/glic_enums.h:ClientLoadErrorReason)
 
+// LINT.IfChange(ToStructuredBlockedGoogleDomain)
+metrics::structured::events::v2::glic::GlicBlockedGoogleDomain
+ToStructuredBlockedGoogleDomain(BlockedGoogleDomain domain) {
+  using Domain = metrics::structured::events::v2::glic::GlicBlockedGoogleDomain;
+  switch (domain) {
+    case BlockedGoogleDomain::kOther:
+      return Domain::OTHER;
+    case BlockedGoogleDomain::kAccounts:
+      return Domain::ACCOUNTS;
+    case BlockedGoogleDomain::kConsentOrDataSharing:
+      return Domain::CONSENT_OR_DATA_SHARING;
+    case BlockedGoogleDomain::kAccountOrBilling:
+      return Domain::ACCOUNT_OR_BILLING;
+    case BlockedGoogleDomain::kSupportOrPolicies:
+      return Domain::SUPPORT_OR_POLICIES;
+    case BlockedGoogleDomain::kGeminiEnterpriseHost:
+      return Domain::GEMINI_ENTERPRISE_HOST;
+    case BlockedGoogleDomain::kWorkforceAuthPortal:
+      return Domain::WORKFORCE_AUTH_PORTAL;
+    case BlockedGoogleDomain::kGoogleSearchOrSorry:
+      return Domain::GOOGLE_SEARCH_OR_SORRY;
+    case BlockedGoogleDomain::kCloudOrWorkspace:
+      return Domain::CLOUD_OR_WORKSPACE;
+  }
+}
+// LINT.ThenChange(//chrome/browser/glic/glic_enums.h:BlockedGoogleDomain)
+
 }  // namespace glic
 #endif  // BUILDFLAG(STRUCTURED_METRICS_ENABLED)

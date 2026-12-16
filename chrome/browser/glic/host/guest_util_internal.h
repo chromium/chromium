@@ -53,6 +53,11 @@ ClientLoadErrorReason GetGuestOriginBlockedReason(
     const GURL& blocked_url,
     content::BrowserContext* browser_context);
 
+// Classifies a blocked Google-associated URL (one for which
+// `GetGuestOriginBlockedReason()` returns `kGuestOriginBlockedGoogleDomain`)
+// into a coarse `BlockedGoogleDomain` bucket for telemetry.
+BlockedGoogleDomain ClassifyBlockedGoogleDomain(const GURL& blocked_url);
+
 // Registers `on_geic_sign_in_completed` to run whenever profile-wide GEiC
 // sign-in completes with a resolved `csesidx`.
 base::CallbackListSubscription RegisterGlicSignInCompletedCallback(

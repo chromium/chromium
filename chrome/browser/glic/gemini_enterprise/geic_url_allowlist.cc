@@ -256,6 +256,11 @@ bool IsPairedWorkforceAuthPortalOrigin(const url::Origin& candidate_origin,
   return false;
 }
 
+bool IsWorkforceAuthPortalHost(const GURL& url) {
+  return !GetPairedWorkforceAuthDomain(url).empty() ||
+         !GetPairedPreProductionWorkforceAuthDomain(url).empty();
+}
+
 bool IsWorkforceAuthPortalInteractiveSignInPath(std::string_view path) {
   return MatchesPathPrefixOrSegment(path, "/signin") ||
          MatchesPathPrefixOrSegment(path, "/login") ||

@@ -18,6 +18,11 @@ namespace glic {
 metrics::structured::events::v2::glic::GlicClientLoadErrorReason
 ToStructuredClientLoadErrorReason(ClientLoadErrorReason reason);
 
+// Translates `BlockedGoogleDomain` into the structured metrics enum generated
+// from structured.xml.
+metrics::structured::events::v2::glic::GlicBlockedGoogleDomain
+ToStructuredBlockedGoogleDomain(BlockedGoogleDomain domain);
+
 }  // namespace glic
 #endif  // BUILDFLAG(STRUCTURED_METRICS_ENABLED)
 

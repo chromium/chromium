@@ -761,6 +761,14 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerOverlayBrowserTest,
   });
   EXPECT_EQ(manager->error_type(), mojom::ErrorPanelType::kError);
 
+  manager->ClearErrorState();
+  manager->guest_contents_manager().HandleGuestNavigationOutcomeForTesting({
+      .url = GURL("https://enterprise.gemini.google.com/side-panel"),
+      .is_api_allowed = false,
+      .page_type = mojom::GuestPageType::kOriginBlocked,
+  });
+  EXPECT_EQ(manager->error_type(), mojom::ErrorPanelType::kError);
+
   manager->guest_contents_manager().HandleGuestNavigationOutcomeForTesting({
       .url = GURL("https://example.com/"),
       .is_api_allowed = false,
@@ -768,18 +776,19 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerOverlayBrowserTest,
       .http_response_code = 200,
   });
   EXPECT_EQ(manager->error_type(), mojom::ErrorPanelType::kError);
-  EXPECT_THAT(
-      GetRecordedClientLoadErrors(recorder),
-      testing::ElementsAre(StructuredErrorReason::OFFLINE,
-                           StructuredErrorReason::GUEST_LOAD_FAILED,
-                           StructuredErrorReason::GUEST_HTTP_CLIENT_ERROR,
-                           StructuredErrorReason::GUEST_HTTP_CLIENT_ERROR,
-                           StructuredErrorReason::GUEST_HTTP_SERVER_ERROR,
-                           StructuredErrorReason::GUEST_HTTP_SERVER_ERROR,
-                           StructuredErrorReason::GUEST_HTTP_SERVER_ERROR,
-                           StructuredErrorReason::GUEST_ORIGIN_BLOCKED,
-                           StructuredErrorReason::GUEST_ORIGIN_BLOCKED_NON_HTTP,
-                           StructuredErrorReason::GUEST_API_NOT_ALLOWED));
+  EXPECT_THAT(GetRecordedClientLoadErrors(recorder),
+              testing::ElementsAre(
+                  StructuredErrorReason::OFFLINE,
+                  StructuredErrorReason::GUEST_LOAD_FAILED,
+                  StructuredErrorReason::GUEST_HTTP_CLIENT_ERROR,
+                  StructuredErrorReason::GUEST_HTTP_CLIENT_ERROR,
+                  StructuredErrorReason::GUEST_HTTP_SERVER_ERROR,
+                  StructuredErrorReason::GUEST_HTTP_SERVER_ERROR,
+                  StructuredErrorReason::GUEST_HTTP_SERVER_ERROR,
+                  StructuredErrorReason::GUEST_ORIGIN_BLOCKED,
+                  StructuredErrorReason::GUEST_ORIGIN_BLOCKED_NON_HTTP,
+                  StructuredErrorReason::GUEST_ORIGIN_BLOCKED_GOOGLE_DOMAIN,
+                  StructuredErrorReason::GUEST_API_NOT_ALLOWED));
   EXPECT_THAT(
       GetRecordedClientLoadErrorIntMetrics(recorder, "NetError"),
       testing::ElementsAre(
@@ -792,14 +801,24 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerOverlayBrowserTest,
           std::nullopt,
           std::optional<int64_t>(
               -static_cast<int>(net::ERR_HTTP_RESPONSE_CODE_FAILURE)),
-          std::nullopt, std::nullopt, std::nullopt, std::nullopt));
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+          std::nullopt));
   EXPECT_THAT(
       GetRecordedClientLoadErrorIntMetrics(recorder, "HttpResponseCode"),
       testing::ElementsAre(
           std::nullopt, std::nullopt, std::optional<int64_t>(404),
           std::optional<int64_t>(404), std::optional<int64_t>(500),
           std::optional<int64_t>(500), std::optional<int64_t>(500),
-          std::nullopt, std::nullopt, std::nullopt));
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt));
+  EXPECT_THAT(
+      GetRecordedClientLoadErrorIntMetrics(recorder, "BlockedGoogleDomain"),
+      testing::ElementsAre(
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+          std::optional<int64_t>(static_cast<int>(
+              metrics::structured::events::v2::glic::GlicBlockedGoogleDomain::
+                  GEMINI_ENTERPRISE_HOST)),
+          std::nullopt));
 }
 
 IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerOverlayBrowserTest,

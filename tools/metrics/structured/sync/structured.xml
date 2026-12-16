@@ -3750,6 +3750,18 @@
     <variant value="32">ASSISTANT_CHOICE_PROMPT</variant>
   </enum>
 
+  <enum name="GlicBlockedGoogleDomain">
+    <variant value="0">OTHER</variant>
+    <variant value="1">ACCOUNTS</variant>
+    <variant value="2">CONSENT_OR_DATA_SHARING</variant>
+    <variant value="3">ACCOUNT_OR_BILLING</variant>
+    <variant value="4">SUPPORT_OR_POLICIES</variant>
+    <variant value="5">GEMINI_ENTERPRISE_HOST</variant>
+    <variant value="6">WORKFORCE_AUTH_PORTAL</variant>
+    <variant value="7">GOOGLE_SEARCH_OR_SORRY</variant>
+    <variant value="8">CLOUD_OR_WORKSPACE</variant>
+  </enum>
+
   <enum name="GlicEmbedderType">
     <variant value="0">SIDE_PANEL</variant>
     <variant value="1">FLOATY</variant>
@@ -4178,6 +4190,16 @@
         response (GUEST_HTTP_CLIENT_ERROR or GUEST_HTTP_SERVER_ERROR), whether it
         rendered a server document or an empty-body error page. Absent for other
         load error reasons.
+      </summary>
+    </metric>
+    <metric name="BlockedGoogleDomain" type="GlicBlockedGoogleDomain">
+      <summary>
+        Coarse Google domain category when a guest primary-main-frame navigation
+        was rejected by the guest allowlist with Reason
+        GUEST_ORIGIN_BLOCKED_GOOGLE_DOMAIN. Mirrors glic::BlockedGoogleDomain in
+        //chrome/browser/glic/glic_enums.h, translated by an exhaustive switch in
+        glic_structured_metrics_conversions.cc. Absent for other load error
+        reasons.
       </summary>
     </metric>
   </event>

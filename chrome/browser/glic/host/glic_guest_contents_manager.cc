@@ -23,6 +23,7 @@
 #include "chrome/browser/glic/actor/glic_actor_task_manager.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_sign_in_controller.h"
+#include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_net_log.h"
 #include "chrome/browser/glic/host/glic_guest_presentation_tracker.h"
 #include "chrome/browser/glic/host/glic_panel_interaction_util.h"
@@ -873,9 +874,15 @@ void GlicGuestContentsManager::HandleGuestNavigationOutcome(
                    : (web_contents() ? Profile::FromBrowserContext(
                                            web_contents()->GetBrowserContext())
                                      : nullptr);
+      const ClientLoadErrorReason reason =
+          GetGuestOriginBlockedReason(navigation.url, profile);
       SetGuestError(
           mojom::ErrorPanelType::kError,
-          {.reason = GetGuestOriginBlockedReason(navigation.url, profile)});
+          {.reason = reason,
+           .blocked_google_domain =
+               reason == ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain
+                   ? std::optional(ClassifyBlockedGoogleDomain(navigation.url))
+                   : std::nullopt});
       break;
     }
     case mojom::GuestPageType::kSignInRequired:

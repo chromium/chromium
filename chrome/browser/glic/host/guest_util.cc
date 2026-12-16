@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <variant>
 
@@ -715,6 +716,56 @@ ClientLoadErrorReason GetGuestOriginBlockedReason(
     return ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain;
   }
   return ClientLoadErrorReason::kGuestOriginBlocked;
+}
+
+BlockedGoogleDomain ClassifyBlockedGoogleDomain(const GURL& blocked_url) {
+  if (!blocked_url.is_valid() || !blocked_url.SchemeIsHTTPOrHTTPS()) {
+    return BlockedGoogleDomain::kOther;
+  }
+  if (geic::IsWorkforceAuthPortalHost(blocked_url)) {
+    return BlockedGoogleDomain::kWorkforceAuthPortal;
+  }
+  if (geic::IsAllowedGeminiEnterpriseHost(blocked_url) ||
+      geic::IsAllowedGeminiEnterprisePreProductionHost(blocked_url)) {
+    return BlockedGoogleDomain::kGeminiEnterpriseHost;
+  }
+
+  const std::string_view host = blocked_url.host();
+  const bool is_google_domain =
+      google_util::IsGoogleDomainUrl(blocked_url, google_util::ALLOW_SUBDOMAIN,
+                                     google_util::ALLOW_NON_STANDARD_PORTS);
+  if (host == "accounts.youtube.com" ||
+      (is_google_domain && host.starts_with("accounts.google."))) {
+    return BlockedGoogleDomain::kAccounts;
+  }
+  if (host == "gds.google.com" || host == "consent.youtube.com" ||
+      (is_google_domain && host.starts_with("consent.google."))) {
+    return BlockedGoogleDomain::kConsentOrDataSharing;
+  }
+  if (host == "myaccount.google.com" || host == "myactivity.google.com" ||
+      host == "families.google.com" || host == "one.google.com" ||
+      host == "payments.google.com" || host == "pay.google.com") {
+    return BlockedGoogleDomain::kAccountOrBilling;
+  }
+  if (host == "support.google.com" || host == "policies.google.com" ||
+      host == "safety.google") {
+    return BlockedGoogleDomain::kSupportOrPolicies;
+  }
+  if (host == "ipv4.google.com" || host == "ipv6.google.com" ||
+      google_util::IsGoogleDomainUrl(blocked_url,
+                                     google_util::DISALLOW_SUBDOMAIN,
+                                     google_util::ALLOW_NON_STANDARD_PORTS)) {
+    return BlockedGoogleDomain::kGoogleSearchOrSorry;
+  }
+  if (blocked_url.DomainIs("cloud.google") ||
+      blocked_url.DomainIs("cloud.google.com") ||
+      blocked_url.DomainIs("workspace.google.com") ||
+      blocked_url.DomainIs("gemini.google") || host == "docs.google.com" ||
+      host == "drive.google.com" || host == "mail.google.com" ||
+      host == "admin.google.com") {
+    return BlockedGoogleDomain::kCloudOrWorkspace;
+  }
+  return BlockedGoogleDomain::kOther;
 }
 
 bool IsFrameAllowedGlicApi(content::RenderFrameHost& frame_host) {
