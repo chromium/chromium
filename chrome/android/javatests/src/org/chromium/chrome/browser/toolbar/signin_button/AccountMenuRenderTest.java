@@ -8,7 +8,6 @@ import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static org.hamcrest.Matchers.allOf;
-import static org.junit.Assert.assertNotNull;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -31,17 +30,12 @@ import org.chromium.base.test.params.ParameterAnnotations.UseMethodParameterBefo
 import org.chromium.base.test.params.ParameterAnnotations.UseRunnerDelegate;
 import org.chromium.base.test.params.ParameterizedRunner;
 import org.chromium.base.test.util.Batch;
-import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.Feature;
-import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.ImportantFormFactors;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
 import org.chromium.chrome.browser.preferences.Pref;
-import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.signin.services.SubscriptionTierBrandingDelegate;
 import org.chromium.chrome.browser.subscription_eligibility.AiSubscriptionTierNames;
 import org.chromium.chrome.browser.subscription_eligibility.AiSubscriptionTierNamesJni;
@@ -52,7 +46,6 @@ import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
-import org.chromium.chrome.test.transit.MultiProfileCleanupRule;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.chrome.test.util.browser.signin.FakeSubscriptionTierBrandingDelegate;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
@@ -63,8 +56,6 @@ import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.test.util.NightModeTestUtils.NightModeParams;
 
 import java.io.IOException;
-import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicReference;
 
 /** Render tests for the Account Menu popup on desktop Android. */
 @RunWith(ParameterizedRunner.class)
@@ -77,7 +68,6 @@ import java.util.concurrent.atomic.AtomicReference;
     SigninFeatures.ENABLE_AI_SUBSCRIPTION_AVATAR_RING,
     SigninFeatures.AI_SUBSCRIPTION_AVATAR_RING_FOLLOWUP,
 })
-@DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
 public class AccountMenuRenderTest {
     private static final String TIER_NAME = "Tier name";
 
@@ -91,9 +81,6 @@ public class AccountMenuRenderTest {
             ChromeTransitTestRules.freshChromeTabbedActivityRule();
 
     @Rule(order = 2)
-    public final MultiProfileCleanupRule mMultiProfileCleanupRule = new MultiProfileCleanupRule();
-
-    @Rule(order = 3)
     public final ChromeRenderTestRule mRenderTestRule =
             ChromeRenderTestRule.Builder.withPublicCorpus()
                     .setBugComponent(ChromeRenderTestRule.Component.SERVICES_SIGN_IN)
@@ -252,68 +239,6 @@ public class AccountMenuRenderTest {
                         withText(TestAccounts.ACCOUNT1.getFullName())));
 
         renderAccountMenu("account_menu_signed_in_with_error_card");
-    }
-
-    @Test
-    @MediumTest
-    @Feature("RenderTest")
-    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
-    @UseMethodParameter(NightModeParams.class)
-    public void testAccountMenu_SignedIn_Multiprofile(boolean nightModeEnabled) throws IOException {
-        mSigninTestRule.addAccountThenSignin(TestAccounts.ACCOUNT1);
-
-        openAccountMenu();
-
-        waitForView(withText(R.string.account_menu_add_chrome_profile));
-        waitForView(
-                allOf(
-                        withId(R.id.account_menu_identity_name),
-                        withText(TestAccounts.ACCOUNT1.getFullName())));
-
-        renderAccountMenu("account_menu_signed_in_multiprofile");
-    }
-
-    @Test
-    @MediumTest
-    @Feature("RenderTest")
-    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
-    @UseMethodParameter(NightModeParams.class)
-    public void testAccountMenu_SignedIn_MultipleProfiles(boolean nightModeEnabled)
-            throws IOException {
-        mSigninTestRule.addAccountThenSignin(TestAccounts.ACCOUNT1);
-        createSecondaryProfile(TestAccounts.ACCOUNT2.getGivenName());
-        createSecondaryProfile(TestAccounts.MANAGED_ACCOUNT.getGivenName());
-
-        openAccountMenu();
-
-        waitForView(withText(R.string.profile_menu_profiles_list_title));
-        waitForView(withText(TestAccounts.MANAGED_ACCOUNT.getGivenName()));
-        waitForView(withText(TestAccounts.ACCOUNT2.getGivenName()));
-        waitForView(
-                allOf(
-                        withId(R.id.account_menu_identity_name),
-                        withText(TestAccounts.ACCOUNT1.getFullName())));
-
-        renderAccountMenu("account_menu_signed_in_multiple_profiles");
-    }
-
-    private static void createSecondaryProfile(String name) {
-        CallbackHelper helper = new CallbackHelper();
-        AtomicReference<Profile> createdProfile = new AtomicReference<>();
-        ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        ProfileManager.createMultiProfileAsync(
-                                name,
-                                profile -> {
-                                    createdProfile.set(profile);
-                                    helper.notifyCalled();
-                                }));
-        try {
-            helper.waitForOnly();
-        } catch (TimeoutException e) {
-            throw new AssertionError("Timed out creating profile " + name, e);
-        }
-        assertNotNull(createdProfile.get());
     }
 
     private void openAccountMenu() {
