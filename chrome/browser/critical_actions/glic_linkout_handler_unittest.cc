@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 
 #include "base/memory/raw_ptr.h"
@@ -98,8 +99,8 @@ class GlicLinkoutHandlerTest : public ChromeRenderViewHostTestHarness {
     scoped_glic_bypass_.emplace();
   }
 
-  // Expects exactly one `Invoke()` call and records its arguments in
-  // `captured`.
+  // Expects exactly one `Invoke()` call, simulates the panel opening, and
+  // records its arguments in `captured`.
   void ExpectSingleInvoke(CapturedInvoke& captured) {
     EXPECT_CALL(*mock_glic_service(), Invoke(_))
         .WillOnce([&captured](glic::GlicInvokeOptions options) {
@@ -108,6 +109,9 @@ class GlicLinkoutHandlerTest : public ChromeRenderViewHostTestHarness {
           if (const auto* conversation = std::get_if<glic::ConversationId>(
                   &options.target.conversation)) {
             captured.conversation = *conversation;
+          }
+          if (options.on_panel_opened) {
+            std::move(options.on_panel_opened).Run();
           }
           return nullptr;
         });
@@ -416,6 +420,90 @@ TEST_F(GlicLinkoutHandlerTest, TabOverloadFailsWhenConversationIdIsEmpty) {
       OpenConversation(profile(), mock_tab(), entry,
                        glic::mojom::InvocationSource::kHistoryPageChatLinkout),
       OpenConversationResult::kErrorInvalidActionEntry);
+}
+
+TEST_F(GlicLinkoutHandlerTest, FailsWhenInvokeReportsErrorBeforeOpen) {
+  SetUpTabAndEnableGlic();
+  EXPECT_CALL(*mock_glic_service(), Invoke(_))
+      .WillOnce([](glic::GlicInvokeOptions options) {
+        EXPECT_TRUE(options.on_error);
+        if (options.on_error) {
+          std::move(options.on_error)
+              .Run(glic::GlicInvokeError::kLockedFullscreen);
+        }
+        return nullptr;
+      });
+
+  CriticalActionEntry entry;
+  entry.conversation_id = "c_12345";
+
+  EXPECT_EQ(
+      OpenConversation(
+          web_contents(), entry,
+          glic::mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout),
+      OpenConversationResult::kErrorInternal);
+}
+
+TEST_F(GlicLinkoutHandlerTest,
+       SucceedsOnPanelOpenedAndIgnoresSubsequentInvokeError) {
+  SetUpTabAndEnableGlic();
+  EXPECT_CALL(*mock_glic_service(), Invoke(_))
+      .WillOnce([](glic::GlicInvokeOptions options) {
+        EXPECT_TRUE(options.on_panel_opened);
+        EXPECT_TRUE(options.on_error);
+        if (options.on_panel_opened) {
+          std::move(options.on_panel_opened).Run();
+        }
+        if (options.on_error) {
+          std::move(options.on_error).Run(glic::GlicInvokeError::kPanelClosed);
+        }
+        return nullptr;
+      });
+
+  CriticalActionEntry entry;
+  entry.conversation_id = "c_12345";
+
+  EXPECT_EQ(
+      OpenConversation(
+          web_contents(), entry,
+          glic::mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout),
+      OpenConversationResult::kSuccess);
+}
+
+TEST_F(GlicLinkoutHandlerTest, SucceedsOnInvokeSuccessFallback) {
+  SetUpTabAndEnableGlic();
+  EXPECT_CALL(*mock_glic_service(), Invoke(_))
+      .WillOnce([](glic::GlicInvokeOptions options) {
+        EXPECT_TRUE(options.on_success);
+        if (options.on_success) {
+          std::move(options.on_success).Run();
+        }
+        return nullptr;
+      });
+
+  CriticalActionEntry entry;
+  entry.conversation_id = "c_12345";
+
+  EXPECT_EQ(
+      OpenConversation(
+          web_contents(), entry,
+          glic::mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout),
+      OpenConversationResult::kSuccess);
+}
+
+TEST_F(GlicLinkoutHandlerTest, FailsWhenInvokeDropsCallbacks) {
+  SetUpTabAndEnableGlic();
+  EXPECT_CALL(*mock_glic_service(), Invoke(_))
+      .WillOnce([](glic::GlicInvokeOptions options) { return nullptr; });
+
+  CriticalActionEntry entry;
+  entry.conversation_id = "c_12345";
+
+  EXPECT_EQ(
+      OpenConversation(
+          web_contents(), entry,
+          glic::mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout),
+      OpenConversationResult::kErrorInternal);
 }
 
 #if BUILDFLAG(IS_ANDROID)

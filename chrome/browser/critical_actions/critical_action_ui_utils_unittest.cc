@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 
 #include "base/functional/callback_helpers.h"
@@ -473,6 +474,9 @@ TEST_F(OpenCriticalActionConversationForTabGlicTest, ForTabInvokesGlicOnTab) {
   EXPECT_CALL(*mock_glic_service(), Invoke(_))
       .WillOnce([&surface](glic::GlicInvokeOptions options) {
         surface = options.target.surface;
+        if (options.on_panel_opened) {
+          std::move(options.on_panel_opened).Run();
+        }
         return nullptr;
       });
 

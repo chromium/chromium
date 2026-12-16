@@ -43,7 +43,9 @@ class GlicLinkoutHandler : public ChatLinkoutHandler {
   // tab of the most recently active tabbed browser window of `profile`, or on a
   // new tab in that window if it has none. If `profile` has no tabbed browser
   // window, no conversation is opened and the result is `kErrorInternal`.
-  // `kSuccess` means that Glic was invoked, not that it is shown.
+  // `callback` receives `kSuccess` once the Glic panel opens (or `Invoke()`
+  // reports success), without waiting for the web client to finish loading, and
+  // `kErrorInternal` if `Invoke()` fails before opening or drops its callbacks.
   // Like the overload above, only `kHistoryPageCriticalActionChatLinkout`
   // passes `entry.conversation_anchor_id` to Glic as the turn ID.
   void OpenConversation(

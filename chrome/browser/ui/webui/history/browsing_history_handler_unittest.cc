@@ -1692,6 +1692,9 @@ class BrowsingHistoryHandlerChatLinkoutTest
                   &options.target.conversation)) {
             captured.conversation = *conversation;
           }
+          if (options.on_panel_opened) {
+            std::move(options.on_panel_opened).Run();
+          }
           return nullptr;
         });
   }

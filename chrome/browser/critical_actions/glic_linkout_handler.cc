@@ -10,7 +10,10 @@
 #include <utility>
 
 #include "base/debug/dump_without_crashing.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
@@ -73,6 +76,30 @@ std::optional<glic::Target> GetTargetWithoutTab(Profile& profile) {
   return glic::Target(glic::NewTab{.window = browser});
 }
 #endif
+
+// Forwards the first outcome of a `GlicKeyedService::Invoke()` call to
+// `callback_`. Reports `kSuccess` as soon as the panel opens (without waiting
+// for the web client to finish loading, and without turning a later user close
+// into an error), or `kErrorInternal` if the invocation fails before opening
+// (or is dropped without firing any callback).
+class InvokeResultForwarder : public base::RefCounted<InvokeResultForwarder> {
+ public:
+  explicit InvokeResultForwarder(
+      base::OnceCallback<void(OpenConversationResult)> callback)
+      : callback_(std::move(callback)) {}
+
+  void Resolve(OpenConversationResult result) {
+    if (callback_) {
+      std::move(callback_).Run(result);
+    }
+  }
+
+ private:
+  friend class base::RefCounted<InvokeResultForwarder>;
+  ~InvokeResultForwarder() { Resolve(OpenConversationResult::kErrorInternal); }
+
+  base::OnceCallback<void(OpenConversationResult)> callback_;
+};
 
 }  // namespace
 
@@ -163,8 +190,22 @@ void GlicLinkoutHandler::OpenConversation(
   options.supersede_if_in_progress = true;
   options.pin_on_bind = false;
 
+  auto forwarder =
+      base::MakeRefCounted<InvokeResultForwarder>(std::move(callback));
+  options.on_panel_opened =
+      base::BindOnce(&InvokeResultForwarder::Resolve, forwarder,
+                     OpenConversationResult::kSuccess);
+  options.on_success =
+      base::BindOnce(&InvokeResultForwarder::Resolve, forwarder,
+                     OpenConversationResult::kSuccess);
+  options.on_error = base::BindOnce(
+      [](scoped_refptr<InvokeResultForwarder> forwarder,
+         glic::GlicInvokeError) {
+        forwarder->Resolve(OpenConversationResult::kErrorInternal);
+      },
+      forwarder);
+
   glic_service->Invoke(std::move(options));
-  std::move(callback).Run(OpenConversationResult::kSuccess);
 }
 
 }  // namespace critical_actions
