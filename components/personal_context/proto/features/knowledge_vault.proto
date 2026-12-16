@@ -8,19 +8,21 @@ package personal_context.proto;
 
 option optimize_for = LITE_RUNTIME;
 
-// Request for the Knowledge Vault feature. The knowledge vault is a per-user
-// vault of markdown notes that the service builds from content the user saves,
-// and answers questions from with citations to its notes.
+// Request for the Knowledge Vault feature on `FetchContext` (read-only
+// operations). The knowledge vault is a per-user vault of markdown notes that
+// the service builds from content the user saves, and answers questions from
+// with citations to its notes. State-mutating operations use
+// `MutateKnowledgeVaultRequest` via `MutateContext`.
 message KnowledgeVaultRequest {
   // The operation to run on the user's vault.
   oneof operation {
-    // Saves content into the vault.
-    KnowledgeVaultCaptureRequest capture = 1;
+    // Deprecated: moved to `MutateKnowledgeVaultRequest` via `MutateContext`.
+    KnowledgeVaultCaptureRequest capture = 1 [deprecated = true];
 
     // Answers a question from the vault's notes.
     KnowledgeVaultAskRequest ask = 2;
 
-    // Reports whether a capture has been organized into notes.
+    // Reports whether a background capture or cold-start job has finished.
     KnowledgeVaultCaptureStatusRequest capture_status = 3;
 
     // Lists the entries of a vault directory.
@@ -34,16 +36,38 @@ message KnowledgeVaultRequest {
   }
 }
 
-// Response for the Knowledge Vault feature. Sets the field that matches the
-// request's operation.
+// Response for the Knowledge Vault feature on `FetchContext`. Sets the field
+// that matches the request's operation.
 message KnowledgeVaultResponse {
   oneof result {
-    KnowledgeVaultCaptureResponse capture = 1;
+    // Deprecated: moved to `MutateKnowledgeVaultResponse` via `MutateContext`.
+    KnowledgeVaultCaptureResponse capture = 1 [deprecated = true];
     KnowledgeVaultAskResponse ask = 2;
     KnowledgeVaultCaptureStatusResponse capture_status = 3;
     KnowledgeVaultListFilesResponse list_files = 4;
     KnowledgeVaultReadFileResponse read_file = 5;
     KnowledgeVaultSearchResponse search = 6;
+  }
+}
+
+// Mutation request for the Knowledge Vault feature, sent via `MutateContext`.
+message MutateKnowledgeVaultRequest {
+  // The state-mutating operation to run on the user's vault.
+  oneof operation {
+    // Saves content into the vault and schedules background note organization.
+    KnowledgeVaultCaptureRequest capture = 1;
+
+    // Initializes the vault from Workspace sources in the background.
+    KnowledgeVaultColdStartRequest cold_start = 2;
+  }
+}
+
+// Response for a Knowledge Vault mutation on `MutateContext`. Sets the field
+// that matches the request's operation.
+message MutateKnowledgeVaultResponse {
+  oneof result {
+    KnowledgeVaultCaptureResponse capture = 1;
+    KnowledgeVaultColdStartResponse cold_start = 2;
   }
 }
 
@@ -67,7 +91,8 @@ message KnowledgeVaultCaptureResponse {
 }
 
 message KnowledgeVaultCaptureStatusRequest {
-  // The `capture_id` from `KnowledgeVaultCaptureResponse`.
+  // The `capture_id` from `KnowledgeVaultCaptureResponse` or the `job_id` from
+  // `KnowledgeVaultColdStartResponse`.
   string capture_id = 1;
 }
 
@@ -75,23 +100,27 @@ message KnowledgeVaultCaptureStatusResponse {
   enum State {
     STATE_UNSPECIFIED = 0;
 
-    // Stored and not yet organized into notes.
+    // Queued and still running in the background.
     STATE_PENDING = 1;
 
-    // Organized into notes.
+    // Completed and organized into notes.
     STATE_DONE = 2;
 
-    // Organizing the capture into notes failed.
+    // Background organization or cold-start initialization failed.
     STATE_FAILED = 3;
+
+    // Skipped without modifying notes (for example duplicate or nothing
+    // extractable).
+    STATE_SKIPPED = 4;
   }
 
   State state = 1;
 
-  // Vault-relative paths of the notes created or updated from the capture. Set
-  // when `state` is `STATE_DONE`.
+  // Vault-relative paths of the notes created or updated by the job. Set when
+  // `state` is `STATE_DONE`.
   repeated string note_paths = 2;
 
-  // Diagnostic message describing why background organization failed. Set when
+  // Diagnostic message describing why the background job failed. Set when
   // `state` is `STATE_FAILED`.
   string error_message = 3;
 }
@@ -114,7 +143,8 @@ message KnowledgeVaultListFilesRequest {
 }
 
 message KnowledgeVaultListFilesResponse {
-  // The entries directly under the requested directory.
+  // The entries directly under the requested directory. Empty when listing the
+  // vault root of an uninitialized vault.
   repeated KnowledgeVaultFileEntry entries = 1;
 }
 
@@ -160,4 +190,44 @@ message KnowledgeVaultSearchResult {
 
   // The text in the note that matches the query.
   string snippet = 2;
+
+  // Title of the matching note (first H1 heading, or filename stem).
+  string title = 3;
+
+  // Summary description from the note's YAML frontmatter. Unset when absent.
+  string description = 4;
+
+  // Note type from the note's YAML frontmatter. Unset when absent.
+  string type = 5;
+
+  // Deduplicated wiki-link target slugs (without `[[...]]` brackets, aliases,
+  // or `#heading` fragments) referenced by the note. May be truncated by the
+  // service.
+  repeated string outgoing_links = 6;
+}
+
+// Initializes the user's Knowledge Vault from Workspace sources (Calendar and
+// Drive) in the background. Returns a `job_id` right away; poll progress with
+// `KnowledgeVaultCaptureStatusRequest` using `capture_id = job_id`.
+message KnowledgeVaultColdStartRequest {
+  // Required. Display name of the vault owner.
+  string owner_name = 1;
+
+  // Required. Email address of the vault owner.
+  string owner_email = 2;
+
+  // Optional. Short self-description or role context for vault initialization.
+  string about = 3;
+
+  // Optional. Areas the user wants the vault to prioritize.
+  repeated string focus_areas = 4;
+
+  // Optional. Goals the user wants the vault to track.
+  repeated string goals = 5;
+}
+
+message KnowledgeVaultColdStartResponse {
+  // Identifies the background cold-start job in
+  // `KnowledgeVaultCaptureStatusRequest`.
+  string job_id = 1;
 }

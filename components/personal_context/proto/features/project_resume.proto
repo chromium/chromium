@@ -27,8 +27,10 @@ message ProjectCard {
   // Kind of card.
   enum Kind {
     KIND_UNSPECIFIED = 0;
+
     // An effort with a goal or outcome (e.g. a launch).
     KIND_PROJECT = 1;
+
     // An ongoing responsibility without a finish line (e.g. oncall).
     KIND_AREA = 2;
   }
@@ -36,10 +38,13 @@ message ProjectCard {
   // Current state of the project or area.
   enum Status {
     STATUS_UNSPECIFIED = 0;
+
     // Recent activity.
     STATUS_ACTIVE = 1;
+
     // The user is blocked on others or waiting for a reply.
     STATUS_WAITING = 2;
+
     // Activity is tapering and the effort is nearing completion.
     STATUS_WINDING_DOWN = 3;
   }
@@ -49,14 +54,19 @@ message ProjectCard {
     // Type of the ask.
     enum Type {
       TYPE_UNSPECIFIED = 0;
+
       // Reply to an email or message.
       TYPE_REPLY = 1;
+
       // Review a change or document.
       TYPE_REVIEW = 2;
+
       // Respond to a document comment or assignment.
       TYPE_COMMENT = 3;
+
       // Make a decision or approve.
       TYPE_DECISION = 4;
+
       // Any other explicit ask.
       TYPE_OTHER = 5;
     }
@@ -69,6 +79,12 @@ message ProjectCard {
 
     // The references evidencing the ask.
     repeated SourceReference source_references = 3;
+
+    // Optional resolved safe HTTPS URL where the user can directly act on this
+    // item (for example, a code review, issue tracker item, form, or dashboard
+    // referenced in an email). When unset, clients fall back to
+    // `source_references`.
+    string target_url = 4;
   }
 
   // A concrete change in the last 7 days ("What changed").
@@ -87,6 +103,11 @@ message ProjectCard {
 
     // The referenced item.
     SourceReference source_reference = 2;
+
+    // Optional resolved safe HTTPS URL to open directly instead of
+    // `source_reference` (for example, a code review, issue tracker item, or
+    // dashboard referenced in an email).
+    string target_url = 3;
   }
 
   // Model-generated slug for the card (e.g. "kitchen_remodel"), unique within
