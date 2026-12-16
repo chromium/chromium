@@ -75,9 +75,7 @@ void TranslateUIDelegate::UpdateAndRecordSourceLanguageIndex(
 
   if (translate_manager_) {
     translate_manager_->GetActiveTranslateMetricsLogger()->LogSourceLanguage(
-        std::string(
-            translate_ui_languages_manager_->GetLanguageTagAt(language_index)
-                .tag_string()));
+        translate_ui_languages_manager_->GetLanguageTagAt(language_index));
   }
 }
 

@@ -20,6 +20,10 @@ namespace base {
 class TickClock;
 }  // namespace base
 
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
+
 namespace translate {
 
 // Translation frequency UMA histograms.
@@ -81,7 +85,8 @@ class NullTranslateMetricsLogger : public TranslateMetricsLogger {
   void LogOmniboxIconChange(bool is_omnibox_icon_shown) override {}
   void LogInitialSourceLanguage(std::string_view source_language_code,
                                 bool is_in_users_content_languages) override {}
-  void LogSourceLanguage(std::string_view source_language_code) override {}
+  void LogSourceLanguage(
+      const base::i18n::LanguageTag& source_language) override {}
   void LogTargetLanguage(std::string_view target_language_code,
                          TranslateBrowserMetrics::TargetLanguageOrigin
                              target_language_origin) override {}
@@ -142,7 +147,8 @@ class TranslateMetricsLoggerImpl : public TranslateMetricsLogger {
   void LogOmniboxIconChange(bool is_omnibox_icon_shown) override;
   void LogInitialSourceLanguage(std::string_view source_language_code,
                                 bool is_in_users_content_languages) override;
-  void LogSourceLanguage(std::string_view source_language_code) override;
+  void LogSourceLanguage(
+      const base::i18n::LanguageTag& source_language) override;
   void LogTargetLanguage(std::string_view target_language_code,
                          TranslateBrowserMetrics::TargetLanguageOrigin
                              target_language_origin) override;

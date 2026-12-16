@@ -267,6 +267,7 @@ source_set("unit_tests") {
   deps = [
     ":page_load_metrics",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//chrome/browser:after_startup_task_utils",
     "//chrome/browser/actor:test_support",

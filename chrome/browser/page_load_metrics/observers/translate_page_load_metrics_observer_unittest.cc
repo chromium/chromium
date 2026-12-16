@@ -4,6 +4,7 @@
 
 #include "chrome/browser/page_load_metrics/observers/translate_page_load_metrics_observer.h"
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/page_load_metrics/observers/page_load_metrics_observer_test_harness.h"
@@ -93,8 +94,9 @@ class MockTranslateMetricsLoggerContainer
         source_language_code, is_in_users_content_languages);
   }
 
-  void LogSourceLanguage(std::string_view source_language_code) override {
-    mock_translate_metrics_logger_->LogSourceLanguage(source_language_code);
+  void LogSourceLanguage(
+      const base::i18n::LanguageTag& source_language) override {
+    mock_translate_metrics_logger_->LogSourceLanguage(source_language);
   }
 
   void LogTargetLanguage(

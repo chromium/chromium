@@ -14,6 +14,10 @@
 #include "components/translate/core/common/translate_errors.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
+
 namespace translate {
 
 // These values are persisted to logs. Entries should not be renumbered and
@@ -202,7 +206,8 @@ class TranslateMetricsLogger {
   // if the user changes these values.
   virtual void LogInitialSourceLanguage(std::string_view source_language_code,
                                         bool is_in_users_content_language) = 0;
-  virtual void LogSourceLanguage(std::string_view source_language_code) = 0;
+  virtual void LogSourceLanguage(
+      const base::i18n::LanguageTag& source_language) = 0;
   virtual void LogTargetLanguage(
       std::string_view target_language_code,
       TranslateBrowserMetrics::TargetLanguageOrigin target_language_origin) = 0;

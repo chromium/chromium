@@ -4,6 +4,7 @@
 
 #include "components/translate/core/browser/translate_metrics_logger_impl.h"
 
+#include "base/i18n/language_tag.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/metrics_hashes.h"
 #include "base/time/default_tick_clock.h"
@@ -434,8 +435,8 @@ void TranslateMetricsLoggerImpl::LogInitialSourceLanguage(
 }
 
 void TranslateMetricsLoggerImpl::LogSourceLanguage(
-    std::string_view source_language_code) {
-  current_source_language_ = std::string(source_language_code);
+    const base::i18n::LanguageTag& source_language) {
+  current_source_language_ = std::string(source_language.tag_string());
 }
 
 void TranslateMetricsLoggerImpl::LogTargetLanguage(

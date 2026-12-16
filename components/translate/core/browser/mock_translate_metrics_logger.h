@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/weak_ptr.h"
 #include "components/translate/core/browser/translate_metrics_logger.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -46,7 +47,7 @@ class MockTranslateMetricsLogger : public TranslateMetricsLogger {
   MOCK_METHOD1(LogUIChange, void(bool));
   MOCK_METHOD1(LogOmniboxIconChange, void(bool));
   MOCK_METHOD2(LogInitialSourceLanguage, void(std::string_view, bool));
-  MOCK_METHOD1(LogSourceLanguage, void(std::string_view));
+  MOCK_METHOD1(LogSourceLanguage, void(const base::i18n::LanguageTag&));
   MOCK_METHOD2(LogTargetLanguage,
                void(std::string_view,
                     TranslateBrowserMetrics::TargetLanguageOrigin));

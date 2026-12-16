@@ -8,6 +8,7 @@
 #include <memory>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/logging.h"
 #include "base/metrics/metrics_hashes.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -481,7 +482,8 @@ TEST_F(TranslateMetricsLoggerImplTest, RecordUkmMetrics) {
 
   const std::string initial_source_language = "es";
   const bool is_initial_source_language_in_users_content_languages = true;
-  const std::string final_source_language = "it";
+  const base::i18n::LanguageTag final_source_language =
+      base::i18n::GetKnownLanguageTag("it");
 
   const std::string initial_target_language = "de";
   const std::string final_target_language = "fr";
@@ -597,7 +599,8 @@ TEST_F(TranslateMetricsLoggerImplTest, RecordUkmMetrics) {
   CheckUkmEntryNumTranslations(ukm_entries[0], 2);
   CheckUkmEntryNumReversions(ukm_entries[0], 1);
   CheckUkmEntryInitialSourceLanguage(ukm_entries[0], initial_source_language);
-  CheckUkmEntryFinalSourceLanguage(ukm_entries[0], final_source_language);
+  CheckUkmEntryFinalSourceLanguage(
+      ukm_entries[0], std::string(final_source_language.tag_string()));
   CheckUkmEntryInitialSourceLanguageInContentLanguages(
       ukm_entries[0], is_initial_source_language_in_users_content_languages);
   CheckUkmEntryInitialTargetLanguage(ukm_entries[0], initial_target_language);
@@ -1124,19 +1127,19 @@ TEST_F(TranslateMetricsLoggerImplTest, LogAutoTranslationSuccessThenRevert) {
 
 TEST_F(TranslateMetricsLoggerImplTest, LogTranslationLanguages) {
   const struct {
-    std::string source_language;
+    base::i18n::LanguageTag source_language;
     std::string target_language;
     TranslateBrowserMetrics::TargetLanguageOrigin target_language_origin;
     int num_translations;
   } kTests[] = {
-      {"a", "b", TranslateBrowserMetrics::TargetLanguageOrigin::kRecentTarget,
-       1},
-      {"b", "c", TranslateBrowserMetrics::TargetLanguageOrigin::kLanguageModel,
-       2},
-      {"a", "c", TranslateBrowserMetrics::TargetLanguageOrigin::kApplicationUI,
-       3},
-      {"d", "a", TranslateBrowserMetrics::TargetLanguageOrigin::kChangedByUser,
-       4}};
+      {base::i18n::GetKnownLanguageTag("en"), "b",
+       TranslateBrowserMetrics::TargetLanguageOrigin::kRecentTarget, 1},
+      {base::i18n::GetKnownLanguageTag("es"), "c",
+       TranslateBrowserMetrics::TargetLanguageOrigin::kLanguageModel, 2},
+      {base::i18n::GetKnownLanguageTag("en"), "c",
+       TranslateBrowserMetrics::TargetLanguageOrigin::kApplicationUI, 3},
+      {base::i18n::GetKnownLanguageTag("de"), "a",
+       TranslateBrowserMetrics::TargetLanguageOrigin::kChangedByUser, 4}};
 
   for (const auto& test : kTests) {
     translate_metrics_logger()->LogSourceLanguage(test.source_language);
@@ -1160,11 +1163,11 @@ TEST_F(TranslateMetricsLoggerImplTest, LogTranslationLanguages) {
       kTranslateTranslationTargetLanguageOrigin, 10);
 
   histogram_tester()->ExpectBucketCount(kTranslateTranslationSourceLanguage,
-                                        base::HashMetricName("a"), 4);
+                                        base::HashMetricName("en"), 4);
   histogram_tester()->ExpectBucketCount(kTranslateTranslationSourceLanguage,
-                                        base::HashMetricName("b"), 2);
+                                        base::HashMetricName("es"), 2);
   histogram_tester()->ExpectBucketCount(kTranslateTranslationSourceLanguage,
-                                        base::HashMetricName("d"), 4);
+                                        base::HashMetricName("de"), 4);
 
   histogram_tester()->ExpectBucketCount(kTranslateTranslationTargetLanguage,
                                         base::HashMetricName("a"), 4);
@@ -1371,14 +1374,20 @@ TEST_F(TranslateMetricsLoggerImplTest, LogSourceLanguage) {
   // Set constants for the test.
   std::string initial_source_language = "ru";
   bool is_initial_source_language_in_users_content_languages = true;
-  std::vector<std::string> source_languages = {"en", "es", "fr", "it", "de"};
+  std::vector<base::i18n::LanguageTag> source_languages = {
+      base::i18n::GetKnownLanguageTag("en"),
+      base::i18n::GetKnownLanguageTag("es"),
+      base::i18n::GetKnownLanguageTag("fr"),
+      base::i18n::GetKnownLanguageTag("it"),
+      base::i18n::GetKnownLanguageTag("de")};
 
   // Log the source languages.
   translate_metrics_logger()->LogInitialSourceLanguage(
       initial_source_language,
       is_initial_source_language_in_users_content_languages);
-  for (auto source_language : source_languages)
+  for (const auto& source_language : source_languages) {
     translate_metrics_logger()->LogSourceLanguage(source_language);
+  }
 
   // Record the stored metrics.
   translate_metrics_logger()->RecordMetrics(true);
@@ -1392,7 +1401,7 @@ TEST_F(TranslateMetricsLoggerImplTest, LogSourceLanguage) {
       is_initial_source_language_in_users_content_languages, 1);
   histogram_tester()->ExpectUniqueSample(
       kTranslatePageLoadFinalSourceLanguage,
-      base::HashMetricName(source_languages[source_languages.size() - 1]), 1);
+      base::HashMetricName(source_languages.back().tag_string()), 1);
 }
 
 TEST_F(TranslateMetricsLoggerImplTest, LogTargetLanguage) {
