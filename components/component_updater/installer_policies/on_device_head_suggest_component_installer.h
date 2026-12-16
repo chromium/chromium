@@ -9,6 +9,7 @@
 
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/values.h"
 #include "components/component_updater/component_installer.h"
 
@@ -25,7 +26,8 @@ class ComponentUpdateService;
 // OnDeviceHeadProvider.
 class OnDeviceHeadSuggestInstallerPolicy : public ComponentInstallerPolicy {
  public:
-  OnDeviceHeadSuggestInstallerPolicy(const std::string& locale);
+  explicit OnDeviceHeadSuggestInstallerPolicy(
+      const base::i18n::LanguageTag& locale);
 
   OnDeviceHeadSuggestInstallerPolicy(
       const OnDeviceHeadSuggestInstallerPolicy&) = delete;
@@ -58,8 +60,9 @@ class OnDeviceHeadSuggestInstallerPolicy : public ComponentInstallerPolicy {
 };
 
 // Registers an OnDeviceHeadSuggest component with |cus|.
-void RegisterOnDeviceHeadSuggestComponent(ComponentUpdateService* cus,
-                                          const std::string& locale);
+void RegisterOnDeviceHeadSuggestComponent(
+    ComponentUpdateService* cus,
+    const base::i18n::LanguageTag& locale);
 
 }  // namespace component_updater
 

@@ -13,6 +13,7 @@
 
 #include "base/files/file_util.h"
 #include "base/functional/callback.h"
+#include "base/i18n/language_tag.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/path_service.h"
 #include "base/strings/string_util.h"
@@ -35,7 +36,7 @@ constexpr uint8_t kOnDeviceHeadSuggestPublicKeySHA256[32] = {
 // letters and removes all hyphens and underscores in the locale string, e.g.
 // "en-US" -> "ENUS". If param "ForceModelLocaleConstraint" is set, append it
 // to the normalized locale as suffix.
-std::string GetNormalizedLocale(const std::string& raw_locale) {
+std::string GetNormalizedLocale(const base::i18n::LanguageTag& raw_locale) {
   std::string locale, locale_constraint;
   // Both incognito and non-incognito will use a same model so it's okay to
   // fetch the param from either feature.
@@ -47,7 +48,7 @@ std::string GetNormalizedLocale(const std::string& raw_locale) {
         OmniboxFieldTrial::OnDeviceHeadModelLocaleConstraint(false);
   }
 
-  locale = raw_locale;
+  locale = std::string(raw_locale.tag_string());
   std::erase_if(locale, [](const char c) { return c == '-' || c == '_'; });
 
   std::ranges::transform(locale, locale.begin(),
@@ -65,7 +66,7 @@ std::string GetNormalizedLocale(const std::string& raw_locale) {
 }  // namespace
 
 OnDeviceHeadSuggestInstallerPolicy::OnDeviceHeadSuggestInstallerPolicy(
-    const std::string& locale)
+    const base::i18n::LanguageTag& locale)
     : accept_locale_(GetNormalizedLocale(locale)) {}
 
 OnDeviceHeadSuggestInstallerPolicy::~OnDeviceHeadSuggestInstallerPolicy() =
@@ -133,8 +134,9 @@ OnDeviceHeadSuggestInstallerPolicy::GetInstallerAttributes() const {
   return {{"accept_locale", accept_locale_}};
 }
 
-void RegisterOnDeviceHeadSuggestComponent(ComponentUpdateService* cus,
-                                          const std::string& locale) {
+void RegisterOnDeviceHeadSuggestComponent(
+    ComponentUpdateService* cus,
+    const base::i18n::LanguageTag& locale) {
   // Ideally we should only check if the feature is enabled for non-incognito or
   // incognito, but whether the browser is currently on incognito or not is not
   // available yet during component registration on iOS platform.

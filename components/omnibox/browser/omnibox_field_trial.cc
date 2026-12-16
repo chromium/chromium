@@ -11,6 +11,7 @@
 
 #include "base/command_line.h"
 #include "base/feature_list.h"
+#include "base/i18n/language_tag.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/no_destructor.h"
@@ -106,8 +107,8 @@ OmniboxFieldTrial::MLConfig& GetMLConfigInternal() {
   return *s_config;
 }
 
-bool IsKoreanLocale(const std::string& locale) {
-  return locale == "ko" || locale == "ko-KR";
+bool IsKoreanLocale(const base::i18n::LanguageTag& locale) {
+  return locale.language_subtag() == "ko";
 }
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
@@ -473,7 +474,7 @@ bool OmniboxFieldTrial::ShouldEncodeLeadingSpaceForOnDeviceTailSuggest() {
 }
 
 bool OmniboxFieldTrial::IsOnDeviceHeadSuggestEnabledForLocale(
-    const std::string& locale) {
+    const base::i18n::LanguageTag& locale) {
   if (IsKoreanLocale(locale)) {
     return false;
   }

@@ -66,6 +66,8 @@ static_library("installer_policies_with_content_deps") {
     "prediction_model_component_installer.h",
   ]
 
+  public_deps = [ "//base/i18n:language_tag" ]
+
   deps = [
     "//base",
     "//components/component_updater",

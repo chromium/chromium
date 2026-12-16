@@ -251,10 +251,7 @@ void RegisterComponentsForUpdate() {
       GetApplicationContext()->GetComponentUpdateService();
   DCHECK(cus);
   RegisterOnDeviceHeadSuggestComponent(
-      cus, std::string(GetApplicationContext()
-                           ->GetApplicationLocaleStorage()
-                           ->GetTag()
-                           .tag_string()));
+      cus, GetApplicationContext()->GetApplicationLocaleStorage()->GetTag());
   RegisterSafetyTipsComponent(cus);
   RegisterOptimizationHintsComponent(cus);
   if (IsActorEnabled()) {
