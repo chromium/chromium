@@ -3,3 +3,5 @@ file://chrome/android/OWNERS
 # This is for the common case of adding or renaming files and deps. If you're
 # doing structural changes, use usual OWNERS rules.
 per-file BUILD.gn=*
+
+per-file web_contents_printer.cc=file://printing/android/OWNERS
