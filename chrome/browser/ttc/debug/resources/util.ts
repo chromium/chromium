@@ -22,7 +22,9 @@ type Child = Node|string|null|undefined;
 interface ElementProps {
   className?: string;
   title?: string;
+  disabled?: boolean;
   open?: boolean;
+  onclick?: () => void;
   // Set as attributes, e.g. 'data-id'.
   attributes?: Record<string, string>;
 }
@@ -39,8 +41,14 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   if (props.title !== undefined) {
     node.title = props.title;
   }
+  if (props.disabled !== undefined && node instanceof HTMLButtonElement) {
+    node.disabled = props.disabled;
+  }
   if (props.open !== undefined && node instanceof HTMLDetailsElement) {
     node.open = props.open;
+  }
+  if (props.onclick) {
+    node.addEventListener('click', props.onclick);
   }
   for (const [name, value] of Object.entries(props.attributes || {})) {
     node.setAttribute(name, value);

@@ -216,6 +216,26 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, RendersLiveSession) {
           .join(', '))"),
             "Chunks sent: 5, Audio chunks received: 20");
 
+  // The turn's "Reply" button fetches exactly the received audio. The two
+  // seconds of reply audio (96 KB) are large enough for GetAudio() to return
+  // them in shared memory. The page records what it fetched before it
+  // touches audio output, so this doesn't need an audio device.
+  EXPECT_EQ(content::EvalJs(web_contents(), R"((() => {
+    const buttons = document.querySelectorAll('#turns tbody button');
+    if (buttons.length !== 2 || buttons[1].disabled) {
+      return 'missing buttons';
+    }
+    buttons[1].click();
+    return 'clicked';
+  })())"),
+            "clicked");
+  ASSERT_TRUE(WaitForJsCondition(web_contents(), "!!window.ttcLastPlayback"));
+  EXPECT_EQ(content::EvalJs(web_contents(), R"((() => {
+    const p = window.ttcLastPlayback;
+    return [p.samples, p.sampleRate, p.first].join(',');
+  })())"),
+            "48000,24000,1000");
+
   // Ending the session keeps it on the page.
   service->EndSession(session);
   ASSERT_TRUE(WaitForJsCondition(

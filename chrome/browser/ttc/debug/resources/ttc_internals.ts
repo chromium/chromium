@@ -4,15 +4,15 @@
 
 /**
  * @fileoverview chrome://ttc-internals: a live view of the current (or last)
- * TTC session. Shows pipeline health, turns, problems detected in real time and
- * the session's events.
+ * TTC session. Shows pipeline health, turns with the exact audio sent and
+ * received, problems detected in real time and the session's events.
  */
 
-import {exportWav} from './audio.js';
+import {exportWav, playRange} from './audio.js';
 import {BrowserProxy} from './browser_proxy.js';
 import {hasSession, markAllDirty, scheduleRender, sessionNowMs, setFrameCallback, state} from './state.js';
 import {AudioStream, Health, IssueCategory, IssueSeverity} from './ttc_debug.mojom-webui.js';
-import type {Issue, Snapshot, State, TimelineEvent, ToolCall, Turn} from './ttc_debug.mojom-webui.js';
+import type {AudioSegment, Issue, Snapshot, State, TimelineEvent, ToolCall, Turn} from './ttc_debug.mojom-webui.js';
 import {$, download, el, flash, formatClock, formatMs, kvTable, logError, num, TURN_STATUS_NAME} from './util.js';
 
 const HEALTH: Record<Health, string> = {
@@ -56,6 +56,10 @@ const ERROR_KINDS = new Set([
 ]);
 // Shown in place of text that the record left out.
 const TEXT_DROPPED = '(not recorded: the session\'s text limit was reached)';
+// How much input audio before and after the speech a turn's "Said" button
+// plays, and how much it plays when the start of the speech is unknown.
+const TURN_AUDIO_PADDING_MS = 300;
+const FALLBACK_SPEECH_MS = 4000;
 // How many of the most recent events the Events list shows.
 const MAX_LISTED_EVENTS = 400;
 // How close to the bottom (in pixels) a list counts as scrolled to the end.
@@ -358,6 +362,23 @@ function countText(count: number|undefined): string {
   return count ? String(count) : '—';
 }
 
+function inputRangeForTurn(turn: Turn): AudioSegment|null {
+  const end = turn.speechEndMs + TURN_AUDIO_PADDING_MS;
+  const start =
+      (turn.speechStartMs ?? (turn.speechEndMs - FALLBACK_SPEECH_MS)) -
+      TURN_AUDIO_PADDING_MS;
+  // Clamped before the comparison, so that a turn that ended before the
+  // session started has no range.
+  const startMs = Math.max(0, start);
+  return end > startMs ? {startMs, endMs: end} : null;
+}
+
+function outputRangeForTurn(turn: Turn): AudioSegment|null {
+  const range = turn.audioOut;
+  // After a barge-in, a reply may have no audio left.
+  return range && range.endMs > range.startMs ? range : null;
+}
+
 function renderTurns() {
   const body = $<HTMLTableElement>('turns').tBodies[0]!;
   const toolCallsByTurn = new Map<number, number>();
@@ -382,6 +403,8 @@ function renderTurns() {
   body.replaceChildren(...turns.map(turn => {
     const rel = (t: number|null) =>
         t !== null ? `+${formatMs(t - turn.speechEndMs)}` : '—';
+    const saidRange = inputRangeForTurn(turn);
+    const replyRange = outputRangeForTurn(turn);
     const turnIssues = issuesByTurn.get(turn.index);
     return el(
         'tr', {}, el('td', {}, String(turn.index)),
@@ -400,7 +423,28 @@ function renderTurns() {
         el('td', {}, rel(turn.firstPlaybackMs)),
         el('td', {}, countText(toolCallsByTurn.get(turn.index))),
         el('td', {className: turnIssues?.errors ? 'status-error' : ''},
-           countText(turnIssues?.count)));
+           countText(turnIssues?.count)),
+        el('td', {},
+           el('button', {
+             disabled: !saidRange,
+             title: 'Play exactly what was sent to the server',
+             onclick: () => {
+               if (saidRange) {
+                 playRange(AudioStream.kInput, saidRange);
+               }
+             },
+           },
+              '\u25B6\uFE0E Said'),
+           el('button', {
+             disabled: !replyRange,
+             title: 'Play exactly what the server sent back',
+             onclick: () => {
+               if (replyRange) {
+                 playRange(AudioStream.kOutput, replyRange);
+               }
+             },
+           },
+              '\u25B6\uFE0E Reply')));
   }));
 }
 

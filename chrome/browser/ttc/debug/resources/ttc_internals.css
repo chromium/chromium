@@ -351,6 +351,12 @@ td.effect-no_effect {
   font-weight: 500;
 }
 
+td button {
+  margin: 0 4px 0 0;
+  min-height: 26px;
+  padding: 0 8px;
+}
+
 .events {
   font-size: 12px;
   max-height: 220px;

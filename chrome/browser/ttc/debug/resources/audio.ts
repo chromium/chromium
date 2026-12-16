@@ -8,7 +8,7 @@
 import type {BigBuffer} from '//resources/mojo/mojo/public/mojom/base/big_buffer.mojom-webui.js';
 
 import {BrowserProxy} from './browser_proxy.js';
-import type {AudioStream} from './ttc_debug.mojom-webui.js';
+import type {AudioSegment, AudioStream} from './ttc_debug.mojom-webui.js';
 import {download} from './util.js';
 
 // The most audio GetAudio() returns per call.
@@ -19,6 +19,20 @@ const MAX_RANGE_MS = 15 * 60 * 1000;
 interface Pcm {
   samples: Int16Array<ArrayBuffer>;
   sampleRate: number;
+}
+
+// Exposed for tests.
+interface LastPlayback {
+  stream: AudioStream;
+  samples: number;
+  sampleRate: number;
+  first: number;
+}
+
+declare global {
+  interface Window {
+    ttcLastPlayback?: LastPlayback;
+  }
 }
 
 let audioContext: AudioContext|null = null;
@@ -48,27 +62,35 @@ function bigBufferToBytes(bigBuffer: BigBuffer): Uint8Array<ArrayBuffer> {
 }
 
 async function fetchPcm(
-    stream: AudioStream, startMs: number, endMs: number): Promise<Pcm> {
+    stream: AudioStream, range: AudioSegment): Promise<Pcm> {
   // The browser treats a negative or non-finite time as a bad message and
   // closes the pipe; never send one.
+  const {startMs, endMs} = range;
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs < 0 ||
       endMs < 0) {
     return {samples: new Int16Array(0), sampleRate: 0};
   }
-  const {pcm16, sampleRate} = await BrowserProxy.getInstance().handler.getAudio(
-      stream, {startMs, endMs});
+  const {pcm16, sampleRate} =
+      await BrowserProxy.getInstance().handler.getAudio(stream, range);
   const bytes = bigBufferToBytes(pcm16);
   const samples = new Int16Array(
       bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2));
   return {samples, sampleRate};
 }
 
-async function play(
-    request: number, stream: AudioStream, startMs: number, endMs: number) {
-  const {samples, sampleRate} = await fetchPcm(stream, startMs, endMs);
+async function play(request: number, stream: AudioStream, range: AudioSegment) {
+  const {samples, sampleRate} = await fetchPcm(stream, range);
   if (request !== playRequest || !samples.length) {
     return;
   }
+  // Set before touching audio output, so that tests don't need an audio
+  // device.
+  window.ttcLastPlayback = {
+    stream,
+    samples: samples.length,
+    sampleRate,
+    first: samples[0]!,
+  };
   audioContext = audioContext || new AudioContext();
   await audioContext.resume();
   if (request !== playRequest) {
@@ -88,10 +110,10 @@ async function play(
   currentSource.start();
 }
 
-// Plays `stream` over [startMs, endMs), replacing any earlier playback.
-export function playRange(stream: AudioStream, startMs: number, endMs: number) {
+// Plays `range` of `stream`, replacing any earlier playback.
+export function playRange(stream: AudioStream, range: AudioSegment) {
   const request = ++playRequest;
-  play(request, stream, startMs, endMs).catch((error: unknown) => {
+  play(request, stream, range).catch((error: unknown) => {
     // Not a page error: e.g. the machine has no audio output.
     console.warn('Could not play audio', error);
   });
@@ -141,7 +163,7 @@ export async function exportWav(stream: AudioStream, name: string) {
   let length = 0;
   for (let start = first.startMs; start < last.endMs; start += MAX_RANGE_MS) {
     const end = Math.min(start + MAX_RANGE_MS, last.endMs);
-    const pcm = await fetchPcm(stream, start, end);
+    const pcm = await fetchPcm(stream, {startMs: start, endMs: end});
     sampleRate = pcm.sampleRate;
     // GetAudio() returns nothing, not silence, for a range without any audio.
     const samples = pcm.samples.length ?
