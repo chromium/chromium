@@ -887,7 +887,10 @@ std::unique_ptr<StoredPage> PrerenderHost::Activate(
   //
   // TODO(crbug.com/40177949): Consider moving these RenderFrameHosts to
   // `target_frame_tree` instead, so that their unload handlers can complete.
-  GetFrameTree()->root()->render_manager()->ClearRFHsPendingShutdown();
+  if (base::FeatureList::IsEnabled(
+          features::kPrerenderUpdateProxyOnlyRenderViewHostsOnActivation)) {
+    GetFrameTree()->root()->render_manager()->ClearRFHsPendingShutdown();
+  }
   for (FrameTreeNode* subframe_node : subframe_nodes) {
     subframe_node->render_manager()->ClearRFHsPendingShutdown();
   }
@@ -978,9 +981,12 @@ std::unique_ptr<StoredPage> PrerenderHost::Activate(
   // Note that `page->render_view_hosts()` can also contain RenderViewHosts from
   // inner FrameTrees (e.g., fenced frames), whose FrameTree must not be
   // changed.
-  for (const auto& rvh : page->render_view_hosts()) {
-    if (rvh->frame_tree() == GetFrameTree()) {
-      rvh->SetFrameTree(target_frame_tree);
+  if (base::FeatureList::IsEnabled(
+          features::kPrerenderUpdateProxyOnlyRenderViewHostsOnActivation)) {
+    for (const auto& rvh : page->render_view_hosts()) {
+      if (rvh->frame_tree() == GetFrameTree()) {
+        rvh->SetFrameTree(target_frame_tree);
+      }
     }
   }
 
@@ -998,8 +1004,11 @@ std::unique_ptr<StoredPage> PrerenderHost::Activate(
   // Also update proxy-only RenderViewHosts that have no RenderFrameHost in the
   // moved subtree. SetFrameTreeVisibility() is a no-op for RenderViewHosts
   // already updated above.
-  for (const auto& rvh : page->render_view_hosts()) {
-    rvh->SetFrameTreeVisibility(visibility);
+  if (base::FeatureList::IsEnabled(
+          features::kPrerenderUpdateProxyOnlyRenderViewHostsOnActivation)) {
+    for (const auto& rvh : page->render_view_hosts()) {
+      rvh->SetFrameTreeVisibility(visibility);
+    }
   }
 
   for (auto& observer : observers_) {
