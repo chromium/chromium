@@ -20,8 +20,7 @@
 #include "chrome/browser/glic/host/context/glic_page_context_fetcher.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
 #include "chrome/browser/glic/public/glic_instance_metrics_backwards_compatibility.h"
-#include "chrome/browser/glic/test_support/interactive_glic_test.h"
-#include "chrome/browser/glic/test_support/interactive_test_util.h"
+#include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/chrome_features.h"
@@ -181,9 +180,10 @@ class FakeAnnotationAgentContainer
   bool agent_disconnected_ = false;
 };
 
-class GlicAnnotationManagerUiTestBase : public InteractiveGlicTest {
+class GlicAnnotationManagerUiTestBase : public GlicBrowserInteractiveTest {
  public:
   GlicAnnotationManagerUiTestBase() {
+    SetGlicPagePath("/glic/test_client/index.html");
     scoped_feature_list_.InitWithFeatures(
         /*enabled_features=*/{features::kGlic, features::kGlicScrollTo,
                               features::kGlicDefaultTabContextSetting},
@@ -194,14 +194,19 @@ class GlicAnnotationManagerUiTestBase : public InteractiveGlicTest {
   void SetUpOnMainThread() override {
     histogram_tester_ = std::make_unique<base::HistogramTester>();
     embedded_test_server()->ServeFilesFromSourceDirectory("content/test/data");
-    InteractiveGlicTest::SetUpOnMainThread();
+    GlicBrowserInteractiveTest::SetUpOnMainThread();
+  }
+
+  Host* GetGlicHost() {
+    auto* instance = GetOnlyGlicInstance();
+    return instance ? &instance->host() : nullptr;
   }
 
   // Retrieves AnnotatedPageContent for the currently focused tab (and caches
   // it in `annotated_page_content_`).
   auto GetPageContextFromFocusedTab() {
     return Steps(Do([&]() {
-      CHECK(GetHost());
+      CHECK(GetGlicHost());
 
       base::RunLoop run_loop(base::RunLoop::Type::kNestableTasksAllowed);
 
@@ -209,7 +214,7 @@ class GlicAnnotationManagerUiTestBase : public InteractiveGlicTest {
       options->annotated_page_content = true;
 
       GlicSharingManagerInternal* sharing_manager =
-          &GetHost()->GetSharingManagerInternal();
+          &GetGlicHost()->GetSharingManagerInternal();
       tabs::TabInterface* focused_tab =
           sharing_manager->GetFocusedTabData().focus();
       if (!focused_tab) {
@@ -405,7 +410,7 @@ class GlicAnnotationManagerUiTestBase : public InteractiveGlicTest {
               // call when handling notifyPanelWillOpen has been run and ensures
               // that it will not interfere with the setContextAccessIndicator()
               // call below.
-              return GetHost()->IsPrimaryClientOpen() ? "true" : "false";
+              return GetGlicHost()->IsPrimaryClientOpen() ? "true" : "false";
             },
             "true", "notifyPanelWillOpen complete"),
         InAnyContext(WithElement(
@@ -425,7 +430,8 @@ class GlicAnnotationManagerUiTestBase : public InteractiveGlicTest {
         wait_for_completion
             ? (WaitUntil(
                   [&, show]() {
-                    return GetHost()->IsContextAccessIndicatorEnabled() == show
+                    return GetGlicHost()->IsContextAccessIndicatorEnabled() ==
+                                   show
                                ? "true"
                                : "false";
                   },
@@ -453,9 +459,9 @@ class GlicAnnotationManagerUiTestBase : public InteractiveGlicTest {
                     tracked_element)
                     ->web_contents();
           }
-          CHECK(GetHost());
+          CHECK(GetGlicHost());
           GlicSharingManagerInternal* sharing_manager =
-              &GetHost()->GetSharingManagerInternal();
+              &GetGlicHost()->GetSharingManagerInternal();
           FocusedTabData focused_tab_data =
               sharing_manager->GetFocusedTabData();
           content::WebContents* focused_web_contents =
@@ -471,7 +477,7 @@ class GlicAnnotationManagerUiTestBase : public InteractiveGlicTest {
           return base::StrCat(
               {"no focused tab: ", focused_tab_data.GetFocus().error(),
                " (instance_active=",
-               GetGlicInstanceImpl() && GetGlicInstanceImpl()->IsActive()
+               GetOnlyGlicInstance() && GetOnlyGlicInstance()->IsActive()
                    ? "true"
                    : "false",
                ", browser_active=",
@@ -611,10 +617,9 @@ class GlicAnnotationManagerUiTestBase : public InteractiveGlicTest {
         });
   }
 
-  InteractiveGlicTest::MultiStep ScrollToImpl(
-      Selector selector,
-      std::optional<DocumentIdGetter> document_id,
-      std::optional<URLGetter> url) {
+  MultiStep ScrollToImpl(Selector selector,
+                         std::optional<DocumentIdGetter> document_id,
+                         std::optional<URLGetter> url) {
     return Steps(
         Do([&]() {
           histogram_tester_ = std::make_unique<base::HistogramTester>();
@@ -643,7 +648,7 @@ class GlicAnnotationManagerUiTestBase : public InteractiveGlicTest {
         }));
   }
 
-  InteractiveGlicTest::MultiStep ScrollToExpectingErrorImpl(
+  MultiStep ScrollToExpectingErrorImpl(
       Selector selector,
       std::optional<DocumentIdGetter> document_id,
       std::optional<URLGetter> url,
@@ -678,10 +683,9 @@ class GlicAnnotationManagerUiTestBase : public InteractiveGlicTest {
         ExpectErrorRecorded(error_reason));
   }
 
-  InteractiveGlicTest::MultiStep ScrollToAsyncImpl(
-      Selector selector,
-      std::optional<DocumentIdGetter> document_id,
-      std::optional<URLGetter> url) {
+  MultiStep ScrollToAsyncImpl(Selector selector,
+                              std::optional<DocumentIdGetter> document_id,
+                              std::optional<URLGetter> url) {
     return Steps(InAnyContext(WithElement(
         kGlicContentsElementId,
         [&, selector = std::move(selector),
@@ -735,16 +739,16 @@ class MAYBE_GlicAnnotationManagerUiTest
   void OnUserInputSubmitted(
       mojom::WebClientMode mode,
       mojom::PromptType prompt_type = mojom::PromptType::kUnspecified) {
-    GetGlicInstanceImpl()->instance_metrics().OnUserInputSubmitted(mode,
+    GetOnlyGlicInstance()->instance_metrics().OnUserInputSubmitted(mode,
                                                                    prompt_type);
   }
 
   void OnResponseStarted() {
-    GetGlicInstanceImpl()->instance_metrics().OnResponseStarted();
+    GetOnlyGlicInstance()->instance_metrics().OnResponseStarted();
   }
 
   void OnResponseStopped(mojom::ResponseStopCause cause) {
-    GetGlicInstanceImpl()->instance_metrics().OnResponseStopped(cause);
+    GetOnlyGlicInstance()->instance_metrics().OnResponseStopped(cause);
   }
 
  private:
@@ -764,7 +768,6 @@ class MAYBE_GlicAnnotationManagerWithFloatingWindowInLiveModeUiTest
     // Ignore macOS app-active and IsVisibleOnScreen checks which can be false
     // on Mac bots even when the Glic widget is active (b/585545082).
     GlicFocusedBrowserManagerImpl::SetTestingModeForTesting(true);
-    TrackFloatingGlicInstance();
   }
 
   void TearDownOnMainThread() override {
@@ -772,7 +775,7 @@ class MAYBE_GlicAnnotationManagerWithFloatingWindowInLiveModeUiTest
     MAYBE_GlicAnnotationManagerUiTest::TearDownOnMainThread();
   }
 
-  InteractiveGlicTest::MultiStep OpenGlicFloatingWindowInLiveMode(
+  MultiStep OpenGlicFloatingWindowInLiveMode(
       std::optional<ui::ElementIdentifier> web_contents_id = kActiveTabId) {
     return Steps(
 #if BUILDFLAG(IS_MAC)
@@ -784,7 +787,7 @@ class MAYBE_GlicAnnotationManagerWithFloatingWindowInLiveModeUiTest
         OpenGlicFloatingWindow(), Do([&]() {
           // This is to switch to using GlicFocusedTabManager (which is
           // used by default with GlicMultiInstance disabled).
-          GetGlicInstanceImpl()->OnInteractionModeChange(
+          GetOnlyGlicInstance()->OnInteractionModeChange(
               mojom::WebClientMode::kAudio);
         }),
         WaitUntilGlicFocusedTabIs(web_contents_id));
@@ -792,15 +795,14 @@ class MAYBE_GlicAnnotationManagerWithFloatingWindowInLiveModeUiTest
 };
 
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest, ScrollToExactText) {
-  RunTestSequence(
-      InstrumentTab(kActiveTabId),
-      NavigateWebContents(
-          kActiveTabId,
-          embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      ScrollToWithDocumentId(ExactTextSelector("Some text")),
-      WaitForJsResult(kActiveTabId, "() => did_scroll"));
+  RunTestSequence(InstrumentTab(kActiveTabId),
+                  NavigateWebContents(
+                      kActiveTabId, embedded_test_server()->GetURL(
+                                        "/scrollable_page_with_content.html")),
+                  OpenGlicSidePanel(), SetContextAccessIndicator(true),
+                  GetPageContextFromFocusedTab(),
+                  ScrollToWithDocumentId(ExactTextSelector("Some text")),
+                  WaitForJsResult(kActiveTabId, "() => did_scroll"));
 }
 
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
@@ -812,28 +814,26 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
   }
 #endif  // BUILDFLAG(IS_MAC)
 
-  RunTestSequence(
-      InstrumentTab(kActiveTabId),
-      NavigateWebContents(
-          kActiveTabId,
-          embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      ScrollToWithDocumentId(TextFragmentSelector("Some", "text")),
-      WaitForJsResult(kActiveTabId, "() => did_scroll"));
+  RunTestSequence(InstrumentTab(kActiveTabId),
+                  NavigateWebContents(
+                      kActiveTabId, embedded_test_server()->GetURL(
+                                        "/scrollable_page_with_content.html")),
+                  OpenGlicSidePanel(), SetContextAccessIndicator(true),
+                  GetPageContextFromFocusedTab(),
+                  ScrollToWithDocumentId(TextFragmentSelector("Some", "text")),
+                  WaitForJsResult(kActiveTabId, "() => did_scroll"));
 }
 
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest, NoMatchFound) {
-  RunTestSequence(
-      InstrumentTab(kActiveTabId),
-      NavigateWebContents(
-          kActiveTabId,
-          embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      ScrollToWithDocumentIdExpectingError(
-          ExactTextSelector("Text does not exist"),
-          mojom::ScrollToErrorReason::kNoMatchFound));
+  RunTestSequence(InstrumentTab(kActiveTabId),
+                  NavigateWebContents(
+                      kActiveTabId, embedded_test_server()->GetURL(
+                                        "/scrollable_page_with_content.html")),
+                  OpenGlicSidePanel(), SetContextAccessIndicator(true),
+                  GetPageContextFromFocusedTab(),
+                  ScrollToWithDocumentIdExpectingError(
+                      ExactTextSelector("Text does not exist"),
+                      mojom::ScrollToErrorReason::kNoMatchFound));
 }
 
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
@@ -843,7 +843,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
       NavigateWebContents(
           kActiveTabId,
           embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+      OpenGlicSidePanel(),
 
       SetContextAccessIndicator(true),
       ScrollToExpectingError(ExactTextSelector("Some text"),
@@ -858,9 +858,8 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
       NavigateWebContents(
           kActiveTabId,
           embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      InsertFakeAnnotationService(),
+      OpenGlicSidePanel(), SetContextAccessIndicator(true),
+      GetPageContextFromFocusedTab(), InsertFakeAnnotationService(),
       ScrollToAsyncWithDocumentId(ExactTextSelector("does not matter")),
       WaitForEvent(kBrowserViewElementId, kScrollToRequestReceived),
       NavigateWebContents(kActiveTabId,
@@ -897,8 +896,7 @@ IN_PROC_BROWSER_TEST_F(
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest, NoFocusedTab) {
   RunTestSequence(InstrumentTab(kActiveTabId),
                   NavigateWebContents(kActiveTabId, GURL("chrome://settings")),
-                  DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-                  SetContextAccessIndicator(true),
+                  OpenGlicSidePanel(), SetContextAccessIndicator(true),
                   WaitUntilGlicFocusedTabIs(std::nullopt),
                   InsertFakeAnnotationService(),
                   ScrollToWithDocumentIdExpectingError(
@@ -918,9 +916,8 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
       NavigateWebContents(
           kActiveTabId,
           embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      InsertFakeAnnotationService(),
+      OpenGlicSidePanel(), SetContextAccessIndicator(true),
+      GetPageContextFromFocusedTab(), InsertFakeAnnotationService(),
       ScrollToAsyncWithDocumentId(ExactTextSelector("Some text")),
       WaitForEvent(kBrowserViewElementId, kScrollToRequestReceived),
       // Stores the first window.scrollToPromise in a new variable (because we
@@ -947,9 +944,8 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
       NavigateWebContents(
           kActiveTabId,
           embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      InsertFakeAnnotationService(),
+      OpenGlicSidePanel(), SetContextAccessIndicator(true),
+      GetPageContextFromFocusedTab(), InsertFakeAnnotationService(),
       ScrollToAsyncWithDocumentId(ExactTextSelector("does not matter")),
       WaitForEvent(kBrowserViewElementId, kScrollToRequestReceived), Do([&]() {
         fake_service()->NotifyAttachment(
@@ -1048,18 +1044,17 @@ IN_PROC_BROWSER_TEST_F(
 
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
                        TwoSuccessfulScrollToCalls) {
-  RunTestSequence(
-      InstrumentTab(kActiveTabId),
-      NavigateWebContents(
-          kActiveTabId,
-          embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      ScrollToWithDocumentId(ExactTextSelector("Some text")),
-      WaitForJsResult(kActiveTabId, "() => did_scroll"),
-      ExecuteJs(kActiveTabId, "() => { did_scroll = false; }"),
-      ScrollToWithDocumentId(ExactTextSelector("Go Down")),
-      WaitForJsResult(kActiveTabId, "() => did_scroll"));
+  RunTestSequence(InstrumentTab(kActiveTabId),
+                  NavigateWebContents(
+                      kActiveTabId, embedded_test_server()->GetURL(
+                                        "/scrollable_page_with_content.html")),
+                  OpenGlicSidePanel(), SetContextAccessIndicator(true),
+                  GetPageContextFromFocusedTab(),
+                  ScrollToWithDocumentId(ExactTextSelector("Some text")),
+                  WaitForJsResult(kActiveTabId, "() => did_scroll"),
+                  ExecuteJs(kActiveTabId, "() => { did_scroll = false; }"),
+                  ScrollToWithDocumentId(ExactTextSelector("Go Down")),
+                  WaitForJsResult(kActiveTabId, "() => did_scroll"));
 }
 
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
@@ -1069,9 +1064,8 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
       NavigateWebContents(
           kActiveTabId,
           embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      InsertFakeAnnotationService(),
+      OpenGlicSidePanel(), SetContextAccessIndicator(true),
+      GetPageContextFromFocusedTab(), InsertFakeAnnotationService(),
       ScrollToAsyncWithDocumentId(ExactTextSelector("does not matter")),
       WaitForEvent(kBrowserViewElementId, kScrollToRequestReceived), Do([&]() {
         fake_service()->NotifyAttachment(
@@ -1086,32 +1080,30 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
 }
 
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest, WithDocumentId) {
-  RunTestSequence(
-      InstrumentTab(kActiveTabId),
-      NavigateWebContents(
-          kActiveTabId,
-          embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      ScrollToWithDocumentId(ExactTextSelector("Some text")),
-      WaitForJsResult(kActiveTabId, "() => did_scroll"));
+  RunTestSequence(InstrumentTab(kActiveTabId),
+                  NavigateWebContents(
+                      kActiveTabId, embedded_test_server()->GetURL(
+                                        "/scrollable_page_with_content.html")),
+                  OpenGlicSidePanel(), SetContextAccessIndicator(true),
+                  GetPageContextFromFocusedTab(),
+                  ScrollToWithDocumentId(ExactTextSelector("Some text")),
+                  WaitForJsResult(kActiveTabId, "() => did_scroll"));
 }
 
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
                        WithUnknownDocumentId) {
   DocumentIdGetter unknown_document_id = base::BindLambdaForTesting(
       []() { return base::UnguessableToken().Create().ToString(); });
-  RunTestSequence(
-      InstrumentTab(kActiveTabId),
-      NavigateWebContents(
-          kActiveTabId,
-          embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      ScrollToWithDocumentIdExpectingError(
-          ExactTextSelector("Some text"),
-          mojom::ScrollToErrorReason::kNoMatchingDocument,
-          std::move(unknown_document_id)));
+  RunTestSequence(InstrumentTab(kActiveTabId),
+                  NavigateWebContents(
+                      kActiveTabId, embedded_test_server()->GetURL(
+                                        "/scrollable_page_with_content.html")),
+                  OpenGlicSidePanel(), SetContextAccessIndicator(true),
+                  GetPageContextFromFocusedTab(),
+                  ScrollToWithDocumentIdExpectingError(
+                      ExactTextSelector("Some text"),
+                      mojom::ScrollToErrorReason::kNoMatchingDocument,
+                      std::move(unknown_document_id)));
 }
 
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
@@ -1123,17 +1115,16 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
         GetForCurrentDocument(iframe_rfh)
             ->serialized_token();
   });
-  RunTestSequence(
-      InstrumentTab(kActiveTabId),
-      NavigateWebContents(
-          kActiveTabId,
-          embedded_test_server()->GetURL("/scrollable_page_with_iframe.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      ScrollToWithDocumentIdExpectingError(
-          ExactTextSelector("Some text"),
-          mojom::ScrollToErrorReason::kNoMatchingDocument,
-          std::move(iframe_document_id)));
+  RunTestSequence(InstrumentTab(kActiveTabId),
+                  NavigateWebContents(kActiveTabId,
+                                      embedded_test_server()->GetURL(
+                                          "/scrollable_page_with_iframe.html")),
+                  OpenGlicSidePanel(), SetContextAccessIndicator(true),
+                  GetPageContextFromFocusedTab(),
+                  ScrollToWithDocumentIdExpectingError(
+                      ExactTextSelector("Some text"),
+                      mojom::ScrollToErrorReason::kNoMatchingDocument,
+                      std::move(iframe_document_id)));
 }
 
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
@@ -1143,8 +1134,8 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
       NavigateWebContents(
           kActiveTabId,
           embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
+      OpenGlicSidePanel(), SetContextAccessIndicator(true),
+      GetPageContextFromFocusedTab(),
       NavigateWebContents(kActiveTabId,
                           embedded_test_server()->GetURL("/title1.html")),
       ScrollToWithDocumentIdExpectingError(
@@ -1159,8 +1150,8 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
       NavigateWebContents(
           kActiveTabId,
           embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
+      OpenGlicSidePanel(), SetContextAccessIndicator(true),
+      GetPageContextFromFocusedTab(),
       ExecuteJs(kActiveTabId,
                 "() => { document.getElementById('text').tabIndex = 0; }"),
       ScrollToWithDocumentId(ExactTextSelector("Some text")),
@@ -1177,16 +1168,15 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
       base::BindOnce(&MAYBE_GlicAnnotationManagerUiTest::
                          GetRootDomNodeIdFromAnnotatedPageContent,
                      base::Unretained(this));
-  RunTestSequence(
-      InstrumentTab(kActiveTabId),
-      NavigateWebContents(
-          kActiveTabId,
-          embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      ScrollToWithDocumentId(
-          ExactTextSelector("Some text", std::move(range_start_id_cb))),
-      WaitForJsResult(kActiveTabId, "() => did_scroll"));
+  RunTestSequence(InstrumentTab(kActiveTabId),
+                  NavigateWebContents(
+                      kActiveTabId, embedded_test_server()->GetURL(
+                                        "/scrollable_page_with_content.html")),
+                  OpenGlicSidePanel(), SetContextAccessIndicator(true),
+                  GetPageContextFromFocusedTab(),
+                  ScrollToWithDocumentId(ExactTextSelector(
+                      "Some text", std::move(range_start_id_cb))),
+                  WaitForJsResult(kActiveTabId, "() => did_scroll"));
 }
 
 // Search the text fragment from the range with the start node id which is
@@ -1197,16 +1187,15 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
       base::BindOnce(&MAYBE_GlicAnnotationManagerUiTest::
                          GetRootDomNodeIdFromAnnotatedPageContent,
                      base::Unretained(this));
-  RunTestSequence(
-      InstrumentTab(kActiveTabId),
-      NavigateWebContents(
-          kActiveTabId,
-          embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      ScrollToWithDocumentId(
-          TextFragmentSelector("Some", "text", std::move(range_start_id_cb))),
-      WaitForJsResult(kActiveTabId, "() => did_scroll"));
+  RunTestSequence(InstrumentTab(kActiveTabId),
+                  NavigateWebContents(
+                      kActiveTabId, embedded_test_server()->GetURL(
+                                        "/scrollable_page_with_content.html")),
+                  OpenGlicSidePanel(), SetContextAccessIndicator(true),
+                  GetPageContextFromFocusedTab(),
+                  ScrollToWithDocumentId(TextFragmentSelector(
+                      "Some", "text", std::move(range_start_id_cb))),
+                  WaitForJsResult(kActiveTabId, "() => did_scroll"));
 }
 
 // If the start node id is not from `annotated_page_content_`, throw an invalid
@@ -1217,16 +1206,15 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
       base::BindOnce(&MAYBE_GlicAnnotationManagerUiTest::
                          GetInvalidDomNodeIdFromAnnotatedPageContent,
                      base::Unretained(this));
-  RunTestSequence(
-      InstrumentTab(kActiveTabId),
-      NavigateWebContents(
-          kActiveTabId,
-          embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      ScrollToWithDocumentIdExpectingError(
-          ExactTextSelector("Some text", std::move(invalid_id_cb)),
-          mojom::ScrollToErrorReason::kSearchRangeInvalid));
+  RunTestSequence(InstrumentTab(kActiveTabId),
+                  NavigateWebContents(
+                      kActiveTabId, embedded_test_server()->GetURL(
+                                        "/scrollable_page_with_content.html")),
+                  OpenGlicSidePanel(), SetContextAccessIndicator(true),
+                  GetPageContextFromFocusedTab(),
+                  ScrollToWithDocumentIdExpectingError(
+                      ExactTextSelector("Some text", std::move(invalid_id_cb)),
+                      mojom::ScrollToErrorReason::kSearchRangeInvalid));
 }
 
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest, NodeIdSelector) {
@@ -1238,28 +1226,26 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest, NodeIdSelector) {
                                  "p#text")
         .value();
   });
-  RunTestSequence(
-      InstrumentTab(kActiveTabId),
-      NavigateWebContents(
-          kActiveTabId,
-          embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      ScrollToWithDocumentId(NodeIdSelector(std::move(text_node))));
+  RunTestSequence(InstrumentTab(kActiveTabId),
+                  NavigateWebContents(
+                      kActiveTabId, embedded_test_server()->GetURL(
+                                        "/scrollable_page_with_content.html")),
+                  OpenGlicSidePanel(), SetContextAccessIndicator(true),
+                  GetPageContextFromFocusedTab(),
+                  ScrollToWithDocumentId(NodeIdSelector(std::move(text_node))));
 }
 
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
                        NodeIdSelectorWithInvalidNode) {
-  RunTestSequence(
-      InstrumentTab(kActiveTabId),
-      NavigateWebContents(
-          kActiveTabId,
-          embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      ScrollToWithDocumentIdExpectingError(
-          NodeIdSelector(base::BindOnce([]() { return -1; })),
-          mojom::ScrollToErrorReason::kNoMatchFound));
+  RunTestSequence(InstrumentTab(kActiveTabId),
+                  NavigateWebContents(
+                      kActiveTabId, embedded_test_server()->GetURL(
+                                        "/scrollable_page_with_content.html")),
+                  OpenGlicSidePanel(), SetContextAccessIndicator(true),
+                  GetPageContextFromFocusedTab(),
+                  ScrollToWithDocumentIdExpectingError(
+                      NodeIdSelector(base::BindOnce([]() { return -1; })),
+                      mojom::ScrollToErrorReason::kNoMatchFound));
 }
 
 // TODO(b/470350772): Add version of this test for Attached mode with
@@ -1285,7 +1271,7 @@ IN_PROC_BROWSER_TEST_F(
         fake_service()->NotifyAttachment(
             gfx::Rect(20, 20), blink::mojom::AttachmentResult::kSuccess);
       }),
-      CloseGlicWindow(),
+      CloseGlicPanel(),
       Check([&]() { return !fake_service()->HighlightIsActive(); },
             "Annotations should be dropped"));
 }
@@ -1301,9 +1287,6 @@ IN_PROC_BROWSER_TEST_F(
     GTEST_SKIP() << "Disabled on macOS Sequoia for virtual machines.";
   }
 #endif  // BUILDFLAG(IS_MAC)
-  // TrackFloatingGlicInstance()` is not sufficient here because we want to be
-  // able to access the GlicInstance after we close the floating window.
-  TrackOnlyGlicInstance();
   RunTestSequence(
       InstrumentTab(kActiveTabId),
       NavigateWebContents(
@@ -1313,13 +1296,14 @@ IN_PROC_BROWSER_TEST_F(
       GetPageContextFromFocusedTab(), InsertFakeAnnotationService(),
       ScrollToAsyncWithDocumentId(ExactTextSelector("does not matter")),
       WaitForEvent(kBrowserViewElementId, kScrollToRequestReceived),
-      CloseGlicWindow(),
+      CloseGlicPanel(),
       // We cannot use `WaitForScrollError()` here as `kGlicContentsElementId`
       // is already hidden and `CheckJsResult` doesn't work when the provided
       // contents isn't visible.
       CheckResult(
           [&]() {
-            content::RenderFrameHost* frame = FindGlicGuestMainFrame();
+            content::RenderFrameHost* frame =
+                GetGlicHost()->GetGuestMainFrame();
             CHECK(frame);
             return content::EvalJs(frame,
                                    R"js(
@@ -1354,7 +1338,7 @@ IN_PROC_BROWSER_TEST_F(
         fake_service()->NotifyAttachment(
             gfx::Rect(20, 20), blink::mojom::AttachmentResult::kSuccess);
       }),
-      Do([&]() { GetGlicInstanceImpl()->Hibernate(); }),
+      Do([&]() { GetOnlyGlicInstance()->Hibernate(); }),
       WaitForHide(kGlicViewElementId),
       Check([&]() { return !fake_service()->HighlightIsActive(); },
             "Annotations should be dropped"));
@@ -1374,9 +1358,8 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
       NavigateWebContents(
           kActiveTabId,
           embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      InsertFakeAnnotationService(),
+      OpenGlicSidePanel(), SetContextAccessIndicator(true),
+      GetPageContextFromFocusedTab(), InsertFakeAnnotationService(),
       ScrollToAsyncWithDocumentId(ExactTextSelector("does not matter")),
       WaitForEvent(kBrowserViewElementId, kScrollToRequestReceived), Do([&]() {
         fake_service()->NotifyAttachment(
@@ -1402,9 +1385,8 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
       NavigateWebContents(
           kActiveTabId,
           embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      InsertFakeAnnotationService(),
+      OpenGlicSidePanel(), SetContextAccessIndicator(true),
+      GetPageContextFromFocusedTab(), InsertFakeAnnotationService(),
       ScrollToAsyncWithDocumentId(ExactTextSelector("does not matter")),
       WaitForEvent(kBrowserViewElementId, kScrollToRequestReceived),
       UserSwitchesConversation(),
@@ -1417,8 +1399,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest, RecordsSessionCount) {
       NavigateWebContents(
           kActiveTabId,
           embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      ToggleGlicWindow(GlicWindowMode::kAttached),
-      WaitForAndInstrumentGlic(GlicInstrumentMode::kHostAndContents),
+      OpenGlicSidePanel(/*instrument=*/true, /*conversation_id=*/std::nullopt),
       SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
       ScrollToWithDocumentIdExpectingError(
           ExactTextSelector("missing text"),
@@ -1427,7 +1408,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest, RecordsSessionCount) {
         histogram_tester()->ExpectTotalCount("Glic.ScrollTo.SessionCount",
                                              /*expected_count=*/0);
       }),
-      CloseGlicWindow(),
+      CloseGlicPanel(),
       WaitUntil(
           [&]() {
             return base::NumberToString(histogram_tester()->GetBucketCount(
@@ -1451,9 +1432,8 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerUiTest,
       NavigateWebContents(
           kActiveTabId,
           embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      InsertFakeAnnotationService(),
+      OpenGlicSidePanel(), SetContextAccessIndicator(true),
+      GetPageContextFromFocusedTab(), InsertFakeAnnotationService(),
       Do([&]() { OnUserInputSubmitted(mojom::WebClientMode::kAudio); }),
       ScrollToAsyncWithDocumentId(ExactTextSelector("does not matter")),
       WaitForEvent(kBrowserViewElementId, kScrollToRequestReceived), Do([&]() {
@@ -1548,9 +1528,8 @@ IN_PROC_BROWSER_TEST_P(MAYBE_GlicAnnotationManagerTabContextPermissionUiTest,
       NavigateWebContents(
           kActiveTabId,
           embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetTabContextPermission(true), GetPageContextFromFocusedTab(),
-      SetTabContextPermission(false),
+      OpenGlicSidePanel(), SetTabContextPermission(true),
+      GetPageContextFromFocusedTab(), SetTabContextPermission(false),
       ScrollToWithDocumentIdExpectingError(
           ExactTextSelector("Text does not exist"),
           mojom::ScrollToErrorReason::kTabContextPermissionDisabled));
@@ -1563,9 +1542,8 @@ IN_PROC_BROWSER_TEST_P(MAYBE_GlicAnnotationManagerTabContextPermissionUiTest,
       NavigateWebContents(
           kActiveTabId,
           embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetTabContextPermission(true), GetPageContextFromFocusedTab(),
-      InsertFakeAnnotationService(),
+      OpenGlicSidePanel(), SetTabContextPermission(true),
+      GetPageContextFromFocusedTab(), InsertFakeAnnotationService(),
       ScrollToAsyncWithDocumentId(ExactTextSelector("does not matter")),
       WaitForEvent(kBrowserViewElementId, kScrollToRequestReceived),
       SetTabContextPermission(false, /*wait_for_completion=*/false),
@@ -1580,9 +1558,8 @@ IN_PROC_BROWSER_TEST_P(MAYBE_GlicAnnotationManagerTabContextPermissionUiTest,
       NavigateWebContents(
           kActiveTabId,
           embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetTabContextPermission(true), GetPageContextFromFocusedTab(),
-      InsertFakeAnnotationService(),
+      OpenGlicSidePanel(), SetTabContextPermission(true),
+      GetPageContextFromFocusedTab(), InsertFakeAnnotationService(),
       ScrollToAsyncWithDocumentId(ExactTextSelector("does not matter")),
       WaitForEvent(kBrowserViewElementId, kScrollToRequestReceived), Do([&]() {
         fake_service()->NotifyAttachment(
@@ -1615,7 +1592,7 @@ class MAYBE_GlicAnnotationManagerWithScrollToDisabledUiTest
 
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerWithScrollToDisabledUiTest,
                        ScrollToNotAvailable) {
-  RunTestSequence(DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+  RunTestSequence(OpenGlicSidePanel(),
                   InAnyContext(CheckJsResult(
                       kGlicContentsElementId,
                       "() => { return !(client.browser.scrollTo); }")));
@@ -1683,7 +1660,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerTestForPDF,
                        TextFragmentFound) {
   NavigateToPDF(embedded_test_server()->GetURL("/find_in_pdf_page.pdf"));
   RunTestSequence(
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+      OpenGlicSidePanel(),
 
       SetContextAccessIndicator(true),
       // At the end of `ScrollTo`, "Glic.ScrollTo.MatchDuration.Success" is
@@ -1701,8 +1678,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerTestForPDF,
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerTestForPDF,
                        MAYBE_TwoScrolls) {
   NavigateToPDF(embedded_test_server()->GetURL("/find_in_pdf_page.pdf"));
-  RunTestSequence(DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-                  SetContextAccessIndicator(true),
+  RunTestSequence(OpenGlicSidePanel(), SetContextAccessIndicator(true),
                   ScrollToWithURL(ExactTextSelector("test")),
                   ScrollToWithURL(ExactTextSelector("Result")));
 }
@@ -1717,7 +1693,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerTestForPDF,
                        MAYBE_FirstFoundSecondNotFound) {
   NavigateToPDF(embedded_test_server()->GetURL("/find_in_pdf_page.pdf"));
   RunTestSequence(
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+      OpenGlicSidePanel(),
 
       SetContextAccessIndicator(true),
       ScrollToWithURL(ExactTextSelector("test")),
@@ -1729,7 +1705,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerTestForPDF,
                        TextFragmentNotFound) {
   NavigateToPDF(embedded_test_server()->GetURL("/find_in_pdf_page.pdf"));
   RunTestSequence(
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+      OpenGlicSidePanel(),
 
       SetContextAccessIndicator(true),
       ScrollToWithURLExpectingError(ExactTextSelector("not_found"),
@@ -1740,7 +1716,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerTestForPDF,
                        FirstNotFoundSecondFound) {
   NavigateToPDF(embedded_test_server()->GetURL("/find_in_pdf_page.pdf"));
   RunTestSequence(
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+      OpenGlicSidePanel(),
 
       SetContextAccessIndicator(true),
       ScrollToWithURLExpectingError(ExactTextSelector("not_found"),
@@ -1752,7 +1728,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerTestForPDF,
                        EmptyTextFragment) {
   NavigateToPDF(embedded_test_server()->GetURL("/find_in_pdf_page.pdf"));
   RunTestSequence(
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+      OpenGlicSidePanel(),
 
       SetContextAccessIndicator(true),
       ScrollToWithURLExpectingError(ExactTextSelector(""),
@@ -1762,8 +1738,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerTestForPDF,
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerTestForPDF,
                        NodeIdSelectorNotSupported) {
   NavigateToPDF(embedded_test_server()->GetURL("/find_in_pdf_page.pdf"));
-  RunTestSequence(DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-                  SetContextAccessIndicator(true),
+  RunTestSequence(OpenGlicSidePanel(), SetContextAccessIndicator(true),
                   ScrollToWithDocumentIdAndURLExpectingError(
                       NodeIdSelector(base::BindOnce([]() { return -1; })),
                       mojom::ScrollToErrorReason::kNotSupported,
@@ -1777,8 +1752,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerTestForPDF,
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerTestForPDF,
                        AnnotationAgentContainerIPCEndPoint) {
   NavigateToPDF(embedded_test_server()->GetURL("/find_in_pdf_page.pdf"));
-  RunTestSequence(InstrumentTab(kActiveTabId),
-                  DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+  RunTestSequence(InstrumentTab(kActiveTabId), OpenGlicSidePanel(),
                   SetContextAccessIndicator(true),
                   // Blocks until "test" is found.
                   ScrollToWithURL(ExactTextSelector("test")),
@@ -1793,23 +1767,21 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerTestForPDF,
 // Asserts that the annotation is not dispatched to embedded PDFs.
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerTestForPDF,
                        EmbeddedPDFNotSupported) {
-  RunTestSequence(
-      InstrumentTab(kActiveTabId),
-      NavigateWebContents(
-          kActiveTabId,
-          embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
-      InjectEmbeddedPDF(
-          embedded_test_server()->GetURL("/find_in_pdf_page.pdf")),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
-      SetContextAccessIndicator(true), GetPageContextFromFocusedTab(),
-      ScrollToWithDocumentIdAndURL(ExactTextSelector("Some text")));
+  RunTestSequence(InstrumentTab(kActiveTabId),
+                  NavigateWebContents(
+                      kActiveTabId, embedded_test_server()->GetURL(
+                                        "/scrollable_page_with_content.html")),
+                  InjectEmbeddedPDF(
+                      embedded_test_server()->GetURL("/find_in_pdf_page.pdf")),
+                  OpenGlicSidePanel(), SetContextAccessIndicator(true),
+                  GetPageContextFromFocusedTab(),
+                  ScrollToWithDocumentIdAndURL(ExactTextSelector("Some text")));
 }
 
 IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerTestForPDF, NoURLProvided) {
   NavigateToPDF(embedded_test_server()->GetURL("/find_in_pdf_page.pdf"));
   RunTestSequence(
-      InstrumentTab(kActiveTabId),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+      InstrumentTab(kActiveTabId), OpenGlicSidePanel(),
       SetContextAccessIndicator(true),
       ScrollToExpectingError(ExactTextSelector("Some text"),
                              mojom::ScrollToErrorReason::kNotSupported));
@@ -1825,8 +1797,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerTestForPDF,
 #endif  // BUILDFLAG(IS_MAC)
 
   NavigateToPDF(embedded_test_server()->GetURL("/find_in_pdf_page.pdf"));
-  RunTestSequence(InstrumentTab(kActiveTabId),
-                  DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+  RunTestSequence(InstrumentTab(kActiveTabId), OpenGlicSidePanel(),
                   SetContextAccessIndicator(true),
                   ScrollToWithURLExpectingError(
                       ExactTextSelector("Some text"),
@@ -1856,7 +1827,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_GlicAnnotationManagerTestForPDFFeatureDisabled,
 
   NavigateToPDF(embedded_test_server()->GetURL("/find_in_pdf_page.pdf"));
   RunTestSequence(
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+      OpenGlicSidePanel(),
 
       SetContextAccessIndicator(true),
       ScrollToWithURLExpectingError(ExactTextSelector("test"),
@@ -1878,8 +1849,8 @@ IN_PROC_BROWSER_TEST_F(
     MAYBE_GlicAnnotationManagerTestForPDFWithEnforceURLDisabled,
     ScrollToSucceedsWithoutURL) {
   NavigateToPDF(embedded_test_server()->GetURL("/find_in_pdf_page.pdf"));
-  RunTestSequence(DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),  //
-                  SetContextAccessIndicator(true),                      //
+  RunTestSequence(OpenGlicSidePanel(),              //
+                  SetContextAccessIndicator(true),  //
                   ScrollTo(ExactTextSelector("test")));
 }
 
