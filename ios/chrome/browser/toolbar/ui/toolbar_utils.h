@@ -7,7 +7,8 @@
 
 #import <UIKit/UIKit.h>
 
-// Returns true if the top toolbar should have full height.
+// Returns true if the top toolbar should have full height (including top
+// padding, e.g. when no top status bar is shown above it).
 bool ShouldHaveFullHeightTopToolbar(id<UITraitEnvironment> trait_environment);
 
 // Returns true if the toolbar should have a compact location bar.

@@ -98,7 +98,10 @@ source_set("utils") {
     "toolbar_utils.h",
     "toolbar_utils.mm",
   ]
-  deps = [ "//ios/chrome/browser/shared/ui/util" ]
+  deps = [
+    "//ios/chrome/browser/shared/ui/util",
+    "//ios/chrome/browser/shared/ui/util:vertical_bar_util",
+  ]
   frameworks = [ "UIKit.framework" ]
 }
 

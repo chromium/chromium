@@ -14,8 +14,10 @@
 #import "ios/chrome/browser/ntp/ui_bundled/ntp_tools_menu_button.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
+#import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
+#import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -70,6 +72,18 @@ class NewTabPageHeaderViewTest : public PlatformTest {
                                 screenWidth:kHeaderWidth
                              safeAreaInsets:UIEdgeInsetsZero];
     [header_view layoutIfNeeded];
+    return header_view;
+  }
+
+  // Creates a visible `NewTabPageHeaderView` configured with portrait
+  // (Compact x Regular) traits.
+  NewTabPageHeaderView* CreatePortraitHeaderView() {
+    NewTabPageHeaderView* header_view = CreateHeaderView();
+    header_view.showing = YES;
+    id<UITraitOverrides> trait_overrides = header_view.traitOverrides;
+    trait_overrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+    trait_overrides.verticalSizeClass = UIUserInterfaceSizeClassRegular;
+    [header_view updateTraitsIfNeeded];
     return header_view;
   }
 
@@ -257,6 +271,73 @@ TEST_F(NewTabPageHeaderViewToolsMenuTest, HiddenToolsMenuButtonReleasesGuide) {
   EXPECT_TRUE(button.hidden);
   EXPECT_EQ(sidebar_button,
             [layout_guide_center_ referencedViewUnderName:kToolsMenuGuide]);
+}
+
+// Tests that in split toolbar mode (portrait), the NTP logo fade-out offset
+// shifts earlier by the extra top toolbar height in the iPhone Duo folded
+// layout so it stays aligned with the full-height top toolbar.
+TEST_F(NewTabPageHeaderViewTest, FakeOmniboxFadeShiftsInDuoFoldedPortrait) {
+  if (IsDuoVerticalBarSupported()) {
+    GTEST_SKIP() << "Requires a device without the iPhone Duo folded layout.";
+  }
+
+  NewTabPageHeaderView* header_view = CreatePortraitHeaderView();
+  ASSERT_TRUE(IsSplitToolbarMode(header_view));
+  ASSERT_FALSE(CanShowTabStrip(header_view));
+
+  constexpr CGFloat kMidFadeOffset = 210.0;
+  const CGFloat kToolbarHeightDelta =
+      kToolbarHeight - kTopToolbarIPhonePortraitHeight;
+  UIView* logo_view = header_view.searchEngineLogoView;
+
+  [header_view updateFakeOmniboxForOffset:kMidFadeOffset
+                              screenWidth:kHeaderWidth
+                           safeAreaInsets:UIEdgeInsetsZero];
+  const CGFloat baseline_alpha = logo_view.alpha;
+  ASSERT_GT(baseline_alpha, 0.0);
+  ASSERT_LT(baseline_alpha, 1.0);
+
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  [header_view updateFakeOmniboxForOffset:kMidFadeOffset - kToolbarHeightDelta
+                              screenWidth:kHeaderWidth
+                           safeAreaInsets:UIEdgeInsetsZero];
+  EXPECT_FLOAT_EQ(baseline_alpha, logo_view.alpha);
+
+  [header_view updateFakeOmniboxForOffset:kMidFadeOffset
+                              screenWidth:kHeaderWidth
+                           safeAreaInsets:UIEdgeInsetsZero];
+  EXPECT_LT(logo_view.alpha, baseline_alpha);
+}
+
+// Tests that in bottom-omnibox mode, the NTP logo fade-out offset is unchanged
+// in the iPhone Duo folded layout.
+TEST_F(NewTabPageHeaderViewTest,
+       FakeOmniboxFadeUnchangedForBottomOmniboxOnDuo) {
+  if (IsDuoVerticalBarSupported()) {
+    GTEST_SKIP() << "Requires a device without the iPhone Duo folded layout.";
+  }
+  if (!IsBottomOmniboxAvailable()) {
+    GTEST_SKIP() << "Requires bottom omnibox availability.";
+  }
+
+  NewTabPageHeaderView* header_view = CreatePortraitHeaderView();
+  [header_view setOmniboxInBottomPosition:YES];
+  ASSERT_TRUE(IsSplitToolbarMode(header_view));
+
+  constexpr CGFloat kMidFadeOffset = 264.0;
+  UIView* logo_view = header_view.searchEngineLogoView;
+  [header_view updateFakeOmniboxForOffset:kMidFadeOffset
+                              screenWidth:kHeaderWidth
+                           safeAreaInsets:UIEdgeInsetsZero];
+  const CGFloat baseline_alpha = logo_view.alpha;
+  ASSERT_GT(baseline_alpha, 0.0);
+  ASSERT_LT(baseline_alpha, 1.0);
+
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  [header_view updateFakeOmniboxForOffset:kMidFadeOffset
+                              screenWidth:kHeaderWidth
+                           safeAreaInsets:UIEdgeInsetsZero];
+  EXPECT_FLOAT_EQ(baseline_alpha, logo_view.alpha);
 }
 
 }  // namespace

@@ -397,6 +397,7 @@ source_set("ntp_internal") {
     "//ios/chrome/browser/toolbar/tab_group/ui",
     "//ios/chrome/browser/toolbar/tab_group/ui:constants",
     "//ios/chrome/browser/toolbar/ui:constants",
+    "//ios/chrome/browser/toolbar/ui:utils",
     "//ios/chrome/browser/url_loading/model",
     "//ios/chrome/common:string_conversions",
     "//ios/chrome/common:timing",

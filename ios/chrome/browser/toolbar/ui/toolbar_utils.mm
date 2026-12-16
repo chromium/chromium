@@ -5,10 +5,12 @@
 #import "ios/chrome/browser/toolbar/ui/toolbar_utils.h"
 
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
+#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 
 bool ShouldHaveFullHeightTopToolbar(id<UITraitEnvironment> trait_environment) {
   return !IsSplitToolbarMode(trait_environment) ||
-         CanShowTabStrip(trait_environment);
+         CanShowTabStrip(trait_environment) ||
+         IsDuoFoldedLayout(trait_environment.traitCollection);
 }
 
 bool ShouldHaveCompactLocationBar(UITraitCollection* trait_collection) {

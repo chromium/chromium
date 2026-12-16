@@ -150,6 +150,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/toolbar/ui",
     "//ios/chrome/browser/toolbar/ui:buttons_consumer",
     "//ios/chrome/browser/toolbar/ui:constants",
+    "//ios/chrome/browser/toolbar/ui:utils",
     "//ios/chrome/browser/toolbar/ui:vertical_sidebar",
     "//ios/chrome/browser/toolbar/ui/buttons",
     "//ios/chrome/browser/url_loading/model",

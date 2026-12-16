@@ -68,6 +68,8 @@
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_tab_grid_badge_button.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
+#import "ios/chrome/browser/toolbar/ui/toolbar_consumer.h"
+#import "ios/chrome/browser/toolbar/ui/toolbar_utils.h"
 #import "ios/chrome/browser/toolbar/ui/vertical_sidebar_view_controller.h"
 #import "ios/chrome/browser/web/model/web_navigation_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper.h"
@@ -279,6 +281,23 @@ class MainToolbarCoordinatorTest : public PlatformTest {
   void TearDown() override {
     [coordinator_ stop];
     [scene_state_ shutdown];
+  }
+
+  // Starts `coordinator_`, applies the requested size classes to the primary
+  // toolbar, and returns it.
+  UIViewController* StartCoordinatorWithSizeClasses(
+      UIUserInterfaceSizeClass horizontal_size_class,
+      UIUserInterfaceSizeClass vertical_size_class) {
+    coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
+    [coordinator_ start];
+
+    UIViewController* primary_toolbar =
+        [coordinator_ primaryToolbarViewController];
+    id<UITraitOverrides> trait_overrides = primary_toolbar.traitOverrides;
+    trait_overrides.horizontalSizeClass = horizontal_size_class;
+    trait_overrides.verticalSizeClass = vertical_size_class;
+    [primary_toolbar updateTraitsIfNeeded];
+    return primary_toolbar;
   }
 
   // Returns a `FakeWebState` with `url` and the tab helpers that the toolbars
@@ -688,16 +707,8 @@ TEST_F(MainToolbarCoordinatorTest, VerticalSidebarFollowsOmniboxMoves) {
 // collapsed location bar isn't clipped, and `kTopToolbarIPadHeightFullscreen`
 // otherwise.
 TEST_F(MainToolbarCoordinatorTest, CollapsedPrimaryToolbarHeightInStatusBand) {
-  coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
-  [coordinator_ start];
-
-  UIViewController* primary_toolbar =
-      [coordinator_ primaryToolbarViewController];
-  primary_toolbar.traitOverrides.horizontalSizeClass =
-      UIUserInterfaceSizeClassRegular;
-  primary_toolbar.traitOverrides.verticalSizeClass =
-      UIUserInterfaceSizeClassRegular;
-  [primary_toolbar updateTraitsIfNeeded];
+  UIViewController* primary_toolbar = StartCoordinatorWithSizeClasses(
+      UIUserInterfaceSizeClassRegular, UIUserInterfaceSizeClassRegular);
   ASSERT_TRUE(CanShowTabStrip(primary_toolbar));
   EXPECT_EQ(kTopToolbarIPadHeightFullscreen,
             [coordinator_ collapsedPrimaryToolbarHeight]);
@@ -714,6 +725,60 @@ TEST_F(MainToolbarCoordinatorTest, CollapsedPrimaryToolbarHeightInStatusBand) {
       setStatusBandActive:NO
                   passKey:layout_state::LayoutStateTestPassKeyFactory::
                               CreateBrowserKey()];
+  EXPECT_EQ(kTopToolbarIPadHeightFullscreen,
+            [coordinator_ collapsedPrimaryToolbarHeight]);
+}
+
+// Tests that in portrait (split toolbar mode), the primary toolbar uses the
+// shorter portrait heights on devices without the iPhone Duo folded layout.
+TEST_F(MainToolbarCoordinatorTest,
+       PrimaryToolbarHeightInPortraitWithoutDuoSupport) {
+  if (IsDuoVerticalBarSupported()) {
+    GTEST_SKIP() << "Requires a non-Duo simulator.";
+  }
+  UIViewController* primary_toolbar = StartCoordinatorWithSizeClasses(
+      UIUserInterfaceSizeClassCompact, UIUserInterfaceSizeClassRegular);
+  ASSERT_TRUE(IsSplitToolbarMode(primary_toolbar));
+  ASSERT_FALSE(CanShowTabStrip(primary_toolbar));
+
+  EXPECT_EQ(kTopToolbarIPhonePortraitHeight,
+            [coordinator_ expandedPrimaryToolbarHeight]);
+  EXPECT_EQ(kTopToolbarIPhonePortraitHeightFullscreen,
+            [coordinator_ collapsedPrimaryToolbarHeight]);
+}
+
+// Tests that in portrait (split toolbar mode), the primary toolbar switches to
+// full heights on folded iPhone Duo while keeping the portrait location bar
+// height (non-compact), avoids extra banner promo spacing, and restores the
+// tab-strip collapsed height when unfolded.
+TEST_F(MainToolbarCoordinatorTest, PrimaryToolbarHeightInDuoFoldedPortrait) {
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  UIViewController* primary_toolbar = StartCoordinatorWithSizeClasses(
+      UIUserInterfaceSizeClassCompact, UIUserInterfaceSizeClassRegular);
+  ASSERT_TRUE(IsSplitToolbarMode(primary_toolbar));
+  ASSERT_FALSE(CanShowTabStrip(primary_toolbar));
+
+  EXPECT_EQ(kToolbarHeight, [coordinator_ expandedPrimaryToolbarHeight]);
+  EXPECT_EQ(kToolbarHeightFullscreen,
+            [coordinator_ collapsedPrimaryToolbarHeight]);
+  EXPECT_FALSE(ShouldHaveCompactLocationBar(primary_toolbar.traitCollection));
+
+  // Showing the banner promo does not add extra vertical spacing because the
+  // full-height toolbar already includes top padding.
+  [primary_toolbar loadViewIfNeeded];
+  ASSERT_TRUE([primary_toolbar conformsToProtocol:@protocol(ToolbarConsumer)]);
+  id<ToolbarConsumer> top_toolbar =
+      static_cast<id<ToolbarConsumer>>(primary_toolbar);
+  [top_toolbar showBannerPromo];
+  EXPECT_EQ(kToolbarHeight + kToolbarPromoBannerHeight,
+            [coordinator_ expandedPrimaryToolbarHeight]);
+
+  // Unfolding to Regular x Regular restores the tab-strip collapsed height
+  // when the status band isn't active.
+  primary_toolbar.traitOverrides.horizontalSizeClass =
+      UIUserInterfaceSizeClassRegular;
+  [primary_toolbar updateTraitsIfNeeded];
+  ASSERT_TRUE(CanShowTabStrip(primary_toolbar));
   EXPECT_EQ(kTopToolbarIPadHeightFullscreen,
             [coordinator_ collapsedPrimaryToolbarHeight]);
 }

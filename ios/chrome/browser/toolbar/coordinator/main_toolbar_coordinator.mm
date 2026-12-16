@@ -472,7 +472,7 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
   if (IsGlassToolbarEnabled()) {
     return kGlassCollapsedHeight + 2 * kGlassFullscreenMargin;
   }
-  if (!IsSplitToolbarMode(self.traitEnvironment)) {
+  if (ShouldHaveFullHeightTopToolbar(self.traitEnvironment)) {
     return kToolbarHeightFullscreen;
   }
   return kTopToolbarIPhonePortraitHeightFullscreen;
@@ -492,7 +492,7 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
   }
   if (_topToolbarViewController.bannerPromoVisible) {
     height += kToolbarPromoBannerHeight;
-    if (IsSplitToolbarMode(_topToolbarViewController) &&
+    if (!ShouldHaveFullHeightTopToolbar(_topToolbarViewController) &&
         !isOmniboxInBottomPosition) {
       height += kBannerPromoVerticalSpacing;
     }

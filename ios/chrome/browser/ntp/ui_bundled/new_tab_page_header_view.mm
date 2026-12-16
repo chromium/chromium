@@ -49,6 +49,7 @@
 #import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_constants.h"
 #import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_view.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
+#import "ios/chrome/browser/toolbar/ui/toolbar_utils.h"
 #import "ios/chrome/common/NSString+Chromium.h"
 #import "ios/chrome/common/material_timing.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -1508,6 +1509,9 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
                                  : kTopToolbarIPhonePortraitHeight;
 
   if (isSplitToolbarMode) {
+    if (topToolbarHeight > 0.0 && ShouldHaveFullHeightTopToolbar(self)) {
+      topToolbarHeight = kToolbarHeight;
+    }
     // Top toolbar is taller in split toolbar mode when there is a tab group
     // indicator.
     BOOL tabGroupIndicatorVisible =
