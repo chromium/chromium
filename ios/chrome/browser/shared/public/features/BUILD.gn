@@ -17,14 +17,16 @@ source_set("features") {
     "//components/version_info:channel",
     "//ios/chrome/app:background_mode_buildflags",
     "//ios/chrome/browser/ntp/shared/metrics:constants",
-    "//ios/chrome/browser/ntp/ui_bundled/feed_top_section:constants",
     "//ios/chrome/browser/safety_check_notifications/utils:constants",
     "//ios/chrome/browser/shared/model/application_context",
     "//ios/chrome/common",
     "//ios/web/common:features",
     "//ui/base",
   ]
-  public_deps = [ "//base" ]
+  public_deps = [
+    "//base",
+    "//ios/chrome/browser/ntp/feed_top_section/public:constants",
+  ]
 }
 
 source_set("system_flags") {

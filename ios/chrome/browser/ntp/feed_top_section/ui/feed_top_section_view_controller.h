@@ -2,15 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef IOS_CHROME_BROWSER_NTP_UI_BUNDLED_FEED_TOP_SECTION_FEED_TOP_SECTION_VIEW_CONTROLLER_H_
-#define IOS_CHROME_BROWSER_NTP_UI_BUNDLED_FEED_TOP_SECTION_FEED_TOP_SECTION_VIEW_CONTROLLER_H_
+#ifndef IOS_CHROME_BROWSER_NTP_FEED_TOP_SECTION_UI_FEED_TOP_SECTION_VIEW_CONTROLLER_H_
+#define IOS_CHROME_BROWSER_NTP_FEED_TOP_SECTION_UI_FEED_TOP_SECTION_VIEW_CONTROLLER_H_
 
 #import <UIKit/UIKit.h>
 
 #import "ios/chrome/browser/authentication/ui_bundled/cells/signin_promo_view_delegate.h"
-#import "ios/chrome/browser/ntp/ui_bundled/feed_top_section/feed_top_section_consumer.h"
-#import "ios/chrome/browser/ntp/ui_bundled/feed_top_section/feed_top_section_mutator.h"
-#import "ios/chrome/browser/ntp/ui_bundled/feed_top_section/feed_top_section_view_controller_delegate.h"
+#import "ios/chrome/browser/ntp/feed_top_section/ui/feed_top_section_consumer.h"
+#import "ios/chrome/browser/ntp/feed_top_section/ui/feed_top_section_mutator.h"
+#import "ios/chrome/browser/ntp/feed_top_section/ui/feed_top_section_view_controller_delegate.h"
 
 @protocol NewTabPageDelegate;
 
@@ -36,4 +36,4 @@
 
 @end
 
-#endif  // IOS_CHROME_BROWSER_NTP_UI_BUNDLED_FEED_TOP_SECTION_FEED_TOP_SECTION_VIEW_CONTROLLER_H_
+#endif  // IOS_CHROME_BROWSER_NTP_FEED_TOP_SECTION_UI_FEED_TOP_SECTION_VIEW_CONTROLLER_H_

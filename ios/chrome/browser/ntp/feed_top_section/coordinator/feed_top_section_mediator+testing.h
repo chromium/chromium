@@ -2,10 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef IOS_CHROME_BROWSER_NTP_UI_BUNDLED_FEED_TOP_SECTION_FEED_TOP_SECTION_MEDIATOR_TESTING_H_
-#define IOS_CHROME_BROWSER_NTP_UI_BUNDLED_FEED_TOP_SECTION_FEED_TOP_SECTION_MEDIATOR_TESTING_H_
+#ifndef IOS_CHROME_BROWSER_NTP_FEED_TOP_SECTION_COORDINATOR_FEED_TOP_SECTION_MEDIATOR_TESTING_H_
+#define IOS_CHROME_BROWSER_NTP_FEED_TOP_SECTION_COORDINATOR_FEED_TOP_SECTION_MEDIATOR_TESTING_H_
 
-#import "ios/chrome/browser/ntp/ui_bundled/feed_top_section/feed_top_section_mediator.h"
+#import "ios/chrome/browser/ntp/feed_top_section/coordinator/feed_top_section_mediator.h"
 
 @interface FeedTopSectionMediator (Testing)
 
@@ -17,4 +17,4 @@
 
 @end
 
-#endif  // IOS_CHROME_BROWSER_NTP_UI_BUNDLED_FEED_TOP_SECTION_FEED_TOP_SECTION_MEDIATOR_TESTING_H_
+#endif  // IOS_CHROME_BROWSER_NTP_FEED_TOP_SECTION_COORDINATOR_FEED_TOP_SECTION_MEDIATOR_TESTING_H_

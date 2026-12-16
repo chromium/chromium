@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/ntp/ui_bundled/feed_top_section/notifications_promo_view_constants.h"
+#import "ios/chrome/browser/ntp/feed_top_section/public/notifications_promo_view_constants.h"
 
 NSString* const kNotificationsPromoCloseButtonId =
     @"NotificationsPromoCloseButtonId";

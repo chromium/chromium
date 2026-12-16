@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/ntp/ui_bundled/feed_top_section/notifications_promo_view.h"
+#import "ios/chrome/browser/ntp/feed_top_section/ui/notifications_promo_view.h"
 
 #import "base/apple/foundation_util.h"
 #import "base/ios/ios_util.h"
-#import "ios/chrome/browser/ntp/ui_bundled/feed_top_section/feed_top_section_mutator.h"
-#import "ios/chrome/browser/ntp/ui_bundled/feed_top_section/notifications_promo_view_constants.h"
+#import "ios/chrome/browser/ntp/feed_top_section/public/notifications_promo_view_constants.h"
+#import "ios/chrome/browser/ntp/feed_top_section/ui/feed_top_section_mutator.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"

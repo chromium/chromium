@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef IOS_CHROME_BROWSER_NTP_UI_BUNDLED_FEED_TOP_SECTION_NOTIFICATIONS_PROMO_VIEW_H_
-#define IOS_CHROME_BROWSER_NTP_UI_BUNDLED_FEED_TOP_SECTION_NOTIFICATIONS_PROMO_VIEW_H_
+#ifndef IOS_CHROME_BROWSER_NTP_FEED_TOP_SECTION_UI_NOTIFICATIONS_PROMO_VIEW_H_
+#define IOS_CHROME_BROWSER_NTP_FEED_TOP_SECTION_UI_NOTIFICATIONS_PROMO_VIEW_H_
 
 #import <UIKit/UIKit.h>
 
-#import "ios/chrome/browser/ntp/ui_bundled/feed_top_section/notifications_promo_view_constants.h"
+#import "ios/chrome/browser/ntp/feed_top_section/public/notifications_promo_view_constants.h"
 
 @protocol FeedTopSectionMutator;
 
@@ -21,4 +21,4 @@
 
 @end
 
-#endif  // IOS_CHROME_BROWSER_NTP_UI_BUNDLED_FEED_TOP_SECTION_NOTIFICATIONS_PROMO_VIEW_H_
+#endif  // IOS_CHROME_BROWSER_NTP_FEED_TOP_SECTION_UI_NOTIFICATIONS_PROMO_VIEW_H_

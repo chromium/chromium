@@ -1,0 +1,9 @@
+include_rules = [
+  # keep-sorted start
+  "+ios/chrome/browser/authentication/ui_bundled",
+  "+ios/chrome/browser/content_notification/model",
+  "+ios/chrome/browser/content_suggestions/set_up_list/public",
+  "+ios/chrome/browser/signin/model",
+  "+ios/chrome/browser/sync/model",
+  # keep-sorted end
+]

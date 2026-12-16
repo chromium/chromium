@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/ntp/ui_bundled/feed_top_section/feed_top_section_coordinator.h"
+#import "ios/chrome/browser/ntp/feed_top_section/coordinator/feed_top_section_coordinator.h"
 
 #import <utility>
 
@@ -19,9 +19,9 @@
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_utils.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin_presenter.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin_promo_view_mediator.h"
-#import "ios/chrome/browser/ntp/ui_bundled/feed_top_section/feed_top_section_mediator.h"
-#import "ios/chrome/browser/ntp/ui_bundled/feed_top_section/feed_top_section_view_controller.h"
-#import "ios/chrome/browser/ntp/ui_bundled/feed_top_section/notifications_promo_view_constants.h"
+#import "ios/chrome/browser/ntp/feed_top_section/coordinator/feed_top_section_mediator.h"
+#import "ios/chrome/browser/ntp/feed_top_section/public/notifications_promo_view_constants.h"
+#import "ios/chrome/browser/ntp/feed_top_section/ui/feed_top_section_view_controller.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_delegate.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_utils.h"
 #import "ios/chrome/browser/push_notification/coordinator/notifications_opt_in_alert_coordinator.h"
