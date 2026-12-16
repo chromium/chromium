@@ -6,7 +6,6 @@ found in the LICENSE file.
 -->
 
 <resources>
-    <dimen name="vertical_hairline_width">1dp</dimen>
     <dimen name="web_content_pane_outline_width">1dp</dimen>
     <dimen name="web_content_pane_highlighted_outline_width">3dp</dimen>
     <dimen name="rounded_corner_radius">8dp</dimen>

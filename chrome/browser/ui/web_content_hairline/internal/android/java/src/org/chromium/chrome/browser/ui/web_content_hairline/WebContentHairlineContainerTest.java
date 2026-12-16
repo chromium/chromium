@@ -7,23 +7,19 @@ package org.chromium.chrome.browser.ui.web_content_hairline;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import android.content.res.ColorStateList;
 import android.graphics.Rect;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.FrameLayout.LayoutParams;
-import android.widget.ImageView;
 
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
-import org.robolectric.Shadows;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.ui.web_content_hairline.WebContentPaneFrameSpec.OutlineStyle;
@@ -36,82 +32,21 @@ import java.util.List;
 @RunWith(BaseRobolectricTestRunner.class)
 public class WebContentHairlineContainerTest {
 
-    private TestActivity mTestActivity;
     private WebContentHairlineContainer mContainer;
-
-    private ImageView mTopHairline;
-    private ImageView mLeftHairline;
-    private ImageView mRightHairline;
-
-    private ImageView mTopLeftRoundedCorner;
-    private ImageView mBottomLeftRoundedCorner;
-    private ImageView mTopRightRoundedCorner;
 
     @Before
     public void setUp() {
-        mTestActivity = Robolectric.buildActivity(TestActivity.class).setup().get();
-        mTestActivity.setTheme(R.style.Theme_BrowserUI_DayNight);
+        TestActivity activity = Robolectric.buildActivity(TestActivity.class).setup().get();
+        activity.setTheme(R.style.Theme_BrowserUI_DayNight);
         mContainer =
                 (WebContentHairlineContainer)
-                        LayoutInflater.from(mTestActivity)
+                        LayoutInflater.from(activity)
                                 .inflate(R.layout.web_content_hairline_container, /* root= */ null);
-
-        mTopHairline = mContainer.getTopHairline();
-        mLeftHairline = mContainer.getLeftHairline();
-        mRightHairline = mContainer.getRightHairline();
-
-        mTopLeftRoundedCorner = mContainer.getTopLeftRoundedCorner();
-        mBottomLeftRoundedCorner = mContainer.getBottomLeftRoundedCorner();
-        mTopRightRoundedCorner = mContainer.getTopRightRoundedCorner();
-    }
-
-    @Test
-    public void testSetIncognitoState_True() {
-        mContainer.setIncognitoState(/* isIncognito= */ true);
-
-        ColorStateList expectedTint =
-                ColorStateList.valueOf(
-                        mTestActivity.getColor(
-                                R.color.web_content_hairline_divider_color_incognito));
-        assertEquals("Unexpected tint.", expectedTint, mTopHairline.getImageTintList());
-        assertEquals("Unexpected tint.", expectedTint, mLeftHairline.getImageTintList());
-        assertEquals("Unexpected tint.", expectedTint, mRightHairline.getImageTintList());
-
-        int topLeftResId =
-                Shadows.shadowOf(mTopLeftRoundedCorner.getDrawable()).getCreatedFromResId();
-        int topRightResId =
-                Shadows.shadowOf(mTopRightRoundedCorner.getDrawable()).getCreatedFromResId();
-        int bottomLeftResId =
-                Shadows.shadowOf(mBottomLeftRoundedCorner.getDrawable()).getCreatedFromResId();
-        assertEquals("Unexpected resId.", R.drawable.rounded_corner_left_incognito, topLeftResId);
-        assertEquals("Unexpected resId.", R.drawable.rounded_corner_right_incognito, topRightResId);
-        assertEquals(
-                "Unexpected resId.",
-                R.drawable.rounded_corner_bottom_left_incognito,
-                bottomLeftResId);
-    }
-
-    @Test
-    public void testSetIncognitoState_False() {
-        mContainer.setIncognitoState(/* isIncognito= */ false);
-
-        assertNull("Expected null tint.", mTopHairline.getImageTintList());
-        assertNull("Expected null tint.", mLeftHairline.getImageTintList());
-        assertNull("Expected null tint.", mRightHairline.getImageTintList());
-
-        int topLeftResId =
-                Shadows.shadowOf(mTopLeftRoundedCorner.getDrawable()).getCreatedFromResId();
-        int topRightResId =
-                Shadows.shadowOf(mTopRightRoundedCorner.getDrawable()).getCreatedFromResId();
-        int bottomLeftResId =
-                Shadows.shadowOf(mBottomLeftRoundedCorner.getDrawable()).getCreatedFromResId();
-        assertEquals("Unexpected resId.", R.drawable.rounded_corner_left, topLeftResId);
-        assertEquals("Unexpected resId.", R.drawable.rounded_corner_right, topRightResId);
-        assertEquals("Unexpected resId.", R.drawable.rounded_corner_bottom_left, bottomLeftResId);
     }
 
     @Test
     public void testSetPaneFramesUpdatesAndReusesViews() {
+        assertEquals(0, mContainer.getChildCount());
         WebContentPaneFrameSpec singleSpec =
                 WebContentPaneFrameSpec.forSinglePane(
                         /* drawTopEdge= */ true,

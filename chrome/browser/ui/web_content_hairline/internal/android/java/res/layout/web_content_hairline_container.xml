@@ -7,70 +7,8 @@ found in the LICENSE file.
 
 <org.chromium.chrome.browser.ui.web_content_hairline.WebContentHairlineContainer
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/web_content_hairline_container"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
-
-    <ImageView
-        android:id="@+id/top_web_content_hairline"
-        android:src="@drawable/toolbar_hairline"
-        android:visibility="invisible"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:scaleType="fitXY"
-        android:importantForAccessibility="no" />
-
-    <ImageView
-        android:id="@+id/left_web_content_hairline"
-        android:src="@drawable/vertical_hairline"
-        android:visibility="invisible"
-        android:layout_width="wrap_content"
-        android:layout_height="match_parent"
-        android:layout_gravity="left"
-        android:scaleType="fitXY"
-        android:importantForAccessibility="no"
-        tools:ignore="RtlHardcoded" />
-
-    <ImageView
-        android:id="@+id/right_web_content_hairline"
-        android:src="@drawable/vertical_hairline"
-        android:visibility="invisible"
-        android:layout_width="wrap_content"
-        android:layout_height="match_parent"
-        android:layout_gravity="right"
-        android:scaleType="fitXY"
-        android:importantForAccessibility="no"
-        tools:ignore="RtlHardcoded" />
-
-    <ImageView
-        android:id="@+id/top_left_web_content_rounded_corner"
-        android:src="@drawable/rounded_corner_left"
-        android:visibility="invisible"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|left"
-        android:importantForAccessibility="no"
-        tools:ignore="RtlHardcoded" />
-
-    <ImageView
-        android:id="@+id/bottom_left_web_content_rounded_corner"
-        android:src="@drawable/rounded_corner_bottom_left"
-        android:visibility="invisible"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|left"
-        android:importantForAccessibility="no"
-        tools:ignore="RtlHardcoded" />
-
-    <ImageView
-        android:id="@+id/top_right_web_content_rounded_corner"
-        android:src="@drawable/rounded_corner_right"
-        android:visibility="invisible"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|right"
-        android:importantForAccessibility="no"
-        tools:ignore="RtlHardcoded" />
-
-</org.chromium.chrome.browser.ui.web_content_hairline.WebContentHairlineContainer>
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no"
+    android:splitMotionEvents="false" />
