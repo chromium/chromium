@@ -160,6 +160,7 @@ class PipelineControllerTest : public ::testing::Test, public Pipeline::Client {
   void OnVideoAverageKeyframeDistanceUpdate() override {}
   void OnAudioPipelineInfoChange(const AudioPipelineInfo& info) override {}
   void OnVideoPipelineInfoChange(const VideoPipelineInfo& info) override {}
+  void OnRendererSwitchRequired() override { NOTREACHED(); }
 
   // testing::Test overrides
   void TearDown() override {

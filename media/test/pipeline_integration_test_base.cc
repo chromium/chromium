@@ -407,6 +407,10 @@ void PipelineIntegrationTestBase::OnFallback(PipelineStatus status) {
   DCHECK(status != PIPELINE_OK);
 }
 
+void PipelineIntegrationTestBase::OnRendererSwitchRequired() {
+  // Integration tests do not exercise late renderer switching.
+}
+
 void PipelineIntegrationTestBase::SetCreateRendererCB(
     CreateRendererCB create_renderer_cb) {
   create_renderer_cb_ = std::move(create_renderer_cb);

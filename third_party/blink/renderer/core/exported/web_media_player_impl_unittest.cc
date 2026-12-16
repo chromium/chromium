@@ -21,6 +21,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
@@ -955,6 +956,24 @@ class WebMediaPlayerImplTest
   }
 
   void OnProgress() { wmpi_->OnProgress(); }
+
+  bool HasPendingSuspendResumeCycle() const {
+    return wmpi_->pending_suspend_resume_cycle_;
+  }
+
+  bool AttemptingSuspendedStart() const {
+    return wmpi_->attempting_suspended_start_;
+  }
+
+  void OnFirstFrame() {
+    wmpi_->OnFirstFrame(base::TimeTicks::Now(), /*is_frame_readable=*/true);
+  }
+
+  void OnRendererSwitchRequired() { wmpi_->OnRendererSwitchRequired(); }
+
+  media::RendererType GetRendererType() const { return wmpi_->renderer_type_; }
+
+  bool HasCdmContextRef() const { return !!wmpi_->cdm_context_ref_; }
 
   void NotifyDownloading(bool is_downloading) {
     wmpi_->NotifyDownloading(is_downloading);
@@ -2157,6 +2176,11 @@ ACTION(ReportHardwareContextReset) {
   arg0->OnError(media::PIPELINE_ERROR_HARDWARE_CONTEXT_RESET);
 }
 
+ACTION_P2(CaptureInitCallback, out_cb, quit_closure) {
+  *out_cb = base::BindPostTaskToCurrentDefault(std::move(arg2));
+  quit_closure.Run();
+}
+
 #if BUILDFLAG(IS_WIN)
 
 // Tests that for encrypted media, when a CDM is attached that requires
@@ -2883,6 +2907,103 @@ TEST_F(WebMediaPlayerImplTest,
       kTimeDeltaSinceLastHardwareContextResetUmaName, base::Milliseconds(1), 1);
 }
 #endif  // BUILDFLAG(IS_WIN)
+
+TEST_F(WebMediaPlayerImplTest, LateSetCdmSwitchesRenderer) {
+  InitializeWebMediaPlayerImpl();
+  wmpi_->SetPreload(WebMediaPlayer::kPreloadAuto);
+
+  base::RunLoop switch_loop;
+  auto mock_renderer = std::make_unique<NiceMock<media::MockRenderer>>(
+      media::RendererType::kMediaFoundation);
+  EXPECT_CALL(*mock_renderer, OnSetCdm(&mock_cdm_context_, _))
+      .WillOnce(RunOnceCallback<1>(true));
+  EXPECT_CALL(*mock_renderer, OnInitialize(_, _, _))
+      .WillOnce(DoAll(RunOnceCallback<2>(media::PIPELINE_OK),
+                      WithArg<1>(ReportHaveEnough()),
+                      RunClosure(switch_loop.QuitClosure())));
+
+  auto mock_renderer_factory = std::make_unique<media::MockRendererFactory>();
+  EXPECT_CALL(*mock_renderer_factory, CreateRenderer(_, _, _, _, _, _))
+      .WillOnce(Return(std::move(mock_renderer)));
+  renderer_factory_selector_->AddFactory(media::RendererType::kMediaFoundation,
+                                         std::move(mock_renderer_factory));
+
+  // Start clear playback on the default renderer.
+  LoadAndWaitForReadyState(kVideoOnlyTestFile,
+                           WebMediaPlayer::kReadyStateHaveEnoughData);
+  Play();
+  CycleThreads();
+  EXPECT_EQ(media::RendererType::kRendererImpl, GetRendererType());
+
+  // Attach a CDM that requires a different renderer while playback is active.
+  EXPECT_CALL(mock_cdm_context_, GetDecryptor())
+      .WillRepeatedly(Return(nullptr));
+  EXPECT_CALL(mock_cdm_context_, GetRequiredRendererType())
+      .WillRepeatedly(Return(media::RendererType::kMediaFoundation));
+  EXPECT_CALL(*client_, DidUseAudioServiceChange(/*uses_audio_service=*/false));
+
+  CreateCdm();
+  SetCdm();
+
+  switch_loop.Run();
+  CycleThreads();
+  EXPECT_EQ(media::RendererType::kMediaFoundation, GetRendererType());
+  EXPECT_TRUE(HasCdmContextRef());
+  EXPECT_FALSE(IsSuspended());
+  EXPECT_FALSE(HasPendingSuspendResumeCycle());
+  EXPECT_EQ(WebMediaPlayer::kNetworkStateLoaded, wmpi_->GetNetworkState());
+}
+
+TEST_F(WebMediaPlayerImplTest,
+       OnRendererSwitchRequiredDuringPreloadMetadataStartup) {
+  InitializeWebMediaPlayerImpl();
+  EXPECT_CALL(*client_, CouldPlayIfEnoughData()).WillRepeatedly(Return(false));
+  wmpi_->SetPreload(WebMediaPlayer::kPreloadMetaData);
+  wmpi_->OnBecameVisible();
+
+  // Pause the initial renderer's Initialize() so OnRendererSwitchRequired() can
+  // run while Start() is still in progress, then complete on the resumed one.
+  base::RunLoop init_started_loop;
+  media::PipelineStatusCallback init_cb;
+  auto initial_renderer = std::make_unique<NiceMock<media::MockRenderer>>(
+      media::RendererType::kTest);
+  EXPECT_CALL(*initial_renderer, OnInitialize(_, _, _))
+      .WillOnce(CaptureInitCallback(&init_cb, init_started_loop.QuitClosure()));
+
+  base::RunLoop resume_loop;
+  auto resumed_renderer = std::make_unique<NiceMock<media::MockRenderer>>(
+      media::RendererType::kTest);
+  EXPECT_CALL(*resumed_renderer, OnInitialize(_, _, _))
+      .WillOnce(DoAll(RunOnceCallback<2>(media::PIPELINE_OK),
+                      WithArg<1>(ReportHaveEnough()),
+                      RunClosure(resume_loop.QuitClosure())));
+
+  auto test_renderer_factory = std::make_unique<media::MockRendererFactory>();
+  EXPECT_CALL(*test_renderer_factory, CreateRenderer(_, _, _, _, _, _))
+      .WillOnce(Return(std::move(initial_renderer)))
+      .WillOnce(Return(std::move(resumed_renderer)));
+  renderer_factory_selector_->AddFactory(media::RendererType::kTest,
+                                         std::move(test_renderer_factory));
+  renderer_factory_selector_->SetBaseRendererType(media::RendererType::kTest);
+
+  Load(kVideoOnlyTestFile);
+  init_started_loop.Run();
+  CycleThreads();
+  EXPECT_TRUE(AttemptingSuspendedStart());
+
+  // Trigger a renderer switch during startup and simulate frame 0 rendering
+  // before Start() finishes and runs the queued Suspend().
+  OnRendererSwitchRequired();
+  EXPECT_FALSE(AttemptingSuspendedStart());
+  OnFirstFrame();
+  std::move(init_cb).Run(media::PIPELINE_OK);
+
+  resume_loop.Run();
+  CycleThreads();
+  EXPECT_FALSE(wmpi_->DidLazyLoad());
+  EXPECT_FALSE(IsSuspended());
+  EXPECT_FALSE(HasPendingSuspendResumeCycle());
+}
 
 TEST_F(WebMediaPlayerImplTest, VideoConfigChange) {
   InitializeWebMediaPlayerImpl();

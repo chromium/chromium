@@ -273,6 +273,7 @@ class PipelineIntegrationTestBase : public Pipeline::Client {
   MOCK_METHOD1(OnAudioPipelineInfoChange, void(const AudioPipelineInfo&));
   MOCK_METHOD1(OnVideoPipelineInfoChange, void(const VideoPipelineInfo&));
   MOCK_METHOD1(OnRemotePlayStateChange, void(MediaStatus::State state));
+  void OnRendererSwitchRequired() override;
 
  private:
   // Runs |run_loop| until it is explicitly Quit() by some part of the calling

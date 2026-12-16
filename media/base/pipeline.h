@@ -84,6 +84,13 @@ class MEDIA_EXPORT Pipeline {
     // the frame rate is unstable.  The duration used for the frame rate is
     // based on wall clock time, not media time.
     virtual void OnVideoFrameRateChange(std::optional<int> fps) = 0;
+
+    // Executed when the current Renderer cannot be used, e.g. SetCdm() was
+    // called with a CDM requiring a different RendererType after a Renderer was
+    // created. The client should restart the pipeline (e.g. Suspend() then
+    // Resume()) so a new Renderer is created. May be called while a Suspend()
+    // is pending.
+    virtual void OnRendererSwitchRequired() = 0;
   };
 
   virtual ~Pipeline() {}

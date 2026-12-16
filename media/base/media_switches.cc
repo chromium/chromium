@@ -1011,6 +1011,12 @@ BASE_FEATURE(kSpeakerChangeDetection, base::FEATURE_DISABLED_BY_DEFAULT);
 // CanPlayThrough issued according to standard.
 BASE_FEATURE(kSpecCompliantCanPlayThrough, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Switches to the CDM's required renderer via a pipeline restart when SetCdm()
+// is called after a different renderer is already active (e.g. clear playback
+// transitioning to encrypted playback). Owner: xhwang@chromium.org.
+// TODO(b/591221182): Remove in M166 once stable.
+BASE_FEATURE(kSwitchRendererOnLateSetCdm, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Enables the Unified Autoplay policy by overriding the platform's default
 // autoplay policy.
 BASE_FEATURE(kUnifiedAutoplay, base::FEATURE_ENABLED_BY_DEFAULT);

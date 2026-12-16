@@ -446,6 +446,7 @@ class PLATFORM_EXPORT WebMediaPlayerImpl
   void OnVideoAverageKeyframeDistanceUpdate() override;
   void OnAudioPipelineInfoChange(const media::AudioPipelineInfo& info) override;
   void OnVideoPipelineInfoChange(const media::VideoPipelineInfo& info) override;
+  void OnRendererSwitchRequired() override;
 
   // media::DemuxerManager::Client overrides.
   void OnChunkDemuxerOpened(media::ChunkDemuxer* demuxer) override;

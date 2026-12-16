@@ -2647,6 +2647,16 @@ void WebMediaPlayerImpl::OnVideoPipelineInfoChange(
   UpdateSecondaryProperties();
 }
 
+void WebMediaPlayerImpl::OnRendererSwitchRequired() {
+  DVLOG(1) << __func__;
+  DCHECK(main_task_runner_->BelongsToCurrentThread());
+  // A Renderer was already created, so startup did not suspend after metadata.
+  // Clear `attempting_suspended_start_` before ScheduleRestart() queues a
+  // Suspend() that may run before OnPipelineSeeked().
+  attempting_suspended_start_ = false;
+  ScheduleRestart();
+}
+
 void WebMediaPlayerImpl::OnPageHidden() {
   DCHECK(main_task_runner_->BelongsToCurrentThread());
 

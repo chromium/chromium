@@ -6,10 +6,12 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/command_line.h"
 #include "base/dcheck_is_on.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -297,6 +299,11 @@ class PipelineImpl::RendererWrapper final : public DemuxerHost,
   std::optional<base::TimeDelta> latency_hint_;
   bool render_muted_audio_ = false;
   raw_ptr<CdmContext, DanglingUntriaged> cdm_context_ = nullptr;
+
+  // True when a late SetCdm() detected a renderer type mismatch on the active
+  // renderer and deferred attaching `cdm_context_` until the renderer is
+  // recreated.
+  bool pending_renderer_switch_ = false;
 
   // By default, apply pitch adjustments.
   bool preserves_pitch_ = true;
@@ -691,19 +698,55 @@ void PipelineImpl::RendererWrapper::SetCdm(CdmContext* cdm_context,
   DCHECK_CALLED_ON_VALID_SEQUENCE(shared_state_.media_sequence_checker);
   DCHECK(cdm_context);
 
-  // If there's already a renderer, set the CDM on the renderer directly.
-  if (shared_state_.media().renderer) {
-    shared_state_.media().renderer->SetCdm(
-        cdm_context, base::BindOnce(&RendererWrapper::OnCdmAttached,
+  // Do not attach another CDM while the active renderer is pending replacement.
+  if (pending_renderer_switch_) {
+    std::move(cdm_attached_cb).Run(false);
+    return;
+  }
+
+  Renderer* renderer = shared_state_.media().renderer.get();
+  std::optional<RendererType> required_renderer =
+      renderer ? cdm_context->GetRequiredRendererType() : std::nullopt;
+  const bool needs_switch =
+      required_renderer && renderer->GetRendererType() != *required_renderer &&
+      base::FeatureList::IsEnabled(kSwitchRendererOnLateSetCdm);
+
+  // If there's already a compatible renderer, set the CDM on it directly.
+  if (renderer && !needs_switch) {
+    renderer->SetCdm(cdm_context,
+                     base::BindOnce(&RendererWrapper::OnCdmAttached,
                                     weak_factory_.GetWeakPtr(),
                                     std::move(cdm_attached_cb), cdm_context));
     return;
   }
 
-  // Otherwise, wait for the Renderer to be created and the CDM will be set
-  // in InitializeRenderer().
+  // Switching to a CDM that requires a different renderer is not supported
+  // (same-renderer switching is left to the Renderer above). Returning true
+  // here would let the client release the previous CDM while the active
+  // renderer may still hold raw pointers to it until the restart completes.
+  if (needs_switch && cdm_context_) {
+    DVLOG(1) << __func__
+             << ": Switching CDM across renderers is not supported.";
+    std::move(cdm_attached_cb).Run(false);
+    return;
+  }
+
+  // Otherwise, wait for the Renderer to be created (or recreated) and the CDM
+  // will be set in InitializeRenderer().
   cdm_context_ = cdm_context;
   std::move(cdm_attached_cb).Run(true);
+
+  if (needs_switch) {
+    MEDIA_LOG(INFO, media_log_.get())
+        << "Late SetCdm() requires switching renderer from "
+        << GetRendererName(renderer->GetRendererType()) << " to "
+        << GetRendererName(*required_renderer);
+    pending_renderer_switch_ = true;
+    main_task_runner_->PostTask(
+        FROM_HERE, base::BindOnce(&PipelineImpl::OnRendererSwitchRequired,
+                                  weak_pipeline_));
+    return;
+  }
 
   // Continue Renderer creation if it's waiting for the CDM to be set.
   if (create_renderer_done_cb_)
@@ -1247,8 +1290,12 @@ void PipelineImpl::RendererWrapper::InitializeRenderer(
     return;
   }
 
-  if (cdm_context_)
+  // Skip attaching the CDM if a renderer switch is pending, so we don't pass an
+  // incompatible CDM to the mismatched renderer (which still must finish
+  // Initialize() before the client can suspend and replace it).
+  if (cdm_context_ && !pending_renderer_switch_) {
     shared_state_.media().renderer->SetCdm(cdm_context_, base::DoNothing());
+  }
 
   if (latency_hint_)
     shared_state_.media().renderer->SetLatencyHint(latency_hint_);
@@ -1280,6 +1327,7 @@ void PipelineImpl::RendererWrapper::InitializeRenderer(
 void PipelineImpl::RendererWrapper::DestroyRenderer() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(shared_state_.media_sequence_checker);
 
+  pending_renderer_switch_ = false;
   default_renderer_.reset();
 
   // Destroy the renderer outside the lock scope to avoid holding the lock
@@ -1834,6 +1882,15 @@ void PipelineImpl::OnVideoPipelineInfoChange(const VideoPipelineInfo& info) {
 
   DCHECK(client_);
   client_->OnVideoPipelineInfoChange(info);
+}
+
+void PipelineImpl::OnRendererSwitchRequired() {
+  DVLOG(2) << __func__;
+  DCHECK(thread_checker_.CalledOnValidThread());
+  DCHECK(IsRunning());
+
+  DCHECK(client_);
+  client_->OnRendererSwitchRequired();
 }
 
 void PipelineImpl::OnSeekDone(bool is_suspended) {

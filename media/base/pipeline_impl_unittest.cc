@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/barrier_closure.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
@@ -18,11 +19,13 @@
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_tick_clock.h"
 #include "base/test/task_environment.h"
 #include "base/threading/simple_thread.h"
 #include "base/time/clock.h"
 #include "base/time/time.h"
+#include "media/base/media_switches.h"
 #include "media/base/media_util.h"
 #include "media/base/mock_filters.h"
 #include "media/base/renderer.h"
@@ -147,6 +150,12 @@ class PipelineImplTest : public ::testing::Test {
 
   void OnDemuxerError() { demuxer_host_->OnDemuxerError(PIPELINE_ERROR_ABORT); }
 
+  void SetCdm() {
+    pipeline_->SetCdm(&cdm_context_,
+                      base::BindOnce(&CallbackHelper::OnCdmAttached,
+                                     base::Unretained(&callbacks_)));
+  }
+
  protected:
   // Sets up expectations to allow the demuxer to initialize.
   void SetDemuxerExpectations(base::TimeDelta duration) {
@@ -253,9 +262,7 @@ class PipelineImplTest : public ::testing::Test {
   void SetCdmAndExpect(bool expected_result) {
     EXPECT_CALL(*renderer_, OnSetCdm(_, _)).WillOnce(RunOnceCallback<1>(true));
     EXPECT_CALL(callbacks_, OnCdmAttached(expected_result));
-    pipeline_->SetCdm(&cdm_context_,
-                      base::BindOnce(&CallbackHelper::OnCdmAttached,
-                                     base::Unretained(&callbacks_)));
+    SetCdm();
     base::RunLoop().RunUntilIdle();
   }
 
@@ -641,6 +648,240 @@ TEST_F(PipelineImplTest, EncryptedStream_NoRequiredRendererType) {
 
   EXPECT_EQ(requested_renderer_types_,
             std::vector<std::optional<RendererType>>{std::nullopt});
+}
+
+TEST_F(PipelineImplTest, ClearStream_LateCdmRequiresDifferentRenderer) {
+  CreateVideoStream();
+  SetDemuxerExpectations();
+
+  StartPipelineAndExpect(PIPELINE_OK);
+  EXPECT_EQ(requested_renderer_types_,
+            std::vector<std::optional<RendererType>>{std::nullopt});
+
+  EXPECT_CALL(cdm_context_, GetRequiredRendererType())
+      .WillRepeatedly(Return(RendererType::kMediaFoundation));
+
+  // The active renderer must not receive SetCdm(). Instead, the CDM attachment
+  // callback resolves and OnRendererSwitchRequired() asks the client to restart
+  // the pipeline.
+  base::RunLoop switch_loop;
+  auto barrier = base::BarrierClosure(2, switch_loop.QuitWhenIdleClosure());
+  EXPECT_CALL(*renderer_, OnSetCdm(_, _)).Times(0);
+  EXPECT_CALL(callbacks_, OnCdmAttached(true)).WillOnce(RunClosure(barrier));
+  EXPECT_CALL(callbacks_, OnRendererSwitchRequired())
+      .WillOnce(RunClosure(barrier));
+  SetCdm();
+  switch_loop.Run();
+
+  // Client responds to OnRendererSwitchRequired() by suspending and resuming.
+  ExpectSuspend();
+  DoSuspend();
+
+  // Prepare the replacement renderer that CreateRendererInternal() will request
+  // after rejecting the default MockRenderer created by Resume().
+  PrepareNextRenderer(RendererType::kMediaFoundation);
+  EXPECT_CALL(*renderer_, OnSetCdm(&cdm_context_, _))
+      .WillOnce(RunOnceCallback<1>(true));
+  base::TimeDelta resume_time = base::Seconds(5);
+  ExpectResume(resume_time);
+  DoResume(resume_time);
+
+  EXPECT_TRUE(renderer_);
+  EXPECT_EQ(requested_renderer_types_,
+            (std::vector<std::optional<RendererType>>{
+                std::nullopt, std::nullopt, RendererType::kMediaFoundation}));
+}
+
+TEST_F(PipelineImplTest, ClearStream_LateCdmNoRequiredRenderer) {
+  renderer_->SetRendererType(RendererType::kRendererImpl);
+  CreateVideoStream();
+  SetDemuxerExpectations();
+
+  StartPipelineAndExpect(PIPELINE_OK);
+
+  EXPECT_CALL(cdm_context_, GetRequiredRendererType())
+      .WillOnce(Return(std::nullopt));
+  EXPECT_CALL(callbacks_, OnRendererSwitchRequired()).Times(0);
+
+  SetCdmAndExpect(true);
+}
+
+TEST_F(PipelineImplTest, ClearStream_LateCdmMatchesActiveRenderer) {
+  renderer_->SetRendererType(RendererType::kMediaFoundation);
+  CreateVideoStream();
+  SetDemuxerExpectations();
+
+  StartPipelineAndExpect(PIPELINE_OK);
+
+  EXPECT_CALL(cdm_context_, GetRequiredRendererType())
+      .WillOnce(Return(RendererType::kMediaFoundation));
+  EXPECT_CALL(callbacks_, OnRendererSwitchRequired()).Times(0);
+
+  SetCdmAndExpect(true);
+}
+
+TEST_F(PipelineImplTest,
+       ClearStream_SecondCdmRequiringDifferentRendererIsRejected) {
+  renderer_->SetRendererType(RendererType::kRendererImpl);
+  CreateVideoStream();
+  SetDemuxerExpectations();
+
+  StartPipelineAndExpect(PIPELINE_OK);
+
+  // Attach a first CDM that works with the active default renderer.
+  EXPECT_CALL(cdm_context_, GetRequiredRendererType())
+      .WillOnce(Return(std::nullopt));
+  SetCdmAndExpect(true);
+
+  // A second CDM requiring a different renderer must be rejected without
+  // requesting a renderer switch.
+  base::RunLoop reject_loop;
+  NiceMock<MockCdmContext> second_cdm_context;
+  EXPECT_CALL(second_cdm_context, GetRequiredRendererType())
+      .WillOnce(Return(RendererType::kMediaFoundation));
+  EXPECT_CALL(*renderer_, OnSetCdm(_, _)).Times(0);
+  EXPECT_CALL(callbacks_, OnRendererSwitchRequired()).Times(0);
+  EXPECT_CALL(callbacks_, OnCdmAttached(false))
+      .WillOnce(RunClosure(reject_loop.QuitWhenIdleClosure()));
+  pipeline_->SetCdm(&second_cdm_context,
+                    base::BindOnce(&CallbackHelper::OnCdmAttached,
+                                   base::Unretained(&callbacks_)));
+  reject_loop.Run();
+}
+
+TEST_F(PipelineImplTest, ClearStream_LateCdmSwitchDisabledByFeature) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kSwitchRendererOnLateSetCdm);
+
+  CreateVideoStream();
+  SetDemuxerExpectations();
+
+  StartPipelineAndExpect(PIPELINE_OK);
+
+  EXPECT_CALL(cdm_context_, GetRequiredRendererType())
+      .WillOnce(Return(RendererType::kMediaFoundation));
+  EXPECT_CALL(callbacks_, OnRendererSwitchRequired()).Times(0);
+
+  SetCdmAndExpect(true);
+}
+
+TEST_F(PipelineImplTest, ClearStream_LateCdmWhileSuspending) {
+  CreateVideoStream();
+  SetDemuxerExpectations();
+
+  StartPipelineAndExpect(PIPELINE_OK);
+
+  base::WeakPtr<MockRenderer> old_renderer = renderer_;
+  base::RunLoop suspend_loop;
+  auto barrier = base::BarrierClosure(3, suspend_loop.QuitWhenIdleClosure());
+  EXPECT_CALL(cdm_context_, GetRequiredRendererType())
+      .WillRepeatedly(Return(RendererType::kMediaFoundation));
+  EXPECT_CALL(*renderer_, OnSetCdm(_, _)).Times(0);
+  // OnRendererSwitchRequired() is still posted while suspending; the client is
+  // responsible for handling it when a Suspend() is already pending. Receiving
+  // it also confirms SetCdm() ran in kSuspending rather than kSuspended.
+  EXPECT_CALL(callbacks_, OnRendererSwitchRequired())
+      .WillOnce(RunClosure(barrier));
+  EXPECT_CALL(callbacks_, OnCdmAttached(true)).WillOnce(RunClosure(barrier));
+  EXPECT_CALL(*demuxer_, AbortPendingReads());
+  EXPECT_CALL(*renderer_, SetPlaybackRate(0));
+  EXPECT_CALL(callbacks_, OnSuspend(HasStatusCode(PIPELINE_OK)))
+      .WillOnce(RunClosure(barrier));
+
+  // Queue Suspend() followed immediately by SetCdm() so SetCdm() runs on the
+  // media sequence while the pipeline is already in kSuspending.
+  pipeline_->Suspend(base::BindOnce(&CallbackHelper::OnSuspend,
+                                    base::Unretained(&callbacks_)));
+  SetCdm();
+  suspend_loop.Run();
+  EXPECT_FALSE(old_renderer);
+  ResetRenderer();
+
+  // Resuming switches to the CDM's required renderer.
+  PrepareNextRenderer(RendererType::kMediaFoundation);
+  EXPECT_CALL(*renderer_, OnSetCdm(&cdm_context_, _))
+      .WillOnce(RunOnceCallback<1>(true));
+  base::TimeDelta resume_time = base::Seconds(5);
+  ExpectResume(resume_time);
+  DoResume(resume_time);
+
+  EXPECT_EQ(requested_renderer_types_,
+            (std::vector<std::optional<RendererType>>{
+                std::nullopt, std::nullopt, RendererType::kMediaFoundation}));
+}
+
+TEST_F(PipelineImplTest,
+       ClearStream_LateCdmDuringStartSkipsMismatchedInitSetCdm) {
+  CreateVideoStream();
+  SetDemuxerExpectations();
+
+  EXPECT_CALL(cdm_context_, GetRequiredRendererType())
+      .WillRepeatedly(Return(RendererType::kMediaFoundation));
+
+  // Trigger SetCdm() from OnMetadata(). Because SerialRunner posts each step,
+  // FIFO task ordering runs:
+  //   1. OnMetadata() -> posts RendererWrapper::SetCdm()
+  //   2. CreateRenderer() -> synchronously stores the default renderer and
+  //      posts InitializeRenderer()
+  //   3. RendererWrapper::SetCdm() (lands between OnRendererCreated() and
+  //      InitializeRenderer())
+  //   4. InitializeRenderer() (skips SetCdm() due to pending_renderer_switch_)
+  EXPECT_CALL(callbacks_, OnMetadata(_))
+      .WillOnce(InvokeWithoutArgs(this, &PipelineImplTest::SetCdm));
+
+  // The mismatched initial renderer must not receive SetCdm() during either
+  // SetCdm() or InitializeRenderer().
+  EXPECT_CALL(*renderer_, OnSetCdm(_, _)).Times(0);
+  ExpectRendererInitialization();
+  SetRendererPostStartExpectations();
+
+  base::RunLoop start_loop;
+  auto barrier = base::BarrierClosure(3, start_loop.QuitWhenIdleClosure());
+  EXPECT_CALL(callbacks_, OnCdmAttached(true)).WillOnce(RunClosure(barrier));
+  EXPECT_CALL(callbacks_, OnRendererSwitchRequired())
+      .WillOnce(RunClosure(barrier));
+  EXPECT_CALL(callbacks_, OnStart(HasStatusCode(PIPELINE_OK)))
+      .WillOnce(RunClosure(barrier));
+
+  StartPipeline();
+  start_loop.Run();
+
+  // Subsequent Suspend/Resume switches to the CDM's required renderer.
+  ExpectSuspend();
+  DoSuspend();
+
+  PrepareNextRenderer(RendererType::kMediaFoundation);
+  EXPECT_CALL(*renderer_, OnSetCdm(&cdm_context_, _))
+      .WillOnce(RunOnceCallback<1>(true));
+  base::TimeDelta resume_time = base::Seconds(5);
+  ExpectResume(resume_time);
+  DoResume(resume_time);
+
+  EXPECT_EQ(requested_renderer_types_,
+            (std::vector<std::optional<RendererType>>{
+                std::nullopt, std::nullopt, RendererType::kMediaFoundation}));
+}
+
+TEST_F(PipelineImplTest, ClearStream_StopBeforeRendererSwitchDelivered) {
+  CreateVideoStream();
+  SetDemuxerExpectations();
+
+  StartPipelineAndExpect(PIPELINE_OK);
+
+  EXPECT_CALL(cdm_context_, GetRequiredRendererType())
+      .WillOnce(Return(RendererType::kMediaFoundation));
+  EXPECT_CALL(*renderer_, OnSetCdm(_, _)).Times(0);
+  EXPECT_CALL(callbacks_, OnRendererSwitchRequired()).Times(0);
+  EXPECT_CALL(*demuxer_, Stop());
+
+  // Stop the pipeline when OnCdmAttached(true) runs, before the queued
+  // OnRendererSwitchRequired() task is delivered.
+  base::RunLoop stop_loop;
+  EXPECT_CALL(callbacks_, OnCdmAttached(true))
+      .WillOnce(DoAll(Stop(pipeline_.get()),
+                      RunClosure(stop_loop.QuitWhenIdleClosure())));
+  SetCdm();
+  stop_loop.Run();
 }
 
 TEST_F(PipelineImplTest, Seek) {

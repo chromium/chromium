@@ -161,6 +161,7 @@ class MEDIA_EXPORT PipelineImpl : public Pipeline {
   void OnAudioPipelineInfoChange(const AudioPipelineInfo& info);
   void OnVideoPipelineInfoChange(const VideoPipelineInfo& info);
   void OnVideoFrameRateChange(std::optional<int> fps);
+  void OnRendererSwitchRequired();
 
   // Task completion callbacks from RendererWrapper.
   void OnSeekDone(bool is_suspended);

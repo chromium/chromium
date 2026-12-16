@@ -87,6 +87,7 @@ class MockPipelineClient : public Pipeline::Client {
               OnVideoPipelineInfoChange,
               (const VideoPipelineInfo&),
               (override));
+  MOCK_METHOD(void, OnRendererSwitchRequired, (), (override));
 };
 
 class MockPipeline : public Pipeline {
@@ -594,6 +595,9 @@ class MockRenderer : public Renderer {
               OnSetCdm,
               (CdmContext * cdm_context, CdmAttachedCB& cdm_attached_cb));
   RendererType GetRendererType() override { return renderer_type_; }
+  void SetRendererType(RendererType renderer_type) {
+    renderer_type_ = renderer_type;
+  }
 
   base::WeakPtr<MockRenderer> AsWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
