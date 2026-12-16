@@ -188,4 +188,32 @@ TEST_F(GeminiSettingsViewControllerTest,
   EXPECT_FALSE(IndexPathForAccessibilityId(kAutoBrowseCellId));
 }
 
+// Tests that selecting the Auto Browse row notifies the presentation delegate.
+TEST_F(GeminiSettingsViewControllerTest,
+       AutoBrowseRowSelectionNotifiesPresentationDelegate) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kPageActionMenu, kActorTools, kGeminiActor}, {});
+  if (!IsGeminiActorEnabled()) {
+    GTEST_SKIP() << "Gemini Actor is unsupported on this form factor.";
+  }
+
+  CreateController();
+  id presentation_delegate = OCMStrictProtocolMock(
+      @protocol(GeminiSettingsViewControllerPresentationDelegate));
+  GeminiController().presentationDelegate = presentation_delegate;
+  CheckController();
+
+  NSIndexPath* auto_browse_index_path =
+      IndexPathForAccessibilityId(kAutoBrowseCellId);
+  ASSERT_TRUE(auto_browse_index_path);
+
+  OCMExpect([presentation_delegate
+      geminiSettingsViewControllerDidSelectAutoBrowse:GeminiController()]);
+  [GeminiController() tableView:controller().tableView
+      performPrimaryActionForRowAtIndexPath:auto_browse_index_path];
+
+  EXPECT_OCMOCK_VERIFY(presentation_delegate);
+}
+
 }  // namespace

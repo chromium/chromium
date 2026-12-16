@@ -8,8 +8,10 @@
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/metrics/user_action_tester.h"
 #import "components/sync/test/mock_sync_service.h"
+#import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_auto_browse_coordinator.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_settings_mediator.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_suggestions_coordinator.h"
+#import "ios/chrome/browser/settings/ui_bundled/bwg/ui/gemini_auto_browse_view_controller.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/ui/gemini_settings_view_controller.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/ui/gemini_suggestions_view_controller.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/utils/gemini_settings_metrics.h"
@@ -175,6 +177,92 @@ TEST_F(GeminiSettingsCoordinatorTest,
   histogram_tester.ExpectUniqueSample(
       kGeminiSuggestionsSettingsOpenedHistogram,
       IOSGeminiSuggestionsSettingsEntryPoint::kGeminiSettings, 1);
+  EXPECT_OCMOCK_VERIFY(base_navigation_controller);
+  [coordinator stop];
+}
+
+// Tests that starting `GeminiAutoBrowseCoordinator` pushes
+// `GeminiAutoBrowseViewController`.
+TEST_F(GeminiSettingsCoordinatorTest, StartAutoBrowseCoordinator) {
+  id base_navigation_controller =
+      OCMPartialMock([[SettingsNavigationController alloc] init]);
+
+  GeminiAutoBrowseCoordinator* coordinator =
+      [[GeminiAutoBrowseCoordinator alloc]
+          initWithBaseNavigationController:base_navigation_controller
+                                   browser:browser_.get()];
+
+  OCMExpect([base_navigation_controller
+      pushViewController:[OCMArg isKindOfClass:[GeminiAutoBrowseViewController
+                                                   class]]
+                animated:YES]);
+
+  [coordinator start];
+
+  EXPECT_OCMOCK_VERIFY(base_navigation_controller);
+  [coordinator stop];
+}
+
+// Tests that selecting the Auto Browse row in `GeminiSettingsViewController`
+// starts `GeminiAutoBrowseCoordinator`, ignores duplicate selections while
+// active, and tears down the child coordinator when its view controller is
+// removed.
+TEST_F(GeminiSettingsCoordinatorTest,
+       DidSelectAutoBrowseStartsAutoBrowseCoordinator) {
+  id base_navigation_controller =
+      OCMPartialMock([[SettingsNavigationController alloc] init]);
+
+  GeminiSettingsCoordinator* coordinator = [[GeminiSettingsCoordinator alloc]
+      initWithBaseNavigationController:base_navigation_controller
+                               browser:browser_.get()];
+
+  __block GeminiSettingsViewController* settings_view_controller = nil;
+  OCMExpect([base_navigation_controller
+      pushViewController:[OCMArg checkWithBlock:^BOOL(id view_controller) {
+        if ([view_controller
+                isKindOfClass:[GeminiSettingsViewController class]]) {
+          settings_view_controller = view_controller;
+          return YES;
+        }
+        return NO;
+      }]
+                animated:YES]);
+  [coordinator start];
+
+  __block GeminiAutoBrowseViewController* auto_browse_view_controller = nil;
+  __block int auto_browse_push_count = 0;
+  OCMStub([base_navigation_controller
+      pushViewController:[OCMArg checkWithBlock:^BOOL(id view_controller) {
+        if ([view_controller
+                isKindOfClass:[GeminiAutoBrowseViewController class]]) {
+          auto_browse_view_controller = view_controller;
+          ++auto_browse_push_count;
+          return YES;
+        }
+        return NO;
+      }]
+                animated:YES]);
+  id<GeminiSettingsViewControllerPresentationDelegate> presentation_delegate =
+      static_cast<id<GeminiSettingsViewControllerPresentationDelegate>>(
+          coordinator);
+  [presentation_delegate
+      geminiSettingsViewControllerDidSelectAutoBrowse:settings_view_controller];
+  ASSERT_TRUE(auto_browse_view_controller);
+  EXPECT_EQ(1, auto_browse_push_count);
+
+  // Rapid duplicate selection while active should not push a second controller.
+  [presentation_delegate
+      geminiSettingsViewControllerDidSelectAutoBrowse:settings_view_controller];
+  EXPECT_EQ(1, auto_browse_push_count);
+
+  // Removing the Auto Browse view controller notifies its delegate and tears
+  // down the child coordinator, allowing subsequent selection to push again.
+  [auto_browse_view_controller didMoveToParentViewController:nil];
+
+  [presentation_delegate
+      geminiSettingsViewControllerDidSelectAutoBrowse:settings_view_controller];
+  EXPECT_EQ(2, auto_browse_push_count);
+
   EXPECT_OCMOCK_VERIFY(base_navigation_controller);
   [coordinator stop];
 }

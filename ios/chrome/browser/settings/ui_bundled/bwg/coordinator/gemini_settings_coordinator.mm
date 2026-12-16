@@ -6,6 +6,7 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/check_op.h"
+#import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_auto_browse_coordinator.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_settings_mediator.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_suggestions_coordinator.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/ui/gemini_settings_view_controller.h"
@@ -20,6 +21,7 @@
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 
 @interface GeminiSettingsCoordinator () <
+    GeminiAutoBrowseCoordinatorDelegate,
     GeminiSettingsDismissalDelegate,
     GeminiSettingsViewControllerPresentationDelegate,
     GeminiSuggestionsCoordinatorDelegate>
@@ -32,6 +34,8 @@
   GeminiSettingsMediator* _mediator;
   // Coordinator for the Gemini Suggestions settings page.
   GeminiSuggestionsCoordinator* _suggestionsCoordinator;
+  // Coordinator for the Gemini Auto Browse settings page.
+  GeminiAutoBrowseCoordinator* _autoBrowseCoordinator;
 }
 
 @synthesize baseNavigationController = _baseNavigationController;
@@ -70,6 +74,7 @@
 }
 
 - (void)stop {
+  [self stopAutoBrowseCoordinator];
   [_suggestionsCoordinator stop];
   _suggestionsCoordinator.delegate = nil;
   _suggestionsCoordinator = nil;
@@ -101,6 +106,36 @@
                                            kGeminiSettings];
   _suggestionsCoordinator.delegate = self;
   [_suggestionsCoordinator start];
+}
+
+- (void)geminiSettingsViewControllerDidSelectAutoBrowse:
+    (GeminiSettingsViewController*)controller {
+  CHECK_EQ(_viewController, controller);
+  if (_autoBrowseCoordinator) {
+    return;
+  }
+  _autoBrowseCoordinator = [[GeminiAutoBrowseCoordinator alloc]
+      initWithBaseNavigationController:self.baseNavigationController
+                               browser:self.browser];
+  _autoBrowseCoordinator.delegate = self;
+  [_autoBrowseCoordinator start];
+}
+
+#pragma mark - GeminiAutoBrowseCoordinatorDelegate
+
+- (void)geminiAutoBrowseCoordinatorViewControllerWasRemoved:
+    (GeminiAutoBrowseCoordinator*)coordinator {
+  CHECK_EQ(_autoBrowseCoordinator, coordinator);
+  [self stopAutoBrowseCoordinator];
+}
+
+#pragma mark - Private
+
+// Stops and clears the Auto Browse child coordinator, if active.
+- (void)stopAutoBrowseCoordinator {
+  [_autoBrowseCoordinator stop];
+  _autoBrowseCoordinator.delegate = nil;
+  _autoBrowseCoordinator = nil;
 }
 
 #pragma mark - GeminiSuggestionsCoordinatorDelegate

@@ -56,6 +56,12 @@ const NSInteger kDynamicSettingsItemTypeOffset = 10000;
   raw_ptr<signin::IdentityManager> _identityManager;
 }
 
+- (instancetype)initWithPrefService:(PrefService*)prefService {
+  return [self initWithAuthService:nullptr
+                       prefService:prefService
+                   identityManager:nullptr];
+}
+
 - (instancetype)initWithAuthService:(AuthenticationService*)authService
                         prefService:(PrefService*)prefService
                     identityManager:(signin::IdentityManager*)identityManager {

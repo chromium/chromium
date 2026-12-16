@@ -44,13 +44,16 @@ class IdentityManager;
 // Consumer for the Gemini Auto Browse settings view controller.
 @property(nonatomic, weak) id<GeminiAutoBrowseConsumer> autoBrowseConsumer;
 
-// Designated initializer. All the parameters should not be null.
-// 'authService': authentication service for the profile.
-// `prefService`: preference service from the profile.
+// Designated initializer. `prefService` must not be null; `authService` and
+// `identityManager` may be null when only preference-backed settings are used.
 - (instancetype)initWithAuthService:(AuthenticationService*)authService
                         prefService:(PrefService*)prefService
                     identityManager:(signin::IdentityManager*)identityManager
     NS_DESIGNATED_INITIALIZER;
+
+// Convenience initializer for subpages that only read/write preferences via
+// `prefService`.
+- (instancetype)initWithPrefService:(PrefService*)prefService;
 
 - (instancetype)init NS_UNAVAILABLE;
 

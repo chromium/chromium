@@ -29,6 +29,10 @@
 - (void)geminiSettingsViewControllerDidSelectSuggestions:
     (GeminiSettingsViewController*)controller;
 
+// Called when the user selects the Auto Browse row.
+- (void)geminiSettingsViewControllerDidSelectAutoBrowse:
+    (GeminiSettingsViewController*)controller;
+
 @end
 
 // View controller related to Gemini setting.
