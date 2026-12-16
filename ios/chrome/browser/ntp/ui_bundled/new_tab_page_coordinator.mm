@@ -937,8 +937,6 @@
 
   headerView.commandHandler = self;
   headerView.layoutGuideCenter = LayoutGuideCenterForBrowser(self.browser);
-  headerView.scribbleForwardingTarget =
-      [self.toolbarDelegate fakeboxScribbleForwardingTarget];
   headerView.mutator = self.NTPMediator;
   [headerView setupSubviews];
   if (IsNTPRedesignEnabled()) {

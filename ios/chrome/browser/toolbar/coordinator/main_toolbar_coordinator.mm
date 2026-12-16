@@ -556,11 +556,6 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
   [_bottomToolbarViewController setNTPScrollProgress:progress];
 }
 
-- (UIResponder<UITextInput>*)fakeboxScribbleForwardingTarget {
-  // The toolbars don't forward the fakebox's Scribble input to their omnibox.
-  return nil;
-}
-
 #pragma mark - OmniboxStateProvider
 
 - (BOOL)isOmniboxFocused {

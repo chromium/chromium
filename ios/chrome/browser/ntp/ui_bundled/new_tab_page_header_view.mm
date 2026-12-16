@@ -64,9 +64,6 @@
 
 namespace {
 
-// Element ID for Fakebox scribble.
-NSString* const kScribbleFakeboxElementId = @"kScribbleFakeboxElementId";
-
 // The percentage the fakebox's height that should be allowed to overlap the top
 // toolbar area in split toolbar mode before the fakebox begins to resize and
 // toolbar begins to fade in. The toolbar begins to fade in at 25% of the
@@ -204,7 +201,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 @end
 
 @interface NewTabPageHeaderView () <TabGroupIndicatorViewDelegate,
-                                    UIIndirectScribbleInteractionDelegate,
                                     UIPointerInteractionDelegate>
 
 // The Lens button. May be null if Lens is not available.
@@ -497,10 +493,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
   }
 
   self.fakeLocationBar.accessibilityCustomActions = accessibilityCustomActions;
-
-  UIIndirectScribbleInteraction* scribbleInteraction =
-      [[UIIndirectScribbleInteraction alloc] initWithDelegate:self];
-  [self.fakeOmniboxContainer addInteraction:scribbleInteraction];
 }
 
 - (void)openVoiceSearch {
@@ -1812,53 +1804,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
     _toolbarTabGroupIndicartorConstraint.active = NO;
     _toolbarNoTabGroupIndicartorConstraint.active = YES;
   }
-}
-
-#pragma mark - UIIndirectScribbleInteractionDelegate
-
-- (void)indirectScribbleInteraction:(UIIndirectScribbleInteraction*)interaction
-              requestElementsInRect:(CGRect)rect
-                         completion:
-                             (void (^)(NSArray<UIScribbleElementIdentifier>*
-                                           elements))completion {
-  completion(@[ kScribbleFakeboxElementId ]);
-}
-
-- (BOOL)indirectScribbleInteraction:(UIIndirectScribbleInteraction*)interaction
-                   isElementFocused:
-                       (UIScribbleElementIdentifier)elementIdentifier {
-  DCHECK(elementIdentifier == kScribbleFakeboxElementId);
-  return self.scribbleForwardingTarget.isFirstResponder;
-}
-
-- (CGRect)
-    indirectScribbleInteraction:(UIIndirectScribbleInteraction*)interaction
-                frameForElement:(UIScribbleElementIdentifier)elementIdentifier {
-  DCHECK(elementIdentifier == kScribbleFakeboxElementId);
-
-  // Imitate the entire location bar being scribblable.
-  return interaction.view.bounds;
-}
-
-- (void)indirectScribbleInteraction:(UIIndirectScribbleInteraction*)interaction
-               focusElementIfNeeded:
-                   (UIScribbleElementIdentifier)elementIdentifier
-                     referencePoint:(CGPoint)focusReferencePoint
-                         completion:
-                             (void (^)(UIResponder<UITextInput>* focusedInput))
-                                 completion {
-  if (!self.scribbleForwardingTarget.isFirstResponder) {
-    [self.scribbleForwardingTarget becomeFirstResponder];
-  }
-
-  completion(self.scribbleForwardingTarget);
-}
-
-- (BOOL)indirectScribbleInteraction:(UIIndirectScribbleInteraction*)interaction
-         shouldDelayFocusForElement:
-             (UIScribbleElementIdentifier)elementIdentifier {
-  DCHECK(elementIdentifier == kScribbleFakeboxElementId);
-  return YES;
 }
 
 #pragma mark - UIPointerInteractionDelegate
