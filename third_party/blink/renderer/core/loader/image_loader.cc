@@ -31,6 +31,7 @@
 #include "services/network/public/mojom/web_client_hints_types.mojom-blink.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom-blink.h"
+#include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/public/platform/web_url_request.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_controller.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
@@ -78,6 +79,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/memory_cache.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_loading_log.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/event_loop.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/weborigin/security_policy.h"
@@ -109,6 +111,17 @@ bool CanReuseFromListOfAvailableImages(
   }
 
   return true;
+}
+
+void SettleResolver(ScriptPromiseResolver<IDLUndefined>* resolver,
+                    bool success) {
+  if (success) {
+    resolver->Resolve();
+  } else {
+    resolver->Reject(MakeGarbageCollected<DOMException>(
+        DOMExceptionCode::kEncodingError,
+        "The source image cannot be decoded."));
+  }
 }
 
 }  // namespace
@@ -193,57 +206,70 @@ void ImageLoader::DispatchDecodeRequestsIfComplete() {
   }
 
   LocalFrame* frame = GetElement()->GetDocument().GetFrame();
-  EraseIf(decode_requests_, ([&](const auto& request) {
-            // If the image already in kDispatched state or still in
-            // kPendingMicrotask
-            // state, then we don't dispatch decodes for it. So, the only
-            // case to handle is if we're in kPendingLoad state.
-            if (request->state() != DecodeRequest::kPendingLoad) {
-              return false;
-            }
-            Image* image = GetContent()->GetImage();
-            if (!ImageTypeNeedsDecode(*image)) {
-              // If the image is of a type that doesn't need decode,
-              // resolve the promise.
-              request->Resolve();
-              return true;
-            }
-            cc::DrawImage draw_image(
-                image->PaintImageForCurrentFrame(),
-                /*use_dark_mode=*/false,
-                SkIRect::MakeWH(image->width(), image->height()),
-                cc::PaintFlags::FilterQuality::kNone, SkM44());
-            // ImageLoader should be kept alive when decode is still
-            // pending. JS may invoke 'decode' without capturing the Image
-            // object. If GC kicks in, ImageLoader will be destroyed,
-            // leading to unresolved/unrejected Promise.
-            frame->GetChromeClient().RequestDecode(
-                frame, draw_image,
-                BindOnce(&ImageLoader::DecodeRequestFinished,
-                         MakeUnwrappingCrossThreadHandle(this),
-                         request->request_id()),
-                /*speculative*/ false);
-            request->NotifyDecodeDispatched();
-            return false;
-          }));
+  // Keep a reference so that `image` stays valid even if script runs in a
+  // synchronous `ChromeClient::RequestDecode()` callback below (only without
+  // `ImageDecodeSettleInTask`).
+  scoped_refptr<Image> image = GetContent()->GetImage();
+  const bool needs_decode = ImageTypeNeedsDecode(*image);
+  // `ChromeClient::RequestDecode()` can run its callback synchronously
+  // (which erases from `decode_requests_`), and `Settle()` can run
+  // synchronously when `ImageDecodeSettleInTask` is disabled, so collect
+  // matching requests first.
+  HeapVector<Member<DecodeRequest>> requests_to_process;
+  EraseIf(decode_requests_, [&](const auto& request) {
+    // If the image already in kDispatched state or still in kPendingMicrotask
+    // state, then we don't dispatch decodes for it. So, the only case to
+    // handle is if we're in kPendingLoad state.
+    if (request->state() != DecodeRequest::kPendingLoad) {
+      return false;
+    }
+    requests_to_process.push_back(request);
+    if (!needs_decode) {
+      return true;
+    }
+    request->NotifyDecodeDispatched();
+    return false;
+  });
+  if (requests_to_process.empty()) {
+    return;
+  }
+
+  if (!needs_decode) {
+    // If the image is of a type that doesn't need decode, resolve the promises.
+    for (const auto& request : requests_to_process) {
+      request->Settle(/*success=*/true);
+    }
+    return;
+  }
+
+  cc::DrawImage draw_image(image->PaintImageForCurrentFrame(),
+                           /*use_dark_mode=*/false,
+                           SkIRect::MakeWH(image->width(), image->height()),
+                           cc::PaintFlags::FilterQuality::kNone, SkM44());
+  for (const auto& request : requests_to_process) {
+    // ImageLoader should be kept alive when decode is still pending. JS may
+    // invoke 'decode' without capturing the Image object. If GC kicks in,
+    // ImageLoader will be destroyed, leading to unresolved/unrejected Promise.
+    frame->GetChromeClient().RequestDecode(
+        frame, draw_image,
+        BindOnce(&ImageLoader::DecodeRequestFinished,
+                 MakeUnwrappingCrossThreadHandle(this), request->request_id()),
+        /*speculative*/ false);
+  }
 }
 
 void ImageLoader::DecodeRequestFinished(uint64_t request_id, bool success) {
-  // First we find the corresponding request id, then we either resolve or
-  // reject it and remove it from the list.
+  // First we find the corresponding request id, remove it from the list, and
+  // then resolve or reject it.
   auto it = std::find_if(decode_requests_.begin(), decode_requests_.end(),
                          [request_id](const auto& request) {
                            return request->request_id() == request_id;
                          });
 
   if (it != decode_requests_.end()) {
-    auto& request = *it;
-    if (success) {
-      request->Resolve();
-    } else {
-      request->Reject();
-    }
+    DecodeRequest* request = it->Get();
     decode_requests_.erase(it);
+    request->Settle(success);
   }
 }
 
@@ -256,14 +282,18 @@ void ImageLoader::RejectPendingDecodes(UpdateType update_type) {
   // have to reject even the pending mutation requests because conceptually they
   // would have been scheduled before the synchronous update ran, so they
   // referred to the old image.
+  HeapVector<Member<DecodeRequest>> requests_to_reject;
   EraseIf(decode_requests_, ([&](const auto& request) {
             if (update_type == UpdateType::kAsync &&
                 request->state() == DecodeRequest::kPendingMicrotask) {
               return false;
             }
-            request->Reject();
+            requests_to_reject.push_back(request);
             return true;
           }));
+  for (const auto& request : requests_to_reject) {
+    request->Settle(/*success=*/false);
+  }
 }
 
 void ImageLoader::Trace(Visitor* visitor) const {
@@ -1096,15 +1126,24 @@ ImageLoader::DecodeRequest::DecodeRequest(
     ScriptPromiseResolver<IDLUndefined>* resolver)
     : request_id_(s_next_request_id_++), resolver_(resolver), loader_(loader) {}
 
-void ImageLoader::DecodeRequest::Resolve() {
-  resolver_->Resolve();
+void ImageLoader::DecodeRequest::Settle(bool success) {
   loader_ = nullptr;
-}
-
-void ImageLoader::DecodeRequest::Reject() {
-  resolver_->Reject(MakeGarbageCollected<DOMException>(
-      DOMExceptionCode::kEncodingError, "The source image cannot be decoded."));
-  loader_ = nullptr;
+  if (!RuntimeEnabledFeatures::ImageDecodeSettleInTaskEnabled()) {
+    SettleResolver(resolver_.Get(), success);
+    return;
+  }
+  // Per spec, settle the promise in a global task on the DOM manipulation task
+  // source, so that settling never runs in the middle of `ImageLoader` state
+  // updates. Use the resolver's execution context (`this`'s relevant realm, the
+  // spec's `global`), not the element's current node document.
+  // https://html.spec.whatwg.org/multipage/embedded-content.html#dom-img-decode
+  ExecutionContext* context = resolver_->GetExecutionContext();
+  if (!context || context->IsContextDestroyed()) {
+    return;
+  }
+  context->GetTaskRunner(TaskType::kDOMManipulation)
+      ->PostTask(FROM_HERE, BindOnce(&SettleResolver,
+                                     WrapPersistent(resolver_.Get()), success));
 }
 
 void ImageLoader::DecodeRequest::ProcessForTask() {
@@ -1115,7 +1154,19 @@ void ImageLoader::DecodeRequest::ProcessForTask() {
 
   DCHECK_EQ(state_, kPendingMicrotask);
   state_ = kPendingLoad;
-  loader_->DispatchDecodeRequestsIfComplete();
+
+  // If the document is not fully active or the current request is broken when
+  // this microtask runs, the spec rejects the promise within this microtask.
+  // https://html.spec.whatwg.org/multipage/embedded-content.html#dom-img-decode
+  ImageLoader* loader = loader_.Get();
+  if (loader->image_complete_ &&
+      (!loader->GetElement()->GetDocument().IsActive() ||
+       !loader->GetContent() || loader->GetContent()->ErrorOccurred())) {
+    Erase(loader->decode_requests_, this);
+    loader_ = nullptr;
+    SettleResolver(resolver_.Get(), /*success=*/false);
+  }
+  loader->DispatchDecodeRequestsIfComplete();
 }
 
 void ImageLoader::DecodeRequest::NotifyDecodeDispatched() {
