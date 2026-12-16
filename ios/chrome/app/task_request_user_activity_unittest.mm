@@ -139,6 +139,7 @@ class TaskRequestForUserActivityTest : public PlatformTest {
   }
 
   void TearDown() override {
+    executing_request_ = nil;
     browser_.reset();
     [scene_state_ shutdown];
     scene_state_ = nil;
@@ -155,6 +156,9 @@ class TaskRequestForUserActivityTest : public PlatformTest {
   FakeSceneState* scene_state_;
   TestTabOpener* test_tab_opener_;
   std::unique_ptr<TestBrowser> browser_;
+  // The last executed request, retained as `TaskOrchestrator` retains requests
+  // until their execution completes, as requests don't retain themselves.
+  TaskRequestForUserActivity* executing_request_;
 
   // Helper method to execute a Spotlight action.
   void ExecuteSpotlightAction(NSString* action_name) {
@@ -222,11 +226,11 @@ class TaskRequestForUserActivityTest : public PlatformTest {
     OCMStub([(NSUserActivity*)user_activity interaction])
         .andReturn(interaction);
 
-    TaskRequestForUserActivity* request =
+    executing_request_ =
         [TaskRequestForUserActivity taskRequestWithUserActivity:user_activity
                                                      sceneState:scene_state_
                                                     isColdStart:NO];
-    [request executeWithCompletion:std::move(completion)];
+    [executing_request_ executeWithCompletion:std::move(completion)];
   }
 
   // Executes a `SearchInChromeIntent` with `search_phrase`.
@@ -350,13 +354,13 @@ TEST_F(TaskRequestForUserActivityTest,
     CSSearchableItemActivityIdentifier : item_id
   }];
   user_activity.webpageURL = [NSURL URLWithString:@"https://www.chromium.org"];
-  TaskRequestForUserActivity* request =
+  executing_request_ =
       [TaskRequestForUserActivity taskRequestWithUserActivity:user_activity
                                                    sceneState:scene_state_
                                                   isColdStart:NO];
   base::test::TestFuture<void> future;
 
-  [request executeWithCompletion:future.GetCallback()];
+  [executing_request_ executeWithCompletion:future.GetCallback()];
 
   EXPECT_EQ(test_tab_opener_.urlLoadParams.web_params.url,
             GURL("https://www.chromium.org"));
@@ -462,13 +466,13 @@ TEST_F(TaskRequestForUserActivityTest,
       scene_state_.browserProviderInterface.mainBrowser);
   NSUserActivity* user_activity =
       [[NSUserActivity alloc] initWithActivityType:kSiriOpenLatestTab];
-  TaskRequestForUserActivity* request =
+  executing_request_ =
       [TaskRequestForUserActivity taskRequestWithUserActivity:user_activity
                                                    sceneState:scene_state_
                                                   isColdStart:NO];
   base::test::TestFuture<void> future;
 
-  [request executeWithCompletion:future.GetCallback()];
+  [executing_request_ executeWithCompletion:future.GetCallback()];
 
   EXPECT_EQ(test_tab_opener_.urlLoadParams.disposition,
             ui::mojom::WindowOpenDisposition::kSwitchToTab);
