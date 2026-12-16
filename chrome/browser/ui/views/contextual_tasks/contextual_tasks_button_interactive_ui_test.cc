@@ -3912,9 +3912,13 @@ IN_PROC_BROWSER_TEST_F(
 // Under Pinning V2 with `kContextualTasksPinningV2LensToolbarButton`:
 // - The unpinned Lens toolbar button is shown while the Lens overlay covers the
 //   page or the side panel is open on the Lens results page.
-// - A pinned Lens toolbar button always shows.
+// - The unpinned Contextual Tasks toolbar button is hidden in those two cases,
+//   and otherwise behaves as usual.
+// - A pinned button always shows.
 // - The Lens toolbar button is highlighted while the Lens overlay covers the
 //   page.
+// - The Contextual Tasks toolbar button is not shown as active on the Lens
+//   results page.
 class ContextualTasksPinningV2LensToolbarButtonInteractiveTest
     : public ContextualTasksEphemeralPinButtonRefactorInteractiveTest {
  public:
@@ -4105,6 +4109,37 @@ class ContextualTasksPinningV2LensToolbarButtonInteractiveTest
         expected, "Lens action highlighted");
   }
 
+  auto CheckLensOverlayShowing(bool expected) {
+    return CheckResult(
+        [this]() {
+          LensSearchController* const search_controller =
+              LensSearchController::From(browser()->GetActiveTabInterface());
+          return !search_controller->IsOff() &&
+                 !search_controller->IsClosing() &&
+                 search_controller->lens_overlay_controller()
+                     ->IsOverlayShowing();
+        },
+        expected, "Lens overlay showing");
+  }
+
+  auto CheckContextualTasksButtonShown(bool expected) {
+    return CheckResult(
+        [this]() {
+          return pinned_actions()->IsActionPoppedOut(
+              kActionSidePanelShowContextualTasks);
+        },
+        expected, "Contextual Tasks action popped out");
+  }
+
+  auto CheckContextualTasksButtonActive(bool expected) {
+    return CheckResult(
+        [this]() {
+          return pinned_actions()->IsActionHighlighted(
+              kActionSidePanelShowContextualTasks);
+        },
+        expected, "Contextual Tasks action active");
+  }
+
   // Opens the Contextual Tasks side panel on an AI Mode thread.
   auto OpenSidePanelOnAiMode() {
     return Steps(SimulateOpeningContextualTaskSidePanel(), FlushPostedTasks());
@@ -4131,14 +4166,102 @@ class ContextualTasksPinningV2LensToolbarButtonInteractiveTest
   std::unique_ptr<content::WebContents> inner_contents_;
 };
 
+// Neither button pinned: the Lens overlay shows the Lens toolbar button and
+// hides the Contextual Tasks toolbar button.
 IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
                        ShownWhileOverlayShowing) {
   RunTestSequence(SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
                   LoadTestPage(kFirstTab), CheckLensButtonShown(false),
                   OpenLensOverlay(), CheckLensResultsOpen(false),
                   CheckLensButtonShown(true), CheckLensButtonHighlighted(true),
-                  CloseLensOverlay(), CheckLensButtonShown(false),
+                  CheckContextualTasksButtonShown(false), CloseLensOverlay(),
+                  CheckLensButtonShown(false),
                   CheckLensButtonHighlighted(false));
+}
+
+// Neither button pinned: on an AI Mode side panel only the Contextual Tasks
+// toolbar button shows. The Lens overlay opened over it swaps the buttons for
+// as long as it is showing.
+IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
+                       OverlaySwapsButtonsOverAiModeSidePanel) {
+  RunTestSequence(
+      SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+      LoadTestPage(kFirstTab), CreateTaskForTab(0), OpenSidePanelOnAiMode(),
+      CheckLensResultsOpen(false), CheckLensButtonShown(false),
+      CheckContextualTasksButtonShown(true), OpenLensOverlay(),
+      CheckLensButtonShown(true), CheckLensButtonHighlighted(true),
+      CheckContextualTasksButtonShown(false), CloseLensOverlay(),
+      CheckLensButtonShown(false), CheckContextualTasksButtonShown(true));
+}
+
+// Neither button pinned: the Contextual Tasks toolbar button left behind by a
+// closed side panel is hidden while the Lens overlay is showing.
+IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
+                       OverlayHidesClosedPanelContextualTasksButton) {
+  RunTestSequence(
+      SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+      LoadTestPage(kFirstTab), CreateTaskForTab(0), OpenSidePanelOnAiMode(),
+      CloseSidePanel(), CheckContextualTasksButtonShown(true),
+      OpenLensOverlay(), CheckLensButtonShown(true),
+      CheckContextualTasksButtonShown(false), CloseLensOverlay(),
+      CheckLensButtonShown(false), CheckContextualTasksButtonShown(true));
+}
+
+// Neither button pinned: opening an AI Mode side panel while the Lens overlay
+// is showing dismisses the overlay, so the Contextual Tasks toolbar button
+// takes over from the Lens toolbar button.
+IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
+                       AiModeSidePanelOpenedOverOverlay) {
+  RunTestSequence(SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+                  LoadTestPage(kFirstTab), CreateTaskForTab(0),
+                  OpenLensOverlay(), CheckLensButtonShown(true),
+                  CheckLensButtonHighlighted(true), OpenSidePanelOnAiMode(),
+                  CheckLensOverlayShowing(false), CheckLensButtonShown(false),
+                  CheckLensButtonHighlighted(false),
+                  CheckContextualTasksButtonShown(true),
+                  CheckContextualTasksButtonActive(true));
+}
+
+// Pinning the Contextual Tasks toolbar button while the side panel is on the
+// Lens results page keeps it inactive.
+IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
+                       PinningContextualTasksOnLensResults) {
+  RunTestSequence(
+      SignIntoEligibleAccount(), InstrumentTab(kFirstTab), CreateTaskForTab(0),
+      OpenSidePanelOnLensResults(), CheckLensResultsOpen(true),
+      SetPinned(kActionSidePanelShowContextualTasks, true),
+      CheckPinned(kActionSidePanelShowContextualTasks),
+      CheckContextualTasksButtonActive(false), CheckLensButtonShown(true));
+}
+
+// Pinning another action while the side panel is on the Lens results page
+// re-evaluates the open side panel's toolbar button. The unpinned Contextual
+// Tasks toolbar button stays hidden and inactive.
+IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
+                       PinningLensOnLensResults) {
+  RunTestSequence(SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+                  CreateTaskForTab(0), OpenSidePanelOnLensResults(),
+                  CheckLensResultsOpen(true),
+                  CheckContextualTasksButtonShown(false),
+                  SetPinned(kActionSidePanelShowLensOverlayResults, true),
+                  CheckPinned(kActionSidePanelShowLensOverlayResults),
+                  CheckContextualTasksButtonShown(false),
+                  CheckContextualTasksButtonActive(false));
+}
+
+// Same as above with the Contextual Tasks toolbar button pinned: it stays
+// inactive.
+IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
+                       PinningLensWhileContextualTasksPinnedOnLensResults) {
+  RunTestSequence(SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+                  SetPinned(kActionSidePanelShowContextualTasks, true),
+                  CreateTaskForTab(0), OpenSidePanelOnLensResults(),
+                  CheckLensResultsOpen(true),
+                  CheckContextualTasksButtonActive(false),
+                  SetPinned(kActionSidePanelShowLensOverlayResults, true),
+                  CheckPinned(kActionSidePanelShowLensOverlayResults),
+                  CheckPinned(kActionSidePanelShowContextualTasks),
+                  CheckContextualTasksButtonActive(false));
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
@@ -4156,13 +4279,15 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
       CheckLensButtonShown(true));
 }
 
+// Neither button pinned: on the Lens results page only the Lens toolbar button
+// shows.
 IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
                        ShownWhileLensResultsOpen) {
   RunTestSequence(SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
                   CreateTaskForTab(0), OpenSidePanelOnLensResults(),
                   CheckLensResultsOpen(true), CheckLensButtonShown(true),
-                  CloseSidePanel(), CheckLensResultsOpen(false),
-                  CheckLensButtonShown(false));
+                  CheckContextualTasksButtonShown(false), CloseSidePanel(),
+                  CheckLensResultsOpen(false), CheckLensButtonShown(false));
 }
 
 // The Lens toolbar button follows the open side panel as its results page
@@ -4180,7 +4305,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
                   CheckLensResultsOpen(true), CheckLensButtonShown(true));
 }
 
-// Lens pinned: the Lens toolbar button always shows.
+// Lens pinned, Contextual Tasks unpinned: the Lens toolbar button always shows,
+// and the Contextual Tasks toolbar button still hides for Lens.
 IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
                        LensPinned) {
   RunTestSequence(
@@ -4191,21 +4317,74 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
       // AI Mode side panel.
       OpenSidePanelOnAiMode(),
       CheckPinned(kActionSidePanelShowLensOverlayResults),
+      CheckContextualTasksButtonShown(true),
       // Lens overlay.
       OpenLensOverlay(), CheckPinned(kActionSidePanelShowLensOverlayResults),
-      CheckLensButtonHighlighted(true), CloseLensOverlay(), CloseSidePanel(),
+      CheckLensButtonHighlighted(true), CheckContextualTasksButtonShown(false),
+      CloseLensOverlay(), CloseSidePanel(),
       // Lens results.
       OpenSidePanelOnLensResults(), CheckLensResultsOpen(true),
       CheckPinned(kActionSidePanelShowLensOverlayResults),
-      CheckLensButtonHighlighted(false));
+      CheckLensButtonHighlighted(false), CheckContextualTasksButtonShown(false),
+      CheckContextualTasksButtonActive(false));
 }
 
-// On an AI Mode side panel the Lens toolbar button does not show.
+// Contextual Tasks pinned, Lens unpinned: the Contextual Tasks toolbar button
+// always shows, but is not active on the Lens results page. The Lens toolbar
+// button still shows for Lens only.
+IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
+                       ContextualTasksPinned) {
+  RunTestSequence(
+      SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+      LoadTestPage(kFirstTab),
+      SetPinned(kActionSidePanelShowContextualTasks, true),
+      CheckPinned(kActionSidePanelShowContextualTasks), CreateTaskForTab(0),
+      // AI Mode side panel.
+      OpenSidePanelOnAiMode(), CheckPinned(kActionSidePanelShowContextualTasks),
+      CheckContextualTasksButtonActive(true), CheckLensButtonShown(false),
+      // Lens overlay.
+      OpenLensOverlay(), CheckPinned(kActionSidePanelShowContextualTasks),
+      CheckContextualTasksButtonActive(true), CheckLensButtonShown(true),
+      CloseLensOverlay(), CloseSidePanel(),
+      // Lens results.
+      OpenSidePanelOnLensResults(), CheckLensResultsOpen(true),
+      CheckPinned(kActionSidePanelShowContextualTasks),
+      CheckContextualTasksButtonActive(false), CheckLensButtonShown(true));
+}
+
+// Both buttons pinned: both always show, but the Contextual Tasks toolbar
+// button is not active on the Lens results page.
+IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
+                       BothPinned) {
+  RunTestSequence(
+      SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+      LoadTestPage(kFirstTab),
+      SetPinned(kActionSidePanelShowLensOverlayResults, true),
+      SetPinned(kActionSidePanelShowContextualTasks, true), CreateTaskForTab(0),
+      // AI Mode side panel.
+      OpenSidePanelOnAiMode(),
+      CheckPinned(kActionSidePanelShowLensOverlayResults),
+      CheckPinned(kActionSidePanelShowContextualTasks),
+      CheckContextualTasksButtonActive(true),
+      // Lens overlay.
+      OpenLensOverlay(), CheckPinned(kActionSidePanelShowLensOverlayResults),
+      CheckPinned(kActionSidePanelShowContextualTasks), CloseLensOverlay(),
+      CloseSidePanel(),
+      // Lens results.
+      OpenSidePanelOnLensResults(), CheckLensResultsOpen(true),
+      CheckPinned(kActionSidePanelShowLensOverlayResults),
+      CheckPinned(kActionSidePanelShowContextualTasks),
+      CheckContextualTasksButtonActive(false));
+}
+
+// Neither button pinned: on an AI Mode side panel the Lens toolbar button does
+// not show, and the Contextual Tasks toolbar button does.
 IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
                        NotShownOnAiModeSidePanel) {
   RunTestSequence(SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
                   CreateTaskForTab(0), OpenSidePanelOnAiMode(),
-                  CheckLensResultsOpen(false), CheckLensButtonShown(false));
+                  CheckLensResultsOpen(false), CheckLensButtonShown(false),
+                  CheckContextualTasksButtonShown(true));
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
@@ -4217,8 +4396,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
                   // The button stays for as long as the Lens results are open,
                   // but is only highlighted while the overlay is showing.
                   CloseLensOverlay(), CheckLensResultsOpen(true),
-                  CheckLensButtonShown(true),
-                  CheckLensButtonHighlighted(false));
+                  CheckLensButtonShown(true), CheckLensButtonHighlighted(false),
+                  CheckContextualTasksButtonShown(false));
 }
 
 // Clicking the Lens toolbar button while the overlay is showing dismisses the
@@ -4249,7 +4428,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
 }
 
 // With `kContextualTasksPinningV2LensToolbarButton` disabled, the Lens overlay
-// and the Lens results do not show the Lens toolbar button.
+// and the Lens results do not change either toolbar button.
 class ContextualTasksPinningV2LensToolbarButtonDisabledInteractiveTest
     : public ContextualTasksPinningV2LensToolbarButtonInteractiveTest {
  public:
@@ -4271,16 +4450,19 @@ class ContextualTasksPinningV2LensToolbarButtonDisabledInteractiveTest
 IN_PROC_BROWSER_TEST_F(
     ContextualTasksPinningV2LensToolbarButtonDisabledInteractiveTest,
     ButtonsUnchanged) {
-  RunTestSequence(SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
-                  LoadTestPage(kFirstTab), CreateTaskForTab(0),
-                  // Lens overlay.
-                  OpenLensOverlay(), CheckLensButtonShown(false),
-                  CloseLensOverlay(),
-                  // Lens results.
-                  OpenSidePanelOnLensResults(), CheckLensResultsOpen(true),
-                  CheckLensButtonShown(false),
-                  // Lens overlay over the side panel.
-                  OpenLensOverlay(), CheckLensButtonShown(false));
+  RunTestSequence(
+      SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+      LoadTestPage(kFirstTab), CreateTaskForTab(0),
+      // Lens overlay.
+      OpenLensOverlay(), CheckLensButtonShown(false), CloseLensOverlay(),
+      // Lens results.
+      OpenSidePanelOnLensResults(), CheckLensResultsOpen(true),
+      CheckLensButtonShown(false), CheckContextualTasksButtonShown(true),
+      CheckContextualTasksButtonActive(true),
+      // Lens overlay over the side panel.
+      OpenLensOverlay(), CheckLensButtonShown(false),
+      CheckContextualTasksButtonShown(true),
+      CheckContextualTasksButtonActive(true));
 }
 
 class ContextualTasksWebUIPinnedToolbarSuperGInteractiveTest
