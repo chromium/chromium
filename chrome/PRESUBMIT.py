@@ -313,6 +313,71 @@ def _CheckNoBaseRunLoopInChrome(input_api, output_api):
   ]
 
 
+def _CheckNoDirectCreateBrowserWindowInTests(input_api, output_api):
+  """Disallows calling CreateBrowserWindow() directly in tests under //chrome.
+
+  Tests should use InProcessBrowserTest::CreateBrowserWindowForTesting() (on
+  desktop) or chrome_test_utils::CreateBrowserWindowForTesting()
+  (cross-platform) so NewWindowCreationSource::kTest is recorded.
+  """
+  allowed_files = {
+    'chrome/browser/ui/browser_window/internal/android/create_browser_window_android_browsertest.cc',
+    'chrome/browser/ui/browser_window/internal/create_browser_window_browsertest.cc',
+    'chrome/test/base/chrome_test_utils.cc',
+  }
+
+  test_re = input_api.re.compile(
+    r'(?:^chrome/test/|/(?:tests?|test_support|testing)/|'
+    r'[/_]test_|'
+    r'_(?:api|browser|eg|int|integration|interactive_ui|perf|pixel|ui|unit)?'
+    r'tests?(?:_[a-z]+)*\.(?:c|cc|cpp|h|m|mm)$)'
+  )
+  # Require a reference to the header or parameter struct so unrelated helpers
+  # sharing the same name (e.g. InteractiveAshTest::CreateBrowserWindow(GURL))
+  # are not flagged.
+  cbw_marker_re = input_api.re.compile(
+    r'chrome/browser/ui/browser_window/public/create_browser_window\.h|'
+    r'\bBrowserWindowCreateParams\b'
+  )
+  call_re = input_api.re.compile(r'(?<![\w.>:])(?:::)?CreateBrowserWindow\s*\(')
+  def_re = input_api.re.compile(
+    r'\b(?:BrowserWindowInterface\*|void)\s+CreateBrowserWindow\s*\('
+  )
+
+  def SourceFilter(affected_file):
+    return input_api.FilterSourceFile(
+      affected_file, INCLUDE_SOURCE_FILES_ONLY, input_api.DEFAULT_FILES_TO_SKIP
+    )
+
+  problems = []
+  for f in input_api.AffectedSourceFiles(SourceFilter):
+    local_path = f.LocalPath().replace('\\', '/')
+    if local_path in allowed_files or not test_re.search(local_path):
+      continue
+    if not cbw_marker_re.search('\n'.join(f.NewContents())):
+      continue
+
+    for line_num, line in f.ChangedContents():
+      code = line.split('//', 1)[0]
+      if call_re.search(code) and not def_re.search(code):
+        problems.append('    %s:%d' % (local_path, line_num))
+
+  if not problems:
+    return []
+
+  return [
+    output_api.PresubmitError(
+      'Do not call CreateBrowserWindow() directly in tests under //chrome; '
+      'it omits NewWindowCreationSource::kTest and triggers a CHECK when the '
+      'window is shown. Use '
+      'InProcessBrowserTest::CreateBrowserWindowForTesting() (desktop) or '
+      'chrome_test_utils::CreateBrowserWindowForTesting() (cross-platform) '
+      'instead.',
+      items=problems,
+    )
+  ]
+
+
 def _CommonChecks(input_api, output_api):
   """Checks common to both upload and commit."""
   results = []
@@ -324,6 +389,9 @@ def _CommonChecks(input_api, output_api):
     _CheckBreakingInstallerVersionBumpNeeded(input_api, output_api)
   )
   results.extend(_CheckNoBaseRunLoopInChrome(input_api, output_api))
+  results.extend(
+    _CheckNoDirectCreateBrowserWindowInTests(input_api, output_api)
+  )
   results.extend(input_api.canned_checks.RunRuff(input_api, output_api))
   return results
 
