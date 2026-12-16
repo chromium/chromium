@@ -16,8 +16,8 @@ bool SupportsSearchByImage(TemplateURLService* service) {
     return false;
   }
   const TemplateURL* default_url = service->GetDefaultSearchProvider();
-  return default_url && !default_url->image_url().empty() &&
-         default_url->image_url_ref().IsValid(service->search_terms_data());
+  return default_url &&
+         default_url->IsImageURLValid(service->search_terms_data());
 }
 
 bool SupportsSearchImageWithLens(TemplateURLService* service) {

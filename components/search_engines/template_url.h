@@ -986,13 +986,17 @@ class TemplateURL {
       const SearchTermsData& search_terms_data) const;
 
   // Returns true if this engine can be trusted to be Google, i.e. its search
-  // URL resolves to Google and, if set, its suggestions URL does too. Both URLs
-  // must use a cryptographic scheme (or point to localhost, for tests). This
-  // prevents engines that pair a Google search URL with a third-party
-  // suggestions URL (e.g. registered via OpenSearch) from being trusted with
-  // Google-only suggest features. The result is cached until
-  // InvalidateCachedValues() is called.
+  // URL resolves to Google and, if set, its suggestions URL resolves to Google
+  // and its image URL resolves to Google or `lens.google.com`. All configured
+  // URLs must use HTTPS (or HTTP on localhost, for tests). This prevents
+  // engines that pair a Google search URL with a third-party endpoint (e.g. via
+  // OpenSearch or Sync) from being trusted with Google-only features or image
+  // uploads. The result is cached until InvalidateCachedValues() is called.
   bool IsTrustedGoogleEngine(const SearchTermsData& search_terms_data) const;
+
+  // Returns true if `image_url()` is non-empty, valid, and trusted for image
+  // search. Google-classified engines must pass IsTrustedGoogleEngine().
+  bool IsImageURLValid(const SearchTermsData& search_terms_data) const;
 
   // Returns the type of this search engine, i.e. whether the engine is a
   // prepopulated engine, starter pack engine, or not built-in.

@@ -331,9 +331,37 @@ std::string TruncateEncodedQuery(std::string_view encoded_query,
   return truncated;
 }
 
-bool IsCryptographicOrLocalhost(const GURL& url) {
+bool IsHttpsOrLocalhost(const GURL& url) {
   return url.is_valid() &&
-         (url.SchemeIsCryptographic() || net::IsLocalhost(url));
+         (url.SchemeIs(url::kHttpsScheme) ||
+          (url.SchemeIs(url::kHttpScheme) && net::IsLocalhost(url)));
+}
+
+GURL GenerateImageURL(const TemplateURL& template_url,
+                      const SearchTermsData& search_terms_data) {
+  if (!template_url.image_url_ref().IsValid(search_terms_data)) {
+    return GURL();
+  }
+  // Populate non-empty placeholders so an attacker cannot hide a host-prefix
+  // placeholder (e.g. `{google:imageURL}https://lens.google.com/upload`).
+  TemplateURLRef::SearchTermsArgs args(u"placeholder");
+  args.image_url = GURL("https://placeholder.invalid/?");
+  args.image_thumbnail_content = "x";
+  args.image_original_size = gfx::Size(1, 1);
+  args.processed_image_dimensions = "1,1";
+  return GURL(template_url.image_url_ref().ReplaceSearchTerms(
+      args, search_terms_data, nullptr));
+}
+
+bool IsTrustedGoogleEndpoint(const GURL& url) {
+  return IsHttpsOrLocalhost(url) &&
+         search_engine_utils::GetEngineType(url) == SEARCH_ENGINE_GOOGLE;
+}
+
+bool IsTrustedGoogleImageEndpoint(const GURL& url) {
+  return IsHttpsOrLocalhost(url) &&
+         (search_engine_utils::GetEngineType(url) == SEARCH_ENGINE_GOOGLE ||
+          url.GetHost() == "lens.google.com");
 }
 
 // Computes the result for TemplateURL::IsTrustedGoogleEngine().
@@ -343,26 +371,29 @@ bool ComputeIsTrustedGoogleEngine(const TemplateURL& template_url,
     return false;
   }
 
-  // Prepopulated engines are built into Chromium and cannot be hijacked or
-  // spoofed by OpenSearch auto-discovery.
-  if (template_url.prepopulate_id() != 0) {
+  // Prepopulated Google is built into Chromium and cannot be hijacked or
+  // spoofed by OpenSearch auto-discovery or Sync.
+  if (template_url.prepopulate_id() == TemplateURLPrepopulateData::google.id) {
     return true;
   }
 
-  if (!IsCryptographicOrLocalhost(
-          template_url.GenerateSearchURL(search_terms_data))) {
+  if (!IsHttpsOrLocalhost(template_url.GenerateSearchURL(search_terms_data))) {
     return false;
   }
 
-  if (template_url.suggestions_url().empty()) {
-    return true;
+  if (!template_url.suggestions_url().empty() &&
+      !IsTrustedGoogleEndpoint(
+          template_url.GenerateSuggestionURL(search_terms_data))) {
+    return false;
   }
 
-  const GURL suggest_url =
-      template_url.GenerateSuggestionURL(search_terms_data);
-  return IsCryptographicOrLocalhost(suggest_url) &&
-         search_engine_utils::GetEngineType(suggest_url) ==
-             SEARCH_ENGINE_GOOGLE;
+  if (!template_url.image_url().empty() &&
+      !IsTrustedGoogleImageEndpoint(
+          GenerateImageURL(template_url, search_terms_data))) {
+    return false;
+  }
+
+  return true;
 }
 
 std::string GetBuiltinImageResourceIdForBaseId(
@@ -2262,6 +2293,16 @@ bool TemplateURL::IsTrustedGoogleEngine(
         ComputeIsTrustedGoogleEngine(*this, search_terms_data);
   }
   return *is_trusted_google_engine_;
+}
+
+bool TemplateURL::IsImageURLValid(
+    const SearchTermsData& search_terms_data) const {
+  if (image_url().empty() || !image_url_ref().IsValid(search_terms_data)) {
+    return false;
+  }
+
+  return GetEngineType(search_terms_data) != SEARCH_ENGINE_GOOGLE ||
+         IsTrustedGoogleEngine(search_terms_data);
 }
 
 BuiltinEngineType TemplateURL::GetBuiltinEngineType() const {
