@@ -39,6 +39,7 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisableLeakChecks;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -106,6 +107,7 @@ import java.util.Set;
     ChromeFeatureList.ACTOR_STEP_PROGRESS_NOTIFICATION,
 })
 @Restriction(DeviceFormFactor.PHONE_OR_TABLET)
+@DisableIf.Device(DeviceFormFactor.DESKTOP)
 @DoNotBatch(reason = "Tests background actuation and tab model state across activity lifecycles.")
 @DisableLeakChecks("Activity destruction causes production leak in TabBottomSheetWebUi")
 @SuppressWarnings("DirectInvocationOnMock")

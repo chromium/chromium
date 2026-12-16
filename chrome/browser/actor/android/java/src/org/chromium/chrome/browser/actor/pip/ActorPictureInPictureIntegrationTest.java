@@ -30,6 +30,7 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -60,6 +61,7 @@ import java.util.Collections;
  */
 @RunWith(ChromeJUnit4ClassRunner.class)
 @Restriction(DeviceFormFactor.PHONE_OR_TABLET)
+@DisableIf.Device(DeviceFormFactor.DESKTOP)
 @DoNotBatch(reason = "Tests PiP transitions which involve activity level state.")
 // Actor PiP is only used when background actuation is unavailable.
 @DisableFeatures(ChromeFeatureList.GLIC_BACKGROUND_ACTUATION)
