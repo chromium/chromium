@@ -861,10 +861,7 @@ void DocumentSpeculationRules::MatchLinkAgainstRuleSets(
             SpeculationAction action,
             const HeapVector<Member<SpeculationRule>>& rules) {
           for (SpeculationRule* rule : rules) {
-            if (!rule->predicate()) {
-              continue;
-            }
-            if (!rule->predicate()->Matches(link)) {
+            if (!rule->predicate() || !rule->predicate()->Matches(link)) {
               continue;
             }
 
@@ -877,16 +874,21 @@ void DocumentSpeculationRules::MatchLinkAgainstRuleSets(
 
             mojom::blink::SpeculationTargetHint target_hint =
                 mojom::blink::SpeculationTargetHint::kNoHint;
-            if (action == SpeculationAction::kPrerender ||
-                action == SpeculationAction::kPrerenderUntilScript) {
-              if (rule->target_browsing_context_name_hint()) {
-                target_hint = rule->target_browsing_context_name_hint().value();
-              } else {
-                // Obtain target hint from the link's target (if specified).
-                target_hint =
-                    SpeculationRuleSet::SpeculationTargetHintFromString(
-                        link.GetEffectiveTarget());
-              }
+            switch (action) {
+              case SpeculationAction::kPrefetch:
+                break;
+              case SpeculationAction::kPrerender:
+              case SpeculationAction::kPrerenderUntilScript:
+                if (rule->target_browsing_context_name_hint()) {
+                  target_hint =
+                      rule->target_browsing_context_name_hint().value();
+                } else {
+                  // Obtain target hint from the link's target (if specified).
+                  target_hint =
+                      SpeculationRuleSet::SpeculationTargetHintFromString(
+                          link.GetEffectiveTarget());
+                }
+                break;
             }
 
             out_candidates.push_back(MakeGarbageCollected<SpeculationCandidate>(
