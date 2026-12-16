@@ -44,9 +44,13 @@
 #include "ash/wm/desks/templates/saved_desk_test_helper.h"
 #include "ash/wm/overview/overview_controller.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller.h"
+#include "base/check.h"
+#include "base/check_deref.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/system/sys_info.h"
 #include "base/system/system_monitor.h"
@@ -73,12 +77,18 @@
 #include "chromeos/ui/frame/multitask_menu/multitask_menu_nudge_controller.h"
 #include "components/account_id/account_id.h"
 #include "components/session_manager/core/fake_session_manager_delegate.h"
+#include "components/session_manager/core/session.h"
 #include "components/session_manager/core/session_manager.h"
 #include "components/session_manager/test/user_session_test_environment.h"
+#include "components/user_manager/user.h"
+#include "components/user_manager/user_manager.h"
+#include "components/user_manager/user_names.h"
+#include "components/user_manager/user_type.h"
 #include "device/bluetooth/bluetooth_adapter_factory.h"
 #include "device/bluetooth/dbus/bluez_dbus_manager.h"
 #include "device/bluetooth/floss/floss_dbus_manager.h"
 #include "device/bluetooth/floss/floss_features.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "ui/aura/test/test_windows.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_tree_host.h"
@@ -108,7 +118,8 @@ std::unique_ptr<views::TestViewsDelegate> MakeTestViewsDelegate() {
 // static
 std::vector<LoginInfo> AshTestHelper::InitParams::DefaultUsers() {
   std::vector<LoginInfo> users;
-  users.push_back(LoginInfo{});
+  users.push_back({.account_id = AccountId::FromUserEmailGaiaId(
+                       "user0@tray", GaiaId("fake-gaia-id-user0"))});
   return users;
 }
 
@@ -404,6 +415,29 @@ void AshTestHelper::SetUp(InitParams init_params) {
     }
   }
 
+  // Register the users to UserManager. In production, the existing users are
+  // loaded from LocalState on UserManager initialization.
+  if (!init_params.use_legacy_login && !init_params.users.empty()) {
+    CHECK(user_session_test_environment_)
+        << "Logging in InitParams::users requires UserSessionTestEnvironment "
+           "created by AshTestHelper. Set InitParams::use_legacy_login for "
+           "now.";
+    users_ = std::move(init_params.users);
+    for (const auto& user : users_) {
+      CHECK(user.account_id) << "LoginInfo::account_id must be specified";
+      CHECK(!user.is_new_profile)
+          << "InitParams::users are existing users, so is_new_profile must "
+             "be false";
+      if (user.user_type == user_manager::UserType::kGuest) {
+        // As in production, a guest user is not registered in advance, but
+        // created on login.
+        CHECK_EQ(*user.account_id, user_manager::GuestAccountId());
+      } else {
+        RegisterUser(user);
+      }
+    }
+  }
+
   // SystemLocationProvider has to be initialized before GeolocationController,
   // which is constructed during Shell::Init().
   if (::chromeos::features::IsCachedLocationProviderEnabled()) {
@@ -624,7 +658,14 @@ void AshTestHelper::SetUp(InitParams init_params) {
   session_controller_client_->InitializeAndSetClient();
 
   // Sign-in after UI is shown.
-  if (!init_params.users.empty()) {
+  if (!users_.empty()) {
+    for (const auto& user : users_) {
+      if (user.initial_login) {
+        LogIn(*user.account_id);
+      }
+    }
+  } else if (!init_params.users.empty()) {
+    // Legacy login. See InitParams::use_legacy_login.
     // TODO(crbug.com/383441831): Remove Reset();
     session_controller_client_->Reset();
 
@@ -647,6 +688,65 @@ AshTestHelper::input_method_manager() {
 display::Display AshTestHelper::GetSecondaryDisplay() const {
   return display::test::DisplayManagerTestApi(Shell::Get()->display_manager())
       .GetSecondaryDisplay();
+}
+
+void AshTestHelper::LogIn(const AccountId& account_id) {
+  CHECK(user_session_test_environment_)
+      << "LogIn() requires UserSessionTestEnvironment created by "
+         "AshTestHelper";
+  auto* user_manager = user_manager::UserManager::Get();
+  if (account_id == user_manager::GuestAccountId()) {
+    // As in production, a guest user is created on login.
+    CHECK(!user_manager->FindUser(account_id))
+        << "Guest user must not be registered in advance";
+    CHECK(user_session_test_environment_->AddGuestUser());
+  }
+  const user_manager::User* user = user_manager->FindUser(account_id);
+  CHECK(user) << account_id << " is not registered";
+  const AccountId registered_account_id = user->GetAccountId();
+
+  // Build LoginInfo for ash's SessionController.
+  // TODO(crbug.com/473653626): All the information should be taken from
+  // UserManager etc. Currently, the information given via
+  // InitParams::users is used if available, and for users registered in
+  // other ways (e.g. `user_session_test_environment().Add*User()`), only the
+  // user type is taken from UserManager. Having multiple paths should be
+  // transitional.
+  LoginInfo login_info;
+  if (const LoginInfo* registered = FindLoginInfo(registered_account_id)) {
+    login_info.display_email = registered->display_email;
+    if (registered->init_pref_service_value) {
+      login_info.init_pref_service_value =
+          registered->init_pref_service_value->Clone();
+    }
+    login_info.is_ephemeral = registered->is_ephemeral;
+    login_info.given_name = registered->given_name;
+    login_info.is_account_managed = registered->is_account_managed;
+  }
+  login_info.account_id = registered_account_id;
+  login_info.user_type = user->GetType();
+
+  user_session_test_environment_->LogIn(registered_account_id);
+  logged_in_via_log_in_ = true;
+
+  // In production, whether the screen can be locked is given to ash's
+  // SessionController based on the users (see User::CanLock()). Allow it
+  // here on the first login, and SimulateUserLogin() below disallows it for
+  // kiosk and guest users.
+  // TODO(crbug.com/473653626): Take it from UserManager.
+  auto* session_manager = session_manager::SessionManager::Get();
+  if (session_manager->sessions().size() == 1) {
+    session_controller_client_->SetCanLockScreen(true);
+  }
+  SimulateUserLogin(login_info);
+
+  // For a secondary user, SessionManager switches the active session on the
+  // Profile creation, which happens only if UserSessionTestEnvironment has
+  // the Delegate. Switch here otherwise.
+  if (CHECK_DEREF(session_manager->GetActiveSession()).account_id() !=
+      registered_account_id) {
+    session_manager->SwitchActiveSession(registered_account_id);
+  }
 }
 
 AccountId AshTestHelper::SimulateUserLogin(const LoginInfo& login_info,
@@ -678,6 +778,57 @@ AccountId AshTestHelper::SimulateUserLogin(const LoginInfo& login_info,
   }
 
   return account_id;
+}
+
+void AshTestHelper::RegisterUser(const LoginInfo& login_info) {
+  test::UserSessionTestEnvironment& user_session_test_environment =
+      CHECK_DEREF(user_session_test_environment_.get());
+  const AccountId& account_id = login_info.account_id.value();
+  user_manager::User* user = nullptr;
+  switch (login_info.user_type) {
+    case user_manager::UserType::kRegular:
+    case user_manager::UserType::kChild:
+      CHECK(!account_id.GetGaiaId().empty())
+          << "AccountId with GaiaId is required for " << login_info.user_type
+          << " user: " << account_id;
+      user = login_info.user_type == user_manager::UserType::kRegular
+                 ? user_session_test_environment.AddRegularUser(account_id)
+                 : user_session_test_environment.AddChildUser(account_id);
+      break;
+    case user_manager::UserType::kGuest:
+      CHECK_EQ(account_id, user_manager::GuestAccountId());
+      user = user_session_test_environment.AddGuestUser();
+      break;
+    case user_manager::UserType::kPublicAccount:
+      user = user_session_test_environment.AddPublicAccountUser(
+          account_id.GetUserEmail());
+      break;
+    case user_manager::UserType::kKioskChromeApp:
+      user = user_session_test_environment.AddKioskChromeAppUser(
+          account_id.GetUserEmail());
+      break;
+    case user_manager::UserType::kKioskWebApp:
+      user = user_session_test_environment.AddKioskWebAppUser(
+          account_id.GetUserEmail());
+      break;
+    case user_manager::UserType::kKioskIWA:
+      user = user_session_test_environment.AddKioskIwaUser(
+          account_id.GetUserEmail());
+      break;
+    case user_manager::UserType::kKioskArcvmApp:
+      NOTREACHED() << "Registering " << login_info.user_type
+                   << " user is not supported";
+  }
+  CHECK(user) << "Failed to register " << login_info.user_type << " user "
+              << account_id;
+}
+
+const LoginInfo* AshTestHelper::FindLoginInfo(
+    const AccountId& account_id) const {
+  auto it = std::ranges::find(users_, account_id, [](const LoginInfo& info) {
+    return *info.account_id;
+  });
+  return it != users_.end() ? &*it : nullptr;
 }
 
 }  // namespace ash

@@ -149,6 +149,15 @@ class TestThemeObserver
 
 class PersonalizationAppThemeProviderImplTest : public ChromeAshTestBase {
  public:
+  // ChromeAshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    ChromeAshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn().
+    // UserManager is initialized before AshTestHelper::SetUp(), so
+    // UserSessionTestEnvironment is not available.
+    init_params.use_legacy_login = true;
+  }
+
   PersonalizationAppThemeProviderImplTest()
       : scoped_user_manager_(std::make_unique<ash::FakeChromeUserManager>()),
         profile_manager_(TestingBrowserProcess::GetGlobal()) {}

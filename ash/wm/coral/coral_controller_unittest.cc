@@ -71,6 +71,15 @@ class CoralControllerTestBase : public AshTestBase {
     LeftClickOn(coral_button);
   }
 
+  // AshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    AshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn().
+    // ScopedCoralGenAIAvailability registers and logs in a user to
+    // UserManager by itself.
+    init_params.use_legacy_login = true;
+  }
+
   void SetUp() override {
     AshTestBase::SetUp();
 

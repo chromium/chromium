@@ -35,6 +35,14 @@ class NearbyShareDetailedViewImplTest : public AshTestBase {
  public:
   NearbyShareDetailedViewImplTest() = default;
 
+  // AshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    AshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn(). SetUp()
+    // registers and logs in a user to UserManager by itself.
+    init_params.use_legacy_login = true;
+  }
+
   void SetUp() override {
     // NearbyShareDetailedViewImpl::GetUserEmail() looks up an
     // IdentityManagerProvider (see TODO(crbug.com/546860700) at that call

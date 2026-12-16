@@ -145,6 +145,14 @@ class EventTestWindow : public TestWindow {
 
 class SystemModalContainerLayoutManagerTest : public AshTestBase {
  public:
+  // AshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    AshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn(). Some
+    // tests use ClearLogin(), which is not supported with LogIn().
+    init_params.use_legacy_login = true;
+  }
+
   void SetUp() override {
     // Allow a virtual keyboard (and initialize it per default).
     base::CommandLine::ForCurrentProcess()->AppendSwitch(

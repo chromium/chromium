@@ -40,6 +40,14 @@ class EcheAppManagerFactoryTest : public ChromeAshTestBase {
       delete;
 
   // ChromeAshTestBase::
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    ChromeAshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn().
+    // UserManager is initialized before AshTestHelper::SetUp(), so
+    // UserSessionTestEnvironment is not available.
+    init_params.use_legacy_login = true;
+  }
+
   void SetUp() override {
     DCHECK(profile_);
     DCHECK(test_web_view_factory_.get());
@@ -95,6 +103,14 @@ class EcheAppManagerFactoryWithBackgroundTest : public ChromeAshTestBase {
       const EcheAppManagerFactoryWithBackgroundTest&) = delete;
 
   // ChromeAshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    ChromeAshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn().
+    // UserManager is initialized before AshTestHelper::SetUp(), so
+    // UserSessionTestEnvironment is not available.
+    init_params.use_legacy_login = true;
+  }
+
   void SetUp() override {
     DCHECK(profile_);
     DCHECK(test_web_view_factory_.get());

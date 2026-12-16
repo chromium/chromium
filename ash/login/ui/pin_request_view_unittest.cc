@@ -557,7 +557,7 @@ class PinRequestWidgetTest : public PinRequestViewTest {
   void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
     PinRequestViewTest::SetUpInitParams(init_params);
     ASSERT_TRUE(init_params.users.empty());
-    init_params.users.push_back(LoginInfo{});
+    init_params.users = AshTestHelper::InitParams::DefaultUsers();
   }
 };
 

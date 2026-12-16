@@ -114,7 +114,7 @@ AccountId TestSessionControllerClient::AddUserSession(
     const LoginInfo& login_info) {
   AccountId account_id = login_info.account_id.value_or(
       AccountId::FromUserEmail(kDefaultUserEmail));
-  std::string_view display_email =
+  std::string display_email =
       login_info.display_email.value_or(account_id.GetUserEmail());
 
   // When both `account_id` and `display_email` is specified, the account_id's
@@ -155,8 +155,7 @@ AccountId TestSessionControllerClient::AddUserSession(
   session.user_info.display_email = display_email;
   session.user_info.is_ephemeral = is_ephemeral;
   session.user_info.is_new_profile = login_info.is_new_profile;
-  session.user_info.given_name =
-      login_info.given_name.value_or(std::string_view());
+  session.user_info.given_name = login_info.given_name.value_or(std::string());
   session.user_info.has_gaia_account =
       account_id.GetAccountType() == AccountType::GOOGLE &&
       !account_id.GetGaiaId().empty();

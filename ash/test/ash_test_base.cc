@@ -447,6 +447,13 @@ AmbientAshTestHelper* AshTestBase::GetAmbientAshTestHelper() {
   return ash_test_helper_->ambient_ash_test_helper();
 }
 
+void AshTestBase::LogIn(const AccountId& account_id) {
+  ash_test_helper_->LogIn(account_id);
+  if (pixel_test_helper_) {
+    pixel_test_helper_->StabilizeUi();
+  }
+}
+
 AccountId AshTestBase::SimulateUserLogin(const LoginInfo& info,
                                          bool activate_session) {
   auto account_id = ash_test_helper_->SimulateUserLogin(info, activate_session);
@@ -507,6 +514,9 @@ void AshTestBase::SetAccessibilityPanelHeight(int panel_height) {
 }
 
 void AshTestBase::ClearLogin() {
+  CHECK(!ash_test_helper_->IsLoggedInViaLogIn())
+      << "ClearLogin() is not supported after LogIn(), as logging out is not "
+         "supported in production";
   GetSessionControllerClient()->Reset();
   Shell::Get()->RecreateMultiUserWindowManagerForTesting();
 }

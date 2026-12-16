@@ -978,6 +978,9 @@ class UnifiedSystemTrayAccessibilityTest : public AshTestBase {
         std::make_unique<TestShellDelegate>();
     shell_delegate->set_channel(version_info::Channel::BETA);
     init_params.delegate = std::move(shell_delegate);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn(). Some
+    // tests use ClearLogin(), which is not supported with LogIn().
+    init_params.use_legacy_login = true;
   }
 
   void SetUp() override {

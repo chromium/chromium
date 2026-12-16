@@ -251,6 +251,13 @@ class SunfishTestBase : public AshTestBase {
   ~SunfishTestBase() override = default;
 
   // AshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    AshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn(). SetUp()
+    // registers the default user to UserManager by itself.
+    init_params.use_legacy_login = true;
+  }
+
   void SetUp() override {
     base::CommandLine::ForCurrentProcess()->AppendSwitch(
         switches::kAshDebugShortcuts);

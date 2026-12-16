@@ -250,6 +250,15 @@ class Response {
 // A test class used for testing the `CrdAdminSessionController` class.
 class CrdAdminSessionControllerTest : public ChromeAshTestBase {
  public:
+  // ChromeAshTestBase:
+  void SetUpInitParams(ash::AshTestHelper::InitParams& init_params) override {
+    ChromeAshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn().
+    // UserManager is initialized before AshTestHelper::SetUp(), so
+    // UserSessionTestEnvironment is not available.
+    init_params.use_legacy_login = true;
+  }
+
   CrdAdminSessionControllerTest()
       : ChromeAshTestBase(std::make_unique<content::BrowserTaskEnvironment>(
             base::test::TaskEnvironment::TimeSource::MOCK_TIME)) {}

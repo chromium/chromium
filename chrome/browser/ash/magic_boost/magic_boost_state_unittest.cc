@@ -124,6 +124,14 @@ class MagicBoostStateTest : public ChromeAshTestBase {
   ~MagicBoostStateTest() override = default;
 
   // ChromeAshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    ChromeAshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn(). Logging
+    // in to SessionManager requires IdentityManagerProvider, which is not
+    // set up.
+    init_params.use_legacy_login = true;
+  }
+
   void SetUp() override {
     // Needed for `MagicBoostState`.
     PrefService* local_state =

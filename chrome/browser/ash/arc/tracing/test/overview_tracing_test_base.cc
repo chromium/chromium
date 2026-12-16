@@ -25,6 +25,15 @@ OverviewTracingTestBase::OverviewTracingTestBase()
 
 OverviewTracingTestBase::~OverviewTracingTestBase() = default;
 
+void OverviewTracingTestBase::SetUpInitParams(
+    ash::AshTestHelper::InitParams& init_params) {
+  ChromeAshTestBase::SetUpInitParams(init_params);
+  // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn().
+  // UserManager is initialized before AshTestHelper::SetUp(), so
+  // UserSessionTestEnvironment is not available.
+  init_params.use_legacy_login = true;
+}
+
 void OverviewTracingTestBase::SetUp() {
   arc_app_test_.PreProfileSetUp();
   ChromeAshTestBase::SetUp();

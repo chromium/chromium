@@ -71,6 +71,15 @@ class ReadWriteCardsManagerImplTest : public ChromeAshTestBase {
 
   ~ReadWriteCardsManagerImplTest() override = default;
 
+  // ChromeAshTestBase:
+  void SetUpInitParams(ash::AshTestHelper::InitParams& init_params) override {
+    ChromeAshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn(). Logging
+    // in to SessionManager requires IdentityManagerProvider, which is not
+    // set up.
+    init_params.use_legacy_login = true;
+  }
+
   void SetUp() override {
     base::CommandLine::ForCurrentProcess()->AppendSwitch(
         chromeos::switches::kMahiRestrictionsOverride);

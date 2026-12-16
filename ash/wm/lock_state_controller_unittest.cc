@@ -128,6 +128,13 @@ class LockStateControllerTest : public PowerButtonTestBase {
   ~LockStateControllerTest() override = default;
 
   // PowerButtonTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    PowerButtonTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn(). Some
+    // tests use ClearLogin(), which is not supported with LogIn().
+    init_params.use_legacy_login = true;
+  }
+
   void SetUp() override {
     PowerButtonTestBase::SetUp();
     InitPowerButtonControllerMembers(

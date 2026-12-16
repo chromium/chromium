@@ -101,6 +101,14 @@ class KeyboardBrightnessControllerTest : public AshTestBase {
   KeyboardBrightnessControllerTest()
       : AshTestBase(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
 
+  // AshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    AshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn(). Some
+    // tests use ClearLogin(), which is not supported with LogIn().
+    init_params.use_legacy_login = true;
+  }
+
   void SetUp() override {
     AshTestBase::SetUp();
     delegate_ = std::make_unique<FakeKeyboardBrightnessControlDelegate>();

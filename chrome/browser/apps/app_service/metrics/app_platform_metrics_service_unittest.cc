@@ -1235,6 +1235,9 @@ class AppPlatformInputMetricsTest : public AppPlatformMetricsServiceTest {
       ash_test_helper_ = std::make_unique<ash::AshTestHelper>();
       ash_test_helper_->SetUp(
           {.users = ash::AshTestHelper::InitParams::DefaultUsers(),
+           // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn().
+           // UserManager is initialized before AshTestHelper::SetUp().
+           .use_legacy_login = true,
            .local_state = TestingBrowserProcess::GetGlobal()->local_state()});
     }
   }

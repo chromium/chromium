@@ -51,6 +51,15 @@ class MultiUserContextMenuChromeOSTest : public ChromeAshTestBase {
   MultiUserContextMenuChromeOSTest& operator=(
       const MultiUserContextMenuChromeOSTest&) = delete;
 
+  // ChromeAshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    ChromeAshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn().
+    // UserManager is initialized before AshTestHelper::SetUp(), so
+    // UserSessionTestEnvironment is not available.
+    init_params.use_legacy_login = true;
+  }
+
   void SetUp() override {
     user_manager_.Reset(std::make_unique<user_manager::UserManagerImpl>(
         std::make_unique<user_manager::FakeUserManagerDelegate>(),

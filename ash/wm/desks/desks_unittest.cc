@@ -11495,7 +11495,19 @@ TEST_P(DesksAcceleratorsTest, DeskSwitchScreenshotMetricsRecording) {
                                      true, 2);
 }
 
-TEST_P(DesksTest, DeskCreationBlockedDuringKioskSession) {
+// TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn(), and remove
+// this fixture. The test adds a kiosk user to UserManager after the default
+// user's login.
+class DesksLegacyLoginTest : public DesksTest {
+ public:
+  // AshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    DesksTest::SetUpInitParams(init_params);
+    init_params.use_legacy_login = true;
+  }
+};
+
+TEST_P(DesksLegacyLoginTest, DeskCreationBlockedDuringKioskSession) {
   // Enter Kiosk session.
   auto& user_session = ash_test_helper()->user_session_test_environment();
   const user_manager::User* kiosk_user = user_session.AddKioskChromeAppUser(
@@ -11557,6 +11569,14 @@ constexpr DeskButtonTestParams kDeskButtonTestParamCombinations[] = {
 INSTANTIATE_TEST_SUITE_P(
     All,
     DesksTest,
+    ValuesIn(kTestCombinations),
+    [](const testing::TestParamInfo<DesksTestParams>& info) {
+      return GetTestSuffix(info.param);
+    });
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    DesksLegacyLoginTest,
     ValuesIn(kTestCombinations),
     [](const testing::TestParamInfo<DesksTestParams>& info) {
       return GetTestSuffix(info.param);

@@ -37,6 +37,10 @@ class ChromeViewsAshTestHelper final : public views::ViewsTestHelper {
                             : std::make_unique<ash::AshTestViewsDelegate>()) {
     ash_test_helper_.SetUp(
         {.users = ash::AshTestHelper::InitParams::DefaultUsers(),
+         // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn().
+         // Many tests create their own UserManager before SetUp(), so
+         // UserSessionTestEnvironment is not available.
+         .use_legacy_login = true,
          .local_state = TestingBrowserProcess::GetGlobal()->local_state()});
   }
   ChromeViewsAshTestHelper(const ChromeViewsAshTestHelper&) = delete;

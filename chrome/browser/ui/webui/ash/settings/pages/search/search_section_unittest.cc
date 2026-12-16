@@ -58,6 +58,15 @@ FakeScannerProfileScopedDelegate* GetFakeScannerProfileScopedDelegate(
 // Test for the search settings page.
 class SearchSectionTest : public ChromeAshTestBase {
  public:
+  // ChromeAshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    ChromeAshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn().
+    // UserManager is initialized before AshTestHelper::SetUp(), so
+    // UserSessionTestEnvironment is not available.
+    init_params.use_legacy_login = true;
+  }
+
   SearchSectionTest()
       : local_search_service_proxy_(
             std::make_unique<
@@ -245,6 +254,15 @@ TEST_F(SearchSectionTestWithLobsterEnabled,
 
 class SearchSectionTestWithScannerEnabled : public ChromeAshTestBase {
  public:
+  // ChromeAshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    ChromeAshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn().
+    // UserManager is initialized before AshTestHelper::SetUp(), so
+    // UserSessionTestEnvironment is not available.
+    init_params.use_legacy_login = true;
+  }
+
   SearchSectionTestWithScannerEnabled()
       : local_search_service_proxy_(
             std::make_unique<

@@ -101,6 +101,9 @@ class KioskArcvmAppServiceTest : public testing::Test {
     ash_test_helper_ = std::make_unique<AshTestHelper>();
     ash_test_helper_->SetUp(
         {.users = AshTestHelper::InitParams::DefaultUsers(),
+         // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn().
+         // UserManager is initialized before AshTestHelper::SetUp().
+         .use_legacy_login = true,
          .local_state = TestingBrowserProcess::GetGlobal()->local_state()});
 
     wm_helper_ = std::make_unique<exo::WMHelper>();

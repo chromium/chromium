@@ -43,6 +43,7 @@ class OverviewTracingTestBase : public ChromeAshTestBase {
   OverviewTracingTestBase& operator=(const OverviewTracingTestBase&) = delete;
 
   // ChromeAshTestBase:
+  void SetUpInitParams(ash::AshTestHelper::InitParams& init_params) override;
   void SetUp() override;
   void TearDown() override;
 

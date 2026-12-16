@@ -31,6 +31,15 @@ class BorealisWindowManagerTest : public ChromeAshTestBase {
  protected:
   Profile* profile() { return &profile_; }
 
+  // ChromeAshTestBase:
+  void SetUpInitParams(ash::AshTestHelper::InitParams& init_params) override {
+    ChromeAshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn().
+    // UserManager is initialized before AshTestHelper::SetUp(), so
+    // UserSessionTestEnvironment is not available.
+    init_params.use_legacy_login = true;
+  }
+
   void SetUp() override { ChromeAshTestBase::SetUp(); }
 
   void TearDown() override { ChromeAshTestBase::TearDown(); }

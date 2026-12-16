@@ -133,7 +133,7 @@ class LockContentsViewUnitTest : public LoginTestBase {
   void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
     LoginTestBase::SetUpInitParams(init_params);
     ASSERT_TRUE(init_params.users.empty());
-    init_params.users.push_back(LoginInfo{});
+    init_params.users = AshTestHelper::InitParams::DefaultUsers();
   }
 
   // Change the active LoginBigUserView by sending a mouse click event.

@@ -19,6 +19,7 @@ class InformedRestoreTestBase : public AshTestBase {
   PrefService* GetTestPrefService();
 
   // AshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override;
   void SetUp() override;
 };
 

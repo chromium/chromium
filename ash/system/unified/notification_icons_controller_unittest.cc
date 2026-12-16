@@ -38,6 +38,14 @@ class NotificationIconsControllerTest : public AshTestBase {
   NotificationIconsControllerTest() = default;
   ~NotificationIconsControllerTest() override = default;
 
+  // AshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    AshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn(). Some
+    // tests use ClearLogin(), which is not supported with LogIn().
+    init_params.use_legacy_login = true;
+  }
+
   std::string AddNotification(bool is_pinned,
                               bool is_critical_warning,
                               const std::string& notifier_id = "app") {

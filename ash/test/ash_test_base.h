@@ -300,6 +300,10 @@ class AshTestBase : public testing::Test {
 
   AmbientAshTestHelper* GetAmbientAshTestHelper();
 
+  // Logs in the registered user specified by `account_id`.
+  // Please see `AshTestHelper::LogIn` for more details.
+  void LogIn(const AccountId& account_id);
+
   // Simulates a user sign-in, and returns an AccountId used to sign in.
   // Please see `AshTestHelper::SimulateUserLogin` for more details.
   AccountId SimulateUserLogin(const LoginInfo& login_info,
@@ -328,6 +332,9 @@ class AshTestBase : public testing::Test {
   void SetAccessibilityPanelHeight(int panel_height);
 
   // Clears all user sessions and resets to the primary login screen state.
+  // This is supported only for the legacy login (i.e. users logged in via
+  // `SimulateUserLogin()`), and CHECK-fails if a user has been logged in via
+  // `LogIn()`, as logging out is not supported in production.
   void ClearLogin();
 
   // Emulates whether the active user can lock screen.

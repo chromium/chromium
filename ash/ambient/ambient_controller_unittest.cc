@@ -191,6 +191,13 @@ class AmbientControllerTest : public AmbientAshTestBase {
   ~AmbientControllerTest() override = default;
 
   // AmbientAshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    AmbientAshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn(). Some
+    // tests use ClearLogin(), which is not supported with LogIn().
+    init_params.use_legacy_login = true;
+  }
+
   void SetUp() override {
     std::vector<base::test::FeatureRef> features_to_enable =
         personalization_app::GetTimeOfDayFeatures();
@@ -2304,6 +2311,14 @@ class AmbientControllerDurationTest : public AmbientAshTestBase {
  public:
   AmbientControllerDurationTest() = default;
   ~AmbientControllerDurationTest() override = default;
+
+  // AmbientAshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    AmbientAshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn(). Some
+    // tests use ClearLogin(), which is not supported with LogIn().
+    init_params.use_legacy_login = true;
+  }
 
   void SetUp() override {
     AmbientAshTestBase::SetUp();

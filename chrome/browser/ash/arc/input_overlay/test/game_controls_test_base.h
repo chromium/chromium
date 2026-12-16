@@ -33,6 +33,7 @@ class GameControlsTestBase : public ChromeAshTestBase {
   void EnableDisplayMode(DisplayMode mode);
 
   // ChromeAshTestBase:
+  void SetUpInitParams(ash::AshTestHelper::InitParams& init_params) override;
   void SetUp() override;
   void TearDown() override;
 

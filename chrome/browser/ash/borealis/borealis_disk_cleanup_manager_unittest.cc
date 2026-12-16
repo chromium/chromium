@@ -33,6 +33,15 @@ class BorealisDiskCleanupManagerTest
     : public ChromeAshTestBase,
       protected guest_os::FakeVmServicesHelper {
  protected:
+  // ChromeAshTestBase:
+  void SetUpInitParams(ash::AshTestHelper::InitParams& init_params) override {
+    ChromeAshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn().
+    // UserManager is initialized before AshTestHelper::SetUp(), so
+    // UserSessionTestEnvironment is not available.
+    init_params.use_legacy_login = true;
+  }
+
   std::unique_ptr<BorealisDiskCleanupManager> CreateManager() {
     return std::make_unique<BorealisDiskCleanupManager>(
         kTestCryptohomeId, profile_.GetPrefs(),

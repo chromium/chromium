@@ -155,6 +155,10 @@ class MediaNotificationProviderImplTest : public ChromeAshTestBase {
     auto shell_delegate = std::make_unique<MediaTestShellDelegate>();
     shell_delegate_ = shell_delegate.get();
     init_params.delegate = std::move(shell_delegate);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn().
+    // UserManager is initialized before AshTestHelper::SetUp(), so
+    // UserSessionTestEnvironment is not available.
+    init_params.use_legacy_login = true;
   }
 
   void SetUp() override {

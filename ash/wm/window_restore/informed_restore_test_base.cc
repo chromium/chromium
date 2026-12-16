@@ -26,6 +26,14 @@ PrefService* InformedRestoreTestBase::GetTestPrefService() {
       AccountId::FromUserEmail(kTestUserEmail));
 }
 
+void InformedRestoreTestBase::SetUpInitParams(
+    AshTestHelper::InitParams& init_params) {
+  AshTestBase::SetUpInitParams(init_params);
+  // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn(). The tests
+  // use ClearLogin(), which is not supported with LogIn().
+  init_params.use_legacy_login = true;
+}
+
 void InformedRestoreTestBase::SetUp() {
   AshTestBase::SetUp();
 

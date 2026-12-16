@@ -76,6 +76,14 @@ class LocalAuthenticationRequestControllerImplPixelTest
     return init_params;
   }
 
+  // AshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    AshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn(). SetUp()
+    // creates its own UserSessionTestEnvironment.
+    init_params.use_legacy_login = true;
+  }
+
   void SetUp() override {
     user_session_test_environment_ =
         std::make_unique<ash::test::UserSessionTestEnvironment>(local_state());
