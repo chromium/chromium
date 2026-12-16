@@ -33,6 +33,7 @@ static_assert(BUILDFLAG(IS_MAC));
 #include "content/public/browser/screenlock_observer.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capturer.h"
+#include "ui/display/display_observer.h"
 
 @class PickerObserver;
 #endif  // defined(__OBJC__)
@@ -108,7 +109,8 @@ CreateMacRetainedNativeScreenCaptureSession(DesktopMediaID::Id session_id,
 
 class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
     : public NativeScreenCapturePicker,
-      public ScreenlockObserver {
+      public ScreenlockObserver,
+      public display::DisplayObserver {
  public:
   using PickerUpdateCallback =
       base::RepeatingCallback<void(SCContentFilter*, SCStream*)>;
@@ -211,6 +213,10 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
     // picker's fade-out animation has finished and subsequent captures can skip
     // `kPickerFadeOutDelay`.
     bool has_captured_screenshot = false;
+    // The display ID (`CGDirectDisplayID`) reported by the picker's content
+    // filter when this session was selected (macOS 15.2+). Used to evict
+    // retained sessions when that display is removed or reconfigured.
+    std::optional<int64_t> display_id;
     // How long a retained session may stay idle before `cleanup_timer` releases
     // it. Already clamped to the configured maximum idle timeout. Only
     // meaningful when `is_retained_for_screenshots` is true.
@@ -244,6 +250,18 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
 
   // ScreenlockObserver:
   void OnScreenLocked() override;
+
+  // display::DisplayObserver:
+  void OnDisplaysRemoved(const display::Displays& removed_displays) override;
+  void OnDisplayMetricsChanged(const display::Display& display,
+                               uint32_t changed_metrics) override;
+
+  // Evicts every retained session matching `predicate`, deactivates the picker
+  // if no sessions remain active, and resolves pending screenshot callbacks
+  // with an empty bitmap.
+  void EvictRetainedSessionsIf(
+      base::FunctionRef<bool(DesktopMediaID::Id, const CaptureSession&)>
+          predicate);
 
   // Callbacks called by PickerObserver when it receives an event from the OS.
   void OnPickerObserverUpdated(SCContentFilter* filter, SCStream* stream);
@@ -329,6 +347,11 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
   absl::flat_hash_map<SCStream*, StreamEntry> stream_to_id_map_;
 
   const scoped_refptr<base::SingleThreadTaskRunner> device_task_runner_;
+  // Lazily registers with `display::Screen` on the first retained session so
+  // embedders installing `display::Screen` after construction are observed and
+  // unused pickers incur no observer overhead. Reset explicitly in the
+  // destructor before session teardown.
+  std::optional<display::ScopedOptionalDisplayObserver> display_observer_;
   base::WeakPtrFactory<NativeScreenCapturePickerMac> weak_ptr_factory_{this};
 };
 

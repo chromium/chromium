@@ -20,6 +20,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/mac/mac_util.h"
+#include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 #include "base/run_loop.h"
 #include "base/strings/sys_string_conversions.h"
@@ -41,6 +42,11 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/display/display.h"
+#include "ui/display/display_list.h"
+#include "ui/display/screen.h"
+#include "ui/display/test/test_screen.h"
+#include "ui/gfx/geometry/rect.h"
 
 using Source = webrtc::DesktopCapturer::Source;
 
@@ -323,6 +329,25 @@ constexpr base::TimeDelta kScreenshotFadeOutDelay = base::Milliseconds(250);
 constexpr base::TimeDelta kScreenshotTimeout = base::Seconds(5);
 constexpr base::TimeDelta kTestIdleTimeout = base::Minutes(30);
 
+// Overrides the active `display::Screen` for the scope of a test and restores
+// the previous instance on destruction.
+class ScopedScreenOverride {
+ public:
+  explicit ScopedScreenOverride(display::Screen* new_screen)
+      : old_screen_(display::Screen::SetScreenInstance(nullptr)) {
+    display::Screen::SetScreenInstance(new_screen);
+  }
+  ~ScopedScreenOverride() {
+    display::Screen::SetScreenInstance(nullptr);
+    if (old_screen_) {
+      display::Screen::SetScreenInstance(old_screen_);
+    }
+  }
+
+ private:
+  raw_ptr<display::Screen> old_screen_;
+};
+
 base::test::ScopedFeatureList CreateSessionCacheFeatureList(
     std::string_view max_idle_timeout) {
   base::test::ScopedFeatureList feature_list;
@@ -587,6 +612,23 @@ class NativeScreenCapturePickerMacTest : public testing::Test {
                     base::DoNothing(), base::DoNothing(),
                     std::move(stop_audio_callback));
       TriggerUpdate(window_id);
+      run_loop.Run();
+    }
+    return id;
+  }
+
+  // Opens the screen picker and triggers an update for `display_id`.
+  DesktopMediaID::Id OpenPickerAndSelectDisplay(CGDirectDisplayID display_id) {
+    DesktopMediaID::Id id = 0;
+    if (@available(macOS 15.2, *)) {
+      base::RunLoop run_loop;
+      picker_->Open(DesktopMediaID::TYPE_SCREEN, base::DoNothing(),
+                    base::BindLambdaForTesting([&](Source source) {
+                      id = source.id;
+                      run_loop.Quit();
+                    }),
+                    base::DoNothing(), base::DoNothing(), base::DoNothing());
+      TriggerUpdate(/*window_id=*/std::nullopt, display_id);
       run_loop.Run();
     }
     return id;
@@ -2184,6 +2226,166 @@ TEST_F(NativeScreenCapturePickerMacTest,
     // not resurrect the evicted session.
     task_environment_.FastForwardBy(kScreenshotTimeout);
     EXPECT_FALSE(HasSession(retained_id));
+  }
+}
+
+TEST_F(NativeScreenCapturePickerMacTest,
+       DisplayRemovedEvictsOnlyMatchingRetainedSession) {
+  if (@available(macOS 15.2, *)) {
+    constexpr CGDirectDisplayID kDisplay1 = 101;
+    constexpr CGDirectDisplayID kDisplay2 = 202;
+    constexpr CGDirectDisplayID kDisplay3 = 303;
+
+    // Installing `ScopedScreenOverride` without recreating `picker_` also
+    // verifies that `display_observer_` registers lazily on
+    // `RetainSessionForScreenshots()`.
+    display::test::TestScreen test_screen(/*create_display=*/false,
+                                          /*register_screen=*/false);
+    ScopedScreenOverride screen_override(&test_screen);
+    test_screen.display_list().AddDisplay(
+        display::Display(kDisplay1, gfx::Rect(0, 0, 800, 600)),
+        display::DisplayList::Type::PRIMARY);
+    test_screen.display_list().AddDisplay(
+        display::Display(kDisplay2, gfx::Rect(800, 0, 800, 600)),
+        display::DisplayList::Type::NOT_PRIMARY);
+    test_screen.display_list().AddDisplay(
+        display::Display(kDisplay3, gfx::Rect(1600, 0, 800, 600)),
+        display::DisplayList::Type::NOT_PRIMARY);
+    base::ScopedClosureRunner cleanup_picker(base::BindLambdaForTesting([&] {
+      devices_.clear();
+      picker_.reset();
+    }));
+
+    NativeScreenCapturePickerMac* picker_mac =
+        NativeScreenCapturePickerMac::GetInstance();
+    ASSERT_NO_FATAL_FAILURE(SetUpFakeFrame());
+
+    // Open the unretained session first so selecting it does not supersede
+    // `retained_2`.
+    const DesktopMediaID::Id unretained_2 =
+        OpenPickerAndSelectDisplay(kDisplay2);
+    const DesktopMediaID::Id retained_2 = OpenPickerAndSelectDisplay(kDisplay2);
+    ASSERT_TRUE(
+        picker_mac->RetainSessionForScreenshots(retained_2, kTestIdleTimeout));
+
+    // Removing an unrelated display leaves display 2's retained session intact.
+    test_screen.display_list().RemoveDisplay(kDisplay3);
+    EXPECT_TRUE(HasSession(retained_2));
+    EXPECT_FALSE(CaptureScreenshotAndWait(retained_2).drawsNothing());
+
+    // Removing display 2 evicts only the retained session for display 2.
+    test_screen.display_list().RemoveDisplay(kDisplay2);
+    EXPECT_FALSE(HasSession(retained_2));
+    EXPECT_TRUE(HasSession(unretained_2));
+
+    // The evicted session returns an empty bitmap.
+    base::test::TestFuture<const SkBitmap&> evicted_future;
+    picker_mac->CaptureScreenshot(retained_2, evicted_future.GetCallback());
+    ASSERT_TRUE(evicted_future.IsReady());
+    EXPECT_TRUE(evicted_future.Get().drawsNothing());
+  }
+}
+
+TEST_F(NativeScreenCapturePickerMacTest,
+       DisplayBoundsAndScaleChangeEvictMatchingRetainedSession) {
+  if (@available(macOS 15.2, *)) {
+    constexpr CGDirectDisplayID kDisplay1 = 101;
+    constexpr CGDirectDisplayID kDisplay2 = 202;
+
+    picker_.reset();
+    display::test::TestScreen test_screen(/*create_display=*/false,
+                                          /*register_screen=*/false);
+    ScopedScreenOverride screen_override(&test_screen);
+    display::Display display1(kDisplay1, gfx::Rect(0, 0, 800, 600));
+    display1.set_device_scale_factor(1.0f);
+    test_screen.display_list().AddDisplay(display1,
+                                          display::DisplayList::Type::PRIMARY);
+    display::Display display2(kDisplay2, gfx::Rect(800, 0, 800, 600));
+    display2.set_device_scale_factor(1.0f);
+    test_screen.display_list().AddDisplay(
+        display2, display::DisplayList::Type::NOT_PRIMARY);
+    picker_ = CreateNativeScreenCapturePickerMac();
+    base::ScopedClosureRunner cleanup_picker(
+        base::BindLambdaForTesting([&] { picker_.reset(); }));
+
+    NativeScreenCapturePickerMac* picker_mac =
+        NativeScreenCapturePickerMac::GetInstance();
+
+    const DesktopMediaID::Id retained_2 = OpenPickerAndSelectDisplay(kDisplay2);
+    ASSERT_TRUE(
+        picker_mac->RetainSessionForScreenshots(retained_2, kTestIdleTimeout));
+
+    // Unrelated work area changes and changes on another display do not evict
+    // display 2's retained session.
+    display2.set_work_area(gfx::Rect(800, 25, 800, 575));
+    test_screen.display_list().UpdateDisplay(
+        display2, display::DisplayList::Type::NOT_PRIMARY);
+    display1.set_bounds(gfx::Rect(0, 0, 1280, 720));
+    display1.set_device_scale_factor(2.0f);
+    test_screen.display_list().UpdateDisplay(
+        display1, display::DisplayList::Type::PRIMARY);
+    EXPECT_TRUE(HasSession(retained_2));
+
+    // Bounds change evicts display 2's retained session.
+    display2.set_bounds(gfx::Rect(800, 0, 1920, 1080));
+    test_screen.display_list().UpdateDisplay(
+        display2, display::DisplayList::Type::NOT_PRIMARY);
+    EXPECT_FALSE(HasSession(retained_2));
+
+    // Scale factor change also evicts display 2's retained session.
+    const DesktopMediaID::Id retained_2b =
+        OpenPickerAndSelectDisplay(kDisplay2);
+    ASSERT_TRUE(
+        picker_mac->RetainSessionForScreenshots(retained_2b, kTestIdleTimeout));
+    display2.set_device_scale_factor(2.0f);
+    test_screen.display_list().UpdateDisplay(
+        display2, display::DisplayList::Type::NOT_PRIMARY);
+    EXPECT_FALSE(HasSession(retained_2b));
+  }
+}
+
+TEST_F(NativeScreenCapturePickerMacTest,
+       DisplayChangeMidCaptureResolvesCoalescedCallbacksWithEmptyBitmap) {
+  if (@available(macOS 15.2, *)) {
+    constexpr CGDirectDisplayID kDisplay1 = 101;
+    constexpr CGDirectDisplayID kDisplay2 = 202;
+
+    picker_.reset();
+    display::test::TestScreen test_screen(/*create_display=*/false,
+                                          /*register_screen=*/false);
+    ScopedScreenOverride screen_override(&test_screen);
+    test_screen.display_list().AddDisplay(
+        display::Display(kDisplay1, gfx::Rect(0, 0, 800, 600)),
+        display::DisplayList::Type::PRIMARY);
+    test_screen.display_list().AddDisplay(
+        display::Display(kDisplay2, gfx::Rect(800, 0, 800, 600)),
+        display::DisplayList::Type::NOT_PRIMARY);
+    picker_ = CreateNativeScreenCapturePickerMac();
+    base::ScopedClosureRunner cleanup_picker(
+        base::BindLambdaForTesting([&] { picker_.reset(); }));
+
+    NativeScreenCapturePickerMac* picker_mac =
+        NativeScreenCapturePickerMac::GetInstance();
+    ASSERT_NO_FATAL_FAILURE(SetUpFakeFrame());
+    g_defer_fake_stream_delivery = true;
+
+    const DesktopMediaID::Id session_id = OpenPickerAndSelectDisplay(kDisplay2);
+    ASSERT_TRUE(
+        picker_mac->RetainSessionForScreenshots(session_id, kTestIdleTimeout));
+
+    base::test::TestFuture<const SkBitmap&> first_future;
+    base::test::TestFuture<const SkBitmap&> second_future;
+    picker_mac->CaptureScreenshot(session_id, first_future.GetCallback());
+    picker_mac->CaptureScreenshot(session_id, second_future.GetCallback());
+    task_environment_.FastForwardBy(kScreenshotFadeOutDelay);
+    ASSERT_EQ(g_deferred_fake_streams.count, 1u);
+
+    test_screen.display_list().RemoveDisplay(kDisplay2);
+    EXPECT_FALSE(HasSession(session_id));
+    ASSERT_TRUE(first_future.IsReady());
+    ASSERT_TRUE(second_future.IsReady());
+    EXPECT_TRUE(first_future.Get().drawsNothing());
+    EXPECT_TRUE(second_future.Get().drawsNothing());
   }
 }
 

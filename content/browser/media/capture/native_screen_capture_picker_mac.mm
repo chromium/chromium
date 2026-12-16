@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <string_view>
 #include <unordered_map>
 #include <utility>
@@ -51,6 +52,8 @@
 #include "third_party/skia/include/core/SkPixmap.h"
 #include "third_party/webrtc/modules/desktop_capture/mac/window_list_utils.h"
 #include "ui/base/cocoa/permissions_utils.h"
+#include "ui/display/display.h"
+#include "ui/display/display_observer.h"
 
 // Enables the allowsChangingSelectedContent property on the native macOS
 // picker (SCContentSharingPicker). This allows users to select a new window or
@@ -610,6 +613,7 @@ NativeScreenCapturePickerMac::~NativeScreenCapturePickerMac() {
   if (ScreenlockMonitor* monitor = ScreenlockMonitor::Get()) {
     monitor->RemoveObserver(this);
   }
+  display_observer_.reset();
   std::vector<ScreenshotCallback> pending_callbacks =
       TakeAllPendingCallbacksAndEraseSessions();
   g_instance.store(nullptr);
@@ -837,7 +841,10 @@ void NativeScreenCapturePickerMac::OnPickerObserverUpdated(
   source.id = session_id;
   if (@available(macOS 15.2, *)) {
     if (filter && filter.includedDisplays.count > 0) {
-      source.display_id = filter.includedDisplays.firstObject.displayID;
+      const CGDirectDisplayID display_id =
+          filter.includedDisplays.firstObject.displayID;
+      source.display_id = display_id;
+      session.display_id = static_cast<int64_t>(display_id);
     }
   }
 
@@ -1081,6 +1088,50 @@ void NativeScreenCapturePickerMac::OnScreenLocked() {
   }
 }
 
+void NativeScreenCapturePickerMac::OnDisplaysRemoved(
+    const display::Displays& removed_displays) {
+  CHECK(device_task_runner_->RunsTasksInCurrentSequence());
+  EvictRetainedSessionsIf(
+      [&removed_displays](DesktopMediaID::Id, const CaptureSession& session) {
+        return session.display_id.has_value() &&
+               std::ranges::any_of(
+                   removed_displays,
+                   [id = *session.display_id](const display::Display& display) {
+                     return display.id() == id;
+                   });
+      });
+}
+
+void NativeScreenCapturePickerMac::OnDisplayMetricsChanged(
+    const display::Display& display,
+    uint32_t changed_metrics) {
+  CHECK(device_task_runner_->RunsTasksInCurrentSequence());
+  constexpr uint32_t kRelevantMetrics =
+      display::DisplayObserver::DISPLAY_METRIC_BOUNDS |
+      display::DisplayObserver::DISPLAY_METRIC_DEVICE_SCALE_FACTOR;
+  if (changed_metrics & kRelevantMetrics) {
+    const int64_t display_id = display.id();
+    EvictRetainedSessionsIf(
+        [display_id](DesktopMediaID::Id, const CaptureSession& session) {
+          return session.display_id == display_id;
+        });
+  }
+}
+
+void NativeScreenCapturePickerMac::EvictRetainedSessionsIf(
+    base::FunctionRef<bool(DesktopMediaID::Id, const CaptureSession&)>
+        predicate) {
+  CHECK(device_task_runner_->RunsTasksInCurrentSequence());
+  const size_t sessions_before = sessions_.size();
+  std::vector<ScreenshotCallback> pending_callbacks =
+      TakePendingCallbacksAndEraseRetainedSessionsIf(predicate);
+  if (sessions_.size() == sessions_before) {
+    return;
+  }
+  MaybeDeactivatePicker();
+  ResolveScreenshotCallbacks(std::move(pending_callbacks), SkBitmap());
+}
+
 void NativeScreenCapturePickerMac::GetApplicationAudioCaptureId(
     DesktopMediaID::Id session_id,
     GetApplicationAudioCaptureIdCallback callback) {
@@ -1293,6 +1344,9 @@ bool NativeScreenCapturePickerMac::RetainSessionForScreenshots(
     return false;
   }
   session.is_retained_for_screenshots = true;
+  if (!display_observer_) {
+    display_observer_.emplace(this);
+  }
   session.idle_timeout =
       std::min(idle_timeout, GetMaxCachedSessionIdleTimeout());
   StartRetainedSessionIdleTimer(session_id, session);
