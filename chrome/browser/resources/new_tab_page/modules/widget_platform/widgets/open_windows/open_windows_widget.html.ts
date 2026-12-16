@@ -1,0 +1,29 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+
+import type {OpenWindowsWidgetElement} from './open_windows_widget.js';
+
+export function getHtml(this: OpenWindowsWidgetElement) {
+  // clang-format off
+  return html`<!--_html_template_start_-->
+<ntp-module-header id="moduleHeader"
+    header-text="${this.i18n('widgetsOpenWindowsTitle')}"
+    .menuItems="${this.getMenuItems_()}"
+    more-actions-text="${this.i18nRecursive(
+        '', 'modulesMoreActions', 'widgetsOpenWindowsTitle')}"
+    @disable-button-click="${this.onDisableButtonClick_}">
+</ntp-module-header>
+<div id="windowsGrid">
+  ${this.windows.map(item => html`
+    <button class="window-card" type="button" ?current="${item.isCurrent}">
+      <span class="window-title">${item.title}</span>
+      <span class="window-subtitle">${item.subtitle}</span>
+    </button>
+  `)}
+</div>
+<!--_html_template_end_-->`;
+  // clang-format on
+}

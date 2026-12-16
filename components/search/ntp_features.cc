@@ -635,6 +635,9 @@ const base::FeatureParam<base::TimeDelta> kNtpRecentlyClosedMaxTimeParam(
     "NtpRecentlyClosedMaxTimeParam",
     base::Hours(1));
 
+const base::FeatureParam<bool> kNtpWidgetPlatformOpenWindowsParam{
+    &ntp_features::kNtpWidgetPlatform, "open_windows", true};
+
 base::TimeDelta GetModulesLoadTimeout() {
   std::string param_value = base::GetFieldTrialParamValueByFeature(
       kNtpModulesLoadTimeoutMilliseconds,

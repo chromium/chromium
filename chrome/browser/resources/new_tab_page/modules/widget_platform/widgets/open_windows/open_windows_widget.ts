@@ -1,0 +1,90 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+import '../../../module_header.js';
+
+import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+
+import {I18nMixinLit, loadTimeData} from '../../../../i18n_setup.js';
+import {ModuleDescriptor} from '../../../module_descriptor.js';
+import type {MenuItem, ModuleHeaderElement} from '../../../module_header.js';
+
+import {getCss} from './open_windows_widget.css.js';
+import {getHtml} from './open_windows_widget.html.js';
+
+export interface OpenWindow {
+  title: string;
+  subtitle: string;
+  isCurrent: boolean;
+}
+
+export interface OpenWindowsWidgetElement {
+  $: {
+    moduleHeader: ModuleHeaderElement,
+    windowsGrid: HTMLElement,
+  };
+}
+
+const OpenWindowsWidgetElementBase = I18nMixinLit(CrLitElement);
+
+/**
+ * The Open Windows widget, which surfaces open browser windows on the New Tab
+ * Page.
+ */
+export class OpenWindowsWidgetElement extends OpenWindowsWidgetElementBase {
+  static get is() {
+    return 'ntp-open-windows-widget';
+  }
+
+  static override get styles() {
+    return getCss();
+  }
+
+  override render() {
+    return getHtml.bind(this)();
+  }
+
+  static override get properties() {
+    return {
+      windows: {type: Array},
+    };
+  }
+
+  accessor windows: OpenWindow[] = [];
+
+  protected getMenuItems_(): MenuItem[] {
+    return [
+      {
+        action: 'disable',
+        icon: loadTimeData.getBoolean('webuiRoundedIconsEnabled') ?
+            'modules:block' :
+            'modules:block-old',
+        text: this.i18nRecursive(
+            '', 'modulesDisableButtonTextV2', 'widgetsOpenWindowsTitle'),
+      },
+    ];
+  }
+
+  protected onDisableButtonClick_() {
+    this.fire('disable-module', {
+      message: this.i18n(
+          'disableModuleToastMessage', this.i18n('widgetsOpenWindowsTitle')),
+    });
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'ntp-open-windows-widget': OpenWindowsWidgetElement;
+  }
+}
+
+customElements.define(OpenWindowsWidgetElement.is, OpenWindowsWidgetElement);
+
+function createOpenWindowsElement(): Promise<OpenWindowsWidgetElement|null> {
+  return Promise.resolve(document.createElement('ntp-open-windows-widget'));
+}
+
+export const openWindowsDescriptor: ModuleDescriptor = new ModuleDescriptor(
+    /*id=*/ 'open_windows', createOpenWindowsElement);

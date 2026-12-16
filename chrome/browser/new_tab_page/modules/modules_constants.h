@@ -20,6 +20,7 @@ inline constexpr char kMicrosoftAuthenticationModuleId[] =
     "microsoft_authentication";
 inline constexpr char kOutlookCalendarModuleId[] = "outlook_calendar";
 inline constexpr char kMicrosoftFilesModuleId[] = "microsoft_files";
+inline constexpr char kOpenWindowsModuleId[] = "open_windows";
 inline constexpr char kRecentlyClosedModuleId[] = "recently_closed";
 inline constexpr char kTabGroupsModuleId[] = "tab_groups";
 

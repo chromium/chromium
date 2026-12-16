@@ -356,6 +356,10 @@ extern const base::FeatureParam<bool> kNtpRecentlyClosedWidgetParam;
 // in the Recently Closed widget.
 extern const base::FeatureParam<base::TimeDelta> kNtpRecentlyClosedMaxTimeParam;
 
+// Parameter determining whether the Open Windows widget is enabled when
+// `kNtpWidgetPlatform` is enabled.
+extern const base::FeatureParam<bool> kNtpWidgetPlatformOpenWindowsParam;
+
 // Returns the timeout after which the load of a module should be aborted.
 base::TimeDelta GetModulesLoadTimeout();
 

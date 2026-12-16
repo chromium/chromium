@@ -665,6 +665,9 @@ base::DictValue BuildLoadTimeData(Profile* profile,
       // Widget platform sign-in prompts.
       {"widgetSignInButton", IDS_NTP_WIDGET_SIGN_IN_BUTTON},
 
+      // Open windows widget.
+      {"widgetsOpenWindowsTitle", IDS_NTP_WIDGET_OPEN_WINDOWS_TITLE},
+
       {"mobilePromoDescription", IDS_NTP_MOBILE_PROMO_DESCRIPTION},
       {"mobilePromoHeader", IDS_NTP_MOBILE_PROMO_HEADER},
       {"mobilePromoQrCode", IDS_NTP_MOBILE_PROMO_QR_CODE_LABEL},

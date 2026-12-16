@@ -1,0 +1,83 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #css_wrapper_metadata_end */
+
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+#windowsGrid {
+  align-content: start;
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  grid-auto-rows: 120px;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.window-card {
+  background-color: var(--color-new-tab-page-module-item-background);
+  border: 2px solid transparent;
+  border-radius: 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  font-family: inherit;
+  gap: 2px;
+  justify-content: flex-end;
+  min-width: 0;
+  overflow: hidden;
+  padding: 10px;
+  text-align: start;
+}
+
+.window-card:hover {
+  background-color: var(--color-new-tab-page-module-item-background-hovered);
+}
+
+.window-card[current] {
+  border-color: var(--color-new-tab-page-link);
+}
+
+.window-card:focus-visible {
+  box-shadow: var(--ntp-focus-shadow, 0 0 0 2px var(--cr-focus-outline-color));
+  outline: none;
+}
+
+.window-title,
+.window-subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.window-title {
+  color: var(--color-new-tab-page-primary-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.window-subtitle {
+  color: var(--color-new-tab-page-secondary-foreground);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+@media (forced-colors: active) {
+  .window-card {
+    border-color: ButtonBorder;
+  }
+
+  .window-card[current] {
+    border-color: Highlight;
+  }
+}

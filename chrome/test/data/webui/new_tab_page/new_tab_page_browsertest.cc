@@ -393,6 +393,13 @@ IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, RecentlyClosedWidget) {
       "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, OpenWindowsWidget) {
+  RunTest(
+      "new_tab_page/modules/widget_platform/widgets/open_windows/"
+      "open_windows_widget_test.js",
+      "mocha.run()");
+}
+
 using NewTabPageAppTest = NewTabPageBrowserTest;
 
 IN_PROC_BROWSER_TEST_F(NewTabPageAppTest, Misc) {

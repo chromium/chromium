@@ -11,6 +11,7 @@ import("./launchpad/launchpad.gni")
 import("./most_relevant_tab_resumption/most_relevant_tab_resumption.gni")
 import("./tab_groups/tab_groups.gni")
 import("./widget_platform/widget_platform.gni")
+import("./widget_platform/widgets/open_windows/open_windows.gni")
 import("./widget_platform/widgets/recently_closed/recently_closed.gni")
 
 if (!is_official_build) {
@@ -29,7 +30,7 @@ modules_test_files =
     chrome_shortcuts_test_files + file_suggestion_test_files +
     launchpad_test_files + most_relevant_tab_resumption_test_files +
     tab_groups_test_files + widget_platform_test_files +
-    recently_closed_test_files
+    open_windows_test_files + recently_closed_test_files
 
 if (!is_official_build) {
   modules_test_files += dummy_test_files

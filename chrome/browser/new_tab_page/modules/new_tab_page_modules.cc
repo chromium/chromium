@@ -62,6 +62,11 @@ std::vector<ModuleIdDetail> MakeWidgetIdDetails(bool is_managed_profile,
                          IDS_NTP_MODULES_CHROME_SHORTCUTS_TITLE);
   }
 
+  if (ntp_features::kNtpWidgetPlatformOpenWindowsParam.Get()) {
+    details.emplace_back(ntp_modules::kOpenWindowsModuleId,
+                         IDS_NTP_WIDGET_OPEN_WINDOWS_TITLE);
+  }
+
   return details;
 }
 
