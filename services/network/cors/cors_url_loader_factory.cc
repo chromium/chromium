@@ -709,7 +709,9 @@ bool CorsURLLoaderFactory::IsValidRequest(
   // A request whose destination is a frame type must be a navigation. A
   // renderer-initiated subresource fetch must never claim to be a document /
   // frame load, otherwise downstream consumers (e.g. Android WebView's
-  // shouldInterceptRequest) may misclassify it as a main-frame navigation.
+  // shouldInterceptRequest) may misclassify it as a main-frame navigation; any
+  // frame destination from a non-browser process causes a bad message
+  // regardless of mode (see below).
   // See 2.2.5 Requests: https://fetch.spec.whatwg.org/#requests
   // See Navigation Request: https://fetch.spec.whatwg.org/#navigation-request
   // See fenced frames: https://github.com/WICG/fenced-frame/issues/239
@@ -821,13 +823,9 @@ bool CorsURLLoaderFactory::IsValidRequest(
       case network::mojom::RequestDestination::kAudio:
       case network::mojom::RequestDestination::kAudioWorklet:
       case network::mojom::RequestDestination::kCompressionDictionary:
-      case network::mojom::RequestDestination::kDocument:
       case network::mojom::RequestDestination::kEmbed:
       case network::mojom::RequestDestination::kEmpty:
-      case network::mojom::RequestDestination::kFencedframe:
       case network::mojom::RequestDestination::kFont:
-      case network::mojom::RequestDestination::kFrame:
-      case network::mojom::RequestDestination::kIframe:
       case network::mojom::RequestDestination::kImage:
       case network::mojom::RequestDestination::kJson:
       case network::mojom::RequestDestination::kManifest:
@@ -846,6 +844,13 @@ bool CorsURLLoaderFactory::IsValidRequest(
       case network::mojom::RequestDestination::kWorker:
       case network::mojom::RequestDestination::kXslt:
         break;
+      // Frame destinations are only initiated by the browser process; service
+      // worker navigation passthrough requests use `kEmpty` with
+      // `original_destination` set instead.
+      case network::mojom::RequestDestination::kDocument:
+      case network::mojom::RequestDestination::kFencedframe:
+      case network::mojom::RequestDestination::kFrame:
+      case network::mojom::RequestDestination::kIframe:
       case network::mojom::RequestDestination::kWebIdentity:
       case network::mojom::RequestDestination::kEmailVerification:
         mojo::ReportBadMessage(

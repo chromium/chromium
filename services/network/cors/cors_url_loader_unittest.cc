@@ -4161,7 +4161,8 @@ TEST_F(CorsURLLoaderTest,
     request.request_initiator = origin;
     request.mode = mojom::RequestMode::kNavigate;
     request.redirect_mode = mojom::RedirectMode::kManual;
-    request.destination = mojom::RequestDestination::kDocument;
+    request.destination = mojom::RequestDestination::kEmpty;
+    request.original_destination = mojom::RequestDestination::kDocument;
     request.navigation_redirect_chain.push_back(request.url);
     CreateLoaderAndStart(request);
     RunUntilCreateLoaderAndStartCalled();

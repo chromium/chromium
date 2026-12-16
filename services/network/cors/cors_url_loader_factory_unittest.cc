@@ -4,6 +4,7 @@
 
 #include "services/network/cors/cors_url_loader_factory.h"
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -25,6 +26,7 @@
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/base/features.h"
 #include "net/base/load_flags.h"
+#include "net/base/net_errors.h"
 #include "net/disk_cache/buildflags.h"
 #include "net/disk_cache/disk_cache.h"
 #include "net/http/http_cache.h"
@@ -45,6 +47,7 @@
 #include "services/network/prefetch_matching_url_loader_factory.h"
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/resource_request.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "services/network/public/mojom/network_context.mojom-forward.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
@@ -187,6 +190,29 @@ class CorsURLLoaderFactoryTest : public testing::Test,
     request.url = test_server()->GetURL(path);
     request.request_initiator = url::Origin::Create(request.url);
     request.content_user_agent = std::move(content_user_agent);
+    return request;
+  }
+
+  static constexpr std::array kFrameDestinations = {
+      mojom::RequestDestination::kDocument,
+      mojom::RequestDestination::kFencedframe,
+      mojom::RequestDestination::kFrame,
+      mojom::RequestDestination::kIframe,
+  };
+
+  // Returns a same-origin navigation GET request to `path` with `destination`
+  // set.
+  ResourceRequest CreateNavigationRequest(mojom::RequestDestination destination,
+                                          std::string_view path = "/echoall") {
+    ResourceRequest request;
+    request.mode = mojom::RequestMode::kNavigate;
+    request.redirect_mode = mojom::RedirectMode::kManual;
+    request.credentials_mode = mojom::CredentialsMode::kInclude;
+    request.method = net::HttpRequestHeaders::kGetMethod;
+    request.url = test_server()->GetURL(path);
+    request.navigation_redirect_chain.push_back(request.url);
+    request.destination = destination;
+    request.request_initiator = url::Origin::Create(request.url);
     return request;
   }
 
@@ -642,6 +668,20 @@ TEST_F(CorsURLLoaderFactoryTest,
       bad_message_observer.WaitForBadMessage());
 }
 
+TEST_F(CorsURLLoaderFactoryTest,
+       DisallowedFrameDestinationFromRendererWithNavigateMode) {
+  for (const auto destination : kFrameDestinations) {
+    SCOPED_TRACE(destination);
+    mojo::FakeMessageDispatchContext context;
+    mojo::test::BadMessageObserver bad_message_observer;
+    CreateLoaderAndStart(CreateNavigationRequest(destination));
+    EXPECT_EQ(
+        "CorsURLLoaderFactory: attempt to use forbidden destination from "
+        "renderer",
+        bad_message_observer.WaitForBadMessage());
+  }
+}
+
 TEST_F(CorsURLLoaderFactoryTest, DataURLTrafficAnnotationBadMessageTest) {
   ResourceRequest request;
   request.mode = mojom::RequestMode::kNoCors;
@@ -887,6 +927,20 @@ TEST_F(BrowserProcessCorsURLLoaderFactoryTest, OutermostMainFrameNotClamped) {
   EXPECT_FALSE(bad_message_observer.got_bad_message());
   histogram_tester.ExpectTotalCount(
       "NetworkService.CorsURLLoaderFactory.IsOutermostMainFrameClamped", 0);
+}
+
+TEST_F(BrowserProcessCorsURLLoaderFactoryTest,
+       AllowedFrameDestinationWithNavigateMode) {
+  for (const auto destination : kFrameDestinations) {
+    SCOPED_TRACE(destination);
+    mojo::test::BadMessageObserver bad_message_observer;
+    CreateLoaderAndStart(CreateNavigationRequest(destination));
+    test_cors_loader_clients().back()->RunUntilComplete();
+    EXPECT_EQ(
+        net::OK,
+        test_cors_loader_clients().back()->completion_status().error_code);
+    EXPECT_FALSE(bad_message_observer.got_bad_message());
+  }
 }
 
 class StorageAccessRestrictedCorsURLLoaderFactoryTest
