@@ -580,6 +580,10 @@ BASE_FEATURE(kEncryptedMediaOcclusionTracking,
 BASE_FEATURE(kEncryptedMediaWebAudioRestriction,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Enables extended audio bitstream validation (e.g. USAC / xHE-AAC).
+BASE_FEATURE(kExtendedAudioBitstreamValidation,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Enables extended video bitstream validation for H.264 and H.265.
 BASE_FEATURE(kExtendedVideoBitstreamValidation,
              base::FEATURE_ENABLED_BY_DEFAULT);

@@ -91,7 +91,6 @@ namespace {
 // The number of packets to read and then decode from each file.
 constexpr size_t kDecodeRuns = 3;
 
-
 struct DecodedBufferExpectations {
   int64_t timestamp;
   int64_t duration;
@@ -1558,6 +1557,35 @@ INSTANTIATE_TEST_SUITE_P(IamfDecoding,
                                  ValuesIn(kIamfTestParams)));
 #endif
 
+#if (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)) && \
+    BUILDFLAG(USE_PROPRIETARY_CODECS)
+class XheAacDecodingTest : public AudioDecoderTest {};
+
+TEST_P(XheAacDecodingTest, DecodeAllPackets) {
+  ASSERT_NO_FATAL_FAILURE(Initialize());
+  const auto& params = std::get<1>(GetParam());
+  auto decode_all_and_verify = [&]() {
+    while (ReadAndDecodeNextPacket()) {
+      ASSERT_TRUE(last_decode_status().is_ok());
+    }
+    SendEndOfStream();
+    EXPECT_TRUE(last_decode_status().is_ok());
+    EXPECT_GT(GetTotalDecodedFrames(), 0);
+    for (const auto& buffer : decoded_audio_) {
+      EXPECT_EQ(buffer->sample_rate(), params.samples_per_second);
+      EXPECT_EQ(buffer->channel_layout(), params.channel_layout);
+    }
+  };
+
+  ASSERT_NO_FATAL_FAILURE(decode_all_and_verify());
+
+  // Verify Reset() restores the initial configuration after any in-band
+  // configuration switches during playback and produces valid decoded output.
+  ResetReader();
+  ASSERT_NO_FATAL_FAILURE(decode_all_and_verify());
+}
+#endif
+
 #if BUILDFLAG(IS_ANDROID)
 std::vector<TestParams> GetAndroidParams() {
   std::vector<TestParams> params;
@@ -1574,6 +1602,12 @@ INSTANTIATE_TEST_SUITE_P(MediaCodec,
                          AudioDecoderTest,
                          Combine(Values(AudioDecoderType::kMediaCodec),
                                  ValuesIn(GetAndroidParams())));
+#if BUILDFLAG(USE_PROPRIETARY_CODECS)
+INSTANTIATE_TEST_SUITE_P(MediaCodecXheAac,
+                         XheAacDecodingTest,
+                         Combine(Values(AudioDecoderType::kMediaCodec),
+                                 ValuesIn(kXheAacTestParams)));
+#endif
 #endif
 
 #if BUILDFLAG(USE_PROPRIETARY_CODECS)
@@ -1582,9 +1616,19 @@ INSTANTIATE_TEST_SUITE_P(AudioToolbox,
                          AudioDecoderTest,
                          Combine(Values(AudioDecoderType::kAudioToolbox),
                                  ValuesIn(kXheAacTestParams)));
+
+INSTANTIATE_TEST_SUITE_P(AudioToolboxXheAac,
+                         XheAacDecodingTest,
+                         Combine(Values(AudioDecoderType::kAudioToolbox),
+                                 ValuesIn(kXheAacTestParams)));
 #elif BUILDFLAG(IS_WIN)
 INSTANTIATE_TEST_SUITE_P(MediaFoundation,
                          AudioDecoderTest,
+                         Combine(Values(AudioDecoderType::kMediaFoundation),
+                                 ValuesIn(kXheAacTestParams)));
+
+INSTANTIATE_TEST_SUITE_P(MediaFoundationXheAac,
+                         XheAacDecodingTest,
                          Combine(Values(AudioDecoderType::kMediaFoundation),
                                  ValuesIn(kXheAacTestParams)));
 #endif

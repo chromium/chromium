@@ -6,12 +6,17 @@
 
 #include <algorithm>
 #include <optional>
+#include <vector>
 
 #include "base/apple/osstatus_logging.h"
 #include "base/auto_reset.h"
+#include "base/containers/span.h"
+#include "base/containers/span_rust.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/task/bind_post_task.h"
 #include "media/base/audio_buffer.h"
 #include "media/base/audio_bus.h"
@@ -22,9 +27,11 @@
 #include "media/base/limits.h"
 #include "media/base/mac/channel_layout_util_mac.h"
 #include "media/base/media_log.h"
+#include "media/base/media_switches.h"
 #include "media/base/status.h"
 #include "media/base/timestamp_constants.h"
 #include "media/formats/mp4/es_descriptor.h"
+#include "media/formats/mp4/usac.rs.h"
 #include "media/media_buildflags.h"
 
 namespace media {
@@ -53,6 +60,28 @@ struct InputData {
 // Special error code we use to differentiate real errors from end of buffer.
 constexpr OSStatus kNoMoreDataError = -12345;
 
+// Maximum output frame size for MPEG-D USAC (4:1 SBR with 1024-sample core).
+constexpr int kMaxUsacFramesPerPacket = 4096;
+
+// Builds a float-planar Linear PCM output format matching `input_format`'s
+// sample rate and channel count (no resampling or remixing).
+AudioStreamBasicDescription CreateOutputFormat(
+    const AudioStreamBasicDescription& input_format) {
+  AudioStreamBasicDescription output_format = {};
+  output_format.mFormatID = kAudioFormatLinearPCM;
+  output_format.mFormatFlags =
+      kLinearPCMFormatFlagIsFloat | kLinearPCMFormatFlagIsNonInterleaved;
+  output_format.mFramesPerPacket = 1;
+  output_format.mBitsPerChannel = 32;
+  output_format.mSampleRate = input_format.mSampleRate;
+  output_format.mChannelsPerFrame = input_format.mChannelsPerFrame;
+  // Planar (non-interleaved), so bytes per frame is per channel rather than
+  // multiplied by channel count.
+  output_format.mBytesPerPacket = output_format.mBytesPerFrame =
+      output_format.mBitsPerChannel / 8;
+  return output_format;
+}
+
 // Callback used to provide input data to the AudioConverter.
 OSStatus ProvideInputCallback(AudioConverterRef decoder,
                               UInt32* num_packets,
@@ -73,8 +102,9 @@ OSStatus ProvideInputCallback(AudioConverterRef decoder,
   buffer_list->mBuffers[0].mData =
       const_cast<uint8_t*>(base::span(*input_data->buffer).data());
 
-  if (packets)
+  if (packets) {
     *packets = &input_data->packet;
+  }
 
   // This ensures that if this callback is called again, we'll exit via the
   // kNoMoreDataError path above.
@@ -129,6 +159,9 @@ void AudioToolboxAudioDecoder::Initialize(const AudioDecoderConfig& config,
 
   // This decoder supports re-initialization.
   decoder_.reset();
+  initial_usac_config_.reset();
+  usac_config_.reset();
+  usac_config_changed_ = false;
 
   output_cb_ = output_cb;
   const bool success = CreateDecoder(config);
@@ -172,6 +205,35 @@ void AudioToolboxAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
     }
     last_input_timestamp_ = buffer->timestamp();
     input_data.packet.mDataByteSize = buffer->size();
+
+    // TODO(crbug.com/594097835): Remove this workaround (along with
+    // `usac_config_`, `RecreateUsacDecoder()`, and `media/formats/mp4/usac.rs`
+    // if unused elsewhere) once macOS AudioToolbox handles in-band USAC
+    // AudioPreRoll configuration updates without requiring converter recreation
+    // (see also crbug.com/596877252).
+    if (usac_config_ && usac_config_->has_audio_preroll) {
+      mp4::UsacConfig new_config;
+      const mp4::UsacPreRollStatus status = mp4::check_usac_config_change(
+          *usac_config_, base::SpanToRustSlice(base::span(*buffer)),
+          new_config);
+      if (status == mp4::UsacPreRollStatus::Invalid) {
+        MEDIA_LOG(ERROR, media_log_)
+            << "Failed to parse USAC AudioPreRoll header.";
+        std::move(decode_cb_bound)
+            .Run(DecoderStatus::Codes::kPlatformDecodeFailure);
+        return;
+      }
+      if (status == mp4::UsacPreRollStatus::ConfigChanged) {
+        if (!RecreateUsacDecoder(new_config)) {
+          MEDIA_LOG(ERROR, media_log_)
+              << "Failed to apply in-band USAC configuration update.";
+          std::move(decode_cb_bound)
+              .Run(DecoderStatus::Codes::kPlatformDecodeFailure);
+          return;
+        }
+        usac_config_changed_ = true;
+      }
+    }
   }
 
   // Must be filled in each time in case AudioConverterFillComplexBuffer()
@@ -249,11 +311,23 @@ void AudioToolboxAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
 
 void AudioToolboxAudioDecoder::Reset(base::OnceClosure reset_cb) {
   CHECK(decoder_);
-  // This could fail, but ResetCB has no error reporting mechanism, so just let
-  // a subsequent decode call fail.
-  const auto result = AudioConverterReset(decoder_.get());
-  OSSTATUS_DLOG_IF(WARNING, result != noErr, result)
-      << "AudioConverterReset() failed";
+  bool restored = false;
+  if (usac_config_changed_) {
+    CHECK(initial_usac_config_);
+    if (RecreateUsacDecoder(*initial_usac_config_)) {
+      usac_config_changed_ = false;
+      restored = true;
+    } else {
+      DLOG(WARNING) << "Failed to restore initial USAC configuration on reset.";
+    }
+  }
+  if (!restored) {
+    // This could fail, but ResetCB has no error reporting mechanism, so just
+    // let a subsequent decode call fail.
+    const OSStatus result = AudioConverterReset(decoder_.get());
+    OSSTATUS_DLOG_IF(WARNING, result != noErr, result)
+        << "AudioConverterReset() failed";
+  }
   discard_helper_->Reset(discard_helper_->decoder_delay());
   limiter_queue_->Clear();
   last_input_timestamp_ = kNoTimestamp;
@@ -269,11 +343,18 @@ bool AudioToolboxAudioDecoder::NeedsBitstreamConversion() const {
 bool AudioToolboxAudioDecoder::CreateDecoder(const AudioDecoderConfig& config) {
   AudioStreamBasicDescription input_format = {};
   std::vector<uint8_t> magic_cookie;
+  std::optional<mp4::UsacConfig> usac_config;
 
   switch (config.codec()) {
     case AudioCodec::kAAC: {
       // Input is xHE-AAC / USAC.
       CHECK_EQ(config.profile(), AudioCodecProfile::kXHE_AAC);
+      if (base::FeatureList::IsEnabled(kExtendedAudioBitstreamValidation) &&
+          !mp4::parse_usac_config(base::SpanToRustSlice(config.extra_data()),
+                                  usac_config.emplace())) {
+        MEDIA_LOG(ERROR, media_log_) << "Failed to parse USAC config.";
+        return false;
+      }
       input_format.mFormatID = kAudioFormatMPEGD_USAC;
       magic_cookie = mp4::ESDescriptor::CreateEsds(config.extra_data());
 
@@ -315,25 +396,10 @@ bool AudioToolboxAudioDecoder::CreateDecoder(const AudioDecoderConfig& config) {
   // Output is float planar. The output format has some peculiarities in how
   // `mFramesPerPacket` is calculated, so scope it to AudioConverterNew().
   {
-    AudioStreamBasicDescription output_format = {};
-    output_format.mFormatID = kAudioFormatLinearPCM;
-    output_format.mFormatFlags =
-        kLinearPCMFormatFlagIsFloat | kLinearPCMFormatFlagIsNonInterleaved;
-    output_format.mFramesPerPacket = 1;
-    output_format.mBitsPerChannel = 32;
-
-    // We don't want any channel or sample rate conversion.
-    output_format.mSampleRate = input_format.mSampleRate;
-    output_format.mChannelsPerFrame = input_format.mChannelsPerFrame;
-
-    // Note: This is important to get right or AudioConverterNew will balk. For
-    // interleaved data, this value should be multiplied by the channel count.
-    output_format.mBytesPerPacket = output_format.mBytesPerFrame =
-        output_format.mBitsPerChannel / 8;
-
-    // Create the decoder.
-    auto result = AudioConverterNew(&input_format, &output_format,
-                                    decoder_.InitializeInto());
+    const AudioStreamBasicDescription output_format =
+        CreateOutputFormat(input_format);
+    const OSStatus result = AudioConverterNew(&input_format, &output_format,
+                                              decoder_.InitializeInto());
     if (result != noErr) {
       OSSTATUS_MEDIA_LOG(ERROR, result, media_log_)
           << "AudioConverterNew() failed";
@@ -341,9 +407,13 @@ bool AudioToolboxAudioDecoder::CreateDecoder(const AudioDecoderConfig& config) {
     }
   }
 
+  const int sample_rate = base::checked_cast<int>(input_format.mSampleRate);
+  const int channels = base::checked_cast<int>(input_format.mChannelsPerFrame);
+  const int frames_per_packet =
+      base::checked_cast<int>(input_format.mFramesPerPacket);
+
   auto channel_layout = CHANNEL_LAYOUT_UNSUPPORTED;
-  if (static_cast<int>(input_format.mChannelsPerFrame) >
-      kMaxConcurrentChannels) {
+  if (channels > kMaxConcurrentChannels) {
     channel_layout = CHANNEL_LAYOUT_DISCRETE;
   } else {
     // Get the decoder's output channel layout.
@@ -375,7 +445,7 @@ bool AudioToolboxAudioDecoder::CreateDecoder(const AudioDecoderConfig& config) {
                                            &channel_layout)) {
       // If we couldn't find a matched layout, use the guess result and hope
       // for the best.
-      channel_layout = GuessChannelLayout(input_format.mChannelsPerFrame);
+      channel_layout = GuessChannelLayout(channels);
     }
 
     // Testing shows channel count mismatches between the magic cookie and the
@@ -385,84 +455,46 @@ bool AudioToolboxAudioDecoder::CreateDecoder(const AudioDecoderConfig& config) {
     // Even if the channel count was less than `kMaxConcurrentChannels`, the
     // layout may be set to discrete by GuessChannelLayout() above.
     if (channel_layout != CHANNEL_LAYOUT_DISCRETE) {
-      CHECK_EQ(ChannelLayoutToChannelCount(channel_layout),
-               static_cast<int>(input_format.mChannelsPerFrame));
+      CHECK_EQ(ChannelLayoutToChannelCount(channel_layout), channels);
     }
   }
 
   if (channel_layout != config.channel_layout()) {
     MEDIA_LOG(INFO, media_log_)
-        << "Audio config updated: channels: " << input_format.mChannelsPerFrame
+        << "Audio config updated: channels: " << channels
         << ", channel layout: " << ChannelLayoutToString(channel_layout);
   }
 
   // Next, convert back this layout to an audio channel layout with the same
   // channel order description. This let decoder output correct orders.
-  auto ordered_layout = ChannelLayoutToAudioChannelLayout(
-      ChannelLayoutConfig(channel_layout, input_format.mChannelsPerFrame));
-  if (!ordered_layout) {
-    MEDIA_LOG(ERROR, media_log_) << "Failed to create audio channel layout.";
+  if (!SetOutputChannelLayout(decoder_.get(), channel_layout, channels)) {
     return false;
   }
 
-  auto result = AudioConverterSetProperty(
-      decoder_.get(), kAudioConverterOutputChannelLayout,
-      ordered_layout->layout_size(), ordered_layout->layout());
-  if (result != noErr) {
-    OSSTATUS_MEDIA_LOG(ERROR, result, media_log_)
-        << "AudioConverterSetProperty() failed";
+  if (config.codec() == AudioCodec::kAAC &&
+      !ConfigureUsacConverter(decoder_.get(), magic_cookie)) {
     return false;
   }
 
-  if (config.codec() == AudioCodec::kAAC) {
-    // Instill the magic!
-    result = AudioConverterSetProperty(
-        decoder_.get(), kAudioConverterDecompressionMagicCookie,
-        magic_cookie.size(), magic_cookie.data());
-    if (result != noErr) {
-      OSSTATUS_MEDIA_LOG(ERROR, result, media_log_)
-          << "AudioConverterSetProperty() failed";
-      return false;
-    }
-
-    // macOS doesn't provide a default target loudness. Use the value
-    // recommended by Fraunhofer. AC3/E-AC3 doesn't support set this,
-    // so limit this to xHE-AAC only.
-    const Float32 kDefaultLoudness = -16.0;
-    result = AudioConverterSetProperty(
-        decoder_.get(), kAudioCodecPropertyProgramTargetLevel,
-        sizeof(kDefaultLoudness), &kDefaultLoudness);
-    if (result != noErr) {
-      OSSTATUS_MEDIA_LOG(ERROR, result, media_log_)
-          << "AudioConverterSetProperty() failed to set loudness.";
-      return false;
-    }
-
-    // Likewise set the effect type recommended by Fraunhofer. There doesn't
-    // appear to be a key name available for this yet.
-    // Values: 0=none, night=1, noisy=2, limited=3
-    const UInt32 kDefaultEffectType = 3;
-    result = AudioConverterSetProperty(decoder_.get(), 0x64726370 /* "drcp" */,
-                                       sizeof(kDefaultEffectType),
-                                       &kDefaultEffectType);
-    if (result != noErr) {
-      OSSTATUS_MEDIA_LOG(ERROR, result, media_log_)
-          << "AudioConverterSetProperty() failed to set DRC effect type.";
-      return false;
-    }
-  }
+  channel_layout_ = channel_layout;
+  sample_rate_ = sample_rate;
+  channels_ = channels;
+  initial_usac_config_ = usac_config;
+  usac_config_ = std::move(usac_config);
 
   discard_helper_ = std::make_unique<AudioDiscardHelper>(
-      input_format.mSampleRate, config.codec_delay(), false);
+      sample_rate_, config.codec_delay(), false);
   discard_helper_->Reset(config.codec_delay());
 
   // Create staging structures we'll give to macOS for writing data into.
-  output_bus_ = AudioBus::Create(input_format.mChannelsPerFrame,
-                                 input_format.mFramesPerPacket);
+  output_bus_ = AudioBus::Create(channels_, frames_per_packet);
 
+  const int max_limiter_frames =
+      (usac_config_ && usac_config_->has_audio_preroll)
+          ? std::max<int>(frames_per_packet, kMaxUsacFramesPerPacket)
+          : frames_per_packet;
   limiter_queue_ = std::make_unique<LimitingAudioQueue>(
-      channel_layout, input_format.mSampleRate, input_format.mChannelsPerFrame,
-      input_format.mFramesPerPacket);
+      channel_layout_, sample_rate_, channels_, max_limiter_frames);
 
   // AudioBufferList is a strange variable length structure that by default only
   // includes one buffer slot, so we need to construct our own multichannel one.
@@ -473,6 +505,125 @@ bool AudioToolboxAudioDecoder::CreateDecoder(const AudioDecoderConfig& config) {
   output_buffer_list_.reset(reinterpret_cast<AudioBufferList*>(
       calloc(1, sizeof(AudioBufferList) +
                     output_bus_->channels() * sizeof(AudioBuffer))));
+  return true;
+}
+
+bool AudioToolboxAudioDecoder::SetOutputChannelLayout(
+    AudioConverterRef converter,
+    ChannelLayout channel_layout,
+    int channels) {
+  const std::unique_ptr<ScopedAudioChannelLayout> ordered_layout =
+      ChannelLayoutToAudioChannelLayout(
+          ChannelLayoutConfig(channel_layout, channels));
+  if (!ordered_layout) {
+    MEDIA_LOG(ERROR, media_log_) << "Failed to create audio channel layout.";
+    return false;
+  }
+
+  const OSStatus result = AudioConverterSetProperty(
+      converter, kAudioConverterOutputChannelLayout,
+      ordered_layout->layout_size(), ordered_layout->layout());
+  if (result != noErr) {
+    OSSTATUS_MEDIA_LOG(ERROR, result, media_log_)
+        << "AudioConverterSetProperty() failed";
+    return false;
+  }
+  return true;
+}
+
+bool AudioToolboxAudioDecoder::ConfigureUsacConverter(
+    AudioConverterRef converter,
+    const std::vector<uint8_t>& magic_cookie) {
+  // Instill the magic!
+  OSStatus result = AudioConverterSetProperty(
+      converter, kAudioConverterDecompressionMagicCookie, magic_cookie.size(),
+      magic_cookie.data());
+  if (result != noErr) {
+    OSSTATUS_MEDIA_LOG(ERROR, result, media_log_)
+        << "AudioConverterSetProperty() failed";
+    return false;
+  }
+
+  // macOS doesn't provide a default target loudness. Use the value
+  // recommended by Fraunhofer. AC3/E-AC3 doesn't support set this,
+  // so limit this to xHE-AAC only.
+  constexpr Float32 kDefaultLoudness = -16.0;
+  result = AudioConverterSetProperty(
+      converter, kAudioCodecPropertyProgramTargetLevel,
+      sizeof(kDefaultLoudness), &kDefaultLoudness);
+  if (result != noErr) {
+    OSSTATUS_MEDIA_LOG(ERROR, result, media_log_)
+        << "AudioConverterSetProperty() failed to set loudness.";
+    return false;
+  }
+
+  // Likewise set the effect type recommended by Fraunhofer. There doesn't
+  // appear to be a key name available for this yet.
+  // Values: 0=none, night=1, noisy=2, limited=3
+  constexpr UInt32 kDefaultEffectType = 3;
+  result = AudioConverterSetProperty(converter, 0x64726370 /* "drcp" */,
+                                     sizeof(kDefaultEffectType),
+                                     &kDefaultEffectType);
+  if (result != noErr) {
+    OSSTATUS_MEDIA_LOG(ERROR, result, media_log_)
+        << "AudioConverterSetProperty() failed to set DRC effect type.";
+    return false;
+  }
+  return true;
+}
+
+bool AudioToolboxAudioDecoder::RecreateUsacDecoder(
+    const mp4::UsacConfig& new_config) {
+  const std::vector<uint8_t> magic_cookie = mp4::ESDescriptor::CreateEsds(
+      std::vector<uint8_t>(new_config.asc.begin(), new_config.asc.end()));
+
+  AudioStreamBasicDescription input_format = {};
+  input_format.mFormatID = kAudioFormatMPEGD_USAC;
+  UInt32 format_size = sizeof(input_format);
+  const OSStatus status = AudioFormatGetProperty(
+      kAudioFormatProperty_FormatInfo, magic_cookie.size(), magic_cookie.data(),
+      &format_size, &input_format);
+  if (status != noErr) {
+    OSSTATUS_MEDIA_LOG(ERROR, status, media_log_)
+        << "AudioFormatGetProperty() failed";
+    return false;
+  }
+
+  if (input_format.mSampleRate != sample_rate_ ||
+      input_format.mChannelsPerFrame != base::checked_cast<UInt32>(channels_) ||
+      input_format.mFramesPerPacket == 0 ||
+      input_format.mFramesPerPacket >
+          base::checked_cast<UInt32>(kMaxUsacFramesPerPacket)) {
+    MEDIA_LOG(ERROR, media_log_)
+        << "In-band USAC format mismatch: rate=" << input_format.mSampleRate
+        << ", channels=" << input_format.mChannelsPerFrame
+        << ", frames=" << input_format.mFramesPerPacket;
+    return false;
+  }
+
+  const AudioStreamBasicDescription output_format =
+      CreateOutputFormat(input_format);
+  ScopedAudioConverterRef new_decoder;
+  const OSStatus result = AudioConverterNew(&input_format, &output_format,
+                                            new_decoder.InitializeInto());
+  if (result != noErr) {
+    OSSTATUS_MEDIA_LOG(ERROR, result, media_log_)
+        << "AudioConverterNew() failed";
+    return false;
+  }
+
+  if (!SetOutputChannelLayout(new_decoder.get(), channel_layout_, channels_) ||
+      !ConfigureUsacConverter(new_decoder.get(), magic_cookie)) {
+    return false;
+  }
+
+  decoder_ = std::move(new_decoder);
+  usac_config_ = new_config;
+  const int frames_per_packet =
+      base::checked_cast<int>(input_format.mFramesPerPacket);
+  if (frames_per_packet != output_bus_->frames()) {
+    output_bus_ = AudioBus::Create(channels_, frames_per_packet);
+  }
   return true;
 }
 
