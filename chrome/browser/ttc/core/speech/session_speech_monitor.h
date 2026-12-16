@@ -12,6 +12,7 @@
 
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
@@ -39,19 +40,23 @@ class SessionSpeechMonitor {
   using WordDetectedCallback = base::RepeatingCallback<
       void(uint64_t slot_id, std::string_view word, base::TimeTicks time)>;
   using WordRetractedCallback = base::RepeatingCallback<void(uint64_t slot_id)>;
+  using WordTimeUpdatedCallback = WordDetectedCallback;
 
   // Starts `source` for `locale` and attaches to `conversation`'s audio
   // capture tap. `conversation` must outlive this monitor. `locale`'s language
   // must be one that `DeicticWordDetector` supports (see
   // `IsLanguageSupported()`). `speech_lag` is subtracted from arrival time
-  // when `source` does not report audio timing. The word callbacks may stop or
-  // destroy the monitor.
-  SessionSpeechMonitor(Conversation& conversation,
-                       std::unique_ptr<SpeechSource> source,
-                       std::string_view locale,
-                       base::TimeDelta speech_lag,
-                       WordDetectedCallback on_word_detected,
-                       WordRetractedCallback on_word_retracted);
+  // when `source` does not report audio timing. `on_word_time_updated` is
+  // notified when per-word audio timings refine the spoken time of an
+  // already-detected slot. The word callbacks may stop or destroy the monitor.
+  SessionSpeechMonitor(
+      Conversation& conversation,
+      std::unique_ptr<SpeechSource> source,
+      std::string_view locale,
+      base::TimeDelta speech_lag,
+      WordDetectedCallback on_word_detected,
+      WordRetractedCallback on_word_retracted,
+      WordTimeUpdatedCallback on_word_time_updated = base::DoNothing());
   SessionSpeechMonitor(const SessionSpeechMonitor&) = delete;
   SessionSpeechMonitor& operator=(const SessionSpeechMonitor&) = delete;
   ~SessionSpeechMonitor();
@@ -83,6 +88,7 @@ class SessionSpeechMonitor {
   DeicticWordDetector detector_;
   WordDetectedCallback on_word_detected_;
   WordRetractedCallback on_word_retracted_;
+  WordTimeUpdatedCallback on_word_time_updated_;
 
   // False once stopped.
   bool active_ = true;

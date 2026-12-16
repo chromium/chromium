@@ -31,6 +31,7 @@ class DeicticWordDetector {
     // increase, so 0 is never issued.
     uint64_t slot_id = 0;
     std::string word;
+    size_t token_index = 0;
 
     bool operator==(const Detection&) const = default;
   };
@@ -44,6 +45,9 @@ class DeicticWordDetector {
     ~Update();
 
     std::vector<Detection> detected;
+    // Previously detected slots that survived into this hypothesis, with
+    // their current token indices (reported before Reset() if `is_final`).
+    std::vector<Detection> surviving;
     // Slot ids reported by earlier calls in the same segment whose words were
     // removed, replaced, or extended. Each slot id is retracted at most once.
     std::vector<uint64_t> retracted_slot_ids;
@@ -52,6 +56,10 @@ class DeicticWordDetector {
   // Returns whether `locale` (a BCP-47 tag such as "en-US" or "en") has a
   // deictic word table.
   static bool IsLanguageSupported(std::string_view locale);
+
+  // Splits `text` into lowercase ASCII tokens using the same boundaries as
+  // ProcessHypothesis().
+  static std::vector<std::string> Tokenize(std::string_view text);
 
   // Creates a detector for `locale`. For an unsupported locale,
   // ProcessHypothesis() never reports detections.

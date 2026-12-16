@@ -8,7 +8,9 @@
 #include <stdint.h>
 
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
@@ -25,6 +27,15 @@ namespace ttc {
 // (for example, Android's recognizer on Android desktop, SODA on desktop).
 class SpeechSource {
  public:
+  // Word-level audio timing within a Hypothesis segment.
+  struct WordTiming {
+    std::string text;
+    base::TimeDelta audio_start_time;
+    base::TimeDelta audio_end_time;
+
+    bool operator==(const WordTiming&) const = default;
+  };
+
   // Current hypothesis for the active speech segment. Passed synchronously to
   // HypothesisCallback; `text` is only valid for the duration of the call.
   struct Hypothesis {
@@ -38,6 +49,10 @@ class SpeechSource {
     // reports audio timing. Measured from Start(), or from the most recent
     // `on_segment_reset` callback.
     std::optional<base::TimeDelta> audio_end_time;
+    // Optional per-word audio timing entries aligned with `text`, measured in
+    // the same audio clock as `audio_end_time`. Empty when the source only
+    // reports segment-level timing or no word timing.
+    std::vector<WordTiming> word_timings;
   };
 
   using HypothesisCallback = base::RepeatingCallback<void(const Hypothesis&)>;

@@ -21,6 +21,7 @@
 #include "chrome/browser/actor/tools/get_pointer/pointer_snapshot.h"
 #include "components/ttc/app/public/page_context_types.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "ui/gfx/geometry/point_f.h"
 
 class GURL;
 
@@ -32,10 +33,6 @@ namespace content {
 class Page;
 class WebContents;
 }  // namespace content
-
-namespace gfx {
-class PointF;
-}  // namespace gfx
 
 namespace ttc {
 
@@ -85,6 +82,11 @@ class PointerSnapshotCache : public content::WebContentsObserver {
     size_t max_snapshots = 3;
     base::TimeDelta max_age = base::Seconds(20);
     base::TimeDelta capture_timeout = base::Seconds(3);
+    // Minimum pointer displacement (in DIPs) required for OnWordTimeUpdated()
+    // to re-capture a slot's snapshot when per-word SODA timing refines
+    // `word_time`. Keeps existing captures when refined timing still points at
+    // the same target (preserving pre-scroll snapshots).
+    float target_update_threshold_dip = 12.0f;
   };
 
   using TakeSnapshotsCallback =
@@ -140,6 +142,14 @@ class PointerSnapshotCache : public content::WebContentsObserver {
   void OnWordDetected(uint64_t slot_id,
                       std::string_view word,
                       base::TimeTicks word_time);
+
+  // Refines an existing `slot_id`'s spoken time when a revised or final
+  // hypothesis supplies more accurate per-word timing. Re-captures the
+  // snapshot only if the resolved pointer target moved beyond
+  // `config_.target_update_threshold_dip`.
+  void OnWordTimeUpdated(uint64_t slot_id,
+                         std::string_view word,
+                         base::TimeTicks refined_word_time);
 
   // Drops any pending or completed snapshot for `slot_id`.
   void OnWordRetracted(uint64_t slot_id);
@@ -202,6 +212,16 @@ class PointerSnapshotCache : public content::WebContentsObserver {
     base::TimeTicks word_time;
     // Whether `capture_callback_` has been invoked for this entry.
     bool capture_started = false;
+    // Whether an initial capture or re-capture is currently in flight for this
+    // entry. Kept separate from `snapshot` so an already-completed snapshot
+    // stays available if a re-capture fails or TakeSnapshots() times out.
+    bool capture_pending = false;
+    // DIP pointer position resolved at `word_time`, compared against
+    // `config_.target_update_threshold_dip` when refined timings arrive.
+    gfx::PointF resolved_point;
+    // Initialized to 1 on initial capture and incremented on each re-capture
+    // to discard stale in-flight OnPageChecked/OnSnapshotCaptured callbacks.
+    uint64_t capture_generation = 0;
     std::optional<actor::PointerSnapshot> snapshot;
   };
 
@@ -215,12 +235,15 @@ class PointerSnapshotCache : public content::WebContentsObserver {
   void FlushPendingTakes();
   void MaybeFlushPendingTakes();
   void EraseSlot(uint64_t slot_id);
+  void StartCaptureForSlot(uint64_t slot_id, std::string_view word);
 
   void OnPageChecked(uint64_t slot_id,
+                     uint64_t capture_generation,
                      base::WeakPtr<content::Page> target_page,
                      actor::PointerSnapshotTarget target,
                      std::optional<PageRestrictionReason> restriction);
   void OnSnapshotCaptured(uint64_t slot_id,
+                          uint64_t capture_generation,
                           std::optional<actor::PointerSnapshot> snapshot);
 
   const raw_ref<const PointerTracker> pointer_tracker_;

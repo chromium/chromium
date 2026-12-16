@@ -32,28 +32,6 @@ base::span<const std::string_view> WordsForLocale(std::string_view locale) {
   return {};
 }
 
-// Splits `text` into lowercase ASCII words. Splitting on apostrophes turns
-// contractions like "that's" and "here's" into ["that", "s"] and ["here", "s"],
-// so they match without enumerating every contraction. Non-English languages
-// will need Unicode word breaking when added.
-std::vector<std::string> Tokenize(std::string_view text) {
-  std::vector<std::string> tokens;
-  size_t i = 0;
-  while (i < text.size()) {
-    while (i < text.size() && !base::IsAsciiAlphaNumeric(text[i])) {
-      ++i;
-    }
-    const size_t start = i;
-    while (i < text.size() && base::IsAsciiAlphaNumeric(text[i])) {
-      ++i;
-    }
-    if (i > start) {
-      tokens.push_back(base::ToLowerASCII(text.substr(start, i - start)));
-    }
-  }
-  return tokens;
-}
-
 // Boundaries of the unchanged prefix and suffix between two token sequences.
 // Everything in `[common_prefix, old_suffix_start)` in the previous hypothesis
 // was replaced by `[common_prefix, new_suffix_start)` in the new hypothesis.
@@ -100,6 +78,29 @@ DeicticWordDetector::Update::~Update() = default;
 // static
 bool DeicticWordDetector::IsLanguageSupported(std::string_view locale) {
   return !WordsForLocale(locale).empty();
+}
+
+// Splits `text` into lowercase ASCII words. Splitting on apostrophes turns
+// contractions like "that's" and "here's" into ["that", "s"] and ["here", "s"],
+// so they match without enumerating every contraction. Non-English languages
+// will need Unicode word breaking when added.
+// static
+std::vector<std::string> DeicticWordDetector::Tokenize(std::string_view text) {
+  std::vector<std::string> tokens;
+  size_t i = 0;
+  while (i < text.size()) {
+    while (i < text.size() && !base::IsAsciiAlphaNumeric(text[i])) {
+      ++i;
+    }
+    const size_t start = i;
+    while (i < text.size() && base::IsAsciiAlphaNumeric(text[i])) {
+      ++i;
+    }
+    if (i > start) {
+      tokens.push_back(base::ToLowerASCII(text.substr(start, i - start)));
+    }
+  }
+  return tokens;
 }
 
 DeicticWordDetector::DeicticWordDetector(std::string_view locale)
@@ -152,6 +153,12 @@ DeicticWordDetector::Update DeicticWordDetector::ProcessHypothesis(
     update.retracted_slot_ids.push_back(slot.slot_id);
   }
   active_slots_ = std::move(surviving_slots);
+  update.surviving.reserve(active_slots_.size());
+  for (const ActiveSlot& slot : active_slots_) {
+    update.surviving.push_back({.slot_id = slot.slot_id,
+                                .word = std::string(slot.word),
+                                .token_index = slot.token_index});
+  }
 
   // Detect any deictic words in the new hypothesis that are not already
   // tracked by a surviving slot at that token index.
@@ -166,7 +173,8 @@ DeicticWordDetector::Update DeicticWordDetector::ProcessHypothesis(
     const uint64_t slot_id = next_slot_id_++;
     active_slots_.push_back(
         {.token_index = i, .slot_id = slot_id, .word = *it});
-    update.detected.push_back({.slot_id = slot_id, .word = tokens[i]});
+    update.detected.push_back(
+        {.slot_id = slot_id, .word = tokens[i], .token_index = i});
   }
 
   last_tokens_ = std::move(tokens);

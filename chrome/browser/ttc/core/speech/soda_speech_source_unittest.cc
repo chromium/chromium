@@ -61,6 +61,7 @@ struct RecordedHypothesis {
   std::string text;
   bool is_final = false;
   std::optional<base::TimeDelta> audio_end_time;
+  std::vector<SpeechSource::WordTiming> word_timings;
 };
 
 class FakeSpeechRecognitionService
@@ -217,9 +218,9 @@ TEST_F(SodaSpeechSourceTest, StreamsPartialAndFinalHypothesesWithAudioEndTime) {
   StartAndWait(*source,
                base::BindLambdaForTesting(
                    [&](const SpeechSource::Hypothesis& hypothesis) {
-                     hypotheses.push_back({std::string(hypothesis.text),
-                                           hypothesis.is_final,
-                                           hypothesis.audio_end_time});
+                     hypotheses.push_back(
+                         {std::string(hypothesis.text), hypothesis.is_final,
+                          hypothesis.audio_end_time, hypothesis.word_timings});
                    }),
                base::DoNothing());
 
@@ -248,9 +249,54 @@ TEST_F(SodaSpeechSourceTest, StreamsPartialAndFinalHypothesesWithAudioEndTime) {
   EXPECT_EQ(hypotheses[0].text, "click this");
   EXPECT_FALSE(hypotheses[0].is_final);
   EXPECT_EQ(hypotheses[0].audio_end_time, base::Milliseconds(450));
+  EXPECT_TRUE(hypotheses[0].word_timings.empty());
   EXPECT_EQ(hypotheses[1].text, "");
   EXPECT_TRUE(hypotheses[1].is_final);
   EXPECT_FALSE(hypotheses[1].audio_end_time.has_value());
+}
+
+TEST_F(SodaSpeechSourceTest, ForwardsWordTimingsFromHypothesisParts) {
+  std::unique_ptr<SodaSpeechSource> source = CreateSource();
+  std::vector<RecordedHypothesis> hypotheses;
+  StartAndWait(*source,
+               base::BindLambdaForTesting(
+                   [&](const SpeechSource::Hypothesis& hypothesis) {
+                     hypotheses.push_back(
+                         {std::string(hypothesis.text), hypothesis.is_final,
+                          hypothesis.audio_end_time, hypothesis.word_timings});
+                   }),
+               base::DoNothing());
+
+  // Push 200 ms of audio before the segment's parts arrive.
+  const std::vector<int16_t> chunk_200ms(3200, 1);
+  source->PushAudioChunk(chunk_200ms, mono_params_);
+  fake_.FlushForTesting();
+
+  media::TimingInformation timing;
+  timing.audio_start_time = base::Milliseconds(200);
+  timing.audio_end_time = base::Milliseconds(1500);
+  timing.hypothesis_parts = std::vector<media::HypothesisParts>{
+      media::HypothesisParts({"Click"}, base::Milliseconds(0)),
+      media::HypothesisParts({""}, base::Milliseconds(100)),
+      media::HypothesisParts({"that"}, base::Milliseconds(250)),
+      media::HypothesisParts({"button"}, base::Milliseconds(700)),
+  };
+  fake_.SendRecognitionResult(media::SpeechRecognitionResult(
+      "Click that button", /*is_final=*/true, timing));
+
+  ASSERT_EQ(hypotheses.size(), 1u);
+  EXPECT_TRUE(hypotheses[0].is_final);
+  EXPECT_EQ(hypotheses[0].audio_end_time, base::Milliseconds(1500));
+  ASSERT_EQ(hypotheses[0].word_timings.size(), 3u);
+  EXPECT_EQ(hypotheses[0].word_timings[0],
+            (SpeechSource::WordTiming{"Click", base::Milliseconds(200),
+                                      base::Milliseconds(450)}));
+  EXPECT_EQ(hypotheses[0].word_timings[1],
+            (SpeechSource::WordTiming{"that", base::Milliseconds(450),
+                                      base::Milliseconds(900)}));
+  EXPECT_EQ(hypotheses[0].word_timings[2],
+            (SpeechSource::WordTiming{"button", base::Milliseconds(900),
+                                      base::Milliseconds(1500)}));
 }
 
 TEST_F(SodaSpeechSourceTest,

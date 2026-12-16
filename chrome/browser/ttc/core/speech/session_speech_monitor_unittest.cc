@@ -58,6 +58,10 @@ class SessionSpeechMonitorTest : public testing::Test {
     source_ = nullptr;
     monitor_.reset();
     on_detected_.Reset();
+    on_updated_.Reset();
+    detected_.clear();
+    updated_.clear();
+    retracted_.clear();
     auto source = std::make_unique<FakeSpeechSource>();
     source_ = source.get();
     monitor_ = std::make_unique<SessionSpeechMonitor>(
@@ -71,7 +75,15 @@ class SessionSpeechMonitorTest : public testing::Test {
           }
         }),
         base::BindLambdaForTesting(
-            [this](uint64_t slot_id) { retracted_.push_back(slot_id); }));
+            [this](uint64_t slot_id) { retracted_.push_back(slot_id); }),
+        base::BindLambdaForTesting([this](uint64_t slot_id,
+                                          std::string_view word,
+                                          base::TimeTicks time) {
+          updated_.push_back({slot_id, std::string(word), time});
+          if (on_updated_) {
+            on_updated_.Run();
+          }
+        }));
   }
 
   void Push100MsAudio() {
@@ -89,9 +101,11 @@ class SessionSpeechMonitorTest : public testing::Test {
   std::unique_ptr<SessionSpeechMonitor> monitor_;
   raw_ptr<FakeSpeechSource> source_ = nullptr;
   std::vector<DetectedEvent> detected_;
+  std::vector<DetectedEvent> updated_;
   std::vector<uint64_t> retracted_;
-  // If set, run after each detected word is recorded.
+  // If set, run after each detected or updated word is recorded.
   base::RepeatingClosure on_detected_;
+  base::RepeatingClosure on_updated_;
 };
 
 TEST_F(SessionSpeechMonitorTest, ForwardsAudioAndUsesSpeechLag) {
@@ -345,6 +359,135 @@ TEST_F(SessionSpeechMonitorTest,
   monitor_.reset();
   turn_histograms.ExpectUniqueSample(
       "Ttc.GetPointer.Speech.WordsDetectedPerTurn", 1, 1);
+}
+
+TEST_F(SessionSpeechMonitorTest,
+       UsesPerWordTimingsForContractionsAndRefinesOnFinal) {
+  CreateMonitor("en-US", base::Milliseconds(400));
+
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  for (int i = 0; i < 10; ++i) {
+    task_environment_.FastForwardBy(base::Milliseconds(100));
+    Push100MsAudio();
+  }
+
+  // Partial arrives with only segment-level audio_end_time (end of "button").
+  source_->EmitHypothesis("click this button", /*is_final=*/false,
+                          /*audio_end_time=*/base::Milliseconds(900));
+  EXPECT_THAT(detected_, ElementsAre(DetectedEvent{
+                             1, "this", t0 + base::Milliseconds(900)}));
+  EXPECT_THAT(updated_, IsEmpty());
+
+  // Final delivers per-word timings and inserts a prefix word so "this"
+  // shifts from token 1 to token 2 ("please click this button"), refining its
+  // time to 300 + min(75, 105) = 375ms.
+  source_->EmitHypothesis(
+      "please click this button", /*is_final=*/true,
+      /*audio_end_time=*/base::Milliseconds(900),
+      /*word_timings=*/
+      {
+          {"please", base::Milliseconds(50), base::Milliseconds(150)},
+          {"click", base::Milliseconds(150), base::Milliseconds(300)},
+          {"this", base::Milliseconds(300), base::Milliseconds(510)},
+          {"button", base::Milliseconds(510), base::Milliseconds(900)},
+      });
+
+  EXPECT_THAT(updated_, ElementsAre(DetectedEvent{
+                            1, "this", t0 + base::Milliseconds(375)}));
+  EXPECT_THAT(detected_, ElementsAre(DetectedEvent{
+                             1, "this", t0 + base::Milliseconds(900)}));
+  EXPECT_THAT(retracted_, IsEmpty());
+
+  // Next segment with a contraction: "that's" tokenizes to ["that", "s"] and
+  // still maps to its exact per-word timing [510ms, 590ms] -> anchor 550ms.
+  source_->EmitHypothesis(
+      "click that's button", /*is_final=*/true,
+      /*audio_end_time=*/base::Milliseconds(950),
+      /*word_timings=*/
+      {
+          {"click", base::Milliseconds(150), base::Milliseconds(510)},
+          {"that's", base::Milliseconds(510), base::Milliseconds(590)},
+          {"button", base::Milliseconds(590), base::Milliseconds(950)},
+      });
+  EXPECT_THAT(
+      detected_,
+      ElementsAre(DetectedEvent{1, "this", t0 + base::Milliseconds(900)},
+                  DetectedEvent{2, "that", t0 + base::Milliseconds(550)}));
+}
+
+TEST_F(SessionSpeechMonitorTest, WordTimeUpdateCallbackMayStopMonitor) {
+  CreateMonitor();
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  for (int i = 0; i < 6; ++i) {
+    task_environment_.FastForwardBy(base::Milliseconds(100));
+    Push100MsAudio();
+  }
+  source_->EmitHypothesis("this and that", /*is_final=*/false,
+                          base::Milliseconds(500));
+  ASSERT_EQ(detected_.size(), 2u);
+
+  on_updated_ = base::BindLambdaForTesting([this]() { monitor_->Stop(); });
+  source_->EmitHypothesis(
+      "this and that", /*is_final=*/true, base::Milliseconds(550),
+      {{"this", base::Milliseconds(100), base::Milliseconds(200)},
+       {"and", base::Milliseconds(200), base::Milliseconds(300)},
+       {"that", base::Milliseconds(300), base::Milliseconds(500)}});
+  EXPECT_EQ(updated_.size(), 1u);
+  EXPECT_EQ(updated_[0],
+            (DetectedEvent{1, "this", t0 + base::Milliseconds(150)}));
+  EXPECT_FALSE(tap_);
+}
+
+TEST_F(SessionSpeechMonitorTest,
+       ResyncsMismatchedPartsWithoutMisaligningRepeatedDeicticWords) {
+  CreateMonitor("en-US", base::Milliseconds(400));
+
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  for (int i = 0; i < 10; ++i) {
+    task_environment_.FastForwardBy(base::Milliseconds(100));
+    Push100MsAudio();
+  }
+
+  // Case 1: Extra token ("uh") in formatted hypothesis resyncs onto the
+  // following multi-token run ("this button"), aligning "this" to [300, 500].
+  source_->EmitHypothesis("click this button", /*is_final=*/false,
+                          /*audio_end_time=*/base::Milliseconds(900));
+  ASSERT_EQ(detected_.size(), 1u);
+
+  source_->EmitHypothesis(
+      "click uh this button", /*is_final=*/true,
+      /*audio_end_time=*/base::Milliseconds(900),
+      /*word_timings=*/
+      {
+          {"click", base::Milliseconds(100), base::Milliseconds(300)},
+          {"this", base::Milliseconds(300), base::Milliseconds(500)},
+          {"button", base::Milliseconds(500), base::Milliseconds(900)},
+      });
+  EXPECT_THAT(updated_, ElementsAre(DetectedEvent{
+                            1, "this", t0 + base::Milliseconds(375)}));
+  updated_.clear();
+
+  // Case 2: Repeated word ("look at this and this one") when SODA omits the
+  // first "this" ([look, at, and, this, one]). Lookahead must align the second
+  // "this" with [600, 700] (-> 650ms) and leave the first "this" unaligned so
+  // it keeps its fallback timing instead of stealing the second copy's time.
+  source_->EmitHypothesis("look at this and this one", /*is_final=*/false,
+                          /*audio_end_time=*/base::Milliseconds(900));
+  ASSERT_EQ(detected_.size(), 3u);
+
+  source_->EmitHypothesis(
+      "look at this and this one", /*is_final=*/true,
+      /*audio_end_time=*/base::Milliseconds(950),
+      /*word_timings=*/
+      {
+          {"look", base::Milliseconds(100), base::Milliseconds(200)},
+          {"at", base::Milliseconds(200), base::Milliseconds(300)},
+          {"and", base::Milliseconds(300), base::Milliseconds(600)},
+          {"this", base::Milliseconds(600), base::Milliseconds(700)},
+          {"one", base::Milliseconds(700), base::Milliseconds(950)},
+      });
+  EXPECT_THAT(updated_, ElementsAre(DetectedEvent{
+                            3, "this", t0 + base::Milliseconds(650)}));
 }
 
 }  // namespace

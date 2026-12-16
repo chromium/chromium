@@ -5,6 +5,7 @@
 #include "chrome/browser/ttc/core/speech/fake_speech_source.h"
 
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 
@@ -47,13 +48,16 @@ void FakeSpeechSource::PushAudioChunk(base::span<const int16_t> pcm_data,
 void FakeSpeechSource::EmitHypothesis(
     std::string_view text,
     bool is_final,
-    std::optional<base::TimeDelta> audio_end_time) {
+    std::optional<base::TimeDelta> audio_end_time,
+    std::vector<WordTiming> word_timings) {
   if (!is_started_ || !on_hypothesis_) {
     return;
   }
   HypothesisCallback callback = on_hypothesis_;
-  callback.Run(Hypothesis{
-      .text = text, .is_final = is_final, .audio_end_time = audio_end_time});
+  callback.Run(Hypothesis{.text = text,
+                          .is_final = is_final,
+                          .audio_end_time = audio_end_time,
+                          .word_timings = std::move(word_timings)});
 }
 
 void FakeSpeechSource::EmitSegmentReset() {

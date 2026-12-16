@@ -5,6 +5,7 @@
 #include "chrome/browser/ttc/core/session_controller_impl.h"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <optional>
 #include <string>
@@ -149,6 +150,11 @@ PointerSnapshotCache::Config PointerSnapshotCacheConfigFromFeatureParams() {
       std::clamp(actor::kActorGetPointerToolMaxSnapshots.Get(), 1,
                  base::checked_cast<int>(actor::kMaxPointerSnapshotsPerResult));
   config.capture_timeout = actor::kActorGetPointerToolCaptureTimeout.Get();
+  const float dwell_radius =
+      static_cast<float>(actor::kActorGetPointerToolDwellRadiusDip.Get());
+  if (std::isfinite(dwell_radius)) {
+    config.target_update_threshold_dip = std::max(1.0f, dwell_radius);
+  }
   return config;
 }
 
@@ -690,6 +696,8 @@ void SessionControllerImpl::MaybeStartSpeechMonitor() {
       base::BindRepeating(&PointerSnapshotCache::OnWordDetected,
                           base::Unretained(pointer_snapshot_cache_.get())),
       base::BindRepeating(&PointerSnapshotCache::OnWordRetracted,
+                          base::Unretained(pointer_snapshot_cache_.get())),
+      base::BindRepeating(&PointerSnapshotCache::OnWordTimeUpdated,
                           base::Unretained(pointer_snapshot_cache_.get())));
 }
 

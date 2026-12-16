@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/containers/span.h"
 #include "base/time/time.h"
@@ -40,7 +41,8 @@ class FakeSpeechSource : public SpeechSource {
   void EmitHypothesis(
       std::string_view text,
       bool is_final = false,
-      std::optional<base::TimeDelta> audio_end_time = std::nullopt);
+      std::optional<base::TimeDelta> audio_end_time = std::nullopt,
+      std::vector<WordTiming> word_timings = {});
 
   // Signals that the recognizer dropped the current unsettled segment (e.g. on
   // a session restart), if started.

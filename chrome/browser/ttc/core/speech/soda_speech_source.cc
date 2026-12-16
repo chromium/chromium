@@ -6,11 +6,13 @@
 
 #include <stdint.h>
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/check_deref.h"
@@ -244,8 +246,49 @@ void SodaSpeechSource::OnSpeechRecognitionRecognitionEvent(
     // mid-session (e.g. audio format change or language pack update), SODA's
     // `audio_end_time` restarts from 0; track total pushed audio to detect
     // non-monotonic resets and re-anchor the offset.
-    hypothesis.audio_end_time =
-        dropped_audio_before_bind_ + result.timing_information->audio_end_time;
+    const base::TimeDelta segment_start =
+        dropped_audio_before_bind_ +
+        std::max(result.timing_information->audio_start_time,
+                 base::TimeDelta());
+    const base::TimeDelta segment_end =
+        dropped_audio_before_bind_ +
+        std::max(result.timing_information->audio_end_time,
+                 std::max(result.timing_information->audio_start_time,
+                          base::TimeDelta()));
+    hypothesis.audio_end_time = segment_end;
+    if (result.timing_information->hypothesis_parts.has_value() &&
+        !result.timing_information->hypothesis_parts->empty()) {
+      struct RawPart {
+        std::string text;
+        base::TimeDelta start;
+      };
+      std::vector<RawPart> raw_parts;
+      raw_parts.reserve(result.timing_information->hypothesis_parts->size());
+      for (const media::HypothesisParts& part :
+           *result.timing_information->hypothesis_parts) {
+        if (part.text.empty() || part.text.front().empty()) {
+          continue;
+        }
+        const base::TimeDelta clamped_start =
+            std::clamp(segment_start + part.hypothesis_part_offset,
+                       segment_start, segment_end);
+        raw_parts.push_back(
+            {.text = part.text.front(), .start = clamped_start});
+      }
+      hypothesis.word_timings.reserve(raw_parts.size());
+      for (size_t i = 0; i < raw_parts.size(); ++i) {
+        const base::TimeDelta word_start = raw_parts[i].start;
+        const base::TimeDelta word_end =
+            (i + 1 < raw_parts.size())
+                ? std::clamp(raw_parts[i + 1].start, word_start, segment_end)
+                : segment_end;
+        hypothesis.word_timings.push_back({
+            .text = std::move(raw_parts[i].text),
+            .audio_start_time = word_start,
+            .audio_end_time = word_end,
+        });
+      }
+    }
   }
 
   // Copy the callback in case the handler synchronously calls Stop() or
