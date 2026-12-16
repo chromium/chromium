@@ -82,12 +82,6 @@ class Profile;
 
 @end
 
-// A custom NSCreateCommand. Because window creation might require access to a
-// Profile that is not loaded, this allows customization of the process of
-// creation.
-@interface ChromeCreateCommand : NSCreateCommand
-@end
-
 namespace AppleScript {
 
 // Returns an array of `WindowAppleScript*` for all open non-closing windows,
