@@ -37,6 +37,7 @@
 #include "components/autofill/core/browser/strike_databases/evp/email_verification_strike_database.h"
 #include "components/autofill/core/browser/strike_databases/payments/test_strike_database.h"
 #include "components/autofill/core/browser/test_utils/autofill_form_test_util.h"
+#include "components/autofill/core/common/email_verification_params.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/page_load_metrics/browser/metrics_web_contents_observer.h"
 #include "components/page_load_metrics/browser/test_metrics_web_contents_observer_embedder.h"
@@ -92,11 +93,12 @@ class MockEmailVerifier : public EmailVerifier {
 class MockAutofillDriver : public TestContentAutofillDriver {
  public:
   using TestContentAutofillDriver::TestContentAutofillDriver;
-  MOCK_METHOD(void,
-              GetNonceForEmailVerification,
-              (FieldGlobalId email_field_id,
-               base::OnceCallback<void(const std::optional<std::string>&)>),
-              (override));
+  MOCK_METHOD(
+      void,
+      GetEmailVerificationParams,
+      (FieldGlobalId email_field_id,
+       base::OnceCallback<void(const std::optional<EmailVerificationParams>&)>),
+      (override));
   MOCK_METHOD(void,
               SendEmailVerificationToken,
               (FieldGlobalId email_field_id,
@@ -219,8 +221,9 @@ class EmailVerifierDelegateTestBase
     content::RuntimeFeatureStateDocumentData::CreateForCurrentDocument(
         main_rfh(), TestRuntimeFeatureStateContext());
 
-    ON_CALL(driver(), GetNonceForEmailVerification(_, _))
-        .WillByDefault(RunOnceCallbackRepeatedly<1>("test_nonce"));
+    ON_CALL(driver(), GetEmailVerificationParams(_, _))
+        .WillByDefault(RunOnceCallbackRepeatedly<1>(
+            EmailVerificationParams("test_nonce")));
     log_receiver_.emplace(client().log_router());
   }
 
@@ -352,9 +355,9 @@ class EmailVerifierDelegateTestBase
           AutofillClient::EmailVerificationPermissionUiStatus::kAllowed,
       const testing::ExpectationSet& after = {}) {
     EXPECT_CALL(driver(),
-                GetNonceForEmailVerification(form.field(0)->global_id(), _))
+                GetEmailVerificationParams(form.field(0)->global_id(), _))
         .After(after)
-        .WillOnce(RunOnceCallback<1>("test_nonce"));
+        .WillOnce(RunOnceCallback<1>(EmailVerificationParams("test_nonce")));
     EXPECT_CALL(email_verifier(), CheckIfVerifiable(email, _, _, _))
         .After(after)
         .WillOnce([this](const std::string& email_arg,
@@ -692,7 +695,7 @@ TEST_F(EmailVerifierDelegateTest, NoNonce) {
   form->field(0)->set_autofilled_type(EMAIL_ADDRESS);
 
   EXPECT_CALL(driver(),
-              GetNonceForEmailVerification(form->field(0)->global_id(), _))
+              GetEmailVerificationParams(form->field(0)->global_id(), _))
       .WillOnce(RunOnceCallback<1>(std::nullopt));
 
   EXPECT_CALL(email_verifier(), Verify).Times(0);
@@ -1436,8 +1439,8 @@ TEST_F(EmailVerifierDelegateTest, TokenFieldHasNoNonce) {
   form->field(0)->set_autofilled_type(EMAIL_ADDRESS);
 
   EXPECT_CALL(driver(),
-              GetNonceForEmailVerification(form->field(0)->global_id(), _))
-      .WillOnce(RunOnceCallback<1>(""));
+              GetEmailVerificationParams(form->field(0)->global_id(), _))
+      .WillOnce(RunOnceCallback<1>(EmailVerificationParams("")));
 
   EXPECT_CALL(email_verifier(), Verify).Times(0);
   EXPECT_CALL(client(), ShowEmailVerificationPopup).Times(0);
@@ -1798,7 +1801,7 @@ TEST_F(EmailVerifierDelegateTest, NoTokenField_NoMetricsOnNavigation) {
   form->field(0)->set_autofilled_type(EMAIL_ADDRESS);
 
   EXPECT_CALL(driver(),
-              GetNonceForEmailVerification(form->field(0)->global_id(), _))
+              GetEmailVerificationParams(form->field(0)->global_id(), _))
       .WillOnce(RunOnceCallback<1>(std::nullopt));
 
   EXPECT_CALL(email_verifier(), CheckIfVerifiable).Times(0);
@@ -2156,8 +2159,8 @@ TEST_F(EmailVerifierDelegateTest,
   // Mark email as already allowed in prefs.
   SetEmailVerificationAllowed(email, "https://example.com");
 
-  EXPECT_CALL(driver(), GetNonceForEmailVerification(field_id, _))
-      .WillOnce(RunOnceCallback<1>("test_nonce"));
+  EXPECT_CALL(driver(), GetEmailVerificationParams(field_id, _))
+      .WillOnce(RunOnceCallback<1>(EmailVerificationParams("test_nonce")));
 
   EXPECT_CALL(email_verifier(), CheckIfVerifiable(email, _, _, _))
       .WillOnce([this](const std::string& email_arg,
@@ -2521,8 +2524,8 @@ TEST_F(EmailVerifierDelegateTest, HideEmailVerificationPopupOnTokenFailure) {
   FormStructure* form = SetUpValidForm();
   FieldGlobalId field_id = form->field(0)->global_id();
 
-  EXPECT_CALL(driver(), GetNonceForEmailVerification(field_id, _))
-      .WillOnce(RunOnceCallback<1>("test_nonce"));
+  EXPECT_CALL(driver(), GetEmailVerificationParams(field_id, _))
+      .WillOnce(RunOnceCallback<1>(EmailVerificationParams("test_nonce")));
 
   EXPECT_CALL(email_verifier(), CheckIfVerifiable("johndoe@hades.com", _, _, _))
       .WillOnce([this](const std::string& email_arg,
@@ -2559,15 +2562,15 @@ TEST_F(EmailVerifierDelegateTest, HideEmailVerificationPopupOnTokenFailure) {
 TEST_F(EmailVerifierDelegateTest, FormSubmittedDuringNonceQuery) {
   FormStructure* form = SetUpValidForm();
 
-  base::OnceCallback<void(const std::optional<std::string>&)>
+  base::OnceCallback<void(const std::optional<EmailVerificationParams>&)>
       saved_nonce_callback;
   EXPECT_CALL(driver(),
-              GetNonceForEmailVerification(form->field(0)->global_id(), _))
-      .WillOnce(
-          [&](FieldGlobalId,
-              base::OnceCallback<void(const std::optional<std::string>&)> cb) {
-            saved_nonce_callback = std::move(cb);
-          });
+              GetEmailVerificationParams(form->field(0)->global_id(), _))
+      .WillOnce([&](FieldGlobalId,
+                    base::OnceCallback<void(
+                        const std::optional<EmailVerificationParams>&)> cb) {
+        saved_nonce_callback = std::move(cb);
+      });
 
   EXPECT_CALL(email_verifier(), CheckIfVerifiable).Times(0);
   EXPECT_CALL(client(), ShowEmailVerificationPopup).Times(0);
@@ -2579,7 +2582,7 @@ TEST_F(EmailVerifierDelegateTest, FormSubmittedDuringNonceQuery) {
 
   // When the renderer replies with the nonce after form submission, it should
   // be a no-op because weak pointers were invalidated.
-  std::move(saved_nonce_callback).Run("test_nonce");
+  std::move(saved_nonce_callback).Run(EmailVerificationParams("test_nonce"));
 }
 
 // Verifies that when the form is submitted while an Autofill-triggered
@@ -2774,7 +2777,7 @@ TEST_F(EmailVerifierDelegateTest, DoesNotTriggerInOffTheRecordMode) {
   client().set_is_off_the_record(true);
   FormStructure* form = SetUpValidForm();
 
-  EXPECT_CALL(driver(), GetNonceForEmailVerification).Times(0);
+  EXPECT_CALL(driver(), GetEmailVerificationParams).Times(0);
   EXPECT_CALL(email_verifier(), CheckIfVerifiable).Times(0);
   EXPECT_CALL(client(), ShowEmailVerificationPopup).Times(0);
 

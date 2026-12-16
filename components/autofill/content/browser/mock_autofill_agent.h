@@ -110,8 +110,8 @@ class MockAutofillAgent : public mojom::AutofillAgent {
               (GetPotentialLastFourCombinationsForStandaloneCvcCallback),
               (override));
   MOCK_METHOD(void,
-              GetNonceForEmailVerification,
-              (FieldRendererId, GetNonceForEmailVerificationCallback),
+              GetEmailVerificationParams,
+              (FieldRendererId, GetEmailVerificationParamsCallback),
               (override));
   MOCK_METHOD(void,
               SendEmailVerificationToken,

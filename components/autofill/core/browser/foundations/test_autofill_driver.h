@@ -36,6 +36,7 @@ class AutofillVisibilityObserver;
 namespace autofill {
 
 class TestAutofillDriverFactory;
+struct EmailVerificationParams;
 
 // This class is only for easier writing of tests. There are two instances of
 // the template:
@@ -95,10 +96,10 @@ class TestAutofillDriverTemplate : public T {
       uint32_t number_of_ancestor_levels_to_search,
       base::OnceCallback<void(const std::string& amount)> response_callback)
       override {}
-  void GetNonceForEmailVerification(
+  void GetEmailVerificationParams(
       FieldGlobalId email_field_id,
-      base::OnceCallback<void(const std::optional<std::string>&)> callback)
-      override {}
+      base::OnceCallback<void(const std::optional<EmailVerificationParams>&)>
+          callback) override {}
   void SendEmailVerificationToken(FieldGlobalId email_field_id,
                                   const std::string& email,
                                   const std::string& token) override {}

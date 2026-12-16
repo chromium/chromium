@@ -17,6 +17,7 @@
 #include "components/autofill/content/renderer/timing.h"
 #include "components/autofill/core/common/autocomplete_parsing_util.h"
 #include "components/autofill/core/common/autofill_features.h"
+#include "components/autofill/core/common/email_verification_params.h"
 #include "components/autofill/core/common/form_data.h"
 #include "content/public/renderer/render_frame.h"
 #include "third_party/blink/public/platform/web_string.h"
@@ -82,9 +83,9 @@ EmailVerificationHandler::EmailVerificationHandler(AutofillAgent* agent)
 
 EmailVerificationHandler::~EmailVerificationHandler() = default;
 
-void EmailVerificationHandler::GetNonceForEmailVerification(
+void EmailVerificationHandler::GetEmailVerificationParams(
     FieldRendererId email_field_id,
-    GetNonceForEmailVerificationCallback callback) {
+    GetEmailVerificationParamsCallback callback) {
   blink::WebFormControlElement token_element =
       FindTokenFieldForEmailField(agent_->GetDocument(), email_field_id);
   if (token_element) {
@@ -92,7 +93,8 @@ void EmailVerificationHandler::GetNonceForEmailVerification(
     // content attribute, which is cleared upon insertion into a document with
     // a header-delivered Content-Security-Policy. See
     // https://html.spec.whatwg.org/multipage/urls-and-fetching.html#nonce-attributes
-    std::move(callback).Run(token_element.Nonce().Utf8());
+    std::move(callback).Run(
+        EmailVerificationParams(token_element.Nonce().Utf8()));
   } else {
     std::move(callback).Run(std::nullopt);
   }

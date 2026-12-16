@@ -32,6 +32,7 @@
 namespace autofill {
 
 class AutofillClient;
+struct EmailVerificationParams;
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
@@ -150,16 +151,17 @@ class EmailVerifierDelegate : public AutofillManager::Observer,
     void OnFlowCompleted(const RequestMetrics& metrics) override;
   };
 
-  // Queries the renderer for the nonce.
-  void QueryNonce(AutofillManager& manager,
-                  const AutofillField& email_field,
-                  const std::u16string& email_value);
+  // Queries the renderer for the token field parameters.
+  void QueryEmailVerificationParams(AutofillManager& manager,
+                                    const AutofillField& email_field,
+                                    const std::u16string& email_value);
 
-  void OnNonceReceived(base::WeakPtr<AutofillManager> manager,
-                       FieldGlobalId email_field_id,
-                       gfx::RectF email_field_bounds,
-                       std::u16string email_value,
-                       const std::optional<std::string>& nonce);
+  void OnEmailVerificationParamsReceived(
+      base::WeakPtr<AutofillManager> manager,
+      FieldGlobalId email_field_id,
+      gfx::RectF email_field_bounds,
+      std::u16string email_value,
+      const std::optional<EmailVerificationParams>& params);
 
   // Initiates the verification of the given `email_value` by checking the
   // user pref, origin trial, and strike database, prompting the user for
@@ -168,7 +170,7 @@ class EmailVerifierDelegate : public AutofillManager::Observer,
                            FieldGlobalId email_field_id,
                            gfx::RectF email_field_bounds,
                            std::u16string email_value,
-                           const std::string& nonce);
+                           EmailVerificationParams params);
 
   // Cancels an in-flight email verification request for the given field and
   // `request_id`.
@@ -181,7 +183,7 @@ class EmailVerifierDelegate : public AutofillManager::Observer,
       uint64_t request_id,
       gfx::RectF email_field_bounds,
       std::u16string email,
-      std::string nonce,
+      EmailVerificationParams params,
       std::optional<content::webid::EmailVerifier::Result> result,
       blink::mojom::EmailVerificationRequestResult status,
       base::TimeDelta is_verifiable_duration);
@@ -190,7 +192,7 @@ class EmailVerifierDelegate : public AutofillManager::Observer,
               FieldGlobalId email_field_id,
               uint64_t request_id,
               std::string email,
-              const std::string& nonce,
+              const EmailVerificationParams& params,
               const content::webid::EmailVerifier::Result& result);
 
   void OnVerificationResponseReceived(
@@ -208,7 +210,7 @@ class EmailVerifierDelegate : public AutofillManager::Observer,
       FieldGlobalId email_field_id,
       uint64_t request_id,
       std::string email,
-      std::string nonce,
+      EmailVerificationParams params,
       content::webid::EmailVerifier::Result result,
       AutofillClient::EmailVerificationPermissionUiStatus ui_status);
 

@@ -8,6 +8,7 @@
 
 #include "base/check.h"
 #include "base/i18n/rtl.h"
+#include "components/autofill/core/common/email_verification_params.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/html_field_types.h"
 #include "mojo/public/cpp/base/string16_mojom_traits.h"
@@ -100,6 +101,14 @@ bool StructTraits<autofill::mojom::AutocompleteParsingResultDataView,
   out->webidentity = data.webidentity();
   out->email_verification_token = data.email_verification_token();
   return true;
+}
+
+// static
+bool StructTraits<autofill::mojom::EmailVerificationParamsDataView,
+                  autofill::EmailVerificationParams>::
+    Read(autofill::mojom::EmailVerificationParamsDataView data,
+         autofill::EmailVerificationParams* out) {
+  return data.ReadNonce(&out->nonce);
 }
 
 // static

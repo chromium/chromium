@@ -663,6 +663,12 @@ struct JavaScriptFieldModification {
   mojo_base.mojom.TimeTicks timestamp;
 };
 
+// autofill::EmailVerificationParams
+// (components/autofill/core/common/email_verification_params.h)
+struct EmailVerificationParams {
+  string nonce;
+};
+
 // Observer interface to receive visibility notifications for a field.
 interface AutofillVisibilityObserver {
   // Called when the observed field meets the visibility criteria (e.g., visible

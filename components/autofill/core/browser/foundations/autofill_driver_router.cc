@@ -31,6 +31,7 @@
 #include "components/autofill/core/browser/foundations/autofill_driver.h"
 #include "components/autofill/core/browser/foundations/form_forest.h"
 #include "components/autofill/core/common/aliases.h"
+#include "components/autofill/core/common/email_verification_params.h"
 #include "components/autofill/core/common/form_data_predictions.h"
 #include "components/autofill/core/common/form_field_data_predictions.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
@@ -724,12 +725,13 @@ void AutofillDriverRouter::RendererShouldTriggerSuggestions(
   }
 }
 
-void AutofillDriverRouter::GetNonceForEmailVerification(
-    RoutedCallback<FieldRendererId,
-                   base::OnceCallback<void(const std::optional<std::string>&)>>
+void AutofillDriverRouter::GetEmailVerificationParams(
+    RoutedCallback<
+        FieldRendererId,
+        base::OnceCallback<void(const std::optional<EmailVerificationParams>&)>>
         callback,
     const FieldGlobalId& field_id,
-    base::OnceCallback<void(const std::optional<std::string>&)>
+    base::OnceCallback<void(const std::optional<EmailVerificationParams>&)>
         browser_callback) {
   if (auto* target = DriverOfFrame(field_id.frame_token)) {
     callback(*target, field_id.renderer_id, std::move(browser_callback));

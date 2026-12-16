@@ -1840,11 +1840,11 @@ void AutofillAgent::GetPotentialLastFourCombinationsForStandaloneCvc(
   }
 }
 
-void AutofillAgent::GetNonceForEmailVerification(
+void AutofillAgent::GetEmailVerificationParams(
     FieldRendererId email_field_id,
-    GetNonceForEmailVerificationCallback callback) {
-  email_verification_handler_.GetNonceForEmailVerification(email_field_id,
-                                                           std::move(callback));
+    GetEmailVerificationParamsCallback callback) {
+  email_verification_handler_.GetEmailVerificationParams(email_field_id,
+                                                         std::move(callback));
 }
 
 void AutofillAgent::SendEmailVerificationToken(FieldRendererId email_field_id,

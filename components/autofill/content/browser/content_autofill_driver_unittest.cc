@@ -222,8 +222,8 @@ class FakeAutofillAgent : public mojom::AutofillAgent {
                base::OnceCallback<void(const std::string&)>),
               (override));
   MOCK_METHOD(void,
-              GetNonceForEmailVerification,
-              (FieldRendererId, GetNonceForEmailVerificationCallback),
+              GetEmailVerificationParams,
+              (FieldRendererId, GetEmailVerificationParamsCallback),
               (override));
   MOCK_METHOD(void,
               SendEmailVerificationToken,

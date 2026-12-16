@@ -21,23 +21,23 @@ class WebFormElement;
 namespace autofill {
 
 class AutofillAgent;
+struct EmailVerificationParams;
 
-// Handles querying nonces and storing email verification tokens received from
-// the browser process and injecting them into the form when the form is
-// submitted.
+// Handles querying email verification parameters (such as the token field's
+// nonce) and storing email verification tokens received from the browser
+// process and injecting them into the form when the form is submitted.
 class EmailVerificationHandler : public blink::WebLocalFrameObserver {
  public:
-  using GetNonceForEmailVerificationCallback =
-      base::OnceCallback<void(const std::optional<std::string>&)>;
+  using GetEmailVerificationParamsCallback =
+      base::OnceCallback<void(const std::optional<EmailVerificationParams>&)>;
 
   explicit EmailVerificationHandler(AutofillAgent* agent);
   EmailVerificationHandler(const EmailVerificationHandler&) = delete;
   EmailVerificationHandler& operator=(const EmailVerificationHandler&) = delete;
   ~EmailVerificationHandler() override;
 
-  void GetNonceForEmailVerification(
-      FieldRendererId email_field_id,
-      GetNonceForEmailVerificationCallback callback);
+  void GetEmailVerificationParams(FieldRendererId email_field_id,
+                                  GetEmailVerificationParamsCallback callback);
 
   void StoreEmailVerificationToken(FieldRendererId email_field_id,
                                    const std::string& email,

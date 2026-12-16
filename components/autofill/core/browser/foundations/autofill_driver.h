@@ -39,6 +39,7 @@ class AutofillClient;
 class AutofillDriverFactory;
 class AutofillManager;
 class FormStructure;
+struct EmailVerificationParams;
 
 namespace internal {
 class FormForest;
@@ -404,10 +405,11 @@ class AutofillDriver {
           response_callback) = 0;
 
   // Queries the renderer if it has an email-verification-token field in the
-  // form owning the `email_field_id`. If so, returns its nonce.
-  virtual void GetNonceForEmailVerification(
+  // form owning the `email_field_id`. If so, returns its parameters.
+  virtual void GetEmailVerificationParams(
       FieldGlobalId email_field_id,
-      base::OnceCallback<void(const std::optional<std::string>&)> callback) = 0;
+      base::OnceCallback<void(const std::optional<EmailVerificationParams>&)>
+          callback) = 0;
 
   // Sends an email verification token to the renderer to be used upon form
   // submission.

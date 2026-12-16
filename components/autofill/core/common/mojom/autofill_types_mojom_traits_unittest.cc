@@ -13,6 +13,7 @@
 #include "components/autofill/core/common/autocomplete_parsing_util.h"
 #include "components/autofill/core/common/autofill_clock.h"
 #include "components/autofill/core/common/autofill_constants.h"
+#include "components/autofill/core/common/email_verification_params.h"
 #include "components/autofill/core/common/form_data.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/html_field_types.h"
@@ -494,6 +495,20 @@ TEST(AutofillTypesMojomTraitsTest,
   PasswordAndMetadata copy;
   EXPECT_CHECK_DEATH((void)mojo::test::SerializeAndDeserialize<
                      autofill::mojom::PasswordAndMetadata>(grouped, copy));
+}
+
+TEST(AutofillTypesMojomTraitsTest, EmailVerificationParams) {
+  const autofill::EmailVerificationParams kCases[] = {
+      autofill::EmailVerificationParams(""),
+      autofill::EmailVerificationParams("nonce1"),
+  };
+
+  for (const auto& original : kCases) {
+    autofill::EmailVerificationParams copy;
+    EXPECT_TRUE(mojo::test::SerializeAndDeserialize<
+                autofill::mojom::EmailVerificationParams>(original, copy));
+    EXPECT_EQ(original, copy);
+  }
 }
 
 }  // namespace

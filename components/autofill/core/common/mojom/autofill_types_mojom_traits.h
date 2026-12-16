@@ -14,6 +14,7 @@
 #include "base/i18n/rtl.h"
 #include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/autocomplete_parsing_util.h"
+#include "components/autofill/core/common/email_verification_params.h"
 #include "components/autofill/core/common/form_data.h"
 #include "components/autofill/core/common/form_data_predictions.h"
 #include "components/autofill/core/common/form_field_data_predictions.h"
@@ -135,6 +136,17 @@ struct StructTraits<autofill::mojom::AutocompleteParsingResultDataView,
 
   static bool Read(autofill::mojom::AutocompleteParsingResultDataView data,
                    autofill::AutocompleteParsingResult* out);
+};
+
+template <>
+struct StructTraits<autofill::mojom::EmailVerificationParamsDataView,
+                    autofill::EmailVerificationParams> {
+  static const std::string& nonce(const autofill::EmailVerificationParams& r) {
+    return r.nonce;
+  }
+
+  static bool Read(autofill::mojom::EmailVerificationParamsDataView data,
+                   autofill::EmailVerificationParams* out);
 };
 
 template <>

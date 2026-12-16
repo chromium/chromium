@@ -32,6 +32,7 @@
 #import "components/autofill/core/browser/foundations/autofill_driver_router.h"
 #import "components/autofill/core/common/autofill_data_validation.h"
 #import "components/autofill/core/common/autofill_debug_features.h"
+#import "components/autofill/core/common/email_verification_params.h"
 #import "components/autofill/core/common/field_data_manager.h"
 #import "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #import "components/autofill/core/common/password_form_fill_data.h"
@@ -1124,9 +1125,10 @@ void AutofillDriverIOS::RecordTriggeredFormExtractionMetrics() {
       form_extraction_trigger_count_);
 }
 
-void AutofillDriverIOS::GetNonceForEmailVerification(
+void AutofillDriverIOS::GetEmailVerificationParams(
     FieldGlobalId email_field_id,
-    base::OnceCallback<void(const std::optional<std::string>&)> callback) {
+    base::OnceCallback<void(const std::optional<EmailVerificationParams>&)>
+        callback) {
   // TODO(crbug.com/380367784): Implement email verification on iOS.
   NOTIMPLEMENTED();
   std::move(callback).Run(std::nullopt);

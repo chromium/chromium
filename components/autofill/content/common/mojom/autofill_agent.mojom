@@ -144,12 +144,10 @@ interface AutofillAgent {
   // When the user autofills the email, the browser detects this and tries to
   // verify the email.
   // This method queries the renderer if it has an email-verification-token
-  // field in the form owning the `email_field_id`. If so, returns its nonce.
-  // Otherwise, returns a nullopt.
-  // The browser will then send this nonce (challenge) to the verifier (issuer)
-  // to get a token.
-  GetNonceForEmailVerification(FieldRendererId email_field_id)
-      => (string? nonce);
+  // field in the form owning the `email_field_id`. If so, returns its
+  // parameters. Otherwise, returns nullopt.
+  GetEmailVerificationParams(FieldRendererId email_field_id)
+      => (EmailVerificationParams? params);
 
   // Sends an email verification token along with the corresponding email
   // address and the email field's ID to the renderer. At form submission

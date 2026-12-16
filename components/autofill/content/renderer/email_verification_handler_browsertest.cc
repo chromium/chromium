@@ -21,6 +21,7 @@
 #include "components/autofill/content/renderer/autofill_agent_test_api.h"
 #include "components/autofill/content/renderer/autofill_renderer_test.h"
 #include "components/autofill/content/renderer/form_autofill_util.h"
+#include "components/autofill/core/common/email_verification_params.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/public/renderer/render_frame_observer.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -244,10 +245,10 @@ TEST_F(EmailVerificationHandlerTest,
   EXPECT_EQ(verification_element.Value().Utf16(), u"");
 }
 
-// Tests that GetNonceForEmailVerification correctly queries the nonce from
-// the verification token field (including both type="hidden" and boolean hidden
-// attribute) and ignores non-hidden fields.
-TEST_F(EmailVerificationHandlerTest, GetNonceForEmailVerification) {
+// Tests that GetEmailVerificationParams correctly queries the parameters from
+// the verification token field (including both type="hidden" and boolean
+// hidden attribute) and ignores non-hidden fields.
+TEST_F(EmailVerificationHandlerTest, GetEmailVerificationParams) {
   EXPECT_CALL(autofill_driver(), FormsSeen);
   LoadHTML(R"(<body>
     <form id="form">
@@ -277,37 +278,40 @@ TEST_F(EmailVerificationHandlerTest, GetNonceForEmailVerification) {
   blink::WebFormControlElement email2_element =
       GetFormControlElementById("email2");
 
-  base::test::TestFuture<const std::optional<std::string>&> future1;
-  autofill_agent().GetNonceForEmailVerification(
+  base::test::TestFuture<const std::optional<EmailVerificationParams>&> future1;
+  autofill_agent().GetEmailVerificationParams(
       form_util::GetFieldRendererId(email_element), future1.GetCallback());
-  EXPECT_EQ(future1.Get(), "test_nonce_123");
+  EXPECT_EQ(future1.Get(), EmailVerificationParams("test_nonce_123"));
 
-  base::test::TestFuture<const std::optional<std::string>&> future_hidden_attr;
-  autofill_agent().GetNonceForEmailVerification(
+  base::test::TestFuture<const std::optional<EmailVerificationParams>&>
+      future_hidden_attr;
+  autofill_agent().GetEmailVerificationParams(
       form_util::GetFieldRendererId(email_hidden_attr_element),
       future_hidden_attr.GetCallback());
-  EXPECT_EQ(future_hidden_attr.Get(), "test_nonce_456");
+  EXPECT_EQ(future_hidden_attr.Get(),
+            EmailVerificationParams("test_nonce_456"));
 
-  base::test::TestFuture<const std::optional<std::string>&> future_visible;
-  autofill_agent().GetNonceForEmailVerification(
+  base::test::TestFuture<const std::optional<EmailVerificationParams>&>
+      future_visible;
+  autofill_agent().GetEmailVerificationParams(
       form_util::GetFieldRendererId(email_visible_element),
       future_visible.GetCallback());
   EXPECT_EQ(future_visible.Get(), std::nullopt);
 
-  base::test::TestFuture<const std::optional<std::string>&> future2;
-  autofill_agent().GetNonceForEmailVerification(
+  base::test::TestFuture<const std::optional<EmailVerificationParams>&> future2;
+  autofill_agent().GetEmailVerificationParams(
       form_util::GetFieldRendererId(email2_element), future2.GetCallback());
   EXPECT_EQ(future2.Get(), std::nullopt);
 }
 
-// Tests that GetNonceForEmailVerification returns the token field's nonce even
+// Tests that GetEmailVerificationParams returns the token field's nonce even
 // if the `nonce` content attribute has been cleared, as Blink does when the
 // element is inserted into a document with a header-delivered
 // Content-Security-Policy (see `Element::HideNonce()`). `LoadHTML()` cannot
 // deliver response headers, so the test clears the attribute directly, which
 // mirrors what `Element::HideNonce()` does.
 TEST_F(EmailVerificationHandlerTest,
-       GetNonceForEmailVerificationWithHiddenNonceAttribute) {
+       GetEmailVerificationParamsWithHiddenNonceAttribute) {
   EXPECT_CALL(autofill_driver(), FormsSeen);
   LoadHTML(R"(<body>
     <form id="form">
@@ -326,10 +330,10 @@ TEST_F(EmailVerificationHandlerTest,
   verification_element.SetAttribute("nonce", "");
   ASSERT_EQ(verification_element.GetAttribute("nonce").Utf8(), "");
 
-  base::test::TestFuture<const std::optional<std::string>&> future;
-  autofill_agent().GetNonceForEmailVerification(
+  base::test::TestFuture<const std::optional<EmailVerificationParams>&> future;
+  autofill_agent().GetEmailVerificationParams(
       form_util::GetFieldRendererId(email_element), future.GetCallback());
-  EXPECT_EQ(future.Get(), "test_nonce_123");
+  EXPECT_EQ(future.Get(), EmailVerificationParams("test_nonce_123"));
 }
 
 // Tests that the verification token is injected into an input field using the

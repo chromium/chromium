@@ -28,6 +28,8 @@ static_library("common") {
     "autofill_util.cc",
     "autofill_util.h",
     "dense_set.h",
+    "email_verification_params.cc",
+    "email_verification_params.h",
     "field_data_manager.cc",
     "field_data_manager.h",
     "form_data.cc",
