@@ -9,7 +9,10 @@
 
 #include "base/memory/ptr_util.h"
 #include "third_party/blink/renderer/core/animation/interpolable_length.h"
+#include "third_party/blink/renderer/core/animation/length_units_checker.h"
+#include "third_party/blink/renderer/core/animation/tree_counting_checker.h"
 #include "third_party/blink/renderer/core/animation/underlying_value_owner.h"
+#include "third_party/blink/renderer/core/css/css_primitive_value.h"
 #include "third_party/blink/renderer/core/css/css_value_list.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver_state.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
@@ -118,8 +121,8 @@ InterpolationValue CSSTranslateInterpolationType::MaybeConvertInherit(
 
 InterpolationValue CSSTranslateInterpolationType::MaybeConvertValue(
     const CSSValue& value,
-    const StyleResolverState&,
-    ConversionCheckers&) const {
+    const StyleResolverState& state,
+    ConversionCheckers& conversion_checkers) const {
   if (!value.IsBaseValueList()) {
     return CreateNoneValue();
   }
@@ -128,19 +131,36 @@ InterpolationValue CSSTranslateInterpolationType::MaybeConvertValue(
   if (list.length() < 1 || list.length() > 3)
     return nullptr;
 
+  CSSPrimitiveValue::LengthTypeFlags types;
+  bool needs_tree_counting_checker = false;
   auto* result =
       MakeGarbageCollected<InterpolableList>(kTranslateComponentIndexCount);
   for (wtf_size_t i = 0; i < kTranslateComponentIndexCount; i++) {
     InterpolationValue component = nullptr;
     if (i < list.length()) {
-      component = InterpolationValue(
-          InterpolableLength::MaybeConvertCSSValue(list.Item(i)));
+      const CSSValue& item = list.Item(i);
+      if (const auto* primitive_value = DynamicTo<CSSPrimitiveValue>(item)) {
+        primitive_value->AccumulateLengthUnitTypes(types);
+        if (primitive_value->IsElementDependent()) {
+          needs_tree_counting_checker = true;
+        }
+      }
+      component =
+          InterpolationValue(InterpolableLength::MaybeConvertCSSValue(item));
       if (!component)
         return nullptr;
     } else {
       component = InterpolationValue(InterpolableLength::CreateNeutral());
     }
     result->Set(i, std::move(component.interpolable_value));
+  }
+  if (InterpolationType::ConversionChecker* length_units_checker =
+          LengthUnitsChecker::MaybeCreate(types, state)) {
+    conversion_checkers.push_back(length_units_checker);
+  }
+  if (needs_tree_counting_checker) {
+    conversion_checkers.push_back(
+        TreeCountingChecker::Create(state.CssToLengthConversionData()));
   }
   return InterpolationValue(result);
 }

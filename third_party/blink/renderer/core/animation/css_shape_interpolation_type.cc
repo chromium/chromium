@@ -11,6 +11,7 @@
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/stack_allocated.h"
+#include "base/memory/values_equivalent.h"
 #include "base/notreached.h"
 #include "third_party/blink/renderer/core/animation/css_position_axis_list_interpolation_type.h"
 #include "third_party/blink/renderer/core/animation/interpolable_length.h"
@@ -471,7 +472,7 @@ class InheritedShapeChecker
   bool IsValid(const StyleResolverState& state,
                const InterpolationValue& underlying) const final {
     auto info = GetShapeOrPath(*property_, *state.ParentStyle());
-    return info.shape == shape_.Get() && info.box == box_;
+    return base::ValuesEquivalent(info.shape, shape_.Get()) && info.box == box_;
   }
 
   const raw_ref<const CSSProperty, UnprotectedInRelease | DanglingUntriaged>
@@ -696,11 +697,11 @@ InterpolationValue CSSShapeInterpolationType::MaybeConvertInherit(
   }
 
   auto info = GetShapeOrPath(CssProperty(), *state.ParentStyle());
+  conversion_checkers.push_back(MakeGarbageCollected<InheritedShapeChecker>(
+      CssProperty(), info.shape, info.box));
   if (!info.shape) {
     return nullptr;
   }
-  conversion_checkers.push_back(MakeGarbageCollected<InheritedShapeChecker>(
-      CssProperty(), info.shape, info.box));
   return ConvertShapeOrPath(info, CssProperty(),
                             state.ParentStyle()->EffectiveZoom());
 }

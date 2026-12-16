@@ -70,8 +70,11 @@ class InheritedShapeChecker
     : public CSSInterpolationType::CSSConversionChecker {
  public:
   InheritedShapeChecker(const CSSProperty& property,
-                        const BasicShape* inherited_shape)
-      : property_(property), inherited_shape_(inherited_shape) {}
+                        const BasicShape* inherited_shape,
+                        ShapeReferenceBox inherited_box)
+      : property_(property),
+        inherited_shape_(inherited_shape),
+        inherited_box_(inherited_box) {}
 
   void Trace(Visitor* visitor) const override {
     visitor->Trace(inherited_shape_);
@@ -81,14 +84,15 @@ class InheritedShapeChecker
  private:
   bool IsValid(const StyleResolverState& state,
                const InterpolationValue&) const final {
-    return base::ValuesEquivalent(
-        inherited_shape_.Get(),
-        GetBasicShapeInfo(*property_, *state.ParentStyle()).shape);
+    BasicShapeInfo info = GetBasicShapeInfo(*property_, *state.ParentStyle());
+    return base::ValuesEquivalent(inherited_shape_.Get(), info.shape) &&
+           inherited_box_ == info.box;
   }
 
   const raw_ref<const CSSProperty, UnprotectedInRelease | DanglingUntriaged>
       property_;
   Member<const BasicShape> inherited_shape_;
+  const ShapeReferenceBox inherited_box_;
 };
 
 }  // namespace
@@ -123,8 +127,8 @@ InterpolationValue CSSBasicShapeInterpolationType::MaybeConvertInherit(
     const StyleResolverState& state,
     ConversionCheckers& conversion_checkers) const {
   auto info = GetBasicShapeInfo(CssProperty(), *state.ParentStyle());
-  conversion_checkers.push_back(
-      MakeGarbageCollected<InheritedShapeChecker>(CssProperty(), info.shape));
+  conversion_checkers.push_back(MakeGarbageCollected<InheritedShapeChecker>(
+      CssProperty(), info.shape, info.box));
   return basic_shape_interpolation_functions::MaybeConvertBasicShape(
       info, CssProperty(), state.ParentStyle()->EffectiveZoom());
 }

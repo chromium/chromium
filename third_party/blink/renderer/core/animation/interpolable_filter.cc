@@ -3,10 +3,14 @@
 // found in the LICENSE file.
 
 #include "third_party/blink/renderer/core/animation/interpolable_filter.h"
+
 #include "third_party/blink/renderer/core/animation/interpolable_length.h"
 #include "third_party/blink/renderer/core/animation/interpolable_shadow.h"
+#include "third_party/blink/renderer/core/animation/length_units_checker.h"
+#include "third_party/blink/renderer/core/animation/tree_counting_checker.h"
 #include "third_party/blink/renderer/core/css/css_function_value.h"
 #include "third_party/blink/renderer/core/css/css_identifier_value.h"
+#include "third_party/blink/renderer/core/css/css_primitive_value.h"
 #include "third_party/blink/renderer/core/css/css_shadow_value.h"
 #include "third_party/blink/renderer/core/css/css_value.h"
 #include "third_party/blink/renderer/core/css/resolver/filter_operation_resolver.h"
@@ -79,6 +83,26 @@ InterpolableNumber* CreateDefaultValue(CSSValueID type) {
           0, CSSPrimitiveValue::UnitType::kDegrees);
     default:
       NOTREACHED();
+  }
+}
+
+void AddPrimitiveConversionCheckers(
+    const CSSValue& item,
+    const StyleResolverState& state,
+    InterpolationType::ConversionCheckers& conversion_checkers) {
+  const auto* primitive_value = DynamicTo<CSSPrimitiveValue>(item);
+  if (!primitive_value) {
+    return;
+  }
+  CSSPrimitiveValue::LengthTypeFlags types;
+  primitive_value->AccumulateLengthUnitTypes(types);
+  if (InterpolationType::ConversionChecker* length_units_checker =
+          LengthUnitsChecker::MaybeCreate(types, state)) {
+    conversion_checkers.push_back(length_units_checker);
+  }
+  if (primitive_value->IsElementDependent()) {
+    conversion_checkers.push_back(
+        TreeCountingChecker::Create(state.CssToLengthConversionData()));
   }
 }
 
@@ -166,15 +190,24 @@ InterpolableFilter* InterpolableFilter::MaybeConvertCSSValue(
     case FilterOperation::OperationType::kSaturate:
     case FilterOperation::OperationType::kSepia:
     case FilterOperation::OperationType::kHueRotate:
-      value = filter.length() > 0 ? ConvertFilterOperationToInterpolableNumber(
-                                        filter.FunctionType(), filter.Item(0))
-                                  : CreateDefaultValue(filter.FunctionType());
+      if (filter.length() > 0) {
+        const CSSValue& item = filter.Item(0);
+        AddPrimitiveConversionCheckers(item, state, conversion_checkers);
+        value = ConvertFilterOperationToInterpolableNumber(
+            filter.FunctionType(), item);
+      } else {
+        value = CreateDefaultValue(filter.FunctionType());
+      }
       break;
 
     case FilterOperation::OperationType::kBlur:
-      value = filter.length() > 0
-                  ? InterpolableLength::MaybeConvertCSSValue(filter.Item(0))
-                  : InterpolableLength::CreateNeutral();
+      if (filter.length() > 0) {
+        const CSSValue& item = filter.Item(0);
+        AddPrimitiveConversionCheckers(item, state, conversion_checkers);
+        value = InterpolableLength::MaybeConvertCSSValue(item);
+      } else {
+        value = InterpolableLength::CreateNeutral();
+      }
       break;
 
     case FilterOperation::OperationType::kDropShadow:

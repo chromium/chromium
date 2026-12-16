@@ -9,8 +9,11 @@
 #include "third_party/blink/renderer/core/animation/css_color_interpolation_type.h"
 #include "third_party/blink/renderer/core/animation/interpolable_color.h"
 #include "third_party/blink/renderer/core/animation/interpolable_value.h"
+#include "third_party/blink/renderer/core/animation/length_units_checker.h"
+#include "third_party/blink/renderer/core/animation/tree_counting_checker.h"
 #include "third_party/blink/renderer/core/animation/underlying_value.h"
 #include "third_party/blink/renderer/core/css/css_identifier_value.h"
+#include "third_party/blink/renderer/core/css/css_primitive_value.h"
 #include "third_party/blink/renderer/core/css/css_shadow_value.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver_state.h"
 #include "ui/gfx/geometry/point_f.h"
@@ -111,6 +114,28 @@ InterpolableShadow* InterpolableShadow::MaybeConvertCSSValue(
   // If any of the conversations failed, we can't represent this CSSValue.
   if (!x || !y || !blur || !spread || !color) {
     return nullptr;
+  }
+
+  CSSPrimitiveValue::LengthTypeFlags types;
+  bool needs_tree_counting_checker = false;
+  for (const CSSPrimitiveValue* length_value :
+       {shadow->x.Get(), shadow->y.Get(), shadow->blur.Get(),
+        shadow->spread.Get()}) {
+    if (!length_value) {
+      continue;
+    }
+    length_value->AccumulateLengthUnitTypes(types);
+    if (length_value->IsElementDependent()) {
+      needs_tree_counting_checker = true;
+    }
+  }
+  if (InterpolationType::ConversionChecker* length_units_checker =
+          LengthUnitsChecker::MaybeCreate(types, state)) {
+    conversion_checkers.push_back(length_units_checker);
+  }
+  if (needs_tree_counting_checker) {
+    conversion_checkers.push_back(
+        TreeCountingChecker::Create(state.CssToLengthConversionData()));
   }
 
   return MakeGarbageCollected<InterpolableShadow>(x, y, blur, spread, color,

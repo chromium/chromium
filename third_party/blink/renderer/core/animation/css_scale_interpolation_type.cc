@@ -52,12 +52,12 @@ class InheritedScaleChecker
  private:
   bool IsValid(const StyleResolverState& state,
                const InterpolationValue&) const final {
-    if (state.ParentStyle()->Scale()) {
-      return state.ParentStyle()->Scale()->X() != scales_[0] &&
-             state.ParentStyle()->Scale()->Y() != scales_[1] &&
-             state.ParentStyle()->Scale()->Z() != scales_[2];
+    const ScaleTransformOperation* scale = state.ParentStyle()->Scale();
+    if (!scale) {
+      return is_none_;
     }
-    return is_none_;
+    return !is_none_ && scale->X() == scales_[0] && scale->Y() == scales_[1] &&
+           scale->Z() == scales_[2];
   }
 
   bool is_none_;
