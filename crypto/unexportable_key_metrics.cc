@@ -4,6 +4,7 @@
 
 #include "crypto/unexportable_key_metrics.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -14,6 +15,7 @@
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/functional/function_ref.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
@@ -27,6 +29,7 @@
 #if BUILDFLAG(IS_WIN)
 #include "crypto/unexportable_key_win.h"
 #elif BUILDFLAG(IS_MAC)
+#include "crypto/apple/secure_enclave_mldsa_probe.h"
 #include "crypto/apple/unexportable_key_apple.h"
 #endif
 
@@ -35,6 +38,13 @@ namespace crypto {
 namespace {
 
 using internal::KeyAlgorithm;
+using internal::SecureEnclaveKeyAlgorithmResult;
+using internal::SecureEnclaveKeyOperationResult;
+
+// Probes ML-DSA keys on the Secure Enclave. Returns no results when the Secure
+// Enclave does not offer ML-DSA.
+using SecureEnclaveMldsaProbe =
+    base::FunctionRef<std::vector<SecureEnclaveKeyAlgorithmResult>()>;
 
 #if BUILDFLAG(IS_APPLE)
 // Appended to the keychain access group to form the application tag of the
@@ -199,7 +209,43 @@ void MeasureKeyOperations(UnexportableKeyProvider& provider,
           : KeySupport::kUnsupported);
 }
 
-void MeasureTpmOperationsInternal(UnexportableKeyProvider::Config config) {
+#if BUILDFLAG(IS_MAC)
+// Records the ML-DSA results of the Secure Enclave probe. An algorithm without
+// a result is one the Secure Enclave does not offer: it is recorded as
+// unsupported, without any operation samples.
+void RecordSecureEnclaveMldsaKeys(
+    const std::vector<SecureEnclaveKeyAlgorithmResult>& results) {
+  for (KeyAlgorithm algorithm :
+       {KeyAlgorithm::kMldsa65, KeyAlgorithm::kMldsa87}) {
+    auto record_operation = [algorithm](
+                                UnexportableKeyOperation operation,
+                                const SecureEnclaveKeyOperationResult& result) {
+      RecordKeyOperation(algorithm, operation, result.duration,
+                         result.success ? KeyOperationResult::kSuccess
+                                        : KeyOperationResult::kFailure);
+    };
+
+    bool supported = false;
+    if (auto it = std::ranges::find(
+            results, algorithm, &SecureEnclaveKeyAlgorithmResult::algorithm);
+        it != results.end()) {
+      record_operation(UnexportableKeyOperation::kNewKeyCreation,
+                       it->new_key_creation);
+      if (it->message_signing) {
+        record_operation(UnexportableKeyOperation::kMessageSigning,
+                         *it->message_signing);
+        supported = it->message_signing->success;
+      }
+    }
+    RecordKeySupport(algorithm, supported ? KeySupport::kSupported
+                                          : KeySupport::kUnsupported);
+  }
+}
+#endif  // BUILDFLAG(IS_MAC)
+
+void MeasureTpmOperationsInternal(
+    UnexportableKeyProvider::Config config,
+    SecureEnclaveMldsaProbe secure_enclave_mldsa_probe) {
 #if BUILDFLAG(IS_WIN)
   base::UmaHistogramEnumeration("Crypto.KeyHardwareSupport.Win",
                                 GetKeyHardwareSupportWin());
@@ -291,14 +337,22 @@ void MeasureTpmOperationsInternal(UnexportableKeyProvider::Config config) {
       RecordKeySupport(key_algorithm, KeySupport::kUnsupported);
     }
   }
+
+#if BUILDFLAG(IS_MAC)
+  // The provider has no ML-DSA keys yet, so these are measured on ephemeral
+  // Secure Enclave keys that never reach the keychain.
+  RecordSecureEnclaveMldsaKeys(secure_enclave_mldsa_probe());
+#endif  // BUILDFLAG(IS_MAC)
 }
 
 }  // namespace
 
 namespace internal {
 
-void MeasureTpmOperationsInternalForTesting() {
-  MeasureTpmOperationsInternal(/*config=*/{});
+void MeasureTpmOperationsInternalForTesting(
+    UnexportableKeyProvider::Config config,
+    SecureEnclaveMldsaProbe secure_enclave_mldsa_probe) {
+  MeasureTpmOperationsInternal(std::move(config), secure_enclave_mldsa_probe);
 }
 
 }  // namespace internal
@@ -328,7 +382,14 @@ std::string AlgorithmToString(sign::SignatureKind algorithm) {
 }
 
 void MaybeMeasureTpmOperations(UnexportableKeyProvider::Config config) {
-  MeasureTpmOperationsInternal(std::move(config));
+#if BUILDFLAG(IS_MAC)
+  MeasureTpmOperationsInternal(std::move(config),
+                               &apple::ProbeSecureEnclaveMldsaKeysMac);
+#else
+  MeasureTpmOperationsInternal(std::move(config), [] {
+    return std::vector<SecureEnclaveKeyAlgorithmResult>();
+  });
+#endif  // BUILDFLAG(IS_MAC)
 }
 
 }  // namespace crypto

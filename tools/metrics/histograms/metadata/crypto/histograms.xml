@@ -34,11 +34,15 @@ chromium-metrics-reviews@google.com.
       summary="ML-DSA-44, pure with empty context (Windows Software Key
                Storage Provider only)"/>
   <variant name="MLDSA_65"
-      summary="ML-DSA-65, pure with empty context (Windows Software Key
-               Storage Provider only)"/>
+      summary="ML-DSA-65, pure with empty context (on Windows: Software Key
+               Storage Provider only; on macOS: an ephemeral Secure Enclave
+               key, for which only NewKeyCreation and MessageSigning are
+               recorded, and which is unsupported before macOS 26)"/>
   <variant name="MLDSA_87"
-      summary="ML-DSA-87, pure with empty context (Windows Software Key
-               Storage Provider only)"/>
+      summary="ML-DSA-87, pure with empty context (on Windows: Software Key
+               Storage Provider only; on macOS: an ephemeral Secure Enclave
+               key, for which only NewKeyCreation and MessageSigning are
+               recorded, and which is unsupported before macOS 26)"/>
   <variant name="RSA2048_PKCS1_SHA256"
       summary="RSA-2048 with PKCS#1 v1.5 and SHA-256"/>
   <variant name="RSA3072_PKCS1_SHA256"

@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "base/functional/function_ref.h"
 #include "base/notreached.h"
 #include "base/time/time.h"
 #include "crypto/crypto_export.h"
@@ -182,9 +183,6 @@ enum class MacKeyHardwareSupport {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/crypto/enums.xml:MacKeyHardwareSupport)
 
-// Exported for testing
-CRYPTO_EXPORT void MeasureTpmOperationsInternalForTesting();
-
 // Key algorithms measured by provider-path key telemetry histograms and by
 // `ProbeSoftwareKeysWin()`.
 // LINT.IfChange(KeyAlgorithm)
@@ -276,6 +274,31 @@ struct SoftwareKeyProbeResult {
   std::optional<int32_t> provider_open_error;
   std::vector<SoftwareKeyAlgorithmResult> algorithms;
 };
+
+// Result of a single operation on an ephemeral macOS Secure Enclave key.
+struct SecureEnclaveKeyOperationResult {
+  bool success = false;
+  // Wall-clock duration of the operation, whether or not it succeeded.
+  base::TimeDelta duration;
+};
+
+// Results of probing one algorithm on an ephemeral macOS Secure Enclave key.
+struct SecureEnclaveKeyAlgorithmResult {
+  KeyAlgorithm algorithm = KeyAlgorithm::kMldsa65;
+  SecureEnclaveKeyOperationResult new_key_creation;
+  // Populated only when `new_key_creation` succeeded. Succeeds only if the
+  // signature also verifies in-process; the duration covers signing alone.
+  std::optional<SecureEnclaveKeyOperationResult> message_signing;
+};
+
+// Exported for testing. `secure_enclave_mldsa_probe` replaces
+// `apple::ProbeSecureEnclaveMldsaKeysMac()`, which only macOS calls. By
+// default it reports that the Secure Enclave does not offer ML-DSA.
+CRYPTO_EXPORT void MeasureTpmOperationsInternalForTesting(
+    UnexportableKeyProvider::Config config = {},
+    base::FunctionRef<std::vector<SecureEnclaveKeyAlgorithmResult>()>
+        secure_enclave_mldsa_probe =
+            [] { return std::vector<SecureEnclaveKeyAlgorithmResult>(); });
 }  // namespace internal
 
 }  // namespace crypto

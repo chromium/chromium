@@ -10,6 +10,21 @@ if (is_ios) {
   import("//build/config/apple/mobile_config.gni")  # For `target_platform`
 }
 
+if (is_mac) {
+  import("//build/config/apple/swift_source_set.gni")
+
+  # CryptoKit has no C or Objective-C interface, so Secure Enclave ML-DSA keys
+  # are reached through this Swift class, which Objective-C++ code calls.
+  swift_source_set("secure_enclave_mldsa_swift") {
+    sources = [ "apple/secure_enclave_mldsa.swift" ]
+    frameworks = [
+      "CryptoKit.framework",
+      "Foundation.framework",
+    ]
+    visibility = [ ":crypto" ]
+  }
+}
+
 buildflag_header("buildflags") {
   header = "crypto_buildflags.h"
   flags = [
@@ -129,10 +144,13 @@ component("crypto") {
       sources += [
         "apple/scoped_lacontext.h",
         "apple/scoped_lacontext.mm",
+        "apple/secure_enclave_mldsa_probe.h",
+        "apple/secure_enclave_mldsa_probe.mm",
         "apple/security_framework_lock.cc",
         "apple/security_framework_lock.h",
         "user_verifying_key_mac.mm",
       ]
+      deps += [ ":secure_enclave_mldsa_swift" ]
     }
 
     if (!(is_ios && target_platform == "tvos")) {

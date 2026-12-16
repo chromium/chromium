@@ -33,6 +33,7 @@
 #if BUILDFLAG(IS_MAC)
 #include "base/check_deref.h"
 #include "crypto/apple/scoped_fake_keychain_v2.h"
+#include "crypto/apple/secure_enclave_mldsa_probe.h"
 #elif BUILDFLAG(IS_WIN)
 #include <winerror.h>
 
@@ -680,7 +681,7 @@ TEST(UnexportableKeyMetricMacTest, KeyHardwareSupportSecureEnclave) {
   apple::ScopedFakeKeychainV2 scoped_fake_keychain(kTestKeychainAccessGroup);
   base::HistogramTester histogram_tester;
 
-  MaybeMeasureTpmOperations(
+  internal::MeasureTpmOperationsInternalForTesting(
       {.keychain_access_group = kTestKeychainAccessGroup});
 
   histogram_tester.ExpectUniqueSample(
@@ -699,14 +700,108 @@ TEST(UnexportableKeyMetricMacTest, KeyHardwareSupportSecureEnclave) {
   EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
                   "Crypto.UnexportableKeyOperationDuration."),
               SizeIs(kAllOperations.size()));
-  // The Secure Enclave only has ECDSA P-256 keys.
+  // The Secure Enclave has no other classical keys, and the default probe
+  // reports that it does not offer ML-DSA.
   histogram_tester.ExpectUniqueSample(
       "Crypto.UnexportableKeySupport.ECDSA_P384_SHA384.Hardware", false, 1);
   histogram_tester.ExpectUniqueSample(
       "Crypto.UnexportableKeySupport.RSA2048_PKCS1_SHA256.Hardware", false, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.MLDSA_65.Hardware", false, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.MLDSA_87.Hardware", false, 1);
   EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
                   "Crypto.UnexportableKeySupport."),
+              SizeIs(5));
+}
+
+// Tests that the results of the Secure Enclave ML-DSA probe are recorded.
+TEST(UnexportableKeyMetricMacTest, RecordsSecureEnclaveMldsaKeys) {
+  apple::ScopedFakeKeychainV2 scoped_fake_keychain(kTestKeychainAccessGroup);
+  base::HistogramTester histogram_tester;
+
+  internal::MeasureTpmOperationsInternalForTesting(
+      {.keychain_access_group = kTestKeychainAccessGroup}, [] {
+        return std::vector<internal::SecureEnclaveKeyAlgorithmResult>{
+            {.algorithm = internal::KeyAlgorithm::kMldsa65,
+             .new_key_creation = {.success = true},
+             .message_signing = {{.success = true}}},
+            {.algorithm = internal::KeyAlgorithm::kMldsa87,
+             .new_key_creation = {.success = true},
+             .message_signing = {{.success = true}}},
+        };
+      });
+
+  for (std::string_view algorithm : {"MLDSA_65", "MLDSA_87"}) {
+    SCOPED_TRACE(algorithm);
+    histogram_tester.ExpectUniqueSample(
+        absl::StrFormat("Crypto.UnexportableKeySupport.%s.Hardware", algorithm),
+        true, 1);
+    ExpectKeyOperationSuccess(histogram_tester, algorithm, "NewKeyCreation");
+    ExpectKeyOperationSuccess(histogram_tester, algorithm, "MessageSigning");
+  }
+  // Nothing else is recorded for ML-DSA keys.
+  EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
+                  "Crypto.UnexportableKeyOperationSuccess.MLDSA_"),
+              SizeIs(4));
+}
+
+// Tests that a failed operation of the Secure Enclave ML-DSA probe is recorded
+// and makes the algorithm unsupported.
+TEST(UnexportableKeyMetricMacTest, RecordsSecureEnclaveMldsaFailures) {
+  apple::ScopedFakeKeychainV2 scoped_fake_keychain(kTestKeychainAccessGroup);
+  base::HistogramTester histogram_tester;
+
+  internal::MeasureTpmOperationsInternalForTesting(
+      {.keychain_access_group = kTestKeychainAccessGroup}, [] {
+        return std::vector<internal::SecureEnclaveKeyAlgorithmResult>{
+            {.algorithm = internal::KeyAlgorithm::kMldsa65,
+             .new_key_creation = {.success = false}},
+            {.algorithm = internal::KeyAlgorithm::kMldsa87,
+             .new_key_creation = {.success = true},
+             .message_signing = {{.success = false}}},
+        };
+      });
+
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.MLDSA_65.Hardware", false, 1);
+  ExpectKeyOperationFailure(histogram_tester, "MLDSA_65", "NewKeyCreation");
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.MLDSA_87.Hardware", false, 1);
+  ExpectKeyOperationSuccess(histogram_tester, "MLDSA_87", "NewKeyCreation");
+  ExpectKeyOperationFailure(histogram_tester, "MLDSA_87", "MessageSigning");
+  // Signing is not attempted without a key.
+  EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
+                  "Crypto.UnexportableKeyOperationSuccess.MLDSA_"),
               SizeIs(3));
+}
+
+// Tests that startup runs the real Secure Enclave ML-DSA probe and records its
+// results. Whether the Secure Enclave offers ML-DSA depends on the machine.
+TEST(UnexportableKeyMetricMacTest, MeasuresSecureEnclaveMldsaKeys) {
+  apple::ScopedFakeKeychainV2 scoped_fake_keychain(kTestKeychainAccessGroup);
+  const bool has_mldsa = !apple::ProbeSecureEnclaveMldsaKeysMac().empty();
+  base::HistogramTester histogram_tester;
+
+  MaybeMeasureTpmOperations(
+      {.keychain_access_group = kTestKeychainAccessGroup});
+
+  for (std::string_view algorithm : {"MLDSA_65", "MLDSA_87"}) {
+    SCOPED_TRACE(algorithm);
+    histogram_tester.ExpectUniqueSample(
+        absl::StrFormat("Crypto.UnexportableKeySupport.%s.Hardware", algorithm),
+        has_mldsa, 1);
+    if (has_mldsa) {
+      ExpectKeyOperationSuccess(histogram_tester, algorithm, "NewKeyCreation");
+      ExpectKeyOperationSuccess(histogram_tester, algorithm, "MessageSigning");
+    }
+  }
+  EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
+                  "Crypto.UnexportableKeyOperationSuccess.MLDSA_"),
+              SizeIs(has_mldsa ? 4 : 0));
+  EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
+                  "Crypto.UnexportableKeyOperationDuration.MLDSA_"),
+              SizeIs(has_mldsa ? 4 : 0));
 }
 
 TEST(UnexportableKeyMetricMacTest, KeyHardwareSupportNoSecureEnclave) {
