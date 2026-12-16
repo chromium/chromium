@@ -112,13 +112,10 @@ AppModalDialogController::~AppModalDialogController() {
   // the next dialog in the queue). Invalidate weak pointers first so that any
   // such code, as well as any stack frame holding a weak pointer to `this`,
   // sees this dialog as already gone instead of as a half-destroyed object.
+  //
+  // TODO(crbug.com/597339904): This is a fallback in case the above CHECK is
+  // hit. Remove it if that never happens in practice.
   weak_ptr_factory_.InvalidateWeakPtrs();
-
-  // TODO(crbug.com/597339904): If this wasn't the active dialog,
-  // `CompleteDialog()` is a no-op. If it was owned by `view_`, `OnAccept()` and
-  // `OnCancel()` both call `CompleteDialog()` already. Add a `CompleteDialog()`
-  // call to `OnClose()`, so that the call below becomes purely a fallback for
-  // paths where the above CHECK is hit.
   CompleteDialog();
 }
 
@@ -238,6 +235,15 @@ void AppModalDialogController::OnAccept(const std::u16string& prompt_text,
 
 void AppModalDialogController::OnClose() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  // See the comment in `OnCancel()`: `CompleteDialog()` can destroy `this`.
+  base::WeakPtr<AppModalDialogController> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  CompleteDialog();
+  if (!weak_this) {
+    return;
+  }
+
   NotifyDelegate(/*success=*/false, std::u16string(),
                  /*suppress_js_messages=*/false);
 }

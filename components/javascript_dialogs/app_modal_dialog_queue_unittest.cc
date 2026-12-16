@@ -457,8 +457,7 @@ class AppModalDialogQueueCloseMethodTest
 
     switch (GetParam()) {
       case CloseMethod::kInvalidate:
-      case CloseMethod::kOnClose:
-        // These methods invoke the close callback before `ShowNextDialog()`,
+        // This method invokes the close callback before `ShowNextDialog()`,
         // so `closing_dialog` is still active but not valid.
         ExpectDialogIsShowing(closing_dialog, /*expect_valid=*/false);
         if (next_dialog) {
@@ -468,6 +467,7 @@ class AppModalDialogQueueCloseMethodTest
         return;
       case CloseMethod::kOnAccept:
       case CloseMethod::kOnCancel:
+      case CloseMethod::kOnClose:
         // These methods invoke the close callback after `ShowNextDialog()`, so
         // `next_dialog` (if any) is now active.
         ExpectDialogNoLongerShowing(closing_dialog);
@@ -524,19 +524,9 @@ TEST_P(AppModalDialogQueueCloseMethodTest, SingleDialog) {
 
   // The active dialog is owned by its view, so it outlives the cancellation.
   ASSERT_TRUE(dialog_ptr);
-  if (GetParam() == CloseMethod::kOnClose) {
-    // `OnClose()` doesn't call `ShowNextDialog()` until the view deletes it, so
-    // the state is the same as in the close callback.
-    // TODO(crbug.com/597339904): Make `OnClose()` work like `OnAccept()`.
-    ExpectCloseCallbackState(dialog_ptr, /*next_dialog=*/nullptr);
-    view.reset();
-    EXPECT_FALSE(dialog_ptr);
-  } else {
-    ExpectDialogNoLongerShowing(dialog_ptr);
-  }
+  ExpectDialogNoLongerShowing(dialog_ptr);
 
-  // After the close callback runs (or the view is deleted), the dialog is
-  // closed.
+  // After the close callback runs the dialog is closed.
   EXPECT_FALSE(queue->HasActiveDialog());
   EXPECT_EQ(queue->active_dialog(), nullptr);
   EXPECT_EQ(queue->GetNumQueuedDialogsForTesting(), 0u);
@@ -592,20 +582,9 @@ TEST_P(AppModalDialogQueueCloseMethodTest, QueuedDialogs) {
 
   // The active dialog is owned by its view, so it outlives the cancellation.
   ASSERT_TRUE(dialog1_ptr);
-  if (GetParam() == CloseMethod::kOnClose) {
-    // `OnClose()` doesn't call `ShowNextDialog()` until the view deletes it, so
-    // the state is the same as in the close callback.
-    // TODO(crbug.com/597339904): Make `OnClose()` work like `OnAccept()`.
-    ExpectCloseCallbackState(dialog1_ptr, /*next_dialog=*/dialog2_ptr);
-    view1.reset();
-    EXPECT_FALSE(dialog1_ptr);
-  } else {
-    // The active dialog still exists, but should be detached from its view.
-    ExpectDialogNoLongerShowing(dialog1_ptr);
-  }
+  ExpectDialogNoLongerShowing(dialog1_ptr);
 
-  // After the close callback runs (or the view is deleted), dialog 1 is closed
-  // and dialog 2 is active.
+  // After the close callback runs, dialog 1 is closed and dialog 2 is active.
   ExpectDialogIsShowing(dialog2_ptr);
   EXPECT_EQ(queue->GetNumQueuedDialogsForTesting(), 0u);
   EXPECT_TRUE(view2);
@@ -632,9 +611,7 @@ TEST_P(AppModalDialogQueueCloseMethodTest, DuplicateOnClose) {
 
   // Put two more dialogs in the queue: closing `dialog1` should invoke
   // `ShowNextDialog()` and show `dialog2`, but the second `OnClose()` should
-  // NOT invoke `ShowNextDialog()` again. (Currently `OnClose()` doesn't
-  // directly invoke `ShowNextDialog()` at all. This check is defensive in case
-  // that changes.)
+  // NOT invoke `ShowNextDialog()` again.
   std::unique_ptr<FakeView> view2;
   auto dialog2 =
       std::make_unique<CallbackDialogController>(&view2, base::DoNothing());
@@ -652,11 +629,10 @@ TEST_P(AppModalDialogQueueCloseMethodTest, DuplicateOnClose) {
   dialog1_ptr->OnClose();
   EXPECT_EQ(callback_count1, 1u);
 
-  // `OnClose()` doesn't call `ShowNextDialog()` until the view deletes it. Do
-  // that now and ensure `ShowNextDialog()` was called only once, leaving
-  // `dialog2` active, not `dialog3`.
-  EXPECT_FALSE(dialog1_ptr->IsValid());
-  view1.reset();
+  // The active dialog is owned by its view, so it outlives both cancellations.
+  // Ensure `ShowNextDialog()` was called only once, leaving `dialog2` active,
+  // not `dialog3`.
+  ExpectDialogNoLongerShowing(dialog1_ptr);
   ExpectDialogIsShowing(dialog2_ptr);
 
   InvalidateAllDialogs();
