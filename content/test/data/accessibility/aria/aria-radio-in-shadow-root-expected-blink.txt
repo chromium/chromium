@@ -1,7 +1,7 @@
 rootWebArea
 ++genericContainer ignored
 ++++genericContainer ignored
-++++++radioGroup name='Group One' setSize=3
+++++++radioGroup name='Group One'
 ++++++++heading name='Group One'
 ++++++++++staticText name='Group One'
 ++++++++++++inlineTextBox name='Group One'
@@ -15,7 +15,7 @@ rootWebArea
 ++++++++++genericContainer ignored
 ++++++++++++staticText name='Blue'
 ++++++++++++++inlineTextBox name='Blue'
-++++++radioGroup name='Group Two' setSize=3
+++++++radioGroup name='Group Two'
 ++++++++genericContainer ignored
 ++++++++++heading name='Group Two'
 ++++++++++++staticText name='Group Two'
@@ -30,7 +30,7 @@ rootWebArea
 ++++++++++++genericContainer ignored
 ++++++++++++++staticText name='Blue'
 ++++++++++++++++inlineTextBox name='Blue'
-++++++radioGroup name='Group with aria-setsize and aria-posinset' setSize=8
+++++++radioGroup name='Group with aria-setsize and aria-posinset'
 ++++++++genericContainer ignored
 ++++++++++heading name='Group with aria-setsize and aria-posinset'
 ++++++++++++staticText name='Group with aria-setsize and aria-posinset'

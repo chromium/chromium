@@ -1,5 +1,5 @@
 [document web]
-++[panel] name='Dog Names' setsize:3
+++[panel] name='Dog Names'
 ++++[radio button] name='Fido' checkable checkable:true posinset:2 setsize:3
 ++++[radio button] name='Scout' checkable checkable:true posinset:3 setsize:3
 ++[section] name='Pet Names'

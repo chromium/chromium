@@ -1,7 +1,7 @@
 rootWebArea
 ++genericContainer ignored
 ++++genericContainer ignored
-++++++radioGroup name='Dog Names' setSize=3
+++++++radioGroup name='Dog Names'
 ++++++++radioButton name='Fido' setSize=3 posInSet=2 checkedState=false radioGroupIds=radioButton,radioButton
 ++++++++++staticText name='Fido'
 ++++++++++++inlineTextBox name='Fido'

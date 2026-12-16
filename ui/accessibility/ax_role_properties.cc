@@ -808,6 +808,9 @@ bool IsSelectSupported(const ax::mojom::Role role) {
   }
 }
 
+// These roles are set-like in that they support the attribute kSetSize, and
+// kSetSize can be calculated from the AXTree based on the node's unignored
+// children.
 bool IsSetLike(const ax::mojom::Role role) {
   switch (role) {
     case ax::mojom::Role::kComboBoxSelect:
@@ -822,7 +825,6 @@ bool IsSetLike(const ax::mojom::Role role) {
     case ax::mojom::Role::kMenuBar:
     case ax::mojom::Role::kMenuListPopup:
     case ax::mojom::Role::kPopUpButton:
-    case ax::mojom::Role::kRadioGroup:
     case ax::mojom::Role::kTabList:
     case ax::mojom::Role::kTree:
     case ax::mojom::Role::kTreeGrid:

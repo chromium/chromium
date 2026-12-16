@@ -4153,7 +4153,7 @@ TEST(AXTreeTest, SetSizePosInSetRadioButtons) {
 
   AXNode* radiogroup1 = tree.GetFromId(4);
   EXPECT_FALSE(radiogroup1->GetPosInSet());
-  EXPECT_OPTIONAL_EQ(4, radiogroup1->GetSetSize());
+  EXPECT_FALSE(radiogroup1->GetSetSize());
   AXNode* recipes_button1 = tree.GetFromId(5);
   EXPECT_OPTIONAL_EQ(1, recipes_button1->GetPosInSet());
   EXPECT_OPTIONAL_EQ(4, recipes_button1->GetSetSize());

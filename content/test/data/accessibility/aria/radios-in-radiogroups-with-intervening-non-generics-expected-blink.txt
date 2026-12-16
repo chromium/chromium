@@ -1,10 +1,10 @@
 rootWebArea
 ++genericContainer ignored
 ++++genericContainer ignored
-++++++radioGroup name='Summary of radios' setSize=4
+++++++radioGroup name='Summary of radios'
 ++++++++details
 ++++++++++genericContainer ignored
-++++++++++++disclosureTriangle name='Summary of radios' setSize=4 posInSet=1
+++++++++++++disclosureTriangle name='Summary of radios' setSize=1 posInSet=1
 ++++++++++++++listMarker ignored
 ++++++++++++++++staticText ignored
 ++++++++++++++staticText name='Summary of radios'
@@ -19,7 +19,7 @@ rootWebArea
 ++++++++++++radioButton name='Louie' setSize=3 posInSet=3 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
 ++++++++++++++staticText name='Louie'
 ++++++++++++++++inlineTextBox name='Louie'
-++++++radioGroup name='foo radiogroup bar' setSize=0
+++++++radioGroup name='foo radiogroup bar'
 ++++++++genericContainer
 ++++++++++staticText name='foo radiogroup bar'
 ++++++++++++inlineTextBox name='foo radiogroup bar'
@@ -42,7 +42,7 @@ rootWebArea
 ++++++++++++radioButton name='Louie' setSize=3 posInSet=3 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
 ++++++++++++++staticText name='Louie'
 ++++++++++++++++inlineTextBox name='Louie'
-++++++radioGroup name='outer group' setSize=0
+++++++radioGroup name='outer group'
 ++++++++genericContainer
 ++++++++++staticText name='outer group'
 ++++++++++++inlineTextBox name='outer group'
@@ -59,7 +59,7 @@ rootWebArea
 ++++++++++++radioButton name='Dewey' setSize=3 posInSet=2 checkedState=false radioGroupIds=radioButton,radioButton,radioButton
 ++++++++++++++staticText name='Dewey'
 ++++++++++++++++inlineTextBox name='Dewey'
-++++++++++++radioGroup name='inner group' setSize=2
+++++++++++++radioGroup name='inner group'
 ++++++++++++++none ignored
 ++++++++++++++++none ignored
 ++++++++++++++++++staticText name='%E2%97%A6 '
