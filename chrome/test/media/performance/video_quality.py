@@ -56,6 +56,13 @@ def _read_stats(path):
     return frames
 
 
+def _spread(items, count):
+    """Returns up to `count` items evenly spaced across `items`."""
+    if len(items) <= count:
+        return list(items)
+    return [items[i * len(items) // count] for i in range(count)]
+
+
 def aligned_frame_pairs(stats_dir, samples=DEFAULT_SAMPLES):
     """Returns sorted (recorded_index, reference_index) pairs.
 
@@ -74,8 +81,7 @@ def aligned_frame_pairs(stats_dir, samples=DEFAULT_SAMPLES):
     steady = [b for b in common if len(test[b]) <= typical + 1]
     if not steady:
         return []
-    step = max(1, len(steady) // samples)
-    chosen = steady[::step][:samples]
+    chosen = _spread(steady, samples)
     # Middle copy of each barcode on screen avoids frames caught mid-switch.
     return [(test[b][len(test[b]) // 2], ref[b][0]) for b in chosen]
 
@@ -145,17 +151,16 @@ def _gray_clip(frames_pattern, frame_count, path):
 
     Spreading them out avoids judging placement on a run of flat scenes.
     """
-    step = max(1, frame_count // _MATCH_FRAMES)
+    picks = _spread(range(frame_count), _MATCH_FRAMES)
+    select = '+'.join(f'eq(n\\,{i})' for i in picks)
     _run_ffmpeg(
         [
             '-i',
             frames_pattern,
             '-vf',
-            f'select=not(mod(n\\,{step}))',
+            f'select={select}',
             '-fps_mode',
             'passthrough',
-            '-frames:v',
-            str(_MATCH_FRAMES),
             '-pix_fmt',
             'gray',
             '-c:v',
@@ -209,7 +214,10 @@ def _locate_video(rec_pattern, ref_pattern, frame_count, ref_size, frame_size):
     cap_w, cap_h = frame_size
 
     def fit(w, x, y):
-        h = 2 * round(w * ref_h / ref_w / 2)
+        # Shrink the box, if needed, so it fits the capture at the
+        # reference aspect.
+        w = min(w, cap_w, 2 * int(cap_h * ref_w / ref_h / 2))
+        h = min(cap_h, 2 * round(w * ref_h / ref_w / 2))
         x = min(max(0, x), cap_w - w)
         y = min(max(0, y), cap_h - h)
         return (w, h, x, y)
@@ -270,11 +278,10 @@ def _locate_video(rec_pattern, ref_pattern, frame_count, ref_size, frame_size):
         by_height = 2 * round(mh * ref_w / ref_h / 2)
         if 16 <= by_height <= cap_w:
             starts.append(fit(by_height, mx, my))
-        best = max(
-            (b for b in starts if valid(b)),
-            key=lambda b: score(b, _COARSE_SIZE),
-            default=starts[0],
-        )
+        starts = [b for b in starts if valid(b)]
+        if not starts:
+            return None
+        best = max(starts, key=lambda b: score(b, _COARSE_SIZE))
     # Coarse, blurred steps keep the search out of local maxima while the
     # motion box can be far off (low-motion clips, flickering pages).
     best = descend(best, _COARSE_STEPS, _COARSE_SIZE, lock_aspect=True)

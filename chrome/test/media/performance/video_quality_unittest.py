@@ -67,6 +67,26 @@ class AlignedFramePairsTest(unittest.TestCase):
         _write_stats(self.dir, 'ref_stats_file.txt', [(9, [0])])
         self.assertEqual(video_quality.aligned_frame_pairs(self.dir), [])
 
+    def test_samples_span_the_whole_clip(self):
+        # Between `samples` and 2 * `samples` usable barcodes, a whole-number
+        # step of 1 would sample only the first part of the clip.
+        _write_stats(
+            self.dir,
+            'test_stats_file.txt',
+            [(b, [2 * b, 2 * b + 1]) for b in range(106)],
+        )
+        _write_stats(
+            self.dir, 'ref_stats_file.txt', [(b, [b]) for b in range(106)]
+        )
+
+        refs = [
+            ref for _, ref in video_quality.aligned_frame_pairs(self.dir, 60)
+        ]
+
+        self.assertEqual(len(refs), 60)
+        self.assertEqual(len(set(refs)), 60)
+        self.assertGreater(refs[-1], 95)
+
 
 class MeasureTest(unittest.TestCase):
     TRUE_BOX = (1432, 806, 12, 312)
@@ -74,6 +94,7 @@ class MeasureTest(unittest.TestCase):
     def setUp(self):
         self.calls = []
         self.motion = '1432:806:12:312'
+        self.capture_size = '2560x1600'
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir)
         _write_stats(
@@ -110,7 +131,7 @@ class MeasureTest(unittest.TestCase):
             graph = argv[argv.index('-lavfi') + 1]
             stderr = f'PSNR y:1 average:{self._match_score(graph):.3f}\n'
         elif argv[-1] == '-':
-            size = '2560x1600' if 'rec_' in args else '1920x1080'
+            size = self.capture_size if 'rec_' in args else '1920x1080'
             stderr = f'Stream #0:0: Video: png, rgb24, {size}, 25 fps\n'
         return subprocess.CompletedProcess(argv, 0, '', stderr)
 
@@ -144,10 +165,31 @@ class MeasureTest(unittest.TestCase):
         self.motion = '1430:806:13:311'
         self.assertEqual(self._measure()['crop'], '1432:806:12:312')
 
+    def test_start_box_is_shrunk_to_fit_a_short_capture(self):
+        # A wide motion box on a capture shorter than the video would need
+        # at the reference aspect must not reach ffmpeg out of bounds.
+        self.TRUE_BOX = (1420, 798, 0, 0)
+        self.motion = '2400:300:20:100'
+        self.capture_size = '2560x800'
+
+        crop = self._measure()['crop']
+
+        w, h, x, y = (int(v) for v in crop.split(':'))
+        self.assertLessEqual(y + h, 800)
+        self.assertLessEqual(x + w, 2560)
+        for call in self.calls:
+            graph = ' '.join(call)
+            for box in re.findall(r'crop=(\d+):(\d+):(\d+):(\d+)', graph):
+                bw, bh, bx, by = (int(v) for v in box)
+                self.assertLessEqual(by + bh, 800, graph)
+
     def test_selects_paired_frames_in_one_pass_per_video(self):
         self._measure()
         selects = [
-            c for c in self.calls if any(a.startswith('select=eq') for a in c)
+            c
+            for c in self.calls
+            if any(a.startswith('select=eq') for a in c)
+            and c[c.index('-i') + 1].endswith('.mp4')
         ]
         self.assertEqual(
             [c[c.index('-i') + 1] for c in selects], ['rec.mp4', 'ref.mp4']
