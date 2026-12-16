@@ -1126,19 +1126,6 @@ targets.legacy_basic_suite(
 )
 
 targets.legacy_basic_suite(
-    name = "gpu_webgl2_conformance_d3d11_passthrough_telemetry_tests",
-    tests = {
-        "webgl2_conformance_d3d11_passthrough_tests": targets.legacy_test_config(
-            swarming = targets.swarming(
-                # These tests currently take about an hour and fifteen minutes
-                # to run. Split them into roughly 5-minute shards.
-                shards = 20,
-            ),
-        ),
-    },
-)
-
-targets.legacy_basic_suite(
     name = "gpu_webgl2_conformance_metal_passthrough_graphite_telemetry_tests",
     tests = {
         "webgl2_conformance_metal_passthrough_graphite_tests": targets.legacy_test_config(

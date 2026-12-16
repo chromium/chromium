@@ -403,13 +403,6 @@
       },
     },
   },
-  'webgl2_conformance_d3d11_passthrough_tests': {
-    'remove_from': [
-      # Removed from V8 builder since WebGL 1 should provide reasonable
-      # upstream test coverage without the capacity hit from WebGL 2.
-      'Win V8 FYI Release (NVIDIA)',
-    ],
-  },
   'webgl2_conformance_gl_passthrough_ganesh_tests': {
     'remove_from': [
       'Mac V8 FYI Release (Intel)',

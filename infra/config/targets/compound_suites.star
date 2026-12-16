@@ -85,12 +85,12 @@ targets.legacy_compound_suite(
 )
 
 # This is functionally equivalent to the gpu_all_win_release_telemetry_tests
-# bundle, but is defined separately since V8 needs to use legacy suites for now.
+# bundle (minus WebGL 2, which is not run on V8), but is defined separately
+# since V8 needs to use legacy suites for now.
 targets.legacy_compound_suite(
     name = "gpu_v8_win_release_telemetry_tests",
     basic_suites = [
         "gpu_passthrough_telemetry_tests",
-        "gpu_webgl2_conformance_d3d11_passthrough_telemetry_tests",
 
         # Migrated individual tests below.
         # TODO(crbug.com/541312843): Remove this comment once all tests are
