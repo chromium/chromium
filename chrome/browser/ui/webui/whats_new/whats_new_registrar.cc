@@ -58,6 +58,8 @@ void RegisterWhatsNewModules(whats_new::WhatsNewRegistry* registry) {
   // M160
   registry->RegisterModule(
       WhatsNewModule(::features::kChroMenuSearch, "dljames@google.com"));
+  registry->RegisterModule(WhatsNewModule(::features::kTabGroupsFocusing,
+                                          "kunaldaftari@google.com"));
 }
 
 void RegisterWhatsNewEditions(whats_new::WhatsNewRegistry* registry) {
