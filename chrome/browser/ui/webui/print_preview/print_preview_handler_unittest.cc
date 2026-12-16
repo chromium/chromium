@@ -63,6 +63,7 @@
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui_controller.h"
@@ -774,6 +775,43 @@ class PrintPreviewHandlerTest : public testing::Test {
       const base::DictValue& settings = data.arg3()->GetDict();
       EXPECT_TRUE(settings.FindDict(kSettingCapabilities));
     }
+  }
+
+  base::DictValue GetSubframePreviewSettings(const GURL& top_url,
+                                             const std::u16string& top_title,
+                                             const GURL& subframe_url) {
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        initiator_web_contents_.get(), top_url);
+    initiator_web_contents_->UpdateTitleForEntry(
+        initiator_web_contents_->GetController().GetLastCommittedEntry(),
+        top_title);
+
+    content::RenderFrameHost* subframe =
+        content::RenderFrameHostTester::For(
+            initiator_web_contents_->GetPrimaryMainFrame())
+            ->AppendChild("subframe");
+    subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+        subframe_url, subframe);
+
+    auto* manager =
+        PrintViewManager::FromWebContents(initiator_web_contents_.get());
+    manager->PrintPreviewDone();
+    EXPECT_TRUE(manager->PrintPreviewNow(subframe, false));
+
+    Initialize();
+
+    base::test::TestFuture<void> future;
+    TestPrintPreviewPrintRenderFrame print_render_frame(
+        subframe->GetRemoteAssociatedInterfaces());
+    print_render_frame.SetCompletionClosure(future.GetCallback());
+
+    base::DictValue print_ticket = GetPrintPreviewTicket();
+    print_ticket.Set(kSettingHeaderFooterEnabled, true);
+    handler()->HandleGetPreview(
+        ConstructPreviewArgs("test-callback-id-1", print_ticket));
+    EXPECT_TRUE(future.Wait());
+
+    return print_render_frame.GetSettings().Clone();
   }
 
   blink::AssociatedInterfaceProvider*
@@ -1523,6 +1561,24 @@ TEST_F(PrintPreviewHandlerTest, GetPreviewFooterUrlForAttributedContents) {
 
   weak_factory.InvalidateWeakPtrs();
   EXPECT_EQ(GetPreviewFooterUrl(print_render_frame, 3), "");
+}
+
+TEST_F(PrintPreviewHandlerTest, GetPreviewSameOriginSubframeHeaderFooter) {
+  static constexpr std::string_view kTopUrl = "https://top.example/page";
+  const base::DictValue preview_params = GetSubframePreviewSettings(
+      GURL(kTopUrl), u"Top Page Title", GURL("https://top.example/frame"));
+  EXPECT_EQ(preview_params.FindStr(kSettingHeaderFooterTitle),
+            "Top Page Title");
+  EXPECT_EQ(preview_params.FindStr(kSettingHeaderFooterURL), kTopUrl);
+}
+
+TEST_F(PrintPreviewHandlerTest, GetPreviewCrossOriginSubframeHeaderFooter) {
+  static constexpr std::string_view kSubframeUrl = "https://sub.example/frame";
+  const base::DictValue preview_params =
+      GetSubframePreviewSettings(GURL("https://top.example/secret-page"),
+                                 u"Top Secret Title", GURL(kSubframeUrl));
+  EXPECT_EQ(preview_params.FindStr(kSettingHeaderFooterTitle), "");
+  EXPECT_EQ(preview_params.FindStr(kSettingHeaderFooterURL), kSubframeUrl);
 }
 
 TEST_F(PrintPreviewHandlerTest, SendPreviewUpdates) {

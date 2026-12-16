@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -74,6 +75,7 @@
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/icu/source/i18n/unicode/ulocdata.h"
 #include "ui/shell_dialogs/selected_file_info.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 #include "chrome/browser/enterprise/data_protection/print_utils.h"
@@ -645,19 +647,32 @@ void PrintPreviewHandler::HandleGetPreview(const base::ListValue& args) {
   // confident it won't be triggered.
   DCHECK(display_header_footer_opt);
   if (display_header_footer_opt.value_or(false)) {
-    settings.Set(kSettingHeaderFooterTitle, initiator->GetTitle());
+    const bool is_same_origin = rfh->GetLastCommittedOrigin().IsSameOriginWith(
+        initiator->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+    // Avoid leaking the initiator's title to a cross-origin subframe renderer.
+    settings.Set(kSettingHeaderFooterTitle,
+                 is_same_origin ? std::u16string_view(initiator->GetTitle())
+                                : std::u16string_view());
 
-    // Use the attributed tab's URL when printing a non-tab `WebContents`
-    // associated with a tab; leave the URL empty if the attributed tab is gone.
     std::u16string footer_url;
-    if (WebContents* attribution_contents =
-            GetPrintAttributionContents(*initiator)) {
-      GURL::Replacements url_sanitizer;
-      url_sanitizer.ClearUsername();
-      url_sanitizer.ClearPassword();
+    GURL::Replacements url_sanitizer;
+    url_sanitizer.ClearUsername();
+    url_sanitizer.ClearPassword();
+    if (is_same_origin) {
+      // Use the attributed tab's URL when printing a non-tab `WebContents`
+      // associated with a tab; leave the URL empty if the attributed tab is
+      // gone.
+      if (WebContents* attribution_contents =
+              GetPrintAttributionContents(*initiator)) {
+        footer_url = url_formatter::FormatUrl(
+            attribution_contents->GetLastCommittedURL().ReplaceComponents(
+                url_sanitizer));
+      }
+    } else {
+      // Avoid leaking the top-level initiator's URL to a cross-origin
+      // subframe's renderer process by using `rfh`'s own URL instead.
       footer_url = url_formatter::FormatUrl(
-          attribution_contents->GetLastCommittedURL().ReplaceComponents(
-              url_sanitizer));
+          rfh->GetLastCommittedURL().ReplaceComponents(url_sanitizer));
     }
     settings.Set(kSettingHeaderFooterURL, std::move(footer_url));
   }
