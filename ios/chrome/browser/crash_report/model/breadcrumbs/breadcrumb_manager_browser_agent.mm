@@ -52,7 +52,6 @@ const char kBreadcrumbOverlayLoading[] = "#loading";
 const char kBreadcrumbOverlayJsAlert[] = "#js-alert";
 const char kBreadcrumbOverlayJsConfirm[] = "#js-confirm";
 const char kBreadcrumbOverlayJsPrompt[] = "#js-prompt";
-const char kBreadcrumbOverlayPermissions[] = "#permissions";
 
 BreadcrumbManagerBrowserAgent::BreadcrumbManagerBrowserAgent(Browser* browser)
     : BrowserUserData(browser) {
@@ -195,9 +194,8 @@ void BreadcrumbManagerBrowserAgent::WillShowOverlay(OverlayPresenter* presenter,
     event.push_back(kBreadcrumbOverlayJsConfirm);
   } else if (request->GetConfig<JavaScriptPromptDialogRequest>()) {
     event.push_back(kBreadcrumbOverlayJsPrompt);
-  } else if (request->GetConfig<PermissionsDialogRequest>()) {
-    event.push_back(kBreadcrumbOverlayPermissions);
-  } else if (request->GetConfig<alert_overlays::AlertRequest>()) {
+  } else if (request->GetConfig<alert_overlays::AlertRequest>() ||
+             request->GetConfig<PermissionsDialogRequest>()) {
     event.push_back(kBreadcrumbOverlayAlert);
   } else if (request->GetConfig<SpinningOverlayRequestConfig>()) {
     event.push_back(kBreadcrumbOverlayLoading);

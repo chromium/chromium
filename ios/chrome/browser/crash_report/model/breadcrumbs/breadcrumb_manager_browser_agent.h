@@ -47,9 +47,6 @@ extern const char kBreadcrumbOverlayJsConfirm[];
 // Appended to `kBreadcrumbOverlay` event if overlay is JavaScript prompt.
 extern const char kBreadcrumbOverlayJsPrompt[];
 
-// Appended to `kBreadcrumbOverlay` event if overlay is permissions dialog.
-extern const char kBreadcrumbOverlayPermissions[];
-
 class BreadcrumbManagerBrowserAgent
     : public breadcrumbs::BreadcrumbManagerBrowserAgent,
       public OverlayPresenterObserver,
