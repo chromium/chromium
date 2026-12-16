@@ -9,6 +9,7 @@
 #import "base/metrics/histogram_macros.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
+#import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/ntp/model/set_up_list_item_type.h"
@@ -113,7 +114,8 @@
                            selected:(BOOL)selected {
   _selected[itemIdentifier] = selected;
   // Present the sign in view if Content is selected and user is not signed in.
-  if (itemIdentifier == kContent && selected && ![self primaryIdentity]) {
+  if (itemIdentifier == NotificationsOptInItemIdentifier::kContent &&
+      selected && ![self primaryIdentity]) {
     [self.presenter presentSignIn];
   }
 }
@@ -128,16 +130,17 @@
 - (std::vector<PushNotificationClientId>)clientIDsForItem:
     (NotificationsOptInItemIdentifier)item {
   switch (item) {
-    case kContent:
+    case NotificationsOptInItemIdentifier::kContent:
       return {PushNotificationClientId::kContent,
               PushNotificationClientId::kSports};
-    case kTips:
+    case NotificationsOptInItemIdentifier::kTips:
       return {PushNotificationClientId::kTips};
-    case kPriceTracking:
+    case NotificationsOptInItemIdentifier::kPriceTracking:
       return {PushNotificationClientId::kCommerce};
-    case kSafetyCheck:
+    case NotificationsOptInItemIdentifier::kSafetyCheck:
       return {PushNotificationClientId::kSafetyCheck};
   }
+  NOTREACHED();
 }
 
 // Disables notifications in prefs for the clients in `clientIds`.

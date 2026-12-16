@@ -98,10 +98,16 @@ TEST_F(NotificationsOptInMediatorTest,
        TestConsumer_NotificationsInitiallyDisabled) {
   mediator_ = [[NotificationsOptInMediator alloc]
       initWithAuthenticationService:auth_service_];
-  OCMExpect([consumer_ setOptInItem:kTips enabled:NO]);
-  OCMExpect([consumer_ setOptInItem:kContent enabled:NO]);
-  OCMExpect([consumer_ setOptInItem:kPriceTracking enabled:NO]);
-  OCMExpect([consumer_ setOptInItem:kSafetyCheck enabled:NO]);
+  OCMExpect([consumer_ setOptInItem:NotificationsOptInItemIdentifier::kTips
+                            enabled:NO]);
+  OCMExpect([consumer_ setOptInItem:NotificationsOptInItemIdentifier::kContent
+                            enabled:NO]);
+  OCMExpect([consumer_
+      setOptInItem:NotificationsOptInItemIdentifier::kPriceTracking
+           enabled:NO]);
+  OCMExpect([consumer_
+      setOptInItem:NotificationsOptInItemIdentifier::kSafetyCheck
+           enabled:NO]);
 
   mediator_.consumer = consumer_;
   [mediator_ configureConsumer];
@@ -120,17 +126,25 @@ TEST_F(NotificationsOptInMediatorTest,
 
   mediator_ = [[NotificationsOptInMediator alloc]
       initWithAuthenticationService:auth_service_];
-  OCMExpect([consumer_ setOptInItem:kTips enabled:YES]);
-  OCMExpect([consumer_ setOptInItem:kContent enabled:YES]);
-  OCMExpect([consumer_ setOptInItem:kPriceTracking enabled:YES]);
-  OCMExpect([consumer_ setOptInItem:kSafetyCheck enabled:YES]);
+  OCMExpect([consumer_ setOptInItem:NotificationsOptInItemIdentifier::kTips
+                            enabled:YES]);
+  OCMExpect([consumer_ setOptInItem:NotificationsOptInItemIdentifier::kContent
+                            enabled:YES]);
+  OCMExpect([consumer_
+      setOptInItem:NotificationsOptInItemIdentifier::kPriceTracking
+           enabled:YES]);
+  OCMExpect([consumer_
+      setOptInItem:NotificationsOptInItemIdentifier::kSafetyCheck
+           enabled:YES]);
 
   mediator_.consumer = consumer_;
   [mediator_ configureConsumer];
   EXPECT_OCMOCK_VERIFY(consumer_);
 
-  OCMExpect([consumer_ setOptInItem:kTips enabled:NO]);
-  [mediator_ disableUserSelectionForItem:kTips];
+  OCMExpect([consumer_ setOptInItem:NotificationsOptInItemIdentifier::kTips
+                            enabled:NO]);
+  [mediator_
+      disableUserSelectionForItem:NotificationsOptInItemIdentifier::kTips];
   EXPECT_OCMOCK_VERIFY(consumer_);
 }
 

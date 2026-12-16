@@ -11,6 +11,7 @@ source_set("ui") {
     "notifications_opt_in_view_controller.mm",
   ]
   deps = [
+    "//base",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/push_notification/public:constants",
     "//ios/chrome/browser/shared/coordinator/chrome_coordinator",

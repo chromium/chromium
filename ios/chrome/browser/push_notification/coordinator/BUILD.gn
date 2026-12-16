@@ -42,6 +42,7 @@ source_set("notifications_opt_in") {
   ]
   deps = [
     ":opt_in_alert_coordinator",
+    "//base",
     "//components/prefs",
     "//components/segmentation_platform/embedder/home_modules/tips_manager:signal_constants",
     "//components/signin/public/base",

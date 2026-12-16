@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/push_notification/ui/notifications_opt_in_view_controller.h"
 
+#import "base/notreached.h"
 #import "ios/chrome/browser/push_notification/public/push_notifications_constants.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/image/image_names.h"
@@ -166,13 +167,13 @@ bool TooNarrowForBanner(UIView* view) {
   ]];
   if ([self isContentNotificationEnabled]) {
     [snapshot appendItemsWithIdentifiers:@[
-      @(NotificationsOptInItemIdentifier::kContent)
+      @(static_cast<NSInteger>(NotificationsOptInItemIdentifier::kContent))
     ]];
   }
   [snapshot appendItemsWithIdentifiers:@[
-    @(NotificationsOptInItemIdentifier::kTips),
-    @(NotificationsOptInItemIdentifier::kPriceTracking),
-    @(NotificationsOptInItemIdentifier::kSafetyCheck)
+    @(static_cast<NSInteger>(NotificationsOptInItemIdentifier::kTips)),
+    @(static_cast<NSInteger>(NotificationsOptInItemIdentifier::kPriceTracking)),
+    @(static_cast<NSInteger>(NotificationsOptInItemIdentifier::kSafetyCheck))
   ]];
   [_dataSource applySnapshot:snapshot animatingDifferences:NO];
 }
@@ -191,7 +192,8 @@ bool TooNarrowForBanner(UIView* view) {
              enabled:(BOOL)enabled {
   [self updateStatusForItem:identifier enabled:enabled];
   NSDiffableDataSourceSnapshot* snapshot = [_dataSource snapshot];
-  [snapshot reconfigureItemsWithIdentifiers:@[ @(identifier) ]];
+  [snapshot reconfigureItemsWithIdentifiers:@[ @(static_cast<NSInteger>(
+                                                identifier)) ]];
   [_dataSource applySnapshot:snapshot animatingDifferences:YES];
 }
 
@@ -201,16 +203,16 @@ bool TooNarrowForBanner(UIView* view) {
 - (void)updateStatusForItem:(NotificationsOptInItemIdentifier)identifier
                     enabled:(BOOL)enabled {
   switch (identifier) {
-    case kContent:
+    case NotificationsOptInItemIdentifier::kContent:
       _contentNotificationsEnabled = enabled;
       break;
-    case kTips:
+    case NotificationsOptInItemIdentifier::kTips:
       _tipsNotificationsEnabled = enabled;
       break;
-    case kPriceTracking:
+    case NotificationsOptInItemIdentifier::kPriceTracking:
       _priceTrackingNotificationsEnabled = enabled;
       break;
-    case kSafetyCheck:
+    case NotificationsOptInItemIdentifier::kSafetyCheck:
       _safetyCheckNotificationsEnabled = enabled;
       break;
   }
@@ -243,27 +245,28 @@ bool TooNarrowForBanner(UIView* view) {
 - (CellConfig)configForItemIdentifier:
     (NotificationsOptInItemIdentifier)itemIdentifier {
   switch (itemIdentifier) {
-    case kContent:
+    case NotificationsOptInItemIdentifier::kContent:
       return {IDS_IOS_CONTENT_NOTIFICATIONS_CONTENT_SETTINGS_TOGGLE_TITLE,
               IDS_IOS_CONTENT_NOTIFICATIONS_CONTENT_SETTINGS_FOOTER_TEXT,
               kNotificationsOptInContentAccessibilityID,
               _contentNotificationsEnabled};
-    case kTips:
+    case NotificationsOptInItemIdentifier::kTips:
       return {IDS_IOS_MAGIC_STACK_TIP_TITLE,
               IDS_IOS_NOTIFICATIONS_OPT_IN_TIPS_SETTINGS_TOGGLE_MESSSAGE,
               kNotificationsOptInTipsAccessibilityID,
               _tipsNotificationsEnabled};
-    case kPriceTracking:
+    case NotificationsOptInItemIdentifier::kPriceTracking:
       return {IDS_IOS_NOTIFICATIONS_OPT_IN_PRICE_TRACKING_TOGGLE_TITLE,
               IDS_IOS_NOTIFICATIONS_OPT_IN_PRICE_TRACKING_TOGGLE_MESSAGE,
               kNotificationsOptInPriceTrackingAccessibilityID,
               _priceTrackingNotificationsEnabled};
-    case kSafetyCheck:
+    case NotificationsOptInItemIdentifier::kSafetyCheck:
       return {IDS_IOS_SAFETY_CHECK_TITLE,
               IDS_IOS_SAFETY_CHECK_DESCRIPTION_DEFAULT,
               kNotificationsOptInSafetyCheckAccessibilityID,
               _safetyCheckNotificationsEnabled};
   }
+  NOTREACHED();
 }
 
 // Configures the the table view cells.
@@ -283,7 +286,7 @@ bool TooNarrowForBanner(UIView* view) {
   switchConfiguration.target = self;
   switchConfiguration.selector = @selector(switchToggled:);
   switchConfiguration.on = config.on;
-  switchConfiguration.tag = itemIdentifier;
+  switchConfiguration.tag = static_cast<NSInteger>(itemIdentifier);
 
   configuration.trailingConfiguration = switchConfiguration;
 

@@ -95,7 +95,8 @@
       ^(SigninCoordinator* coordinator,
         SigninCoordinatorResultOrIdentity result) {
         if (!result.has_value()) {
-          [weakSelf.mediator disableUserSelectionForItem:kContent];
+          [weakSelf.mediator disableUserSelectionForItem:
+                                 NotificationsOptInItemIdentifier::kContent];
         }
       };
   // If there are 0 identities, kInstantSignin requires less taps.

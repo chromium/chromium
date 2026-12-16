@@ -7,7 +7,7 @@
 
 // Enum representing the different types of notifications that can be opted in
 // or out of in the settings page.
-enum NotificationsOptInItemIdentifier {
+enum class NotificationsOptInItemIdentifier {
   kContent,
   kTips,
   kPriceTracking,
