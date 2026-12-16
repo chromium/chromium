@@ -319,23 +319,6 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
-    name="Scheduling.ThreadController.ActiveIntervalDuration.Short.{NamedThread}"
-    units="microseconds" expires_after="2025-01-26">
-  <owner>olivierli@google.com</owner>
-  <owner>etienneb@google.com</owner>
-  <summary>
-    Records the duration of an active period of less than 1 millisecond using
-    ThreadController on {NamedThread}. Recorded when an active period ends.
-    Sub-sampled to 0.1% of intervals.
-
-    WARNING: This metric is not recorded on clients with low-resolution clocks,
-    which means measurments are biased against a portion of the population on
-    Windows. See Windows.HasHighResolutionTimeTicks for additional details.
-  </summary>
-  <token key="NamedThread" variants="NamedThread"/>
-</histogram>
-
-<histogram
     name="Scheduling.ThreadController.ActiveIntervalDuration.{Length}.{NamedThread}"
     units="ms" expires_after="2027-06-13">
   <owner>olivierli@google.com</owner>
@@ -350,23 +333,6 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
-    name="Scheduling.ThreadController.ActiveIntervalOffCpuDuration.Short.{NamedThread}"
-    units="microseconds" expires_after="2025-01-26">
-  <owner>olivierli@google.com</owner>
-  <owner>etienneb@google.com</owner>
-  <summary>
-    Records the duration spent off-cpu during an active period of less than 1
-    millisecond using ThreadController on {NamedThread}. Recorded when an active
-    period ends. Sub-sampled to 0.1% of intervals.
-
-    WARNING: This metric is not recorded on clients with low-resolution clocks,
-    which means measurments are biased against a portion of the population on
-    Windows. See Windows.HasHighResolutionTimeTicks for additional details.
-  </summary>
-  <token key="NamedThread" variants="NamedThread"/>
-</histogram>
-
-<histogram
     name="Scheduling.ThreadController.ActiveIntervalOffCpuDuration.{Length}.{NamedThread}"
     units="ms" expires_after="2027-05-09">
   <owner>olivierli@google.com</owner>
@@ -377,23 +343,6 @@ chromium-metrics-reviews@google.com.
     ends. Sub-sampled to 0.1% of intervals.
   </summary>
   <token key="Length" variants="Length"/>
-  <token key="NamedThread" variants="NamedThread"/>
-</histogram>
-
-<histogram
-    name="Scheduling.ThreadController.ActiveIntervalOnCpuDuration.Short.{NamedThread}"
-    units="microseconds" expires_after="2025-03-30">
-  <owner>olivierli@google.com</owner>
-  <owner>etienneb@google.com</owner>
-  <summary>
-    Records the duration spent on-cpu during an active period of less than 1
-    millisecond using ThreadController on {NamedThread}. Recorded when an active
-    period ends. Sub-sampled to 0.1% of intervals.
-
-    WARNING: This metric is not recorded on clients with low-resolution clocks,
-    which means measurments are biased against a portion of the population on
-    Windows. See Windows.HasHighResolutionTimeTicks for additional details.
-  </summary>
   <token key="NamedThread" variants="NamedThread"/>
 </histogram>
 
@@ -503,22 +452,6 @@ chromium-metrics-reviews@google.com.
     NOTE: This metric is only recorded when the command-line flag
     enable-gpu-main-time-keeper-metrics is enabled.
   </summary>
-</histogram>
-
-<histogram name="Scheduling.ThreadController.IdleDuration.Short.{NamedThread}"
-    units="microseconds" expires_after="2025-01-26">
-  <owner>olivierli@google.com</owner>
-  <owner>etienneb@google.com</owner>
-  <summary>
-    Records the duration of an idle period of less than 1 millisecond using
-    ThreadController on {NamedThread}. Recorded when an active period begins.
-    Sub-sampled to 0.1% of intervals.
-
-    WARNING: This metric is not recorded on clients with low-resolution clocks,
-    which means measurments are biased against a portion of the population on
-    Windows. See Windows.HasHighResolutionTimeTicks for additional details.
-  </summary>
-  <token key="NamedThread" variants="NamedThread"/>
 </histogram>
 
 <histogram

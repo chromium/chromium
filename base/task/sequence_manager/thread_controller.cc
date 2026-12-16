@@ -338,11 +338,8 @@ void ThreadController::RunLevelTracker::RunLevel::LogIntervalMetric(
   // Log towards "Any" time suffix first.
   UmaHistogramTimes(base::StrCat({name, GetSuffixForCatchAllHistogram()}),
                     value);
-  if (interval_duration < kNonTrivialActiveIntervalLength) {
-    UmaHistogramCustomMicrosecondsTimes(
-        base::StrCat({name, GetSuffixForHistogram(interval_duration)}), value,
-        base::Microseconds(1), kNonTrivialActiveIntervalLength, 100);
-  } else if (interval_duration < kMediumActiveIntervalLength) {
+  if (interval_duration >= kNonTrivialActiveIntervalLength &&
+      interval_duration < kMediumActiveIntervalLength) {
     UmaHistogramCustomTimes(
         base::StrCat({name, GetSuffixForHistogram(interval_duration)}), value,
         kNonTrivialActiveIntervalLength, kMediumActiveIntervalLength, 100);
