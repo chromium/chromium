@@ -23,6 +23,7 @@ static_assert(BUILDFLAG(IS_MAC));
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/functional/function_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/timer/elapsed_timer.h"
@@ -114,6 +115,7 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
   using PickerCancelCallback = base::RepeatingCallback<void(SCStream*)>;
   using GetWindowOwnerPidCallback =
       base::RepeatingCallback<pid_t(DesktopMediaID::Id)>;
+  using IsScreenCaptureAllowedCallback = base::RepeatingCallback<bool()>;
 
   // Must be called on the UI thread.
   static NativeScreenCapturePickerMac* GetInstance();
@@ -131,12 +133,13 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
   // Retained sessions are for repeated screenshots only (`CreateDevice()`
   // returns nullptr for them). A retained session keeps its content filter
   // after a successful `CaptureScreenshot()`, and both requesting and
-  // completing a successful screenshot restart its idle timer. A screenshot
-  // that fails (returns an empty bitmap) releases the session. Callers must
-  // retain a session before `CaptureScreenshot()` completes; otherwise the
-  // unretained session is released before its callback runs. `Close()`
-  // releases a retained session immediately rather than keeping the 60-second
-  // grace period used for live capture devices.
+  // completing a successful screenshot restart its idle timer. A retained
+  // session may be evicted early on failed captures or OS/lifecycle events
+  // (such as screen lock or a superseding picker selection without global
+  // Screen Recording permission), and `Close()` releases it immediately rather
+  // than keeping the 60-second grace period used for live capture devices.
+  // Callers must retain a session before `CaptureScreenshot()` completes;
+  // otherwise the unretained session is released before its callback runs.
   //
   // Returns false without creating or changing any state if:
   // - `idle_timeout` is not positive or is infinite (`base::TimeDelta::Max()`),
@@ -187,6 +190,8 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
 
   static void SetGetWindowOwnerPidForTesting(
       GetWindowOwnerPidCallback callback);
+  static void SetIsScreenCaptureAllowedForTesting(
+      IsScreenCaptureAllowedCallback callback);
 
  private:
   friend class NativeScreenCapturePickerMacTest;
@@ -255,6 +260,10 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
   // `MaybeDeactivatePicker()`).
   [[nodiscard]] std::vector<ScreenshotCallback>
   TakePendingCallbacksAndEraseSession(DesktopMediaID::Id id);
+  [[nodiscard]] std::vector<ScreenshotCallback>
+  TakePendingCallbacksAndEraseRetainedSessionsIf(
+      base::FunctionRef<bool(DesktopMediaID::Id, const CaptureSession&)>
+          predicate);
   [[nodiscard]] std::vector<ScreenshotCallback>
   TakeAllPendingCallbacksAndEraseSessions();
   void CleanupContentFilter(DesktopMediaID::Id id);

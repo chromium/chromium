@@ -22,10 +22,12 @@
 #include "base/features.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/functional/function_ref.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/task/bind_post_task.h"
@@ -48,6 +50,7 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkPixmap.h"
 #include "third_party/webrtc/modules/desktop_capture/mac/window_list_utils.h"
+#include "ui/base/cocoa/permissions_utils.h"
 
 // Enables the allowsChangingSelectedContent property on the native macOS
 // picker (SCContentSharingPicker). This allows users to select a new window or
@@ -417,6 +420,23 @@ pid_t GetWindowOwnerPid(DesktopMediaID::Id id) {
   return webrtc::GetWindowOwnerPid(id);
 }
 
+API_AVAILABLE(macos(14.0))
+NativeScreenCapturePickerMac::IsScreenCaptureAllowedCallback&
+GetScreenCaptureAllowedTestingCallback() {
+  static base::NoDestructor<
+      NativeScreenCapturePickerMac::IsScreenCaptureAllowedCallback>
+      callback;
+  return *callback;
+}
+
+API_AVAILABLE(macos(14.0))
+bool IsGlobalScreenCaptureAllowed() {
+  if (auto& testing_callback = GetScreenCaptureAllowedTestingCallback()) {
+    return testing_callback.Run();
+  }
+  return ui::IsScreenCaptureAllowed();
+}
+
 // Returns the backing scale factor of the NSScreen that contains the majority
 // of the given `rect` (specified in ScreenCaptureKit's logical coordinates).
 CGFloat GetBackingScaleFactorForRect(CGRect rect) {
@@ -560,6 +580,12 @@ void API_AVAILABLE(macos(14.0))
     NativeScreenCapturePickerMac::SetGetWindowOwnerPidForTesting(  // IN-TEST
         GetWindowOwnerPidCallback callback) {
   GetTestingCallback() = std::move(callback);
+}
+
+void API_AVAILABLE(macos(14.0)) NativeScreenCapturePickerMac::
+    SetIsScreenCaptureAllowedForTesting(  // IN-TEST
+        IsScreenCaptureAllowedCallback callback) {
+  GetScreenCaptureAllowedTestingCallback() = std::move(callback);
 }
 
 NativeScreenCapturePickerMac::CaptureSession::CaptureSession() = default;
@@ -814,7 +840,36 @@ void NativeScreenCapturePickerMac::OnPickerObserverUpdated(
       source.display_id = filter.includedDisplays.firstObject.displayID;
     }
   }
+
+  // On macOS 26.4 without global Screen Recording permission, confirming a new
+  // unassociated `SCContentSharingPicker` selection immediately invalidates any
+  // previously retained stopped `SCContentFilter` (while leaving live
+  // unretained capture streams untouched). Later attempting to start an
+  // `SCStream` with an invalidated filter fails with `SCStreamErrorDomain`
+  // -3801 and triggers a macOS System Settings Screen Recording prompt. When
+  // global Screen Recording TCC is already granted, multiple stopped filters
+  // remain capturable, so skip eager eviction in that case. Check for prior
+  // retained sessions first so picks with no cached sessions avoid querying
+  // TCC. `MaybeDeactivatePicker()` is omitted here because `picker_callback_`
+  // is still set and would make deactivation a no-op anyway.
+  std::vector<ScreenshotCallback> superseded_callbacks;
+  const bool has_prior_retained =
+      std::ranges::any_of(sessions_, [session_id](const auto& entry) {
+        return entry.first != session_id &&
+               entry.second->is_retained_for_screenshots;
+      });
+  if (has_prior_retained && !IsGlobalScreenCaptureAllowed()) {
+    superseded_callbacks = TakePendingCallbacksAndEraseRetainedSessionsIf(
+        [session_id](DesktopMediaID::Id other_id, const CaptureSession&) {
+          return other_id != session_id;
+        });
+  }
+
+  // Deliver the new selection before resolving superseded callbacks so a
+  // superseded caller cannot synchronously open another picker or deactivate
+  // `picker.active` before `picker_callback_` receives `source`.
   std::move(picker_callback_).Run(source);
+  ResolveScreenshotCallbacks(std::move(superseded_callbacks), SkBitmap());
 }
 
 void NativeScreenCapturePickerMac::OnPickerObserverCancelled(SCStream* stream) {
@@ -1133,6 +1188,25 @@ NativeScreenCapturePickerMac::TakePendingCallbacksAndEraseSession(
 }
 
 std::vector<NativeScreenCapturePickerMac::ScreenshotCallback>
+NativeScreenCapturePickerMac::TakePendingCallbacksAndEraseRetainedSessionsIf(
+    base::FunctionRef<bool(DesktopMediaID::Id, const CaptureSession&)>
+        predicate) {
+  CHECK(device_task_runner_->RunsTasksInCurrentSequence());
+  std::vector<DesktopMediaID::Id> to_erase;
+  for (const auto& [session_id, session] : sessions_) {
+    if (session->is_retained_for_screenshots &&
+        predicate(session_id, *session)) {
+      to_erase.push_back(session_id);
+    }
+  }
+  std::vector<ScreenshotCallback> pending_callbacks;
+  for (DesktopMediaID::Id id : to_erase) {
+    base::Extend(pending_callbacks, TakePendingCallbacksAndEraseSession(id));
+  }
+  return pending_callbacks;
+}
+
+std::vector<NativeScreenCapturePickerMac::ScreenshotCallback>
 NativeScreenCapturePickerMac::TakeAllPendingCallbacksAndEraseSessions() {
   std::vector<ScreenshotCallback> pending_callbacks;
   for (auto& [session_id, session] : sessions_) {
@@ -1363,8 +1437,9 @@ void NativeScreenCapturePickerMac::OnScreenshotCaptured(
   CHECK(device_task_runner_->RunsTasksInCurrentSequence());
   auto it = sessions_.find(session_id);
   if (it == sessions_.end()) {
-    // Closed, expired, or dropped by a screen lock while the capture ran.
-    // Pending callbacks were already resolved when the session was removed.
+    // Closed, expired, superseded, or dropped by a screen lock while the
+    // capture ran. Pending callbacks were already resolved when the session was
+    // removed.
     MaybeDeactivatePicker();
     return;
   }
