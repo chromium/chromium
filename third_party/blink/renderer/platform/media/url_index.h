@@ -237,28 +237,38 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
   // this is not called regularly.
   void Use();
 
+  struct PLATFORM_EXPORT DataOriginInfo {
+    // Merges latched origin flags from `source` to match the state that
+    // `UrlData::RedirectTo()` transfers to a redirect destination UrlData.
+    void MergeRedirectFlagsFrom(const UrlData& source);
+
+    // Full response URL that establishes the resource's origin (or null
+    // `KURL()` for a synthetic service worker `new Response()`).
+    KURL origin;
+    // True if the response is CORS cross-origin (opaque) or tainted by an
+    // unindexed no-cors cross-origin redirect.
+    bool is_cors_cross_origin = false;
+    // True if loading traversed a cross-origin redirect.
+    bool has_cross_origin_redirect = false;
+    // True if the response (or a redirect hop leading to it) involved a
+    // service worker.
+    bool was_fetched_via_service_worker = false;
+    // True if an opaque service worker response could not be verified as an
+    // unmodified privileged-Range network/HTTP-cache passthrough.
+    bool is_unverified_opaque_service_worker_response = false;
+    // Whether the underlying request included credentials.
+    bool request_include_credentials = true;
+  };
+
   // Returns true if this UrlData has not yet had a data origin set, or if
-  // `origin`, `is_cors_cross_origin`, `has_cross_origin_redirect`,
-  // `was_fetched_via_service_worker`,
-  // `is_unverified_opaque_service_worker_response`, and
-  // `request_include_credentials` are compatible with the existing state.
-  bool CanAcceptDataFrom(
-      const KURL& origin,
-      bool is_cors_cross_origin,
-      bool has_cross_origin_redirect = false,
-      bool was_fetched_via_service_worker = false,
-      bool is_unverified_opaque_service_worker_response = false,
-      bool request_include_credentials = true) const;
+  // `info` is compatible with the existing origin, opacity, redirect, service
+  // worker provenance, and credential state.
+  bool CanAcceptDataFrom(const DataOriginInfo& info) const;
 
   // Sets the data origin, CORS cross-origin state, cross-origin redirect
-  // state, service worker provenance, and credential mode. Must only be called
-  // when CanAcceptDataFrom() is true.
-  void SetDataOrigin(const KURL& origin,
-                     bool is_cors_cross_origin,
-                     bool has_cross_origin_redirect = false,
-                     bool was_fetched_via_service_worker = false,
-                     bool is_unverified_opaque_service_worker_response = false,
-                     bool request_include_credentials = true);
+  // state, service worker provenance, and credential mode from `info`. Must
+  // only be called when CanAcceptDataFrom(info) is true.
+  void SetDataOrigin(const DataOriginInfo& info);
 
   // Setters.
   void set_length(int64_t length);

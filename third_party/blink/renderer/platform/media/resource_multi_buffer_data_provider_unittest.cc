@@ -1326,7 +1326,8 @@ TEST_F(ResourceMultiBufferDataProviderTest,
                            UrlData::kNormal, security_origin_);
   cached_a2->Use();
   cached_a2->set_range_supported();
-  cached_a2->SetDataOrigin(KURL(kOriginA2), /*is_cors_cross_origin=*/false);
+  cached_a2->SetDataOrigin(
+      {.origin = KURL(kOriginA2), .is_cors_cross_origin = false});
   ASSERT_EQ(cached_a2, url_index_->TryInsert(cached_a2));
 
   Initialize(kOriginA1, 0);
@@ -2418,7 +2419,7 @@ TEST_F(ResourceMultiBufferDataProviderTest,
   cached_dest->set_length(1024);
   cached_dest->set_etag(kEtag);
   cached_dest->set_cacheable(true);
-  cached_dest->SetDataOrigin(dest_url, /*is_cors_cross_origin=*/false);
+  cached_dest->SetDataOrigin({.origin = dest_url});
   ASSERT_TRUE(cached_dest->Valid());
   ASSERT_EQ(cached_dest, url_index_->TryInsert(cached_dest));
 
@@ -2514,14 +2515,13 @@ TEST_F(ResourceMultiBufferDataProviderTest,
   cached_file_dest->Use();
   cached_file_dest->set_range_supported();
   cached_file_dest->set_length(1024);
-  cached_file_dest->SetDataOrigin(file_dest_url,
-                                  /*is_cors_cross_origin=*/false);
+  cached_file_dest->SetDataOrigin({.origin = file_dest_url});
   ASSERT_TRUE(cached_file_dest->Valid());
   ASSERT_EQ(cached_file_dest, url_index_->TryInsert(cached_file_dest));
 
   Initialize("file:///tmp/src.webm", 0);
   Start();
-  url_data_->SetDataOrigin(url_, /*is_cors_cross_origin=*/false);
+  url_data_->SetDataOrigin({.origin = url_});
   url_data_->set_length(4096);
   WebURL file_redirect_target{file_dest_url};
   WebURLResponse file_redirect_response(url_);
@@ -2559,7 +2559,7 @@ TEST_F(ResourceMultiBufferDataProviderTest,
   cached_dest->Use();
   cached_dest->set_range_supported();
   cached_dest->set_length(1024);
-  cached_dest->SetDataOrigin(dest_url, /*is_cors_cross_origin=*/false);
+  cached_dest->SetDataOrigin({.origin = dest_url});
   ASSERT_TRUE(cached_dest->Valid());
   ASSERT_EQ(cached_dest, url_index_->TryInsert(cached_dest));
 
@@ -2892,7 +2892,7 @@ TEST_F(ResourceMultiBufferDataProviderTest,
     // this provider was in flight).
     Initialize(kUrl1, 2);
     Start();
-    url_data_->SetDataOrigin(KURL(kUrl1), /*is_cors_cross_origin=*/false);
+    url_data_->SetDataOrigin({.origin = KURL(kUrl1)});
     url_data_->set_length(kPinnedLength);
 
     WebURL url1{KURL(kUrl1)};

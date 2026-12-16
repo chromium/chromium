@@ -135,16 +135,16 @@ class PLATFORM_EXPORT ResourceMultiBufferDataProvider
   // `url_data_` and `destination_url_data`, rejecting mid-resource opaque
   // service worker 200 OK responses.
   bool VerifyOkResponse(const UrlData& destination_url_data,
+                        const UrlData::DataOriginInfo& origin_info,
                         int64_t content_length,
-                        bool has_content_encoding,
-                        bool is_cors_cross_origin,
-                        bool was_fetched_via_service_worker) const;
+                        bool has_content_encoding) const;
 
   // Validates a 416 Range Not Satisfiable response, rejecting opaque or
   // mid-resource (`byte_pos() < length`) 416 responses and verifying length
   // compatibility between `url_data_` and `destination_url_data`.
-  bool VerifyRangeNotSatisfiableResponse(const UrlData& destination_url_data,
-                                         bool is_cors_cross_origin) const;
+  bool VerifyRangeNotSatisfiableResponse(
+      const UrlData& destination_url_data,
+      const UrlData::DataOriginInfo& origin_info) const;
 
   // Returns true if `length` is compatible with any existing length on both
   // `url_data_` and `destination_url_data`.

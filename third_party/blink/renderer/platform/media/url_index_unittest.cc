@@ -162,7 +162,7 @@ TEST_F(UrlIndexTest, TryInsert) {
   b->set_range_supported();
   b->set_valid_until(valid_until);
   b->set_last_modified(last_modified);
-  b->SetDataOrigin(url, /*is_cors_cross_origin=*/false);
+  b->SetDataOrigin({.origin = url});
   EXPECT_TRUE(b->Valid());
 
   EXPECT_EQ(b, url_index_->TryInsert(b));
@@ -171,7 +171,7 @@ TEST_F(UrlIndexTest, TryInsert) {
   c->set_range_supported();
   c->set_valid_until(valid_until);
   c->set_last_modified(last_modified);
-  c->SetDataOrigin(url, /*is_cors_cross_origin=*/false);
+  c->SetDataOrigin({.origin = url});
   EXPECT_TRUE(c->Valid());
 
   // B is still valid, so it should be preferred over C.
@@ -189,7 +189,7 @@ TEST_F(UrlIndexTest, TryInsert) {
   mismatched_origin->set_range_supported();
   mismatched_origin->set_valid_until(valid_until);
   mismatched_origin->set_last_modified(last_modified);
-  mismatched_origin->SetDataOrigin(KURL(), /*is_cors_cross_origin=*/false);
+  mismatched_origin->SetDataOrigin({.origin = KURL()});
   EXPECT_TRUE(mismatched_origin->Valid());
   EXPECT_EQ(mismatched_origin, url_index_->TryInsert(mismatched_origin));
 
@@ -199,7 +199,8 @@ TEST_F(UrlIndexTest, TryInsert) {
   mismatched_opaque->set_range_supported();
   mismatched_opaque->set_valid_until(valid_until);
   mismatched_opaque->set_last_modified(last_modified);
-  mismatched_opaque->SetDataOrigin(url, /*is_cors_cross_origin=*/true);
+  mismatched_opaque->SetDataOrigin(
+      {.origin = url, .is_cors_cross_origin = true});
   EXPECT_TRUE(mismatched_opaque->Valid());
   EXPECT_EQ(mismatched_opaque, url_index_->TryInsert(mismatched_opaque));
   EXPECT_FALSE(b->is_cors_cross_origin());
@@ -211,7 +212,7 @@ TEST_F(UrlIndexTest, TryInsert) {
   mismatched_length->set_range_supported();
   mismatched_length->set_valid_until(valid_until);
   mismatched_length->set_last_modified(last_modified);
-  mismatched_length->SetDataOrigin(url, /*is_cors_cross_origin=*/false);
+  mismatched_length->SetDataOrigin({.origin = url});
   mismatched_length->set_length(500);
   EXPECT_TRUE(mismatched_length->Valid());
   EXPECT_EQ(mismatched_length, url_index_->TryInsert(mismatched_length));
@@ -240,22 +241,29 @@ TEST_F(UrlIndexTest, CanAcceptDataFrom) {
   KURL data_url;
   scoped_refptr<UrlData> a = GetByUrl(url, UrlData::CORS_UNSPECIFIED);
   EXPECT_FALSE(a->has_cross_origin_redirect());
-  EXPECT_TRUE(a->CanAcceptDataFrom(data_url, /*is_cors_cross_origin=*/false));
-  EXPECT_TRUE(a->CanAcceptDataFrom(url, /*is_cors_cross_origin=*/true));
+  EXPECT_TRUE(a->CanAcceptDataFrom(
+      {.origin = data_url, .is_cors_cross_origin = false}));
+  EXPECT_TRUE(
+      a->CanAcceptDataFrom({.origin = url, .is_cors_cross_origin = true}));
 
   // Setting the data origin pins the origin, opacity, and (in no-cors mode)
   // cross-origin redirect state.
-  a->SetDataOrigin(data_url, /*is_cors_cross_origin=*/false,
-                   /*has_cross_origin_redirect=*/false);
+  a->SetDataOrigin({.origin = data_url,
+                    .is_cors_cross_origin = false,
+                    .has_cross_origin_redirect = false});
   EXPECT_FALSE(a->has_cross_origin_redirect());
-  EXPECT_TRUE(a->CanAcceptDataFrom(data_url, /*is_cors_cross_origin=*/false,
-                                   /*has_cross_origin_redirect=*/false));
-  EXPECT_FALSE(a->CanAcceptDataFrom(url, /*is_cors_cross_origin=*/false,
-                                    /*has_cross_origin_redirect=*/false));
-  EXPECT_FALSE(a->CanAcceptDataFrom(data_url, /*is_cors_cross_origin=*/true,
-                                    /*has_cross_origin_redirect=*/false));
-  EXPECT_FALSE(a->CanAcceptDataFrom(data_url, /*is_cors_cross_origin=*/false,
-                                    /*has_cross_origin_redirect=*/true));
+  EXPECT_TRUE(a->CanAcceptDataFrom({.origin = data_url,
+                                    .is_cors_cross_origin = false,
+                                    .has_cross_origin_redirect = false}));
+  EXPECT_FALSE(a->CanAcceptDataFrom({.origin = url,
+                                     .is_cors_cross_origin = false,
+                                     .has_cross_origin_redirect = false}));
+  EXPECT_FALSE(a->CanAcceptDataFrom({.origin = data_url,
+                                     .is_cors_cross_origin = true,
+                                     .has_cross_origin_redirect = false}));
+  EXPECT_FALSE(a->CanAcceptDataFrom({.origin = data_url,
+                                     .is_cors_cross_origin = false,
+                                     .has_cross_origin_redirect = true}));
 
   // A pre-response CrossOriginFail() latches `is_cors_cross_origin()` while
   // `data_origin_` is still unset; `CanAcceptDataFrom()` must reject a
@@ -265,9 +273,9 @@ TEST_F(UrlIndexTest, CanAcceptDataFrom) {
   cross_origin_failed->CrossOriginFail();
   EXPECT_TRUE(cross_origin_failed->is_cors_cross_origin());
   EXPECT_FALSE(cross_origin_failed->CanAcceptDataFrom(
-      url, /*is_cors_cross_origin=*/false));
+      {.origin = url, .is_cors_cross_origin = false}));
   EXPECT_TRUE(cross_origin_failed->CanAcceptDataFrom(
-      url, /*is_cors_cross_origin=*/true));
+      {.origin = url, .is_cors_cross_origin = true}));
 
   // Identical URLs with opaque origins (such as `blob:null/...` after
   // `URL.revokeObjectURL()` or `data:` URLs) must remain compatible with
@@ -282,14 +290,11 @@ TEST_F(UrlIndexTest, CanAcceptDataFrom) {
         "blob:null/87654321-4321-4321-4321-cba987654321");
     scoped_refptr<UrlData> blob_data =
         GetByUrl(revoked_null_blob_url, UrlData::CORS_UNSPECIFIED);
-    blob_data->SetDataOrigin(revoked_null_blob_url,
-                             /*is_cors_cross_origin=*/false);
-    EXPECT_TRUE(blob_data->CanAcceptDataFrom(revoked_null_blob_url,
-                                             /*is_cors_cross_origin=*/false));
-    EXPECT_FALSE(blob_data->CanAcceptDataFrom(other_null_blob_url,
-                                              /*is_cors_cross_origin=*/false));
-    EXPECT_FALSE(blob_data->CanAcceptDataFrom(KURL(),
-                                              /*is_cors_cross_origin=*/false));
+    blob_data->SetDataOrigin({.origin = revoked_null_blob_url});
+    EXPECT_TRUE(
+        blob_data->CanAcceptDataFrom({.origin = revoked_null_blob_url}));
+    EXPECT_FALSE(blob_data->CanAcceptDataFrom({.origin = other_null_blob_url}));
+    EXPECT_FALSE(blob_data->CanAcceptDataFrom({.origin = KURL()}));
   }
 
   // Merging two entries via `TryInsert()` before either has a `data_origin_`
@@ -305,24 +310,20 @@ TEST_F(UrlIndexTest, CanAcceptDataFrom) {
   unpinned2->Use();
   unpinned2->set_range_supported();
   EXPECT_EQ(unpinned1, url_index_->TryInsert(unpinned2));
-  EXPECT_TRUE(unpinned1->CanAcceptDataFrom(unpinned_url,
-                                           /*is_cors_cross_origin=*/false));
+  EXPECT_TRUE(unpinned1->CanAcceptDataFrom({.origin = unpinned_url}));
 
   // In CORS mode, CORS-validated responses may mix direct and cross-origin
   // redirected range responses as long as CORS opacity matches, and
   // `SetDataOrigin()` latches `has_cross_origin_redirect()` monotonically.
   scoped_refptr<UrlData> cors_data = GetByUrl(url, UrlData::CORS_ANONYMOUS);
-  cors_data->SetDataOrigin(url, /*is_cors_cross_origin=*/false,
-                           /*has_cross_origin_redirect=*/false);
-  EXPECT_TRUE(cors_data->CanAcceptDataFrom(KURL("http://other.bar.com"),
-                                           /*is_cors_cross_origin=*/false,
-                                           /*has_cross_origin_redirect=*/true));
-  cors_data->SetDataOrigin(KURL("http://other.bar.com"),
-                           /*is_cors_cross_origin=*/false,
-                           /*has_cross_origin_redirect=*/true);
+  cors_data->SetDataOrigin({.origin = url, .has_cross_origin_redirect = false});
+  EXPECT_TRUE(
+      cors_data->CanAcceptDataFrom({.origin = KURL("http://other.bar.com"),
+                                    .has_cross_origin_redirect = true}));
+  cors_data->SetDataOrigin({.origin = KURL("http://other.bar.com"),
+                            .has_cross_origin_redirect = true});
   EXPECT_TRUE(cors_data->has_cross_origin_redirect());
-  cors_data->SetDataOrigin(url, /*is_cors_cross_origin=*/false,
-                           /*has_cross_origin_redirect=*/false);
+  cors_data->SetDataOrigin({.origin = url, .has_cross_origin_redirect = false});
   EXPECT_TRUE(cors_data->has_cross_origin_redirect());
 }
 
@@ -359,8 +360,9 @@ TEST_F(UrlIndexTest, RedirectToPreservesCrossOrigin) {
   EXPECT_FALSE(a->passed_timing_allow_origin_check());
   EXPECT_FALSE(b->passed_timing_allow_origin_check());
 
-  a->SetDataOrigin(url1, /*is_cors_cross_origin=*/true,
-                   /*has_cross_origin_redirect=*/true);
+  a->SetDataOrigin({.origin = url1,
+                    .is_cors_cross_origin = true,
+                    .has_cross_origin_redirect = true});
   a->set_passed_timing_allow_origin_check(false);
   b->set_passed_timing_allow_origin_check(true);
   EXPECT_TRUE(b->passed_timing_allow_origin_check());
@@ -424,7 +426,7 @@ TEST_F(UrlIndexTest, SecurityOriginIsolation) {
                                                   UrlData::kNormal, origin1);
   a->Use();
   a->set_range_supported();
-  a->SetDataOrigin(url, /*is_cors_cross_origin=*/false);
+  a->SetDataOrigin({.origin = url, .is_cors_cross_origin = false});
   EXPECT_TRUE(a->Valid());
   EXPECT_EQ(a, url_index_->TryInsert(a));
 
@@ -441,7 +443,7 @@ TEST_F(UrlIndexTest, SecurityOriginIsolation) {
   // Inserting `b` does not merge into or overwrite `a`.
   b->Use();
   b->set_range_supported();
-  b->SetDataOrigin(url, /*is_cors_cross_origin=*/true);
+  b->SetDataOrigin({.origin = url, .is_cors_cross_origin = true});
   EXPECT_TRUE(b->Valid());
   EXPECT_EQ(b, url_index_->TryInsert(b));
   EXPECT_EQ(a, url_index_->GetByUrl(url, UrlData::CORS_ANONYMOUS,
@@ -476,7 +478,7 @@ TEST_F(UrlIndexTest, ServiceWorkerModeIsolation) {
             UrlData::ServiceWorkerMode::kAllow);
   allow_sw->Use();
   allow_sw->set_range_supported();
-  allow_sw->SetDataOrigin(KURL(), /*is_cors_cross_origin=*/false);
+  allow_sw->SetDataOrigin({.origin = KURL()});
   EXPECT_EQ(allow_sw, url_index_->TryInsert(allow_sw));
 
   // A network-redirected lookup (`kSkip`) must not collide with an offline
@@ -496,7 +498,7 @@ TEST_F(UrlIndexTest, ServiceWorkerModeIsolation) {
 
   skip_sw->Use();
   skip_sw->set_range_supported();
-  skip_sw->SetDataOrigin(url, /*is_cors_cross_origin=*/true);
+  skip_sw->SetDataOrigin({.origin = url, .is_cors_cross_origin = true});
   EXPECT_EQ(skip_sw, url_index_->TryInsert(skip_sw));
 
   // Both entries coexist under their respective `ServiceWorkerMode` keys, and a
@@ -514,7 +516,7 @@ TEST_F(UrlIndexTest, ServiceWorkerModeIsolation) {
 
   skip_sw2->Use();
   skip_sw2->set_range_supported();
-  skip_sw2->SetDataOrigin(url, /*is_cors_cross_origin=*/true);
+  skip_sw2->SetDataOrigin({.origin = url, .is_cors_cross_origin = true});
   skip_sw2->set_passed_timing_allow_origin_check(false);
   skip_sw->set_passed_timing_allow_origin_check(true);
   EXPECT_EQ(skip_sw, url_index_->TryInsert(skip_sw2));
@@ -530,7 +532,7 @@ TEST_F(UrlIndexTest, UnindexedBounceBackNeverIndexedOrMerged) {
       GetByUrl(target_url, UrlData::CORS_UNSPECIFIED);
   direct->Use();
   direct->set_range_supported();
-  direct->SetDataOrigin(target_url, /*is_cors_cross_origin=*/false);
+  direct->SetDataOrigin({.origin = target_url});
   EXPECT_EQ(direct, url_index_->TryInsert(direct));
 
   scoped_refptr<UrlData> bounced = url_index_->NewUnindexedUrlData(
@@ -543,8 +545,9 @@ TEST_F(UrlIndexTest, UnindexedBounceBackNeverIndexedOrMerged) {
 
   bounced->Use();
   bounced->set_range_supported();
-  bounced->SetDataOrigin(target_url, /*is_cors_cross_origin=*/true,
-                         /*has_cross_origin_redirect=*/true);
+  bounced->SetDataOrigin({.origin = target_url,
+                          .is_cors_cross_origin = true,
+                          .has_cross_origin_redirect = true});
   EXPECT_TRUE(bounced->Valid());
 
   // `TryInsert` returns `bounced` without indexing it or merging it into
@@ -560,7 +563,7 @@ TEST_F(UrlIndexTest, KeyRemovalAndSlotReuse) {
   scoped_refptr<UrlData> first = GetByUrl(url, UrlData::CORS_UNSPECIFIED);
   first->Use();
   first->set_range_supported();
-  first->SetDataOrigin(url, /*is_cors_cross_origin=*/false);
+  first->SetDataOrigin({.origin = url});
   EXPECT_EQ(first, url_index_->TryInsert(first));
   EXPECT_EQ(first, GetByUrl(url, UrlData::CORS_UNSPECIFIED));
 
@@ -573,7 +576,7 @@ TEST_F(UrlIndexTest, KeyRemovalAndSlotReuse) {
   EXPECT_NE(first, second);
   second->Use();
   second->set_range_supported();
-  second->SetDataOrigin(url, /*is_cors_cross_origin=*/false);
+  second->SetDataOrigin({.origin = url});
   EXPECT_EQ(second, url_index_->TryInsert(second));
   EXPECT_EQ(second, GetByUrl(url, UrlData::CORS_UNSPECIFIED));
 }
@@ -604,16 +607,17 @@ TEST_F(UrlIndexTest, OpaqueServiceWorkerOriginRequiresExactUrlMatch) {
   // (e.g. CDN token/edge redirects).
   scoped_refptr<UrlData> native_opaque =
       GetByUrl(cdn_edge1, UrlData::CORS_UNSPECIFIED);
-  native_opaque->SetDataOrigin(cdn_edge1, /*is_cors_cross_origin=*/true);
-  EXPECT_TRUE(native_opaque->CanAcceptDataFrom(cdn_edge2,
-                                               /*is_cors_cross_origin=*/true));
+  native_opaque->SetDataOrigin(
+      {.origin = cdn_edge1, .is_cors_cross_origin = true});
+  EXPECT_TRUE(native_opaque->CanAcceptDataFrom(
+      {.origin = cdn_edge2, .is_cors_cross_origin = true}));
   // A service worker opaque response for the same URL cannot be mixed onto a
   // native opaque UrlData (e.g. if the worker re-fetches the same URL with
   // different credentials).
   EXPECT_FALSE(native_opaque->CanAcceptDataFrom(
-      cdn_edge1, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/true));
+      {.origin = cdn_edge1,
+       .is_cors_cross_origin = true,
+       .was_fetched_via_service_worker = true}));
 
   // Even when `kDisallowMixedOpaqueMediaResponses` is disabled, an incoming
   // opaque service worker response with a different same-origin URL must still
@@ -623,43 +627,43 @@ TEST_F(UrlIndexTest, OpaqueServiceWorkerOriginRequiresExactUrlMatch) {
     disable_mixed_opaque.InitAndDisableFeature(
         media::kDisallowMixedOpaqueMediaResponses);
     EXPECT_FALSE(native_opaque->CanAcceptDataFrom(
-        cdn_edge2, /*is_cors_cross_origin=*/true,
-        /*has_cross_origin_redirect=*/false,
-        /*was_fetched_via_service_worker=*/true));
+        {.origin = cdn_edge2,
+         .is_cors_cross_origin = true,
+         .was_fetched_via_service_worker = true}));
   }
 
   // When an opaque response was fetched via a service worker, exact response
   // URL equality and matching service worker provenance are required.
   scoped_refptr<UrlData> sw_opaque =
       GetByUrl(req_url, UrlData::CORS_UNSPECIFIED);
-  sw_opaque->SetDataOrigin(secret_url, /*is_cors_cross_origin=*/true,
-                           /*has_cross_origin_redirect=*/false,
-                           /*was_fetched_via_service_worker=*/true);
+  sw_opaque->SetDataOrigin({.origin = secret_url,
+                            .is_cors_cross_origin = true,
+                            .was_fetched_via_service_worker = true});
   EXPECT_TRUE(
-      sw_opaque->CanAcceptDataFrom(secret_url, /*is_cors_cross_origin=*/true,
-                                   /*has_cross_origin_redirect=*/false,
-                                   /*was_fetched_via_service_worker=*/true));
+      sw_opaque->CanAcceptDataFrom({.origin = secret_url,
+                                    .is_cors_cross_origin = true,
+                                    .was_fetched_via_service_worker = true}));
   EXPECT_FALSE(
-      sw_opaque->CanAcceptDataFrom(probe_url, /*is_cors_cross_origin=*/true,
-                                   /*has_cross_origin_redirect=*/false,
-                                   /*was_fetched_via_service_worker=*/true));
+      sw_opaque->CanAcceptDataFrom({.origin = probe_url,
+                                    .is_cors_cross_origin = true,
+                                    .was_fetched_via_service_worker = true}));
   EXPECT_FALSE(
-      sw_opaque->CanAcceptDataFrom(secret_url, /*is_cors_cross_origin=*/true,
-                                   /*has_cross_origin_redirect=*/false,
-                                   /*was_fetched_via_service_worker=*/false));
+      sw_opaque->CanAcceptDataFrom({.origin = secret_url,
+                                    .is_cors_cross_origin = true,
+                                    .was_fetched_via_service_worker = false}));
 
   // Non-opaque service worker responses continue to use same-origin matching.
   KURL same_origin_1("https://attacker.example/part1");
   KURL same_origin_2("https://attacker.example/part2");
   scoped_refptr<UrlData> sw_non_opaque =
       GetByUrl(req_url, UrlData::CORS_UNSPECIFIED);
-  sw_non_opaque->SetDataOrigin(same_origin_1, /*is_cors_cross_origin=*/false,
-                               /*has_cross_origin_redirect=*/false,
-                               /*was_fetched_via_service_worker=*/true);
+  sw_non_opaque->SetDataOrigin({.origin = same_origin_1,
+                                .is_cors_cross_origin = false,
+                                .was_fetched_via_service_worker = true});
   EXPECT_TRUE(sw_non_opaque->CanAcceptDataFrom(
-      same_origin_2, /*is_cors_cross_origin=*/false,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/true));
+      {.origin = same_origin_2,
+       .is_cors_cross_origin = false,
+       .was_fetched_via_service_worker = true}));
 }
 
 TEST_F(UrlIndexTest, OpaqueServiceWorkerOriginNotIndexedOrMerged) {
@@ -674,9 +678,9 @@ TEST_F(UrlIndexTest, OpaqueServiceWorkerOriginNotIndexedOrMerged) {
   sw_opaque->Use();
   sw_opaque->set_range_supported();
   sw_opaque->set_length(2345);
-  sw_opaque->SetDataOrigin(req_url, /*is_cors_cross_origin=*/true,
-                           /*has_cross_origin_redirect=*/false,
-                           /*was_fetched_via_service_worker=*/true);
+  sw_opaque->SetDataOrigin({.origin = req_url,
+                            .is_cors_cross_origin = true,
+                            .was_fetched_via_service_worker = true});
   EXPECT_TRUE(sw_opaque->Valid());
   EXPECT_EQ(sw_opaque, url_index_->TryInsert(sw_opaque));
   EXPECT_NE(sw_opaque, GetByUrl(req_url, UrlData::CORS_UNSPECIFIED));
@@ -689,7 +693,8 @@ TEST_F(UrlIndexTest, OpaqueServiceWorkerOriginNotIndexedOrMerged) {
   native_opaque->Use();
   native_opaque->set_range_supported();
   native_opaque->set_length(1000);
-  native_opaque->SetDataOrigin(req_url, /*is_cors_cross_origin=*/true);
+  native_opaque->SetDataOrigin(
+      {.origin = req_url, .is_cors_cross_origin = true});
   EXPECT_TRUE(native_opaque->Valid());
   EXPECT_EQ(native_opaque, url_index_->TryInsert(native_opaque));
   EXPECT_EQ(native_opaque, GetByUrl(req_url, UrlData::CORS_UNSPECIFIED));
@@ -706,8 +711,8 @@ TEST_F(UrlIndexTest, OpaqueServiceWorkerOriginNotIndexedOrMerged) {
       GetByUrl(http_media_url, UrlData::CORS_UNSPECIFIED);
   upgraded_opaque->Use();
   upgraded_opaque->set_range_supported();
-  upgraded_opaque->SetDataOrigin(https_media_url,
-                                 /*is_cors_cross_origin=*/true);
+  upgraded_opaque->SetDataOrigin(
+      {.origin = https_media_url, .is_cors_cross_origin = true});
   EXPECT_TRUE(upgraded_opaque->Valid());
   EXPECT_EQ(upgraded_opaque, url_index_->TryInsert(upgraded_opaque));
   EXPECT_EQ(upgraded_opaque,
@@ -720,10 +725,9 @@ TEST_F(UrlIndexTest, OpaqueServiceWorkerOriginNotIndexedOrMerged) {
       GetByUrl(same_origin_url, UrlData::CORS_UNSPECIFIED);
   sw_non_opaque->Use();
   sw_non_opaque->set_range_supported();
-  sw_non_opaque->SetDataOrigin(same_origin_sw_url,
-                               /*is_cors_cross_origin=*/false,
-                               /*has_cross_origin_redirect=*/false,
-                               /*was_fetched_via_service_worker=*/true);
+  sw_non_opaque->SetDataOrigin({.origin = same_origin_sw_url,
+                                .is_cors_cross_origin = false,
+                                .was_fetched_via_service_worker = true});
   EXPECT_TRUE(sw_non_opaque->Valid());
   EXPECT_EQ(sw_non_opaque, url_index_->TryInsert(sw_non_opaque));
   EXPECT_EQ(sw_non_opaque,
@@ -762,9 +766,9 @@ TEST_F(UrlIndexTest,
   sw_non_opaque->Use();
   sw_non_opaque->set_range_supported();
   sw_non_opaque->set_length(1024);
-  sw_non_opaque->SetDataOrigin(sw_url, /*is_cors_cross_origin=*/false,
-                               /*has_cross_origin_redirect=*/false,
-                               /*was_fetched_via_service_worker=*/true);
+  sw_non_opaque->SetDataOrigin({.origin = sw_url,
+                                .is_cors_cross_origin = false,
+                                .was_fetched_via_service_worker = true});
   EXPECT_FALSE(sw_non_opaque->HasOpaqueServiceWorkerResponse());
   ASSERT_EQ(sw_non_opaque, url_index_->TryInsert(sw_non_opaque));
 
@@ -774,9 +778,9 @@ TEST_F(UrlIndexTest,
   native_opaque->Use();
   native_opaque->set_range_supported();
   native_opaque->set_length(1024);
-  native_opaque->SetDataOrigin(req_url, /*is_cors_cross_origin=*/true,
-                               /*has_cross_origin_redirect=*/false,
-                               /*was_fetched_via_service_worker=*/false);
+  native_opaque->SetDataOrigin({.origin = req_url,
+                                .is_cors_cross_origin = true,
+                                .was_fetched_via_service_worker = false});
   EXPECT_FALSE(native_opaque->HasOpaqueServiceWorkerResponse());
 
   // Merging `native_opaque` into `sw_non_opaque` via `TryInsert()` (once lookup
@@ -785,31 +789,25 @@ TEST_F(UrlIndexTest,
   scoped_refptr<UrlData> merge_candidate = url_index_->GetByUrl(
       KURL("https://example.com/other_temp.mp4"), UrlData::CORS_UNSPECIFIED,
       UrlData::kNormal, security_origin_);
-  merge_candidate->SetDataOrigin(req_url, /*is_cors_cross_origin=*/true,
-                                 /*has_cross_origin_redirect=*/false,
-                                 /*was_fetched_via_service_worker=*/false);
+  const UrlData::DataOriginInfo native_opaque_info{
+      .origin = req_url,
+      .is_cors_cross_origin = true,
+      .was_fetched_via_service_worker = false};
+  merge_candidate->SetDataOrigin(native_opaque_info);
   merge_candidate->set_length(1024);
-  EXPECT_TRUE(sw_non_opaque->CanAcceptDataFrom(
-      req_url, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/false));
-  sw_non_opaque->SetDataOrigin(req_url, /*is_cors_cross_origin=*/true,
-                               /*has_cross_origin_redirect=*/false,
-                               /*was_fetched_via_service_worker=*/false);
+  EXPECT_TRUE(sw_non_opaque->CanAcceptDataFrom(native_opaque_info));
+  sw_non_opaque->SetDataOrigin(native_opaque_info);
   EXPECT_FALSE(sw_non_opaque->HasOpaqueServiceWorkerResponse());
-  EXPECT_TRUE(sw_non_opaque->CanAcceptDataFrom(
-      req_url, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/false));
+  EXPECT_TRUE(sw_non_opaque->CanAcceptDataFrom(native_opaque_info));
 
   // RedirectTo() propagates `HasOpaqueServiceWorkerResponse()` when the source
   // actually received an opaque service worker response.
   scoped_refptr<UrlData> actual_opaque_sw =
       GetByUrl(KURL("https://cdn.example/src.mp4"), UrlData::CORS_UNSPECIFIED);
-  actual_opaque_sw->SetDataOrigin(KURL("https://cdn.example/src.mp4"),
-                                  /*is_cors_cross_origin=*/true,
-                                  /*has_cross_origin_redirect=*/false,
-                                  /*was_fetched_via_service_worker=*/true);
+  actual_opaque_sw->SetDataOrigin(
+      {.origin = KURL("https://cdn.example/src.mp4"),
+       .is_cors_cross_origin = true,
+       .was_fetched_via_service_worker = true});
   EXPECT_TRUE(actual_opaque_sw->HasOpaqueServiceWorkerResponse());
   scoped_refptr<UrlData> redirect_dest =
       GetByUrl(KURL("https://cdn.example/dst.mp4"), UrlData::CORS_UNSPECIFIED);
@@ -836,41 +834,43 @@ TEST_F(UrlIndexTest, EmptyOrInvalidResponseUrlRejectedByCanAcceptDataFrom) {
 
   // Empty non-null and malformed URLs are rejected regardless of opacity or
   // service worker provenance.
-  EXPECT_FALSE(entry->CanAcceptDataFrom(
-      empty_deserialized_url, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/true));
-  EXPECT_FALSE(entry->CanAcceptDataFrom(
-      empty_deserialized_url, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/false));
-  EXPECT_FALSE(entry->CanAcceptDataFrom(
-      empty_deserialized_url, /*is_cors_cross_origin=*/false,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/true));
   EXPECT_FALSE(
-      entry->CanAcceptDataFrom(malformed_url, /*is_cors_cross_origin=*/false,
-                               /*has_cross_origin_redirect=*/false,
-                               /*was_fetched_via_service_worker=*/false));
+      entry->CanAcceptDataFrom({.origin = empty_deserialized_url,
+                                .is_cors_cross_origin = true,
+                                .was_fetched_via_service_worker = true}));
+  EXPECT_FALSE(
+      entry->CanAcceptDataFrom({.origin = empty_deserialized_url,
+                                .is_cors_cross_origin = true,
+                                .was_fetched_via_service_worker = false}));
+  EXPECT_FALSE(
+      entry->CanAcceptDataFrom({.origin = empty_deserialized_url,
+                                .is_cors_cross_origin = false,
+                                .was_fetched_via_service_worker = true}));
+  EXPECT_FALSE(
+      entry->CanAcceptDataFrom({.origin = malformed_url,
+                                .is_cors_cross_origin = false,
+                                .was_fetched_via_service_worker = false}));
 
   // Null `KURL()` is rejected whenever the response is opaque/cross-origin
   // without being a cross-origin-redirected synthetic service worker response.
   EXPECT_FALSE(
-      entry->CanAcceptDataFrom(KURL(), /*is_cors_cross_origin=*/true,
-                               /*has_cross_origin_redirect=*/false,
-                               /*was_fetched_via_service_worker=*/true));
+      entry->CanAcceptDataFrom({.origin = KURL(),
+                                .is_cors_cross_origin = true,
+                                .was_fetched_via_service_worker = true}));
   EXPECT_FALSE(
-      entry->CanAcceptDataFrom(KURL(), /*is_cors_cross_origin=*/true,
-                               /*has_cross_origin_redirect=*/false,
-                               /*was_fetched_via_service_worker=*/false));
+      entry->CanAcceptDataFrom({.origin = KURL(),
+                                .is_cors_cross_origin = true,
+                                .was_fetched_via_service_worker = false}));
   EXPECT_TRUE(
-      entry->CanAcceptDataFrom(KURL(), /*is_cors_cross_origin=*/true,
-                               /*has_cross_origin_redirect=*/true,
-                               /*was_fetched_via_service_worker=*/true));
-  EXPECT_FALSE(entry->CanAcceptDataFrom(
-      empty_deserialized_url, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/true,
-      /*was_fetched_via_service_worker=*/true));
+      entry->CanAcceptDataFrom({.origin = KURL(),
+                                .is_cors_cross_origin = true,
+                                .has_cross_origin_redirect = true,
+                                .was_fetched_via_service_worker = true}));
+  EXPECT_FALSE(
+      entry->CanAcceptDataFrom({.origin = empty_deserialized_url,
+                                .is_cors_cross_origin = true,
+                                .has_cross_origin_redirect = true,
+                                .was_fetched_via_service_worker = true}));
 
   // Non-opaque synthetic service worker `new Response()` (`KURL()`) continues
   // to be accepted and still rejects an emptied Mojo URL even when
@@ -879,25 +879,25 @@ TEST_F(UrlIndexTest, EmptyOrInvalidResponseUrlRejectedByCanAcceptDataFrom) {
     base::test::ScopedFeatureList disable_mixed_opaque;
     disable_mixed_opaque.InitAndDisableFeature(
         media::kDisallowMixedOpaqueMediaResponses);
-    entry->SetDataOrigin(KURL(), /*is_cors_cross_origin=*/false,
-                         /*has_cross_origin_redirect=*/false,
-                         /*was_fetched_via_service_worker=*/true);
+    entry->SetDataOrigin({.origin = KURL(),
+                          .is_cors_cross_origin = false,
+                          .was_fetched_via_service_worker = true});
     EXPECT_TRUE(
-        entry->CanAcceptDataFrom(KURL(), /*is_cors_cross_origin=*/false,
-                                 /*has_cross_origin_redirect=*/false,
-                                 /*was_fetched_via_service_worker=*/true));
-    EXPECT_FALSE(entry->CanAcceptDataFrom(
-        empty_deserialized_url, /*is_cors_cross_origin=*/true,
-        /*has_cross_origin_redirect=*/false,
-        /*was_fetched_via_service_worker=*/true));
-    EXPECT_FALSE(entry->CanAcceptDataFrom(
-        empty_deserialized_url, /*is_cors_cross_origin=*/false,
-        /*has_cross_origin_redirect=*/false,
-        /*was_fetched_via_service_worker=*/true));
+        entry->CanAcceptDataFrom({.origin = KURL(),
+                                  .is_cors_cross_origin = false,
+                                  .was_fetched_via_service_worker = true}));
     EXPECT_FALSE(
-        entry->CanAcceptDataFrom(KURL(), /*is_cors_cross_origin=*/true,
-                                 /*has_cross_origin_redirect=*/false,
-                                 /*was_fetched_via_service_worker=*/true));
+        entry->CanAcceptDataFrom({.origin = empty_deserialized_url,
+                                  .is_cors_cross_origin = true,
+                                  .was_fetched_via_service_worker = true}));
+    EXPECT_FALSE(
+        entry->CanAcceptDataFrom({.origin = empty_deserialized_url,
+                                  .is_cors_cross_origin = false,
+                                  .was_fetched_via_service_worker = true}));
+    EXPECT_FALSE(
+        entry->CanAcceptDataFrom({.origin = KURL(),
+                                  .is_cors_cross_origin = true,
+                                  .was_fetched_via_service_worker = true}));
   }
 }
 
@@ -907,29 +907,28 @@ TEST_F(UrlIndexTest, CrossOriginRedirectRequiresExactResponseUrlInNoCorsMode) {
 
   scoped_refptr<UrlData> redirected =
       GetByUrl(upload_url, UrlData::CORS_UNSPECIFIED);
-  redirected->SetDataOrigin(upload_url, /*is_cors_cross_origin=*/true,
-                            /*has_cross_origin_redirect=*/true,
-                            /*was_fetched_via_service_worker=*/false);
+  redirected->SetDataOrigin({.origin = upload_url,
+                             .is_cors_cross_origin = true,
+                             .has_cross_origin_redirect = true});
   EXPECT_TRUE(
-      redirected->CanAcceptDataFrom(upload_url, /*is_cors_cross_origin=*/true,
-                                    /*has_cross_origin_redirect=*/true,
-                                    /*was_fetched_via_service_worker=*/false));
+      redirected->CanAcceptDataFrom({.origin = upload_url,
+                                     .is_cors_cross_origin = true,
+                                     .has_cross_origin_redirect = true}));
   EXPECT_FALSE(
-      redirected->CanAcceptDataFrom(private_url, /*is_cors_cross_origin=*/true,
-                                    /*has_cross_origin_redirect=*/true,
-                                    /*was_fetched_via_service_worker=*/false));
+      redirected->CanAcceptDataFrom({.origin = private_url,
+                                     .is_cors_cross_origin = true,
+                                     .has_cross_origin_redirect = true}));
 
   // Without any cross-origin redirect or Service Worker involvement, a direct
   // same-origin redirect on the destination origin remains permitted.
   scoped_refptr<UrlData> direct =
       GetByUrl(upload_url, UrlData::CORS_UNSPECIFIED);
-  direct->SetDataOrigin(upload_url, /*is_cors_cross_origin=*/true,
-                        /*has_cross_origin_redirect=*/false,
-                        /*was_fetched_via_service_worker=*/false);
-  EXPECT_TRUE(
-      direct->CanAcceptDataFrom(private_url, /*is_cors_cross_origin=*/true,
-                                /*has_cross_origin_redirect=*/false,
-                                /*was_fetched_via_service_worker=*/false));
+  direct->SetDataOrigin({.origin = upload_url,
+                         .is_cors_cross_origin = true,
+                         .has_cross_origin_redirect = false});
+  EXPECT_TRUE(direct->CanAcceptDataFrom({.origin = private_url,
+                                         .is_cors_cross_origin = true,
+                                         .has_cross_origin_redirect = false}));
 
   // Disabling `kDisallowMixedOpaqueMediaResponses` restores legacy same-origin
   // matching for cross-origin-redirected no-cors loads.
@@ -937,10 +936,10 @@ TEST_F(UrlIndexTest, CrossOriginRedirectRequiresExactResponseUrlInNoCorsMode) {
     base::test::ScopedFeatureList disable_mixed_opaque;
     disable_mixed_opaque.InitAndDisableFeature(
         media::kDisallowMixedOpaqueMediaResponses);
-    EXPECT_TRUE(redirected->CanAcceptDataFrom(
-        private_url, /*is_cors_cross_origin=*/true,
-        /*has_cross_origin_redirect=*/true,
-        /*was_fetched_via_service_worker=*/false));
+    EXPECT_TRUE(
+        redirected->CanAcceptDataFrom({.origin = private_url,
+                                       .is_cors_cross_origin = true,
+                                       .has_cross_origin_redirect = true}));
   }
 }
 
@@ -951,72 +950,84 @@ TEST_F(UrlIndexTest, OpaqueResponsesCannotMixCredentialsOrVerificationState) {
   // directions (`include -> omit` and `omit -> include`).
   scoped_refptr<UrlData> cred_sw =
       GetByUrl(secret_url, UrlData::CORS_UNSPECIFIED);
-  cred_sw->SetDataOrigin(secret_url, /*is_cors_cross_origin=*/true,
-                         /*has_cross_origin_redirect=*/false,
-                         /*was_fetched_via_service_worker=*/true,
-                         /*is_unverified_opaque_service_worker_response=*/false,
-                         /*request_include_credentials=*/true);
+  cred_sw->SetDataOrigin({.origin = secret_url,
+                          .is_cors_cross_origin = true,
+                          .was_fetched_via_service_worker = true,
+                          .is_unverified_opaque_service_worker_response = false,
+                          .request_include_credentials = true});
   EXPECT_TRUE(cred_sw->CanAcceptDataFrom(
-      secret_url, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/true,
-      /*is_unverified_opaque_service_worker_response=*/false,
-      /*request_include_credentials=*/true));
+      {.origin = secret_url,
+       .is_cors_cross_origin = true,
+       .was_fetched_via_service_worker = true,
+       .is_unverified_opaque_service_worker_response = false,
+       .request_include_credentials = true}));
   EXPECT_FALSE(cred_sw->CanAcceptDataFrom(
-      secret_url, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/true,
-      /*is_unverified_opaque_service_worker_response=*/false,
-      /*request_include_credentials=*/false));
+      {.origin = secret_url,
+       .is_cors_cross_origin = true,
+       .was_fetched_via_service_worker = true,
+       .is_unverified_opaque_service_worker_response = false,
+       .request_include_credentials = false}));
   EXPECT_FALSE(cred_sw->CanAcceptDataFrom(
-      secret_url, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/true,
-      /*is_unverified_opaque_service_worker_response=*/true,
-      /*request_include_credentials=*/true));
+      {.origin = secret_url,
+       .is_cors_cross_origin = true,
+       .was_fetched_via_service_worker = true,
+       .is_unverified_opaque_service_worker_response = true,
+       .request_include_credentials = true}));
 
   scoped_refptr<UrlData> uncred_sw =
       GetByUrl(secret_url, UrlData::CORS_UNSPECIFIED);
   uncred_sw->SetDataOrigin(
-      secret_url, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/true,
-      /*is_unverified_opaque_service_worker_response=*/true,
-      /*request_include_credentials=*/false);
+      {.origin = secret_url,
+       .is_cors_cross_origin = true,
+       .was_fetched_via_service_worker = true,
+       .is_unverified_opaque_service_worker_response = true,
+       .request_include_credentials = false});
   EXPECT_TRUE(uncred_sw->HasUnverifiedOpaqueServiceWorkerResponse());
   // Reflexivity: `CanAcceptDataFrom()` remains true for the exact parameters
   // just passed to `SetDataOrigin()`.
   EXPECT_TRUE(uncred_sw->CanAcceptDataFrom(
-      secret_url, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/true,
-      /*is_unverified_opaque_service_worker_response=*/true,
-      /*request_include_credentials=*/false));
+      {.origin = secret_url,
+       .is_cors_cross_origin = true,
+       .was_fetched_via_service_worker = true,
+       .is_unverified_opaque_service_worker_response = true,
+       .request_include_credentials = false}));
   EXPECT_FALSE(uncred_sw->CanAcceptDataFrom(
-      secret_url, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/true,
-      /*is_unverified_opaque_service_worker_response=*/true,
-      /*request_include_credentials=*/true));
+      {.origin = secret_url,
+       .is_cors_cross_origin = true,
+       .was_fetched_via_service_worker = true,
+       .is_unverified_opaque_service_worker_response = true,
+       .request_include_credentials = true}));
   EXPECT_FALSE(uncred_sw->CanAcceptDataFrom(
-      secret_url, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/true,
-      /*is_unverified_opaque_service_worker_response=*/false,
-      /*request_include_credentials=*/false));
+      {.origin = secret_url,
+       .is_cors_cross_origin = true,
+       .was_fetched_via_service_worker = true,
+       .is_unverified_opaque_service_worker_response = false,
+       .request_include_credentials = false}));
 
-  // 2. `RedirectTo()` propagates unverified and credentialed/uncredentialed
-  // flags to the destination `UrlData`.
-  scoped_refptr<UrlData> redirect_dest = GetByUrl(
-      KURL("https://victim.example/dest.mp4"), UrlData::CORS_UNSPECIFIED);
+  // 2. `DataOriginInfo::MergeRedirectFlagsFrom()` and `RedirectTo()` propagate
+  // latched origin flags to the redirect destination `UrlData`.
+  const KURL dest_url("https://victim.example/dest.mp4");
+  UrlData::DataOriginInfo redirected_info{.origin = dest_url,
+                                          .has_cross_origin_redirect = true,
+                                          .request_include_credentials = false};
+  redirected_info.MergeRedirectFlagsFrom(*uncred_sw);
+  EXPECT_EQ(redirected_info.origin, dest_url);
+  EXPECT_TRUE(redirected_info.is_cors_cross_origin);
+  EXPECT_TRUE(redirected_info.has_cross_origin_redirect);
+  EXPECT_TRUE(redirected_info.was_fetched_via_service_worker);
+  EXPECT_TRUE(redirected_info.is_unverified_opaque_service_worker_response);
+  EXPECT_FALSE(redirected_info.request_include_credentials);
+
+  scoped_refptr<UrlData> redirect_dest =
+      GetByUrl(dest_url, UrlData::CORS_UNSPECIFIED);
   uncred_sw->RedirectTo(redirect_dest);
   EXPECT_TRUE(redirect_dest->HasUnverifiedOpaqueServiceWorkerResponse());
   EXPECT_FALSE(redirect_dest->CanAcceptDataFrom(
-      secret_url, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/true,
-      /*is_unverified_opaque_service_worker_response=*/true,
-      /*request_include_credentials=*/true));
+      {.origin = secret_url,
+       .is_cors_cross_origin = true,
+       .was_fetched_via_service_worker = true,
+       .is_unverified_opaque_service_worker_response = true,
+       .request_include_credentials = true}));
 
   // 3. Indexed direct opaque entries do not merge across mismatched credential
   // modes. Obtain both `kNormal` entries before inserting the first so
@@ -1030,39 +1041,25 @@ TEST_F(UrlIndexTest, OpaqueResponsesCannotMixCredentialsOrVerificationState) {
   indexed_cred->Use();
   indexed_cred->set_range_supported();
   indexed_cred->set_length(1024);
-  indexed_cred->SetDataOrigin(
-      secret_url, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/false,
-      /*is_unverified_opaque_service_worker_response=*/false,
-      /*request_include_credentials=*/true);
+  indexed_cred->SetDataOrigin({.origin = secret_url,
+                               .is_cors_cross_origin = true,
+                               .request_include_credentials = true});
   ASSERT_EQ(indexed_cred, url_index_->TryInsert(indexed_cred));
 
   uncred_same_key->Use();
   uncred_same_key->set_range_supported();
   uncred_same_key->set_length(1024);
-  uncred_same_key->SetDataOrigin(
-      secret_url, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/false,
-      /*is_unverified_opaque_service_worker_response=*/false,
-      /*request_include_credentials=*/false);
-  EXPECT_FALSE(indexed_cred->CanAcceptDataFrom(
-      secret_url, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/false,
-      /*is_unverified_opaque_service_worker_response=*/false,
-      /*request_include_credentials=*/false));
+  const UrlData::DataOriginInfo uncred_direct_info{
+      .origin = secret_url,
+      .is_cors_cross_origin = true,
+      .request_include_credentials = false};
+  uncred_same_key->SetDataOrigin(uncred_direct_info);
+  EXPECT_FALSE(indexed_cred->CanAcceptDataFrom(uncred_direct_info));
   // `MergeFrom()` rejects the mismatch, so `TryInsert()` returns
   // `uncred_same_key` unmerged and leaves `indexed_cred` untouched.
   EXPECT_EQ(uncred_same_key, url_index_->TryInsert(uncred_same_key));
   EXPECT_EQ(indexed_cred, GetByUrl(secret_url, UrlData::CORS_UNSPECIFIED));
-  EXPECT_FALSE(indexed_cred->CanAcceptDataFrom(
-      secret_url, /*is_cors_cross_origin=*/true,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/false,
-      /*is_unverified_opaque_service_worker_response=*/false,
-      /*request_include_credentials=*/false));
+  EXPECT_FALSE(indexed_cred->CanAcceptDataFrom(uncred_direct_info));
 
   // 4. Non-opaque CORS_ANONYMOUS responses may mix credentialed same-origin
   // and uncredentialed cross-origin responses (e.g. same-origin -> cross-origin
@@ -1075,39 +1072,29 @@ TEST_F(UrlIndexTest, OpaqueResponsesCannotMixCredentialsOrVerificationState) {
       GetByUrl(cors_url, UrlData::CORS_ANONYMOUS);
   ASSERT_NE(cors_data, cors_data_uncred);
 
+  const UrlData::DataOriginInfo cors_same_origin_info{
+      .origin = cors_url,
+      .is_cors_cross_origin = false,
+      .request_include_credentials = true};
+  const UrlData::DataOriginInfo cors_cross_origin_info{
+      .origin = cors_cdn_url,
+      .is_cors_cross_origin = false,
+      .has_cross_origin_redirect = true,
+      .request_include_credentials = false};
+
   cors_data->Use();
   cors_data->set_range_supported();
   cors_data->set_length(2048);
-  cors_data->SetDataOrigin(
-      cors_url, /*is_cors_cross_origin=*/false,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/false,
-      /*is_unverified_opaque_service_worker_response=*/false,
-      /*request_include_credentials=*/true);
+  cors_data->SetDataOrigin(cors_same_origin_info);
   ASSERT_EQ(cors_data, url_index_->TryInsert(cors_data));
 
   cors_data_uncred->Use();
   cors_data_uncred->set_range_supported();
   cors_data_uncred->set_length(2048);
-  cors_data_uncred->SetDataOrigin(
-      cors_cdn_url, /*is_cors_cross_origin=*/false,
-      /*has_cross_origin_redirect=*/true,
-      /*was_fetched_via_service_worker=*/false,
-      /*is_unverified_opaque_service_worker_response=*/false,
-      /*request_include_credentials=*/false);
+  cors_data_uncred->SetDataOrigin(cors_cross_origin_info);
   EXPECT_EQ(cors_data, url_index_->TryInsert(cors_data_uncred));
-  EXPECT_TRUE(cors_data->CanAcceptDataFrom(
-      cors_cdn_url, /*is_cors_cross_origin=*/false,
-      /*has_cross_origin_redirect=*/true,
-      /*was_fetched_via_service_worker=*/false,
-      /*is_unverified_opaque_service_worker_response=*/false,
-      /*request_include_credentials=*/false));
-  EXPECT_TRUE(cors_data->CanAcceptDataFrom(
-      cors_url, /*is_cors_cross_origin=*/false,
-      /*has_cross_origin_redirect=*/false,
-      /*was_fetched_via_service_worker=*/false,
-      /*is_unverified_opaque_service_worker_response=*/false,
-      /*request_include_credentials=*/true));
+  EXPECT_TRUE(cors_data->CanAcceptDataFrom(cors_cross_origin_info));
+  EXPECT_TRUE(cors_data->CanAcceptDataFrom(cors_same_origin_info));
 
   // 5. Disabling `kDisallowMixedOpaqueMediaResponses` restores legacy behavior.
   {
@@ -1115,17 +1102,17 @@ TEST_F(UrlIndexTest, OpaqueResponsesCannotMixCredentialsOrVerificationState) {
     disable_mixed_opaque.InitAndDisableFeature(
         media::kDisallowMixedOpaqueMediaResponses);
     EXPECT_TRUE(cred_sw->CanAcceptDataFrom(
-        secret_url, /*is_cors_cross_origin=*/true,
-        /*has_cross_origin_redirect=*/false,
-        /*was_fetched_via_service_worker=*/true,
-        /*is_unverified_opaque_service_worker_response=*/true,
-        /*request_include_credentials=*/false));
+        {.origin = secret_url,
+         .is_cors_cross_origin = true,
+         .was_fetched_via_service_worker = true,
+         .is_unverified_opaque_service_worker_response = true,
+         .request_include_credentials = false}));
     EXPECT_TRUE(uncred_sw->CanAcceptDataFrom(
-        secret_url, /*is_cors_cross_origin=*/true,
-        /*has_cross_origin_redirect=*/false,
-        /*was_fetched_via_service_worker=*/true,
-        /*is_unverified_opaque_service_worker_response=*/false,
-        /*request_include_credentials=*/true));
+        {.origin = secret_url,
+         .is_cors_cross_origin = true,
+         .was_fetched_via_service_worker = true,
+         .is_unverified_opaque_service_worker_response = false,
+         .request_include_credentials = true}));
   }
 }
 

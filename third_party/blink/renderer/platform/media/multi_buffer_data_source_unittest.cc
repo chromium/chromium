@@ -2256,8 +2256,8 @@ TEST_F(MultiBufferDataSourceTest, FactoryCreation) {
   scoped_refptr<UrlData> redirected_url_data = url_index_.GetByUrl(
       KURL(kHttpDifferentOriginUrl), UrlData::CORS_UNSPECIFIED,
       UrlData::kNormal, security_origin_);
-  redirected_url_data->SetDataOrigin(KURL(kHttpDifferentOriginUrl),
-                                     /*is_cors_cross_origin=*/true);
+  redirected_url_data->SetDataOrigin(
+      {.origin = KURL(kHttpDifferentOriginUrl), .is_cors_cross_origin = true});
   CallOnRedirected(mb_source, redirected_url_data);
   EXPECT_TRUE(redirect_called);
 }
@@ -2760,8 +2760,8 @@ TEST_F(MultiBufferDataSourceTest,
   scoped_refptr<UrlData> cached_url_data = url_index_.GetByUrl(
       KURL(kHttpDifferentOriginUrl), UrlData::CORS_UNSPECIFIED,
       UrlData::kNormal, security_origin_);
-  cached_url_data->SetDataOrigin(KURL(kHttpDifferentOriginUrl),
-                                 /*is_cors_cross_origin=*/true);
+  cached_url_data->SetDataOrigin(
+      {.origin = KURL(kHttpDifferentOriginUrl), .is_cors_cross_origin = true});
   cached_url_data->set_range_supported();
   cached_url_data->Use();
   ASSERT_TRUE(cached_url_data->Valid());
