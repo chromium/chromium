@@ -499,6 +499,33 @@ Status ChromeImpl::SetWindowBounds(
   base::DictValue params;
   params.Set("windowId", window.id);
   const std::string normal = "normal";
+  if (window.state == "fullscreen" && !GetBrowserInfo()->is_headless_shell) {
+    // Counterpart of the requestFullscreen() call below. The browser window
+    // can report "normal" before the renderer learns that fullscreen ended,
+    // so leave fullscreen through the page and wait until it has settled.
+    // This is best effort: on failure, Browser.setWindowBounds below still
+    // restores the window. The wait is bounded in case the page never settles
+    // the promise.
+    WebView* web_view = nullptr;
+    if (GetActivePageByWebViewId(target_id, &web_view, /*wait_for_page=*/false)
+            .IsOk()) {
+      std::unique_ptr<WebViewHolder> holder = web_view->GetHolder();
+
+      base::DictValue exit_params;
+      exit_params.Set("expression",
+                      "document.fullscreenElement && Promise.race(["
+                      "document.exitFullscreen(), "
+                      "new Promise(r => setTimeout(r, 2000))])");
+      exit_params.Set("awaitPromise", true);
+      if (web_view->SendCommand("Runtime.evaluate", exit_params).IsOk()) {
+        status = GetWindowBounds(window.id, window);
+        if (status.IsError()) {
+          return status;
+        }
+      }
+    }
+  }
+
   if (window.state != normal) {
     params.SetByDottedPath("bounds.windowState", normal);
     status = devtools_websocket_client_->SendCommand("Browser.setWindowBounds",
