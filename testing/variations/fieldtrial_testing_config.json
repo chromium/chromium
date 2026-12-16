@@ -8360,13 +8360,14 @@
             ],
             "experiments": [
                 {
-                    "name": "Enabled_Base_AheadOfImminentNavigation",
+                    "name": "Enabled_Base_AoIN_Timeout4s_BypassTee",
                     "params": {
                         "dse_preload2_initial_no_vary_search_hint": "",
                         "dse_preload2_prefetch_priority_policy": "SearchPrefetchCompat",
-                        "force_wait_no_vary_search_header_policy": "AlwaysUse",
-                        "use_block_until_head_timeout": "false",
-                        "use_prefetch_loader_timeout": "false"
+                        "force_wait_no_vary_search_header_policy": "UseIfNoHint",
+                        "prefetch_loader_timeout": "4s",
+                        "should_bypass_data_pipe_tee": "true",
+                        "use_block_until_head_timeout": "false"
                     },
                     "enable_features": [
                         "DsePreload2",
