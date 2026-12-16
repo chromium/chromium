@@ -36,7 +36,7 @@ public class IncognitoWebPageAppMenuFacility extends PageAppMenuFacility<WebPage
             declarePossibleMenuItem(items, HELP_PARENT_ID);
             declarePossibleMenuItem(items, SAVE_AND_SHARE_PARENT_ID);
             declarePossibleMenuItem(items, DOWNLOADS_ID);
-            mFindInPage = declarePossibleMenuItem(items, FIND_IN_PAGE_ID);
+            declarePossibleMenuItem(items, FIND_IN_PAGE_ID);
         } else {
             if (IncognitoUtils.shouldOpenIncognitoAsWindow()) {
                 declareAbsentMenuItem(items, HISTORY_ID);
@@ -46,7 +46,7 @@ public class IncognitoWebPageAppMenuFacility extends PageAppMenuFacility<WebPage
             mBookmarks = declareMenuItem(items, BOOKMARKS_ID);
             declareMenuItem(items, DOWNLOADS_ID);
             declareMenuItem(items, SHARE_ID);
-            mFindInPage = declareMenuItem(items, FIND_IN_PAGE_ID);
+            declareMenuItem(items, FIND_IN_PAGE_ID);
             declareMenuItem(items, HELP_AND_FEEDBACK_ID);
         }
 

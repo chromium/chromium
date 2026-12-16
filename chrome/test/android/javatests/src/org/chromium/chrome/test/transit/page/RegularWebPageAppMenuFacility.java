@@ -41,7 +41,7 @@ public class RegularWebPageAppMenuFacility extends PageAppMenuFacility<WebPageSt
             declarePossibleMenuItem(items, SAVE_AND_SHARE_PARENT_ID);
             mQuickDelete = declarePossibleMenuItem(items, DELETE_BROWSING_DATA_ID);
             declarePossibleMenuItem(items, DOWNLOADS_ID);
-            mFindInPage = declarePossibleMenuItem(items, FIND_IN_PAGE_ID);
+            declarePossibleMenuItem(items, FIND_IN_PAGE_ID);
         } else {
             declareMenuItem(items, HISTORY_ID);
             mQuickDelete = declareMenuItem(items, DELETE_BROWSING_DATA_ID);
@@ -49,7 +49,7 @@ public class RegularWebPageAppMenuFacility extends PageAppMenuFacility<WebPageSt
             mBookmarks = declareMenuItem(items, BOOKMARKS_ID);
             declareMenuItem(items, RECENT_TABS_ID);
             declareMenuItem(items, SHARE_ID);
-            mFindInPage = declareMenuItem(items, FIND_IN_PAGE_ID);
+            declareMenuItem(items, FIND_IN_PAGE_ID);
             declareMenuItem(items, HELP_AND_FEEDBACK_ID);
         }
         declarePossibleStubMenuItem(items, GLIC_ID);
