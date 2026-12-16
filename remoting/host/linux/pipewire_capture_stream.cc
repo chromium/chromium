@@ -34,6 +34,24 @@ namespace remoting {
 namespace {
 
 constexpr base::TimeDelta kIdleFrameInterval = base::Seconds(1);
+// Fallback delay for restoring the target resolution if PipeWire does not
+// confirm the intermediate bounce format after a frame-rate-triggered
+// resolution bounce.
+constexpr base::TimeDelta kResolutionRestoreFallbackDelay =
+    base::Milliseconds(500);
+// Width delta used for the temporary resolution bounce that forces GNOME Mutter
+// to recreate the virtual monitor CRTC mode with the updated refresh rate.
+// Uses 2px rather than 1px to preserve width parity for GPU/DMA-BUF/YUV buffer
+// alignment and 2x HiDPI scale divisibility.
+constexpr int kBounceWidthDelta = 2;
+
+webrtc::DesktopSize ComputeBounceResolution(
+    const webrtc::DesktopSize& resolution) {
+  int temp_width = resolution.width() > kBounceWidthDelta
+                       ? resolution.width() - kBounceWidthDelta
+                       : resolution.width() + kBounceWidthDelta;
+  return webrtc::DesktopSize(temp_width, resolution.height());
+}
 
 class DefaultScreenCastStream final
     : public PipewireCaptureStream::ScreenCastStream {
@@ -140,6 +158,11 @@ class PipewireCaptureStream::CallbackProxy
   void OnEmptyBuffer() override;
   void OnStreamConfigured() override;
   void OnFrameRateChanged(uint32_t frame_rate) override;
+  void OnFormatChanged(uint32_t format,
+                       uint32_t width,
+                       uint32_t height,
+                       uint32_t frame_rate,
+                       uint64_t modifier) override;
 
  private:
   // Lock is needed since lifecycle methods and the PipeWire callback methods
@@ -150,6 +173,7 @@ class PipewireCaptureStream::CallbackProxy
   bool callbacks_enabled_ GUARDED_BY(lock_) = false;
   int capture_session_token_ GUARDED_BY(lock_) = 0;
   int callback_session_token_ GUARDED_BY(lock_) = 0;
+  std::optional<std::uint32_t> negotiated_frame_rate_ GUARDED_BY(lock_);
   scoped_refptr<base::SequencedTaskRunner> callback_sequence_ =
       base::SequencedTaskRunner::GetCurrentDefault();
   base::WeakPtr<PipewireCaptureStream> parent_;
@@ -166,11 +190,13 @@ void PipewireCaptureStream::CallbackProxy::StartStream(
   base::AutoLock lock(lock_);
   stream_active_ = true;
   capture_session_token_ = capture_session_token;
+  negotiated_frame_rate_.reset();
 }
 
 void PipewireCaptureStream::CallbackProxy::StopStream() {
   base::AutoLock lock(lock_);
   stream_active_ = false;
+  negotiated_frame_rate_.reset();
 }
 
 void PipewireCaptureStream::CallbackProxy::SetCallbacksEnabled(
@@ -233,25 +259,64 @@ void PipewireCaptureStream::CallbackProxy::OnBufferCorruptedData() {}
 void PipewireCaptureStream::CallbackProxy::OnEmptyBuffer() {}
 void PipewireCaptureStream::CallbackProxy::OnStreamConfigured() {}
 void PipewireCaptureStream::CallbackProxy::OnFrameRateChanged(
-    uint32_t frame_rate) {}
+    uint32_t frame_rate) {
+  base::AutoLock lock(lock_);
+  if (!stream_active_) {
+    return;
+  }
+  if (frame_rate > 0) {
+    negotiated_frame_rate_ = frame_rate;
+  } else {
+    negotiated_frame_rate_.reset();
+  }
+}
+
+void PipewireCaptureStream::CallbackProxy::OnFormatChanged(uint32_t format,
+                                                           uint32_t width,
+                                                           uint32_t height,
+                                                           uint32_t frame_rate,
+                                                           uint64_t modifier) {
+  base::AutoLock lock(lock_);
+  if (!stream_active_) {
+    return;
+  }
+  std::optional<std::uint32_t> effective_frame_rate =
+      std::exchange(negotiated_frame_rate_, std::nullopt);
+  if (!effective_frame_rate.has_value() && frame_rate > 0) {
+    effective_frame_rate = frame_rate;
+  }
+  callback_sequence_->PostTask(
+      FROM_HERE,
+      base::BindOnce(&PipewireCaptureStream::OnStreamFormatChanged, parent_,
+                     capture_session_token_,
+                     webrtc::DesktopSize(static_cast<std::int32_t>(width),
+                                         static_cast<std::int32_t>(height)),
+                     effective_frame_rate));
+}
 
 // static
 std::unique_ptr<PipewireCaptureStream> PipewireCaptureStream::CreateForTesting(
     std::unique_ptr<ScreenCastStream> stream,
+    FrameRateUpdateMode frame_rate_update_mode,
     FrameRateChangeCallback on_frame_rate_change) {
-  return base::WrapUnique(new PipewireCaptureStream(
-      std::move(stream), std::move(on_frame_rate_change)));
+  return base::WrapUnique(
+      new PipewireCaptureStream(frame_rate_update_mode, std::move(stream),
+                                std::move(on_frame_rate_change)));
 }
 
 PipewireCaptureStream::PipewireCaptureStream(
+    FrameRateUpdateMode frame_rate_update_mode,
     FrameRateChangeCallback on_frame_rate_change)
-    : PipewireCaptureStream(std::make_unique<DefaultScreenCastStream>(),
+    : PipewireCaptureStream(frame_rate_update_mode,
+                            std::make_unique<DefaultScreenCastStream>(),
                             std::move(on_frame_rate_change)) {}
 
 PipewireCaptureStream::PipewireCaptureStream(
+    FrameRateUpdateMode frame_rate_update_mode,
     std::unique_ptr<ScreenCastStream> stream,
     FrameRateChangeCallback on_frame_rate_change)
-    : on_frame_rate_change_(std::move(on_frame_rate_change)),
+    : frame_rate_update_mode_(frame_rate_update_mode),
+      on_frame_rate_change_(std::move(on_frame_rate_change)),
       stream_(std::move(stream)) {
   CHECK(stream_);
   callback_proxy_ =
@@ -274,6 +339,8 @@ void PipewireCaptureStream::SetPipeWireStream(
     std::string_view mapping_id,
     int pipewire_fd) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CancelResolutionBounce();
+  compositor_mode_.reset();
   pipewire_node_ = pipewire_node;
   resolution_ = initial_resolution;
   mapping_id_ = mapping_id;
@@ -299,6 +366,7 @@ void PipewireCaptureStream::StartVideoCapture() {
   }
   video_capture_started_ = true;
   should_mark_current_frame_dirty_ = true;
+  compositor_mode_ = CompositorMode{resolution_, max_frame_rate_};
   idle_frame_timer_.Start(FROM_HERE, kIdleFrameInterval, this,
                           &PipewireCaptureStream::OnIdleFrameTimer);
 }
@@ -309,6 +377,7 @@ void PipewireCaptureStream::StopVideoCapture() {
     return;
   }
   idle_frame_timer_.Stop();
+  CancelResolutionBounce();
   capture_session_token_++;
   callback_proxy_->StopStream();
   stream_->StopScreenCastStream();
@@ -358,10 +427,14 @@ void PipewireCaptureStream::SetResolution(
   if (resolution_.equals(new_resolution)) {
     return;
   }
+  CancelResolutionBounce(
+      /*clear_bounce_resolution=*/bounce_resolution_.has_value() &&
+      bounce_resolution_->equals(new_resolution));
   resolution_ = new_resolution;
   if (video_capture_started_) {
     stream_->UpdateScreenCastStreamResolution(resolution_.width(),
                                               resolution_.height());
+    compositor_mode_ = CompositorMode{resolution_, max_frame_rate_};
   }
 }
 
@@ -376,12 +449,36 @@ void PipewireCaptureStream::SetMaxFrameRate(std::uint32_t frame_rate) {
   }
   max_frame_rate_ = frame_rate;
   if (video_capture_started_) {
-    NotifyFrameRateChange(std::nullopt);
+    bool will_bounce =
+        pending_resolution_restore_ || ShouldBounceResolutionForFrameRate();
+    NotifyFrameRateChange(will_bounce ? std::make_optional(resolution_)
+                                      : std::nullopt);
   }
   // SharedScreenCastStream caches the frame rate while stopped and preserves it
   // across restarts, so forwarding even while stopped lets the next
   // StartScreenCastStream() connect directly at the updated rate.
   stream_->UpdateScreenCastStreamFrameRate(frame_rate);
+  if (!video_capture_started_) {
+    return;
+  }
+
+  if (pending_resolution_restore_) {
+    // A bounce is already in progress at `bounce_resolution_`; restart the
+    // fallback timer so Mutter has time to process the updated frame rate
+    // before restoring `resolution_`.
+    StartResolutionRestoreTimer();
+    return;
+  }
+
+  // Workaround for GNOME Mutter's `ensure_virtual_monitor()` returning early
+  // when `(width, height)` is unchanged (observed in Mutter 47-51+), which
+  // otherwise skips updating the virtual monitor's CRTC mode and
+  // ClutterFrameClock refresh rate.
+  if (ShouldBounceResolutionForFrameRate()) {
+    BeginResolutionBounce();
+  } else {
+    compositor_mode_ = CompositorMode{resolution_, max_frame_rate_};
+  }
 }
 
 void PipewireCaptureStream::SetSharedMemoryFactory(
@@ -575,12 +672,73 @@ void PipewireCaptureStream::OnIdleFrameTimer() {
                   webrtc::DesktopCapturer::Result::SUCCESS, std::move(frame));
 }
 
+bool PipewireCaptureStream::ShouldBounceResolutionForFrameRate() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return frame_rate_update_mode_ == FrameRateUpdateMode::kResolutionBounce &&
+         !resolution_.is_empty() && compositor_mode_.has_value() &&
+         compositor_mode_->frame_rate != max_frame_rate_ &&
+         compositor_mode_->resolution.equals(resolution_);
+}
+
 void PipewireCaptureStream::NotifyFrameRateChange(
     std::optional<webrtc::DesktopSize> expected_resolution) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (on_frame_rate_change_ && screen_id_ != webrtc::kInvalidScreenId &&
       screen_id_ != webrtc::kFullDesktopScreenId) {
     on_frame_rate_change_.Run(screen_id_, expected_resolution);
+  }
+}
+
+void PipewireCaptureStream::BeginResolutionBounce() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  bounce_resolution_ = ComputeBounceResolution(resolution_);
+  bounce_format_observed_ = false;
+  pending_resolution_restore_ = true;
+  stream_->UpdateScreenCastStreamResolution(bounce_resolution_->width(),
+                                            bounce_resolution_->height());
+  StartResolutionRestoreTimer();
+}
+
+void PipewireCaptureStream::CancelResolutionBounce(
+    bool clear_bounce_resolution) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  resolution_restore_timer_.Stop();
+  pending_resolution_restore_ = false;
+  if (clear_bounce_resolution) {
+    bounce_resolution_.reset();
+    bounce_format_observed_ = false;
+  }
+}
+
+void PipewireCaptureStream::StartResolutionRestoreTimer() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  resolution_restore_timer_.Start(
+      FROM_HERE, kResolutionRestoreFallbackDelay,
+      base::BindOnce(
+          &PipewireCaptureStream::RestoreResolutionAfterFrameRateChange,
+          base::Unretained(this), /*bounce_confirmed=*/false));
+}
+
+void PipewireCaptureStream::RestoreResolutionAfterFrameRateChange(
+    bool bounce_confirmed) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  resolution_restore_timer_.Stop();
+  if (!pending_resolution_restore_) {
+    return;
+  }
+  pending_resolution_restore_ = false;
+  if (video_capture_started_ && !resolution_.is_empty()) {
+    stream_->UpdateScreenCastStreamResolution(resolution_.width(),
+                                              resolution_.height());
+    if (bounce_confirmed) {
+      compositor_mode_ = CompositorMode{resolution_, max_frame_rate_};
+    } else if (compositor_mode_.has_value()) {
+      // Mutter may have capped or rounded the requested rate so the bounce
+      // confirmation never matched `max_frame_rate_`. Mark the compositor's
+      // refresh rate unknown (0, since requested rates clamp to >= 1) so
+      // reverting to the prior rate still triggers a bounce.
+      compositor_mode_->frame_rate = 0;
+    }
   }
 }
 
@@ -598,6 +756,42 @@ void PipewireCaptureStream::OnCursorShapeChanged(int capture_session_token) {
     return;
   }
   cursor_observers_.Notify(&CursorObserver::OnCursorShapeChanged, this);
+}
+
+void PipewireCaptureStream::OnStreamFormatChanged(
+    int capture_session_token,
+    const webrtc::DesktopSize& size,
+    std::optional<std::uint32_t> max_frame_rate) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!video_capture_started_ ||
+      capture_session_token != capture_session_token_ ||
+      !bounce_resolution_.has_value()) {
+    return;
+  }
+  if (size.equals(*bounce_resolution_)) {
+    bounce_format_observed_ = true;
+    if (!max_frame_rate.has_value() || *max_frame_rate == max_frame_rate_) {
+      if (pending_resolution_restore_) {
+        RestoreResolutionAfterFrameRateChange(/*bounce_confirmed=*/true);
+      } else if (!resolution_.is_empty()) {
+        // Fallback already sent the restore request before PipeWire's bounce
+        // format confirmation arrived; Mutter did negotiate
+        // `bounce_resolution_` at `max_frame_rate_`, so the restore transitions
+        // the compositor mode to `(resolution_, max_frame_rate_)`.
+        compositor_mode_ = CompositorMode{resolution_, max_frame_rate_};
+      }
+    }
+  } else if (!pending_resolution_restore_ && bounce_format_observed_ &&
+             !resolution_.is_empty() && size.equals(resolution_)) {
+    // PipeWire confirmed the restored target format after observing the bounce
+    // format; clear `bounce_resolution_`. Requiring `bounce_format_observed_`
+    // avoids clearing on a stale pre-bounce target format before PipeWire
+    // processes the bounce (if PipeWire coalesces the bounce away, keeping
+    // `bounce_resolution_` set is safe because `resolution_` never equals
+    // `*bounce_resolution_` — `SetResolution()` clears it on match).
+    bounce_resolution_.reset();
+    bounce_format_observed_ = false;
+  }
 }
 
 }  // namespace remoting

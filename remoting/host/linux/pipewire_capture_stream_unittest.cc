@@ -37,6 +37,7 @@ using ::testing::Return;
 constexpr uint32_t kTestNodeId = 42;
 constexpr char kTestMappingId[] = "test-mapping";
 const webrtc::DesktopSize kDefaultSize(1920, 1080);
+const webrtc::DesktopSize kBouncedSize(1918, 1080);
 
 std::unique_ptr<webrtc::DesktopFrame> CreateFrame(
     const webrtc::DesktopSize& size,
@@ -120,6 +121,8 @@ class PipewireCaptureStreamTest : public testing::Test {
   }
 
   void CreateStream(
+      PipewireCaptureStream::FrameRateUpdateMode frame_rate_update_mode =
+          PipewireCaptureStream::FrameRateUpdateMode::kInPlace,
       const webrtc::DesktopSize& initial_resolution = kDefaultSize,
       PipewireCaptureStream::FrameRateChangeCallback on_frame_rate_change =
           base::NullCallback()) {
@@ -131,7 +134,8 @@ class PipewireCaptureStreamTest : public testing::Test {
           proxy_observer_ = observer;
         });
     stream_ = PipewireCaptureStream::CreateForTesting(
-        std::move(mock_stream), std::move(on_frame_rate_change));
+        std::move(mock_stream), frame_rate_update_mode,
+        std::move(on_frame_rate_change));
     stream_->SetPipeWireStream(kTestNodeId, initial_resolution, kTestMappingId,
                                webrtc::kInvalidPipeWireFd);
     testing::Mock::VerifyAndClearExpectations(mock_stream_);
@@ -182,6 +186,23 @@ class PipewireCaptureStreamTest : public testing::Test {
     testing::Mock::VerifyAndClearExpectations(&callback_);
   }
 
+  void ExpectStartStream(const webrtc::DesktopSize& size = kDefaultSize,
+                         bool result = true,
+                         std::uint32_t node_id = kTestNodeId) {
+    EXPECT_CALL(*mock_stream_,
+                StartScreenCastStream(node_id, webrtc::kInvalidPipeWireFd,
+                                      size.width(), size.height(), false, _))
+        .WillOnce([this, result](std::uint32_t, int, std::uint32_t,
+                                 std::uint32_t, bool,
+                                 webrtc::DesktopCapturer::Callback* cb) {
+          if (result) {
+            proxy_callback_ = cb;
+            expect_stop_on_teardown_ = true;
+          }
+          return result;
+        });
+  }
+
   void ExpectFrameRateNotify(
       testing::StrictMock<base::MockCallback<
           PipewireCaptureStream::FrameRateChangeCallback>>& cb,
@@ -201,6 +222,53 @@ class PipewireCaptureStreamTest : public testing::Test {
   void SetRateWhileStopped(std::uint32_t frame_rate) {
     EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamFrameRate(frame_rate));
     stream_->SetMaxFrameRate(frame_rate);
+    testing::Mock::VerifyAndClearExpectations(mock_stream_);
+  }
+
+  void StopStream() {
+    EXPECT_CALL(*mock_stream_, StopScreenCastStream());
+    stream_->StopVideoCapture();
+    expect_stop_on_teardown_ = false;
+    testing::Mock::VerifyAndClearExpectations(mock_stream_);
+  }
+
+  void EmitFormatChanged(const webrtc::DesktopSize& size,
+                         std::optional<std::uint32_t> max_frame_rate,
+                         std::uint32_t fixed_frame_rate = 0) {
+    ASSERT_NE(proxy_observer_, nullptr);
+    if (max_frame_rate.has_value()) {
+      proxy_observer_->OnFrameRateChanged(*max_frame_rate);
+    }
+    proxy_observer_->OnFormatChanged(/*format=*/0, size.width(), size.height(),
+                                     fixed_frame_rate, /*modifier=*/0);
+    FlushPostedTasks();
+  }
+
+  void TriggerBounce(std::uint32_t frame_rate,
+                     const webrtc::DesktopSize& bounced_size = kBouncedSize) {
+    EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamFrameRate(frame_rate));
+    EXPECT_CALL(*mock_stream_,
+                UpdateScreenCastStreamResolution(bounced_size.width(),
+                                                 bounced_size.height()));
+    stream_->SetMaxFrameRate(frame_rate);
+    testing::Mock::VerifyAndClearExpectations(mock_stream_);
+  }
+
+  void ConfirmBounce(std::uint32_t frame_rate,
+                     const webrtc::DesktopSize& bounced_size = kBouncedSize,
+                     const webrtc::DesktopSize& target_size = kDefaultSize) {
+    EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(
+                                   target_size.width(), target_size.height()));
+    EmitFormatChanged(bounced_size, frame_rate);
+    testing::Mock::VerifyAndClearExpectations(mock_stream_);
+  }
+
+  void ExpectFallbackRestore(
+      base::TimeDelta delay = base::Milliseconds(500),
+      const webrtc::DesktopSize& target_size = kDefaultSize) {
+    EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(
+                                   target_size.width(), target_size.height()));
+    task_environment_.FastForwardBy(delay);
     testing::Mock::VerifyAndClearExpectations(mock_stream_);
   }
 
@@ -854,13 +922,22 @@ TEST_F(PipewireCaptureStreamTest,
   task_environment_.FastForwardBy(base::Seconds(2));
 }
 
-TEST_F(PipewireCaptureStreamTest,
-       NotifiesFrameRateChangeCallbackAndDeduplicatesRate) {
+class PipewireCaptureStreamFrameRateModeTest
+    : public PipewireCaptureStreamTest,
+      public testing::WithParamInterface<
+          PipewireCaptureStream::FrameRateUpdateMode> {};
+
+TEST_P(PipewireCaptureStreamFrameRateModeTest,
+       HandlesActiveFrameRateChangeAndNotification) {
   constexpr webrtc::ScreenId kScreenId = 9;
+  const auto mode = GetParam();
+  const bool bounces =
+      mode == PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce;
+
   testing::StrictMock<
       base::MockCallback<PipewireCaptureStream::FrameRateChangeCallback>>
       on_frame_rate_change;
-  CreateStream(kDefaultSize, on_frame_rate_change.Get());
+  CreateStream(mode, kDefaultSize, on_frame_rate_change.Get());
   stream_->set_screen_id(kScreenId);
   StartCaptureWithCallback();
 
@@ -870,35 +947,78 @@ TEST_F(PipewireCaptureStreamTest,
 
   {
     testing::InSequence seq;
-    ExpectFrameRateNotify(on_frame_rate_change, kScreenId, std::nullopt);
+    ExpectFrameRateNotify(
+        on_frame_rate_change, kScreenId,
+        bounces ? std::make_optional(kDefaultSize) : std::nullopt);
     EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamFrameRate(30));
+    if (bounces) {
+      EXPECT_CALL(*mock_stream_,
+                  UpdateScreenCastStreamResolution(kBouncedSize.width(),
+                                                   kBouncedSize.height()));
+    } else {
+      EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _))
+          .Times(0);
+    }
   }
   stream_->SetMaxFrameRate(30);
   testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
   testing::Mock::VerifyAndClearExpectations(mock_stream_);
 
-  // Duplicate rate is a no-op and must not notify or renegotiate.
+  // Duplicate rate is a no-op and must not invoke the callback or renegotiate.
+  EXPECT_CALL(on_frame_rate_change, Run(_, _)).Times(0);
   stream_->SetMaxFrameRate(30);
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+
+  if (bounces) {
+    ConfirmBounce(30);
+  } else {
+    // Advancing past the fallback timer must not issue any resolution updates.
+    task_environment_.FastForwardBy(base::Milliseconds(600));
+  }
 
   // Post-clamp deduplication: 1 FPS followed by 0 FPS (which clamps to 1 FPS)
   // must notify and forward only once.
   {
     testing::InSequence seq;
-    ExpectFrameRateNotify(on_frame_rate_change, kScreenId, std::nullopt);
+    ExpectFrameRateNotify(
+        on_frame_rate_change, kScreenId,
+        bounces ? std::make_optional(kDefaultSize) : std::nullopt);
     EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamFrameRate(1));
+    if (bounces) {
+      EXPECT_CALL(*mock_stream_,
+                  UpdateScreenCastStreamResolution(kBouncedSize.width(),
+                                                   kBouncedSize.height()));
+    }
   }
   stream_->SetMaxFrameRate(1);
   testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
   testing::Mock::VerifyAndClearExpectations(mock_stream_);
   stream_->SetMaxFrameRate(0);
+  if (bounces) {
+    ConfirmBounce(1);
+  }
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    PipewireCaptureStreamFrameRateModeTest,
+    testing::Values(
+        PipewireCaptureStream::FrameRateUpdateMode::kInPlace,
+        PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce),
+    [](const testing::TestParamInfo<PipewireCaptureStream::FrameRateUpdateMode>&
+           info) {
+      return info.param == PipewireCaptureStream::FrameRateUpdateMode::kInPlace
+                 ? "InPlace"
+                 : "ResolutionBounce";
+    });
 
 TEST_F(PipewireCaptureStreamTest,
        SkipsFrameRateNotificationWhileStoppedOrUnassignedScreenId) {
   testing::StrictMock<
       base::MockCallback<PipewireCaptureStream::FrameRateChangeCallback>>
       on_frame_rate_change;
-  CreateStream(kDefaultSize, on_frame_rate_change.Get());
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kInPlace,
+               kDefaultSize, on_frame_rate_change.Get());
 
   // While stopped, rate updates forward without notifying the resizer.
   SetRateWhileStopped(30);
@@ -916,6 +1036,242 @@ TEST_F(PipewireCaptureStreamTest,
   EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamFrameRate(15));
   stream_->SetMaxFrameRate(15);
 }
+
+TEST_F(PipewireCaptureStreamTest,
+       RapidFrameRateChangeMidBounceExtendsTimerAndIgnoresStaleFormat) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+
+  TriggerBounce(30);
+  task_environment_.FastForwardBy(base::Milliseconds(300));
+
+  // Changing rate again mid-bounce forwards the rate and resets the 500 ms
+  // fallback timer without re-sending the bounce resolution.
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamFrameRate(20));
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
+  stream_->SetMaxFrameRate(20);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // A stale format confirmation from 30 FPS must not restore early.
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
+  EmitFormatChanged(kBouncedSize, /*max_frame_rate=*/30);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // 250 ms later (550 ms after first change, 250 ms after second): still
+  // pending; another 250 ms later (500 ms after second change): restores size.
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
+  task_environment_.FastForwardBy(base::Milliseconds(250));
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+  ExpectFallbackRestore(base::Milliseconds(250));
+
+  // Confirming the newer rate immediately restores after a rapid rate change.
+  TriggerBounce(30);
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamFrameRate(20));
+  stream_->SetMaxFrameRate(20);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+  ConfirmBounce(20);
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       RevertingRateMidBounceStillNotifiesWithTargetResolutionAndRestores) {
+  constexpr webrtc::ScreenId kScreenId = 13;
+  testing::StrictMock<
+      base::MockCallback<PipewireCaptureStream::FrameRateChangeCallback>>
+      on_frame_rate_change;
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce,
+               kDefaultSize, on_frame_rate_change.Get());
+  stream_->set_screen_id(kScreenId);
+  StartCaptureWithCallback();
+
+  {
+    testing::InSequence seq;
+    ExpectFrameRateNotify(on_frame_rate_change, kScreenId, kDefaultSize);
+    EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamFrameRate(30));
+    EXPECT_CALL(*mock_stream_,
+                UpdateScreenCastStreamResolution(kBouncedSize.width(),
+                                                 kBouncedSize.height()));
+  }
+  stream_->SetMaxFrameRate(30);
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Revert back to the pre-bounce rate (60 FPS) while restore is still pending:
+  // `pending_resolution_restore_` keeps `will_bounce` true so the resizer still
+  // receives the target resolution rather than std::nullopt.
+  {
+    testing::InSequence seq;
+    ExpectFrameRateNotify(on_frame_rate_change, kScreenId, kDefaultSize);
+    EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamFrameRate(60));
+  }
+  stream_->SetMaxFrameRate(60);
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  ConfirmBounce(60);
+}
+
+TEST_F(PipewireCaptureStreamTest, NarrowResolutionBouncesWidthUpward) {
+  const webrtc::DesktopSize kNarrowSize(2, 100);
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce,
+               kNarrowSize);
+
+  ExpectStartStream(kNarrowSize);
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  TriggerBounce(30, webrtc::DesktopSize(4, 100));
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       SetResolutionUpdatesCompositorModeForSubsequentFrameRateBounce) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+
+  const webrtc::DesktopSize kResized(1280, 720);
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(
+                                 kResized.width(), kResized.height()));
+  stream_->SetResolution(kResized);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Subsequent frame-rate change must bounce relative to the updated size.
+  TriggerBounce(30, webrtc::DesktopSize(1278, 720));
+  ConfirmBounce(30, webrtc::DesktopSize(1278, 720), kResized);
+}
+
+TEST_F(PipewireCaptureStreamTest, SetResolutionMidBounceCancelsRestoreTimer) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+
+  TriggerBounce(30);
+
+  // Calling SetResolution with the unchanged target size must be a no-op and
+  // let the pending bounce complete normally.
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
+  stream_->SetResolution(kDefaultSize);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  ConfirmBounce(30);
+
+  // Resizing mid-bounce cancels the 500 ms restore timer so it does not revert
+  // the newly requested resolution.
+  TriggerBounce(60);
+
+  const webrtc::DesktopSize kNewSize(1280, 720);
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(
+                                 kNewSize.width(), kNewSize.height()));
+  stream_->SetResolution(kNewSize);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
+  task_environment_.FastForwardBy(base::Milliseconds(600));
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       StopVideoCaptureMidBounceCancelsRestoreTimer) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+
+  TriggerBounce(30);
+  StopStream();
+
+  // The 500 ms restore timer must not fire after stopping video capture.
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
+  task_environment_.FastForwardBy(base::Milliseconds(600));
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       FallbackMarksCompositorRateUnknownSoRevertStillBounces) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+
+  TriggerBounce(30);
+  ConfirmBounce(30);
+
+  // Request 120 FPS, but PipeWire reports a capped/rounded rate (60 FPS), so
+  // fallback restores target width and marks compositor rate unknown (0).
+  TriggerBounce(120);
+  EmitFormatChanged(kBouncedSize, /*max_frame_rate=*/60);
+  ExpectFallbackRestore();
+
+  // Reverting back to 30 FPS must still bounce because the compositor rate was
+  // marked unknown.
+  TriggerBounce(30);
+  ConfirmBounce(30);
+}
+
+struct FormatConfirmationCase {
+  const char* name;
+  std::optional<std::uint32_t> first_rate_report;
+  std::optional<std::uint32_t> second_rate_report;
+  bool emit_prior_format_before_bounce;
+  std::uint32_t fixed_frame_rate;
+  bool expect_restore;
+};
+
+class PipewireCaptureStreamFormatConfirmationTest
+    : public PipewireCaptureStreamTest,
+      public testing::WithParamInterface<FormatConfirmationCase> {};
+
+TEST_P(PipewireCaptureStreamFormatConfirmationTest,
+       RestoresOnlyOnMatchingBounceFormat) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+  TriggerBounce(30);
+
+  const FormatConfirmationCase& param = GetParam();
+  if (param.first_rate_report.has_value()) {
+    proxy_observer_->OnFrameRateChanged(*param.first_rate_report);
+  }
+  if (param.second_rate_report.has_value()) {
+    proxy_observer_->OnFrameRateChanged(*param.second_rate_report);
+  }
+  if (param.emit_prior_format_before_bounce) {
+    // Emitting a non-bounce format first must consume any pending
+    // `negotiated_frame_rate_` via std::exchange so it cannot leak onto the
+    // subsequent bounce format.
+    proxy_observer_->OnFormatChanged(/*format=*/0, kDefaultSize.width(),
+                                     kDefaultSize.height(), /*frame_rate=*/0,
+                                     /*modifier=*/0);
+  }
+
+  if (param.expect_restore) {
+    EXPECT_CALL(*mock_stream_,
+                UpdateScreenCastStreamResolution(kDefaultSize.width(),
+                                                 kDefaultSize.height()));
+  } else {
+    EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
+  }
+  proxy_observer_->OnFormatChanged(/*format=*/0, kBouncedSize.width(),
+                                   kBouncedSize.height(),
+                                   param.fixed_frame_rate, /*modifier=*/0);
+  FlushPostedTasks();
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    PipewireCaptureStreamFormatConfirmationTest,
+    testing::Values(
+        FormatConfirmationCase{"MatchingNegotiatedRate", 30, std::nullopt,
+                               false, 0, true},
+        FormatConfirmationCase{"MismatchedNegotiatedRate", 20, std::nullopt,
+                               false, 0, false},
+        FormatConfirmationCase{"NegotiatedRateTakesPrecedenceOverFixed", 30,
+                               std::nullopt, false, 20, true},
+        FormatConfirmationCase{"FixedFrameRateFallbackMatches", std::nullopt,
+                               std::nullopt, false, 30, true},
+        FormatConfirmationCase{"FixedFrameRateFallbackMismatches", std::nullopt,
+                               std::nullopt, false, 20, false},
+        FormatConfirmationCase{"ZeroNegotiatedRateResetsPriorRate", 20, 0,
+                               false, 30, true},
+        FormatConfirmationCase{"NulloptRateAccepted", std::nullopt,
+                               std::nullopt, false, 0, true},
+        FormatConfirmationCase{"PriorTargetFormatKeepsBouncePending",
+                               std::nullopt, std::nullopt, true, 0, true},
+        FormatConfirmationCase{"PriorFormatConsumesNegotiatedRate", 30,
+                               std::nullopt, true, 20, false}),
+    [](const testing::TestParamInfo<FormatConfirmationCase>& info) {
+      return info.param.name;
+    });
 
 }  // namespace
 }  // namespace remoting
