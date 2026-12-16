@@ -32,6 +32,7 @@ class Image;
 }
 
 namespace net {
+class HttpRequestHeaders;
 enum class ReferrerPolicy;
 }
 
@@ -328,11 +329,15 @@ class CONTENT_EXPORT IdpNetworkRequestManager : public NetworkRequestManager {
                                    const GURL& accounts_url,
                                    AccountsRequestCallback callback);
 
-  // Request a new token for this user account and RP from the IDP.
+  // Request a new token for this user account and RP from the IDP, with the
+  // `extra_headers`. With `idp_blindness`, the request is the Delegation API's
+  // issuance request: it doesn't reveal the RP to the IDP, and `post_data` is
+  // JSON. Otherwise, `post_data` is form-encoded.
   virtual void SendTokenRequest(
       const GURL& token_url,
       const std::string& account,
-      const std::string& url_encoded_post_data,
+      const std::string& post_data,
+      const net::HttpRequestHeaders& extra_headers,
       bool idp_blindness,
       TokenRequestCallback callback,
       ContinueOnCallback continue_on,

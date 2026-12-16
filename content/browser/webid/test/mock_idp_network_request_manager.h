@@ -6,6 +6,7 @@
 #define CONTENT_BROWSER_WEBID_TEST_MOCK_IDP_NETWORK_REQUEST_MANAGER_H_
 
 #include "content/browser/webid/idp_network_request_manager.h"
+#include "net/http/http_request_headers.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/webid/login_status_options.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom.h"
@@ -49,6 +50,7 @@ class MockIdpNetworkRequestManager : public webid::IdpNetworkRequestManager {
               (const GURL&,
                const std::string&,
                const std::string&,
+               const net::HttpRequestHeaders&,
                bool,
                TokenRequestCallback,
                ContinueOnCallback,

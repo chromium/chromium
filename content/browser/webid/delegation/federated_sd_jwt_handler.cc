@@ -13,10 +13,10 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/json/json_reader.h"
-#include "base/strings/escape.h"
-#include "base/strings/strcat.h"
+#include "base/json/json_writer.h"
 #include "base/time/time.h"
 #include "base/values.h"
+#include "content/browser/webid/delegation/http_message_signature.h"
 #include "content/browser/webid/delegation/jwt_signer.h"
 #include "content/browser/webid/delegation/sd_jwt.h"
 #include "content/browser/webid/flags.h"
@@ -25,6 +25,7 @@
 #include "crypto/hash.h"
 #include "crypto/keypair.h"
 #include "crypto/sha2.h"
+#include "net/http/http_request_headers.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom.h"
 
 namespace content {
@@ -62,14 +63,16 @@ FederatedSdJwtHandler::FederatedSdJwtHandler(
 
 FederatedSdJwtHandler::~FederatedSdJwtHandler() {}
 
-std::string FederatedSdJwtHandler::ComputeUrlEncodedTokenPostDataForIssuers(
-    const std::string& account_id) {
-  return base::StrCat(
-      {"account_id=", base::EscapeUrlEncodedData(account_id, /*use_plus=*/true),
-       "&holder_key=",
-       base::EscapeUrlEncodedData(*GetPublicKey().Serialize(),
-                                  /*use_plus=*/true),
-       "&format=", base::EscapeUrlEncodedData(format_, /*use_plus=*/true)});
+std::pair<std::string, net::HttpRequestHeaders>
+FederatedSdJwtHandler::CreateIssuanceRequest(
+    const GURL& issuance_url,
+    const std::string& account_id) const {
+  CHECK(private_key_);
+  std::string body = *base::WriteJson(
+      base::DictValue().Set("format", format_).Set("account_id", account_id));
+  net::HttpRequestHeaders headers =
+      webid::CreateMessageSignatureHeaders(issuance_url, body, *private_key_);
+  return {std::move(body), std::move(headers)};
 }
 
 void FederatedSdJwtHandler::ProcessSdJwt(const std::string& token) {
@@ -110,10 +113,6 @@ void FederatedSdJwtHandler::ProcessSdJwt(const std::string& token) {
   OnSdJwtParsed(sd_jwt->jwt);
 }
 
-sdjwt::Jwk FederatedSdJwtHandler::GetPublicKey() const {
-  return *sdjwt::ExportPublicKey(*private_key_);
-}
-
 void FederatedSdJwtHandler::OnSdJwtParsed(const sdjwt::Jwt& jwt) {
   std::vector<std::string> fields = {webid::kDefaultFieldName,
                                      webid::kDefaultFieldEmail,
@@ -137,10 +136,14 @@ void FederatedSdJwtHandler::OnSdJwtParsed(const sdjwt::Jwt& jwt) {
   result.jwt = jwt;
   result.disclosures = *selected;
 
+  // The holder key is discarded once it has signed the key binding.
+  CHECK(private_key_);
+  crypto::keypair::PrivateKey private_key =
+      *std::exchange(private_key_, std::nullopt);
   auto sdjwtkb = sdjwt::SdJwtKb::Create(
       result, render_frame_host_->GetLastCommittedOrigin().Serialize(), nonce_,
       /*iat=*/base::Time::Now(), base::BindRepeating(Sha256),
-      sdjwt::CreateJwtSigner(*std::move(private_key_)));
+      sdjwt::CreateJwtSigner(std::move(private_key)));
 
   if (!sdjwtkb) {
     request_handler_->CompleteRequestWithError(FederatedRequestResult::kError,

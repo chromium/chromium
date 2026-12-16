@@ -4,6 +4,8 @@
 
 #include "content/browser/webid/test/delegated_idp_network_request_manager.h"
 
+#include "net/http/http_request_headers.h"
+
 namespace content {
 
 DelegatedIdpNetworkRequestManager::DelegatedIdpNetworkRequestManager(
@@ -52,13 +54,14 @@ bool DelegatedIdpNetworkRequestManager::SendAccountsRequest(
 void DelegatedIdpNetworkRequestManager::SendTokenRequest(
     const GURL& token_url,
     const std::string& account,
-    const std::string& url_encoded_post_data,
+    const std::string& post_data,
+    const net::HttpRequestHeaders& extra_headers,
     bool idp_blindness,
     TokenRequestCallback callback,
     ContinueOnCallback continue_on,
     RedirectToCallback redirect_to,
     RecordErrorMetricsCallback record_error_metrics_callback) {
-  delegate_->SendTokenRequest(token_url, account, url_encoded_post_data,
+  delegate_->SendTokenRequest(token_url, account, post_data, extra_headers,
                               idp_blindness, std::move(callback),
                               std::move(continue_on), std::move(redirect_to),
                               std::move(record_error_metrics_callback));

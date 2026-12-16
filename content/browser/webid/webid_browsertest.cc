@@ -68,9 +68,9 @@
 #include "crypto/sha2.h"
 #include "net/base/features.h"
 #include "net/base/net_errors.h"
-#include "net/base/url_util.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_status_code.h"
+#include "net/http/structured_headers.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
@@ -1988,6 +1988,54 @@ class WebIdDelegationBrowserTest : public WebIdBrowserTest {
   }
 
  protected:
+  // Verifies that `request` is the Delegation API's issuance request for
+  // `format`: it doesn't reveal the RP, has a JSON body with the format and the
+  // account ID, and is signed with HTTP Message Signatures. Sets `account_id`
+  // and `holder_key`, which the request carries in `Signature-Key`, if it is.
+  static void VerifyAndParseIssuanceRequest(
+      const HttpRequest& request,
+      const std::string& format,
+      std::string* account_id,
+      std::optional<sdjwt::Jwk>* holder_key) {
+    EXPECT_EQ(request.method, HttpMethod::METHOD_POST);
+
+    // Assert that the Verifier's origin isn't passed to the issuer.
+    ASSERT_TRUE(request.headers.contains("Origin"));
+    EXPECT_EQ("null", request.headers.at("Origin"));
+
+    ASSERT_TRUE(request.headers.contains("Content-Type"));
+    EXPECT_EQ("application/json", request.headers.at("Content-Type"));
+    std::optional<base::DictValue> body =
+        base::JSONReader::ReadDict(request.content, base::JSON_PARSE_RFC);
+    ASSERT_TRUE(body);
+    EXPECT_EQ(body->FindStr("format"), format);
+    EXPECT_FALSE(body->contains("holder_key"));
+    std::optional<std::string_view> id = body->FindStr("account_id");
+    ASSERT_TRUE(id);
+
+    EXPECT_TRUE(request.headers.contains("Content-Digest"));
+    EXPECT_TRUE(request.headers.contains("Signature-Input"));
+    EXPECT_TRUE(request.headers.contains("Signature"));
+    ASSERT_TRUE(request.headers.contains("Signature-Key"));
+    std::optional<net::structured_headers::Dictionary> signature_key =
+        net::structured_headers::ParseDictionary(
+            request.headers.at("Signature-Key"));
+    ASSERT_TRUE(signature_key);
+    ASSERT_TRUE(signature_key->contains("sig"));
+    const net::structured_headers::ParameterizedItem* sig =
+        signature_key->at("sig").GetIfItem();
+    ASSERT_TRUE(sig);
+    ASSERT_TRUE(sig->item.is_token());
+    EXPECT_EQ("hwk", sig->item.GetToken());
+    base::DictValue key;
+    for (const auto& [name, value] : sig->params) {
+      ASSERT_TRUE(value.is_string());
+      key.Set(name, value.GetString());
+    }
+    *account_id = std::string(*id);
+    *holder_key = sdjwt::Jwk::From(std::move(key));
+  }
+
   void SetVcIssuanceConfigDetails(base::RunLoop* run_loop) {
     IdpTestServer::ConfigDetails config_details = BuildValidConfigDetails();
     config_details.vc_issuance_endpoint_url = "/vc_issuance_endpoint.json";
@@ -1995,34 +2043,14 @@ class WebIdDelegationBrowserTest : public WebIdBrowserTest {
     config_details.servlets["/vc_issuance_endpoint.json"] =
         base::BindLambdaForTesting([&](const HttpRequest& request)
                                        -> std::unique_ptr<HttpResponse> {
-          EXPECT_EQ(request.method, HttpMethod::METHOD_POST);
-          EXPECT_EQ(request.has_content, true);
-
-          // Assert that the Verifier's origin isn't passed to the issuer.
-          EXPECT_TRUE(request.headers.contains("Origin"));
-          EXPECT_EQ("null", request.headers.at("Origin"));
-
-          GURL query_url("http://localhost/?" + request.content);
-
-          // Assert that the format type is a supported one by the issuer.
-          std::string format;
-          EXPECT_TRUE(net::GetValueForKeyInQuery(query_url, "format", &format));
-          EXPECT_EQ("vc+sd-jwt", format);
-
-          // Expects a holder_key JWK as a parameter.
-          std::string holder_key_json;
-          EXPECT_TRUE(net::GetValueForKeyInQuery(query_url, "holder_key",
-                                                 &holder_key_json));
-
-          auto holder_key_value = base::JSONReader::ReadDict(
-              holder_key_json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
-          EXPECT_TRUE(holder_key_value);
-          auto holder_key = sdjwt::Jwk::From(std::move(*holder_key_value));
-          EXPECT_TRUE(holder_key);
-
           std::string account_id;
-          EXPECT_TRUE(
-              net::GetValueForKeyInQuery(query_url, "account_id", &account_id));
+          std::optional<sdjwt::Jwk> holder_key;
+          VerifyAndParseIssuanceRequest(request, "vc+sd-jwt", &account_id,
+                                        &holder_key);
+          if (!holder_key) {
+            ADD_FAILURE() << "Invalid issuance request";
+            return nullptr;
+          }
 
           auto response = std::make_unique<BasicHttpResponse>();
           response->set_code(net::HTTP_OK);
@@ -2076,29 +2104,14 @@ class WebIdDelegationBrowserTest : public WebIdBrowserTest {
     config_details.servlets["/vc_issuance_endpoint.json"] =
         base::BindLambdaForTesting(
             [&](const HttpRequest& request) -> std::unique_ptr<HttpResponse> {
-              EXPECT_EQ(request.method, HttpMethod::METHOD_POST);
-
-              // Assert that the Verifier's origin isn't passed to the issuer.
-              EXPECT_TRUE(request.headers.contains("Origin"));
-              EXPECT_EQ("null", request.headers.at("Origin"));
-
-              GURL query_url("http://localhost/?" + request.content);
-
-              std::string format;
-              EXPECT_TRUE(
-                  net::GetValueForKeyInQuery(query_url, "format", &format));
-              EXPECT_EQ("hvt+jwt", format);
-
-              std::string holder_key_json;
-              EXPECT_TRUE(net::GetValueForKeyInQuery(query_url, "holder_key",
-                                                     &holder_key_json));
-              std::optional<base::DictValue> holder_key_value =
-                  base::JSONReader::ReadDict(
-                      holder_key_json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
-              EXPECT_TRUE(holder_key_value);
-              std::optional<sdjwt::Jwk> holder_key =
-                  sdjwt::Jwk::From(std::move(*holder_key_value));
-              EXPECT_TRUE(holder_key);
+              std::string account_id;
+              std::optional<sdjwt::Jwk> holder_key;
+              VerifyAndParseIssuanceRequest(request, "hvt+jwt", &account_id,
+                                            &holder_key);
+              if (!holder_key) {
+                ADD_FAILURE() << "Invalid issuance request";
+                return nullptr;
+              }
 
               // Issues an HVT with no disclosures, bound to the holder's key.
               sdjwt::Header header("ES256", "hvt+jwt");

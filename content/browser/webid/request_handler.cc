@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <random>
+#include <tuple>
 #include <vector>
 
 #include "base/barrier_closure.h"
@@ -57,6 +58,7 @@
 #include "content/public/common/content_switches.h"
 #include "content/public/common/page_visibility_state.h"
 #include "mojo/public/cpp/base/values_mojom_traits.h"
+#include "net/http/http_request_headers.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "third_party/blink/public/common/webid/login_status_account.h"
 #include "third_party/blink/public/common/webid/login_status_options.h"
@@ -1382,7 +1384,7 @@ void RequestHandler::OnAccountSelected(const GURL& idp_config_url,
   static constexpr char kVcSdJwtFormat[] = "vc+sd-jwt";
   static constexpr char kHvtJwtFormat[] = "hvt+jwt";
   std::optional<std::string> delegated_format;
-  if (idp_info.provider->format &&
+  if (IsDelegationEnabled() && idp_info.provider->format &&
       *idp_info.provider->format == blink::mojom::Format::kSdJwt) {
     delegated_format = kVcSdJwtFormat;
   } else if (IsDelegationEnabled() && idp_info.endpoints.issuance.is_valid() &&
@@ -1393,15 +1395,18 @@ void RequestHandler::OnAccountSelected(const GURL& idp_config_url,
 
   GURL endpoint;
   std::string query;
+  net::HttpRequestHeaders extra_headers;
   if (idp_blindness) {
     // Checked previously.
     CHECK(IsDelegationEnabled(), base::NotFatalUntil::M163);
 
+    // The issuance request has a JSON body, which is signed with HTTP Message
+    // Signatures using the holder key.
     endpoint = idp_info.endpoints.issuance;
     federated_sdjwt_handler_ = std::make_unique<FederatedSdJwtHandler>(
         idp_info.provider, *delegated_format, render_frame_host(), this);
-    query = federated_sdjwt_handler_->ComputeUrlEncodedTokenPostDataForIssuers(
-        account_id);
+    std::tie(query, extra_headers) =
+        federated_sdjwt_handler_->CreateIssuanceRequest(endpoint, account_id);
   } else {
     endpoint = idp_info.endpoints.token;
     query = ComputeUrlEncodedTokenPostData(
@@ -1414,7 +1419,7 @@ void RequestHandler::OnAccountSelected(const GURL& idp_config_url,
   }
 
   network_manager_->SendTokenRequest(
-      endpoint, account_id_, query, idp_blindness,
+      endpoint, account_id_, query, extra_headers, idp_blindness,
       base::BindOnce(&RequestHandler::OnTokenResponseReceived,
                      weak_ptr_factory_.GetWeakPtr(),
                      idp_info.provider->Clone()),

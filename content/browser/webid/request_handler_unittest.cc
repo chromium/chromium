@@ -58,6 +58,7 @@
 #include "metrics.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_status_code.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
@@ -492,6 +493,7 @@ class TestIdpNetworkRequestManager : public MockIdpNetworkRequestManager {
       const GURL& token_url,
       const std::string& account,
       const std::string& url_encoded_post_data,
+      const net::HttpRequestHeaders& extra_headers,
       bool idp_blidness,
       TokenRequestCallback callback,
       ContinueOnCallback on_continue,
@@ -622,6 +624,7 @@ class IdpNetworkRequestManagerParamChecker
       const GURL& token_url,
       const std::string& account,
       const std::string& url_encoded_post_data,
+      const net::HttpRequestHeaders& extra_headers,
       bool idp_blindness,
       TokenRequestCallback callback,
       ContinueOnCallback on_continue,
@@ -634,7 +637,7 @@ class IdpNetworkRequestManagerParamChecker
       EXPECT_EQ(expected_url_encoded_post_data_, url_encoded_post_data);
     }
     TestIdpNetworkRequestManager::SendTokenRequest(
-        token_url, account, url_encoded_post_data, idp_blindness,
+        token_url, account, url_encoded_post_data, extra_headers, idp_blindness,
         std::move(callback), std::move(on_continue),
         IdpNetworkRequestManager::RedirectToCallback(),
         std::move(record_error_metrics_callback));

@@ -973,7 +973,8 @@ bool IdpNetworkRequestManager::SendAccountsRequest(
 void IdpNetworkRequestManager::SendTokenRequest(
     const GURL& token_url,
     const std::string& account,
-    const std::string& url_encoded_post_data,
+    const std::string& post_data,
+    const net::HttpRequestHeaders& extra_headers,
     bool idp_blindness,
     TokenRequestCallback callback,
     ContinueOnCallback continue_on,
@@ -985,7 +986,10 @@ void IdpNetworkRequestManager::SendTokenRequest(
     if (fetcher) {
       NativeIdpFetcher::RequestParams params;
       params.url = token_url;
-      params.body = url_encoded_post_data;
+      params.body = post_data;
+      for (const auto& header : extra_headers.GetHeaderVector()) {
+        params.headers[header.key] = header.value;
+      }
       fetcher->Fetch(
           params,
           base::BindOnce(&IdpNetworkRequestManager::OnNativeTokenFetched,
@@ -1010,16 +1014,19 @@ void IdpNetworkRequestManager::SendTokenRequest(
     // method is POST.
     resource_request->request_initiator = url::Origin();
   }
+  resource_request->headers.MergeFrom(extra_headers);
 
   DownloadJsonAndParse(
-      std::move(resource_request), url_encoded_post_data,
+      std::move(resource_request), post_data,
       base::BindOnce(&OnTokenRequestParsed, std::move(callback),
                      std::move(continue_on), std::move(redirect_to),
                      std::move(record_error_metrics_callback), token_url),
       // We should parse the response body for the ID assertion endpoint request
       // even if the response code is non-2xx because the server may include the
       // error details with the Error API.
-      /*allow_http_error_results=*/true);
+      /*allow_http_error_results=*/true,
+      /*content_type=*/
+      idp_blindness ? "application/json" : "application/x-www-form-urlencoded");
 }
 
 void IdpNetworkRequestManager::OnNativeTokenFetched(
