@@ -81,4 +81,7 @@ BASE_FEATURE(kPrerender2ScopedHostReuse, base::FEATURE_DISABLED_BY_DEFAULT);
 const base::FeatureParam<bool> kPrerender2CrossOriginIframesNesting{
     &blink::features::kPrerender2CrossOriginIframes, "nesting", true};
 
+BASE_FEATURE(kPrerenderUpdateProxyOnlyRenderViewHostsOnActivation,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace features
