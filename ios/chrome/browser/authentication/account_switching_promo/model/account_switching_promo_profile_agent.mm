@@ -414,7 +414,8 @@ BOOL gPromoAlreadyEvaluated = NO;
     return;
   }
 
-  if (!self.profileState.foregroundActiveScene) {
+  SceneState* foregroundScene = self.profileState.foregroundActiveScene;
+  if (!foregroundScene) {
     // Early return: wait for a scene of the profile to be foreground-active.
     return;
   }
@@ -424,7 +425,13 @@ BOOL gPromoAlreadyEvaluated = NO;
   // `YES`.
   gPromoAlreadyEvaluated = YES;
 
-  if (![self isPromoEligible]) {
+  // `startupHadExternalIntent` is `YES` when the scene launched to handle an
+  // external action (for example, opening a URL from another app, a Home
+  // Screen quick action/shortcut item, or an `NSUserActivity` from Spotlight
+  // or a widget). `PromosManager` skips displaying promos during such launches,
+  // so skip registering to avoid leaving the promo registered until a later
+  // foreground transition outside startup.
+  if (foregroundScene.startupHadExternalIntent || ![self isPromoEligible]) {
     [self deregisterAccountSwitchingPromo];
     return;
   }

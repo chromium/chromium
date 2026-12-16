@@ -1068,6 +1068,23 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
   [tracking_app_state recordProfileSwitch];
 }
 
+// Tests that the promo is not registered when the startup scene launched with
+// an external intent.
+TEST_F(AccountSwitchingPromoProfileAgentTest,
+       DoesNotRegisterPromoWhenStartupHadExternalIntent) {
+  SetUpEligibleAccounts([FakeSystemIdentity fakeIdentity1],
+                        [FakeSystemIdentity fakeIdentity2]);
+  task_environment_.FastForwardBy(base::Days(28));
+  scene_state_.startupHadExternalIntent = YES;
+
+  EXPECT_CALL(*promos_manager_, RegisterPromoForSingleDisplay(testing::_))
+      .Times(0);
+  EXPECT_CALL(*promos_manager_,
+              DeregisterPromo(promos_manager::Promo::AccountSwitching))
+      .Times(1);
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+}
+
 using AccountSwitchingPromoProfileAgentNoServiceTest = PlatformTest;
 
 // Tests that the agent has no `targetIdentity` when `AccountPreviewDataService`
