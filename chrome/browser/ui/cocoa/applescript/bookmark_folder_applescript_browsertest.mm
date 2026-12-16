@@ -48,8 +48,8 @@ IN_PROC_BROWSER_TEST_F(BookmarkFolderAppleScriptTest, BookmarkFolders) {
 // Insert a new bookmark folder.
 IN_PROC_BROWSER_TEST_F(BookmarkFolderAppleScriptTest, InsertBookmarkFolder) {
   // Emulate what AppleScript would do when inserting a new bookmark folder.
-  // Emulates a script like |set var to make new bookmark folder with
-  // properties {title:"foo"}|.
+  // Emulates a script like `set var to make new bookmark folder with
+  // properties {title:"foo"}`.
   BookmarkFolderAppleScript* bookmark_folder =
       [[BookmarkFolderAppleScript alloc] init];
   NSString* unique_id = [bookmark_folder.uniqueID copy];
@@ -68,8 +68,8 @@ IN_PROC_BROWSER_TEST_F(BookmarkFolderAppleScriptTest, InsertBookmarkFolder) {
 IN_PROC_BROWSER_TEST_F(BookmarkFolderAppleScriptTest,
                        InsertBookmarkFolderAtPosition) {
   // Emulate what AppleScript would do when inserting a new bookmark folder.
-  // Emulates a script like |set var to make new bookmark folder with
-  // properties {title:"foo"} at after bookmark folder 1|.
+  // Emulates a script like `set var to make new bookmark folder with
+  // properties {title:"foo"} at after bookmark folder 1`.
   BookmarkFolderAppleScript* bookmark_folder =
       [[BookmarkFolderAppleScript alloc] init];
   NSString* unique_id = [bookmark_folder.uniqueID copy];
@@ -119,8 +119,8 @@ IN_PROC_BROWSER_TEST_F(BookmarkFolderAppleScriptTest, BookmarkItems) {
 // Insert a new bookmark item.
 IN_PROC_BROWSER_TEST_F(BookmarkFolderAppleScriptTest, InsertBookmarkItem) {
   // Emulate what AppleScript would do when inserting a new bookmark folder.
-  // Emulates a script like |set var to make new bookmark item with
-  // properties {title:"Google", URL:"http://google.com"}|.
+  // Emulates a script like `set var to make new bookmark item with
+  // properties {title:"Google", URL:"http://google.com"}`.
   BookmarkItemAppleScript* bookmark_item =
       [[BookmarkItemAppleScript alloc] init];
   NSString* unique_id = [bookmark_item.uniqueID copy];

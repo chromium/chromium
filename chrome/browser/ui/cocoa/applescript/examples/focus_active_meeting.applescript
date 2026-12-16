@@ -2,9 +2,10 @@
 -- Use of this source code is governed by a BSD-style license that can be
 -- found in the LICENSE file.
 
--- Finds the first tab across all open windows and profiles that is currently
--- sharing audio (microphone), video (camera), or a screen, and focuses it.
--- Useful as a launcher shortcut to jump back to an active video call.
+-- This script finds the first tab across all open windows and profiles that is
+-- currently sharing audio (microphone), video (camera), or a screen, and
+-- focuses it. It is useful as a launcher shortcut to jump back to an active
+-- video call.
 if application "Chromium" is not running then
   return
 end if

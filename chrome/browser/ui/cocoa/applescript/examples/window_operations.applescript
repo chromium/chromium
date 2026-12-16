@@ -2,18 +2,25 @@
 -- Use of this source code is governed by a BSD-style license that can be
 -- found in the LICENSE file.
 
--- Contains usage of common window operations.
+-- This script demonstrates common window operations.
 tell application "Chromium"
   set aWindow to window 1
 
-  get URL of active tab of aWindow  -- The URL currently being seen.
+  -- Get the URL of the active tab.
+  get URL of active tab of aWindow
 
-  set minimized of aWindow to true -- Minimizes a window.
-  set minimized of aWindow to false -- Maximizes a window.
+  -- Minimize the window.
+  set minimized of aWindow to true
 
-  -- Retrieves whether a window is in "normal" or "incognito" mode.
+  -- Unminimize the window.
+  set minimized of aWindow to false
+
+  -- Get whether the window is in "normal" or "incognito" mode.
   get mode of aWindow
 
-  set visible of aWindow to false  -- Hides a window.
-  set visible of aWindow to true  -- UnHides a window.
+  -- Hide the window.
+  set visible of aWindow to false
+
+  -- Show the window.
+  set visible of aWindow to true
 end tell

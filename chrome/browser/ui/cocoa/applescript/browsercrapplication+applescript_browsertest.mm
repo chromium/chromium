@@ -24,9 +24,9 @@
 
 using BrowserCrApplicationAppleScriptTest = InProcessBrowserTest;
 
-// Create windows of different |Type|.
+// Create windows of different `Type`.
 IN_PROC_BROWSER_TEST_F(BrowserCrApplicationAppleScriptTest, Creation) {
-  // Create additional |BrowserWindowInterface*| objects of different type.
+  // Create additional `BrowserWindowInterface*` objects of different type.
   Profile* profile = browser()->GetProfile();
   ProfileAppleScript* as_profile =
       [[ProfileAppleScript alloc] initWithProfile:profile];
@@ -56,7 +56,7 @@ IN_PROC_BROWSER_TEST_F(BrowserCrApplicationAppleScriptTest,
   // Emulate what AppleScript would do when creating a new window.
   // Emulate a script like:
   //
-  //   set var to make new window with properties {visible:false}|.
+  //   set var to make new window with properties {visible:false}
   WindowAppleScript* aWindow = [[WindowAppleScript alloc] init];
   NSString* unique_id = [aWindow.uniqueID copy];
   [aWindow setValue:@YES forKey:@"visible"];

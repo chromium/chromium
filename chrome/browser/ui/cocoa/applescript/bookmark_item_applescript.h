@@ -9,7 +9,7 @@
 
 #import "chrome/browser/ui/cocoa/applescript/bookmark_node_applescript.h"
 
-// Represents a bookmark item scriptable object in applescript.
+// Represents a bookmark item scriptable object in AppleScript.
 @interface BookmarkItemAppleScript : BookmarkNodeAppleScript
 
 // Returns/sets the URL that the bookmark item holds.

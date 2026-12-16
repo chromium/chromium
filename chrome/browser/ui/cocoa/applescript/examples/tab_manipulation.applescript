@@ -2,7 +2,7 @@
 -- Use of this source code is governed by a BSD-style license that can be
 -- found in the LICENSE file.
 
--- Contains some common tab manipulation commands.
+-- This script demonstrates common tab manipulation commands.
 tell application "Chromium"
   -- Create a new tab and navigate to a particular URL.
   tell window 1 to make new tab with properties {URL:"http://google.com"}
@@ -43,7 +43,7 @@ tell application "Chromium"
   get sharing video of tab 1 of window 1
   get sharing screen of tab 1 of window 1
 
-  -- Common edit/manipulation commands.
+  -- Perform common edit and manipulation commands.
   tell tab 1 of window 1
     undo
 
@@ -61,7 +61,7 @@ tell application "Chromium"
     select all
   end tell
 
-  -- Common navigation commands.
+  -- Perform common navigation commands.
   tell tab 1 of window 1
     go back
 

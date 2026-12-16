@@ -217,7 +217,7 @@ std::optional<TabStripLocation> FindTabStripLocation(
 }
 
 - (void)setURL:(NSString*)url {
-  // If a scripter sets a URL before |webContents_| is set, save it at a
+  // If a scripter sets a URL before `_webContents` is set, save it at a
   // temporary location. Once they're set, -setURL: will be call again with the
   // temporary URL.
   if (!_webContents) {

@@ -13,12 +13,12 @@ namespace content {
 class WebContents;
 }
 
-// Represents a tab scriptable item in applescript.
+// Represents a tab scriptable item in AppleScript.
 @interface TabAppleScript : ElementAppleScript
 
 // Doesn't actually create the tab here but just assigns the ID, tab is created
 // when it calls insertInTabs: of a particular window, it is used in cases
-// where user assigns a tab to a variable like |set var to make new tab|.
+// where user assigns a tab to a variable like `set var to make new tab`.
 - (instancetype)init;
 
 // Does not create a new tab but uses an existing one.

@@ -2,26 +2,29 @@
 -- Use of this source code is governed by a BSD-style license that can be
 -- found in the LICENSE file.
 
+-- This script demonstrates printing, saving, and viewing the source of a tab.
 tell application "Chromium"
   tell tab 1 of window 1
-    print  -- Prints the tab, prompts the user for location.
+    -- Print the tab and prompt the user for a location.
+    print
   end tell
-  
-  tell tab 1 of window 1
-    save in "/Users/Foo/Documents/Google" as "only html"
-    -- Saves the contents of the tab without the accompanying resources.
-    
-    save in "/Users/Foo/Documents/Google" as "complete html"
-    -- Saves the contents of the tab with the accompanying resources.
 
-    save in "/Users/Foo/Documents/Google" as "single file"
-    -- Saves the contents of the tab in a self-contained MHTML file.
-    
-    -- Note: both the |in| and |as| part are optional, without it user is
-    -- prompted for one.
-  end tell
-  
   tell tab 1 of window 1
-    view source  -- View the HTML of the tab in a new tab.
+    -- Note: Both the "in" and "as" parts of "save" are optional. Without them,
+    -- the user is prompted for a file location.
+
+    -- Save the contents of the tab without the accompanying resources.
+    save in "/Users/Foo/Documents/Google" as "only html"
+
+    -- Save the contents of the tab with the accompanying resources.
+    save in "/Users/Foo/Documents/Google" as "complete html"
+
+    -- Save the contents of the tab in a self-contained MHTML file.
+    save in "/Users/Foo/Documents/Google" as "single file"
+  end tell
+
+  tell tab 1 of window 1
+    -- View the HTML of the tab in a new tab.
+    view source
   end tell
 end tell

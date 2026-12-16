@@ -4,8 +4,8 @@
 
 -- This script deletes all the items within a bookmark folder.
 tell application "Chromium"
-  set var to bookmark folder "New" of bookmarks bar
   -- Change the folder to whichever you want.
+  set var to bookmark folder "New" of bookmarks bar
   tell var
     delete every bookmark item
     delete every bookmark folder

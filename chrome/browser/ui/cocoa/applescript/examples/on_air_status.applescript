@@ -2,11 +2,11 @@
 -- Use of this source code is governed by a BSD-style license that can be
 -- found in the LICENSE file.
 
--- Checks whether any tab across all open windows and profiles is currently
--- sharing audio (microphone), video (camera), or a screen, and returns a
--- short status string (e.g. "ON AIR (mic, camera)" or "OFF AIR"). Useful for
--- driving an "on-air" desk light, Stream Deck button, or menu-bar status
--- indicator.
+-- This script checks whether any tab across all open windows and profiles is
+-- currently sharing audio (microphone), video (camera), or a screen, and
+-- returns a short status string (e.g. "ON AIR (mic, camera)" or "OFF AIR"). It
+-- is useful for driving an "on-air" desk light, Stream Deck button, or menu-bar
+-- status indicator.
 set isSharingAudio to false
 set isSharingVideo to false
 set isSharingScreen to false
