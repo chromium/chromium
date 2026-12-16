@@ -3569,13 +3569,13 @@ deps = {
 
   'src/chrome/app/theme/default_100_percent/google_chrome': {
       'url': Var('chrome_git') + '/chrome/theme/default_100_percent/google_chrome.git' + '@' +
-        '516a5d2977210d4e5ab6e80110c9725a9d2a1426',
+        '13499dd60083dbf13e5594b9c4f14962b88e460c',
       'condition': 'checkout_src_internal',
   },
 
   'src/chrome/app/theme/default_200_percent/google_chrome': {
       'url': Var('chrome_git') + '/chrome/theme/default_200_percent/google_chrome.git' + '@' +
-        'e770d86107e9ec6d6cf1d4053a82ab4464652575',
+        'd3136edc25e3f9903154d723fba49b908cbfcef6',
       'condition': 'checkout_src_internal',
   },
 
