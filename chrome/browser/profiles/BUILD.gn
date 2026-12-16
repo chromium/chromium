@@ -704,6 +704,7 @@ source_set("profile_util_impl") {
     "//components/pref_registry",
     "//components/prefs",
     "//components/profile_metrics",
+    "//components/profile_metrics:profile_counts_timer",
     "//components/signin/public/base",
     "//components/signin/public/identity_manager",
     "//components/supervised_user/core/browser",

@@ -7,7 +7,9 @@
 #include <string_view>
 
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
+#include "base/time/time.h"
 
 namespace profile_metrics {
 
@@ -23,6 +25,19 @@ std::string_view GetProfileActivityThresholdSuffix(
       return "";
       // LINT.ThenChange(//tools/metrics/histograms/metadata/profile/histograms.xml:ProfileActivityThreshold)
   }
+}
+
+base::TimeDelta GetProfileActivityThresholdDuration(
+    ProfileActivityThreshold activity_threshold) {
+  switch (activity_threshold) {
+    case ProfileActivityThreshold::kDuration1Day:
+      return base::Days(1);
+    case ProfileActivityThreshold::kDuration7Days:
+      return base::Days(7);
+    case ProfileActivityThreshold::kDuration28Days:
+      return base::Days(28);
+  }
+  NOTREACHED();
 }
 
 void LogTotalNumberOfProfiles(

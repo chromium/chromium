@@ -64,20 +64,6 @@ profile_metrics::Counts CountProfileInformation(
   return counts;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
-base::TimeDelta GetActivityThresholdDelta(
-    profile_metrics::ProfileActivityThreshold activity_threshold) {
-  switch (activity_threshold) {
-    case profile_metrics::ProfileActivityThreshold::kDuration1Day:
-      return base::Days(1);
-    case profile_metrics::ProfileActivityThreshold::kDuration7Days:
-      return base::Days(7);
-    case profile_metrics::ProfileActivityThreshold::kDuration28Days:
-      return base::Days(28);
-  }
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 void LogProfileAvatar(size_t icon_index, std::string_view histogram_name) {
   ProfileMetrics::ProfileAvatar icon_name = ProfileMetrics::AVATAR_UNKNOWN;
   switch (icon_index) {
@@ -197,7 +183,8 @@ bool ProfileMetrics::IsProfileActive(
   // TODO(mlerman): iOS and Android should set an ActiveTime in the
   // ProfileAttributesStorage. (see ProfileManager::OnBrowserSetLastActive)
   if (base::Time::Now() - entry->GetActiveTime() >
-      GetActivityThresholdDelta(activity_threshold)) {
+      profile_metrics::GetProfileActivityThresholdDuration(
+          activity_threshold)) {
     return false;
   }
 #endif

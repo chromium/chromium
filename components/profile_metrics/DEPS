@@ -1,0 +1,4 @@
+include_rules = [
+  "+components/prefs",
+  "+components/signin/public/base/persistent_repeating_timer.h",
+]

@@ -15,13 +15,36 @@ static_library("profile_metrics") {
   deps = [ "//base" ]
 }
 
-source_set("unit_tests") {
-  testonly = true
-  sources = [ "browser_profile_type_unittest.cc" ]
+# Separate from `profile_metrics` so that only the targets scheduling the
+# profile counts metrics depend on `//components/signin/public/base`.
+source_set("profile_counts_timer") {
+  sources = [
+    "profile_counts_timer.cc",
+    "profile_counts_timer.h",
+  ]
 
   deps = [
+    "//base",
+    "//components/prefs",
+    "//components/signin/public/base",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [
+    "browser_profile_type_unittest.cc",
+    "counts_unittest.cc",
+    "profile_counts_timer_unittest.cc",
+  ]
+
+  deps = [
+    ":profile_counts_timer",
     ":profile_metrics",
     "//base",
+    "//base/test:test_support",
+    "//components/prefs:test_support",
+    "//components/signin/public/base",
     "//testing/gtest",
   ]
 }
