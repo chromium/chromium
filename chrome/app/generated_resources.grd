@@ -4473,6 +4473,9 @@ are declared in tools/grit/grit_args.gni.
       <message name="IDS_DEV_TOOLS_CONNECTION_DIALOG_MESSAGE_PART_1" desc="Message displayed in the dialog asking user to confirm allowing a debugging connection to this browser instance.">
         An external app wants full control over this Chrome session to debug it. This includes access to your saved data, cookies and site data, and the ability to navigate to any URL.
       </message>
+      <message name="IDS_DEV_TOOLS_CONNECTION_DIALOG_MESSAGE_PART_1_WITH_RECONNECTIONS" desc="Message displayed in the dialog asking user to confirm allowing a debugging connection to this browser instance. This variant also tells the user that the same app can connect again later without a new confirmation dialog.">
+        An external app wants full control over this Chrome session to debug it. This includes access to your saved data, cookies and site data, and the ability to navigate to any URL. Allowing this also permits subsequent reconnections during this debugging session without asking again, until 30 minutes of inactivity or Chrome restarts.
+      </message>
       <message name="IDS_DEV_TOOLS_CONNECTION_DIALOG_MESSAGE_PART_2" desc="Message displayed in the dialog asking user to confirm allowing a debugging connection to this browser instance.">
         Only web developers should turn on this feature, and only use it with trusted apps.
       </message>

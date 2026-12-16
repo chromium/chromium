@@ -209,6 +209,13 @@ BASE_FEATURE(kDevToolsAcceptDebuggingConnections,
              base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
+// Kill switch. If enabled, the remote debugging server issues an auth token
+// when the user approves a connection. A client that sends the token connects
+// again without a new approval dialog. If disabled, the server issues and
+// accepts no tokens and shows the dialog for each connection.
+BASE_FEATURE(kDevToolsRemoteDebuggingAuthTokens,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 BASE_FEATURE(kDevToolsAiAssistanceContextSelectionAgent,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

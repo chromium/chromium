@@ -120,6 +120,8 @@ BASE_DECLARE_FEATURE(kDevToolsEnableDurableMessages);
 
 BASE_DECLARE_FEATURE(kDevToolsAcceptDebuggingConnections);
 
+BASE_DECLARE_FEATURE(kDevToolsRemoteDebuggingAuthTokens);
+
 BASE_DECLARE_FEATURE(kDevToolsAiAssistanceContextSelectionAgent);
 
 BASE_DECLARE_FEATURE(kDevToolsConsoleInsightsTeasers);

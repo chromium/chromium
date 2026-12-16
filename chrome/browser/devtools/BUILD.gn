@@ -953,6 +953,7 @@ if (!is_android) {
         ":devtools",
         ":test_support",
         "//base",
+        "//chrome/app:generated_resources",
         "//chrome/browser/ui/browser_window",
         "//chrome/browser/ui/exclusive_access",
         "//chrome/browser/ui/web_applications/test:test_support_ui",
@@ -961,6 +962,7 @@ if (!is_android) {
         "//content/test:test_support",
         "//testing/gtest",
         "//ui/base",
+        "//ui/views",
       ]
     }
   }

@@ -4,9 +4,11 @@
 
 #include "chrome/browser/devtools/devtools_connection_dialog.h"
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "build/build_config.h"
+#include "chrome/browser/devtools/features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/dialogs/browser_dialogs.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
@@ -44,15 +46,21 @@ DevToolsConnectionDialog::DevToolsConnectionDialog(
     browser->GetWindow()->Activate();
   }
 
+  // An approval issues an auth token only if the feature is enabled. Only then
+  // the dialog tells the user about later reconnections without a dialog.
+  const int message_part_1_id =
+      base::FeatureList::IsEnabled(features::kDevToolsRemoteDebuggingAuthTokens)
+          ? IDS_DEV_TOOLS_CONNECTION_DIALOG_MESSAGE_PART_1_WITH_RECONNECTIONS
+          : IDS_DEV_TOOLS_CONNECTION_DIALOG_MESSAGE_PART_1;
+
   views::Widget* widget = chrome::ShowBrowserModal(
       browser,
       ui::DialogModel::Builder()
           .SetTitle(
               l10n_util::GetStringUTF16(IDS_DEV_TOOLS_CONNECTION_DIALOG_TITLE))
-          .AddParagraph(
-              ui::DialogModelLabel(IDS_DEV_TOOLS_CONNECTION_DIALOG_MESSAGE_PART_1))
-          .AddParagraph(
-            ui::DialogModelLabel(IDS_DEV_TOOLS_CONNECTION_DIALOG_MESSAGE_PART_2))
+          .AddParagraph(ui::DialogModelLabel(message_part_1_id))
+          .AddParagraph(ui::DialogModelLabel(
+              IDS_DEV_TOOLS_CONNECTION_DIALOG_MESSAGE_PART_2))
           .AddOkButton(base::BindOnce(&DevToolsConnectionDialog::OnAccept,
                                       base::Unretained(this)),
                        ui::DialogModel::Button::Params()

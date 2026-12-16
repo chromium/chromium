@@ -4,24 +4,101 @@
 
 #include "chrome/browser/devtools/devtools_connection_dialog.h"
 
+#include <string>
+
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "chrome/browser/devtools/features.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "content/public/browser/devtools_manager_delegate.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/events/event.h"
 #include "ui/views/bubble/bubble_dialog_model_host.h"
 #include "ui/views/controls/button/md_text_button.h"
+#include "ui/views/controls/label.h"
+#include "ui/views/controls/styled_label.h"
 #include "ui/views/metrics.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/views/view.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/dialog_delegate.h"
 
+namespace {
+
+// Returns true if `view` or one of its descendants is a label with `text`.
+bool HasLabelWithText(views::View* view, const std::u16string& text) {
+  if (auto* label = views::AsViewClass<views::Label>(view);
+      label && label->GetText() == text) {
+    return true;
+  }
+  if (auto* styled_label = views::AsViewClass<views::StyledLabel>(view);
+      styled_label && styled_label->GetText() == text) {
+    return true;
+  }
+  for (views::View* child : view->children()) {
+    if (HasLabelWithText(child, text)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Shows the dialog and returns true if it contains a label with the string
+// `message_id`. Closes the dialog before it returns.
+bool DialogShowsMessage(BrowserWindowInterface* browser, int message_id) {
+  base::test::TestFuture<
+      content::DevToolsManagerDelegate::AcceptConnectionResult>
+      future;
+  auto* dialog = DevToolsConnectionDialog::Show(browser, future.GetCallback());
+  views::Widget* widget = dialog->GetDialogWidgetForTesting().get();
+  if (!widget) {
+    return false;
+  }
+  const bool result = HasLabelWithText(widget->GetRootView(),
+                                       l10n_util::GetStringUTF16(message_id));
+  widget->Close();
+  EXPECT_TRUE(future.Wait());
+  return result;
+}
+
+}  // namespace
+
 class DevToolsConnectionDialogBrowserTest : public InProcessBrowserTest {};
+
+IN_PROC_BROWSER_TEST_F(DevToolsConnectionDialogBrowserTest,
+                       DoesNotMentionReconnectionsByDefault) {
+  EXPECT_TRUE(DialogShowsMessage(
+      browser(), IDS_DEV_TOOLS_CONNECTION_DIALOG_MESSAGE_PART_1));
+}
+
+class DevToolsConnectionDialogAuthTokensEnabledBrowserTest
+    : public InProcessBrowserTest {
+ public:
+  DevToolsConnectionDialogAuthTokensEnabledBrowserTest() {
+    feature_list_.InitAndEnableFeature(
+        features::kDevToolsRemoteDebuggingAuthTokens);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(DevToolsConnectionDialogAuthTokensEnabledBrowserTest,
+                       MentionsReconnections) {
+  EXPECT_TRUE(DialogShowsMessage(
+      browser(),
+      IDS_DEV_TOOLS_CONNECTION_DIALOG_MESSAGE_PART_1_WITH_RECONNECTIONS));
+}
 
 IN_PROC_BROWSER_TEST_F(DevToolsConnectionDialogBrowserTest, NullBrowser) {
   base::test::TestFuture<
