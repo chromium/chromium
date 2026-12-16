@@ -8617,4 +8617,127 @@ TEST_P(PaintPropertyTreeBuilderTest, LineClampFloatClipping) {
   EXPECT_EQ(float_clip->PreciseLayoutClipRect(), layout_clip_rect);
 }
 
+TEST_P(PaintPropertyTreeBuilderTest,
+       TopLayerDrawableInNestedCanvasPropertyTree) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  SetBodyInnerHTML(R"HTML(
+    <div id="other_popover" popover="manual"></div>
+    <div id="filtered_ancestor" style="filter: blur(2px);">
+      <canvas content=drawable id="outer_canvas">
+        <div id="outer_drawable" drawable>
+          <canvas content=drawable id="inner_canvas">
+            <div id="popover_drawable" drawable popover="manual" style="display: block; opacity: 0;">
+              <div id="nested_in_popover" drawable></div>
+              <span id="inline_in_popover" drawable>X</span>
+            </div>
+          </canvas>
+        </div>
+      </canvas>
+    </div>
+  )HTML");
+
+  // Keep another popover open so Document::TopLayerElements() remains
+  // non-empty when `popover_drawable` hides and reattaches its subtree.
+  auto* other_popover = To<HTMLElement>(GetElementById("other_popover"));
+  other_popover->showPopover(ASSERT_NO_EXCEPTION);
+
+  auto* popover = To<HTMLElement>(GetElementById("popover_drawable"));
+  auto* inline_drawable = GetElementById("inline_in_popover");
+  popover->SetCanvasTransform(gfx::Transform::MakeTranslation(10, 20));
+  FloatClipRect canvas_clip(gfx::RectF(0, 0, 10, 10));
+  popover->SetCanvasClip(canvas_clip);
+  inline_drawable->SetCanvasTransform(gfx::Transform::MakeTranslation(30, 40));
+  popover->showPopover(ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+
+  const auto* outer_properties = PaintPropertiesForElement("outer_drawable");
+  ASSERT_TRUE(outer_properties);
+  ASSERT_TRUE(outer_properties->Effect());
+  EXPECT_TRUE(outer_properties->Effect()->HasCanvasDrawableState());
+  EXPECT_TRUE(outer_properties->Effect()->IsInDrawableCanvasSubtree());
+
+  const auto* filtered_properties =
+      PaintPropertiesForElement("filtered_ancestor");
+  ASSERT_TRUE(filtered_properties);
+  EXPECT_TRUE(filtered_properties->Filter());
+
+  const auto* popover_properties =
+      PaintPropertiesForElement("popover_drawable");
+  ASSERT_TRUE(popover_properties);
+  EXPECT_FALSE(popover_properties->ElementCanvasTransform());
+  EXPECT_FALSE(popover_properties->ElementCanvasClip());
+  EXPECT_TRUE(popover->GetUsedCanvasClip().IsInfinite());
+  const LayoutObject* popover_layout = popover->GetLayoutObject();
+  ASSERT_TRUE(popover_layout);
+  EXPECT_FALSE(popover_layout->HasTransform());
+  EXPECT_FALSE(popover_layout->CanvasForDrawingLayoutObject());
+  const auto& popover_border_box =
+      popover_layout->FirstFragment().LocalBorderBoxProperties();
+  EXPECT_FALSE(
+      popover_border_box.Effect().Unalias().IsInDrawableCanvasSubtree());
+  EXPECT_NE(outer_properties->Effect(), &popover_border_box.Effect().Unalias());
+  // Verify the top-layer drawable is not grafted under the canvas's filtered
+  // ancestor effect node.
+  for (const auto* effect = &popover_border_box.Effect().Unalias(); effect;
+       effect = effect->UnaliasedParent()) {
+    EXPECT_NE(filtered_properties->Filter(), effect);
+  }
+
+  auto* nested = GetElementById("nested_in_popover");
+  const auto* nested_properties =
+      PaintPropertiesForElement("nested_in_popover");
+  if (nested_properties) {
+    EXPECT_FALSE(nested_properties->ElementCanvasTransform());
+    EXPECT_FALSE(nested_properties->ElementCanvasClip());
+  }
+  const LayoutObject* nested_layout = nested->GetLayoutObject();
+  ASSERT_TRUE(nested_layout);
+  EXPECT_FALSE(nested_layout->CanvasForDrawingLayoutObject());
+  const auto& nested_border_box =
+      nested_layout->FirstFragment().LocalBorderBoxProperties();
+  EXPECT_FALSE(
+      nested_border_box.Effect().Unalias().IsInDrawableCanvasSubtree());
+  EXPECT_NE(outer_properties->Effect(), &nested_border_box.Effect().Unalias());
+  // Verify the top-layer ancestor's opacity: 0 effect is preserved rather than
+  // reparented onto the canvas.
+  EXPECT_EQ(0.0f, nested_border_box.Effect().Unalias().Opacity());
+
+  const LayoutObject* inline_layout = inline_drawable->GetLayoutObject();
+  ASSERT_TRUE(inline_layout);
+  EXPECT_FALSE(inline_layout->HasTransform());
+  EXPECT_FALSE(inline_layout->CanvasForDrawingLayoutObject());
+
+  popover->hidePopover(ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+
+  popover_properties = PaintPropertiesForElement("popover_drawable");
+  ASSERT_TRUE(popover_properties);
+  EXPECT_TRUE(popover_properties->ElementCanvasTransform());
+  EXPECT_TRUE(popover_properties->ElementCanvasClip());
+  EXPECT_EQ(canvas_clip, popover->GetUsedCanvasClip());
+  EXPECT_TRUE(popover->GetLayoutObject()->HasTransform());
+  ASSERT_TRUE(popover_properties->Effect());
+  EXPECT_TRUE(popover_properties->Effect()->HasCanvasDrawableState());
+  EXPECT_TRUE(popover_properties->Effect()->IsInDrawableCanvasSubtree());
+
+  nested_properties = PaintPropertiesForElement("nested_in_popover");
+  ASSERT_TRUE(nested_properties);
+  EXPECT_TRUE(nested_properties->ElementCanvasTransform());
+  EXPECT_TRUE(nested_properties->ElementCanvasClip());
+  ASSERT_TRUE(nested_properties->Effect());
+  EXPECT_TRUE(nested_properties->Effect()->HasCanvasDrawableState());
+  EXPECT_TRUE(nested_properties->Effect()->IsInDrawableCanvasSubtree());
+
+  // Verify a reattached LayoutInline drawable recovers its PaintLayer transform
+  // even when other top-layer elements are open.
+  inline_layout = inline_drawable->GetLayoutObject();
+  ASSERT_TRUE(inline_layout);
+  EXPECT_TRUE(inline_layout->HasTransform());
+  auto* inline_layer = To<LayoutBoxModelObject>(inline_layout)->Layer();
+  ASSERT_TRUE(inline_layer);
+  ASSERT_TRUE(inline_layer->Transform());
+  EXPECT_EQ(gfx::Transform::MakeTranslation(30, 40),
+            *inline_layer->Transform());
+}
+
 }  // namespace blink
