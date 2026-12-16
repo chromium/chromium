@@ -2717,6 +2717,7 @@ test("unit_tests") {
     "//chrome/browser/ui/tabs/alert:unit_tests",
     "//chrome/browser/ui/waap:unit_tests",
     "//chrome/browser/ui/webui:unit_tests",
+    "//chrome/browser/ui/webui/actor_task/shared:unit_tests",
     "//chrome/browser/ui/webui/chrome_urls:unit_tests",
     "//chrome/browser/ui/webui/components:unit_tests",
     "//chrome/browser/ui/webui/connectors_internals:unit_tests",

@@ -1,0 +1,104 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// Types shared by the WebUI surfaces that show actor tasks, such as the actor
+// task side panel and chrome://actor-internals/tasks-viewer. They mirror
+// `actor::ActorTaskUiModel`
+// (//chrome/browser/actor/task_ui/actor_task_ui_model.h), minus the
+// browser-internal IDs and handles (the actor task ID, the server task ID, and
+// the surface handle). These structs are read-only snapshots sent from the
+// browser process to trusted WebUI renderers.
+module actor_task.mojom;
+
+import "mojo/public/mojom/base/time.mojom";
+
+// High-level lifecycle state of a task (e.g. running, paused, succeeded).
+// Mirrors `actor::ActorTaskUiModel::Lifecycle` in
+// //chrome/browser/actor/task_ui/actor_task_ui_model.h.
+enum Lifecycle {
+  kStarting,
+  kRunning,
+  kPaused,
+  kNeedsUser,
+  kUserInControl,
+  kSucceeded,
+  kFailed,
+  kCancelled,
+};
+
+// Controls a surface may offer for a task. Mirrors
+// `actor::ActorTaskUiModel::Controls` in
+// //chrome/browser/actor/task_ui/actor_task_ui_model.h.
+struct AllowedControls {
+  // Whether the user may stop (cancel) the task.
+  bool stop;
+  // Whether the user may pause the task without taking control of its page.
+  bool pause;
+  // Whether the user may take over control of the task's page.
+  bool take_over;
+  // Whether the user may resume the task.
+  bool resume;
+};
+
+// Kind of input or action a task needs from the user. Mirrors
+// `actor::ActorTaskUiModel::UserRequest::Kind` in
+// //chrome/browser/actor/task_ui/actor_task_ui_model.h.
+enum UserRequestKind {
+  kConfirmation,
+  kReply,
+  kActOnPage,
+  kSignIn,
+  kOther,
+};
+
+// What the task needs from the user before it can continue (e.g. a
+// confirmation, reply, or sign-in). Mirrors
+// `actor::ActorTaskUiModel::UserRequest`.
+struct UserRequest {
+  // Kind of input or action the task needs from the user.
+  UserRequestKind kind;
+  // User-facing text from the task explaining what it needs.
+  string message;
+};
+
+// One entry in a task's progress log: what the task is doing or just did.
+// Mirrors `actor::ActorTaskUiModel::WorklogEntry`.
+struct WorklogEntry {
+  // When the task reported this entry.
+  mojo_base.mojom.JSTime time;
+  // User-facing description of the step.
+  string text;
+};
+
+// A read-only snapshot of one task. Mirrors
+// `actor::ActorTaskUiModel::TaskView`.
+struct Task {
+  // Identifies the task in the browser's task model
+  // (`actor::ActorTaskUiModel::TaskUiId`). Stable for the task's lifetime.
+  int32 id;
+  // Identifies the product that started the task so surfaces can show its name
+  // and icon. Opaque to the model; empty when unset.
+  string caller_id;
+  // User-facing summary of what the task is doing (e.g. "Book a flight").
+  // Empty when the caller gave none; does not change for the task's lifetime.
+  string title;
+  // Current lifecycle state of the task (e.g. running, needs user, succeeded).
+  Lifecycle lifecycle;
+  // Caller-defined step (e.g. "filling in the form") that a surface maps to
+  // its own copy. Null when the caller defines no steps.
+  string? phase;
+  // What the task needs from the user. Set only while `lifecycle` is
+  // `kNeedsUser`; null otherwise.
+  UserRequest? user_request;
+  // Caller-defined outcome code set once the task ends, for surfaces that show
+  // more than success or failure. Null while running or when unset.
+  string? outcome_code;
+  // Progress log entries, oldest first. May be empty.
+  array<WorklogEntry> worklog;
+  // When the task was requested.
+  mojo_base.mojom.JSTime start_time;
+  // Controls the task currently allows. Surfaces should offer only those set
+  // to true.
+  AllowedControls allowed_controls;
+};
