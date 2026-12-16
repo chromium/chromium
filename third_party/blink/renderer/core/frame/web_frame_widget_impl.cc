@@ -154,6 +154,7 @@
 #include "third_party/blink/renderer/core/layout/layout_object_inlines.h"
 #include "third_party/blink/renderer/core/layout/layout_shift_tracker.h"
 #include "third_party/blink/renderer/core/layout/layout_text.h"
+#include "third_party/blink/renderer/core/layout/unbounded_element_bounds_utils.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
 #include "third_party/blink/renderer/core/loader/interactive_detector.h"
 #include "third_party/blink/renderer/core/page/autoscroll_controller.h"
@@ -2331,25 +2332,13 @@ void WebFrameWidgetImpl::UpdateVisualProperties(
           GetActiveUnboundedElement() != active_element) {
         return;
       }
-      gfx::Rect bounds;
-      if (auto* layout_object = active_element->GetLayoutObject()) {
-        bounds = layout_object->AbsoluteBoundingBoxRectForUnboundedElement();
-        if (auto* frame = active_element->GetDocument().GetFrame()) {
-          if (auto* view = frame->View()) {
-            bounds = view->FrameToViewport(bounds);
-            if (auto* widget = frame->GetWidgetForLocalRoot()) {
-              bounds = gfx::ToRoundedRect(
-                  widget->BlinkSpaceToDIPs(gfx::RectF(bounds)));
-            }
-          }
-        }
-      }
-      // Unbounded elements must have a minimum size of 1x1 to prevent
-      // empty-bounds compositor and platform window issues.
-      bounds.set_width(std::max(1, bounds.width()));
-      bounds.set_height(std::max(1, bounds.height()));
-      active_element->SetLastSentUnboundedBounds(bounds);
-      unbounded_surface_state_->host_->UpdateBounds(bounds);
+      const UnboundedSurfaceBounds surface_bounds =
+          ComputeUnboundedSurfaceBounds(active_element->GetLayoutObject());
+      active_element->SetLastSentUnboundedBounds(surface_bounds.bounds);
+      unbounded_surface_state_->last_sent_ink_overflow_insets_ =
+          surface_bounds.ink_overflow_insets;
+      unbounded_surface_state_->host_->UpdateBounds(
+          surface_bounds.bounds, surface_bounds.ink_overflow_insets);
     }
   }
 }
@@ -3329,12 +3318,24 @@ void WebFrameWidgetImpl::OnDismissed() {
   DismissUnboundedSurfaceState(UnboundedDismissReason::kInteractive);
 }
 
-void WebFrameWidgetImpl::UpdateUnboundedElementBounds(const gfx::Rect& bounds) {
+void WebFrameWidgetImpl::UpdateUnboundedElementBounds(
+    HTMLElement& element,
+    const UnboundedSurfaceBounds& surface_bounds) {
+  if (surface_bounds.bounds == element.LastSentUnboundedBounds() &&
+      (!unbounded_surface_state_ ||
+       surface_bounds.ink_overflow_insets ==
+           unbounded_surface_state_->last_sent_ink_overflow_insets_)) {
+    return;
+  }
+  element.SetLastSentUnboundedBounds(surface_bounds.bounds);
   if (!unbounded_surface_state_ ||
       !unbounded_surface_state_->host_.is_bound()) {
     return;
   }
-  unbounded_surface_state_->host_->UpdateBounds(bounds);
+  unbounded_surface_state_->last_sent_ink_overflow_insets_ =
+      surface_bounds.ink_overflow_insets;
+  unbounded_surface_state_->host_->UpdateBounds(
+      surface_bounds.bounds, surface_bounds.ink_overflow_insets);
   if (auto* host = LayerTreeHost()) {
     host->SetNeedsCommitWithForcedRedraw();
   }

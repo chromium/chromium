@@ -19,6 +19,7 @@
 #include "ui/aura/env.h"
 #include "ui/aura/test/aura_test_utils.h"
 #include "ui/aura/window_event_dispatcher.h"
+#include "ui/aura/window_targeter.h"
 #include "ui/base/test/ui_controls.h"
 #include "ui/display/screen.h"
 #include "ui/gfx/native_ui_types.h"
@@ -48,7 +49,24 @@ aura::Window* RootWindowForPoint(const gfx::Point& point,
   aura::Window::Windows windows =
       views::DesktopWindowTreeHostPlatform::GetAllOpenWindows();
   const auto i = std::ranges::find_if(windows, [point](auto& window) {
-    return window->GetBoundsInScreen().Contains(point) || window->HasCapture();
+    if (window->HasCapture()) {
+      return true;
+    }
+    if (!window->GetBoundsInScreen().Contains(point)) {
+      return false;
+    }
+    if (auto* targeter = window->targeter()) {
+      gfx::Point point_in_parent =
+          point - window->GetBoundsInScreen().OffsetFromOrigin() +
+          window->bounds().OffsetFromOrigin();
+      gfx::Rect mouse_rect;
+      gfx::Rect touch_rect;
+      if (!targeter->GetHitTestRects(window, &mouse_rect, &touch_rect) ||
+          !mouse_rect.Contains(point_in_parent)) {
+        return false;
+      }
+    }
+    return true;
   });
 
   // Compare the window we found (if any) and the window hint (again, if any).

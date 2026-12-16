@@ -2496,12 +2496,6 @@ class CORE_EXPORT LayoutObject : public GarbageCollected<LayoutObject>,
   // gfx::Rect can be larger than the integral size.
   gfx::Rect AbsoluteBoundingBoxRect(MapCoordinatesFlags = {}) const;
 
-  // Returns the absolute bounding box rect including ink overflow (such as CSS
-  // drop-shadow) of this unbounded element, mapped to absolute coordinates.
-  // This is a specialized API for unbounded elements that traverses document
-  // boundaries.
-  gfx::Rect AbsoluteBoundingBoxRectForUnboundedElement() const;
-
   // Returns the frame-coordinate bounds constraining an unbounded element due
   // to ancestor frame Permissions Policy, fenced frames, or unprivileged top
   // frame viewport clamping, or std::nullopt if unconstrained.

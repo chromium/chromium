@@ -31,6 +31,7 @@
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/layout/pagination_utils.h"
 #include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
+#include "third_party/blink/renderer/core/layout/unbounded_element_bounds_utils.h"
 #include "third_party/blink/renderer/core/page/chrome_client.h"
 #include "third_party/blink/renderer/core/page/link_highlight.h"
 #include "third_party/blink/renderer/core/page/page.h"
@@ -45,7 +46,6 @@
 #include "third_party/blink/renderer/core/timing/soft_navigation_heuristics.h"
 #include "third_party/blink/renderer/core/timing/soft_navigation_paint_attribution_tracker.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
-#include "ui/gfx/geometry/rect_conversions.h"
 
 namespace blink {
 
@@ -707,31 +707,13 @@ void PrePaintTreeWalk::WalkInternal(const LayoutObject& object,
     DCHECK(!html_element || object.Style().IsUnboundedElementActive() ==
                                 html_element->IsUnboundedElementActive());
     context.inside_active_unbounded = true;
-    gfx::Rect current_bounds =
-        object.AbsoluteBoundingBoxRectForUnboundedElement();
     auto* frame = object.GetFrame();
-    if (frame) {
-      if (auto* view = frame->View()) {
-        current_bounds = view->FrameToViewport(current_bounds);
-      }
-      if (auto* widget = frame->GetWidgetForLocalRoot()) {
-        current_bounds = gfx::ToRoundedRect(
-            widget->BlinkSpaceToDIPs(gfx::RectF(current_bounds)));
-      }
-    }
-    // Unbounded elements must have a minimum size of 1x1 to prevent
-    // empty-bounds compositor and platform window issues.
-    current_bounds.set_width(std::max(1, current_bounds.width()));
-    current_bounds.set_height(std::max(1, current_bounds.height()));
-    if (html_element &&
-        current_bounds != html_element->LastSentUnboundedBounds()) {
-      const_cast<HTMLElement*>(html_element)
-          ->SetLastSentUnboundedBounds(current_bounds);
-      if (frame) {
-        if (auto* widget = static_cast<WebFrameWidgetImpl*>(
-                frame->GetWidgetForLocalRoot())) {
-          widget->UpdateUnboundedElementBounds(current_bounds);
-        }
+    if (html_element && frame) {
+      if (auto* widget = static_cast<WebFrameWidgetImpl*>(
+              frame->GetWidgetForLocalRoot())) {
+        widget->UpdateUnboundedElementBounds(
+            const_cast<HTMLElement&>(*html_element),
+            ComputeUnboundedSurfaceBounds(&object));
       }
     }
   }

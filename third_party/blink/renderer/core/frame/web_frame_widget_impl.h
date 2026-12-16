@@ -99,6 +99,7 @@
 #include "ui/base/mojom/menu_source_type.mojom-blink-forward.h"
 #include "ui/base/mojom/window_show_state.mojom-blink-forward.h"
 #include "ui/gfx/ca_layer_result.h"
+#include "ui/gfx/geometry/insets.h"
 
 namespace cc {
 class ScrollTimingBufferConsumer;
@@ -130,6 +131,7 @@ class ScreenMetricsEmulator;
 template <typename IDLType>
 class ScriptPromiseResolver;
 struct IDLUndefined;
+struct UnboundedSurfaceBounds;
 
 // Implements WebFrameWidget for both main frames and child local root frame
 // (OOPIF).
@@ -566,7 +568,16 @@ class CORE_EXPORT WebFrameWidgetImpl
       mojo::PendingAssociatedRemote<mojom::blink::UnboundedSurfaceHost>
           host_remote,
       ScriptPromiseResolver<IDLUndefined>* resolver);
-  void UpdateUnboundedElementBounds(const gfx::Rect& bounds);
+  // Sends the browser `surface_bounds` for the active unbounded element
+  // `element`, if they changed since they were last sent.
+  void UpdateUnboundedElementBounds(
+      HTMLElement& element,
+      const UnboundedSurfaceBounds& surface_bounds);
+  gfx::Insets LastSentUnboundedInkOverflowInsetsForTesting() const {
+    return unbounded_surface_state_
+               ? unbounded_surface_state_->last_sent_ink_overflow_insets_
+               : gfx::Insets();
+  }
   enum class UnboundedDismissReason { kTeardown, kProgrammatic, kInteractive };
   void DismissUnboundedSurfaceState(UnboundedDismissReason reason);
   void IncrementActiveUnboundedElementCount() {
@@ -1552,6 +1563,8 @@ class CORE_EXPORT WebFrameWidgetImpl
 
     viz::FrameSinkId frame_sink_id_;
     viz::LocalSurfaceId local_surface_id_;
+
+    gfx::Insets last_sent_ink_overflow_insets_;
   };
 
   Member<UnboundedSurfaceState> unbounded_surface_state_;
