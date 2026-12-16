@@ -42,7 +42,6 @@ const DeviceInfo* LocalDeviceInfoProviderImpl::GetLocalDeviceInfo() const {
   // Pull new values for settings that aren't automatically updated.
   local_device_info_->set_send_tab_to_self_receiving_type(
       sync_client_->GetSendTabToSelfReceivingType());
-  local_device_info_->set_sharing_info(sync_client_->GetLocalSharingInfo());
   local_device_info_->set_browser_actuator_info(
       sync_client_->GetLocalBrowserActuatorInfo());
 
@@ -75,6 +74,17 @@ const DeviceInfo* LocalDeviceInfoProviderImpl::GetLocalDeviceInfo() const {
       sync_client_->GetInterestedDataTypes();
   if (interested_data_types) {
     local_device_info_->set_interested_data_types(*interested_data_types);
+  }
+
+  DeviceInfo::SharingInfo::StatusOrInfo sharing_info_status =
+      sync_client_->GetLocalSharingInfo();
+  if (std::get_if<DeviceInfo::SharingInfo::NotReady>(&sharing_info_status)) {
+    // `sync_client_` will call `RefreshLocalDeviceInfo()` when it's ready.
+  } else if (auto* info = std::get_if<std::optional<DeviceInfo::SharingInfo>>(
+                 &sharing_info_status)) {
+    local_device_info_->set_sharing_info(std::move(*info));
+  } else {
+    NOTREACHED();
   }
 
   DeviceInfo::PhoneAsASecurityKeyInfo::StatusOrInfo paask_status =
@@ -158,6 +168,7 @@ void LocalDeviceInfoProviderImpl::Initialize(
   // become ready by then.
   std::string last_fcm_registration_token;
   DataTypeSet last_interested_data_types;
+  std::optional<DeviceInfo::SharingInfo> sharing_info;
   std::optional<DeviceInfo::PhoneAsASecurityKeyInfo> paask_info;
   std::optional<base::Time> auto_sign_out_last_signin_timestamp;
   std::optional<DeviceInfo::PersonalContextInfo> personal_context_info;
@@ -171,6 +182,7 @@ void LocalDeviceInfoProviderImpl::Initialize(
         device_info_restored_from_store->fcm_registration_token();
     last_interested_data_types =
         device_info_restored_from_store->interested_data_types();
+    sharing_info = device_info_restored_from_store->sharing_info();
     paask_info = device_info_restored_from_store->paask_info();
     auto_sign_out_last_signin_timestamp =
         device_info_restored_from_store->auto_sign_out_last_signin_timestamp();
@@ -194,8 +206,7 @@ void LocalDeviceInfoProviderImpl::Initialize(
       /*server_determined_model_name=*/std::nullopt, full_hardware_class,
       /*last_updated_timestamp=*/base::Time(),
       DeviceInfoUtil::GetPulseInterval(),
-      sync_client_->GetSendTabToSelfReceivingType(),
-      sync_client_->GetLocalSharingInfo(), paask_info,
+      sync_client_->GetSendTabToSelfReceivingType(), sharing_info, paask_info,
       last_fcm_registration_token, last_interested_data_types,
       /*auto_sign_out_last_signin_timestamp=*/
       auto_sign_out_last_signin_timestamp,

@@ -87,6 +87,12 @@ class DeviceInfo {
 
   // A struct that holds information regarding to Sharing features.
   struct SharingInfo {
+    // NotReady indicates that more time is needed to calculate the
+    // SharingInfo.
+    using NotReady =
+        base::StrongAlias<class SharingInfoNotReadyTag, std::monostate>;
+    using StatusOrInfo = std::variant<NotReady, std::optional<SharingInfo>>;
+
     SharingInfo(SharingTargetInfo sharing_target_info,
                 std::string chime_representative_target_id,
                 std::set<SharingFeature> enabled_features);

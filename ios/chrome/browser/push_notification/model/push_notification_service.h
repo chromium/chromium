@@ -46,6 +46,16 @@ class PushNotificationService {
   // Returns whether the device has retrieved and stored its APNS device token.
   virtual bool DeviceTokenIsSet() const = 0;
 
+  // Returns whether the device has completed registration with the push
+  // notification server during the current session.
+  bool is_device_registered() const { return is_device_registered_; }
+
+  // Marks whether the device has completed registration with the push
+  // notification server during the current session.
+  void set_device_registered(bool registered) {
+    is_device_registered_ = registered;
+  }
+
   // Returns the representative target ID for the given Gaia ID. Returns null if
   // the user with the associated gaia_id is not registered for push
   // notifications.
@@ -114,6 +124,10 @@ class PushNotificationService {
   // pertaining to push notification supported features and the number of times
   // the given account is signed in across multiple profiles.
   __strong PushNotificationAccountContextManager* context_manager_;
+
+  // Whether the device has completed registration with the push notification
+  // server during the current session.
+  bool is_device_registered_ = false;
 };
 
 #endif  // IOS_CHROME_BROWSER_PUSH_NOTIFICATION_MODEL_PUSH_NOTIFICATION_SERVICE_H_

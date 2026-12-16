@@ -28,8 +28,11 @@ class DeviceInfoSyncClient {
   virtual std::string GetSigninScopedDeviceId() const = 0;
   virtual DeviceInfo::SendTabReceivingType GetSendTabToSelfReceivingType()
       const = 0;
-  virtual std::optional<DeviceInfo::SharingInfo> GetLocalSharingInfo()
-      const = 0;
+  // Returns sharing information for this device, `std::nullopt` if sharing
+  // info is not available (clearing any previously stored value), or
+  // `NotReady` if the information isn't ready yet and the previously stored
+  // value should be preserved.
+  virtual DeviceInfo::SharingInfo::StatusOrInfo GetLocalSharingInfo() const = 0;
 
   // Returns current FCM registration token if known, empty if the invalidation
   // service is not enabled. std::nullopt will be returned if the token has

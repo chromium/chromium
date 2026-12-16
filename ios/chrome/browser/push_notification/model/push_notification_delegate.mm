@@ -714,8 +714,23 @@ bool IsSceneReady(SceneState* scene_state) {
   base::UmaHistogramBoolean("IOS.PushNotification.ChimeDeviceRegistration",
                             !error);
   if (!error) {
+    GetApplicationContext()
+        ->GetPushNotificationService()
+        ->set_device_registered(true);
+    // Refresh local DeviceInfo for all loaded profiles so any profile that
+    // returned `NotReady` before Chime registration completed can update.
+    if (ProfileManagerIOS* profileManager =
+            GetApplicationContext()->GetProfileManager()) {
+      for (ProfileIOS* loadedProfile : profileManager->GetLoadedProfiles()) {
+        if (syncer::DeviceInfoSyncService* deviceInfoSyncService =
+                DeviceInfoSyncServiceFactory::GetForProfileIfExists(
+                    loadedProfile)) {
+          deviceInfoSyncService->RefreshLocalDeviceInfo();
+        }
+      }
+    }
     if (ProfileIOS* profile = weakProfile.get()) {
-        [self setUpAndEnableSendTabNotificationsWithProfile:profile];
+      [self setUpAndEnableSendTabNotificationsWithProfile:profile];
     }
   }
 }
@@ -1009,12 +1024,6 @@ bool IsSceneReady(SceneState* scene_state) {
 // OR 2) enrolls user in provisional notifications for Send Tab notification
 // type.
 - (void)setUpAndEnableSendTabNotificationsWithProfile:(ProfileIOS*)profile {
-  // Refresh the local device info now that the client has a Chime
-  // Representative Target ID.
-  syncer::DeviceInfoSyncService* deviceInfoSyncService =
-      DeviceInfoSyncServiceFactory::GetForProfile(profile);
-  deviceInfoSyncService->RefreshLocalDeviceInfo();
-
   AuthenticationService* authService =
       AuthenticationServiceFactory::GetForProfile(profile);
   GaiaId gaiaID = authService->GetPrimaryIdentity().gaiaId;

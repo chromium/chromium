@@ -57,7 +57,7 @@ DeviceInfoSyncClientImpl::GetSendTabToSelfReceivingType() const {
 }
 
 // syncer::DeviceInfoSyncClient:
-std::optional<syncer::DeviceInfo::SharingInfo>
+syncer::DeviceInfo::SharingInfo::StatusOrInfo
 DeviceInfoSyncClientImpl::GetLocalSharingInfo() const {
   return SharingSyncPreference::GetLocalSharingInfoForSync(
       profile_->GetPrefs());

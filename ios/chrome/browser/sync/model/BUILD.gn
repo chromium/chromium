@@ -152,6 +152,7 @@ source_set("device_info_sync_service_factory") {
     "//ios/chrome/browser/push_notification/model:push_notification_client_id",
     "//ios/chrome/browser/push_notification/model:push_notification_service_header",
     "//ios/chrome/browser/push_notification/model:push_notification_settings_util_header",
+    "//ios/chrome/browser/push_notification/model:push_notification_util",
     "//ios/chrome/browser/shared/model/application_context",
     "//ios/chrome/browser/shared/model/profile",
     "//ios/chrome/browser/shared/model/profile:profile_keyed_service_factory",
@@ -159,6 +160,7 @@ source_set("device_info_sync_service_factory") {
     "//ios/chrome/common",
     "//ios/web/public/thread",
   ]
+  frameworks = [ "UserNotifications.framework" ]
 }
 
 source_set("sync_invalidations_service_factory") {

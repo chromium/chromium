@@ -51,7 +51,7 @@ class DeviceInfoSyncClient : public syncer::DeviceInfoSyncClient {
   }
 
   // syncer::DeviceInfoSyncClient:
-  std::optional<syncer::DeviceInfo::SharingInfo> GetLocalSharingInfo()
+  syncer::DeviceInfo::SharingInfo::StatusOrInfo GetLocalSharingInfo()
       const override {
     return std::nullopt;
   }
