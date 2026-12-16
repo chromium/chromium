@@ -140,11 +140,15 @@ BASE_FEATURE(kBrowsingHistoryFilterByDomainV2,
 // Enables browser history filtering by time.
 BASE_FEATURE(kBrowsingHistoryFilterByTime, base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if !BUILDFLAG(IS_IOS)
-// Enables browser history filtering by actor on Android. On desktop this
-// changes the existing actor filter UI to dropdown menu.
-BASE_FEATURE(kBrowsingHistoryFilterByActor, base::FEATURE_ENABLED_BY_DEFAULT);
-#endif  // !BUILDFLAG(IS_IOS)
+// Enables browser history filtering by actor on Android and iOS. On desktop
+// this changes the existing actor filter UI to dropdown menu.
+BASE_FEATURE(kBrowsingHistoryFilterByActor,
+#if BUILDFLAG(IS_IOS)
+             base::FEATURE_DISABLED_BY_DEFAULT
+#else
+             base::FEATURE_ENABLED_BY_DEFAULT
+#endif
+);
 
 bool IsBrowsingHistoryFilterByDeviceEnabled() {
   return base::FeatureList::IsEnabled(kBrowsingHistoryFilterByDevice);

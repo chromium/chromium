@@ -82,10 +82,8 @@ BASE_DECLARE_FEATURE(kBrowsingHistoryFilterByDomainV2);
 COMPONENT_EXPORT(HISTORY_FEATURES)
 BASE_DECLARE_FEATURE(kBrowsingHistoryFilterByTime);
 
-#if !BUILDFLAG(IS_IOS)
 COMPONENT_EXPORT(HISTORY_FEATURES)
 BASE_DECLARE_FEATURE(kBrowsingHistoryFilterByActor);
-#endif  // !BUILDFLAG(IS_IOS)
 
 // Returns true if browsing history filtering by device is enabled.
 COMPONENT_EXPORT(HISTORY_FEATURES)
