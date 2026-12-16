@@ -586,10 +586,12 @@ void FileUploadTool::StageFilesAndClick(std::vector<PendingFile> files) {
     staged_files.push_back(std::move(staged));
   }
 
-  FilePickerInterceptor::Install(*target_frame, std::move(staged_files),
-                                 kGlicActorFileUploadToolTimeout.Get(),
-                                 tool_delegate().GetActionSequenceDelegate(),
-                                 task_id(), journal().GetWeakPtr());
+  FilePickerInterceptor::Install(
+      *target_frame, std::move(staged_files),
+      kGlicActorFileUploadToolTimeout.Get(),
+      tool_delegate().GetActionSequenceDelegate(), task_id(),
+      journal().GetWeakPtr(),
+      tool_delegate().GetBeginDeferredActionCompletionCallback());
 
   // Clicking the target is what makes the page open its file chooser, which
   // the interceptor installed above then answers.

@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 import("//build/config/ui.gni")
 import("//chrome/common/features.gni")
+import("//components/enterprise/buildflags/buildflags.gni")
 
 if (is_android) {
   import("//build/config/android/rules.gni")
@@ -419,6 +420,13 @@ source_set("impl") {
       "//ui/views/controls/webview",
     ]
   }
+  if (enterprise_cloud_content_analysis || is_android) {
+    deps += [
+      "//chrome/browser/enterprise",
+      "//components/enterprise/common/proto:connectors_proto",
+      "//components/enterprise/connectors/core",
+    ]
+  }
 }
 
 # actor_tab_data.cc is split from :impl into an internal source_set with
@@ -730,6 +738,7 @@ source_set("browser_tests") {
     "//components/autofill/core/common:test_support",
     "//components/bookmarks/browser",
     "//components/bookmarks/test",
+    "//components/enterprise/buildflags",
     "//components/favicon/core/test:test_support",
     "//components/history/core/browser",
     "//components/history/core/test",
@@ -762,6 +771,14 @@ source_set("browser_tests") {
 
   if (is_linux) {
     deps += [ "//ui/ozone" ]
+  }
+
+  if (enterprise_cloud_content_analysis && !is_chromeos) {
+    deps += [
+      "//chrome/browser/enterprise",
+      "//chrome/browser/enterprise/connectors/test:test_support",
+      "//components/enterprise/connectors/core",
+    ]
   }
 
   # TODO(crbug.com/482145079): Migrate over history_tool, media_control_tool,
