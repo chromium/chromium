@@ -237,7 +237,7 @@ class TestPredictionModelFetcher : public PredictionModelFetcherImpl {
   bool FetchOptimizationGuideServiceModels(
       const std::vector<proto::ModelInfo>& models_request_info,
       proto::RequestContext request_context,
-      const std::string& locale,
+      const base::i18n::LanguageTag& locale,
       ModelsFetchedCallback models_fetched_callback) override {
     if (!ValidateModelsInfoForFetch(models_request_info)) {
       std::move(models_fetched_callback)
@@ -353,12 +353,14 @@ class TestPredictionModelFetcher : public PredictionModelFetcherImpl {
 
   bool models_fetched() const { return models_fetched_; }
 
-  std::string locale_requested() const { return locale_requested_; }
+  std::optional<base::i18n::LanguageTag> locale_requested() const {
+    return locale_requested_;
+  }
 
  private:
   bool models_fetched_ = false;
   bool check_expected_version_ = false;
-  std::string locale_requested_;
+  std::optional<base::i18n::LanguageTag> locale_requested_;
   PredictionModelFetcherEndState fetch_state_;
   std::optional<std::string> custom_download_url_;
 
@@ -1420,7 +1422,8 @@ TEST_F(PredictionManagerTest, ModelFetcherTimerFetchSucceeds) {
 
   SetStoreInitialized();
   EXPECT_TRUE(prediction_model_fetcher()->models_fetched());
-  EXPECT_EQ("en-US", prediction_model_fetcher()->locale_requested());
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("en-US"),
+            prediction_model_fetcher()->locale_requested());
 
   // Reset the prediction model fetcher to detect when the next fetch occurs.
   prediction_manager()->SetPredictionModelFetcherForTesting(

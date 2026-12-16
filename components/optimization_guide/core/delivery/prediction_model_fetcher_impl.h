@@ -18,6 +18,10 @@
 #include "components/optimization_guide/proto/models.pb.h"
 #include "url/gurl.h"
 
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
+
 namespace network {
 class SharedURLLoaderFactory;
 class SimpleURLLoader;
@@ -45,7 +49,7 @@ class PredictionModelFetcherImpl : public PredictionModelFetcher {
   bool FetchOptimizationGuideServiceModels(
       const std::vector<proto::ModelInfo>& models_request_info,
       proto::RequestContext request_context,
-      const std::string& locale,
+      const base::i18n::LanguageTag& locale,
       ModelsFetchedCallback models_fetched_callback) override;
 
  private:

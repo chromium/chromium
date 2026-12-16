@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
@@ -64,7 +65,7 @@ class PredictionModelFetcherTest : public testing::Test {
  protected:
   bool FetchModels(const std::vector<proto::ModelInfo> models_request_info,
                    proto::RequestContext request_context,
-                   const std::string& locale) {
+                   const base::i18n::LanguageTag& locale) {
     bool status =
         prediction_model_fetcher_->FetchOptimizationGuideServiceModels(
             models_request_info, request_context, locale,
@@ -118,7 +119,7 @@ TEST_F(PredictionModelFetcherTest, FetchOptimizationGuideServiceModels) {
       proto::OptimizationTarget::OPTIMIZATION_TARGET_PAINFUL_PAGE_LOAD);
   EXPECT_TRUE(FetchModels({model_info},
                           proto::RequestContext::CONTEXT_BATCH_UPDATE_MODELS,
-                          "en-US"));
+                          base::i18n::GetKnownLanguageTag("en-US")));
   VerifyHasPendingFetchRequests();
 
   EXPECT_TRUE(SimulateResponse(response_content, net::HTTP_OK));
@@ -135,7 +136,7 @@ TEST_F(PredictionModelFetcherTest, FetchReturned404) {
       proto::OptimizationTarget::OPTIMIZATION_TARGET_PAINFUL_PAGE_LOAD);
   EXPECT_TRUE(FetchModels({model_info},
                           proto::RequestContext::CONTEXT_BATCH_UPDATE_MODELS,
-                          "en-US"));
+                          base::i18n::GetKnownLanguageTag("en-US")));
   // Send a 404 to HintsFetcher.
   SimulateResponse(response_content, net::HTTP_NOT_FOUND);
   EXPECT_FALSE(models_fetched());
@@ -166,7 +167,7 @@ TEST_F(PredictionModelFetcherTest, FetchReturned400) {
       proto::OptimizationTarget::OPTIMIZATION_TARGET_PAINFUL_PAGE_LOAD);
   EXPECT_TRUE(FetchModels({model_info},
                           proto::RequestContext::CONTEXT_BATCH_UPDATE_MODELS,
-                          "en-US"));
+                          base::i18n::GetKnownLanguageTag("en-US")));
   SimulateResponse(response_content, net::HTTP_BAD_REQUEST);
   EXPECT_FALSE(models_fetched());
   EXPECT_EQ(PredictionModelFetchError::kNotRetryable, last_fetch_error());
@@ -194,7 +195,7 @@ TEST_F(PredictionModelFetcherTest, FetchReturnBadResponse) {
       proto::OptimizationTarget::OPTIMIZATION_TARGET_PAINFUL_PAGE_LOAD);
   EXPECT_TRUE(FetchModels({model_info},
                           proto::RequestContext::CONTEXT_BATCH_UPDATE_MODELS,
-                          "en-US"));
+                          base::i18n::GetKnownLanguageTag("en-US")));
   VerifyHasPendingFetchRequests();
   EXPECT_TRUE(SimulateResponse(response_content, net::HTTP_OK));
   EXPECT_FALSE(models_fetched());
@@ -205,7 +206,7 @@ TEST_F(PredictionModelFetcherTest, EmptyModelInfo) {
   base::HistogramTester histogram_tester;
   EXPECT_FALSE(FetchModels(/*models_request_info=*/{},
                            proto::RequestContext::CONTEXT_BATCH_UPDATE_MODELS,
-                           "en-US"));
+                           base::i18n::GetKnownLanguageTag("en-US")));
 
   EXPECT_FALSE(models_fetched());
   EXPECT_EQ(PredictionModelFetchError::kRetryable, last_fetch_error());

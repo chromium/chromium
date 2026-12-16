@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/feature_list.h"
+#include "base/i18n/language_tag.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/strings/strcat.h"
@@ -53,7 +54,7 @@ PredictionModelFetcherImpl::~PredictionModelFetcherImpl() = default;
 bool PredictionModelFetcherImpl::FetchOptimizationGuideServiceModels(
     const std::vector<proto::ModelInfo>& models_request_info,
     proto::RequestContext request_context,
-    const std::string& locale,
+    const base::i18n::LanguageTag& locale,
     ModelsFetchedCallback models_fetched_callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
@@ -76,7 +77,7 @@ bool PredictionModelFetcherImpl::FetchOptimizationGuideServiceModels(
       std::make_unique<optimization_guide::proto::GetModelsRequest>();
 
   pending_models_request_->set_request_context(request_context);
-  pending_models_request_->set_locale(locale);
+  pending_models_request_->set_locale(locale.tag_string());
   *pending_models_request_->mutable_origin_info() =
       optimization_guide::GetClientOriginInfo();
   pending_models_request_->mutable_origin_info()->set_version(

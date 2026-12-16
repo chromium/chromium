@@ -277,8 +277,7 @@ void PredictionManager::FetchModels() {
 
   bool fetch_initiated =
       prediction_model_fetcher_->FetchOptimizationGuideServiceModels(
-          models_info, proto::CONTEXT_BATCH_UPDATE_MODELS,
-          std::string(application_locale_.tag_string()),
+          models_info, proto::CONTEXT_BATCH_UPDATE_MODELS, application_locale_,
           base::BindOnce(&PredictionManager::OnModelsFetched,
                          ui_weak_ptr_factory_.GetWeakPtr(), models_info));
 

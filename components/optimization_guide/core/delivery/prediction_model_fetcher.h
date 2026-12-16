@@ -5,12 +5,15 @@
 #ifndef COMPONENTS_OPTIMIZATION_GUIDE_CORE_DELIVERY_PREDICTION_MODEL_FETCHER_H_
 #define COMPONENTS_OPTIMIZATION_GUIDE_CORE_DELIVERY_PREDICTION_MODEL_FETCHER_H_
 
-#include <string>
 #include <vector>
 
 #include "base/functional/callback.h"
 #include "base/types/expected.h"
 #include "components/optimization_guide/proto/models.pb.h"
+
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
 
 namespace optimization_guide {
 
@@ -47,7 +50,7 @@ class PredictionModelFetcher {
   virtual bool FetchOptimizationGuideServiceModels(
       const std::vector<proto::ModelInfo>& models_request_info,
       proto::RequestContext request_context,
-      const std::string& locale,
+      const base::i18n::LanguageTag& locale,
       ModelsFetchedCallback models_fetched_callback) = 0;
 };
 
