@@ -3,7 +3,6 @@
 // found in the LICENSE file.
 
 import '/strings.m.js';
-import './commerce/shopping_list.js';
 import './icons.html.js';
 import './power_bookmarks_context_menu.js';
 import './power_bookmarks_labels.js';

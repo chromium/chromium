@@ -18,8 +18,6 @@ build_webui("build") {
 
   ts_files = [
     "bookmarks_api_proxy.ts",
-    "commerce/shopping_list.html.ts",
-    "commerce/shopping_list.ts",
     "keyboard_arrow_navigation_service.ts",
     "power_bookmarks_metrics.ts",
     "power_bookmarks_add_folder_button.html.ts",
@@ -51,13 +49,9 @@ build_webui("build") {
     "power_bookmarks_list_header.css",
     "power_bookmarks_list.css",
     "power_bookmarks_context_menu.css",
-    "commerce/shopping_list.css",
   ]
 
-  icons_html_files = [
-    "commerce/icons.html",
-    "icons.html",
-  ]
+  icons_html_files = [ "icons.html" ]
 
   mojo_files_deps = [ "//chrome/browser/ui/webui/side_panel/bookmarks:mojo_bindings_ts__generator" ]
   mojo_files = [ "$root_gen_dir/chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.ts" ]

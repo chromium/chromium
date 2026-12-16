@@ -8,7 +8,6 @@ import type {BookmarkProductInfo} from '//resources/cr_components/commerce/share
 import type {BookmarksTreeNode} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks.mojom-webui.js';
 import {BookmarksApiProxyImpl} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks_api_proxy.js';
 import {editingDisabledByPolicy, PowerBookmarksService} from 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_service.js';
-import {ShoppingServiceBrowserProxyImpl} from 'chrome://resources/cr_components/commerce/shopping_service_browser_proxy.js';
 import {PageImageServiceBrowserProxy} from 'chrome://resources/cr_components/page_image_service/browser_proxy.js';
 import {PageImageServiceHandlerRemote} from 'chrome://resources/cr_components/page_image_service/page_image_service.mojom-webui.js';
 import {PluralStringProxyImpl} from 'chrome://resources/js/plural_string_proxy.js';
@@ -17,7 +16,6 @@ import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {TestPluralStringProxy} from 'chrome://webui-test/test_plural_string_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-import {TestPageHandler as TestShoppingServiceHandler} from './commerce/test_shopping_service_api_proxy.js';
 import {TestBookmarksApiProxy} from './test_bookmarks_api_proxy.js';
 import {TestPowerBookmarksDelegate} from './test_power_bookmarks_delegate.js';
 
@@ -54,7 +52,6 @@ suite('SidePanelPowerBookmarksServiceTest', () => {
   let delegate: ServiceTestPowerBookmarksDelegate;
   let service: PowerBookmarksService;
   let bookmarksApi: TestBookmarksApiProxy;
-  let shoppingServiceHandler: TestShoppingServiceHandler;
   let imageServiceHandler: TestMock<PageImageServiceHandlerRemote>&
       PageImageServiceHandlerRemote;
 
@@ -257,11 +254,6 @@ suite('SidePanelPowerBookmarksServiceTest', () => {
     bookmarksApi = new TestBookmarksApiProxy();
     bookmarksApi.setAllBookmarks(structuredClone(folders));
     BookmarksApiProxyImpl.setInstance(bookmarksApi);
-
-    shoppingServiceHandler = new TestShoppingServiceHandler();
-    ShoppingServiceBrowserProxyImpl.setInstance({
-      handler: shoppingServiceHandler,
-    });
 
     const pluralString = new TestPluralStringProxy();
     PluralStringProxyImpl.setInstance(pluralString);
