@@ -71,6 +71,7 @@ public class VariationsSeedFetcher {
                         "initial state Chrome should be in."
                       data: "None."
                       destination: GOOGLE_OWNED_SERVICE
+                      api_service_name: "clientservices.googleapis.com"
                     }
                     policy {
                       cookies_allowed: NO

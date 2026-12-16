@@ -822,6 +822,7 @@ void VariationsService::DoFetchFromURL(const GURL& url,
             "Requests are made periodically while Google Chrome is running."
           data: "The operating system name."
           destination: GOOGLE_OWNED_SERVICE
+          api_service_name: "clientservices.googleapis.com"
         }
         policy {
           cookies_allowed: NO

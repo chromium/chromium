@@ -75,6 +75,7 @@ net::NetworkTrafficAnnotationTag GetNetworkTrafficAnnotation(
           data:
             "A protocol buffer with usage statistics and crash related data."
           destination: GOOGLE_OWNED_SERVICE
+          api_service_name: "clientservices.googleapis.com"
           last_reviewed: "2024-02-15"
           user_data {
             type: BIRTH_DATE
@@ -123,6 +124,7 @@ net::NetworkTrafficAnnotationTag GetNetworkTrafficAnnotation(
         data:
           "Usage statistics and associated third-party domains are collected."
         destination: GOOGLE_OWNED_SERVICE
+        api_service_name: "clientservices.googleapis.com"
         last_reviewed: "2025-02-10"
         user_data {
           type: HW_OS_INFO
@@ -180,6 +182,7 @@ net::NetworkTrafficAnnotationTag GetNetworkTrafficAnnotation(
         data:
            "A protocol buffer with usage statistics and crash related data."
         destination: GOOGLE_OWNED_SERVICE
+        api_service_name: "clientservices.googleapis.com"
         last_reviewed: "2025-11-25"
         user_data {
           type: HW_OS_INFO
@@ -233,6 +236,7 @@ net::NetworkTrafficAnnotationTag GetNetworkTrafficAnnotation(
         data:
           "A protocol buffer with usage statistics and associated App Identifiers."
         destination: GOOGLE_OWNED_SERVICE
+        legacy_api_url: "https://clients4.google.com/ukm"
         last_reviewed: "2024-02-15"
         user_data {
           type: BIRTH_DATE
@@ -297,6 +301,7 @@ net::NetworkTrafficAnnotationTag GetNetworkTrafficAnnotation(
         data:
           "A protocol buffer with usage statistics and associated URLs."
         destination: GOOGLE_OWNED_SERVICE
+        legacy_api_url: "https://clients4.google.com/ukm"
         last_reviewed: "2024-02-15"
         user_data {
           type: BIRTH_DATE
@@ -363,6 +368,7 @@ net::NetworkTrafficAnnotationTag GetNetworkTrafficAnnotation(
         data:
           "A protocol buffer with usage statistics and associated URLs."
         destination: GOOGLE_OWNED_SERVICE
+        legacy_api_url: "https://clients4.google.com/ukm"
         last_reviewed: "2024-02-15"
         user_data {
           type: BIRTH_DATE
