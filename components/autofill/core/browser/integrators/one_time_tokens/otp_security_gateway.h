@@ -29,14 +29,11 @@ class OtpSecurityGateway {
 
   struct ProactiveTriggerContext {
     // Defaults to fail-closed values that suppress proactive triggering if a
-    // caller omits a field, except `is_keyboard_visible` until Android
-    // soft-keyboard visibility is plumbed (crbug.com/451991285).
+    // caller omits a field.
     bool target_field_exists = false;
     bool frame_active = false;
     bool is_otp_field_focused = false;
-    // TODO(crbug.com/451991285): Plumb real Android soft-keyboard visibility
-    // signal into `is_keyboard_visible` and flip this default to `false`.
-    bool is_keyboard_visible = true;
+    bool is_keyboard_visible = false;
     bool has_non_otp_focus_anywhere = true;
     bool any_otp_field_has_typed_input = true;
   };

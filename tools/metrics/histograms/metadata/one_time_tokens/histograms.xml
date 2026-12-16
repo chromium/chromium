@@ -714,10 +714,12 @@ found in the LICENSE file.
     after verification, e.g. while the trigger was deferred. &quot;Target OTP
     field not focused on Android&quot; and &quot;Keyboard not visible on
     Android&quot; are only recorded on Android; &quot;Different OTP field
-    focused&quot; is only recorded on other platforms. &quot;Frame
-    inactive&quot; and &quot;Keyboard not visible on Android&quot;
-    (crbug.com/451991285) are currently never recorded. Only recorded on desktop
-    and Android while the AutofillOtpCoordinator feature is enabled.
+    focused&quot; is only recorded on other platforms. &quot;Keyboard not
+    visible on Android&quot; checks only the on-screen soft keyboard (excluding
+    hardware keyboards and manual-filling accessory sheets) and includes
+    deferred triggers retried before the soft keyboard reappears. &quot;Frame
+    inactive&quot; is currently never recorded. Only recorded on desktop and
+    Android while the AutofillOtpCoordinator feature is enabled.
   </summary>
 </histogram>
 

@@ -834,6 +834,13 @@ class AutofillClient {
       AutofillTapjackingProtector::AuthorizationCallback callback);
 #endif
 
+  // Returns whether the Android soft keyboard (on-screen IME only, not hardware
+  // keyboards or manual-filling accessory sheets) is currently visible for this
+  // tab's view. Returns `false` on non-Android platforms, on Android embedders
+  // that do not override it, or when no view, container view, or window is
+  // attached.
+  virtual bool IsSoftKeyboardVisible() const;
+
 #if BUILDFLAG(IS_IOS)
   // Checks whether `field_id` is the last field that for which
   // AutofillAgent::queryAutofillForForm() was called. See crbug.com/1097015.

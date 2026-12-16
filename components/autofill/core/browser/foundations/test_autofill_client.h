@@ -859,6 +859,14 @@ class TestAutofillClientTemplate : public T {
     return otp_coordinator_.get();
   }
 
+  bool IsSoftKeyboardVisible() const override {
+    return is_soft_keyboard_visible_;
+  }
+
+  void set_is_soft_keyboard_visible(bool is_soft_keyboard_visible) {
+    is_soft_keyboard_visible_ = is_soft_keyboard_visible;
+  }
+
   CustomFormControlScriptIndex* GetCustomFormControlScriptIndex() {
     return &custom_form_control_script_index_;
   }
@@ -953,6 +961,7 @@ class TestAutofillClientTemplate : public T {
   bool is_credit_card_upload_enabled_ = true;
 
   bool is_tab_in_actor_mode_ = false;
+  bool is_soft_keyboard_visible_ = false;
 
   personal_context::TestPersonalContextFirstRunService
       personal_context_first_run_service_;

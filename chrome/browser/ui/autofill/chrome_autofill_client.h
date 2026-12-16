@@ -267,6 +267,8 @@ class ChromeAutofillClient : public ContentAutofillClient {
       AutofillTapjackingProtector::AuthorizationType authorization_type,
       AutofillTapjackingProtector::AuthorizationCallback callback) final;
 
+  bool IsSoftKeyboardVisible() const final;
+
   bool ShowAmbientAutofillNotice(
       base::WeakPtr<TouchToFillAutofillDelegate> delegate) override;
   bool ShowPrivateInferenceNoticeBottomSheet(

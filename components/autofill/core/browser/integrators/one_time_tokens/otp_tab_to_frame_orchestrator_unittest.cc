@@ -140,6 +140,7 @@ class OtpTabToFrameOrchestratorTest
   void SetUp() override {
     InitAutofillClient();
     autofill_client().set_last_committed_primary_main_frame_url(GURL(kTestUrl));
+    autofill_client().set_is_soft_keyboard_visible(true);
 
     auto sms_service = std::make_unique<one_time_tokens::FakeSmsOtpService>();
     sms_otp_service_ = sms_service.get();

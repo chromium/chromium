@@ -22,6 +22,7 @@
 #include "components/autofill/core/browser/foundations/test_autofill_client.h"
 #include "components/autofill/core/browser/foundations/test_autofill_driver.h"
 #include "components/autofill/core/browser/foundations/with_test_autofill_client_driver_manager.h"
+#include "components/autofill/core/browser/integrators/one_time_tokens/otp_delivery_policy.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_phish_guard_delegate.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_phish_guard_gateway.h"
 #include "components/autofill/core/browser/logging/log_receiver.h"
@@ -473,6 +474,9 @@ TEST_F(OtpSecurityGatewayTest,
 
   EXPECT_CALL(*phish_guard_delegate_, StartOtpPhishGuardCheck).Times(0);
 
+  static_assert(
+      !OtpSecurityGateway::ProactiveTriggerContext{}.is_keyboard_visible);
+
   const OtpDeliveryPolicy::Decision default_decision =
       gateway.EvaluateProactiveTrigger(
           target, candidate, OtpSecurityGateway::ProactiveTriggerContext{});
@@ -516,35 +520,38 @@ TEST_F(OtpSecurityGatewayTest,
   OtpSecurityGateway::ProactiveTriggerContext hidden_keyboard_context =
       unfocused_context;
   hidden_keyboard_context.is_otp_field_focused = true;
+  OtpSecurityGateway::ProactiveTriggerContext visible_keyboard_context =
+      hidden_keyboard_context;
+  visible_keyboard_context.is_keyboard_visible = true;
 
+  constexpr OtpDeliveryPolicy::Decision kAllowedDecision{
+      .allowed = true,
+      .reason = OtpDeliveryPolicy::SkipReason::kNone,
+  };
 #if BUILDFLAG(IS_ANDROID)
-  EXPECT_EQ(
-      gateway.EvaluateProactiveTrigger(target, candidate, unfocused_context),
-      (OtpDeliveryPolicy::Decision{
-          .allowed = false,
-          .reason = OtpDeliveryPolicy::SkipReason::kProactiveUnfocusedOnAndroid,
-      }));
-  EXPECT_EQ(
-      gateway.EvaluateProactiveTrigger(target, candidate,
-                                       hidden_keyboard_context),
-      (OtpDeliveryPolicy::Decision{
-          .allowed = false,
-          .reason = OtpDeliveryPolicy::SkipReason::kKeyboardNotVisibleOnAndroid,
-      }));
+  constexpr OtpDeliveryPolicy::Decision kExpectedUnfocusedDecision{
+      .allowed = false,
+      .reason = OtpDeliveryPolicy::SkipReason::kProactiveUnfocusedOnAndroid,
+  };
+  constexpr OtpDeliveryPolicy::Decision kExpectedHiddenKeyboardDecision{
+      .allowed = false,
+      .reason = OtpDeliveryPolicy::SkipReason::kKeyboardNotVisibleOnAndroid,
+  };
 #else
+  constexpr OtpDeliveryPolicy::Decision kExpectedUnfocusedDecision =
+      kAllowedDecision;
+  constexpr OtpDeliveryPolicy::Decision kExpectedHiddenKeyboardDecision =
+      kAllowedDecision;
+#endif
   EXPECT_EQ(
       gateway.EvaluateProactiveTrigger(target, candidate, unfocused_context),
-      (OtpDeliveryPolicy::Decision{
-          .allowed = true,
-          .reason = OtpDeliveryPolicy::SkipReason::kNone,
-      }));
+      kExpectedUnfocusedDecision);
   EXPECT_EQ(gateway.EvaluateProactiveTrigger(target, candidate,
                                              hidden_keyboard_context),
-            (OtpDeliveryPolicy::Decision{
-                .allowed = true,
-                .reason = OtpDeliveryPolicy::SkipReason::kNone,
-            }));
-#endif
+            kExpectedHiddenKeyboardDecision);
+  EXPECT_EQ(gateway.EvaluateProactiveTrigger(target, candidate,
+                                             visible_keyboard_context),
+            kAllowedDecision);
 }
 
 // Verifies that `EvaluateReactiveServing` and `EvaluateProactiveTrigger`

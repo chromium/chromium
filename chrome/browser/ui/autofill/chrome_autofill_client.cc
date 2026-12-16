@@ -198,6 +198,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/page_type.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -238,6 +239,8 @@
 #include "components/messages/android/message_enums.h"
 #include "components/messages/android/messages_feature.h"
 #include "components/strings/grit/components_strings.h"
+#include "ui/android/view_android.h"
+#include "ui/android/window_android.h"
 #else  // !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/autofill/autofill_ai/autofill_ai_import_data_controller.h"
 #include "chrome/browser/ui/autofill/autofill_field_promo_controller_impl.h"
@@ -1270,6 +1273,18 @@ void ChromeAutofillClient::ShowTapjackingProtector(
   }
   autofill_tapjacking_protector_impl_->Show(authorization_type,
                                             std::move(callback));
+}
+
+bool ChromeAutofillClient::IsSoftKeyboardVisible() const {
+  if (!web_contents()) {
+    return false;
+  }
+  ui::ViewAndroid* view = web_contents()->GetNativeView();
+  if (!view) {
+    return false;
+  }
+  const ui::WindowAndroid* window = view->GetWindowAndroid();
+  return window && window->IsSoftKeyboardVisible(*view);
 }
 
 AutofillDialogController* ChromeAutofillClient::GetAutofillDialogController() {

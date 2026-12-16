@@ -317,6 +317,10 @@ void AutofillClient::ShowTapjackingProtector(
 }
 #endif
 
+bool AutofillClient::IsSoftKeyboardVisible() const {
+  return false;
+}
+
 void AutofillClient::TriggerDeclinedSaveAddressReasonSurvey() {
   NOTIMPLEMENTED();
 }

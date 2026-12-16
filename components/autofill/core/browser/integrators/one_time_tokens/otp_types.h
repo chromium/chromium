@@ -181,8 +181,6 @@ enum class OtpProactiveTriggerSuppressionReason {
   kTypedInputPresent = 2,
   kDifferentOtpFieldFocused = 3,
   kProactiveUnfocusedOnAndroid = 4,
-  // Not recorded until Android soft-keyboard visibility is plumbed into
-  // `OtpSecurityGateway::ProactiveTriggerContext` (crbug.com/451991285).
   kKeyboardNotVisibleOnAndroid = 5,
   kTargetFieldMissing = 6,
   // Currently never recorded: `OtpCoordinator` passes `frame_active = true`

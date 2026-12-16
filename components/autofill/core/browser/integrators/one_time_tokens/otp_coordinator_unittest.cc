@@ -214,6 +214,7 @@ class OtpCoordinatorTest
     prefs::SetAutofillGmailOtpFillingEnabled(autofill_client().GetPrefs(),
                                              true);
     autofill_client().set_last_committed_primary_main_frame_url(GURL(kTestUrl));
+    autofill_client().set_is_soft_keyboard_visible(true);
 
     auto sms_service = std::make_unique<one_time_tokens::FakeSmsOtpService>();
     sms_otp_service_ = sms_service.get();
@@ -1049,6 +1050,95 @@ TEST_F(OtpCoordinatorTest,
                                        1);
   histogram_tester_.ExpectUniqueSample(
       kProactiveTriggerSuppressionReasonHistogram, kExpectedReason, 1);
+}
+
+// Tests that proactive triggers are gated on soft-keyboard visibility on
+// Android (suppressing with `kKeyboardNotVisibleOnAndroid` while keeping
+// reactive retrieval available, and triggering for a subsequent OTP once
+// visible) and are unaffected on other platforms.
+TEST_F(OtpCoordinatorTest, ProactiveTriggerRespectsSoftKeyboardVisibility) {
+  const OtpTarget target = AddOtpForm()[0];
+  coordinator_->OnFocusChanged(autofill_driver().GetFrameToken(), target.form,
+                               target.field);
+
+  autofill_client().set_is_soft_keyboard_visible(false);
+  SendGmailOtp("111222", base::Time::Now());
+  phish_guard_delegate_->WaitForChecks();
+  EXPECT_THAT(
+      coordinator_->RenewSubscriptionsAndRetrieveAvailableTokens(target),
+      HasValue("111222"));
+#if BUILDFLAG(IS_ANDROID)
+  EXPECT_THAT(frame_observer_->triggered_fields(), IsEmpty());
+  histogram_tester_.ExpectUniqueSample(kProactiveTriggerOutcomeHistogram,
+                                       OtpProactiveTriggerOutcome::kSuppressed,
+                                       1);
+  histogram_tester_.ExpectUniqueSample(
+      kProactiveTriggerSuppressionReasonHistogram,
+      OtpProactiveTriggerSuppressionReason::kKeyboardNotVisibleOnAndroid, 1);
+
+  autofill_client().set_is_soft_keyboard_visible(true);
+  SendGmailOtp("333444", base::Time::Now() + base::Seconds(10));
+  phish_guard_delegate_->WaitForChecks();
+  EXPECT_THAT(frame_observer_->triggered_fields(), ElementsAre(target.field));
+  EXPECT_THAT(
+      coordinator_->RenewSubscriptionsAndRetrieveAvailableTokens(target),
+      HasValue("333444"));
+  coordinator_->OnOtpSuggestionsShown(target.field, "333444");
+  histogram_tester_.ExpectBucketCount(
+      kProactiveTriggerOutcomeHistogram,
+      OtpProactiveTriggerOutcome::kTriggeredAndSuggestionsShown, 1);
+  histogram_tester_.ExpectTotalCount(kProactiveTriggerOutcomeHistogram, 2);
+#else
+  EXPECT_THAT(frame_observer_->triggered_fields(), ElementsAre(target.field));
+  histogram_tester_.ExpectTotalCount(
+      kProactiveTriggerSuppressionReasonHistogram, 0);
+  coordinator_->OnOtpSuggestionsShown(target.field, "111222");
+  histogram_tester_.ExpectUniqueSample(
+      kProactiveTriggerOutcomeHistogram,
+      OtpProactiveTriggerOutcome::kTriggeredAndSuggestionsShown, 1);
+#endif  // BUILDFLAG(IS_ANDROID)
+}
+
+// Tests that retrying a deferred proactive trigger while the soft keyboard is
+// hidden suppresses and consumes it on Android (while leaving reactive
+// retrieval available), and fires it normally on other platforms.
+TEST_F(OtpCoordinatorTest,
+       DeferredProactiveTriggerRespectsSoftKeyboardVisibility) {
+  const OtpTarget target = AddOtpForm()[0];
+  coordinator_->OnFocusChanged(autofill_driver().GetFrameToken(), target.form,
+                               target.field);
+  coordinator_->OnTabVisibilityChanged(false);
+  SendGmailOtp("555666", base::Time::Now());
+  phish_guard_delegate_->WaitForChecks();
+  EXPECT_THAT(frame_observer_->triggered_fields(), IsEmpty());
+  histogram_tester_.ExpectTotalCount(kProactiveTriggerOutcomeHistogram, 0);
+
+  autofill_client().set_is_soft_keyboard_visible(false);
+  coordinator_->OnTabVisibilityChanged(true);
+#if BUILDFLAG(IS_ANDROID)
+  EXPECT_THAT(frame_observer_->triggered_fields(), IsEmpty());
+  EXPECT_THAT(
+      coordinator_->RenewSubscriptionsAndRetrieveAvailableTokens(target),
+      HasValue("555666"));
+  histogram_tester_.ExpectUniqueSample(kProactiveTriggerOutcomeHistogram,
+                                       OtpProactiveTriggerOutcome::kSuppressed,
+                                       1);
+  histogram_tester_.ExpectUniqueSample(
+      kProactiveTriggerSuppressionReasonHistogram,
+      OtpProactiveTriggerSuppressionReason::kKeyboardNotVisibleOnAndroid, 1);
+
+  // The pending trigger was consumed; showing the soft keyboard and toggling
+  // tab visibility again does not re-fire it.
+  autofill_client().set_is_soft_keyboard_visible(true);
+  coordinator_->OnTabVisibilityChanged(false);
+  coordinator_->OnTabVisibilityChanged(true);
+  EXPECT_THAT(frame_observer_->triggered_fields(), IsEmpty());
+  histogram_tester_.ExpectTotalCount(kProactiveTriggerOutcomeHistogram, 1);
+#else
+  EXPECT_THAT(frame_observer_->triggered_fields(), ElementsAre(target.field));
+  histogram_tester_.ExpectTotalCount(
+      kProactiveTriggerSuppressionReasonHistogram, 0);
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 // Tests that if WebOTP becomes active while a proactive trigger is deferred

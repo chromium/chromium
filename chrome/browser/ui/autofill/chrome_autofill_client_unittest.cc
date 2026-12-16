@@ -139,6 +139,8 @@
 #include "components/autofill/core/browser/ui/autofill_ai/entity_attribute_update_details.h"
 #include "components/autofill/core/browser/ui/autofill_tapjacking_protector.h"
 #include "components/autofill/core/browser/ui/mock_autofill_tapjacking_protector.h"
+#include "ui/android/test_view_android_delegate.h"
+#include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 #else  // BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/account_settings/account_setting_service_factory.h"
@@ -1609,6 +1611,49 @@ TEST_F(ChromeAutofillClientTest, GetOtpCoordinator_FeatureDisabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(features::kAutofillOtpCoordinator);
   EXPECT_EQ(client()->GetOtpCoordinator(), nullptr);
+}
+
+// Tests that `IsSoftKeyboardVisible()` reflects the window's soft-keyboard
+// visibility on Android when attached to a window with a container view
+// (returning false when detached or without a container view), and returns
+// false on non-Android platforms.
+TEST_F(ChromeAutofillClientTest, IsSoftKeyboardVisible) {
+#if BUILDFLAG(IS_ANDROID)
+  ui::ViewAndroid* view = web_contents()->GetNativeView();
+  ASSERT_TRUE(view);
+
+  // Returns false when detached from a `WindowAndroid`.
+  ASSERT_EQ(view->GetWindowAndroid(), nullptr);
+  EXPECT_FALSE(client()->IsSoftKeyboardVisible());
+
+  std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
+      ui::WindowAndroid::CreateForTesting();
+  window->get()->AddChild(view);
+  window->SetSoftKeyboardVisible(true);
+
+  // Returns false when attached to a window without a container view.
+  EXPECT_FALSE(client()->IsSoftKeyboardVisible());
+
+  // Reflects the window's soft-keyboard visibility once a container view is
+  // attached.
+  ui::TestViewAndroidDelegate delegate;
+  delegate.SetupTestDelegate(view);
+  EXPECT_TRUE(client()->IsSoftKeyboardVisible());
+
+  window->SetSoftKeyboardVisible(false);
+  EXPECT_FALSE(client()->IsSoftKeyboardVisible());
+
+  window->SetSoftKeyboardVisible(true);
+  EXPECT_TRUE(client()->IsSoftKeyboardVisible());
+
+  // Detach the view, verify visibility reverts to false, and clear the test
+  // delegate before local `delegate` and `window` are destroyed.
+  view->RemoveFromParent();
+  EXPECT_FALSE(client()->IsSoftKeyboardVisible());
+  view->SetDelegate(nullptr);
+#else
+  EXPECT_FALSE(client()->IsSoftKeyboardVisible());
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 class CountingFakeSmsOtpService : public one_time_tokens::FakeSmsOtpService {

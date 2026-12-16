@@ -587,6 +587,13 @@ void OtpCoordinator::TryProactiveTrigger(const OtpTarget& target,
                         .frame_active = true,
                         .is_otp_field_focused =
                             target_field_identifier_.IsFieldFocused(t.field),
+                        // On Android, any proactive trigger (live arrival, peer
+                        // offer, or deferred retry) evaluated while the soft
+                        // keyboard is hidden is suppressed. Intentionally not
+                        // retried later because the coordinator does not
+                        // observe keyboard-visibility changes; reactive
+                        // retrieval remains available.
+                        .is_keyboard_visible = client_->IsSoftKeyboardVisible(),
                         .has_non_otp_focus_anywhere =
                             target_field_identifier_.HasNonOtpFocusAnywhere(),
                         .any_otp_field_has_typed_input =
