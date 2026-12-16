@@ -214,7 +214,7 @@ BASE_FEATURE(kDevToolsAcceptDebuggingConnections,
 // again without a new approval dialog. If disabled, the server issues and
 // accepts no tokens and shows the dialog for each connection.
 BASE_FEATURE(kDevToolsRemoteDebuggingAuthTokens,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kDevToolsAiAssistanceContextSelectionAgent,
              base::FEATURE_ENABLED_BY_DEFAULT);

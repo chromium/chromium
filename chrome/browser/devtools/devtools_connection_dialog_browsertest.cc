@@ -76,16 +76,17 @@ bool DialogShowsMessage(BrowserWindowInterface* browser, int message_id) {
 class DevToolsConnectionDialogBrowserTest : public InProcessBrowserTest {};
 
 IN_PROC_BROWSER_TEST_F(DevToolsConnectionDialogBrowserTest,
-                       DoesNotMentionReconnectionsByDefault) {
+                       MentionsReconnectionsByDefault) {
   EXPECT_TRUE(DialogShowsMessage(
-      browser(), IDS_DEV_TOOLS_CONNECTION_DIALOG_MESSAGE_PART_1));
+      browser(),
+      IDS_DEV_TOOLS_CONNECTION_DIALOG_MESSAGE_PART_1_WITH_RECONNECTIONS));
 }
 
-class DevToolsConnectionDialogAuthTokensEnabledBrowserTest
+class DevToolsConnectionDialogAuthTokensDisabledBrowserTest
     : public InProcessBrowserTest {
  public:
-  DevToolsConnectionDialogAuthTokensEnabledBrowserTest() {
-    feature_list_.InitAndEnableFeature(
+  DevToolsConnectionDialogAuthTokensDisabledBrowserTest() {
+    feature_list_.InitAndDisableFeature(
         features::kDevToolsRemoteDebuggingAuthTokens);
   }
 
@@ -93,11 +94,10 @@ class DevToolsConnectionDialogAuthTokensEnabledBrowserTest
   base::test::ScopedFeatureList feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_F(DevToolsConnectionDialogAuthTokensEnabledBrowserTest,
-                       MentionsReconnections) {
+IN_PROC_BROWSER_TEST_F(DevToolsConnectionDialogAuthTokensDisabledBrowserTest,
+                       DoesNotMentionReconnections) {
   EXPECT_TRUE(DialogShowsMessage(
-      browser(),
-      IDS_DEV_TOOLS_CONNECTION_DIALOG_MESSAGE_PART_1_WITH_RECONNECTIONS));
+      browser(), IDS_DEV_TOOLS_CONNECTION_DIALOG_MESSAGE_PART_1));
 }
 
 IN_PROC_BROWSER_TEST_F(DevToolsConnectionDialogBrowserTest, NullBrowser) {

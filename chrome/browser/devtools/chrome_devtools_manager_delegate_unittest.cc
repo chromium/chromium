@@ -177,19 +177,18 @@ TEST_F(ChromeDevToolsManagerDelegateTest,
             manager->infobars()[0]->delegate()->GetIdentifier());
 }
 
-TEST_F(ChromeDevToolsManagerDelegateTest,
-       DoesNotIssueDebuggingAuthTokensByDefault) {
-  EXPECT_FALSE(static_cast<content::DevToolsManagerDelegate*>(delegate_.get())
-                   ->ShouldIssueDebuggingAuthTokens());
+TEST_F(ChromeDevToolsManagerDelegateTest, IssuesDebuggingAuthTokensByDefault) {
+  EXPECT_TRUE(static_cast<content::DevToolsManagerDelegate*>(delegate_.get())
+                  ->ShouldIssueDebuggingAuthTokens());
 }
 
 TEST_F(ChromeDevToolsManagerDelegateTest,
-       IssuesDebuggingAuthTokensWhenFeatureEnabled) {
+       DoesNotIssueDebuggingAuthTokensWhenFeatureDisabled) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
+  feature_list.InitAndDisableFeature(
       features::kDevToolsRemoteDebuggingAuthTokens);
-  EXPECT_TRUE(static_cast<content::DevToolsManagerDelegate*>(delegate_.get())
-                  ->ShouldIssueDebuggingAuthTokens());
+  EXPECT_FALSE(static_cast<content::DevToolsManagerDelegate*>(delegate_.get())
+                   ->ShouldIssueDebuggingAuthTokens());
 }
 
 #if BUILDFLAG(ENTERPRISE_CDP_ATTRIBUTION)
