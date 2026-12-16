@@ -13,6 +13,7 @@ import 'chrome://resources/cr_elements/icons.html.js';
 import './appearance.js';
 import './cards.js';
 import './categories.js';
+import './customize_agents/agents.js';
 import './customize_toolbar/toolbar.js';
 import './footer.js';
 import './presets.js';
@@ -51,6 +52,7 @@ export enum CustomizeChromePage {
   CATEGORIES = 'categories',
   THEMES = 'themes',
   TOOLBAR = 'toolbar',
+  AGENTS = 'agents',
   WALLPAPER_SEARCH = 'wallpaper-search',
 }
 
@@ -121,6 +123,8 @@ export class AppElement extends AppElementBase {
       loadTimeData.getBoolean('sidePanelHeaderEnabled');
   protected readonly toolbarCustomizationEnabled_: boolean =
       loadTimeData.getBoolean('toolbarCustomizationEnabled');
+  protected readonly agentsCustomizationEnabled_: boolean =
+      loadTimeData.getBoolean('agentsCustomizationEnabled');
 
   private listenerIds_: number[] = [];
   private apiProxy_: BrowserProxy = browserProxyFactory.getInstance();
@@ -285,6 +289,7 @@ export class AppElement extends AppElementBase {
             loadTimeData.getString('categoriesHeader');
       case CustomizeChromePage.OVERVIEW:
       case CustomizeChromePage.TOOLBAR:
+      case CustomizeChromePage.AGENTS:
       case CustomizeChromePage.WALLPAPER_SEARCH:
         return loadTimeData.getString('title');
       default:
@@ -322,6 +327,18 @@ export class AppElement extends AppElementBase {
         await this.updateComplete;
         this.$.appearanceElement.focusOnThemeButton();
         break;
+      case CustomizeChromePage.AGENTS: {
+        this.page_ = CustomizeChromePage.OVERVIEW;
+        await this.updateComplete;
+        const agentsButton =
+            this.shadowRoot.querySelector<HTMLElement>('#agentsButton');
+        if (agentsButton) {
+          agentsButton.focus();
+        } else {
+          this.$.appearanceElement.focusOnThemeButton();
+        }
+        break;
+      }
       case CustomizeChromePage.THEMES:
       case CustomizeChromePage.WALLPAPER_SEARCH:
         this.page_ = CustomizeChromePage.CATEGORIES;
@@ -407,8 +424,17 @@ export class AppElement extends AppElementBase {
     page.focusOnBackButton();
   }
 
+  protected async onAgentsCustomizationButtonClick_() {
+    this.page_ = CustomizeChromePage.AGENTS;
+    const page = this.shadowRoot.querySelector('customize-chrome-agents');
+    assert(page);
+    await this.updateComplete;
+    page.focusOnBackButton();
+  }
+
   private pageSupportedOnNonFirstPartyNtps() {
-    return this.page_ === CustomizeChromePage.TOOLBAR;
+    return this.page_ === CustomizeChromePage.TOOLBAR ||
+        this.page_ === CustomizeChromePage.AGENTS;
   }
 }
 

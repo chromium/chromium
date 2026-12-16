@@ -1,0 +1,316 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+import 'chrome://customize-chrome-side-panel.top-chrome/customize_agents/agents.js';
+
+import type {AgentsElement} from 'chrome://customize-chrome-side-panel.top-chrome/customize_agents/agents.js';
+import {AgentEntryPointPosition, AgentHoverBehavior, AgentLeftClickAction, browserProxyFactory, CustomizeToolbarHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
+import type {AgentSettings, CustomizeToolbarClientRemote, CustomizeToolbarHandlerInterface} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
+import type {CrRadioButtonElement} from 'chrome://resources/cr_elements/cr_radio_button/cr_radio_button.js';
+import type {CrRadioGroupElement} from 'chrome://resources/cr_elements/cr_radio_group/cr_radio_group.js';
+import type {CrSliderElement} from 'chrome://resources/cr_elements/cr_slider/cr_slider.js';
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import type {TestMock} from 'chrome://webui-test/test_mock.js';
+import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
+
+import {installMock} from './test_support.js';
+
+suite('CustomizeAgentsTest', () => {
+  let handler: TestMock<CustomizeToolbarHandlerInterface>;
+  let customizeToolbarCallbackRouterRemote: CustomizeToolbarClientRemote;
+  let agentsElement: AgentsElement;
+
+  function createAgentsElement(
+      agentSettings: AgentSettings = {
+        entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+        leftClickAction: AgentLeftClickAction.kOpenFlyout,
+        hoverBehavior: AgentHoverBehavior.kOff,
+        hoverDelay: {microseconds: 300000n},
+      },
+      isCustomized: boolean = false) {
+    handler.setResultFor(
+        'getAgentSettings', Promise.resolve({settings: agentSettings}));
+    handler.setResultFor(
+        'getIsAgentsCustomized', Promise.resolve({customized: isCustomized}));
+    agentsElement = document.createElement('customize-chrome-agents');
+    document.body.appendChild(agentsElement);
+  }
+
+  setup(() => {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    handler = installMock(
+        CustomizeToolbarHandlerRemote,
+        (mock: CustomizeToolbarHandlerRemote) => {
+          const {instance, remote} = browserProxyFactory.createForTest(mock);
+          browserProxyFactory.setInstance(instance);
+          customizeToolbarCallbackRouterRemote = remote;
+        });
+  });
+
+  test('agents element added to side panel', () => {
+    createAgentsElement();
+    assertTrue(document.body.contains(agentsElement));
+    assertEquals(1, handler.getCallCount('getAgentSettings'));
+    assertEquals(1, handler.getCallCount('getIsAgentsCustomized'));
+  });
+
+  test('clicking back button creates event', async () => {
+    createAgentsElement();
+    const eventPromise = eventToPromise('back-click', agentsElement);
+    agentsElement.$.heading.getBackButton().click();
+    const event = await eventPromise;
+    assertTrue(!!event);
+  });
+
+  test('controls update backend, reset independently, and sync', async () => {
+    // Start with non-default settings to prove getAgentSettings() hydrates UI.
+    createAgentsElement(
+        {
+          entryPointPosition: AgentEntryPointPosition.kLeftOfOmnibox,
+          leftClickAction: AgentLeftClickAction.kNewFullScreenChat,
+          hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
+          hoverDelay: {microseconds: 600000n},
+        },
+        /*isCustomized=*/ false);
+    await microtasksFinished();
+
+    const agentsCard = agentsElement.$.agentsCard;
+    const positionGroup =
+        agentsCard.querySelector<CrRadioGroupElement>('#agentPositionGroup')!;
+    const leftClickGroup =
+        agentsCard.querySelector<CrRadioGroupElement>('#agentLeftClickGroup')!;
+    const hoverGroup =
+        agentsCard.querySelector<CrRadioGroupElement>('#agentHoverGroup')!;
+    const delayRow =
+        agentsCard.querySelector<HTMLElement>('#agentHoverDelayRow')!;
+    const delaySlider =
+        agentsCard.querySelector<CrSliderElement>('#agentHoverDelaySlider')!;
+    const delayValue =
+        agentsCard.querySelector<HTMLElement>('#agentHoverDelayValue')!;
+    const resetButton =
+        agentsElement.shadowRoot.querySelector<HTMLButtonElement>(
+            '#resetToDefaultButton')!;
+
+    assertEquals('left-of-omnibox', positionGroup.selected);
+    assertEquals('new-full-screen-chat', leftClickGroup.selected);
+    assertEquals('open-flyout-not-persistent', hoverGroup.selected);
+    assertFalse(delayRow.hidden);
+    assertEquals(6, delaySlider.value);
+    assertEquals('0.6s', delayValue.textContent.trim());
+    assertTrue(resetButton.disabled);
+
+    // Select Tab strip position and confirm Reset button enables when the
+    // backend pushes setAgentSettings (without sending a duplicate
+    // getIsAgentsCustomized IPC from the local click handler).
+    assertEquals(1, handler.getCallCount('getIsAgentsCustomized'));
+    handler.setResultFor(
+        'getIsAgentsCustomized', Promise.resolve({customized: true}));
+    positionGroup
+        .querySelector<CrRadioButtonElement>(
+            'cr-radio-button[name="tab-strip"]')!.click();
+    await microtasksFinished();
+    assertEquals(1, handler.getCallCount('setAgentEntryPointPosition'));
+    assertEquals(
+        AgentEntryPointPosition.kTabStrip,
+        handler.getArgs('setAgentEntryPointPosition')[0]);
+    assertEquals(1, handler.getCallCount('getIsAgentsCustomized'));
+
+    customizeToolbarCallbackRouterRemote.setAgentSettings({
+      entryPointPosition: AgentEntryPointPosition.kTabStrip,
+      leftClickAction: AgentLeftClickAction.kNewFullScreenChat,
+      hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
+      hoverDelay: {microseconds: 600000n},
+    });
+    await customizeToolbarCallbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals(2, handler.getCallCount('getIsAgentsCustomized'));
+    assertFalse(resetButton.disabled);
+
+    // Select Chat about current tab (left & right side panel) left-click
+    // actions.
+    leftClickGroup
+        .querySelector<CrRadioButtonElement>(
+            'cr-radio-button[name="chat-about-current-tab-left"]')!.click();
+    await microtasksFinished();
+    assertEquals(1, handler.getCallCount('setAgentLeftClickAction'));
+    assertEquals(
+        AgentLeftClickAction.kChatAboutCurrentTabLeft,
+        handler.getArgs('setAgentLeftClickAction')[0]);
+
+    leftClickGroup
+        .querySelector<CrRadioButtonElement>(
+            'cr-radio-button[name="chat-about-current-tab-right"]')!.click();
+    await microtasksFinished();
+    assertEquals(2, handler.getCallCount('setAgentLeftClickAction'));
+    assertEquals(
+        AgentLeftClickAction.kChatAboutCurrentTabRight,
+        handler.getArgs('setAgentLeftClickAction')[1]);
+
+    // Adjust slider to 0.7s (tick index 7 -> 700ms).
+    delaySlider.value = 7;
+    delaySlider.dispatchEvent(new CustomEvent('cr-slider-value-changed'));
+    await microtasksFinished();
+    assertEquals(1, handler.getCallCount('setAgentHoverDelay'));
+    assertEquals(
+        700000n, handler.getArgs('setAgentHoverDelay')[0].microseconds);
+    assertEquals('0.7s', delayValue.textContent.trim());
+
+    // Switching hover behavior to Off hides the hover delay slider.
+    hoverGroup
+        .querySelector<CrRadioButtonElement>(
+            'cr-radio-button[name="off"]')!.click();
+    await microtasksFinished();
+    assertEquals(1, handler.getCallCount('setAgentHoverBehavior'));
+    assertEquals(
+        AgentHoverBehavior.kOff, handler.getArgs('setAgentHoverBehavior')[0]);
+    assertTrue(delayRow.hidden);
+
+    // Clicking Reset to default calls resetAgentSettingsToDefault() and not
+    // Toolbar's resetToDefault().
+    resetButton.click();
+    await microtasksFinished();
+    assertEquals(1, handler.getCallCount('resetAgentSettingsToDefault'));
+    assertEquals(0, handler.getCallCount('resetToDefault'));
+
+    // External update from backend updates all controls and reset button state.
+    handler.setResultFor(
+        'getIsAgentsCustomized', Promise.resolve({customized: false}));
+    customizeToolbarCallbackRouterRemote.setAgentSettings({
+      entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+      leftClickAction: AgentLeftClickAction.kOpenFlyout,
+      hoverBehavior: AgentHoverBehavior.kOpenFlyoutPermanent,
+      hoverDelay: {microseconds: 500000n},
+    });
+    await customizeToolbarCallbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    assertEquals('right-of-omnibox', positionGroup.selected);
+    assertEquals('open-flyout', leftClickGroup.selected);
+    assertEquals('open-flyout-permanent', hoverGroup.selected);
+    assertFalse(delayRow.hidden);
+    assertEquals(5, delaySlider.value);
+    assertEquals('0.5s', delayValue.textContent.trim());
+    assertTrue(resetButton.disabled);
+  });
+
+  test('ignores stale initial getAgentSettings after push', async () => {
+    const initialResolver = new PromiseResolver<{settings: AgentSettings}>();
+    handler.setResultFor('getAgentSettings', initialResolver.promise);
+    handler.setResultFor(
+        'getIsAgentsCustomized', Promise.resolve({customized: false}));
+    agentsElement = document.createElement('customize-chrome-agents');
+    document.body.appendChild(agentsElement);
+    await microtasksFinished();
+
+    // Newer push arrives before the initial getAgentSettings() resolves.
+    customizeToolbarCallbackRouterRemote.setAgentSettings({
+      entryPointPosition: AgentEntryPointPosition.kTabStrip,
+      leftClickAction: AgentLeftClickAction.kChatAboutCurrentTabRight,
+      hoverBehavior: AgentHoverBehavior.kOpenFlyoutPermanent,
+      hoverDelay: {microseconds: 800000n},
+    });
+    await customizeToolbarCallbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    // Resolving the stale snapshot must not overwrite the pushed state.
+    initialResolver.resolve({
+      settings: {
+        entryPointPosition: AgentEntryPointPosition.kLeftOfOmnibox,
+        leftClickAction: AgentLeftClickAction.kOpenFlyout,
+        hoverBehavior: AgentHoverBehavior.kOff,
+        hoverDelay: {microseconds: 200000n},
+      },
+    });
+    await microtasksFinished();
+
+    const agentsCard = agentsElement.$.agentsCard;
+    assertEquals(
+        'tab-strip',
+        agentsCard.querySelector<CrRadioGroupElement>(
+                      '#agentPositionGroup')!.selected);
+    assertEquals(
+        'chat-about-current-tab-right',
+        agentsCard.querySelector<CrRadioGroupElement>(
+                      '#agentLeftClickGroup')!.selected);
+    assertEquals(
+        'open-flyout-permanent',
+        agentsCard.querySelector<CrRadioGroupElement>(
+                      '#agentHoverGroup')!.selected);
+    assertEquals(
+        8,
+        agentsCard.querySelector<CrSliderElement>(
+                      '#agentHoverDelaySlider')!.value);
+  });
+
+  test('applies deferred hoverDelay once slider interaction ends', async () => {
+    createAgentsElement({
+      entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+      leftClickAction: AgentLeftClickAction.kOpenFlyout,
+      hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
+      hoverDelay: {microseconds: 400000n},
+    });
+    await microtasksFinished();
+
+    const agentsCard = agentsElement.$.agentsCard;
+    const delaySlider =
+        agentsCard.querySelector<CrSliderElement>('#agentHoverDelaySlider')!;
+    const delayValue =
+        agentsCard.querySelector<HTMLElement>('#agentHoverDelayValue')!;
+    assertEquals(4, delaySlider.value);
+
+    // Mid-drag update defers hoverDelay until dragging ends.
+    delaySlider.dragging = true;
+    await microtasksFinished();
+    customizeToolbarCallbackRouterRemote.setAgentSettings({
+      entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+      leftClickAction: AgentLeftClickAction.kOpenFlyout,
+      hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
+      hoverDelay: {microseconds: 900000n},
+    });
+    await customizeToolbarCallbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals(4, delaySlider.value);
+    assertEquals('0.4s', delayValue.textContent.trim());
+
+    // Ending the drag flushes the deferred delay.
+    delaySlider.dragging = false;
+    await microtasksFinished();
+    assertEquals(9, delaySlider.value);
+    assertEquals('0.9s', delayValue.textContent.trim());
+
+    // A local slider edit supersedes a deferred incoming delay.
+    delaySlider.updatingFromKey = true;
+    await microtasksFinished();
+    customizeToolbarCallbackRouterRemote.setAgentSettings({
+      entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+      leftClickAction: AgentLeftClickAction.kOpenFlyout,
+      hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
+      hoverDelay: {microseconds: 100000n},
+    });
+    await customizeToolbarCallbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+    delaySlider.value = 6;
+    delaySlider.dispatchEvent(new CustomEvent('cr-slider-value-changed'));
+    delaySlider.updatingFromKey = false;
+    await microtasksFinished();
+    assertEquals(6, delaySlider.value);
+    assertEquals('0.6s', delayValue.textContent.trim());
+
+    // Resetting hoverBehavior to kOff mid-drag applies the reset delay
+    // immediately so re-enabling hover later shows the reset value.
+    delaySlider.dragging = true;
+    await microtasksFinished();
+    customizeToolbarCallbackRouterRemote.setAgentSettings({
+      entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+      leftClickAction: AgentLeftClickAction.kOpenFlyout,
+      hoverBehavior: AgentHoverBehavior.kOff,
+      hoverDelay: {microseconds: 300000n},
+    });
+    await customizeToolbarCallbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals(3, delaySlider.value);
+    assertEquals('0.3s', delayValue.textContent.trim());
+  });
+});

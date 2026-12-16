@@ -25,6 +25,7 @@ source_set("customize_chrome") {
   ]
   public_deps = [ "//chrome/browser/ui/customize_chrome:customize_chrome_base" ]
   deps = [
+    "//chrome/browser/agents",
     "//chrome/browser/extensions",
     "//chrome/browser/search",
     "//chrome/browser/ui:browser_element_identifiers",

@@ -37,6 +37,10 @@ IN_PROC_BROWSER_TEST_F(SidePanelCustomizeChromeTest, Shortcuts) {
   RunTest("side_panel/customize_chrome/shortcuts_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(SidePanelCustomizeChromeTest, Agents) {
+  RunTest("side_panel/customize_chrome/agents_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(SidePanelCustomizeChromeTest, App) {
   RunTest("side_panel/customize_chrome/app_test.js", "mocha.run()");
 }

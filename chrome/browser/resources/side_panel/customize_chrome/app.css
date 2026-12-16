@@ -119,7 +119,8 @@ sp-heading {
       var(--customize-chrome-max-width) - 2 * var(--sp-body-padding));
 }
 
-#toolbarButton {
+#toolbarButton,
+#agentsButton {
   border: none;
   color: var(--cr-primary-text-color);
   display: flex;
@@ -128,11 +129,13 @@ sp-heading {
   padding: 8px var(--sp-card-inline-padding);
 }
 
-#toolbar-customization-heading {
+#toolbar-customization-heading,
+#agents-customization-heading {
   padding: 0;
 }
 
-#toolbar-customization-inner-heading {
+#toolbar-customization-inner-heading,
+#agents-customization-inner-heading {
   align-items: center;
   display: flex;
   gap: 4px;
@@ -145,7 +148,8 @@ customize-chrome-cards,
 customize-chrome-categories,
 customize-chrome-themes,
 customize-chrome-wallpaper-search,
-customize-chrome-toolbar {
+customize-chrome-toolbar,
+customize-chrome-agents {
   display: block;
   max-width: var(--customize-chrome-max-width);
   width: 100%;

@@ -281,6 +281,31 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
       {"reorderTipLabel", IDS_NTP_CUSTOMIZE_TOOLBAR_REORDER_TIP_LABEL},
       {"managedA11yLabel", IDS_MANAGED},
       {"newBadgeLabel", IDS_NEW_BADGE},
+      // Customize Agents strings.
+      {"agentsSectionHeader", IDS_NTP_CUSTOMIZE_AGENTS_HEADER},
+      {"agentsButtonA11yLabel", IDS_NTP_CUSTOMIZE_AGENTS_BUTTON_A11Y_LABEL},
+      {"agentsResetToDefaultAnnouncement",
+       IDS_NTP_CUSTOMIZE_AGENTS_RESET_TO_DEFAULT_ANNOUNCEMENT},
+      {"agentsPositionLabel", IDS_NTP_CUSTOMIZE_AGENTS_POSITION_LABEL},
+      {"agentsPositionLeftOfOmnibox",
+       IDS_NTP_CUSTOMIZE_AGENTS_POSITION_LEFT_OF_OMNIBOX},
+      {"agentsPositionRightOfOmnibox",
+       IDS_NTP_CUSTOMIZE_AGENTS_POSITION_RIGHT_OF_OMNIBOX},
+      {"agentsPositionTabStrip", IDS_NTP_CUSTOMIZE_AGENTS_POSITION_TAB_STRIP},
+      {"agentsLeftClickLabel", IDS_NTP_CUSTOMIZE_AGENTS_LEFT_CLICK_LABEL},
+      {"agentsLeftClickOpenFlyout",
+       IDS_NTP_CUSTOMIZE_AGENTS_LEFT_CLICK_OPEN_FLYOUT},
+      {"agentsLeftClickNewChat", IDS_NTP_CUSTOMIZE_AGENTS_LEFT_CLICK_NEW_CHAT},
+      {"agentsLeftClickChatAboutTabLeft",
+       IDS_NTP_CUSTOMIZE_AGENTS_LEFT_CLICK_CHAT_ABOUT_TAB_LEFT},
+      {"agentsLeftClickChatAboutTabRight",
+       IDS_NTP_CUSTOMIZE_AGENTS_LEFT_CLICK_CHAT_ABOUT_TAB_RIGHT},
+      {"agentsHoverLabel", IDS_NTP_CUSTOMIZE_AGENTS_HOVER_LABEL},
+      {"agentsHoverOff", IDS_NTP_CUSTOMIZE_AGENTS_HOVER_OFF},
+      {"agentsHoverNotPersistent",
+       IDS_NTP_CUSTOMIZE_AGENTS_HOVER_NOT_PERSISTENT},
+      {"agentsHoverPermanent", IDS_NTP_CUSTOMIZE_AGENTS_HOVER_PERMANENT},
+      {"agentsHoverDelayLabel", IDS_NTP_CUSTOMIZE_AGENTS_HOVER_DELAY_LABEL},
   };
   source->AddLocalizedStrings(kLocalizedStrings);
 
@@ -340,8 +365,11 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
 #if !BUILDFLAG(IS_ANDROID)
   source->AddBoolean("organizerPanelEnabled",
                      organizer_panel::IsOrganizerPanelFeatureEnabled());
+  source->AddBoolean("agentsCustomizationEnabled",
+                     customize_chrome::IsAgentsEnabledForProfile(profile_));
 #else
   source->AddBoolean("organizerPanelEnabled", false);
+  source->AddBoolean("agentsCustomizationEnabled", false);
 #endif
 
   webui::SetupWebUIDataSource(

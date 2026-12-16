@@ -15,6 +15,10 @@ class Profile;
 
 namespace customize_chrome {
 
+// Whether the agents entry-point customization section is available for
+// `profile`.
+bool IsAgentsEnabledForProfile(Profile* profile);
+
 // Whether the wallpaper search feature is available for |profile|.
 bool IsWallpaperSearchEnabledForProfile(Profile* profile);
 

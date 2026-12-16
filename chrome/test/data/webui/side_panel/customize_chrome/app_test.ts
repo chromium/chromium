@@ -7,7 +7,7 @@ import 'chrome://customize-chrome-side-panel.top-chrome/app.js';
 import type {AppElement} from 'chrome://customize-chrome-side-panel.top-chrome/app.js';
 import type {BackgroundCollection, CustomizeChromePageRemote, ManagementNoticeState} from 'chrome://customize-chrome-side-panel.top-chrome/customize_chrome.mojom-webui.js';
 import {browserProxyFactory as customizeChromeBrowserProxyFactory, CustomizeChromePageHandlerRemote, CustomizeChromeSection, NewTabPageType} from 'chrome://customize-chrome-side-panel.top-chrome/customize_chrome.mojom-webui.js';
-import {browserProxyFactory as customizeToolbarBrowserProxyFactory, CustomizeToolbarHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
+import {AgentEntryPointPosition, AgentHoverBehavior, AgentLeftClickAction, browserProxyFactory as customizeToolbarBrowserProxyFactory, CustomizeToolbarHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
 import {browserProxyFactory as widgetPlatformBrowserProxyFactory, PageHandlerRemote as WidgetPlatformPageHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/widget_platform.mojom-webui.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
@@ -29,8 +29,18 @@ function installToolbarHandlerMock() {
   toolbarHandler.setResultFor('listActions', Promise.resolve({actions: []}));
   toolbarHandler.setResultFor(
       'listCategories', Promise.resolve({categories: []}));
+  toolbarHandler.setResultFor('getAgentSettings', Promise.resolve({
+    settings: {
+      entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+      leftClickAction: AgentLeftClickAction.kOpenFlyout,
+      hoverBehavior: AgentHoverBehavior.kOff,
+      hoverDelay: {microseconds: 300000n},
+    },
+  }));
   toolbarHandler.setResultFor(
       'getIsCustomized', Promise.resolve({customized: false}));
+  toolbarHandler.setResultFor(
+      'getIsAgentsCustomized', Promise.resolve({customized: false}));
 }
 
 suite('AppTest', () => {
@@ -883,6 +893,120 @@ suite('AppTest', () => {
         assertEquals(
             t === NewTabPageType.kFirstPartyWebUI,
             !!customizeChromeApp.shadowRoot.querySelector('#presets'));
+      }
+    });
+  });
+
+  suite('AgentsCustomizationDisabled', () => {
+    let origAgentsCustomizationEnabled: boolean;
+
+    suiteSetup(() => {
+      origAgentsCustomizationEnabled =
+          loadTimeData.getBoolean('agentsCustomizationEnabled');
+      loadTimeData.overrideValues({agentsCustomizationEnabled: false});
+    });
+
+    suiteTeardown(() => {
+      loadTimeData.overrideValues(
+          {agentsCustomizationEnabled: origAgentsCustomizationEnabled});
+    });
+
+    test('hides agents button and subpage when disabled', () => {
+      assertFalse(
+          !!customizeChromeApp.shadowRoot.querySelector('#agentsButton'));
+      assertFalse(!!customizeChromeApp.shadowRoot.querySelector('#agentsPage'));
+    });
+  });
+
+  suite('AgentsCustomizationEnabled', () => {
+    let origAgentsCustomizationEnabled: boolean;
+
+    suiteSetup(() => {
+      origAgentsCustomizationEnabled =
+          loadTimeData.getBoolean('agentsCustomizationEnabled');
+      loadTimeData.overrideValues({agentsCustomizationEnabled: true});
+      installToolbarHandlerMock();
+    });
+
+    suiteTeardown(() => {
+      loadTimeData.overrideValues(
+          {agentsCustomizationEnabled: origAgentsCustomizationEnabled});
+    });
+
+    test(
+        'renders agents button immediately after toolbar button and navigates',
+        async () => {
+          const toolbarButton =
+              customizeChromeApp.shadowRoot.querySelector<HTMLElement>(
+                  '#toolbarButton');
+          const agentsButton =
+              customizeChromeApp.shadowRoot.querySelector<HTMLElement>(
+                  '#agentsButton');
+          const agentsPage =
+              customizeChromeApp.shadowRoot.querySelector('#agentsPage');
+          assertTrue(!!toolbarButton);
+          assertTrue(!!agentsButton);
+          assertTrue(!!agentsPage);
+
+          // Agents button follows Toolbar button with a separator between them.
+          assertTrue(
+              !!(toolbarButton.compareDocumentPosition(agentsButton) &
+                 Node.DOCUMENT_POSITION_FOLLOWING));
+          assertEquals('HR', toolbarButton.nextElementSibling?.tagName);
+          assertEquals(
+              agentsButton,
+              toolbarButton.nextElementSibling?.nextElementSibling);
+
+          // Clicking #agentsButton opens #agentsPage and focuses its back
+          // button.
+          agentsButton.click();
+          await microtasksFinished();
+          assertTrue(agentsPage.classList.contains('selected'));
+          assertEquals(
+              agentsPage.shadowRoot!.querySelector('#heading')!.shadowRoot!
+                  .querySelector('#backButton'),
+              getDeepActiveElement());
+
+          // Agents subpage stays open on non-first-party NTPs and regular tabs.
+          callbackRouter.attachedTabStateUpdated(NewTabPageType.kExtension);
+          await microtasksFinished();
+          assertTrue(agentsPage.classList.contains('selected'));
+
+          callbackRouter.attachedTabStateUpdated(NewTabPageType.kNone);
+          await microtasksFinished();
+          assertTrue(agentsPage.classList.contains('selected'));
+
+          // Clicking back returns to overview and focuses #agentsButton.
+          agentsPage.dispatchEvent(new Event('back-click'));
+          await microtasksFinished();
+          assertTrue(
+              customizeChromeApp.$.overviewPage.classList.contains('selected'));
+          assertEquals(agentsButton, getDeepActiveElement());
+        });
+
+    test('keeps side panel header title when agents page is open', async () => {
+      const origSidePanelHeaderEnabled =
+          loadTimeData.getBoolean('sidePanelHeaderEnabled');
+      loadTimeData.overrideValues({sidePanelHeaderEnabled: true});
+      try {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        const app = document.createElement('customize-chrome-app');
+        document.body.appendChild(app);
+        await microtasksFinished();
+
+        app.shadowRoot.querySelector<HTMLElement>('#agentsButton')!.click();
+        await microtasksFinished();
+
+        const agentsPage = app.shadowRoot.querySelector('#agentsPage')!;
+        assertTrue(agentsPage.classList.contains('selected'));
+        const heading =
+            app.shadowRoot.querySelector<HTMLElement>('#header h1')!;
+        assertEquals(
+            loadTimeData.getString('title'), heading.textContent.trim());
+        assertFalse(!!app.shadowRoot.querySelector('#header #backButton'));
+      } finally {
+        loadTimeData.overrideValues(
+            {sidePanelHeaderEnabled: origSidePanelHeaderEnabled});
       }
     });
   });

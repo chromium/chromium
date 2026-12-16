@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/side_panel/customize_chrome/customize_chrome_utils.h"
 
 #include "base/feature_list.h"
+#include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/extensions/extension_service.h"
 #include "chrome/browser/extensions/settings_api_helpers.h"
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
@@ -22,6 +23,10 @@
 #include "extensions/common/extension.h"
 
 namespace customize_chrome {
+
+bool IsAgentsEnabledForProfile(Profile* profile) {
+  return agents::AgentServiceFactory::GetForProfile(profile) != nullptr;
+}
 
 bool IsWallpaperSearchEnabledForProfile(Profile* profile) {
   OptimizationGuideKeyedService* optimization_guide_keyed_service =

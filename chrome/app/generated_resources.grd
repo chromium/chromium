@@ -7999,6 +7999,57 @@ Keep your key file in a safe place. You will need it to create new versions of y
           Reset to default
         </message>
       </if>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_HEADER" desc="Heading for the Agents customization section in the Customize Chrome side panel." translateable="false">
+        Agents
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_BUTTON_A11Y_LABEL" is_accessibility_with_no_ui="true" desc="Accessibility label describing the button that opens the Agents customization section of Customize Chrome." translateable="false">
+        Customize agents
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_RESET_TO_DEFAULT_ANNOUNCEMENT" is_accessibility_with_no_ui="true" desc="Accessibility announcement communicating that the Agents settings have been reset to their default state." translateable="false">
+        Agent settings were reset
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_POSITION_LABEL" desc="Label for choosing where agent entry-point buttons appear in the browser." translateable="false">
+        Entry point position
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_POSITION_LEFT_OF_OMNIBOX" desc="Radio option to place agent buttons to the left of the address bar." translateable="false">
+        Left of omnibox
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_POSITION_RIGHT_OF_OMNIBOX" desc="Radio option to place agent buttons to the right of the address bar." translateable="false">
+        Right of omnibox
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_POSITION_TAB_STRIP" desc="Radio option to place agent buttons in the tab strip." translateable="false">
+        Tab strip
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_LEFT_CLICK_LABEL" desc="Label for choosing what left-clicking an agent button does." translateable="false">
+        Left-click action
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_LEFT_CLICK_OPEN_FLYOUT" desc="Radio option for left-clicking an agent button to open the flyout." translateable="false">
+        Open flyout
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_LEFT_CLICK_NEW_CHAT" desc="Radio option for left-clicking an agent button to start a new full-screen chat." translateable="false">
+        Start new full screen chat
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_LEFT_CLICK_CHAT_ABOUT_TAB_LEFT" desc="Radio option for left-clicking an agent button to start a chat about the current tab in the left side panel." translateable="false">
+        Chat about current tab (side panel, left)
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_LEFT_CLICK_CHAT_ABOUT_TAB_RIGHT" desc="Radio option for left-clicking an agent button to start a chat about the current tab in the right side panel." translateable="false">
+        Chat about current tab (side panel, right)
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_HOVER_LABEL" desc="Label for choosing what hovering over an agent button does." translateable="false">
+        Hover behavior
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_HOVER_OFF" desc="Radio option to disable showing anything when hovering over an agent button." translateable="false">
+        Off
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_HOVER_NOT_PERSISTENT" desc="Radio option to open a temporary flyout on hover that closes when the pointer leaves." translateable="false">
+        Open flyout (not persistent)
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_HOVER_PERMANENT" desc="Radio option to open a persistent flyout on hover that stays open until dismissed." translateable="false">
+        Open flyout (permanent)
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_HOVER_DELAY_LABEL" desc="Label for the slider controlling hover delay before opening the agent flyout." translateable="false">
+        Hover delay
+      </message>
 
       <!-- Composebox -->
       <message name="IDS_NTP_COMPOSE_ENTRYPOINT" desc="The text for the compose entrypoint in the searchbox on the New Tab Page.">

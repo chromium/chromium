@@ -51,6 +51,19 @@ ${this.sidePanelHeaderEnabled_ ? html`
         <cr-icon icon="cr:chevron-right" slot="suffix-icon"></cr-icon>
       </cr-button>
     ` : ''}
+    ${this.agentsCustomizationEnabled_ ? html`
+      <hr class="sp-cards-separator">
+      <cr-button id="agentsButton" class="section sp-card"
+          @click="${this.onAgentsCustomizationButtonClick_}">
+        <sp-heading hide-back-button id="agents-customization-heading">
+          <h2 slot="heading" id="agents-customization-inner-heading"
+              aria-label="$i18n{agentsButtonA11yLabel}">
+            $i18n{agentsSectionHeader}
+          </h2>
+        </sp-heading>
+        <cr-icon icon="cr:chevron-right" slot="suffix-icon"></cr-icon>
+      </cr-button>
+    ` : ''}
     ${this.isSourceTabFirstPartyNtp_() ? html`
       <hr class="sp-cards-separator">
       <div id="shortcuts" class="section sp-card">
@@ -61,7 +74,8 @@ ${this.sidePanelHeaderEnabled_ ? html`
       </div>
     ` : ''}
     ${(this.widgetPlatformEnabled_ && this.attachedTabStateReceived_ &&
-       this.isSourceTabFirstPartyNtp_()) ? html`
+     this.isSourceTabFirstPartyNtp_()) ?
+        html`
       <hr class="sp-cards-separator">
       <div id="presets" class="section sp-card">
         <sp-heading hide-back-button>
@@ -141,6 +155,11 @@ ${this.sidePanelHeaderEnabled_ ? html`
     <customize-chrome-toolbar @back-click="${this.onBackClick_}"
         page-name="toolbar" id="toolbarPage">
     </customize-chrome-toolbar>
+  ` : ''}
+  ${this.agentsCustomizationEnabled_ ? html`
+    <customize-chrome-agents @back-click="${this.onBackClick_}"
+        page-name="agents" id="agentsPage">
+    </customize-chrome-agents>
   ` : ''}
 </cr-page-selector>
 <!--_html_template_end_-->`;
