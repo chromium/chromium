@@ -24,7 +24,6 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/web_distiller/core/web_distiller_features.h"
 #include "ui/base/accelerators/platform_accelerator_cocoa.h"
-#import "ui/base/cocoa/macos27_sdk.h"
 #include "ui/base/l10n/l10n_util.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 #include "ui/strings/grit/ui_strings.h"
