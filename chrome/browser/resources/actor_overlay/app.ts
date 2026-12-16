@@ -18,6 +18,9 @@ import {getHtml} from './app.html.js';
 // Matches the 3px #border-stroke inset (calc(100% - 6px) in app.css).
 const BORDER_STROKE_WIDTH_PX = 3;
 const CURSOR_CHIP_EDGE_MARGIN_PX = 6;
+// Matches the 200px #cursorChip max-width in app.css. The narrow-overlay
+// cap runs in JS (instead of CSS 100vw) so tests can mock window.innerWidth.
+const CURSOR_CHIP_MAX_WIDTH_PX = 200;
 
 export interface ActorOverlayAppElement {
   $: {magicCursor: HTMLDivElement, cursorImage: HTMLDivElement};
@@ -145,6 +148,7 @@ export class ActorOverlayAppElement extends CrLitElement {
 
   private onWindowResize_() {
     if (!this.isCursorInitialized_) {
+      this.updateDockedChipClipped_();
       return;
     }
     // currentX_/currentY_ hold the glide target, so a mid-glide resize checks
@@ -178,6 +182,7 @@ export class ActorOverlayAppElement extends CrLitElement {
       this.shadowRoot.querySelector('#cursorChip')?.classList.add('fade-in');
     }
     this.updateCursorChipPosition_(this.currentX_, this.currentY_);
+    this.updateDockedChipClipped_();
   }
 
   // Shows #dockedChip until the first onMoveCursorTo_() call, while
@@ -187,9 +192,45 @@ export class ActorOverlayAppElement extends CrLitElement {
         !!this.cursorChipText_;
   }
 
+  private updateChipClipped_(
+      chip: HTMLElement, originLeft: number, originTop: number) {
+    chip.classList.toggle(
+        'clipped',
+        this.isBoxTouchingBorder_(
+            originLeft + chip.offsetLeft, originTop + chip.offsetTop,
+            chip.offsetWidth, chip.offsetHeight));
+  }
+
+  private updateDockedChipClipped_() {
+    const dockedChip =
+        this.shadowRoot.querySelector<HTMLElement>('#dockedChip');
+    if (dockedChip) {
+      this.updateChipClipped_(dockedChip, 0, 0);
+    }
+  }
+
+  private tryPlaceChipAboveOrBelow_(
+      chip: HTMLElement, className: 'above-cursor'|'below-cursor',
+      cursorLeft: number, cursorTop: number, rightLimit: number,
+      bottomLimit: number): boolean {
+    chip.classList.add(className);
+    const top = cursorTop + chip.offsetTop;
+    if (top < CURSOR_CHIP_EDGE_MARGIN_PX ||
+        top + chip.offsetHeight > bottomLimit) {
+      chip.classList.remove(className);
+      return false;
+    }
+    const chipLeft =
+        Math.max(CURSOR_CHIP_EDGE_MARGIN_PX, rightLimit - chip.offsetWidth);
+    chip.style.left = `${chipLeft - cursorLeft}px`;
+    this.updateChipClipped_(chip, cursorLeft, cursorTop);
+    return true;
+  }
+
   // Keeps #cursorChip inside the overlay margins. Near the right edge, moves
-  // it below the cursor, or left in the bottom-right corner. Clamps it
-  // vertically whenever it sits beside the cursor.
+  // it below the cursor, left in the bottom-right corner, or above when
+  // neither side fits. Clamps vertically beside the cursor and hides the chip
+  // if it still touches the border.
   private updateCursorChipPosition_(cursorX: number, cursorY: number) {
     const chip = this.shadowRoot.querySelector<HTMLElement>('#cursorChip');
     if (!chip) {
@@ -198,9 +239,15 @@ export class ActorOverlayAppElement extends CrLitElement {
     // setCursorTransform() draws #magicCursor at rounded coordinates.
     const cursorLeft = Math.round(cursorX);
     const cursorTop = Math.round(cursorY);
-    chip.classList.remove('below-cursor', 'left-of-cursor');
+    chip.classList.remove('above-cursor', 'below-cursor', 'left-of-cursor');
     chip.style.left = '';
     chip.style.top = '';
+    const maxChipWidth = Math.min(
+        CURSOR_CHIP_MAX_WIDTH_PX,
+        Math.max(0, window.innerWidth - 2 * CURSOR_CHIP_EDGE_MARGIN_PX));
+    chip.style.maxWidth =
+        maxChipWidth < CURSOR_CHIP_MAX_WIDTH_PX ? `${maxChipWidth}px` : '';
+
     const rightLimit = window.innerWidth - CURSOR_CHIP_EDGE_MARGIN_PX;
     const bottomLimit = window.innerHeight - CURSOR_CHIP_EDGE_MARGIN_PX;
     // offsetLeft/offsetTop ignore #magicCursor's transform during a glide.
@@ -208,25 +255,34 @@ export class ActorOverlayAppElement extends CrLitElement {
         cursorLeft + chip.offsetLeft + chip.offsetWidth - rightLimit;
 
     if (rightOverflow > 0) {
-      chip.classList.add('below-cursor');
-      if (cursorTop + chip.offsetTop + chip.offsetHeight <= bottomLimit) {
-        const chipLeft = Math.max(0, rightLimit - chip.offsetWidth);
-        chip.style.left = `${chipLeft - cursorLeft}px`;
+      if (this.tryPlaceChipAboveOrBelow_(
+              chip, 'below-cursor', cursorLeft, cursorTop, rightLimit,
+              bottomLimit)) {
         return;
       }
-      chip.classList.replace('below-cursor', 'left-of-cursor');
+      chip.classList.add('left-of-cursor');
       const leftOverflow =
           CURSOR_CHIP_EDGE_MARGIN_PX - (cursorLeft + chip.offsetLeft);
-      chip.classList.toggle('left-of-cursor', leftOverflow < rightOverflow);
+      if (leftOverflow > 0) {
+        chip.classList.remove('left-of-cursor');
+        if (this.tryPlaceChipAboveOrBelow_(
+                chip, 'above-cursor', cursorLeft, cursorTop, rightLimit,
+                bottomLimit)) {
+          return;
+        }
+        chip.classList.toggle('left-of-cursor', leftOverflow < rightOverflow);
+      }
     }
 
-    const maxTop = Math.max(0, bottomLimit - chip.offsetHeight);
+    const maxTop =
+        Math.max(BORDER_STROKE_WIDTH_PX, bottomLimit - chip.offsetHeight);
     const chipTop = cursorTop + chip.offsetTop;
     const clampedTop =
         Math.min(Math.max(chipTop, CURSOR_CHIP_EDGE_MARGIN_PX), maxTop);
     if (clampedTop !== chipTop) {
       chip.style.top = `${clampedTop - cursorTop}px`;
     }
+    this.updateChipClipped_(chip, cursorLeft, cursorTop);
   }
 
   // Reveals #cursorChip with a one-shot fade-in when the first move ends.

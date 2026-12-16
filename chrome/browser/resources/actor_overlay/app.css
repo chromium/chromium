@@ -145,6 +145,10 @@
   position: absolute;
 }
 
+#cursorChip.above-cursor {
+  bottom: 32px;
+}
+
 #cursorChip.below-cursor {
   top: 32px;
 }
@@ -155,7 +159,9 @@
 }
 
 #magicCursor.clipped #cursorChip,
-#magicCursor.entering #cursorChip {
+#magicCursor.entering #cursorChip,
+#cursorChip.clipped,
+#dockedChip.clipped {
   visibility: hidden;
 }
 
