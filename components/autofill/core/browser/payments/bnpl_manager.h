@@ -162,7 +162,7 @@ class BnplManager : public AutofillManager::Observer {
     bool tos_ui_was_shown = false;
 
     // Billing customer number for the user's Google Payments account.
-    int64_t billing_customer_number;
+    int64_t billing_customer_number = 0;
 
     // The user's current app locale.
     base::i18n::LanguageTag app_locale = base::i18n::GetKnownLanguageTag("und");

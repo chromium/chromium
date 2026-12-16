@@ -13,9 +13,9 @@ namespace autofill {
 
 // Holds resources for save IBAN bottom sheet UI.
 struct AutofillSaveIbanUiInfo {
-  bool is_server_save;
+  bool is_server_save = false;
   // Initialized in CreateForUploadSave.
-  int logo_icon_id;
+  int logo_icon_id = 0;
   std::u16string iban_value;
   std::u16string title_text;
   // Initialized in CreateForUploadSave.

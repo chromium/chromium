@@ -51,7 +51,7 @@ struct AutofillAddressUIComponent {
 
   // The hint for how large the input field should be in a multiline address
   // form.
-  LengthHint length_hint;
+  LengthHint length_hint = HINT_LONG;
 
   // The literal string for this element. This field is dedicated
   // for literals such as "," "-", "\n" and " ".  If empty, then this

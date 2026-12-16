@@ -20,13 +20,13 @@ class CreditCard;
 
 // Holds resources (strings, icons) for save card prompt UIs.
 struct AutofillSaveCardUiInfo {
-  bool is_for_upload;
+  bool is_for_upload = false;
   // The resource ID for the logo displayed for the dialog.
-  int logo_icon_id;
+  int logo_icon_id = 0;
   // Accessibility description for the logo.
   std::u16string logo_icon_description;
   // The resource ID for the icon that identifies the issuer of the card.
-  int issuer_icon_id;
+  int issuer_icon_id = 0;
   std::u16string card_network;
   LegalMessageLines legal_message_lines;
   std::u16string card_label;
@@ -49,11 +49,11 @@ struct AutofillSaveCardUiInfo {
   std::u16string description_text;
   // Accessibility description when a loading spinner is shown.
   std::u16string loading_description;
-  bool is_chrome_branding_enabled;
+  bool is_chrome_branding_enabled = false;
   // True if this UI info is for a bottom sheet on IOS.
   bool is_for_bottom_sheet = false;
   // The resource ID for the Google Pay pill icon.
-  int google_pay_pill_logo_id;
+  int google_pay_pill_logo_id = 0;
 
   AutofillSaveCardUiInfo();
   ~AutofillSaveCardUiInfo();

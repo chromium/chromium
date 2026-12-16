@@ -56,7 +56,8 @@ class PaymentsWindowManager {
     ~Vcn3dsAuthenticationResponse();
 
     // The result of the VCN 3DS authentication.
-    Vcn3dsAuthenticationResult result;
+    Vcn3dsAuthenticationResult result =
+        Vcn3dsAuthenticationResult::kAuthenticationFailed;
 
     // CreditCard representation of the data returned in the response of the
     // UnmaskCardRequest after a VCN 3DS authentication has completed. Only

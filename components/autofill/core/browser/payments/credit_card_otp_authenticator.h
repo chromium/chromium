@@ -167,7 +167,7 @@ class CreditCardOtpAuthenticator : public OtpUnmaskDelegate {
 
   std::string risk_data_;
 
-  int64_t billing_customer_number_;
+  int64_t billing_customer_number_ = 0;
 
   // Whether there is a SelectChallengeOption request ongoing.
   bool selected_challenge_option_request_ongoing_ = false;

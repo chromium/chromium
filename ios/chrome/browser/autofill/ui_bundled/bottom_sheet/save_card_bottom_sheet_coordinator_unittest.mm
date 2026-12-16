@@ -69,6 +69,7 @@ class SaveCardBottomSheetCoordinatorTest : public PlatformTest {
     autofill::AutofillSaveCardUiInfo ui_info =
         autofill::AutofillSaveCardUiInfo();
     ui_info.logo_icon_id = IDR_AUTOFILL_GOOGLE_PAY;
+    ui_info.issuer_icon_id = IDR_AUTOFILL_METADATA_CC_VISA;
     // Coordinator tests simulate a server upload save flow.
     ui_info.is_for_upload = true;
     ui_info.card_label = std::u16string(u"CardName ****2345");
@@ -119,6 +120,8 @@ class SaveCardBottomSheetCoordinatorTest : public PlatformTest {
   // Replaces the prompt staged on the active tab with a Scan and Save prompt.
   void StageScanAndSaveModel() {
     autofill::AutofillSaveCardUiInfo ui_info;
+    ui_info.logo_icon_id = IDR_AUTOFILL_GOOGLE_PAY;
+    ui_info.issuer_icon_id = IDR_AUTOFILL_METADATA_CC_VISA;
     ui_info.is_for_upload = true;
     autofill::payments::PaymentsAutofillClient::SaveCreditCardOptions options;
     options.source_feature = autofill::payments::PaymentsAutofillClient::
@@ -229,6 +232,8 @@ TEST_F(SaveCardBottomSheetCoordinatorTest,
   web::WebState* web_state = browser_->GetWebStateList()->GetWebStateAt(0);
 
   autofill::AutofillSaveCardUiInfo ui_info = autofill::AutofillSaveCardUiInfo();
+  ui_info.logo_icon_id = IDR_AUTOFILL_GOOGLE_PAY;
+  ui_info.issuer_icon_id = IDR_AUTOFILL_METADATA_CC_VISA;
   autofill::payments::PaymentsAutofillClient::SaveCreditCardOptions options;
 
   options.source_feature = autofill::payments::PaymentsAutofillClient::

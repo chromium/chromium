@@ -47,7 +47,8 @@ class ActorFormFillingService {
     FillRequest& operator=(FillRequest&&);
     ~FillRequest();
 
-    ActorFormFillingRequest::RequestedData requested_data;
+    ActorFormFillingRequest::RequestedData requested_data =
+        ActorFormFillingRequest::RequestedData::kUnknown;
     std::vector<FieldGlobalId> trigger_fields;
     std::string section_label;
   };

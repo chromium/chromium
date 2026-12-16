@@ -208,7 +208,7 @@ struct OptChangeRequestDetails {
   };
 
   // Reason for the request.
-  Reason reason;
+  Reason reason = Reason::kUnknownReason;
   // Signature required for enrolling user into FIDO authentication for future
   // card unmasking.
   std::optional<base::DictValue> fido_authenticator_response;

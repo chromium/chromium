@@ -37,7 +37,8 @@ namespace autofill {
 // Represents a form field modification performed by custom JavaScript autofill.
 struct JavaScriptFieldModification {
   FieldGlobalId field_id;
-  mojom::JavaScriptModificationType modification_type;
+  mojom::JavaScriptModificationType modification_type =
+      mojom::JavaScriptModificationType::kTrivial;
   base::TimeTicks timestamp;
 
   friend bool operator==(const JavaScriptFieldModification&,
