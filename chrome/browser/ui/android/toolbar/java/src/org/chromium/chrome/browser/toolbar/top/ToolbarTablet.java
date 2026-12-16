@@ -12,6 +12,7 @@ import android.animation.AnimatorSet;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.content.res.Resources;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
@@ -122,6 +123,7 @@ public class ToolbarTablet extends ToolbarLayout {
     private @Nullable MonotonicObservableSupplier<Integer> mTabCountSupplier;
     private @Nullable TabletCaptureStateToken mLastCaptureStateToken;
     private @DrawableRes int mBookmarkButtonImageRes;
+    private @ColorRes int mBookmarkButtonTintRes;
     private @Nullable ExtensionsToolbarCoordinator mExtensionsToolbarCoordinator;
     private @Nullable View mGlicActionChip;
     private @Nullable ImageView mGlicIcon;
@@ -381,23 +383,40 @@ public class ToolbarTablet extends ToolbarLayout {
 
     @Override
     void updateBookmarkButton(boolean isBookmarked, boolean editingAllowed) {
+        final @DrawableRes int imageRes =
+                isBookmarked ? R.drawable.ic_star_filled_24dp : R.drawable.ic_star_24dp;
+        if (mBookmarkButtonImageRes != imageRes) {
+            mBookmarkButtonImageRes = imageRes;
+            mBookmarkButton.setImageResource(imageRes);
+            mBookmarkButton.setContentDescription(
+                    getContext()
+                            .getString(
+                                    isBookmarked
+                                            ? R.string.edit_bookmark
+                                            : R.string.accessibility_menu_bookmark));
+        }
+
         if (isBookmarked) {
-            mBookmarkButtonImageRes = R.drawable.ic_star_filled_24dp;
-            mBookmarkButton.setImageResource(R.drawable.ic_star_filled_24dp);
-            final @ColorRes int tint =
+            final @ColorRes int tintRes =
                     isIncognitoBranded()
                             ? R.color.default_icon_color_blue_light
                             : R.color.default_icon_color_accent1_tint_list;
-            ImageViewCompat.setImageTintList(mBookmarkButton, getContext().getColorStateList(tint));
-            mBookmarkButton.setContentDescription(getContext().getString(R.string.edit_bookmark));
+            if (mBookmarkButtonTintRes != tintRes) {
+                mBookmarkButtonTintRes = tintRes;
+                ImageViewCompat.setImageTintList(
+                        mBookmarkButton, getContext().getColorStateList(tintRes));
+            }
         } else {
-            mBookmarkButtonImageRes = R.drawable.ic_star_24dp;
-            mBookmarkButton.setImageResource(R.drawable.ic_star_24dp);
-            ImageViewCompat.setImageTintList(mBookmarkButton, getButtonTintList());
-            mBookmarkButton.setContentDescription(
-                    getContext().getString(R.string.accessibility_menu_bookmark));
+            mBookmarkButtonTintRes = Resources.ID_NULL;
+            final @Nullable ColorStateList buttonTint = getButtonTintList();
+            if (ImageViewCompat.getImageTintList(mBookmarkButton) != buttonTint) {
+                ImageViewCompat.setImageTintList(mBookmarkButton, buttonTint);
+            }
         }
-        mBookmarkButton.setEnabled(editingAllowed);
+
+        if (mBookmarkButton.isEnabled() != editingAllowed) {
+            mBookmarkButton.setEnabled(editingAllowed);
+        }
     }
 
     @Override
