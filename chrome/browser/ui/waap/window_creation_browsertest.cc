@@ -30,8 +30,14 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "ui/actions/actions.h"
 #include "ui/base/models/menu_model.h"
 #include "ui/base/scoped_time.h"
@@ -40,6 +46,7 @@
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/view.h"
+#include "url/gurl.h"
 
 #if !BUILDFLAG(IS_MAC)
 #include "ui/base/accelerators/accelerator.h"
@@ -72,6 +79,24 @@ void ExpectMoveTabsToNewWindowTriggerTime(
   auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
   ASSERT_TRUE(manager);
   EXPECT_EQ(NewWindowCreationSource::kMoveTabsToNewWindow,
+            manager->GetCreationSourceForTesting());
+  EXPECT_EQ(expected_trigger_time, manager->GetTriggerTimeForTesting());
+}
+
+void NavigateToTestLinkPage(BrowserWindowInterface* browser) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser, GURL("data:text/html,<a id='link' href='about:blank' "
+                    "style='position:fixed;inset:0;display:block'>link</a>")));
+}
+
+void ExpectNavigationTriggerTime(
+    ui_test_utils::BrowserCreatedObserver& observer,
+    base::TimeTicks expected_trigger_time) {
+  BrowserWindowInterface* new_browser = observer.Wait();
+  ASSERT_TRUE(new_browser);
+  auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
+  ASSERT_TRUE(manager);
+  EXPECT_EQ(NewWindowCreationSource::kNavigation,
             manager->GetCreationSourceForTesting());
   EXPECT_EQ(expected_trigger_time, manager->GetTriggerTimeForTesting());
 }
@@ -307,4 +332,53 @@ IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTestWithViewsOmnibox,
   histogram_tester.ExpectTotalCount(kFromTrigger, 1);
 }
 
+IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
+                       RendererShiftClickLinkRecordsFromTriggerMetric) {
+  constexpr char kFromTrigger[] =
+      "InitialWebUI.NewWindow.Navigation.WithExistingWindow."
+      "BrowserWindow.FirstPaint.FromTrigger3";
+  ASSERT_NO_FATAL_FAILURE(NavigateToTestLinkPage(browser()));
+
+  base::HistogramTester histogram_tester;
+  base::StatisticsRecorder::HistogramWaiter waiter(kFromTrigger);
+  WaapUIMetricsService::SkipStartupForTesting();
+
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+  const base::TimeTicks trigger_time =
+      base::TimeTicks::Now() - base::Milliseconds(25);
+  blink::WebMouseEvent mouse_event(blink::WebInputEvent::Type::kMouseDown,
+                                   blink::WebInputEvent::kShiftKey,
+                                   trigger_time);
+  mouse_event.button = blink::WebMouseEvent::Button::kLeft;
+  mouse_event.click_count = 1;
+  mouse_event.SetPositionInWidget(50, 50);
+
+  content::RenderWidgetHost* rwh = browser()
+                                       ->GetTabStripModel()
+                                       ->GetActiveWebContents()
+                                       ->GetPrimaryMainFrame()
+                                       ->GetRenderWidgetHost();
+  rwh->ForwardMouseEvent(mouse_event);
+  mouse_event.SetType(blink::WebInputEvent::Type::kMouseUp);
+  rwh->ForwardMouseEvent(mouse_event);
+
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectNavigationTriggerTime(browser_created_observer, trigger_time));
+  waiter.Wait();
+  histogram_tester.ExpectTotalCount(kFromTrigger, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
+                       RendererSyntheticShiftClickDoesNotRecordTriggerTime) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToTestLinkPage(browser()));
+
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+  ASSERT_TRUE(content::ExecJs(
+      browser()->GetTabStripModel()->GetActiveWebContents(),
+      "document.getElementById('link').dispatchEvent("
+      "new MouseEvent('click', {shiftKey: true, bubbles: true, cancelable: "
+      "true}));"));
+
+  ExpectNavigationTriggerTime(browser_created_observer, base::TimeTicks());
+}
 }  // namespace waap

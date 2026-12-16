@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
@@ -14,6 +15,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "build/buildflag.h"
 #include "components/input/timeout_monitor.h"
 #include "components/ukm/test_ukm_recorder.h"
@@ -67,6 +69,7 @@
 #include "services/network/public/mojom/client_security_state.mojom.h"
 #include "services/network/public/mojom/cors.mojom.h"
 #include "services/network/public/mojom/cors_origin_pattern.mojom.h"
+#include "services/network/public/mojom/source_location.mojom.h"
 #include "services/network/public/mojom/trust_tokens.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -79,11 +82,15 @@
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/favicon/favicon_url.mojom.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom.h"
+#include "third_party/blink/public/mojom/frame/remote_frame.mojom.h"
+#include "third_party/blink/public/mojom/frame/triggering_event_info.mojom-shared.h"
+#include "third_party/blink/public/mojom/loader/referrer.mojom.h"
 #include "third_party/blink/public/mojom/notifications/notification_service.mojom.h"
 #include "third_party/blink/public/mojom/webauthn/authenticator.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "third_party/blink/public/mojom/worker/dedicated_worker_host_factory.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/base/scoped_time.h"
 #include "ui/display/screen.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/vector2d.h"
@@ -1481,6 +1488,12 @@ class MockWebContentsDelegate : public WebContentsDelegate {
   MOCK_METHOD(void,
               OnTextCopiedToClipboard,
               (RenderFrameHost*, std::u16string));
+  MOCK_METHOD(WebContents*,
+              OpenURLFromTab,
+              (WebContents*,
+               const OpenURLParams&,
+               base::OnceCallback<void(NavigationHandle&)>),
+              (override));
 #if BUILDFLAG(IS_ANDROID)
   MOCK_METHOD(void, UpdateUserGestureCarryoverInfo, (WebContents*), (override));
 #endif
@@ -3203,4 +3216,58 @@ TEST_F(RenderFrameHostImplTest,
   }
 }
 
+TEST_F(RenderFrameHostImplTest, OpenURLValidatesInputStart) {
+  using enum blink::mojom::TriggeringEventInfo;
+  NavigateAndCommit(GURL("https://initial.example.test/"));
+
+  MockWebContentsDelegate delegate;
+  contents()->SetDelegate(&delegate);
+
+  TestRenderFrameHost* rfh = main_test_rfh();
+  const base::TimeTicks now = base::TimeTicks::Now();
+  const base::TimeTicks valid_time = now - base::Milliseconds(25);
+  const struct {
+    const char* name;
+    base::TimeTicks input_start;
+    bool user_gesture;
+    blink::mojom::TriggeringEventInfo event_info;
+    bool expect_valid;
+  } kCases[] = {
+      {"valid", valid_time, true, kFromTrustedEvent, true},
+      {"untrusted_event", valid_time, true, kFromUntrustedEvent, false},
+      {"no_user_gesture", valid_time, false, kFromTrustedEvent, false},
+      {"future", now + base::Seconds(10), true, kFromTrustedEvent, false},
+      {"null", base::TimeTicks(), true, kFromTrustedEvent, false},
+      {"negative", base::TimeTicks::Min(), true, kFromTrustedEvent, false},
+  };
+
+  for (const auto& tc : kCases) {
+    SCOPED_TRACE(tc.name);
+    auto params = blink::mojom::OpenURLParams::New();
+    params->url = GURL("https://target.example.test/");
+    params->initiator_origin = rfh->GetLastCommittedOrigin();
+    params->initiator_frame_token = rfh->GetFrameToken();
+    params->initiator_document_token = rfh->GetDocumentToken();
+    params->initiator_state_token = rfh->current_initiator_state_token();
+    params->referrer = blink::mojom::Referrer::New();
+    params->source_location = network::mojom::SourceLocation::New();
+    params->disposition = ui::mojom::WindowOpenDisposition::kNewWindow;
+    params->user_gesture = tc.user_gesture;
+    params->triggering_event_info = tc.event_info;
+    params->input_start = tc.input_start;
+
+    base::TimeTicks captured;
+    EXPECT_CALL(delegate, OpenURLFromTab(contents(), testing::_, testing::_))
+        .WillOnce([&](WebContents*, const OpenURLParams&,
+                      base::OnceCallback<void(NavigationHandle&)>) {
+          captured = ui::ScopedTime::GetCurrent(ui::kInputEventTime);
+          return nullptr;
+        });
+    static_cast<mojom::FrameHost*>(rfh)->OpenURL(std::move(params));
+    testing::Mock::VerifyAndClearExpectations(&delegate);
+    EXPECT_EQ(tc.expect_valid ? tc.input_start : base::TimeTicks(), captured);
+  }
+
+  contents()->SetDelegate(nullptr);
+}
 }  // namespace content

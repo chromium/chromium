@@ -5512,6 +5512,7 @@ void RenderFrameImpl::OpenURL(std::unique_ptr<blink::WebNavigationInfo> info) {
     params->initiator_base_url = info->requestor_base_url;
   }
   params->actual_navigation_start = info->actual_navigation_start;
+  params->input_start = info->input_start;
   params->post_body = blink::GetRequestBodyForWebURLRequest(info->url_request);
   DCHECK_EQ(!!params->post_body, IsHttpPost(info->url_request));
   params->extra_headers =

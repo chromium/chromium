@@ -112,6 +112,10 @@ struct OpenURLParams {
   // better ways to exclude beforeunload time.
   mojo_base.mojom.TimeTicks actual_navigation_start;
 
+  // Timestamp of the user input event that initiated this navigation, or
+  // zero/default `TimeTicks` if unknown or not initiated by a user input event.
+  mojo_base.mojom.TimeTicks input_start;
+
   // The token of the RenderFrameHost that initiated the navigation. It might
   // refer to a RenderFrameHost that doesn't exist anymore when the IPC reaches
   // the browser process.

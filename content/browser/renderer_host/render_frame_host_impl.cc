@@ -318,6 +318,7 @@
 #include "third_party/blink/public/mojom/frame/frame_owner_properties.mojom.h"
 #include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
 #include "third_party/blink/public/mojom/frame/media_player_action.mojom.h"
+#include "third_party/blink/public/mojom/frame/triggering_event_info.mojom-shared.h"
 #include "third_party/blink/public/mojom/loader/local_resource_loader_config.mojom.h"
 #include "third_party/blink/public/mojom/loader/resource_load_info.mojom.h"
 #include "third_party/blink/public/mojom/loader/transferrable_url_loader.mojom.h"
@@ -343,6 +344,7 @@
 #include "ui/base/ime/mojom/text_input_state.mojom.h"
 #include "ui/base/ime/text_input_client.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/base/scoped_time.h"
 #include "ui/display/screen.h"
 #include "ui/events/event_constants.h"
 #include "ui/gfx/geometry/point_conversions.h"
@@ -11090,9 +11092,21 @@ void RenderFrameHostImpl::OpenURL(blink::mojom::OpenURLParamsPtr params) {
     }
   }
 
+  // `params->input_start` comes from an untrusted renderer; only accept
+  // positive, non-future trusted user-gesture timestamps and drop others.
+  base::TimeTicks validated_input_start;
+  if (params->user_gesture &&
+      params->triggering_event_info ==
+          blink::mojom::TriggeringEventInfo::kFromTrustedEvent &&
+      params->input_start > base::TimeTicks() &&
+      params->input_start <= base::TimeTicks::Now()) {
+    validated_input_start = params->input_start;
+  }
+
   // TODO(crbug.com/385170155): Consider whether to pass actual_navigation_start
   // through this path as well, which may involve a lot of plumbing.
   CHECK(owner_);
+  ui::ScopedTime scoped_event_time(ui::kInputEventTime, validated_input_start);
   owner_->GetCurrentNavigator().RequestOpenURL(
       this, validated_url, base::OptionalToPtr(params->initiator_frame_token),
       GetProcess()->GetDeprecatedID(), params->initiator_origin,
