@@ -670,7 +670,8 @@ void BoxFragmentBuilder::HandleOofsAndSpecialDescendants() {
   PropagateSizeDependentData();
 
   OutOfFlowLayoutPart::Run(this);
-  if (!Style().ScrollMarkerGroupNone() && !GetConstraintSpace().IsAnonymous()) {
+  if (!Style().ScrollMarkerGroupNone() && !GetConstraintSpace().IsAnonymous() &&
+      !DisableLayoutSideEffectsScope::IsDisabled()) {
     Node().HandleScrollMarkerGroup();
   }
 }
