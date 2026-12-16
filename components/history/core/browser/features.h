@@ -139,6 +139,11 @@ extern const base::FeatureParam<bool>
 COMPONENT_EXPORT(HISTORY_FEATURES)
 BASE_DECLARE_FEATURE(kTopSitesUserBlockingInit);
 
+// When enabled, `HistoryBackend::QueryHistoryText()` reads matching URLs newest
+// first and stops once it holds `max_count` visits that no unread URL can beat.
+COMPONENT_EXPORT(HISTORY_FEATURES)
+BASE_DECLARE_FEATURE(kHistoryQueryTextEarlyTermination);
+
 }  // namespace history
 
 #endif  // COMPONENTS_HISTORY_CORE_BROWSER_FEATURES_H_

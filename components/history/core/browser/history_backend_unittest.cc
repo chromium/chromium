@@ -14,10 +14,13 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/containers/span.h"
+#include "base/containers/to_vector.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
@@ -2674,6 +2677,369 @@ TEST_F(HistoryBackendTest,
   results = backend_->QueryHistory(u"example", options);
   EXPECT_EQ(kNumVisits, results.size());
   EXPECT_FALSE(results.has_more_results());
+}
+
+TEST_F(HistoryBackendTest, QueryHistoryTextEarlyTermination_Equivalence) {
+  ASSERT_TRUE(backend_.get());
+
+  // Anchor midday timestamps on two distinct local calendar days so per-day
+  // deduplication never straddles midnight. Step across local midnights by 12
+  // hours rather than subtracting `base::Days(N)` so a 25-hour DST fall-back
+  // day cannot collapse two anchors onto the same calendar day.
+  const base::Time today_midnight = base::Time::Now().LocalMidnight();
+  const base::Time day3_midnight =
+      (today_midnight - base::Hours(12)).LocalMidnight();
+  const base::Time day2_midnight =
+      (day3_midnight - base::Hours(12)).LocalMidnight();
+  const base::Time day1_midnight =
+      (day2_midnight - base::Hours(12)).LocalMidnight();
+  const base::Time day1 = day1_midnight + base::Hours(12);
+  const base::Time day2 = day2_midnight + base::Hours(12);
+  ASSERT_LT(day1.LocalMidnight(), day2.LocalMidnight());
+
+  base::flat_set<base::Time> seen_timestamps;
+  int next_nav_entry_id = 0;
+  auto add_visit = [&](const GURL& url, base::Time time,
+                       ui::PageTransition transition, VisitSource source,
+                       bool is_404, std::optional<std::string> app_id,
+                       std::string_view annotation_title = {}) {
+    ASSERT_TRUE(seen_timestamps.insert(time).second)
+        << "Duplicate timestamp: " << time;
+
+    HistoryAddPageArgs args;
+    args.url = url;
+    args.time = time;
+    args.context_id = 1;
+    args.nav_entry_id = ++next_nav_entry_id;
+    args.transition = transition;
+    args.hidden = is_404;
+    args.visit_source = source;
+    args.response_code_category = is_404 ? VisitResponseCodeCategory::k404
+                                         : VisitResponseCodeCategory::kNot404;
+    args.app_id = std::move(app_id);
+    VisitContextAnnotations::OnVisitFields on_visit;
+    on_visit.response_code = is_404 ? 404 : 200;
+    args.context_annotations = on_visit;
+    backend_->AddPage(args);
+
+    if (!annotation_title.empty()) {
+      URLRow row;
+      URLID url_id = backend_->db()->GetRowForURL(url, &row);
+      ASSERT_NE(0, url_id);
+      VisitVector visits;
+      ASSERT_TRUE(backend_->db()->GetVisitsForURL(url_id, &visits));
+      auto it = std::ranges::find(visits, time, &VisitRow::visit_time);
+      ASSERT_NE(visits.end(), it);
+      VisitContentAnnotations annotations;
+      annotations.alternative_title = std::string(annotation_title);
+      backend_->db()->AddContentAnnotationsForVisit(it->visit_id, annotations);
+    }
+  };
+
+  // Non-matching URL.
+  add_visit(GURL("https://example.com/unrelated"), day2 + base::Minutes(40),
+            ui::PAGE_TRANSITION_TYPED, SOURCE_BROWSED, /*is_404=*/false,
+            "com.example.app");
+
+  // Six core multi-visit URLs matching every filter, with two same-day visits
+  // on `day1` and one visit on `day2`.
+  for (int k = 0; k < 6; ++k) {
+    const GURL url(
+        base::StringPrintf("https://example.com/project-core-%d", k));
+    add_visit(url, day1 + base::Minutes(2 * k), ui::PAGE_TRANSITION_TYPED,
+              SOURCE_BROWSED, /*is_404=*/false, "com.example.app",
+              base::StringPrintf("d1a_%d", k));
+    add_visit(url, day1 + base::Minutes(2 * k + 1), ui::PAGE_TRANSITION_LINK,
+              SOURCE_BROWSED, /*is_404=*/false, "com.example.app",
+              base::StringPrintf("d1b_%d", k));
+    add_visit(url, day2 + base::Minutes(2 * k), ui::PAGE_TRANSITION_TYPED,
+              SOURCE_BROWSED, /*is_404=*/false, "com.example.app",
+              base::StringPrintf("d2_%d", k));
+    if (k < 2) {
+      add_visit(url, day2 + base::Minutes(20 + k), ui::PAGE_TRANSITION_TYPED,
+                SOURCE_ACTOR, /*is_404=*/false, "com.example.app",
+                base::StringPrintf("actor_core_%d", k));
+    }
+  }
+
+  // URLs whose only visits have non-visible transitions (both newer and older).
+  add_visit(GURL("https://example.com/project-subframe-new"),
+            day2 + base::Minutes(30), ui::PAGE_TRANSITION_AUTO_SUBFRAME,
+            SOURCE_BROWSED, /*is_404=*/false, "com.example.app");
+  add_visit(GURL("https://example.com/project-keyword-old"),
+            day1 - base::Minutes(10), ui::PAGE_TRANSITION_KEYWORD_GENERATED,
+            SOURCE_BROWSED, /*is_404=*/false, "com.example.app");
+
+  // 404-only URL (stays hidden), URL with an older 200 visit before
+  // `begin_bound` plus a newer 404 visit in range, and URL with both 200 and
+  // 404 visits in range.
+  add_visit(GURL("https://example.com/project-404-only"),
+            day2 + base::Minutes(31), ui::PAGE_TRANSITION_TYPED, SOURCE_BROWSED,
+            /*is_404=*/true, "com.example.app", "only404");
+  const GURL range_404_url("https://example.com/project-range-404");
+  add_visit(range_404_url, day1 - base::Hours(1), ui::PAGE_TRANSITION_TYPED,
+            SOURCE_BROWSED, /*is_404=*/false, "com.example.app", "old200");
+  add_visit(range_404_url, day2 + base::Minutes(29), ui::PAGE_TRANSITION_TYPED,
+            SOURCE_BROWSED, /*is_404=*/true, "com.example.app", "inrange404");
+  const GURL mixed_404_url("https://example.com/project-mixed-404");
+  add_visit(mixed_404_url, day1 + base::Minutes(25), ui::PAGE_TRANSITION_TYPED,
+            SOURCE_BROWSED, /*is_404=*/false, "com.example.app", "mixed200");
+  add_visit(mixed_404_url, day2 + base::Minutes(32), ui::PAGE_TRANSITION_TYPED,
+            SOURCE_BROWSED, /*is_404=*/true, "com.example.app", "mixed404");
+
+  // Actor-only URLs.
+  add_visit(GURL("https://example.com/project-actor-new"),
+            day2 + base::Minutes(33), ui::PAGE_TRANSITION_TYPED, SOURCE_ACTOR,
+            /*is_404=*/false, "com.example.app", "actor_new");
+  add_visit(GURL("https://example.com/project-actor-old"),
+            day1 + base::Minutes(26), ui::PAGE_TRANSITION_TYPED, SOURCE_ACTOR,
+            /*is_404=*/false, "com.example.app", "actor_old");
+
+  // Different / absent `app_id` URLs.
+  add_visit(GURL("https://example.com/project-other-app-new"),
+            day2 + base::Minutes(34), ui::PAGE_TRANSITION_TYPED, SOURCE_BROWSED,
+            /*is_404=*/false, "com.other.app", "other_app");
+  add_visit(GURL("https://example.com/project-no-app-old"),
+            day1 + base::Minutes(27), ui::PAGE_TRANSITION_TYPED, SOURCE_BROWSED,
+            /*is_404=*/false, std::nullopt, "no_app");
+
+  // Out-of-time-range URLs (including one newer than `end_bound`).
+  const base::Time begin_bound = day1;
+  const base::Time end_bound = day2 + base::Minutes(35);
+  add_visit(GURL("https://example.com/project-before-range"),
+            day1 - base::Hours(2), ui::PAGE_TRANSITION_TYPED, SOURCE_BROWSED,
+            /*is_404=*/false, "com.example.app", "before");
+  add_visit(GURL("https://example.com/project-after-range"),
+            day2 + base::Hours(2), ui::PAGE_TRANSITION_TYPED, SOURCE_BROWSED,
+            /*is_404=*/false, "com.example.app", "after");
+
+  // Matching-text URL on another host so `hostname_suffix` filtering actively
+  // drops a top-ranked match inside `QueryHistoryText()`.
+  const GURL other_host_url("https://other.test/project-other-host");
+  add_visit(other_host_url, day2 + base::Minutes(36), ui::PAGE_TRANSITION_TYPED,
+            SOURCE_BROWSED, /*is_404=*/false, "com.example.app", "other_host");
+
+  auto run_with_flag = [&](bool enabled, const std::u16string& query,
+                           const QueryOptions& options) {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatureState(kHistoryQueryTextEarlyTermination,
+                                      enabled);
+    return backend_->QueryHistory(query, options);
+  };
+
+  auto expect_equivalent = [&](const std::u16string& query,
+                               const QueryOptions& options) {
+    QueryResults off_results = run_with_flag(/*enabled=*/false, query, options);
+    QueryResults on_results = run_with_flag(/*enabled=*/true, query, options);
+
+    EXPECT_EQ(off_results.has_more_results(), on_results.has_more_results());
+    EXPECT_EQ(base::ToVector(off_results, &URLResult::visit_id),
+              base::ToVector(on_results, &URLResult::visit_id));
+    ASSERT_EQ(off_results.size(), on_results.size());
+    for (size_t i = 0; i < off_results.size(); ++i) {
+      EXPECT_EQ(off_results[i].url(), on_results[i].url());
+      EXPECT_EQ(off_results[i].visit_time(), on_results[i].visit_time());
+      EXPECT_EQ(off_results[i].has_actor_source(),
+                on_results[i].has_actor_source());
+      EXPECT_EQ(off_results[i].app_id(), on_results[i].app_id());
+      EXPECT_EQ(off_results[i].content_annotations().alternative_title,
+                on_results[i].content_annotations().alternative_title);
+    }
+  };
+
+  for (QueryOptions::DuplicateHandling duplicate_policy :
+       {QueryOptions::KEEP_ALL_DUPLICATES,
+        QueryOptions::REMOVE_DUPLICATES_PER_DAY,
+        QueryOptions::REMOVE_ALL_DUPLICATES}) {
+    for (VisitQuery404sPolicy policy_404 :
+         {VisitQuery404sPolicy::kInclude404s,
+          VisitQuery404sPolicy::kExclude404s}) {
+      for (bool include_actor : {false, true}) {
+        for (bool use_time_bounds : {false, true}) {
+          for (std::optional<std::string> app_id :
+               {std::optional<std::string>(),
+                std::optional<std::string>("com.example.app")}) {
+            for (int max_count : {0, 1, 2, 5, 1000}) {
+              SCOPED_TRACE(base::StringPrintf(
+                  "dup=%d 404=%d actor=%d bounds=%d app=%d max=%d",
+                  static_cast<int>(duplicate_policy),
+                  static_cast<int>(policy_404), include_actor, use_time_bounds,
+                  app_id.has_value(), max_count));
+              QueryOptions options;
+              options.duplicate_policy = duplicate_policy;
+              options.policy_for_404_visits = policy_404;
+              options.include_actor_visits = include_actor;
+              if (use_time_bounds) {
+                options.begin_time = begin_bound;
+                options.end_time = end_bound;
+              }
+              options.app_id = app_id;
+              options.max_count = max_count;
+              expect_equivalent(u"project", options);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Text search with `hostname_suffix` filtering exercises
+  // `QueryHistoryText()`'s host pre-filter and drops `other_host_url`.
+  QueryOptions host_options;
+  host_options.hostname_suffix = "example.com";
+  host_options.duplicate_policy = QueryOptions::KEEP_ALL_DUPLICATES;
+  host_options.max_count = 5;
+  expect_equivalent(u"project", host_options);
+  {
+    QueryResults host_results =
+        run_with_flag(/*enabled=*/true, u"project", host_options);
+    EXPECT_EQ(5u, host_results.size());
+    for (const URLResult& result : host_results) {
+      EXPECT_NE(result.url(), other_host_url);
+    }
+  }
+
+  // Per-URL `OLDEST_FIRST` truncation still preserves top-`max_count`
+  // descending results after `QueryHistoryText` merges and sorts visits.
+  QueryOptions oldest_options;
+  oldest_options.visit_order = QueryOptions::OLDEST_FIRST;
+  oldest_options.duplicate_policy = QueryOptions::KEEP_ALL_DUPLICATES;
+  oldest_options.max_count = 2;
+  expect_equivalent(u"project", oldest_options);
+  oldest_options.begin_time = begin_bound;
+  oldest_options.end_time = day2 + base::Minutes(25);
+  expect_equivalent(u"project", oldest_options);
+}
+
+TEST_F(HistoryBackendTest,
+       QueryHistoryTextEarlyTermination_StaleLastVisitFromImport) {
+  ASSERT_TRUE(backend_.get());
+
+  const base::Time now = base::Time::Now();
+  const GURL stale_url("https://example.com/project-stale");
+
+  // Seed `stale_url` with a very old `last_visit` so it sorts into the final
+  // 250-ID exactness-check batch behind >250 newer URLs.
+  const base::Time initial_stale_time = now - base::Hours(2);
+  HistoryAddPageArgs initial_args;
+  initial_args.url = stale_url;
+  initial_args.time = initial_stale_time;
+  initial_args.context_id = 1;
+  initial_args.nav_entry_id = 1;
+  initial_args.transition = ui::PAGE_TRANSITION_TYPED;
+  backend_->AddPage(initial_args);
+
+  constexpr int kOtherUrls = 260;
+  for (int i = 0; i < kOtherUrls; ++i) {
+    HistoryAddPageArgs args;
+    args.url =
+        GURL(base::StringPrintf("https://example.com/project-other-%d", i));
+    args.time = now - base::Minutes(10) - base::Seconds(kOtherUrls - i);
+    args.context_id = 1;
+    args.nav_entry_id = i + 2;
+    args.transition = ui::PAGE_TRANSITION_TYPED;
+    backend_->AddPage(args);
+  }
+
+  // Import a newer visit for the existing `stale_url`. `AddPagesWithDetails()`
+  // appends the visit without raising `urls.last_visit_time`.
+  const base::Time imported_time = now - base::Minutes(1);
+  URLRow imported_row(stale_url);
+  imported_row.set_last_visit(imported_time);
+  backend_->AddPagesWithDetails({imported_row}, SOURCE_FIREFOX_IMPORTED);
+
+  URLRow stored_row;
+  ASSERT_NE(0, backend_->db()->GetRowForURL(stale_url, &stored_row));
+  ASSERT_EQ(initial_stale_time, stored_row.last_visit());
+
+  QueryOptions options;
+  options.duplicate_policy = QueryOptions::KEEP_ALL_DUPLICATES;
+  options.max_count = 3;
+
+  QueryResults off_results;
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(kHistoryQueryTextEarlyTermination);
+    off_results = backend_->QueryHistory(u"project", options);
+  }
+
+  QueryResults on_results;
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(kHistoryQueryTextEarlyTermination);
+    on_results = backend_->QueryHistory(u"project", options);
+  }
+
+  ASSERT_EQ(3u, on_results.size());
+  EXPECT_EQ(stale_url, on_results[0].url());
+  EXPECT_EQ(imported_time, on_results[0].visit_time());
+  EXPECT_TRUE(on_results.has_more_results());
+  EXPECT_EQ(base::ToVector(off_results, &URLResult::visit_id),
+            base::ToVector(on_results, &URLResult::visit_id));
+}
+
+TEST_F(HistoryBackendTest,
+       QueryHistoryTextEarlyTermination_HasMoreResultsEdge) {
+  ASSERT_TRUE(backend_.get());
+
+  const base::Time now = base::Time::Now();
+
+  // Two URLs with one visible visit each, filling `max_count = 2` with no
+  // per-URL truncation.
+  for (int i = 0; i < 2; ++i) {
+    HistoryAddPageArgs args;
+    args.url =
+        GURL(base::StringPrintf("https://example.com/project-visible-%d", i));
+    args.time = now - base::Minutes(i + 1);
+    args.context_id = 1;
+    args.nav_entry_id = i + 1;
+    args.transition = ui::PAGE_TRANSITION_TYPED;
+    backend_->AddPage(args);
+  }
+
+  // One older non-hidden URL whose only visit is non-visible.
+  HistoryAddPageArgs subframe_args;
+  subframe_args.url = GURL("https://example.com/project-subframe-old");
+  subframe_args.time = now - base::Minutes(10);
+  subframe_args.context_id = 1;
+  subframe_args.nav_entry_id = 3;
+  subframe_args.transition = ui::PAGE_TRANSITION_AUTO_SUBFRAME;
+  subframe_args.hidden = false;
+  backend_->AddPage(subframe_args);
+
+  QueryOptions options;
+  options.duplicate_policy = QueryOptions::KEEP_ALL_DUPLICATES;
+  options.max_count = 2;
+
+  QueryResults off_results;
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(kHistoryQueryTextEarlyTermination);
+    off_results = backend_->QueryHistory(u"project", options);
+  }
+  ASSERT_EQ(2u, off_results.size());
+  EXPECT_FALSE(off_results.has_more_results());
+
+  QueryResults on_results;
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(kHistoryQueryTextEarlyTermination);
+    on_results = backend_->QueryHistory(u"project", options);
+  }
+  EXPECT_EQ(base::ToVector(off_results, &URLResult::visit_id),
+            base::ToVector(on_results, &URLResult::visit_id));
+  // Leaving the older zero-visible-visit URL unread conservatively reports
+  // `has_more_results = true`; the continuation query then terminates cleanly.
+  EXPECT_TRUE(on_results.has_more_results());
+
+  options.end_time = on_results.back().visit_time();
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(kHistoryQueryTextEarlyTermination);
+    QueryResults next_page = backend_->QueryHistory(u"project", options);
+    EXPECT_TRUE(next_page.empty());
+    EXPECT_FALSE(next_page.has_more_results());
+  }
 }
 
 TEST_F(HistoryBackendTest, SetHasUrlKeyedImage) {

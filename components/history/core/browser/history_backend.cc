@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <queue>
 #include <ranges>
 #include <set>
 #include <string_view>
@@ -21,6 +22,7 @@
 #include "base/compiler_specific.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
 #include "base/files/file_enumerator.h"
@@ -3018,11 +3020,11 @@ void HistoryBackend::QueryHistoryText(const std::u16string& text_query,
   }
 
   std::vector<URLResult> matching_visits;
-  // Whether any per-URL visit query was truncated by `options.max_count`. If
-  // so, older matching visits exist beyond what is returned.
+  // Whether any per-URL visit query was truncated by `options.max_count`, or
+  // matching URLs were left unread. If so, older matching visits may exist
+  // beyond what is returned.
   bool has_more_results = false;
-  for (const auto& text_match : text_matches) {
-    // Get all visits for given URL match.
+  auto add_visits_for_url = [&](const URLRow& text_match) {
     VisitVector visits;
     if (db_->GetVisibleVisitsForURL(text_match.id(), options, &visits)) {
       has_more_results = true;
@@ -3036,8 +3038,58 @@ void HistoryBackend::QueryHistoryText(const std::u16string& text_query,
 
       CHECK(visit.source.has_value());
       url_result.set_actor_source(visit.source == VisitSource::SOURCE_ACTOR);
+      matching_visits.push_back(std::move(url_result));
+    }
+  };
 
-      matching_visits.push_back(url_result);
+  if (options.max_count > 0 &&
+      base::FeatureList::IsEnabled(kHistoryQueryTextEarlyTermination)) {
+    const size_t max_count = static_cast<size_t>(options.max_count);
+    // Read URLs newest first. `last_visit` can be older than a URL's newest
+    // visit (see the check below), so it only orders the reads.
+    std::ranges::sort(text_matches, std::greater<>(), &URLRow::last_visit);
+    // Min-heap of the newest `max_count` visit times read so far.
+    std::priority_queue<base::Time, std::vector<base::Time>, std::greater<>>
+        newest_visit_times;
+    size_t next_match = 0;
+    for (; next_match < text_matches.size(); ++next_match) {
+      // Once `max_count` visits are held, a URL last visited before the oldest
+      // of them can't add a result. Ties keep reading.
+      if (newest_visit_times.size() == max_count &&
+          text_matches[next_match].last_visit() < newest_visit_times.top()) {
+        break;
+      }
+      const size_t first_new_visit = matching_visits.size();
+      add_visits_for_url(text_matches[next_match]);
+      for (size_t i = first_new_visit; i < matching_visits.size(); ++i) {
+        newest_visit_times.push(matching_visits[i].visit_time());
+        if (newest_visit_times.size() > max_count) {
+          newest_visit_times.pop();
+        }
+      }
+    }
+
+    if (next_match < text_matches.size()) {
+      has_more_results = true;
+      // `AddPagesWithDetails()` can add a visit newer than an existing URL's
+      // `last_visit`. Read every unread URL that has any visit at or after the
+      // cutoff, so such visits still make the cut.
+      const base::span<const URLRow> unread_matches =
+          base::span(text_matches).subspan(next_match);
+      base::flat_set<URLID> late_url_ids;
+      // Fall back to reading every unread URL if the batched check fails.
+      const bool checked_late_urls = db_->GetURLIDsWithVisitAtOrAfter(
+          base::ToVector(unread_matches, &URLRow::id), newest_visit_times.top(),
+          &late_url_ids);
+      for (const URLRow& text_match : unread_matches) {
+        if (!checked_late_urls || late_url_ids.contains(text_match.id())) {
+          add_visits_for_url(text_match);
+        }
+      }
+    }
+  } else {
+    for (const URLRow& text_match : text_matches) {
+      add_visits_for_url(text_match);
     }
   }
 

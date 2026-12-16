@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "components/history/core/browser/history_types.h"
 #include "url/origin.h"
@@ -105,6 +106,15 @@ class VisitDatabase {
   bool GetVisibleVisitsForURL(URLID url_id,
                               const QueryOptions& options,
                               VisitVector* visits);
+
+  // Inserts into `url_ids_out` (must be non-null; existing elements are
+  // preserved) each ID in `url_ids` that has at least one row in the visits
+  // table with a visit time at or after `min_time`. Applies no other filters:
+  // hidden transitions, 404s and all sources count. Returns true on success
+  // (even if no IDs matched) and false on database error.
+  bool GetURLIDsWithVisitAtOrAfter(base::span<const URLID> url_ids,
+                                   base::Time min_time,
+                                   base::flat_set<URLID>* url_ids_out);
 
   // Fills the vector with all visits with times in the given list.
   //

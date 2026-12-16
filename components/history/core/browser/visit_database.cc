@@ -13,7 +13,10 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
+#include "base/check.h"
+#include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
@@ -730,6 +733,54 @@ bool VisitDatabase::GetVisibleVisitsForURL(URLID url_id,
     return false;
   }
   return FillVisitVectorWithOptions(statement, options, visits);
+}
+
+bool VisitDatabase::GetURLIDsWithVisitAtOrAfter(
+    base::span<const URLID> url_ids,
+    base::Time min_time,
+    base::flat_set<URLID>* url_ids_out) {
+  CHECK(url_ids_out);
+
+  // Stays well below SQLite's bound parameter limit.
+  constexpr size_t kBatchSize = 250;
+
+  std::vector<URLID> found_ids;
+  for (size_t chunk_start = 0; chunk_start < url_ids.size();
+       chunk_start += kBatchSize) {
+    const size_t chunk_size =
+        std::min(kBatchSize, url_ids.size() - chunk_start);
+
+    std::string sql =
+        "SELECT DISTINCT url FROM visits WHERE visit_time >= ? AND url IN (";
+    sql.reserve(sql.size() + chunk_size * 2);
+    for (size_t j = 0; j < chunk_size; ++j) {
+      if (j > 0) {
+        sql.push_back(',');
+      }
+      sql.push_back('?');
+    }
+    sql.push_back(')');
+
+    sql::Statement statement(GetDB().GetUniqueStatement(sql));
+    if (!statement.is_valid()) {
+      return false;
+    }
+
+    statement.BindTime(0, min_time);
+    for (size_t j = 0; j < chunk_size; ++j) {
+      statement.BindInt64(static_cast<int>(j + 1), url_ids[chunk_start + j]);
+    }
+
+    while (statement.Step()) {
+      found_ids.push_back(statement.ColumnInt64(0));
+    }
+
+    if (!statement.Succeeded()) {
+      return false;
+    }
+  }
+  url_ids_out->insert(found_ids.begin(), found_ids.end());
+  return true;
 }
 
 bool VisitDatabase::GetVisitsForTimes(base::span<const base::Time> times,

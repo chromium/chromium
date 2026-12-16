@@ -11,7 +11,9 @@
 #include <set>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/strings/string_util.h"
+#include "base/strings/stringprintf.h"
 #include "base/time/time.h"
 #include "components/history/core/browser/history_types.h"
 #include "components/history/core/browser/url_database.h"
@@ -19,6 +21,8 @@
 #include "components/history/core/browser/visited_link_database.h"
 #include "history_types.h"
 #include "sql/database.h"
+#include "sql/sqlite_result_code_values.h"
+#include "sql/test/scoped_error_expecter.h"
 #include "sql/test/test_helpers.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -2682,6 +2686,162 @@ TEST_F(VisitDatabaseTest,
   ASSERT_EQ(2U, results.size());
   EXPECT_THAT(results[0], MatchesVisitInfo(day2_browser_visit));
   EXPECT_THAT(results[1], MatchesVisitInfo(day1_browser_visit));
+}
+
+TEST_F(VisitDatabaseTest, GetURLIDsWithVisitAtOrAfter_EmptyAndBoundaries) {
+  const Time min_time = Time::Now();
+
+  const URLID url_no_visits = AddURL(URLRow(GURL("https://example.com/none")));
+  const URLID url_before = AddURL(URLRow(GURL("https://example.com/before")));
+  const URLID url_exact = AddURL(URLRow(GURL("https://example.com/exact")));
+  const URLID url_mixed = AddURL(URLRow(GURL("https://example.com/mixed")));
+  const URLID url_unqueried =
+      AddURL(URLRow(GURL("https://example.com/unqueried")));
+
+  auto add_visit = [&](URLID url_id, Time time) {
+    VisitRow row(url_id, time, /*arg_referring_visit=*/0,
+                 ui::PAGE_TRANSITION_LINK, /*arg_segment_id=*/0,
+                 /*arg_incremented_omnibox_typed_score=*/false,
+                 /*arg_opener_visit=*/0);
+    row.source = SOURCE_BROWSED;
+    ASSERT_TRUE(AddVisit(&row));
+  };
+
+  add_visit(url_before, min_time - base::Microseconds(1));
+  add_visit(url_exact, min_time);
+  add_visit(url_mixed, min_time - base::Minutes(5));
+  add_visit(url_mixed, min_time + base::Microseconds(1));
+  add_visit(url_unqueried, min_time + base::Minutes(1));
+
+  // Empty input leaves `url_ids_out` untouched.
+  base::flat_set<URLID> out;
+  EXPECT_TRUE(GetURLIDsWithVisitAtOrAfter({}, min_time, &out));
+  EXPECT_THAT(out, IsEmpty());
+
+  // Pre-existing entries in `url_ids_out` are preserved, `visit_time ==
+  // min_time` is included, `< min_time` is excluded, and unqueried URLs are
+  // ignored.
+  const URLID kPreExistingId = 999999;
+  out.insert(kPreExistingId);
+  const std::vector<URLID> queried = {url_no_visits, url_before, url_exact,
+                                      url_mixed};
+  EXPECT_TRUE(GetURLIDsWithVisitAtOrAfter(queried, min_time, &out));
+  EXPECT_THAT(out, ::testing::UnorderedElementsAre(kPreExistingId, url_exact,
+                                                   url_mixed));
+}
+
+TEST_F(VisitDatabaseTest,
+       GetURLIDsWithVisitAtOrAfter_IgnoresVisibilityAnd404Filters) {
+  const Time min_time = Time::Now();
+
+  const URLID url_subframe =
+      AddURL(URLRow(GURL("https://example.com/subframe")));
+  const URLID url_keyword = AddURL(URLRow(GURL("https://example.com/keyword")));
+  const URLID url_404 = AddURL(URLRow(GURL("https://example.com/404")));
+  const URLID url_actor = AddURL(URLRow(GURL("https://example.com/actor")));
+
+  VisitRow subframe_visit(url_subframe, min_time, /*arg_referring_visit=*/0,
+                          ui::PAGE_TRANSITION_AUTO_SUBFRAME,
+                          /*arg_segment_id=*/0,
+                          /*arg_incremented_omnibox_typed_score=*/false,
+                          /*arg_opener_visit=*/0);
+  subframe_visit.source = SOURCE_BROWSED;
+  ASSERT_TRUE(AddVisit(&subframe_visit));
+
+  VisitRow keyword_visit(
+      url_keyword, min_time, /*arg_referring_visit=*/0,
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_KEYWORD_GENERATED |
+                                ui::PAGE_TRANSITION_CHAIN_START |
+                                ui::PAGE_TRANSITION_CHAIN_END),
+      /*arg_segment_id=*/0,
+      /*arg_incremented_omnibox_typed_score=*/false,
+      /*arg_opener_visit=*/0);
+  keyword_visit.source = SOURCE_BROWSED;
+  ASSERT_TRUE(AddVisit(&keyword_visit));
+
+  VisitRow not_found_visit(url_404, min_time, /*arg_referring_visit=*/0,
+                           ui::PAGE_TRANSITION_TYPED, /*arg_segment_id=*/0,
+                           /*arg_incremented_omnibox_typed_score=*/true,
+                           /*arg_opener_visit=*/0);
+  not_found_visit.source = SOURCE_BROWSED;
+  ASSERT_TRUE(AddVisit(&not_found_visit));
+  VisitContextAnnotations annotations_404;
+  annotations_404.on_visit = {.response_code = 404};
+  AddContextAnnotationsForVisit(not_found_visit.visit_id, annotations_404);
+
+  VisitRow actor_visit(url_actor, min_time, /*arg_referring_visit=*/0,
+                       ui::PAGE_TRANSITION_TYPED, /*arg_segment_id=*/0,
+                       /*arg_incremented_omnibox_typed_score=*/false,
+                       /*arg_opener_visit=*/0);
+  actor_visit.source = SOURCE_ACTOR;
+  ASSERT_TRUE(AddVisit(&actor_visit));
+
+  base::flat_set<URLID> out;
+  const std::vector<URLID> queried = {url_subframe, url_keyword, url_404,
+                                      url_actor};
+  EXPECT_TRUE(GetURLIDsWithVisitAtOrAfter(queried, min_time, &out));
+  EXPECT_THAT(out, ::testing::UnorderedElementsAre(url_subframe, url_keyword,
+                                                   url_404, url_actor));
+}
+
+TEST_F(VisitDatabaseTest, GetURLIDsWithVisitAtOrAfter_ExceedsBatchSize) {
+  const Time min_time = Time::Now();
+  // Spans 3 batches of 250 bound URL IDs (250 + 250 + 25).
+  constexpr size_t kNumUrls = 525;
+
+  std::vector<URLID> all_ids;
+  all_ids.reserve(kNumUrls);
+  base::flat_set<URLID> expected_matches;
+
+  for (size_t i = 0; i < kNumUrls; ++i) {
+    URLID url_id = AddURL(
+        URLRow(GURL(base::StringPrintf("https://example.com/page-%zu", i))));
+    ASSERT_NE(0, url_id);
+    all_ids.push_back(url_id);
+
+    // Hit chunk boundaries (0, 249, 250, 499, 500, 524) and periodic entries,
+    // while giving others older visits or no visits at all.
+    const bool should_match = i == 0 || i == 249 || i == 250 || i == 499 ||
+                              i == 500 || i == 524 || (i % 37 == 0);
+    if (should_match) {
+      VisitRow visit(url_id, min_time + base::Seconds(i),
+                     /*arg_referring_visit=*/0, ui::PAGE_TRANSITION_LINK,
+                     /*arg_segment_id=*/0,
+                     /*arg_incremented_omnibox_typed_score=*/false,
+                     /*arg_opener_visit=*/0);
+      visit.source = SOURCE_BROWSED;
+      ASSERT_TRUE(AddVisit(&visit));
+      expected_matches.insert(url_id);
+    } else if (i % 2 == 0) {
+      VisitRow old_visit(url_id, min_time - base::Seconds(i + 1),
+                         /*arg_referring_visit=*/0, ui::PAGE_TRANSITION_LINK,
+                         /*arg_segment_id=*/0,
+                         /*arg_incremented_omnibox_typed_score=*/false,
+                         /*arg_opener_visit=*/0);
+      old_visit.source = SOURCE_BROWSED;
+      ASSERT_TRUE(AddVisit(&old_visit));
+    }
+  }
+
+  base::flat_set<URLID> out;
+  EXPECT_TRUE(GetURLIDsWithVisitAtOrAfter(all_ids, min_time, &out));
+  EXPECT_EQ(expected_matches, out);
+}
+
+TEST_F(VisitDatabaseTest, GetURLIDsWithVisitAtOrAfter_DatabaseError) {
+  const Time min_time = Time::Now();
+  const URLID url_id = AddURL(URLRow(GURL("https://example.com/page")));
+  ASSERT_NE(0, url_id);
+
+  ASSERT_TRUE(DropVisitTable());
+
+  const URLID kPreExistingId = 999999;
+  base::flat_set<URLID> out = {kPreExistingId};
+  sql::test::ScopedErrorExpecter expecter;
+  expecter.ExpectError(sql::SqliteResultCode::kError);
+  EXPECT_FALSE(GetURLIDsWithVisitAtOrAfter({url_id}, min_time, &out));
+  EXPECT_TRUE(expecter.SawExpectedErrors());
+  EXPECT_THAT(out, ElementsAre(kPreExistingId));
 }
 
 }  // namespace history

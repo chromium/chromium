@@ -182,4 +182,7 @@ const base::FeatureParam<bool> kBrowsingHistoryRetryWebHistoryEmptyFirstPage{
 
 BASE_FEATURE(kTopSitesUserBlockingInit, base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kHistoryQueryTextEarlyTermination,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace history
