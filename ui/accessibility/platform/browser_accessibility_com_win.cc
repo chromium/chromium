@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <iterator>
 #include <map>
-#include <memory>
 #include <string>
 #include <utility>
 
@@ -42,6 +41,12 @@ namespace ui {
 
 BrowserAccessibilityComWin::WinAttributes::WinAttributes() = default;
 
+BrowserAccessibilityComWin::WinAttributes::WinAttributes(WinAttributes&&) =
+    default;
+
+BrowserAccessibilityComWin::WinAttributes&
+BrowserAccessibilityComWin::WinAttributes::operator=(WinAttributes&&) = default;
+
 BrowserAccessibilityComWin::WinAttributes::~WinAttributes() = default;
 
 //
@@ -56,9 +61,7 @@ BrowserAccessibilityComWin::UpdateState::~UpdateState() = default;
 // BrowserAccessibilityComWin
 //
 BrowserAccessibilityComWin::BrowserAccessibilityComWin()
-    : win_attributes_(new WinAttributes()),
-      previous_scroll_x_(0),
-      previous_scroll_y_(0) {}
+    : previous_scroll_x_(0), previous_scroll_y_(0) {}
 
 BrowserAccessibilityComWin::~BrowserAccessibilityComWin() = default;
 
@@ -71,9 +74,7 @@ void BrowserAccessibilityComWin::Destroy() {
 
 void BrowserAccessibilityComWin::ResetComputedHypertext() {
   AXPlatformNodeWin::ResetComputedHypertext();
-  if (win_attributes_) {
-    win_attributes_->offset_to_text_attributes.clear();
-  }
+  win_attributes_.offset_to_text_attributes.clear();
 }
 
 //
@@ -1696,7 +1697,7 @@ void BrowserAccessibilityComWin::ComputeStylesIfNeeded() {
       AXPlatformNodeWin::ComputeTextAttributes();
   TextAttributeMap attributes_map =
       GetDelegate()->ComputeTextAttributeMap(default_attributes);
-  win_attributes_->offset_to_text_attributes.swap(attributes_map);
+  win_attributes_.offset_to_text_attributes.swap(attributes_map);
 }
 
 //
@@ -1705,8 +1706,6 @@ void BrowserAccessibilityComWin::ComputeStylesIfNeeded() {
 
 void BrowserAccessibilityComWin::UpdateStep1ComputeWinAttributes(
     UpdateState* update_state) {
-  CHECK(win_attributes_, base::NotFatalUntil::M163);
-
   BrowserAccessibilityWin* const owner = GetOwner();
 
   // Move win_attributes_ and hypertext_ into update_state, allowing us to see
@@ -1732,22 +1731,13 @@ void BrowserAccessibilityComWin::UpdateStep1ComputeWinAttributes(
     *hypertext_ = AXLegacyHypertext();
   }
 
-  win_attributes_ = std::make_unique<WinAttributes>();
-
-  win_attributes_->ia_role = MSAARole();
-  win_attributes_->ia_state = MSAAState();
-
-  win_attributes_->ia2_role = ComputeIA2Role();
-  // If we didn't explicitly set the IAccessible2 role, make it the same
-  // as the MSAA role.
-  if (!win_attributes_->ia2_role)
-    win_attributes_->ia2_role = win_attributes_->ia_role;
-  win_attributes_->ia2_state = ComputeIA2State();
-  win_attributes_->name = base::UTF8ToWide(owner->GetName());
-  win_attributes_->description = base::UTF8ToWide(
+  win_attributes_ = WinAttributes();
+  win_attributes_.initialized = true;
+  win_attributes_.name = base::UTF8ToWide(owner->GetName());
+  win_attributes_.description = base::UTF8ToWide(
       owner->GetStringAttribute(ax::mojom::StringAttribute::kDescription));
-  win_attributes_->value = base::UTF16ToWide(GetValueForControl());
-  win_attributes_->ignored = owner->IsIgnored();
+  win_attributes_.value = base::UTF16ToWide(GetValueForControl());
+  win_attributes_.ignored = owner->IsIgnored();
 }
 
 void BrowserAccessibilityComWin::UpdateStep2ComputeHypertext() {
@@ -1762,7 +1752,6 @@ void BrowserAccessibilityComWin::UpdateStep3FireEvents() {
   if (!update_state_) {
     return;
   }
-  CHECK(update_state_->old_win_attributes, base::NotFatalUntil::M163);
 
   // Hold a reference to `this` only when calling `FireNativeEvent`, as pumping
   // in-context WinEvent hooks can destroy `owner` and drop its reference to
@@ -1780,7 +1769,7 @@ void BrowserAccessibilityComWin::UpdateStep3FireEvents() {
   BrowserAccessibilityWin* const owner = GetOwner();
   const bool ignored = owner->IsIgnored();
 
-  const auto& old_win_attributes = *update_state_->old_win_attributes;
+  const auto& old_win_attributes = update_state_->old_win_attributes;
 
   // Suppress all of these events when the node is ignored, or when the ignored
   // state has changed on a node that isn't part of an active live region.
@@ -1792,7 +1781,7 @@ void BrowserAccessibilityComWin::UpdateStep3FireEvents() {
 
   // The rest of the events only fire on changes, not on new objects.
 
-  if (old_win_attributes.ia_role != 0) {
+  if (old_win_attributes.initialized) {
     // Fire an event if the description, help, or value changes.
     if (description() != old_win_attributes.description) {
       if (!this_ref) {

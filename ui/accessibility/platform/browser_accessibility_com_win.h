@@ -14,7 +14,6 @@
 #include <stdint.h>
 
 #include <map>
-#include <memory>
 #include <string>
 #include <vector>
 
@@ -79,6 +78,8 @@ BrowserAccessibilityComWin : public AXPlatformNodeWin,
 
   struct WinAttributes {
     WinAttributes();
+    WinAttributes(WinAttributes&&);
+    WinAttributes& operator=(WinAttributes&&);
     ~WinAttributes();
 
     // IAccessible name, description, help, value.
@@ -86,19 +87,14 @@ BrowserAccessibilityComWin : public AXPlatformNodeWin,
     std::wstring description;
     std::wstring value;
 
-    // IAccessible role and state.
-    int32_t ia_role = 0;
-    int32_t ia_state = 0;
-
-    // IAccessible2 role and state.
-    int32_t ia2_role = 0;
-    int32_t ia2_state = 0;
-
     // Maps each style span to its start offset in hypertext.
     TextAttributeMap offset_to_text_attributes;
 
-    // Ignored state
+    // Ignored state.
     bool ignored = false;
+
+    // True after UpdateStep1ComputeWinAttributes() has populated this instance.
+    bool initialized = false;
   };
 
   // Holds transient state needed only while processing a tree update.
@@ -108,7 +104,7 @@ BrowserAccessibilityComWin : public AXPlatformNodeWin,
     UpdateState& operator=(const UpdateState&) = delete;
     ~UpdateState();
 
-    std::unique_ptr<WinAttributes> old_win_attributes;
+    WinAttributes old_win_attributes;
     AXLegacyHypertext old_hypertext;
   };
 
@@ -353,7 +349,7 @@ BrowserAccessibilityComWin : public AXPlatformNodeWin,
 
   // Public accessors (these do not have COM accessible accessors)
   const TextAttributeMap& offset_to_text_attributes() const {
-    return win_attributes_->offset_to_text_attributes;
+    return win_attributes_.offset_to_text_attributes;
   }
 
  protected:
@@ -362,9 +358,9 @@ BrowserAccessibilityComWin : public AXPlatformNodeWin,
 
  private:
   // Private accessors.
-  std::wstring name() const { return win_attributes_->name; }
-  std::wstring description() const { return win_attributes_->description; }
-  std::wstring value() const { return win_attributes_->value; }
+  std::wstring name() const { return win_attributes_.name; }
+  std::wstring description() const { return win_attributes_.description; }
+  std::wstring value() const { return win_attributes_.value; }
 
   BrowserAccessibilityWin* GetOwner() const;
   BrowserAccessibilityManager* Manager() const;
@@ -400,7 +396,7 @@ BrowserAccessibilityComWin : public AXPlatformNodeWin,
   // Fire a Windows-specific accessibility event notification on this node.
   void FireNativeEvent(LONG win_event_type) const;
 
-  std::unique_ptr<WinAttributes> win_attributes_;
+  WinAttributes win_attributes_;
 
   // Only valid during the scope of a IA2_EVENT_TEXT_REMOVED or
   // IA2_EVENT_TEXT_INSERTED event. Cleared if the node is destroyed while
