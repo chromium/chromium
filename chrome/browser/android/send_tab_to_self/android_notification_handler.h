@@ -21,6 +21,7 @@
 #include "components/send_tab_to_self/metrics_util.h"
 #include "components/send_tab_to_self/receiving_ui_handler.h"
 #include "components/send_tab_to_self/send_tab_to_self_model_observer.h"
+#include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 
 namespace content {
 class NavigationHandle;
@@ -93,16 +94,16 @@ class AndroidNotificationHandler : public ReceivingUiHandler,
 
   // Opens all the given entries in the context of `target_web_contents` as new
   // background tabs and marks the entries as opened.
-  void OpenEntriesInBackground(
-      base::span<const SendTabToSelfEntry* const> entries,
-      content::WebContents& target_web_contents,
-      AutoOpenOutcome outcome);
+  void OpenEntries(base::span<const SendTabToSelfEntry* const> entries,
+                   content::WebContents& target_web_contents,
+                   AutoOpenOutcome outcome);
 
-  // Opens the given entry in the context of `target_web_contents` as a new
-  // background tab and marks the entry as opened.
-  void OpenEntryInBackground(const SendTabToSelfEntry& entry,
-                             content::WebContents& target_web_contents,
-                             int tabstrip_index);
+  // Opens the given entry in the context of `target_web_contents` as a new tab
+  // with the given `disposition` and marks the entry as opened.
+  void OpenEntry(const SendTabToSelfEntry& entry,
+                 content::WebContents& target_web_contents,
+                 int tabstrip_index,
+                 ui::mojom::WindowOpenDisposition disposition);
 
   const raw_ref<Profile> profile_;
   const raw_ptr<SendTabToSelfModel> send_tab_to_self_model_;
