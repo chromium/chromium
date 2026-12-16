@@ -14,7 +14,6 @@
 #include "base/sequence_checker.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
-#include "google_apis/gaia/core_account_id.h"
 #include "ui/base/resource/resource_bundle.h"
 
 namespace language {
@@ -65,8 +64,6 @@ class GrammaticalGenderService : public KeyedService,
   // signin::IdentityManager::Observer:
   void OnPrimaryAccountChanged(
       const signin::PrimaryAccountChangeEvent& event_details) override;
-  void OnRefreshTokenUpdatedForAccount(
-      const CoreAccountInfo& account_info) override;
   void OnExtendedAccountInfoUpdated(const AccountInfo& info) override;
   // Note: OnExtendedAccountInfoRemoved() isn't overridden. Once the primary
   // account's extended account info is removed, its capabilities are unknown,
@@ -78,9 +75,6 @@ class GrammaticalGenderService : public KeyedService,
   // Computes the gender from the current state of the primary account. Returns
   // std::nullopt if it can't be determined yet.
   std::optional<Gender> ComputeGrammaticalGender() const;
-
-  // Calls UpdateGrammaticalGender() if `account_id` is the primary account.
-  void MaybeUpdateGrammaticalGenderForAccount(const CoreAccountId& account_id);
 
   // Recomputes the gender, and notifies observers if it has changed.
   void UpdateGrammaticalGender();

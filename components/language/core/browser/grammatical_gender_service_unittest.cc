@@ -13,7 +13,6 @@
 #include "build/build_config.h"
 #include "components/language/core/common/language_experiments.h"
 #include "components/signin/public/base/consent_level.h"
-#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
@@ -66,18 +65,12 @@ struct GenderCapabilities {
 };
 
 // Sets the feature state for a test. This is a separate fixture member so that
-// it can be initialized before the IdentityManager is created, in case it
-// depends on the feature state when it's created.
+// it can be initialized before the task environment is created.
 class ScopedTestFeatures {
  public:
-  ScopedTestFeatures(bool feature_enabled, bool skip_refresh_token_check) {
-    std::vector<base::test::FeatureRef> enabled_features;
-    std::vector<base::test::FeatureRef> disabled_features;
-    (feature_enabled ? enabled_features : disabled_features)
-        .push_back(kGrammaticalGenderLocalization);
-    (skip_refresh_token_check ? enabled_features : disabled_features)
-        .push_back(switches::kSkipRefreshTokenCheckInIdentityManager);
-    feature_list_.InitWithFeatures(enabled_features, disabled_features);
+  explicit ScopedTestFeatures(bool feature_enabled) {
+    feature_list_.InitWithFeatureState(kGrammaticalGenderLocalization,
+                                       feature_enabled);
   }
 
  private:
@@ -86,9 +79,8 @@ class ScopedTestFeatures {
 
 class GrammaticalGenderServiceTest : public testing::Test {
  protected:
-  explicit GrammaticalGenderServiceTest(bool feature_enabled = true,
-                                        bool skip_refresh_token_check = true)
-      : features_(feature_enabled, skip_refresh_token_check) {}
+  explicit GrammaticalGenderServiceTest(bool feature_enabled = true)
+      : features_(feature_enabled) {}
 
   // Creates the service, and starts observing it. Note that the observer isn't
   // notified of the gender determined during construction.
@@ -122,7 +114,7 @@ class GrammaticalGenderServiceTest : public testing::Test {
   }
 
   // Must be initialized before `task_environment_`, so that it outlives any
-  // threads that may check features, and before `identity_test_env_`.
+  // threads that may check features.
   ScopedTestFeatures features_;
   base::test::TaskEnvironment task_environment_;
   signin::IdentityTestEnvironment identity_test_env_;
@@ -327,29 +319,19 @@ TEST_F(GrammaticalGenderServiceTest, ExtendedAccountInfoRemoved) {
   EXPECT_THAT(observer_.genders(), IsEmpty());
 }
 
-// With the refresh token check, an account's capabilities are only available
-// once it has a refresh token (e.g. after refresh tokens are loaded at
-// startup).
-class GrammaticalGenderServiceWithRefreshTokenCheckTest
-    : public GrammaticalGenderServiceTest {
- protected:
-  GrammaticalGenderServiceWithRefreshTokenCheckTest()
-      : GrammaticalGenderServiceTest(/*feature_enabled=*/true,
-                                     /*skip_refresh_token_check=*/false) {}
-};
-
-TEST_F(GrammaticalGenderServiceWithRefreshTokenCheckTest,
-       RefreshTokenAvailable) {
+// The primary account's capabilities are used even if it has no refresh token
+// (e.g. before refresh tokens are loaded at startup).
+TEST_F(GrammaticalGenderServiceTest, PrimaryAccountWithoutRefreshToken) {
   CoreAccountInfo core_account_info = identity_test_env_.SetPrimaryAccount(
       kEmail, signin::ConsentLevel::kSignin);
   SetCapabilities(AccountInfo::Builder(core_account_info).Build(),
                   {.feminine = true, .masculine = false});
-  CreateService();
-  EXPECT_EQ(service_->GetGrammaticalGender(), std::nullopt);
+  ASSERT_FALSE(
+      identity_test_env_.identity_manager()->HasPrimaryAccountWithRefreshToken(
+          signin::ConsentLevel::kSignin));
 
-  identity_test_env_.SetRefreshTokenForPrimaryAccount();
+  CreateService();
   EXPECT_EQ(service_->GetGrammaticalGender(), Gender::kFeminine);
-  EXPECT_THAT(observer_.genders(), ElementsAre(Gender::kFeminine));
 }
 
 }  // namespace

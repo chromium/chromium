@@ -29,7 +29,6 @@
 #include "components/prefs/testing_pref_service.h"
 #include "components/search/ntp_features.h"
 #include "components/signin/public/base/consent_level.h"
-#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
@@ -140,10 +139,6 @@ TEST_F(NewTabPageUtilTest, IsManagedProfileWithConsumerAccount) {
 }
 
 TEST_F(NewTabPageUtilTest, IsManagedProfileWithManagedAccount) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(
-      switches::kSkipRefreshTokenCheckInIdentityManager);
-
   AccountInfo account_info = identity_test_env()->MakePrimaryAccountAvailable(
       "user@example.com", signin::ConsentLevel::kSignin);
   identity_test_env()->UpdateAccountInfoForAccount(
@@ -153,21 +148,13 @@ TEST_F(NewTabPageUtilTest, IsManagedProfileWithManagedAccount) {
 
   EXPECT_TRUE(ntp::IsManagedProfile(profile()));
 
-  // `ntp::IsManagedProfile()` uses `FindExtendedPrimaryAccountInfo()`, so it
-  // still sees the hosted domain when no refresh token is loaded (whereas the
-  // public `FindExtendedAccountInfo()` returns empty info).
+  // `ntp::IsManagedProfile()` still sees the hosted domain when no refresh
+  // token is loaded.
   identity_test_env()->RemoveRefreshTokenForPrimaryAccount();
   ASSERT_FALSE(
       identity_test_env()
           ->identity_manager()
           ->HasPrimaryAccountWithRefreshToken(signin::ConsentLevel::kSignin));
-  ASSERT_TRUE(
-      identity_test_env()
-          ->identity_manager()
-          ->FindExtendedAccountInfo(
-              identity_test_env()->identity_manager()->GetPrimaryAccountInfo(
-                  signin::ConsentLevel::kSignin))
-          .IsEmpty());
   EXPECT_TRUE(ntp::IsManagedProfile(profile()));
 }
 

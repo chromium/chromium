@@ -311,10 +311,9 @@ bool IsProfileSignedIn(Profile* profile) {
 }
 
 // Grants `ntp::IsManagedProfile()` access to the private
-// `signin::IdentityManager::FindExtendedPrimaryAccountInfo()`, which, unlike
-// the public `FindExtendedAccountInfo()` when
-// `switches::kSkipRefreshTokenCheckInIdentityManager` is disabled, doesn't
-// require refresh tokens to be loaded.
+// `signin::IdentityManager::FindExtendedPrimaryAccountInfo()`. The public
+// `FindExtendedAccountInfo()` returns the same info now that it doesn't require
+// refresh tokens to be loaded.
 // TODO(crbug.com/40183609): Remove once the private call is gone.
 class NewTabPageIdentityManagerAccess {
  private:

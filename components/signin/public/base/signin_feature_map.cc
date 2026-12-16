@@ -45,7 +45,6 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &switches::kHandleMdmErrorsForDasherAccountsOnAndroid,
     &switches::kSmartEmailLineBreaking,
     &switches::kSupportWebSigninAddSession,
-    &switches::kSkipRefreshTokenCheckInIdentityManager,
     &switches::kChromeAndroidIdentitySurveyFirstRun,
     &switches::kChromeAndroidIdentitySurveyWeb,
     &switches::kChromeAndroidIdentitySurveyNtpSigninButton,

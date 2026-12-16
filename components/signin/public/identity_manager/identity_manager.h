@@ -371,8 +371,8 @@ class IdentityManager : public KeyedService,
 
   // Returns extended information for account identified by |account_info|, or
   // an empty AccountInfo if the account is not found.
-  // Note: these functions return an empty AccountInfo if no refresh token is
-  // available for the account (in particular before tokens are loaded).
+  // Note: these functions don't require a refresh token to be available for the
+  // account, so they can be used before tokens are loaded.
   AccountInfo FindExtendedAccountInfo(
       const CoreAccountInfo& account_info) const;
   // The same as `FindExtendedAccountInfo()` but finds an account by account ID.
@@ -724,8 +724,8 @@ class IdentityManager : public KeyedService,
 
   // Returns the extended account info for the primary account. This function
   // does not require tokens to be loaded.
-  // Do not add more external callers, as account info is generally not
-  // available until tokens are loaded.
+  // Do not add more external callers. Use FindExtendedAccountInfo() instead,
+  // which doesn't require tokens to be loaded either.
   // TODO(crbug.com/40183609): Remove existing external callers.
   AccountInfo FindExtendedPrimaryAccountInfo(ConsentLevel consent_level);
 

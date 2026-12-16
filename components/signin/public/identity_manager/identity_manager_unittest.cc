@@ -2346,9 +2346,9 @@ TEST_F(IdentityManagerTest, FindExtendedAccountInfo) {
   ASSERT_EQ(account_info.account_id, account_id);
 
   // FindExtendedAccountInfo() returns extended account information if the
-  // account is known.
-  SetRefreshTokenForAccount(identity_manager(), account_info.account_id,
-                            "token");
+  // account is known, even if the account has no refresh token.
+  ASSERT_FALSE(
+      identity_manager()->HasAccountWithRefreshToken(account_info.account_id));
   const AccountInfo extended_account_info =
       identity_manager()->FindExtendedAccountInfo(account_info);
   EXPECT_TRUE(!extended_account_info.IsEmpty());
@@ -2372,9 +2372,10 @@ TEST_F(IdentityManagerTest, FindExtendedAccountInfoByAccountId) {
           account_info.account_id);
   EXPECT_TRUE(maybe_account_info.IsEmpty());
 
-  // Account is known.
+  // Account is known. It has no refresh token.
   const CoreAccountId account_id =
       account_tracker()->SeedAccountInfo(account_info.gaia, account_info.email);
+  ASSERT_FALSE(identity_manager()->HasAccountWithRefreshToken(account_id));
   maybe_account_info = identity_manager()->FindExtendedAccountInfoByAccountId(
       account_info.account_id);
   EXPECT_FALSE(maybe_account_info.IsEmpty());
@@ -2398,9 +2399,10 @@ TEST_F(IdentityManagerTest, FindExtendedAccountInfoByEmailAddress) {
           account_info.email);
   EXPECT_TRUE(maybe_account_info.IsEmpty());
 
-  // Account is known.
+  // Account is known. It has no refresh token.
   const CoreAccountId account_id =
       account_tracker()->SeedAccountInfo(account_info.gaia, account_info.email);
+  ASSERT_FALSE(identity_manager()->HasAccountWithRefreshToken(account_id));
   maybe_account_info =
       identity_manager()->FindExtendedAccountInfoByEmailAddress(
           account_info.email);
@@ -2424,9 +2426,10 @@ TEST_F(IdentityManagerTest, FindExtendedAccountInfoByGaiaId) {
       identity_manager()->FindExtendedAccountInfoByGaiaId(account_info.gaia);
   EXPECT_TRUE(maybe_account_info.IsEmpty());
 
-  // Account is known.
+  // Account is known. It has no refresh token.
   const CoreAccountId account_id =
       account_tracker()->SeedAccountInfo(account_info.gaia, account_info.email);
+  ASSERT_FALSE(identity_manager()->HasAccountWithRefreshToken(account_id));
   maybe_account_info =
       identity_manager()->FindExtendedAccountInfoByGaiaId(account_info.gaia);
   EXPECT_FALSE(maybe_account_info.IsEmpty());

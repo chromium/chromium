@@ -62,18 +62,15 @@ void GrammaticalGenderService::OnPrimaryAccountChanged(
   UpdateGrammaticalGender();
 }
 
-void GrammaticalGenderService::OnRefreshTokenUpdatedForAccount(
-    const CoreAccountInfo& account_info) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // The primary account's capabilities are only available once it has a
-  // refresh token.
-  MaybeUpdateGrammaticalGenderForAccount(account_info.account_id);
-}
-
 void GrammaticalGenderService::OnExtendedAccountInfoUpdated(
     const AccountInfo& info) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  MaybeUpdateGrammaticalGenderForAccount(info.GetAccountId());
+  // Only the primary account's capabilities affect the gender.
+  if (info.GetAccountId() !=
+      identity_manager_->GetPrimaryAccountId(signin::ConsentLevel::kSignin)) {
+    return;
+  }
+  UpdateGrammaticalGender();
 }
 
 void GrammaticalGenderService::OnIdentityManagerShutdown(
@@ -99,9 +96,6 @@ GrammaticalGenderService::ComputeGrammaticalGender() const {
     return Gender::kOther;
   }
 
-  // Note: unless kSkipRefreshTokenCheckInIdentityManager is enabled, this is
-  // empty (with unknown capabilities) while the account has no refresh token
-  // (e.g. before refresh tokens are loaded).
   const AccountInfo account_info =
       identity_manager_->FindExtendedAccountInfo(primary_account_info);
   const AccountCapabilities& capabilities =
@@ -130,23 +124,12 @@ GrammaticalGenderService::ComputeGrammaticalGender() const {
   }
 
   if (all_unknown) {
-    // The capabilities haven't been fetched yet (e.g. refresh tokens aren't
-    // loaded at startup). Wait for them, so that a previously applied gender
-    // isn't reset in the meantime.
+    // The capabilities haven't been fetched yet (e.g. right after sign-in).
+    // Wait for them, so that a previously applied gender isn't reset in the
+    // meantime.
     return std::nullopt;
   }
   return Gender::kOther;
-}
-
-void GrammaticalGenderService::MaybeUpdateGrammaticalGenderForAccount(
-    const CoreAccountId& account_id) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // Only the primary account's capabilities affect the gender.
-  if (account_id !=
-      identity_manager_->GetPrimaryAccountId(signin::ConsentLevel::kSignin)) {
-    return;
-  }
-  UpdateGrammaticalGender();
 }
 
 void GrammaticalGenderService::UpdateGrammaticalGender() {
