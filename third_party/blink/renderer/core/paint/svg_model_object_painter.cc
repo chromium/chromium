@@ -8,6 +8,7 @@
 #include "third_party/blink/renderer/core/paint/object_painter.h"
 #include "third_party/blink/renderer/core/paint/paint_info.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_controller.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 
 namespace blink {
@@ -50,6 +51,15 @@ void SVGModelObjectPainter::RecordRegionCaptureData(
           gfx::ToEnclosingRect(svg_object.VisualRectInLocalSVGCoordinates()));
     }
   }
+}
+
+// static
+bool SVGModelObjectPainter::IsPaintingNonFirstFragmentOfSVGRoot(
+    const PaintInfo& paint_info) {
+  // `SVGRootPainter` only passes a `FragmentData` override on to its
+  // descendants when painting a fragment other than the first one.
+  return paint_info.FragmentDataOverride() &&
+         RuntimeEnabledFeatures::PrePaintRepeatedSvgRootChildrenEnabled();
 }
 
 void SVGModelObjectPainter::PaintOutline(const PaintInfo& paint_info) {

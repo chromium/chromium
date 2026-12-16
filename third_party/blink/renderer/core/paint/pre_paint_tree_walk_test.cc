@@ -10,6 +10,7 @@
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/html_names.h"
+#include "third_party/blink/renderer/core/layout/layout_box.h"
 #include "third_party/blink/renderer/core/layout/layout_tree_as_text.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/paint/object_paint_properties.h"
@@ -526,6 +527,182 @@ TEST_P(PrePaintTreeWalkTest, ScrollTranslationNodeForNonZeroScrollPosition) {
   ASSERT_NE(ScrollOffset(), scrollable_area->GetScrollOffset());
   ASSERT_EQ(gfx::PointF(), scrollable_area->ScrollPosition());
   EXPECT_TRUE(object->FirstFragment().PaintProperties()->ScrollTranslation());
+}
+
+TEST_P(PrePaintTreeWalkTest, ForcedSubtreeUpdateReachesRepeatedSvgDescendants) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #wrapper {
+        width: 100px;
+        height: 200px;
+        contain: paint;
+      }
+      #multicol {
+        columns: 2;
+        column-fill: auto;
+        column-gap: 0;
+        height: 200px;
+      }
+      table {
+        border-spacing: 0;
+      }
+      thead {
+        break-inside: avoid;
+      }
+      td {
+        padding: 0;
+      }
+      svg {
+        display: block;
+      }
+      #isolator {
+        contain: paint;
+      }
+      #target {
+        width: 20px;
+        height: 20px;
+        opacity: 0.5;
+      }
+    </style>
+    <canvas content="drawable" width="100" height="200">
+      <div id="wrapper">
+        <div id="multicol">
+          <table>
+            <thead>
+              <tr>
+                <td>
+                  <svg id="svg" width="20" height="20">
+                    <g>
+                      <foreignObject width="20" height="20">
+                        <div id="isolator">
+                          <div id="target"></div>
+                        </div>
+                      </foreignObject>
+                    </g>
+                  </svg>
+                </td>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><div id="spacer" style="height: 20px"></div></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </canvas>
+  )HTML");
+
+  auto* wrapper = GetElementById("wrapper");
+  const auto* svg = GetLayoutBoxByElementId("svg");
+  auto target_effect = [this]() {
+    return GetLayoutObjectByElementId("target")
+        ->FirstFragment()
+        .PaintProperties()
+        ->Effect();
+  };
+  ASSERT_EQ(svg->PhysicalFragmentCount(), 1u);
+  ASSERT_TRUE(target_effect());
+  EXPECT_FALSE(target_effect()->IsInDrawableCanvasSubtree());
+
+  // Make the table header repeat in the second column, so that the SVG root
+  // gets multiple fragments, and make #wrapper drawable in the same lifecycle
+  // update. The drawable change forces an isolation-piercing subtree paint
+  // property update, which needs to reach the descendants of the SVG root.
+  GetElementById("spacer")->setAttribute(html_names::kStyleAttr,
+                                         AtomicString("height: 500px"));
+  wrapper->setAttribute(html_names::kDrawableAttr, g_empty_atom);
+  UpdateAllLifecyclePhasesForTest();
+
+  ASSERT_EQ(svg->PhysicalFragmentCount(), 3u);
+  EXPECT_TRUE(target_effect()->IsInDrawableCanvasSubtree());
+
+  // The same goes for the forced update when #wrapper is no longer drawable,
+  // while the SVG root still has multiple fragments.
+  wrapper->removeAttribute(html_names::kDrawableAttr);
+  UpdateAllLifecyclePhasesForTest();
+
+  ASSERT_EQ(svg->PhysicalFragmentCount(), 3u);
+  EXPECT_FALSE(target_effect()->IsInDrawableCanvasSubtree());
+}
+
+TEST_P(PrePaintTreeWalkTest, RepeatedSvgRootChildrenUseFirstFragment) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #multicol {
+        columns: 2;
+        column-fill: auto;
+        column-gap: 0;
+        width: 100px;
+        height: 200px;
+      }
+      table {
+        border-spacing: 0;
+      }
+      thead {
+        break-inside: avoid;
+      }
+      td {
+        padding: 0;
+      }
+      svg {
+        display: block;
+      }
+    </style>
+    <div id="multicol">
+      <table>
+        <thead>
+          <tr>
+            <td>
+              <svg id="svg" width="20" height="20">
+                <g id="group" style="transform: translate(5px)">
+                  <rect width="10" height="10"/>
+                </g>
+              </svg>
+            </td>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><div style="height: 500px"></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  )HTML");
+
+  // The table header is repeated, so the SVG root has multiple fragments, each
+  // with its own FragmentData and paint properties.
+  const auto* svg = GetLayoutBoxByElementId("svg");
+  ASSERT_EQ(svg->PhysicalFragmentCount(), 3u);
+  ASSERT_EQ(svg->FragmentList().size(), svg->PhysicalFragmentCount());
+  ASSERT_NE(&svg->FirstFragment().ContentsTransform(),
+            &svg->FragmentList().back().ContentsTransform());
+
+  // The children of the SVG root only have one FragmentData, though. They get
+  // pre-painted along with the first fragment of the SVG root.
+  const auto* group = GetLayoutObjectByElementId("group");
+  auto group_transform = [group]() -> const TransformPaintPropertyNode* {
+    const auto* properties = group->FirstFragment().PaintProperties();
+    return properties ? properties->Transform() : nullptr;
+  };
+  ASSERT_TRUE(group_transform());
+  EXPECT_EQ(gfx::Vector2dF(5, 0), group_transform()->Get2dTranslation());
+  EXPECT_EQ(&svg->FirstFragment().ContentsTransform(),
+            group_transform()->Parent());
+
+  // A paint property change inside the SVG root is picked up.
+  GetElementById("group")->setAttribute(
+      html_names::kStyleAttr, AtomicString("transform: translate(7px)"));
+  UpdateAllLifecyclePhasesForTest();
+
+  ASSERT_EQ(svg->PhysicalFragmentCount(), 3u);
+  ASSERT_TRUE(group_transform());
+  EXPECT_EQ(gfx::Vector2dF(7, 0), group_transform()->Get2dTranslation());
+  EXPECT_EQ(&svg->FirstFragment().ContentsTransform(),
+            group_transform()->Parent());
 }
 
 TEST_P(PrePaintTreeWalkTest,

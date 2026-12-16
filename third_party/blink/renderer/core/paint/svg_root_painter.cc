@@ -103,13 +103,24 @@ void SVGRootPainter::PaintReplaced(const PaintInfo& paint_info,
     dark_mode_state.emplace(paint_info.context, pause_dark_mode);
   }
 
+  // The descendants of an SVG root only have one `FragmentData`, which belongs
+  // to the first fragment of the SVG root (see
+  // `PrePaintTreeWalk::WalkChildren()`). Only pass on the `FragmentData`
+  // override when painting another fragment (e.g. in a repeated table header),
+  // so that descendants can tell that case apart in O(1) (see
+  // `SVGModelObjectPainter::IsPaintingNonFirstFragmentOfSVGRoot()`).
+  PaintInfo children_paint_info(paint_info);
+  if (paint_info.FragmentDataOverride() == &layout_svg_root_.FirstFragment()) {
+    children_paint_info.SetFragmentDataOverride(nullptr);
+  }
+
   for (LayoutObject* child = layout_svg_root_.FirstChild(); child;
        child = child->NextSibling()) {
     if (auto* foreign_object = DynamicTo<LayoutSVGForeignObject>(child)) {
       PaintLayerPainter(*foreign_object->Layer())
-          .PaintLayerForReplacedNormalFlowStackingContext(paint_info);
+          .PaintLayerForReplacedNormalFlowStackingContext(children_paint_info);
     } else {
-      child->Paint(paint_info);
+      child->Paint(children_paint_info);
     }
   }
 }

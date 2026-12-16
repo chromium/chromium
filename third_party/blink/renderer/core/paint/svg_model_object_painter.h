@@ -27,6 +27,18 @@ class SVGModelObjectPainter {
   static void RecordRegionCaptureData(const LayoutObject& svg_object,
                                       const PaintInfo&);
 
+  // An SVG root inside repeated content (e.g. a repeated table header) has
+  // multiple fragments, but its descendants only have one `FragmentData`,
+  // which is pre-painted along with the first fragment of the SVG root (see
+  // `PrePaintTreeWalk::WalkChildren()`). Returns true if an SVG descendant is
+  // being painted for a fragment of its SVG root other than the first one.
+  // Descendants that may only be painted once (such as `<foreignObject>`
+  // layers) should then be skipped.
+  //
+  // TODO(crbug.com/434108536): Remove this once the physical fragments of SVG
+  // descendants are cloned along with a repeated SVG root.
+  static bool IsPaintingNonFirstFragmentOfSVGRoot(const PaintInfo&);
+
   explicit SVGModelObjectPainter(
       const LayoutSVGModelObject& layout_svg_model_object)
       : layout_svg_model_object_(layout_svg_model_object) {}
