@@ -208,6 +208,9 @@ half4 main(float2 coord) {
   float noise = getBlendedNoise(t, p);
   float str = u_static > 0.5 ? 0.86 : 1.0;
   float outSc = u_static > 0.5 ? 0.78 : 1.0;
+  float coreScale = u_is_dark > 0.5 ? 1.15 : 1.26;
+  float haloScale = u_is_dark > 0.5 ? 1.21 : 1.38;
+  float pausedScale = u_is_dark > 0.5 ? 1.14 : 1.11;
 
   float4 composited = float4(0.0);
 
@@ -240,9 +243,10 @@ half4 main(float2 coord) {
 
     float env = edgeMask * mix(0.56, 1.0, crest) *
                 mix(0.90, 1.06, mix(breathe, wave, 0.45)) * str;
-    float coreA = saturate(coreFall * 1.24 * env) * regionMask;
+    float coreA = saturate(coreFall * 1.24 * env * coreScale) * regionMask;
     float haloA =
-        saturate(haloFall * 0.96 * env * mix(0.72, 1.0, outSc)) * regionMask;
+        saturate(haloFall * 0.96 * env * mix(0.72, 1.0, outSc) * haloScale) *
+        regionMask;
 
     composited = compositeOver(premul(coreCol, coreA), premul(glowCol, haloA));
   } else {
@@ -271,9 +275,11 @@ half4 main(float2 coord) {
           ? mix(auroraCol, mix(u_end, float4(1.0), 0.16), 0.36)
           : mix(auroraCol, u_rim, 0.44);
 
-      float coreA = saturate(core * 0.96 * segMask * str) * regionMask;
+      float coreA =
+          saturate(core * 0.96 * segMask * str * coreScale) * regionMask;
       float haloA =
-          saturate(halo * 0.88 * segMask * str * mix(0.7, 1.0, outSc)) *
+          saturate(halo * 0.88 * segMask * str * mix(0.7, 1.0, outSc) *
+                   haloScale) *
           regionMask;
 
       composited =
@@ -300,12 +306,15 @@ half4 main(float2 coord) {
                             gradPhase * 0.84 + (noise - 0.5) * 0.07);
       float4 coreCol = u_is_dark > 0.5
           ? mix(glowCol, mix(u_end, float4(1.0), 0.18), 0.40)
-          : mix(glowCol, u_accent, 0.42);
+          : mix(glowCol, mix(u_accent, u_rim, 0.42), 0.50);
 
       float haloA =
-          saturate(haloFall * haloGain * 1.10 * str * mix(0.7, 1.0, outSc)) *
+          saturate(haloFall * haloGain * 1.10 * str * mix(0.7, 1.0, outSc) *
+                   haloScale * pausedScale) *
           regionMask;
-      float coreA = saturate(coreFall * coreGain * 1.12 * str) * regionMask;
+      float coreA =
+          saturate(coreFall * coreGain * 1.12 * str * coreScale * pausedScale) *
+          regionMask;
 
       composited =
           compositeOver(premul(coreCol, coreA), premul(glowCol, haloA));

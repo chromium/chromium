@@ -319,25 +319,28 @@ TabAgentActivityPalette TabAgentActivityPainter::ResolvePalette(
 
   TabAgentActivityPalette palette;
   palette.is_dark = is_dark;
-  palette.accent = ColorToVec4(hover);
 
   if (is_dark) {
-    palette.comp = ColorToVec4(is_grey ? MixColor(hover, SK_ColorWHITE, 0.16)
-                                       : MixColor(hover, primary, 0.22));
-    palette.end = ColorToVec4(is_grey ? MixColor(hover, SK_ColorWHITE, 0.26)
-                                      : MixColor(hover, primary, 0.34));
-    palette.rim = ColorToVec4(is_grey ? MixColor(hover, SK_ColorWHITE, 0.34)
-                                      : MixColor(hover, primary, 0.44));
+    palette.accent =
+        ColorToVec4(is_grey ? hover : MixColor(hover, primary, 0.05));
+    palette.comp = ColorToVec4(is_grey ? MixColor(hover, SK_ColorWHITE, 0.18)
+                                       : MixColor(hover, primary, 0.27));
+    palette.end = ColorToVec4(is_grey ? MixColor(hover, SK_ColorWHITE, 0.29)
+                                      : MixColor(hover, primary, 0.40));
+    palette.rim = ColorToVec4(is_grey ? MixColor(hover, SK_ColorWHITE, 0.38)
+                                      : MixColor(hover, primary, 0.51));
     return palette;
   }
 
   constexpr SkColor kLightGreyRim = SkColorSetRGB(107, 107, 107);
-  palette.comp = ColorToVec4(is_grey ? MixColor(hover, SK_ColorWHITE, 0.14)
-                                     : MixColor(hover, header_container, 0.22));
-  palette.end = ColorToVec4(is_grey ? MixColor(hover, SK_ColorWHITE, 0.34)
-                                    : MixColor(hover, header_container, 0.48));
-  palette.rim = ColorToVec4(is_grey ? MixColor(hover, kLightGreyRim, 0.26)
-                                    : MixColor(hover, primary, 0.24));
+  palette.accent = ColorToVec4(is_grey ? MixColor(hover, kLightGreyRim, 0.08)
+                                       : MixColor(hover, primary, 0.09));
+  palette.comp = ColorToVec4(is_grey ? MixColor(hover, kLightGreyRim, 0.07)
+                                     : MixColor(hover, primary, 0.06));
+  palette.end = ColorToVec4(is_grey ? MixColor(hover, SK_ColorWHITE, 0.18)
+                                    : MixColor(hover, header_container, 0.23));
+  palette.rim = ColorToVec4(is_grey ? MixColor(hover, kLightGreyRim, 0.38)
+                                    : MixColor(hover, primary, 0.36));
   return palette;
 }
 

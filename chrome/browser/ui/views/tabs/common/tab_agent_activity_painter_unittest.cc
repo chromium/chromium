@@ -435,7 +435,7 @@ TEST(TabAgentActivityPaletteTest, ResolvePaletteThemesAndFallbacks) {
       {ui::kColorSysHeaderContainer, SkColorSetRGB(0xEC, 0xF3, 0xFE)},
   });
   EXPECT_FALSE(light.is_dark);
-  EXPECT_NEAR(light.accent.x, 0xA8 / 255.0f, 0.01f);
+  EXPECT_LT(light.accent.x, 0xA8 / 255.0f);
   EXPECT_GT(light.end.x, light.accent.x);
   EXPECT_LT(light.rim.x, light.accent.x);
 
