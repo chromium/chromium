@@ -8,7 +8,6 @@
 #include <optional>
 #include <string>
 
-#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/infobars/core/infobar_delegate.h"
 #include "content/public/browser/global_routing_id.h"
@@ -145,8 +144,9 @@ class TabSharingInfoBarDelegate : public infobars::InfoBarDelegate {
       TabSharingInfoBarButton button) const;
   TabSharingInfoBarDelegateButton& GetButton(TabSharingInfoBarButton button);
 
-  // Creates and removes delegate's infobar; outlives delegate.
-  const raw_ptr<TabSharingUI, AcrossTasksDanglingUntriaged> ui_;
+  // Creates and removes delegate's infobar. May be destroyed before the
+  // infobar finishes animating closed.
+  const base::WeakPtr<TabSharingUI> ui_;
 
   // Indicates whether this instance is used for casting or capturing.
   const TabShareType capture_type_;

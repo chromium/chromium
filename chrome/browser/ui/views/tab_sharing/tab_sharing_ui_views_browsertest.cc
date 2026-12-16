@@ -14,15 +14,19 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_util.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "chrome/browser/browser_features.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/infobars/infobar_features.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/resource_coordinator/lifecycle_unit_state.mojom.h"
 #include "chrome/browser/resource_coordinator/tab_lifecycle_unit_external.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -33,6 +37,7 @@
 #include "chrome/browser/ui/views/frame/contents_capture_border_view.h"
 #include "chrome/browser/ui/views/frame/contents_container_view.h"
 #include "chrome/browser/ui/views/infobars/confirm_infobar.h"
+#include "chrome/browser/ui/views/infobars/infobar_view.h"
 #include "chrome/browser/ui/views/tab_sharing/tab_sharing_infobar.h"
 #include "chrome/browser/ui/views/tab_sharing/tab_sharing_test_utils.h"
 #include "chrome/common/chrome_features.h"
@@ -44,6 +49,7 @@
 #include "components/infobars/content/content_infobar_manager.h"
 #include "components/infobars/core/confirm_infobar_delegate.h"
 #include "components/infobars/core/infobar.h"
+#include "components/infobars/core/infobar_delegate.h"
 #include "components/prefs/pref_service.h"
 #include "components/url_formatter/elide_url.h"
 #include "components/vector_icons/vector_icons.h"
@@ -93,6 +99,11 @@ using TabSharingInfoBarButton =
     ::TabSharingInfoBarDelegate::TabSharingInfoBarButton;
 
 constexpr int kNullTabIndex = -1;
+
+class TestReplacementInfoBarDelegate : public infobars::InfoBarDelegate {
+ public:
+  InfoBarIdentifier GetIdentifier() const override { return TEST_INFOBAR; }
+};
 
 content::WebContents* GetWebContents(BrowserWindowInterface* browser, int tab) {
   return browser->GetTabStripModel()->GetWebContentsAt(tab);
@@ -361,10 +372,18 @@ class TabSharingUIViewsBrowserTestBase : public InProcessBrowserTest {
       const std::optional<url::Origin>& request_origin = std::nullopt) {
     // Explicitly activate the shared tab in testing.
     ActivateTab(browser, captured_tab);
+    StartSharingWithIds(GetGlobalId(browser, capturing_tab),
+                        GetDesktopMediaID(browser, captured_tab),
+                        std::move(stop_callback), request_origin);
+  }
 
+  void StartSharingWithIds(
+      content::GlobalRenderFrameHostId capturer_id,
+      const content::DesktopMediaID& media_id,
+      base::OnceClosure stop_callback = base::OnceClosure(),
+      const std::optional<url::Origin>& request_origin = std::nullopt) {
     tab_sharing_ui_ = TabSharingUI::Create(
-        GetGlobalId(browser, capturing_tab),
-        GetDesktopMediaID(browser, captured_tab),
+        capturer_id, media_id,
         /*capturer_name=*/u"capturer.com",
         /*app_preferred_current_tab=*/false,
         TabSharingInfoBarDelegate::TabShareType::CAPTURE,
@@ -503,6 +522,8 @@ class TabSharingUIViewsBrowserTestBase : public InProcessBrowserTest {
     return static_cast<TabSharingUIViews*>(tab_sharing_ui_.get());
   }
 
+  Profile* capturer_profile() { return tab_sharing_ui_views()->profile_.get(); }
+
  protected:
 #if BUILDFLAG(IS_CHROMEOS)
   void ApplyDlpForAllUsers() {
@@ -589,6 +610,99 @@ IN_PROC_BROWSER_TEST_P(TabSharingUIViewsBrowserTest, StopSharing) {
                           .capturing_tab = kNullTabIndex,
                           .captured_tab = kNullTabIndex,
                           .infobar_count = 0});
+}
+
+IN_PROC_BROWSER_TEST_P(TabSharingUIViewsBrowserTest,
+                       TrackedInfoBarReplacedExternally) {
+  AddTabs(browser(), 2);
+  ASSERT_EQ(browser()->GetTabStripModel()->count(), 3);
+  CreateUiAndStartSharing(browser(), /*capturing_tab=*/0, /*captured_tab=*/1);
+
+  ASSERT_EQ(GetInfoBarManager(browser(), 0)->infobars().size(), 1u);
+  ASSERT_EQ(GetInfoBarManager(browser(), 1)->infobars().size(), 1u);
+  ASSERT_EQ(GetInfoBarManager(browser(), 2)->infobars().size(), 1u);
+
+  // Replacing the infobar on a non-shared tab must untrack the old infobar
+  // without stopping sharing or leaving a dangling pointer in infobars_.
+  GetInfoBarManager(browser(), 2)
+      ->ReplaceInfoBar(GetInfoBar(browser(), 2),
+                       std::make_unique<InfoBarView>(
+                           std::make_unique<TestReplacementInfoBarDelegate>()));
+  ASSERT_EQ(GetInfoBarManager(browser(), 2)->infobars().size(), 1u);
+  EXPECT_EQ(GetInfoBar(browser(), 2)->delegate()->GetIdentifier(),
+            infobars::InfoBarDelegate::TEST_INFOBAR);
+  EXPECT_EQ(GetInfoBarManager(browser(), 0)->infobars().size(), 1u);
+  EXPECT_EQ(GetInfoBarManager(browser(), 1)->infobars().size(), 1u);
+
+  // Replacing the infobar on the shared tab must stop sharing and clean up the
+  // remaining tracked infobars without leaving a dangling pointer in infobars_.
+  GetInfoBarManager(browser(), 1)
+      ->ReplaceInfoBar(GetInfoBar(browser(), 1),
+                       std::make_unique<InfoBarView>(
+                           std::make_unique<TestReplacementInfoBarDelegate>()));
+  EXPECT_EQ(GetInfoBarManager(browser(), 0)->infobars().size(), 0u);
+  ASSERT_EQ(GetInfoBarManager(browser(), 1)->infobars().size(), 1u);
+  EXPECT_EQ(GetInfoBar(browser(), 1)->delegate()->GetIdentifier(),
+            infobars::InfoBarDelegate::TEST_INFOBAR);
+}
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+IN_PROC_BROWSER_TEST_P(TabSharingUIViewsBrowserTest,
+                       CapturerProfileDestroyedWhileSharing) {
+  AddTabs(browser(), 1);
+  ASSERT_EQ(browser()->GetTabStripModel()->count(), 2);
+
+  ProfileManager* const profile_manager = g_browser_process->profile_manager();
+  Profile& secondary_profile = profiles::testing::CreateProfileSync(
+      profile_manager, profile_manager->GenerateNextProfileDirectoryPath());
+  BrowserWindowInterface* const secondary_browser =
+      CreateBrowser(&secondary_profile);
+
+  // Start sharing with the capturing tab in `secondary_profile` and the
+  // captured tab in `browser()` so `secondary_profile` can be destroyed
+  // while sharing remains active.
+  ActivateTab(browser(), 1);
+  StartSharingWithIds(GetGlobalId(secondary_browser, 0),
+                      GetDesktopMediaID(browser(), 1));
+  ASSERT_EQ(capturer_profile(), &secondary_profile);
+  ASSERT_EQ(GetInfoBarManager(secondary_browser, 0)->infobars().size(), 1u);
+
+  // Close `secondary_browser` and wait for `secondary_profile` to be destroyed
+  // while sharing continues in `browser()`.
+  base::WeakPtr<Profile> secondary_profile_weak =
+      secondary_profile.GetWeakPtr();
+  CloseBrowserSynchronously(secondary_browser);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return !secondary_profile_weak; }));
+  EXPECT_EQ(capturer_profile(), nullptr);
+
+  // Opening a new browser triggers OnBrowserCreated() ->
+  // IsCapturableByCapturer(), which must handle the cleared `profile_`
+  // safely without UAF or dangling-pointer failures.
+  BrowserWindowInterface* const extra_browser =
+      CreateBrowser(browser()->GetProfile());
+  AddTabs(extra_browser, 1);
+  EXPECT_EQ(GetInfoBarManager(extra_browser, 0)->infobars().size(), 0u);
+  EXPECT_EQ(GetInfoBarManager(extra_browser, 1)->infobars().size(), 0u);
+}
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+
+IN_PROC_BROWSER_TEST_P(TabSharingUIViewsBrowserTest,
+                       ShuttingDownCapturerProfileIgnored) {
+  BrowserWindowInterface* const incognito_browser = CreateIncognitoBrowser();
+  AddTabs(incognito_browser, 1);
+  ASSERT_EQ(incognito_browser->GetTabStripModel()->count(), 2);
+
+  Profile* const otr_profile = incognito_browser->GetProfile();
+  otr_profile->MaybeSendDestroyedNotification();
+  ASSERT_TRUE(otr_profile->ShutdownStarted());
+
+  CreateUiAndStartSharing(incognito_browser, /*capturing_tab=*/0,
+                          /*captured_tab=*/1);
+  EXPECT_EQ(capturer_profile(), nullptr);
+  EXPECT_EQ(GetInfoBarManager(incognito_browser, 0)->infobars().size(), 0u);
+  EXPECT_EQ(GetInfoBarManager(incognito_browser, 1)->infobars().size(), 0u);
+
+  CloseBrowserSynchronously(incognito_browser);
 }
 
 IN_PROC_BROWSER_TEST_P(TabSharingUIViewsBrowserTest, CloseTab) {

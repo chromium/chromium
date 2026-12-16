@@ -19,6 +19,7 @@
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/web_contents_tester.h"
 #include "media/capture/capture_switches.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/ui_base_features.h"
@@ -394,6 +395,38 @@ TEST_P(TabSharingInfoBarDelegateTest, InfobarOnCastTab) {
   EXPECT_EQ(delegate->GetButtonLabel(TabSharingInfoBarDelegate::kStop),
             l10n_util::GetStringUTF16(IDS_TAB_CASTING_INFOBAR_STOP_BUTTON));
   EXPECT_FALSE(delegate->IsCloseable());
+}
+
+TEST_P(TabSharingInfoBarDelegateTest, InfobarOutlivesTabSharingUI) {
+  AddTab(GURL("about:blank"));
+  content::WebContents* const web_contents = GetWebContents(0);
+  infobars::ContentInfoBarManager* const infobar_manager =
+      infobars::ContentInfoBarManager::FromWebContents(web_contents);
+
+  auto ui = std::make_unique<MockTabSharingUI>();
+  ui->SetIsSharedTabBlocked(true);
+  infobars::InfoBar* const infobar = TabSharingInfoBarDelegate::Create(
+      infobar_manager, nullptr, GlobalRenderFrameHostId(),
+      GlobalRenderFrameHostId(), kSharedTabName, kAppName, web_contents,
+      TabRole::kOtherTab, TabSharingInfoBarDelegate::ButtonState::ENABLED,
+      captured_surface_control_active_, ui.get(),
+      TabSharingInfoBarDelegate::TabShareType::CAPTURE);
+  auto* const delegate =
+      static_cast<TabSharingInfoBarDelegate*>(infobar->delegate());
+  EXPECT_TRUE(delegate->IsSharedTabBlocked());
+
+  EXPECT_CALL(*ui, StopSharing).Times(0);
+  EXPECT_CALL(*ui, StartSharing).Times(0);
+  ui.reset();
+
+  // The delegate and its buttons may outlive TabSharingUI while the infobar
+  // is closing asynchronously; interactions and destruction must be safe.
+  EXPECT_FALSE(delegate->IsSharedTabBlocked());
+  delegate->Stop();
+  delegate->ShareThisTabInstead();
+
+  infobar_manager->RemoveInfoBar(infobar);
+  EXPECT_TRUE(infobar_manager->infobars().empty());
 }
 
 // TODO(crbug.com/324468211): Add unit tests for CSC. (After completing the

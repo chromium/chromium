@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -16,6 +17,7 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -28,7 +30,6 @@
 #include "chrome/browser/media/webrtc/same_origin_observer.h"
 #include "chrome/browser/media/webrtc/webrtc_logging_controller.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
@@ -205,7 +206,6 @@ TabSharingUIViews::TabSharingUIViews(
     bool captured_surface_control_active,
     const std::optional<url::Origin>& request_origin)
     : capture_session_id_(next_capture_session_id_++),
-      profile_(ProfileManager::GetLastUsedProfileAllowedByPolicy()),
       capturer_(capturer),
       capturer_origin_(request_origin ? *request_origin
                                       : GetOriginFromId(capturer)),
@@ -217,9 +217,6 @@ TabSharingUIViews::TabSharingUIViews(
               WebContentsFromId(capturer))),
       shared_tab_media_id_(media_id),
       capturer_name_(std::move(capturer_name)),
-      shared_tab_(WebContents::FromRenderFrameHost(RenderFrameHost::FromID(
-          media_id.web_contents_id.render_process_id,
-          media_id.web_contents_id.main_render_frame_id))),
       shared_tab_scheme_display_(GetSharedTabSchemeDisplay()),
       app_preferred_current_tab_(app_preferred_current_tab),
       capture_type_(capture_type),
@@ -234,11 +231,14 @@ TabSharingUIViews::TabSharingUIViews(
       }
     }
   }
-  Observe(shared_tab_);
-  shared_tab_name_ = GetSharedTabName(shared_tab_, shared_tab_scheme_display_);
+  Observe(WebContents::FromRenderFrameHost(
+      RenderFrameHost::FromID(media_id.web_contents_id.render_process_id,
+                              media_id.web_contents_id.main_render_frame_id)));
+  shared_tab_name_ =
+      GetSharedTabName(web_contents(), shared_tab_scheme_display_);
 
 #if BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
-  RegisterScreenshotProtectionObserver(shared_tab_);
+  RegisterScreenshotProtectionObserver(web_contents());
 #endif
 
   WebContents* const capturer_wc = WebContentsFromId(capturer_);
@@ -249,6 +249,21 @@ TabSharingUIViews::TabSharingUIViews(
         capturer_wc,
         base::BindOnce(&TabSharingUIViews::OnCapturedSurfaceControlByCapturer,
                        base::Unretained(this)));
+  }
+
+  if (WebContents* const profile_wc =
+          capturer_wc ? capturer_wc : web_contents()) {
+    if (Profile* profile =
+            Profile::FromBrowserContext(profile_wc->GetBrowserContext());
+        profile && !profile->ShutdownStarted()) {
+      // Non-guest off-the-record profiles (e.g., incognito) share capturability
+      // with their original profile.
+      Profile* const target_profile =
+          profile->IsGuestSession() ? profile : profile->GetOriginalProfile();
+      if (!target_profile->ShutdownStarted()) {
+        profile_ = target_profile->GetWeakPtr();
+      }
+    }
   }
 }
 
@@ -267,7 +282,7 @@ gfx::NativeViewId TabSharingUIViews::OnStarted(
   source_callback_ = std::move(source_callback);
   stop_callback_ = std::move(stop_callback);
   CreateInfobarsForAllTabs();
-  UpdateTabCaptureData(shared_tab_, TabCaptureUpdate::kCaptureAdded);
+  UpdateTabCaptureData(web_contents(), TabCaptureUpdate::kCaptureAdded);
   CreateTabCaptureIndicator();
   return 0;
 }
@@ -276,12 +291,12 @@ void TabSharingUIViews::OnRegionCaptureRectChanged(
     const std::optional<gfx::Rect>& region_capture_rect) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
 
-  if (!shared_tab_) {
+  if (!web_contents()) {
     return;
   }
 
   auto* const helper =
-      TabCaptureContentsBorderHelper::FromWebContents(shared_tab_);
+      TabCaptureContentsBorderHelper::FromWebContents(web_contents());
   if (!helper) {
     return;
   }
@@ -337,13 +352,17 @@ void TabSharingUIViews::StopSharing(std::string_view reason) {
   screenshot_allowed_subscriptions_.clear();
 #endif
   RemoveInfobarsForAllTabs();
-  UpdateTabCaptureData(shared_tab_, TabCaptureUpdate::kCaptureRemoved);
+  UpdateTabCaptureData(web_contents(), TabCaptureUpdate::kCaptureRemoved);
   tab_capture_indicator_ui_.reset();
-  shared_tab_ = nullptr;
+  Observe(nullptr);
 }
 
 ScreensharingControlsHistogramLogger& TabSharingUIViews::GetUmaLogger() {
   return uma_logger_;
+}
+
+base::WeakPtr<TabSharingUI> TabSharingUIViews::GetWeakPtr() {
+  return weak_factory_.GetWeakPtr();
 }
 
 void TabSharingUIViews::OnBrowserCreated(BrowserWindowInterface* browser) {
@@ -384,7 +403,7 @@ void TabSharingUIViews::OnTabStripModelChanged(
 
   if (change.type() == TabStripModelChange::kReplaced) {
     const TabStripModelChange::Replace* replace = change.GetReplace();
-    if (replace->old_contents == shared_tab_) {
+    if (replace->old_contents == web_contents()) {
       // `replace->old_contents` is already detached from `replace->tab`, so
       // clear the capture border via `replace->new_contents` before stopping.
       UpdateTabCaptureData(replace->new_contents,
@@ -459,12 +478,23 @@ void TabSharingUIViews::MaybeCreateInfobarForTab(tabs::TabInterface* tab) {
 
 void TabSharingUIViews::OnInfoBarRemoved(infobars::InfoBar* infobar,
                                          bool animate) {
+  UntrackInfoBar(infobar, "OnInfoBarRemoved");
+}
+
+void TabSharingUIViews::OnInfoBarReplaced(infobars::InfoBar* old_infobar,
+                                          infobars::InfoBar* new_infobar) {
+  UntrackInfoBar(old_infobar, "OnInfoBarReplaced");
+}
+
+void TabSharingUIViews::UntrackInfoBar(infobars::InfoBar* infobar,
+                                       std::string_view reason) {
   auto infobars_entry =
       std::ranges::find(infobars_, infobar, &InfoBars::value_type::second);
   if (infobars_entry == infobars_.end()) {
     return;
   }
 
+  CHECK(infobar->owner());
   infobar->owner()->RemoveObserver(this);
 
   content::WebContents* content_for_removed_infobar = infobars_entry->first;
@@ -472,19 +502,20 @@ void TabSharingUIViews::OnInfoBarRemoved(infobars::InfoBar* infobar,
 #if BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
   screenshot_allowed_subscriptions_.erase(content_for_removed_infobar);
 #endif
-  if (content_for_removed_infobar == shared_tab_) {
-    StopSharing("OnInfoBarRemoved");
+  if (content_for_removed_infobar == web_contents()) {
+    StopSharing(reason);
   }
 }
 
 void TabSharingUIViews::PrimaryPageChanged(content::Page& page) {
-  if (!shared_tab_) {
+  if (!web_contents()) {
     return;
   }
-  shared_tab_name_ = GetSharedTabName(shared_tab_, shared_tab_scheme_display_);
+  shared_tab_name_ =
+      GetSharedTabName(web_contents(), shared_tab_scheme_display_);
 #if BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
-  screenshot_allowed_subscriptions_.erase(shared_tab_);
-  RegisterScreenshotProtectionObserver(shared_tab_);
+  screenshot_allowed_subscriptions_.erase(web_contents());
+  RegisterScreenshotProtectionObserver(web_contents());
 #endif
   const bool should_recreate_shared_tab =
 #if BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
@@ -499,7 +530,7 @@ void TabSharingUIViews::PrimaryPageChanged(content::Page& page) {
 void TabSharingUIViews::WebContentsDestroyed() {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
   // TODO(crbug.com/40207587): Prevent StopSharing() from interacting with
-  // |shared_tab_| while it is being destroyed.
+  // `web_contents()` while it is being destroyed.
   StopSharing("WebContentsDestroyed");
 }
 
@@ -583,7 +614,7 @@ void TabSharingUIViews::CreateInfobarForWebContents(WebContents* contents) {
   }
 
   const bool is_capturing_tab = (GetGlobalId(contents) == capturer_);
-  const bool is_captured_tab = (contents == shared_tab_);
+  const bool is_captured_tab = (contents == web_contents());
   const bool is_share_instead_button_possible =
       IsShareInsteadButtonPossible(contents);
 
@@ -643,7 +674,7 @@ void TabSharingUIViews::CreateInfobarForWebContents(WebContents* contents) {
                 contents, old_infobar, role,
                 share_this_tab_instead_button_state)
           : TabSharingInfoBarDelegate::Create(
-                infobar_manager, old_infobar, GetGlobalId(shared_tab_),
+                infobar_manager, old_infobar, GetGlobalId(web_contents()),
                 capturer_, shared_tab_name_, capturer_name_, contents, role,
                 share_this_tab_instead_button_state,
                 captured_surface_control_active_, this, capture_type_);
@@ -680,7 +711,7 @@ infobars::InfoBar* TabSharingUIViews::CreateMigratedInfobarForWebContents(
   }
 
   infobars::InfoBarShowParams params;
-  const GlobalRenderFrameHostId shared_tab_id = GetGlobalId(shared_tab_);
+  const GlobalRenderFrameHostId shared_tab_id = GetGlobalId(web_contents());
   TabSharingStatusMessageView::EndpointInfo shared_tab_info(
       shared_tab_name_,
       TabSharingStatusMessageView::EndpointInfo::TargetType::kCapturedTab,
@@ -809,7 +840,7 @@ void TabSharingUIViews::RefreshAllTabSharingInfoBars(bool recreate_shared_tab) {
   std::vector<content::WebContents*> tabs_with_infobars;
   tabs_with_infobars.reserve(infobars_.size());
   for (const auto& [wc, infobar] : infobars_) {
-    if (wc != shared_tab_ || recreate_shared_tab) {
+    if (wc != web_contents() || recreate_shared_tab) {
       tabs_with_infobars.push_back(wc);
     }
   }
@@ -858,15 +889,16 @@ void TabSharingUIViews::CreateTabCaptureIndicator() {
   const blink::MediaStreamDevice device(
       blink::mojom::MediaStreamType::GUM_TAB_VIDEO_CAPTURE,
       shared_tab_media_id_.ToString(), std::string());
-  if (!shared_tab_) {
+  if (!web_contents()) {
     return;
   }
 
   blink::mojom::StreamDevices devices;
   devices.video_device = device;
-  tab_capture_indicator_ui_ = MediaCaptureDevicesDispatcher::GetInstance()
-                                  ->GetMediaStreamCaptureIndicator()
-                                  ->RegisterMediaStream(shared_tab_, devices);
+  tab_capture_indicator_ui_ =
+      MediaCaptureDevicesDispatcher::GetInstance()
+          ->GetMediaStreamCaptureIndicator()
+          ->RegisterMediaStream(web_contents(), devices);
   tab_capture_indicator_ui_->OnStarted(
       /*stop=*/base::DoNothing(), content::MediaStreamUI::SourceCallback(),
       /*label=*/std::string(), /*screen_capture_ids=*/{},
@@ -910,7 +942,7 @@ bool TabSharingUIViews::IsShareInsteadButtonPossible(
     return false;
   }
 
-  if (web_contents == shared_tab_) {
+  if (web_contents == WebContentsObserver::web_contents()) {
     return false;  // |web_contents| is already the shared tab.
   }
 
@@ -932,16 +964,20 @@ bool TabSharingUIViews::IsCapturableByCapturer(const Profile* profile) const {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
   CHECK(profile);
 
+  if (!profile_ || profile_->ShutdownStarted()) {
+    return false;
+  }
+
   // Guest profiles may have an arbitrary non-guest profile as their original,
   // so direct comparison would not work. Instead, we rely on the assumption
   // that there is at most one guest profile.
-  const bool capturer_is_guest = profile_ && profile_->IsGuestSession();
+  const bool capturer_is_guest = profile_->IsGuestSession();
   const bool new_is_guest = profile->IsGuestSession();
   if (capturer_is_guest || new_is_guest) {
     return capturer_is_guest && new_is_guest;
   }
 
-  return profile->GetOriginalProfile() == profile_;
+  return profile->GetOriginalProfile() == profile_.get();
 }
 
 void TabSharingUIViews::OnCapturedSurfaceControlByCapturer() {
@@ -987,7 +1023,7 @@ void TabSharingUIViews::CapturedSurfaceControlObserver::
 }
 
 bool TabSharingUIViews::IsSharedTabBlocked() const {
-  return IsTabSharingBlockedByEnterprise(shared_tab_);
+  return IsTabSharingBlockedByEnterprise(web_contents());
 }
 
 #if BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
@@ -1014,7 +1050,7 @@ void TabSharingUIViews::OnScreenshotAllowedUpdated(
     content::WebContents* contents,
     bool allowed) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
-  if (contents == shared_tab_) {
+  if (contents == web_contents()) {
     RefreshAllTabSharingInfoBars(/*recreate_shared_tab=*/true);
   } else {
     CreateInfobarForWebContents(contents);

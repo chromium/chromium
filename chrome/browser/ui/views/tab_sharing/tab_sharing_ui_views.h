@@ -8,6 +8,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <string_view>
 
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
@@ -82,7 +83,7 @@ class TabSharingUIViews : public TabSharingUI,
   // updated title and buttons.
   void StartSharing(infobars::InfoBar* infobar) override;
 
-  // Runs |stop_callback_| to stop sharing |shared_tab_|. Removes infobars on
+  // Runs `stop_callback_` to stop sharing `web_contents()`. Removes infobars on
   // all tabs.
   void StopSharing(std::string_view reason) override;
 
@@ -92,6 +93,7 @@ class TabSharingUIViews : public TabSharingUI,
   // recording "no-interaction" by the others.
   ScreensharingControlsHistogramLogger& GetUmaLogger() override;
   bool IsSharedTabBlocked() const override;
+  base::WeakPtr<TabSharingUI> GetWeakPtr() override;
 
   // BrowserCollectionObserver:
   void OnBrowserCreated(BrowserWindowInterface* browser) override;
@@ -104,6 +106,8 @@ class TabSharingUIViews : public TabSharingUI,
 
   // InfoBarManager::Observer:
   void OnInfoBarRemoved(infobars::InfoBar* infobar, bool animate) override;
+  void OnInfoBarReplaced(infobars::InfoBar* old_infobar,
+                         infobars::InfoBar* new_infobar) override;
 
   // WebContentsObserver:
   void PrimaryPageChanged(content::Page& page) override;
@@ -119,8 +123,7 @@ class TabSharingUIViews : public TabSharingUI,
 #endif
 
  private:
-  using InfoBars = std::map<content::WebContents*,
-                            raw_ptr<infobars::InfoBar, DanglingUntriaged>>;
+  using InfoBars = std::map<content::WebContents*, raw_ptr<infobars::InfoBar>>;
   friend class TabSharingUIViewsBrowserTestBase;
 
   // Used to identify |TabSharingUIViews| instances to
@@ -169,6 +172,7 @@ class TabSharingUIViews : public TabSharingUI,
   void RefreshAllTabSharingInfoBars(bool recreate_shared_tab);
   void RemoveInfobar(infobars::InfoBar* infobar);
   void RemoveInfobarsForAllTabs();
+  void UntrackInfoBar(infobars::InfoBar* infobar, std::string_view reason);
 
   void CreateTabCaptureIndicator();
 
@@ -211,7 +215,7 @@ class TabSharingUIViews : public TabSharingUI,
   const CaptureSessionId capture_session_id_;
 
   // The capturer's profile.
-  const raw_ptr<Profile, DanglingUntriaged> profile_;
+  base::WeakPtr<Profile> profile_;
 
   InfoBars infobars_;
   std::map<tabs::TabInterface*, base::CallbackListSubscription>
@@ -230,7 +234,6 @@ class TabSharingUIViews : public TabSharingUI,
   // Represents the web app name or the sink name receiving the captured stream.
   const std::u16string capturer_name_;
 
-  raw_ptr<content::WebContents, DanglingUntriaged> shared_tab_;
   const url_formatter::SchemeDisplay shared_tab_scheme_display_;
   std::u16string shared_tab_name_;
   std::unique_ptr<content::MediaStreamUI> tab_capture_indicator_ui_;

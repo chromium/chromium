@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/ui/tab_sharing/tab_sharing_infobar_delegate.h"
 #include "content/public/browser/global_routing_id.h"
@@ -43,6 +44,7 @@ class TabSharingUI : public MediaStreamUI {
   virtual void StopSharing(std::string_view reason) = 0;
   virtual ScreensharingControlsHistogramLogger& GetUmaLogger() = 0;
   virtual bool IsSharedTabBlocked() const = 0;
+  virtual base::WeakPtr<TabSharingUI> GetWeakPtr() = 0;
 };
 
 #endif  // CHROME_BROWSER_UI_TAB_SHARING_TAB_SHARING_UI_H_

@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/tab_sharing/mock_tab_sharing_ui.h"
 
+#include "base/memory/weak_ptr.h"
+
 MockTabSharingUI::MockTabSharingUI()
     : uma_logger_(content::DesktopMediaID::Type::TYPE_WEB_CONTENTS) {}
 
@@ -22,3 +24,7 @@ ScreensharingControlsHistogramLogger& MockTabSharingUI::GetUmaLogger() {
 
 void MockTabSharingUI::OnRegionCaptureRectChanged(
     const std::optional<gfx::Rect>& region_capture_rect) {}
+
+base::WeakPtr<TabSharingUI> MockTabSharingUI::GetWeakPtr() {
+  return weak_factory_.GetWeakPtr();
+}

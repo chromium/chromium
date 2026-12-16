@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "base/memory/ptr_util.h"
-#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/media/webrtc/webrtc_logging_controller.h"
@@ -68,12 +67,15 @@ using TabSharingInfoBarDelegateButton =
 class TabSharingInfoBarDelegate::StopButton
     : public TabSharingInfoBarDelegateButton {
  public:
-  StopButton(TabSharingUI* ui,
+  StopButton(base::WeakPtr<TabSharingUI> ui,
              TabSharingInfoBarDelegate::TabShareType capture_type)
-      : ui_(ui), capture_type_(capture_type) {}
+      : ui_(std::move(ui)), capture_type_(capture_type) {}
   ~StopButton() override = default;
 
   void Click(infobars::InfoBar* infobar) override {
+    if (!ui_) {
+      return;
+    }
     ui_->StopSharing("StopButton clicked");
   }
 
@@ -88,7 +90,7 @@ class TabSharingInfoBarDelegate::StopButton
   }
 
  private:
-  const raw_ptr<TabSharingUI, AcrossTasksDanglingUntriaged> ui_;
+  const base::WeakPtr<TabSharingUI> ui_;
   const TabShareType capture_type_;
 };
 
@@ -97,19 +99,19 @@ class TabSharingInfoBarDelegate::StopButton
 class TabSharingInfoBarDelegate::ShareTabInsteadButton
     : public TabSharingInfoBarDelegateButton {
  public:
-  ShareTabInsteadButton(TabSharingUI* ui,
+  ShareTabInsteadButton(base::WeakPtr<TabSharingUI> ui,
                         TabSharingInfoBarDelegate::ButtonState button_state,
                         TabSharingInfoBarDelegate::TabShareType capture_type)
-      : ui_(ui), button_state_(button_state), capture_type_(capture_type) {}
+      : ui_(std::move(ui)),
+        button_state_(button_state),
+        capture_type_(capture_type) {}
 
   ~ShareTabInsteadButton() override = default;
 
   void Click(infobars::InfoBar* infobar) override {
-    if (!IsEnabled()) {
+    if (!IsEnabled() || !ui_) {
       return;
     }
-    CHECK(ui_, base::NotFatalUntil::M162);  // Not verified in ctor to keep
-                                            // tests simple.
     ui_->StartSharing(infobar);
   }
 
@@ -137,7 +139,7 @@ class TabSharingInfoBarDelegate::ShareTabInsteadButton
   }
 
  private:
-  const raw_ptr<TabSharingUI, AcrossTasksDanglingUntriaged> ui_;
+  const base::WeakPtr<TabSharingUI> ui_;
   const TabSharingInfoBarDelegate::ButtonState button_state_;
   const TabSharingInfoBarDelegate::TabShareType capture_type_;
 };
@@ -236,7 +238,7 @@ TabSharingInfoBarDelegate::TabSharingInfoBarDelegate(
     bool captured_surface_control_active,
     TabSharingUI* ui,
     TabShareType capture_type)
-    : ui_(ui), capture_type_(capture_type) {
+    : ui_(ui->GetWeakPtr()), capture_type_(capture_type) {
   stop_button_ = std::make_unique<StopButton>(ui_, capture_type_);
 
   if (share_this_tab_instead_button_state != ButtonState::NOT_SHOWN) {
