@@ -10678,6 +10678,7 @@
     "GlicMediaData": [
         {
             "platforms": [
+                "chromeos",
                 "linux",
                 "mac",
                 "windows"
