@@ -193,38 +193,78 @@ void UpdateTimes(disk_cache::CacheRankingsBlock* node) {
 
 namespace disk_cache {
 
-Rankings::ScopedRankingsBlock::ScopedRankingsBlock() : rankings_(nullptr) {}
-
-Rankings::ScopedRankingsBlock::ScopedRankingsBlock(Rankings* rankings)
-    : rankings_(rankings) {}
-
-Rankings::ScopedRankingsBlock::ScopedRankingsBlock(Rankings* rankings,
-                                                   CacheRankingsBlock* node)
-    : std::unique_ptr<CacheRankingsBlock>(node), rankings_(rankings) {}
-
-Rankings::ScopedRankingsBlock::~ScopedRankingsBlock() {
-  rankings_->FreeRankingsBlock(get());
+RankingsIteratorTracker::RankingsIteratorTracker() = default;
+RankingsIteratorTracker::~RankingsIteratorTracker() {
+  while (!iterators_.empty()) {
+    *iterators_.front().second = RankingsBlockHandle::PastLast();
+  }
 }
 
-// scoped_ptr::reset will delete `p`.
-void Rankings::ScopedRankingsBlock::reset(CacheRankingsBlock* p) {
-  if (p != get()) {
-    rankings_->FreeRankingsBlock(get());
+RankingsBlockHandle::RankingsBlockHandle()
+    : rankings_(nullptr), past_last_(false) {}
+
+RankingsBlockHandle::RankingsBlockHandle(
+    RankingsIteratorTracker& rankings,
+    std::unique_ptr<CacheRankingsBlock> data)
+    : rankings_(&rankings), data_(std::move(data)), past_last_(false) {
+  UpdateSubscription(/*start_tracking=*/true);
+}
+
+RankingsBlockHandle::RankingsBlockHandle(RankingsBlockHandle&& other)
+    : RankingsBlockHandle() {
+  *this = std::move(other);
+}
+
+RankingsBlockHandle::~RankingsBlockHandle() {
+  if (data_) {
+    CHECK(!data_->modified());
   }
-  std::unique_ptr<CacheRankingsBlock>::reset(p);
+  UpdateSubscription(/*start_tracking=*/false);
+}
+
+bool RankingsBlockHandle::IsPastLast() const {
+  return !data_ && past_last_;
+}
+
+bool RankingsBlockHandle::IsBeforeFirst() const {
+  return !data_ && !past_last_;
+}
+
+std::unique_ptr<CacheRankingsBlock> RankingsBlockHandle::ExtractBlock() {
+  UpdateSubscription(/*start_tracking=*/false);
+  rankings_ = nullptr;
+  past_last_ = false;
+  return std::exchange(data_, nullptr);
+}
+
+RankingsBlockHandle& RankingsBlockHandle::operator=(
+    RankingsBlockHandle&& other) {
+  if (&other != this) {
+    UpdateSubscription(/*start_tracking=*/false);
+    other.UpdateSubscription(/*start_tracking=*/false);
+    rankings_ = std::exchange(other.rankings_, nullptr);
+    data_ = std::exchange(other.data_, nullptr);
+    past_last_ = std::exchange(other.past_last_, false);
+    UpdateSubscription(/*start_tracking=*/true);
+  }
+  return *this;
+}
+
+void RankingsBlockHandle::UpdateSubscription(bool start_tracking) {
+  if (rankings_ && data_) {
+    rankings_->TrackRankingsBlockHandle(*this, start_tracking);
+  }
 }
 
 Rankings::Iterator::Iterator() = default;
+Rankings::Iterator::~Iterator() = default;
 
 void Rankings::Iterator::Reset() {
-  if (my_rankings) {
-    for (auto* node : nodes) {
-      ScopedRankingsBlock(my_rankings, node);
-    }
+  for (auto& node : nodes) {
+    node = RankingsBlockHandle::BeforeFirst();
   }
-  my_rankings = nullptr;
-  nodes = {nullptr, nullptr, nullptr};
   list = List::NO_USE;
+  initialized = false;
 }
 
 Rankings::Rankings() = default;
@@ -427,87 +467,95 @@ void Rankings::UpdateRank(CacheRankingsBlock* node, List list) {
   Insert(node, list);
 }
 
-CacheRankingsBlock* Rankings::GetNext(CacheRankingsBlock* node, List list) {
-  ScopedRankingsBlock next(this);
+RankingsBlockHandle Rankings::GetNext(const RankingsBlockHandle& handle,
+                                      List list) {
+  if (handle.IsPastLast()) {
+    return RankingsBlockHandle::PastLast();
+  }
+
+  RankingsBlockHandle next;
+  CacheRankingsBlock* node = handle.get();
   if (!node) {
     Addr& my_head = heads_[list];
     if (!my_head.is_initialized())
-      return nullptr;
-    next.reset(new CacheRankingsBlock(backend_->File(my_head), my_head));
+      return RankingsBlockHandle::PastLast();
+    next = RankingsBlockHandle(*this, std::make_unique<CacheRankingsBlock>(
+                                          backend_->File(my_head), my_head));
   } else {
     if (!node->HasData())
       node->Load();
     Addr& my_tail = tails_[list];
     if (!my_tail.is_initialized())
-      return nullptr;
+      return RankingsBlockHandle::PastLast();
     if (my_tail.value() == node->address().value())
-      return nullptr;
+      return RankingsBlockHandle::PastLast();
     Addr address(node->Data()->next);
     if (address.value() == node->address().value())
-      return nullptr;  // Another tail? fail it.
-    next.reset(new CacheRankingsBlock(backend_->File(address), address));
+      return RankingsBlockHandle::PastLast();  // Another tail? fail it.
+    next = RankingsBlockHandle(*this, std::make_unique<CacheRankingsBlock>(
+                                          backend_->File(address), address));
   }
 
-  TrackRankingsBlock(next.get(), true);
 
   if (!GetRanking(next.get()))
-    return nullptr;
+    return RankingsBlockHandle::PastLast();
 
   ConvertToLongLived(next.get());
   if (node && !CheckSingleLink(node, next.get()))
-    return nullptr;
+    return RankingsBlockHandle::PastLast();
 
-  return next.release();
+  return next;
 }
 
-CacheRankingsBlock* Rankings::GetPrev(CacheRankingsBlock* node, List list) {
-  ScopedRankingsBlock prev(this);
+RankingsBlockHandle Rankings::GetPrev(const RankingsBlockHandle& handle,
+                                      List list) {
+  if (handle.IsBeforeFirst()) {
+    return RankingsBlockHandle::BeforeFirst();
+  }
+
+  RankingsBlockHandle prev;
+  CacheRankingsBlock* node = handle.get();
   if (!node) {
     Addr& my_tail = tails_[list];
     if (!my_tail.is_initialized())
-      return nullptr;
-    prev.reset(new CacheRankingsBlock(backend_->File(my_tail), my_tail));
+      return RankingsBlockHandle::BeforeFirst();
+    prev = RankingsBlockHandle(*this, std::make_unique<CacheRankingsBlock>(
+                                          backend_->File(my_tail), my_tail));
   } else {
     if (!node->HasData())
       node->Load();
     Addr& my_head = heads_[list];
     if (!my_head.is_initialized())
-      return nullptr;
+      return RankingsBlockHandle::BeforeFirst();
     if (my_head.value() == node->address().value())
-      return nullptr;
+      return RankingsBlockHandle::BeforeFirst();
     Addr address(node->Data()->prev);
     if (address.value() == node->address().value())
-      return nullptr;  // Another head? fail it.
-    prev.reset(new CacheRankingsBlock(backend_->File(address), address));
+      return RankingsBlockHandle::BeforeFirst();  // Another head? fail it.
+    prev = RankingsBlockHandle(*this, std::make_unique<CacheRankingsBlock>(
+                                          backend_->File(address), address));
   }
 
-  TrackRankingsBlock(prev.get(), true);
-
   if (!GetRanking(prev.get()))
-    return nullptr;
+    return RankingsBlockHandle::BeforeFirst();
 
   ConvertToLongLived(prev.get());
   if (node && !CheckSingleLink(prev.get(), node))
-    return nullptr;
+    return RankingsBlockHandle::BeforeFirst();
 
-  return prev.release();
+  return prev;
 }
 
-void Rankings::FreeRankingsBlock(CacheRankingsBlock* node) {
-  TrackRankingsBlock(node, false);
-}
+void RankingsIteratorTracker::TrackRankingsBlockHandle(
+    RankingsBlockHandle& handle,
+    bool start_tracking) {
+  IteratorPair current(handle.get()->address().value(), &handle);
 
-void Rankings::TrackRankingsBlock(CacheRankingsBlock* node,
-                                  bool start_tracking) {
-  if (!node)
-    return;
-
-  IteratorPair current(node->address().value(), node);
-
-  if (start_tracking)
+  if (start_tracking) {
     iterators_.push_back(current);
-  else
+  } else {
     iterators_.remove(current);
+  }
 }
 
 int Rankings::SelfCheck() {
@@ -875,9 +923,9 @@ bool Rankings::IsTail(CacheAddr addr, List* list) const {
 // of cache iterators and update all that are pointing to the given node.
 void Rankings::UpdateIterators(CacheRankingsBlock* node) {
   CacheAddr address = node->address().value();
-  for (auto& iterator : iterators_) {
-    if (iterator.first == address && iterator.second->HasData()) {
-      CacheRankingsBlock* other = iterator.second;
+  for (auto& iterator : iterators()) {
+    if (iterator.first == address && iterator.second->get()->HasData()) {
+      CacheRankingsBlock* other = iterator.second->get();
       if (other != node)
         *other->Data() = *node->Data();
     }
@@ -887,10 +935,30 @@ void Rankings::UpdateIterators(CacheRankingsBlock* node) {
 void Rankings::UpdateIteratorsForRemoved(CacheAddr address,
                                          CacheRankingsBlock* next) {
   CacheAddr next_addr = next->address().value();
-  for (auto& iterator : iterators_) {
-    if (iterator.first == address) {
-      iterator.first = next_addr;
-      iterator.second->CopyFrom(next);
+  if (next_addr == address) {
+    // Last entry got removed. Iterators should be moved to past-end state
+    // and their registrations removed.
+    IteratorList::iterator i = iterators().begin();
+    while (i != iterators().end()) {
+      RankingsBlockHandle* to_mark_past_end = nullptr;
+      if (i->first == address) {
+        to_mark_past_end = i->second.get();
+      }
+      ++i;
+
+      if (to_mark_past_end) {
+        // This call will remove the entry from `iterators()`.
+        *to_mark_past_end = RankingsBlockHandle::PastLast();
+      }
+    }
+  } else {
+    // An entry that's not at the end got removed; re-point iterators towards
+    // the next thing in the list.
+    for (auto& iterator : iterators()) {
+      if (iterator.first == address) {
+        iterator.first = next_addr;
+        iterator.second->get()->CopyFrom(next);
+      }
     }
   }
 }

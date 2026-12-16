@@ -3247,6 +3247,7 @@ target(_test_target_type, "net_unittests") {
     "disk_cache/blockfile/bitmap_unittest.cc",
     "disk_cache/blockfile/block_files_unittest.cc",
     "disk_cache/blockfile/mapped_file_unittest.cc",
+    "disk_cache/blockfile/rankings_unittest.cc",
     "disk_cache/blockfile/stats_unittest.cc",
     "disk_cache/blockfile/storage_block_unittest.cc",
     "disk_cache/cache_util_unittest.cc",

@@ -74,8 +74,7 @@ class Eviction {
   bool RemoveDeletedNode(CacheRankingsBlock* node);
 
   bool NodeIsOldEnough(CacheRankingsBlock* node, int list);
-  int SelectListByLength(
-      std::array<Rankings::ScopedRankingsBlock, kListsToSearch>& next);
+  int SelectListByLength(std::array<RankingsBlockHandle, kListsToSearch>& next);
 
   raw_ptr<BackendImpl> backend_ = nullptr;
   raw_ptr<Rankings> rankings_;
