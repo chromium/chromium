@@ -5,13 +5,19 @@
 #include "components/pdf/renderer/pdf_view_web_plugin_client.h"
 
 #include <memory>
+#include <string_view>
 #include <utility>
 
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/self_deleting.h"
 #include "base/memory/weak_ptr.h"
+#include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
 #include "content/public/renderer/content_renderer_client.h"
@@ -147,17 +153,30 @@ class PdfViewWebPluginClientTest : public content::RenderViewTest {
     return client;
   }
 
+  void FlushMainThreadTasks() {
+    base::RunLoop run_loop;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  void LoadPlugin(std::string_view html,
+                  base::OnceClosure on_destroy = base::DoNothing()) {
+    renderer_client_->SetNextPlugin(client_->GetWeakPtr(),
+                                    std::move(on_destroy));
+    LoadHTML(html);
+    ASSERT_TRUE(client_->PluginContainer());
+  }
+
   // Loads a page with a PDF plugin, focuses the frame with an active DOM
   // selection so Blink selection/IME queries force layout, and hides the plugin
   // element so the next layout update disposes `TestWebPlugin` and runs
   // `on_destroy`.
   void LoadPluginWithPendingDisposal(base::OnceClosure on_destroy) {
-    renderer_client_->SetNextPlugin(client_->GetWeakPtr(),
-                                    std::move(on_destroy));
-    LoadHTML(
+    LoadPlugin(
         "<div>hello</div>"
-        "<embed type=\"application/pdf\" width=\"100\" height=\"100\">");
-    ASSERT_TRUE(client_->PluginContainer());
+        "<embed type=\"application/pdf\" width=\"100\" height=\"100\">",
+        std::move(on_destroy));
     GetWebFrameWidget()->SetFocus(true);
     GetMainFrame()->View()->SetFocusedFrame(GetMainFrame());
     ASSERT_TRUE(GetMainFrame()->ExecuteCommand("SelectAll"));
@@ -180,6 +199,7 @@ TEST_F(PdfViewWebPluginClientTest, PostMessageWithNoContainerDoesNotCrash) {
   base::DictValue message;
   message.Set("type", "printPreviewLoaded");
   client_->PostMessage(std::move(message));
+  FlushMainThreadTasks();
 }
 
 // Verifies that PostMessage() does not crash after SetPluginContainer() has
@@ -191,6 +211,7 @@ TEST_F(PdfViewWebPluginClientTest,
   base::DictValue message;
   message.Set("type", "printPreviewLoaded");
   client_->PostMessage(std::move(message));
+  FlushMainThreadTasks();
 }
 
 TEST_F(PdfViewWebPluginClientTest, TextSelectionChangedDefersLayout) {
@@ -222,6 +243,79 @@ TEST_F(PdfViewWebPluginClientTest, UpdateSelectionBoundsDefersLayout) {
   EXPECT_FALSE(destroyed.IsReady());
 
   EXPECT_TRUE(destroyed.Wait());
+}
+
+TEST_F(PdfViewWebPluginClientTest, PostMessageDefersDeliveryAndPreservesOrder) {
+  LoadPlugin(
+      "<embed id=\"plugin\" type=\"application/pdf\" width=\"100\" "
+      "height=\"100\">");
+
+  ExecuteJavaScriptForTests(
+      "window.received = [];"
+      "document.getElementById('plugin').addEventListener('message', "
+      "e => window.received.push(e.data.type));");
+
+  client_->PostMessage(base::DictValue().Set("type", "first"));
+  client_->PostMessage(base::DictValue().Set("type", "second"));
+
+  int count = -1;
+  ASSERT_TRUE(
+      ExecuteJavaScriptAndReturnIntValue(u"window.received.length", &count));
+  EXPECT_EQ(0, count);
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    int current_count = -1;
+    return ExecuteJavaScriptAndReturnIntValue(u"window.received.length",
+                                              &current_count) &&
+           current_count == 2;
+  }));
+
+  int ordered = 0;
+  ASSERT_TRUE(ExecuteJavaScriptAndReturnIntValue(
+      u"window.received.join(',') === 'first,second' ? 1 : 0", &ordered));
+  EXPECT_EQ(1, ordered);
+}
+
+TEST_F(PdfViewWebPluginClientTest,
+       PostMessageCancelledWhenClientDestroyedBeforeTaskRuns) {
+  LoadPlugin("<embed type=\"application/pdf\" width=\"100\" height=\"100\">");
+
+  client_->PostMessage(base::DictValue().Set("type", "formFocusChange"));
+  client_.reset();
+
+  FlushMainThreadTasks();
+}
+
+TEST_F(PdfViewWebPluginClientTest,
+       PostMessageDoesNotCrashWhenPluginDetachedBeforeTaskRuns) {
+  base::test::TestFuture<void> destroyed;
+  LoadPlugin(
+      "<embed id=\"plugin\" type=\"application/pdf\" width=\"100\" "
+      "height=\"100\">",
+      destroyed.GetCallback());
+
+  ExecuteJavaScriptForTests(
+      "window.received = 0;"
+      "document.getElementById('plugin').addEventListener('message', "
+      "() => window.received++);");
+
+  client_->PostMessage(base::DictValue().Set("type", "formFocusChange"));
+  EXPECT_FALSE(destroyed.IsReady());
+
+  // Detach the plugin element before the deferred `DoPostMessage()` task runs.
+  ExecuteJavaScriptForTests(
+      "const plugin = document.getElementById('plugin');"
+      "plugin.style.display = 'none';"
+      "plugin.offsetTop;");
+  EXPECT_TRUE(destroyed.IsReady());
+  EXPECT_EQ(nullptr, client_->PluginContainer());
+
+  FlushMainThreadTasks();
+
+  int received = -1;
+  ASSERT_TRUE(
+      ExecuteJavaScriptAndReturnIntValue(u"window.received", &received));
+  EXPECT_EQ(0, received);
 }
 
 }  // namespace pdf

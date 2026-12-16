@@ -12,6 +12,7 @@
 #include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/values.h"
 #include "components/pdf/renderer/pdf_accessibility_tree.h"
@@ -95,27 +96,12 @@ blink::WebURL PdfViewWebPluginClient::CompleteURL(
 }
 
 void PdfViewWebPluginClient::PostMessage(base::DictValue message) {
-  if (!HasFrame() || !plugin_container_->GetDocument().IsActive() ||
-      blink::WebScriptForbiddenScope::IsForbidden()) {
-    return;
-  }
-
-  blink::WebLocalFrame* frame = GetFrame();
-  v8::Isolate::Scope isolate_scope(isolate_);
-  v8::HandleScope handle_scope(isolate_);
-  v8::Local<v8::Context> context = frame->MainWorldScriptContext();
-  if (context.IsEmpty()) {
-    return;
-  }
-  DCHECK_EQ(isolate_, v8::Isolate::GetCurrent());
-  v8::Context::Scope context_scope(context);
-
-  v8::Local<v8::Value> converted_message =
-      v8_value_converter_->ToV8Value(message, context);
-
-  blink::WebDOMMessageEvent dom_message(
-      blink::WebSerializedScriptValue::Serialize(isolate_, converted_message));
-  plugin_container_->EnqueueMessageEvent(dom_message);
+  // Defer to avoid re-entrancy or synchronous plugin destruction while callers
+  // are still on the stack.
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&PdfViewWebPluginClient::DoPostMessage,
+                     weak_factory_.GetWeakPtr(), std::move(message)));
 }
 
 void PdfViewWebPluginClient::Invalidate() {
@@ -319,6 +305,56 @@ PdfViewWebPluginClient::CreateAccessibilityDataHandler(
     blink::WebPluginContainer* plugin_container) {
   return std::make_unique<PdfAccessibilityTree>(
       render_frame_, action_handler, image_fetcher, plugin_container);
+}
+
+void PdfViewWebPluginClient::DoPostMessage(base::DictValue message) {
+  if (!HasFrame() || !plugin_container_->GetDocument().IsActive() ||
+      blink::WebScriptForbiddenScope::IsForbidden()) {
+    return;
+  }
+
+  base::WeakPtr<PdfViewWebPluginClient> weak_this = weak_factory_.GetWeakPtr();
+  blink::WebLocalFrame* frame = GetFrame();
+  v8::Isolate* isolate = isolate_;
+  v8::Isolate::Scope isolate_scope(isolate);
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> context = frame->MainWorldScriptContext();
+  // `MainWorldScriptContext()` may lazily initialize the WindowProxy and run
+  // context-creation hooks that detach the frame, deactivate the document, or
+  // destroy the plugin.
+  if (!weak_this || context.IsEmpty() || !HasFrame() ||
+      !plugin_container_->GetDocument().IsActive()) {
+    return;
+  }
+  DCHECK_EQ(isolate, v8::Isolate::GetCurrent());
+  v8::Context::Scope context_scope(context);
+
+  blink::WebSerializedScriptValue serialized_message;
+  {
+    v8::Isolate::DisallowJavascriptExecutionScope disallow_js(
+        isolate,
+        v8::Isolate::DisallowJavascriptExecutionScope::CRASH_ON_FAILURE);
+    v8::Local<v8::Value> converted_message =
+        v8_value_converter_->ToV8Value(message, context);
+    // Even under `DisallowJavascriptExecutionScope`, V8 sandbox corruption can
+    // still trigger C++ callbacks (such as `InterceptorInfo` callbacks) or GC
+    // that detach the plugin element and destroy `this`.
+    if (!weak_this) {
+      return;
+    }
+    serialized_message =
+        blink::WebSerializedScriptValue::Serialize(isolate, converted_message);
+  }
+  // `Serialize()` can similarly trigger C++ callbacks (such as `AccessorInfo`
+  // or `InterceptorInfo` getters, or host-object serialization) that destroy
+  // `this`, detach the frame, or deactivate the document.
+  if (!weak_this || !HasFrame() ||
+      !plugin_container_->GetDocument().IsActive()) {
+    return;
+  }
+
+  blink::WebDOMMessageEvent dom_message(serialized_message);
+  plugin_container_->EnqueueMessageEvent(dom_message);
 }
 
 void PdfViewWebPluginClient::DoTextSelectionChanged(
