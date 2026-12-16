@@ -16261,33 +16261,6 @@
             ]
         }
     ],
-    "PartitionAllocMemoryReclaimer": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "android_webview",
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Interval_8sec",
-                    "params": {
-                        "interval": "8s"
-                    },
-                    "enable_features": [
-                        "PartitionAllocMemoryReclaimer"
-                    ],
-                    "disable_features": [
-                        "PartitionAllocSortActiveSlotSpans"
-                    ]
-                }
-            ]
-        }
-    ],
     "PartitionAllocMemoryTagging": [
         {
             "platforms": [

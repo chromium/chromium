@@ -956,11 +956,6 @@ public final class ProductionSupportedFlagList {
                 BaseFeatures.PARTITION_ALLOC_LARGE_EMPTY_SLOT_SPAN_RING,
                 "Tuning memory allocator for speed - large empty slot span ring"),
         Flag.baseFeature(
-                BaseFeatures.PARTITION_ALLOC_MEMORY_RECLAIMER,
-                "Enables PartitionAlloc's MemoryReclaimer, which tries decommitting unused "
-                        + "system pages as much as possible so that other applications can "
-                        + "reuse the memory pages."),
-        Flag.baseFeature(
                 BaseFeatures.PARTITION_ALLOC_SCHEDULER_LOOP_QUARANTINE,
                 "Enables PartitionAlloc's FreeFlags::kSchedulerLoopQuarantine"),
         Flag.baseFeature(

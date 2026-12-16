@@ -246,11 +246,6 @@ MemoryReclaimerSupport::~MemoryReclaimerSupport() = default;
 MemoryReclaimerSupport::MemoryReclaimerSupport() = default;
 
 void MemoryReclaimerSupport::Start(scoped_refptr<TaskRunner> task_runner) {
-  if (!base::FeatureList::IsEnabled(
-          base::features::kPartitionAllocMemoryReclaimer)) {
-    return;
-  }
-
   // Can be called several times.
   if (has_pending_task_) {
     return;
@@ -299,11 +294,6 @@ void MemoryReclaimerSupport::Run() {
 
 // static
 TimeDelta MemoryReclaimerSupport::GetInterval() {
-  TimeDelta delay = features::kPartitionAllocMemoryReclaimerInterval.Get();
-  if (delay.is_positive()) {
-    return delay;
-  }
-
   return Microseconds(::partition_alloc::MemoryReclaimer::Instance()
                           ->GetRecommendedReclaimIntervalInMicroseconds());
 }

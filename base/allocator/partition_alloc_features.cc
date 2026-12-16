@@ -303,19 +303,10 @@ constinit const FeatureParam<BucketDistributionMode>
 #endif  // BUILDFLAG(IS_ANDROID) && defined(ARCH_CPU_32_BITS)
         &kPartitionAllocBucketDistributionOption};
 
-BASE_FEATURE(kPartitionAllocMemoryReclaimer, FEATURE_ENABLED_BY_DEFAULT);
-BASE_FEATURE_PARAM(TimeDelta,
-                   kPartitionAllocMemoryReclaimerInterval,
-                   &kPartitionAllocMemoryReclaimer,
-                   "interval",
-                   TimeDelta()  // Defaults to zero.
-);
-
 // Whether the periodic memory reclaim interval adapts to how much memory is
 // actually reclaimable, instead of running at a fixed cadence: back off while
 // there is little to decommit, so that idle processes wake up less often, and
-// ramp back up once there is a lot. Only consulted when
-// `kPartitionAllocMemoryReclaimerInterval` does not pin the interval.
+// ramp back up once there is a lot.
 BASE_FEATURE(kPartitionAllocAdaptiveMemoryReclaimInterval,
              FEATURE_DISABLED_BY_DEFAULT);
 // Bounds of the back-off. The interval starts at `default_interval` and stays

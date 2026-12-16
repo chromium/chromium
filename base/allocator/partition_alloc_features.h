@@ -171,9 +171,6 @@ BASE_EXPORT BASE_DECLARE_FEATURE_PARAM(BucketDistributionMode,
 
 BASE_EXPORT BASE_DECLARE_FEATURE(kPartitionAllocUseDenserDistribution);
 
-BASE_EXPORT BASE_DECLARE_FEATURE(kPartitionAllocMemoryReclaimer);
-BASE_EXPORT BASE_DECLARE_FEATURE_PARAM(TimeDelta,
-                                       kPartitionAllocMemoryReclaimerInterval);
 BASE_EXPORT BASE_DECLARE_FEATURE(kPartitionAllocAdaptiveMemoryReclaimInterval);
 BASE_EXPORT BASE_DECLARE_FEATURE_PARAM(
     TimeDelta,

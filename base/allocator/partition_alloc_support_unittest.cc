@@ -381,14 +381,11 @@ class MemoryReclaimerSupportTest : public ::testing::Test {
   }
 
  protected:
-  test::ScopedFeatureList feature_list_;
   base::test::SingleThreadTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
 };
 
 TEST_F(MemoryReclaimerSupportTest, StartSeveralTimes) {
-  test::ScopedFeatureList feature_list{
-      base::features::kPartitionAllocMemoryReclaimer};
   auto& instance = MemoryReclaimerSupport::Instance();
   EXPECT_FALSE(instance.has_pending_task_for_testing());
   instance.Start(task_environment_.GetMainThreadTaskRunner());
@@ -400,8 +397,6 @@ TEST_F(MemoryReclaimerSupportTest, StartSeveralTimes) {
 }
 
 TEST_F(MemoryReclaimerSupportTest, ForegroundToBackground) {
-  test::ScopedFeatureList feature_list{
-      base::features::kPartitionAllocMemoryReclaimer};
   auto& instance = MemoryReclaimerSupport::Instance();
   EXPECT_FALSE(instance.has_pending_task_for_testing());
   instance.Start(task_environment_.GetMainThreadTaskRunner());
@@ -422,8 +417,6 @@ TEST_F(MemoryReclaimerSupportTest, ForegroundToBackground) {
 }
 
 TEST_F(MemoryReclaimerSupportTest, ForegroundToBackgroundAndBack) {
-  test::ScopedFeatureList feature_list{
-      base::features::kPartitionAllocMemoryReclaimer};
   auto& instance = MemoryReclaimerSupport::Instance();
   instance.Start(task_environment_.GetMainThreadTaskRunner());
   task_environment_.FastForwardBy(
