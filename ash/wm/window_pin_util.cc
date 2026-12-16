@@ -4,6 +4,8 @@
 
 #include "ash/wm/window_pin_util.h"
 
+#include "ash/shell.h"
+#include "ash/wm/screen_pinning_controller.h"
 #include "ash/wm/window_state.h"
 #include "ash/wm/window_util.h"
 #include "chromeos/ui/base/window_pin_type.h"
@@ -44,6 +46,13 @@ bool IsWindowPinned(const aura::Window* window) {
   DCHECK(window);
   const ash::WindowState* state = ash::WindowState::Get(window);
   return state->IsPinned();
+}
+
+bool IsScreenPinned() {
+  const auto* screen_pinning_controller =
+      Shell::HasInstance() ? Shell::Get()->screen_pinning_controller()
+                           : nullptr;
+  return screen_pinning_controller && screen_pinning_controller->IsPinned();
 }
 
 }  // namespace ash

@@ -2,15 +2,21 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
+
 #include "ash/constants/ash_features.h"
 #include "ash/constants/chrome_pref_names.h"
 #include "ash/shell.h"
 #include "ash/webui/os_feedback_ui/url_constants.h"
 #include "ash/webui/sample_system_web_app_ui/url_constants.h"
+#include "ash/wm/window_pin_util.h"
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
+#include "chrome/browser/ash/os_feedback/os_feedback_screenshot_manager.h"
 #include "chrome/browser/ash/system_web_apps/system_web_app_manager.h"
 #include "chrome/browser/ash/system_web_apps/test_support/system_web_app_browsertest_base.h"
 #include "chrome/browser/ash/system_web_apps/test_support/system_web_app_integration_test.h"
@@ -22,16 +28,21 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "chromeos/ash/components/browser_delegate/browser_delegate.h"
 #include "components/prefs/pref_service.h"
+#include "components/services/app_service/public/cpp/app_launch_params.h"
+#include "components/services/app_service/public/cpp/launch_result.h"
 #include "components/webapps/browser/install_result_code.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/aura/window.h"
 #include "ui/base/base_window.h"
+#include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/display/test/display_manager_test_api.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/wm/core/window_util.h"
 #include "url/gurl.h"
 
 class OSFeedbackAppIntegrationTest : public ash::SystemWebAppIntegrationTest {
@@ -99,6 +110,16 @@ class OSFeedbackAppIntegrationTest : public ash::SystemWebAppIntegrationTest {
     ui::test::EventGenerator generator(ash::Shell::GetPrimaryRootWindow());
     generator.PressKeyAndModifierKeys(ui::VKEY_I,
                                       ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN);
+  }
+
+  bool LaunchFeedbackAndWaitForCallback() {
+    ash::SystemAppLaunchParams params;
+    params.url = feedback_url_;
+    base::test::TestFuture<apps::LaunchResult> future;
+    ash::LaunchSystemWebAppAsync(browser()->GetProfile(),
+                                 ash::SystemWebAppType::OS_FEEDBACK, params,
+                                 /*window_info=*/nullptr, future.GetCallback());
+    return future.Wait();
   }
 
   GURL feedback_url_;
@@ -212,6 +233,85 @@ IN_PROC_BROWSER_TEST_P(OSFeedbackAppIntegrationTest,
       GetManager().GetSystemApp(ash::SystemWebAppType::OS_FEEDBACK);
   EXPECT_FALSE(system_app->ShouldShowInLauncher());
   EXPECT_FALSE(system_app->ShouldShowInSearchAndShelf());
+}
+
+// Verifies that launching OS Feedback while a window is pinned does not open a
+// new Feedback window, and works again after unpinning.
+IN_PROC_BROWSER_TEST_P(OSFeedbackAppIntegrationTest, LaunchBlockedWhilePinned) {
+  WaitForTestSystemAppInstall();
+  GURL old_url = FindActiveUrl(browser());
+
+  aura::Window* window = browser()->GetWindow()->GetNativeWindow();
+  ash::PinWindow(window, /*trusted=*/true);
+
+  ASSERT_TRUE(LaunchFeedbackAndWaitForCallback());
+  EXPECT_EQ(nullptr, ash::OsFeedbackScreenshotManager::GetIfExists());
+  ExpectNoFeedbackAppLaunched(old_url);
+
+  ash::UnpinWindow(window);
+  EXPECT_TRUE(LaunchAndWait());
+}
+
+// Verifies that if a window is pinned while an OS Feedback screenshot is in
+// flight, the screenshot is dropped and no Feedback window opens.
+IN_PROC_BROWSER_TEST_P(OSFeedbackAppIntegrationTest,
+                       InFlightScreenshotDroppedWhenPinned) {
+  WaitForTestSystemAppInstall();
+  GURL old_url = FindActiveUrl(browser());
+
+  std::optional<apps::AppLaunchParams> params =
+      ash::CreateSystemWebAppLaunchParams(
+          browser()->GetProfile(), ash::SystemWebAppType::OS_FEEDBACK,
+          display::Screen::Get()->GetPrimaryDisplay().id());
+  ASSERT_TRUE(params.has_value());
+
+  // Start the launch synchronously while unpinned so TakeScreenshot() is in
+  // flight, then pin before the async snapshot callback runs.
+  EXPECT_EQ(nullptr,
+            ash::LaunchSystemWebAppImpl(browser()->GetProfile(),
+                                        ash::SystemWebAppType::OS_FEEDBACK,
+                                        feedback_url_, *params));
+
+  aura::Window* window = browser()->GetWindow()->GetNativeWindow();
+  ash::PinWindow(window, /*trusted=*/true);
+
+  // Coalesce a second callback onto the in-flight screenshot; callbacks run in
+  // FIFO order, so OSFeedbackAppDelegate::OnScreenshotTaken() has already run
+  // once this resolves.
+  base::test::TestFuture<bool> screenshot_future;
+  ash::OsFeedbackScreenshotManager::GetInstance()->TakeScreenshot(
+      screenshot_future.GetCallback());
+  EXPECT_TRUE(screenshot_future.Get());
+
+  EXPECT_EQ(
+      nullptr,
+      ash::OsFeedbackScreenshotManager::GetInstance()->GetScreenshotData());
+  ExpectNoFeedbackAppLaunched(old_url);
+
+  ash::UnpinWindow(window);
+}
+
+// Verifies that an existing OS Feedback window is not activated while another
+// window is pinned, and can be re-activated once unpinned.
+IN_PROC_BROWSER_TEST_P(OSFeedbackAppIntegrationTest,
+                       ExistingFeedbackNotActivatedWhilePinned) {
+  BrowserWindowInterface* feedback_browser = LaunchAndWait();
+  ASSERT_TRUE(feedback_browser);
+  aura::Window* feedback_window =
+      feedback_browser->GetWindow()->GetNativeWindow();
+
+  aura::Window* window = browser()->GetWindow()->GetNativeWindow();
+  wm::ActivateWindow(window);
+  ash::PinWindow(window, /*trusted=*/true);
+
+  ASSERT_TRUE(LaunchFeedbackAndWaitForCallback());
+  EXPECT_TRUE(wm::IsActiveWindow(window));
+  EXPECT_FALSE(wm::IsActiveWindow(feedback_window));
+
+  ash::UnpinWindow(window);
+  ASSERT_TRUE(LaunchFeedbackAndWaitForCallback());
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return wm::IsActiveWindow(feedback_window); }));
 }
 
 INSTANTIATE_SYSTEM_WEB_APP_MANAGER_TEST_SUITE_REGULAR_PROFILE_P(

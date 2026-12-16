@@ -27,6 +27,9 @@ ASH_EXPORT chromeos::WindowPinType GetWindowPinType(const aura::Window* window);
 // Returns true if the window is Pinned or TrustedPinned.
 ASH_EXPORT bool IsWindowPinned(const aura::Window* window);
 
+// Returns true if any window is currently Pinned or TrustedPinned.
+ASH_EXPORT bool IsScreenPinned();
+
 }  // namespace ash
 
 #endif  // ASH_WM_WINDOW_PIN_UTIL_H_

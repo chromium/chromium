@@ -47,6 +47,9 @@ bool CanShowFeedback(const Profile* profile);
 // the parent window. `bwi` should be nullptr if there are no currently open
 // browser windows.
 //
+// On ChromeOS, this is a no-op while a window is in pinned mode (e.g. locked
+// fullscreen).
+//
 // If `CanSubmitFeedback()` is false for the target profile, on Desktop
 // platforms (Win, Mac, Linux) a browser-modal dialog explaining that feedback
 // is disabled is shown when `kFeedbackDisabledDialog` is enabled and a suitable

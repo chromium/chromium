@@ -310,7 +310,11 @@ if (!is_android) {
 
     if (is_chromeos) {
       sources += [ "show_feedback_page_browsertest.cc" ]
-      deps += [ "//chromeos/ash/components/dbus/spaced" ]
+      deps += [
+        "//ash",
+        "//chromeos/ash/components/dbus/spaced",
+        "//ui/base",
+      ]
     }
 
     if (is_win || is_mac || is_linux) {

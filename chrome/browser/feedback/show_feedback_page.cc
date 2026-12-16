@@ -36,6 +36,7 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/webui/os_feedback_ui/url_constants.h"
+#include "ash/wm/window_pin_util.h"
 #include "base/functional/bind.h"
 #include "base/strings/strcat.h"
 #include "chrome/browser/ash/system_web_apps/system_web_app_manager.h"
@@ -265,6 +266,11 @@ void ShowFeedbackPageImpl(gfx::NativeWindow parent,
     LOG(ERROR) << "Cannot invoke feedback: No profile found!";
     return;
   }
+#if BUILDFLAG(IS_CHROMEOS)
+  if (ash::IsScreenPinned()) {
+    return;
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
   if (!CanSubmitFeedback(profile)) {
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
     ShowFeedbackDisabledDialog(parent, profile);

@@ -12,6 +12,7 @@
 #include "ash/shell.h"
 #include "ash/webui/grit/ash_os_feedback_resources.h"
 #include "ash/webui/os_feedback_ui/url_constants.h"
+#include "ash/wm/window_pin_util.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/metrics/histogram_macros.h"
 #include "chrome/browser/ash/os_feedback/os_feedback_screenshot_manager.h"
@@ -110,9 +111,9 @@ ash::BrowserDelegate* OSFeedbackAppDelegate::LaunchAndNavigateSystemWebApp(
     web_app::WebAppProvider* provider,
     const GURL& url,
     const apps::AppLaunchParams& params) const {
-  // This check is needed to enforce the policy no matter how and from where the
-  // feedback tool is to be launched.
-  if (IsUserFeedbackAllowed(profile)) {
+  // This check is needed to enforce policy and pinned-window restrictions no
+  // matter how and from where the feedback tool is to be launched.
+  if (IsUserFeedbackAllowed(profile) && !ash::IsScreenPinned()) {
     // Check whether the feedback app is opened already. If yes, just show it.
     ash::BrowserDelegate* browser = ash::FindSystemWebAppBrowser(
         profile, ash::SystemWebAppType::OS_FEEDBACK, ash::BrowserType::kApp);
@@ -148,6 +149,15 @@ void OSFeedbackAppDelegate::OnScreenshotTaken(Profile* profile,
                                               GURL url,
                                               apps::AppLaunchParams params,
                                               bool status) const {
+  if (ash::IsScreenPinned()) {
+    // Only delete when this call captured the screenshot; `status` is false
+    // when capture fails or an earlier launch already holds screenshot data.
+    if (status) {
+      ash::OsFeedbackScreenshotManager::GetInstance()->DeleteScreenshotData();
+    }
+    return;
+  }
+
   // Place new windows on the specified display.
   display::ScopedDisplayForNewWindows scoped_display(params.display_id);
 

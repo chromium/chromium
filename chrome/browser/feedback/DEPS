@@ -2,5 +2,11 @@ specific_include_rules = {
   "feedback_dialog_utils\\.cc": [
     "+ash/multi_user/multi_user_window_manager.h",
     "+ash/shell.h",
-  ]
+  ],
+  "show_feedback_page\\.cc": [
+    "+ash/wm/window_pin_util.h",
+  ],
+  "show_feedback_page_browsertest\\.cc": [
+    "+ash/wm/window_pin_util.h",
+  ],
 }

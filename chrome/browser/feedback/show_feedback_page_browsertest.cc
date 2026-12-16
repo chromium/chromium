@@ -6,6 +6,7 @@
 
 #include "ash/constants/ash_features.h"
 #include "ash/webui/os_feedback_ui/url_constants.h"
+#include "ash/wm/window_pin_util.h"
 #include "base/json/json_writer.h"
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
@@ -27,6 +28,8 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/aura/window.h"
+#include "ui/base/base_window.h"
 #include "url/gurl.h"
 
 namespace ash {
@@ -357,6 +360,29 @@ IN_PROC_BROWSER_TEST_F(ShowFeedbackPageBrowserTest, FeedbackFlowAI) {
                            /*autofill_metadata=*/base::DictValue());
   EXPECT_EQ(chrome::kChromeUIFeedbackURL,
             FeedbackDialog::GetInstanceForTest()->GetDialogContentURL());
+}
+
+IN_PROC_BROWSER_TEST_F(ShowFeedbackPageBrowserTest, BlockedWhileWindowPinned) {
+  base::HistogramTester histogram_tester;
+  aura::Window* window = browser()->GetWindow()->GetNativeWindow();
+  ash::PinWindow(window, /*trusted=*/true);
+
+  chrome::ShowFeedbackPage(browser(), feedback::kFeedbackSourceReadingMode, "",
+                           "", "", "");
+  chrome::ShowFeedbackPage(GURL("about:blank"), browser()->GetProfile(),
+                           feedback::kFeedbackSourceBrowserCommand, "", "", "",
+                           "");
+  chrome::ShowFeedbackPage(browser(), feedback::kFeedbackSourceAI, "", "", "",
+                           "");
+  histogram_tester.ExpectTotalCount("Feedback.RequestSource", 0);
+  histogram_tester.ExpectTotalCount("Feedback.NotAllowed.RequestSource", 0);
+  EXPECT_EQ(nullptr, FeedbackDialog::GetInstanceForTest());
+
+  ash::UnpinWindow(window);
+  chrome::ShowFeedbackPage(browser(), feedback::kFeedbackSourceReadingMode, "",
+                           "", "", "");
+  histogram_tester.ExpectUniqueSample("Feedback.RequestSource",
+                                      feedback::kFeedbackSourceReadingMode, 1);
 }
 
 }  // namespace ash
