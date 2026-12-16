@@ -864,4 +864,58 @@ public class EnterpriseSignalsDisclaimerInstrumentationTest {
         mSigninTestRule.addAccountThenSignin(TestAccounts.MANAGED_ACCOUNT);
         waitForDisclaimerVisible();
     }
+
+    @Test
+    @LargeTest
+    @CommandLineFlags.Add(ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE)
+    public void consentFlippedExternallyHidesDisclaimer() {
+        final StartupEnterpriseSignalsDisclaimerController controller =
+                createControllerAndShowDisclaimer();
+        final Profile profile = mActivityTestRule.getProfile(/* incognito= */ false);
+
+        // Flip consent for a different account first: the disclaimer should remain visible.
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        ManagedBrowserUtils.setUserAcceptedAccountManagement(
+                                profile, MANAGED_ACCOUNT_2.getGaiaId(), true));
+        waitForDisclaimerVisible();
+
+        // Flip consent for the active account: the disclaimer should be destroyed immediately.
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        ManagedBrowserUtils.setUserAcceptedAccountManagement(
+                                profile, TestAccounts.MANAGED_ACCOUNT.getGaiaId(), true));
+        waitForDisclaimerNotShowing();
+
+        Assert.assertNotNull(mSigninTestRule.getPrimaryAccount());
+        ThreadUtils.runOnUiThreadBlocking(controller::destroy);
+    }
+
+    @Test
+    @LargeTest
+    @CommandLineFlags.Add(ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE)
+    public void consentFlippedExternallyCancelsQueuedDisclaimer() {
+        final FakeDialog fakeDialog = showFakeDialog();
+        Assert.assertTrue(ThreadUtils.runOnUiThreadBlocking(fakeDialog::isShowing));
+
+        final StartupEnterpriseSignalsDisclaimerController controller = createController();
+        Assert.assertNotNull(controller);
+        Assert.assertTrue(maybeShow(controller, ShownOn.STARTUP));
+        Assert.assertTrue(ThreadUtils.runOnUiThreadBlocking(controller::isDisclaimerActive));
+
+        // Flip consent for the active account while the disclaimer is queued.
+        final Profile profile = mActivityTestRule.getProfile(/* incognito= */ false);
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        ManagedBrowserUtils.setUserAcceptedAccountManagement(
+                                profile, TestAccounts.MANAGED_ACCOUNT.getGaiaId(), true));
+        Assert.assertFalse(ThreadUtils.runOnUiThreadBlocking(controller::isDisclaimerActive));
+
+        // Close the blocking dialog and verify the disclaimer is never shown.
+        ThreadUtils.runOnUiThreadBlocking(fakeDialog::close);
+        waitForDisclaimerNotShowing();
+
+        Assert.assertNotNull(mSigninTestRule.getPrimaryAccount());
+        ThreadUtils.runOnUiThreadBlocking(controller::destroy);
+    }
 }

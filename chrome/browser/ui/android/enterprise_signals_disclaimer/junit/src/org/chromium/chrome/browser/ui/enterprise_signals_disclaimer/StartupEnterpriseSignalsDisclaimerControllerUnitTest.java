@@ -19,6 +19,7 @@ import static org.mockito.Mockito.when;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.jni_zero.JniUniquePtr;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -42,6 +43,9 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.enterprise.util.ManagedBrowserUtils;
 import org.chromium.chrome.browser.enterprise.util.ManagedBrowserUtilsJni;
+import org.chromium.chrome.browser.enterprise.util.ManagementAcceptanceObserver;
+import org.chromium.chrome.browser.enterprise.util.ManagementAcceptanceObserver.NativeManagementAcceptanceObserver;
+import org.chromium.chrome.browser.enterprise.util.ManagementAcceptanceObserverJni;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -73,8 +77,11 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
     @Mock private HostFactory mHostFactory;
     @Mock private Callback<String> mShowInfoPageCallback;
     @Mock private ManagedBrowserUtils.Natives mManagedBrowserUtilsJniMock;
+    @Mock private ManagementAcceptanceObserver.Natives mManagementAcceptanceObserverJniMock;
+    @Mock private JniUniquePtr<NativeManagementAcceptanceObserver> mNativeObserverMock;
 
     @Captor private ArgumentCaptor<Consumer<Integer>> mDismissalCallbackCaptor;
+    @Captor private ArgumentCaptor<Callback<Boolean>> mAcceptanceCallbackCaptor;
 
     private final FakeIdentityManager mIdentityManager = new FakeIdentityManager();
     private AppCompatActivity mActivity;
@@ -82,6 +89,7 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
     @Before
     public void setUp() {
         ManagedBrowserUtilsJni.setInstanceForTesting(mManagedBrowserUtilsJniMock);
+        ManagementAcceptanceObserverJni.setInstanceForTesting(mManagementAcceptanceObserverJniMock);
         IdentityServicesProvider.setSigninManagerForTesting(mSigninManager);
 
         mActivity = Robolectric.buildActivity(AppCompatActivity.class).get();
@@ -92,6 +100,9 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
                 .when(mCoordinatorFactory.create(any(), any(), any(), anyInt(), any()))
                 .thenReturn(mCoordinator);
         lenient().when(mHostFactory.create(anyInt(), any(), any())).thenReturn(mHost);
+        lenient()
+                .when(mManagementAcceptanceObserverJniMock.init(any(), any(), any()))
+                .thenReturn(mNativeObserverMock);
 
         mIdentityManager.setPrimaryAccount(TestAccounts.ACCOUNT1);
     }
@@ -99,6 +110,7 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
     @After
     public void tearDown() {
         ManagedBrowserUtilsJni.setInstanceForTesting(null);
+        ManagementAcceptanceObserverJni.setInstanceForTesting(null);
     }
 
     private StartupEnterpriseSignalsDisclaimerController createController() {
@@ -288,6 +300,7 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
         verifyCoordinatorCreated(times(1));
         verifyHostCreated(times(1));
         verify(mHost, times(1)).show();
+        controller.destroy();
     }
 
     @Test
@@ -432,6 +445,7 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
 
         verifyCoordinatorCreated(times(1));
         verifyHostCreated(times(1));
+        controller.destroy();
     }
 
     @Test
@@ -660,5 +674,108 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
         verify(mSigninManager, never()).signOut(anyInt());
         verify(mManagedBrowserUtilsJniMock, never())
                 .setUserAcceptedAccountManagement(any(), any(), anyBoolean());
+    }
+
+    @Test
+    public void managementAcceptedExternally_destroysDisclaimerAndObserver() {
+        when(mHost.isActive()).thenReturn(true);
+        when(mManagementAcceptanceObserverJniMock.init(
+                        eq(mProfile), eq(TestAccounts.ACCOUNT1.getGaiaId()), any()))
+                .thenReturn(mNativeObserverMock);
+
+        StartupEnterpriseSignalsDisclaimerController controller = createManagedControllerAndShow();
+
+        verify(mManagementAcceptanceObserverJniMock)
+                .init(
+                        eq(mProfile),
+                        eq(TestAccounts.ACCOUNT1.getGaiaId()),
+                        mAcceptanceCallbackCaptor.capture());
+
+        mAcceptanceCallbackCaptor.getValue().onResult(true);
+
+        verify(mNativeObserverMock, times(1)).destroy();
+        verify(mCoordinator, times(1)).destroy();
+        verify(mHost, times(1)).destroy();
+        verify(mSigninManager, never()).signOut(anyInt());
+        verify(mManagedBrowserUtilsJniMock, never())
+                .setUserAcceptedAccountManagement(any(), any(), anyBoolean());
+
+        // Subsequent destroy must not double-free the native observer.
+        controller.destroy();
+        verify(mNativeObserverMock, times(1)).destroy();
+    }
+
+    @Test
+    public void managementAcceptanceCallbackFalse_keepsDisclaimerActive() {
+        when(mHost.isActive()).thenReturn(true);
+        when(mManagementAcceptanceObserverJniMock.init(any(), any(), any()))
+                .thenReturn(mNativeObserverMock);
+
+        StartupEnterpriseSignalsDisclaimerController controller = createManagedControllerAndShow();
+
+        verify(mManagementAcceptanceObserverJniMock)
+                .init(any(), any(), mAcceptanceCallbackCaptor.capture());
+
+        mAcceptanceCallbackCaptor.getValue().onResult(false);
+
+        verify(mNativeObserverMock, never()).destroy();
+        verify(mCoordinator, never()).destroy();
+        verify(mHost, never()).destroy();
+        controller.destroy();
+    }
+
+    @Test
+    public void destroy_destroysManagementAcceptanceObserver() {
+        when(mHost.isActive()).thenReturn(true);
+        when(mManagementAcceptanceObserverJniMock.init(any(), any(), any()))
+                .thenReturn(mNativeObserverMock);
+
+        StartupEnterpriseSignalsDisclaimerController controller = createManagedControllerAndShow();
+
+        controller.destroy();
+
+        verify(mNativeObserverMock, times(1)).destroy();
+    }
+
+    @Test
+    public void onSignedOut_destroysManagementAcceptanceObserver() {
+        when(mHost.isActive()).thenReturn(true);
+        when(mManagementAcceptanceObserverJniMock.init(any(), any(), any()))
+                .thenReturn(mNativeObserverMock);
+
+        StartupEnterpriseSignalsDisclaimerController controller = createManagedControllerAndShow();
+
+        controller.onSignedOut();
+
+        verify(mNativeObserverMock, times(1)).destroy();
+    }
+
+    @Test
+    public void onDismissed_destroysManagementAcceptanceObserver() {
+        when(mHost.isActive()).thenReturn(true);
+        when(mManagementAcceptanceObserverJniMock.init(any(), any(), any()))
+                .thenReturn(mNativeObserverMock);
+
+        createManagedControllerAndShow();
+
+        simulateHostDismissed(DismissalCause.TAPPED_ACCEPT);
+
+        verify(mNativeObserverMock, times(1)).destroy();
+    }
+
+    @Test
+    public void maybeShow_dismissedSynchronouslyDuringShow_doesNotCreateObserver() {
+        lenient().when(mHost.isActive()).thenReturn(true);
+        doAnswer(
+                        invocation -> {
+                            simulateHostDismissed(DismissalCause.TAPPED_ACCEPT);
+                            return null;
+                        })
+                .when(mHost)
+                .show();
+
+        createManagedControllerAndShow();
+
+        verify(mManagementAcceptanceObserverJniMock, never()).init(any(), any(), any());
     }
 }

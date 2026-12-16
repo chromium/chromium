@@ -12,6 +12,7 @@ import org.chromium.base.CommandLine;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.enterprise.util.ManagedBrowserUtils;
+import org.chromium.chrome.browser.enterprise.util.ManagementAcceptanceObserver;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -42,6 +43,7 @@ public class StartupEnterpriseSignalsDisclaimerController
         extends EnterpriseSignalsDisclaimerController implements SigninManager.SignInStateObserver {
     private final Profile mProfile;
     private final SigninManager mSigninManager;
+    private @Nullable ManagementAcceptanceObserver mManagementAcceptanceObserver;
 
     /**
      * Creates an instance of {@link StartupEnterpriseSignalsDisclaimerController} for non-OTR
@@ -159,27 +161,50 @@ public class StartupEnterpriseSignalsDisclaimerController
             return false;
         }
 
-        return show(
-                identityManager,
-                primaryAccountInfo.getId(),
-                shownOn,
-                new Listener() {
-                    @Override
-                    public void onAccepted() {
-                        onDisclaimerAccepted(gaiaId);
-                    }
+        boolean shown =
+                show(
+                        identityManager,
+                        primaryAccountInfo.getId(),
+                        shownOn,
+                        new Listener() {
+                            @Override
+                            public void onAccepted() {
+                                onDisclaimerAccepted(gaiaId);
+                            }
 
-                    @Override
-                    public void onDeclined() {
-                        onDisclaimerDeclined();
-                    }
-                });
+                            @Override
+                            public void onDeclined() {
+                                onDisclaimerDeclined();
+                            }
+                        });
+        if (shown && isDisclaimerActive()) {
+            mManagementAcceptanceObserver =
+                    new ManagementAcceptanceObserver(
+                            mProfile,
+                            gaiaId,
+                            accepted -> {
+                                if (accepted) {
+                                    destroyDisclaimer();
+                                }
+                            });
+        }
+        return shown;
     }
 
     @Override
     public void destroy() {
         mSigninManager.removeSignInStateObserver(this);
         super.destroy();
+    }
+
+    @Override
+    protected void destroyDisclaimer() {
+        if (mManagementAcceptanceObserver != null) {
+            var observer = mManagementAcceptanceObserver;
+            mManagementAcceptanceObserver = null;
+            observer.destroy();
+        }
+        super.destroyDisclaimer();
     }
 
     // SignInStateObserver implementation.
