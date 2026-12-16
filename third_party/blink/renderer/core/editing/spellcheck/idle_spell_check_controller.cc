@@ -339,11 +339,7 @@ bool IdleSpellCheckController::NeedsHotModeCheckingUnderCurrentSelection()
       return false;
     }
   }
-  const auto* element = DynamicTo<Element>(HighestEditableRoot(position));
-  if (!element) {
-    return false;
-  }
-  return !cold_mode_requester_->HasFullyChecked(*element);
+  return !cold_mode_requester_->HasFullyChecked(*root_editable);
 }
 
 void IdleSpellCheckController::HotModeInvocation(IdleDeadline* deadline) {

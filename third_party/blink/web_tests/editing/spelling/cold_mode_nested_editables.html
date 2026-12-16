@@ -28,4 +28,26 @@ spellcheck_test(
       needsFullCheck: true
     }
 );
+
+spellcheck_test(
+    [
+      '<div contenteditable>zz ',
+      '<span contenteditable="false">zz ',
+      '<span contenteditable id="target">zz</span>',
+      ' zz</span>',
+      ' zz</div>'
+    ].join(''),
+    document => document.getElementById('target').focus(),
+    [
+      '<div contenteditable>zz ',
+      '<span contenteditable="false">zz ',
+      '<span contenteditable id="target">#zz#</span>',
+      ' zz</span>',
+      ' zz</div>'
+    ].join(''),
+    {
+      title: 'Cold mode excludes unfocused outer editable text when nested editable is focused',
+      needsFullCheck: true
+    }
+);
 </script>

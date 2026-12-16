@@ -48,9 +48,7 @@ class ColdModeSpellCheckRequester
   bool HasFullyChecked(const Element& element) const {
     return fully_checked_root_editables_.Contains(&element);
   }
-  void RemoveFromFullyChecked(const Element& element) {
-    fully_checked_root_editables_.erase(&element);
-  }
+  void RemoveFromFullyChecked(const Element& element);
 
   // Drops the cache of editables that have been fully spell-checked, so the
   // next cold-mode pass re-visits every editable root from scratch. Use after

@@ -8,6 +8,7 @@
 
 #include <initializer_list>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "base/test/metrics/histogram_tester.h"
@@ -19,6 +20,7 @@
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/range.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/dom/text.h"
 #include "third_party/blink/renderer/core/editing/commands/undo_stack.h"
 #include "third_party/blink/renderer/core/editing/commands/undo_step.h"
 #include "third_party/blink/renderer/core/editing/dom_selection.h"
@@ -795,11 +797,271 @@ TEST_P(IdleSpellCheckControllerRequestTextTest,
       ASSERT_NO_FATAL_FAILURE(RunColdModeChecking(expect_cold_check));
       if (expect_cold_check) {
         ASSERT_EQ(1u, client_.Texts().size());
-        // Cold checks can include text from the enclosing editor.
         EXPECT_TRUE(client_.Texts().front().contains("zzxq notaword"));
+        EXPECT_FALSE(client_.Texts().front().contains("outer text"));
       }
     }
   }
+}
+
+TEST_P(IdleSpellCheckControllerRequestTextTest,
+       NestedColdModeChecksOnlyFocusedRootEditable) {
+  for (const char* html :
+       {"<div>outsideword</div>"
+        "<div id='outer' contenteditable spellcheck='true'>outerword "
+        "<div contenteditable='false'>noneditableword "
+        "<div id='inner' contenteditable spellcheck='true'>innerword zzxq</div>"
+        "<div contenteditable spellcheck='true'>otherword</div></div>"
+        " trailing outerword</div>"
+        "<div>outsideword</div>",
+        "<span>outsideword </span>"
+        "<span id='outer' contenteditable spellcheck='true'>outerword "
+        "<span contenteditable='false'>noneditableword "
+        "<span id='inner' contenteditable spellcheck='true'>innerword "
+        "zzxq</span>"
+        "<span contenteditable spellcheck='true'>otherword</span></span>"
+        " trailing outerword</span>"
+        "<span> outsideword</span>"}) {
+    SCOPED_TRACE(html);
+    IdleChecker().Deactivate();
+    SetBodyContent(html);
+    LocalFrame::NotifyUserActivation(
+        &GetFrame(), mojom::UserActivationNotificationType::kTest);
+    Element* inner = QuerySelector("#inner");
+    ASSERT_NO_FATAL_FAILURE(
+        FocusEditableAtEnd(*inner, mojom::blink::FocusType::kMouse));
+
+    client_.Clear();
+    ASSERT_NO_FATAL_FAILURE(RunHotModeChecking(true));
+    ASSERT_FALSE(client_.Texts().empty());
+
+    client_.Clear();
+    ASSERT_NO_FATAL_FAILURE(RunColdModeChecking(true));
+    EXPECT_EQ(State::kInactive, IdleChecker().GetState());
+    ASSERT_EQ(1u, client_.Texts().size());
+    EXPECT_TRUE(client_.Texts().front().contains("innerword"));
+    EXPECT_FALSE(client_.Texts().front().contains("outerword"));
+    EXPECT_FALSE(client_.Texts().front().contains("noneditableword"));
+    EXPECT_FALSE(client_.Texts().front().contains("otherword"));
+    EXPECT_FALSE(client_.Texts().front().contains("trailing"));
+    EXPECT_FALSE(client_.Texts().front().contains("outsideword"));
+
+    // Selection movement within the fully-checked inner root should hit the
+    // cold-mode cache and skip hot-mode rechecking.
+    client_.Clear();
+    GetFrame().Selection().SetSelection(
+        SelectionInDomTree::Builder()
+            .Collapse(Position(inner->firstChild(), 1))
+            .Build(),
+        SetSelectionOptions::Builder().SetDoNotSetFocus(true).Build());
+    UpdateAllLifecyclePhasesForTest();
+    ASSERT_NO_FATAL_FAILURE(RunHotModeChecking(false));
+    EXPECT_TRUE(client_.Texts().empty());
+    ASSERT_NO_FATAL_FAILURE(RunColdModeChecking(false));
+    EXPECT_TRUE(client_.Texts().empty());
+
+    // A small DOM change triggers cold-mode local checking, whose sentence
+    // expansion must stay within the inner root.
+    inner->appendChild(GetDocument().createTextNode(" more"),
+                       ASSERT_NO_EXCEPTION);
+    UpdateAllLifecyclePhasesForTest();
+    IdleChecker().RespondToChangedContents();
+    client_.Clear();
+    ASSERT_NO_FATAL_FAILURE(RunHotModeChecking(true));
+
+    client_.Clear();
+    ASSERT_NO_FATAL_FAILURE(RunColdModeChecking(true));
+    ASSERT_EQ(1u, client_.Texts().size());
+    EXPECT_TRUE(client_.Texts().front().contains("innerword"));
+    EXPECT_TRUE(client_.Texts().front().contains("more"));
+    EXPECT_FALSE(client_.Texts().front().contains("outerword"));
+    EXPECT_FALSE(client_.Texts().front().contains("noneditableword"));
+    EXPECT_FALSE(client_.Texts().front().contains("otherword"));
+    EXPECT_FALSE(client_.Texts().front().contains("trailing"));
+
+    // Emptying the inner root must not expand local checking into the outer
+    // editable.
+    inner->setTextContent("");
+    GetFrame().Selection().SetSelection(
+        SelectionInDomTree::Builder().Collapse(Position(inner, 0)).Build(),
+        SetSelectionOptions::Builder().SetDoNotSetFocus(true).Build());
+    UpdateAllLifecyclePhasesForTest();
+    IdleChecker().RespondToChangedContents();
+    client_.Clear();
+    ASSERT_NO_FATAL_FAILURE(RunHotModeChecking(false));
+    if (IdleChecker().GetState() == State::kColdModeTimerStarted) {
+      ASSERT_NO_FATAL_FAILURE(RunColdModeChecking(false));
+    }
+    EXPECT_TRUE(client_.Texts().empty());
+
+    // Focusing the outer editor afterwards should still check it because only
+    // the inner root was marked fully checked.
+    Element* outer = QuerySelector("#outer");
+    ASSERT_NO_FATAL_FAILURE(
+        FocusEditableAtEnd(*outer, mojom::blink::FocusType::kMouse));
+    client_.Clear();
+    ASSERT_NO_FATAL_FAILURE(RunHotModeChecking(true));
+    client_.Clear();
+    ASSERT_NO_FATAL_FAILURE(RunColdModeChecking(true));
+    ASSERT_FALSE(client_.Texts().empty());
+    EXPECT_TRUE(client_.Texts().front().contains("outerword"));
+  }
+}
+
+TEST_P(IdleSpellCheckControllerRequestTextTest,
+       ChunkedNestedColdModeStaysWithinInnerRoot) {
+  for (bool with_sentence_breaks : {true, false}) {
+    SCOPED_TRACE(with_sentence_breaks);
+    IdleChecker().Deactivate();
+    SetBodyContent(
+        "<span>outsideword </span>"
+        "<span contenteditable spellcheck='true'>outerword "
+        "<span contenteditable='false'>noneditableword "
+        "<span id='inner' contenteditable spellcheck='true'></span>"
+        "<span contenteditable spellcheck='true'>otherword</span></span>"
+        " trailing outerword</span>"
+        "<span> outsideword</span>");
+    std::string contents =
+        with_sentence_breaks ? "starttoken. " : "starttoken ";
+    for (int i = 0; i < 600; ++i) {
+      contents += with_sentence_breaks ? "innerword zzxq. Another sentence. "
+                                       : "innerword zzxq another word ";
+    }
+    contents += with_sentence_breaks ? "endtoken." : "endtoken";
+    Element* inner = QuerySelector("#inner");
+    inner->setTextContent(String::FromUtf8(contents));
+    LocalFrame::NotifyUserActivation(
+        &GetFrame(), mojom::UserActivationNotificationType::kTest);
+    ASSERT_NO_FATAL_FAILURE(
+        FocusEditableAtEnd(*inner, mojom::blink::FocusType::kMouse));
+    GetFrame().Selection().SetSelection(
+        SelectionInDomTree::Builder()
+            .Collapse(Position(inner->firstChild(), 100))
+            .Build(),
+        SetSelectionOptions::Builder().SetDoNotSetFocus(true).Build());
+    UpdateAllLifecyclePhasesForTest();
+
+    ASSERT_NO_FATAL_FAILURE(RunHotModeChecking(true));
+
+    client_.Clear();
+    ASSERT_NO_FATAL_FAILURE(RunColdModeChecking(true));
+    EXPECT_EQ(State::kInactive, IdleChecker().GetState());
+    ASSERT_FALSE(client_.Texts().empty());
+    if (with_sentence_breaks) {
+      EXPECT_GT(client_.Texts().size(), 1u);
+    }
+    EXPECT_TRUE(client_.Texts().front().starts_with("starttoken"));
+    EXPECT_TRUE(client_.Texts().back().ends_with(
+        with_sentence_breaks ? "endtoken." : "endtoken"));
+    std::string combined;
+    for (const String& chunk : client_.Texts()) {
+      EXPECT_FALSE(chunk.contains("outerword"));
+      EXPECT_FALSE(chunk.contains("noneditableword"));
+      EXPECT_FALSE(chunk.contains("otherword"));
+      EXPECT_FALSE(chunk.contains("trailing"));
+      EXPECT_FALSE(chunk.contains("outsideword"));
+      combined += chunk.Utf8();
+    }
+    EXPECT_EQ(contents, combined);
+  }
+}
+
+// Verifies that cold-mode checking on the nested inline editable DOM from
+// crrev.com/c/1080215 sends only the focused inner editable's text and does
+// not crash.
+TEST_P(IdleSpellCheckControllerRequestTextTest,
+       NestedInlineEditableDoesNotCrashOrCheckOuterText) {
+  std::string long_outer_text;
+  for (int i = 0; i < 20; ++i) {
+    long_outer_text += " outerword ";
+  }
+  SetBodyContent("<div contenteditable spellcheck='true'>" + long_outer_text +
+                 "<span contenteditable='false'>noneditableword "
+                 "<span contenteditable spellcheck='true' "
+                 "id='target'>innerword</span> noneditableword</span>" +
+                 long_outer_text + "</div>");
+  LocalFrame::NotifyUserActivation(
+      &GetFrame(), mojom::UserActivationNotificationType::kTest);
+  ASSERT_NO_FATAL_FAILURE(FocusEditableAtEnd(*QuerySelector("#target"),
+                                             mojom::blink::FocusType::kMouse));
+  ASSERT_NO_FATAL_FAILURE(RunHotModeChecking(true));
+
+  client_.Clear();
+  ASSERT_NO_FATAL_FAILURE(RunColdModeChecking(true));
+  EXPECT_EQ(State::kInactive, IdleChecker().GetState());
+  ASSERT_EQ(1u, client_.Texts().size());
+  EXPECT_EQ("innerword", client_.Texts().front());
+}
+
+TEST_P(IdleSpellCheckControllerRequestTextTest,
+       DisablingAncestorSpellcheckInvalidatesNestedColdModeCache) {
+  std::string long_inner_text = "startmisspell. ";
+  for (int i = 0; i < 30; ++i) {
+    long_inner_text += "Another sentence. ";
+  }
+  long_inner_text += "endmisspell.";
+
+  SetBodyContent(
+      "<div id='outer' contenteditable spellcheck='true'>outerword "
+      "<div contenteditable='false'>"
+      "<div id='inner' contenteditable spellcheck='true'>" +
+      long_inner_text + "</div></div></div>");
+  LocalFrame::NotifyUserActivation(
+      &GetFrame(), mojom::UserActivationNotificationType::kTest);
+  Element* outer = QuerySelector("#outer");
+  Element* inner = QuerySelector("#inner");
+  ASSERT_NO_FATAL_FAILURE(
+      FocusEditableAtEnd(*inner, mojom::blink::FocusType::kMouse));
+  GetFrame().Selection().SetSelection(
+      SelectionInDomTree::Builder()
+          .Collapse(Position(inner->firstChild(), 1))
+          .Build(),
+      SetSelectionOptions::Builder().SetDoNotSetFocus(true).Build());
+  UpdateAllLifecyclePhasesForTest();
+
+  client_.Clear();
+  ASSERT_NO_FATAL_FAILURE(RunHotModeChecking(true));
+  client_.Clear();
+  ASSERT_NO_FATAL_FAILURE(RunColdModeChecking(true));
+  EXPECT_EQ(State::kInactive, IdleChecker().GetState());
+  ASSERT_EQ(1u, client_.Texts().size());
+  EXPECT_EQ(String::FromUtf8(long_inner_text), client_.Texts().front());
+
+  // Selection movement hits the cache while #inner is still marked fully
+  // checked.
+  client_.Clear();
+  GetFrame().Selection().SetSelection(
+      SelectionInDomTree::Builder()
+          .Collapse(Position(inner->firstChild(), 2))
+          .Build(),
+      SetSelectionOptions::Builder().SetDoNotSetFocus(true).Build());
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_NO_FATAL_FAILURE(RunHotModeChecking(false));
+  EXPECT_TRUE(client_.Texts().empty());
+  ASSERT_NO_FATAL_FAILURE(RunColdModeChecking(false));
+  EXPECT_TRUE(client_.Texts().empty());
+
+  // Disabling spellcheck on the ancestor removes markers across descendants,
+  // so #inner must also be evicted from the fully-checked cache even though it
+  // keeps spellcheck='true'.
+  outer->setAttribute(html_names::kSpellcheckAttr, keywords::kFalse);
+  UpdateAllLifecyclePhasesForTest();
+
+  client_.Clear();
+  GetFrame().Selection().SetSelection(
+      SelectionInDomTree::Builder()
+          .Collapse(Position(inner->firstChild(), 3))
+          .Build(),
+      SetSelectionOptions::Builder().SetDoNotSetFocus(true).Build());
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_NO_FATAL_FAILURE(RunHotModeChecking(true));
+  EXPECT_FALSE(client_.Texts().empty());
+
+  client_.Clear();
+  ASSERT_NO_FATAL_FAILURE(RunColdModeChecking(true));
+  EXPECT_EQ(State::kInactive, IdleChecker().GetState());
+  ASSERT_EQ(1u, client_.Texts().size());
+  EXPECT_EQ(String::FromUtf8(long_inner_text), client_.Texts().front());
 }
 
 TEST_P(IdleSpellCheckControllerRequestTextTest,

@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/editing/spellcheck/cold_mode_spell_check_requester.h"
 
+#include <algorithm>
+
 #include "base/metrics/histogram_functions.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -39,6 +41,45 @@ int TotalTextLength(const Element& root_editable) {
   const EphemeralRange& full_range =
       EphemeralRange::RangeOfContents(root_editable);
   return TextIterator::RangeLength(full_range);
+}
+
+bool IsInSameConnectedTreeScope(const Position& position,
+                                const Position& bound) {
+  const Node* position_container = position.ComputeContainerNode();
+  const Node* bound_container = bound.ComputeContainerNode();
+  return position_container && bound_container &&
+         position_container->isConnected() && bound_container->isConnected() &&
+         position_container->GetTreeScope() == bound_container->GetTreeScope();
+}
+
+Position ExpandStartToSentenceBoundaryInRange(const Position& position,
+                                              const Position& min_start) {
+  if (position.IsNull() || !IsInSameConnectedTreeScope(position, min_start)) {
+    return Position();
+  }
+  const Position clamped_position = std::max(position, min_start);
+  const Position extended_start = StartOfSentencePosition(clamped_position);
+  if (extended_start.IsNull() ||
+      !IsInSameConnectedTreeScope(extended_start, min_start) ||
+      extended_start > clamped_position) {
+    return clamped_position;
+  }
+  return std::max(extended_start, min_start);
+}
+
+Position ExpandEndToSentenceBoundaryInRange(const Position& position,
+                                            const Position& max_end) {
+  if (position.IsNull() || !IsInSameConnectedTreeScope(position, max_end)) {
+    return Position();
+  }
+  const Position clamped_position = std::min(position, max_end);
+  const Position extended_end = EndOfSentence(clamped_position).GetPosition();
+  if (extended_end.IsNull() ||
+      !IsInSameConnectedTreeScope(extended_end, max_end) ||
+      extended_end < clamped_position) {
+    return clamped_position;
+  }
+  return std::min(extended_end, max_end);
 }
 
 }  // namespace
@@ -116,16 +157,11 @@ const Element* ColdModeSpellCheckRequester::QualifyingEditable() const {
     return nullptr;
   }
 
-  const auto* element = DynamicTo<Element>(HighestEditableRoot(position));
-  if (!element) {
-    return nullptr;
-  }
-
   if (!SpellChecker::IsSpellCheckingEnabledAt(position)) {
     return nullptr;
   }
 
-  return element;
+  return root_editable;
 }
 
 void ColdModeSpellCheckRequester::Invoke(IdleDeadline* deadline) {
@@ -222,13 +258,13 @@ bool ColdModeSpellCheckRequester::RequestCheckingForNextChunk() {
           .EndPosition();
 
   // Chromium spellchecker requires complete sentences to be checked. However,
-  // EndOfSentence() sometimes returns null or out-of-editable positions, which
-  // are corrected here.
-  const Position extended_end = EndOfSentence(chunk_end).GetPosition();
-  const Position check_end =
-      extended_end.IsNull() || extended_end < chunk_end
-          ? chunk_end
-          : std::min(extended_end, remaining_range.EndPosition());
+  // EndOfSentence() sometimes returns null, cross-tree, or out-of-editable
+  // positions, which are corrected here.
+  const Position check_end = ExpandEndToSentenceBoundaryInRange(
+      chunk_end, remaining_range.EndPosition());
+  if (check_end.IsNull() || check_end <= chunk_start) {
+    return false;
+  }
   const EphemeralRange check_range(chunk_start, check_end);
 
   GetSpellCheckRequester().RequestCheckingFor(check_range, chunk_index,
@@ -299,10 +335,23 @@ void ColdModeSpellCheckRequester::RequestLocalChecking(
   if (!forward_iterator.AtEnd())
     forward_iterator.Advance(kColdModeLocalCheckingSize / 2);
   const Position& chunk_end = forward_iterator.EndPosition();
-  EphemeralRange checking_range =
-      ExpandRangeToSentenceBoundary(EphemeralRange(chunk_start, chunk_end));
+  const Position check_start = ExpandStartToSentenceBoundaryInRange(
+      chunk_start, full_range.StartPosition());
+  const Position check_end =
+      ExpandEndToSentenceBoundaryInRange(chunk_end, full_range.EndPosition());
+  if (check_start.IsNull() || check_end.IsNull() || check_start >= check_end) {
+    return;
+  }
 
-  GetSpellCheckRequester().RequestCheckingFor(checking_range);
+  GetSpellCheckRequester().RequestCheckingFor(
+      EphemeralRange(check_start, check_end));
+}
+
+void ColdModeSpellCheckRequester::RemoveFromFullyChecked(
+    const Element& element) {
+  fully_checked_root_editables_.erase_if([&element](const auto& entry) {
+    return element.IsShadowIncludingInclusiveAncestorOf(*entry.key);
+  });
 }
 
 void ColdModeSpellCheckRequester::ElementRemoved(Element* element) {
