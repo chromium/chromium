@@ -3,6 +3,18 @@
 [![crates.io](https://img.shields.io/crates/v/brotli-decompressor.svg)](https://crates.io/crates/brotli-decompressor)
 [![Build Status](https://travis-ci.org/dropbox/rust-brotli-decompressor.svg?branch=master)](https://travis-ci.org/dropbox/rust-brotli-decompressor)
 
+## What's new in version 6.4.1
+
+* Return INVALID from BrotliDecoderErrorString for unknown codes.
+* Grow the ring buffer to the window once a regrowth would reach half of it.
+
+## What's new in version 6.4.0
+
+* C Brotli allows BrotliDecoderDecompressStream to be called with next_out set to null if available_out is 0. Callers use this together with BrotliDecoderTakeOutput. Rust Brotli rejects these uses, making migrations a bit trickier.
+* Add C one-shot decoders with parameters, to reject large-window streams
+* Reject overlapping memory buffers to avoid UB from 2 overlapping mut references.
+
+
 ## What's new in version 6.3.2
 
 * Update the BrotliDecoderVersion to match the crate version
@@ -189,6 +201,25 @@ To build them, enter the c directory and just type make there.
 That will build a small example program and the cdylib with the appropriate ffi in place to link against
 
 the example, called c/main.c shows how to decompress a program using the streaming interface and the nonstreaming interface.
+
+The one-shot decoders (`BrotliDecoderDecompress`, `BrotliDecoderDecompressWithReturnInfo`
+and `BrotliDecoderDecompressPrealloc`) accept Large Window Brotli streams, unlike the
+reference C library's `BrotliDecoderDecompress` and unlike a decoder from
+`BrotliDecoderCreateInstance`. `BrotliDecoderDecompressWithParameters` and
+`BrotliDecoderDecompressPreallocWithParameters` take arrays of `BrotliDecoderParameter`
+keys and values that they set in turn, as `BrotliDecoderSetParameter` would, before
+decoding. So a one-shot decode can accept only RFC 7932 streams:
+
+```c
+const BrotliDecoderParameter keys[] = {BROTLI_DECODER_PARAM_LARGE_WINDOW};
+const uint32_t values[] = {0};
+BrotliDecoderReturnInfo info = BrotliDecoderDecompressWithParameters(
+    1, keys, values, encoded_size, encoded_buffer, decoded_size, decoded_buffer);
+/* A large-window stream fails with BROTLI_DECODER_ERROR_FORMAT_WINDOW_BITS. */
+```
+
+A parameter that `BrotliDecoderSetParameter` does not recognize fails the call with
+`BROTLI_DECODER_ERROR_INVALID_ARGUMENTS` before anything is decoded.
 
 If a nostdlib version is desired, then an unstable rust must be used (to enable the custom panic handler)
 and then the BrotliDecoderDecompress function is deactivated since that has no facilities for specifying a custom malloc

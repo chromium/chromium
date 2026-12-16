@@ -12,7 +12,7 @@
 [package]
 edition = "2015"
 name = "brotli-decompressor"
-version = "6.3.2"
+version = "6.4.1"
 authors = [
     "Daniel Reiter Horn <danielrh@dropbox.com>",
     "The Brotli Authors",
@@ -72,6 +72,10 @@ path = "tests/bit_reader_streaming.rs"
 [[test]]
 name = "ffi_default_allocator_failure"
 path = "tests/ffi_default_allocator_failure.rs"
+
+[[test]]
+name = "ffi_one_shot_parameters"
+path = "tests/ffi_one_shot_parameters.rs"
 
 [[test]]
 name = "pool_ring_buffer"
