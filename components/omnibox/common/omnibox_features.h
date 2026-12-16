@@ -236,6 +236,7 @@ BASE_DECLARE_FEATURE(kOmniboxSiteSearch);
 BASE_DECLARE_FEATURE(kStarterPackExpansion);
 BASE_DECLARE_FEATURE(kStarterPackIPH);
 BASE_DECLARE_FEATURE(kAiModeStartPack);
+BASE_DECLARE_FEATURE(kFeaturedAgentExtensionSearch);
 
 // Search and Suggest requests and params.
 BASE_DECLARE_FEATURE(kAblateSearchProviderWarmup);

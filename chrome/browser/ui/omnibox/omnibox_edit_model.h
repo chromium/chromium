@@ -803,6 +803,11 @@ class OmniboxEditModel {
       std::u16string_view new_text,
       size_t caret_position) const;
 
+  // Returns true if `match` is a featured agent extension match whose
+  // underlying extension was unloaded or lost agent/Incognito eligibility
+  // while the popup was open.
+  bool IsStaleFeaturedAgentExtensionMatch(const AutocompleteMatch& match) const;
+
   // Checks if a given character is a valid space character for accepting
   // keyword.
   static bool IsSpaceCharForAcceptingKeyword(wchar_t c);
@@ -983,6 +988,11 @@ class OmniboxEditModel {
   // is used to restore the user's search terms upon a call to ClearKeyword().
   metrics::OmniboxEventProto::KeywordModeEntryMethod
       keyword_mode_entry_method_ = metrics::OmniboxEventProto::INVALID;
+
+  // True when keyword mode was entered from '@'-scoped text for a non-'@'
+  // keyword (e.g. '@myagent' -> 'myagent'), so ClearKeyword() restores the '@'
+  // prefix.
+  bool entered_keyword_with_at_prefix_ = false;
 
   // This is needed to properly update the SearchModel state when the user
   // presses escape.

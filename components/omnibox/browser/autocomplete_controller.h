@@ -464,8 +464,9 @@ class AutocompleteController : public AutocompleteProviderListener,
   void AttachActions();
 
   // Updates `result` to populate each match's `associated_keyword` if that
-  // match can show a keyword hint. `result` should be sorted by relevance
-  // before this is called.
+  // match can show a keyword hint, and prunes stale featured matches whose
+  // underlying engine or extension is no longer eligible. `result` should be
+  // sorted by relevance before this is called.
   void UpdateAssociatedKeywords(AutocompleteResult* result);
 
   // For each group of contiguous matches from the same TemplateURL, show the

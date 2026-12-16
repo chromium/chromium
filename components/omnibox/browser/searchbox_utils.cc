@@ -734,7 +734,9 @@ std::u16string GetAccessibilityLabelForSelection(
       if (AutocompleteMatch::IsFeaturedSearchType(match.type)) {
         int message_id = ask_keyword ? IDS_ACC_ASK_KEYWORD_MODE_WITH_SHORTCUT
                                      : IDS_ACC_KEYWORD_MODE_WITH_SHORTCUT;
-        return l10n_util::GetStringFUTF16(message_id, match.keyword,
+        const std::u16string& display_keyword =
+            match.fill_into_edit.empty() ? match.keyword : match.fill_into_edit;
+        return l10n_util::GetStringFUTF16(message_id, display_keyword,
                                           replacement_string);
       }
       int message_id =

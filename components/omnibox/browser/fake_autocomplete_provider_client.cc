@@ -102,6 +102,11 @@ FakeAutocompleteProviderClient::GetDocumentSuggestionsService() const {
   return document_suggestions_service_.get();
 }
 
+bool FakeAutocompleteProviderClient::IsAgentExtensionEnabled(
+    const std::string& extension_id) const {
+  return enabled_agent_extension_ids_.contains(extension_id);
+}
+
 ZeroSuggestCacheService*
 FakeAutocompleteProviderClient::GetZeroSuggestCacheService() {
   return zero_suggest_cache_service_.get();

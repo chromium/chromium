@@ -18,6 +18,7 @@
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
 #include "chrome/browser/ui/omnibox/chrome_omnibox_client.h"
@@ -43,6 +44,7 @@
 #include "components/omnibox/browser/autocomplete_enums.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/fake_autocomplete_controller.h"
+#include "components/omnibox/browser/fake_autocomplete_provider_client.h"
 #include "components/omnibox/browser/omnibox_event_global_tracker.h"
 #include "components/omnibox/browser/omnibox_log.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
@@ -57,6 +59,7 @@
 #include "components/omnibox/common/omnibox_feature_configs.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/omnibox/common/omnibox_focus_state.h"
+#include "components/search_engines/template_url_service.h"
 #include "components/sessions/core/session_id.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/url_formatter/url_fixer.h"
@@ -3355,4 +3358,108 @@ TEST_F(OmniboxEditModelTest, OpenMatchWithActionPreservesPopupState) {
 
   EXPECT_EQ(controller()->popup_state_manager()->popup_state(),
             OmniboxPopupState::kAim);
+}
+
+TEST_F(OmniboxEditModelPopupTest, OnSpacePressed_FeaturedAgentExtension) {
+  base::test::ScopedFeatureList features(
+      omnibox::kFeaturedAgentExtensionSearch);
+  auto* provider_client = static_cast<FakeAutocompleteProviderClient*>(
+      controller()->autocomplete_controller()->autocomplete_provider_client());
+  provider_client->set_enabled_agent_extensions({"ext_plain", "ext_at"});
+  auto register_extensions = [](TemplateURLService* turl_service) {
+    turl_service->Load();
+    const base::Time install_time = base::Time::FromSecondsSinceUnixEpoch(100);
+    turl_service->RegisterExtensionControlledTURL(
+        "ext_plain", "My Agent", "myagent",
+        "chrome-extension://ext_plain/?q={searchTerms}", install_time,
+        /*unscoped_mode_allowed=*/false);
+    turl_service->RegisterExtensionControlledTURL(
+        "ext_at", "At Agent", "@atagent",
+        "chrome-extension://ext_at/?q={searchTerms}", install_time,
+        /*unscoped_mode_allowed=*/false);
+  };
+  // `TestOmniboxClient` and `FakeAutocompleteProviderClient` hold distinct
+  // `TemplateURLService` instances in this fixture.
+  register_extensions(client()->GetTemplateURLService());
+  register_extensions(provider_client->GetTemplateURLService());
+
+  auto type_and_start = [&](const std::u16string& text) {
+    view_->SetWindowTextAndCaretPos(text, text.length(), /*update_popup=*/false,
+                                    /*notify_text_changed=*/false);
+    model()->SetUserText(text);
+    model()->StartAutocomplete(/*prevent_inline_autocomplete=*/false);
+  };
+
+  // Partial prefix should not trigger keyword mode on Space.
+  type_and_start(u"@my");
+  EXPECT_FALSE(model()->OnSpacePressed());
+  EXPECT_FALSE(model()->is_keyword_selected());
+
+  // Exact '@'-scoped plain keyword (case-insensitive) enters keyword mode for
+  // the underlying extension keyword on Space, and ClearKeyword() restores
+  // the '@' prefix (both State 3 Space and State 4 Tab).
+  type_and_start(u"@MYAGENT");
+  EXPECT_TRUE(model()->OnSpacePressed());
+  EXPECT_TRUE(model()->is_keyword_selected());
+  EXPECT_EQ(model()->keyword(), u"myagent");
+  model()->ClearKeyword();
+  EXPECT_FALSE(model()->is_keyword_selected());
+  EXPECT_EQ(view_->GetText(), u"@myagent ");
+
+  auto find_featured_line = [&](const std::u16string& fill) {
+    const AutocompleteResult& result =
+        controller()->autocomplete_controller()->result();
+    for (size_t i = 0; i < result.size(); ++i) {
+      if (AutocompleteMatch::IsFeaturedSearchType(result.match_at(i).type) &&
+          result.match_at(i).fill_into_edit == fill) {
+        return i;
+      }
+    }
+    return OmniboxPopupSelection::kNoMatch;
+  };
+
+  type_and_start(u"@myagent");
+  const size_t myagent_line = find_featured_line(u"@myagent");
+  ASSERT_NE(myagent_line, OmniboxPopupSelection::kNoMatch);
+  model()->OpenSelection(OmniboxPopupSelection(myagent_line));
+  EXPECT_TRUE(model()->is_keyword_selected());
+  EXPECT_EQ(model()->keyword(), u"myagent");
+  model()->ClearKeyword();
+  EXPECT_FALSE(model()->is_keyword_selected());
+  EXPECT_EQ(view_->GetText(), u"@myagent");
+
+  // Exact '@'-prefixed keyword enters keyword mode when enabled, and rejects
+  // activation if agent eligibility is revoked or extension is unloaded before
+  // Space or OpenSelection.
+  type_and_start(u"@atagent");
+  EXPECT_TRUE(model()->OnSpacePressed());
+  EXPECT_TRUE(model()->is_keyword_selected());
+  EXPECT_EQ(model()->keyword(), u"@atagent");
+  model()->ClearKeyword();
+  EXPECT_EQ(view_->GetText(), u"@atagent ");
+
+  type_and_start(u"@atagent");
+  provider_client->set_enabled_agent_extensions({});
+  EXPECT_FALSE(model()->OnSpacePressed());
+  EXPECT_FALSE(model()->is_keyword_selected());
+
+  // OpenSelection() on a stale featured agent extension row must not enter
+  // keyword mode or leave popup_selection_ in kKeywordMode after revocation.
+  const size_t atagent_line = find_featured_line(u"@atagent");
+  ASSERT_NE(atagent_line, OmniboxPopupSelection::kNoMatch);
+  model()->OpenSelection(OmniboxPopupSelection(atagent_line));
+  EXPECT_FALSE(model()->is_keyword_selected());
+  EXPECT_NE(model()->GetPopupSelection().state,
+            OmniboxPopupSelection::LineState::kKeywordMode);
+
+  // Unloading the extension completely before OpenSelection() must also bail
+  // cleanly without crashing on DCHECK(!keyword_.empty()).
+  client()->GetTemplateURLService()->RemoveExtensionControlledTURL(
+      "ext_at", TemplateURL::OMNIBOX_API_EXTENSION);
+  provider_client->GetTemplateURLService()->RemoveExtensionControlledTURL(
+      "ext_at", TemplateURL::OMNIBOX_API_EXTENSION);
+  model()->OpenSelection(OmniboxPopupSelection(atagent_line));
+  EXPECT_FALSE(model()->is_keyword_selected());
+  EXPECT_NE(model()->GetPopupSelection().state,
+            OmniboxPopupSelection::LineState::kKeywordMode);
 }
