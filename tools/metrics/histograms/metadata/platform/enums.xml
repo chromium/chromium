@@ -717,6 +717,15 @@ metrics consent we also won't be able to send UMA metrics. -->
   <int value="3" label="Aborted"/>
 </enum>
 
+<enum name="MissiveLegacyQueueDataLossAction">
+  <summary>
+    Defined as StorageQueue::LegacyQueueDataLossAction in
+    src/platform2/missive/storage/storage_queue.h
+  </summary>
+  <int value="0" label="Kept"/>
+  <int value="1" label="Erased"/>
+</enum>
+
 <enum name="MissiveMigrationStatus">
   <int value="0" label="Not needed"/>
   <int value="1" label="Success"/>

@@ -1749,6 +1749,37 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Platform.Missive.LegacyQueueDataLossAction"
+    enum="MissiveLegacyQueueDataLossAction" expires_after="2027-12-01">
+  <owner>mingyil@google.com</owner>
+  <owner>xanth@google.com</owner>
+  <owner>cbe-cep-eng@google.com</owner>
+  <summary>
+    Recorded during StorageQueue::Init() in src/platform2/missive/ when a legacy
+    (single-generation) queue encounters unrecoverable metadata-restore
+    DATA_LOSS. Reports whether the queue was erased and reset or kept (for
+    example, when the CrOSLateBootMissiveEraseLegacyQueueOnDataLoss kill switch
+    is disabled). Not recorded for multi-generation queues or queues reset for a
+    missing generation id.
+  </summary>
+</histogram>
+
+<histogram name="Platform.Missive.LegacyQueueErasedDataSize" units="KiB"
+    expires_after="2027-12-01">
+  <owner>mingyil@google.com</owner>
+  <owner>xanth@google.com</owner>
+  <owner>cbe-cep-eng@google.com</owner>
+  <summary>
+    Recorded during StorageQueue::Init() in src/platform2/missive/ whenever a
+    legacy (single-generation) queue is erased after encountering unrecoverable
+    metadata-restore DATA_LOSS. To put it another way, it is emitted exactly
+    when Platform.Missive.LegacyQueueDataLossAction emits Erased. Reports the
+    total size of the erased queue data files in KiB (rounded up; 1 to 66560 KiB
+    across 50 buckets). Not recorded when the queue is kept, for
+    multi-generation queues, or for queues reset for a missing generation id.
+  </summary>
+</histogram>
+
 <histogram name="Platform.Missive.MemoryUsage" units="0.1MiB"
     expires_after="2027-05-01">
   <owner>nancylanxiao@google.com</owner>
