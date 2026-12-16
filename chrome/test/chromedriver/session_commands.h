@@ -13,6 +13,7 @@
 #include "base/values.h"
 #include "chrome/test/chromedriver/command.h"
 #include "chrome/test/chromedriver/net/sync_websocket_factory.h"
+#include "chrome/test/chromedriver/server/bidi_router.h"
 #include "chrome/test/chromedriver/session_connection_map.h"
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
 
@@ -29,7 +30,8 @@ struct InitSessionParams {
       const SyncWebSocketFactory& socket_factory,
       DeviceManager* device_manager,
       const scoped_refptr<base::SingleThreadTaskRunner> cmd_task_runner,
-      TerminateSessionCallback terminate_on_cmd);
+      TerminateSessionCallback terminate_on_cmd,
+      BidiRouterHandle bidi_router = BidiRouterHandle());
   InitSessionParams(const InitSessionParams& other);
   ~InitSessionParams();
 
@@ -38,6 +40,9 @@ struct InitSessionParams {
   raw_ptr<DeviceManager> device_manager;
   scoped_refptr<base::SingleThreadTaskRunner> cmd_task_runner;
   TerminateSessionCallback terminate_on_cmd;
+  // Router that owns the client BiDi traffic. The handle is not valid in the
+  // tests that do not create BiDi sessions.
+  BidiRouterHandle bidi_router;
 };
 
 bool GetW3CSetting(const base::DictValue& params);

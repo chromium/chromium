@@ -9,7 +9,6 @@
 #include "base/compiler_specific.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
-#include "base/task/single_thread_task_runner.h"
 #include "net/base/ip_endpoint.h"
 #include "net/base/net_errors.h"
 #include "net/base/network_interfaces.h"
@@ -260,15 +259,13 @@ HttpServer::HttpServer(const std::string& url_base,
                        const std::vector<net::IPAddress>& whitelisted_ips,
                        const std::vector<std::string>& allowed_origins,
                        const HttpRequestHandlerFunc& handle_request_func,
-                       base::WeakPtr<HttpHandler> handler,
-                       scoped_refptr<base::SingleThreadTaskRunner> cmd_runner)
+                       BidiRouterHandle bidi_router)
     : url_base_(url_base),
       handle_request_func_(handle_request_func),
       allow_remote_(false),
       whitelisted_ips_(whitelisted_ips),
       allowed_origins_(allowed_origins),
-      handler_(handler),
-      cmd_runner_(cmd_runner) {}
+      bidi_router_(std::move(bidi_router)) {}
 
 int HttpServer::Start(uint16_t port, bool allow_remote, bool use_ipv4) {
   allow_remote_ = allow_remote;
@@ -323,21 +320,17 @@ void HttpServer::OnWebSocketRequest(int connection_id,
                   "text/html", TRAFFIC_ANNOTATION_FOR_TESTS);
     return;
   }
-  cmd_runner_->PostTask(
-      FROM_HERE, base::BindOnce(&HttpHandler::OnWebSocketRequest, handler_,
-                                this, connection_id, info));
+  // The BiDi thread owns the WebSocket connections. A Classic command that
+  // blocks the command thread or a session thread does not delay them.
+  bidi_router_.OnWebSocketRequest(this, connection_id, info);
 }
 
 void HttpServer::OnWebSocketMessage(int connection_id, std::string data) {
-  cmd_runner_->PostTask(
-      FROM_HERE, base::BindOnce(&HttpHandler::OnWebSocketMessage, handler_,
-                                this, connection_id, data));
+  bidi_router_.OnWebSocketMessage(this, connection_id, std::move(data));
 }
 
 void HttpServer::OnClose(int connection_id) {
-  cmd_runner_->PostTask(
-      FROM_HERE,
-      base::BindOnce(&HttpHandler::OnClose, handler_, this, connection_id));
+  bidi_router_.OnClose(this, connection_id);
 }
 
 void HttpServer::Close(int connection_id) {

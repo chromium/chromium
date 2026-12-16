@@ -16,6 +16,7 @@ import base64
 import codecs
 import hashlib  # noqa: F401
 import http.client
+import http.server
 import imghdr
 import json
 import math
@@ -9633,6 +9634,64 @@ class InvalidCertificateTest(ChromeDriverBaseTestWithWebServer):
     self._driver.FindElement('css selector', '#link')
 
 
+def _AddNetworkIntercept(conn, phase, url_patterns):
+  """Subscribes |conn| to the event of |phase| and blocks the requests that
+  match |url_patterns| in this phase."""
+  conn.SendCommand(
+    {
+      'method': 'session.subscribe',
+      'params': {'events': ['network.' + phase]},
+    }
+  )
+  conn.SendCommand(
+    {
+      'method': 'network.addIntercept',
+      'params': {
+        'phases': [phase],
+        'urlPatterns': [
+          {'type': 'string', 'pattern': pattern} for pattern in url_patterns
+        ],
+      },
+    }
+  )
+
+
+def _WaitForBlockedRequest(conn, event_name, url):
+  """Waits for the |event_name| event of a request to |url| that an intercept
+  blocks. Returns the id of the network request. Discards the other events
+  that |conn| has received."""
+  while True:
+    for event in conn.TakeEvents():
+      if event.get('method') != event_name:
+        continue
+      params = event['params']
+      if params['isBlocked'] and params['request']['url'] == url:
+        return params['request']['request']
+    conn.WaitForEvent(event_name)
+
+
+class _BasicAuthHandler(http.server.BaseHTTPRequestHandler):
+  """Requests HTTP Basic authentication. Sends a page in the response to a
+  request with credentials."""
+
+  def do_GET(self):
+    if self.headers.get('Authorization') is None:
+      self.send_response(401)
+      self.send_header('WWW-Authenticate', 'Basic realm="test"')
+      self.send_header('Content-Length', '0')
+      self.end_headers()
+      return
+    body = b'<html><title>Authenticated</title></html>'
+    self.send_response(200)
+    self.send_header('Content-Type', 'text/html')
+    self.send_header('Content-Length', str(len(body)))
+    self.end_headers()
+    self.wfile.write(body)
+
+  def log_message(self, *args, **kwargs):
+    """Overrides the base class method to disable logging."""
+
+
 class PureBidiTest(ChromeDriverBaseTestWithWebServer):
   def setUp(self):
     super().setUp()
@@ -9740,6 +9799,94 @@ class PureBidiTest(ChromeDriverBaseTestWithWebServer):
           },
         }
       )
+
+  def testProvideResponseDuringBlockedNavigation(self):
+    """Regression test for crbug.com/425906330, without Classic commands.
+
+    The load event of the first page fires while the navigation to the second
+    page waits for a blocked request. The session thread then waits for a CDP
+    response that Chrome sends only after the navigation continues.
+    ChromeDriver must forward network.provideResponse during that time."""
+    image_url = 'http://image.test/image'
+    target_url = 'http://target.test/'
+    conn = self.createWebSocketConnection()
+    conn.SendCommand(self.createSessionNewCommand())
+    # If ChromeDriver does not forward the BiDi command, no response arrives.
+    conn.SetTimeout(20)
+    context_id = self.getContextId(conn, 0)
+    # The intercepts provide the responses. Thus the test needs no servers for
+    # the two hosts.
+    _AddNetworkIntercept(conn, 'beforeRequestSent', [image_url, target_url])
+
+    # The blocked image request keeps the load event of the first page
+    # pending.
+    conn.SendCommand(
+      {
+        'method': 'browsingContext.navigate',
+        'params': {
+          'context': context_id,
+          'url': 'data:text/html,<img src="%s">' % image_url,
+          'wait': 'none',
+        },
+      }
+    )
+    image_request = _WaitForBlockedRequest(
+      conn, 'network.beforeRequestSent', image_url
+    )
+    navigate_id = conn.PostCommand(
+      {
+        'method': 'browsingContext.navigate',
+        'params': {
+          'context': context_id,
+          'url': target_url,
+          'wait': 'complete',
+        },
+      }
+    )
+    target_request = _WaitForBlockedRequest(
+      conn, 'network.beforeRequestSent', target_url
+    )
+    # Let the load event of the first page fire while the navigation waits.
+    conn.SendCommand(
+      {
+        'method': 'network.provideResponse',
+        'params': {
+          'request': image_request,
+          'statusCode': 200,
+          'body': {'type': 'string', 'value': ''},
+        },
+      }
+    )
+    # Let ChromeDriver handle the load event.
+    time.sleep(1)
+    conn.SendCommand(
+      {
+        'method': 'network.provideResponse',
+        'params': {
+          'request': target_request,
+          'statusCode': 200,
+          'headers': [
+            {
+              'name': 'content-type',
+              'value': {'type': 'string', 'value': 'text/html'},
+            }
+          ],
+          'body': {'type': 'string', 'value': '<p id="text">provided</p>'},
+        },
+      }
+    )
+    conn.WaitForResponse(navigate_id)
+    response = conn.SendCommand(
+      {
+        'method': 'script.evaluate',
+        'params': {
+          'expression': 'document.getElementById("text").textContent',
+          'awaitPromise': False,
+          'target': {'context': context_id},
+        },
+      }
+    )
+    self.assertEqual('provided', response['result']['value'])
 
   def testStatusInActiveSession(self):
     conn = self.createWebSocketConnection()
@@ -10227,6 +10374,325 @@ class BidiTest(ChromeDriverBaseTestWithWebServer):
       # BiDi messages cannot have negative "id".
       # Wait indefinitely until time out.
       conn.WaitForResponse(-1)
+
+  def evaluateWithBidi(self, conn, expression, context_id):
+    """Evaluates |expression| with a BiDi command and returns its value."""
+    cmd_id = self.postEvaluate(conn, expression, context_id=context_id)
+    return conn.WaitForResponse(cmd_id)['result'].get('value')
+
+  def waitForBidiExpression(self, conn, expression, context_id, timeout=10):
+    """Evaluates |expression| with BiDi commands until its value is true."""
+    deadline = time.monotonic() + timeout
+    while not self.evaluateWithBidi(conn, expression, context_id):
+      self.assertLess(time.monotonic(), deadline, expression)
+      time.sleep(0.05)
+
+  def testBidiCommandDuringBlockingClassicCommand(self):
+    """The BiDi thread forwards the BiDi traffic while a Classic command blocks
+    the session thread."""
+    conn = self.createWebSocketConnection()
+    # If ChromeDriver does not forward the BiDi commands, the test must fail
+    # before the Classic command returns with a script timeout error.
+    conn.SetTimeout(10)
+    context_id = self.getContextId(conn, 0)
+
+    # This command blocks the session thread until the page calls
+    # window.releaseClassicCommand(). Thus the test does not depend on the
+    # duration of the BiDi commands.
+    thread, errors, is_done = self.startClassicCommand(
+      lambda: self._driver.ExecuteAsyncScript(
+        'window.releaseClassicCommand = arguments[0];'
+      )
+    )
+    try:
+      # Wait until the script of the Classic command runs in the page.
+      self.waitForBidiExpression(
+        conn, 'typeof window.releaseClassicCommand === "function"', context_id
+      )
+      self.assertEqual(42, self.evaluateWithBidi(conn, '6 * 7', context_id))
+      # The BiDi responses arrived before the end of the Classic command.
+      self.assertFalse(is_done.is_set())
+    finally:
+      try:
+        # Let the Classic command return.
+        self.evaluateWithBidi(
+          conn,
+          'window.releaseClassicCommand && window.releaseClassicCommand()',
+          context_id,
+        )
+      finally:
+        thread.join()
+    self.assertEqual([], errors)
+
+  def testSessionEndWakesBlockingClassicCommand(self):
+    """The session teardown does not wait for a Classic command that blocks
+    the session thread."""
+    driver = self.CreateDriver(web_socket_url=True)
+    conn = self.createWebSocketConnection(driver)
+    conn.SetTimeout(15)
+    context_id = self.getContextId(conn, 0)
+
+    # Without the teardown this command blocks the session thread for 25
+    # seconds.
+    thread, errors, _ = self.startClassicCommand(
+      lambda: driver.ExecuteAsyncScript(
+        'window.classicCommandStarted = true;'
+        'const done = arguments[0]; setTimeout(done, 25000);'
+      )
+    )
+    start = time.monotonic()
+    try:
+      # Wait until the script of the Classic command runs in the page.
+      self.waitForBidiExpression(
+        conn, 'window.classicCommandStarted === true', context_id
+      )
+      start = time.monotonic()
+      conn.SendCommand({'method': 'session.end', 'params': {}})
+    finally:
+      thread.join()
+    # The teardown aborted the Classic command.
+    self.assertLess(time.monotonic() - start, 15)
+    self.assertEqual(1, len(errors))
+    self.assertIsInstance(errors[0], chromedriver.ChromeDriverException)
+
+  def testDeleteSessionWakesBlockingClassicCommand(self):
+    """DELETE /session/{id} does not wait for a Classic command that blocks
+    the session thread."""
+    driver = self.CreateDriver(web_socket_url=True)
+    conn = self.createWebSocketConnection(driver)
+    conn.SetTimeout(15)
+    context_id = self.getContextId(conn, 0)
+
+    # Without the teardown this command blocks the session thread for 25
+    # seconds.
+    thread, errors, _ = self.startClassicCommand(
+      lambda: driver.ExecuteAsyncScript(
+        'window.classicCommandStarted = true;'
+        'const done = arguments[0]; setTimeout(done, 25000);'
+      )
+    )
+    start = time.monotonic()
+    try:
+      # Wait until the script of the Classic command runs in the page.
+      self.waitForBidiExpression(
+        conn, 'window.classicCommandStarted === true', context_id
+      )
+      # The HTTP connection of |driver| waits for the Classic command. Send
+      # the DELETE command on a second HTTP connection.
+      server_url = urllib.parse.urlparse(_CHROMEDRIVER_SERVER_URL)
+      http_conn = http.client.HTTPConnection(
+        server_url.hostname, server_url.port, timeout=30
+      )
+      start = time.monotonic()
+      try:
+        http_conn.request(
+          'DELETE', server_url.path + '/session/' + driver.GetSessionId()
+        )
+        response = http_conn.getresponse()
+        response.read()
+        self.assertEqual(200, response.status)
+      finally:
+        http_conn.close()
+    finally:
+      thread.join()
+    # The teardown aborted the Classic command.
+    self.assertLess(time.monotonic() - start, 15)
+    self.assertEqual(1, len(errors))
+    self.assertIsInstance(errors[0], chromedriver.ChromeDriverException)
+
+  def startClassicCommand(self, command):
+    """Runs |command| on a new thread. A Classic command blocks its thread
+    until ChromeDriver returns the response.
+
+    Returns the thread, the list that receives the exception of |command|, and
+    the event that the thread sets after |command| returns."""
+    errors = []
+    is_done = threading.Event()
+
+    def Run():
+      try:
+        command()
+      except Exception as e:
+        errors.append(e)
+      is_done.set()
+
+    thread = threading.Thread(target=Run)
+    thread.start()
+    return thread, errors, is_done
+
+  def testContinueRequestDuringClassicNavigation(self):
+    """Regression test for crbug.com/425906330.
+
+    The Classic navigation waits for the page load on the session thread. The
+    page load waits for network.continueRequest. ChromeDriver must forward
+    this BiDi command while the Classic command runs."""
+    self._http_server.SetDataForPath(
+      '/intercepted.html', b'<html><title>Intercepted</title></html>'
+    )
+    url = self._http_server.GetUrl() + '/intercepted.html'
+    conn = self.createWebSocketConnection()
+    # If ChromeDriver does not forward the BiDi command, the test must fail
+    # before the Classic command returns with a timeout error.
+    conn.SetTimeout(10)
+    self._driver.SetTimeouts({'pageLoad': 20000})
+    _AddNetworkIntercept(conn, 'beforeRequestSent', [url])
+
+    thread, errors, is_done = self.startClassicCommand(
+      lambda: self._driver.Load(url)
+    )
+    try:
+      request = _WaitForBlockedRequest(conn, 'network.beforeRequestSent', url)
+      self.assertFalse(is_done.is_set())
+      conn.SendCommand(
+        {'method': 'network.continueRequest', 'params': {'request': request}}
+      )
+    finally:
+      thread.join()
+    self.assertEqual([], errors)
+    self.assertEqual('Intercepted', self._driver.GetTitle())
+
+  def testFailRequestDuringClassicNavigation(self):
+    """Regression test for crbug.com/425906330.
+
+    The same as testContinueRequestDuringClassicNavigation, but the client
+    sends network.failRequest. The Classic navigation must end when the
+    request fails, not after the page load timeout."""
+    self._http_server.SetDataForPath(
+      '/intercepted.html', b'<html><title>Intercepted</title></html>'
+    )
+    url = self._http_server.GetUrl() + '/intercepted.html'
+    conn = self.createWebSocketConnection()
+    conn.SetTimeout(10)
+    self._driver.SetTimeouts({'pageLoad': 20000})
+    _AddNetworkIntercept(conn, 'beforeRequestSent', [url])
+
+    thread, errors, is_done = self.startClassicCommand(
+      lambda: self._driver.Load(url)
+    )
+    try:
+      request = _WaitForBlockedRequest(conn, 'network.beforeRequestSent', url)
+      self.assertFalse(is_done.is_set())
+      conn.SendCommand(
+        {'method': 'network.failRequest', 'params': {'request': request}}
+      )
+    finally:
+      thread.join()
+    # The result of the Classic command for a failed request is not a subject
+    # of this test. The command must not wait for the page load timeout.
+    timeouts = [e for e in errors if isinstance(e, chromedriver.Timeout)]
+    self.assertEqual([], timeouts)
+    self.assertNotEqual('Intercepted', self._driver.GetTitle())
+
+  def testContinueWithAuthDuringClassicNavigation(self):
+    """Regression test for crbug.com/425906330.
+
+    The same as testContinueRequestDuringClassicNavigation, but the intercept
+    blocks the request in the authRequired phase, and the client sends
+    network.continueWithAuth."""
+    auth_server = http.server.ThreadingHTTPServer(
+      ('127.0.0.1', 0), _BasicAuthHandler
+    )
+    auth_server_thread = threading.Thread(target=auth_server.serve_forever)
+    auth_server_thread.daemon = True
+    auth_server_thread.start()
+    # The cleanups run in the reverse order.
+    self.addCleanup(auth_server.server_close)
+    self.addCleanup(auth_server.shutdown)
+    url = 'http://127.0.0.1:%s/' % auth_server.server_port
+    conn = self.createWebSocketConnection()
+    conn.SetTimeout(10)
+    self._driver.SetTimeouts({'pageLoad': 20000})
+    _AddNetworkIntercept(conn, 'authRequired', [url])
+
+    thread, errors, is_done = self.startClassicCommand(
+      lambda: self._driver.Load(url)
+    )
+    try:
+      request = _WaitForBlockedRequest(conn, 'network.authRequired', url)
+      self.assertFalse(is_done.is_set())
+      conn.SendCommand(
+        {
+          'method': 'network.continueWithAuth',
+          'params': {
+            'request': request,
+            'action': 'provideCredentials',
+            'credentials': {
+              'type': 'password',
+              'username': 'user',
+              'password': 'password',
+            },
+          },
+        }
+      )
+    finally:
+      thread.join()
+    self.assertEqual([], errors)
+    self.assertEqual('Authenticated', self._driver.GetTitle())
+
+  def testContinueRequestDuringClassicClick(self):
+    """Regression test for crbug.com/425906330.
+
+    A Classic click starts a navigation and waits for the page load. The page
+    load waits for network.continueRequest."""
+    self._http_server.SetDataForPath(
+      '/link.html',
+      b'<html><a id="link" href="/intercepted.html">link</a></html>',
+    )
+    self._http_server.SetDataForPath(
+      '/intercepted.html', b'<html><title>Intercepted</title></html>'
+    )
+    url = self._http_server.GetUrl() + '/intercepted.html'
+    conn = self.createWebSocketConnection()
+    conn.SetTimeout(10)
+    self._driver.SetTimeouts({'pageLoad': 20000})
+    self._driver.Load(self._http_server.GetUrl() + '/link.html')
+    link = self._driver.FindElement('css selector', '#link')
+    _AddNetworkIntercept(conn, 'beforeRequestSent', [url])
+
+    thread, errors, is_done = self.startClassicCommand(link.Click)
+    try:
+      request = _WaitForBlockedRequest(conn, 'network.beforeRequestSent', url)
+      self.assertFalse(is_done.is_set())
+      conn.SendCommand(
+        {'method': 'network.continueRequest', 'params': {'request': request}}
+      )
+    finally:
+      thread.join()
+    self.assertEqual([], errors)
+    self.assertEqual('Intercepted', self._driver.GetTitle())
+
+  def testBidiCommandDuringClassicNavigationWithBlockedRequest(self):
+    """Regression test for crbug.com/425906330.
+
+    Each BiDi command of the session must return while a Classic navigation
+    waits for a blocked request, not only the commands of the network
+    module."""
+    self._http_server.SetDataForPath(
+      '/intercepted.html', b'<html><title>Intercepted</title></html>'
+    )
+    url = self._http_server.GetUrl() + '/intercepted.html'
+    conn = self.createWebSocketConnection()
+    conn.SetTimeout(10)
+    self._driver.SetTimeouts({'pageLoad': 20000})
+    _AddNetworkIntercept(conn, 'beforeRequestSent', [url])
+
+    thread, errors, is_done = self.startClassicCommand(
+      lambda: self._driver.Load(url)
+    )
+    try:
+      request = _WaitForBlockedRequest(conn, 'network.beforeRequestSent', url)
+      response = conn.SendCommand(
+        {'method': 'browsingContext.getTree', 'params': {}}
+      )
+      self.assertEqual(1, len(response['contexts']))
+      # The Classic navigation still waits for the blocked request.
+      self.assertFalse(is_done.is_set())
+      conn.SendCommand(
+        {'method': 'network.continueRequest', 'params': {'request': request}}
+      )
+    finally:
+      thread.join()
+    self.assertEqual([], errors)
 
   def testCmdIdCheatAndBrowserClosing(self):
     # Browser closing mechanism should not rely on command id

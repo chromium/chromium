@@ -41,6 +41,7 @@
 #include "chrome/test/chromedriver/constants/version.h"
 #include "chrome/test/chromedriver/keycode_text_conversion.h"
 #include "chrome/test/chromedriver/logging.h"
+#include "chrome/test/chromedriver/server/bidi_router.h"
 #include "chrome/test/chromedriver/server/http_handler.h"
 #include "chrome/test/chromedriver/server/http_server.h"
 #include "mojo/core/embedder/embedder.h"
@@ -115,18 +116,16 @@ void StopServerOnIOThread() {
   server_ipv4 = nullptr;
 
   delete server_ipv6;
-  server_ipv4 = nullptr;
+  server_ipv6 = nullptr;
 }
 
-void StartServerOnIOThread(
-    uint16_t port,
-    bool allow_remote,
-    const std::string& url_base,
-    const std::vector<net::IPAddress>& allowed_ips,
-    const std::vector<std::string>& allowed_origins,
-    const HttpRequestHandlerFunc& handle_request_func,
-    base::WeakPtr<HttpHandler> handler,
-    const scoped_refptr<base::SingleThreadTaskRunner>& cmd_task_runner) {
+void StartServerOnIOThread(uint16_t port,
+                           bool allow_remote,
+                           const std::string& url_base,
+                           const std::vector<net::IPAddress>& allowed_ips,
+                           const std::vector<std::string>& allowed_origins,
+                           const HttpRequestHandlerFunc& handle_request_func,
+                           const BidiRouterHandle& bidi_router) {
   std::unique_ptr<HttpServer> temp_server;
 
 // On Linux and Windows, we listen to IPv6 first, and then optionally listen
@@ -142,8 +141,7 @@ void StartServerOnIOThread(
 
 #if BUILDFLAG(IS_MAC)
   temp_server = std::make_unique<HttpServer>(
-      url_base, allowed_ips, allowed_origins, handle_request_func, handler,
-      cmd_task_runner);
+      url_base, allowed_ips, allowed_origins, handle_request_func, bidi_router);
   int ipv4_status = temp_server->Start(port, allow_remote, true);
   if (ipv4_status == net::OK) {
     port = temp_server->LocalAddress().port();
@@ -161,8 +159,7 @@ void StartServerOnIOThread(
 #endif
 
   temp_server = std::make_unique<HttpServer>(
-      url_base, allowed_ips, allowed_origins, handle_request_func, handler,
-      cmd_task_runner);
+      url_base, allowed_ips, allowed_origins, handle_request_func, bidi_router);
   int ipv6_status = temp_server->Start(port, allow_remote, false);
   if (ipv6_status == net::OK) {
     port = temp_server->LocalAddress().port();
@@ -213,9 +210,9 @@ void StartServerOnIOThread(
   if (need_ipv4 == NeedIPv4::NOT_NEEDED) {
     ipv4_status = ipv6_status;
   } else {
-    temp_server = std::make_unique<HttpServer>(
-        url_base, allowed_ips, allowed_origins, handle_request_func, handler,
-        cmd_task_runner);
+    temp_server =
+        std::make_unique<HttpServer>(url_base, allowed_ips, allowed_origins,
+                                     handle_request_func, bidi_router);
     ipv4_status = temp_server->Start(port, allow_remote, true);
     if (ipv4_status == net::OK) {
       server_ipv4 = temp_server.release();
@@ -259,10 +256,24 @@ void RunServer(uint16_t port,
   CHECK(io_thread.StartWithOptions(
       base::Thread::Options(base::MessagePumpType::IO, 0)));
 
+  // The BiDi thread owns the client WebSocket connections and forwards the
+  // BiDi traffic. It never waits for the command thread or a session thread.
+  base::Thread bidi_thread(
+      base::StringPrintf("%s BiDi", kChromeDriverProductShortName));
+  CHECK(bidi_thread.Start());
+  std::unique_ptr<BidiRouter> bidi_router =
+      std::make_unique<BidiRouter>(io_thread.task_runner());
+  BidiRouterHandle bidi_router_handle(bidi_thread.task_runner(),
+                                      bidi_router->GetWeakPtr());
+
   base::SingleThreadTaskExecutor main_task_executor;
   base::RunLoop cmd_run_loop;
   HttpHandler handler(cmd_run_loop.QuitClosure(), io_thread.task_runner(),
-                      main_task_executor.task_runner(), url_base, adb_port);
+                      main_task_executor.task_runner(), url_base, adb_port,
+                      bidi_router_handle);
+  // The router posts `session.new` and `session.end` to the command thread.
+  bidi_router_handle.SetSessionCommands(handler.CreateBidiSessionNewCommand(),
+                                        handler.CreateBidiSessionEndCommand());
   HttpRequestHandlerFunc handle_request_func =
       base::BindRepeating(&HandleRequestOnCmdThread, handler.WeakPtr());
 
@@ -273,13 +284,19 @@ void RunServer(uint16_t port,
                      base::BindRepeating(&HandleRequestOnIOThread,
                                          main_task_executor.task_runner(),
                                          handle_request_func),
-                     handler.WeakPtr(), main_task_executor.task_runner()));
+                     bidi_router_handle));
   // Run the command loop. This loop is quit after the response for a shutdown
-  // request is posted to the IO loop. After the command loop quits, a task
-  // is posted to the IO loop to stop the server. Lastly, the IO thread is
-  // destroyed, which waits until all pending tasks have been completed.
+  // request is posted to the IO loop. After the command loop quits, the BiDi
+  // thread is stopped, and then a task is posted to the IO loop to stop the
+  // server. Lastly, the IO thread is destroyed, which waits until all pending
+  // tasks have been completed.
   // This assumes the response is sent synchronously as part of the IO task.
   cmd_run_loop.Run();
+  // Destroy the router on the BiDi thread and join the thread. After that
+  // nobody posts tasks that use the HTTP servers, and the IO thread can
+  // delete them.
+  bidi_thread.task_runner()->DeleteSoon(FROM_HERE, std::move(bidi_router));
+  bidi_thread.Stop();
   io_thread.task_runner()->PostTask(FROM_HERE,
                                     base::BindOnce(&StopServerOnIOThread));
 }

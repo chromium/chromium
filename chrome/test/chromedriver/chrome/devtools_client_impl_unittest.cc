@@ -3736,7 +3736,6 @@ namespace {
 struct BidiMapperState {
   // input
   bool fail_on_expose_devtools = false;
-  bool fail_on_add_bidi_response_binding = false;
   bool fail_on_mapper_init = false;
   bool fail_on_mapper_run_instnace = false;
   bool fail_on_subscribe_to_cdp = false;
@@ -3770,9 +3769,6 @@ class BidiServerMockSyncWebSocket : public BidiMockSyncWebSocket {
       EXPECT_EQ(mapper_session_, session_id);
       EXPECT_THAT(params.FindString("name"), Pointee(Eq("sendBidiResponse")));
       mapper_state_->send_bidi_response_binding_added = true;
-      if (mapper_state_->fail_on_add_bidi_response_binding) {
-        return false;
-      }
     } else if (method == "Runtime.evaluate") {
       std::string* expression = params.FindString("expression");
       if (!expression) {
@@ -3838,7 +3834,10 @@ TEST_F(DevToolsClientImplTest, StartBidiServer) {
   EXPECT_TRUE(mapper_state.devtools_exposed);
   EXPECT_TRUE(mapper_state.mapper_is_initiated);
   EXPECT_TRUE(mapper_state.mapper_instance_is_running);
-  EXPECT_TRUE(mapper_state.send_bidi_response_binding_added);
+  // The BidiRouter adds the "sendBidiResponse" binding in a dedicated CDP
+  // session. The Mapper session of the session thread must not have it,
+  // otherwise the session thread receives all BiDi messages too.
+  EXPECT_FALSE(mapper_state.send_bidi_response_binding_added);
   EXPECT_TRUE(mapper_state.subscribed_to_cdp);
 }
 
@@ -3882,22 +3881,6 @@ TEST_F(DevToolsClientImplTest, StartBidiServerTunnelIsAlreadySet) {
   ASSERT_TRUE(StatusOk(pink_client.AttachTo(&root_client)));
   ASSERT_TRUE(StatusOk(mapper_client.AttachTo(&root_client)));
   mapper_client.SetTunnelSessionId(pink_client.SessionId());
-
-  EXPECT_TRUE(
-      mapper_client.StartBidiServer(kTestMapperScript, false).IsError());
-}
-
-TEST_F(DevToolsClientImplTest, StartBidiServerFailOnAddBidiResponseBinding) {
-  BidiMapperState mapper_state;
-  mapper_state.fail_on_add_bidi_response_binding = true;
-  SocketHolder<BidiServerMockSyncWebSocket> socket_holder{&mapper_state};
-  DevToolsClientImpl root_client("root", "root_session");
-  ASSERT_TRUE(socket_holder.ConnectSocket());
-  ASSERT_TRUE(StatusOk(root_client.SetSocket(socket_holder.Wrapper())));
-  DevToolsClientImpl mapper_client("mapper_client", "mapper_session");
-  mapper_client.EnableEventTunnelingForTesting();
-  mapper_client.SetMainPage(true);
-  ASSERT_TRUE(StatusOk(mapper_client.AttachTo(&root_client)));
 
   EXPECT_TRUE(
       mapper_client.StartBidiServer(kTestMapperScript, false).IsError());

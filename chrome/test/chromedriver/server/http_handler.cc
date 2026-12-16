@@ -130,6 +130,23 @@ bool w3cMode(const std::string& session_id,
   return kW3CDefault;
 }
 
+using BidiSessionCommandMethod = void (HttpHandler::*)(const base::DictValue&,
+                                                       const std::string&,
+                                                       const CommandCallback&);
+
+// Runs on the BiDi thread. Posts `method` to the command thread.
+void PostBidiSessionCommandToCmdThread(
+    scoped_refptr<base::SingleThreadTaskRunner> cmd_task_runner,
+    base::WeakPtr<HttpHandler> handler,
+    BidiSessionCommandMethod method,
+    const base::DictValue& params,
+    const std::string& session_id,
+    const CommandCallback& callback) {
+  cmd_task_runner->PostTask(
+      FROM_HERE,
+      base::BindOnce(method, handler, params.Clone(), session_id, callback));
+}
+
 net::HttpServerResponseInfo CreateWebSocketRejectResponse(
     net::HttpStatusCode code,
     const std::string& msg) {
@@ -257,12 +274,14 @@ HttpHandler::HttpHandler(
     const scoped_refptr<base::SingleThreadTaskRunner> io_task_runner,
     const scoped_refptr<base::SingleThreadTaskRunner> cmd_task_runner,
     const std::string& url_base,
-    int adb_port)
+    int adb_port,
+    BidiRouterHandle bidi_router)
     : quit_func_(quit_func),
       io_task_runner_(io_task_runner),
       cmd_task_runner_(cmd_task_runner),
       url_base_(url_base),
-      received_shutdown_(false) {
+      received_shutdown_(false),
+      bidi_router_(std::move(bidi_router)) {
 #if BUILDFLAG(IS_MAC)
   base::apple::ScopedNSAutoreleasePool autorelease_pool;
 #endif
@@ -287,9 +306,18 @@ HttpHandler::HttpHandler(
           &ExecuteInitSession,
           InitSessionParams(wrapper_url_loader_factory_.get(), socket_factory_,
                             device_manager_.get(), cmd_task_runner,
-                            terminate_on_cmd)));
+                            terminate_on_cmd, bidi_router_)));
   Command create_and_init_session = base::BindRepeating(
       &ExecuteCreateSession, &session_thread_map_, init_session_cmd);
+
+  quit_session_command_ =
+      base::BindRepeating(&ExecuteSessionCommand, &session_thread_map_, "Quit",
+                          base::BindRepeating(&ExecuteQuit, false), true, true);
+  bidi_session_new_command_ = base::BindRepeating(
+      &ExecuteBidiSessionNew, &session_thread_map_, init_session_cmd);
+  bidi_session_end_command_ = base::BindRepeating(
+      &ExecuteSessionCommand, &session_thread_map_, "Quit",
+      base::BindRepeating(&ExecuteBidiSessionEnd), true, true);
 
   CommandMapping commands[] = {
       //
@@ -298,9 +326,8 @@ HttpHandler::HttpHandler(
       CommandMapping(kPost, internal::kNewSessionPathPattern,
                      WrapCreateNewSessionCommand(create_and_init_session)),
       CommandMapping(kDelete, "session/:sessionId",
-                     base::BindRepeating(
-                         &ExecuteSessionCommand, &session_thread_map_, "Quit",
-                         base::BindRepeating(&ExecuteQuit, false), true, true)),
+                     base::BindRepeating(&HttpHandler::ExecuteQuitSession,
+                                         weak_ptr_factory_.GetWeakPtr())),
       CommandMapping(kGet, "status", base::BindRepeating(&ExecuteGetStatus)),
       CommandMapping(kGet, "session/:sessionId/timeouts",
                      WrapToCommand("GetTimeouts",
@@ -1627,6 +1654,72 @@ HttpHandler::PrepareStandardResponse(
   return response;
 }
 
+void HttpHandler::HandleBidiSessionNew(const base::DictValue& bidi_command,
+                                       const std::string& session_id,
+                                       const CommandCallback& callback) {
+  CHECK(thread_checker_.CalledOnValidThread());
+  if (received_shutdown_ || !bidi_session_new_command_) {
+    callback.Run(Status{kSessionNotCreated, "the server is shutting down"},
+                 nullptr, session_id, kW3CDefault);
+    return;
+  }
+  bidi_session_new_command_.Run(bidi_command, session_id, callback);
+}
+
+void HttpHandler::HandleBidiSessionEnd(const base::DictValue& bidi_command,
+                                       const std::string& session_id,
+                                       const CommandCallback& callback) {
+  CHECK(thread_checker_.CalledOnValidThread());
+  if (!bidi_session_end_command_) {
+    callback.Run(Status{kUnknownError, "session termination is disabled"},
+                 nullptr, session_id, kW3CDefault);
+    return;
+  }
+  // The BidiRouter keeps the client WebSockets of the session until it sends
+  // the response to this command. OnSessionTerminated() removes the session
+  // from the router after that.
+  AbortRunningCommand(session_id);
+  bidi_session_end_command_.Run(bidi_command, session_id, callback);
+}
+
+Command HttpHandler::CreateBidiSessionNewCommand() {
+  return base::BindRepeating(&PostBidiSessionCommandToCmdThread,
+                             cmd_task_runner_, weak_ptr_factory_.GetWeakPtr(),
+                             &HttpHandler::HandleBidiSessionNew);
+}
+
+Command HttpHandler::CreateBidiSessionEndCommand() {
+  return base::BindRepeating(&PostBidiSessionCommandToCmdThread,
+                             cmd_task_runner_, weak_ptr_factory_.GetWeakPtr(),
+                             &HttpHandler::HandleBidiSessionEnd);
+}
+
+void HttpHandler::ExecuteQuitSession(const base::DictValue& params,
+                                     const std::string& session_id,
+                                     const CommandCallback& callback) {
+  CHECK(thread_checker_.CalledOnValidThread());
+  // Drop the session mapping and close the client WebSockets of the session.
+  // A BiDi write that is in flight becomes a no-op when the transport stops.
+  bidi_router_.UnregisterSession(session_id);
+  AbortRunningCommand(session_id);
+  quit_session_command_.Run(params, session_id, callback);
+}
+
+void HttpHandler::AbortRunningCommand(const std::string& session_id) {
+  auto it = session_thread_map_.find(session_id);
+  if (it == session_thread_map_.end()) {
+    return;
+  }
+  // If a Classic command waits for a CDP message on the session thread, the
+  // Quit command cannot start. Abort the browser transport to wake that
+  // command. If the session thread is idle, the transport stays open and the
+  // Quit command closes the browser gracefully.
+  if (it->second->abort_controller()->AbortRunningCommand()) {
+    VLOG(0) << "Aborted the running command of the session " << session_id
+            << " to delete the session";
+  }
+}
+
 void HttpHandler::OnWebSocketRequest(HttpServerInterface* http_server,
                                      int connection_id,
                                      const net::HttpServerRequestInfo& info) {
@@ -1818,6 +1911,10 @@ void HttpHandler::OnNewSessionCreated(const CommandCallback& next_callback,
 }
 
 void HttpHandler::OnSessionTerminated(std::string session_id) {
+  // The session is gone. Close its client WebSockets.
+  // Do this first: the removal of the session thread info below joins the
+  // session thread, which can still delete the session.
+  bidi_router_.UnregisterSession(session_id);
   session_thread_map_.erase(session_id);
   session_connection_map_.erase(session_id);
 }

@@ -24,6 +24,7 @@
 #include "chrome/test/chromedriver/chrome/ui_events.h"
 #include "chrome/test/chromedriver/command_listener.h"
 #include "chrome/test/chromedriver/prompt_behavior.h"
+#include "chrome/test/chromedriver/server/bidi_router.h"
 #include "chrome/test/chromedriver/session_abort_controller.h"
 
 // Controls whether ChromeDriver operates in W3C mode (when true) by default
@@ -106,6 +107,13 @@ struct Session {
   void CloseAllConnections();
   static void Terminate();
   Status SendBidiSessionEnd();
+  // Returns a callback that reads the connection state of the browser
+  // transport. The session thread gives it to the blocking methods of
+  // `bidi_router`: a closed transport cannot deliver the response, so the
+  // session thread must not wait for it. Run the callback only on the session
+  // thread, while the session exists. Returns a null callback if the session
+  // has no transport.
+  BidiRouterHandle::IsConnectedCallback GetIsTransportConnectedCallback() const;
   static void HandleMessagesAndTerminateIfNecessary();
 
   const std::string id;
@@ -160,6 +168,11 @@ struct Session {
   std::string host;
   scoped_refptr<base::SingleThreadTaskRunner> cmd_task_runner;
   base::OnceClosure terminate_on_cmd;
+  // Handle of the router that owns the client BiDi traffic of this session.
+  // The BiDi Mapper sends its BiDi messages only to the CDP session of the
+  // router, so the session thread sends its own BiDi commands through the
+  // router too.
+  BidiRouterHandle bidi_router;
   // Shared with the command thread. Lets the command thread wake a command
   // that blocks this session thread, when the session teardown starts.
   scoped_refptr<SessionAbortController> abort_controller;

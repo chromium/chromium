@@ -351,15 +351,10 @@ Status DevToolsClientImpl::StartBidiServer(
       return status;
     }
   }
-  {
-    base::DictValue params;
-    params.Set("name", "sendBidiResponse");
-    status =
-        SendCommandAndIgnoreResponse("Runtime.addBinding", std::move(params));
-    if (status.IsError()) {
-      return status;
-    }
-  }
+  // The "sendBidiResponse" binding is not added in this CDP session. The BiDi
+  // thread adds the binding in a second CDP session of the Mapper target. As
+  // the result, the Mapper sends its BiDi messages only to that session, and
+  // the session thread does not receive them.
   if (IsVLogOn(Log::kDebug)) {
     // If debug logs are on, provide a channel for Mapper debug logs.
     base::DictValue params;

@@ -102,6 +102,9 @@ class DevToolsClientImpl : public DevToolsClient {
   // Precondition: IsMainPage()
   // Precondition: IsConnected()
   // Precondition: BiDi tunnel for CDP traffic is not set.
+  // This method does not add the "sendBidiResponse" binding. The owner of the
+  // BiDi traffic adds this binding in a dedicated CDP session of the same
+  // target, see BidiRouter.
   Status StartBidiServer(std::string bidi_mapper_script,
                          bool enable_unsafe_extension_debugging) override;
   Status StartBidiServer(std::string bidi_mapper_script,

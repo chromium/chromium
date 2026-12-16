@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "base/containers/flat_map.h"
+#include "base/functional/bind.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/logging.h"
@@ -20,6 +21,7 @@
 #include "chrome/test/chromedriver/chrome/status.h"
 #include "chrome/test/chromedriver/chrome/web_view.h"
 #include "chrome/test/chromedriver/logging.h"
+#include "chrome/test/chromedriver/net/sync_websocket.h"
 #include "chrome/test/chromedriver/net/timeout.h"
 
 namespace {
@@ -294,6 +296,8 @@ void Session::Terminate() {
   }
   s->CloseAllConnections();
   SetThreadLocalSession(std::unique_ptr<Session>());
+  // The command thread removes the session from the BidiRouter, which closes
+  // the client WebSockets of the session.
   if (s->terminate_on_cmd) {
     s->cmd_task_runner->PostTask(FROM_HERE, std::move(s->terminate_on_cmd));
   }
@@ -301,6 +305,7 @@ void Session::Terminate() {
 }
 
 Status Session::SendBidiSessionEnd() {
+  // Do not wait for a response if the BiDi Mapper tab is gone.
   WebView* web_view = nullptr;
   Status status =
       chrome->GetActivePageByWebViewId(bidi_mapper_web_view_id, &web_view,
@@ -315,7 +320,26 @@ Status Session::SendBidiSessionEnd() {
   bidi_cmd.Set("params", base::DictValue());
   base::DictValue response;
   Timeout timeout(base::Seconds(20));
-  return web_view->SendBidiCommand(std::move(bidi_cmd), timeout, response);
+  // The BiDi Mapper sends its responses only to the CDP session that the
+  // BidiRouter owns. Send the command through the router and wait.
+  return bidi_router.SendInternalCommand(id, std::move(bidi_cmd), timeout,
+                                         GetIsTransportConnectedCallback(),
+                                         &response);
+}
+
+BidiRouterHandle::IsConnectedCallback Session::GetIsTransportConnectedCallback()
+    const {
+  DevToolsClient* browser_client = chrome ? chrome->Client() : nullptr;
+  SyncWebSocket* socket =
+      browser_client ? browser_client->GetSyncWebSocket() : nullptr;
+  if (!socket) {
+    return BidiRouterHandle::IsConnectedCallback();
+  }
+  // base::Unretained is safe: the callback runs on the session thread during
+  // a blocking call of this session, and the browser client owns the
+  // transport until the session quits.
+  return base::BindRepeating(&SyncWebSocket::IsConnected,
+                             base::Unretained(socket));
 }
 
 void Session::HandleMessagesAndTerminateIfNecessary() {

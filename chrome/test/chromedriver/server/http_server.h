@@ -6,7 +6,7 @@
 #define CHROME_TEST_CHROMEDRIVER_SERVER_HTTP_SERVER_H_
 
 #include "base/json/json_reader.h"
-#include "base/task/single_thread_task_runner.h"
+#include "chrome/test/chromedriver/server/bidi_router.h"
 #include "chrome/test/chromedriver/server/http_handler.h"
 #include "net/base/ip_address.h"
 #include "net/base/url_util.h"
@@ -41,12 +41,13 @@ class HttpServerInterface {
 class HttpServer : public net::HttpServer::Delegate,
                    public virtual HttpServerInterface {
  public:
+  // The server posts the WebSocket requests, the WebSocket messages and the
+  // connection close notifications to the BiDi thread through `bidi_router`.
   explicit HttpServer(const std::string& url_base,
                       const std::vector<net::IPAddress>& whitelisted_ips,
                       const std::vector<std::string>& allowed_origins,
                       const HttpRequestHandlerFunc& handle_request_func,
-                      base::WeakPtr<HttpHandler> handler,
-                      scoped_refptr<base::SingleThreadTaskRunner> cmd_runner);
+                      BidiRouterHandle bidi_router);
 
   ~HttpServer() override;
 
@@ -90,8 +91,7 @@ class HttpServer : public net::HttpServer::Delegate,
   bool allow_remote_;
   const std::vector<net::IPAddress> whitelisted_ips_;
   const std::vector<std::string> allowed_origins_;
-  base::WeakPtr<HttpHandler> handler_;
-  scoped_refptr<base::SingleThreadTaskRunner> cmd_runner_;
+  BidiRouterHandle bidi_router_;
   net::IPEndPoint local_address_;
   base::WeakPtrFactory<HttpServer> weak_factory_{this};  // Should be last.
 };

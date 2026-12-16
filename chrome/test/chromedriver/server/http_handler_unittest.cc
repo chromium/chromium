@@ -5,6 +5,7 @@
 #include "chrome/test/chromedriver/server/http_handler.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/functional/bind.h"
@@ -182,6 +183,46 @@ TEST(HttpHandlerTest, StandardResponse_ErrorNoMessage) {
   Status status = Status(kUnexpectedAlertOpen);
   ASSERT_NO_FATAL_FAILURE(handler.PrepareStandardResponse(
       "not used", status, std::make_unique<base::Value>(), "1234"));
+}
+
+namespace {
+
+// Stores the status that a command gives to its callback.
+CommandCallback StoreStatus(std::optional<Status>* out) {
+  return base::BindRepeating(
+      [](std::optional<Status>* out, const Status& status,
+         std::unique_ptr<base::Value> value, const std::string& session_id,
+         bool w3c) { *out = status; },
+      out);
+}
+
+}  // namespace
+
+// The BidiRouter posts session.new and session.end to these two methods. A
+// handler without the session commands returns an error and does not crash.
+TEST(HttpHandlerTest, HandleBidiSessionNewWithoutCommand) {
+  HttpHandler handler("/");
+  std::optional<Status> status;
+  handler.HandleBidiSessionNew(base::DictValue(), "", StoreStatus(&status));
+  ASSERT_TRUE(status.has_value());
+  EXPECT_EQ(kSessionNotCreated, status->code());
+}
+
+TEST(HttpHandlerTest, HandleBidiSessionEndWithoutCommand) {
+  HttpHandler handler("/");
+  std::optional<Status> status;
+  handler.HandleBidiSessionEnd(base::DictValue(), "unknown-session",
+                               StoreStatus(&status));
+  ASSERT_TRUE(status.has_value());
+  EXPECT_EQ(kUnknownError, status->code());
+}
+
+// The termination of a session that the handler does not know is safe. The
+// handler has no BidiRouter in this test.
+TEST(HttpHandlerTest, OnSessionTerminatedForUnknownSession) {
+  HttpHandler handler("/");
+  handler.OnSessionTerminated("unknown-session");
+  handler.OnSessionTerminated("unknown-session");
 }
 
 TEST(MatchesCommandTest, DiffMethod) {

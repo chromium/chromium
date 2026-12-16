@@ -21,6 +21,7 @@
 #include "chrome/test/chromedriver/connection_session_map.h"
 #include "chrome/test/chromedriver/element_commands.h"
 #include "chrome/test/chromedriver/net/sync_websocket_factory.h"
+#include "chrome/test/chromedriver/server/bidi_router.h"
 #include "chrome/test/chromedriver/session_commands.h"
 #include "chrome/test/chromedriver/session_connection_map.h"
 #include "chrome/test/chromedriver/session_thread_map.h"
@@ -80,7 +81,8 @@ class HttpHandler {
               const scoped_refptr<base::SingleThreadTaskRunner> io_task_runner,
               const scoped_refptr<base::SingleThreadTaskRunner> cmd_task_runner,
               const std::string& url_base,
-              int adb_port);
+              int adb_port,
+              BidiRouterHandle bidi_router = BidiRouterHandle());
 
   HttpHandler(const HttpHandler&) = delete;
   HttpHandler& operator=(const HttpHandler&) = delete;
@@ -89,6 +91,25 @@ class HttpHandler {
 
   void Handle(const net::HttpServerRequestInfo& request,
               const HttpResponseSenderFunc& send_response_func);
+
+  // Creates a WebDriver session for the BiDi command "session.new".
+  // `bidi_command` is the complete BiDi command. Call this method on the
+  // command thread.
+  void HandleBidiSessionNew(const base::DictValue& bidi_command,
+                            const std::string& session_id,
+                            const CommandCallback& callback);
+
+  // Ends the WebDriver session `session_id` for the BiDi command
+  // "session.end". Call this method on the command thread.
+  void HandleBidiSessionEnd(const base::DictValue& bidi_command,
+                            const std::string& session_id,
+                            const CommandCallback& callback);
+
+  // Return thread-safe commands for the BidiRouter. Each command posts the
+  // call of the method above to the command thread. The callback of the
+  // command runs on the command thread.
+  Command CreateBidiSessionNewCommand();
+  Command CreateBidiSessionEndCommand();
 
   void OnWebSocketMessage(HttpServerInterface* http_server,
                           int connection_id,
@@ -107,6 +128,8 @@ class HttpHandler {
   FRIEND_TEST_ALL_PREFIXES(HttpHandlerTest, HandleUnimplementedCommand);
   FRIEND_TEST_ALL_PREFIXES(HttpHandlerTest, HandleCommand);
   FRIEND_TEST_ALL_PREFIXES(HttpHandlerTest, StandardResponse_ErrorNoMessage);
+  FRIEND_TEST_ALL_PREFIXES(HttpHandlerTest,
+                           OnSessionTerminatedForUnknownSession);
   typedef std::vector<CommandMapping> CommandMap;
 
   friend class HttpServer;
@@ -182,6 +205,13 @@ class HttpHandler {
                            std::unique_ptr<base::Value> result,
                            const std::string& session_id,
                            bool w3c);
+  // Handles DELETE /session/{id}.
+  void ExecuteQuitSession(const base::DictValue& params,
+                          const std::string& session_id,
+                          const CommandCallback& callback);
+  // Wakes the command that blocks the thread of the session `session_id`, if
+  // any, so that the session thread can run the Quit command.
+  void AbortRunningCommand(const std::string& session_id);
   void OnSessionTerminated(std::string session_id);
   void OnNewBidiSessionOnCmdThread(HttpServerInterface* http_server,
                                    int connection_id,
@@ -219,6 +249,11 @@ class HttpHandler {
   std::unique_ptr<CommandMap> command_map_;
   std::unique_ptr<Adb> adb_;
   std::unique_ptr<DeviceManager> device_manager_;
+  // The router owns the client WebSocket connections and the BiDi traffic.
+  BidiRouterHandle bidi_router_;
+  Command quit_session_command_;
+  Command bidi_session_new_command_;
+  Command bidi_session_end_command_;
   std::map<std::string, Command> static_bidi_command_map_;
   std::map<std::string, Command> session_bidi_command_map_;
   Command forward_session_command_;
