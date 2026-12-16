@@ -31,22 +31,28 @@
 #include "chrome/browser/ui/webui/chrome_web_contents_handler.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/theme_resources.h"
+#include "chrome/test/base/ui_test_utils.h"
 #include "components/download/public/common/mock_download_item.h"
 #include "components/enterprise/common/proto/connectors.pb.h"
 #include "components/enterprise/connectors/core/features.h"
 #include "components/prefs/scoped_user_pref_update.h"
+#include "components/web_modal/web_contents_modal_dialog_host.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
+#include "components/web_modal/web_contents_modal_dialog_manager_delegate.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_data.h"
+#include "ui/base/base_window.h"
 #include "ui/base/clipboard/clipboard_format_type.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/compositor/layer.h"
+#include "ui/display/display.h"
+#include "ui/display/screen.h"
 #include "ui/events/event.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/color_utils.h"
@@ -69,6 +75,7 @@
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/client_view.h"
+#include "ui/views/window/non_client_view.h"
 #include "ui/web_dialogs/test/test_web_dialog_delegate.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
@@ -1084,7 +1091,9 @@ class ContentAnalysisDialogPlainTests : public InProcessBrowserTest {
       return custom_rule_message_ranges_;
     }
 
-    bool BypassRequiresJustification() const override { return false; }
+    bool BypassRequiresJustification() const override {
+      return bypass_requires_justification_;
+    }
     std::u16string GetBypassJustificationLabel() const override {
       return u"MOCK_BYPASS_JUSTIFICATION_LABEL";
     }
@@ -1097,10 +1106,15 @@ class ContentAnalysisDialogPlainTests : public InProcessBrowserTest {
       return std::nullopt;
     }
 
+    void SetBypassRequiresJustification(bool value) {
+      bypass_requires_justification_ = value;
+    }
+
    private:
     std::u16string custom_message_;
     GURL learn_more_url_;
     std::vector<std::pair<gfx::Range, GURL>> custom_rule_message_ranges_;
+    bool bypass_requires_justification_ = false;
   };
 
   ContentAnalysisDialogController* CreateContentAnalysisDialog(
@@ -1423,22 +1437,128 @@ class ContentAnalysisDialogLongCustomMessageTest
     return message;
   }
 
-  // Shows a warning dialog with `message`, with a link on the trailing
-  // `kLinkText`, and lays it out.
-  ContentAnalysisDialogDelegate* ShowWarningDialog(
-      const std::u16string& message) {
+  // Returns a delegate with `message`, with a link on the trailing
+  // `kLinkText`.
+  static std::unique_ptr<MockCustomMessageDelegate> CreateDelegate(
+      const std::u16string& message,
+      bool bypass_requires_justification = false) {
     CHECK(message.ends_with(kLinkText));
     auto delegate = std::make_unique<MockCustomMessageDelegate>(
         message,
         std::vector{std::pair{
             gfx::Range(message.size() - kLinkText.size(), message.size()),
             GURL("https://www.example.com")}});
+    delegate->SetBypassRequiresJustification(bypass_requires_justification);
+    return delegate;
+  }
+
+  // Shows a warning dialog with `message`, with a link on the trailing
+  // `kLinkText`, and lays it out.
+  ContentAnalysisDialogDelegate* ShowWarningDialog(
+      const std::u16string& message,
+      bool bypass_requires_justification = false) {
     auto* dialog = static_cast<ContentAnalysisDialogDelegate*>(
-        CreateContentAnalysisDialog(std::move(delegate),
-                                    FinalContentAnalysisResult::WARNING)
+        CreateContentAnalysisDialog(
+            CreateDelegate(message, bypass_requires_justification),
+            FinalContentAnalysisResult::WARNING)
             ->dialog_delegate_for_testing());
     views::test::RunScheduledLayout(dialog->GetWidget());
     return dialog;
+  }
+
+  // Makes the browser window tall enough to show the dialog at its uncapped
+  // max message height, if the display work area allows it. Returns whether
+  // the window reached the requested size.
+  bool UseLargeBrowserWindow() {
+    constexpr gfx::Rect kLargeBounds(0, 0, 1200, 800);
+    const gfx::Rect work_area =
+        display::Screen::Get()
+            ->GetDisplayNearestWindow(browser()->GetWindow()->GetNativeWindow())
+            .work_area();
+    if (work_area.width() < kLargeBounds.width() ||
+        work_area.height() < kLargeBounds.height()) {
+      return false;
+    }
+    ui_test_utils::SetAndWaitForBounds(*browser(), kLargeBounds);
+    const gfx::Rect bounds = browser()->GetWindow()->GetBounds();
+    return bounds.width() >= kLargeBounds.width() &&
+           bounds.height() >= kLargeBounds.height();
+  }
+
+  // Makes the browser window as small as an 800x600 screen.
+  void UseSmallBrowserWindow() {
+    ui_test_utils::SetAndWaitForBounds(*browser(), gfx::Rect(0, 0, 800, 600));
+  }
+
+  // Expects the shown `dialog` to be inside the browser window and the
+  // display's work area, with its buttons and justification field visible and
+  // a few lines of the message showing.
+  void ExpectDialogFitsInWindow(ContentAnalysisDialogDelegate* dialog) {
+    views::Widget* widget = dialog->GetWidget();
+    ASSERT_TRUE(widget);
+    const gfx::Rect widget_bounds = widget->GetWindowBoundsInScreen();
+    const gfx::Rect window_bounds = browser()->GetWindow()->GetBounds();
+    EXPECT_TRUE(window_bounds.Contains(widget_bounds))
+        << widget_bounds.ToString() << " not in " << window_bounds.ToString();
+    const gfx::Rect work_area =
+        display::Screen::Get()
+            ->GetDisplayNearestWindow(widget->GetNativeWindow())
+            .work_area();
+    EXPECT_TRUE(work_area.Contains(widget_bounds))
+        << widget_bounds.ToString() << " not in " << work_area.ToString();
+
+    std::vector<views::View*> views_to_show = {dialog->GetCancelButton()};
+    if (dialog->GetOkButton()) {
+      views_to_show.push_back(dialog->GetOkButton());
+    }
+    if (dialog->GetBypassJustificationTextareaForTesting()) {
+      views_to_show.push_back(
+          dialog->GetBypassJustificationTextareaForTesting());
+    }
+    for (views::View* view : views_to_show) {
+      ASSERT_TRUE(view);
+      EXPECT_TRUE(view->IsDrawn());
+      EXPECT_TRUE(widget_bounds.Contains(view->GetBoundsInScreen()))
+          << view->GetBoundsInScreen().ToString() << " not in "
+          << widget_bounds.ToString();
+    }
+
+    views::ScrollView* scroll_view = dialog->GetMessageScrollViewForTesting();
+    ASSERT_TRUE(scroll_view);
+    EXPECT_GE(scroll_view->height(), 3 * kMessageLineHeight);
+  }
+
+  // Expects the message scroll view to be as tall as its max height, and the
+  // max height to be the standard cap if the dialog fits in the browser window
+  // with it, or otherwise lowered by just enough for the dialog to fit. Also
+  // verifies the widget's actual laid-out bounds fit in the browser window.
+  void ExpectMessageHeightFitsWindow(ContentAnalysisDialogDelegate* dialog) {
+    views::ScrollView* scroll_view = dialog->GetMessageScrollViewForTesting();
+    ASSERT_TRUE(scroll_view);
+    content::WebContents* web_contents =
+        browser()->GetTabStripModel()->GetActiveWebContents();
+    web_modal::WebContentsModalDialogHost* host =
+        web_modal::WebContentsModalDialogManager::FromWebContents(web_contents)
+            ->delegate()
+            ->GetWebContentsModalDialogHost(web_contents);
+    ASSERT_TRUE(host);
+    views::Widget* widget = dialog->GetWidget();
+    ASSERT_TRUE(widget);
+    const int dialog_height = widget->GetWindowBoundsInScreen().height();
+    int max_dialog_height = host->GetMaximumDialogSize().height();
+    if (widget->non_client_view() && widget->non_client_view()->frame_view()) {
+      max_dialog_height +=
+          widget->non_client_view()->frame_view()->GetInsets().top();
+    }
+
+    EXPECT_EQ(scroll_view->height(), scroll_view->GetMaxHeight());
+    if (scroll_view->GetMaxHeight() == MaxMessageHeight()) {
+      EXPECT_LE(dialog_height, max_dialog_height);
+    } else {
+      EXPECT_LT(scroll_view->GetMaxHeight(), MaxMessageHeight());
+      EXPECT_EQ(dialog_height, max_dialog_height);
+    }
+    ExpectDialogFitsInWindow(dialog);
   }
 
   static int NormalWidth() {
@@ -1462,12 +1582,16 @@ class ContentAnalysisDialogLongCustomMessageTest
 
   static constexpr std::u16string_view kLinkText = u"Learn more";
 
+  // The line height of the message.
+  static constexpr int kMessageLineHeight = 20;
+
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_P(ContentAnalysisDialogLongCustomMessageTest,
                        LongMessage) {
+  const bool has_large_window = UseLargeBrowserWindow();
   ContentAnalysisDialogDelegate* dialog = ShowWarningDialog(LongMessage());
   views::StyledLabel* message = dialog->GetMessageForTesting();
   views::ScrollView* scroll_view = dialog->GetMessageScrollViewForTesting();
@@ -1493,13 +1617,15 @@ IN_PROC_BROWSER_TEST_P(ContentAnalysisDialogLongCustomMessageTest,
   // The dialog is shown with its final verdict, and the message would scroll
   // at the normal width, so it uses the large width. The message scrolls
   // inside a scroll view capped at the standard height of a scrollable area in
-  // a modal dialog.
+  // a modal dialog, or lower if needed to fit in the browser window.
   EXPECT_EQ(dialog->fixed_width(), LargeWidth());
   EXPECT_EQ(widget->client_view()->width(), LargeWidth());
   EXPECT_EQ(scroll_view->width(),
             LargeWidth() - (NormalWidth() - kNormalMessageColumnWidth));
-  EXPECT_EQ(scroll_view->GetMaxHeight(), MaxMessageHeight());
-  EXPECT_EQ(scroll_view->height(), MaxMessageHeight());
+  if (has_large_window) {
+    EXPECT_EQ(scroll_view->GetMaxHeight(), MaxMessageHeight());
+  }
+  ExpectMessageHeightFitsWindow(dialog);
   EXPECT_GT(message->height(), MaxMessageHeight());
   EXPECT_TRUE(scroll_view->vertical_scroll_bar()->GetVisible());
   EXPECT_FALSE(scroll_view->horizontal_scroll_bar()->GetVisible());
@@ -1565,8 +1691,8 @@ IN_PROC_BROWSER_TEST_P(ContentAnalysisDialogLongCustomMessageTest,
             new_tab_observer.GetWebContents()->GetVisibleURL());
 }
 
-// A dialog that starts pending, with a short message, keeps the normal width
-// and scrolls the long message when the verdict comes back with it.
+// A dialog that starts pending, with a short message, switches to the large
+// width and scrolls the long message when the verdict comes back with it.
 IN_PROC_BROWSER_TEST_P(ContentAnalysisDialogLongCustomMessageTest,
                        PendingToLongMessage) {
   const std::u16string message = LongMessage();
@@ -1592,13 +1718,13 @@ IN_PROC_BROWSER_TEST_P(ContentAnalysisDialogLongCustomMessageTest,
     return;
   }
 
-  // The message scrolls at the capped height, and the buttons are still in
-  // the dialog.
-  EXPECT_EQ(dialog->fixed_width(), NormalWidth());
-  EXPECT_EQ(widget->client_view()->width(), NormalWidth());
+  // The dialog switches to the large width, the message scrolls at the capped
+  // height, and the buttons are still in the dialog.
+  EXPECT_EQ(dialog->fixed_width(), LargeWidth());
+  EXPECT_EQ(widget->client_view()->width(), LargeWidth());
   views::ScrollView* scroll_view = dialog->GetMessageScrollViewForTesting();
   ASSERT_TRUE(scroll_view);
-  EXPECT_EQ(scroll_view->height(), MaxMessageHeight());
+  ExpectMessageHeightFitsWindow(dialog);
   EXPECT_TRUE(scroll_view->vertical_scroll_bar()->GetVisible());
   // The pending message fit, but the verdict's long message overflows, so the
   // scroll view becomes focusable and takes the new message as its name.
@@ -1657,7 +1783,7 @@ IN_PROC_BROWSER_TEST_P(ContentAnalysisDialogLongCustomMessageTest,
   views::ScrollView* scroll_view = dialog->GetMessageScrollViewForTesting();
   ASSERT_TRUE(scroll_view);
   EXPECT_TRUE(scroll_view->vertical_scroll_bar()->GetVisible());
-  EXPECT_EQ(scroll_view->height(), MaxMessageHeight());
+  ExpectMessageHeightFitsWindow(dialog);
   EXPECT_EQ(dialog->fixed_width(), LargeWidth());
   EXPECT_EQ(widget->client_view()->width(), LargeWidth());
   EXPECT_TRUE(discard_button->IsDrawn());
@@ -1687,6 +1813,114 @@ IN_PROC_BROWSER_TEST_P(ContentAnalysisDialogLongCustomMessageTest,
   if (!scrollable_message()) {
     EXPECT_LT(gap, 26);
   }
+}
+
+// In a browser window as small as an 800x600 screen, a dialog shown with a
+// long message lowers the message's max height so the dialog and its buttons
+// fit in the window.
+IN_PROC_BROWSER_TEST_P(ContentAnalysisDialogLongCustomMessageTest,
+                       LongMessageInSmallWindow) {
+  UseSmallBrowserWindow();
+  ContentAnalysisDialogDelegate* dialog = ShowWarningDialog(LongMessage());
+  views::ScrollView* scroll_view = dialog->GetMessageScrollViewForTesting();
+  if (!scrollable_message()) {
+    EXPECT_FALSE(scroll_view);
+    return;
+  }
+
+  ASSERT_TRUE(scroll_view);
+  EXPECT_EQ(dialog->fixed_width(), LargeWidth());
+  EXPECT_LT(scroll_view->GetMaxHeight(), MaxMessageHeight());
+  ExpectMessageHeightFitsWindow(dialog);
+  EXPECT_TRUE(scroll_view->vertical_scroll_bar()->GetVisible());
+  EXPECT_EQ(scroll_view->GetFocusBehavior(),
+            views::View::FocusBehavior::ALWAYS);
+  ExpectDialogFitsInWindow(dialog);
+}
+
+// A warning dialog with a long message and a justification field fits in a
+// small browser window, with the justification field and buttons visible.
+IN_PROC_BROWSER_TEST_P(ContentAnalysisDialogLongCustomMessageTest,
+                       LongMessageWithJustificationInSmallWindow) {
+  UseSmallBrowserWindow();
+  ContentAnalysisDialogDelegate* dialog =
+      ShowWarningDialog(LongMessage(), /*bypass_requires_justification=*/true);
+  ASSERT_TRUE(dialog->GetBypassJustificationTextareaForTesting());
+  if (!scrollable_message()) {
+    EXPECT_FALSE(dialog->GetMessageScrollViewForTesting());
+    return;
+  }
+
+  views::ScrollView* scroll_view = dialog->GetMessageScrollViewForTesting();
+  ASSERT_TRUE(scroll_view);
+  EXPECT_LT(scroll_view->GetMaxHeight(), MaxMessageHeight());
+  ExpectMessageHeightFitsWindow(dialog);
+  EXPECT_TRUE(scroll_view->vertical_scroll_bar()->GetVisible());
+  ExpectDialogFitsInWindow(dialog);
+}
+
+// A pending dialog in a small browser window that gets a long message with its
+// verdict switches to the large width and fits in the window.
+IN_PROC_BROWSER_TEST_P(ContentAnalysisDialogLongCustomMessageTest,
+                       PendingToLongMessageInSmallWindow) {
+  UseSmallBrowserWindow();
+  auto* controller = CreateContentAnalysisDialog(CreateDelegate(LongMessage()));
+  auto* dialog = GetDialogDelegate(controller);
+  views::Widget* widget = dialog->GetWidget();
+  ASSERT_TRUE(widget);
+  ASSERT_TRUE(dialog->is_pending());
+  EXPECT_EQ(dialog->fixed_width(), NormalWidth());
+
+  controller->ShowResult(FinalContentAnalysisResult::WARNING);
+  views::test::RunScheduledLayout(widget);
+  ASSERT_TRUE(dialog->is_warning());
+
+  if (!scrollable_message()) {
+    EXPECT_EQ(dialog->fixed_width(), NormalWidth());
+    return;
+  }
+
+  EXPECT_EQ(dialog->fixed_width(), LargeWidth());
+  EXPECT_EQ(widget->client_view()->width(), LargeWidth());
+  views::ScrollView* scroll_view = dialog->GetMessageScrollViewForTesting();
+  ASSERT_TRUE(scroll_view);
+  EXPECT_LT(scroll_view->GetMaxHeight(), MaxMessageHeight());
+  ExpectMessageHeightFitsWindow(dialog);
+  EXPECT_TRUE(scroll_view->vertical_scroll_bar()->GetVisible());
+  EXPECT_EQ(scroll_view->GetFocusBehavior(),
+            views::View::FocusBehavior::ALWAYS);
+  ExpectDialogFitsInWindow(dialog);
+}
+
+// A medium-long message that fits under MaxMessageHeight() at normal width
+// still widens to LargeWidth() when FitDialogToWindow() shrinks the scroll
+// view in a small window enough to make it scroll.
+IN_PROC_BROWSER_TEST_P(ContentAnalysisDialogLongCustomMessageTest,
+                       MediumMessageWidensInSmallWindow) {
+  UseSmallBrowserWindow();
+  std::u16string message;
+  for (int i = 0; i < 65; ++i) {
+    message.append(u"Long text ");
+  }
+  message.append(kLinkText);
+
+  ContentAnalysisDialogDelegate* dialog =
+      ShowWarningDialog(message, /*bypass_requires_justification=*/true);
+  if (!scrollable_message()) {
+    EXPECT_EQ(dialog->fixed_width(), NormalWidth());
+    return;
+  }
+
+  views::StyledLabel* label = dialog->GetMessageForTesting();
+  ASSERT_TRUE(label);
+  ASSERT_LT(label->GetHeightForWidth(kNormalMessageColumnWidth),
+            MaxMessageHeight());
+
+  views::Widget* widget = dialog->GetWidget();
+  ASSERT_TRUE(widget);
+  EXPECT_EQ(dialog->fixed_width(), LargeWidth());
+  EXPECT_EQ(widget->client_view()->width(), LargeWidth());
+  ExpectDialogFitsInWindow(dialog);
 }
 
 IN_PROC_BROWSER_TEST_P(ContentAnalysisDialogLongCustomMessageTest,
@@ -1855,11 +2089,6 @@ class ContentAnalysisDialogCustomMessagePixelTest
 
 IN_PROC_BROWSER_TEST_P(ContentAnalysisDialogCustomMessagePixelTest,
                        InvokeUi_default) {
-  if (GetParam() == CustomMessageLength::kLong) {
-    // TODO(b/593191981): Verify the bounds once the dialog fits the browser
-    // window. A long message makes it taller than small test displays.
-    set_should_verify_dialog_bounds(false);
-  }
   set_baseline("8849869");
   ShowAndVerifyUi();
 }
