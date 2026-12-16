@@ -4,12 +4,19 @@
 
 #import "ios/chrome/browser/push_notification/coordinator/notifications_opt_in_coordinator.h"
 
+#import <utility>
+
+#import "base/check_op.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
 #import "components/segmentation_platform/embedder/home_modules/tips_manager/signal_constants.h"
 #import "components/signin/public/base/signin_metrics.h"
+#import "ios/chrome/browser/authentication/ui_bundled/continuation.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h"
+#import "ios/chrome/browser/authentication/ui_bundled/signin/signin_context_style.h"
+#import "ios/chrome/browser/authentication/ui_bundled/signin/signin_coordinator.h"
+#import "ios/chrome/browser/authentication/ui_bundled/signin/signin_utils.h"
 #import "ios/chrome/browser/content_notification/model/content_notification_util.h"
 #import "ios/chrome/browser/push_notification/coordinator/notifications_opt_in_alert_coordinator.h"
 #import "ios/chrome/browser/push_notification/coordinator/notifications_opt_in_mediator.h"
@@ -19,11 +26,10 @@
 #import "ios/chrome/browser/push_notification/ui/notifications_opt_in_item_identifier.h"
 #import "ios/chrome/browser/push_notification/ui/notifications_opt_in_presenter.h"
 #import "ios/chrome/browser/push_notification/ui/notifications_opt_in_view_controller.h"
+#import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/notifications_opt_in_commands.h"
-#import "ios/chrome/browser/shared/public/commands/scene_sign_in_commands.h"
-#import "ios/chrome/browser/shared/public/commands/show_signin_command.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
@@ -49,6 +55,8 @@
   NotificationsOptInViewController* _viewController;
   // Coordinator that presents the notifications opt-in alert.
   NotificationsOptInAlertCoordinator* _optInAlertCoordinator;
+  // Coordinator for the sign-in presented on top of `_viewController`.
+  SigninCoordinator* _signinCoordinator;
 }
 
 - (void)start {
@@ -78,6 +86,7 @@
 }
 
 - (void)stop {
+  [self stopSigninCoordinator];
   [super stop];
   [_viewController.presentingViewController dismissViewControllerAnimated:NO
                                                                completion:nil];
@@ -90,30 +99,55 @@
 #pragma mark - NotificationsOptInPresenter
 
 - (void)presentSignIn {
+  if (self.sceneState.isUIBlocked) {
+    // This could occur due to race condition with multiple windows and
+    // simultaneous taps. See crbug.com/368310663.
+    [self.mediator
+        disableUserSelectionForItem:NotificationsOptInItemIdentifier::kContent];
+    return;
+  }
+  [self stopSigninCoordinator];
+  Browser* browser = signin::GetRegularBrowser(self.browser);
+  CHECK(AuthenticationServiceFactory::GetForProfile(browser->GetProfile())
+            ->SigninEnabled());
+  signin_metrics::AccessPoint accessPoint =
+      signin_metrics::AccessPoint::kNotificationsOptInScreenContentToggle;
+  // If there are 0 identities, kInstantSignin requires less taps.
+  if ([self hasIdentitiesOnDevice]) {
+    _signinCoordinator = [SigninCoordinator
+        consistencyPromoSigninCoordinatorWithBaseViewController:_viewController
+                                                        browser:browser
+                                                   contextStyle:
+                                                       SigninContextStyle::
+                                                           kDefault
+                                                    accessPoint:accessPoint
+                                                 prefilledEmail:nil
+                                           confirmChangeProfile:nil
+                                           prepareChangeProfile:nil
+                                           continuationProvider:
+                                               DoNothingContinuationProvider()];
+  } else {
+    _signinCoordinator = [SigninCoordinator
+        instantSigninCoordinatorWithBaseViewController:_viewController
+                                               browser:browser
+                                              identity:nil
+                                          contextStyle:SigninContextStyle::
+                                                           kDefault
+                                           accessPoint:accessPoint
+                                           promoAction:
+                                               signin_metrics::PromoAction::
+                                                   PROMO_ACTION_NO_SIGNIN_PROMO
+                                  continuationProvider:
+                                      DoNothingContinuationProvider()];
+  }
   __weak __typeof(self) weakSelf = self;
-  SigninCoordinatorCompletionCallback completion =
+  _signinCoordinator.signinCompletion =
       ^(SigninCoordinator* coordinator,
         SigninCoordinatorResultOrIdentity result) {
-        if (!result.has_value()) {
-          [weakSelf.mediator disableUserSelectionForItem:
-                                 NotificationsOptInItemIdentifier::kContent];
-        }
+        [weakSelf signinDidCompleteWithCoordinator:coordinator
+                                            result:std::move(result)];
       };
-  // If there are 0 identities, kInstantSignin requires less taps.
-  AuthenticationOperation operation =
-      [self hasIdentitiesOnDevice] ? AuthenticationOperation::kSigninOnly
-                                   : AuthenticationOperation::kInstantSignin;
-  ShowSigninCommand* command = [[ShowSigninCommand alloc]
-      initWithOperation:operation
-               identity:nil
-            accessPoint:signin_metrics::AccessPoint::
-                            kNotificationsOptInScreenContentToggle
-            promoAction:signin_metrics::PromoAction::
-                            PROMO_ACTION_NO_SIGNIN_PROMO
-             completion:completion];
-  [HandlerForProtocol(self.browser->GetCommandDispatcher(), SceneSignInCommands)
-              showSignin:command
-      baseViewController:_viewController];
+  [_signinCoordinator start];
 }
 
 - (void)presentNotificationsAlertForClientIds:
@@ -168,6 +202,25 @@
 }
 
 #pragma mark - Private
+
+// Called when `_signinCoordinator` is done.
+- (void)signinDidCompleteWithCoordinator:(SigninCoordinator*)coordinator
+                                  result:(SigninCoordinatorResultOrIdentity)
+                                             result {
+  CHECK_EQ(_signinCoordinator, coordinator);
+  _signinCoordinator = nil;
+  if (!result.has_value()) {
+    [self.mediator
+        disableUserSelectionForItem:NotificationsOptInItemIdentifier::kContent];
+  }
+  [coordinator stop];
+}
+
+// Stops and releases `_signinCoordinator`, if any.
+- (void)stopSigninCoordinator {
+  [_signinCoordinator stop];
+  _signinCoordinator = nil;
+}
 
 - (bool)hasIdentitiesOnDevice {
   return !IdentityManagerFactory::GetForProfile(self.profile)
