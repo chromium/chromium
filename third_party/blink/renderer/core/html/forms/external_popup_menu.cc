@@ -282,17 +282,15 @@ void ExternalPopupMenu::DidAcceptIndices(const Vector<int32_t>& indices) {
     owner_element->SelectMultipleOptions(list_indices);
   }
 
-  if (RuntimeEnabledFeatures::ExternalPopupMenuClickEventEnabled()) {
-    WebMouseEvent event;
-    event.SetFrameScale(1);
-    PhysicalRect bounding_box = owner_element->BoundingBox();
-    event.SetPositionInWidget(bounding_box.X(), bounding_box.Y());
-    event.SetTimeStamp(base::TimeTicks::Now());
-    if (LocalFrame* frame = owner_element->GetDocument().GetFrame()) {
-      frame->GetEventHandler().HandleTargetedMouseEvent(
-          owner_element, event, event_type_names::kClick,
-          Vector<WebMouseEvent>(), Vector<WebMouseEvent>());
-    }
+  WebMouseEvent event;
+  event.SetFrameScale(1);
+  PhysicalRect bounding_box = owner_element->BoundingBox();
+  event.SetPositionInWidget(bounding_box.X(), bounding_box.Y());
+  event.SetTimeStamp(base::TimeTicks::Now());
+  if (LocalFrame* frame = owner_element->GetDocument().GetFrame()) {
+    frame->GetEventHandler().HandleTargetedMouseEvent(
+        owner_element, event, event_type_names::kClick, Vector<WebMouseEvent>(),
+        Vector<WebMouseEvent>());
   }
   Reset();
 }
