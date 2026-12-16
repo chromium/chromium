@@ -897,6 +897,15 @@ BASE_FEATURE(kServiceWorkerSoftUpdateOnFunctionalEvent,
 BASE_FEATURE(kServiceWorkerStrictContextValidation,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// When enabled, a same-document navigation keeps the initiator origin and base
+// URL of the document's FrameNavigationEntry, instead of recording the
+// same-document navigation's initiator. This acts as a kill switch for
+// https://crbug.com/590513449.
+// Owner: rizvis@google.com
+// TODO(crbug.com/590513449): Expires after the M164 branch cut. Remove it then.
+BASE_FEATURE(kSessionHistoryKeepInitiatorOnSameDocument,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // When enabled, NavigationControllerImpl reads a frame's FrameNavigationEntry
 // from its own last_committed_frame_entry() instead of from
 // GetLastCommittedEntry(), when updating session history. The two differ while

@@ -144,15 +144,21 @@ class CONTENT_EXPORT FrameNavigationEntry
   void set_referrer(const Referrer& referrer) { referrer_ = referrer; }
   const Referrer& referrer() const { return referrer_; }
 
-  // The origin that initiated the original navigation.  std::nullopt means
-  // that the original navigation was browser-initiated (e.g. initiated from a
-  // trusted surface like the omnibox or the bookmarks bar).
+  // The origin that initiated the cross-document navigation that created this
+  // entry's document (see GetInitiatorForFrameEntry() in
+  // navigation_controller_impl.cc for the fallback when that is unknown).
+  // Unlike a NavigationRequest's initiator, which is whoever started that one
+  // navigation, this belongs to the document: same-document navigations keep
+  // it, and reloads and history navigations use it (e.g. for the origin of
+  // about:blank, the about:srcdoc checks, Sec-Fetch-Site and SameSite cookies).
+  // std::nullopt means that the original navigation was browser-initiated (e.g.
+  // initiated from a trusted surface like the omnibox or the bookmarks bar).
   const std::optional<url::Origin>& initiator_origin() const {
     return initiator_origin_;
   }
 
-  // The base url of the initiator of the navigation. This is only set if the
-  // url is about:blank or about:srcdoc.
+  // The base url of the initiator above, which follows the same rules. This is
+  // only set if the url is about:blank or about:srcdoc.
   const std::optional<GURL>& initiator_base_url() const {
     return initiator_base_url_;
   }

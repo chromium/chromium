@@ -8465,6 +8465,451 @@ IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
                        "document.getElementById('itext').value"));
 }
 
+// A same-document navigation keeps the document, so it must not change the
+// initiator recorded for the document in session history, even when another
+// origin initiates it. Step 2 is from https://crbug.com/590513449, step 3 from
+// https://crbug.com/472565995 and step 4 from https://crbug.com/367440964.
+IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
+                       CrossOriginSameDocumentNavigationKeepsInitiator) {
+  IsolateOriginsForTesting(embedded_test_server(), contents(),
+                           {"a.com", "b.com"});
+  NavigationControllerImpl& controller = contents()->GetController();
+  FrameTreeNode* root = contents()->GetPrimaryFrameTree().root();
+
+  // 1. Load a.com with a b.com frame that has a srcdoc child. a.com and b.com
+  // must be in different processes, so that the same-document navigations
+  // below go through the browser with their real initiator.
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com",
+      "/navigation_controller/cross_site_srcdoc_and_nocontent_iframes.html"));
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+  FrameTreeNode* b_com_frame = root->child_at(0);
+  FrameTreeNode* srcdoc_frame = b_com_frame->child_at(0);
+  ASSERT_NE(root->current_frame_host()->GetSiteInstance(),
+            b_com_frame->current_frame_host()->GetSiteInstance());
+  auto frame_entry = [&](FrameTreeNode* node) {
+    return controller.GetLastCommittedEntry()->GetFrameEntry(node);
+  };
+  const std::optional<GURL> srcdoc_initiator_base_url =
+      frame_entry(srcdoc_frame)->initiator_base_url();
+  ASSERT_EQ(embedded_test_server()->GetOrigin("b.com"),
+            frame_entry(srcdoc_frame)->initiator_origin());
+  ASSERT_EQ(std::nullopt, frame_entry(root)->initiator_origin());
+
+  // 2. a.com navigates the b.com srcdoc frame same-document, with and without
+  // replacement. The srcdoc frame's entry must keep b.com, its creator, as the
+  // initiator.
+  for (const char* script :
+       {"frames[0][0].location.replace('about:srcdoc#x');",
+        "frames[0][0].location.href = 'about:srcdoc#y';"}) {
+    SCOPED_TRACE(script);
+    TestFrameNavigationObserver observer(srcdoc_frame);
+    ASSERT_TRUE(ExecJs(root, script));
+    observer.Wait();
+    EXPECT_TRUE(observer.last_navigation_succeeded());
+    // Before the fix, this became a.com.
+    EXPECT_EQ(embedded_test_server()->GetOrigin("b.com"),
+              frame_entry(srcdoc_frame)->initiator_origin());
+    EXPECT_EQ(srcdoc_initiator_base_url,
+              frame_entry(srcdoc_frame)->initiator_base_url());
+  }
+
+  // 3. b.com changes its own URL with the History API, which its renderer
+  // commits synchronously. Its entry must keep a.com, its creator.
+  ASSERT_EQ(embedded_test_server()->GetOrigin("a.com"),
+            frame_entry(b_com_frame)->initiator_origin());
+  for (const char* script : {"history.pushState({}, '', '#p');",
+                             "history.replaceState({}, '', '#r');"}) {
+    SCOPED_TRACE(script);
+    TestFrameNavigationObserver observer(b_com_frame);
+    ASSERT_TRUE(ExecJs(b_com_frame, script));
+    observer.Wait();
+    EXPECT_TRUE(observer.last_navigation_succeeded());
+    // Before the fix, this became b.com.
+    EXPECT_EQ(embedded_test_server()->GetOrigin("a.com"),
+              frame_entry(b_com_frame)->initiator_origin());
+  }
+
+  // 4. b.com navigates the a.com main frame same-document. The main frame's
+  // entry must keep its lack of initiator from the browser-initiated load.
+  {
+    TestFrameNavigationObserver observer(root);
+    ASSERT_TRUE(ExecJs(b_com_frame, JsReplace("top.location.href = $1;",
+                                              main_url.Resolve("#z"))));
+    observer.Wait();
+    EXPECT_TRUE(observer.last_navigation_succeeded());
+    EXPECT_EQ(main_url.Resolve("#z"), root->current_url());
+    // Before the fix, this became b.com.
+    EXPECT_EQ(std::nullopt, frame_entry(root)->initiator_origin());
+  }
+}
+
+// A same-document navigation on a frame's initial empty document happens before
+// the frame has a FrameNavigationEntry. The initiator recorded for it must
+// still give a later history navigation the creator's origin. See
+// https://crbug.com/40217743.
+IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
+                       SameDocumentNavigationOnInitialEmptyDocument) {
+  DisableBackForwardCacheForTesting(contents(),
+                                    BackForwardCache::TEST_REQUIRES_NO_CACHING);
+  const url::Origin a_com_origin = embedded_test_server()->GetOrigin("a.com");
+
+  // 1. Load a.com with a frame that stays on its initial empty document, so it
+  // has no FrameNavigationEntry yet.
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL(
+                   "a.com",
+                   "/navigation_controller/"
+                   "cross_site_srcdoc_and_nocontent_iframes.html")));
+  FrameTreeNode* root = contents()->GetPrimaryFrameTree().root();
+  FrameTreeNode* frame = root->child_at(1);
+  ASSERT_FALSE(frame->current_frame_host()->last_committed_frame_entry());
+
+  // 2. a.com navigates the frame to a fragment, which keeps the document.
+  {
+    FrameNavigateParamsCapturer capturer(frame);
+    ASSERT_TRUE(ExecJs(root, "frames[1].location.hash = 'x';"));
+    capturer.Wait();
+    ASSERT_TRUE(capturer.is_same_document());
+  }
+  const GURL fragment_url = frame->current_url();
+  EXPECT_EQ("x", fragment_url.ref());
+  FrameNavigationEntry* frame_entry =
+      contents()->GetController().GetLastCommittedEntry()->GetFrameEntry(frame);
+  ASSERT_TRUE(frame_entry);
+  EXPECT_EQ(a_com_origin, frame_entry->initiator_origin());
+
+  // 3. Going away and back loads the fragment URL in a new document. For
+  // about:blank, its origin comes from the recorded initiator, so an opaque
+  // initiator would make it inaccessible to a.com.
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("a.com", "/title1.html")));
+  ASSERT_TRUE(HistoryGoBack(contents()));
+  frame = root->child_at(1);
+  EXPECT_EQ(fragment_url, frame->current_url());
+  EXPECT_EQ(a_com_origin, frame->current_origin());
+}
+
+// A main frame error page's FrameNavigationEntry has no committed origin, so it
+// doesn't match its document (see the TODO in GetInitiatorForFrameEntry()). A
+// same-document navigation in it records an opaque origin as the initiator,
+// which makes a later reload cross-site rather than same-origin. See
+// https://crbug.com/40467594.
+IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
+                       SameDocumentNavigationOnErrorPage) {
+  GURL error_url(embedded_test_server()->GetURL("a.com", "/close-socket"));
+  ASSERT_FALSE(NavigateToURL(shell(), error_url));
+  FrameTreeNode* root = contents()->GetPrimaryFrameTree().root();
+  ASSERT_TRUE(root->current_frame_host()->IsErrorDocument());
+  {
+    FrameNavigateParamsCapturer capturer(root);
+    ASSERT_TRUE(ExecJs(root, "location.hash = 'x';"));
+    capturer.Wait();
+    ASSERT_TRUE(capturer.is_same_document());
+  }
+  std::optional<url::Origin> initiator_origin =
+      root->current_frame_host()
+          ->last_committed_frame_entry()
+          ->initiator_origin();
+  ASSERT_TRUE(initiator_origin);
+  EXPECT_TRUE(initiator_origin->opaque());
+}
+
+// A frame can commit a document without getting a FrameNavigationEntry, when
+// the browser can't find its parent's FrameNavigationEntry in the last
+// committed NavigationEntry. A same-document navigation in that frame from
+// another origin must not record the navigation's initiator. Since the
+// document's creator is unknown, it records an opaque origin. See
+// https://crbug.com/40467594.
+IN_PROC_BROWSER_TEST_P(
+    NavigationControllerBrowserTest,
+    SameDocumentNavigationInFrameWithoutFrameNavigationEntry) {
+  IsolateOriginsForTesting(embedded_test_server(), contents(),
+                           {"a.com", "b.com"});
+  FrameTreeNode* root = contents()->GetPrimaryFrameTree().root();
+  auto navigate_via_script = [&](FrameTreeNode* frame,
+                                 const std::string& script) {
+    TestNavigationObserver observer(contents());
+    ASSERT_TRUE(ExecJs(frame, script));
+    observer.Wait();
+    ASSERT_TRUE(observer.last_navigation_succeeded());
+  };
+
+  // 1. Load a.com, add a NavigationEntry with pushState, and add an a.com
+  // child, which only gets a FrameNavigationEntry in the new NavigationEntry.
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("a.com", "/title1.html")));
+  ASSERT_NO_FATAL_FAILURE(
+      navigate_via_script(root, "history.pushState({}, '', '#pushed');"));
+  ASSERT_NO_FATAL_FAILURE(navigate_via_script(
+      root, JsReplace(kAddFrameWithSrcScript, embedded_test_server()->GetURL(
+                                                  "a.com", "/title2.html"))));
+  FrameTreeNode* child = root->child_at(0);
+
+  // 2. Go back same-document. The child stays, without a FrameNavigationEntry
+  // in the last committed NavigationEntry.
+  ASSERT_NO_FATAL_FAILURE(navigate_via_script(root, "history.back();"));
+  ASSERT_FALSE(
+      contents()->GetController().GetLastCommittedEntry()->GetFrameEntry(
+          child));
+
+  // 3. The child adds a b.com grandchild, in a different process. Its commit
+  // gets no FrameNavigationEntry, since its parent has none.
+  GURL b_com_url(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  ASSERT_NO_FATAL_FAILURE(
+      navigate_via_script(child, JsReplace(kAddFrameWithSrcScript, b_com_url)));
+  FrameTreeNode* b_com_frame = child->child_at(0);
+  ASSERT_EQ(b_com_url, b_com_frame->current_url());
+  ASSERT_NE(root->current_frame_host()->GetSiteInstance(),
+            b_com_frame->current_frame_host()->GetSiteInstance());
+  ASSERT_FALSE(b_com_frame->current_frame_host()->last_committed_frame_entry());
+
+  // 4. a.com navigates the b.com frame same-document.
+  {
+    TestFrameNavigationObserver observer(b_com_frame);
+    ASSERT_TRUE(ExecJs(root, JsReplace("frames[0][0].location.href = $1;",
+                                       b_com_url.Resolve("#x"))));
+    observer.Wait();
+    ASSERT_TRUE(observer.last_navigation_succeeded());
+  }
+  FrameNavigationEntry* b_com_frame_entry =
+      b_com_frame->current_frame_host()->last_committed_frame_entry();
+  ASSERT_TRUE(b_com_frame_entry);
+  // Before the fix, this was a.com, the navigation's initiator.
+  ASSERT_TRUE(b_com_frame_entry->initiator_origin());
+  EXPECT_TRUE(b_com_frame_entry->initiator_origin()->opaque());
+}
+
+// A cross-site page can navigate to a page that then changes its own URL with
+// the History API or a fragment navigation. A later history navigation back to
+// it from the cross-site page, or a reload, must still use the cross-site
+// initiator recorded for the page, so that it sends neither SameSite=Strict
+// cookies nor `Sec-Fetch-Site: same-origin`. See https://crbug.com/590535143
+// and https://crbug.com/591470649. The replaceState(location.href) and no-URL
+// replaceState() variants are from https://crbug.com/594030661 and
+// https://crbug.com/472565995.
+IN_PROC_BROWSER_TEST_P(
+    NavigationControllerBrowserTest,
+    HistoryNavigationAfterSameDocumentNavigationStaysCrossSite) {
+  DisableBackForwardCacheForTesting(contents(),
+                                    BackForwardCache::TEST_REQUIRES_NO_CACHING);
+  embedded_https_test_server().AddDefaultHandlers(GetTestDataFilePath());
+  ASSERT_TRUE(embedded_https_test_server().Start());
+  GURL b_com_url(embedded_https_test_server().GetURL("b.com", "/title1.html"));
+  GURL a_com_url(embedded_https_test_server().GetURL(
+      "a.com", "/echoheader?Cookie&Sec-Fetch-Site"));
+  auto request_headers = [&] {
+    return EvalJs(shell(), "document.body.innerText").ExtractString();
+  };
+
+  // 1. Give a.com a SameSite=Strict cookie.
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_https_test_server().GetURL(
+                   "a.com", "/set-cookie?strict=1;SameSite=Strict")));
+
+  for (const char* script : {"history.replaceState({}, '', '#replaced');",
+                             "history.replaceState({}, '', location.href);",
+                             "history.replaceState({}, '');",
+                             "history.pushState({}, '', '#pushed');",
+                             "location.hash = 'fragment';"}) {
+    SCOPED_TRACE(script);
+    // 2. b.com navigates to a.com, so the request is cross-site and doesn't
+    // send the cookie.
+    ASSERT_TRUE(NavigateToURL(shell(), b_com_url));
+    ASSERT_TRUE(NavigateToURLFromRenderer(shell(), a_com_url));
+    ASSERT_EQ("None\ncross-site", request_headers());
+
+    // 3. a.com changes its own URL. Its renderer commits this with a.com as the
+    // initiator.
+    {
+      TestNavigationObserver observer(contents());
+      ASSERT_TRUE(ExecJs(shell(), script));
+      observer.Wait();
+      ASSERT_TRUE(observer.last_navigation_succeeded());
+    }
+
+    // 4. a.com navigates to b.com, which goes back to a.com. That fetches a.com
+    // again with the initiator recorded for it.
+    ASSERT_TRUE(NavigateToURLFromRenderer(shell(), b_com_url));
+    {
+      TestNavigationObserver observer(contents());
+      ASSERT_TRUE(ExecJs(shell(), "history.back();"));
+      observer.Wait();
+      EXPECT_TRUE(observer.last_navigation_succeeded());
+    }
+    // Before the fix, this was "strict=1\nsame-origin".
+    EXPECT_EQ("None\ncross-site", request_headers());
+
+    // 5. A reload also uses the recorded initiator.
+    {
+      TestNavigationObserver observer(contents());
+      contents()->GetController().Reload(ReloadType::BYPASSING_CACHE,
+                                         /*check_for_repost=*/false);
+      observer.Wait();
+      EXPECT_TRUE(observer.last_navigation_succeeded());
+    }
+    EXPECT_EQ("None\ncross-site", request_headers());
+  }
+}
+
+// A cross-origin parent can navigate a frame's about:blank document to a
+// fragment and then to the parent's own page. The about:blank document's
+// Navigation API entries must stay hidden from that page, also after a session
+// restore, which derives the about:blank origin from the recorded initiator.
+// See https://crbug.com/593980307.
+IN_PROC_BROWSER_TEST_P(
+    NavigationControllerBrowserTest,
+    NavigationApiEntriesAfterRestoreExcludeCrossOriginAboutBlankState) {
+  IsolateOriginsForTesting(embedded_test_server(), contents(),
+                           {"a.com", "b.com"});
+  NavigationControllerImpl& controller = contents()->GetController();
+  FrameTreeNode* root = contents()->GetPrimaryFrameTree().root();
+  auto navigate_via_script = [](const ToRenderFrameHost& adapter,
+                                FrameTreeNode* frame,
+                                const std::string& script) {
+    TestFrameNavigationObserver observer(frame);
+    ASSERT_TRUE(ExecJs(adapter, script));
+    observer.Wait();
+    ASSERT_TRUE(observer.last_navigation_succeeded());
+  };
+
+  // 1. Load a.com with a b.com frame that has a child. The frames are
+  // parser-created, so that the restored session finds their entries.
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL(
+                   "a.com",
+                   "/navigation_controller/"
+                   "cross_site_srcdoc_and_nocontent_iframes.html")));
+  FrameTreeNode* b_com_frame = root->child_at(0);
+  FrameTreeNode* frame = b_com_frame->child_at(0);
+
+  // 2. b.com navigates its child to about:blank, which b.com then owns, and
+  // stores state in its Navigation API entry.
+  ASSERT_NO_FATAL_FAILURE(navigate_via_script(
+      b_com_frame, frame, "frames[0].location.href = 'about:blank';"));
+  ASSERT_EQ(embedded_test_server()->GetOrigin("b.com"),
+            frame->current_origin());
+  ASSERT_TRUE(
+      ExecJs(frame, "navigation.updateCurrentEntry({state: 'secret'});"));
+
+  // 3. a.com navigates the frame to a fragment, which keeps the b.com
+  // document.
+  {
+    FrameNavigateParamsCapturer capturer(frame);
+    ASSERT_TRUE(ExecJs(root, "frames[0][0].location.href = 'about:blank#x';"));
+    capturer.Wait();
+    ASSERT_TRUE(capturer.is_same_document());
+  }
+
+  // 4. a.com navigates the frame to an a.com page, which only sees its own
+  // entry.
+  GURL a_com_url(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  ASSERT_NO_FATAL_FAILURE(navigate_via_script(
+      root, frame, JsReplace("frames[0][0].location.href = $1;", a_com_url)));
+  ASSERT_EQ(a_com_url, frame->current_url());
+  ASSERT_EQ(1, EvalJs(frame, "navigation.entries().length"));
+
+  // 5. Restore the session in a new window from the entries' PageState.
+  NavigationEntryRestoreContextImpl context;
+  std::vector<std::unique_ptr<NavigationEntry>> entries;
+  for (int i = 0; i < controller.GetEntryCount(); ++i) {
+    NavigationEntryImpl* entry = controller.GetEntryAtIndex(i);
+    std::unique_ptr<NavigationEntryImpl> restored_entry = entry->Clone();
+    restored_entry->SetPageState(entry->GetPageState(), &context);
+    entries.push_back(std::move(restored_entry));
+  }
+  Shell* new_shell = Shell::CreateNewWindow(controller.GetBrowserContext(),
+                                            GURL(), nullptr, gfx::Size());
+  WebContentsImpl* new_contents =
+      static_cast<WebContentsImpl*>(new_shell->web_contents());
+  new_contents->GetController().Restore(entries.size() - 1,
+                                        RestoreType::kRestored, &entries);
+  {
+    TestNavigationObserver restore_observer(new_contents);
+    new_contents->GetController().LoadIfNecessary();
+    restore_observer.Wait();
+    ASSERT_TRUE(restore_observer.last_navigation_succeeded());
+  }
+  FrameTreeNode* restored_frame =
+      new_contents->GetPrimaryFrameTree().root()->child_at(0)->child_at(0);
+  ASSERT_EQ(a_com_url, restored_frame->current_url());
+
+  // Before the fix, the restored a.com page also saw the b.com about:blank
+  // entries, including their state, because a.com was recorded as the
+  // initiator of the fragment navigation.
+  EXPECT_EQ(1, EvalJs(restored_frame, "navigation.entries().length"));
+  EXPECT_THAT(
+      EvalJs(restored_frame,
+             "JSON.stringify(navigation.entries().map(e => e.getState()))")
+          .ExtractString(),
+      testing::Not(HasSubstr("secret")));
+}
+
+// A frame with a colliding unique name can update another frame's last
+// committed FrameNavigationEntry in place (see https://crbug.com/849430). A
+// same-document navigation in the other frame must then record an opaque
+// origin, not the initiator of that FrameNavigationEntry or of the navigation.
+// Renderer processes choose unique names, so this simulates them choosing
+// colliding ones. See https://crbug.com/40467594.
+IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
+                       SameDocumentNavigationAfterFrameEntryUpdatedInPlace) {
+  IsolateOriginsForTesting(embedded_test_server(), contents(),
+                           {"a.com", "b.com", "c.com"});
+  FrameTreeNode* root = contents()->GetPrimaryFrameTree().root();
+
+  // 1. Load a.com with a c.com subframe.
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL(
+                   "a.com", "/frame_tree/page_with_one_frame.html")));
+  FrameTreeNode* c_frame = root->child_at(0);
+  const std::string unique_name = c_frame->unique_name();
+  ASSERT_TRUE(NavigateFrameToURL(
+      c_frame, embedded_test_server()->GetURL("c.com", "/title1.html")));
+
+  // 2. A b.com frame created by a.com takes the c.com frame's unique name, so
+  // its first commit updates the c.com frame's FrameNavigationEntry in place,
+  // with a.com as the initiator.
+  static_cast<blink::mojom::LocalFrameHost*>(c_frame->current_frame_host())
+      ->DidChangeName("renamed", "renamed");
+  ASSERT_TRUE(ExecJs(
+      root, "document.body.appendChild(document.createElement('iframe'));"));
+  FrameTreeNode* b_frame = root->child_at(1);
+  static_cast<blink::mojom::LocalFrameHost*>(b_frame->current_frame_host())
+      ->DidChangeName(unique_name, unique_name);
+  {
+    TestFrameNavigationObserver observer(b_frame);
+    ASSERT_TRUE(ExecJs(root, JsReplace("frames[1].location.href = $1;",
+                                       embedded_test_server()->GetURL(
+                                           "b.com", "/title1.html"))));
+    observer.Wait();
+    ASSERT_TRUE(observer.last_navigation_succeeded());
+  }
+  FrameNavigationEntry* c_frame_entry =
+      c_frame->current_frame_host()->last_committed_frame_entry();
+  ASSERT_EQ(b_frame->current_frame_host()->GetSiteInstance(),
+            c_frame_entry->site_instance());
+  ASSERT_EQ(embedded_test_server()->GetOrigin("a.com"),
+            c_frame_entry->initiator_origin());
+
+  // 3. a.com navigates the c.com frame same-document. The entry records an
+  // opaque origin, not the clobbered entry's or the navigation's initiator
+  // (both a.com).
+  {
+    TestFrameNavigationObserver observer(c_frame);
+    ASSERT_TRUE(ExecJs(root, JsReplace("frames[0].location.href = $1;",
+                                       c_frame->current_url().Resolve("#x"))));
+    observer.Wait();
+    ASSERT_TRUE(observer.last_navigation_succeeded());
+  }
+  std::optional<url::Origin> initiator_origin =
+      c_frame->current_frame_host()
+          ->last_committed_frame_entry()
+          ->initiator_origin();
+  // Before the fix, this was a.com, the same-document navigation's initiator.
+  ASSERT_TRUE(initiator_origin);
+  EXPECT_TRUE(initiator_origin->opaque());
+}
+
 namespace {
 
 bool PageStateHasFormValue(const blink::PageState& page_state,
@@ -8475,13 +8920,14 @@ bool PageStateHasFormValue(const blink::PageState& page_state,
                                std::make_optional(value));
 }
 
-// Checks that an a.com srcdoc frame that takes a removed b.com srcdoc frame's
-// unique name does not get that frame's PageState on a history navigation. See
-// https://crbug.com/590513449.
-void TestSrcdocHistoryNavigationDoesNotGetCrossSitePageState(
-    Shell* shell,
-    net::EmbeddedTestServer* server,
-    bool should_sandbox_srcdoc) {
+// Goes back to a removed b.com srcdoc frame's FrameNavigationEntry, which has
+// form state, from an a.com srcdoc frame (sandboxed if `should_sandbox_srcdoc`)
+// that took its unique name. Stores the history navigation's net error in
+// `net_error`. See https://crbug.com/590513449.
+void GoBackToCrossSiteSrcdocEntry(Shell* shell,
+                                  net::EmbeddedTestServer* server,
+                                  bool should_sandbox_srcdoc,
+                                  net::Error* net_error) {
   WebContentsImpl* web_contents =
       static_cast<WebContentsImpl*>(shell->web_contents());
   IsolateOriginsForTesting(server, web_contents, {"a.com", "b.com"});
@@ -8489,9 +8935,9 @@ void TestSrcdocHistoryNavigationDoesNotGetCrossSitePageState(
   auto navigate_via_script = [&](FrameTreeNode* frame,
                                  const std::string& script) {
     TestFrameNavigationObserver observer(frame);
-    EXPECT_TRUE(ExecJs(root, script));
+    ASSERT_TRUE(ExecJs(root, script));
     observer.Wait();
-    EXPECT_TRUE(observer.last_navigation_succeeded());
+    ASSERT_TRUE(observer.last_navigation_succeeded());
   };
 
   // The frames are created by the parser, so the b.com frames'
@@ -8504,13 +8950,14 @@ void TestSrcdocHistoryNavigationDoesNotGetCrossSitePageState(
   FrameTreeNode* a_com_frame = root->child_at(1);
   const std::string unique_name = b_com_srcdoc_frame->unique_name();
 
-  // The same-document navigation records a.com as the initiator of the b.com
-  // srcdoc frame's FrameNavigationEntry.
+  // Without kSessionHistoryKeepInitiatorOnSameDocument, the same-document
+  // navigation records a.com as the initiator of the b.com srcdoc frame's
+  // FrameNavigationEntry.
   ASSERT_TRUE(ExecJs(b_com_srcdoc_frame,
                      "document.body.innerHTML = '<textarea name=t></textarea>';"
                      "document.body.firstChild.value = 'b.com';"));
-  navigate_via_script(b_com_srcdoc_frame,
-                      "frames[0][0].location.replace('about:srcdoc#x');");
+  ASSERT_NO_FATAL_FAILURE(navigate_via_script(
+      b_com_srcdoc_frame, "frames[0][0].location.replace('about:srcdoc#x');"));
   ASSERT_TRUE(PageStateHasFormValue(web_contents->GetController()
                                         .GetLastCommittedEntry()
                                         ->GetFrameEntry(b_com_srcdoc_frame)
@@ -8518,9 +8965,10 @@ void TestSrcdocHistoryNavigationDoesNotGetCrossSitePageState(
                                     u"b.com"));
   // Remove the b.com frame. The previous NavigationEntry keeps the b.com
   // srcdoc frame's FrameNavigationEntry.
-  navigate_via_script(root,
-                      "document.querySelector('iframe').remove();"
-                      "history.pushState({}, '');");
+  ASSERT_NO_FATAL_FAILURE(
+      navigate_via_script(root,
+                          "document.querySelector('iframe').remove();"
+                          "history.pushState({}, '');"));
 
   // The a.com frame takes the removed srcdoc frame's unique name and loads its
   // own srcdoc with the same form control.
@@ -8528,11 +8976,11 @@ void TestSrcdocHistoryNavigationDoesNotGetCrossSitePageState(
     ASSERT_TRUE(ExecJs(
         root, "document.querySelector('iframe').sandbox = 'allow-scripts';"));
   }
-  navigate_via_script(a_com_frame,
-                      JsReplace("frames[0].name = $1;"
-                                "document.querySelector('iframe').srcdoc ="
-                                "    '<textarea name=t></textarea>';",
-                                unique_name));
+  ASSERT_NO_FATAL_FAILURE(navigate_via_script(
+      a_com_frame, JsReplace("frames[0].name = $1;"
+                             "document.querySelector('iframe').srcdoc ="
+                             "    '<textarea name=t></textarea>';",
+                             unique_name)));
   // Whether a sandboxed srcdoc document gets a sandboxed SiteInstance depends
   // on the site isolation mode (e.g., it does not on Android).
   auto has_sandboxed_site_instance = [&] {
@@ -8542,31 +8990,100 @@ void TestSrcdocHistoryNavigationDoesNotGetCrossSitePageState(
         .IsSandboxed();
   };
   const bool had_sandboxed_site_instance = has_sandboxed_site_instance();
-  // Going back loads the b.com srcdoc FrameNavigationEntry in the a.com frame,
-  // which commits in a SiteInstance for a.com.
-  navigate_via_script(a_com_frame, "history.back();");
-
+  // Going back loads the b.com srcdoc FrameNavigationEntry in the a.com frame.
+  NavigationHandleObserver back_observer(web_contents, GURL("about:srcdoc#x"));
+  TestFrameNavigationObserver observer(a_com_frame);
+  ASSERT_TRUE(ExecJs(root, "history.back();"));
+  observer.Wait();
   EXPECT_EQ(GURL("about:srcdoc#x"), a_com_frame->current_url());
-  EXPECT_EQ(had_sandboxed_site_instance, has_sandboxed_site_instance());
-  // Before the fix, the b.com PageState was kept, so the textarea was restored
-  // with "b.com".
-  EXPECT_EQ("",
-            EvalJs(a_com_frame, "document.querySelector('textarea').value"));
+  *net_error = back_observer.net_error_code();
+  if (*net_error == net::OK) {
+    EXPECT_EQ(had_sandboxed_site_instance, has_sandboxed_site_instance());
+  }
+}
+
+// The b.com srcdoc FrameNavigationEntry keeps b.com as its initiator, so the
+// about:srcdoc checks block the history navigation in the a.com frame.
+void ExpectSrcdocHistoryNavigationBlocked(Shell* shell,
+                                          net::EmbeddedTestServer* server,
+                                          bool should_sandbox_srcdoc) {
+  net::Error net_error = net::OK;
+  ASSERT_NO_FATAL_FAILURE(GoBackToCrossSiteSrcdocEntry(
+      shell, server, should_sandbox_srcdoc, &net_error));
+  // Before this change, the history navigation committed, and only the reset
+  // of SiteInstance-specific state kept the b.com PageState out.
+  EXPECT_EQ(net::ERR_INVALID_URL, net_error);
+  EXPECT_TRUE(static_cast<WebContentsImpl*>(shell->web_contents())
+                  ->GetPrimaryFrameTree()
+                  .root()
+                  ->child_at(0)
+                  ->current_frame_host()
+                  ->IsErrorDocument());
 }
 
 }  // namespace
 
 IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
                        SrcdocHistoryNavigationDoesNotGetCrossSitePageState) {
-  TestSrcdocHistoryNavigationDoesNotGetCrossSitePageState(
-      shell(), embedded_test_server(), /*should_sandbox_srcdoc=*/false);
+  ExpectSrcdocHistoryNavigationBlocked(shell(), embedded_test_server(),
+                                       /*should_sandbox_srcdoc=*/false);
 }
 
 IN_PROC_BROWSER_TEST_P(
     NavigationControllerBrowserTest,
     SandboxedSrcdocHistoryNavigationDoesNotGetCrossSitePageState) {
+  ExpectSrcdocHistoryNavigationBlocked(shell(), embedded_test_server(),
+                                       /*should_sandbox_srcdoc=*/true);
+}
+
+// Lets a same-document navigation from another origin change the initiator in
+// session history, to test the other defenses against it.
+class NavigationControllerSameDocumentUpdatesInitiatorBrowserTest
+    : public NavigationControllerBrowserTest {
+ public:
+  NavigationControllerSameDocumentUpdatesInitiatorBrowserTest() {
+    scoped_feature_list_.InitAndDisableFeature(
+        features::kSessionHistoryKeepInitiatorOnSameDocument);
+  }
+
+ protected:
+  // Checks that the a.com srcdoc frame does not get the b.com PageState.
+  void TestSrcdocHistoryNavigationDoesNotGetCrossSitePageState(
+      bool should_sandbox_srcdoc) {
+    net::Error net_error = net::ERR_FAILED;
+    ASSERT_NO_FATAL_FAILURE(GoBackToCrossSiteSrcdocEntry(
+        shell(), embedded_test_server(), should_sandbox_srcdoc, &net_error));
+    EXPECT_EQ(net::OK, net_error);
+    FrameTreeNode* frame =
+        contents()->GetPrimaryFrameTree().root()->child_at(0);
+    // Without the SiteInstance reset, the b.com PageState was kept, so the
+    // textarea was restored with "b.com".
+    EXPECT_EQ("", EvalJs(frame, "document.querySelector('textarea').value"));
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    NavigationControllerSameDocumentUpdatesInitiatorBrowserTest,
+    testing::Combine(testing::ValuesIn(RenderDocumentFeatureLevelValues()),
+                     testing::Bool()),
+    NavigationControllerBrowserTest::DescribeParams);
+
+IN_PROC_BROWSER_TEST_P(
+    NavigationControllerSameDocumentUpdatesInitiatorBrowserTest,
+    SrcdocHistoryNavigationDoesNotGetCrossSitePageState) {
   TestSrcdocHistoryNavigationDoesNotGetCrossSitePageState(
-      shell(), embedded_test_server(), /*should_sandbox_srcdoc=*/true);
+      /*should_sandbox_srcdoc=*/false);
+}
+
+IN_PROC_BROWSER_TEST_P(
+    NavigationControllerSameDocumentUpdatesInitiatorBrowserTest,
+    SandboxedSrcdocHistoryNavigationDoesNotGetCrossSitePageState) {
+  TestSrcdocHistoryNavigationDoesNotGetCrossSitePageState(
+      /*should_sandbox_srcdoc=*/true);
 }
 
 // Verify that we correctly load an injected cross-site iframe if we go back and
@@ -13115,8 +13632,8 @@ IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
   }
   NavigationEntryImpl* entry3 = controller.GetLastCommittedEntry();
 
-  // 4. Do a replaceState in the main frame, changing the initiator origin to
-  // the current origin.
+  // 4. Do a replaceState in the main frame, which changes the URL but keeps the
+  // initiator origin.
   GURL url2_fragment(url2.spec() + "#foo");
   {
     FrameNavigateParamsCapturer capturer(root);
@@ -13125,14 +13642,21 @@ IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
     EXPECT_TRUE(ExecJs(root, script));
     capturer.Wait();
   }
-  url::Origin initiator_origin3 =
-      entry3->GetFrameEntry(root)->initiator_origin().value();
-  ASSERT_EQ(initiator_origin3, url::Origin::Create(url2));
-  EXPECT_NE(initiator_origin3, initiator_origin2);
+  ASSERT_EQ(initiator_origin2,
+            entry3->GetFrameEntry(root)->initiator_origin().value());
 
-  // Serialize the state of `entry3` now, to simulate a diverging main-frame FNE
-  // from pre-M93.
-  blink::PageState entry3_state = entry3->GetPageState();
+  // Serialize the state of `entry3` now with a different initiator origin, to
+  // simulate a diverging main-frame FNE from pre-M93.
+  url::Origin initiator_origin3 = url::Origin::Create(url2);
+  EXPECT_NE(initiator_origin3, initiator_origin2);
+  blink::ExplodedPageState exploded_entry3_state;
+  ASSERT_TRUE(blink::DecodePageState(entry3->GetPageState().ToEncodedData(),
+                                     &exploded_entry3_state));
+  exploded_entry3_state.top.initiator_origin = initiator_origin3;
+  std::string encoded_entry3_state;
+  blink::EncodePageState(exploded_entry3_state, &encoded_entry3_state);
+  blink::PageState entry3_state =
+      blink::PageState::CreateFromEncodedData(encoded_entry3_state);
 
   // Simulate session restore in a post-M93 version by cloning the
   // NavigationEntries but calling SetPageState with the previously saved

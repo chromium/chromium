@@ -561,6 +561,61 @@ bool CanSendFrameEntryToSameDocument(const FrameNavigationEntry& frame_entry,
              render_frame_host.GetLastCommittedOrigin());
 }
 
+// The initiator recorded in a FrameNavigationEntry.
+struct FrameEntryInitiator {
+  std::optional<url::Origin> origin;
+  std::optional<GURL> base_url;
+};
+
+// Returns the initiator to record in the FrameNavigationEntry for `request`,
+// committed in `rfh`. The initiator of `request` is whoever started this one
+// navigation. The FrameNavigationEntry's initiator belongs to the document: it
+// is the initiator of the cross-document navigation that created the document,
+// and later reloads and history navigations use it. So this returns the
+// initiator of `request` for cross-document navigations, but a same-document
+// navigation keeps the document's initiator, even if another origin started
+// it. If the frame has no matching FrameNavigationEntry for the document, this
+// uses the document's own origin for about:blank and about:srcdoc documents,
+// and an opaque origin otherwise. See https://crbug.com/590513449.
+FrameEntryInitiator GetInitiatorForFrameEntry(
+    RenderFrameHostImpl& rfh,
+    const NavigationRequest& request) {
+  if (!request.IsSameDocument() ||
+      !base::FeatureList::IsEnabled(
+          features::kSessionHistoryKeepInitiatorOnSameDocument)) {
+    return {request.common_params().initiator_origin,
+            request.common_params().initiator_base_url};
+  }
+  // Use the frame's own last committed entry rather than
+  // GetLastCommittedEntry()->GetFrameEntry(), which can belong to another
+  // document while a multi-frame history navigation is partly committed.
+  //
+  // TODO(crbug.com/40467594): A document should always have a
+  // FrameNavigationEntry, and CanSendFrameEntryToSameDocument() should then
+  // always pass here, so this could become a CHECK. Today it fails for error
+  // pages, whose FrameNavigationEntry has no committed origin, and when a frame
+  // with a colliding unique name updated `document_entry` in place.
+  FrameNavigationEntry* document_entry = rfh.last_committed_frame_entry();
+  if (document_entry && CanSendFrameEntryToSameDocument(*document_entry, rfh)) {
+    return {document_entry->initiator_origin(),
+            document_entry->initiator_base_url()};
+  }
+  // Never fall back to the initiator of `request`, which may be another origin.
+  // History navigations to about:blank and about:srcdoc documents derive their
+  // origin from the initiator, so use the document's own origin for them. For
+  // other documents, an opaque origin keeps later reloads and history
+  // navigations from looking same-origin.
+  const GURL& url = request.common_params().url;
+  if (!url.IsAboutBlank() && !url.IsAboutSrcdoc()) {
+    return {url::Origin(), std::nullopt};
+  }
+  const GURL& inherited_base_url = rfh.GetInheritedBaseUrl();
+  return {rfh.GetLastCommittedOrigin(),
+          inherited_base_url.is_empty()
+              ? std::nullopt
+              : std::make_optional(inherited_base_url)};
+}
+
 // Used for "Navigation.SessionHistoryCount" histogram.
 enum class HistoryNavTypeForHistogram {
   // A same-doc or cross-doc navigation of the main frame. We can only have one
@@ -2514,14 +2569,15 @@ FrameNavigationEntry* NavigationControllerImpl::UpdateNavigationEntryDetails(
     LoadCommittedDetails* commit_details) {
   // Update the FrameNavigationEntry.
   std::vector<GURL> redirects;
+  FrameEntryInitiator initiator =
+      request ? GetInitiatorForFrameEntry(*rfh, *request)
+              : FrameEntryInitiator{params.origin, std::nullopt};
   FrameNavigationEntry* frame_entry = entry->AddOrUpdateFrameEntry(
       rfh->frame_tree_node(), update_policy, params.item_sequence_number,
       params.document_sequence_number, params.navigation_api_key,
       rfh->GetSiteInstance(), nullptr, params.url,
       GetCommittedOriginForFrameEntry(params, request),
-      Referrer(*params.referrer),
-      request ? request->common_params().initiator_origin : params.origin,
-      request ? request->common_params().initiator_base_url : std::nullopt,
+      Referrer(*params.referrer), initiator.origin, initiator.base_url,
       request ? request->GetRedirectChain() : redirects, params.page_state,
       params.method, params.post_id, nullptr /* blob_url_loader_factory */,
       ComputePolicyContainerPoliciesForFrameEntry(
@@ -2645,11 +2701,11 @@ NavigationControllerImpl::RendererDidNavigateToNewEntry(
     LoadCommittedDetails* commit_details,
     ScopedDeferredNavigationStateChangeNotifier* deferred_notifier) {
   std::unique_ptr<NavigationEntryImpl> new_entry;
-  const std::optional<url::Origin>& initiator_origin =
-      request->common_params().initiator_origin;
+  FrameEntryInitiator initiator = GetInitiatorForFrameEntry(*rfh, *request);
+  const std::optional<url::Origin>& initiator_origin = initiator.origin;
   std::optional<GURL> initiator_base_url;
   if (params.url.IsAboutBlank() || params.url.IsAboutSrcdoc()) {
-    initiator_base_url = request->common_params().initiator_base_url;
+    initiator_base_url = initiator.base_url;
   }
 
   // First check if this is an in-page navigation.  If so, clone the current
@@ -3052,11 +3108,11 @@ NavigationControllerImpl::RendererDidNavigateNewSubframe(
 
   // This FrameNavigationEntry might not end up being used in the
   // CloneAndReplace() call below, if a spot can't be found for it in the tree.
-  const std::optional<url::Origin>& initiator_origin =
-      request->common_params().initiator_origin;
+  FrameEntryInitiator initiator = GetInitiatorForFrameEntry(*rfh, *request);
+  const std::optional<url::Origin>& initiator_origin = initiator.origin;
   std::optional<GURL> initiator_base_url;
   if (params.url.IsAboutBlank() || params.url.IsAboutSrcdoc()) {
-    initiator_base_url = request->common_params().initiator_base_url;
+    initiator_base_url = initiator.base_url;
   }
   std::unique_ptr<PolicyContainerPolicies> policy_container_policies =
       ComputePolicyContainerPoliciesForFrameEntry(rfh, is_same_document,
