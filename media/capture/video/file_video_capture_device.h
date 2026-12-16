@@ -79,6 +79,7 @@ class CAPTURE_EXPORT FileVideoCaptureDevice : public VideoCaptureDevice {
   void OnGetPhotoState(GetPhotoStateCallback callback);
   void OnSetPhotoOptions(mojom::PhotoSettingsPtr settings,
                          SetPhotoOptionsCallback callback);
+  void OnInvalidateBuffers();
   void OnStopAndDeAllocate();
   const uint8_t* GetNextFrame();
   void OnCaptureTask();

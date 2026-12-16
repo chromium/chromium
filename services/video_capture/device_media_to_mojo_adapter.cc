@@ -248,6 +248,9 @@ void DeviceMediaToMojoAdapter::RequestRefreshFrame() {
 
 void DeviceMediaToMojoAdapter::InvalidateBuffers() {
   DCHECK(thread_checker_.CalledOnValidThread());
+  if (!device_started_) {
+    return;
+  }
   device_->InvalidateBuffers();
 }
 

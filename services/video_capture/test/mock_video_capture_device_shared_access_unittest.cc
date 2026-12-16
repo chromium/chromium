@@ -31,6 +31,12 @@ using testing::SaveArg;
 
 namespace video_capture {
 
+namespace {
+
+constexpr char kMockDeviceId[] = "MockDeviceId";
+
+}  // namespace
+
 class MockVideoCaptureDeviceSharedAccessTest : public ::testing::Test {
  public:
   MockVideoCaptureDeviceSharedAccessTest()
@@ -38,6 +44,8 @@ class MockVideoCaptureDeviceSharedAccessTest : public ::testing::Test {
             video_frame_handler_1_.InitWithNewPipeAndPassReceiver()),
         mock_video_frame_handler_2_(
             video_frame_handler_2_.InitWithNewPipeAndPassReceiver()),
+        mock_video_frame_handler_3_(
+            video_frame_handler_3_.InitWithNewPipeAndPassReceiver()),
         next_arbitrary_frame_feedback_id_(123) {}
   ~MockVideoCaptureDeviceSharedAccessTest() override {}
 
@@ -45,7 +53,7 @@ class MockVideoCaptureDeviceSharedAccessTest : public ::testing::Test {
     auto mock_device_factory = std::make_unique<media::MockDeviceFactory>();
     mock_device_factory_ = mock_device_factory.get();
     media::VideoCaptureDeviceDescriptor mock_descriptor;
-    mock_descriptor.device_id = "MockDeviceId";
+    mock_descriptor.device_id = kMockDeviceId;
     mock_device_factory->AddMockDevice(&mock_device_, mock_descriptor);
 
     auto video_capture_system = std::make_unique<media::VideoCaptureSystemImpl>(
@@ -282,6 +290,39 @@ class MockVideoCaptureDeviceSharedAccessTest : public ::testing::Test {
     Mock::VerifyAndClearExpectations(&mock_video_frame_handler_2_);
   }
 
+  // Connects and activates both subscribers and delivers two frames. The first
+  // frame allocates a buffer that is shared with both subscribers; the second
+  // frame reuses that buffer. This establishes that, absent any intervention,
+  // the buffer pool keeps reusing the same buffer.
+  void LetTwoClientsShareABufferAcrossFrames() {
+    LetTwoClientsConnectWithSameSettingsOneByOne();
+    subscription_1_->Activate();
+    subscription_2_->Activate();
+    mock_device_.SendOnStarted();
+
+    EXPECT_CALL(mock_video_frame_handler_1_, DoOnNewBuffer(_, _)).Times(1);
+    EXPECT_CALL(mock_video_frame_handler_2_, DoOnNewBuffer(_, _)).Times(1);
+    SendFrameAndExpectToArriveAtBothSubscribers();
+    // Let the consumers' buffer releases reach the buffer pool so that the
+    // buffer is eligible for reuse.
+    mock_video_frame_handler_1_.FlushFrameAccessHandler();
+    mock_video_frame_handler_2_.FlushFrameAccessHandler();
+
+    EXPECT_CALL(mock_video_frame_handler_1_, DoOnNewBuffer(_, _)).Times(0);
+    EXPECT_CALL(mock_video_frame_handler_2_, DoOnNewBuffer(_, _)).Times(0);
+    SendFrameAndExpectToArriveAtBothSubscribers();
+    mock_video_frame_handler_1_.FlushFrameAccessHandler();
+    mock_video_frame_handler_2_.FlushFrameAccessHandler();
+  }
+
+  // Delivers a frame to the remaining subscriber 2 and verifies that it is
+  // delivered in a freshly allocated buffer rather than in the buffer that was
+  // previously shared with subscriber 1.
+  void SendFrameAndExpectNewBufferAtSubscriber2() {
+    EXPECT_CALL(mock_video_frame_handler_2_, DoOnNewBuffer(_, _)).Times(1);
+    SendFrameAndExpectToArriveOnlyAtSubscriber2();
+  }
+
  protected:
   base::test::TaskEnvironment task_environment_;
   media::MockDevice mock_device_;
@@ -290,6 +331,9 @@ class MockVideoCaptureDeviceSharedAccessTest : public ::testing::Test {
   std::unique_ptr<VideoSourceProviderImpl> source_provider_;
   mojo::Remote<mojom::VideoSource> source_remote_1_;
   mojo::Remote<mojom::VideoSource> source_remote_2_;
+  // Not bound in SetUp(), because some tests rely on |source_remote_1_| and
+  // |source_remote_2_| being the only connections to the source.
+  mojo::Remote<mojom::VideoSource> source_remote_3_;
   media::VideoCaptureParams requestable_settings_;
 
   mojo::Remote<mojom::PushVideoStreamSubscription> subscription_1_;
@@ -298,6 +342,9 @@ class MockVideoCaptureDeviceSharedAccessTest : public ::testing::Test {
   mojo::Remote<mojom::PushVideoStreamSubscription> subscription_2_;
   mojo::PendingRemote<mojom::VideoFrameHandler> video_frame_handler_2_;
   MockVideoFrameHandler mock_video_frame_handler_2_;
+  mojo::Remote<mojom::PushVideoStreamSubscription> subscription_3_;
+  mojo::PendingRemote<mojom::VideoFrameHandler> video_frame_handler_3_;
+  MockVideoFrameHandler mock_video_frame_handler_3_;
 
   int32_t next_arbitrary_frame_feedback_id_;
 
@@ -491,6 +538,113 @@ TEST_F(MockVideoCaptureDeviceSharedAccessTest,
   disconnected.Run();
 
   SendFrameAndExpectToArriveOnlyAtSubscriber2();
+}
+
+// A subscriber that goes away may have been a compromised renderer that
+// retained handles to the buffers it was given. When other subscribers keep
+// the device running, the service must rotate the buffers so that no further
+// frames land in buffers the former subscriber can still access.
+TEST_F(MockVideoCaptureDeviceSharedAccessTest,
+       ClosingSubscriptionInvalidatesBuffersForRemainingSubscriber) {
+  LetTwoClientsShareABufferAcrossFrames();
+
+  {
+    base::RunLoop wait_loop;
+    subscription_1_->Close(wait_loop.QuitClosure());
+    wait_loop.Run();
+  }
+
+  SendFrameAndExpectNewBufferAtSubscriber2();
+}
+
+// Same as above, but the subscription is dropped without calling Close(), which
+// is what happens when the browser releases a device while a browser-side
+// subscriber (e.g. a camera permission prompt preview) keeps it running.
+TEST_F(MockVideoCaptureDeviceSharedAccessTest,
+       DiscardingSubscriptionInvalidatesBuffersForRemainingSubscriber) {
+  LetTwoClientsShareABufferAcrossFrames();
+
+  base::RunLoop disconnected;
+  mock_video_frame_handler_1_.SetDisconnectHandler(disconnected.QuitClosure());
+  subscription_1_.reset();
+  disconnected.Run();
+
+  SendFrameAndExpectNewBufferAtSubscriber2();
+}
+
+// Mirrors the scenario from crbug.com/596278928: subscriber 1 (a renderer that
+// may have retained its buffer handles) leaves while subscriber 2 (a
+// browser-side camera prompt preview) keeps the device running. Subscriber 3
+// (another renderer) then joins with matching settings and must not receive
+// frames in the buffers that subscriber 1 had access to.
+TEST_F(MockVideoCaptureDeviceSharedAccessTest,
+       SubscriberJoiningAfterAnotherLeftGetsFramesInNewBuffers) {
+  LetTwoClientsShareABufferAcrossFrames();
+
+  // Subscriber 1 goes away while subscriber 2 keeps the device alive.
+  base::RunLoop disconnected;
+  mock_video_frame_handler_1_.SetDisconnectHandler(disconnected.QuitClosure());
+  subscription_1_.reset();
+  disconnected.Run();
+
+  // Subscriber 3 joins the running device the same way a renderer does.
+  {
+    source_provider_->GetVideoSource(
+        kMockDeviceId, source_remote_3_.BindNewPipeAndPassReceiver());
+    base::RunLoop run_loop;
+    source_remote_3_->CreatePushSubscription(
+        std::move(video_frame_handler_3_), requestable_settings_,
+        /*force_reopen_with_new_settings=*/true,
+        subscription_3_.BindNewPipeAndPassReceiver(),
+        base::BindOnce(
+            [](base::RunLoop* run_loop,
+               mojom::CreatePushSubscriptionResultCodePtr result_code,
+               const media::VideoCaptureParams&) {
+              ASSERT_EQ(mojom::CreatePushSubscriptionSuccessCode::
+                            kCreatedWithRequestedSettings,
+                        result_code->get_success_code());
+              run_loop->Quit();
+            },
+            &run_loop));
+    run_loop.Run();
+  }
+
+  // On activation, subscriber 3 is told about the buffers currently in the
+  // pool, which is the (now invalidated) buffer that subscriber 1 had access
+  // to. No frames may be delivered in that buffer, though.
+  int32_t stale_buffer_id = -1;
+  {
+    base::RunLoop wait_loop;
+    EXPECT_CALL(mock_video_frame_handler_3_, DoOnNewBuffer(_, _))
+        .WillOnce([&](int32_t buffer_id, media::mojom::VideoBufferHandlePtr*) {
+          stale_buffer_id = buffer_id;
+          wait_loop.Quit();
+        });
+    subscription_3_->Activate();
+    wait_loop.Run();
+    Mock::VerifyAndClearExpectations(&mock_video_frame_handler_3_);
+  }
+
+  // The next frame must arrive at subscriber 3 in a freshly allocated buffer.
+  const int32_t kArbitraryFrameFeedbackId = next_arbitrary_frame_feedback_id_++;
+  int32_t new_buffer_id = -1;
+  int32_t frame_buffer_id = -1;
+  base::RunLoop wait_loop;
+  EXPECT_CALL(mock_video_frame_handler_3_, DoOnNewBuffer(_, _))
+      .WillOnce(SaveArg<0>(&new_buffer_id));
+  EXPECT_CALL(mock_video_frame_handler_3_,
+              DoOnFrameReadyInBuffer(_, kArbitraryFrameFeedbackId, _))
+      .WillOnce(
+          [&](int32_t buffer_id, int32_t, media::mojom::VideoFrameInfoPtr*) {
+            frame_buffer_id = buffer_id;
+            wait_loop.Quit();
+          });
+  mock_device_.SendStubFrame(requestable_settings_.requested_format,
+                             /*rotation=*/0, kArbitraryFrameFeedbackId);
+  wait_loop.Run();
+  Mock::VerifyAndClearExpectations(&mock_video_frame_handler_3_);
+  EXPECT_NE(frame_buffer_id, stale_buffer_id);
+  EXPECT_EQ(frame_buffer_id, new_buffer_id);
 }
 
 TEST_F(MockVideoCaptureDeviceSharedAccessTest, SuspendAndResume) {
