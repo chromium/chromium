@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <optional>
 #include <vector>
 
 #include "partition_alloc/build_config.h"
@@ -14,6 +15,7 @@
 #include "partition_alloc/internal/thread_cache_internal.h"
 #include "partition_alloc/internal_allocator.h"
 #include "partition_alloc/partition_address_space.h"
+#include "partition_alloc/partition_alloc.h"
 #include "partition_alloc/partition_alloc_base/compiler_specific.h"
 #include "partition_alloc/partition_alloc_base/containers/span.h"
 #include "partition_alloc/partition_alloc_base/thread_annotations.h"
@@ -1612,6 +1614,212 @@ TEST_P(PartitionAllocThreadCacheTest, ZeroTagLoadsOnThreadCachePaths) {
   EXPECT_EQ(0u, tagging::GetTagLoadCountForTesting());
 }
 #endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
+
+namespace {
+
+std::optional<void*> MaybeGetAndroidTlsValue() {
+#if PA_CONFIG(CAN_USE_ANDROID_FAST_TLS)
+  return *GetAndroidTLS();
+#else
+  return std::nullopt;
+#endif
+}
+
+std::optional<void*> ExpectedAndroidTlsValue(void* value) {
+#if PA_CONFIG(CAN_USE_ANDROID_FAST_TLS)
+  return value;
+#else
+  return std::nullopt;
+#endif
+}
+
+class ThreadDelegateForPartitionTlsSetOtherKey
+    : public internal::base::PlatformThreadForTesting::Delegate {
+ public:
+  ThreadDelegateForPartitionTlsSetOtherKey(PartitionRoot* root,
+                                           PartitionTlsKey other_key,
+                                           void* sentinel_value)
+      : root_(root), other_key_(other_key), sentinel_value_(sentinel_value) {}
+
+  void ThreadMain() override {
+    const auto initial_android_tls = MaybeGetAndroidTlsValue();
+    PartitionTlsSet(other_key_, sentinel_value_);
+    EXPECT_EQ(PartitionTlsGet(other_key_), sentinel_value_);
+    EXPECT_EQ(MaybeGetAndroidTlsValue(), initial_android_tls);
+
+    void* ptr =
+        root_->Alloc(root_->AdjustSizeForExtrasSubtract(kSmallSize), "");
+    ASSERT_NE(ptr, nullptr);
+    root_->Free(ptr);
+
+    PartitionTls* const tls = GetTls();
+    ASSERT_NE(tls, nullptr);
+    EXPECT_NE(reinterpret_cast<void*>(tls), sentinel_value_);
+    EXPECT_EQ(MaybeGetAndroidTlsValue(), ExpectedAndroidTlsValue(tls));
+
+    PartitionTlsSet(other_key_, nullptr);
+  }
+
+ private:
+  PartitionRoot* const root_;
+  const PartitionTlsKey other_key_;
+  void* const sentinel_value_;
+};
+
+}  // namespace
+
+TEST_P(PartitionAllocThreadCacheTest,
+       PartitionTlsSetOtherKeyDoesNotAffectThreadCache) {
+#if PA_CONFIG(CAN_USE_ANDROID_FAST_TLS)
+  partition_alloc::EnableAndroidFastTls();
+  ASSERT_TRUE(IsAndroidFastTlsEnabled());
+#endif
+
+  PartitionTls* const original_tls = GetTls();
+  ASSERT_NE(original_tls, nullptr);
+  ThreadCache* const original_tcache = root()->thread_cache_for_testing();
+  ASSERT_NE(original_tcache, nullptr);
+  EXPECT_EQ(MaybeGetAndroidTlsValue(), ExpectedAndroidTlsValue(original_tls));
+
+  // Simulate another PartitionTlsKey user (such as GWP-ASan's
+  // ThreadLocalState) storing a raw non-pointer integer in a separate key.
+  static PartitionTlsKey other_key = [] {
+    PartitionTlsKey key = kInvalidTlsKey;
+    PA_CHECK(PartitionTlsCreate(&key, nullptr));
+    return key;
+  }();
+#if !PA_CONFIG(PARTITION_TLS_USE_STATIC_THREAD_LOCAL)
+  ASSERT_NE(other_key, GetTlsKey());
+#endif
+
+  void* const sentinel_value = reinterpret_cast<void*>(0x2c1);
+  PartitionTlsSet(other_key, sentinel_value);
+  EXPECT_EQ(PartitionTlsGet(other_key), sentinel_value);
+
+  // PartitionAlloc's own TLS and Android fast TLS slot must be unaffected.
+  EXPECT_EQ(GetTls(), original_tls);
+  EXPECT_EQ(root()->thread_cache_for_testing(), original_tcache);
+  EXPECT_EQ(MaybeGetAndroidTlsValue(), ExpectedAndroidTlsValue(original_tls));
+
+  // Subsequent allocations and frees using the thread cache must succeed.
+  void* ptr =
+      root()->Alloc(root()->AdjustSizeForExtrasSubtract(kSmallSize), "");
+  ASSERT_NE(ptr, nullptr);
+  root()->Free(ptr);
+
+  PartitionTlsSet(other_key, nullptr);
+
+  // Also verify on a freshly spawned thread where PartitionTlsSet(other_key)
+  // runs before the thread's first allocation on `root()`.
+  ThreadDelegateForPartitionTlsSetOtherKey delegate(root(), other_key,
+                                                    sentinel_value);
+  internal::base::PlatformThreadHandle thread_handle;
+  ASSERT_TRUE(internal::base::PlatformThreadForTesting::Create(0, &delegate,
+                                                               &thread_handle));
+  internal::base::PlatformThreadForTesting::Join(thread_handle);
+}
+
+#if !PA_CONFIG(PARTITION_TLS_USE_STATIC_THREAD_LOCAL)
+TEST_P(PartitionAllocThreadCacheTest, SetPartitionTls) {
+#if PA_CONFIG(CAN_USE_ANDROID_FAST_TLS)
+  partition_alloc::EnableAndroidFastTls();
+  ASSERT_TRUE(IsAndroidFastTlsEnabled());
+#endif
+
+  const PartitionTlsKey key = GetTlsKey();
+  ASSERT_NE(key, kInvalidTlsKey);
+
+  PartitionTls* const original_tls = GetTls();
+  ASSERT_NE(original_tls, nullptr);
+  ThreadCache* const original_tcache = root()->thread_cache_for_testing();
+  ASSERT_NE(original_tcache, nullptr);
+  EXPECT_EQ(MaybeGetAndroidTlsValue(), ExpectedAndroidTlsValue(original_tls));
+
+  // Keep the replacement `PartitionTls` on the stack and defer all EXPECT_*
+  // checks until `original_tls` is restored so no heap allocation can observe a
+  // transient TLS state.
+  PartitionTls replacement_tls;
+  void* const tombstone = reinterpret_cast<void*>(kTombstone);
+
+  SetPartitionTls(key, &replacement_tls);
+  void* const raw_after_set = PartitionTlsGet(key);
+  PartitionTls* const tls_after_set = GetTls();
+  const auto android_after_set = MaybeGetAndroidTlsValue();
+
+  SetPartitionTls(key, tombstone);
+  void* const raw_after_tombstone = PartitionTlsGet(key);
+  const bool is_tombstone_after_tombstone = IsTombstoneSlow();
+  PartitionTls* const tls_after_tombstone = GetTls();
+  const auto android_after_tombstone = MaybeGetAndroidTlsValue();
+
+  // Do not call `GetTls()` while the slot is null, as `GetTlsSlowPath()` would
+  // allocate and register a new `PartitionTls` for this thread.
+  SetPartitionTls(key, nullptr);
+  void* const raw_after_null = PartitionTlsGet(key);
+  const bool is_tombstone_after_null = IsTombstoneSlow();
+  const auto android_after_null = MaybeGetAndroidTlsValue();
+
+  SetPartitionTls(key, original_tls);
+  void* const raw_after_restore = PartitionTlsGet(key);
+  PartitionTls* const tls_after_restore = GetTls();
+  const auto android_after_restore = MaybeGetAndroidTlsValue();
+
+  EXPECT_EQ(raw_after_set, static_cast<void*>(&replacement_tls));
+  EXPECT_EQ(tls_after_set, &replacement_tls);
+  EXPECT_EQ(android_after_set, ExpectedAndroidTlsValue(&replacement_tls));
+
+  EXPECT_EQ(raw_after_tombstone, tombstone);
+  EXPECT_TRUE(is_tombstone_after_tombstone);
+  EXPECT_EQ(tls_after_tombstone, nullptr);
+  EXPECT_EQ(android_after_tombstone, ExpectedAndroidTlsValue(tombstone));
+
+  EXPECT_EQ(raw_after_null, nullptr);
+  EXPECT_FALSE(is_tombstone_after_null);
+  EXPECT_EQ(android_after_null, ExpectedAndroidTlsValue(nullptr));
+
+  EXPECT_EQ(raw_after_restore, static_cast<void*>(original_tls));
+  EXPECT_EQ(tls_after_restore, original_tls);
+  EXPECT_EQ(root()->thread_cache_for_testing(), original_tcache);
+  EXPECT_EQ(android_after_restore, ExpectedAndroidTlsValue(original_tls));
+
+  // Subsequent allocations and frees using the thread cache must succeed.
+  void* ptr =
+      root()->Alloc(root()->AdjustSizeForExtrasSubtract(kSmallSize), "");
+  ASSERT_NE(ptr, nullptr);
+  root()->Free(ptr);
+}
+
+#if PA_CONFIG(CAN_USE_ANDROID_FAST_TLS)
+TEST_P(PartitionAllocThreadCacheTest, AndroidFastTlsPopulateFromExistingKey) {
+  partition_alloc::EnableAndroidFastTls();
+  ASSERT_TRUE(IsAndroidFastTlsEnabled());
+
+  const PartitionTlsKey key = GetTlsKey();
+  ASSERT_NE(key, kInvalidTlsKey);
+  PartitionTls* const original_tls = GetTls();
+  ASSERT_NE(original_tls, nullptr);
+
+  // Valid `PartitionTls*` in `g_tls_key` with `*GetAndroidTLS() == nullptr`.
+  *GetAndroidTLS() = nullptr;
+  PartitionTls* const tls_from_key = GetTls();
+  void* const slot_after_valid = *GetAndroidTLS();
+
+  // `kTombstone` in `g_tls_key` with `*GetAndroidTLS() == nullptr`.
+  void* const tombstone = reinterpret_cast<void*>(kTombstone);
+  PartitionTlsSet(key, tombstone);
+  *GetAndroidTLS() = nullptr;
+  PartitionTls* const tls_from_tombstone = GetTls();
+  void* const slot_after_tombstone = *GetAndroidTLS();
+
+  SetPartitionTls(key, original_tls);
+
+  EXPECT_EQ(tls_from_key, original_tls);
+  EXPECT_EQ(slot_after_valid, static_cast<void*>(original_tls));
+  EXPECT_EQ(tls_from_tombstone, nullptr);
+  EXPECT_EQ(slot_after_tombstone, tombstone);
+}
+#endif  // PA_CONFIG(CAN_USE_ANDROID_FAST_TLS)
+#endif  // !PA_CONFIG(PARTITION_TLS_USE_STATIC_THREAD_LOCAL)
 
 }  // namespace partition_alloc::internal
 

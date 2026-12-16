@@ -5,6 +5,7 @@
 #ifndef PARTITION_ALLOC_PARTITION_ALLOC_H_
 #define PARTITION_ALLOC_PARTITION_ALLOC_H_
 
+#include "partition_alloc/build_config.h"
 #include "partition_alloc/partition_alloc_base/compiler_specific.h"
 #include "partition_alloc/partition_alloc_base/component_export.h"
 #include "partition_alloc/partition_oom.h"
@@ -59,6 +60,19 @@ PA_COMPONENT_EXPORT(PARTITION_ALLOC)
 void PartitionAllocGlobalInit(OomFunction on_out_of_memory);
 PA_COMPONENT_EXPORT(PARTITION_ALLOC)
 void PartitionAllocGlobalUninitForTesting();
+
+#if PA_BUILDFLAG(IS_ANDROID)
+// Lets the allocator fast path keep its per-thread state pointer in Bionic's
+// TLS_SLOT_APP instead of going through pthread_getspecific().
+//
+// The slot is a process-wide resource shared with any other native code in the
+// process, so only call this from a process Chrome owns, that is, not from a
+// WebView host process. Call it once, as early as convenient; threads that
+// already allocated pick the slot up lazily. No-op unless PartitionAlloc was
+// built with `can_use_android_fast_tls`.
+PA_COMPONENT_EXPORT(PARTITION_ALLOC)
+void EnableAndroidFastTls();
+#endif  // PA_BUILDFLAG(IS_ANDROID)
 
 struct PA_COMPONENT_EXPORT(PARTITION_ALLOC) PartitionAllocator {
   PartitionAllocator();

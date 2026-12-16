@@ -95,7 +95,7 @@ PartitionTls* GetTlsSlowPath() {
   }
   PartitionTls* tls = ConstructAtInternalPartition<PartitionTls>();
   PartitionTlsRegistry::Instance().Register(tls);
-  PartitionTlsSet(key, tls);
+  SetPartitionTls(key, tls);
   return tls;
 }
 #endif
@@ -134,7 +134,7 @@ void TlsDestructor(void* value) {
 
   PartitionTlsKey key = GetTlsKey();
   if (key != kInvalidTlsKey) {
-    PartitionTlsSet(key, reinterpret_cast<void*>(kTombstone));
+    SetPartitionTls(key, reinterpret_cast<void*>(kTombstone));
   }
 
   PartitionTlsRegistry::Instance().Unregister(tls);
@@ -158,7 +158,7 @@ void RemoveTombstoneForTesting() {
   PartitionTlsKey key = GetTlsKey();
   if (key != kInvalidTlsKey) {
     if (IsTombstoneSlow()) {
-      PartitionTlsSet(key, nullptr);
+      SetPartitionTls(key, nullptr);
     }
   }
 #endif

@@ -169,6 +169,7 @@ pa_buildflag_header("buildflags") {
     "BACKUP_REF_PTR_EXTRA_OOB_CHECKS=$backup_ref_ptr_extra_oob_checks",
     "BACKUP_REF_PTR_POISON_OOB_PTR=$backup_ref_ptr_poison_oob_ptr",
     "CAN_UNWIND_WITH_FRAME_POINTERS=$_can_unwind_with_frame_pointers",
+    "CAN_USE_ANDROID_FAST_TLS=$can_use_android_fast_tls",
     "CHECKED_SPAN=$use_checked_span",
     "CHECKED_SPAN_HAS_METADATA_SUPPORT=$checked_span_has_metadata_support",
     "DCHECKS_ARE_ON=$partition_alloc_dchecks_are_on",

@@ -96,7 +96,9 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/background_thread_pool_field_trial.h"
+#include "base/android/library_loader/library_loader_hooks.h"
 #include "base/system/sys_info.h"
+#include "partition_alloc/partition_alloc.h"
 #endif
 
 #if BUILDFLAG(IS_IOS)
@@ -1288,6 +1290,28 @@ void PartitionAllocSupport::ReconfigureAfterFeatureListInit(
   }
 #endif  // PA_BUILDFLAG(USE_ASAN_BACKUP_REF_PTR_V2)
 #endif  // PA_BUILDFLAG(USE_ASAN_BACKUP_REF_PTR)
+
+#if BUILDFLAG(IS_ANDROID)
+  // Bionic's TLS_SLOT_APP is a process-wide resource. A WebView host process
+  // belongs to the embedding app, whose other native code may use the slot
+  // (the Go runtime does); only opt in for process types Chrome owns, and guard
+  // behind a feature flag as a killswitch in case external native code loaded
+  // in Chrome-owned processes claims the slot.
+  switch (base::android::GetLibraryProcessType()) {
+    case base::android::PROCESS_BROWSER:
+    case base::android::PROCESS_CHILD:
+    case base::android::PROCESS_WEBVIEW_CHILD:
+    case base::android::PROCESS_WEBVIEW_NONEMBEDDED:
+      if (base::FeatureList::IsEnabled(
+              base::features::kPartitionAllocAndroidFastTls)) {
+        partition_alloc::EnableAndroidFastTls();
+      }
+      break;
+    case base::android::PROCESS_WEBVIEW:
+    case base::android::PROCESS_UNINITIALIZED:
+      break;
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
 
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
   auto bucket_distribution = allocator_shim::BucketDistribution::kNeutral;

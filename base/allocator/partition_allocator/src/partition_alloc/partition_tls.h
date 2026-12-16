@@ -194,6 +194,76 @@ static_assert(std::is_trivially_destructible_v<PartitionTls>);
 #if PA_BUILDFLAG(IS_POSIX) || PA_BUILDFLAG(IS_FUCHSIA)
 using PartitionTlsKey = pthread_key_t;
 
+#if PA_CONFIG(CAN_USE_ANDROID_FAST_TLS)
+// Address of Bionic's TLS_SLOT_APP for the current thread.
+PA_ALWAYS_INLINE void** GetAndroidTLS() {
+  constexpr size_t kAndroidFastTlsSlot = 2;  // TLS_SLOT_APP
+
+  // Mirrors Bionic's internal `__get_tls()` (see
+  // https://cs.android.com/android/platform/superproject/+/android-latest-release:bionic/libc/platform/bionic/tls.h
+  // and `bionic/libc/private/__get_tls.h`), reading the architecture-specific
+  // thread pointer into `result`:
+  // - ARM64: `TPIDR_EL0` (EL0 read/write software thread ID register).
+  // - ARM32: CP15 `TPIDRURO` (`c13, c0, 3`, user read-only thread ID register).
+  // - x86_64 / x86: `%fs:0` / `%gs:0` (`TLS_SLOT_SELF`, which Bionic
+  //   initializes to point to the thread's own TCB base).
+  void** result;
+#if PA_BUILDFLAG(PA_ARCH_CPU_ARM64)
+  asm("mrs %0, tpidr_el0" : "=r"(result));
+#elif PA_BUILDFLAG(PA_ARCH_CPU_ARMEL)
+  asm("mrc p15, 0, %0, c13, c0, 3" : "=r"(result));
+#elif PA_BUILDFLAG(PA_ARCH_CPU_X86_64)
+  asm("movq %%fs:0, %0" : "=r"(result));
+#elif PA_BUILDFLAG(PA_ARCH_CPU_X86)
+  asm("movl %%gs:0, %0" : "=r"(result));
+#else
+#error "Unsupported architecture for Android fast TLS."
+#endif
+  // SAFETY: `result` is the thread pointer, which on every Bionic thread points
+  // at the TCB: at least slots 0..MAX_TLS_SLOT (7) are always mapped, and
+  // TLS_SLOT_APP is slot 2 on arm/arm64/x86/x64 (riscv64 uses -6). See
+  // https://cs.android.com/android/platform/superproject/+/android-latest-release:bionic/libc/platform/bionic/tls_defines.h;l=94;drc=55060f004b0edc30cadfaacc44c923847223cfed.
+  return PA_UNSAFE_BUFFERS(&result[kAndroidFastTlsSlot]);
+}
+
+// Whether `GetTls()` may use TLS_SLOT_APP in this process.
+//
+// The slot is a single process-wide resource with no arbitration: Bionic
+// reserves it "for apps" (API 29+), and other native components claim it too
+// (e.g. the Go runtime keeps its goroutine pointer there). Chrome and WebView
+// ship the same native library, so this cannot be a build-time decision.
+// `PartitionAllocSupport::ReconfigureAfterFeatureListInit()` enables the slot
+// (guarded by `kPartitionAllocAndroidFastTls`) in every process type Chrome
+// owns, excluding WebView host processes where the embedding app's other native
+// code may own it; test suites enable it too. Until then, and forever in
+// processes that never enable it, `GetTls()` uses the pthread key.
+//
+// The pthread key is the source of truth in every case; the slot is only a
+// per-thread cache of it, populated by `SetPartitionTls()` (only for
+// `g_tls_key`, never by generic `PartitionTlsSet()` callers) and, for threads
+// which already had a `PartitionTls` when the slot was enabled, lazily by
+// `GetTlsSlowPath()`. Relaxed ordering is therefore enough: both paths are
+// correct whichever value a thread observes, and the flag is never cleared.
+//
+// Cost: this flag is read through the GOT like the other PartitionAlloc
+// globals on the fast path; lld (official builds) relaxes that to a PC-relative
+// access, so the check is one load and a well-predicted branch.
+PA_COMPONENT_EXPORT(PARTITION_ALLOC)
+extern std::atomic<bool> g_android_fast_tls_enabled;
+
+PA_ALWAYS_INLINE bool IsAndroidFastTlsEnabled() {
+  return g_android_fast_tls_enabled.load(std::memory_order_relaxed);
+}
+
+// Mirrors `value` into Bionic's TLS_SLOT_APP for `g_tls_key`, if enabled in
+// this process.
+PA_ALWAYS_INLINE void StoreAndroidTLS(void* value) {
+  if (IsAndroidFastTlsEnabled()) {
+    *GetAndroidTLS() = value;
+  }
+}
+#endif  // PA_CONFIG(CAN_USE_ANDROID_FAST_TLS)
+
 PA_ALWAYS_INLINE bool PartitionTlsCreate(PartitionTlsKey* key,
                                          void (*destructor)(void*)) {
   return !pthread_key_create(key, destructor);
@@ -234,6 +304,7 @@ PA_ALWAYS_INLINE void* FastTlsGet(PartitionTlsKey index) {
 
 #endif  // PA_BUILDFLAG(IS_MAC) && PA_BUILDFLAG(PA_ARCH_CPU_X86_64)
 
+// Reads the pthread key, which is authoritative; `GetTls()` is the fast path.
 PA_ALWAYS_INLINE void* PartitionTlsGet(PartitionTlsKey key) {
 #if PA_BUILDFLAG(IS_MAC) && PA_BUILDFLAG(PA_ARCH_CPU_X86_64)
   PA_DCHECK(pthread_getspecific(key) == FastTlsGet(key));
@@ -349,18 +420,56 @@ PA_ALWAYS_INLINE bool IsTombstoneSlow() {
 }
 
 PA_ALWAYS_INLINE PartitionTls* GetTls() {
-  PartitionTlsKey key = GetTlsKey();
-  if (key == kInvalidTlsKey) [[unlikely]] {
-    return nullptr;
+  PartitionTls* tls = nullptr;
+#if PA_CONFIG(CAN_USE_ANDROID_FAST_TLS)
+  // The slot is readable on every thread from the start, so `g_tls_key` is not
+  // needed on the fast path. If the slot is not yet populated, check
+  // `GetTlsKey() == kInvalidTlsKey` before entering `GetTlsSlowPath()` so
+  // nothing writes to TLS_SLOT_APP before
+  // `EnsureThreadSpecificDataInitialized()` has registered `TlsDestructor`.
+  if (IsAndroidFastTlsEnabled()) [[likely]] {
+    tls = reinterpret_cast<PartitionTls*>(*GetAndroidTLS());
+  } else
+#endif  // PA_CONFIG(CAN_USE_ANDROID_FAST_TLS)
+  {
+    PartitionTlsKey key = GetTlsKey();
+    if (key == kInvalidTlsKey) [[unlikely]] {
+      return nullptr;
+    }
+    tls = reinterpret_cast<PartitionTls*>(PartitionTlsGet(key));
   }
-  auto* tls = reinterpret_cast<PartitionTls*>(PartitionTlsGet(key));
+
   if (!IsTlsPtrValid(tls)) [[unlikely]] {
     if (IsTlsPtrTombstone(tls)) {
       return nullptr;
     }
+#if PA_CONFIG(CAN_USE_ANDROID_FAST_TLS)
+    if (GetTlsKey() == kInvalidTlsKey) [[unlikely]] {
+      return nullptr;
+    }
+#endif  // PA_CONFIG(CAN_USE_ANDROID_FAST_TLS)
+    // On Android fast TLS, either this thread has no `PartitionTls` yet, or it
+    // got one before the slot was enabled; `GetTlsSlowPath()` consults the key
+    // and fills the slot in both cases.
     tls = GetTlsSlowPath();
   }
+#if PA_CONFIG(CAN_USE_ANDROID_FAST_TLS)
+  PA_DCHECK(!tls || !IsAndroidFastTlsEnabled() ||
+            PartitionTlsGet(GetTlsKey()) == tls);
+#endif  // PA_CONFIG(CAN_USE_ANDROID_FAST_TLS)
   return tls;
+}
+
+// Sets PartitionAlloc's own `g_tls_key` value and, when Android fast TLS is
+// enabled, mirrors it into Bionic's TLS_SLOT_APP. Generic `PartitionTlsSet()`
+// callers (such as GWP-ASan's `ThreadLocalState`) use separate keys and must
+// not touch TLS_SLOT_APP.
+PA_ALWAYS_INLINE void SetPartitionTls(PartitionTlsKey key, void* value) {
+  PA_DCHECK(key == GetTlsKey());
+  PartitionTlsSet(key, value);
+#if PA_CONFIG(CAN_USE_ANDROID_FAST_TLS)
+  StoreAndroidTLS(value);
+#endif
 }
 #endif  // PA_CONFIG(PARTITION_TLS_USE_STATIC_THREAD_LOCAL)
 

@@ -8,6 +8,10 @@
 #include "partition_alloc/build_config.h"
 #include "partition_alloc/buildflags.h"
 
+#if PA_BUILDFLAG(IS_ANDROID)
+#include <android/api-level.h>
+#endif
+
 // PA_CONFIG() uses a similar trick as BUILDFLAG() to allow the compiler catch
 // typos or a missing #include.
 //
@@ -161,6 +165,19 @@ static_assert(sizeof(void*) == 8);
 #define PA_CONFIG_PARTITION_TLS_USE_STATIC_THREAD_LOCAL() 1
 #else
 #define PA_CONFIG_PARTITION_TLS_USE_STATIC_THREAD_LOCAL() 0
+#endif
+
+// Can read `PartitionTls` directly from Bionic's TLS_SLOT_APP, reserved for the
+// application since Android Q (API 29). The slot is only used at runtime once
+// `partition_alloc::EnableAndroidFastTls()` has been called in the process.
+// Excluded when a memory tool (e.g. ASan, HWASan, TSan) replaces the allocator.
+// See `GetAndroidTLS()` in partition_tls.h.
+#if PA_BUILDFLAG(IS_ANDROID) && __ANDROID_API__ >= 29 && \
+    !PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR) &&     \
+    PA_BUILDFLAG(CAN_USE_ANDROID_FAST_TLS)
+#define PA_CONFIG_CAN_USE_ANDROID_FAST_TLS() 1
+#else
+#define PA_CONFIG_CAN_USE_ANDROID_FAST_TLS() 0
 #endif
 
 // Lazy commit should only be enabled on Windows, because commit charge is

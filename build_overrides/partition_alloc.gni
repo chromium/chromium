@@ -156,3 +156,10 @@ use_partition_alloc_default = !is_cronet_build
 # call free() directly on memory not managed by PartitionAlloc. This flag
 # enables a fallback to the system __real_free() to prevent crashes.
 partition_alloc_enable_system_free_fallback_default = is_cast_android
+
+# Android Fast TLS uses direct Bionic TLS slot access (TLS_SLOT_APP).
+# This is supported on Android Q+ (API 29+) for arm, arm64, x86, and x64
+# (riscv64 uses a different slot offset), and Cronet supports older SDK
+# versions (< 29), so it is disabled for Cronet and riscv64 builds.
+can_use_android_fast_tls_default =
+    is_android && !is_cronet_build && current_cpu != "riscv64"

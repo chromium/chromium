@@ -76,6 +76,9 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/test/test_support_android.h"
+#if PA_BUILDFLAG(USE_PARTITION_ALLOC)
+#include "partition_alloc/partition_alloc.h"  // nogncheck
+#endif
 #endif
 
 #if BUILDFLAG(IS_LINUX)
@@ -528,6 +531,15 @@ void TestSuite::Initialize() {
   DCHECK(!is_initialized_);
 
   InitializeFromCommandLine(&argc_, argv_);
+
+#if BUILDFLAG(IS_ANDROID) && PA_BUILDFLAG(USE_PARTITION_ALLOC)
+  // Test APKs load the native library without calling
+  // base::android::LibraryLoaded(), so GetLibraryProcessType() remains
+  // PROCESS_UNINITIALIZED and PartitionAllocSupport does not enable fast TLS.
+  // Test processes are owned by Chromium, so opt in here as early as possible
+  // to ensure perf tests measure the production configuration.
+  ::partition_alloc::EnableAndroidFastTls();
+#endif
 
 #if GTEST_HAS_DEATH_TEST
   if (::testing::internal::InDeathTestChild() &&

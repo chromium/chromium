@@ -221,6 +221,12 @@ BASE_EXPORT BASE_DECLARE_FEATURE(kPartitionAllocMemoryPressureMonitor);
 // BackupRefPtr slot's refcount reaches a high threshold.
 BASE_EXPORT BASE_DECLARE_FEATURE(kPartitionAllocDumpOnHighBrpRefCount);
 
+#if BUILDFLAG(IS_ANDROID)
+// Enables reading PartitionAlloc's per-thread TLS pointer directly from
+// Bionic's TLS_SLOT_APP in Chrome-owned processes (not WebView host processes).
+BASE_EXPORT BASE_DECLARE_FEATURE(kPartitionAllocAndroidFastTls);
+#endif  // BUILDFLAG(IS_ANDROID)
+
 }  // namespace base::features
 
 #endif  // BASE_ALLOCATOR_PARTITION_ALLOC_FEATURES_H_
