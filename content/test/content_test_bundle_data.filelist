@@ -7399,6 +7399,14 @@ data/accessibility/mac/parameterized-attributes/ax-string-for-range-expected.txt
 data/accessibility/mac/parameterized-attributes/ax-string-for-range.html
 data/accessibility/mac/selection/selectall-textarea-expected.txt
 data/accessibility/mac/selection/selectall-textarea.html
+data/accessibility/mac/selection/set-selectedtextmarkerrange-contenteditable-expected.txt
+data/accessibility/mac/selection/set-selectedtextmarkerrange-contenteditable.html
+data/accessibility/mac/selection/set-selectedtextmarkerrange-in-div-does-not-change-focus-expected.txt
+data/accessibility/mac/selection/set-selectedtextmarkerrange-in-div-does-not-change-focus.html
+data/accessibility/mac/selection/set-selectedtextmarkerrange-in-textarea-changes-focus-expected.txt
+data/accessibility/mac/selection/set-selectedtextmarkerrange-in-textarea-changes-focus.html
+data/accessibility/mac/selection/set-selectedtextmarkerrange-not-editable-expected.txt
+data/accessibility/mac/selection/set-selectedtextmarkerrange-not-editable.html
 data/accessibility/mac/selection/set-selectedtextrange-contenteditable-expected.txt
 data/accessibility/mac/selection/set-selectedtextrange-contenteditable.html
 data/accessibility/mac/selection/set-selection-contenteditable-expected.txt

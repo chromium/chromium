@@ -1,0 +1,23 @@
+<!--
+@SCRIPT:
+  link.setAccessibilityFocused(TRUE)
+  wait for AXFocusedUIElementChanged on AXLink
+  link.AXFocused
+  marker_0:= div.accessibilityAttributeValue(AXTextMarkerForIndex, 8)
+  marker_1:= div.accessibilityAttributeValue(AXTextMarkerForIndex, 13)
+  range:= div.AXTextMarkerRangeForUnorderedTextMarkers([marker_0, marker_1])
+  div.accessibilityAttributeValue(AXStringForTextMarkerRange, range)
+  div.AXSelectedTextMarkerRange = range
+  wait for AXSelectedTextChanged
+  div.accessibilitySelectedText
+  link.AXFocused
+-->
+<!DOCTYPE html>
+<html>
+<body>
+  <a id="link" href="#">link</a>
+  <div id="div">
+    <p>The quick brown fox</p>
+  </div>
+</body>
+</html>

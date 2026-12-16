@@ -517,6 +517,29 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityScriptTest, SetSelectionTextarea) {
 }
 
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityScriptTest,
+                       SetSelectedTextMarkerRangeContenteditable) {
+  RunTypedTest<kMacSelection>(
+      "set-selectedtextmarkerrange-contenteditable.html");
+}
+
+IN_PROC_BROWSER_TEST_P(DumpAccessibilityScriptTest,
+                       SetSelectedTextMarkerRangeNotEditable) {
+  RunTypedTest<kMacSelection>("set-selectedtextmarkerrange-not-editable.html");
+}
+
+IN_PROC_BROWSER_TEST_P(DumpAccessibilityScriptTest,
+                       SetSelectedTextMarkerRangeInTextareaChangesFocus) {
+  RunTypedTest<kMacSelection>(
+      "set-selectedtextmarkerrange-in-textarea-changes-focus.html");
+}
+
+IN_PROC_BROWSER_TEST_P(DumpAccessibilityScriptTest,
+                       SetSelectedTextMarkerRangeInDivDoesNotChangeFocus) {
+  RunTypedTest<kMacSelection>(
+      "set-selectedtextmarkerrange-in-div-does-not-change-focus.html");
+}
+
+IN_PROC_BROWSER_TEST_P(DumpAccessibilityScriptTest,
                        SetSelectedTextRangeContenteditable) {
   RunTypedTest<kMacSelection>("set-selectedtextrange-contenteditable.html");
 }

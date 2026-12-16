@@ -1,0 +1,48 @@
+<!--
+@SCRIPT:
+  // zero length selection at index 1
+  marker_0:= ce.accessibilityAttributeValue(AXTextMarkerForIndex, 1)
+  range:= ce.AXTextMarkerRangeForUnorderedTextMarkers([marker_0, marker_0])
+  ce.accessibilityAttributeValue(AXStringForTextMarkerRange, range)
+  ce.AXSelectedTextMarkerRange = range
+  wait for AXSelectedTextChanged
+  ce.accessibilitySelectedText
+
+@SCRIPT:
+  // select 1st word
+  marker_0:= ce.accessibilityAttributeValue(AXTextMarkerForIndex, 0)
+  marker_1:= ce.accessibilityAttributeValue(AXTextMarkerForIndex, 3)
+  range:= ce.AXTextMarkerRangeForUnorderedTextMarkers([marker_0, marker_1])
+  ce.accessibilityAttributeValue(AXStringForTextMarkerRange, range)
+  ce.AXSelectedTextMarkerRange = range
+  wait for AXSelectedTextChanged
+  ce.accessibilitySelectedText
+
+@SCRIPT:
+  // select text inside link
+  marker_0:= ce.accessibilityAttributeValue(AXTextMarkerForIndex, 22)
+  marker_1:= ce.accessibilityAttributeValue(AXTextMarkerForIndex, 26)
+  range:= ce.AXTextMarkerRangeForUnorderedTextMarkers([marker_0, marker_1])
+  ce.accessibilityAttributeValue(AXStringForTextMarkerRange, range)
+  ce.AXSelectedTextMarkerRange = range
+  wait for AXSelectedTextChanged
+  ce.accessibilitySelectedText
+
+@SCRIPT:
+  // select text that starts in the <a> and ends in the <em>
+  marker_0:= ce.accessibilityAttributeValue(AXTextMarkerForIndex, 24)
+  marker_1:= ce.accessibilityAttributeValue(AXTextMarkerForIndex, 39)
+  range:= ce.AXTextMarkerRangeForUnorderedTextMarkers([marker_0, marker_1])
+  ce.accessibilityAttributeValue(AXStringForTextMarkerRange, range)
+  ce.AXSelectedTextMarkerRange = range
+  wait for AXSelectedTextChanged
+  ce.accessibilitySelectedText
+-->
+<!DOCTYPE html>
+<html>
+<body>
+  <ce id="ce" contenteditable="true">
+    <p>The quick brown foxes <span aria-invalid="grammar">jumps</span> over the <em>lazy</em> dog</p>
+  </ce>
+</body>
+</html>

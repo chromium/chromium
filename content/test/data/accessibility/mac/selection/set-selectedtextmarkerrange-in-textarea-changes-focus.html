@@ -1,0 +1,22 @@
+<!--
+@SCRIPT:
+  link.setAccessibilityFocused(TRUE)
+  wait for AXFocusedUIElementChanged on AXLink
+  link.AXFocused
+  textarea.AXFocused
+  marker_0:= textarea.accessibilityAttributeValue(AXTextMarkerForIndex, 8)
+  marker_1:= textarea.accessibilityAttributeValue(AXTextMarkerForIndex, 13)
+  range:= textarea.AXTextMarkerRangeForUnorderedTextMarkers([marker_0, marker_1])
+  textarea.accessibilityAttributeValue(AXStringForTextMarkerRange, range)
+  textarea.AXSelectedTextMarkerRange = range
+  wait for AXFocusedUIElementChanged on AXTextArea
+  link.AXFocused
+  textarea.AXFocused
+-->
+<!DOCTYPE html>
+<html>
+<body>
+  <a id="link" href="#">link</a>
+  <textarea id="textarea">The quick brown fox</textarea>
+</body>
+</html>

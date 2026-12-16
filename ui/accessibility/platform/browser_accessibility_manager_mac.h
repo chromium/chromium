@@ -83,7 +83,15 @@ class COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibilityManagerMac
 
   void OnSubtreeWillBeReparented(AXTree* tree, AXNode* node) override;
 
-  NSDictionary* GetUserInfoForSelectedTextChangedNotification();
+  // Returns the object that NSAccessibilitySelectedTextChangedNotification
+  // should be fired on, which is also reported as the
+  // NSAccessibilityTextChangeElement.
+  BrowserAccessibility* GetSelectedTextChangedTarget(
+      BrowserAccessibility& focus) const;
+
+  // `text_change_element` is reported as the NSAccessibilityTextChangeElement.
+  NSDictionary* GetUserInfoForSelectedTextChangedNotification(
+      BrowserAccessibility& text_change_element);
 
   NSDictionary* GetUserInfoForValueChangedNotification(
       const BrowserAccessibilityCocoa* native_node,

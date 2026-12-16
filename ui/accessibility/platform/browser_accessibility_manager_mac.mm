@@ -20,9 +20,11 @@
 #include "ui/accelerated_widget_mac/accelerated_widget_mac.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_role_properties.h"
+#include "ui/accessibility/ax_selection.h"
 #include "ui/accessibility/ax_table_info.h"
 #include "ui/accessibility/platform/ax_platform_tree_manager_delegate.h"
 #include "ui/accessibility/platform/ax_private_webkit_constants_mac.h"
+#include "ui/accessibility/platform/ax_utils_mac.h"
 #import "ui/accessibility/platform/browser_accessibility_cocoa.h"
 #import "ui/accessibility/platform/browser_accessibility_mac.h"
 #include "ui/base/cocoa/remote_accessibility_api.h"
@@ -220,7 +222,10 @@ void BrowserAccessibilityManagerMac::FireGeneratedEvent(
       if (!focus)
         break;  // Just fire a notification on the root.
 
-      NSDictionary* user_info = GetUserInfoForSelectedTextChangedNotification();
+      BrowserAccessibility* target = GetSelectedTextChangedTarget(*focus);
+      CHECK(target);
+      NSDictionary* user_info =
+          GetUserInfoForSelectedTextChangedNotification(*target);
 
       BrowserAccessibilityManager* root_manager = GetManagerForRootFrame();
       if (!root_manager)
@@ -230,7 +235,7 @@ void BrowserAccessibilityManagerMac::FireGeneratedEvent(
         return;
 
       NSAccessibilityPostNotificationWithUserInfo(
-          focus->GetNativeViewAccessible().Get(), mac_notification, user_info);
+          target->GetNativeViewAccessible().Get(), mac_notification, user_info);
       NSAccessibilityPostNotificationWithUserInfo(
           root->GetNativeViewAccessible().Get(), mac_notification, user_info);
       return;
@@ -641,59 +646,105 @@ void BrowserAccessibilityManagerMac::OnSubtreeWillBeReparented(AXTree* tree,
   }
 }
 
+BrowserAccessibility*
+BrowserAccessibilityManagerMac::GetSelectedTextChangedTarget(
+    BrowserAccessibility& focus) const {
+  const AXSelection selection = ax_tree()->GetUnignoredSelection();
+  BrowserAccessibility* anchor_object = GetFromID(selection.anchor_object_id);
+  if (!anchor_object) {
+    // The anchor object may not exist, for example, if the selection is
+    // contained in an ignored or hidden element.
+    // TODO(crbug.com/592699562): Before the patch that added this comment,
+    // the focus was always used instead of the anchor object, so the following
+    // line preserves that previous behavior when the anchor_object is
+    // not found. However, Safari and VoiceOver should be tested in a similar
+    // circumstance to discover how to handle this edge case.
+    return focus.PlatformGetLowestPlatformAncestor();
+  }
+
+  // If the selection is inside an editable text field, use the text field
+  // itself rather than the node containing the selection anchor.
+  if (BrowserAccessibility* text_field =
+          anchor_object->PlatformGetTextFieldAncestor()) {
+    return text_field;
+  }
+  return anchor_object;
+}
+
 // TODO(crbug.com/545879268): the userInfo object returned by this function is
 // has different values than the userInfo object returned by WebKit for
 // selection changed notifications. WebKit's userInfo object respects
 // userIntent. If there is a VoiceOver bug that occurs at the same time this
 // event is emitted, it may be due to a difference in these values. See the
 // linked bug for a proposed refactor of this logic.
-NSDictionary* BrowserAccessibilityManagerMac::
-    GetUserInfoForSelectedTextChangedNotification() {
+NSDictionary*
+BrowserAccessibilityManagerMac::GetUserInfoForSelectedTextChangedNotification(
+    BrowserAccessibility& text_change_element) {
   NSMutableDictionary* user_info = [NSMutableDictionary dictionary];
   user_info[NSAccessibilityTextStateSyncKey] = @YES;
   user_info[NSAccessibilityTextSelectionDirection] =
       @(AXTextSelectionDirectionUnknown);
   user_info[NSAccessibilityTextSelectionGranularity] =
       @(AXTextSelectionGranularityUnknown);
-  user_info[NSAccessibilityTextSelectionChangedFocus] = @YES;
 
   // Try to detect when the text selection changes due to a focus change.
   BrowserAccessibility* focus_object = GetFocus();
   CHECK(focus_object, base::NotFatalUntil::M163);
   bool focus_changed = focus_object != GetFromAXNode(GetLastFocusedNode());
+  user_info[NSAccessibilityTextSelectionChangedFocus] = @(focus_changed);
+
+  bool collapsed_selection = false;
+
+  BrowserAccessibilityCocoa* native_change_element =
+      ObjCCast<BrowserAccessibilityCocoa>(
+          text_change_element.GetNativeViewAccessible().Get());
+  if (native_change_element && [native_change_element instanceActive]) {
+    user_info[NSAccessibilityTextChangeElement] = native_change_element;
+
+    id selected_text = [native_change_element selectedTextMarkerRange];
+    if (selected_text) {
+      user_info[CFToNSPtrCast(kAXSelectedTextMarkerRangeAttribute)] =
+          selected_text;
+
+      collapsed_selection =
+          ui::AXTextMarkerRangeToAXRange(selected_text).IsCollapsed();
+    }
+  }
 
   // Detect when the text selection changes due to character inputs or
   // deletions.
   bool text_changed = !text_edits_.empty();
 
-  if (focus_changed == text_changed) {
-    user_info[NSAccessibilityTextStateChangeTypeKey] =
-        @(AXTextStateChangeTypeUnknown);
-  } else if (focus_changed) {
-    // This key is necessary so that VoiceOver also announces information about
-    // the element that contains this selection.
-    user_info[NSAccessibilityTextStateChangeTypeKey] =
-        @(AXTextStateChangeTypeSelectionMove);
-  } else if (text_changed) {
+  AXTextStateChangeType change_type = AXTextStateChangeTypeUnknown;
+
+  if (text_changed) {
     // This key prevents a bug where VoiceOver repeats placeholder
     // information in text inputs while the user is typing.
-    user_info[NSAccessibilityTextStateChangeTypeKey] =
-        @(AXTextStateChangeTypeEdit);
-  }
+    change_type = AXTextStateChangeTypeEdit;
 
-  focus_object = focus_object->PlatformGetLowestPlatformAncestor();
-  BrowserAccessibilityCocoa* native_focus_object =
-      ObjCCast<BrowserAccessibilityCocoa>(
-          focus_object->GetNativeViewAccessible().Get());
-  if (native_focus_object && [native_focus_object instanceActive]) {
-    user_info[NSAccessibilityTextChangeElement] = native_focus_object;
+  } else if (focus_changed) {
+    change_type = AXTextStateChangeTypeSelectionMove;
 
-    id selected_text = [native_focus_object selectedTextMarkerRange];
-    if (selected_text) {
-      user_info[CFToNSPtrCast(kAXSelectedTextMarkerRangeAttribute)] =
-          selected_text;
+  } else if (collapsed_selection) {
+    // A zero-length selection indicates cursor movement, which in
+    // WebKit communicates as AXTextStateChangeTypeSelectionMove.
+    // TODO(crbug.com/545879268): The following if statement fixes a bug but
+    // does not match Safari's behavior. When in an editable text area, if
+    // Chrome sends AXTextStateChangeTypeSelectionMove for cursor movements
+    // (like Safari does), then the bug crbug.com/545879268 is triggered again.
+    // This is probably because Chrome sets
+    // NSAccessibilityTextSelectionDirection and
+    // NSAccessibilityTextSelectionGranularity to Unknown, where as Safari
+    // respects user intent. When fixing these values, test and remove the
+    // following if statement and set AXTextStateChangeTypeSelectionMove for
+    // cursor movements.
+    if (text_change_element.IsTextField()) {
+      change_type = AXTextStateChangeTypeUnknown;
+    } else {
+      change_type = AXTextStateChangeTypeSelectionMove;
     }
   }
+  user_info[NSAccessibilityTextStateChangeTypeKey] = @(change_type);
 
   return user_info;
 }

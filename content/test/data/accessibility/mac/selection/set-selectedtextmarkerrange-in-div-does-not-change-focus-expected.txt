@@ -1,0 +1,12 @@
+link.setAccessibilityFocused(TRUE)=NULL
+AXFocusedUIElementChanged on AXLink AXDescription='link' AXTitle='link'
+link.AXFocused=1
+marker_0={:1, 8, down}
+marker_1={:1, 13, down}
+range={anchor: {:1, 8, down}, focus: {:1, 13, down}}
+div.accessibilityAttributeValue(AXStringForTextMarkerRange, range)='quick'
+div.AXSelectedTextMarkerRange={anchor: {:1, 8, down}, focus: {:1, 13, down}}
+AXSelectedTextChanged on AXStaticText AXValue='The quick brown fox' user_info={AXSelectedTextMarkerRange='quick' AXTextChangeElement=<AXStaticText AXValue='The quick brown fox'> AXTextSelectionChangedFocus=false AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
+AXSelectedTextChanged on AXWebArea user_info={AXSelectedTextMarkerRange='quick' AXTextChangeElement=<AXStaticText AXValue='The quick brown fox'> AXTextSelectionChangedFocus=false AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
+div.accessibilitySelectedText='quick'
+link.AXFocused=1

@@ -1,0 +1,35 @@
+// zero length selection at index 1
+marker_0={:1, 1, down}
+range={anchor: {:1, 1, down}, focus: {:1, 1, down}}
+div.accessibilityAttributeValue(AXStringForTextMarkerRange, range)=''
+div.AXSelectedTextMarkerRange={anchor: {:1, 1, down}, focus: {:1, 1, down}}
+AXSelectedTextChanged on AXStaticText AXValue='The quick brown foxes ' user_info={AXSelectedTextMarkerRange=Zero-width text marker range in <AXStaticText AXValue='The quick brown foxes '> AXTextChangeElement=<AXStaticText AXValue='The quick brown foxes '> AXTextSelectionChangedFocus=false AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeSelectionMove AXTextStateSync=true}
+AXSelectedTextChanged on AXWebArea user_info={AXSelectedTextMarkerRange=Zero-width text marker range in <AXStaticText AXValue='The quick brown foxes '> AXTextChangeElement=<AXStaticText AXValue='The quick brown foxes '> AXTextSelectionChangedFocus=false AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeSelectionMove AXTextStateSync=true}
+div.accessibilitySelectedText=NULL
+// select 1st word
+marker_0={:1, 0, down}
+marker_1={:1, 3, down}
+range={anchor: {:1, 0, down}, focus: {:1, 3, down}}
+div.accessibilityAttributeValue(AXStringForTextMarkerRange, range)='The'
+div.AXSelectedTextMarkerRange={anchor: {:1, 0, down}, focus: {:1, 3, down}}
+AXSelectedTextChanged on AXStaticText AXValue='The quick brown foxes ' user_info={AXSelectedTextMarkerRange='The' AXTextChangeElement=<AXStaticText AXValue='The quick brown foxes '> AXTextSelectionChangedFocus=false AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
+AXSelectedTextChanged on AXWebArea user_info={AXSelectedTextMarkerRange='The' AXTextChangeElement=<AXStaticText AXValue='The quick brown foxes '> AXTextSelectionChangedFocus=false AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
+div.accessibilitySelectedText='The'
+// select text inside link
+marker_0={:1, 22, down}
+marker_1={:1, 26, down}
+range={anchor: {:1, 22, down}, focus: {:1, 26, down}}
+div.accessibilityAttributeValue(AXStringForTextMarkerRange, range)='jump'
+div.AXSelectedTextMarkerRange={anchor: {:1, 22, down}, focus: {:1, 26, down}}
+AXSelectedTextChanged on AXStaticText AXValue='jumps' user_info={AXSelectedTextMarkerRange='jump' AXTextChangeElement=<AXStaticText AXValue='jumps'> AXTextSelectionChangedFocus=false AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
+AXSelectedTextChanged on AXWebArea user_info={AXSelectedTextMarkerRange='jump' AXTextChangeElement=<AXStaticText AXValue='jumps'> AXTextSelectionChangedFocus=false AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
+div.accessibilitySelectedText='jump'
+// select text that starts in the <a> and ends in the <em>
+marker_0={:1, 24, down}
+marker_1={:1, 39, down}
+range={anchor: {:1, 24, down}, focus: {:1, 39, down}}
+div.accessibilityAttributeValue(AXStringForTextMarkerRange, range)='mps over the la'
+div.AXSelectedTextMarkerRange={anchor: {:1, 24, down}, focus: {:1, 39, down}}
+AXSelectedTextChanged on AXStaticText AXValue='jumps' user_info={AXSelectedTextMarkerRange='mps over the la' AXTextChangeElement=<AXStaticText AXValue='jumps'> AXTextSelectionChangedFocus=false AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
+AXSelectedTextChanged on AXWebArea user_info={AXSelectedTextMarkerRange='mps over the la' AXTextChangeElement=<AXStaticText AXValue='jumps'> AXTextSelectionChangedFocus=false AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
+div.accessibilitySelectedText='mps over the la'

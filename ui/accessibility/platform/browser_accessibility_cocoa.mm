@@ -3588,12 +3588,7 @@ bool IsAXCustomActionNamesForTestingProjectionEnabled() {
     }
   }
   if ([attribute
-          isEqualToString:CFToNSPtrCast(kAXSelectedTextMarkerRangeAttribute)] &&
-      // Condition also on when this node is editable. VoiceOver as of Mac 13
-      // sets selections as users navigate on read only content. This has
-      // adverse side effects on VoiceOver's a11y focus causing loops in
-      // navigation.
-      _owner->HasState(ax::mojom::State::kEditable)) {
+          isEqualToString:CFToNSPtrCast(kAXSelectedTextMarkerRangeAttribute)]) {
     AXRange range = AXTextMarkerRangeToAXRange(value);
     if (range.IsNull()) {
       return;

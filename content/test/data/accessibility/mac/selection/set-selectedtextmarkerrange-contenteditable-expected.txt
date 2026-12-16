@@ -1,0 +1,35 @@
+// zero length selection at index 1
+marker_0={:1, 1, down}
+range={anchor: {:1, 1, down}, focus: {:1, 1, down}}
+ce.accessibilityAttributeValue(AXStringForTextMarkerRange, range)=''
+ce.AXSelectedTextMarkerRange={anchor: {:1, 1, down}, focus: {:1, 1, down}}
+AXSelectedTextChanged on AXTextArea AXValue='The quick brown foxes jumps over the lazy dog' user_info={AXSelectedTextMarkerRange=Zero-width text marker range in <AXStaticText AXValue='The quick brown foxes '> AXTextChangeElement=<AXTextArea AXValue='The quick brown foxes jumps over the lazy dog'> AXTextSelectionChangedFocus=true AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeSelectionMove AXTextStateSync=true}
+AXSelectedTextChanged on AXWebArea user_info={AXSelectedTextMarkerRange=Zero-width text marker range in <AXStaticText AXValue='The quick brown foxes '> AXTextChangeElement=<AXTextArea AXValue='The quick brown foxes jumps over the lazy dog'> AXTextSelectionChangedFocus=true AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeSelectionMove AXTextStateSync=true}
+ce.accessibilitySelectedText=''
+// select 1st word
+marker_0={:1, 0, down}
+marker_1={:1, 3, down}
+range={anchor: {:1, 0, down}, focus: {:1, 3, down}}
+ce.accessibilityAttributeValue(AXStringForTextMarkerRange, range)='The'
+ce.AXSelectedTextMarkerRange={anchor: {:1, 0, down}, focus: {:1, 3, down}}
+AXSelectedTextChanged on AXTextArea AXValue='The quick brown foxes jumps over the lazy dog' user_info={AXSelectedTextMarkerRange='The' AXTextChangeElement=<AXTextArea AXValue='The quick brown foxes jumps over the lazy dog'> AXTextSelectionChangedFocus=false AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
+AXSelectedTextChanged on AXWebArea user_info={AXSelectedTextMarkerRange='The' AXTextChangeElement=<AXTextArea AXValue='The quick brown foxes jumps over the lazy dog'> AXTextSelectionChangedFocus=false AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
+ce.accessibilitySelectedText='The'
+// select text inside link
+marker_0={:1, 22, down}
+marker_1={:1, 26, down}
+range={anchor: {:1, 22, down}, focus: {:1, 26, down}}
+ce.accessibilityAttributeValue(AXStringForTextMarkerRange, range)='jump'
+ce.AXSelectedTextMarkerRange={anchor: {:1, 22, down}, focus: {:1, 26, down}}
+AXSelectedTextChanged on AXTextArea AXValue='The quick brown foxes jumps over the lazy dog' user_info={AXSelectedTextMarkerRange='jump' AXTextChangeElement=<AXTextArea AXValue='The quick brown foxes jumps over the lazy dog'> AXTextSelectionChangedFocus=false AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
+AXSelectedTextChanged on AXWebArea user_info={AXSelectedTextMarkerRange='jump' AXTextChangeElement=<AXTextArea AXValue='The quick brown foxes jumps over the lazy dog'> AXTextSelectionChangedFocus=false AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
+ce.accessibilitySelectedText='jump'
+// select text that starts in the <a> and ends in the <em>
+marker_0={:1, 24, down}
+marker_1={:1, 39, down}
+range={anchor: {:1, 24, down}, focus: {:1, 39, down}}
+ce.accessibilityAttributeValue(AXStringForTextMarkerRange, range)='mps over the la'
+ce.AXSelectedTextMarkerRange={anchor: {:1, 24, down}, focus: {:1, 39, down}}
+AXSelectedTextChanged on AXTextArea AXValue='The quick brown foxes jumps over the lazy dog' user_info={AXSelectedTextMarkerRange='mps over the la' AXTextChangeElement=<AXTextArea AXValue='The quick brown foxes jumps over the lazy dog'> AXTextSelectionChangedFocus=false AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
+AXSelectedTextChanged on AXWebArea user_info={AXSelectedTextMarkerRange='mps over the la' AXTextChangeElement=<AXTextArea AXValue='The quick brown foxes jumps over the lazy dog'> AXTextSelectionChangedFocus=false AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
+ce.accessibilitySelectedText='mps over the la'

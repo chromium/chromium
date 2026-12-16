@@ -1,0 +1,48 @@
+<!--
+@SCRIPT:
+  // zero length selection at index 1
+  marker_0:= div.accessibilityAttributeValue(AXTextMarkerForIndex, 1)
+  range:= div.AXTextMarkerRangeForUnorderedTextMarkers([marker_0, marker_0])
+  div.accessibilityAttributeValue(AXStringForTextMarkerRange, range)
+  div.AXSelectedTextMarkerRange = range
+  wait for AXSelectedTextChanged
+  div.accessibilitySelectedText
+
+@SCRIPT:
+  // select 1st word
+  marker_0:= div.accessibilityAttributeValue(AXTextMarkerForIndex, 0)
+  marker_1:= div.accessibilityAttributeValue(AXTextMarkerForIndex, 3)
+  range:= div.AXTextMarkerRangeForUnorderedTextMarkers([marker_0, marker_1])
+  div.accessibilityAttributeValue(AXStringForTextMarkerRange, range)
+  div.AXSelectedTextMarkerRange = range
+  wait for AXSelectedTextChanged
+  div.accessibilitySelectedText
+
+@SCRIPT:
+  // select text inside link
+  marker_0:= div.accessibilityAttributeValue(AXTextMarkerForIndex, 22)
+  marker_1:= div.accessibilityAttributeValue(AXTextMarkerForIndex, 26)
+  range:= div.AXTextMarkerRangeForUnorderedTextMarkers([marker_0, marker_1])
+  div.accessibilityAttributeValue(AXStringForTextMarkerRange, range)
+  div.AXSelectedTextMarkerRange = range
+  wait for AXSelectedTextChanged
+  div.accessibilitySelectedText
+
+@SCRIPT:
+  // select text that starts in the <a> and ends in the <em>
+  marker_0:= div.accessibilityAttributeValue(AXTextMarkerForIndex, 24)
+  marker_1:= div.accessibilityAttributeValue(AXTextMarkerForIndex, 39)
+  range:= div.AXTextMarkerRangeForUnorderedTextMarkers([marker_0, marker_1])
+  div.accessibilityAttributeValue(AXStringForTextMarkerRange, range)
+  div.AXSelectedTextMarkerRange = range
+  wait for AXSelectedTextChanged
+  div.accessibilitySelectedText
+-->
+<!DOCTYPE html>
+<html>
+<body>
+  <div id="div">
+    <p>The quick brown foxes <a href="example.com">jumps</a> over the <em>lazy</em> dog</p>
+  </div>
+</body>
+</html>

@@ -283,7 +283,11 @@ class BrowserAccessibilityCocoaBrowserTest : public ContentBrowserTest {
   NSDictionary* GetUserInfoForSelectedTextChangedNotification() {
     auto* manager =
         static_cast<ui::BrowserAccessibilityManagerMac*>(GetManager());
-    return manager->GetUserInfoForSelectedTextChangedNotification();
+    ui::BrowserAccessibility* focus = manager->GetFocus();
+    CHECK(focus);
+    ui::BrowserAccessibility* target =
+        manager->GetSelectedTextChangedTarget(*focus);
+    return manager->GetUserInfoForSelectedTextChangedNotification(*target);
   }
 
   ui::AXTextEdit GetTextEditForNodeId(int32_t id) {

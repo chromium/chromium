@@ -319,7 +319,11 @@ class BrowserAccessibilityMacTest : public CocoaTest {
   NSDictionary* GetUserInfoForSelectedTextChangedNotification() {
     auto* manager_mac =
         static_cast<BrowserAccessibilityManagerMac*>(manager_.get());
-    return manager_mac->GetUserInfoForSelectedTextChangedNotification();
+    BrowserAccessibility* focus = manager_->GetFocus();
+    CHECK(focus);
+    BrowserAccessibility* target =
+        manager_mac->GetSelectedTextChangedTarget(*focus);
+    return manager_mac->GetUserInfoForSelectedTextChangedNotification(*target);
   }
 
   AXNodeData root_;

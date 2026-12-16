@@ -1,0 +1,12 @@
+link.setAccessibilityFocused(TRUE)=NULL
+AXFocusedUIElementChanged on AXLink AXDescription='link' AXTitle='link'
+link.AXFocused=1
+textarea.AXFocused=0
+marker_0={:1, 8, down}
+marker_1={:1, 13, down}
+range={anchor: {:1, 8, down}, focus: {:1, 13, down}}
+textarea.accessibilityAttributeValue(AXStringForTextMarkerRange, range)='quick'
+textarea.AXSelectedTextMarkerRange={anchor: {:1, 8, down}, focus: {:1, 13, down}}
+AXFocusedUIElementChanged on AXTextArea AXValue='The quick brown fox'
+link.AXFocused=0
+textarea.AXFocused=1
