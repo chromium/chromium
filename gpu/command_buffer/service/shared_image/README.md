@@ -45,3 +45,7 @@ For cross-platform use cases or when a native backing is not suitable, several g
 *   **`WrappedSkImageBackingFactory`**: Creates a backing that wraps a Skia-owned resource (`SkImage`). This is useful when no other specialized native factory is needed to satisfy the requested usage flags.
 
 *   **`WrappedGraphiteTextureBacking`**: Creates a backing that holds a `BackendTexture` allocated and managed by Skia's Graphite rendering backend.
+
+## Contributing
+
+Contributors should run any major architectural code changes by the Shared Image team before sending them out for review. Read AGENTS.md for more details.
