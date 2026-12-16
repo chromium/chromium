@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>MediaElementAudioSourceNode output for media with MediaKeys</title>
+<meta name="timeout" content="long">
+<script src="../encrypted-media-utils.js"></script>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<video id="clear"></video>
+<video id="encrypted"></video>
+<script>
+// Runs only in virtual/encrypted-media-webaudio-restriction, which enables
+// EncryptedMediaWebAudioRestriction.
+const kClearContent = '../../content/test.webm';
+const kEncryptedContent = '../../content/test-encrypted-different-av-keys.webm';
+// Keys for the video and audio tracks of `kEncryptedContent`, by key ID.
+const kKeys = {
+  '0123456789012345': new Uint8Array([0x7a, 0x7a, 0x62, 0xf1, 0x68, 0x14, 0xd2,
+                                      0x7b, 0x68, 0xef, 0x12, 0x2a, 0xfc, 0xe4,
+                                      0xae, 0x0a]),
+  '1234567890123456': new Uint8Array([0x30, 0x30, 0x62, 0xf1, 0x68, 0x14, 0xd2,
+                                      0x7b, 0x68, 0xef, 0x12, 0x2a, 0xfc, 0xe4,
+                                      0xae, 0x0a]),
+};
+
+async function connectAnalyser(test, element) {
+  const context = new AudioContext();
+  test.add_cleanup(() => {
+    element.pause();
+    context.close();
+  });
+  await context.resume();
+  const source = context.createMediaElementSource(element);
+  const analyser = new AnalyserNode(context, {fftSize: 2048});
+  const mute = new GainNode(context, {gain: 0});
+  source.connect(analyser).connect(mute).connect(context.destination);
+  return analyser;
+}
+
+// Returns the largest absolute sample seen by `analyser` while its context
+// renders `seconds` of audio.
+async function peakOver(test, analyser, seconds) {
+  const samples = new Float32Array(analyser.fftSize);
+  let peak = 0;
+  const end = analyser.context.currentTime + seconds;
+  do {
+    await new Promise(resolve => test.step_timeout(resolve, 20));
+    analyser.getFloatTimeDomainData(samples);
+    for (const sample of samples) {
+      peak = Math.max(peak, Math.abs(sample));
+    }
+  } while (analyser.context.currentTime < end);
+  return peak;
+}
+
+// Waits until `context` has rendered `seconds` more audio.
+async function waitForRenderedAudio(test, context, seconds) {
+  const end = context.currentTime + seconds;
+  while (context.currentTime < end) {
+    await new Promise(resolve => test.step_timeout(resolve, 20));
+  }
+}
+
+function waitForCurrentTime(element, seconds) {
+  return new Promise(resolve => {
+    element.addEventListener('timeupdate', function onTimeUpdate() {
+      if (element.currentTime >= seconds) {
+        element.removeEventListener('timeupdate', onTimeUpdate);
+        resolve();
+      }
+    });
+  });
+}
+
+async function createMediaKeys() {
+  const access = await navigator.requestMediaKeySystemAccess(
+      'org.w3.clearkey', getConfigurationForFile(kEncryptedContent));
+  return access.createMediaKeys();
+}
+
+function handleEncryptedEvents(test, video) {
+  video.addEventListener('encrypted', test.step_func(event => {
+    // The audio and video tracks use different keys, one session each.
+    const session = video.mediaKeys.createSession();
+    session.addEventListener('message', test.step_func(message => {
+      const keyId = extractSingleKeyIdFromMessage(message.message);
+      const key = kKeys[String.fromCharCode(...keyId)];
+      assert_not_equals(key, undefined, 'Unexpected key ID.');
+      session.update(stringToUint8Array(createJWKSet(createJWK(keyId, key))))
+          .catch(test.unreached_func('update() failed.'));
+    }));
+    session.generateRequest(event.initDataType, event.initData)
+        .catch(test.unreached_func('generateRequest() failed.'));
+  }));
+}
+
+promise_test(async test => {
+  const video = document.getElementById('clear');
+  video.addEventListener('error', test.unreached_func('Media error.'));
+  const analyser = await connectAnalyser(test, video);
+  video.loop = true;
+  video.src = kClearContent;
+  await video.play();
+  await waitForCurrentTime(video, 0.3);
+  assert_greater_than(await peakOver(test, analyser, 0.5), 0,
+                      'Media without MediaKeys should be audible.');
+
+  await video.setMediaKeys(await createMediaKeys());
+  // Flush samples rendered before setMediaKeys() out of the analyser.
+  await waitForRenderedAudio(test, analyser.context, 0.2);
+  assert_equals(await peakOver(test, analyser, 0.5), 0,
+                'Media with MediaKeys should output silence through WebAudio.');
+}, 'MediaElementAudioSourceNode outputs silence after setMediaKeys().');
+
+promise_test(async test => {
+  const video = document.getElementById('encrypted');
+  video.addEventListener('error', test.unreached_func('Media error.'));
+  const analyser = await connectAnalyser(test, video);
+  handleEncryptedEvents(test, video);
+  await video.setMediaKeys(await createMediaKeys());
+  video.src = kEncryptedContent;
+  await video.play();
+  await waitForCurrentTime(video, 0.3);
+  assert_greater_than(video.webkitAudioDecodedByteCount, 0,
+                      'Encrypted audio should be decoded.');
+  const startTime = video.currentTime;
+  assert_equals(await peakOver(test, analyser, 1.0), 0,
+                'Encrypted media should output silence through WebAudio.');
+  assert_greater_than(video.currentTime, startTime,
+                      'Playback should continue while sampling.');
+}, 'MediaElementAudioSourceNode outputs silence for encrypted media.');
+</script>
+</body>
+</html>

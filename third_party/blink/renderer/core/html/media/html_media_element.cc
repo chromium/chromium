@@ -50,6 +50,7 @@
 #include "services/media_session/public/mojom/media_session.mojom-blink.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/mojom/devtools/console_message.mojom-blink.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-shared.h"
 #include "third_party/blink/public/platform/modules/mediastream/web_media_stream.h"
 #include "third_party/blink/public/platform/task_type.h"
@@ -63,6 +64,7 @@
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
 #include "third_party/blink/renderer/core/dom/attribute.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/dom/element_traversal.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
@@ -5593,6 +5595,13 @@ void HTMLMediaElement::MaybeReportAudioSourceNodeWithCdm() {
   // https://w3c.github.io/encrypted-media/#media-element-restrictions
   UseCounter::Count(GetDocument(),
                     WebFeature::kMediaElementAudioSourceWithEncryptedMedia);
+  if (base::FeatureList::IsEnabled(media::kEncryptedMediaWebAudioRestriction)) {
+    GetDocument().AddConsoleMessage(MakeGarbageCollected<ConsoleMessage>(
+        mojom::blink::ConsoleMessageSource::kSecurity,
+        mojom::blink::ConsoleMessageLevel::kInfo,
+        "MediaElementAudioSource outputs silence due to encrypted media "
+        "restrictions."));
+  }
 }
 
 void HTMLMediaElement::OnFrameHidden() {

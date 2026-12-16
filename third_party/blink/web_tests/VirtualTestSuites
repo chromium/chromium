@@ -1142,6 +1142,23 @@
     "expires": "Dec 1, 2027"
   },
   {
+    "prefix": "encrypted-media-webaudio-restriction",
+    "owners": [
+      "sangbaekpark@chromium.org"
+    ],
+    "platforms": [
+      "Linux"
+    ],
+    "bases": [
+      "media/encrypted-media/webaudio-restriction"
+    ],
+    "exclusive_tests": "ALL",
+    "args": [
+      "--enable-features=EncryptedMediaWebAudioRestriction"
+    ],
+    "expires": "Jun 1, 2027"
+  },
+  {
     "prefix": "event-timing-navigation-events",
     "owners": ["mmocny@chromium.org"],
     "platforms": ["Linux", "Mac", "Win"],

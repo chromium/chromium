@@ -9,6 +9,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/gtest_util.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/time/time_override.h"
 #include "base/unguessable_token.h"
 #include "media/base/cdm_config.h"
@@ -22,6 +23,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/autoplay/autoplay.mojom-blink.h"
+#include "third_party/blink/public/mojom/devtools/console_message.mojom-blink.h"
 #include "third_party/blink/public/mojom/page/page.mojom-blink.h"
 #include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
 #include "third_party/blink/public/platform/web_audio_source_provider_impl.h"
@@ -31,6 +33,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/core/css/css_default_style_sheets.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/dom_implementation.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
@@ -54,6 +57,8 @@
 #include "third_party/blink/renderer/core/html/track/text_track.h"
 #include "third_party/blink/renderer/core/html/track/text_track_list.h"
 #include "third_party/blink/renderer/core/html/track/video_track_list.h"
+#include "third_party/blink/renderer/core/inspector/console_message.h"
+#include "third_party/blink/renderer/core/inspector/console_message_storage.h"
 #include "third_party/blink/renderer/core/intersection_observer/intersection_observer_entry.h"
 #include "third_party/blink/renderer/core/loader/empty_clients.h"
 #include "third_party/blink/renderer/core/loader/frame_loader.h"
@@ -77,6 +82,7 @@
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
+#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 #include "ui/gfx/geometry/size.h"
 #include "v8/include/v8-isolate.h"
 #include "v8/include/v8-promise.h"
@@ -5483,6 +5489,74 @@ TEST_P(HTMLMediaElementTest,
   Media()->SetAudioSourceNode(client);
   EXPECT_FALSE(document.IsUseCounted(
       WebFeature::kMediaElementAudioSourceWithEncryptedMedia));
+
+  Media()->SetAudioSourceNode(nullptr);
+}
+
+TEST_P(HTMLMediaElementTest,
+       AudioSourceRestrictionMessageWhenCdmAttachedBeforeSourceNode) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(media::kEncryptedMediaWebAudioRestriction);
+  ConsoleMessageStorage& storage =
+      Media()->GetDocument().GetPage()->GetConsoleMessageStorage();
+  const wtf_size_t initial_size = storage.size();
+
+  NotifyCdmAttached({});
+  EXPECT_EQ(storage.size(), initial_size);
+
+  auto* client = MakeGarbageCollected<MockAudioSourceProviderClient>();
+  Media()->SetAudioSourceNode(client);
+  ASSERT_EQ(storage.size(), initial_size + 1);
+  const ConsoleMessage* message = storage.at(storage.size() - 1);
+  EXPECT_EQ(message->GetSource(),
+            mojom::blink::ConsoleMessageSource::kSecurity);
+  EXPECT_EQ(message->GetLevel(), mojom::blink::ConsoleMessageLevel::kInfo);
+  EXPECT_TRUE(message->Message().contains("encrypted media restrictions"));
+
+  Media()->SetAudioSourceNode(nullptr);
+}
+
+TEST_P(HTMLMediaElementTest,
+       AudioSourceRestrictionMessageWhenSourceNodeAttachedBeforeCdm) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(media::kEncryptedMediaWebAudioRestriction);
+  ConsoleMessageStorage& storage =
+      Media()->GetDocument().GetPage()->GetConsoleMessageStorage();
+  const wtf_size_t initial_size = storage.size();
+
+  auto* client = MakeGarbageCollected<MockAudioSourceProviderClient>();
+  Media()->SetAudioSourceNode(client);
+  EXPECT_EQ(storage.size(), initial_size);
+
+  NotifyCdmAttached({});
+  ASSERT_EQ(storage.size(), initial_size + 1);
+  const ConsoleMessage* message = storage.at(storage.size() - 1);
+  EXPECT_EQ(message->GetSource(),
+            mojom::blink::ConsoleMessageSource::kSecurity);
+  EXPECT_EQ(message->GetLevel(), mojom::blink::ConsoleMessageLevel::kInfo);
+  EXPECT_TRUE(message->Message().contains("encrypted media restrictions"));
+
+  Media()->SetAudioSourceNode(nullptr);
+}
+
+TEST_P(HTMLMediaElementTest,
+       AudioSourceNoRestrictionMessageWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(media::kEncryptedMediaWebAudioRestriction);
+  Document& document = Media()->GetDocument();
+  ConsoleMessageStorage& storage =
+      document.GetPage()->GetConsoleMessageStorage();
+  const wtf_size_t initial_size = storage.size();
+
+  EXPECT_FALSE(document.IsUseCounted(
+      WebFeature::kMediaElementAudioSourceWithEncryptedMedia));
+  auto* client = MakeGarbageCollected<MockAudioSourceProviderClient>();
+  Media()->SetAudioSourceNode(client);
+  NotifyCdmAttached({});
+
+  EXPECT_TRUE(document.IsUseCounted(
+      WebFeature::kMediaElementAudioSourceWithEncryptedMedia));
+  EXPECT_EQ(storage.size(), initial_size);
 
   Media()->SetAudioSourceNode(nullptr);
 }
