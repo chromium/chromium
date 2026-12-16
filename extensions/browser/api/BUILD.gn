@@ -45,6 +45,7 @@ group("api_implementations") {
     "//extensions/browser/api/page_capture",
     "//extensions/browser/api/permissions",
     "//extensions/browser/api/power",
+    "//extensions/browser/api/processes",
     "//extensions/browser/api/proxy:proxy_api",
     "//extensions/browser/api/runtime",
     "//extensions/browser/api/scripting",

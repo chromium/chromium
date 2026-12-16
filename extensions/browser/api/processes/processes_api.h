@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_EXTENSIONS_API_PROCESSES_PROCESSES_API_H__
-#define CHROME_BROWSER_EXTENSIONS_API_PROCESSES_PROCESSES_API_H__
+#ifndef EXTENSIONS_BROWSER_API_PROCESSES_PROCESSES_API_H_
+#define EXTENSIONS_BROWSER_API_PROCESSES_PROCESSES_API_H_
 
 #include <vector>
 
@@ -148,7 +148,6 @@ class ProcessesTerminateFunction : public ExtensionFunction {
  private:
   ~ProcessesTerminateFunction() override = default;
 
-
   // Terminates the process with `handle` if it's valid and is allowed to be
   // terminated. Returns the response value of this extension function to be
   // sent.
@@ -199,4 +198,4 @@ class ProcessesGetProcessInfoFunction
 
 }  // namespace extensions
 
-#endif  // CHROME_BROWSER_EXTENSIONS_API_PROCESSES_PROCESSES_API_H__
+#endif  // EXTENSIONS_BROWSER_API_PROCESSES_PROCESSES_API_H_

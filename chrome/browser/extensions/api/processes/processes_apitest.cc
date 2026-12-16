@@ -4,15 +4,15 @@
 
 #include "base/process/process_handle.h"
 #include "build/build_config.h"
-#include "chrome/browser/extensions/api/processes/processes_api.h"
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/common/extensions/api/processes.h"
 #include "components/task_manager/task.h"
 #include "components/task_manager/task_manager_interface.h"
 #include "content/public/test/browser_test.h"
+#include "extensions/browser/api/processes/processes_api.h"
 #include "extensions/browser/api_test_utils.h"
 #include "extensions/buildflags/buildflags.h"
+#include "extensions/common/api/processes.h"
 #include "extensions/common/switches.h"
 #include "extensions/test/extension_test_message_listener.h"
 

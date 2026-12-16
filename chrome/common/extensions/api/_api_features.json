@@ -726,10 +726,6 @@
     "dependencies": ["permission:privacy"],
     "contexts": ["privileged_extension"]
   },
-  "processes": {
-    "dependencies": ["permission:processes"],
-    "contexts": ["privileged_extension"]
-  },
   "imageWriterPrivate": {
     "dependencies": ["permission:imageWriterPrivate"],
     "contexts": ["privileged_extension"]

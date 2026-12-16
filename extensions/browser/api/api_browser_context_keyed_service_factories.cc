@@ -16,6 +16,7 @@
 #include "extensions/browser/api/offscreen/offscreen_document_manager.h"
 #include "extensions/browser/api/permissions/permissions_event_router_factory.h"
 #include "extensions/browser/api/power/power_api.h"
+#include "extensions/browser/api/processes/processes_api.h"
 #include "extensions/browser/api/runtime/runtime_api.h"
 #include "extensions/browser/api/storage/session_storage_manager.h"  // nogncheck
 #include "extensions/browser/api/storage/storage_frontend.h"  // nogncheck
@@ -84,6 +85,7 @@ void EnsureApiBrowserContextKeyedServiceFactoriesBuilt() {
   OffscreenDocumentManager::GetFactory();
   PermissionsEventRouterFactory::GetInstance();
   PowerAPI::GetFactoryInstance();
+  ProcessesAPI::GetFactoryInstance();
   RulesRegistryService::GetFactoryInstance();
   RuntimeAPI::GetFactoryInstance();
   SessionStorageManager::GetFactory();

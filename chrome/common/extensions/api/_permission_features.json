@@ -701,17 +701,6 @@
     "channel": "stable",
     "extension_types": ["extension", "legacy_packaged_app"]
   },
-  "processes": [{
-    "channel": "dev",
-    "extension_types": ["extension"]
-  }, {
-    "channel": "stable",
-    "extension_types": ["extension"],
-    "allowlist": [
-      "7D7A4B147FE39908A5AF13F85E38989C54BBE41C",  // http://crbug.com/40364348
-      "0EEDFC0EED87871237213F34EBC7B4982A195C95"   // http://crbug.com/40364348
-    ]
-  }],
   "proxyOverrideRulesPrivate": {
     "channel": "stable",
     "extension_types": ["extension"],

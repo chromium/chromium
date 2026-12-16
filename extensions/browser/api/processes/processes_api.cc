@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/extensions/api/processes/processes_api.h"
+#include "extensions/browser/api/processes/processes_api.h"
 
 #include <stdint.h>
 
@@ -19,7 +19,6 @@
 #include "base/process/process.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
-#include "chrome/common/extensions/api/processes.h"
 #include "components/sessions/core/session_id.h"
 #include "components/task_manager/task_manager_interface.h"
 #include "content/public/browser/browser_child_process_host.h"
@@ -33,6 +32,7 @@
 #include "content/public/common/result_codes.h"
 #include "extensions/browser/api/constants.h"
 #include "extensions/browser/extensions_browser_client.h"
+#include "extensions/common/api/processes.h"
 #include "extensions/common/error_utils.h"
 #include "extensions/common/event_args.h"
 #include "third_party/blink/public/mojom/devtools/console_message.mojom.h"
@@ -54,10 +54,10 @@ base::LazyInstance<BrowserContextKeyedAPIFactory<ProcessesAPI>>::
 // a listener to OnUpdatedWithMemory event is added.
 int64_t GetRefreshTypesForProcessOptionalData() {
   return task_manager::REFRESH_TYPE_CPU |
-      task_manager::REFRESH_TYPE_NETWORK_USAGE |
-      task_manager::REFRESH_TYPE_SQLITE_MEMORY |
-      task_manager::REFRESH_TYPE_V8_MEMORY |
-      task_manager::REFRESH_TYPE_WEBCACHE_STATS;
+         task_manager::REFRESH_TYPE_NETWORK_USAGE |
+         task_manager::REFRESH_TYPE_SQLITE_MEMORY |
+         task_manager::REFRESH_TYPE_V8_MEMORY |
+         task_manager::REFRESH_TYPE_WEBCACHE_STATS;
 }
 
 api::processes::Cache CreateCacheData(
@@ -68,8 +68,7 @@ api::processes::Cache CreateCacheData(
   return cache;
 }
 
-api::processes::ProcessType GetProcessType(
-    task_manager::Task::Type task_type) {
+api::processes::ProcessType GetProcessType(task_manager::Task::Type task_type) {
   switch (task_type) {
     case task_manager::Task::BROWSER:
       return api::processes::ProcessType::kBrowser;
@@ -111,11 +110,10 @@ api::processes::ProcessType GetProcessType(
 // is running. If |include_optional| is true, this function will fill the
 // optional fields in |api::processes::Process| except for |private_memory|,
 // which should be filled later if needed.
-void FillProcessData(
-    task_manager::TaskId id,
-    task_manager::TaskManagerInterface* task_manager,
-    bool include_optional,
-    api::processes::Process* out_process) {
+void FillProcessData(task_manager::TaskId id,
+                     task_manager::TaskManagerInterface* task_manager,
+                     bool include_optional,
+                     api::processes::Process* out_process) {
   CHECK(out_process, base::NotFatalUntil::M161);
 
   // TODO(crbug.com/379869738): Remove GetUnsafeValue.
@@ -203,8 +201,7 @@ void ProcessesEventRouter::ListenerRemoved() {
 
   if (--listeners_ == 0) {
     // Last listener to be removed.
-    task_manager::TaskManagerInterface::GetTaskManager()->RemoveObserver(
-        this);
+    task_manager::TaskManagerInterface::GetTaskManager()->RemoveObserver(this);
   }
 }
 
@@ -219,8 +216,7 @@ void ProcessesEventRouter::OnTaskAdded(task_manager::TaskId id) {
   }
 
   api::processes::Process process;
-  FillProcessData(id,
-                  observed_task_manager(),
+  FillProcessData(id, observed_task_manager(),
                   false,  // include_optional
                   &process);
   auto event_args = base::MakeRefCounted<EventArgs>(
@@ -284,8 +280,7 @@ void ProcessesEventRouter::OnTasksRefreshedWithBackgroundCalculations(
 
     seen_processes.insert(proc_id);
     api::processes::Process process;
-    FillProcessData(task_id,
-                    observed_task_manager(),
+    FillProcessData(task_id, observed_task_manager(),
                     true,  // include_optional
                     &process);
 
@@ -336,8 +331,7 @@ void ProcessesEventRouter::OnTaskUnresponsive(task_manager::TaskId id) {
   }
 
   api::processes::Process process;
-  FillProcessData(id,
-                  observed_task_manager(),
+  FillProcessData(id, observed_task_manager(),
                   false,  // include_optional
                   &process);
   auto event_args = base::MakeRefCounted<EventArgs>(
@@ -456,9 +450,10 @@ void ProcessesAPI::OnListenerRemoved(const EventListenerInfo& details) {
 }
 
 ProcessesEventRouter* ProcessesAPI::processes_event_router() {
-  if (!processes_event_router_.get())
+  if (!processes_event_router_.get()) {
     processes_event_router_ =
         std::make_unique<ProcessesEventRouter>(browser_context_);
+  }
   return processes_event_router_.get();
 }
 
@@ -530,8 +525,8 @@ ExtensionFunction::ResponseAction ProcessesTerminateFunction::Run() {
                           base::NumberToString(child_process_host_id_)));
 }
 
-ExtensionFunction::ResponseValue
-ProcessesTerminateFunction::TerminateIfAllowed(base::ProcessHandle handle) {
+ExtensionFunction::ResponseValue ProcessesTerminateFunction::TerminateIfAllowed(
+    base::ProcessHandle handle) {
   if (handle == base::kNullProcessHandle) {
     return Error(errors::kProcessNotFound,
                  base::NumberToString(child_process_host_id_));
@@ -602,9 +597,9 @@ void ProcessesGetProcessInfoFunction::OnTasksRefreshed(
   GatherDataAndRespond(task_ids);
 }
 
-void
-ProcessesGetProcessInfoFunction::OnTasksRefreshedWithBackgroundCalculations(
-    const task_manager::TaskIdList& task_ids) {
+void ProcessesGetProcessInfoFunction::
+    OnTasksRefreshedWithBackgroundCalculations(
+        const task_manager::TaskIdList& task_ids) {
   if (!include_memory_) {
     return;
   }
@@ -658,8 +653,7 @@ void ProcessesGetProcessInfoFunction::GatherDataAndRespond(
 
     // We do not include the optional data in this function results.
     api::processes::Process process;
-    FillProcessData(task_id,
-                    observed_task_manager(),
+    FillProcessData(task_id, observed_task_manager(),
                     false,  // include_optional
                     &process);
 
@@ -685,8 +679,8 @@ void ProcessesGetProcessInfoFunction::GatherDataAndRespond(
   }
 
   // Send the response.
-  Respond(ArgumentList(
-      api::processes::GetProcessInfo::Results::Create(processes)));
+  Respond(
+      ArgumentList(api::processes::GetProcessInfo::Results::Create(processes)));
 
   // Stop observing the task manager, and balance the AddRef() in Run().
   task_manager::TaskManagerInterface::GetTaskManager()->RemoveObserver(this);

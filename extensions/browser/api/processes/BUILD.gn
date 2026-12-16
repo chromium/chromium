@@ -14,15 +14,16 @@ source_set("processes") {
 
   public_deps = [
     "//base",
-    "//chrome/browser/task_manager",
-    "//extensions/browser",
+    "//components/task_manager",
+    "//extensions/browser:browser_sources",
   ]
 
   deps = [
-    "//chrome/common/extensions/api",
+    "//components/sessions:session_id",
     "//content/public/browser",
     "//content/public/common",
     "//content/public/common:result_codes",
     "//extensions/common",
+    "//extensions/common/api",
   ]
 }

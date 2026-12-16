@@ -22,6 +22,7 @@ extensions_api_schema_files_ = [
   "page_capture.json",
   "permissions.json",
   "power.webidl",
+  "processes.idl",
   "proxy.json",
   "runtime.json",
   "scripting.webidl",

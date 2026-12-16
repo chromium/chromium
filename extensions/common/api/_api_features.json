@@ -638,6 +638,10 @@
     "dependencies": ["permission:printerProvider"],
     "contexts": ["privileged_extension"]
   },
+  "processes": {
+    "dependencies": ["permission:processes"],
+    "contexts": ["privileged_extension"]
+  },
   "proxy": {
     "dependencies": ["permission:proxy"],
     "contexts": ["privileged_extension"]
