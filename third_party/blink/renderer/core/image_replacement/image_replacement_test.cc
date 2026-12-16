@@ -1746,4 +1746,34 @@ TEST_F(ImageReplacementSimTest, UserAgentImageReplacementAPIWaitsForImageLoad) {
   EXPECT_EQ(1, start_count_after_load.As<v8::Int32>()->Value());
 }
 
+TEST_F(ImageReplacementSimTest, ImageReplacementAtomicMove) {
+  SimRequest main_resource("https://example.com/index.html", "text/html");
+  LoadURL("https://example.com/index.html");
+  main_resource.Complete(R"(
+    <div id="dest"></div>
+    <div id="ua_host"></div>
+    <img id="target">
+  )");
+
+  auto* img = To<HTMLImageElement>(GetElementById("target"));
+  ASSERT_TRUE(img);
+  img->StartImageReplacement();
+  ASSERT_TRUE(img->UserAgentShadowRoot());
+  ASSERT_EQ(1u, img->UserAgentShadowRoot()->CountChildren());
+  EXPECT_TRUE(IsA<HTMLIFrameElement>(img->UserAgentShadowRoot()->firstChild()));
+
+  // Atomically moving the <img> into a light DOM container is allowed.
+  Element* dest = GetElementById("dest");
+  DummyExceptionStateForTesting exception_state;
+  dest->moveBefore(img, nullptr, exception_state);
+  EXPECT_FALSE(exception_state.HadException());
+  EXPECT_EQ(img->parentNode(), dest);
+
+  // Atomically moving the <img> into another UA shadow tree is forbidden.
+  ShadowRoot& other_ua_shadow =
+      GetElementById("ua_host")->EnsureUserAgentShadowRoot();
+  EXPECT_DEATH_IF_SUPPORTED(
+      other_ua_shadow.moveBefore(img, nullptr, exception_state), "");
+}
+
 }  // namespace blink
