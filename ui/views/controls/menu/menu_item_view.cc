@@ -1932,25 +1932,25 @@ int MenuItemView::GetLabelStartForThisItem() const {
   const SubmenuView* const submenu = GetContainingSubmenu();
   if (!icon_view_ ||
       (!icons_in_label && type_ != Type::kCheckbox && type_ != Type::kRadio)) {
-    return submenu->label_start() + GetExtraIconLabelSpacing();
+    return submenu->GetLabelStartFor(*this) + GetExtraIconLabelSpacing();
   }
 
   // The icon will be drawn starting where the label normally starts, so indent
   // past it.
   const int icon_width = icons_in_label
-                             ? submenu->icon_area_width()
+                             ? submenu->GetIconAreaWidthFor(*this)
                              : icon_view_->GetPreferredSize({}).width();
-  return submenu->label_start() + icon_width +
+  return submenu->GetLabelStartFor(*this) + icon_width +
          icon_label_spacing_.value_or(LayoutProvider::Get()->GetDistanceMetric(
              DISTANCE_RELATED_LABEL_HORIZONTAL));
 }
 
 int MenuItemView::GetExtraIconLabelSpacing() const {
-  // The menu only leaves a gap before `label_start()` when it has a leading
-  // icon or check/radio column before `label_start()`.
+  // The menu only leaves a gap before the label start when it has a leading
+  // icon or check/radio column before it.
   const SubmenuView* const submenu = GetContainingSubmenu();
   if (!icon_label_spacing_.has_value() ||
-      submenu->label_start() == submenu->content_start()) {
+      submenu->GetLabelStartFor(*this) == submenu->content_start()) {
     return 0;
   }
   // The shared label start already includes the default spacing.
@@ -2136,7 +2136,7 @@ int MenuItemView::CalculateIconX(const ImageView* icon_view) const {
   // standard icon slot (Case 1), and this secondary icon is moved to where the
   // label starts.
   if (type_ == Type::kCheckbox || type_ == Type::kRadio) {
-    return submenu->label_start();
+    return submenu->GetLabelStartFor(*this);
   }
 
   // For other item types (kNormal, kSubMenu, etc.), calculate the standard icon
@@ -2146,15 +2146,15 @@ int MenuItemView::CalculateIconX(const ImageView* icon_view) const {
   int icon_area_start_x;
   if (config.icons_in_label) {
     // Icons start where the label starts.
-    icon_area_start_x = submenu->label_start();
+    icon_area_start_x = submenu->GetLabelStartFor(*this);
   } else {
     // Icons start at the beginning of the content area (the gutter).
     icon_area_start_x = submenu->content_start();
   }
 
-  // Center the icon within the designated icon area width for the submenu.
+  // Center the icon within this item's icon area.
   const gfx::Size preferred_size = icon_view->GetPreferredSize({});
-  const int icon_area_width = submenu->icon_area_width();
+  const int icon_area_width = submenu->GetIconAreaWidthFor(*this);
   const int icon_width = preferred_size.width();
   const int centering_offset = (icon_area_width - icon_width) / 2;
 

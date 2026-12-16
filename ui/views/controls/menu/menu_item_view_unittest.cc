@@ -918,7 +918,8 @@ TEST_F(MenuItemViewLayoutTest, IconLabelSpacingAppliesToOneItem) {
   // The label start shared by the menu's other items does not move.
   const int shared_label_start =
       root_menu()->GetContentStart() + kIconSize + default_spacing;
-  EXPECT_EQ(shared_label_start, root_menu()->GetSubmenu()->label_start());
+  EXPECT_EQ(shared_label_start,
+            root_menu()->GetSubmenu()->GetLabelStartFor(*test_item()));
 
   // On a checkbox item that also has an icon, the icon stays at the shared
   // label start and the spacing adjusts the gap between the icon and the text.
@@ -938,9 +939,9 @@ TEST_F(MenuItemViewLayoutTest, IconLabelSpacingWithIconsInLabel) {
   constexpr int kExtraSpacing = 8;
   const int default_spacing = MenuConfig::instance().icon_label_spacing;
 
-  // With only checkbox items and no icons, `SubmenuView::icon_area_width()` is
-  // 0 under `icons_in_label`, while `label_start()` still includes the check
-  // column and default spacing.
+  // With only checkbox items and no icons, the icon area width is 0 under
+  // `icons_in_label`, while the label start still includes the check column
+  // and default spacing.
   test_item()->SetTitle(u"Title");
   MenuItemView* check_default = root_menu()->AppendMenuItemImpl(
       2, u"Title", ui::ImageModel(), MenuItemView::Type::kCheckbox);
@@ -950,7 +951,7 @@ TEST_F(MenuItemViewLayoutTest, IconLabelSpacingWithIconsInLabel) {
 
   PerformLayout();
 
-  EXPECT_EQ(0, root_menu()->GetSubmenu()->icon_area_width());
+  EXPECT_EQ(0, root_menu()->GetSubmenu()->GetIconAreaWidthFor(*check_default));
   EXPECT_EQ(check_default->GetDimensions().standard_width + kExtraSpacing,
             check_wide->GetDimensions().standard_width);
 
@@ -967,6 +968,62 @@ TEST_F(MenuItemViewLayoutTest, IconLabelSpacingWithIconsInLabel) {
 
   EXPECT_EQ(icon_default->GetDimensions().standard_width + kExtraSpacing,
             icon_wide->GetDimensions().standard_width);
+}
+
+// Pinned items have their own icon column, so changing the other items'
+// icons does not move them.
+TEST_F(MenuItemViewLayoutTest, PinnedItemsHaveOwnIconColumn) {
+  constexpr int kIconSize = 16;
+  constexpr int kWideIconSize = 24;
+  const ui::ImageModel icon = ui::ImageModel::FromVectorIcon(
+      kCheckSmallIcon, ui::kColorMenuIcon, kIconSize);
+  test_item()->SetTitle(u"Title");
+  test_item()->SetIcon(icon);
+  test_item()->SetIsPinned(true);
+  MenuItemView* const normal = root_menu()->AppendMenuItem(2, u"Title", icon);
+  MenuItemView* const wide = root_menu()->AppendMenuItem(
+      3, u"Title",
+      ui::ImageModel::FromVectorIcon(kCheckSmallIcon, ui::kColorMenuIcon,
+                                     kWideIconSize));
+  PerformLayout();
+
+  // The pinned item's column only has its own icon; the other items' column
+  // is as wide as the wide icon.
+  SubmenuView* const submenu = root_menu()->GetSubmenu();
+  const int pinned_label_start = root_menu()->GetContentStart() + kIconSize +
+                                 MenuConfig::instance().icon_label_spacing;
+  EXPECT_EQ(pinned_label_start, submenu->GetLabelStartFor(*test_item()));
+  EXPECT_EQ(pinned_label_start + (kWideIconSize - kIconSize),
+            submenu->GetLabelStartFor(*normal));
+  EXPECT_EQ(root_menu()->GetContentStart(), test_item()->icon_view()->x());
+  const int pinned_width = test_item()->GetDimensions().standard_width;
+
+  // Removing the wide icon narrows the other items' column, not the pinned
+  // item's.
+  root_menu()->RemoveMenuItem(wide);
+  root_menu()->ChildrenChanged();
+  root_menu()->UpdateEmptyMenusAndMetrics();
+  EXPECT_EQ(pinned_label_start, submenu->GetLabelStartFor(*normal));
+  EXPECT_EQ(pinned_label_start, submenu->GetLabelStartFor(*test_item()));
+  test_item()->SetTitle(u"Title");  // Invalidates the cached dimensions.
+  EXPECT_EQ(pinned_width, test_item()->GetDimensions().standard_width);
+}
+
+// A check or radio item among the scrollable items reserves the check region
+// in their icon column only, not in the pinned items' column.
+TEST_F(MenuItemViewLayoutTest, PinnedItemsDoNotReserveScrollableCheckRegion) {
+  test_item()->SetTitle(u"Title");
+  test_item()->SetIsPinned(true);
+  MenuItemView* const checkbox = root_menu()->AppendMenuItemImpl(
+      2, u"Title", ui::ImageModel(), MenuItemView::Type::kCheckbox);
+  PerformLayout();
+
+  SubmenuView* const submenu = root_menu()->GetSubmenu();
+  const int content_start = root_menu()->GetContentStart();
+  EXPECT_EQ(content_start, submenu->GetLabelStartFor(*test_item()));
+  EXPECT_EQ(content_start + kMenuCheckSize +
+                MenuConfig::instance().icon_label_spacing,
+            submenu->GetLabelStartFor(*checkbox));
 }
 
 class MenuItemViewPaintUnitTest : public ViewsTestBase {

@@ -131,7 +131,8 @@ void SubmenuView::UpdateMenuPartSizes() {
 
   const auto get_metrics = [&] {
     return std::tie(icon_area_width_, label_start_, trailing_padding_,
-                    content_start_);
+                    content_start_, pinned_icon_area_width_,
+                    pinned_label_start_);
   };
   const auto old_metrics = get_metrics();
 
@@ -148,51 +149,78 @@ void SubmenuView::UpdateMenuPartSizes() {
              : config.arrow_to_edge_padding);
   }
 
-  const auto is_check_or_radio = [](const auto* item) {
+  const auto is_check_or_radio = [](const MenuItemView* item) {
     const auto type = item->GetType();
     return type == MenuItemView::Type::kCheckbox ||
            type == MenuItemView::Type::kRadio;
   };
-  icon_area_width_ = min_icon_height_ =
-      (config.always_reserve_check_region ||
-       std::ranges::any_of(menu_items, is_check_or_radio))
-          ? kMenuCheckSize
-          : 0;
+
+  // Pinned items are laid out outside the scrollable items, so they get their
+  // own icon column, computed from the pinned items alone; otherwise changing
+  // the scrollable items would move the pinned items' icons and labels.
+  bool has_check_or_radio = false;
+  bool pinned_has_check_or_radio = false;
   int max_icon_width = 0;
-  if (!menu_items.empty()) {
-    std::vector<int> widths(menu_items.size());
-    std::ranges::transform(
-        menu_items, widths.begin(), [&](const MenuItemView* item) {
-          const auto icon_size = item->GetIconPreferredSize();
-          if (icon_size.IsEmpty()) {
-            return 0;
-          }
-          min_icon_height_ = std::max(min_icon_height_, kMenuCheckSize);
-          // If this item has a radio or checkbox, an additional icon will not
-          // affect horizontal alignment of other items.
-          return (config.icons_in_label || !is_check_or_radio(item))
-                     ? icon_size.width()
-                     : 0;
-        });
-    max_icon_width = std::ranges::max(widths);
-  }
-  if (!config.icons_in_label) {
-    icon_area_width_ = std::max(icon_area_width_, max_icon_width);
+  int max_pinned_icon_width = 0;
+  min_icon_height_ = config.always_reserve_check_region ? kMenuCheckSize : 0;
+  for (const MenuItemView* item : menu_items) {
+    const bool pinned = item->IsPinned();
+    const bool check_or_radio = is_check_or_radio(item);
+    if (check_or_radio) {
+      (pinned ? pinned_has_check_or_radio : has_check_or_radio) = true;
+      min_icon_height_ = kMenuCheckSize;
+    }
+    const auto icon_size = item->GetIconPreferredSize();
+    if (icon_size.IsEmpty()) {
+      continue;
+    }
+    min_icon_height_ = kMenuCheckSize;
+    // If this item has a radio or checkbox, an additional icon will not
+    // affect horizontal alignment of other items.
+    if (config.icons_in_label || !check_or_radio) {
+      int& max_width = pinned ? max_pinned_icon_width : max_icon_width;
+      max_width = std::max(max_width, icon_size.width());
+    }
   }
 
   content_start_ = parent_menu_item_->GetContentStart();
-  label_start_ = content_start_ + icon_area_width_;
-  if (icon_area_width_) {
-    label_start_ += parent_menu_item_->GetDefaultIconLabelSpacing();
-  }
-
-  if (config.icons_in_label) {
-    icon_area_width_ = max_icon_width;
-  }
+  // Lays out one icon column: the check/radio region, if any, and the icons
+  // precede the label, unless `icons_in_label` draws the icons in the label
+  // area, in which case only the check/radio region precedes it.
+  const auto layout_column = [this, &config](bool column_has_check_or_radio,
+                                             int column_max_icon_width,
+                                             int& icon_area_width,
+                                             int& label_start) {
+    const int check_width =
+        (config.always_reserve_check_region || column_has_check_or_radio)
+            ? kMenuCheckSize
+            : 0;
+    const int reserved_width =
+        config.icons_in_label ? check_width
+                              : std::max(check_width, column_max_icon_width);
+    label_start = content_start_ + reserved_width;
+    if (reserved_width) {
+      label_start += parent_menu_item_->GetDefaultIconLabelSpacing();
+    }
+    icon_area_width =
+        config.icons_in_label ? column_max_icon_width : reserved_width;
+  };
+  layout_column(has_check_or_radio, max_icon_width, icon_area_width_,
+                label_start_);
+  layout_column(pinned_has_check_or_radio, max_pinned_icon_width,
+                pinned_icon_area_width_, pinned_label_start_);
 
   if (get_metrics() != old_metrics) {
     InvalidateLayout();
   }
+}
+
+int SubmenuView::GetIconAreaWidthFor(const MenuItemView& item) const {
+  return item.IsPinned() ? pinned_icon_area_width_ : icon_area_width_;
+}
+
+int SubmenuView::GetLabelStartFor(const MenuItemView& item) const {
+  return item.IsPinned() ? pinned_label_start_ : label_start_;
 }
 
 void SubmenuView::ChildPreferredSizeChanged(View* child) {

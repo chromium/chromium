@@ -157,6 +157,7 @@
 #include "ui/views/test/ax_event_counter.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/menu_test_utils.h"
+#include "ui/views/test/views_test_utils.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_observer.h"
@@ -3999,6 +4000,8 @@ TEST_F(ActionAppMenuWithSearchTest,
           kActionUpgradeDialog, browser_actions_->root_action_item());
   ASSERT_NE(upgrade_action, nullptr);
   upgrade_action->SetVisible(true);
+  upgrade_action->SetImage(
+      ui::ImageModel::FromVectorIcon(kRocketLaunchIcon, ui::kColorIcon));
   // Give the search result an icon, so the results have an icon column.
   actions::ActionItem* downloads_action =
       actions::ActionManager::Get().FindAction(
@@ -4029,6 +4032,13 @@ TEST_F(ActionAppMenuWithSearchTest,
       header->GetIndexOf(search_row);
   ASSERT_GT(search_row_index_at_open, header->GetIndexOf(upgrade_item));
   const size_t row_count_at_open = submenu->children().size();
+  ASSERT_NE(upgrade_item->icon_view(), nullptr);
+  const int label_start_at_open = submenu->GetLabelStartFor(*upgrade_item);
+  const int upgrade_icon_x_at_open = upgrade_item->icon_view()->x();
+  views::MenuItemView* profile_item =
+      root->GetMenuItemByID(kActionProfileSubmenu);
+  ASSERT_NE(profile_item, nullptr);
+  const int rows_label_start_at_open = submenu->GetLabelStartFor(*profile_item);
 
   views::Separator* separator = GetSeparator(search_bar);
   ASSERT_TRUE(separator);
@@ -4046,13 +4056,17 @@ TEST_F(ActionAppMenuWithSearchTest,
   EXPECT_EQ(upgrade_item->parent(), header);
   EXPECT_EQ(search_row->parent(), header);
   EXPECT_EQ(header->GetIndexOf(search_row), search_row_index_at_open);
-  // The notification's text starts at the menu's shared label start. That
-  // keeps the normal gap after the icon column: the search results' wider gap
-  // applies to the result rows only.
-  ASSERT_GT(submenu->icon_area_width(), 0);
-  EXPECT_EQ(submenu->label_start(),
-            submenu->content_start() + submenu->icon_area_width() +
-                views::MenuConfig::instance().icon_label_spacing);
+  // The results' icon column is narrower than the normal rows' (which has the
+  // profile avatar), but the notification has its own column, so neither its
+  // icon nor its text moves.
+  views::MenuItemView* const result =
+      root->GetMenuItemByID(kActionShowDownloadsPage);
+  ASSERT_NE(result, nullptr);
+  ASSERT_LT(submenu->GetLabelStartFor(*result), rows_label_start_at_open);
+  EXPECT_EQ(submenu->GetLabelStartFor(*upgrade_item), label_start_at_open);
+  upgrade_item->InvalidateLayout();
+  views::test::RunScheduledLayout(upgrade_item);
+  EXPECT_EQ(upgrade_item->icon_view()->x(), upgrade_icon_x_at_open);
 
   views::test::ButtonTestApi(GetClearButton(search_bar))
       .NotifyDefaultMouseClick();
@@ -4064,6 +4078,10 @@ TEST_F(ActionAppMenuWithSearchTest,
   EXPECT_EQ(search_row->parent(), header);
   EXPECT_EQ(header->GetIndexOf(search_row), search_row_index_at_open);
   EXPECT_EQ(submenu->children().size(), row_count_at_open);
+  profile_item = root->GetMenuItemByID(kActionProfileSubmenu);
+  ASSERT_NE(profile_item, nullptr);
+  EXPECT_EQ(submenu->GetLabelStartFor(*profile_item), rows_label_start_at_open);
+  EXPECT_EQ(submenu->GetLabelStartFor(*upgrade_item), label_start_at_open);
 
   EXPECT_CALL(on_menu_closed, Run()).Times(1);
   menu.CloseMenu();
