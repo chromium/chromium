@@ -42,6 +42,7 @@ import org.chromium.chrome.browser.searchwidget.SearchActivity;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.OmniboxTestUtils.InputMethodManagerIsActiveCondition;
 import org.chromium.chrome.test.util.OmniboxTestUtils.SuggestionsNotShownCondition;
+import org.chromium.chrome.test.util.OmniboxTestUtils.SuggestionsReceivedForTextCondition;
 import org.chromium.chrome.test.util.OmniboxTestUtils.SuggestionsShownCondition;
 import org.chromium.chrome.test.util.OmniboxTestUtils.UrlBarHasFocusCondition;
 import org.chromium.components.omnibox.OmniboxCapabilities;
@@ -92,6 +93,11 @@ public class TabSwitcherSearchStation extends Station<SearchActivity> {
                 .arriveAt(IncognitoTabSwitcherStation.from(activity.getTabModelSelector()));
     }
 
+    /**
+     * Types the given query into the search box and waits for the suggestions for that query to be
+     * received and shown. Zero-prefix suggestions that were already showing do not count. Expects
+     * the search box to be empty.
+     */
     public void typeInOmnibox(String query) {
         noopTo().waitFor(
                         new UrlBarHasFocusCondition(urlBarElement.value()),
@@ -99,7 +105,10 @@ public class TabSwitcherSearchStation extends Station<SearchActivity> {
         urlBarElement
                 .typeTextTo(query)
                 .withPossiblyAlreadyFulfilled()
-                .waitFor(new SuggestionsShownCondition(locationBarElement.value()));
+                .waitFor(
+                        new SuggestionsShownCondition(locationBarElement.value()),
+                        new SuggestionsReceivedForTextCondition(
+                                locationBarElement.value(), urlBarElement.value(), query));
     }
 
     public void checkSuggestionsShown() {
