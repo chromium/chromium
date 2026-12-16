@@ -87,6 +87,7 @@ public class ChromeCachedFlags {
                     ModalDialogFeatureMap.sCachedFlags,
                     ChromeFeatureList.sFlagsCachedInMinimalBrowser,
                     UiAndroidFeatureList.sFlagsCachedUiAndroid,
+                    SigninFeatureMap.sCachedFlags,
                     MediaFeatureList.getAllCachedFlags(),
                     NotificationFeatureMap.sCachedFlags);
 

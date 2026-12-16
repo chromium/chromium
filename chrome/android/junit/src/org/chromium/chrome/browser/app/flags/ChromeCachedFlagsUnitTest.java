@@ -27,4 +27,18 @@ public class ChromeCachedFlagsUnitTest {
         ChromeCachedFlags.cacheMinimalBrowserFlagsTimeFromNativeTime();
         assertTrue(ChromeCachedFlags.getLastCachedMinimalBrowserFlagsTimeMillis() >= timeMillis);
     }
+
+    @Test
+    public void testListsOfCachedFlagsContainsAllFullAndMinimalBrowserLists() {
+        assertTrue(
+                "LISTS_OF_CACHED_FLAGS must include all entries of"
+                        + " LISTS_OF_CACHED_FLAGS_FULL_BROWSER",
+                ChromeCachedFlags.LISTS_OF_CACHED_FLAGS.containsAll(
+                        ChromeCachedFlags.LISTS_OF_CACHED_FLAGS_FULL_BROWSER));
+        assertTrue(
+                "LISTS_OF_CACHED_FLAGS must include all entries of"
+                        + " LISTS_OF_CACHED_FLAGS_MINIMAL_BROWSER",
+                ChromeCachedFlags.LISTS_OF_CACHED_FLAGS.containsAll(
+                        ChromeCachedFlags.LISTS_OF_CACHED_FLAGS_MINIMAL_BROWSER));
+    }
 }
