@@ -8,6 +8,7 @@
 
 #include <vector>
 
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -15,6 +16,10 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/ukm/test_ukm_recorder.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/prerender_test_util.h"
@@ -22,10 +27,13 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_source.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "url/gurl.h"
+
+namespace {
 
 using UkmEntry = ukm::builders::PageForegroundSession;
 
@@ -83,6 +91,20 @@ class ForegroundDurationUKMObserverBrowserTest : public InProcessBrowserTest {
       }
     }
     return durations;
+  }
+
+  std::vector<ukm::SourceId> GetSourceIdsForUrl(const GURL& url) {
+    std::vector<ukm::SourceId> source_ids;
+    for (const ukm::mojom::UkmEntry* entry :
+         test_ukm_recorder_->GetEntriesByName(UkmEntry::kEntryName)) {
+      auto* source = test_ukm_recorder_->GetSourceForSourceId(entry->source_id);
+      if (source && source->url() == url &&
+          test_ukm_recorder_->EntryHasMetric(
+              entry, UkmEntry::kForegroundDurationName)) {
+        source_ids.push_back(entry->source_id);
+      }
+    }
+    return source_ids;
   }
 
   void ExpectMetricCountForUrl(const GURL& url,
@@ -225,3 +247,79 @@ IN_PROC_BROWSER_TEST_F(ForegroundDurationUKMObserverBrowserTest,
   EXPECT_THAT(GetForegroundDurationsForUrl(url1),
               testing::ElementsAre(testing::Ge(0), testing::Ge(0)));
 }
+
+class ForegroundDurationUKMObserverBackForwardCacheBrowserTest
+    : public ForegroundDurationUKMObserverBrowserTest {
+ public:
+  ForegroundDurationUKMObserverBackForwardCacheBrowserTest() {
+    feature_list_.InitWithFeaturesAndParameters(
+        content::GetDefaultEnabledBackForwardCacheFeaturesForTesting(),
+        content::GetDefaultDisabledBackForwardCacheFeaturesForTesting());
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// A page that is restored from the back/forward cache records the time that it
+// spends in the foreground after the restore, using the source of the
+// navigation that restored it.
+IN_PROC_BROWSER_TEST_F(ForegroundDurationUKMObserverBackForwardCacheBrowserTest,
+                       RecordAfterRestore) {
+  StartHttpsServer(net::EmbeddedTestServer::CERT_OK);
+  GURL url1 = https_test_server()->GetURL("/simple.html");
+  GURL url2 = https_test_server()->GetURL("/form.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url1));
+  content::RenderFrameHostWrapper rfh1(web_contents()->GetPrimaryMainFrame());
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url2));
+  ASSERT_TRUE(rfh1->IsInLifecycleState(
+      content::RenderFrameHost::LifecycleState::kInBackForwardCache));
+  ExpectMetricCountForUrl(url1, "ForegroundDuration", 1);
+
+  web_contents()->GetController().GoBack();
+  ASSERT_TRUE(content::WaitForLoadStop(web_contents()));
+  ASSERT_EQ(rfh1.get(), web_contents()->GetPrimaryMainFrame());
+
+  CloseAllTabs();
+
+  // One session before the page entered the cache, and one after the restore,
+  // recorded under distinct UKM sources.
+  ExpectMetricCountForUrl(url1, "ForegroundDuration", 2);
+  ExpectMetricCountForUrl(url2, "ForegroundDuration", 1);
+  std::vector<ukm::SourceId> url1_source_ids = GetSourceIdsForUrl(url1);
+  ASSERT_EQ(2u, url1_source_ids.size());
+  EXPECT_NE(url1_source_ids[0], url1_source_ids[1]);
+}
+
+// A page that is restored while its tab is hidden does not record a session
+// while hidden.
+IN_PROC_BROWSER_TEST_F(ForegroundDurationUKMObserverBackForwardCacheBrowserTest,
+                       RestoredWhileHidden) {
+  StartHttpsServer(net::EmbeddedTestServer::CERT_OK);
+  GURL url1 = https_test_server()->GetURL("/simple.html");
+  GURL url2 = https_test_server()->GetURL("/form.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url1));
+  content::RenderFrameHostWrapper rfh1(web_contents()->GetPrimaryMainFrame());
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url2));
+  ASSERT_TRUE(rfh1->IsInLifecycleState(
+      content::RenderFrameHost::LifecycleState::kInBackForwardCache));
+  ExpectMetricCountForUrl(url1, "ForegroundDuration", 1);
+
+  web_contents()->WasHidden();
+  ExpectMetricCountForUrl(url2, "ForegroundDuration", 1);
+
+  web_contents()->GetController().GoBack();
+  ASSERT_TRUE(content::WaitForLoadStop(web_contents()));
+  ASSERT_EQ(rfh1.get(), web_contents()->GetPrimaryMainFrame());
+
+  CloseAllTabs();
+
+  // The page was restored while hidden and closed before being shown again, so
+  // no new session should be recorded.
+  ExpectMetricCountForUrl(url1, "ForegroundDuration", 1);
+  ExpectMetricCountForUrl(url2, "ForegroundDuration", 1);
+}
+
+}  // namespace

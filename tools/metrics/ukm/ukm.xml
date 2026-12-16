@@ -16395,7 +16395,10 @@ be describing additional metrics about the same event.
   <owner>sullivan@chromium.org</owner>
   <summary>
     Total time in foreground in milliseconds, recorded each time the page is
-    backgrounded. May be recorded multiple times for a single page visit.
+    backgrounded. May be recorded multiple times for a single page visit. After
+    a page is restored from the back/forward cache, its sessions are recorded
+    for the source of the history navigation that restored it. Before
+    crbug.com/597065865 was fixed, no sessions were recorded after a restore.
   </summary>
   <metric name="ForegroundDuration">
     <summary>

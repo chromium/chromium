@@ -15,6 +15,7 @@
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_source.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 
 ForegroundDurationUKMObserver::ForegroundDurationUKMObserver() = default;
 
@@ -25,10 +26,7 @@ ForegroundDurationUKMObserver::OnStart(
     content::NavigationHandle* navigation_handle,
     const GURL& currently_committed_url,
     bool started_in_foreground) {
-  currently_in_foreground_ = started_in_foreground;
-  if (currently_in_foreground_) {
-    last_time_shown_ = navigation_handle->NavigationStart();
-  }
+  StartSession(started_in_foreground, navigation_handle->NavigationStart());
   return CONTINUE_OBSERVING;
 }
 
@@ -64,6 +62,43 @@ ForegroundDurationUKMObserver::OnShown() {
 
 void ForegroundDurationUKMObserver::OnComplete(
     const page_load_metrics::mojom::PageLoadTiming& timing) {
+  RecordUkmOnPageEnd();
+}
+
+page_load_metrics::PageLoadMetricsObserver::ObservePolicy
+ForegroundDurationUKMObserver::OnEnterBackForwardCache(
+    const page_load_metrics::mojom::PageLoadTiming& timing) {
+  // The page ends for now. Keep observing, because the page spends more time
+  // in the foreground if it is restored.
+  RecordUkmOnPageEnd();
+  return CONTINUE_OBSERVING;
+}
+
+void ForegroundDurationUKMObserver::OnRestoreFromBackForwardCache(
+    const page_load_metrics::mojom::PageLoadTiming& timing,
+    content::NavigationHandle* navigation_handle) {
+  back_forward_cache_restore_source_id_ = ukm::ConvertToSourceId(
+      navigation_handle->GetNavigationId(), ukm::SourceIdType::NAVIGATION_ID);
+
+  // As in `OnStart()`, a page that is restored in the foreground counts from
+  // the start of the navigation, which is when the page that it replaces stops
+  // counting. The tab's visibility is only known as of the commit, because the
+  // page is not told about visibility changes while it is in the cache.
+  const auto& restore = GetDelegate().GetBackForwardCacheRestore(
+      GetDelegate().GetNumBackForwardCacheRestores() - 1);
+  StartSession(restore.was_in_foreground, restore.navigation_start_time);
+}
+
+void ForegroundDurationUKMObserver::StartSession(
+    bool started_in_foreground,
+    base::TimeTicks navigation_start_time) {
+  currently_in_foreground_ = started_in_foreground;
+  if (currently_in_foreground_) {
+    last_time_shown_ = navigation_start_time;
+  }
+}
+
+void ForegroundDurationUKMObserver::RecordUkmOnPageEnd() {
   // When a navigation replaces this page, the page end time is the start of
   // that navigation. Ending the session there counts the time between
   // navigation start and commit for the new page only (see `OnStart()`).
@@ -101,7 +136,8 @@ void ForegroundDurationUKMObserver::RecordUkmIfInForeground(
   const base::TimeDelta foreground_duration =
       std::max(end_time - last_time_shown_, base::TimeDelta());
   ukm::builders::PageForegroundSession ukm_builder(
-      GetDelegate().GetPageUkmSourceId());
+      back_forward_cache_restore_source_id_.value_or(
+          GetDelegate().GetPageUkmSourceId()));
   ukm::UkmRecorder* ukm_recorder = ukm::UkmRecorder::Get();
   ukm_builder.SetForegroundDuration(foreground_duration.InMilliseconds());
   ukm_builder.Record(ukm_recorder);

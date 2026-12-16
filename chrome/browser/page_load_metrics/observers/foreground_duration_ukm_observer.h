@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_PAGE_LOAD_METRICS_OBSERVERS_FOREGROUND_DURATION_UKM_OBSERVER_H_
 #define CHROME_BROWSER_PAGE_LOAD_METRICS_OBSERVERS_FOREGROUND_DURATION_UKM_OBSERVER_H_
 
+#include <optional>
+
 #include "base/time/time.h"
 #include "components/page_load_metrics/browser/page_load_metrics_observer.h"
 #include "components/page_load_metrics/common/page_load_metrics.mojom.h"
@@ -37,16 +39,31 @@ class ForegroundDurationUKMObserver
   ObservePolicy OnShown() override;
   void OnComplete(
       const page_load_metrics::mojom::PageLoadTiming& timing) override;
+  ObservePolicy OnEnterBackForwardCache(
+      const page_load_metrics::mojom::PageLoadTiming& timing) override;
+  void OnRestoreFromBackForwardCache(
+      const page_load_metrics::mojom::PageLoadTiming& timing,
+      content::NavigationHandle* navigation_handle) override;
   void DidActivatePrerenderedPage(
       content::NavigationHandle* navigation_handle) override;
 
  private:
+  void StartSession(bool started_in_foreground,
+                    base::TimeTicks navigation_start_time);
+  void RecordUkmOnPageEnd();
+  void RecordUkmIfInForeground(base::TimeTicks end_time);
+
   // True when the visibility of WebContents is Visibility::VISIBLE (not
   // OCCLUDED or HIDDEN).
   bool currently_in_foreground_ = false;
 
   base::TimeTicks last_time_shown_;
-  void RecordUkmIfInForeground(base::TimeTicks end_time);
+
+  // The source of the navigation that last restored the page from the
+  // back/forward cache. Sessions after a restore are recorded for this source,
+  // because the source of the original navigation is marked for deletion when
+  // the next navigation commits.
+  std::optional<ukm::SourceId> back_forward_cache_restore_source_id_;
 };
 
 #endif  // CHROME_BROWSER_PAGE_LOAD_METRICS_OBSERVERS_FOREGROUND_DURATION_UKM_OBSERVER_H_
