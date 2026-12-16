@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <variant>
@@ -480,6 +481,15 @@ class CONTENT_EXPORT StoragePartitionImpl
   mojo::PendingRemote<network::mojom::SharedDictionaryAccessObserver>
   CreateSharedDictionaryAccessObserverForServiceWorker();
 
+  // Creates a `URLLoaderNetworkServiceObserver` bound to `frame_id` with an
+  // explicit `storage_key` (used by pre-commit callers before
+  // `DidCommitNewDocument` updates `RenderFrameHostImpl::GetStorageKey()`, and
+  // by dedicated workers whose `StorageKey` differs from their ancestor frame).
+  mojo::PendingRemote<network::mojom::URLLoaderNetworkServiceObserver>
+  CreateURLLoaderNetworkObserverForFrame(
+      const content::GlobalRenderFrameHostId& frame_id,
+      const blink::StorageKey& storage_key);
+
   mojo::PendingRemote<network::mojom::URLLoaderNetworkServiceObserver>
   CreateURLLoaderNetworkObserverForServiceOrSharedWorker(
       const network::OriginatingProcessId& process_id,
@@ -576,9 +586,20 @@ class CONTENT_EXPORT StoragePartitionImpl
    public:
     struct NavigationRequestContext {
       scoped_refptr<NavigationOrDocumentHandle> navigation_or_document;
+      // Snapshots the parent frame's storage key for subframe navigations at
+      // observer creation time. `CalculateStorageKeyForClearSiteData()` scopes
+      // subframe navigations with it rather than looking up the live frame,
+      // which may have changed or been torn down by the time
+      // `OnClearSiteData()` runs. `std::nullopt` for main-frame navigations.
+      std::optional<blink::StorageKey> parent_storage_key;
     };
     struct RenderFrameHostContext {
       scoped_refptr<NavigationOrDocumentHandle> navigation_or_document;
+      // Snapshots the storage key of the initiating frame or dedicated worker
+      // at observer creation time so `CalculateStorageKeyForClearSiteData()`
+      // remains scoped to the initiating partition even after the document
+      // unloads or enters BackForwardCache.
+      std::optional<blink::StorageKey> storage_key;
     };
     struct SharedOrServiceWorkerContext {
       network::OriginatingProcessId process_id;
@@ -604,10 +625,13 @@ class CONTENT_EXPORT StoragePartitionImpl
     URLLoaderNetworkContext(const URLLoaderNetworkContext& other);
     URLLoaderNetworkContext& operator=(const URLLoaderNetworkContext& other);
 
-    // Creates a URLLoaderNetworkContext for the RenderFrameHost.
+    // Creates a URLLoaderNetworkContext for the RenderFrameHost. When
+    // `storage_key` is omitted, snapshots `GetStorageKey()` from the live
+    // `RenderFrameHostImpl` if available.
     static StoragePartitionImpl::URLLoaderNetworkContext
     CreateForRenderFrameHost(
-        GlobalRenderFrameHostId global_render_frame_host_id);
+        GlobalRenderFrameHostId global_render_frame_host_id,
+        const std::optional<blink::StorageKey>& storage_key = std::nullopt);
 
     // Creates a URLLoaderNetworkContext for the navigation request.
     static StoragePartitionImpl::URLLoaderNetworkContext CreateForNavigation(
@@ -647,8 +671,9 @@ class CONTENT_EXPORT StoragePartitionImpl
 
    private:
     // Used when `context_` holds `RenderFrameHostContext`.
-    explicit URLLoaderNetworkContext(
-        GlobalRenderFrameHostId global_render_frame_host_id);
+    URLLoaderNetworkContext(
+        GlobalRenderFrameHostId global_render_frame_host_id,
+        const std::optional<blink::StorageKey>& storage_key);
 
     // Used when `context_` holds `SharedOrServiceWorkerContext`.
     URLLoaderNetworkContext(
@@ -782,8 +807,10 @@ class CONTENT_EXPORT StoragePartitionImpl
       mojo::PendingRemote<network::mojom::URLLoaderFactory>* out_factory);
 
   // Calculates the `blink::StorageKey` to scope `Clear-Site-Data` deletions for
-  // `origin`, or returns `std::nullopt` if third-party storage partitioning is
-  // disabled or no context/partition info is available:
+  // `origin`. Must only be called when third-party storage partitioning is
+  // enabled and `origin` is not opaque. Returns `std::nullopt` if neither the
+  // observer context nor the network request provides enough partition info to
+  // tell whether the request is first- or third-party.
   // - `nonce`: If present, always takes precedence to create a nonced key.
   // - `top_level_site`: Trusted top-level site from the network service, used
   //   as a fallback when the initiating frame is gone (e.g. keepalive requests)

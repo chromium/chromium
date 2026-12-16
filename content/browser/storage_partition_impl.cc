@@ -137,6 +137,7 @@
 #include "net/base/auth.h"
 #include "net/base/features.h"
 #include "net/base/net_errors.h"
+#include "net/base/schemeful_site.h"
 #include "net/cookies/cookie_partition_key.h"
 #include "net/cookies/cookie_setting_override.h"
 #include "net/disk_cache/backend_experiment.h"
@@ -169,6 +170,7 @@
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/devtools/inspector_issue.mojom-shared.h"
+#include "third_party/blink/public/mojom/storage_key/ancestor_chain_bit.mojom.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom.h"
 #include "url/scheme_host_port.h"
 
@@ -192,6 +194,58 @@ namespace content {
 namespace {
 
 using Type = StoragePartitionImpl::ContextType;
+
+// Returns `std::nullopt` if there is no `top_level_site`, as the request can't
+// then be attributed to a first- or third-party context.
+std::optional<blink::StorageKey> ClearSiteDataStorageKeyFromNetwork(
+    const url::Origin& origin,
+    const std::optional<net::SchemefulSite>& top_level_site,
+    const net::CookiePartitionKey* cookie_partition_key) {
+  if (!top_level_site) {
+    return std::nullopt;
+  }
+  const bool is_same_site =
+      !top_level_site->opaque() && top_level_site->IsSameSiteWith(origin) &&
+      (!cookie_partition_key || !cookie_partition_key->IsThirdParty());
+  return blink::StorageKey::Create(
+      origin, *top_level_site,
+      is_same_site ? blink::mojom::AncestorChainBit::kSameSite
+                   : blink::mojom::AncestorChainBit::kCrossSite);
+}
+
+blink::StorageKey AdjustClearSiteDataStorageKey(
+    const blink::StorageKey& proposed_storage_key,
+    const url::Origin& context_origin,
+    const std::optional<net::SchemefulSite>& top_level_site,
+    const net::CookiePartitionKey* cookie_partition_key) {
+  // `proposed_storage_key` is derived from the initiating context's StorageKey,
+  // saved when the observer was created. It can be first-party even though the
+  // network service reports a cross-site context for the request (a different
+  // `top_level_site`, or a third-party `cookie_partition_key`). In that case,
+  // rebuild the 3P key from the trusted network data. This ensures that a
+  // Clear-Site-Data header seen in a 1P context clears 1P and 3P data, but the
+  // same header seen in a 3P context only clears 3P data.
+  if (proposed_storage_key.IsFirstPartyContext() && top_level_site &&
+      (*top_level_site != proposed_storage_key.top_level_site() ||
+       (cookie_partition_key && cookie_partition_key->IsThirdParty()))) {
+    return blink::StorageKey::Create(
+        proposed_storage_key.origin(), *top_level_site,
+        blink::mojom::AncestorChainBit::kCrossSite);
+  }
+  // If the initiating context uses a first-party StorageKey even when embedded
+  // (e.g. an extension iframe in a web page), `WithOrigin()` inherits that
+  // context as `top_level_site` rather than the web embedder. Re-scope to the
+  // network request's `top_level_site` when they disagree.
+  if (top_level_site && !proposed_storage_key.nonce() &&
+      GetContentClient()->browser()->ShouldUseFirstPartyStorageKey(
+          context_origin) &&
+      *top_level_site != proposed_storage_key.top_level_site()) {
+    return blink::StorageKey::Create(
+        proposed_storage_key.origin(), *top_level_site,
+        blink::mojom::AncestorChainBit::kCrossSite);
+  }
+  return proposed_storage_key;
+}
 
 const storage::QuotaSettings* g_test_quota_settings;
 
@@ -2748,6 +2802,17 @@ StoragePartitionImpl::CreateURLLoaderNetworkObserverForFrame(
 }
 
 mojo::PendingRemote<network::mojom::URLLoaderNetworkServiceObserver>
+StoragePartitionImpl::CreateURLLoaderNetworkObserverForFrame(
+    const content::GlobalRenderFrameHostId& frame_id,
+    const blink::StorageKey& storage_key) {
+  mojo::PendingRemote<network::mojom::URLLoaderNetworkServiceObserver> remote;
+  url_loader_network_observers_.Add(
+      this, remote.InitWithNewPipeAndPassReceiver(),
+      URLLoaderNetworkContext::CreateForRenderFrameHost(frame_id, storage_key));
+  return remote;
+}
+
+mojo::PendingRemote<network::mojom::URLLoaderNetworkServiceObserver>
 StoragePartitionImpl::CreateURLLoaderNetworkObserverForNavigationRequest(
     NavigationRequest& navigation_request) {
   mojo::PendingRemote<network::mojom::URLLoaderNetworkServiceObserver> remote;
@@ -2875,20 +2940,31 @@ void StoragePartitionImpl::OnClearSiteData(
     }
   }
 
-  // TODO(crbug.com/567972108): This function is quite fragile as the render
-  // frame host tree may not be able to accurately calculate the StorageKey in
-  // some cases (like cross-site fetches). Ideally the network service would be
-  // able to calculate and send the accurate storage key directly.
-  std::optional<blink::StorageKey> storage_key =
-      CalculateStorageKeyForClearSiteData(
-          url::Origin::Create(url), top_level_site, nonce,
-          base::OptionalToPtr(cookie_partition_key));
+  // TODO(crbug.com/567972108): Reconstructing the StorageKey from
+  // observer-creation snapshots and network parameters is still fragile
+  // (callers must remember to thread the right StorageKey, and contexts can
+  // still diverge). Ideally the network service would supply the
+  // authoritative StorageKey directly.
+  //
+  // Without third-party storage partitioning (or for opaque origins) there is
+  // no partition to scope to, so `storage_key` stays `std::nullopt` and
+  // unpartitioned storage is cleared.
+  const url::Origin origin = url::Origin::Create(url);
+  std::optional<blink::StorageKey> storage_key;
+  bool storage_partition_unknown = false;
+  if (blink::StorageKey::IsThirdPartyStoragePartitioningEnabled() &&
+      !origin.opaque()) {
+    storage_key = CalculateStorageKeyForClearSiteData(
+        origin, top_level_site, nonce,
+        base::OptionalToPtr(cookie_partition_key));
+    storage_partition_unknown = !storage_key.has_value();
+  }
 
   ClearSiteDataHandler::HandleHeader(
       browser_context()->GetWeakPtr(), context.navigation_or_document(),
       GetConfig(), url, header_value, load_flags, cookie_partition_key,
-      storage_key, /*storage_partition_unknown=*/false,
-      partitioned_state_allowed_only, std::move(callback));
+      storage_key, storage_partition_unknown, partitioned_state_allowed_only,
+      std::move(callback));
 }
 
 #if BUILDFLAG(IS_ANDROID)
@@ -3868,9 +3944,8 @@ StoragePartitionImpl::CalculateStorageKeyForClearSiteData(
     const std::optional<net::SchemefulSite>& top_level_site,
     const std::optional<base::UnguessableToken>& nonce,
     const net::CookiePartitionKey* cookie_partition_key) {
-  if (!blink::StorageKey::IsThirdPartyStoragePartitioningEnabled()) {
-    return std::nullopt;
-  }
+  CHECK(blink::StorageKey::IsThirdPartyStoragePartitioningEnabled());
+  CHECK(!origin.opaque());
 
   if (nonce) {
     return blink::StorageKey::CreateWithNonce(origin, *nonce);
@@ -3884,36 +3959,48 @@ StoragePartitionImpl::CalculateStorageKeyForClearSiteData(
     if (worker_context->storage_key.has_value()) {
       return worker_context->storage_key->WithOrigin(origin);
     }
-    return std::nullopt;
+    return ClearSiteDataStorageKeyFromNetwork(origin, top_level_site,
+                                              cookie_partition_key);
   }
 
-  NavigationOrDocumentHandle* handle = context.navigation_or_document();
-  FrameTreeNode* node = handle ? handle->GetFrameTreeNode() : nullptr;
-  RenderFrameHostImpl* frame_host = node ? node->current_frame_host() : nullptr;
-  if (!frame_host && !top_level_site) {
-    return std::nullopt;
+  if (std::holds_alternative<
+          URLLoaderNetworkContext::DeviceBoundSessionContext>(
+          context.context())) {
+    return ClearSiteDataStorageKeyFromNetwork(origin, top_level_site,
+                                              cookie_partition_key);
   }
 
-  blink::StorageKey proposed_storage_key =
-      frame_host ? frame_host->CalculateStorageKey(origin, /*nonce=*/nullptr)
-                 : blink::StorageKey::CreateFirstParty(origin);
-
-  // It's possible to get a 1P key above despite being in a cross-site context,
-  // e.g. for a cross-site fetch, a fetch from a cross-site subframe, or when
-  // the initiating frame was already destroyed. The logic below resolves the
-  // issue by reconstructing the 3P key using trusted data from the network
-  // service to derive the correct 3P StorageKey. This ensures when a
-  // Clear-Site-Data header is seen in a 1P context on a fetch we clear 1P and
-  // 3P data, but when the same header is seen in a 3P context, only the 3P
-  // data is cleared.
-  if (proposed_storage_key.IsFirstPartyContext() && top_level_site &&
-      (*top_level_site != proposed_storage_key.top_level_site() ||
-       (cookie_partition_key && cookie_partition_key->IsThirdParty()))) {
-    proposed_storage_key = blink::StorageKey::Create(
-        proposed_storage_key.origin(), *top_level_site,
-        blink::mojom::AncestorChainBit::kCrossSite);
+  if (GetContentClient()->browser()->ShouldUseFirstPartyStorageKey(origin)) {
+    return blink::StorageKey::CreateFirstParty(origin);
   }
-  return proposed_storage_key;
+
+  if (const auto* rfh_context =
+          std::get_if<URLLoaderNetworkContext::RenderFrameHostContext>(
+              &context.context())) {
+    if (rfh_context->storage_key.has_value()) {
+      return AdjustClearSiteDataStorageKey(
+          rfh_context->storage_key->WithOrigin(origin),
+          rfh_context->storage_key->origin(), top_level_site,
+          cookie_partition_key);
+    }
+    return ClearSiteDataStorageKeyFromNetwork(origin, top_level_site,
+                                              cookie_partition_key);
+  }
+
+  // Subframe navigations scope to the parent frame's StorageKey, saved when the
+  // observer was created. Main-frame navigations have no parent and are scoped
+  // from the network parameters alone.
+  const auto& nav_context =
+      std::get<URLLoaderNetworkContext::NavigationRequestContext>(
+          context.context());
+  if (nav_context.parent_storage_key.has_value()) {
+    return AdjustClearSiteDataStorageKey(
+        nav_context.parent_storage_key->WithOrigin(origin),
+        nav_context.parent_storage_key->origin(), top_level_site,
+        cookie_partition_key);
+  }
+  return ClearSiteDataStorageKeyFromNetwork(origin, top_level_site,
+                                            cookie_partition_key);
 }
 
 GlobalRenderFrameHostId
@@ -4008,18 +4095,29 @@ bool StoragePartitionImpl::SupportsRendererAccessibleHttpCache() {
 }
 
 StoragePartitionImpl::URLLoaderNetworkContext::URLLoaderNetworkContext(
-    GlobalRenderFrameHostId render_frame_host_id)
+    GlobalRenderFrameHostId render_frame_host_id,
+    const std::optional<blink::StorageKey>& storage_key)
     : context_(RenderFrameHostContext{}) {
-  if (auto* rfh = RenderFrameHostImpl::FromID(render_frame_host_id)) {
-    std::get<RenderFrameHostContext>(context_).navigation_or_document =
-        rfh->GetNavigationOrDocumentHandle();
+  auto& rfh_context = std::get<RenderFrameHostContext>(context_);
+  auto* rfh = RenderFrameHostImpl::FromID(render_frame_host_id);
+  if (rfh) {
+    rfh_context.navigation_or_document = rfh->GetNavigationOrDocumentHandle();
+  }
+  if (storage_key.has_value()) {
+    rfh_context.storage_key = storage_key;
+  } else if (rfh) {
+    rfh_context.storage_key = rfh->GetStorageKey();
   }
 }
 
 StoragePartitionImpl::URLLoaderNetworkContext::URLLoaderNetworkContext(
     NavigationRequest& navigation_request)
     : context_(NavigationRequestContext{
-          navigation_request.navigation_or_document_handle()}) {}
+          navigation_request.navigation_or_document_handle(),
+          navigation_request.GetParentFrame()
+              ? std::make_optional(
+                    navigation_request.GetParentFrame()->GetStorageKey())
+              : std::nullopt}) {}
 
 StoragePartitionImpl::URLLoaderNetworkContext::URLLoaderNetworkContext(
     const network::OriginatingProcessId& process_id,
@@ -4043,8 +4141,10 @@ StoragePartitionImpl::URLLoaderNetworkContext::~URLLoaderNetworkContext() =
 
 StoragePartitionImpl::URLLoaderNetworkContext
 StoragePartitionImpl::URLLoaderNetworkContext::CreateForRenderFrameHost(
-    GlobalRenderFrameHostId render_frame_host_id) {
-  return StoragePartitionImpl::URLLoaderNetworkContext(render_frame_host_id);
+    GlobalRenderFrameHostId render_frame_host_id,
+    const std::optional<blink::StorageKey>& storage_key) {
+  return StoragePartitionImpl::URLLoaderNetworkContext(render_frame_host_id,
+                                                       storage_key);
 }
 
 StoragePartitionImpl::URLLoaderNetworkContext

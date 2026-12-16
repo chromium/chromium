@@ -5,6 +5,7 @@
 #ifndef CONTENT_BROWSER_URL_LOADER_FACTORY_PARAMS_HELPER_H_
 #define CONTENT_BROWSER_URL_LOADER_FACTORY_PARAMS_HELPER_H_
 
+#include <optional>
 #include <string_view>
 
 #include "base/containers/lru_cache.h"
@@ -15,6 +16,7 @@
 #include "services/network/public/mojom/early_hints.mojom-forward.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/url_loader.mojom-shared.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "url/origin.h"
 
 namespace net {
@@ -53,6 +55,10 @@ class URLLoaderFactoryParamsHelper {
   // |process| is exposed as a separate parameter, to accommodate creating
   // factories for dedicated workers (where the |process| hosting the worker
   // might be different from the process hosting the |frame|).
+  //
+  // `storage_key_override` may be supplied when the caller's StorageKey (e.g.
+  // an opaque-origin dedicated worker) differs from what `frame` computes from
+  // `origin` and `isolation_info`.
   CONTENT_EXPORT static network::mojom::URLLoaderFactoryParamsPtr
   CreateForFrame(
       RenderFrameHostImpl* frame,
@@ -71,7 +77,8 @@ class URLLoaderFactoryParamsHelper {
       net::CookieSettingOverrides cookie_setting_overrides,
       const base::UnguessableToken& network_restrictions_id,
       bool renderer_accessible_http_cache_write_enabled,
-      std::string_view debug_tag);
+      std::string_view debug_tag,
+      std::optional<blink::StorageKey> storage_key_override = std::nullopt);
 
   // Creates URLLoaderFactoryParams to be used by |isolated_world_origin| hosted
   // within the |frame|.

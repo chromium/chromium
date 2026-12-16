@@ -431,7 +431,8 @@ void BackgroundFetchJobController::InitializeUrlLoaderFactory(
               ->CreateURLLoaderNetworkObserverForServiceOrSharedWorker(
                   network::OriginatingProcessId::renderer(
                       network::RendererProcessId(process_id)),
-                  registration_id_.storage_key().origin());
+                  registration_id_.storage_key().origin(),
+                  registration_id_.storage_key());
 
   network::mojom::URLLoaderFactoryParamsPtr factory_params =
       storage_partition->CreateURLLoaderFactoryParams();

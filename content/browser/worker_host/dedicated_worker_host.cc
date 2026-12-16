@@ -934,7 +934,8 @@ DedicatedWorkerHost::CreateNetworkFactoryForSubresources(
               : network::mojom::TrustTokenOperationPolicyVerdict::kForbid,
           cookie_setting_overrides, network_restrictions_id_,
           /*renderer_accessible_http_cache_write_enabled=*/false,
-          "DedicatedWorkerHost::CreateNetworkFactoryForSubresources");
+          "DedicatedWorkerHost::CreateNetworkFactoryForSubresources",
+          GetWorkerStorageKey());
   // Worker subresources are not outermost-main-frame requests even when their
   // creator frame is outermost.
   factory_params->is_outermost_main_frame = false;
