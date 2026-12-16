@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -32,10 +33,15 @@
 #include "components/safe_browsing/content/browser/interstitials/base_ui_manager.h"
 #include "components/safe_browsing/content/browser/interstitials/ui_manager.h"
 #include "components/safe_browsing/content/browser/url_checker/async_check_tracker.h"
+#include "components/safe_browsing/content/browser/url_checker/url_checker_holder.h"
 #include "components/safe_browsing/core/browser/suspicious_site_warning_allowlist.h"
+#include "components/safe_browsing/core/browser/url_checker/safe_browsing_url_checker_impl.h"
 #include "components/safe_browsing/core/common/features.h"
+#include "components/safe_browsing/core/common/hashprefix_realtime/hash_realtime_utils.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/security_interstitials/content/security_interstitial_tab_helper.h"
+#include "components/sessions/core/session_id.h"
+#include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
@@ -128,6 +134,45 @@ class SuspiciousSiteControllerDesktopTest
 
   bool IsDismissed(SuspiciousSiteControllerDesktop* controller) {
     return controller->is_dismissed_;
+  }
+
+  bool IsObservingAsyncCheckTracker(
+      const SuspiciousSiteControllerDesktop* controller) const {
+    return controller->async_check_observation_.IsObserving();
+  }
+
+  void TransferUrlChecker(AsyncCheckTracker* tracker, int64_t navigation_id) {
+    auto checker = std::make_unique<UrlCheckerHolder>(
+        /*delegate_getter=*/base::NullCallback(), content::FrameTreeNodeId(),
+        navigation_id,
+        base::BindRepeating([](content::WebContents* wc) { return wc; },
+                            base::Unretained(web_contents())),
+        /*complete_callback=*/base::NullCallback(),
+        /*url_real_time_lookup_enabled=*/false,
+        /*can_check_db=*/true,
+        /*can_check_high_confidence_allowlist=*/true,
+        /*url_lookup_service_metric_suffix=*/"",
+        /*url_lookup_service=*/nullptr,
+        /*hash_realtime_service=*/nullptr,
+        /*hash_realtime_selection=*/
+        hash_realtime_utils::HashRealTimeSelection::kNone,
+        /*is_async_check=*/true,
+        /*tab_id=*/SessionID::InvalidValue(),
+        /*referring_app_info=*/std::nullopt,
+        /*v5_get_hash_protocol_manager=*/nullptr,
+        /*prioritize_navigation_callbacks=*/false,
+        /*profile_mode_suffix=*/"Regular");
+    tracker->TransferUrlChecker(std::move(checker));
+  }
+
+  void CompleteAsyncCheck(AsyncCheckTracker* tracker, int64_t navigation_id) {
+    tracker->PendingCheckerCompleted(
+        navigation_id,
+        UrlCheckerHolder::OnCompleteCheckResult(
+            /*proceed=*/true, /*showed_interstitial=*/false,
+            /*has_post_commit_interstitial_skipped=*/false,
+            SafeBrowsingUrlCheckerImpl::PerformedCheck::kUrlRealTimeCheck,
+            /*all_checks_completed=*/true));
   }
 
   TestSafeBrowsingUIManager* test_ui_manager() {
@@ -914,6 +959,172 @@ TEST_F(SuspiciousSiteControllerDesktopTest,
       flagged_url, web_contents()->GetController().GetLastCommittedEntry(),
       web_contents(), /*allowlist_only=*/false, &threat_type));
   EXPECT_EQ(threat_type, SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE);
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       ShowForWebContents_OlderNavigationDoesNotReplaceNewerController) {
+  AsyncCheckTracker::CreateForWebContents(web_contents(), test_ui_manager());
+
+  const GURL first_url("https://suspicious.example.com/first");
+  auto nav_1 = content::NavigationSimulator::CreateBrowserInitiated(
+      first_url, web_contents());
+  nav_1->Start();
+  const int64_t nav_id_1 = nav_1->GetNavigationHandle()->GetNavigationId();
+  nav_1->Commit();
+
+  const GURL second_url("https://suspicious.example.com/second");
+  auto nav_2 = content::NavigationSimulator::CreateRendererInitiated(
+      second_url, main_rfh());
+  nav_2->Start();
+  const int64_t nav_id_2 = nav_2->GetNavigationHandle()->GetNavigationId();
+  nav_2->Commit();
+
+  int shown_count = 0;
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+
+  SuspiciousSiteControllerDesktop* controller =
+      MakeController(nav_id_2, second_url);
+  ASSERT_NE(controller, nullptr);
+  EXPECT_EQ(shown_count, 1);
+  EXPECT_TRUE(HasShown(controller));
+
+  controller->OnBubbleDismissed();
+  EXPECT_TRUE(IsDismissed(controller));
+
+  // A late verdict for the older retained navigation must not replace the
+  // dismissed controller for the newer navigation.
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+  SuspiciousSiteControllerDesktop* after_stale_verdict =
+      MakeController(nav_id_1, first_url);
+  EXPECT_EQ(after_stale_verdict, controller);
+  EXPECT_TRUE(IsDismissed(after_stale_verdict));
+  EXPECT_EQ(shown_count, 1);
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       AsyncCheckCompletionAfterBubbleShownDoesNotReshowBubble) {
+  AsyncCheckTracker::CreateForWebContents(web_contents(), test_ui_manager());
+  AsyncCheckTracker* tracker =
+      AsyncCheckTracker::FromWebContents(web_contents());
+
+  const GURL first_url("https://suspicious.example.com/first");
+  auto nav_1 = content::NavigationSimulator::CreateBrowserInitiated(
+      first_url, web_contents());
+  nav_1->Start();
+  const int64_t nav_id_1 = nav_1->GetNavigationHandle()->GetNavigationId();
+  nav_1->Commit();
+
+  const GURL second_url("https://suspicious.example.com/second");
+  auto nav_2 = content::NavigationSimulator::CreateRendererInitiated(
+      second_url, main_rfh());
+  nav_2->Start();
+  const int64_t nav_id_2 = nav_2->GetNavigationHandle()->GetNavigationId();
+  TransferUrlChecker(tracker, nav_id_2);
+  nav_2->Commit();
+
+  int shown_count = 0;
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+
+  // Reverse ordering: retained `nav_1` finishes suspicious first and displays
+  // the warning bubble while `nav_2`'s check is still in flight.
+  SuspiciousSiteControllerDesktop* controller =
+      MakeController(nav_id_1, first_url);
+  ASSERT_NE(controller, nullptr);
+  EXPECT_EQ(shown_count, 1);
+  EXPECT_TRUE(HasShown(controller));
+  EXPECT_FALSE(IsSuspended(controller));
+  EXPECT_FALSE(IsObservingAsyncCheckTracker(controller));
+
+  // Subsequent completion for `nav_2` must not spawn a duplicate bubble.
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+  CompleteAsyncCheck(tracker, nav_id_2);
+  EXPECT_EQ(shown_count, 1);
+
+  // Dismissing the bubble and receiving a subsequent tracker completion must
+  // not re-open it.
+  controller->OnBubbleDismissed();
+  TransferUrlChecker(tracker, nav_id_2);
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+  CompleteAsyncCheck(tracker, nav_id_2);
+  EXPECT_EQ(shown_count, 1);
+}
+
+TEST_F(
+    SuspiciousSiteControllerDesktopTest,
+    ShowForWebContents_NewerCommittedNavigationDoesNotReplaceActiveOrDismissedController) {
+  AsyncCheckTracker::CreateForWebContents(web_contents(), test_ui_manager());
+
+  const GURL first_url("https://suspicious.example.com/first");
+  auto nav_1 = content::NavigationSimulator::CreateBrowserInitiated(
+      first_url, web_contents());
+  nav_1->Start();
+  const int64_t nav_id_1 = nav_1->GetNavigationHandle()->GetNavigationId();
+  nav_1->Commit();
+
+  const GURL second_url("https://suspicious.example.com/second");
+  auto nav_2 = content::NavigationSimulator::CreateRendererInitiated(
+      second_url, main_rfh());
+  nav_2->Start();
+  const int64_t nav_id_2 = nav_2->GetNavigationHandle()->GetNavigationId();
+  nav_2->Commit();
+
+  int shown_count = 0;
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+
+  // Reverse ordering: retained `nav_1` finishes suspicious first and displays
+  // the warning bubble on the already-committed `nav_2` page.
+  SuspiciousSiteControllerDesktop* controller =
+      MakeController(nav_id_1, first_url);
+  ASSERT_NE(controller, nullptr);
+  EXPECT_EQ(shown_count, 1);
+  EXPECT_TRUE(HasShown(controller));
+
+  // A subsequent suspicious verdict for the already-committed `nav_2` must not
+  // tear down the active controller or spawn a duplicate bubble.
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+  SuspiciousSiteControllerDesktop* after_active_verdict =
+      MakeController(nav_id_2, second_url);
+  EXPECT_EQ(after_active_verdict, controller);
+  EXPECT_EQ(shown_count, 1);
+
+  // Dismissing the bubble and receiving `nav_2`'s verdict must not replace the
+  // dismissed controller or re-open the bubble.
+  controller->OnBubbleDismissed();
+  EXPECT_TRUE(IsDismissed(controller));
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+  SuspiciousSiteControllerDesktop* after_dismissed_verdict =
+      MakeController(nav_id_2, second_url);
+  EXPECT_EQ(after_dismissed_verdict, controller);
+  EXPECT_TRUE(IsDismissed(after_dismissed_verdict));
+  EXPECT_EQ(shown_count, 1);
+
+  // An uncommitted newer navigation (`nav_3`) must still be allowed to replace
+  // the controller so its warning displays once `nav_3` commits.
+  const GURL third_url("https://suspicious.example.com/third");
+  auto nav_3 = content::NavigationSimulator::CreateRendererInitiated(
+      third_url, main_rfh());
+  nav_3->Start();
+  const int64_t nav_id_3 = nav_3->GetNavigationHandle()->GetNavigationId();
+
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+  SuspiciousSiteControllerDesktop* pending_controller =
+      MakeController(nav_id_3, third_url);
+  ASSERT_NE(pending_controller, nullptr);
+  EXPECT_FALSE(HasShown(pending_controller));
+  EXPECT_EQ(shown_count, 1);
+
+  nav_3->Commit();
+  EXPECT_EQ(shown_count, 2);
+  EXPECT_TRUE(HasShown(pending_controller));
 }
 
 }  // namespace safe_browsing

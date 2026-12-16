@@ -32,6 +32,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
@@ -2584,6 +2585,13 @@ class SafeBrowsingBlockingPageAsyncChecksTimingTestBase
         ->report_sent_is_async_check();
   }
 
+  void ClearUrlLoaderResponses() { test_url_loader_factory_.ClearResponses(); }
+
+  void WaitForRealTimeUrlLookupRequest() {
+    test_url_loader_factory_.WaitForRequest(GURL(
+        "https://safebrowsing.google.com/safebrowsing/clientreport/realtime"));
+  }
+
   base::HistogramTester histogram_tester_;
   TestThreatDetailsFactory details_factory_;
 
@@ -3053,6 +3061,115 @@ IN_PROC_BROWSER_TEST_P(SafeBrowsingBlockingPageAsyncChecksTimingTest,
   ASSERT_TRUE(entry);
   EXPECT_EQ(start_url, entry->GetURL());
   ExpectNoSecurityIndicatorDowngrade(post_tab);
+}
+
+IN_PROC_BROWSER_TEST_F(SafeBrowsingBlockingPageAsyncChecksTimingTestBase,
+                       PostCommitInterstitialAfterSameOriginLocationReplace) {
+  EnableAsyncCheck();
+  WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(web_contents);
+
+  const GURL phishing_url = embedded_test_server()->GetURL("/title1.html");
+  const GURL innocent_url = embedded_test_server()->GetURL(kEmptyPage);
+  // Pre-cache `innocent_url` (exact match) as SAFE so `CanCheckUrl` returns
+  // true while keeping `phishing_url`'s real-time lookup paused in the test
+  // URL loader factory.
+  SetupUrlRealTimeVerdictInCacheManager(innocent_url, browser()->GetProfile(),
+                                        RTLookupResponse::ThreatInfo::SAFE,
+                                        /*threat_type=*/std::nullopt);
+
+  NavigateAndAwaitNavigationFinished("/title1.html");
+  ASSERT_TRUE(content::WaitForLoadStop(web_contents));
+  AsyncCheckTracker* tracker = AsyncCheckTracker::GetOrCreateForWebContents(
+      web_contents, factory_.test_safe_browsing_service()->ui_manager().get());
+  ASSERT_EQ(tracker->PendingCheckersSizeForTesting(), 1u);
+  EXPECT_FALSE(
+      chrome_browser_interstitials::IsShowingInterstitial(web_contents));
+
+  // Trigger a fast renderer-initiated, same-origin cross-document navigation
+  // while `phishing_url`'s async check is still in flight.
+  content::TestNavigationManager replace_nav(web_contents, innocent_url);
+  content::ExecuteScriptAsync(
+      web_contents,
+      content::JsReplace("window.location.replace($1);", innocent_url));
+  ASSERT_TRUE(replace_nav.WaitForNavigationFinished());
+  ASSERT_TRUE(replace_nav.was_committed());
+  EXPECT_EQ(web_contents->GetLastCommittedURL(), innocent_url);
+  EXPECT_GE(tracker->PendingCheckersSizeForTesting(), 1u);
+
+  // Release the delayed unsafe verdict for `phishing_url` and verify the
+  // post-commit interstitial still displays.
+  ReturnUrlRealTimeVerdictInUrlLoader(phishing_url, /*is_unsafe=*/true);
+  SafeBrowsingBlockingPageTestHelper::MaybeWaitForAsyncChecksToComplete(
+      web_contents, factory_.test_safe_browsing_service()->ui_manager().get(),
+      /*wait_for_load_stop=*/true);
+  EXPECT_TRUE(
+      chrome_browser_interstitials::IsShowingInterstitial(web_contents));
+  ClearUrlLoaderResponses();
+}
+
+IN_PROC_BROWSER_TEST_F(
+    SafeBrowsingBlockingPageAsyncChecksTimingTestBase,
+    CrossOriginLocationReplaceDoesNotShowPostCommitInterstitial) {
+  EnableAsyncCheck();
+  WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(web_contents);
+
+  const GURL phishing_url =
+      embedded_test_server()->GetURL("a.test", "/title1.html");
+  const GURL other_origin_url =
+      embedded_test_server()->GetURL("b.test", kEmptyPage);
+  SetupUrlRealTimeVerdictInCacheManager(other_origin_url,
+                                        browser()->GetProfile(),
+                                        RTLookupResponse::ThreatInfo::SAFE,
+                                        /*threat_type=*/std::nullopt);
+
+  content::TestNavigationManager initial_nav(web_contents, phishing_url);
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), phishing_url, ui::mojom::WindowOpenDisposition::kCurrentTab,
+      ui_test_utils::BROWSER_TEST_NO_WAIT);
+  ASSERT_TRUE(initial_nav.WaitForNavigationFinished());
+  ASSERT_TRUE(initial_nav.was_committed());
+  ASSERT_TRUE(content::WaitForLoadStop(web_contents));
+
+  AsyncCheckTracker* tracker = AsyncCheckTracker::GetOrCreateForWebContents(
+      web_contents, factory_.test_safe_browsing_service()->ui_manager().get());
+  ASSERT_EQ(tracker->PendingCheckersSizeForTesting(), 1u);
+  // Ensure the real-time lookup request for `phishing_url` has reached the URL
+  // loader factory before the cross-origin navigation deletes its checker.
+  WaitForRealTimeUrlLookupRequest();
+
+  content::TestNavigationManager replace_nav(web_contents, other_origin_url);
+  content::ExecuteScriptAsync(
+      web_contents,
+      content::JsReplace("window.location.replace($1);", other_origin_url));
+  ASSERT_TRUE(replace_nav.WaitForNavigationFinished());
+  ASSERT_TRUE(replace_nav.was_committed());
+  EXPECT_EQ(web_contents->GetLastCommittedURL(), other_origin_url);
+
+  SafeBrowsingBlockingPageTestHelper::MaybeWaitForAsyncChecksToComplete(
+      web_contents, factory_.test_safe_browsing_service()->ui_manager().get(),
+      /*wait_for_load_stop=*/true);
+  EXPECT_EQ(tracker->PendingCheckersSizeForTesting(), 0u);
+
+  base::HistogramTester response_histogram_tester;
+  ReturnUrlRealTimeVerdictInUrlLoader(phishing_url, /*is_unsafe=*/true);
+  // Wait for the delayed real-time lookup response to finish on the UI thread,
+  // then flush any callbacks posted by RealTimeUrlLookupServiceBase before
+  // asserting no interstitial was shown.
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return response_histogram_tester.GetBucketCount(
+               "SafeBrowsing.RT.IsLookupSuccessful", /*sample=*/true) >= 1;
+  }));
+  base::RunLoop flush_run_loop;
+  content::GetUIThreadTaskRunner({})->PostTask(FROM_HERE,
+                                               flush_run_loop.QuitClosure());
+  flush_run_loop.Run();
+  EXPECT_FALSE(
+      chrome_browser_interstitials::IsShowingInterstitial(web_contents));
+  ClearUrlLoaderResponses();
 }
 
 // Tests that commands work in a post commit interstitial if a pre commit

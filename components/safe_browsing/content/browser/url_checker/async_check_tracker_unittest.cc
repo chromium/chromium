@@ -4,14 +4,20 @@
 
 #include "components/safe_browsing/content/browser/url_checker/async_check_tracker.h"
 
+#include <memory>
+#include <vector>
+
 #include "base/functional/callback_helpers.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "components/safe_browsing/content/browser/interstitials/base_ui_manager.h"
 #include "components/safe_browsing/content/browser/url_checker/url_checker_holder.h"
 #include "components/safe_browsing/core/browser/db/sb_protocol_manager_util.h"
 #include "components/safe_browsing/core/browser/url_checker/safe_browsing_url_checker_impl.h"
+#include "components/safe_browsing/core/common/features.h"
 #include "components/security_interstitials/core/unsafe_resource.h"
 #include "components/security_interstitials/core/unsafe_resource_locator.h"
 #include "content/public/test/mock_navigation_handle.h"
@@ -133,6 +139,10 @@ class AsyncCheckTrackerTest : public content::RenderViewHostTestHarness {
 
   size_t ShowInterstitialAfterFinishNavigationIdsSize() const {
     return tracker_->show_interstitial_after_finish_navigation_per_id_.size();
+  }
+
+  static constexpr size_t MaxRetainedCommittedCheckers() {
+    return AsyncCheckTracker::kMaxRetainedCommittedCheckers;
   }
 
   GURL url_;
@@ -558,6 +568,12 @@ TEST_F(AsyncCheckTrackerTest,
   content::MockNavigationHandle handle_1(url_, main_rfh());
   content::MockNavigationHandle handle_2(url_, main_rfh());
   content::MockNavigationHandle handle_3(url_, main_rfh());
+  // Use browser-initiated commits so earlier committed same-origin checkers
+  // are deleted rather than retained while verifying queued uncommitted
+  // navigations survive earlier commits.
+  handle_1.set_is_renderer_initiated(false);
+  handle_2.set_is_renderer_initiated(false);
+  handle_3.set_is_renderer_initiated(false);
   CallTransferUrlChecker(handle_1.GetNavigationId(), url_);
   CallTransferUrlChecker(handle_2.GetNavigationId(), url_);
   CallTransferUrlChecker(handle_3.GetNavigationId(), url_);
@@ -677,6 +693,297 @@ TEST_F(AsyncCheckTrackerTest,
   // tracker currently owns should also be deleted on the UI thread.
 }
 
+TEST_F(
+    AsyncCheckTrackerTest,
+    PendingCheckersManagement_RetainCommittedCheckerOnSameOriginRendererNav) {
+  const GURL phishing_url("https://example.com/phishing");
+  const GURL innocent_url("https://example.com/innocent");
+  content::MockNavigationHandle handle_1(phishing_url, main_rfh());
+  handle_1.set_is_renderer_initiated(false);
+  content::MockNavigationHandle handle_2(innocent_url, main_rfh());
+  handle_2.set_is_renderer_initiated(true);
+
+  CallTransferUrlChecker(handle_1.GetNavigationId(), phishing_url);
+  CallDidFinishNavigation(handle_1, /*has_committed=*/true);
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), 1u);
+
+  CallTransferUrlChecker(handle_2.GetNavigationId(), innocent_url);
+  CallDidFinishNavigation(handle_2, /*has_committed=*/true);
+  // Both committed same-origin checkers should be retained.
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), 2u);
+
+  // Late unsafe verdict for `handle_1` still triggers a blocking page and
+  // clears other committed checkers.
+  CallPendingCheckerCompleted(handle_1.GetNavigationId(), phishing_url,
+                              /*proceed=*/false,
+                              /*has_post_commit_interstitial_skipped=*/true,
+                              /*all_checks_completed=*/true);
+  EXPECT_EQ(ui_manager_->DisplayBlockingPageCalledTimes(), 1);
+  EXPECT_EQ(ui_manager_->GetDisplayedResource().url, phishing_url);
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), 0u);
+}
+
+TEST_F(
+    AsyncCheckTrackerTest,
+    PendingCheckersManagement_RetainCommittedCheckerAcrossMultipleSameOriginHops) {
+  const GURL phishing_url("https://example.com/phishing");
+  const GURL hop1_url("https://example.com/hop1");
+  const GURL hop2_url("https://example.com/hop2");
+  content::MockNavigationHandle handle_1(phishing_url, main_rfh());
+  handle_1.set_is_renderer_initiated(false);
+  content::MockNavigationHandle handle_2(hop1_url, main_rfh());
+  handle_2.set_is_renderer_initiated(true);
+  content::MockNavigationHandle handle_3(hop2_url, main_rfh());
+  handle_3.set_is_renderer_initiated(true);
+
+  CallTransferUrlChecker(handle_1.GetNavigationId(), phishing_url);
+  CallDidFinishNavigation(handle_1, /*has_committed=*/true);
+  CallDidFinishNavigation(handle_2, /*has_committed=*/true);
+  CallDidFinishNavigation(handle_3, /*has_committed=*/true);
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), 1u);
+
+  CallPendingCheckerCompleted(handle_1.GetNavigationId(), phishing_url,
+                              /*proceed=*/false,
+                              /*has_post_commit_interstitial_skipped=*/true,
+                              /*all_checks_completed=*/true);
+  EXPECT_EQ(ui_manager_->DisplayBlockingPageCalledTimes(), 1);
+  EXPECT_EQ(ui_manager_->GetDisplayedResource().url, phishing_url);
+}
+
+TEST_F(
+    AsyncCheckTrackerTest,
+    PendingCheckersManagement_DeleteCommittedCheckerOnCrossOriginRendererNav) {
+  const GURL phishing_url("https://example.com/phishing");
+  const GURL other_origin_url("https://other.example/innocent");
+  content::MockNavigationHandle handle_1(phishing_url, main_rfh());
+  handle_1.set_is_renderer_initiated(false);
+  content::MockNavigationHandle handle_2(other_origin_url, main_rfh());
+  handle_2.set_is_renderer_initiated(true);
+
+  CallTransferUrlChecker(handle_1.GetNavigationId(), phishing_url);
+  CallDidFinishNavigation(handle_1, /*has_committed=*/true);
+
+  CallTransferUrlChecker(handle_2.GetNavigationId(), other_origin_url);
+  CallDidFinishNavigation(handle_2, /*has_committed=*/true);
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), 1u);
+
+  CallPendingCheckerCompleted(handle_1.GetNavigationId(), phishing_url,
+                              /*proceed=*/false,
+                              /*has_post_commit_interstitial_skipped=*/true,
+                              /*all_checks_completed=*/true);
+  EXPECT_EQ(ui_manager_->DisplayBlockingPageCalledTimes(), 0);
+}
+
+TEST_F(
+    AsyncCheckTrackerTest,
+    PendingCheckersManagement_DeleteCommittedCheckerOnBrowserInitiatedSameOriginNav) {
+  const GURL phishing_url("https://example.com/phishing");
+  const GURL innocent_url("https://example.com/innocent");
+  content::MockNavigationHandle handle_1(phishing_url, main_rfh());
+  handle_1.set_is_renderer_initiated(false);
+  content::MockNavigationHandle handle_2(innocent_url, main_rfh());
+  handle_2.set_is_renderer_initiated(false);
+
+  CallTransferUrlChecker(handle_1.GetNavigationId(), phishing_url);
+  CallDidFinishNavigation(handle_1, /*has_committed=*/true);
+
+  CallTransferUrlChecker(handle_2.GetNavigationId(), innocent_url);
+  CallDidFinishNavigation(handle_2, /*has_committed=*/true);
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), 1u);
+
+  CallPendingCheckerCompleted(handle_1.GetNavigationId(), phishing_url,
+                              /*proceed=*/false,
+                              /*has_post_commit_interstitial_skipped=*/true,
+                              /*all_checks_completed=*/true);
+  EXPECT_EQ(ui_manager_->DisplayBlockingPageCalledTimes(), 0);
+}
+
+TEST_F(
+    AsyncCheckTrackerTest,
+    PendingCheckersManagement_DeleteCommittedCheckerOnErrorPageOrOpaqueOrigin) {
+  const GURL phishing_url("https://example.com/phishing");
+  const GURL error_url("https://example.com/error");
+  content::MockNavigationHandle handle_1(phishing_url, main_rfh());
+  handle_1.set_is_renderer_initiated(false);
+  content::MockNavigationHandle handle_error(error_url, main_rfh());
+  handle_error.set_is_renderer_initiated(true);
+  handle_error.set_is_error_page(true);
+
+  CallTransferUrlChecker(handle_1.GetNavigationId(), phishing_url);
+  CallDidFinishNavigation(handle_1, /*has_committed=*/true);
+  CallDidFinishNavigation(handle_error, /*has_committed=*/true);
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), 0u);
+
+  // Opaque origins must also not retain prior checkers.
+  const GURL opaque_url("about:blank");
+  content::MockNavigationHandle handle_2(phishing_url, main_rfh());
+  handle_2.set_is_renderer_initiated(false);
+  content::MockNavigationHandle handle_opaque(opaque_url, main_rfh());
+  handle_opaque.set_is_renderer_initiated(true);
+
+  CallTransferUrlChecker(handle_2.GetNavigationId(), phishing_url);
+  CallDidFinishNavigation(handle_2, /*has_committed=*/true);
+  CallDidFinishNavigation(handle_opaque, /*has_committed=*/true);
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), 0u);
+}
+
+TEST_F(AsyncCheckTrackerTest,
+       PendingCheckersManagement_DeleteCommittedCheckerWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kSafeBrowsingRetainSameOriginAsyncCheck);
+
+  const GURL phishing_url("https://example.com/phishing");
+  const GURL innocent_url("https://example.com/innocent");
+  content::MockNavigationHandle handle_1(phishing_url, main_rfh());
+  handle_1.set_is_renderer_initiated(false);
+  content::MockNavigationHandle handle_2(innocent_url, main_rfh());
+  handle_2.set_is_renderer_initiated(true);
+
+  CallTransferUrlChecker(handle_1.GetNavigationId(), phishing_url);
+  CallDidFinishNavigation(handle_1, /*has_committed=*/true);
+
+  CallTransferUrlChecker(handle_2.GetNavigationId(), innocent_url);
+  CallDidFinishNavigation(handle_2, /*has_committed=*/true);
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), 1u);
+
+  CallPendingCheckerCompleted(handle_1.GetNavigationId(), phishing_url,
+                              /*proceed=*/false,
+                              /*has_post_commit_interstitial_skipped=*/true,
+                              /*all_checks_completed=*/true);
+  EXPECT_EQ(ui_manager_->DisplayBlockingPageCalledTimes(), 0);
+}
+
+TEST_F(AsyncCheckTrackerTest,
+       PendingCheckersManagement_CommittedFailurePreservesUncommittedChecker) {
+  const GURL phishing_url("https://example.com/phishing");
+  const GURL second_url("https://example.com/second");
+  const GURL uncommitted_url("https://other.test/next");
+  content::MockNavigationHandle handle_1(phishing_url, main_rfh());
+  handle_1.set_is_renderer_initiated(false);
+  content::MockNavigationHandle handle_2(second_url, main_rfh());
+  handle_2.set_is_renderer_initiated(true);
+  content::MockNavigationHandle handle_3(uncommitted_url, main_rfh());
+  handle_3.set_is_renderer_initiated(false);
+
+  CallTransferUrlChecker(handle_1.GetNavigationId(), phishing_url);
+  CallDidFinishNavigation(handle_1, /*has_committed=*/true);
+
+  CallTransferUrlChecker(handle_2.GetNavigationId(), second_url);
+  CallDidFinishNavigation(handle_2, /*has_committed=*/true);
+
+  // A newer navigation reaches WillProcessResponse and transfers its checker
+  // before committing.
+  CallTransferUrlChecker(handle_3.GetNavigationId(), uncommitted_url);
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), 3u);
+
+  // Failing the retained committed checker clears committed checkers
+  // (`handle_1` and `handle_2`) while preserving the uncommitted checker
+  // (`handle_3`).
+  CallPendingCheckerCompleted(handle_1.GetNavigationId(), phishing_url,
+                              /*proceed=*/false,
+                              /*has_post_commit_interstitial_skipped=*/false,
+                              /*all_checks_completed=*/true);
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), 1u);
+
+  // `handle_2` was cleared and no longer triggers a blocking page.
+  CallPendingCheckerCompleted(handle_2.GetNavigationId(), second_url,
+                              /*proceed=*/false,
+                              /*has_post_commit_interstitial_skipped=*/true,
+                              /*all_checks_completed=*/true);
+  EXPECT_EQ(ui_manager_->DisplayBlockingPageCalledTimes(), 0);
+
+  // If `handle_3` wins the commit race against the post-commit interstitial,
+  // its async checker is still present and can show its own interstitial.
+  CallDidFinishNavigation(handle_3, /*has_committed=*/true);
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), 1u);
+  CallPendingCheckerCompleted(handle_3.GetNavigationId(), uncommitted_url,
+                              /*proceed=*/false,
+                              /*has_post_commit_interstitial_skipped=*/true,
+                              /*all_checks_completed=*/true);
+  EXPECT_EQ(ui_manager_->DisplayBlockingPageCalledTimes(), 1);
+  EXPECT_EQ(ui_manager_->GetDisplayedResource().url, uncommitted_url);
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), 0u);
+}
+
+TEST_F(AsyncCheckTrackerTest,
+       PendingCheckersManagement_CapRetainedCommittedCheckers) {
+  const size_t cap = MaxRetainedCommittedCheckers();
+  std::vector<std::unique_ptr<content::MockNavigationHandle>> handles;
+  std::vector<GURL> urls;
+  handles.reserve(cap + 2);
+  urls.reserve(cap + 2);
+
+  for (size_t i = 0; i < cap + 2; ++i) {
+    GURL nav_url("https://example.com/hop_" + base::NumberToString(i));
+    auto handle =
+        std::make_unique<content::MockNavigationHandle>(nav_url, main_rfh());
+    handle->set_is_renderer_initiated(i > 0);
+    CallTransferUrlChecker(handle->GetNavigationId(), nav_url);
+    CallDidFinishNavigation(*handle, /*has_committed=*/true);
+    urls.push_back(nav_url);
+    handles.push_back(std::move(handle));
+  }
+
+  // The earliest `cap` committed checkers plus the currently committed
+  // navigation (`cap + 1`) remain; the overflow intermediate checker at index
+  // `cap` was dropped once superseded.
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), cap + 1);
+
+  // Overflow intermediate checker is gone.
+  CallPendingCheckerCompleted(handles[cap]->GetNavigationId(), urls[cap],
+                              /*proceed=*/false,
+                              /*has_post_commit_interstitial_skipped=*/true,
+                              /*all_checks_completed=*/true);
+  EXPECT_EQ(ui_manager_->DisplayBlockingPageCalledTimes(), 0);
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), cap + 1);
+
+  // Earliest landing page checker (`handles[0]`) is still retained and shows a
+  // blocking page (clearing remaining checkers).
+  CallPendingCheckerCompleted(handles[0]->GetNavigationId(), urls[0],
+                              /*proceed=*/false,
+                              /*has_post_commit_interstitial_skipped=*/true,
+                              /*all_checks_completed=*/true);
+  EXPECT_EQ(ui_manager_->DisplayBlockingPageCalledTimes(), 1);
+  EXPECT_EQ(ui_manager_->GetDisplayedResource().url, urls[0]);
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), 0u);
+}
+
+TEST_F(AsyncCheckTrackerTest, IsNavigationSuperseded) {
+  const GURL first_url("https://example.com/first");
+  const GURL second_url("https://example.com/second");
+  const GURL subframe_url("https://example.com/subframe");
+  content::MockNavigationHandle handle_1(first_url, main_rfh());
+  content::MockNavigationHandle handle_2(second_url, main_rfh());
+  content::MockNavigationHandle handle_subframe(subframe_url, main_rfh());
+  handle_subframe.set_is_in_primary_main_frame(false);
+  content::MockNavigationHandle handle_error(second_url, main_rfh());
+  handle_error.set_is_error_page(true);
+
+  // Uncommitted navigations are not superseded.
+  EXPECT_FALSE(tracker_->IsNavigationSuperseded(handle_1.GetNavigationId()));
+
+  // The currently committed primary main-frame navigation is not superseded.
+  CallDidFinishNavigation(handle_1, /*has_committed=*/true);
+  EXPECT_FALSE(tracker_->IsNavigationSuperseded(handle_1.GetNavigationId()));
+
+  // A committed subframe navigation is not treated as superseded.
+  CallDidFinishNavigation(handle_subframe, /*has_committed=*/true);
+  EXPECT_FALSE(
+      tracker_->IsNavigationSuperseded(handle_subframe.GetNavigationId()));
+
+  // Once a subsequent non-error primary main-frame navigation commits, the
+  // earlier primary main-frame navigation becomes superseded.
+  CallDidFinishNavigation(handle_2, /*has_committed=*/true);
+  EXPECT_TRUE(tracker_->IsNavigationSuperseded(handle_1.GetNavigationId()));
+  EXPECT_FALSE(tracker_->IsNavigationSuperseded(handle_2.GetNavigationId()));
+
+  // A post-commit error page does not mark the blocked page (`handle_2`) as
+  // superseded, while `handle_1` remains superseded.
+  CallDidFinishNavigation(handle_error, /*has_committed=*/true);
+  EXPECT_TRUE(tracker_->IsNavigationSuperseded(handle_1.GetNavigationId()));
+  EXPECT_FALSE(tracker_->IsNavigationSuperseded(handle_2.GetNavigationId()));
+}
+
 class AsyncCheckTrackerTestObserver : public AsyncCheckTracker::Observer {
  public:
   void OnAsyncSafeBrowsingCheckCompleted() override {
@@ -739,6 +1046,43 @@ TEST_F(AsyncCheckTrackerObserverTest, AsyncCheckTrackerDeletedWhileObserving) {
   // Ensure that the observer is auto removed after the tracker is deleted.
   EXPECT_FALSE(observer_.IsInObserverList());
   EXPECT_EQ(observer_.TrackerDestructedTimes(), 1);
+}
+
+TEST_F(AsyncCheckTrackerObserverTest,
+       SupersededRetainedCheckerDoesNotNotifyObservers) {
+  tracker_->AddObserver(&observer_);
+
+  const GURL first_url("https://example.com/first");
+  const GURL second_url("https://example.com/second");
+  content::MockNavigationHandle handle_1(first_url, main_rfh());
+  handle_1.set_is_renderer_initiated(false);
+  content::MockNavigationHandle handle_2(second_url, main_rfh());
+  handle_2.set_is_renderer_initiated(true);
+
+  CallTransferUrlChecker(handle_1.GetNavigationId(), first_url);
+  CallDidFinishNavigation(handle_1, /*has_committed=*/true);
+
+  CallTransferUrlChecker(handle_2.GetNavigationId(), second_url);
+  CallDidFinishNavigation(handle_2, /*has_committed=*/true);
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), 2u);
+
+  // Completing the superseded retained checker must not fire observers that
+  // assume the notification belongs to the currently committed page.
+  CallPendingCheckerCompleted(handle_1.GetNavigationId(), first_url,
+                              /*proceed=*/true,
+                              /*has_post_commit_interstitial_skipped=*/false,
+                              /*all_checks_completed=*/true);
+  EXPECT_EQ(observer_.AsyncCheckCompletedTimes(), 0);
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), 1u);
+
+  // Completing the currently committed navigation's checker still notifies
+  // observers.
+  CallPendingCheckerCompleted(handle_2.GetNavigationId(), second_url,
+                              /*proceed=*/true,
+                              /*has_post_commit_interstitial_skipped=*/false,
+                              /*all_checks_completed=*/true);
+  EXPECT_EQ(observer_.AsyncCheckCompletedTimes(), 1);
+  EXPECT_EQ(tracker_->PendingCheckersSizeForTesting(), 0u);
 }
 
 }  // namespace safe_browsing

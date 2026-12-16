@@ -35,6 +35,14 @@ content::NavigationEntry* GetNavigationEntryForLocator(
                                                threat_type, threat_source)) {
     return web_contents->GetController().GetPendingEntry();
   }
+  // If a retained async check for an earlier committed primary main-frame
+  // navigation completes after a subsequent navigation has committed,
+  // GetLastCommittedEntry() belongs to the newer navigation rather than this
+  // resource.
+  if (AsyncCheckTracker::IsMainPageNavigationSuperseded(rfh_locator,
+                                                        navigation_id)) {
+    return nullptr;
+  }
   // If a safebrowsing hit occurs on a subresource load, or on a main frame
   // after the navigation is committed, the last committed navigation entry
   // refers to the page with the hit. Note that there may concurrently be an

@@ -21,11 +21,13 @@
 #include "components/safe_browsing/content/browser/interstitials/safe_browsing_blocking_page_factory.h"
 #include "components/safe_browsing/content/browser/interstitials/safe_browsing_controller_client.h"
 #include "components/safe_browsing/content/browser/triggers/trigger_manager.h"
+#include "components/safe_browsing/content/browser/url_checker/async_check_tracker.h"
 #include "components/safe_browsing/core/browser/db/sb_protocol_manager_util.h"
 #include "components/safe_browsing/core/browser/db/util.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/security_interstitials/content/security_interstitial_controller_client.h"
+#include "components/security_interstitials/content/security_interstitial_tab_helper.h"
 #include "components/security_interstitials/content/settings_page_helper.h"
 #include "components/security_interstitials/core/base_safe_browsing_error_ui.h"
 #include "components/security_interstitials/core/metrics_helper.h"
@@ -41,6 +43,7 @@
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "content/public/common/referrer.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
@@ -279,6 +282,21 @@ class FakeSafeBrowsingUIManager : public SafeBrowsingUIManager {
                               std::move(blocking_page_factory),
                               default_safe_page) {}
 
+  void CreateAndSendClientSafeBrowsingWarningShownReport(
+      const security_interstitials::UnsafeResource& resource) override {
+    warning_shown_report_count_++;
+    SafeBrowsingUIManager::CreateAndSendClientSafeBrowsingWarningShownReport(
+        resource);
+  }
+
+  void MaybeSendClientSafeBrowsingWarningShownReport(
+      std::unique_ptr<ClientSafeBrowsingReportRequest> report,
+      content::WebContents* web_contents) override {
+    warning_shown_reports_.push_back(*report);
+    SafeBrowsingUIManager::MaybeSendClientSafeBrowsingWarningShownReport(
+        std::move(report), web_contents);
+  }
+
   void AttachThreatDetailsAndLaunchSurvey(
       content::BrowserContext* browser_context,
       std::unique_ptr<ClientSafeBrowsingReportRequest> report,
@@ -290,10 +308,19 @@ class FakeSafeBrowsingUIManager : public SafeBrowsingUIManager {
     return survey_reports_;
   }
 
+  int warning_shown_report_count() const { return warning_shown_report_count_; }
+
+  const std::vector<ClientSafeBrowsingReportRequest>& warning_shown_reports()
+      const {
+    return warning_shown_reports_;
+  }
+
  private:
   ~FakeSafeBrowsingUIManager() override = default;
 
   std::vector<SurveyReportParams> survey_reports_;
+  std::vector<ClientSafeBrowsingReportRequest> warning_shown_reports_;
+  int warning_shown_report_count_ = 0;
 };
 
 class SafeBrowsingUIManagerTest : public content::RenderViewHostTestHarness {
@@ -1369,6 +1396,170 @@ TEST_F(SafeBrowsingUIManagerTest,
   EXPECT_EQ(GetAllowlistedThreatType(url, /*entry=*/nullptr,
                                      /*allowlist_only=*/false),
             std::nullopt);
+}
+
+TEST_F(
+    SafeBrowsingUIManagerTest,
+    DisplayBlockingPage_PostCommitInterstitialAlreadyPendingDoesNotLeakAllowlistOrReport) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      kCreateWarningShownClientSafeBrowsingReports);
+
+  AsyncCheckTracker::GetOrCreateForWebContents(web_contents(), ui_manager());
+
+  const GURL first_url("https://www.malware.com/first");
+  auto nav_1 = content::NavigationSimulator::CreateBrowserInitiated(
+      first_url, web_contents());
+  nav_1->Start();
+  const int64_t nav_id_1 = nav_1->GetNavigationHandle()->GetNavigationId();
+  nav_1->Commit();
+
+  const GURL second_url("https://www.malware.com/second");
+  auto nav_2 = content::NavigationSimulator::CreateRendererInitiated(
+      second_url, main_rfh());
+  nav_2->Start();
+  const int64_t nav_id_2 = nav_2->GetNavigationHandle()->GetNavigationId();
+  nav_2->Commit();
+
+  security_interstitials::UnsafeResource resource_1 =
+      MakeUnsafeResource(first_url.spec().c_str());
+  resource_1.navigation_id = nav_id_1;
+  resource_1.threat_source = ThreatSource::URL_REAL_TIME_CHECK;
+  SafeBrowsingCallbackWaiter waiter_1;
+  resource_1.callback =
+      base::BindRepeating(&SafeBrowsingCallbackWaiter::OnBlockingPageDone,
+                          base::Unretained(&waiter_1));
+  resource_1.callback_sequence = content::GetUIThreadTaskRunner({});
+
+  ui_manager()->DisplayBlockingPage(resource_1);
+  waiter_1.WaitForCallback();
+  EXPECT_TRUE(waiter_1.callback_called());
+  EXPECT_FALSE(waiter_1.proceed());
+  EXPECT_FALSE(waiter_1.showed_interstitial());
+  EXPECT_FALSE(waiter_1.has_post_commit_interstitial_skipped());
+  EXPECT_EQ(ui_manager()->warning_shown_report_count(), 1);
+
+  auto* interstitial_helper =
+      security_interstitials::SecurityInterstitialTabHelper::FromWebContents(
+          web_contents());
+  ASSERT_TRUE(interstitial_helper);
+  ASSERT_TRUE(interstitial_helper->HasPendingOrActiveInterstitial());
+
+  // A second post-commit failure on the same host while the first interstitial
+  // is pending must still run its callback, without logging a second report or
+  // adding a leaked pending allowlist entry.
+  security_interstitials::UnsafeResource resource_2 =
+      MakeUnsafeResource(second_url.spec().c_str());
+  resource_2.navigation_id = nav_id_2;
+  resource_2.threat_source = ThreatSource::URL_REAL_TIME_CHECK;
+  SafeBrowsingCallbackWaiter waiter_2;
+  resource_2.callback =
+      base::BindRepeating(&SafeBrowsingCallbackWaiter::OnBlockingPageDone,
+                          base::Unretained(&waiter_2));
+  resource_2.callback_sequence = content::GetUIThreadTaskRunner({});
+
+  ui_manager()->DisplayBlockingPage(resource_2);
+  waiter_2.WaitForCallback();
+  EXPECT_TRUE(waiter_2.callback_called());
+  EXPECT_FALSE(waiter_2.proceed());
+  EXPECT_FALSE(waiter_2.showed_interstitial());
+  EXPECT_FALSE(waiter_2.has_post_commit_interstitial_skipped());
+  EXPECT_EQ(ui_manager()->warning_shown_report_count(), 1);
+
+  // A single "Back to safety" (proceed = false) for the first interstitial
+  // must completely clear the host from the pending allowlist.
+  ui_manager()->OnBlockingPageDone({resource_1}, /*proceed=*/false,
+                                   web_contents(), first_url,
+                                   /*showed_interstitial=*/true);
+  SBThreatType threat_type = SBThreatType::SB_THREAT_TYPE_SAFE;
+  EXPECT_FALSE(ui_manager()->IsUrlAllowlistedOrPendingForWebContents(
+      first_url, /*entry=*/nullptr, web_contents(), /*allowlist_only=*/false,
+      &threat_type));
+}
+
+TEST_F(SafeBrowsingUIManagerTest,
+       IsAllowlisted_BypassedCrossHostRedirectSourceAfterSameOriginNav) {
+  AsyncCheckTracker::GetOrCreateForWebContents(web_contents(), ui_manager());
+
+  // User already bypassed `kRedirectURL` in this tab.
+  AddToAllowlistForMalware(kRedirectURL, /*pending=*/false);
+
+  // Navigation 1 redirects from `kRedirectURL` to `https://www.good.com/a`.
+  const GURL good_a("https://www.good.com/a");
+  auto nav_1 = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL(kRedirectURL), web_contents());
+  nav_1->Start();
+  const int64_t nav_id_1 = nav_1->GetNavigationHandle()->GetNavigationId();
+  nav_1->Redirect(good_a);
+  nav_1->Commit();
+
+  // Navigation 2 commits `https://www.good.com/b`, replacing the last
+  // committed NavigationEntry's redirect chain.
+  const GURL good_b("https://www.good.com/b");
+  auto nav_2 =
+      content::NavigationSimulator::CreateRendererInitiated(good_b, main_rfh());
+  nav_2->Start();
+  nav_2->Commit();
+
+  security_interstitials::UnsafeResource resource =
+      MakeUnsafeResource(kRedirectURL);
+  resource.navigation_id = nav_id_1;
+  resource.threat_source = ThreatSource::URL_REAL_TIME_CHECK;
+  EXPECT_TRUE(IsAllowlisted(resource));
+}
+
+TEST_F(SafeBrowsingUIManagerTest,
+       WarningShownReport_SupersededNavigationDoesNotAttributeNewerPage) {
+  AsyncCheckTracker::GetOrCreateForWebContents(web_contents(), ui_manager());
+
+  const GURL first_url("https://www.malware.com/first");
+  auto nav_1 = content::NavigationSimulator::CreateBrowserInitiated(
+      first_url, web_contents());
+  nav_1->Start();
+  const int64_t nav_id_1 = nav_1->GetNavigationHandle()->GetNavigationId();
+  nav_1->Commit();
+
+  const GURL second_url("https://www.malware.com/second");
+  auto nav_2 = content::NavigationSimulator::CreateRendererInitiated(
+      second_url, main_rfh());
+  nav_2->Start();
+  const int64_t nav_id_2 = nav_2->GetNavigationHandle()->GetNavigationId();
+  nav_2->Commit();
+  web_contents()->GetController().GetLastCommittedEntry()->SetReferrer(
+      content::Referrer(first_url, network::mojom::ReferrerPolicy::kDefault));
+
+  // A retained resource for the superseded navigation must not fall back to
+  // `nav_2`'s NavigationEntry or attribute `nav_2`'s URL/referrer in the
+  // WARNING_SHOWN report.
+  security_interstitials::UnsafeResource resource_1 =
+      MakeUnsafeResource(first_url.spec().c_str());
+  resource_1.navigation_id = nav_id_1;
+  resource_1.threat_source = ThreatSource::URL_REAL_TIME_CHECK;
+  resource_1.is_async_check = true;
+  EXPECT_EQ(unsafe_resource_util::GetNavigationEntryForResource(resource_1),
+            nullptr);
+  ui_manager()->CreateAndSendClientSafeBrowsingWarningShownReport(resource_1);
+  ASSERT_EQ(ui_manager()->warning_shown_reports().size(), 1u);
+  EXPECT_EQ(ui_manager()->warning_shown_reports()[0].url(), first_url.spec());
+  EXPECT_FALSE(ui_manager()->warning_shown_reports()[0].has_page_url());
+  EXPECT_FALSE(ui_manager()->warning_shown_reports()[0].has_referrer_url());
+
+  // The currently committed navigation still resolves its NavigationEntry and
+  // populates page_url and referrer_url.
+  security_interstitials::UnsafeResource resource_2 =
+      MakeUnsafeResource(second_url.spec().c_str());
+  resource_2.navigation_id = nav_id_2;
+  resource_2.threat_source = ThreatSource::URL_REAL_TIME_CHECK;
+  resource_2.is_async_check = true;
+  EXPECT_NE(unsafe_resource_util::GetNavigationEntryForResource(resource_2),
+            nullptr);
+  ui_manager()->CreateAndSendClientSafeBrowsingWarningShownReport(resource_2);
+  ASSERT_EQ(ui_manager()->warning_shown_reports().size(), 2u);
+  EXPECT_EQ(ui_manager()->warning_shown_reports()[1].url(), second_url.spec());
+  EXPECT_EQ(ui_manager()->warning_shown_reports()[1].page_url(),
+            second_url.spec());
+  EXPECT_EQ(ui_manager()->warning_shown_reports()[1].referrer_url(),
+            first_url.spec());
 }
 
 TEST(BaseBlockingPageReportingInfoTest, ClientSideDetectionBillingScamVerdict) {

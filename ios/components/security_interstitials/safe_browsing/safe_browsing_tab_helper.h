@@ -14,7 +14,6 @@
 #include <vector>
 
 #include "base/containers/unique_ptr_adapters.h"
-#include "base/feature_list.h"
 #import "base/functional/function_ref.h"
 #import "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
@@ -39,12 +38,6 @@ class NavigationContext;
 
 class SafeBrowsingClient;
 @protocol SafeBrowsingTabHelperDelegate;
-
-// Retains incomplete asynchronous main-frame Safe Browsing queries from a
-// superseded committed document across renderer-initiated, same-origin
-// cross-document navigations so late verdicts continue to be processed.
-// Declared here for unit tests.
-BASE_DECLARE_FEATURE(kSafeBrowsingRetainSameOriginAsyncQueries);
 
 // Used to identify which redirect chain logic branch should be used. For
 // example, `kPendingMainFrame` will use logic related to

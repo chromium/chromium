@@ -40,9 +40,6 @@
 using safe_browsing::SafeBrowsingUrlCheckerImpl;
 using security_interstitials::UnsafeResource;
 
-BASE_FEATURE(kSafeBrowsingRetainSameOriginAsyncQueries,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 namespace {
 
 // Returns whether `error` represents a Safe Browsing error page.
@@ -1184,7 +1181,7 @@ void SafeBrowsingTabHelper::PolicyDecider::MaybeRetainSupersededAsyncQueries(
     bool is_renderer_initiated,
     const url::Origin& new_origin) {
   if (!base::FeatureList::IsEnabled(
-          kSafeBrowsingRetainSameOriginAsyncQueries) ||
+          safe_browsing::kSafeBrowsingRetainSameOriginAsyncQueries) ||
       is_error_page || is_cancelled_request_commit ||
       // WKWebView swipe-back BFCache restores are reported as
       // renderer-initiated with no user gesture by `ios/web`, so same-origin

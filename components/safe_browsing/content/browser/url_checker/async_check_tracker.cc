@@ -4,11 +4,15 @@
 
 #include "components/safe_browsing/content/browser/url_checker/async_check_tracker.h"
 
+#include <utility>
+
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "build/build_config.h"
 #include "components/safe_browsing/content/browser/interstitials/base_ui_manager.h"
 #include "components/safe_browsing/content/browser/interstitials/content_unsafe_resource_util.h"
+#include "components/safe_browsing/core/common/features.h"
 #include "components/security_interstitials/core/unsafe_resource_locator.h"
 #include "content/public/browser/browser_thread.h"
 
@@ -61,6 +65,27 @@ bool AsyncCheckTracker::IsMainPageLoadPending(
 }
 
 // static
+bool AsyncCheckTracker::IsMainPageResourceNavigationSuperseded(
+    const security_interstitials::UnsafeResource& resource) {
+  return IsMainPageNavigationSuperseded(resource.rfh_locator,
+                                        resource.navigation_id);
+}
+
+// static
+bool AsyncCheckTracker::IsMainPageNavigationSuperseded(
+    const security_interstitials::UnsafeResourceLocator& rfh_locator,
+    const std::optional<int64_t>& navigation_id) {
+  content::WebContents* web_contents =
+      unsafe_resource_util::GetWebContentsForLocator(rfh_locator);
+  if (web_contents && AsyncCheckTracker::FromWebContents(web_contents) &&
+      navigation_id.has_value()) {
+    return AsyncCheckTracker::FromWebContents(web_contents)
+        ->IsNavigationSuperseded(navigation_id.value());
+  }
+  return false;
+}
+
+// static
 std::optional<base::TimeTicks>
 AsyncCheckTracker::GetBlockedPageCommittedTimestamp(
     const security_interstitials::UnsafeResource& resource) {
@@ -83,6 +108,7 @@ AsyncCheckTracker::AsyncCheckTracker(content::WebContents* web_contents,
           kNavigationTimestampsSizeThreshold) {}
 
 AsyncCheckTracker::~AsyncCheckTracker() {
+  retained_committed_checkers_.clear();
   if (!pending_checkers_.empty()) {
     pending_checkers_.clear();
     MaybeCallOnAllCheckersCompletedCallback();
@@ -122,6 +148,13 @@ void AsyncCheckTracker::PendingCheckerCompleted(
   if (!pending_checkers_.contains(navigation_id)) {
     return;
   }
+  const bool is_superseded_committed_checker =
+      retained_committed_checkers_.contains(navigation_id);
+  const bool is_committed_primary_main_frame_check_failed =
+      !result.proceed &&
+      (is_superseded_committed_checker ||
+       (last_committed_navigation_id_.has_value() &&
+        navigation_id == last_committed_navigation_id_.value()));
   if (!result.proceed) {
     base::UmaHistogramBoolean(
         "SafeBrowsing.AsyncCheck.HasPostCommitInterstitialSkipped",
@@ -137,14 +170,21 @@ void AsyncCheckTracker::PendingCheckerCompleted(
           pending_checkers_[navigation_id]->GetRedirectChain(), navigation_id);
     }
   }
-  if (!result.proceed || result.all_checks_completed) {
+  if (is_committed_primary_main_frame_check_failed) {
+    // A committed primary main-frame check failed and is triggering a
+    // post-commit interstitial. Clear committed primary main-frame checkers so
+    // concurrent retained checks do not race into DisplayBlockingPage(), while
+    // preserving uncommitted checkers for newer in-flight navigations that
+    // might win the commit race.
+    DeleteCommittedPrimaryMainFrameCheckers(navigation_id);
+  } else if (!result.proceed || result.all_checks_completed) {
     // No need to keep the checker around if proceed is false. We
     // cannot delete the checker if all_checks_completed is false and
     // proceed is true, because PendingCheckerCompleted may be called multiple
     // times during server redirects.
     MaybeDeleteChecker(navigation_id);
   }
-  if (result.all_checks_completed) {
+  if (result.all_checks_completed && !is_superseded_committed_checker) {
     for (auto& observer : observers_) {
       observer.OnAsyncSafeBrowsingCheckCompleted();
     }
@@ -155,12 +195,23 @@ bool AsyncCheckTracker::IsNavigationPending(int64_t navigation_id) {
   return !committed_navigation_timestamps_.contains(navigation_id);
 }
 
+bool AsyncCheckTracker::IsNavigationSuperseded(int64_t navigation_id) const {
+  auto it = committed_navigation_timestamps_.find(navigation_id);
+  if (it == committed_navigation_timestamps_.end() ||
+      !it->second.is_primary_main_frame) {
+    return false;
+  }
+  return last_committed_non_error_navigation_id_.has_value() &&
+         last_committed_non_error_navigation_id_.value() != navigation_id;
+}
+
 std::optional<base::TimeTicks>
 AsyncCheckTracker::GetNavigationCommittedTimestamp(int64_t navigation_id) {
-  if (!committed_navigation_timestamps_.contains(navigation_id)) {
+  auto it = committed_navigation_timestamps_.find(navigation_id);
+  if (it == committed_navigation_timestamps_.end()) {
     return std::nullopt;
   }
-  return committed_navigation_timestamps_[navigation_id];
+  return it->second.timestamp;
 }
 
 void AsyncCheckTracker::DidFinishNavigation(content::NavigationHandle* handle) {
@@ -171,7 +222,8 @@ void AsyncCheckTracker::DidFinishNavigation(content::NavigationHandle* handle) {
     // an async check is performed on the current WebContents (so
     // AsyncCheckTracker is created) and then a prerendered navigation starts
     // on the same WebContents.
-    committed_navigation_timestamps_[navigation_id] = base::TimeTicks::Now();
+    committed_navigation_timestamps_[navigation_id] = {
+        base::TimeTicks::Now(), handle->IsInPrimaryMainFrame()};
     if (committed_navigation_timestamps_.size() >
         navigation_timestamps_size_threshold_) {
       content::GetUIThreadTaskRunner({})->PostTask(
@@ -198,15 +250,44 @@ void AsyncCheckTracker::DidFinishNavigation(content::NavigationHandle* handle) {
     return;
   }
 
-  // A new primary main frame page has committed, so remove the checker for the
-  // previously committed page if it is still pending. Retain checkers for this
-  // navigation and any other navigations that have not finished yet (for
-  // example, a navigation queued behind this commit).
+  const url::Origin new_origin = handle->IsErrorPage()
+                                     ? url::Origin()
+                                     : url::Origin::Create(handle->GetURL());
+  const bool should_retain_committed =
+      base::FeatureList::IsEnabled(kSafeBrowsingRetainSameOriginAsyncCheck) &&
+      handle->IsRendererInitiated() && !new_origin.opaque() &&
+      !last_committed_origin_.opaque() &&
+      last_committed_origin_.IsSameOriginWith(new_origin);
+
+  // A new primary main frame page has committed. Either retain the previous
+  // page's pending checker (up to `kMaxRetainedCommittedCheckers`, preserving
+  // the earliest hops so a same-origin navigation loop cannot evict an initial
+  // flagged landing page) when the new commit is a renderer-initiated,
+  // same-origin navigation, or delete all committed primary main-frame
+  // checkers. Checkers for this navigation and any other in-flight uncommitted
+  // navigations remain untouched.
   if (last_committed_navigation_id_.has_value()) {
     CHECK_NE(last_committed_navigation_id_.value(), navigation_id);
-    MaybeDeleteChecker(last_committed_navigation_id_.value());
+  }
+  if (should_retain_committed) {
+    if (last_committed_navigation_id_.has_value()) {
+      int64_t previous_navigation_id = last_committed_navigation_id_.value();
+      if (pending_checkers_.contains(previous_navigation_id) &&
+          retained_committed_checkers_.size() < kMaxRetainedCommittedCheckers) {
+        retained_committed_checkers_.insert(previous_navigation_id);
+      } else {
+        MaybeDeleteChecker(previous_navigation_id);
+      }
+    }
+  } else {
+    DeleteCommittedPrimaryMainFrameCheckers(
+        /*extra_navigation_id=*/std::nullopt);
   }
   last_committed_navigation_id_ = navigation_id;
+  if (!handle->IsErrorPage()) {
+    last_committed_non_error_navigation_id_ = navigation_id;
+  }
+  last_committed_origin_ = new_origin;
 
   if (!show_interstitial_after_finish_navigation_per_id_.contains(
           navigation_id)) {
@@ -256,6 +337,7 @@ void AsyncCheckTracker::DisplayBlockingPage(UnsafeResource resource) {
 }
 
 void AsyncCheckTracker::MaybeDeleteChecker(int64_t navigation_id) {
+  retained_committed_checkers_.erase(navigation_id);
   if (!pending_checkers_.contains(navigation_id)) {
     return;
   }
@@ -264,12 +346,27 @@ void AsyncCheckTracker::MaybeDeleteChecker(int64_t navigation_id) {
   MaybeCallOnAllCheckersCompletedCallback();
 }
 
+void AsyncCheckTracker::DeleteCommittedPrimaryMainFrameCheckers(
+    std::optional<int64_t> extra_navigation_id) {
+  base::flat_set<int64_t> retained_ids =
+      std::exchange(retained_committed_checkers_, {});
+  for (int64_t retained_id : retained_ids) {
+    MaybeDeleteChecker(retained_id);
+  }
+  if (last_committed_navigation_id_.has_value()) {
+    MaybeDeleteChecker(last_committed_navigation_id_.value());
+  }
+  if (extra_navigation_id.has_value()) {
+    MaybeDeleteChecker(extra_navigation_id.value());
+  }
+}
+
 void AsyncCheckTracker::DeleteExpiredNavigationTimestamps() {
-  base::EraseIf(committed_navigation_timestamps_,
-                [&](const auto& id_timestamp_pair) {
-                  return base::TimeTicks::Now() - id_timestamp_pair.second >
-                         kNavigationTimestampExpiration;
-                });
+  base::EraseIf(
+      committed_navigation_timestamps_, [&](const auto& id_info_pair) {
+        return base::TimeTicks::Now() - id_info_pair.second.timestamp >
+               kNavigationTimestampExpiration;
+      });
 }
 
 void AsyncCheckTracker::AddObserver(Observer* observer) {

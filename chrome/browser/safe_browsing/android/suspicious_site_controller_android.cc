@@ -94,7 +94,15 @@ SuspiciousSiteControllerAndroid::~SuspiciousSiteControllerAndroid() {
 void SuspiciousSiteControllerAndroid::ShowForWebContents(
     content::WebContents* web_contents,
     const security_interstitials::UnsafeResource& resource) {
+  auto* tracker = AsyncCheckTracker::FromWebContents(web_contents);
   if (FromWebContents(web_contents)) {
+    // Do not let a verdict for an already-committed navigation (such as a
+    // retained earlier hop or a subsequent already-committed same-origin hop)
+    // tear down an existing active, dismissed, or newly staged controller.
+    if (tracker && resource.navigation_id.has_value() &&
+        !tracker->IsNavigationPending(resource.navigation_id.value())) {
+      return;
+    }
     web_contents->RemoveUserData(UserDataKey());
   }
   CreateForWebContents(web_contents);
@@ -103,7 +111,6 @@ void SuspiciousSiteControllerAndroid::ShowForWebContents(
   controller->navigation_id_ = resource.navigation_id;
   controller->is_suspended_ = true;
 
-  auto* tracker = AsyncCheckTracker::FromWebContents(web_contents);
   if (tracker && !controller->async_check_observation_.IsObserving()) {
     controller->async_check_observation_.Observe(tracker);
   }
@@ -161,7 +168,7 @@ void SuspiciousSiteControllerAndroid::
 }
 
 void SuspiciousSiteControllerAndroid::MaybeShowDialog() {
-  if (!web_contents() || !navigation_id_.has_value()) {
+  if (!web_contents() || !navigation_id_.has_value() || !is_suspended_) {
     return;
   }
 
@@ -249,6 +256,9 @@ void SuspiciousSiteControllerAndroid::ShowDialog() {
     return;
   }
 
+  // Stop observing AsyncCheckTracker once the warning is shown so a later
+  // completion for another navigation cannot recreate or re-open the dialog.
+  async_check_observation_.Reset();
   dialog_shown_time_ = base::TimeTicks::Now();
   SafeBrowsingService* sb_service = g_browser_process->safe_browsing_service();
   if (sb_service && sb_service->ui_manager()) {
@@ -267,8 +277,15 @@ void SuspiciousSiteControllerAndroid::ShowDialog() {
   // warning session.
   CHECK(resource_.has_value() && resource_->url.is_valid());
   current_suspicious_url_ = resource_->url;
-  if (auto* entry = web_contents()->GetController().GetLastCommittedEntry()) {
-    current_referrer_url_ = entry->GetReferrer().url;
+  current_referrer_url_ = GURL();
+  auto* tracker = AsyncCheckTracker::FromWebContents(web_contents());
+  const bool is_superseded =
+      tracker && navigation_id_.has_value() &&
+      tracker->IsNavigationSuperseded(navigation_id_.value());
+  if (!is_superseded) {
+    if (auto* entry = web_contents()->GetController().GetLastCommittedEntry()) {
+      current_referrer_url_ = entry->GetReferrer().url;
+    }
   }
 
   // Pre-fetch repeat visit count right after populating

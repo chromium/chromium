@@ -2893,7 +2893,7 @@ TEST_P(SafeBrowsingTabHelperTest,
        SameOriginNavigationClearsSupersededAsyncQueryWhenFeatureDisabled) {
   base::test::ScopedFeatureList disabled_feature_list;
   disabled_feature_list.InitAndDisableFeature(
-      kSafeBrowsingRetainSameOriginAsyncQueries);
+      safe_browsing::kSafeBrowsingRetainSameOriginAsyncQueries);
 
   GURL phishing_url("http://" + FakeSafeBrowsingService::kAsyncUnsafeHost +
                     "/phishing.html");

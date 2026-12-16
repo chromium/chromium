@@ -538,6 +538,16 @@ BASE_DECLARE_FEATURE(kSafeBrowsingNoProtectionTemporary);
 extern const base::FeatureParam<int>
     kSafeBrowsingNoProtectionTemporaryDurationInSeconds;
 
+// Retains in-flight asynchronous Safe Browsing checkers for committed primary
+// main-frame navigations across renderer-initiated, same-origin cross-document
+// navigations so late unsafe verdicts still show a warning.
+BASE_DECLARE_FEATURE(kSafeBrowsingRetainSameOriginAsyncCheck);
+
+// Retains incomplete asynchronous main-frame Safe Browsing queries on iOS from
+// a superseded committed document across renderer-initiated, same-origin
+// cross-document navigations so late verdicts continue to be processed.
+BASE_DECLARE_FEATURE(kSafeBrowsingRetainSameOriginAsyncQueries);
+
 // Uses the Rust implementation of the macOS DMG (UDIF/HFS+) parser in place of
 // the C++ implementation.
 BASE_DECLARE_FEATURE(kSafeBrowsingRustDmgParser);

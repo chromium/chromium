@@ -4,6 +4,7 @@
 
 #include "components/safe_browsing/content/browser/interstitials/base_ui_manager.h"
 
+#include <algorithm>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -390,11 +391,12 @@ bool BaseUIManager::IsUrlAllowlistedOrPendingForWebContents(
   auto proposed_allowed_urls = entry && !entry->GetRedirectChain().empty()
                                    ? entry->GetRedirectChain()
                                    : std::vector<GURL>{url};
-  // The redirect chain from the navigation entry doesn't include the
-  // view-source: prefix, but in a case of ViewSourceNavigationThrottle the
-  // allowlist check needs to consider the full view-source:URL. Url argument
-  // comes from an UnsafeResource that contains url with view-source prefix
-  if (url.SchemeIs(content::kViewSourceScheme)) {
+  // Always include `url` if it is not already in the entry's redirect chain.
+  // For example, the redirect chain does not include the `view-source:` prefix
+  // for ViewSourceNavigationThrottle, and a retained async check from an
+  // earlier committed navigation may flag a cross-host server redirect source
+  // that is no longer present in the current NavigationEntry's redirect chain.
+  if (!url.is_empty() && !std::ranges::contains(proposed_allowed_urls, url)) {
     proposed_allowed_urls.push_back(url);
   }
 
@@ -472,6 +474,35 @@ void BaseUIManager::DisplayBlockingPage(const UnsafeResource& resource) {
     return;
   }
 
+  // If the top-level navigation is still pending, we just mark the resource
+  // unsafe and cancel the load from here, the actual interstitial will be shown
+  // from the SafeBrowsingNavigationThrottle when the navigation fails.
+  //
+  // In other cases, the error interstitial is manually loaded here, after the
+  // load is canceled:
+  // - Async check: If the check is not able to complete before
+  //   DidFinishNavigation, it won't hit the throttle.
+  // - Client side detection phishing warning: CSD check starts after the
+  //   navigation has completed, so the throttle cannot be used.
+  const bool load_post_commit_error_page =
+      !AsyncCheckTracker::IsMainPageResourceLoadPending(resource);
+  if (load_post_commit_error_page) {
+    security_interstitials::SecurityInterstitialTabHelper* helper =
+        security_interstitials::SecurityInterstitialTabHelper::FromWebContents(
+            web_contents);
+    if (helper && helper->HasPendingOrActiveInterstitial()) {
+      // If a blocking page exists for the current navigation or an interstitial
+      // is being displayed, do not send a duplicate report, add a leaked
+      // pending allowlist entry, or create a new error page. Still dispatch
+      // the callback so the caller can clean up its pending checker. See
+      // https://crbug.com/1195411 for details.
+      resource.DispatchCallback(
+          FROM_HERE, false /* proceed */, false /* showed_interstitial */,
+          false /* has_post_commit_interstitial_skipped */);
+      return;
+    }
+  }
+
   // We don't want to send reports for the same navigation_id. Without this
   // check, duplicate reports can happen for sync and async checks that both
   // call into DisplayBlockingPage. This can happen if:
@@ -501,18 +532,6 @@ void BaseUIManager::DisplayBlockingPage(const UnsafeResource& resource) {
 
   GURL unsafe_url = resource.url;
 
-  // If the top-level navigation is still pending, we just mark the resource
-  // unsafe and cancel the load from here, the actual interstitial will be shown
-  // from the SafeBrowsingNavigationThrottle when the navigation fails.
-  //
-  // In other cases, the error interstitial is manually loaded here, after the
-  // load is canceled:
-  // - Async check: If the check is not able to complete before
-  //   DidFinishNavigation, it won't hit the throttle.
-  // - Client side detection phishing warning: CSD check starts after the
-  //   navigation has completed, so the throttle cannot be used.
-  const bool load_post_commit_error_page =
-      !AsyncCheckTracker::IsMainPageResourceLoadPending(resource);
   if (!load_post_commit_error_page) {
     AddUnsafeResource(unsafe_url, resource);
   }
@@ -530,18 +549,6 @@ void BaseUIManager::DisplayBlockingPage(const UnsafeResource& resource) {
     DCHECK(!IsAllowlisted(resource.url, resource.rfh_locator,
                           resource.navigation_id, resource.threat_type,
                           resource.threat_source));
-
-    security_interstitials::SecurityInterstitialTabHelper* helper =
-        security_interstitials::SecurityInterstitialTabHelper::FromWebContents(
-            web_contents);
-    if (helper && helper->HasPendingOrActiveInterstitial()) {
-      // If a blocking page exists for the current navigation or an interstitial
-      // is being displayed, do not create a new error page. This is to ensure
-      // at most one blocking page is created for one single page so that the
-      // SHOW bucket in the histogram does not log more than once. See
-      // https://crbug.com/1195411 for details.
-      return;
-    }
 
     // In some cases the interstitial must be loaded here since there will be
     // no navigation to intercept in the throttle.

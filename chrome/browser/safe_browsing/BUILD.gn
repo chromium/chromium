@@ -1073,6 +1073,7 @@ source_set("unit_tests") {
       "//components/safe_browsing/android:real_time_url_checks_allowlist",
       "//components/safe_browsing/android:safe_browsing_api_handler",
       "//components/safe_browsing/android:safe_browsing_api_handler_util",
+      "//components/safe_browsing/core/common/hashprefix_realtime:hash_realtime_utils",
     ]
   }
   if (enterprise_cloud_content_analysis || is_android) {

@@ -7,8 +7,11 @@
 #include <memory>
 #include <string>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/browser_process.h"
@@ -29,8 +32,13 @@
 #include "components/safe_browsing/content/browser/interstitials/base_ui_manager.h"
 #include "components/safe_browsing/content/browser/interstitials/ui_manager.h"
 #include "components/safe_browsing/content/browser/url_checker/async_check_tracker.h"
+#include "components/safe_browsing/content/browser/url_checker/url_checker_holder.h"
+#include "components/safe_browsing/core/browser/url_checker/safe_browsing_url_checker_impl.h"
 #include "components/safe_browsing/core/common/features.h"
+#include "components/safe_browsing/core/common/hashprefix_realtime/hash_realtime_utils.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+#include "components/sessions/core/session_id.h"
+#include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
@@ -165,6 +173,49 @@ class SuspiciousSiteControllerAndroidTest
   void SetNavigationCommitted(SuspiciousSiteControllerAndroid* controller,
                               bool navigation_committed) {
     controller->navigation_committed_ = navigation_committed;
+  }
+
+  bool IsObservingAsyncCheckTracker(
+      const SuspiciousSiteControllerAndroid* controller) const {
+    return controller->async_check_observation_.IsObserving();
+  }
+
+  bool HasShown(const SuspiciousSiteControllerAndroid* controller) const {
+    return controller->has_shown_;
+  }
+
+  void TransferUrlChecker(AsyncCheckTracker* tracker, int64_t navigation_id) {
+    auto checker = std::make_unique<UrlCheckerHolder>(
+        /*delegate_getter=*/base::NullCallback(), content::FrameTreeNodeId(),
+        navigation_id,
+        base::BindRepeating([](content::WebContents* wc) { return wc; },
+                            base::Unretained(web_contents())),
+        /*complete_callback=*/base::NullCallback(),
+        /*url_real_time_lookup_enabled=*/false,
+        /*can_check_db=*/true,
+        /*can_check_high_confidence_allowlist=*/true,
+        /*url_lookup_service_metric_suffix=*/"",
+        /*url_lookup_service=*/nullptr,
+        /*hash_realtime_service=*/nullptr,
+        /*hash_realtime_selection=*/
+        hash_realtime_utils::HashRealTimeSelection::kNone,
+        /*is_async_check=*/true,
+        /*tab_id=*/SessionID::InvalidValue(),
+        /*referring_app_info=*/std::nullopt,
+        /*v5_get_hash_protocol_manager=*/nullptr,
+        /*prioritize_navigation_callbacks=*/false,
+        /*profile_mode_suffix=*/"Regular");
+    tracker->TransferUrlChecker(std::move(checker));
+  }
+
+  void CompleteAsyncCheck(AsyncCheckTracker* tracker, int64_t navigation_id) {
+    tracker->PendingCheckerCompleted(
+        navigation_id,
+        UrlCheckerHolder::OnCompleteCheckResult(
+            /*proceed=*/true, /*showed_interstitial=*/false,
+            /*has_post_commit_interstitial_skipped=*/false,
+            SafeBrowsingUrlCheckerImpl::PerformedCheck::kUrlRealTimeCheck,
+            /*all_checks_completed=*/true));
   }
 
  private:
@@ -1105,6 +1156,251 @@ TEST_F(SuspiciousSiteControllerAndroidTest,
       flagged_url, web_contents()->GetController().GetLastCommittedEntry(),
       web_contents(), /*allowlist_only=*/false, &threat_type));
   EXPECT_EQ(threat_type, SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE);
+}
+
+TEST_F(SuspiciousSiteControllerAndroidTest,
+       ShowForWebContents_OlderNavigationDoesNotReplaceNewerController) {
+  AsyncCheckTracker::CreateForWebContents(web_contents(), test_ui_manager());
+
+  std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
+      ui::WindowAndroid::CreateForTesting();
+  window->get()->AddChild(web_contents()->GetNativeView());
+
+  const GURL first_url("https://suspicious.example.com/first");
+  auto nav_1 = content::NavigationSimulator::CreateBrowserInitiated(
+      first_url, web_contents());
+  nav_1->Start();
+  const int64_t nav_id_1 = nav_1->GetNavigationHandle()->GetNavigationId();
+  nav_1->Commit();
+
+  const GURL second_url("https://suspicious.example.com/second");
+  auto nav_2 = content::NavigationSimulator::CreateRendererInitiated(
+      second_url, main_rfh());
+  nav_2->Start();
+  const int64_t nav_id_2 = nav_2->GetNavigationHandle()->GetNavigationId();
+  nav_2->Commit();
+
+  int shown_count = 0;
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+
+  SuspiciousSiteControllerAndroid* controller =
+      MakeController(nav_id_2, second_url);
+  ASSERT_NE(controller, nullptr);
+  EXPECT_EQ(shown_count, 1);
+
+  controller->CloseDialog(
+      ui::ModalDialogWrapper::DismissalCause::TOUCH_OUTSIDE);
+
+  // A late verdict for the older retained navigation must not replace or
+  // re-open the controller for the newer navigation.
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+  SuspiciousSiteControllerAndroid* after_stale_verdict =
+      MakeController(nav_id_1, first_url);
+  EXPECT_EQ(after_stale_verdict, controller);
+  EXPECT_EQ(shown_count, 1);
+}
+
+TEST_F(SuspiciousSiteControllerAndroidTest,
+       AsyncCheckCompletionAfterDialogShownDoesNotReopenDialog) {
+  AsyncCheckTracker::CreateForWebContents(web_contents(), test_ui_manager());
+  AsyncCheckTracker* tracker =
+      AsyncCheckTracker::FromWebContents(web_contents());
+
+  std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
+      ui::WindowAndroid::CreateForTesting();
+  window->get()->AddChild(web_contents()->GetNativeView());
+
+  const GURL first_url("https://suspicious.example.com/first");
+  auto nav_1 = content::NavigationSimulator::CreateBrowserInitiated(
+      first_url, web_contents());
+  nav_1->Start();
+  const int64_t nav_id_1 = nav_1->GetNavigationHandle()->GetNavigationId();
+  nav_1->Commit();
+
+  const GURL second_url("https://suspicious.example.com/second");
+  auto nav_2 = content::NavigationSimulator::CreateRendererInitiated(
+      second_url, main_rfh());
+  nav_2->Start();
+  const int64_t nav_id_2 = nav_2->GetNavigationHandle()->GetNavigationId();
+  TransferUrlChecker(tracker, nav_id_2);
+  nav_2->Commit();
+
+  int shown_count = 0;
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+
+  // Reverse ordering: retained `nav_1` finishes suspicious first and displays
+  // the modal dialog while `nav_2`'s check is still in flight.
+  SuspiciousSiteControllerAndroid* controller =
+      MakeController(nav_id_1, first_url);
+  ASSERT_NE(controller, nullptr);
+  EXPECT_EQ(shown_count, 1);
+  EXPECT_FALSE(IsObservingAsyncCheckTracker(controller));
+
+  // Un-suspend controller state (headless unit tests trigger ACTIVITY_DESTROYED
+  // when showing the dialog on a testing WindowAndroid).
+  SetIsSuspended(controller, false);
+
+  // Subsequent completion for `nav_2` must not recreate an open dialog.
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+  CompleteAsyncCheck(tracker, nav_id_2);
+  EXPECT_EQ(shown_count, 1);
+
+  // Dismissing via TOUCH_OUTSIDE and receiving a subsequent tracker completion
+  // must not re-open the dismissed dialog.
+  controller->CloseDialog(
+      ui::ModalDialogWrapper::DismissalCause::TOUCH_OUTSIDE);
+  TransferUrlChecker(tracker, nav_id_2);
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+  CompleteAsyncCheck(tracker, nav_id_2);
+  EXPECT_EQ(shown_count, 1);
+}
+
+TEST_F(
+    SuspiciousSiteControllerAndroidTest,
+    ShowForWebContents_NewerCommittedNavigationDoesNotReplaceActiveOrDismissedController) {
+  AsyncCheckTracker::CreateForWebContents(web_contents(), test_ui_manager());
+
+  std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
+      ui::WindowAndroid::CreateForTesting();
+  window->get()->AddChild(web_contents()->GetNativeView());
+
+  const GURL first_url("https://suspicious.example.com/first");
+  auto nav_1 = content::NavigationSimulator::CreateBrowserInitiated(
+      first_url, web_contents());
+  nav_1->Start();
+  const int64_t nav_id_1 = nav_1->GetNavigationHandle()->GetNavigationId();
+  nav_1->Commit();
+
+  const GURL second_url("https://suspicious.example.com/second");
+  auto nav_2 = content::NavigationSimulator::CreateRendererInitiated(
+      second_url, main_rfh());
+  nav_2->Start();
+  const int64_t nav_id_2 = nav_2->GetNavigationHandle()->GetNavigationId();
+  nav_2->Commit();
+
+  int shown_count = 0;
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+
+  // Reverse ordering: retained `nav_1` finishes suspicious first and displays
+  // the modal dialog on the already-committed `nav_2` page.
+  SuspiciousSiteControllerAndroid* controller =
+      MakeController(nav_id_1, first_url);
+  ASSERT_NE(controller, nullptr);
+  EXPECT_EQ(shown_count, 1);
+  EXPECT_TRUE(HasShown(controller));
+
+  // Un-suspend controller state (headless unit tests trigger ACTIVITY_DESTROYED
+  // when showing the dialog on a testing WindowAndroid).
+  SetIsSuspended(controller, false);
+
+  // A subsequent suspicious verdict for the already-committed `nav_2` must not
+  // tear down the active controller or recreate the dialog.
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+  SuspiciousSiteControllerAndroid* after_active_verdict =
+      MakeController(nav_id_2, second_url);
+  EXPECT_EQ(after_active_verdict, controller);
+  EXPECT_EQ(shown_count, 1);
+
+  // Dismissing via TOUCH_OUTSIDE and receiving `nav_2`'s verdict must not
+  // replace the controller or re-open the dialog.
+  controller->CloseDialog(
+      ui::ModalDialogWrapper::DismissalCause::TOUCH_OUTSIDE);
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+  SuspiciousSiteControllerAndroid* after_dismissed_verdict =
+      MakeController(nav_id_2, second_url);
+  EXPECT_EQ(after_dismissed_verdict, controller);
+  EXPECT_EQ(shown_count, 1);
+
+  // An uncommitted newer navigation (`nav_3`) must still be allowed to replace
+  // the controller so its warning displays once `nav_3` commits.
+  const GURL third_url("https://suspicious.example.com/third");
+  auto nav_3 = content::NavigationSimulator::CreateRendererInitiated(
+      third_url, main_rfh());
+  nav_3->Start();
+  const int64_t nav_id_3 = nav_3->GetNavigationHandle()->GetNavigationId();
+
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+  SuspiciousSiteControllerAndroid* pending_controller =
+      MakeController(nav_id_3, third_url);
+  ASSERT_NE(pending_controller, nullptr);
+  EXPECT_FALSE(HasShown(pending_controller));
+  EXPECT_EQ(shown_count, 1);
+
+  nav_3->Commit();
+  EXPECT_EQ(shown_count, 2);
+  EXPECT_TRUE(HasShown(pending_controller));
+}
+
+TEST_F(SuspiciousSiteControllerAndroidTest,
+       VisibilityResumeTaskDoesNotRecreateDialogAlreadyShownByAsyncCheck) {
+  AsyncCheckTracker::CreateForWebContents(web_contents(), test_ui_manager());
+  AsyncCheckTracker* tracker =
+      AsyncCheckTracker::FromWebContents(web_contents());
+
+  std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
+      ui::WindowAndroid::CreateForTesting();
+  window->get()->AddChild(web_contents()->GetNativeView());
+
+  const GURL first_url("https://suspicious.example.com/first");
+  auto nav_1 = content::NavigationSimulator::CreateBrowserInitiated(
+      first_url, web_contents());
+  nav_1->Start();
+  const int64_t nav_id_1 = nav_1->GetNavigationHandle()->GetNavigationId();
+  nav_1->Commit();
+
+  const GURL second_url("https://suspicious.example.com/second");
+  auto nav_2 = content::NavigationSimulator::CreateRendererInitiated(
+      second_url, main_rfh());
+  nav_2->Start();
+  const int64_t nav_id_2 = nav_2->GetNavigationHandle()->GetNavigationId();
+  TransferUrlChecker(tracker, nav_id_2);
+  nav_2->Commit();
+
+  // Defer the retained warning while the tab is hidden.
+  web_contents()->WasHidden();
+
+  int shown_count = 0;
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+  SuspiciousSiteControllerAndroid* controller =
+      MakeController(nav_id_1, first_url);
+  ASSERT_NE(controller, nullptr);
+  EXPECT_EQ(shown_count, 0);
+  EXPECT_FALSE(HasShown(controller));
+  EXPECT_TRUE(GetIsSuspended(controller));
+  EXPECT_TRUE(IsObservingAsyncCheckTracker(controller));
+
+  // Becoming visible posts a MaybeShowDialog() task while still suspended.
+  web_contents()->WasShown();
+
+  // If `nav_2`'s async check completes before the posted task runs, it displays
+  // the dialog first and stops observing AsyncCheckTracker.
+  CompleteAsyncCheck(tracker, nav_id_2);
+  EXPECT_EQ(shown_count, 1);
+  EXPECT_TRUE(HasShown(controller));
+  EXPECT_FALSE(IsObservingAsyncCheckTracker(controller));
+
+  // Un-suspend controller state (headless unit tests trigger ACTIVITY_DESTROYED
+  // when showing the dialog on a testing WindowAndroid).
+  SetIsSuspended(controller, false);
+
+  // Flushing the already-queued visibility task must not recreate the dialog.
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      base::BindOnce([](int* count) { (*count)++; }, &shown_count));
+  base::RunLoop run_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_EQ(shown_count, 1);
 }
 
 }  // namespace safe_browsing

@@ -30,6 +30,7 @@
 #include "components/safe_browsing/content/browser/interstitials/content_unsafe_resource_util.h"
 #include "components/safe_browsing/content/browser/interstitials/ui_manager.h"
 #include "components/safe_browsing/content/browser/threat_details/threat_details_history.h"
+#include "components/safe_browsing/content/browser/url_checker/async_check_tracker.h"
 #include "components/safe_browsing/content/browser/web_contents_key.h"
 #include "components/safe_browsing/content/common/safe_browsing.mojom.h"
 #include "components/safe_browsing/core/browser/db/sb_protocol_manager_util.h"
@@ -50,6 +51,7 @@
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "crypto/obsolete/md5.h"
+#include "mojo/public/cpp/system/message_pipe.h"
 #include "net/base/ip_endpoint.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_util.h"
@@ -58,6 +60,7 @@
 #include "services/network/public/mojom/fetch_api.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
+#include "services/service_manager/public/cpp/interface_provider.h"
 #include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/mojom/loader/referrer.mojom.h"
@@ -2183,6 +2186,86 @@ TEST_P(ThreatDetailsTest, FinishCollection_WebContentsDestroyed) {
   report->SetRunLoopToQuit(&run_loop);
   run_loop.Run();
   EXPECT_EQ(1u, report->done_callback_count());
+}
+
+TEST_P(ThreatDetailsTest,
+       SupersededNavigationDoesNotAttributeNewerPageOrScrapeDom) {
+  AsyncCheckTracker::GetOrCreateForWebContents(web_contents(),
+                                               ui_manager_.get());
+
+  const GURL first_url("https://example.com/phishing");
+  auto nav_1 = content::NavigationSimulator::CreateBrowserInitiated(
+      first_url, web_contents());
+  nav_1->SetReferrer(blink::mojom::Referrer::New(
+      GURL(kReferrerURL), network::mojom::ReferrerPolicy::kDefault));
+  nav_1->Start();
+  const int64_t nav_id_1 = nav_1->GetNavigationHandle()->GetNavigationId();
+  nav_1->Commit();
+
+  const GURL second_url("https://example.com/innocent");
+  auto nav_2 = content::NavigationSimulator::CreateRendererInitiated(
+      second_url, main_rfh());
+  nav_2->SetReferrer(blink::mojom::Referrer::New(
+      first_url, network::mojom::ReferrerPolicy::kDefault));
+  nav_2->Start();
+  const int64_t nav_id_2 = nav_2->GetNavigationHandle()->GetNavigationId();
+  nav_2->Commit();
+
+  int dom_request_count = 0;
+  service_manager::InterfaceProvider::TestApi test_api(
+      main_rfh()->GetRemoteInterfaces());
+  test_api.SetBinderForName(
+      mojom::ThreatReporter::Name_,
+      base::BindRepeating(
+          [](int* count, mojo::ScopedMessagePipeHandle) { (*count)++; },
+          &dom_request_count));
+
+  // A retained unsafe resource for `nav_1` must not attribute `nav_2`'s URL or
+  // referrer and must not scrape `nav_2`'s live DOM.
+  UnsafeResource resource_1;
+  InitResource(SB_THREAT_TYPE_URL_PHISHING, ThreatSource::URL_REAL_TIME_CHECK,
+               /*is_async_check=*/true, first_url, &resource_1);
+  resource_1.navigation_id = nav_id_1;
+
+  auto report_1 = std::make_unique<ThreatDetailsWrap>(
+      ui_manager_.get(), web_contents(), resource_1, nullptr, history_service(),
+      referrer_chain_provider_.get());
+  report_1->StartCollection();
+  EXPECT_EQ(dom_request_count, 0);
+
+  std::string serialized_1 = WaitForThreatDetailsDone(
+      report_1.get(), /*did_proceed=*/false, /*num_visit=*/1);
+  ClientSafeBrowsingReportRequest report_pb_1;
+  ASSERT_TRUE(report_pb_1.ParseFromString(serialized_1));
+  EXPECT_EQ(report_pb_1.url(), first_url.spec());
+  EXPECT_FALSE(report_pb_1.has_page_url());
+  EXPECT_FALSE(report_pb_1.has_referrer_url());
+  for (const auto& res : report_pb_1.resources()) {
+    EXPECT_NE(res.url(), second_url.spec());
+  }
+
+  // Contrast with the currently committed navigation (`nav_2`), which still
+  // attributes its page URL/referrer and requests DOM details.
+  UnsafeResource resource_2;
+  InitResource(SB_THREAT_TYPE_URL_PHISHING, ThreatSource::URL_REAL_TIME_CHECK,
+               /*is_async_check=*/true, second_url, &resource_2);
+  resource_2.navigation_id = nav_id_2;
+
+  auto report_2 = std::make_unique<ThreatDetailsWrap>(
+      ui_manager_.get(), web_contents(), resource_2, nullptr, history_service(),
+      referrer_chain_provider_.get());
+  report_2->StartCollection();
+  EXPECT_EQ(dom_request_count, 1);
+
+  std::string serialized_2 = WaitForThreatDetailsDone(
+      report_2.get(), /*did_proceed=*/false, /*num_visit=*/1);
+  ClientSafeBrowsingReportRequest report_pb_2;
+  ASSERT_TRUE(report_pb_2.ParseFromString(serialized_2));
+  EXPECT_EQ(report_pb_2.url(), second_url.spec());
+  EXPECT_EQ(report_pb_2.page_url(), second_url.spec());
+  EXPECT_EQ(report_pb_2.referrer_url(), first_url.spec());
+
+  test_api.ClearBinderForName(mojom::ThreatReporter::Name_);
 }
 
 }  // namespace safe_browsing

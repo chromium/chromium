@@ -541,6 +541,12 @@ constexpr base::FeatureParam<int>
         &kSafeBrowsingNoProtectionTemporary, "duration_seconds",
         /*default_value=*/0};
 
+BASE_FEATURE(kSafeBrowsingRetainSameOriginAsyncCheck,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+BASE_FEATURE(kSafeBrowsingRetainSameOriginAsyncQueries,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 BASE_FEATURE(kSafeBrowsingRustDmgParser, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kSafeBrowsingWaitForDnsForRealTimeLookup,
@@ -664,6 +670,8 @@ base::ListValue GetFeatureStatusList() {
       &kSafeBrowsingDeleteUnusedStores,
       &kSafeBrowsingNoProtectionSuppressWarnings,
       &kSafeBrowsingNoProtectionTemporary,
+      &kSafeBrowsingRetainSameOriginAsyncCheck,
+      &kSafeBrowsingRetainSameOriginAsyncQueries,
       &kSafeBrowsingRustDmgParser,
       &kSafeBrowsingWaitForDnsForRealTimeLookup,
       &kShowManualNotificationRevocationsSafetyHub,

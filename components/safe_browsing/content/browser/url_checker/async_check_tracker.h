@@ -20,6 +20,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
+#include "url/origin.h"
 
 namespace safe_browsing {
 
@@ -71,6 +72,16 @@ class AsyncCheckTracker
       safe_browsing::SBThreatType threat_type,
       safe_browsing::ThreatSource threat_source);
 
+  // Returns true if the primary main-frame navigation associated with
+  // `resource` has committed and has since been superseded by a subsequent
+  // non-error primary main-frame navigation.
+  static bool IsMainPageResourceNavigationSuperseded(
+      const security_interstitials::UnsafeResource& resource);
+
+  static bool IsMainPageNavigationSuperseded(
+      const security_interstitials::UnsafeResourceLocator& rfh_locator,
+      const std::optional<int64_t>& navigation_id);
+
   // Returns the timestamp when the navigation associated with `resource` is
   // committed. Returns nullopt if the navigation has not committed.
   // Caveat: This class only tracks committed navigation ids for a
@@ -94,6 +105,11 @@ class AsyncCheckTracker
 
   // Returns whether navigation is pending.
   bool IsNavigationPending(int64_t navigation_id);
+
+  // Returns true if `navigation_id` committed in the primary main frame and
+  // has since been superseded by a subsequent non-error primary main-frame
+  // navigation.
+  bool IsNavigationSuperseded(int64_t navigation_id) const;
 
   // Returns the time when the navigation is committed. Returns nullopt if the
   // navigation has not yet committed.
@@ -129,6 +145,13 @@ class AsyncCheckTracker
   // `navigation_id`. Does nothing if `navigation_id` is not found.
   void MaybeDeleteChecker(int64_t navigation_id);
 
+  // Deletes pending checkers belonging to committed primary main-frame
+  // navigations (`retained_committed_checkers_`,
+  // `last_committed_navigation_id_`, and optionally `extra_navigation_id`),
+  // leaving checkers for uncommitted navigations intact.
+  void DeleteCommittedPrimaryMainFrameCheckers(
+      std::optional<int64_t> extra_navigation_id);
+
   // Deletes expired timestamps to avoid `committed_navigation_timestamps_`
   // getting too large.
   void DeleteExpiredNavigationTimestamps();
@@ -149,12 +172,31 @@ class AsyncCheckTracker
   // |pending_checkers_| remaining.
   void MaybeCallOnAllCheckersCompletedCallback();
 
+  struct CommittedNavigationInfo {
+    base::TimeTicks timestamp;
+    bool is_primary_main_frame = false;
+  };
+
   // Used to display a warning.
   scoped_refptr<BaseUIManager> ui_manager_;
 
-  // Pending Safe Browsing checkers for the currently committed page and any
-  // in-flight navigations, keyed by the navigation_id.
+  // Maximum number of superseded committed primary main-frame checkers retained
+  // across renderer-initiated, same-origin cross-document navigations. Keeping
+  // the cap small bounds memory and UI-thread flat container work while
+  // ensuring a same-origin navigation loop cannot evict the earliest flagged
+  // landing page.
+  static constexpr size_t kMaxRetainedCommittedCheckers = 16;
+
+  // Pending Safe Browsing checkers for the currently committed page, retained
+  // superseded same-origin pages, and any in-flight navigations, keyed by the
+  // navigation_id.
   base::flat_map<int64_t, std::unique_ptr<UrlCheckerHolder>> pending_checkers_;
+
+  // Navigation IDs currently in `pending_checkers_` from previously committed
+  // (now superseded) primary main-frame navigations retained across
+  // renderer-initiated, same-origin cross-document navigations. Disjoint from
+  // `last_committed_navigation_id_`.
+  base::flat_set<int64_t> retained_committed_checkers_;
 
   // Navigation IDs for which a post-commit interstitial should be shown after
   // `DidFinishNavigation()` commits. Can be empty when no deferred
@@ -164,16 +206,27 @@ class AsyncCheckTracker
 
   // Navigation ID of the most recently committed cross-document primary main
   // frame navigation. `std::nullopt` until the first such navigation commits.
-  // Used to remove the previous page's pending checker when a new primary main
+  // Used to manage the previous page's pending checker when a new primary main
   // frame navigation commits without discarding checkers for other in-flight
   // navigations.
   std::optional<int64_t> last_committed_navigation_id_;
 
-  // Time when a navigation is committed, keyed by the navigation_id.
-  // Whether a navigation id is in the map can be used to determine if a
-  // navigation has committed. The time when the navigation has committed is
-  // used for logging metrics.
-  base::flat_map<int64_t, base::TimeTicks> committed_navigation_timestamps_;
+  // Navigation ID of the most recently committed non-error cross-document
+  // primary main-frame navigation. Unlike `last_committed_navigation_id_`, this
+  // is not overwritten when a post-commit error page commits so fallback
+  // reports for the blocked page are not treated as superseded.
+  std::optional<int64_t> last_committed_non_error_navigation_id_;
+
+  // Origin of the most recently committed non-error primary main-frame
+  // document, or an opaque origin otherwise.
+  url::Origin last_committed_origin_;
+
+  // Time and frame scope when a navigation is committed, keyed by the
+  // navigation_id. Whether a navigation id is in the map can be used to
+  // determine if a navigation has committed. The time when the navigation has
+  // committed is used for logging metrics.
+  base::flat_map<int64_t, CommittedNavigationInfo>
+      committed_navigation_timestamps_;
 
   // The threshold that will trigger a cleanup on
   // `committed_navigation_timestamps_`. Overridden in tests.
