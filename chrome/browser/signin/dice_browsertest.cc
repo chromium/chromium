@@ -641,7 +641,11 @@ class DiceBrowserTest : public InProcessBrowserTest,
 
     EXPECT_EQ(expected_reconcilor_blocked_count, reconcilor_blocked_count_);
     WaitForReconcilorUnblockedCount(expected_reconcilor_blocked_count);
-    EXPECT_EQ(1, reconcilor_started_count_);
+    // Only count reconciles started after the signin request blocked the
+    // reconcilor. Earlier ones (e.g. triggered by the startup /ListAccounts
+    // response arriving during a previous navigation) are unrelated.
+    EXPECT_EQ(
+        1, reconcilor_started_count_ - reconcilor_started_count_at_last_block_);
   }
 
   // Verifies that signing out the main account put it in a persistent auth
@@ -766,7 +770,10 @@ class DiceBrowserTest : public InProcessBrowserTest,
   }
 
   // AccountReconcilor::Observer:
-  void OnBlockReconcile() override { ++reconcilor_blocked_count_; }
+  void OnBlockReconcile() override {
+    ++reconcilor_blocked_count_;
+    reconcilor_started_count_at_last_block_ = reconcilor_started_count_;
+  }
   void OnUnblockReconcile() override {
     ++reconcilor_unblocked_count_;
     RunClosureIfValid(std::move(unblock_count_quit_closure_));
@@ -910,6 +917,7 @@ class DiceBrowserTest : public InProcessBrowserTest,
   int reconcilor_blocked_count_;
   int reconcilor_unblocked_count_;
   int reconcilor_started_count_;
+  int reconcilor_started_count_at_last_block_ = 0;
   std::string dice_request_header_;
 
   base::ScopedObservation<signin::IdentityManager,
