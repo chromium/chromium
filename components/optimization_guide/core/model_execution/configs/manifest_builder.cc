@@ -47,17 +47,34 @@ proto::FileReference FileReference(const std::string& asset_id,
   return file_ref;
 }
 
+proto::PromptTemplateOverride PromptTemplateOverride(
+    proto::FileReference file,
+    const std::string& template_id,
+    const std::string& min_chrome_version,
+    const std::string& max_chrome_version) {
+  proto::PromptTemplateOverride prompt_template_override;
+  *prompt_template_override.mutable_file() = std::move(file);
+  prompt_template_override.set_template_id(template_id);
+  prompt_template_override.set_min_chrome_version(min_chrome_version);
+  if (!max_chrome_version.empty()) {
+    prompt_template_override.set_max_chrome_version(max_chrome_version);
+  }
+  return prompt_template_override;
+}
+
 BaseModelRecipeArgs::BaseModelRecipeArgs(
     proto::BaseModelRecipe::BackendType backend_type,
     proto::BaseModelRecipe::PerformanceHint performance_hint,
     std::vector<int32_t> supported_ranks,
     int32_t max_tokens,
-    std::vector<proto::BaseModelRecipe::ModelInterface> model_interfaces)
+    std::vector<proto::BaseModelRecipe::ModelInterface> model_interfaces,
+    std::vector<proto::PromptTemplateOverride> prompt_template_overrides)
     : backend_type(backend_type),
       performance_hint(performance_hint),
       supported_ranks(std::move(supported_ranks)),
       max_tokens(max_tokens),
-      model_interfaces(std::move(model_interfaces)) {}
+      model_interfaces(std::move(model_interfaces)),
+      prompt_template_overrides(std::move(prompt_template_overrides)) {}
 
 BaseModelRecipeArgs::~BaseModelRecipeArgs() = default;
 
@@ -79,6 +96,11 @@ proto::BaseModelRecipe BaseModelRecipe(proto::FileReference weights_file,
   for (proto::BaseModelRecipe::ModelInterface model_interface :
        args.model_interfaces) {
     recipe.add_model_interfaces(model_interface);
+  }
+  for (proto::PromptTemplateOverride& prompt_template_override :
+       args.prompt_template_overrides) {
+    *recipe.add_prompt_template_overrides() =
+        std::move(prompt_template_override);
   }
   return recipe;
 }

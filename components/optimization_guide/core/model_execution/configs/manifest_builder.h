@@ -42,13 +42,21 @@ inline proto::FileReference ManifestFileReference(
   return FileReference(kManifestAssetName, relative_path);
 }
 
+proto::PromptTemplateOverride PromptTemplateOverride(
+    proto::FileReference file,
+    const std::string& template_id,
+    const std::string& min_chrome_version,
+    const std::string& max_chrome_version = "");
+
 struct BaseModelRecipeArgs {
-  BaseModelRecipeArgs(proto::BaseModelRecipe::BackendType backend_type,
-                      proto::BaseModelRecipe::PerformanceHint performance_hint,
-                      std::vector<int32_t> supported_ranks,
-                      int32_t max_tokens,
-                      std::vector<proto::BaseModelRecipe::ModelInterface>
-                          model_interfaces = {});
+  BaseModelRecipeArgs(
+      proto::BaseModelRecipe::BackendType backend_type,
+      proto::BaseModelRecipe::PerformanceHint performance_hint,
+      std::vector<int32_t> supported_ranks,
+      int32_t max_tokens,
+      std::vector<proto::BaseModelRecipe::ModelInterface> model_interfaces = {},
+      std::vector<proto::PromptTemplateOverride> prompt_template_overrides =
+          {});
   ~BaseModelRecipeArgs();
   BaseModelRecipeArgs(const BaseModelRecipeArgs&);
   BaseModelRecipeArgs& operator=(const BaseModelRecipeArgs&);
@@ -58,6 +66,7 @@ struct BaseModelRecipeArgs {
   std::vector<int32_t> supported_ranks;
   int32_t max_tokens;
   std::vector<proto::BaseModelRecipe::ModelInterface> model_interfaces;
+  std::vector<proto::PromptTemplateOverride> prompt_template_overrides;
 };
 
 proto::BaseModelRecipe BaseModelRecipe(proto::FileReference weights_file,

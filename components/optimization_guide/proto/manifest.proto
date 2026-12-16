@@ -108,6 +108,26 @@ message FileReference {
   string relative_path = 2;
 }
 
+// A version-bounded prompt template override packaged in the manifest
+// component.
+message PromptTemplateOverride {
+  // Template file packaged in the manifest component (typically asset_id =
+  // "manifest").
+  FileReference file = 1;
+
+  // Stable human-readable identifier (e.g. "gemma4_multi_prefill_v2") shown in
+  // chrome://on-device-internals and debug logs.
+  string template_id = 2;
+
+  // Inclusive Chrome version bounds, e.g. "160.0.0.0" or "160.*", in the same
+  // format as Variations Study.Filter min_version/max_version (compared with
+  // base::Version::CompareToWildcardString()). `min_chrome_version` is
+  // required; `max_chrome_version` is optional and unbounded when empty
+  // (matching all versions >= `min_chrome_version`).
+  string min_chrome_version = 3;
+  string max_chrome_version = 4;
+}
+
 // A recipe for a base model (may or may not be general purpose).
 message BaseModelRecipe {
   FileReference weights_file = 1;
@@ -138,6 +158,11 @@ message BaseModelRecipe {
   // Specifies the interfaces supported by this model. Defaults to
   // [MODEL_INTERFACE_LANGUAGE] when empty.
   repeated ModelInterface model_interfaces = 6;
+
+  // The manifest broker applies the first entry whose Chrome version range
+  // contains the running Chrome version. If none matches, Chrome falls back to
+  // the bundled template.
+  repeated PromptTemplateOverride prompt_template_overrides = 7;
 }
 
 // A recipe for a LoRA model.
