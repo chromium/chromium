@@ -421,6 +421,12 @@ class ReadAnythingAppControllerTest : public ChromeRenderViewTest {
   ui::AXTreeID tree_id_;
   raw_ptr<MockAXTreeDistiller> distiller_ = nullptr;
   testing::StrictMock<MockReadAnythingUntrustedPageHandler> page_handler_;
+  // TODO(crbug.com/571979322): Migrate these tests off the legacy `distiller_`
+  // hook and remove this override once kReadAnythingDistillerRefactor is
+  // removed.
+  base::test::ScopedFeatureList distiller_refactor_feature_list_{
+      /*enabled_features=*/{},
+      /*disabled_features=*/{features::kReadAnythingDistillerRefactor}};
   base::test::ScopedFeatureList scoped_feature_list_;
 
   // ReadAnythingAppController constructor and destructor are protected so

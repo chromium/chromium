@@ -621,6 +621,12 @@ class ReadAnythingAppControllerTest : public testing::Test {
   static constexpr ui::AXNodeID kId2 = 3;
   static constexpr ui::AXNodeID kId3 = 4;
 
+  // TODO(crbug.com/571979322): Migrate these tests off the legacy `distiller_`
+  // hook and remove this override once kReadAnythingDistillerRefactor is
+  // removed.
+  base::test::ScopedFeatureList distiller_refactor_feature_list_{
+      /*enabled_features=*/{},
+      /*disabled_features=*/{features::kReadAnythingDistillerRefactor}};
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   content::MockRenderThread render_thread_;
