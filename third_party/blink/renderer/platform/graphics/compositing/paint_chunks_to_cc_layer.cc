@@ -586,6 +586,7 @@ ScrollTranslationAction ConversionContext<Result>::StartClip(
     const FloatRoundedRect& combined_clip_rect,
     const ClipPaintPropertyNode& lowest_combined_clip_node) {
   if (combined_clip_rect.Rect() == gfx::RectF(InfiniteIntRect())) {
+    EndTransform();
     PushState(StateEntry::kClipOmitted);
   } else {
     const auto& local_transform =
@@ -759,8 +760,15 @@ ScrollTranslationAction ConversionContext<Result>::StartEffect(
             SwitchToTransform(effect.LocalTransformSpace().Unalias())) {
       return action;
     }
-  } else if (auto action = EndClips()) {
-    return action;
+  } else {
+    if (auto action = EndClips()) {
+      return action;
+    }
+    // The SaveLayer[Alpha]Op must not capture a transform state left over
+    // from the previous chunk: it may be non-invertible (e.g. scale(0)), in
+    // which case the contents of this effect could not be projected out of
+    // it and would be lost.
+    EndTransform();
   }
 
   bool has_filter = !!effect.Filter();

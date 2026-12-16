@@ -425,6 +425,53 @@ TEST_P(PaintChunksToCcLayerTest, EffectWithNoOutputClip) {
                                   PaintOpIs<cc::RestoreOp>()));   // </e1>
 }
 
+TEST_P(PaintChunksToCcLayerTest, EffectWithNoOutputClipAfterSingularTransform) {
+  // A chunk under an effect local to a singular transform (e.g. scale: 0) is
+  // followed by a chunk under an effect without output clip. The second
+  // effect's SaveLayerAlphaOp must not be emitted within the singular
+  // transform space, because the contents cannot be projected out of it.
+  // Reduced from crbug.com/591290416.
+  auto* t1 = CreateTransform(t0(), MakeScaleMatrix(0));
+  auto* e1 = CreateOpacityEffect(e0(), *t1, &c0(), 1.f);
+  auto* e2 = CreateOpacityEffect(e0(), t0(), nullptr, 0.5f);
+  TestChunks chunks;
+  chunks.AddChunk(*t1, c0(), *e1);
+  chunks.AddChunk(t0(), c0(), *e2);
+
+  PaintRecord output =
+      PaintChunksToCcLayer::Convert(chunks.Build(), PropertyTreeState::Root());
+  EXPECT_THAT(
+      output,
+      ElementsAre(
+          PaintOpIs<cc::SaveOp>(),
+          PaintOpEq<cc::ConcatOp>(gfx::TransformToSkM44(t1->Matrix())),  // <t1>
+          PaintOpIs<cc::SaveLayerAlphaOp>(),                             // <e1>
+          PaintOpIs<cc::DrawRecordOp>(),  // <p0/>
+          PaintOpIs<cc::RestoreOp>(),     // </e1>
+          PaintOpIs<cc::RestoreOp>(),     // </t1>
+          PaintOpEq<cc::SaveLayerAlphaOp>(SkRect::MakeXYWH(0, 0, 100, 100),
+                                          0.5f),  // <e2>
+          PaintOpIs<cc::DrawRecordOp>(),          // <p1/>
+          PaintOpIs<cc::RestoreOp>()));           // </e2>
+}
+
+TEST_P(PaintChunksToCcLayerTest, OmittedClipAfterSingularTransform) {
+  auto* t1 = CreateTransform(t0(), MakeScaleMatrix(0));
+  auto* c1 = CreateClip(c0(), t0(), FloatRoundedRect(InfiniteIntRect()));
+  TestChunks chunks;
+  chunks.AddChunk(*t1, c0(), e0());
+  chunks.AddChunk(t0(), *c1, e0());
+
+  PaintRecord output =
+      PaintChunksToCcLayer::Convert(chunks.Build(), PropertyTreeState::Root());
+  EXPECT_THAT(output, ElementsAre(PaintOpIs<cc::SaveOp>(),
+                                  PaintOpEq<cc::ConcatOp>(gfx::TransformToSkM44(
+                                      t1->Matrix())),               // <t1>
+                                  PaintOpIs<cc::DrawRecordOp>(),    // <p0/>
+                                  PaintOpIs<cc::RestoreOp>(),       // </t1>
+                                  PaintOpIs<cc::DrawRecordOp>()));  // <p1/>
+}
+
 TEST_P(PaintChunksToCcLayerTest,
        EffectWithNoOutputClipNestedInDecompositedEffect) {
   auto* c1 = CreateClip(c0(), t0(), FloatRoundedRect(0.f, 0.f, 1.f, 1.f));
