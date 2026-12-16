@@ -384,7 +384,10 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
 
         // Color scheme doesn't matter here: currently we don't support updating UI using Intents.
         BrowserServicesIntentDataProvider dataProvider =
-                assertNonNull(buildIntentDataProvider(intent, COLOR_SCHEME_LIGHT));
+                buildIntentDataProvider(intent, COLOR_SCHEME_LIGHT);
+        if (dataProvider == null) {
+            return;
+        }
 
         assumeNonNull(mCustomTabIntentHandler);
         mCustomTabIntentHandler.onNewIntent(dataProvider);
