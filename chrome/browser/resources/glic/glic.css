@@ -20,24 +20,10 @@ body {
   user-select: none;
 }
 
-#glic-app-container,
 glic-overlay {
   width: 100%;
   height: 100%;
   display: block;
-}
-
-#glic-app-container[hidden] {
-  display: none;
-}
-
-webview:not([hidden]) {
-  display: block;
-  height: 100%;
-}
-
-webview {
-  background-color: var(--color-glic-background);
 }
 
 .dialog {
@@ -375,63 +361,9 @@ webview {
   max-width: 356px;
 }
 
-/* Guest panel contains glic webview. If in the show-header state, a header
-   will also be visible. */
-#guestPanel {
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
-
-.hidden {
- display: none;
-}
-
-.outerheader {
-  background: var(--color-glic-background);
-  position: absolute;
-  width: 100%;
-  height: 48px;
-}
-
-#webviewHeader {
-  display: none;
-}
-
-#guestPanel.show-header {
-  display: flex;
-  flex-direction: column;
-}
-
-#guestPanel.show-header #webviewHeader {
-  display: block;
-  position: relative;
-  width: 100%;
-  order: -1;
-}
-
-#webviewContainer {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-}
-
-#guestPanel.show-header #webviewContainer {
-  position: relative;
-  width: 100%;
-  height: auto;
-  flex: 1;
-}
-
 .tonal-button {
   background-color: var(--cr-fallback-color-secondary-container);
   color: var(--cr-fallback-color-on-secondary-container);
-}
-
-cr-progress {
-  width: 80%;
-  margin: 20px 10% 0;
-  --cr-progress-active-color: #A8C7FA;
 }
 
 .placeholder {
@@ -462,62 +394,6 @@ cr-progress {
 .p4 {
   animation-delay: 0.5s;
 }
-
-.overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  background-color: rgba(0, 0, 0, .6);
-  width: 100%;
-  height: 100vh;
-  display: block;
-  align-content: center;
-  opacity: 1;
-  transition-property: opacity;
-  transition-duration: 0.2s;
-  transition-timing-function: ease-in-out;
-  transition-delay: 0.2s;
-}
-
-.overlay.hidden {
-  opacity: 0;
-  transition-delay: 0.2s;
-  pointer-events: none;
-}
-
-.overlay .container {
-  text-align: center;
-}
-
-.overlay .message {
-  display: inline-block;
-  font-family: Roboto, sans-serif;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 16px;
-  color: var(--cr-fallback-color-on-surface);
-  background-color: var(--color-glic-background);
-  padding: 12px;
-  margin: 0 20px;
-  border-radius: 10px;
-  opacity: 1;
-  transition-property: opacity;
-  transition-duration: 0.2s;
-  transition-timing-function: ease-in-out;
-  transition-delay: 0s;
-}
-
-.overlay.hidden .message {
-  opacity: 0;
-  transition-delay: 0s;
-}
-
-.overlay cr-icon {
-  color: var(--cr-fallback-color-primary);
-  width: 20px;
-  height: 20px;
-}
-
 
 #showError {
   position: absolute;
