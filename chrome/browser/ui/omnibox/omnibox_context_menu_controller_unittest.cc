@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -98,10 +99,18 @@ class FakeContextualSearchboxHandler : public ContextualSearchboxHandler {
   }
   omnibox::ToolKey active_tool_mode() const { return active_tool_mode_; }
 
+  void SetActiveModelMode(omnibox::ModelKey model_mode,
+                          bool is_set_by_aim) override {
+    active_model_mode_ = model_mode;
+  }
+  omnibox::ModelKey active_model_mode() const { return active_model_mode_; }
+
   void OnThumbnailRemoved() override {}
 
   bool active_ = false;
   omnibox::ToolKey active_tool_mode_ = omnibox::ToolMode::TOOL_MODE_UNSPECIFIED;
+  omnibox::ModelKey active_model_mode_ =
+      omnibox::ModelMode::MODEL_MODE_UNSPECIFIED;
 };
 
 class TestOmniboxContextMenuController : public OmniboxContextMenuController {
@@ -116,9 +125,11 @@ class TestOmniboxContextMenuController : public OmniboxContextMenuController {
   using OmniboxContextMenuController::GetTooltipForTool;
   using OmniboxContextMenuController::input_type_for_command_id_;
   using OmniboxContextMenuController::IsInputTypeEnabled;
+  using OmniboxContextMenuController::model_for_command_id_;
   using OmniboxContextMenuController::OmniboxContextMenuController;
   using OmniboxContextMenuController::OnFaviconDataAvailable;
   using OmniboxContextMenuController::OnInputStateChanged;
+  using OmniboxContextMenuController::tool_for_command_id_;
 
   void SetContextualSearchboxHandler(ContextualSearchboxHandler* handler) {
     contextual_searchbox_handler_ = handler;
@@ -1735,4 +1746,44 @@ TEST_F(OmniboxContextMenuControllerTest, SingleTabItem_HiddenWhenParamOff) {
                    ->GetIndexOfCommandId(IDC_OMNIBOX_CONTEXT_SINGLE_TAB)
                    .has_value());
   ASSERT_TRUE(controller()->shared_tabs_menu_model());
+}
+
+TEST_F(OmniboxContextMenuControllerTest, PecToolCommandRecordsClick) {
+  FakeContextualSearchboxHandler fake_handler(profile_.get(),
+                                              web_contents_.get());
+  controller()->SetContextualSearchboxHandler(&fake_handler);
+  omnibox::InputState state;
+  state.allowed_tools.push_back(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  controller()->OnInputStateChanged(state);
+  ASSERT_EQ(controller()->tool_for_command_id_.size(), 1u);
+  const int command_id = controller()->tool_for_command_id_.begin()->first;
+  const std::string clicked =
+      base::StrCat({kClassicContextTypeHistogramPrefix, ".Clicked"});
+  base::HistogramTester histogram_tester;
+
+  controller()->ExecuteCommand(command_id, /*event_flags=*/0);
+  EXPECT_EQ(fake_handler.active_tool_mode(),
+            omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  histogram_tester.ExpectUniqueSample(clicked,
+                                      omnibox::ContextType::kDeepResearch, 1);
+}
+
+TEST_F(OmniboxContextMenuControllerTest, PecModelCommandRecordsClick) {
+  FakeContextualSearchboxHandler fake_handler(profile_.get(),
+                                              web_contents_.get());
+  controller()->SetContextualSearchboxHandler(&fake_handler);
+  omnibox::InputState state;
+  state.allowed_models.push_back(omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
+  controller()->OnInputStateChanged(state);
+  ASSERT_EQ(controller()->model_for_command_id_.size(), 1u);
+  const int command_id = controller()->model_for_command_id_.begin()->first;
+  const std::string clicked =
+      base::StrCat({kClassicContextTypeHistogramPrefix, ".Clicked"});
+  base::HistogramTester histogram_tester;
+
+  controller()->ExecuteCommand(command_id, /*event_flags=*/0);
+  EXPECT_EQ(fake_handler.active_model_mode(),
+            omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
+  histogram_tester.ExpectUniqueSample(clicked,
+                                      omnibox::ContextType::kThinkingModel, 1);
 }
