@@ -19,6 +19,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
+#include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "components/accessibility/ocr/ocr_service_handler.h"
@@ -63,10 +64,10 @@ ScreenAILibraryProvider* GetFakeLibraryProvider(
       context->GetUserData(kLibraryProviderKey));
 }
 
-// A recognizer that is ready from the start, without a service. The tests
+// A recognizer that is ready from the start, without a service. Most tests
 // give it a handler that never starts the service, and check the requests
-// that a ready recognizer gets after its handler has shut down.
-// `on_destroyed` runs when the recognizer is destroyed.
+// that a ready recognizer gets after its handler has shut down. A death test
+// gives it no handler. `on_destroyed` runs when the recognizer is destroyed.
 class ReadyOpticalCharacterRecognizer : public OpticalCharacterRecognizer {
  public:
   explicit ReadyOpticalCharacterRecognizer(
@@ -286,6 +287,20 @@ TEST_F(OpticalCharacterRecognizerTest, DoesNotConnectWithoutHandler) {
 
   ocr->MaybeConnectToOcrService();
   EXPECT_FALSE(ocr->is_connected());
+}
+
+using OpticalCharacterRecognizerDeathTest = OpticalCharacterRecognizerTest;
+
+// Normally a recognizer without a handler is never ready, and every request
+// checks that before it connects. Here a recognizer is ready without a
+// handler, which is a bug, so connecting it crashes.
+TEST_F(OpticalCharacterRecognizerDeathTest, ConnectWhenReadyWithoutHandler) {
+  scoped_refptr<OpticalCharacterRecognizer> ocr =
+      base::MakeRefCounted<ReadyOpticalCharacterRecognizer>(
+          /*handler=*/nullptr);
+  ASSERT_TRUE(ocr->is_ready());
+
+  EXPECT_CHECK_DEATH_WITH(ocr->MaybeConnectToOcrService(), "is_ready");
 }
 
 // Clients on more than one sequence can use the same recognizer, and each
