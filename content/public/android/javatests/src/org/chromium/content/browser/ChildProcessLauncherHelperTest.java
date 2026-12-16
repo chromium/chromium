@@ -14,14 +14,10 @@ import androidx.test.filters.MediumTest;
 import org.hamcrest.Matchers;
 import org.junit.Assert;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import org.chromium.base.ActivityState;
-import org.chromium.base.ApplicationStatus;
 import org.chromium.base.BaseSwitches;
-import org.chromium.base.ChildBindingState;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.library_loader.LibraryLoader;
 import org.chromium.base.process_launcher.ChildProcessConnection;
@@ -32,8 +28,6 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.content.browser.ChildProcessLauncherHelperImpl.ServiceType;
 import org.chromium.content_public.browser.test.ContentJUnit4ClassRunner;
 import org.chromium.content_shell_apk.ChildProcessLauncherTestUtils;
-import org.chromium.content_shell_apk.ContentShellActivity;
-import org.chromium.content_shell_apk.ContentShellActivityTestRule;
 
 import java.util.concurrent.Callable;
 
@@ -52,9 +46,6 @@ public class ChildProcessLauncherHelperTest {
     private static final int DONT_BLOCK = 0;
     private static final int BLOCK_UNTIL_CONNECTED = 1;
     private static final int BLOCK_UNTIL_SETUP = 2;
-
-    @Rule
-    public ContentShellActivityTestRule mActivityTestRule = new ContentShellActivityTestRule();
 
     @Before
     public void setUp() {
@@ -173,76 +164,12 @@ public class ChildProcessLauncherHelperTest {
     @Test
     @MediumTest
     @Feature({"ProcessManagement"})
-    public void testReducePriorityOnBackground() {
-        ChildProcessLauncherHelperImpl.setSkipDelayForReducePriorityOnBackgroundForTesting();
-
-        final ContentShellActivity activity =
-                mActivityTestRule.launchContentShellWithUrl("about:blank");
-        mActivityTestRule.waitForActiveShellToBeDoneLoading();
-        Assert.assertTrue(ApplicationStatus.hasVisibleActivities());
-
-        ChildProcessLauncherHelperImpl launcher =
-                startChildProcess(
-                        BLOCK_UNTIL_SETUP,
-                        /* doSetupConnection= */ true,
-                        ServiceType.PRIVILEGED,
-                        /* reducePriorityOnBackground= */ true,
-                        /* canUseWarmUpConnection= */ true);
-        final ChildProcessConnection connection =
-                ChildProcessLauncherTestUtils.getConnection(launcher);
-
-        Assert.assertEquals(
-                ChildBindingState.STRONG,
-                (int)
-                        ChildProcessLauncherTestUtils.runOnLauncherAndGetResult(
-                                () -> connection.bindingStateCurrent()));
-
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> ApplicationStatus.onStateChangeForTesting(activity, ActivityState.STOPPED));
-        Assert.assertFalse(ApplicationStatus.hasVisibleActivities());
-        Assert.assertTrue(
-                ChildProcessLauncherTestUtils.runOnLauncherAndGetResult(
-                        () -> connection.bindingStateCurrent() < ChildBindingState.STRONG));
-    }
-
-    @Test
-    @MediumTest
-    @Feature({"ProcessManagement"})
-    public void testLaunchWithReducedPriorityOnBackground() {
-        ChildProcessLauncherHelperImpl.setSkipDelayForReducePriorityOnBackgroundForTesting();
-
-        final ContentShellActivity activity =
-                mActivityTestRule.launchContentShellWithUrl("about:blank");
-        mActivityTestRule.waitForActiveShellToBeDoneLoading();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> ApplicationStatus.onStateChangeForTesting(activity, ActivityState.STOPPED));
-        Assert.assertFalse(ApplicationStatus.hasVisibleActivities());
-
-        ChildProcessLauncherHelperImpl launcher =
-                startChildProcess(
-                        BLOCK_UNTIL_SETUP,
-                        /* doSetupConnection= */ true,
-                        ServiceType.PRIVILEGED,
-                        /* reducePriorityOnBackground= */ true,
-                        /* canUseWarmUpConnection= */ true);
-        final ChildProcessConnection connection =
-                ChildProcessLauncherTestUtils.getConnection(launcher);
-
-        Assert.assertTrue(
-                ChildProcessLauncherTestUtils.runOnLauncherAndGetResult(
-                        () -> connection.bindingStateCurrent() < ChildBindingState.STRONG));
-    }
-
-    @Test
-    @MediumTest
-    @Feature({"ProcessManagement"})
     public void testEarlyTopAppForSandboxedRenderer() {
         ChildProcessLauncherHelperImpl launcher =
                 startChildProcess(
                         BLOCK_UNTIL_SETUP,
                         /* doSetupConnection= */ true,
                         ServiceType.SANDBOXED,
-                        /* reducePriorityOnBackground= */ false,
                         /* canUseWarmUpConnection= */ false);
         final ChildProcessConnection connection =
                 ChildProcessLauncherTestUtils.getConnection(launcher);
@@ -268,7 +195,6 @@ public class ChildProcessLauncherHelperTest {
                                         sProcessWaitArguments,
                                         new IFileDescriptorInfo[0],
                                         ServiceType.SANDBOXED,
-                                        /* reducePriorityOnBackground= */ false,
                                         /* canUseWarmUpConnection= */ false,
                                         /* binderCallback= */ null,
                                         /* doSetupConnection= */ true,
@@ -303,7 +229,6 @@ public class ChildProcessLauncherHelperTest {
                                         sProcessWaitArguments,
                                         new IFileDescriptorInfo[0],
                                         ServiceType.SANDBOXED,
-                                        /* reducePriorityOnBackground= */ false,
                                         /* canUseWarmUpConnection= */ false,
                                         /* binderCallback= */ null,
                                         /* doSetupConnection= */ true,
@@ -334,7 +259,6 @@ public class ChildProcessLauncherHelperTest {
                 blockingPolicy,
                 doSetupConnection,
                 ServiceType.SANDBOXED,
-                /* reducePriorityOnBackground= */ false,
                 /* canUseWarmUpConnection= */ true);
     }
 
@@ -342,7 +266,6 @@ public class ChildProcessLauncherHelperTest {
             int blockingPolicy,
             final boolean doSetupConnection,
             @ServiceType int serviceType,
-            boolean reducePriorityOnBackground,
             boolean canUseWarmUpConnection) {
         assertThat(doSetupConnection || blockingPolicy != BLOCK_UNTIL_SETUP).isTrue();
         ChildProcessLauncherHelperImpl launcher =
@@ -354,7 +277,6 @@ public class ChildProcessLauncherHelperTest {
                                         sProcessWaitArguments,
                                         new IFileDescriptorInfo[0],
                                         serviceType,
-                                        reducePriorityOnBackground,
                                         canUseWarmUpConnection,
                                         /* binderCallback= */ null,
                                         doSetupConnection,

@@ -419,7 +419,6 @@ CONTENT_EXPORT extern const base::FeatureParam<int>
     kAndroidMonitorZoomScalingFactor;
 CONTENT_EXPORT BASE_DECLARE_FEATURE(
     kGinJavaBridgeMojoSkipClearObjectsOnMainDocumentReady);
-CONTENT_EXPORT BASE_DECLARE_FEATURE(kReduceGpuPriorityOnBackground);
 CONTENT_EXPORT BASE_DECLARE_FEATURE(
     kRestrictInteractionsInSwipeRegionOnFullscreen);
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kSmartZoom);

@@ -1586,10 +1586,6 @@ BASE_FEATURE(kSmartZoom, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kGinJavaBridgeMojoSkipClearObjectsOnMainDocumentReady,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Reduce the priority of GPU process when in background so it is more likely
-// to be killed first if the OS needs more memory.
-BASE_FEATURE(kReduceGpuPriorityOnBackground, base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Restricts interactions like soft keyboard (IME) in system gesture regions
 // during fullscreen mode to prevent user lock-in.
 BASE_FEATURE(kRestrictInteractionsInSwipeRegionOnFullscreen,

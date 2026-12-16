@@ -99,12 +99,6 @@ public final class ChildProcessLauncherHelperImpl {
     // To be conservative, only delay removing binding in the initial second of the process.
     private static final int TIMEOUT_FOR_DELAY_BINDING_REMOVE_MS = 1000;
 
-    // Delay after app is background before reducing process priority.
-    private static final int REDUCE_PRIORITY_ON_BACKGROUND_DELAY_MS = 9 * 1000;
-
-    private static final Runnable sDelayedBackgroundTask =
-            ChildProcessLauncherHelperImpl::onSentToBackgroundOnLauncherThreadAfterDelay;
-
     // Flag to check if ServiceGroupImportance should be enabled after native is initialized.
     private static boolean sCheckedServiceGroupImportance;
 
@@ -133,7 +127,6 @@ public final class ChildProcessLauncherHelperImpl {
             sSandboxedServiceFactoryForTesting;
     private static int sSandboxedServicesCountForTesting = -1;
     private static @Nullable String sSandboxedServicesNameForTesting;
-    private static boolean sSkipDelayForReducePriorityOnBackgroundForTesting;
 
     private static @Nullable BindingManager sBindingManager;
 
@@ -153,9 +146,6 @@ public final class ChildProcessLauncherHelperImpl {
 
     // The type of service used to host the created process.
     private final @ServiceType int mServiceType;
-
-    // Remove strong binding when app is in background.
-    private final boolean mReducePriorityOnBackground;
 
     // The type of process as determined by the command line.
     private final @Nullable String mProcessType;
@@ -235,10 +225,6 @@ public final class ChildProcessLauncherHelperImpl {
                         }
                         if (mServiceType == ServiceType.SANDBOXED) {
                             ChildProcessConnectionMetrics.getInstance().addConnection(connection);
-                        }
-                        if (mReducePriorityOnBackground
-                                && !ApplicationStatus.hasVisibleActivities()) {
-                            reducePriorityOnBackgroundOnLauncherThread();
                         }
                     }
 
@@ -374,8 +360,6 @@ public final class ChildProcessLauncherHelperImpl {
     private @ChildProcessImportance int mEffectiveImportance;
     private boolean mVisible;
 
-    private boolean mDroppedStrongBingingDueToBackgrounding;
-
     // This is volatile as it is written on the launcher thread (in setPriority()) and read on a
     // client thread (in getTerminationInfoAndStop()).
     private volatile boolean mIsSpareRenderer;
@@ -435,7 +419,6 @@ public final class ChildProcessLauncherHelperImpl {
             commandLine[commandLine.length - 1] = TRACE_EARLY_JAVA_IN_CHILD_SWITCH;
         }
         @ServiceType int serviceType = ServiceType.SANDBOXED;
-        boolean reducePriorityOnBackground = false;
         if (!ContentSwitches.SWITCH_RENDERER_PROCESS.equals(processType)) {
             if (ContentSwitches.SWITCH_GPU_PROCESS.equals(processType)) {
                 AconfigFlaggedApiDelegate delegate = AconfigFlaggedApiDelegate.getInstance();
@@ -451,9 +434,6 @@ public final class ChildProcessLauncherHelperImpl {
                 sGpuLaunchCount++;
                 serviceType =
                         useSandboxedGpuProcess ? ServiceType.SANDBOXED_GPU : ServiceType.PRIVILEGED;
-                reducePriorityOnBackground =
-                        ContentFeatureMap.isEnabled(
-                                ContentFeatures.REDUCE_GPU_PRIORITY_ON_BACKGROUND);
             } else {
                 // We only support sandboxed utility processes now.
                 assert ContentSwitches.SWITCH_UTILITY_PROCESS.equals(processType);
@@ -477,7 +457,6 @@ public final class ChildProcessLauncherHelperImpl {
                         commandLine,
                         filesToBeMapped,
                         serviceType,
-                        reducePriorityOnBackground,
                         canUseWarmUpConnection,
                         binderCallback,
                         isSpareRenderer,
@@ -497,7 +476,6 @@ public final class ChildProcessLauncherHelperImpl {
                                 commandLine,
                                 filesToBeMapped,
                                 ServiceType.PRIVILEGED,
-                                reducePriorityOnBackground,
                                 canUseWarmUpConnection,
                                 binderCallback,
                                 isSpareRenderer,
@@ -579,11 +557,6 @@ public final class ChildProcessLauncherHelperImpl {
     private static void onSentToBackground() {
         assert ThreadUtils.runningOnUiThread();
         sApplicationInForegroundOnUiThread = false;
-        int delay =
-                sSkipDelayForReducePriorityOnBackgroundForTesting
-                        ? 0
-                        : REDUCE_PRIORITY_ON_BACKGROUND_DELAY_MS;
-        LauncherThread.postDelayed(sDelayedBackgroundTask, delay);
         LauncherThread.post(
                 () -> {
                     if (sBindingManager != null) {
@@ -596,38 +569,10 @@ public final class ChildProcessLauncherHelperImpl {
                 });
     }
 
-    private static void onSentToBackgroundOnLauncherThreadAfterDelay() {
-        assert LauncherThread.runningOnLauncherThread();
-        for (ChildProcessLauncherHelperImpl helper : sLauncherByPid.values()) {
-            if (!helper.mReducePriorityOnBackground) continue;
-            helper.reducePriorityOnBackgroundOnLauncherThread();
-        }
-    }
-
     private static void onBindingChangedImplicitly(ChildProcessConnection connection) {
         if (sSandboxedChildConnectionRanking != null) {
             sSandboxedChildConnectionRanking.onLowRankConnectionMayBeUpdated(connection);
         }
-    }
-
-    private void reducePriorityOnBackgroundOnLauncherThread() {
-        assert LauncherThread.runningOnLauncherThread();
-        if (mDroppedStrongBingingDueToBackgrounding) return;
-        ChildProcessConnection connection = assumeNonNull(mLauncher.getConnection());
-        if (!connection.isConnected()) return;
-        if (connection.bindingStateCurrent() == ChildBindingState.STRONG) {
-            connection.removeStrongBinding();
-            mDroppedStrongBingingDueToBackgrounding = true;
-        }
-    }
-
-    private void raisePriorityOnForegroundOnLauncherThread() {
-        assert LauncherThread.runningOnLauncherThread();
-        if (!mDroppedStrongBingingDueToBackgrounding) return;
-        ChildProcessConnection connection = assumeNonNull(mLauncher.getConnection());
-        if (!connection.isConnected()) return;
-        connection.addStrongBinding();
-        mDroppedStrongBingingDueToBackgrounding = false;
     }
 
     private static void onWindowFocusChanged(boolean hasFocus) {
@@ -643,15 +588,10 @@ public final class ChildProcessLauncherHelperImpl {
     private static void onBroughtToForeground() {
         assert ThreadUtils.runningOnUiThread();
         sApplicationInForegroundOnUiThread = true;
-        LauncherThread.removeCallbacks(sDelayedBackgroundTask);
         LauncherThread.post(
                 () -> {
                     if (sSandboxedChildConnectionRanking != null) {
                         sSandboxedChildConnectionRanking.onBroughtToForeground();
-                    }
-                    for (ChildProcessLauncherHelperImpl helper : sLauncherByPid.values()) {
-                        if (!helper.mReducePriorityOnBackground) continue;
-                        helper.raisePriorityOnForegroundOnLauncherThread();
                     }
                     if (sBindingManager != null) {
                         sBindingManager.onBroughtToForeground();
@@ -666,10 +606,6 @@ public final class ChildProcessLauncherHelperImpl {
         sSandboxedServiceFactoryForTesting = factory;
         sSandboxedServicesCountForTesting = serviceCount;
         sSandboxedServicesNameForTesting = serviceName;
-    }
-
-    public static void setSkipDelayForReducePriorityOnBackgroundForTesting() {
-        sSkipDelayForReducePriorityOnBackgroundForTesting = true;
     }
 
     public static void setIgnoreMainFrameVisibilityForImportance() {
@@ -809,7 +745,6 @@ public final class ChildProcessLauncherHelperImpl {
             String[] commandLine,
             IFileDescriptorInfo[] filesToBeMapped,
             @ServiceType int serviceType,
-            boolean reducePriorityOnBackground,
             boolean canUseWarmUpConnection,
             @Nullable IBinder binderCallback,
             boolean isSpareRenderer,
@@ -818,7 +753,6 @@ public final class ChildProcessLauncherHelperImpl {
 
         mNativeChildProcessLauncherHelper = nativePointer;
         mServiceType = serviceType;
-        mReducePriorityOnBackground = reducePriorityOnBackground;
         mCanUseWarmUpConnection = canUseWarmUpConnection;
         ChildConnectionAllocator connectionAllocator =
                 getConnectionAllocator(ContextUtils.getApplicationContext(), serviceType);
@@ -1192,7 +1126,6 @@ public final class ChildProcessLauncherHelperImpl {
             String[] commandLine,
             IFileDescriptorInfo[] filesToBeMapped,
             @ServiceType int serviceType,
-            boolean reducePriorityOnBackground,
             boolean canUseWarmUpConnection,
             IBinder binderCallback,
             boolean doSetupConnection,
@@ -1204,7 +1137,6 @@ public final class ChildProcessLauncherHelperImpl {
                         commandLine,
                         filesToBeMapped,
                         serviceType,
-                        reducePriorityOnBackground,
                         canUseWarmUpConnection,
                         binderCallback,
                         isSpareRenderer,

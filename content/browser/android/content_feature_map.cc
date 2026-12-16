@@ -73,7 +73,6 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kOffThreadAndroidTtsBinding,
     &features::kPrefetchOffTheMainThread,
     &features::kPreviewHandwritingGesture,
-    &features::kReduceGpuPriorityOnBackground,
     &features::kRestrictInteractionsInSwipeRegionOnFullscreen,
     &features::kContinueGestureOnLosingFocus,
     &features::kSandboxedProcessServiceLimitOnAndroid,
