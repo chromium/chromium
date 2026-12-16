@@ -4835,11 +4835,20 @@ public class FuseboxMediatorUnitTest {
         var histogramWatcher =
                 HistogramWatcher.newBuilder()
                         .expectNoRecords("Omnibox.MobileFusebox.AttachmentButtonUsed")
+                        .expectIntRecord(
+                                "Omnibox.MobileFusebox.AiModeActivationSource",
+                                AiModeActivationSource.CONTEXTUAL_ASK_SHORTCUT)
                         .build();
 
-        assertTrue(mMediator.attachCurrentTab());
+        assertTrue(
+                mMediator.attachCurrentTab(
+                        FuseboxAttachmentButtonType.CONTEXTUAL_ASK_SHORTCUT,
+                        AiModeActivationSource.CONTEXTUAL_ASK_SHORTCUT));
         assertEquals(AutocompleteRequestType.AI_MODE, mInput.getRequestType());
         assertTrue(mAttachments.getAttachedTabIds().contains(1));
+        assertEquals(
+                FuseboxAttachmentButtonType.CONTEXTUAL_ASK_SHORTCUT,
+                mAttachments.get(0).buttonType);
         assertFalse(mMediator.wasPopupItemSelected());
         histogramWatcher.assertExpected();
     }
@@ -4849,7 +4858,10 @@ public class FuseboxMediatorUnitTest {
         doReturn(mTab1).when(mTabModelSelector).getCurrentTab();
         doReturn(JUnitTestGURLs.NTP_URL).when(mTab1).getUrl();
 
-        assertFalse(mMediator.attachCurrentTab());
+        assertFalse(
+                mMediator.attachCurrentTab(
+                        FuseboxAttachmentButtonType.CONTEXTUAL_ASK_SHORTCUT,
+                        AiModeActivationSource.CONTEXTUAL_ASK_SHORTCUT));
         assertEquals(AutocompleteRequestType.SEARCH, mInput.getRequestType());
         assertTrue(mAttachments.isEmpty());
     }
@@ -4858,7 +4870,10 @@ public class FuseboxMediatorUnitTest {
     public void attachCurrentTab_noInputSessionReturnsFalse() {
         mMediator.endInput();
 
-        assertFalse(mMediator.attachCurrentTab());
+        assertFalse(
+                mMediator.attachCurrentTab(
+                        FuseboxAttachmentButtonType.CONTEXTUAL_SUGGESTION,
+                        AiModeActivationSource.CONTEXTUAL_SUGGESTION));
     }
 
     @Test
@@ -4891,7 +4906,10 @@ public class FuseboxMediatorUnitTest {
                         .expectNoRecords("Omnibox.MobileFusebox.AiModeActivationSource")
                         .build();
 
-        assertFalse(mMediator.attachCurrentTab());
+        assertFalse(
+                mMediator.attachCurrentTab(
+                        FuseboxAttachmentButtonType.CONTEXTUAL_SUGGESTION,
+                        AiModeActivationSource.CONTEXTUAL_SUGGESTION));
         assertEquals(AutocompleteRequestType.SEARCH, mInput.getRequestType());
         assertFalse(mAttachments.getAttachedTabIds().contains(1));
         histogramWatcher.assertExpected();

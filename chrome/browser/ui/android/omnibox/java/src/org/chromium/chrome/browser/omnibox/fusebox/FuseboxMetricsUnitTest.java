@@ -540,6 +540,12 @@ public class FuseboxMetricsUnitTest {
                                 FuseboxMetrics.ATTACHMENT_BUTTON_SHOWN_HISTOGRAM,
                                 FuseboxAttachmentButtonType.SUGGESTED_TAB)
                         .expectIntRecord(
+                                FuseboxMetrics.ATTACHMENT_BUTTON_SHOWN_HISTOGRAM,
+                                FuseboxAttachmentButtonType.CONTEXTUAL_ASK_SHORTCUT)
+                        .expectIntRecord(
+                                FuseboxMetrics.ATTACHMENT_BUTTON_SHOWN_HISTOGRAM,
+                                FuseboxAttachmentButtonType.CONTEXTUAL_SUGGESTION)
+                        .expectIntRecord(
                                 "Omnibox.MobileFusebox.AttachmentButtonUsed",
                                 FuseboxAttachmentButtonType.CAMERA)
                         .expectIntRecord(
@@ -573,6 +579,12 @@ public class FuseboxMetricsUnitTest {
                                 "Omnibox.MobileFusebox.AttachmentButtonUsedInSession.Files", false)
                         .expectNoRecords(
                                 "Omnibox.MobileFusebox.AttachmentButtonUsedInSession.SuggestedTab")
+                        .expectNoRecords(
+                                "Omnibox.MobileFusebox.AttachmentButtonUsedInSession."
+                                        + "ContextualAskShortcut")
+                        .expectNoRecords(
+                                "Omnibox.MobileFusebox.AttachmentButtonUsedInSession."
+                                        + "ContextualSuggestion")
                         .expectIntRecord(
                                 "Omnibox.MobileFusebox.AutocompleteRequestTypeAtAbandon",
                                 AutocompleteRequestType.AI_MODE)
@@ -607,6 +619,8 @@ public class FuseboxMetricsUnitTest {
         mMetrics.notifyAttachmentButtonUsed(
                 FuseboxAttachmentButtonType.SUGGESTED_TAB,
                 PageClassification.SEARCH_RESULT_PAGE_NO_SEARCH_TERM_REPLACEMENT);
+        mMetrics.notifyAttachmentButtonShown(FuseboxAttachmentButtonType.CONTEXTUAL_ASK_SHORTCUT);
+        mMetrics.notifyAttachmentButtonShown(FuseboxAttachmentButtonType.CONTEXTUAL_SUGGESTION);
 
         mMetrics.notifyOmniboxSessionEnded(
                 false,

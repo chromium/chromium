@@ -13,7 +13,9 @@ enum class AiModeActivationSource {
   kImplicit = 3,
   kNTPCreateImageButton = 4,
   kNTPGalleryButton = 5,
-  kMaxValue = kNTPGalleryButton,
+  kContextualAskShortcut = 6,
+  kContextualSuggestion = 7,
+  kMaxValue = kContextualSuggestion,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/omnibox/enums.xml:AiModeActivationSource)
 
@@ -28,7 +30,9 @@ enum class FuseboxAttachmentButtonType {
   kSuggestedTab = 6,
   kRecentTab = 7,
   kDriveFiles = 8,
-  kMaxValue = kDriveFiles
+  kContextualAskShortcut = 9,
+  kContextualSuggestion = 10,
+  kMaxValue = kContextualSuggestion
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/omnibox/enums.xml:FuseboxAttachmentButtonType)
 

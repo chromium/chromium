@@ -192,7 +192,9 @@ public class FuseboxMetrics {
         AiModeActivationSource.NTP_BUTTON,
         AiModeActivationSource.IMPLICIT,
         AiModeActivationSource.NTP_CREATE_IMAGE_BUTTON,
-        AiModeActivationSource.NTP_GALLERY_BUTTON
+        AiModeActivationSource.NTP_GALLERY_BUTTON,
+        AiModeActivationSource.CONTEXTUAL_ASK_SHORTCUT,
+        AiModeActivationSource.CONTEXTUAL_SUGGESTION
     })
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.TYPE_USE})
@@ -204,7 +206,9 @@ public class FuseboxMetrics {
         int IMPLICIT = 3;
         int NTP_CREATE_IMAGE_BUTTON = 4;
         int NTP_GALLERY_BUTTON = 5;
-        int COUNT = 6;
+        int CONTEXTUAL_ASK_SHORTCUT = 6;
+        int CONTEXTUAL_SUGGESTION = 7;
+        int COUNT = 8;
     }
 
     // LINT.ThenChange(//tools/metrics/histograms/metadata/omnibox/enums.xml:AiModeActivationSource)
@@ -220,6 +224,8 @@ public class FuseboxMetrics {
         FuseboxAttachmentButtonType.SUGGESTED_TAB,
         FuseboxAttachmentButtonType.RECENT_TAB,
         FuseboxAttachmentButtonType.DRIVE_FILES,
+        FuseboxAttachmentButtonType.CONTEXTUAL_ASK_SHORTCUT,
+        FuseboxAttachmentButtonType.CONTEXTUAL_SUGGESTION,
         FuseboxAttachmentButtonType.COUNT
     })
     @Retention(RetentionPolicy.SOURCE)
@@ -233,7 +239,9 @@ public class FuseboxMetrics {
         int SUGGESTED_TAB = 6;
         int RECENT_TAB = 7;
         int DRIVE_FILES = 8;
-        int COUNT = 9;
+        int CONTEXTUAL_ASK_SHORTCUT = 9;
+        int CONTEXTUAL_SUGGESTION = 10;
+        int COUNT = 11;
     }
 
     // LINT.ThenChange(//tools/metrics/histograms/metadata/omnibox/enums.xml:FuseboxAttachmentButtonType)
@@ -641,8 +649,10 @@ public class FuseboxMetrics {
             if (!mAttachmentButtonsShownInSession[attachmentType]) {
                 continue;
             }
-            // Suggested tabs are attached automatically, so their chip is never used as a button.
-            if (attachmentType == FuseboxAttachmentButtonType.SUGGESTED_TAB) {
+            // Suggested tabs and contextual suggestions/shortcuts are not popup buttons.
+            if (attachmentType == FuseboxAttachmentButtonType.SUGGESTED_TAB
+                    || attachmentType == FuseboxAttachmentButtonType.CONTEXTUAL_ASK_SHORTCUT
+                    || attachmentType == FuseboxAttachmentButtonType.CONTEXTUAL_SUGGESTION) {
                 continue;
             }
             RecordHistogram.recordBooleanHistogram(
@@ -810,6 +820,8 @@ public class FuseboxMetrics {
             case FuseboxAttachmentButtonType.SUGGESTED_TAB -> "SuggestedTab";
             case FuseboxAttachmentButtonType.RECENT_TAB -> "RecentTab";
             case FuseboxAttachmentButtonType.DRIVE_FILES -> "DriveFiles";
+            case FuseboxAttachmentButtonType.CONTEXTUAL_ASK_SHORTCUT -> "ContextualAskShortcut";
+            case FuseboxAttachmentButtonType.CONTEXTUAL_SUGGESTION -> "ContextualSuggestion";
             default -> "";
         };
     }

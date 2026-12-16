@@ -972,9 +972,13 @@ class FuseboxMediator implements BackPressHandler {
     /**
      * Attaches the current active tab to the current Fusebox session and activates AI Mode.
      *
+     * @param attachmentSource The attachment source to attribute the tab attachment to.
+     * @param activationSource The activation source to attribute AI Mode activation to.
      * @return Whether the current tab is attached to the active session.
      */
-    boolean attachCurrentTab() {
+    boolean attachCurrentTab(
+            @FuseboxAttachmentButtonType int attachmentSource,
+            @AiModeActivationSource int activationSource) {
         if (!isInInputSession()) return false;
         TabModelSelector tabModelSelector = mTabModelSelectorSupplier.get();
         Tab currentTab = tabModelSelector != null ? tabModelSelector.getCurrentTab() : null;
@@ -983,7 +987,7 @@ class FuseboxMediator implements BackPressHandler {
                 || !FuseboxTabUtils.isTabActive(currentTab)) {
             return false;
         }
-        addTabAttachment(currentTab, FuseboxAttachmentButtonType.CURRENT_TAB);
+        addTabAttachment(currentTab, attachmentSource, activationSource);
         return isInInputSession() && mModelList.getAttachedTabIds().contains(currentTab.getId());
     }
 
@@ -1034,10 +1038,13 @@ class FuseboxMediator implements BackPressHandler {
         if (!isInInputSession()) return;
         mMetrics.notifyAttachmentButtonUsed(source, mInput.getRawPageClassification());
         mPopupItemSelected = true;
-        addTabAttachment(tab, source);
+        addTabAttachment(tab, source, AiModeActivationSource.IMPLICIT);
     }
 
-    private void addTabAttachment(Tab tab, @FuseboxAttachmentButtonType int source) {
+    private void addTabAttachment(
+            Tab tab,
+            @FuseboxAttachmentButtonType int source,
+            @AiModeActivationSource int activationSource) {
         if (!isInInputSession()) return;
         // Handle sessions where the popup does not imply Omnibox focus (NTP plus menu): hiding
         // the popup completes the interaction, and LocationBarMediator may end the input session
@@ -1050,7 +1057,7 @@ class FuseboxMediator implements BackPressHandler {
 
         Set<Integer> currentAttachedIds = mModelList.getAttachedTabIds();
         if (currentAttachedIds.contains(tab.getId())) {
-            maybeActivateAiMode(AiModeActivationSource.IMPLICIT);
+            maybeActivateAiMode(activationSource);
             return;
         }
         var attachment =
@@ -1058,7 +1065,7 @@ class FuseboxMediator implements BackPressHandler {
                         tab, isCurrentTab(tab), source, /* isSuggestedTab= */ false);
 
         if (mModelList.add(attachment)) {
-            maybeActivateAiMode(AiModeActivationSource.IMPLICIT);
+            maybeActivateAiMode(activationSource);
         }
     }
 

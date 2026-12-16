@@ -40,6 +40,8 @@ import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.CurrentTabPlacement;
 import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.FuseboxLayoutMode;
 import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.FuseboxState;
 import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.PopupState;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.AiModeActivationSource;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.FuseboxAttachmentButtonType;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxProperties.AnchoringMode;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
@@ -548,10 +550,14 @@ public class FuseboxCoordinator implements TemplateUrlServiceObserver {
     /**
      * Attaches the current active tab to the current Fusebox session and activates AI Mode.
      *
+     * @param attachmentSource The attachment source to attribute the tab attachment to.
+     * @param activationSource The activation source to attribute AI Mode activation to.
      * @return Whether the current tab is attached to the active session.
      */
-    public boolean attachCurrentTab() {
-        return mMediator != null && mMediator.attachCurrentTab();
+    public boolean attachCurrentTab(
+            @FuseboxAttachmentButtonType int attachmentSource,
+            @AiModeActivationSource int activationSource) {
+        return mMediator != null && mMediator.attachCurrentTab(attachmentSource, activationSource);
     }
 
     /**

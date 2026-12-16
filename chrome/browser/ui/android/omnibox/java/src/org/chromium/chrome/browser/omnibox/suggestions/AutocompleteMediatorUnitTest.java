@@ -86,6 +86,8 @@ import org.chromium.chrome.browser.omnibox.fusebox.ComposeboxQueryControllerBrid
 import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.FuseboxLayoutMode;
 import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.FuseboxState;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxCoordinator;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.AiModeActivationSource;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.FuseboxAttachmentButtonType;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteCoordinator.NavigationTarget;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteCoordinator.OmniboxSuggestionsVisualStateObserver;
@@ -4199,7 +4201,39 @@ public class AutocompleteMediatorUnitTest {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ false);
         mMediator.beginInput(createEmptySession());
         mMediator.onSuggestionsReceived(mAutocompleteResult, /* isFinal= */ true);
-        doReturn(true).when(mFuseboxCoordinator).attachCurrentTab();
+        doReturn(true)
+                .when(mFuseboxCoordinator)
+                .attachCurrentTab(
+                        FuseboxAttachmentButtonType.CONTEXTUAL_ASK_SHORTCUT,
+                        AiModeActivationSource.CONTEXTUAL_ASK_SHORTCUT);
+
+        OmniboxLensOverlayAction action =
+                new OmniboxLensOverlayAction(/* nativeInstance= */ 1, "Ask", "Ask about page");
+        mMediator.onOmniboxActionClicked(mSuggestionsList.get(0), action, 0);
+
+        verify(mAutocompleteController, never())
+                .onSuggestionSelected(
+                        any(), any(), anyInt(), anyInt(), any(), anyInt(), anyLong(), anyInt(),
+                        any());
+        verify(mFuseboxCoordinator)
+                .attachCurrentTab(
+                        FuseboxAttachmentButtonType.CONTEXTUAL_ASK_SHORTCUT,
+                        AiModeActivationSource.CONTEXTUAL_ASK_SHORTCUT);
+        verify(mOmniboxActionDelegate, never()).openLensOverlay();
+        verify(mAutocompleteDelegate, never()).clearOmniboxFocus();
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.MOBILE_CONTEXTUAL_SUGGESTIONS)
+    public void onOmniboxActionClicked_openLens_fallsBackWhenAttachFails() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ false);
+        mMediator.beginInput(createEmptySession());
+        mMediator.onSuggestionsReceived(mAutocompleteResult, /* isFinal= */ true);
+        doReturn(false)
+                .when(mFuseboxCoordinator)
+                .attachCurrentTab(
+                        FuseboxAttachmentButtonType.CONTEXTUAL_ASK_SHORTCUT,
+                        AiModeActivationSource.CONTEXTUAL_ASK_SHORTCUT);
 
         OmniboxLensOverlayAction action =
                 new OmniboxLensOverlayAction(/* nativeInstance= */ 1, "Ask", "Ask about page");
@@ -4216,24 +4250,10 @@ public class AutocompleteMediatorUnitTest {
                         anyLong(),
                         anyInt(),
                         eq(action));
-        verify(mFuseboxCoordinator).attachCurrentTab();
-        verify(mOmniboxActionDelegate, never()).openLensOverlay();
-        verify(mAutocompleteDelegate, never()).clearOmniboxFocus();
-    }
-
-    @Test
-    @EnableFeatures(OmniboxFeatureList.MOBILE_CONTEXTUAL_SUGGESTIONS)
-    public void onOmniboxActionClicked_openLens_fallsBackWhenAttachFails() {
-        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ false);
-        mMediator.beginInput(createEmptySession());
-        mMediator.onSuggestionsReceived(mAutocompleteResult, /* isFinal= */ true);
-        doReturn(false).when(mFuseboxCoordinator).attachCurrentTab();
-
-        OmniboxLensOverlayAction action =
-                new OmniboxLensOverlayAction(/* nativeInstance= */ 1, "Ask", "Ask about page");
-        mMediator.onOmniboxActionClicked(mSuggestionsList.get(0), action, 0);
-
-        verify(mFuseboxCoordinator).attachCurrentTab();
+        verify(mFuseboxCoordinator)
+                .attachCurrentTab(
+                        FuseboxAttachmentButtonType.CONTEXTUAL_ASK_SHORTCUT,
+                        AiModeActivationSource.CONTEXTUAL_ASK_SHORTCUT);
         verify(mOmniboxActionDelegate).openLensOverlay();
         verify(mAutocompleteDelegate).clearOmniboxFocus();
     }
@@ -4249,7 +4269,7 @@ public class AutocompleteMediatorUnitTest {
                 new OmniboxLensOverlayAction(/* nativeInstance= */ 1, "Ask", "Ask about page");
         mMediator.onOmniboxActionClicked(mSuggestionsList.get(0), action, 0);
 
-        verify(mFuseboxCoordinator, never()).attachCurrentTab();
+        verify(mFuseboxCoordinator, never()).attachCurrentTab(anyInt(), anyInt());
         verify(mOmniboxActionDelegate).openLensOverlay();
         verify(mAutocompleteDelegate).clearOmniboxFocus();
     }
@@ -4268,7 +4288,9 @@ public class AutocompleteMediatorUnitTest {
                             return true;
                         })
                 .when(mFuseboxCoordinator)
-                .attachCurrentTab();
+                .attachCurrentTab(
+                        FuseboxAttachmentButtonType.CONTEXTUAL_SUGGESTION,
+                        AiModeActivationSource.CONTEXTUAL_SUGGESTION);
 
         GURL fulfillmentUrl = new GURL("https://www.google.com/search?q=context");
         GURL aimUrl = new GURL("https://www.google.com/search?q=context&udm=50");
@@ -4294,7 +4316,10 @@ public class AutocompleteMediatorUnitTest {
                         anyLong(),
                         anyInt(),
                         eq(action));
-        verify(mFuseboxCoordinator).attachCurrentTab();
+        verify(mFuseboxCoordinator)
+                .attachCurrentTab(
+                        FuseboxAttachmentButtonType.CONTEXTUAL_SUGGESTION,
+                        AiModeActivationSource.CONTEXTUAL_SUGGESTION);
         verify(mOmniboxActionDelegate, never()).issueContextualSearchQuery(any());
         verify(mComposeboxQueryControllerBridge)
                 .getAimUrlFromInputState(eq(fulfillmentUrl), mUrlCallbackCaptor.capture());
@@ -4322,7 +4347,9 @@ public class AutocompleteMediatorUnitTest {
                             return true;
                         })
                 .when(mFuseboxCoordinator)
-                .attachCurrentTab();
+                .attachCurrentTab(
+                        FuseboxAttachmentButtonType.CONTEXTUAL_SUGGESTION,
+                        AiModeActivationSource.CONTEXTUAL_SUGGESTION);
 
         GURL fulfillmentUrl = new GURL("https://www.google.com/search?q=context");
         GURL aimUrl = new GURL("https://www.google.com/search?q=context&udm=50");
@@ -4361,7 +4388,9 @@ public class AutocompleteMediatorUnitTest {
                             return true;
                         })
                 .when(mFuseboxCoordinator)
-                .attachCurrentTab();
+                .attachCurrentTab(
+                        FuseboxAttachmentButtonType.CONTEXTUAL_SUGGESTION,
+                        AiModeActivationSource.CONTEXTUAL_SUGGESTION);
 
         GURL fulfillmentUrl = new GURL("https://www.google.com/search?q=context");
         OmniboxContextualSearchFulfillmentAction action =
@@ -4398,7 +4427,9 @@ public class AutocompleteMediatorUnitTest {
                             return true;
                         })
                 .when(mFuseboxCoordinator)
-                .attachCurrentTab();
+                .attachCurrentTab(
+                        FuseboxAttachmentButtonType.CONTEXTUAL_SUGGESTION,
+                        AiModeActivationSource.CONTEXTUAL_SUGGESTION);
 
         GURL firstUrl = new GURL("https://www.google.com/search?q=first");
         GURL secondUrl = new GURL("https://www.google.com/search?q=second");
@@ -4460,7 +4491,11 @@ public class AutocompleteMediatorUnitTest {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ false);
         mMediator.beginInput(createEmptySession());
         mMediator.onSuggestionsReceived(mAutocompleteResult, /* isFinal= */ true);
-        doReturn(false).when(mFuseboxCoordinator).attachCurrentTab();
+        doReturn(false)
+                .when(mFuseboxCoordinator)
+                .attachCurrentTab(
+                        FuseboxAttachmentButtonType.CONTEXTUAL_SUGGESTION,
+                        AiModeActivationSource.CONTEXTUAL_SUGGESTION);
 
         GURL fulfillmentUrl = new GURL("https://www.google.com/search?q=context");
         OmniboxContextualSearchFulfillmentAction action =
@@ -4485,7 +4520,10 @@ public class AutocompleteMediatorUnitTest {
                         anyLong(),
                         anyInt(),
                         eq(action));
-        verify(mFuseboxCoordinator).attachCurrentTab();
+        verify(mFuseboxCoordinator)
+                .attachCurrentTab(
+                        FuseboxAttachmentButtonType.CONTEXTUAL_SUGGESTION,
+                        AiModeActivationSource.CONTEXTUAL_SUGGESTION);
         verify(mOmniboxActionDelegate).issueContextualSearchQuery(fulfillmentUrl);
         verify(mAutocompleteDelegate).clearOmniboxFocus();
         verify(mComposeboxQueryControllerBridge, never()).getAimUrlFromInputState(any(), any());
@@ -4510,7 +4548,7 @@ public class AutocompleteMediatorUnitTest {
 
         mMediator.onSuggestionClicked(match, 0, fulfillmentUrl, 0);
 
-        verify(mFuseboxCoordinator, never()).attachCurrentTab();
+        verify(mFuseboxCoordinator, never()).attachCurrentTab(anyInt(), anyInt());
         verify(mOmniboxActionDelegate).issueContextualSearchQuery(fulfillmentUrl);
         verify(mAutocompleteDelegate).clearOmniboxFocus();
     }
@@ -4534,7 +4572,7 @@ public class AutocompleteMediatorUnitTest {
 
         mMediator.onSuggestionClicked(match, 0, fulfillmentUrl, 0);
 
-        verify(mFuseboxCoordinator, never()).attachCurrentTab();
+        verify(mFuseboxCoordinator, never()).attachCurrentTab(anyInt(), anyInt());
         verify(mOmniboxActionDelegate).issueContextualSearchQuery(fulfillmentUrl);
         verify(mAutocompleteDelegate).clearOmniboxFocus();
     }

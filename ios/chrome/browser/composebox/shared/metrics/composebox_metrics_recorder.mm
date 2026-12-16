@@ -97,6 +97,9 @@ ContextualSearchAttachmentButtonTypeFromFuseboxButtonType(
     case FuseboxAttachmentButtonType::kRecentTab:
       return contextual_search::ContextualSearchAttachmentButtonType::
           kRecentTab;
+    case FuseboxAttachmentButtonType::kContextualAskShortcut:
+    case FuseboxAttachmentButtonType::kContextualSuggestion:
+      NOTREACHED();
   }
 }
 

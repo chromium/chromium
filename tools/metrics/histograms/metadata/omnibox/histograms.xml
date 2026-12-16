@@ -139,6 +139,8 @@ chromium-metrics-reviews@google.com.
 <variants name="FuseboxAttachmentButtonType">
   <variant name=".Camera" summary="Camera"/>
   <variant name=".Clipboard" summary="Clipboard"/>
+  <variant name=".ContextualAskShortcut" summary="Contextual Ask shortcut"/>
+  <variant name=".ContextualSuggestion" summary="Contextual suggestion"/>
   <variant name=".CurrentTab" summary="Current Tab button"/>
   <variant name=".DriveFiles" summary="Drive file picker"/>
   <variant name=".Files" summary="File picker"/>
@@ -167,6 +169,8 @@ chromium-metrics-reviews@google.com.
 
 <variants name="FuseboxTabAttachmentSource">
   <variant name="" summary="All tab sources"/>
+  <variant name=".ContextualAskShortcut" summary="Contextual Ask shortcut"/>
+  <variant name=".ContextualSuggestion" summary="Contextual suggestion"/>
   <variant name=".CurrentTab" summary="Current Tab button"/>
   <variant name=".RecentTab" summary="Add Recent Tabs button"/>
   <variant name=".SuggestedTab" summary="Suggested tab chip"/>

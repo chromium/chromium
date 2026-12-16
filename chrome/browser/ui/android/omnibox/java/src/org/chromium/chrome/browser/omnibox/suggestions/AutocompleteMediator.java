@@ -50,6 +50,8 @@ import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.FuseboxState;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxAttachmentModelList;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxAttachmentModelList.FuseboxAttachmentChangeListener;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxCoordinator;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.AiModeActivationSource;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.FuseboxAttachmentButtonType;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteController.OnSuggestionsReceivedListener;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteCoordinator.NavigationTarget;
@@ -881,12 +883,14 @@ class AutocompleteMediator
     @Override
     public void onOmniboxActionClicked(
             AutocompleteMatch suggestion, OmniboxAction action, int position) {
-        recordMetrics(suggestion, action, position, action.disposition);
         if (action.actionId == OmniboxActionId.CONTEXTUAL_SEARCH_OPEN_LENS
                 && isContextualFulfillmentInAiModeEnabled()
-                && mFuseboxCoordinator.attachCurrentTab()) {
+                && mFuseboxCoordinator.attachCurrentTab(
+                        FuseboxAttachmentButtonType.CONTEXTUAL_ASK_SHORTCUT,
+                        AiModeActivationSource.CONTEXTUAL_ASK_SHORTCUT)) {
             return;
         }
+        recordMetrics(suggestion, action, position, action.disposition);
         if (action.execute(mOmniboxActionDelegate)) {
             finishInteraction();
         }
@@ -907,7 +911,9 @@ class AutocompleteMediator
         }
 
         recordMetrics(suggestion, action, matchIndex, action.disposition);
-        if (!mFuseboxCoordinator.attachCurrentTab()) {
+        if (!mFuseboxCoordinator.attachCurrentTab(
+                FuseboxAttachmentButtonType.CONTEXTUAL_SUGGESTION,
+                AiModeActivationSource.CONTEXTUAL_SUGGESTION)) {
             if (action.execute(mOmniboxActionDelegate)) {
                 finishInteraction();
             }
