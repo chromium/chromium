@@ -185,29 +185,8 @@ using PresentationAction = void (^)(UIViewController* presentingViewController);
     NSArray<ASCredentialServiceIdentifier*>* serviceIdentifiers =
         self.serviceIdentifiers;
     self.serviceIdentifiers = nil;
-    BOOL isAccessingPasskeys = _passkeyRequestDetails != nil;
-
-    __weak __typeof__(self) weakSelf = self;
-    [self validateUserWithCompletion:^(BOOL userIsValid) {
-      if (!userIsValid) {
-        [weakSelf showStaleCredentials];
-        return;
-      }
-      [weakSelf
-          reauthenticateIfNeededToAccessPasskeys:isAccessingPasskeys
-                           withCompletionHandler:^(
-                               ReauthenticationResult result) {
-                             if (result != ReauthenticationResult::kFailure) {
-                               [weakSelf
-                                   showCredentialListForServiceIdentifiers:
-                                       serviceIdentifiers];
-                             } else {
-                               [weakSelf exitWithErrorCode:
-                                             ASExtensionErrorCodeFailed];
-                             }
-                           }];
-    }];
-
+    [self
+        validateAndShowCredentialListForServiceIdentifiers:serviceIdentifiers];
     return;
   }
 }
@@ -988,6 +967,54 @@ using PresentationAction = void (^)(UIViewController* presentingViewController);
       UIModalPresentationOverCurrentContext;
   navigationController.presentationController.delegate = self;
   [self presentViewController:navigationController animated:NO completion:nil];
+}
+
+// Validates the managed user, reauthenticates, and presents the credential list
+// for `serviceIdentifiers`.
+- (void)validateAndShowCredentialListForServiceIdentifiers:
+    (NSArray<ASCredentialServiceIdentifier*>*)serviceIdentifiers {
+  __weak __typeof__(self) weakSelf = self;
+  [self validateUserWithCompletion:^(BOOL userIsValid) {
+    [weakSelf handleUserValidationResult:userIsValid
+                      serviceIdentifiers:serviceIdentifiers];
+  }];
+}
+
+// Handles the managed-user validation result before reauthenticating to show
+// the credential list.
+- (void)handleUserValidationResult:(BOOL)userIsValid
+                serviceIdentifiers:(NSArray<ASCredentialServiceIdentifier*>*)
+                                       serviceIdentifiers {
+  if (!userIsValid) {
+    [self showStaleCredentials];
+    return;
+  }
+  __weak __typeof__(self) weakSelf = self;
+  [self
+      reauthenticateIfNeededToAccessPasskeys:(_passkeyRequestDetails != nil)
+                       withCompletionHandler:^(ReauthenticationResult result) {
+                         [weakSelf
+                             handleCredentialListReauthenticationResult:result
+                                                     serviceIdentifiers:
+                                                         serviceIdentifiers];
+                       }];
+}
+
+// Handles the reauthentication result before presenting the credential list.
+- (void)handleCredentialListReauthenticationResult:
+            (ReauthenticationResult)result
+                                serviceIdentifiers:
+                                    (NSArray<ASCredentialServiceIdentifier*>*)
+                                        serviceIdentifiers {
+  switch (result) {
+    case ReauthenticationResult::kSuccess:
+    case ReauthenticationResult::kSkipped:
+      [self showCredentialListForServiceIdentifiers:serviceIdentifiers];
+      break;
+    case ReauthenticationResult::kFailure:
+      [self exitWithErrorCode:ASExtensionErrorCodeFailed];
+      break;
+  }
 }
 
 // Starts the credential list feature.

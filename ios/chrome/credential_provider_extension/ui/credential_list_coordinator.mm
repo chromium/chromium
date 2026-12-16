@@ -111,6 +111,7 @@
                          completion:nil];
   self.viewController = nil;
   self.mediator = nil;
+  self.credentialResponseHandler = nil;
 }
 
 #pragma mark - CredentialListUIHandler
