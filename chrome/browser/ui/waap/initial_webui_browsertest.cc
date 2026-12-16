@@ -37,12 +37,14 @@
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_command_controller.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/startup/startup_browser_creator_impl.h"
@@ -108,15 +110,21 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/renderer_preferences/renderer_preferences.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
+#include "ui/base/interaction/element_identifier.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/base/pointer/touch_ui_controller.h"
 #include "ui/color/color_provider.h"
 #include "ui/color/color_provider_key.h"
 #include "ui/color/color_provider_utils.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/native_theme/mock_os_settings_provider.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/widget/widget.h"
+#include "ui/webui/tracked_element/tracked_element_handler.h"
+#include "ui/webui/tracked_element/tracked_element_handler_document_singleton.h"
+#include "ui/webui/tracked_element/tracked_element_web_ui.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
@@ -3022,6 +3030,127 @@ class InitialWebUIUnboundPrerenderBrowserTest
         .ExtractBool();
   }
 
+  // Verifies that an unbound prewarmed spare (before `WebUIToolbarUI::Init()`
+  // and the first `ToolbarState`) has no `toolbar-app` help-bubble anchors
+  // and no `TrackedElementHandlerDocumentSingleton` config registered yet.
+  void ExpectUnboundSpareHasNoTrackedElements(content::WebContents* spare) {
+    base::Value result = content::EvalJs(spare, R"(
+      (async () => {
+        const app = document.querySelector('toolbar-app');
+        await app.updateComplete;
+        await Promise.all(
+            Array.from(app.shadowRoot.querySelectorAll('*'))
+                .filter(el => el.updateComplete instanceof Promise)
+                .map(el => el.updateComplete));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        return {
+          awaitingBind: app.hasAttribute('awaiting-bind'),
+          inert: app.inert,
+          anchorCount: app.getSortedAnchorStatusesForTesting().length,
+        };
+      })()
+    )")
+                             .TakeValue();
+    ASSERT_TRUE(result.is_dict()) << result.DebugString();
+    const base::DictValue& dict = result.GetDict();
+    EXPECT_EQ(true, dict.FindBool("awaitingBind"));
+    EXPECT_EQ(true, dict.FindBool("inert"));
+    EXPECT_EQ(0, dict.FindInt("anchorCount"));
+
+    EXPECT_FALSE(ui::TrackedElementHandlerDocumentSingleton::GetOrCreate(
+        spare->GetPrimaryMainFrame()));
+  }
+
+  // Waits for the adopted toolbar `spare` to register its bound profile's
+  // top-level tracked elements in `adopting_browser`'s `ui::ElementContext`
+  // with non-empty screen bounds, and checks `toolbar-app` anchor eligibility.
+  void ExpectAdoptedToolbarTrackedElements(
+      BrowserWindowInterface* adopting_browser,
+      content::WebContents* spare,
+      bool expect_avatar,
+      bool expect_glic_anchor) {
+    auto* browser_elements = BrowserElements::From(adopting_browser);
+    ASSERT_TRUE(browser_elements);
+    const ui::ElementContext context = browser_elements->GetContext();
+    ASSERT_TRUE(context);
+    auto* initial_browser_elements = BrowserElements::From(browser());
+    ASSERT_TRUE(initial_browser_elements);
+    ASSERT_NE(initial_browser_elements->GetContext(), context);
+
+    std::vector<ui::ElementIdentifier> expected_visible_ids = {
+        kToolbarBackButtonElementId,
+        kReloadButtonElementId,
+        kToolbarAppMenuButtonElementId,
+    };
+    if (expect_avatar) {
+      expected_visible_ids.push_back(kToolbarAvatarButtonElementId);
+    }
+
+    auto* tracker = ui::ElementTracker::GetElementTracker();
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      for (ui::ElementIdentifier id : expected_visible_ids) {
+        ui::TrackedElement* element =
+            tracker->GetFirstMatchingElement(id, context);
+        auto* web_ui_element =
+            element ? element->AsA<ui::TrackedElementWebUI>() : nullptr;
+        if (!web_ui_element ||
+            web_ui_element->handler()->web_contents() != spare) {
+          return false;
+        }
+      }
+      return true;
+    }));
+
+    for (ui::ElementIdentifier id : expected_visible_ids) {
+      const ui::ElementTracker::ElementList elements =
+          tracker->GetAllMatchingElements(id, context);
+      ASSERT_EQ(1u, elements.size()) << id;
+      auto* web_ui_element = elements[0]->AsA<ui::TrackedElementWebUI>();
+      ASSERT_TRUE(web_ui_element) << id;
+      EXPECT_EQ(spare, web_ui_element->handler()->web_contents()) << id;
+      // `TrackedElementWebUI::GetBoundsInWebContents()` clamps empty bounds to
+      // 1x1, so require strictly larger than 1x1 to verify real layout bounds.
+      const gfx::Rect bounds = elements[0]->GetScreenBounds();
+      EXPECT_GT(bounds.width(), 1) << id;
+      EXPECT_GT(bounds.height(), 1) << id;
+    }
+
+    if (!expect_avatar) {
+      EXPECT_EQ(nullptr, tracker->GetFirstMatchingElement(
+                             kToolbarAvatarButtonElementId, context));
+    }
+    if (!expect_glic_anchor) {
+      EXPECT_EQ(nullptr, tracker->GetFirstMatchingElement(kGlicButtonElementId,
+                                                          context));
+    }
+
+    base::Value anchors = content::EvalJs(spare, R"(
+      (() => {
+        const app = document.querySelector('toolbar-app');
+        return {
+          awaitingBind: app.hasAttribute('awaiting-bind'),
+          inert: app.inert,
+          canShowBack: app.canShowHelpBubble('kToolbarBackButtonElementId'),
+          canShowReload: app.canShowHelpBubble('kReloadButtonElementId'),
+          canShowAppMenu:
+              app.canShowHelpBubble('kToolbarAppMenuButtonElementId'),
+          canShowAvatar: app.canShowHelpBubble('kToolbarAvatarButtonElementId'),
+          canShowGlic: app.canShowHelpBubble('kGlicButtonElementId'),
+        };
+      })()
+    )")
+                              .TakeValue();
+    ASSERT_TRUE(anchors.is_dict()) << anchors.DebugString();
+    const base::DictValue& dict = anchors.GetDict();
+    EXPECT_EQ(false, dict.FindBool("awaitingBind"));
+    EXPECT_EQ(false, dict.FindBool("inert"));
+    EXPECT_EQ(true, dict.FindBool("canShowBack"));
+    EXPECT_EQ(true, dict.FindBool("canShowReload"));
+    EXPECT_EQ(true, dict.FindBool("canShowAppMenu"));
+    EXPECT_EQ(expect_avatar, dict.FindBool("canShowAvatar"));
+    EXPECT_EQ(expect_glic_anchor, dict.FindBool("canShowGlic"));
+  }
+
  private:
   ui::MockOsSettingsProvider os_settings_provider_;  // Forces light mode.
 };
@@ -3358,6 +3487,58 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIUnboundPrerenderBrowserTest,
   EXPECT_EQ(kRegularHasGlic, probe_dict->FindBool("hasGlicButton"));
   EXPECT_EQ(kRegularHasAvatar, probe_dict->FindBool("hasAvatarButton"));
 }
+
+class InitialWebUIUnboundAdoptionTrackedElementsBrowserTest
+    : public InitialWebUIUnboundPrerenderBrowserTest,
+      public testing::WithParamInterface<bool> {
+ protected:
+  bool use_incognito() const { return GetParam(); }
+};
+
+// Verifies that an unbound spare has no registered anchors or handler config
+// before adoption, and that adopting it into an Incognito or same-profile
+// window registers the adopting profile's top-level tracked elements in that
+// window's `ui::ElementContext`.
+// TODO(crbug.com/586164171): Flaky on Mac.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_AdoptionRegistersTrackedElementsInAdoptingContext \
+  DISABLED_AdoptionRegistersTrackedElementsInAdoptingContext
+#else
+#define MAYBE_AdoptionRegistersTrackedElementsInAdoptingContext \
+  AdoptionRegistersTrackedElementsInAdoptingContext
+#endif
+IN_PROC_BROWSER_TEST_P(
+    InitialWebUIUnboundAdoptionTrackedElementsBrowserTest,
+    MAYBE_AdoptionRegistersTrackedElementsInAdoptingContext) {
+  content::WebContents* spare = WaitForUnboundSpare();
+  ASSERT_TRUE(spare);
+  ASSERT_TRUE(content::WaitForLoadStop(spare));
+  WaitForUnboundSpareToolbarReady(spare);
+  ASSERT_NO_FATAL_FAILURE(ExpectUnboundSpareHasNoTrackedElements(spare));
+
+  base::HistogramTester histogram_tester;
+  BrowserWindowInterface* adopting_browser =
+      use_incognito() ? CreateIncognitoBrowser()
+                      : CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(adopting_browser);
+  ASSERT_EQ(spare, GetToolbarContents(adopting_browser));
+  histogram_tester.ExpectUniqueSample(kTakeResultHistogram,
+                                      TakeResult::kAdopted, 1);
+
+  ExpectAdoptedToolbarTrackedElements(
+      adopting_browser, spare,
+      /*expect_avatar=*/
+      use_incognito() ? kIncognitoHasAvatar : kRegularHasAvatar,
+      /*expect_glic_anchor=*/
+      use_incognito() ? kIncognitoHasGlic : kRegularHasGlic);
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         InitialWebUIUnboundAdoptionTrackedElementsBrowserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "Incognito" : "SameProfile";
+                         });
 
 // Verifies that without `TopChromeWebUIPrerenderingAtStartup`, no spare exists
 // before the startup window, which builds its own toolbar, and the refill
