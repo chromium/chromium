@@ -65,11 +65,6 @@
 - (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 - (instancetype)init NS_UNAVAILABLE;
 
-// Hides extra chrome, i.e. attributed text, and clears.
-- (void)prepareOmniboxForScribble;
-// Restores the chrome post-scribble.
-- (void)cleanupOmniboxAfterScribble;
-
 @end
 
 #endif  // IOS_CHROME_BROWSER_OMNIBOX_UI_OMNIBOX_VIEW_CONTROLLER_H_

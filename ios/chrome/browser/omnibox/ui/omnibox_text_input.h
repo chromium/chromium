@@ -56,9 +56,6 @@
 /// Returns the view used for aligning the icon, thumbnail and clear button.
 - (UIView*)viewForVerticalAlignment;
 
-/// Returns the text input responder for Scribble.
-- (UIResponder<UITextInput>*)scribbleInput;
-
 /// Use to make the view or any subview that is the first responder resign
 /// (optionally force)
 - (BOOL)endEditing:(BOOL)force;

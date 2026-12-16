@@ -27,9 +27,6 @@ extern const CGFloat kOmniboxLeadingImageSize;
 // shown).
 extern const CGFloat kOmniboxLeadingImageViewEdgeOffset;
 
-// Offset from the leading edge to the textfield when no image is shown.
-extern const CGFloat kOmniboxTextFieldLeadingOffsetNoImage;
-
 // Space between the leading button and the textfield when a button is shown.
 extern const CGFloat kOmniboxTextFieldLeadingOffsetImage;
 

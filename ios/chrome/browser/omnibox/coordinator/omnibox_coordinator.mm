@@ -51,12 +51,10 @@
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/lens_commands.h"
-#import "ios/chrome/browser/shared/public/commands/omnibox_commands.h"
 #import "ios/chrome/browser/shared/public/commands/qr_scanner_commands.h"
 #import "ios/chrome/browser/shared/public/commands/quick_delete_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
-#import "ios/chrome/browser/shared/public/commands/toolbar_commands.h"
 #import "ios/chrome/browser/shared/public/commands/voice_search_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
@@ -106,9 +104,6 @@
   /// Object handling interactions in the keyboard accessory view.
   OmniboxAssistiveKeyboardMediator* _keyboardMediator;
 
-  // The handler for ToolbarCommands.
-  id<ToolbarCommands> _toolbarHandler;
-
   // The context in which the omnibox is presented.
   OmniboxPresentationContext _presentationContext;
 }
@@ -135,9 +130,6 @@
 
   ProfileIOS* profile = self.profile;
   Browser* browser = self.browser;
-
-  _toolbarHandler =
-      HandlerForProtocol(browser->GetCommandDispatcher(), ToolbarCommands);
 
   OmniboxViewController* viewController = [[OmniboxViewController alloc]
       initWithPresentationContext:_presentationContext];
@@ -251,7 +243,6 @@
           autocompleteProviderClient:_omniboxAutocompleteController
                                          .autocompleteProviderClient];
   autocompleteResultWrapper.pedalAnnotator = annotator;
-  autocompleteResultWrapper.presentationContext = _presentationContext;
   autocompleteResultWrapper.templateURLService = templateURLService;
   autocompleteResultWrapper.incognito = incognito;
   autocompleteResultWrapper.delegate = _omniboxAutocompleteController;
@@ -383,17 +374,6 @@
 
 - (void)setThumbnailImage:(UIImage*)image {
   [self.mediator setThumbnailImage:image];
-}
-
-#pragma mark Scribble
-
-- (void)focusOmniboxForScribble {
-  [_omniboxTextController focusOmnibox];
-  [self.viewController prepareOmniboxForScribble];
-}
-
-- (UIResponder<UITextInput>*)scribbleInput {
-  return [self.viewController.textInput scribbleInput];
 }
 
 #pragma mark - OmniboxAssistiveKeyboardMediatorDelegate

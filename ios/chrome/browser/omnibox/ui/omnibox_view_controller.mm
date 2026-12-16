@@ -314,16 +314,6 @@ UITextRange* FlattenAutocompleteTextForCut(id<OmniboxTextInput> text_input,
   return self.view.textInput;
 }
 
-- (void)prepareOmniboxForScribble {
-  [self.mutator prepareForScribble];
-  [self.textInput setDefaultPlaceholderText:nil];
-}
-
-- (void)cleanupOmniboxAfterScribble {
-  [self.mutator cleanupAfterScribble];
-  [self.textInput setDefaultPlaceholderText:[self currentPlaceholderText]];
-}
-
 #pragma mark - OmniboxTextInputDelegate
 
 - (BOOL)textInput:(id<OmniboxTextInput>)textInput
@@ -806,7 +796,8 @@ UITextRange* FlattenAutocompleteTextForCut(id<OmniboxTextInput> text_input,
 
 - (void)scribbleInteractionDidFinishWriting:
     (UIScribbleInteraction*)interaction {
-  [self cleanupOmniboxAfterScribble];
+  [self.mutator cleanupAfterScribble];
+  [self.textInput setDefaultPlaceholderText:[self currentPlaceholderText]];
 }
 
 /// Handles interaction with the thumbnail button. (tap or keyboard delete)

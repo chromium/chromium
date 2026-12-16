@@ -78,10 +78,6 @@ class OmniboxClientIOS;
 - (void)updateOmniboxState;
 /// Makes the omnibox first responder.
 - (void)focusOmnibox;
-/// Prepares the omnibox for scribbling.
-- (void)focusOmniboxForScribble;
-/// Targets input for scribble targeting the omnibox.
-- (UIResponder<UITextInput>*)scribbleInput;
 
 /// Resigns `textField` as the first responder.
 - (void)endEditing;

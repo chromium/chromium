@@ -44,8 +44,6 @@ extern const CGFloat kOmniboxPopupCellMinimumHeight;
 @property(nonatomic, weak) id<FaviconRetriever> faviconRetriever;
 /// Image retriever for `OmniboxIconView`.
 @property(nonatomic, weak) id<ImageRetriever> imageRetriever;
-/// The context in which the omnibox is presented.
-@property(nonatomic, assign) OmniboxPresentationContext presentationContext;
 /// Whether to point the arrow for refining a query downwards.
 @property(nonatomic, assign) BOOL refineQueryArrowDirectionDown;
 

@@ -1110,10 +1110,6 @@ NSString* const kOmniboxFadeAnimationKey = @"OmniboxFadeAnimation";
   return self;
 }
 
-- (UIResponder<UITextInput>*)scribbleInput {
-  return self;
-}
-
 - (void)forceDisableReturnKey:(BOOL)forceDisable {
   if (_forceDisableReturnKey == forceDisable) {
     return;

@@ -31,10 +31,7 @@ bool UsesAppendArrowSize(TrailingIconType type) {
 
 }  // namespace
 
-@implementation OmniboxPopupRowTrailingButton {
-  /// The context in which the omnibox is presented.
-  OmniboxPresentationContext _presentationContext;
-}
+@implementation OmniboxPopupRowTrailingButton
 
 - (instancetype)initWithFrame:(CGRect)frame {
   self = [super initWithFrame:frame];

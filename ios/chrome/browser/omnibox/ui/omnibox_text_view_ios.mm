@@ -1287,10 +1287,6 @@ const CGFloat kVerticalOffset = 1;
   return self.placeholderLabel ? self.placeholderLabel : self;
 }
 
-- (UIResponder<UITextInput>*)scribbleInput {
-  return self;
-}
-
 - (NSString*)placeholder {
   return self.placeholderLabel.text;
 }

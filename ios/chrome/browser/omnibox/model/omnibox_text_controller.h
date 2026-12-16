@@ -18,7 +18,6 @@ class OmniboxClientIOS;
 @protocol OmniboxFocusDelegate;
 @protocol OmniboxTextControllerDelegate;
 @protocol OmniboxTextInput;
-@class OmniboxTextFieldIOS;
 class PasteboardService;
 
 /// Controller of the omnibox text.

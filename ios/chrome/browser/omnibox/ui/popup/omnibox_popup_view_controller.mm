@@ -920,7 +920,6 @@ const CGFloat kHeaderTopPadding = 16.0f;
       configuration.semanticContentAttribute = self.semanticContentAttribute;
       configuration.faviconRetriever = self.faviconRetriever;
       configuration.imageRetriever = self.imageRetriever;
-      configuration.presentationContext = _presentationContext;
 
       [cell setContentConfiguration:configuration];
       cell.backgroundConfiguration =

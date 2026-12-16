@@ -183,9 +183,6 @@ UIButton* CreateClearButton(OmniboxPresentationContext presentationContext) {
 
   // The constraint for the textfield's leading anchor.
   NSLayoutConstraint* _textInputViewLeadingConstraint;
-  // The constraint for the textfield's leading anchor when the thumbnail is
-  // hidden.
-  NSLayoutConstraint* _textInputViewLeadingToIconConstraint;
   // Text input height constraint.
   NSLayoutConstraint* _textInputHeightConstraint;
   // The last known width of the text view, used to avoid redundant height
