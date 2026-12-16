@@ -159,6 +159,7 @@ bool IsSupportedAccessPoint(signin_metrics::AccessPoint access_point) {
     case signin_metrics::AccessPoint::kAccountSwitchingPromo:
     case signin_metrics::AccessPoint::kProfileMenuSwitchAccount:
     case signin_metrics::AccessPoint::kGeminiMagicStackTip:
+    case signin_metrics::AccessPoint::kTtcEntryPoint:
       return false;
   }
 }
@@ -285,6 +286,7 @@ void RecordImpressionsTilSigninButtonsHistogramForAccessPoint(
     case signin_metrics::AccessPoint::kAccountSwitchingPromo:
     case signin_metrics::AccessPoint::kProfileMenuSwitchAccount:
     case signin_metrics::AccessPoint::kGeminiMagicStackTip:
+    case signin_metrics::AccessPoint::kTtcEntryPoint:
       NOTREACHED() << "Unexpected value for access point "
                    << static_cast<int>(access_point);
   }
@@ -412,6 +414,7 @@ void RecordImpressionsTilXButtonHistogramForAccessPoint(
     case signin_metrics::AccessPoint::kAccountSwitchingPromo:
     case signin_metrics::AccessPoint::kProfileMenuSwitchAccount:
     case signin_metrics::AccessPoint::kGeminiMagicStackTip:
+    case signin_metrics::AccessPoint::kTtcEntryPoint:
       NOTREACHED() << "Unexpected value for access point "
                    << static_cast<int>(access_point);
   }
@@ -524,6 +527,7 @@ const char* DisplayedCountPreferenceKey(
     case signin_metrics::AccessPoint::kAccountSwitchingPromo:
     case signin_metrics::AccessPoint::kProfileMenuSwitchAccount:
     case signin_metrics::AccessPoint::kGeminiMagicStackTip:
+    case signin_metrics::AccessPoint::kTtcEntryPoint:
       return nullptr;
   }
 }
@@ -635,6 +639,7 @@ const char* AlreadySeenSigninViewPreferenceKey(
     case signin_metrics::AccessPoint::kAccountSwitchingPromo:
     case signin_metrics::AccessPoint::kProfileMenuSwitchAccount:
     case signin_metrics::AccessPoint::kGeminiMagicStackTip:
+    case signin_metrics::AccessPoint::kTtcEntryPoint:
       return nullptr;
   }
 }

@@ -291,6 +291,8 @@ class SigninMetricsTest : public ::testing::Test {
         return "ProfileMenuSwitchAccount";
       case AccessPoint::kGeminiMagicStackTip:
         return "GeminiMagicStackTip";
+      case AccessPoint::kTtcEntryPoint:
+        return "TtcEntryPoint";
     }
   }
 };

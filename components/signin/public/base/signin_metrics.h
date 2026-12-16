@@ -397,10 +397,12 @@ enum class AccessPoint : int {
   // Triggered when entering the Gemini flow from the Magic Stack Chrome Tip
   // card. iOS only.
   kGeminiMagicStackTip = 119,
+  // Triggered when a signed-out user starts a TTC session. Android only.
+  kTtcEntryPoint = 120,
   // Add values above this line with a corresponding label to the
   // "SigninAccessPoint" enum in
   // tools/metrics/histograms/metadata/signin/enums.xml.
-  kMaxValue = kGeminiMagicStackTip,  // This must be last.
+  kMaxValue = kTtcEntryPoint,  // This must be last.
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/signin/enums.xml)
 

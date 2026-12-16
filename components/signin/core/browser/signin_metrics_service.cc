@@ -216,6 +216,7 @@ void MaybeRecordWebSigninToChromeSigninTimes(
     case signin_metrics::AccessPoint::kAccountSwitchingPromo:
     case signin_metrics::AccessPoint::kProfileMenuSwitchAccount:
     case signin_metrics::AccessPoint::kGeminiMagicStackTip:
+    case signin_metrics::AccessPoint::kTtcEntryPoint:
       return;
   }
 

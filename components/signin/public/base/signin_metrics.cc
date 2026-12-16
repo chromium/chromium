@@ -137,6 +137,8 @@ std::string_view GetSigninFunnelAccessPointName(AccessPoint access_point) {
       return "TipsNotification";
     case AccessPoint::kEnterpriseProxy:
       return "EnterpriseProxy";
+    case AccessPoint::kTtcEntryPoint:
+      return "TtcEntryPoint";
     default:
       return std::string_view();
   }
@@ -245,6 +247,7 @@ std::optional<AccessPoint> AccessPointFromInt(int value) {
     case AccessPoint::kAccountSwitchingPromo:
     case AccessPoint::kProfileMenuSwitchAccount:
     case AccessPoint::kGeminiMagicStackTip:
+    case AccessPoint::kTtcEntryPoint:
       return access_point;
   }
 
@@ -659,6 +662,7 @@ void RecordSigninUserActionForAccessPoint(AccessPoint access_point) {
     case AccessPoint::kAppSwitcherAISummarization:
     case AccessPoint::kGeminiExternalAppStoreEvent:
     case AccessPoint::kEnterpriseProxy:
+    case AccessPoint::kTtcEntryPoint:
       NOTREACHED() << "Access point " << static_cast<int>(access_point)
                    << " is not supposed to log signin user actions.";
     case AccessPoint::kCollaborationShareTabGroup:
@@ -1071,6 +1075,7 @@ void RecordSigninImpressionUserActionForAccessPoint(AccessPoint access_point) {
     case AccessPoint::kAccountSwitchingPromo:
     case AccessPoint::kProfileMenuSwitchAccount:
     case AccessPoint::kGeminiMagicStackTip:
+    case AccessPoint::kTtcEntryPoint:
       NOTREACHED() << "Signin_Impression_From* user actions are not recorded "
                       "for access point "
                    << static_cast<int>(access_point);

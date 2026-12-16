@@ -250,6 +250,7 @@ chromium-metrics-reviews@google.com.
   <variant name="SetUpList" summary="Set up list"/>
   <variant name="StartPage" summary="Start page (FRE)"/>
   <variant name="TipsNotification" summary="Tips notification"/>
+  <variant name="TtcEntryPoint" summary="TTC entry point"/>
   <variant name="WebSignin" summary="Web sign-in"/>
 </variants>
 
