@@ -32,9 +32,6 @@
 - (UIColor*)popupBackgroundColorForPresenter:(OmniboxPopupPresenter*)presenter {
   return [UIColor whiteColor];
 }
-- (GuideName*)omniboxGuideNameForPresenter:(OmniboxPopupPresenter*)presenter {
-  return nil;
-}
 - (void)popupDidOpenForPresenter:(OmniboxPopupPresenter*)presenter {
   self.popupDidOpenCalled = YES;
 }
@@ -73,7 +70,6 @@ TEST_F(OmniboxPopupPresenterTest, UpdateAfterTraitCollectionChangeWhenClosed) {
   OmniboxPopupPresenter* presenter = [[OmniboxPopupPresenter alloc]
       initWithPopupPresenterDelegate:testDelegate_
                  popupViewController:mockViewController_
-                   layoutGuideCenter:nil
                            incognito:NO
                  presentationContext:OmniboxPresentationContext::kComposebox];
 
@@ -93,7 +89,6 @@ TEST_F(OmniboxPopupPresenterTest, UpdateAfterTraitCollectionChangeWhenOpen) {
   OmniboxPopupPresenter* presenter = [[OmniboxPopupPresenter alloc]
       initWithPopupPresenterDelegate:testDelegate_
                  popupViewController:mockViewController_
-                   layoutGuideCenter:nil
                            incognito:NO
                  presentationContext:OmniboxPresentationContext::kComposebox];
 

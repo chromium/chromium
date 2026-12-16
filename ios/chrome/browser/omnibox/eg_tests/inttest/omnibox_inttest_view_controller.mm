@@ -120,10 +120,6 @@ const CGFloat kOmniboxContainerHeight = 50;
   return [UIColor colorNamed:kPrimaryBackgroundColor];
 }
 
-- (GuideName*)omniboxGuideNameForPresenter:(OmniboxPopupPresenter*)presenter {
-  return nil;
-}
-
 - (void)popupDidOpenForPresenter:(OmniboxPopupPresenter*)presenter {
 }
 

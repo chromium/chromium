@@ -99,8 +99,7 @@ const int64_t kMaxFaviconDownloadBytes = 1024 * 1024 * 5;
   if (self) {
     DCHECK(autocompleteController);
     _autocompleteController = autocompleteController;
-    _popupViewController = [[OmniboxPopupViewController alloc]
-        initWithPresentationContext:presentationContext];
+    _popupViewController = [[OmniboxPopupViewController alloc] init];
     _KeyboardDelegate = _popupViewController;
     _omniboxAutocompleteController = omniboxAutocompleteController;
     _presentationContext = presentationContext;
@@ -170,7 +169,6 @@ const int64_t kMaxFaviconDownloadBytes = 1024 * 1024 * 5;
   self.mediator.presenter = [[OmniboxPopupPresenter alloc]
       initWithPopupPresenterDelegate:self.presenterDelegate
                  popupViewController:self.popupViewController
-                   layoutGuideCenter:LayoutGuideCenterForBrowser(self.browser)
                            incognito:isIncognito
                  presentationContext:_presentationContext];
 
@@ -193,10 +191,6 @@ const int64_t kMaxFaviconDownloadBytes = 1024 * 1024 * 5;
   _omniboxImageFetcher = nil;
 }
 
-- (BOOL)isOpen {
-  return _omniboxAutocompleteController.hasSuggestions;
-}
-
 - (id<ToolbarOmniboxConsumer>)toolbarOmniboxConsumer {
   return self.mediator.presenter;
 }
@@ -215,10 +209,6 @@ const int64_t kMaxFaviconDownloadBytes = 1024 * 1024 * 5;
 - (void)setAutocompleteController:
     (AutocompleteController*)autocompleteController {
   _autocompleteController = autocompleteController;
-}
-
-- (BOOL)hasResults {
-  return _omniboxAutocompleteController.hasSuggestions;
 }
 
 #pragma mark - OmniboxPopupMediatorProtocolProvider

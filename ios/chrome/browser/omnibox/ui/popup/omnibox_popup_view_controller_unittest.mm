@@ -72,8 +72,7 @@ class OmniboxPopupViewControllerTest : public PlatformTest {
   void SetUp() override {
     PlatformTest::SetUp();
     mutator_ = [OCMockObject mockForProtocol:@protocol(OmniboxPopupMutator)];
-    popup_view_controller_ = [[OmniboxPopupViewController alloc]
-        initWithPresentationContext:OmniboxPresentationContext::kComposebox];
+    popup_view_controller_ = [[OmniboxPopupViewController alloc] init];
     popup_view_controller_.mutator = mutator_;
     // Force view initialisation since this view controller is never added into
     // the hierarchy in this unit test.
@@ -360,8 +359,7 @@ TEST_F(OmniboxPopupViewControllerTest,
   feature_list.InitAndDisableFeature(kOmniboxPrerenderOnTouchDown);
 
   OmniboxPopupViewController* popup_view_controller =
-      [[OmniboxPopupViewController alloc]
-          initWithPresentationContext:OmniboxPresentationContext::kComposebox];
+      [[OmniboxPopupViewController alloc] init];
   popup_view_controller.mutator = mutator_;
   [popup_view_controller view];
 
@@ -387,8 +385,7 @@ TEST_F(OmniboxPopupViewControllerTest,
   feature_list.InitAndEnableFeature(kOmniboxPrerenderOnTouchDown);
 
   OmniboxPopupViewController* popup_view_controller =
-      [[OmniboxPopupViewController alloc]
-          initWithPresentationContext:OmniboxPresentationContext::kComposebox];
+      [[OmniboxPopupViewController alloc] init];
   popup_view_controller.mutator = mutator_;
   [popup_view_controller view];
 

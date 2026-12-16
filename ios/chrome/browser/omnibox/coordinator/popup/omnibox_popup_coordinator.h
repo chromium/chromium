@@ -32,10 +32,6 @@ enum class OmniboxPresentationContext;
 
 /// Positioner for the popup.
 @property(nonatomic, weak) id<OmniboxPopupPresenterDelegate> presenterDelegate;
-/// Whether this coordinator has results to show.
-@property(nonatomic, assign, readonly) BOOL hasResults;
-/// Whether the popup is open.
-@property(nonatomic, assign, readonly) BOOL isOpen;
 
 /// Object implementing OmniboxKeyboardDelegate in OmniboxPopupCoordinator.
 @property(nonatomic, weak, readonly) id<OmniboxKeyboardDelegate>

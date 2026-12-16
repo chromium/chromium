@@ -21,7 +21,6 @@ source_set("popup") {
     ":popup_ui_protocols",
     "//ios/chrome/browser/omnibox/public",
     "//ios/chrome/browser/shared/ui/util",
-    "//ios/chrome/browser/shared/ui/util:util_swift",
     "//ios/chrome/browser/toolbar/legacy/ui_bundled/public",
     "//ios/chrome/common/ui/colors",
     "//ios/chrome/common/ui/util",

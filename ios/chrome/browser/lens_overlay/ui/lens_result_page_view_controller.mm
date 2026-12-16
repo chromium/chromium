@@ -446,10 +446,6 @@ const CGFloat kGrabberTopPadding = 5;
   return [UIColor colorNamed:kPrimaryBackgroundColor];
 }
 
-- (GuideName*)omniboxGuideNameForPresenter:(OmniboxPopupPresenter*)presenter {
-  return nil;
-}
-
 - (void)popupDidOpenForPresenter:(OmniboxPopupPresenter*)presenter {
 }
 

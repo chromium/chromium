@@ -2052,10 +2052,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   return [UIColor colorNamed:kBackgroundColor];
 }
 
-- (GuideName*)omniboxGuideNameForPresenter:(OmniboxPopupPresenter*)presenter {
-  return kTopOmniboxGuide;
-}
-
 - (void)popupDidOpenForPresenter:(OmniboxPopupPresenter*)presenter {
   self.visibilityState = BrowserViewVisibilityState::kCoveredByOmniboxPopup;
   self.toolbarCoordinator.secondaryToolbarViewController.view

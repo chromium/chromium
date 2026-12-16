@@ -123,8 +123,6 @@ const CGFloat kHeaderTopPadding = 16.0f;
 @end
 
 @implementation OmniboxPopupViewController {
-  // The context in which the omnibox is presented.
-  OmniboxPresentationContext _presentationContext;
   // Table view that displays the results.
   SelfSizingTableView* _tableView;
   // The additional vertical insets for the content of the popup.
@@ -137,10 +135,8 @@ const CGFloat kHeaderTopPadding = 16.0f;
   OmniboxPopupTouchDownGestureRecognizer* _touchDownPrerenderRecognizer;
 }
 
-- (instancetype)initWithPresentationContext:
-    (OmniboxPresentationContext)presentationContext {
+- (instancetype)init {
   if ((self = [super initWithNibName:nil bundle:nil])) {
-    _presentationContext = presentationContext;
     _forwardsScrollEvents = YES;
     _preselectedMatchGroupIndex = 0;
     _visibleSuggestionCount = 0;

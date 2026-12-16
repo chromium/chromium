@@ -6,16 +6,10 @@
 
 #import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_util.h"
 #import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_view_controller.h"
-#import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
-#import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
-
-namespace {
-const CGFloat kVerticalOffset = 6;
-}  // namespace
 
 @interface OmniboxPopupPresenter ()
 /// Constraint for the bottom anchor of the popup when form factor is phone.
@@ -34,10 +28,6 @@ const CGFloat kVerticalOffset = 6;
 /// Top constraint between the popup container and the view containing it.
 @property(nonatomic, strong) NSLayoutConstraint* popupContainerTopConstraint;
 
-// The layout guide center to use to refer to the omnibox.
-@property(nonatomic, strong) LayoutGuideCenter* layoutGuideCenter;
-@property(nonatomic, strong) UILayoutGuide* topOmniboxGuide;
-
 @end
 
 @implementation OmniboxPopupPresenter {
@@ -52,7 +42,6 @@ const CGFloat kVerticalOffset = 6;
 - (instancetype)
     initWithPopupPresenterDelegate:(id<OmniboxPopupPresenterDelegate>)delegate
                popupViewController:(OmniboxPopupViewController*)viewController
-                 layoutGuideCenter:(LayoutGuideCenter*)layoutGuideCenter
                          incognito:(BOOL)incognito
                presentationContext:
                    (OmniboxPresentationContext)presentationContext {
@@ -60,7 +49,6 @@ const CGFloat kVerticalOffset = 6;
   if (self) {
     _delegate = delegate;
     _viewController = viewController;
-    _layoutGuideCenter = layoutGuideCenter;
     _presentationContext = presentationContext;
 
     UIView* containerView = [[UIView alloc] init];
@@ -198,26 +186,8 @@ const CGFloat kVerticalOffset = 6;
 
 /// Layouts the popup when it is just added to the view hierarchy.
 - (void)initialLayout {
-  [self updateOmniboxLayoutGuide];
   [self updatePopupLayer];
   [self updateConstraints];
-}
-
-- (void)updateOmniboxLayoutGuide {
-  UIView* popup = self.popupContainerView;
-  // Install in the superview the guide tracking the omnibox.
-  if (self.topOmniboxGuide) {
-    [popup.superview removeLayoutGuide:self.topOmniboxGuide];
-    self.topOmniboxGuide = nil;
-  }
-
-  GuideName* omniboxGuideName =
-      [self.delegate omniboxGuideNameForPresenter:self];
-  if (omniboxGuideName) {
-    self.topOmniboxGuide =
-        [self.layoutGuideCenter makeLayoutGuideNamed:omniboxGuideName];
-    [popup.superview addLayoutGuide:self.topOmniboxGuide];
-  }
 }
 
 // Updates the popup's view layer.
@@ -267,29 +237,14 @@ const CGFloat kVerticalOffset = 6;
     self.bottomConstraintPhone = [popup.bottomAnchor
         constraintEqualToAnchor:popup.superview.bottomAnchor];
   } else {
-    BOOL showPopoutLayout =
-        ShouldApplyOmniboxPopoutLayout(self.popupContainerView.traitCollection);
-
     // Bottom constraints.
-    if (showPopoutLayout) {
-      self.bottomConstraintPhone = [popup.superview.bottomAnchor
-          constraintGreaterThanOrEqualToAnchor:popup.bottomAnchor];
-    } else {
-      self.bottomConstraintPhone = [popup.bottomAnchor
-          constraintEqualToAnchor:popup.superview.bottomAnchor];
-    }
+    self.bottomConstraintPhone = [popup.bottomAnchor
+        constraintEqualToAnchor:popup.superview.bottomAnchor];
   }
 
   // Top constraints.
-  BOOL constraintTopToOmnibox =
-      self.topOmniboxGuide && !self.useBottomOmniboxInPopup;
-
   _popupContainerTopConstraint.active = NO;
-  if (constraintTopToOmnibox) {
-    _popupContainerTopConstraint = [popup.topAnchor
-        constraintEqualToAnchor:self.topOmniboxGuide.bottomAnchor
-                       constant:kVerticalOffset];
-  } else if (IsLandscape(popup.window)) {
+  if (IsLandscape(popup.window)) {
     _popupContainerTopConstraint = [popup.topAnchor
         constraintEqualToAnchor:[self.delegate popupParentViewForPresenter:self]
                                     .topAnchor];
@@ -299,38 +254,12 @@ const CGFloat kVerticalOffset = 6;
                                     .safeAreaLayoutGuide.topAnchor];
   }
 
-  NSMutableArray<NSLayoutConstraint*>* constraintsToActivate =
-      [NSMutableArray arrayWithObject:_popupContainerTopConstraint];
-
-  BOOL showPopoutLayout =
-      ShouldApplyOmniboxPopoutLayout(self.popupContainerView.traitCollection);
-  if (showPopoutLayout && self.topOmniboxGuide) {
-    NSLayoutConstraint* leadingConstraint = [popup.leadingAnchor
-        constraintEqualToAnchor:self.topOmniboxGuide.leadingAnchor
-                       constant:-16];
-    leadingConstraint.priority = UILayoutPriorityDefaultHigh;
-
-    NSLayoutConstraint* trailingConstraint = [popup.trailingAnchor
-        constraintEqualToAnchor:self.topOmniboxGuide.trailingAnchor
-                       constant:16];
-    trailingConstraint.priority = UILayoutPriorityDefaultHigh;
-
-    NSLayoutConstraint* centerXConstraint = [popup.centerXAnchor
-        constraintEqualToAnchor:self.topOmniboxGuide.centerXAnchor];
-
-    [constraintsToActivate addObjectsFromArray:@[
-      leadingConstraint, trailingConstraint, centerXConstraint
-    ]];
-  } else {
-    [constraintsToActivate addObjectsFromArray:@[
-      [popup.leadingAnchor
-          constraintEqualToAnchor:popup.superview.leadingAnchor],
-      [popup.trailingAnchor
-          constraintEqualToAnchor:popup.superview.trailingAnchor],
-    ]];
-  }
-
-  [NSLayoutConstraint activateConstraints:constraintsToActivate];
+  [NSLayoutConstraint activateConstraints:@[
+    _popupContainerTopConstraint,
+    [popup.leadingAnchor constraintEqualToAnchor:popup.superview.leadingAnchor],
+    [popup.trailingAnchor
+        constraintEqualToAnchor:popup.superview.trailingAnchor],
+  ]];
 }
 
 - (BOOL)useBottomOmniboxInPopup {

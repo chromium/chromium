@@ -865,10 +865,6 @@ UIImage* CloseButtonImage(UIColor* backgroundColor, BOOL highlighted) {
   return self.view.backgroundColor;
 }
 
-- (GuideName*)omniboxGuideNameForPresenter:(OmniboxPopupPresenter*)presenter {
-  return nil;
-}
-
 - (void)popupDidOpenForPresenter:(OmniboxPopupPresenter*)presenter {
   _incognitoView.hidden = YES;
   _omniboxPopupContainer.hidden = NO;
