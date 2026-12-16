@@ -59,6 +59,7 @@ import org.chromium.chrome.browser.browserservices.InstalledWebappDataRegister;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider.CustomTabsUiType;
 import org.chromium.chrome.browser.browserservices.intents.CustomTabIntentDataHolder;
+import org.chromium.chrome.browser.browserservices.intents.SessionHolder;
 import org.chromium.chrome.browser.browserservices.intents.WebappExtras;
 import org.chromium.chrome.browser.browserservices.trustedwebactivityui.TwaFinishHandler;
 import org.chromium.chrome.browser.browserservices.trustedwebactivityui.TwaIntentHandlingStrategy;
@@ -936,7 +937,7 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
                         customTabIntentHandlingStrategy,
                         this,
                         getCustomTabMinimizationManagerHolder(),
-                        this::openTabSwitcherForEmbedder);
+                        () -> openTabSwitcherForEmbedder(/* moveTaskToBackOnCancel= */ false));
 
         mBackPressManager.setFallbackOnBackPressed(this::handleBackPressed);
         mBackPressManager.addHandler(
@@ -1368,8 +1369,14 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
     /** Opens the app tab switcher when Tabbed Custom Tabs is enabled. */
     protected void openTabSwitcher() {}
 
-    /** Opens the app tab switcher in response to an embedder switcher request. */
-    public void openTabSwitcherForEmbedder() {}
+    /**
+     * Opens the app tab switcher in response to an embedder switcher request.
+     *
+     * @param moveTaskToBackOnCancel Whether canceling the switcher moves this task to the back (for
+     *     cross-task reuse, keeping this Custom Tab alive) instead of finishing this Custom Tab
+     *     (for same-task launches).
+     */
+    public void openTabSwitcherForEmbedder(boolean moveTaskToBackOnCancel) {}
 
     @Override
     protected int getControlContainerLayoutId() {
@@ -1688,6 +1695,9 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
         if (mCustomTabTabPersistencePolicy != null) {
             mCustomTabTabPersistencePolicy.removeSavedActivityId();
         }
+        if (mAppTabModelOrchestrator != null) {
+            mAppTabModelOrchestrator.onActivityResumed(this);
+        }
     }
 
     @Override
@@ -1971,6 +1981,43 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
 
     public CustomTabActivityNavigationController getCustomTabActivityNavigationController() {
         return assertNonNull(mNavigationController);
+    }
+
+    /**
+     * Closes this Custom Tab if it is minimized, so that it can be reopened full size (minimized
+     * Custom Tabs can't be brought back to the foreground directly).
+     *
+     * @param incomingSession The {@link SessionHolder} from the incoming launch intent, if any. If
+     *     it matches this activity's session, notifies its engagement signals handler before
+     *     closing so session reuse does not emit a premature {@code onSessionEnded}.
+     * @return Whether this Custom Tab was minimized.
+     */
+    boolean dismissIfMinimized(@Nullable SessionHolder incomingSession) {
+        var minimizationManager =
+                mMinimizationManagerHolder == null
+                        ? null
+                        : mMinimizationManagerHolder.getMinimizationManager();
+        if (minimizationManager == null || !minimizationManager.isMinimized()) return false;
+        if (incomingSession != null
+                && mIntentDataProvider != null
+                && incomingSession.equals(mIntentDataProvider.getSession())) {
+            var handler =
+                    CustomTabsConnection.getInstance().getEngagementSignalsHandler(incomingSession);
+            if (handler != null) {
+                // We're closing the Custom Tab to be reopened. Notify the Engagement Signals, so
+                // that we don't send an onSessionEnded signal while the session is still alive.
+                handler.notifyTabWillCloseAndReopenWithSessionReuse();
+            }
+        }
+        minimizationManager.dismiss();
+        // Synchronously retire tabs and release the orchestrator before the caller launches a
+        // replacement switcher; otherwise onStopWithNative() may run after the new switcher's
+        // createTabModel() has excluded this finishing activity's tabs from mPersistedTabs while
+        // switchToTab() skips finishing activities.
+        if (mAppTabModelOrchestrator != null && mTabController != null && isFinishing()) {
+            mTabController.retainTabsOnFinish();
+        }
+        return true;
     }
 
     private CustomTabMinimizationManagerHolder getCustomTabMinimizationManagerHolder() {

@@ -376,7 +376,7 @@ public class CustomTabAppTabsLauncherUnitTest {
     public void embedderLaunchOnRealTab_cachesThumbnailAndFinishesOnCancel() {
         mActivity.setActivityTab(mRealTab);
 
-        mLauncher.openTabSwitcherForEmbedder();
+        mLauncher.openTabSwitcherForEmbedder(/* moveTaskToBackOnCancel= */ false);
 
         verify(mTabContentManager).cacheTabThumbnail(mRealTab, false);
         verify(mWindowAndroid)
@@ -393,6 +393,29 @@ public class CustomTabAppTabsLauncherUnitTest {
         verify(mOrchestrator).clearPersistedTabsCache();
         verify(mNavigationController).finish(FinishReason.USER_NAVIGATION);
         assertFalse(mActivity.wasMovedTaskToBack());
+    }
+
+    @Test
+    public void embedderLaunchOnRealTab_crossTaskReuse_movesTaskToBackOnCancel() {
+        mActivity.setActivityTab(mRealTab);
+
+        mLauncher.openTabSwitcherForEmbedder(/* moveTaskToBackOnCancel= */ true);
+
+        verify(mTabContentManager).cacheTabThumbnail(mRealTab, false);
+        verify(mWindowAndroid)
+                .showIntent(mIntentCaptor.capture(), mResultCallbackCaptor.capture(), isNull());
+        Intent launched = mIntentCaptor.getValue();
+        assertEquals(
+                Tab.INVALID_TAB_ID,
+                launched.getIntExtra(
+                        CustomTabAppTabsActivity.EXTRA_CURRENT_TAB_ID, CURRENT_TAB_ID));
+        assertTrue((launched.getFlags() & Intent.FLAG_ACTIVITY_NO_ANIMATION) != 0);
+
+        mResultCallbackCaptor.getValue().onIntentCompleted(Activity.RESULT_CANCELED, null);
+
+        verify(mOrchestrator).clearPersistedTabsCache();
+        verify(mNavigationController, never()).finish(anyInt());
+        assertTrue(mActivity.wasMovedTaskToBack());
     }
 
     @Test
@@ -416,5 +439,43 @@ public class CustomTabAppTabsLauncherUnitTest {
         verify(mOrchestrator).clearPersistedTabsCache();
         verify(mNavigationController, never()).finish(anyInt());
         assertFalse(mActivity.wasMovedTaskToBack());
+    }
+
+    @Test
+    public void embedderLaunchWhileToolbarSwitcherOpen_sameTask_finishesOnCancel() {
+        mActivity.setActivityTab(mRealTab);
+        mLauncher.openTabSwitcher(/* launchedFromEmbedder= */ false);
+        verify(mWindowAndroid)
+                .showIntent(mIntentCaptor.capture(), mResultCallbackCaptor.capture(), isNull());
+
+        // The client app asks for the switcher while it is already open from the toolbar.
+        mLauncher.openTabSwitcherForEmbedder(/* moveTaskToBackOnCancel= */ false);
+        // No second switcher is launched.
+        verify(mWindowAndroid, times(1))
+                .showIntent(mIntentCaptor.capture(), mResultCallbackCaptor.capture(), isNull());
+
+        mResultCallbackCaptor.getValue().onIntentCompleted(Activity.RESULT_CANCELED, null);
+
+        verify(mNavigationController).finish(FinishReason.USER_NAVIGATION);
+        assertFalse(mActivity.wasMovedTaskToBack());
+    }
+
+    @Test
+    public void embedderLaunchWhileToolbarSwitcherOpen_crossTaskReuse_movesTaskToBackOnCancel() {
+        mActivity.setActivityTab(mRealTab);
+        mLauncher.openTabSwitcher(/* launchedFromEmbedder= */ false);
+        verify(mWindowAndroid)
+                .showIntent(mIntentCaptor.capture(), mResultCallbackCaptor.capture(), isNull());
+
+        // The client app asks for the switcher from another task while it is already open.
+        mLauncher.openTabSwitcherForEmbedder(/* moveTaskToBackOnCancel= */ true);
+        // No second switcher is launched.
+        verify(mWindowAndroid, times(1))
+                .showIntent(mIntentCaptor.capture(), mResultCallbackCaptor.capture(), isNull());
+
+        mResultCallbackCaptor.getValue().onIntentCompleted(Activity.RESULT_CANCELED, null);
+
+        verify(mNavigationController, never()).finish(anyInt());
+        assertTrue(mActivity.wasMovedTaskToBack());
     }
 }

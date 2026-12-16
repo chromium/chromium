@@ -179,6 +179,29 @@ public class CustomTabAppTabModelOrchestrator {
         return orchestrator != null && orchestrator.isSameAccount(accountId) ? orchestrator : null;
     }
 
+    /**
+     * Returns the most recently resumed live Custom Tab activity for {@code clientPackageName} and
+     * {@code accountId}, or null. Activities that haven't resumed yet count from when they were
+     * registered.
+     */
+    public static @Nullable BaseCustomTabActivity getMostRecentLiveActivity(
+            String clientPackageName, @Nullable String accountId) {
+        CustomTabAppTabModelOrchestrator orchestrator =
+                getInstanceForPackage(clientPackageName, accountId);
+        if (orchestrator == null) return null;
+        for (int i = orchestrator.mActivities.size() - 1; i >= 0; i--) {
+            BaseCustomTabActivity activity = orchestrator.mActivities.get(i);
+            if (!activity.isFinishing() && !activity.isDestroyed()) return activity;
+        }
+        return null;
+    }
+
+    /** Marks {@code activity} as the most recently used one, e.g. when it resumes. */
+    public void onActivityResumed(BaseCustomTabActivity activity) {
+        if (mTornDown || !mActivities.remove(activity)) return;
+        mActivities.add(activity);
+    }
+
     /** Returns the client package name associated with this orchestrator. */
     public String getClientPackageName() {
         return mClientPackageName;

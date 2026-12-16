@@ -46,6 +46,7 @@ public class CustomTabAppTabsLauncher {
     private boolean mIsTabSwitcherOpen;
     private boolean mSwitcherLaunchedOnStartup;
     private boolean mLaunchedFromEmbedder;
+    private boolean mMoveTaskToBackOnCancel;
 
     /**
      * @param activity The host Custom Tab activity.
@@ -112,12 +113,31 @@ public class CustomTabAppTabsLauncher {
 
     /**
      * Opens the Tab Switcher in response to an embedder switcher request (e.g. via {@code
-     * onNewIntent}), waiting for tab state initialization if needed.
+     * onNewIntent} or cross-task reuse), waiting for tab state initialization if needed. If the
+     * switcher is already open, reuses the existing switcher instance as-is and updates its cancel
+     * behavior so canceling returns to the client app.
+     *
+     * @param moveTaskToBackOnCancel Whether canceling the switcher moves this task to the back (for
+     *     cross-task reuse, keeping this Custom Tab alive) instead of finishing this Custom Tab
+     *     (for same-task launches).
      */
-    public void openTabSwitcherForEmbedder() {
+    public void openTabSwitcherForEmbedder(boolean moveTaskToBackOnCancel) {
+        if (mIsTabSwitcherOpen) {
+            // Already open from the toolbar: closing it now returns to the client app too.
+            // TODO(crbug.com/586467407): Refresh the open switcher's tab snapshot and clear its
+            // active-tab highlight instead of keeping the existing instance as-is.
+            mLaunchedFromEmbedder = true;
+            mMoveTaskToBackOnCancel = moveTaskToBackOnCancel;
+            return;
+        }
         runWhenTabStateInitialized(
                 () -> {
-                    openTabSwitcher(/* launchedFromEmbedder= */ true);
+                    if (mIsTabSwitcherOpen) {
+                        mLaunchedFromEmbedder = true;
+                        mMoveTaskToBackOnCancel = moveTaskToBackOnCancel;
+                        return;
+                    }
+                    openTabSwitcher(/* launchedFromEmbedder= */ true, moveTaskToBackOnCancel);
                     finishIfPlaceholderWithoutSwitcher();
                 });
     }
@@ -131,6 +151,10 @@ public class CustomTabAppTabsLauncher {
      *     highlighting and return to the client app on cancel.
      */
     public void openTabSwitcher(boolean launchedFromEmbedder) {
+        openTabSwitcher(launchedFromEmbedder, /* moveTaskToBackOnCancel= */ false);
+    }
+
+    private void openTabSwitcher(boolean launchedFromEmbedder, boolean moveTaskToBackOnCancel) {
         // The orchestrator only exists when Tabbed Custom Tabs is enabled.
         CustomTabAppTabModelOrchestrator orchestrator = mOrchestratorSupplier.get();
         WindowAndroid windowAndroid = mActivity.getWindowAndroid();
@@ -185,13 +209,16 @@ public class CustomTabAppTabsLauncher {
                 windowAndroid.showIntent(intent, this::onTabSwitcherResult, /* errorId= */ null);
         if (mIsTabSwitcherOpen) {
             mLaunchedFromEmbedder = launchedFromEmbedder;
+            mMoveTaskToBackOnCancel = launchedFromEmbedder && moveTaskToBackOnCancel;
         }
     }
 
     private void onTabSwitcherResult(int resultCode, @Nullable Intent data) {
         mIsTabSwitcherOpen = false;
         boolean launchedFromEmbedder = mLaunchedFromEmbedder;
+        boolean moveTaskToBackOnCancel = mMoveTaskToBackOnCancel;
         mLaunchedFromEmbedder = false;
+        mMoveTaskToBackOnCancel = false;
 
         @TabId int tabId = CustomTabAppTabsActivity.getSelectedTabId(resultCode, data);
         CustomTabAppTabModelOrchestrator orchestrator = mOrchestratorSupplier.get();
@@ -212,12 +239,18 @@ public class CustomTabAppTabsLauncher {
                     tabId == Tab.INVALID_TAB_ID ? FinishReason.USER_NAVIGATION : FinishReason.OTHER;
             mActivity.getCustomTabActivityNavigationController().finish(finishReason);
         } else if (launchedFromEmbedder && tabId == Tab.INVALID_TAB_ID) {
-            // Opened directly from the client app onto an already-open Custom Tab in the same task:
-            // finish back to the client app (retaining tabs) instead of revealing the old page
-            // underneath or backgrounding the client app's task with moveTaskToBack().
-            mActivity
-                    .getCustomTabActivityNavigationController()
-                    .finish(FinishReason.USER_NAVIGATION);
+            if (moveTaskToBackOnCancel) {
+                // Reused from another task: return to the client app while keeping this Custom Tab
+                // alive in the background.
+                mActivity.moveTaskToBack(/* nonRoot= */ true);
+            } else {
+                // Opened directly from the client app onto an already-open Custom Tab in the same
+                // task: finish back to the client app (retaining tabs) instead of revealing the old
+                // page underneath or backgrounding the client app's task with moveTaskToBack().
+                mActivity
+                        .getCustomTabActivityNavigationController()
+                        .finish(FinishReason.USER_NAVIGATION);
+            }
         }
     }
 

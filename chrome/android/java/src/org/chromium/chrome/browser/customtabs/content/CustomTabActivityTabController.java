@@ -129,6 +129,7 @@ public class CustomTabActivityTabController
     private @Nullable Tab mEarlyCreatedTab;
     private @Nullable TabObserver mEarlyTabObserver;
     private boolean mIsEarlyTabRemoved;
+    private boolean mTabsRetainedOnFinish;
     private final CallbackController mCallbackController = new CallbackController();
 
     public CustomTabActivityTabController(
@@ -264,11 +265,15 @@ public class CustomTabActivityTabController
     }
 
     public void retainTabsOnFinish() {
+        if (mTabsRetainedOnFinish) return;
+        mTabsRetainedOnFinish = true;
+        boolean hasSelector = false;
         try {
             TabModelSelector selector = mTabFactory.getTabModelSelectorIfInitialized();
             if (selector == null) {
                 return;
             }
+            hasSelector = true;
             if (!selector.isTabStateInitialized()) {
                 mTabPersistencePolicy.retireMetadataStateFileAsync();
                 return;
@@ -283,6 +288,12 @@ public class CustomTabActivityTabController
             saveState();
             mTabPersistencePolicy.retireMetadataStateFileAsync();
         } finally {
+            if (hasSelector) {
+                // Drain in-flight SaveTabTasks and detach observers before releasing the
+                // orchestrator so background writes cannot race with a replacement Custom Tab or
+                // re-create an active metadata file that won't be retired.
+                mTabFactory.getTabModelOrchestrator().destroyTabPersistentStore();
+            }
             mTabFactory.releaseAppTabModelOrchestrator();
         }
     }

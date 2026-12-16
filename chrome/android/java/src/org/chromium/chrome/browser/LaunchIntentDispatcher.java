@@ -46,6 +46,7 @@ import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntent
 import org.chromium.chrome.browser.browserservices.intents.SessionHolder;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.browserservices.ui.splashscreen.trustedwebactivity.TwaSplashController;
+import org.chromium.chrome.browser.customtabs.AppTabsLaunchRouter;
 import org.chromium.chrome.browser.customtabs.AuthTabIntentDataProvider;
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.customtabs.CustomTabIntentDataProvider;
@@ -98,6 +99,7 @@ public class LaunchIntentDispatcher {
 
     private final Activity mActivity;
     private final Intent mIntent;
+    private final boolean mFromNewIntent;
 
     @IntDef({Action.CONTINUE, Action.FINISH_ACTIVITY, Action.FINISH_ACTIVITY_REMOVE_TASK})
     @Retention(RetentionPolicy.SOURCE)
@@ -120,10 +122,24 @@ public class LaunchIntentDispatcher {
     }
 
     /**
-     * Dispatches the intent to CustomTabActivity if the itent is a valid CustomTabActivity intent.
+     * Dispatches the intent to CustomTabActivity if the intent is a valid CustomTabActivity intent.
      */
     public static @Action int dispatchToCustomTabActivity(Activity currentActivity, Intent intent) {
-        LaunchIntentDispatcher dispatcher = new LaunchIntentDispatcher(currentActivity, intent);
+        return dispatchToCustomTabActivity(currentActivity, intent, /* fromNewIntent= */ false);
+    }
+
+    /**
+     * Dispatches the intent to CustomTabActivity if the intent is a valid CustomTabActivity intent.
+     *
+     * @param currentActivity Activity that received the intent.
+     * @param intent Intent to dispatch.
+     * @param fromNewIntent Whether the intent arrived via {@link Activity#onNewIntent} on a reused
+     *     activity whose caller APIs still reflect its initial launch.
+     */
+    public static @Action int dispatchToCustomTabActivity(
+            Activity currentActivity, Intent intent, boolean fromNewIntent) {
+        LaunchIntentDispatcher dispatcher =
+                new LaunchIntentDispatcher(currentActivity, intent, fromNewIntent);
         if (!isCustomTabIntent(dispatcher.mIntent)) return Action.CONTINUE;
         if (shouldOverrideAlwaysOpenInBrowser(dispatcher.mIntent)) {
             RecordUserAction.record("CustomTabs.AlwaysOpenInBrowserOverride");
@@ -335,8 +351,13 @@ public class LaunchIntentDispatcher {
     }
 
     private LaunchIntentDispatcher(Activity activity, Intent intent) {
+        this(activity, intent, /* fromNewIntent= */ false);
+    }
+
+    private LaunchIntentDispatcher(Activity activity, Intent intent, boolean fromNewIntent) {
         mActivity = activity;
         mIntent = assertNonNull(IntentUtils.sanitizeIntent(intent));
+        mFromNewIntent = fromNewIntent;
     }
 
     /** When started with an intent, maybe pre-resolve the domain. */
@@ -473,6 +494,18 @@ public class LaunchIntentDispatcher {
         // in WebAppLaunchHandler's in-process store.
         WebAppLaunchHandler.stripVerifiedDataTokens(mIntent);
 
+        // A Tab Switcher launch reuses a live Custom Tab of the same app and account, if any. Use a
+        // copy with Chrome-verified calling package extras so the app can't be spoofed.
+        if (IntentUtils.safeGetBooleanExtra(
+                mIntent, CustomTabIntentDataProvider.EXTRA_TABBED_CCT_OPEN_TAB_SWITCHER, false)) {
+            Intent verifiedIntent = new Intent(mIntent);
+            maybePutCallingAppPackage(verifiedIntent);
+            if (AppTabsLaunchRouter.maybeOpenTabSwitcherInLiveCustomTab(
+                    mActivity, verifiedIntent)) {
+                return true;
+            }
+        }
+
         if (!clearTopIntentsForCustomTabsEnabled(mIntent)) {
             // The old way of delivering intents relies on calling the activity directly via a
             // static reference. It doesn't allow using CLEAR_TOP, and also doesn't work when an
@@ -571,6 +604,10 @@ public class LaunchIntentDispatcher {
         // the original intent so that it cannot be spoofed by CCT client apps.
         IntentUtils.safeRemoveExtra(intent, IntentHandler.EXTRA_CALLING_ACTIVITY_PACKAGE);
         IntentUtils.safeRemoveExtra(intent, IntentHandler.EXTRA_LAUNCHED_FROM_PACKAGE);
+
+        // On onNewIntent() of a reused activity (e.g. ChromeTabbedActivity), getCallingPackage()
+        // and getLaunchedFromPackage() reflect the initial launch rather than this intent.
+        if (mFromNewIntent) return;
 
         String packageName = mActivity.getCallingPackage();
         String packageNameIdentitySharing = getCallingPackageIdentitySharing();

@@ -450,6 +450,44 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
     }
 
     @Test
+    public void testGetMostRecentLiveActivity() {
+        CustomTabAppTabModelOrchestrator orchestrator =
+                CustomTabAppTabModelOrchestrator.getOrCreate(mActivity1, CLIENT_PACKAGE, ACCOUNT_A);
+        CustomTabAppTabModelOrchestrator.getOrCreate(mActivity2, CLIENT_PACKAGE, ACCOUNT_A);
+
+        // Other accounts and packages have no live activity.
+        assertNull(
+                CustomTabAppTabModelOrchestrator.getMostRecentLiveActivity(
+                        CLIENT_PACKAGE, ACCOUNT_B));
+        assertNull(
+                CustomTabAppTabModelOrchestrator.getMostRecentLiveActivity(
+                        "com.example.other", ACCOUNT_A));
+
+        // The most recently registered activity wins until another one resumes.
+        assertSame(
+                mActivity2,
+                CustomTabAppTabModelOrchestrator.getMostRecentLiveActivity(
+                        CLIENT_PACKAGE, ACCOUNT_A));
+        orchestrator.onActivityResumed(mActivity1);
+        assertSame(
+                mActivity1,
+                CustomTabAppTabModelOrchestrator.getMostRecentLiveActivity(
+                        CLIENT_PACKAGE, ACCOUNT_A));
+        orchestrator.onActivityResumed(mActivity2);
+
+        // Finishing activities are skipped.
+        mActivity2.setIsFinishingForTesting(true);
+        assertSame(
+                mActivity1,
+                CustomTabAppTabModelOrchestrator.getMostRecentLiveActivity(
+                        CLIENT_PACKAGE, ACCOUNT_A));
+        mActivity1.setIsFinishingForTesting(true);
+        assertNull(
+                CustomTabAppTabModelOrchestrator.getMostRecentLiveActivity(
+                        CLIENT_PACKAGE, ACCOUNT_A));
+    }
+
+    @Test
     public void testMergesRetiredTabStateFilesIntoTabStateAppOnInstantiation() throws Exception {
         File stateDir =
                 TabStateDirectory.getOrCreateCustomTabAppStateDirectory(CLIENT_PACKAGE, ACCOUNT_A);

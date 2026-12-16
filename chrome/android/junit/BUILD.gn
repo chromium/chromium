@@ -793,6 +793,7 @@ if (is_android) {
     resources_package = "org.chromium.chrome"
 
     sources = [
+      "src/org/chromium/chrome/browser/customtabs/AppTabsLaunchRouterUnitTest.java",
       "src/org/chromium/chrome/browser/customtabs/AuthTabColorProviderUnitTest.java",
       "src/org/chromium/chrome/browser/customtabs/AuthTabIntentDataProviderUnitTest.java",
       "src/org/chromium/chrome/browser/customtabs/BaseCustomTabRootUiCoordinatorUnitTest.java",

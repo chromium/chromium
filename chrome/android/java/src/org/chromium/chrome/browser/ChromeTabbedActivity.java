@@ -927,7 +927,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 && BrowserIntentUtils.MAIN_LAUNCHER_ACTIVITY_NAME.equals(
                         intent.getComponent().getClassName())) {
             @LaunchIntentDispatcher.Action
-            int action = LaunchIntentDispatcher.dispatchToCustomTabActivity(this, intent);
+            int action =
+                    LaunchIntentDispatcher.dispatchToCustomTabActivity(
+                            this, intent, dispatchedBy == DispatchedBy.ON_NEW_INTENT);
             switch (dispatchedBy) {
                 case DispatchedBy.ON_CREATE:
                 case DispatchedBy.ON_NEW_INTENT:

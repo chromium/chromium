@@ -612,9 +612,9 @@ public class CustomTabActivity extends BaseCustomTabActivity {
     }
 
     @Override
-    public void openTabSwitcherForEmbedder() {
+    public void openTabSwitcherForEmbedder(boolean moveTaskToBackOnCancel) {
         if (mAppTabsLauncher != null) {
-            mAppTabsLauncher.openTabSwitcherForEmbedder();
+            mAppTabsLauncher.openTabSwitcherForEmbedder(moveTaskToBackOnCancel);
         }
     }
 

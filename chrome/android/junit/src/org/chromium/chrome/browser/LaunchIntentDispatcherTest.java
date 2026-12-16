@@ -50,6 +50,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -72,6 +73,7 @@ import org.chromium.chrome.browser.actor.ActorKeyedServiceFactory;
 import org.chromium.chrome.browser.actor.ActorTask;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController;
 import org.chromium.chrome.browser.actor.notifications.ActorNotificationFactory;
+import org.chromium.chrome.browser.app.tabmodel.CustomTabAppTabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.browserservices.SessionDataHolder;
 import org.chromium.chrome.browser.browserservices.SessionHandler;
@@ -100,6 +102,7 @@ import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelType;
+import org.chromium.chrome.browser.tabpersistence.TabStateDirectory;
 import org.chromium.chrome.browser.tabwindow.TabWindowInfo;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.util.AndroidTaskUtils;
@@ -157,6 +160,7 @@ public class LaunchIntentDispatcherTest {
     }
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public TemporaryFolder mTempFolder = new TemporaryFolder();
 
     @Mock private CustomTabsConnection mCustomTabsConnection;
     @Mock private SessionDataHolder mSessionDataHolder;
@@ -1546,6 +1550,135 @@ public class LaunchIntentDispatcherTest {
 
         Intent launchedIntent = shadowOf(mActivity).getNextStartedActivity();
         assertNull(launchedIntent.getStringExtra(IntentHandler.EXTRA_CALLING_ACTIVITY_PACKAGE));
+    }
+
+    @Test
+    public void testDispatchToCustomTabActivity_FromNewIntent_DoesNotUseStaleCallingPackage() {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"));
+        intent.putExtra(CustomTabsIntent.EXTRA_SESSION, (IBinder) null);
+        intent.putExtra(IntentHandler.EXTRA_CALLING_ACTIVITY_PACKAGE, "spoofed");
+        intent.putExtra(IntentHandler.EXTRA_LAUNCHED_FROM_PACKAGE, "spoofed");
+        shadowOf(mActivity).setCallingPackage("com.initial.caller");
+
+        LaunchIntentDispatcher.dispatchToCustomTabActivity(
+                mActivity, intent, /* fromNewIntent= */ true);
+
+        Intent launchedIntent = shadowOf(mActivity).getNextStartedActivity();
+        assertNull(launchedIntent.getStringExtra(IntentHandler.EXTRA_CALLING_ACTIVITY_PACKAGE));
+        assertNull(launchedIntent.getStringExtra(IntentHandler.EXTRA_LAUNCHED_FROM_PACKAGE));
+    }
+
+    private static class TestTabbedCustomTabActivity extends CustomTabActivity {
+        private final int mTaskId;
+        private boolean mOpenedTabSwitcherForEmbedder;
+        private boolean mMoveTaskToBackOnCancel;
+
+        TestTabbedCustomTabActivity(int taskId) {
+            mTaskId = taskId;
+        }
+
+        @Override
+        public int getTaskId() {
+            return mTaskId;
+        }
+
+        @Override
+        public void openTabSwitcherForEmbedder(boolean moveTaskToBackOnCancel) {
+            mOpenedTabSwitcherForEmbedder = true;
+            mMoveTaskToBackOnCancel = moveTaskToBackOnCancel;
+        }
+    }
+
+    private static Intent createTabSwitcherLaunchIntent(String accountId) {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("about:blank"));
+        intent.putExtra(CustomTabsIntent.EXTRA_SESSION, (IBinder) null);
+        intent.putExtra(CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ENABLED_BY_EMBEDDER, true);
+        intent.putExtra(CustomTabIntentDataProvider.EXTRA_TABBED_CCT_OPEN_TAB_SWITCHER, true);
+        intent.putExtra(CustomTabIntentDataProvider.EXTRA_TABBED_CCT_ACCOUNT_ID, accountId);
+        return intent;
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TABBED_CCT_IF_ENABLED_BY_EMBEDDER)
+    public void testDispatchToCustomTabActivity_TabSwitcherLaunch_ReusesLiveCustomTab()
+            throws Exception {
+        TabStateDirectory.setBaseStateDirectoryForTests(mTempFolder.newFolder("tabs"));
+        TestTabbedCustomTabActivity customTab =
+                new TestTabbedCustomTabActivity(mActivity.getTaskId() + 1);
+        CustomTabAppTabModelOrchestrator orchestrator =
+                CustomTabAppTabModelOrchestrator.getOrCreate(
+                        customTab, "com.foo.bar", "a@example.com");
+        try {
+            useMockActivityManager();
+            shadowOf(mActivity).setCallingPackage("com.foo.bar");
+
+            int result =
+                    LaunchIntentDispatcher.dispatchToCustomTabActivity(
+                            mActivity, createTabSwitcherLaunchIntent("a@example.com"));
+
+            assertEquals(LaunchIntentDispatcher.Action.FINISH_ACTIVITY, result);
+            assertNull(shadowOf(mActivity).getNextStartedActivity());
+            verify(mActivityManager).moveTaskToFront(customTab.getTaskId(), 0);
+            assertTrue(customTab.mOpenedTabSwitcherForEmbedder);
+            assertTrue(customTab.mMoveTaskToBackOnCancel);
+        } finally {
+            orchestrator.destroy();
+        }
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TABBED_CCT_IF_ENABLED_BY_EMBEDDER)
+    public void testDispatchToCustomTabActivity_TabSwitcherLaunch_StripsSpoofedCallingPackage()
+            throws Exception {
+        TabStateDirectory.setBaseStateDirectoryForTests(mTempFolder.newFolder("tabs"));
+        TestTabbedCustomTabActivity customTab =
+                new TestTabbedCustomTabActivity(mActivity.getTaskId() + 1);
+        CustomTabAppTabModelOrchestrator orchestrator =
+                CustomTabAppTabModelOrchestrator.getOrCreate(
+                        customTab, "com.victim.app", "a@example.com");
+        try {
+            useMockActivityManager();
+            Intent intent = createTabSwitcherLaunchIntent("a@example.com");
+            intent.putExtra(IntentHandler.EXTRA_CALLING_ACTIVITY_PACKAGE, "com.victim.app");
+
+            LaunchIntentDispatcher.dispatchToCustomTabActivity(mActivity, intent);
+
+            assertFalse(customTab.mOpenedTabSwitcherForEmbedder);
+            verify(mActivityManager, never()).moveTaskToFront(anyInt(), anyInt());
+            Intent launchedIntent = shadowOf(mActivity).getNextStartedActivity();
+            assertNotNull(launchedIntent);
+            assertNull(launchedIntent.getStringExtra(IntentHandler.EXTRA_CALLING_ACTIVITY_PACKAGE));
+        } finally {
+            orchestrator.destroy();
+        }
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TABBED_CCT_IF_ENABLED_BY_EMBEDDER)
+    public void
+            testDispatchToCustomTabActivity_TabSwitcherLaunchFromNewIntent_DoesNotMatchStaleCaller()
+                    throws Exception {
+        TabStateDirectory.setBaseStateDirectoryForTests(mTempFolder.newFolder("tabs"));
+        TestTabbedCustomTabActivity customTab =
+                new TestTabbedCustomTabActivity(mActivity.getTaskId() + 1);
+        CustomTabAppTabModelOrchestrator orchestrator =
+                CustomTabAppTabModelOrchestrator.getOrCreate(
+                        customTab, "com.initial.caller", "a@example.com");
+        try {
+            useMockActivityManager();
+            shadowOf(mActivity).setCallingPackage("com.initial.caller");
+
+            LaunchIntentDispatcher.dispatchToCustomTabActivity(
+                    mActivity,
+                    createTabSwitcherLaunchIntent("a@example.com"),
+                    /* fromNewIntent= */ true);
+
+            assertFalse(customTab.mOpenedTabSwitcherForEmbedder);
+            verify(mActivityManager, never()).moveTaskToFront(anyInt(), anyInt());
+            assertNotNull(shadowOf(mActivity).getNextStartedActivity());
+        } finally {
+            orchestrator.destroy();
+        }
     }
 
     @Test
