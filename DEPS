@@ -2299,7 +2299,7 @@ deps = {
     Var('chromium_git') + '/external/github.com/google/farmhash.git' + '@' + '9d99331eb762e9ee22fd97d15a594525ad98310a',
 
   'src/third_party/fast_float/src':
-    Var('chromium_git') + '/external/github.com/fastfloat/fast_float.git' + '@' + '7b546290044a3ad1f44ca7a36f42356048cc4f57',
+    Var('chromium_git') + '/external/github.com/fastfloat/fast_float.git' + '@' + 'dd25733fc73159330a883da357632ca517e17703',
 
   'src/third_party/federated_compute/src':
     Var('chromium_git') + '/external/github.com/google-parfait/federated-compute.git' + '@' + '292322fcb04d3f9d3f7f5f03bd58d33cbd0ce57f',
