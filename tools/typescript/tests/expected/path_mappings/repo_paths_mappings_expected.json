@@ -1,0 +1,14 @@
+{
+  "/strings.m.js": [
+    "../../../../../tests/tools/typescript/definitions/strings.d.ts"
+  ],
+  "ui/webui/resources/js/*": [
+    "./../../../../ui/webui/resources/tsc/js/*"
+  ],
+  "ui/webui/resources/cr_components/localized_link/*": [
+    "./../../../../ui/webui/resources/tsc/cr_components/localized_link/*"
+  ],
+  "third_party/lit/v3_0/lit.rollup.js": [
+    "./../../../../third_party/lit/v3_0/lit.d.ts"
+  ]
+}

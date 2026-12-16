@@ -71,6 +71,7 @@ def main(argv):
     '--platform', choices=['other', 'ios', 'chromeos_ash'], default='other'
   )
   parser.add_argument('--enable_source_maps', action='store_true')
+  parser.add_argument('--map_root_dir_paths', action='store_true')
   parser.add_argument('--output_suffix', required=True)
   args = parser.parse_args(argv)
 
@@ -276,12 +277,12 @@ def main(argv):
         os.path.join('./', mapping[1]).replace('\\', '/')
       )
 
-  # Map the target's own repository path prefix to its root_dir so files within
-  # the target (including generated .html.ts, .css.ts, and .mojom-webui.ts) can
-  # be imported via repository-structure paths. Prepend so the target's own
-  # files resolve first if `<target_path>/*` already has mappings from a sibling
-  # dependency.
-  if target_path and target_path != '.':
+  # When enabled, map the target's own repository path prefix to its root_dir so
+  # files within the target (including generated .html.ts, .css.ts, and
+  # .mojom-webui.ts) can be imported via repository-structure paths. Prepend so
+  # the target's own files resolve first if `<target_path>/*` already has
+  # mappings from a sibling dependency.
+  if args.map_root_dir_paths and target_path and target_path != '.':
     target_wildcard = f'{target_path}/*'
     mapped_root = './*' if root_dir == '.' else f'./{root_dir}/*'
     if mapped_root not in path_mappings[target_wildcard]:

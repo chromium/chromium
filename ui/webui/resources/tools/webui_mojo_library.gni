@@ -90,6 +90,7 @@ template("webui_mojo_library") {
     root_dir = target_gen_dir
     out_dir = target_tsc_dir
     composite = true
+    map_root_dir_paths = true
     in_files = mojo_in_files
 
     deps = mojo_ts_deps

@@ -89,6 +89,12 @@ class PathMappingsTest(unittest.TestCase):
     gen_dir = self._build_path_map()
     self._assert_output(gen_dir, 'trusted_only_mappings_expected.json')
 
+  def testRepoPaths(self):
+    self._additional_flags = ['--webui_context_type', 'repo_paths']
+    self._out_folder = tempfile.mkdtemp(dir=_CWD)
+    gen_dir = self._build_path_map()
+    self._assert_output(gen_dir, 'repo_paths_mappings_expected.json')
+
   def testMojoManifests(self):
     self._out_folder = tempfile.mkdtemp(dir=_CWD)
     out_rel = os.path.relpath(self._out_folder, _CWD).replace('\\', '/')
@@ -192,6 +198,43 @@ class PathMappingsTest(unittest.TestCase):
     self.assertEqual(
       ['./../../../../components/bar/tsc/bar.d.ts'],
       actual['bar.js'],
+    )
+
+    # With `repo_paths`, shared Mojo files are mapped only via
+    # `mojo_manifest.json` (no `ui/webui/resources/mojo/*` wildcard).
+    path_mappings.main(
+      [
+        '--root_gen_dir',
+        os.path.relpath(self._out_folder, gen_dir),
+        '--root_src_dir',
+        os.path.relpath(os.path.join(_HERE_DIR, 'tests'), gen_dir),
+        '--gen_dir',
+        os.path.relpath(gen_dir, _CWD),
+        '--raw_deps',
+        '//ui/webui/resources/mojo:build_ts',
+        '--manifest_files',
+        shared_manifest,
+        '--webui_context_type',
+        'repo_paths',
+        '--output_suffix',
+        'test_mappings_repo_paths',
+        '--pretty_print',
+      ]
+    )
+    repo_paths_output = os.path.join(
+      gen_dir, 'path_mappings_test_mappings_repo_paths.json'
+    )
+    with open(repo_paths_output, 'r', encoding='utf-8') as f:
+      repo_paths_actual = json.load(f)
+    self.assertNotIn('ui/webui/resources/mojo/*', repo_paths_actual)
+    self.assertNotIn('chrome://resources/mojo/*', repo_paths_actual)
+    self.assertNotIn('//resources/mojo/*', repo_paths_actual)
+    self.assertEqual(
+      [
+        './../../../../ui/webui/resources/tsc/mojo/'
+        'url/mojom/url.mojom-webui.d.ts'
+      ],
+      repo_paths_actual['url/mojom/url.mojom-webui.js'],
     )
 
   def testConflictingManifestMappingsFails(self):

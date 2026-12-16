@@ -98,6 +98,20 @@ template("build_webui") {
     generate_grd_target_name = "build_grdp"
   }
 
+  use_repo_paths = false
+  if (defined(invoker.entrypoint_html_files)) {
+    assert(
+        !defined(invoker.webui_context_type),
+        "webui_context_type cannot be specified when entrypoint_html_files is set.")
+    use_repo_paths = true
+  } else if (defined(invoker.webui_context_type) &&
+             invoker.webui_context_type == "repo_paths") {
+    assert(
+        generate_grdp || defined(invoker.import_map_serve_prefix),
+        "webui_context_type = \"repo_paths\" can only be set directly when generate_grdp = true or import_map_serve_prefix is set; otherwise set entrypoint_html_files.")
+    use_repo_paths = true
+  }
+
   generate_code_cache = false
   if (defined(invoker.generate_code_cache)) {
     generate_code_cache = invoker.generate_code_cache
@@ -478,13 +492,13 @@ template("build_webui") {
 
       if (defined(invoker.html_to_wrapper_scheme)) {
         assert(
-            !defined(invoker.entrypoint_html_files),
-            "html_to_wrapper_scheme cannot be specified when entrypoint_html_files is set.")
+            !use_repo_paths,
+            "html_to_wrapper_scheme cannot be specified when using repo-relative paths.")
         assert(
             invoker.html_to_wrapper_scheme != "repo_paths",
-            "html_to_wrapper_scheme cannot be 'repo_paths'; set entrypoint_html_files instead.")
+            "html_to_wrapper_scheme cannot be 'repo_paths'; set entrypoint_html_files (or webui_context_type = 'repo_paths' with generate_grdp = true or import_map_serve_prefix) instead.")
         scheme = invoker.html_to_wrapper_scheme
-      } else if (defined(invoker.entrypoint_html_files)) {
+      } else if (use_repo_paths) {
         scheme = "repo_paths"
       }
 
@@ -526,7 +540,7 @@ template("build_webui") {
       out_folder = preprocess_dir
       in_files = invoker.css_files
       minify = optimize
-      if (defined(invoker.entrypoint_html_files)) {
+      if (use_repo_paths) {
         scheme = "repo_paths"
       }
     }
@@ -582,9 +596,13 @@ template("build_webui") {
       }
       visibility = [ ":build_ts" ]
 
-      webui_context_type = "relative"
-      if (defined(invoker.webui_context_type)) {
-        webui_context_type = invoker.webui_context_type
+      if (use_repo_paths) {
+        webui_context_type = "repo_paths"
+      } else {
+        webui_context_type = "relative"
+        if (defined(invoker.webui_context_type)) {
+          webui_context_type = invoker.webui_context_type
+        }
       }
     }
   }
@@ -592,6 +610,9 @@ template("build_webui") {
   ts_library("build_ts") {
     root_dir = preprocess_dir
     out_dir = ts_out_dir
+    if (use_repo_paths) {
+      map_root_dir_paths = true
+    }
 
     composite = false
     if (defined(invoker.ts_composite)) {

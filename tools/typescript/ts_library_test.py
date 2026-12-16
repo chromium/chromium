@@ -96,21 +96,14 @@ class TsLibraryTest(unittest.TestCase):
 
     # Check that generated tsconfig files always use LF line endings and
     # forward-slash path separators for cross-OS remote build determinism, and
-    # map the target's own repo path prefix to its root_dir.
+    # do not map the target's own repo path prefix unless opted in.
     contents = self._read_file(gen_dir, 'tsconfig_build_ts.json')
     self.assertNotIn('\r', contents)
     self.assertNotIn('\\', contents)
     tsconfig = json.loads(contents)
-    expected_root = (
-      './'
-      + os.path.relpath(
-        os.path.join(_HERE_DIR, 'tests', 'project1'), gen_dir
-      ).replace('\\', '/')
-      + '/*'
-    )
-    self.assertEqual(
-      [expected_root],
-      tsconfig['compilerOptions']['paths']['tools/typescript/tests/project1/*'],
+    self.assertNotIn(
+      'tools/typescript/tests/project1/*',
+      tsconfig['compilerOptions']['paths'],
     )
 
   # Builds project2 which depends on files from project1 and project3, project6,
@@ -608,21 +601,42 @@ class TsLibraryTest(unittest.TestCase):
       [os.path.basename(f) for f in tsconfig['files']],
     )
 
-  # Test repo-relative self path mappings when root_dir == gen_dir ('./*') and
-  # when `<target_path>/*` already has an existing mapping (prepend & dedup).
+  # Test repo-relative path mappings when opted in:
+  # - root_dir == gen_dir ('./*') and non-'.' root_dir
+  # - prepending before an existing `<target_path>/*` mapping and deduplicating
+  # - compiling repo-relative shared resource imports via repo_paths context
   def testRepoRelativePathMappings(self):
     self._out_folder = tempfile.mkdtemp(dir=_CWD)
+    (project6_gen_dir, _) = self._build_project6()
     gen_dir = os.path.join(
       self._out_folder, 'tools', 'typescript', 'tests', 'repo_paths'
     )
     os.makedirs(gen_dir)
+
+    path_mappings.main(
+      [
+        '--root_gen_dir',
+        os.path.relpath(self._out_folder, gen_dir),
+        '--root_src_dir',
+        os.path.relpath(os.path.join(_HERE_DIR, 'tests'), gen_dir),
+        '--gen_dir',
+        os.path.relpath(gen_dir, _CWD),
+        '--raw_deps',
+        '//ui/webui/resources/js:build_ts',
+        '--webui_context_type',
+        'repo_paths',
+        '--output_suffix',
+        'repo_paths',
+      ]
+    )
 
     with open(os.path.join(gen_dir, 'a.ts'), 'w', encoding='utf-8') as f:
       f.write("export function a(): string { return 'a'; }\n")
     with open(os.path.join(gen_dir, 'b.ts'), 'w', encoding='utf-8') as f:
       f.write(
         "import {a} from 'tools/typescript/tests/repo_paths/a.js';\n"
-        'console.info(a());\n'
+        "import {assert} from 'ui/webui/resources/js/assert.js';\n"
+        'assert(a());\n'
       )
 
     base_args = [
@@ -636,6 +650,13 @@ class TsLibraryTest(unittest.TestCase):
       os.path.relpath(gen_dir, _CWD),
       '--out_dir',
       os.path.relpath(gen_dir, _CWD),
+      '--deps',
+      os.path.relpath(
+        os.path.join(project6_gen_dir, 'tsconfig_build_ts.json'), gen_dir
+      ),
+      '--path_mappings_file',
+      'path_mappings_repo_paths.json',
+      '--map_root_dir_paths',
       '--in_files',
       'a.ts',
       'b.ts',
@@ -659,6 +680,10 @@ class TsLibraryTest(unittest.TestCase):
         'tools/typescript/tests/repo_paths/*'
       ],
     )
+    self.assertNotIn(
+      'chrome://resources/js/*', tsconfig['compilerOptions']['paths']
+    )
+    self.assertNotIn('//resources/js/*', tsconfig['compilerOptions']['paths'])
     self.assertTrue(os.path.exists(os.path.join(gen_dir, 'a.js')))
     self.assertTrue(os.path.exists(os.path.join(gen_dir, 'b.js')))
 
@@ -682,6 +707,51 @@ class TsLibraryTest(unittest.TestCase):
         'tools/typescript/tests/repo_paths/*'
       ],
     )
+
+    # When root_dir != gen_dir (e.g. build_webui()'s preprocessed/ subdir),
+    # `<target_path>/*` should map to `./preprocessed/*`.
+    preprocessed_dir = os.path.join(gen_dir, 'preprocessed')
+    os.makedirs(preprocessed_dir)
+    for fname in ['a.ts', 'b.ts']:
+      shutil.copy(
+        os.path.join(gen_dir, fname), os.path.join(preprocessed_dir, fname)
+      )
+    ts_library.main(
+      [
+        '--root_gen_dir',
+        os.path.relpath(self._out_folder, gen_dir),
+        '--root_src_dir',
+        os.path.relpath(os.path.join(_HERE_DIR, 'tests'), gen_dir),
+        '--root_dir',
+        os.path.relpath(preprocessed_dir, _CWD),
+        '--gen_dir',
+        os.path.relpath(gen_dir, _CWD),
+        '--out_dir',
+        os.path.relpath(os.path.join(gen_dir, 'tsc'), _CWD),
+        '--deps',
+        os.path.relpath(
+          os.path.join(project6_gen_dir, 'tsconfig_build_ts.json'), gen_dir
+        ),
+        '--path_mappings_file',
+        'path_mappings_repo_paths.json',
+        '--map_root_dir_paths',
+        '--output_suffix',
+        'build_ts_subroot',
+        '--in_files',
+        'a.ts',
+        'b.ts',
+      ]
+    )
+    tsconfig_subroot = json.loads(
+      self._read_file(gen_dir, 'tsconfig_build_ts_subroot.json')
+    )
+    self.assertEqual(
+      ['./preprocessed/*'],
+      tsconfig_subroot['compilerOptions']['paths'][
+        'tools/typescript/tests/repo_paths/*'
+      ],
+    )
+    self.assertTrue(os.path.exists(os.path.join(gen_dir, 'tsc', 'b.js')))
 
 
 if __name__ == '__main__':

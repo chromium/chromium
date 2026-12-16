@@ -143,6 +143,10 @@ template("ts_library") {
       args += [ "--enable_source_maps" ]
     }
 
+    if (defined(invoker.map_root_dir_paths) && invoker.map_root_dir_paths) {
+      args += [ "--map_root_dir_paths" ]
+    }
+
     if (defined(extra_deps)) {
       # ts_library() targets are conventionally named with "build_ts" or
       # "library". These should always be listed in deps and not extra_deps

@@ -15,6 +15,7 @@ template("webui_ts_library") {
                            "tsconfig_base",
                            "path_mappings",
                            "manifest_excludes",
+                           "map_root_dir_paths",
                            "enable_source_maps",
                            "webui_context_type",
                            "testonly",

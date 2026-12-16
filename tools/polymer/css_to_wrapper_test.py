@@ -215,15 +215,14 @@ class CssToWrapperTest(unittest.TestCase):
     os.makedirs(in_dir)
     os.makedirs(out_dir)
 
-    # CLI --scheme=repo_paths overrides per-file #scheme=relative and
-    # supports repo-relative #import/#include directives.
+    # CLI --scheme=repo_paths supports repo-relative #import/#include
+    # directives.
     with open(os.path.join(in_dir, 'repo_lit.css'), 'w', encoding='utf-8') as f:
       f.write(
         '/* #css_wrapper_metadata_start\n'
         ' * #type=style-lit\n'
         ' * #import=ui/webui/resources/cr_elements/'
         'cr_hidden_style_lit.css.js\n'
-        ' * #scheme=relative\n'
         ' * #include=cr-hidden-style-lit\n'
         ' * #css_wrapper_metadata_end */\n'
         'div { color: red; }\n'
@@ -254,6 +253,31 @@ class CssToWrapperTest(unittest.TestCase):
       '}'
     )
     self.assertMultiLineEqual(expected, actual)
+
+    # Conflicting #scheme=relative with CLI --scheme=repo_paths must fail.
+    with open(
+      os.path.join(in_dir, 'conflicting_lit.css'), 'w', encoding='utf-8'
+    ) as f:
+      f.write(
+        '/* #css_wrapper_metadata_start\n'
+        ' * #type=style-lit\n'
+        ' * #scheme=relative\n'
+        ' * #css_wrapper_metadata_end */\n'
+        'div { color: red; }\n'
+      )
+    with self.assertRaises(AssertionError):
+      css_to_wrapper.main(
+        [
+          '--in_folder',
+          in_dir,
+          '--out_folder',
+          out_dir,
+          '--in_files',
+          'conflicting_lit.css',
+          '--scheme',
+          'repo_paths',
+        ]
+      )
 
     # Per-file #scheme=repo_paths metadata is not supported.
     with open(

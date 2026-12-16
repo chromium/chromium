@@ -44,16 +44,23 @@ def _add_ui_webui_resources_mappings(path_mappings, root_gen_dir):
   ]
 
   for c in shared_ts_folders:
-    path_mappings[f'//ui/webui/resources/{c}:build_ts'] = [
+    mappings = [
       (
         f'//resources/{c}/*',
         f'{root_gen_dir}/ui/webui/resources/tsc/{c}/*',
       ),
-      (
-        f'ui/webui/resources/{c}/*',
-        f'{root_gen_dir}/ui/webui/resources/tsc/{c}/*',
-      ),
     ]
+    if c != 'mojo':
+      # Shared Mojo files are mapped individually via `mojo_manifest.json`
+      # under their repo paths (e.g. `mojo/public/mojom/...`), not under
+      # `ui/webui/resources/mojo/`.
+      mappings.append(
+        (
+          f'ui/webui/resources/{c}/*',
+          f'{root_gen_dir}/ui/webui/resources/tsc/{c}/*',
+        )
+      )
+    path_mappings[f'//ui/webui/resources/{c}:build_ts'] = mappings
 
 
 # Reads a manifest file (from `generate_mojo_manifest()` or `ts_library()`) and
@@ -220,7 +227,13 @@ def main(argv):
   parser.add_argument('--output_suffix', required=True)
   parser.add_argument(
     '--webui_context_type',
-    choices=['trusted', 'untrusted', 'relative', 'trusted_only'],
+    choices=[
+      'trusted',
+      'untrusted',
+      'relative',
+      'trusted_only',
+      'repo_paths',
+    ],
     default='trusted',
   )
   parser.add_argument('--pretty_print', action='store_true')
@@ -272,12 +285,19 @@ def main(argv):
       else 'chrome:'
     )
     for url, dir in mappings:
-      if not url.startswith('//') or args.webui_context_type != 'trusted_only':
-        path_mappings[url].append(os.path.join('./', dir).replace('\\', '/'))
-      if url.startswith('//') and args.webui_context_type != 'relative':
-        path_mappings[scheme + url].append(
-          os.path.join('./', dir).replace('\\', '/')
-        )
+      if args.webui_context_type == 'repo_paths':
+        if not url.startswith('//'):
+          path_mappings[url].append(os.path.join('./', dir).replace('\\', '/'))
+      else:
+        if url.startswith('//'):
+          if args.webui_context_type != 'trusted_only':
+            path_mappings[url].append(
+              os.path.join('./', dir).replace('\\', '/')
+            )
+          if args.webui_context_type != 'relative':
+            path_mappings[scheme + url].append(
+              os.path.join('./', dir).replace('\\', '/')
+            )
 
   for manifest_path in args.manifest_files:
     for import_path, rel_dts_path in _get_path_mappings_from_manifest(

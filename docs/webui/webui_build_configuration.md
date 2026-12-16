@@ -258,6 +258,9 @@ path_mappings_file: A .json file containing path mappings in the form
                    |target_gen_dir|.
 manifest_excludes: List of input files to exclude from the output
                    the manifest file.
+map_root_dir_paths: Optional boolean, defaults to false. When true, adds a
+                    TypeScript path mapping from the target's repo-relative
+                    directory (`<target_path>/*`) to `root_dir`.
 enable_source_maps: Defaults to the value of the enable_webui_inline_sourcemaps
                     GN flag. Setting it to "true" turns on TS compiler's
                     'inlineSourceMap' and 'inlineSources' flags. Non-inlined
@@ -325,6 +328,12 @@ webui_context_type: What import scheme(s) should be mapped for the UI. Options:
                                  imports.
                     'relative': Maps scheme-relative imports only.
                     'trusted_only': Maps chrome:// imports only.
+                    'repo_paths': Maps repository-relative imports only
+                                  (disallowing chrome:// and //resources/
+                                  imports). Automatically used by
+                                  build_webui() when `entrypoint_html_files`
+                                  is set and by build_webui_tests() when
+                                  `webui_deps` is set.
 ```
 
 ### **webui_ts_library**
@@ -999,7 +1008,11 @@ generate_code_cache: Specifies whether code cache resources should be generated
 
 Other params:
 webui_context_type: See |webui_context_type| in webui_path_mappings(). Optional,
-                    defaults to "relative".
+                    defaults to "relative" (or automatically "repo_paths" when
+                    |entrypoint_html_files| is set). Cannot be specified when
+                    |entrypoint_html_files| is set, and "repo_paths" can only
+                    be set directly when |generate_grdp| is true or
+                    |import_map_serve_prefix| is set.
 in_folder: Optional parameter. Specifies the input folder where TS, HTML, CSS,
            and static files are located. If not specified, the current directory
            (of the BUILD.gn file) is used. Its use is restricted to a small
@@ -1027,9 +1040,10 @@ import_map_serve_prefix: Optional URL prefix (ending with `/`, e.g.
 html_to_wrapper_template: See |template| in html_to_wrapper().
 html_to_wrapper_scheme: See |scheme| in html_to_wrapper(). Cannot be
                         'repo_paths' or specified alongside
-                        `entrypoint_html_files` (which automatically passes
-                        `scheme = "repo_paths"` to both html_to_wrapper()
-                        and css_to_wrapper()).
+                        `entrypoint_html_files` or
+                        `webui_context_type = "repo_paths"` (both of which
+                        automatically pass `scheme = "repo_paths"` to
+                        html_to_wrapper() and css_to_wrapper()).
 extra_grdp_deps: List of external generate_grd() targets that generate .grdp
                  files. These will be included in the final generated
                  resources.grd file. Optional parameter.
@@ -1158,9 +1172,10 @@ ts_deps: See |deps| in ts_library(). Optional parameter.
 ts_path_mappings: See |path_mappings| in ts_library(). Optional parameter.
 webui_deps: List of build_webui() `:build_manifest` targets used by the tests.
             Automatically wires each target's `:build_ts` dependency and
-            exports manifest into TypeScript path mappings. Bundled UIs should
-            specify `optimize_webui_*` params unconditionally (outside
-            `if (optimize)`) so `:build_manifest` restricts exports even when
+            exports manifest into TypeScript path mappings, and overrides
+            `webui_context_type` to `"repo_paths"`. Bundled UIs should specify
+            `optimize_webui_*` params unconditionally (outside `if (optimize)`)
+            so `:build_manifest` restricts exports even when
             `optimize_webui = false`. Optional parameter.
 mojo_deps: List of webui_mojo_library() targets used by the tests. Optional
            parameter.

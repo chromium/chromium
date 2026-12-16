@@ -119,6 +119,9 @@ template("build_webui_tests") {
                              target_gen_dir) ]
       webui_context_type = "trusted"
     }
+    if (defined(invoker.webui_deps)) {
+      webui_context_type = "repo_paths"
+    }
     in_files = files
 
     if (defined(invoker.ts_definitions)) {

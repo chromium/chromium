@@ -297,9 +297,13 @@ def main(argv):
     content = content.replace('\\', '\\\\')
 
     # Extract the URL scheme that should be used for absolute URL imports.
-    # TODO(crbug.com/581012192): Reject conflicting per-file `#scheme=`
-    # metadata once existing `entrypoint_html_files` targets drop
-    # `#scheme=relative`.
+    # CLI --scheme overrides default metadata; reject conflicting per-file
+    # #scheme= directives when --scheme=repo_paths is enforced.
+    if args.scheme == 'repo_paths':
+      assert metadata['scheme'] == 'default', (
+        f"Unexpected '#scheme={metadata['scheme']}' in {in_file} when "
+        "--scheme=repo_paths is set"
+      )
     effective_scheme = args.scheme or metadata['scheme']
     scheme = None
     lit_url = None
