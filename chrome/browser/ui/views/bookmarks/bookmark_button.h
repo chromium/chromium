@@ -39,9 +39,6 @@ class BookmarkButtonBase : public views::LabelButton {
   // LabelButton:
   std::unique_ptr<views::LabelButtonBorder> CreateDefaultBorder()
       const override;
-
- private:
-  std::unique_ptr<gfx::SlideAnimation> show_animation_;
 };
 
 // Buttons used on the bookmark bar.
