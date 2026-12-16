@@ -30,6 +30,10 @@ class Profile;
 // initializer.
 - (instancetype)initWithBrowser:(BrowserWindowInterface*)aBrowser;
 
+// Returns the BrowserWindowInterface backing this window, or nullptr if the
+// window has been closed.
+@property(nonatomic, readonly) BrowserWindowInterface* browser;
+
 // Sets and gets the index of the currently selected tab. 1-based because
 // this is intended for use by AppleScript.
 @property(copy) NSNumber* activeTabIndex;

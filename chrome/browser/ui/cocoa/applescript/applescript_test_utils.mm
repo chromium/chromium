@@ -4,6 +4,7 @@
 
 #import "chrome/browser/ui/cocoa/applescript/applescript_test_utils.h"
 
+#include <Carbon/Carbon.h>
 #import <Foundation/Foundation.h>
 
 #include "base/apple/foundation_util.h"
@@ -11,6 +12,7 @@
 #include "base/base_paths.h"
 #include "base/files/file_path.h"
 #include "base/path_service.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 // SPI to load a script suite from a raw .sdef file.
 @interface NSScriptSuiteRegistry (SPI)
@@ -106,6 +108,32 @@ bool EnsureAppleScriptSuiteLoaded() {
   [NSScriptSuiteRegistry setSharedScriptSuiteRegistry:registry];
 
   return [registry classDescriptionWithAppleEventCode:kTabClass] != nil;
+}
+
+NSAppleEventDescriptor* DispatchAppleEvent(NSAppleEventDescriptor* event) {
+  AppleEvent raw_reply = {typeNull, nullptr};
+  OSErr create_err =
+      AECreateAppleEvent(kCoreEventClass, kAEAnswer,
+                         NSAppleEventDescriptor.currentProcessDescriptor.aeDesc,
+                         kAutoGenerateReturnID, kAnyTransactionID, &raw_reply);
+  EXPECT_EQ(noErr, create_err);
+  if (create_err != noErr) {
+    return nil;
+  }
+
+  // `handlerRefCon` is annotated nonnull in Foundation's headers, though the
+  // built-in Cocoa Scripting dispatcher ignores it.
+  int unused_refcon = 0;
+  OSErr dispatch_err = [NSAppleEventManager.sharedAppleEventManager
+      dispatchRawAppleEvent:event.aeDesc
+               withRawReply:&raw_reply
+              handlerRefCon:&unused_refcon];
+  // Wrap `raw_reply` unconditionally so `NSAppleEventDescriptor` takes
+  // ownership and disposes it on dealloc even if dispatch failed.
+  NSAppleEventDescriptor* reply =
+      [[NSAppleEventDescriptor alloc] initWithAEDescNoCopy:&raw_reply];
+  EXPECT_EQ(noErr, dispatch_err);
+  return dispatch_err == noErr ? reply : nil;
 }
 
 }  // namespace AppleScript

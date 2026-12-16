@@ -28,7 +28,7 @@
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
-#include "chrome/browser/ui/cocoa/applescript/applescript_test_utils.h"
+#import "chrome/browser/ui/cocoa/applescript/applescript_test_utils.h"
 #import "chrome/browser/ui/cocoa/applescript/browsercrapplication+applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/error_applescript.h"
@@ -228,33 +228,6 @@ class AudioStateWaiter : public content::WebContentsObserver {
   bool expected_audible_ = false;
   base::OnceClosure quit_closure_;
 };
-
-// Dispatches a raw Apple event and returns its reply descriptor.
-NSAppleEventDescriptor* DispatchAppleEvent(NSAppleEventDescriptor* event) {
-  AppleEvent raw_reply = {typeNull, nullptr};
-  OSErr create_err =
-      AECreateAppleEvent(kCoreEventClass, kAEAnswer,
-                         NSAppleEventDescriptor.currentProcessDescriptor.aeDesc,
-                         kAutoGenerateReturnID, kAnyTransactionID, &raw_reply);
-  EXPECT_EQ(noErr, create_err);
-  if (create_err != noErr) {
-    return nil;
-  }
-
-  // `handlerRefCon` is annotated nonnull in Foundation's headers, though the
-  // built-in Cocoa Scripting dispatcher ignores it.
-  int unused_refcon = 0;
-  OSErr dispatch_err = [NSAppleEventManager.sharedAppleEventManager
-      dispatchRawAppleEvent:event.aeDesc
-               withRawReply:&raw_reply
-              handlerRefCon:&unused_refcon];
-  // Wrap `raw_reply` unconditionally so `NSAppleEventDescriptor` takes
-  // ownership and disposes it on dealloc even if dispatch failed.
-  NSAppleEventDescriptor* reply =
-      [[NSAppleEventDescriptor alloc] initWithAEDescNoCopy:&raw_reply];
-  EXPECT_EQ(noErr, dispatch_err);
-  return dispatch_err == noErr ? reply : nil;
-}
 
 // Dispatches an AppleScript `get` Apple event for `key` on `tab` and returns
 // the resulting `NSAppleEventDescriptor` (or nil on error).

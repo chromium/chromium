@@ -55,13 +55,7 @@ using content::RenderFrameHost;
 using content::RenderViewHost;
 using content::WebContents;
 
-namespace {
-
-struct TabStripLocation {
-  const raw_ref<BrowserWindowInterface> browser;
-  const raw_ref<TabStripModel> tab_strip;
-  const int index;
-};
+namespace AppleScript {
 
 std::optional<TabStripLocation> FindTabStripLocation(
     content::WebContents* web_contents) {
@@ -88,7 +82,7 @@ std::optional<TabStripLocation> FindTabStripLocation(
   return TabStripLocation{raw_ref(*browser), raw_ref(*tab_strip), index};
 }
 
-}  // namespace
+}  // namespace AppleScript
 
 @interface TabAppleScript ()
 
@@ -302,8 +296,8 @@ std::optional<TabStripLocation> FindTabStripLocation(
 }
 
 - (BOOL)pinned {
-  std::optional<TabStripLocation> location =
-      FindTabStripLocation(_webContents.get());
+  std::optional<AppleScript::TabStripLocation> location =
+      AppleScript::FindTabStripLocation(_webContents.get());
   if (!location) {
     return NO;
   }
@@ -320,8 +314,8 @@ std::optional<TabStripLocation> FindTabStripLocation(
     return;
   }
 
-  std::optional<TabStripLocation> location =
-      FindTabStripLocation(_webContents.get());
+  std::optional<AppleScript::TabStripLocation> location =
+      AppleScript::FindTabStripLocation(_webContents.get());
   if (!location) {
     return;
   }
@@ -387,8 +381,8 @@ std::optional<TabStripLocation> FindTabStripLocation(
 }
 
 - (NSNumber*)index {
-  std::optional<TabStripLocation> location =
-      FindTabStripLocation(_webContents.get());
+  std::optional<AppleScript::TabStripLocation> location =
+      AppleScript::FindTabStripLocation(_webContents.get());
   if (!location) {
     return nil;
   }
@@ -398,8 +392,8 @@ std::optional<TabStripLocation> FindTabStripLocation(
 }
 
 - (WindowAppleScript*)window {
-  std::optional<TabStripLocation> location =
-      FindTabStripLocation(_webContents.get());
+  std::optional<AppleScript::TabStripLocation> location =
+      AppleScript::FindTabStripLocation(_webContents.get());
   if (!location) {
     return nil;
   }

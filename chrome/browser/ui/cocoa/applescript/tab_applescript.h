@@ -7,7 +7,13 @@
 
 #import <Foundation/Foundation.h>
 
+#include <optional>
+
+#include "base/memory/raw_ref.h"
 #import "chrome/browser/ui/cocoa/applescript/element_applescript.h"
+
+class BrowserWindowInterface;
+class TabStripModel;
 
 namespace content {
 class WebContents;
@@ -102,5 +108,24 @@ class WebContents;
 - (id)handlesExecuteJavascriptScriptCommand:(NSScriptCommand*)command;
 
 @end
+
+namespace AppleScript {
+
+// The location of a tab.
+struct TabStripLocation {
+  // The browser window containing a tab. Non-owning reference; use immediately.
+  const raw_ref<BrowserWindowInterface> browser;
+  // The tab strip model of `browser`. Non-owning reference; use immediately.
+  const raw_ref<TabStripModel> tab_strip;
+  // The (0-based) index of the tab within `tab_strip`.
+  const int index;
+};
+
+// Returns the TabStripLocation of `web_contents` if it is non-null and the
+// contents of a tab in a valid browser window. Returns std::nullopt otherwise.
+std::optional<TabStripLocation> FindTabStripLocation(
+    content::WebContents* web_contents);
+
+}  // namespace AppleScript
 
 #endif  // CHROME_BROWSER_UI_COCOA_APPLESCRIPT_TAB_APPLESCRIPT_H_

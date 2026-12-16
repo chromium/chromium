@@ -172,6 +172,10 @@ Profile* GetLoadedProfileForProfileAppleScript(ProfileAppleScript* profile) {
   return self;
 }
 
+- (BrowserWindowInterface*)browser {
+  return _browser.get();
+}
+
 - (NSWindow*)nativeHandle {
   if (!_browser) {
     return nil;
@@ -399,7 +403,8 @@ NSArray<WindowAppleScript*>* GetWindowsForContainer(
   std::map<NSWindow*, BrowserWindowInterface*> browsers;
   ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
       [&](BrowserWindowInterface* browser) {
-        if (browser->capabilities()->IsAttemptingToCloseBrowser()) {
+        if (browser->IsDeleteScheduled() ||
+            browser->capabilities()->IsAttemptingToCloseBrowser()) {
           return true;
         }
 
