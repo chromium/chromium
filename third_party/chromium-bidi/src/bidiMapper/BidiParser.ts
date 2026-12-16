@@ -20,9 +20,11 @@ import type {
   Bluetooth,
   Browser,
   BrowsingContext,
-  ChromiumBidi,
+  GoogBrowser,
   GoogCdp,
+  GoogScript,
   GoogSession,
+  GoogStorage,
   Emulation,
   GoogBrowsingContext,
   GoogWebmcp,
@@ -31,7 +33,6 @@ import type {
   Permissions,
   Script,
   Session,
-  Storage,
   WebExtension,
   UAClientHints,
   DigitalCredentials,
@@ -88,9 +89,10 @@ export interface BidiCommandParameterParser {
 
   // Browser module
   // keep-sorted start block=yes
+  // Include `goog:` extensions declared in `goog.cddl`.
   parseCreateUserContextParameters(
     params: unknown,
-  ): Browser.CreateUserContextParameters;
+  ): GoogBrowser.CreateUserContextParameters;
   parseRemoveUserContextParameters(
     params: unknown,
   ): Browser.RemoveUserContextParameters;
@@ -263,13 +265,11 @@ export interface BidiCommandParameterParser {
   parseAddPreloadScriptParams(
     params: unknown,
   ): Script.AddPreloadScriptParameters;
-  parseCallFunctionParams(
-    params: unknown,
-  ): ChromiumBidi.WithGoogParams<Script.CallFunctionParameters>;
+  // Include `goog:` extensions declared in `goog.cddl`.
+  parseCallFunctionParams(params: unknown): GoogScript.CallFunctionParameters;
   parseDisownParams(params: unknown): Script.DisownParameters;
-  parseEvaluateParams(
-    params: unknown,
-  ): ChromiumBidi.WithGoogParams<Script.EvaluateParameters>;
+  // Include `goog:` extensions declared in `goog.cddl`.
+  parseEvaluateParams(params: unknown): GoogScript.EvaluateParameters;
   parseGetRealmsParams(params: unknown): Script.GetRealmsParameters;
   parseRemovePreloadScriptParams(
     params: unknown,
@@ -288,9 +288,14 @@ export interface BidiCommandParameterParser {
 
   // Storage module
   // keep-sorted start block=yes
-  parseDeleteCookiesParams(params: unknown): Storage.DeleteCookiesParameters;
-  parseGetCookiesParams(params: unknown): Storage.GetCookiesParameters;
-  parseSetCookieParams(params: unknown): Storage.SetCookieParameters;
+  // Include `goog:` extensions declared in `goog.cddl`.
+  parseDeleteCookiesParams(
+    params: unknown,
+  ): GoogStorage.DeleteCookiesParameters;
+  // Include `goog:` extensions declared in `goog.cddl`.
+  parseGetCookiesParams(params: unknown): GoogStorage.GetCookiesParameters;
+  // Include `goog:` extensions declared in `goog.cddl`.
+  parseSetCookieParams(params: unknown): GoogStorage.SetCookieParameters;
   // keep-sorted end
 
   // WebExtenstion module

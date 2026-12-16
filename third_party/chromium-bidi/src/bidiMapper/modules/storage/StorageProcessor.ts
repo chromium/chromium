@@ -18,11 +18,14 @@ import type {Protocol} from 'devtools-protocol';
 
 import type {CdpClient} from '../../../cdp/CdpClient.js';
 import {
-  InvalidArgumentException,
   NoSuchUserContextException,
   UnableToSetCookieException,
 } from '../../../protocol/protocol.js';
-import type {Storage, Network} from '../../../protocol/protocol.js';
+import type {
+  GoogStorage,
+  Network,
+  Storage,
+} from '../../../protocol/protocol.js';
 import {assert} from '../../../utils/assert.js';
 import type {LoggerFn} from '../../../utils/log.js';
 import {LogType} from '../../../utils/log.js';
@@ -53,8 +56,8 @@ export class StorageProcessor {
   }
 
   async deleteCookies(
-    params: Storage.DeleteCookiesParameters,
-  ): Promise<Storage.DeleteCookiesResult> {
+    params: GoogStorage.DeleteCookiesParameters,
+  ): Promise<GoogStorage.DeleteCookiesResult> {
     const partitionKey = this.#expandStoragePartitionSpec(params.partition);
 
     let cdpResponse;
@@ -95,8 +98,8 @@ export class StorageProcessor {
   }
 
   async getCookies(
-    params: Storage.GetCookiesParameters,
-  ): Promise<Storage.GetCookiesResult> {
+    params: GoogStorage.GetCookiesParameters,
+  ): Promise<GoogStorage.GetCookiesResult> {
     const partitionKey = this.#expandStoragePartitionSpec(params.partition);
 
     let cdpResponse;
@@ -127,8 +130,8 @@ export class StorageProcessor {
   }
 
   async setCookie(
-    params: Storage.SetCookieParameters,
-  ): Promise<Storage.SetCookieResult> {
+    params: GoogStorage.SetCookieParameters,
+  ): Promise<GoogStorage.SetCookieResult> {
     const partitionKey = this.#expandStoragePartitionSpec(params.partition);
     const cdpCookie = bidiToCdpCookie(params, partitionKey);
 
@@ -158,7 +161,7 @@ export class StorageProcessor {
   }
 
   #getCdpBrowserContextId(
-    partitionKey: Storage.PartitionKey,
+    partitionKey: GoogStorage.PartitionKey,
   ): string | undefined {
     return partitionKey.userContext === 'default'
       ? undefined
@@ -167,7 +170,7 @@ export class StorageProcessor {
 
   #expandStoragePartitionSpecByBrowsingContext(
     descriptor: Storage.BrowsingContextPartitionDescriptor,
-  ): Storage.PartitionKey {
+  ): GoogStorage.PartitionKey {
     const browsingContextId: string = descriptor.context;
     const browsingContext =
       this.#browsingContextStorage.getContext(browsingContextId);
@@ -181,8 +184,8 @@ export class StorageProcessor {
   }
 
   #expandStoragePartitionSpecByStorageKey(
-    descriptor: Storage.StorageKeyPartitionDescriptor,
-  ): Storage.PartitionKey {
+    descriptor: GoogStorage.StorageKeyPartitionDescriptor,
+  ): GoogStorage.PartitionKey {
     const unsupportedPartitionKeys = new Map<string, string>();
     let sourceOrigin = descriptor.sourceOrigin;
     if (sourceOrigin !== undefined) {
@@ -197,16 +200,8 @@ export class StorageProcessor {
       }
     }
 
+    // Validated and typed by the `goog:` parameters schema.
     const hasCrossSiteAncestor = descriptor['goog:hasCrossSiteAncestor'];
-    if (
-      hasCrossSiteAncestor !== undefined &&
-      typeof hasCrossSiteAncestor !== 'boolean'
-    ) {
-      // Extension partition keys bypass generated schema validation.
-      throw new InvalidArgumentException(
-        `Expected 'goog:hasCrossSiteAncestor' to be a boolean, got ${typeof hasCrossSiteAncestor}.`,
-      );
-    }
 
     for (const [key, value] of Object.entries(descriptor)) {
       if (
@@ -244,8 +239,8 @@ export class StorageProcessor {
   }
 
   #expandStoragePartitionSpec(
-    partitionSpec: Storage.PartitionDescriptor | undefined,
-  ): Storage.PartitionKey {
+    partitionSpec: GoogStorage.PartitionDescriptor | undefined,
+  ): GoogStorage.PartitionKey {
     if (partitionSpec === undefined) {
       // `userContext` is required in Chromium.
       return {userContext: 'default'};
@@ -261,7 +256,7 @@ export class StorageProcessor {
 
   #matchCookiePartitionKey(
     cookie: Protocol.Network.Cookie,
-    partitionKey: Storage.PartitionKey,
+    partitionKey: GoogStorage.PartitionKey,
   ): boolean {
     // CDP maps `sourceOrigin` to `topLevelSite` and exposes `hasCrossSiteAncestor`.
     // Filter only by partition key fields explicitly present in the expanded key.

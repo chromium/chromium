@@ -20,9 +20,11 @@ import type {
   Bluetooth,
   Browser,
   BrowsingContext,
-  ChromiumBidi,
+  GoogBrowser,
   GoogCdp,
+  GoogScript,
   GoogSession,
+  GoogStorage,
   Emulation,
   GoogBrowsingContext,
   GoogWebmcp,
@@ -31,7 +33,6 @@ import type {
   Permissions,
   Script,
   Session,
-  Storage,
   WebExtension,
   UAClientHints,
   DigitalCredentials,
@@ -119,10 +120,8 @@ export class BidiParser implements BidiCommandParameterParser {
   // keep-sorted start block=yes
   parseCreateUserContextParameters(
     params: unknown,
-  ): Browser.CreateUserContextParameters {
-    // Validate the params, but return the original one, as there can be `goog:` options.
-    Parser.Browser.parseCreateUserContextParameters(params);
-    return params as Browser.CreateUserContextParameters;
+  ): GoogBrowser.CreateUserContextParameters {
+    return Parser.Browser.parseCreateUserContextParameters(params);
   }
   parseRemoveUserContextParameters(
     params: unknown,
@@ -412,17 +411,13 @@ export class BidiParser implements BidiCommandParameterParser {
   ): Script.AddPreloadScriptParameters {
     return Parser.Script.parseAddPreloadScriptParams(params);
   }
-  parseCallFunctionParams(
-    params: unknown,
-  ): ChromiumBidi.WithGoogParams<Script.CallFunctionParameters> {
+  parseCallFunctionParams(params: unknown): GoogScript.CallFunctionParameters {
     return Parser.Script.parseCallFunctionParams(params);
   }
   parseDisownParams(params: unknown): Script.DisownParameters {
     return Parser.Script.parseDisownParams(params);
   }
-  parseEvaluateParams(
-    params: unknown,
-  ): ChromiumBidi.WithGoogParams<Script.EvaluateParameters> {
+  parseEvaluateParams(params: unknown): GoogScript.EvaluateParameters {
     return Parser.Script.parseEvaluateParams(params);
   }
   parseGetRealmsParams(params: unknown): Script.GetRealmsParameters {
@@ -455,13 +450,15 @@ export class BidiParser implements BidiCommandParameterParser {
 
   // Storage module
   // keep-sorted start block=yes
-  parseDeleteCookiesParams(params: unknown): Storage.DeleteCookiesParameters {
+  parseDeleteCookiesParams(
+    params: unknown,
+  ): GoogStorage.DeleteCookiesParameters {
     return Parser.Storage.parseDeleteCookiesParams(params);
   }
-  parseGetCookiesParams(params: unknown): Storage.GetCookiesParameters {
+  parseGetCookiesParams(params: unknown): GoogStorage.GetCookiesParameters {
     return Parser.Storage.parseGetCookiesParams(params);
   }
-  parseSetCookieParams(params: unknown): Storage.SetCookieParameters {
+  parseSetCookieParams(params: unknown): GoogStorage.SetCookieParameters {
     return Parser.Storage.parseSetCookieParams(params);
   }
   // keep-sorted end

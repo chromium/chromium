@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {afterEach, beforeEach, describe, it} from 'node:test';
 import {assert} from 'chai';
 import sinon from 'sinon';
 
@@ -81,7 +82,7 @@ describe('ScriptProcessor', () => {
       expression: '1 + 1',
       target: {context: CONTEXT_ID, sandbox: SANDBOX_NAME},
       awaitPromise: false,
-      'goog:params': {useSandboxWorld: true},
+      'goog:useSandboxWorld': true,
     });
 
     sinon.assert.calledOnceWithExactly(
@@ -99,7 +100,7 @@ describe('ScriptProcessor', () => {
       functionDeclaration: '() => 1 + 1',
       target: {context: CONTEXT_ID, sandbox: SANDBOX_NAME},
       awaitPromise: false,
-      'goog:params': {useSandboxWorld: true},
+      'goog:useSandboxWorld': true,
     });
 
     sinon.assert.calledOnceWithExactly(
@@ -133,7 +134,7 @@ describe('ScriptProcessor', () => {
         functionDeclaration: '() => 1 + 1',
         target: {context: CONTEXT_ID, sandbox: SANDBOX_NAME},
         awaitPromise: false,
-        'goog:params': {useSandboxWorld: false},
+        'goog:useSandboxWorld': false,
       });
       assert.fail('Expected UnsupportedOperationException');
     } catch (error) {
@@ -157,24 +158,8 @@ describe('ScriptProcessor', () => {
     );
   });
 
-  it('rejects non-boolean goog:useSandboxWorld or missing sandbox in restricted sessions', async () => {
+  it('rejects missing or empty sandbox when goog:useSandboxWorld is true in restricted sessions', async () => {
     isEnabledStub.returns(true);
-
-    try {
-      await scriptProcessor.evaluate({
-        expression: '1 + 1',
-        target: {context: CONTEXT_ID, sandbox: SANDBOX_NAME},
-        awaitPromise: false,
-        'goog:params': {useSandboxWorld: 'yes'},
-      });
-      assert.fail('Expected InvalidArgumentException');
-    } catch (error) {
-      assert.instanceOf(error, InvalidArgumentException);
-      assert.strictEqual(
-        (error as Error).message,
-        "Expected boolean for 'goog:useSandboxWorld'.",
-      );
-    }
 
     for (const target of [
       {context: CONTEXT_ID},
@@ -185,7 +170,7 @@ describe('ScriptProcessor', () => {
           expression: '1 + 1',
           target,
           awaitPromise: false,
-          'goog:params': {useSandboxWorld: true},
+          'goog:useSandboxWorld': true,
         });
         assert.fail('Expected InvalidArgumentException');
       } catch (error) {
@@ -205,13 +190,13 @@ describe('ScriptProcessor', () => {
       expression: '1 + 1',
       target: {context: CONTEXT_ID, sandbox: SANDBOX_NAME},
       awaitPromise: false,
-      'goog:params': {useSandboxWorld: true},
+      'goog:useSandboxWorld': true,
     });
     await scriptProcessor.callFunction({
       functionDeclaration: '() => 1 + 1',
       target: {context: CONTEXT_ID, sandbox: SANDBOX_NAME},
       awaitPromise: false,
-      'goog:params': {useSandboxWorld: true},
+      'goog:useSandboxWorld': true,
     });
 
     assert.strictEqual(getOrCreateUserSandbox.callCount, 2);

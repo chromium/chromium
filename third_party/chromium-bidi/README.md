@@ -29,6 +29,14 @@ which is the source of truth for their types. To add or change a `goog:` command
 or event, edit the CDDL and regenerate the TypeScript and Zod definitions as
 described in [Update CDDL types](#update-cddl-types).
 
+The `goog:` fields that extend standard WebDriver BiDi types (for example the
+`goog:` fields of `storage.setCookie` and `network.Cookie`) are described in the
+same file, as `goog_<module>.<Type>` maps that start with the extended
+`<module>.<Type>` (e.g. `goog_browser.CreateUserContextParameters` extending
+`browser.CreateUserContextParameters`). Parse command parameters with the
+generated `goog:` schema to validate these fields and keep them in the parsed
+parameters.
+
 In addition to [WebDriver BiDi](https://w3c.github.io/webdriver-bidi/) it has:
 
 ### Command `goog:cdp.sendCommand`
@@ -219,7 +227,7 @@ proposal
 - In restricted sessions, `script.evaluate` and `script.callFunction` require
   `read` access when `goog:useSandboxWorld` is `true`, and `write` access
   otherwise.
-- In unrestricted sessions, `goog:useSandboxWorld` is ignored.
+- In unrestricted sessions, valid `goog:useSandboxWorld` values are ignored.
 
 ### Field `goog:channel`
 

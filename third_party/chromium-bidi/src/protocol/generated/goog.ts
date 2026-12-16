@@ -21,7 +21,13 @@
  * @see https://github.com/w3c/webdriver-bidi/blob/master/index.bs
  */
 
-import type {BrowsingContext, Script} from './webdriver-bidi.js';
+import type {
+  Browser,
+  BrowsingContext,
+  Network,
+  Script,
+  Storage,
+} from './webdriver-bidi.js';
 
 export type GoogCommand =
   | GoogBrowsingContext.GetAccessibilityTree
@@ -48,6 +54,13 @@ export type GoogEvent =
   | GoogWebmcp.ToolResponded
   | GoogWebmcp.ToolsAdded
   | GoogWebmcp.ToolsRemoved;
+export namespace GoogBrowser {
+  export type CreateUserContextParameters =
+    Browser.CreateUserContextParameters & {
+      'goog:proxyServer'?: string;
+      'goog:proxyBypassList'?: [...string[]];
+    };
+}
 export namespace GoogBrowsingContext {
   export type AccessibilityNode = {
     accessibilityId: string;
@@ -145,6 +158,64 @@ export namespace GoogCdp {
     session?: GoogCdp.SessionId;
   };
 }
+export namespace GoogNetwork {
+  export const CookiePriority = {
+    Low: 'Low',
+    Medium: 'Medium',
+    High: 'High',
+  } as const;
+  export type CookiePriority =
+    (typeof CookiePriority)[keyof typeof CookiePriority];
+}
+export namespace GoogNetwork {
+  export const CookieSourceScheme = {
+    Unset: 'Unset',
+    NonSecure: 'NonSecure',
+    Secure: 'Secure',
+  } as const;
+  export type CookieSourceScheme =
+    (typeof CookieSourceScheme)[keyof typeof CookieSourceScheme];
+}
+export namespace GoogNetwork {
+  export type CookiePartitionKey = {
+    topLevelSite: string;
+    hasCrossSiteAncestor: boolean;
+  };
+}
+export namespace GoogNetwork {
+  export type Cookie = Network.Cookie & {
+    'goog:session'?: boolean;
+    'goog:priority'?: GoogNetwork.CookiePriority;
+    'goog:sourceScheme'?: GoogNetwork.CookieSourceScheme;
+    'goog:sourcePort'?: number;
+    'goog:partitionKey'?: GoogNetwork.CookiePartitionKey;
+    'goog:partitionKeyOpaque'?: boolean;
+  };
+}
+export namespace GoogNetwork {
+  export type RequestData = Network.RequestData & {
+    cookies: [...GoogNetwork.Cookie[]];
+    'goog:postData'?: string;
+    'goog:hasPostData'?: boolean;
+    'goog:resourceType'?: string;
+    'goog:resourceInitiator'?: any;
+  };
+}
+export namespace GoogNetwork {
+  export type ResponseData = Network.ResponseData & {
+    'goog:securityDetails'?: any;
+  };
+}
+export namespace GoogScript {
+  export type CallFunctionParameters = Script.CallFunctionParameters & {
+    'goog:useSandboxWorld'?: boolean;
+  };
+}
+export namespace GoogScript {
+  export type EvaluateParameters = Script.EvaluateParameters & {
+    'goog:useSandboxWorld'?: boolean;
+  };
+}
 export namespace GoogSession {
   export type GrantId = string;
 }
@@ -215,6 +286,63 @@ export namespace GoogSession {
   export type ChangedParameters = {
     grants: [...GoogSession.AccessGrant[]];
     reason?: string;
+  };
+}
+export namespace GoogStorage {
+  export type PartitionKey = Storage.PartitionKey & {
+    'goog:hasCrossSiteAncestor'?: boolean;
+  };
+}
+export namespace GoogStorage {
+  export type StorageKeyPartitionDescriptor =
+    Storage.StorageKeyPartitionDescriptor & {
+      'goog:hasCrossSiteAncestor'?: boolean;
+    };
+}
+export namespace GoogStorage {
+  export type PartitionDescriptor =
+    | Storage.BrowsingContextPartitionDescriptor
+    | GoogStorage.StorageKeyPartitionDescriptor;
+}
+export namespace GoogStorage {
+  export type PartialCookie = Storage.PartialCookie & {
+    'goog:url'?: string;
+    'goog:priority'?: GoogNetwork.CookiePriority;
+    'goog:sourceScheme'?: GoogNetwork.CookieSourceScheme;
+    'goog:sourcePort'?: number;
+    'goog:partitionKey'?: GoogNetwork.CookiePartitionKey;
+  };
+}
+export namespace GoogStorage {
+  export type DeleteCookiesParameters = Storage.DeleteCookiesParameters & {
+    partition?: GoogStorage.PartitionDescriptor;
+  };
+}
+export namespace GoogStorage {
+  export type DeleteCookiesResult = Storage.DeleteCookiesResult & {
+    partitionKey: GoogStorage.PartitionKey;
+  };
+}
+export namespace GoogStorage {
+  export type GetCookiesParameters = Storage.GetCookiesParameters & {
+    partition?: GoogStorage.PartitionDescriptor;
+  };
+}
+export namespace GoogStorage {
+  export type GetCookiesResult = Storage.GetCookiesResult & {
+    cookies: [...GoogNetwork.Cookie[]];
+    partitionKey: GoogStorage.PartitionKey;
+  };
+}
+export namespace GoogStorage {
+  export type SetCookieParameters = Storage.SetCookieParameters & {
+    cookie: GoogStorage.PartialCookie;
+    partition?: GoogStorage.PartitionDescriptor;
+  };
+}
+export namespace GoogStorage {
+  export type SetCookieResult = Storage.SetCookieResult & {
+    partitionKey: GoogStorage.PartitionKey;
   };
 }
 export namespace GoogWebmcp {

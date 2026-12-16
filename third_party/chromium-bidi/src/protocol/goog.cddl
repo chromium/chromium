@@ -14,9 +14,10 @@
 
 ; Chromium-specific `goog:` extensions of the WebDriver BiDi protocol (BiDi+).
 ;
-; This file is the source of truth for the `goog:` commands and events. Types
-; referenced from the WebDriver BiDi specification (e.g.
-; `browsingContext.BrowsingContext`) are imported from the core generated types.
+; This file is the source of truth for `goog:` commands, events, and fields
+; extending standard types. Types referenced from the WebDriver BiDi
+; specification (e.g. `browsingContext.BrowsingContext`) are imported from the
+; core generated types.
 ;
 ; After editing, regenerate and format the TypeScript and Zod definitions:
 ;   tools/update_bidi_types.py --cddl-file src/protocol/goog.cddl \
@@ -30,6 +31,16 @@
 ; * Command `goog:<module>.<command>` is described by the group
 ;   `goog_<module>.<Command>` (generated as `Goog<Module>.<Command>`), so
 ;   `<module>` never shadows a core WebDriver BiDi module import.
+; * Core type `<module>.<Type>` extended with `goog:` fields is described by
+;   the map `goog_<module>.<Type>` (generated as `Goog<Module>.<Type>`). List
+;   `<module>.<Type>` as its first entry (strict CDDL would write
+;   `~<module>.<Type>`, which `cddlconv` does not support), so `cddlconv`
+;   generates `<Module>.<Type> & {...}` and `<Module>.<Type>Schema.and(...)`.
+;   For example, for `browser.createUserContext` (see below):
+;     goog_browser.CreateUserContextParameters = {
+;       browser.CreateUserContextParameters,
+;       ? "goog:proxyServer": text,
+;     }
 
 GoogCommand = (
   goog_browsingContext.GetAccessibilityTree //
@@ -61,6 +72,17 @@ GoogEvent = (
   goog_webmcp.ToolsAdded //
   goog_webmcp.ToolsRemoved
 )
+
+; `goog:` extensions of the `browser` module types.
+
+goog_browser.CreateUserContextParameters = {
+  browser.CreateUserContextParameters,
+  ; Legacy proxy parameters, used only when `proxy` is absent.
+  ; CDP `Target.createBrowserContext.proxyServer`.
+  ? "goog:proxyServer": text,
+  ; Joined with "," into CDP `Target.createBrowserContext.proxyBypassList`.
+  ? "goog:proxyBypassList": [* text],
+}
 
 ; `goog:browsingContext` module: extensions of the `browsingContext` module.
 
@@ -165,6 +187,71 @@ goog_cdp.EventParameters = {
   ? session: goog_cdp.SessionId,
 }
 
+; `goog:` extensions of the `network` module types.
+
+; CDP `Network.CookiePriority`.
+goog_network.CookiePriority = "Low" / "Medium" / "High"
+
+; CDP `Network.CookieSourceScheme`.
+goog_network.CookieSourceScheme = "Unset" / "NonSecure" / "Secure"
+
+; CDP `Network.CookiePartitionKey`.
+goog_network.CookiePartitionKey = {
+  topLevelSite: text,
+  hasCrossSiteAncestor: bool,
+}
+
+; A cookie with the CDP `Network.Cookie` fields that BiDi does not define.
+goog_network.Cookie = {
+  network.Cookie,
+  ? "goog:session": bool,
+  ? "goog:priority": goog_network.CookiePriority,
+  ? "goog:sourceScheme": goog_network.CookieSourceScheme,
+  ; Valid values are -1 (unspecified) and 1..65535.
+  ? "goog:sourcePort": int,
+  ? "goog:partitionKey": goog_network.CookiePartitionKey,
+  ? "goog:partitionKeyOpaque": bool,
+}
+
+; Request data with the CDP `Network.Request` and `Network.requestWillBeSent`
+; fields that BiDi does not define.
+goog_network.RequestData = {
+  network.RequestData,
+  cookies: [* goog_network.Cookie],
+  ? "goog:postData": text,
+  ? "goog:hasPostData": bool,
+  ; CDP `Network.ResourceType`.
+  ? "goog:resourceType": text,
+  ; CDP `Network.Initiator`.
+  ? "goog:resourceInitiator": any,
+}
+
+; Response data with the CDP `Network.Response` fields that BiDi does not
+; define.
+goog_network.ResponseData = {
+  network.ResponseData,
+  ; CDP `Network.SecurityDetails`.
+  ? "goog:securityDetails": any,
+}
+
+; `goog:` extensions of the `script` module types.
+
+goog_script.CallFunctionParameters = {
+  script.CallFunctionParameters,
+  ; Runs in a Blink `SandboxWorld` in restricted sessions when `true` (requires
+  ; a non-empty `target.sandbox`); valid values are ignored in unrestricted
+  ; sessions.
+  ? "goog:useSandboxWorld": bool,
+}
+
+goog_script.EvaluateParameters = {
+  script.EvaluateParameters,
+  ; Runs in a Blink `SandboxWorld` in restricted sessions when `true` (requires
+  ; a non-empty `target.sandbox`); valid values are ignored in unrestricted
+  ; sessions.
+  ? "goog:useSandboxWorld": bool,
+}
+
 ; `goog:session` module: restricted sessions with an access control list (ACL).
 
 ; Unique identifier for an access grant within a restricted session.
@@ -251,6 +338,73 @@ goog_session.Changed = (
 goog_session.ChangedParameters = {
   grants: [* goog_session.AccessGrant],
   ? reason: text,
+}
+
+; `goog:` extensions of the `storage` module types.
+
+; A partition key with the CDP `Network.CookiePartitionKey` field that BiDi
+; does not define.
+goog_storage.PartitionKey = {
+  storage.PartitionKey,
+  ; CDP `Network.CookiePartitionKey.hasCrossSiteAncestor`.
+  ? "goog:hasCrossSiteAncestor": bool,
+}
+
+goog_storage.StorageKeyPartitionDescriptor = {
+  storage.StorageKeyPartitionDescriptor,
+  ; CDP `Network.CookiePartitionKey.hasCrossSiteAncestor`. Setting a cookie
+  ; requires `sourceOrigin` or the cookie's `goog:partitionKey`.
+  ? "goog:hasCrossSiteAncestor": bool,
+}
+
+goog_storage.PartitionDescriptor = (
+  storage.BrowsingContextPartitionDescriptor /
+  goog_storage.StorageKeyPartitionDescriptor
+)
+
+; A cookie to set with the CDP `Network.CookieParam` fields that BiDi does
+; not define.
+goog_storage.PartialCookie = {
+  storage.PartialCookie,
+  ? "goog:url": text,
+  ? "goog:priority": goog_network.CookiePriority,
+  ? "goog:sourceScheme": goog_network.CookieSourceScheme,
+  ; Valid values are -1 (unspecified) and 1..65535.
+  ? "goog:sourcePort": int,
+  ; Overrides the partition key derived from `partition`.
+  ? "goog:partitionKey": goog_network.CookiePartitionKey,
+}
+
+goog_storage.DeleteCookiesParameters = {
+  storage.DeleteCookiesParameters,
+  ? partition: goog_storage.PartitionDescriptor,
+}
+
+goog_storage.DeleteCookiesResult = {
+  storage.DeleteCookiesResult,
+  partitionKey: goog_storage.PartitionKey,
+}
+
+goog_storage.GetCookiesParameters = {
+  storage.GetCookiesParameters,
+  ? partition: goog_storage.PartitionDescriptor,
+}
+
+goog_storage.GetCookiesResult = {
+  storage.GetCookiesResult,
+  cookies: [* goog_network.Cookie],
+  partitionKey: goog_storage.PartitionKey,
+}
+
+goog_storage.SetCookieParameters = {
+  storage.SetCookieParameters,
+  cookie: goog_storage.PartialCookie,
+  ? partition: goog_storage.PartitionDescriptor,
+}
+
+goog_storage.SetCookieResult = {
+  storage.SetCookieResult,
+  partitionKey: goog_storage.PartitionKey,
 }
 
 ; `goog:webmcp` module: the WebMCP tools registered by documents.

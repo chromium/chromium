@@ -26,6 +26,7 @@ import type {CdpClient} from '../../../cdp/CdpClient.js';
 import {
   type BrowsingContext,
   ChromiumBidi,
+  type GoogNetwork,
   Network,
   type NetworkEvent,
 } from '../../../protocol/protocol.js';
@@ -481,7 +482,7 @@ export class NetworkRequest {
   }
 
   get #cookies() {
-    let cookies: Network.Cookie[] = [];
+    let cookies: GoogNetwork.Cookie[] = [];
     if (this.#request.extraInfo) {
       cookies = this.#request.extraInfo.associatedCookies
         .filter(({blockedReasons}) => {
@@ -1344,7 +1345,7 @@ export class NetworkRequest {
   /** Queries CDP for cookies matching the paused request's `Cookie` header. */
   async #fetchPausedRequestCookies(
     event: Protocol.Fetch.RequestPausedEvent,
-  ): Promise<Network.Cookie[]> {
+  ): Promise<GoogNetwork.Cookie[]> {
     const cookieHeader = Object.entries(event.request.headers).find(
       ([name]) => name.toLowerCase() === 'cookie',
     )?.[1];
@@ -1417,7 +1418,7 @@ export class NetworkRequest {
       : bidiNetworkHeadersFromCdpNetworkHeaders(cdpHeaders);
   }
 
-  #getResponseEventParams(): Network.ResponseData {
+  #getResponseEventParams(): GoogNetwork.ResponseData {
     const headers =
       this.#responseOverrides?.headers ?? this.#getResponseHeaders();
     const authChallenges = this.#authChallenges;
@@ -1436,7 +1437,7 @@ export class NetworkRequest {
             : ''
         : '');
 
-    const response: Network.ResponseData = {
+    return {
       url: this.url,
       protocol: this.#response.info?.protocol ?? '',
       status,
@@ -1454,12 +1455,8 @@ export class NetworkRequest {
         size: this.#decodedResponseBodySize,
       },
       ...(authChallenges ? {authChallenges} : {}),
-    };
-
-    return {
-      ...response,
       'goog:securityDetails': this.#response.info?.securityDetails,
-    } as Network.ResponseData;
+    };
   }
 
   get encodedResponseBodySize(): number | null {
@@ -1474,10 +1471,10 @@ export class NetworkRequest {
     return this.#decodedResponseBodySize;
   }
 
-  #getRequestData(): Network.RequestData {
+  #getRequestData(): GoogNetwork.RequestData {
     const headers = this.#requestHeaders;
 
-    const request: Network.RequestData = {
+    return {
       request: this.#id,
       url: this.url,
       method: this.#method ?? NetworkRequest.unknownParameter,
@@ -1490,15 +1487,11 @@ export class NetworkRequest {
       // TODO: populate
       initiatorType: this.#getInitiatorType(),
       timings: this.#timings,
-    };
-
-    return {
-      ...request,
       'goog:postData': this.#request.info?.request?.postData,
       'goog:hasPostData': this.#request.info?.request?.hasPostData,
       'goog:resourceType': this.#request.info?.type,
       'goog:resourceInitiator': this.#request.info?.initiator,
-    } as Network.RequestData;
+    };
   }
 
   /**

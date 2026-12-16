@@ -19,6 +19,7 @@ import {
   type BrowsingContext,
   ChromiumBidi,
   type EmptyResult,
+  type GoogScript,
   InvalidArgumentException,
   type Script,
   UnsupportedOperationException,
@@ -156,7 +157,7 @@ export class ScriptProcessor {
   }
 
   async callFunction(
-    params: ChromiumBidi.WithGoogParams<Script.CallFunctionParameters>,
+    params: GoogScript.CallFunctionParameters,
   ): Promise<Script.EvaluateResult> {
     const realm = await this.#getRealm(
       params.target,
@@ -174,7 +175,7 @@ export class ScriptProcessor {
   }
 
   async evaluate(
-    params: ChromiumBidi.WithGoogParams<Script.EvaluateParameters>,
+    params: GoogScript.EvaluateParameters,
   ): Promise<Script.EvaluateResult> {
     const realm = await this.#getRealm(
       params.target,
@@ -214,20 +215,16 @@ export class ScriptProcessor {
 
   #getUseSandboxWorld(
     command: 'script.callFunction' | 'script.evaluate',
-    params: ChromiumBidi.WithGoogParams<{target: Script.Target}>,
+    params: {
+      target: Script.Target;
+      'goog:useSandboxWorld'?: boolean;
+    },
   ): boolean {
     if (!this.#aclManager.isEnabled()) {
       return false;
     }
-    const useSandboxWorld =
-      params['goog:params']?.['useSandboxWorld'] ??
-      (params as Record<string, unknown>)['goog:useSandboxWorld'];
-    if (useSandboxWorld !== undefined && typeof useSandboxWorld !== 'boolean') {
-      throw new InvalidArgumentException(
-        "Expected boolean for 'goog:useSandboxWorld'.",
-      );
-    }
-    if (useSandboxWorld === true) {
+    // Validated and typed by the `goog:` parameters schema.
+    if (params['goog:useSandboxWorld'] === true) {
       if (
         !('context' in params.target) ||
         typeof params.target.sandbox !== 'string' ||

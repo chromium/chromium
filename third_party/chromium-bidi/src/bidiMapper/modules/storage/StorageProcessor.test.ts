@@ -21,11 +21,7 @@ import type {Protocol} from 'devtools-protocol';
 import sinon from 'sinon';
 
 import type {CdpClient} from '../../../cdp/CdpClient.js';
-import {
-  InvalidArgumentException,
-  type Storage,
-  UnableToSetCookieException,
-} from '../../../protocol/protocol.js';
+import {UnableToSetCookieException} from '../../../protocol/protocol.js';
 import {BrowsingContextStorage} from '../context/BrowsingContextStorage.js';
 
 import {StorageProcessor} from './StorageProcessor.js';
@@ -66,36 +62,6 @@ describe('StorageProcessor', () => {
       browsingContextStorage,
       undefined,
     );
-  });
-
-  describe('goog:hasCrossSiteAncestor validation', () => {
-    it('should throw InvalidArgumentException when goog:hasCrossSiteAncestor is not a boolean', async () => {
-      const invalidPartition = {
-        type: 'storageKey',
-        'goog:hasCrossSiteAncestor': 'true',
-      } as unknown as Storage.PartitionDescriptor;
-
-      for (const action of [
-        () => processor.getCookies({partition: invalidPartition}),
-        () => processor.deleteCookies({partition: invalidPartition}),
-        () =>
-          processor.setCookie({
-            cookie: {
-              name: 'foo',
-              value: {type: 'string', value: 'bar'},
-              domain: 'example.com',
-            },
-            partition: invalidPartition,
-          }),
-      ]) {
-        try {
-          await action();
-          assert.fail('Expected InvalidArgumentException to be thrown');
-        } catch (err) {
-          assert.instanceOf(err, InvalidArgumentException);
-        }
-      }
-    });
   });
 
   describe('getCookies', () => {

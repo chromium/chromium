@@ -25,7 +25,11 @@ import {
   InvalidArgumentException,
   UnableToSetCookieException,
 } from '../../../protocol/ErrorResponse.js';
-import {Network, type Storage} from '../../../protocol/protocol.js';
+import {
+  type GoogNetwork,
+  type GoogStorage,
+  Network,
+} from '../../../protocol/protocol.js';
 import {base64ToString} from '../../../utils/base64.js';
 
 export function computeHeadersSize(headers: Network.Header[]): number {
@@ -246,8 +250,8 @@ export function cdpAuthChallengeResponseFromBidiAuthContinueWithAuthAction(
  */
 export function cdpToBiDiCookie(
   cookie: Protocol.Network.Cookie,
-): Network.Cookie {
-  const result: Network.Cookie = {
+): GoogNetwork.Cookie {
+  const result: GoogNetwork.Cookie = {
     name: cookie.name,
     value: {type: 'string', value: cookie.value},
     domain: cookie.domain,
@@ -294,8 +298,8 @@ export function deserializeByteValue(value: Network.BytesValue): string {
  * * https://chromedevtools.github.io/devtools-protocol/tot/Network/#type-CookieParam
  */
 export function bidiToCdpCookie(
-  params: Storage.SetCookieParameters,
-  partitionKey: Storage.PartitionKey,
+  params: GoogStorage.SetCookieParameters,
+  partitionKey: GoogStorage.PartitionKey,
 ): Protocol.Network.CookieParam {
   if (
     partitionKey['goog:hasCrossSiteAncestor'] !== undefined &&
@@ -324,8 +328,7 @@ export function bidiToCdpCookie(
       partitionKey: {
         // Default to same-site ancestor unless overridden by BiDi+ extension.
         hasCrossSiteAncestor:
-          (partitionKey['goog:hasCrossSiteAncestor'] as boolean | undefined) ??
-          false,
+          partitionKey['goog:hasCrossSiteAncestor'] ?? false,
         // CDP's `partitionKey.topLevelSite` is the BiDi's `partition.sourceOrigin`.
         topLevelSite: partitionKey.sourceOrigin,
       },

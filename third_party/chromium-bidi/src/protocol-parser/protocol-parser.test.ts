@@ -22,11 +22,14 @@ import {InvalidArgumentException} from '../protocol/protocol.js';
 
 import {
   Bluetooth,
+  Browser,
   GoogBrowsingContext,
   GoogCdp,
   GoogSession,
   GoogWebmcp,
   parseObject,
+  Script,
+  Storage,
 } from './protocol-parser.js';
 
 describe('parseObject', () => {
@@ -59,6 +62,17 @@ describe('parseObject', () => {
         fromSurface: false,
       },
     });
+  });
+
+  it('should deduplicate identical issues from intersected schemas', () => {
+    // Intersected schemas evaluate both branches on the same failing field.
+    try {
+      parseObject({context: 123}, schema.and(schema));
+      assert.fail('Expected InvalidArgumentException');
+    } catch (error) {
+      assert.instanceOf(error, InvalidArgumentException);
+      assert.lengthOf(error.message.match(/in "context"\./g) ?? [], 1);
+    }
   });
 });
 
@@ -468,6 +482,271 @@ describe('GoogWebmcp', () => {
           GoogWebmcp.parseCancelInvocationParams({invocation: 'invocation-1'}),
         InvalidArgumentException,
       );
+    });
+  });
+});
+
+describe('Browser', () => {
+  describe('parseCreateUserContextParameters', () => {
+    it('should keep declared legacy goog: proxy fields', () => {
+      // Valid legacy fields matching `goog_browser.CreateUserContextParameters`.
+      const params = {
+        'goog:proxyServer': 'http://proxy.example:8080',
+        'goog:proxyBypassList': ['localhost', '*.internal'],
+      };
+
+      const result: unknown = Browser.parseCreateUserContextParameters({
+        ...params,
+        // Undeclared top-level fields are still stripped from the object.
+        unknownKey: true,
+      });
+      // `parseObject` also mirrors top-level `goog:` keys into `goog:params`.
+      assert.deepEqual(result, {
+        ...params,
+        'goog:params': {
+          proxyServer: 'http://proxy.example:8080',
+          proxyBypassList: ['localhost', '*.internal'],
+        },
+      });
+    });
+
+    it('should accept empty params when goog: proxy fields are omitted', () => {
+      // Both legacy proxy fields are optional in `goog.cddl`.
+      const result: unknown = Browser.parseCreateUserContextParameters({});
+      assert.deepEqual(result, {'goog:params': {}});
+    });
+
+    it('should throw for invalid legacy goog: proxy fields', () => {
+      // Each payload violates `goog_browser.CreateUserContextParameters`.
+      for (const params of [
+        {'goog:proxyServer': 123},
+        {'goog:proxyBypassList': 'localhost'},
+        {'goog:proxyBypassList': [123]},
+        {'goog:proxyBypassList': null},
+      ]) {
+        assert.throws(
+          () => Browser.parseCreateUserContextParameters(params),
+          InvalidArgumentException,
+        );
+      }
+    });
+  });
+});
+
+describe('Script', () => {
+  // Shared valid target for `script.evaluate` and `script.callFunction` tests.
+  const TARGET = {context: 'context-1', sandbox: 'sandbox-1'};
+
+  it('should keep goog:useSandboxWorld and strip unknown keys', () => {
+    // Cover both boolean values across both extended `script` commands.
+    for (const useSandboxWorld of [true, false]) {
+      const evaluateParams = {
+        expression: '1 + 1',
+        target: TARGET,
+        awaitPromise: false,
+        'goog:useSandboxWorld': useSandboxWorld,
+      };
+      const callFunctionParams = {
+        functionDeclaration: '() => 1 + 1',
+        target: TARGET,
+        awaitPromise: false,
+        'goog:useSandboxWorld': useSandboxWorld,
+      };
+
+      const evaluateResult: unknown = Script.parseEvaluateParams({
+        ...evaluateParams,
+        unknownKey: true,
+      });
+      const callFunctionResult: unknown = Script.parseCallFunctionParams({
+        ...callFunctionParams,
+        unknownKey: true,
+      });
+
+      // `parseObject` also mirrors top-level `goog:` keys into `goog:params`.
+      // Core schema defaults `userActivation` to `false`.
+      assert.deepEqual(evaluateResult, {
+        ...evaluateParams,
+        userActivation: false,
+        'goog:params': {useSandboxWorld},
+      });
+      assert.deepEqual(callFunctionResult, {
+        ...callFunctionParams,
+        userActivation: false,
+        'goog:params': {useSandboxWorld},
+      });
+    }
+  });
+
+  it('should accept script params without goog:useSandboxWorld', () => {
+    // The `goog:useSandboxWorld` field is optional in `goog.cddl`.
+    const evaluateParams = {
+      expression: '1 + 1',
+      target: TARGET,
+      awaitPromise: false,
+    };
+    const callFunctionParams = {
+      functionDeclaration: '() => 1 + 1',
+      target: TARGET,
+      awaitPromise: false,
+    };
+
+    const evaluateResult: unknown = Script.parseEvaluateParams(evaluateParams);
+    const callFunctionResult: unknown =
+      Script.parseCallFunctionParams(callFunctionParams);
+    assert.deepEqual(evaluateResult, {
+      ...evaluateParams,
+      userActivation: false,
+      'goog:params': {},
+    });
+    assert.deepEqual(callFunctionResult, {
+      ...callFunctionParams,
+      userActivation: false,
+      'goog:params': {},
+    });
+  });
+
+  it('should throw when goog:useSandboxWorld is not a boolean', () => {
+    // Validation moved from `ScriptProcessor` into the protocol parser.
+    for (const value of ['yes', 1, null]) {
+      assert.throws(
+        () =>
+          Script.parseEvaluateParams({
+            expression: '1 + 1',
+            target: TARGET,
+            awaitPromise: false,
+            'goog:useSandboxWorld': value,
+          }),
+        InvalidArgumentException,
+      );
+      assert.throws(
+        () =>
+          Script.parseCallFunctionParams({
+            functionDeclaration: '() => 1 + 1',
+            target: TARGET,
+            awaitPromise: false,
+            'goog:useSandboxWorld': value,
+          }),
+        InvalidArgumentException,
+      );
+    }
+  });
+});
+
+describe('Storage', () => {
+  // Shared valid cookie for `storage.setCookie` test cases.
+  const COOKIE = {
+    name: 'name',
+    value: {type: 'string', value: 'value'},
+    domain: 'example.com',
+  };
+
+  describe('parseSetCookieParams', () => {
+    it('should keep declared goog: cookie and partition fields and unknown extensible keys', () => {
+      // Include `-1` for `goog:sourcePort`, which CDP uses for unspecified ports.
+      const params = {
+        cookie: {
+          ...COOKIE,
+          'goog:url': 'https://example.com/',
+          'goog:priority': 'High',
+          'goog:sourceScheme': 'Secure',
+          'goog:sourcePort': -1,
+          'goog:partitionKey': {
+            topLevelSite: 'https://example.com',
+            hasCrossSiteAncestor: true,
+          },
+          // `PartialCookie` extends `Extensible`, so extra keys pass through.
+          unknownCookieKey: 'kept',
+        },
+        partition: {
+          type: 'storageKey',
+          sourceOrigin: 'https://example.com',
+          'goog:hasCrossSiteAncestor': true,
+          // `StorageKeyPartitionDescriptor` extends `Extensible` as well.
+          unknownPartitionKey: 'kept',
+        },
+      };
+
+      const result: unknown = Storage.parseSetCookieParams(params);
+      // Nested `goog:` fields stay in place; there are no top-level `goog:` keys.
+      assert.deepEqual(result, {
+        ...params,
+        'goog:params': {},
+      });
+    });
+
+    it('should throw for invalid goog: cookie fields', () => {
+      // Each value violates its `goog_storage.PartialCookie` schema type.
+      for (const googFields of [
+        {'goog:url': 1},
+        {'goog:priority': 'Urgent'},
+        {'goog:sourceScheme': 'Https'},
+        {'goog:sourcePort': 1.5},
+        {'goog:partitionKey': {topLevelSite: 'https://example.com'}},
+      ]) {
+        assert.throws(
+          () =>
+            Storage.parseSetCookieParams({cookie: {...COOKIE, ...googFields}}),
+          InvalidArgumentException,
+        );
+      }
+    });
+  });
+
+  describe('goog:hasCrossSiteAncestor', () => {
+    // Non-boolean `goog:hasCrossSiteAncestor` value rejected by the schema.
+    const INVALID_PARTITION = {
+      type: 'storageKey',
+      'goog:hasCrossSiteAncestor': 'true',
+    };
+
+    it('should be kept in the partition of all cookie commands', () => {
+      // `as const` preserves the literal `'storageKey'` discriminant for Chai.
+      const partition = {
+        type: 'storageKey',
+        'goog:hasCrossSiteAncestor': false,
+      } as const;
+      // All three cookie commands share `goog_storage.PartitionDescriptor`.
+      for (const result of [
+        Storage.parseGetCookiesParams({partition}),
+        Storage.parseDeleteCookiesParams({partition}),
+        Storage.parseSetCookieParams({cookie: COOKIE, partition}),
+      ]) {
+        assert.deepEqual(result.partition, partition);
+      }
+    });
+
+    it('should throw if it is not a boolean', () => {
+      // Validation moved from `StorageProcessor` into the protocol parser.
+      for (const parse of [
+        () => Storage.parseGetCookiesParams({partition: INVALID_PARTITION}),
+        () => Storage.parseDeleteCookiesParams({partition: INVALID_PARTITION}),
+        () =>
+          Storage.parseSetCookieParams({
+            cookie: COOKIE,
+            partition: INVALID_PARTITION,
+          }),
+      ]) {
+        assert.throws(parse, InvalidArgumentException);
+      }
+    });
+
+    it('should accept empty params when partition is omitted', () => {
+      // `partition` stays optional on `getCookies` and `deleteCookies`.
+      const getResult: unknown = Storage.parseGetCookiesParams({});
+      const deleteResult: unknown = Storage.parseDeleteCookiesParams({});
+      assert.deepEqual(getResult, {'goog:params': {}});
+      assert.deepEqual(deleteResult, {'goog:params': {}});
+    });
+
+    it('should accept a context partition', () => {
+      // The `goog:` union preserves the core `context` partition descriptor.
+      const result = Storage.parseGetCookiesParams({
+        partition: {type: 'context', context: 'context-1'},
+      });
+      assert.deepEqual(result.partition, {
+        type: 'context',
+        context: 'context-1',
+      });
     });
   });
 });

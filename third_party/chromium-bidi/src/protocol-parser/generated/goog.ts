@@ -22,7 +22,13 @@
  */
 
 import * as z from 'zod';
-import {BrowsingContext, Script} from './webdriver-bidi.js';
+import {
+  Browser,
+  BrowsingContext,
+  Network,
+  Script,
+  Storage,
+} from './webdriver-bidi.js';
 
 export const GoogCommandSchema: z.ZodLazy<
   z.ZodUnion<
@@ -95,6 +101,24 @@ export const GoogEventSchema: z.ZodLazy<
     GoogWebmcp.ToolsRemovedSchema,
   ]),
 );
+export namespace GoogBrowser {
+  export const CreateUserContextParametersSchema: z.ZodLazy<
+    z.ZodIntersection<
+      typeof Browser.CreateUserContextParametersSchema,
+      z.ZodObject<{
+        'goog:proxyServer': z.ZodOptional<z.ZodString>;
+        'goog:proxyBypassList': z.ZodOptional<z.ZodArray<z.ZodString>>;
+      }>
+    >
+  > = z.lazy(() =>
+    Browser.CreateUserContextParametersSchema.and(
+      z.object({
+        'goog:proxyServer': z.string().optional(),
+        'goog:proxyBypassList': z.array(z.string()).optional(),
+      }),
+    ),
+  );
+}
 export namespace GoogBrowsingContext {
   export const AccessibilityNodeSchema: z.ZodType = z.lazy(() =>
     z.object({
@@ -286,6 +310,131 @@ export namespace GoogCdp {
     }),
   );
 }
+export namespace GoogNetwork {
+  export const CookiePrioritySchema: z.ZodLazy<
+    z.ZodEnum<{Low: 'Low'; Medium: 'Medium'; High: 'High'}>
+  > = z.lazy(() => z.enum(['Low', 'Medium', 'High']));
+}
+export namespace GoogNetwork {
+  export const CookieSourceSchemeSchema: z.ZodLazy<
+    z.ZodEnum<{Unset: 'Unset'; NonSecure: 'NonSecure'; Secure: 'Secure'}>
+  > = z.lazy(() => z.enum(['Unset', 'NonSecure', 'Secure']));
+}
+export namespace GoogNetwork {
+  export const CookiePartitionKeySchema: z.ZodLazy<
+    z.ZodObject<{
+      topLevelSite: z.ZodString;
+      hasCrossSiteAncestor: z.ZodBoolean;
+    }>
+  > = z.lazy(() =>
+    z.object({
+      topLevelSite: z.string(),
+      hasCrossSiteAncestor: z.boolean(),
+    }),
+  );
+}
+export namespace GoogNetwork {
+  export const CookieSchema: z.ZodLazy<
+    z.ZodIntersection<
+      typeof Network.CookieSchema,
+      z.ZodObject<{
+        'goog:session': z.ZodOptional<z.ZodBoolean>;
+        'goog:priority': z.ZodOptional<typeof GoogNetwork.CookiePrioritySchema>;
+        'goog:sourceScheme': z.ZodOptional<
+          typeof GoogNetwork.CookieSourceSchemeSchema
+        >;
+        'goog:sourcePort': z.ZodOptional<z.ZodNumber>;
+        'goog:partitionKey': z.ZodOptional<
+          typeof GoogNetwork.CookiePartitionKeySchema
+        >;
+        'goog:partitionKeyOpaque': z.ZodOptional<z.ZodBoolean>;
+      }>
+    >
+  > = z.lazy(() =>
+    Network.CookieSchema.and(
+      z.object({
+        'goog:session': z.boolean().optional(),
+        'goog:priority': GoogNetwork.CookiePrioritySchema.optional(),
+        'goog:sourceScheme': GoogNetwork.CookieSourceSchemeSchema.optional(),
+        'goog:sourcePort': z.number().int().optional(),
+        'goog:partitionKey': GoogNetwork.CookiePartitionKeySchema.optional(),
+        'goog:partitionKeyOpaque': z.boolean().optional(),
+      }),
+    ),
+  );
+}
+export namespace GoogNetwork {
+  export const RequestDataSchema: z.ZodLazy<
+    z.ZodIntersection<
+      typeof Network.RequestDataSchema,
+      z.ZodObject<{
+        cookies: z.ZodArray<typeof GoogNetwork.CookieSchema>;
+        'goog:postData': z.ZodOptional<z.ZodString>;
+        'goog:hasPostData': z.ZodOptional<z.ZodBoolean>;
+        'goog:resourceType': z.ZodOptional<z.ZodString>;
+        'goog:resourceInitiator': z.ZodOptional<z.ZodAny>;
+      }>
+    >
+  > = z.lazy(() =>
+    Network.RequestDataSchema.and(
+      z.object({
+        cookies: z.array(GoogNetwork.CookieSchema),
+        'goog:postData': z.string().optional(),
+        'goog:hasPostData': z.boolean().optional(),
+        'goog:resourceType': z.string().optional(),
+        'goog:resourceInitiator': z.any().optional(),
+      }),
+    ),
+  );
+}
+export namespace GoogNetwork {
+  export const ResponseDataSchema: z.ZodLazy<
+    z.ZodIntersection<
+      typeof Network.ResponseDataSchema,
+      z.ZodObject<{
+        'goog:securityDetails': z.ZodOptional<z.ZodAny>;
+      }>
+    >
+  > = z.lazy(() =>
+    Network.ResponseDataSchema.and(
+      z.object({
+        'goog:securityDetails': z.any().optional(),
+      }),
+    ),
+  );
+}
+export namespace GoogScript {
+  export const CallFunctionParametersSchema: z.ZodLazy<
+    z.ZodIntersection<
+      typeof Script.CallFunctionParametersSchema,
+      z.ZodObject<{
+        'goog:useSandboxWorld': z.ZodOptional<z.ZodBoolean>;
+      }>
+    >
+  > = z.lazy(() =>
+    Script.CallFunctionParametersSchema.and(
+      z.object({
+        'goog:useSandboxWorld': z.boolean().optional(),
+      }),
+    ),
+  );
+}
+export namespace GoogScript {
+  export const EvaluateParametersSchema: z.ZodLazy<
+    z.ZodIntersection<
+      typeof Script.EvaluateParametersSchema,
+      z.ZodObject<{
+        'goog:useSandboxWorld': z.ZodOptional<z.ZodBoolean>;
+      }>
+    >
+  > = z.lazy(() =>
+    Script.EvaluateParametersSchema.and(
+      z.object({
+        'goog:useSandboxWorld': z.boolean().optional(),
+      }),
+    ),
+  );
+}
 export namespace GoogSession {
   export const GrantIdSchema: z.ZodLazy<z.ZodString> = z.lazy(() => z.string());
 }
@@ -425,6 +574,181 @@ export namespace GoogSession {
       grants: z.array(GoogSession.AccessGrantSchema),
       reason: z.string().optional(),
     }),
+  );
+}
+export namespace GoogStorage {
+  export const PartitionKeySchema: z.ZodLazy<
+    z.ZodIntersection<
+      typeof Storage.PartitionKeySchema,
+      z.ZodObject<{
+        'goog:hasCrossSiteAncestor': z.ZodOptional<z.ZodBoolean>;
+      }>
+    >
+  > = z.lazy(() =>
+    Storage.PartitionKeySchema.and(
+      z.object({
+        'goog:hasCrossSiteAncestor': z.boolean().optional(),
+      }),
+    ),
+  );
+}
+export namespace GoogStorage {
+  export const StorageKeyPartitionDescriptorSchema: z.ZodLazy<
+    z.ZodIntersection<
+      typeof Storage.StorageKeyPartitionDescriptorSchema,
+      z.ZodObject<{
+        'goog:hasCrossSiteAncestor': z.ZodOptional<z.ZodBoolean>;
+      }>
+    >
+  > = z.lazy(() =>
+    Storage.StorageKeyPartitionDescriptorSchema.and(
+      z.object({
+        'goog:hasCrossSiteAncestor': z.boolean().optional(),
+      }),
+    ),
+  );
+}
+export namespace GoogStorage {
+  export const PartitionDescriptorSchema: z.ZodLazy<
+    z.ZodUnion<
+      readonly [
+        typeof Storage.BrowsingContextPartitionDescriptorSchema,
+        typeof GoogStorage.StorageKeyPartitionDescriptorSchema,
+      ]
+    >
+  > = z.lazy(() =>
+    z.union([
+      Storage.BrowsingContextPartitionDescriptorSchema,
+      GoogStorage.StorageKeyPartitionDescriptorSchema,
+    ]),
+  );
+}
+export namespace GoogStorage {
+  export const PartialCookieSchema: z.ZodLazy<
+    z.ZodIntersection<
+      typeof Storage.PartialCookieSchema,
+      z.ZodObject<{
+        'goog:url': z.ZodOptional<z.ZodString>;
+        'goog:priority': z.ZodOptional<typeof GoogNetwork.CookiePrioritySchema>;
+        'goog:sourceScheme': z.ZodOptional<
+          typeof GoogNetwork.CookieSourceSchemeSchema
+        >;
+        'goog:sourcePort': z.ZodOptional<z.ZodNumber>;
+        'goog:partitionKey': z.ZodOptional<
+          typeof GoogNetwork.CookiePartitionKeySchema
+        >;
+      }>
+    >
+  > = z.lazy(() =>
+    Storage.PartialCookieSchema.and(
+      z.object({
+        'goog:url': z.string().optional(),
+        'goog:priority': GoogNetwork.CookiePrioritySchema.optional(),
+        'goog:sourceScheme': GoogNetwork.CookieSourceSchemeSchema.optional(),
+        'goog:sourcePort': z.number().int().optional(),
+        'goog:partitionKey': GoogNetwork.CookiePartitionKeySchema.optional(),
+      }),
+    ),
+  );
+}
+export namespace GoogStorage {
+  export const DeleteCookiesParametersSchema: z.ZodLazy<
+    z.ZodIntersection<
+      typeof Storage.DeleteCookiesParametersSchema,
+      z.ZodObject<{
+        partition: z.ZodOptional<typeof GoogStorage.PartitionDescriptorSchema>;
+      }>
+    >
+  > = z.lazy(() =>
+    Storage.DeleteCookiesParametersSchema.and(
+      z.object({
+        partition: GoogStorage.PartitionDescriptorSchema.optional(),
+      }),
+    ),
+  );
+}
+export namespace GoogStorage {
+  export const DeleteCookiesResultSchema: z.ZodLazy<
+    z.ZodIntersection<
+      typeof Storage.DeleteCookiesResultSchema,
+      z.ZodObject<{
+        partitionKey: typeof GoogStorage.PartitionKeySchema;
+      }>
+    >
+  > = z.lazy(() =>
+    Storage.DeleteCookiesResultSchema.and(
+      z.object({
+        partitionKey: GoogStorage.PartitionKeySchema,
+      }),
+    ),
+  );
+}
+export namespace GoogStorage {
+  export const GetCookiesParametersSchema: z.ZodLazy<
+    z.ZodIntersection<
+      typeof Storage.GetCookiesParametersSchema,
+      z.ZodObject<{
+        partition: z.ZodOptional<typeof GoogStorage.PartitionDescriptorSchema>;
+      }>
+    >
+  > = z.lazy(() =>
+    Storage.GetCookiesParametersSchema.and(
+      z.object({
+        partition: GoogStorage.PartitionDescriptorSchema.optional(),
+      }),
+    ),
+  );
+}
+export namespace GoogStorage {
+  export const GetCookiesResultSchema: z.ZodLazy<
+    z.ZodIntersection<
+      typeof Storage.GetCookiesResultSchema,
+      z.ZodObject<{
+        cookies: z.ZodArray<typeof GoogNetwork.CookieSchema>;
+        partitionKey: typeof GoogStorage.PartitionKeySchema;
+      }>
+    >
+  > = z.lazy(() =>
+    Storage.GetCookiesResultSchema.and(
+      z.object({
+        cookies: z.array(GoogNetwork.CookieSchema),
+        partitionKey: GoogStorage.PartitionKeySchema,
+      }),
+    ),
+  );
+}
+export namespace GoogStorage {
+  export const SetCookieParametersSchema: z.ZodLazy<
+    z.ZodIntersection<
+      typeof Storage.SetCookieParametersSchema,
+      z.ZodObject<{
+        cookie: typeof GoogStorage.PartialCookieSchema;
+        partition: z.ZodOptional<typeof GoogStorage.PartitionDescriptorSchema>;
+      }>
+    >
+  > = z.lazy(() =>
+    Storage.SetCookieParametersSchema.and(
+      z.object({
+        cookie: GoogStorage.PartialCookieSchema,
+        partition: GoogStorage.PartitionDescriptorSchema.optional(),
+      }),
+    ),
+  );
+}
+export namespace GoogStorage {
+  export const SetCookieResultSchema: z.ZodLazy<
+    z.ZodIntersection<
+      typeof Storage.SetCookieResultSchema,
+      z.ZodObject<{
+        partitionKey: typeof GoogStorage.PartitionKeySchema;
+      }>
+    >
+  > = z.lazy(() =>
+    Storage.SetCookieResultSchema.and(
+      z.object({
+        partitionKey: GoogStorage.PartitionKeySchema,
+      }),
+    ),
   );
 }
 export namespace GoogWebmcp {
