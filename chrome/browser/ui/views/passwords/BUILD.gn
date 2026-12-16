@@ -34,6 +34,7 @@ source_set("passwords") {
     "password_generation_popup_view_views.h",
     "password_save_update_view.h",
     "post_save_compromised_bubble_view.h",
+    "remote_actor_manual_entry_dialog_view.h",
     "shared_passwords_notification_view.h",
     "views_utils.h",
   ]
@@ -97,6 +98,7 @@ source_set("impl") {
     "password_generation_popup_view_views.cc",
     "password_save_update_view.cc",
     "post_save_compromised_bubble_view.cc",
+    "remote_actor_manual_entry_dialog_view.cc",
     "shared_passwords_notification_view.cc",
     "views_utils.cc",
   ]
@@ -132,6 +134,7 @@ source_set("impl") {
     "//chrome/browser/ui/views/passwords/password_change:successful_password_change_view",
     "//chrome/browser/ui/views/toolbar",
     "//chrome/browser/ui/views/webauthn",
+    "//components/favicon_base",
     "//components/password_manager/core/browser/features:password_features",
     "//components/password_manager/core/common/remote_actor",
     "//components/tabs:public",
@@ -183,6 +186,7 @@ source_set("unit_tests") {
     "password_change/successful_password_change_view_unittest.cc",
     "password_save_update_view_unittest.cc",
     "post_save_compromised_bubble_view_unittest.cc",
+    "remote_actor_manual_entry_dialog_view_unittest.cc",
     "shared_passwords_notification_view_unittest.cc",
   ]
 
@@ -216,6 +220,7 @@ source_set("browser_tests") {
     "password_cross_domain_confirmation_popup_view_views_browsertest.cc",
     "password_dialog_view_browsertest.cc",
     "password_generation_popup_view_views_browsertest.cc",
+    "remote_actor_manual_entry_dialog_view_browsertest.cc",
   ]
 
   deps = [
@@ -225,6 +230,7 @@ source_set("browser_tests") {
     "//chrome/browser/optimization_guide:test_support",
     "//chrome/browser/password_manager",
     "//chrome/browser/password_manager:impl",
+    "//chrome/browser/signin",
     "//chrome/browser/ui/passwords",
     "//chrome/browser/ui/passwords:impl",
     "//chrome/browser/ui/passwords:test_support",
@@ -237,6 +243,8 @@ source_set("browser_tests") {
     "//components/affiliations/core/browser:test_support",
     "//components/password_manager/core/browser:test_support",
     "//components/password_manager/core/common/remote_actor",
+    "//components/signin/public/base",
+    "//components/signin/public/identity_manager:test_support",
     "//components/tabs:public",
     "//ui/base/unowned_user_data",
     "//ui/gfx:test_support",

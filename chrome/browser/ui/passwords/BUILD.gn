@@ -38,6 +38,7 @@ source_set("passwords") {
       "passwords_client_ui_delegate.h",
       "passwords_leak_dialog_delegate.h",
       "passwords_model_delegate.h",
+      "remote_actor_manual_entry_dialog_controller.h",
       "remote_actor_selection_dialog_controller.h",
     ]
     public_deps += [
@@ -46,6 +47,7 @@ source_set("passwords") {
       "//chrome/browser/ui/autofill:bubble_controller_base",
       "//chrome/browser/ui/views/passwords/password_change:password_change_toast",
       "//chrome/common:buildflags",
+      "//components/password_manager/core/browser:password_string",
       "//components/password_manager/core/browser/ui",
       "//components/password_manager/core/common",
       "//components/password_manager/core/common/remote_actor",
@@ -131,6 +133,7 @@ source_set("impl") {
       "password_generation_popup_observer.h",
       "passwords_client_ui_delegate.cc",
       "passwords_model_delegate.cc",
+      "remote_actor_manual_entry_dialog_controller.cc",
       "remote_actor_selection_dialog_controller.cc",
     ]
 
@@ -293,6 +296,7 @@ source_set("unit_tests") {
       "password_cross_domain_confirmation_popup_controller_impl_unittest.cc",
       "password_generation_popup_controller_impl_unittest.cc",
       "password_manager_navigation_throttle_unittest.cc",
+      "remote_actor_manual_entry_dialog_controller_unittest.cc",
       "remote_actor_selection_dialog_controller_unittest.cc",
       "ui_utils_unittest.cc",
       "well_known_change_password_navigation_throttle_unittest.cc",

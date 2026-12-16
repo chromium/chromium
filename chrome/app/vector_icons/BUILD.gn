@@ -301,6 +301,7 @@ aggregate_vector_icons("chrome_vector_icons") {
     "security_old.icon",
     "settings.icon",
     "settings_menu_old.icon",
+    "shield_locked.icon",
     "smartphone_old.icon",
     "smartphone_refresh_old.icon",
     "speaker.icon",

@@ -160,6 +160,7 @@ QuietPromptInteractiveUITest.*
 RecentActivityBubbleDialogViewInteractiveUiTest.*
 RelaunchRecommendedBubbleViewDialogTest.*
 RelaunchRequiredDialogViewDialogTest.*
+RemoteActorManualEntryDialogBrowserTest.InvokeUi_*
 ReopenTabPromoControllerDialogBrowserTest.*
 ReportUnsafeSiteDialogInteractiveUiTest.ExcludeScreenshotPixelTest
 SafetyTipPageInfoBubbleViewDialogTest.*
