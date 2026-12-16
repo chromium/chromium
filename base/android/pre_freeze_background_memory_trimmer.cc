@@ -20,18 +20,23 @@
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/page_size.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 
 namespace base::android {
+
+BASE_FEATURE(kPreFreezeInChildProcesses, FEATURE_DISABLED_BY_DEFAULT);
+
 namespace {
 
 // These values are logged to UMA. Entries should not be renumbered and
@@ -336,6 +341,18 @@ void PreFreezeBackgroundMemoryTrimmer::UnregisterMemoryMetricInternal(
     values_before_.erase(values_before_.begin() + index);
   }
   metrics_.erase(metrics_.begin() + index);
+}
+
+// static
+void PreFreezeBackgroundMemoryTrimmer::OnPreFreezeInChildProcess() {
+  // Sometimes, early in the process's lifetime, the main thread task runner is
+  // not set yet. No freeze-aware task can have been posted before then anyway.
+  if (!SingleThreadTaskRunner::TryGetMainThreadDefault()) {
+    return;
+  }
+  if (FeatureList::IsEnabled(kPreFreezeInChildProcesses)) {
+    OnPreFreeze();
+  }
 }
 
 // static

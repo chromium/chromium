@@ -23,6 +23,7 @@
 #include "base/memory/page_size.h"
 #include "base/memory/raw_ptr.h"
 #include "base/rand_util.h"
+#include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/task/thread_pool.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -1347,6 +1348,69 @@ TEST_F(PreFreezeBackgroundMemoryTrimmerTest,
   // process remains pre-frozen because a new pre-freeze event occurred
   // during the check.
   EXPECT_TRUE(PreFreezeBackgroundMemoryTrimmer::GetAndUpdatePreFrozenState());
+}
+
+TEST_F(PreFreezeBackgroundMemoryTrimmerTest,
+       OnPreFreezeInChildProcessFeatureDisabled) {
+  test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kPreFreezeInChildProcesses);
+
+  PreFreezeBackgroundMemoryTrimmer::PostDelayedBackgroundTask(
+      SingleThreadTaskRunner::GetCurrentDefault(), FROM_HERE,
+      base::BindOnce(&IncGlobalCounter), base::Seconds(60));
+
+  ASSERT_EQ(pending_task_count(), 1u);
+
+  PreFreezeBackgroundMemoryTrimmer::OnPreFreezeInChildProcess();
+
+  EXPECT_EQ(pending_task_count(), 1u);
+  EXPECT_EQ(s_counter, 0);
+
+  // Fast-forward so the delayed task runs before TearDown() clears
+  // `background_tasks_` (destroying an uncancelled `DelayedTaskHandle` hits a
+  // DCHECK).
+  task_environment_.FastForwardBy(base::Seconds(60));
+
+  EXPECT_EQ(pending_task_count(), 0u);
+  EXPECT_EQ(s_counter, 1);
+}
+
+TEST_F(PreFreezeBackgroundMemoryTrimmerTest,
+       OnPreFreezeInChildProcessFeatureEnabled) {
+  test::ScopedFeatureList scoped_feature_list(kPreFreezeInChildProcesses);
+
+  PreFreezeBackgroundMemoryTrimmer::PostDelayedBackgroundTask(
+      SingleThreadTaskRunner::GetCurrentDefault(), FROM_HERE,
+      base::BindOnce(&IncGlobalCounter), base::Seconds(60));
+
+  ASSERT_EQ(pending_task_count(), 1u);
+
+  PreFreezeBackgroundMemoryTrimmer::OnPreFreezeInChildProcess();
+
+  ASSERT_EQ(pending_task_count(), 0u);
+  EXPECT_EQ(s_counter, 1);
+}
+
+TEST_F(PreFreezeBackgroundMemoryTrimmerTest,
+       OnPreFreezeInChildProcessFromAnotherThread) {
+  test::ScopedFeatureList scoped_feature_list(kPreFreezeInChildProcesses);
+
+  base::RunLoop run_loop;
+  PreFreezeBackgroundMemoryTrimmer::PostDelayedBackgroundTask(
+      SingleThreadTaskRunner::GetCurrentDefault(), FROM_HERE,
+      base::BindOnce(&IncGlobalCounter).Then(run_loop.QuitClosure()),
+      base::Seconds(60));
+
+  ASSERT_EQ(pending_task_count(), 1u);
+
+  base::ThreadPool::PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          &PreFreezeBackgroundMemoryTrimmer::OnPreFreezeInChildProcess));
+  run_loop.Run();
+
+  ASSERT_EQ(pending_task_count(), 0u);
+  EXPECT_EQ(s_counter, 1);
 }
 
 }  // namespace base::android

@@ -21,6 +21,11 @@
 
 namespace base::android {
 
+// When enabled, child processes that have no app-level pre-freeze listener
+// (e.g. Javaless renderers) also react to the pre-freeze signal.
+// See `OnPreFreezeInChildProcess()`.
+BASE_EXPORT BASE_DECLARE_FEATURE(kPreFreezeInChildProcesses);
+
 // Starting from Android U, apps are frozen shortly after being backgrounded
 // (with some exceptions). This causes some background tasks for reclaiming
 // resources in Chrome to not be run until Chrome is foregrounded again (which
@@ -123,6 +128,13 @@ class BASE_EXPORT PreFreezeBackgroundMemoryTrimmer {
   // Called when Chrome is about to be frozen. Runs as many delayed tasks as
   // possible immediately, before we are frozen.
   static void OnPreFreeze() LOCKS_EXCLUDED(lock());
+
+  // Same as `OnPreFreeze()`, but does nothing unless
+  // `kPreFreezeInChildProcesses` is enabled. Used by child processes that had
+  // no pre-freeze listener before (e.g. Javaless renderers). Safe to call from
+  // any thread, and early in process startup (no-ops if the main thread task
+  // runner is not initialized yet).
+  static void OnPreFreezeInChildProcess() LOCKS_EXCLUDED(lock());
 
   // Returns true if PreFreeze is supported, i.e. on Android U and above. When
   // supported, delayed background tasks may be run early when the process is

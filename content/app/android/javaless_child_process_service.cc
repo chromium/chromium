@@ -19,6 +19,7 @@
 #include "base/android/command_line_android.h"
 #include "base/android/device_info.h"
 #include "base/android/library_loader/library_loader_hooks.h"
+#include "base/android/pre_freeze_background_memory_trimmer.h"
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
@@ -290,6 +291,22 @@ AIBinder* onBind(ANativeService* service,
 
 void onRebind(ANativeService* service, uint64_t bindToken) {}
 
+// Forwards the pre-freeze signal, which App Freezer sends shortly before
+// freezing the process, so that freeze-aware tasks run before then (see
+// `PreFreezeBackgroundMemoryTrimmer`). Runs on the process's main thread, which
+// is not the thread that runs `ContentMain()`.
+void onTrimMemory(ANativeService* service,
+                  ANativeServiceTrimMemoryLevel level) {
+  // Check for the exact level rather than a range: App Freezer specifically
+  // sends `TRIM_MEMORY_BACKGROUND` as the pre-freeze signal (matching
+  // `MemoryPressureMonitor.java`), and `ANativeServiceTrimMemoryLevel` only
+  // defines `UI_HIDDEN` and `BACKGROUND`.
+  if (level != ANATIVE_SERVICE_TRIM_MEMORY_BACKGROUND) {
+    return;
+  }
+  base::android::PreFreezeBackgroundMemoryTrimmer::OnPreFreezeInChildProcess();
+}
+
 bool onUnbind(ANativeService* service, uint64_t bindToken) {
   auto& tokens = getBindTokens();
   tokens.erase(bindToken);
@@ -311,6 +328,7 @@ EXPORT_TO_ANDROID void NativeChildProcessService_onCreate(
   ANativeService_setOnUnbindCallback(service, &content::onUnbind);
   ANativeService_setOnRebindCallback(service, &content::onRebind);
   ANativeService_setOnDestroyCallback(service, &content::onDestroy);
+  ANativeService_setOnTrimMemoryCallback(service, &content::onTrimMemory);
 }
 
 // This is a hook for libraries to use who might want something happening very
