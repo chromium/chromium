@@ -161,19 +161,6 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PartitionAddressSpace {
   //
   // Must only be called from the main thread.
   static void InitConfigurablePool(const ConfigurablePoolConfig& config);
-
-  // Forwards to InitConfigurablePool(const ConfigurablePoolConfig&).
-  // TODO(crbug.com/42050478): Remove once callers migrate to
-  // ConfigurablePoolConfig.
-  static void InitConfigurablePool(uintptr_t pool_base,
-                                   size_t size,
-                                   int pkey = kInvalidPkey) {
-    InitConfigurablePool(ConfigurablePoolConfig{
-        .pool_base = pool_base,
-        .size = size,
-        .pkey = pkey,
-    });
-  }
 #if PA_BUILDFLAG(IS_FUCHSIA)
   PA_ALWAYS_INLINE static zx::unowned_vmar GetConfigurablePoolVmar() {
     PA_DCHECK(setup_.configurable_pool_vmar_ != ZX_HANDLE_INVALID);

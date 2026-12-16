@@ -7679,7 +7679,10 @@ TEST_P(PartitionAllocTest, ConfigurablePool) {
                        PageAccessibilityConfiguration::kInaccessible),
                    PageTag::kPartitionAlloc);
     EXPECT_NE(0u, pool_base);
-    PartitionAddressSpace::InitConfigurablePool(pool_base, pool_size);
+    PartitionAddressSpace::InitConfigurablePool({
+        .pool_base = pool_base,
+        .size = pool_size,
+    });
 
     EXPECT_TRUE(IsConfigurablePoolAvailable());
 
