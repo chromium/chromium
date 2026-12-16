@@ -4,6 +4,7 @@
 
 #include "components/optimization_guide/core/model_execution/test/fake_model_assets.h"
 
+#include <string>
 #include <string_view>
 
 #include "base/files/file_path.h"
@@ -16,7 +17,6 @@
 #include "components/optimization_guide/proto/on_device_model_execution_config.pb.h"
 #include "services/on_device_model/public/cpp/model_assets.h"
 #include "services/on_device_model/public/cpp/test_support/fake_service.h"
-#include "third_party/dawn/include/dawn/dawn_proc.h"
 
 namespace optimization_guide {
 
@@ -99,15 +99,23 @@ void FakeBaseModelAsset::Write(Content&& content) {
                 weight_fingerprint);
   }
 
-  const std::string_view dawn_version(
-      reinterpret_cast<const char*>(dawnProcGetVersion()), 20);
-  if (content.shader_cache_data && content.shader_cache_data[0] != '\0') {
-    write_cache(kProgramCacheFile, content.shader_cache_data, dawn_version);
-  }
-  if (content.mtp_drafter_shader_cache_data &&
-      content.mtp_drafter_shader_cache_data[0] != '\0') {
-    write_cache(kMtpDrafterProgramCacheFile,
-                content.mtp_drafter_shader_cache_data, dawn_version);
+  const bool has_shader_cache =
+      content.shader_cache_data && content.shader_cache_data[0] != '\0';
+  const bool has_mtp_drafter_shader_cache =
+      content.mtp_drafter_shader_cache_data &&
+      content.mtp_drafter_shader_cache_data[0] != '\0';
+  if (has_shader_cache || has_mtp_drafter_shader_cache) {
+    const std::string program_cache_fingerprint =
+        on_device_model::GetProgramCacheFingerprint();
+    if (has_shader_cache) {
+      write_cache(kProgramCacheFile, content.shader_cache_data,
+                  program_cache_fingerprint);
+    }
+    if (has_mtp_drafter_shader_cache) {
+      write_cache(kMtpDrafterProgramCacheFile,
+                  content.mtp_drafter_shader_cache_data,
+                  program_cache_fingerprint);
+    }
   }
   CHECK(base::WriteFile(
       temp_dir_.GetPath().Append(kOnDeviceModelExecutionConfigFile),

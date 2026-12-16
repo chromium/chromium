@@ -16,9 +16,11 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/callback_helpers.h"
+#include "base/strings/strcat.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/trace_event/trace_event.h"
+#include "base/version_info/version_info.h"
 #include "build/build_config.h"
 #include "mojo/public/cpp/bindings/default_construct_tag.h"
 #include "third_party/dawn/include/dawn/dawn_proc.h"
@@ -74,10 +76,9 @@ void PrefetchFile(const base::FilePath& path) {
 constexpr base::FilePath::CharType kCacheFingerprintExtension[] =
     FILE_PATH_LITERAL(".fingerprint");
 
-// Legacy extension of the program cache fingerprint file, which only ever
-// stored the Dawn version.
-// TODO(crbug.com/585215282): Remove the migration once most clients have
-// loaded a GPU model with the new file name.
+// Legacy extension of the program cache fingerprint sidecar file.
+// TODO(crbug.com/538727789): Remove the legacy file cleanup once most clients
+// have loaded a GPU model with the new file name.
 constexpr base::FilePath::CharType kLegacyDawnVersionExtension[] =
     FILE_PATH_LITERAL(".dawn_version");
 
@@ -130,32 +131,32 @@ base::File OpenWeightCache(const base::FilePath& path,
   return base::File(path, kCacheFlags);
 }
 
-// Opens a program cache, validating it against the current Dawn version.
+// Opens a program cache, validating it against the current Chrome and Dawn
+// versions.
 base::File OpenAndValidateProgramCache(const base::FilePath& path) {
-  // dawnProcGetVersion() returns a static array of uint8_t of size 20.
-  constexpr size_t kDawnVersionSize = 20;
-
   if (path.empty()) {
     return base::File();
   }
 
-  // Move the legacy Dawn version file to the new fingerprint file so existing
-  // program caches are not invalidated by the rename.
-  base::FilePath legacy_path = path.AddExtension(kLegacyDawnVersionExtension);
-  if (base::PathExists(legacy_path)) {
-    base::Move(legacy_path, GetCacheFingerprintPath(path));
-  }
+  // Remove any legacy .dawn_version sidecar file so caches written before
+  // Chrome version keying are rebuilt once and no stale file remains.
+  base::DeleteFile(path.AddExtension(kLegacyDawnVersionExtension));
 
-  return OpenAndValidateCache(
-      path,
-      std::string_view(reinterpret_cast<const char*>(dawnProcGetVersion()),
-                       kDawnVersionSize));
+  return OpenAndValidateCache(path, GetProgramCacheFingerprint());
 }
 
 }  // namespace
 
 base::FilePath GetCacheFingerprintPath(const base::FilePath& cache_path) {
   return cache_path.AddExtension(kCacheFingerprintExtension);
+}
+
+std::string GetProgramCacheFingerprint() {
+  // dawnProcGetVersion() returns a static array of uint8_t of size 20.
+  constexpr size_t kDawnVersionSize = 20;
+  std::string_view dawn_version(
+      reinterpret_cast<const char*>(dawnProcGetVersion()), kDawnVersionSize);
+  return base::StrCat({version_info::GetVersionNumber(), "_", dawn_version});
 }
 
 ModelAssetPaths::ModelAssetPaths() = default;
@@ -269,7 +270,7 @@ ModelAssets LoadModelAssets(const ModelAssetPaths& paths) {
           : ModelAssets::FromFile(base::File(paths.weights, kWeightsFlags));
 
   // Weight caches are validated against the configuration that uses them, and
-  // program caches against the Dawn version.
+  // program caches against the Chrome and Dawn versions.
   const std::string& weight_fingerprint = paths.weight_cache_fingerprint;
   assets.cache = OpenWeightCache(paths.cache, weight_fingerprint);
   assets.encoder_cache =

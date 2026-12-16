@@ -661,7 +661,6 @@ if (build_with_model_execution) {
       "//services/on_device_model/public/cpp/test_support",
       "//testing/gmock",
       "//testing/gtest",
-      "//third_party/dawn/src/dawn:proc",
     ]
     if (is_android) {
       sources += [

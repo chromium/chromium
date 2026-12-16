@@ -13,7 +13,9 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/strings/strcat.h"
 #include "base/test/task_environment.h"
+#include "base/version_info/version_info.h"
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/dawn/include/dawn/dawn_proc.h"
@@ -155,10 +157,16 @@ TEST_F(ModelAssetsTest, KeepsWeightCacheWithoutExpectedFingerprint) {
   EXPECT_FALSE(base::PathExists(GetCacheFingerprintPath(paths_.cache)));
 }
 
+TEST_F(ModelAssetsTest, ProgramCacheFingerprintIncludesChromeAndDawnVersion) {
+  EXPECT_EQ(
+      GetProgramCacheFingerprint(),
+      base::StrCat({version_info::GetVersionNumber(), "_", DawnVersion()}));
+}
+
 TEST_F(ModelAssetsTest, ProgramCacheIgnoresWeightCacheFingerprint) {
   paths_.program_cache = Path("program_cache.bin");
   paths_.weight_cache_fingerprint = "gpu";
-  WriteCache(paths_.program_cache, DawnVersion());
+  WriteCache(paths_.program_cache, GetProgramCacheFingerprint());
 
   ModelAssets assets = LoadModelAssets(paths_);
 
@@ -167,21 +175,54 @@ TEST_F(ModelAssetsTest, ProgramCacheIgnoresWeightCacheFingerprint) {
             static_cast<int64_t>(kCacheData.size()));
 }
 
-TEST_F(ModelAssetsTest, TruncatesProgramCacheWithDifferentDawnVersion) {
+TEST_F(ModelAssetsTest, TruncatesProgramCacheWithDifferentFingerprint) {
   paths_.program_cache = Path("program_cache.bin");
-  WriteCache(paths_.program_cache, "old dawn version");
+  const std::string other_chrome_version =
+      base::StrCat({version_info::GetVersionNumber(), ".1"});
+  struct TestCase {
+    std::string_view label;
+    std::string fingerprint;
+  };
+  const TestCase kCases[] = {
+      {"different_chrome_version",
+       base::StrCat({other_chrome_version, "_", DawnVersion()})},
+      {"different_dawn_version",
+       base::StrCat({version_info::GetVersionNumber(), "_old dawn version"})},
+      {"dawn_only_fingerprint", DawnVersion()},
+  };
+
+  for (const TestCase& tc : kCases) {
+    SCOPED_TRACE(tc.label);
+    WriteCache(paths_.program_cache, tc.fingerprint);
+
+    ModelAssets assets = LoadModelAssets(paths_);
+
+    ASSERT_TRUE(assets.program_cache.IsValid());
+    EXPECT_EQ(assets.program_cache.GetLength(), 0);
+    EXPECT_EQ(ReadFile(GetCacheFingerprintPath(paths_.program_cache)),
+              GetProgramCacheFingerprint());
+  }
+}
+
+TEST_F(ModelAssetsTest, DeletesLegacyDawnVersionFileAndTruncatesCache) {
+  paths_.program_cache = Path("program_cache.bin");
+  WriteCache(paths_.program_cache, /*fingerprint=*/std::nullopt);
+  base::FilePath legacy_path =
+      paths_.program_cache.AddExtension(FILE_PATH_LITERAL(".dawn_version"));
+  ASSERT_TRUE(base::WriteFile(legacy_path, DawnVersion()));
 
   ModelAssets assets = LoadModelAssets(paths_);
 
   ASSERT_TRUE(assets.program_cache.IsValid());
   EXPECT_EQ(assets.program_cache.GetLength(), 0);
+  EXPECT_FALSE(base::PathExists(legacy_path));
   EXPECT_EQ(ReadFile(GetCacheFingerprintPath(paths_.program_cache)),
-            DawnVersion());
+            GetProgramCacheFingerprint());
 }
 
-TEST_F(ModelAssetsTest, MigratesLegacyDawnVersionFile) {
+TEST_F(ModelAssetsTest, DeletesLegacyDawnVersionFileWithoutTruncatingValid) {
   paths_.program_cache = Path("program_cache.bin");
-  WriteCache(paths_.program_cache, std::nullopt);
+  WriteCache(paths_.program_cache, GetProgramCacheFingerprint());
   base::FilePath legacy_path =
       paths_.program_cache.AddExtension(FILE_PATH_LITERAL(".dawn_version"));
   ASSERT_TRUE(base::WriteFile(legacy_path, DawnVersion()));
@@ -193,7 +234,7 @@ TEST_F(ModelAssetsTest, MigratesLegacyDawnVersionFile) {
             static_cast<int64_t>(kCacheData.size()));
   EXPECT_FALSE(base::PathExists(legacy_path));
   EXPECT_EQ(ReadFile(GetCacheFingerprintPath(paths_.program_cache)),
-            DawnVersion());
+            GetProgramCacheFingerprint());
 }
 
 }  // namespace

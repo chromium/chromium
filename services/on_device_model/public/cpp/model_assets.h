@@ -45,10 +45,15 @@ struct COMPONENT_EXPORT(ON_DEVICE_MODEL_CPP) ModelAssetPaths {
 
 // Returns the path of the file which stores the fingerprint for the cache at
 // `cache_path`. Used to invalidate caches when their configuration or external
-// dependencies change (e.g. backend type for weight caches, or Dawn version for
-// program caches).
+// dependencies change (e.g. backend type for weight caches, or Chrome and Dawn
+// versions for program caches).
 COMPONENT_EXPORT(ON_DEVICE_MODEL_CPP)
 base::FilePath GetCacheFingerprintPath(const base::FilePath& cache_path);
+
+// Returns the fingerprint expected for GPU program caches (the current Chrome
+// version and Dawn revision).
+COMPONENT_EXPORT(ON_DEVICE_MODEL_CPP)
+std::string GetProgramCacheFingerprint();
 
 class COMPONENT_EXPORT(ON_DEVICE_MODEL_CPP) ModelFile {
  public:
