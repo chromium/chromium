@@ -1344,12 +1344,6 @@ _base = {
       "android/virtual_document_path.h",
       "android/yield_to_looper_checker.cc",
       "android/yield_to_looper_checker.h",
-
-      # Android uses some Linux sources.
-      "debug/elf_reader.cc",
-      "debug/elf_reader.h",
-      "debug/proc_maps_linux.cc",
-      "debug/proc_maps_linux.h",
       "debug/stack_trace_android.cc",
       "files/file_android.cc",
       "files/file_android.h",
@@ -1363,23 +1357,31 @@ _base = {
       "message_loop/message_pump_android.h",
       "power_monitor/energy_monitor_android.h",
       "power_monitor/power_monitor_device_source_android.cc",
-      "process/internal_linux.cc",
-      "process/internal_linux.h",
-      "process/memory_linux.cc",
       "process/process_android.cc",
-      "process/process_handle_linux.cc",
       "process/process_info_android.cc",
-      "process/process_iterator_linux.cc",
-      "process/process_metrics_linux.cc",
       "profiler/native_unwinder_android_map_delegate.h",
       "profiler/native_unwinder_android_memory_regions_map.h",
       "profiler/stack_sampler_android.cc",
       "system/sys_info_android.cc",
-      "system/sys_info_linux.cc",
       "threading/platform_thread_android.cc",
-      "threading/platform_thread_metrics_linux.cc",
       "version_info/android/channel_getter.cc",
       "version_info/android/channel_getter.h",
+    ]
+
+    # Android uses some Linux sources.
+    sources += [
+      "debug/elf_reader.cc",
+      "debug/elf_reader.h",
+      "debug/proc_maps_linux.cc",
+      "debug/proc_maps_linux.h",
+      "process/internal_linux.cc",
+      "process/internal_linux.h",
+      "process/memory_linux.cc",
+      "process/process_handle_linux.cc",
+      "process/process_iterator_linux.cc",
+      "process/process_metrics_linux.cc",
+      "system/sys_info_linux.cc",
+      "threading/platform_thread_metrics_linux.cc",
     ]
 
     deps += [
