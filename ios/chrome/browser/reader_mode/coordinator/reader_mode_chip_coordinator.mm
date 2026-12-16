@@ -4,10 +4,6 @@
 
 #import "ios/chrome/browser/reader_mode/coordinator/reader_mode_chip_coordinator.h"
 
-#import <memory>
-
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_updater.h"
 #import "ios/chrome/browser/reader_mode/ui/reader_mode_chip_view_controller.h"
 #import "ios/chrome/browser/reader_mode/ui/reader_mode_chip_visibility_delegate.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
@@ -16,8 +12,6 @@
 #import "ios/chrome/browser/shared/public/commands/reader_mode_options_commands.h"
 
 @implementation ReaderModeChipCoordinator {
-  // Observer that updates ReaderModeChipViewController for fullscreen events.
-  std::unique_ptr<FullscreenUIUpdater> _readerModeChipFullscreenUIUpdater;
   // Handler for Reading Mode options IPH.
   id<HelpCommands> _helpCommandsHandler;
 }
@@ -26,14 +20,11 @@
   _viewController = [[ReaderModeChipViewController alloc] init];
   [self.baseViewController addChildViewController:_viewController];
   [_viewController didMoveToParentViewController:self.baseViewController];
-  _readerModeChipFullscreenUIUpdater = std::make_unique<FullscreenUIUpdater>(
-      FullscreenController::FromBrowser(self.browser), _viewController);
   _helpCommandsHandler =
       HandlerForProtocol(self.browser->GetCommandDispatcher(), HelpCommands);
 }
 
 - (void)stop {
-  _readerModeChipFullscreenUIUpdater = nullptr;
   [_viewController willMoveToParentViewController:nil];
   [_viewController removeFromParentViewController];
   _viewController = nil;

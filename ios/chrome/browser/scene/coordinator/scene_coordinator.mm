@@ -54,7 +54,6 @@
 #import "ios/chrome/browser/first_run/coordinator/first_run_coordinator.h"
 #import "ios/chrome/browser/first_run/coordinator/first_run_screen_provider.h"
 #import "ios/chrome/browser/first_run/guided_tour/coordinator/guided_tour_coordinator.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/history/ui_bundled/history_coordinator_factory.h"
 #import "ios/chrome/browser/incognito_interstitial/ui_bundled/incognito_interstitial_coordinator.h"
 #import "ios/chrome/browser/incognito_interstitial/ui_bundled/incognito_interstitial_coordinator_delegate.h"
@@ -83,7 +82,6 @@
 #import "ios/chrome/browser/safari_data_import/model/features.h"
 #import "ios/chrome/browser/safari_data_import/public/safari_data_import_entry_point.h"
 #import "ios/chrome/browser/safari_data_import/public/safari_data_import_ui_handler.h"
-#import "ios/chrome/browser/scene/coordinator/scene_mediator.h"
 #import "ios/chrome/browser/scene/coordinator/signin_modal_host.h"
 #import "ios/chrome/browser/scene/coordinator/signin_modal_host_delegate.h"
 #import "ios/chrome/browser/scene/ui/scene_view_controller.h"
@@ -240,8 +238,6 @@ void DisplaySafariDataImportAfterClosingViews(
   TabGridCoordinator* _tabGridCoordinator;
   // Coordinator for the AppBar.
   AppBarCoordinator* _appBarCoordinator;
-  // Mediator for the Scene coordinate.
-  SceneMediator* _sceneMediator;
   // Host for the scene-level sign-in flow.
   SigninModalHost* _signinModalHost;
   // Coordinator for the account menu.
@@ -343,17 +339,11 @@ void DisplaySafariDataImportAfterClosingViews(
   [_viewController setTabGrid:_tabGridCoordinator.viewController];
   self.sceneState.window.rootViewController = _viewController;
 
-  _sceneMediator = [[SceneMediator alloc]
-      initWithRegularFullscreenController:FullscreenController::FromBrowser(
-                                              _regularBrowser.get())
-            incognitoFullscreenController:FullscreenController::FromBrowser(
-                                              _incognitoBrowser.get())];
   if (IsChromeNextIaEnabled()) {
     [_layoutState updateAppBarPositionWithView:_viewController.view
                                    coordinator:nil
                                        passKey:PassKey()];
   }
-  _sceneMediator.consumer = _viewController;
 
   [_signinModalHost setBaseViewControllerForModals:_viewController];
 
@@ -400,8 +390,6 @@ void DisplaySafariDataImportAfterClosingViews(
   [self stopAssistantAIMCoordinatorWithReason:AssistantAimDismissalReason::
                                                   kSceneTeardown];
   [self stopAssistantContainerCoordinator];
-  [_sceneMediator disconnect];
-  _sceneMediator = nil;
   [_tabGridCoordinator stop];
   [_appBarCoordinator stop];
   [self stopManagedConfirmationScreenCoordinator];
@@ -469,11 +457,6 @@ void DisplaySafariDataImportAfterClosingViews(
   if (IsChromeNextIaEnabled()) {
     _appBarCoordinator.incognitoBrowser = _incognitoBrowser;
   }
-  [_sceneMediator
-      setIncognitoFullscreenController:_incognitoBrowser == nullptr
-                                           ? nullptr
-                                           : FullscreenController::FromBrowser(
-                                                 _incognitoBrowser)];
 }
 
 - (BOOL)isTabGridActive {

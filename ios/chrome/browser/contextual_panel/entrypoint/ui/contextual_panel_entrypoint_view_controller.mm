@@ -14,8 +14,6 @@
 #import "ios/chrome/browser/contextual_panel/entrypoint/ui/contextual_panel_entrypoint_visibility_delegate.h"
 #import "ios/chrome/browser/contextual_panel/model/contextual_panel_item_configuration.h"
 #import "ios/chrome/browser/contextual_panel/model/contextual_panel_item_type.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_animator.h"
-#import "ios/chrome/browser/location_bar/ui_bundled/location_bar_constants.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
@@ -88,8 +86,6 @@ NSString* const kContextualPanelEntrypointLabelIdentifier =
   // Whether the entrypoint should currently be shown or not (transcends
   // fullscreen events).
   BOOL _entrypointDisplayed;
-  // Whether the entrypoint should currently collapse for fullscreen.
-  BOOL _shouldCollapseForFullscreen;
   // Whether there currently are any Infobar badges being shown.
   BOOL _infobarBadgesCurrentlyShown;
 
@@ -470,10 +466,6 @@ NSString* const kContextualPanelEntrypointLabelIdentifier =
 
   _entrypointDisplayed = YES;
 
-  if (_shouldCollapseForFullscreen) {
-    return;
-  }
-
   // Animate the entrypoint appearance.
   self.view.alpha = 0;
   self.view.transform = CGAffineTransformMakeScale(0.95, 0.95);
@@ -614,26 +606,6 @@ NSString* const kContextualPanelEntrypointLabelIdentifier =
 
 - (void)userTappedEntrypoint {
   [self.mutator entrypointTapped];
-}
-
-#pragma mark FullscreenUIElement
-
-- (void)updateForFullscreenProgress:(CGFloat)progress {
-  _shouldCollapseForFullscreen = progress <= kFullscreenProgressThreshold;
-  if (_shouldCollapseForFullscreen) {
-    [self.visibilityDelegate setContextualPanelEntrypointHidden:YES];
-  } else {
-    [self.visibilityDelegate
-        setContextualPanelEntrypointHidden:!_entrypointDisplayed];
-
-    // Fade in/out the entrypoint badge.
-    CGFloat alphaValue = fmax((progress - kFullscreenProgressThreshold) /
-                                  (1 - kFullscreenProgressThreshold),
-                              0);
-    self.view.alpha = alphaValue;
-  }
-
-  [self updateAccessibilityStatus];
 }
 
 @end

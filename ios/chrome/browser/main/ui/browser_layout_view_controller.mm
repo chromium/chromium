@@ -14,10 +14,6 @@
 #import "base/task/sequenced_task_runner.h"
 #import "ios/chrome/browser/browser_view/ui_bundled/safe_area_provider.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_animator.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_element.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_updater.h"
 #import "ios/chrome/browser/main/ui/browser_layout_consumer.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
@@ -49,8 +45,6 @@ constexpr NSTimeInterval kStatusBarFadeDuration = 0.1;
 @end
 
 @implementation BrowserLayoutViewController {
-  // Observer for the fullscreen controller.
-  std::unique_ptr<FullscreenUIUpdater> _fullscreenUIUpdater;
   // The range of the viewport insets.
   CGFloat _fullscreenViewportInsetRange;
   // The current fullscreen progress.
@@ -200,15 +194,6 @@ constexpr NSTimeInterval kStatusBarFadeDuration = 0.1;
   self.browserViewController.topToolbarInset = finalInset;
 }
 
-- (void)setUpFullscreenObservation:(FullscreenController*)fullscreenController {
-  if (fullscreenController) {
-    _fullscreenUIUpdater =
-        std::make_unique<FullscreenUIUpdater>(fullscreenController, self);
-  } else {
-    _fullscreenUIUpdater = nullptr;
-  }
-}
-
 - (void)viewSafeAreaInsetsDidChange {
   [super viewSafeAreaInsetsDidChange];
   if (!_tabStripViewController || !CanShowTabStrip(self)) {
@@ -218,12 +203,33 @@ constexpr NSTimeInterval kStatusBarFadeDuration = 0.1;
   [self updateLayout];
 }
 
-#pragma mark - FullscreenUIElement
+#pragma mark - FullscreenBrowserAgentObserving
 
-- (void)updateForFullscreenMinViewportInsets:(UIEdgeInsets)minViewportInsets
-                           maxViewportInsets:(UIEdgeInsets)maxViewportInsets {
-  _fullscreenViewportInsetRange = maxViewportInsets.top - minViewportInsets.top;
+- (void)fullscreenWillUpdateState:(FullscreenBrowserAgent*)agent {
+  if (CanShowTabStrip(self)) {
+    CGFloat progress = agent->top_progress();
+    CGFloat height = [self fullscreenObscuredTopInsetMax] * progress;
+    agent->AddObscuredInset(UIRectEdgeTop, height);
+    [self updateForFullscreenProgress:progress];
+    if (agent->is_animating()) {
+      [self.view layoutIfNeeded];
+    }
+  }
 }
+
+- (void)fullscreenWillUpdateObscuredInsetRange:(FullscreenBrowserAgent*)agent {
+  if (CanShowTabStrip(self)) {
+    agent->AddObscuredInsetRange(UIRectEdgeTop, 0,
+                                 [self fullscreenObscuredTopInsetMax]);
+  }
+}
+
+- (void)fullscreenDidUpdateObscuredInsetRange:(FullscreenBrowserAgent*)agent {
+  _fullscreenViewportInsetRange =
+      agent->max_insets().top - agent->min_insets().top;
+}
+
+#pragma mark - Fullscreen helpers
 
 - (void)updateForFullscreenProgress:(CGFloat)progress {
   [self updateForFullscreenProgress:progress withTopInset:[self topInset]];
@@ -269,46 +275,6 @@ constexpr NSTimeInterval kStatusBarFadeDuration = 0.1;
   } else if (offset > kStatusBarHideFullscreenOffset) {
     [self setStatusBarHiddenForFullscreen:YES];
   }
-}
-
-- (void)updateForFullscreenEnabled:(BOOL)enabled {
-  if (!enabled) {
-    [self updateForFullscreenProgress:1.0];
-  }
-}
-
-- (void)animateFullscreenWithAnimator:(FullscreenAnimator*)animator {
-  CGFloat finalProgress = animator.finalProgress;
-  [animator addAnimations:^{
-    [self updateForFullscreenProgress:finalProgress];
-    [self.view layoutIfNeeded];
-  }];
-}
-
-#pragma mark - FullscreenBrowserAgentObserving
-
-- (void)fullscreenWillUpdateState:(FullscreenBrowserAgent*)agent {
-  if (CanShowTabStrip(self)) {
-    CGFloat progress = agent->top_progress();
-    CGFloat height = [self fullscreenObscuredTopInsetMax] * progress;
-    agent->AddObscuredInset(UIRectEdgeTop, height);
-    [self updateForFullscreenProgress:progress];
-    if (agent->is_animating()) {
-      [self.view layoutIfNeeded];
-    }
-  }
-}
-
-- (void)fullscreenWillUpdateObscuredInsetRange:(FullscreenBrowserAgent*)agent {
-  if (CanShowTabStrip(self)) {
-    agent->AddObscuredInsetRange(UIRectEdgeTop, 0,
-                                 [self fullscreenObscuredTopInsetMax]);
-  }
-}
-
-- (void)fullscreenDidUpdateObscuredInsetRange:(FullscreenBrowserAgent*)agent {
-  _fullscreenViewportInsetRange =
-      agent->max_insets().top - agent->min_insets().top;
 }
 
 #pragma mark - Private

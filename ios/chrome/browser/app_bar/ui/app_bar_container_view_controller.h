@@ -8,7 +8,6 @@
 #import <UIKit/UIKit.h>
 
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer_bridge.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_element.h"
 
 @class AppBarViewController;
 @class BrowserLayoutState;
@@ -20,7 +19,7 @@
 // To do this, it is covering the whole screen and then manage the rotation
 // itself. It needs to be centered in the window to work.
 @interface AppBarContainerViewController
-    : UIViewController <FullscreenBrowserAgentObserving, FullscreenUIElement>
+    : UIViewController <FullscreenBrowserAgentObserving>
 
 // The regular browser layout state.
 @property(nonatomic, weak) BrowserLayoutState* regularBrowserLayoutState;

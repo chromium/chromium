@@ -8,7 +8,6 @@
 #import <UIKit/UIKit.h>
 
 #import "ios/chrome/browser/assistant/ui/assistant_container_presenter.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_element.h"
 #import "ios/chrome/browser/shared/ui/util/ui_view_controller_with_display_tracing.h"
 
 @class AssistantContainerViewController;
@@ -19,8 +18,7 @@
 
 // A view controller that acts as the `rootViewController` for a scene's window.
 @interface SceneViewController
-    : UIViewControllerWithDisplayTracing <AssistantContainerPresenter,
-                                          FullscreenUIElement>
+    : UIViewControllerWithDisplayTracing <AssistantContainerPresenter>
 
 // The layout state to observe.
 @property(nonatomic, weak) SceneLayoutState* layoutState;

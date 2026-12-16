@@ -8,7 +8,6 @@
 #import <UIKit/UIKit.h>
 
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer_bridge.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_element.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/tab_grid_transition_context_provider.h"
 
 @protocol BrowserLayoutConsumer;
@@ -36,7 +35,6 @@
 // needed.
 @interface BrowserLayoutViewController
     : UIViewController <FullscreenBrowserAgentObserving,
-                        FullscreenUIElement,
                         TabGridTransitionContextProvider>
 
 // Notified when the obscured inset range that this view controller adds to

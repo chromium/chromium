@@ -11,7 +11,6 @@
 #import "ios/chrome/browser/app_bar/ui/app_bar_container_view_delegate.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_view_controller.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_animator.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/browser_layout_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/incognito_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
@@ -158,13 +157,6 @@
   [self updateLayout];
 }
 
-#pragma mark - FullscreenUIElement
-
-- (void)updateForFullscreenProgress:(CGFloat)progress {
-  _fullscreenProgress = progress;
-  [self updateAndApplyLayout];
-}
-
 #pragma mark - FullscreenBrowserAgentObserving
 
 - (void)fullscreenWillUpdateObscuredInsetRange:(FullscreenBrowserAgent*)agent {
@@ -261,13 +253,6 @@
         std::clamp(cutoutRadius, kAppBarCornerRadius, kAppBarCornerRadiusMax);
   }
   [_appBar updateCornerRadius:clampedRadius];
-}
-
-// Updates the layout and triggers a redraw of the view.
-- (void)updateAndApplyLayout {
-  [self updateLayout];
-  [self.view setNeedsLayout];
-  [self.view layoutIfNeeded];
 }
 
 // Returns the portrait App Bar height above the bottom safe area inset, since

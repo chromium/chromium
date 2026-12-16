@@ -78,9 +78,6 @@ inline LayoutStateScenePassKey PassKey() {
   NSLayoutConstraint* _sideAppContentTopConstraint;
   NSLayoutConstraint* _sideAppContentTrailingConstraint;
   NSLayoutConstraint* _sideAppContentBottomConstraint;
-
-  // The last fullscreen progress value received.
-  CGFloat _fullscreenProgress;
 }
 
 - (instancetype)init {
@@ -94,7 +91,6 @@ inline LayoutStateScenePassKey PassKey() {
   SceneView* view = [[SceneView alloc] init];
   view.delegate = self;
   self.view = view;
-  _fullscreenProgress = 1;
 }
 
 - (void)viewDidLoad {
@@ -251,16 +247,6 @@ inline LayoutStateScenePassKey PassKey() {
 - (void)sceneViewDidMoveToWindow:(SceneView*)sceneView {
   [self updateLayoutForViews];
   [self updateAssistantLayout];
-}
-
-#pragma mark - FullscreenUIElement
-
-- (void)updateForFullscreenProgress:(CGFloat)progress {
-  if (progress == _fullscreenProgress) {
-    return;
-  }
-  _fullscreenProgress = progress;
-  [self updateLayoutForViews];
 }
 
 #pragma mark - UIViewController

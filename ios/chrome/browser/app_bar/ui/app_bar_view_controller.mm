@@ -20,7 +20,6 @@
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_mutator.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_view.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_animator.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intents/model/intents_donation_helper.h"
@@ -689,9 +688,6 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
 
 - (void)updateForFullscreenProgress:(CGFloat)progress {
   _fullscreenProgress = progress;
-}
-
-- (void)animateFullscreenWithAnimator:(FullscreenAnimator*)animator {
 }
 
 #pragma mark - FullscreenBrowserAgentObserving

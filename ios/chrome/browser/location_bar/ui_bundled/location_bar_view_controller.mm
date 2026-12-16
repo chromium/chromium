@@ -21,7 +21,6 @@
 #import "components/prefs/pref_service.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_context.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_animator.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
@@ -587,19 +586,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
         CGAffineTransformMakeScale(scaleValue, scaleValue);
   }
   [self updateCustomLeadingViewVisibilityAnimated:YES];
-}
-
-- (void)updateForFullscreenEnabled:(BOOL)enabled {
-  if (!enabled) {
-    [self updateForFullscreenProgress:1.0];
-  }
-}
-
-- (void)animateFullscreenWithAnimator:(FullscreenAnimator*)animator {
-  CGFloat finalProgress = animator.finalProgress;
-  [animator addAnimations:^{
-    [self updateForFullscreenProgress:finalProgress];
-  }];
 }
 
 #pragma mark - LocationBarConsumer

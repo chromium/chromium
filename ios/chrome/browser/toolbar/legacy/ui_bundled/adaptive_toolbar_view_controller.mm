@@ -8,7 +8,6 @@
 #import "base/notreached.h"
 #import "base/time/time.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_animator.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/ntp/shared/metrics/home_metrics.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
@@ -406,23 +405,6 @@ const base::TimeDelta kProgressBarEndAnimationDuration =
       [self.buttonFactory.toolbarConfiguration
           locationBarBackgroundColorWithVisibility:alphaValue];
   self.view.collapsedToolbarButton.hidden = progress > 0.05;
-}
-
-- (void)updateForFullscreenEnabled:(BOOL)enabled {
-  if (!enabled) {
-    [self updateForFullscreenProgress:kFullscreenProgressFullyExpanded];
-  }
-}
-
-- (void)animateFullscreenWithAnimator:(FullscreenAnimator*)animator {
-  CGFloat finalProgress = animator.finalProgress;
-  // Using the animator doesn't work as the animation doesn't trigger a relayout
-  // of the constraints (see crbug.com/978462, crbug.com/950994).
-  [UIView animateWithDuration:animator.duration
-                   animations:^{
-                     [self updateForFullscreenProgress:finalProgress];
-                     [self.view layoutIfNeeded];
-                   }];
 }
 
 #pragma mark - Protected

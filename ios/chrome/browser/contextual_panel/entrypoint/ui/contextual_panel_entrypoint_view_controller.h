@@ -8,7 +8,6 @@
 #import <UIKit/UIKit.h>
 
 #import "ios/chrome/browser/contextual_panel/entrypoint/ui/contextual_panel_entrypoint_consumer.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_element.h"
 
 @protocol ContextualPanelEntrypointMutator;
 @protocol ContextualPanelEntrypointVisibilityDelegate;
@@ -16,7 +15,7 @@
 
 // View controller for ContextualPanelEntrypoint.
 @interface ContextualPanelEntrypointViewController
-    : UIViewController <ContextualPanelEntrypointConsumer, FullscreenUIElement>
+    : UIViewController <ContextualPanelEntrypointConsumer>
 
 // This view controller's mutator.
 @property(nonatomic, weak) id<ContextualPanelEntrypointMutator> mutator;

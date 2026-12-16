@@ -6,17 +6,11 @@ source_set("test") {
   testonly = true
 
   sources = [
-    "test_toolbars_size_observer.h",
-    "test_toolbars_size_observer.mm",
     "toolbar_test_navigation_manager.h",
     "toolbar_test_navigation_manager.mm",
-    "toolbars_size_broadcast_test_util.h",
-    "toolbars_size_broadcast_test_util.mm",
   ]
 
   deps = [
-    "//ios/chrome/browser/broadcaster/ui_bundled",
-    "//ios/chrome/browser/toolbar/legacy/ui_bundled/fullscreen",
     "//ios/chrome/common/ui/util",
     "//ios/web/public/test/fakes",
     "//testing/gtest",

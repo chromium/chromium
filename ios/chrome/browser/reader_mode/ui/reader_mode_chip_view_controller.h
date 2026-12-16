@@ -7,12 +7,10 @@
 
 #import <UIKit/UIKit.h>
 
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_element.h"
-
 @protocol ReaderModeOptionsCommands;
 
 // View controller for the reader mode chip.
-@interface ReaderModeChipViewController : UIViewController <FullscreenUIElement>
+@interface ReaderModeChipViewController : UIViewController
 
 @property(nonatomic, weak) id<ReaderModeOptionsCommands>
     readerModeOptionsHandler;

@@ -21,7 +21,6 @@ extern NSString* const kAimComposeboxInputPlateBackgroundColor;
 // `kTextSecondaryColor` in light mode and `kTextfieldPlaceholderColor` in dark
 // mode.
 extern NSString* const kAimComposeboxInputPlatePlaceholderColor;
-extern NSString* const kAppBarColor;
 extern NSString* const kAppBarIncognitoColor;
 extern NSString* const kBackgroundColor;
 extern NSString* const kCloseButtonColor;

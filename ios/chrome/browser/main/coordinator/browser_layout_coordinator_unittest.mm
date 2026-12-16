@@ -34,9 +34,10 @@
 #import "testing/platform_test.h"
 #import "ui/base/device_form_factor.h"
 
-// Exposes the iPhone Duo status band region so tests can inject it.
+// Exposes private methods so tests can inject state directly.
 @interface BrowserLayoutViewController (Testing)
 - (UIEdgeInsets)statusBandBarRegionInsets;
+- (void)updateForFullscreenProgress:(CGFloat)progress;
 @end
 
 // Subclass of `SafeAreaProvider` that counts `safeArea` queries.
@@ -192,19 +193,17 @@ class BrowserLayoutCoordinatorTest : public PlatformTest {
   }
 
   // Updates `view_controller` for fullscreen moving the status band up by
-  // `offset`, with the iPhone Duo unfolded inset range: the expanded toolbar
-  // below the status band, and the toolbar collapsed to the top.
+  // `offset`, within the fullscreen agent's top inset range, which
+  // `view_controller` follows. Unfolded on iPhone Duo, that's the expanded
+  // toolbar below the status band, and the toolbar collapsed to the top. Needs
+  // `CreateFullscreenAgent()` before the coordinator starts.
   void SetFullscreenOffset(BrowserLayoutViewController* view_controller,
                            CGFloat offset) {
-    const CGFloat expanded_top_inset =
-        kStatusBandBottom + expanded_toolbar_height_;
-    [view_controller
-        updateForFullscreenMinViewportInsets:UIEdgeInsetsMake(
-                                                 collapsed_toolbar_height_, 0,
-                                                 0, 0)
-                           maxViewportInsets:UIEdgeInsetsMake(
-                                                 expanded_top_inset, 0, 0, 0)];
-    const CGFloat range = expanded_top_inset - collapsed_toolbar_height_;
+    FullscreenBrowserAgent* agent =
+        FullscreenBrowserAgent::FromBrowser(browser_.get());
+    CHECK(agent);
+    const CGFloat range = agent->max_insets().top - agent->min_insets().top;
+    CHECK_GT(range, 0);
     [view_controller updateForFullscreenProgress:1.0 - offset / range];
   }
 
@@ -428,6 +427,7 @@ TEST_F(BrowserLayoutCoordinatorTest, TabStripMovesIntoStatusBandWhenSettled) {
 // band measured while the status bar showed, rather than following the top safe
 // area inset and the region, so that nothing moves.
 TEST_F(BrowserLayoutCoordinatorTest, MeasuredStatusBandKeptWhileHidden) {
+  CreateFullscreenAgent();
   BrowserLayoutCoordinator* coordinator =
       [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
   FakeBrowserViewController* browser_view_controller =
@@ -493,6 +493,7 @@ TEST_F(BrowserLayoutCoordinatorTest, TabStripSafeAreaFollowsStatusBandRegion) {
 // does once showing the status bar is applied, even if the top safe area inset
 // doesn't change then.
 TEST_F(BrowserLayoutCoordinatorTest, RegionChangeWhileHiddenAppliesOnceShown) {
+  CreateFullscreenAgent();
   BrowserLayoutCoordinator* coordinator =
       [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
   StartWithStatusBand(coordinator);
@@ -523,6 +524,7 @@ TEST_F(BrowserLayoutCoordinatorTest, RegionChangeWhileHiddenAppliesOnceShown) {
 // reports with the status bar, also when fullscreen expands back before it's
 // applied.
 TEST_F(BrowserLayoutCoordinatorTest, RegionChangeBeforeHideAppliedIsKept) {
+  CreateFullscreenAgent();
   BrowserLayoutCoordinator* coordinator =
       [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
   StartWithStatusBand(coordinator);
@@ -571,6 +573,7 @@ TEST_F(BrowserLayoutCoordinatorTest, StatusBandLostWhileStatusBarShown) {
 // Tests that the status bar hides once the fullscreen update that requests it
 // is done, and that the browser layout decides it itself rather than its BVC.
 TEST_F(BrowserLayoutCoordinatorTest, StatusBarHiddenOnceFullscreenUpdateDone) {
+  CreateFullscreenAgent();
   BrowserLayoutCoordinator* coordinator =
       [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
   StartWithStatusBand(coordinator);
@@ -656,6 +659,7 @@ TEST_F(BrowserLayoutCoordinatorTest, NoStatusBandOffDuo) {
     GTEST_SKIP() << "Needs a device other than iPhone Duo.";
   }
   duo_supported_for_status_band_ = false;
+  FullscreenBrowserAgent* agent = CreateFullscreenAgent();
   BrowserLayoutCoordinator* coordinator =
       [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
   FakeBrowserViewController* browser_view_controller =
@@ -670,6 +674,8 @@ TEST_F(BrowserLayoutCoordinatorTest, NoStatusBandOffDuo) {
             kStatusBandBottom + TabStripCollectionViewConstants.height);
   EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(tab_strip.additionalSafeAreaInsets,
                                             UIEdgeInsetsZero));
+  // Nothing about the band changed, so nothing updated the obscured insets.
+  agent->InvalidateInsetRange();
   EXPECT_FALSE(ScrollPastStatusBarHideOffset(view_controller));
   EXPECT_FALSE(StatusBandRegionTracker(view_controller.view));
 
@@ -727,6 +733,7 @@ TEST_F(BrowserLayoutCoordinatorTest, LayoutPassAppliesStatusBandRegionChange) {
 // Tests that without a tab strip, the layout doesn't use the status band, so
 // the toolbar stays below it and the status bar shows.
 TEST_F(BrowserLayoutCoordinatorTest, NoStatusBandWithoutTabStrip) {
+  CreateFullscreenAgent();
   BrowserLayoutCoordinator* coordinator =
       [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
   FakeBrowserViewController* browser_view_controller =
@@ -796,6 +803,7 @@ TEST_F(BrowserLayoutCoordinatorTest,
        StatusBarHidesPastOffsetAndShowsOnceExpanded) {
   // A fullscreen offset below the one that hides the status bar.
   constexpr CGFloat kNudgeOffset = 1;
+  CreateFullscreenAgent();
   BrowserLayoutCoordinator* coordinator =
       [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
   StartWithStatusBand(coordinator);
@@ -815,6 +823,7 @@ TEST_F(BrowserLayoutCoordinatorTest,
 // Tests that the status bar shows again when the tab strip can no longer show,
 // e.g. after folding.
 TEST_F(BrowserLayoutCoordinatorTest, StatusBarShownWhenTabStripHides) {
+  CreateFullscreenAgent();
   BrowserLayoutCoordinator* coordinator =
       [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
   StartWithStatusBand(coordinator);
@@ -865,6 +874,15 @@ TEST_F(BrowserLayoutCoordinatorTest,
 TEST_F(BrowserLayoutCoordinatorTest,
        StatusBandTabStripFadesOutWithinShortFullscreenRange) {
   constexpr CGFloat kFullscreenRange = 20;
+  FullscreenBrowserAgent::CreateForBrowser(browser_.get());
+  FullscreenBrowserAgent* agent =
+      FullscreenBrowserAgent::FromBrowser(browser_.get());
+  TopToolbarRangeObserver short_toolbar_observer{0, kFullscreenRange};
+  base::ScopedObservation<FullscreenBrowserAgent,
+                          FullscreenBrowserAgentObserver>
+      short_toolbar_observation{&short_toolbar_observer};
+  short_toolbar_observation.Observe(agent);
+
   BrowserLayoutCoordinator* coordinator =
       [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
   StartWithStatusBand(coordinator);
@@ -873,13 +891,7 @@ TEST_F(BrowserLayoutCoordinatorTest,
   ASSERT_NE(tab_strip, nil);
   ASSERT_LT(kFullscreenRange, CGRectGetMinY(tab_strip.view.frame));
 
-  [view_controller
-      updateForFullscreenMinViewportInsets:UIEdgeInsetsMake(kStatusBandBottom,
-                                                            0, 0, 0)
-                         maxViewportInsets:UIEdgeInsetsMake(
-                                               kStatusBandBottom +
-                                                   kFullscreenRange,
-                                               0, 0, 0)];
+  agent->InvalidateInsetRange();
   [view_controller updateForFullscreenProgress:0];
   EXPECT_EQ(tab_strip.view.alpha, 0);
 

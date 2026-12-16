@@ -7,7 +7,6 @@ source_set("ui_bundled") {
     "fullscreen_controller.h",
     "fullscreen_controller_observer.h",
     "fullscreen_controller_observer.mm",
-    "fullscreen_ui_updater.h",
     "scoped_fullscreen_disabler.h",
     "scoped_fullscreen_disabler.mm",
   ]
@@ -37,7 +36,6 @@ source_set("internal") {
     "fullscreen_model_observer.mm",
     "fullscreen_system_notification_observer.h",
     "fullscreen_system_notification_observer.mm",
-    "fullscreen_ui_updater.mm",
     "fullscreen_web_state_list_observer.h",
     "fullscreen_web_state_list_observer.mm",
     "fullscreen_web_state_observer.h",
