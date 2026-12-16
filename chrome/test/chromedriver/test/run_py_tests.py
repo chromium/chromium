@@ -1396,6 +1396,44 @@ class ChromeDriverTest(ChromeDriverBaseTestWithWebServer):
     self.assertIsInstance(result, webshadowroot.WebShadowRoot)
     self.assertEqual(shadow._id, result._id)
 
+  def testFindElementsByXPathInPolyfilledShadowRoot(self):
+    """Elements inside a shadow DOM polyfill (LWC synthetic shadow) are
+    returned and usable. Regression test for crbug.com/586222946."""
+    self._driver.Load(
+      self.GetHttpUrlForFile('/chromedriver/synthetic_shadow_dom.html')
+    )
+    links = self._driver.FindElements('xpath', '//a')
+    self.assertEqual(2, len(links))
+    self.assertEqual(
+      ['light', 'inner'], [link.GetAttribute('id') for link in links]
+    )
+
+    inner = self._driver.FindElement('xpath', '//a[@id="inner"]')
+    self.assertEqual('inside component', inner.GetText())
+    # Round-trip as a script argument and as a script result.
+    result = self._driver.ExecuteScript('return arguments[0];', inner)
+    self.assertEqual(inner._id, result._id)
+    self.assertEqual(
+      'inner', self._driver.ExecuteScript('return arguments[0].id;', inner)
+    )
+
+  def testExecuteScriptWithThrowingShadowRootHasInstance(self):
+    """A page ShadowRoot whose Symbol.hasInstance throws must not break
+    serialization of elements in native shadow roots."""
+    self._driver.Load(
+      self.GetHttpUrlForFile('/chromedriver/get_element_shadow_root.html')
+    )
+    element = self._driver.FindElement('tag name', 'custom-checkbox-element')
+    shadow = element.GetElementShadowRoot()
+    inner = shadow.FindElement('css selector', 'input')
+    self._driver.ExecuteScript(
+      'window.ShadowRoot = function() {};'
+      'Object.defineProperty(window.ShadowRoot, Symbol.hasInstance,'
+      '    {value: () => { throw new Error("boom"); }});'
+    )
+    result = self._driver.ExecuteScript('return arguments[0];', inner)
+    self.assertEqual(inner._id, result._id)
+
   def testExecuteScriptStaleElement1(self):
     # Test the standard compliance of error handling
     div = self._driver.ExecuteScript(

@@ -149,6 +149,221 @@ function testShadowRootWithReplacedShadowRootConstructor() {
   }
 }
 
+function testReachabilityThroughPolyfilledShadowRoot() {
+  // Emulates a shadow DOM polyfill such as LWC synthetic shadow
+  // (crbug.com/586222946): the element is a real light-DOM child of the host,
+  // but its parentNode reports a non-native "shadow root" whose host is the
+  // host element, and window.ShadowRoot is replaced by a class whose
+  // Symbol.hasInstance recognises that root.
+  const host = document.body.appendChild(document.createElement("div"));
+  const inner = host.appendChild(document.createElement("a"));
+  const NativeShadowRoot = window.ShadowRoot;
+  const syntheticRootProto = Object.create(DocumentFragment.prototype, {
+    nodeType: { get() { return Node.DOCUMENT_FRAGMENT_NODE; } },
+    parentNode: { get() { return null; } },
+    host: { get() { return host; } },
+  });
+  const syntheticRoot = Object.create(syntheticRootProto);
+  Object.defineProperty(
+      inner, "parentNode", { get: () => syntheticRoot, configurable: true });
+  function SyntheticShadowRoot() {}
+  Object.defineProperty(SyntheticShadowRoot, Symbol.hasInstance, {
+    value: (obj) => obj === syntheticRoot || obj instanceof NativeShadowRoot,
+  });
+  try {
+    window.ShadowRoot = SyntheticShadowRoot;
+    assertEquals(inner, roundtrip(inner));
+    assertEquals(inner, deserializeReference(W3C_ELEMENT_KEY, inner));
+  } finally {
+    window.ShadowRoot = NativeShadowRoot;
+    document.body.removeChild(host);
+  }
+}
+
+function testReachabilityWithThrowingShadowRootHasInstance() {
+  const host = document.body.appendChild(document.createElement("div"));
+  const span = host.attachShadow({ mode: "open" })
+                   .appendChild(document.createElement("span"));
+  const NativeShadowRoot = window.ShadowRoot;
+  function ThrowingShadowRoot() {}
+  Object.defineProperty(ThrowingShadowRoot, Symbol.hasInstance, {
+    value: () => { throw new Error("page hasInstance"); },
+  });
+  try {
+    window.ShadowRoot = ThrowingShadowRoot;
+    assertEquals(span, roundtrip(span));
+  } finally {
+    window.ShadowRoot = NativeShadowRoot;
+    document.body.removeChild(host);
+  }
+}
+
+function testReachabilityWithThrowingShadowRootGetter() {
+  // A page-defined window.ShadowRoot getter that throws must not leak out of
+  // reachability checks: light-DOM elements stay reachable, and a detached
+  // element (whose root is neither the document nor a native shadow root, so
+  // the page's ShadowRoot is consulted) is reported stale.
+  const div = document.body.appendChild(document.createElement("div"));
+  const detached = document.createElement("span");
+  const descriptor = Object.getOwnPropertyDescriptor(window, "ShadowRoot");
+  try {
+    Object.defineProperty(window, "ShadowRoot", {
+      get() { throw new Error("page ShadowRoot getter"); },
+      configurable: true,
+    });
+    assertEquals(div, roundtrip(div));
+    assertReferenceError(
+        W3C_ELEMENT_KEY, detached, StatusCode.STALE_ELEMENT_REFERENCE);
+  } finally {
+    Object.defineProperty(window, "ShadowRoot", descriptor);
+    document.body.removeChild(div);
+  }
+}
+
+function testReachabilityWithThrowingNativeShadowRootHost() {
+  // A page can redefine ShadowRoot.prototype.host; a throwing getter must make
+  // the element unreachable rather than raise a JavaScript error.
+  const host = document.body.appendChild(document.createElement("div"));
+  const span = host.attachShadow({ mode: "open" })
+                   .appendChild(document.createElement("span"));
+  const descriptor =
+      Object.getOwnPropertyDescriptor(ShadowRoot.prototype, "host");
+  try {
+    Object.defineProperty(ShadowRoot.prototype, "host", {
+      get() { throw new Error("page host getter"); },
+      configurable: true,
+    });
+    assertReferenceError(
+        W3C_ELEMENT_KEY, span, StatusCode.STALE_ELEMENT_REFERENCE);
+  } finally {
+    Object.defineProperty(ShadowRoot.prototype, "host", descriptor);
+    document.body.removeChild(host);
+  }
+}
+
+function testReachabilityIgnoresPageClaimingDocumentIsShadowRoot() {
+  // A page ShadowRoot whose Symbol.hasInstance accepts everything, combined
+  // with a bogus document.host, must not make light-DOM elements stale.
+  const div = document.body.appendChild(document.createElement("div"));
+  const NativeShadowRoot = window.ShadowRoot;
+  function GreedyShadowRoot() {}
+  Object.defineProperty(GreedyShadowRoot, Symbol.hasInstance, {
+    value: () => true,
+  });
+  try {
+    window.ShadowRoot = GreedyShadowRoot;
+    document.host = document.createElement("div");
+    assertEquals(div, roundtrip(div));
+  } finally {
+    delete document.host;
+    window.ShadowRoot = NativeShadowRoot;
+    document.body.removeChild(div);
+  }
+}
+
+// Builds a polyfill-style shadow root (see
+// testReachabilityThroughPolyfilledShadowRoot) that reports |inner| as its
+// child and whose host is computed by |getHost|. Returns a cleanup function.
+function installSyntheticShadowRoot(inner, getHost) {
+  const NativeShadowRoot = window.ShadowRoot;
+  const syntheticRoot = Object.create(
+      Object.create(DocumentFragment.prototype, {
+        nodeType: { get() { return Node.DOCUMENT_FRAGMENT_NODE; } },
+        parentNode: { get() { return null; } },
+        host: { get: getHost },
+      }));
+  Object.defineProperty(
+      inner, "parentNode", { get: () => syntheticRoot, configurable: true });
+  function SyntheticShadowRoot() {}
+  Object.defineProperty(SyntheticShadowRoot, Symbol.hasInstance, {
+    value: (obj) => obj === syntheticRoot || obj instanceof NativeShadowRoot,
+  });
+  window.ShadowRoot = SyntheticShadowRoot;
+  return { syntheticRoot, restore: () => { window.ShadowRoot = NativeShadowRoot; } };
+}
+
+function testReachabilityWithInconsistentPolyfillHost() {
+  // The polyfill root's host is read once per step: a getter that only
+  // succeeds on its first call must not leak an exception.
+  const host = document.body.appendChild(document.createElement("div"));
+  const inner = host.appendChild(document.createElement("a"));
+  let reads = 0;
+  const { restore } = installSyntheticShadowRoot(inner, () => {
+    if (reads++ > 0) {
+      throw new Error("page host getter");
+    }
+    return host;
+  });
+  try {
+    assertEquals(inner, deserializeReference(W3C_ELEMENT_KEY, inner));
+  } finally {
+    restore();
+    document.body.removeChild(host);
+  }
+}
+
+function testReachabilityWithCyclicPolyfillHost() {
+  // A polyfill whose host chain leads back to the same root must terminate
+  // and report the element as stale instead of looping forever.
+  const inner = document.createElement("a");
+  const fakeHost = document.createElement("div");
+  const { syntheticRoot, restore } =
+      installSyntheticShadowRoot(inner, () => fakeHost);
+  Object.defineProperty(
+      fakeHost, "parentNode", { get: () => syntheticRoot, configurable: true });
+  try {
+    assertReferenceError(
+        W3C_ELEMENT_KEY, inner, StatusCode.STALE_ELEMENT_REFERENCE);
+  } finally {
+    restore();
+  }
+}
+
+function testReachabilityWithEndlessPolyfillHostChain() {
+  // A polyfill host getter that returns a fresh parentless element on every
+  // read never cycles back, so the walk must stop at a fixed depth.
+  const inner = document.createElement("a");
+  const NativeShadowRoot = window.ShadowRoot;
+  const { restore } =
+      installSyntheticShadowRoot(inner, () => document.createElement("div"));
+  // Make every element look like a polyfill shadow root so the chain is
+  // endless.
+  function EndlessShadowRoot() {}
+  Object.defineProperty(EndlessShadowRoot, Symbol.hasInstance, {
+    value: (obj) => obj !== document && !(obj instanceof NativeShadowRoot),
+  });
+  const elementHost =
+      Object.getOwnPropertyDescriptor(Element.prototype, "host");
+  try {
+    window.ShadowRoot = EndlessShadowRoot;
+    Object.defineProperty(Element.prototype, "host", {
+      get() { return document.createElement("div"); },
+      configurable: true,
+    });
+    assertReferenceError(
+        W3C_ELEMENT_KEY, inner, StatusCode.STALE_ELEMENT_REFERENCE);
+  } finally {
+    if (elementHost) {
+      Object.defineProperty(Element.prototype, "host", elementHost);
+    } else {
+      delete Element.prototype.host;
+    }
+    restore();
+  }
+}
+
+function testReachabilityWithNonNodePolyfillHost() {
+  // A polyfill root whose host is not a Node is treated as unreachable.
+  const inner = document.createElement("a");
+  const { restore } = installSyntheticShadowRoot(inner, () => ({}));
+  try {
+    assertReferenceError(
+        W3C_ELEMENT_KEY, inner, StatusCode.STALE_ELEMENT_REFERENCE);
+  } finally {
+    restore();
+  }
+}
+
 function testReferenceTypeErrorPrecedesDetachedError() {
   const host = document.body.appendChild(document.createElement("div"));
   const root = host.attachShadow({ mode: "open" });
