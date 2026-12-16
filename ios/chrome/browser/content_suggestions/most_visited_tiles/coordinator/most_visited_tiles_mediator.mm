@@ -183,7 +183,6 @@ NSUInteger CountCustomLinksBefore(NSArray<MostVisitedItem*>* items,
                   [weakSelf updateAIMAvailability];
                 }));
       }
-      [self updateAIMAvailability];
     }
     _accountManagerService = accountManagerService;
     _historyService = historyService;
@@ -224,7 +223,7 @@ NSUInteger CountCustomLinksBefore(NSArray<MostVisitedItem*>* items,
   _cancelableTaskTracker.TryCancelAll();
   if (GetAimButtonRefactorArm() == AimButtonRefactorArm::kAimAsMvt) {
     _aiModeButtonStateSubscription = {};
-    _aiModeButtonService = nil;
+    _aiModeButtonService = nullptr;
   }
   _mostVisitedBridge.reset();
   _mostVisitedSites.reset();
@@ -331,17 +330,30 @@ NSUInteger CountCustomLinksBefore(NSArray<MostVisitedItem*>* items,
   if (GetAimButtonRefactorArm() == AimButtonRefactorArm::kAimAsMvt) {
     NSMutableArray<MostVisitedItem*>* reordered =
         [_mostVisitedConfig.mostVisitedItems mutableCopy];
-    NSUInteger fromIndex = [reordered indexOfObject:item];
+    // Match by tile identity rather than pointer equality because
+    // `MostVisitedTileView` copies its `MostVisitedItem` configuration.
+    const TileSource itemSource = item.source;
+    const GURL itemURL = item.URL;
+    NSUInteger fromIndex =
+        [reordered indexOfObjectPassingTest:^BOOL(MostVisitedItem* existingItem,
+                                                  NSUInteger idx, BOOL* stop) {
+          const TileSource existingSource = existingItem.source;
+          if (itemSource == TileSource::AI_MODE) {
+            return existingSource == TileSource::AI_MODE;
+          }
+          return existingSource == itemSource && existingItem.URL == itemURL;
+        }];
     if (fromIndex == NSNotFound || fromIndex == index ||
         index >= reordered.count) {
       return;
     }
+    MostVisitedItem* movingItem = reordered[fromIndex];
 
     NSUInteger fromCustomLinkIndex =
         CountCustomLinksBefore(reordered, fromIndex);
 
     [reordered removeObjectAtIndex:fromIndex];
-    [reordered insertObject:item atIndex:index];
+    [reordered insertObject:movingItem atIndex:index];
     for (NSUInteger i = 0; i < reordered.count; i++) {
       reordered[i].index = static_cast<int>(i);
     }
@@ -356,12 +368,12 @@ NSUInteger CountCustomLinksBefore(NSArray<MostVisitedItem*>* items,
 
     NSUInteger toCustomLinkIndex = CountCustomLinksBefore(reordered, index);
 
-    if (item.source == TileSource::AI_MODE ||
+    if (movingItem.source == TileSource::AI_MODE ||
         fromCustomLinkIndex == toCustomLinkIndex) {
       _freshMostVisitedItems = reordered;
       [self useFreshMostVisited];
     } else {
-      _mostVisitedSites->ReorderCustomLink(item.URL, toCustomLinkIndex);
+      _mostVisitedSites->ReorderCustomLink(movingItem.URL, toCustomLinkIndex);
     }
   } else {
     _mostVisitedSites->ReorderCustomLink(item.URL, index);
@@ -401,10 +413,15 @@ NSUInteger CountCustomLinksBefore(NSArray<MostVisitedItem*>* items,
 - (NSArray<UIAccessibilityCustomAction*>*)
     accessibilityCustomActionsForItem:(MostVisitedItem*)item
                              fromView:(UIView*)view {
+  // Return no actions if the mediator has been disconnected.
+  if (!_prefService) {
+    return @[];
+  }
   // Add actions from the context menu.
   NSArray<UIAction*>* actions = [self actionsForItem:item fromView:view];
   NSMutableArray<UIAccessibilityCustomAction*>* accessibilityActions =
       [[NSMutableArray alloc] init];
+  __weak UIView* weakView = view;
   for (UIAction* action in actions) {
     if (action.attributes & UIMenuElementAttributesDisabled) {
       continue;
@@ -414,7 +431,7 @@ NSUInteger CountCustomLinksBefore(NSArray<MostVisitedItem*>* items,
                        initWithName:action.title
                       actionHandler:^BOOL(
                           UIAccessibilityCustomAction* customAction) {
-                        [action performWithSender:view target:nil];
+                        [action performWithSender:weakView target:nil];
                         return YES;
                       }]];
   }
@@ -438,7 +455,7 @@ NSUInteger CountCustomLinksBefore(NSArray<MostVisitedItem*>* items,
                         }]];
     }
     NSArray<MostVisitedItem*>* items = _mostVisitedConfig.mostVisitedItems;
-    if (index < items.count - 1 && items[index + 1].isPinned) {
+    if (index + 1 < items.count && items[index + 1].isPinned) {
       [accessibilityActions
           addObject:[[UIAccessibilityCustomAction alloc]
                          initWithName:UseRTLLayout() ? moveLeftTitle
@@ -673,14 +690,31 @@ NSUInteger CountCustomLinksBefore(NSArray<MostVisitedItem*>* items,
   [self.contentSuggestionsHandler showPinnedSiteEditorForItem:item];
 }
 
+// Shares `item` anchored at `view`.
+- (void)shareMostVisitedItem:(MostVisitedItem*)item fromView:(UIView*)view {
+  // Guard against a stale share action firing after the tile view is
+  // deallocated, which would pass a nil popover anchor on iPad.
+  if (!view) {
+    return;
+  }
+  [self.contentSuggestionsDelegate shareURL:[self navigableURLForItem:item]
+                                      title:item.title
+                                   fromView:view];
+}
+
 - (NSArray<UIAction*>*)actionsForItem:(MostVisitedItem*)item
                              fromView:(UIView*)view {
+  // Return no actions if the mediator has been disconnected.
+  if (!_prefService) {
+    return @[];
+  }
   CHECK(self.actionFactory);
   NSMutableArray<UIAction*>* actions = [[NSMutableArray alloc] init];
 
   CGPoint centerPoint = [view.superview convertPoint:view.center toView:nil];
 
   __weak MostVisitedTilesMediator* weakSelf = self;
+  __weak UIView* weakView = view;
   [actions addObject:[self.actionFactory actionToOpenInNewTabWithBlock:^{
              [weakSelf openNewTabWithMostVisitedItem:item
                                            incognito:NO
@@ -715,10 +749,7 @@ NSUInteger CountCustomLinksBefore(NSArray<MostVisitedItem*>* items,
   [actions addObject:[self.actionFactory actionToCopyURL:URL]];
 
   [actions addObject:[self.actionFactory actionToShareWithBlock:^{
-             [weakSelf.contentSuggestionsDelegate
-                 shareURL:[weakSelf navigableURLForItem:item]
-                    title:item.title
-                 fromView:view];
+             [weakSelf shareMostVisitedItem:item fromView:weakView];
            }]];
   if (item.isPinned) {
     if (GetAimButtonRefactorArm() != AimButtonRefactorArm::kAimAsMvt ||
@@ -1067,7 +1098,20 @@ NSUInteger CountCustomLinksBefore(NSArray<MostVisitedItem*>* items,
       _aiModeButtonService->RecordEntrypointShown(showAimTile);
     }
   } else if (showAimTile) {
+    MostVisitedItem* currentAimItem = _freshMostVisitedItems[currentAimIndex];
     MostVisitedItem* aimItem = [self createAIMItem];
+    NSString* currentTitle = currentAimItem.title;
+    NSString* newTitle = aimItem.title;
+    UIImage* currentIcon = currentAimItem.attributes.faviconImage;
+    UIImage* newIcon = aimItem.attributes.faviconImage;
+    BOOL sameTitle =
+        currentTitle == newTitle || [currentTitle isEqualToString:newTitle];
+    BOOL sameIcon = currentIcon == newIcon || [currentIcon isEqual:newIcon];
+    // Skip rebuilding the collection view and re-logging tile impressions when
+    // the visible AI Mode tile content did not change.
+    if (sameTitle && sameIcon) {
+      return;
+    }
     aimItem.index = static_cast<int>(currentAimIndex);
     _freshMostVisitedItems[currentAimIndex] = aimItem;
     [self useFreshMostVisited];

@@ -516,7 +516,7 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
       std::make_unique<HomeBackgroundCustomizationServiceObserverBridge>(
           _backgroundCustomizationService, self);
   [self updateAIMAvailability];
-  if (_aiModeButtonServiceIOS) {
+  if ([self shouldConfigureAIMButton]) {
     _aiModeButtonServiceIOS->RecordEntrypointShown(_isAIMAllowed);
   }
   _mediatorSetUp = YES;
@@ -772,6 +772,14 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
                                 style);
 }
 
+// Returns YES if this mediator should configure the AIM button and record its
+// entrypoint metrics (skipped when the AIM tile is owned by Most Visited
+// Tiles).
+- (BOOL)shouldConfigureAIMButton {
+  return _aiModeButtonServiceIOS &&
+         GetAimButtonRefactorArm() != AimButtonRefactorArm::kAimAsMvt;
+}
+
 // Updates NTP for AIM feature availability.
 - (void)updateAIMAvailability {
   BOOL aimAllowed = NO;
@@ -793,7 +801,7 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
   [self.consumer setAIMAllowed:aimAllowed];
   [self.headerConsumer setAIMAllowed:aimAllowed];
 
-  if (_aiModeButtonServiceIOS) {
+  if ([self shouldConfigureAIMButton]) {
     [self.consumer
                setAIMTitle:_aiModeButtonServiceIOS->GetTitle()
                       icon:_aiModeButtonServiceIOS->GetIcon()
@@ -807,7 +815,7 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
   if (!_mediatorSetUp) {
     return;
   }
-  if (_aiModeButtonServiceIOS) {
+  if ([self shouldConfigureAIMButton]) {
     _aiModeButtonServiceIOS->RecordEntrypointShown(aimAllowed);
   }
   [self.NTPContentDelegate updateModuleVisibility];

@@ -10,9 +10,7 @@
 #import "base/callback_list.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
-#import "base/scoped_observation.h"
 #import "components/keyed_service/core/keyed_service.h"
-#import "components/search_engines/template_url_service_observer.h"
 #import "url/gurl.h"
 
 class AiModeButtonService;
@@ -36,8 +34,7 @@ struct RequestMetadata;
 }  // namespace image_fetcher
 
 // KeyedService providing properties of the AI Mode NTP button on iOS.
-class AIModeButtonServiceIOS : public KeyedService,
-                               public TemplateURLServiceObserver {
+class AIModeButtonServiceIOS : public KeyedService {
  public:
   // Source of the icon for the AI Mode button.
   // These values are persisted to logs. Entries should not be renumbered and
@@ -91,10 +88,6 @@ class AIModeButtonServiceIOS : public KeyedService,
   base::CallbackListSubscription RegisterStateChangedCallback(
       base::RepeatingClosure callback);
 
-  // TemplateURLServiceObserver:
-  void OnTemplateURLServiceChanged() override;
-  void OnTemplateURLServiceShuttingDown() override;
-
  private:
   // Returns the 3P AI mode button UI config if the default search provider is
   // not Google and a valid config is available, or nullptr otherwise.
@@ -146,8 +139,6 @@ class AIModeButtonServiceIOS : public KeyedService,
   // redundant `NotifyStateChanged()` calls when the caller already notifies.
   bool updating_favicon_ = false;
 
-  base::ScopedObservation<TemplateURLService, TemplateURLServiceObserver>
-      template_url_service_observation_{this};
   base::CallbackListSubscription eligibility_subscription_;
   base::CallbackListSubscription ai_mode_button_subscription_;
 

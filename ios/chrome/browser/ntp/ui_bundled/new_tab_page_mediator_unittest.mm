@@ -8,6 +8,7 @@
 #import <string_view>
 
 #import "base/memory/raw_ptr.h"
+#import "base/strings/string_number_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/values.h"
@@ -48,6 +49,7 @@
 #import "ios/chrome/browser/ntp/ui_bundled/feed_control_delegate.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_consumer.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_content_delegate.h"
+#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_feature.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_header_consumer.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/regional_capabilities/model/regional_capabilities_service_factory.h"
@@ -571,6 +573,66 @@ TEST_F(NewTabPageMediatorTest, TestAIMBecomeEligibleAfterSetUp) {
   histogram_tester_->ExpectBucketCount("Omnibox.AimEntrypoint.Shown", false, 1);
   histogram_tester_->ExpectBucketCount("Omnibox.AimEntrypoint.Shown", true, 1);
   histogram_tester_->ExpectTotalCount("Omnibox.AimEntrypoint.Shown", 2);
+}
+
+// Tests that when `AimButtonRefactorArm::kAimAsMvt` is enabled,
+// `NewTabPageMediator` still updates AIM availability on consumers and modules
+// but skips pushing unused AIM title/icon updates and recording entrypoint
+// visibility or icon source metrics (owned by `MostVisitedTilesMediator`).
+TEST_F(NewTabPageMediatorTest, TestAIMAsMvtSkipsEntrypointMetricsAndTitleIcon) {
+  SetFuseboxEligible(true);
+
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      kAimButtonRefactor,
+      {{kAimButtonRefactorArmParam, base::NumberToString(static_cast<int>(
+                                        AimButtonRefactorArm::kAimAsMvt))}});
+
+  base::RepeatingClosure callback;
+  EXPECT_CALL(*aim_eligibility_service_,
+              RegisterEligibilityChangedCallback(testing::_))
+      .WillOnce([&callback](base::RepeatingClosure c) {
+        callback = c;
+        return base::CallbackListSubscription();
+      });
+
+  bool is_eligible = false;
+  EXPECT_CALL(*aim_eligibility_service_, IsAimEligible())
+      .WillRepeatedly([&is_eligible]() { return is_eligible; });
+
+  CreateMediator(/*with_aim_eligibility_service=*/true);
+
+  id ntp_consumer = OCMProtocolMock(@protocol(NewTabPageConsumer));
+  mediator_.consumer = ntp_consumer;
+  id ntp_content_delegate =
+      OCMProtocolMock(@protocol(NewTabPageContentDelegate));
+  mediator_.NTPContentDelegate = ntp_content_delegate;
+
+  OCMReject([ntp_consumer setAIMTitle:[OCMArg any]
+                                 icon:[OCMArg any]
+                   accessibilityLabel:[OCMArg any]]);
+  OCMExpect([ntp_consumer setAIMAllowed:NO]);
+  OCMExpect([header_consumer_ setAIMAllowed:NO]);
+  [mediator_ setUp];
+
+  EXPECT_OCMOCK_VERIFY(header_consumer_);
+  EXPECT_OCMOCK_VERIFY(ntp_consumer);
+  histogram_tester_->ExpectTotalCount("Omnibox.AimEntrypoint.Shown", 0);
+  histogram_tester_->ExpectTotalCount("Omnibox.AiModePageAction.IconSource", 0);
+
+  // Becoming eligible after setup updates availability and modules without
+  // pushing AIM title/icon or logging duplicate entrypoint metrics.
+  ASSERT_TRUE(callback);
+  is_eligible = true;
+  OCMExpect([ntp_consumer setAIMAllowed:YES]);
+  OCMExpect([header_consumer_ setAIMAllowed:YES]);
+  OCMExpect([ntp_content_delegate updateModuleVisibility]);
+  callback.Run();
+
+  EXPECT_OCMOCK_VERIFY(header_consumer_);
+  EXPECT_OCMOCK_VERIFY(ntp_consumer);
+  EXPECT_OCMOCK_VERIFY(ntp_content_delegate);
+  histogram_tester_->ExpectTotalCount("Omnibox.AimEntrypoint.Shown", 0);
+  histogram_tester_->ExpectTotalCount("Omnibox.AiModePageAction.IconSource", 0);
 }
 
 // Tests that fetchCustomBackground ignores duplicate requests for the same URL.

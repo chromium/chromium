@@ -69,9 +69,6 @@ AIModeButtonServiceIOS::AIModeButtonServiceIOS(
       favicon_loader_(favicon_loader),
       favicon_service_(favicon_service),
       image_fetcher_service_(image_fetcher_service) {
-  if (template_url_service_) {
-    template_url_service_observation_.Observe(template_url_service_);
-  }
   if (aim_eligibility_service_) {
     eligibility_subscription_ =
         aim_eligibility_service_->RegisterEligibilityChangedCallback(
@@ -90,7 +87,6 @@ AIModeButtonServiceIOS::~AIModeButtonServiceIOS() = default;
 
 void AIModeButtonServiceIOS::Shutdown() {
   favicon_fetch_weak_factory_.InvalidateWeakPtrs();
-  template_url_service_observation_.Reset();
   eligibility_subscription_ = {};
   ai_mode_button_subscription_ = {};
   template_url_service_ = nullptr;
@@ -127,16 +123,6 @@ base::CallbackListSubscription
 AIModeButtonServiceIOS::RegisterStateChangedCallback(
     base::RepeatingClosure callback) {
   return state_changed_callbacks_.Add(std::move(callback));
-}
-
-void AIModeButtonServiceIOS::OnTemplateURLServiceChanged() {
-  UpdateFavicon();
-  NotifyStateChanged();
-}
-
-void AIModeButtonServiceIOS::OnTemplateURLServiceShuttingDown() {
-  template_url_service_observation_.Reset();
-  template_url_service_ = nullptr;
 }
 
 void AIModeButtonServiceIOS::OnEligibilityChanged() {

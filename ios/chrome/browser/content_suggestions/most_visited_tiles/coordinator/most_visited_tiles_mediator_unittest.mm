@@ -4,8 +4,15 @@
 
 #import "ios/chrome/browser/content_suggestions/most_visited_tiles/coordinator/most_visited_tiles_mediator.h"
 
+#import <map>
+#import <memory>
+#import <string>
+#import <string_view>
+
+#import "base/check.h"
 #import "base/check_deref.h"
 #import "base/functional/bind.h"
+#import "base/ios/ios_util.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
@@ -19,9 +26,12 @@
 #import "components/ntp_tiles/ntp_tile.h"
 #import "components/ntp_tiles/section_type.h"
 #import "components/omnibox/browser/mock_aim_eligibility_service.h"
+#import "components/omnibox/common/omnibox_features.h"
 #import "components/search_engines/ai_mode_button_service.h"
+#import "components/search_engines/template_url.h"
 #import "components/search_engines/template_url_service.h"
 #import "ios/chrome/browser/aim/model/ai_mode_button_service_ios.h"
+#import "ios/chrome/browser/content_suggestions/coordinator/content_suggestions_delegate.h"
 #import "ios/chrome/browser/content_suggestions/model/content_suggestions_metrics_recorder.h"
 #import "ios/chrome/browser/content_suggestions/most_visited_tiles/ui/most_visited_item.h"
 #import "ios/chrome/browser/content_suggestions/most_visited_tiles/ui/most_visited_tile_view.h"
@@ -31,6 +41,7 @@
 #import "ios/chrome/browser/favicon/model/ios_chrome_large_icon_cache_factory.h"
 #import "ios/chrome/browser/favicon/model/ios_chrome_large_icon_service_factory.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
+#import "ios/chrome/browser/menu/public/menu_histograms.h"
 #import "ios/chrome/browser/menu/ui_bundled/browser_action_factory.h"
 #import "ios/chrome/browser/metrics/model/constants.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_actions_delegate.h"
@@ -41,6 +52,8 @@
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/url_loading/model/fake_url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
@@ -48,6 +61,7 @@
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
@@ -232,6 +246,34 @@ class MostVisitedTilesMediatorTest : public PlatformTest {
 
   void set_captured_observer(ntp_tiles::MostVisitedSites::Observer* observer) {
     captured_observer_ = observer;
+  }
+
+  // Delivers a single personalized tile to the mediator's observer.
+  void DeliverPersonalizedTile(std::u16string_view title,
+                               std::string_view url,
+                               ntp_tiles::TileSource source) {
+    CHECK(captured_observer_);
+    ntp_tiles::NTPTile tile;
+    tile.title = std::u16string(title);
+    tile.url = GURL(url);
+    tile.source = source;
+    std::map<ntp_tiles::SectionType, ntp_tiles::NTPTilesVector> sections = {
+        {ntp_tiles::SectionType::PERSONALIZED, {tile}},
+    };
+    captured_observer_->OnURLsAvailable(/*is_user_triggered=*/false, sections);
+  }
+
+  // Adds a `TemplateURL` to the profile's `TemplateURLService`.
+  TemplateURL* AddTemplateURL(std::u16string_view short_name,
+                              std::u16string_view keyword,
+                              std::string_view url) {
+    TemplateURLService* template_url_service =
+        ios::TemplateURLServiceFactory::GetForProfile(profile_.get());
+    TemplateURLData data;
+    data.SetShortName(short_name);
+    data.SetKeyword(keyword);
+    data.SetURL(std::string(url));
+    return template_url_service->Add(std::make_unique<TemplateURL>(data));
   }
 
   id mock_action_factory() {
@@ -642,4 +684,276 @@ TEST_F(MostVisitedTilesMediatorTest,
             mediator_.mostVisitedConfig.mostVisitedItems[0].source);
   EXPECT_EQ(regular_top_tile.url,
             mediator_.mostVisitedConfig.mostVisitedItems[1].URL);
+}
+
+// Tests that a `MostVisitedTileView` configured with the mediator's
+// accessibility custom actions is deallocated even while all returned actions
+// are retained by the caller, and that invoking a stale Share action after
+// deallocation is a safe no-op.
+TEST_F(MostVisitedTilesMediatorTest,
+       TestTileViewDeallocatedWithAccessibilityCustomActions) {
+  CreateMediator();
+  id mock_gemini_handler = OCMProtocolMock(@protocol(GeminiCommands));
+  [browser_->GetCommandDispatcher()
+      startDispatchingToTarget:mock_gemini_handler
+                   forProtocol:@protocol(GeminiCommands)];
+  mediator_.actionFactory = [[BrowserActionFactory alloc]
+      initWithBrowser:browser_.get()
+             scenario:kMenuScenarioHistogramMostVisitedEntry];
+
+  id mock_delegate = OCMProtocolMock(@protocol(ContentSuggestionsDelegate));
+  mediator_.contentSuggestionsDelegate = mock_delegate;
+
+  DeliverPersonalizedTile(u"Chromium", "https://www.chromium.org/",
+                          ntp_tiles::TileSource::TOP_SITES);
+  NSArray<MostVisitedItem*>* items =
+      mediator_.mostVisitedConfig.mostVisitedItems;
+  ASSERT_EQ(1U, items.count);
+
+  NSString* share_title = l10n_util::GetNSString(IDS_IOS_SHARE_BUTTON_LABEL);
+  __weak MostVisitedTileView* weak_tile_view = nil;
+  NSArray<UIAccessibilityCustomAction*>* retained_actions = nil;
+  UIAccessibilityCustomAction* share_action = nil;
+  @autoreleasepool {
+    MostVisitedItem* item = items[0];
+    MostVisitedTileView* tile_view =
+        [[MostVisitedTileView alloc] initWithConfiguration:item];
+    retained_actions = tile_view.accessibilityCustomActions;
+    const NSUInteger expected_action_count =
+        base::ios::IsMultipleScenesSupported() ? 7u : 6u;
+    ASSERT_EQ(retained_actions.count, expected_action_count);
+    for (UIAccessibilityCustomAction* action in retained_actions) {
+      if ([action.name isEqualToString:share_title]) {
+        share_action = action;
+        break;
+      }
+    }
+    ASSERT_NE(share_action, nil);
+    weak_tile_view = tile_view;
+  }
+  EXPECT_EQ(weak_tile_view, nil);
+
+  // Invoking the retained Share action after the tile view is deallocated must
+  // not attempt to present a share sheet anchored at a nil view.
+  OCMReject([[mock_delegate ignoringNonObjectArgs] shareURL:GURL()
+                                                      title:[OCMArg any]
+                                                   fromView:[OCMArg any]]);
+  UIAccessibilityCustomActionHandler share_callback =
+      share_action.actionHandler;
+  ASSERT_NE(share_callback, nil);
+  EXPECT_TRUE(share_callback(share_action));
+  EXPECT_OCMOCK_VERIFY(mock_delegate);
+}
+
+// Tests that `MostVisitedTileView` computes accessibility custom actions lazily
+// when queried rather than eagerly during configuration, and safely returns an
+// empty array when unconfigured.
+TEST_F(MostVisitedTilesMediatorTest,
+       TestTileViewComputesAccessibilityCustomActionsLazily) {
+  MostVisitedTileView* unconfigured_tile_view =
+      [[MostVisitedTileView alloc] initWithFrame:CGRectZero];
+  EXPECT_EQ(0U, unconfigured_tile_view.accessibilityCustomActions.count);
+
+  id mock_actions_provider =
+      OCMStrictProtocolMock(@protocol(ContentSuggestionsActionsProvider));
+  MostVisitedItem* item = [[MostVisitedItem alloc] init];
+  item.title = @"Chromium";
+  item.URL = GURL("https://www.chromium.org/");
+  item.actionsProvider = mock_actions_provider;
+
+  // Configuring the tile view must not eagerly query accessibility actions
+  // (a strict mock fails if any unexpected method is called).
+  MostVisitedTileView* tile_view =
+      [[MostVisitedTileView alloc] initWithConfiguration:item];
+
+  UIAccessibilityCustomAction* custom_action =
+      [[UIAccessibilityCustomAction alloc]
+           initWithName:@"Test Action"
+          actionHandler:^BOOL(UIAccessibilityCustomAction* action) {
+            return YES;
+          }];
+  OCMExpect([mock_actions_provider
+                accessibilityCustomActionsForItem:[OCMArg any]
+                                         fromView:tile_view])
+      .andReturn(@[ custom_action ]);
+  NSArray<UIAccessibilityCustomAction*>* actions =
+      tile_view.accessibilityCustomActions;
+  EXPECT_EQ(1U, actions.count);
+  EXPECT_OCMOCK_VERIFY(mock_actions_provider);
+}
+
+// Tests that VoiceOver reordering triggered via `MostVisitedTileView`'s lazy
+// `accessibilityCustomActions` (which passes a copied `MostVisitedItem`) works
+// in `AimButtonRefactorArm::kAimAsMvt`.
+TEST_F(MostVisitedTilesMediatorTest,
+       TestAccessibilityCustomActionsMoveThroughTileViewInAimAsMvt) {
+  feature_list_.InitAndEnableFeatureWithParameters(
+      kAimButtonRefactor,
+      {{kAimButtonRefactorArmParam, base::NumberToString(static_cast<int>(
+                                        AimButtonRefactorArm::kAimAsMvt))}});
+
+  SetUpAIModeButtonService(/*initial_eligibility=*/true);
+  ASSERT_TRUE(ai_mode_button_service_ios_->IsButtonAvailable());
+
+  CreateMediator(ai_mode_button_service_ios_.get());
+  DeliverPersonalizedTile(u"Pinned", "https://www.pinned.example/",
+                          ntp_tiles::TileSource::CUSTOM_LINKS);
+
+  NSArray<MostVisitedItem*>* items =
+      mediator_.mostVisitedConfig.mostVisitedItems;
+  ASSERT_EQ(2U, items.count);
+  MostVisitedItem* aim_item = items[0];
+  ASSERT_EQ(ntp_tiles::TileSource::AI_MODE, aim_item.source);
+  ASSERT_EQ(ntp_tiles::TileSource::CUSTOM_LINKS, items[1].source);
+
+  MostVisitedTileView* tile_view =
+      [[MostVisitedTileView alloc] initWithConfiguration:aim_item];
+  NSString* move_right_title =
+      l10n_util::GetNSString(IDS_IOS_CONTENT_SUGGESTIONS_MOVE_RIGHT);
+  UIAccessibilityCustomAction* move_right_action = nil;
+  for (UIAccessibilityCustomAction* action in tile_view
+           .accessibilityCustomActions) {
+    if ([action.name isEqualToString:move_right_title]) {
+      move_right_action = action;
+      break;
+    }
+  }
+  ASSERT_NE(move_right_action, nil);
+  UIAccessibilityCustomActionHandler move_right_callback =
+      move_right_action.actionHandler;
+  ASSERT_NE(move_right_callback, nil);
+  EXPECT_TRUE(move_right_callback(move_right_action));
+
+  NSArray<MostVisitedItem*>* reordered_items =
+      mediator_.mostVisitedConfig.mostVisitedItems;
+  ASSERT_EQ(2U, reordered_items.count);
+  EXPECT_EQ(ntp_tiles::TileSource::CUSTOM_LINKS, reordered_items[0].source);
+  EXPECT_EQ(ntp_tiles::TileSource::AI_MODE, reordered_items[1].source);
+  EXPECT_EQ(1, profile_->GetPrefs()->GetInteger(
+                   prefs::kIosMostVisitedAiModeTileIndex));
+}
+
+// Tests that querying `accessibilityCustomActions` on a `MostVisitedTileView`
+// after the mediator has been disconnected returns an empty array safely.
+TEST_F(MostVisitedTilesMediatorTest,
+       TestAccessibilityCustomActionsEmptyAfterDisconnect) {
+  CreateMediator();
+  DeliverPersonalizedTile(u"Chromium", "https://www.chromium.org/",
+                          ntp_tiles::TileSource::TOP_SITES);
+  NSArray<MostVisitedItem*>* items =
+      mediator_.mostVisitedConfig.mostVisitedItems;
+  ASSERT_EQ(1U, items.count);
+
+  MostVisitedItem* item = items[0];
+  MostVisitedTileView* tile_view =
+      [[MostVisitedTileView alloc] initWithConfiguration:item];
+
+  // Clear `captured_observer_` before disconnecting because `-disconnect`
+  // destroys `_mostVisitedBridge` (the observed pointer).
+  set_captured_observer(nullptr);
+  [mediator_ disconnect];
+  EXPECT_EQ(0U, tile_view.accessibilityCustomActions.count);
+}
+
+// Tests that unrelated `TemplateURLService` mutations do not rebuild Most
+// Visited Tiles or log extra icon metrics while the virtual AI Mode tile is
+// shown, whereas a real DSE config change does rebuild the tile.
+TEST_F(MostVisitedTilesMediatorTest,
+       TestAIMTileNotRebuiltOnUnrelatedTemplateURLUpdate) {
+  feature_list_.InitWithFeaturesAndParameters(
+      {{kAimButtonRefactor,
+        {{kAimButtonRefactorArmParam, base::NumberToString(static_cast<int>(
+                                          AimButtonRefactorArm::kAimAsMvt))}}},
+       {omnibox::kAim3pEntrypoint, {{"Aim3pEntrypointDebug", "true"}}}},
+      {});
+
+  SetUpAIModeButtonService(/*initial_eligibility=*/true);
+  ON_CALL(*mock_aim_eligibility_service_, IsAimAllowedByFeatureAndPolicy())
+      .WillByDefault(testing::Return(true));
+  ASSERT_TRUE(ai_mode_button_service_ios_->IsButtonAvailable());
+
+  CreateMediator(ai_mode_button_service_ios_.get());
+
+  id mock_consumer = OCMProtocolMock(@protocol(ContentSuggestionsConsumer));
+  mediator_.consumer = mock_consumer;
+
+  base::HistogramTester histogram_tester;
+
+  OCMExpect([mock_consumer setMostVisitedTilesConfig:[OCMArg any]]);
+  DeliverPersonalizedTile(u"Chromium", "https://www.chromium.org/",
+                          ntp_tiles::TileSource::TOP_SITES);
+  EXPECT_OCMOCK_VERIFY(mock_consumer);
+  NSArray<MostVisitedItem*>* items =
+      mediator_.mostVisitedConfig.mostVisitedItems;
+  ASSERT_EQ(2U, items.count);
+  ASSERT_EQ(ntp_tiles::TileSource::AI_MODE, items[0].source);
+  histogram_tester.ExpectUniqueSample(
+      "Omnibox.AiModePageAction.IconSource",
+      AIModeButtonServiceIOS::IconSource::kVectorIcon, 1);
+
+  OCMReject([mock_consumer setMostVisitedTilesConfig:[OCMArg any]]);
+
+  // Unrelated `TemplateURLService` mutation should not rebuild the tiles or log
+  // extra icon metrics.
+  AddTemplateURL(u"Other", u"other",
+                 "https://www.other.com/search?q={searchTerms}");
+
+  EXPECT_OCMOCK_VERIFY(mock_consumer);
+  histogram_tester.ExpectUniqueSample(
+      "Omnibox.AiModePageAction.IconSource",
+      AIModeButtonServiceIOS::IconSource::kVectorIcon, 1);
+
+  // Switching to a 3P DSE with a distinct AIM config while the tile remains
+  // available should rebuild the tiles with the updated title.
+  TemplateURL* bing_template_url = AddTemplateURL(
+      u"Bing", u"bing", "https://www.bing.com/search?q={searchTerms}");
+
+  mock_consumer = OCMProtocolMock(@protocol(ContentSuggestionsConsumer));
+  mediator_.consumer = mock_consumer;
+  OCMExpect([mock_consumer setMostVisitedTilesConfig:[OCMArg any]]);
+  TemplateURLService* template_url_service =
+      ios::TemplateURLServiceFactory::GetForProfile(profile_.get());
+  template_url_service->SetUserSelectedDefaultSearchProvider(bing_template_url);
+  EXPECT_OCMOCK_VERIFY(mock_consumer);
+  NSArray<MostVisitedItem*>* updated_items =
+      mediator_.mostVisitedConfig.mostVisitedItems;
+  ASSERT_EQ(2U, updated_items.count);
+  MostVisitedItem* updated_aim_item = updated_items[0];
+  EXPECT_EQ(ntp_tiles::TileSource::AI_MODE, updated_aim_item.source);
+  EXPECT_NSEQ(@"AI Mode for Bing (ĄÜÔ)", updated_aim_item.title);
+}
+
+// Tests that firing the AIM eligibility callback without changing eligibility,
+// title, or icon does not rebuild Most Visited Tiles when the virtual AI Mode
+// tile is already shown on Google DSE.
+TEST_F(MostVisitedTilesMediatorTest,
+       TestAIMTileNotRebuiltOnNoOpEligibilityUpdate) {
+  feature_list_.InitAndEnableFeatureWithParameters(
+      kAimButtonRefactor,
+      {{kAimButtonRefactorArmParam, base::NumberToString(static_cast<int>(
+                                        AimButtonRefactorArm::kAimAsMvt))}});
+
+  SetUpAIModeButtonService(/*initial_eligibility=*/true);
+  ASSERT_TRUE(ai_mode_button_service_ios_->IsButtonAvailable());
+  ASSERT_TRUE(aim_eligibility_callback_);
+
+  CreateMediator(ai_mode_button_service_ios_.get());
+
+  id mock_consumer = OCMProtocolMock(@protocol(ContentSuggestionsConsumer));
+  mediator_.consumer = mock_consumer;
+
+  OCMExpect([mock_consumer setMostVisitedTilesConfig:[OCMArg any]]);
+  DeliverPersonalizedTile(u"Chromium", "https://www.chromium.org/",
+                          ntp_tiles::TileSource::TOP_SITES);
+  EXPECT_OCMOCK_VERIFY(mock_consumer);
+  NSArray<MostVisitedItem*>* items =
+      mediator_.mostVisitedConfig.mostVisitedItems;
+  ASSERT_EQ(2U, items.count);
+  ASSERT_EQ(ntp_tiles::TileSource::AI_MODE, items[0].source);
+
+  // Firing the eligibility callback with no visible change must not rebuild
+  // the Most Visited Tiles collection view.
+  OCMReject([mock_consumer setMostVisitedTilesConfig:[OCMArg any]]);
+  aim_eligibility_callback_.Run();
+  EXPECT_OCMOCK_VERIFY(mock_consumer);
 }

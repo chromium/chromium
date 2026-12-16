@@ -156,10 +156,6 @@ constexpr CGFloat kMostVisitedFaviconWidth = 24.0;
   self.accessibilityTraits =
       item ? UIAccessibilityTraitButton : UIAccessibilityTraitNone;
   self.actionsProvider = item.actionsProvider;
-  self.accessibilityCustomActions =
-      item ? [self.actionsProvider accessibilityCustomActionsForItem:item
-                                                            fromView:self]
-           : @[];
   if (item) {
     if (item.source == ntp_tiles::TileSource::AI_MODE) {
       [self configureAIMIconViewWithImage:item.attributes.faviconImage];
@@ -193,6 +189,17 @@ constexpr CGFloat kMostVisitedFaviconWidth = 24.0;
   self.tapRecognizer = tapRecognizer;
   [self addGestureRecognizer:tapRecognizer];
   tapRecognizer.enabled = YES;
+}
+
+#pragma mark - UIAccessibilityAction
+
+- (NSArray<UIAccessibilityCustomAction*>*)accessibilityCustomActions {
+  MostVisitedItem* item = [self mostVisitedItem];
+  id<ContentSuggestionsActionsProvider> actionsProvider = self.actionsProvider;
+  return item && actionsProvider
+             ? [actionsProvider accessibilityCustomActionsForItem:item
+                                                         fromView:self]
+             : @[];
 }
 
 #pragma mark - UIContextMenuInteractionDelegate
