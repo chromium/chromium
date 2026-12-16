@@ -1239,6 +1239,8 @@ TEST_P(NavigationManagerTest, ReloadRendererPendingItemWithOriginalType) {
   GURL expected_original_url = GURL("http://www.url.com/original");
   navigation_manager()->GetPendingItem()->SetOriginalRequestURL(
       expected_original_url);
+  navigation_manager()->GetPendingItem()->SetVirtualURL(
+      GURL("http://www.url.com/virtual"));
 
   EXPECT_CALL(navigation_manager_delegate(), Reload()).Times(1);
   navigation_manager()->Reload(web::ReloadType::ORIGINAL_REQUEST_URL,
@@ -1247,6 +1249,8 @@ TEST_P(NavigationManagerTest, ReloadRendererPendingItemWithOriginalType) {
   ASSERT_TRUE(navigation_manager()->GetPendingItem());
   EXPECT_EQ(expected_original_url,
             navigation_manager()->GetPendingItem()->GetURL());
+  EXPECT_EQ(expected_original_url,
+            navigation_manager()->GetPendingItem()->GetVirtualURL());
 }
 
 // Tests that calling `Reload` with web::ReloadType::ORIGINAL_REQUEST_URL
@@ -1262,6 +1266,8 @@ TEST_P(NavigationManagerTest, ReloadUserPendingItemWithOriginalType) {
   GURL expected_original_url = GURL("http://www.url.com/original");
   navigation_manager()->GetPendingItem()->SetOriginalRequestURL(
       expected_original_url);
+  navigation_manager()->GetPendingItem()->SetVirtualURL(
+      GURL("http://www.url.com/virtual"));
 
   EXPECT_CALL(navigation_manager_delegate(), Reload()).Times(1);
   navigation_manager()->Reload(web::ReloadType::ORIGINAL_REQUEST_URL,
@@ -1270,6 +1276,8 @@ TEST_P(NavigationManagerTest, ReloadUserPendingItemWithOriginalType) {
   ASSERT_TRUE(navigation_manager()->GetPendingItem());
   EXPECT_EQ(expected_original_url,
             navigation_manager()->GetPendingItem()->GetURL());
+  EXPECT_EQ(expected_original_url,
+            navigation_manager()->GetPendingItem()->GetVirtualURL());
 }
 
 // Tests that calling `Reload` with web::ReloadType::ORIGINAL_REQUEST_URL
@@ -1294,6 +1302,8 @@ TEST_P(NavigationManagerTest, ReloadLastCommittedItemWithOriginalType) {
   ASSERT_TRUE(navigation_manager()->GetPendingItem());
   navigation_manager()->GetPendingItem()->SetOriginalRequestURL(
       expected_original_url);
+  navigation_manager()->GetPendingItem()->SetVirtualURL(
+      GURL("http://www.url.com/1/virtual"));
 
   [mock_wk_list_ setCurrentURL:@"http://www.url.com/1/original"
                   backListURLs:@[ @"http://www.url.com/0" ]
@@ -1307,6 +1317,8 @@ TEST_P(NavigationManagerTest, ReloadLastCommittedItemWithOriginalType) {
   ASSERT_TRUE(navigation_manager()->GetLastCommittedItem());
   EXPECT_EQ(expected_original_url,
             navigation_manager()->GetLastCommittedItem()->GetURL());
+  EXPECT_EQ(expected_original_url,
+            navigation_manager()->GetLastCommittedItem()->GetVirtualURL());
 }
 
 // Tests that calling `Reload` with web::ReloadType::ORIGINAL_REQUEST_URL
@@ -1332,6 +1344,8 @@ TEST_P(NavigationManagerTest,
   ASSERT_TRUE(navigation_manager()->GetPendingItem());
   navigation_manager()->GetPendingItem()->SetOriginalRequestURL(
       expected_original_url);
+  navigation_manager()->GetPendingItem()->SetVirtualURL(
+      GURL("http://www.url.com/1/virtual"));
 
   [mock_wk_list_ setCurrentURL:@"http://www.url.com/1/original"
                   backListURLs:@[ @"http://www.url.com/0" ]
@@ -1361,6 +1375,34 @@ TEST_P(NavigationManagerTest,
   ASSERT_TRUE(navigation_manager()->GetLastCommittedItem());
   EXPECT_EQ(expected_original_url,
             navigation_manager()->GetLastCommittedItem()->GetURL());
+  EXPECT_EQ(expected_original_url,
+            navigation_manager()->GetLastCommittedItem()->GetVirtualURL());
+}
+
+// Tests that calling `Reload` with `web::ReloadType::ORIGINAL_REQUEST_URL`
+// preserves a custom virtual URL when no redirect occurred.
+TEST_P(NavigationManagerTest,
+       ReloadWithOriginalTypePreservesVirtualURLWithoutRedirect) {
+  GURL url("http://www.url.com/0");
+  GURL virtual_url("http://www.url.com/virtual");
+  navigation_manager()->AddPendingItem(
+      url, Referrer(), ui::PAGE_TRANSITION_TYPED,
+      web::NavigationInitiationType::BROWSER_INITIATED,
+      /*is_post_navigation=*/false, /*is_error_navigation=*/false,
+      web::HttpsUpgradeType::kNone);
+  ASSERT_TRUE(navigation_manager()->GetPendingItem());
+  navigation_manager()->GetPendingItem()->SetVirtualURL(virtual_url);
+  [mock_wk_list_ setCurrentURL:@"http://www.url.com/0"];
+  navigation_manager()->CommitPendingItem();
+
+  EXPECT_CALL(navigation_manager_delegate(), Reload()).Times(1);
+  navigation_manager()->Reload(web::ReloadType::ORIGINAL_REQUEST_URL,
+                               false /* check_for_repost */);
+
+  ASSERT_TRUE(navigation_manager()->GetLastCommittedItem());
+  EXPECT_EQ(url, navigation_manager()->GetLastCommittedItem()->GetURL());
+  EXPECT_EQ(virtual_url,
+            navigation_manager()->GetLastCommittedItem()->GetVirtualURL());
 }
 
 // Tests that ReloadWithUserAgentType triggers new navigation with the expected
@@ -1393,7 +1435,7 @@ TEST_P(NavigationManagerTest, ReloadWithUserAgentType) {
 }
 
 // Tests that ReloadWithUserAgentType reloads on the last committed item before
-// the redirect items.
+// the redirect items and does not retain the post-redirect virtual URL.
 TEST_P(NavigationManagerTest, ReloadWithUserAgentTypeOnRedirect) {
   GURL url("http://www.1.com");
   navigation_manager()->AddPendingItem(
@@ -1418,7 +1460,46 @@ TEST_P(NavigationManagerTest, ReloadWithUserAgentTypeOnRedirect) {
   navigation_manager()->ReloadWithUserAgentType(UserAgentType::DESKTOP);
 
   NavigationItem* pending_item = navigation_manager()->GetPendingItem();
+  ASSERT_TRUE(pending_item);
   EXPECT_EQ(url, pending_item->GetURL());
+  EXPECT_EQ(url, pending_item->GetVirtualURL());
+
+  // When the reload commits at the original request URL without redirecting,
+  // both URL and virtual URL must match the reloaded URL.
+  [mock_wk_list_
+        setCurrentURL:@"http://www.1.com"
+         backListURLs:@[ @"http://www.1.com", @"http://www.url.com/redirect" ]
+      forwardListURLs:nil];
+  navigation_manager()->CommitPendingItem();
+  NavigationItem* committed_item = navigation_manager()->GetLastCommittedItem();
+  ASSERT_TRUE(committed_item);
+  EXPECT_EQ(url, committed_item->GetURL());
+  EXPECT_EQ(url, committed_item->GetVirtualURL());
+}
+
+// Tests that `ReloadWithUserAgentType` reloads the original request URL after a
+// server redirect without retaining the post-redirect URL as virtual URL.
+TEST_P(NavigationManagerTest, ReloadWithUserAgentTypeOnServerRedirect) {
+  GURL original_url("http://www.1.com");
+  GURL redirect_url("http://www.redirect.com");
+  navigation_manager()->AddPendingItem(
+      original_url, Referrer(), ui::PAGE_TRANSITION_TYPED,
+      NavigationInitiationType::BROWSER_INITIATED,
+      /*is_post_navigation=*/false, /*is_error_navigation=*/false,
+      web::HttpsUpgradeType::kNone);
+  NavigationItem* item = navigation_manager()->GetPendingItem();
+  ASSERT_TRUE(item);
+  item->SetURL(redirect_url);
+  item->SetVirtualURL(redirect_url);
+  [mock_wk_list_ setCurrentURL:@"http://www.redirect.com"];
+  navigation_manager()->CommitPendingItem();
+
+  navigation_manager()->ReloadWithUserAgentType(UserAgentType::DESKTOP);
+
+  NavigationItem* pending_item = navigation_manager()->GetPendingItem();
+  ASSERT_TRUE(pending_item);
+  EXPECT_EQ(original_url, pending_item->GetURL());
+  EXPECT_EQ(original_url, pending_item->GetVirtualURL());
 }
 
 // Tests that ReloadWithUserAgentType reloads on the last committed item if
@@ -1437,7 +1518,9 @@ TEST_P(NavigationManagerTest, ReloadWithUserAgentTypeOnNewTabRedirect) {
   navigation_manager()->ReloadWithUserAgentType(UserAgentType::DESKTOP);
 
   NavigationItem* pending_item = navigation_manager()->GetPendingItem();
+  ASSERT_TRUE(pending_item);
   EXPECT_EQ(url, pending_item->GetURL());
+  EXPECT_EQ(url, pending_item->GetVirtualURL());
 }
 
 // Tests that app-specific URLs are not rewritten for renderer-initiated loads

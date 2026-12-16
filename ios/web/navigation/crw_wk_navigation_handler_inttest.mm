@@ -2,12 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import <atomic>
+#import <memory>
+
+#import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/scoped_observation.h"
+#import "base/strings/stringprintf.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
 #import "ios/web/common/features.h"
+#import "ios/web/common/user_agent.h"
 #import "ios/web/navigation/crw_wk_navigation_handler.h"
 #import "ios/web/public/navigation/https_upgrade_type.h"
 #import "ios/web/public/navigation/navigation_context.h"
@@ -22,6 +28,8 @@
 #import "net/base/apple/url_conversions.h"
 #import "net/test/embedded_test_server/default_handlers.h"
 #import "net/test/embedded_test_server/embedded_test_server.h"
+#import "net/test/embedded_test_server/http_request.h"
+#import "net/test/embedded_test_server/http_response.h"
 #import "url/url_constants.h"
 
 using base::test::ios::kWaitForPageLoadTimeout;
@@ -357,11 +365,110 @@ TEST_F(CRWKNavigationHandlerIntTest, VisibleItemDuringServerRedirect) {
       web_state()->GetNavigationManager()->GetVisibleItem();
   ASSERT_TRUE(visible_item);
   EXPECT_EQ(destination_url, visible_item->GetURL());
+  EXPECT_EQ(destination_url, visible_item->GetVirtualURL());
 
   NavigationItem* committed_item =
       web_state()->GetNavigationManager()->GetLastCommittedItem();
   ASSERT_TRUE(committed_item);
   EXPECT_EQ(destination_url, committed_item->GetURL());
+  EXPECT_EQ(destination_url, committed_item->GetVirtualURL());
+
+  // Updating the committed item's URL must also update `GetVirtualURL()`,
+  // verifying that committing a redirect does not pin a separate virtual URL.
+  committed_item->SetURL(redirect_url);
+  EXPECT_EQ(redirect_url, committed_item->GetVirtualURL());
+}
+
+// Tests that committing a server redirect clears any custom virtual URL that
+// was set on the initial load request.
+TEST_F(CRWKNavigationHandlerIntTest, ServerRedirectClearsCustomVirtualURL) {
+  ASSERT_TRUE(server_.Start());
+  GURL destination_url(server_.GetURL("/echoall"));
+  GURL redirect_url(
+      server_.GetURL("/server-redirect?" + destination_url.spec()));
+  GURL custom_virtual_url("https://virtual.example/");
+
+  NavigationManager::WebLoadParams params(redirect_url);
+  params.virtual_url = custom_virtual_url;
+  web_state()->GetNavigationManager()->LoadURLWithParams(params);
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      kWaitForPageLoadTimeout, ^bool {
+        return !web_state()->IsLoading() &&
+               web_state()->GetLastCommittedURL() == destination_url;
+      }));
+
+  NavigationItem* committed_item =
+      web_state()->GetNavigationManager()->GetLastCommittedItem();
+  ASSERT_TRUE(committed_item);
+  EXPECT_EQ(destination_url, committed_item->GetURL());
+  EXPECT_EQ(destination_url, committed_item->GetVirtualURL());
+  EXPECT_EQ(destination_url, web_state()->GetVisibleURL());
+}
+
+// Tests that `ReloadWithUserAgentType` after a one-shot cross-origin client
+// redirect does not preserve the post-redirect URL as the visible virtual URL
+// when the original URL renders content on reload (crbug.com/569663251).
+TEST_F(CRWKNavigationHandlerIntTest,
+       ReloadWithUserAgentAfterClientRedirectClearsVirtualURL) {
+  net::EmbeddedTestServer destination_server;
+  net::test_server::RegisterDefaultHandlers(&destination_server);
+  ASSERT_TRUE(destination_server.Start());
+  const GURL destination_url = destination_server.GetURL("localhost", "/echo");
+
+  server_.RegisterRequestHandler(base::BindRepeating(
+      [](std::atomic<int>* count, const GURL& target,
+         const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (request.relative_url != "/one-shot-client-redirect") {
+          return nullptr;
+        }
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_content_type("text/html; charset=utf-8");
+        if (count->fetch_add(1) == 0) {
+          response->set_content(base::StringPrintf(
+              "<!doctype html><html><head><script>"
+              "location.replace('%s');"
+              "</script></head><body>Redirecting</body></html>",
+              target.spec().c_str()));
+        } else {
+          response->set_content("<!doctype html><html><body>Reloaded Original "
+                                "Page</body></html>");
+        }
+        return response;
+      },
+      base::Owned(std::make_unique<std::atomic<int>>(0)), destination_url));
+  ASSERT_TRUE(server_.Start());
+
+  const GURL original_url = server_.GetURL("/one-shot-client-redirect");
+  test::LoadUrl(web_state(), original_url);
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      kWaitForPageLoadTimeout, ^bool {
+        return !web_state()->IsLoading() &&
+               web_state()->GetLastCommittedURL() == destination_url;
+      }));
+  ASSERT_TRUE(web_state()->GetNavigationManager()->GetLastCommittedItem());
+  EXPECT_EQ(original_url, web_state()
+                              ->GetNavigationManager()
+                              ->GetLastCommittedItem()
+                              ->GetOriginalRequestURL());
+
+  web_state()->GetNavigationManager()->ReloadWithUserAgentType(
+      UserAgentType::DESKTOP);
+  ASSERT_TRUE(test::WaitForWebViewContainingText(web_state(),
+                                                 "Reloaded Original Page"));
+
+  NavigationItem* visible_item =
+      web_state()->GetNavigationManager()->GetVisibleItem();
+  ASSERT_TRUE(visible_item);
+  EXPECT_EQ(original_url, visible_item->GetURL());
+  EXPECT_EQ(original_url, visible_item->GetVirtualURL());
+  EXPECT_EQ(original_url, web_state()->GetVisibleURL());
+
+  NavigationItem* committed_item =
+      web_state()->GetNavigationManager()->GetLastCommittedItem();
+  ASSERT_TRUE(committed_item);
+  EXPECT_EQ(original_url, committed_item->GetURL());
+  EXPECT_EQ(original_url, committed_item->GetVirtualURL());
 }
 
 }  // namespace web

@@ -2917,10 +2917,10 @@ NSError* SanitizeNavigationError(
   [self.delegate navigationHandlerDidStartLoading:self];
   std::unique_ptr<web::NavigationItemImpl> item = context->ReleaseItem();
   if (item && item->GetURL() != context->GetUrl()) {
-    if (item->GetVirtualURL() == item->GetURL()) {
-      item->SetVirtualURL(context->GetUrl());
-    }
+    // Update `URL` before `VirtualURL` so `NavigationItemImpl::SetVirtualURL()`
+    // clears any pinned virtual URL instead of pinning the committed URL.
     item->SetURL(context->GetUrl());
+    item->SetVirtualURL(context->GetUrl());
   }
   self.navigationManagerImpl->CommitPendingItem(std::move(item));
   if (context->IsLoadingHtmlString()) {

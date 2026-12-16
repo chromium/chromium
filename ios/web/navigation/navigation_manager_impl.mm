@@ -1006,7 +1006,12 @@ void NavigationManagerImpl::Reload(ReloadType reload_type,
     }
     DCHECK(reload_item);
 
-    reload_item->SetURL(reload_item->GetOriginalRequestURL());
+    const GURL& original_url = reload_item->GetOriginalRequestURL();
+    if (reload_item->GetURL() != original_url) {
+      reload_item->SetURL(original_url);
+      // Clear any stale virtual URL carried from a redirected document.
+      reload_item->SetVirtualURL(original_url);
+    }
   }
 
   if (!web_view_cache_.IsAttachedToWebView()) {
@@ -1041,8 +1046,12 @@ void NavigationManagerImpl::ReloadWithUserAgentType(
     reload_url = item_to_reload->GetVirtualURL();
   }
 
+  // Only preserve a custom virtual URL when reloading the same URL; after a
+  // redirect, `GetVirtualURL()` holds the post-redirect URL rather than a
+  // virtual alias for `reload_url`.
   WebLoadParams params(reload_url);
-  if (item_to_reload->GetVirtualURL() != reload_url) {
+  if (reload_url == item_to_reload->GetURL() &&
+      item_to_reload->GetVirtualURL() != reload_url) {
     params.virtual_url = item_to_reload->GetVirtualURL();
   }
   params.internal_scroll_to_text_fragment =

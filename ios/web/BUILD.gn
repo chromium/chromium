@@ -562,6 +562,7 @@ test("ios_web_inttests") {
     "//ios/web/annotations:inttests",
     "//ios/web/common",
     "//ios/web/common:uikit",
+    "//ios/web/common:user_agent",
     "//ios/web/common:web_view_creation_util",
     "//ios/web/download:download_inttests",
     "//ios/web/extension:inttests",
