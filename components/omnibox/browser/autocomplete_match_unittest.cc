@@ -1140,7 +1140,7 @@ TEST_F(AutocompleteMatchTest, BetterDuplicate) {
       create_match(featured_search_provider, 100,
                    omnibox::AutocompleteMatchType::kFeaturedEnterpriseSearch)));
 
-  // Prefer stater pack matches over other matches.
+  // Prefer starter pack matches over other matches.
   EXPECT_TRUE(AutocompleteMatch::BetterDuplicate(
       create_match(featured_search_provider, 100,
                    omnibox::AutocompleteMatchType::kStarterPack),
@@ -1150,6 +1150,31 @@ TEST_F(AutocompleteMatchTest, BetterDuplicate) {
       create_match(bookmark_provider, 500),
       create_match(featured_search_provider, 100,
                    omnibox::AutocompleteMatchType::kStarterPack)));
+
+  // Prefer featured agent extension search matches over non-featured matches,
+  // and yield to featured enterprise search and starter packs.
+  EXPECT_TRUE(AutocompleteMatch::BetterDuplicate(
+      create_match(
+          featured_search_provider, 100,
+          omnibox::AutocompleteMatchType::kFeaturedAgentExtensionSearch),
+      create_match(bookmark_provider, 500)));
+  EXPECT_FALSE(AutocompleteMatch::BetterDuplicate(
+      create_match(bookmark_provider, 500),
+      create_match(
+          featured_search_provider, 100,
+          omnibox::AutocompleteMatchType::kFeaturedAgentExtensionSearch)));
+  EXPECT_TRUE(AutocompleteMatch::BetterDuplicate(
+      create_match(featured_search_provider, 100,
+                   omnibox::AutocompleteMatchType::kFeaturedEnterpriseSearch),
+      create_match(
+          featured_search_provider, 500,
+          omnibox::AutocompleteMatchType::kFeaturedAgentExtensionSearch)));
+  EXPECT_TRUE(AutocompleteMatch::BetterDuplicate(
+      create_match(featured_search_provider, 100,
+                   omnibox::AutocompleteMatchType::kStarterPack),
+      create_match(
+          featured_search_provider, 500,
+          omnibox::AutocompleteMatchType::kFeaturedAgentExtensionSearch)));
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
   // Prefer entity matches.

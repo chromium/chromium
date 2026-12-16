@@ -147,7 +147,8 @@ ui::ImageModel OmniboxView::GetIcon(int dip_size,
     // code. In order to apply custom styling to the icon (e.g. colors), we
     // ignore this favicon in favor of using a vector icon which has better
     // styling support.
-    if (!AutocompleteMatch::IsStarterPackType(match.type)) {
+    if (!AutocompleteMatch::IsStarterPackType(match.type) &&
+        !AutocompleteMatch::IsFeaturedAgentExtensionSearchType(match.type)) {
       // For site suggestions, display site's favicon.
       favicon = controller()->client()->GetFaviconForPageUrl(
           match.destination_url, std::move(on_icon_fetched));

@@ -427,8 +427,12 @@ struct AutocompleteMatch {
   // Convenience function to check if `type` is featured Enterprise search.
   static bool IsFeaturedEnterpriseSearchType(Type type);
 
+  // Convenience function to check if `type` is featured agent extension search.
+  static bool IsFeaturedAgentExtensionSearchType(Type type);
+
   // Convenience function to check if `type` is featured search type, e.g.
-  // starter pack and featured site search engines created by policy.
+  // starter pack, featured site search engines created by policy, and featured
+  // agent extensions.
   static bool IsFeaturedSearchType(Type type);
 
   // Convenience function to check if `type` is preconnectable.

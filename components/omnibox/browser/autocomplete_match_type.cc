@@ -69,6 +69,7 @@ std::string AutocompleteMatchTypeToString(AutocompleteMatchType type) {
     "tab-group",
     "cross-device-tab",
     "recently-closed-tab",
+    "featured-agent-extension-search",
   });
   // clang-format on
   static_assert(strings.size() ==
@@ -185,6 +186,7 @@ std::u16string GetAccessibilityBaseLabel(const AutocompleteMatch& match,
       0,                                        // TAB_GROUP
       0,                                        // CROSS_DEVICE_TAB
       0,                                        // RECENTLY_CLOSED_TAB
+      0,  // FEATURED_AGENT_EXTENSION_SEARCH
   });
   static_assert(std::size(message_ids) ==
                     static_cast<size_t>(AutocompleteMatchType::kMaxValue) + 1,
