@@ -18,6 +18,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/types/optional_util.h"
@@ -31,6 +32,7 @@
 #include "chrome/browser/actor/transport/tab_context_item_uploader.h"
 #include "chrome/browser/actor/transport/yield_screenshot_capturer.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
+#include "chrome/browser/critical_actions/critical_action_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/actor_webui.mojom.h"
 #include "components/actor/core/actor_surface.h"
@@ -38,6 +40,7 @@
 #include "components/actor/core/task_source_info.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
+#include "components/critical_actions/core/browser/critical_action_service.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/gfx/geometry/size.h"
@@ -301,6 +304,35 @@ TaskSourceInfo BuildTaskSourceInfo(const proto::StartTaskRequest& request) {
   return TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator);
 }
 
+// Anchors critical actions logged for `task_id` to the Gemini turn that started
+// the task, if `request` has one.
+void SetConversationAnchor(Profile* profile,
+                           TaskId task_id,
+                           const proto::StartTaskRequest& request) {
+  const proto::ConversationContext& conversation_context =
+      request.conversation_context();
+  switch (conversation_context.source_case()) {
+    case proto::ConversationContext::kGemini:
+      break;
+    case proto::ConversationContext::SOURCE_NOT_SET:
+      return;
+  }
+  const proto::ConversationContext::GeminiConversation& gemini_conversation =
+      conversation_context.gemini();
+  // Linkouts need both IDs, so skip anchoring when either is missing.
+  if (gemini_conversation.conversation_id().empty() ||
+      gemini_conversation.turn_id().empty()) {
+    return;
+  }
+  critical_actions::CriticalActionService* critical_action_service =
+      critical_actions::CriticalActionFactory::GetForProfile(profile);
+  if (!critical_action_service) {
+    return;
+  }
+  critical_action_service->SetActorTaskConversationAnchorId(
+      base::NumberToString(task_id.value()), gemini_conversation.turn_id());
+}
+
 }  // namespace
 
 ActorKeyedServiceAdapter::ActorKeyedServiceAdapter(
@@ -455,6 +487,8 @@ void ActorKeyedServiceAdapter::StartTask(const proto::StartTaskRequest& request,
   if (request.capture_yield_screenshots()) {
     yield_screenshot_enabled_tasks_.insert(task_id);
   }
+
+  SetConversationAnchor(actor_service_->GetProfile(), task_id, request);
   response.set_status(proto::StartTaskResponse::STATUS_OK);
   std::move(callback).Run(task_id, std::move(response));
 }

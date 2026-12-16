@@ -8,15 +8,18 @@
 
 #include <array>
 #include <initializer_list>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/auto_reset.h"
 #include "base/callback_list.h"
 #include "base/check.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -25,7 +28,9 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -56,6 +61,7 @@
 #include "chrome/browser/actor/transport/actuation_yield_coordinator.h"
 #include "chrome/browser/actor/transport/tab_context_item_uploader.h"
 #include "chrome/browser/actor/transport/yield_screenshot_capturer.h"
+#include "chrome/browser/critical_actions/critical_action_factory.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
 #include "chrome/common/actor_webui.mojom.h"
@@ -72,6 +78,8 @@
 #include "components/browser_actuator/public/features.h"
 #include "components/browser_actuator/public/proto/browser_actuator_flow.pb.h"
 #include "components/browser_actuator/public/proto/logging_service.pb.h"
+#include "components/critical_actions/core/browser/critical_action_service.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
 #include "components/origin_gating/core/origin_gating_checker.h"
 #include "components/origin_gating/core/task_policy_config_slot.h"
@@ -83,6 +91,7 @@
 #include "components/sync_tab_context/mock_tab_context_sync_service.h"
 #include "components/sync_tab_context/upload_outcome.h"
 #include "components/tabs/public/mock_tab_interface.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
@@ -333,6 +342,147 @@ TEST_F(ActorKeyedServiceAdapterTest,
   ActorTask* task = actor_service_->GetTask(std::get<0>(future.Get()));
   ASSERT_TRUE(task);
   EXPECT_EQ(task->source_info().conversation, std::nullopt);
+}
+
+// Records the conversation anchor set for each actor task.
+class FakeCriticalActionService
+    : public critical_actions::CriticalActionService {
+ public:
+  explicit FakeCriticalActionService(const base::FilePath& db_path)
+      : critical_actions::CriticalActionService(
+            db_path,
+            base::ThreadPool::CreateSequencedTaskRunner({base::MayBlock()})) {}
+  ~FakeCriticalActionService() override = default;
+
+  void SetActorTaskConversationAnchorId(
+      std::string_view actor_task_id,
+      std::string_view conversation_anchor_id) override {
+    conversation_anchor_ids_[std::string(actor_task_id)] =
+        std::string(conversation_anchor_id);
+  }
+
+  const std::map<std::string, std::string>& conversation_anchor_ids() const {
+    return conversation_anchor_ids_;
+  }
+
+ private:
+  std::map<std::string, std::string> conversation_anchor_ids_;
+};
+
+class ActorKeyedServiceAdapterConversationAnchorTest
+    : public ActorKeyedServiceAdapterTest {
+ public:
+  void SetUp() override {
+    ActorKeyedServiceAdapterTest::SetUp();
+    critical_action_service_ = static_cast<FakeCriticalActionService*>(
+        critical_actions::CriticalActionFactory::GetInstance()
+            ->SetTestingFactoryAndUse(
+                profile_.get(),
+                base::BindOnce([](content::BrowserContext* context)
+                                   -> std::unique_ptr<KeyedService> {
+                  return std::make_unique<FakeCriticalActionService>(
+                      context->GetPath().AppendASCII("TestCriticalActions"));
+                })));
+  }
+
+  void TearDown() override {
+    critical_action_service_ = nullptr;
+    ActorKeyedServiceAdapterTest::TearDown();
+  }
+
+ protected:
+  raw_ptr<FakeCriticalActionService> critical_action_service_;
+};
+
+TEST_F(ActorKeyedServiceAdapterConversationAnchorTest,
+       StartTaskSetsConversationAnchorToGeminiTurnId) {
+  proto::StartTaskRequest request;
+  proto::ConversationContext::GeminiConversation* gemini_conversation =
+      request.mutable_conversation_context()->mutable_gemini();
+  gemini_conversation->set_conversation_id("conversation");
+  gemini_conversation->set_turn_id("turn");
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+
+  adapter_.StartTask(request, future.GetCallback());
+
+  const TaskId task_id = future.Get<0>();
+  EXPECT_THAT(critical_action_service_->conversation_anchor_ids(),
+              testing::ElementsAre(testing::Pair(
+                  base::NumberToString(task_id.value()), "turn")));
+}
+
+TEST_F(ActorKeyedServiceAdapterConversationAnchorTest,
+       StartTaskSkipsConversationAnchorWithoutTurnId) {
+  proto::StartTaskRequest request;
+  request.mutable_conversation_context()->mutable_gemini()->set_conversation_id(
+      "conversation");
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+
+  adapter_.StartTask(request, future.GetCallback());
+
+  ASSERT_EQ(future.Get<1>().status(), proto::StartTaskResponse::STATUS_OK);
+  EXPECT_TRUE(critical_action_service_->conversation_anchor_ids().empty());
+}
+
+TEST_F(ActorKeyedServiceAdapterConversationAnchorTest,
+       StartTaskSkipsConversationAnchorWithoutConversationId) {
+  proto::StartTaskRequest request;
+  request.mutable_conversation_context()->mutable_gemini()->set_turn_id("turn");
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+
+  adapter_.StartTask(request, future.GetCallback());
+
+  ASSERT_EQ(future.Get<1>().status(), proto::StartTaskResponse::STATUS_OK);
+  EXPECT_TRUE(critical_action_service_->conversation_anchor_ids().empty());
+}
+
+TEST_F(ActorKeyedServiceAdapterConversationAnchorTest,
+       StartTaskSkipsConversationAnchorWithoutGeminiContext) {
+  proto::StartTaskRequest request;
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+
+  adapter_.StartTask(request, future.GetCallback());
+
+  ASSERT_EQ(future.Get<1>().status(), proto::StartTaskResponse::STATUS_OK);
+  EXPECT_TRUE(critical_action_service_->conversation_anchor_ids().empty());
+}
+
+TEST_F(ActorKeyedServiceAdapterConversationAnchorTest,
+       StartTaskSkipsConversationAnchorWhenStartFails) {
+  proto::StartTaskRequest request;
+  proto::ConversationContext::GeminiConversation* gemini_conversation =
+      request.mutable_conversation_context()->mutable_gemini();
+  gemini_conversation->set_conversation_id("conversation");
+  gemini_conversation->set_turn_id("turn");
+  proto::TargetSurface* surface = request.add_target_surfaces();
+  surface->set_tab_id(9999);
+  surface->set_execution_mode(proto::TargetSurface::HEADED);
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+
+  adapter_.StartTask(request, future.GetCallback());
+
+  ASSERT_EQ(future.Get<1>().status(),
+            proto::StartTaskResponse::STATUS_TARGET_TAB_NOT_FOUND);
+  ASSERT_FALSE(future.Get<0>());
+  EXPECT_TRUE(critical_action_service_->conversation_anchor_ids().empty());
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       StartTaskSucceedsWithoutCriticalActionService) {
+  critical_actions::CriticalActionFactory::GetInstance()->SetTestingFactory(
+      profile_.get(),
+      base::BindOnce([](content::BrowserContext* context)
+                         -> std::unique_ptr<KeyedService> { return nullptr; }));
+  proto::StartTaskRequest request;
+  proto::ConversationContext::GeminiConversation* gemini_conversation =
+      request.mutable_conversation_context()->mutable_gemini();
+  gemini_conversation->set_conversation_id("conversation");
+  gemini_conversation->set_turn_id("turn");
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+
+  adapter_.StartTask(request, future.GetCallback());
+
+  EXPECT_EQ(future.Get<1>().status(), proto::StartTaskResponse::STATUS_OK);
 }
 
 TEST_F(ActorKeyedServiceAdapterTest, StartTaskPopulatesTitleAndBoundSurfaces) {
