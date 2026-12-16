@@ -1989,8 +1989,10 @@ public class FirstRunIntegrationTest {
             ensureDefaultSearchEnginePromoIsCurrentPage();
 
             int jumpCallCount = mScopedObserverData.jumpToPageCallback.getCallCount();
+            Profile profile =
+                    ThreadUtils.runOnUiThreadBlocking(mFirstRunActivity::getOriginalProfile);
             DefaultSearchEngineDialogHelperUtils.clickOnFirstEngine(
-                    mFirstRunActivity.findViewById(android.R.id.content));
+                    mFirstRunActivity.findViewById(android.R.id.content), profile);
             mScopedObserverData.jumpToPageCallback.waitForCallback(
                     "Failed trying to move past the search engine fragment", jumpCallCount);
 

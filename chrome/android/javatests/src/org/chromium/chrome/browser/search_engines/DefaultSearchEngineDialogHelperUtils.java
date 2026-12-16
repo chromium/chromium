@@ -16,7 +16,7 @@ import org.chromium.base.task.TaskTraits;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 
 /** Utilities for interacting with a {@link DefaultSearchEngineDialogHelper}. */
 public class DefaultSearchEngineDialogHelperUtils {
@@ -26,7 +26,7 @@ public class DefaultSearchEngineDialogHelperUtils {
     private static String sSelectedEngine;
 
     /** Clicks on the first search engine option available. */
-    public static void clickOnFirstEngine(final View rootView) {
+    public static void clickOnFirstEngine(final View rootView, Profile profile) {
         // Wait for the options to appear.
         CriteriaHelper.pollUiThread(
                 () -> {
@@ -64,8 +64,7 @@ public class DefaultSearchEngineDialogHelperUtils {
                 () ->
                         Assert.assertEquals(
                                 "Search engine wasn't set",
-                                TemplateUrlServiceFactory.getForProfile(
-                                                ProfileManager.getLastUsedRegularProfile())
+                                TemplateUrlServiceFactory.getForProfile(profile)
                                         .getDefaultSearchEngineTemplateUrl()
                                         .getKeyword(),
                                 sSelectedEngine));
