@@ -149,8 +149,8 @@ public class SettingsIaArmHelperTest {
                 groups.get(0).keys);
         assertEquals(
                 List.of(
-                        MainSettings.PREF_AUTOFILL_AND_PASSWORDS,
                         MainSettings.PREF_PRIVACY,
+                        MainSettings.PREF_AUTOFILL_AND_PASSWORDS,
                         MainSettings.PREF_CONTENT_SETTINGS,
                         MainSettings.PREF_SAFETY_HUB),
                 groups.get(1).keys);

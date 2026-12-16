@@ -421,14 +421,14 @@ public class MainSettingsFragmentTest {
     public void testSettingsIaReorganization_firstRowOfGroupAnnouncesGroupName() {
         startSettings();
 
-        // Autofill and passwords is the first row of the safety and protection group in every
-        // arm, followed by Privacy and security.
-        CharSequence firstRow = getRowAccessibilityLabel(MainSettings.PREF_AUTOFILL_AND_PASSWORDS);
+        // Privacy and security is the first row of the safety and protection group in every
+        // arm, followed by Autofill and passwords.
+        CharSequence firstRow = getRowAccessibilityLabel(MainSettings.PREF_PRIVACY);
         String groupName = mMainSettings.getString(R.string.prefs_group_safety_and_protection);
         assertTrue(
                 "Unexpected label: " + firstRow,
                 firstRow != null && firstRow.toString().startsWith(groupName + ", "));
-        assertNull(getRowAccessibilityLabel(MainSettings.PREF_PRIVACY));
+        assertNull(getRowAccessibilityLabel(MainSettings.PREF_AUTOFILL_AND_PASSWORDS));
     }
 
     @Test
