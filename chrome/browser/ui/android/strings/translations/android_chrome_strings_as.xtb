@@ -721,7 +721,6 @@
 <translation id="3810973564298564668">পৰিচালনা কৰক</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" />টা ডাউনল'ড মচা হ'ল</translation>
 <translation id="3823019343150397277">IBAN</translation>
-<translation id="3824259034819781947">ফাইল সংলগ্ন কৰক</translation>
 <translation id="38243391581572867">এই একাউণ্টটোত Lens উপলব্ধ নহয়।</translation>
 <translation id="38258275871320156">কেৱল সৰু ৱিণ্ড’ৰ বাবে উপলব্ধ</translation>
 <translation id="3826529618131025925">পৰামৰ্শৰ জাননীৰ অপ্ট-ইনৰ সহায় আৰু নিৰ্দেশনাৰ তলৰ শ্বীট</translation>
@@ -803,7 +802,6 @@
 <translation id="4150903149492129817">সুবিধাৰ বাবে নিৰ্মিত Chromeৰ নতুন ৰূপৰ পূৰ্বদৰ্শন কৰক</translation>
 <translation id="4162867837470729563">পূৰ্ণ উচ্চতাত খোলা শ্বেয়াৰ কৰাৰ বিকল্পৰ সূচী।</translation>
 <translation id="4165077084524712774">অধিক সঁজুলি</translation>
-<translation id="4169156312706405526">Driveৰ পৰা ফাইল সংলগ্ন কৰক</translation>
 <translation id="4170577491341606575">আপোনাৰ বস্তুসমূহ আহৰণ কৰি থকা হৈছে\u2026</translation>
 <translation id="4172051516777682613">সদায় দেখুৱাওক</translation>
 <translation id="4176838562184310003">Chrome সঠিকভাৱে শ্বাট ডাউন হোৱা নাছিল আৰু আপোনাৰ হেৰুওৱা ৱিণ্ড’ আৰু টেবসমূহ পুনঃস্থাপন কৰিবলৈ চেষ্টা কৰিব পাৰে। পুনঃস্থাপন কৰাৰ সময়ত কিছুমান ৱিণ্ড’ মিনিমাইজ কৰা হ’ব পাৰে।</translation>
@@ -926,7 +924,6 @@
 <translation id="4592634244097223647">Googleক এই প্ৰতিচ্ছবিৰ বিষয়ে সোধক</translation>
 <translation id="4594952190837476234">এই অফলাইন পৃষ্ঠাটো <ph name="CREATION_TIME" />ৰ আৰু এই পৃষ্ঠাটো অনলাইন সংস্কৰণতকৈ বেলেগ হ’ব পাৰে।</translation>
 <translation id="4595237294768457124">এটা নতুন টেবৰ পৃষ্ঠা খোলক</translation>
-<translation id="4595276580892809760">গেলাৰীৰ পৰা প্ৰতিচ্ছবি সংলগ্ন কৰক</translation>
 <translation id="4595805675102978678">Google একাউণ্ট সম্পৰ্কীয় আসোঁৱাহ</translation>
 <translation id="4599585406846903742">এখন পৃষ্ঠাৰ ভিউ</translation>
 <translation id="4601095002996233687">সন্দেহজনক ডাউনল’ডৰ বাবে বিস্তাৰিত স্কেনৰ সুবিধা</translation>
@@ -1467,7 +1464,6 @@
 <translation id="6636623428211296678">তলত অধিক ছেটিং অন্বেষণ কৰক অথবা এতিয়া শেষ কৰক</translation>
 <translation id="6637100877383020115">এপ্‌টো উন্নত কৰাত সহায় কৰিবলৈ, Chromeএ Googleলৈ ব্যৱহাৰ আৰু ক্ৰেশ্ব সম্পৰ্কীয় ডেটা পঠিয়ায়। <ph name="BEGIN_UMA_LINK" />পৰিচালনা কৰক<ph name="END_UMA_LINK" /></translation>
 <translation id="6640259500074236510">আপোনাৰ অত্যাৱশ্যকীয়সমূহ, একেবাৰে তলৰ টুলবাৰতে। আপুনি যিকোনো সময়তে <ph name="BEGIN_LINK" />ছেটিঙ<ph name="END_LINK" />ত পুনৰ সলনি কৰিব পাৰে।</translation>
-<translation id="6642299196749785472">টেব সংলগ্ন কৰক</translation>
 <translation id="6647441008198474441">আপুনি ইয়াৰ পাছত কি ছাইট চাব সেয়া অনুমান কৰিবলৈ আপুনি চোৱা URLসমূহ Googleলৈ পঠিওৱা হয়</translation>
 <translation id="6648977384226967773">{CONTACT,plural, =1{<ph name="CONTACT_PREVIEW" />\u2026 আৰু অন্য <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />টা}one{<ph name="CONTACT_PREVIEW" />\u2026 আৰু অন্য <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />টা}other{<ph name="CONTACT_PREVIEW" />\u2026 আৰু অন্য <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />টা}}</translation>
 <translation id="6659594942844771486">টেবত টিপক</translation>
@@ -1919,7 +1915,6 @@
 <translation id="8236917170563564587">তাৰ পৰিৱৰ্তে এই টেবটো শ্বেয়াৰ কৰক</translation>
 <translation id="8243077599929149377">আপোনাৰ ব্যৱহাৰকাৰীৰ নাম যোগ দিয়ক</translation>
 <translation id="8244387390464017490">নতুন টেবৰ পৃষ্ঠা কাষ্টমাইজ কৰক</translation>
-<translation id="8244444485683708655">কেমেৰাৰ পৰা চিত্ৰ সংলগ্ন কৰক</translation>
 <translation id="8250920743982581267">নথিপত্রসমূহ</translation>
 <translation id="8254205582828322729">পৰৱৰ্তী সময়ত আপুনি ছাইন ইন কৰোঁতে এই পাছৱৰ্ডটো সহজে ব্যৱহাৰ কৰিবলৈ ছেভ কৰকত টিপক</translation>
 <translation id="8257429805444572809"><ph name="DOMAIN" />ৰ পৰা আনছাবস্ক্ৰাইব কৰা হৈছে</translation>

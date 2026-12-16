@@ -721,7 +721,6 @@ Numai un utilizator care deține expresia ta de acces îți poate citi datele cr
 <translation id="3810973564298564668">Gestionează</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> descărcări șterse</translation>
 <translation id="3823019343150397277">IBAN</translation>
-<translation id="3824259034819781947">Atașează fișiere</translation>
 <translation id="38243391581572867">Lens nu este disponibil în acest cont.</translation>
 <translation id="38258275871320156">Disponibilă numai pentru ferestre mici</translation>
 <translation id="3826529618131025925">Foaia din partea de jos cu ajutor și instrucțiuni pentru activarea notificărilor cu sfaturi</translation>
@@ -803,7 +802,6 @@ Numai un utilizator care deține expresia ta de acces îți poate citi datele cr
 <translation id="4150903149492129817">Previzualizează noul aspect al browserului Chrome, creat pentru confort</translation>
 <translation id="4162867837470729563">Lista cu opțiuni de permitere a accesului la înălțimea completă.</translation>
 <translation id="4165077084524712774">Mai multe instrumente</translation>
-<translation id="4169156312706405526">Atașează fișiere din Drive</translation>
 <translation id="4170577491341606575">Se preiau elementele\u2026</translation>
 <translation id="4172051516777682613">Afișați întotdeauna</translation>
 <translation id="4176838562184310003">Chrome nu s-a închis corect și poate încerca să restabilească ferestrele și filele pierdute. Unele ferestre pot fi minimizate când se restabilesc.</translation>
@@ -926,7 +924,6 @@ Contul Google poate să ofere alte forme ale istoricului de navigare, cum ar fi 
 <translation id="4592634244097223647">Întreabă Google despre această imagine</translation>
 <translation id="4594952190837476234">Această pagină offline este din data de <ph name="CREATION_TIME" /> și poate fi diferită de versiunea online.</translation>
 <translation id="4595237294768457124">Deschide o pagină Filă nouă</translation>
-<translation id="4595276580892809760">Atașează imagini din galerie</translation>
 <translation id="4595805675102978678">Eroare de Cont Google</translation>
 <translation id="4599585406846903742">Afișare cu o pagină</translation>
 <translation id="4601095002996233687">Scanări detaliate pentru descărcările suspecte.</translation>
@@ -1467,7 +1464,6 @@ De exemplu, unele site-uri pot răspunde la această solicitare afișând anunț
 <translation id="6636623428211296678">Explorează mai multe dintre setările de mai jos sau finalizează acum</translation>
 <translation id="6637100877383020115">Pentru a contribui la îmbunătățirea aplicației, Chrome trimite date de utilizare și despre erori la Google. <ph name="BEGIN_UMA_LINK" />Gestionează<ph name="END_UMA_LINK" /></translation>
 <translation id="6640259500074236510">Elementele esențiale, direct în bara de instrumente de jos. Poți reveni oricând în <ph name="BEGIN_LINK" />setări<ph name="END_LINK" />.</translation>
-<translation id="6642299196749785472">Atașează file</translation>
 <translation id="6647441008198474441">Adresele URL pe care le accesezi sunt trimise la Google pentru a anticipa site-urile pe care le-ai putea accesa pe viitor</translation>
 <translation id="6648977384226967773">{CONTACT,plural, =1{<ph name="CONTACT_PREVIEW" />\u2026 și încă <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}few{<ph name="CONTACT_PREVIEW" />\u2026 și încă <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" />\u2026 și încă <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="6659594942844771486">Filă</translation>
@@ -1919,7 +1915,6 @@ Pentru a modifica această setare, <ph name="BEGIN_LINK" />șterge datele Chrome
 <translation id="8236917170563564587">Distribuie această filă</translation>
 <translation id="8243077599929149377">Adaugă-ți numele de utilizator</translation>
 <translation id="8244387390464017490">Personalizează Fila nouă</translation>
-<translation id="8244444485683708655">Atașează o fotografie din galeria camerei</translation>
 <translation id="8250920743982581267">Documente</translation>
 <translation id="8254205582828322729">Atinge Salvează pentru a folosi cu ușurință această parolă data viitoare când te conectezi</translation>
 <translation id="8257429805444572809">Te-ai dezabonat de la <ph name="DOMAIN" /></translation>

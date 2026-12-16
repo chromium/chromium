@@ -721,7 +721,6 @@
 <translation id="3810973564298564668">நிர்வகி</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> பதிவிறக்கங்கள் உள்ளன</translation>
 <translation id="3823019343150397277">IBAN</translation>
-<translation id="3824259034819781947">ஃபைல்களை இணை</translation>
 <translation id="38243391581572867">இந்தக் கணக்கின் மூலம் Lensஸைப் பயன்படுத்த முடியாது.</translation>
 <translation id="38258275871320156">சிறிய சாளரங்களுக்கு மட்டுமே கிடைக்கும்</translation>
 <translation id="3826529618131025925">உதவிக்குறிப்பு அறிவிப்புகளுக்கு ஒப்புதல் அளிப்பதற்கான உதவி மற்றும் வழிகாட்டுதலைக் காட்டும் கீழ்ப்புறச் சீட்டு</translation>
@@ -803,7 +802,6 @@
 <translation id="4150903149492129817">எளிய பயன்பாட்டிற்காக உருவாக்கப்பட்ட Chromeமின் புதிய தோற்றத்தைப் பாருங்கள்</translation>
 <translation id="4162867837470729563">பகிர்தல் விருப்பங்களுக்கான பட்டியல் முழுத் திரையில் காட்டப்படுகிறது.</translation>
 <translation id="4165077084524712774">கூடுதல் கருவிகள்</translation>
-<translation id="4169156312706405526">Driveவில் இருந்து ஃபைல்களை இணைக்கலாம்</translation>
 <translation id="4170577491341606575">உங்கள் தரவைப் பெறுகிறது\u2026</translation>
 <translation id="4172051516777682613">எப்போதும் காட்டு</translation>
 <translation id="4176838562184310003">Chrome சரியாக ஷட் டவுன் செய்யப்படவில்லை. நீங்கள் இழந்த சாளரங்களையும் பக்கங்களையும் மீட்டெடுக்க முயற்சிக்கலாம். மீட்டெடுக்கப்படும்போது சில சாளரங்கள் சிறிதாக்கப்படலாம்.</translation>
@@ -926,7 +924,6 @@
 <translation id="4592634244097223647">இந்தப் படம் பற்றி Googleளிடம் கேளுங்கள்</translation>
 <translation id="4594952190837476234"><ph name="CREATION_TIME" /> அன்று இந்த ஆஃப்லைன் பக்கம் உருவாக்கப்பட்டது. இது ஆன்லைன் பதிப்பிலிருந்து வேறுபடலாம்.</translation>
 <translation id="4595237294768457124">புதிய பக்கத்தைத் திறக்கவும்</translation>
-<translation id="4595276580892809760">கேலரியில் இருந்து படங்களை இணைக்கும்</translation>
 <translation id="4595805675102978678">Google கணக்குப் பிழை</translation>
 <translation id="4599585406846903742">ஒரு பக்கக் காட்சி</translation>
 <translation id="4601095002996233687">சந்தேகத்திற்கிடமான பதிவிறக்கங்களை விரிவாக ஸ்கேன் செய்யலாம்.</translation>
@@ -1467,7 +1464,6 @@
 <translation id="6636623428211296678">கூடுதல் அமைப்புகளைக் கீழே கண்டறியலாம் அல்லது இப்போது நிறைவுசெய்யலாம்</translation>
 <translation id="6637100877383020115">ஆப்ஸை மேம்படுத்த உதவுவதற்காக, உபயோகத் தரவையும் சிதைவுத் தரவையும் Googleளுக்கு Chrome அனுப்பும். <ph name="BEGIN_UMA_LINK" />நிர்வகியுங்கள்<ph name="END_UMA_LINK" /></translation>
 <translation id="6640259500074236510">உங்களுக்குத் தேவையானவை கீழ்ப்பட்டியில் கிடைக்கும். <ph name="BEGIN_LINK" />அமைப்புகளில்<ph name="END_LINK" /> எப்போது வேண்டுமானாலும் முந்தைய தோற்றத்திற்கு மாற்றிக்கொள்ளலாம்.</translation>
-<translation id="6642299196749785472">பக்கங்களை இணைக்கும்</translation>
 <translation id="6647441008198474441">நீங்கள் அடுத்து பார்வையிடக்கூடிய தளங்களைக் கணிப்பதற்காக, நீங்கள் பார்வையிடும் URLகள் Googleளுக்கு அனுப்பப்படும்</translation>
 <translation id="6648977384226967773">{CONTACT,plural, =1{<ph name="CONTACT_PREVIEW" />\u2026 மற்றும் <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> தொடர்பு}other{<ph name="CONTACT_PREVIEW" />\u2026 மற்றும் <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> தொடர்புகள்}}</translation>
 <translation id="6659594942844771486">Tab</translation>
@@ -1919,7 +1915,6 @@
 <translation id="8236917170563564587">இந்தப் பக்கத்தைப் பகிர்</translation>
 <translation id="8243077599929149377">பயனர்பெயரைச் சேர்த்தல்</translation>
 <translation id="8244387390464017490">பக்கத்தைப் பிரத்தியேகமாக்கு</translation>
-<translation id="8244444485683708655">கேமராவில் எடுத்த படங்களை இணைக்கும்</translation>
 <translation id="8250920743982581267">ஆவணங்கள்</translation>
 <translation id="8254205582828322729">அடுத்த முறை உள்நுழையும்போது இந்தக் கடவுச்சொல்லை எளிதாகப் பயன்படுத்த, சேமி என்பதைத் தட்டவும்</translation>
 <translation id="8257429805444572809"><ph name="DOMAIN" /> தளத்தில் இருந்து குழுவிலகிவிட்டீர்கள்</translation>

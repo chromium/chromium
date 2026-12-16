@@ -721,7 +721,6 @@
 <translation id="3810973564298564668">Кіраваць</translation>
 <translation id="3819178904835489326">Выдалена спамповак: <ph name="NUMBER_OF_DOWNLOADS" /></translation>
 <translation id="3823019343150397277">Нумар IBAN</translation>
-<translation id="3824259034819781947">Далучыць файлы</translation>
 <translation id="38243391581572867">Сэрвіс "Аб’ектыў" недаступны для гэтага ўліковага запісу.</translation>
 <translation id="38258275871320156">Даступна толькі для вокнаў малога памеру</translation>
 <translation id="3826529618131025925">Ніжні аркуш з прапановай і інструкцыямі па ўключэнні апавяшчэнняў з парадамі</translation>
@@ -803,7 +802,6 @@
 <translation id="4150903149492129817">Паглядзіце на новы зручны інтэрфейс Chrome</translation>
 <translation id="4162867837470729563">Спіс варыянтаў абагульвання разгорнуты на ўвесь экран.</translation>
 <translation id="4165077084524712774">Іншыя інструменты</translation>
-<translation id="4169156312706405526">Далучыць файлы з Дыска</translation>
 <translation id="4170577491341606575">Ідзе загрузка даных\u2026</translation>
 <translation id="4172051516777682613">Заўсёды паказваць</translation>
 <translation id="4176838562184310003">Браўзер Chrome завяршыў работу няправільна і можа паспрабаваць аднавіць страчаныя вокны і ўкладкі. Пры аднаўленні некаторыя вокны могуць згарнуцца.</translation>
@@ -926,7 +924,6 @@
 <translation id="4592634244097223647">Спытацца ў Google пра гэты відарыс</translation>
 <translation id="4594952190837476234">Гэта пазасеткавая старонка створана <ph name="CREATION_TIME" /> і можа адрознівацца ад сваёй інтэрнэт-версіі.</translation>
 <translation id="4595237294768457124">Адкрыйце старонку з новай укладкай.</translation>
-<translation id="4595276580892809760">Далучыць відарысы з галерэі</translation>
 <translation id="4595805675102978678">Памылка Уліковага запісу Google</translation>
 <translation id="4599585406846903742">Аднастаронкавы выгляд</translation>
 <translation id="4601095002996233687">Выконвае дэталёвую праверку падазроных спамповак.</translation>
@@ -1467,7 +1464,6 @@
 <translation id="6636623428211296678">Вы можаце азнаёміцца з іншымі наладамі ніжэй або завяршыць праверку</translation>
 <translation id="6637100877383020115">Chrome адпраўляе ў Google даныя пра збоі і выкарыстанне, якія дапамогуць палепшыць праграму. <ph name="BEGIN_UMA_LINK" />Кіраваць<ph name="END_UMA_LINK" /></translation>
 <translation id="6640259500074236510">Усё неабходнае – на панэлі інструментаў унізе. Вы можаце ў любы час вярнуцца да папярэдняга варыянта ў <ph name="BEGIN_LINK" />наладах<ph name="END_LINK" />.</translation>
-<translation id="6642299196749785472">Далучыць укладкі</translation>
 <translation id="6647441008198474441">URL-адрасы старонак, якія вы наведваеце, адпраўляюцца ў Google, каб прадказваць, якія сайты вы можаце наведаць далей</translation>
 <translation id="6648977384226967773">{CONTACT,plural, =1{<ph name="CONTACT_PREVIEW" />\u2026 і яшчэ <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}one{<ph name="CONTACT_PREVIEW" />\u2026 і яшчэ <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}few{<ph name="CONTACT_PREVIEW" />\u2026 і яшчэ <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}many{<ph name="CONTACT_PREVIEW" />\u2026 і яшчэ <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" />\u2026 і яшчэ <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="6659594942844771486">Укладка</translation>
@@ -1919,7 +1915,6 @@
 <translation id="8236917170563564587">Абагуліць гэту ўкладку</translation>
 <translation id="8243077599929149377">Дадайце сваё імя карыстальніка</translation>
 <translation id="8244387390464017490">Наладзіць старонку ўкладкі</translation>
-<translation id="8244444485683708655">Далучыць фота з камеры</translation>
 <translation id="8250920743982581267">Дакументы</translation>
 <translation id="8254205582828322729">Націсніце "Захаваць", каб лёгка скарыстаць гэты пароль пры наступным уваходзе ў сістэму.</translation>
 <translation id="8257429805444572809">Вы адпісаліся ад сайта <ph name="DOMAIN" /></translation>

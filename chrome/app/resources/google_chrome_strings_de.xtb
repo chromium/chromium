@@ -102,6 +102,7 @@
 <translation id="1896602904211344018">Chrome App herunterladen</translation>
 <translation id="1919130412786645364">Anmeldung in Chrome zulassen</translation>
 <translation id="1925069572871307609">Du benötigst Windows 10 Version 1809 oder höher, um zukünftige Google Chrome-Updates zu erhalten. Auf diesem Computer wird eine ältere Version von Windows 10 ausgeführt.</translation>
+<translation id="196082935038228643">Dein Konto in Chrome wieder in <ph name="USER_EMAIL" /> ändern?</translation>
 <translation id="1975069140856174874">Wenn du Chrome das nächste Mal auf deinem <ph name="DEVICE_TYPE" /> öffnest, erscheint ein Hinweis, wie du die besten Sicherheitsfunktionen von Google nutzen kannst.</translation>
 <translation id="1975400514743766362">Mit der Chrome App auf deinem <ph name="DEVICE_TYPE" /> die Sicherheitsfunktionen von Google unterwegs nutzen</translation>
 <translation id="1979600810166324878">Mit dem erweiterten Safe Browsing in Chrome für iOS bist du unterwegs besser geschützt</translation>
@@ -184,6 +185,7 @@ Wenn diese Seite nicht wie erwartet funktioniert, kannst du versuchen, die Optim
 <translation id="2747021967398957654">{count,plural, =1{Einige deiner Chrome-Daten wurden noch nicht in deinem Google-Konto gespeichert. Warte einige Minuten, bevor du dich abmeldest. Wenn du dich jetzt abmeldest, werden diese Daten (1 Element) gelöscht.}other{Einige deiner Chrome-Daten wurden noch nicht in deinem Google-Konto gespeichert. Warte einige Minuten, bevor du dich abmeldest. Wenn du dich jetzt abmeldest, werden diese Daten ({count} Elemente) gelöscht.}}</translation>
 <translation id="2753623023919742414">Zum Suchen klicken</translation>
 <translation id="2757826245013442432">{COUNT,plural, =0{Das erweiterte Sicherheitsprogramm erfordert, dass du Chrome neu startest, um ein Update durchzuführen}=1{Das erweiterte Sicherheitsprogramm erfordert, dass du Chrome neu startest, um ein Update durchzuführen. Dein Inkognitofenster wird nicht wieder geöffnet.}other{Das erweiterte Sicherheitsprogramm erfordert, dass du Chrome neu startest, um ein Update durchzuführen. Deine # Inkognitofenster werden nicht wieder geöffnet.}}</translation>
+<translation id="2774258043933839337">Wenn du <ph name="USER_EMAIL" /> nicht mehr als dein Konto in Chrome verwendest, kannst du auf deinem Tablet nicht mehr dort weitermachen, wo du aufgehört hast.</translation>
 <translation id="2797864378188255696">Wenn du dich mit <ph name="USER_EMAIL" /> in Google-Diensten wie Gmail oder YouTube anmeldest, kannst du dich mit demselben Konto automatisch in Chrome anmelden</translation>
 <translation id="2799162042226656283">Mein Chrome</translation>
 <translation id="2799223571221894425">Neu starten</translation>
@@ -218,6 +220,7 @@ Wenn diese Seite nicht wie erwartet funktioniert, kannst du versuchen, die Optim
 <translation id="304285957253771186">Achtung: Google Chrome kann nicht verhindern, dass dein Browser-Verlauf von Erweiterungen aufgezeichnet wird. Schalte diese Option aus, um die Erweiterung im isolierten Modus zu deaktivieren.</translation>
 <translation id="3045032126857188731">Übersetzte Sprache: <ph name="LANGUAGE" /></translation>
 <translation id="3047590466164881923">Feedback-Dialogfeld schließen</translation>
+<translation id="3053451595142418545">Wenn du beide Konten in Chrome verwenden möchtest, erstelle ein neues Profil.</translation>
 <translation id="306179102415443347">Mit dieser Verknüpfung gelangst du schnell zum Google Passwortmanager. Du kannst die Verknüpfung auf den Startbildschirm oder in den App Launcher deines Computers verschieben.</translation>
 <translation id="3065168410429928842">Chrome-Tab</translation>
 <translation id="3080151273017101988">Apps im Hintergrund ausführen, wenn Google Chrome geschlossen ist</translation>
@@ -320,6 +323,7 @@ Wenn diese Seite nicht wie erwartet funktioniert, kannst du versuchen, die Optim
 <translation id="4103543596018881622">Die Google Suche in Chrome wurde an die Symbolleiste angepinnt.</translation>
 <translation id="4110895483821904099">Neues Chrome-Profil einrichten</translation>
 <translation id="4111566860456076004">Chrome kann nicht überprüfen, woher diese Erweiterung stammt. Sie könnte unsicher sein. Entferne sie aus Chrome, damit sie deine Daten auf von dir besuchten Websites nicht mehr abrufen oder ändern kann, auch nicht personenbezogene Daten.</translation>
+<translation id="4148337376737923185">Hiermit wird festgelegt, wie der Browserverlauf mit deinen anderen Daten in Google-Diensten verwendet wird. Wenn du eine stärkere Personalisierung wünschst, aktiviere „Web- &amp; App-Aktivitäten“ und lege fest, dass der Chrome-Verlauf und die Chrome-Aktivitäten berücksichtigt werden sollen.</translation>
 <translation id="4148957013307229264">Installation wird ausgeführt...</translation>
 <translation id="4149882025268051530">Das Installationsprogramm konnte das Archiv nicht dekomprimieren. Lade Google Chrome erneut herunter.</translation>
 <translation id="415112847282352845">Wenn du auf allen deinen Geräten auf deine Adressen und andere Daten zugreifen möchtest, melde dich in Chrome an. Diese Adresse wird in deinem Google-Konto gespeichert, nachdem du dich angemeldet hast.</translation>
@@ -355,6 +359,7 @@ Wenn diese Seite nicht wie erwartet funktioniert, kannst du versuchen, die Optim
 <translation id="4440999670272408191">Sie können sie jederzeit entfernen. Chrome lädt sie möglicherweise automatisch wieder herunter, wenn eine Website oder eine Funktion sie benötigt.</translation>
 <translation id="4450664632294415862">Chrome – Netzwerkanmeldung – <ph name="PAGE_TITLE" /></translation>
 <translation id="4458462641685292929">In Google Chrome wird eine andere Aktion durchgeführt. Bitte versuche es später noch einmal.</translation>
+<translation id="4486932506039159635">Wenn du <ph name="USER_EMAIL" /> nicht mehr als dein Konto in Chrome verwendest, kannst du auf deinen anderen Geräten nicht mehr dort weitermachen, wo du aufgehört hast.</translation>
 <translation id="4493028449971051158">Fehler beim Starten: Bitte führe das Installationsprogramm als Administrator aus.</translation>
 <translation id="4501471624619070934">Fehler bei der Installation. Der Zugriff ist in diesem Land eingeschränkt.</translation>
 <translation id="4501839397124711198">Du kannst die Google Suche in der Seitenleiste anpinnen, um während des Surfens Fragen zu stellen</translation>
@@ -367,6 +372,7 @@ Wenn diese Seite nicht wie erwartet funktioniert, kannst du versuchen, die Optim
 <translation id="4608435347866444037">Dieses Bild mit Google Lens durchsuchen</translation>
 <translation id="4624065194742029982">Der Inkognitomodus von Chrome</translation>
 <translation id="4680828127924988555">Installation abbrechen</translation>
+<translation id="4708752532105362423">Wenn du <ph name="USER_EMAIL" /> nicht mehr als dein Konto in Chrome verwendest, kannst du auf deinem Smartphone nicht mehr dort weitermachen, wo du aufgehört hast.</translation>
 <translation id="4720851490453439956">Google Updater Internal Service</translation>
 <translation id="4724676981607797757">Die Installation ist aufgrund eines Fehlers mit einem nicht unterstützten Protokoll fehlgeschlagen.</translation>
 <translation id="4728575227883772061">Installation aufgrund von unbekanntem Fehler fehlgeschlagen. Falls Google Chrome bereits ausgeführt wird, schließe es und versuche es noch einmal.</translation>
@@ -400,6 +406,7 @@ Wenn diese Seite nicht wie erwartet funktioniert, kannst du versuchen, die Optim
 <translation id="5003967926796347400">Klicke auf „Google Passwortmanager“</translation>
 <translation id="5043786843026425788">Weitere Informationen zum Suchen mit Google Lens in Chrome</translation>
 <translation id="504867494566807945">Du kannst über jede App Links in Chrome öffnen. Außerdem wird Chrome für einen einfachen Zugriff an die Taskleiste angepinnt.</translation>
+<translation id="5063105938851626283">Wenn du <ph name="USER_EMAIL" /> nicht mehr als dein Konto in Chrome verwendest, kannst du auf deinem anderen Computer nicht mehr dort weitermachen, wo du aufgehört hast.</translation>
 <translation id="507983337152787026">Neue Konversation mit der Google Suche starten</translation>
 <translation id="5098698934038952252">{COUNT,plural, =1{Das erweiterte Sicherheitsprogramm erfordert, dass du Chrome neu startest, um ein Update durchzuführen. Ein Inkognito- oder isoliertes Fenster ist geöffnet. Es wird nach dem Neustart nicht wieder geöffnet.}other{Das erweiterte Sicherheitsprogramm erfordert, dass du Chrome neu startest, um ein Update durchzuführen. # Inkognito- oder isolierte Fenster sind geöffnet. Sie werden nach dem Neustart nicht wieder geöffnet.}}</translation>
 <translation id="5105120510934353742">Du benötigst macOS 13 oder höher, um zukünftige Google Chrome-Updates zu erhalten. Auf diesem Computer wird macOS 12 ausgeführt.</translation>
@@ -566,6 +573,7 @@ Wenn diese Seite nicht wie erwartet funktioniert, kannst du versuchen, die Optim
 <translation id="6532945796722480006">Gemini in Chrome Canary öffnen</translation>
 <translation id="6539493053177300926">Du kannst einfach auf Gemini in Chrome auf deinem Gerät zugreifen, auch wenn Chrome minimiert ist.</translation>
 <translation id="6556755379298048869">Mit einer Tastenkombination suchen.</translation>
+<translation id="6568596721337235845">Wenn du <ph name="USER_EMAIL" /> nicht mehr als dein Konto in Chrome verwendest, kannst du auf deinem anderen Gerät nicht mehr dort weitermachen, wo du aufgehört hast.</translation>
 <translation id="6585124893636629274">Gemini in Chrome schließen</translation>
 <translation id="659498884637196217">Im Google Passwortmanager auf diesem Gerät</translation>
 <translation id="6612152958212564387">Du sendest keine Nutzungsstatistiken und Absturzberichte an Google. <ph name="BEGIN_LINK" />Verwalten<ph name="END_LINK" /></translation>

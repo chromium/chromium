@@ -721,7 +721,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="3810973564298564668">管理</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> 件のダウンロードを削除しました</translation>
 <translation id="3823019343150397277">IBAN</translation>
-<translation id="3824259034819781947">ファイルを添付</translation>
 <translation id="38243391581572867">このアカウントではレンズをご利用いただけません。</translation>
 <translation id="38258275871320156">小さなウィンドウでのみ使用できます</translation>
 <translation id="3826529618131025925">ヒントの通知のオプトイン メッセージに関するヘルプとガイダンスのボトムシート</translation>
@@ -803,7 +802,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="4150903149492129817">より便利になった Chrome の新しいデザインをお試しください</translation>
 <translation id="4162867837470729563">共有オプションのリストが画面全体に表示されています。</translation>
 <translation id="4165077084524712774">その他のツール</translation>
-<translation id="4169156312706405526">ドライブからファイルを添付</translation>
 <translation id="4170577491341606575">データを取得しています\u2026</translation>
 <translation id="4172051516777682613">常に表示</translation>
 <translation id="4176838562184310003">Chrome が正常にシャットダウンしませんでした。開いていたウィンドウとタブを復元できる場合があります。復元時に一部のウィンドウが最小化されることがあります。</translation>
@@ -926,7 +924,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="4592634244097223647">Google でこの画像について質問する</translation>
 <translation id="4594952190837476234">このオフライン ページは <ph name="CREATION_TIME" /> 時点のものであり、オンライン版とは異なる可能性があります。</translation>
 <translation id="4595237294768457124">新しいタブページを開く</translation>
-<translation id="4595276580892809760">ギャラリーの画像を添付</translation>
 <translation id="4595805675102978678">Google アカウントのエラー</translation>
 <translation id="4599585406846903742">1 ページ表示</translation>
 <translation id="4601095002996233687">不審なダウンロードを詳しくスキャンします。</translation>
@@ -1467,7 +1464,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="6636623428211296678">下で他の設定を確認するか、ここで終了できます</translation>
 <translation id="6637100877383020115">アプリを改善するため、Chrome では使用状況とクラッシュに関するデータが Google に送信されます。<ph name="BEGIN_UMA_LINK" />管理<ph name="END_UMA_LINK" /></translation>
 <translation id="6640259500074236510">よく使う機能に下部のツールバーからすばやくアクセス。[<ph name="BEGIN_LINK" />設定<ph name="END_LINK" />] でいつでも元に戻せます。</translation>
-<translation id="6642299196749785472">タブを添付</translation>
 <translation id="6647441008198474441">アクセスした URL が Google に送信され、次にアクセスするサイトの予測が行われます</translation>
 <translation id="6648977384226967773">{CONTACT,plural, =1{<ph name="CONTACT_PREVIEW" />\u2026 他 <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> 件}other{<ph name="CONTACT_PREVIEW" />\u2026 他 <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> 件}}</translation>
 <translation id="6659594942844771486">タブ</translation>
@@ -1919,7 +1915,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="8236917170563564587">代わりにこのタブを共有</translation>
 <translation id="8243077599929149377">ユーザー名の追加</translation>
 <translation id="8244387390464017490">新しいタブページを編集</translation>
-<translation id="8244444485683708655">カメラの写真を添付</translation>
 <translation id="8250920743982581267">ドキュメント</translation>
 <translation id="8254205582828322729">[保存] をタップすると、次回ログイン時にこのパスワードを簡単に使用できます</translation>
 <translation id="8257429805444572809"><ph name="DOMAIN" /> の登録を解除しました</translation>

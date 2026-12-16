@@ -2628,6 +2628,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="3786224729726357296">I-delete ang data ng site at mga pahintulot para sa <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Static na linya</translation>
 <translation id="3787434344076711519">Naghihintay na isalin</translation>
+<translation id="378881628763859478">Ang susunod mong meeting ay bukas nang <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">Mga file sa SharePoint at OneDrive</translation>
 <translation id="3789493399245366422">fullscreen, full-screen, i-maximize, i-maximise, immersive, i-hide ang toolbar, presentation, F11</translation>
 <translation id="3789841737615482174">Mag-install</translation>
@@ -2909,6 +2910,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Na-save ang mga setting. Nasimulan ang pag-sync.</translation>
+<translation id="4090539374356483788">Walang meeting ngayong araw</translation>
 <translation id="4091346685368677743">I-share nang may audio ng system. Imu-mute ang device na ito para maiwasan ang feedback.</translation>
 <translation id="4092709865241032354">Para makatulong na ma-save ng Google Password Manager ang iyong impormasyon sa pag-sign in, idagdag ang username mo para sa site na ito</translation>
 <translation id="4093955363990068916">Lokal na file:</translation>
@@ -4045,6 +4047,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5357010010552553606">Hindi pinapayagan na awtomatikong mag-full screen</translation>
 <translation id="5359910752122114278">1 resulta</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> Tab</translation>
+<translation id="5361178654165527562">Lalabas dito ang mga meeting para sa susunod na 7 araw</translation>
 <translation id="5362741141255528695">Piliin ang file ng private na key.</translation>
 <translation id="536278396489099088">Status at Mga Ulat ng System ng ChromeOS</translation>
 <translation id="5362916924854054326">Huwag ipakita ang mga file sa SharePoint at OneDrive</translation>
@@ -5658,6 +5661,7 @@ May # ka pang nakompromisong password. Inirerekomenda ng Google Password Manager
 <translation id="71200494435060621">Sumali bilang si <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Mga Smart na Gitling</translation>
 <translation id="7123030151043029868">Pinapayagang awtomatikong mag-download ng maraming file</translation>
+<translation id="7123552243137865079">Lalabas dito ang mga meeting para sa araw na ito at bukas</translation>
 <translation id="7124712201233930202">Hindi natutugunan ang mga patakaran ng iyong organisasyon</translation>
 <translation id="7125576351373654452">Mag-sign in para makuha ang iyong mga extension at higit pa sa lahat ng device mo</translation>
 <translation id="7127980134843952133">Kasaysayan ng pag-download</translation>
@@ -6609,6 +6613,7 @@ Ilagay ang iyong key file sa ligtas na lugar. Kailangan mo ito upang lumikha ng 
 <translation id="8160775796528709999">Kumuha ng mga caption para sa iyong audio at video sa pamamagitan ng pag-enable sa Instant Caption sa mga setting</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Ipagpatuloy ang pag-browse</translation>
+<translation id="8162119658466024976">Ang susunod mong meeting ay <ph name="DAY" /> nang <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Ilipat ang Tab sa Bagong Window}one{Maglipat ng Mga Tab sa Bagong Window}other{Maglipat ng Mga Tab sa Bagong Window}}</translation>
 <translation id="8163152278172770963">Huwag payagan ang mga site na awtomatikong pumasok sa picture-in-picture</translation>
 <translation id="8163708146810922598">pinakaluma</translation>

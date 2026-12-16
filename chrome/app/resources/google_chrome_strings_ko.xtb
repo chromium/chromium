@@ -416,6 +416,7 @@
 <translation id="5152381187352661267">Chrome의 스킬</translation>
 <translation id="5163087008893166964">Chrome에 오신 것을 환영합니다. 새 브라우저 창이 열렸습니다</translation>
 <translation id="5166439563123238795">Chrome에서 손 추적 기능을 사용하려면 권한이 필요합니다.</translation>
+<translation id="5168954962162525521">이 페이지에 대해 질문하기</translation>
 <translation id="5169778651486082413">휴대전화에서 Chrome으로 비밀번호를 사용하세요</translation>
 <translation id="5170938038195470297">최신 버전의 Chrome에서 가져온 사용자 프로필이기 때문에 사용할 수 없습니다.
 
@@ -866,6 +867,7 @@ Chrome에서 설정을 복구할 수 없습니다.</translation>
 <translation id="93760716455950538">ChromeOS Flex 다시 시작</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Google 검색과 탭 공유 중지}other{Google 검색과 탭 #개 공유 중지}}</translation>
 <translation id="945522503751344254">의견 보내기</translation>
+<translation id="977913350136942227">Google 렌즈 닫기</translation>
 <translation id="983803489796659991">업데이트 서버에 애플리케이션에 대한 해시 데이터가 없어 설치할 수 없습니다.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> 바로가기를 사용하여 Chrome 프로필 간에 전환하세요</translation>
 </translationbundle>

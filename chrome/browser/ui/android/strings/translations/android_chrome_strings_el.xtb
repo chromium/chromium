@@ -721,7 +721,6 @@
 <translation id="3810973564298564668">Διαχείριση</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> λήψεις διαγράφηκαν</translation>
 <translation id="3823019343150397277">IBAN</translation>
-<translation id="3824259034819781947">Επισύναψη αρχείων</translation>
 <translation id="38243391581572867">Το Lens δεν είναι διαθέσιμο σε αυτόν τον λογαριασμό.</translation>
 <translation id="38258275871320156">Διατίθεται μόνο για μικρά παράθυρα</translation>
 <translation id="3826529618131025925">Φύλλο κάτω μέρους με βοήθεια και οδηγίες για τη δήλωση συμμετοχής στις ειδοποιήσεις συμβουλών</translation>
@@ -803,7 +802,6 @@
 <translation id="4150903149492129817">H νέα εμφάνιση του Chrome έχει σχεδιαστεί για ευκολία στη χρήση. Δείτε τη σε προεπισκόπηση.</translation>
 <translation id="4162867837470729563">Η λίστα επιλογών κοινοποίησης είναι ανοικτή σε πλήρες ύψος.</translation>
 <translation id="4165077084524712774">Περισσότερα εργαλεία</translation>
-<translation id="4169156312706405526">Επισύναψη αρχείων από το Drive</translation>
 <translation id="4170577491341606575">Λήψη των δεδομένων σας σε εξέλιξη\u2026</translation>
 <translation id="4172051516777682613">Εμφάνιση πάντα</translation>
 <translation id="4176838562184310003">Η λειτουργία του Chrome δεν τερματίστηκε σωστά. Μπορεί να γίνει προσπάθεια επαναφοράς των παραθύρων και των καρτελών που χάθηκαν. Ορισμένα παράθυρα μπορεί να ελαχιστοποιηθούν κατά την επαναφορά.</translation>
@@ -926,7 +924,6 @@
 <translation id="4592634244097223647">Ερώτηση στην Google σχετικά με αυτή την εικόνα</translation>
 <translation id="4594952190837476234">Αυτή η σελίδα εκτός σύνδεσης δημιουργήθηκε στις <ph name="CREATION_TIME" /> και μπορεί να διαφέρει από την έκδοση στο διαδίκτυο.</translation>
 <translation id="4595237294768457124">Ανοίξτε μια σελίδα Νέα καρτέλα</translation>
-<translation id="4595276580892809760">Επισύναψη εικόνων από το gallery</translation>
 <translation id="4595805675102978678">Σφάλμα Λογαριασμού Google</translation>
 <translation id="4599585406846903742">Προβολή μονής σελίδας</translation>
 <translation id="4601095002996233687">Λεπτομερείς σαρώσεις σε βάθος για ύποπτες λήψεις.</translation>
@@ -1467,7 +1464,6 @@
 <translation id="6636623428211296678">Εξερευνήστε περισσότερες ρυθμίσεις παρακάτω ή ολοκληρώστε τώρα τη διαδικασία</translation>
 <translation id="6637100877383020115">Το Chrome στέλνει δεδομένα χρήσης και σφαλμάτων στην Google στο πλαίσιο βελτίωσης της εφαρμογής. <ph name="BEGIN_UMA_LINK" />Διαχείριση<ph name="END_UMA_LINK" /></translation>
 <translation id="6640259500074236510">Τα απαραίτητα στοιχεία σας, ακριβώς στην κάτω γραμμή εργαλείων. Μπορείτε να επιστρέψετε στην προηγούμενη γραμμή εργαλείων ανά πάσα στιγμή από τις <ph name="BEGIN_LINK" />ρυθμίσεις<ph name="END_LINK" />.</translation>
-<translation id="6642299196749785472">Επισύναψη καρτελών</translation>
 <translation id="6647441008198474441">Τα URL που επισκέπτεστε αποστέλλονται στο Google για την πρόβλεψη των ιστοτόπων που ενδέχεται να επισκεφτείτε στη συνέχεια.</translation>
 <translation id="6648977384226967773">{CONTACT,plural, =1{<ph name="CONTACT_PREVIEW" />\u2026 και <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> ακόμη}other{<ph name="CONTACT_PREVIEW" />\u2026 και <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> ακόμη}}</translation>
 <translation id="6659594942844771486">Καρτέλα</translation>
@@ -1919,7 +1915,6 @@
 <translation id="8236917170563564587">Εναλλακτικά, μοιραστείτε αυτή την καρτέλα</translation>
 <translation id="8243077599929149377">Προσθέστε το όνομα χρήστη σας</translation>
 <translation id="8244387390464017490">Προσαρμ. σελ. νέας καρτέλας</translation>
-<translation id="8244444485683708655">Επισύναψη φωτογραφίας από κάμερα</translation>
 <translation id="8250920743982581267">Έγγραφα</translation>
 <translation id="8254205582828322729">Πατήστε Αποθήκευση, για να χρησιμοποιήσετε εύκολα αυτόν τον κωδικό πρόσβασης την επόμενη φορά που θα συνδεθείτε</translation>
 <translation id="8257429805444572809">Έγινε απεγγραφή από τον ιστότοπο <ph name="DOMAIN" /></translation>

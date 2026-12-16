@@ -721,7 +721,6 @@
 <translation id="3810973564298564668">পরিচালনা করুন</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" />টি ডাউনলোড মোছা হয়েছে</translation>
 <translation id="3823019343150397277">IBAN</translation>
-<translation id="3824259034819781947">ফাইল অ্যাটাচ করুন</translation>
 <translation id="38243391581572867">এই অ্যাকাউন্টে Lens উপলভ্য নেই।</translation>
 <translation id="38258275871320156">শুধুমাত্র ছোট উইন্ডোর জন্য উপলভ্য</translation>
 <translation id="3826529618131025925">পরামর্শের বিজ্ঞপ্তি অপ্ট-ইন করা সংক্রান্ত সহায়তা ও নির্দেশিকার স্ক্রিনের নিচে অ্যাটাচ করা শিট</translation>
@@ -803,7 +802,6 @@
 <translation id="4150903149492129817">আপনার সুবিধার্থে তৈরি করা Chrome-এর নতুন লুকের প্রিভিউ দেখুন</translation>
 <translation id="4162867837470729563">শেয়ার করার বিকল্পের তালিকা স্ক্রিন জুড়ে আছে।</translation>
 <translation id="4165077084524712774">আরও টুল</translation>
-<translation id="4169156312706405526">Drive থেকে ফাইল অ্যাটাচ করুন</translation>
 <translation id="4170577491341606575">আপনার সাইন-ইন করার প্রসেস চলছে\u2026</translation>
 <translation id="4172051516777682613">সর্বদা দেখান</translation>
 <translation id="4176838562184310003">Chrome সঠিকভাবে বন্ধ করা হয়নি এবং আপনার হারিয়ে যাওয়া উইন্ডো ও ট্যাব ফিরিয়ে আনার চেষ্টা করতে পারে। ফেরানোর সময় কিছু উইন্ডো ছোট করা হতে পারে।</translation>
@@ -926,7 +924,6 @@
 <translation id="4592634244097223647">Google-কে এই ছবির ব্যাপারে জিজ্ঞাসা করুন</translation>
 <translation id="4594952190837476234">এই অফলাইন পৃষ্ঠাটি <ph name="CREATION_TIME" />-এ তৈরি করা হয়েছিল এবং এটি অনলাইন ভার্সনের থেকে আলাদা হতে পারে।</translation>
 <translation id="4595237294768457124">নতুন ট্যাব পৃষ্ঠা খুলুন</translation>
-<translation id="4595276580892809760">গ্যালারি থেকে ছবি অ্যাটাচ করুন</translation>
 <translation id="4595805675102978678">Google অ্যাকাউন্ট সম্পর্কিত সমস্যা</translation>
 <translation id="4599585406846903742">সিঙ্গল-পেজ ভিউ</translation>
 <translation id="4601095002996233687">এই সুবিধা সন্দেহজনক ডাউনলোড যাচাই করতে ভালভাবে স্ক্যান করে।</translation>
@@ -1467,7 +1464,6 @@
 <translation id="6636623428211296678">নিচে দেওয়া আরও সেটিংস দেখুন অথবা এখনই শেষ করুন</translation>
 <translation id="6637100877383020115">অ্যাপ উন্নত করার জন্য সাহায্য করতে, Chrome ব্যবহার সম্পর্কিত ও ক্র্যাশ ডেটা Google-এ পাঠায়। <ph name="BEGIN_UMA_LINK" />ম্যানেজ করুন<ph name="END_UMA_LINK" /></translation>
 <translation id="6640259500074236510">আপনার প্রয়োজনীয় জিনিস একেবারে নিচে থাকা টুলবারে রয়েছে। আপনি যেকোনও সময় <ph name="BEGIN_LINK" />সেটিংস<ph name="END_LINK" /> থেকে আবার পাল্টাতে পারবেন।</translation>
-<translation id="6642299196749785472">ট্যাব অ্যাটাচ করুন</translation>
 <translation id="6647441008198474441">আপনি পরে কোন কোন সাইট ভিজিট করতে পারেন তা অনুমান করার জন্য আপনি যেসব URL দেখেন তা Google-এ পাঠানো হয়</translation>
 <translation id="6648977384226967773">{CONTACT,plural, =1{<ph name="CONTACT_PREVIEW" />\u2026 এবং <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> আরও অনেক}one{<ph name="CONTACT_PREVIEW" />\u2026 এবং <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> আরও অনেক}other{<ph name="CONTACT_PREVIEW" />\u2026 এবং <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> আরও অনেক}}</translation>
 <translation id="6659594942844771486">ট্যাব</translation>
@@ -1919,7 +1915,6 @@
 <translation id="8236917170563564587">পরিবর্তে এই ট্যাব শেয়ার করুন</translation>
 <translation id="8243077599929149377">আপনার ইউজারনেম যোগ করুন</translation>
 <translation id="8244387390464017490">'নতুন ট্যাব' পৃষ্ঠা কাস্টমাইজ করুন</translation>
-<translation id="8244444485683708655">ক্যামেরার ছবি অ্যাটাচ করুন</translation>
 <translation id="8250920743982581267">দস্তাবেজগুলি</translation>
 <translation id="8254205582828322729">পরেরবার সাইন-ইন করার সময় সহজে এই পাসওয়ার্ড ব্যবহার করতে, "সেভ করুন" বিকল্পে ট্যাপ করুন</translation>
 <translation id="8257429805444572809"><ph name="DOMAIN" /> থেকে আনসাবস্ক্রাইব করা হয়েছে</translation>

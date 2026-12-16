@@ -721,7 +721,6 @@ Kun personer med din adgangssætning kan læse dine krypterede data. Adgangssæt
 <translation id="3810973564298564668">Administrer</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> downloads blev slettet</translation>
 <translation id="3823019343150397277">IBAN</translation>
-<translation id="3824259034819781947">Vedhæft filer</translation>
 <translation id="38243391581572867">Lens er ikke tilgængelig på denne konto.</translation>
 <translation id="38258275871320156">Kun tilgængelig for små vinduer</translation>
 <translation id="3826529618131025925">Felt i bunden med hjælp og vejledning til tilvalg af notifikationer med tips</translation>
@@ -803,7 +802,6 @@ Kun personer med din adgangssætning kan læse dine krypterede data. Adgangssæt
 <translation id="4150903149492129817">Se en forhåndsvisning af Chromes nye look, der er udviklet for at gøre det let for dig</translation>
 <translation id="4162867837470729563">Listen over delingsindstillinger er åbnet i fuld højde.</translation>
 <translation id="4165077084524712774">Flere værktøjer</translation>
-<translation id="4169156312706405526">Vedhæft filer fra Drev</translation>
 <translation id="4170577491341606575">Henter dine data\u2026</translation>
 <translation id="4172051516777682613">Vis altid</translation>
 <translation id="4176838562184310003">Chrome blev ikke lukket korrekt og kan prøve at gendanne dine mistede vinduer og faner. Nogle vinduer kan være minimeret, når de gendannes.</translation>
@@ -927,7 +925,6 @@ Din Google-konto kan have andre former for browserhistorik, f.eks. søgninger og
 <translation id="4592634244097223647">Stil Google spørgmål om dette billede</translation>
 <translation id="4594952190837476234">Denne offlineside er fra <ph name="CREATION_TIME" /> og kan afvige fra onlineversionen.</translation>
 <translation id="4595237294768457124">Åbn siden Ny fane</translation>
-<translation id="4595276580892809760">Vedhæft billeder fra galleriet</translation>
 <translation id="4595805675102978678">Google-kontofejl</translation>
 <translation id="4599585406846903742">Enkeltsidevisning</translation>
 <translation id="4601095002996233687">Grundige scanninger efter mistænkelige downloads.</translation>
@@ -1468,7 +1465,6 @@ Nogle websites kan f.eks. reagere på denne anmodning ved at vise dig annoncer, 
 <translation id="6636623428211296678">Find flere indstillinger nedenfor, eller afslut nu</translation>
 <translation id="6637100877383020115">Chrome sender data om brug og nedbrud til Google for at hjælpe med at forbedre appen. <ph name="BEGIN_UMA_LINK" />Administrer<ph name="END_UMA_LINK" /></translation>
 <translation id="6640259500074236510">Dine vigtigste værktøjer direkte på værktøjslinjen nederst. Du kan til enhver tid skifte tilbage i <ph name="BEGIN_LINK" />indstillingerne<ph name="END_LINK" />.</translation>
-<translation id="6642299196749785472">Vedhæft faner</translation>
 <translation id="6647441008198474441">De websites, du besøger, sendes til Google for at forudsige, hvilke websites du kunne have lyst til at besøge som det næste</translation>
 <translation id="6648977384226967773">{CONTACT,plural, =1{<ph name="CONTACT_PREVIEW" />\u2026 og <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> mere}one{<ph name="CONTACT_PREVIEW" />\u2026 og <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> mere}other{<ph name="CONTACT_PREVIEW" />\u2026 og <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> mere}}</translation>
 <translation id="6659594942844771486">Fane</translation>
@@ -1921,7 +1917,6 @@ Du kan ændre denne indstilling ved at <ph name="BEGIN_LINK" />slette Chrome-dat
 <translation id="8236917170563564587">Del denne fane i stedet</translation>
 <translation id="8243077599929149377">Tilføj dit brugernavn</translation>
 <translation id="8244387390464017490">Tilpas siden Ny fane</translation>
-<translation id="8244444485683708655">Vedhæft kamerabillede</translation>
 <translation id="8250920743982581267">Dokumenter</translation>
 <translation id="8254205582828322729">Tryk på Gem for nemt at bruge denne adgangskode, næste gang du logger ind</translation>
 <translation id="8257429805444572809">Notifikationer fra <ph name="DOMAIN" /> er frameldt</translation>

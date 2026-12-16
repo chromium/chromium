@@ -720,7 +720,6 @@
 <translation id="3810973564298564668">စီမံရန်</translation>
 <translation id="3819178904835489326">ဒေါင်းလုဒ် <ph name="NUMBER_OF_DOWNLOADS" /> ခုကို ဖျက်လိုက်သည်</translation>
 <translation id="3823019343150397277">အိုင်ဘီအေအန် (IBAN)</translation>
-<translation id="3824259034819781947">ဖိုင်များပူးတွဲရန်</translation>
 <translation id="38243391581572867">Lens ကို ဤအကောင့်တွင် မရနိုင်ပါ။</translation>
 <translation id="38258275871320156">ဝင်းဒိုးငယ်များအတွက်သာ ရနိုင်သည်</translation>
 <translation id="3826529618131025925">အကြံပြုချက်ဆိုင်ရာ အကြောင်းကြားချက်များ ရယူခြင်း အကူအညီနှင့် လမ်းညွှန်ချက် အောက်ခြေအပိုဆောင်း စာမျက်နှာ</translation>
@@ -802,7 +801,6 @@
 <translation id="4150903149492129817">အဆင်ပြေစေရန် ပြုလုပ်ထားသော Chrome အသွင်သစ်ကို အစမ်းကြည့်ရှုပါ</translation>
 <translation id="4162867837470729563">မျှဝေရန် ရွေးချယ်စရာစာရင်းကို မြင်ကွင်းအပြည့် ဖွင့်ထားသည်။</translation>
 <translation id="4165077084524712774">နောက်ထပ် တူးလ်များ</translation>
-<translation id="4169156312706405526">Drive မှ ဖိုင်များ ပူးတွဲရန်</translation>
 <translation id="4170577491341606575">သင့်ဒေတာများကို ရယူနေသည်\u2026</translation>
 <translation id="4172051516777682613">အမြဲပြရန်</translation>
 <translation id="4176838562184310003">Chrome သည် ပုံမှန်အတိုင်း အပြီးပိတ်မသွားသဖြင့် သင်၏ ဆုံးရှုံးသွားသော ဝင်းဒိုးနှင့် တဘ်များကို ပြန်ယူနိုင်သည်။ ပြန်ယူသည့်အခါ ဝင်းဒိုးအချို့ကို ချုံ့ထားနိုင်သည်။</translation>
@@ -925,7 +923,6 @@
 <translation id="4592634244097223647">ဤပုံအကြောင်း Google ကို မေးရန်</translation>
 <translation id="4594952190837476234">ဤအော့ဖ်လိုင်း စာမျက်နှာသည် <ph name="CREATION_TIME" /> က ဖြစ်ပြီး အွန်လိုင်းဗားရှင်းနှင့် ကွဲပြားနိုင်ပါသည်။</translation>
 <translation id="4595237294768457124">တဘ်စာမျက်နှာ ‘အသစ်’ ဖွင့်ပါ</translation>
-<translation id="4595276580892809760">ပြခန်းမှ ပုံများ ပူးတွဲရန်</translation>
 <translation id="4595805675102978678">Google Account အမှားအယွင်း</translation>
 <translation id="4599585406846903742">စာမျက်နှာတစ်ခုတည်း မြင်ကွင်း</translation>
 <translation id="4601095002996233687">သံသယဖြစ်ဖွယ် ဒေါင်းလုဒ်များအတွက် အသေးစိတ် စကင်ဖတ်ခြင်း။</translation>
@@ -1463,7 +1460,6 @@
 <translation id="6636623428211296678">အောက်ရှိ နောက်ထပ်ဆက်တင်များကို စူးစမ်းလေ့လာပါ (သို့) ယခုအပြီးသတ်ပါ</translation>
 <translation id="6637100877383020115">အက်ပ်ပိုကောင်းမွန်စေရန် Chrome သည်အသုံးပြုမှုနှင့် ရပ်တန့်မှုဒေတာများကို Google သို့ ပို့သည်။ <ph name="BEGIN_UMA_LINK" />စီမံခန့်ခွဲရန်<ph name="END_UMA_LINK" /></translation>
 <translation id="6640259500074236510">သင်၏မရှိမဖြစ်များကို အောက်ခြေ ကိရိယာဘားတွင် ရနိုင်သည်။ <ph name="BEGIN_LINK" />ဆက်တင်များ<ph name="END_LINK" /> တွင် အချိန်မရွေး ပြန်ပြောင်းနိုင်သည်။</translation>
-<translation id="6642299196749785472">တဘ်များ ပူးတွဲရန်</translation>
 <translation id="6647441008198474441">နောက်တစ်ကြိမ် သင်ဝင်ကြည့်မည့် ဝဘ်ဆိုက်များကို ခန့်မှန်းရန် သင်ကြည့်ထားသော URL များကို Google သို့ ပို့သည်</translation>
 <translation id="6648977384226967773">{CONTACT,plural, =1{<ph name="CONTACT_PREVIEW" />\u2026 နှင့် နောက်ထပ် <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> ခု}other{<ph name="CONTACT_PREVIEW" />\u2026 နှင့် နောက်ထပ် <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> ခု}}</translation>
 <translation id="6659594942844771486">တဘ်</translation>
@@ -1915,7 +1911,6 @@
 <translation id="8236917170563564587">၎င်းအစား ဤတဘ်ကို မျှဝေရန်</translation>
 <translation id="8243077599929149377">သင့်အသုံးပြုသူအမည်ကို ထည့်ခြင်း</translation>
 <translation id="8244387390464017490">တဘ်အသစ်စာမျက်နှာ စိတ်ကြိုက်လုပ်ရန်</translation>
-<translation id="8244444485683708655">ကင်မရာဓာတ်ပုံ ပူးတွဲရန်</translation>
 <translation id="8250920743982581267">စာရွက်စာတမ်းများ</translation>
 <translation id="8254205582828322729">နောက်တစ်ကြိမ် လက်မှတ်ထိုးဝင်သည့်အခါ ဤစကားဝှက်ကို အလွယ်တကူသုံးနိုင်ရန် ‘သိမ်းရန်’ ကို တို့ပါ</translation>
 <translation id="8257429805444572809"><ph name="DOMAIN" /> မှ စာရင်းသွင်းမှု ရပ်ဆိုင်းလိုက်သည်</translation>

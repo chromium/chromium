@@ -38,6 +38,7 @@
 <translation id="1330562121671411446">Sprache erkennen</translation>
 <translation id="1344429655882689538">{COUNT,plural, =1{Das erweiterte Sicherheitsprogramm erfordert, dass du Chromium neu startest, um ein Update durchzuführen. Ein Inkognito- oder isoliertes Fenster ist geöffnet. Es wird nach dem Neustart nicht wieder geöffnet.}other{Das erweiterte Sicherheitsprogramm erfordert, dass du Chromium neu startest, um ein Update durchzuführen. # Inkognito- oder isolierte Fenster sind geöffnet. Sie werden nach dem Neustart nicht wieder geöffnet.}}</translation>
 <translation id="1345251407431278948">Angepinnt! Über den neuen Button in der Symbolleiste kannst du wieder auf die Bildersuche zugreifen.</translation>
+<translation id="1371721670344140302">Wenn du <ph name="USER_EMAIL" /> nicht mehr als dein Konto in Chromium verwendest, kannst du auf deinem Smartphone nicht mehr dort weitermachen, wo du aufgehört hast.</translation>
 <translation id="1383876407941801731">Suchen</translation>
 <translation id="141901961143729572">Lass uns wissen, was du denkst</translation>
 <translation id="1465192221147974788">Wenn du dein Fenster teilen möchtest, musst du in den Systemeinstellungen die Bildschirmaufzeichnung für Chromium zulassen.</translation>
@@ -162,6 +163,7 @@
 <translation id="2635452620547538388">Bestätige deine Identität, um Chromium-Daten in deinem Konto <ph name="ACCOUNT_EMAIL" /> zu verwenden und zu speichern</translation>
 <translation id="2637732208198500597">{COUNT,plural, =0{Das erweiterte Sicherheitsprogramm erfordert, dass du Chromium neu startest, um ein Update durchzuführen}=1{Das erweiterte Sicherheitsprogramm erfordert, dass du Chromium neu startest, um ein Update durchzuführen. Dein Inkognitofenster wird nicht wieder geöffnet.}other{Das erweiterte Sicherheitsprogramm erfordert, dass du Chromium neu startest, um ein Update durchzuführen. Deine # Inkognitofenster werden nicht wieder geöffnet.}}</translation>
 <translation id="263863604136125912">Chromium starten</translation>
+<translation id="2640178793698001348">Wenn du <ph name="USER_EMAIL" /> nicht mehr als dein Konto in Chromium verwendest, kannst du auf deinem anderen Gerät nicht mehr dort weitermachen, wo du aufgehört hast.</translation>
 <translation id="2648074677641340862">Während der Installation ist ein Fehler im Betriebssystem aufgetreten. Bitte lade Chromium erneut herunter.</translation>
 <translation id="2676569452213089702">Du kannst Gemini ganz einfach in Chromium auf deinem Gerät verwenden, auch wenn Chromium minimiert ist.</translation>
 <translation id="2711502716910134313">Chromium-Tab</translation>
@@ -255,6 +257,7 @@
 <translation id="3728124580182886854">Chromium und andere Google-Dienste zur Personalisierung und für andere Zwecke verknüpfen</translation>
 <translation id="3729187154190517324">Du kannst die Suche verfeinern, indem du über den Button „Einen Tab und mehr hinzufügen“ mehrere Tabs, Dateien und Tools hinzufügst.</translation>
 <translation id="3751920144677881410">Über den Button „Seitenleiste der Google Suche“ in der Symbolleiste kannst du die Seitenleiste der Google Suche wieder öffnen, um beim Surfen Fragen zu stellen</translation>
+<translation id="3752825155028161026">Hiermit wird festgelegt, wie der Browserverlauf mit deinen anderen Daten in Google-Diensten verwendet wird. Wenn du eine stärkere Personalisierung wünschst, aktiviere „Web- &amp; App-Aktivitäten“ und lege fest, dass der Chromium-Verlauf und die Chromium-Aktivitäten berücksichtigt werden sollen.</translation>
 <translation id="3788675262216168505">Chromium-Profile verwalten</translation>
 <translation id="3790262771324122253">Gründe, warum Chromium einige Downloads blockiert</translation>
 <translation id="3793196697433239004">Verwendet Gerätespeicher. Chromium entfernt nicht verwendete KI‑Modelle nach 45 Tagen oder wenn der Speicherplatz knapp wird</translation>
@@ -333,6 +336,7 @@
 <translation id="4549180975214802957">Wenn du eine Website meldest, die deiner Meinung nach schädlich ist, trägst du dazu bei, die Onlinesicherheit für alle zu verbessern.</translation>
 <translation id="4570813286784708942">Chromium hat diesen Download blockiert, weil du Safe Browsing deaktiviert hast und die Datei nicht überprüft werden kann</translation>
 <translation id="4583692638088316420">Google Lens mit Chromium auf deinem Smartphone ausprobieren</translation>
+<translation id="4585792140112663256">Wenn du beide Konten in Chromium verwenden möchtest, erstelle ein neues Profil.</translation>
 <translation id="4594305310729380060">In den Passwortmanager auf diesem Gerät</translation>
 <translation id="459535195905078186">Chromium-Apps</translation>
 <translation id="4598116752460667024">Nach Prozessen in der Liste suchen.</translation>
@@ -346,6 +350,7 @@
 <translation id="4673151026126227699">Wenn du Chromium-Nutzungsberichte teilst, enthalten diese Berichte die von dir aufgerufenen URLs</translation>
 <translation id="4673710618874938871">Angemeldet als <ph name="USER_NAME" />, Abo. Kontomenü öffnen.</translation>
 <translation id="4677944499843243528">Das Profil wird offenbar gerade von einem Chromium-Prozess (<ph name="PROCESS_ID" />) auf einem anderen Computer (<ph name="HOST_NAME" />) verwendet. Das Profil wurde von Chromium gesperrt, damit es nicht beschädigt wird. Wenn du sicher bist, dass das Profil nicht von anderen Prozessen verwendet wird, kannst du das Profil entsperren und Chromium neu starten.</translation>
+<translation id="4678301364380025386">Wenn du <ph name="USER_EMAIL" /> nicht mehr als dein Konto in Chromium verwendest, kannst du auf deinem Tablet nicht mehr dort weitermachen, wo du aufgehört hast.</translation>
 <translation id="4680828127924988555">Installation abbrechen</translation>
 <translation id="4708193446201257833">Solange du angemeldet bist, kannst du deine Passwörter und weitere Daten aus deinem Google‑Konto in Chromium verwenden. Mithilfe des Shortcuts <ph name="SHORTCUT" /> kannst du die Einstellungen für Google‑Dienste jederzeit ändern.</translation>
 <translation id="4708774505295300557">Auf diesem Computer war zuvor ein Nutzer mit dem Konto <ph name="ACCOUNT_EMAIL_LAST" /> in Chromium angemeldet. Erstelle einen neuen Chromium-Nutzer, um deine Daten getrennt zu verwenden.</translation>
@@ -384,6 +389,7 @@
 <translation id="5289287148052354622">Chromium App herunterladen</translation>
 <translation id="5294316920224716406">Wenn du im Inkognitomodus surfst, warnt Chromium dich, bevor eine Website über eine unsichere Verbindung geladen wird</translation>
 <translation id="5296581118566748922">Mit Chromium suchen</translation>
+<translation id="5296599232588824197">Wenn du <ph name="USER_EMAIL" /> nicht mehr als dein Konto in Chromium verwendest, kannst du auf deinem anderen Computer nicht mehr dort weitermachen, wo du aufgehört hast.</translation>
 <translation id="5313228254328109263">Chromium Updater Internal Service</translation>
 <translation id="5324450571874973775">Du kannst sie zusammen mit anderen Gemini-Funktionen in Chromium verwenden</translation>
 <translation id="5346389065299425353">Die Suche verfeinern, indem du mehrere Tabs, Dateien und Tools hinzufügst</translation>
@@ -535,6 +541,7 @@ Wenn diese Seite nicht wie erwartet funktioniert, kannst du versuchen, die Optim
 <translation id="6637855549677695722">Wenn du Chromium das nächste Mal auf deinem <ph name="DEVICE_TYPE" /> öffnest, erscheint ein Hinweis, wie du die besten Sicherheitsfunktionen von Chromium nutzen kannst.</translation>
 <translation id="6637908313088374648">Chromium wird jetzt beim Starten von Windows geöffnet, damit du sofort mit dem Surfen beginnen kannst. Dies lässt sich in den Einstellungen deaktivieren.</translation>
 <translation id="6644846457769259194">Gerät wird aktualisiert (<ph name="PROGRESS_PERCENT" />)</translation>
+<translation id="6651251230970242022">Dein Konto in Chromium wieder in <ph name="USER_EMAIL" /> ändern?</translation>
 <translation id="665732753414869868">Chromium benötigt die Kameraberechtigung, um eine 3D-Karte deiner Umgebung zu erstellen</translation>
 <translation id="6669284030132180248">Wenn du auch deine Lesezeichen in deinem Google-Konto speicherst, kannst du Produktpreise in Chromium beobachten und dich benachrichtigen lassen, wenn der Preis sinkt</translation>
 <translation id="6676384891291319759">Internetzugriff</translation>
@@ -605,6 +612,7 @@ Du kannst erst neue Lesezeichen in deinem Konto speichern, wenn du einige gelös
 <translation id="7252276985725323153">Sofort lossurfen: Chromium kann jetzt beim Starten von Windows geöffnet werden.</translation>
 <translation id="7274695763216404502">Angepinnt! Du kannst die Bildersuche wieder über die Symbolleiste verwenden.</translation>
 <translation id="7288567540154601580">Tabs und Erweiterungen</translation>
+<translation id="7292471077214270524">Wenn du <ph name="USER_EMAIL" /> nicht mehr als dein Konto in Chromium verwendest, kannst du auf deinen anderen Geräten nicht mehr dort weitermachen, wo du aufgehört hast.</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium empfiehlt, sie zu entfernen}other{Chromium empfiehlt, sie zu entfernen}}</translation>
 <translation id="7296334833518879294">Wenn du Systemaudio teilen möchtest, öffne die Systemeinstellungen und aktiviere die Option „Nur Systemaudio aufzeichnen“ für Chromium. Du musst Chromium dann neu starten.</translation>
 <translation id="7299899569525778554">Suche über den Desktop</translation>

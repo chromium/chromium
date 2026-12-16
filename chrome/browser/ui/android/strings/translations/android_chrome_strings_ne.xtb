@@ -721,7 +721,6 @@ Chrome मा तपाईंलाई अझ राम्रो ब्राउ
 <translation id="3810973564298564668">व्यवस्थित गर्नुहोस्</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> डाउनलोडहरूलाई मेटाइयो</translation>
 <translation id="3823019343150397277">IBAN</translation>
-<translation id="3824259034819781947">फाइलहरू एट्याच गर्नुहोस्</translation>
 <translation id="38243391581572867">यो खातामार्फत लेन्स प्रयोग गर्न मिल्दैन।</translation>
 <translation id="38258275871320156">साना विन्डोमा मात्र उपलब्ध छ</translation>
 <translation id="3826529618131025925">सुझावसम्बन्धी नोटिफिकेसनहरू प्राप्त गर्ने सुविधा अप्ट-इन गर्ने तरिकाका बारेमा मद्दत र मार्गदर्शन दिने पुछारको पाना</translation>
@@ -803,7 +802,6 @@ Chrome मा तपाईंलाई अझ राम्रो ब्राउ
 <translation id="4150903149492129817">सुविधाका लागि बनाइएको Chrome को नयाँ स्वरूपको प्रिभ्यू हेर्नुहोस्</translation>
 <translation id="4162867837470729563">सेयर गर्ने सुविधासम्बन्धी विकल्पहरूको सूची पूरै स्क्रिन ओगट्ने गरी खोलिएको छ।</translation>
 <translation id="4165077084524712774">थप टुलहरू</translation>
-<translation id="4169156312706405526">Drive मा भएका फाइलहरू एट्याच गर्नुहोस्</translation>
 <translation id="4170577491341606575">तपाईंको डेटा प्राप्त गरिँदै छ\u2026</translation>
 <translation id="4172051516777682613">सधैँ देखाउनुहोस्</translation>
 <translation id="4176838562184310003">Chrome सही तरिकाले सट डाउन भएन र यसले तपाईंका हराएका विन्डो तथा ट्याबहरू रिस्टोर गर्ने प्रयास गर्न सक्छ। रिस्टोर गर्दा केही विन्डोहरू मिनिमाइज गरिन सक्छन्।</translation>
@@ -925,7 +923,6 @@ Chrome मा तपाईंलाई अझ राम्रो ब्राउ
 <translation id="4592634244097223647">Google लाई यो फोटोका बारेमा सोध्नुहोस्</translation>
 <translation id="4594952190837476234">यो पृष्ठ <ph name="CREATION_TIME" /> मा सिर्जना गरिएको हुँदा अनलाइन संस्करणभन्दा भिन्न हुन सक्छ।</translation>
 <translation id="4595237294768457124">नयाँ ट्याब पेज खोल्नुहोस्</translation>
-<translation id="4595276580892809760">ग्यालेरीबाट फोटोहरू एट्याच गर्नुहोस्</translation>
 <translation id="4595805675102978678">Google खातासम्बन्धी त्रुटि</translation>
 <translation id="4599585406846903742">एउटा पेज देखिने भ्यू</translation>
 <translation id="4601095002996233687">डाउनलोड गरिएका फाइल शङ्कास्पद देखिएमा विस्तृत रूपमा स्क्यान गर्ने सुविधा।</translation>
@@ -1466,7 +1463,6 @@ Chrome मा तपाईंलाई अझ राम्रो ब्राउ
 <translation id="6636623428211296678">तल दिइएका अन्य सेटिङ मिलाउनुहोस् वा समीक्षा गर्ने कार्य अहिले नै पूरा गर्नुहोस्</translation>
 <translation id="6637100877383020115">Chrome ले यो एपको गुणस्तर सुधार्न सघाउने प्रयोजनका लागि Google लाई यो एपको प्रयोगसम्बन्धी डेटा र क्र्यास रिपोर्ट पठाउँछ। <ph name="BEGIN_UMA_LINK" />व्यवस्थापन गर्नुहोस्<ph name="END_UMA_LINK" /></translation>
 <translation id="6640259500074236510">तपाईंका अत्यावश्यक कुराहरू पुछारको टुलबारमै उपलब्ध छन्। तपाईं जुनसुकै बेला <ph name="BEGIN_LINK" />सेटिङ<ph name="END_LINK" />मा गई फेरि पुरानै मोड प्रयोग गर्न सक्नुहुन्छ।</translation>
-<translation id="6642299196749785472">ट्याबहरू एट्याच गर्नुहोस्</translation>
 <translation id="6647441008198474441">तपाईंले यसपछि खोल्न सक्ने साइट पूर्वानुमान गर्ने प्रयोजनका लागि तपाईंले खोल्ने URL हरू Google मा पठाइन्छन्</translation>
 <translation id="6648977384226967773">{CONTACT,plural, =1{<ph name="CONTACT_PREVIEW" />\u2026 र <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> थप}other{<ph name="CONTACT_PREVIEW" />\u2026 र <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" /> थप}}</translation>
 <translation id="6659594942844771486">ट्याब</translation>
@@ -1918,7 +1914,6 @@ Chrome मा तपाईंलाई अझ राम्रो ब्राउ
 <translation id="8236917170563564587">बरु यो ट्याब सेयर गर्नुहोस्</translation>
 <translation id="8243077599929149377">आफ्नो युजरनेम हाल्नुहोस्</translation>
 <translation id="8244387390464017490">नयाँ ट्याब पेज कस्टमाइज गर्नुहोस्</translation>
-<translation id="8244444485683708655">क्यामेराले खिचेको फोटो एट्याच गर्नुहोस्</translation>
 <translation id="8250920743982581267">कागजातहरू</translation>
 <translation id="8254205582828322729">अर्को पटक साइन इन गर्दा यो पासवर्ड सजिलैसँग प्रयोग गर्न "सेभ गर्नुहोस्" मा ट्याप गर्नुहोस्</translation>
 <translation id="8257429805444572809"><ph name="DOMAIN" /> अनसब्सक्राइब गरिएको छ</translation>

@@ -721,7 +721,6 @@
 <translation id="3810973564298564668">Управувај</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> преземања се избришани</translation>
 <translation id="3823019343150397277">IBAN</translation>
-<translation id="3824259034819781947">Приложете датотеки</translation>
 <translation id="38243391581572867">Lens не е достапна на сметкава.</translation>
 <translation id="38258275871320156">Достапно само за мали прозорци</translation>
 <translation id="3826529618131025925">Долен лист со помош и упатства за прифаќање на „Известувања за совети“</translation>
@@ -803,7 +802,6 @@
 <translation id="4150903149492129817">Прегледајте го новиот изглед на Chrome, создаден за погодност</translation>
 <translation id="4162867837470729563">Список со опции за споделување отворен на целосен екран.</translation>
 <translation id="4165077084524712774">Повеќе алатки</translation>
-<translation id="4169156312706405526">Приложете датотеки од Drive</translation>
 <translation id="4170577491341606575">Се преземаат вашите работи…</translation>
 <translation id="4172051516777682613">Секогаш прикажувај</translation>
 <translation id="4176838562184310003">Chrome не се исклучи правилно и може да се обиде да ги врати изгубените прозорци и картички. Некои прозорци може да се минимизираат кога ќе се вратат.</translation>
@@ -926,7 +924,6 @@
 <translation id="4592634244097223647">Прашајте го Google за сликава</translation>
 <translation id="4594952190837476234">Офлајн страницава е од <ph name="CREATION_TIME" /> и може да се разликува од онлајн верзијата.</translation>
 <translation id="4595237294768457124">Отворете страница во нова картичка</translation>
-<translation id="4595276580892809760">Приложете слики од галеријата</translation>
 <translation id="4595805675102978678">Грешка на сметката на Google</translation>
 <translation id="4599585406846903742">Приказ на една страница</translation>
 <translation id="4601095002996233687">Детални скенирања за сомнителни преземања.</translation>
@@ -1467,7 +1464,6 @@
 <translation id="6636623428211296678">Истражете други поставки долу или завршете сега</translation>
 <translation id="6637100877383020115">За да се подобри апликацијата, Chrome испраќа податоци за користењето и падовите во Google. <ph name="BEGIN_UMA_LINK" />Управувајте<ph name="END_UMA_LINK" /></translation>
 <translation id="6640259500074236510">Вашите неопходни нешта, директно на долниот алатник. Може да се вратите на претходниот изглед во секое време во <ph name="BEGIN_LINK" />поставките<ph name="END_LINK" />.</translation>
-<translation id="6642299196749785472">Приложете картички</translation>
 <translation id="6647441008198474441">URL-адресите што ги посетувате се испраќаат во Google за да се предвидат сајтовите што можеби ќе ги посетите следно</translation>
 <translation id="6648977384226967773">{CONTACT,plural, =1{<ph name="CONTACT_PREVIEW" />… и уште <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}one{<ph name="CONTACT_PREVIEW" />… и уште <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" />… и уште <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="6659594942844771486">Картичка</translation>
@@ -1919,7 +1915,6 @@
 <translation id="8236917170563564587">Наместо тоа, сподели ја картичкава</translation>
 <translation id="8243077599929149377">Додајте го вашето корисничко име</translation>
 <translation id="8244387390464017490">Страница во нова картичка</translation>
-<translation id="8244444485683708655">Приложете слика од камерата</translation>
 <translation id="8250920743982581267">Документи</translation>
 <translation id="8254205582828322729">Допрете „Зачувај“ за да може лесно да ја користите лозинкава при следното најавување</translation>
 <translation id="8257429805444572809">Се отпишавте од <ph name="DOMAIN" /></translation>

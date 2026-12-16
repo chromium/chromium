@@ -721,7 +721,6 @@
 <translation id="3810973564298564668">Управљај</translation>
 <translation id="3819178904835489326">Избрисана преузимања: <ph name="NUMBER_OF_DOWNLOADS" /></translation>
 <translation id="3823019343150397277">IBAN</translation>
-<translation id="3824259034819781947">Приложи фајлове</translation>
 <translation id="38243391581572867">Објектив није доступан на овом налогу.</translation>
 <translation id="38258275871320156">Доступно је само за мале прозоре</translation>
 <translation id="3826529618131025925">Доња табела која садржи помоћ и упутства за омогућавање обавештења о саветима</translation>
@@ -803,7 +802,6 @@
 <translation id="4150903149492129817">Прегледајте нови изглед Chrome-а, направљен ради практичности</translation>
 <translation id="4162867837470729563">Листа опција за дељење је отворена на целом екрану.</translation>
 <translation id="4165077084524712774">Још алатки</translation>
-<translation id="4169156312706405526">Приложите фајлове са Диска</translation>
 <translation id="4170577491341606575">Преузимају се ствари\u2026</translation>
 <translation id="4172051516777682613">Увек прикажи</translation>
 <translation id="4176838562184310003">Chrome се није правилно искључио и може да проба да врати изгубљене прозоре и картице. Неки прозори могу да буду умањени при враћању.</translation>
@@ -926,7 +924,6 @@ Google налог можда има друге облике историје п�
 <translation id="4592634244097223647">Поставите питање Google-у о овој слици</translation>
 <translation id="4594952190837476234">Ова офлајн страница је од <ph name="CREATION_TIME" /> и може да се разликује од онлајн верзије.</translation>
 <translation id="4595237294768457124">Отворите страницу нове картице</translation>
-<translation id="4595276580892809760">Приложите слике из галерије</translation>
 <translation id="4595805675102978678">Грешка у вези са Google налогом</translation>
 <translation id="4599585406846903742">Приказ на једној страници</translation>
 <translation id="4601095002996233687">Детаљна скенирања сумњивих преузимања.</translation>
@@ -1467,7 +1464,6 @@ Google налог можда има друге облике историје п�
 <translation id="6636623428211296678">Истражите још подешавања у наставку или завршите</translation>
 <translation id="6637100877383020115">Chrome шаље Google-у податке о коришћењу и отказивању ради побољшања апликације. <ph name="BEGIN_UMA_LINK" />Управљајте<ph name="END_UMA_LINK" /></translation>
 <translation id="6640259500074236510">Основне ствари, директно на доњој траци с алаткама. Увек можете да се вратите на претходну у <ph name="BEGIN_LINK" />подешавањима<ph name="END_LINK" />.</translation>
-<translation id="6642299196749785472">Приложите картице</translation>
 <translation id="6647441008198474441">URL-ови које посећујете се шаљу Google-у да би се предвидели сајтови које ћете можда следеће посетити</translation>
 <translation id="6648977384226967773">{CONTACT,plural, =1{<ph name="CONTACT_PREVIEW" />\u2026 и још <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}one{<ph name="CONTACT_PREVIEW" />\u2026 и још <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}few{<ph name="CONTACT_PREVIEW" />\u2026 и још <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}other{<ph name="CONTACT_PREVIEW" />\u2026 и још <ph name="NUMBER_OF_ADDITIONAL_CONTACTS" />}}</translation>
 <translation id="6659594942844771486">Картица</translation>
@@ -1919,7 +1915,6 @@ Google налог можда има друге облике историје п�
 <translation id="8236917170563564587">Дели ову картицу</translation>
 <translation id="8243077599929149377">Додајте корисничко име</translation>
 <translation id="8244387390464017490">Прилагоди стран. нове карт.</translation>
-<translation id="8244444485683708655">Приложите слику са камере</translation>
 <translation id="8250920743982581267">Документи</translation>
 <translation id="8254205582828322729">Додирните Сачувај да бисте лако користили ову лозинку при следећем пријављивању</translation>
 <translation id="8257429805444572809">Отказали сте пријаву за <ph name="DOMAIN" /></translation>
