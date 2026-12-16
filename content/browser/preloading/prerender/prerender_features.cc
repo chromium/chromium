@@ -91,4 +91,7 @@ bool UsePrefetchPrerenderIntegration() {
              ->UsePrefetchPrerenderIntegration();
 }
 
+BASE_FEATURE(kPrerenderUpdateProxyOnlyRenderViewHostsOnActivation,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace features
