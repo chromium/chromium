@@ -116,6 +116,7 @@ class GPU_IPC_SERVICE_EXPORT GpuInit2 : public GpuInit {
   void ApplyFeatureStatusToPreferences();
   void FinalizeWatchdog(InitState& state);
   bool InitializeSkiaBackend();
+  bool ShouldRestartWithoutANGLEVulkan() const;
 
   raw_ptr<GpuSandboxHelper> sandbox_helper_ = nullptr;
 #if BUILDFLAG(IS_WIN)

@@ -19,6 +19,7 @@
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
 #include "ui/gl/buildflags.h"
+#include "ui/gl/gl_utils.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/android_info.h"
@@ -633,10 +634,10 @@ bool IsANGLEVulkanBlocked(const angle::GPUDeviceInfo& active_gpu) {
 // Check whether ANGLE/Vulkan can and should be used.  Checks are performed in
 // the following order:
 //
+// * Vulkan support disabled in build -> don't use
 // * Feature is overridden(disabled) -> don't use
+// * Skia is using GL (`gl::IsANGLEVulkanDisabled()`) -> don't use
 // * Device in allow list -> use
-// * Skia is using GL -> don't use (see comments in the function, this is done
-//     after allow list check to work around the Skia check being incomplete)
 // * Feature is overridden(enabled) -> use
 // * Minimum requirement check -> don't use if fails to meet min requirements
 // * Driver in allow list -> use
@@ -644,6 +645,9 @@ bool IsANGLEVulkanBlocked(const angle::GPUDeviceInfo& active_gpu) {
 //
 // Finally, ANGLE/Vulkan is selected if the feature is enabled.
 bool IsDefaultANGLEVulkan() {
+#if !BUILDFLAG(ENABLE_VULKAN)
+  return false;
+#else
   // Highest priority: disable if overridden, which can be used as a kill
   // switch.
   base::FeatureList* feature_list = base::FeatureList::GetInstance();
@@ -653,30 +657,20 @@ bool IsDefaultANGLEVulkan() {
     return false;
   }
 
+  // In Chromium builds, ANGLE's share group locks are disabled. This makes the
+  // Vulkan backend of ANGLE *not* thread safe. When Skia is using GL,
+  // GpuInit / InitializeGLThreadSafe calls gl::DisableANGLEVulkan() before GL
+  // initialization so ANGLE/Vulkan is never paired with Skia/GL (while still
+  // allowing ANGLE/Vulkan with Skia/Vulkan and Skia/Graphite).
+  if (gl::IsANGLEVulkanDisabled()) {
+    return false;
+  }
+
   // If device is in the allowlist, use ANGLE/Vulkan regardless of the checks
   // below.  This makes sure bugs with checks below do not silently regress
   // known-good devices.
   if (IsInANGLEVulkanDeviceAllowList()) {
-    // The assumption is that Skia is not using GL.  However, this check is
-    // currently incorrect (see comment below), and if Skia uses Graphite on
-    // these devices, this DCHECK would fail (but ANGLE/Vulkan should still be
-    // used).  Once the Skia check is fixed, the allow-list check should be
-    // moved after the Skia check and this DCHECK removed.
-    DCHECK(IsUsingVulkan());
     return true;
-  }
-
-  // In Chromium builds, ANGLE's share group locks are disabled. This makes the
-  // Vulkan backend of ANGLE *not* thread safe. If Skia is directly rendering
-  // with Vulkan, ANGLE is only used for WebGL translation and is therefore used
-  // single-threaded. Therefore, only allow ANGLE/Vulkan if Skia is also using
-  // Vulkan.
-  //
-  // TODO(crbug.com/577276072): this should instead turn into `IsUsingGL()`,
-  // because currently if Skia uses Graphite it also disables ANGLE/Vulkan which
-  // is not correct.
-  if (!IsUsingVulkan()) {
-    return false;
   }
 
   // Force on if DefaultANGLEVulkan feature is enabled from command line.
@@ -690,8 +684,7 @@ bool IsDefaultANGLEVulkan() {
   return false;
 #else  // !defined(MEMORY_SANITIZER)
 
-#if BUILDFLAG(ENABLE_VULKAN) && \
-    (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID))
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
   angle::SystemInfo system_info;
   const angle::GPUDeviceInfo* active_gpu;
   if (!ANGLEVulkanMeetsMinRequirements(&system_info, &active_gpu)) {
@@ -705,11 +698,12 @@ bool IsDefaultANGLEVulkan() {
   if (IsANGLEVulkanBlocked(*active_gpu)) {
     return false;
   }
-#endif  // BUILDFLAG(ENABLE_VULKAN) && (BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID))
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
+        // BUILDFLAG(IS_ANDROID)
 
   return base::FeatureList::IsEnabled(kDefaultANGLEVulkan);
 #endif  // !defined(MEMORY_SANITIZER)
+#endif  // !BUILDFLAG(ENABLE_VULKAN)
 }
 
 bool IsUsingVulkan() {

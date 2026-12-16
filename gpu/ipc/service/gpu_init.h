@@ -140,6 +140,7 @@ class GPU_IPC_SERVICE_EXPORT GpuInitLegacy : public GpuInit {
   void RecordUMA();
   void SaveHardwareGpuInfoAndGpuFeatureInfo();
   void AdjustInfoToSwiftShader();
+  bool ShouldRestartWithoutANGLEVulkan() const;
 
   raw_ptr<GpuSandboxHelper> sandbox_helper_ = nullptr;
   bool gl_use_swiftshader_ = false;

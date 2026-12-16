@@ -6,6 +6,8 @@
 
 #include "ui/gl/gl_utils.h"
 
+#include <atomic>
+
 #include "base/command_line.h"
 #include "base/debug/alias.h"
 #include "base/logging.h"
@@ -13,8 +15,8 @@
 #include "ui/gl/gl_bindings.h"
 #include "ui/gl/gl_display_manager.h"
 #include "ui/gl/gl_features.h"
-#include "ui/gl/gl_switches.h"
 #include "ui/gl/gl_surface_egl.h"
+#include "ui/gl/gl_switches.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include <sync/sync.h>  // nogncheck
@@ -35,7 +37,7 @@ namespace {
 // The global set of workarounds.
 GlWorkarounds g_workarounds;
 bool g_is_angle_enabled = true;
-bool g_is_angle_vulkan_disabled = false;
+constinit std::atomic<bool> g_is_angle_vulkan_disabled{false};
 
 int GetIntegerv(unsigned int name) {
   int value = 0;
@@ -92,15 +94,15 @@ void DisableANGLE() {
 #endif
 
 void DisableANGLEVulkan() {
-  g_is_angle_vulkan_disabled = true;
+  g_is_angle_vulkan_disabled.store(true, std::memory_order_relaxed);
 }
 
 bool IsANGLEVulkanDisabled() {
-  return g_is_angle_vulkan_disabled;
+  return g_is_angle_vulkan_disabled.load(std::memory_order_relaxed);
 }
 
 void SetANGLEVulkanDisabledForTesting(bool disabled) {
-  g_is_angle_vulkan_disabled = disabled;
+  g_is_angle_vulkan_disabled.store(disabled, std::memory_order_relaxed);
 }
 
 bool UsePassthroughCommandDecoder(const base::CommandLine* command_line) {

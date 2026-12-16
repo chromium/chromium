@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 
+#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/logging.h"
@@ -36,6 +37,7 @@
 #include "ui/gl/gl_implementation.h"
 #include "ui/gl/gl_surface.h"
 #include "ui/gl/gl_switches.h"
+#include "ui/gl/gl_utils.h"
 #include "ui/gl/gpu_preference.h"
 #include "ui/gl/init/gl_factory.h"
 
@@ -225,6 +227,20 @@ void DisableInProcessGpuVulkan(GpuFeatureInfo& gpu_feature_info,
         kGpuFeatureStatusDisabled;
     gpu_preferences.gr_context_type = GrContextType::kGL;
   }
+}
+
+bool ShouldDisableANGLEVulkanUpfront(const GpuPreferences& gpu_preferences) {
+  if (gpu_preferences.gr_context_type == GrContextType::kGL) {
+    return true;
+  }
+#if BUILDFLAG(SKIA_USE_DAWN)
+  if (gpu_preferences.gr_context_type == GrContextType::kGraphiteDawn &&
+      DawnContextProvider::GetDefaultBackendType() ==
+          wgpu::BackendType::OpenGLES) {
+    return true;
+  }
+#endif  // BUILDFLAG(SKIA_USE_DAWN)
+  return false;
 }
 
 #if BUILDFLAG(IS_ANDROID)
@@ -463,6 +479,15 @@ bool GpuInit2::InitializeAndStartSandbox(
     return false;
   }
 
+  if (ShouldRestartWithoutANGLEVulkan()) {
+    // ANGLE's Vulkan backend is not thread-safe without share group locks
+    // when Skia falls back to GL. Fail initialization so the browser
+    // restarts the GPU process in HARDWARE_GL mode without ANGLE/Vulkan.
+    // https://crbug.com/577276072
+    VLOG(1) << "Exiting GPU process to reinitialize ANGLE without Vulkan";
+    return false;
+  }
+
 #if BUILDFLAG(IS_WIN)
   // On Windows, MITIGATION_FORCE_MS_SIGNED_BINS is used which disallows
   // loading any .dll that is not signed by Microsoft. Preload the Vulkan
@@ -504,6 +529,11 @@ bool GpuInit2::InitializeAndStartSandbox(
   InitializeDawnProcs();
 
   if (!InitializeSkiaBackend()) {
+    return false;
+  }
+
+  if (ShouldRestartWithoutANGLEVulkan()) {
+    VLOG(1) << "Exiting GPU process to reinitialize ANGLE without Vulkan";
     return false;
   }
 
@@ -793,6 +823,14 @@ bool GpuInit2::InitializeGLBindingsAndDisplay(InitState& state) {
   // Pause watchdog. LoadLibrary in GLBindings may take long time.
   GpuWatchdogInitScope::ScopedPause pause_watchdog(state.watchdog);
 
+  if (ShouldDisableANGLEVulkanUpfront(gpu_preferences_) || state.in_process) {
+    // ANGLE's Vulkan backend is not thread-safe without share group locks
+    // when Skia uses GL (and non-Android in-process GPU cannot restart on
+    // fallback). Disable ANGLE/Vulkan before initializing GL.
+    // https://crbug.com/577276072
+    gl::DisableANGLEVulkan();
+  }
+
   if (!gl::init::InitializeStaticGLBindingsOneOff()) {
     VLOG(1) << "gl::init::InitializeStaticGLBindingsOneOff failed";
     return false;
@@ -1055,6 +1093,23 @@ bool GpuInit2::InitializeSkiaBackend() {
   return true;
 }
 
+bool GpuInit2::ShouldRestartWithoutANGLEVulkan() const {
+  if (gl::GetANGLEImplementation() != gl::ANGLEImplementation::kVulkan) {
+    return false;
+  }
+  if (gpu_preferences_.gr_context_type == GrContextType::kGL) {
+    return true;
+  }
+#if BUILDFLAG(SKIA_USE_DAWN)
+  if (gpu_preferences_.gr_context_type == GrContextType::kGraphiteDawn &&
+      dawn_context_provider_ &&
+      dawn_context_provider_->backend_type() == wgpu::BackendType::OpenGLES) {
+    return true;
+  }
+#endif  // BUILDFLAG(SKIA_USE_DAWN)
+  return false;
+}
+
 void GpuInit2::SetSkiaBackendType() {
   CHECK(init_successful_);
   CHECK_EQ(gpu_info_.skia_backend_type, SkiaBackendType::kNone);
@@ -1084,6 +1139,13 @@ void GpuInit2::SetSkiaBackendType() {
     case gpu::GrContextType::kGraphiteVulkan:
       skia_backend_type = SkiaBackendType::kGraphiteVulkan;
       break;
+  }
+
+  if (skia_backend_type == SkiaBackendType::kGaneshGL ||
+      skia_backend_type == SkiaBackendType::kGraphiteDawnOpenGLES) {
+    // ANGLE's Vulkan backend is not thread-safe without share group locks
+    // when Skia uses GL. https://crbug.com/577276072
+    CHECK_NE(gl::GetANGLEImplementation(), gl::ANGLEImplementation::kVulkan);
   }
 
   gpu_info_.skia_backend_type = skia_backend_type;

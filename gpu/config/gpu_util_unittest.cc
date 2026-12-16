@@ -22,6 +22,14 @@
 #include "ui/gl/gl_implementation.h"
 #include "ui/gl/gl_switches.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "ui/gl/gl_display.h"
+#include "ui/gl/gl_utils.h"
+#include "ui/gl/test/gl_surface_test_support.h"
+#endif
+
 namespace gpu {
 
 namespace {
@@ -435,5 +443,47 @@ TEST(GpuUtilTest, BlockWebGLOnGpuBlocklistOnlyDisablesMatchingGpus) {
     EXPECT_TRUE(NeedsSoftwareGLFallback(other_feature_info));
   }
 }
+
+#if BUILDFLAG(IS_ANDROID)
+TEST(GpuUtilTest, InitializeGLThreadSafeDisablesVulkanWithoutWebViewSwitch) {
+  base::ScopedClosureRunner reset_angle_vulkan(base::BindOnce(
+      &gl::SetANGLEVulkanDisabledForTesting, gl::IsANGLEVulkanDisabled()));
+  gl::GLDisplay* display =
+      gl::GLSurfaceTestSupport::InitializeOneOffWithStubBindings();
+  base::ScopedClosureRunner shutdown_gl(
+      base::BindOnce(&gl::GLSurfaceTestSupport::ShutdownGL, display));
+
+  auto clear_caches = []() {
+    GPUInfo cached_gpu_info;
+    GpuFeatureInfo cached_gpu_feature_info;
+    PopGPUInfoCache(&cached_gpu_info);
+    PopGpuFeatureInfoCache(&cached_gpu_feature_info);
+  };
+  base::ScopedClosureRunner cleanup_caches{base::BindOnce(clear_caches)};
+
+  clear_caches();
+  {
+    base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+    gl::SetANGLEVulkanDisabledForTesting(false);
+    GPUInfo gpu_info;
+    GpuFeatureInfo gpu_feature_info;
+    EXPECT_NE(nullptr, InitializeGLThreadSafe(&command_line, GpuPreferences(),
+                                              &gpu_info, &gpu_feature_info));
+    EXPECT_TRUE(gl::IsANGLEVulkanDisabled());
+  }
+
+  clear_caches();
+  {
+    base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+    command_line.AppendSwitch(switches::kWebViewDrawFunctorUsesVulkan);
+    gl::SetANGLEVulkanDisabledForTesting(false);
+    GPUInfo gpu_info;
+    GpuFeatureInfo gpu_feature_info;
+    EXPECT_NE(nullptr, InitializeGLThreadSafe(&command_line, GpuPreferences(),
+                                              &gpu_info, &gpu_feature_info));
+    EXPECT_FALSE(gl::IsANGLEVulkanDisabled());
+  }
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace gpu

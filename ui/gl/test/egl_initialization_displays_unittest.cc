@@ -152,6 +152,43 @@ TEST(EGLInitializationDisplaysTest, DisableVulkan) {
   }
 }
 
+TEST(EGLInitializationDisplaysTest,
+     DefaultANGLEVulkanAllowedWithoutGaneshVulkan) {
+  base::ScopedClosureRunner reset_angle_vulkan(base::BindOnce(
+      &gl::SetANGLEVulkanDisabledForTesting, gl::IsANGLEVulkanDisabled()));
+  // Enable DefaultANGLEVulkan from the command line while disabling Ganesh
+  // Vulkan (e.g. Skia/Graphite/Vulkan without kVulkan).
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitFromCommandLine(features::kDefaultANGLEVulkan.name,
+                                          features::kVulkan.name);
+
+  base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+  std::vector<gl::DisplayType> displays;
+
+  gl::SetANGLEVulkanDisabledForTesting(false);
+  EXPECT_EQ(static_cast<bool>(BUILDFLAG(ENABLE_VULKAN)),
+            features::IsDefaultANGLEVulkan());
+#if BUILDFLAG(ENABLE_VULKAN)
+  gl::init::GetEGLInitDisplaysForTesting(
+      /*supports_angle_d3d=*/false, /*supports_angle_opengl=*/true,
+      /*supports_angle_null=*/true, /*supports_angle_vulkan=*/true,
+      /*supports_angle_swiftshader=*/true, /*supports_angle_opengl_egl=*/true,
+      /*supports_angle_metal=*/false, &command_line, &displays);
+  EXPECT_TRUE(std::ranges::contains(displays, gl::ANGLE_VULKAN));
+#endif  // BUILDFLAG(ENABLE_VULKAN)
+
+  gl::DisableANGLEVulkan();
+  EXPECT_FALSE(features::IsDefaultANGLEVulkan());
+  displays.clear();
+  gl::init::GetEGLInitDisplaysForTesting(
+      /*supports_angle_d3d=*/false, /*supports_angle_opengl=*/true,
+      /*supports_angle_null=*/true, /*supports_angle_vulkan=*/true,
+      /*supports_angle_swiftshader=*/true, /*supports_angle_opengl_egl=*/true,
+      /*supports_angle_metal=*/false, &command_line, &displays);
+  EXPECT_FALSE(std::ranges::contains(displays, gl::ANGLE_VULKAN));
+  EXPECT_TRUE(std::ranges::contains(displays, gl::ANGLE_OPENGLES));
+}
+
 TEST(EGLInitializationDisplaysTest, DefaultRenderers) {
   std::unique_ptr<base::CommandLine> command_line(
       new base::CommandLine(base::CommandLine::NO_PROGRAM));

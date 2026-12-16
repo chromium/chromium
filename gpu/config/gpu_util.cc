@@ -937,6 +937,14 @@ gl::GLDisplay* InitializeGLThreadSafe(base::CommandLine* command_line,
     return gl::GetDefaultDisplayEGL();
   }
 
+  if (!command_line->HasSwitch(switches::kWebViewDrawFunctorUsesVulkan)) {
+    // Android in-process GPU does not use Vulkan, and WebView only uses Vulkan
+    // when kWebViewDrawFunctorUsesVulkan is set; otherwise Skia uses GL.
+    // Disable ANGLE/Vulkan before initializing GL so the cached GPUInfo and
+    // GpuFeatureInfo match the GL backend. https://crbug.com/577276072
+    gl::DisableANGLEVulkan();
+  }
+
   gl::GLDisplay* gl_display = nullptr;
   if (gl::GetGLImplementation() == gl::kGLImplementationNone) {
     // Some tests initialize bindings by themselves.

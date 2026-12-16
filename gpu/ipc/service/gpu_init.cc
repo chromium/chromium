@@ -10,6 +10,7 @@
 #include <string>
 
 #include "base/base_paths.h"
+#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
@@ -229,6 +230,20 @@ void DisableInProcessGpuVulkan(GpuFeatureInfo* gpu_feature_info,
         kGpuFeatureStatusDisabled;
     gpu_preferences->gr_context_type = GrContextType::kGL;
   }
+}
+
+bool ShouldDisableANGLEVulkanUpfront(const GpuPreferences& gpu_preferences) {
+  if (gpu_preferences.gr_context_type == GrContextType::kGL) {
+    return true;
+  }
+#if BUILDFLAG(SKIA_USE_DAWN)
+  if (gpu_preferences.gr_context_type == GrContextType::kGraphiteDawn &&
+      DawnContextProvider::GetDefaultBackendType() ==
+          wgpu::BackendType::OpenGLES) {
+    return true;
+  }
+#endif  // BUILDFLAG(SKIA_USE_DAWN)
+  return false;
 }
 
 #if BUILDFLAG(IS_ANDROID)
@@ -577,6 +592,13 @@ bool GpuInitLegacy::InitializeAndStartSandbox(
   // Pause watchdog. LoadLibrary in GLBindings may take long time.
   PauseGpuWatchdog(watchdog_thread_.get());
 
+  if (ShouldDisableANGLEVulkanUpfront(gpu_preferences_)) {
+    // ANGLE's Vulkan backend is not thread-safe without share group locks
+    // when Skia uses GL. Disable ANGLE/Vulkan before initializing GL.
+    // https://crbug.com/577276072
+    gl::DisableANGLEVulkan();
+  }
+
   if (!gl::init::InitializeStaticGLBindingsOneOff()) {
     VLOG(1) << "gl::init::InitializeStaticGLBindingsOneOff failed";
     return false;
@@ -711,6 +733,14 @@ bool GpuInitLegacy::InitializeAndStartSandbox(
   if (!TryFallbackGrContextTypesIfNeeded(gpu_feature_info_, gpu_preferences_,
                                          gpu_info_, command_line)) {
     VLOG(1) << "All gr_context_type fallbacks exhausted";
+    return false;
+  }
+  if (ShouldRestartWithoutANGLEVulkan()) {
+    // ANGLE's Vulkan backend is not thread-safe without share group locks
+    // when Skia falls back to GL. Fail initialization so the browser
+    // restarts the GPU process in HARDWARE_GL mode without ANGLE/Vulkan.
+    // https://crbug.com/577276072
+    VLOG(1) << "Exiting GPU process to reinitialize ANGLE without Vulkan";
     return false;
   }
   gpu_preferences_.perform_graphite_precompilation =
@@ -1011,6 +1041,11 @@ bool GpuInitLegacy::InitializeAndStartSandbox(
     CHECK(gpu_feature_info_.IsFeatureEnabled(GPU_FEATURE_TYPE_SKIA_GRAPHITE));
   }
 
+  if (ShouldRestartWithoutANGLEVulkan()) {
+    VLOG(1) << "Exiting GPU process to reinitialize ANGLE without Vulkan";
+    return false;
+  }
+
 #if BUILDFLAG(IS_WIN)
   {
     Microsoft::WRL::ComPtr<ID3D11Device> d3d11_device;
@@ -1166,6 +1201,10 @@ void GpuInitLegacy::InitializeInProcess(base::CommandLine* command_line,
   gl_use_swiftshader_ = EnableSwiftShaderIfNeeded(
       command_line, gpu_feature_info_,
       gpu_preferences_.disable_software_rasterizer, needs_more_info);
+  // Non-Android in-process GPU disables Vulkan and cannot restart on fallback.
+  // Disable ANGLE/Vulkan upfront so ANGLE never runs Vulkan alongside Skia/GL.
+  // https://crbug.com/577276072
+  gl::DisableANGLEVulkan();
   gl_display = gl::init::InitializeGLNoExtensionsOneOff(
       /*init_bindings=*/true,
       /*gpu_preference=*/gl::GpuPreference::kDefault);
@@ -1342,6 +1381,23 @@ void GpuInitLegacy::AdjustInfoToSwiftShader() {
   CollectContextGraphicsInfo(&gpu_info_);
 }
 
+bool GpuInitLegacy::ShouldRestartWithoutANGLEVulkan() const {
+  if (gl::GetANGLEImplementation() != gl::ANGLEImplementation::kVulkan) {
+    return false;
+  }
+  if (gpu_preferences_.gr_context_type == GrContextType::kGL) {
+    return true;
+  }
+#if BUILDFLAG(SKIA_USE_DAWN)
+  if (gpu_preferences_.gr_context_type == GrContextType::kGraphiteDawn &&
+      dawn_context_provider_ &&
+      dawn_context_provider_->backend_type() == wgpu::BackendType::OpenGLES) {
+    return true;
+  }
+#endif  // BUILDFLAG(SKIA_USE_DAWN)
+  return false;
+}
+
 void GpuInitLegacy::SetSkiaBackendType() {
   CHECK(init_successful_);
   CHECK_EQ(gpu_info_.skia_backend_type, SkiaBackendType::kNone);
@@ -1388,6 +1444,13 @@ void GpuInitLegacy::SetSkiaBackendType() {
     case gpu::GrContextType::kGraphiteVulkan:
       skia_backend_type = SkiaBackendType::kGraphiteVulkan;
       break;
+  }
+
+  if (skia_backend_type == SkiaBackendType::kGaneshGL ||
+      skia_backend_type == SkiaBackendType::kGraphiteDawnOpenGLES) {
+    // ANGLE's Vulkan backend is not thread-safe without share group locks
+    // when Skia uses GL. https://crbug.com/577276072
+    CHECK_NE(gl::GetANGLEImplementation(), gl::ANGLEImplementation::kVulkan);
   }
 
   gpu_info_.skia_backend_type = skia_backend_type;
