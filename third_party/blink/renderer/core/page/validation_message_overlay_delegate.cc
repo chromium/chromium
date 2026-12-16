@@ -122,6 +122,7 @@ void ValidationMessageOverlayDelegate::ServiceScriptedAnimations(
 
 void ValidationMessageOverlayDelegate::UpdateFrameViewState(
     const FrameOverlay& overlay) {
+  auto weak_this = GetWeakPtr();
   gfx::Size view_size = overlay.Size();
   if (FrameView().Size() != view_size) {
     FrameView().Resize(view_size);
@@ -131,6 +132,10 @@ void ValidationMessageOverlayDelegate::UpdateFrameViewState(
   AdjustBubblePosition(intersection.IsEmpty()
                            ? gfx::Rect(gfx::Point(), view_size)
                            : intersection);
+  // AdjustBubblePosition() may re-entrantly destroy this delegate.
+  if (!weak_this) {
+    return;
+  }
 
   // This manual invalidation is necessary to avoid a DCHECK failure in
   // FindVisualRectNeedingUpdateScopeBase::CheckVisualRect().
@@ -271,8 +276,13 @@ void ValidationMessageOverlayDelegate::AdjustBubblePosition(
     const gfx::Rect& view_rect) {
   if (IsHiding())
     return;
+  auto weak_this = GetWeakPtr();
   float zoom_factor = To<LocalFrame>(page_->MainFrame())->LayoutZoomFactor();
   gfx::Rect anchor_rect = anchor_->VisibleBoundsInLocalRoot();
+  // VisibleBoundsInLocalRoot() may re-entrantly hide or destroy this delegate.
+  if (!weak_this || IsHiding()) {
+    return;
+  }
 
   Page* anchor_page = anchor_->GetDocument().GetPage();
   // If the main frame is local the overlay is attached to it so we have to
@@ -286,6 +296,10 @@ void ValidationMessageOverlayDelegate::AdjustBubblePosition(
         ->LocalFrameRoot()
         .ContentLayoutObject()
         ->MapToVisualRectInAncestorSpace(nullptr, rect);
+    // MapToVisualRectInAncestorSpace() may re-entrantly hide or destroy this.
+    if (!weak_this || IsHiding()) {
+      return;
+    }
     anchor_rect = ToPixelSnappedRect(rect);
     anchor_rect =
         anchor_page->GetVisualViewport().RootFrameToViewport(anchor_rect);

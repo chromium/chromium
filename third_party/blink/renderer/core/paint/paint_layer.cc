@@ -2700,9 +2700,19 @@ gfx::RectF PaintLayer::MapRectForFilter(const gfx::RectF& rect) const {
   if (!HasFilterThatMovesPixels())
     return rect;
   // Reference filters are mapped through the filters built for this layer.
+  // Avoid FilterOperationsIncludingReflection() so we don't paint the
+  // -webkit-box-reflect mask image during geometry mapping; BoxReflection's
+  // MapRect() only uses direction and offset.
   const PaintLayerResourceInfo* resource_info = ResourceInfo();
-  return FilterOperationsIncludingReflection().MapRect(
+  const ComputedStyle& style = GetLayoutObject().Style();
+  gfx::RectF mapped_rect = style.Filter().MapRect(
       rect, resource_info ? &resource_info->ReferenceFilters() : nullptr);
+  if (GetLayoutObject().HasReflection() && GetLayoutObject().IsBox()) {
+    mapped_rect =
+        BoxReflectionForPaintLayer(*this, style, /*include_mask=*/false)
+            .MapRect(mapped_rect);
+  }
+  return mapped_rect;
 }
 
 PhysicalRect PaintLayer::MapRectForFilter(const PhysicalRect& rect) const {

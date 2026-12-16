@@ -12,9 +12,11 @@ class ComputedStyle;
 class PaintLayer;
 
 // Utilities for manipulating box reflections in terms of core concepts, like
-// PaintLayer.
-BoxReflection BoxReflectionForPaintLayer(const PaintLayer&,
-                                         const ComputedStyle&);
+// PaintLayer. If `include_mask` is false, computes only direction and offset
+// without painting the reflection mask image.
+BoxReflection BoxReflectionForPaintLayer(const PaintLayer& layer,
+                                         const ComputedStyle& style,
+                                         bool include_mask = true);
 
 }  // namespace blink
 
