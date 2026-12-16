@@ -25,6 +25,7 @@ static_assert(BUILDFLAG(IS_MAC));
 #include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "base/power_monitor/power_observer.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/timer/elapsed_timer.h"
 #include "base/timer/timer.h"
@@ -110,7 +111,8 @@ CreateMacRetainedNativeScreenCaptureSession(DesktopMediaID::Id session_id,
 class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
     : public NativeScreenCapturePicker,
       public ScreenlockObserver,
-      public display::DisplayObserver {
+      public display::DisplayObserver,
+      public base::PowerSuspendObserver {
  public:
   using PickerUpdateCallback =
       base::RepeatingCallback<void(SCContentFilter*, SCStream*)>;
@@ -250,6 +252,9 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
 
   // ScreenlockObserver:
   void OnScreenLocked() override;
+
+  // base::PowerSuspendObserver:
+  void OnSuspend() override;
 
   // display::DisplayObserver:
   void OnDisplaysRemoved(const display::Displays& removed_displays) override;

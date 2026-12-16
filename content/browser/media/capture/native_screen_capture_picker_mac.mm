@@ -30,6 +30,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/notreached.h"
+#include "base/power_monitor/power_monitor.h"
 #include "base/strings/strcat.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner.h"
@@ -603,6 +604,7 @@ NativeScreenCapturePickerMac::NativeScreenCapturePickerMac()
   if (ScreenlockMonitor* monitor = ScreenlockMonitor::Get()) {
     monitor->AddObserver(this);
   }
+  base::PowerMonitor::GetInstance()->AddPowerSuspendObserver(this);
 }
 
 NativeScreenCapturePickerMac::~NativeScreenCapturePickerMac() {
@@ -614,6 +616,7 @@ NativeScreenCapturePickerMac::~NativeScreenCapturePickerMac() {
     monitor->RemoveObserver(this);
   }
   display_observer_.reset();
+  base::PowerMonitor::GetInstance()->RemovePowerSuspendObserver(this);
   std::vector<ScreenshotCallback> pending_callbacks =
       TakeAllPendingCallbacksAndEraseSessions();
   g_instance.store(nullptr);
@@ -1086,6 +1089,12 @@ void NativeScreenCapturePickerMac::OnScreenLocked() {
       std::move(cancel_callback).Run();
     }
   }
+}
+
+void NativeScreenCapturePickerMac::OnSuspend() {
+  CHECK(device_task_runner_->RunsTasksInCurrentSequence());
+  EvictRetainedSessionsIf(
+      [](DesktopMediaID::Id, const CaptureSession&) { return true; });
 }
 
 void NativeScreenCapturePickerMac::OnDisplaysRemoved(

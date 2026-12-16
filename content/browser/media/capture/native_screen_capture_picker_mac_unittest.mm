@@ -27,6 +27,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/power_monitor_test.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -2382,6 +2383,80 @@ TEST_F(NativeScreenCapturePickerMacTest,
 
     test_screen.display_list().RemoveDisplay(kDisplay2);
     EXPECT_FALSE(HasSession(session_id));
+    ASSERT_TRUE(first_future.IsReady());
+    ASSERT_TRUE(second_future.IsReady());
+    EXPECT_TRUE(first_future.Get().drawsNothing());
+    EXPECT_TRUE(second_future.Get().drawsNothing());
+  }
+}
+
+TEST_F(NativeScreenCapturePickerMacTest,
+       SystemSleepEvictsRetainedSessionsAndLeavesOthersAlone) {
+  if (@available(macOS 14.0, *)) {
+    base::test::ScopedPowerMonitorTestSource power_monitor_source;
+    // Reset `picker_` before `power_monitor_source` unwinds so its
+    // `PowerSuspendObserver` is removed before `ShutdownForTesting()`.
+    base::ScopedClosureRunner cleanup_picker(
+        base::BindLambdaForTesting([&] { picker_.reset(); }));
+    NativeScreenCapturePickerMac* picker_mac =
+        NativeScreenCapturePickerMac::GetInstance();
+    ASSERT_NO_FATAL_FAILURE(SetUpFakeFrame());
+
+    const DesktopMediaID::Id live_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    const DesktopMediaID live_device_id(DesktopMediaID::TYPE_SCREEN, live_id);
+    auto live_device = picker_->CreateDevice(live_device_id);
+    ASSERT_TRUE(live_device);
+
+    const DesktopMediaID::Id retained_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    ASSERT_TRUE(
+        picker_mac->RetainSessionForScreenshots(retained_id, kTestIdleTimeout));
+
+    power_monitor_source.GenerateSuspendEvent();
+
+    EXPECT_FALSE(HasSession(retained_id));
+    EXPECT_TRUE(HasSession(live_id));
+    EXPECT_TRUE(g_fake_picker.active);
+
+    base::test::TestFuture<const SkBitmap&> evicted_future;
+    picker_mac->CaptureScreenshot(retained_id, evicted_future.GetCallback());
+    ASSERT_TRUE(evicted_future.IsReady());
+    EXPECT_TRUE(evicted_future.Get().drawsNothing());
+
+    picker_->Close(live_device_id);
+  }
+}
+
+TEST_F(NativeScreenCapturePickerMacTest,
+       SystemSleepMidCaptureResolvesCoalescedCallbacksWithEmptyBitmap) {
+  if (@available(macOS 14.0, *)) {
+    base::test::ScopedPowerMonitorTestSource power_monitor_source;
+    // Reset `picker_` before `power_monitor_source` unwinds so its
+    // `PowerSuspendObserver` is removed before `ShutdownForTesting()`.
+    base::ScopedClosureRunner cleanup_picker(
+        base::BindLambdaForTesting([&] { picker_.reset(); }));
+    NativeScreenCapturePickerMac* picker_mac =
+        NativeScreenCapturePickerMac::GetInstance();
+    ASSERT_NO_FATAL_FAILURE(SetUpFakeFrame());
+    g_defer_fake_stream_delivery = true;
+
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    ASSERT_TRUE(
+        picker_mac->RetainSessionForScreenshots(session_id, kTestIdleTimeout));
+
+    base::test::TestFuture<const SkBitmap&> first_future;
+    base::test::TestFuture<const SkBitmap&> second_future;
+    picker_mac->CaptureScreenshot(session_id, first_future.GetCallback());
+    picker_mac->CaptureScreenshot(session_id, second_future.GetCallback());
+    task_environment_.FastForwardBy(kScreenshotFadeOutDelay);
+    ASSERT_EQ(g_deferred_fake_streams.count, 1u);
+
+    power_monitor_source.GenerateSuspendEvent();
+
+    EXPECT_FALSE(HasSession(session_id));
+    EXPECT_FALSE(g_fake_picker.active);
     ASSERT_TRUE(first_future.IsReady());
     ASSERT_TRUE(second_future.IsReady());
     EXPECT_TRUE(first_future.Get().drawsNothing());
