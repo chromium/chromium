@@ -5,12 +5,9 @@
 package org.chromium.chrome.browser.keyboard_accessory;
 
 import static androidx.test.espresso.contrib.RecyclerViewActions.actionOnItem;
-import static androidx.test.espresso.contrib.RecyclerViewActions.scrollTo;
 import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
-import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
-import static androidx.test.espresso.matcher.ViewMatchers.withParent;
 
 import static org.hamcrest.core.AllOf.allOf;
 
@@ -50,8 +47,10 @@ import org.junit.Assert;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
+import org.chromium.base.test.transit.TravelException;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ChromeKeyboardVisibilityDelegate;
 import org.chromium.chrome.browser.ChromeWindow;
@@ -616,15 +615,22 @@ public class ManualFillingTestHelper {
      */
     public static void scrollToAndSelectTab(@StringRes int descriptionResId) {
         var barItems = waitForView(withId(R.id.bar_items_view));
-        barItems.performViewAction(
-                scrollTo(isAssignableFrom(KeyboardAccessoryButtonGroupView.class)));
-        waitForView(
-                withParent(isAssignableFrom(KeyboardAccessoryButtonGroupView.class)),
-                withContentDescription(descriptionResId));
-        barItems.performViewAction(
-                actionOnItem(
-                        isAssignableFrom(KeyboardAccessoryButtonGroupView.class),
-                        selectTabWithDescription(descriptionResId)));
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    try {
+                        barItems.performViewAction(
+                                actionOnItem(
+                                        isAssignableFrom(KeyboardAccessoryButtonGroupView.class),
+                                        selectTabWithDescription(descriptionResId)));
+                    } catch (TravelException e) {
+                        if (e.getCause() instanceof PerformException) {
+                            throw new CriteriaNotSatisfiedException(e);
+                        }
+                        throw e;
+                    }
+                },
+                5000L,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
     }
 
     public static void waitToBeHidden(Matcher<View> matcher) {
