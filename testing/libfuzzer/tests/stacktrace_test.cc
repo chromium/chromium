@@ -74,6 +74,25 @@ constexpr std::string_view kTriggerCheckFrameRegex =
 //   #8 0x5636df5a72d2 in TriggerCheck() <path>/stacktrace_test_fuzzer.cc:24:3
 constexpr std::string_view kAnyStackFrameRegex = R"(#\d+ )" HEX_ADDRESS;
 
+// The header printed by base::debug::StackTrace on Windows when in-process
+// DbgHelp symbolization is disabled.
+constexpr std::string_view kWinSymbolsNotAvailableRegex =
+    R"(Symbols not available\. Dumping unresolved backtrace:)";
+
+// An unsymbolized stack frame as printed by base::debug::StackTrace on Windows
+// when in-process DbgHelp symbolization is disabled, e.g.:
+//   \t(No symbol) [0x7ff612345678]
+// Requiring the leading tab and exact `[0x...]` brackets ensures neither a
+// `module!` prefix nor a `+offset` suffix is present (so ClusterFuzz's Windows
+// Chromium stack-frame regex does not match it).
+constexpr std::string_view kWinUnsymbolizedStackFrameRegex =
+    R"(\t\(No symbol\) \[)" HEX_ADDRESS R"(\])";
+
+// The breakpoint report header printed by ASan on Windows when `handle_sigill`
+// is enabled and a CHECK failure hits a breakpoint instruction.
+constexpr std::string_view kAsanBreakpointHeaderRegex =
+    R"(ERROR: AddressSanitizer: breakpoint)";
+
 // The heap-use-after-free report header and access line printed by ASan.
 constexpr std::string_view kAsanUafHeaderRegex =
     R"(ERROR: AddressSanitizer: heap-use-after-free on address )" HEX_ADDRESS;
@@ -145,6 +164,9 @@ TEST(FuzzerStacktraceTest, RegexesAreValid) {
            kCheckFailedLineRegex,
            kTriggerCheckFrameRegex,
            kAnyStackFrameRegex,
+           kWinSymbolsNotAvailableRegex,
+           kWinUnsymbolizedStackFrameRegex,
+           kAsanBreakpointHeaderRegex,
            kAsanUafHeaderRegex,
            kAsanUafAccessRegex,
            kTriggerUafTopFrameRegex,
@@ -208,13 +230,31 @@ TEST(FuzzerStacktraceTest, MAYBE_SymbolizesCheck) {
   base::CommandLine cmd(FuzzerPath());
   cmd.AppendArgPath(FuzzerInputPath("check"));
 
-  base::ScopedEnvironmentVariableOverride asan_options("ASAN_OPTIONS",
-                                                       "symbolize=1");
+  std::string_view asan_options_value = "symbolize=1";
+  if constexpr (BUILDFLAG(IS_WIN) && BUILDFLAG(IS_ASAN)) {
+    // Windows ASan fuzzer builds skip in-process DbgHelp symbolization so
+    // ClusterFuzz does not pick up duplicate Chromium stack traces. Enable
+    // `handle_sigill=1` (matching ClusterFuzz) so ASan handles the CHECK
+    // breakpoint and symbolizes the crash report instead.
+    asan_options_value = "symbolize=1:handle_sigill=1";
+  }
+  base::ScopedEnvironmentVariableOverride asan_options(
+      "ASAN_OPTIONS", std::string(asan_options_value));
 
   std::string output;
   EXPECT_FALSE(base::GetAppOutputAndError(cmd, &output));
 
-  if (kExpectSymbolizedCheckFailure) {
+  if constexpr (BUILDFLAG(IS_WIN) && BUILDFLAG(IS_ASAN)) {
+    EXPECT_TRUE(ContainsInOrder(output,
+                                {
+                                    kCheckFailedLineRegex,
+                                    kWinSymbolsNotAvailableRegex,
+                                    kWinUnsymbolizedStackFrameRegex,
+                                    kAsanBreakpointHeaderRegex,
+                                    kTriggerCheckFrameRegex,
+                                }))
+        << output;
+  } else if constexpr (kExpectSymbolizedCheckFailure) {
     EXPECT_TRUE(ContainsInOrder(output,
                                 {
                                     kCheckFailedLineRegex,

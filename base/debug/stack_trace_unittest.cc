@@ -544,7 +544,15 @@ TEST(StackTraceTest, EnabledStackTraces) {
   // This is slightly pointless as this is also enabled by the test harness, but
   // it ensures we are exercising the enabled path.
   EXPECT_TRUE(base::debug::EnableInProcessStackDumping());
-  EXPECT_TRUE(base::debug::InProcessStackDumpingEnabledForTesting());
+  EXPECT_EQ(!BUILDFLAG(PRINT_UNSYMBOLIZED_STACK_TRACES),
+            base::debug::InProcessStackDumpingEnabledForTesting());
+#if BUILDFLAG(PRINT_UNSYMBOLIZED_STACK_TRACES)
+  StackTrace trace;
+  std::string as_string = trace.ToString();
+  EXPECT_THAT(as_string, ::testing::HasSubstr("Dumping unresolved backtrace"));
+  EXPECT_THAT(as_string, ::testing::ContainsRegex(
+                             R"(\t\(No symbol\) \[0x[0-9a-fA-F]+\])"));
+#endif  // BUILDFLAG(PRINT_UNSYMBOLIZED_STACK_TRACES)
 }
 
 TEST(StackTraceTest, UnsymbolizedStackTraces) {

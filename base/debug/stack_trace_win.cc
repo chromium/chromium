@@ -16,6 +16,7 @@
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/debug/debugging_buildflags.h"
 #include "base/files/file_path.h"
 #include "base/logging.h"
 #include "base/memory/singleton.h"
@@ -208,7 +209,7 @@ bool MaybeLoadDbghelp() {
   return loaded.has_value();
 }
 
-bool InitializeSymbols() {
+[[maybe_unused]] bool InitializeSymbols() {
   static bool has_dbghelp = MaybeLoadDbghelp();
   if (!has_dbghelp) {
     return false;
@@ -359,7 +360,14 @@ class SymbolContext {
  private:
   friend struct DefaultSingletonTraits<SymbolContext>;
 
-  SymbolContext() { has_dbghelp_ = InitializeSymbols(); }
+  SymbolContext() {
+    // Skip in-process DbgHelp symbolization when unsymbolized stack traces are
+    // requested (e.g. Windows fuzzer builds, where ASan and offline
+    // symbolization handle crash traces instead).
+#if !BUILDFLAG(PRINT_UNSYMBOLIZED_STACK_TRACES)
+    has_dbghelp_ = InitializeSymbols();
+#endif
+  }
 
   bool has_dbghelp_ = false;
   Lock lock_;
@@ -375,6 +383,12 @@ bool EnableInProcessStackDumping() {
     g_stack_dump_filter_installed = true;
   }
 
+#if BUILDFLAG(PRINT_UNSYMBOLIZED_STACK_TRACES)
+  // Register the exception filter without initializing DbgHelp symbols when
+  // unsymbolized stack traces are requested. Return true because callers
+  // (e.g. TestSuite) CHECK this result.
+  return true;
+#else
   // Need to initialize symbols early in the process or else this fails on
   // swarming (since symbols are in different directory than in the exes) and
   // also release x64.
@@ -382,6 +396,7 @@ bool EnableInProcessStackDumping() {
   // Allow tests to turn symbols on again.
   g_should_use_dbghelp = true;
   return context->use_dbghelp();
+#endif  // BUILDFLAG(PRINT_UNSYMBOLIZED_STACK_TRACES)
 }
 
 bool DisableInProcessStackDumpingForTesting() {
@@ -422,7 +437,15 @@ StackTrace::StackTrace(const CONTEXT* context) {
   InitTrace(context);
 }
 
-void StackTrace::InitTrace(const CONTEXT* context_record) {
+void StackTrace::InitTrace([[maybe_unused]] const CONTEXT* context_record) {
+#if BUILDFLAG(PRINT_UNSYMBOLIZED_STACK_TRACES)
+  // StackWalk64 relies on DbgHelp imports and SymInitialize, which are skipped
+  // when unsymbolized stack traces are enabled (CHECK failures use
+  // CaptureStackBackTrace() instead).
+  CHECK_EQ(count_, 0U);
+  std::ranges::fill(trace_, nullptr);
+  return;
+#else
   if (ShouldSuppressOutput()) {
     CHECK_EQ(count_, 0U);
     std::ranges::fill(trace_, nullptr);
@@ -469,6 +492,7 @@ void StackTrace::InitTrace(const CONTEXT* context_record) {
   }
 
   std::ranges::fill(span(trace_).last(trace_.size() - count_), nullptr);
+#endif  // BUILDFLAG(PRINT_UNSYMBOLIZED_STACK_TRACES)
 }
 
 // static

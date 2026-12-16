@@ -4,13 +4,25 @@
 
 import("//build/config/compiler/compiler.gni")
 
+if (is_win) {
+  _default_print_unsymbolized_stack_traces = use_fuzzing_engine && is_asan
+} else {
+  _default_print_unsymbolized_stack_traces =
+      is_asan || is_lsan || is_msan || is_tsan
+}
+
 declare_args() {
-  # Stack traces will not include function names. Instead they will contain
+  # Stack traces will not include function names. On POSIX, they will contain
   # file and offset information that can be used with
   # tools/valgrind/asan/asan_symbolize.py. By piping stderr through this script,
   # and also enabling symbol_level = 2, you can get much more detailed stack
   # traces with file names and line numbers, even in non-ASAN builds.
-  print_unsymbolized_stack_traces = is_asan || is_lsan || is_msan || is_tsan
+  #
+  # On Windows, this skips DbgHelp and prints "(No symbol) [0x...]". It defaults
+  # to true only for ASan fuzzer builds because standard Windows ASan runs
+  # (testing/test_env.py) do not set handle_sigill=1 or run asan_symbolize.py,
+  # so they still need DbgHelp for CHECK traces.
+  print_unsymbolized_stack_traces = _default_print_unsymbolized_stack_traces
 
   # Enables the DWARF line number reader on Linux. This only has an effect if
   # print_unsymbolized_stack_traces is false.

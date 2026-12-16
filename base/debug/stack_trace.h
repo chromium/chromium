@@ -43,8 +43,10 @@ namespace base::debug {
 BASE_EXPORT bool EnableInProcessStackDumping();
 
 #if BUILDFLAG(IS_WIN)
-// Returns `true` if EnableInProcessStackDumping() was called and succeeded.
-// Only supported on Windows.
+// Returns `true` if in-process DbgHelp symbolization is active. Note that this
+// is `false` when BUILDFLAG(PRINT_UNSYMBOLIZED_STACK_TRACES) is enabled, where
+// EnableInProcessStackDumping() registers the exception filter to log the
+// exception code without initializing DbgHelp. Only supported on Windows.
 BASE_EXPORT bool InProcessStackDumpingEnabledForTesting();
 
 // Allows tests to exercise code that runs when symbolization is not available.
@@ -106,7 +108,9 @@ class BASE_EXPORT StackTrace {
 #if BUILDFLAG(IS_WIN)
   // Creates a stacktrace for an exception.
   // Note: this function will throw an import not found (StackWalk64) exception
-  // on system without dbghelp 5.1.
+  // on system without dbghelp 5.1. When
+  // BUILDFLAG(PRINT_UNSYMBOLIZED_STACK_TRACES) is enabled, these constructors
+  // skip StackWalk64 and produce an empty trace.
   StackTrace(_EXCEPTION_POINTERS* exception_pointers);
   StackTrace(const _CONTEXT* context);
 #endif
