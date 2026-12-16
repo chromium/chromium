@@ -684,3 +684,5 @@ crbug.com/596939930 LanguageSettingsTestCase/testAddLanguage [ Pass Failure ]
 
 # Gardening suppression 2026-12-16
 crbug.com/597573847 [ Simulator ] AssistantAIMLandscapeTestCase/testUncommittedAimNavigationDoesNotUpdateCobrowseContext [ Pass Failure ]
+crbug.com/597573847 [ Simulator ] AssistantAIMTestCase/testUncommittedAimNavigationDoesNotUpdateCobrowseContext [ Pass Failure ]
+crbug.com/597573847 [ Simulator ] AssistantAIMBottomOmniboxTestCase/testUncommittedAimNavigationDoesNotUpdateCobrowseContext [ Pass Failure ]
