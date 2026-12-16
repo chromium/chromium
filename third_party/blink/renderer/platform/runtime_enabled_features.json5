@@ -4147,6 +4147,14 @@
       status: "experimental",
     },
     {
+      // Kill switch for marking scripts parsed in frameless HTML documents
+      // (e.g. DOMParser, Document.parseHTMLUnsafe, createHTMLDocument, XHR) as
+      // "already started" so they stay inert when cloned or imported.
+      // https://crbug.com/581323684
+      name: "HTMLFramelessDocumentScriptAlreadyStarted",
+      status: "stable",
+    },
+    {
       // Kill switch: map hspace, vspace and border on <input> only in the
       // Image Button state, including after the type attribute changes.
       // Ships in M160 and can be removed in M162. https://crbug.com/581012178

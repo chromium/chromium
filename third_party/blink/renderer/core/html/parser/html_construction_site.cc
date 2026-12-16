@@ -1304,11 +1304,22 @@ CreateElementFlags HTMLConstructionSite::GetCreateElementFlags() const {
 }
 
 bool HTMLConstructionSite::ShouldMarkScriptAlreadyStarted() const {
-  return is_parsing_fragment_ &&
-         parser_content_policy_ !=
-             kAllowScriptingContentAndDoNotMarkAlreadyStarted &&
-         parser_content_policy_ !=
-             kAllowScriptingContentAndMarkAsParserInserted;
+  if (parser_content_policy_ ==
+          kAllowScriptingContentAndDoNotMarkAlreadyStarted ||
+      parser_content_policy_ == kAllowScriptingContentAndMarkAsParserInserted) {
+    return false;
+  }
+  if (is_parsing_fragment_) {
+    return true;
+  }
+  // Scripts parsed into a document without a browsing context (e.g. DOMParser,
+  // Document.parseHTMLUnsafe, createHTMLDocument + document.write, XHR) can
+  // never execute during parsing. Mark them "already started" at creation so
+  // unclosed <script> or implicitly-closed <svg><script> elements cannot
+  // execute later when cloned or imported into an active document.
+  return RuntimeEnabledFeatures::
+             HTMLFramelessDocumentScriptAlreadyStartedEnabled() &&
+         !document_->GetFrame();
 }
 
 Document& HTMLConstructionSite::OwnerDocumentForCurrentNode() {
@@ -1527,12 +1538,14 @@ Element* HTMLConstructionSite::CreateElement(
                                           GetCreateElementFlags());
     } else {
       // SVG <script> in foreign content is created here, not in
-      // InsertScriptElement(). Mark fragment-parsed ones "already started" too,
-      // so an innerHTML-injected SVG script can't run when later cloned.
+      // InsertScriptElement(). Mark them "already started" when required by the
+      // parser (fragment parsing or frameless document parsing), so an inert
+      // SVG script can't run when later cloned or imported.
       CreateElementFlags flags = GetCreateElementFlags();
-      if (RuntimeEnabledFeatures::SvgScriptFragmentAlreadyStartedEnabled() &&
-          tag_name == svg_names::kScriptTag &&
-          ShouldMarkScriptAlreadyStarted()) {
+      if (tag_name == svg_names::kScriptTag &&
+          ShouldMarkScriptAlreadyStarted() &&
+          (!is_parsing_fragment_ ||
+           RuntimeEnabledFeatures::SvgScriptFragmentAlreadyStartedEnabled())) {
         flags.SetAlreadyStarted(true);
       }
       element = CustomElement::CreateUncustomizedOrUndefinedElement(
