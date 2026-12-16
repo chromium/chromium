@@ -139,6 +139,19 @@ message AutoTodoItem {
   // Optional deadline after which this Todo is past due or no longer relevant.
   // Unset when no confident deadline was extracted from the user's activity.
   Deadline deadline = 9;
+
+  enum Surface {
+    SURFACE_UNSPECIFIED = 0;
+
+    // New Tab Page Launchpad module.
+    SURFACE_NTP = 1;
+
+    // Context Hub taskbox.
+    SURFACE_CONTEXT_HUB = 2;
+  }
+
+  // UI surfaces where this Todo should be displayed.
+  repeated Surface target_surfaces = 10;
 }
 
 message TaskStatusMutation {
