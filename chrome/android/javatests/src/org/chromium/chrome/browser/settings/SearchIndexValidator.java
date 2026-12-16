@@ -8,7 +8,6 @@ import android.content.Context;
 import android.text.TextUtils;
 
 import androidx.preference.Preference;
-import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceScreen;
 
@@ -18,7 +17,6 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.search.SettingsIndexDataHolder;
 import org.chromium.chrome.browser.settings.search.SettingsSearchCoordinator;
 import org.chromium.components.browser_ui.settings.TextMessagePreference;
@@ -41,12 +39,12 @@ class SearchIndexValidator {
 
     private SearchIndexValidator() {}
 
-    static void assertPreferenceScreenMatchesIndex(PreferenceFragmentCompat fragment) {
+    static void assertPreferenceScreenMatchesIndex(ChromeBaseSettingsFragment fragment) {
         assertPreferenceScreenMatchesIndex(fragment, Set.of());
     }
 
     static void assertPreferenceScreenMatchesIndex(
-            PreferenceFragmentCompat fragment, Set<String> allowlistedKeys) {
+            ChromeBaseSettingsFragment fragment, Set<String> allowlistedKeys) {
         if (!ThreadUtils.runningOnUiThread()) {
             ThreadUtils.runOnUiThreadBlocking(
                     () -> assertPreferenceScreenMatchesIndex(fragment, allowlistedKeys));
@@ -130,12 +128,9 @@ class SearchIndexValidator {
         }
     }
 
-    private static SettingsIndexData buildIndexData(PreferenceFragmentCompat fragment) {
+    private static SettingsIndexData buildIndexData(ChromeBaseSettingsFragment fragment) {
         Context context = ContextUtils.getApplicationContext();
-        Profile profile =
-                fragment instanceof ChromeBaseSettingsFragment chromeBaseSettingsFragment
-                        ? chromeBaseSettingsFragment.getProfile()
-                        : ProfileManager.getLastUsedRegularProfile();
+        Profile profile = fragment.getProfile();
         SettingsIndexDataHolder.resetForProfile(profile);
         return SettingsSearchCoordinator.ensureIndexBuilt(context, profile);
     }

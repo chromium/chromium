@@ -23,7 +23,6 @@ import android.app.NotificationManager;
 import android.view.View;
 
 import androidx.annotation.StringRes;
-import androidx.preference.PreferenceFragmentCompat;
 
 import org.hamcrest.Matcher;
 
@@ -174,17 +173,17 @@ public class SettingsSearchTestUtils {
      *     placeholders).
      */
     public static void assertPreferenceScreenMatchesIndex(
-            PreferenceFragmentCompat fragment, Set<String> allowlistedKeys) {
+            ChromeBaseSettingsFragment fragment, Set<String> allowlistedKeys) {
         SearchIndexValidator.assertPreferenceScreenMatchesIndex(fragment, allowlistedKeys);
     }
 
     /**
-     * Same as {@link #assertPreferenceScreenMatchesIndex(PreferenceFragmentCompat, Set)}, with no
+     * Same as {@link #assertPreferenceScreenMatchesIndex(ChromeBaseSettingsFragment, Set)}, with no
      * allowlisted keys.
      *
      * @param fragment The settings fragment currently displayed.
      */
-    public static void assertPreferenceScreenMatchesIndex(PreferenceFragmentCompat fragment) {
+    public static void assertPreferenceScreenMatchesIndex(ChromeBaseSettingsFragment fragment) {
         SearchIndexValidator.assertPreferenceScreenMatchesIndex(fragment);
     }
 }
