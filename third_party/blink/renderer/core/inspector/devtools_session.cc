@@ -113,6 +113,16 @@ v8_inspector::V8EmbedderState ConvertEmbedderState(
   }
   return embedder_state;
 }
+
+// Tracks the outermost active DeferProtocolNotificationsScope on the current
+// thread (or nullptr if none is active) so synchronous
+// FlushProtocolNotifications() calls can register their session to be flushed
+// once the outermost scope exits. Uses namespace-scope thread_local storage
+// because DevTools sessions can run on the main thread or worker threads, so
+// deferral state must be isolated per thread without heap allocation on the
+// uncontended path.
+constinit thread_local DevToolsSession::DeferProtocolNotificationsScope*
+    g_outermost_defer_scope = nullptr;
 }  // namespace
 
 // Created and stored in unique_ptr on UI.
@@ -480,8 +490,43 @@ void DevToolsSession::flushProtocolNotifications() {
   FlushProtocolNotifications();
 }
 
+DevToolsSession::DeferProtocolNotificationsScope::
+    DeferProtocolNotificationsScope() {
+  if (!g_outermost_defer_scope) {
+    g_outermost_defer_scope = this;
+  }
+}
+
+DevToolsSession::DeferProtocolNotificationsScope::
+    ~DeferProtocolNotificationsScope() {
+  if (g_outermost_defer_scope == this) {
+    g_outermost_defer_scope = nullptr;
+    for (DevToolsSession* session : deferred_sessions_) {
+      session->FlushProtocolNotifications();
+    }
+  }
+}
+
+// static
+DevToolsSession::DeferProtocolNotificationsScope*
+DevToolsSession::DeferProtocolNotificationsScope::Current() {
+  return g_outermost_defer_scope;
+}
+
+void DevToolsSession::DeferProtocolNotificationsScope::DeferSession(
+    DevToolsSession* session) {
+  DCHECK(session);
+  if (deferred_sessions_.Find(session) == kNotFound) {
+    deferred_sessions_.push_back(session);
+  }
+}
+
 void DevToolsSession::FlushProtocolNotifications() {
   if (IsDetached()) {
+    return;
+  }
+  if (auto* scope = DeferProtocolNotificationsScope::Current()) {
+    scope->DeferSession(this);
     return;
   }
   // Only a handful of commands can be interrupting, and these generally
