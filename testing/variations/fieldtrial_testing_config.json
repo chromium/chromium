@@ -6251,12 +6251,14 @@
             ],
             "experiments": [
                 {
-                    "name": "RealboxOmniboxStatefulAimButtonWithXClickOut_20261106",
+                    "name": "RealboxOmniboxStatefulAimButtonClickOut_20261216",
                     "enable_features": [
                         "ComposeboxPersistentAimButtonOmnibox",
                         "ComposeboxPersistentAimButtonRealbox",
-                        "ComposeboxPersistentAimButtonWithX",
                         "ComposeboxRealboxOutsideClick"
+                    ],
+                    "disable_features": [
+                        "ComposeboxPersistentAimButtonWithX"
                     ]
                 }
             ]
