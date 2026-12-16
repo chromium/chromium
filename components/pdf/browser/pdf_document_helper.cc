@@ -4,6 +4,9 @@
 
 #include "components/pdf/browser/pdf_document_helper.h"
 
+#include <stdint.h>
+
+#include <optional>
 #include <utility>
 
 #include "base/callback_list.h"
@@ -28,6 +31,8 @@
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/point_f.h"
+#include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/selection_bound.h"
 #include "ui/touch_selection/touch_editing_controller.h"
 
 namespace pdf {
@@ -55,6 +60,35 @@ class PDFDocumentHelperCreationTracker
 };
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(PDFDocumentHelperCreationTracker);
+
+// Clamps a vertical selection edge (`edge_start` with `height`) to `view`'s
+// local bounds, transforms it into root-view coordinates, and marks it visible
+// only if the edge intersects those bounds.
+gfx::SelectionBound BuildSelectionBound(content::RenderWidgetHostView& view,
+                                        const gfx::PointF& edge_start,
+                                        int32_t height,
+                                        gfx::SelectionBound::Type type) {
+  const gfx::RectF local_bounds(view.GetViewBounds().size());
+  const float edge_bottom = edge_start.y() + height;
+  const gfx::PointF root_start = view.TransformPointToRootCoordSpaceF(
+      local_bounds.ClosestPoint(edge_start));
+  const gfx::PointF root_end = view.TransformPointToRootCoordSpaceF(
+      local_bounds.ClosestPoint(gfx::PointF(edge_start.x(), edge_bottom)));
+
+  const bool is_visible = edge_start.x() >= local_bounds.x() &&
+                          edge_start.x() <= local_bounds.right() &&
+                          edge_start.y() < local_bounds.bottom() &&
+                          edge_bottom > local_bounds.y();
+
+  gfx::SelectionBound bound;
+  bound.SetEdge(root_start, root_end);
+  // TouchSelectionControllerClientAura needs these visible edges of selection
+  // to show the quick menu and context menu.
+  bound.SetVisibleEdge(root_start, root_end);
+  bound.set_visible(is_visible);
+  bound.set_type(type);
+  return bound;
+}
 
 }  // namespace
 
@@ -152,26 +186,25 @@ void PDFDocumentHelper::SetListener(
   remote_pdf_client_.Bind(std::move(listener));
 }
 
-gfx::PointF PDFDocumentHelper::ConvertHelper(const gfx::PointF& point,
-                                             float scale) {
+std::optional<gfx::PointF> PDFDocumentHelper::ConvertFromRoot(
+    const gfx::PointF& point) const {
   content::RenderWidgetHostView* view = render_frame_host().GetView();
   if (!view) {
-    return point;
+    return std::nullopt;
   }
 
-  gfx::Vector2dF offset =
-      view->TransformPointToRootCoordSpaceF(gfx::PointF()).OffsetFromOrigin();
-  offset.Scale(scale);
+  const gfx::RectF local_bounds(view->GetViewBounds().size());
+  if (local_bounds.IsEmpty()) {
+    return std::nullopt;
+  }
 
-  return point + offset;
-}
+  std::optional<gfx::PointF> transformed_point =
+      view->TryTransformRootPointToViewCoordSpace(point);
+  if (!transformed_point.has_value()) {
+    return std::nullopt;
+  }
 
-gfx::PointF PDFDocumentHelper::ConvertFromRoot(const gfx::PointF& point) {
-  return ConvertHelper(point, -1.f);
-}
-
-gfx::PointF PDFDocumentHelper::ConvertToRoot(const gfx::PointF& point) {
-  return ConvertHelper(point, +1.f);
+  return local_bounds.ClosestPoint(transformed_point.value());
 }
 
 void PDFDocumentHelper::SelectionChanged(const gfx::PointF& left,
@@ -180,6 +213,9 @@ void PDFDocumentHelper::SelectionChanged(const gfx::PointF& left,
                                          int32_t right_height) {
   if (!IsClientFocused()) {
     ClearUnfocusedSelection();
+    return;
+  }
+  if (left_height < 0 || right_height < 0) {
     return;
   }
   selection_left_ = left;
@@ -256,31 +292,24 @@ void PDFDocumentHelper::DidScroll() {
     }
   }
 
+  // Equal edges represent no selection since PDFium does not support text
+  // editing.
+  has_selection_ = selection_left_ != selection_right_ ||
+                   selection_left_height_ != selection_right_height_;
+
   gfx::SelectionBound start;
   gfx::SelectionBound end;
-  start.SetEdgeStart(ConvertToRoot(selection_left_));
-  start.SetEdgeEnd(ConvertToRoot(gfx::PointF(
-      selection_left_.x(), selection_left_.y() + selection_left_height_)));
-  end.SetEdgeStart(ConvertToRoot(selection_right_));
-  end.SetEdgeEnd(ConvertToRoot(gfx::PointF(
-      selection_right_.x(), selection_right_.y() + selection_right_height_)));
-
-  // TouchSelectionControllerClientAura needs these visible edges of selection
-  // to show the quick menu and context menu. Set the visible edges by the
-  // edges of |start| and |end|.
-  start.SetVisibleEdge(start.edge_start(), start.edge_end());
-  end.SetVisibleEdge(end.edge_start(), end.edge_end());
-
-  // Don't do left/right comparison after setting type.
-  // TODO(wjmaclean): When PDFium supports editing, we'll need to detect
-  // start == end as *either* no selection, or an insertion point.
-  has_selection_ = start != end;
-  start.set_visible(has_selection_);
-  end.set_visible(has_selection_);
-  start.set_type(has_selection_ ? gfx::SelectionBound::LEFT
-                                : gfx::SelectionBound::EMPTY);
-  end.set_type(has_selection_ ? gfx::SelectionBound::RIGHT
-                              : gfx::SelectionBound::EMPTY);
+  content::RenderWidgetHostView* view = render_frame_host().GetView();
+  if (has_selection_ && view && !view->GetViewBounds().IsEmpty()) {
+    start = BuildSelectionBound(*view, selection_left_, selection_left_height_,
+                                gfx::SelectionBound::LEFT);
+    end = BuildSelectionBound(*view, selection_right_, selection_right_height_,
+                              gfx::SelectionBound::RIGHT);
+    if (!start.visible() && !end.visible()) {
+      start = gfx::SelectionBound();
+      end = gfx::SelectionBound();
+    }
+  }
 
   touch_selection_controller_client_manager_->UpdateClientSelectionBounds(
       start, end, this, this);
@@ -301,7 +330,11 @@ void PDFDocumentHelper::MoveCaret(const gfx::PointF& position) {
   if (!remote_pdf_client_) {
     return;
   }
-  remote_pdf_client_->SetCaretPosition(ConvertFromRoot(position));
+  std::optional<gfx::PointF> local_position = ConvertFromRoot(position);
+  if (!local_position.has_value()) {
+    return;
+  }
+  remote_pdf_client_->SetCaretPosition(local_position.value());
 }
 
 void PDFDocumentHelper::MoveRangeSelectionExtent(const gfx::PointF& extent) {
@@ -312,7 +345,11 @@ void PDFDocumentHelper::MoveRangeSelectionExtent(const gfx::PointF& extent) {
   if (!remote_pdf_client_) {
     return;
   }
-  remote_pdf_client_->MoveRangeSelectionExtent(ConvertFromRoot(extent));
+  std::optional<gfx::PointF> local_extent = ConvertFromRoot(extent);
+  if (!local_extent.has_value()) {
+    return;
+  }
+  remote_pdf_client_->MoveRangeSelectionExtent(local_extent.value());
 }
 
 void PDFDocumentHelper::SelectBetweenCoordinates(
@@ -325,9 +362,13 @@ void PDFDocumentHelper::SelectBetweenCoordinates(
   if (!remote_pdf_client_) {
     return;
   }
+  std::optional<gfx::PointF> local_base = ConvertFromRoot(base);
+  if (!local_base.has_value()) {
+    return;
+  }
   // The PDF text is already selected, so only `base` is needed to anchor the
   // selection for subsequent extent movements.
-  remote_pdf_client_->SetSelectionBase(ConvertFromRoot(base));
+  remote_pdf_client_->SetSelectionBase(local_base.value());
 }
 
 void PDFDocumentHelper::GetPdfBytes(

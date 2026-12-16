@@ -4,6 +4,10 @@
 
 #include "components/pdf/browser/pdf_document_helper.h"
 
+#include <stdint.h>
+
+#include <utility>
+
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
@@ -29,6 +33,10 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/gfx/geometry/point_f.h"
+#include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/geometry/size_f.h"
+#include "ui/gfx/geometry/vector2d_f.h"
 #include "ui/gfx/selection_bound.h"
 #include "ui/touch_selection/touch_editing_controller.h"
 
@@ -299,6 +307,107 @@ IN_PROC_BROWSER_TEST_F(PDFDocumentHelperTest, SelectionChanged) {
   EXPECT_EQ(expected_rect, gfx::RectFBetweenSelectionBounds(start, end));
   EXPECT_EQ(expected_rect, gfx::RectFBetweenVisibleSelectionBounds(start, end));
 #endif  // BUILDFLAG(IS_MAC)
+}
+
+// macOS has no TouchSelectionControllerClientManager, so DidScroll() does not
+// update selection bounds there.
+#if !BUILDFLAG(IS_MAC)
+// Selection bounds reported by the PDF renderer are clamped to the PDF view's
+// local bounds before being transformed to root coordinates.
+IN_PROC_BROWSER_TEST_F(PDFDocumentHelperTest, SelectionChangedClampedToView) {
+  content::RenderWidgetHostView* view = GetRenderWidgetHostView();
+  ASSERT_TRUE(view);
+  const gfx::SizeF view_size(view->GetViewBounds().size());
+  ASSERT_FALSE(view_size.IsEmpty());
+
+  // Partially visible start edge and horizontally offscreen end edge.
+  SelectionChanged(
+      gfx::PointF(10.0f, -20.0f), 30,
+      gfx::PointF(view_size.width() + 100.0f, view_size.height() - 10.0f), 100);
+
+  const gfx::SelectionBound start = client()->GetSelectionBoundStart();
+  const gfx::PointF expected_start_top =
+      view->TransformPointToRootCoordSpaceF(gfx::PointF(10.0f, 0.0f));
+  const gfx::PointF expected_start_bottom =
+      view->TransformPointToRootCoordSpaceF(gfx::PointF(10.0f, 10.0f));
+
+  EXPECT_EQ(gfx::SelectionBound::LEFT, start.type());
+  EXPECT_TRUE(start.visible());
+  EXPECT_EQ(expected_start_top, start.edge_start());
+  EXPECT_EQ(expected_start_bottom, start.edge_end());
+  EXPECT_EQ(expected_start_top, start.visible_edge_start());
+  EXPECT_EQ(expected_start_bottom, start.visible_edge_end());
+
+  const gfx::SelectionBound end = client()->GetSelectionBoundEnd();
+  const gfx::PointF expected_end_top = view->TransformPointToRootCoordSpaceF(
+      gfx::PointF(view_size.width(), view_size.height() - 10.0f));
+  const gfx::PointF expected_end_bottom = view->TransformPointToRootCoordSpaceF(
+      gfx::PointF(view_size.width(), view_size.height()));
+
+  EXPECT_EQ(gfx::SelectionBound::RIGHT, end.type());
+  EXPECT_FALSE(end.visible());
+  EXPECT_EQ(expected_end_top, end.edge_start());
+  EXPECT_EQ(expected_end_bottom, end.edge_end());
+  EXPECT_EQ(expected_end_top, end.visible_edge_start());
+  EXPECT_EQ(expected_end_bottom, end.visible_edge_end());
+}
+
+// Scrolling the entire selection offscreen resets bounds to empty so neither
+// handles nor the quick menu appear, while keeping Copy enabled.
+IN_PROC_BROWSER_TEST_F(PDFDocumentHelperTest,
+                       SelectionChangedOffscreenResetsBounds) {
+  content::RenderWidgetHostView* view = GetRenderWidgetHostView();
+  ASSERT_TRUE(view);
+  const gfx::SizeF view_size(view->GetViewBounds().size());
+  ASSERT_FALSE(view_size.IsEmpty());
+
+  // Start with an active in-bounds selection so the test verifies resetting it.
+  SelectionChanged(gfx::PointF(10.0f, 10.0f), 10, gfx::PointF(20.0f, 10.0f),
+                   10);
+  ASSERT_TRUE(client()->GetSelectionBoundStart().visible());
+
+  SelectionChanged(gfx::PointF(10.0f, -30.0f), 10,
+                   gfx::PointF(20.0f, view_size.height() + 10.0f), 10);
+  EXPECT_EQ(gfx::SelectionBound::EMPTY,
+            client()->GetSelectionBoundStart().type());
+  EXPECT_FALSE(client()->GetSelectionBoundStart().visible());
+  EXPECT_EQ(gfx::SelectionBound::EMPTY,
+            client()->GetSelectionBoundEnd().type());
+  EXPECT_FALSE(client()->GetSelectionBoundEnd().visible());
+  EXPECT_TRUE(pdf_document_helper()->IsCommandIdEnabled(
+      std::to_underlying(ui::TouchEditable::MenuCommands::kCopy),
+      /*can_paste=*/false));
+}
+#endif  // !BUILDFLAG(IS_MAC)
+
+// Root-space touch drag coordinates outside the PDF view are clamped to the
+// view's local bounds before being forwarded to the PDF listener.
+IN_PROC_BROWSER_TEST_F(PDFDocumentHelperTest,
+                       MoveRangeSelectionExtentClampedToView) {
+  content::RenderWidgetHostView* view = GetRenderWidgetHostView();
+  ASSERT_TRUE(view);
+  const gfx::SizeF view_size(view->GetViewBounds().size());
+  ASSERT_FALSE(view_size.IsEmpty());
+
+  constexpr gfx::PointF kLocalOrigin;
+  const gfx::PointF local_bottom_right(view_size.width(), view_size.height());
+  const gfx::PointF root_origin =
+      view->TransformPointToRootCoordSpaceF(kLocalOrigin);
+  const gfx::PointF root_bottom_right =
+      view->TransformPointToRootCoordSpaceF(local_bottom_right);
+
+  NiceMock<FakePdfListener> listener;
+  mojo::Receiver<pdf::mojom::PdfListener> receiver(&listener);
+  pdf_document_helper()->SetListener(receiver.BindNewPipeAndPassRemote());
+
+  testing::InSequence s;
+  EXPECT_CALL(listener, MoveRangeSelectionExtent(kLocalOrigin));
+  EXPECT_CALL(listener, MoveRangeSelectionExtent(local_bottom_right));
+  pdf_document_helper()->MoveRangeSelectionExtent(root_origin -
+                                                  gfx::Vector2dF(50.0f, 50.0f));
+  pdf_document_helper()->MoveRangeSelectionExtent(
+      root_bottom_right + gfx::Vector2dF(100.0f, 200.0f));
+  receiver.FlushForTesting();
 }
 
 // When selecting something, only the copy command id should be enabled.
