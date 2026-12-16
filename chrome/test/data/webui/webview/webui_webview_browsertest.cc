@@ -490,6 +490,17 @@ IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserPEPCTest,
                    GetTestUrl("webview/mediarequest_pepc.html").spec());
 }
 
+IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserPEPCTest,
+                       MediaRequestPEPCAllowOnSignIn) {
+  ASSERT_TRUE(RunTestOnWebContents(
+      GetWebContentsForTesting(), "webview/webview_basic_test.js",
+      base::StringPrintf(
+          "window.webviewUrl = '%s'; "
+          "runMochaTest('WebviewBasicTest', 'MediaRequestPEPCAllowOnSignIn');",
+          GetTestUrl("webview/mediarequest_pepc.html").spec().c_str()),
+      /*skip_test_loader=*/true));
+}
+
 // TODO(crbug.com/444024595): Flaky on Linux and Windows
 // TODO(crbug.com/460836171): Enable on ChromeOS.
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
@@ -499,8 +510,13 @@ IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserPEPCTest,
 #endif
 IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserTest,
                        MAYBE_MediaRequestAllowOnSignIn) {
-  RunBasicTestCase("MediaRequestAllowOnSignIn",
-                   GetTestUrl("webview/mediarequest.html").spec());
+  ASSERT_TRUE(RunTestOnWebContents(
+      GetWebContentsForTesting(), "webview/webview_basic_test.js",
+      base::StringPrintf(
+          "window.webviewUrl = '%s'; "
+          "runMochaTest('WebviewBasicTest', 'MediaRequestAllowOnSignIn');",
+          GetTestUrl("webview/mediarequest.html").spec().c_str()),
+      /*skip_test_loader=*/true));
 }
 
 // TODO(crbug.com/41400417) Flaky on CrOS trybots.

@@ -321,11 +321,15 @@ void MediaStreamDevicePermissionContext::DecidePermission(
               [](base::WeakPtr<MediaStreamDevicePermissionContext> context,
                  const GURL& requesting_origin, bool allowed) {
                 if (context) {
-                  context->NotifyObservers(
+                  ContentSettingsPattern primary_pattern =
                       ContentSettingsPattern::FromURLNoWildcard(
-                          requesting_origin),
-                      ContentSettingsPattern::Wildcard(),
-                      ContentSettingsTypeSet(context->content_settings_type_));
+                          requesting_origin);
+                  if (primary_pattern.IsValid()) {
+                    context->NotifyObservers(
+                        primary_pattern, ContentSettingsPattern::Wildcard(),
+                        ContentSettingsTypeSet(
+                            context->content_settings_type_));
+                  }
                 }
                 return content::PermissionResult(
                     allowed ? blink::mojom::PermissionStatus::GRANTED

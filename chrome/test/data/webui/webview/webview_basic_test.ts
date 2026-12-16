@@ -96,4 +96,7 @@ suite('WebviewBasicTest', function() {
   test('MediaRequestPEPCDenyOnGlic', async () => {
     assertFalse(await testMediaRequest(false));
   });
+  test('MediaRequestPEPCAllowOnSignIn', async () => {
+    assertFalse(await testMediaRequest(true));
+  });
 });

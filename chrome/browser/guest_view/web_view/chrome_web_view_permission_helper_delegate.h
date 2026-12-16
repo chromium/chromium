@@ -177,6 +177,12 @@ class ChromeWebViewPermissionHelperDelegate
       base::OnceCallback<void(content::PermissionResult)> callback,
       blink::PermissionType permission_type);
 
+  // Returns true if the guest's embedder frame is eligible to have guest media
+  // permission requests evaluated against it via
+  // `RequestEmbedderFramePermission()`. WebUI / internal embedders must
+  // explicitly opt in via `ForwardEmbeddedMediaPermissionChecksAsEmbedder()`.
+  bool CanDelegateMediaPermissionToEmbedder();
+
   WebViewGuest* web_view_guest() {
     return web_view_permission_helper()->web_view_guest();
   }

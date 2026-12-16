@@ -6,6 +6,7 @@
 
 #include <map>
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "base/check_deref.h"
@@ -33,6 +34,7 @@
 #include "content/public/browser/render_view_host.h"
 #include "content/public/common/buildflags.h"
 #include "content/public/common/url_constants.h"
+#include "content/public/common/url_utils.h"
 #include "extensions/browser/guest_view/web_view/web_view_constants.h"
 #include "extensions/browser/guest_view/web_view/web_view_guest.h"
 #include "extensions/browser/guest_view/web_view/web_view_permission_types.h"
@@ -60,6 +62,28 @@ void CallbackWrapper(base::OnceCallback<void(bool)> callback,
                      content::PermissionResult permission_result) {
   std::move(callback).Run(permission_result.status ==
                           blink::mojom::PermissionStatus::GRANTED);
+}
+
+bool HasWebUIOrInternalFrameOrAncestor(content::RenderFrameHost* rfh) {
+  for (content::RenderFrameHost* current = rfh; current;
+       current = current->GetParentOrOuterDocumentOrEmbedder()) {
+    if (current->GetWebUI() != nullptr ||
+        content::HasWebUIScheme(current->GetLastCommittedOrigin()
+                                    .GetTupleOrPrecursorTupleIfOpaque()
+                                    .GetURL())) {
+      return true;
+    }
+  }
+  return false;
+}
+
+content::RenderFrameHost* GetActiveEmbedderRenderFrameHost(
+    WebViewGuest* web_view_guest) {
+  if (!web_view_guest->attached()) {
+    return nullptr;
+  }
+  content::RenderFrameHost* embedder_rfh = web_view_guest->embedder_rfh();
+  return (embedder_rfh && embedder_rfh->IsActive()) ? embedder_rfh : nullptr;
 }
 
 // Checks the embedder's permissions policy for whether the feature is enabled
@@ -452,24 +476,24 @@ void ChromeWebViewPermissionHelperDelegate::RequestMediaPermission(
     base::OnceCallback<void(bool)> callback) {
   CHECK(type == ContentSettingsType::MEDIASTREAM_MIC ||
         type == ContentSettingsType::MEDIASTREAM_CAMERA);
+  url::Origin origin = url::Origin::Create(requesting_frame_origin);
+  if (!CanDelegateMediaPermissionToEmbedder()) {
+    web_view_permission_helper()->RevokeMediaPermission(type, origin);
+    std::move(callback).Run(false);
+    return;
+  }
   if (web_view_guest()->IsOwnedByControlledFrameEmbedder()) {
-    if (!web_view_guest()->attached()) {
-      std::move(callback).Run(false);
-      return;
-    }
     const network::mojom::PermissionsPolicyFeature feature =
         (type == ContentSettingsType::MEDIASTREAM_MIC)
             ? network::mojom::PermissionsPolicyFeature::kMicrophone
             : network::mojom::PermissionsPolicyFeature::kCamera;
-    if (!IsFeatureEnabledByEmbedderPermissionsPolicy(
-            web_view_guest(), feature,
-            url::Origin::Create(requesting_frame_origin))) {
+    if (!IsFeatureEnabledByEmbedderPermissionsPolicy(web_view_guest(), feature,
+                                                     origin)) {
       std::move(callback).Run(false);
       return;
     }
   }
 
-  url::Origin origin = url::Origin::Create(requesting_frame_origin);
   base::DictValue request_info;
   request_info.Set(guest_view::kUrl, requesting_frame_origin.spec());
 
@@ -492,7 +516,7 @@ void ChromeWebViewPermissionHelperDelegate::OnMediaPermissionResponse(
     const std::string& user_input) {
   CHECK(type == ContentSettingsType::MEDIASTREAM_MIC ||
         type == ContentSettingsType::MEDIASTREAM_CAMERA);
-  if (!allow) {
+  if (!allow || !CanDelegateMediaPermissionToEmbedder()) {
     UpdateControlledFrameMediaPermissionCache(web_view_guest(), type,
                                               requesting_origin,
                                               /*granted=*/false);
@@ -515,18 +539,27 @@ void ChromeWebViewPermissionHelperDelegate::OnMediaPermissionResponse(
           [](base::WeakPtr<ChromeWebViewPermissionHelperDelegate> delegate,
              ContentSettingsType type, const url::Origin& requesting_origin,
              content::PermissionResult result) {
-            if (delegate) {
-              const bool granted =
-                  result.status == blink::mojom::PermissionStatus::GRANTED;
-              UpdateControlledFrameMediaPermissionCache(
-                  delegate->web_view_guest(), type, requesting_origin, granted);
-              if (granted) {
-                delegate->web_view_permission_helper()->GrantMediaPermission(
-                    type, requesting_origin);
-              } else {
-                delegate->web_view_permission_helper()->RevokeMediaPermission(
-                    type, requesting_origin);
-              }
+            if (!delegate) {
+              return content::PermissionResult(
+                  blink::mojom::PermissionStatus::DENIED,
+                  content::PermissionStatusSource::UNSPECIFIED);
+            }
+            if (result.status == blink::mojom::PermissionStatus::GRANTED &&
+                !delegate->CanDelegateMediaPermissionToEmbedder()) {
+              result = content::PermissionResult(
+                  blink::mojom::PermissionStatus::DENIED,
+                  content::PermissionStatusSource::UNSPECIFIED);
+            }
+            const bool granted =
+                result.status == blink::mojom::PermissionStatus::GRANTED;
+            UpdateControlledFrameMediaPermissionCache(
+                delegate->web_view_guest(), type, requesting_origin, granted);
+            if (granted) {
+              delegate->web_view_permission_helper()->GrantMediaPermission(
+                  type, requesting_origin);
+            } else {
+              delegate->web_view_permission_helper()->RevokeMediaPermission(
+                  type, requesting_origin);
             }
             return result;
           },
@@ -792,7 +825,9 @@ void ChromeWebViewPermissionHelperDelegate::RequestEmbedderFramePermission(
     bool user_gesture,
     base::OnceCallback<void(content::PermissionResult)> callback,
     blink::PermissionType permission_type) {
-  if (!web_view_guest()->attached()) {
+  content::RenderFrameHost* embedder_rfh =
+      GetActiveEmbedderRenderFrameHost(web_view_guest());
+  if (!embedder_rfh) {
     std::move(callback).Run(content::PermissionResult(
         blink::mojom::PermissionStatus::DENIED,
         content::PermissionStatusSource::UNSPECIFIED));
@@ -803,12 +838,33 @@ void ChromeWebViewPermissionHelperDelegate::RequestEmbedderFramePermission(
       ->browser_context()
       ->GetPermissionController()
       ->RequestPermissionFromCurrentDocument(
-          web_view_guest()->embedder_rfh(),
+          embedder_rfh,
           content::PermissionRequestDescription(
               content::PermissionDescriptorUtil::
                   CreatePermissionDescriptorForPermissionType(permission_type),
               user_gesture),
           std::move(callback));
+}
+
+bool ChromeWebViewPermissionHelperDelegate::
+    CanDelegateMediaPermissionToEmbedder() {
+  content::RenderFrameHost* embedder_rfh =
+      GetActiveEmbedderRenderFrameHost(web_view_guest());
+  if (!embedder_rfh) {
+    return false;
+  }
+
+  // WebUI / internal schemes (e.g. chrome://) are allowlisted for media
+  // content settings, so they must explicitly opt in before guest media
+  // requests can be evaluated against the embedder frame.
+  if (HasWebUIOrInternalFrameOrAncestor(embedder_rfh)) {
+    return embedder_rfh->IsInPrimaryMainFrame() &&
+           embedder_rfh == embedder_rfh->GetOutermostMainFrameOrEmbedder() &&
+           ForwardEmbeddedMediaPermissionChecksAsEmbedder(
+               embedder_rfh->GetLastCommittedOrigin());
+  }
+
+  return true;
 }
 
 bool ChromeWebViewPermissionHelperDelegate::
