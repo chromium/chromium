@@ -10,25 +10,30 @@
 #include <utility>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
-#include "base/strings/stringprintf.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/metrics/field_trial.h"
+#include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "base/types/optional_ref.h"
 #include "components/lens/lens_features.h"
 #include "components/omnibox/common/omnibox_feature_configs.h"
+#include "components/omnibox/common/omnibox_features.h"
 #include "components/search_engines/search_engines_test_environment.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/variations/net/variations_http_headers.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "components/variations/variations_ids_provider.h"
 #include "net/base/load_flags.h"
+#include "net/base/request_priority.h"
 #include "net/base/url_util.h"
 #include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/resource_request.h"
@@ -1367,4 +1372,222 @@ TEST_F(RemoteSuggestionsServiceTest, StripClientDataHeaderOnNonGoogleRedirect) {
   ASSERT_EQ(follow_redirects.size(), 1u);
   EXPECT_THAT(follow_redirects[0].headers_update_params.removed_headers,
               testing::Contains(variations::kClientDataHeader));
+}
+
+TEST_F(RemoteSuggestionsServiceTest, RequestPriority_DefaultDisabled) {
+  base::test::ScopedFeatureList features;
+  features.InitAndDisableFeature(omnibox::kOmniboxSuggestRequestPriority);
+
+  RemoteSuggestionsService service(
+      /*document_suggestions_service_=*/nullptr,
+      /*enterprise_search_aggregator_suggestions_service_=*/nullptr,
+      GetUrlLoaderFactory());
+  TemplateURLRef::SearchTermsArgs search_terms_args;
+  search_terms_args.current_page_url = "https://www.google.com/";
+
+  auto search_loader = service.StartSuggestionsRequest(
+      RemoteRequestType::kSearch, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  auto warmup_loader = service.StartSuggestionsRequest(
+      RemoteRequestType::kSearchWarmup, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  auto zps_loader = service.StartZeroPrefixSuggestionsRequest(
+      RemoteRequestType::kZeroSuggest, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  auto zps_prefetch_loader = service.StartZeroPrefixSuggestionsRequest(
+      RemoteRequestType::kZeroSuggestPrefetch, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return test_url_loader_factory_.pending_requests()->size() == 4u;
+  }));
+
+  for (int i = 0; i < 4; ++i) {
+    EXPECT_EQ(test_url_loader_factory_.GetPendingRequest(i)->request.priority,
+              net::IDLE);
+  }
+}
+
+TEST_F(RemoteSuggestionsServiceTest, RequestPriority_HighestInteractiveOnly) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(omnibox::kOmniboxSuggestRequestPriority);
+
+  RemoteSuggestionsService service(
+      /*document_suggestions_service_=*/nullptr,
+      /*enterprise_search_aggregator_suggestions_service_=*/nullptr,
+      GetUrlLoaderFactory());
+  TemplateURLRef::SearchTermsArgs search_terms_args;
+  search_terms_args.current_page_url = "https://www.google.com/";
+
+  auto search_loader = service.StartSuggestionsRequest(
+      RemoteRequestType::kSearch, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  auto warmup_loader = service.StartSuggestionsRequest(
+      RemoteRequestType::kSearchWarmup, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  auto images_loader = service.StartSuggestionsRequest(
+      RemoteRequestType::kImages, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  auto zps_loader = service.StartZeroPrefixSuggestionsRequest(
+      RemoteRequestType::kZeroSuggest, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  auto zps_prefetch_loader = service.StartZeroPrefixSuggestionsRequest(
+      RemoteRequestType::kZeroSuggestPrefetch, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  auto deletion_loader = service.StartDeletionRequest(
+      "https://www.google.com/complete/deleteitems?delq=test",
+      /*is_off_the_record=*/false, base::DoNothing());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return test_url_loader_factory_.pending_requests()->size() == 6u;
+  }));
+
+  EXPECT_EQ(test_url_loader_factory_.GetPendingRequest(0)->request.priority,
+            net::HIGHEST);
+  EXPECT_EQ(test_url_loader_factory_.GetPendingRequest(1)->request.priority,
+            net::IDLE);
+  EXPECT_EQ(test_url_loader_factory_.GetPendingRequest(2)->request.priority,
+            net::IDLE);
+  EXPECT_EQ(test_url_loader_factory_.GetPendingRequest(3)->request.priority,
+            net::HIGHEST);
+  EXPECT_EQ(test_url_loader_factory_.GetPendingRequest(4)->request.priority,
+            net::IDLE);
+  EXPECT_EQ(test_url_loader_factory_.GetPendingRequest(5)->request.priority,
+            net::IDLE);
+}
+
+TEST_F(RemoteSuggestionsServiceTest, RequestPriority_ExplicitAndInvalidParams) {
+  RemoteSuggestionsService service(
+      /*document_suggestions_service_=*/nullptr,
+      /*enterprise_search_aggregator_suggestions_service_=*/nullptr,
+      GetUrlLoaderFactory());
+  TemplateURLRef::SearchTermsArgs search_terms_args;
+  search_terms_args.current_page_url = "https://www.google.com/";
+
+  for (const std::string& param_value : {"highest", "invalid"}) {
+    base::test::ScopedFeatureList features;
+    features.InitAndEnableFeatureWithParameters(
+        omnibox::kOmniboxSuggestRequestPriority,
+        {{omnibox::kOmniboxSuggestRequestPriorityLevel.name, param_value}});
+
+    test_url_loader_factory_.pending_requests()->clear();
+    auto loader = service.StartSuggestionsRequest(
+        RemoteRequestType::kSearch, /*is_off_the_record=*/false,
+        template_url_service().GetDefaultSearchProvider(), search_terms_args,
+        template_url_service().search_terms_data(), base::DoNothing());
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return test_url_loader_factory_.pending_requests()->size() == 1u;
+    }));
+    EXPECT_EQ(test_url_loader_factory_.GetPendingRequest(0)->request.priority,
+              net::HIGHEST);
+  }
+}
+
+TEST_F(RemoteSuggestionsServiceTest, RequestPriority_MediumInteractiveOnly) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeatureWithParameters(
+      omnibox::kOmniboxSuggestRequestPriority,
+      {{omnibox::kOmniboxSuggestRequestPriorityLevel.name, "medium"}});
+
+  RemoteSuggestionsService service(
+      /*document_suggestions_service_=*/nullptr,
+      /*enterprise_search_aggregator_suggestions_service_=*/nullptr,
+      GetUrlLoaderFactory());
+  TemplateURLRef::SearchTermsArgs search_terms_args;
+  search_terms_args.current_page_url = "https://www.google.com/";
+
+  auto search_loader = service.StartSuggestionsRequest(
+      RemoteRequestType::kSearch, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  auto warmup_loader = service.StartSuggestionsRequest(
+      RemoteRequestType::kSearchWarmup, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  auto images_loader = service.StartSuggestionsRequest(
+      RemoteRequestType::kImages, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  auto zps_loader = service.StartZeroPrefixSuggestionsRequest(
+      RemoteRequestType::kZeroSuggest, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  auto zps_prefetch_loader = service.StartZeroPrefixSuggestionsRequest(
+      RemoteRequestType::kZeroSuggestPrefetch, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return test_url_loader_factory_.pending_requests()->size() == 5u;
+  }));
+
+  EXPECT_EQ(test_url_loader_factory_.GetPendingRequest(0)->request.priority,
+            net::MEDIUM);
+  EXPECT_EQ(test_url_loader_factory_.GetPendingRequest(1)->request.priority,
+            net::IDLE);
+  EXPECT_EQ(test_url_loader_factory_.GetPendingRequest(2)->request.priority,
+            net::IDLE);
+  EXPECT_EQ(test_url_loader_factory_.GetPendingRequest(3)->request.priority,
+            net::MEDIUM);
+  EXPECT_EQ(test_url_loader_factory_.GetPendingRequest(4)->request.priority,
+            net::IDLE);
+}
+
+TEST_F(RemoteSuggestionsServiceTest,
+       RequestPriority_NonInteractiveDoesNotActivateTrial) {
+  base::test::ScopedFeatureList scoped_field_trial_list;
+  scoped_field_trial_list.InitWithEmptyFeatureAndFieldTrialLists();
+
+  constexpr char kTrialName[] = "OmniboxSuggestRequestPriorityTestTrial";
+  base::FieldTrial* trial =
+      base::FieldTrialList::CreateFieldTrial(kTrialName, "Enabled");
+  ASSERT_TRUE(trial);
+  auto feature_list = std::make_unique<base::FeatureList>();
+  feature_list->RegisterFieldTrialOverride(
+      omnibox::kOmniboxSuggestRequestPriority.name,
+      base::FeatureList::OVERRIDE_ENABLE_FEATURE, trial);
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatureList(std::move(feature_list));
+  ASSERT_FALSE(base::FieldTrialList::IsTrialActive(kTrialName));
+
+  RemoteSuggestionsService service(
+      /*document_suggestions_service_=*/nullptr,
+      /*enterprise_search_aggregator_suggestions_service_=*/nullptr,
+      GetUrlLoaderFactory());
+  TemplateURLRef::SearchTermsArgs search_terms_args;
+  search_terms_args.current_page_url = "https://www.google.com/";
+
+  auto warmup_loader = service.StartSuggestionsRequest(
+      RemoteRequestType::kSearchWarmup, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  auto images_loader = service.StartSuggestionsRequest(
+      RemoteRequestType::kImages, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  auto zps_prefetch_loader = service.StartZeroPrefixSuggestionsRequest(
+      RemoteRequestType::kZeroSuggestPrefetch, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return test_url_loader_factory_.pending_requests()->size() == 3u;
+  }));
+
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(kTrialName));
+
+  auto search_loader = service.StartSuggestionsRequest(
+      RemoteRequestType::kSearch, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return test_url_loader_factory_.pending_requests()->size() == 4u;
+  }));
+
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive(kTrialName));
 }

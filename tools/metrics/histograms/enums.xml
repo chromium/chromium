@@ -14402,6 +14402,7 @@ from previous Chrome versions.
   <int value="-218843425" label="auto-framing-override"/>
   <int value="-217930860" label="EnableAutomaticSnooze:disabled"/>
   <int value="-217885320" label="CdmFactoryDaemon:disabled"/>
+  <int value="-217722237" label="OmniboxSuggestRequestPriority:disabled"/>
   <int value="-217352290"
       label="BindingManagerUseNotPerceptibleBinding:disabled"/>
   <int value="-217127288" label="HistoryPageHistorySyncPromo:enabled"/>
@@ -18235,6 +18236,7 @@ from previous Chrome versions.
   <int value="909685129" label="ReduceUserAgentMinorVersion:disabled"/>
   <int value="910363543" label="ArcSyncInstallPriority:disabled"/>
   <int value="910725730" label="WebRtcHWVP9Encoding:disabled"/>
+  <int value="910775796" label="OmniboxSuggestRequestPriority:enabled"/>
   <int value="910964036" label="ChangeUnfocusedPriority:disabled"/>
   <int value="911212299" label="AndroidKeyboardShortcutHints:disabled"/>
   <int value="911256399" label="GlobalMediaControlsModernUI:enabled"/>

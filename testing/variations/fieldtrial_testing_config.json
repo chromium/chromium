@@ -15449,6 +15449,30 @@
             ]
         }
     ],
+    "OmniboxSuggestRequestPriority": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "chromeos",
+                "ios",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "EnabledHighest",
+                    "params": {
+                        "OmniboxSuggestRequestPriorityLevel": "highest"
+                    },
+                    "enable_features": [
+                        "OmniboxSuggestRequestPriority"
+                    ]
+                }
+            ]
+        }
+    ],
     "OmniboxVoicePlateIntent": [
         {
             "platforms": [

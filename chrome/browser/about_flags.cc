@@ -1968,6 +1968,16 @@ constexpr FeatureEntry::FeatureVariation
          kZeroSuggestPrefetchActionChipsWithoutEarlyPrefetch, nullptr},
 };
 
+constexpr FeatureEntry::FeatureParam kOmniboxSuggestRequestPriorityHighest[] = {
+    {"OmniboxSuggestRequestPriorityLevel", "highest"}};
+constexpr FeatureEntry::FeatureParam kOmniboxSuggestRequestPriorityMedium[] = {
+    {"OmniboxSuggestRequestPriorityLevel", "medium"}};
+constexpr FeatureEntry::FeatureVariation
+    kOmniboxSuggestRequestPriorityVariations[] = {
+        {"Highest", kOmniboxSuggestRequestPriorityHighest, nullptr},
+        {"Medium", kOmniboxSuggestRequestPriorityMedium, nullptr},
+};
+
 #if BUILDFLAG(IS_ANDROID)
 
 constexpr FeatureEntry::FeatureParam kOmniboxDiagInputConnection[]{
@@ -6951,6 +6961,13 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kOmniboxOnDeviceTailSuggestionsName,
      flag_descriptions::kOmniboxOnDeviceTailSuggestionsDescription, kOsAll,
      FEATURE_VALUE_TYPE(omnibox::kOnDeviceTailModel)},
+
+    {"omnibox-suggest-request-priority",
+     flag_descriptions::kOmniboxSuggestRequestPriorityName,
+     flag_descriptions::kOmniboxSuggestRequestPriorityDescription, kOsAll,
+     FEATURE_WITH_PARAMS_VALUE_TYPE(omnibox::kOmniboxSuggestRequestPriority,
+                                    kOmniboxSuggestRequestPriorityVariations,
+                                    "OmniboxSuggestRequestPriority")},
 
 #if BUILDFLAG(IS_CHROMEOS)
     {"scheduler-configuration", flag_descriptions::kSchedulerConfigurationName,

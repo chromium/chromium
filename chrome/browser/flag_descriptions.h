@@ -3878,6 +3878,13 @@ inline constexpr char kOmniboxSkipDuplicateZpsPrefetchDescription[] =
     "Skips the duplicate focus-time zero-suggest prefetch when the on-focus "
     "zero-suggest request is already running.";
 
+inline constexpr char kOmniboxSuggestRequestPriorityName[] =
+    "Omnibox interactive suggest request priority";
+inline constexpr char kOmniboxSuggestRequestPriorityDescription[] =
+    "Raises the network RequestPriority for interactive Omnibox Suggest "
+    "requests (typed search and on-focus zero-prefix suggestions) above the "
+    "default net::IDLE priority.";
+
 inline constexpr char kContextualSearchBoxUsesContextualSearchProviderName[] =
     "Contextual search box uses contextual search provider";
 inline constexpr char

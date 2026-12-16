@@ -5,6 +5,7 @@
 #include "components/omnibox/common/omnibox_features.h"
 
 #include "base/feature_list.h"
+#include "base/metrics/field_trial_params.h"
 #include "build/android_buildflags.h"
 #include "build/build_config.h"
 
@@ -608,6 +609,24 @@ BASE_FEATURE(kDisableComposeboxWarmupRequests, ENABLED);
 BASE_FEATURE(kAimUrlInterceptPassthrough, DISABLED);
 
 BASE_FEATURE(kOmniboxDebugLogs, base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Controls the network RequestPriority used for interactive Omnibox Suggest
+// requests (RemoteRequestType::kSearch and RemoteRequestType::kZeroSuggest).
+BASE_FEATURE(kOmniboxSuggestRequestPriority, DISABLED);
+
+namespace {
+constexpr base::FeatureParam<SuggestRequestPriority>::Option
+    kOmniboxSuggestRequestPriorityOptions[] = {
+        {SuggestRequestPriority::kMedium, "medium"},
+        {SuggestRequestPriority::kHighest, "highest"},
+};
+}  // namespace
+
+BASE_FEATURE_ENUM_PARAM(SuggestRequestPriority,
+                        kOmniboxSuggestRequestPriorityLevel,
+                        &kOmniboxSuggestRequestPriority,
+                        SuggestRequestPriority::kHighest,
+                        &kOmniboxSuggestRequestPriorityOptions);
 
 // Kill switch - Enables voice search coherence across composeboxes in NTP,
 // cobrowsing, omnibox by default, unless feature param overrides.

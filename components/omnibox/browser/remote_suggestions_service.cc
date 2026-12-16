@@ -10,6 +10,7 @@
 #include <string>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/string_number_conversions.h"
@@ -25,11 +26,13 @@
 #include "components/omnibox/browser/omnibox_text_util.h"
 #include "components/omnibox/browser/page_classification_functions.h"
 #include "components/omnibox/common/input_state.h"
+#include "components/omnibox/common/omnibox_features.h"
 #include "components/search/search.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/variations/net/variations_http_headers.h"
 #include "net/base/load_flags.h"
+#include "net/base/request_priority.h"
 #include "net/base/url_util.h"
 #include "net/http/http_response_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
@@ -47,6 +50,30 @@ const size_t kMaxPageTitleLength = 128;
 
 // Suggest query parameter for setting the SuggestInventory for the request.
 constexpr char kSuggestInventoryParam[] = "azi";
+
+net::RequestPriority GetSuggestRequestPriority(RemoteRequestType request_type) {
+  switch (request_type) {
+    case RemoteRequestType::kSearch:
+    case RemoteRequestType::kZeroSuggest:
+      if (!base::FeatureList::IsEnabled(
+              omnibox::kOmniboxSuggestRequestPriority)) {
+        return net::IDLE;
+      }
+      switch (omnibox::kOmniboxSuggestRequestPriorityLevel.Get()) {
+        case omnibox::SuggestRequestPriority::kMedium:
+          return net::MEDIUM;
+        case omnibox::SuggestRequestPriority::kHighest:
+          return net::HIGHEST;
+      }
+    case RemoteRequestType::kSearchWarmup:
+    case RemoteRequestType::kImages:
+    case RemoteRequestType::kZeroSuggestPrefetch:
+    case RemoteRequestType::kDocumentSuggest:
+    case RemoteRequestType::kDeletion:
+    case RemoteRequestType::kEnterpriseSearchAggregatorSuggest:
+      return net::IDLE;
+  }
+}
 
 std::string RequestTypeToString(RemoteRequestType request_type) {
   switch (request_type) {
@@ -517,6 +544,7 @@ RemoteSuggestionsService::StartSuggestionsRequest(
         })");
   auto request = std::make_unique<network::ResourceRequest>();
   request->url = suggest_url;
+  request->priority = GetSuggestRequestPriority(request_type);
   request->load_flags = net::LOAD_DO_NOT_SAVE_COOKIES;
   // Set the SiteForCookies to the request URL's site to avoid cookie blocking.
   request->site_for_cookies = net::SiteForCookies::FromUrl(suggest_url);
@@ -597,6 +625,7 @@ RemoteSuggestionsService::StartZeroPrefixSuggestionsRequest(
 
   auto request = std::make_unique<network::ResourceRequest>();
   request->url = suggest_url;
+  request->priority = GetSuggestRequestPriority(request_type);
   request->load_flags = net::LOAD_DO_NOT_SAVE_COOKIES;
   if (search_terms_args.bypass_cache) {
     request->load_flags |= net::LOAD_BYPASS_CACHE;

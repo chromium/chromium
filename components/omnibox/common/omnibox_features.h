@@ -332,6 +332,20 @@ extern const base::FeatureParam<bool> kVoiceSearchCoherenceRealboxAutoEndpoint;
 extern const base::FeatureParam<bool> kVoiceSearchCoherenceRealboxHelperText;
 extern const base::FeatureParam<bool> kVoiceSearchCoherenceRealboxKeepLegacyUi;
 
+// Controls the network RequestPriority used for interactive Omnibox Suggest
+// requests (RemoteRequestType::kSearch and RemoteRequestType::kZeroSuggest).
+// All other request types (warmup, prefetch, images, deletion, document, and
+// enterprise search aggregator) remain at net::IDLE.
+BASE_DECLARE_FEATURE(kOmniboxSuggestRequestPriority);
+
+enum class SuggestRequestPriority {
+  kMedium,
+  kHighest,
+};
+
+BASE_DECLARE_FEATURE_PARAM(SuggestRequestPriority,
+                           kOmniboxSuggestRequestPriorityLevel);
+
 #if BUILDFLAG(IS_ANDROID)
 BASE_DECLARE_FEATURE(kDiagnostics);
 BASE_DECLARE_FEATURE(kForceAndroidRealbox);
