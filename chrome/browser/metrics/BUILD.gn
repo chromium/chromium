@@ -103,7 +103,6 @@ source_set("metrics") {
       "desktop_session_duration/desktop_profile_session_durations_service_factory.h",
       "desktop_session_duration/desktop_session_duration_observer.h",
       "desktop_session_duration/desktop_session_metrics_provider.h",
-      "desktop_session_duration/touch_ui_controller_stats_tracker.h",
       "first_web_contents_profiler.h",
       "first_web_contents_profiler_base.h",
       "power/battery_discharge_reporter.h",
@@ -192,6 +191,7 @@ source_set("metrics") {
   if (is_win) {
     public += [
       "antivirus_metrics_provider_win.h",
+      "desktop_session_duration/touch_ui_controller_stats_tracker.h",
       "google_update_metrics_provider_win.h",
       "key_credential_manager_support_reporter_win.h",
       "oom/commit_limit_oom_recovery_tracker.h",
@@ -377,7 +377,6 @@ source_set("impl") {
       "desktop_session_duration/desktop_session_duration_observer.cc",
       "desktop_session_duration/desktop_session_duration_tracker.cc",
       "desktop_session_duration/desktop_session_metrics_provider.cc",
-      "desktop_session_duration/touch_ui_controller_stats_tracker.cc",
       "first_web_contents_profiler.cc",
       "first_web_contents_profiler_base.cc",
       "incognito_observer_desktop.cc",
@@ -480,6 +479,7 @@ source_set("impl") {
   if (is_win) {
     sources += [
       "antivirus_metrics_provider_win.cc",
+      "desktop_session_duration/touch_ui_controller_stats_tracker.cc",
       "google_update_metrics_provider_win.cc",
       "key_credential_manager_support_reporter_win.cc",
       "oom/commit_limit_oom_recovery_tracker.cc",
@@ -629,6 +629,7 @@ source_set("unit_tests") {
     sources += [
       "accessibility_state_provider_win_unittest.cc",
       "antivirus_metrics_provider_win_unittest.cc",
+      "desktop_session_duration/touch_ui_controller_stats_tracker_unittest.cc",
       "oom/commit_limit_oom_recovery_tracker_unittest.cc",
       "system_memory_list_metrics_provider_win_unittest.cc",
       "system_pdh_metrics_provider_win_unittest.cc",
@@ -671,7 +672,6 @@ source_set("unit_tests") {
     sources += [
       "desktop_platform_features_metrics_provider_unittest.cc",
       "desktop_session_duration/desktop_session_duration_tracker_unittest.cc",
-      "desktop_session_duration/touch_ui_controller_stats_tracker_unittest.cc",
       "power/battery_discharge_reporter_unittest.cc",
       "power/power_metrics_reporter_unittest.cc",
       "power/power_metrics_unittest.cc",

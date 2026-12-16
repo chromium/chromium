@@ -99,89 +99,8 @@ class SessionStatsTrackerTestBase : public ::testing::Test {
   std::unique_ptr<TouchUIControllerStatsTracker> stats_tracker_;
 };
 
-class TouchModeStatsTrackerTest : public SessionStatsTrackerTestBase {};
-
-#if BUILDFLAG(IS_WIN)
 class DevicePostureModeStatsTrackerTest : public SessionStatsTrackerTestBase {};
-#endif  // BUILDFLAG(IS_WIN)
 
-// An entire session spent in touch mode should be logged accordingly.
-TEST_F(TouchModeStatsTrackerTest, TouchSession) {
-  ui::TouchUiController::TouchUiScoperForTesting enable_touch_mode(true);
-  base::HistogramTester histograms;
-
-  StartSession();
-  ASSERT_TRUE(metrics::DesktopSessionDurationTracker::Get()->in_session());
-  task_environment_.FastForwardBy(base::Minutes(1));
-  EndSession();
-
-  histograms.ExpectUniqueTimeSample(
-      TouchUIControllerStatsTracker::kSessionTouchDurationHistogramName,
-      base::Minutes(1), 1);
-}
-
-// The touch duration logged should be 0 for a non-touch session.
-TEST_F(TouchModeStatsTrackerTest, NonTouchSession) {
-  ui::TouchUiController::TouchUiScoperForTesting disable_touch_mode(false);
-  base::HistogramTester histograms;
-
-  StartSession();
-  task_environment_.FastForwardBy(base::Minutes(1));
-  EndSession();
-
-  histograms.ExpectUniqueTimeSample(
-      TouchUIControllerStatsTracker::kSessionTouchDurationHistogramName,
-      base::TimeDelta(), 1);
-}
-
-// If the touch mode changes during a session, the logged duration
-// should comprise the session time spent in touch mode.
-TEST_F(TouchModeStatsTrackerTest, TouchChangesDuringSession) {
-  ui::TouchUiController::TouchUiScoperForTesting touch_mode_override(false);
-
-  // Check starting in touch mode.
-  {
-    base::HistogramTester histograms;
-    StartSession();
-
-    task_environment_.FastForwardBy(base::Seconds(15));
-    touch_mode_override.UpdateState(true);
-    task_environment_.FastForwardBy(base::Seconds(15));
-    touch_mode_override.UpdateState(false);
-    task_environment_.FastForwardBy(base::Seconds(15));
-    touch_mode_override.UpdateState(true);
-    task_environment_.FastForwardBy(base::Seconds(15));
-    touch_mode_override.UpdateState(false);
-    task_environment_.FastForwardBy(base::Seconds(15));
-
-    EndSession();
-    histograms.ExpectUniqueTimeSample(
-        TouchUIControllerStatsTracker::kSessionTouchDurationHistogramName,
-        base::Seconds(30), 1);
-  }
-
-  touch_mode_override.UpdateState(true);
-  task_environment_.FastForwardBy(base::Seconds(15));
-
-  // Check starting in non-touch mode.
-  {
-    base::HistogramTester histograms;
-    StartSession();
-
-    task_environment_.FastForwardBy(base::Seconds(15));
-    touch_mode_override.UpdateState(false);
-    task_environment_.FastForwardBy(base::Seconds(15));
-    touch_mode_override.UpdateState(true);
-    task_environment_.FastForwardBy(base::Seconds(15));
-
-    EndSession();
-    histograms.ExpectUniqueTimeSample(
-        TouchUIControllerStatsTracker::kSessionTouchDurationHistogramName,
-        base::Seconds(30), 1);
-  }
-}
-
-#if BUILDFLAG(IS_WIN)
 // An entire session spent in tablet mode should be logged accordingly.
 TEST_F(DevicePostureModeStatsTrackerTest, TabletSession) {
   ui::TouchUiController::TouchUiScoperForTesting enable_tablet_mode(
@@ -288,4 +207,3 @@ TEST_F(DevicePostureModeStatsTrackerTest, TabletModeChangesDuringSession) {
         base::Seconds(30), 1);
   }
 }
-#endif  // BUILDFLAG(IS_WIN)
