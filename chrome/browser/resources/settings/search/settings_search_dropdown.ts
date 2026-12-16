@@ -22,6 +22,7 @@ import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {loadTimeData} from '../i18n_setup.js';
 import {RouteObserverMixinLit, Router} from '../router.js';
+import type {Route} from '../router.js';
 import type {SearchResult} from '../settings_search.mojom-webui.js';
 
 import {getCss} from './settings_search_dropdown.css.js';
@@ -72,16 +73,9 @@ export class SettingsSearchDropdownElement extends
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
 
-    // Clear any prior dismissal whenever the query changes. Empty and short
-    // queries have no results, so the dropdown stays hidden for them.
-    if (changedProperties.has('query')) {
-      this.dismissed_ = false;
-    }
-
     const changedPrivateProperties =
         changedProperties as Map<PropertyKey, unknown>;
-    if (changedPrivateProperties.has('dismissed_') ||
-        changedPrivateProperties.has('results_')) {
+    if (changedPrivateProperties.has('results_')) {
       this.selectedIndex_ = -1;
     }
   }
@@ -97,20 +91,41 @@ export class SettingsSearchDropdownElement extends
     }
   }
 
-  override currentRouteChanged() {
+  override currentRouteChanged(_newRoute: Route, oldRoute?: Route) {
+    // RouteObserverMixinLit calls currentRouteChanged() on connection with
+    // `oldRoute === undefined`. Only dismiss on actual navigations.
+    if (!oldRoute) {
+      return;
+    }
     // Dismiss on every navigation, including Back/Forward and navigating to a
     // result, so that results aren't shown over the new page.
+    this.hide();
+  }
+
+  /** Shows the results, if there are any. */
+  show() {
+    this.dismissed_ = false;
+  }
+
+  /** Hides the results. */
+  hide() {
     this.dismissed_ = true;
+    this.selectedIndex_ = -1;
   }
 
   /**
    * Selects the result after the selected one, or the first result if the
-   * last or no result is selected.
-   * @return Whether a result was selected, i.e. whether results are shown.
+   * last or no result is selected. Reopens the dropdown instead if it's
+   * closed, e.g. after navigating to a result.
+   * @return Whether there are results, i.e. whether this did anything.
    */
   selectNext(): boolean {
-    if (this.shouldHideDropdown_()) {
+    if (!this.results_.length) {
       return false;
+    }
+    if (this.dismissed_) {
+      this.dismissed_ = false;
+      return true;
     }
     this.selectedIndex_ = (this.selectedIndex_ + 1) % this.results_.length;
     return true;
@@ -143,6 +158,14 @@ export class SettingsSearchDropdownElement extends
     assert(result);
     this.navigateToResult_(result);
     return true;
+  }
+
+  /**
+   * Keeps focus in the search field when a result is pressed, so that the
+   * dropdown doesn't close before the click.
+   */
+  protected onDropdownPointerdown_(e: PointerEvent) {
+    e.preventDefault();
   }
 
   protected getListboxAriaLabel_(): string {

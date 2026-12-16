@@ -251,11 +251,16 @@ suite('SettingsSearch2026', () => {
   let searchField: CrToolbarSearchFieldElement;
   let handler: TestSettingsSearchHandler;
 
-  function createSettingsUi() {
+  async function createSettingsUi() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     ui = document.createElement('settings-ui');
     document.body.appendChild(ui);
     searchField = ui.$.toolbar.getSearchField();
+    await microtasksFinished();
+    // Ensure non-narrow mode regardless of window width (e.g. Wayland bots
+    // with narrower default windows), so #searchInput is visible and focusable.
+    ui.$.toolbar.narrow = false;
+    await microtasksFinished();
   }
 
   function getDropdown(): SettingsSearchDropdownElement {
@@ -288,14 +293,14 @@ suite('SettingsSearch2026', () => {
         el => el.textContent.trim());
   }
 
-  setup(() => {
+  setup(async () => {
     window.history.replaceState(undefined, '', routes.BASIC.path);
     loadTimeData.overrideValues({enableSettingsSearch2026: true});
     handler = new TestSettingsSearchHandler();
     settingsSearchBrowserProxyFactory.setInstance({handler});
     SettingsSearchManagerImpl.resetInstanceForTesting();
 
-    createSettingsUi();
+    await createSettingsUi();
   });
 
   test('ForwardsToolbarSearchToSearchHandler', async () => {
@@ -391,6 +396,7 @@ suite('SettingsSearch2026', () => {
       route: routes.APPEARANCE.path,
       title: 'Theme',
     });
+    searchField.getSearchInput().focus();
     await simulateSearchQuery('theme', [result]);
 
     const row = dropdown.$.dropdown.querySelector<HTMLElement>('.result');
@@ -485,6 +491,149 @@ suite('SettingsSearch2026', () => {
     assertEquals(routes.BASIC, Router.getInstance().getCurrentRoute());
   });
 
+  test('ClosesSearchDropdownWhenFocusLeavesToolbar', async () => {
+    await simulateSearchQuery('theme', [createSearchResult({title: 'Theme'})]);
+    const dropdown = getDropdown();
+    const input = searchField.getSearchInput();
+    input.focus();
+    await microtasksFinished();
+    assertTrue(isVisible(dropdown.$.dropdown));
+
+    input.blur();
+    await microtasksFinished();
+    assertFalse(isVisible(dropdown.$.dropdown));
+    assertEquals('theme', searchField.getValue());
+
+    input.focus();
+    await microtasksFinished();
+    assertTrue(isVisible(dropdown.$.dropdown));
+  });
+
+  test('ReopensSearchDropdownWhenFocusReturnsThroughClearButton', async () => {
+    await simulateSearchQuery('theme', [createSearchResult({title: 'Theme'})]);
+    const dropdown = getDropdown();
+    const input = searchField.getSearchInput();
+    input.focus();
+    input.blur();
+    await microtasksFinished();
+    assertFalse(isVisible(dropdown.$.dropdown));
+
+    // Shift+Tab from the page moves focus to the clear button first.
+    const clearButton =
+        searchField.shadowRoot.querySelector<HTMLElement>('#clearSearch');
+    assertTrue(!!clearButton);
+    clearButton.focus();
+    await microtasksFinished();
+    assertTrue(isVisible(dropdown.$.dropdown));
+
+    input.focus();
+    await microtasksFinished();
+    assertTrue(isVisible(dropdown.$.dropdown));
+  });
+
+  test('KeepsSearchDropdownOpenWhenFocusMovesWithinSearchField', async () => {
+    await simulateSearchQuery('theme', [createSearchResult({title: 'Theme'})]);
+    const dropdown = getDropdown();
+    searchField.getSearchInput().focus();
+
+    const clearButton =
+        searchField.shadowRoot.querySelector<HTMLElement>('#clearSearch');
+    assertTrue(!!clearButton);
+    clearButton.focus();
+    await microtasksFinished();
+    assertTrue(isVisible(dropdown.$.dropdown));
+  });
+
+  test('ReopensSearchDropdownAfterResultClick', async () => {
+    // A result on a top-level page, since navigating to a subpage moves focus
+    // to the subpage.
+    const result = createSearchResult({
+      id: SettingId.kThemes,
+      route: routes.APPEARANCE.path,
+      title: 'Theme',
+    });
+    await simulateSearchQuery('theme', [result]);
+    const dropdown = getDropdown();
+    const input = searchField.getSearchInput();
+    input.focus();
+    const row = dropdown.$.dropdown.querySelector<HTMLElement>('.result');
+    assertTrue(!!row);
+    row.click();
+    await microtasksFinished();
+    assertFalse(isVisible(dropdown.$.dropdown));
+    assertTrue(searchField.isSearchFocused());
+
+    // Clicking the search input, which still has focus, reopens the dropdown.
+    input.click();
+    await microtasksFinished();
+    assertTrue(isVisible(dropdown.$.dropdown));
+    assertEquals('theme', searchField.getValue());
+
+    // So does ArrowDown, without selecting a result.
+    row.click();
+    await microtasksFinished();
+    assertFalse(isVisible(dropdown.$.dropdown));
+    await simulateSearchInputKeyDown('ArrowDown');
+    assertTrue(isVisible(dropdown.$.dropdown));
+    assertDeepEquals([], getSelectedResultTitles());
+
+    // So does a new query while the search input still has focus.
+    row.click();
+    await microtasksFinished();
+    assertFalse(isVisible(dropdown.$.dropdown));
+    await simulateSearchQuery('themes', [result]);
+    assertTrue(isVisible(dropdown.$.dropdown));
+  });
+
+  test('DoesNotReopenSearchDropdownOnSearchChangedAfterBlur', async () => {
+    const dropdown = getDropdown();
+    const input = searchField.getSearchInput();
+    input.focus();
+    await simulateSearchQuery('theme', [createSearchResult({title: 'Theme'})]);
+    assertTrue(isVisible(dropdown.$.dropdown));
+
+    // A debounced 'search-changed' arriving after blur shouldn't reopen the
+    // dropdown while unfocused.
+    input.blur();
+    await microtasksFinished();
+    assertFalse(isVisible(dropdown.$.dropdown));
+
+    await simulateSearchQuery('themes', [createSearchResult({title: 'Theme'})]);
+    assertFalse(isVisible(dropdown.$.dropdown));
+
+    // Focusing the input shows the results that arrived while blurred.
+    input.focus();
+    await microtasksFinished();
+    assertTrue(isVisible(dropdown.$.dropdown));
+  });
+
+  test('DoesNotReopenSearchDropdownOnClickOutsideInput', async () => {
+    const dropdown = getDropdown();
+    const input = searchField.getSearchInput();
+    input.focus();
+    await simulateSearchQuery('theme', [createSearchResult({title: 'Theme'})]);
+    assertTrue(isVisible(dropdown.$.dropdown));
+
+    // Clicking padding on <cr-toolbar-search-field> outside #searchInput blurs
+    // the input before 'click' fires; the click shouldn't reopen the dropdown.
+    input.blur();
+    await microtasksFinished();
+    assertFalse(isVisible(dropdown.$.dropdown));
+
+    searchField.click();
+    await microtasksFinished();
+    assertFalse(isVisible(dropdown.$.dropdown));
+  });
+
+  test('DoesNotShowSearchDropdownWithoutQuery', async () => {
+    const dropdown = getDropdown();
+    const input = searchField.getSearchInput();
+    input.focus();
+    input.click();
+    await simulateSearchInputKeyDown('ArrowDown');
+    assertFalse(isVisible(dropdown.$.dropdown));
+  });
+
   test('IgnoresKeysFromOtherToolbarControls', async () => {
     await simulateSearchQuery('theme', [createSearchResult({title: 'Theme'})]);
 
@@ -499,9 +648,9 @@ suite('SettingsSearch2026', () => {
     assertDeepEquals([], getSelectedResultTitles());
   });
 
-  test('DisabledFlagDoesNotUseSearchHandler', () => {
+  test('DisabledFlagDoesNotUseSearchHandler', async () => {
     loadTimeData.overrideValues({enableSettingsSearch2026: false});
-    createSettingsUi();
+    await createSettingsUi();
     assertFalse(!!ui.shadowRoot.querySelector('settings-search-dropdown'));
 
     // Stub the legacy in-page search. Searching every lazy-loaded section
