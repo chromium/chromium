@@ -1,0 +1,16 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# third_party/jni_zero/proguard.flags (included transitively via
+# //third_party/jni_zero:jni_zero_java) specifies allowoptimization on
+# @CalledByNative and @CalledByNativeUnchecked. Re-declare those rules without
+# allowoptimization so that when keep-rule modifiers are AND-merged into
+# cast_browser.aar's proguard.txt, downstream non-R8 whole-program optimizers
+# do not unbox or dead-code eliminate 0-Java-caller @CalledByNative methods.
+-keepclasseswithmembers,includedescriptorclasses,allowaccessmodification class ** {
+  @**org.jni_zero.CalledByNative <methods>;
+}
+-keepclasseswithmembers,includedescriptorclasses,allowaccessmodification class ** {
+  @**org.jni_zero.CalledByNativeUnchecked <methods>;
+}

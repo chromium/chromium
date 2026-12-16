@@ -178,6 +178,7 @@ android_library("cast_shell_java") {
   sources = common_java_sources
 
   resources_package = "org.chromium.chromecast.shell"
+  proguard_configs = [ "apk/cast_shell_proguard.flags" ]
   srcjar_deps = [
     ":cast_browser_module_interface",
     ":jni_headers",
