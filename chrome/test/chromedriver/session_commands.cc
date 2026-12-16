@@ -349,6 +349,18 @@ Status InitSessionHelper(const InitSessionParams& bound_params,
   if (status.IsError())
     return status;
 
+  if (session->abort_controller) {
+    // Let the command thread wake a command that waits for a CDP message, when
+    // the session teardown starts.
+    DevToolsClient* browser_client = session->chrome->Client();
+    SyncWebSocket* socket =
+        browser_client ? browser_client->GetSyncWebSocket() : nullptr;
+    if (socket) {
+      session->abort_controller->SetAbortTransportCallback(
+          socket->GetAbortCallback());
+    }
+  }
+
   if (capabilities.accept_insecure_certs) {
     status = session->chrome->SetAcceptInsecureCerts();
     if (status.IsError())

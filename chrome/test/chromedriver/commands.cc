@@ -99,6 +99,8 @@ void ExecuteCreateSession(SessionThreadMap* session_thread_map,
   std::unique_ptr<Session> session = std::make_unique<Session>(new_id, host);
   std::unique_ptr<SessionThreadInfo> thread_info =
       std::make_unique<SessionThreadInfo>(new_id, GetW3CSetting(params));
+  // The command thread and the session thread share the abort controller.
+  session->abort_controller = thread_info->abort_controller();
   if (!thread_info->thread()->Start()) {
     callback.Run(
         Status(kUnknownError, "failed to start a thread for the new session"),
@@ -267,6 +269,12 @@ void ExecuteSessionCommandOnSessionThread(
             std::unique_ptr<base::Value>(), session_id, kW3CDefault));
     return;
   }
+
+  // Mark the session thread as busy. The command thread aborts the browser
+  // transport only if the session teardown starts while a command runs.
+  // The object keeps its own reference to the controller, because the session
+  // can be deleted before the end of this function.
+  ScopedSessionCommand scoped_session_command(session->abort_controller);
 
   if (IsVLogOn(0)) {
     if (!session->driver_log ||

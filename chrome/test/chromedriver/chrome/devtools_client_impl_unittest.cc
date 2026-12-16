@@ -506,6 +506,26 @@ TEST_F(DevToolsClientImplTest, SetNullSocket) {
   EXPECT_TRUE(client.SetSocket(nullptr).IsError());
 }
 
+// A root client returns its own transport. A child client returns the
+// transport of its parent.
+TEST_F(DevToolsClientImplTest, GetSyncWebSocket) {
+  DevToolsClientImpl root_client("root_client", "root_session");
+  DevToolsClientImpl client("page_client", "page_session");
+  // No transport exists before SetSocket().
+  EXPECT_EQ(nullptr, root_client.GetSyncWebSocket());
+  EXPECT_EQ(nullptr, client.GetSyncWebSocket());
+
+  SocketHolder<StubSyncWebSocket> socket_holder;
+  ASSERT_TRUE(socket_holder.ConnectSocket());
+  std::unique_ptr<SyncWebSocket> socket = socket_holder.Wrapper();
+  const SyncWebSocket* expected_socket = socket.get();
+  ASSERT_TRUE(StatusOk(root_client.SetSocket(std::move(socket))));
+  EXPECT_EQ(expected_socket, root_client.GetSyncWebSocket());
+
+  ASSERT_TRUE(StatusOk(client.AttachTo(&root_client)));
+  EXPECT_EQ(expected_socket, client.GetSyncWebSocket());
+}
+
 TEST_F(DevToolsClientImplTest, AttachToNull) {
   DevToolsClientImpl client("client", "session");
   EXPECT_TRUE(client.AttachTo(nullptr).IsError());

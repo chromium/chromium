@@ -178,6 +178,7 @@ class DevToolsClientImpl : public DevToolsClient {
   Status GetTypeOfDialog(std::string& type) const override;
   Status HandleDialog(bool accept,
                       const std::optional<std::string>& text) override;
+  SyncWebSocket* GetSyncWebSocket() const override;
 
  private:
   enum ResponseState {

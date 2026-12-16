@@ -1421,6 +1421,13 @@ Status DevToolsClientImpl::HandleDialog(
   return Status(kOk);
 }
 
+SyncWebSocket* DevToolsClientImpl::GetSyncWebSocket() const {
+  if (parent_) {
+    return parent_->GetSyncWebSocket();
+  }
+  return socket_.get();
+}
+
 namespace internal {
 
 bool ParseInspectorMessage(const std::string& message,

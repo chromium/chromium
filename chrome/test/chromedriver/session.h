@@ -24,6 +24,7 @@
 #include "chrome/test/chromedriver/chrome/ui_events.h"
 #include "chrome/test/chromedriver/command_listener.h"
 #include "chrome/test/chromedriver/prompt_behavior.h"
+#include "chrome/test/chromedriver/session_abort_controller.h"
 
 // Controls whether ChromeDriver operates in W3C mode (when true) by default
 // or legacy mode (when false).
@@ -159,6 +160,9 @@ struct Session {
   std::string host;
   scoped_refptr<base::SingleThreadTaskRunner> cmd_task_runner;
   base::OnceClosure terminate_on_cmd;
+  // Shared with the command thread. Lets the command thread wake a command
+  // that blocks this session thread, when the session teardown starts.
+  scoped_refptr<SessionAbortController> abort_controller;
 
  private:
   void SwitchFrameInternal(bool for_top_frame);

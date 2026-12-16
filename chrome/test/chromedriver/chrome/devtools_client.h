@@ -12,6 +12,7 @@
 #include "base/values.h"
 
 class DevToolsEventListener;
+class SyncWebSocket;
 class Timeout;
 class Status;
 class WebViewImpl;
@@ -173,6 +174,10 @@ class DevToolsClient {
 
   virtual Status HandleDialog(bool accept,
                               const std::optional<std::string>& text) = 0;
+
+  // Returns the transport that the root client owns. A child client returns
+  // the transport of its parent. Returns nullptr if there is no transport.
+  virtual SyncWebSocket* GetSyncWebSocket() const;
 };
 
 #endif  // CHROME_TEST_CHROMEDRIVER_CHROME_DEVTOOLS_CLIENT_H_

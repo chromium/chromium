@@ -16,3 +16,7 @@ InspectorCommandResponse::~InspectorCommandResponse() = default;
 
 InspectorCommandResponse::InspectorCommandResponse(
     InspectorCommandResponse&& other) = default;
+
+SyncWebSocket* DevToolsClient::GetSyncWebSocket() const {
+  return nullptr;
+}
