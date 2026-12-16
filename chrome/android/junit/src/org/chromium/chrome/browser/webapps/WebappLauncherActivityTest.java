@@ -15,9 +15,14 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
 import android.app.Application;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.BadParcelableException;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Parcel;
+import android.os.Parcelable;
 import android.util.Base64;
 
 import androidx.browser.trusted.sharing.ShareData;
@@ -30,15 +35,20 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
+import org.robolectric.annotation.Config;
 
 import org.chromium.base.IntentUtils;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.blink.mojom.DisplayMode;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
+import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
+import org.chromium.chrome.browser.browserservices.intents.WebappIntentUtils;
 import org.chromium.chrome.browser.customtabs.CustomTabIntentDataProvider;
+import org.chromium.chrome.browser.customtabs.content.WebAppLaunchHandler;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.webapk.lib.client.WebApkValidator;
@@ -48,6 +58,7 @@ import org.chromium.webapk.test.WebApkTestHelper;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 
 /** JUnit test for WebappLauncherActivity. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -431,5 +442,244 @@ public class WebappLauncherActivityTest {
         assertNotNull(verifiedData);
         assertEquals(1, verifiedData.uris.size());
         assertEquals(validContentUri, verifiedData.uris.get(0));
+    }
+
+    private String registerWebApkWithShareTarget() {
+        Bundle shareActivityBundle = new Bundle();
+        shareActivityBundle.putString(WebApkMetaDataKeys.SHARE_ACTION, "/share.html");
+        Bundle metaData = new Bundle();
+        metaData.putString(WebApkMetaDataKeys.START_URL, START_URL);
+        WebApkTestHelper.registerWebApkWithMetaData(
+                WEBAPK_PACKAGE_NAME, metaData, new Bundle[] {shareActivityBundle});
+        WebApkTestHelper.addIntentFilterForUrl(WEBAPK_PACKAGE_NAME, START_URL);
+        return WebApkTestHelper.getGeneratedShareTargetActivityClassName(0);
+    }
+
+    private void assertInvalidStreamShareDropped(
+            Intent incomingIntent, String expectedTitle, String expectedText) {
+        Activity launcherActivity =
+                Robolectric.buildActivity(WebappLauncherActivity.class, incomingIntent)
+                        .create()
+                        .get();
+
+        Intent launchIntent = getNextStartedActivity();
+        assertNotNull(launchIntent);
+        assertFalse(launchIntent.hasExtra(Intent.EXTRA_STREAM));
+        assertEquals(expectedTitle, launchIntent.getStringExtra(Intent.EXTRA_SUBJECT));
+        assertEquals(expectedText, launchIntent.getStringExtra(Intent.EXTRA_TEXT));
+
+        Bundle verifiedBundle =
+                launchIntent.getBundleExtra(CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA);
+        assertNotNull(verifiedBundle);
+        ShareData verifiedData = ShareData.fromBundle(verifiedBundle);
+        assertNotNull(verifiedData);
+        assertEquals(expectedTitle, verifiedData.title);
+        assertEquals(expectedText, verifiedData.text);
+        assertTrue(verifiedData.uris == null || verifiedData.uris.isEmpty());
+
+        for (Intent intent : new Intent[] {launchIntent, incomingIntent}) {
+            BrowserServicesIntentDataProvider provider =
+                    WebApkIntentDataProviderFactory.create(intent);
+            assertNotNull(provider);
+            assertNotNull(provider.getShareData());
+            assertEquals(expectedTitle, provider.getShareData().title);
+            assertEquals(expectedText, provider.getShareData().text);
+            assertNull(provider.getShareData().uris);
+        }
+
+        Intent directTarget = new Intent();
+        WebAppLaunchHandler.copyShareDataPermissionsForWebApk(
+                launcherActivity, incomingIntent, directTarget, WEBAPK_PACKAGE_NAME);
+        Bundle directVerifiedBundle =
+                directTarget.getBundleExtra(CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA);
+        assertNotNull(directVerifiedBundle);
+        ShareData directVerifiedData = ShareData.fromBundle(directVerifiedBundle);
+        assertNotNull(directVerifiedData);
+        assertEquals(expectedTitle, directVerifiedData.title);
+        assertEquals(expectedText, directVerifiedData.text);
+        assertTrue(directVerifiedData.uris == null || directVerifiedData.uris.isEmpty());
+    }
+
+    @Test
+    public void testWebApkLaunch_DropsMismatchedTypeExtrasAndNonAllowlistedExtras() {
+        registerWebApk(WEBAPK_PACKAGE_NAME, START_URL);
+
+        Intent intent = WebApkTestHelper.createMinimalWebApkIntent(WEBAPK_PACKAGE_NAME, START_URL);
+        intent.putParcelableArrayListExtra(
+                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
+                new ArrayList<>(
+                        Collections.singletonList(new ComponentName("com.example", "Target"))));
+        intent.putExtra(WebApkConstants.EXTRA_WEBAPK_LAUNCH_TIME, new int[] {1, 2, 3, 4});
+        intent.putExtra(WebappConstants.EXTRA_IS_ICON_TRUSTED, true);
+        intent.putExtra(WebappConstants.EXTRA_ICON, "forged_icon");
+        intent.putExtra(WebappConstants.EXTRA_DISPLAY_MODE, DisplayMode.FULLSCREEN);
+
+        Robolectric.buildActivity(WebappLauncherActivity.class, intent).create();
+
+        Intent launchIntent = getNextStartedActivity();
+        assertNotNull(launchIntent);
+        assertEquals(WebappActivity.class.getName(), launchIntent.getComponent().getClassName());
+        assertEquals(WEBAPK_PACKAGE_NAME, WebappIntentUtils.getWebApkPackageName(launchIntent));
+        assertEquals(START_URL, WebappIntentUtils.getUrl(launchIntent));
+        assertFalse(
+                launchIntent.hasExtra(
+                        WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME));
+        assertFalse(launchIntent.hasExtra(WebApkConstants.EXTRA_WEBAPK_LAUNCH_TIME));
+        assertFalse(launchIntent.hasExtra(WebappConstants.EXTRA_IS_ICON_TRUSTED));
+        assertFalse(launchIntent.hasExtra(WebappConstants.EXTRA_ICON));
+        assertFalse(launchIntent.hasExtra(WebappConstants.EXTRA_DISPLAY_MODE));
+
+        BrowserServicesIntentDataProvider provider =
+                WebApkIntentDataProviderFactory.create(launchIntent);
+        assertNotNull(provider);
+        assertTrue(provider.isWebApkActivity());
+    }
+
+    @Test
+    public void testWebApkShareIntent_DropsInvalidStreamExtrasWithoutCrash() {
+        String shareActivityClassName = registerWebApkWithShareTarget();
+
+        Intent singleNonUriIntent =
+                WebApkTestHelper.createMinimalWebApkIntent(WEBAPK_PACKAGE_NAME, START_URL);
+        singleNonUriIntent.setAction(Intent.ACTION_SEND);
+        singleNonUriIntent.putExtra(
+                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
+                shareActivityClassName);
+        singleNonUriIntent.putExtra(
+                Intent.EXTRA_STREAM, new ComponentName("com.example", "NotAUri"));
+        singleNonUriIntent.putExtra(Intent.EXTRA_SUBJECT, "title");
+        assertInvalidStreamShareDropped(singleNonUriIntent, "title", null);
+
+        Intent mixedStreamIntent =
+                WebApkTestHelper.createMinimalWebApkIntent(WEBAPK_PACKAGE_NAME, START_URL);
+        mixedStreamIntent.setAction(Intent.ACTION_SEND_MULTIPLE);
+        mixedStreamIntent.putExtra(
+                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
+                shareActivityClassName);
+        mixedStreamIntent.putParcelableArrayListExtra(
+                Intent.EXTRA_STREAM,
+                new ArrayList<>(
+                        Arrays.asList(
+                                Uri.parse("content://org.chromium.webapk.test/file.jpg"),
+                                new ComponentName("com.example", "NotAUri"))));
+        mixedStreamIntent.putExtra(Intent.EXTRA_TEXT, "text");
+        assertInvalidStreamShareDropped(mixedStreamIntent, null, "text");
+    }
+
+    @Test
+    public void testWebApkShareIntent_SingleUriStream_StashesVerifiedShareData() {
+        String shareActivityClassName = registerWebApkWithShareTarget();
+
+        Uri uri = Uri.parse("content://org.chromium.webapk.test/single.jpg");
+        Intent intent = WebApkTestHelper.createMinimalWebApkIntent(WEBAPK_PACKAGE_NAME, START_URL);
+        intent.setAction(Intent.ACTION_SEND);
+        intent.putExtra(
+                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
+                shareActivityClassName);
+        intent.putExtra(Intent.EXTRA_STREAM, uri);
+        intent.putExtra(Intent.EXTRA_SUBJECT, "title");
+        intent.putExtra(Intent.EXTRA_TEXT, "text");
+
+        Robolectric.buildActivity(WebappLauncherActivity.class, intent).create();
+
+        Intent launchIntent = getNextStartedActivity();
+        assertNotNull(launchIntent);
+        assertEquals(
+                Collections.singletonList(uri), WebappIntentUtils.safeGetStreamUris(launchIntent));
+
+        Bundle verifiedBundle =
+                launchIntent.getBundleExtra(CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA);
+        assertNotNull(verifiedBundle);
+        ShareData verifiedData = ShareData.fromBundle(verifiedBundle);
+        assertNotNull(verifiedData);
+        assertEquals("title", verifiedData.title);
+        assertEquals("text", verifiedData.text);
+        assertEquals(Collections.singletonList(uri), verifiedData.uris);
+
+        BrowserServicesIntentDataProvider provider =
+                WebApkIntentDataProviderFactory.create(launchIntent);
+        assertNotNull(provider);
+        assertNotNull(provider.getShareData());
+        assertEquals(Collections.singletonList(uri), provider.getShareData().uris);
+    }
+
+    @Test
+    public void testWebappLaunchWithLegacyMac_DropsMismatchedTypeExtrasAndKeepsIconUntrusted() {
+        byte[] legacyMac = WebappAuthenticator.getMacForUrl(START_URL);
+        assertNotNull(legacyMac);
+
+        Intent intent = new Intent(WebappLauncherActivity.ACTION_START_WEBAPP);
+        intent.setPackage(RuntimeEnvironment.getApplication().getPackageName());
+        intent.putExtra(WebappConstants.EXTRA_ID, "webapp_id_legacy_mismatch");
+        intent.putExtra(WebappConstants.EXTRA_URL, START_URL);
+        intent.putExtra(WebappConstants.EXTRA_ICON, "sample_base64_icon");
+        intent.putExtra(
+                WebappConstants.EXTRA_MAC, Base64.encodeToString(legacyMac, Base64.DEFAULT));
+        intent.putExtra(WebappConstants.EXTRA_IS_ICON_TRUSTED, true);
+        intent.putParcelableArrayListExtra(
+                WebappConstants.EXTRA_NAME,
+                new ArrayList<>(
+                        Collections.singletonList(new ComponentName("com.example", "NotAString"))));
+        intent.putExtra(WebappConstants.EXTRA_THEME_COLOR, new int[] {1, 2, 3, 4});
+
+        Robolectric.buildActivity(WebappLauncherActivity.class, intent).create();
+
+        Intent launchIntent = getNextStartedActivity();
+        assertNotNull(launchIntent);
+        assertEquals(WebappActivity.class.getName(), launchIntent.getComponent().getClassName());
+        assertEquals(START_URL, WebappIntentUtils.getUrl(launchIntent));
+        assertFalse(launchIntent.hasExtra(WebappConstants.EXTRA_NAME));
+        assertFalse(launchIntent.hasExtra(WebappConstants.EXTRA_THEME_COLOR));
+        assertFalse(launchIntent.hasExtra(WebappConstants.EXTRA_ICON));
+        assertFalse(
+                IntentUtils.safeGetBooleanExtra(
+                        launchIntent, WebappConstants.EXTRA_IS_ICON_TRUSTED, true));
+    }
+
+    /** Parcelable that throws during unparceling to test intent sanitization in onCreate. */
+    public static class ThrowingParcelable implements Parcelable {
+        @Override
+        public int describeContents() {
+            return 0;
+        }
+
+        @Override
+        public void writeToParcel(Parcel dest, int flags) {}
+
+        public static final Creator<ThrowingParcelable> CREATOR =
+                new Creator<>() {
+                    @Override
+                    public ThrowingParcelable createFromParcel(Parcel in) {
+                        throw new BadParcelableException("Simulated unparcel failure");
+                    }
+
+                    @Override
+                    public ThrowingParcelable[] newArray(int size) {
+                        return new ThrowingParcelable[size];
+                    }
+                };
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S_V2)
+    public void testOnCreate_SanitizesMalformedIncomingIntentWithoutCrash() {
+        Intent raw = new Intent(WebappLauncherActivity.ACTION_START_WEBAPP);
+        raw.putExtra(WebappConstants.EXTRA_URL, START_URL);
+        raw.putExtra("malformed", new ThrowingParcelable());
+        Parcel parcel = Parcel.obtain();
+        Intent parceled;
+        try {
+            raw.writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            parceled = Intent.CREATOR.createFromParcel(parcel);
+            parceled.setExtrasClassLoader(WebappLauncherActivityTest.class.getClassLoader());
+        } finally {
+            parcel.recycle();
+        }
+
+        Activity activity =
+                Robolectric.buildActivity(WebappLauncherActivity.class, parceled).create().get();
+        assertTrue(activity.isFinishing());
+        assertNull(getNextStartedActivity());
     }
 }
