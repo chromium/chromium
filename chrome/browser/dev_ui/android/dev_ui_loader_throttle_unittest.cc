@@ -39,8 +39,6 @@ const char* const kDevUiUrls[] = {
     "chrome://chrome-finds-internals/path?query#frag",
     "chrome://connectors-internals",
     "chrome://connectors-internals/path?query#frag",
-    "chrome://inspect",
-    "chrome://inspect/path?query#frag",
 #if BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
     "chrome://on-device-translation-internals",
     "chrome://on-device-translation-internals/path?query#frag",

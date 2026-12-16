@@ -39,9 +39,6 @@
 #include "ui/native_theme/native_theme_observer.h"
 
 #if !BUILDFLAG(IS_ANDROID)
-// TODO(crbug.com/566012856, crbug.com/566012865): Enable DevToolsAndroidBridge
-// on Android once device/ADB discovery is supported.
-#include "chrome/browser/devtools/device/devtools_android_bridge.h"
 #include "chrome/browser/themes/theme_service_observer.h"
 #endif
 
@@ -81,14 +78,11 @@ class Profile;
 
 // Base implementation of DevTools bindings around front-end.
 class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
+                           public DevToolsAndroidBridge::DeviceCountListener,
                            public content::DevToolsAgentHostClient,
                            public TemplateURLServiceObserver,
                            public ui::NativeThemeObserver,
 #if !BUILDFLAG(IS_ANDROID)
-                           // TODO(crbug.com/566012856, crbug.com/566012865):
-                           // Enable on Android once device/ADB discovery is
-                           // supported.
-                           public DevToolsAndroidBridge::DeviceCountListener,
                            public ThemeServiceObserver,
 #endif
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -401,12 +395,8 @@ class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
                       const base::Value* arg1);
   void InnerAttach();
 
-#if !BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/566012856, crbug.com/566012865): Enable on Android once
-  // device/ADB discovery is supported.
   // DevToolsAndroidBridge::DeviceCountListener override:
   void DeviceCountChanged(int count) override;
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   // Forwards discovered devices to frontend.
   virtual void DevicesUpdated(const std::string& source,
@@ -549,11 +539,7 @@ class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
   bool devices_updates_enabled_;
   bool frontend_loaded_;
   std::unique_ptr<DevToolsTargetsUIHandler> remote_targets_handler_;
-#if !BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/566012865): Enable on Android once remote device port
-  // forwarding is supported.
   std::unique_ptr<PortForwardingStatusSerializer> port_status_serializer_;
-#endif  // !BUILDFLAG(IS_ANDROID)
   PrefChangeRegistrar pref_change_registrar_;
   std::unique_ptr<DevToolsEmbedderMessageDispatcher>
       embedder_message_dispatcher_;

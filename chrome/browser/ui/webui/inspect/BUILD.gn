@@ -2,6 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+assert(!is_android)
+
 source_set("inspect") {
   sources = [
     "inspect_ui.cc",
@@ -14,21 +16,16 @@ source_set("inspect") {
     "//chrome/browser/devtools",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/inspect:resources",
+    "//chrome/browser/ui:singleton_tabs",
     "//chrome/browser/ui/webui:favicon_source",
     "//chrome/browser/ui/webui:theme_source",
     "//chrome/common",
     "//components/prefs",
+    "//components/ui_devtools",
+    "//components/ui_devtools/views",
     "//content/public/browser",
     "//net",
     "//ui/base",
+    "//ui/views",
   ]
-
-  if (!is_android) {
-    deps += [
-      "//chrome/browser/ui:singleton_tabs",
-      "//components/ui_devtools",
-      "//components/ui_devtools/views",
-      "//ui/views",
-    ]
-  }
 }

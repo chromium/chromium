@@ -108,7 +108,6 @@ base::span<const base::cstring_view> ChromeURLHosts() {
       kChromeUIFlagsHost,
       kChromeUIGCMInternalsHost,
       kChromeUIHistoryHost,
-      kChromeUIInspectHost,
       kChromeUIInterstitialHost,
 #if !BUILDFLAG(IS_ANDROID)
       kChromeUIIwaDevHost,
@@ -185,6 +184,7 @@ base::span<const base::cstring_view> ChromeURLHosts() {
       kChromeUIBookmarksHost,
       kChromeUIDownloadsHost,
       kChromeUIHelpHost,
+      kChromeUIInspectHost,
       kChromeUINewTabPageHost,
       kChromeUINewTabPageThirdPartyHost,
 #if BUILDFLAG(IS_ANDROID)

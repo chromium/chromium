@@ -12,26 +12,34 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/metrics/user_metrics.h"
+#include "base/path_service.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "base/version.h"
 #include "base/version_info/version_info.h"
-#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/devtools/devtools_targets_ui.h"
 #include "chrome/browser/devtools/devtools_ui_bindings.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/devtools/features.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/navigator/browser_navigator_params.h"
+#include "chrome/browser/ui/singleton_tabs.h"
 #include "chrome/browser/ui/webui/favicon_source.h"
 #include "chrome/browser/ui/webui/theme_source.h"
+#include "chrome/common/chrome_paths.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/grit/inspect_resources.h"
 #include "chrome/grit/inspect_resources_map.h"
 #include "components/favicon_base/favicon_url_parser.h"
 #include "components/prefs/pref_service.h"
+#include "components/ui_devtools/devtools_server.h"
+#include "components/ui_devtools/switches.h"
+#include "components/ui_devtools/views/server_holder.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
@@ -44,27 +52,13 @@
 #include "net/base/ip_endpoint.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
-
-#if !BUILDFLAG(IS_ANDROID)
-#include "base/metrics/user_metrics.h"
-#include "base/path_service.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"  // nogncheck
-#include "chrome/browser/ui/navigator/browser_navigator_params.h"  // nogncheck
-#include "chrome/browser/ui/singleton_tabs.h"
-#include "chrome/common/chrome_paths.h"
-#include "components/ui_devtools/devtools_server.h"  // nogncheck
-#include "components/ui_devtools/switches.h"         // nogncheck
-#include "components/ui_devtools/views/server_holder.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/views/widget/widget.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 using content::DevToolsAgentHost;
 using content::WebContents;
 using content::WebUIMessageHandler;
 
-#if !BUILDFLAG(IS_ANDROID)
-// Native UI DevTools inspects Views widgets, which are desktop-only.
 namespace ui_devtools {
 
 // This class is a friend of views::Widget.
@@ -87,8 +81,6 @@ class BubbleLocking {
 };
 
 }  // namespace ui_devtools
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 namespace {
 
 // This enum is used for UMA histograms and should not be renumbered.
@@ -117,18 +109,16 @@ const char kInspectUiPortForwardingConfigCommand[] =
     "set-port-forwarding-config";
 const char kInspectUiDiscoverTCPTargetsEnabledCommand[] =
     "set-discover-tcp-targets-enabled";
+const char kInspectUiBubbleLockingCommand[] = "set-bubble-locking";
 const char kInspectUiTCPDiscoveryConfigCommand[] = "set-tcp-discovery-config";
 const char kInspectUiOpenNodeFrontendCommand[] = "open-node-frontend";
+const char kInspectUiLaunchUIDevToolsCommand[] = "launch-ui-devtools";
 const char kInspectUiSetFocusCommand[] = "set-focus";
 const char kInspectUiSetRemoteDebuggingEnabledCommand[] =
     "set-remote-debugging-enabled";
 
 const char kInspectUiPortForwardingDefaultPort[] = "8080";
 const char kInspectUiPortForwardingDefaultLocation[] = "localhost:8080";
-
-#if !BUILDFLAG(IS_ANDROID)
-const char kInspectUiBubbleLockingCommand[] = "set-bubble-locking";
-const char kInspectUiLaunchUIDevToolsCommand[] = "launch-ui-devtools";
 
 const char kInspectUiNameField[] = "name";
 const char kInspectUiUrlField[] = "url";
@@ -146,7 +136,6 @@ base::ListValue GetUiDevToolsTargets() {
   }
   return targets;
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 void CreateAndAddInspectUIHTMLSource(Profile* profile) {
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
@@ -259,23 +248,17 @@ class InspectMessageHandler : public WebUIMessageHandler {
   void HandlePortForwardingConfigCommand(const base::ListValue& args);
   void HandleTCPDiscoveryConfigCommand(const base::ListValue& args);
   void HandleOpenNodeFrontendCommand(const base::ListValue& args);
-#if !BUILDFLAG(IS_ANDROID)
   void HandleLaunchUIDevToolsCommand(const base::ListValue& args);
   void HandleSetBubbleLocking(const base::ListValue& args);
-#endif
   void HandleSetFocus(const base::ListValue& args);
   void HandleSetRemoteDebuggingEnabled(const base::ListValue& args);
 
-#if !BUILDFLAG(IS_ANDROID)
   void CreateNativeUIInspectionSession(const std::string& url);
   void OnFrontEndFinished();
-#endif
 
   const raw_ptr<InspectUI, DanglingUntriaged> inspect_ui_;
 
-#if !BUILDFLAG(IS_ANDROID)
   base::WeakPtrFactory<InspectMessageHandler> weak_factory_{this};
-#endif
 };
 
 void InspectMessageHandler::RegisterMessages() {
@@ -323,12 +306,10 @@ void InspectMessageHandler::RegisterMessages() {
       base::BindRepeating(&InspectMessageHandler::HandleBooleanPrefChanged,
                           base::Unretained(this),
                           &prefs::kDevToolsDiscoverTCPTargetsEnabled[0]));
-#if !BUILDFLAG(IS_ANDROID)
   web_ui()->RegisterMessageCallback(
       kInspectUiLaunchUIDevToolsCommand,
       base::BindRepeating(&InspectMessageHandler::HandleLaunchUIDevToolsCommand,
                           base::Unretained(this)));
-#endif
   web_ui()->RegisterMessageCallback(
       kInspectUiTCPDiscoveryConfigCommand,
       base::BindRepeating(
@@ -350,12 +331,10 @@ void InspectMessageHandler::RegisterMessages() {
       kInspectUiInspectBrowser,
       base::BindRepeating(&InspectMessageHandler::HandleInspectBrowserCommand,
                           base::Unretained(this)));
-#if !BUILDFLAG(IS_ANDROID)
   web_ui()->RegisterMessageCallback(
       kInspectUiBubbleLockingCommand,
       base::BindRepeating(&InspectMessageHandler::HandleSetBubbleLocking,
                           base::Unretained(this)));
-#endif
   web_ui()->RegisterMessageCallback(
       kInspectUiSetFocusCommand,
       base::BindRepeating(&InspectMessageHandler::HandleSetFocus,
@@ -539,7 +518,6 @@ void InspectMessageHandler::HandleOpenNodeFrontendCommand(
                                          DevToolsOpenedByAction::kInspectLink);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void InspectMessageHandler::HandleLaunchUIDevToolsCommand(
     const base::ListValue& args) {
   // Start the UI DevTools server if needed and launch the front-end.
@@ -600,19 +578,8 @@ void InspectMessageHandler::OnFrontEndFinished() {
   inspect_ui_->PopulateNativeUITargets(base::ListValue());
   inspect_ui_->ShowNativeUILaunchButton(/* enabled = */ true);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
-
-// InspectUIConfig --------------------------------------------------
-
-bool InspectUIConfig::IsWebUIEnabled(content::BrowserContext* browser_context) {
-#if BUILDFLAG(IS_ANDROID)
-  return base::FeatureList::IsEnabled(features::kAndroidDevToolsInspect);
-#else
-  return true;
-#endif
-}
 
 // InspectUI --------------------------------------------------------
 
@@ -644,9 +611,7 @@ void InspectUI::InitUI() {
   UpdatePortForwardingConfig();
   UpdateTCPDiscoveryEnabled();
   UpdateTCPDiscoveryConfig();
-#if !BUILDFLAG(IS_ANDROID)
   UpdateBubbleLockingCheckbox();
-#endif
   UpdateRemoteDebuggingEnabled();
 }
 
@@ -722,11 +687,6 @@ void InspectUI::Pause(const std::string& source_id,
 }
 
 void InspectUI::SetRemoteDebuggingEnabled(bool enabled) {
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/566010658): Enable once RemoteDebuggingServer is supported
-  // on Android.
-  return;
-#else
   if (!base::FeatureList::IsEnabled(
           features::kDevToolsAcceptDebuggingConnections)) {
     return;
@@ -756,7 +716,6 @@ void InspectUI::SetRemoteDebuggingEnabled(bool enabled) {
                        weak_factory_.GetWeakPtr()),
         base::Milliseconds(300));
   }
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 void InspectUI::InspectBrowserWithCustomFrontend(const std::string& source_id,
@@ -776,7 +735,7 @@ void InspectUI::InspectBrowserWithCustomFrontend(const std::string& source_id,
   // Fetch agent host from remote browser.
   scoped_refptr<content::DevToolsAgentHost> agent_host =
       handler->GetBrowserAgentHost(browser_id);
-  if (!agent_host || agent_host->IsAttached()) {
+  if (agent_host->IsAttached()) {
     return;
   }
 
@@ -795,13 +754,11 @@ void InspectUI::InspectBrowserWithCustomFrontend(const std::string& source_id,
   bindings_enabler->GetBindings()->AttachTo(agent_host);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void InspectUI::InspectDevices(BrowserWindowInterface* browser) {
   base::RecordAction(base::UserMetricsAction("InspectDevices"));
   ShowSingletonTabOverwritingNTP(browser, GURL(chrome::kChromeUIInspectURL),
                                  NavigateParams::IGNORE_AND_NAVIGATE);
 }
-#endif
 
 void InspectUI::WebContentsDestroyed() {
   StopListeningNotifications();
@@ -817,37 +774,26 @@ void InspectUI::StartListeningNotifications() {
   DevToolsTargetsUIHandler::Callback callback =
       base::BindRepeating(&InspectUI::PopulateTargets, base::Unretained(this));
 
-#if !BUILDFLAG(IS_ANDROID)
   // Show native UI launch button according to the command line or feature flag.
   if (ui_devtools::UiDevToolsServer::IsUiDevToolsEnabled(
           ui_devtools::switches::kEnableUiDevTools) ||
       base::FeatureList::IsEnabled(features::kUIDebugTools)) {
     ShowNativeUILaunchButton(/* enabled = */ true);
   }
-#endif
 
   AddTargetUIHandler(
       DevToolsTargetsUIHandler::CreateForLocal(callback, profile));
   if (profile->IsOffTheRecord()) {
     ShowIncognitoWarning();
   } else {
-#if BUILDFLAG(IS_ANDROID)
-    // TODO(crbug.com/566012856, crbug.com/566012865): Wire up same-device and
-    // remote Android/ADB target discovery on Clank.
-#else
     AddTargetUIHandler(
         DevToolsTargetsUIHandler::CreateForAdb(callback, profile));
-#endif  // BUILDFLAG(IS_ANDROID)
   }
 
-#if !BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/566012865): Enable on Android once remote device port
-  // forwarding is supported.
   port_status_serializer_ = std::make_unique<PortForwardingStatusSerializer>(
       base::BindRepeating(&InspectUI::PopulatePortStatus,
                           base::Unretained(this)),
       profile);
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   pref_change_registrar_.Init(profile->GetPrefs());
   pref_change_registrar_.Add(
@@ -891,11 +837,7 @@ void InspectUI::StopListeningNotifications() {
 
   target_handlers_.clear();
 
-#if !BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/566012865): Enable on Android once remote device port
-  // forwarding is supported.
   port_status_serializer_.reset();
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   pref_change_registrar_.RemoveAll();
   local_state_pref_change_registrar_.RemoveAll();
@@ -931,21 +873,12 @@ void InspectUI::UpdateTCPDiscoveryConfig() {
       *GetPrefValue(prefs::kDevToolsTCPDiscoveryConfig));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void InspectUI::UpdateBubbleLockingCheckbox() {
   web_ui()->CallJavascriptFunctionUnsafe(
       "updateBubbleLockingCheckbox", ui_devtools::BubbleLocking::GetEnabled());
 }
-#endif
 
 void InspectUI::UpdateRemoteDebuggingEnabled() {
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/566010658): Enable once RemoteDebuggingServer is supported
-  // on Android.
-  web_ui()->CallJavascriptFunctionUnsafe("updateRemoteDebuggingEnabled",
-                                         /*enabled=*/false, /*allowed=*/false,
-                                         /*hidden=*/true, /*address=*/"");
-#else
   if (!base::FeatureList::IsEnabled(
           features::kDevToolsAcceptDebuggingConnections)) {
     web_ui()->CallJavascriptFunctionUnsafe("updateRemoteDebuggingEnabled",
@@ -965,7 +898,6 @@ void InspectUI::UpdateRemoteDebuggingEnabled() {
   }
   web_ui()->CallJavascriptFunctionUnsafe("updateRemoteDebuggingEnabled",
                                          enabled, allowed, false, address);
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 void InspectUI::SetPortForwardingDefaults() {
@@ -1037,31 +969,23 @@ void InspectUI::PopulateTargets(const std::string& source,
                                          targets);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void InspectUI::PopulateNativeUITargets(const base::ListValue& targets) {
   web_ui()->CallJavascriptFunctionUnsafe("populateNativeUITargets", targets);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-#if !BUILDFLAG(IS_ANDROID)
-// TODO(crbug.com/566012865): Enable on Android once remote device port
-// forwarding is supported.
 void InspectUI::PopulatePortStatus(base::Value status) {
   web_ui()->CallJavascriptFunctionUnsafe("populatePortStatus",
                                          std::move(status));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 void InspectUI::ShowIncognitoWarning() {
   web_ui()->CallJavascriptFunctionUnsafe("showIncognitoWarning");
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void InspectUI::ShowNativeUILaunchButton(bool enabled) {
   web_ui()->CallJavascriptFunctionUnsafe("showNativeUILaunchButton",
                                          base::Value(enabled));
 }
-#endif
 
 void InspectUI::SetHostVersion(const std::string& source) {
   web_ui()->CallJavascriptFunctionUnsafe("setHostVersion", base::Value(source));

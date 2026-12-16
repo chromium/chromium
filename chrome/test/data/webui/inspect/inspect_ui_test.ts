@@ -58,14 +58,17 @@ suite('InspectUITest', function() {
   }
 
   test('InspectUIPage', async () => {
-    await testTargetListed('#pages', 'populateTargets', 'chrome://inspect');
+    await testTargetListed(
+        '#pages', 'populateWebContentsTargets', 'chrome://inspect');
   });
 
   test('SharedWorker', async () => {
     await testTargetListed(
-        '#workers', 'populateTargets', '/workers/workers_ui_shared_worker.js');
+        '#workers', 'populateWorkerTargets',
+        '/workers/workers_ui_shared_worker.js');
     await testTargetListed(
-        '#pages', 'populateTargets', '/workers/workers_ui_shared_worker.html');
+        '#pages', 'populateWebContentsTargets',
+        '/workers/workers_ui_shared_worker.html');
   });
 
   test('Empty', function() {
@@ -171,7 +174,7 @@ suite('InspectUITest', function() {
   });
 
   test('AdbTargetsListed', async () => {
-    const devices = await waitForElements('.device', 'populateTargets');
+    const devices = await waitForElements('.device', 'populateRemoteTargets');
     assertEquals(2, devices.length);
 
     const offlineDevice =

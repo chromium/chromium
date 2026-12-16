@@ -222,8 +222,6 @@ static_library("devtools") {
       "devtools_select_file_dialog.h",
       "devtools_settings.cc",
       "devtools_settings.h",
-      "devtools_targets_ui.cc",
-      "devtools_targets_ui.h",
       "devtools_ui_bindings.cc",
       "devtools_ui_bindings.h",
       "devtools_window.cc",
@@ -240,8 +238,6 @@ static_library("devtools") {
       "protocol/autofill_handler.h",
       "protocol/autofill_profile_builder.cc",
       "protocol/autofill_profile_builder.h",
-      "serialize_host_descriptions.cc",
-      "serialize_host_descriptions.h",
       "url_constants.cc",
       "url_constants.h",
       "visual_logging.cc",
@@ -264,7 +260,6 @@ static_library("devtools") {
       "//components/infobars/core",
       "//components/javascript_dialogs",
       "//components/language/core/browser",
-      "//components/media_router/browser",
       "//components/metrics/structured:structured_events",
       "//components/signin/public/base:signin_switches",
       "//components/viz/host",
@@ -445,6 +440,8 @@ static_library("devtools") {
       "devtools_policy_dialog.h",
       "devtools_remote_server_infobar_delegate.cc",
       "devtools_remote_server_infobar_delegate.h",
+      "devtools_targets_ui.cc",
+      "devtools_targets_ui.h",
       "devtools_ui_controller.cc",
       "devtools_ui_controller.h",
       "devtools_window_views.cc",
@@ -454,6 +451,8 @@ static_library("devtools") {
       "process_sharing_infobar_delegate.h",
       "remote_debugging_server.cc",
       "remote_debugging_server.h",
+      "serialize_host_descriptions.cc",
+      "serialize_host_descriptions.h",
     ]
     if (enable_service_discovery) {
       sources += [
@@ -491,6 +490,7 @@ static_library("devtools") {
       "//components/constrained_window",
       "//components/content_settings/core/common",
       "//components/custom_handlers",
+      "//components/media_router/browser",
       "//components/media_router/common/mojom:media_router",
       "//components/origin_gating/core",
       "//components/payments/content",
@@ -663,7 +663,6 @@ source_set("unit_tests") {
       "devtools_ui_bindings_unittest.cc",
       "gca_service_handler_unittest.cc",
       "protocol/autofill_profile_builder_unittest.cc",
-      "serialize_host_descriptions_unittest.cc",
     ]
     deps += [ "//components/autofill/core/browser" ]
 
@@ -707,6 +706,7 @@ source_set("unit_tests") {
       "device/devtools_device_discovery_unittest.cc",
       "device/usb/android_rsa_unittest.cc",
       "protocol/cast_handler_unittest.cc",
+      "serialize_host_descriptions_unittest.cc",
     ]
 
     deps += [

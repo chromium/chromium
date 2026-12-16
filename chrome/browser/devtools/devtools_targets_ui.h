@@ -11,19 +11,8 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/scoped_refptr.h"
 #include "base/values.h"
-#include "build/build_config.h"
-
-#if !BUILDFLAG(IS_ANDROID)
-// TODO(crbug.com/566012856, crbug.com/566012865): Enable on Android once
-// same-device and remote Android/ADB target discovery are supported.
 #include "chrome/browser/devtools/device/devtools_android_bridge.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-namespace content {
-class DevToolsAgentHost;
-}
 
 class Profile;
 
@@ -45,13 +34,9 @@ class DevToolsTargetsUIHandler {
       Callback callback,
       Profile* profile);
 
-#if !BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/566012856, crbug.com/566012865): Enable on Android once
-  // same-device and remote Android/ADB target discovery are supported.
   static std::unique_ptr<DevToolsTargetsUIHandler> CreateForAdb(
       Callback callback,
       Profile* profile);
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   scoped_refptr<content::DevToolsAgentHost> GetTarget(
       const std::string& target_id);
@@ -76,9 +61,6 @@ class DevToolsTargetsUIHandler {
   Callback callback_;
 };
 
-#if !BUILDFLAG(IS_ANDROID)
-// TODO(crbug.com/566012865): Enable on Android once remote device port
-// forwarding is supported.
 class PortForwardingStatusSerializer
     : private DevToolsAndroidBridge::PortForwardingListener {
  public:
@@ -93,6 +75,5 @@ class PortForwardingStatusSerializer
   Callback callback_;
   raw_ptr<Profile> profile_;
 };
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #endif  // CHROME_BROWSER_DEVTOOLS_DEVTOOLS_TARGETS_UI_H_

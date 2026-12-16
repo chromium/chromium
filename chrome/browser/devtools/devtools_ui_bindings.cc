@@ -2850,13 +2850,9 @@ void DevToolsUIBindings::RecordFunctionCall(const FunctionCallEvent& event) {
           .SetSessionId(session_id_for_logging_.GetLowForSerialization()));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
-// TODO(crbug.com/566012856, crbug.com/566012865): Enable on Android once
-// device/ADB discovery is supported.
 void DevToolsUIBindings::DeviceCountChanged(int count) {
   CallClientMethod("DevToolsAPI", "deviceCountUpdated", base::Value(count));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 void DevToolsUIBindings::DevicesUpdated(const std::string& source,
                                         const base::Value& targets) {
