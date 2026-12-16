@@ -21,6 +21,10 @@
 
 class ProfileIOS;
 
+namespace enterprise_connectors {
+struct PasteboardInfo;
+}
+
 namespace data_controls {
 
 // An iOS specific pasteboard content size limit to avoid consuming too much
@@ -39,18 +43,6 @@ struct PasteboardSource {
   // Non-owning pointer to the ProfileIOS owning the tab the pasteboard content
   // originated from.
   raw_ptr<ProfileIOS> source_profile;
-};
-
-// The Pasteboard content that will be sent to WebProtect to perform scanning
-// for the Pasted Content Data Leak Prevention.
-struct PasteboardContentDLP {
-  // All the text representations in the pasteboard concatenated together along
-  // with any custom data interpreted as string.
-  std::string text;
-
-  // Base64 encoded string of the first copied image in the pasteboard if it
-  // exists.
-  std::string image;
 };
 
 // Manages pasteboard source for Data Controls policies.
@@ -126,7 +118,8 @@ class DataControlsPasteboardManager {
   // Returns std::nullopt if the pasteboard content size exceeds
   // `kMaxPasteboardContentSizeToProcess`.
   void GetPasteboardTextAndImage(
-      base::OnceCallback<void(std::optional<PasteboardContentDLP>)>
+      base::OnceCallback<
+          void(std::optional<enterprise_connectors::PasteboardInfo>)>
           content_callback);
 
   // Add and remove observer for pasteboard content change.

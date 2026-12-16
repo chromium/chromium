@@ -66,11 +66,14 @@ source_set("util") {
     "connectors_util.mm",
   ]
 
+  public_deps = [
+    "//components/enterprise/common/proto:connectors_proto",
+    "//components/enterprise/common/proto:upload_request_response",
+  ]
+
   deps = [
     "//base",
     "//components/enterprise",
-    "//components/enterprise/common/proto:connectors_proto",
-    "//components/enterprise/common/proto:upload_request_response",
     "//components/enterprise/connectors/core",
     "//components/policy/core/common",
     "//components/profile_metrics",

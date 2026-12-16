@@ -14,7 +14,6 @@
 #import "base/time/time.h"
 #import "components/enterprise/connectors/core/common.h"
 #import "ios/chrome/browser/enterprise/connectors/connectors_util.h"
-#import "url/gurl.h"
 
 namespace policy {
 class BrowserPolicyConnector;
@@ -33,9 +32,6 @@ struct PasteboardInfo {
 
   // The Base64 encoded string of the first image item in the pasteboard.
   std::string image;
-
-  // The gurl of the webpage that the user is trying to paste into.
-  GURL destination_url;
 };
 
 // A handler that uploads the text string and image string in the
@@ -43,8 +39,8 @@ struct PasteboardInfo {
 // action level `RequestHandlerResult` to `result_callback`.
 class PasteboardContentHandlerIOS {
  public:
-  // `pasteboard_info`: Contains a text string, image string and a GURL of paste
-  //                   destination.
+  // `pasteboard_info`: Contains a text string and an image string from the
+  //                   pasteboard.
   // `upload_service`: The service we use for upload the content for scanning.
   // `router`: The router for reporting warning bypass.
   // `copied_source`: Source information like GURL or profile of the copied

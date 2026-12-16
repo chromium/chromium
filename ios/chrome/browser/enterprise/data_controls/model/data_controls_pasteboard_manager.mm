@@ -18,6 +18,7 @@
 #import "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_service.h"
 #import "components/open_from_clipboard/clipboard_async_wrapper_ios.h"
 #import "components/strings/grit/components_strings.h"
+#import "ios/chrome/browser/enterprise/cloud_content_scanning/model/pasteboard_content_handler_ios.h"
 #import "ios/chrome/browser/enterprise/data_controls/model/data_controls_pasteboard_manager_observer.h"
 #import "ios/chrome/browser/enterprise/data_controls/model/pasteboard_observer.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -68,13 +69,13 @@ std::string HandleImageItem(id image_item) {
 }
 
 // Process all the pasteboard items in a for loop and return with a
-// `PasteboardContentDLP` containing a string of concatenated text and a base64
+// `PasteboardInfo` containing a string of concatenated text and a base64
 // encoded image string. Returns `std::nullopt` if the size of the text exceeds
 // `kMaxPasteboardContentSizeToProcess`.
-std::optional<data_controls::PasteboardContentDLP> ProcessPasteboardItems(
+std::optional<enterprise_connectors::PasteboardInfo> ProcessPasteboardItems(
     NSArray<NSDictionary<NSString*, id>*>* items) {
   DCHECK(!web::WebThread::CurrentlyOn(web::WebThread::UI));
-  data_controls::PasteboardContentDLP content = {};
+  enterprise_connectors::PasteboardInfo content = {};
   NSUInteger text_size = 0;
   bool first_image_read = false;
 
@@ -120,13 +121,13 @@ std::optional<data_controls::PasteboardContentDLP> ProcessPasteboardItems(
 // Get the pasteboard text items and image item as strings for Pasted Content
 // DLP scanning.
 void GetPasteboardItems(
-    base::OnceCallback<void(std::optional<data_controls::PasteboardContentDLP>)>
-        content_callback,
+    base::OnceCallback<void(
+        std::optional<enterprise_connectors::PasteboardInfo>)> content_callback,
     NSArray<NSDictionary<NSString*, id>*>* items,
     UIPasteboard* pasteboard) {
   // Pasteboard is empty.
   if (pasteboard.numberOfItems == 0 && items.count == 0) {
-    std::move(content_callback).Run(data_controls::PasteboardContentDLP{});
+    std::move(content_callback).Run(enterprise_connectors::PasteboardInfo{});
     return;
   }
 
@@ -306,7 +307,8 @@ void DataControlsPasteboardManager::
 }
 
 void DataControlsPasteboardManager::GetPasteboardTextAndImage(
-    base::OnceCallback<void(std::optional<PasteboardContentDLP>)>
+    base::OnceCallback<
+        void(std::optional<enterprise_connectors::PasteboardInfo>)>
         content_callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   GetGeneralPasteboard(base::BindOnce(&GetPasteboardItems,

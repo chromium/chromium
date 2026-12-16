@@ -430,15 +430,14 @@ void DataControlsTabHelper::RunBlockingPastedContentAnalysis(
     std::optional<AnalysisSettings> settings,
     ContentMetaData::CopiedTextSource copied_source,
     base::OnceCallback<void(bool)> callback,
-    std::optional<PasteboardContentDLP> pasteboard_content) {
+    std::optional<PasteboardInfo> pasteboard_info) {
   // This method should be guarded by `IsBulkDataEntryConnectorEnabled` check in
   // the `PasteIfAllowedByDataControls` method.
   CHECK(base::FeatureList::IsEnabled(kEnableBulkDataEntryConnectorIOS));
 
-  // If the `pasteboard_content` does not have a value, the pasteboard
-  // text/image size exceeds 100MB and we directly block the paste without
-  // scanning.
-  if (!pasteboard_content.has_value()) {
+  // If `pasteboard_info` does not have a value, the pasteboard text/image size
+  // exceeds 100MB and we directly block the paste without scanning.
+  if (!pasteboard_info.has_value()) {
     RequestHandlerResult result;
     result.final_result = FinalContentAnalysisResult::FAILURE;
     PasteIfAllowedByContentAnalysis(std::move(callback), std::move(result));
@@ -468,12 +467,8 @@ void DataControlsTabHelper::RunBlockingPastedContentAnalysis(
       destination_url, std::move(settings).value_or(AnalysisSettings()),
       ContentAnalysisRequest::CLIPBOARD_PASTE, *web_state_);
 
-  PasteboardInfo info = {.text = std::move(pasteboard_content->text),
-                         .image = std::move(pasteboard_content->image),
-                         .destination_url = destination_url};
-
   pasteboard_content_handler_ = std::make_unique<PasteboardContentHandlerIOS>(
-      std::move(info),
+      std::move(*pasteboard_info),
       IOSCloudBinaryUploadServiceFactory::GetForProfile(profile.get()),
       IOSReportingEventRouterFactory::GetForProfile(profile.get()),
       std::move(copied_source), std::move(content_analysis_info),
@@ -491,13 +486,13 @@ void DataControlsTabHelper::RunNonBlockingPastedContentAnalysis(
     base::WeakPtr<ProfileIOS> profile,
     std::optional<AnalysisSettings> settings,
     ContentMetaData::CopiedTextSource copied_source,
-    std::optional<PasteboardContentDLP> pasteboard_content) {
+    std::optional<PasteboardInfo> pasteboard_info) {
   // This method should be guarded by `IsBulkDataEntryConnectorEnabled` check in
   // the `PasteIfAllowedByDataControls` method.
   CHECK(base::FeatureList::IsEnabled(kEnableBulkDataEntryConnectorIOS));
 
   // Don't run the content analysis if the information is invalid.
-  if (!pasteboard_content.has_value() || !profile ||
+  if (!pasteboard_info.has_value() || !profile ||
       destination_url != web_state_->GetLastCommittedURL()) {
     return;
   }
@@ -506,12 +501,8 @@ void DataControlsTabHelper::RunNonBlockingPastedContentAnalysis(
       destination_url, std::move(settings).value_or(AnalysisSettings()),
       ContentAnalysisRequest::CLIPBOARD_PASTE, *web_state_);
 
-  PasteboardInfo info = {.text = std::move(pasteboard_content->text),
-                         .image = std::move(pasteboard_content->image),
-                         .destination_url = destination_url};
-
   auto handler = std::make_unique<PasteboardContentHandlerIOS>(
-      std::move(info),
+      std::move(*pasteboard_info),
       IOSCloudBinaryUploadServiceFactory::GetForProfile(profile.get()),
       IOSReportingEventRouterFactory::GetForProfile(profile.get()),
       std::move(copied_source), std::move(content_analysis_info),

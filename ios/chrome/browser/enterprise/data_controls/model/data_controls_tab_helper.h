@@ -26,8 +26,9 @@
 @protocol SnackbarCommands;
 
 namespace enterprise_connectors {
-struct RequestHandlerResult;
 class PasteboardContentHandlerIOS;
+struct PasteboardInfo;
+struct RequestHandlerResult;
 }
 
 namespace web {
@@ -176,7 +177,7 @@ class DataControlsTabHelper
       std::optional<enterprise_connectors::AnalysisSettings> settings,
       enterprise_connectors::ContentMetaData::CopiedTextSource copied_source,
       base::OnceCallback<void(bool)> callback,
-      std::optional<PasteboardContentDLP> pasteboard_content);
+      std::optional<enterprise_connectors::PasteboardInfo> pasteboard_info);
 
   // Run the non-blocking version of the Content Analysis. A callback to
   // `OnReceiveAuditOnlyPasteResult` will be created and scan result will be
@@ -186,7 +187,7 @@ class DataControlsTabHelper
       base::WeakPtr<ProfileIOS> profile,
       std::optional<enterprise_connectors::AnalysisSettings> settings,
       enterprise_connectors::ContentMetaData::CopiedTextSource copied_source,
-      std::optional<PasteboardContentDLP> pasteboard_content);
+      std::optional<enterprise_connectors::PasteboardInfo> pasteboard_info);
 
   // Finalizes the copy action invoking the callback.
   void FinishCopy(const GURL& source_url,

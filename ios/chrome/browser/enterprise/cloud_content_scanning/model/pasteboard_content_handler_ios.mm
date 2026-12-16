@@ -86,7 +86,7 @@ void PasteboardContentHandlerIOS::StartContentAnalysisRequest() {
 
     text_request_handler_ = ClipboardRequestHandler::Create(
         content_analysis_info_.get(), upload_service_, router_,
-        pasteboard_info_.destination_url,
+        content_analysis_info_->url(),
         // `text` concatenates every text representation in the pasteboard.
         ui::ClipboardFormatType::PlainTextType(), DeepScanAccessPoint::PASTE,
         copied_source_, content_analysis_info_->GetContentAreaAccountEmail(),
@@ -109,7 +109,7 @@ void PasteboardContentHandlerIOS::StartContentAnalysisRequest() {
 
     image_request_handler_ = ClipboardRequestHandler::Create(
         content_analysis_info_.get(), upload_service_, router_,
-        pasteboard_info_.destination_url, ui::ClipboardFormatType::PngType(),
+        content_analysis_info_->url(), ui::ClipboardFormatType::PngType(),
         DeepScanAccessPoint::PASTE, copied_source_,
         content_analysis_info_->GetContentAreaAccountEmail(),
         /*content_transfer_method=*/"", std::move(pasteboard_info_.image),

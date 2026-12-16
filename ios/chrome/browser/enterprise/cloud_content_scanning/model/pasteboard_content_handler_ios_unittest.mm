@@ -179,7 +179,6 @@ TEST_F(PasteboardContentHandlerIOSTest, EmptyTextAndImage) {
   PasteboardInfo pasteboard_info{
       .text = "",
       .image = "",
-      .destination_url = GURL(kTestUrl),
   };
 
   auto handler = std::make_unique<PasteboardContentHandlerIOS>(
@@ -219,7 +218,6 @@ TEST_F(PasteboardContentHandlerIOSTest, OnlyText) {
   PasteboardInfo pasteboard_info{
       .text = kTestText,
       .image = "",
-      .destination_url = GURL(kTestUrl),
   };
 
   auto handler = std::make_unique<PasteboardContentHandlerIOS>(
@@ -234,6 +232,7 @@ TEST_F(PasteboardContentHandlerIOSTest, OnlyText) {
 
   ASSERT_TRUE(text_request_handler_);
   ASSERT_FALSE(image_request_handler_);
+  EXPECT_EQ(text_request_handler_->url(), GURL(kTestUrl));
 
   EXPECT_TRUE(future.IsReady());
   RequestHandlerResult final_result = future.Take();
@@ -261,7 +260,6 @@ TEST_F(PasteboardContentHandlerIOSTest, OnlyImage) {
   PasteboardInfo pasteboard_info{
       .text = "",
       .image = kTestImage,
-      .destination_url = GURL(kTestUrl),
   };
 
   auto handler = std::make_unique<PasteboardContentHandlerIOS>(
@@ -276,6 +274,7 @@ TEST_F(PasteboardContentHandlerIOSTest, OnlyImage) {
 
   ASSERT_FALSE(text_request_handler_);
   ASSERT_TRUE(image_request_handler_);
+  EXPECT_EQ(image_request_handler_->url(), GURL(kTestUrl));
 
   EXPECT_TRUE(future.IsReady());
   RequestHandlerResult final_result = future.Take();
@@ -307,7 +306,6 @@ TEST_F(PasteboardContentHandlerIOSTest, TextActionLevelHigherThanImage) {
   PasteboardInfo pasteboard_info{
       .text = kTestText,
       .image = kTestImage,
-      .destination_url = GURL(kTestUrl),
   };
 
   auto handler = std::make_unique<PasteboardContentHandlerIOS>(
@@ -357,7 +355,6 @@ TEST_F(PasteboardContentHandlerIOSTest, ImageActionLevelHigherThanText) {
   PasteboardInfo pasteboard_info{
       .text = kTestText,
       .image = kTestImage,
-      .destination_url = GURL(kTestUrl),
   };
 
   auto handler = std::make_unique<PasteboardContentHandlerIOS>(
@@ -405,7 +402,6 @@ TEST_F(PasteboardContentHandlerIOSTest, EqualActionLevelsDefaultToText) {
   PasteboardInfo pasteboard_info{
       .text = kTestText,
       .image = kTestImage,
-      .destination_url = GURL(kTestUrl),
   };
 
   auto handler = std::make_unique<PasteboardContentHandlerIOS>(
@@ -451,7 +447,6 @@ TEST_F(PasteboardContentHandlerIOSTest, ReportWarningBypassText) {
   PasteboardInfo pasteboard_info{
       .text = kTestText,
       .image = kTestImage,
-      .destination_url = GURL(kTestUrl),
   };
 
   auto handler = std::make_unique<PasteboardContentHandlerIOS>(
@@ -503,7 +498,6 @@ TEST_F(PasteboardContentHandlerIOSTest, ReportWarningBypassBoth) {
   PasteboardInfo pasteboard_info{
       .text = kTestText,
       .image = kTestImage,
-      .destination_url = GURL(kTestUrl),
   };
 
   auto handler = std::make_unique<PasteboardContentHandlerIOS>(
