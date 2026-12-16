@@ -782,6 +782,8 @@ public abstract class ChromeFeatureList {
     public static final String PARTNER_CUSTOMIZATIONS_UMA = "PartnerCustomizationsUma";
     public static final String PASSWORD_SAVE_IN_CONTEXT_ERROR_RESOLUTION =
             "PasswordSaveInContextErrorResolution";
+    public static final String PASSWORD_STORE_ANDROID_BACKEND_PAGED_READS =
+            "PasswordStoreAndroidBackendPagedReads";
     public static final String PDF_LAUNCHER_ACTIVITY = "PdfLauncherActivity";
     public static final String PDF_REUSE_FRAGMENT = "PdfReuseFragment";
     public static final String PERMISSION_DEDICATED_CPSS_SETTING_ANDROID =
@@ -1898,6 +1900,8 @@ public abstract class ChromeFeatureList {
             sOnDemandBackgroundTabContextCaptureOptimization =
                     newMutableFlagWithSafeDefault(
                             ON_DEMAND_BACKGROUND_TAB_CONTEXT_CAPTURE_OPTIMIZATION, true);
+    public static final MutableFlagWithSafeDefault sPasswordStoreAndroidBackendPagedReads =
+            newMutableFlagWithSafeDefault(PASSWORD_STORE_ANDROID_BACKEND_PAGED_READS, false);
     public static final MutableFlagWithSafeDefault sPdfLauncherActivity =
             newMutableFlagWithSafeDefault(PDF_LAUNCHER_ACTIVITY, false);
     public static final MutableFlagWithSafeDefault sReaderModeCpaSnoozePolicy =
@@ -2706,6 +2710,10 @@ public abstract class ChromeFeatureList {
             sOnDemandBackgroundTabReleaseSlotOnDomContentLoaded =
                     sOnDemandBackgroundTabContextCaptureOptimization.newBooleanParam(
                             "release_slot_on_dom_content_loaded", true);
+    public static final MutableIntParamWithSafeDefault
+            sPasswordStoreAndroidBackendPagedReadsMinGmsVersion =
+                    sPasswordStoreAndroidBackendPagedReads.newIntParam(
+                            "min_gms_version", 265030000);
     public static final MutableBooleanParamWithSafeDefault
             sReaderModeCpaSnoozePolicyA11yOptInBypassesLimit =
                     sReaderModeCpaSnoozePolicy.newBooleanParam("a11y_opt_in_bypasses_limit", false);

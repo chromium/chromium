@@ -221,6 +221,11 @@ BASE_FEATURE(kPasswordSignInInContextErrorResolution,
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS)
 
+#if BUILDFLAG(IS_ANDROID)
+BASE_FEATURE(kPasswordStoreAndroidBackendPagedReads,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+#endif  // BUILDFLAG(IS_ANDROID)
+
 BASE_FEATURE(kPreventNonHttpSuggestionsInHttpManualFallbackFlows,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
