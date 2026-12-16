@@ -10,6 +10,7 @@
 
 #include "base/time/time.h"
 #include "chrome/browser/shell_integration.h"
+#include "chrome/installer/util/beacons.h"
 
 namespace default_browser {
 
@@ -47,19 +48,19 @@ enum class StartupStateTransition {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ui/enums.xml:DefaultBrowserStartupStateTransition)
 
-// Default-browser beacons (chrome/installer/util/beacons.h); null Time when
-// absent.
-struct DefaultBrowserBeacons {
-  base::Time last_was_default;
-  base::Time first_not_default;
-};
+// Snapshot of the per-user default-browser beacons (null `base::Time` when
+// absent). Convenience alias guaranteed to be identical to
+// `installer_util::DefaultBrowserBeacons`.
+using DefaultBrowserBeacons = installer_util::DefaultBrowserBeacons;
 
-// Must be read before the default-browser check, which updates the beacons.
-DefaultBrowserBeacons ReadDefaultBrowserBeacons();
+// Returns the initial default-browser beacons captured before the first
+// `UpdateDefaultBrowserBeaconWithState()` mutation in this process (or reads
+// and caches them from the registry if no mutation has occurred yet).
+DefaultBrowserBeacons GetInitialDefaultBrowserBeacons();
 
 // Classifies the transition from the state implied by `beacons` to `current`.
-// A FirstNotDefault beacon written after `session_start` was set by an earlier
-// check in this process, so the previous state was default.
+// A FirstNotDefault beacon written after `session_start` was set after this
+// process started and is ignored as prior-session state.
 StartupStateTransition ClassifyStartupTransition(
     const DefaultBrowserBeacons& beacons,
     base::Time session_start,

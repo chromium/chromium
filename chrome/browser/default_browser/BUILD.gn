@@ -92,8 +92,8 @@ if (is_win) {
     public_deps = [
       "//base",
       "//chrome/browser:shell_integration",
+      "//chrome/installer/util:with_no_strings",
     ]
-    deps = [ "//chrome/installer/util:with_no_strings" ]
   }
 }
 

@@ -17,6 +17,7 @@
 #include "chrome/install_static/install_details.h"
 #include "chrome/install_static/test/scoped_install_details.h"
 #include "chrome/installer/util/beacons.h"
+#include "chrome/installer/util/shell_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace default_browser {
@@ -96,8 +97,8 @@ TEST(DefaultBrowserStartupMetricsClassifyTest, PreviouslyNotDefault) {
             StartupStateTransition::kRemainedNotDefault);
 }
 
-// A FirstNotDefault beacon written in this session was set by an earlier
-// in-process check and does not describe the previous session.
+// A FirstNotDefault beacon written after `session_start` was set after this
+// process started and does not describe the previous session.
 TEST(DefaultBrowserStartupMetricsClassifyTest, FreshFirstNotDefaultIgnored) {
   const DefaultBrowserBeacons beacons =
       Beacons(kSessionStart + base::Seconds(1), kSessionStart - base::Days(1));
@@ -189,6 +190,11 @@ class DefaultBrowserStartupMetricsRegistryTest : public testing::Test {
         registry_override_manager_.OverrideRegistry(HKEY_CURRENT_USER));
     ASSERT_NO_FATAL_FAILURE(
         registry_override_manager_.OverrideRegistry(HKEY_LOCAL_MACHINE));
+    installer_util::ResetInitialDefaultBrowserBeaconsForTesting();
+  }
+
+  void TearDown() override {
+    installer_util::ResetInitialDefaultBrowserBeaconsForTesting();
   }
 
   void CreateUserChoiceKey(std::wstring_view path) {
@@ -197,9 +203,9 @@ class DefaultBrowserStartupMetricsRegistryTest : public testing::Test {
               ERROR_SUCCESS);
   }
 
-  // Writes the LastWasDefault beacon in the format used by
+  // Writes a per-user beacon in the format used by
   // installer_util::Beacon::Update() so that it can be back-dated.
-  void WriteLastWasDefaultBeacon(base::Time time) {
+  void WriteBeaconValue(const wchar_t* value_name, base::Time time) {
     base::win::RegKey key;
     ASSERT_EQ(key.Create(HKEY_CURRENT_USER,
                          install_static::InstallDetails::Get()
@@ -208,9 +214,16 @@ class DefaultBrowserStartupMetricsRegistryTest : public testing::Test {
                          KEY_WOW64_32KEY | KEY_SET_VALUE),
               ERROR_SUCCESS);
     const int64_t value = time.ToDeltaSinceWindowsEpoch().InMicroseconds();
-    ASSERT_EQ(
-        key.WriteValue(L"LastWasDefault", &value, sizeof(value), REG_QWORD),
-        ERROR_SUCCESS);
+    ASSERT_EQ(key.WriteValue(value_name, &value, sizeof(value), REG_QWORD),
+              ERROR_SUCCESS);
+  }
+
+  void WriteLastWasDefaultBeacon(base::Time time) {
+    WriteBeaconValue(L"LastWasDefault", time);
+  }
+
+  void WriteFirstNotDefaultBeacon(base::Time time) {
+    WriteBeaconValue(L"FirstNotDefault", time);
   }
 
   base::HistogramTester histogram_tester_;
@@ -221,7 +234,7 @@ class DefaultBrowserStartupMetricsRegistryTest : public testing::Test {
 };
 
 TEST_F(DefaultBrowserStartupMetricsRegistryTest, ReadBeaconsAbsent) {
-  const DefaultBrowserBeacons beacons = ReadDefaultBrowserBeacons();
+  const DefaultBrowserBeacons beacons = GetInitialDefaultBrowserBeacons();
   EXPECT_TRUE(beacons.last_was_default.is_null());
   EXPECT_TRUE(beacons.first_not_default.is_null());
 }
@@ -231,13 +244,17 @@ TEST_F(DefaultBrowserStartupMetricsRegistryTest, ReadBeaconsAfterUpdate) {
   installer_util::MakeLastWasDefaultBeacon()->Update();
   const base::Time after = base::Time::Now();
 
-  DefaultBrowserBeacons beacons = ReadDefaultBrowserBeacons();
+  DefaultBrowserBeacons beacons = GetInitialDefaultBrowserBeacons();
   EXPECT_GE(beacons.last_was_default, before - base::Minutes(1));
   EXPECT_LE(beacons.last_was_default, after + base::Minutes(1));
   EXPECT_TRUE(beacons.first_not_default.is_null());
 
+  // Subsequent writes do not affect the latched snapshot until reset.
   installer_util::MakeFirstNotDefaultBeacon()->Update();
-  beacons = ReadDefaultBrowserBeacons();
+  EXPECT_TRUE(GetInitialDefaultBrowserBeacons().first_not_default.is_null());
+
+  installer_util::ResetInitialDefaultBrowserBeaconsForTesting();
+  beacons = GetInitialDefaultBrowserBeacons();
   EXPECT_FALSE(beacons.first_not_default.is_null());
 }
 
@@ -287,7 +304,7 @@ TEST_F(DefaultBrowserStartupMetricsRegistryTest,
 
 TEST_F(DefaultBrowserStartupMetricsRegistryTest,
        RecordWithoutBeaconsIsNoPreviousState) {
-  RecordStartupStateTransition(ReadDefaultBrowserBeacons(), NOT_DEFAULT);
+  RecordStartupStateTransition(GetInitialDefaultBrowserBeacons(), NOT_DEFAULT);
 
   histogram_tester_.ExpectUniqueSample(
       kTransitionHistogram, StartupStateTransition::kNoPreviousState, 1);
@@ -300,7 +317,7 @@ TEST_F(DefaultBrowserStartupMetricsRegistryTest, RecordLostDefaultWithDays) {
       base::Time::Now() - base::Days(3) - base::Hours(1)));
   ASSERT_NO_FATAL_FAILURE(CreateUserChoiceKey(kHttpUserChoicePath));
 
-  RecordStartupStateTransition(ReadDefaultBrowserBeacons(), NOT_DEFAULT);
+  RecordStartupStateTransition(GetInitialDefaultBrowserBeacons(), NOT_DEFAULT);
 
   histogram_tester_.ExpectUniqueSample(kTransitionHistogram,
                                        StartupStateTransition::kLostDefault, 1);
@@ -315,7 +332,7 @@ TEST_F(DefaultBrowserStartupMetricsRegistryTest,
   ASSERT_NO_FATAL_FAILURE(
       CreateUserChoiceKey(kHttpsUserChoiceLatestProgIdPath));
 
-  RecordStartupStateTransition(ReadDefaultBrowserBeacons(), NOT_DEFAULT);
+  RecordStartupStateTransition(GetInitialDefaultBrowserBeacons(), NOT_DEFAULT);
 
   histogram_tester_.ExpectUniqueSample(kTransitionHistogram,
                                        StartupStateTransition::kLostDefault, 1);
@@ -327,12 +344,67 @@ TEST_F(DefaultBrowserStartupMetricsRegistryTest, RecordLostDefaultWithoutKeys) {
   ASSERT_NO_FATAL_FAILURE(WriteLastWasDefaultBeacon(
       base::Time::Now() - base::Days(4) - base::Hours(1)));
 
-  RecordStartupStateTransition(ReadDefaultBrowserBeacons(), NOT_DEFAULT);
+  RecordStartupStateTransition(GetInitialDefaultBrowserBeacons(), NOT_DEFAULT);
 
   histogram_tester_.ExpectUniqueSample(kTransitionHistogram,
                                        StartupStateTransition::kLostDefault, 1);
   histogram_tester_.ExpectTotalCount(kDaysSinceChangeHistogram, 0);
   histogram_tester_.ExpectUniqueSample(kDaysSinceLastWasDefaultHistogram, 4, 1);
+}
+
+TEST_F(DefaultBrowserStartupMetricsRegistryTest,
+       RecordBecameDefaultSurvivesEarlierIsDefaultCheck) {
+  ASSERT_NO_FATAL_FAILURE(
+      WriteLastWasDefaultBeacon(base::Time::Now() - base::Days(5)));
+  ASSERT_NO_FATAL_FAILURE(
+      WriteFirstNotDefaultBeacon(base::Time::Now() - base::Days(2)));
+
+  // Simulate an earlier startup default-browser check clearing FirstNotDefault
+  // before startup metrics run.
+  UpdateDefaultBrowserBeaconWithState(ShellUtil::IS_DEFAULT);
+  ASSERT_TRUE(installer_util::MakeFirstNotDefaultBeacon()->Get().is_null());
+
+  RecordStartupStateTransition(GetInitialDefaultBrowserBeacons(), IS_DEFAULT);
+
+  histogram_tester_.ExpectUniqueSample(
+      kTransitionHistogram, StartupStateTransition::kBecameDefault, 1);
+  histogram_tester_.ExpectTotalCount(kDaysSinceChangeHistogram, 0);
+  histogram_tester_.ExpectTotalCount(kDaysSinceLastWasDefaultHistogram, 0);
+}
+
+TEST_F(DefaultBrowserStartupMetricsRegistryTest,
+       RecordNoPreviousStateSurvivesEarlierIsDefaultCheck) {
+  // Simulate an earlier startup check populating LastWasDefault on a fresh
+  // install before startup metrics run.
+  UpdateDefaultBrowserBeaconWithState(ShellUtil::IS_DEFAULT);
+  ASSERT_FALSE(installer_util::MakeLastWasDefaultBeacon()->Get().is_null());
+
+  RecordStartupStateTransition(GetInitialDefaultBrowserBeacons(), IS_DEFAULT);
+
+  histogram_tester_.ExpectUniqueSample(
+      kTransitionHistogram, StartupStateTransition::kNoPreviousState, 1);
+  histogram_tester_.ExpectTotalCount(kDaysSinceChangeHistogram, 0);
+  histogram_tester_.ExpectTotalCount(kDaysSinceLastWasDefaultHistogram, 0);
+}
+
+TEST_F(DefaultBrowserStartupMetricsRegistryTest,
+       RecordLostDefaultSurvivesEarlierNotDefaultCheck) {
+  ASSERT_NO_FATAL_FAILURE(WriteLastWasDefaultBeacon(
+      base::Time::Now() - base::Days(3) - base::Hours(1)));
+
+  // Simulate an earlier startup check writing FirstNotDefault before startup
+  // metrics run.
+  UpdateDefaultBrowserBeaconWithState(ShellUtil::NOT_DEFAULT);
+  ASSERT_FALSE(installer_util::MakeFirstNotDefaultBeacon()->Get().is_null());
+
+  const DefaultBrowserBeacons beacons = GetInitialDefaultBrowserBeacons();
+  EXPECT_TRUE(beacons.first_not_default.is_null());
+  RecordStartupStateTransition(beacons, NOT_DEFAULT);
+
+  histogram_tester_.ExpectUniqueSample(kTransitionHistogram,
+                                       StartupStateTransition::kLostDefault, 1);
+  histogram_tester_.ExpectTotalCount(kDaysSinceChangeHistogram, 0);
+  histogram_tester_.ExpectUniqueSample(kDaysSinceLastWasDefaultHistogram, 3, 1);
 }
 
 }  // namespace

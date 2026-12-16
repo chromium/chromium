@@ -998,9 +998,10 @@ void RecordStartupMetrics() {
   // Disabled on Linux due to hanging browser tests, see crbug.com/40770414.
 #if !BUILDFLAG(IS_LINUX)
 #if BUILDFLAG(IS_WIN)
-  // Read before GetDefaultBrowser(), which updates the beacons.
+  // Latched before the first in-process beacon mutation, so earlier startup
+  // default-browser checks do not clobber the prior-session state.
   const default_browser::DefaultBrowserBeacons beacons =
-      default_browser::ReadDefaultBrowserBeacons();
+      default_browser::GetInitialDefaultBrowserBeacons();
 #endif  // BUILDFLAG(IS_WIN)
   shell_integration::DefaultWebClientState default_state =
       shell_integration::GetDefaultBrowser();

@@ -450,7 +450,10 @@ chromium-metrics-reviews@google.com.
     every default-browser check updates. Recorded once per startup. &quot;Lost
     default&quot; means Chrome was default at the last check and is not now; it
     is a lower bound because setup.exe also updates the beacons while Chrome is
-    not running, and any Chrome install mode counts as default.
+    not running, and any Chrome install mode counts as default. Prior to M162,
+    earlier startup default-browser checks could clear FirstNotDefault or write
+    LastWasDefault before this histogram was recorded, undercounting
+    &quot;Became default&quot; and &quot;No previous state&quot;.
   </summary>
 </histogram>
 

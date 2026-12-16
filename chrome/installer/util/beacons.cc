@@ -6,14 +6,61 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <string_view>
 #include <tuple>
 
+#include "base/no_destructor.h"
 #include "base/notreached.h"
+#include "base/synchronization/lock.h"
+#include "base/thread_annotations.h"
 #include "base/win/registry.h"
 #include "base/win/win_util.h"
 #include "chrome/install_static/install_details.h"
 #include "chrome/install_static/install_util.h"
+
+namespace {
+
+// Process-wide snapshot of the initial default-browser beacons, synchronized by
+// `lock_` across threads.
+class InitialDefaultBrowserBeaconsState {
+ public:
+  InitialDefaultBrowserBeaconsState() = default;
+  InitialDefaultBrowserBeaconsState(const InitialDefaultBrowserBeaconsState&) =
+      delete;
+  InitialDefaultBrowserBeaconsState& operator=(
+      const InitialDefaultBrowserBeaconsState&) = delete;
+  ~InitialDefaultBrowserBeaconsState() = default;
+
+  installer_util::DefaultBrowserBeacons Get() {
+    base::AutoLock lock(lock_);
+    if (!initial_beacons_.has_value()) {
+      initial_beacons_ = installer_util::DefaultBrowserBeacons{
+          .last_was_default = installer_util::MakeLastWasDefaultBeacon()->Get(),
+          .first_not_default =
+              installer_util::MakeFirstNotDefaultBeacon()->Get(),
+      };
+    }
+    return *initial_beacons_;
+  }
+
+  void ResetForTesting() {
+    base::AutoLock lock(lock_);
+    initial_beacons_.reset();
+  }
+
+ private:
+  base::Lock lock_;
+  std::optional<installer_util::DefaultBrowserBeacons> initial_beacons_
+      GUARDED_BY(lock_);
+};
+
+InitialDefaultBrowserBeaconsState& GetInitialBeaconsState() {
+  static base::NoDestructor<InitialDefaultBrowserBeaconsState> state;
+  return *state;
+}
+
+}  // namespace
 
 void UpdateDefaultBrowserBeaconForPath(const base::FilePath& chrome_exe) {
   // Getting Chrome's default state causes the beacon to be updated via a call
@@ -23,9 +70,18 @@ void UpdateDefaultBrowserBeaconForPath(const base::FilePath& chrome_exe) {
 
 void UpdateDefaultBrowserBeaconWithState(
     ShellUtil::DefaultState default_state) {
+  if (default_state == ShellUtil::UNKNOWN_DEFAULT) {
+    return;
+  }
+
+  // Capture the pre-existing beacons before the first mutation in this process.
+  // Once populated, the lock is released so registry writes do not contend with
+  // other callers.
+  std::ignore = installer_util::GetInitialDefaultBrowserBeacons();
+
   switch (default_state) {
     case ShellUtil::UNKNOWN_DEFAULT:
-      break;
+      NOTREACHED();
     case ShellUtil::NOT_DEFAULT:
       installer_util::MakeFirstNotDefaultBeacon()->Update();
       break;
@@ -42,6 +98,14 @@ void UpdateOsUpgradeBeacon() {
 }
 
 namespace installer_util {
+
+DefaultBrowserBeacons GetInitialDefaultBrowserBeacons() {
+  return GetInitialBeaconsState().Get();
+}
+
+void ResetInitialDefaultBrowserBeaconsForTesting() {
+  GetInitialBeaconsState().ResetForTesting();  // IN-TEST
+}
 
 std::unique_ptr<Beacon> MakeLastOsUpgradeBeacon() {
   return std::make_unique<Beacon>(L"LastOsUpgrade", Beacon::BeaconType::LAST,

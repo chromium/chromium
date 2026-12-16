@@ -9,6 +9,7 @@
 #include "base/test/test_reg_util_win.h"
 #include "base/test/test_timeouts.h"
 #include "base/threading/platform_thread.h"
+#include "base/time/time.h"
 #include "base/win/registry.h"
 #include "base/win/win_util.h"
 #include "build/branding_buildflags.h"
@@ -180,6 +181,12 @@ class DefaultBrowserBeaconTest
         registry_override_manager_.OverrideRegistry(HKEY_CURRENT_USER));
     ASSERT_NO_FATAL_FAILURE(
         registry_override_manager_.OverrideRegistry(HKEY_LOCAL_MACHINE));
+    ResetInitialDefaultBrowserBeaconsForTesting();
+  }
+
+  void TearDown() override {
+    ResetInitialDefaultBrowserBeaconsForTesting();
+    Super::TearDown();
   }
 
   bool system_install_ = false;
@@ -221,6 +228,76 @@ TEST_P(DefaultBrowserBeaconTest, All) {
   UpdateDefaultBrowserBeaconWithState(ShellUtil::NOT_DEFAULT);
   ASSERT_FALSE(last_was_default->Get().is_null());
   ASSERT_FALSE(first_not_default->Get().is_null());
+}
+
+// Tests that the initial beacons snapshot is captured before the first
+// `UpdateDefaultBrowserBeaconWithState()` mutation and remains stable across
+// subsequent mutations.
+TEST_P(DefaultBrowserBeaconTest, InitialBeaconsCapturedBeforeFirstMutation) {
+  std::unique_ptr<Beacon> last_was_default(MakeLastWasDefaultBeacon());
+  std::unique_ptr<Beacon> first_not_default(MakeFirstNotDefaultBeacon());
+
+  last_was_default->Update();
+  first_not_default->Update();
+  const DefaultBrowserBeacons expected{
+      .last_was_default = last_was_default->Get(),
+      .first_not_default = first_not_default->Get(),
+  };
+  ASSERT_FALSE(expected.last_was_default.is_null());
+  ASSERT_FALSE(expected.first_not_default.is_null());
+
+  // Becoming default removes FirstNotDefault in the registry, but the initial
+  // snapshot must retain the pre-mutation values.
+  UpdateDefaultBrowserBeaconWithState(ShellUtil::IS_DEFAULT);
+  ASSERT_TRUE(first_not_default->Get().is_null());
+  EXPECT_EQ(GetInitialDefaultBrowserBeacons(), expected);
+
+  // Subsequent mutations must not overwrite the initial snapshot.
+  UpdateDefaultBrowserBeaconWithState(ShellUtil::NOT_DEFAULT);
+  EXPECT_EQ(GetInitialDefaultBrowserBeacons(), expected);
+}
+
+// Tests that absent beacons are captured before an early IS_DEFAULT update
+// populates LastWasDefault.
+TEST_P(DefaultBrowserBeaconTest,
+       InitialBeaconsAbsentCapturedBeforeFirstMutation) {
+  UpdateDefaultBrowserBeaconWithState(ShellUtil::IS_DEFAULT);
+  ASSERT_FALSE(MakeLastWasDefaultBeacon()->Get().is_null());
+
+  EXPECT_EQ(GetInitialDefaultBrowserBeacons(), DefaultBrowserBeacons());
+}
+
+// Tests that UNKNOWN_DEFAULT is a no-op and does not prematurely latch the
+// initial beacons snapshot.
+TEST_P(DefaultBrowserBeaconTest, UnknownDefaultDoesNotLatchInitialBeacons) {
+  UpdateDefaultBrowserBeaconWithState(ShellUtil::UNKNOWN_DEFAULT);
+
+  std::unique_ptr<Beacon> first_not_default(MakeFirstNotDefaultBeacon());
+  first_not_default->Update();
+  const base::Time expected_first = first_not_default->Get();
+  ASSERT_FALSE(expected_first.is_null());
+
+  const DefaultBrowserBeacons initial = GetInitialDefaultBrowserBeacons();
+  EXPECT_TRUE(initial.last_was_default.is_null());
+  EXPECT_EQ(initial.first_not_default, expected_first);
+}
+
+// Tests that reading the initial beacons before any mutation latches the
+// pre-mutation values across later updates.
+TEST_P(DefaultBrowserBeaconTest, InitialBeaconsLatchedOnFirstRead) {
+  std::unique_ptr<Beacon> last_was_default(MakeLastWasDefaultBeacon());
+  last_was_default->Update();
+  const DefaultBrowserBeacons expected{
+      .last_was_default = last_was_default->Get(),
+      .first_not_default = base::Time(),
+  };
+  ASSERT_FALSE(expected.last_was_default.is_null());
+
+  EXPECT_EQ(GetInitialDefaultBrowserBeacons(), expected);
+
+  UpdateDefaultBrowserBeaconWithState(ShellUtil::NOT_DEFAULT);
+  ASSERT_FALSE(MakeFirstNotDefaultBeacon()->Get().is_null());
+  EXPECT_EQ(GetInitialDefaultBrowserBeacons(), expected);
 }
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)

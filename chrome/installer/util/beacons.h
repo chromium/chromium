@@ -23,7 +23,9 @@ class FilePath;
 void UpdateDefaultBrowserBeaconForPath(const base::FilePath& chrome_exe);
 
 // Updates the last was default or first not default beacon for the current user
-// based on |default_state|.
+// based on `default_state`. Before the first mutation in this process, captures
+// the pre-existing beacon values so `GetInitialDefaultBrowserBeacons()` can
+// observe the startup state even if default-browser checks ran earlier.
 void UpdateDefaultBrowserBeaconWithState(ShellUtil::DefaultState default_state);
 
 // Updates the last OS upgrade beacon for the install.
@@ -32,6 +34,27 @@ void UpdateOsUpgradeBeacon();
 namespace installer_util {
 
 class Beacon;
+
+// Snapshot of the per-user default-browser beacons (`LastWasDefault` and
+// `FirstNotDefault`). A null `base::Time` indicates the corresponding beacon
+// was absent.
+struct DefaultBrowserBeacons {
+  base::Time last_was_default;
+  base::Time first_not_default;
+
+  friend bool operator==(const DefaultBrowserBeacons&,
+                         const DefaultBrowserBeacons&) = default;
+};
+
+// Returns the per-user default-browser beacons captured before the first
+// `UpdateDefaultBrowserBeaconWithState()` mutation in this process, or reads
+// and caches them from the registry if no mutation has occurred yet.
+// Thread-safe; may perform blocking registry reads on the first call.
+DefaultBrowserBeacons GetInitialDefaultBrowserBeacons();
+
+// Clears the cached initial default-browser beacons snapshot so subsequent
+// calls re-read from the registry. For use in tests only.
+void ResetInitialDefaultBrowserBeaconsForTesting();
 
 // Returns a Beacon representing the last time the machine's OS was ugpraded.
 std::unique_ptr<Beacon> MakeLastOsUpgradeBeacon();

@@ -33,10 +33,8 @@ void RecordDaysSince(std::string_view histogram_name,
 
 }  // namespace
 
-DefaultBrowserBeacons ReadDefaultBrowserBeacons() {
-  return {
-      .last_was_default = installer_util::MakeLastWasDefaultBeacon()->Get(),
-      .first_not_default = installer_util::MakeFirstNotDefaultBeacon()->Get()};
+DefaultBrowserBeacons GetInitialDefaultBrowserBeacons() {
+  return installer_util::GetInitialDefaultBrowserBeacons();
 }
 
 // Beacons are also updated by setup.exe (background updates, OS upgrade, Active
