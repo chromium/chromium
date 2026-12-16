@@ -7,8 +7,11 @@
 #include <algorithm>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/strings/escape.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/to_string.h"
 #include "content/browser/webid/delegation/sd_jwt.h"
@@ -72,10 +75,9 @@ std::string ComputeUrlEncodedTokenPostData(
     const std::vector<std::string>& disclosure_shown_for,
     const std::string& params_json,
     const std::optional<GURL>& federation) {
-  std::string query;
+  base::StringPairs params;
   if (!client_id.empty()) {
-    query +=
-        "client_id=" + base::EscapeUrlEncodedData(client_id, /*use_plus=*/true);
+    params.emplace_back("client_id", client_id);
   }
 
   if (!IsNonceInParamsEnabled() && !nonce.empty()) {
@@ -84,45 +86,29 @@ std::string ComputeUrlEncodedTokenPostData(
         "The 'nonce' parameter should be passed within the 'params' "
         "object instead of as a top-level parameter. Top-level nonce "
         "support will be removed in a future Chrome version.");
-    if (!query.empty()) {
-      query += "&";
-    }
-    query += "nonce=" + base::EscapeUrlEncodedData(nonce, /*use_plus=*/true);
+    params.emplace_back("nonce", nonce);
   }
 
   if (!account_id.empty()) {
-    if (!query.empty()) {
-      query += "&";
-    }
-    query += "account_id=" +
-             base::EscapeUrlEncodedData(account_id, /*use_plus=*/true);
+    params.emplace_back("account_id", account_id);
   }
+
   // For new users signing up, we show some disclosure text to remind them about
   // data sharing between IDP and RP. For returning users signing in, such
   // disclosure text is not necessary. This field indicates in the request
   // whether the user has been shown such disclosure text.
-  std::string disclosure_text_shown_param =
-      base::ToString(IsRequestingDefaultPermissions(disclosure_shown_for));
-  if (!query.empty()) {
-    query += "&";
-  }
-  query += "disclosure_text_shown=" + disclosure_text_shown_param;
+  params.emplace_back(
+      "disclosure_text_shown",
+      base::ToString(IsRequestingDefaultPermissions(disclosure_shown_for)));
 
   // Shares with IdP that whether the identity credential was automatically
   // selected. This could help developers to better comprehend the token
   // request and segment metrics accordingly.
-  std::string is_auto_selected = base::ToString(is_auto_reauthn);
-  if (!query.empty()) {
-    query += "&";
-  }
-  query += "is_auto_selected=" + is_auto_selected;
+  params.emplace_back("is_auto_selected", base::ToString(is_auto_reauthn));
 
   // Shares with IdP the type of the request.
-  std::string rp_mode_str = rp_mode == RpMode::kActive ? "active" : "passive";
-  if (!query.empty()) {
-    query += "&";
-  }
-  query += "mode=" + rp_mode_str;
+  params.emplace_back("mode",
+                      rp_mode == RpMode::kActive ? "active" : "passive");
 
   std::vector<std::string> fields_to_use;
   if (fields) {
@@ -132,27 +118,28 @@ std::string ComputeUrlEncodedTokenPostData(
                      kDefaultFieldPicture};
   }
   if (!fields_to_use.empty()) {
-    query += "&fields=" +
-             base::EscapeUrlEncodedData(base::JoinString(fields_to_use, ","),
-                                        /*use_plus=*/true);
+    params.emplace_back("fields", base::JoinString(fields_to_use, ","));
   }
 
   if (!disclosure_shown_for.empty()) {
-    query +=
-        "&disclosure_shown_for=" +
-        base::EscapeUrlEncodedData(base::JoinString(disclosure_shown_for, ","),
-                                   /*use_plus=*/true);
+    params.emplace_back("disclosure_shown_for",
+                        base::JoinString(disclosure_shown_for, ","));
   }
 
   if (!params_json.empty()) {
-    query +=
-        "&params=" + base::EscapeUrlEncodedData(params_json, /*use_plus=*/true);
+    params.emplace_back("params", params_json);
   }
+
   if (IsIdPRegistrationEnabled() && federation) {
-    query += "&federation=" +
-             base::EscapeUrlEncodedData(federation->spec(), /*use_plus=*/true);
+    params.emplace_back("federation", federation->spec());
   }
-  return query;
+
+  std::vector<std::string> encoded_params;
+  for (const auto& [name, value] : params) {
+    encoded_params.push_back(base::StrCat(
+        {name, "=", base::EscapeUrlEncodedData(value, /*use_plus=*/true)}));
+  }
+  return base::JoinString(encoded_params, "&");
 }
 
 void MaybeAppendQueryParameters(
