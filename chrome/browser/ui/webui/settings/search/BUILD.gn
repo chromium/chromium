@@ -11,6 +11,8 @@ source_set("search") {
   sources = [
     "appearance_section.cc",
     "appearance_section.h",
+    "on_startup_section.cc",
+    "on_startup_section.h",
     "people_section.cc",
     "people_section.h",
     "performance_section.cc",
@@ -87,6 +89,10 @@ source_set("search") {
     ]
   }
 
+  if (is_win) {
+    deps += [ "//chrome/browser/startup" ]
+  }
+
   public_deps = [
     "//base",
     "//chrome/browser/performance_manager/public/user_tuning",
@@ -102,6 +108,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "appearance_section_unittest.cc",
+    "on_startup_section_unittest.cc",
     "people_section_unittest.cc",
     "performance_section_unittest.cc",
     "privacy_section_unittest.cc",
@@ -180,6 +187,7 @@ source_set("unit_tests") {
 
   if (is_win) {
     deps += [
+      "//chrome/browser/startup",
       "//device/fido",
       "//device/fido/public",
     ]

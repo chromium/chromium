@@ -62,6 +62,9 @@ TEST(SettingsSectionsTest, CreateSettingsSectionsRegistersSections) {
                                         mojom::SettingId::kDefaultBrowser))));
 #endif
   EXPECT_THAT(registry.GetItems(),
+              Contains(Pointee(Property(&SettingsSearchItem::id,
+                                        mojom::SettingId::kOnStartup))));
+  EXPECT_THAT(registry.GetItems(),
               Contains(Pointee(
                   Property(&SettingsSearchItem::id, mojom::SettingId::kHome))));
   EXPECT_THAT(registry.GetItems(),
