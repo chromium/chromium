@@ -61,6 +61,8 @@ import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileManagerUtils;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.settings.search.SettingsSearchCoordinator;
 import org.chromium.chrome.browser.ui.desktop_windowing.AppHeaderCoordinator;
 import org.chromium.chrome.browser.ui.device_lock.MissingDeviceLockLauncher;
@@ -123,6 +125,7 @@ public class SettingsActivity extends ChromeBaseAppCompatActivity
                 SettingsMenuHelper.Delegate,
                 SettingsContainmentHelper.Delegate,
                 MultiColumnSettings.Observer,
+                ProfileTokenProvider,
                 SettingsActivityInterface,
                 SettingsHost {
     private static final String TAG = "SettingsActivity";
@@ -842,6 +845,14 @@ public class SettingsActivity extends ChromeBaseAppCompatActivity
     @Override
     public HelpAndFeedbackLauncher getHelpAndFeedbackLauncher() {
         return HelpAndFeedbackLauncherFactory.getForProfile(mProfile);
+    }
+
+    @Override
+    public @Nullable ProfileToken getProfileToken() {
+        if (mProfile == null) return null;
+        return ProfileToken.newBuilder()
+                .setRelativePath(mProfile.getOriginalProfile().getBaseName())
+                .build();
     }
 
     @Override

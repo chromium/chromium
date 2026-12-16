@@ -55,6 +55,8 @@ import org.chromium.chrome.browser.multiwindow.MultiWindowModeStateDispatcherImp
 import org.chromium.chrome.browser.multiwindow.WindowOcclusionTracker;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.tabmodel.SupportedProfileType;
 import org.chromium.chrome.browser.util.BrowserUiUtils;
 import org.chromium.components.browser_ui.share.ShareHelper;
@@ -73,7 +75,10 @@ import org.chromium.ui.widget.Toast;
  */
 @NullMarked
 public abstract class AsyncInitializationActivity extends ChromeBaseAppCompatActivity
-        implements ChromeActivityNativeDelegate, BrowserParts, ActivityLifecycleDispatcherProvider {
+        implements ChromeActivityNativeDelegate,
+                BrowserParts,
+                ActivityLifecycleDispatcherProvider,
+                ProfileTokenProvider {
     @VisibleForTesting
     public static final String FIRST_DRAW_COMPLETED_TIME_MS_UMA = "FirstDrawCompletedTime";
 
@@ -456,6 +461,7 @@ public abstract class AsyncInitializationActivity extends ChromeBaseAppCompatAct
             return false;
         }
 
+        mProfileProviderSupplier = createProfileProvider();
         super.onCreate(transformSavedInstanceStateForOnCreate(savedInstanceState));
         mOnCreateTimestampMs = SystemClock.elapsedRealtime();
 
@@ -464,7 +470,6 @@ public abstract class AsyncInitializationActivity extends ChromeBaseAppCompatAct
             WindowOcclusionTracker.getInstance().track(mWindowAndroid);
         }
         mIntentRequestTracker.restoreInstanceState(getSavedInstanceState());
-        mProfileProviderSupplier = createProfileProvider();
         if (getSupportedProfileType() == SupportedProfileType.OFF_THE_RECORD) {
             mProfileProviderSupplier.runSyncOrOnAvailable(
                     (profileProvider) -> {
@@ -875,6 +880,14 @@ public abstract class AsyncInitializationActivity extends ChromeBaseAppCompatAct
         // TODO(crbug.com/40275690): Convert to a thrown exception if no asserts are discovered.
         assert mProfileProviderSupplier != null;
         return mProfileProviderSupplier;
+    }
+
+    @Override
+    public @Nullable ProfileToken getProfileToken() {
+        if (mProfileProviderSupplier instanceof ActivityProfileProvider activityProfileProvider) {
+            return activityProfileProvider.getProfileToken();
+        }
+        return null;
     }
 
     /** Convenience wrapper. */

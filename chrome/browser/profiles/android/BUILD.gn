@@ -43,6 +43,7 @@ android_library("java") {
     "java/src/org/chromium/chrome/browser/profiles/ProfileProvider.java",
     "java/src/org/chromium/chrome/browser/profiles/ProfileResolver.java",
     "java/src/org/chromium/chrome/browser/profiles/ProfileSharedPreferences.java",
+    "java/src/org/chromium/chrome/browser/profiles/ProfileTokenProvider.java",
     "java/src/org/chromium/chrome/browser/profiles/ProfileTokenUtils.java",
   ]
 }
