@@ -31,6 +31,8 @@ source_set("resource_broker") {
   deps = [
     "//net",
     "//services/network/public/cpp",
+    "//third_party/blink/public/common",
+    "//url",
   ]
 }
 
@@ -49,6 +51,9 @@ source_set("tests") {
 
   deps = [
     "//base/test:test_support",
+    "//crypto",
+    "//mojo/public/cpp/base",
+    "//mojo/public/cpp/test_support:test_utils",
     "//net",
     "//net/traffic_annotation:test_support",
     "//services/network:test_support",
