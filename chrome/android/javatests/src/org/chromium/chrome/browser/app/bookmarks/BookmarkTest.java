@@ -8,7 +8,6 @@ import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.replaceText;
-import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
@@ -103,6 +102,7 @@ import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.BookmarkModelObserver;
 import org.chromium.chrome.browser.bookmarks.BookmarkPage;
 import org.chromium.chrome.browser.bookmarks.BookmarkToolbar;
+import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs.BookmarkRowDisplayPref;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiState;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiState.BookmarkUiMode;
 import org.chromium.chrome.browser.bookmarks.BookmarkUtils;
@@ -151,6 +151,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -1696,44 +1697,30 @@ public class BookmarkTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "Flaky, see crbug.com/335891831")
     @Restriction(DeviceFormFactor.PHONE)
     public void testShowInFolder_NoScroll() throws Exception {
         addFolder(TEST_FOLDER_TITLE);
         openBookmarkManager();
         BookmarkTestUtil.openMobileBookmarks(mItemsContainer, mDelegate, mBookmarkModel);
 
-        // Enter search mode.
-        enterSearch();
-        searchBookmarks(TEST_FOLDER_TITLE);
-        RecyclerViewTestUtils.waitForStableMvcRecyclerView(mItemsContainer);
+        String expectedFolderTitle = getExpectedFolderTitle(TEST_FOLDER_TITLE, 0);
 
-        // Click "Show in folder".
-        clickMoreButtonOnFirstItem(TEST_FOLDER_TITLE);
-        onView(withText("Show in folder")).perform(scrollTo(), click());
-
-        CriteriaHelper.pollUiThread(
-                () -> mModelList.get(1).model.get(BookmarkManagerProperties.IS_HIGHLIGHTED));
+        // Enter search mode and click "Show in folder".
+        enterSearchAndQuery(TEST_FOLDER_TITLE, 1);
+        selectShowInFolderOnFirstItem(expectedFolderTitle, 1);
+        pollForFirstBookmarkHighlighted(true);
 
         // Enter search mode again.
-        enterSearch();
-        searchBookmarks(TEST_FOLDER_TITLE);
-        RecyclerViewTestUtils.waitForStableMvcRecyclerView(mItemsContainer);
-
-        CriteriaHelper.pollUiThread(
-                () -> !mModelList.get(1).model.get(BookmarkManagerProperties.IS_HIGHLIGHTED));
+        enterSearchAndQuery(TEST_FOLDER_TITLE, 1);
+        pollForFirstBookmarkHighlighted(false);
 
         // Click "Show in folder" again.
-        clickMoreButtonOnFirstItem(TEST_FOLDER_TITLE);
-        onView(withText("Show in folder")).perform(scrollTo(), click());
-
-        CriteriaHelper.pollUiThread(
-                () -> mModelList.get(1).model.get(BookmarkManagerProperties.IS_HIGHLIGHTED));
+        selectShowInFolderOnFirstItem(expectedFolderTitle, 1);
+        pollForFirstBookmarkHighlighted(true);
     }
 
     @Test
     @MediumTest
-    @DisabledTest(message = "Flaky, see crbug.com/335891831")
     public void testShowInFolder_Scroll() throws Exception {
         addFolder(TEST_FOLDER_TITLE); // Index 8
         addBookmark(TEST_TITLE_A, mTestUrlA);
@@ -1745,73 +1732,57 @@ public class BookmarkTest {
         addFolder("E"); // Index 1
         openBookmarkManager();
 
-        // Enter search mode.
-        enterSearch();
-        searchBookmarks(TEST_FOLDER_TITLE);
-        RecyclerViewTestUtils.waitForStableMvcRecyclerView(mItemsContainer);
+        String expectedFolderTitle = getExpectedFolderTitle(TEST_FOLDER_TITLE, 0);
 
-        // This should be the only (& therefore 0-indexed) item.
-        clickMoreButtonOnFirstItem(TEST_FOLDER_TITLE);
-
-        // Show in folder.
-        onView(withText("Show in folder")).perform(scrollTo(), click());
+        // Search and click "Show in folder".
+        enterSearchAndQuery(TEST_FOLDER_TITLE, 1);
+        selectShowInFolderOnFirstItem(expectedFolderTitle, 8);
 
         // This should be in the 8th position now.
-        ImprovedBookmarkRow testFolderInList = getNthBookmarkRow(8);
-        assertFalse("Expected list to scroll bookmark item into view", testFolderInList == null);
+        ImprovedBookmarkRow testFolderInList = waitForNthBookmarkRow(8);
         assertEquals(
                 "Wrong bookmark item selected.",
-                TEST_FOLDER_TITLE,
-                ((ImprovedBookmarkRow) testFolderInList).getTitleForTesting());
+                expectedFolderTitle,
+                testFolderInList.getTitleForTesting());
         assertTrue(
                 "Expected highlight to pulse on after scrolling to the item!",
-                checkHighlightPulse(testFolderInList));
+                checkHighlightPulse(testFolderInList.findViewById(R.id.container)));
     }
 
     @Test
     @MediumTest
-    @DisabledTest(message = "https://issues.chromium.org/331232180")
     public void testShowInFolder_OpenOtherFolder() throws Exception {
         BookmarkId testId = addFolder(TEST_FOLDER_TITLE);
         runOnUiThreadBlocking(() -> mBookmarkModel.addBookmark(testId, 0, TEST_TITLE_A, mTestUrlA));
         openBookmarkManager();
 
-        // Enter search mode.
-        enterSearch();
-        searchBookmarks(mTestUrlA.getSpec());
-
-        // This should be the only (& therefore 0-indexed) item.
-        clickMoreButtonOnFirstItem(TEST_TITLE_A);
-
-        // Show in folder.
-        onView(withText("Show in folder")).perform(click());
-        RecyclerViewTestUtils.waitForStableMvcRecyclerView(mItemsContainer);
+        // Search and click "Show in folder".
+        enterSearchAndQuery(mTestUrlA.getSpec(), 1);
+        selectShowInFolderOnFirstItem(TEST_TITLE_A, 1);
+        CriteriaHelper.pollUiThread(
+                () -> Criteria.checkThat(mDelegate.getCurrentFolderId(), is(testId)));
 
         // Make sure that we're in the right folder (index 1 because of promo).
-        ImprovedBookmarkRow itemA = getNthBookmarkRow(1);
+        ImprovedBookmarkRow itemA = waitForNthBookmarkRow(1);
         assertEquals("Wrong bookmark item selected.", TEST_TITLE_A, itemA.getTitleForTesting());
 
         assertTrue(
                 "Expected highlight to pulse after opening an item in another folder!",
-                checkHighlightPulse(itemA));
+                checkHighlightPulse(itemA.findViewById(R.id.container)));
 
         // Open mobile bookmarks folder, then go back to the subfolder.
-        BookmarkId mobileFolderId =
-                runOnUiThreadBlocking(
-                        () -> {
-                            return mBookmarkModel.getMobileFolderId();
-                        });
+        BookmarkId mobileFolderId = runOnUiThreadBlocking(() -> mBookmarkModel.getMobileFolderId());
         openFolder(mobileFolderId);
         openFolder(testId);
 
-        ImprovedBookmarkRow itemASecondView = getNthBookmarkRow(1);
+        ImprovedBookmarkRow itemASecondView = waitForNthBookmarkRow(1);
         assertEquals(
                 "Wrong bookmark item selected.",
                 TEST_TITLE_A,
                 itemASecondView.getTitleForTesting());
         assertTrue(
                 "Expected highlight to not be highlighted after exiting and re-entering folder!",
-                checkHighlightOff(itemASecondView));
+                checkHighlightOff(itemASecondView.findViewById(R.id.container)));
     }
 
     @Test
@@ -2287,15 +2258,99 @@ public class BookmarkTest {
                 "Expected to enter search mode");
     }
 
-    private void clickMoreButtonOnFirstItem(String expectedBookmarkItemTitle) throws Exception {
-        ImprovedBookmarkRow firstItem = getNthBookmarkRow(1);
+    private void clickMoreButtonOnFirstItem(String expectedBookmarkItemTitle) {
+        ImprovedBookmarkRow firstItem = waitForNthBookmarkRow(1);
         assertEquals(
                 "Wrong bookmark item selected.",
                 expectedBookmarkItemTitle,
                 firstItem.getTitleForTesting());
         View more = firstItem.findViewById(R.id.more);
-        runOnUiThreadBlocking(more::performClick);
-        Thread.sleep(100);
+        runOnUiThreadBlocking(more::callOnClick);
+    }
+
+    private void selectShowInFolderOnFirstItem(
+            String expectedTitle, int expectedFolderBookmarkCount) {
+        clickMoreButtonOnFirstItem(expectedTitle);
+        waitForView(withText("Show in folder")).click();
+        pollForModeAndCount(BookmarkUiMode.FOLDER, expectedFolderBookmarkCount);
+    }
+
+    private ImprovedBookmarkRow waitForNthBookmarkRow(int n) {
+        AtomicReference<ImprovedBookmarkRow> rowRef = new AtomicReference<>();
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    int index = getNthBookmarkIndex(n);
+                    Criteria.checkThat(
+                            "Bookmark row " + n + " not in model list.",
+                            index,
+                            Matchers.lessThan(mModelList.size()));
+                    ViewHolder viewHolder = getViewHolderAtIndex(index);
+                    Criteria.checkThat(
+                            "Cannot find view holder for position " + index + ".",
+                            viewHolder,
+                            Matchers.notNullValue());
+                    Criteria.checkThat(
+                            "The view is not attached for position " + index + ".",
+                            viewHolder.itemView.getParent(),
+                            Matchers.notNullValue());
+                    Criteria.checkThat(
+                            "The view is not visible for position " + index + ".",
+                            viewHolder.itemView.isShown(),
+                            Matchers.is(true));
+                    Criteria.checkThat(
+                            "The recycler view is computing layout.",
+                            mItemsContainer.isComputingLayout(),
+                            Matchers.is(false));
+                    Criteria.checkThat(
+                            "The recycler view layout is frozen.",
+                            mItemsContainer.isLayoutFrozen(),
+                            Matchers.is(false));
+                    Criteria.checkThat(
+                            "The recycler view is animating.",
+                            mItemsContainer.isAnimating(),
+                            Matchers.is(false));
+                    Criteria.checkThat(
+                            "The recycler view is dirty.",
+                            mItemsContainer.isDirty(),
+                            Matchers.is(false));
+                    Criteria.checkThat(
+                            "The recycler view has layout requested.",
+                            mItemsContainer.isLayoutRequested(),
+                            Matchers.is(false));
+                    Criteria.checkThat(
+                            "Found " + viewHolder.itemView.getClass(),
+                            viewHolder.itemView,
+                            Matchers.instanceOf(ImprovedBookmarkRow.class));
+                    rowRef.set((ImprovedBookmarkRow) viewHolder.itemView);
+                });
+        return rowRef.get();
+    }
+
+    private void pollForFirstBookmarkHighlighted(boolean expected) {
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    int index = getNthBookmarkIndex(1);
+                    Criteria.checkThat(index, Matchers.lessThan(mModelList.size()));
+                    Criteria.checkThat(
+                            mModelList
+                                    .get(index)
+                                    .model
+                                    .get(BookmarkManagerProperties.IS_HIGHLIGHTED),
+                            is(expected));
+                });
+    }
+
+    private String getExpectedFolderTitle(String title, int childCount) {
+        @BookmarkRowDisplayPref
+        int displayPref =
+                runOnUiThreadBlocking(
+                        () ->
+                                mBookmarkManagerCoordinator
+                                        .getBookmarkUiPrefsForTesting()
+                                        .getBookmarkRowDisplayPref());
+        return displayPref == BookmarkRowDisplayPref.COMPACT
+                ? String.format("%s (%s)", title, childCount)
+                : title;
     }
 
     /**

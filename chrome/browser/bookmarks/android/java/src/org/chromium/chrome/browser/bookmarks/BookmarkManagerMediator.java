@@ -995,6 +995,9 @@ class BookmarkManagerMediator
     public void highlightBookmark(BookmarkId bookmarkId) {
         assert mHighlightedBookmark == null : "There should not already be a highlighted bookmark!";
 
+        if (getSearchBoxPropertyModel() != null) {
+            clearSearchBoxFocus();
+        }
         int index = getPositionForBookmark(bookmarkId);
         mRecyclerView.scrollToPosition(index);
         mHighlightedBookmark = bookmarkId;
@@ -1453,10 +1456,12 @@ class BookmarkManagerMediator
     private void updateHeader() {
         final @ViewType int targetPromoHeaderType = calculatePromoHeaderType();
         int currentPromoIndex = getCurrentPromoHeaderIndex();
+        boolean promoPositionChanged = false;
 
         if (targetPromoHeaderType == ViewType.INVALID) {
             if (currentPromoIndex >= 0) {
                 mModelList.removeAt(currentPromoIndex);
+                promoPositionChanged = true;
             }
         } else {
             ListItem promoListItem = buildPersonalizedPromoListItem(targetPromoHeaderType);
@@ -1466,6 +1471,14 @@ class BookmarkManagerMediator
                 boolean hasSearchRow = getCurrentSearchBoxIndex() >= 0;
                 int targetPromoIndex = hasSearchRow ? 1 : 0;
                 mModelList.add(targetPromoIndex, promoListItem);
+                promoPositionChanged = true;
+            }
+        }
+
+        if (promoPositionChanged && mHighlightedBookmark != null) {
+            int highlightedPos = getPositionForBookmark(mHighlightedBookmark);
+            if (highlightedPos >= 0) {
+                mRecyclerView.scrollToPosition(highlightedPos);
             }
         }
     }
@@ -2128,7 +2141,13 @@ class BookmarkManagerMediator
             mRecyclerView.post(
                     () -> {
                         // The search box might not be in the model list yet, so guard this call.
-                        if (getSearchBoxPropertyModel() == null) return;
+                        // Also skip focusing the search box when a bookmark is highlighted (e.g.
+                        // "Show in folder"), so RecyclerView doesn't scroll back to position 0.
+                        if (mIsDestroyed
+                                || getSearchBoxPropertyModel() == null
+                                || mHighlightedBookmark != null) {
+                            return;
+                        }
                         setSearchBoxFocusAndHideKeyboardIfNeeded(true);
                     });
             return true;

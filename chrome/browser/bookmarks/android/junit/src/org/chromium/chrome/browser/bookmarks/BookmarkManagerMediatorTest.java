@@ -1282,6 +1282,64 @@ public class BookmarkManagerMediatorTest {
     }
 
     @Test
+    @Config(qualifiers = "sw600dp")
+    public void testShowInFolder_DuringTabletSearch_DoesNotAutoFocusSearchBox() {
+        DeviceInput.setSupportsKeyboardForTesting(true);
+        when(mBookmarkModel.searchBookmarks(eq("3"), anyInt()))
+                .thenReturn(Collections.singletonList(mFolderId3));
+
+        finishLoading();
+        mMediator.openFolder(mFolderId1);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        PropertyModel searchBoxModel = mModelList.get(0).model;
+        assertTrue(searchBoxModel.get(SearchBoxProperties.HAS_FOCUS));
+
+        searchBoxModel.get(SearchBoxProperties.TEXT_CHANGED_CALLBACK).onResult("3");
+        BasicListMenu menu =
+                (BasicListMenu) mMediator.createListMenuForBookmark(mModelList.get(1).model);
+        assertNotNull(menu);
+
+        // Click "Show in folder" (index 4 for a folder item: Select, Edit, Move, Delete, Show in
+        // folder).
+        clickChildAt(menu, 4);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertFalse(searchBoxModel.get(SearchBoxProperties.HAS_FOCUS));
+        assertTrue(mModelList.get(2).model.get(BookmarkManagerProperties.IS_HIGHLIGHTED));
+    }
+
+    @Test
+    public void testHighlightBookmark_UpdateHeaderScrollsToUpdatedPosition() {
+        doReturn(false).when(mCanShowPromo).getAsBoolean();
+        finishLoading();
+        mMediator.openFolder(mFolderId1);
+        verifyCurrentBookmarkIds(null, mFolderId2, mFolderId3);
+
+        clearInvocations(mLayoutManager);
+        mMediator.highlightBookmark(mFolderId3);
+        verify(mLayoutManager).scrollToPosition(2);
+        assertTrue(mModelList.get(2).model.get(BookmarkManagerProperties.IS_HIGHLIGHTED));
+
+        // Adding the promo header shifts the highlighted bookmark from index 2 to 3.
+        clearInvocations(mLayoutManager);
+        doReturn(true).when(mCanShowPromo).getAsBoolean();
+        mMediator.onPromoVisibilityChange();
+        verifyCurrentBookmarkIds(null, null, mFolderId2, mFolderId3);
+        assertEquals(ViewType.SIGNIN_PROMO, mModelList.get(1).type);
+        verify(mLayoutManager).scrollToPosition(3);
+        assertTrue(mModelList.get(3).model.get(BookmarkManagerProperties.IS_HIGHLIGHTED));
+
+        // Removing the promo header shifts the highlighted bookmark back from index 3 to 2.
+        clearInvocations(mLayoutManager);
+        doReturn(false).when(mCanShowPromo).getAsBoolean();
+        mMediator.onPromoVisibilityChange();
+        verifyCurrentBookmarkIds(null, mFolderId2, mFolderId3);
+        verify(mLayoutManager).scrollToPosition(2);
+        assertTrue(mModelList.get(2).model.get(BookmarkManagerProperties.IS_HIGHLIGHTED));
+    }
+
+    @Test
     public void testSearch() {
         when(mBookmarkModel.searchBookmarks(anyString(), anyInt()))
                 .thenReturn(Collections.singletonList(mFolderId3));
