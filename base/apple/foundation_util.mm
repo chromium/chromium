@@ -6,6 +6,7 @@
 
 #include <CoreFoundation/CoreFoundation.h>
 #import <Foundation/Foundation.h>
+#include <Security/Security.h>
 #include <stddef.h>
 
 #include <algorithm>
@@ -31,10 +32,6 @@
 #if !BUILDFLAG(IS_IOS)
 #import <AppKit/AppKit.h>
 #endif
-
-extern "C" {
-CFTypeID SecKeyGetTypeID();
-}  // extern "C"
 
 namespace base::apple {
 
