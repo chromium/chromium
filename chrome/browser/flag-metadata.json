@@ -4704,11 +4704,6 @@
     "expiry_milestone": -1
   },
   {
-    "name": "enable-variable-refresh-rate",
-    "owners": [ "aswolfers@chromium.org", "chromeos-gfx-compositor@google.com" ],
-    "expiry_milestone": 145
-  },
-  {
     "name": "enable-vbr-encode-acceleration",
     "owners": [ "chromeos-gfx-video@google.com" ],
     "expiry_milestone": 120

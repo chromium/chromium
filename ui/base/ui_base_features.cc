@@ -403,25 +403,6 @@ bool IsSwipeToMoveCursorEnabled() {
   return enabled;
 }
 
-BASE_FEATURE(kVariableRefreshRateAvailable, base::FEATURE_DISABLED_BY_DEFAULT);
-BASE_FEATURE(kEnableVariableRefreshRate, base::FEATURE_DISABLED_BY_DEFAULT);
-bool IsVariableRefreshRateEnabled() {
-  if (base::FeatureList::IsEnabled(kEnableVariableRefreshRateAlwaysOn)) {
-    return true;
-  }
-
-  // Special default case for devices with inverted default behavior, indicated
-  // by |kVariableRefreshRateAvailable|. If |kEnableVariableRefreshRate| is not
-  // overridden, then VRR is enabled by default.
-  if (!(base::FeatureList::GetInstance() &&
-        base::FeatureList::GetInstance()->IsFeatureOverridden(
-            kEnableVariableRefreshRate.name)) &&
-      base::FeatureList::IsEnabled(kVariableRefreshRateAvailable)) {
-    return true;
-  }
-
-  return base::FeatureList::IsEnabled(kEnableVariableRefreshRate);
-}
 BASE_FEATURE(kEnableVariableRefreshRateAlwaysOn,
              base::FEATURE_DISABLED_BY_DEFAULT);
 bool IsVariableRefreshRateAlwaysOn() {

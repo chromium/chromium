@@ -7712,12 +7712,6 @@ inline constexpr char kEnableTouchscreenCalibrationDescription[] =
     "If enabled, the user can calibrate the touch screen displays in "
     "chrome://settings/display.";
 
-inline constexpr char kEnableVariableRefreshRateName[] =
-    "Enable Variable Refresh Rate";
-inline constexpr char kEnableVariableRefreshRateDescription[] =
-    "Enable the variable refresh rate (Adaptive Sync) setting for capable "
-    "displays.";
-
 inline constexpr char kEapGtcWifiAuthenticationName[] =
     "EAP-GTC WiFi Authentication";
 inline constexpr char kEapGtcWifiAuthenticationDescription[] =
