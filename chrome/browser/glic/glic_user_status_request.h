@@ -5,6 +5,9 @@
 #ifndef CHROME_BROWSER_GLIC_GLIC_USER_STATUS_REQUEST_H_
 #define CHROME_BROWSER_GLIC_GLIC_USER_STATUS_REQUEST_H_
 
+#include <string>
+#include <vector>
+
 #include "base/functional/callback.h"
 #include "chrome/browser/glic/glic_user_status_code.h"
 #include "components/variations/variations_client.h"
@@ -27,7 +30,7 @@ class GlicUserStatusRequest : public google_apis::UrlFetchRequestBase {
   ~GlicUserStatusRequest() override;
 
  protected:
-  std::vector<std::string> GetExtraRequestHeaders() const override;
+  std::vector<std::string> GetExtraCorsExemptRequestHeaders() const override;
   GURL GetURL() const override;
 
   google_apis::ApiErrorCode MapReasonToError(

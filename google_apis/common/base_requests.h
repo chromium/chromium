@@ -150,6 +150,11 @@ class UrlFetchRequestBase : public AuthenticatedRequestInterface,
   // override this method to specify any extra headers needed for the request.
   virtual std::vector<std::string> GetExtraRequestHeaders() const;
 
+  // Returns the extra CORS-exempt HTTP headers for the request. A derived class
+  // should override this method to specify any extra CORS-exempt headers (such
+  // as X-Client-Data) needed for the request.
+  virtual std::vector<std::string> GetExtraCorsExemptRequestHeaders() const;
+
   // Used by a derived class to add any content data to the request.
   // Returns true if |upload_content_type| and |upload_content| are updated
   // with the content type and data for the request.

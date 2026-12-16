@@ -11,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/containers/span.h"
 #include "base/files/file.h"
@@ -267,6 +268,10 @@ void UrlFetchRequestBase::StartAfterPrepare(
     request->headers.AddHeaderFromString(header);
     DVLOG(1) << "Extra header: " << header;
   }
+  for (const auto& header : GetExtraCorsExemptRequestHeaders()) {
+    request->cors_exempt_headers.AddHeaderFromString(header);
+    DVLOG(1) << "Extra CORS-exempt header: " << header;
+  }
 
   url_loader_ = network::SimpleURLLoader::Create(
       std::move(request), sender_->get_traffic_annotation_tag());
@@ -506,6 +511,11 @@ void UrlFetchRequestBase::OnRetry(base::OnceClosure start_retry) {
 
 HttpRequestMethod UrlFetchRequestBase::GetRequestType() const {
   return HttpRequestMethod::kGet;
+}
+
+std::vector<std::string>
+UrlFetchRequestBase::GetExtraCorsExemptRequestHeaders() const {
+  return std::vector<std::string>();
 }
 
 std::vector<std::string> UrlFetchRequestBase::GetExtraRequestHeaders() const {

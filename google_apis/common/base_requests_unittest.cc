@@ -7,7 +7,9 @@
 #include <stdint.h>
 
 #include <memory>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
@@ -75,6 +77,17 @@ class FakeUrlFetchRequest : public UrlFetchRequestBase {
   GURL url_;
 };
 
+class FakeCorsExemptUrlFetchRequest : public FakeUrlFetchRequest {
+ public:
+  using FakeUrlFetchRequest::FakeUrlFetchRequest;
+
+ protected:
+  // UrlFetchRequestBase:
+  std::vector<std::string> GetExtraCorsExemptRequestHeaders() const override {
+    return {"X-Cors-Exempt-Test: test-value"};
+  }
+};
+
 }  // namespace
 
 class BaseRequestsTest : public testing::Test {
@@ -89,6 +102,7 @@ class BaseRequestsTest : public testing::Test {
     // these unittests don't need to test CertVerifier behavior.
     context_params->cert_verifier_params =
         network::FakeTestCertVerifierParamsFactory::GetCertVerifierParams();
+    context_params->cors_exempt_header_list.push_back("X-Cors-Exempt-Test");
     network_service_remote->CreateNetworkContext(
         network_context_.BindNewPipeAndPassReceiver(),
         std::move(context_params));
@@ -270,6 +284,24 @@ TEST_F(BaseRequestsTest, AuthorizationHeaderKeptOnSameOriginRedirect) {
   EXPECT_NE(received_requests_[1].headers.end(),
             received_requests_[1].headers.find(
                 net::HttpRequestHeaders::kAuthorization));
+}
+
+TEST_F(BaseRequestsTest, ExtraCorsExemptRequestHeadersSent) {
+  ApiErrorCode error = OTHER_ERROR;
+  base::RunLoop run_loop;
+  sender_->StartRequestWithAuthRetry(
+      std::make_unique<FakeCorsExemptUrlFetchRequest>(
+          sender_.get(),
+          test_util::CreateQuitCallback(
+              &run_loop, test_util::CreateCopyResultCallback(&error)),
+          test_server_.base_url()));
+  run_loop.Run();
+
+  EXPECT_EQ(HTTP_SUCCESS, error);
+  ASSERT_EQ(1u, received_requests_.size());
+  auto it = received_requests_[0].headers.find("X-Cors-Exempt-Test");
+  ASSERT_NE(received_requests_[0].headers.end(), it);
+  EXPECT_EQ("test-value", it->second);
 }
 
 TEST(BaseRequestsHttpRequestMethodEnumTest, ConvertsToString) {

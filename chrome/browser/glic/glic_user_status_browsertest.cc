@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -50,6 +51,10 @@
 #include "google_apis/common/api_error_codes.h"
 #include "net/base/net_errors.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "services/network/test/test_utils.h"
 #include "url/gurl.h"
@@ -136,8 +141,10 @@ class GlicUserStatusBrowserTest : public InProcessBrowserTest {
   }
 
   void RegisterUserStatusHandler(net::HttpStatusCode status_code,
-                                 std::string response_body) {
-    embedded_test_server()->RegisterRequestHandler(base::BindLambdaForTesting(
+                                 std::string response_body,
+                                 net::EmbeddedTestServer* server = nullptr) {
+    (server ? server : embedded_test_server())
+        ->RegisterRequestHandler(base::BindLambdaForTesting(
         [=, this](const net::test_server::HttpRequest& request)
             -> std::unique_ptr<net::test_server::HttpResponse> {
           if (request.relative_url != kGlicUserStatusRelativeTestUrl) {
@@ -884,14 +891,22 @@ IN_PROC_BROWSER_TEST_F(GlicUserStatusBrowserTest, ClientDataHeaderExists) {
       policy::ManagementServiceFactory::GetForProfile(profile()),
       policy::EnterpriseManagementAuthority::CLOUD);
 
+  net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
+  net::EmbeddedTestServer::ServerCertificateConfig cert_config;
+  cert_config.dns_names = {"geminiweb-pa.googleapis.com"};
+  https_server.SetSSLConfig(cert_config);
   RegisterUserStatusHandler(
       net::HTTP_OK,
-      R"({"isGlicEnabled": true, "isAccessDeniedByAdmin": false})");
-  net::test_server::EmbeddedTestServerHandle test_server_handle;
-  ASSERT_TRUE(test_server_handle =
-                  embedded_test_server()->StartAndReturnHandle());
+      R"({"isGlicEnabled": true, "isAccessDeniedByAdmin": false})",
+      &https_server);
+  net::test_server::EmbeddedTestServerHandle test_server_handle =
+      https_server.StartAndReturnHandle();
+  ASSERT_TRUE(test_server_handle);
 
-  SetGlicUserStatusUrlForTest();
+  GlicKeyedServiceFactory::GetGlicKeyedService(browser()->GetProfile())
+      ->enabling()
+      .SetGlicUserStatusUrlForTest(https_server.GetURL(
+          "geminiweb-pa.googleapis.com", kGlicUserStatusRelativeTestUrl));
 
   SimulatePrimaryAccountChangedSignIn(&kEnterpriseAccount);
 
