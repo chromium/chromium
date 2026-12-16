@@ -43,7 +43,6 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ShortcutHelper;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.browserservices.intents.SessionHolder;
-import org.chromium.chrome.browser.browserservices.intents.WebappIntentUtils;
 import org.chromium.chrome.browser.browserservices.ui.controller.CurrentPageVerifier;
 import org.chromium.chrome.browser.browserservices.ui.controller.Verifier;
 import org.chromium.chrome.browser.customtabs.CustomTabIntentDataProvider;
@@ -761,12 +760,10 @@ public class WebAppLaunchHandler {
 
     /**
      * Checks caller permissions for any file URIs in a WebAPK share intent and stashes the verified
-     * results in targetIntent. {@code sourceIntent} and {@code targetIntent} may refer to the same
-     * {@link Intent} instance.
+     * results in targetIntent.
      *
      * @param activity The launcher activity.
-     * @param sourceIntent The intent containing client share extras (may alias {@code
-     *     targetIntent}).
+     * @param sourceIntent The incoming intent containing client extras.
      * @param targetIntent The launch intent being prepared for WebappActivity.
      * @param webApkPackageName The package name of the WebAPK.
      */
@@ -776,14 +773,12 @@ public class WebAppLaunchHandler {
             Intent sourceIntent,
             Intent targetIntent,
             @Nullable String webApkPackageName) {
-        // Extract share data before stripping targetIntent so sourceIntent == targetIntent is safe.
-        ShareData shareData = extractWebApkShareData(sourceIntent);
-
         // Strip EXTRA_VERIFIED_SHARE_DATA if present on targetIntent so that it cannot be set
         // by external client apps.
         IntentUtils.safeRemoveExtra(
                 targetIntent, CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA);
 
+        ShareData shareData = extractWebApkShareData(sourceIntent);
         if (shareData == null) {
             return;
         }
@@ -840,7 +835,14 @@ public class WebAppLaunchHandler {
     private static @Nullable ShareData extractWebApkShareData(Intent intent) {
         String subject = IntentUtils.safeGetStringExtra(intent, Intent.EXTRA_SUBJECT);
         String text = IntentUtils.safeGetStringExtra(intent, Intent.EXTRA_TEXT);
-        List<Uri> files = WebappIntentUtils.safeGetStreamUris(intent);
+        List<Uri> files = IntentUtils.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM);
+        if (files == null) {
+            Uri file = IntentUtils.safeGetParcelableExtra(intent, Intent.EXTRA_STREAM);
+            if (file != null) {
+                files = new ArrayList<>();
+                files.add(file);
+            }
+        }
         if (subject == null && text == null && files == null) {
             return null;
         }

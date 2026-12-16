@@ -113,7 +113,14 @@ public class WebApkIntentDataProviderFactory {
         if (!TextUtils.isEmpty(shareDataActivityClassName)) {
             String subject = IntentUtils.safeGetStringExtra(intent, Intent.EXTRA_SUBJECT);
             String text = IntentUtils.safeGetStringExtra(intent, Intent.EXTRA_TEXT);
-            List<Uri> files = WebappIntentUtils.safeGetStreamUris(intent);
+            List<Uri> files = IntentUtils.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM);
+            if (files == null) {
+                Uri file = IntentUtils.safeGetParcelableExtra(intent, Intent.EXTRA_STREAM);
+                if (file != null) {
+                    files = new ArrayList<>();
+                    files.add(file);
+                }
+            }
             shareData = new ShareData(subject, text, files);
         }
 

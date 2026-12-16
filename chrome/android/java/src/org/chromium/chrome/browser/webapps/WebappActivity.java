@@ -6,12 +6,10 @@ package org.chromium.chrome.browser.webapps;
 
 import static org.chromium.components.webapk.lib.common.WebApkConstants.WEBAPK_PACKAGE_PREFIX;
 import static org.chromium.webapk.lib.common.WebApkConstants.EXTRA_WEBAPK_PACKAGE_NAME;
-import static org.chromium.webapk.lib.common.WebApkConstants.WEBAPK_ID_PREFIX;
 
 import android.content.Intent;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 
@@ -77,12 +75,6 @@ public class WebappActivity extends BaseCustomTabActivity {
             }
         }
 
-        // Fail closed when a WebAPK-targeted launch is missing EXTRA_WEBAPK_PACKAGE_NAME rather
-        // than falling back to the homescreen-shortcut provider factory.
-        if (TextUtils.isEmpty(webApkPackageName) && isWebApkTarget(intent)) {
-            return null;
-        }
-
         if (TextUtils.isEmpty(IntentUtils.safeGetStringExtra(intent, WebappConstants.EXTRA_URL))
                 && intent.getData() != null) {
             intent.putExtra(WebappConstants.EXTRA_URL, intent.getDataString());
@@ -91,22 +83,6 @@ public class WebappActivity extends BaseCustomTabActivity {
         return TextUtils.isEmpty(webApkPackageName)
                 ? WebappIntentDataProviderFactory.create(intent)
                 : WebApkIntentDataProviderFactory.create(intent);
-    }
-
-    private boolean isWebApkTarget(Intent intent) {
-        if (this instanceof SameTaskWebApkActivity) {
-            return true;
-        }
-        String id = WebappIntentUtils.getIdForHomescreenShortcut(intent);
-        if (id != null && id.startsWith(WEBAPK_ID_PREFIX)) {
-            return true;
-        }
-        Uri data = intent.getData();
-        if (data == null || !WEBAPP_SCHEME.equalsIgnoreCase(data.getScheme())) {
-            return false;
-        }
-        String authority = data.getAuthority();
-        return authority != null && authority.startsWith(WEBAPK_ID_PREFIX);
     }
 
     public static void setIntentDataProviderForTesting(
