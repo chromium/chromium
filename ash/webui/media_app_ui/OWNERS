@@ -1,6 +1,7 @@
 jopalmer@chromium.org
 patricialor@chromium.org
 
+per-file *.cipd.txt=chromium-internal-autoroll@skia-corp.google.com.iam.gserviceaccount.com
 per-file *.mojom=set noparent
 per-file *.mojom=file://ipc/SECURITY_OWNERS
 

@@ -3417,7 +3417,7 @@ deps = {
     'packages': [
       {
         'package': 'chromeos_internal/apps/eche_app/app',
-        'version': 'l3lxv3u6Ygb9O_8_rfz7yuJwBZ64trjGFMzyXIuNl6sC',
+        'version_file': 'ash/webui/eche_app_ui/eche_app.cipd.txt',
       },
     ],
     'condition': 'checkout_chromeos and checkout_src_internal',
@@ -3428,7 +3428,7 @@ deps = {
     'packages': [
       {
         'package': 'chromeos_internal/apps/boca_receiver_app/app',
-        'version': 'u-WX_eGc5hk2p0jbGuiwR9_PbhvfsVrSsdh3tzGh4iUC',
+        'version_file': 'ash/webui/boca_receiver_app_ui/boca_receiver_app.cipd.txt',
       },
     ],
     'condition': 'checkout_chromeos and checkout_src_internal',
@@ -3439,7 +3439,7 @@ deps = {
     'packages': [
       {
         'package': 'chromeos_internal/apps/boca_app/app',
-        'version': 'Qo0mJ5BfhtNpKQR2AhlyINfqXKxVFH1G2gms5UDIpAsC',
+        'version_file': 'ash/webui/boca_ui/boca_app.cipd.txt',
       },
     ],
     'condition': 'checkout_chromeos and checkout_src_internal',
@@ -3450,7 +3450,7 @@ deps = {
     'packages': [
       {
         'package': 'chromeos_internal/apps/help_app/app',
-        'version': 'KLbNZZYqbOfjYta6l5CfZ9mdrNfn62OGdmvnoWN1diAC',
+        'version_file': 'ash/webui/help_app_ui/help_app.cipd.txt',
       },
     ],
     'condition': 'checkout_chromeos and checkout_src_internal',
@@ -3461,7 +3461,7 @@ deps = {
     'packages': [
       {
         'package': 'chromeos_internal/apps/media_app/app',
-        'version': 'SJzYRYz2QQvGH5q2V-jd6AydgN5Nb6OPC-1fcsIn_CcC',
+        'version_file': 'ash/webui/media_app_ui/media_app.cipd.txt',
       },
     ],
     'condition': 'checkout_chromeos and checkout_src_internal',
@@ -3494,7 +3494,7 @@ deps = {
     'packages': [
       {
         'package': 'chromeos_internal/apps/projector_app/app',
-        'version': 'pQq-5jLWg8RLuFGDjxpZUZHcma_ZX9rna7KHTrnUpbEC',
+        'version_file': 'ash/webui/projector_app/projector_app.cipd.txt',
       },
     ],
     'condition': 'checkout_chromeos and checkout_src_internal',

@@ -2,3 +2,5 @@ anasr@google.com
 aprilzhou@google.com
 bzielinski@google.com
 dorianbrandon@google.com
+
+per-file *.cipd.txt=chromium-internal-autoroll@skia-corp.google.com.iam.gserviceaccount.com

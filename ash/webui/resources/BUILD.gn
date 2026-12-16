@@ -21,6 +21,7 @@ template("ash_generated_grit") {
     forward_variables_from(invoker,
                            [
                              "deps",
+                             "inputs",
                              "source",
                              "use_brotli",
                            ])
@@ -46,6 +47,11 @@ grit("boca_app_bundle_resources") {
   if (enable_cros_boca_app) {
     # Obtained via an internal CIPD package in src / DEPS.
     source = "//ash/webui/boca_ui/resources/prod/boca_app_bundle_resources.grd"
+
+    # This is a txt file used by gclient to decide which version to download.
+    # It has zero effect on the build. We add it here merely so that
+    # GN-analyze recognizes it as a dependency when the version gets rolled.
+    inputs = [ "//ash/webui/boca_ui/boca_app.cipd.txt" ]
   } else {
     source =
         "//ash/webui/boca_ui/resources/mock/boca_app_bundle_mock_resources.grd"
@@ -68,6 +74,9 @@ grit("boca_app_bundle_resources") {
 ash_generated_grit("boca_receiver_app_bundle_resources") {
   if (enable_cros_boca_receiver_app) {
     source = "//ash/webui/boca_receiver_app_ui/resources/prod/boca_receiver_app_bundle_resources.grd"
+
+    # See comment on boca_app_bundle_resources.
+    inputs = [ "//ash/webui/boca_receiver_app_ui/boca_receiver_app.cipd.txt" ]
   } else {
     source = "//ash/webui/boca_receiver_app_ui/resources/mock/boca_receiver_app_bundle_mock_resources.grd"
     deps = [ "//ash/webui/boca_receiver_app_ui/resources/mock:build_ts" ]
@@ -115,6 +124,9 @@ grit("help_app_bundle_resources") {
     # Obtained via an internal CIPD package in src/DEPS.
     source =
         "//ash/webui/help_app_ui/resources/prod/help_app_bundle_resources.grd"
+
+    # See comment on boca_app_bundle_resources.
+    inputs = [ "//ash/webui/help_app_ui/help_app.cipd.txt" ]
   } else {
     source = "//ash/webui/help_app_ui/resources/mock/help_app_bundle_mock_resources.grd"
     deps = [ "//ash/webui/help_app_ui/resources/mock:build_ts" ]
@@ -137,6 +149,9 @@ grit("help_app_bundle_resources") {
 grit("help_app_kids_magazine_bundle_resources") {
   if (enable_cros_help_app) {
     source = "//ash/webui/help_app_ui/resources/prod/help_app_kids_magazine_bundle_resources.grd"
+
+    # See comment on boca_app_bundle_resources.
+    inputs = [ "//ash/webui/help_app_ui/help_app.cipd.txt" ]
   } else {
     source = "//ash/webui/help_app_ui/resources/mock/help_app_kids_magazine_bundle_mock_resources.grd"
   }
@@ -201,6 +216,9 @@ grit("media_app_bundle_resources") {
     # Obtained via an internal CIPD package in src/DEPS.
     source =
         "//ash/webui/media_app_ui/resources/prod/media_app_bundle_resources.grd"
+
+    # See comment on boca_app_bundle_resources.
+    inputs = [ "//ash/webui/media_app_ui/media_app.cipd.txt" ]
   } else {
     source = "//ash/webui/media_app_ui/resources/mock/media_app_bundle_mock_resources.grd"
     deps = [ "//ash/webui/media_app_ui/resources/mock/js:build_ts" ]
@@ -226,6 +244,9 @@ grit("projector_app_bundle_resources") {
   if (enable_cros_projector_app) {
     # Obtained via an internal CIPD package in src/DEPS.
     source = "//ash/webui/projector_app/resources/prod/projector_app_bundle_resources.grd"
+
+    # See comment on boca_app_bundle_resources.
+    inputs = [ "//ash/webui/projector_app/projector_app.cipd.txt" ]
   } else {
     source = "//ash/webui/projector_app/resources/mock/projector_app_bundle_mock_resources.grd"
   }
@@ -264,6 +285,9 @@ grit("eche_bundle_resources") {
     # Obtained via an internal CIPD package in src/DEPS.
     source =
         "//ash/webui/eche_app_ui/resources/prod/ash_eche_bundle_resources.grd"
+
+    # See comment on boca_app_bundle_resources.
+    inputs = [ "//ash/webui/eche_app_ui/eche_app.cipd.txt" ]
   } else {
     source = "//ash/webui/eche_app_ui/resources/mock/ash_eche_bundle_mock_resources.grd"
   }

@@ -1,4 +1,6 @@
 crisrael@google.com
 jonmann@chromium.org
 
+per-file *.cipd.txt=chromium-internal-autoroll@skia-corp.google.com.iam.gserviceaccount.com
+
 # Internal Component: b/components/982151

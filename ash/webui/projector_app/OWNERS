@@ -1,1 +1,3 @@
 file://ash/projector/OWNERS
+
+per-file *.cipd.txt=chromium-internal-autoroll@skia-corp.google.com.iam.gserviceaccount.com
