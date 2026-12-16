@@ -4,8 +4,8 @@ per-file deep_scanning_utils*=domfc@chromium.org
 yawfrempong@google.com
 
 # Secondary:
-chlily@chromium.org
-drubery@chromium.org
+chlily@chromium.org #{LAST_RESORT_SUGGESTION}
+drubery@chromium.org #{LAST_RESORT_SUGGESTION}
 
 # For enterprise changes.
 domfc@chromium.org
