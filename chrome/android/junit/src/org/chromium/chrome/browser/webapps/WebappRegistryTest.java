@@ -42,6 +42,7 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Feature;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.ShortcutHelper;
 import org.chromium.chrome.browser.browserservices.TwaValidator;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
@@ -171,6 +172,87 @@ public class WebappRegistryTest {
         RobolectricUtil.runAllBackgroundAndUi();
         assertTrue(registry.areStoragesLoaded());
         assertEquals(List.of(false, true), loadedAtNotify);
+        registry.unregisterObserver(observer);
+    }
+
+    @Test
+    @Feature({"Webapp"})
+    public void testLoadStoragesAsyncStartsOneLoadOffUiThread() throws Exception {
+        addWebappsToRegistry("first");
+        WebappRegistry.resetWithoutLoadingForTesting();
+        WebappRegistry registry = WebappRegistry.getInstance();
+        WebappRegistry.Observer observer = mock(WebappRegistry.Observer.class);
+        registry.registerObserver(observer);
+
+        // Each omnibox read before the load asks for it. The load reads from disk, so it does not
+        // run inline on the UI thread.
+        registry.loadStoragesAsync();
+        registry.loadStoragesAsync();
+        assertFalse(registry.areStoragesLoaded());
+        assertNull(registry.getWebappDataStorage("first"));
+        assertEquals(1, RobolectricUtil.runAllBackgroundAndUi()); // One load, on a worker.
+        assertTrue(registry.areStoragesLoaded());
+        assertNotNull(registry.getWebappDataStorage("first"));
+        verify(observer).onOriginsWithInstalledAppChanged();
+
+        // Later requests, and the load in deferred startup, load nothing new: no notification.
+        registry.loadStoragesAsync();
+        WebappRegistry.warmUpSharedPrefs();
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(observer).onOriginsWithInstalledAppChanged();
+        registry.unregisterObserver(observer);
+
+        // If deferred startup started the first full load, a request posts no other load.
+        WebappRegistry.resetWithoutLoadingForTesting();
+        WebappRegistry.warmUpSharedPrefs(); // Runs inline on the UI thread in this test.
+        WebappRegistry.getInstance().loadStoragesAsync();
+        assertEquals(0, RobolectricUtil.runAllBackgroundAndUi());
+
+        // If deferred startup starts the first full load after a request posted one, the posted
+        // load does not open the storages again.
+        List<String> openedIds = new ArrayList<>();
+        WebappDataStorage.setFactoryForTests(
+                new WebappDataStorage.Factory() {
+                    @Override
+                    public WebappDataStorage create(String webappId) {
+                        openedIds.add(webappId);
+                        return super.create(webappId);
+                    }
+                });
+        WebappRegistry.resetWithoutLoadingForTesting();
+        WebappRegistry.getInstance().loadStoragesAsync();
+        WebappRegistry.warmUpSharedPrefs(); // Runs inline on the UI thread in this test.
+        assertTrue(WebappRegistry.getInstance().areStoragesLoaded());
+        assertEquals(1, RobolectricUtil.runAllBackgroundAndUi()); // The posted load runs.
+        assertEquals(List.of("first"), openedIds);
+    }
+
+    @Test
+    @Feature({"Webapp"})
+    public void testOverlappingFullLoadsRecordAndNotifyOnce() throws Exception {
+        addWebappsToRegistry("first");
+        WebappRegistry.resetWithoutLoadingForTesting();
+        WebappRegistry registry = WebappRegistry.getInstance();
+        WebappRegistry.Observer observer = mock(WebappRegistry.Observer.class);
+        registry.registerObserver(observer);
+        HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher("WebApk.WebappRegistry.NumberOfOrigins", 0);
+
+        // Two full loads off the UI thread, for example from loadStoragesAsync() and deferred
+        // startup, both open "first" before the UI thread adds it.
+        for (int i = 0; i < 2; i++) {
+            Thread warmUpThread = new Thread(WebappRegistry::warmUpSharedPrefs);
+            warmUpThread.start();
+            warmUpThread.join();
+        }
+        assertFalse(registry.areStoragesLoaded());
+
+        // Only the first load records the WebAPK count, and only it adds "first", so the
+        // observers are notified once.
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertTrue(registry.areStoragesLoaded());
+        watcher.assertExpected();
+        verify(observer).onOriginsWithInstalledAppChanged();
         registry.unregisterObserver(observer);
     }
 

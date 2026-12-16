@@ -53,6 +53,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Singleton class which tracks web apps backed by a SharedPreferences file (abstracted by the
@@ -60,11 +61,11 @@ import java.util.Set;
  * SharedPreferences.
  *
  * <p>Aside from web app registration, which is asynchronous as a new SharedPreferences file must be
- * opened, and {@link #queryIsAppInstalledForUrl}, which runs PackageManager IPCs on a background
- * sequence, all methods in this class are synchronous. All web app SharedPreferences known to
- * WebappRegistry are pre-warmed on browser startup when creating the singleton WebappRegistry
- * instance, whilst registering a new web app will automatically cache the new SharedPreferences
- * after it is created.
+ * opened, {@link #queryIsAppInstalledForUrl}, which runs PackageManager IPCs on a background
+ * sequence, and {@link #loadStoragesAsync}, which starts the first full load on a worker thread,
+ * all methods in this class are synchronous. All web app SharedPreferences known to WebappRegistry
+ * are pre-warmed in deferred startup, or earlier on demand by {@link #loadStoragesAsync}, whilst
+ * registering a new web app will automatically cache the new SharedPreferences after it is created.
  *
  * <p>This class is not a comprehensive list of installed web apps because it is impossible to know
  * when the user removes a web app from the home screen. The WebappDataStorage.wasUsedRecently()
@@ -138,9 +139,13 @@ public class WebappRegistry {
 
     /**
      * Whether the first full load started. Set on the thread that calls {@link #initStorages},
-     * before {@link #mStorages} is filled. Per-id warm-ups do not set it.
+     * before {@link #mStorages} is filled. Per-id warm-ups do not set it. Atomic, because full
+     * loads can start on several threads at the same time.
      */
-    private boolean mIsInitialized;
+    private final AtomicBoolean mIsInitialized = new AtomicBoolean();
+
+    /** Whether {@link #loadStoragesAsync} posted a full load. UI thread only. */
+    private boolean mIsLoadRequested;
 
     /**
      * Whether the first full load ended. Set on the UI thread after {@link #mStorages} is filled,
@@ -221,14 +226,30 @@ public class WebappRegistry {
 
     /**
      * Returns whether the first full load of the web app storages ended (see {@link
-     * #warmUpSharedPrefs}). It usually runs in deferred startup. Before it, {@link
-     * #getAppInstallStateKeyForUrl} and {@link #queryIsAppInstalledForUrl} can miss registered
-     * WebAPKs. Its end calls {@link Observer#onOriginsWithInstalledAppChanged}, also if no storage
-     * loaded.
+     * #warmUpSharedPrefs}). It runs in deferred startup, or earlier on demand ({@link
+     * #loadStoragesAsync}). Before it, {@link #getAppInstallStateKeyForUrl} and {@link
+     * #queryIsAppInstalledForUrl} can miss registered WebAPKs. Its end calls {@link
+     * Observer#onOriginsWithInstalledAppChanged}, also if no storage loaded.
      */
     public boolean areStoragesLoaded() {
         ThreadUtils.assertOnUiThread();
         return mAreStoragesLoaded;
+    }
+
+    /**
+     * Starts the first full load on a worker thread. Does nothing if a full load already started or
+     * was requested. Must be called on the UI thread.
+     */
+    public void loadStoragesAsync() {
+        ThreadUtils.assertOnUiThread();
+        if (mIsLoadRequested || mIsInitialized.get()) return;
+        mIsLoadRequested = true;
+        PostTask.postTask(
+                TaskTraits.USER_VISIBLE_MAY_BLOCK,
+                () -> {
+                    // Deferred startup can start the first full load before this task runs.
+                    if (!mIsInitialized.get()) initStorages(null);
+                });
     }
 
     public static void setInstanceForTests(WebappRegistry registry) {
@@ -874,13 +895,14 @@ public class WebappRegistry {
     private void initStorages(@Nullable String idToInitialize) {
         Set<String> webapps = mPreferences.getStringSet(KEY_WEBAPP_SET, Collections.emptySet());
         boolean initAll = (idToInitialize == null || idToInitialize.isEmpty());
-        boolean initializing = initAll && !mIsInitialized;
-
-        if (initAll && !mIsInitialized) {
+        // Only one full load is the first, so the WebAPK count is recorded once.
+        boolean initializing = initAll && mIsInitialized.compareAndSet(false, true);
+        if (initializing) {
             mPermissionStore.initStorage();
-            mIsInitialized = true;
         }
 
+        // This can run off the UI thread, and mStorages is not thread-safe, so do not read it
+        // here. initStoragesOnUiThread() skips the storages that mStorages already has.
         List<Pair<String, WebappDataStorage>> initedStorages = new ArrayList<>();
         if (initAll) {
             for (String id : webapps) {
@@ -888,15 +910,12 @@ public class WebappRegistry {
                 if (id == null) {
                     id = "";
                 }
-                if (!mStorages.containsKey(id)) {
-                    initedStorages.add(Pair.create(id, WebappDataStorage.open(id)));
-                }
+                initedStorages.add(Pair.create(id, openStorage(id)));
             }
         } else {
             assumeNonNull(idToInitialize);
-            if (webapps.contains(idToInitialize) && !mStorages.containsKey(idToInitialize)) {
-                initedStorages.add(
-                        Pair.create(idToInitialize, WebappDataStorage.open(idToInitialize)));
+            if (webapps.contains(idToInitialize)) {
+                initedStorages.add(Pair.create(idToInitialize, openStorage(idToInitialize)));
             }
         }
 
@@ -907,21 +926,36 @@ public class WebappRegistry {
                 });
     }
 
+    /**
+     * Opens the storage of {@code id}. SharedPreferences load the file on another thread, and the
+     * first read waits for that load. Off the UI thread, wait for the load here, so the UI thread
+     * does not wait later, for example for the WebAPK count at the end of the first full load or
+     * for the omnibox install state. On the UI thread, do not wait: some callers there do not read
+     * the file right away, for example shortcut launches (the splash icon loads on a worker).
+     */
+    private static WebappDataStorage openStorage(String id) {
+        WebappDataStorage storage = WebappDataStorage.open(id);
+        if (!ThreadUtils.runningOnUiThread()) storage.getScope();
+        return storage;
+    }
+
     private void initStoragesOnUiThread(
             List<Pair<String, WebappDataStorage>> initedStorages, boolean isInitalizing) {
         ThreadUtils.assertOnUiThread();
 
+        boolean added = false;
         for (Pair<String, WebappDataStorage> initedStorage : initedStorages) {
-            if (!mStorages.containsKey(initedStorage.first)) {
-                mStorages.put(initedStorage.first, initedStorage.second);
+            // Keep the storage that mStorages has, because callers can hold it.
+            if (mStorages.putIfAbsent(initedStorage.first, initedStorage.second) == null) {
+                added = true;
             }
         }
         if (isInitalizing) {
             WebApkUmaRecorder.recordWebApksCount(getOriginsWithWebApk().size());
             mAreStoragesLoaded = true;
         }
-        // On the first full load, notify also if nothing loaded: observers wait for it.
-        if (!initedStorages.isEmpty() || isInitalizing) {
+        // On the first full load, notify also if nothing was added: observers wait for it.
+        if (added || isInitalizing) {
             notifyOriginsWithInstalledAppChanged();
         }
     }

@@ -28,13 +28,10 @@ import org.chromium.url.GURL;
  * PENDING_INSTALL while a WebAPK install is pending).
  *
  * <p>Until {@link WebappRegistry#areStoragesLoaded}, it returns {@link AppInstallState#UNKNOWN} and
- * starts no query, because the key and the query can miss registered WebAPKs. If it returned
- * UNKNOWN for this reason, the end of that load notifies the observers, so the omnibox reads the
- * state again. Limitation: the load usually runs in deferred startup. It starts after the first
- * page load of the process stops, the earlier deferred startup tasks run on idle, and the startup
- * disk task processes crash reports, refreshes widgets, and deletes old files. Until then, the
- * install button stays hidden, even on a promotable page. TODO(crbug.com/574104616): Start the load
- * on demand, off the UI thread.
+ * starts no query, because the key and the query can miss registered WebAPKs. The first such read
+ * starts the load off the UI thread ({@link WebappRegistry#loadStoragesAsync}), if deferred startup
+ * did not start it yet. The end of the load notifies the observers, so the omnibox reads the state
+ * again. Until then, the install button stays hidden, even on a promotable page.
  *
  * <p>URLs with equal keys share one entry, but their answers can differ, e.g. for a TWA whose
  * intent filters cover only some paths of its origin. So when the URL changes within a key, the
@@ -122,6 +119,9 @@ public final class WebappRegistryAppInstalledDelegate
         // show, then hide.
         if (!WebappRegistry.getInstance().areStoragesLoaded()) {
             mIsWaitingForStorages = true;
+            // Deferred startup can run much later. Only reads on tablets, for pages that can show
+            // the install button, get here.
+            if (!mIsDestroyed) WebappRegistry.getInstance().loadStoragesAsync();
             return AppInstallState.UNKNOWN;
         }
 

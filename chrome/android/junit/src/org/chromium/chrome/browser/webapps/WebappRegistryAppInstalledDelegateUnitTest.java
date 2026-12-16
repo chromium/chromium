@@ -660,12 +660,14 @@ public class WebappRegistryAppInstalledDelegateUnitTest {
     @Test
     public void testUnknownWithoutQueryUntilStoragesLoad() {
         setUpDelegateWithMockRegistry();
-        // A cold start: the WebAPK storages load in deferred startup.
+        // A cold start: the WebAPK storages load on demand or in deferred startup.
         mAreStoragesLoaded = false;
         assertEquals(AppInstallState.UNKNOWN, getInstallState());
         assertEquals(AppInstallState.UNKNOWN, getInstallState());
         verify(mWebappRegistry, never()).getAppInstallStateKeyForUrl(any());
         assertTrue(mInstallQueries.isEmpty());
+        // Each read asks the registry to start the load, which starts it only once.
+        verify(mWebappRegistry, times(2)).loadStoragesAsync();
         // A warm-up for one id notifies before the full load. Reads still return UNKNOWN.
         mDelegate.onOriginsWithInstalledAppChanged();
         verify(mObserver, never()).run();
@@ -708,13 +710,18 @@ public class WebappRegistryAppInstalledDelegateUnitTest {
         WebappRegistryAppInstalledDelegate delegate =
                 new WebappRegistryAppInstalledDelegate(mActivityLifecycleDispatcher);
         delegate.addObserver(mObserver);
+        // The first read starts the load off the UI thread, before deferred startup.
         assertEquals(AppInstallState.UNKNOWN, delegate.getAppInstallState(mTab));
-        RobolectricUtil.runAllBackgroundAndUi();
-        verify(mObserver, never()).run(); // No query, so no result.
-
-        WebappRegistry.warmUpSharedPrefs();
+        assertEquals(AppInstallState.UNKNOWN, delegate.getAppInstallState(mTab));
+        verify(mObserver, never()).run();
         RobolectricUtil.runAllBackgroundAndUi();
         verify(mObserver).run(); // The first full load notifies, also with no web apps.
+
+        // The load in deferred startup comes later. It loads nothing new, so it does not notify.
+        WebappRegistry.warmUpSharedPrefs();
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(mObserver).run();
+
         assertEquals(AppInstallState.UNKNOWN, delegate.getAppInstallState(mTab)); // The query.
         RobolectricUtil.runAllBackgroundAndUi();
         verify(mObserver, times(2)).run();
