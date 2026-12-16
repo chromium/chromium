@@ -14,11 +14,11 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/process/process.h"
-#include "base/strings/cstring_view.h"
 #include "base/strings/string_view_util.h"
 #include "base/timer/timer.h"
 #include "base/trace_event/trace_event.h"
 #include "base/trace_event/traced_value.h"
+#include "base/values.h"
 #include "components/ui_devtools/connector_delegate.h"
 #include "components/ui_devtools/devtools_base_agent.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -28,7 +28,6 @@
 #include "services/tracing/public/cpp/tracing_features.h"
 #include "services/tracing/public/mojom/constants.mojom.h"
 #include "services/tracing/public/mojom/perfetto_service.mojom.h"
-#include "third_party/inspector_protocol/crdtp/json.h"
 
 namespace ui_devtools {
 
@@ -298,53 +297,27 @@ TracingAgent::TracingAgent(std::unique_ptr<ConnectorDelegate> connector)
 
 TracingAgent::~TracingAgent() = default;
 
-namespace {
-class TracingNotification : public crdtp::Serializable {
- public:
-  explicit TracingNotification(std::string json) : json_(std::move(json)) {}
-
-  void AppendSerialized(std::vector<uint8_t>* out) const override {
-    crdtp::Status status =
-        crdtp::json::ConvertJSONToCBOR(crdtp::SpanFrom(json_), out);
-    DCHECK(status.ok()) << status.ToASCIIString();
+void TracingAgent::EmitTraceEvents(std::vector<base::DictValue> parsed_events) {
+  if (parsed_events.empty()) {
+    return;
   }
 
- private:
-  std::string json_;
-};
-}  // namespace
+  auto events = std::make_unique<protocol::Array<protocol::DictionaryValue>>();
+  events->reserve(parsed_events.size());
+  for (base::DictValue& event : parsed_events) {
+    events->push_back(std::make_unique<base::DictValue>(std::move(event)));
+  }
+  frontend()->dataCollected(std::move(events));
+}
 
 void TracingAgent::OnTraceDataCollected(
     std::unique_ptr<std::string> trace_fragment) {
-  const std::string valid_trace_fragment =
-      UpdateTraceDataBuffer(*trace_fragment);
-  if (valid_trace_fragment.empty())
-    return;
-
-  // Hand-craft protocol notification message so we can substitute JSON
-  // that we already got as string as a bare object, not a quoted string.
-  std::string message(
-      "{ \"method\": \"Tracing.dataCollected\", \"params\": { \"value\": [");
-  const size_t messageSuffixSize = 10;
-  message.reserve(message.size() + valid_trace_fragment.size() +
-                  messageSuffixSize - trace_data_buffer_state_.offset);
-  message.append(base::cstring_view(valid_trace_fragment)
-                     .substr(trace_data_buffer_state_.offset)
-                     .data());
-  message += "] } }";
-  frontend()->sendRawNotification(
-      std::make_unique<TracingNotification>(std::move(message)));
+  EmitTraceEvents(trace_event_parser_.Append(*trace_fragment));
 }
 
 void TracingAgent::OnTraceComplete() {
-  if (!trace_data_buffer_state_.data.empty())
-    OnTraceDataCollected(std::make_unique<std::string>(""));
-
-  DCHECK(trace_data_buffer_state_.data.empty());
-  DCHECK_EQ(0u, trace_data_buffer_state_.pos);
-  DCHECK_EQ(0, trace_data_buffer_state_.open_braces);
-  DCHECK(!trace_data_buffer_state_.in_string);
-  DCHECK(!trace_data_buffer_state_.slashed);
+  EmitTraceEvents(trace_event_parser_.Flush());
+  trace_event_parser_.Reset();
 
   bool data_loss = perfetto_session_->HasDataLossOccurred();
   perfetto_session_.reset();
@@ -389,8 +362,7 @@ Response TracingAgent::end() {
     return Response::ServerError("Tracing failed");
 
   scoped_refptr<DevToolsTraceEndpointProxy> endpoint;
-  // Reset the trace data buffer state.
-  trace_data_buffer_state_ = TracingAgent::TraceDataBufferState();
+  trace_event_parser_.Reset();
   endpoint = new DevToolsTraceEndpointProxy(weak_factory_.GetWeakPtr());
   StopTracing(endpoint, tracing::mojom::kChromeTraceEventLabel);
 
@@ -491,64 +463,6 @@ void TracingAgent::StopTracing(
   perfetto_session_->DisableTracing(agent_label, endpoint);
   did_initiate_recording_ = false;
   g_any_agent_tracing = false;
-}
-
-std::string TracingAgent::UpdateTraceDataBuffer(
-    const std::string& trace_fragment) {
-  size_t end = 0;
-  size_t last_open = 0;
-  TraceDataBufferState& state = trace_data_buffer_state_;
-  state.offset = 0;
-  bool update_offset = state.open_braces == 0;
-  for (; state.pos < trace_fragment.size(); ++state.pos) {
-    char c = trace_fragment[state.pos];
-    switch (c) {
-      case '{':
-        if (!state.in_string && !state.slashed) {
-          state.open_braces++;
-          if (state.open_braces == 1) {
-            last_open = state.data.size() + state.pos;
-            if (update_offset) {
-              state.offset = last_open;
-              update_offset = false;
-            }
-          }
-        }
-        break;
-      case '}':
-        if (!state.in_string && !state.slashed) {
-          DCHECK_GT(state.open_braces, 0);
-          state.open_braces--;
-          if (state.open_braces == 0)
-            end = state.data.size() + state.pos + 1;
-        }
-        break;
-      case '"':
-        if (!state.slashed)
-          state.in_string = !state.in_string;
-        break;
-      case 'u':
-        if (state.slashed)
-          state.pos += 4;
-        break;
-    }
-
-    if (state.in_string && c == '\\') {
-      state.slashed = !state.slashed;
-    } else {
-      state.slashed = false;
-    }
-  }
-
-  // Next starting position is usually 0 except when we are in the middle of
-  // processing a unicode character, i.e. \uxxxx.
-  state.pos -= trace_fragment.size();
-
-  std::string complete_str = state.data + trace_fragment;
-  state.data = complete_str.substr(std::max(end, last_open));
-
-  complete_str.resize(end);
-  return complete_str;
 }
 
 }  // namespace ui_devtools

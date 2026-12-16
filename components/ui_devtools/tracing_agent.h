@@ -8,12 +8,15 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/trace_event/trace_config.h"
+#include "base/values.h"
 #include "components/ui_devtools/devtools_base_agent.h"
 #include "components/ui_devtools/tracing.h"
+#include "services/tracing/public/cpp/trace_json_event_parser.h"
 
 namespace base {
 class RepeatingTimer;
@@ -56,22 +59,7 @@ class UI_DEVTOOLS_EXPORT TracingAgent
   class DevToolsTraceEndpointProxy;
   class PerfettoTracingSession;
 
-  struct TraceDataBufferState {
-   public:
-    std::string data;
-    size_t pos = 0;
-    int open_braces = 0;
-    bool in_string = false;
-    bool slashed = false;
-    size_t offset = 0;
-  };
-
-  // Returns the longest prefix of |trace_fragment| that is a valid list and
-  // stores the rest (tail) to be used in subsequent calls. This returns the
-  // longest prefix of the tail prepended to |trace_fragment| next time. Assumes
-  // that the input is a potentially incomplete string representation of a comma
-  // separated list of JSON objects.
-  std::string UpdateTraceDataBuffer(const std::string& trace_fragment);
+  void EmitTraceEvents(std::vector<base::DictValue> parsed_events);
 
   // Sets TraceConfig to only collect trace events for the specified processes
   // in this method. Currently, only the browser process is specified. Starts
@@ -110,7 +98,7 @@ class UI_DEVTOOLS_EXPORT TracingAgent
   double buffer_usage_reporting_interval_ = 0;
   base::trace_event::TraceConfig trace_config_;
   std::unique_ptr<PerfettoTracingSession> perfetto_session_;
-  TraceDataBufferState trace_data_buffer_state_;
+  tracing::TraceJsonEventParser trace_event_parser_;
   base::WeakPtrFactory<TracingAgent> weak_factory_{this};
 };
 

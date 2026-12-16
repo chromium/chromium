@@ -110,6 +110,7 @@ source_set("tests") {
       "public/cpp/perfetto/traced_value_proto_writer_unittest.cc",
       "public/cpp/perfetto/track_name_recorder_unittest.cc",
       "public/cpp/stack_sampling/tracing_sampler_profiler_unittest.cc",
+      "public/cpp/trace_json_event_parser_unittest.cc",
       "public/cpp/trace_startup_shared_memory_unittest.cc",
     ]
   }
@@ -141,6 +142,9 @@ source_set("tests") {
     deps += [
       ":lib",
       ":test_utils",
+      "//third_party/perfetto/include/perfetto/ext/trace_processor:export_json",
+      "//third_party/perfetto/include/perfetto/trace_processor:basic_types",
+      "//third_party/perfetto/include/perfetto/trace_processor:storage",
     ]
   }
 

@@ -16,6 +16,7 @@
 #include "services/tracing/public/cpp/perfetto/perfetto_data_source_names.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/inspector_protocol/crdtp/json.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace content {
@@ -103,13 +104,6 @@ class TracingHandlerTest : public testing::Test,
 
   void TearDown() override { tracing_handler_.reset(); }
 
-  std::string GetValidTraceFragment(const std::string& trace_fragment) {
-    const std::string valid_trace_fragment =
-        tracing_handler_->UpdateTraceDataBuffer(trace_fragment);
-    return valid_trace_fragment.substr(
-        tracing_handler_->trace_data_buffer_state_.offset);
-  }
-
   perfetto::TraceConfig GetTraceConfig() {
     return tracing_handler_->trace_config_;
   }
@@ -146,37 +140,6 @@ TEST_P(TracingHandlerTest, GetTraceConfigFromDevToolsConfig) {
       TracingHandler::GetTraceConfigFromDevToolsConfig(devtools_config);
 
   EXPECT_STREQ(kCustomTraceConfigString, trace_config.ToString().c_str());
-}
-
-TEST_P(TracingHandlerTest, SimpleGetValidTraceFragment) {
-  // No prefix is valid.
-  EXPECT_EQ("", GetValidTraceFragment("{pid: 1, "));
-
-  // The longest valid prefix of "{pid: 1, args: {}}, {pid: 2" is
-  // "{pid: 1, args: {}}".
-  EXPECT_EQ("{pid: 1, args: {}}", GetValidTraceFragment("args: {}}, {pid: 2"));
-
-  EXPECT_EQ("{pid: 2}, {pid: 3}", GetValidTraceFragment("}, {pid: 3}"));
-}
-
-TEST_P(TracingHandlerTest, GetValidTraceFragmentBreakBeforeComma) {
-  EXPECT_EQ("{pid: 1}", GetValidTraceFragment("{pid: 1}"));
-  // The comma should be ignored.
-  EXPECT_EQ("{pid: 2}", GetValidTraceFragment(",{pid: 2}"));
-}
-
-TEST_P(TracingHandlerTest, ComplexGetValidTraceFragment) {
-  const std::string chunk1 = "{\"pid\":1,\"args\":{\"key\":\"}\"},\"tid\":1}";
-  const std::string chunk2 =
-      "{\"pid\":2,\"args\":{\"key\":{\"key\":\"\\\"t}\"},\"key2\":2},\"tid\":"
-      "2}";
-  const std::string trace_data = chunk1 + "," + chunk2;
-
-  EXPECT_EQ("", GetValidTraceFragment(trace_data.substr(0, chunk1.size() - 1)));
-  EXPECT_EQ(chunk1, GetValidTraceFragment(trace_data.substr(
-                        chunk1.size() - 1, trace_data.size() - chunk1.size())));
-  EXPECT_EQ(chunk2,
-            GetValidTraceFragment(trace_data.substr(trace_data.size() - 1, 1)));
 }
 
 TEST_P(TracingHandlerTest, ProcessFilterAppendsPids) {
@@ -346,6 +309,70 @@ TEST_P(TracingHandlerTest, StartDropsClientFilters) {
     EXPECT_THAT(config.data_sources()[0].producer_name_filter(),
                 testing::Contains("org.chromium-0"));
   }
+}
+
+namespace {
+
+class RecordingFrontendChannel : public FrontendChannel {
+ public:
+  void SendProtocolResponse(int call_id,
+                            std::unique_ptr<Serializable> message) override {}
+  void SendProtocolNotification(
+      std::unique_ptr<Serializable> message) override {
+    notifications_.push_back(message->Serialize());
+  }
+  void FlushProtocolNotifications() override {}
+
+  const std::vector<std::vector<uint8_t>>& notifications() const {
+    return notifications_;
+  }
+
+ private:
+  std::vector<std::vector<uint8_t>> notifications_;
+};
+
+}  // namespace
+
+TEST_P(TracingHandlerTest, UntrustedTraceJsonIsValidatedAndCannotInjectCdp) {
+  RecordingFrontendChannel channel;
+  UberDispatcher dispatcher(&channel);
+  tracing_handler()->Wire(&dispatcher);
+
+  // Valid event produces one typed Tracing.dataCollected notification.
+  tracing_handler()->OnTraceDataCollected(
+      std::make_unique<std::string>(R"({"name":"ok","ph":"I","ts":1},)"
+                                    "\n"));
+  ASSERT_EQ(channel.notifications().size(), 1u);
+
+  std::string json;
+  ASSERT_TRUE(crdtp::json::ConvertCBORToJSON(
+                  crdtp::SpanFrom(channel.notifications()[0]), &json)
+                  .ok());
+  std::optional<base::DictValue> notification =
+      base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
+  ASSERT_TRUE(notification);
+  EXPECT_EQ(notification->FindStr("method"), "Tracing.dataCollected");
+  const base::ListValue* value =
+      notification->FindListByDottedPath("params.value");
+  ASSERT_TRUE(value);
+  ASSERT_EQ(value->size(), 1u);
+  const base::DictValue* event = (*value)[0].GetIfDict();
+  ASSERT_TRUE(event);
+  EXPECT_EQ(event->FindStr("name"), "ok");
+  EXPECT_EQ(event->FindStr("ph"), "I");
+  EXPECT_EQ(event->FindInt("ts"), 1);
+
+  // CDP / JSON envelope injection attempt must be rejected without crashing.
+  tracing_handler()->OnTraceDataCollected(std::make_unique<std::string>(
+      R"({}],"method":"Evil.event","params":{"x":[{}]}},)"
+      "\n"));
+  EXPECT_EQ(channel.notifications().size(), 1u);
+
+  // Subsequent valid events are dropped after corruption.
+  tracing_handler()->OnTraceDataCollected(std::make_unique<std::string>(
+      R"({"name":"after_corrupt","ph":"I","ts":2},)"
+      "\n"));
+  EXPECT_EQ(channel.notifications().size(), 1u);
 }
 
 INSTANTIATE_TEST_SUITE_P(All, TracingHandlerTest, testing::Bool());
