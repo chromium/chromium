@@ -306,10 +306,11 @@ chromium-metrics-reviews@google.com.
     critical user journey.
 
     Triggered: The request to show the survey was sent to the HaTS service (this
-    happens immediately upon journey completion). Shown: The survey was
-    successfully displayed to the user (confirmed via success callback). Failed:
-    The survey request failed or was rejected by the HaTS service (e.g. due to
-    rate limiting or cooldown).
+    happens upon journey completion or eligible exit-branch abandonment within
+    the configured dwell window). Shown: The survey was successfully displayed
+    to the user (confirmed via success callback). Failed: The survey request
+    failed or was rejected by the HaTS service (e.g. due to rate limiting or
+    cooldown).
   </summary>
   <token key="JourneyName" variants="JourneyNames"/>
 </histogram>
@@ -330,8 +331,9 @@ chromium-metrics-reviews@google.com.
   <owner>dljames@chromium.org</owner>
   <owner>top-chrome-desktop-ui@google.com</owner>
   <summary>
-    Records the final outcome (Completed, Aborted, or Timed out) of the
-    {JourneyName} critical user journey.
+    Records the final outcome of the {JourneyName} critical user journey
+    (Completed, Aborted, Timed out, Abandoned via exit branch, or exit branch
+    reached below/above the configured dwell-time bounds).
   </summary>
   <token key="JourneyName" variants="JourneyNames"/>
 </histogram>

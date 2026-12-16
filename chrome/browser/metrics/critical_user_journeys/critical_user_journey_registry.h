@@ -31,7 +31,7 @@ enum class PinExtensionJourneySteps {
   // kExtensionsMenuButtonClicked = 1,  // Obsolete.
   kPinExtensionsViaMenuItem = 2,
   kPinExtensionsViaSidePanelPinButton = 3,
-  // Value 4 is reserved for an in-flight dismissal step (crrev.com/c/8665332).
+  kDismissExtensionsMenu = 4,
   kExtensionsMenuShown = 5,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/critical_user_journeys/enums.xml:PinExtensionJourneySteps)
@@ -68,6 +68,7 @@ enum class ViewDownloadedFileFromAppMenuJourneySteps {
   // kAppMenuButtonClicked = 2,  // Obsolete.
   kDownloadsMenuItemClicked = 3,
   kDownloadedFileClicked = 4,
+  kCloseDownloadsPageWithoutOpen = 5,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/critical_user_journeys/enums.xml:ViewDownloadedFileFromAppMenuJourneySteps)
 
@@ -147,6 +148,8 @@ enum class SplitViewJourneySteps {
 enum class TabSearchJourneySteps {
   // kOpenTabSearch = 1,  // Obsolete.
   kTabSearchBubbleShown = 2,
+  kTabSearchActionTaken = 3,
+  kDismissTabSearchNoAction = 4,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/critical_user_journeys/enums.xml:TabSearchJourneySteps)
 

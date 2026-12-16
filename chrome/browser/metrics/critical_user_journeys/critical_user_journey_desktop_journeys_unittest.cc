@@ -12,10 +12,12 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
+#include "base/metrics/statistics_recorder.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "chrome/browser/browsing_data/browsing_data_important_sites_util.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey.h"
@@ -47,6 +49,8 @@ namespace metrics {
 namespace {
 constexpr ui::ElementContext kTestContext =
     ui::ElementContext::CreateFakeContextForTesting(1);
+constexpr ui::ElementContext kSecondTestContext =
+    ui::ElementContext::CreateFakeContextForTesting(2);
 }  // namespace
 
 // Tests the desktop production journeys registered by
@@ -64,6 +68,58 @@ class CriticalUserJourneyProductionJourneysTest : public testing::Test {
     testing::Test::SetUp();
     HatsServiceFactory::GetInstance()->SetTestingFactory(
         &profile_, base::BindRepeating(&BuildMockHatsService));
+    ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile_));
+  }
+
+  MockHatsService* mock_hats() {
+    return static_cast<MockHatsService*>(HatsServiceFactory::GetForProfile(
+        &profile_, /*create_if_necessary=*/true));
+  }
+
+  void NotifyCustomEvent(ui::TrackedElement* element,
+                         ui::CustomElementEventType event_type) {
+    ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(element,
+                                                                  event_type);
+  }
+
+  [[nodiscard]] base::test::TestFuture<SurveyStringData> ExpectSurveyLaunch(
+      std::string_view trigger) {
+    base::test::TestFuture<SurveyStringData> survey_future;
+    EXPECT_CALL(*mock_hats(),
+                LaunchSurvey(std::string(trigger), testing::_, testing::_,
+                             testing::_, testing::_, testing::_, testing::_))
+        .WillOnce([on_launch = survey_future.GetCallback()](
+                      const std::string&, base::OnceClosure success_cb,
+                      base::OnceClosure, const SurveyBitsData&,
+                      const SurveyStringData& psd,
+                      const std::optional<std::string>&,
+                      const HatsService::SurveyOptions&) mutable {
+          std::move(success_cb).Run();
+          std::move(on_launch).Run(psd);
+          return HatsService::LaunchError::kNone;
+        });
+    return survey_future;
+  }
+
+  void ExpectNoSurveyLaunch() {
+    EXPECT_CALL(*mock_hats(), LaunchSurvey).Times(0);
+  }
+
+  template <typename Action>
+  void RunAndWaitForHistogram(std::string_view histogram_name,
+                              Action&& action) {
+    base::StatisticsRecorder::HistogramWaiter waiter(histogram_name);
+    std::forward<Action>(action)();
+    waiter.Wait();
+  }
+
+  // `kShown` journey triggers enter `InteractionSequence::WithInitialElement()`
+  // asynchronously, so wait for Step 0's `StepReached` sample before advancing
+  // `MOCK_TIME` or dispatching follow-up events (`kActivated` triggers record
+  // Step 0 synchronously in `CriticalUserJourneySession::BuildSequence()`).
+  void ShowAndWaitForStep(ui::test::TestElement& element,
+                          std::string_view step_reached_histogram) {
+    RunAndWaitForHistogram(step_reached_histogram, [&] { element.Show(); });
   }
 
  protected:
@@ -157,55 +213,205 @@ TEST_F(CriticalUserJourneyProductionJourneysTest,
 
 TEST_F(CriticalUserJourneyProductionJourneysTest,
        TabSearchJourneyStartsOnBubbleShownAndIgnoresToggleButton) {
-  ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile_));
-
   base::HistogramTester histograms;
+  ui::test::TestElement browser_view(kBrowserViewElementId, kTestContext);
+  browser_view.Show();
   ui::test::TestElement button(kTabSearchButtonElementId, kTestContext);
   button.Show();
 
   // Clicking the toggle button alone (e.g., to close Tab Search) must not
   // start a phantom journey.
   button.Activate();
-  task_environment_.FastForwardBy(base::Milliseconds(10));
   histograms.ExpectTotalCount("CriticalUserJourney.TabSearchJourney.Result", 0);
   histograms.ExpectTotalCount(
       "CriticalUserJourney.TabSearchJourney.StepReached", 0);
 
-  // Showing the Tab Search bubble directly starts and completes the journey.
+  // Showing the Tab Search bubble starts the journey without completing it.
   ui::test::TestElement bubble(kTabSearchBubbleElementId, kTestContext);
-  bubble.Show();
-  task_environment_.FastForwardBy(base::Milliseconds(10));
+  ShowAndWaitForStep(bubble,
+                     "CriticalUserJourney.TabSearchJourney.StepReached");
 
   histograms.ExpectUniqueSample(
       "CriticalUserJourney.TabSearchJourney.StepReached",
       static_cast<int>(TabSearchJourneySteps::kTabSearchBubbleShown), 1);
+  histograms.ExpectTotalCount("CriticalUserJourney.TabSearchJourney.Result", 0);
+
+  // Taking an action completes the journey and launches HaTS.
+  auto survey_future = ExpectSurveyLaunch(kHatsSurveyTriggerTabSearchJourney);
+  NotifyCustomEvent(&browser_view, kTabSearchActionTakenEventId);
+  SurveyStringData captured_psd = survey_future.Take();
+
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.TabSearchJourney.StepReached",
+      static_cast<int>(TabSearchJourneySteps::kTabSearchActionTaken), 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.TabSearchJourney.Step2ToStep3Duration", 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.TabSearchJourney.OverallDuration", 1);
   histograms.ExpectUniqueSample(
       "CriticalUserJourney.TabSearchJourney.Result",
       CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+  EXPECT_EQ(captured_psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeCompleted);
+  EXPECT_EQ(captured_psd[kCujJourneyNameKey], "TabSearchJourney");
+}
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       TabSearchJourneyNoActionBelowMinDwellSuppressesHats) {
+  ExpectNoSurveyLaunch();
+
+  base::HistogramTester histograms;
+  ui::test::TestElement browser_view(kBrowserViewElementId, kTestContext);
+  browser_view.Show();
+  ui::test::TestElement bubble(kTabSearchBubbleElementId, kTestContext);
+  ShowAndWaitForStep(bubble,
+                     "CriticalUserJourney.TabSearchJourney.StepReached");
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  RunAndWaitForHistogram("CriticalUserJourney.TabSearchJourney.Result", [&] {
+    bubble.Hide();
+    NotifyCustomEvent(&browser_view, kTabSearchClosedNoActionEventId);
+  });
+
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.TabSearchJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kAbandonedBelowDwell, 1);
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.TabSearchJourney.StepAborted",
+      static_cast<int>(TabSearchJourneySteps::kDismissTabSearchNoAction), 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.TabSearchJourney.Step2ToStep4Duration", 0);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.TabSearchJourney.OverallDuration", 0);
+}
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       TabSearchJourneyNoActionAtMinDwellAbandonsAndIsolatesWindows) {
+  auto survey_future = ExpectSurveyLaunch(kHatsSurveyTriggerTabSearchJourney);
+
+  base::HistogramTester histograms;
+  ui::test::TestElement browser_view_1(kBrowserViewElementId, kTestContext);
+  browser_view_1.Show();
+  ui::test::TestElement browser_view_2(kBrowserViewElementId,
+                                       kSecondTestContext);
+  browser_view_2.Show();
+
+  ui::test::TestElement bubble(kTabSearchBubbleElementId, kTestContext);
+  ShowAndWaitForStep(bubble,
+                     "CriticalUserJourney.TabSearchJourney.StepReached");
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  // Events in a different browser window must not complete or abandon this
+  // session. Advancing the second half of the 2s dwell flushes any queued
+  // InteractionSequence transitions before checking the zero count.
+  NotifyCustomEvent(&browser_view_2, kTabSearchActionTakenEventId);
+  NotifyCustomEvent(&browser_view_2, kTabSearchClosedNoActionEventId);
+  task_environment_.FastForwardBy(base::Seconds(1));
+  histograms.ExpectTotalCount("CriticalUserJourney.TabSearchJourney.Result", 0);
+
+  bubble.Hide();
+  NotifyCustomEvent(&browser_view_1, kTabSearchClosedNoActionEventId);
+  SurveyStringData captured_psd = survey_future.Take();
+
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.TabSearchJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kAbandoned, 1);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.TabSearchJourney.StepReached",
+      static_cast<int>(TabSearchJourneySteps::kDismissTabSearchNoAction), 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.TabSearchJourney.Step2ToStep4Duration", 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.TabSearchJourney.OverallDuration", 0);
+  EXPECT_EQ(captured_psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeAbandoned);
+  EXPECT_EQ(captured_psd[kCujJourneyNameKey], "TabSearchJourney");
+}
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       TabSearchJourneyReshownBubbleStartsFreshSession) {
+  ui::test::TestElement browser_view(kBrowserViewElementId, kTestContext);
+  browser_view.Show();
+  ui::test::TestElement bubble(kTabSearchBubbleElementId, kTestContext);
+
+  // First show hides after 1.5s without an action or no-action close event.
+  // Re-showing 0.5s later silently preempts it and resets the dwell timer, so
+  // closing 1s later (3s after the first show) still falls below the 2s
+  // minimum dwell.
+  {
+    base::HistogramTester histograms;
+    ExpectNoSurveyLaunch();
+
+    ShowAndWaitForStep(bubble,
+                       "CriticalUserJourney.TabSearchJourney.StepReached");
+    task_environment_.FastForwardBy(base::Milliseconds(1500));
+    bubble.Hide();
+    task_environment_.FastForwardBy(base::Milliseconds(500));
+    histograms.ExpectTotalCount("CriticalUserJourney.TabSearchJourney.Result",
+                                0);
+
+    ShowAndWaitForStep(bubble,
+                       "CriticalUserJourney.TabSearchJourney.StepReached");
+    task_environment_.FastForwardBy(base::Seconds(1));
+    RunAndWaitForHistogram("CriticalUserJourney.TabSearchJourney.Result", [&] {
+      bubble.Hide();
+      NotifyCustomEvent(&browser_view, kTabSearchClosedNoActionEventId);
+    });
+    testing::Mock::VerifyAndClearExpectations(mock_hats());
+
+    histograms.ExpectUniqueSample(
+        "CriticalUserJourney.TabSearchJourney.Result",
+        CriticalUserJourneySession::JourneyResult::kAbandonedBelowDwell, 1);
+    histograms.ExpectBucketCount(
+        "CriticalUserJourney.TabSearchJourney.StepReached",
+        static_cast<int>(TabSearchJourneySteps::kTabSearchBubbleShown), 2);
+  }
+
+  // Showing the bubble again starts a fresh session that can complete cleanly.
+  {
+    base::HistogramTester histograms;
+    auto survey_future = ExpectSurveyLaunch(kHatsSurveyTriggerTabSearchJourney);
+
+    ShowAndWaitForStep(bubble,
+                       "CriticalUserJourney.TabSearchJourney.StepReached");
+    NotifyCustomEvent(&browser_view, kTabSearchActionTakenEventId);
+    SurveyStringData captured_psd = survey_future.Take();
+
+    histograms.ExpectBucketCount(
+        "CriticalUserJourney.TabSearchJourney.StepReached",
+        static_cast<int>(TabSearchJourneySteps::kTabSearchBubbleShown), 1);
+    histograms.ExpectBucketCount(
+        "CriticalUserJourney.TabSearchJourney.StepReached",
+        static_cast<int>(TabSearchJourneySteps::kTabSearchActionTaken), 1);
+    histograms.ExpectUniqueSample(
+        "CriticalUserJourney.TabSearchJourney.Result",
+        CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+    EXPECT_EQ(captured_psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeCompleted);
+    EXPECT_EQ(captured_psd[kCujJourneyNameKey], "TabSearchJourney");
+  }
 }
 
 TEST_F(CriticalUserJourneyProductionJourneysTest,
        PinExtensionJourneyStartsOnMenuShownAndIgnoresToggleButton) {
-  ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile_));
-
   base::HistogramTester histograms;
+  ui::test::TestElement browser_view(kBrowserViewElementId, kTestContext);
+  browser_view.Show();
   ui::test::TestElement button(kExtensionsMenuButtonElementId, kTestContext);
   button.Show();
 
   // Clicking the toggle button alone (e.g., to close the menu) must not start
   // a phantom journey.
   button.Activate();
-  task_environment_.FastForwardBy(base::Milliseconds(10));
   histograms.ExpectTotalCount(
       "CriticalUserJourney.PinExtensionJourney.StepReached", 0);
 
   // Showing the extensions menu bubble starts the journey, and pinning an
   // extension completes it.
   ui::test::TestElement bubble(kExtensionsMenuBubbleElementId, kTestContext);
-  bubble.Show();
-  ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
-      &bubble, kExtensionsMenuPinExtensionsEventId);
-  task_environment_.FastForwardBy(base::Milliseconds(10));
+  ShowAndWaitForStep(bubble,
+                     "CriticalUserJourney.PinExtensionJourney.StepReached");
+  auto survey_future =
+      ExpectSurveyLaunch(kHatsSurveyTriggerPinExtensionJourney);
+  NotifyCustomEvent(&browser_view, kExtensionsMenuPinExtensionsEventId);
+  SurveyStringData captured_psd = survey_future.Take();
 
   histograms.ExpectBucketCount(
       "CriticalUserJourney.PinExtensionJourney.StepReached",
@@ -213,9 +419,125 @@ TEST_F(CriticalUserJourneyProductionJourneysTest,
   histograms.ExpectBucketCount(
       "CriticalUserJourney.PinExtensionJourney.StepReached",
       static_cast<int>(PinExtensionJourneySteps::kPinExtensionsViaMenuItem), 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.PinExtensionJourney.Step5ToStep2Duration", 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.PinExtensionJourney.OverallDuration", 1);
   histograms.ExpectUniqueSample(
       "CriticalUserJourney.PinExtensionJourney.Result",
       CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+  EXPECT_EQ(captured_psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeCompleted);
+  EXPECT_EQ(captured_psd[kCujJourneyNameKey], "PinExtensionJourney");
+}
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       PinExtensionJourneyDismissalBelowMinDwellSuppressesHats) {
+  ExpectNoSurveyLaunch();
+
+  base::HistogramTester histograms;
+  ui::test::TestElement browser_view(kBrowserViewElementId, kTestContext);
+  browser_view.Show();
+  ui::test::TestElement bubble(kExtensionsMenuBubbleElementId, kTestContext);
+  ShowAndWaitForStep(bubble,
+                     "CriticalUserJourney.PinExtensionJourney.StepReached");
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  RunAndWaitForHistogram("CriticalUserJourney.PinExtensionJourney.Result", [&] {
+    bubble.Hide();
+    NotifyCustomEvent(&browser_view, kExtensionsMenuDismissedEventId);
+  });
+
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.PinExtensionJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kAbandonedBelowDwell, 1);
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.PinExtensionJourney.StepAborted",
+      static_cast<int>(PinExtensionJourneySteps::kDismissExtensionsMenu), 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.PinExtensionJourney.Step5ToStep4Duration", 0);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.PinExtensionJourney.OverallDuration", 0);
+}
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       PinExtensionJourneyDismissalAtMinDwellAbandonsAndIsolatesWindows) {
+  auto survey_future =
+      ExpectSurveyLaunch(kHatsSurveyTriggerPinExtensionJourney);
+
+  base::HistogramTester histograms;
+  ui::test::TestElement browser_view_1(kBrowserViewElementId, kTestContext);
+  browser_view_1.Show();
+  ui::test::TestElement browser_view_2(kBrowserViewElementId,
+                                       kSecondTestContext);
+  browser_view_2.Show();
+
+  ui::test::TestElement bubble(kExtensionsMenuBubbleElementId, kTestContext);
+  ShowAndWaitForStep(bubble,
+                     "CriticalUserJourney.PinExtensionJourney.StepReached");
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  // Events in a different browser window must not end this session. Advancing
+  // the second half of the 2s dwell flushes any queued InteractionSequence
+  // transitions before checking the zero count.
+  NotifyCustomEvent(&browser_view_2, kExtensionsMenuPinExtensionsEventId);
+  NotifyCustomEvent(&browser_view_2, kExtensionsSidePanelPinExtensionsEventId);
+  NotifyCustomEvent(&browser_view_2, kExtensionsMenuDismissedEventId);
+  task_environment_.FastForwardBy(base::Seconds(1));
+  histograms.ExpectTotalCount("CriticalUserJourney.PinExtensionJourney.Result",
+                              0);
+
+  bubble.Hide();
+  NotifyCustomEvent(&browser_view_1, kExtensionsMenuDismissedEventId);
+  SurveyStringData captured_psd = survey_future.Take();
+
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.PinExtensionJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kAbandoned, 1);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.PinExtensionJourney.StepReached",
+      static_cast<int>(PinExtensionJourneySteps::kDismissExtensionsMenu), 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.PinExtensionJourney.Step5ToStep4Duration", 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.PinExtensionJourney.OverallDuration", 0);
+  EXPECT_EQ(captured_psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeAbandoned);
+  EXPECT_EQ(captured_psd[kCujJourneyNameKey], "PinExtensionJourney");
+}
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       PinExtensionJourneySidePanelPinCompletesAfterMenuHides) {
+  // When the menu closes to open an extension side panel (without emitting
+  // `kExtensionsMenuDismissedEventId`), hiding the menu bubble must not abort
+  // the session before the side panel pin button completes it.
+  auto survey_future =
+      ExpectSurveyLaunch(kHatsSurveyTriggerPinExtensionJourney);
+
+  base::HistogramTester histograms;
+  ui::test::TestElement browser_view(kBrowserViewElementId, kTestContext);
+  browser_view.Show();
+  ui::test::TestElement bubble(kExtensionsMenuBubbleElementId, kTestContext);
+  ShowAndWaitForStep(bubble,
+                     "CriticalUserJourney.PinExtensionJourney.StepReached");
+
+  bubble.Hide();
+  task_environment_.FastForwardBy(base::Seconds(3));
+  NotifyCustomEvent(&browser_view, kExtensionsSidePanelPinExtensionsEventId);
+  SurveyStringData completed_psd = survey_future.Take();
+
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.PinExtensionJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.PinExtensionJourney.StepReached",
+      static_cast<int>(
+          PinExtensionJourneySteps::kPinExtensionsViaSidePanelPinButton),
+      1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.PinExtensionJourney.Step5ToStep3Duration", 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.PinExtensionJourney.OverallDuration", 1);
+  EXPECT_EQ(completed_psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeCompleted);
+  EXPECT_EQ(completed_psd[kCujJourneyNameKey], "PinExtensionJourney");
 }
 
 TEST_F(CriticalUserJourneyProductionJourneysTest,
@@ -676,6 +998,94 @@ TEST_F(CriticalUserJourneyProductionJourneysTest,
   EXPECT_EQ(captured_psd[kCujJourneyNameKey],
             "ViewDownloadedFileFromAppMenuJourney");
   EXPECT_EQ(captured_psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeCompleted);
+}
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       ViewDownloadedFileFromAppMenuDismissalBelowMinDwellSuppressesHats) {
+  ExpectNoSurveyLaunch();
+
+  base::HistogramTester histograms;
+  ui::test::TestElement browser_element(kBrowserViewElementId, kTestContext);
+  browser_element.Show();
+  ui::test::TestElement downloads_item(AppMenuModel::kDownloadsMenuItem,
+                                       kTestContext);
+  downloads_item.Show();
+  downloads_item.Activate();
+  downloads_item.Hide();
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  RunAndWaitForHistogram(
+      "CriticalUserJourney.ViewDownloadedFileFromAppMenuJourney.Result", [&] {
+        NotifyCustomEvent(&browser_element, kDownloadsPageClosedNoOpenEventId);
+      });
+
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.ViewDownloadedFileFromAppMenuJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kAbandonedBelowDwell, 1);
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.ViewDownloadedFileFromAppMenuJourney.StepAborted",
+      static_cast<int>(ViewDownloadedFileFromAppMenuJourneySteps::
+                           kCloseDownloadsPageWithoutOpen),
+      1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.ViewDownloadedFileFromAppMenuJourney."
+      "Step3ToStep5Duration",
+      0);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.ViewDownloadedFileFromAppMenuJourney."
+      "OverallDuration",
+      0);
+}
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       ViewDownloadedFileFromAppMenuDismissalAtMinDwellIsolatesWindows) {
+  auto survey_future = ExpectSurveyLaunch(kHatsSurveyTriggerDownloadJourney);
+
+  base::HistogramTester histograms;
+  ui::test::TestElement browser_element_1(kBrowserViewElementId, kTestContext);
+  browser_element_1.Show();
+  ui::test::TestElement browser_element_2(kBrowserViewElementId,
+                                          kSecondTestContext);
+  browser_element_2.Show();
+
+  ui::test::TestElement downloads_item(AppMenuModel::kDownloadsMenuItem,
+                                       kTestContext);
+  downloads_item.Show();
+  downloads_item.Activate();
+  downloads_item.Hide();
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  // Events in a different browser window must not end this session. Advancing
+  // the second half of the 2s dwell flushes any queued InteractionSequence
+  // transitions before checking the zero count.
+  NotifyCustomEvent(&browser_element_2, kDownloadedFileOpenedCustomEventId);
+  NotifyCustomEvent(&browser_element_2, kDownloadsPageClosedNoOpenEventId);
+  task_environment_.FastForwardBy(base::Seconds(1));
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.ViewDownloadedFileFromAppMenuJourney.Result", 0);
+
+  NotifyCustomEvent(&browser_element_1, kDownloadsPageClosedNoOpenEventId);
+  SurveyStringData captured_psd = survey_future.Take();
+
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.ViewDownloadedFileFromAppMenuJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kAbandoned, 1);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.ViewDownloadedFileFromAppMenuJourney.StepReached",
+      static_cast<int>(ViewDownloadedFileFromAppMenuJourneySteps::
+                           kCloseDownloadsPageWithoutOpen),
+      1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.ViewDownloadedFileFromAppMenuJourney."
+      "Step3ToStep5Duration",
+      1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.ViewDownloadedFileFromAppMenuJourney."
+      "OverallDuration",
+      0);
+  EXPECT_EQ(captured_psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeAbandoned);
+  EXPECT_EQ(captured_psd[kCujJourneyNameKey],
+            "ViewDownloadedFileFromAppMenuJourney");
 }
 
 class CriticalUserJourneyCustomizeChromeTest : public testing::Test {

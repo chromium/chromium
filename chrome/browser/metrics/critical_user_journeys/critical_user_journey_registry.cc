@@ -26,6 +26,16 @@
 
 namespace metrics {
 
+#if !BUILDFLAG(IS_ANDROID)
+namespace {
+
+// Minimum dwell before an explicit dismissal counts as intentional abandonment
+// (filtering out accidental opens or quick closes) and qualifies for HaTS.
+constexpr base::TimeDelta kDefaultExitBranchMinDwell = base::Seconds(2);
+
+}  // namespace
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 CriticalUserJourneyRegistry::CriticalUserJourneyRegistry() = default;
 CriticalUserJourneyRegistry::~CriticalUserJourneyRegistry() = default;
 
@@ -98,10 +108,15 @@ void CriticalUserJourneyRegistry::AddJourneys() {
                    ui::InteractionSequence::StepType::kActivated,
                    ViewDownloadedFileFromAppMenuJourneySteps::
                        kDownloadsMenuItemClicked)
-          .AddStep(
-              kDownloadedFileOpenedCustomEventId,
-              ui::InteractionSequence::StepType::kCustomEvent,
-              ViewDownloadedFileFromAppMenuJourneySteps::kDownloadedFileClicked)
+          .AddAnyOf({
+              Branch(kDownloadedFileOpenedCustomEventId,
+                     ViewDownloadedFileFromAppMenuJourneySteps::
+                         kDownloadedFileClicked),
+              Branch(kDownloadsPageClosedNoOpenEventId,
+                     ViewDownloadedFileFromAppMenuJourneySteps::
+                         kCloseDownloadsPageWithoutOpen)
+                  .SetExitBranch(kDefaultExitBranchMinDwell),
+          })
           .LaunchHatsSurveyOnCompletion(download_hats_params)
           .Build());
 
@@ -115,7 +130,10 @@ void CriticalUserJourneyRegistry::AddJourneys() {
                       PinExtensionJourneySteps::kPinExtensionsViaMenuItem),
                Branch(kExtensionsSidePanelPinExtensionsEventId,
                       PinExtensionJourneySteps::
-                          kPinExtensionsViaSidePanelPinButton)})
+                          kPinExtensionsViaSidePanelPinButton),
+               Branch(kExtensionsMenuDismissedEventId,
+                      PinExtensionJourneySteps::kDismissExtensionsMenu)
+                   .SetExitBranch(kDefaultExitBranchMinDwell)})
           .LaunchHatsSurveyOnCompletion(pin_extension_hats_params)
           .Build());
 
@@ -134,7 +152,7 @@ void CriticalUserJourneyRegistry::AddJourneys() {
                                 kDismissClearBrowsingDataDialogEventId,
                             ClearBrowsingHistoryJourneySteps::
                                 kDismissClearBrowsingDataDialog)
-                         .SetExitBranch(base::Milliseconds(2000))})
+                         .SetExitBranch(kDefaultExitBranchMinDwell)})
           .LaunchHatsSurveyOnCompletion(clear_browsing_history_hats_params)
           .Build());
 
@@ -151,7 +169,7 @@ void CriticalUserJourneyRegistry::AddJourneys() {
                      Branch(kCustomizeChromeClosedEventId,
                             CustomizeChromeJourneySteps::
                                 kSidePanelClosedWithoutCustomization)
-                         .SetExitBranch(base::Seconds(2))})
+                         .SetExitBranch(kDefaultExitBranchMinDwell)})
           .LaunchHatsSurveyOnCompletion(customize_chrome_hats_params)
           .Build());
 
@@ -189,7 +207,7 @@ void CriticalUserJourneyRegistry::AddJourneys() {
                             PrintPreviewJourneySteps::kPrintInitiated),
                      Branch(kPrintPreviewCancelledEventId,
                             PrintPreviewJourneySteps::kCancelled)
-                         .SetExitBranch(/*min_dwell=*/base::Seconds(2)),
+                         .SetExitBranch(kDefaultExitBranchMinDwell),
                      Branch(kPrintPreviewFailedEventId,
                             PrintPreviewJourneySteps::kPreviewFailed)
                          .SetExitBranch(),
@@ -259,19 +277,28 @@ void CriticalUserJourneyRegistry::AddJourneys() {
                Branch(kEditPdfExitedCleanEventId,
                       EditPdfJourneySteps::kExitedClean,
                       ui::InteractionSequence::ContextMode::kAny)
-                   .SetExitBranch(/*min_dwell=*/base::Seconds(2))})
+                   .SetExitBranch(kDefaultExitBranchMinDwell)})
           .LaunchHatsSurveyOnCompletion(edit_pdf_hats_params)
           .Build());
 #endif  // BUILDFLAG(ENABLE_PDF)
 
   // Tab Search
-  AddJourney(
-      CriticalUserJourney::Builder(&kTabSearchJourney)
-          .AddStep(kTabSearchBubbleElementId,
-                   ui::InteractionSequence::StepType::kShown,
-                   TabSearchJourneySteps::kTabSearchBubbleShown)
-          .LaunchHatsSurveyOnCompletion(tab_search_hats_params)
-          .Build());
+  // TODO(b/574458689): Wire Tab Search CUJ events in OrganizerPanelController
+  // before Organizer Panel ramps up (kTabSearchBubbleElementId aliases
+  // kOrganizerPanelElementId).
+  AddJourney(CriticalUserJourney::Builder(&kTabSearchJourney)
+                 .AddStep(kTabSearchBubbleElementId,
+                          ui::InteractionSequence::StepType::kShown,
+                          TabSearchJourneySteps::kTabSearchBubbleShown)
+                 .AddAnyOf({
+                     Branch(kTabSearchActionTakenEventId,
+                            TabSearchJourneySteps::kTabSearchActionTaken),
+                     Branch(kTabSearchClosedNoActionEventId,
+                            TabSearchJourneySteps::kDismissTabSearchNoAction)
+                         .SetExitBranch(kDefaultExitBranchMinDwell),
+                 })
+                 .LaunchHatsSurveyOnCompletion(tab_search_hats_params)
+                 .Build());
 
   // ChroMenu Search
   if (base::FeatureList::IsEnabled(features::kAppMenuGlowUp) &&
@@ -330,10 +357,10 @@ void CriticalUserJourneyRegistry::AddJourneys() {
                             FocusModeJourneySteps::kCompleted),
                      Branch(kFocusModeExitedInvoluntarilyEventId,
                             FocusModeJourneySteps::kExitedInvoluntarily)
-                         .SetExitBranch(base::Seconds(2)),
+                         .SetExitBranch(kDefaultExitBranchMinDwell),
                      Branch(kFocusModeExitedEarlyEventId,
                             FocusModeJourneySteps::kExitedEarly)
-                         .SetExitBranch(base::Seconds(2))})
+                         .SetExitBranch(kDefaultExitBranchMinDwell)})
           .LaunchHatsSurveyOnCompletion(focus_mode_hats_params)
           .Build());
 

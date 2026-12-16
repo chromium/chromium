@@ -124,6 +124,7 @@ This file defines enums used in Critical User Journey histograms.
   <int value="1" label="(obsolete) Clicked the extensions toolbar button"/>
   <int value="2" label="Pin extension via menu item"/>
   <int value="3" label="Pin the extension via the side panel pin button"/>
+  <int value="4" label="Dismiss extensions menu"/>
   <int value="5" label="Extensions menu shown"/>
 </enum>
 
@@ -250,6 +251,8 @@ This file defines enums used in Critical User Journey histograms.
 <enum name="TabSearchJourneySteps">
   <int value="1" label="(obsolete) Open Tab Search"/>
   <int value="2" label="Tab Search bubble shown"/>
+  <int value="3" label="Tab Search action taken"/>
+  <int value="4" label="Dismiss Tab Search no action"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h:TabSearchJourneySteps) -->
@@ -261,6 +264,7 @@ This file defines enums used in Critical User Journey histograms.
   <int value="2" label="(Obsolete) App menu button clicked"/>
   <int value="3" label="Downloads menu item clicked"/>
   <int value="4" label="Downloaded file clicked"/>
+  <int value="5" label="Close Downloads page without opening file"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h:ViewDownloadedFileFromAppMenuJourneySteps) -->
