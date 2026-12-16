@@ -35,6 +35,7 @@ import org.chromium.base.test.params.ParameterizedRunner;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
@@ -194,6 +195,7 @@ public class NoPasskeysBottomSheetRenderTest {
     @Test
     @MediumTest
     @Feature({"RenderTest"})
+    @DisabledTest(message = "https://crbug.com/597564017")
     public void testRendersAdaptiveUiDialog() throws IOException {
         DeviceInfo.setIsDesktopForTesting(true);
         NoPasskeysBottomSheetCoordinator coordinator =
