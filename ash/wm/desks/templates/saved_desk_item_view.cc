@@ -43,6 +43,7 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/layer_type.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/animation_builder.h"
@@ -227,36 +228,31 @@ SavedDeskItemView::SavedDeskItemView(std::unique_ptr<DeskTemplate> saved_desk)
               .SetVisible(true))
       .BuildChildren();
 
-  SetPaintToLayer();
-  // We need to ensure that the layer is non-opaque when animating.
-  layer()->SetFillsBoundsOpaquely(false);
+  SetPaintToLayer(ui::LAYER_NOT_DRAWN);
 
   // Create a shadow for the view.
   shadow_ = SystemDecoration::CreateForView(
       this, SystemDecoration::ShadowType::kElevation12);
   shadow_->SetRoundedCorners(gfx::RoundedCornersF(kSaveDeskCornerRadius));
 
+  background_view->SetPaintToLayer(ui::LAYER_SOLID_COLOR);
+  background_view->layer()->SetName("SavedDeskItemView:Background");
   if (chromeos::features::IsSystemBlurEnabled()) {
-    background_view->SetPaintToLayer(ui::LAYER_SOLID_COLOR);
-    background_view->layer()->SetName("SavedDeskItemView:Background");
     background_view->layer()->SetBackgroundBlur(
         StyleUtil::kBackgroundBlurSigma);
     background_view->layer()->SetBackdropFilterQuality(
         StyleUtil::kBackgroundBlurQuality);
-    background_view->SetBackground(views::CreateLayerBasedRoundedBackground(
-        cros_tokens::kCrosSysSystemBaseElevated,
-        gfx::RoundedCornersF(kSaveDeskCornerRadius)));
-
-    // This needs to be painted to a layer if its sibling `background_view` is.
-    // Otherwise, it will be painted to its ancestors layer and
-    // `background_view` will be drawn on top of it as a result.
-    box_layout_view->SetPaintToLayer();
-    box_layout_view->layer()->SetName("SavedDeskItemView:BoxLayoutView");
-    box_layout_view->layer()->SetFillsBoundsOpaquely(false);
-  } else {
-    background_view->SetBackground(
-        views::CreateSolidBackground(cros_tokens::kCrosSysSystemBaseElevated));
   }
+  background_view->SetBackground(views::CreateLayerBasedRoundedBackground(
+      cros_tokens::kCrosSysSystemBaseElevated,
+      gfx::RoundedCornersF(kSaveDeskCornerRadius)));
+
+  // This needs to be painted to a layer because its sibling `background_view`
+  // is. Otherwise, it would be painted to its ancestor's layer and
+  // `background_view` would be drawn on top of it as a result.
+  box_layout_view->SetPaintToLayer();
+  box_layout_view->layer()->SetName("SavedDeskItemView:BoxLayoutView");
+  box_layout_view->layer()->SetFillsBoundsOpaquely(false);
 
   const int button_text_id = saved_desk_->type() == DeskTemplateType::kTemplate
                                  ? IDS_ASH_DESKS_TEMPLATES_USE_TEMPLATE_BUTTON

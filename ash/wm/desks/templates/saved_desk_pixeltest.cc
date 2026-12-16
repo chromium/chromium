@@ -122,7 +122,7 @@ TEST_P(SavedDeskPixelTest, LibraryGrid) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("saved_desk_library_grid"),
-      /*revision_number=*/0, library_widget));
+      /*revision_number=*/1, library_widget));
 }
 
 // Verifies SavedDeskItemView in its hovered state (launch and delete buttons).
@@ -139,7 +139,7 @@ TEST_P(SavedDeskPixelTest, ItemHovered) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("saved_desk_item_hovered"),
-      /*revision_number=*/0, library_widget));
+      /*revision_number=*/1, library_widget));
 }
 
 }  // namespace
