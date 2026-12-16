@@ -79,4 +79,7 @@ const base::FeatureParam<int> kPrerender2ReuseInitiatorProcessMaxReuseCount{
 const base::FeatureParam<bool> kPrerender2CrossOriginIframesNesting{
     &blink::features::kPrerender2CrossOriginIframes, "nesting", true};
 
+BASE_FEATURE(kPrerenderUpdateProxyOnlyRenderViewHostsOnActivation,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace features

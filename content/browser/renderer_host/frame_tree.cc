@@ -25,6 +25,7 @@
 #include "base/trace_event/optional_trace_event.h"
 #include "base/trace_event/typed_macros.h"
 #include "base/unguessable_token.h"
+#include "content/browser/preloading/prerender/prerender_features.h"
 #include "content/browser/renderer_host/batched_proxy_ipc_sender.h"
 #include "content/browser/renderer_host/navigation_controller_impl.h"
 #include "content/browser/renderer_host/navigation_entry_impl.h"
@@ -1202,11 +1203,14 @@ void FrameTree::Shutdown() {
     CHECK(!root_manager->speculative_frame_host(), base::NotFatalUntil::M152);
     manager_delegate_->OnFrameTreeNodeDestroyed(&root_);
 
-    // Every surviving RenderViewHost must have been moved to the target
-    // FrameTree before this FrameTree is destroyed; otherwise it would retain
-    // a dangling pointer to `this`.
-    CHECK(render_view_host_map_.empty());
-    CHECK(!speculative_render_view_host_);
+    if (base::FeatureList::IsEnabled(
+            features::kPrerenderUpdateProxyOnlyRenderViewHostsOnActivation)) {
+      // Every surviving RenderViewHost must have been moved to the target
+      // FrameTree before this FrameTree is destroyed; otherwise it would retain
+      // a dangling pointer to `this`.
+      CHECK(render_view_host_map_.empty());
+      CHECK(!speculative_render_view_host_);
+    }
     return;
   }
 

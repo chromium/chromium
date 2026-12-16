@@ -79,6 +79,14 @@ CONTENT_EXPORT extern const base::FeatureParam<int>
 CONTENT_EXPORT extern const base::FeatureParam<bool>
     kPrerender2CrossOriginIframesNesting;
 
+// Kill switch for updating the FrameTree and visibility of proxy-only
+// RenderViewHosts (and clearing root pending-deletion RenderFrameHosts before
+// TakePrerenderedPage()) during prerender activation, along with the
+// corresponding checks in FrameTree::Shutdown(). See
+// https://crbug.com/596801153.
+CONTENT_EXPORT BASE_DECLARE_FEATURE(
+    kPrerenderUpdateProxyOnlyRenderViewHostsOnActivation);
+
 }  // namespace features
 
 #endif  // CONTENT_BROWSER_PRELOADING_PRERENDER_PRERENDER_FEATURES_H_
