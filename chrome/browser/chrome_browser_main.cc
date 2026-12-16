@@ -204,6 +204,7 @@
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_LINUX)
+#include "base/nix/xdg_util.h"
 #include "chrome/browser/first_run/upgrade_util_linux.h"
 #include "chrome/browser/ui/views/chrome_browser_main_extra_parts_views_linux.h"
 #endif
@@ -2207,7 +2208,7 @@ int ChromeBrowserMainParts::PreMainMessageLoopRunImpl() {
   if (browser_creator_->Start(*base::CommandLine::ForCurrentProcess(),
                               base::FilePath(), profile_info,
                               last_opened_profiles)) {
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_WIN)
     // Initialize autoupdate timer. Timer callback costs basically nothing
     // when browser is not in persistent mode, so it's OK to let it ride on
     // the main thread. This needs to be done here because we don't want
@@ -2220,7 +2221,14 @@ int ChromeBrowserMainParts::PreMainMessageLoopRunImpl() {
     // available while the browser is running.  We need to save the last
     // modified time of the exe, so we can compare to determine if there is
     // an upgrade while the browser is kept alive by a persistent extension.
-    upgrade_util::SaveLastModifiedTimeOfExe();
+    // The autoupdate timer is started here for the same reason as on Windows.
+    // Inside an app sandbox (Snap or Flatpak), the installation is an
+    // immutable mount pinned at launch that the package manager replaces only
+    // after the browser exits, so the running exe never changes on disk.
+    if (base::nix::GetAppSandbox() == base::nix::AppSandbox::kNone) {
+      browser_process_->StartAutoupdateTimer();
+      upgrade_util::SaveLastModifiedTimeOfExe();
+    }
 #endif
 
     // Record now as the last successful chrome start.

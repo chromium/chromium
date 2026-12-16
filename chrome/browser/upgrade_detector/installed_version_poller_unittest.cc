@@ -4,13 +4,13 @@
 
 #include "chrome/browser/upgrade_detector/installed_version_poller.h"
 
-#include "base/memory/raw_ptr.h"
-#include "stdint.h"
+#include <stdint.h>
 
 #include <memory>
 #include <utility>
 #include <vector>
 
+#include "base/memory/raw_ptr.h"
 #include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
 #include "chrome/browser/upgrade_detector/build_state.h"

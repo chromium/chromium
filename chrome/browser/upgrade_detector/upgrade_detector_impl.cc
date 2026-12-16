@@ -45,6 +45,10 @@
 #include "chrome/installer/util/google_update_settings.h"
 #endif
 
+#if BUILDFLAG(IS_LINUX)
+#include "base/nix/xdg_util.h"
+#endif
+
 namespace {
 
 // The default thresholds for reaching annoyance levels.
@@ -492,6 +496,17 @@ void UpgradeDetectorImpl::Init() {
 
   auto* const build_state = g_browser_process->GetBuildState();
   build_state->AddObserver(this);
+#if BUILDFLAG(IS_LINUX)
+  // Inside an app sandbox (Snap or Flatpak), the installation is an immutable
+  // mount pinned at launch that the package manager replaces only after the
+  // browser exits, so there is nothing to poll for. Simulated updates are
+  // still honored for testing.
+  if (base::nix::GetAppSandbox() != base::nix::AppSandbox::kNone &&
+      !cmd_line.HasSwitch(switches::kSimulateUpgrade) &&
+      !cmd_line.HasSwitch(switches::kSimulateCriticalUpdate)) {
+    return;
+  }
+#endif
   installed_version_poller_.emplace(build_state);
 #endif  // BUILDFLAG(ENABLE_UPDATE_NOTIFICATIONS)
 }
