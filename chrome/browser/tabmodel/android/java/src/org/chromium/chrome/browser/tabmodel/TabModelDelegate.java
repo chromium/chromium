@@ -91,8 +91,11 @@ public interface TabModelDelegate {
      * @param tab The tab to move.
      * @param activity The activity to move the tab to.
      * @param newIndex The index to move the tab to.
+     * @return Whether the move succeeded.
      */
-    default void moveTabToWindow(Tab tab, Activity activity, int newIndex) {}
+    default boolean moveTabToWindow(Tab tab, Activity activity, int newIndex) {
+        return false;
+    }
 
     /**
      * Moves a tab group to a new window.

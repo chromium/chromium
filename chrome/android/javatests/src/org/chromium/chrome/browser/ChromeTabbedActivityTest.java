@@ -38,6 +38,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -82,6 +83,7 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
+import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tabmodel.ChromeTabCreator;
@@ -178,6 +180,7 @@ public class ChromeTabbedActivityTest {
                 .thenReturn(mActivity.getTabModelSelector());
         when(mMockHeadlessSelector.getModel(false)).thenReturn(mMockNormalModel);
         when(mMockHeadlessSelector.getModel(true)).thenReturn(mMockIncognitoModel);
+        when(mMockHeadlessSelector.moveTabToWindow(any(), any(), anyInt())).thenReturn(true);
 
         when(mMockNormalModel.getTabById(TEST_SESSION_ID)).thenReturn(mMockTab);
         when(mMockIncognitoModel.getTabById(TEST_SESSION_ID)).thenReturn(null);
@@ -1561,6 +1564,32 @@ public class ChromeTabbedActivityTest {
 
         Assert.assertTrue("Restoration should succeed", success);
         verify(mMockHeadlessSelector).moveTabToWindow(mMockTab, mActivity, -1);
+    }
+
+    @Test
+    @MediumTest
+    @RequiresRestart(
+            "TabWindowManagerSingleton.setTabWindowManagerForTesting() resets the singleton to null"
+                    + " on teardown, orphaning the shared ChromeTabbedActivity from the"
+                    + " TabWindowManager that created its TabModelSelector")
+    public void testRestoreTabFromClosedWindow_moveRejected_removesObserver() {
+        int windowId = 2;
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        TabWindowManagerSingleton.setTabWindowManagerForTesting(
+                                mMockTabWindowManager));
+
+        when(mMockHeadlessSelector.moveTabToWindow(any(), any(), anyInt())).thenReturn(false);
+
+        boolean success =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mActivity.restoreTabFromClosedWindow(windowId, TEST_SESSION_ID));
+
+        Assert.assertFalse("Restoration should fail when moveTabToWindow is rejected", success);
+        ArgumentCaptor<TabObserver> observerCaptor = ArgumentCaptor.forClass(TabObserver.class);
+        verify(mMockTab).addObserver(observerCaptor.capture());
+        verify(mMockTab).removeObserver(observerCaptor.getValue());
     }
 
     @Test

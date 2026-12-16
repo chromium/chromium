@@ -5172,7 +5172,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         if (tab == null) {
             return false;
         }
-        tab.addObserver(
+        TabObserver observer =
                 new TabObserver() {
                     @Override
                     public void onActivityAttachmentChanged(
@@ -5186,8 +5186,12 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                         }
                         tab.removeObserver(this);
                     }
-                });
-        headlessSelector.moveTabToWindow(tab, this, TabModel.INVALID_TAB_INDEX);
+                };
+        tab.addObserver(observer);
+        if (!headlessSelector.moveTabToWindow(tab, this, TabModel.INVALID_TAB_INDEX)) {
+            tab.removeObserver(observer);
+            return false;
+        }
         return true;
     }
 
