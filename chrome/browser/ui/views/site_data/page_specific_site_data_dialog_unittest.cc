@@ -4,11 +4,16 @@
 
 #include "chrome/browser/ui/views/site_data/page_specific_site_data_dialog.h"
 
+#include <vector>
+
 #include "base/feature_list.h"
 #include "base/test/bind.h"
+#include "base/test/mock_callback.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/content_settings/page_specific_content_settings_delegate.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/views/chrome_layout_provider.h"
+#include "chrome/browser/ui/views/site_data/related_app_row_view.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/browsing_data/content/fake_browsing_data_model.h"
@@ -20,6 +25,11 @@
 #include "content/public/browser/browsing_data_remover.h"
 #include "content/public/browser/cookie_access_details.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "ui/base/accelerators/accelerator.h"
+#include "ui/events/event_constants.h"
+#include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/views/view.h"
+#include "ui/views/view_class_properties.h"
 
 namespace {
 
@@ -583,4 +593,54 @@ TEST_F(PageSpecificSiteDataDialogWithWebAppsUnitTest, CorrectAppDataReturned) {
   EXPECT_THAT(app_list, Contains(app_id));
   EXPECT_THAT(app_list, Contains(sub_app_id));
   EXPECT_THAT(app_list, Not(Contains(unrelated_app_id)));
+}
+
+TEST_F(PageSpecificSiteDataDialogWithWebAppsUnitTest,
+       RelatedAppRowIgnoresUnrelatedAppUninstall) {
+  auto layout_provider = ChromeLayoutProvider::CreateLayoutProvider();
+  auto app_id = web_app::test::InstallDummyWebApp(profile(), "DummyApp",
+                                                  GURL(kCurrentUrl));
+  auto unrelated_app_id = web_app::test::InstallDummyWebApp(
+      profile(), "UnrelatedDummyApp", GURL(kThirdPartyUrl));
+
+  base::MockRepeatingCallback<void(const webapps::AppId&)> open_settings;
+  RelatedAppRowView row(profile(), app_id, open_settings.Get());
+
+  // Locate the app settings link button inside the row.
+  views::View* link_button = nullptr;
+  std::vector<views::View*> stack = {&row};
+  while (!stack.empty()) {
+    views::View* current = stack.back();
+    stack.pop_back();
+    if (current->GetProperty(views::kElementIdentifierKey) ==
+        RelatedAppRowView::kLinkToAppSettings) {
+      link_button = current;
+      break;
+    }
+    for (views::View* child : current->children()) {
+      stack.push_back(child);
+    }
+  }
+  ASSERT_NE(link_button, nullptr);
+
+  auto click_link = [&]() {
+    link_button->AcceleratorPressed(
+        ui::Accelerator(ui::VKEY_RETURN, ui::EF_NONE));
+  };
+
+  // Baseline: clicking the link opens app settings for `app_id`.
+  EXPECT_CALL(open_settings, Run(app_id)).Times(1);
+  click_link();
+  testing::Mock::VerifyAndClearExpectations(&open_settings);
+
+  // Uninstalling an unrelated web app must not disable this row's link.
+  web_app::test::UninstallWebApp(profile(), unrelated_app_id);
+  EXPECT_CALL(open_settings, Run(app_id)).Times(1);
+  click_link();
+  testing::Mock::VerifyAndClearExpectations(&open_settings);
+
+  // Uninstalling the row's own web app disables the link.
+  web_app::test::UninstallWebApp(profile(), app_id);
+  EXPECT_CALL(open_settings, Run(testing::_)).Times(0);
+  click_link();
 }

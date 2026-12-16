@@ -145,7 +145,9 @@ RelatedAppRowView::~RelatedAppRowView() {
 void RelatedAppRowView::OnWebAppUninstalled(
     const webapps::AppId& app_id,
     webapps::WebappUninstallSource uninstall_source) {
-  app_was_uninstalled_ = true;
+  if (app_id == app_id_) {
+    app_was_uninstalled_ = true;
+  }
 }
 
 void RelatedAppRowView::OnAppSettingsLinkClick() {
