@@ -517,4 +517,78 @@ INSTANTIATE_TEST_SUITE_P(
              std::string(std::get<1>(info.param).name);
     });
 
+struct WidgetPlatformRowHeightTestCase {
+  std::string_view name;
+  // std::nullopt disables `kNtpWidgetPlatform`; an empty string enables it
+  // without specifying the `row_height` param; a non-empty string passes that
+  // value as `row_height`.
+  std::optional<std::string_view> param_value;
+  int expected_height;
+};
+
+class WidgetPlatformRowHeightFeatureMixin {
+ protected:
+  explicit WidgetPlatformRowHeightFeatureMixin(
+      std::optional<std::string_view> param_value) {
+    if (!param_value.has_value()) {
+      feature_list_.InitAndDisableFeature(ntp_features::kNtpWidgetPlatform);
+    } else if (param_value->empty()) {
+      feature_list_.InitAndEnableFeature(ntp_features::kNtpWidgetPlatform);
+    } else {
+      feature_list_.InitAndEnableFeatureWithParameters(
+          ntp_features::kNtpWidgetPlatform,
+          {{ntp_features::kNtpWidgetPlatformRowHeightParam.name,
+            std::string(*param_value)}});
+    }
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+class NtpLoadTimeDataWidgetPlatformRowHeightTest
+    : public testing::WithParamInterface<WidgetPlatformRowHeightTestCase>,
+      private WidgetPlatformRowHeightFeatureMixin,
+      public NtpLoadTimeDataTest {
+ public:
+  NtpLoadTimeDataWidgetPlatformRowHeightTest()
+      : WidgetPlatformRowHeightFeatureMixin(GetParam().param_value) {}
+};
+
+TEST_P(NtpLoadTimeDataWidgetPlatformRowHeightTest,
+       SetsWidgetPlatformRowHeight) {
+  base::DictValue dict =
+      ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
+  EXPECT_EQ(dict.FindInt("widgetPlatformRowHeight"),
+            GetParam().expected_height);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    NtpLoadTimeDataWidgetPlatformRowHeightTest,
+    testing::Values(
+        WidgetPlatformRowHeightTestCase{
+            .name = "FeatureDisabled",
+            .param_value = std::nullopt,
+            .expected_height = 360,
+        },
+        WidgetPlatformRowHeightTestCase{
+            .name = "DefaultHeight",
+            .param_value = "",
+            .expected_height = 360,
+        },
+        WidgetPlatformRowHeightTestCase{
+            .name = "CustomHeight",
+            .param_value = "276",
+            .expected_height = 276,
+        },
+        WidgetPlatformRowHeightTestCase{
+            .name = "InvalidFallsBackToDefault",
+            .param_value = "invalid",
+            .expected_height = 360,
+        }),
+    [](const testing::TestParamInfo<WidgetPlatformRowHeightTestCase>& info) {
+      return std::string(info.param.name);
+    });
+
 }  // namespace

@@ -6,6 +6,7 @@ import type {ModuleInstance, ModuleWrapperElement, WidgetOrderChangedEvent, Widg
 import {ModuleDescriptor} from 'chrome://new-tab-page/lazy_load.js';
 import type {CrA11yAnnouncerMessagesSentEvent} from 'chrome://new-tab-page/new_tab_page.js';
 import {getAnnouncerInstance, newTabPageProxyFactory, PageHandlerRemote, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
+import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {FakeMediaQueryList} from 'chrome://webui-test/fake_media_query_list.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -14,6 +15,13 @@ import {createElement, initNullModule, installMock} from '../../test_support.js'
 
 suite('NewTabPageModulesWidgetPlatformTest', () => {
   let reducedMotion: boolean;
+  let origRowHeight: number;
+
+  suiteSetup(() => {
+    origRowHeight = loadTimeData.valueExists('widgetPlatformRowHeight') ?
+        loadTimeData.getInteger('widgetPlatformRowHeight') :
+        360;
+  });
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
@@ -48,6 +56,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
   });
 
   teardown(() => {
+    loadTimeData.overrideValues({widgetPlatformRowHeight: origRowHeight});
     WindowProxy.setInstance(new WindowProxy());
   });
 
@@ -1933,4 +1942,64 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
         }));
         await waitForDrop(grid);
       });
+
+  test('uses widgetPlatformRowHeight from loadTimeData', async () => {
+    loadTimeData.overrideValues({widgetPlatformRowHeight: 276});
+    const grid = await createGrid(['a', 'b'], 1280);
+    const cardA = getCard(grid, 'a');
+    assertNearPx(276, cardA.getBoundingClientRect().height);
+
+    const handle = cardA.shadowRoot.querySelector<HTMLElement>('#resizeHandle');
+    assertTrue(!!handle);
+    const rect = cardA.getBoundingClientRect();
+    const startX = rect.right - 4;
+    const startY = rect.bottom - 4;
+    handle.dispatchEvent(new PointerEvent('pointerdown', {
+      isPrimary: true,
+      button: 0,
+      buttons: 1,
+      bubbles: true,
+      composed: true,
+      clientX: startX,
+      clientY: startY,
+      pointerId: 1,
+    }));
+    await microtasksFinished();
+
+    handle.dispatchEvent(new PointerEvent('pointermove', {
+      buttons: 1,
+      bubbles: true,
+      composed: true,
+      clientX: startX,
+      clientY: startY + 100,
+      pointerId: 1,
+    }));
+    await flushAnimationFrame();
+
+    assertEquals(2, cardA.rowSpan);
+    assertNearPx(2 * 276 + 8, cardA.getBoundingClientRect().height);
+
+    handle.dispatchEvent(new PointerEvent('pointerup', {
+      button: 0,
+      bubbles: true,
+      composed: true,
+      clientX: startX,
+      clientY: startY + 100,
+      pointerId: 1,
+    }));
+    await waitForDrop(grid);
+  });
+
+  test('preserves explicit --ntp-grid-row-height style override', async () => {
+    loadTimeData.overrideValues({widgetPlatformRowHeight: 276});
+    const grid = document.createElement('ntp-widget-platform');
+    grid.style.setProperty('--ntp-grid-row-height', '240px');
+    grid.containerWidth = 1280;
+    grid.disabledModules = {all: false, ids: []};
+    grid.moduleInstances = [createInstance('a')];
+    document.body.appendChild(grid);
+    await microtasksFinished();
+
+    assertNearPx(240, getCard(grid, 'a').getBoundingClientRect().height);
+  });
 });

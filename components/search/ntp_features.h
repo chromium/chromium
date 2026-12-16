@@ -344,6 +344,10 @@ extern const base::FeatureParam<bool> kNtpWidgetPlatformTabResumptionParam;
 // `kNtpWidgetPlatform` is enabled.
 extern const base::FeatureParam<bool> kNtpWidgetPlatformChromeShortcutsParam;
 
+// Parameter determining the default single-row height in pixels of the NTP
+// widget platform grid when `kNtpWidgetPlatform` is enabled.
+extern const base::FeatureParam<int> kNtpWidgetPlatformRowHeightParam;
+
 // Parameter determining whether the Recently Closed widget is shown when
 // `kNtpWidgetPlatform` is enabled.
 extern const base::FeatureParam<bool> kNtpRecentlyClosedWidgetParam;

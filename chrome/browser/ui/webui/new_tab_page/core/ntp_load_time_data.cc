@@ -282,6 +282,8 @@ base::DictValue BuildLoadTimeData(Profile* profile,
       static_cast<int>(ntp_features::GetModulesLoadTimeout().InMilliseconds()));
   dict.Set("modulesMaxColumnCount", ntp_features::GetModulesMaxColumnCount());
   dict.Set("widgetPlatformDefaultPresetId", ntp::kClassicWidgetPresetId);
+  dict.Set("widgetPlatformRowHeight",
+           ntp_features::kNtpWidgetPlatformRowHeightParam.Get());
   dict.Set("multipleLoadedModulesMaxModuleInstanceCount",
            ntp_features::GetMultipleLoadedModulesMaxModuleInstanceCount());
   dict.Set("mostRelevantTabResumptionAllowFaviconServerFallback",

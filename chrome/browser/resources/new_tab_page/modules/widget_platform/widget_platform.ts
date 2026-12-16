@@ -9,6 +9,7 @@ import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import {loadTimeData} from '../../i18n_setup.js';
 import {WindowProxy} from '../../window_proxy.js';
 import type {ModuleInstance, ModuleWrapperElement, WidgetSpanChangedEvent} from '../module_wrapper.js';
 import type {WidgetSpan} from '../widget_resize_controller.js';
@@ -120,6 +121,10 @@ export class WidgetPlatformElement extends CrLitElement {
   private pendingCommitOrder_: string[]|null = null;
 
   private activeColumnCount_: number = 0;
+  private readonly defaultRowHeight_: number =
+      loadTimeData.valueExists('widgetPlatformRowHeight') ?
+      loadTimeData.getInteger('widgetPlatformRowHeight') :
+      GRID_ROW_HEIGHT;
   // Where cards were painted before a layout-changing resize or post-drop
   // repack. Non-null only until they start gliding to their new positions.
   private resizeFlipRects_: Map<HTMLElement, DOMRect>|null = null;
@@ -139,7 +144,7 @@ export class WidgetPlatformElement extends CrLitElement {
     getRowHeight:
         () => {
           return parseFloat(getComputedStyle(this.$.grid).gridAutoRows) ||
-              GRID_ROW_HEIGHT;
+              this.defaultRowHeight_;
         },
     getUpdateComplete: () => this.updateComplete,
     onBeforeDragLift: () => this.cancelResizeFlip_(),
@@ -150,6 +155,10 @@ export class WidgetPlatformElement extends CrLitElement {
 
   override connectedCallback() {
     super.connectedCallback();
+    if (!this.style.getPropertyValue('--ntp-grid-row-height')) {
+      this.style.setProperty(
+          '--ntp-grid-row-height', `${this.defaultRowHeight_}px`);
+    }
     this.eventTracker_.add(window, 'resize', () => {
       if (this.containerWidth === null) {
         const rects = this.captureResizeFlipRects_();

@@ -625,6 +625,9 @@ const base::FeatureParam<bool> kNtpWidgetPlatformTabResumptionParam{
 const base::FeatureParam<bool> kNtpWidgetPlatformChromeShortcutsParam{
     &ntp_features::kNtpWidgetPlatform, "chrome_shortcuts", true};
 
+const base::FeatureParam<int> kNtpWidgetPlatformRowHeightParam{
+    &ntp_features::kNtpWidgetPlatform, "row_height", 360};
+
 const base::FeatureParam<bool> kNtpRecentlyClosedWidgetParam{
     &ntp_features::kNtpWidgetPlatform, "NtpRecentlyClosedWidgetParam", true};
 const base::FeatureParam<base::TimeDelta> kNtpRecentlyClosedMaxTimeParam(
