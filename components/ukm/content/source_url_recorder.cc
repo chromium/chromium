@@ -235,6 +235,15 @@ void SourceUrlRecorderWebContentsObserver::HandleDifferentDocumentNavigation(
     last_committed_full_navigation_or_same_document_source_id_ =
         last_committed_full_navigation_source_id_;
     num_same_document_sources_for_full_navigation_source_ = 0;
+  } else if (ukm_recorder && ShouldRecordURLs()) {
+    // The source of a navigation that did not commit (e.g., an aborted
+    // navigation or a 204 response) is never tracked as a last committed
+    // source, so it would otherwise never be marked. Events already recorded
+    // for it are still reported, since deletion only takes effect once the
+    // current recordings have been stored in a report.
+    ukm_recorder->MarkSourceForDeletion(
+        ukm::ConvertToSourceId(navigation_handle->GetNavigationId(),
+                               ukm::SourceIdType::NAVIGATION_ID));
   }
 
   // Reset the opener source id. Only the first source in a tab should have an

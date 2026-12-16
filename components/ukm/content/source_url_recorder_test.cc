@@ -394,6 +394,44 @@ TEST_F(SourceUrlRecorderWebContentsObserverTest,
   EXPECT_TRUE(test_ukm_recorder_.IsMarkedForDeletion(same_doc_source_id2));
 }
 
+// Regression test for crbug.com/592201795: the source of a navigation that
+// does not commit must be marked for deletion, otherwise it is kept and
+// re-reported indefinitely.
+TEST_F(SourceUrlRecorderWebContentsObserverTest,
+       UncommittedNavigationSourceMarkedForDeletion) {
+  GURL committed_url("https://www.example.com/");
+  GURL aborted_url("https://www.aborted.com/");
+  GURL failed_aborted_url("https://www.failed-aborted.com/");
+  NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                    committed_url);
+
+  auto renderer_aborted =
+      NavigationSimulator::CreateRendererInitiated(aborted_url, main_rfh());
+  renderer_aborted->Start();
+  renderer_aborted->AbortFromRenderer();
+
+  auto failed_aborted = NavigationSimulator::CreateBrowserInitiated(
+      failed_aborted_url, web_contents());
+  failed_aborted->Start();
+  failed_aborted->Fail(net::ERR_ABORTED);
+
+  const ukm::SourceId committed_source_id =
+      GetNavigationSourceIdForUrl(committed_url);
+  const ukm::SourceId aborted_source_id =
+      GetNavigationSourceIdForUrl(aborted_url);
+  const ukm::SourceId failed_aborted_source_id =
+      GetNavigationSourceIdForUrl(failed_aborted_url);
+  ASSERT_NE(ukm::kInvalidSourceId, committed_source_id);
+  ASSERT_NE(ukm::kInvalidSourceId, aborted_source_id);
+  ASSERT_NE(ukm::kInvalidSourceId, failed_aborted_source_id);
+
+  EXPECT_TRUE(test_ukm_recorder_.IsMarkedForDeletion(aborted_source_id));
+  EXPECT_TRUE(test_ukm_recorder_.IsMarkedForDeletion(failed_aborted_source_id));
+  // The committed page is still current, so its source must be kept.
+  EXPECT_FALSE(test_ukm_recorder_.IsMarkedForDeletion(committed_source_id));
+  EXPECT_EQ(committed_url, GetAssociatedURLForWebContentsDocument());
+}
+
 TEST_F(SourceUrlRecorderWebContentsObserverTest, NavigationMetadata) {
   GURL url1("https://www.example.com/1");
   GURL same_origin_url1("https://www.example.com/same_origin");
