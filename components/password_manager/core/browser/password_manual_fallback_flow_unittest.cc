@@ -32,6 +32,7 @@
 #include "components/password_manager/core/browser/form_parsing/form_data_parser.h"
 #include "components/password_manager/core/browser/mock_password_form_cache.h"
 #include "components/password_manager/core/browser/password_form_digest.h"
+#include "components/password_manager/core/browser/password_manager_constants.h"
 #include "components/password_manager/core/browser/password_manager_test_utils.h"
 #include "components/password_manager/core/browser/password_manual_fallback_metrics_recorder.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
@@ -770,6 +771,44 @@ TEST_F(PasswordManualFallbackFlowTest,
   // password form.
   suggestion.acceptability =
       Suggestion::Acceptability::kSelectableAndAcceptable;
+  flow().DidSelectSuggestion(suggestion, form.form_data.global_id(),
+                             username_element_global_id);
+}
+
+TEST_F(PasswordManualFallbackFlowTest,
+       SelectFillFullFormSuggestionUsesFixedLengthMask) {
+  InitializeFlow();
+  ProcessPasswordStoreUpdates();
+
+  FieldGlobalId username_element_global_id = MakeFieldGlobalId();
+  FieldGlobalId password_element_global_id = MakeFieldGlobalId();
+
+  PasswordForm form;
+  form.username_element_renderer_id = username_element_global_id.renderer_id;
+  form.password_element_renderer_id = password_element_global_id.renderer_id;
+  EXPECT_CALL(password_form_cache(),
+              GetPasswordForm(_, form.username_element_renderer_id))
+      .WillRepeatedly(Return(&form));
+
+  flow().RunFlow(username_element_global_id, gfx::RectF{},
+                 TextDirection::LEFT_TO_RIGHT);
+
+  Suggestion suggestion = autofill::test::CreateAutofillSuggestion(
+      SuggestionType::kPasswordEntry, u"google.com",
+      Suggestion::PasswordSuggestionDetails(
+          u"username", PasswordString(u"thirteenchars"), "https://google.com/",
+          u"google.com",
+          /*is_cross_domain=*/false));
+  suggestion.labels = {{Suggestion::Text(u"username")}};
+  suggestion.acceptability =
+      Suggestion::Acceptability::kSelectableAndAcceptable;
+
+  EXPECT_CALL(driver(),
+              PreviewSuggestionById(form.username_element_renderer_id,
+                                    form.password_element_renderer_id,
+                                    std::u16string(u"username"),
+                                    std::u16string(kPasswordPreviewMask)));
+
   flow().DidSelectSuggestion(suggestion, form.form_data.global_id(),
                              username_element_global_id);
 }

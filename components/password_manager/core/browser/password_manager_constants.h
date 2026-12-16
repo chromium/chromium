@@ -37,6 +37,10 @@ inline constexpr int kMaxSingleUsernameFieldsToStore = 10;
 // considered as username.
 inline constexpr base::TimeDelta kSingleUsernameTimeToLive = base::Minutes(5);
 
+// Fixed-length mask sent to the renderer when previewing a saved password so
+// suggestion selection does not expose the real password length.
+inline constexpr char16_t kPasswordPreviewMask[] = u"********";
+
 }  // namespace password_manager
 
 #endif  // COMPONENTS_PASSWORD_MANAGER_CORE_BROWSER_PASSWORD_MANAGER_CONSTANTS_H_

@@ -66,6 +66,7 @@
 #include "components/password_manager/core/browser/passkey_credential.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_manager.h"
+#include "components/password_manager/core/browser/password_manager_constants.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/password_manager/core/browser/password_manual_fallback_flow.h"
 #include "components/password_manager/core/browser/password_string.h"
@@ -577,9 +578,9 @@ TEST_F(PasswordAutofillManagerTest, PreviewSuggestion) {
   TestPasswordManagerClient client;
   InitializePasswordAutofillManager(&client, nullptr);
 
-  EXPECT_CALL(*client.mock_driver(),
-              PreviewSuggestion(test_username_,
-                                std::u16string(test_password_.length(), '*')));
+  EXPECT_CALL(
+      *client.mock_driver(),
+      PreviewSuggestion(test_username_, std::u16string(kPasswordPreviewMask)));
   EXPECT_TRUE(
       password_autofill_manager_->PreviewSuggestionForTest(test_username_));
   testing::Mock::VerifyAndClearExpectations(client.mock_driver());
@@ -591,6 +592,20 @@ TEST_F(PasswordAutofillManagerTest, PreviewSuggestion) {
   password_autofill_manager_->DidNavigateFrame();
   EXPECT_FALSE(
       password_autofill_manager_->PreviewSuggestionForTest(test_username_));
+}
+
+TEST_F(PasswordAutofillManagerTest, PreviewSuggestionUsesFixedLengthMask) {
+  fill_data().preferred_login.password_value = u"thirteenchars";
+  TestPasswordManagerClient client;
+  InitializePasswordAutofillManager(&client, nullptr);
+  const Suggestion suggestion = autofill::test::CreateAutofillSuggestion(
+      autofill::SuggestionType::kPasswordEntry, test_username_);
+
+  EXPECT_CALL(
+      *client.mock_driver(),
+      PreviewSuggestion(test_username_, std::u16string(kPasswordPreviewMask)));
+
+  password_autofill_manager_->DidSelectSuggestion(suggestion);
 }
 
 TEST_F(PasswordAutofillManagerTest, DoNotPreviewGroupedSuggestion) {
@@ -993,7 +1008,7 @@ TEST_F(PasswordAutofillManagerTest, PreviewAndFillEmptyUsernameSuggestion) {
   // Check that preview of the empty username works.
   EXPECT_CALL(*client.mock_driver(),
               PreviewSuggestion(std::u16string(),
-                                std::u16string(test_password_.length(), '*')));
+                                std::u16string(kPasswordPreviewMask)));
   const Suggestion suggestion = autofill::test::CreateAutofillSuggestion(
       autofill::SuggestionType::kPasswordEntry, no_username_string);
   password_autofill_manager_->DidSelectSuggestion(suggestion);
@@ -3201,8 +3216,7 @@ TEST_F(PasswordAutofillManagerTest,
 
   EXPECT_CALL(
       *client.mock_driver(),
-      PreviewSuggestion(test_username_,
-                        std::u16string(backup_password_.length(), '*')));
+      PreviewSuggestion(test_username_, std::u16string(kPasswordPreviewMask)));
   password_autofill_manager_->DidSelectSuggestion(suggestion);
   testing::Mock::VerifyAndClearExpectations(client.mock_driver());
 

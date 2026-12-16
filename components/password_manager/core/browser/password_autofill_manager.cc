@@ -53,6 +53,7 @@
 #include "components/password_manager/core/browser/password_feature_manager.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_manager_client.h"
+#include "components/password_manager/core/browser/password_manager_constants.h"
 #include "components/password_manager/core/browser/password_manager_driver.h"
 #include "components/password_manager/core/browser/password_manager_interface.h"
 #include "components/password_manager/core/browser/password_manager_metrics_recorder.h"
@@ -383,9 +384,8 @@ void PasswordAutofillManager::DidSelectSuggestion(
       // leaking sensitive data to the renderer without user confirmation.
       return;
     }
-    size_t password_length = payload.backup_password->size();
     password_manager_driver_->PreviewSuggestion(
-        payload.username, std::u16string(password_length, '*'));
+        payload.username, std::u16string(kPasswordPreviewMask));
     return;
   }
   PreviewSuggestion(GetUsernameFromSuggestion(suggestion.main_text.value),
@@ -960,9 +960,8 @@ bool PasswordAutofillManager::PreviewSuggestion(const std::u16string& username,
       // confirmation.
       return false;
     }
-    size_t password_length = password_and_metadata->password_value.length();
     password_manager_driver_->PreviewSuggestion(
-        username, std::u16string(password_length, '*'));
+        username, std::u16string(kPasswordPreviewMask));
     return true;
   }
   return false;

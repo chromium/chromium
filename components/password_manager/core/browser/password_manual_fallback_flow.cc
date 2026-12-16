@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <string>
 
 #include "base/check.h"
 #include "base/check_deref.h"
@@ -30,6 +31,7 @@
 #include "components/password_manager/core/browser/password_form_cache.h"
 #include "components/password_manager/core/browser/password_form_digest.h"
 #include "components/password_manager/core/browser/password_manager_client.h"
+#include "components/password_manager/core/browser/password_manager_constants.h"
 #include "components/password_manager/core/browser/password_manager_driver.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/password_manager/core/browser/password_manager_util.h"
@@ -275,7 +277,7 @@ void PasswordManualFallbackFlow::DidSelectSuggestion(
           form->username_element_renderer_id,
           form->password_element_renderer_id,
           GetUsernameFromLabel(suggestion.labels[0][0].value),
-          std::u16string(entry_payload.password.size(), '*'));
+          std::u16string(kPasswordPreviewMask));
       break;
     }
     case autofill::SuggestionType::kPasswordFieldByFieldFilling: {
