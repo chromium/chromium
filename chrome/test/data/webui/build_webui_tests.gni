@@ -105,22 +105,24 @@ template("build_webui_tests") {
     if (defined(invoker.ts_path_mappings)) {
       path_mappings += invoker.ts_path_mappings
     }
-    path_mappings += [ "//webui-test/*|" +
-                       rebase_path("$root_gen_dir/chrome/test/data/webui/tsc/*",
-                                   target_gen_dir) ]
-    if (defined(invoker.is_chrome_untrusted) && invoker.is_chrome_untrusted) {
-      path_mappings += [ "chrome-untrusted://webui-test/*|" + rebase_path(
-                             "$root_gen_dir/chrome/test/data/webui/tsc/*",
-                             target_gen_dir) ]
-      webui_context_type = "untrusted"
-    } else {
-      path_mappings += [ "chrome://webui-test/*|" + rebase_path(
-                             "$root_gen_dir/chrome/test/data/webui/tsc/*",
-                             target_gen_dir) ]
-      webui_context_type = "trusted"
-    }
+    _webui_test_tsc_dir =
+        rebase_path("$root_gen_dir/chrome/test/data/webui/tsc/*",
+                    target_gen_dir)
     if (defined(invoker.webui_deps)) {
+      assert(!defined(invoker.is_chrome_untrusted),
+             "is_chrome_untrusted cannot be specified when webui_deps is set.")
+      path_mappings += [ "chrome/test/data/webui/*|${_webui_test_tsc_dir}" ]
       webui_context_type = "repo_paths"
+    } else {
+      path_mappings += [ "//webui-test/*|${_webui_test_tsc_dir}" ]
+      if (defined(invoker.is_chrome_untrusted) && invoker.is_chrome_untrusted) {
+        path_mappings +=
+            [ "chrome-untrusted://webui-test/*|${_webui_test_tsc_dir}" ]
+        webui_context_type = "untrusted"
+      } else {
+        path_mappings += [ "chrome://webui-test/*|${_webui_test_tsc_dir}" ]
+        webui_context_type = "trusted"
+      }
     }
     in_files = files
 

@@ -99,6 +99,10 @@ const noRestrictedImportsPaths = [
     message: 'Use chrome://webui-test/chai_assert.js instead.',
   },
   {
+    name: 'chrome/test/data/webui/chai.js',
+    message: 'Use chrome/test/data/webui/chai_assert.js instead.',
+  },
+  {
     name: 'chrome://resources/cr_components/composebox/composebox.js',
     message:
         'Prevent new composebox usage until it is cleaned up. See crbug.com/497887993.',
@@ -552,6 +556,7 @@ export default [
       'no-restricted-imports': [
         'error', {
           paths: [
+            ...noRestrictedImportsPaths,
             {
               name: 'chrome://resources/js/load_time_data.js',
               importNames: ['loadTimeData'],
@@ -561,14 +566,6 @@ export default [
               name: 'ui/webui/resources/js/load_time_data.js',
               importNames: ['loadTimeData'],
               message: 'Import from chrome://settings/settings.js instead.',
-            },
-            {
-              name: 'chrome://webui-test/chai.js',
-              message: 'Use chrome://webui-test/chai_assert.js instead.',
-            },
-            {
-              name: '//webui-test/chai.js',
-              message: 'Use chrome://webui-test/chai_assert.js instead.',
             },
           ],
         }

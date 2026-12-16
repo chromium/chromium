@@ -789,12 +789,13 @@ generate_mojo_manifest("my_mojo_manifest") {
 This rule injects a `<script type="importmap">` tag into a WebUI's entrypoint
 HTML file(s) and generates a matching `test_loader.html` in `out_folder`. The
 generated import map automatically maps `'${self_repo_dir}/'` (the target's
-repository-relative directory) to `'/'`, in addition to any entries from
-`metadata_file` and `manifest_files`. In `build_webui()`, transitive
-`webui_import_map_entries` GN metadata (e.g. from shared `build_webui()`
-targets setting `import_map_serve_prefix`, `//third_party/lit/v3_0:build_ts`,
-and `//third_party/d3:library`) is collected automatically via `generated_file`
-and passed through `metadata_file`.
+repository-relative directory) to `'/'` and `'chrome/test/data/webui/'` to
+`'//webui-test/'`, in addition to any entries from `metadata_file` and
+`manifest_files`. In `build_webui()`, transitive `webui_import_map_entries` GN
+metadata (e.g. from shared `build_webui()` targets setting
+`import_map_serve_prefix`, `//third_party/lit/v3_0:build_ts`, and
+`//third_party/d3:library`) is collected automatically via `generated_file` and
+passed through `metadata_file`.
 
 #### **Arguments**
 ```
@@ -1152,7 +1153,8 @@ is_chrome_untrusted: Set to true if testing a chrome-untrusted:// UI. Optional
                      chrome-untrusted://webui-test/ instead of
                      chrome://webui-test. Passing true will set
                      |webui_context_type| to 'untrusted' rather than 'trusted'
-                     for webui_ts_library().
+                     for webui_ts_library(). Cannot be specified when
+                     |webui_deps| is set.
 
 List of files params:
 files: Required parameter. List of all test related files.
@@ -1172,7 +1174,9 @@ ts_deps: See |deps| in ts_library(). Optional parameter.
 ts_path_mappings: See |path_mappings| in ts_library(). Optional parameter.
 webui_deps: List of build_webui() `:build_manifest` targets used by the tests.
             Automatically wires each target's `:build_ts` dependency and
-            exports manifest into TypeScript path mappings, and overrides
+            exports manifest into TypeScript path mappings, replaces the
+            default `//webui-test/*` and `chrome://webui-test/*` TS path
+            mappings with `chrome/test/data/webui/*`, and overrides
             `webui_context_type` to `"repo_paths"`. Bundled UIs should specify
             `optimize_webui_*` params unconditionally (outside `if (optimize)`)
             so `:build_manifest` restricts exports even when

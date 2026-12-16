@@ -110,6 +110,12 @@ def main(argv):
   )
   import_map = {'imports': {}}
   _add_import_mapping(import_map['imports'], f'{self_repo_dir}/', '/')
+  # Map shared WebUI test helpers so test modules loaded via `test_loader.html`
+  # (or directly via `RunTestWithoutTestLoader`) can use repo-relative imports.
+  # Mirrors `SetJSModuleDefaults()`, which already allows `//webui-test` in CSP.
+  _add_import_mapping(
+    import_map['imports'], 'chrome/test/data/webui/', '//webui-test/'
+  )
   if args.metadata_file:
     metadata_path = os.path.normpath(os.path.join(_CWD, args.metadata_file))
     with open(metadata_path, 'r', encoding='utf-8') as f:

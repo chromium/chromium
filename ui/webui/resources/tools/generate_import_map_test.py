@@ -14,6 +14,7 @@ import generate_import_map
 _HERE_DIR = os.path.dirname(__file__)
 _DEFAULT_IMPORTS = {
   'chrome/browser/resources/foo/': '/',
+  'chrome/test/data/webui/': '//webui-test/',
 }
 
 
