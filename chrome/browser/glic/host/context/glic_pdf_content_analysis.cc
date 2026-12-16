@@ -165,6 +165,9 @@ void StartPdfContentAnalysis(
     return;
   }
   data.paths.push_back(std::move(temp_path));
+  // The scan can start while the user is typing in Glic, so only ignore their
+  // input once the scan shows a dialog.
+  data.allow_input_until_dialog_shown = true;
   // The scan drops its callback if the WebContents closes or navigates while
   // the scan dialog is showing, so make sure `callback` still runs, without
   // the PDF. It is posted so that it never runs during WebContents teardown.

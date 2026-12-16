@@ -74,7 +74,8 @@ ContentAnalysisDialogController::ContentAnalysisDialogController(
     DeepScanAccessPoint access_point,
     int files_count,
     FinalContentAnalysisResult final_result,
-    download::DownloadItem* download_item)
+    download::DownloadItem* download_item,
+    bool allow_input_until_dialog_shown)
     : content::WebContentsObserver(contents),
       delegate_base_(std::move(delegate)),
       download_item_(download_item) {
@@ -100,12 +101,13 @@ ContentAnalysisDialogController::ContentAnalysisDialogController(
 
   // Because the display of the dialog is delayed, it won't block UI
   // interaction with the top level web contents until it is visible.  To block
-  // interaction as of now, ignore input events manually.
+  // interaction as of now, ignore input events manually, unless the caller
+  // asked for input to be allowed until the dialog is shown.
   top_level_contents_ = GetTopLevelWebContents(web_contents())->GetWeakPtr();
 
-  top_level_contents_->StoreFocus();
-  scoped_ignore_input_events_ =
-      top_level_contents_->IgnoreInputEvents(std::nullopt);
+  if (!allow_input_until_dialog_shown) {
+    IgnoreInputEvents();
+  }
 
   if (ShowDialogDelay().is_zero() || !dialog_delegate_->is_pending()) {
     DVLOG(1) << __func__ << ": Showing in ctor";
@@ -144,6 +146,10 @@ void ContentAnalysisDialogController::ShowDialogNow() {
   // dialog has not yet been shown, show it now.
   if (web_contents() && !dialog_delegate_->IsDialogShowing()) {
     DVLOG(1) << __func__ << ": first time";
+    // Store focus before `ShowDialog()` activates the dialog, and ensure input
+    // is ignored regardless of the platform delegate implementation (a no-op
+    // unless `allow_input_until_dialog_shown` skipped it in the ctor).
+    IgnoreInputEvents();
     dialog_shown_count++;
     first_shown_timestamp_ = base::TimeTicks::Now();
     dialog_delegate_->ShowDialog(
@@ -154,6 +160,15 @@ void ContentAnalysisDialogController::ShowDialogNow() {
                                             first_shown_timestamp_);
     }
   }
+}
+
+void ContentAnalysisDialogController::IgnoreInputEvents() {
+  if (scoped_ignore_input_events_ || !top_level_contents_) {
+    return;
+  }
+  top_level_contents_->StoreFocus();
+  scoped_ignore_input_events_ =
+      top_level_contents_->IgnoreInputEvents(std::nullopt);
 }
 
 void ContentAnalysisDialogController::AcceptButtonClicked() {
@@ -194,7 +209,7 @@ void ContentAnalysisDialogController::ShowResult(
 ContentAnalysisDialogController::~ContentAnalysisDialogController() {
   DVLOG(1) << __func__;
 
-  if (top_level_contents_) {
+  if (top_level_contents_ && scoped_ignore_input_events_) {
     scoped_ignore_input_events_.reset();
     top_level_contents_->RestoreFocus();
   }

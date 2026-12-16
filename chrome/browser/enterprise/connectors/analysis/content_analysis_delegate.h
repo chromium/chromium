@@ -100,6 +100,12 @@ class ContentAnalysisDelegate : public ContentAnalysisDelegateBase,
     // Optional cleanup action run when the scan finishes and this Data is
     // destroyed, e.g. to delete temporary files created for the scan.
     base::ScopedClosureRunner cleanup_closure;
+
+    // If true, input events of the WebContents are only ignored once a dialog
+    // is shown, instead of from the start of the scan. Only for callers where
+    // user input during a pending scan cannot bypass or repeat the scanned
+    // action.
+    bool allow_input_until_dialog_shown = false;
   };
 
   // Result of deep scanning.  Each Result contains the verdicts of deep scans

@@ -535,7 +535,9 @@ void ContentAnalysisDelegate::CreateForWebContents(
         std::move(delegate),
         delegate_ptr->data_.settings.cloud_or_local_settings
             .is_cloud_analysis(),
-        top_web_contents, access_point, files_count, result);
+        top_web_contents, access_point, files_count, result,
+        /*download_item=*/nullptr,
+        delegate_ptr->data_.allow_input_until_dialog_shown);
     return;
 #endif  // BUILDFLAG(IS_ANDROID)
   }

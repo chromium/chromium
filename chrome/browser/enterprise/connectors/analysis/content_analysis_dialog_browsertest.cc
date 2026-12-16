@@ -2084,6 +2084,96 @@ IN_PROC_BROWSER_TEST_F(ContentAnalysisDialogDownloadObserverTest,
   dtor_run_loop.Run();
 }
 
+// Creates a controller for a pending upload scan of `contents`.
+ContentAnalysisDialogController* CreatePendingUploadController(
+    content::WebContents* contents,
+    download::DownloadItem* download_item,
+    bool allow_input_until_dialog_shown) {
+  return new ContentAnalysisDialogController(
+      std::make_unique<ContentAnalysisDownloadsDelegate>(
+          u"", u"", GURL(), true,
+          /* open_file_callback */ base::DoNothing(),
+          /* discard_callback */ base::DoNothing(), download_item,
+          ContentAnalysisResponse::Result::TriggeredRule::CustomRuleMessage(),
+          u""),
+      /*is_cloud=*/true, contents, DeepScanAccessPoint::UPLOAD,
+      /*files_count=*/1, FinalContentAnalysisResult::SUCCESS,
+      /*download_item=*/nullptr, allow_input_until_dialog_shown);
+}
+
+// By default, input is ignored from the start of the scan, before the delayed
+// pending dialog is shown.
+IN_PROC_BROWSER_TEST_F(ContentAnalysisDialogDownloadObserverTest,
+                       InputIgnoredBeforeDialogShown) {
+  ContentAnalysisDialogController::SetShowDialogDelayForTesting(base::Hours(1));
+  download::MockDownloadItem mock_download_item;
+  content::WebContents* contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+
+  auto* controller = CreatePendingUploadController(
+      contents, &mock_download_item, /*allow_input_until_dialog_shown=*/false);
+  EXPECT_TRUE(ctor_called_);
+  EXPECT_TRUE(contents->ShouldIgnoreInputEventsForTesting());
+
+  base::RunLoop dtor_run_loop;
+  dtor_called_closure_ = dtor_run_loop.QuitClosure();
+  controller->ShowResult(FinalContentAnalysisResult::SUCCESS);
+  dtor_run_loop.Run();
+  EXPECT_FALSE(contents->ShouldIgnoreInputEventsForTesting());
+}
+
+// With `allow_input_until_dialog_shown`, input is only ignored once the
+// delayed pending dialog is shown.
+IN_PROC_BROWSER_TEST_F(ContentAnalysisDialogDownloadObserverTest,
+                       AllowInputUntilDialogShown) {
+  ContentAnalysisDialogController::SetShowDialogDelayForTesting(kSmallDelay);
+  download::MockDownloadItem mock_download_item;
+  content::WebContents* contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  base::RunLoop show_run_loop;
+  views_first_shown_closure_ = show_run_loop.QuitClosure();
+
+  auto* controller = CreatePendingUploadController(
+      contents, &mock_download_item, /*allow_input_until_dialog_shown=*/true);
+  EXPECT_TRUE(ctor_called_);
+  EXPECT_FALSE(contents->ShouldIgnoreInputEventsForTesting());
+
+  show_run_loop.Run();
+  EXPECT_TRUE(controller->dialog_delegate_for_testing()->is_pending());
+  EXPECT_TRUE(contents->ShouldIgnoreInputEventsForTesting());
+
+  base::RunLoop dtor_run_loop;
+  dtor_called_closure_ = dtor_run_loop.QuitClosure();
+  controller->dialog_delegate_for_testing()->CancelDialogForTesting();
+  dtor_run_loop.Run();
+  EXPECT_FALSE(contents->ShouldIgnoreInputEventsForTesting());
+}
+
+// With `allow_input_until_dialog_shown`, input is never ignored if the scan
+// succeeds before the delayed pending dialog is shown.
+IN_PROC_BROWSER_TEST_F(ContentAnalysisDialogDownloadObserverTest,
+                       AllowInputUntilDialogShownSuccessBeforeDialog) {
+  ContentAnalysisDialogController::SetShowDialogDelayForTesting(base::Hours(1));
+  download::MockDownloadItem mock_download_item;
+  content::WebContents* contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  bool shown = false;
+  views_first_shown_closure_ =
+      base::BindLambdaForTesting([&shown]() { shown = true; });
+
+  auto* controller = CreatePendingUploadController(
+      contents, &mock_download_item, /*allow_input_until_dialog_shown=*/true);
+  EXPECT_TRUE(ctor_called_);
+  EXPECT_FALSE(contents->ShouldIgnoreInputEventsForTesting());
+
+  base::RunLoop dtor_run_loop;
+  dtor_called_closure_ = dtor_run_loop.QuitClosure();
+  controller->ShowResult(FinalContentAnalysisResult::SUCCESS);
+  EXPECT_FALSE(contents->ShouldIgnoreInputEventsForTesting());
+  dtor_run_loop.Run();
+  EXPECT_FALSE(shown);
+}
+
 using ContentAnalysisDialogCopyJustificationBrowserTest =
     test::DeepScanningBrowserTestBase;
 

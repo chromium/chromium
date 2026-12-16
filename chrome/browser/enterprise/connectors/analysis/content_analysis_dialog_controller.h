@@ -95,6 +95,9 @@ class ContentAnalysisDialogController
       content::WebContents* web_contents,
       std::unique_ptr<ContentAnalysisDelegateBase> delegate);
 
+  // If `allow_input_until_dialog_shown` is true, input events of the top level
+  // web contents are only ignored once the dialog is shown, instead of from
+  // construction.
   ContentAnalysisDialogController(
       std::unique_ptr<ContentAnalysisDelegateBase> delegate,
       bool is_cloud,
@@ -103,7 +106,8 @@ class ContentAnalysisDialogController
       int files_count,
       FinalContentAnalysisResult final_result =
           FinalContentAnalysisResult::SUCCESS,
-      download::DownloadItem* download_item = nullptr);
+      download::DownloadItem* download_item = nullptr,
+      bool allow_input_until_dialog_shown = false);
 
   // content::WebContentsObserver:
   void WebContentsDestroyed() override;
@@ -142,6 +146,10 @@ class ContentAnalysisDialogController
 
   // Helper function to determine whether dialog should be shown immediately.
   bool ShouldShowDialogNow();
+
+  // Stores the focus of `top_level_contents_` and starts ignoring its input
+  // events, if that is not already the case.
+  void IgnoreInputEvents();
 
   void AcceptButtonClicked();
   void CancelButtonClicked();
@@ -183,7 +191,8 @@ class ContentAnalysisDialogController
 
   // A reference to the top level web contents of the tab whose content is
   // being analyzed.  Input events of this contents are ignored for the life
-  // time of the dialog.
+  // time of the dialog, or from when it is shown if
+  // `allow_input_until_dialog_shown` was set.
   base::WeakPtr<content::WebContents> top_level_contents_;
 
   std::unique_ptr<ContentAnalysisDialogDelegateBase> dialog_delegate_;

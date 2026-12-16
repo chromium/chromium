@@ -11,6 +11,7 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/run_until.h"
@@ -19,6 +20,8 @@
 #include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"
+#include "chrome/browser/enterprise/connectors/analysis/content_analysis_dialog_controller.h"
+#include "chrome/browser/enterprise/connectors/analysis/content_analysis_dialog_delegate_base.h"
 #include "chrome/browser/enterprise/connectors/test/deep_scanning_test_utils.h"
 #include "chrome/browser/enterprise/connectors/test/fake_content_analysis_delegate.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
@@ -50,6 +53,53 @@
 
 namespace glic {
 namespace {
+
+// Records the lifetime of the scan dialog while in scope.
+class ScopedContentAnalysisDialogObserver
+    : public enterprise_connectors::ContentAnalysisDialogController::
+          TestObserver {
+ public:
+  ScopedContentAnalysisDialogObserver() {
+    enterprise_connectors::ContentAnalysisDialogController::
+        SetObserverForTesting(this);
+  }
+  ~ScopedContentAnalysisDialogObserver() override {
+    enterprise_connectors::ContentAnalysisDialogController::
+        SetObserverForTesting(nullptr);
+  }
+
+  void ConstructorCalled(
+      enterprise_connectors::ContentAnalysisDialogDelegateBase* dialog,
+      base::TimeTicks timestamp) override {
+    dialog_ = dialog;
+  }
+
+  void ViewsFirstShown(
+      enterprise_connectors::ContentAnalysisDialogDelegateBase* dialog,
+      base::TimeTicks timestamp) override {
+    shown_ = true;
+  }
+
+  void DestructorCalled(
+      enterprise_connectors::ContentAnalysisDialogDelegateBase* dialog)
+      override {
+    dialog_ = nullptr;
+    destroyed_ = true;
+  }
+
+  // The dialog of the live controller, or nullptr if there is none.
+  enterprise_connectors::ContentAnalysisDialogDelegateBase* dialog() const {
+    return dialog_;
+  }
+  bool shown() const { return shown_; }
+  bool destroyed() const { return destroyed_; }
+
+ private:
+  raw_ptr<enterprise_connectors::ContentAnalysisDialogDelegateBase> dialog_ =
+      nullptr;
+  bool shown_ = false;
+  bool destroyed_ = false;
+};
 
 // Enables the FILE_ATTACHED enterprise connector, with a fake standing in for
 // the content analysis service.
@@ -264,6 +314,69 @@ IN_PROC_BROWSER_TEST_F(GlicPdfContentAnalysisBrowserTest,
   tab->Close();
 
   EXPECT_FALSE(future.Take().has_value());
+}
+
+// Regression test for b/596909180: a scan must not ignore input in Glic before
+// its pending dialog is shown, as the user may be typing there.
+IN_PROC_BROWSER_TEST_F(GlicPdfContentAnalysisBrowserTest,
+                       PendingScanAllowsGlicInputBeforeDialogShown) {
+  ScopedContentAnalysisDialogObserver observer;
+  enterprise_connectors::ContentAnalysisDialogController::
+      SetShowDialogDelayForTesting(base::Hours(1));
+  tabs::TabInterface* tab = nullptr;
+  GlicInstanceImpl* instance = nullptr;
+  ASSERT_NO_FATAL_FAILURE(OpenGlicOnPdfTab(&tab, &instance));
+  FakeDelegate::SetResponseDelay(base::Hours(1));
+  SetScanResponse(FakeDelegate::SuccessfulResponse({"dlp"}));
+
+  base::test::TestFuture<GlicGetContextResult> future;
+  instance->GetSharingManagerInternal().GetContextFromTab(
+      tab->GetHandle(), *PdfOptions(), future.GetCallback());
+  ASSERT_TRUE(base::test::RunUntil([&]() { return !!observer.dialog(); }));
+  EXPECT_FALSE(observer.shown());
+  EXPECT_FALSE(instance->host()
+                   .web_client_contents()
+                   ->ShouldIgnoreInputEventsForTesting());
+  EXPECT_FALSE(future.IsReady());
+
+  // Add a new tab to keep the browser alive before closing the PDF tab.
+  CreateAndActivateTab(
+      embedded_test_server()->GetURL("/glic/browser_tests/test.html"));
+  tab->Close();
+  EXPECT_FALSE(future.Take().has_value());
+}
+
+// Once the pending dialog of a scan is shown, input in Glic is ignored until
+// the dialog goes away.
+IN_PROC_BROWSER_TEST_F(GlicPdfContentAnalysisBrowserTest,
+                       PendingScanIgnoresGlicInputWhileDialogShown) {
+  ScopedContentAnalysisDialogObserver observer;
+  enterprise_connectors::ContentAnalysisDialogController::
+      SetShowDialogDelayForTesting(base::Milliseconds(0));
+  tabs::TabInterface* tab = nullptr;
+  GlicInstanceImpl* instance = nullptr;
+  ASSERT_NO_FATAL_FAILURE(OpenGlicOnPdfTab(&tab, &instance));
+  FakeDelegate::SetResponseDelay(base::Hours(1));
+  SetScanResponse(FakeDelegate::SuccessfulResponse({"dlp"}));
+
+  base::test::TestFuture<GlicGetContextResult> future;
+  instance->GetSharingManagerInternal().GetContextFromTab(
+      tab->GetHandle(), *PdfOptions(), future.GetCallback());
+  ASSERT_TRUE(base::test::RunUntil([&]() { return observer.shown(); }));
+  content::WebContents* glic_web_contents =
+      instance->host().web_client_contents();
+  EXPECT_TRUE(glic_web_contents->ShouldIgnoreInputEventsForTesting());
+  EXPECT_FALSE(future.IsReady());
+
+  // Cancelling the pending dialog abandons the scan, so the PDF is omitted.
+  ASSERT_TRUE(observer.dialog());
+  observer.dialog()->CancelDialogForTesting();
+  GlicGetContextResult result = future.Take();
+  ASSERT_TRUE(result.has_value());
+  ASSERT_TRUE(result.value()->is_tab_context());
+  EXPECT_FALSE(result.value()->get_tab_context()->pdf_document_data);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return observer.destroyed(); }));
+  EXPECT_FALSE(glic_web_contents->ShouldIgnoreInputEventsForTesting());
 }
 
 // A same-document URL change while an actor fetch is in flight fails fast
