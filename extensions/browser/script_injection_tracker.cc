@@ -6,8 +6,10 @@
 
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <set>
 #include <utility>
+#include <vector>
 
 #include "base/check_is_test.h"
 #include "base/debug/crash_logging.h"
@@ -41,11 +43,27 @@
 #include "net/base/net_errors.h"
 #include "services/metrics/public/cpp/metrics_utils.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(ENABLE_GUEST_VIEW)
+#include <cstddef>
+#include <string>
+#include <string_view>
+
+#include "base/check_op.h"
+#include "base/containers/flat_set.h"
+#include "base/feature_list.h"
+#include "base/strings/pattern.h"
+#include "base/strings/strcat.h"
 #include "components/guest_view/browser/guest_view_base.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
 #include "extensions/browser/guest_view/web_view/web_view_content_script_manager.h"
-#endif
+#include "extensions/browser/guest_view/web_view/web_view_guest.h"
+#include "extensions/common/url_pattern.h"
+#include "url/scheme_host_port.h"
+#include "url/url_constants.h"
+#endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
 
 using perfetto::protos::pbzero::ChromeTrackEvent;
 
@@ -386,10 +404,290 @@ bool DoScriptsMatch(const Extension& extension,
       });
 }
 
-// Returns whether an `extension` can inject JavaScript web view scripts into
-// the `frame` / `url`.
+#if BUILDFLAG(ENABLE_GUEST_VIEW)
+// Kill switch for matching `<webview>` content script metadata per frame in
+// `DoWebViewScriptsMatch()`.
+// TODO(crbug.com/590054225): Remove after rollout stabilizes.
+BASE_FEATURE(kValidateWebViewContentScriptMatches,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+// Recovers `baseUrl` for a committed `webview.loadDataWithBaseUrl()` navigation
+// on `guest`'s main frame (the only frame `loadDataWithBaseUrl()` targets).
+// Verifies `entry->GetURL() == url` so a stale entry's base URL is not reused.
+GURL GetCommittedBaseUrlForDataUrl(WebViewGuest& guest,
+                                   content::RenderFrameHost& frame,
+                                   const GURL& url) {
+  if (&frame != guest.GetGuestMainFrame() || !url.SchemeIs(url::kDataScheme)) {
+    return GURL();
+  }
+  content::NavigationEntry* entry =
+      guest.GetController().GetLastCommittedEntry();
+  if (!entry || entry->GetURL() != url) {
+    return GURL();
+  }
+  return entry->GetBaseURLForDataURL();
+}
+
+// Returns true if `exclude_pattern` excludes every path on `url`'s origin
+// (`<all_urls>` or `/*`), so `history.pushState()` cannot escape exclusion.
+bool IsOriginExcludedByPattern(const URLPattern& exclude_pattern,
+                               const GURL& url) {
+  if (!url.is_valid() || !exclude_pattern.MatchesSecurityOrigin(url)) {
+    return false;
+  }
+  if (exclude_pattern.match_all_urls()) {
+    return true;
+  }
+  // Only treat `/*` as origin-wide when the URL (or inner URL for nested
+  // schemes) has a leading-slash path.
+  if (exclude_pattern.path() != "/*" || !url.has_path()) {
+    return false;
+  }
+  const GURL& path_url = url.inner_url() ? *url.inner_url() : url;
+  return path_url.path().starts_with('/');
+}
+
+// Returns a prefix guaranteed to remain fixed across same-document URL changes
+// (such as `history.pushState()` / `replaceState()`) on `url`.
+std::string GetImmutableUrlPrefix(const GURL& url) {
+  if (!url.is_valid()) {
+    return {};
+  }
+  if (url.IsStandard() && !url.inner_url() && !url.has_username() &&
+      !url.has_password()) {
+    std::string origin = url.DeprecatedGetOriginAsURL().spec();
+    if (!origin.empty() && url.spec().starts_with(origin)) {
+      return origin;
+    }
+  }
+  if (url == GURL(url::kAboutBlankURL)) {
+    return std::string(url::kAboutBlankURL);
+  }
+  return base::StrCat({url.scheme(), ":"});
+}
+
+// Returns true if some URL starting with `prefix` could match `glob` under
+// `base::MatchPattern()`. Only rejects when `glob`'s unescaped literal prefix
+// (before the first `*` or `?`) disagrees with `prefix`. Note that globs
+// starting with a wildcard before the host (e.g., `*://app.example/*`) still
+// match conservatively because `history.pushState()` can embed arbitrary paths.
+bool CouldGlobMatchUrlPrefix(std::string_view glob, std::string_view prefix) {
+  std::string literal_prefix;
+  literal_prefix.reserve(glob.size());
+  bool has_wildcard = false;
+  bool escape = false;
+  for (char c : glob) {
+    if (escape) {
+      literal_prefix.push_back(c);
+      escape = false;
+      continue;
+    }
+    if (c == '\\') {
+      escape = true;
+      continue;
+    }
+    if (c == '*' || c == '?') {
+      has_wildcard = true;
+      break;
+    }
+    literal_prefix.push_back(c);
+  }
+  if (has_wildcard) {
+    const size_t compare_len = std::min(literal_prefix.size(), prefix.size());
+    return literal_prefix.compare(0, compare_len, prefix, 0, compare_len) == 0;
+  }
+  return literal_prefix.starts_with(prefix);
+}
+
+// Returns true if every URL starting with `prefix` is guaranteed to match
+// `exclude_glob` under `base::MatchPattern()`, so `history.pushState()` cannot
+// escape exclusion.
+bool IsOriginExcludedByGlob(std::string_view exclude_glob,
+                            std::string_view prefix) {
+  if (exclude_glob.empty() || exclude_glob.back() != '*') {
+    return false;
+  }
+  // Ensure the trailing `*` is not escaped (preceded by an even number of `\`).
+  size_t backslashes = 0;
+  for (size_t i = exclude_glob.size() - 1; i > 0 && exclude_glob[i - 1] == '\\';
+       --i) {
+    ++backslashes;
+  }
+  if (backslashes % 2 != 0) {
+    return false;
+  }
+  return base::MatchPattern(prefix, exclude_glob);
+}
+
+// Mirrors `ContentScriptInjectionUrlGetter::Get()`'s same-process
+// `GetLocalParentOrOpener()` climb for opaque `about:` / empty frames with
+// `match_about_blank: true`, returning the backing non-`about:` ancestor URL
+// (or `std::nullopt` if none exists in-process). Returning the actual ancestor
+// URL prevents isolated `data:`/`blob:null/` ancestors from masquerading as
+// `precursor`.
+// TODO(crbug.com/590054225): Unify with `BrowserFrameContextData` and
+// `ContentScriptInjectionUrlGetter` once GuestView MPArch opener and
+// error-document handling are fixed there.
+std::optional<GURL> GetSameProcessNonErrorAncestorUrlWithPrecursor(
+    content::RenderFrameHost& frame,
+    const url::SchemeHostPort& precursor) {
+  content::RenderProcessHost* const process = frame.GetProcess();
+  base::flat_set<content::RenderFrameHost*> visited;
+  for (content::RenderFrameHost* cur = &frame; visited.insert(cur).second;) {
+    // Walk to the parent frame, or to the guest opener when at a guest main
+    // frame (`!cur->GetParentOrOuterDocument()` excludes fenced-frame roots
+    // while still matching pending-commit speculative guest main frames).
+    content::RenderFrameHost* next = cur->GetParent();
+    if (!next && !cur->GetParentOrOuterDocument()) {
+      if (auto* cur_guest = WebViewGuest::FromRenderFrameHost(cur)) {
+        next = cur_guest->GetOpenerFrame();
+      }
+    }
+    if (!next || next->GetProcess() != process) {
+      return std::nullopt;
+    }
+    const GURL& next_url = next->GetLastCommittedURL();
+    // Error pages cannot lend their precursor origin to child or opened frames.
+    if (!next_url.is_empty() && next->IsErrorDocument()) {
+      return std::nullopt;
+    }
+    // Stop if the ancestor chain diverges from `precursor`.
+    const url::SchemeHostPort& next_tuple =
+        next->GetLastCommittedOrigin().GetTupleOrPrecursorTupleIfOpaque();
+    if (!next_tuple.IsValid() || next_tuple != precursor) {
+      return std::nullopt;
+    }
+    // Found a non-`about:` document backing `precursor`; return its URL (or
+    // `baseUrl` for `loadDataWithBaseUrl()`).
+    if (!next_url.is_empty() && !next_url.SchemeIs(url::kAboutScheme)) {
+      if (auto* next_guest = WebViewGuest::FromRenderFrameHost(next)) {
+        if (GURL base_url =
+                GetCommittedBaseUrlForDataUrl(*next_guest, *next, next_url);
+            base_url.is_valid()) {
+          return base_url;
+        }
+      }
+      return next_url;
+    }
+    cur = next;
+  }
+  return std::nullopt;
+}
+
+// Returns whether `<webview>` content script `script` can inject JavaScript
+// into `frame` at `url` / `origin` (or `base_url_for_data_url` for
+// `webview.loadDataWithBaseUrl()`). Ignores CSS-only rules. Approximates
+// `UserScriptSet::GetInjectionForScript()` at security-origin granularity:
+// unlike `DoesScriptMatch()`, `<webview>` scripts bypass `PermissionsData`,
+// enforce `all_frames`, and honor origin-wide `exclude_matches`,
+// `include_globs`, and `exclude_globs` (ignoring path-specific excludes and
+// leading-wildcard include globs so `history.pushState()` cannot cause false
+// negatives and renderer kills). Every check here must be at least as
+// permissive as the renderer's.
+bool DoesWebViewScriptMatch(const UserScript& script,
+                            content::RenderFrameHost& frame,
+                            const GURL& url,
+                            const url::Origin& origin,
+                            const GURL& base_url_for_data_url) {
+  // `<webview>` rules only support `kNever` and
+  // `kMatchForAboutSchemeAndClimbTree`; fail loudly if `kAlways` is ever added.
+  CHECK_NE(script.match_origin_as_fallback(),
+           mojom::MatchOriginAsFallbackBehavior::kAlways);
+
+  if (script.js_scripts().empty()) {
+    return false;
+  }
+  // `GetParentOrOuterDocument()` returns null for the guest main frame and
+  // non-null for guest subframes and nested fenced frames.
+  if (frame.GetParentOrOuterDocument() && !script.match_all_frames()) {
+    return false;
+  }
+
+  // Checks security-origin match while honoring origin-wide excludes and globs.
+  auto matches_url = [&script](const GURL& candidate_url) {
+    if (!candidate_url.is_valid() ||
+        !script.url_patterns().MatchesSecurityOrigin(candidate_url)) {
+      return false;
+    }
+    if (std::ranges::any_of(
+            script.exclude_url_patterns(),
+            [&candidate_url](const URLPattern& exclude_pattern) {
+              return IsOriginExcludedByPattern(exclude_pattern, candidate_url);
+            })) {
+      return false;
+    }
+    if (script.globs().empty() && script.exclude_globs().empty()) {
+      return true;
+    }
+    const std::string prefix = GetImmutableUrlPrefix(candidate_url);
+    if (!script.globs().empty() &&
+        std::ranges::none_of(script.globs(),
+                             [&prefix](const std::string& glob) {
+                               return CouldGlobMatchUrlPrefix(glob, prefix);
+                             })) {
+      return false;
+    }
+    return std::ranges::none_of(
+        script.exclude_globs(), [&prefix](const std::string& exclude_glob) {
+          return IsOriginExcludedByGlob(exclude_glob, prefix);
+        });
+  };
+
+  // Component-extension `SCHEME_ALL` rules matching `about:blank` can run in
+  // unnavigated iframes or in frames whose `DocumentLoader` URL was rewritten
+  // to `about:blank` via same-origin `document.open()` (also covering
+  // `view-source:` for `<all_urls>`).
+  if ((url.is_valid() || frame.IsRenderFrameLive()) &&
+      matches_url(GURL(url::kAboutBlankURL))) {
+    return true;
+  }
+
+  // For `webview.loadDataWithBaseUrl()`, the renderer may match scripts against
+  // `base_url_for_data_url`. Fall through on non-match rather than returning
+  // false unconditionally, in case a navigation carries a base URL that the
+  // renderer does not use (e.g., non-primary main frames).
+  if (base_url_for_data_url.is_valid() && matches_url(base_url_for_data_url)) {
+    return true;
+  }
+
+  const bool is_live_empty_url = url.is_empty() && frame.IsRenderFrameLive();
+
+  // Non-opaque `""`/`about:`/`blob:` documents can match against `origin`
+  // (covering `match_about_blank` and same-origin `document.open()`).
+  if (!origin.opaque() &&
+      (is_live_empty_url || url.SchemeIs(url::kAboutScheme) ||
+       url.SchemeIsBlob()) &&
+      matches_url(origin.GetURL())) {
+    return true;
+  }
+
+  // Opaque `about:`/`""` frames with `match_about_blank: true` can inherit
+  // the URL of a non-error same-process parent or opener matching `precursor`.
+  if (origin.opaque() &&
+      script.match_origin_as_fallback() !=
+          mojom::MatchOriginAsFallbackBehavior::kNever &&
+      (is_live_empty_url || url.SchemeIs(url::kAboutScheme))) {
+    const url::SchemeHostPort& precursor =
+        origin.GetTupleOrPrecursorTupleIfOpaque();
+    if (precursor.IsValid()) {
+      if (std::optional<GURL> ancestor_url =
+              GetSameProcessNonErrorAncestorUrlWithPrecursor(frame, precursor);
+          ancestor_url && matches_url(*ancestor_url)) {
+        return true;
+      }
+    }
+  }
+
+  return matches_url(url);
+}
+#endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
+
+// Returns whether `extension` can inject `<webview>` JS scripts into `frame` /
+// `url`. `navigation` is non-null during `ReadyToCommitNavigation`.
 bool DoWebViewScriptsMatch(const Extension& extension,
-                           content::RenderFrameHost& frame) {
+                           content::RenderFrameHost& frame,
+                           const GURL& url,
+                           content::NavigationHandle* navigation = nullptr) {
 #if BUILDFLAG(ENABLE_GUEST_VIEW)
   content::RenderProcessHost& process = *frame.GetProcess();
   TRACE_EVENT("extensions", "ScriptInjectionTracker/DoWebViewScriptsMatch",
@@ -397,43 +695,58 @@ bool DoWebViewScriptsMatch(const Extension& extension,
               ChromeTrackEvent::kChromeExtensionId,
               ExtensionIdForTracing(extension.id()));
 
-  auto* guest = guest_view::GuestViewBase::FromRenderFrameHost(&frame);
-  if (!guest) {
-    // Not a guest; no webview scripts.
+  if (process.IsPrivileged()) {
     return false;
   }
 
-  if (!guest->owner_rfh()) {
-    // If the owner RenderFrameHost is no longer around, the URL can't match.
+  auto* guest = WebViewGuest::FromRenderFrameHost(&frame);
+  if (!guest || !guest->owner_rfh()) {
     return false;
   }
 
-  // Return true if `extension` is an owner of `guest` and it registered
-  // content scripts using the `webview.addContentScripts` API.
-  GURL owner_site_url = guest->GetOwnerSiteURL();
-  if (owner_site_url.SchemeIs(kExtensionScheme) &&
-      owner_site_url.host() == extension.id()) {
-    WebViewContentScriptManager* script_manager =
-        WebViewContentScriptManager::Get(frame.GetBrowserContext());
-    int embedder_process_id =
-        guest->owner_rfh()->GetProcess()->GetDeprecatedID();
-    std::set<std::string> script_ids = script_manager->GetContentScriptIDSet(
-        embedder_process_id, guest->view_instance_id());
-
-    // Note - more granular checks (e.g. against URL patterns) are desirable
-    // for performance (to avoid creating unnecessary URLLoaderFactory via
-    // URLLoaderFactoryManager), but not necessarily for security (because
-    // there are anyway no OOPIFs inside the webView process -
-    // https://crbug.com/40470541).  At the same time, more granular checks are
-    // difficult to achieve, because the UserScript objects are not retained
-    // (i.e. only UserScriptIDs are available) by WebViewContentScriptManager.
-    if (!script_ids.empty()) {
-      return true;
-    }
+  const GURL owner_site_url = guest->GetOwnerSiteURL();
+  if (!owner_site_url.SchemeIs(kExtensionScheme) ||
+      owner_site_url.host() != extension.id()) {
+    return false;
   }
-#endif
 
+  std::vector<const UserScript*> scripts =
+      WebViewContentScriptManager::Get(frame.GetBrowserContext())
+          ->GetContentScripts(
+              guest->owner_rfh()->GetProcess()->GetDeprecatedID(),
+              guest->view_instance_id());
+  if (scripts.empty()) {
+    return false;
+  }
+  if (!base::FeatureList::IsEnabled(kValidateWebViewContentScriptMatches)) {
+    return true;
+  }
+
+  // For an uncommitted navigation, `frame` still reflects the previous
+  // document, so use `navigation`'s incoming origin; otherwise use `frame`'s
+  // committed origin.
+  const bool is_uncommitted = navigation && !navigation->HasCommitted();
+  const url::Origin origin = is_uncommitted
+                                 ? navigation->GetOriginToCommit().value_or(
+                                       frame.GetLastCommittedOrigin())
+                                 : frame.GetLastCommittedOrigin();
+
+  // Resolve `base_url_for_data_url` for `webview.loadDataWithBaseUrl()`: before
+  // commit it is on `navigation`; after commit only the guest main frame's last
+  // committed `NavigationEntry` retains it.
+  const GURL base_url_for_data_url =
+      is_uncommitted ? navigation->GetBaseURLForDataURL()
+                     : GetCommittedBaseUrlForDataUrl(*guest, frame, url);
+
+  return std::ranges::any_of(
+      scripts, [&frame, &url, &origin,
+                &base_url_for_data_url](const UserScript* script) {
+        return DoesWebViewScriptMatch(*script, frame, url, origin,
+                                      base_url_for_data_url);
+      });
+#else
   return false;
+#endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
 }
 
 // Returns whether an `extension` can inject JavaScript static content scripts
@@ -502,15 +815,16 @@ bool DoUserScriptsMatch(const Extension& extension,
 }
 
 // Returns all the extensions injecting content scripts into the `frame` /
-// `url`.
+// `url`. `navigation` is non-null only during `ReadyToCommitNavigation`.
 std::vector<const Extension*> GetExtensionsInjectingContentScripts(
     const ExtensionSet& extensions,
     content::RenderFrameHost& frame,
-    const GURL& url) {
+    const GURL& url,
+    content::NavigationHandle* navigation = nullptr) {
   std::vector<const Extension*> extensions_injecting_scripts;
   for (const auto& it : extensions) {
     const Extension& extension = *it;
-    if (DoWebViewScriptsMatch(extension, frame) ||
+    if (DoWebViewScriptsMatch(extension, frame, url, navigation) ||
         DoStaticContentScriptsMatch(extension, frame, url) ||
         DoDynamicContentScriptsMatch(extension, frame, url)) {
       extensions_injecting_scripts.push_back(&extension);
@@ -545,7 +859,7 @@ void AddMatchingScriptsToProcess(base::PassKey<ScriptInjectionTracker> pass_key,
     }
     if (!any_frame_matches_content_scripts) {
       any_frame_matches_content_scripts =
-          DoWebViewScriptsMatch(extension, *frame) ||
+          DoWebViewScriptsMatch(extension, *frame, url) ||
           DoStaticContentScriptsMatch(extension, *frame, url) ||
           DoDynamicContentScriptsMatch(extension, *frame, url);
     }
@@ -846,7 +1160,7 @@ void ScriptInjectionTracker::ReadyToCommitNavigation(
   // even though at DidCommit time the Browser will see that the extension has
   // been disabled.
   std::vector<const Extension*> extensions_injecting_content_scripts =
-      GetExtensionsInjectingContentScripts(extensions, frame, url);
+      GetExtensionsInjectingContentScripts(extensions, frame, url, navigation);
   std::vector<const Extension*> extensions_injecting_user_scripts =
       GetExtensionsInjectingUserScripts(extensions, frame, url);
   StoreExtensionsInjectingScripts(
@@ -1073,6 +1387,53 @@ void ScriptInjectionTracker::DidUpdatePermissionsInRenderer(
   AddMatchingScriptsToProcess(PassKey(), extension, process);
 }
 
+#if BUILDFLAG(ENABLE_GUEST_VIEW)
+// static
+void ScriptInjectionTracker::WillAttachWebViewGuest(
+    base::PassKey<WebViewGuest> pass_key,
+    WebViewGuest& guest) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+
+  if (!base::FeatureList::IsEnabled(kValidateWebViewContentScriptMatches)) {
+    return;
+  }
+  content::RenderFrameHost* guest_main_frame = guest.GetGuestMainFrame();
+  if (!guest_main_frame || !guest.owner_rfh()) {
+    return;
+  }
+  const GURL owner_site_url = guest.GetOwnerSiteURL();
+  if (!owner_site_url.SchemeIs(kExtensionScheme)) {
+    return;
+  }
+  content::BrowserContext* context = guest_main_frame->GetBrowserContext();
+  if (WebViewContentScriptManager::Get(context)
+          ->GetContentScripts(
+              guest.owner_rfh()->GetProcess()->GetDeprecatedID(),
+              guest.view_instance_id())
+          .empty()) {
+    return;
+  }
+  const ExtensionRegistry* registry = ExtensionRegistry::Get(context);
+  const Extension* extension = registry
+                                   ? registry->enabled_extensions().GetByID(
+                                         ExtensionId(owner_site_url.host()))
+                                   : nullptr;
+  if (!extension) {
+    return;
+  }
+
+  // Rescan each unique process hosting frames in the attaching guest.
+  base::flat_set<content::RenderProcessHost*> processes;
+  guest_main_frame->ForEachRenderFrameHost(
+      [&processes](content::RenderFrameHost* rfh) {
+        processes.insert(rfh->GetProcess());
+      });
+  for (content::RenderProcessHost* process : processes) {
+    AddMatchingScriptsToProcess(PassKey(), *extension, *process);
+  }
+}
+#endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
+
 // static
 bool ScriptInjectionTracker::DoStaticContentScriptsMatchForTesting(
     const Extension& extension,
@@ -1220,7 +1581,8 @@ ScopedScriptInjectionTrackerFailureCrashKeys::
   if (extension) {
     do_web_view_scripts_match_crash_key_.emplace(
         GetDoWebViewScriptsMatchCrashKey(),
-        BoolToCrashKeyValue(DoWebViewScriptsMatch(*extension, frame)));
+        BoolToCrashKeyValue(
+            DoWebViewScriptsMatch(*extension, frame, frame_url)));
     do_static_content_scripts_match_crash_key_.emplace(
         GetDoStaticContentScriptsMatchCrashKey(),
         BoolToCrashKeyValue(

@@ -6,9 +6,11 @@
 #define EXTENSIONS_BROWSER_GUEST_VIEW_WEB_VIEW_WEB_VIEW_CONTENT_SCRIPT_MANAGER_H_
 
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/functional/callback.h"
@@ -44,7 +46,8 @@ class WebViewContentScriptManager : public base::SupportsUserData::Data {
       content::BrowserContext* browser_context);
 
   // Adds content scripts for the WebView specified by
-  // `embedder_process_id` and `view_instance_id`.
+  // `embedder_process_id` and `view_instance_id`. Script names within
+  // `user_scripts` must be unique.
   void AddContentScripts(int embedder_process_id,
                          content::RenderFrameHost* render_frame_host,
                          int view_instance_id,
@@ -68,7 +71,14 @@ class WebViewContentScriptManager : public base::SupportsUserData::Data {
   // Returns the content script IDs added by the WebView specified by
   // `embedder_process_id` and `view_instance_id`.
   std::set<std::string> GetContentScriptIDSet(int embedder_process_id,
-                                              int view_instance_id);
+                                              int view_instance_id) const;
+
+  // Returns metadata-only UserScript views (without loaded script bodies) for
+  // the content scripts added by the WebView specified by `embedder_process_id`
+  // and `view_instance_id`. The returned pointers are non-null and remain valid
+  // until the next mutation or destruction of this manager.
+  std::vector<const UserScript*> GetContentScripts(int embedder_process_id,
+                                                   int view_instance_id) const;
 
   // Checks if there is any pending content script updates.
   // If not, run `callback` immediately; otherwise caches the `callback`, and
@@ -79,8 +89,9 @@ class WebViewContentScriptManager : public base::SupportsUserData::Data {
  private:
   using GuestMapKey = std::pair<int, int>;
 
-  // Maps a content script's name to its id.
-  using ContentScriptMap = std::map<std::string, std::string>;
+  // Maps a content script's name to a copy of its metadata, stored as a
+  // `UserScript`.
+  using ContentScriptMap = std::map<std::string, std::unique_ptr<UserScript>>;
   using GuestContentScriptMap = std::map<GuestMapKey, ContentScriptMap>;
 
   // Invoked when scripts are updated from any kind of operation or when a

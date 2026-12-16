@@ -9,6 +9,7 @@
 
 #include "base/debug/crash_logging.h"
 #include "base/types/pass_key.h"
+#include "components/guest_view/buildflags/buildflags.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/mojom/context_type.mojom-forward.h"
 #include "extensions/common/mojom/host_id.mojom-forward.h"
@@ -33,6 +34,9 @@ class PermissionsManager;
 class PermissionsUpdater;
 class RequestContentScript;
 class ScriptExecutor;
+#if BUILDFLAG(ENABLE_GUEST_VIEW)
+class WebViewGuest;
+#endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
 
 // Class for
 // 1) observing when an extension script (content script or user script) gets
@@ -181,6 +185,15 @@ class ScriptInjectionTracker {
       base::PassKey<PermissionsManager> pass_key,
       const Extension& extension,
       content::RenderProcessHost& process);
+
+#if BUILDFLAG(ENABLE_GUEST_VIEW)
+  // Called from `WebViewGuest::WillAttachToEmbedder()` after pushing
+  // `view_instance_id` and pre-existing content script IDs to
+  // `WebViewRendererState`, so any already-live guest documents (such as an
+  // unnavigated `about:blank` popup) are rescanned for matching scripts.
+  static void WillAttachWebViewGuest(base::PassKey<WebViewGuest> pass_key,
+                                     WebViewGuest& guest);
+#endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
 
  private:
   using PassKey = base::PassKey<ScriptInjectionTracker>;

@@ -21,6 +21,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/types/pass_key.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/guest_view/browser/guest_view_event.h"
@@ -75,6 +76,7 @@
 #include "extensions/browser/guest_view/web_view/web_view_renderer_state.h"
 #include "extensions/browser/process_manager.h"
 #include "extensions/browser/rules_registry_ids.h"
+#include "extensions/browser/script_injection_tracker.h"
 #include "extensions/browser/url_loader_factory_manager.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension_features.h"
@@ -1671,6 +1673,11 @@ void WebViewGuest::WillAttachToEmbedder() {
   // RenderFrameCreated() and should be cleaned up.
   PushWebViewStateToIOThread(GetGuestMainFrame());
 
+  // Rescan already-live guest frames (e.g., pre-attached `about:blank` popups)
+  // now that `view_instance_id()` and embedder script IDs are bound.
+  ScriptInjectionTracker::WillAttachWebViewGuest(base::PassKey<WebViewGuest>(),
+                                                 *this);
+
   if (recreate_initial_nav_) {
     SignalWhenReady(std::move(recreate_initial_nav_));
   }
@@ -2444,11 +2451,17 @@ void WebViewGuest::SetFullscreenState(bool is_fullscreen) {
   GetGuestMainFrame()->GetRenderWidgetHost()->SynchronizeVisualProperties();
 }
 
-bool WebViewGuest::HasOpener() {
+content::RenderFrameHost* WebViewGuest::GetOpenerFrame() {
   if (base::FeatureList::IsEnabled(features::kGuestViewMPArch)) {
-    return GetGuestPageHolder().GetOpener();
+    return (owner_web_contents() && GetGuestMainFrame())
+               ? GetGuestPageHolder().GetOpener()
+               : nullptr;
   }
-  return web_contents()->HasOpener();
+  return web_contents() ? web_contents()->GetOpener() : nullptr;
+}
+
+bool WebViewGuest::HasOpener() {
+  return GetOpenerFrame() != nullptr;
 }
 
 const std::optional<content::OpenURLParams>&

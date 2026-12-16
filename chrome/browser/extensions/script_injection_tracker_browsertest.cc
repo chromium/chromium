@@ -4,14 +4,19 @@
 
 #include "extensions/browser/script_injection_tracker.h"
 
+#include <cstddef>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
@@ -20,6 +25,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/trace_event/trace_log.h"
+#include "base/values.h"
 #include "build/buildflag.h"
 #include "chrome/browser/apps/platform_apps/app_browsertest_util.h"
 #include "chrome/browser/extensions/blocked_action_waiter.h"
@@ -35,6 +41,7 @@
 #include "components/guest_view/browser/guest_view_base.h"
 #include "components/guest_view/browser/guest_view_manager_delegate.h"
 #include "components/guest_view/browser/test_guest_view_manager.h"
+#include "components/guest_view/buildflags/buildflags.h"
 #include "components/version_info/channel.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
@@ -78,6 +85,7 @@
 #include "extensions/test/test_content_script_load_waiter.h"
 #include "extensions/test/test_extension_dir.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -86,6 +94,23 @@
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+
+#if BUILDFLAG(ENABLE_GUEST_VIEW)
+#include "base/strings/strcat.h"
+#include "components/guest_view/browser/guest_view_manager.h"
+#include "components/guest_view/common/guest_view_constants.h"
+#include "content/public/browser/content_browser_client.h"
+#include "content/public/common/content_client.h"
+#include "content/public/test/test_frame_navigation_observer.h"
+#include "extensions/browser/api/guest_view/web_view/web_view_internal_api.h"
+#include "extensions/browser/api_test_utils.h"
+#include "extensions/browser/extension_util.h"
+#include "extensions/browser/guest_view/extensions_guest_view_manager_delegate.h"
+#include "extensions/browser/guest_view/web_view/web_view_content_script_manager.h"
+#include "extensions/browser/guest_view/web_view/web_view_guest.h"
+#include "extensions/browser/process_map.h"
+#include "extensions/common/mojom/context_type.mojom-shared.h"
+#endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
 
 namespace extensions {
 
@@ -3752,5 +3777,591 @@ IN_PROC_BROWSER_TEST_F(ScriptInjectionTrackerBrowserTest,
               [&](std::unique_ptr<std::string>) { stop_loop.Quit(); }))));
   stop_loop.Run();
 }
+
+#if BUILDFLAG(ENABLE_GUEST_VIEW)
+namespace {
+
+class AllowAllWebViewGuestViewManagerDelegate
+    : public ExtensionsGuestViewManagerDelegate {
+ public:
+  bool IsGuestAvailableToContext(
+      const guest_view::GuestViewBase*) const override {
+    return true;
+  }
+};
+
+std::string StorageSendMessageJs(std::string_view message_expr) {
+  return base::StrCat(
+      {"chrome.storage.local.set({k: 'v'}, () => chrome.test.sendMessage(",
+       message_expr, "));"});
+}
+
+}  // namespace
+
+// Tests `<webview>` content script tracking in `ScriptInjectionTracker` across
+// site-isolated guest processes under InnerWebContents and MPArch GuestViews.
+class WebViewScriptInjectionTrackerBrowserTest
+    : public ScriptInjectionTrackerBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  static constexpr int kDefaultViewInstanceId = 1;
+
+  WebViewScriptInjectionTrackerBrowserTest() {
+    scoped_feature_list_.InitWithFeatureState(features::kGuestViewMPArch,
+                                              GetParam());
+  }
+
+  static std::string DescribeParams(const testing::TestParamInfo<bool>& info) {
+    return info.param ? "MPArch" : "InnerWebContents";
+  }
+
+  void SetUpOnMainThread() override {
+    ScriptInjectionTrackerBrowserTest::SetUpOnMainThread();
+    ASSERT_TRUE(embedded_test_server()->Start());
+  }
+
+  void TearDownOnMainThread() override {
+    guest_ = nullptr;
+    embedder_rfh_ = nullptr;
+    extension_ = nullptr;
+    ScriptInjectionTrackerBrowserTest::TearDownOnMainThread();
+  }
+
+ protected:
+  guest_view::TestGuestViewManager* GetGuestViewManager() {
+    return factory_.GetOrCreateTestGuestViewManager(
+        profile(), std::make_unique<AllowAllWebViewGuestViewManagerDelegate>());
+  }
+
+  void SetUpEmbedderAndGuest(bool as_component = false) {
+    constexpr char kManifest[] =
+        "{"
+        R"("name": "WebView ScriptInjectionTracker Test",)"
+        R"("version": "1.0", "manifest_version": 2,)"
+        R"("key": "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCV9PlZjcTIXfnlB3HXo50)"
+        R"(OlM/CnIq0y7jmKfPVyStaWsmFB7NaVnqUXoGb9swBDfVnZ6BrupwnxL76TWEJPo+KQM)"
+        R"(J6uz0PPdJWi2jQfZiGiheDiKH5Gv+dVd67qf7ly8QWW0o8qmFpqBZQpksm1hOGbfsup)"
+        R"(v9W4c42tMEIicDMLQIDAQAB",)"
+        R"("permissions": ["storage", "clipboardRead"],)"
+        R"("background": {"page": "embedder.html"})"
+        "}";
+    dir_.WriteManifest(kManifest);
+    dir_.WriteFile(FILE_PATH_LITERAL("embedder.html"),
+                   "<!DOCTYPE html><body></body>");
+    extension_ = as_component ? LoadExtensionAsComponent(dir_.UnpackedPath())
+                              : LoadExtension(dir_.UnpackedPath());
+    ASSERT_TRUE(extension_);
+
+    ExtensionHost* host =
+        ProcessManager::Get(profile())->GetBackgroundHostForExtension(
+            extension_->id());
+    ASSERT_TRUE(host);
+    if (as_component) {
+      ASSERT_TRUE(content::WaitForLoadStop(host->host_contents()));
+    }
+    embedder_rfh_ = host->host_contents()->GetPrimaryMainFrame();
+
+    base::DictValue create_params;
+    create_params.Set(guest_view::kParameterInstanceId, kDefaultViewInstanceId);
+    base::test::TestFuture<std::unique_ptr<guest_view::GuestViewBase>> future;
+    GetGuestViewManager()->CreateGuestAndTransferOwnership(
+        WebViewGuest::Type, embedder_rfh_, nullptr, create_params,
+        future.GetCallback());
+    guest_ = AttachGuestToNewOuterFrame(future.Take(), kDefaultViewInstanceId,
+                                        "about:blank");
+    ASSERT_TRUE(guest_);
+  }
+
+  GURL Url(std::string_view host, std::string_view path = "/title1.html") {
+    return embedded_test_server()->GetURL(host, path);
+  }
+
+  bool IsTracked(content::RenderFrameHost* rfh) const {
+    return ScriptInjectionTracker::DidProcessRunContentScriptFromExtension(
+        *rfh->GetProcess(), extension_->id());
+  }
+
+  content::RenderFrameHost* AppendSubframe(
+      content::RenderFrameHost* parent,
+      std::optional<GURL> wait_url = std::nullopt,
+      bool expect_success = true,
+      std::string_view custom_js = {}) {
+    size_t prior = 0;
+    while (content::ChildFrameAt(parent, prior)) {
+      ++prior;
+    }
+    std::optional<content::TestNavigationObserver> nav;
+    if (wait_url) {
+      nav.emplace(*wait_url);
+      nav->set_wait_event(
+          content::TestNavigationObserver::WaitEvent::kNavigationFinished);
+      nav->WatchWebContents(content::WebContents::FromRenderFrameHost(parent));
+    }
+    std::string js;
+    if (!custom_js.empty()) {
+      js = std::string(custom_js);
+    } else if (wait_url) {
+      js = content::JsReplace(
+          "const f = document.createElement('iframe'); f.src = $1;"
+          "document.body.appendChild(f);",
+          *wait_url);
+    } else {
+      js = "document.body.appendChild(document.createElement('iframe'));";
+    }
+    EXPECT_TRUE(content::ExecJs(
+        parent,
+        base::StrCat(
+            {"new Promise(r => { const go = () => { ", js,
+             " r(); }; document.body ? go() : "
+             "document.addEventListener('DOMContentLoaded', go, {once:true}); "
+             "});"}),
+        content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+    if (nav) {
+      nav->Wait();
+      EXPECT_EQ(expect_success, nav->last_navigation_succeeded());
+    }
+    return content::ChildFrameAt(parent, prior);
+  }
+
+  WebViewGuest* AttachGuestToNewOuterFrame(
+      std::unique_ptr<guest_view::GuestViewBase> owned_guest,
+      int view_instance_id,
+      std::optional<std::string_view> src = std::nullopt,
+      bool wait_until_loaded = true) {
+    content::RenderFrameHost* outer_frame = AppendSubframe(embedder_rfh_);
+    if (!owned_guest || !outer_frame) {
+      return nullptr;
+    }
+    auto* raw_guest = static_cast<WebViewGuest*>(owned_guest.get());
+    base::DictValue attach_params;
+    attach_params.Set(guest_view::kParameterInstanceId, view_instance_id);
+    if (src) {
+      attach_params.Set("src", *src);
+    }
+    static_cast<guest_view::GuestViewManager*>(GetGuestViewManager())
+        ->AttachGuest(embedder_rfh_->GetProcess()->GetID(),
+                      outer_frame->GetRoutingID(),
+                      raw_guest->guest_instance_id(), attach_params);
+
+    base::RunLoop loop;
+    raw_guest->AttachToOuterWebContentsFrame(
+        std::move(owned_guest), outer_frame, outer_frame->GetRoutingID(),
+        /*is_full_page_plugin=*/false, loop.QuitClosure());
+    loop.Run();
+    if (wait_until_loaded &&
+        !GetGuestViewManager()->WaitUntilAttachedAndLoaded(raw_guest)) {
+      return nullptr;
+    }
+    return raw_guest;
+  }
+
+  template <typename FunctionT>
+  bool RunWebViewInternalFunction(const std::string& args) {
+    auto fn = base::MakeRefCounted<FunctionT>();
+    fn->SetName(FunctionT::static_function_name());
+    fn->set_extension(extension_.get());
+    fn->SetRenderFrameHost(embedder_rfh_);
+    fn->set_source_process_id(embedder_rfh_->GetProcess()->GetDeprecatedID());
+    fn->set_source_url(embedder_rfh_->GetLastCommittedURL());
+    return api_test_utils::RunFunction(fn.get(), args, profile());
+  }
+
+  bool AddRule(std::string_view rule_json,
+               int view_instance_id = kDefaultViewInstanceId) {
+    if (!RunWebViewInternalFunction<WebViewInternalAddContentScriptsFunction>(
+            base::StringPrintf("[%d, [%.*s]]", view_instance_id,
+                               static_cast<int>(rule_json.size()),
+                               rule_json.data()))) {
+      return false;
+    }
+    base::RunLoop loop;
+    WebViewContentScriptManager::Get(profile())->SignalOnScriptsUpdated(
+        loop.QuitClosure());
+    loop.Run();
+    return true;
+  }
+
+  void NavigateGuest(WebViewGuest* guest, const GURL& url) {
+    content::TestFrameNavigationObserver nav(guest->GetGuestMainFrame());
+    guest->NavigateGuest(url.spec(), base::NullCallback(),
+                         /*force_navigation=*/true);
+    nav.Wait();
+    EXPECT_TRUE(nav.last_navigation_succeeded());
+  }
+
+  void LoadDataWithBaseUrl(WebViewGuest* guest,
+                           std::string_view data_url,
+                           const GURL& base_url) {
+    content::TestFrameNavigationObserver nav(guest->GetGuestMainFrame());
+    EXPECT_TRUE(
+        RunWebViewInternalFunction<WebViewInternalLoadDataWithBaseUrlFunction>(
+            base::StringPrintf(R"([%d, "%.*s", "%s"])",
+                               guest->guest_instance_id(),
+                               static_cast<int>(data_url.size()),
+                               data_url.data(), base_url.spec().c_str())));
+    nav.Wait();
+    EXPECT_TRUE(nav.last_navigation_succeeded());
+  }
+
+  WebViewGuest* OpenAndAttachPopup(const char* open_js,
+                                   std::string_view rule_json) {
+    const size_t expected_num_guests =
+        GetGuestViewManager()->num_guests_created() + 1;
+    const int popup_view_instance_id = next_view_instance_id_++;
+    EXPECT_TRUE(content::ExecJs(guest_->GetGuestMainFrame(), open_js,
+                                content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+    GetGuestViewManager()->WaitForNumGuestsCreated(expected_num_guests);
+    auto* popup = static_cast<WebViewGuest*>(
+        GetGuestViewManager()->GetLastGuestViewCreated());
+    EXPECT_TRUE(popup);
+    EXPECT_NE(guest_, popup);
+    EXPECT_TRUE(AddRule(rule_json, popup_view_instance_id));
+    return AttachGuestToNewOuterFrame(
+        GetGuestViewManager()->TransferOwnership(popup), popup_view_instance_id,
+        /*src=*/std::nullopt, /*wait_until_loaded=*/false);
+  }
+
+  TestExtensionDir dir_;
+  raw_ptr<const Extension> extension_ = nullptr;
+  raw_ptr<content::RenderFrameHost> embedder_rfh_ = nullptr;
+  raw_ptr<WebViewGuest> guest_ = nullptr;
+  int next_view_instance_id_ = kDefaultViewInstanceId + 1;
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+  guest_view::TestGuestViewManagerFactory factory_;
+};
+
+// Verifies a host-specific rule does not grant content-script privileges to
+// cross-site subframes or isolated sandboxed `srcdoc` iframes (including nested
+// `data:` -> `about:blank` children inside the sandboxed process).
+IN_PROC_BROWSER_TEST_P(WebViewScriptInjectionTrackerBrowserTest,
+                       HostSpecificRuleDoesNotMarkCrossSiteSubframe) {
+  ASSERT_NO_FATAL_FAILURE(SetUpEmbedderAndGuest());
+
+  ASSERT_TRUE(AddRule(base::StrCat(
+      {R"({"name":"foo","matches":["*://foo.com/*"],"all_frames":true,)"
+       R"("match_about_blank":true,"js":{"code":")",
+       StorageSendMessageJs("'foo_injected'"), R"("}})"})));
+
+  ExtensionTestMessageListener listener("foo_injected");
+  NavigateGuest(guest_, Url("foo.com"));
+  ASSERT_TRUE(listener.WaitUntilSatisfied());
+
+  content::RenderFrameHost* main_rfh = guest_->GetGuestMainFrame();
+  auto check_sinks = [&](content::RenderFrameHost* rfh, bool expected) {
+    EXPECT_EQ(expected, IsTracked(rfh));
+    EXPECT_EQ(expected, util::CanRendererActOnBehalfOfExtension(
+                            extension_->id(), rfh, *rfh->GetProcess(),
+                            /*include_user_scripts=*/false));
+    EXPECT_EQ(expected, ProcessMap::Get(profile())->CanProcessHostContextType(
+                            extension_, *rfh->GetProcess(),
+                            mojom::ContextType::kContentScript));
+    EXPECT_EQ(expected, content::GetContentClientForTesting()
+                            ->browser()
+                            ->IsClipboardPasteAllowed(rfh));
+  };
+  check_sinks(main_rfh, true);
+
+  content::RenderFrameHost* cross_site =
+      AppendSubframe(main_rfh, Url("bar.com", "/title2.html"));
+  ASSERT_TRUE(cross_site);
+  ASSERT_NE(main_rfh->GetProcess(), cross_site->GetProcess());
+  check_sinks(cross_site, false);
+
+  content::RenderFrameHost* sandboxed = AppendSubframe(
+      main_rfh, GURL("about:srcdoc"), /*expect_success=*/true,
+      "const f = document.createElement('iframe'); f.sandbox = 'allow-scripts';"
+      "f.srcdoc = '<p>sandboxed</p>'; document.body.appendChild(f);");
+  ASSERT_TRUE(sandboxed);
+  ASSERT_NE(main_rfh->GetProcess(), sandboxed->GetProcess());
+  EXPECT_FALSE(IsTracked(sandboxed));
+
+  // Nested `data:` -> `about:blank` inside the isolated sandboxed process must
+  // not self-mark via `precursor`.
+  content::RenderFrameHost* data_sub =
+      AppendSubframe(sandboxed, GURL("data:text/html,<p>d</p>"));
+  ASSERT_TRUE(data_sub);
+  content::RenderFrameHost* data_about =
+      AppendSubframe(data_sub, GURL("about:blank"));
+  ASSERT_TRUE(data_about);
+  EXPECT_FALSE(IsTracked(sandboxed));
+  EXPECT_FALSE(IsTracked(data_about));
+}
+
+// Verifies `all_frames: false` marks only the guest main frame, and dynamic
+// `all_frames: true` rule addition marks only matching subframe processes.
+IN_PROC_BROWSER_TEST_P(WebViewScriptInjectionTrackerBrowserTest,
+                       AllFramesFalseAndDynamicRuleUpdate) {
+  ASSERT_NO_FATAL_FAILURE(SetUpEmbedderAndGuest());
+
+  ASSERT_TRUE(
+      AddRule(R"({"name":"top_only","matches":["<all_urls>"],)"
+              R"("js":{"code":"chrome.test.sendMessage('top_injected');"}})"));
+
+  ExtensionTestMessageListener listener("top_injected");
+  NavigateGuest(guest_, Url("foo.com"));
+  ASSERT_TRUE(listener.WaitUntilSatisfied());
+
+  content::RenderFrameHost* main_rfh = guest_->GetGuestMainFrame();
+  EXPECT_TRUE(IsTracked(main_rfh));
+
+  content::RenderFrameHost* bar =
+      AppendSubframe(main_rfh, Url("bar.com", "/title2.html"));
+  content::RenderFrameHost* baz =
+      AppendSubframe(main_rfh, Url("baz.com", "/title2.html"));
+  ASSERT_NE(main_rfh->GetProcess(), bar->GetProcess());
+  ASSERT_NE(main_rfh->GetProcess(), baz->GetProcess());
+  ASSERT_NE(bar->GetProcess(), baz->GetProcess());
+  EXPECT_FALSE(IsTracked(bar));
+  EXPECT_FALSE(IsTracked(baz));
+
+  ASSERT_TRUE(AddRule(
+      R"({"name":"bar_sub","matches":["*://bar.com/*"],"all_frames":true,)"
+      R"("js":{"code":"void 0;"}})"));
+  EXPECT_TRUE(IsTracked(bar));
+  EXPECT_FALSE(IsTracked(baz));
+}
+
+// Verifies CSS-only rules and origin-wide vs. path-specific `exclude_matches`
+// (including `about:`/`blob:` children and `history.pushState()`).
+IN_PROC_BROWSER_TEST_P(WebViewScriptInjectionTrackerBrowserTest,
+                       CssOnlyAndExcludeMatches) {
+  ASSERT_NO_FATAL_FAILURE(SetUpEmbedderAndGuest());
+
+  // CSS-only rules do not mark the guest process.
+  ASSERT_TRUE(AddRule(
+      R"({"name":"css_only","matches":["<all_urls>"],"all_frames":true,)"
+      R"("run_at":"document_start","css":{"code":"body { color: red; }"}})"));
+  NavigateGuest(guest_, Url("style-only.com"));
+  EXPECT_FALSE(IsTracked(guest_->GetGuestMainFrame()));
+
+  // Origin-wide `exclude_matches` keeps `excluded.com` and its `about:blank` /
+  // `blob:` children unmarked; path-specific `exclude_matches` still allows
+  // `history.pushState()` to run at `document_end` without a renderer kill.
+  ASSERT_TRUE(AddRule(base::StrCat(
+      {R"({"name":"js_exclude","matches":["<all_urls>"],)"
+       R"("exclude_matches":["*://excluded.com/*",)"
+       R"("*://pushstate.com/History/*"],)"
+       R"("all_frames":true,"match_about_blank":true,"run_at":"document_end",)"
+       R"("js":{"code":")",
+       StorageSendMessageJs("'ran:' + location.pathname"), R"("}})"})));
+
+  ExtensionTestMessageListener foo_listener("ran:/title1.html");
+  NavigateGuest(guest_, Url("foo.com"));
+  ASSERT_TRUE(foo_listener.WaitUntilSatisfied());
+  content::RenderFrameHost* main_rfh = guest_->GetGuestMainFrame();
+  EXPECT_TRUE(IsTracked(main_rfh));
+
+  content::RenderFrameHost* excluded =
+      AppendSubframe(main_rfh, Url("excluded.com", "/title2.html"));
+  ASSERT_NE(main_rfh->GetProcess(), excluded->GetProcess());
+  EXPECT_FALSE(IsTracked(excluded));
+  ASSERT_TRUE(AppendSubframe(excluded, GURL("about:blank")));
+  const GURL blob_url(
+      content::EvalJs(
+          excluded,
+          "URL.createObjectURL(new Blob(['<p>b</p>'], {type:'text/html'}))")
+          .ExtractString());
+  ASSERT_TRUE(AppendSubframe(excluded, blob_url));
+  EXPECT_FALSE(IsTracked(excluded));
+
+  ExtensionTestMessageListener push_listener("ran:/pushed_url.html");
+  NavigateGuest(guest_, Url("pushstate.com", "/History/push_state.html"));
+  ASSERT_TRUE(push_listener.WaitUntilSatisfied());
+  EXPECT_TRUE(IsTracked(guest_->GetGuestMainFrame()));
+}
+
+// Verifies `WillAttachWebViewGuest` marks pre-attached `about:blank` popups
+// only when their inherited origin matches.
+IN_PROC_BROWSER_TEST_P(WebViewScriptInjectionTrackerBrowserTest,
+                       PreAttachAboutBlankPopup) {
+  ASSERT_NO_FATAL_FAILURE(SetUpEmbedderAndGuest());
+
+  NavigateGuest(guest_, Url("foo.com"));
+  ASSERT_FALSE(IsTracked(guest_->GetGuestMainFrame()));
+  ExtensionTestMessageListener popup_listener("popup_injected");
+  WebViewGuest* matching_popup = OpenAndAttachPopup(
+      "window.open('about:blank');",
+      base::StrCat({R"({"name":"popup","matches":["*://foo.com/*"],)"
+                    R"("all_frames":true,"match_about_blank":true,)"
+                    R"("js":{"code":")",
+                    StorageSendMessageJs("'popup_injected'"), R"("}})"}));
+  ASSERT_TRUE(matching_popup);
+  EXPECT_TRUE(IsTracked(matching_popup->GetGuestMainFrame()));
+  ASSERT_TRUE(
+      AppendSubframe(matching_popup->GetGuestMainFrame(), GURL("about:blank")));
+  ASSERT_TRUE(popup_listener.WaitUntilSatisfied());
+
+  NavigateGuest(guest_, Url("unmatched.com"));
+  WebViewGuest* unmatched_popup =
+      OpenAndAttachPopup("window.open('', '');",
+                         R"({"name":"unmatched","matches":["*://foo.com/*"],)"
+                         R"("js":{"code":"void 0;"}})");
+  ASSERT_TRUE(unmatched_popup);
+  EXPECT_FALSE(IsTracked(unmatched_popup->GetGuestMainFrame()));
+}
+
+// Verifies sandboxed opaque-origin popups (`match_about_blank: true` opener
+// climb) and `webview.loadDataWithBaseUrl()` (`document_start` and dynamic
+// rescan).
+IN_PROC_BROWSER_TEST_P(WebViewScriptInjectionTrackerBrowserTest,
+                       SandboxedPopupAndLoadDataWithBaseUrl) {
+  ASSERT_NO_FATAL_FAILURE(SetUpEmbedderAndGuest());
+
+  // Sandboxed `foo.com` opener -> `about:blank` popup with
+  // `match_about_blank: true` marks popup process and runs JS cleanly.
+  NavigateGuest(guest_, Url("foo.com",
+                            "/set-header?Content-Security-Policy: sandbox "
+                            "allow-scripts allow-popups"));
+  ASSERT_TRUE(guest_->GetGuestMainFrame()->GetLastCommittedOrigin().opaque());
+  ASSERT_FALSE(IsTracked(guest_->GetGuestMainFrame()));
+
+  ExtensionTestMessageListener sb_popup_listener("sb_popup");
+  WebViewGuest* sb_popup = OpenAndAttachPopup(
+      "window.open('about:blank');",
+      base::StrCat({R"({"name":"sb_popup","matches":["*://foo.com/*"],)"
+                    R"("all_frames":true,"match_about_blank":true,)"
+                    R"("js":{"code":")",
+                    StorageSendMessageJs("'sb_popup'"), R"("}})"}));
+  ASSERT_TRUE(sb_popup);
+  ASSERT_TRUE(sb_popup->GetGuestMainFrame()->GetLastCommittedOrigin().opaque());
+  EXPECT_TRUE(IsTracked(sb_popup->GetGuestMainFrame()));
+  ASSERT_TRUE(
+      AppendSubframe(sb_popup->GetGuestMainFrame(), GURL("about:blank")));
+  ASSERT_TRUE(sb_popup_listener.WaitUntilSatisfied());
+
+  if (GetParam()) {
+    // `loadDataWithBaseUrl` is not supported under MPArch GuestViews
+    // (https://crbug.com/40202416).
+    return;
+  }
+
+  // `loadDataWithBaseUrl`: unmatched base stays unmarked, dynamic rescan marks
+  // it, and matched base runs at `document_start`.
+  constexpr char kDataUrl[] = "data:text/html,<body>data</body>";
+  ASSERT_TRUE(AddRule(base::StrCat(
+      {R"({"name":"base_rule","matches":["*://matched-base.com/*"],)"
+       R"("run_at":"document_start","js":{"code":")",
+       StorageSendMessageJs("'base:' + location.href"), R"("}})"})));
+
+  LoadDataWithBaseUrl(guest_, kDataUrl, Url("unmatched-base.com", "/"));
+  EXPECT_FALSE(IsTracked(guest_->GetGuestMainFrame()));
+
+  ASSERT_TRUE(
+      AddRule(R"({"name":"rescan_base","matches":["*://unmatched-base.com/*"],)"
+              R"("js":{"code":"void 0;"}})"));
+  EXPECT_TRUE(IsTracked(guest_->GetGuestMainFrame()));
+
+  GURL matched_base = Url("matched-base.com", "/");
+  ExtensionTestMessageListener base_listener("base:" + matched_base.spec());
+  LoadDataWithBaseUrl(guest_, kDataUrl, matched_base);
+  ASSERT_TRUE(base_listener.WaitUntilSatisfied());
+  EXPECT_TRUE(IsTracked(guest_->GetGuestMainFrame()));
+}
+
+// Verifies a CSP-blocked error subframe matching a `match_about_blank: true`
+// rule (and an initial empty child iframe beneath it) does not mark the error
+// process on initial load or dynamic rescan.
+IN_PROC_BROWSER_TEST_P(WebViewScriptInjectionTrackerBrowserTest,
+                       ErrorSubframeDoesNotGrantPrivilege) {
+  ASSERT_NO_FATAL_FAILURE(SetUpEmbedderAndGuest());
+
+  ASSERT_TRUE(
+      AddRule(R"({"name":"foo","matches":["*://foo.com/*"],"all_frames":true,)"
+              R"("match_about_blank":true,"run_at":"document_start",)"
+              R"("js":{"code":"void 0;"}})"));
+
+  NavigateGuest(guest_,
+                Url("other.com",
+                    "/set-header?Content-Security-Policy: frame-src 'none'"));
+  GURL blocked_url = Url("foo.com");
+  content::RenderFrameHost* error_sub = AppendSubframe(
+      guest_->GetGuestMainFrame(), blocked_url, /*expect_success=*/false);
+  ASSERT_TRUE(error_sub);
+  ASSERT_TRUE(error_sub->IsErrorDocument());
+  ASSERT_EQ(blocked_url, error_sub->GetLastCommittedURL());
+  EXPECT_FALSE(IsTracked(error_sub));
+
+  ASSERT_TRUE(AppendSubframe(error_sub));
+  ASSERT_TRUE(AddRule(
+      R"({"name":"foo_rescan","matches":["*://foo.com/*"],"all_frames":true,)"
+      R"("match_about_blank":true,"js":{"code":"void 0;"}})"));
+  EXPECT_FALSE(IsTracked(error_sub));
+}
+
+// Verifies component-extension (`URLPattern::SCHEME_ALL`) handling for
+// `<all_urls>` with `exclude_matches: ["<all_urls>"]` and origin excludes.
+IN_PROC_BROWSER_TEST_P(WebViewScriptInjectionTrackerBrowserTest,
+                       ComponentExtensionSchemeAllAndAboutExclude) {
+  ASSERT_NO_FATAL_FAILURE(SetUpEmbedderAndGuest(/*as_component=*/true));
+
+  ASSERT_TRUE(AddRule(R"({"name":"scheme_all","matches":["<all_urls>"],)"
+                      R"("exclude_matches":["<all_urls>"],"all_frames":true,)"
+                      R"("js":{"code":"void 0;"}})"));
+  NavigateGuest(guest_, Url("foo.com"));
+  EXPECT_FALSE(IsTracked(guest_->GetGuestMainFrame()));
+
+  ASSERT_TRUE(AddRule(base::StrCat(
+      {R"({"name":"scheme_all","matches":["<all_urls>"],)"
+       R"("exclude_matches":["*://excluded.com/*"],"all_frames":true,)"
+       R"("run_at":"document_start","js":{"code":")",
+       StorageSendMessageJs("'comp_about'"), R"("}})"})));
+  NavigateGuest(guest_, Url("excluded.com"));
+  EXPECT_TRUE(IsTracked(guest_->GetGuestMainFrame()));
+
+  ExtensionTestMessageListener about_listener("comp_about");
+  ASSERT_TRUE(AppendSubframe(guest_->GetGuestMainFrame()));
+  ASSERT_TRUE(about_listener.WaitUntilSatisfied());
+}
+
+// Verifies origin-granularity `include_globs` and `exclude_globs` matching
+// (including path-specific `exclude_globs` with `history.pushState()`).
+IN_PROC_BROWSER_TEST_P(WebViewScriptInjectionTrackerBrowserTest,
+                       IncludeAndExcludeGlobs) {
+  ASSERT_NO_FATAL_FAILURE(SetUpEmbedderAndGuest());
+
+  ASSERT_TRUE(AddRule(base::StrCat(
+      {R"({"name":"inc_glob","matches":["<all_urls>"],"include_globs":[")",
+       Url("foo.com", "/*").spec(), R"("],"all_frames":true,"js":{"code":")",
+       StorageSendMessageJs("'glob_inc'"), R"("}})"})));
+
+  ExtensionTestMessageListener inc_listener("glob_inc");
+  NavigateGuest(guest_, Url("foo.com"));
+  ASSERT_TRUE(inc_listener.WaitUntilSatisfied());
+  content::RenderFrameHost* main_rfh = guest_->GetGuestMainFrame();
+  EXPECT_TRUE(IsTracked(main_rfh));
+
+  content::RenderFrameHost* cross_site =
+      AppendSubframe(main_rfh, Url("bar.com", "/title2.html"));
+  ASSERT_TRUE(cross_site);
+  ASSERT_NE(main_rfh->GetProcess(), cross_site->GetProcess());
+  EXPECT_FALSE(IsTracked(cross_site));
+
+  ASSERT_TRUE(AddRule(base::StrCat(
+      {R"({"name":"inc_glob","matches":["<all_urls>"],"exclude_globs":[")",
+       Url("excluded.com", "/*").spec(), R"(",")",
+       Url("pushstate.com", "/History/*").spec(),
+       R"("],"all_frames":true,"run_at":"document_end","js":{"code":")",
+       StorageSendMessageJs("'glob_exc:' + location.pathname"), R"("}})"})));
+
+  content::RenderFrameHost* excluded =
+      AppendSubframe(main_rfh, Url("excluded.com", "/title2.html"));
+  ASSERT_TRUE(excluded);
+  ASSERT_NE(main_rfh->GetProcess(), excluded->GetProcess());
+  EXPECT_FALSE(IsTracked(excluded));
+
+  ExtensionTestMessageListener push_listener("glob_exc:/pushed_url.html");
+  NavigateGuest(guest_, Url("pushstate.com", "/History/push_state.html"));
+  ASSERT_TRUE(push_listener.WaitUntilSatisfied());
+  EXPECT_TRUE(IsTracked(guest_->GetGuestMainFrame()));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    WebViewScriptInjectionTrackerBrowserTest,
+    testing::Bool(),
+    WebViewScriptInjectionTrackerBrowserTest::DescribeParams);
+#endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
 
 }  // namespace extensions

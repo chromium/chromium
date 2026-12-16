@@ -171,6 +171,10 @@ class WebViewGuest : public guest_view::GuestView<WebViewGuest> {
   const std::optional<content::OpenURLParams>&
   GetPendingWindowOpenURLParamsForTesting() const;
 
+  // Returns the opener RenderFrameHost for this guest (if any), supporting both
+  // InnerWebContents and MPArch GuestViews.
+  content::RenderFrameHost* GetOpenerFrame();
+
   base::WeakPtr<WebViewGuest> GetWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
   }
