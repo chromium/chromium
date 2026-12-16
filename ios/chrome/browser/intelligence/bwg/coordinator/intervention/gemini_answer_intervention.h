@@ -11,11 +11,13 @@
 // reveals a text input, whose reply resolves the intervention.
 @interface GeminiAnswerIntervention : GeminiIntervention
 
-// Designated initializer. `placeholder`, if non-empty, replaces the default
-// input placeholder. The user's reply is appended to the entries and sent to
-// `callback`.
-- (instancetype)initWithPlaceholder:(NSString*)placeholder
-                           callback:(GeminiInterventionAnswerCallback)callback
+// Designated initializer. `message` must be non-empty; it is requested as a
+// help-needed prompt when started and kept in the worklog when stopped.
+// `placeholder`, if non-empty, replaces the default input placeholder. The
+// user's reply is appended to the worklog and sent to `callback`.
+- (instancetype)initWithMessage:(NSString*)message
+                    placeholder:(NSString*)placeholder
+                       callback:(GeminiInterventionAnswerCallback)callback
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;

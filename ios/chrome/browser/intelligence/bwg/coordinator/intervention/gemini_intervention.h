@@ -15,21 +15,61 @@
 @class ActuationInterventionData;
 @class ActuationWorklogEntry;
 @class ActuationWorklogItem;
+@class GeminiIntervention;
 
 // Receives the user's non-empty text reply to an answer intervention.
 using GeminiInterventionAnswerCallback =
     void (^)(actor::InterventionDelegateResult<NSString*>);
 
+// Receives worklog mutation requests and pending-state change notifications
+// from a `GeminiIntervention`. The delegate solely owns the worklog entries
+// list and `ActuationWorklogEntry` instances (all intervention entries have no
+// tool chip). The owner must treat `intervention` as the active pending
+// intervention before calling `startWithDelegate:` and keep it active until
+// `stop` returns.
+@protocol GeminiInterventionDelegate <NSObject>
+
+// Appends an entry for `item` unless deduplicated or `intervention` is not the
+// active pending intervention. Must only deduplicate consecutive `kSimple`
+// items (by `title`) and consecutive `kLabeledFreeform` items (by `subtitle`);
+// in particular, `kCard` and `kLabeled` items are never deduplicated while
+// active. Returns the newly appended entry, or `nil` if deduplicated or
+// ignored.
+- (ActuationWorklogEntry*)intervention:(GeminiIntervention*)intervention
+                   appendEntryWithItem:(ActuationWorklogItem*)item;
+
+// Removes `entry` (a handle previously returned by this delegate for
+// `intervention`) from the worklog by pointer identity. No-op if `intervention`
+// is not the active pending intervention or `entry` is not present.
+- (void)intervention:(GeminiIntervention*)intervention
+         removeEntry:(ActuationWorklogEntry*)entry;
+
+// Replaces `entry` (a handle previously returned by this delegate for
+// `intervention`) with a new entry for `item` when `entry` is the last entry
+// in the worklog. Returns the newly created entry, or `nil` if `intervention`
+// is not the active pending intervention or `entry` is not the last entry.
+- (ActuationWorklogEntry*)intervention:(GeminiIntervention*)intervention
+                          replaceEntry:(ActuationWorklogEntry*)entry
+                              withItem:(ActuationWorklogItem*)item;
+
+// Notifies that `intervention` changed while remaining pending. Must not be
+// called when returning a non-nil completion from a handler. No-op if
+// `intervention` is not the active pending intervention.
+- (void)interventionDidChange:(GeminiIntervention*)intervention;
+
+@end
+
 // Pending intervention of a Gemini actor task: what the worklog shows for it
 // and how it handles the user's answers. Created with the class constructors
-// below, which hide the implementing subclasses; subclasses add their initial
-// entries when started, and override the handlers of the answers they accept.
+// below, which hide the implementing subclasses; subclasses request their
+// initial entries when started, and override the handlers of the answers they
+// accept.
 //
 // Handlers return the completion to run once the intervention is resolved: the
 // owner then drops the intervention, publishes the worklog, and runs the
 // completion last, as it may synchronously resume the task. They return `nil`
-// if the intervention stays pending, after calling `changeHandler` if it
-// changed.
+// if the intervention stays pending, after notifying the delegate via
+// `interventionDidChange:` if it changed.
 @interface GeminiIntervention : NSObject
 
 // Card of the task titled `taskTitle` paused by the user, with a button calling
@@ -45,11 +85,13 @@ using GeminiInterventionAnswerCallback =
                            callback:
                                (ActorNavigationConfirmationCallback)callback;
 
-// Prompt answered with a text reply sent to `callback`. `placeholder`, if
-// non-empty, replaces the default input placeholder.
-+ (GeminiIntervention*)answerWithPlaceholder:(NSString*)placeholder
-                                    callback:(GeminiInterventionAnswerCallback)
-                                                 callback;
+// Prompt asking `message` (must be non-empty) and answered with a text reply
+// sent to `callback`. `placeholder`, if non-empty, replaces the default input
+// placeholder. The prompt stays in the worklog when stopped.
++ (GeminiIntervention*)answerWithMessage:(NSString*)message
+                             placeholder:(NSString*)placeholder
+                                callback:
+                                    (GeminiInterventionAnswerCallback)callback;
 
 // Selection among the non-empty `suggestions`, sending the user's choice to
 // `callback`. Returns `nil` if the first suggestion is unsupported.
@@ -59,14 +101,14 @@ using GeminiInterventionAnswerCallback =
                               callback:
                                   (ActorSuggestionSelectionCallback)callback;
 
-// Takeover of the task by the user, calling `startCallback` when the user takes
-// over and `completionCallback` when the user gives control back.
-+ (GeminiIntervention*)takeoverWithStartCallback:(ProceduralBlock)startCallback
-                              completionCallback:
-                                  (ActorTakeoverCallback)completionCallback;
-
-// Worklog entries the intervention may change, `nil` until started.
-@property(nonatomic, readonly) NSMutableArray<ActuationWorklogEntry*>* entries;
+// Takeover of the task by the user with prompt `message` (must be non-empty),
+// calling `startCallback` when the user takes over and `completionCallback`
+// when the user gives control back. The prompt stays in the worklog when
+// stopped.
++ (GeminiIntervention*)takeoverWithMessage:(NSString*)message
+                             startCallback:(ProceduralBlock)startCallback
+                        completionCallback:
+                            (ActorTakeoverCallback)completionCallback;
 
 // Intervention displayed to the user. Must be overridden.
 @property(nonatomic, readonly) ActuationInterventionData* data;
@@ -85,14 +127,12 @@ using GeminiInterventionAnswerCallback =
 // intervention. Defaults to `nil`.
 @property(nonatomic, readonly) ActuationInterventionAction* headerAction;
 
-// Called when the intervention changes while staying pending. Set by the owner.
-@property(nonatomic, copy) ProceduralBlock changeHandler;
-
-// Called once by the owner when the intervention becomes pending, with the
-// worklog `entries` it may change until stopped. Subclasses adding initial
-// entries, e.g. a prompt, call super first.
-- (void)startWithEntries:(NSMutableArray<ActuationWorklogEntry*>*)entries
-    NS_REQUIRES_SUPER;
+// Called once by the owner when the intervention becomes pending, with
+// `delegate` (held weakly) handling its worklog mutations until stopped. The
+// owner must mark this intervention active before calling `startWithDelegate:`.
+// Do not override; subclasses override `didStart` in
+// `gemini_intervention+subclassing.h`.
+- (void)startWithDelegate:(id<GeminiInterventionDelegate>)delegate;
 
 // Handles the user tapping `action`, one of the actions of `data`. Returns
 // `nil` by default.
@@ -106,17 +146,13 @@ using GeminiInterventionAnswerCallback =
 // default.
 - (ProceduralBlock)handleSelectionAtIndex:(NSInteger)index;
 
-// Appends an entry showing `item` to `entries`, e.g. the user's answer. Like
-// the other intervention entries, it has no tool chip. Only called by
-// subclasses.
-- (void)appendEntryWithItem:(ActuationWorklogItem*)item;
-
-// Called once by the owner when it drops the intervention, resolved or not.
-// Removes the entries that only make sense while the intervention is pending,
-// unless it was resolved, then clears `entries` and `changeHandler`, so that
-// late changes, e.g. from asynchronous loads, no longer affect the worklog.
-// Subclasses removing entries call super last.
-- (void)stop NS_REQUIRES_SUPER;
+// Called by the owner when dropping the intervention, resolved or not. The
+// owner must keep this intervention active until `stop` returns, then clear it.
+// Clears the delegate so late changes (e.g. from asynchronous loads) are
+// ignored. Safe to call repeatedly or before `startWithDelegate:`. Do not
+// override; subclasses override `willStop` in
+// `gemini_intervention+subclassing.h`.
+- (void)stop;
 
 @end
 

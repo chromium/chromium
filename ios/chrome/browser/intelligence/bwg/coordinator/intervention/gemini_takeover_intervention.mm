@@ -7,10 +7,12 @@
 #import <utility>
 
 #import "base/check.h"
+#import "base/check_op.h"
 #import "base/notreached.h"
 #import "base/types/expected.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data_builders.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_intervention+subclassing.h"
 
 namespace {
 
@@ -39,19 +41,23 @@ ActuationInterventionData* SingleActionData(
 }  // namespace
 
 @implementation GeminiTakeoverIntervention {
+  // Non-empty prompt requested as a help-needed entry when started.
+  NSString* _message;
   // Called when the user takes over, `nil` once called.
   ProceduralBlock _startCallback;
   ActorTakeoverCallback _completionCallback;
   ActuationInterventionData* _data;
 }
 
-- (instancetype)initWithStartCallback:(ProceduralBlock)startCallback
-                   completionCallback:
-                       (ActorTakeoverCallback)completionCallback {
+- (instancetype)initWithMessage:(NSString*)message
+                  startCallback:(ProceduralBlock)startCallback
+             completionCallback:(ActorTakeoverCallback)completionCallback {
+  CHECK_GT(message.length, 0u);
   CHECK(startCallback);
   CHECK(completionCallback);
   self = [super init];
   if (self) {
+    _message = [message copy];
     _startCallback = startCallback;
     _completionCallback = completionCallback;
     _data = SingleActionData(InterventionActionIdentifier::kTakeOver,
@@ -73,7 +79,7 @@ ActuationInterventionData* SingleActionData(
 
 - (ProceduralBlock)handleAction:(ActuationInterventionAction*)action {
   // Both taking over and giving back are answers to the actor. Appended before
-  // `changeHandler` publishes the swap to the give-back action.
+  // `notifyDidChange` publishes the swap to the give-back action.
   [self appendEntryWithItem:ActuationWorklogItemForUserResponse(action.title)];
   switch (action.identifier) {
     case InterventionActionIdentifier::kTakeOver: {
@@ -83,9 +89,7 @@ ActuationInterventionData* SingleActionData(
       _data = SingleActionData(InterventionActionIdentifier::kContinue,
                                kGiveBackTaskButtonText,
                                kGiveBackTaskButtonShortText);
-      if (self.changeHandler) {
-        self.changeHandler();
-      }
+      [self notifyDidChange];
       // Called last, as it may synchronously update the task.
       startCallback();
       return nil;
@@ -99,6 +103,12 @@ ActuationInterventionData* SingleActionData(
     default:
       NOTREACHED();
   }
+}
+
+#pragma mark - GeminiIntervention (Subclassing)
+
+- (void)didStart {
+  [self appendHelpNeededMessage:_message];
 }
 
 @end

@@ -26,7 +26,9 @@
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_form_suggestion_favicon_data_source.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_constants.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
+#import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data_builders.h"
 #import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_intervention.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/ui/intelligence_header_item.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -38,6 +40,23 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "ui/base/l10n/l10n_util.h"
+
+@interface GeminiActorTaskStore (Testing) <GeminiInterventionDelegate>
+- (void)setPendingIntervention:(GeminiIntervention*)intervention;
+@end
+
+// Minimal intervention subclass for testing the store's delegate contract
+// without appending an entry on start.
+@interface TestGeminiIntervention : GeminiIntervention
+@end
+
+@implementation TestGeminiIntervention
+
+- (ActuationInterventionData*)data {
+  return [ActuationInterventionData inputItem];
+}
+
+@end
 
 // Records the states published by an `ActorTaskDataSource`.
 @interface FakeTaskDataSourceObserver : NSObject <ActorTaskDataSourceObserver>
@@ -2151,6 +2170,307 @@ TEST_F(GeminiActorTaskStoreTest,
   ASSERT_EQ(observer_.items.count, item_count + 1);
   EXPECT_NSEQ(observer_.items.lastObject.title, @"Task paused");
   EXPECT_FALSE(callback_called);
+}
+
+// Tests that a takeover prompt repeated after resuming from outside the worklog
+// is not duplicated, while a consecutive takeover prompt with a different
+// message is appended.
+TEST_F(GeminiActorTaskStoreTest, RepeatedTakeoverMessageIsNotDuplicated) {
+  AttachAndRegister();
+  base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
+      paused_result;
+  InterruptForTakeover(task_id_, paused_result);
+  const NSUInteger item_count = observer_.items.count;
+  ActuationWorklogItem* message = observer_.items.lastObject;
+
+  actor_service_->PauseTask(task_id_);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return actor_service_->GetActiveTaskState() == kPausedByUser; }));
+  actor_service_->ResumeTask(task_id_);
+  ASSERT_TRUE(paused_result.Get().has_value());
+  ASSERT_EQ(paused_result.Get().value().reply.response(),
+            actor::InterruptResponse::kPausedAndResumed);
+
+  base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
+      repeated_result;
+  InterruptForTakeover(task_id_, repeated_result);
+  EXPECT_EQ(observer_.items.count, item_count);
+  EXPECT_EQ(observer_.items.lastObject, message);
+  ASSERT_NE(observer_.intervention, nil);
+  EXPECT_EQ(observer_.intervention.actions.firstObject.identifier,
+            InterventionActionIdentifier::kTakeOver);
+
+  // Pause and resume externally again so the prior message stays last with no
+  // intervening user response.
+  actor_service_->PauseTask(task_id_);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return actor_service_->GetActiveTaskState() == kPausedByUser; }));
+  actor_service_->ResumeTask(task_id_);
+  ASSERT_TRUE(repeated_result.Get().has_value());
+  ASSERT_EQ(repeated_result.Get().value().reply.response(),
+            actor::InterruptResponse::kPausedAndResumed);
+
+  base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
+      other_result;
+  actor_service_->InterruptTask(
+      task_id_, actor::TakeoverInterrupt{.message = "Solve the captcha"},
+      other_result.GetCallback());
+  // Deliver the interrupt and its posted `kWaitingOnUser` state update.
+  actor::FlushCurrentSequence();
+  EXPECT_EQ(observer_.items.count, item_count + 1);
+  EXPECT_NSEQ(observer_.items.lastObject.subtitle, @"Solve the captcha");
+}
+
+// Tests that a confirmation prompt repeated after resuming from outside the
+// worklog is not duplicated, and stopping the task keeps it before task ended.
+TEST_F(GeminiActorTaskStoreTest,
+       RepeatedConfirmationMessageIsNotDuplicatedAndKeptOnStop) {
+  AttachAndRegister();
+  base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
+      paused_result;
+  actor_service_->InterruptTask(
+      task_id_, actor::ConfirmationInterrupt{.message = kConfirmationMessage},
+      paused_result.GetCallback());
+  // Deliver the interrupt and its posted `kWaitingOnUser` state update.
+  actor::FlushCurrentSequence();
+  const NSUInteger item_count = observer_.items.count;
+  ActuationWorklogItem* message = observer_.items.lastObject;
+
+  actor_service_->PauseTask(task_id_);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return actor_service_->GetActiveTaskState() == kPausedByUser; }));
+  actor_service_->ResumeTask(task_id_);
+  ASSERT_TRUE(paused_result.Get().has_value());
+  ASSERT_EQ(paused_result.Get().value().reply.response(),
+            actor::InterruptResponse::kPausedAndResumed);
+
+  base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
+      repeated_result;
+  actor_service_->InterruptTask(
+      task_id_, actor::ConfirmationInterrupt{.message = kConfirmationMessage},
+      repeated_result.GetCallback());
+  // Deliver the interrupt and its posted `kWaitingOnUser` state update.
+  actor::FlushCurrentSequence();
+  EXPECT_EQ(observer_.items.count, item_count);
+  EXPECT_EQ(observer_.items.lastObject, message);
+  ASSERT_NE(observer_.intervention, nil);
+
+  [store_ stopTask];
+  ASSERT_FALSE(repeated_result.Get().has_value());
+  EXPECT_EQ(repeated_result.Get().error(),
+            actor::InterventionError::kTaskWentAway);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return observer_.intervention == nil; }));
+  ASSERT_EQ(observer_.items.count, item_count + 1);
+  EXPECT_EQ(observer_.items[item_count - 1], message);
+  EXPECT_NSEQ(observer_.items.lastObject.title,
+              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_ENDED));
+}
+
+// Tests that late async favicon completions arriving after cancelling a
+// suggestion selection or disconnecting the store are ignored.
+TEST_F(GeminiActorTaskStoreTest,
+       SelectFromCredentialsIgnoresLateFaviconAfterCancelAndDisconnect) {
+  AttachAndRegister();
+
+  FakeStoreFaviconDataSource* favicon_source1 =
+      [[FakeStoreFaviconDataSource alloc] init];
+  favicon_source1.icon = [[UIImage alloc] init];
+  ActorFormSuggestion* suggestion1 =
+      CreateCredentialSuggestion(u"user1@example.com", u"example.com");
+  suggestion1.faviconDataSource = favicon_source1;
+
+  [store_ actorTask:task_id_
+      selectFromSuggestions:@[ suggestion1 ]
+                   callback:DoNothingSuggestionCallback()];
+  [store_ actorTaskDidCancelSuggestionSelection:task_id_];
+  const NSUInteger item_count_after_cancel = observer_.items.count;
+  const NSUInteger update_count_after_cancel = observer_.updateCount;
+
+  [favicon_source1 completeLoad];
+  EXPECT_EQ(observer_.items.count, item_count_after_cancel);
+  EXPECT_EQ(observer_.updateCount, update_count_after_cancel);
+
+  FakeStoreFaviconDataSource* favicon_source2 =
+      [[FakeStoreFaviconDataSource alloc] init];
+  favicon_source2.icon = [[UIImage alloc] init];
+  ActorFormSuggestion* suggestion2 =
+      CreateCredentialSuggestion(u"user2@example.com", u"example.com");
+  suggestion2.faviconDataSource = favicon_source2;
+
+  [store_ actorTask:task_id_
+      selectFromSuggestions:@[ suggestion2 ]
+                   callback:DoNothingSuggestionCallback()];
+  [store_ disconnect];
+  const NSUInteger update_count_after_disconnect = observer_.updateCount;
+
+  [favicon_source2 completeLoad];
+  EXPECT_EQ(observer_.updateCount, update_count_after_disconnect);
+  EXPECT_EQ(store_.state, nil);
+}
+
+// Tests that replacing a pending suggestion card is ignored when it is no
+// longer the last entry, while cancelling still removes it by identity.
+TEST_F(GeminiActorTaskStoreTest,
+       SelectSuggestionIgnoredWhenCardIsNotLastEntry) {
+  AttachAndRegister();
+
+  // `favicon_source1` belongs to index 0 (the initially selected suggestion).
+  FakeStoreFaviconDataSource* favicon_source1 =
+      [[FakeStoreFaviconDataSource alloc] init];
+  favicon_source1.icon = [[UIImage alloc] init];
+  ActorFormSuggestion* suggestion1 =
+      CreateCredentialSuggestion(u"user1@example.com", u"example.com");
+  suggestion1.faviconDataSource = favicon_source1;
+  ActorFormSuggestion* suggestion2 =
+      CreateCredentialSuggestion(u"user2@example.com", u"example.com");
+
+  [store_ actorTask:task_id_
+      selectFromSuggestions:@[ suggestion1, suggestion2 ]
+                   callback:DoNothingSuggestionCallback()];
+  ActuationWorklogItem* initial_card = observer_.items.lastObject;
+  ASSERT_NE(initial_card, nil);
+
+  ExecuteTool(kClick, @"New step");
+  const NSUInteger item_count = observer_.items.count;
+  const NSUInteger update_count = observer_.updateCount;
+  ActuationWorklogItem* trailing_step = observer_.items.lastObject;
+
+  [store_ selectSuggestionAtIndex:1];
+  EXPECT_EQ(observer_.updateCount, update_count);
+  EXPECT_EQ(observer_.items.count, item_count);
+  EXPECT_EQ(observer_.selectedSuggestionIndex, 0);
+  EXPECT_EQ(observer_.suggestionsItem, initial_card);
+  EXPECT_EQ(observer_.items.lastObject, trailing_step);
+
+  [favicon_source1 completeLoad];
+  EXPECT_EQ(observer_.updateCount, update_count);
+  EXPECT_EQ(observer_.items.count, item_count);
+  EXPECT_EQ(observer_.selectedSuggestionIndex, 0);
+  EXPECT_EQ(observer_.suggestionsItem, initial_card);
+  EXPECT_EQ(observer_.items.lastObject, trailing_step);
+
+  [store_ actorTaskDidCancelSuggestionSelection:task_id_];
+  EXPECT_EQ(observer_.intervention, nil);
+  EXPECT_EQ(observer_.suggestions, nil);
+  ASSERT_EQ(observer_.items.count, item_count - 1);
+  EXPECT_EQ(observer_.items.lastObject, trailing_step);
+}
+
+// Tests that the store preserves consecutive identical user responses,
+// deduplicates consecutive identical help-needed prompts, and appends a
+// consecutive help-needed prompt with a different subtitle.
+TEST_F(
+    GeminiActorTaskStoreTest,
+    DelegatePreservesConsecutiveIdenticalUserResponsesAndDeduplicatesHelpNeeded) {
+  AttachAndRegister();
+  const NSUInteger initial_count = observer_.state.entries.count;
+  TestGeminiIntervention* intervention = [[TestGeminiIntervention alloc] init];
+  [store_ setPendingIntervention:intervention];
+
+  ActuationWorklogEntry* first_reply =
+      [store_ intervention:intervention
+          appendEntryWithItem:ActuationWorklogItemForUserResponse(@"Yes")];
+  ActuationWorklogEntry* second_reply =
+      [store_ intervention:intervention
+          appendEntryWithItem:ActuationWorklogItemForUserResponse(@"Yes")];
+  ASSERT_NE(first_reply, nil);
+  ASSERT_NE(second_reply, nil);
+  EXPECT_NE(first_reply, second_reply);
+
+  NSString* title =
+      l10n_util::GetNSString(IDS_IOS_GEMINI_ACTUATION_CLARIFICATION_TITLE);
+  ActuationWorklogEntry* first_prompt =
+      [store_ intervention:intervention
+          appendEntryWithItem:ActuationWorklogItemForClarification(
+                                  title, @"Which size?")];
+  ActuationWorklogEntry* duplicate_prompt =
+      [store_ intervention:intervention
+          appendEntryWithItem:ActuationWorklogItemForClarification(
+                                  title, @"Which size?")];
+  ActuationWorklogEntry* other_prompt =
+      [store_ intervention:intervention
+          appendEntryWithItem:ActuationWorklogItemForClarification(
+                                  title, @"Which color?")];
+  ASSERT_NE(first_prompt, nil);
+  EXPECT_EQ(duplicate_prompt, nil);
+  ASSERT_NE(other_prompt, nil);
+  EXPECT_NE(other_prompt, first_prompt);
+
+  [store_ interventionDidChange:intervention];
+  ASSERT_EQ(observer_.state.entries.count, initial_count + 4);
+  EXPECT_EQ(observer_.state.entries[initial_count], first_reply);
+  EXPECT_EQ(observer_.state.entries[initial_count + 1], second_reply);
+  EXPECT_EQ(observer_.state.entries[initial_count + 2], first_prompt);
+  EXPECT_EQ(observer_.state.entries[initial_count + 3], other_prompt);
+}
+
+// Tests that stopped and non-pending interventions cannot mutate the store or
+// publish, and that empty-list replacements and unknown removals are no-ops.
+TEST_F(GeminiActorTaskStoreTest,
+       StoppedAndNonPendingInterventionCannotMutateStore) {
+  TestGeminiIntervention* unstarted = [[TestGeminiIntervention alloc] init];
+  [unstarted stop];
+  [unstarted stop];
+
+  TestGeminiIntervention* first = [[TestGeminiIntervention alloc] init];
+  [store_ setPendingIntervention:first];
+  ActuationWorklogEntry* unknown = [[ActuationWorklogEntry alloc]
+      initWithItem:[ActuationWorklogItem simpleItemWithTitle:@"Unknown"]
+              chip:nil];
+  // `_entries` is empty before registration because `TestGeminiIntervention`
+  // adds no entry on start.
+  EXPECT_EQ([store_ intervention:first
+                    replaceEntry:unknown
+                        withItem:[ActuationWorklogItem
+                                     simpleItemWithTitle:@"Replacement"]],
+            nil);
+  [store_ intervention:first removeEntry:unknown];
+
+  AttachAndRegister();
+  ActuationWorklogEntry* live_entry =
+      [store_ intervention:first
+          appendEntryWithItem:ActuationWorklogItemForUserResponse(@"Saved")];
+  ASSERT_NE(live_entry, nil);
+  [store_ intervention:first removeEntry:unknown];
+  [store_ interventionDidChange:first];
+  const NSUInteger item_count = observer_.state.entries.count;
+
+  TestGeminiIntervention* second = [[TestGeminiIntervention alloc] init];
+  [store_ setPendingIntervention:second];
+  const NSUInteger update_count = observer_.updateCount;
+
+  EXPECT_EQ(
+      [store_ intervention:first
+          appendEntryWithItem:ActuationWorklogItemForUserResponse(@"Late")],
+      nil);
+  [store_ intervention:first removeEntry:live_entry];
+  EXPECT_EQ([store_ intervention:first
+                    replaceEntry:live_entry
+                        withItem:ActuationWorklogItemForUserResponse(@"Late")],
+            nil);
+  [store_ interventionDidChange:first];
+  EXPECT_EQ(observer_.updateCount, update_count);
+
+  [store_ interventionDidChange:second];
+  ASSERT_EQ(observer_.state.entries.count, item_count);
+  EXPECT_EQ(observer_.state.entries.lastObject, live_entry);
+  [first stop];
+
+  [store_ disconnect];
+  const NSUInteger update_count_after_disconnect = observer_.updateCount;
+  EXPECT_EQ(
+      [store_ intervention:second
+          appendEntryWithItem:ActuationWorklogItemForUserResponse(@"Late")],
+      nil);
+  [store_ intervention:second removeEntry:live_entry];
+  EXPECT_EQ([store_ intervention:second
+                    replaceEntry:live_entry
+                        withItem:ActuationWorklogItemForUserResponse(@"Late")],
+            nil);
+  [store_ interventionDidChange:second];
+  EXPECT_EQ(observer_.updateCount, update_count_after_disconnect);
+  EXPECT_EQ(store_.state, nil);
 }
 
 }  // namespace

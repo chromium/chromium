@@ -14,6 +14,7 @@
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_form_suggestion.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data_builders.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_intervention+subclassing.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util.h"
@@ -234,14 +235,6 @@ NSString* ManuallyEnterButtonText(ActorFormSuggestion* suggestion) {
 
 #pragma mark - GeminiIntervention
 
-- (void)startWithEntries:(NSMutableArray<ActuationWorklogEntry*>*)entries {
-  [super startWithEntries:entries];
-  // Like the other intervention entries, the card has no tool chip.
-  _suggestionsEntry =
-      [[ActuationWorklogEntry alloc] initWithItem:_initialCardItem chip:nil];
-  [self.entries addObject:_suggestionsEntry];
-}
-
 - (ActuationInterventionData*)data {
   return _data;
 }
@@ -276,8 +269,7 @@ NSString* ManuallyEnterButtonText(ActorFormSuggestion* suggestion) {
 }
 
 - (ProceduralBlock)handleSelectionAtIndex:(NSInteger)index {
-  // While the task waits on the user, the suggestions card is the last entry.
-  if (!_suggestionsEntry || self.entries.lastObject != _suggestionsEntry) {
+  if (!_suggestionsEntry) {
     return nil;
   }
   CHECK_GE(index, 0);
@@ -286,20 +278,28 @@ NSString* ManuallyEnterButtonText(ActorFormSuggestion* suggestion) {
   // `_selectedSuggestionIndex` so a cached favicon populates `suggestion.icon`
   // immediately without a synchronous callback publishing a duplicate update;
   // the handler may run either synchronously on cache hits or asynchronously
-  // later.
+  // later. May start an unused load if `_suggestionsEntry` is no longer last
+  // to keep `GeminiInterventionDelegate` narrow; `-replaceEntry:withItem:`
+  // rejects the swap and leaves `_selectedSuggestionIndex` unchanged.
   [self loadIconForSuggestion:_suggestions[index]];
   [self replaceCardWithSuggestionAtIndex:index];
   return nil;
 }
 
-- (void)stop {
+#pragma mark - GeminiIntervention (Subclassing)
+
+- (void)didStart {
+  _suggestionsEntry = [self appendEntryWithItem:_initialCardItem];
+  CHECK(_suggestionsEntry);
+}
+
+- (void)willStop {
   // Removed if unanswered, as answering clears `_suggestionsEntry`, so that the
   // card is not duplicated if the prompt is retried.
   if (_suggestionsEntry) {
-    [self.entries removeObjectIdenticalTo:_suggestionsEntry];
+    [self removeEntry:_suggestionsEntry];
     _suggestionsEntry = nil;
   }
-  [super stop];
 }
 
 #pragma mark - Private
@@ -327,8 +327,7 @@ NSString* ManuallyEnterButtonText(ActorFormSuggestion* suggestion) {
 // Replaces `_suggestionsEntry` with a card built for `_suggestions[index]`,
 // updates `_selectedSuggestionIndex`, and notifies the change.
 - (void)replaceCardWithSuggestionAtIndex:(NSInteger)index {
-  // While the task waits on the user, the suggestions card is the last entry.
-  if (!_suggestionsEntry || self.entries.lastObject != _suggestionsEntry) {
+  if (!_suggestionsEntry) {
     return;
   }
   CHECK_GE(index, 0);
@@ -337,14 +336,14 @@ NSString* ManuallyEnterButtonText(ActorFormSuggestion* suggestion) {
   if (!item) {
     return;
   }
-  _selectedSuggestionIndex = index;
-  // Like the card it replaces, the new card has no tool chip.
-  _suggestionsEntry = [[ActuationWorklogEntry alloc] initWithItem:item
-                                                             chip:nil];
-  self.entries[self.entries.count - 1] = _suggestionsEntry;
-  if (self.changeHandler) {
-    self.changeHandler();
+  ActuationWorklogEntry* newEntry = [self replaceEntry:_suggestionsEntry
+                                              withItem:item];
+  if (!newEntry) {
+    return;
   }
+  _selectedSuggestionIndex = index;
+  _suggestionsEntry = newEntry;
+  [self notifyDidChange];
 }
 
 @end

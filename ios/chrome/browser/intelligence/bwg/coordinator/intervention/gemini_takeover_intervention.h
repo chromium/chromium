@@ -12,10 +12,13 @@
 // starts the takeover, then a "give back" action resolves the intervention.
 @interface GeminiTakeoverIntervention : GeminiIntervention
 
-// Designated initializer. `startCallback` is called when the user takes over,
-// and `completionCallback` when the user gives control back.
-- (instancetype)initWithStartCallback:(ProceduralBlock)startCallback
-                   completionCallback:(ActorTakeoverCallback)completionCallback
+// Designated initializer. `message` must be non-empty; it is requested as a
+// help-needed prompt when started and kept in the worklog when stopped.
+// `startCallback` is called when the user takes over, and `completionCallback`
+// when the user gives control back.
+- (instancetype)initWithMessage:(NSString*)message
+                  startCallback:(ProceduralBlock)startCallback
+             completionCallback:(ActorTakeoverCallback)completionCallback
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;

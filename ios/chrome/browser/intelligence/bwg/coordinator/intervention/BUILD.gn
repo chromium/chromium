@@ -8,6 +8,7 @@ source_set("intervention") {
     "gemini_action_intervention.mm",
     "gemini_answer_intervention.h",
     "gemini_answer_intervention.mm",
+    "gemini_intervention+subclassing.h",
     "gemini_intervention.h",
     "gemini_intervention.mm",
     "gemini_suggestions_intervention.h",
@@ -19,6 +20,7 @@ source_set("intervention") {
   # Subclasses are implementation details, created through the class
   # constructors of `GeminiIntervention`.
   public = [ "gemini_intervention.h" ]
+  friend = [ ":unit_tests" ]
   public_deps = [
     "//base",
     "//ios/chrome/browser/intelligence/actor/public:actor_task_ui_protocols",
@@ -31,5 +33,15 @@ source_set("intervention") {
     "//ios/chrome/browser/intelligence/actor/ui",
     "//ios/chrome/browser/shared/ui/symbols",
     "//ui/base",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "gemini_intervention_unittest.mm" ]
+  deps = [
+    ":intervention",
+    "//ios/chrome/browser/intelligence/actor/ui",
+    "//testing/gtest",
   ]
 }

@@ -5,14 +5,22 @@
 #import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_intervention.h"
 
 #import "base/check.h"
+#import "base/check_op.h"
 #import "base/notreached.h"
-#import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
+#import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data_builders.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_action_intervention.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_answer_intervention.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_intervention+subclassing.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_suggestions_intervention.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_takeover_intervention.h"
+#import "ios/chrome/grit/ios_strings.h"
+#import "ui/base/l10n/l10n_util.h"
 
-@implementation GeminiIntervention
+@implementation GeminiIntervention {
+  // Non-owning delegate handling worklog mutations while started; cleared on
+  // `stop`.
+  __weak id<GeminiInterventionDelegate> _delegate;
+}
 
 + (GeminiIntervention*)taskPausedCardWithTaskTitle:(NSString*)taskTitle
                                      resumeHandler:
@@ -31,11 +39,13 @@
                                   callback:callback];
 }
 
-+ (GeminiIntervention*)answerWithPlaceholder:(NSString*)placeholder
-                                    callback:(GeminiInterventionAnswerCallback)
-                                                 callback {
-  return [[GeminiAnswerIntervention alloc] initWithPlaceholder:placeholder
-                                                      callback:callback];
++ (GeminiIntervention*)answerWithMessage:(NSString*)message
+                             placeholder:(NSString*)placeholder
+                                callback:
+                                    (GeminiInterventionAnswerCallback)callback {
+  return [[GeminiAnswerIntervention alloc] initWithMessage:message
+                                               placeholder:placeholder
+                                                  callback:callback];
 }
 
 + (GeminiIntervention*)
@@ -47,18 +57,21 @@
                                                            callback:callback];
 }
 
-+ (GeminiIntervention*)takeoverWithStartCallback:(ProceduralBlock)startCallback
-                              completionCallback:
-                                  (ActorTakeoverCallback)completionCallback {
-  return [[GeminiTakeoverIntervention alloc]
-      initWithStartCallback:startCallback
-         completionCallback:completionCallback];
++ (GeminiIntervention*)takeoverWithMessage:(NSString*)message
+                             startCallback:(ProceduralBlock)startCallback
+                        completionCallback:
+                            (ActorTakeoverCallback)completionCallback {
+  return
+      [[GeminiTakeoverIntervention alloc] initWithMessage:message
+                                            startCallback:startCallback
+                                       completionCallback:completionCallback];
 }
 
-- (void)startWithEntries:(NSMutableArray<ActuationWorklogEntry*>*)entries {
-  CHECK(entries);
-  CHECK(!_entries);
-  _entries = entries;
+- (void)startWithDelegate:(id<GeminiInterventionDelegate>)delegate {
+  CHECK(delegate);
+  CHECK(!_delegate);
+  _delegate = delegate;
+  [self didStart];
 }
 
 - (ActuationInterventionData*)data {
@@ -93,15 +106,52 @@
   return nil;
 }
 
-- (void)appendEntryWithItem:(ActuationWorklogItem*)item {
-  CHECK(item);
-  [self.entries addObject:[[ActuationWorklogEntry alloc] initWithItem:item
-                                                                 chip:nil]];
+- (void)stop {
+  if (!_delegate) {
+    return;
+  }
+  [self willStop];
+  _delegate = nil;
 }
 
-- (void)stop {
-  _entries = nil;
-  self.changeHandler = nil;
+@end
+
+@implementation GeminiIntervention (Subclassing)
+
+- (void)didStart {
+}
+
+- (void)willStop {
+}
+
+- (ActuationWorklogEntry*)appendEntryWithItem:(ActuationWorklogItem*)item {
+  CHECK(item);
+  return [_delegate intervention:self appendEntryWithItem:item];
+}
+
+- (void)appendHelpNeededMessage:(NSString*)message {
+  CHECK_GT(message.length, 0u);
+  [self
+      appendEntryWithItem:ActuationWorklogItemForClarification(
+                              l10n_util::GetNSString(
+                                  IDS_IOS_GEMINI_ACTUATION_CLARIFICATION_TITLE),
+                              message)];
+}
+
+- (void)removeEntry:(ActuationWorklogEntry*)entry {
+  CHECK(entry);
+  [_delegate intervention:self removeEntry:entry];
+}
+
+- (ActuationWorklogEntry*)replaceEntry:(ActuationWorklogEntry*)entry
+                              withItem:(ActuationWorklogItem*)item {
+  CHECK(entry);
+  CHECK(item);
+  return [_delegate intervention:self replaceEntry:entry withItem:item];
+}
+
+- (void)notifyDidChange {
+  [_delegate interventionDidChange:self];
 }
 
 @end

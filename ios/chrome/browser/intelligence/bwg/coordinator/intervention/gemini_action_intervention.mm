@@ -9,6 +9,7 @@
 #import "base/strings/sys_string_conversions.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data_builders.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_intervention+subclassing.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util.h"
@@ -121,17 +122,6 @@ NSString* const kResumeTaskButtonText = @"Resume task";
   return _data;
 }
 
-- (void)startWithEntries:(NSMutableArray<ActuationWorklogEntry*>*)entries {
-  [super startWithEntries:entries];
-  if (!_pendingItem) {
-    return;
-  }
-  // Like the other intervention entries, the pending entry has no tool chip.
-  _pendingEntry = [[ActuationWorklogEntry alloc] initWithItem:_pendingItem
-                                                         chip:nil];
-  [self.entries addObject:_pendingEntry];
-}
-
 - (ProceduralBlock)handleAction:(ActuationInterventionAction*)action {
   // Answered, so the pending entry stays in the worklog.
   _pendingEntry = nil;
@@ -145,13 +135,20 @@ NSString* const kResumeTaskButtonText = @"Resume task";
   };
 }
 
-- (void)stop {
+#pragma mark - GeminiIntervention (Subclassing)
+
+- (void)didStart {
+  if (_pendingItem) {
+    _pendingEntry = [self appendEntryWithItem:_pendingItem];
+  }
+}
+
+- (void)willStop {
   // Only removed if unanswered, as answering clears `_pendingEntry`.
   if (_pendingEntry) {
-    [self.entries removeObjectIdenticalTo:_pendingEntry];
+    [self removeEntry:_pendingEntry];
     _pendingEntry = nil;
   }
-  [super stop];
 }
 
 @end
