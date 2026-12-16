@@ -89,6 +89,7 @@ source_set("grid_ui") {
     ":grid_view_controller_mutator",
     ":tab_actuation_overlay_view",
     "//base",
+    "//base:i18n",
     "//components/saved_tab_groups/public",
     "//components/supervised_user/core/common",
     "//ios/chrome/app/strings",
@@ -238,6 +239,7 @@ source_set("unit_tests") {
   ]
 
   deps = [
+    ":activity_label_view",
     ":grid_item_identifier",
     ":grid_ui",
     ":grid_ui_constants",
@@ -246,6 +248,7 @@ source_set("unit_tests") {
     ":tab_actuation_overlay_view",
     ":test_fixture",
     "//base",
+    "//base:i18n",
     "//base/test:test_support",
     "//components/collaboration:test_support",
     "//components/commerce/core:feature_list",

@@ -4,11 +4,13 @@
 
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/group_grid_cell.h"
 
+#import <cstdint>
 #import <ostream>
 
 #import "base/check.h"
 #import "base/check_op.h"
 #import "base/debug/dump_without_crashing.h"
+#import "base/i18n/message_formatter.h"
 #import "base/notreached.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
@@ -20,6 +22,7 @@
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/group_grid_cell_dot_view.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/tab_actuation_overlay_view.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/group_tab_view.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_snapshots_view.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_snapshot_and_favicon.h"
@@ -87,6 +90,8 @@ const CGFloat kTopBarLargeInset = 20;
   // size, use an overlaid tap target button.
   UIButton* _closeTapTargetButton;
   TabGroupSnapshotsView* _groupSnapshotsView;
+  // Overlay displaying the actor actuation scrim and inner glow.
+  TabActuationOverlayView* _actuationOverlayView;
   // YES if the cell is currently highlighted.
   BOOL _highlighted;
 }
@@ -239,6 +244,7 @@ const CGFloat kTopBarLargeInset = 20;
   self.opacity = 1.0;
   self.hidden = NO;
   self.facePileProvider = nil;
+  self.underActorControl = NO;
   [self setHighlightForGrouping:NO];
 }
 
@@ -337,7 +343,6 @@ const CGFloat kTopBarLargeInset = 20;
   _theme = theme;
 }
 
-
 - (void)setTabGroupColorPalette:(TabGroupColorPalette*)tabGroupColorPalette {
   _tabGroupColorPalette = tabGroupColorPalette;
 
@@ -405,6 +410,20 @@ const CGFloat kTopBarLargeInset = 20;
 
 - (void)setActivityLabelData:(ActivityLabelData*)activityLabelData {
   [super setActivityLabelData:activityLabelData];
+  [self updateAccessibilityLabel];
+}
+
+- (void)setUnderActorControl:(BOOL)underActorControl {
+  if (_underActorControl == underActorControl) {
+    return;
+  }
+  _underActorControl = underActorControl;
+  if (underActorControl && !_actuationOverlayView) {
+    _actuationOverlayView =
+        [TabActuationOverlayView installInContainerView:self.containerView
+                                       belowDimmingView:self.dimmingView];
+  }
+  _actuationOverlayView.hidden = !underActorControl;
   [self updateAccessibilityLabel];
 }
 
@@ -635,7 +654,7 @@ const CGFloat kTopBarLargeInset = 20;
       registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ]
                    withTarget:self
                        action:@selector(interfaceStyleChangedForWindow:
-                                                       traitCollection:)];
+                                        traitCollection:)];
   self.overrideUserInterfaceStyle =
       window.windowScene.traitCollection.userInterfaceStyle;
 }
@@ -666,17 +685,23 @@ const CGFloat kTopBarLargeInset = 20;
 
 // Updates the accessibility label.
 - (void)updateAccessibilityLabel {
-  if (self.activityLabelData) {
-    self.accessibilityLabel = l10n_util::GetNSStringF(
-        IDS_IOS_TAB_GROUP_CELL_UPDATED_ACCESSIBILITY_TITLE,
-        base::SysNSStringToUTF16(self.title),
-        base::NumberToString16(_tabsCount));
-  } else {
-    self.accessibilityLabel =
-        l10n_util::GetNSStringF(IDS_IOS_TAB_GROUP_CELL_ACCESSIBILITY_TITLE,
-                                base::SysNSStringToUTF16(self.title),
-                                base::NumberToString16(_tabsCount));
+  // Active actor actuation takes precedence over unread group activity so
+  // VoiceOver announces the live control state first.
+  if (self.underActorControl) {
+    self.accessibilityLabel = base::SysUTF16ToNSString(
+        base::i18n::MessageFormatter::FormatWithNamedArgs(
+            l10n_util::GetStringUTF16(
+                IDS_IOS_TAB_GROUP_CELL_ACTUATING_ACCESSIBILITY_TITLE),
+            "count", int64_t{self.tabsCount}, "title",
+            base::SysNSStringToUTF16(self.title)));
+    return;
   }
+  int messageID = self.activityLabelData
+                      ? IDS_IOS_TAB_GROUP_CELL_UPDATED_ACCESSIBILITY_TITLE
+                      : IDS_IOS_TAB_GROUP_CELL_ACCESSIBILITY_TITLE;
+  self.accessibilityLabel =
+      l10n_util::GetNSStringF(messageID, base::SysNSStringToUTF16(self.title),
+                              base::NumberToString16(self.tabsCount));
 }
 
 // Animations to highlight this cell.
@@ -685,8 +710,10 @@ const CGFloat kTopBarLargeInset = 20;
   self.groupingBackgroundView.hidden = NO;
   self.dimmingView.hidden = NO;
   self.dimmingView.alpha = 1.0;
-  self.containerView.layer.cornerRadius =
+  const CGFloat highlightedCornerRadius =
       kGridCellCornerRadius - kSnapshotViewLeadingOffset;
+  self.containerView.layer.cornerRadius = highlightedCornerRadius;
+  _actuationOverlayView.cornerRadius = highlightedCornerRadius;
   [self.containerView bringSubviewToFront:self.dimmingView];
   self.containerView.transform = CGAffineTransformMakeScale(
       kGridCellHighlightScaleTransform, kGridCellHighlightScaleTransform);
@@ -705,6 +732,7 @@ const CGFloat kTopBarLargeInset = 20;
   self.dimmingView.alpha = 0.0;
   self.containerView.transform = CGAffineTransformIdentity;
   self.containerView.layer.cornerRadius = kGridCellCornerRadius;
+  _actuationOverlayView.cornerRadius = kGridCellCornerRadius;
   if (!self.border.hidden) {
     self.border.layer.borderWidth = kGridCellSelectionRingTintWidth;
   }

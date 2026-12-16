@@ -15,6 +15,12 @@
 // to `kGridCellCornerRadius`.
 @property(nonatomic, assign) CGFloat cornerRadius;
 
+// Creates, constrains, and inserts an actuation overlay view into
+// `containerView` below `dimmingView`, matching `containerView`'s corner
+// radius.
++ (instancetype)installInContainerView:(UIView*)containerView
+                      belowDimmingView:(UIView*)dimmingView;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_TAB_SWITCHER_UI_BUNDLED_TAB_GRID_GRID_TAB_ACTUATION_OVERLAY_VIEW_H_

@@ -38,7 +38,6 @@ const CGFloat kIndicatorScale = 0.75;
 // Inset between the snapshot view and the cell.
 const CGFloat kSnapshotInset = 4.0f;
 
-
 // Returns the accessibility identifier to set on a GridCell when positioned at
 // the given index.
 NSString* GridCellAccessibilityIdentifier(NSUInteger index) {
@@ -395,12 +394,9 @@ NSString* GridCellSnapshotAccessibilityIdentifier(NSUInteger index) {
   }
   _underActorControl = underActorControl;
   if (underActorControl && !_actuationOverlayView) {
-    _actuationOverlayView = [[TabActuationOverlayView alloc] init];
-    UIView* containerView = self.containerView;
-    _actuationOverlayView.cornerRadius = containerView.layer.cornerRadius;
-    [containerView insertSubview:_actuationOverlayView
-                    belowSubview:self.dimmingView];
-    AddSameConstraints(containerView, _actuationOverlayView);
+    _actuationOverlayView =
+        [TabActuationOverlayView installInContainerView:self.containerView
+                                       belowDimmingView:self.dimmingView];
   }
   _actuationOverlayView.hidden = !underActorControl;
   [self updateAccessibilityLabel];
@@ -803,7 +799,7 @@ NSString* GridCellSnapshotAccessibilityIdentifier(NSUInteger index) {
       registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ]
                    withTarget:self
                        action:@selector(interfaceStyleChangedForWindow:
-                                                       traitCollection:)];
+                                        traitCollection:)];
   self.overrideUserInterfaceStyle =
       window.windowScene.traitCollection.userInterfaceStyle;
 }
@@ -866,4 +862,3 @@ NSString* GridCellSnapshotAccessibilityIdentifier(NSUInteger index) {
 }
 
 @end
-

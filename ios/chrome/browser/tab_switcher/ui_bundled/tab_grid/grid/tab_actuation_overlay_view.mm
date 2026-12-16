@@ -17,6 +17,19 @@
   ActorOverlayGlowView* _glowView;
 }
 
+#pragma mark - Public
+
++ (instancetype)installInContainerView:(UIView*)containerView
+                      belowDimmingView:(UIView*)dimmingView {
+  TabActuationOverlayView* overlayView = [[TabActuationOverlayView alloc] init];
+  overlayView.cornerRadius = containerView.layer.cornerRadius;
+  [containerView insertSubview:overlayView belowSubview:dimmingView];
+  AddSameConstraints(containerView, overlayView);
+  return overlayView;
+}
+
+#pragma mark - UIView
+
 - (instancetype)initWithFrame:(CGRect)frame {
   self = [super initWithFrame:frame];
   if (self) {
@@ -46,6 +59,8 @@
   }
   return self;
 }
+
+#pragma mark - Properties
 
 - (void)setCornerRadius:(CGFloat)cornerRadius {
   if (_cornerRadius == cornerRadius) {

@@ -5,6 +5,11 @@
 #import "base/apple/foundation_util.h"
 #import "base/numerics/safe_conversions.h"
 #import "base/test/ios/wait_util.h"
+#import "components/tab_groups/tab_group_color.h"
+#import "components/tab_groups/tab_group_id.h"
+#import "components/tab_groups/tab_group_visual_data.h"
+#import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
+#import "ios/chrome/browser/shared/model/web_state_list/tab_group_range.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/rtl_geometry.h"
 #import "ios/chrome/browser/tab_switcher/tab_grid/base_grid/ui/base_grid_mediator_items_provider.h"
@@ -15,8 +20,10 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_item_identifier.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_layout.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_view_controller_mutator.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/group_grid_cell.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/tab_grid_transition_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/tab_grid_transition_layout.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_switcher_item.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/root_view_controller_test.h"
@@ -454,4 +461,47 @@ TEST_F(BaseGridViewControllerTest,
 
   EXPECT_EQ(view_controller_.transitionLayout.activeCell, nil);
   [cell_mock stopMocking];
+}
+
+// Tests that `GroupGridCell` reflects `[gridProvider isItemActuated:]` on
+// initial configuration and updates when the group item is reconfigured.
+TEST_F(BaseGridViewControllerTest, GroupCellReflectsActuatedState) {
+  TabGroup group(tab_groups::TabGroupId::GenerateNew(),
+                 tab_groups::TabGroupVisualData(
+                     u"Trip", tab_groups::TabGroupColorId::kBlue),
+                 TabGroupRange(0, 2));
+
+  TabGroupItem* group_item = [[TabGroupItem alloc] initWithTabGroup:&group];
+  GridItemIdentifier* group_identifier =
+      [[GridItemIdentifier alloc] initWithGroupItem:group_item];
+
+  __block BOOL is_actuated = YES;
+  id provider = OCMProtocolMock(@protocol(BaseGridMediatorItemProvider));
+  OCMStub([provider isItemActuated:group_identifier])
+      .andDo(^(NSInvocation* invocation) {
+        [invocation setReturnValue:&is_actuated];
+      });
+  view_controller_.gridProvider = provider;
+
+  [view_controller_ populateItems:@[ group_identifier ]
+           selectedItemIdentifier:nil];
+  ASSERT_TRUE(PresentGridAndWaitForVisibleCells());
+
+  NSIndexPath* index_path = [NSIndexPath indexPathForItem:0 inSection:0];
+  GroupGridCell* group_cell = base::apple::ObjCCastStrict<GroupGridCell>(
+      [view_controller_.collectionView cellForItemAtIndexPath:index_path]);
+  ASSERT_NE(group_cell, nil);
+  EXPECT_TRUE(group_cell.underActorControl);
+
+  is_actuated = NO;
+  [view_controller_ replaceItem:group_identifier
+            withReplacementItem:group_identifier];
+  EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, ^bool {
+        GroupGridCell* updated_cell =
+            base::apple::ObjCCastStrict<GroupGridCell>(
+                [view_controller_.collectionView
+                    cellForItemAtIndexPath:index_path]);
+        return updated_cell && !updated_cell.underActorControl;
+      }));
 }

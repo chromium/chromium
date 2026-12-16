@@ -34,6 +34,10 @@ typedef NS_ENUM(NSInteger, EmptyThumbnailLayoutType);
 @property(nonatomic, assign) NSInteger tabsCount;
 // A color palette containing different tones for the UI.
 @property(nonatomic, copy) TabGroupColorPalette* tabGroupColorPalette;
+// Whether the tab group contains a tab actively controlled by an actor task.
+// Setting this to YES displays the actuation overlay and updates
+// `accessibilityLabel`. Defaults to NO.
+@property(nonatomic, assign, getter=isUnderActorControl) BOOL underActorControl;
 // Sets to update and keep cell alpha in sync.
 @property(nonatomic, assign) CGFloat opacity;
 // The current state which the cell should display.
