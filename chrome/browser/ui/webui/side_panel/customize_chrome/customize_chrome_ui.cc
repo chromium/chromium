@@ -170,6 +170,13 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
        IDS_NTP_CUSTOMIZE_SHOW_PERSONAL_SHORTCUTS_LABEL},
       {"showPersonalShortcutsToggleDescription",
        IDS_NTP_CUSTOMIZE_SHOW_PERSONAL_SHORTCUTS_DESC},
+      // Preset strings.
+      {"presetMoreOptionsA11yLabel",
+       IDS_NTP_WIDGET_PLATFORM_PRESET_MORE_OPTIONS_A11Y_LABEL},
+      {"presetResetToDefault",
+       IDS_NTP_WIDGET_PLATFORM_PRESET_RESET_TO_DEFAULT_LABEL},
+      {"presetResetToDefaultAnnouncement",
+       IDS_NTP_WIDGET_PLATFORM_PRESET_RESET_TO_DEFAULT_ANNOUNCEMENT},
       // Card strings.
       {"showCardsToggleTitle", IDS_NTP_CUSTOMIZE_SHOW_CARDS_LABEL},
       {"showCardsToggleDescription", IDS_NTP_CUSTOMIZE_SHOW_CARDS_DESC},

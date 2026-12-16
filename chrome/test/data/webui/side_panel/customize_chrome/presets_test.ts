@@ -8,10 +8,12 @@ import type {ButtonLabelElement} from 'chrome://customize-chrome-side-panel.top-
 import type {PresetsElement} from 'chrome://customize-chrome-side-panel.top-chrome/presets.js';
 import type {PageRemote, PresetDetails, WidgetPlatformState} from 'chrome://customize-chrome-side-panel.top-chrome/widget_platform.mojom-webui.js';
 import {browserProxyFactory, PageHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/widget_platform.mojom-webui.js';
+import type {CrA11yAnnouncerMessagesSentEvent} from 'chrome://resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
+import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import type {CrRadioButtonElement} from 'chrome://resources/cr_elements/cr_radio_button/cr_radio_button.js';
-import {assertDeepEquals, assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {TestMock} from 'chrome://webui-test/test_mock.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {installMock} from './test_support.js';
 
@@ -43,6 +45,15 @@ suite('PresetsTest', () => {
     },
   ];
 
+  const EDITED_PRODUCTIVITY_PRESETS: PresetDetails[] = [
+    DEFAULT_PRESETS[0]!,
+    {
+      ...DEFAULT_PRESETS[1]!,
+      edited: true,
+      sidePanelDescription: 'Edited · Google Calendar',
+    },
+  ];
+
   function createState(activePresetId: string|null): WidgetPlatformState {
     return {
       activePresetId,
@@ -67,6 +78,11 @@ suite('PresetsTest', () => {
     return button;
   }
 
+  function getMoreActionsButton(presetId: string): CrIconButtonElement|null {
+    return getOptionRow(presetId).querySelector<CrIconButtonElement>(
+        'cr-icon-button');
+  }
+
   function assertSelectedPreset(expectedId: string|null) {
     for (const preset of DEFAULT_PRESETS) {
       assertEquals(expectedId === preset.id, getRadioButton(preset.id).checked);
@@ -82,9 +98,11 @@ suite('PresetsTest', () => {
     ]);
   }
 
-  async function setInitialPresets(activePresetId: string|null): Promise<void> {
+  async function setInitialPresets(
+      activePresetId: string|null,
+      presets: PresetDetails[] = DEFAULT_PRESETS): Promise<void> {
     await mountElement();
-    callbackRouterRemote.setWidgetPresetDetails(DEFAULT_PRESETS);
+    callbackRouterRemote.setWidgetPresetDetails(presets);
     callbackRouterRemote.setWidgetPlatformState(createState(activePresetId));
     await callbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -229,4 +247,72 @@ suite('PresetsTest', () => {
 
     assertSelectedPreset('classic');
   });
+
+  test(
+      'shows more options only on edited rows while keeping radios aligned',
+      async () => {
+        await setInitialPresets('productivity', EDITED_PRODUCTIVITY_PRESETS);
+
+        assertEquals(null, getMoreActionsButton('classic'));
+        const productivityMoreButton = getMoreActionsButton('productivity');
+        assertTrue(!!productivityMoreButton);
+        assertEquals(
+            'More options for Productivity',
+            productivityMoreButton.getAttribute('aria-label'));
+        assertEquals(
+            'menu', productivityMoreButton.getAttribute('aria-haspopup'));
+
+        assertEquals(
+            getRadioButton('classic').getBoundingClientRect().left,
+            getRadioButton('productivity').getBoundingClientRect().left);
+      });
+
+  test(
+      'opens and resets inactive edited preset without changing selection',
+      async () => {
+        await setInitialPresets('classic', EDITED_PRODUCTIVITY_PRESETS);
+
+        const moreButton = getMoreActionsButton('productivity');
+        assertTrue(!!moreButton);
+        moreButton.click();
+        await microtasksFinished();
+
+        assertEquals(0, handler.getCallCount('setActiveWidgetPreset'));
+        assertSelectedPreset('classic');
+
+        const menu = presetsElement.$.menu;
+        assertTrue(menu.open);
+        const items =
+            menu.querySelectorAll<HTMLButtonElement>('.dropdown-item');
+        assertEquals(1, items.length);
+        assertEquals('Reset to default', items[0]!.textContent?.trim());
+
+        const announcementPromise =
+            eventToPromise<CrA11yAnnouncerMessagesSentEvent>(
+                'cr-a11y-announcer-messages-sent', document.body);
+        items[0]!.click();
+        await microtasksFinished();
+
+        assertEquals(1, handler.getCallCount('resetWidgetPreset'));
+        assertEquals('productivity', handler.getArgs('resetWidgetPreset')[0]);
+        assertEquals(0, handler.getCallCount('setActiveWidgetPreset'));
+        assertSelectedPreset('classic');
+        assertFalse(menu.open);
+        assertEquals(
+            getRadioButton('productivity'),
+            presetsElement.shadowRoot.activeElement);
+
+        const announcement = await announcementPromise;
+        assertDeepEquals(
+            ['Productivity reset to default'], announcement.detail.messages);
+
+        callbackRouterRemote.setWidgetPresetDetails(DEFAULT_PRESETS);
+        await callbackRouterRemote.$.flushForTesting();
+        await microtasksFinished();
+
+        assertEquals(null, getMoreActionsButton('productivity'));
+        assertEquals(
+            getRadioButton('productivity'),
+            presetsElement.shadowRoot.activeElement);
+      });
 });

@@ -5,7 +5,9 @@
 /* #css_wrapper_metadata_start
  * #type=style-lit
  * #import=chrome://customize-chrome-side-panel.top-chrome/shared/sp_shared_vars.css.js
+ * #import=chrome://resources/cr_elements/cr_icons_lit.css.js
  * #scheme=relative
+ * #include=cr-icons-lit
  * #css_wrapper_metadata_end */
 
 cr-radio-group {
@@ -13,9 +15,11 @@ cr-radio-group {
 }
 
 .option {
-  align-items: flex-start;
-  display: flex;
-  gap: 16px;
+  align-items: start;
+  column-gap: 8px;
+  display: grid;
+  /* Reserve the trailing 20px track so radios align on unedited rows. */
+  grid-template-columns: 1fr auto 20px;
   padding: var(--sp-card-padding);
 }
 
@@ -33,10 +37,26 @@ cr-radio-group {
 }
 
 customize-chrome-button-label {
-  flex: 1;
+  margin-inline-end: 8px;
 }
 
 cr-radio-button {
   /* #labelWrapper stays in flex flow with hide-label-text, so drop gap. */
   gap: 0;
+}
+
+.more-actions-button {
+  --cr-icon-button-fill-color: var(--cr-secondary-text-color);
+  --cr-icon-button-icon-size: 16px;
+  --cr-icon-button-size: 24px;
+  /* Center on the 16px radio; overflow the 20px track by 4px so the glyph
+   * aligns with card padding. */
+  margin: -4px 0;
+}
+
+.dropdown-item {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  min-width: 180px;
 }

@@ -8753,6 +8753,15 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_EDITED_SIDE_PANEL_DESCRIPTION" desc="Subtitle for a customized New Tab Page layout preset in the Customize Chrome side panel. 'Edited' is a status label indicating that the preset has been modified by the user, separated visually by a middle dot (·) from WIDGET_SUMMARY, which is either a localized list of enabled widget names or 'No widgets'.">
         Edited · <ph name="WIDGET_SUMMARY">$1<ex>Google Calendar and Google Drive</ex></ph>
       </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_MORE_OPTIONS_A11Y_LABEL" is_accessibility_with_no_ui="true" desc="Accessibility label for the three-dot menu button on an edited New Tab Page layout preset row in the Customize Chrome side panel.">
+        More options for <ph name="PRESET_NAME">$1<ex>Productivity</ex></ph>
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_RESET_TO_DEFAULT_LABEL" desc="Label of the menu item in the Customize Chrome side panel that resets an edited New Tab Page layout preset to its default widgets and layout.">
+        Reset to default
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_RESET_TO_DEFAULT_ANNOUNCEMENT" is_accessibility_with_no_ui="true" desc="Accessibility announcement read aloud by a screen reader after the user resets an edited New Tab Page layout preset to its default layout in the Customize Chrome side panel.">
+        <ph name="PRESET_NAME">$1<ex>Productivity</ex></ph> reset to default
+      </message>
 
       <!-- NTP Widget Platform Focus Mode Toggle -->
       <message name="IDS_NTP_FOCUS_MODE_TOGGLE_ARIA_LABEL" translateable="false" desc="Accessibility label for the mode switcher tablist on the New Tab Page that switches between Focus mode and Start mode.">
