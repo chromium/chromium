@@ -981,6 +981,7 @@ source_set("impl") {
     ]
 
     deps += [
+      "//chrome/browser/android:variations_session",
       "//chrome/browser/context_sharing/tab_bottom_sheet/android",
       "//chrome/browser/glic/android",
       "//chrome/browser/glic/browser_ui:impl",
@@ -1334,6 +1335,7 @@ source_set("unit_tests") {
     ]
 
     deps += [
+      "//chrome/browser/android:variations_session",
       "//chrome/browser/glic/android",
       "//chrome/browser/ui/android/tab_model",
       "//chrome/browser/ui/android/tab_model:test_support",

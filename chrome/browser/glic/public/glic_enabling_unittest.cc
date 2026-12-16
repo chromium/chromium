@@ -6,16 +6,19 @@
 
 #include <algorithm>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "base/callback_list.h"
 #include "base/command_line.h"
 #include "base/containers/flat_set.h"
 #include "base/feature_list.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/metrics/field_trial.h"
 #include "base/run_loop.h"
@@ -94,6 +97,7 @@
 #include "components/skills/features.h"
 #include "components/subscription_eligibility/subscription_eligibility_prefs.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "components/variations/pref_names.h"
 #include "components/variations/service/test_variations_service.h"
 #include "components/variations/service/variations_service.h"
 #include "components/variations/variations_switches.h"
@@ -112,6 +116,7 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/android_info.h"
 #include "base/android/application_status_listener.h"
+#include "chrome/browser/android/metrics/variations_session.h"
 #include "chrome/browser/glic/android/background_actuation_capability.h"
 #include "ui/base/device_form_factor.h"
 #else
@@ -3229,6 +3234,383 @@ TEST_F(GlicEnablingExperimentalTriggeringCanActOnWebTest,
   EXPECT_EQ(enabling().GetExperimentalTriggeringState(),
             syncer::DeviceInfo::GlicExperimentalTriggeringState::kReady);
 }
+
+TEST_F(GlicEnablingExperimentalTriggeringCanActOnWebTest,
+       StateChangedCallbackOnSparkPolicyChangeAndUma) {
+  policy::ScopedManagementServiceOverrideForTesting browser_management(
+      policy::ManagementServiceFactory::GetForProfile(profile()),
+      policy::EnterpriseManagementAuthority::CLOUD);
+  profile()->GetPrefs()->SetInteger(
+      prefs::kGlicSparkPolicySettings,
+      std::to_underlying(glic::prefs::GlicSparkPolicyState::kEnabled));
+  profile()->GetPrefs()->SetInteger(
+      glic::prefs::kGlicActuationOnWeb,
+      std::to_underlying(glic::prefs::GlicActuationOnWebPolicyState::kEnabled));
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+  OptIn();
+  ASSERT_EQ(enabling().GetExperimentalTriggeringState(),
+            syncer::DeviceInfo::GlicExperimentalTriggeringState::kReady);
+
+  base::HistogramTester histogram_tester;
+  bool callback_called = false;
+  auto subscription = enabling().RegisterOnExperimentalTriggeringStateChanged(
+      base::BindLambdaForTesting(
+          [&callback_called]() { callback_called = true; }));
+
+  // Disabling Spark policy should immediately notify observers, downgrade Sync
+  // info authoritatively, and emit StateTransition + NotReadyReason UMA.
+  profile()->GetPrefs()->SetInteger(
+      prefs::kGlicSparkPolicySettings,
+      std::to_underlying(glic::prefs::GlicSparkPolicyState::kDisabled));
+  EXPECT_TRUE(callback_called);
+  EXPECT_EQ(enabling().GetExperimentalTriggeringState(),
+            syncer::DeviceInfo::GlicExperimentalTriggeringState::kUnavailable);
+  const syncer::DeviceInfo::GlicExperimentalTriggeringInfo::StatusOrInfo
+      sync_info = enabling().GetExperimentalTriggeringSyncInfo();
+  ASSERT_TRUE(std::holds_alternative<
+              syncer::DeviceInfo::GlicExperimentalTriggeringInfo>(sync_info));
+  EXPECT_EQ(
+      std::get<syncer::DeviceInfo::GlicExperimentalTriggeringInfo>(sync_info)
+          .state,
+      syncer::DeviceInfo::GlicExperimentalTriggeringState::kUnavailable);
+  histogram_tester.ExpectBucketCount(
+      "Glic.ExperimentalTriggering.StateTransition",
+      ExperimentalTriggeringStateTransition::kReadyToUnavailable, 1);
+  histogram_tester.ExpectBucketCount(
+      "Glic.ExperimentalTriggering.NotReadyReason.DowngradeTransition",
+      ExperimentalTriggeringNotReadyReason::kDisabledBySparkPolicy, 1);
+
+  // Re-enabling Spark policy should immediately notify observers and log
+  // recovery.
+  callback_called = false;
+  profile()->GetPrefs()->SetInteger(
+      prefs::kGlicSparkPolicySettings,
+      std::to_underlying(glic::prefs::GlicSparkPolicyState::kEnabled));
+  EXPECT_TRUE(callback_called);
+  EXPECT_EQ(enabling().GetExperimentalTriggeringState(),
+            syncer::DeviceInfo::GlicExperimentalTriggeringState::kReady);
+  histogram_tester.ExpectBucketCount(
+      "Glic.ExperimentalTriggering.StateTransition",
+      ExperimentalTriggeringStateTransition::kUnavailableToReady, 1);
+}
+
+TEST_F(GlicEnablingExperimentalTriggeringCanActOnWebTest,
+       SyncInfoDowngradesAuthoritativelyOnSubscriptionExpirationAndSignOut) {
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+  OptIn();
+  ASSERT_EQ(enabling().GetExperimentalTriggeringState(),
+            syncer::DeviceInfo::GlicExperimentalTriggeringState::kReady);
+  EXPECT_EQ(profile()->GetPrefs()->GetInteger(
+                prefs::kGlicLastExperimentalTriggeringState),
+            static_cast<int>(
+                syncer::DeviceInfo::GlicExperimentalTriggeringState::kReady));
+
+  // Losing AI subscription tier (kAccountMissingChromeBenefits) must downgrade
+  // Sync authoritatively rather than staying stuck on NotReady.
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 0);
+  const syncer::DeviceInfo::GlicExperimentalTriggeringInfo::StatusOrInfo
+      expired_info = enabling().GetExperimentalTriggeringSyncInfo();
+  ASSERT_TRUE(
+      std::holds_alternative<
+          syncer::DeviceInfo::GlicExperimentalTriggeringInfo>(expired_info));
+  EXPECT_EQ(
+      std::get<syncer::DeviceInfo::GlicExperimentalTriggeringInfo>(expired_info)
+          .state,
+      syncer::DeviceInfo::GlicExperimentalTriggeringState::kUnavailable);
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  // Re-enable subscription, then clear the primary account and verify the
+  // persisted pref is cleared, sign-out is not recorded as a downgrade
+  // transition, and Sync downgrades authoritatively.
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+  ASSERT_EQ(enabling().GetExperimentalTriggeringState(),
+            syncer::DeviceInfo::GlicExperimentalTriggeringState::kReady);
+  base::HistogramTester sign_out_histograms;
+  signin::ClearPrimaryAccount(IdentityManagerFactory::GetForProfile(profile()));
+  EXPECT_EQ(profile()->GetPrefs()->GetInteger(
+                prefs::kGlicLastExperimentalTriggeringState),
+            -1);
+  sign_out_histograms.ExpectBucketCount(
+      "Glic.ExperimentalTriggering.StateTransition",
+      ExperimentalTriggeringStateTransition::kReadyToUnavailable, 0);
+  const syncer::DeviceInfo::GlicExperimentalTriggeringInfo::StatusOrInfo
+      signed_out_info = enabling().GetExperimentalTriggeringSyncInfo();
+  ASSERT_TRUE(
+      std::holds_alternative<
+          syncer::DeviceInfo::GlicExperimentalTriggeringInfo>(signed_out_info));
+  EXPECT_EQ(std::get<syncer::DeviceInfo::GlicExperimentalTriggeringInfo>(
+                signed_out_info)
+                .state,
+            syncer::DeviceInfo::GlicExperimentalTriggeringState::kUnavailable);
+#endif
+}
+
+TEST_F(GlicEnablingExperimentalTriggeringCanActOnWebTest,
+       SyncInfoDowngradesAuthoritativelyOnConfirmedNegativeCapability) {
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+  OptIn();
+  ASSERT_EQ(enabling().GetExperimentalTriggeringState(),
+            syncer::DeviceInfo::GlicExperimentalTriggeringState::kReady);
+
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile());
+  AccountInfo account_info = identity_manager->FindExtendedAccountInfo(
+      identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin));
+
+  // Confirmed negative capability must downgrade Sync authoritatively.
+  AccountCapabilitiesTestMutator(&account_info)
+      .set_can_use_model_execution_features(false);
+  signin::UpdateAccountInfoForAccount(identity_manager, account_info);
+  const syncer::DeviceInfo::GlicExperimentalTriggeringInfo::StatusOrInfo
+      denied_info = enabling().GetExperimentalTriggeringSyncInfo();
+  ASSERT_TRUE(std::holds_alternative<
+              syncer::DeviceInfo::GlicExperimentalTriggeringInfo>(denied_info));
+  EXPECT_EQ(
+      std::get<syncer::DeviceInfo::GlicExperimentalTriggeringInfo>(denied_info)
+          .state,
+      syncer::DeviceInfo::GlicExperimentalTriggeringState::kUnavailable);
+}
+
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(GlicEnablingExperimentalTriggeringCanActOnWebTest,
+       SyncInfoReturnsNotReadyWhenAccountCapabilityUnknown) {
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+  OptIn();
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile());
+  signin::ClearPrimaryAccount(identity_manager);
+
+  // Sign in a fresh account whose capabilities have not loaded yet
+  // (Tribool::kUnknown): Sync info must return NotReady.
+  signin::MakePrimaryAccountAvailable(identity_manager, "fresh@example.com",
+                                      signin::ConsentLevel::kSignin);
+  EXPECT_EQ(enabling().GetExperimentalTriggeringState(),
+            syncer::DeviceInfo::GlicExperimentalTriggeringState::kUnavailable);
+  EXPECT_TRUE(std::holds_alternative<
+              syncer::DeviceInfo::GlicExperimentalTriggeringInfo::NotReady>(
+      enabling().GetExperimentalTriggeringSyncInfo()));
+}
+
+#endif
+
+TEST_F(GlicEnablingExperimentalTriggeringCanActOnWebTest,
+       KillSwitchDisabledPublishesUnavailableAndNotifiesObservers) {
+  base::test::ScopedFeatureList kill_switch;
+  kill_switch.InitAndDisableFeature(
+      features::kGlicLatchExperimentalTriggeringSyncInfo);
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+  OptIn();
+  ASSERT_EQ(enabling().GetExperimentalTriggeringState(),
+            syncer::DeviceInfo::GlicExperimentalTriggeringState::kReady);
+
+  bool callback_called = false;
+  auto subscription = enabling().RegisterOnExperimentalTriggeringStateChanged(
+      base::BindLambdaForTesting(
+          [&callback_called]() { callback_called = true; }));
+
+  // Transition directly from kReady into a transient kUnavailable state
+  // (unknown capabilities) without signing out. With the kill-switch disabled,
+  // Sync info must immediately publish kUnavailable and notify observers.
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile());
+  AccountInfo account_info = identity_manager->FindExtendedAccountInfo(
+      identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin));
+  AccountCapabilitiesTestMutator mutator(&account_info);
+  for (std::string_view name :
+       AccountCapabilitiesTestMutator::GetSupportedAccountCapabilityNames()) {
+    mutator.SetCapabilityOverride(name, signin::Tribool::kUnknown);
+  }
+  signin::UpdateAccountInfoForAccount(identity_manager, account_info);
+  EXPECT_TRUE(callback_called);
+  const syncer::DeviceInfo::GlicExperimentalTriggeringInfo::StatusOrInfo
+      sync_info = enabling().GetExperimentalTriggeringSyncInfo();
+  ASSERT_TRUE(std::holds_alternative<
+              syncer::DeviceInfo::GlicExperimentalTriggeringInfo>(sync_info));
+  EXPECT_EQ(
+      std::get<syncer::DeviceInfo::GlicExperimentalTriggeringInfo>(sync_info)
+          .state,
+      syncer::DeviceInfo::GlicExperimentalTriggeringState::kUnavailable);
+}
+
+class GlicEnablingExperimentalTriggeringRestrictModeTest
+    : public GlicEnablingExperimentalTriggeringCanActOnWebTest {
+ public:
+  void SetUp() override {
+    PrefService* local_state =
+        TestingBrowserProcess::GetGlobal()->local_state();
+    metrics_state_manager_ = metrics::MetricsStateManager::Create(
+        local_state, &enabled_state_provider_, std::wstring(), base::FilePath(),
+        metrics::StartupVisibility::kUnknown);
+    variations_service_ = std::make_unique<variations::TestVariationsService>(
+        local_state, metrics_state_manager_.get());
+    variations_service_->OverrideStoredPermanentCountry("us");
+#if BUILDFLAG(IS_ANDROID)
+    chrome::android::SetVariationsSessionStartedForTesting(false);
+#endif
+    TestingBrowserProcess::GetGlobal()->SetVariationsService(
+        variations_service_.get());
+    GlicEnablingExperimentalTriggeringCanActOnWebTest::SetUp();
+  }
+
+  void TearDown() override {
+    GlicEnablingExperimentalTriggeringCanActOnWebTest::TearDown();
+    TestingBrowserProcess::GetGlobal()->SetVariationsService(nullptr);
+    if (PrefService* local_state =
+            TestingBrowserProcess::GetGlobal()->local_state()) {
+      local_state->ClearPref(variations::prefs::kVariationsRestrictParameter);
+    }
+#if BUILDFLAG(IS_ANDROID)
+    chrome::android::SetVariationsSessionStartedForTesting(false);
+#endif
+    variations_service_.reset();
+    metrics_state_manager_.reset();
+  }
+
+ protected:
+  variations::TestVariationsService* variations_service() {
+    return variations_service_.get();
+  }
+
+ private:
+  metrics::TestEnabledStateProvider enabled_state_provider_{/*consent=*/false,
+                                                            /*enabled=*/false};
+  std::unique_ptr<metrics::MetricsStateManager> metrics_state_manager_;
+  std::unique_ptr<variations::TestVariationsService> variations_service_;
+};
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(GlicEnablingExperimentalTriggeringRestrictModeTest,
+       SyncInfoReturnsNotReadyWhileVariationsSessionUninitialized) {
+  policy::ScopedManagementServiceOverrideForTesting browser_management(
+      policy::ManagementServiceFactory::GetForProfile(profile()),
+      policy::EnterpriseManagementAuthority::CLOUD);
+  profile()->GetPrefs()->SetInteger(
+      prefs::kGlicSparkPolicySettings,
+      std::to_underlying(glic::prefs::GlicSparkPolicyState::kDisabled));
+  profile()->GetPrefs()->SetInteger(
+      glic::prefs::kGlicActuationOnWeb,
+      std::to_underlying(glic::prefs::GlicActuationOnWebPolicyState::kEnabled));
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+  OptIn();
+
+  EXPECT_EQ(enabling().GetExperimentalTriggeringState(),
+            syncer::DeviceInfo::GlicExperimentalTriggeringState::kUnavailable);
+  EXPECT_TRUE(std::holds_alternative<
+              syncer::DeviceInfo::GlicExperimentalTriggeringInfo::NotReady>(
+      enabling().GetExperimentalTriggeringSyncInfo()));
+
+  bool callback_called = false;
+  auto subscription = enabling().RegisterOnExperimentalTriggeringStateChanged(
+      base::BindLambdaForTesting(
+          [&callback_called]() { callback_called = true; }));
+
+  // Once the Android variations session starts with dogfood restrict mode,
+  // observers fire and Sync info transitions cleanly to kReady.
+  variations_service()->SetIsLikelyDogfoodClientForTesting(true);
+  chrome::android::NotifyVariationsSessionStartedForTesting();
+  EXPECT_TRUE(callback_called);
+  const syncer::DeviceInfo::GlicExperimentalTriggeringInfo::StatusOrInfo
+      sync_info = enabling().GetExperimentalTriggeringSyncInfo();
+  ASSERT_TRUE(std::holds_alternative<
+              syncer::DeviceInfo::GlicExperimentalTriggeringInfo>(sync_info));
+  EXPECT_EQ(
+      std::get<syncer::DeviceInfo::GlicExperimentalTriggeringInfo>(sync_info)
+          .state,
+      syncer::DeviceInfo::GlicExperimentalTriggeringState::kReady);
+}
+
+TEST_F(GlicEnablingExperimentalTriggeringRestrictModeTest,
+       NotReadyToAuthoritativeUnavailableNotifiesObservers) {
+  policy::ScopedManagementServiceOverrideForTesting browser_management(
+      policy::ManagementServiceFactory::GetForProfile(profile()),
+      policy::EnterpriseManagementAuthority::CLOUD);
+  profile()->GetPrefs()->SetInteger(
+      prefs::kGlicLastExperimentalTriggeringState,
+      static_cast<int>(
+          syncer::DeviceInfo::GlicExperimentalTriggeringState::kReady));
+  profile()->GetPrefs()->SetInteger(
+      prefs::kGlicSparkPolicySettings,
+      std::to_underlying(glic::prefs::GlicSparkPolicyState::kDisabled));
+  profile()->GetPrefs()->SetInteger(
+      glic::prefs::kGlicActuationOnWeb,
+      std::to_underlying(glic::prefs::GlicActuationOnWebPolicyState::kEnabled));
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+  OptIn();
+
+  ASSERT_TRUE(std::holds_alternative<
+              syncer::DeviceInfo::GlicExperimentalTriggeringInfo::NotReady>(
+      enabling().GetExperimentalTriggeringSyncInfo()));
+
+  base::HistogramTester histogram_tester;
+  bool callback_called = false;
+  auto subscription = enabling().RegisterOnExperimentalTriggeringStateChanged(
+      base::BindLambdaForTesting(
+          [&callback_called]() { callback_called = true; }));
+
+  // Variations session initializes as non-dogfood: state stays kUnavailable,
+  // but transitions from NotReady to authoritative kUnavailable, so observers
+  // must be notified to refresh Sync and UMA must record the downgrade.
+  variations_service()->SetIsLikelyDogfoodClientForTesting(false);
+  chrome::android::NotifyVariationsSessionStartedForTesting();
+  EXPECT_TRUE(callback_called);
+  const syncer::DeviceInfo::GlicExperimentalTriggeringInfo::StatusOrInfo
+      sync_info = enabling().GetExperimentalTriggeringSyncInfo();
+  ASSERT_TRUE(std::holds_alternative<
+              syncer::DeviceInfo::GlicExperimentalTriggeringInfo>(sync_info));
+  EXPECT_EQ(
+      std::get<syncer::DeviceInfo::GlicExperimentalTriggeringInfo>(sync_info)
+          .state,
+      syncer::DeviceInfo::GlicExperimentalTriggeringState::kUnavailable);
+  histogram_tester.ExpectBucketCount(
+      "Glic.ExperimentalTriggering.StateTransition",
+      ExperimentalTriggeringStateTransition::kReadyToUnavailable, 1);
+}
+#else
+TEST_F(GlicEnablingExperimentalTriggeringRestrictModeTest,
+       LocalStateRestrictParameterUpdateNotifiesObservers) {
+  policy::ScopedManagementServiceOverrideForTesting browser_management(
+      policy::ManagementServiceFactory::GetForProfile(profile()),
+      policy::EnterpriseManagementAuthority::CLOUD);
+  profile()->GetPrefs()->SetInteger(
+      prefs::kGlicSparkPolicySettings,
+      std::to_underlying(glic::prefs::GlicSparkPolicyState::kDisabled));
+  profile()->GetPrefs()->SetInteger(
+      glic::prefs::kGlicActuationOnWeb,
+      std::to_underlying(glic::prefs::GlicActuationOnWebPolicyState::kEnabled));
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+  OptIn();
+
+  EXPECT_EQ(enabling().GetExperimentalTriggeringState(),
+            syncer::DeviceInfo::GlicExperimentalTriggeringState::kUnavailable);
+
+  bool callback_called = false;
+  auto subscription = enabling().RegisterOnExperimentalTriggeringStateChanged(
+      base::BindLambdaForTesting(
+          [&callback_called]() { callback_called = true; }));
+
+  TestingBrowserProcess::GetGlobal()->local_state()->SetString(
+      variations::prefs::kVariationsRestrictParameter, "dogfood");
+  EXPECT_TRUE(callback_called);
+  const syncer::DeviceInfo::GlicExperimentalTriggeringInfo::StatusOrInfo
+      sync_info = enabling().GetExperimentalTriggeringSyncInfo();
+  ASSERT_TRUE(std::holds_alternative<
+              syncer::DeviceInfo::GlicExperimentalTriggeringInfo>(sync_info));
+  EXPECT_EQ(
+      std::get<syncer::DeviceInfo::GlicExperimentalTriggeringInfo>(sync_info)
+          .state,
+      syncer::DeviceInfo::GlicExperimentalTriggeringState::kReady);
+}
+#endif
 
 class GlicEnablingCombinedObserverTest
     : public GlicEnablingProfileReadyStateTestBase {

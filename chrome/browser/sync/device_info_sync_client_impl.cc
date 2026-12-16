@@ -113,10 +113,7 @@ DeviceInfoSyncClientImpl::GetGlicExperimentalTriggeringInfo() const {
   if (!service) {
     return syncer::DeviceInfo::GlicExperimentalTriggeringInfo();
   }
-  return syncer::DeviceInfo::GlicExperimentalTriggeringInfo(
-      service->enabling().GetExperimentalTriggeringState(),
-      service->enabling().GetExperimentalTriggeringVersion(),
-      service->enabling().GetExperimentalTriggeringCapabilities());
+  return service->enabling().GetExperimentalTriggeringSyncInfo();
 }
 
 syncer::DeviceInfo::PersonalContextInfo::StatusOrInfo

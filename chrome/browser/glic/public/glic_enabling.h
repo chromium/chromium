@@ -249,17 +249,37 @@ enum class RequiredExperimentalOptIn {
 
 // Why experimental triggering isn't ready, i.e. why
 // GlicEnabling::GetExperimentalTriggeringState() isn't kReady. Logged to the
-// actor journal.
+// actor journal and UMA.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(ExperimentalTriggeringNotReadyReason)
 enum class ExperimentalTriggeringNotReadyReason {
-  kNone,
-  kGlicNotEnabled,
-  kFeatureDisabled,
-  kDisabledBySparkPolicy,
-  kCannotActOnWeb,
-  kMissingGlicOptIn,
-  kMissingActuationOptIn,
-  kMissingExperimentalOptIn,
+  kNone = 0,
+  kGlicNotEnabled = 1,
+  kFeatureDisabled = 2,
+  kDisabledBySparkPolicy = 3,
+  kCannotActOnWeb = 4,
+  kMissingGlicOptIn = 5,
+  kMissingActuationOptIn = 6,
+  kMissingExperimentalOptIn = 7,
+  kMaxValue = kMissingExperimentalOptIn,
 };
+// LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicExperimentalTriggeringNotReadyReason)
+
+// Transitions between persisted GlicExperimentalTriggeringState values.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(ExperimentalTriggeringStateTransition)
+enum class ExperimentalTriggeringStateTransition {
+  kUnavailableToNeedsOptIn = 0,
+  kUnavailableToReady = 1,
+  kNeedsOptInToUnavailable = 2,
+  kNeedsOptInToReady = 3,
+  kReadyToUnavailable = 4,
+  kReadyToNeedsOptIn = 5,
+  kMaxValue = kReadyToNeedsOptIn,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicExperimentalTriggeringStateTransition)
 
 // Returns true if any Glic entry point (such as the tab strip button or the
 // OS-level shortcut) is enabled in settings.
@@ -740,6 +760,12 @@ class GlicEnabling final : public signin::IdentityManager::Observer,
   // supported by the current client, or std::nullopt if unavailable.
   std::optional<int> GetExperimentalTriggeringVersion() const;
 
+  // Returns the experimental triggering info to publish to Sync DeviceInfo, or
+  // `NotReady` when startup dependencies are still initializing so Sync
+  // preserves the previously restored state.
+  syncer::DeviceInfo::GlicExperimentalTriggeringInfo::StatusOrInfo
+  GetExperimentalTriggeringSyncInfo() const;
+
   // Returns the required opt-in state for experimental triggering.
   RequiredExperimentalOptIn GetRequiredExperimentalOptIn() const;
 
@@ -824,7 +850,9 @@ class GlicEnabling final : public signin::IdentityManager::Observer,
       ExperimentalTriggeringEnabledChangedCallback callback);
 
   // Called when `GetExperimentalTriggeringState()` or
-  // `GetExperimentalTriggeringCapabilities()` might return a different value.
+  // `GetExperimentalTriggeringCapabilities()` might return a different value,
+  // or when `GetExperimentalTriggeringSyncInfo()` transitions out of
+  // `NotReady` to an authoritative `kUnavailable` state.
   using ExperimentalTriggeringStateChangedCallback = base::RepeatingClosure;
   base::CallbackListSubscription RegisterOnExperimentalTriggeringStateChanged(
       ExperimentalTriggeringStateChangedCallback callback);
@@ -847,6 +875,10 @@ class GlicEnabling final : public signin::IdentityManager::Observer,
   std::pair<syncer::DeviceInfo::GlicExperimentalTriggeringState,
             ExperimentalTriggeringNotReadyReason>
   ComputeExperimentalTriggeringState() const;
+  // Returns whether `reason` represents an authoritative (non-transient)
+  // unavailable state rather than a startup race.
+  bool IsExperimentalTriggeringUnavailableAuthoritative(
+      ExperimentalTriggeringNotReadyReason reason) const;
   void MaybeNotifyExperimentalTriggeringStateChanged();
 
   // IdentityManagerObserver:
@@ -919,6 +951,7 @@ class GlicEnabling final : public signin::IdentityManager::Observer,
       base::RepeatingCallbackList<void()>;
   ProfileReadyStateChangedCallbackList
       profile_ready_state_changed_callback_list_;
+  class StartupSignalObserver;
   PrefChangeRegistrar pref_registrar_;
   std::unique_ptr<GlicUserStatusFetcher> glic_user_status_fetcher_;
   base::ScopedObservation<signin::IdentityManager,
@@ -928,9 +961,16 @@ class GlicEnabling final : public signin::IdentityManager::Observer,
       subscription_eligibility::SubscriptionEligibilityService,
       subscription_eligibility::SubscriptionEligibilityService::Observer>
       subscription_eligibility_service_observation_{this};
+  std::unique_ptr<StartupSignalObserver> startup_signal_observer_;
+  CoreAccountId last_primary_account_id_;
   std::optional<std::pair<syncer::DeviceInfo::GlicExperimentalTriggeringState,
                           ExperimentalTriggeringNotReadyReason>>
       last_experimental_triggering_state_;
+  // Whether `last_experimental_triggering_state_` was authoritative (i.e.
+  // published to Sync rather than returning `NotReady`). Used to ensure a
+  // transition from `NotReady` to an authoritative `kUnavailable` triggers a
+  // Sync DeviceInfo refresh.
+  bool last_experimental_triggering_is_authoritative_ = false;
   // The experimental triggering capabilities as of the last
   // `ExperimentalTriggeringStateChangedCallback` notification. Observers are
   // notified when either the state or the capabilities change.
