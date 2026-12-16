@@ -306,6 +306,47 @@ IN_PROC_BROWSER_TEST_F(GlobalMediaControlsDialogTest,
   EXPECT_TRUE(fullscreen_controller->IsTabFullscreen());
 }
 
+// Verifies that the presentation GMC dialog opens anchored to the top container
+// when browser fullscreen hides the toolbar (crbug.com/597444942).
+IN_PROC_BROWSER_TEST_F(GlobalMediaControlsDialogTest,
+                       OpenGMCDialogInBrowserFullscreen) {
+#if BUILDFLAG(IS_MAC)
+  ui::test::ScopedFakeNSWindowFullscreen fake_fullscreen;
+#endif
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/simple_page.html")));
+  CreateDialogController();
+
+  ui_test_utils::ToggleFullscreenModeAndWait(browser());
+  FullscreenController* fullscreen_controller =
+      ExclusiveAccessManager::From(browser())->fullscreen_controller();
+  ASSERT_TRUE(fullscreen_controller->IsFullscreenForBrowser());
+
+  BrowserView* const browser_view =
+      BrowserView::GetBrowserViewForBrowser(browser());
+#if !BUILDFLAG(IS_MAC)
+  ASSERT_FALSE(browser_view->IsToolbarVisible());
+#endif
+  const bool toolbar_showing =
+      browser_view->IsToolbarVisible() && browser_view->IsToolbarShowing();
+
+  ShowDialogForPresentation();
+
+  ASSERT_TRUE(MediaDialogView::IsShowing());
+  EXPECT_TRUE(fullscreen_controller->IsFullscreenForBrowser());
+  auto* view = MediaDialogView::GetDialogViewForTesting();
+  if (toolbar_showing) {
+    MediaToolbarButton* const media_button =
+        browser_view->toolbar()->media_button();
+    ASSERT_TRUE(media_button);
+    EXPECT_TRUE(view->IsSameAnchor(media_button->GetBubbleAnchor()));
+    EXPECT_EQ(views::BubbleBorder::TOP_RIGHT, view->arrow());
+  } else {
+    EXPECT_EQ(browser_view->top_container(), view->GetAnchorView());
+    EXPECT_EQ(views::BubbleBorder::TOP_CENTER, view->arrow());
+  }
+}
+
 #endif
 
 }  // namespace media_router

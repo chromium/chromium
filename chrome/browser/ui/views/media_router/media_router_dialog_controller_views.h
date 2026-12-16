@@ -97,8 +97,9 @@ class MediaRouterDialogControllerViews
 
   // Returns the media button from the browser that initiates the request to
   // open the dialog. Returns nullptr if:
-  // (1) the browser does not have a media button (i.e. the browser is
-  // running a PWA.) or (2) |hide_media_button_for_testing_| is true.
+  // (1) the browser does not have a visible media button (e.g. a PWA or
+  // browser fullscreen with the toolbar hidden) or
+  // (2) |hide_media_button_for_testing_| is true.
   MediaToolbarButton* GetMediaButton();
 
   // CastToolbarButtonController is responsible for showing and hiding the
