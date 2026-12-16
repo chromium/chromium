@@ -16,10 +16,10 @@
 #include "base/test/mock_callback.h"
 #include "base/test/protobuf_matchers.h"
 #include "base/time/time.h"
+#include "components/sync/base/attachment_id.h"
 #include "components/sync/base/client_tag_hash.h"
 #include "components/sync/base/collaboration_id.h"
 #include "components/sync/base/data_type.h"
-#include "components/sync/base/time.h"
 #include "components/sync/base/unique_position.h"
 #include "components/sync/engine/cycle/status_controller.h"
 #include "components/sync/engine/syncer_error.h"
@@ -534,11 +534,10 @@ TEST_F(CommitContributionImplTest, ShouldNotPopulateAttachmentForTombstone) {
   EXPECT_FALSE(entity.has_attachment());
 }
 
-// Verifies that `ProcessCommitResponse` propagates
-// `attachment_modification_time_unix_epoch_millis` from `EntryResponse` into
-// `CommitResponseData::attachment_modification_time`.
+// Verifies that `ProcessCommitResponse` propagates `attachment_id` from
+// `EntryResponse` into `CommitResponseData::attachment_id`.
 TEST_F(CommitContributionImplTest,
-       ShouldPropagateAttachmentModificationTimeOnCommitResponse) {
+       ShouldPropagateAttachmentIdOnCommitResponse) {
   CommitRequestDataList requests_data;
   requests_data.push_back(
       CreateCommitRequestData(CreateDefaultPreferenceEntityData()));
@@ -565,14 +564,63 @@ TEST_F(CommitContributionImplTest,
   entry->set_response_type(CommitResponse::SUCCESS);
   entry->set_id_string("server_id");
   entry->set_version(124);
-  entry->set_attachment_modification_time_unix_epoch_millis(987654321);
+  entry->set_attachment_id("attachment_id_123");
 
   StatusController status;
   contribution.ProcessCommitResponse(response, &status);
 
   ASSERT_THAT(committed_response_list, SizeIs(1));
-  EXPECT_THAT(committed_response_list[0].attachment_modification_time,
-              Optional(ProtoTimeToTime(987654321)));
+  EXPECT_THAT(committed_response_list[0].attachment_id,
+              Optional(AttachmentId("attachment_id_123")));
+}
+
+// Verifies that `ProcessCommitResponse` leaves
+// `CommitResponseData::attachment_id` unset when `EntryResponse::attachment_id`
+// is unset or empty.
+TEST_F(CommitContributionImplTest,
+       ShouldIgnoreUnsetOrEmptyAttachmentIdOnCommitResponse) {
+  CommitRequestDataList requests_data;
+  requests_data.push_back(
+      CreateCommitRequestData(CreateDefaultPreferenceEntityData()));
+  requests_data.push_back(
+      CreateCommitRequestData(CreateDefaultPreferenceEntityData()));
+
+  CommitResponseDataList committed_response_list;
+  CommitContributionImpl contribution(
+      PREFERENCES, sync_pb::DataTypeContext(), std::move(requests_data),
+      base::BindOnce(
+          [](CommitResponseDataList* out_committed,
+             const CommitResponseDataList& committed,
+             const FailedCommitResponseDataList& error_response_list) {
+            *out_committed = committed;
+          },
+          &committed_response_list),
+      /*on_full_commit_failure_callback=*/base::NullCallback(),
+      PassphraseType::kKeystorePassphrase, /*has_more_local_changes=*/false);
+
+  sync_pb::ClientToServerMessage msg;
+  contribution.AddToCommitMessage(&msg);
+
+  sync_pb::ClientToServerResponse response;
+  sync_pb::CommitResponse_EntryResponse* unset_entry =
+      response.mutable_commit()->add_entryresponse();
+  unset_entry->set_response_type(CommitResponse::SUCCESS);
+  unset_entry->set_id_string("server_id_1");
+  unset_entry->set_version(124);
+
+  sync_pb::CommitResponse_EntryResponse* empty_entry =
+      response.mutable_commit()->add_entryresponse();
+  empty_entry->set_response_type(CommitResponse::SUCCESS);
+  empty_entry->set_id_string("server_id_2");
+  empty_entry->set_version(125);
+  empty_entry->set_attachment_id("");
+
+  StatusController status;
+  contribution.ProcessCommitResponse(response, &status);
+
+  ASSERT_THAT(committed_response_list, SizeIs(2));
+  EXPECT_EQ(committed_response_list[0].attachment_id, std::nullopt);
+  EXPECT_EQ(committed_response_list[1].attachment_id, std::nullopt);
 }
 
 TEST_F(CommitContributionImplTest,

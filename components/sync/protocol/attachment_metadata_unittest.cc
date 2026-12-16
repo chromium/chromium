@@ -7,6 +7,7 @@
 #include <optional>
 
 #include "base/test/protobuf_matchers.h"
+#include "components/sync/base/attachment_id.h"
 #include "components/sync/protocol/attachment.pb.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -41,7 +42,8 @@ TEST(AttachmentMetadataTest, FromAndToProtoWithAttachmentId) {
       AttachmentMetadata::FromProto(proto);
   ASSERT_TRUE(metadata.has_value());
   EXPECT_EQ(metadata->GetTemporaryBlobId(), std::nullopt);
-  EXPECT_THAT(metadata->GetAttachmentId(), Optional(Eq("attachment_id_123")));
+  EXPECT_THAT(metadata->GetAttachmentId(),
+              Optional(AttachmentId("attachment_id_123")));
   EXPECT_THAT(metadata->ToProto(), EqualsProto(proto));
 }
 

@@ -17,6 +17,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "components/sync/base/attachment_id.h"
 #include "components/sync/base/client_tag_hash.h"
 #include "components/sync/base/collaboration_id.h"
 #include "components/sync/base/data_type.h"
@@ -1171,19 +1172,23 @@ TEST_F(ProcessorEntityTest, ShouldPopulateAttachmentInSetCommitData) {
   EXPECT_THAT(entity->GetCommitDataForTesting().attachment_metadata,
               Optional(AttachmentMetadata::ForNew(kTemporaryBlobId)));
 
-  // Commit and receive a commit response that clears `temporary_blob_id` while
-  // recording `attachment_modification_time`. A subsequent specifics-only
-  // `RecordLocalUpdate()` must not populate an empty `AttachmentMetadata`.
+  // Commit and receive a commit response that replaces `temporary_blob_id` with
+  // the server-assigned `attachment_id`. A subsequent specifics-only
+  // `RecordLocalUpdate()` must not populate an attachment without a pending
+  // `temporary_blob_id`.
   CommitRequestData request;
   entity->InitializeCommitRequestData(&request);
   CommitResponseData response = GenerateAckData(request, kId, /*version=*/1);
-  response.attachment_modification_time = base::Time::Now();
+  response.attachment_id = AttachmentId("attachment_id_123");
   entity->ReceiveCommitResponse(response, /*commit_only=*/false);
   ASSERT_TRUE(entity->metadata().attachment_metadata().has_attachment());
   ASSERT_FALSE(entity->metadata()
                    .attachment_metadata()
                    .attachment()
                    .has_temporary_blob_id());
+  ASSERT_EQ(
+      entity->metadata().attachment_metadata().attachment().attachment_id(),
+      "attachment_id_123");
 
   entity->RecordLocalUpdate(GenerateEntityData(hash(), kName, kValue2),
                             /*trimmed_specifics=*/{},

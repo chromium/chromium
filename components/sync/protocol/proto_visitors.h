@@ -565,7 +565,6 @@ VISIT_PROTO_FIELDS(const sync_pb::CommitResponse::EntryResponse& proto) {
   VISIT(id_string);
   VISIT(version);
   VISIT(error_message);
-  VISIT(attachment_modification_time_unix_epoch_millis);
   VISIT(attachment_id);
 }
 
@@ -1583,7 +1582,6 @@ VISIT_PROTO_FIELDS(const sync_pb::SyncEntity& proto) {
 
 VISIT_PROTO_FIELDS(const sync_pb::Attachment& proto) {
   VISIT(temporary_blob_id);
-  VISIT(modification_time_unix_epoch_millis);
   VISIT(attachment_id);
 }
 

@@ -8,6 +8,7 @@
 
 #include "base/files/file_path.h"
 #include "base/time/time.h"
+#include "components/sync/base/attachment_id.h"
 #include "components/sync/base/client_tag_hash.h"
 #include "components/sync/base/deletion_origin.h"
 #include "components/sync/base/time.h"
@@ -301,14 +302,17 @@ TEST(ProcessorEntityMetadataTest, ShouldRecordPendingAttachmentUploadCleared) {
   EXPECT_FALSE(metadata.proto().has_attachment_metadata());
 }
 
-// Verifies that `RecordCommitResponse()` records the server's
-// `attachment_modification_time`, retains `temporary_blob_id` while the entity
-// remains unsynced, and clears `temporary_blob_id` (while retaining
-// `attachment_metadata` and `attachment`) once all local updates are
-// acknowledged.
+// Verifies that `RecordCommitResponse()` ignores `attachment_id` while the
+// entity remains unsynced, stores `attachment_id` once all local updates are
+// acknowledged, and retains it across subsequent specifics-only commit acks.
+// TODO(crbug.com/568634932): Once commit responses carry enough context to
+// match against the current `temporary_blob_id`, split this into a stale-ack
+// case (ignored) and a matching attachment commit followed by a specifics-only
+// local update (recorded even while unsynced).
 TEST(ProcessorEntityMetadataTest,
-     ShouldClearTemporaryBlobIdOnCommitResponseOnlyWhenSynced) {
-  constexpr int64_t kAttachmentMtimeMillis = 123456789;
+     ShouldRecordAttachmentIdOnCommitResponseOnlyWhenSynced) {
+  constexpr char kStaleAttachmentId[] = "stale_attachment_id";
+  constexpr char kAttachmentId[] = "attachment_id_123";
   ProcessorEntityMetadata metadata = ProcessorEntityMetadata::CreateNew(
       ClientTagHash::FromHashed(kHash), kServerId, base::Time::Now());
   // Simulate two local updates so the first commit ack leaves the entity
@@ -320,21 +324,74 @@ TEST(ProcessorEntityMetadataTest,
   metadata.RecordAttachmentUploadCompleted(kTemporaryBlobId);
 
   CommitResponseData response1 = CreateCommitResponse(/*sequence_number=*/1);
-  response1.attachment_modification_time =
-      ProtoTimeToTime(kAttachmentMtimeMillis);
+  response1.attachment_id = AttachmentId(kStaleAttachmentId);
   metadata.RecordCommitResponse(response1);
   EXPECT_EQ(
       metadata.proto().attachment_metadata().attachment().temporary_blob_id(),
       kTemporaryBlobId);
-  EXPECT_EQ(metadata.proto()
-                .attachment_metadata()
-                .attachment()
-                .modification_time_unix_epoch_millis(),
-            kAttachmentMtimeMillis);
+  EXPECT_FALSE(
+      metadata.proto().attachment_metadata().attachment().has_attachment_id());
 
   // Once the final sequence number is acknowledged, `temporary_blob_id` is
-  // cleared while `attachment_metadata` and its modification timestamp are
-  // retained.
+  // replaced by the server-assigned `attachment_id`.
+  CommitResponseData response2 = CreateCommitResponse(/*sequence_number=*/2);
+  response2.attachment_id = AttachmentId(kAttachmentId);
+  metadata.RecordCommitResponse(response2);
+  EXPECT_TRUE(metadata.proto().has_attachment_metadata());
+  EXPECT_TRUE(metadata.proto().attachment_metadata().has_attachment());
+  EXPECT_FALSE(metadata.proto()
+                   .attachment_metadata()
+                   .attachment()
+                   .has_temporary_blob_id());
+  EXPECT_EQ(metadata.proto().attachment_metadata().attachment().attachment_id(),
+            kAttachmentId);
+
+  // A subsequent specifics-only commit response without an `attachment_id`
+  // retains the stored `attachment_id`.
+  metadata.IncrementSequenceNumber();
+  metadata.RecordCommitResponse(CreateCommitResponse(/*sequence_number=*/3));
+  EXPECT_EQ(metadata.proto().attachment_metadata().attachment().attachment_id(),
+            kAttachmentId);
+}
+
+// Verifies that a stale commit response carrying `attachment_id` does not
+// repopulate `attachment` while a newer upload is pending.
+TEST(ProcessorEntityMetadataTest,
+     ShouldNotPopulateAttachmentWhileNewUploadPending) {
+  ProcessorEntityMetadata metadata = ProcessorEntityMetadata::CreateNew(
+      ClientTagHash::FromHashed(kHash), kServerId, base::Time::Now());
+  metadata.IncrementSequenceNumber();
+  metadata.IncrementSequenceNumber();
+  metadata.RecordAttachmentUploadQueued(
+      base::FilePath::FromUTF8Unsafe(kFilePath));
+
+  CommitResponseData stale_response =
+      CreateCommitResponse(/*sequence_number=*/1);
+  stale_response.attachment_id = AttachmentId("stale_attachment_id");
+  metadata.RecordCommitResponse(stale_response);
+
+  EXPECT_TRUE(metadata.HasPendingAttachmentUpload());
+  EXPECT_FALSE(metadata.proto().attachment_metadata().has_attachment());
+}
+
+// Verifies that when commit responses do not carry an `attachment_id`,
+// `RecordCommitResponse()` retains `temporary_blob_id` while the entity remains
+// unsynced and clears it once all local updates are acknowledged.
+TEST(ProcessorEntityMetadataTest,
+     ShouldClearTemporaryBlobIdOnCommitResponseOnlyWhenSynced) {
+  ProcessorEntityMetadata metadata = ProcessorEntityMetadata::CreateNew(
+      ClientTagHash::FromHashed(kHash), kServerId, base::Time::Now());
+  metadata.IncrementSequenceNumber();
+  metadata.IncrementSequenceNumber();
+  metadata.RecordAttachmentUploadQueued(
+      base::FilePath::FromUTF8Unsafe(kFilePath));
+  metadata.RecordAttachmentUploadCompleted(kTemporaryBlobId);
+
+  metadata.RecordCommitResponse(CreateCommitResponse(/*sequence_number=*/1));
+  EXPECT_EQ(
+      metadata.proto().attachment_metadata().attachment().temporary_blob_id(),
+      kTemporaryBlobId);
+
   metadata.RecordCommitResponse(CreateCommitResponse(/*sequence_number=*/2));
   EXPECT_TRUE(metadata.proto().has_attachment_metadata());
   EXPECT_TRUE(metadata.proto().attachment_metadata().has_attachment());
@@ -342,11 +399,6 @@ TEST(ProcessorEntityMetadataTest,
                    .attachment_metadata()
                    .attachment()
                    .has_temporary_blob_id());
-  EXPECT_EQ(metadata.proto()
-                .attachment_metadata()
-                .attachment()
-                .modification_time_unix_epoch_millis(),
-            kAttachmentMtimeMillis);
 }
 
 // Verifies that `RecordLocalDeletion()` clears `attachment_metadata`.

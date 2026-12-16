@@ -26,15 +26,12 @@ message Attachment {
     // overrides any previous one.
     string temporary_blob_id = 1;
 
-    // Server-generated UUID identifying the committed blob. Replaces
-    // `modification_time_unix_epoch_millis` in M161.
-    // Populated by the server when persisting the entity and echoed back by the
-    // client on subsequent specifics-only commits to preserve the attachment
-    // link.
+    // Server-generated UUID identifying the committed blob. Populated by the
+    // server when persisting the entity and echoed back by the client on
+    // subsequent specifics-only commits to preserve the attachment link.
     string attachment_id = 3;
   }
 
-  // Set to the timestamp the attachment was last updated.
-  // Deprecated in M161; replaced by `attachment_id`.
-  optional int64 modification_time_unix_epoch_millis = 2 [deprecated = true];
+  reserved 2;
+  reserved "modification_time_unix_epoch_millis";
 }

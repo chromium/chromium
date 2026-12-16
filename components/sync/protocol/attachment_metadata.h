@@ -13,7 +13,9 @@
 #include <variant>
 
 #include "base/compiler_specific.h"
+#include "base/types/optional_ref.h"
 #include "base/types/strong_alias.h"
+#include "components/sync/base/attachment_id.h"
 
 namespace sync_pb {
 class Attachment;
@@ -49,7 +51,7 @@ class AttachmentMetadata {
 
   // The non-empty server-assigned ID of a committed attachment, or
   // `std::nullopt` if this metadata carries an uncommitted temporary blob ID.
-  std::optional<std::string_view> GetAttachmentId() const LIFETIME_BOUND;
+  base::optional_ref<const AttachmentId> GetAttachmentId() const LIFETIME_BOUND;
 
   sync_pb::Attachment ToProto() const;
 
@@ -64,7 +66,6 @@ class AttachmentMetadata {
 
   using TemporaryBlobId =
       base::StrongAlias<class TemporaryBlobIdTag, std::string>;
-  using AttachmentId = base::StrongAlias<class AttachmentIdTag, std::string>;
   using BlobRef = std::variant<TemporaryBlobId, AttachmentId>;
 
   explicit AttachmentMetadata(BlobRef blob_ref);

@@ -14,6 +14,8 @@
 
 #include "base/check.h"
 #include "base/trace_event/memory_usage_estimator.h"
+#include "base/types/optional_ref.h"
+#include "components/sync/base/attachment_id.h"
 #include "components/sync/protocol/attachment.pb.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 
@@ -60,11 +62,9 @@ std::optional<std::string_view> AttachmentMetadata::GetTemporaryBlobId() const {
   return std::nullopt;
 }
 
-std::optional<std::string_view> AttachmentMetadata::GetAttachmentId() const {
-  if (const auto* id = std::get_if<AttachmentId>(&blob_ref_)) {
-    return id->value();
-  }
-  return std::nullopt;
+base::optional_ref<const AttachmentId> AttachmentMetadata::GetAttachmentId()
+    const {
+  return std::get_if<AttachmentId>(&blob_ref_);
 }
 
 sync_pb::Attachment AttachmentMetadata::ToProto() const {
@@ -97,7 +97,7 @@ void PrintTo(const AttachmentMetadata& attachment_metadata, std::ostream* os) {
                  [os](const AttachmentMetadata::TemporaryBlobId& id) {
                    *os << "{ temporary_blob_id: '" << id.value() << "' }";
                  },
-                 [os](const AttachmentMetadata::AttachmentId& id) {
+                 [os](const AttachmentId& id) {
                    *os << "{ attachment_id: '" << id.value() << "' }";
                  },
              },

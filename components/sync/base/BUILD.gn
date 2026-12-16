@@ -21,6 +21,7 @@ static_library("base") {
   sources = [
     "account_pref_utils.cc",
     "account_pref_utils.h",
+    "attachment_id.h",
     "client_tag_hash.cc",
     "client_tag_hash.h",
     "collaboration_id.h",
