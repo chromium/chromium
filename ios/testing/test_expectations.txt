@@ -659,7 +659,7 @@ crbug.com/586594739 [ iOS27 Simulator ] AddressViewControllerTestCase/testDoNotE
 crbug.com/588430151 [ iPad Device ] TabGroupsTestCase/testUpdateGroupByTappingTitle [ Pass Failure ]
 
 # Gardening suppression 2026-11-30
-crbug.com/591756664 [ iPhone Simulator ] PrivacySafeBrowsingTestCase/testEachSafeBrowsingOption [ Pass Failure ]
+crbug.com/591756664 [ iPhone ] PrivacySafeBrowsingTestCase/testEachSafeBrowsingOption [ Pass Failure ]
 
 # Gardening suppression 2026-12-02
 crbug.com/592673095 [ iPhone Simulator ] AdaptiveToolbarBottomOmniboxTestCase/testNavigationButtons [ Pass Failure ]
@@ -675,7 +675,6 @@ crbug.com/593376685 [ Simulator ] SafeBrowsingTestCase/testClientSideDetectionFo
 crbug.com/591879811 [ iOS27 Simulator ] AutofillEditCreditCardTestCase [ Pass Failure ]
 crbug.com/591879811 [ iOS27 Simulator ] AutofillEditCreditCardCvcMetricTestCase [ Pass Failure ]
 crbug.com/591879811 [ iOS27 Simulator ] AutofillAddCreditCardTestCase [ Pass Failure ]
-crbug.com/589720907 [ iOS27 Simulator ] PasswordManagerDetailsTestCase/testTappingEmptyNoteInPasswordDetailsWhenNotEditing [ Pass Failure ]
 
 # Gardening suppression 2026-12-14
 crbug.com/596939774 [ iOS18 Simulator ] CredentialSuggestionBottomSheetEGTest/testOpenCredentialBottomSheetDeletePassword [ Pass Failure ]
@@ -683,6 +682,6 @@ crbug.com/596939584 [ Device ] SafeBrowsingTestCase/testBackForwardNavigationWit
 crbug.com/596939930 LanguageSettingsTestCase/testAddLanguage [ Pass Failure ]
 
 # Gardening suppression 2026-12-16
-crbug.com/597573847 [ Simulator ] AssistantAIMLandscapeTestCase/testUncommittedAimNavigationDoesNotUpdateCobrowseContext [ Pass Failure ]
-crbug.com/597573847 [ Simulator ] AssistantAIMTestCase/testUncommittedAimNavigationDoesNotUpdateCobrowseContext [ Pass Failure ]
-crbug.com/597573847 [ Simulator ] AssistantAIMBottomOmniboxTestCase/testUncommittedAimNavigationDoesNotUpdateCobrowseContext [ Pass Failure ]
+crbug.com/597573847 AssistantAIMLandscapeTestCase/testUncommittedAimNavigationDoesNotUpdateCobrowseContext [ Pass Failure ]
+crbug.com/597573847 AssistantAIMTestCase/testUncommittedAimNavigationDoesNotUpdateCobrowseContext [ Pass Failure ]
+crbug.com/597573847 AssistantAIMBottomOmniboxTestCase/testUncommittedAimNavigationDoesNotUpdateCobrowseContext [ Pass Failure ]
