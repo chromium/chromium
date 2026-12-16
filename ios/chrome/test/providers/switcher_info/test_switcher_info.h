@@ -19,6 +19,10 @@ void SetSwitcherInfoResult(std::optional<SwitcherInfoResult> result);
 void SetSwitcherInfoResultForIdentity(id<SystemIdentity> identity,
                                       std::optional<SwitcherInfoResult> result);
 
+// Returns the number of times `GetSwitcherInfo()` has been called since the
+// last `ResetSwitcherInfoState()`.
+int GetSwitcherInfoCallCount();
+
 // Resets the test switcher info state back to default (`std::nullopt`).
 void ResetSwitcherInfoState();
 

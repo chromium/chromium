@@ -6,25 +6,32 @@
 
 #import <algorithm>
 #import <array>
+#import <memory>
 #import <optional>
 #import <string_view>
+#import <utility>
 #import <vector>
 
 #import "base/barrier_callback.h"
 #import "base/check.h"
+#import "base/containers/flat_set.h"
 #import "base/containers/span.h"
 #import "base/feature_list.h"
 #import "base/functional/bind.h"
+#import "base/functional/callback.h"
+#import "base/memory/weak_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/histogram_macros.h"
 #import "base/not_fatal_until.h"
 #import "base/notreached.h"
+#import "base/sequence_checker.h"
 #import "base/strings/strcat.h"
 #import "components/metrics/metrics_log_uploader.h"
 #import "components/segmentation_platform/embedder/default_model/device_switcher_model.h"
 #import "components/segmentation_platform/embedder/default_model/device_switcher_result_dispatcher.h"
 #import "components/segmentation_platform/public/result.h"
 #import "components/sync/service/sync_service.h"
+#import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/first_run/public/features.h"
 #import "ios/chrome/browser/segmentation_platform/model/segmentation_platform_service_factory.h"
@@ -36,6 +43,7 @@
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service_factory.h"
+#import "ios/chrome/browser/signin/model/system_identity.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/public/provider/chrome/browser/switcher_info/switcher_info_api.h"
 
@@ -223,26 +231,8 @@ void RecordSignalHistograms(
   }
 }
 
-// Callback invoked when all `GetSwitcherInfo` queries across loaded profiles
-// have completed.
-void OnSwitcherInfoResults(
-    DefaultBrowserHistogramSamples samples,
-    std::vector<std::optional<ios::provider::SwitcherInfoResult>> results) {
-  RecordSignalHistograms(kSwitcherInfoSignalName,
-                         ResolveSwitcherInfoSignalStatus(results), samples);
-}
-
-// Queries `ios::provider::GetSwitcherInfo` across on-device identities in
-// loaded profiles and emits `.SwitcherInfo.{SignalStatus}` histograms upon
-// completion.
-void RecordSwitcherInfoSignalHistograms(
-    const DefaultBrowserHistogramSamples& samples) {
-  if (std::optional<SignalStatus> forced_status =
-          GetForcedDeviceSwitcherSignalStatus()) {
-    RecordSignalHistograms(kSwitcherInfoSignalName, *forced_status, samples);
-    return;
-  }
-
+// Collects all on-device identities across currently loaded profiles.
+std::vector<id<SystemIdentity>> GetOnDeviceIdentities() {
   std::vector<id<SystemIdentity>> identities;
   ApplicationContext* application_context = GetApplicationContext();
   if (application_context && application_context->GetProfileManager()) {
@@ -259,24 +249,23 @@ void RecordSwitcherInfoSignalHistograms(
       }
     }
   }
-
-  if (identities.empty()) {
-    RecordSignalHistograms(kSwitcherInfoSignalName, SignalStatus::kUnknown,
-                           samples);
-    return;
-  }
-
-  base::RepeatingCallback<void(
-      std::optional<ios::provider::SwitcherInfoResult>)>
-      barrier_callback = base::BarrierCallback<
-          std::optional<ios::provider::SwitcherInfoResult>>(
-          identities.size(), base::BindOnce(&OnSwitcherInfoResults, samples));
-  for (id<SystemIdentity> identity : identities) {
-    ios::provider::GetSwitcherInfo(identity, barrier_callback);
-  }
+  return identities;
 }
 
-void ProvideUmaHistograms() {
+// Collects the unique `GaiaId`s for `identities`.
+base::flat_set<GaiaId> CollectGaiaIds(
+    const std::vector<id<SystemIdentity>>& identities) {
+  std::vector<GaiaId> gaia_ids;
+  gaia_ids.reserve(identities.size());
+  for (id<SystemIdentity> identity : identities) {
+    gaia_ids.push_back(identity.gaiaId);
+  }
+  return base::flat_set<GaiaId>(std::move(gaia_ids));
+}
+
+// Records base, SegmentationPlatform, and abandonment Default Browser UMA
+// histograms and returns the captured samples for SwitcherInfo recording.
+DefaultBrowserHistogramSamples ProvideUmaHistograms() {
   const DefaultBrowserHistogramSamples samples = {{
       {"IOS.IsDefaultBrowser", IsChromeLikelyDefaultBrowser7Days()},
       {"IOS.IsDefaultBrowser21", IsChromeLikelyDefaultBrowser()},
@@ -294,10 +283,6 @@ void ProvideUmaHistograms() {
 
   RecordSignalHistograms(kSegmentationPlatformSignalName,
                          GetDeviceSwitcherSignalStatus(), samples);
-  if (base::FeatureList::IsEnabled(
-          first_run::kRecordSwitcherInfoDefaultBrowserMetrics)) {
-    RecordSwitcherInfoSignalHistograms(samples);
-  }
 
   base::UmaHistogramBoolean("IOS.DefaultBrowserAbandonment21To7",
                             IsChromePotentiallyNoLongerDefaultBrowser(21, 7));
@@ -307,21 +292,120 @@ void ProvideUmaHistograms() {
                             IsChromePotentiallyNoLongerDefaultBrowser(35, 14));
   base::UmaHistogramBoolean("IOS.DefaultBrowserAbandonment42To21",
                             IsChromePotentiallyNoLongerDefaultBrowser(42, 21));
+
+  return samples;
 }
 
 }  // namespace
 
+// Caches the resolved `SwitcherInfo` status in memory for the current set of
+// on-device accounts and records `.SwitcherInfo.{SignalStatus}` histograms.
+class IOSChromeDefaultBrowserMetricsProvider::SwitcherInfoCache {
+ public:
+  SwitcherInfoCache() = default;
+  SwitcherInfoCache(const SwitcherInfoCache&) = delete;
+  SwitcherInfoCache& operator=(const SwitcherInfoCache&) = delete;
+  ~SwitcherInfoCache() { DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_); }
+
+  // Emits `.SwitcherInfo.{SignalStatus}` histograms for `samples`, caching the
+  // resolved status for the current non-empty set of on-device accounts and
+  // resetting on account-set changes.
+  void RecordHistograms(const DefaultBrowserHistogramSamples& samples) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    if (std::optional<SignalStatus> forced_status =
+            GetForcedDeviceSwitcherSignalStatus()) {
+      RecordSignalHistograms(kSwitcherInfoSignalName, *forced_status, samples);
+      return;
+    }
+
+    std::vector<id<SystemIdentity>> identities = GetOnDeviceIdentities();
+    if (identities.empty()) {
+      ResetCache();
+      // Do not cache `kUnknown` so adding an identity later in the session can
+      // still fetch and cache a classification.
+      RecordSignalHistograms(kSwitcherInfoSignalName, SignalStatus::kUnknown,
+                             samples);
+      return;
+    }
+
+    base::flat_set<GaiaId> current_gaia_ids = CollectGaiaIds(identities);
+    if (current_gaia_ids != gaia_ids_) {
+      ResetCache();
+    }
+
+    if (cached_status_.has_value()) {
+      RecordSignalHistograms(kSwitcherInfoSignalName, *cached_status_, samples);
+      return;
+    }
+
+    if (pending_samples_.has_value()) {
+      pending_samples_ = samples;
+      return;
+    }
+
+    gaia_ids_ = std::move(current_gaia_ids);
+    pending_samples_ = samples;
+    base::RepeatingCallback<void(
+        std::optional<ios::provider::SwitcherInfoResult>)>
+        barrier_callback = base::BarrierCallback<
+            std::optional<ios::provider::SwitcherInfoResult>>(
+            identities.size(),
+            base::BindOnce(&SwitcherInfoCache::OnSwitcherInfoResults,
+                           weak_ptr_factory_.GetWeakPtr()));
+    for (id<SystemIdentity> identity : identities) {
+      ios::provider::GetSwitcherInfo(identity, barrier_callback);
+    }
+  }
+
+ private:
+  void ResetCache() {
+    weak_ptr_factory_.InvalidateWeakPtrs();
+    gaia_ids_.clear();
+    cached_status_.reset();
+    pending_samples_.reset();
+  }
+
+  void OnSwitcherInfoResults(
+      std::vector<std::optional<ios::provider::SwitcherInfoResult>> results) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    std::optional<DefaultBrowserHistogramSamples> samples =
+        std::exchange(pending_samples_, std::nullopt);
+    CHECK(samples.has_value());
+    CHECK(!gaia_ids_.empty());
+    SignalStatus resolved_status = ResolveSwitcherInfoSignalStatus(results);
+    cached_status_ = resolved_status;
+    RecordSignalHistograms(kSwitcherInfoSignalName, resolved_status, *samples);
+  }
+
+  // On-device account IDs matching `cached_status_` or the in-flight fetch in
+  // `pending_samples_` (empty when neither is active).
+  base::flat_set<GaiaId> gaia_ids_;
+
+  // Cached `SwitcherInfo` classification for `gaia_ids_`.
+  std::optional<SignalStatus> cached_status_;
+
+  // Populated with the latest log's samples while an async `GetSwitcherInfo()`
+  // fetch for `gaia_ids_` is in flight, coalescing concurrent fetches and
+  // ensuring completion emits the current log's samples.
+  std::optional<DefaultBrowserHistogramSamples> pending_samples_;
+
+  SEQUENCE_CHECKER(sequence_checker_);
+
+  base::WeakPtrFactory<SwitcherInfoCache> weak_ptr_factory_{this};
+};
+
 IOSChromeDefaultBrowserMetricsProvider::IOSChromeDefaultBrowserMetricsProvider(
     metrics::MetricsLogUploader::MetricServiceType metrics_service_type)
-    : metrics_service_type_(metrics_service_type) {}
+    : metrics_service_type_(metrics_service_type),
+      switcher_info_cache_(std::make_unique<SwitcherInfoCache>()) {}
 
 IOSChromeDefaultBrowserMetricsProvider::
-    ~IOSChromeDefaultBrowserMetricsProvider() {}
+    ~IOSChromeDefaultBrowserMetricsProvider() = default;
 
 void IOSChromeDefaultBrowserMetricsProvider::OnDidCreateMetricsLog() {
   if (metrics_service_type_ ==
       metrics::MetricsLogUploader::MetricServiceType::UMA) {
-    ProvideUmaHistograms();
+    RecordUmaHistograms();
   }
 
   emitted_ = true;
@@ -332,7 +416,7 @@ void IOSChromeDefaultBrowserMetricsProvider::ProvideCurrentSessionData(
   switch (metrics_service_type_) {
     case metrics::MetricsLogUploader::MetricServiceType::UMA:
       if (!emitted_) {
-        ProvideUmaHistograms();
+        RecordUmaHistograms();
       }
       return;
     case metrics::MetricsLogUploader::MetricServiceType::UKM:
@@ -349,4 +433,12 @@ void IOSChromeDefaultBrowserMetricsProvider::ProvideCurrentSessionData(
       NOTREACHED();
   }
   NOTREACHED();
+}
+
+void IOSChromeDefaultBrowserMetricsProvider::RecordUmaHistograms() {
+  const DefaultBrowserHistogramSamples samples = ProvideUmaHistograms();
+  if (base::FeatureList::IsEnabled(
+          first_run::kRecordSwitcherInfoDefaultBrowserMetrics)) {
+    switcher_info_cache_->RecordHistograms(samples);
+  }
 }

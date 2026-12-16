@@ -22,6 +22,7 @@ using SwitcherInfoIdentityResults = std::vector<
     std::pair<id<SystemIdentity>, std::optional<SwitcherInfoResult>>>;
 
 std::optional<SwitcherInfoResult> g_switcher_info_result = std::nullopt;
+int g_switcher_info_call_count = 0;
 
 SwitcherInfoIdentityResults& GetSwitcherInfoIdentityResults() {
   static base::NoDestructor<SwitcherInfoIdentityResults> results;
@@ -32,6 +33,7 @@ SwitcherInfoIdentityResults& GetSwitcherInfoIdentityResults() {
 
 void GetSwitcherInfo(id<SystemIdentity> identity,
                      SwitcherInfoCallback callback) {
+  ++g_switcher_info_call_count;
   std::optional<SwitcherInfoResult> result = g_switcher_info_result;
   for (const auto& entry : GetSwitcherInfoIdentityResults()) {
     if ([entry.first isEqual:identity]) {
@@ -61,8 +63,13 @@ void SetSwitcherInfoResultForIdentity(
   GetSwitcherInfoIdentityResults().emplace_back(identity, result);
 }
 
+int GetSwitcherInfoCallCount() {
+  return g_switcher_info_call_count;
+}
+
 void ResetSwitcherInfoState() {
   g_switcher_info_result = std::nullopt;
+  g_switcher_info_call_count = 0;
   GetSwitcherInfoIdentityResults().clear();
 }
 
