@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<title>Invalidating cached hit tests across iframes</title>
 <style>
 #myframe {
   height: 35px;
@@ -32,4 +33,4 @@ function doHit() {
   shouldBe("internals.hitTestCacheHits(document)", "0");
 }
 </script>
-<body onload="loaded()" />
+<body onload="loaded()"></body>

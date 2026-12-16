@@ -1,4 +1,5 @@
 <!DOCTYPE HTML>
+<title>Calculated widths and heights of table cells</title>
 <script src="../../resources/js-test.js"></script>
 <style>
     table {
@@ -35,9 +36,9 @@
     <table><tr><td class="height-test" style="height: calc(100px);">simple 100px</td></tr></table>
     <table><tr><td class="height-test" style="height: calc(25px * 4);">25px * 4</td></tr></table>
     <div style="width:400px;">
-      <table><tr><td class="width-percent-test" style="width: 25%;">control width:25%</td><td class="dummy"/></tr></table>
-      <table><tr><td class="width-percent-test" style="width: calc(25%);">simple calc(25%)</td><td class="dummy"/></tr></table>
-      <table><tr><td class="width-percent-test" style="width: calc(10% * 2 + 5%);">calc(10% * 2 + 5%)</td><td class="dummy"/></tr></table>
+      <table><tr><td class="width-percent-test" style="width: 25%;">control width:25%</td><td class="dummy"></td></tr></table>
+      <table><tr><td class="width-percent-test" style="width: calc(25%);">simple calc(25%)</td><td class="dummy"></td></tr></table>
+      <table><tr><td class="width-percent-test" style="width: calc(10% * 2 + 5%);">calc(10% * 2 + 5%)</td><td class="dummy"></td></tr></table>
     </div>
     <div style="height: 400px">
       <table style="height: 25%"><tr><td class="height-percent-test">control height:25%</td></tr></table>

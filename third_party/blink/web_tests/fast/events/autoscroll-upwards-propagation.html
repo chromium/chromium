@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <head>
+<title>Preventing input autoscroll from propagating to hidden overflow</title>
 <style>
 .overflow-hidden {
     width: 100px;
@@ -58,8 +59,8 @@ function finishTest()
 
 </script>
 
-<body onload="runTest()">
 </head>
+<body onload="runTest()">
 <p>Test ensures that if an autoscroll starts from within an entry field, it does not propagate
 to its non-scrollable overflow ancestors.</p>
 <p>To test manually, start text selecting with a mouse the text within the entry field. Then
@@ -67,7 +68,7 @@ continue to drag the mouse out of the input field boundary.<br>Scrolling should 
 the container overflown div due to its "overflow:hidden"</p>
 <div id="div" class="overflow-hidden">
 <input id="input" type="text"  value="any text here!"/>
-<button/>
+<button></button>
 </div>
 <p id="result">If the test has completed this sentence should be replaced by a success message.</p>
 </body>

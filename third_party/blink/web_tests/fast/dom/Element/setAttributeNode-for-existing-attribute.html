@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+<title>Replacing an existing attribute with setAttributeNode</title>
 <script>
 function runTest() {
     if (window.testRunner)
@@ -20,7 +21,7 @@ function runTest() {
 </head>
 <body onload="runTest();">
 <div>Testcase for bug <a href="http://crbug.com/279193">279193</a>: setAttributeNode() does not set the new value to an existing attribute if specified attribute is in a different case.\nThe issue can be manually verified by ascertaining that a green colored block is displayed instead of a red one.</div>
-<div id="test" style="background-color: red;"/>&nbsp;</div>
+<div id="test" style="background-color: red;">&nbsp;</div>
 <div id="result"></div>
 </body>
 </html>
