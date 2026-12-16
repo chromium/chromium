@@ -9070,3 +9070,6 @@ crbug.com/596164638 [ Win ] http/tests/inspector-protocol/storage/quota-backgrou
 
 # Needs rebaseline after V8 roll (https://crrev.com/c/8935336)
 crbug.com/594115341 virtual/not-site-per-process/external/wpt/html/browsers/history/the-location-interface/allow_prototype_cycle_through_location.sub.html [ Failure Pass ]
+
+# Gardener 2026-12-15
+crbug.com/593964991 [ Mac ] virtual/exotic-color-space/images/yuv-decode-eligible/color-profile-layer-filter.html [ Failure Pass ]
