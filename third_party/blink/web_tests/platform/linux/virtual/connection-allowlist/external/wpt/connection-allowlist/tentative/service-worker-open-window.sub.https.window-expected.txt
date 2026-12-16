@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] clients.openWindow() is blocked by Service Worker's Connection-Allowlist
+  assert_equals: expected "SecurityError" but got "InvalidAccessError"
+Harness: the test ran to completion.
+

@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] A painted LoAF entry exposes renderTime via PaintTimingMixin and serializes it in toJSON()
+  assert_true: PerformanceLongAnimationFrameTiming should expose `renderTime` via PaintTimingMixin expected true got false
+[FAIL] A non-painted LoAF entry returns null-safe PaintTimingMixin defaults (paintTime=0, presentationTime=null, renderTime=0)
+  assert_equals: Non-painted LoAF presentationTime should be null expected (object) null but got (number) 0
+Harness: the test ran to completion.
+

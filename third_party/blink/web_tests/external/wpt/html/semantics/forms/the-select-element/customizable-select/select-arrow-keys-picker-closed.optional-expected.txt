@@ -1,0 +1,11 @@
+This is a testharness.js-based test.
+[FAIL] Home/End keys select first/last option without opening the picker.
+  assert_equals: Last option should be selected when end key is pressed. expected "option 3" but got "option 2"
+[FAIL] writing-mode:horizontal-tb - Arrow keys change the selected option without opening the picker.
+  assert_false: Down should not open picker. expected false got true
+[FAIL] writing-mode:vertical-lr - Arrow keys change the selected option without opening the picker.
+  assert_false: Right should not open picker. expected false got true
+[FAIL] writing-mode:vertical-rl - Arrow keys change the selected option without opening the picker.
+  assert_false: Left should not open picker. expected false got true
+Harness: the test ran to completion.
+

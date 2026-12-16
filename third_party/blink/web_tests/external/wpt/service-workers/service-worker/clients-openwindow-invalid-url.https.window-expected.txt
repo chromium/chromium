@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] openWindow() rejects with a TypeError for about:blank
+  assert_equals: expected "TypeError" but got "InvalidAccessError"
+[FAIL] openWindow() rejects with a TypeError for about:blank?foo#bar
+  assert_equals: expected "TypeError" but got "InvalidAccessError"
+Harness: the test ran to completion.
+

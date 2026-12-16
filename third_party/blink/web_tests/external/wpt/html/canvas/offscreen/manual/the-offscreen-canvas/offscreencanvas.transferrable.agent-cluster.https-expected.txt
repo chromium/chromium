@@ -1,0 +1,21 @@
+This is a testharness.js-based test.
+[FAIL] OffscreenCanvas without a placeholder canvas element transferred to a cross-site iframe
+  assert_equals: expected "messageerror" but got "message"
+[FAIL] OffscreenCanvas without a placeholder canvas element transferred to a sandboxed iframe
+  assert_equals: expected "messageerror" but got "message"
+[FAIL] OffscreenCanvas without a placeholder canvas element transferred to a data: URL iframe
+  assert_equals: expected "messageerror" but got "message"
+[FAIL] OffscreenCanvas without a placeholder canvas element transferred to a same-site iframe with Origin-Agent-Cluster: ?1
+  assert_equals: expected "messageerror" but got "message"
+[FAIL] OffscreenCanvas without a placeholder canvas element transferred to a same-origin popup opened with noopener
+  assert_equals: expected "messageerror" but got "message"
+[FAIL] OffscreenCanvas without a placeholder canvas element transferred to a shared worker
+  assert_equals: expected "messageerror" but got "message"
+[FAIL] OffscreenCanvas with a placeholder canvas element transferred to a dedicated worker created by a shared worker
+  assert_equals: expected "messageerror" but got "Worker is not exposed in SharedWorkerGlobalScope"
+[FAIL] OffscreenCanvas without a placeholder canvas element transferred to a dedicated worker created by a shared worker
+  assert_equals: expected "messageerror" but got "Worker is not exposed in SharedWorkerGlobalScope"
+[FAIL] OffscreenCanvas without a placeholder canvas element transferred to a service worker
+  assert_equals: expected "messageerror" but got "message"
+Harness: the test ran to completion.
+

@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Paint timing entry does not hang across visibilitychange and maintains renderTime === (presentationTime ?? paintTime)
+  assert_equals: renderTime should be a number expected "number" but got "undefined"
+Harness: the test ran to completion.
+

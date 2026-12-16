@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] PerformanceSoftNavigation and InteractionContentfulPaint expose renderTime via PaintTimingMixin
+  assert_true: PerformanceSoftNavigation should expose renderTime via PaintTimingMixin expected true got false
+Harness: the test ran to completion.
+

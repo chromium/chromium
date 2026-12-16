@@ -1,0 +1,9 @@
+This is a testharness.js-based test.
+[FAIL] Test with writing-mode:horizontal-tb
+  assert_equals: Page down key should go to option one page down. expected "option 3" but got "option 2"
+[FAIL] Test with writing-mode:vertical-lr
+  assert_equals: Page down key should go to option one page down. expected "option 3" but got "option 4"
+[FAIL] Test with writing-mode:vertical-rl
+  assert_equals: Page down key should go to option one page down. expected "option 3" but got "option 4"
+Harness: the test ran to completion.
+
