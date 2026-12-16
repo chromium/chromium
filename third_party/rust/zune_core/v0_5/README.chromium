@@ -1,7 +1,7 @@
 Name: zune-core
 URL: https://crates.io/crates/zune-core
-Version: 0.5.3
-Revision: de5dfc800cfa063116eb695edb6ccd01cb96ea7a
+Version: 0.5.4
+Revision: e9eb00020a0d91a8cb1a2c009d79303abfa5de7d
 Update Mechanism: Manual (https://crbug.com/449898466)
 License: Apache-2.0
 License File: //third_party/rust/chromium_crates_io/vendor/zune-core-v0_5/LICENSE-APACHE
@@ -9,11 +9,3 @@ Shipped: yes
 Security Critical: yes
 
 Description: Core utilities for image processing in the zune family of crates
-
-Local Modifications:
-- Patch 0001-Upstream-dev.patch backports upstream dev changes from 0.5.3 to
-  220ce39f55734ff765d248dc810d924ea3045395, including DecoderOptions::jpeg_set_scale
-  / JpegScale (PR #498), the set_use_unsafe(false) fix, and buffered exact
-  ZCursor reads (PR #543).
-- Track upstream release availability in:
-  https://github.com/etemesi254/zune-image/issues/503
