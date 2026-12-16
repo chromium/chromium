@@ -8,13 +8,19 @@
 #include "ash/resources/vector_icons/vector_icons.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/style/rounded_rect_cutout_path_builder.h"
+#include "base/functional/bind.h"
 #include "base/i18n/rtl.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkCanvas.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/base/models/image_model.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
+#include "ui/color/color_provider.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/image/image_skia.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/animated_image_view.h"
 #include "ui/views/controls/image_view.h"
@@ -43,6 +49,21 @@ std::unique_ptr<lottie::Animation> GetEqualizerAnimation() {
 
   return std::make_unique<lottie::Animation>(
       cc::SkottieWrapper::UnsafeCreateSerializable(lottie_data.value()));
+}
+
+gfx::ImageSkia RenderDefaultImage(const ui::ColorProvider* color_provider) {
+  if (!color_provider) {
+    return gfx::ImageSkia();
+  }
+
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(kSinglePlaylistViewWidth, kSinglePlaylistViewWidth,
+                        /*isOpaque=*/false);
+  SkCanvas canvas(bitmap);
+  canvas.drawColor(
+      SkColorSetA(color_provider->GetColor(cros_tokens::kCrosSysOnSurface),
+                  kDefaultImageAlpha));
+  return gfx::ImageSkia::CreateFrom1xBitmap(bitmap);
 }
 
 }  // namespace
@@ -147,12 +168,12 @@ void PlaylistImageButton::SetIsSelected(bool is_selected) {
 
 void PlaylistImageButton::UpdateContents(const gfx::ImageSkia& image) {
   if (image.isNull()) {
-    is_default_image_ = true;
-    UpdateToDefaultImage();
+    image_view_->SetImage(ui::ImageModel::FromImageGenerator(
+        base::BindRepeating(&RenderDefaultImage),
+        gfx::Size(kSinglePlaylistViewWidth, kSinglePlaylistViewWidth)));
     return;
   }
 
-  is_default_image_ = false;
   image_view_->SetImage(ui::ImageModel::FromImageSkia(image));
 }
 
@@ -160,34 +181,6 @@ void PlaylistImageButton::OnSetTooltipText(const std::u16string& tooltip_text) {
   // Set the tooltip text for `image_view_` to show the tooltip when hovering on
   // it.
   image_view_->SetTooltipText(tooltip_text);
-}
-
-void PlaylistImageButton::OnThemeChanged() {
-  views::Button::OnThemeChanged();
-
-  if (is_default_image_) {
-    UpdateToDefaultImage();
-  }
-}
-
-void PlaylistImageButton::UpdateToDefaultImage() {
-  CHECK(is_default_image_);
-
-  const ui::ColorProvider* color_provider = GetColorProvider();
-  if (!image_view_ || !color_provider) {
-    return;
-  }
-
-  // Construct and use the default image.
-  SkBitmap bitmap;
-  bitmap.allocN32Pixels(kSinglePlaylistViewWidth, kSinglePlaylistViewWidth,
-                        false);
-  SkCanvas canvas(bitmap);
-  canvas.drawColor(
-      SkColorSetA(color_provider->GetColor(cros_tokens::kCrosSysOnSurface),
-                  kDefaultImageAlpha));
-  image_view_->SetImage(ui::ImageModel::FromImageSkia(
-      gfx::ImageSkia::CreateFrom1xBitmap(std::move(bitmap))));
 }
 
 BEGIN_METADATA(PlaylistImageButton)
