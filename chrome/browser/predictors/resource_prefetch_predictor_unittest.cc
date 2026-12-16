@@ -738,34 +738,13 @@ TEST_F(ResourcePrefetchPredictorTest, GetRedirectOrigin) {
   EXPECT_EQ(no_scheme_redirect_origin, redirect_origin);
 }
 
-class ResourcePrefetchPredictorPreconnectToRedirectTargetTest
-    : public ResourcePrefetchPredictorTest,
-      public ::testing::WithParamInterface<bool> {};
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    ResourcePrefetchPredictorPreconnectToRedirectTargetTest,
-    ::testing::Values(false, true));
-
 // google.com redirects to https://www.google.com and stores origin data for
 // https://www.google.com. Verifies that predictions for google.com returns the
 // origin data stored for https://www.google.com.
-TEST_P(ResourcePrefetchPredictorPreconnectToRedirectTargetTest,
-       TestPredictPreconnectOrigins) {
-  const bool enable_preconnect_to_redirect_target_experiment = GetParam();
-
+TEST_F(ResourcePrefetchPredictorTest, TestPredictPreconnectOrigins) {
   base::test::ScopedFeatureList scoped_feature_list;
-
-  if (enable_preconnect_to_redirect_target_experiment) {
-    scoped_feature_list.InitWithFeatures(
-        {features::kLoadingOnlyLearnHighPriorityResources,
-         features::kLoadingPreconnectToRedirectTarget},
-        {});
-  } else {
-    scoped_feature_list.InitWithFeatures(
-        {features::kLoadingOnlyLearnHighPriorityResources},
-        {features::kLoadingPreconnectToRedirectTarget});
-  }
+  scoped_feature_list.InitAndEnableFeature(
+      features::kLoadingOnlyLearnHighPriorityResources);
 
   const GURL main_frame_url("http://google.test/?query=cats");
   net::SchemefulSite site = net::SchemefulSite(main_frame_url);
@@ -813,23 +792,13 @@ TEST_P(ResourcePrefetchPredictorPreconnectToRedirectTargetTest,
                          GURL("https://www.google.test"), 10, 0, 0);
   predictor_->host_redirect_data_->UpdateData(redirect.primary_key(), redirect);
 
-  // Prediction should succeed: The redirect endpoint should be associated
-  // with |main_frame_url|.
+  // Prediction should fail: No origin data is associated with the redirect
+  // endpoint yet.
   prediction = std::make_unique<PreconnectPrediction>();
-  EXPECT_EQ(enable_preconnect_to_redirect_target_experiment,
-            predictor_->IsUrlPreconnectable(main_frame_url));
-  EXPECT_EQ(
-      enable_preconnect_to_redirect_target_experiment,
+  EXPECT_FALSE(predictor_->IsUrlPreconnectable(main_frame_url));
+  EXPECT_FALSE(
       predictor_->PredictPreconnectOrigins(main_frame_url, prediction.get()));
-  auto expected_prediction_1 = CreatePreconnectPrediction(
-      "google.test", false,
-      {{url::Origin::Create(GURL("https://www.google.test/")), 1,
-        www_google_network_anonymization_key}});
-  if (enable_preconnect_to_redirect_target_experiment) {
-    EXPECT_EQ(expected_prediction_1, *prediction);
-  } else {
-    EXPECT_TRUE(prediction->requests.empty());
-  }
+  EXPECT_TRUE(prediction->requests.empty());
 
   // Add a resource associated with the redirect endpoint
   // (https://www.google.test).
@@ -844,19 +813,11 @@ TEST_P(ResourcePrefetchPredictorPreconnectToRedirectTargetTest,
   EXPECT_TRUE(
       predictor_->PredictPreconnectOrigins(main_frame_url, prediction.get()));
 
-  auto expected_prediction_2 =
+  auto expected_prediction =
       CreatePreconnectPrediction("www.google.test", true,
                                  {{url::Origin::Create(GURL(gen_origin(4))), 1,
                                    www_google_network_anonymization_key}});
-  if (enable_preconnect_to_redirect_target_experiment) {
-    // Getting the prediction for google.test should include the redirect
-    // target as well. The redirect target should be present in the front.
-    expected_prediction_2.requests.emplace(
-        expected_prediction_2.requests.begin(),
-        url::Origin::Create(GURL("https://www.google.test")), 1,
-        www_google_network_anonymization_key);
-  }
-  EXPECT_EQ(expected_prediction_2, *prediction);
+  EXPECT_EQ(expected_prediction, *prediction);
 }
 
 // Redirects from google.com to google-redirected-to.com. Origin data is added
@@ -864,10 +825,8 @@ TEST_P(ResourcePrefetchPredictorPreconnectToRedirectTargetTest,
 TEST_F(ResourcePrefetchPredictorTest,
        TestPredictPreconnectOrigins_RedirectsToNewOrigin) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {features::kLoadingOnlyLearnHighPriorityResources,
-       features::kLoadingPreconnectToRedirectTarget},
-      {});
+  scoped_feature_list.InitAndEnableFeature(
+      features::kLoadingOnlyLearnHighPriorityResources);
 
   const GURL main_frame_url("http://google.test/?query=cats");
   net::SchemefulSite site = net::SchemefulSite(main_frame_url);
@@ -911,22 +870,17 @@ TEST_F(ResourcePrefetchPredictorTest,
                          0);
   predictor_->host_redirect_data_->UpdateData(redirect.primary_key(), redirect);
 
-  // Prediction should succeed: The redirect endpoint should be associated with
-  // |main_frame_url|.
+  // Prediction should fail: No origin data is associated with the redirect
+  // endpoint yet.
   prediction = std::make_unique<PreconnectPrediction>();
-  EXPECT_TRUE(predictor_->IsUrlPreconnectable(main_frame_url));
-  EXPECT_TRUE(
+  EXPECT_FALSE(predictor_->IsUrlPreconnectable(main_frame_url));
+  EXPECT_FALSE(
       predictor_->PredictPreconnectOrigins(main_frame_url, prediction.get()));
+  EXPECT_TRUE(prediction->requests.empty());
 
   const auto www_google_redirected_to_network_anonymization_key =
       net::NetworkAnonymizationKey::CreateSameSite(
           net::SchemefulSite(GURL("https://www.google-redirected-to.test")));
-
-  const auto expected_prediction = CreatePreconnectPrediction(
-      "google.test", false,
-      {{url::Origin::Create(GURL("https://www.google-redirected-to.test/")), 1,
-        www_google_redirected_to_network_anonymization_key}});
-  EXPECT_EQ(expected_prediction, *prediction);
 
   // Add a resource associated with the redirect endpoint.
   OriginData www_google = CreateOriginData("www.google.test", 4);
@@ -951,8 +905,6 @@ TEST_F(ResourcePrefetchPredictorTest,
   const auto expected_prediction_redirected_to = CreatePreconnectPrediction(
       "www.google-redirected-to.test", true,
       {
-          {url::Origin::Create(GURL("https://www.google-redirected-to.test")),
-           1, www_google_redirected_to_network_anonymization_key},
           {url::Origin::Create(GURL(gen_origin(4))), 1,
            www_google_redirected_to_network_anonymization_key},
       });

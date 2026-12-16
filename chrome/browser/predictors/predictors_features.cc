@@ -29,10 +29,6 @@ BASE_FEATURE(kLoadingPredictorUseLocalPredictions,
 BASE_FEATURE(kLoadingOnlyLearnHighPriorityResources,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Modifies loading predictor so that the predictions also contain origins of
-// the redirect target of the navigation.
-BASE_FEATURE(kLoadingPreconnectToRedirectTarget,
-             base::FEATURE_DISABLED_BY_DEFAULT);
 // Modifies loading predictor so that it can also use predictions coming from
 // the optimization guide.
 BASE_FEATURE(kLoadingPredictorUseOptimizationGuide,

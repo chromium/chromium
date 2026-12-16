@@ -479,7 +479,6 @@ class LoadingPredictorBrowserTest : public InProcessBrowserTest {
   LoadingPredictorBrowserTest() {
     scoped_feature_list_.InitWithFeatures(
         {features::kLoadingOnlyLearnHighPriorityResources,
-         features::kLoadingPreconnectToRedirectTarget,
          features::kNavigationPredictorPreconnectHoldback},
         // TODO(crbug.com/40248833): Use HTTPS URLs in tests to avoid having to
         // disable this feature.
@@ -906,27 +905,13 @@ IN_PROC_BROWSER_TEST_F(LoadingPredictorBrowserTest,
   EXPECT_THAT(prediction->requests,
               testing::UnorderedElementsAreArray(expected_requests));
   // The predictor needs minimum two redirect hits to be confident in the
-  // redirect to generate the origins for subresources. However, after the
-  // first redirect, the predictor should learn the redirect origin for
-  // preconnect.
-  prediction = GetPreconnectPrediction(original_url);
-  ASSERT_TRUE(prediction);
-  EXPECT_FALSE(prediction->is_redirected);
-  EXPECT_EQ(prediction->host, original_url.GetHost());
-  std::vector<PreconnectRequest> expected_requests_1;
-  url::Origin redirect_origin = url::Origin::Create(
-      embedded_test_server()->GetURL(redirect_url.GetHost(), "/"));
-  expected_requests_1.emplace_back(
-      redirect_origin, 1, net::NetworkAnonymizationKey::CreateSameSite(site));
-  EXPECT_THAT(prediction->requests,
-              testing::UnorderedElementsAreArray(expected_requests_1));
+  // redirect to generate the origins for subresources.
+  EXPECT_FALSE(GetPreconnectPrediction(original_url));
 
   // The predictor will start predict for origins of subresources (based on
   // redirect) after the second navigation.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), original_url));
   prediction = GetPreconnectPrediction(original_url);
-  expected_requests.emplace_back(
-      redirect_origin, 1, net::NetworkAnonymizationKey::CreateSameSite(site));
   ASSERT_TRUE(prediction);
   EXPECT_EQ(prediction->is_redirected, true);
   EXPECT_EQ(prediction->host, redirect_url.GetHost());
@@ -1566,7 +1551,7 @@ class LoadingPredictorNetworkIsolationKeyBrowserTest
       case NetworkIsolationKeyMode::kDisabled:
         scoped_feature_list2_.InitWithFeatures(
             // enabled_features
-            {features::kLoadingPreconnectToRedirectTarget},
+            {},
             // disabled_features
             {net::features::kPartitionConnectionsByNetworkIsolationKey,
              net::features::kSplitCacheByNetworkIsolationKey});
@@ -1575,8 +1560,7 @@ class LoadingPredictorNetworkIsolationKeyBrowserTest
         scoped_feature_list2_.InitWithFeatures(
             // enabled_features
             {net::features::kPartitionConnectionsByNetworkIsolationKey,
-             net::features::kSplitCacheByNetworkIsolationKey,
-             features::kLoadingPreconnectToRedirectTarget},
+             net::features::kSplitCacheByNetworkIsolationKey},
             // disabled_features
             {});
         break;
@@ -1756,7 +1740,9 @@ IN_PROC_BROWSER_TEST_P(LoadingPredictorNetworkIsolationKeyBrowserTest,
   GURL redirecting_url = preconnecting_test_server()->GetURL(
       "/server-redirect?" + cacheable_url.spec());
 
-  // Learn the redirects from initial navigation.
+  // Learn the redirects from two initial navigations (predictor requires at
+  // least two hits to be confident in the redirect).
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), redirecting_url));
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), redirecting_url));
   EXPECT_EQ(0u, connection_tracker()->GetAcceptedSocketCount());
   EXPECT_EQ(0u, connection_tracker()->GetReadSocketCount());
@@ -1804,11 +1790,11 @@ IN_PROC_BROWSER_TEST_P(LoadingPredictorNetworkIsolationKeyBrowserTest,
 
   CacheUrl(redirecting_url);
 
-  // The first navigation learns to preconnect based on the redirect, and the
-  // second actually preconnects to the untracked server. All navigations should
-  // preconnect twice to the tracked server.
-  for (int i = 0; i < 2; ++i) {
-    if (i == 0) {
+  // The first two navigations learn to preconnect based on the redirect, and
+  // the third actually preconnects to the untracked server. All navigations
+  // should preconnect twice to the tracked server.
+  for (int i = 0; i < 3; ++i) {
+    if (i < 2) {
       // NavigateToURL waits long enough to ensure information from the
       // navigation is learned, while WaitForNavigationFinished() does not.
       ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), redirecting_url));
@@ -1821,7 +1807,7 @@ IN_PROC_BROWSER_TEST_P(LoadingPredictorNetworkIsolationKeyBrowserTest,
 
     // Verify that the redirect from |redirecting_url| to |destination_url| was
     // learned and preconnected to.
-    if (i == 1) {
+    if (i == 2) {
       preconnecting_server_connection_tracker()->WaitForAcceptedConnections(1);
     }
     EXPECT_EQ(0u, connection_tracker()->GetReadSocketCount());
