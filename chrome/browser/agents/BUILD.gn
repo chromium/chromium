@@ -117,6 +117,7 @@ if (!is_android) {
       "//components/tabs:public",
       "//extensions/common",
       "//ui/base/unowned_user_data",
+      "//ui/gfx/geometry",
       "//url",
     ]
 
@@ -125,6 +126,7 @@ if (!is_android) {
       "//chrome/browser/profiles:profile",
       "//chrome/browser/tab_list",
       "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/browser_window:create_browser_window",
       "//chrome/browser/ui/tabs:tab_enums",
       "//chrome/browser/ui/tabs:tab_model",
       "//chrome/browser/ui/tabs:tab_strip",

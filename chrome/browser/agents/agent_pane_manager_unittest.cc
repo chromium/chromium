@@ -40,6 +40,9 @@
 #include "net/base/net_errors.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/base_window.h"
+#include "ui/base/mojom/window_show_state.mojom.h"
+#include "ui/gfx/geometry/rect.h"
 #include "url/gurl.h"
 
 namespace agents {
@@ -94,6 +97,51 @@ class FakeAgentPaneHost : public AgentPaneHost {
   const raw_ptr<size_t> next_seq_;
 };
 
+class FakeBaseWindow : public ui::BaseWindow {
+ public:
+  FakeBaseWindow() = default;
+  ~FakeBaseWindow() = default;
+
+  bool IsActive() const override { return shown_; }
+  bool IsMaximized() const override { return false; }
+  bool IsMinimized() const override { return false; }
+  bool IsFullscreen() const override { return false; }
+  gfx::NativeWindow GetNativeWindow() const override {
+    return gfx::NativeWindow();
+  }
+  gfx::Rect GetRestoredBounds() const override { return bounds_; }
+  ui::mojom::WindowShowState GetRestoredState() const override {
+    return ui::mojom::WindowShowState::kNormal;
+  }
+  gfx::Rect GetBounds() const override { return bounds_; }
+  void Show() override {
+    shown_ = true;
+    ++show_count_;
+  }
+  void ShowInactive() override { shown_ = true; }
+  void Hide() override { shown_ = false; }
+  bool IsVisible() const override { return shown_; }
+  void SetBounds(const gfx::Rect& bounds) override { bounds_ = bounds; }
+  void Close() override { shown_ = false; }
+  void Activate() override { shown_ = true; }
+  void Deactivate() override {}
+  void Maximize() override {}
+  void Minimize() override {}
+  void Restore() override {}
+  void FlashFrame(bool flash) override {}
+  ui::ZOrderLevel GetZOrderLevel() const override {
+    return ui::ZOrderLevel::kFloatingWindow;
+  }
+  void SetZOrderLevel(ui::ZOrderLevel order) override {}
+
+  int show_count() const { return show_count_; }
+
+ private:
+  bool shown_ = false;
+  int show_count_ = 0;
+  gfx::Rect bounds_;
+};
+
 struct TestWindow {
   explicit TestWindow(
       Profile* profile,
@@ -107,6 +155,9 @@ struct TestWindow {
         .WillByDefault(Return(profile));
     ON_CALL(browser, GetType()).WillByDefault(Return(type));
     ON_CALL(browser, GetSessionID()).WillByDefault(ReturnRef(session_id));
+    ON_CALL(browser, GetWindow()).WillByDefault(Return(&base_window));
+    ON_CALL(std::as_const(browser), GetWindow())
+        .WillByDefault(Return(&base_window));
     ON_CALL(browser, GetTabStripModel())
         .WillByDefault(Return(&tab_strip_model));
     ON_CALL(std::as_const(browser), GetTabStripModel())
@@ -143,6 +194,7 @@ struct TestWindow {
   }
 
   SessionID session_id;
+  FakeBaseWindow base_window;
   NiceMock<MockBrowserWindowInterface> browser;
   ConfigurableTabStripModelDelegate delegate;
   TabStripModel tab_strip_model;
@@ -192,12 +244,18 @@ class AgentPaneManagerTest : public testing::Test {
     AddAgent(kAgentA, GURL("https://agent-a.example/home"));
     AddAgent(kAgentB, GURL("https://agent-b.example/"));
     manager_ = std::make_unique<AgentPaneManager>(
-        profile_.get(), base::BindRepeating(&AgentPaneManagerTest::LookupAgent,
-                                            base::Unretained(this)));
+        profile_.get(),
+        base::BindRepeating(&AgentPaneManagerTest::LookupAgent,
+                            base::Unretained(this)),
+        base::BindRepeating(&AgentPaneManagerTest::CreateFakeFloatingWindow,
+                            base::Unretained(this)));
     manager_->AddObserver(&observer_);
   }
 
-  ~AgentPaneManagerTest() override { ResetManager(); }
+  ~AgentPaneManagerTest() override {
+    ResetManager();
+    floating_windows_.clear();
+  }
 
   void ResetManager() {
     if (manager_) {
@@ -229,6 +287,33 @@ class AgentPaneManagerTest : public testing::Test {
     return it == agents_.end() ? nullptr : &it->second;
   }
 
+  BrowserWindowInterface* CreateFakeFloatingWindow(Profile* profile,
+                                                   const gfx::Rect& bounds) {
+    last_pip_bounds_requested_ = bounds;
+    if (fail_next_floating_window_) {
+      fail_next_floating_window_ = false;
+      return nullptr;
+    }
+    auto window = std::make_unique<TestWindow>(
+        profile, &next_seq_, BrowserWindowInterface::TYPE_FLOATING);
+    if (!bounds.IsEmpty()) {
+      window->base_window.SetBounds(bounds);
+    }
+    BrowserWindowInterface* raw = &window->browser;
+    floating_windows_.push_back(std::move(window));
+    return raw;
+  }
+
+  void set_fail_next_floating_window(bool fail) {
+    fail_next_floating_window_ = fail;
+  }
+  const std::vector<std::unique_ptr<TestWindow>>& floating_windows() const {
+    return floating_windows_;
+  }
+  const gfx::Rect& last_pip_bounds_requested() const {
+    return last_pip_bounds_requested_;
+  }
+
   TestingProfile* profile() { return profile_.get(); }
   AgentPaneManager* manager() { return manager_.get(); }
   RecordingObserver& observer() { return observer_; }
@@ -244,6 +329,9 @@ class AgentPaneManagerTest : public testing::Test {
   std::unique_ptr<TestingProfile> profile_;
   base::flat_map<extensions::ExtensionId, Agent> agents_;
   size_t next_seq_ = 0;
+  bool fail_next_floating_window_ = false;
+  gfx::Rect last_pip_bounds_requested_;
+  std::vector<std::unique_ptr<TestWindow>> floating_windows_;
   RecordingObserver observer_;
   std::unique_ptr<AgentPaneManager> manager_;
 };
@@ -1489,6 +1577,151 @@ TEST_F(AgentPaneManagerTest,
   EXPECT_EQ(AgentPaneChangeReason::kNavigatedAway,
             observer().changes[2].reason);
   EXPECT_TRUE(observer().changes[2].pane.url.is_empty());
+}
+
+TEST_F(AgentPaneManagerTest, CreatePanePipLifecycleAndValidation) {
+  TestWindow normal_window(profile(), next_seq());
+  tabs::TabInterface* normal_tab = normal_window.AppendTab(profile());
+
+  // Rejects target_tabs on `kPip`.
+  CreatePaneOptions bad_opts;
+  bad_opts.url = GURL("https://agent-a.example/pip");
+  bad_opts.mode = AgentPaneMode::kPip;
+  bad_opts.target_tabs = {normal_tab->GetHandle()};
+  EXPECT_FALSE(manager()->CreatePane(kAgentA, std::move(bad_opts)).has_value());
+  EXPECT_TRUE(floating_windows().empty());
+
+  // Handles floating window creation failure cleanly.
+  set_fail_next_floating_window(true);
+  CreatePaneOptions fail_opts;
+  fail_opts.url = GURL("https://agent-a.example/pip");
+  fail_opts.mode = AgentPaneMode::kPip;
+  EXPECT_FALSE(
+      manager()->CreatePane(kAgentA, std::move(fail_opts)).has_value());
+  EXPECT_TRUE(manager()->GetPanes({}).empty());
+
+  // Creates a live `kPip` pane in a `TYPE_FLOATING` window.
+  CreatePaneOptions opts;
+  opts.url = GURL("https://agent-a.example/pip");
+  opts.mode = AgentPaneMode::kPip;
+  opts.pip_bounds = gfx::Rect(100, 120, 420, 680);
+  opts.conversation_id = "conv-pip";
+  auto created = manager()->CreatePane(kAgentA, std::move(opts));
+  ASSERT_TRUE(created.has_value()) << created.error();
+  ASSERT_EQ(1u, floating_windows().size());
+
+  const TestWindow& pip_window = *floating_windows()[0];
+  EXPECT_EQ(gfx::Rect(100, 120, 420, 680), last_pip_bounds_requested());
+  EXPECT_EQ(1, pip_window.base_window.show_count());
+  EXPECT_EQ(1, pip_window.tab_strip_model.count());
+  EXPECT_EQ(AgentPaneMode::kPip, created->mode);
+  EXPECT_EQ(pip_window.session_id, created->window_id);
+  EXPECT_EQ(tabs::TabHandle::Null(), created->tab);
+  EXPECT_TRUE(created->target_tabs.empty());
+
+  content::WebContents* wc = manager()->GetWebContents(created->pane_id);
+  ASSERT_NE(nullptr, wc);
+  EXPECT_EQ(wc, pip_window.tab_strip_model.GetActiveWebContents());
+  EXPECT_EQ(created.value(), manager()->GetPaneForWebContents(wc));
+
+  FlushObserverNotifications();
+  ASSERT_EQ(1u, observer().created_panes.size());
+  EXPECT_EQ(created.value(), observer().created_panes[0]);
+
+  // Re-docking `kPip` -> `kCobrowse` via `BindToTabs()` preserves the live
+  // `WebContents` and empties the floating window without emitting `kClosed`.
+  FlushAndClearObserver();
+  auto redocked = manager()->BindToTabs(kAgentA, created->pane_id,
+                                        {normal_tab->GetHandle()});
+  ASSERT_TRUE(redocked.has_value()) << redocked.error();
+  EXPECT_EQ(AgentPaneMode::kCobrowse, redocked->mode);
+  EXPECT_EQ(wc, manager()->GetWebContents(created->pane_id));
+  EXPECT_EQ(0, pip_window.tab_strip_model.count());
+  FlushObserverNotifications();
+  ASSERT_EQ(1u, observer().changes.size());
+  EXPECT_EQ(AgentPaneMode::kPip, observer().changes[0].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kCobrowse, observer().changes[0].new_mode);
+
+  // Unbinding a second `kPip` pane to `kHidden` via `BindToTabs({})` also
+  // preserves the live `WebContents`.
+  CreatePaneOptions opts2;
+  opts2.url = GURL("https://agent-a.example/pip-hide");
+  opts2.mode = AgentPaneMode::kPip;
+  auto created2 = manager()->CreatePane(kAgentA, std::move(opts2));
+  ASSERT_TRUE(created2.has_value()) << created2.error();
+  content::WebContents* wc2 = manager()->GetWebContents(created2->pane_id);
+  FlushAndClearObserver();
+  auto hidden = manager()->BindToTabs(kAgentA, created2->pane_id, {});
+  ASSERT_TRUE(hidden.has_value()) << hidden.error();
+  EXPECT_EQ(AgentPaneMode::kHidden, hidden->mode);
+  EXPECT_EQ(std::nullopt, hidden->window_id);
+  EXPECT_EQ(wc2, manager()->GetWebContents(created2->pane_id));
+  FlushObserverNotifications();
+  ASSERT_EQ(1u, observer().changes.size());
+  EXPECT_EQ(AgentPaneMode::kPip, observer().changes[0].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kHidden, observer().changes[0].new_mode);
+}
+
+TEST_F(AgentPaneManagerTest, PipUserCloseRemoveAndNavigatedAway) {
+  // 1. User closing the floating window tab emits `kPip` -> `kClosed` with
+  //    `kUserAction`.
+  CreatePaneOptions opts1;
+  opts1.url = GURL("https://agent-a.example/pip1");
+  opts1.mode = AgentPaneMode::kPip;
+  auto pane1 = manager()->CreatePane(kAgentA, std::move(opts1));
+  ASSERT_TRUE(pane1.has_value());
+  FlushAndClearObserver();
+
+  floating_windows()[0]->tab_strip_model.CloseWebContentsAt(
+      0, TabCloseTypes::CLOSE_NONE);
+  EXPECT_EQ(std::nullopt, manager()->GetPane(pane1->pane_id));
+  FlushObserverNotifications();
+  ASSERT_EQ(1u, observer().changes.size());
+  EXPECT_EQ(AgentPaneMode::kPip, observer().changes[0].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kClosed, observer().changes[0].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kUserAction, observer().changes[0].reason);
+
+  // 2. `RemovePanesForAgent()` closes `kPip` floating tabs (even web URLs).
+  CreatePaneOptions opts2;
+  opts2.url = GURL("https://agent-a.example/pip2");
+  opts2.mode = AgentPaneMode::kPip;
+  auto pane2 = manager()->CreatePane(kAgentA, std::move(opts2));
+  ASSERT_TRUE(pane2.has_value());
+  FlushAndClearObserver();
+
+  manager()->RemovePanesForAgent(kAgentA);
+  EXPECT_EQ(std::nullopt, manager()->GetPane(pane2->pane_id));
+  EXPECT_EQ(0, floating_windows()[1]->tab_strip_model.count());
+  FlushObserverNotifications();
+  ASSERT_EQ(1u, observer().changes.size());
+  EXPECT_EQ(AgentPaneMode::kPip, observer().changes[0].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kClosed, observer().changes[0].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kApi, observer().changes[0].reason);
+
+  // 3. Cross-origin navigation untracks `kPip` without closing the floating
+  //    window (it has an origin bar for OAuth/SSO) and leaves `pane.url` empty.
+  CreatePaneOptions opts3;
+  opts3.url = GURL("https://agent-a.example/pip3");
+  opts3.mode = AgentPaneMode::kPip;
+  auto pane3 = manager()->CreatePane(kAgentA, std::move(opts3));
+  ASSERT_TRUE(pane3.has_value());
+  content::WebContents* wc3 = manager()->GetWebContents(pane3->pane_id);
+  FlushAndClearObserver();
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc3, GURL("https://accounts.example/oauth"));
+  // Even before the posted `HandlePaneNavigatedAway` task runs, attempting to
+  // pull an off-origin `kPip` pane into `kHidden` is rejected.
+  EXPECT_FALSE(manager()->BindToTabs(kAgentA, pane3->pane_id, {}).has_value());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return observer().changes.size() == 1u; }));
+  EXPECT_EQ(std::nullopt, manager()->GetPane(pane3->pane_id));
+  EXPECT_EQ(1, floating_windows()[2]->tab_strip_model.count());
+  EXPECT_EQ(AgentPaneMode::kPip, observer().changes[0].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kClosed, observer().changes[0].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kNavigatedAway,
+            observer().changes[0].reason);
+  EXPECT_TRUE(observer().changes[0].pane.url.is_empty());
 }
 
 }  // namespace

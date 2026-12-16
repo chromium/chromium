@@ -21,7 +21,9 @@
 #include "base/location.h"
 #include "base/memory/raw_ref.h"
 #include "base/notreached.h"
+#include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/types/expected.h"
 #include "base/unguessable_token.h"
 #include "chrome/browser/agents/agent_pane_host.h"
 #include "chrome/browser/devtools/devtools_ui_bindings.h"
@@ -29,22 +31,68 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_removed_reason.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "extensions/browser/view_type_utils.h"
 #include "extensions/common/constants.h"
+#include "extensions/common/extension_id.h"
 #include "extensions/common/mojom/view_type.mojom.h"
+#include "ui/base/base_window.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/gfx/geometry/rect.h"
 #include "url/origin.h"
 
 namespace agents {
 
 namespace {
+
+bool IsHostedTabMode(AgentPaneMode mode) {
+  return mode == AgentPaneMode::kTab || mode == AgentPaneMode::kPip;
+}
+
+BrowserWindowInterface* CreateDefaultFloatingWindow(Profile* profile,
+                                                    const gfx::Rect& bounds) {
+  static constexpr int kDefaultPipWidth = 400;
+  static constexpr int kDefaultPipHeight = 640;
+  CHECK(profile);
+  BrowserWindowCreateParams params(BrowserWindowInterface::TYPE_FLOATING,
+                                   profile, /*from_user_gesture=*/true);
+  if (bounds.IsEmpty()) {
+    params.initial_bounds = gfx::Rect(kDefaultPipWidth, kDefaultPipHeight);
+  } else {
+    params.initial_bounds = bounds;
+    if (!bounds.origin().IsOrigin()) {
+      params.initial_origin_specified =
+          BrowserWindowCreateParams::ValueSpecified::kSpecified;
+    }
+  }
+  params.can_maximize = false;
+  params.can_fullscreen = false;
+  params.omit_from_session_restore = true;
+  params.should_trigger_session_restore = false;
+  return CreateBrowserWindow(std::move(params));
+}
+
+bool IsEligibleWindowOfType(const Profile* profile,
+                            const BrowserWindowInterface* window,
+                            BrowserWindowInterface::Type expected_type) {
+  if (!window || window->GetProfile() != profile ||
+      window->GetType() != expected_type || window->IsDeleteScheduled()) {
+    return false;
+  }
+  const TabStripModel* tab_strip = window->GetTabStripModel();
+  if (!tab_strip || tab_strip->closing_all()) {
+    return false;
+  }
+  return tab_strip->delegate() && tab_strip->delegate()->IsTabStripEditable();
+}
 
 std::optional<SessionID> GetValidSessionId(
     const BrowserWindowInterface* window) {
@@ -212,8 +260,8 @@ class AgentPaneManager::PaneWebContentsObserver
   }
 
   void WebContentsDestroyed() override {
-    // Handles externally owned (`kTab`) `WebContents` destroyed without
-    // `TabInterface::WillDetach(kDelete)` (e.g., a detached `TabModel`
+    // Handles externally owned (`kTab` / `kPip`) `WebContents` destroyed
+    // without `TabInterface::WillDetach(kDelete)` (e.g., a detached `TabModel`
     // destroyed on a cancelled cross-window drag).
     manager_->OnHostedTabClosed(pane_id_);
   }
@@ -245,7 +293,8 @@ struct AgentPaneManager::PaneEntry {
   base::CallbackListSubscription cobrowse_window_did_close_subscription;
 
   // Non-null while `AgentPaneManager` owns the `WebContents` (`kCobrowse` or
-  // `kHidden`). Null in `kTab` mode, where `TabStripModel` owns it.
+  // `kHidden`). Null in `kTab` and `kPip` modes, where `TabStripModel` owns
+  // it.
   std::unique_ptr<content::WebContents> owned_web_contents;
   // Raw pointer to the pane's live `WebContents`.
   raw_ptr<content::WebContents> web_contents = nullptr;
@@ -258,8 +307,16 @@ struct AgentPaneManager::PaneEntry {
   base::CallbackListSubscription hosted_tab_will_discard_subscription;
 };
 
-AgentPaneManager::AgentPaneManager(Profile* profile, AgentLookup agent_lookup)
-    : profile_(profile), agent_lookup_(std::move(agent_lookup)) {
+AgentPaneManager::AgentPaneManager(
+    Profile* profile,
+    AgentLookup agent_lookup,
+    FloatingWindowFactory floating_window_factory)
+    : profile_(profile),
+      agent_lookup_(std::move(agent_lookup)),
+      floating_window_factory_(
+          floating_window_factory
+              ? std::move(floating_window_factory)
+              : base::BindRepeating(&CreateDefaultFloatingWindow)) {
   CHECK(profile_);
   CHECK(agent_lookup_);
 }
@@ -332,6 +389,19 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePane(
       target_window = options.window;
       break;
     }
+    case AgentPaneMode::kPip: {
+      if (!options.target_tabs.empty()) {
+        return base::unexpected(
+            "targetTabs cannot be specified when creating a pip pane.");
+      }
+      base::expected<BrowserWindowInterface*, std::string> floating_window =
+          CreateFloatingWindow(options.pip_bounds);
+      if (!floating_window.has_value()) {
+        return base::unexpected(std::move(floating_window.error()));
+      }
+      target_window = *floating_window;
+      break;
+    }
     case AgentPaneMode::kHidden: {
       if (!options.target_tabs.empty()) {
         return base::unexpected(
@@ -383,6 +453,10 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePane(
           target_window, std::move(web_contents), std::nullopt, options.active);
       entry->window_id = GetValidSessionId(target_window);
       ObserveHostedTab(*entry, new_tab);
+      break;
+    }
+    case AgentPaneMode::kPip: {
+      AttachToFloatingWindow(*entry, target_window, std::move(web_contents));
       break;
     }
     case AgentPaneMode::kHidden: {
@@ -507,7 +581,7 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::BindToTabs(
 
   BrowserWindowInterface* target_window = nullptr;
   std::vector<tabs::TabHandle> validated_target_tabs;
-  if (!target_tabs.empty() || entry->mode == AgentPaneMode::kTab) {
+  if (!target_tabs.empty() || IsHostedTabMode(entry->mode)) {
     const Agent* agent = agent_lookup_.Run(agent_id);
     if (!agent ||
         !IsWebContentsUrlAllowedForAgent(*agent, entry->web_contents)) {
@@ -544,23 +618,18 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::BindToTabs(
     affected_windows.insert(old_window);
   }
 
-  if (previous_mode == AgentPaneMode::kTab) {
-    tabs::TabInterface* hosted_tab = entry->hosted_tab.Get();
-    if (!hosted_tab) {
-      return base::unexpected("Hosted tab is no longer available.");
-    }
-    BrowserWindowInterface* hosted_window =
-        hosted_tab->GetBrowserWindowInterface();
-    if (!IsEligibleWindow(hosted_window)) {
-      return base::unexpected(
-          "Hosted tab is not in an eligible browser window.");
+  if (IsHostedTabMode(previous_mode)) {
+    base::expected<BrowserWindowInterface*, std::string> hosted_window =
+        ValidateHostedTabWindow(*entry);
+    if (!hosted_window.has_value()) {
+      return base::unexpected(std::move(hosted_window.error()));
     }
     const tabs::TabHandle hosted_handle = entry->hosted_tab;
     // Clear subscriptions before detaching so `OnHostedTabWillDetach` does not
     // treat this intentional dock as a user-initiated tab closure.
     ClearHostedTab(*entry);
-    entry->owned_web_contents =
-        DetachTabForDocking(*hosted_window->GetTabStripModel(), hosted_handle);
+    entry->owned_web_contents = DetachTabForDocking(
+        *(*hosted_window)->GetTabStripModel(), hosted_handle);
     CHECK_EQ(entry->owned_web_contents.get(), entry->web_contents);
     entry->mode = AgentPaneMode::kHidden;
     entry->window_id.reset();
@@ -609,6 +678,10 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::ShowAsTab(
     return base::unexpected("Pane not found.");
   }
   PaneEntry* entry = it->second.get();
+  if (entry->mode == AgentPaneMode::kPip) {
+    return base::unexpected(
+        "Transitioning a pip pane to a tab is not supported yet.");
+  }
 
   BrowserWindowInterface* target_window = options.window;
   if (!target_window) {
@@ -845,16 +918,52 @@ AgentPaneManager::ValidateTargetTabs(
 
 bool AgentPaneManager::IsEligibleWindow(
     const BrowserWindowInterface* window) const {
-  if (!window || window->GetProfile() != profile_ ||
-      window->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
-      window->IsDeleteScheduled()) {
-    return false;
+  return IsEligibleWindowOfType(profile_, window,
+                                BrowserWindowInterface::TYPE_NORMAL);
+}
+
+base::expected<BrowserWindowInterface*, std::string>
+AgentPaneManager::ValidateHostedTabWindow(const PaneEntry& entry) const {
+  tabs::TabInterface* hosted_tab = entry.hosted_tab.Get();
+  if (!hosted_tab) {
+    return base::unexpected("Hosted tab is no longer available.");
   }
-  const TabStripModel* tab_strip = window->GetTabStripModel();
-  if (!tab_strip || tab_strip->closing_all()) {
-    return false;
+  BrowserWindowInterface* hosted_window =
+      hosted_tab->GetBrowserWindowInterface();
+  const BrowserWindowInterface::Type expected_type =
+      entry.mode == AgentPaneMode::kPip ? BrowserWindowInterface::TYPE_FLOATING
+                                        : BrowserWindowInterface::TYPE_NORMAL;
+  if (!IsEligibleWindowOfType(profile_, hosted_window, expected_type)) {
+    return base::unexpected(
+        "Hosted tab is not in an eligible browser window.");
   }
-  return tab_strip->delegate() && tab_strip->delegate()->IsTabStripEditable();
+  return hosted_window;
+}
+
+base::expected<BrowserWindowInterface*, std::string>
+AgentPaneManager::CreateFloatingWindow(const gfx::Rect& bounds) {
+  BrowserWindowInterface* window =
+      floating_window_factory_.Run(profile_, bounds);
+  if (!IsEligibleWindowOfType(profile_, window,
+                              BrowserWindowInterface::TYPE_FLOATING)) {
+    return base::unexpected("Failed to create a floating browser window.");
+  }
+  return window;
+}
+
+void AgentPaneManager::AttachToFloatingWindow(
+    PaneEntry& entry,
+    BrowserWindowInterface* window,
+    std::unique_ptr<content::WebContents> web_contents) {
+  tabs::TabInterface* new_tab = InsertWebContentsAsTab(
+      window, std::move(web_contents), std::nullopt, /*active=*/true);
+  CHECK_EQ(new_tab->GetContents(), entry.web_contents);
+  if (ui::BaseWindow* base_window = window->GetWindow()) {
+    base_window->Show();
+  }
+  entry.mode = AgentPaneMode::kPip;
+  entry.window_id = GetValidSessionId(window);
+  ObserveHostedTab(entry, new_tab);
 }
 
 void AgentPaneManager::SetCobrowseWindow(PaneEntry& entry,
@@ -1026,7 +1135,8 @@ AgentPaneInfo AgentPaneManager::BuildPaneInfo(const PaneEntry& entry) const {
   info.url = ResolveLiveUrl(entry.web_contents, entry.initial_url);
   info.mode = entry.mode;
   info.window_id = entry.window_id;
-  info.tab = entry.hosted_tab;
+  info.tab = entry.mode == AgentPaneMode::kTab ? entry.hosted_tab
+                                               : tabs::TabHandle::Null();
   info.target_tabs = entry.target_tabs;
   return info;
 }
@@ -1268,9 +1378,8 @@ void AgentPaneManager::OnHostedTabDidInsert(const std::string& pane_id,
   }
   entry.window_id = new_window_id;
 
-  PostPanePresentationChanged(
-      MakePresentationChange(BuildPaneInfo(entry), AgentPaneMode::kTab,
-                             AgentPaneChangeReason::kUserAction));
+  PostPanePresentationChanged(MakePresentationChange(
+      BuildPaneInfo(entry), entry.mode, AgentPaneChangeReason::kUserAction));
 }
 
 void AgentPaneManager::OnHostedTabWillDiscardContents(
@@ -1300,6 +1409,7 @@ void AgentPaneManager::OnHostedTabClosed(const std::string& pane_id) {
   std::unique_ptr<PaneEntry> entry = std::move(it->second);
   panes_.erase(it);
 
+  const AgentPaneMode previous_mode = entry->mode;
   const GURL last_url = ResolveLiveUrl(entry->web_contents, entry->initial_url);
   ClearHostedTab(*entry);
   entry->web_contents_observer.reset();
@@ -1307,7 +1417,7 @@ void AgentPaneManager::OnHostedTabClosed(const std::string& pane_id) {
   entry->web_contents = nullptr;
 
   PostPanePresentationChanged(MakePresentationChange(
-      BuildClosedPaneInfo(*entry, last_url), AgentPaneMode::kTab,
+      BuildClosedPaneInfo(*entry, last_url), previous_mode,
       AgentPaneChangeReason::kUserAction));
 }
 
