@@ -4,6 +4,8 @@
 
 #include "content/app_shim_remote_cocoa/web_contents_ns_view_bridge.h"
 
+#include <utility>
+
 #include "base/apple/foundation_util.h"
 #include "base/feature_list.h"
 #import "base/task/sequenced_task_runner.h"
@@ -145,7 +147,8 @@ void WebContentsNSViewBridge::StartDrag(
     uint32_t operation_mask,
     const gfx::ImageSkia& image,
     const gfx::Vector2d& image_offset,
-    bool is_privileged) {
+    bool is_privileged,
+    StartDragCallback callback) {
   NSPoint offset = gfx::PointAtOffsetFromOrigin(image_offset).ToCGPoint();
   // TODO(dcheng): Check if is_privileged still needs to be passed here.
   [ns_view_ startDragWithDropData:drop_data
@@ -155,10 +158,12 @@ void WebContentsNSViewBridge::StartDrag(
                 dragOperationMask:operation_mask
                             image:gfx::NSImageFromImageSkia(image)
                            offset:offset
-                     isPrivileged:is_privileged];
+                     isPrivileged:is_privileged
+                         callback:std::move(callback)];
 }
 
 void WebContentsNSViewBridge::CancelDrag() {
+  ui::ClearLeftMousePressForDragForView(ns_view_);
   ui::CancelDragSessionInProgressForView(ns_view_);
 }
 

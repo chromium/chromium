@@ -38,6 +38,10 @@
 #include "ui/base/resource/resource_bundle_android.h"
 #endif
 
+#if BUILDFLAG(IS_MAC)
+#include "content/test/browser_test_utils_internal_mac.h"
+#endif
+
 #if BUILDFLAG(IS_WIN)
 #include <tuple>
 
@@ -108,6 +112,18 @@ class CheckForLeakedAxPlatformNodes : public testing::EmptyTestEventListener {
   }
 };
 
+#if BUILDFLAG(IS_MAC)
+// Clears simulated drag-press overrides at test end so presses do not leak.
+class SimulatedMousePressResetListener
+    : public testing::EmptyTestEventListener {
+ public:
+  // testing::EmptyTestEventListener:
+  void OnTestEnd(const testing::TestInfo&) override {
+    ResetSimulatedMousePressForDragForTesting();
+  }
+};
+#endif
+
 }  // namespace
 
 ContentTestSuiteBase::ContentTestSuiteBase(int argc, char** argv)
@@ -119,6 +135,9 @@ void ContentTestSuiteBase::Initialize() {
   auto& listeners = testing::UnitTest::GetInstance()->listeners();
   listeners.Append(std::make_unique<SkipManualTests>().release());
   listeners.Append(new CheckForLeakedAxPlatformNodes());
+#if BUILDFLAG(IS_MAC)
+  listeners.Append(new SimulatedMousePressResetListener());
+#endif
 
 #if defined(V8_USE_EXTERNAL_STARTUP_DATA)
   gin::V8Initializer::LoadV8Snapshot(kSnapshotType);

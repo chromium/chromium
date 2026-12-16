@@ -6,11 +6,17 @@
 
 #include <AppKit/AppKit.h>
 
+#include <utility>
+
+#include "base/check.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/callback.h"
 #import "base/mac/mac_util.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/threading/thread_restrictions.h"
+#include "components/remote_cocoa/app_shim/mouse_capture.h"
+#include "components/remote_cocoa/app_shim/window_move_loop.h"
 #import "components/remote_cocoa/app_shim/window_occlusion_checker_mac.h"
 #import "content/app_shim_remote_cocoa/web_drag_source_mac.h"
 #import "content/browser/web_contents/web_contents_view_mac.h"
@@ -133,6 +139,11 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
   WebDragSource* __strong _dragSource;
   NSDragOperation _dragOperation;
   BOOL _allowExternalDrag;
+  // Pending reply for an active `-startDragWithDropData:...` call, invoked
+  // either in `-draggingSession:willBeginAtPoint:` (if called synchronously)
+  // or immediately after `-beginDraggingSessionWithItems:event:source:`
+  // returns.
+  base::OnceCallback<void(bool)> _startDragCallback;
 
   NSWindow* __weak _trackedWindow;
   BOOL _willSetWebContentsOccludedAfterDelay;
@@ -254,8 +265,37 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
             dragOperationMask:(NSDragOperation)operationMask
                         image:(NSImage*)image
                        offset:(NSPoint)offset
-                 isPrivileged:(BOOL)isPrivileged {
-  if (!_host || !ui::IsDragSessionInitiationAllowed()) {
+                 isPrivileged:(BOOL)isPrivileged
+                     callback:(base::OnceCallback<void(bool)>)callback {
+  // Keep `self` alive across `callback` and
+  // `-beginDraggingSessionWithItems:event:source:` in case the owning bridge is
+  // destroyed reentrantly.
+  [[maybe_unused]] NS_VALID_UNTIL_END_OF_SCOPE WebContentsViewCocoa* keepAlive =
+      self;
+
+  if (!_host) {
+    ui::ClearLeftMousePressForDragForView(self);
+    std::move(callback).Run(/*started=*/false);
+    return;
+  }
+
+  // Refuse renderer drags if initiation is disallowed, or if an in-shim window
+  // move loop or mouse capture already owns the held mouse button
+  // (out-of-process PWAs only check browser-process globals in
+  // `WebContentsViewMac`). Also refuse unless `ConsumeLeftMousePressForDrag`
+  // finds an unconsumed left press on a visible descendant in a visible,
+  // non-miniaturized window. Applied to every drag source because
+  // `DragEventSource` is renderer-supplied and macOS always synthesizes an
+  // `NSEventTypeLeftMouseDragged` event.
+  if (!ui::IsDragSessionInitiationAllowed() ||
+      remote_cocoa::CocoaWindowMoveLoop::IsActive() ||
+      remote_cocoa::CocoaMouseCapture::GetGlobalCaptureWindow() != nil ||
+      !ui::ConsumeLeftMousePressForDrag(self)) {
+    // Clear any press on this subtree so a press left unconsumed by an early
+    // refusal (an active drag or tracking session, window move loop, or mouse
+    // capture) cannot start a later drag.
+    ui::ClearLeftMousePressForDragForView(self);
+    std::move(callback).Run(/*started=*/false);
     return;
   }
 
@@ -270,6 +310,9 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
                                         clickCount:1
                                           pressure:1.0];
 
+  // Disconnect any prior drag source before replacing it so its raw `_host`
+  // pointer cannot dangle if an autoreleased dragging item outlives it.
+  [_dragSource webContentsIsGone];
   _dragSource = [[WebDragSource alloc] initWithHost:_host
                                     renderProcessId:renderProcessId
                                       documentToken:documentToken
@@ -337,9 +380,20 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
   // -pasteboardPropertyListForType: to pull the actual data, lazily when
   // needed. See web_drag_source_mac.mm for WebDragSource's implementation of
   // those methods.
-  [self beginDraggingSessionWithItems:draggingItems
-                                event:dragEvent
-                               source:self];
+  CHECK(!_startDragCallback);
+  _startDragCallback = std::move(callback);
+  NSDraggingSession* session = [self beginDraggingSessionWithItems:draggingItems
+                                                             event:dragEvent
+                                                            source:self];
+  if (!session) {
+    [_dragSource webContentsIsGone];
+    _dragSource = nil;
+    if (_startDragCallback) {
+      std::move(_startDragCallback).Run(/*started=*/false);
+    }
+  } else if (_startDragCallback) {
+    std::move(_startDragCallback).Run(/*started=*/true);
+  }
 }
 
 // NSDraggingSource methods
@@ -355,6 +409,9 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
 - (void)draggingSession:(NSDraggingSession*)session
        willBeginAtPoint:(NSPoint)screenPoint {
   ui::SetDragSessionInProgress(self);
+  if (_startDragCallback) {
+    std::move(_startDragCallback).Run(/*started=*/true);
+  }
 }
 
 // Called when a drag initiated in our view ends.
