@@ -6103,19 +6103,11 @@ inline constexpr char kDesktopFlingCurveOnAndroidDescription[] =
     "Enables desktop-like fling curve (exponential decay) and scroll wheel "
     "multipliers on Android.";
 
-inline constexpr char kDeviceTrustConnectorAndroidName[] =
-    "Device Trust Connector on Android";
-inline constexpr char kDeviceTrustConnectorAndroidDescription[] =
-    "Enables the Device Trust Connector on Android, allowing managed browsers "
-    "and profiles to share device signals with policy-configured "
-    "identity providers.";
-
 inline constexpr char kDeviceTrustConnectorDesktopFormFactorsName[] =
     "Device Trust Connector on desktop form factors";
 inline constexpr char kDeviceTrustConnectorDesktopFormFactorsDescription[] =
-    "Allows the Device Trust Connector to run on desktop form factors. Also "
-    "requires the Device Trust Connector on Android flag. Has no effect on "
-    "other form factors.";
+    "Allows the Device Trust Connector to run on desktop form factors. Has no "
+    "effect on other form factors.";
 
 inline constexpr char kDisableAddAccountWhenRestrictedName[] =
     "Disable add account when restricted";

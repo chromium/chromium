@@ -13480,10 +13480,6 @@ const FeatureEntry kFeatureEntries[] = {
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)
-    {"device-trust-connector-android",
-     flag_descriptions::kDeviceTrustConnectorAndroidName,
-     flag_descriptions::kDeviceTrustConnectorAndroidDescription, kOsAndroid,
-     FEATURE_VALUE_TYPE(enterprise_connectors::kDeviceTrustConnectorAndroid)},
     {"device-trust-connector-desktop-form-factors",
      flag_descriptions::kDeviceTrustConnectorDesktopFormFactorsName,
      flag_descriptions::kDeviceTrustConnectorDesktopFormFactorsDescription,
