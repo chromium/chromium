@@ -686,14 +686,6 @@ TEST_F(MinimumWindowsSupportTest, ChromeDll) {
 // are all resolved at browser startup, exist on the earliest supported Windows
 // version.
 TEST_F(MinimumWindowsSupportTest, ChromeDllCoreDllsDelayImports) {
-  // Delay-loaded imports that are known to be missing on Windows 10 10240.
-  // TODO(crbug.com/585429680): Remove once WebRTC resolves these functions with
-  // GetProcAddress(). Do not add new entries.
-  const DetailedImports kKnownMissingDelayImports = {
-      {"user32.dll",
-       {"GetThreadDpiAwarenessContext", "SetThreadDpiAwarenessContext"}},
-  };
-
   base::FilePath dll;
   ASSERT_TRUE(base::PathService::Get(base::DIR_EXE, &dll));
   base::MemoryMappedFile dll_mmap;
@@ -719,12 +711,7 @@ TEST_F(MinimumWindowsSupportTest, ChromeDllCoreDllsDelayImports) {
     ASSERT_TRUE(available != kAvailableImports.end())
         << "No Windows 10 17763 export data for " << core_dll;
 
-    const auto known_missing = kKnownMissingDelayImports.find(module);
     for (const std::string& function : imports->second) {
-      if (known_missing != kKnownMissingDelayImports.end() &&
-          known_missing->second.contains(function)) {
-        continue;
-      }
       EXPECT_TRUE(available->second.contains(function))
           << core_dll << " does not export " << function
           << " on Windows 10 17763. Resolve it with GetProcAddress() instead "
