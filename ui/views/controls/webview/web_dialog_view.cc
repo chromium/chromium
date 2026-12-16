@@ -4,9 +4,13 @@
 
 #include "ui/views/controls/webview/web_dialog_view.h"
 
+#include <memory>
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/strings/utf_string_conversions.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "content/public/browser/browser_context.h"
@@ -14,6 +18,7 @@
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/mojom/loader/resource_load_info.mojom.h"
 #include "ui/base/interaction/element_identifier.h"
+#include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/events/event.h"
@@ -39,31 +44,42 @@ using ui::WebDialogWebContentsDelegate;
 
 namespace views {
 
-ObservableWebView::ObservableWebView(content::BrowserContext* browser_context,
-                                     WebDialogDelegate* delegate)
-    : WebView(browser_context), delegate_(delegate) {}
+namespace {
 
-ObservableWebView::~ObservableWebView() = default;
+// A kind of webview that can notify a callback when its content is ready.
+class ObservableWebView : public WebView {
+  METADATA_HEADER(ObservableWebView, WebView)
 
-void ObservableWebView::DidFinishLoad(
-    content::RenderFrameHost* render_frame_host,
-    const GURL& validated_url) {
-  // Only listen to the primary main frame.
-  if (!render_frame_host->IsInPrimaryMainFrame()) {
-    return;
+ public:
+  ObservableWebView(content::BrowserContext* browser_context,
+                    base::RepeatingClosure on_did_finish_load)
+      : WebView(browser_context),
+        on_did_finish_load_(std::move(on_did_finish_load)) {
+    CHECK(on_did_finish_load_);
+  }
+  ObservableWebView(const ObservableWebView&) = delete;
+  ObservableWebView& operator=(const ObservableWebView&) = delete;
+  ~ObservableWebView() override = default;
+
+  // content::WebContentsObserver
+  void DidFinishLoad(content::RenderFrameHost* render_frame_host,
+                     const GURL& validated_url) override {
+    // Only listen to the primary main frame.
+    if (!render_frame_host->IsInPrimaryMainFrame()) {
+      return;
+    }
+
+    on_did_finish_load_.Run();
   }
 
-  if (delegate_) {
-    delegate_->OnWebContentsFinishedLoad();
-  }
-}
-
-void ObservableWebView::ResetDelegate() {
-  delegate_ = nullptr;
-}
+ private:
+  base::RepeatingClosure on_did_finish_load_;
+};
 
 BEGIN_METADATA(ObservableWebView)
 END_METADATA
+
+}  // namespace
 
 ////////////////////////////////////////////////////////////////////////////////
 // WebDialogView, public:
@@ -74,8 +90,7 @@ WebDialogView::WebDialogView(content::BrowserContext* context,
                              content::WebContents* web_contents)
     : ClientView(nullptr, nullptr),
       WebContentsDelegateViews(context, std::move(handler)),
-      delegate_(delegate),
-      web_view_(new ObservableWebView(context, delegate)) {
+      delegate_(delegate) {
   CHECK(delegate);
 
   SetCanMinimize(delegate_->can_minimize());
@@ -88,7 +103,9 @@ WebDialogView::WebDialogView(content::BrowserContext* context,
       delegate_->allow_accelerators()
           ? WebContentsAcceleratorHandling::kProcessBeforeRenderer
           : WebContentsAcceleratorHandling::kEnabled);
-  AddChildViewRaw(web_view_.get());
+  web_view_ = AddChildView(std::make_unique<ObservableWebView>(
+      context, base::BindRepeating(&WebDialogView::OnWebContentsFinishedLoad,
+                                   weak_ptr_factory_.GetWeakPtr())));
   set_contents_view(web_view_);
   SetLayoutManager(std::make_unique<views::FillLayout>());
   // Pressing the Escape key will close the dialog.
@@ -459,6 +476,12 @@ void WebDialogView::InitDialog() {
   }
 }
 
+void WebDialogView::OnWebContentsFinishedLoad() {
+  if (delegate_) {
+    delegate_->OnWebContentsFinishedLoad();
+  }
+}
+
 void WebDialogView::OnDialogClosed(const std::string& json_retval) {
   Detach();
 
@@ -472,8 +495,6 @@ void WebDialogView::OnDialogClosed(const std::string& json_retval) {
     }
     delegate_->OnDialogClosed(json_retval);
     delegate_ = nullptr;  // We will not communicate further with the delegate.
-    // Clear the copy of the delegate in |web_view_| too.
-    web_view_->ResetDelegate();
   }
 }
 
@@ -498,7 +519,7 @@ void WebDialogView::UpdateAccessibleNameForRootView() {
 }
 
 BEGIN_METADATA(WebDialogView)
-ADD_READONLY_PROPERTY_METADATA(ObservableWebView*, WebView);
+ADD_READONLY_PROPERTY_METADATA(WebView*, WebView);
 END_METADATA
 
 }  // namespace views

@@ -13,6 +13,7 @@
 #include "base/test/test_future.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/content_client.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/browser_test_utils.h"
@@ -56,14 +57,21 @@ class TestWebDialogViewWebDialogDelegate
     closed_json_retval_ = json_retval;
     ui::test::TestWebDialogDelegate::OnDialogClosed(json_retval);
   }
+  void OnWebContentsFinishedLoad() override {
+    ++web_contents_finished_load_count_;
+  }
 
   const std::optional<std::string>& closed_json_retval() const {
     return closed_json_retval_;
+  }
+  int web_contents_finished_load_count() const {
+    return web_contents_finished_load_count_;
   }
 
  private:
   bool close_on_escape_ = true;
   std::optional<std::string> closed_json_retval_;
+  int web_contents_finished_load_count_ = 0;
 };
 
 // Provides functionality to test a WebDialogView.
@@ -213,6 +221,22 @@ TEST_F(WebDialogViewUnitTest, ObservableWebViewOnWebDialogViewClosed) {
   EXPECT_FALSE(web_view_delegate());
 
   ResetWebDialogDelegate();
+}
+
+TEST_F(WebDialogViewUnitTest, WebContentsFinishedLoad) {
+  auto* observer = static_cast<content::WebContentsObserver*>(web_view());
+  content::RenderFrameHost* main_frame =
+      web_dialog_view()->web_contents()->GetPrimaryMainFrame();
+  ASSERT_NE(nullptr, main_frame);
+
+  observer->DidFinishLoad(main_frame, GURL());
+  EXPECT_EQ(1, web_dialog_delegate()->web_contents_finished_load_count());
+
+  web_dialog_view()->CloseContents(web_dialog_view()->web_contents());
+  EXPECT_FALSE(web_view_delegate());
+
+  observer->DidFinishLoad(main_frame, GURL());
+  EXPECT_EQ(1, web_dialog_delegate()->web_contents_finished_load_count());
 }
 
 TEST_F(WebDialogViewUnitTest, RootViewAccessibleName) {

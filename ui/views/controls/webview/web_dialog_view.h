@@ -35,31 +35,6 @@ class RoundedCornersF;
 
 namespace views {
 
-// A kind of webview that can notify its delegate when its content is ready.
-class ObservableWebView : public WebView {
-  METADATA_HEADER(ObservableWebView, WebView)
-
- public:
-  ObservableWebView(content::BrowserContext* browser_context,
-                    ui::WebDialogDelegate* delegate);
-  ObservableWebView(const ObservableWebView&) = delete;
-  ObservableWebView& operator=(const ObservableWebView&) = delete;
-  ~ObservableWebView() override;
-
-  // content::WebContentsObserver
-  void DidFinishLoad(content::RenderFrameHost* render_frame_host,
-                     const GURL& validated_url) override;
-
-  // Resets the delegate. The delegate will no longer receive calls after this
-  // point.
-  void ResetDelegate();
-
- private:
-  // TODO(crbug.com/40282376): Resolve the lifetime issues around this
-  // member, then mark this as triaged.
-  raw_ptr<ui::WebDialogDelegate, DanglingUntriaged> delegate_;
-};
-
 ////////////////////////////////////////////////////////////////////////////////
 //
 // WebDialogView is a view used to display an web dialog to the user. The
@@ -180,7 +155,10 @@ class WEBVIEW_EXPORT WebDialogView
   void InitDialog();
 
   // Accessor used by metadata only.
-  ObservableWebView* GetWebView() const { return web_view_; }
+  WebView* GetWebView() const { return web_view_; }
+
+  // Notifies the delegate when the primary main frame finishes loading.
+  void OnWebContentsFinishedLoad();
 
   void OnDialogClosed(const std::string& json_retval);
   void OnDialogCloseFromWebUI(const std::string& json_retval);
@@ -190,7 +168,7 @@ class WEBVIEW_EXPORT WebDialogView
 
   raw_ptr<ui::WebDialogDelegate, DanglingUntriaged> delegate_;
 
-  raw_ptr<ObservableWebView> web_view_;
+  raw_ptr<WebView> web_view_ = nullptr;
 
   // Whether user is attempting to close the dialog and we are processing
   // beforeunload event.
