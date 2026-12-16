@@ -220,10 +220,14 @@ class VIEWS_EXPORT MenuDelegate {
   // within the screen.
   virtual bool ShouldTryPositioningBesideAnchor() const;
 
+  // Invoked when a MenuRunner that owns this delegate is released. Unlike the
+  // destructor, this runs immediately on release even if the delegate's
+  // destruction is deferred until the MenuController call stack unwinds.
+  virtual void OnMenuReleased();
+
   // Returns true if the delegate has started tearing down its internal state in
   // preparation for destruction. The delegate should no longer be used once
-  // this occurs. Remove once crash root cause has been addressed
-  // (crbug.com/1283454).
+  // this occurs.
   virtual bool IsTearingDown() const;
 };
 

@@ -26,6 +26,21 @@
 
 namespace views {
 
+namespace {
+
+// Returns true if `menu` has been released (swapping its delegate), its
+// delegate has started tearing down, or `adapter` (if provided) has started
+// tearing down.
+bool IsMenuTearingDown(const MenuItemView* menu,
+                       const MenuDelegate* initial_delegate,
+                       const MenuDelegate* adapter = nullptr) {
+  return menu->GetDelegate() != initial_delegate ||
+         (initial_delegate && initial_delegate->IsTearingDown()) ||
+         (adapter && adapter != initial_delegate && adapter->IsTearingDown());
+}
+
+}  // namespace
+
 MenuModelAdapter::MenuModelAdapter(
     ui::MenuModel* menu_model,
     base::RepeatingClosure on_menu_closed_callback)
@@ -53,6 +68,7 @@ void MenuModelAdapter::DetachFromMenuModel() {
 
 void MenuModelAdapter::BuildMenu(MenuItemView* menu) {
   CHECK(menu, base::NotFatalUntil::M163);
+  CHECK(menu_model_);
   // A nested rebuild would delete items the outer call is still configuring.
   CHECK(!is_building_);
 
@@ -69,10 +85,19 @@ void MenuModelAdapter::BuildMenu(MenuItemView* menu) {
     controller_guard.emplace(controller->AsWeakPtr());
   }
   base::AutoReset<bool> building(&is_building_, true);
+  const MenuDelegate* const initial_delegate = menu->GetDelegate();
 
   // Clear the menu.
   if (menu->HasSubmenu()) {
     menu->RemoveAllMenuItems();
+  }
+
+  // Removing items from a live menu can synchronously notify observers (such as
+  // assistive technology) that close and release the menu, swapping its
+  // delegate or detaching this adapter from `menu_model_`. Stop rebuilding if
+  // the menu is tearing down.
+  if (IsMenuTearingDown(menu, initial_delegate, this)) {
+    return;
   }
 
   // Leave entries in the map if the menu is being shown.  This
@@ -85,6 +110,9 @@ void MenuModelAdapter::BuildMenu(MenuItemView* menu) {
 
   // Repopulate the menu.
   BuildMenuImpl(menu, menu_model_);
+  if (IsMenuTearingDown(menu, initial_delegate, this)) {
+    return;
+  }
   menu->ChildrenChanged();
 }
 
@@ -153,6 +181,7 @@ MenuItemView* MenuModelAdapter::AddMenuItemFromModelAt(ui::MenuModel* model,
                                model->GetSeparatorTypeAt(model_index));
   }
 
+  const MenuDelegate* const initial_delegate = menu->GetDelegate();
   const ui::ImageModel icon = model->GetIconAt(model_index);
   const ui::ImageModel minor_icon = model->GetMinorIconAt(model_index);
   auto* const menu_item_view = menu->AddMenuItemAt(
@@ -162,6 +191,11 @@ MenuItemView* MenuModelAdapter::AddMenuItemFromModelAt(ui::MenuModel* model,
       ui::NORMAL_SEPARATOR, model->GetSubmenuBackgroundColorId(model_index),
       model->GetForegroundColorId(model_index),
       model->GetSelectedBackgroundColorId(model_index));
+  // Adding an item to a live menu can synchronously notify observers (such as
+  // assistive technology) that close the menu and destroy `model`.
+  if (IsMenuTearingDown(menu, initial_delegate)) {
+    return menu_item_view;
+  }
 
   if (model->IsAlertedAt(model_index)) {
     menu_item_view->SetAlerted();
@@ -179,6 +213,9 @@ MenuItemView* MenuModelAdapter::AddMenuItemFromModelAt(ui::MenuModel* model,
   if (const std::u16string acc_name = model->GetAccessibleNameAt(model_index);
       !acc_name.empty()) {
     menu_item_view->GetViewAccessibility().SetName(acc_name);
+    if (IsMenuTearingDown(menu, initial_delegate)) {
+      return menu_item_view;
+    }
   }
   const ui::ElementIdentifier element_id =
       model->GetElementIdentifierAt(model_index);
@@ -337,6 +374,10 @@ void MenuModelAdapter::OnMenuClosed(MenuItemView* menu) {
   }
 }
 
+void MenuModelAdapter::OnMenuReleased() {
+  DetachFromMenuModel();
+}
+
 // MenuModelDelegate overrides:
 void MenuModelAdapter::OnIconChanged(int command_id) {
   ui::MenuModel* model = menu_model_;
@@ -370,9 +411,13 @@ void MenuModelAdapter::OnMenuClearingDelegate() {
 void MenuModelAdapter::BuildMenuImpl(MenuItemView* menu, ui::MenuModel* model) {
   CHECK(menu);
   CHECK(model);
+  const MenuDelegate* const initial_delegate = menu->GetDelegate();
   const size_t item_count = model->GetItemCount();
   for (size_t i = 0; i < item_count; ++i) {
     MenuItemView* const item = AppendMenuItem(menu, model, i);
+    if (IsMenuTearingDown(menu, initial_delegate, this)) {
+      return;
+    }
     const auto type = model->GetTypeAt(i);
     const bool is_submenu = type == ui::MenuModel::TYPE_SUBMENU ||
                             type == ui::MenuModel::TYPE_ACTIONABLE_SUBMENU;
@@ -385,6 +430,9 @@ void MenuModelAdapter::BuildMenuImpl(MenuItemView* menu, ui::MenuModel* model) {
         CHECK(!children.empty());
         CHECK(IsViewClass<MenuSeparator>(children.back()));
         children.back()->SetVisible(model->IsVisibleAt(i));
+        if (IsMenuTearingDown(menu, initial_delegate, this)) {
+          return;
+        }
       }
       continue;
     }
@@ -392,7 +440,13 @@ void MenuModelAdapter::BuildMenuImpl(MenuItemView* menu, ui::MenuModel* model) {
     // Enabled state should be ignored for titles as they are non-interactive.
     item->SetEnabled(type != ui::MenuModel::TYPE_TITLE &&
                      model->IsEnabledAt(i));
+    if (IsMenuTearingDown(menu, initial_delegate, this)) {
+      return;
+    }
     item->SetVisible(model->IsVisibleAt(i));
+    if (IsMenuTearingDown(menu, initial_delegate, this)) {
+      return;
+    }
 
     if (is_submenu) {
       const auto item_type = item->GetType();
@@ -401,6 +455,9 @@ void MenuModelAdapter::BuildMenuImpl(MenuItemView* menu, ui::MenuModel* model) {
       ui::MenuModel* const submodel = model->GetSubmenuModelAt(i);
       CHECK(submodel);
       BuildMenuImpl(item, submodel);
+      if (IsMenuTearingDown(menu, initial_delegate, this)) {
+        return;
+      }
       menu_map_[item] = submodel;
     }
   }

@@ -10,6 +10,7 @@
 #include "base/memory/ptr_util.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
+#include "ui/views/controls/menu/menu_delegate.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/menu_runner_handler.h"
 #include "ui/views/controls/menu/menu_runner_impl.h"
@@ -28,8 +29,14 @@ MenuRunner::MenuRunner(ui::MenuModel* menu_model,
           std::move(on_menu_closed_callback))) {}
 
 MenuRunner::MenuRunner(std::unique_ptr<MenuItemView> menu, int32_t run_types)
+    : MenuRunner(std::move(menu), run_types, /*owned_delegate=*/nullptr) {}
+
+MenuRunner::MenuRunner(std::unique_ptr<MenuItemView> menu,
+                       int32_t run_types,
+                       std::unique_ptr<MenuDelegate> owned_delegate)
     : run_types_(run_types),
-      impl_(new internal::MenuRunnerImpl(std::move(menu))) {}
+      impl_(new internal::MenuRunnerImpl(std::move(menu),
+                                         std::move(owned_delegate))) {}
 
 MenuRunner::~MenuRunner() {
   // Release causes the deletion of the object.

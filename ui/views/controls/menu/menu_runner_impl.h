@@ -36,6 +36,8 @@ class VIEWS_EXPORT MenuRunnerImpl : public MenuRunnerImplInterface,
                                     public MenuControllerDelegate {
  public:
   explicit MenuRunnerImpl(std::unique_ptr<MenuItemView> menu);
+  MenuRunnerImpl(std::unique_ptr<MenuItemView> menu,
+                 std::unique_ptr<MenuDelegate> owned_delegate);
 
   MenuRunnerImpl(const MenuRunnerImpl&) = delete;
   MenuRunnerImpl& operator=(const MenuRunnerImpl&) = delete;
@@ -98,8 +100,8 @@ class VIEWS_EXPORT MenuRunnerImpl : public MenuRunnerImplInterface,
   bool ShouldShowMnemonics(int32_t run_types,
                            ui::mojom::MenuSourceType source_type);
 
-  // Delegate owned by `this`, see TakeOwnershipOfDelegate(). Declared before
-  // `menu_` so that it outlives `menu_`.
+  // Delegate owned by `this`, if any. Declared before `menu_` so that it
+  // outlives `menu_` (including when destruction is deferred).
   std::unique_ptr<MenuDelegate> owned_delegate_;
 
   // Created and set as the delegate of the MenuItemView if Release() is

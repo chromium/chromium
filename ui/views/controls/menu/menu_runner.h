@@ -34,6 +34,7 @@ class MenuModel;
 namespace views {
 
 class MenuButtonController;
+class MenuDelegate;
 class MenuItemView;
 class MenuRunnerHandler;
 class Widget;
@@ -135,6 +136,14 @@ class VIEWS_EXPORT MenuRunner {
 
   // Creates a runner for a custom-created toolkit-views menu.
   MenuRunner(std::unique_ptr<MenuItemView> menu, int32_t run_types);
+
+  // Creates a runner for a custom-created toolkit-views menu and takes
+  // ownership of `owned_delegate` so that it outlives `menu` (including when
+  // destruction is deferred). If non-null, `owned_delegate` must already be
+  // `menu`'s delegate.
+  MenuRunner(std::unique_ptr<MenuItemView> menu,
+             int32_t run_types,
+             std::unique_ptr<MenuDelegate> owned_delegate);
 
   MenuRunner(const MenuRunner&) = delete;
   MenuRunner& operator=(const MenuRunner&) = delete;

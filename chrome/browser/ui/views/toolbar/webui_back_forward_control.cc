@@ -13,6 +13,7 @@
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/events/event_constants.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/views/controls/menu/menu_model_adapter.h"
 #include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/view.h"
 
@@ -32,22 +33,21 @@ void WebUIBackForwardControl::HandleContextMenu(
     views::Widget* widget,
     const gfx::Rect& screen_rect,
     ui::mojom::MenuSourceType source) {
-  // Reset the menu runner first so that it doesn't hold a dangling pointer
-  // to the old menu model adapter when it is being destroyed.
   menu_runner_.reset();
 
-  menu_model_adapter_ = std::make_unique<views::MenuModelAdapter>(
+  auto menu_model_adapter = std::make_unique<views::MenuModelAdapter>(
       &menu_model_, base::BindRepeating(
                         &WebUIToolbarControlDelegate::OnBackForwardStateChanged,
                         base::Unretained(delegate_)));
-  menu_model_adapter_->set_triggerable_event_flags(ui::EF_LEFT_MOUSE_BUTTON |
-                                                   ui::EF_MIDDLE_MOUSE_BUTTON);
-  std::unique_ptr<views::MenuItemView> root = menu_model_adapter_->CreateMenu();
+  menu_model_adapter->set_triggerable_event_flags(ui::EF_LEFT_MOUSE_BUTTON |
+                                                  ui::EF_MIDDLE_MOUSE_BUTTON);
+  std::unique_ptr<views::MenuItemView> root = menu_model_adapter->CreateMenu();
   root->SetSubmenuId(direction_ == BackForwardButton::Direction::kBack
                          ? kToolbarBackButtonMenuElementId
                          : kToolbarForwardButtonMenuElementId);
   menu_runner_ = std::make_unique<views::MenuRunner>(
-      std::move(root), views::MenuRunner::HAS_MNEMONICS);
+      std::move(root), views::MenuRunner::HAS_MNEMONICS,
+      std::move(menu_model_adapter));
   menu_runner_->RunMenuAt(widget, nullptr, screen_rect,
                           views::MenuAnchorPosition::kTopLeft, source);
 

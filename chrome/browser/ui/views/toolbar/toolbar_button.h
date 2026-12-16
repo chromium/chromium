@@ -42,7 +42,6 @@ class MenuModel;
 }
 
 namespace views {
-class MenuModelAdapter;
 class MenuRunner;
 }  // namespace views
 
@@ -342,9 +341,6 @@ class ToolbarButton : public views::LabelButton,
 
   // Y position of mouse when left mouse button is pressed.
   int y_position_on_lbuttondown_ = 0;
-
-  // The model adapter for the drop down menu.
-  std::unique_ptr<views::MenuModelAdapter> menu_model_adapter_;
 
   // Menu runner to display drop down menu.
   std::unique_ptr<views::MenuRunner> menu_runner_;

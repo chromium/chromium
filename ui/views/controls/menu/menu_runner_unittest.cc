@@ -49,6 +49,7 @@
 #include "ui/views/test/test_views.h"
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/views/view_observer.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/any_widget_observer.h"
@@ -1629,11 +1630,8 @@ class MenuItemTextChangedRecorder : public AXUpdateObserver {
 };
 
 // A SimpleMenuModel that runs a callback the first time MayHaveMnemonicsAt()
-// is called after the callback is set. MenuModelAdapter calls it right after
-// inserting each item into the menu, so this models code reacting
-// synchronously to an item insertion while MenuModelAdapter::BuildMenu() is on
-// the stack. (AXUpdateNotifier disallows re-entrant notifications, so the
-// reaction cannot be triggered from MenuItemTextChangedRecorder directly.)
+// is called after the callback is set, modeling code reacting synchronously
+// while MenuModelAdapter::BuildMenu() is on the stack.
 class OnItemAddedMenuModel : public ui::SimpleMenuModel {
  public:
   OnItemAddedMenuModel() : ui::SimpleMenuModel(/*delegate=*/nullptr) {
@@ -1661,37 +1659,103 @@ class OnItemAddedMenuModel : public ui::SimpleMenuModel {
   mutable bool fired_ = false;
 };
 
+// Runs a one-shot callback the first time a child is added to the observed
+// view (e.g. SubmenuView during MenuItemView::AddMenuItemAt()), and counts
+// total child additions.
+class ChildAddedCallbackObserver : public ViewObserver {
+ public:
+  ChildAddedCallbackObserver(View* view, base::OnceClosure callback)
+      : callback_(std::move(callback)) {
+    observation_.Observe(view);
+  }
+  ChildAddedCallbackObserver(const ChildAddedCallbackObserver&) = delete;
+  ChildAddedCallbackObserver& operator=(const ChildAddedCallbackObserver&) =
+      delete;
+
+  int added_count() const { return added_count_; }
+
+  // ViewObserver:
+  void OnChildViewAdded(View* observed_view, View* child) override {
+    ++added_count_;
+    if (callback_) {
+      std::move(callback_).Run();
+    }
+  }
+
+  void OnViewIsDeleting(View* observed_view) override { observation_.Reset(); }
+
+ private:
+  base::OnceClosure callback_;
+  int added_count_ = 0;
+  base::ScopedObservation<View, ViewObserver> observation_{this};
+};
+
+// Runs a one-shot callback the first time a child is removed from the observed
+// view (e.g. SubmenuView during MenuItemView::RemoveAllMenuItems()).
+class ChildRemovedCallbackObserver : public ViewObserver {
+ public:
+  ChildRemovedCallbackObserver(View* view, base::OnceClosure callback)
+      : callback_(std::move(callback)) {
+    observation_.Observe(view);
+  }
+  ChildRemovedCallbackObserver(const ChildRemovedCallbackObserver&) = delete;
+  ChildRemovedCallbackObserver& operator=(const ChildRemovedCallbackObserver&) =
+      delete;
+
+  // ViewObserver:
+  void OnChildViewRemoved(View* observed_view, View* child) override {
+    if (callback_) {
+      std::move(callback_).Run();
+    }
+  }
+
+  void OnViewIsDeleting(View* observed_view) override { observation_.Reset(); }
+
+ private:
+  base::OnceClosure callback_;
+  base::ScopedObservation<View, ViewObserver> observation_{this};
+};
+
 }  // namespace
 
 // Regression test for crbug.com/577364358. Releasing the MenuRunner while
 // MenuModelAdapter::BuildMenu() rebuilds the showing menu must not destroy the
 // menu (or the MenuModelAdapter) until the rebuild has finished.
 TEST_F(MenuRunnerTest, ReleaseDuringRebuildOfShowingMenuDefersDestruction) {
-  OnItemAddedMenuModel model;
+  ui::SimpleMenuModel model(/*delegate=*/nullptr);
+  model.AddItem(TestCommandIds::kItem1, u"One");
+  model.AddItem(TestCommandIds::kItem2, u"Two");
   auto runner = std::make_unique<MenuRunner>(&model, /*run_types=*/0);
-  runner->RunMenuAt(owner(), /*button_controller=*/nullptr, gfx::Rect(),
+  runner->RunMenuAt(owner(), /*button_controller=*/nullptr, {},
                     MenuAnchorPosition::kTopLeft,
                     ui::mojom::MenuSourceType::kNone);
   ASSERT_TRUE(runner->IsRunning());
 
+  SubmenuView* submenu =
+      MenuController::GetActiveInstance()->GetSelectedMenuItem()->GetSubmenu();
+  ASSERT_NE(nullptr, submenu);
+
   MenuItemTextChangedRecorder recorder;
   ViewTracker item_tracker;
-  model.set_on_item_added(base::BindLambdaForTesting([&] {
-    // The item that was just inserted into the showing menu.
-    item_tracker.SetView(recorder.last_item());
-    ASSERT_NE(nullptr, item_tracker.view());
-    runner.reset();
-    // MenuModelAdapter::BuildMenu() is still on the call stack, so the item
-    // must remain alive.
-    EXPECT_NE(nullptr, item_tracker.view());
-    // The released menu no longer observes the model.
-    EXPECT_EQ(nullptr, model.menu_model_delegate());
-  }));
+  bool callback_called = false;
+  ChildAddedCallbackObserver observer(
+      submenu, base::BindLambdaForTesting([&] {
+        callback_called = true;
+        // The item that was just inserted into the showing menu.
+        item_tracker.SetView(recorder.last_item());
+        ASSERT_NE(nullptr, item_tracker.view());
+        runner.reset();
+        // MenuModelAdapter::BuildMenu() is still on the call stack, so the item
+        // must remain alive.
+        EXPECT_NE(nullptr, item_tracker.view());
+        // The released menu no longer observes the model.
+        EXPECT_EQ(nullptr, model.menu_model_delegate());
+      }));
 
   ASSERT_TRUE(model.menu_model_delegate());
   model.menu_model_delegate()->OnMenuStructureChanged();
 
-  EXPECT_TRUE(model.fired());
+  EXPECT_TRUE(callback_called);
   EXPECT_EQ(nullptr, runner);
   // The deferred destruction happens once the rebuild has unwound.
   EXPECT_EQ(nullptr, item_tracker.view());
@@ -1703,34 +1767,44 @@ TEST_F(MenuRunnerTest, ReleaseDuringRebuildOfShowingMenuDefersDestruction) {
 // deactivated) rather than released, and the MenuRunner is then released from
 // the menu closed callback, like EditableCombobox does.
 TEST_F(MenuRunnerTest, CancelDuringRebuildOfShowingMenuDefersDestruction) {
-  OnItemAddedMenuModel model;
+  ui::SimpleMenuModel model(/*delegate=*/nullptr);
+  model.AddItem(TestCommandIds::kItem1, u"One");
+  model.AddItem(TestCommandIds::kItem2, u"Two");
   std::unique_ptr<MenuRunner> runner;
   runner = std::make_unique<MenuRunner>(
       &model, /*run_types=*/0,
       base::BindLambdaForTesting([&runner] { runner.reset(); }));
-  runner->RunMenuAt(owner(), /*button_controller=*/nullptr, gfx::Rect(),
+  runner->RunMenuAt(owner(), /*button_controller=*/nullptr, {},
                     MenuAnchorPosition::kTopLeft,
                     ui::mojom::MenuSourceType::kNone);
   ASSERT_TRUE(runner->IsRunning());
 
+  SubmenuView* submenu =
+      MenuController::GetActiveInstance()->GetSelectedMenuItem()->GetSubmenu();
+  ASSERT_NE(nullptr, submenu);
+
   MenuItemTextChangedRecorder recorder;
   ViewTracker item_tracker;
-  model.set_on_item_added(base::BindLambdaForTesting([&] {
-    // The item that was just inserted into the showing menu.
-    item_tracker.SetView(recorder.last_item());
-    ASSERT_NE(nullptr, item_tracker.view());
-    MenuController::GetActiveInstance()->Cancel(MenuController::ExitType::kAll);
-    // The menu closed callback released the MenuRunner, but
-    // MenuModelAdapter::BuildMenu() is still on the call stack, so the item
-    // must remain alive.
-    EXPECT_EQ(nullptr, runner);
-    EXPECT_NE(nullptr, item_tracker.view());
-  }));
+  bool callback_called = false;
+  ChildAddedCallbackObserver observer(
+      submenu, base::BindLambdaForTesting([&] {
+        callback_called = true;
+        // The item that was just inserted into the showing menu.
+        item_tracker.SetView(recorder.last_item());
+        ASSERT_NE(nullptr, item_tracker.view());
+        MenuController::GetActiveInstance()->Cancel(
+            MenuController::ExitType::kAll);
+        // The menu closed callback released the MenuRunner, but
+        // MenuModelAdapter::BuildMenu() is still on the call stack, so the item
+        // must remain alive.
+        EXPECT_EQ(nullptr, runner);
+        EXPECT_NE(nullptr, item_tracker.view());
+      }));
 
   ASSERT_TRUE(model.menu_model_delegate());
   model.menu_model_delegate()->OnMenuStructureChanged();
 
-  EXPECT_TRUE(model.fired());
+  EXPECT_TRUE(callback_called);
   EXPECT_EQ(nullptr, item_tracker.view());
   EXPECT_EQ(nullptr, MenuController::GetActiveInstance());
   EXPECT_EQ(nullptr, model.menu_model_delegate());
@@ -1776,6 +1850,211 @@ TEST_F(MenuRunnerTest, ReentrantRebuildOfShowingMenuCrashes) {
   ASSERT_TRUE(model.menu_model_delegate());
   EXPECT_CHECK_DEATH_WITH(model.menu_model_delegate()->OnMenuStructureChanged(),
                           "Check failed: !is_building_");
+}
+
+// Regression test for crbug.com/594101047. Re-entrantly canceling and releasing
+// the MenuRunner while MenuModelAdapter::BuildMenu() is removing existing items
+// must abort the rebuild cleanly instead of calling BuildMenuImpl() with a null
+// model.
+TEST_F(MenuRunnerTest, CancelDuringRemoveAllMenuItemsInRebuild) {
+  ui::SimpleMenuModel model(/*delegate=*/nullptr);
+  model.AddItem(TestCommandIds::kItem1, u"One");
+  model.AddItem(TestCommandIds::kItem2, u"Two");
+
+  std::unique_ptr<MenuRunner> runner;
+  runner = std::make_unique<MenuRunner>(
+      &model, /*run_types=*/0,
+      base::BindLambdaForTesting([&runner] { runner.reset(); }));
+  runner->RunMenuAt(owner(), /*button_controller=*/nullptr, {},
+                    MenuAnchorPosition::kTopLeft,
+                    ui::mojom::MenuSourceType::kNone);
+  ASSERT_TRUE(runner->IsRunning());
+
+  SubmenuView* submenu =
+      MenuController::GetActiveInstance()->GetSelectedMenuItem()->GetSubmenu();
+  ASSERT_NE(nullptr, submenu);
+  ViewTracker submenu_tracker(submenu);
+
+  bool callback_called = false;
+  ChildRemovedCallbackObserver observer(
+      submenu, base::BindLambdaForTesting([&] {
+        callback_called = true;
+        MenuController::GetActiveInstance()->Cancel(
+            MenuController::ExitType::kAll);
+        EXPECT_EQ(nullptr, runner);
+        EXPECT_NE(nullptr, submenu_tracker.view());
+        EXPECT_EQ(nullptr, model.menu_model_delegate());
+      }));
+
+  ASSERT_TRUE(model.menu_model_delegate());
+  model.menu_model_delegate()->OnMenuStructureChanged();
+
+  EXPECT_TRUE(callback_called);
+  EXPECT_EQ(nullptr, submenu_tracker.view());
+  EXPECT_EQ(nullptr, MenuController::GetActiveInstance());
+  EXPECT_EQ(nullptr, model.menu_model_delegate());
+}
+
+// Regression test for crbug.com/594101047. Once the MenuRunner is released
+// during BuildMenuImpl(), MenuModelAdapter should stop reading the model and
+// inserting further items.
+TEST_F(MenuRunnerTest, ReleaseDuringRebuildStopsIteratingModel) {
+  ui::SimpleMenuModel model(/*delegate=*/nullptr);
+  model.AddItem(TestCommandIds::kItem1, u"One");
+  model.AddItem(TestCommandIds::kItem2, u"Two");
+  auto runner = std::make_unique<MenuRunner>(&model, /*run_types=*/0);
+  runner->RunMenuAt(owner(), /*button_controller=*/nullptr, {},
+                    MenuAnchorPosition::kTopLeft,
+                    ui::mojom::MenuSourceType::kNone);
+  ASSERT_TRUE(runner->IsRunning());
+
+  SubmenuView* submenu =
+      MenuController::GetActiveInstance()->GetSelectedMenuItem()->GetSubmenu();
+  ASSERT_NE(nullptr, submenu);
+  ViewTracker submenu_tracker(submenu);
+
+  bool callback_called = false;
+  ChildAddedCallbackObserver observer(
+      submenu, base::BindLambdaForTesting([&] {
+        callback_called = true;
+        runner.reset();
+        ASSERT_NE(nullptr, submenu_tracker.view());
+        EXPECT_EQ(1u, submenu_tracker.view()->children().size());
+      }));
+
+  ASSERT_TRUE(model.menu_model_delegate());
+  model.menu_model_delegate()->OnMenuStructureChanged();
+
+  // Only the first item should have been inserted before aborting.
+  EXPECT_TRUE(callback_called);
+  EXPECT_EQ(1, observer.added_count());
+  EXPECT_EQ(nullptr, submenu_tracker.view());
+  EXPECT_EQ(nullptr, MenuController::GetActiveInstance());
+}
+
+// Regression test for crbug.com/594101047. A MenuRunner that takes ownership of
+// a caller-created MenuModelAdapter must detach it immediately on release and
+// defer its destruction until an in-progress BuildMenu() unwinds.
+TEST_F(MenuRunnerTest, OwnedDelegateDeferredDestructionDuringRebuild) {
+  ui::SimpleMenuModel model(/*delegate=*/nullptr);
+  model.AddItem(TestCommandIds::kItem1, u"One");
+  model.AddItem(TestCommandIds::kItem2, u"Two");
+
+  std::unique_ptr<MenuRunner> runner;
+  auto adapter = std::make_unique<MenuModelAdapter>(
+      &model, base::BindLambdaForTesting([&runner] { runner.reset(); }));
+  std::unique_ptr<MenuItemView> menu_view = adapter->CreateMenu();
+  SubmenuView* submenu = menu_view->GetSubmenu();
+  ASSERT_NE(nullptr, submenu);
+  ViewTracker submenu_tracker(submenu);
+
+  runner = std::make_unique<MenuRunner>(std::move(menu_view), /*run_types=*/0,
+                                        std::move(adapter));
+  runner->RunMenuAt(owner(), /*button_controller=*/nullptr, {},
+                    MenuAnchorPosition::kTopLeft,
+                    ui::mojom::MenuSourceType::kNone);
+  ASSERT_TRUE(runner->IsRunning());
+
+  bool callback_called = false;
+  ChildRemovedCallbackObserver observer(
+      submenu, base::BindLambdaForTesting([&] {
+        callback_called = true;
+        MenuController::GetActiveInstance()->Cancel(
+            MenuController::ExitType::kAll);
+        EXPECT_EQ(nullptr, runner);
+        EXPECT_NE(nullptr, submenu_tracker.view());
+        EXPECT_EQ(nullptr, model.menu_model_delegate());
+      }));
+
+  ASSERT_TRUE(model.menu_model_delegate());
+  model.menu_model_delegate()->OnMenuStructureChanged();
+
+  EXPECT_TRUE(callback_called);
+  EXPECT_EQ(nullptr, submenu_tracker.view());
+  EXPECT_EQ(nullptr, MenuController::GetActiveInstance());
+  EXPECT_EQ(nullptr, model.menu_model_delegate());
+}
+
+// Regression test for crbug.com/594101047. Releasing a 2-arg MenuRunner (whose
+// MenuModelAdapter is caller-owned) during BuildMenuImpl() swaps the menu's
+// delegate without calling OnMenuReleased(); MenuModelAdapter must still stop
+// iterating the model and mutating the released menu.
+TEST_F(MenuRunnerTest, ReleaseUnownedDelegateRunnerDuringRebuildStopsRebuild) {
+  ui::SimpleMenuModel model(/*delegate=*/nullptr);
+  model.AddItem(TestCommandIds::kItem1, u"One");
+  model.AddItem(TestCommandIds::kItem2, u"Two");
+
+  auto adapter = std::make_unique<MenuModelAdapter>(&model);
+  std::unique_ptr<MenuItemView> menu_view = adapter->CreateMenu();
+  SubmenuView* submenu = menu_view->GetSubmenu();
+  ASSERT_NE(nullptr, submenu);
+  ViewTracker submenu_tracker(submenu);
+
+  auto runner =
+      std::make_unique<MenuRunner>(std::move(menu_view), /*run_types=*/0);
+  runner->RunMenuAt(owner(), /*button_controller=*/nullptr, {},
+                    MenuAnchorPosition::kTopLeft,
+                    ui::mojom::MenuSourceType::kNone);
+  ASSERT_TRUE(runner->IsRunning());
+
+  bool callback_called = false;
+  ChildAddedCallbackObserver observer(
+      submenu, base::BindLambdaForTesting([&] {
+        callback_called = true;
+        runner.reset();
+        ASSERT_NE(nullptr, submenu_tracker.view());
+        EXPECT_EQ(1u, submenu_tracker.view()->children().size());
+      }));
+
+  ASSERT_TRUE(model.menu_model_delegate());
+  model.menu_model_delegate()->OnMenuStructureChanged();
+
+  // Only the first item should have been inserted before aborting on the
+  // delegate swap, even though `adapter` is still attached to `model`.
+  EXPECT_TRUE(callback_called);
+  EXPECT_EQ(1, observer.added_count());
+  EXPECT_EQ(adapter.get(), model.menu_model_delegate());
+  EXPECT_EQ(nullptr, submenu_tracker.view());
+  EXPECT_EQ(nullptr, MenuController::GetActiveInstance());
+}
+
+// Regression test for crbug.com/594101047. Destroying both the MenuRunner and
+// the ui::MenuModel synchronously during item insertion (AddMenuItemAt) must
+// not dereference the freed model in AddMenuItemFromModelAt() or
+// BuildMenuImpl().
+TEST_F(MenuRunnerTest, DestroyModelDuringItemInsertionInRebuild) {
+  auto model = std::make_unique<ui::SimpleMenuModel>(/*delegate=*/nullptr);
+  model->AddItem(TestCommandIds::kItem1, u"One");
+  model->AddItem(TestCommandIds::kItem2, u"Two");
+
+  auto runner = std::make_unique<MenuRunner>(model.get(), /*run_types=*/0);
+  runner->RunMenuAt(owner(), /*button_controller=*/nullptr, {},
+                    MenuAnchorPosition::kTopLeft,
+                    ui::mojom::MenuSourceType::kNone);
+  ASSERT_TRUE(runner->IsRunning());
+
+  SubmenuView* submenu =
+      MenuController::GetActiveInstance()->GetSelectedMenuItem()->GetSubmenu();
+  ASSERT_NE(nullptr, submenu);
+  ViewTracker submenu_tracker(submenu);
+
+  bool callback_called = false;
+  ChildAddedCallbackObserver observer(submenu, base::BindLambdaForTesting([&] {
+                                        callback_called = true;
+                                        runner.reset();
+                                        model.reset();
+                                        EXPECT_NE(nullptr,
+                                                  submenu_tracker.view());
+                                      }));
+
+  ASSERT_TRUE(model->menu_model_delegate());
+  model->menu_model_delegate()->OnMenuStructureChanged();
+
+  EXPECT_TRUE(callback_called);
+  EXPECT_EQ(nullptr, runner);
+  EXPECT_EQ(nullptr, model);
+  EXPECT_EQ(nullptr, submenu_tracker.view());
+  EXPECT_EQ(nullptr, MenuController::GetActiveInstance());
 }
 
 namespace {

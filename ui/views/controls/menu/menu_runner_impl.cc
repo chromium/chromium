@@ -97,7 +97,14 @@ class MenuRunnerImpl::ScopedDeletionGuard {
 };
 
 MenuRunnerImpl::MenuRunnerImpl(std::unique_ptr<MenuItemView> menu)
-    : menu_(std::move(menu)) {}
+    : MenuRunnerImpl(std::move(menu), /*owned_delegate=*/nullptr) {}
+
+MenuRunnerImpl::MenuRunnerImpl(std::unique_ptr<MenuItemView> menu,
+                               std::unique_ptr<MenuDelegate> owned_delegate)
+    : owned_delegate_(std::move(owned_delegate)), menu_(std::move(menu)) {
+  CHECK(menu_);
+  CHECK(!owned_delegate_ || menu_->GetDelegate() == owned_delegate_.get());
+}
 
 bool MenuRunnerImpl::IsRunning() const {
   return running_;
@@ -117,6 +124,9 @@ void MenuRunnerImpl::Release() {
   menu_->set_delegate(empty_delegate_.get());
   for (MenuItemView* sibling_menu : sibling_menus_) {
     sibling_menu->set_delegate(empty_delegate_.get());
+  }
+  if (owned_delegate_) {
+    owned_delegate_->OnMenuReleased();
   }
 
   if (running_) {

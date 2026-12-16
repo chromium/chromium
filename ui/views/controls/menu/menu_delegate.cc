@@ -164,6 +164,8 @@ bool MenuDelegate::ShouldTryPositioningBesideAnchor() const {
   return true;
 }
 
+void MenuDelegate::OnMenuReleased() {}
+
 bool MenuDelegate::IsTearingDown() const {
   return false;
 }

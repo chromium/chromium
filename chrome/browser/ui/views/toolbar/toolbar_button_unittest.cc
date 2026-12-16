@@ -9,6 +9,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/layout_constants.h"
@@ -28,8 +29,12 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/controls/button/button.h"
+#include "ui/views/controls/menu/menu_controller.h"
+#include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/menu_runner.h"
+#include "ui/views/controls/menu/submenu_view.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/view_observer.h"
 
 namespace test {
 
@@ -41,6 +46,7 @@ class ToolbarButtonTestApi {
   ToolbarButtonTestApi& operator=(const ToolbarButtonTestApi&) = delete;
 
   views::MenuRunner* menu_runner() { return button_->menu_runner_.get(); }
+  ui::MenuModel* menu_model() { return button_->model_.get(); }
   bool menu_showing() const { return button_->menu_showing_; }
 
   void SetAnimationTimingForTesting() {
@@ -93,6 +99,33 @@ class TestToolbarButton : public ToolbarButton {
 
  private:
   bool did_border_update_ = false;
+};
+
+class ChildRemovedCallbackObserver : public views::ViewObserver {
+ public:
+  ChildRemovedCallbackObserver(views::View* view, base::OnceClosure callback)
+      : callback_(std::move(callback)) {
+    observation_.Observe(view);
+  }
+  ChildRemovedCallbackObserver(const ChildRemovedCallbackObserver&) = delete;
+  ChildRemovedCallbackObserver& operator=(const ChildRemovedCallbackObserver&) =
+      delete;
+
+  // views::ViewObserver:
+  void OnChildViewRemoved(views::View* observed_view,
+                          views::View* child) override {
+    if (callback_) {
+      std::move(callback_).Run();
+    }
+  }
+
+  void OnViewIsDeleting(views::View* observed_view) override {
+    observation_.Reset();
+  }
+
+ private:
+  base::OnceClosure callback_;
+  base::ScopedObservation<views::View, views::ViewObserver> observation_{this};
 };
 
 }  // namespace
@@ -232,6 +265,43 @@ TEST_F(ToolbarButtonUITest, DeleteWithMenu) {
   button_ = nullptr;
   widget()->SetContentsView(
       std::make_unique<views::View>());  // Deletes |button_|.
+}
+
+// Regression test for crbug.com/594101047. Re-entrantly closing the menu while
+// MenuModelAdapter::BuildMenu() is rebuilding it must not crash.
+TEST_F(ToolbarButtonUITest, CancelDuringRebuildOfShowingMenu) {
+  test::ToolbarButtonTestApi test_api(button_);
+
+  button_->ShowContextMenuForView(nullptr, gfx::Point(),
+                                  ui::mojom::MenuSourceType::kMouse);
+  ASSERT_TRUE(test_api.menu_showing());
+  ASSERT_TRUE(test_api.menu_runner()->IsRunning());
+
+  views::MenuController* controller =
+      views::MenuController::GetActiveInstance();
+  ASSERT_NE(nullptr, controller);
+  views::SubmenuView* submenu = controller->GetSelectedMenuItem()->GetSubmenu();
+  ASSERT_NE(nullptr, submenu);
+
+  bool callback_called = false;
+  ChildRemovedCallbackObserver observer(
+      submenu, base::BindLambdaForTesting([&] {
+        callback_called = true;
+        views::MenuController::GetActiveInstance()->Cancel(
+            views::MenuController::ExitType::kAll);
+        EXPECT_FALSE(test_api.menu_showing());
+        EXPECT_EQ(nullptr, test_api.menu_runner());
+      }));
+
+  ui::MenuModel* model = test_api.menu_model();
+  ASSERT_NE(nullptr, model->menu_model_delegate());
+  model->menu_model_delegate()->OnMenuStructureChanged();
+
+  EXPECT_TRUE(callback_called);
+  EXPECT_FALSE(test_api.menu_showing());
+  EXPECT_EQ(nullptr, test_api.menu_runner());
+  EXPECT_EQ(nullptr, views::MenuController::GetActiveInstance());
+  EXPECT_EQ(nullptr, model->menu_model_delegate());
 }
 
 // Tests to make sure the button's border color is updated as its animation

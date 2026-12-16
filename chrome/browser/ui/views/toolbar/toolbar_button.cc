@@ -619,14 +619,15 @@ void ToolbarButton::ShowMenuForModel(ui::mojom::MenuSourceType source_type,
   }
 
   // Create and run menu.
-  menu_model_adapter_ = std::make_unique<views::MenuModelAdapter>(
+  auto menu_model_adapter = std::make_unique<views::MenuModelAdapter>(
       menu_model, base::BindRepeating(&ToolbarButton::OnMenuClosed,
                                       base::Unretained(this)));
-  menu_model_adapter_->set_triggerable_event_flags(GetTriggerableEventFlags());
-  std::unique_ptr<views::MenuItemView> root = menu_model_adapter_->CreateMenu();
+  menu_model_adapter->set_triggerable_event_flags(GetTriggerableEventFlags());
+  std::unique_ptr<views::MenuItemView> root = menu_model_adapter->CreateMenu();
   root->SetSubmenuId(menu_identifier_);
   menu_runner_ = std::make_unique<views::MenuRunner>(
-      std::move(root), views::MenuRunner::HAS_MNEMONICS);
+      std::move(root), views::MenuRunner::HAS_MNEMONICS,
+      std::move(menu_model_adapter));
   menu_runner_->RunMenuAt(GetWidget(), nullptr, menu_anchor_bounds,
                           views::MenuAnchorPosition::kTopLeft, source_type);
 }
@@ -643,7 +644,6 @@ void ToolbarButton::OnMenuClosed() {
   }
 
   menu_runner_.reset();
-  menu_model_adapter_.reset();
 }
 
 namespace {

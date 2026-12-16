@@ -4181,12 +4181,16 @@ IN_PROC_BROWSER_TEST_P(WebUIToolbarButtonPressAndDragTest, PressAndDragDown) {
   }));
 
   if (std::string_view(param.selector) == kBackSelector) {
-    EXPECT_TRUE(webui_toolbar_view->back_control_.menu_model_adapter_
-                    ->triggerable_event_flags() &
+    auto* adapter = static_cast<views::MenuModelAdapter*>(
+        webui_toolbar_view->back_control_.menu_model_.menu_model_delegate());
+    ASSERT_NE(adapter, nullptr);
+    EXPECT_TRUE(adapter->triggerable_event_flags() &
                 ui::EF_MIDDLE_MOUSE_BUTTON);
   } else if (std::string_view(param.selector) == kForwardSelector) {
-    EXPECT_TRUE(webui_toolbar_view->forward_control_.menu_model_adapter_
-                    ->triggerable_event_flags() &
+    auto* adapter = static_cast<views::MenuModelAdapter*>(
+        webui_toolbar_view->forward_control_.menu_model_.menu_model_delegate());
+    ASSERT_NE(adapter, nullptr);
+    EXPECT_TRUE(adapter->triggerable_event_flags() &
                 ui::EF_MIDDLE_MOUSE_BUTTON);
   }
 
