@@ -59,9 +59,12 @@ ContextHubUI::ContextHubUI(content::WebUI* web_ui)
                                        launchpad::features::kLaunchpad));
   source->AddBoolean("can_act_on_web",
                      launchpad::LaunchpadService::CanActOnWeb(profile));
+  source->AddString("kBugReportUrl",
+                    launchpad::features::kBugReportUrl.Get());
 #else
   source->AddBoolean("kLaunchpad", false);
   source->AddBoolean("can_act_on_web", false);
+  source->AddString("kBugReportUrl", "");
 #endif
   source->AddBoolean(
       "kSmartSearch",

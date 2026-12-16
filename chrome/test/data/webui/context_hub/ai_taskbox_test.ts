@@ -202,19 +202,13 @@ suite('AiTaskboxLaunchpad', () => {
         '.completed-todo-list todo-item')!;
     assertFalse(completedItem.disable_state_mgmt);
     assertEquals(1, completedItem.model.actions.length);
-    assertEquals(
-        'Open link',
-        completedItem.shadowRoot.querySelector(
-                                    '#openTabButton')!.textContent.trim());
+    assertTrue(!!completedItem.shadowRoot.querySelector('#undoButton'));
 
     const dismissedItem = taskbox.shadowRoot.querySelector<TodoItemElement>(
         '.dismissed-todo-list todo-item')!;
     assertFalse(dismissedItem.disable_state_mgmt);
     assertEquals(1, dismissedItem.model.actions.length);
-    assertEquals(
-        'Open dismissed',
-        dismissedItem.shadowRoot.querySelector(
-                                    '#openTabButton')!.textContent.trim());
+    assertTrue(!!dismissedItem.shadowRoot.querySelector('#undoButton'));
   });
 
   test('clicking refresh calls generateTasks and updates list', async () => {

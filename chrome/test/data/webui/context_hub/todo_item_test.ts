@@ -4,13 +4,12 @@
 
 import 'chrome://context-hub/taskbox/todo_item.js';
 
-import {browserProxyFactory as launchpadBrowserProxyFactory, PageHandlerRemote as LaunchpadPageHandlerRemote} from 'chrome://context-hub/launchpad.mojom-webui.js';
+import {browserProxyFactory as launchpadBrowserProxyFactory, MAX_URLS_TO_OPEN_IN_TAB_GROUP, PageHandlerRemote as LaunchpadPageHandlerRemote} from 'chrome://context-hub/launchpad.mojom-webui.js';
 import {TaskStatus} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
 import type {LaunchpadAction, LaunchpadTask, SourceReference} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
 import type {TodoItemElement} from 'chrome://context-hub/taskbox/todo_item.js';
 import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
-import type {CrCollapseElement} from 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
@@ -387,8 +386,8 @@ suite('TodoItem', () => {
       });
 
   test(
-      'empty or invalid actions hide action buttons while keeping inline ' +
-          'references',
+      'empty or invalid actions hide action buttons while keeping menu view ' +
+          'source',
       async () => {
         loadTimeData.overrideValues({kLaunchpad: true, can_act_on_web: true});
         const validActions = [createBrowserTaskAction(
@@ -422,10 +421,10 @@ suite('TodoItem', () => {
           assertNull(query('#runTaskButton'));
         }
 
-        const links = item.shadowRoot.querySelectorAll<HTMLAnchorElement>(
-            '.todo-metadata .reference-link');
-        assertEquals(1, links.length);
-        assertEquals('Memo', links[0]!.textContent.trim());
+        assertNull(query('.todo-metadata'));
+        query<CrIconButtonElement>('#moreButton')!.click();
+        await microtasksFinished();
+        assertTrue(!!query('#menuViewSourceButton'));
       });
 
   test('feedback mode toggles thumbs and score visibility', async () => {
@@ -473,149 +472,19 @@ suite('TodoItem', () => {
     assertTrue(checkCircle.classList.contains('completed'));
   });
 
-  test(
-      'renders collapsible sources collapsed by default and toggles on click',
-      async () => {
-        await createItem({sourceReferences: []});
-        assertNull(query('.todo-metadata'));
+  test('does not render sources section on card', async () => {
+    await createItem({
+      sourceReferences: [
+        createGmailRef(
+            'https://mail.google.com/1', 'Flight itinerary and confirmation'),
+        createHistoryRef('https://example.com/hotel', 'Hotel'),
+      ],
+    });
 
-        await createItem({
-          sourceReferences: [
-            createHistoryRef('chrome://settings', 'Settings'),
-            createHistoryRef('file:///etc/passwd', 'File'),
-            createGmailRef('', 'Empty Gmail'),
-            createHistoryRef('javascript:alert(1)', 'Script'),
-          ],
-        });
-        assertNull(query('.todo-metadata'));
-
-        await createItem({
-          sourceReferences: [
-            createGmailRef(
-                'https://mail.google.com/1',
-                'Flight itinerary and confirmation'),
-            createHistoryRef('https://example.com/hotel', '  '),
-            createHistoryRef('chrome://history', 'History'),
-          ],
-        });
-
-        const toggle = query<HTMLButtonElement>('.references-toggle')!;
-        const collapse = query<CrCollapseElement>('#referencesCollapse')!;
-        assertEquals('Sources (2)', toggle.textContent.trim());
-        assertEquals('false', toggle.getAttribute('aria-expanded'));
-        assertFalse(collapse.opened);
-        assertEquals('true', collapse.getAttribute('aria-hidden'));
-
-        const links = item.shadowRoot.querySelectorAll<HTMLAnchorElement>(
-            '.todo-metadata .reference-link');
-        assertEquals(2, links.length);
-        assertEquals(
-            'https://mail.google.com/1', links[0]!.getAttribute('href'));
-        assertEquals(
-            'Flight itinerary and confirmation', links[0]!.textContent.trim());
-        assertEquals(
-            'https://example.com/hotel', links[1]!.getAttribute('href'));
-        assertEquals('https://example.com/hotel', links[1]!.textContent.trim());
-        assertEquals('From:', query('.references-label')!.textContent.trim());
-
-        let parentClicks = 0;
-        item.addEventListener('click', () => {
-          parentClicks++;
-        });
-
-        toggle.click();
-        await microtasksFinished();
-        assertEquals(0, parentClicks);
-        assertEquals('true', toggle.getAttribute('aria-expanded'));
-        assertTrue(collapse.opened);
-        assertEquals('false', collapse.getAttribute('aria-hidden'));
-
-        // Blink serializes `align-items: flex-start` as `'flow-start'`.
-        assertEquals(
-            'flow-start',
-            getComputedStyle(query('.references-section')!).alignItems);
-
-        toggle.click();
-        await microtasksFinished();
-        assertEquals('false', toggle.getAttribute('aria-expanded'));
-        assertFalse(collapse.opened);
-        assertEquals('true', collapse.getAttribute('aria-hidden'));
-      });
-
-  test(
-      'resets expanded sources when task id or references change',
-      async () => {
-        await createItem({
-          id: 'task-1',
-          sourceReferences: [
-            createGmailRef('https://mail.google.com/1', 'Flight itinerary'),
-          ],
-        });
-
-        query<HTMLButtonElement>('.references-toggle')!.click();
-        await microtasksFinished();
-        assertTrue(query<CrCollapseElement>('#referencesCollapse')!.opened);
-
-        // Passing a new array with identical reference URLs and labels under
-        // the same id preserves the expanded state.
-        updateModel({
-          sourceReferences: [
-            createGmailRef('https://mail.google.com/1', 'Flight itinerary'),
-          ],
-        });
-        await microtasksFinished();
-        assertTrue(query<CrCollapseElement>('#referencesCollapse')!.opened);
-
-        // Changing a reference label or URL under the same id collapses the
-        // section.
-        updateModel({
-          sourceReferences: [
-            createGmailRef('https://mail.google.com/1', 'Updated itinerary'),
-          ],
-        });
-        await microtasksFinished();
-        assertFalse(query<CrCollapseElement>('#referencesCollapse')!.opened);
-
-        query<HTMLButtonElement>('.references-toggle')!.click();
-        await microtasksFinished();
-        assertTrue(query<CrCollapseElement>('#referencesCollapse')!.opened);
-
-        updateModel({
-          sourceReferences: [
-            createHistoryRef('https://example.com/flight', 'Flight itinerary'),
-          ],
-        });
-        await microtasksFinished();
-        assertFalse(query<CrCollapseElement>('#referencesCollapse')!.opened);
-
-        query<HTMLButtonElement>('.references-toggle')!.click();
-        await microtasksFinished();
-        assertTrue(query<CrCollapseElement>('#referencesCollapse')!.opened);
-
-        updateModel({id: 'task-2'});
-        await microtasksFinished();
-        assertFalse(query<CrCollapseElement>('#referencesCollapse')!.opened);
-        assertEquals(
-            'false',
-            query<HTMLButtonElement>('.references-toggle')!.getAttribute(
-                'aria-expanded'));
-
-        query<HTMLButtonElement>('.references-toggle')!.click();
-        await microtasksFinished();
-        assertTrue(query<CrCollapseElement>('#referencesCollapse')!.opened);
-
-        updateModel({sourceReferences: []});
-        await microtasksFinished();
-        assertNull(query('.todo-metadata'));
-
-        updateModel({
-          sourceReferences: [
-            createHistoryRef('https://example.com/hotel', 'Hotel'),
-          ],
-        });
-        await microtasksFinished();
-        assertFalse(query<CrCollapseElement>('#referencesCollapse')!.opened);
-      });
+    assertNull(query('.references-toggle'));
+    assertNull(query('#referencesCollapse'));
+    assertNull(query('.todo-metadata'));
+  });
 
   test('more menu opens and closes on dismiss or mark active', async () => {
     await createItem({
@@ -646,7 +515,12 @@ suite('TodoItem', () => {
     updateModel({status: TaskStatus.kDismissed});
     await microtasksFinished();
 
-    assertNull(query('#check-circle'));
+    const checkCircle = query<CrIconButtonElement>('#check-circle')!;
+    assertTrue(!!checkCircle);
+    assertEquals(
+        'context-hub:radio-button-unchecked',
+        checkCircle.getAttribute('iron-icon'));
+    assertTrue(!!query('#undoButton'));
 
     moreButton.click();
     await microtasksFinished();
@@ -705,7 +579,7 @@ suite('TodoItem', () => {
         await microtasksFinished();
 
         assertTrue(checkCircle.disabled);
-        assertTrue(moreButton.disabled);
+        assertFalse(moreButton.disabled);
         assertTrue(dismissButton.disabled);
         assertFalse(openTabButton.disabled);
 
@@ -739,7 +613,7 @@ suite('TodoItem', () => {
         moreButton.click();
         query<HTMLButtonElement>('#dismissButton')!.click();
         await microtasksFinished();
-        assertFalse(menu.open);
+        assertTrue(menu.open);
         assertEquals(0, launchpadHandler.getCallCount('updateTaskStatus'));
 
         // Empty id skips Mojo calls.
@@ -769,7 +643,7 @@ suite('TodoItem', () => {
         await microtasksFinished();
 
         assertTrue(query<CrIconButtonElement>('#check-circle')!.disabled);
-        assertTrue(query<CrIconButtonElement>('#moreButton')!.disabled);
+        assertFalse(query<CrIconButtonElement>('#moreButton')!.disabled);
         assertTrue(query<HTMLButtonElement>('#dismissButton')!.disabled);
 
         updateModel({status: TaskStatus.kDismissed});
@@ -841,7 +715,6 @@ suite('TodoItem', () => {
       const thumbsUp = query<CrIconButtonElement>('#thumbsUp')!;
       const thumbsDown = query<CrIconButtonElement>('#thumbsDown')!;
 
-      // Clicking thumbs up records positive feedback and opens pre-filled form.
       thumbsUp.click();
       const firstFeedback =
           await launchpadHandler.whenCalled('setTaskFeedback');
@@ -857,7 +730,6 @@ suite('TodoItem', () => {
           'Review doc / Read Q4 summary / https://docs.google.com/doc/1 / 0.85',
           likedUrl.searchParams.get('entry.809272442'));
 
-      // Clicking thumbs up again clears feedback without opening form.
       launchpadHandler.resetResolver('setTaskFeedback');
       launchpadHandler.setResultFor(
           'setTaskFeedback', Promise.resolve({success: true}));
@@ -869,7 +741,6 @@ suite('TodoItem', () => {
       assertEquals('cr:thumb-up', thumbsUp.getAttribute('iron-icon'));
       assertEquals(1, openedUrls.length);
 
-      // Clicking thumbs down records negative feedback and opens form.
       thumbsDown.click();
       const secondFeedback =
           await launchpadHandler.whenCalled('setTaskFeedback');
@@ -882,7 +753,6 @@ suite('TodoItem', () => {
       const dislikedUrl = new URL(openedUrls[1]!.url);
       assertEquals(
           'Disliked', dislikedUrl.searchParams.get('entry.1262687224'));
-
       assertDeepEquals(
           [
             {todoId: 'task-1', liked: true},
@@ -894,6 +764,103 @@ suite('TodoItem', () => {
       window.open = origOpen;
     }
   });
+
+  test(
+      'menu feedback item opens trimmed kBugReportUrl when configured',
+      async () => {
+        try {
+          loadTimeData.overrideValues({
+            kBugReportUrl: '  https://issues.example.com/new  ',
+          });
+          await createItem({id: 'task-1', title: 'Review doc'});
+          item.feedbackMode = true;
+          await microtasksFinished();
+
+          query<CrIconButtonElement>('#moreButton')!.click();
+          await microtasksFinished();
+          query<HTMLButtonElement>('#menuFeedbackButton')!.click();
+          await microtasksFinished();
+          assertDeepEquals(
+              ['https://issues.example.com/new'],
+              openWindowProxy.getArgs('openUrl'));
+
+          // Whitespace-only kBugReportUrl hides the feedback menu item.
+          loadTimeData.overrideValues({kBugReportUrl: '   '});
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          await createItem({id: 'task-2', title: 'Blank URL'});
+          item.feedbackMode = true;
+          await microtasksFinished();
+
+          query<CrIconButtonElement>('#moreButton')!.click();
+          await microtasksFinished();
+          assertNull(query('#menuFeedbackButton'));
+        } finally {
+          loadTimeData.overrideValues({kBugReportUrl: ''});
+        }
+      });
+
+  test(
+      'completed item renders undo button, strikethrough title, and menu actions',
+      async () => {
+        await createItem({
+          id: 'task-done',
+          title: 'Done task',
+          status: TaskStatus.kCompleted,
+          sourceReferences: [createHistoryRef('https://example.com/source')],
+          actions: [createHumanAction('https://example.com/done', 'Open')],
+        });
+
+        assertTrue(query('h3')!.classList.contains('completed-title'));
+        assertNull(query('#openTabButton'));
+        const undoButton = query<CrIconButtonElement>('#undoButton')!;
+        assertTrue(!!undoButton);
+
+        undoButton.click();
+        assertDeepEquals(
+            ['task-done', TaskStatus.kActive],
+            await launchpadHandler.whenCalled('updateTaskStatus'));
+
+        query<CrIconButtonElement>('#moreButton')!.click();
+        await microtasksFinished();
+        assertTrue(!!query('#menuMarkActiveButton'));
+        assertTrue(!!query('#menuViewSourceButton'));
+        assertTrue(!!query('#dismissButton'));
+        assertNull(query('#menuMarkCompleteButton'));
+      });
+
+  test(
+      'dismissed item renders unchecked circle and undo button that marks active',
+      async () => {
+        await createItem({
+          id: 'task-dismissed',
+          title: 'Dismissed task',
+          status: TaskStatus.kDismissed,
+          actions: [createHumanAction('https://example.com/dismissed', 'Open')],
+        });
+
+        assertFalse(query('h3')!.classList.contains('completed-title'));
+        assertNull(query('#openTabButton'));
+        const checkCircle = query<CrIconButtonElement>('#check-circle')!;
+        assertTrue(!!checkCircle);
+        assertEquals(
+            'context-hub:radio-button-unchecked',
+            checkCircle.getAttribute('iron-icon'));
+        const undoButton = query<CrIconButtonElement>('#undoButton')!;
+        assertTrue(!!undoButton);
+
+        undoButton.click();
+        assertDeepEquals(
+            ['task-dismissed', TaskStatus.kActive],
+            await launchpadHandler.whenCalled('updateTaskStatus'));
+        await microtasksFinished();
+
+        launchpadHandler.resetResolver('updateTaskStatus');
+        checkCircle.click();
+        assertDeepEquals(
+            ['task-dismissed', TaskStatus.kCompleted],
+            await launchpadHandler.whenCalled('updateTaskStatus'));
+      });
+
   test('renders deadline chip when deadlineLabel is set', async () => {
     await createItem();
     assertNull(item.shadowRoot.querySelector('.deadline-chip'));
@@ -915,6 +882,136 @@ suite('TodoItem', () => {
     await microtasksFinished();
     assertNull(item.shadowRoot.querySelector('.deadline-chip'));
   });
+
+  test(
+      'menu mark complete, view source, feedback guards, and deadline chip ' +
+          'visibility',
+      async () => {
+        try {
+          loadTimeData.overrideValues({kBugReportUrl: 'javascript:alert(1)'});
+          await createItem({
+            id: 'task-menu-guards',
+            status: TaskStatus.kActive,
+            deadlineLabel: 'Due today',
+            sourceReferences: [
+              createHistoryRef('chrome://settings', 'Settings'),
+            ],
+          });
+          item.feedbackMode = true;
+          await microtasksFinished();
+
+          query<CrIconButtonElement>('#moreButton')!.click();
+          await microtasksFinished();
+          assertNull(query('#menuViewSourceButton'));
+          assertNull(query('#menuFeedbackButton'));
+
+          // Valid single reference falls back to OpenWindowProxyImpl.openUrl.
+          updateModel({
+            sourceReferences: [
+              createHistoryRef('chrome://settings', 'Settings'),
+              createHistoryRef('https://example.com/ref-1', 'Ref 1'),
+            ],
+          });
+          await microtasksFinished();
+          query<HTMLButtonElement>('#menuViewSourceButton')!.click();
+          await microtasksFinished();
+          assertFalse(query<CrActionMenuElement>('#menu')!.open);
+          assertDeepEquals(
+              ['https://example.com/ref-1'],
+              openWindowProxy.getArgs('openUrl'));
+
+          // Multiple references open each URL individually (without tab group).
+          updateModel({
+            title: 'Multi source',
+            sourceReferences: [
+              createHistoryRef('https://example.com/ref-1', 'Ref 1'),
+              createHistoryRef('https://example.com/ref-2', 'Ref 2'),
+            ],
+          });
+          await microtasksFinished();
+          openWindowProxy.reset();
+          query<CrIconButtonElement>('#moreButton')!.click();
+          await microtasksFinished();
+          query<HTMLButtonElement>('#menuViewSourceButton')!.click();
+          await microtasksFinished();
+          assertDeepEquals(
+              ['https://example.com/ref-1', 'https://example.com/ref-2'],
+              openWindowProxy.getArgs('openUrl'));
+          assertEquals(0, launchpadHandler.getCallCount('openUrlsInTabGroup'));
+
+          // View source(s) always opens sourceReferences even when
+          // openTabAction_ is set.
+          updateModel({
+            actions: [createHumanAction('https://example.com/action', 'Open')],
+          });
+          await microtasksFinished();
+          openWindowProxy.reset();
+          query<CrIconButtonElement>('#moreButton')!.click();
+          await microtasksFinished();
+          query<HTMLButtonElement>('#menuViewSourceButton')!.click();
+          await microtasksFinished();
+          assertDeepEquals(
+              ['https://example.com/ref-1', 'https://example.com/ref-2'],
+              openWindowProxy.getArgs('openUrl'));
+
+          // Exceeding MAX_URLS_TO_OPEN_IN_TAB_GROUP caps opened URLs.
+          const manyRefs = Array.from(
+              {length: MAX_URLS_TO_OPEN_IN_TAB_GROUP + 3},
+              (_, i) =>
+                  createHistoryRef(`https://example.com/ref-${i}`, `Ref ${i}`));
+          updateModel({sourceReferences: manyRefs});
+          await microtasksFinished();
+          openWindowProxy.reset();
+          query<CrIconButtonElement>('#moreButton')!.click();
+          await microtasksFinished();
+          query<HTMLButtonElement>('#menuViewSourceButton')!.click();
+          await microtasksFinished();
+          assertEquals(
+              MAX_URLS_TO_OPEN_IN_TAB_GROUP,
+              openWindowProxy.getCallCount('openUrl'));
+
+          // Mark complete menu item updates status; deadline chip hides on
+          // completed and dismissed items.
+          query<CrIconButtonElement>('#moreButton')!.click();
+          await microtasksFinished();
+          query<HTMLButtonElement>('#menuMarkCompleteButton')!.click();
+          assertDeepEquals(
+              ['task-menu-guards', TaskStatus.kCompleted],
+              await launchpadHandler.whenCalled('updateTaskStatus'));
+          updateModel({status: TaskStatus.kCompleted});
+          await microtasksFinished();
+          assertNull(query('.deadline-chip'));
+          updateModel({status: TaskStatus.kDismissed});
+          await microtasksFinished();
+          assertNull(query('.deadline-chip'));
+
+          // Feedback menu item is hidden when feedbackMode is false and
+          // disabled when disable_feedback is true (and clicking does not
+          // open URL).
+          loadTimeData.overrideValues({
+            kBugReportUrl: 'https://issues.example.com/new',
+          });
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          await createItem({id: 'task-fb-guards'});
+          item.feedbackMode = false;
+          await microtasksFinished();
+          query<CrIconButtonElement>('#moreButton')!.click();
+          await microtasksFinished();
+          assertNull(query('#menuFeedbackButton'));
+
+          item.feedbackMode = true;
+          item.disable_feedback = true;
+          await microtasksFinished();
+          const feedbackBtn = query<HTMLButtonElement>('#menuFeedbackButton')!;
+          assertTrue(feedbackBtn.disabled);
+          openWindowProxy.reset();
+          feedbackBtn.click();
+          await microtasksFinished();
+          assertEquals(0, openWindowProxy.getCallCount('openUrl'));
+        } finally {
+          loadTimeData.overrideValues({kBugReportUrl: ''});
+        }
+      });
 
   test(
       'feedback skips Mojo when id is empty or kLaunchpad is disabled',

@@ -4,7 +4,6 @@
 
 import '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import '//resources/cr_elements/cr_button/cr_button.js';
-import '//resources/cr_elements/cr_collapse/cr_collapse.js';
 import '//resources/cr_elements/cr_icon/cr_icon.js';
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import '//resources/cr_elements/icons.html.js';
@@ -24,6 +23,7 @@ import type {LaunchpadTask, SourceReference} from '../launchpad_types.mojom-webu
 import {getCss} from './todo_item.css.js';
 import {getHtml} from './todo_item.html.js';
 
+// TODO(crbug.com/597105882): Move this URL into config.
 const FIRST_PARTY_FORM_URL =
     'https://docs.google.com/forms/d/e/1FAIpQLSdKC1R7AWz6L0rRlCsCkF9cT7Q4KqGCU8mfT2qNFyWscUVo8g/viewform';
 const ENTRY_LIKED = 'entry.1262687224';
@@ -43,18 +43,12 @@ function isWebUrl(url: string): boolean {
   }
 }
 
-interface SourceReferenceItem {
-  label: string;
-  url: string;
-}
-
-function areReferencesEqual(
-    a: SourceReferenceItem[], b: SourceReferenceItem[]): boolean {
+function areStringArraysEqual(a: string[], b: string[]): boolean {
   if (a.length !== b.length) {
     return false;
   }
   for (let i = 0; i < a.length; i++) {
-    if (a[i]!.url !== b[i]!.url || a[i]!.label !== b[i]!.label) {
+    if (a[i] !== b[i]) {
       return false;
     }
   }
@@ -116,8 +110,7 @@ export class TodoItemElement extends CrLitElement {
       isRunningTask_: {type: Boolean},
       isUpdatingStatus_: {type: Boolean},
       isUpdatingFeedback_: {type: Boolean},
-      isReferencesExpanded_: {type: Boolean},
-      references_: {type: Array},
+      referenceUrls_: {type: Array},
       openTabAction_: {type: Object},
       browserTaskAction_: {type: Object},
     };
@@ -139,10 +132,9 @@ export class TodoItemElement extends CrLitElement {
   accessor disableRunTask: boolean = false;
   accessor disable_feedback: boolean = false;
   protected accessor isRunningTask_: boolean = false;
-  protected accessor isUpdatingStatus_: boolean = false;
+  private accessor isUpdatingStatus_: boolean = false;
   private accessor isUpdatingFeedback_: boolean = false;
-  protected accessor isReferencesExpanded_: boolean = false;
-  protected accessor references_: SourceReferenceItem[] = [];
+  private accessor referenceUrls_: string[] = [];
   protected accessor openTabAction_: OpenTabAction|null = null;
   protected accessor browserTaskAction_: BrowserTaskActionItem|null = null;
 
@@ -152,6 +144,10 @@ export class TodoItemElement extends CrLitElement {
   private readonly canActOnWeb_: boolean = this.launchpadEnabled_ &&
       loadTimeData.valueExists('can_act_on_web') &&
       loadTimeData.getBoolean('can_act_on_web');
+  private readonly bugReportUrl_: string =
+      loadTimeData.valueExists('kBugReportUrl') ?
+      loadTimeData.getString('kBugReportUrl').trim() :
+      '';
   // Guards against stale feedback IPC settlement clearing locks or mutating
   // state after the item's task `id` changes or the element disconnects.
   private feedbackRequestEpoch_: number = 0;
@@ -166,13 +162,11 @@ export class TodoItemElement extends CrLitElement {
     super.willUpdate(changedProperties);
 
     const modelChanged = changedProperties.has('model');
-    let referencesChanged = false;
     if (modelChanged) {
-      const nextReferences = this.computeReferences_();
-      referencesChanged =
-          !areReferencesEqual(this.references_, nextReferences);
-      if (referencesChanged) {
-        this.references_ = nextReferences;
+      const nextReferenceUrls =
+          extractReferenceUrls(this.model.sourceReferences || []);
+      if (!areStringArraysEqual(this.referenceUrls_, nextReferenceUrls)) {
+        this.referenceUrls_ = nextReferenceUrls;
       }
       this.updateActions_();
     }
@@ -182,9 +176,23 @@ export class TodoItemElement extends CrLitElement {
       this.feedbackRequestEpoch_++;
       this.isUpdatingFeedback_ = false;
     }
-    if (idChanged || referencesChanged) {
-      this.isReferencesExpanded_ = false;
-    }
+  }
+
+  protected isHistoryItem_(): boolean {
+    return this.model.status === TaskStatus.kCompleted ||
+        this.model.status === TaskStatus.kDismissed;
+  }
+
+  protected isStateMgmtDisabled_(): boolean {
+    return this.disable_state_mgmt || this.isUpdatingStatus_;
+  }
+
+  protected hasViewSource_(): boolean {
+    return this.referenceUrls_.length > 0;
+  }
+
+  protected showDeadlineChip_(): boolean {
+    return !this.isHistoryItem_() && !!this.model.deadlineLabel;
   }
 
   protected getCheckCircleIcon_(): string {
@@ -297,6 +305,29 @@ export class TodoItemElement extends CrLitElement {
     window.open(`${FIRST_PARTY_FORM_URL}?${params.toString()}`, '_blank');
   }
 
+  protected hasBugReportUrl_(): boolean {
+    return isWebUrl(this.bugReportUrl_);
+  }
+
+  protected onMenuFeedbackClick_(e: Event) {
+    e.stopPropagation();
+    this.$.menu.close();
+    if (this.isFeedbackDisabled_() || !this.hasBugReportUrl_()) {
+      return;
+    }
+    OpenWindowProxyImpl.getInstance().openUrl(this.bugReportUrl_);
+  }
+
+  protected async onMenuCompleteClick_(e: Event) {
+    await this.onMenuStatusClick_(e, TaskStatus.kCompleted);
+  }
+
+  protected onMenuViewSourceClick_(e: Event) {
+    e.stopPropagation();
+    this.$.menu.close();
+    this.openUrlsIndividually_(this.referenceUrls_);
+  }
+
   protected async onCheckCircleClick_(e: Event) {
     e.stopPropagation();
     const nextStatus = this.model.status === TaskStatus.kCompleted ?
@@ -305,29 +336,31 @@ export class TodoItemElement extends CrLitElement {
     await this.updateTaskStatus_(nextStatus);
   }
 
-  protected async onDismissButtonClick_(e: Event) {
+  protected async onUndoButtonClick_(e: Event) {
     e.stopPropagation();
-    this.$.menu.close();
-    await this.updateTaskStatus_(TaskStatus.kDismissed);
+    await this.updateTaskStatus_(TaskStatus.kActive);
+  }
+
+  protected async onDismissButtonClick_(e: Event) {
+    await this.onMenuStatusClick_(e, TaskStatus.kDismissed);
   }
 
   protected async onMenuMarkActiveButtonClick_(e: Event) {
+    await this.onMenuStatusClick_(e, TaskStatus.kActive);
+  }
+
+  private async onMenuStatusClick_(e: Event, status: TaskStatus) {
     e.stopPropagation();
+    if (this.isStateMgmtDisabled_()) {
+      return;
+    }
     this.$.menu.close();
-    await this.updateTaskStatus_(TaskStatus.kActive);
+    await this.updateTaskStatus_(status);
   }
 
   protected onMoreButtonClick_(e: Event) {
     e.stopPropagation();
-    if (this.disable_state_mgmt || this.isUpdatingStatus_) {
-      return;
-    }
     this.$.menu.showAt(e.currentTarget as HTMLElement);
-  }
-
-  protected onReferencesToggleClick_(e: Event) {
-    e.stopPropagation();
-    this.isReferencesExpanded_ = !this.isReferencesExpanded_;
   }
 
   private async updateTaskStatus_(status: TaskStatus) {
@@ -412,6 +445,10 @@ export class TodoItemElement extends CrLitElement {
     }
 
     // Fallback to opening individual tabs.
+    this.openUrlsIndividually_(urls);
+  }
+
+  private openUrlsIndividually_(urls: string[]) {
     for (const url of urls.slice(0, MAX_URLS_TO_OPEN_IN_TAB_GROUP)) {
       OpenWindowProxyImpl.getInstance().openUrl(url);
     }
@@ -467,28 +504,6 @@ export class TodoItemElement extends CrLitElement {
 
     this.openTabAction_ = openTabAction;
     this.browserTaskAction_ = browserTaskAction;
-  }
-
-  private computeReferences_(): SourceReferenceItem[] {
-    if (!this.model.sourceReferences) {
-      return [];
-    }
-    const references: SourceReferenceItem[] = [];
-    for (const item of this.model.sourceReferences) {
-      let label = '';
-      let url = '';
-      if (item.gmail) {
-        url = item.gmail.messageUrl;
-        label = item.gmail.subject.trim() || 'Gmail';
-      } else if (item.chromeHistoryEntry) {
-        url = item.chromeHistoryEntry.url;
-        label = item.chromeHistoryEntry.title.trim() || url;
-      }
-      if (isWebUrl(url)) {
-        references.push({label, url});
-      }
-    }
-    return references;
   }
 }
 
