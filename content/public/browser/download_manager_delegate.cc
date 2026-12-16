@@ -4,6 +4,8 @@
 
 #include "content/public/browser/download_manager_delegate.h"
 
+#include <string>
+
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/task/single_thread_task_runner.h"
@@ -37,13 +39,15 @@ bool DownloadManagerDelegate::DetermineDownloadTarget(
 
 bool DownloadManagerDelegate::ShouldAutomaticallyOpenFile(
     const GURL& url,
-    const base::FilePath& path) {
+    const base::FilePath& path,
+    const std::string& mime_type) {
   return false;
 }
 
 bool DownloadManagerDelegate::ShouldAutomaticallyOpenFileByPolicy(
     const GURL& url,
-    const base::FilePath& path) {
+    const base::FilePath& path,
+    const std::string& mime_type) {
   return false;
 }
 

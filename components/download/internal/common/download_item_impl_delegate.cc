@@ -4,6 +4,8 @@
 
 #include "components/download/public/common/download_item_impl_delegate.h"
 
+#include <string>
+
 #include "base/check_op.h"
 #include "base/functional/callback_helpers.h"
 #include "build/build_config.h"
@@ -71,13 +73,15 @@ bool DownloadItemImplDelegate::ShouldOpenDownload(
 
 bool DownloadItemImplDelegate::ShouldAutomaticallyOpenFile(
     const GURL& url,
-    const base::FilePath& path) {
+    const base::FilePath& path,
+    const std::string& mime_type) {
   return false;
 }
 
 bool DownloadItemImplDelegate::ShouldAutomaticallyOpenFileByPolicy(
     const GURL& url,
-    const base::FilePath& path) {
+    const base::FilePath& path,
+    const std::string& mime_type) {
   return false;
 }
 

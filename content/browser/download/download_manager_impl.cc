@@ -6,6 +6,7 @@
 
 #include <iterator>
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "base/debug/alias.h"
@@ -716,20 +717,22 @@ bool DownloadManagerImpl::ShouldCompleteDownload(
 
 bool DownloadManagerImpl::ShouldAutomaticallyOpenFile(
     const GURL& url,
-    const base::FilePath& path) {
+    const base::FilePath& path,
+    const std::string& mime_type) {
   if (!delegate_)
     return false;
 
-  return delegate_->ShouldAutomaticallyOpenFile(url, path);
+  return delegate_->ShouldAutomaticallyOpenFile(url, path, mime_type);
 }
 
 bool DownloadManagerImpl::ShouldAutomaticallyOpenFileByPolicy(
     const GURL& url,
-    const base::FilePath& path) {
+    const base::FilePath& path,
+    const std::string& mime_type) {
   if (!delegate_)
     return false;
 
-  return delegate_->ShouldAutomaticallyOpenFileByPolicy(url, path);
+  return delegate_->ShouldAutomaticallyOpenFileByPolicy(url, path, mime_type);
 }
 
 bool DownloadManagerImpl::ShouldOpenDownload(

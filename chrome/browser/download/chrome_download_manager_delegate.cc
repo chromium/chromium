@@ -936,7 +936,8 @@ bool ChromeDownloadManagerDelegate::DetermineDownloadTarget(
 
 bool ChromeDownloadManagerDelegate::ShouldAutomaticallyOpenFile(
     const GURL& url,
-    const base::FilePath& path) {
+    const base::FilePath& path,
+    const std::string& mime_type) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   if (path.Extension().empty()) {
     return false;
@@ -968,7 +969,8 @@ bool ChromeDownloadManagerDelegate::ShouldAutomaticallyOpenFile(
 
 bool ChromeDownloadManagerDelegate::ShouldAutomaticallyOpenFileByPolicy(
     const GURL& url,
-    const base::FilePath& path) {
+    const base::FilePath& path,
+    const std::string& mime_type) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   if (path.Extension().empty()) {
     return false;

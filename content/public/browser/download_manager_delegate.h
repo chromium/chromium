@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <optional>
+#include <string>
 
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
@@ -112,16 +113,23 @@ class CONTENT_EXPORT DownloadManagerDelegate {
 
   // Tests if a file type should be opened automatically. This consider both
   // user and policy settings, and should be called when it doesn't matter
-  // what set the auto-open, just if it is set.
+  // what set the auto-open, just if it is set. `path` is used for extension
+  // matching and may be a display name rather than an on-disk path on Android
+  // `content://` downloads. `mime_type` is the effective MIME type and may be
+  // empty.
   virtual bool ShouldAutomaticallyOpenFile(const GURL& url,
-                                           const base::FilePath& path);
+                                           const base::FilePath& path,
+                                           const std::string& mime_type);
 
   // Tests if a file type should be opened automatically by policy. This
   // should only be used if it matters if the file will auto-open by policy.
   // Generally used to determine if we need to show UI indicating an active
-  // policy.
-  virtual bool ShouldAutomaticallyOpenFileByPolicy(const GURL& url,
-                                                   const base::FilePath& path);
+  // policy. See `ShouldAutomaticallyOpenFile` for `path` and `mime_type`
+  // semantics.
+  virtual bool ShouldAutomaticallyOpenFileByPolicy(
+      const GURL& url,
+      const base::FilePath& path,
+      const std::string& mime_type);
 
   // Allows the delegate to delay completion of the download.  This function
   // will either return true (in which case the download may complete)

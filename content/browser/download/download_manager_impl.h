@@ -261,9 +261,12 @@ class CONTENT_EXPORT DownloadManagerImpl
   bool ShouldCompleteDownload(download::DownloadItemImpl* item,
                               base::OnceClosure complete_callback) override;
   bool ShouldAutomaticallyOpenFile(const GURL& url,
-                                   const base::FilePath& path) override;
-  bool ShouldAutomaticallyOpenFileByPolicy(const GURL& url,
-                                           const base::FilePath& path) override;
+                                   const base::FilePath& path,
+                                   const std::string& mime_type) override;
+  bool ShouldAutomaticallyOpenFileByPolicy(
+      const GURL& url,
+      const base::FilePath& path,
+      const std::string& mime_type) override;
   bool ShouldOpenDownload(download::DownloadItemImpl* item,
                           ShouldOpenDownloadCallback callback) override;
   void CheckForFileRemoval(download::DownloadItemImpl* download_item) override;

@@ -31,12 +31,14 @@
 
 #include "base/check_is_test.h"
 #include "base/files/file.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/format_macros.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/string_escape.h"
 #include "base/logging.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/observer_list.h"
 #include "base/strings/string_util.h"
@@ -1257,12 +1259,23 @@ bool DownloadItemImpl::CanOpenDownload() {
 }
 
 bool DownloadItemImpl::ShouldOpenFileBasedOnExtension() {
-  return delegate_->ShouldAutomaticallyOpenFile(GetURL(), GetTargetFilePath());
+#if BUILDFLAG(IS_ANDROID)
+  if (IsTransient()) {
+    return false;
+  }
+#endif
+  return delegate_->ShouldAutomaticallyOpenFile(
+      GetURL(), GetPathForAutoOpenCheck(), GetMimeType());
 }
 
 bool DownloadItemImpl::ShouldOpenFileByPolicyBasedOnExtension() {
-  return delegate_->ShouldAutomaticallyOpenFileByPolicy(GetURL(),
-                                                        GetTargetFilePath());
+#if BUILDFLAG(IS_ANDROID)
+  if (IsTransient()) {
+    return false;
+  }
+#endif
+  return delegate_->ShouldAutomaticallyOpenFileByPolicy(
+      GetURL(), GetPathForAutoOpenCheck(), GetMimeType());
 }
 
 bool DownloadItemImpl::GetOpenWhenComplete() const {
@@ -2194,19 +2207,6 @@ void DownloadItemImpl::Completed() {
                                       IsParallelDownloadEnabled());
   }
 
-  if (auto_opened_) {
-    // If it was already handled by the delegate, do nothing.
-  } else if (GetOpenWhenComplete() || ShouldOpenFileBasedOnExtension() ||
-             IsTemporary()) {
-    // If the download is temporary, like in drag-and-drop, do not open it but
-    // we still need to set it auto-opened so that it can be removed from the
-    // download shelf.
-    if (!IsTemporary())
-      OpenDownload();
-
-    auto_opened_ = true;
-  }
-
   base::TimeDelta time_since_start = GetEndTime() - GetStartTime();
 
   // If all data is saved, the number of received bytes is resulting file size.
@@ -2214,6 +2214,28 @@ void DownloadItemImpl::Completed() {
 
   DownloadUkmHelper::RecordDownloadCompleted(
       ukm_download_id_, resulting_file_size, time_since_start, bytes_wasted_);
+
+  if (auto_opened_) {
+    // If it was already handled by the delegate, do nothing.
+  } else if (GetOpenWhenComplete() || ShouldOpenFileBasedOnExtension() ||
+             IsTemporary()) {
+    // Set `auto_opened_` before `OpenDownload()` so synchronous observers or
+    // delegate re-entrancy observe the final auto-open state, and guard
+    // post-open bookkeeping against synchronous removal inside
+    // `OpenDownload()`.
+    auto_opened_ = true;
+    // If the download is temporary, like in drag-and-drop, do not open it but
+    // we still need to set it auto-opened so that it can be removed from the
+    // download shelf.
+    if (!IsTemporary()) {
+      base::WeakPtr<DownloadItemImpl> weak_this =
+          weak_ptr_factory_.GetWeakPtr();
+      OpenDownload();
+      if (!weak_this) {
+        return;
+      }
+    }
+  }
 
   // After all of the records are done, then update the observers.
   UpdateObservers();
@@ -2996,6 +3018,15 @@ void DownloadItemImpl::UpdateRenameProgress(int64_t bytes_so_far,
   destination_info_.uploaded_bytes = bytes_so_far;
 
   UpdateObservers();
+}
+
+base::FilePath DownloadItemImpl::GetPathForAutoOpenCheck() const {
+#if BUILDFLAG(IS_ANDROID)
+  if (GetTargetFilePath().IsContentUri()) {
+    return display_name_;
+  }
+#endif
+  return GetTargetFilePath();
 }
 
 }  // namespace download
