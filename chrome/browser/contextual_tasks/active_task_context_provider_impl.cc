@@ -288,13 +288,15 @@ void ActiveTaskContextProviderImpl::SetContextualTasksPanelController(
 // before a backend task has been created or is active.
 void ActiveTaskContextProviderImpl::AddLocalTabUnderline(
     tabs::TabHandle tab_handle) {
+  tabs::TabInterface* const tab = tab_handle.Get();
+  if (!tab || tab->GetBrowserWindowInterface() != browser_window_) {
+    return;
+  }
   auto* tab_list = TabListInterface::From(browser_window_);
-  if (tabs::TabInterface* tab = tab_handle.Get()) {
-    ObserveTab(tab);
-    if (auto it = tab_navigation_observers_.find(tab);
-        it != tab_navigation_observers_.end()) {
-      it->second->UpdateLastCommittedUrl();
-    }
+  ObserveTab(tab);
+  if (auto it = tab_navigation_observers_.find(tab);
+      it != tab_navigation_observers_.end()) {
+    it->second->UpdateLastCommittedUrl();
   }
   auto* active_tab = tab_list ? tab_list->GetActiveTab() : nullptr;
   tabs::TabHandle owner_handle =

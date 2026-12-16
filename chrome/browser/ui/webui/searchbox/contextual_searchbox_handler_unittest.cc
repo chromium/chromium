@@ -3749,12 +3749,20 @@ TEST_F(ContextualSearchboxHandlerTestTabsTest,
               profile()));
   ASSERT_TRUE(contextual_tasks_service);
 
+  auto tab_contents = CreateWebContents();
+  tabs::MockTabInterface window_tab;
+  ON_CALL(window_tab, GetBrowserWindowInterface())
+      .WillByDefault(testing::Return(browser_window_interface()));
+  ON_CALL(window_tab, GetProfile()).WillByDefault(testing::Return(profile()));
+  ON_CALL(window_tab, GetContents())
+      .WillByDefault(testing::Return(tab_contents.get()));
+
   auto active_task_context_provider =
       std::make_unique<contextual_tasks::ActiveTaskContextProviderImpl>(
           browser_window_interface(), contextual_tasks_service);
 
   base::UnguessableToken context_token = base::UnguessableToken::Create();
-  int32_t tab_id = 456;
+  int32_t tab_id = window_tab.GetHandle().raw_value();
 
   struct TestObserver
       : public contextual_tasks::ActiveTaskContextProvider::Observer {
@@ -3784,6 +3792,7 @@ TEST_F(ContextualSearchboxHandlerTestTabsTest,
               observer.context_tabs_.end());
 
   active_task_context_provider->RemoveObserver(&observer);
+  active_task_context_provider.reset();
 }
 
 TEST_F(ContextualSearchboxHandlerTestTabsTest,
@@ -3797,12 +3806,20 @@ TEST_F(ContextualSearchboxHandlerTestTabsTest,
               profile()));
   ASSERT_TRUE(contextual_tasks_service);
 
+  auto tab_contents = CreateWebContents();
+  tabs::MockTabInterface window_tab;
+  ON_CALL(window_tab, GetBrowserWindowInterface())
+      .WillByDefault(testing::Return(browser_window_interface()));
+  ON_CALL(window_tab, GetProfile()).WillByDefault(testing::Return(profile()));
+  ON_CALL(window_tab, GetContents())
+      .WillByDefault(testing::Return(tab_contents.get()));
+
   auto active_task_context_provider =
       std::make_unique<contextual_tasks::ActiveTaskContextProviderImpl>(
           browser_window_interface(), contextual_tasks_service);
 
   base::UnguessableToken context_token = base::UnguessableToken::Create();
-  int32_t tab_id = 456;
+  int32_t tab_id = window_tab.GetHandle().raw_value();
 
   struct TestObserver
       : public contextual_tasks::ActiveTaskContextProvider::Observer {
@@ -3831,6 +3848,7 @@ TEST_F(ContextualSearchboxHandlerTestTabsTest,
                observer.context_tabs_.end());
 
   active_task_context_provider->RemoveObserver(&observer);
+  active_task_context_provider.reset();
 }
 
 TEST_F(ContextualSearchboxHandlerTestTabsTest,
@@ -3844,14 +3862,30 @@ TEST_F(ContextualSearchboxHandlerTestTabsTest,
               profile()));
   ASSERT_TRUE(contextual_tasks_service);
 
+  auto tab_contents1 = CreateWebContents();
+  tabs::MockTabInterface window_tab1;
+  ON_CALL(window_tab1, GetBrowserWindowInterface())
+      .WillByDefault(testing::Return(browser_window_interface()));
+  ON_CALL(window_tab1, GetProfile()).WillByDefault(testing::Return(profile()));
+  ON_CALL(window_tab1, GetContents())
+      .WillByDefault(testing::Return(tab_contents1.get()));
+
+  auto tab_contents2 = CreateWebContents();
+  tabs::MockTabInterface window_tab2;
+  ON_CALL(window_tab2, GetBrowserWindowInterface())
+      .WillByDefault(testing::Return(browser_window_interface()));
+  ON_CALL(window_tab2, GetProfile()).WillByDefault(testing::Return(profile()));
+  ON_CALL(window_tab2, GetContents())
+      .WillByDefault(testing::Return(tab_contents2.get()));
+
   auto active_task_context_provider =
       std::make_unique<contextual_tasks::ActiveTaskContextProviderImpl>(
           browser_window_interface(), contextual_tasks_service);
 
   base::UnguessableToken context_token1 = base::UnguessableToken::Create();
   base::UnguessableToken context_token2 = base::UnguessableToken::Create();
-  int32_t tab_id1 = 456;
-  int32_t tab_id2 = 789;
+  int32_t tab_id1 = window_tab1.GetHandle().raw_value();
+  int32_t tab_id2 = window_tab2.GetHandle().raw_value();
 
   struct TestObserver
       : public contextual_tasks::ActiveTaskContextProvider::Observer {
@@ -3884,6 +3918,7 @@ TEST_F(ContextualSearchboxHandlerTestTabsTest,
                observer.context_tabs_.end());
 
   active_task_context_provider->RemoveObserver(&observer);
+  active_task_context_provider.reset();
 }
 
 // Clearing the input plate via the clear button must recompute the tab strip
