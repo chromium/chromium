@@ -48,6 +48,7 @@ class MEDIA_EXPORT HlsDataSourceProvider {
     const DataSource::CacheMode cache_mode;
     const DataSource::EncodingMode encoding_mode =
         DataSource::EncodingMode::kIdentity;
+    const bool is_manifest = false;
   };
   // Kicks off a read to a single segment, and replies with a stream
   // reference which can be used to continue fetching partial data.
@@ -83,6 +84,8 @@ class MEDIA_EXPORT HlsDataSourceStream {
   // Streams use an ID associated with a MultiBufferDataSource without
   // owning it.
   StreamId stream_id() const { return stream_id_; }
+
+  bool is_manifest() const { return segment_.is_manifest; }
 
   // Gets the URI from which the data was ultimately read, after any redirects.
   // Before the data has been read and this URL can be determined, it returns

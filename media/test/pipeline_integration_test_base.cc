@@ -109,6 +109,7 @@ class CrossOriginFileDataSourceWrapper : public CrossOriginDataSource {
     static const std::string kEmptyMimeType;
     return kEmptyMimeType;
   }
+  bool HasNoSniff() const override { return false; }
   void Initialize(base::OnceCallback<void(bool)> init_cb) override {
     std::move(init_cb).Run(true);
   }

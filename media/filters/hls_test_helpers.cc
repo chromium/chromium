@@ -6,10 +6,12 @@
 
 #include <algorithm>
 #include <optional>
+#include <string>
 
 #include "base/compiler_specific.h"
 #include "base/files/file_util.h"
 #include "base/functional/callback_helpers.h"
+#include "base/no_destructor.h"
 #include "base/test/gmock_callback_support.h"
 #include "media/base/test_data_util.h"
 #include "media/filters/hls_data_source_provider.h"
@@ -18,7 +20,11 @@ namespace media {
 using testing::_;
 
 MockDataSource::~MockDataSource() = default;
-MockDataSource::MockDataSource() = default;
+MockDataSource::MockDataSource() {
+  static const base::NoDestructor<std::string> kEmptyMimeType;
+  ON_CALL(*this, GetMimeType())
+      .WillByDefault(testing::ReturnRef(*kEmptyMimeType));
+}
 
 MockHlsDataSourceProvider::MockHlsDataSourceProvider() = default;
 MockHlsDataSourceProvider::~MockHlsDataSourceProvider() = default;
@@ -148,8 +154,12 @@ void MockDataSourceFactory::ConfigureAsSuccess(MockDataSource* mock,
   ON_CALL(*mock, GetUrlDataOrigin()).WillByDefault(testing::Return(uri));
   ON_CALL(*mock, HasOpaqueServiceWorkerSubstitution())
       .WillByDefault(testing::Return(false));
+  static const base::NoDestructor<std::string> kEmptyMimeType;
   ON_CALL(*mock, DidRedirect()).WillByDefault(testing::Return(false));
   ON_CALL(*mock, WouldTaintOrigin()).WillByDefault(testing::Return(false));
+  ON_CALL(*mock, GetMimeType())
+      .WillByDefault(testing::ReturnRef(*kEmptyMimeType));
+  ON_CALL(*mock, HasNoSniff()).WillByDefault(testing::Return(false));
 }
 
 // static
@@ -175,8 +185,12 @@ void MockDataSourceFactory::ConfigureAsRedirect(MockDataSource* mock,
   ON_CALL(*mock, GetUrlDataOrigin()).WillByDefault(testing::Return(target_uri));
   ON_CALL(*mock, HasOpaqueServiceWorkerSubstitution())
       .WillByDefault(testing::Return(false));
+  static const base::NoDestructor<std::string> kEmptyMimeType;
   ON_CALL(*mock, DidRedirect()).WillByDefault(testing::Return(true));
   ON_CALL(*mock, WouldTaintOrigin()).WillByDefault(testing::Return(false));
+  ON_CALL(*mock, GetMimeType())
+      .WillByDefault(testing::ReturnRef(*kEmptyMimeType));
+  ON_CALL(*mock, HasNoSniff()).WillByDefault(testing::Return(false));
 }
 
 void MockDataSourceFactory::DefaultSetup(

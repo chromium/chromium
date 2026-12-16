@@ -191,12 +191,13 @@ void HlsNetworkAccessImpl::ReadAllInternal(
     const GURL& uri,
     HlsDataSourceProvider::ReadCb cb,
     DataSource::CacheMode cache_mode,
-    DataSource::EncodingMode encoding_mode) {
+    DataSource::EncodingMode encoding_mode,
+    bool is_manifest) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(media_sequence_checker_);
   // Callers of `ReadAllInternal` should enforce this.
   CHECK(data_source_provider_);
   HlsDataSourceProvider::UrlDataSegment segment(uri, std::nullopt, cache_mode,
-                                                encoding_mode);
+                                                encoding_mode, is_manifest);
   ReadSegmentInternal(
       std::move(segment),
       base::BindOnce(&HlsNetworkAccessImpl::ReadUntilExhaustedHelper,
@@ -212,7 +213,7 @@ void HlsNetworkAccessImpl::ReadManifest(const GURL& uri,
     return;
   }
   ReadAllInternal(uri, std::move(cb), DataSource::CacheMode::kBypassCache,
-                  DataSource::EncodingMode::kAllowGzip);
+                  DataSource::EncodingMode::kAllowGzip, /*is_manifest=*/true);
 }
 
 void HlsNetworkAccessImpl::MediaSegmentSecurityChecks(

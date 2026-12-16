@@ -215,6 +215,10 @@ bool UrlData::MergeFrom(const scoped_refptr<UrlData>& other) {
   }
   bytes_read_from_cache_ += other->bytes_read_from_cache_;
   has_access_control_ |= other->has_access_control_;
+  if (mime_type_.empty() && !other->mime_type_.empty()) {
+    mime_type_ = other->mime_type_;
+  }
+  has_nosniff_ |= other->has_nosniff_;
   if (other->passed_timing_allow_origin_check_.has_value()) {
     set_passed_timing_allow_origin_check(
         *other->passed_timing_allow_origin_check_);
@@ -258,6 +262,10 @@ void UrlData::set_has_access_control() {
 
 void UrlData::set_mime_type(std::string mime_type) {
   mime_type_ = std::move(mime_type);
+}
+
+void UrlData::set_has_nosniff(bool has_nosniff) {
+  has_nosniff_ = has_nosniff;
 }
 
 void UrlData::set_passed_timing_allow_origin_check(

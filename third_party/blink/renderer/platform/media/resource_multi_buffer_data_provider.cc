@@ -36,6 +36,8 @@
 #include "third_party/blink/renderer/platform/media/cache_util.h"
 #include "third_party/blink/renderer/platform/media/resource_fetch_context.h"
 #include "third_party/blink/renderer/platform/media/url_index.h"
+#include "third_party/blink/renderer/platform/network/http_names.h"
+#include "third_party/blink/renderer/platform/network/http_parsers.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 
@@ -689,9 +691,13 @@ void ResourceMultiBufferDataProvider::DidReceiveResponse(
       // probably accurate enough for metrics.
       destination_url_data->set_has_access_control();
     }
-
-    destination_url_data->set_mime_type(response.MimeType().Utf8());
   }
+
+  const auto content_type_options = ParseContentTypeOptionsHeader(
+      response.HttpHeaderField(http_names::kXContentTypeOptions));
+  destination_url_data->set_mime_type(response.MimeType().Utf8());
+  destination_url_data->set_has_nosniff(content_type_options ==
+                                        kContentTypeOptionsNosniff);
 
   if (destination_url_data != url_data_.get()) {
     // At this point, we've encountered a redirect, or found a better url data

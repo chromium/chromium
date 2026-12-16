@@ -10,8 +10,10 @@
 #include "base/compiler_specific.h"
 #include "base/functional/callback_helpers.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "media/base/media_switches.h"
 #include "media/base/test_helpers.h"
 #include "media/filters/hls_rendition_impl.h"
 #include "media/filters/hls_test_helpers.h"
@@ -1042,4 +1044,80 @@ TEST_F(HlsNetworkAccessImplUnittest,
             HlsDemuxerStatus::Codes::kNetworkReadStopped);
 }
 
+TEST_F(HlsNetworkAccessImplUnittest, ReadManifestEnforcesMimeTypeAndNosniff) {
+  struct TestCase {
+    std::string mime_type;
+    bool has_nosniff;
+    bool expect_allowed;
+  };
+  const TestCase kCases[] = {
+      {"application/vnd.apple.mpegurl", true, true},
+      {"application/vnd.apple.mpegurl.audio", true, true},
+      {"application/x-mpegurl", true, true},
+      {"audio/mpegurl", false, true},
+      {"audio/x-mpegurl", true, true},
+      {"", false, true},
+      {"application/octet-stream", false, true},
+      {"text/plain", false, true},
+      {"video/mp4", false, false},
+      {"video/mp4", true, false},
+      {"application/octet-stream", true, false},
+      {"text/plain", true, false},
+      {"", true, false},
+      {"text/html", false, false},
+  };
+
+  for (const auto& tc : kCases) {
+    const GURL manifest_uri("https://example.com/upload.mp4");
+    EXPECT_CALL(*factory_, Setup(_, manifest_uri, _, _))
+        .WillOnce([&tc](MockDataSource* mock, const GURL& uri, ...) {
+          MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+          ON_CALL(*mock, GetMimeType())
+              .WillByDefault(testing::ReturnRef(tc.mime_type));
+          ON_CALL(*mock, HasNoSniff()).WillByDefault(Return(tc.has_nosniff));
+          if (tc.expect_allowed) {
+            EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+                .WillOnce(base::test::RunOnceCallback<2>(16));
+            EXPECT_CALL(*mock, Read(16, SpanSizeEq(16384), _))
+                .WillOnce(base::test::RunOnceCallback<2>(0));
+          } else {
+            EXPECT_CALL(*mock, Read(_, _, _)).Times(0);
+          }
+        });
+
+    base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+    network_access_->ReadManifest(manifest_uri, future.GetCallback());
+    auto result = future.Take();
+    EXPECT_EQ(result.has_value(), tc.expect_allowed)
+        << "mime_type=" << tc.mime_type << ", nosniff=" << tc.has_nosniff;
+    if (!tc.expect_allowed) {
+      EXPECT_EQ(std::move(result).error().code(),
+                HlsDemuxerStatus::Codes::kInvalidManifest);
+    }
+  }
+}
+
+TEST_F(HlsNetworkAccessImplUnittest,
+       ReadManifestAllowsBlockedMimeWhenKillswitchDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kHlsEnforceManifestMimeAndNosniff);
+
+  const GURL manifest_uri("https://example.com/upload.mp4");
+  const std::string mime_type = "video/mp4";
+  EXPECT_CALL(*factory_, Setup(_, manifest_uri, _, _))
+      .WillOnce([&mime_type](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        ON_CALL(*mock, GetMimeType())
+            .WillByDefault(testing::ReturnRef(mime_type));
+        ON_CALL(*mock, HasNoSniff()).WillByDefault(Return(true));
+        EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(16));
+        EXPECT_CALL(*mock, Read(16, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(0));
+      });
+
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadManifest(manifest_uri, future.GetCallback());
+  EXPECT_TRUE(future.Take().has_value());
+}
 }  // namespace media

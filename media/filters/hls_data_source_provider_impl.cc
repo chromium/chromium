@@ -5,12 +5,16 @@
 #include "media/filters/hls_data_source_provider_impl.h"
 
 #include <algorithm>
+#include <string_view>
 
+#include "base/feature_list.h"
 #include "base/logging.h"
+#include "base/strings/string_util.h"
 #include "base/task/bind_post_task.h"
 #include "base/trace_event/trace_event.h"
 #include "base/types/pass_key.h"
 #include "media/base/cross_origin_data_source.h"
+#include "media/base/media_switches.h"
 #include "media/formats/hls/types.h"
 #include "net/base/data_url.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
@@ -26,6 +30,31 @@ bool HasDisallowedLocalScheme(const GURL& uri, const url::Origin& origin) {
   return std::ranges::contains(local_schemes, uri.scheme()) ||
          (!origin.opaque() &&
           std::ranges::contains(local_schemes, origin.scheme()));
+}
+
+bool IsExplicitHlsManifestMimeType(std::string_view mt) {
+  return base::EqualsCaseInsensitiveASCII(mt, "application/x-mpegurl") ||
+         base::EqualsCaseInsensitiveASCII(mt, "audio/mpegurl") ||
+         base::EqualsCaseInsensitiveASCII(mt, "audio/x-mpegurl") ||
+         base::EqualsCaseInsensitiveASCII(mt, "application/mpegurl") ||
+         base::EqualsCaseInsensitiveASCII(mt, "video/mpegurl") ||
+         base::EqualsCaseInsensitiveASCII(mt, "vnd.apple.mpegurl") ||
+         base::EqualsCaseInsensitiveASCII(mt,
+                                          "application/vnd.apple.mpegurl") ||
+         base::EqualsCaseInsensitiveASCII(
+             mt, "application/vnd.apple.mpegurl.audio");
+}
+
+bool IsAllowedHlsManifestResponse(std::string_view mt, bool has_nosniff) {
+  if (IsExplicitHlsManifestMimeType(mt)) {
+    return true;
+  }
+  if (has_nosniff) {
+    return false;
+  }
+  return mt.empty() ||
+         base::EqualsCaseInsensitiveASCII(mt, "application/octet-stream") ||
+         base::EqualsCaseInsensitiveASCII(mt, "text/plain");
 }
 
 perfetto::NamedTrack GetTracingTrack(
@@ -248,6 +277,16 @@ void HlsDataSourceProviderImpl::DataSourceInitialized(
       HlsDemuxerStatus error = {
           HlsDemuxerStatus::Codes::kNetworkReadStopped,
           "Service worker cannot substitute opaque media responses"};
+      std::move(callback).Run(base::unexpected(std::move(error)));
+      TRACE_EVENT_END("media", GetTracingTrack(this));
+      return;
+    }
+    if (stream->is_manifest() &&
+        !IsAllowedHlsManifestResponse(it->second->GetMimeType(),
+                                      it->second->HasNoSniff()) &&
+        base::FeatureList::IsEnabled(kHlsEnforceManifestMimeAndNosniff)) {
+      HlsDemuxerStatus error = {HlsDemuxerStatus::Codes::kInvalidManifest,
+                                "Invalid MIME type for HLS manifest"};
       std::move(callback).Run(base::unexpected(std::move(error)));
       TRACE_EVENT_END("media", GetTracingTrack(this));
       return;

@@ -148,6 +148,8 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
 
   const std::string& mime_type() const { return mime_type_; }
 
+  bool has_nosniff() const { return has_nosniff_; }
+
   // Are HTTP range requests supported?
   bool range_supported() const { return range_supported_; }
 
@@ -281,6 +283,7 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
   void set_has_access_control();
   void set_passed_timing_allow_origin_check(bool);
   void set_mime_type(std::string mime_type);
+  void set_has_nosniff(bool has_nosniff);
 
   // A redirect has occurred (or we've found a better UrlData for the same
   // resource).
@@ -367,8 +370,11 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
   // response fails TAO, latched to false).
   std::optional<bool> passed_timing_allow_origin_check_;
 
-  // Mime type category (stashed for UMA / metrics).
+  // Mime type category (stashed for UMA / metrics and HLS manifest checks).
   std::string mime_type_;
+
+  // True if the response included `X-Content-Type-Options: nosniff`.
+  bool has_nosniff_ = false;
 
   const base::WeakPtr<UrlIndex> url_index_;
 

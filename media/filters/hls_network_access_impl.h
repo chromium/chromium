@@ -46,7 +46,8 @@ class MEDIA_EXPORT HlsNetworkAccessImpl final : public HlsNetworkAccess {
       HlsDataSourceProvider::ReadCb cb,
       DataSource::CacheMode cache_mode = DataSource::CacheMode::kHitCache,
       DataSource::EncodingMode encoding_mode =
-          DataSource::EncodingMode::kIdentity);
+          DataSource::EncodingMode::kIdentity,
+      bool is_manifest = false);
 
   // Ensure that safe member fields are only accessed on the media sequence.
   SEQUENCE_CHECKER(media_sequence_checker_);

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <memory>
 #include <ranges>
+#include <string>
 #include <utility>
 
 #include "base/functional/callback_helpers.h"
@@ -163,6 +164,14 @@ void MultiBufferDataSource::CreateResourceLoader_Locked(
       blink::BindRepeating(&MultiBufferDataSource::ProgressCallback, weak_ptr_),
       render_task_runner_);
   UpdateBufferSizes();
+}
+
+const std::string& MultiBufferDataSource::GetMimeType() const {
+  return url_data_->mime_type();
+}
+
+bool MultiBufferDataSource::HasNoSniff() const {
+  return url_data_->has_nosniff();
 }
 
 void MultiBufferDataSource::Initialize(InitializeCB init_cb) {

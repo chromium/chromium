@@ -729,6 +729,11 @@ BASE_FEATURE(kHeadlessCaptionEarlyStart, base::FEATURE_DISABLED_BY_DEFAULT);
 // Controls headless Live Caption experiment, which is likely unstable.
 BASE_FEATURE(kHeadlessLiveCaption, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Killswitch for enforcing HLS manifest MIME type and X-Content-Type-Options:
+// nosniff checks (crbug.com/590071819).
+BASE_FEATURE(kHlsEnforceManifestMimeAndNosniff,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Killswitch for rendering IAMF to the stream's channel layout when the sink
 // prefers the stream layout (e.g. WebAudio MediaElementAudioSourceNode).
 // Owner: lowkey@chromium.org. Expiry: M164.

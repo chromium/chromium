@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <string>
 
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
@@ -108,9 +109,8 @@ class PLATFORM_EXPORT MultiBufferDataSource
   ~MultiBufferDataSource() override;
 
   // CrossOriginDataSource overrides.
-  const std::string& GetMimeType() const override {
-    return url_data_->mime_type();
-  }
+  const std::string& GetMimeType() const override;
+  bool HasNoSniff() const override;
 
   // Method called on the render thread.
   using InitializeCB = base::OnceCallback<void(bool)>;

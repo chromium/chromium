@@ -25,6 +25,7 @@ class MockDataSource : public CrossOriginDataSource {
   MockDataSource();
   // Mocked methods from CrossOriginDataSource
   MOCK_METHOD(const std::string&, GetMimeType, (), (const, override));
+  MOCK_METHOD(bool, HasNoSniff, (), (const, override));
   MOCK_METHOD(void,
               Initialize,
               (base::OnceCallback<void(bool)> init_cb),

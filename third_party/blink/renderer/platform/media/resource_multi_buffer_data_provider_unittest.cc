@@ -4573,4 +4573,34 @@ TEST_F(ResourceMultiBufferDataProviderTest,
   StopWhenLoad();
 }
 
+TEST_F(ResourceMultiBufferDataProviderTest, ParsesXContentTypeOptionsNosniff) {
+  {
+    Initialize(kHttpUrl, 0);
+    Start();
+    WebURLResponse response(url_);
+    response.SetHttpStatusCode(kHttpOK);
+    response.SetMimeType(WebString::FromUtf8("video/mp4"));
+    response.SetHttpHeaderField(WebString::FromLatin1("X-Content-Type-Options"),
+                                WebString::FromLatin1(" nosniff , other "));
+    loader_->DidReceiveResponse(response);
+    EXPECT_EQ(url_data_->mime_type(), "video/mp4");
+    EXPECT_TRUE(url_data_->has_nosniff());
+    StopWhenLoad();
+  }
+
+  {
+    Initialize(kHttpUrl, 0);
+    Start();
+    WebURLResponse response(url_);
+    response.SetHttpStatusCode(kHttpOK);
+    response.SetMimeType(WebString::FromUtf8("application/octet-stream"));
+    response.SetHttpHeaderField(WebString::FromLatin1("X-Content-Type-Options"),
+                                WebString::FromLatin1("other, nosniff"));
+    loader_->DidReceiveResponse(response);
+    EXPECT_EQ(url_data_->mime_type(), "application/octet-stream");
+    EXPECT_FALSE(url_data_->has_nosniff());
+    StopWhenLoad();
+  }
+}
+
 }  // namespace blink
