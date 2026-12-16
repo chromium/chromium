@@ -9078,3 +9078,7 @@ crbug.com/596164638 [ Win ] http/tests/inspector-protocol/storage/quota-backgrou
 
 # Gardener 2026-12-15
 crbug.com/593964991 [ Mac ] virtual/exotic-color-space/images/yuv-decode-eligible/color-profile-layer-filter.html [ Failure Pass ]
+
+# Gardener 2026-12-16
+crbug.com/597834446 [ Linux ] virtual/exotic-color-space/images/png-with-color-profile.html [ Failure Pass ]
+crbug.com/597834446 [ Mac ] virtual/exotic-color-space/images/png-with-color-profile.html [ Failure Pass ]
