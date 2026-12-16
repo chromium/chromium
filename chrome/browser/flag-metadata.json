@@ -4911,7 +4911,7 @@
   {
     "name": "enterprise-signin-dialogs-refresh",
     "owners": [ "saskekun@google.com", "chrome-signin-desktop-team@google.com" ],
-    "expiry_milestone": 162
+    "expiry_milestone": 168
   },
   {
     "name": "enterprise-tab-title-reporting",
@@ -5200,17 +5200,17 @@
   {
     "name": "first-run-desktop-choice-screen-refresh",
     "owners": [ "kbajkiewicz@google.com", "saskekun@google.com", "ernn@google.com", "chrome-signin-team@google.com" ],
-    "expiry_milestone": 162
+    "expiry_milestone": 168
   },
   {
     "name": "first-run-desktop-refresh",
     "owners": [ "kbajkiewicz@google.com", "saskekun@google.com", "ernn@google.com", "chrome-signin-team@google.com" ],
-    "expiry_milestone": 162
+    "expiry_milestone": 168
   },
   {
     "name": "first-run-desktop-revamp",
     "owners": [ "ernn@google.com", "chrome-signin-team@google.com" ],
-    "expiry_milestone": 162
+    "expiry_milestone": 168
   },
   {
     "name": "flyout-in-bookmarks-bar",
