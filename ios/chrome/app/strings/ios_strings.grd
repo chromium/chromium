@@ -5583,6 +5583,9 @@ You can restart anytime.
       <message name="IDS_IOS_NTP_QUICK_ACTIONS_ADD" desc="The title of the attach image button in the quick actions buttons in NTP. Used to attach an image to a prompt. [iOS only]">
         Add images
       </message>
+      <message name="IDS_IOS_NTP_QUICK_ACTIONS_ADD_TRUNCATED" desc="Short title of the attach image button in the quick actions buttons in NTP when three or more quick action buttons are shown. Used to attach an image to a prompt. [iOS only]" meaning="Attach an image to a prompt">
+        Add
+      </message>
       <message name="IDS_IOS_NTP_QUICK_ACTIONS_AIM" desc="The title of the AI Mode button in the quick actions buttons in NTP">
         AI Mode
       </message>

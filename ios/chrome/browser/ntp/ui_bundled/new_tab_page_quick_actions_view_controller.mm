@@ -14,6 +14,8 @@
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
+#import "ios/chrome/grit/ios_strings.h"
+#import "ui/base/l10n/l10n_util_mac.h"
 
 namespace {
 
@@ -23,6 +25,10 @@ constexpr CGFloat kButtonStackViewSpacing = 8.0;
 // Width of the compact quick action buttons when in Split Toolbar mode with
 // at least 3 visible buttons.
 constexpr CGFloat kCompactButtonWidth = 80.0;
+
+// Minimum number of visible buttons required to use compact layout in Split
+// Toolbar mode and truncated titles where applicable.
+constexpr NSUInteger kCompactLayoutButtonCountThreshold = 3;
 
 }  // namespace
 
@@ -332,14 +338,17 @@ constexpr CGFloat kCompactButtonWidth = 80.0;
   }
 }
 
-// Updates the horizontal constraints for the button stack view based on the
-// layout environment.
+// Updates button width constraints, stack distribution, layout types, and the
+// attach image button title based on the layout environment and visible button
+// count.
 - (void)updateButtonStackConstraints {
   CHECK(AreAimMerchandisingQuickActionsEnabled());
   NSUInteger numberOfVisibleButtons = [self numberOfVisibleButtons];
 
+  BOOL useCompactOrTruncatedLayout =
+      numberOfVisibleButtons >= kCompactLayoutButtonCountThreshold;
   BOOL showAllButtonTitles =
-      !IsSplitToolbarMode(self) || numberOfVisibleButtons < 3;
+      !IsSplitToolbarMode(self) || !useCompactOrTruncatedLayout;
   NTPQuickActionButtonLayout dynamicLayoutType =
       showAllButtonTitles ? NTPQuickActionButtonLayout::kRegular
                           : NTPQuickActionButtonLayout::kCompact;
@@ -356,6 +365,9 @@ constexpr CGFloat kCompactButtonWidth = 80.0;
                                       : UIStackViewDistributionFill;
   _aimButton.layoutType = NTPQuickActionButtonLayout::kRegular;
   _aimImageGenerationButton.layoutType = dynamicLayoutType;
+  _aimAttachImageButton.titleText = l10n_util::GetNSString(
+      useCompactOrTruncatedLayout ? IDS_IOS_NTP_QUICK_ACTIONS_ADD_TRUNCATED
+                                  : IDS_IOS_NTP_QUICK_ACTIONS_ADD);
   _aimAttachImageButton.layoutType = dynamicLayoutType;
   _incognitoSearchButton.layoutType = dynamicLayoutType;
 }
