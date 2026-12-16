@@ -308,7 +308,6 @@ component("views") {
     "mouse_constants.h",
     "mouse_watcher.h",
     "mouse_watcher_view_host.h",
-    "native_theme_delegate.h",
     "paint_info.h",
     "painter.h",
     "property_effects.h",

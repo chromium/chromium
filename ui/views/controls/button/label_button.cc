@@ -9,7 +9,6 @@
 #include <algorithm>
 #include <string_view>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "base/lazy_instance.h"
@@ -342,7 +341,8 @@ void LabelButton::SetImageCentered(bool image_centered) {
 
 std::unique_ptr<LabelButtonBorder> LabelButton::CreateDefaultBorder() const {
   auto border = std::make_unique<LabelButtonBorder>();
-  border->set_insets(views::LabelButtonAssetBorder::GetDefaultInsets());
+  border->set_insets(LayoutProvider::Get()->GetInsetsMetric(
+      InsetsMetric::INSETS_LABEL_BUTTON));
   return border;
 }
 
@@ -508,48 +508,6 @@ ProposedLayout LabelButton::CalculateProposedLayout(
   return layouts;
 }
 
-ui::NativeTheme::Part LabelButton::GetThemePart() const {
-  return ui::NativeTheme::kPushButton;
-}
-
-gfx::Rect LabelButton::GetThemePaintRect() const {
-  return GetLocalBounds();
-}
-
-ui::NativeTheme::State LabelButton::GetThemeState(
-    ui::NativeTheme::ExtraParams* params) const {
-  GetExtraParams(params);
-  switch (GetState()) {
-    case STATE_NORMAL:
-      return ui::NativeTheme::kNormal;
-    case STATE_HOVERED:
-      return ui::NativeTheme::kHovered;
-    case STATE_PRESSED:
-      return ui::NativeTheme::kPressed;
-    case STATE_DISABLED:
-      return ui::NativeTheme::kDisabled;
-    case STATE_COUNT:
-      NOTREACHED();
-  }
-  return ui::NativeTheme::kNormal;
-}
-
-const gfx::Animation* LabelButton::GetThemeAnimation() const {
-  return &hover_animation();
-}
-
-ui::NativeTheme::State LabelButton::GetBackgroundThemeState(
-    ui::NativeTheme::ExtraParams* params) const {
-  GetExtraParams(params);
-  return ui::NativeTheme::kNormal;
-}
-
-ui::NativeTheme::State LabelButton::GetForegroundThemeState(
-    ui::NativeTheme::ExtraParams* params) const {
-  GetExtraParams(params);
-  return ui::NativeTheme::kHovered;
-}
-
 void LabelButton::UpdateImage() {
   if (GetWidget()) {
     image_container()->UpdateImage(this);
@@ -576,18 +534,6 @@ void LabelButton::RemoveLayerFromRegions(ui::Layer* old_layer) {
 
 std::unique_ptr<ActionViewInterface> LabelButton::GetActionViewInterface() {
   return std::make_unique<LabelButtonActionViewInterface>(this);
-}
-
-void LabelButton::GetExtraParams(ui::NativeTheme::ExtraParams* params) const {
-  auto& button = std::get<ui::NativeTheme::ButtonExtraParams>(*params);
-  button.checked = false;
-  button.indeterminate = false;
-  button.is_default = GetIsDefault();
-  button.is_focused =
-      HasFocus() && GetViewAccessibility().IsAccessibilityFocusable();
-  button.has_border = false;
-  button.classic_state = 0;
-  button.background_color = label_->GetBackgroundColor();
 }
 
 PropertyEffects LabelButton::UpdateStyleToIndicateDefaultStatus() {

@@ -25,7 +25,6 @@
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/animation/throb_animation.h"
 #include "ui/gfx/color_palette.h"
-#include "ui/native_theme/native_theme.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/animation/ink_drop_highlight.h"
@@ -179,23 +178,6 @@ Button* Button::AsButton(views::View* view) {
     return static_cast<Button*>(view);
   }
   return nullptr;
-}
-
-// static
-Button::ButtonState Button::GetButtonStateFrom(ui::NativeTheme::State state) {
-  switch (state) {
-    case ui::NativeTheme::kDisabled:
-      return Button::STATE_DISABLED;
-    case ui::NativeTheme::kHovered:
-      return Button::STATE_HOVERED;
-    case ui::NativeTheme::kNormal:
-      return Button::STATE_NORMAL;
-    case ui::NativeTheme::kPressed:
-      return Button::STATE_PRESSED;
-    case ui::NativeTheme::kNumStates:
-      NOTREACHED();
-  }
-  return Button::STATE_NORMAL;
 }
 
 Button::~Button() = default;

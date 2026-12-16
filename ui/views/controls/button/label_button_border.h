@@ -5,13 +5,9 @@
 #ifndef UI_VIEWS_CONTROLS_BUTTON_LABEL_BUTTON_BORDER_H_
 #define UI_VIEWS_CONTROLS_BUTTON_LABEL_BUTTON_BORDER_H_
 
-#include <array>
-#include <memory>
-
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/border.h"
-#include "ui/views/controls/button/button.h"
-#include "ui/views/painter.h"
+#include "ui/views/views_export.h"
 
 namespace views {
 
@@ -27,10 +23,6 @@ class VIEWS_EXPORT LabelButtonBorder : public Border {
 
   void set_insets(const gfx::Insets& insets) { insets_ = insets; }
 
-  // Returns true if |this| is able to paint for the given |focused| and |state|
-  // values.
-  virtual bool PaintsButtonState(bool focused, Button::ButtonState state);
-
   // Overridden from Border:
   void Paint(const View& view, gfx::Canvas* canvas) override;
   gfx::Insets GetInsets() const override;
@@ -38,39 +30,6 @@ class VIEWS_EXPORT LabelButtonBorder : public Border {
 
  private:
   gfx::Insets insets_;
-};
-
-// A Border that paints a LabelButton's background frame using image assets.
-class VIEWS_EXPORT LabelButtonAssetBorder : public LabelButtonBorder {
- public:
-  LabelButtonAssetBorder();
-
-  LabelButtonAssetBorder(const LabelButtonAssetBorder&) = delete;
-  LabelButtonAssetBorder& operator=(const LabelButtonAssetBorder&) = delete;
-
-  ~LabelButtonAssetBorder() override;
-
-  // Returns the default insets.
-  static gfx::Insets GetDefaultInsets();
-
-  // Overridden from LabelButtonBorder:
-  bool PaintsButtonState(bool focused, Button::ButtonState state) override;
-
-  // Overridden from Border:
-  void Paint(const View& view, gfx::Canvas* canvas) override;
-  gfx::Size GetMinimumSize() const override;
-
-  // Get or set the painter used for the specified |focused| button |state|.
-  // LabelButtonAssetBorder takes and retains ownership of |painter|.
-  Painter* GetPainter(bool focused, Button::ButtonState state);
-  void SetPainter(bool focused,
-                  Button::ButtonState state,
-                  std::unique_ptr<Painter> painter);
-
- private:
-  // The painters used for each unfocused or focused button state.
-  std::array<std::array<std::unique_ptr<Painter>, Button::STATE_COUNT>, 2>
-      painters_;
 };
 
 }  // namespace views

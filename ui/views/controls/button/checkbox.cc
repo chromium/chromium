@@ -8,7 +8,6 @@
 
 #include <memory>
 #include <utility>
-#include <variant>
 
 #include "base/functional/bind.h"
 #include "third_party/skia/include/core/SkPath.h"
@@ -25,7 +24,6 @@
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/image/image_skia_operations.h"
 #include "ui/gfx/paint_vector_icon.h"
-#include "ui/native_theme/native_theme.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/animation/ink_drop_host.h"
@@ -290,15 +288,6 @@ int Checkbox::GetIconState(ButtonState for_state) const {
 void Checkbox::NotifyClick(const ui::Event& event) {
   SetChecked(!GetChecked());
   LabelButton::NotifyClick(event);
-}
-
-ui::NativeTheme::Part Checkbox::GetThemePart() const {
-  return ui::NativeTheme::kCheckbox;
-}
-
-void Checkbox::GetExtraParams(ui::NativeTheme::ExtraParams* params) const {
-  LabelButton::GetExtraParams(params);
-  std::get<ui::NativeTheme::ButtonExtraParams>(*params).checked = GetChecked();
 }
 
 void Checkbox::SetAndUpdateAccessibleDefaultActionVerb() {

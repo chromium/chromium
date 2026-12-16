@@ -40,7 +40,6 @@ class VIEWS_EXPORT RadioButton : public Checkbox {
 
   // Overridden from LabelButton:
   gfx::ImageSkia GetImage(ButtonState for_state) const override;
-  ui::NativeTheme::Part GetThemePart() const override;
 
   // Overridden from Checkbox:
   void SetChecked(bool checked) override;

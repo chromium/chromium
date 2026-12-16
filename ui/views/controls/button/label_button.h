@@ -26,7 +26,6 @@
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/layout/proposed_layout.h"
 #include "ui/views/metadata/view_factory.h"
-#include "ui/views/native_theme_delegate.h"
 #include "ui/views/style/typography.h"
 
 namespace actions {
@@ -44,9 +43,7 @@ class LabelButtonBorder;
 enum class PropertyEffects;
 
 // LabelButton is a button with text and an icon.
-class VIEWS_EXPORT LabelButton : public Button,
-                                 public NativeThemeDelegate,
-                                 public LayoutDelegate {
+class VIEWS_EXPORT LabelButton : public Button, public LayoutDelegate {
   METADATA_HEADER(LabelButton, Button)
 
  public:
@@ -162,17 +159,6 @@ class VIEWS_EXPORT LabelButton : public Button,
   void RemoveLayerFromRegions(ui::Layer* old_layer) override;
   std::unique_ptr<ActionViewInterface> GetActionViewInterface() override;
 
-  // NativeThemeDelegate:
-  ui::NativeTheme::Part GetThemePart() const override;
-  gfx::Rect GetThemePaintRect() const override;
-  ui::NativeTheme::State GetThemeState(
-      ui::NativeTheme::ExtraParams* params) const override;
-  const gfx::Animation* GetThemeAnimation() const override;
-  ui::NativeTheme::State GetBackgroundThemeState(
-      ui::NativeTheme::ExtraParams* params) const override;
-  ui::NativeTheme::State GetForegroundThemeState(
-      ui::NativeTheme::ExtraParams* params) const override;
-
   // LayoutDelegate:
   ProposedLayout CalculateProposedLayout(
       const SizeBounds& size_bounds) const override;
@@ -218,9 +204,6 @@ class VIEWS_EXPORT LabelButton : public Button,
 
   // Updates the background color, if the background color is state-sensitive.
   virtual void UpdateBackgroundColor() {}
-
-  // Fills |params| with information about the button.
-  virtual void GetExtraParams(ui::NativeTheme::ExtraParams* params) const;
 
   // Changes the visual styling to match changes in the default state.  Returns
   // the PropertyEffects triggered as a result.
