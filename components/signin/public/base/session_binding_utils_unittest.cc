@@ -47,6 +47,10 @@ TEST(SessionBindingUtilsTest, ParseSignatureAlgorithm) {
   EXPECT_EQ(ParseSignatureAlgorithm("ES256"), ECDSA_SHA256);
   EXPECT_EQ(ParseSignatureAlgorithm("RS256"), RSA_PKCS1_SHA256);
   EXPECT_EQ(ParseSignatureAlgorithm("ES384"), std::nullopt);
+  EXPECT_EQ(ParseSignatureAlgorithm("RS384"), std::nullopt);
+  EXPECT_EQ(ParseSignatureAlgorithm("PS256"), std::nullopt);
+  EXPECT_EQ(ParseSignatureAlgorithm("Ed25519"), std::nullopt);
+  EXPECT_EQ(ParseSignatureAlgorithm("ML-DSA-65"), std::nullopt);
   EXPECT_EQ(ParseSignatureAlgorithm("es256"), std::nullopt);
   EXPECT_EQ(ParseSignatureAlgorithm("WAT1"), std::nullopt);
   EXPECT_EQ(ParseSignatureAlgorithm(""), std::nullopt);

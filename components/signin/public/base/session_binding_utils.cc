@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/base64url.h"
+#include "base/containers/fixed_flat_set.h"
 #include "base/containers/span.h"
 #include "base/json/json_writer.h"
 #include "base/logging.h"
@@ -94,11 +95,15 @@ GURL RemoveQueryAndFragment(const GURL& original) {
 
 std::optional<crypto::sign::SignatureKind> ParseSignatureAlgorithm(
     std::string_view algorithm) {
-  const std::optional<crypto::sign::SignatureKind> parsed =
-      net::device_bound_sessions::FromJoseAlgorithm(algorithm);
   // TODO(crbug.com/595160219): Support ES384 in signin behind a flag.
-  if (parsed == crypto::sign::ECDSA_SHA256 ||
-      parsed == crypto::sign::RSA_PKCS1_SHA256) {
+  static constexpr auto kSupportedAlgorithms =
+      base::MakeFixedFlatSet<crypto::sign::SignatureKind>({
+          crypto::sign::ECDSA_SHA256,
+          crypto::sign::RSA_PKCS1_SHA256,
+      });
+  if (const std::optional<crypto::sign::SignatureKind> parsed =
+          net::device_bound_sessions::FromJoseAlgorithm(algorithm);
+      parsed && kSupportedAlgorithms.contains(*parsed)) {
     return parsed;
   }
   return std::nullopt;
