@@ -19,7 +19,6 @@ import type {Time, TimeDelta} from '//resources/mojo/mojo/public/mojom/base/time
 import type {BitmapN32} from '//resources/mojo/skia/public/mojom/bitmap.mojom-webui.js';
 import {AlphaType} from '//resources/mojo/skia/public/mojom/image_info.mojom-webui.js';
 import type {Origin} from '//resources/mojo/url/mojom/origin.mojom-webui.js';
-import type {Url} from '//resources/mojo/url/mojom/url.mojom-webui.js';
 
 import {Platform} from '../glic_api/glic_api.js';
 
@@ -87,18 +86,6 @@ export function bigIntFromClient(value: number): bigint;
 export function bigIntFromClient(value: number|undefined): bigint|null;
 export function bigIntFromClient(value: number|undefined): bigint|null {
   return value === undefined ? null : BigInt(value);
-}
-
-export function urlToClient(url: Url): string;
-export function urlToClient(url: Url|null): string|undefined;
-export function urlToClient(url: Url|null): string|undefined {
-  return url ?? undefined;
-}
-
-export function urlFromClient(url: string): Url;
-export function urlFromClient(url: string|undefined): Url|null;
-export function urlFromClient(url: string|undefined): Url|null {
-  return url ?? null;
 }
 
 export function originToClient(origin: Origin): string;

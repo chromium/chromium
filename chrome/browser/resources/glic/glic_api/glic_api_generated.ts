@@ -7,8 +7,8 @@
 // chrome/browser/resources/glic/glic_api_impl/generate.py
 
 import type {                                         //
-             ImageOriginAnnotations,                  //
              LegacyOrigin,                            //
+             NavigationConfirmationResponse,          //
              Point,                                   //
              Rect,                                    //
              ResponseStopCause,                       //
@@ -1725,6 +1725,13 @@ export declare interface AnnotatedPageData {
   metadata?: PageMetadata;
 }
 
+// Annotates an image, providing security relevant information about the origins
+// from which image is composed.
+//
+// Note: This will be updated in the future when we have a solution worked out
+// for annotating the captured screenshots.
+export declare interface ImageOriginAnnotations {}
+
 // The captured region with an ID.
 export declare interface PendingCapturedRegion {
   // The ID of the captured region.
@@ -1969,6 +1976,17 @@ export declare interface SelectAutofillSuggestionsDialogRequest {
 export declare interface FormFillingResponse {
   // The ID corresponding to the user selected suggestion.
   selectedSuggestionId: string;
+}
+
+export declare interface NavigationConfirmationRequest {
+  // ID of the actor's task.
+  taskId: number;
+  // Origin to request the actor navigate to.
+  navigationOrigin: LegacyOrigin;
+  // The WebClient must call this function to respond back to the browser when
+  // the confirmation request has a decision.
+  onConfirmationDecision(result: {response: NavigationConfirmationResponse}):
+      void;
 }
 
 // Request to show a Gmail OTP opt-in dialog.

@@ -243,7 +243,6 @@ struct SelectAutofillSuggestionsDialogRequest {
   // }): void;
 };
 
-// LINT.IfChange(SelectAutofillSuggestionsDialogErrorReason)
 enum SelectAutofillSuggestionsDialogErrorReason {
   // The hosting WebUI received the request, but the web client has not
   // subscribed to the request yet. We couldn't show the dialog in this case.
@@ -257,7 +256,6 @@ enum SelectAutofillSuggestionsDialogErrorReason {
   kNoActorTaskDelegate = 2,
 };
 
-// LINT.ThenChange(//chrome/browser/resources/glic/glic_api_impl/actor/actor_types.ts:SelectAutofillSuggestionsDialogErrorReason)
 // @generate glic_api
 // The chosen suggestion from the web client for a single form.
 struct FormFillingResponse {
@@ -303,10 +301,8 @@ union SelectAutofillSuggestionsDialogResult {
 // The response from the web client containing the chosen suggestions for each
 // form.
 struct SelectAutofillSuggestionsDialogResponse {
-  // @glic_ignore
   // The response is associated with the request that has the same task ID.
   int32 task_id;
-  // @glic_ignore
   // The result will be either an error or the selected suggestion responses.
   SelectAutofillSuggestionsDialogResult result;
 };
@@ -348,10 +344,19 @@ enum ConfirmationRequestErrorReason {
   kPreemptedByNewRequest = 1,
 };
 
+// @generate glic_api
 struct NavigationConfirmationRequest {
-  // The task ID that is checking the navigation.
+  // ID of the actor's task.
   int32 task_id;
+  // Origin to request the actor navigate to.
+  // @glic_type LegacyOrigin
   url.mojom.Origin navigation_origin;
+
+  // The WebClient must call this function to respond back to the browser when
+  // the confirmation request has a decision.
+  // @glic_ts_field onConfirmationDecision(result: {
+  //   response: NavigationConfirmationResponse
+  // }): void;
 };
 
 // Contains result of a navigation confirmation request.
@@ -360,7 +365,6 @@ struct NavigationConfirmationResponse {
   ConfirmationRequestResult result;
 };
 
-// LINT.IfChange(GmailOtpErrorReason)
 // Error reasons for why showing a Gmail OTP dialog failed.
 [Extensible]
 enum GmailOtpErrorReason {
@@ -368,8 +372,6 @@ enum GmailOtpErrorReason {
   // subscribed to the request yet. We couldn't show the dialog in this case.
   [Default] kRequestPromiseNoSubscriber = 0,
 };
-
-// LINT.ThenChange(//chrome/browser/resources/glic/glic_api_impl/actor/actor_types.ts:GmailOtpErrorReason)
 
 // @generate glic_api
 // Request to show a Gmail OTP opt-in dialog.

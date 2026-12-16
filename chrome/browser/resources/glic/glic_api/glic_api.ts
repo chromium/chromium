@@ -77,9 +77,12 @@ export import GmailOtpOptInRequest = generated.GmailOtpOptInRequest;
 export import GmailOtpOptInResponse = generated.GmailOtpOptInResponse;
 export import ImageBytesResult = generated.ImageBytesResult;
 export import ImageInfo = generated.ImageInfo;
+export import ImageOriginAnnotations = generated.ImageOriginAnnotations;
 export import InvocationPayload = generated.InvocationPayload;
 export import InvokeOptions = generated.InvokeOptions;
 export import MetaTag = generated.MetaTag;
+export import NavigationConfirmationRequest =
+    generated.NavigationConfirmationRequest;
 export import OnResponseStoppedDetails = generated.OnResponseStoppedDetails;
 export import OpenAuthTabOptions = generated.OpenAuthTabOptions;
 export import OpenAuthTabResponse = generated.OpenAuthTabResponse;
@@ -2042,15 +2045,6 @@ export declare interface ActuationLocalityState {
   actuationTabId?: string;
 }
 
-/**
- * Annotates an image, providing security relevant information about the origins
- * from which image is composed.
- *
- * Note: This will be updated in the future when we have a solution worked out
- * for annotating the captured screenshots.
- */
-export declare interface ImageOriginAnnotations {}
-
 /** Maps the ErrorWithReason.reasonType to the type of reason. */
 export declare interface ErrorReasonTypes {
   captureRegion: CaptureRegionErrorReason;
@@ -2255,18 +2249,6 @@ export declare interface UserConfirmationDialogRequest {
 export declare interface UserConfirmationDialogResponse {
   // The verdict of the user confirmation dialog.
   permissionGranted: boolean;
-}
-
-export declare interface NavigationConfirmationRequest {
-  // ID of the actor's task.
-  taskId: number;
-  // Origin to request the actor navigate to.
-  navigationOrigin: LegacyOrigin;
-
-  // The WebClient must call this function to respond back to the browser when
-  // the confirmation request has a decision.
-  onConfirmationDecision(result: {response: NavigationConfirmationResponse}):
-      void;
 }
 
 export declare interface NavigationConfirmationResponse {

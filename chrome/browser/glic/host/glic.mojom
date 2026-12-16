@@ -2565,9 +2565,13 @@ struct AnnotatedPageData {
   blink.mojom.PageMetadata? metadata;
 };
 
+// @generate glic_api
 // Annotates an image, providing security relevant information about the origins
 // from which image is composed.
-// TODO(crbug.com/380495633): Finalize and implement image annotations.
+//
+// Note: This will be updated in the future when we have a solution worked out
+// for annotating the captured screenshots.
+/// TODO(crbug.com/380495633): Finalize and implement image annotations.
 struct ImageOriginAnnotations {};
 
 // An encoded journal. This is an encoded perfetto protobuf.

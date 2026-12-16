@@ -18,6 +18,7 @@ import {                                               //
   TabFaviconHandlerReceiver,                           //
   TooltipImpressionType as TooltipImpressionTypeMojo,  //
   WebClientHandlerRemote,                              //
+  WebClientMode as WebClientModeMojo,                  //
   WebClientReceiver,                                   //
 } from '../glic.mojom-webui.js';
 import type {                                                          //
@@ -120,7 +121,7 @@ import {                                     //
   captureRegionResultToClient,               //
   clampPdfSizeLimit,                         //
   conversationInfoFromClient,                //
-  conversationStatusToMojo,                  //
+  conversationStatusFromClient,              //
   conversionSettings,                        //
   counterAbuseVerdictFromClient,             //
   createTabOptionsFromClient,                //
@@ -140,7 +141,6 @@ import {                                     //
   pageMetadataToClient,                      //
   panelOpeningDataToClient,                  //
   panelStateToClient,                        //
-  pinCandidateToClient,                      //
   pinTabsOptionsFromClient,                  //
   scriptToolRejectionFromClient,             //
   sendTabToSelfDeviceToClient,               //
@@ -152,9 +152,7 @@ import {                                     //
   tabDataToClient,                           //
   timeDeltaFromClient,                       //
   unpinTabsOptionsFromClient,                //
-  urlFromClient,                             //
   userProfileInfoToClientBase,               //
-  webClientModeToMojo,                       //
   zeroStateSuggestionsToClient,              //
 } from './conversions.js';
 import {GlicBrowserHostExperimentalTriggering} from './experimental_triggering/experimental_triggering_client.js';
@@ -245,7 +243,7 @@ export class GlicHostRegistryImpl implements GlicHostRegistry {
       const target = (e.target as HTMLElement)?.closest?.('a');
       if (target && target.getAttribute('target') === '_blank' && target.href) {
         e.preventDefault();
-        this.host?.getHandler().createTab(urlFromClient(target.href), {
+        this.host?.getHandler().createTab(target.href, {
           openInBackground: false,
           windowId: null,
         });
@@ -599,7 +597,8 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
     }
 
     const openPanelInfoMojo: OpenPanelInfoMojo = {
-      webClientMode: webClientModeToMojo(openPanelInfo?.startingMode),
+      webClientMode: enumFromClient(openPanelInfo?.startingMode) ??
+          WebClientModeMojo.kUnknown,
       panelSize: null,
       resizeDuration:
           timeDeltaFromClient(openPanelInfo?.resizeParams?.options?.durationMs),
@@ -794,8 +793,8 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
 
   async createTab(url: string, options: CreateTabOptions = {}):
       Promise<TabData> {
-    const response = await this.handler.createTab(
-        urlFromClient(url), createTabOptionsFromClient(options));
+    const response =
+        await this.handler.createTab(url, createTabOptionsFromClient(options));
     if (!response.tabData) {
       throw new Error('createTab: failed');
     }
@@ -805,7 +804,7 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
   async activateTabWithUrl(exactUrl: string, options: ActivateTabOptions = {}):
       Promise<TabData> {
     const response = await this.handler.activateTabWithUrl(
-        urlFromClient(exactUrl), activateTabOptionsFromClient(options));
+        exactUrl, activateTabOptionsFromClient(options));
     if (!response.tabData) {
       throw new Error('activateTabWithUrl: failed');
     }
@@ -932,7 +931,11 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
   }
 
   updateConversationStatus(status: ConversationStatus): void {
-    this.handler.updateConversationStatus(conversationStatusToMojo(status));
+    const converted = conversationStatusFromClient(status);
+    if (!converted) {
+      console.error('Invalid ConversationStatus', status);
+    }
+    this.handler.updateConversationStatus(converted ?? {idle: {}});
   }
 
   async getContextFromFocusedTab(options: TabContextOptions):
@@ -993,7 +996,8 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
   }
 
   onModeChange?(newMode: WebClientMode): void {
-    this.handler.onModeChange(webClientModeToMojo(newMode));
+    this.handler.onModeChange(
+        enumFromClient(newMode) ?? WebClientModeMojo.kUnknown);
   }
 
   onMicrophoneStatusChange?(status: MicrophoneStatus): void {
@@ -1370,9 +1374,9 @@ class GlicBrowserHostMetricsImpl implements GlicBrowserHostMetrics {
     this.handler.onInputFocused();
   }
 
-  onUserInputSubmitted(mode: number, promptType?: PromptType): void {
+  onUserInputSubmitted(mode: WebClientMode, promptType?: PromptType): void {
     this.handler.onUserInputSubmitted(
-        webClientModeToMojo(mode),
+        enumFromClient(mode) ?? WebClientModeMojo.kUnknown,
         enumFromClient(promptType) ?? PromptTypeMojo.kUnspecified);
   }
 
@@ -1685,7 +1689,8 @@ class PinCandidatesObservable extends ObservableValueImpl<PinCandidate[]>
   }
 
   onPinCandidatesChanged(candidates: PinCandidateMojo[]): void {
-    this.assignAndSignal(candidates.map(c => pinCandidateToClient(c)));
+    this.assignAndSignal(
+        candidates.map(c => ({tabData: tabDataToClient(c.tabData)})));
   }
 
   // Mark this observable as obsolete. It should not be used any further.

@@ -81,6 +81,7 @@ import {                                         //
   gmailOtpOptInResponseFromClient,               //
   idFromClient,                                  //
   idToClient,                                    //
+  navigationConfirmationRequestToClientBase,     //
   optionalToClient,                              //
   originToClient,                                //
   performActionsOptionsFromClient,               //
@@ -89,7 +90,6 @@ import {                                         //
   tabContextOptionsFromClient,                   //
   tabContextToClient,                            //
   taskOptionsFromClient,                         //
-  urlToClient,                                   //
 } from '../conversions.js';
 import {ErrorWithReasonImpl} from '../glic_client_common.js';
 import {rgbaImageToBlob} from '../image_utils.js';
@@ -360,7 +360,7 @@ export class GlicBrowserHostActor implements ActorClientInterface,
       return {
         tabId: idToClient(tabData.tabId),
         windowId: idToClient(tabData.windowId),
-        url: urlToClient(tabData.url),
+        url: tabData.url,
         title: optionalToClient(tabData.title),
       };
     }
@@ -504,8 +504,7 @@ export class GlicBrowserHostActor implements ActorClientInterface,
         return;
       }
       const requestWithCallback: NavigationConfirmationRequest = {
-        taskId: request.taskId,
-        navigationOrigin: originToClient(request.navigationOrigin),
+        ...navigationConfirmationRequestToClientBase(request),
         onConfirmationDecision: (result) => {
           resolve({
             response: {

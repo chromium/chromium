@@ -13,35 +13,29 @@ import type {                                                      //
              ActuationLocalityState as ActuationLocalityStateMojo, //
              AdditionalContext as AdditionalContextMojo,           //
              AdditionalContextPart as AdditionalContextPartMojo,   //
-             ConversationStatus as ConversationStatusMojo,         //
              FocusedTabData as FocusedTabDataMojo,                 //
              ImageBytesResult as ImageBytesResultMojo,             //
              InvokeOptions as InvokeOptionsMojo,                   //
              PanelOpeningData as PanelOpeningDataMojo,             //
-             PinCandidate as PinCandidateMojo,                     //
              TabContextResult as TabContextResultMojo,             //
              TabData as TabDataMojo,                               //
 } from '../glic.mojom-webui.js';
-import {WebClientMode as WebClientModeMojo} from '../glic.mojom-webui.js';
 import type {                        //
              ActuationLocalityState, //
              AdditionalContext,      //
              AdditionalContextPart,  //
-             ConversationStatus,     //
              FocusedTabData,         //
              ImageBytesResult,       //
              InvokeOptions,          //
              PanelOpeningData,       //
-             PinCandidate,           //
              TabContextOptions,      //
              TabContextResult,       //
              TabData,                //
 } from '../glic_api/glic_api.js';
-import {ActuationLocality, WebClientMode} from '../glic_api/glic_api.js';
+import {ActuationLocality} from '../glic_api/glic_api.js';
 import {                              //
   additionalContextPartToClientBase,  //
   additionalContextToClientBase,      //
-  conversationStatusFromClient,       //
   imageBytesResultToClientBase,       //
   invokeOptionsToClientBase,          //
   panelOpeningDataToClientBase,       //
@@ -88,13 +82,6 @@ export function tabDataToClient(tabData: TabDataMojo|null): TabData|undefined {
   return {
     ...tabDataToClientBase(tabData),
     favicon: favicon && getFavicon,
-  };
-}
-
-export function pinCandidateToClient(candidate: PinCandidateMojo):
-    PinCandidate {
-  return {
-    tabData: tabDataToClient(candidate.tabData),
   };
 }
 
@@ -186,30 +173,6 @@ export function imageBytesResultToClient(result: ImageBytesResultMojo):
     ...imageBytesResultToClientBase(result),
     bytes: buffer,
   };
-}
-
-export function conversationStatusToMojo(status: ConversationStatus):
-    ConversationStatusMojo {
-  const converted = conversationStatusFromClient(status);
-  if (converted) {
-    return converted;
-  }
-  console.error('Invalid ConversationStatus', status);
-  return {idle: {}};
-}
-
-// Legacy enum helper.
-
-export function webClientModeToMojo(mode: WebClientMode|undefined):
-    WebClientModeMojo {
-  switch (mode) {
-    case WebClientMode.AUDIO:
-      return WebClientModeMojo.kAudio;
-    case WebClientMode.TEXT:
-      return WebClientModeMojo.kText;
-    default:
-      return WebClientModeMojo.kUnknown;
-  }
 }
 
 // Structurally custom converters (non-generated API types).
