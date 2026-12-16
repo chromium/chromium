@@ -17,8 +17,8 @@
 #include "components/viz/common/surfaces/parent_local_surface_id_allocator.h"
 #include "components/viz/service/display/aggregated_frame.h"
 #include "components/viz/service/display/delegated_ink_point_pixel_test_helper.h"
+#include "components/viz/service/display/pixel_test.h"
 #include "components/viz/service/display/surface_aggregator.h"
-#include "components/viz/service/display/viz_pixel_test.h"
 #include "components/viz/service/frame_sinks/compositor_frame_sink_support.h"
 #include "components/viz/service/frame_sinks/frame_sink_manager_impl.h"
 #include "components/viz/service/surfaces/surface.h"
@@ -38,7 +38,7 @@ constexpr FrameSinkId kArbitraryRightFrameSinkId(4, 4);
 constexpr bool kIsRoot = true;
 constexpr bool kIsChildRoot = false;
 
-class SurfaceAggregatorPixelTest : public VizPixelTestWithParam {
+class SurfaceAggregatorPixelTest : public PixelTestWithParam {
  public:
   SurfaceAggregatorPixelTest()
       : manager_(FrameSinkManagerImpl::InitParams()),

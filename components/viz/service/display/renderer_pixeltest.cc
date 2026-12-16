@@ -44,9 +44,9 @@
 #include "components/viz/common/resources/shared_image_format_utils.h"
 #include "components/viz/common/switches.h"
 #include "components/viz/service/display/delegated_ink_point_pixel_test_helper.h"
+#include "components/viz/service/display/pixel_test.h"
 #include "components/viz/service/display/renderer_pixeltest_utils.h"
 #include "components/viz/service/display/software_renderer.h"
-#include "components/viz/service/display/viz_pixel_test.h"
 #include "components/viz/test/buildflags.h"
 #include "components/viz/test/test_in_process_context_provider.h"
 #include "components/viz/test/test_types.h"
@@ -74,13 +74,13 @@
 namespace viz {
 namespace {
 
-using RendererPixelTest = VizPixelTestWithParam;
+using RendererPixelTest = PixelTestWithParam;
 INSTANTIATE_TEST_SUITE_P(,
                          RendererPixelTest,
                          testing::ValuesIn(GetRendererTypes()),
                          testing::PrintToStringParamName());
 
-using GPURendererPixelTest = VizPixelTestWithParam;
+using GPURendererPixelTest = PixelTestWithParam;
 INSTANTIATE_TEST_SUITE_P(,
                          GPURendererPixelTest,
                          // TODO(crbug.com/40106226): Enable these tests for
@@ -1711,10 +1711,10 @@ TEST_P(RendererPixelTest, EnlargedRenderPassTextureWithAntiAliasing) {
 }
 
 class RenderPassBackingPixelTest
-    : public VizPixelTest,
+    : public PixelTest,
       public testing::WithParamInterface<std::tuple<RendererType, bool>> {
  public:
-  RenderPassBackingPixelTest() : VizPixelTest(std::get<0>(GetParam())) {
+  RenderPassBackingPixelTest() : PixelTest(std::get<0>(GetParam())) {
     feature_list_.InitAndEnableFeature(
         features::kRenderPassBackingLogicalBounds);
     device_viewport_size_ = gfx::Size(800, 600);
@@ -2248,10 +2248,10 @@ TEST_P(RendererPixelTest, RenderPassAndMaskForRoundedCornerMultiRadii) {
           0.6f)));
 }
 
-class RendererPixelTestWithBackdropFilter : public VizPixelTestWithParam {
+class RendererPixelTestWithBackdropFilter : public PixelTestWithParam {
  protected:
   void SetUp() override {
-    VizPixelTestWithParam::SetUp();
+    PixelTestWithParam::SetUp();
     filter_pass_layer_rect_ = gfx::Rect(device_viewport_size_);
     filter_pass_layer_rect_.Inset(gfx::Insets::TLBR(14, 12, 18, 16));
     backdrop_filter_bounds_ =
@@ -2792,9 +2792,9 @@ TEST_P(GPURendererPixelTest, BlendingWithoutAntiAliasing) {
                                  cc::AlphaDiscardingExactPixelComparator()));
 }
 
-class SoftwareRendererPixelTest : public VizPixelTest {
+class SoftwareRendererPixelTest : public PixelTest {
  public:
-  SoftwareRendererPixelTest() : VizPixelTest(RendererType::kSoftware) {}
+  SoftwareRendererPixelTest() : PixelTest(RendererType::kSoftware) {}
 };
 
 TEST_F(SoftwareRendererPixelTest, PictureDrawQuadIdentityScale) {
@@ -3444,7 +3444,7 @@ TEST_F(SoftwareRendererPixelTest, PictureDrawQuadNonIdentityScale) {
       cc::AlphaDiscardingExactPixelComparator()));
 }
 
-class RendererPixelTestWithFlippedOutputSurface : public VizPixelTestWithParam {
+class RendererPixelTestWithFlippedOutputSurface : public PixelTestWithParam {
  protected:
   gfx::SurfaceOrigin GetSurfaceOrigin() const override {
     return gfx::SurfaceOrigin::kTopLeft;
@@ -4260,11 +4260,11 @@ TEST_P(RendererPixelTest, BlurExpandsBounds) {
           .SetErrorPixelsPercentageLimit(28.f)));
 }
 
-class RendererPixelTestWithOverdrawFeedback : public VizPixelTestWithParam {
+class RendererPixelTestWithOverdrawFeedback : public PixelTestWithParam {
  protected:
   void SetUp() override {
     this->debug_settings_.show_overdraw_feedback = true;
-    VizPixelTestWithParam::SetUp();
+    PixelTestWithParam::SetUp();
   }
 };
 
@@ -4312,7 +4312,7 @@ INSTANTIATE_TEST_SUITE_P(,
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(
     RendererPixelTestWithOverdrawFeedback);
 
-class RendererPixelTestColorConversion : public VizPixelTestWithParam {
+class RendererPixelTestColorConversion : public PixelTestWithParam {
  public:
   RendererPixelTestColorConversion() {
     // Set a color space that is not suitable for blending to ensure we go

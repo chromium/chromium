@@ -13,8 +13,8 @@
 #include "components/viz/common/quads/aggregated_render_pass.h"
 #include "components/viz/common/quads/picture_draw_quad.h"
 #include "components/viz/common/quads/solid_color_draw_quad.h"
+#include "components/viz/service/display/pixel_test.h"
 #include "components/viz/service/display/renderer_pixeltest_utils.h"
-#include "components/viz/service/display/viz_pixel_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/geometry/mask_filter_info.h"
@@ -24,7 +24,7 @@
 namespace viz {
 namespace {
 
-class IntersectingQuadPixelTest : public VizPixelTestWithParam {
+class IntersectingQuadPixelTest : public PixelTestWithParam {
  protected:
   void SetupQuadStateAndRenderPass() {
     // This sets up a pair of draw quads. They are both rotated

@@ -20,7 +20,7 @@
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/viz/common/frame_sinks/copy_output_util.h"
 #include "components/viz/common/quads/compositor_render_pass.h"
-#include "components/viz/service/display/viz_pixel_test.h"
+#include "components/viz/service/display/pixel_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/libyuv/include/libyuv.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -34,18 +34,18 @@ namespace viz {
 namespace {
 
 class CopyOutputScalingPixelTest
-    : public VizPixelTest,
+    : public PixelTest,
       public testing::WithParamInterface<std::tuple<RendererType,
                                                     gfx::Vector2d,
                                                     gfx::Vector2d,
                                                     CopyOutputResult::Format>> {
  public:
-  CopyOutputScalingPixelTest() : VizPixelTest(std::get<0>(GetParam())) {}
+  CopyOutputScalingPixelTest() : PixelTest(std::get<0>(GetParam())) {}
 
   DirectRenderer* renderer() { return renderer_.get(); }
 
   void SetUp() override {
-    VizPixelTest::SetUp();
+    PixelTest::SetUp();
     scale_from_ = std::get<1>(GetParam());
     scale_to_ = std::get<2>(GetParam());
     result_format_ = std::get<3>(GetParam());

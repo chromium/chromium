@@ -37,6 +37,7 @@
 #include "gpu/config/gpu_finch_features.h"
 #include "skia/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gl/gl_implementation.h"
 #include "ui/gl/gl_switches.h"
 
 #if BUILDFLAG(SKIA_USE_DAWN)
@@ -53,10 +54,16 @@ void DeleteSharedImage(scoped_refptr<gpu::ClientSharedImage> shared_image,
 }
 }  // namespace
 
-PixelTest::PixelTest(GraphicsBackend backend)
+// static
+bool PixelTest::IsANGLEMetal() {
+  return gl::GetGLImplementationParts() ==
+         gl::GLImplementationParts(gl::ANGLEImplementation::kMetal);
+}
+
+PixelTest::PixelTest(RendererType type)
     : device_viewport_size_(gfx::Size(200, 200)),
       output_surface_client_(std::make_unique<cc::FakeOutputSurfaceClient>()),
-      graphics_backend_(backend) {
+      renderer_type_(type) {
   // Keep texture sizes exactly matching the bounds of the RenderPass to avoid
   // floating point badness in texcoords.
   renderer_settings_.dont_round_texture_sizes_for_pixel_tests = true;
@@ -68,10 +75,10 @@ PixelTest::PixelTest(GraphicsBackend backend)
   // Check if the graphics backend needs to initialize Vulkan, Dawn.
   bool init_vulkan = false;
   bool init_dawn = false;
-  if (backend == kSkiaVulkan) {
+  if (renderer_type_ == RendererType::kSkiaVk) {
     scoped_feature_list_.InitAndEnableFeature(features::kVulkan);
     init_vulkan = true;
-  } else if (backend == kSkiaGraphiteDawn) {
+  } else if (renderer_type_ == RendererType::kSkiaGraphiteDawn) {
     scoped_feature_list_.InitAndEnableFeature(features::kSkiaGraphite);
     auto* command_line = base::CommandLine::ForCurrentProcess();
     bool use_gpu = command_line->HasSwitch(::switches::kUseGpuInTests);
@@ -112,6 +119,23 @@ PixelTest::PixelTest(GraphicsBackend backend)
 }
 
 PixelTest::~PixelTest() = default;
+
+void PixelTest::SetUp() {
+  switch (renderer_type_) {
+    case RendererType::kSoftware:
+      SetUpSoftwareRenderer();
+      break;
+    case RendererType::kSkiaGL:
+    case RendererType::kSkiaVk:
+    case RendererType::kSkiaGraphiteDawn:
+      SetUpSkiaRenderer(GetSurfaceOrigin());
+      break;
+  }
+}
+
+gfx::SurfaceOrigin PixelTest::GetSurfaceOrigin() const {
+  return gfx::SurfaceOrigin::kBottomLeft;
+}
 
 void PixelTest::RenderReadbackTargetAndAreaToResultBitmap(
     AggregatedRenderPassList* pass_list,
@@ -355,5 +379,7 @@ void PixelTest::FinishSetup() {
   CHECK_EQ(result, gpu::ContextResult::kSuccess);
   child_resource_provider_ = std::make_unique<ClientResourceProvider>();
 }
+
+PixelTestWithParam::PixelTestWithParam() : PixelTest(GetParam()) {}
 
 }  // namespace viz

@@ -12,8 +12,8 @@
 #include "components/viz/common/quads/aggregated_render_pass.h"
 #include "components/viz/common/quads/solid_color_draw_quad.h"
 #include "components/viz/service/display/delegated_ink_point_pixel_test_helper.h"
+#include "components/viz/service/display/pixel_test.h"
 #include "components/viz/service/display/renderer_pixeltest_utils.h"
-#include "components/viz/service/display/viz_pixel_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/geometry/mask_filter_info.h"
@@ -23,7 +23,7 @@
 namespace viz {
 namespace {
 
-class DelegatedInkTest : public VizPixelTestWithParam,
+class DelegatedInkTest : public PixelTestWithParam,
                          public DelegatedInkPointPixelTestHelper {
  public:
   void SetUp() override {
@@ -31,15 +31,15 @@ class DelegatedInkTest : public VizPixelTestWithParam,
     // delegated ink trail damage rect is wrong, because the whole frame is
     // always redrawn otherwise.
     renderer_settings_.partial_swap_enabled = true;
-    VizPixelTestWithParam::SetUp();
-    EXPECT_TRUE(VizPixelTestWithParam::renderer_->use_partial_swap());
+    PixelTestWithParam::SetUp();
+    EXPECT_TRUE(PixelTestWithParam::renderer_->use_partial_swap());
 
-    SetRendererAndCreateInkRenderer(VizPixelTestWithParam::renderer_.get());
+    SetRendererAndCreateInkRenderer(PixelTestWithParam::renderer_.get());
   }
 
   void TearDown() override {
     DropRenderer();
-    VizPixelTestWithParam::TearDown();
+    PixelTestWithParam::TearDown();
   }
 
   std::unique_ptr<AggregatedRenderPass> CreateTestRootRenderPass(

@@ -10,12 +10,8 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
-#include "base/memory/shared_memory_mapping.h"
-#include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
-#include "build/build_config.h"
 #include "cc/test/pixel_comparator.h"
-#include "cc/trees/layer_tree_settings.h"
 #include "components/viz/client/client_resource_provider.h"
 #include "components/viz/common/gpu/raster_context_provider.h"
 #include "components/viz/common/quads/compositor_render_pass.h"
@@ -24,11 +20,10 @@
 #include "components/viz/service/display/skia_renderer.h"
 #include "components/viz/service/display/software_renderer.h"
 #include "components/viz/test/test_gpu_service_holder.h"
-#include "gpu/command_buffer/service/shared_image/shared_image_manager.h"
-#include "gpu/command_buffer/service/sync_point_manager.h"
-#include "gpu/ipc/in_process_command_buffer.h"
+#include "components/viz/test/test_types.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/gl/gl_implementation.h"
 
 namespace cc {
 class FakeOutputSurfaceClient;
@@ -40,22 +35,52 @@ class DirectRenderer;
 class DisplayResourceProvider;
 class GpuServiceImpl;
 
+// Viz pixel test base class. When SetUp() is called the appropriate
+// DirectRenderer implementation is initialized based on RendererType
+// parameter passed to the constructor.
+//
+// Use PixelTestWithParam as a parameterized test base class to run the same
+// test with different renderers/graphics backends. If a test requires multiple
+// parameters then PixelTest is the appropriate base class. One of the
+// parameters would be passed to the PixelTest constructor to select the
+// RendererType.
 class PixelTest : public testing::Test {
- protected:
-  // Some graphics backends require command line or base::Feature initialization
-  // which must occur in the constructor to avoid potential races.
-  enum GraphicsBackend {
-    // The pixel test will be initialized for software or GL renderers. No work
-    // needs to be done in the constructor.
-    kDefault,
-    // SkiaRenderer with the Vulkan backend will be used.
-    kSkiaVulkan,
-    // SkiaRenderer with the Skia Graphite on Dawn will be used.
-    kSkiaGraphiteDawn,
-  };
+ public:
+  static constexpr char kGraphiteStr[] = "_graphite";
+  static constexpr char kANGLEMetalStr[] = "_angle_metal";
 
-  explicit PixelTest(GraphicsBackend backend = kDefault);
+  static bool IsANGLEMetal();
+
+  explicit PixelTest(RendererType type);
   ~PixelTest() override;
+
+  // testing::Test implementation.
+  void SetUp() override;
+  void TearDown() override;
+
+  RendererType renderer_type() const { return renderer_type_; }
+
+  const char* renderer_str() const {
+    switch (renderer_type_) {
+      case RendererType::kSoftware:
+        return "software";
+      case RendererType::kSkiaGL:
+      case RendererType::kSkiaVk:
+        return "skia";
+      case RendererType::kSkiaGraphiteDawn:
+        return "graphite";
+    }
+  }
+
+  bool is_software_renderer() const {
+    return renderer_type_ == RendererType::kSoftware;
+  }
+  bool is_skia_graphite() const {
+    return renderer_type_ == RendererType::kSkiaGraphiteDawn;
+  }
+
+ protected:
+  virtual gfx::SurfaceOrigin GetSurfaceOrigin() const;
 
   bool RunPixelTest(AggregatedRenderPassList* pass_list,
                     const base::FilePath& ref_file,
@@ -86,10 +111,6 @@ class PixelTest : public testing::Test {
       const gfx::Rect* copy_rect);
 
   GpuServiceImpl* gpu_service() { return gpu_service_holder_->gpu_service(); }
-
-  gpu::CommandBufferTaskExecutor* task_executor() {
-    return gpu_service_holder_->task_executor();
-  }
 
   // Copies the contents of |source| into a software-backed TransferableResource
   // and imports that resource into `context_provider`.
@@ -127,16 +148,9 @@ class PixelTest : public testing::Test {
   // should be in the coordinate space of the output bitmap.
   TrackedElementRects result_tracked_element_rects_;
 
+ private:
   void SetUpSkiaRenderer(gfx::SurfaceOrigin output_surface_origin);
   void SetUpSoftwareRenderer();
-
-  void TearDown() override;
-
-  bool use_skia_graphite() const {
-    return graphics_backend_ == GraphicsBackend::kSkiaGraphiteDawn;
-  }
-
- private:
   void FinishSetup();
 
   // Render |pass_list| and readback the |copy_rect| portion of |target| to
@@ -149,8 +163,15 @@ class PixelTest : public testing::Test {
   void ReadbackResult(base::OnceClosure quit_run_loop,
                       std::unique_ptr<CopyOutputResult> result);
 
+  const RendererType renderer_type_;
   std::unique_ptr<gl::DisableNullDrawGLBindings> enable_pixel_output_;
-  GraphicsBackend graphics_backend_ = GraphicsBackend::kDefault;
+};
+
+// Parameterized test helper with a single RendererType parameter.
+class PixelTestWithParam : public PixelTest,
+                           public testing::WithParamInterface<RendererType> {
+ public:
+  PixelTestWithParam();
 };
 
 }  // namespace viz

@@ -24,8 +24,8 @@
 #include "components/viz/common/quads/debug_border_draw_quad.h"
 #include "components/viz/common/quads/solid_color_draw_quad.h"
 #include "components/viz/common/quads/tile_draw_quad.h"
+#include "components/viz/service/display/pixel_test.h"
 #include "components/viz/service/display/software_output_device.h"
-#include "components/viz/service/display/viz_pixel_test.h"
 #include "gpu/command_buffer/client/client_shared_image.h"
 #include "gpu/command_buffer/client/shared_image_interface.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -74,13 +74,13 @@ SkBitmap GenerateExpectedImage(
   return bitmap;
 }
 
-class SoftwareRendererTest : public VizPixelTest {
+class SoftwareRendererTest : public PixelTest {
  public:
-  SoftwareRendererTest() : VizPixelTest(RendererType::kSoftware) {}
+  SoftwareRendererTest() : PixelTest(RendererType::kSoftware) {}
 
   void SetUp() override {
     this->device_viewport_size_ = gfx::Size(100, 100);
-    VizPixelTest::SetUp();
+    PixelTest::SetUp();
   }
 
   DisplayResourceProvider* resource_provider() const {

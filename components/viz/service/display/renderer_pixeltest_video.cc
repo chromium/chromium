@@ -27,8 +27,8 @@
 #include "components/viz/common/quads/picture_draw_quad.h"
 #include "components/viz/common/quads/solid_color_draw_quad.h"
 #include "components/viz/common/quads/texture_draw_quad.h"
+#include "components/viz/service/display/pixel_test.h"
 #include "components/viz/service/display/renderer_pixeltest_utils.h"
-#include "components/viz/service/display/viz_pixel_test.h"
 #include "components/viz/test/buildflags.h"
 #include "media/base/media_switches.h"
 #include "media/base/video_frame.h"
@@ -318,10 +318,10 @@ class TestVideoFrameBuilder {
   scoped_refptr<media::VideoFrame> video_frame_;
 };
 
-class IntersectingMultiplanarVideoQuadPixelTest : public VizPixelTestWithParam {
+class IntersectingMultiplanarVideoQuadPixelTest : public PixelTestWithParam {
  public:
   void SetUp() override {
-    VizPixelTestWithParam::SetUp();
+    PixelTestWithParam::SetUp();
     constexpr bool kUseGpuMemoryBufferResources = false;
     constexpr int kMaxResourceSize = 10000;
 
@@ -340,7 +340,7 @@ class IntersectingMultiplanarVideoQuadPixelTest : public VizPixelTestWithParam {
   void TearDown() override {
     video_resource_updater_.reset();
     video_resource_updater2_.reset();
-    VizPixelTest::TearDown();
+    PixelTest::TearDown();
   }
 
  protected:
@@ -492,16 +492,11 @@ TEST_P(IntersectingMultiplanarVideoQuadPixelTest, Y16VideoQuads) {
                                    baseline);
 }
 
-class VideoRendererPixelTestBase : public VizPixelTest {
+class VideoRendererPixelTestBase : public PixelTest {
  public:
-  explicit VideoRendererPixelTestBase(RendererType type) : VizPixelTest(type) {}
+  explicit VideoRendererPixelTestBase(RendererType type) : PixelTest(type) {}
 
  protected:
-  // Include the protected member variables from the parent class.
-  using PixelTest::child_context_provider_;
-  using PixelTest::child_resource_provider_;
-  using PixelTest::resource_provider_;
-
   void CreateEdgeBleedPass(media::VideoPixelFormat format,
                            const gfx::ColorSpace& color_space,
                            AggregatedRenderPassList* pass_list) {
@@ -546,7 +541,7 @@ class VideoRendererPixelTestBase : public VizPixelTest {
   }
 
   void SetUp() override {
-    VizPixelTest::SetUp();
+    PixelTest::SetUp();
     constexpr bool kUseGpuMemoryBufferResources = false;
     constexpr int kMaxResourceSize = 10000;
     video_resource_updater_ = std::make_unique<media::VideoResourceUpdater>(
@@ -557,7 +552,7 @@ class VideoRendererPixelTestBase : public VizPixelTest {
 
   void TearDown() override {
     video_resource_updater_ = nullptr;
-    VizPixelTest::TearDown();
+    PixelTest::TearDown();
   }
 
   std::unique_ptr<media::VideoResourceUpdater> video_resource_updater_;

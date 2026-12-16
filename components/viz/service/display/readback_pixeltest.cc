@@ -29,7 +29,7 @@
 #include "components/viz/common/frame_sinks/copy_output_util.h"
 #include "components/viz/common/gpu/context_provider.h"
 #include "components/viz/common/resources/shared_image_format.h"
-#include "components/viz/service/display/viz_pixel_test.h"
+#include "components/viz/service/display/pixel_test.h"
 #include "components/viz/service/display_embedder/skia_output_surface_impl.h"
 #include "components/viz/service/gl/gpu_service_impl.h"
 #include "components/viz/test/buildflags.h"
@@ -307,9 +307,9 @@ std::vector<uint8_t> GeneratePixels(size_t num_bytes,
 }  // namespace
 
 // Superclass providing common functionality to ReadbackPixelTest variants.
-class ReadbackPixelTest : public VizPixelTest {
+class ReadbackPixelTest : public PixelTest {
  public:
-  explicit ReadbackPixelTest(RendererType type) : VizPixelTest(type) {}
+  explicit ReadbackPixelTest(RendererType type) : PixelTest(type) {}
 
   bool ScaleByHalf() const {
     DCHECK(is_initialized_);
@@ -365,7 +365,7 @@ class ReadbackPixelTest : public VizPixelTest {
   void SetUpReadbackPixeltest(bool scale_by_half) {
     DCHECK(!is_initialized_);
 
-    VizPixelTest::SetUp();
+    PixelTest::SetUp();
 
     scale_by_half_ = scale_by_half;
 
