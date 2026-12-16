@@ -102,7 +102,6 @@
 #import "ios/chrome/browser/fullscreen/coordinator/fullscreen_coordinator.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/incognito_reauth/ui_bundled/incognito_reauth_mediator.h"
 #import "ios/chrome/browser/incognito_reauth/ui_bundled/incognito_reauth_scene_agent.h"
 #import "ios/chrome/browser/infobars/model/infobar_ios.h"
@@ -431,7 +430,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   MainToolbarCoordinator* _toolbarCoordinator;
   BrowserOmniboxStateProvider* _browserOmniboxStateProvider;
   SideSwipeCoordinator* _sideSwipeCoordinator;
-  raw_ptr<FullscreenController> _fullscreenController;
   BookmarksCoordinator* _bookmarksCoordinator;
   CredentialProviderPromoCoordinator* _credentialProviderPromoCoordinator;
   // Used to display the legacy Voice Search UI.
@@ -911,7 +909,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
     prerenderBrowserAgent->SetDelegate(self);
   }
 
-  _fullscreenController = FullscreenController::FromBrowser(browser);
   _layoutGuideCenter = LayoutGuideCenterForBrowser(browser);
   _webNavigationBrowserAgent = WebNavigationBrowserAgent::FromBrowser(browser);
   _urlLoadingBrowserAgent = UrlLoadingBrowserAgent::FromBrowser(browser);
@@ -1018,7 +1015,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   _viewControllerDependencies.bookmarksCoordinator = _bookmarksCoordinator;
   _viewControllerDependencies.fullscreenBrowserAgent =
       FullscreenBrowserAgent::FromBrowser(browser);
-  _viewControllerDependencies.fullscreenController = _fullscreenController;
   _viewControllerDependencies.browserCoordinatorHandler =
       HandlerForProtocol(_dispatcher, BrowserCoordinatorCommands);
   _viewControllerDependencies.textZoomHandler =
@@ -1124,7 +1120,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   [_toolbarAccessoryPresenter disconnect];
   _toolbarAccessoryPresenter = nil;
 
-  _fullscreenController = nullptr;
 
   [self.popupMenuCoordinator stop];
   self.popupMenuCoordinator = nil;

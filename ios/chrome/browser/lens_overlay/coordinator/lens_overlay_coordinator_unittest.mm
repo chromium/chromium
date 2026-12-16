@@ -21,7 +21,6 @@
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/browser/autocomplete/model/autocomplete_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/lens_overlay/model/lens_overlay_tab_helper.h"
 #import "ios/chrome/browser/lens_overlay/ui/lens_overlay_consent_view_controller.h"
 #import "ios/chrome/browser/lens_overlay/ui/lens_overlay_container_view_controller.h"
@@ -168,7 +167,6 @@ class LensOverlayCoordinatorTest : public PlatformTest {
     // FullscreenController depends on ToolbarsSizeBrowserAgent, so the agent
     // must be created first. Please maintain this order.
     ToolbarsSizeBrowserAgent::CreateForBrowser(browser);
-    FullscreenController::CreateForBrowser(browser);
     FullscreenBrowserAgent::CreateForBrowser(browser);
 
     // LensOverlayCoordinator
@@ -262,11 +260,6 @@ class LensOverlayCoordinatorTest : public PlatformTest {
     // Mark the only web state as active.
     browser->GetWebStateList()->InsertWebState(std::move(web_state));
     browser->GetWebStateList()->ActivateWebStateAt(0);
-
-    // Increment the fullscreen disabled counter.
-    FullscreenController* fullscreen_controller =
-        FullscreenController::FromBrowser(browser);
-    fullscreen_controller->IncrementDisabledCounter();
 
     // Log in with a fake identity.
     id<SystemIdentity> identity = [FakeSystemIdentity fakeIdentity1];

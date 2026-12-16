@@ -316,7 +316,6 @@ source_set("unit_tests") {
     "//ios/chrome/browser/feature_engagement/model",
     "//ios/chrome/browser/fullscreen/model",
     "//ios/chrome/browser/fullscreen/public:metrics",
-    "//ios/chrome/browser/fullscreen/ui_bundled/test",
     "//ios/chrome/browser/geolocation/model",
     "//ios/chrome/browser/intelligence/actor/coordinator:actor_task_data_source",
     "//ios/chrome/browser/intelligence/actor/model",

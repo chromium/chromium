@@ -30,7 +30,6 @@
 @class BrowserLayoutState;
 @protocol FindInPageCommands;
 class FullscreenBrowserAgent;
-class FullscreenController;
 @protocol GeminiCommands;
 @protocol HelpCommands;
 @protocol IncognitoReauthCommands;
@@ -61,7 +60,6 @@ struct BrowserViewControllerDependencies {
   SideSwipeCoordinator* sideSwipeCoordinator;
   BookmarksCoordinator* bookmarksCoordinator;
   raw_ptr<FullscreenBrowserAgent> fullscreenBrowserAgent;
-  raw_ptr<FullscreenController> fullscreenController;
   id<BrowserCoordinatorCommands> browserCoordinatorHandler;
   id<TextZoomCommands> textZoomHandler;
   id<HelpCommands> helpHandler;

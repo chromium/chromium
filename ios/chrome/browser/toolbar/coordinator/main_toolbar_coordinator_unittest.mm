@@ -12,7 +12,6 @@
 #import "components/omnibox/browser/omnibox_pref_names.h"
 #import "ios/chrome/browser/autocomplete/model/autocomplete_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/infobars/model/infobar_badge_tab_helper.h"
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
@@ -272,7 +271,6 @@ class MainToolbarCoordinatorTest : public PlatformTest {
     WebNavigationBrowserAgent::CreateForBrowser(browser);
     // FullscreenController depends on ToolbarsSizeBrowserAgent, so the agent
     ToolbarsSizeBrowserAgent::CreateForBrowser(browser);
-    FullscreenController::CreateForBrowser(browser);
     FullscreenBrowserAgent::CreateForBrowser(browser);
   }
 

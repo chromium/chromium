@@ -38,7 +38,6 @@
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer_bridge.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_element.h"
 #import "ios/chrome/browser/incognito_reauth/ui_bundled/incognito_reauth_constants.h"
 #import "ios/chrome/browser/incognito_reauth/ui_bundled/incognito_reauth_scene_agent.h"
@@ -334,8 +333,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
 // Command handler for find in page commands.
 @property(nonatomic, weak) id<FindInPageCommands> findInPageCommandsHandler;
 
-// The FullscreenController.
-@property(nonatomic, assign) FullscreenController* fullscreenController;
 
 // Coordinator of primary and secondary toolbars.
 @property(nonatomic, strong) MainToolbarCoordinator* toolbarCoordinator;
@@ -378,12 +375,11 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
 @end
 
 @implementation BrowserViewController {
-  raw_ptr<FullscreenController> _fullscreenController;
   // The layout state of the browser, which tells whether the tab strip shares
   // the status band.
   __weak BrowserLayoutState* _browserLayoutState;
-  // The top safe area inset when the refactored fullscreen engine's obscured
-  // inset range was last updated.
+  // The top safe area inset when the fullscreen obscured inset range was last
+  // updated.
   CGFloat _reportedTopInset;
 }
 
@@ -433,7 +429,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
     _browserLayoutState = dependencies.browserLayoutState;
 
     self.inNewTabAnimation = NO;
-    self.fullscreenController = dependencies.fullscreenController;
     _footerFullscreenProgress = 1.0;
 
     _fullscreenBrowserAgent = dependencies.fullscreenBrowserAgent;
@@ -473,14 +468,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
 }
 
 #pragma mark - Private Properties
-
-- (FullscreenController*)fullscreenController {
-  return _fullscreenController.get();
-}
-
-- (void)setFullscreenController:(FullscreenController*)fullscreenController {
-  _fullscreenController = fullscreenController;
-}
 
 - (BOOL)isContentAreaObstructed {
   return _visibilityState ==
@@ -827,9 +814,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
     completion();
   } else {
     self.inNewTabAnimation = YES;
-    // Exit fullscreen if needed.
-    self.fullscreenController->ExitFullscreen(
-        FullscreenModeTransitionTrigger::kForcedByCode);
     const CGFloat kAnimatedViewSize = 50;
     BackgroundTabAnimationView* animatedView =
         [[BackgroundTabAnimationView alloc]
@@ -852,7 +836,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   DCHECK(!_isShutdown);
   _isShutdown = YES;
 
-  _fullscreenController = nullptr;
   _fullscreenBrowserAgentObserverBridge = nullptr;
   _fullscreenBrowserAgent = nullptr;
 
@@ -1937,8 +1920,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
     [self updateNTPConstraints];
   }
 
-  self.fullscreenController->BrowserTraitCollectionChangedBegin();
-
   const CGFloat secondaryToolbarHeightWithInset =
       [self secondaryToolbarHeightWithInset];
   if (self.currentWebState) {
@@ -1975,8 +1956,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   if (IsPageActionMenuEnabled()) {
     [self.geminiHandler updateFloatyWithTraitCollection:self.traitCollection];
   }
-
-  self.fullscreenController->BrowserTraitCollectionChangedEnd();
 }
 
 // On iOS 26, returns the top inset with corner adaptation in windowed mode,
@@ -2100,37 +2079,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
 }
 
 #pragma mark - ** Protocol Implementations and Helpers **
-
-#pragma mark - Helpers
-
-- (UIEdgeInsets)snapshotEdgeInsetsForWebState:(web::WebState*)webState {
-  UIEdgeInsets maxViewportInsets =
-      self.fullscreenController->GetMaxViewportInsets();
-
-  if (IsVisibleURLNewTabPage(webState)) {
-    // If the NTP is active, then it's used as the base view for snapshotting.
-    // When the tab strip is visible, or for the incognito NTP, the NTP is laid
-    // out between the toolbars, so it should not be inset while snapshotting.
-    if (CanShowTabStrip(self) || _isOffTheRecord) {
-      return UIEdgeInsetsZero;
-    }
-
-    // For the regular NTP without tab strip, it sits above the bottom toolbar
-    // but, since it is displayed as full-screen at the top, it requires maximum
-    // viewport insets.
-    maxViewportInsets.bottom = 0;
-    return maxViewportInsets;
-  } else {
-    // If the NTP is inactive, the WebState's view is used as the base view for
-    // snapshotting.  If fullscreen is implemented by resizing the scroll view,
-    // then the WebState view is already laid out within the visible viewport
-    // and doesn't need to be inset.  If fullscreen uses the content inset, then
-    // the WebState view is laid out fullscreen and should be inset by the
-    // viewport insets.
-    return self.fullscreenController->ResizesScrollView() ? UIEdgeInsetsZero
-                                                          : maxViewportInsets;
-  }
-}
 
 // Makes the content of the current tab (the NTP or the WebView) first
 // responder. Returns whether it became first responder.
@@ -2562,10 +2510,10 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
                             afterScreenUpdates:NO
                                  withCapInsets:UIEdgeInsetsZero];
 
-  SwipeView* swipeView = [[SwipeView alloc]
-      initWithFrame:CGRect{CGPointZero, contentFrame.size}
-          topMargin:[self snapshotEdgeInsetsForWebState:webState].top
-       bottomMargin:[self snapshotEdgeInsetsForWebState:webState].bottom];
+  SwipeView* swipeView =
+      [[SwipeView alloc] initWithFrame:CGRect{CGPointZero, contentFrame.size}
+                             topMargin:0
+                          bottomMargin:0];
 
   [swipeView setTopToolbarImage:topToolbarImage];
   [swipeView setBottomToolbarImage:bottomToolbarImage];

@@ -10,7 +10,7 @@
 #import "components/feature_engagement/public/tracker.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/coordinator/gemini_first_run_mediator.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/coordinator/gemini_first_run_mediator_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration.h"
@@ -29,6 +29,7 @@
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
@@ -442,7 +443,11 @@
     // Ensures toolbar is expanded. If the toolbar is not fully expanded, the AI
     // Hub In-Product Help (IPH) bubble will be misaligned from using anchor
     // points relative to a partially expanded toolbar.
-    FullscreenController::FromBrowser(self.browser)->ExitFullscreen();
+    id<FullscreenCommands> fullscreenHandler = HandlerForProtocol(
+        self.browser->GetCommandDispatcher(), FullscreenCommands);
+    [fullscreenHandler
+        exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+                         animated:YES];
   }
 }
 

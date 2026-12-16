@@ -87,7 +87,6 @@ specific_include_rules = {
     "+ios/chrome/browser/shared/ui/elements/windowed_container_view.h",
   ],
   "^sad_tab_tab_helper.mm": [
-    "+ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h",
     "+ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h",
   ],
   "^web_state_delegate_browser_agent.h": [

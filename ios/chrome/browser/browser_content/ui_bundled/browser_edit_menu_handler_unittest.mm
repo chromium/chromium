@@ -428,7 +428,6 @@ TEST_F(BrowserEditMenuHandlerTest, CheckCustomizedMenuDescription) {
       [[PartialTranslateMediator alloc]
           initWithBaseViewController:base_view_controller_
                          prefService:profile_->GetPrefs()
-                fullscreenController:nullptr
                            incognito:NO];
 
   id scene_handler = OCMProtocolMock(@protocol(SceneCommands));

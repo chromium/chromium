@@ -26,25 +26,10 @@ source_set("scoped_force_fullscreen") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [
-    "fullscreen_metrics_unittest.mm",
-    "scoped_force_fullscreen_unittest.mm",
-  ]
+  sources = [ "scoped_force_fullscreen_unittest.mm" ]
   deps = [
-    ":metrics",
     ":scoped_force_fullscreen",
-    "//base/test:test_support",
-    "//ios/chrome/browser/fullscreen/ui_bundled:internal",
-    "//ios/chrome/browser/fullscreen/ui_bundled:ui",
-    "//ios/chrome/browser/fullscreen/ui_bundled/test",
-    "//ios/chrome/browser/shared/model/browser/test:test_support",
-    "//ios/chrome/browser/shared/model/profile/test",
-    "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/chrome/browser/shared/public/commands",
-    "//ios/chrome/browser/toolbar/legacy/ui_bundled/fullscreen",
-    "//ios/chrome/browser/web/model/web_view_proxy",
-    "//ios/web/common",
-    "//ios/web/public/test/fakes",
     "//testing/gtest",
   ]
 }

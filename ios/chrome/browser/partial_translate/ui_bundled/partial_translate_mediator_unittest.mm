@@ -161,7 +161,6 @@ class PartialTranslateMediatorTest : public PlatformTest {
     mediator_ = [[PartialTranslateMediator alloc]
         initWithBaseViewController:base_view_controller_
                        prefService:profile_->GetSyncablePrefs()
-              fullscreenController:nullptr
                          incognito:NO];
     mediator_.alertDelegate = fake_alert_controller_;
     mediator_.browserHandler = mock_browser_coordinator_commands_handler_;
@@ -244,7 +243,6 @@ TEST_F(PartialTranslateMediatorTest, IncognitoSupportedSuccess) {
   PartialTranslateMediator* mediator = [[PartialTranslateMediator alloc]
       initWithBaseViewController:base_view_controller_
                      prefService:profile_->GetSyncablePrefs()
-            fullscreenController:nullptr
                        incognito:YES];
   base::HistogramTester histogram_tester;
   LoadPageAndSelectSize(10);
@@ -268,7 +266,6 @@ TEST_F(PartialTranslateMediatorTest, IncognitoNotSupported) {
   PartialTranslateMediator* mediator = [[PartialTranslateMediator alloc]
       initWithBaseViewController:base_view_controller_
                      prefService:profile_->GetSyncablePrefs()
-            fullscreenController:nullptr
                        incognito:YES];
   EXPECT_FALSE([mediator shouldInstallPartialTranslate]);
 }

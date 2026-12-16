@@ -23,7 +23,7 @@
 #import "components/feature_engagement/test/mock_tracker.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/test/test_fullscreen_controller.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/coordinator/gemini_first_run_mediator_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_view_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_first_run_page_view_controller.h"
@@ -41,6 +41,7 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
@@ -93,7 +94,6 @@ class GeminiFirstRunCoordinatorTest : public PlatformTest {
     browser_list_ = BrowserListFactory::GetForProfile(personal_profile);
     browser_list_->AddBrowser(browser_.get());
     FullscreenBrowserAgent::CreateForBrowser(browser_.get());
-    TestFullscreenController::CreateForBrowser(browser_.get());
     UrlLoadingNotifierBrowserAgent::CreateForBrowser(browser_.get());
     FakeUrlLoadingBrowserAgent::InjectForBrowser(browser_.get());
     GeminiBrowserAgent::CreateForBrowser(
@@ -103,10 +103,13 @@ class GeminiFirstRunCoordinatorTest : public PlatformTest {
         GeminiCapabilitiesManagerFactory::GetForProfile(personal_profile));
 
     CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
+    mock_fullscreen_handler_ = OCMProtocolMock(@protocol(FullscreenCommands));
     mock_gemini_handler_ = OCMProtocolMock(@protocol(GeminiCommands));
     mock_help_command_handler_ = OCMProtocolMock(@protocol(HelpCommands));
     id mock_scene_commands_handler = OCMProtocolMock(@protocol(SceneCommands));
 
+    [dispatcher startDispatchingToTarget:mock_fullscreen_handler_
+                             forProtocol:@protocol(FullscreenCommands)];
     [dispatcher startDispatchingToTarget:mock_gemini_handler_
                              forProtocol:@protocol(GeminiCommands)];
     [dispatcher startDispatchingToTarget:mock_help_command_handler_
@@ -151,6 +154,7 @@ class GeminiFirstRunCoordinatorTest : public PlatformTest {
   raw_ptr<BrowserList> browser_list_;
   UIViewController* base_view_controller_;
   GeminiFirstRunCoordinator* coordinator_;
+  id mock_fullscreen_handler_;
   id mock_help_command_handler_;
   id mock_gemini_handler_;
   std::unique_ptr<ScopedKeyWindow> scoped_window_;
@@ -164,10 +168,9 @@ TEST_F(GeminiFirstRunCoordinatorTest, FullscreenNotExitedOnAIHubEntryPoint) {
       feature_engagement::TrackerFactory::GetForProfile(
           browser_->GetProfile()));
 
-  TestFullscreenController* controller =
-      TestFullscreenController::FromBrowser(browser_.get());
-  controller->EnterFullscreen();
-  ASSERT_EQ(0.0, controller->GetProgress());
+  OCMReject([mock_fullscreen_handler_
+      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+                       animated:YES]);
 
   EXPECT_CALL(
       *tracker,
@@ -175,8 +178,7 @@ TEST_F(GeminiFirstRunCoordinatorTest, FullscreenNotExitedOnAIHubEntryPoint) {
 
   StartCoordinatorWithEntryPoint(gemini::EntryPoint::AIHub);
 
-  // Check that fullscreen mode is still active.
-  EXPECT_EQ(0.0, controller->GetProgress());
+  EXPECT_OCMOCK_VERIFY(mock_fullscreen_handler_);
 }
 
 // Tests AI Hub IPH starts when the user is shown the promo from initially

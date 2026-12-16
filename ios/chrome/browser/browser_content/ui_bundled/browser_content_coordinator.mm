@@ -18,7 +18,6 @@
 #import "ios/chrome/browser/composebox/model/ios_contextual_search_service_factory.h"
 #import "ios/chrome/browser/enterprise/data_controls/model/data_controls_edit_menu_builder.h"
 #import "ios/chrome/browser/enterprise/data_protection/public/features.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/intelligence/explain_with_gemini/coordinator/explain_with_gemini_mediator.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/link_to_text/model/link_to_text_payload.h"
@@ -120,13 +119,10 @@
   _browserEditMenuHandler.linkToTextDelegate = _linkToTextMediator;
 
   PrefService* prefService = profile->GetOriginalProfile()->GetPrefs();
-  FullscreenController* fullscreenController =
-      FullscreenController::FromBrowser(self.browser);
 
   _partialTranslateMediator = [[PartialTranslateMediator alloc]
       initWithBaseViewController:self.viewController
                      prefService:prefService
-            fullscreenController:fullscreenController
                        incognito:incognito];
   _partialTranslateMediator.alertDelegate = self;
   CommandDispatcher* dispatcher = browser->GetCommandDispatcher();

@@ -4,7 +4,6 @@
 
 #import "ios/chrome/browser/sad_tab/ui_bundled/sad_tab_coordinator.h"
 
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/lens/model/lens_browser_agent.h"
 #import "ios/chrome/browser/sad_tab/ui_bundled/sad_tab_view_controller.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
@@ -38,7 +37,6 @@ class SadTabCoordinatorTest : public PlatformTest {
     // FullscreenController depends on ToolbarsSizeBrowserAgent, so the agent
     // must be created first. Please maintain this order.
     ToolbarsSizeBrowserAgent::CreateForBrowser(browser_.get());
-    FullscreenController::CreateForBrowser(browser_.get());
     mock_fullscreen_handler_ = OCMProtocolMock(@protocol(FullscreenCommands));
     [browser_->GetCommandDispatcher()
         startDispatchingToTarget:mock_fullscreen_handler_
@@ -157,7 +155,6 @@ TEST_F(SadTabCoordinatorTest, FirstFailureInIncognito) {
   web_state.WasShown();
   std::unique_ptr<Browser> otr_browser = std::make_unique<TestBrowser>(
       browser_->GetProfile()->GetOffTheRecordProfile());
-  FullscreenController::CreateForBrowser(otr_browser.get());
   [otr_browser->GetCommandDispatcher()
       startDispatchingToTarget:mock_fullscreen_handler_
                    forProtocol:@protocol(FullscreenCommands)];
@@ -188,7 +185,6 @@ TEST_F(SadTabCoordinatorTest, FirstFailureInIncognito) {
 TEST_F(SadTabCoordinatorTest, ShowFirstFailureInIncognito) {
   std::unique_ptr<Browser> otr_browser = std::make_unique<TestBrowser>(
       browser_->GetProfile()->GetOffTheRecordProfile());
-  FullscreenController::CreateForBrowser(otr_browser.get());
   [otr_browser->GetCommandDispatcher()
       startDispatchingToTarget:mock_fullscreen_handler_
                    forProtocol:@protocol(FullscreenCommands)];

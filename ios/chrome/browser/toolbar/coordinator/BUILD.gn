@@ -110,7 +110,6 @@ source_set("unit_tests") {
     "//ios/chrome/browser/fullscreen/model",
     "//ios/chrome/browser/fullscreen/public:metrics",
     "//ios/chrome/browser/fullscreen/ui_bundled",
-    "//ios/chrome/browser/fullscreen/ui_bundled/test",
     "//ios/chrome/browser/infobars/model",
     "//ios/chrome/browser/infobars/model:badge",
     "//ios/chrome/browser/intelligence/bwg/model:browser_agent",

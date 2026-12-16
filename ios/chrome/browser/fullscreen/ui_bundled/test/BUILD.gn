@@ -2,31 +2,9 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-source_set("test") {
+# TODO(crbug.com/593054245): Remove once ios_internal drops this unused dep.
+group("test") {
   testonly = true
-  sources = [
-    "fullscreen_model_test_util.h",
-    "fullscreen_model_test_util.mm",
-    "test_fullscreen_controller.h",
-    "test_fullscreen_controller.mm",
-    "test_fullscreen_controller_observer.h",
-    "test_fullscreen_controller_observer.mm",
-    "test_fullscreen_model_observer.h",
-    "test_fullscreen_model_observer.mm",
-    "test_legacy_fullscreen_mediator.h",
-    "test_legacy_fullscreen_mediator.mm",
-  ]
-
-  deps = [
-    "//base",
-    "//ios/chrome/browser/broadcaster/ui_bundled",
-    "//ios/chrome/browser/fullscreen/public:metrics",
-    "//ios/chrome/browser/fullscreen/ui_bundled",
-    "//ios/chrome/browser/fullscreen/ui_bundled:internal",
-    "//ios/chrome/browser/fullscreen/ui_bundled:ui",
-    "//ios/chrome/browser/toolbar/legacy/ui_bundled/fullscreen",
-    "//testing/gtest",
-  ]
 }
 
 source_set("eg_app_support+eg2") {

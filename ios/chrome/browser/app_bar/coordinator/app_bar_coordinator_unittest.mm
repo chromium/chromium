@@ -15,7 +15,6 @@
 #import "ios/chrome/browser/app_bar/ui/app_bar_container_view_controller.h"
 #import "ios/chrome/browser/browsing_data/model/browsing_data_remover_factory.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/test/test_fullscreen_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
@@ -107,8 +106,6 @@ class AppBarCoordinatorTest : public PlatformTest {
     incognito_browser_ =
         std::make_unique<TestBrowser>(incognito_profile_.get(), scene_state_);
 
-    TestFullscreenController::CreateForBrowser(regular_browser_.get());
-    TestFullscreenController::CreateForBrowser(incognito_browser_.get());
     FullscreenBrowserAgent::CreateForBrowser(regular_browser_.get());
     FullscreenBrowserAgent::CreateForBrowser(incognito_browser_.get());
     UrlLoadingNotifierBrowserAgent::CreateForBrowser(regular_browser_.get());

@@ -10,7 +10,6 @@
 #import "base/i18n/rtl.h"
 #import "base/i18n/test/scoped_icu_locale.h"
 #import "base/ios/block_types.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/test/test_fullscreen_controller.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"

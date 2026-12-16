@@ -5,7 +5,6 @@
 #import "ios/chrome/browser/overlays/ui_bundled/overlay_container_coordinator.h"
 
 #import "base/test/ios/wait_util.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_presenter.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request_queue.h"
@@ -41,7 +40,6 @@ class OverlayContainerCoordinatorTest : public PlatformTest {
   OverlayContainerCoordinatorTest() {
     profile_ = TestProfileIOS::Builder().Build();
     browser_ = std::make_unique<TestBrowser>(profile_.get());
-    FullscreenController::CreateForBrowser(browser_.get());
     mock_fullscreen_handler_ = OCMProtocolMock(@protocol(FullscreenCommands));
     [browser_->GetCommandDispatcher()
         startDispatchingToTarget:mock_fullscreen_handler_
