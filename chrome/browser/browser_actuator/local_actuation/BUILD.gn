@@ -58,6 +58,18 @@ source_set("mach_server") {
   ]
 }
 
+# Validates UTF-8 profile directory names from local-actuation IPC requests.
+source_set("profile_dir_validation") {
+  sources = [
+    "profile_dir_validation.cc",
+    "profile_dir_validation.h",
+  ]
+
+  public_deps = [ "//base" ]
+
+  deps = [ "//chrome/browser/profiles" ]
+}
+
 # Owns the browser process's `MachRequestServer` and routes verified requests
 # on the UI sequence.
 source_set("local_actuation") {
@@ -111,6 +123,7 @@ source_set("unit_tests") {
     "local_actuation_service_unittest.cc",
     "local_actuation_wire_format_unittest.cc",
     "mach_request_server_unittest.cc",
+    "profile_dir_validation_unittest.cc",
   ]
 
   deps = [
@@ -118,6 +131,7 @@ source_set("unit_tests") {
     ":mach_server",
     ":names",
     ":peer_verifier",
+    ":profile_dir_validation",
     ":service_name",
     ":test_support",
     "//base",
