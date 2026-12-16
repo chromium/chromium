@@ -168,11 +168,6 @@ Vector<mojom::blink::ChooseFileSystemEntryAcceptsOptionPtr> ConvertAccepts(
 
 void VerifyIsAllowedToShowFilePicker(const LocalDOMWindow& window,
                                      ExceptionState& exception_state) {
-  if (!window.IsCurrentlyDisplayedInFrame()) {
-    exception_state.ThrowDOMException(DOMExceptionCode::kAbortError, "");
-    return;
-  }
-
   if (!window.GetSecurityOrigin()->CanAccessFileSystem()) {
     if (window.IsSandboxed(network::mojom::blink::WebSandboxFlags::kOrigin)) {
       exception_state.ThrowSecurityError(
@@ -197,7 +192,7 @@ void VerifyIsAllowedToShowFilePicker(const LocalDOMWindow& window,
   // Same-site cross-origin subframes and extension subframes have
   // IsThirdPartyContext() == false; reject them unless embedder-exempted.
   LocalFrame* local_frame = window.GetFrame();
-  if ((!local_frame || local_frame->IsCrossOriginToOutermostMainFrame()) &&
+  if (local_frame && local_frame->IsCrossOriginToOutermostMainFrame() &&
       !Platform::Current()->IsFilePickerAllowedForCrossOriginSubframe(
           WebSecurityOrigin(window.GetSecurityOrigin()))) {
     exception_state.ThrowSecurityError(
@@ -205,11 +200,25 @@ void VerifyIsAllowedToShowFilePicker(const LocalDOMWindow& window,
     return;
   }
 
+  Settings* settings = local_frame ? local_frame->GetSettings() : nullptr;
+  const bool should_require_transient_activation =
+      !settings ||
+      settings->GetRequireTransientActivationForShowFileOrDirectoryPicker();
   if (!LocalFrame::HasTransientUserActivation(local_frame) &&
-      local_frame->GetSettings()
-          ->GetRequireTransientActivationForShowFileOrDirectoryPicker()) {
+      should_require_transient_activation) {
     exception_state.ThrowSecurityError(
         "Must be handling a user gesture to show a file picker.");
+    return;
+  }
+
+  // Check for a detached frame after origin and user activation checks to match
+  // the spec order (`is allowed to show a file picker` before checking whether
+  // the Window's navigable is null). Detached windows have a null `GetFrame()`
+  // (so they currently hit the activation check above; see crbug.com/1380987),
+  // but keep this guard so `ShowFilePickerImpl()` always runs with a live frame
+  // and `ExecutionContext`.
+  if (!window.IsCurrentlyDisplayedInFrame()) {
+    exception_state.ThrowDOMException(DOMExceptionCode::kAbortError, "");
     return;
   }
 }

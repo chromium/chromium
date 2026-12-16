@@ -12,6 +12,19 @@ promise_test(async t => {
   await promise_rejects_dom(t, 'SecurityError', self.showDirectoryPicker());
 }, 'showDirectoryPicker: Showing a picker requires user activation.');
 
+for (const method of ['showOpenFilePicker', 'showSaveFilePicker',
+                      'showDirectoryPicker']) {
+  promise_test(async t => {
+    const iframe = document.createElement('iframe');
+    document.body.appendChild(iframe);
+    const detachedWindow = iframe.contentWindow;
+    const detachedDOMException = detachedWindow.DOMException;
+    iframe.remove();
+    await promise_rejects_dom(t, 'SecurityError', detachedDOMException,
+                              detachedWindow[method]());
+  }, `${method}: Detached window without user activation rejects with SecurityError.`);
+}
+
 // TODO(mek): Add tests for cross-origin iframes, opaque origins, etc.
 
 define_file_picker_error_tests('showOpenFilePicker');

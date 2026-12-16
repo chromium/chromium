@@ -10,6 +10,7 @@
 #include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
+#include "services/network/public/mojom/web_sandbox_flags.mojom-blink.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_directory_handle.mojom-blink.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_error.mojom-blink.h"
@@ -20,6 +21,9 @@
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_directory_picker_options.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_open_file_picker_options.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_save_file_picker_options.h"
+#include "third_party/blink/renderer/core/execution_context/security_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
@@ -33,6 +37,7 @@
 #include "third_party/blink/renderer/platform/network/blink_schemeful_site.h"
 #include "third_party/blink/renderer/platform/storage/blink_storage_key.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 
 namespace blink {
@@ -291,6 +296,109 @@ TEST_F(GlobalFileSystemAccessTest,
     EXPECT_EQ(exception_state.Message(),
               "Third-party contexts aren't allowed to show a file picker.");
     test::RunPendingTasks();
+  }
+}
+
+// Regression test for crbug.com/596732718.
+TEST_F(GlobalFileSystemAccessTest,
+       DetachedWindowWithoutUserActivationRejectedWithSecurityError) {
+  LocalFrame* frame = &GetFrame();
+  LocalDOMWindow* window = frame->DomWindow();
+  ScriptState* script_state = ToScriptStateForMainWorld(frame);
+  ScriptState::Scope scope(script_state);
+
+  window->FrameDestroyed();
+  ASSERT_FALSE(window->IsCurrentlyDisplayedInFrame());
+
+  {
+    DummyExceptionStateForTesting exception_state;
+    GlobalFileSystemAccess::showOpenFilePicker(script_state, *window,
+                                               OpenFilePickerOptions::Create(),
+                                               exception_state);
+    EXPECT_EQ(exception_state.CodeAs<DOMExceptionCode>(),
+              DOMExceptionCode::kSecurityError);
+    EXPECT_EQ(exception_state.Message(),
+              "Must be handling a user gesture to show a file picker.");
+  }
+
+  {
+    DummyExceptionStateForTesting exception_state;
+    GlobalFileSystemAccess::showSaveFilePicker(script_state, *window,
+                                               SaveFilePickerOptions::Create(),
+                                               exception_state);
+    EXPECT_EQ(exception_state.CodeAs<DOMExceptionCode>(),
+              DOMExceptionCode::kSecurityError);
+    EXPECT_EQ(exception_state.Message(),
+              "Must be handling a user gesture to show a file picker.");
+  }
+
+  {
+    DummyExceptionStateForTesting exception_state;
+    GlobalFileSystemAccess::showDirectoryPicker(
+        script_state, *window, DirectoryPickerOptions::Create(),
+        exception_state);
+    EXPECT_EQ(exception_state.CodeAs<DOMExceptionCode>(),
+              DOMExceptionCode::kSecurityError);
+    EXPECT_EQ(exception_state.Message(),
+              "Must be handling a user gesture to show a file picker.");
+  }
+}
+
+// Regression test for crbug.com/596732718.
+TEST_F(GlobalFileSystemAccessTest,
+       DetachedWindowOriginAndThirdPartyChecksPrecedeAbortError) {
+  LocalFrame* frame = &GetFrame();
+  LocalDOMWindow* window = frame->DomWindow();
+  ScriptState* script_state = ToScriptStateForMainWorld(frame);
+  ScriptState::Scope scope(script_state);
+
+  window->FrameDestroyed();
+  ASSERT_FALSE(window->IsCurrentlyDisplayedInFrame());
+
+  // Third-party StorageKey check precedes the detached-frame AbortError check.
+  window->SetStorageKey(BlinkStorageKey::CreateWithNonce(
+      window->GetSecurityOrigin(), base::UnguessableToken::Create()));
+  {
+    DummyExceptionStateForTesting exception_state;
+    GlobalFileSystemAccess::showDirectoryPicker(
+        script_state, *window, DirectoryPickerOptions::Create(),
+        exception_state);
+    EXPECT_EQ(exception_state.CodeAs<DOMExceptionCode>(),
+              DOMExceptionCode::kSecurityError);
+    EXPECT_EQ(exception_state.Message(),
+              "Third-party contexts aren't allowed to show a file picker.");
+  }
+
+  // Opaque origin check precedes the detached-frame AbortError check.
+  window->GetSecurityContext().SetSecurityOriginForTesting(
+      SecurityOrigin::CreateUniqueOpaque());
+  {
+    DummyExceptionStateForTesting exception_state;
+    GlobalFileSystemAccess::showDirectoryPicker(
+        script_state, *window, DirectoryPickerOptions::Create(),
+        exception_state);
+    EXPECT_EQ(exception_state.CodeAs<DOMExceptionCode>(),
+              DOMExceptionCode::kSecurityError);
+    EXPECT_EQ(exception_state.Message(),
+              "This document isn't allowed to show a file picker.");
+  }
+
+  // Sandboxed origin check precedes the detached-frame AbortError check.
+  // Explicitly set an opaque origin alongside `kOrigin` sandbox flags since
+  // `SetSandboxFlags()` alone does not replace the existing origin.
+  window->GetSecurityContext().SetSecurityOriginForTesting(
+      SecurityOrigin::CreateUniqueOpaque());
+  window->GetSecurityContext().SetSandboxFlags(
+      network::mojom::blink::WebSandboxFlags::kOrigin);
+  {
+    DummyExceptionStateForTesting exception_state;
+    GlobalFileSystemAccess::showDirectoryPicker(
+        script_state, *window, DirectoryPickerOptions::Create(),
+        exception_state);
+    EXPECT_EQ(exception_state.CodeAs<DOMExceptionCode>(),
+              DOMExceptionCode::kSecurityError);
+    EXPECT_EQ(exception_state.Message(),
+              "Sandboxed documents aren't allowed to show a file picker.");
   }
 }
 
