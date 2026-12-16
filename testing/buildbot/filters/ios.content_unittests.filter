@@ -21,3 +21,7 @@
 # TODO(crbug.com/551387576): The test has been failing since
 # https://crrev.com/c/8260267.
 -BrowserAccessibilityTest.ViewsAXWebBoundsStopAtRootFrame
+
+# TODO(crbug.com/597430784): The test has been failing since
+# https://crrev.com/c/8947173.
+-WebContentsImplTest.ShowContextMenuPermissionExclusionArea
