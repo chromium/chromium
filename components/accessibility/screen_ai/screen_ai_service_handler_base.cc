@@ -50,6 +50,10 @@ enum class ComponentAvailability {
   kMaxValue = kUnavailableWithoutNetwork,
 };
 
+// TODO(crbug.com/595976018): Remove `RecordComponentAvailability()`,
+// `ComponentAvailability`, and `Accessibility.ScreenAI.Component.Available2`
+// once `Accessibility.ScreenAI.Service.RequestResult` reaches Stable, its
+// baseline is confirmed, and rollout monitoring stops reading this metric.
 void RecordComponentAvailability(bool available) {
   ComponentAvailability availability = ComponentAvailability::kAvailable;
   if (!available) {
@@ -59,6 +63,21 @@ void RecordComponentAvailability(bool available) {
   }
   base::UmaHistogramEnumeration("Accessibility.ScreenAI.Component.Available2",
                                 availability);
+}
+
+void RecordRequestResult(bool successful) {
+  base::UmaHistogramBoolean("Accessibility.ScreenAI.Service.RequestResult",
+                            successful);
+}
+
+screen_ai::ServiceStateCallback WrapWithRequestResult(
+    screen_ai::ServiceStateCallback callback) {
+  return base::BindOnce(
+      [](screen_ai::ServiceStateCallback callback, bool successful) {
+        RecordRequestResult(successful);
+        std::move(callback).Run(successful);
+      },
+      std::move(callback));
 }
 
 }  // namespace
@@ -183,6 +202,10 @@ std::optional<bool> ScreenAIServiceHandlerBase::GetServiceState() {
 
 void ScreenAIServiceHandlerBase::GetServiceStateAsync(
     ServiceStateCallback callback) {
+  if (IsServiceEnabled()) {
+    callback = WrapWithRequestResult(std::move(callback));
+  }
+
   auto service_state = GetServiceState();
 
   // If `service_state` has value, either the service is already initialized or
@@ -227,7 +250,8 @@ void ScreenAIServiceHandlerBase::OnLibraryAvailabilityChanged(bool available) {
   }
 
   if (available) {
-    InitializeServiceIfNeeded();
+    // `GetServiceStateAsync()` already wrapped each pending caller's callback.
+    InitializeServiceIfNeededInternal(/*record_request=*/false);
   } else {
     CallPendingStatusRequests(false);
   }
@@ -385,8 +409,20 @@ void ScreenAIServiceHandlerBase::CreateResourceMonitor(base::ProcessId pid) {
 }
 
 void ScreenAIServiceHandlerBase::InitializeServiceIfNeeded() {
+  InitializeServiceIfNeededInternal(/*record_request=*/true);
+}
+
+void ScreenAIServiceHandlerBase::InitializeServiceIfNeededInternal(
+    bool record_request) {
+  const bool should_record = record_request && IsServiceEnabled();
   std::optional<bool> service_state = GetServiceState();
   if (service_state) {
+    // Skip recording when the connection is already bound so a `BindService()`
+    // call right after `GetServiceStateAsync()` is not counted twice. Still
+    // record suspended (`false`) requests.
+    if (should_record && service_state == false) {
+      RecordRequestResult(false);
+    }
     // Either service is already initialized or disabled.
     CallPendingStatusRequests(*service_state);
     return;
@@ -394,6 +430,12 @@ void ScreenAIServiceHandlerBase::InitializeServiceIfNeeded() {
 
   base::TimeTicks request_start_time = base::TimeTicks::Now();
   LaunchIfNotRunning();
+  if (should_record) {
+    // Queue before the launch check so an early failure records via
+    // `SetLibraryLoadState()`, and a mid-init disconnect records via
+    // `OnScreenAIServiceDisconnected()`.
+    pending_state_requests_.push_back(base::BindOnce(&RecordRequestResult));
+  }
 
   if (!screen_ai_service_factory_.is_bound()) {
     SetLibraryLoadState(request_start_time, false);

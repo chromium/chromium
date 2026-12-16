@@ -95,6 +95,12 @@ class ScreenAIServiceHandlerBase
   bool GetAndRecordSuspendedState();
   void ResetSuspend() { shutdown_handler_data_.suspended = false; }
 
+  // Launches and initializes the service if it is not already running. When
+  // `record_request` is true and the service is enabled, records the outcome in
+  // `Accessibility.ScreenAI.Service.RequestResult` unless the connection is
+  // already bound.
+  void InitializeServiceIfNeededInternal(bool record_request);
+
   // Launches the service if it's not already launched.
   void LaunchIfNotRunning();
 

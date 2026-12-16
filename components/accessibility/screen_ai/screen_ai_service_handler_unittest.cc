@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <optional>
+#include <tuple>
 #include <utility>
 
 #include "base/callback_list.h"
@@ -34,6 +35,8 @@ constexpr char kCrashCountBeforeResumeMetric[] =
     "Accessibility.OCR.Service.CrashCountBeforeResume";
 constexpr char kComponentAvailableMetric[] =
     "Accessibility.ScreenAI.Component.Available2";
+constexpr char kRequestResultMetric[] =
+    "Accessibility.ScreenAI.Service.RequestResult";
 
 // The values of `ComponentAvailability` in `enums.xml`.
 constexpr int kAvailable = 0;
@@ -118,7 +121,8 @@ class TestScreenAIServiceHandler : public ScreenAIServiceHandlerBase {
   }
 
   bool IsConnectionBound() const override { return service_connected_; }
-  bool IsServiceEnabled() const override { return true; }
+  bool IsServiceEnabled() const override { return service_enabled_; }
+  void set_service_enabled(bool enabled) { service_enabled_ = enabled; }
   mojo::GenericPendingReceiver BindConnection() override {
     service_connected_ = true;
     return mojo::GenericPendingReceiver();
@@ -151,6 +155,7 @@ class TestScreenAIServiceHandler : public ScreenAIServiceHandlerBase {
 
  private:
   bool service_connected_ = false;
+  bool service_enabled_ = true;
   InitializeRequest initialize_request_;
   base::OnceClosure on_connection_reset_;
 };
@@ -586,6 +591,153 @@ TEST_F(ScreenAIServiceShutdownHandlerTest,
   EXPECT_TRUE(connection_reset.Wait());
   EXPECT_FALSE(handler.IsConnectionBoundForTesting());
   EXPECT_FALSE(handler.initialize_request().IsReady());
+}
+
+TEST_F(ScreenAIServiceShutdownHandlerTest,
+       DoesNotRecordRequestResultWhenDisabled) {
+  handler.set_service_enabled(false);
+  base::test::TestFuture<bool> service_state;
+  GetServiceStateAsync(service_state.GetCallback());
+  EXPECT_FALSE(service_state.Get());
+
+  InitializeService();
+  histogram_tester_.ExpectTotalCount(kRequestResultMetric, 0);
+}
+
+TEST_F(ScreenAIServiceShutdownHandlerTest,
+       RecordsRequestResultFailureWhenSuspended) {
+  DisconnectService();
+
+  base::test::TestFuture<bool> service_state;
+  GetServiceStateAsync(service_state.GetCallback());
+  EXPECT_FALSE(service_state.Get());
+
+  InitializeService();
+  histogram_tester_.ExpectUniqueSample(kRequestResultMetric, false, 2);
+}
+
+TEST_F(ScreenAIServiceShutdownHandlerTest,
+       RecordsRequestResultFailureWhenLibraryUnavailable) {
+  base::test::TestFuture<bool> service_state;
+  GetServiceStateAsync(service_state.GetCallback());
+  library_provider_.NotifyLibraryAvailability(false);
+  EXPECT_FALSE(service_state.Get());
+  histogram_tester_.ExpectUniqueSample(kRequestResultMetric, false, 1);
+}
+
+TEST_F(ScreenAIServiceShutdownHandlerTest,
+       RecordsRequestResultFailureWhenModelFilesMissing) {
+  ASSERT_NO_FATAL_FAILURE(CreateComponentFolder(/*with_model_files=*/false));
+  BindServiceFactory();
+  base::test::TestFuture<bool> service_state;
+  GetServiceStateAsync(service_state.GetCallback());
+  library_provider_.NotifyLibraryAvailability(true);
+  EXPECT_FALSE(service_state.Get());
+  histogram_tester_.ExpectUniqueSample(kRequestResultMetric, false, 1);
+}
+
+TEST_F(ScreenAIServiceShutdownHandlerTest,
+       RecordsRequestResultFailureWhenInitializationFails) {
+  ASSERT_NO_FATAL_FAILURE(CreateComponentFolder(/*with_model_files=*/true));
+  BindServiceFactory();
+  base::test::TestFuture<bool> service_state;
+  GetServiceStateAsync(service_state.GetCallback());
+  library_provider_.NotifyLibraryAvailability(true);
+  std::get<2>(handler.initialize_request().Take()).Run(false);
+  EXPECT_FALSE(service_state.Get());
+  histogram_tester_.ExpectUniqueSample(kRequestResultMetric, false, 1);
+}
+
+TEST_F(ScreenAIServiceShutdownHandlerTest,
+       RecordsRequestResultSuccessAndSkipsImmediateDirectBind) {
+  ASSERT_NO_FATAL_FAILURE(CreateComponentFolder(/*with_model_files=*/true));
+  BindServiceFactory();
+  base::test::TestFuture<bool> service_state;
+  GetServiceStateAsync(service_state.GetCallback());
+  library_provider_.NotifyLibraryAvailability(true);
+  std::get<2>(handler.initialize_request().Take()).Run(true);
+  EXPECT_TRUE(service_state.Get());
+
+  // Direct bind while already bound is skipped to avoid double-counting.
+  InitializeService();
+
+  // Another readiness check while bound still counts as a success.
+  base::test::TestFuture<bool> already_bound_state;
+  GetServiceStateAsync(already_bound_state.GetCallback());
+  EXPECT_TRUE(already_bound_state.Get());
+
+  histogram_tester_.ExpectUniqueSample(kRequestResultMetric, true, 2);
+}
+
+TEST_F(ScreenAIServiceShutdownHandlerTest,
+       RecordsRequestResultFailureOnMidInitDisconnect) {
+  ASSERT_NO_FATAL_FAILURE(CreateComponentFolder(/*with_model_files=*/true));
+  BindServiceFactory();
+  base::test::TestFuture<bool> service_state;
+  GetServiceStateAsync(service_state.GetCallback());
+  library_provider_.NotifyLibraryAvailability(true);
+  auto init_request = handler.initialize_request().Take();
+
+  DisconnectService();
+  EXPECT_FALSE(service_state.Get());
+  histogram_tester_.ExpectUniqueSample(kRequestResultMetric, false, 1);
+}
+
+TEST_F(ScreenAIServiceShutdownHandlerTest,
+       RecordsRequestResultFailureForDirectInitializeWithoutBinary) {
+  InitializeService();
+  histogram_tester_.ExpectUniqueSample(kRequestResultMetric, false, 1);
+}
+
+TEST_F(ScreenAIServiceShutdownHandlerTest,
+       RecordsRequestResultFailureForDirectInitializeWithInvalidPath) {
+  library_provider_.set_binary_path(
+      base::FilePath(FILE_PATH_LITERAL("../library.so")));
+  InitializeService();
+  histogram_tester_.ExpectUniqueSample(kRequestResultMetric, false, 1);
+}
+
+TEST_F(ScreenAIServiceShutdownHandlerTest,
+       RecordsRequestResultFailureForDirectInitializeWithoutModelFiles) {
+  ASSERT_NO_FATAL_FAILURE(CreateComponentFolder(/*with_model_files=*/false));
+  BindServiceFactory();
+  base::test::TestFuture<void> connection_reset;
+  handler.set_on_connection_reset(connection_reset.GetCallback());
+  InitializeService();
+  EXPECT_TRUE(connection_reset.Wait());
+  histogram_tester_.ExpectUniqueSample(kRequestResultMetric, false, 1);
+}
+
+TEST_F(ScreenAIServiceShutdownHandlerTest,
+       RecordsRequestResultSuccessOnceForDirectInitialize) {
+  ASSERT_NO_FATAL_FAILURE(CreateComponentFolder(/*with_model_files=*/true));
+  BindServiceFactory();
+  InitializeService();
+  std::get<2>(handler.initialize_request().Take()).Run(true);
+
+  // A second direct call while already bound is skipped.
+  InitializeService();
+  histogram_tester_.ExpectUniqueSample(kRequestResultMetric, true, 1);
+}
+
+TEST_F(ScreenAIServiceShutdownHandlerTest,
+       RecordsRequestResultWhenDirectInitializeRunsDuringDownload) {
+  base::test::TestFuture<bool> service_state;
+  GetServiceStateAsync(service_state.GetCallback());
+
+  InitializeService();
+  EXPECT_FALSE(service_state.Get());
+
+  histogram_tester_.ExpectUniqueSample(kRequestResultMetric, false, 2);
+}
+
+TEST_F(ScreenAIServiceShutdownHandlerTest,
+       DoesNotRecordRequestResultWhenDestroyedWhilePending) {
+  {
+    TestScreenAIServiceHandler other_handler(&library_provider_);
+    other_handler.GetServiceStateAsync(base::DoNothing());
+  }
+  histogram_tester_.ExpectTotalCount(kRequestResultMetric, 0);
 }
 
 TEST(ScreenAIComponentFilesTest, RejectsPathsOutsideOfComponentFolder) {

@@ -4401,7 +4401,8 @@ recorded in the same way, even if they fit the naming pattern. -->
   <summary>
     Records if the component was available or could be downloaded when it was
     needed. If not available, it also records if the network connection existed
-    or not.
+    or not. Superseded by Accessibility.ScreenAI.Service.RequestResult, and kept
+    until that metric reaches Stable and rollout monitoring switches over.
   </summary>
 </histogram>
 
@@ -4620,6 +4621,23 @@ recorded in the same way, even if they fit the naming pattern. -->
   <summary>
     Records when ScreenAI service does not get a reply from the library in one
     minute after a request. Records if the request was for OCR or not.
+  </summary>
+</histogram>
+
+<histogram name="Accessibility.ScreenAI.Service.RequestResult"
+    enum="BooleanSuccess" expires_after="2027-12-01">
+  <owner>rhalavati@chromium.org</owner>
+  <owner>chrome-a11y-core@google.com</owner>
+  <summary>
+    Records whether an enabled ScreenAI service (OCR or Main Content Extraction)
+    was available when requested. Recorded when a request finishes, fails, or
+    disconnects during startup. Requests still waiting when the handler closes
+    are skipped. A direct connection that does not wait for a download records
+    failure if the library is not downloaded yet. Direct connections while the
+    service is already running are skipped, so checking readiness and connecting
+    right away is counted only once. Because of this, extra direct requests
+    before idle shutdown are not counted, and connecting after idle shutdown is
+    counted again.
   </summary>
 </histogram>
 
