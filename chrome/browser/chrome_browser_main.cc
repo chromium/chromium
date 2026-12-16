@@ -213,6 +213,7 @@
 #include "chrome/browser/child_module/features.h"
 #include "chrome/browser/headless/headless_mode_metrics.h"  // nogncheck
 #include "chrome/browser/headless/headless_mode_util.h"     // nogncheck
+#include "chrome/browser/lifetime/restart_classifier.h"
 #include "chrome/browser/metrics/desktop_session_duration/desktop_session_duration_tracker.h"
 #include "chrome/browser/metrics/desktop_session_duration/touch_ui_controller_stats_tracker.h"
 #include "chrome/browser/profiles/profile_activity_metrics_recorder.h"
@@ -1656,6 +1657,12 @@ void ChromeBrowserMainParts::PreProfileInit() {
         std::make_unique<PlatformAuthPolicyObserver>(local_state);
   }
 #endif
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  browser_lifetime::ClassifyAndRecordStartupRestart(
+      *browser_process_->local_state(), *base::CommandLine::ForCurrentProcess(),
+      browser_process_->metrics_service()->WasLastShutdownClean());
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 }
 
 void ChromeBrowserMainParts::CallPostProfileInit(Profile* profile) {

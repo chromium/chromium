@@ -1854,6 +1854,27 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Startup.RestartReason" enum="StartupRestartReason"
+    expires_after="2027-12-01">
+  <owner>anunoy@chromium.org</owner>
+  <owner>chrome-counter-abuse-alerts@google.com</owner>
+  <summary>
+    The reason the browser started, such as after a user quit, a crash, a
+    Chrome-initiated restart, an OS restart, or a non-standard launch like a PWA
+    or external link. Recorded once per desktop startup on Windows, macOS, and
+    Linux before profiles load, excluding headless launches.
+
+    Each startup maps to one bucket; see
+    browser_lifetime::ClassifyStartupRestart() for precedence. Update restart
+    buckets only apply to Chrome-initiated restarts where the version changed;
+    updates installed while Chrome was closed typically count as User quit. OS
+    auto-relaunch is recorded on Windows and macOS only. On macOS, opening an
+    external link is classified by the prior shutdown state rather than
+    Non-standard launch. Other covers first run, missing prior shutdown data,
+    and failed updates.
+  </summary>
+</histogram>
+
 <histogram name="Startup.ShowDefaultPromoFromApps"
     enum="MobileSessionCallerApp" expires_after="2027-02-04">
   <owner>olivierrobin@chromium.org</owner>

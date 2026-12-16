@@ -163,6 +163,7 @@ source_set("impl") {
   if (is_win) {
     deps += [
       "//chrome/browser/win",
+      "//chrome/credential_provider/common:common_constants",
       "//components/app_launch_prefetch",
     ]
   }
@@ -219,7 +220,7 @@ source_set("impl") {
       "//chrome/common:constants",
       "//components/policy/core/common",
       "//components/prefs",
-      "//components/version_info",
+      "//ui/gfx:gfx_switches",
     ]
   }
 
@@ -239,7 +240,10 @@ source_set("impl") {
       "dbus_app_quit_action_linux.cc",
       "session_end_listener_linux.cc",
     ]
-    deps += [ "//components/dbus" ]
+    deps += [
+      "//components/dbus",
+      "//components/version_info",
+    ]
   }
 
   if (!is_android && !is_chromeos) {
@@ -307,9 +311,12 @@ if (!is_android) {
         "//chrome/browser/enterprise",
         "//components/policy/core/common",
         "//components/policy/core/common:test_support",
-        "//components/version_info",
+        "//components/prefs:test_support",
         "//ui/gfx:gfx_switches",
       ]
+      if (is_win) {
+        deps += [ "//chrome/credential_provider/common:common_constants" ]
+      }
     }
     if (is_linux) {
       sources += [
@@ -319,7 +326,6 @@ if (!is_android) {
       deps += [
         "//chrome/browser:flags",
         "//chrome/common:non_code_constants",
-        "//components/prefs:test_support",
         "//components/webui/flags",
         "//components/webui/flags:switches",
       ]
@@ -331,6 +337,7 @@ if (!is_android) {
       ]
       deps += [
         "//components/dbus",
+        "//components/version_info",
         "//dbus:test_support",
       ]
     }
@@ -382,6 +389,7 @@ if (!is_android) {
       "//components/javascript_dialogs",
       "//components/prefs",
       "//content/test:test_support",
+      "//testing/gmock",
       "//testing/gtest",
       "//ui/events:test_support",
     ]
@@ -400,8 +408,15 @@ if (!is_android) {
     }
 
     if (is_win || is_mac || is_linux) {
-      sources += [ "scheduled_restart_manager_browsertest.cc" ]
-      deps += [ ":test_support" ]
+      sources += [
+        "restart_classifier_browsertest.cc",
+        "scheduled_restart_manager_browsertest.cc",
+      ]
+      deps += [
+        ":test_support",
+        "//components/keep_alive_registry",
+        "//components/metrics",
+      ]
     }
 
     if (is_chromeos) {

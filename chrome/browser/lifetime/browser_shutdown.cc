@@ -61,10 +61,11 @@
 #endif
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-#include "base/json/values_util.h"
+#include <string_view>
+
 #include "base/values.h"
 #include "chrome/browser/headless/headless_mode_util.h"  // nogncheck
-#include "components/version_info/version_info.h"        // nogncheck
+#include "chrome/common/chrome_constants.h"
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
@@ -121,8 +122,6 @@ ShutdownType g_shutdown_type = ShutdownType::kNotValid;
 constexpr char kShutdownSnapshotPreviousVersionKey[] = "previous_version";
 constexpr char kShutdownSnapshotCleanQuitKey[] = "clean_quit";
 constexpr char kShutdownSnapshotIsOsShutdownKey[] = "is_os_shutdown";
-constexpr char kShutdownSnapshotOsShutdownTimestampKey[] =
-    "os_shutdown_timestamp";
 
 std::optional<chrome::RestartReason> g_pending_restart_reason;
 
@@ -140,8 +139,8 @@ bool g_is_os_shutdown = false;
 // `RecordShutdownInfoPrefs()` can run more than once during one shutdown (for
 // example, normal teardown followed by an interrupting OS shutdown, or a
 // repeated call after `kRestartLastSessionOnShutdown` was cleared), so this
-// state prevents overwriting a restart snapshot and preserves the first OS
-// shutdown timestamp without reading the pref back from Local State.
+// state prevents overwriting a recorded restart or OS-shutdown snapshot on
+// repeated calls without reading the pref back from Local State.
 enum class ShutdownMetadataState {
   kNotRecorded,
   kRecorded,
@@ -300,10 +299,9 @@ void RecordShutdownSnapshotPref(PrefService* prefs,
     if (g_shutdown_metadata_state !=
         ShutdownMetadataState::kOsShutdownRecorded) {
       ShutdownSnapshot snapshot{
-          .previous_version = std::string(version_info::GetVersionNumber()),
+          .previous_version = chrome::kChromeVersion,
           .clean_quit = false,
           .is_os_shutdown = true,
-          .os_shutdown_timestamp = base::Time::Now(),
       };
       prefs->SetDict(prefs::kShutdownSnapshot,
                      ShutdownSnapshotToDict(snapshot));
@@ -315,7 +313,7 @@ void RecordShutdownSnapshotPref(PrefService* prefs,
   if (g_shutdown_metadata_state == ShutdownMetadataState::kNotRecorded &&
       (restart_mode != RestartMode::kNoRestart || is_clean_quit)) {
     ShutdownSnapshot snapshot{
-        .previous_version = std::string(version_info::GetVersionNumber()),
+        .previous_version = chrome::kChromeVersion,
         .clean_quit = is_clean_quit,
         .is_os_shutdown = false,
     };
@@ -786,11 +784,20 @@ base::DictValue ShutdownSnapshotToDict(const ShutdownSnapshot& snapshot) {
   dict.Set(kShutdownSnapshotPreviousVersionKey, snapshot.previous_version);
   dict.Set(kShutdownSnapshotCleanQuitKey, snapshot.clean_quit);
   dict.Set(kShutdownSnapshotIsOsShutdownKey, snapshot.is_os_shutdown);
-  if (!snapshot.os_shutdown_timestamp.is_null()) {
-    dict.Set(kShutdownSnapshotOsShutdownTimestampKey,
-             base::TimeToValue(snapshot.os_shutdown_timestamp));
-  }
   return dict;
+}
+
+ShutdownSnapshot ShutdownSnapshotFromDict(const base::DictValue& dict) {
+  ShutdownSnapshot snapshot;
+  if (std::optional<std::string_view> version =
+          dict.FindStr(kShutdownSnapshotPreviousVersionKey)) {
+    snapshot.previous_version = std::string(*version);
+  }
+  snapshot.clean_quit =
+      dict.FindBool(kShutdownSnapshotCleanQuitKey).value_or(false);
+  snapshot.is_os_shutdown =
+      dict.FindBool(kShutdownSnapshotIsOsShutdownKey).value_or(false);
+  return snapshot;
 }
 #else
 void SetPendingRestartReason(chrome::RestartReason /*reason*/) {

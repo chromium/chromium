@@ -1005,6 +1005,14 @@ base::CommandLine ChromeBrowserMainPartsWin::GetRestartCommandLine(
   // when launching an isolated child browser process, and never when launching
   // directly from the shell.
   switches.erase(switches::kIsolated);
+  // One-off initial launch switches should not persist across an OS restart,
+  // where they would replay single-launch actions or misclassify subsequent
+  // auto-relaunches.
+  switches.erase(switches::kFocus);
+  switches.erase(switches::kNotificationLaunchId);
+  switches.erase(switches::kOmniboxEverywhere);
+  switches.erase(switches::kSilentLaunch);
+  switches.erase(switches::kStartupForegroundLaunch);
 
   // Add remaining switches, but not non-switch arguments.
   for (const auto& it : switches)

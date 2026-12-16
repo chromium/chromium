@@ -5,21 +5,35 @@
 #include "chrome/browser/lifetime/restart_classifier.h"
 
 #include <array>
+#include <string>
+#include <string_view>
+#include <utility>
 
-#include "base/time/time.h"
+#include "base/command_line.h"
+#include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
+#include "chrome/common/chrome_constants.h"
+#include "chrome/common/chrome_switches.h"
+#include "chrome/common/pref_names.h"
+#include "components/prefs/pref_registry_simple.h"
+#include "components/prefs/pref_service.h"
+#include "components/prefs/testing_pref_service.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/switches.h"
+
+#if BUILDFLAG(IS_WIN)
+#include "chrome/credential_provider/common/gcp_strings.h"
+#endif  // BUILDFLAG(IS_WIN)
 
 namespace browser_lifetime {
 namespace {
 
 constexpr char kOldVersion[] = "140.0.0.0";
 constexpr char kCurrentVersion[] = "141.0.0.0";
-
-base::Time FixedShutdownTime() {
-  return base::Time::FromSecondsSinceUnixEpoch(1760000000);
-}
 
 browser_shutdown::ShutdownSnapshot MakeCleanQuitSnapshot() {
   browser_shutdown::ShutdownSnapshot snapshot;
@@ -35,13 +49,11 @@ browser_shutdown::ShutdownSnapshot MakeUpgradeSnapshot() {
   return snapshot;
 }
 
-browser_shutdown::ShutdownSnapshot MakeOsShutdownSnapshot(
-    base::Time timestamp) {
+browser_shutdown::ShutdownSnapshot MakeOsShutdownSnapshot() {
   browser_shutdown::ShutdownSnapshot snapshot;
   snapshot.previous_version = kCurrentVersion;
   snapshot.clean_quit = false;
   snapshot.is_os_shutdown = true;
-  snapshot.os_shutdown_timestamp = timestamp;
   return snapshot;
 }
 
@@ -203,7 +215,7 @@ TEST(RestartClassifierTest,
     {
       ClassifierInputs inputs = MakeBaseInputs();
       inputs.restart_reason = test_case.restart_reason;
-      inputs.shutdown_snapshot = MakeOsShutdownSnapshot(FixedShutdownTime());
+      inputs.shutdown_snapshot = MakeOsShutdownSnapshot();
       EXPECT_EQ(ClassifyStartupRestart(inputs),
                 StartupRestartReason::kOsManualReopen)
           << static_cast<int>(test_case.restart_reason);
@@ -302,7 +314,7 @@ TEST(RestartClassifierTest, PendingUpdateWithoutUpgradeFallsBackAppropriately) {
   {
     ClassifierInputs inputs = MakeBaseInputs();
     inputs.restart_reason = chrome::RestartReason::kMenuRelaunch;
-    inputs.shutdown_snapshot = MakeOsShutdownSnapshot(FixedShutdownTime());
+    inputs.shutdown_snapshot = MakeOsShutdownSnapshot();
     inputs.is_windows_auto_relaunch = true;
     inputs.has_restore_last_session_switch = true;
     EXPECT_EQ(ClassifyStartupRestart(inputs),
@@ -311,7 +323,7 @@ TEST(RestartClassifierTest, PendingUpdateWithoutUpgradeFallsBackAppropriately) {
   {
     ClassifierInputs inputs = MakeBaseInputs();
     inputs.restart_reason = chrome::RestartReason::kAdminDeadline;
-    inputs.shutdown_snapshot = MakeOsShutdownSnapshot(FixedShutdownTime());
+    inputs.shutdown_snapshot = MakeOsShutdownSnapshot();
     EXPECT_EQ(ClassifyStartupRestart(inputs),
               StartupRestartReason::kOsManualReopen);
   }
@@ -321,7 +333,7 @@ TEST(RestartClassifierTest, PendingUpdateWithoutUpgradeFallsBackAppropriately) {
   {
     ClassifierInputs inputs = MakeBaseInputs();
     inputs.restart_reason = chrome::RestartReason::kMenuRelaunch;
-    inputs.shutdown_snapshot = MakeOsShutdownSnapshot(FixedShutdownTime());
+    inputs.shutdown_snapshot = MakeOsShutdownSnapshot();
     inputs.shutdown_snapshot->previous_version = kOldVersion;
     EXPECT_EQ(ClassifyStartupRestart(inputs),
               StartupRestartReason::kOsManualReopen);
@@ -333,7 +345,7 @@ TEST(RestartClassifierTest, PendingUpdateWithoutUpgradeFallsBackAppropriately) {
        }) {
     ClassifierInputs inputs = MakeBaseInputs();
     inputs.restart_reason = reason;
-    inputs.shutdown_snapshot = MakeOsShutdownSnapshot(FixedShutdownTime());
+    inputs.shutdown_snapshot = MakeOsShutdownSnapshot();
     inputs.shutdown_snapshot->previous_version = kOldVersion;
     inputs.has_no_startup_window = true;
     EXPECT_EQ(ClassifyStartupRestart(inputs),
@@ -350,7 +362,7 @@ TEST(RestartClassifierTest, PendingUpdateWithoutUpgradeFallsBackAppropriately) {
        }) {
     ClassifierInputs inputs = MakeBaseInputs();
     inputs.restart_reason = reason;
-    inputs.shutdown_snapshot = MakeOsShutdownSnapshot(FixedShutdownTime());
+    inputs.shutdown_snapshot = MakeOsShutdownSnapshot();
     inputs.has_no_startup_window = true;
     EXPECT_EQ(ClassifyStartupRestart(inputs),
               StartupRestartReason::kNonStandardLaunch)
@@ -386,16 +398,6 @@ TEST(RestartClassifierTest, NonStandardLaunches) {
               StartupRestartReason::kNonStandardLaunch);
   }
 
-  // macOS Hidden Login Item without restore state after OS shutdown.
-  {
-    ClassifierInputs inputs = MakeBaseInputs();
-    inputs.shutdown_snapshot = MakeOsShutdownSnapshot(FixedShutdownTime());
-    inputs.was_launched_as_login_or_resume_item = true;
-    inputs.was_launched_as_hidden_login_item = true;
-    EXPECT_EQ(ClassifyStartupRestart(inputs),
-              StartupRestartReason::kNonStandardLaunch);
-  }
-
   // macOS Login Item without prior OS shutdown.
   {
     ClassifierInputs inputs = MakeBaseInputs();
@@ -408,7 +410,7 @@ TEST(RestartClassifierTest, NonStandardLaunches) {
   // macOS Login Item with TALLogoutSavesState == false even after OS shutdown.
   {
     ClassifierInputs inputs = MakeBaseInputs();
-    inputs.shutdown_snapshot = MakeOsShutdownSnapshot(FixedShutdownTime());
+    inputs.shutdown_snapshot = MakeOsShutdownSnapshot();
     inputs.was_launched_as_login_or_resume_item = true;
     inputs.was_launched_as_login_item_restore_state = false;
     EXPECT_EQ(ClassifyStartupRestart(inputs),
@@ -428,11 +430,10 @@ TEST(RestartClassifierTest, NonStandardLaunches) {
 }
 
 TEST(RestartClassifierTest, OsAutoRelaunch) {
-  // Windows auto-relaunch requires is_os_shutdown == true (even if timestamp
-  // is missing or > 24h).
+  // Windows auto-relaunch requires is_os_shutdown == true.
   {
     ClassifierInputs inputs = MakeBaseInputs();
-    inputs.shutdown_snapshot = MakeOsShutdownSnapshot(base::Time());
+    inputs.shutdown_snapshot = MakeOsShutdownSnapshot();
     inputs.is_windows_auto_relaunch = true;
     inputs.has_restore_last_session_switch = true;
     EXPECT_EQ(ClassifyStartupRestart(inputs),
@@ -450,39 +451,23 @@ TEST(RestartClassifierTest, OsAutoRelaunch) {
     EXPECT_EQ(ClassifyStartupRestart(inputs), StartupRestartReason::kOther);
   }
 
-  // macOS Login Item restore state paired with OS shutdown (including when
-  // hidden login item is also set, matching `ChromeBrowserMainPartsMac`).
+  // macOS Login Item restore state paired with OS shutdown.
   {
     ClassifierInputs inputs = MakeBaseInputs();
-    inputs.shutdown_snapshot = MakeOsShutdownSnapshot(FixedShutdownTime());
+    inputs.shutdown_snapshot = MakeOsShutdownSnapshot();
     inputs.was_launched_as_login_or_resume_item = true;
     inputs.was_launched_as_login_item_restore_state = true;
     inputs.has_restore_last_session_switch = true;
     EXPECT_EQ(ClassifyStartupRestart(inputs),
               StartupRestartReason::kOsAutoRelaunch);
   }
-  {
-    ClassifierInputs inputs = MakeBaseInputs();
-    inputs.shutdown_snapshot = MakeOsShutdownSnapshot(FixedShutdownTime());
-    inputs.was_launched_as_login_item_restore_state = true;
-    inputs.was_launched_as_hidden_login_item = true;
-    EXPECT_EQ(ClassifyStartupRestart(inputs),
-              StartupRestartReason::kOsAutoRelaunch);
-  }
 }
 
 TEST(RestartClassifierTest, OsManualReopen) {
-  // Normal reopen after OS shutdown classifies as OsManualReopen regardless of
-  // timestamp (downstream survey consumers enforce any recency window).
+  // Normal reopen after OS shutdown classifies as OsManualReopen.
   {
     ClassifierInputs inputs = MakeBaseInputs();
-    inputs.shutdown_snapshot = MakeOsShutdownSnapshot(FixedShutdownTime());
-    EXPECT_EQ(ClassifyStartupRestart(inputs),
-              StartupRestartReason::kOsManualReopen);
-  }
-  {
-    ClassifierInputs inputs = MakeBaseInputs();
-    inputs.shutdown_snapshot = MakeOsShutdownSnapshot(base::Time());
+    inputs.shutdown_snapshot = MakeOsShutdownSnapshot();
     EXPECT_EQ(ClassifyStartupRestart(inputs),
               StartupRestartReason::kOsManualReopen);
   }
@@ -490,7 +475,7 @@ TEST(RestartClassifierTest, OsManualReopen) {
   // --restore-last-session without OS auto-relaunch falls through to Other.
   {
     ClassifierInputs inputs = MakeBaseInputs();
-    inputs.shutdown_snapshot = MakeOsShutdownSnapshot(FixedShutdownTime());
+    inputs.shutdown_snapshot = MakeOsShutdownSnapshot();
     inputs.has_restore_last_session_switch = true;
     EXPECT_EQ(ClassifyStartupRestart(inputs), StartupRestartReason::kOther);
   }
@@ -534,5 +519,187 @@ TEST(RestartClassifierTest, BaselineUserQuitAndOther) {
   }
 }
 
+void SeedShutdownSnapshot(PrefService& local_state,
+                          std::string previous_version,
+                          bool clean_quit) {
+  local_state.SetDict(prefs::kShutdownSnapshot,
+                      browser_shutdown::ShutdownSnapshotToDict(
+                          browser_shutdown::ShutdownSnapshot{
+                              .previous_version = std::move(previous_version),
+                              .clean_quit = clean_quit,
+                          }));
+}
+
+TEST(RestartClassifierTest, PositionalArgsAndWindowsPrefetch) {
+  base::test::ScopedFeatureList feature_list(
+      features::kRecordStartupRestartReason);
+
+  auto run_with_clean_quit = [](const base::CommandLine& cmd,
+                                StartupRestartReason expected,
+                                bool was_last_shutdown_clean = true) {
+    TestingPrefServiceSimple local_state;
+    browser_shutdown::RegisterPrefs(local_state.registry());
+    SeedShutdownSnapshot(local_state, chrome::kChromeVersion,
+                         /*clean_quit=*/true);
+
+    base::HistogramTester histogram_tester;
+    ClassifyAndRecordStartupRestart(local_state, cmd, was_last_shutdown_clean);
+    histogram_tester.ExpectUniqueSample(kStartupRestartReasonHistogram,
+                                        expected, 1);
+  };
+
+  base::CommandLine normal_cmd(base::CommandLine::NO_PROGRAM);
+  run_with_clean_quit(normal_cmd, StartupRestartReason::kUserQuit);
+  run_with_clean_quit(normal_cmd, StartupRestartReason::kCrash,
+                      /*was_last_shutdown_clean=*/false);
+
+  base::CommandLine with_url(base::CommandLine::NO_PROGRAM);
+  with_url.AppendArg("https://example.com");
+  run_with_clean_quit(with_url, StartupRestartReason::kNonStandardLaunch);
+
+#if BUILDFLAG(IS_WIN)
+  // Windows parses `/prefetch:#` as a switch rather than a positional argument.
+  base::CommandLine win_parsed =
+      base::CommandLine::FromString(L"chrome.exe /prefetch:5");
+  run_with_clean_quit(win_parsed, StartupRestartReason::kUserQuit);
+#endif  // BUILDFLAG(IS_WIN)
+}
+
+TEST(RestartClassifierTest, HeadlessSkippedAndPrefsConsumedOnce) {
+  base::test::ScopedFeatureList feature_list(
+      features::kRecordStartupRestartReason);
+  TestingPrefServiceSimple local_state;
+  browser_shutdown::RegisterPrefs(local_state.registry());
+  local_state.registry()->RegisterBooleanPref(prefs::kWasRestarted, false);
+  local_state.SetBoolean(prefs::kWasRestarted, true);
+  local_state.SetInteger(
+      prefs::kPendingRestartReason,
+      static_cast<int>(chrome::RestartReason::kScheduledNow));
+  SeedShutdownSnapshot(local_state, "1.0.0.0", /*clean_quit=*/false);
+
+  // Headless launches skip classification, leave prefs intact, and emit no UMA.
+  {
+    base::CommandLine headless_cmd(base::CommandLine::NO_PROGRAM);
+    headless_cmd.AppendSwitch(switches::kHeadless);
+    base::HistogramTester histogram_tester;
+    ClassifyAndRecordStartupRestart(local_state, headless_cmd,
+                                    /*was_last_shutdown_clean=*/true);
+    histogram_tester.ExpectTotalCount(kStartupRestartReasonHistogram, 0);
+    EXPECT_TRUE(local_state.HasPrefPath(prefs::kPendingRestartReason));
+    EXPECT_EQ(local_state.GetInteger(prefs::kPendingRestartReason),
+              static_cast<int>(chrome::RestartReason::kScheduledNow));
+    EXPECT_FALSE(local_state.GetDict(prefs::kShutdownSnapshot).empty());
+  }
+
+  // Normal launch consumes prefs, preserves kWasRestarted, and emits UMA.
+  base::CommandLine normal_cmd(base::CommandLine::NO_PROGRAM);
+  base::HistogramTester histogram_tester;
+  ClassifyAndRecordStartupRestart(local_state, normal_cmd,
+                                  /*was_last_shutdown_clean=*/true);
+  EXPECT_FALSE(local_state.HasPrefPath(prefs::kPendingRestartReason));
+  EXPECT_FALSE(local_state.HasPrefPath(prefs::kShutdownSnapshot));
+  EXPECT_TRUE(local_state.GetBoolean(prefs::kWasRestarted));
+  histogram_tester.ExpectUniqueSample(kStartupRestartReasonHistogram,
+                                      StartupRestartReason::kScheduledNow, 1);
+}
+
+TEST(RestartClassifierTest, OutOfRangeRestartReasonFallsBackSafely) {
+  base::test::ScopedFeatureList feature_list(
+      features::kRecordStartupRestartReason);
+
+  for (int raw_value : {-1, 999}) {
+    SCOPED_TRACE(raw_value);
+    TestingPrefServiceSimple local_state;
+    browser_shutdown::RegisterPrefs(local_state.registry());
+    local_state.SetInteger(prefs::kPendingRestartReason, raw_value);
+    SeedShutdownSnapshot(local_state, "1.0.0.0", /*clean_quit=*/false);
+
+    base::CommandLine normal_cmd(base::CommandLine::NO_PROGRAM);
+    base::HistogramTester histogram_tester;
+    ClassifyAndRecordStartupRestart(local_state, normal_cmd,
+                                    /*was_last_shutdown_clean=*/true);
+    EXPECT_FALSE(local_state.HasPrefPath(prefs::kPendingRestartReason));
+    EXPECT_FALSE(local_state.HasPrefPath(prefs::kShutdownSnapshot));
+    histogram_tester.ExpectUniqueSample(kStartupRestartReasonHistogram,
+                                        StartupRestartReason::kOther, 1);
+  }
+}
+
+TEST(RestartClassifierTest, NonStandardLaunchSwitches) {
+  base::test::ScopedFeatureList feature_list(
+      features::kRecordStartupRestartReason);
+  auto verify_switch = [](std::string_view switch_name) {
+    SCOPED_TRACE(switch_name);
+    TestingPrefServiceSimple local_state;
+    browser_shutdown::RegisterPrefs(local_state.registry());
+    SeedShutdownSnapshot(local_state, chrome::kChromeVersion,
+                         /*clean_quit=*/true);
+
+    base::CommandLine cmd(base::CommandLine::NO_PROGRAM);
+    cmd.AppendSwitch(switch_name);
+
+    base::HistogramTester histogram_tester;
+    ClassifyAndRecordStartupRestart(local_state, cmd,
+                                    /*was_last_shutdown_clean=*/true);
+    histogram_tester.ExpectUniqueSample(
+        kStartupRestartReasonHistogram,
+        StartupRestartReason::kNonStandardLaunch, 1);
+  };
+
+  // LINT.IfChange(NonStandardLaunchSwitches)
+  static constexpr auto kSwitches = std::to_array<std::string_view>({
+      switches::kSilentLaunch,
+      switches::kIncognito,
+      switches::kGuest,
+      switches::kListApps,
+      switches::kInstallChromeApp,
+      switches::kFocus,
+      switches::kOmniboxEverywhere,
+      switches::kValidateCrx,
+#if BUILDFLAG(IS_WIN)
+      switches::kFromInstaller,
+      switches::kStartupForegroundLaunch,
+      switches::kNotificationLaunchId,
+      switches::kUninstallAppId,
+#endif  // BUILDFLAG(IS_WIN)
+  });
+
+  for (std::string_view switch_name : kSwitches) {
+    verify_switch(switch_name);
+  }
+#if BUILDFLAG(IS_WIN)
+  verify_switch(credential_provider::kGcpwSigninSwitch);
+#endif  // BUILDFLAG(IS_WIN)
+  // LINT.ThenChange(//chrome/browser/lifetime/restart_classifier.cc:NonStandardLaunchSwitches)
+}
+
+TEST(RestartClassifierTest, DisabledFeatureClearsStalePrefsAndSkipsUma) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kRecordStartupRestartReason);
+
+  TestingPrefServiceSimple local_state;
+  browser_shutdown::RegisterPrefs(local_state.registry());
+  local_state.SetInteger(
+      prefs::kPendingRestartReason,
+      static_cast<int>(chrome::RestartReason::kMenuRelaunch));
+  SeedShutdownSnapshot(local_state, "1.0.0.0", /*clean_quit=*/true);
+  ASSERT_TRUE(local_state.HasPrefPath(prefs::kPendingRestartReason));
+  ASSERT_TRUE(local_state.HasPrefPath(prefs::kShutdownSnapshot));
+
+  base::CommandLine normal_cmd(base::CommandLine::NO_PROGRAM);
+  base::HistogramTester histogram_tester;
+  ClassifyAndRecordStartupRestart(local_state, normal_cmd,
+                                  /*was_last_shutdown_clean=*/true);
+  histogram_tester.ExpectTotalCount(kStartupRestartReasonHistogram, 0);
+  EXPECT_FALSE(local_state.HasPrefPath(prefs::kPendingRestartReason));
+  EXPECT_FALSE(local_state.HasPrefPath(prefs::kShutdownSnapshot));
+
+  // A subsequent disabled startup leaves prefs untouched and emits no UMA.
+  ClassifyAndRecordStartupRestart(local_state, normal_cmd,
+                                  /*was_last_shutdown_clean=*/true);
+  histogram_tester.ExpectTotalCount(kStartupRestartReasonHistogram, 0);
+  EXPECT_FALSE(local_state.HasPrefPath(prefs::kPendingRestartReason));
+  EXPECT_FALSE(local_state.HasPrefPath(prefs::kShutdownSnapshot));
+}
 }  // namespace
 }  // namespace browser_lifetime

@@ -15,8 +15,6 @@
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include <string>
-
-#include "base/time/time.h"
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 class PrefRegistrySimple;
@@ -243,12 +241,14 @@ struct ShutdownSnapshot {
   std::string previous_version;
   bool clean_quit = false;
   bool is_os_shutdown = false;
-  base::Time os_shutdown_timestamp;
 };
 
-// Serializes `snapshot` into a Local State dictionary, omitting
-// `os_shutdown_timestamp` when null.
+// Serializes `snapshot` into a Local State dictionary.
 base::DictValue ShutdownSnapshotToDict(const ShutdownSnapshot& snapshot);
+
+// Deserializes a Local State dictionary into a `ShutdownSnapshot`, falling back
+// to defaults for missing or malformed fields.
+ShutdownSnapshot ShutdownSnapshotFromDict(const base::DictValue& dict);
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(IS_MAC)

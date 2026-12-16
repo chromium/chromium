@@ -4,15 +4,79 @@
 
 #include "chrome/browser/lifetime/restart_classifier.h"
 
+#include <algorithm>
+#include <array>
 #include <optional>
+#include <string>
 #include <string_view>
 
+#include "base/command_line.h"
+#include "base/feature_list.h"
+#include "base/metrics/histogram_functions.h"
+#include "base/values.h"
 #include "base/version.h"
+#include "build/build_config.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
+#include "chrome/common/chrome_constants.h"
+#include "chrome/common/chrome_switches.h"
+#include "chrome/common/pref_names.h"
+#include "components/prefs/pref_service.h"
+#include "ui/gfx/switches.h"
+
+#if BUILDFLAG(IS_MAC)
+#include "base/mac/mac_util.h"
+#endif  // BUILDFLAG(IS_MAC)
+
+#if BUILDFLAG(IS_WIN)
+#include "chrome/credential_provider/common/gcp_strings.h"
+#endif  // BUILDFLAG(IS_WIN)
 
 namespace browser_lifetime {
 namespace {
+
+// Reads and validates the persisted `chrome::RestartReason` from `local_state`.
+std::optional<chrome::RestartReason> ReadRestartReason(
+    const PrefService& local_state) {
+  const int value = local_state.GetInteger(prefs::kPendingRestartReason);
+  if (value < 0 || value > static_cast<int>(chrome::RestartReason::kMaxValue)) {
+    return std::nullopt;
+  }
+  return static_cast<chrome::RestartReason>(value);
+}
+
+// Returns true if `command_line` carries a cold-start non-browser or private
+// launch switch.
+bool HasNonStandardLaunchSwitch(const base::CommandLine& command_line) {
+  // LINT.IfChange(NonStandardLaunchSwitches)
+  static constexpr auto kNonStandardSwitches = std::to_array<std::string_view>({
+      switches::kSilentLaunch,
+      switches::kIncognito,
+      switches::kGuest,
+      switches::kListApps,
+      switches::kInstallChromeApp,
+      switches::kFocus,
+      switches::kOmniboxEverywhere,
+      switches::kValidateCrx,
+#if BUILDFLAG(IS_WIN)
+      switches::kFromInstaller,
+      switches::kStartupForegroundLaunch,
+      switches::kNotificationLaunchId,
+      switches::kUninstallAppId,
+#endif  // BUILDFLAG(IS_WIN)
+  });
+#if BUILDFLAG(IS_WIN)
+  // `kGcpwSigninSwitch` is declared `extern const char[]`, not `constexpr`.
+  if (command_line.HasSwitch(credential_provider::kGcpwSigninSwitch)) {
+    return true;
+  }
+#endif  // BUILDFLAG(IS_WIN)
+  // LINT.ThenChange(//chrome/browser/lifetime/restart_classifier_unittest.cc:NonStandardLaunchSwitches)
+  return std::ranges::any_of(kNonStandardSwitches,
+                             [&command_line](std::string_view switch_name) {
+                               return command_line.HasSwitch(switch_name);
+                             });
+}
 
 // Maps a persisted `chrome::RestartReason` intent to the corresponding Desktop
 // startup outcome and whether that trigger expects a binary version change.
@@ -127,10 +191,8 @@ StartupRestartReason ClassifyStartupRestart(const ClassifierInputs& inputs) {
   // (`kLockScreen`, `kZeroWindow`, `kBackgroundAutoUpdate`).
   // On macOS, OS Resume sets `was_launched_as_login_item_restore_state`
   // (`TALLogoutSavesState`) and classifies as `kOsAutoRelaunch` after an OS
-  // shutdown; `ChromeBrowserMainPartsMac::PreEarlyInitialization()` checks
-  // `WasLaunchedAsLoginItemRestoreState()` before
-  // `WasLaunchedAsHiddenLoginItem()`, so plain and hidden user Login Items
-  // classify as `kNonStandardLaunch` only when `!is_mac_auto_relaunch`.
+  // shutdown; plain or hidden user Login Items classify as `kNonStandardLaunch`
+  // whenever `!is_mac_auto_relaunch`.
   const bool is_mac_auto_relaunch =
       was_os_shutdown && inputs.was_launched_as_login_item_restore_state;
 
@@ -141,8 +203,7 @@ StartupRestartReason ClassifyStartupRestart(const ClassifierInputs& inputs) {
   }
 
   if ((inputs.was_launched_as_login_or_resume_item ||
-       inputs.was_launched_as_login_item_restore_state ||
-       inputs.was_launched_as_hidden_login_item) &&
+       inputs.was_launched_as_login_item_restore_state) &&
       !is_mac_auto_relaunch) {
     return StartupRestartReason::kNonStandardLaunch;
   }
@@ -188,6 +249,65 @@ StartupRestartReason ClassifyStartupRestart(const ClassifierInputs& inputs) {
 
   // Everything else (first run, missing snapshot, failed update swap, etc.).
   return StartupRestartReason::kOther;
+}
+
+void ClassifyAndRecordStartupRestart(PrefService& local_state,
+                                     const base::CommandLine& command_line,
+                                     bool was_last_shutdown_clean) {
+  if (command_line.HasSwitch(switches::kHeadless)) {
+    return;
+  }
+
+  if (!base::FeatureList::IsEnabled(features::kRecordStartupRestartReason)) {
+    // Clear any stale prefs written prior to a feature disable transition.
+    local_state.ClearPref(prefs::kPendingRestartReason);
+    local_state.ClearPref(prefs::kShutdownSnapshot);
+    return;
+  }
+
+  ClassifierInputs inputs;
+  inputs.was_last_shutdown_clean = was_last_shutdown_clean;
+  inputs.current_version = chrome::kChromeVersion;
+  inputs.has_no_startup_window =
+      command_line.HasSwitch(switches::kNoStartupWindow);
+  inputs.has_app_switch = command_line.HasSwitch(switches::kApp) ||
+                          command_line.HasSwitch(switches::kAppId);
+  inputs.has_non_standard_launch_switch =
+      HasNonStandardLaunchSwitch(command_line);
+  // On Windows, `base::CommandLine` already parses `/prefetch:#` as a switch
+  // rather than a positional argument.
+  inputs.has_positional_args = !command_line.GetArgs().empty();
+  inputs.has_restore_last_session_switch =
+      command_line.HasSwitch(switches::kRestoreLastSession);
+
+#if BUILDFLAG(IS_WIN)
+  inputs.is_windows_auto_relaunch =
+      command_line.HasSwitch(switches::kRestart) &&
+      inputs.has_restore_last_session_switch;
+#endif  // BUILDFLAG(IS_WIN)
+
+#if BUILDFLAG(IS_MAC)
+  inputs.was_launched_as_login_or_resume_item =
+      base::mac::WasLaunchedAsLoginOrResumeItem();
+  if (inputs.was_launched_as_login_or_resume_item) {
+    inputs.was_launched_as_login_item_restore_state =
+        base::mac::WasLaunchedAsLoginItemRestoreState();
+  }
+#endif  // BUILDFLAG(IS_MAC)
+
+  inputs.restart_reason = ReadRestartReason(local_state);
+  local_state.ClearPref(prefs::kPendingRestartReason);
+
+  const base::DictValue& snapshot_dict =
+      local_state.GetDict(prefs::kShutdownSnapshot);
+  if (!snapshot_dict.empty()) {
+    inputs.shutdown_snapshot =
+        browser_shutdown::ShutdownSnapshotFromDict(snapshot_dict);
+  }
+  local_state.ClearPref(prefs::kShutdownSnapshot);
+
+  base::UmaHistogramEnumeration(kStartupRestartReasonHistogram,
+                                ClassifyStartupRestart(inputs));
 }
 
 }  // namespace browser_lifetime

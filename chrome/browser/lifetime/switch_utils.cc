@@ -28,6 +28,7 @@ namespace {
 constexpr const char* kSwitchesToRemoveOnAutorestart[] = {
     switches::kApp,
     switches::kAppId,
+    switches::kFocus,
     switches::kForceFirstRun,
 #if BUILDFLAG(IS_WIN)
     switches::kFromInstaller,
@@ -39,9 +40,17 @@ constexpr const char* kSwitchesToRemoveOnAutorestart[] = {
 #endif
     switches::kMakeDefaultBrowser,
     switches::kNoStartupWindow,
+#if BUILDFLAG(IS_WIN)
+    switches::kNotificationLaunchId,
+#endif
+    switches::kOmniboxEverywhere,
     switches::kRestoreLastSession,
+    switches::kSilentLaunch,
 #if BUILDFLAG(IS_LINUX)
     kSmClientIdSwitch,
+#endif
+#if BUILDFLAG(IS_WIN)
+    switches::kStartupForegroundLaunch,
 #endif
     switches::kWinJumplistAction};
 

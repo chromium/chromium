@@ -210,6 +210,33 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/ui/startup/startup_launch_infobar_manager_impl.h:StartupLaunchInfoBarInteraction) -->
 
+<!-- LINT.IfChange(StartupRestartReason) -->
+
+<enum name="StartupRestartReason">
+  <int value="0" label="Other"/>
+  <int value="1" label="Menu relaunch"/>
+  <int value="2" label="Settings relaunch"/>
+  <int value="3" label="Scheduled restart now"/>
+  <int value="4" label="Scheduled restart idle"/>
+  <int value="5" label="Admin prompt"/>
+  <int value="6" label="Admin deadline"/>
+  <int value="7" label="Lock screen"/>
+  <int value="8" label="Zero window"/>
+  <int value="9" label="Background auto-update"/>
+  <int value="10" label="Advanced Protection required"/>
+  <int value="11" label="Critical update"/>
+  <int value="12" label="Configuration changed"/>
+  <int value="13" label="Error recovery"/>
+  <int value="14" label="About restart URL"/>
+  <int value="15" label="OS auto-relaunch"/>
+  <int value="16" label="OS manual reopen"/>
+  <int value="17" label="User quit"/>
+  <int value="18" label="Crash"/>
+  <int value="19" label="Non-standard launch"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/lifetime/restart_classifier.h:StartupRestartReason) -->
+
 <!-- LINT.IfChange(StartupTemperature) -->
 
 <enum name="StartupTemperature">

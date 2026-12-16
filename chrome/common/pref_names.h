@@ -1467,8 +1467,8 @@ inline constexpr char kScheduledRestartHatsPendingSurvey[] =
 inline constexpr char kPendingRestartReason[] = "restart.pending_reason";
 
 // Dictionary capturing minimal metadata (previous version, clean quit flag, and
-// OS shutdown state and timestamp) when Desktop Chrome commits to shutting
-// down. Consumed on next startup.
+// OS shutdown flag) when Desktop Chrome commits to shutting down. Consumed on
+// next startup.
 inline constexpr char kShutdownSnapshot[] = "shutdown.snapshot";
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 

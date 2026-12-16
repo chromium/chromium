@@ -51,11 +51,18 @@ TEST(ChromeBrowserMainWinTest, GetRestartCommand) {
   EXPECT_EQ(restart_command_line.GetCommandLineString(), kRetainedSwitchResult);
 
   // Command line with switches that should be stripped on restart (such as
-  // --from-installer and --isolated) so that a restarted browser launches
-  // through the normal stub flow rather than pretending to be isolated.
+  // --from-installer, --isolated, and one-off initial launch switches) so that
+  // a restarted browser launches through the normal stub flow rather than
+  // carrying over single-launch state.
   base::CommandLine stripped_switch_command_line(chrome_path);
+  stripped_switch_command_line.AppendSwitch(switches::kFocus);
   stripped_switch_command_line.AppendSwitch(switches::kFromInstaller);
   stripped_switch_command_line.AppendSwitch(switches::kIsolated);
+  stripped_switch_command_line.AppendSwitchASCII(
+      switches::kNotificationLaunchId, "toast-1");
+  stripped_switch_command_line.AppendSwitch(switches::kOmniboxEverywhere);
+  stripped_switch_command_line.AppendSwitch(switches::kSilentLaunch);
+  stripped_switch_command_line.AppendSwitch(switches::kStartupForegroundLaunch);
   restart_command_line = ChromeBrowserMainPartsWin::GetRestartCommandLine(
       stripped_switch_command_line);
   EXPECT_EQ(restart_command_line.GetCommandLineString(), kNoArgsResult);

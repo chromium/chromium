@@ -25,15 +25,13 @@
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "base/check_deref.h"
-#include "base/json/values_util.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
-#include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
+#include "chrome/common/chrome_constants.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
-#include "components/version_info/version_info.h"
 #include "ui/gfx/switches.h"
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
@@ -302,39 +300,61 @@ class DesktopBrowserShutdownTest : public testing::Test {
 
   base::test::ScopedFeatureList feature_list_{
       features::kRecordStartupRestartReason};
-  content::BrowserTaskEnvironment task_environment_{
-      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  content::BrowserTaskEnvironment task_environment_;
 };
 
-TEST_F(DesktopBrowserShutdownTest,
-       ShutdownSnapshotToDictSerializesFieldsAndOmitsNullTimestamp) {
-  ShutdownSnapshot snapshot_without_timestamp{
+TEST_F(DesktopBrowserShutdownTest, ShutdownSnapshotToDictSerializesFields) {
+  ShutdownSnapshot clean_quit_snapshot{
       .previous_version = "135.0.0.1",
       .clean_quit = true,
       .is_os_shutdown = false,
   };
-  base::DictValue dict_without_timestamp =
-      ShutdownSnapshotToDict(snapshot_without_timestamp);
-  EXPECT_EQ(dict_without_timestamp.FindStr("previous_version"), "135.0.0.1");
-  EXPECT_EQ(dict_without_timestamp.FindBool("clean_quit"), true);
-  EXPECT_EQ(dict_without_timestamp.FindBool("is_os_shutdown"), false);
-  EXPECT_EQ(dict_without_timestamp.Find("os_shutdown_timestamp"), nullptr);
+  base::DictValue clean_quit_dict = ShutdownSnapshotToDict(clean_quit_snapshot);
+  EXPECT_EQ(clean_quit_dict.FindStr("previous_version"), "135.0.0.1");
+  EXPECT_EQ(clean_quit_dict.FindBool("clean_quit"), true);
+  EXPECT_EQ(clean_quit_dict.FindBool("is_os_shutdown"), false);
 
-  const base::Time shutdown_time = base::Time::Now();
-  ShutdownSnapshot snapshot_with_timestamp{
+  ShutdownSnapshot os_shutdown_snapshot{
       .previous_version = "135.0.0.2",
       .clean_quit = false,
       .is_os_shutdown = true,
-      .os_shutdown_timestamp = shutdown_time,
   };
-  base::DictValue dict_with_timestamp =
-      ShutdownSnapshotToDict(snapshot_with_timestamp);
-  EXPECT_EQ(dict_with_timestamp.FindStr("previous_version"), "135.0.0.2");
-  EXPECT_EQ(dict_with_timestamp.FindBool("clean_quit"), false);
-  EXPECT_EQ(dict_with_timestamp.FindBool("is_os_shutdown"), true);
-  EXPECT_EQ(
-      base::ValueToTime(dict_with_timestamp.Find("os_shutdown_timestamp")),
-      shutdown_time);
+  base::DictValue os_shutdown_dict =
+      ShutdownSnapshotToDict(os_shutdown_snapshot);
+  EXPECT_EQ(os_shutdown_dict.FindStr("previous_version"), "135.0.0.2");
+  EXPECT_EQ(os_shutdown_dict.FindBool("clean_quit"), false);
+  EXPECT_EQ(os_shutdown_dict.FindBool("is_os_shutdown"), true);
+}
+
+TEST_F(DesktopBrowserShutdownTest,
+       ShutdownSnapshotFromDictRoundTripsAndHandlesMalformedDict) {
+  const ShutdownSnapshot original{
+      .previous_version = "135.0.0.2",
+      .clean_quit = true,
+      .is_os_shutdown = true,
+  };
+  const ShutdownSnapshot round_tripped =
+      ShutdownSnapshotFromDict(ShutdownSnapshotToDict(original));
+  EXPECT_EQ(round_tripped.previous_version, original.previous_version);
+  EXPECT_EQ(round_tripped.clean_quit, original.clean_quit);
+  EXPECT_EQ(round_tripped.is_os_shutdown, original.is_os_shutdown);
+
+  // Empty dictionary returns default values.
+  const ShutdownSnapshot from_empty =
+      ShutdownSnapshotFromDict(base::DictValue());
+  EXPECT_TRUE(from_empty.previous_version.empty());
+  EXPECT_FALSE(from_empty.clean_quit);
+  EXPECT_FALSE(from_empty.is_os_shutdown);
+
+  // Malformed field types safely fall back to defaults.
+  base::DictValue malformed;
+  malformed.Set("previous_version", 123);
+  malformed.Set("clean_quit", "yes");
+  malformed.Set("is_os_shutdown", 1);
+  const ShutdownSnapshot from_malformed = ShutdownSnapshotFromDict(malformed);
+  EXPECT_TRUE(from_malformed.previous_version.empty());
+  EXPECT_FALSE(from_malformed.clean_quit);
+  EXPECT_FALSE(from_malformed.is_os_shutdown);
 }
 
 TEST_F(DesktopBrowserShutdownTest, NormalCleanQuitRecordsCleanQuitSnapshot) {
@@ -344,11 +364,9 @@ TEST_F(DesktopBrowserShutdownTest, NormalCleanQuitRecordsCleanQuitSnapshot) {
   ASSERT_TRUE(local_state().HasPrefPath(prefs::kShutdownSnapshot));
   const base::DictValue& snapshot =
       local_state().GetDict(prefs::kShutdownSnapshot);
-  EXPECT_EQ(snapshot.FindStr("previous_version"),
-            version_info::GetVersionNumber());
+  EXPECT_EQ(snapshot.FindStr("previous_version"), chrome::kChromeVersion);
   EXPECT_EQ(snapshot.FindBool("clean_quit"), true);
   EXPECT_EQ(snapshot.FindBool("is_os_shutdown"), false);
-  EXPECT_EQ(snapshot.Find("os_shutdown_timestamp"), nullptr);
 }
 
 TEST_F(DesktopBrowserShutdownTest,
@@ -365,11 +383,9 @@ TEST_F(DesktopBrowserShutdownTest,
   {
     const base::DictValue& snapshot =
         local_state().GetDict(prefs::kShutdownSnapshot);
-    EXPECT_EQ(snapshot.FindStr("previous_version"),
-              version_info::GetVersionNumber());
+    EXPECT_EQ(snapshot.FindStr("previous_version"), chrome::kChromeVersion);
     EXPECT_EQ(snapshot.FindBool("clean_quit"), false);
     EXPECT_EQ(snapshot.FindBool("is_os_shutdown"), false);
-    EXPECT_EQ(snapshot.Find("os_shutdown_timestamp"), nullptr);
   }
 
   // A repeated non-OS call during the same shutdown (after
@@ -412,26 +428,22 @@ TEST_F(DesktopBrowserShutdownTest,
   EXPECT_EQ(RecordShutdownInfoPrefs(), RestartMode::kNoRestart);
   EXPECT_FALSE(local_state().HasPrefPath(prefs::kPendingRestartReason));
 
-  const base::Time first_session_end_time = base::Time::Now();
   ASSERT_TRUE(local_state().HasPrefPath(prefs::kShutdownSnapshot));
   {
     const base::DictValue& snapshot =
         local_state().GetDict(prefs::kShutdownSnapshot);
-    EXPECT_EQ(snapshot.FindStr("previous_version"),
-              version_info::GetVersionNumber());
+    EXPECT_EQ(snapshot.FindStr("previous_version"), chrome::kChromeVersion);
     EXPECT_EQ(snapshot.FindBool("clean_quit"), false);
     EXPECT_EQ(snapshot.FindBool("is_os_shutdown"), true);
-    EXPECT_EQ(base::ValueToTime(snapshot.Find("os_shutdown_timestamp")),
-              first_session_end_time);
   }
 
-  // A subsequent call must preserve the first OS shutdown timestamp.
-  task_environment_.FastForwardBy(base::Seconds(10));
+  // A subsequent call must preserve the OS shutdown snapshot.
   EXPECT_EQ(RecordShutdownInfoPrefs(), RestartMode::kNoRestart);
   const base::DictValue& snapshot =
       local_state().GetDict(prefs::kShutdownSnapshot);
-  EXPECT_EQ(base::ValueToTime(snapshot.Find("os_shutdown_timestamp")),
-            first_session_end_time);
+  EXPECT_EQ(snapshot.FindStr("previous_version"), chrome::kChromeVersion);
+  EXPECT_EQ(snapshot.FindBool("clean_quit"), false);
+  EXPECT_EQ(snapshot.FindBool("is_os_shutdown"), true);
 }
 
 TEST_F(DesktopBrowserShutdownTest,
@@ -499,19 +511,15 @@ TEST_F(DesktopBrowserShutdownTest, SetIsOsShutdownRecordedAndResetOnAbort) {
   SetTryingToQuit(false);
   EXPECT_FALSE(IsOsShutdownForTesting());
 
-  const base::Time shutdown_time = base::Time::Now();
   SetIsOsShutdown(true);
   EXPECT_EQ(RecordShutdownInfoPrefs(), RestartMode::kNoRestart);
 
   ASSERT_TRUE(local_state().HasPrefPath(prefs::kShutdownSnapshot));
   const base::DictValue& snapshot =
       local_state().GetDict(prefs::kShutdownSnapshot);
-  EXPECT_EQ(snapshot.FindStr("previous_version"),
-            version_info::GetVersionNumber());
+  EXPECT_EQ(snapshot.FindStr("previous_version"), chrome::kChromeVersion);
   EXPECT_EQ(snapshot.FindBool("clean_quit"), false);
   EXPECT_EQ(snapshot.FindBool("is_os_shutdown"), true);
-  EXPECT_EQ(base::ValueToTime(snapshot.Find("os_shutdown_timestamp")),
-            shutdown_time);
 }
 #endif  // BUILDFLAG(IS_MAC)
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
