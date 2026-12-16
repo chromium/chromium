@@ -412,14 +412,20 @@ TEST_F(FileMonitorTest, DeleteOperationsHandleSymlinksAndSpecialNames) {
     EXPECT_FALSE(base::PathExists(dir.AppendASCII(name)));
   }
   base::FilePath sym_parent = dir.AppendASCII("sym_parent");
+  ASSERT_TRUE(base::CreateSymbolicLink(ext_file, links[0]));
   ASSERT_TRUE(base::CreateSymbolicLink(missing, links[1]));
+  ASSERT_TRUE(base::CreateSymbolicLink(ext_dir.GetPath(), links[2]));
   ASSERT_TRUE(base::CreateSymbolicLink(ext_dir.GetPath(), sym_parent));
-  monitor_->DeleteFiles({links[1], sym_parent.AppendASCII("external.txt")},
-                        stats::FileCleanupReason::ORPHANED);
+  monitor_->DeleteFiles(
+      {links[0], links[1], links[2], sym_parent.AppendASCII("external.txt")},
+      stats::FileCleanupReason::ORPHANED);
   task_runner_->RunUntilIdle();
+  EXPECT_FALSE(base::IsLink(links[0]));
   EXPECT_FALSE(base::IsLink(links[1]));
+  EXPECT_FALSE(base::IsLink(links[2]));
   EXPECT_TRUE(base::IsLink(sym_parent));
   EXPECT_TRUE(base::PathExists(ext_file));
+  EXPECT_TRUE(base::DirectoryExists(ext_dir.GetPath()));
 }
 #endif  // BUILDFLAG(IS_POSIX)
 
@@ -442,6 +448,78 @@ TEST_F(FileMonitorTest, DeleteFilesIgnoresWindowsUnsafeNames) {
   }
 }
 #endif  // BUILDFLAG(IS_WIN)
+
+TEST_F(FileMonitorTest, InitializeCreatesMissingParents) {
+  base::FilePath single_parent = scoped_temp_dir_.GetPath()
+                                     .AppendASCII("SingleParent")
+                                     .AppendASCII("Files");
+  FileMonitorImpl single_monitor(single_parent, task_runner_);
+  EXPECT_TRUE(RunInitCallback(&single_monitor, &FileMonitor::Initialize));
+  EXPECT_TRUE(base::DirectoryExists(single_parent));
+
+  base::FilePath multi_parent = scoped_temp_dir_.GetPath()
+                                    .AppendASCII("MultiA")
+                                    .AppendASCII("MultiB")
+                                    .AppendASCII("Files");
+  FileMonitorImpl multi_monitor(multi_parent, task_runner_);
+  EXPECT_TRUE(RunInitCallback(&multi_monitor, &FileMonitor::Initialize));
+  EXPECT_TRUE(base::DirectoryExists(multi_parent));
+}
+
+TEST_F(FileMonitorTest, InitializeRejectsInvalidAndSymlinkParents) {
+  base::FilePath file_parent =
+      scoped_temp_dir_.GetPath().AppendASCII("FileParent");
+  ASSERT_TRUE(base::WriteFile(file_parent, "blocking"));
+  FileMonitorImpl file_parent_monitor(file_parent.AppendASCII("Files"),
+                                      task_runner_);
+  base::HistogramTester histograms;
+  EXPECT_FALSE(RunInitCallback(&file_parent_monitor, &FileMonitor::Initialize));
+#if BUILDFLAG(IS_POSIX)
+  histograms.ExpectUniqueSample("Download.Service.Files.DirCreationError",
+                                -base::File::FILE_ERROR_NOT_A_DIRECTORY, 1);
+#endif  // BUILDFLAG(IS_POSIX)
+
+  for (const base::FilePath& invalid_dir :
+       {base::FilePath(base::FilePath::kCurrentDirectory),
+        base::FilePath(FILE_PATH_LITERAL("/"))}) {
+    FileMonitorImpl invalid_monitor(invalid_dir, task_runner_);
+    EXPECT_FALSE(RunInitCallback(&invalid_monitor, &FileMonitor::Initialize));
+  }
+
+#if BUILDFLAG(IS_POSIX)
+  for (const base::FilePath& invalid_posix_dir :
+       {base::FilePath(FILE_PATH_LITERAL("///")),
+        base::FilePath(base::FilePath::kParentDirectory),
+        download_dir_.Append(base::FilePath::kCurrentDirectory),
+        download_dir_.Append(base::FilePath::kParentDirectory)}) {
+    FileMonitorImpl invalid_monitor(invalid_posix_dir, task_runner_);
+    EXPECT_FALSE(RunInitCallback(&invalid_monitor, &FileMonitor::Initialize));
+  }
+
+  base::FilePath missing_target =
+      scoped_temp_dir_.GetPath().AppendASCII("missing_target");
+  base::FilePath dangling_parent =
+      scoped_temp_dir_.GetPath().AppendASCII("DanglingParent");
+  ASSERT_TRUE(base::CreateSymbolicLink(missing_target, dangling_parent));
+  FileMonitorImpl dangling_parent_monitor(dangling_parent.AppendASCII("Files"),
+                                          task_runner_);
+  EXPECT_FALSE(
+      RunInitCallback(&dangling_parent_monitor, &FileMonitor::Initialize));
+  EXPECT_TRUE(base::IsLink(dangling_parent));
+#endif  // BUILDFLAG(IS_POSIX)
+}
+
+#if BUILDFLAG(IS_POSIX)
+TEST_F(FileMonitorTest, InitializeRemovesBrokenChildSymlink) {
+  base::FilePath missing_target =
+      scoped_temp_dir_.GetPath().AppendASCII("missing_target");
+  base::FilePath broken_child = download_dir_.AppendASCII("broken_child");
+  ASSERT_TRUE(base::CreateSymbolicLink(missing_target, broken_child));
+  ASSERT_TRUE(base::IsLink(broken_child));
+  EXPECT_TRUE(RunInitCallback(monitor_.get(), &FileMonitor::Initialize));
+  EXPECT_FALSE(base::IsLink(broken_child));
+}
+#endif  // BUILDFLAG(IS_POSIX)
 
 TEST_F(FileMonitorTest, EmptyDownloadDirectorySafelyNoOps) {
   base::FilePath existing = CreateTemporaryFile("existing");
