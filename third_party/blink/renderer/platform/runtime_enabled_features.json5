@@ -5620,6 +5620,14 @@
       status: "stable",
     },
     {
+      // Kill switch for pre-painting the children of an SVG root that has
+      // multiple fragments (e.g. inside a repeated table header). Lands in
+      // M161 (may be merged earlier); the kill switch can be removed in M163.
+      // https://crbug.com/584008898
+      name: "PrePaintRepeatedSvgRootChildren",
+      status: "stable",
+    },
+    {
       // Used to allow chrome://flags to turn off prerendering. (Without using
       // the user-facing preloading settings page to turn off other
       // preloading.) See https://crbug.com/1494471.
