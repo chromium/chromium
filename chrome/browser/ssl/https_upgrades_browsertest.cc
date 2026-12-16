@@ -3,9 +3,12 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <atomic>
 #include <memory>
+#include <string_view>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -27,6 +30,7 @@
 #include "chrome/browser/ssl/chrome_security_state_util.h"
 #include "chrome/browser/ssl/generated_https_first_mode_pref.h"
 #include "chrome/browser/ssl/https_first_mode_settings_tracker.h"
+#include "chrome/browser/ssl/https_only_mode_tab_helper.h"
 #include "chrome/browser/ssl/https_upgrades_interceptor.h"
 #include "chrome/browser/ssl/https_upgrades_navigation_throttle.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
@@ -58,11 +62,14 @@
 #include "components/variations/active_field_trials.h"
 #include "components/variations/hashing.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/common/page_type.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/public/test/content_mock_cert_verifier.h"
+#include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/url_loader_interceptor.h"
 #include "net/dns/mock_host_resolver.h"
@@ -76,6 +83,7 @@
 #include "services/metrics/public/cpp/ukm_source.h"
 #include "services/network/public/cpp/ip_address_space_overrides_test_utils.h"
 #include "services/network/public/cpp/network_switches.h"
+#include "services/network/public/cpp/resource_request_body.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/mojom/ip_address_space.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
@@ -2376,6 +2384,67 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest, HttpPageHttpPost_NotUpgraded) {
   // Verify that no new navigation event metrics were recorded for the POST
   // navigation.
   histograms()->ExpectTotalCount(kEventHistogram, 3);
+}
+
+// Tests that a failing primary main-frame POST navigation does not fall back or
+// redirect to an HTTP fallback URL set on the tab helper.
+IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
+                       FailedPostNavigation_DoesNotFallBack) {
+  std::atomic<int> fallback_request_count{0};
+  net::EmbeddedTestServer fallback_server{net::EmbeddedTestServer::TYPE_HTTP};
+  fallback_server.RegisterRequestHandler(base::BindLambdaForTesting(
+      [&](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        ++fallback_request_count;
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_code(net::HTTP_OK);
+        response->set_content_type("text/html");
+        response->set_content("<html>Fallback</html>");
+        return response;
+      }));
+  ASSERT_TRUE(fallback_server.Start());
+
+  const GURL post_url = http_server()->GetURL("foo.com", "/post-target");
+  const GURL fallback_url = fallback_server.GetURL("bar.com", "/fallback.html");
+
+  auto failure_interceptor = std::make_unique<content::URLLoaderInterceptor>(
+      base::BindLambdaForTesting(
+          [&](content::URLLoaderInterceptor::RequestParams* params) {
+            if (params->url_request.url == post_url) {
+              params->client->OnComplete(network::URLLoaderCompletionStatus(
+                  net::ERR_CONNECTION_RESET));
+              return true;
+            }
+            return false;
+          }));
+
+  auto* contents = GetBrowser()->GetTabStripModel()->GetActiveWebContents();
+  content::TestNavigationManager nav_manager(contents, post_url);
+
+  content::NavigationController::LoadURLParams params(post_url);
+  params.load_type = content::NavigationController::LOAD_TYPE_HTTP_POST;
+  params.post_data = network::ResourceRequestBody::CreateFromCopyOfBytes(
+      base::as_byte_span(std::string_view("key=value")));
+  params.extra_headers = "Content-Type: application/x-www-form-urlencoded";
+  contents->GetController().LoadURLWithParams(params);
+
+  ASSERT_TRUE(nav_manager.WaitForRequestStart());
+
+  auto* tab_helper = HttpsOnlyModeTabHelper::FromWebContents(contents);
+  ASSERT_TRUE(tab_helper);
+  tab_helper->set_is_navigation_upgraded(true);
+  tab_helper->set_fallback_url(fallback_url);
+
+  nav_manager.ResumeNavigation();
+  ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
+
+  EXPECT_TRUE(nav_manager.was_committed());
+  EXPECT_FALSE(nav_manager.was_successful());
+  EXPECT_EQ(content::PAGE_TYPE_ERROR,
+            contents->GetController().GetLastCommittedEntry()->GetPageType());
+  EXPECT_EQ(post_url, contents->GetLastCommittedURL());
+  EXPECT_NE(fallback_url, contents->GetLastCommittedURL());
+  EXPECT_EQ(0, fallback_request_count.load());
 }
 
 // Tests that if an HTTPS navigation redirects to HTTP on a different host, it
@@ -5221,3 +5290,97 @@ IN_PROC_BROWSER_TEST_F(HttpsUpgradesSafeBrowsingTest,
   EXPECT_EQ(https_url, contents->GetVisibleURL());
 }
 #endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+
+class HttpsUpgradesPrerenderBrowserTest : public InProcessBrowserTest {
+ public:
+  HttpsUpgradesPrerenderBrowserTest()
+      : prerender_helper_(base::BindRepeating(
+            &HttpsUpgradesPrerenderBrowserTest::web_contents,
+            base::Unretained(this))) {
+    feature_list_.InitAndEnableFeature(features::kHttpsUpgrades);
+  }
+  ~HttpsUpgradesPrerenderBrowserTest() override = default;
+
+  void SetUpOnMainThread() override {
+    mock_cert_verifier_.mock_cert_verifier()->set_default_result(net::OK);
+    host_resolver()->AddRule("*", "127.0.0.1");
+
+    http_server_.AddDefaultHandlers(GetChromeTestDataDir());
+    https_server_.AddDefaultHandlers(GetChromeTestDataDir());
+    ASSERT_TRUE(http_server_.Start());
+    ASSERT_TRUE(https_server_.Start());
+
+    HttpsUpgradesInterceptor::SetHttpsPortForTesting(https_server_.port());
+    HttpsUpgradesInterceptor::SetHttpPortForTesting(http_server_.port());
+  }
+
+  void TearDownOnMainThread() override {
+    HttpsUpgradesInterceptor::SetHttpsPortForTesting(0);
+    HttpsUpgradesInterceptor::SetHttpPortForTesting(0);
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    mock_cert_verifier_.SetUpCommandLine(command_line);
+  }
+
+  void SetUpInProcessBrowserTestFixture() override {
+    mock_cert_verifier_.SetUpInProcessBrowserTestFixture();
+  }
+
+  void TearDownInProcessBrowserTestFixture() override {
+    mock_cert_verifier_.TearDownInProcessBrowserTestFixture();
+  }
+
+ protected:
+  content::WebContents* web_contents() {
+    return browser()->GetTabStripModel()->GetActiveWebContents();
+  }
+
+  content::test::PrerenderTestHelper prerender_helper_;
+  base::test::ScopedFeatureList feature_list_;
+  net::EmbeddedTestServer http_server_{net::EmbeddedTestServer::TYPE_HTTP};
+  net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
+  content::ContentMockCertVerifier mock_cert_verifier_;
+};
+
+// Tests that upgrading a prerender navigation does not write upgrade state to
+// the per-tab HttpsOnlyModeTabHelper.
+IN_PROC_BROWSER_TEST_F(HttpsUpgradesPrerenderBrowserTest,
+                       Prerender_DoesNotSetTabUpgradeState) {
+  const GURL initial_url = http_server_.GetURL("foo.com", "/empty.html");
+  const GURL prerender_url = http_server_.GetURL("foo.com", "/simple.html");
+
+  // Temporarily allow HTTP for "foo.com" so the initial navigation commits
+  // over HTTP, then clear the allowlist so the same-origin HTTP prerender
+  // triggers an upgrade attempt.
+  auto* state = static_cast<StatefulSSLHostStateDelegate*>(
+      browser()->GetProfile()->GetSSLHostStateDelegate());
+  ASSERT_TRUE(state);
+  state->AllowHttpForHost(
+      initial_url.GetHost(),
+      web_contents()->GetPrimaryMainFrame()->GetStoragePartition());
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), initial_url));
+  ASSERT_EQ(initial_url, web_contents()->GetLastCommittedURL());
+
+  state->ClearHttpsOnlyModeAllowlist();
+  ASSERT_FALSE(state->IsHttpAllowedForHost(
+      prerender_url.GetHost(),
+      web_contents()->GetPrimaryMainFrame()->GetStoragePartition()));
+
+  base::HistogramTester histograms;
+  content::TestNavigationManager nav_manager(web_contents(), prerender_url);
+  prerender_helper_.AddPrerenderAsync(prerender_url);
+  // The prerender may be cancelled after the upgrade (http -> https is
+  // cross-site/cross-origin without Supports-Loading-Mode) and that's fine;
+  // verify the upgrade actually occurred before checking tab helper state.
+  ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
+
+  histograms.ExpectBucketCount(kNavigationRequestSecurityLevelHistogram,
+                               NavigationRequestSecurityLevel::kUpgraded, 1);
+
+  auto* tab_helper = HttpsOnlyModeTabHelper::FromWebContents(web_contents());
+  ASSERT_TRUE(tab_helper);
+  EXPECT_FALSE(tab_helper->is_navigation_upgraded());
+  EXPECT_TRUE(tab_helper->fallback_url().is_empty());
+}
