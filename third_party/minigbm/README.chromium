@@ -2,7 +2,7 @@ Name: minigbm
 Short Name: minigbm
 URL: https://chromium.googlesource.com/chromiumos/platform/minigbm
 Version: N/A
-Revision: cb2b9894fe18a5ba980dd486f9c1bd4ec0a57a54
+Revision: 2432e83a13f74c8ac5b1f3915c8b01e3ccc979e6
 Update Mechanism: Autoroll
 License: BSD-3-Clause
 License File: LICENSE
