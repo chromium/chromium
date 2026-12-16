@@ -63,12 +63,20 @@ pub fn parse_adts_frame_header_internal(data: &[u8]) -> Result<MpegAudioHeaderIn
     debug_assert_ne!(sample_rate_index, 15);
     let esds = (((((profile + 1) << 4) + sample_rate_index) << 4) + channel_layout_index) << 3;
 
+    // Both values are built from small, validated bit fields (`num_data_blocks`
+    // is 2 bits, and `esds` is at most 9784), so these conversions can't fail
+    // in practice. Report a bad header rather than panicking if they ever do.
+    let sample_count = u32::try_from(num_data_blocks + 1)
+        .map_err(|_| ParserError::InvalidHeader)?
+        * K_SAMPLES_PER_AAC_FRAME;
+    let esds = u16::try_from(esds).map_err(|_| ParserError::InvalidHeader)?;
+
     return Ok(MpegAudioHeaderInfo {
         frame_size: frame_length,
         sample_rate: K_ADTS_FREQUENCY_TABLE[sample_rate_index],
         channels: K_ADTS_CHANNELS_TABLE[channel_layout_index],
-        sample_count: (num_data_blocks as u32 + 1) * K_SAMPLES_PER_AAC_FRAME,
+        sample_count,
         metadata_frame: false,
-        esds: esds as u16,
+        esds,
     });
 }
