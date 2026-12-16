@@ -1290,7 +1290,8 @@ void VTVideoEncodeAccelerator::ProcessPendingEncodes() {
 
     auto encode = std::move(pending_encode_queue_.front());
     pending_encode_queue_.pop_front();
-    auto pixel_buffer = WrapVideoFrameInCVPixelBuffer(encode->frame);
+    auto pixel_buffer =
+        WrapVideoFrameInCVPixelBuffer(encode->frame, &copy_pixel_buffer_pool_);
     if (!pixel_buffer) {
       FailPendingEncodes({EncoderStatus::Codes::kEncoderFailedEncode,
                           "WrapVideoFrameInCVPixelBuffer failed"});
@@ -1611,6 +1612,11 @@ void VTVideoEncodeAccelerator::Destroy() {
   if (!wait_sequence_id_.is_null()) {
     gpu_scheduler_->DestroySequence(wait_sequence_id_);
     wait_sequence_id_ = gpu::SequenceId();
+  }
+  if (copy_pixel_buffer_pool_) {
+    CVPixelBufferPoolFlush(copy_pixel_buffer_pool_.get(),
+                           kCVPixelBufferPoolFlushExcessBuffers);
+    copy_pixel_buffer_pool_.reset();
   }
   delete this;
 }

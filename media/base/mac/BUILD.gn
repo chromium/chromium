@@ -39,6 +39,7 @@ source_set("mac") {
 
   deps = [
     "//media/base",
+    "//third_party/libyuv",
     "//ui/gfx:color_space",
   ]
 }

@@ -6,17 +6,28 @@
 
 #include <CoreVideo/CoreVideo.h>
 #include <stddef.h>
+#include <stdint.h>
 
+#include <algorithm>
 #include <utility>
 #include <vector>
 
 #include "base/apple/foundation_util.h"
 #include "base/apple/scoped_cftyperef.h"
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/read_only_shared_memory_region.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/shared_memory_mapping.h"
+#include "media/base/color_plane_layout.h"
 #include "media/base/video_frame.h"
+#include "media/base/video_frame_layout.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/color_space.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 
 namespace media {
 
@@ -116,6 +127,93 @@ void ExpectCleanAperture(CVPixelBufferRef pb,
   EXPECT_EQ(GetCleanApertureNumber(
                 clean_aperture, kCVImageBufferCleanApertureVerticalOffsetKey),
             expected_vertical_offset);
+}
+
+void ExpectLockedCopiedPixelBufferMatchesFrame(CVPixelBufferRef pb,
+                                               const VideoFrame& frame) {
+  const size_t num_planes = VideoFrame::NumPlanes(frame.format());
+  if (num_planes == 1) {
+    EXPECT_FALSE(CVPixelBufferIsPlanar(pb));
+    const uint8_t* dst_ptr =
+        static_cast<const uint8_t*>(CVPixelBufferGetBaseAddress(pb));
+    ASSERT_NE(dst_ptr, nullptr);
+    EXPECT_NE(dst_ptr, frame.data(0));
+
+    const size_t dst_stride = CVPixelBufferGetBytesPerRow(pb);
+    const size_t dst_height = CVPixelBufferGetHeight(pb);
+    const size_t row_bytes = static_cast<size_t>(frame.row_bytes(0));
+    ASSERT_GE(dst_stride, row_bytes);
+    ASSERT_EQ(dst_height, static_cast<size_t>(frame.rows(0)));
+
+    // SAFETY: `pb` is locked and CoreVideo guarantees `dst_height * dst_stride`
+    // readable bytes at `dst_ptr`.
+    auto dst_plane = UNSAFE_BUFFERS(
+        base::span<const uint8_t>(dst_ptr, dst_height * dst_stride));
+    const auto src_plane = frame.data_span(0);
+    for (size_t row = 0; row < dst_height; ++row) {
+      auto src_row = src_plane.subspan(row * frame.stride(0), row_bytes);
+      auto dst_row = dst_plane.subspan(row * dst_stride, dst_stride);
+      EXPECT_EQ(dst_row.first(row_bytes), src_row);
+      for (uint8_t pad_byte : dst_row.subspan(row_bytes)) {
+        EXPECT_EQ(pad_byte, 0u);
+      }
+    }
+  } else {
+    ASSERT_TRUE(CVPixelBufferIsPlanar(pb));
+    ASSERT_EQ(num_planes, CVPixelBufferGetPlaneCount(pb));
+    uintptr_t prev_plane_end = 0;
+    for (size_t i = 0; i < num_planes; ++i) {
+      const uint8_t* dst_ptr = static_cast<const uint8_t*>(
+          CVPixelBufferGetBaseAddressOfPlane(pb, i));
+      ASSERT_NE(dst_ptr, nullptr);
+      EXPECT_NE(dst_ptr, frame.data(i));
+
+      const size_t dst_stride = CVPixelBufferGetBytesPerRowOfPlane(pb, i);
+      const size_t dst_height = CVPixelBufferGetHeightOfPlane(pb, i);
+      const size_t src_rows = static_cast<size_t>(frame.rows(i));
+      const size_t row_bytes = static_cast<size_t>(frame.row_bytes(i));
+      ASSERT_GE(dst_stride, row_bytes);
+      ASSERT_GT(dst_height, 0u);
+
+      const uintptr_t plane_start = reinterpret_cast<uintptr_t>(dst_ptr);
+      if (i > 0) {
+        EXPECT_GE(plane_start, prev_plane_end);
+      }
+      prev_plane_end = plane_start + dst_height * dst_stride;
+
+      // SAFETY: `pb` is locked and CoreVideo guarantees
+      // `dst_height * dst_stride` readable bytes at `dst_ptr`.
+      auto dst_plane = UNSAFE_BUFFERS(
+          base::span<const uint8_t>(dst_ptr, dst_height * dst_stride));
+      const auto src_plane = frame.data_span(i);
+      const size_t rows_to_check = std::min(src_rows, dst_height);
+      for (size_t row = 0; row < rows_to_check; ++row) {
+        auto src_row = src_plane.subspan(row * frame.stride(i), row_bytes);
+        auto dst_row = dst_plane.subspan(row * dst_stride, dst_stride);
+        EXPECT_EQ(dst_row.first(row_bytes), src_row);
+        for (uint8_t pad_byte : dst_row.subspan(row_bytes)) {
+          EXPECT_EQ(pad_byte, 0u);
+        }
+      }
+    }
+  }
+}
+
+void ExpectCopiedPixelBufferMatchesFrame(CVPixelBufferRef pb,
+                                         const VideoFrame& frame,
+                                         OSType expected_cv_format) {
+  ASSERT_TRUE(pb);
+  EXPECT_EQ(expected_cv_format, CVPixelBufferGetPixelFormatType(pb));
+  EXPECT_EQ(static_cast<size_t>(frame.coded_size().width()),
+            CVPixelBufferGetWidth(pb));
+  EXPECT_EQ(static_cast<size_t>(frame.coded_size().height()),
+            CVPixelBufferGetHeight(pb));
+  EXPECT_GT(CVPixelBufferGetDataSize(pb), 0u);
+
+  ASSERT_EQ(kCVReturnSuccess,
+            CVPixelBufferLockBaseAddress(pb, kCVPixelBufferLock_ReadOnly));
+  ExpectLockedCopiedPixelBufferMatchesFrame(pb, frame);
+  CVPixelBufferUnlockBaseAddress(pb, kCVPixelBufferLock_ReadOnly);
 }
 
 }  // namespace
@@ -443,6 +541,418 @@ TEST(VideoFrameMac, WrapIOSurfaceRejectsMismatchedDimensions) {
                                          mismatched_size, kTimestamp);
     ASSERT_TRUE(frame);
     EXPECT_FALSE(WrapIOSurfaceInCVPixelBuffer(*frame, io_surface));
+  }
+}
+
+TEST(VideoFrameMac, CopiesOutOfOrderPlanarFrames) {
+  // Regression test for crbug.com/597318759: NV12 frame with CbCr placed
+  // before Y must be copied into a fresh CoreVideo-owned CVPixelBuffer rather
+  // than wrapped zero-copy.
+  const gfx::Size coded_size(kWidth, kHeight);
+  const size_t y_stride = kWidth;
+  const size_t y_size = y_stride * kHeight;
+  const size_t uv_stride = kWidth;
+  const size_t uv_rows =
+      VideoFrame::Rows(VideoFrame::Plane::kUV, PIXEL_FORMAT_NV12, kHeight);
+  const size_t uv_size = uv_stride * uv_rows;
+
+  std::vector<uint8_t> buffer(uv_size + y_size);
+  for (size_t i = 0; i < buffer.size(); ++i) {
+    buffer[i] = static_cast<uint8_t>((i * 13 + 7) & 0xFF);
+  }
+
+  auto layout = VideoFrameLayout::CreateWithPlanes(
+      PIXEL_FORMAT_NV12, coded_size,
+      {ColorPlaneLayout(y_stride, /*offset=*/uv_size, y_size),
+       ColorPlaneLayout(uv_stride, /*offset=*/0, uv_size)});
+  ASSERT_TRUE(layout);
+
+  int instances_destroyed = 0;
+  auto frame = VideoFrame::WrapExternalDataWithLayout(
+      *layout, gfx::Rect(coded_size), coded_size, buffer, kTimestamp);
+  ASSERT_TRUE(frame);
+  frame->AddDestructionObserver(
+      base::BindOnce(&Increment, &instances_destroyed));
+
+  auto pb = WrapVideoFrameInCVPixelBuffer(frame);
+  ExpectCopiedPixelBufferMatchesFrame(
+      pb.get(), *frame, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange);
+
+  // Because the data was copied, dropping `frame` must not be kept alive by
+  // `pb` (ensuring no extra refcount leak).
+  frame = nullptr;
+  EXPECT_EQ(1, instances_destroyed);
+  pb.reset();
+  EXPECT_EQ(1, instances_destroyed);
+}
+
+TEST(VideoFrameMac, CopiesOverlappingPlanarFrames) {
+  const gfx::Size coded_size(kWidth, kHeight);
+  const size_t y_stride = kWidth;
+  const size_t y_size = y_stride * kHeight;
+  const size_t uv_stride = kWidth;
+  const size_t uv_rows =
+      VideoFrame::Rows(VideoFrame::Plane::kUV, PIXEL_FORMAT_NV12, kHeight);
+  const size_t uv_size = uv_stride * uv_rows;
+
+  std::vector<uint8_t> buffer(y_size);
+  for (size_t i = 0; i < buffer.size(); ++i) {
+    buffer[i] = static_cast<uint8_t>((i * 5 + 3) & 0xFF);
+  }
+
+  // Both Y and CbCr start at offset 0 (overlapping).
+  auto layout = VideoFrameLayout::CreateWithPlanes(
+      PIXEL_FORMAT_NV12, coded_size,
+      {ColorPlaneLayout(y_stride, /*offset=*/0, y_size),
+       ColorPlaneLayout(uv_stride, /*offset=*/0, uv_size)});
+  ASSERT_TRUE(layout);
+
+  auto frame = VideoFrame::WrapExternalDataWithLayout(
+      *layout, gfx::Rect(coded_size), coded_size, buffer, kTimestamp);
+  ASSERT_TRUE(frame);
+
+  auto pb = WrapVideoFrameInCVPixelBuffer(frame);
+  ExpectCopiedPixelBufferMatchesFrame(
+      pb.get(), *frame, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange);
+}
+
+TEST(VideoFrameMac, CopiesNonContiguousPlanarFrames) {
+  const gfx::Size coded_size(kWidth, kHeight);
+  const size_t y_stride = kWidth;
+  const size_t uv_stride = kWidth / 2;
+  std::vector<uint8_t> y_plane(y_stride * kHeight, 0x11);
+  std::vector<uint8_t> u_plane(uv_stride * (kHeight / 2), 0x22);
+  std::vector<uint8_t> v_plane(uv_stride * (kHeight / 2), 0x33);
+
+  auto frame = VideoFrame::WrapExternalYuvData(
+      PIXEL_FORMAT_I420, coded_size, gfx::Rect(coded_size), coded_size,
+      y_stride, uv_stride, uv_stride, y_plane, u_plane, v_plane, kTimestamp);
+  ASSERT_TRUE(frame);
+
+  auto pb = WrapVideoFrameInCVPixelBuffer(frame);
+  ExpectCopiedPixelBufferMatchesFrame(pb.get(), *frame,
+                                      kCVPixelFormatType_420YpCbCr8Planar);
+}
+
+TEST(VideoFrameMac, CopiesOddDimensionPlanarFrames) {
+  // Odd height NV12 frame (matching crbug.com/597318759's odd-height layout).
+  {
+    const gfx::Size coded_size(kWidth, kHeight + 1);  // 64x49
+    const size_t y_stride = coded_size.width();
+    const size_t y_rows = VideoFrame::Rows(
+        VideoFrame::Plane::kY, PIXEL_FORMAT_NV12, coded_size.height());
+    const size_t y_size = y_stride * y_rows;
+    const size_t uv_stride = coded_size.width();
+    const size_t uv_rows = VideoFrame::Rows(
+        VideoFrame::Plane::kUV, PIXEL_FORMAT_NV12, coded_size.height());
+    const size_t uv_size = uv_stride * uv_rows;
+
+    std::vector<uint8_t> buffer(y_size + uv_size);
+    for (size_t i = 0; i < buffer.size(); ++i) {
+      buffer[i] = static_cast<uint8_t>((i * 7 + 1) & 0xFF);
+    }
+
+    auto layout = VideoFrameLayout::CreateWithPlanes(
+        PIXEL_FORMAT_NV12, coded_size,
+        {ColorPlaneLayout(y_stride, /*offset=*/0, y_size),
+         ColorPlaneLayout(uv_stride, /*offset=*/y_size, uv_size)});
+    ASSERT_TRUE(layout);
+
+    auto frame = VideoFrame::WrapExternalDataWithLayout(
+        *layout, gfx::Rect(coded_size), coded_size, buffer, kTimestamp);
+    ASSERT_TRUE(frame);
+
+    auto pb = WrapVideoFrameInCVPixelBuffer(frame);
+    ExpectCopiedPixelBufferMatchesFrame(
+        pb.get(), *frame, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange);
+  }
+
+  // Odd width and height I420 frame.
+  {
+    const gfx::Size coded_size(kWidth - 1, kHeight + 1);  // 63x49
+    const size_t y_stride = VideoFrame::RowBytes(
+        VideoFrame::Plane::kY, PIXEL_FORMAT_I420, coded_size.width());
+    const size_t y_rows = VideoFrame::Rows(
+        VideoFrame::Plane::kY, PIXEL_FORMAT_I420, coded_size.height());
+    const size_t y_size = y_stride * y_rows;
+    const size_t uv_stride = VideoFrame::RowBytes(
+        VideoFrame::Plane::kU, PIXEL_FORMAT_I420, coded_size.width());
+    const size_t uv_rows = VideoFrame::Rows(
+        VideoFrame::Plane::kU, PIXEL_FORMAT_I420, coded_size.height());
+    const size_t uv_size = uv_stride * uv_rows;
+
+    std::vector<uint8_t> buffer(y_size + 2 * uv_size);
+    for (size_t i = 0; i < buffer.size(); ++i) {
+      buffer[i] = static_cast<uint8_t>((i * 11 + 5) & 0xFF);
+    }
+
+    auto layout = VideoFrameLayout::CreateWithPlanes(
+        PIXEL_FORMAT_I420, coded_size,
+        {ColorPlaneLayout(y_stride, /*offset=*/0, y_size),
+         ColorPlaneLayout(uv_stride, /*offset=*/y_size, uv_size),
+         ColorPlaneLayout(uv_stride, /*offset=*/y_size + uv_size, uv_size)});
+    ASSERT_TRUE(layout);
+
+    auto frame = VideoFrame::WrapExternalDataWithLayout(
+        *layout, gfx::Rect(coded_size), coded_size, buffer, kTimestamp);
+    ASSERT_TRUE(frame);
+
+    auto pb = WrapVideoFrameInCVPixelBuffer(frame);
+    ExpectCopiedPixelBufferMatchesFrame(pb.get(), *frame,
+                                        kCVPixelFormatType_420YpCbCr8Planar);
+  }
+}
+
+TEST(VideoFrameMac, CopiesFramesWithUndersizedFinalRow) {
+  // Planar NV12 where stride > row_bytes and the backing buffer ends right
+  // after the last row's active pixels (matching Mojo SHMEM validation).
+  {
+    const gfx::Size coded_size(kWidth, kHeight);
+    const size_t y_row_bytes = kWidth;
+    const size_t y_stride = kWidth * 2;
+    const size_t y_size = (kHeight - 1) * y_stride + y_row_bytes;
+    const size_t uv_rows =
+        VideoFrame::Rows(VideoFrame::Plane::kUV, PIXEL_FORMAT_NV12, kHeight);
+    const size_t uv_row_bytes = kWidth;
+    const size_t uv_stride = kWidth * 2;
+    const size_t uv_size = (uv_rows - 1) * uv_stride + uv_row_bytes;
+
+    std::vector<uint8_t> buffer(y_size + uv_size);
+    for (size_t i = 0; i < buffer.size(); ++i) {
+      buffer[i] = static_cast<uint8_t>((i * 3 + 9) & 0xFF);
+    }
+
+    auto layout = VideoFrameLayout::CreateWithPlanes(
+        PIXEL_FORMAT_NV12, coded_size,
+        {ColorPlaneLayout(y_stride, /*offset=*/0, y_size),
+         ColorPlaneLayout(uv_stride, /*offset=*/y_size, uv_size)});
+    ASSERT_TRUE(layout);
+
+    auto frame = VideoFrame::WrapExternalDataWithLayout(
+        *layout, gfx::Rect(coded_size), coded_size, buffer, kTimestamp);
+    ASSERT_TRUE(frame);
+
+    auto pb = WrapVideoFrameInCVPixelBuffer(frame);
+    ExpectCopiedPixelBufferMatchesFrame(
+        pb.get(), *frame, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange);
+  }
+
+  // Single-plane ARGB where stride > row_bytes and the final row has no
+  // trailing stride padding.
+  {
+    const gfx::Size coded_size(kWidth, kHeight);
+    const size_t row_bytes = VideoFrame::RowBytes(VideoFrame::Plane::kARGB,
+                                                  PIXEL_FORMAT_ARGB, kWidth);
+    const size_t stride = row_bytes + 64;
+    const size_t size = (kHeight - 1) * stride + row_bytes;
+
+    std::vector<uint8_t> buffer(size);
+    for (size_t i = 0; i < buffer.size(); ++i) {
+      buffer[i] = static_cast<uint8_t>((i * 17 + 2) & 0xFF);
+    }
+
+    auto layout = VideoFrameLayout::CreateWithPlanes(
+        PIXEL_FORMAT_ARGB, coded_size,
+        {ColorPlaneLayout(stride, /*offset=*/0, size)});
+    ASSERT_TRUE(layout);
+
+    auto frame = VideoFrame::WrapExternalDataWithLayout(
+        *layout, gfx::Rect(coded_size), coded_size, buffer, kTimestamp);
+    ASSERT_TRUE(frame);
+
+    auto pb = WrapVideoFrameInCVPixelBuffer(frame);
+    ExpectCopiedPixelBufferMatchesFrame(pb.get(), *frame,
+                                        kCVPixelFormatType_32BGRA);
+  }
+}
+
+TEST(VideoFrameMac, CopiesFramesWithOddVisibleRect) {
+  const gfx::Size coded_size(kWidth, kHeight);  // 64x48
+  const gfx::Rect visible_rect(1, 1, 47, 31);
+  auto frame =
+      VideoFrame::CreateFrame(PIXEL_FORMAT_NV12, coded_size, visible_rect,
+                              visible_rect.size(), kTimestamp);
+  ASSERT_TRUE(frame);
+  FillFrameWithPredictableValues(*frame);
+
+  auto pb = WrapVideoFrameInCVPixelBuffer(frame);
+  ExpectCopiedPixelBufferMatchesFrame(
+      pb.get(), *frame, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange);
+  // Horizontal offset: 1 - (64 - 47) / 2.0 = -7.5
+  // Vertical offset: 1 - (48 - 31) / 2.0 = -7.5
+  ExpectCleanAperture(pb.get(), visible_rect.width(), visible_rect.height(),
+                      /*expected_horizontal_offset=*/-7.5,
+                      /*expected_vertical_offset=*/-7.5);
+}
+
+TEST(VideoFrameMac, ZeroCopyWrapsFullStrideShmemWithPaddedStride) {
+  // Simulate a Mojo-deserialized 854x480 I420 SHMEM frame whose strides are
+  // 32-byte aligned (> row_bytes) and whose plane spans end at
+  // `(rows - 1) * stride + row_bytes`.
+  const gfx::Size coded_size(854, 480);
+  const std::vector<size_t> strides =
+      VideoFrame::ComputeStrides(PIXEL_FORMAT_I420, coded_size);
+  ASSERT_EQ(strides.size(), 3u);
+  const size_t y_rows =
+      VideoFrame::Rows(VideoFrame::Plane::kY, PIXEL_FORMAT_I420, 480);
+  const size_t uv_rows =
+      VideoFrame::Rows(VideoFrame::Plane::kU, PIXEL_FORMAT_I420, 480);
+  const size_t y_row_bytes =
+      VideoFrame::RowBytes(VideoFrame::Plane::kY, PIXEL_FORMAT_I420, 854);
+  const size_t uv_row_bytes =
+      VideoFrame::RowBytes(VideoFrame::Plane::kU, PIXEL_FORMAT_I420, 854);
+  ASSERT_GT(strides[0], y_row_bytes);
+  ASSERT_GT(strides[1], uv_row_bytes);
+
+  const size_t y_full = y_rows * strides[0];
+  const size_t uv_full = uv_rows * strides[1];
+  const size_t y_active = (y_rows - 1) * strides[0] + y_row_bytes;
+  const size_t uv_active = (uv_rows - 1) * strides[1] + uv_row_bytes;
+
+  auto make_shmem_frame = [&](size_t region_size) -> scoped_refptr<VideoFrame> {
+    auto mapped = base::ReadOnlySharedMemoryRegion::Create(region_size);
+    if (!mapped.IsValid()) {
+      return nullptr;
+    }
+    auto writable = mapped.mapping.GetMemoryAsSpan<uint8_t>();
+    for (size_t i = 0; i < writable.size(); ++i) {
+      writable[i] = static_cast<uint8_t>((i * 3 + 1) & 0xFF);
+    }
+    mapped.mapping = {};
+    auto ro_mapping = mapped.region.Map();
+    if (!ro_mapping.IsValid()) {
+      return nullptr;
+    }
+
+    auto layout = VideoFrameLayout::CreateWithPlanes(
+        PIXEL_FORMAT_I420, coded_size,
+        {ColorPlaneLayout(strides[0], /*offset=*/0, y_active),
+         ColorPlaneLayout(strides[1], /*offset=*/y_full, uv_active),
+         ColorPlaneLayout(strides[2], /*offset=*/y_full + uv_full, uv_active)});
+    if (!layout) {
+      return nullptr;
+    }
+
+    auto frame = VideoFrame::WrapExternalDataWithLayout(
+        *layout, gfx::Rect(coded_size), coded_size,
+        ro_mapping.GetMemoryAsSpan<uint8_t>(), kTimestamp);
+    if (!frame) {
+      return nullptr;
+    }
+    frame->BackWithOwnedSharedMemory(std::move(mapped.region),
+                                     std::move(ro_mapping));
+    return frame;
+  };
+
+  // When the SHMEM mapping covers full `rows * stride` on all planes, keep
+  // zero-copy wrapping.
+  {
+    auto frame = make_shmem_frame(y_full + 2 * uv_full);
+    ASSERT_TRUE(frame);
+    base::apple::ScopedCFTypeRef<CVPixelBufferPoolRef> pool;
+    auto pb = WrapVideoFrameInCVPixelBuffer(frame, &pool);
+    ASSERT_TRUE(pb.get());
+    EXPECT_EQ(pool.get(), nullptr);
+
+    ASSERT_EQ(kCVReturnSuccess, CVPixelBufferLockBaseAddress(
+                                    pb.get(), kCVPixelBufferLock_ReadOnly));
+    for (size_t i = 0; i < 3; ++i) {
+      EXPECT_EQ(frame->data(i),
+                CVPixelBufferGetBaseAddressOfPlane(pb.get(), i));
+    }
+    CVPixelBufferUnlockBaseAddress(pb.get(), kCVPixelBufferLock_ReadOnly);
+  }
+
+  // When the SHMEM mapping ends right after the last plane's active pixels
+  // (missing trailing stride padding), fall back to copying.
+  {
+    auto frame = make_shmem_frame(y_full + uv_full + uv_active);
+    ASSERT_TRUE(frame);
+    auto pb = WrapVideoFrameInCVPixelBuffer(frame);
+    ExpectCopiedPixelBufferMatchesFrame(pb.get(), *frame,
+                                        kCVPixelFormatType_420YpCbCr8Planar);
+  }
+}
+
+TEST(VideoFrameMac, ReusesPixelBufferPoolAcrossCopiedFrames) {
+  base::apple::ScopedCFTypeRef<CVPixelBufferPoolRef> pool;
+
+  // Normal zero-copy frame must not lazily allocate the pool.
+  {
+    const gfx::Size size(kWidth, kHeight);
+    auto frame = VideoFrame::CreateFrame(PIXEL_FORMAT_I420, size,
+                                         gfx::Rect(size), size, kTimestamp);
+    ASSERT_TRUE(frame);
+    auto pb = WrapVideoFrameInCVPixelBuffer(frame, &pool);
+    ASSERT_TRUE(pb.get());
+    EXPECT_EQ(pool.get(), nullptr);
+  }
+
+  auto make_out_of_order_nv12 =
+      [&](const gfx::Size& size, uint8_t seed,
+          std::vector<uint8_t>& buffer) -> scoped_refptr<VideoFrame> {
+    const size_t y_stride = static_cast<size_t>(size.width());
+    const size_t y_rows = VideoFrame::Rows(VideoFrame::Plane::kY,
+                                           PIXEL_FORMAT_NV12, size.height());
+    const size_t y_size = y_stride * y_rows;
+    const size_t uv_stride = static_cast<size_t>(size.width());
+    const size_t uv_rows = VideoFrame::Rows(VideoFrame::Plane::kUV,
+                                            PIXEL_FORMAT_NV12, size.height());
+    const size_t uv_size = uv_stride * uv_rows;
+
+    buffer.resize(uv_size + y_size);
+    for (size_t i = 0; i < buffer.size(); ++i) {
+      buffer[i] = static_cast<uint8_t>((i * 7 + seed) & 0xFF);
+    }
+
+    auto layout = VideoFrameLayout::CreateWithPlanes(
+        PIXEL_FORMAT_NV12, size,
+        {ColorPlaneLayout(y_stride, /*offset=*/uv_size, y_size),
+         ColorPlaneLayout(uv_stride, /*offset=*/0, uv_size)});
+    if (!layout) {
+      return nullptr;
+    }
+    return VideoFrame::WrapExternalDataWithLayout(*layout, gfx::Rect(size),
+                                                  size, buffer, kTimestamp);
+  };
+
+  // First copy-fallback frame lazily creates the pool. Hold a reference so the
+  // address cannot be recycled when verifying pool recreation below.
+  base::apple::ScopedCFTypeRef<CVPixelBufferPoolRef> first_pool;
+  {
+    std::vector<uint8_t> buffer;
+    auto frame = make_out_of_order_nv12(gfx::Size(kWidth, kHeight), 1, buffer);
+    ASSERT_TRUE(frame);
+    auto pb = WrapVideoFrameInCVPixelBuffer(frame, &pool);
+    ASSERT_NE(pool.get(), nullptr);
+    first_pool = pool;
+    ExpectCopiedPixelBufferMatchesFrame(
+        pb.get(), *frame, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange);
+  }
+
+  // Second copy-fallback frame with the same size and format reuses the pool
+  // and overwrites recycled pixel data cleanly.
+  {
+    std::vector<uint8_t> buffer;
+    auto frame = make_out_of_order_nv12(gfx::Size(kWidth, kHeight), 99, buffer);
+    ASSERT_TRUE(frame);
+    auto pb = WrapVideoFrameInCVPixelBuffer(frame, &pool);
+    EXPECT_EQ(pool.get(), first_pool.get());
+    ExpectCopiedPixelBufferMatchesFrame(
+        pb.get(), *frame, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange);
+  }
+
+  // A frame with different dimensions recreates the pool.
+  {
+    std::vector<uint8_t> buffer;
+    auto frame =
+        make_out_of_order_nv12(gfx::Size(kWidth, kHeight + 1), 42, buffer);
+    ASSERT_TRUE(frame);
+    auto pb = WrapVideoFrameInCVPixelBuffer(frame, &pool);
+    ASSERT_NE(pool.get(), nullptr);
+    EXPECT_NE(pool.get(), first_pool.get());
+    ExpectCopiedPixelBufferMatchesFrame(
+        pb.get(), *frame, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange);
   }
 }
 

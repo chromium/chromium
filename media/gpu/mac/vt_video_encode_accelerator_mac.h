@@ -5,6 +5,8 @@
 #ifndef MEDIA_GPU_MAC_VT_VIDEO_ENCODE_ACCELERATOR_MAC_H_
 #define MEDIA_GPU_MAC_VT_VIDEO_ENCODE_ACCELERATOR_MAC_H_
 
+#include <CoreVideo/CVPixelBufferPool.h>
+
 #include <memory>
 
 #include "base/apple/scoped_cftyperef.h"
@@ -220,6 +222,10 @@ class MEDIA_GPU_EXPORT VTVideoEncodeAccelerator
 
   // Input frames waiting for in-order submission to VideoToolbox.
   base::circular_deque<std::unique_ptr<PendingEncode>> pending_encode_queue_;
+
+  // Lazily created pool for CPU frames that require copying into a
+  // CoreVideo-owned CVPixelBuffer before encoding.
+  base::apple::ScopedCFTypeRef<CVPixelBufferPoolRef> copy_pixel_buffer_pool_;
 
   // Declared last to ensure that all weak pointers are invalidated before
   // other destructors run.

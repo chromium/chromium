@@ -4,6 +4,7 @@
 
 #include "media/gpu/mac/vt_video_encode_accelerator_mac.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -11,10 +12,13 @@
 #include <utility>
 #include <vector>
 
+#include "base/bits.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/read_only_shared_memory_region.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/shared_memory_mapping.h"
 #include "base/memory/unsafe_shared_memory_region.h"
 #include "base/notreached.h"
@@ -35,11 +39,13 @@
 #include "gpu/command_buffer/service/sync_point_manager.h"
 #include "media/base/bitrate.h"
 #include "media/base/bitstream_buffer.h"
+#include "media/base/color_plane_layout.h"
 #include "media/base/encoder_status.h"
 #include "media/base/media_switches.h"
 #include "media/base/media_util.h"
 #include "media/base/video_codecs.h"
 #include "media/base/video_frame.h"
+#include "media/base/video_frame_layout.h"
 #include "media/base/video_types.h"
 #include "media/gpu/command_buffer_helper.h"
 #include "media/media_buildflags.h"
@@ -224,6 +230,58 @@ class ErrorExpectingVEAClient : public BaseTestVEAClient {
 
  private:
   base::OnceClosure error_cb_;
+};
+
+class ErrorTolerantVEAClient : public BaseTestVEAClient {
+ public:
+  void SetEncoder(VideoEncodeAccelerator* encoder) { encoder_ = encoder; }
+  void DetachEncoder() { encoder_ = nullptr; }
+  void SetErrorCallback(base::OnceClosure error_cb) {
+    error_cb_ = std::move(error_cb);
+  }
+
+  size_t bitstream_buffer_count() const { return bitstream_buffer_count_; }
+
+  void RequireBitstreamBuffers(unsigned int /*input_count*/,
+                               const gfx::Size& /*input_coded_size*/,
+                               size_t output_buffer_size) override {
+    output_buffer_size_ = output_buffer_size;
+    ProvideBitstreamBuffer();
+  }
+
+  void BitstreamBufferReady(
+      int32_t bitstream_buffer_id,
+      const BitstreamBufferMetadata& /*metadata*/) override {
+    ++bitstream_buffer_count_;
+    mappings_.erase(bitstream_buffer_id);
+    ProvideBitstreamBuffer();
+  }
+
+  void NotifyErrorStatus(const EncoderStatus& status) override {
+    BaseTestVEAClient::NotifyErrorStatus(status);
+    if (error_cb_) {
+      std::move(error_cb_).Run();
+    }
+  }
+
+ private:
+  void ProvideBitstreamBuffer() {
+    auto region = base::UnsafeSharedMemoryRegion::Create(output_buffer_size_);
+    ASSERT_TRUE(region.IsValid());
+    auto mapping = region.Map();
+    ASSERT_TRUE(mapping.IsValid());
+    const int32_t buffer_id = next_buffer_id_++;
+    mappings_[buffer_id] = std::move(mapping);
+    encoder_->UseOutputBitstreamBuffer(
+        BitstreamBuffer(buffer_id, std::move(region), output_buffer_size_));
+  }
+
+  raw_ptr<VideoEncodeAccelerator> encoder_ = nullptr;
+  base::OnceClosure error_cb_;
+  size_t output_buffer_size_ = 0;
+  int32_t next_buffer_id_ = 0;
+  size_t bitstream_buffer_count_ = 0;
+  std::map<int32_t, base::WritableSharedMemoryMapping> mappings_;
 };
 
 class TestIOSurfaceVideoImageRepresentation
@@ -1513,58 +1571,6 @@ TEST(VTVideoEncodeAcceleratorTest, HandlesPixelTransferErrorWithoutCrashing) {
   base::test::TaskEnvironment task_environment;
   const gfx::Size encoder_size(640, 480);
 
-  class ErrorTolerantVEAClient : public BaseTestVEAClient {
-   public:
-    void SetEncoder(VideoEncodeAccelerator* encoder) { encoder_ = encoder; }
-    void DetachEncoder() { encoder_ = nullptr; }
-    void SetErrorCallback(base::OnceClosure error_cb) {
-      error_cb_ = std::move(error_cb);
-    }
-
-    size_t bitstream_buffer_count() const { return bitstream_buffer_count_; }
-
-    void RequireBitstreamBuffers(unsigned int /*input_count*/,
-                                 const gfx::Size& /*input_coded_size*/,
-                                 size_t output_buffer_size) override {
-      output_buffer_size_ = output_buffer_size;
-      ProvideBitstreamBuffer();
-    }
-
-    void BitstreamBufferReady(
-        int32_t bitstream_buffer_id,
-        const BitstreamBufferMetadata& /*metadata*/) override {
-      ++bitstream_buffer_count_;
-      mappings_.erase(bitstream_buffer_id);
-      ProvideBitstreamBuffer();
-    }
-
-    void NotifyErrorStatus(const EncoderStatus& status) override {
-      BaseTestVEAClient::NotifyErrorStatus(status);
-      if (error_cb_) {
-        std::move(error_cb_).Run();
-      }
-    }
-
-   private:
-    void ProvideBitstreamBuffer() {
-      auto region = base::UnsafeSharedMemoryRegion::Create(output_buffer_size_);
-      ASSERT_TRUE(region.IsValid());
-      auto mapping = region.Map();
-      ASSERT_TRUE(mapping.IsValid());
-      const int32_t buffer_id = next_buffer_id_++;
-      mappings_[buffer_id] = std::move(mapping);
-      encoder_->UseOutputBitstreamBuffer(
-          BitstreamBuffer(buffer_id, std::move(region), output_buffer_size_));
-    }
-
-    raw_ptr<VideoEncodeAccelerator> encoder_ = nullptr;
-    base::OnceClosure error_cb_;
-    size_t output_buffer_size_ = 0;
-    int32_t next_buffer_id_ = 0;
-    size_t bitstream_buffer_count_ = 0;
-    std::map<int32_t, base::WritableSharedMemoryMapping> mappings_;
-  };
-
   base::RunLoop warmup_loop;
   base::RunLoop error_loop;
   ErrorTolerantVEAClient client;
@@ -1636,6 +1642,135 @@ TEST(VTVideoEncodeAcceleratorTest, HandlesPixelTransferErrorWithoutCrashing) {
                 AnyOf(EncoderStatus::Codes::kSystemAPICallError,
                       EncoderStatus::Codes::kEncoderFailedFlush,
                       EncoderStatus::Codes::kOutOfPlatformEncoders));
+  }
+}
+
+// Regression test for crbug.com/597318759: encoding an odd-height NV12 shared
+// memory frame with out-of-order planes (CbCr before Y, with Y ending at the
+// end of a page-aligned mapping) and a custom transfer function must copy into
+// a CoreVideo-owned buffer and complete without reading past the mapping.
+TEST(VTVideoEncodeAcceleratorTest,
+     EncodesOddHeightOutOfOrderNv12FrameWithoutCrashing) {
+  base::test::TaskEnvironment task_environment;
+  const gfx::Size encoder_size(640, 481);
+
+  base::RunLoop warmup_loop;
+  base::RunLoop encode_loop;
+  ErrorTolerantVEAClient client;
+  std::unique_ptr<VideoEncodeAccelerator> encoder(
+      new VTVideoEncodeAccelerator());
+  client.SetEncoder(encoder.get());
+  base::ScopedClosureRunner detach_encoder(base::BindLambdaForTesting([&] {
+    client.SetErrorCallback(base::NullCallback());
+    client.DetachEncoder();
+    encoder.reset();
+  }));
+
+  VideoEncodeAccelerator::Config config(
+      PIXEL_FORMAT_NV12, encoder_size, H264PROFILE_BASELINE,
+      Bitrate::ConstantBitrate(1000000u), 30,
+      VideoEncodeAccelerator::Config::StorageType::kShmem,
+      VideoEncodeAccelerator::Config::ContentType::kCamera);
+  config.require_low_delay = kRequireLowDelay;
+
+  if (!encoder->Initialize(config, &client, std::make_unique<NullMediaLog>())
+           .is_ok()) {
+    GTEST_SKIP() << "VideoToolbox compression session unavailable";
+  }
+
+  const size_t y_stride = static_cast<size_t>(encoder_size.width());
+  const size_t y_rows = VideoFrame::Rows(
+      VideoFrame::Plane::kY, PIXEL_FORMAT_NV12, encoder_size.height());
+  const size_t y_size = y_stride * y_rows;
+  const size_t uv_stride = static_cast<size_t>(encoder_size.width());
+  const size_t uv_rows = VideoFrame::Rows(
+      VideoFrame::Plane::kUV, PIXEL_FORMAT_NV12, encoder_size.height());
+  const size_t uv_size = uv_stride * uv_rows;
+  constexpr size_t kPageSize = 16384;
+  const size_t region_size = base::bits::AlignUp(y_size + uv_size, kPageSize);
+
+  auto make_nv12_shmem_frame =
+      [&](bool swap_planes, const gfx::ColorSpace& color_space,
+          base::TimeDelta timestamp) -> scoped_refptr<VideoFrame> {
+    auto mapped = base::ReadOnlySharedMemoryRegion::Create(region_size);
+    if (!mapped.IsValid()) {
+      return nullptr;
+    }
+    std::ranges::fill(mapped.mapping.GetMemoryAsSpan<uint8_t>(), uint8_t{0x80});
+    mapped.mapping = {};
+    auto ro_mapping = mapped.region.Map();
+    if (!ro_mapping.IsValid()) {
+      return nullptr;
+    }
+
+    const size_t y_offset = swap_planes ? region_size - y_size : 0;
+    const size_t uv_offset = swap_planes ? 0 : y_size;
+    auto layout = VideoFrameLayout::CreateWithPlanes(
+        PIXEL_FORMAT_NV12, encoder_size,
+        {ColorPlaneLayout(y_stride, y_offset, y_size),
+         ColorPlaneLayout(uv_stride, uv_offset, uv_size)});
+    if (!layout) {
+      return nullptr;
+    }
+
+    auto frame = VideoFrame::WrapExternalDataWithLayout(
+        *layout, gfx::Rect(encoder_size), encoder_size,
+        ro_mapping.GetMemoryAsSpan<uint8_t>(), timestamp);
+    if (!frame) {
+      return nullptr;
+    }
+    frame->BackWithOwnedSharedMemory(std::move(mapped.region),
+                                     std::move(ro_mapping));
+    frame->set_color_space(color_space);
+    return frame;
+  };
+
+  // Encode one BT.709 frame so the compression session locks to BT.709.
+  auto warmup_frame = make_nv12_shmem_frame(
+      /*swap_planes=*/false, gfx::ColorSpace::CreateREC709(),
+      base::Microseconds(0));
+  ASSERT_TRUE(warmup_frame);
+
+  client.SetErrorCallback(warmup_loop.QuitClosure());
+  encoder->Encode(std::move(warmup_frame), /*force_keyframe=*/true);
+  encoder->Flush(base::IgnoreArgs<bool>(warmup_loop.QuitClosure()));
+  warmup_loop.Run();
+  client.SetErrorCallback(base::NullCallback());
+
+  if (client.last_status().has_value() &&
+      client.last_status()->code() ==
+          EncoderStatus::Codes::kOutOfPlatformEncoders) {
+    GTEST_SKIP() << "VideoToolbox encoder is not available now";
+  }
+  ASSERT_FALSE(client.last_status().has_value())
+      << client.last_status()->message();
+  ASSERT_GE(client.bitstream_buffer_count(), 1u);
+
+  // Encode a second odd-height NV12 frame with CbCr before Y (Y flush against
+  // the end of the page-aligned SHMEM mapping) and a custom transfer function
+  // so VideoToolbox runs color conversion without recreating the session.
+  auto reordered_frame = make_nv12_shmem_frame(
+      /*swap_planes=*/true,
+      gfx::ColorSpace(gfx::ColorSpace::PrimaryID::BT709,
+                      gfx::ColorSpace::TransferID::CUSTOM,
+                      gfx::ColorSpace::MatrixID::BT709,
+                      gfx::ColorSpace::RangeID::LIMITED),
+      base::Microseconds(33333));
+  ASSERT_TRUE(reordered_frame);
+
+  client.SetErrorCallback(encode_loop.QuitClosure());
+  encoder->Encode(std::move(reordered_frame), /*force_keyframe=*/false);
+  encoder->Flush(base::IgnoreArgs<bool>(encode_loop.QuitClosure()));
+  encode_loop.Run();
+  client.SetErrorCallback(base::NullCallback());
+
+  if (client.last_status().has_value()) {
+    EXPECT_THAT(client.last_status()->code(),
+                AnyOf(EncoderStatus::Codes::kSystemAPICallError,
+                      EncoderStatus::Codes::kEncoderFailedFlush,
+                      EncoderStatus::Codes::kOutOfPlatformEncoders));
+  } else {
+    EXPECT_GE(client.bitstream_buffer_count(), 2u);
   }
 }
 
