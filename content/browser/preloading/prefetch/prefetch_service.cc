@@ -753,6 +753,15 @@ struct PrefetchService::CheckEligibilityParams final {
   // request.
   bool is_redirect;
 
+  // Whether this is eligibility check for the first redirect. The
+  // Connection-Allowlist redirect check is done only for the first redirect,
+  // as in `NavigationRequest` and `network::cors::CorsURLLoader`: once the
+  // first redirect is allowed, subsequent redirects are allowed as well, and
+  // checking again would only duplicate reports.
+  // TODO(crbug.com/568991236): Migrate this first-redirect check to Connection
+  // Allowlist side.
+  bool is_first_redirect = false;
+
   // TODO(crbug.com/432783906): Add a `CHECK()` to ensure `callback` is always
   // called. However, there are some cases where `callback` is not called (e.g.
   // when `PrefetchService` is destroyed during eligibility check, which a valid
@@ -900,7 +909,8 @@ PrefetchService::CheckEligibilityOfPrefetch(CheckEligibilityParams params) {
   // checks provide a PrefetchStatus related to the check.
 
   // Prefetch to an URL not allowed by connection allowlist is not eligible.
-  if (!IsAllowedByConnectionAllowlist(params.request(), params.is_redirect)) {
+  if ((!params.is_redirect || params.is_first_redirect) &&
+      !IsAllowedByConnectionAllowlist(params.request(), params.is_redirect)) {
     return std::move(params).Finish(
         PreloadingEligibility::kBlockedByConnectionAllowlist);
   }
@@ -1897,6 +1907,10 @@ void PrefetchService::OnPrefetchRedirect(
       {.prefetch_container_internal = prefetch_container,
        .url = redirect_info.new_url,
        .is_redirect = true,
+       // Because `AddRedirectHop()` is already called,
+       // `GetRedirectChainSize()` is 2 for the initial redirect (the initial
+       // URL and a redirected URL).
+       .is_first_redirect = prefetch_container->GetRedirectChainSize() == 2u,
        .callback = base::BindOnce(&PrefetchService::OnGotEligibilityForRedirect,
                                   weak_method_factory_.GetWeakPtr(),
                                   redirect_info, std::move(redirect_head))});

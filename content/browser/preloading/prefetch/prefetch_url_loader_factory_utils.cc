@@ -31,7 +31,7 @@ static network::SharedURLLoaderFactory* g_url_loader_factory_for_testing =
 
 // `PrefetchService` is the single gate that enforces the initiator's
 // Connection-Allowlist for renderer-initiated prefetches, for the initial
-// request and redirects (see
+// request and the first redirect (see
 // `PrefetchService::CheckEligibilityOfPrefetch()`), as `NavigationRequest` is
 // for navigations (see `NavigationURLLoaderImpl`).
 // Browser-initiated prefetches and pre-prefetches have no referring frame

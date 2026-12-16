@@ -364,6 +364,12 @@ class CONTENT_EXPORT PrefetchContainer
   // Adds `url` (the next URL to prefetch) to |redirect_chain_|.
   void AddRedirectHop(const GURL& url);
 
+  // Returns the number of entries in `redirect_chain_` (1 for the initial
+  // URL plus the number of redirect hops added via `AddRedirectHop()`).
+  // TODO(crbug.com/568991236): Remove this method once the first-redirect
+  // check is migrated to Connection Allowlist side.
+  size_t GetRedirectChainSize() const { return redirect_chain_.size(); }
+
   // Performs the actual modification to `resource_request_` upon redirect.
   void UpdateResourceRequest(
       const net::RedirectInfo& redirect_info,
