@@ -257,7 +257,6 @@ web::WebUIIOSDataSource* CreatePolicyUIHtmlSource(ProfileIOS* profile) {
 PolicyUI::PolicyUI(web::WebUIIOS* web_ui, const std::string& host)
     : web::WebUIIOSController(web_ui, host) {
   ProfileIOS* profile = ProfileIOS::FromWebUIIOS(web_ui);
-  web_ui->AddMessageHandler(std::make_unique<PolicyUIHandler>(profile));
   web::WebUIIOSDataSource::Add(profile, CreatePolicyUIHtmlSource(profile));
 
   if (base::FeatureList::IsEnabled(
@@ -265,6 +264,8 @@ PolicyUI::PolicyUI(web::WebUIIOS* web_ui, const std::string& host)
     web_ui->GetWebState()->GetInterfaceBinderForMainFrame()->AddInterface(
         base::BindRepeating(&PolicyUI::BindInterface,
                             weak_ptr_factory_.GetWeakPtr()));
+  } else {
+    web_ui->AddMessageHandler(std::make_unique<PolicyUIHandler>(profile));
   }
 }
 

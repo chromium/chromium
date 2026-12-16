@@ -10,6 +10,7 @@
 
 #include "base/check.h"
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/json/json_string_value_serializer.h"
 #include "base/json/json_writer.h"
 #include "base/strings/stringprintf.h"
@@ -322,9 +323,15 @@ void CreateAndAddPolicyUIHtmlSource(Profile* profile) {
 }  // namespace
 
 PolicyUI::PolicyUI(content::WebUI* web_ui)
-    : ui::MojoWebUIController(web_ui, /*enable_chrome_send=*/true) {
-  web_ui->AddMessageHandler(
-      std::make_unique<PolicyUIHandler>(Profile::FromWebUI(web_ui)));
+    : ui::MojoWebUIController(
+          web_ui,
+          /*enable_chrome_send=*/!base::FeatureList::IsEnabled(
+              policy::features::kPolicyPageMojoMigration)) {
+  if (!base::FeatureList::IsEnabled(
+          policy::features::kPolicyPageMojoMigration)) {
+    web_ui->AddMessageHandler(
+        std::make_unique<PolicyUIHandler>(Profile::FromWebUI(web_ui)));
+  }
   CreateAndAddPolicyUIHtmlSource(Profile::FromWebUI(web_ui));
 }
 
