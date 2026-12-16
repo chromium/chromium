@@ -24,10 +24,12 @@ source_set("unit_tests") {
   sources = [
     "confidence/ratio_bootstrap_estimator_test.cc",
     "luci_test_result_unittest.cc",
+    "perf_result_reporter_unittest.cc",
   ]
   deps = [
     ":perf",
     "//base",
+    "//base/test:test_support",
     "//testing/gtest",
     "//testing/perf/confidence:ratio_bootstrap_estimator",
   ]
