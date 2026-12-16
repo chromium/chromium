@@ -40,7 +40,6 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.SequencedTaskRunner;
-import org.chromium.base.task.TaskRunner;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.base.test.util.AdvancedMockContext;
 import org.chromium.base.test.util.CallbackHelper;
@@ -539,18 +538,10 @@ public class CustomTabTabPersistencePolicyTest {
     private static TabPersistencePolicy buildTestPersistencePolicy() {
         return new TabPersistencePolicy() {
             @Override
-            public void waitForInitializationToFinish() {}
-
-            @Override
             public void setTabContentManager(TabContentManager cache) {}
 
             @Override
             public void setMergeInProgress(boolean isStarted) {}
-
-            @Override
-            public boolean performInitialization(TaskRunner taskRunner) {
-                return false;
-            }
 
             @Override
             public boolean shouldMergeOnStartup() {

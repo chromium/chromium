@@ -412,12 +412,6 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
         mTabModelSelector.getModel(true).addObserver(mTabModelObserver);
     }
 
-    @VisibleForTesting
-    @Override
-    public void waitForMigrationToFinish() {
-        mPersistencePolicy.waitForInitializationToFinish();
-    }
-
     @Override
     public void saveState() {
         // Temporarily allowing disk access. TODO: Fix. See http://b/5518024
@@ -568,7 +562,7 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
         // If a cleanup task is in progress, cancel it before loading state.
         mPersistencePolicy.cancelCleanupInProgress();
 
-        waitForMigrationToFinish();
+        mPersistencePolicy.waitForInitializationToFinish();
 
         initializeRestoreVars(ignoreIncognitoFiles, ignoreRegularFiles);
 

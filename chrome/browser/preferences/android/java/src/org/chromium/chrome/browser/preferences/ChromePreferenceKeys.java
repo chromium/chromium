@@ -724,8 +724,6 @@ public final class ChromePreferenceKeys {
             "org.chromium.chrome.browser.tabmodel.TabPersistentStore.ACTIVE_TAB_ID";
     public static final String TABMODEL_HAS_COMPUTED_MAX_ID =
             "org.chromium.chrome.browser.tabmodel.TabPersistentStore.HAS_COMPUTED_MAX_ID";
-    public static final String TABMODEL_HAS_RUN_FILE_MIGRATION =
-            "org.chromium.chrome.browser.tabmodel.TabPersistentStore.HAS_RUN_FILE_MIGRATION";
     public static final String TABMODEL_HAS_RUN_MULTI_INSTANCE_FILE_MIGRATION =
             "org.chromium.chrome.browser.tabmodel.TabPersistentStore."
                     + "HAS_RUN_MULTI_INSTANCE_FILE_MIGRATION";
@@ -1170,7 +1168,6 @@ public final class ChromePreferenceKeys {
                 TABBED_ACTIVITY_LAST_BACKGROUNDED_TIME_MS_PREF,
                 TABMODEL_ACTIVE_TAB_ID,
                 TABMODEL_HAS_COMPUTED_MAX_ID,
-                TABMODEL_HAS_RUN_FILE_MIGRATION,
                 TABMODEL_HAS_RUN_MULTI_INSTANCE_FILE_MIGRATION,
                 TAB_ID_MANAGER_NEXT_ID,
                 TWA_DISCLOSURE_ACCEPTED_PACKAGES,

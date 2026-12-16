@@ -160,10 +160,8 @@ public class TabbedModeTabModelOrchestratorUnitTest {
 
     @Test
     @Feature({"TabPersistentStore"})
-    public void testMergeTabsOnStartupAfterUpgradeToMultiInstanceSupport() {
-        // If there is no instance, this is the first startup since upgrading to multi-instance-
-        // supported version. Any tab state file left in the previous version should be
-        // taken into account so as not to lose tabs in it.
+    public void testMergeTabsOnlyOnFirstStartup() {
+        // First startup after install, no instance yet: the other window's tab state is merged.
         assertEquals(0, MultiWindowUtils.getInstanceCount(PersistedInstanceType.ANY));
         TabbedModeTabModelOrchestrator orchestrator = new TabbedModeTabModelOrchestratorApi31();
         orchestrator.createTabModels(
@@ -181,11 +179,9 @@ public class TabbedModeTabModelOrchestratorUnitTest {
         tabStatesToMerge = tabPersistentStore.getTabListToMergeTasksForTesting();
         assertFalse("Should have a tab state file to merge", tabStatesToMerge.isEmpty());
 
-        MultiWindowTestUtils.enableMultiInstance();
-        MultiWindowTestUtils.createInstance(/* instanceId= */ 0, "https://url.com", 1, 57);
-        assertEquals(1, MultiWindowUtils.getInstanceCount(PersistedInstanceType.ANY));
-
-        // Once an instance is created, no more merging is allowed.
+        // Later startup with all instances swiped away: the first startup marked the merge as
+        // done, so tabs aren't merged again.
+        assertEquals(0, MultiWindowUtils.getInstanceCount(PersistedInstanceType.ANY));
         orchestrator = new TabbedModeTabModelOrchestratorApi31();
         orchestrator.createTabModels(
                 mChromeActivity,
@@ -203,13 +199,11 @@ public class TabbedModeTabModelOrchestratorUnitTest {
 
     @Test
     @Feature({"TabPersistentStore"})
-    public void testNoMergeOnStartupIfMigrationAlreadyRan() {
-        // If file migration has already run, no more merging is allowed even if there is no
-        // instance (e.g. all instances are swiped away).
-        assertEquals(0, MultiWindowUtils.getInstanceCount(PersistedInstanceType.ANY));
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(
-                        ChromePreferenceKeys.TABMODEL_HAS_RUN_MULTI_INSTANCE_FILE_MIGRATION, true);
+    public void testNoMergeOnStartupIfInstanceExists() {
+        // Once an instance is created, no more merging is allowed.
+        MultiWindowTestUtils.enableMultiInstance();
+        MultiWindowTestUtils.createInstance(/* instanceId= */ 0, "https://url.com", 1, 57);
+        assertEquals(1, MultiWindowUtils.getInstanceCount(PersistedInstanceType.ANY));
 
         TabbedModeTabModelOrchestrator orchestrator = new TabbedModeTabModelOrchestratorApi31();
         orchestrator.createTabModels(
@@ -256,6 +250,78 @@ public class TabbedModeTabModelOrchestratorUnitTest {
                 SupportedProfileType.MIXED);
 
         verify(activityManager, never()).getAppTasks();
+    }
+
+    @Test
+    @Feature({"TabPersistentStore"})
+    public void testNoMergeOnFirstStartupAfterOsUpgradeToAndroidS() {
+        // A start before Android S marks the merge as done, so the first start on Android S
+        // with no instance doesn't merge tabs.
+        TabbedModeTabModelOrchestrator orchestrator =
+                new TabbedModeTabModelOrchestrator(
+                        /* tabMergingEnabled= */ false,
+                        mActivityLifecycleDispatcher,
+                        mSessionStateCryptor,
+                        ObservableSuppliers.createNonNull(false),
+                        /* isFromRecreating= */ false,
+                        mDeferredStartupPostedSupplier) {
+                    @Override
+                    protected boolean isMultiInstanceApi31Enabled() {
+                        return false;
+                    }
+                };
+        orchestrator.createTabModels(
+                mChromeActivity,
+                mModalDialogManager,
+                mProfileProviderSupplier,
+                mTabCreatorManager,
+                mNextTabPolicySupplier,
+                mMismatchedIndicesHandler,
+                0,
+                SupportedProfileType.MIXED);
+
+        assertEquals(0, MultiWindowUtils.getInstanceCount(PersistedInstanceType.ANY));
+        orchestrator = new TabbedModeTabModelOrchestratorApi31();
+        orchestrator.createTabModels(
+                mChromeActivity,
+                mModalDialogManager,
+                mProfileProviderSupplier,
+                mTabCreatorManager,
+                mNextTabPolicySupplier,
+                mMismatchedIndicesHandler,
+                1,
+                SupportedProfileType.MIXED);
+        TabPersistentStoreImpl tabPersistentStore = orchestrator.getTabPersistentStoreForTesting();
+        assertTrue(
+                "Should not have any tab state file to merge",
+                tabPersistentStore.getTabListToMergeTasksForTesting().isEmpty());
+    }
+
+    @Test
+    @Feature({"TabPersistentStore"})
+    public void testCreateTabModels_nullSelector_doesNotSetMergePref() {
+        // When no selector is assigned, createTabModels() fails and leaves the merge pref unset.
+        when(mTabWindowManager.requestSelector(
+                        any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
+                .thenReturn(null);
+        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
+
+        TabbedModeTabModelOrchestrator orchestrator = new TabbedModeTabModelOrchestratorApi31();
+        assertFalse(
+                orchestrator.createTabModels(
+                        mChromeActivity,
+                        mModalDialogManager,
+                        mProfileProviderSupplier,
+                        mTabCreatorManager,
+                        mNextTabPolicySupplier,
+                        mMismatchedIndicesHandler,
+                        0,
+                        SupportedProfileType.MIXED));
+        assertFalse(
+                ChromeSharedPreferences.getInstance()
+                        .contains(
+                                ChromePreferenceKeys
+                                        .TABMODEL_HAS_RUN_MULTI_INSTANCE_FILE_MIGRATION));
     }
 
     @Test

@@ -284,13 +284,6 @@ public class TabStateStore implements TabPersistentStore {
     }
 
     @Override
-    public void waitForMigrationToFinish() {
-        // Not relevant for this impl. This is used by other implementations that wait for updates
-        // to the filesystem before proceeding. With this implementation the TabStateStorageService
-        // is always available immediately.
-    }
-
-    @Override
     public void saveState() {
         if (mIsDestroyed) return;
         assertInitialized();

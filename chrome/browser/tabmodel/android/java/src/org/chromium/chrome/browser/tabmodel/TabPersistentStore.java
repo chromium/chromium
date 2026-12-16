@@ -99,12 +99,6 @@ public interface TabPersistentStore extends TabStateAttributes.StoreKey {
     void onNativeLibraryReady();
 
     /**
-     * Waits for the task that migrates all state files to their new location to finish. For custom
-     * tabs this might also set up the state directory.
-     */
-    void waitForMigrationToFinish();
-
-    /**
      * Saves the current tab state to disk. This is a blocking call. It should not be called on the
      * UI thread except during shutdown or in other scenarios where immediate persistence is
      * required.

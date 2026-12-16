@@ -250,6 +250,7 @@ public class DeprecatedChromePreferenceKeys {
                 "offline_indicator_v2_enabled",
                 "omnibox:dse:keyword",
                 "org.chromium.chrome.browser.download.IS_DOWNLOAD_HOME_ENABLED",
+                "org.chromium.chrome.browser.tabmodel.TabPersistentStore.HAS_RUN_FILE_MIGRATION",
                 "physical_web",
                 "physical_web_sharing",
                 "prefetch_bandwidth",

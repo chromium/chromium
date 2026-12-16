@@ -65,8 +65,6 @@ import java.util.function.Supplier;
  */
 @NullMarked
 public class TabModelSelectorImpl extends TabModelSelectorBase {
-    public static final int CUSTOM_TABS_SELECTOR_INDEX = -1;
-
     /** How to capture a thumbnail for a tab. */
     @IntDef({
         ThumbnailCaptureMode.NONE,

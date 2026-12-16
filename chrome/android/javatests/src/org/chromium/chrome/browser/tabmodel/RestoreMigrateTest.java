@@ -5,10 +5,6 @@
 package org.chromium.chrome.browser.tabmodel;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-
-import android.content.Context;
 
 import androidx.test.annotation.UiThreadTest;
 import androidx.test.filters.SmallTest;
@@ -16,11 +12,8 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.FileUtils;
@@ -30,8 +23,6 @@ import org.chromium.base.test.util.AdvancedMockContext;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
@@ -39,25 +30,18 @@ import org.chromium.chrome.browser.tab.TabIdManager;
 import org.chromium.chrome.browser.tabpersistence.TabMetadataFileManager;
 import org.chromium.chrome.browser.tabpersistence.TabMetadataFileManager.TabModelSelectorMetadata;
 import org.chromium.chrome.browser.tabpersistence.TabStateDirectory;
-import org.chromium.chrome.browser.tabpersistence.TabStateFileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModelSelector;
 
 import java.io.File;
-import java.io.IOException;
 
-/** Test that migrating the old tab state folder structure to the new one works. */
+/** Tests restoring the tab state that several windows saved. */
 @RunWith(ChromeJUnit4ClassRunner.class)
 @Batch(Batch.UNIT_TESTS)
 public class RestoreMigrateTest {
-    private static final String TEST_DIR = "test";
-
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
-
     private final TestProfile mProfile = TestProfile.createRegular();
     private final TestProfile mIncognitoProfile = TestProfile.createIncognito(mProfile);
 
-    private Context mAppContext;
     private SessionStateCryptor mSessionStateCryptor;
 
     private void writeStateFile(final TabModelSelector selector, int index) {
@@ -87,42 +71,22 @@ public class RestoreMigrateTest {
 
     @Before
     public void setUp() {
-
-        mAppContext =
-                new AdvancedMockContextWithTestDir(
+        AdvancedMockContext appContext =
+                new AdvancedMockContext(
                         InstrumentationRegistry.getInstrumentation()
                                 .getTargetContext()
                                 .getApplicationContext());
-        ContextUtils.initApplicationContextForTests(mAppContext);
+        ContextUtils.initApplicationContextForTests(appContext);
         TabIdManager.resetInstanceForTesting();
 
         mSessionStateCryptor = new SessionStateCryptor();
     }
 
-    static class AdvancedMockContextWithTestDir extends AdvancedMockContext {
-        private final File mFileTestDir;
-
-        AdvancedMockContextWithTestDir(Context base) {
-            super(base);
-            mFileTestDir = new File(super.getFilesDir(), TEST_DIR);
-            mFileTestDir.mkdir();
-        }
-
-        @Override
-        public File getFilesDir() {
-            return mFileTestDir;
-        }
-    }
-
     @After
     public void tearDown() {
-        FileUtils.recursivelyDeleteFile(mAppContext.getFilesDir(), null);
         FileUtils.recursivelyDeleteFile(
                 TabStateDirectory.getOrCreateTabbedModeStateDirectory(), null);
         TabStateDirectory.resetTabbedModeStateDirectoryForTesting();
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.TABMODEL_HAS_RUN_FILE_MIGRATION, false);
-        TabbedModeTabPersistencePolicy.resetMigrationTaskForTesting();
         ThreadUtils.runOnUiThreadBlocking(
                 TabWindowManagerSingleton::resetTabModelSelectorFactoryForTesting);
     }
@@ -147,158 +111,6 @@ public class RestoreMigrateTest {
                             /* isAuthoritative= */ true,
                             /* recordLegacyTabCountMetrics= */ true);
                 });
-    }
-
-    /** Test that normal migration of state files works. */
-    @Test
-    @SuppressWarnings("unused")
-    @SmallTest
-    @Feature({"TabPersistentStore"})
-    @UiThreadTest
-    public void testMigrateData() throws IOException {
-        // Write old state files.
-        File filesDir = mAppContext.getFilesDir();
-        File stateFile = new File(filesDir, TabbedModeTabPersistencePolicy.LEGACY_SAVED_STATE_FILE);
-        File tab0 = new File(filesDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX + "0");
-        File tab1 = new File(filesDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX + "1");
-        File tab2 =
-                new File(filesDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX_INCOGNITO + "2");
-        File tab3 =
-                new File(filesDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX_INCOGNITO + "3");
-
-        assertTrue("Could not create state file", stateFile.createNewFile());
-        assertTrue("Could not create tab 0 file", tab0.createNewFile());
-        assertTrue("Could not create tab 1 file", tab1.createNewFile());
-        assertTrue("Could not create tab 2 file", tab2.createNewFile());
-        assertTrue("Could not create tab 3 file", tab3.createNewFile());
-
-        // Build the TabPersistentStore which will try to move the files.
-        MockTabModelSelector selector =
-                new MockTabModelSelector(mProfile, mIncognitoProfile, 0, 0, null);
-        TabPersistentStore store = buildTabPersistentStore(selector, 0);
-        store.waitForMigrationToFinish();
-
-        // Make sure we don't hit the migration path again.
-        assertTrue(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.TABMODEL_HAS_RUN_FILE_MIGRATION, false));
-
-        // Check that the files were moved.
-        File newDir = TabStateDirectory.getOrCreateTabbedModeStateDirectory();
-        File newStateFile =
-                new File(newDir, TabbedModeTabPersistencePolicy.getMetadataFileNameForIndex(0));
-        File newTab0 = new File(newDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX + "0");
-        File newTab1 = new File(newDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX + "1");
-        File newTab2 =
-                new File(newDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX_INCOGNITO + "2");
-        File newTab3 =
-                new File(newDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX_INCOGNITO + "3");
-
-        assertTrue("Could not find new state file", newStateFile.exists());
-        assertTrue("Could not find new tab 0 file", newTab0.exists());
-        assertTrue("Could not find new tab 1 file", newTab1.exists());
-        assertTrue("Could not find new tab 2 file", newTab2.exists());
-        assertTrue("Could not find new tab 3 file", newTab3.exists());
-
-        assertFalse("Could still find old state file", stateFile.exists());
-        assertFalse("Could still find old tab 0 file", tab0.exists());
-        assertFalse("Could still find old tab 1 file", tab1.exists());
-        assertFalse("Could still find old tab 2 file", tab2.exists());
-        assertFalse("Could still find old tab 3 file", tab3.exists());
-    }
-
-    /** Test that migration skips if it already has files in the new folder. */
-    @Test
-    @SuppressWarnings("unused")
-    @SmallTest
-    @Feature({"TabPersistentStore"})
-    @UiThreadTest
-    public void testSkipMigrateData() throws IOException {
-        // Write old state files.
-        File filesDir = mAppContext.getFilesDir();
-        File stateFile = new File(filesDir, TabbedModeTabPersistencePolicy.LEGACY_SAVED_STATE_FILE);
-        File tab0 = new File(filesDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX + "0");
-        File tab1 = new File(filesDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX + "1");
-        File tab2 =
-                new File(filesDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX_INCOGNITO + "2");
-        File tab3 =
-                new File(filesDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX_INCOGNITO + "3");
-
-        assertTrue("Could not create state file", stateFile.createNewFile());
-        assertTrue("Could not create tab 0 file", tab0.createNewFile());
-        assertTrue("Could not create tab 1 file", tab1.createNewFile());
-        assertTrue("Could not create tab 2 file", tab2.createNewFile());
-        assertTrue("Could not create tab 3 file", tab3.createNewFile());
-
-        // Write new state files
-        File newDir = TabStateDirectory.getOrCreateTabbedModeStateDirectory();
-        File newStateFile =
-                new File(newDir, TabbedModeTabPersistencePolicy.getMetadataFileNameForIndex(0));
-        File newTab4 = new File(newDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX + "4");
-
-        assertTrue("Could not create new tab 4 file", newTab4.createNewFile());
-        assertTrue("Could not create new state file", newStateFile.createNewFile());
-
-        // Build the TabPersistentStore which will try to move the files.
-        MockTabModelSelector selector =
-                new MockTabModelSelector(mProfile, mIncognitoProfile, 0, 0, null);
-        TabPersistentStore store = buildTabPersistentStore(selector, 0);
-        store.waitForMigrationToFinish();
-
-        assertTrue("Could not find new state file", newStateFile.exists());
-        assertTrue("Could not find new tab 4 file", newTab4.exists());
-
-        // Make sure the old files did not move
-        File newTab0 = new File(newDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX + "0");
-        File newTab1 = new File(newDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX + "1");
-        File newTab2 =
-                new File(newDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX_INCOGNITO + "2");
-        File newTab3 =
-                new File(newDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX_INCOGNITO + "3");
-
-        assertFalse("Could find new tab 0 file", newTab0.exists());
-        assertFalse("Could find new tab 1 file", newTab1.exists());
-        assertFalse("Could find new tab 2 file", newTab2.exists());
-        assertFalse("Could find new tab 3 file", newTab3.exists());
-    }
-
-    /** Test that the state file migration skips unrelated files. */
-    @Test
-    @SuppressWarnings("unused")
-    @SmallTest
-    @Feature({"TabPersistentStore"})
-    @UiThreadTest
-    public void testMigrationLeavesOtherFilesAlone() throws IOException {
-        // Write old state files.
-        File filesDir = mAppContext.getFilesDir();
-        File stateFile = new File(filesDir, TabbedModeTabPersistencePolicy.LEGACY_SAVED_STATE_FILE);
-        File tab0 = new File(filesDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX + "0");
-        File otherFile = new File(filesDir, "other.file");
-
-        assertTrue("Could not create state file", stateFile.createNewFile());
-        assertTrue("Could not create tab 0 file", tab0.createNewFile());
-        assertTrue("Could not create other file", otherFile.createNewFile());
-
-        // Build the TabPersistentStore which will try to move the files.
-        MockTabModelSelector selector =
-                new MockTabModelSelector(mProfile, mIncognitoProfile, 0, 0, null);
-        TabPersistentStore store = buildTabPersistentStore(selector, 0);
-        store.waitForMigrationToFinish();
-
-        assertFalse("Could still find old state file", stateFile.exists());
-        assertFalse("Could still find old tab 0 file", tab0.exists());
-        assertTrue("Could not find other file", otherFile.exists());
-
-        // Check that the files were moved.
-        File newDir = TabStateDirectory.getOrCreateTabbedModeStateDirectory();
-        File newStateFile =
-                new File(newDir, TabbedModeTabPersistencePolicy.getMetadataFileNameForIndex(0));
-        File newTab0 = new File(newDir, TabStateFileManager.SAVED_TAB_STATE_FILE_PREFIX + "0");
-        File newOtherFile = new File(newDir, "other.file");
-
-        assertTrue("Could not find new state file", newStateFile.exists());
-        assertTrue("Could not find new tab 0 file", newTab0.exists());
-        assertFalse("Could find new other file", newOtherFile.exists());
     }
 
     /** Tests that the max id returned is the max of all of the tab models. */

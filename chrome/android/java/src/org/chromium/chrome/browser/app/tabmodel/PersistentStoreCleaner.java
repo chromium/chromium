@@ -125,8 +125,7 @@ public class PersistentStoreCleaner implements Destroyable {
     }
 
     /**
-     * Creates a {@link PersistentStoreCleaner} for {@code profile} and initializes its persistence
-     * policy.
+     * Creates a {@link PersistentStoreCleaner} for {@code profile}.
      *
      * @param profile The original profile used for dependencies.
      * @param tabStateStoreCleaner The cleaner for {@link TabStateStore}.
@@ -143,11 +142,8 @@ public class PersistentStoreCleaner implements Destroyable {
                         /* mergeTabsOnStartup= */ false,
                         /* tabMergingEnabled= */ false,
                         ObservableSuppliers.createNonNull(false));
-        PersistentStoreCleaner cleaner =
-                new PersistentStoreCleaner(
-                        profile, tabStateStoreCleaner, legacyCleaner, persistencePolicy);
-        cleaner.mPersistencePolicy.performInitialization(cleaner.mSequencedTaskRunner);
-        return cleaner;
+        return new PersistentStoreCleaner(
+                profile, tabStateStoreCleaner, legacyCleaner, persistencePolicy);
     }
 
     static PersistentStoreCleaner createForTesting(

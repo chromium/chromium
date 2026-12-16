@@ -17,6 +17,7 @@ import org.chromium.base.Callback;
 import org.chromium.base.CallbackController;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.lifetime.Destroyable;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.base.task.PostTask;
@@ -206,7 +207,13 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
             @SupportedProfileType int supportedProfileType) {
         mProfileProviderSupplier = profileProviderSupplier;
         mRecordingTabCreatorManager = new RecordingTabCreatorManager(tabCreatorManager);
-        boolean mergeTabsOnStartup = shouldMergeTabs(activity);
+        // shouldMergeTabs() allows the startup tab merge on Android S and later only while this
+        // pref is unset. Every tabbed start sets it once a selector is assigned, on any Android
+        // version. The key keeps the name of a removed migration.
+        SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();
+        String key = ChromePreferenceKeys.TABMODEL_HAS_RUN_MULTI_INSTANCE_FILE_MIGRATION;
+        boolean startupTabMergePrefSet = prefs.readBoolean(key, /* defaultValue= */ false);
+        boolean mergeTabsOnStartup = shouldMergeTabs(activity, startupTabMergePrefSet);
         if (mergeTabsOnStartup) {
             MultiInstanceManager.mergedOnStartup();
         }
@@ -241,6 +248,8 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
             return false;
         }
 
+        if (!startupTabMergePrefSet) prefs.writeBoolean(key, true);
+
         int assignedIndex = assumeNonNull(selectorAssignment).first;
         assert assignedIndex != TabWindowManager.INVALID_WINDOW_ID;
         mWindowId = assignedIndex;
@@ -273,16 +282,12 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
         return true;
     }
 
-    private boolean shouldMergeTabs(Activity activity) {
+    private boolean shouldMergeTabs(Activity activity, boolean startupTabMergePrefSet) {
         if (isMultiInstanceApi31Enabled()) {
             // For multi-instance on Android S, this is a restart after the upgrade or fresh
             // installation. Allow merging tabs from CTA/CTA2 used by the previous version
             // if present.
-            return !ChromeSharedPreferences.getInstance()
-                            .readBoolean(
-                                    ChromePreferenceKeys
-                                            .TABMODEL_HAS_RUN_MULTI_INSTANCE_FILE_MIGRATION,
-                                    false)
+            return !startupTabMergePrefSet
                     && MultiWindowUtils.getInstanceCount(PersistedInstanceType.ANY) == 0;
         }
 

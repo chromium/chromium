@@ -1279,7 +1279,6 @@ public class TabPersistentStoreTest {
         final TabPersistentStoreImpl store =
                 buildTabPersistentStore(persistencePolicy, mockSelector, mockManager);
         ThreadUtils.runOnUiThreadBlocking(() -> store.addObserver(mockObserver));
-        store.waitForMigrationToFinish();
 
         AsyncTask<@Nullable TabState> prefetchTask =
                 store.getPrefetchTabStateActiveTabTaskForTesting();

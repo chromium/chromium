@@ -49,19 +49,21 @@ public interface TabPersistencePolicy {
     /**
      * Performs any necessary initialization required before accessing the tab information. This can
      * include cleanups or migrations that must occur before the tab state information can be read
-     * reliably.
+     * reliably. The default does nothing.
      *
      * @param taskRunner The task runner that any asynchronous tasks should be run on.
      * @return Whether any blocking initialization is necessary.
      */
-    boolean performInitialization(TaskRunner taskRunner);
+    default boolean performInitialization(TaskRunner taskRunner) {
+        return false;
+    }
 
     /**
-     * Waits for the any pending initialization to finish.
+     * Waits for any pending initialization to finish. The default does nothing.
      *
      * @see #performInitialization(TaskRunner)
      */
-    void waitForInitializationToFinish();
+    default void waitForInitializationToFinish() {}
 
     /**
      * @return Whether a merge is currently in progress.

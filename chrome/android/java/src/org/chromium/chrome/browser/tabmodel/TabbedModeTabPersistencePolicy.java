@@ -10,26 +10,19 @@ import android.util.Pair;
 import android.util.SparseBooleanArray;
 import android.util.SparseIntArray;
 
-import androidx.annotation.VisibleForTesting;
-import androidx.annotation.WorkerThread;
-
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
 import org.chromium.base.PathUtils;
 import org.chromium.base.StreamUtil;
-import org.chromium.base.ThreadUtils;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.task.AsyncTask;
 import org.chromium.base.task.PostTask;
-import org.chromium.base.task.TaskRunner;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabpersistence.TabMetadataFileManager;
@@ -43,7 +36,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
@@ -64,12 +56,6 @@ public class TabbedModeTabPersistencePolicy implements TabPersistencePolicy {
     private static final String LEGACY_TAB_COLLECTION_MIGRATION_FILE =
             "tab_collection_migration_util_shared_prefs";
 
-    /** <M53 The name of the file where the old tab metadata file is saved per directory. */
-    @VisibleForTesting static final String LEGACY_SAVED_STATE_FILE = "tab_state";
-
-    /** Prevents two copies of the Migration task from being created. */
-    private static final Object MIGRATION_LOCK = new Object();
-
     /**
      * Prevents two clean up tasks from getting created simultaneously. Also protects against
      * incorrectly interleaving create/run/cancel on the task.
@@ -81,9 +67,7 @@ public class TabbedModeTabPersistencePolicy implements TabPersistencePolicy {
     //        of activity being merged.
     private static final AtomicBoolean MERGE_IN_PROGRESS = new AtomicBoolean();
 
-    private static @Nullable AsyncTask<Void> sMigrationTask;
     private static @Nullable AsyncTask<Void> sCleanupTask;
-    private static boolean sMigrationAttempted;
 
     private final String mMetadataFileName;
     private final @Nullable String mOtherWindowTag;
@@ -182,194 +166,6 @@ public class TabbedModeTabPersistencePolicy implements TabPersistencePolicy {
      */
     public static String getMetadataFileNameForIndex(int selectorIndex) {
         return TabMetadataFileManager.getMetadataFileName(Integer.toString(selectorIndex));
-    }
-
-    @Override
-    public boolean performInitialization(TaskRunner taskRunner) {
-        ThreadUtils.assertOnUiThread();
-
-        final boolean hasRunLegacyMigration =
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.TABMODEL_HAS_RUN_FILE_MIGRATION, false);
-        final boolean hasRunMultiInstanceMigration =
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(
-                                ChromePreferenceKeys.TABMODEL_HAS_RUN_MULTI_INSTANCE_FILE_MIGRATION,
-                                false);
-
-        if (hasRunLegacyMigration && hasRunMultiInstanceMigration) return false;
-
-        synchronized (MIGRATION_LOCK) {
-            if (sMigrationAttempted) return true;
-            sMigrationAttempted = true;
-            sMigrationTask =
-                    new AsyncTask<Void>() {
-                        @Override
-                        protected Void doInBackground() {
-                            if (!hasRunLegacyMigration) {
-                                performLegacyMigration();
-                            }
-
-                            // It's possible that the legacy migration ran in the past but the
-                            // preference wasn't set, because the legacy migration hasn't always
-                            // set a preference upon completion. If the legacy migration has
-                            // already been performed, performLecacyMigration() will exit early
-                            // without renaming the metadata file, so the multi-instance migration
-                            // is still necessary.
-                            if (!hasRunMultiInstanceMigration) {
-                                performMultiInstanceMigration();
-                            }
-                            return null;
-                        }
-
-                        @Override
-                        protected void onPostExecute(Void result) {
-                            sMigrationTask = null;
-                        }
-
-                        @Override
-                        protected void onCancelled(@Nullable Void result) {
-                            sMigrationTask = null;
-                        }
-                    }.executeOnTaskRunner(taskRunner);
-            return true;
-        }
-    }
-
-    /**
-     * Upgrades users from an old version of Chrome when the state file was still in the root
-     * directory.
-     */
-    @WorkerThread
-    private void performLegacyMigration() {
-        Log.w(TAG, "Starting to perform legacy migration.");
-        File newFolder = getOrCreateStateDirectory();
-        File[] newFiles = newFolder.listFiles();
-        // Attempt migration if we have no tab state file in the new directory.
-        if (newFiles == null || newFiles.length == 0) {
-            File oldFolder = ContextUtils.getApplicationContext().getFilesDir();
-            File modelFile = new File(oldFolder, LEGACY_SAVED_STATE_FILE);
-            if (modelFile.exists()) {
-                if (!modelFile.renameTo(new File(newFolder, getMetadataFileName()))) {
-                    Log.e(TAG, "Failed to rename file: %s", modelFile);
-                }
-            }
-
-            File[] files = oldFolder.listFiles();
-            if (files != null) {
-                for (File file : files) {
-                    if (TabStateFileManager.parseInfoFromFilename(file.getName()) != null) {
-                        if (!file.renameTo(new File(newFolder, file.getName()))) {
-                            Log.e(TAG, "Failed to rename file: %s", file);
-                        }
-                    }
-                }
-            }
-        }
-        setLegacyFileMigrationPref();
-        Log.w(TAG, "Finished performing legacy migration.");
-    }
-
-    /**
-     * Upgrades users from an older version of Chrome when the state files for multi-instance
-     * were each kept in separate subdirectories.
-     */
-    @WorkerThread
-    private void performMultiInstanceMigration() {
-        Log.w(TAG, "Starting to perform multi-instance migration.");
-        // 0. Do not rename the old metadata file if the new metadata file already exists. This
-        //    should not happen, but if it does and the metadata file is overwritten then users
-        //    may lose tabs. See crbug.com/40486025.
-        File stateDir = getOrCreateStateDirectory();
-        File newMetadataFile = new File(stateDir, getMetadataFileName());
-        File oldMetadataFile = new File(stateDir, LEGACY_SAVED_STATE_FILE);
-        if (newMetadataFile.exists()) {
-            Log.e(TAG, "New metadata file already exists");
-        } else if (oldMetadataFile.exists()) {
-            // 1. Rename tab metadata file for tab directory "0".
-            if (!oldMetadataFile.renameTo(newMetadataFile)) {
-                Log.e(TAG, "Failed to rename file: %s", oldMetadataFile);
-            }
-        }
-
-        // 2. Move files from other state directories.
-        for (int i = TabModelSelectorImpl.CUSTOM_TABS_SELECTOR_INDEX; i < mMaxSelectors; i++) {
-            // Skip the directory we're migrating to.
-            if (i == 0) continue;
-
-            File otherStateDir =
-                    new File(
-                            TabStateDirectory.getOrCreateBaseStateDirectory(), Integer.toString(i));
-            if (!otherStateDir.exists()) continue;
-
-            // Rename tab state file.
-            oldMetadataFile = new File(otherStateDir, LEGACY_SAVED_STATE_FILE);
-            if (oldMetadataFile.exists()) {
-                if (!oldMetadataFile.renameTo(new File(stateDir, getMetadataFileNameForIndex(i)))) {
-                    Log.e(TAG, "Failed to rename file: %s", oldMetadataFile);
-                }
-            }
-
-            // Rename tab files.
-            File[] files = otherStateDir.listFiles();
-            if (files != null) {
-                for (File file : files) {
-                    if (TabStateFileManager.parseInfoFromFilename(file.getName()) != null) {
-                        // Custom tabs does not currently use tab files. Delete them rather than
-                        // migrating.
-                        if (i == TabModelSelectorImpl.CUSTOM_TABS_SELECTOR_INDEX) {
-                            if (!file.delete()) {
-                                Log.e(TAG, "Failed to delete file: %s", file);
-                            }
-                            continue;
-                        }
-
-                        // If the tab was moved between windows in Android N multi-window, the tab
-                        // file may exist in both directories. Keep whichever was modified more
-                        // recently.
-                        File newFileName = new File(stateDir, file.getName());
-                        if (newFileName.exists()
-                                && newFileName.lastModified() > file.lastModified()) {
-                            if (!file.delete()) {
-                                Log.e(TAG, "Failed to delete file: %s", file);
-                            }
-                        } else if (!file.renameTo(newFileName)) {
-                            Log.e(TAG, "Failed to rename file: %s", file);
-                        }
-                    }
-                }
-            }
-
-            // Delete other state directory.
-            if (!otherStateDir.delete()) {
-                Log.e(TAG, "Failed to delete directory: %s", otherStateDir);
-            }
-        }
-
-        setMultiInstanceFileMigrationPref();
-        Log.w(TAG, "Finished performing multi-instance migration.");
-    }
-
-    private void setLegacyFileMigrationPref() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.TABMODEL_HAS_RUN_FILE_MIGRATION, true);
-    }
-
-    private void setMultiInstanceFileMigrationPref() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(
-                        ChromePreferenceKeys.TABMODEL_HAS_RUN_MULTI_INSTANCE_FILE_MIGRATION, true);
-    }
-
-    @Override
-    public void waitForInitializationToFinish() {
-        AsyncTask<Void> task = sMigrationTask;
-        if (task == null) return;
-        try {
-            task.get();
-        } catch (InterruptedException e) {
-        } catch (ExecutionException e) {
-        }
     }
 
     @Override
@@ -723,10 +519,5 @@ public class TabbedModeTabPersistencePolicy implements TabPersistencePolicy {
         synchronized (CLEAN_UP_TASK_LOCK) {
             return sCleanupTask;
         }
-    }
-
-    protected static void resetMigrationTaskForTesting() {
-        sMigrationTask = null;
-        sMigrationAttempted = false;
     }
 }
