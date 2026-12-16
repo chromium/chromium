@@ -7,18 +7,17 @@
 #include <memory>
 #include <string>
 #include <utility>
-#include <variant>
 
 #include "base/functional/bind.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/compositor/layer_solid_color.h"
-#include "ui/compositor/layer_textured.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/size_conversions.h"
 #include "ui/views/animation/animation_builder.h"
 #include "ui/views/animation/ink_drop_highlight_observer.h"
-#include "ui/views/animation/ink_drop_painted_layer_delegates.h"
 #include "ui/views/animation/ink_drop_util.h"
 
 namespace views {
@@ -39,34 +38,21 @@ std::string ToString(InkDropHighlight::AnimationType animation_type) {
   }
 }
 
-InkDropHighlight::InkDropHighlight(
-    const gfx::PointF& center_point,
-    std::unique_ptr<BasePaintedLayerDelegate> layer_delegate)
-    : center_point_(center_point),
-      layer_delegate_(std::move(layer_delegate)),
-      layer_(std::in_place_type<ui::LayerTextured>) {
-  ui::LayerTextured& layer = std::get<ui::LayerTextured>(layer_);
-  const gfx::RectF painted_bounds = layer_delegate_->GetPaintedBounds();
-  size_ = painted_bounds.size();
-
-  layer.SetBounds(gfx::ToEnclosingRect(painted_bounds));
-  layer.SetFillsBoundsOpaquely(false);
-  layer.set_delegate(layer_delegate_.get());
-  layer.SetVisible(false);
-  layer.SetMasksToBounds(false);
-  layer.SetName("InkDropHighlight:layer");
-}
-
 InkDropHighlight::InkDropHighlight(const gfx::SizeF& size,
                                    int corner_radius,
                                    const gfx::PointF& center_point,
                                    SkColor color)
-    : InkDropHighlight(
-          center_point,
-          std::make_unique<RoundedRectangleLayerDelegate>(color,
-                                                          size,
-                                                          corner_radius)) {
-  layer()->SetOpacity(visible_opacity_);
+    : size_(size), center_point_(center_point) {
+  layer_.SetColor(SkColor4f::FromColor(color));
+  layer_.SetBounds(gfx::Rect(gfx::ToCeiledSize(size)));
+  if (corner_radius > 0) {
+    layer_.SetRoundedCornerRadius(gfx::RoundedCornersF(corner_radius));
+    layer_.SetIsFastRoundedCorner(true);
+  }
+  layer_.SetVisible(false);
+  layer_.SetMasksToBounds(false);
+  layer_.SetOpacity(visible_opacity_);
+  layer_.SetName("InkDropHighlight");
 }
 
 InkDropHighlight::InkDropHighlight(const gfx::Size& size,
@@ -76,14 +62,13 @@ InkDropHighlight::InkDropHighlight(const gfx::Size& size,
     : InkDropHighlight(gfx::SizeF(size), corner_radius, center_point, color) {}
 
 InkDropHighlight::InkDropHighlight(const gfx::SizeF& size, SkColor base_color)
-    : size_(size), layer_(std::in_place_type<ui::LayerSolidColor>) {
-  ui::LayerSolidColor& layer = std::get<ui::LayerSolidColor>(layer_);
-  layer.SetColor(SkColor4f::FromColor(base_color));
-  layer.SetBounds(gfx::Rect(gfx::ToRoundedSize(size)));
-  layer.SetVisible(false);
-  layer.SetMasksToBounds(false);
-  layer.SetOpacity(visible_opacity_);
-  layer.SetName("InkDropHighlight:solid_color_layer");
+    : size_(size) {
+  layer_.SetColor(SkColor4f::FromColor(base_color));
+  layer_.SetBounds(gfx::Rect(gfx::ToRoundedSize(size)));
+  layer_.SetVisible(false);
+  layer_.SetMasksToBounds(false);
+  layer_.SetOpacity(visible_opacity_);
+  layer_.SetName("InkDropHighlight");
 }
 
 InkDropHighlight::~InkDropHighlight() {
@@ -144,18 +129,18 @@ void InkDropHighlight::AnimateFade(AnimationType animation_type,
 
 gfx::Transform InkDropHighlight::CalculateTransform() const {
   gfx::Transform transform;
-  // No transform needed for a solid color layer.
-  if (!layer_delegate_) {
+  if (!center_point_) {
     return transform;
   }
 
-  transform.Translate(center_point_.x(), center_point_.y());
-  gfx::Vector2dF layer_offset = layer_delegate_->GetCenteringOffset();
+  transform.Translate(center_point_->x(), center_point_->y());
+  const gfx::Vector2dF layer_offset =
+      gfx::RectF(size_).CenterPoint().OffsetFromOrigin();
   transform.Translate(-layer_offset.x(), -layer_offset.y());
 
   // Add subpixel correction to the transform.
-  transform.PostConcat(GetTransformSubpixelCorrection(
-      transform, layer()->device_scale_factor()));
+  transform.PostConcat(
+      GetTransformSubpixelCorrection(transform, layer_.device_scale_factor()));
 
   return transform;
 }

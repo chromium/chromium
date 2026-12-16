@@ -7,14 +7,13 @@
 
 #include <iosfwd>
 #include <memory>
+#include <optional>
 #include <string>
-#include <variant>
 
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/compositor/layer_solid_color.h"
-#include "ui/compositor/layer_textured.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/size.h"
@@ -29,7 +28,6 @@ namespace test {
 class InkDropHighlightTestApi;
 }  // namespace test
 
-class BasePaintedLayerDelegate;
 class InkDropHighlightObserver;
 
 // Manages fade in/out animations for a Layer that is used to provide visual
@@ -39,12 +37,8 @@ class VIEWS_EXPORT InkDropHighlight {
  public:
   enum class AnimationType { kFadeIn, kFadeOut };
 
-  // Creates a highlight with a specified painter.
-  InkDropHighlight(const gfx::PointF& center_point,
-                   std::unique_ptr<BasePaintedLayerDelegate> layer_delegate);
-
-  // Creates a highlight that paints a partially transparent roundrect with
-  // color |color|.
+  // Creates a highlight that is drawn with a solid color layer with optional
+  // rounded corners, centered at `center_point`.
   InkDropHighlight(const gfx::SizeF& size,
                    int corner_radius,
                    const gfx::PointF& center_point,
@@ -87,13 +81,8 @@ class VIEWS_EXPORT InkDropHighlight {
   void FadeOut(const base::TimeDelta& duration);
 
   // The root Layer that can be added in to a Layer tree.
-  ui::Layer* layer() {
-    return std::visit([](auto& layer) -> ui::Layer* { return &layer; }, layer_);
-  }
-  const ui::Layer* layer() const {
-    return std::visit(
-        [](const auto& layer) -> const ui::Layer* { return &layer; }, layer_);
-  }
+  ui::Layer* layer() { return &layer_; }
+  const ui::Layer* layer() const { return &layer_; }
 
   // Returns a test api to access internals of this. Default implmentations
   // should return nullptr and test specific subclasses can override to return
@@ -122,8 +111,8 @@ class VIEWS_EXPORT InkDropHighlight {
   gfx::SizeF size_;
 
   // The center point of the highlight shape in the parent Layer's coordinate
-  // space.
-  gfx::PointF center_point_;
+  // space. Nullopt if the layer is positioned directly at the parent's origin.
+  std::optional<gfx::PointF> center_point_;
 
   // The opacity for the fully visible state of the highlight.
   float visible_opacity_ = 0.128f;
@@ -132,12 +121,8 @@ class VIEWS_EXPORT InkDropHighlight {
   // otherwise.
   bool last_animation_initiated_was_fade_in_ = false;
 
-  // The LayerDelegate that paints the highlight |layer_|. Null if |layer_| is a
-  // solid color layer.
-  std::unique_ptr<BasePaintedLayerDelegate> layer_delegate_;
-
   // The visual highlight layer.
-  std::variant<ui::LayerTextured, ui::LayerSolidColor> layer_;
+  ui::LayerSolidColor layer_;
 
   std::unique_ptr<AnimationAbortHandle> animation_abort_handle_;
 

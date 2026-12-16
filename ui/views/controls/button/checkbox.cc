@@ -26,9 +26,9 @@
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/ink_drop.h"
+#include "ui/views/animation/ink_drop_highlight.h"
 #include "ui/views/animation/ink_drop_host.h"
 #include "ui/views/animation/ink_drop_impl.h"
-#include "ui/views/animation/ink_drop_painted_layer_delegates.h"
 #include "ui/views/animation/ink_drop_ripple.h"
 #include "ui/views/controls/button/button_controller.h"
 #include "ui/views/controls/button/label_button_border.h"
@@ -123,12 +123,13 @@ Checkbox::Checkbox(const std::u16string& label,
   InkDrop::Get(image_container_view())
       ->SetCreateHighlightCallback(base::BindRepeating(
           [](View* host) {
-            int radius =
+            const int radius =
                 InkDropHost::GetLargeSize(kCheckboxInkDropSize).width() / 2;
+            const int diameter = radius * 2;
             return std::make_unique<views::InkDropHighlight>(
+                gfx::SizeF(diameter, diameter), radius,
                 gfx::PointF(host->GetContentsBounds().CenterPoint()),
-                std::make_unique<CircleLayerDelegate>(
-                    views::InkDrop::Get(host)->GetBaseColor(), radius));
+                views::InkDrop::Get(host)->GetBaseColor());
           },
           image_container_view()));
 

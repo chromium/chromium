@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
 #include <string>
 
 #include "base/strings/string_util.h"
@@ -30,7 +31,7 @@
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/color/color_provider.h"
 #include "ui/compositor/layer.h"
-#include "ui/compositor/layer_type.h"
+#include "ui/compositor/layer_solid_color.h"
 #include "ui/gfx/color_utils.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/ink_drop.h"
@@ -328,12 +329,16 @@ IN_PROC_BROWSER_TEST_F(PaymentHandlerHeaderViewUITest, HtmlHeadThemeColor) {
                                header_view->GetColorProvider()));
   EXPECT_EQ(nullptr, location_icon->background());
   EXPECT_TRUE(color_utils::IsDark(location_icon->GetForegroundColor()));
-  // The hover highlight follows the icon color. The Omnibox one, which would
-  // be invisible here, is a solid color layer.
-  EXPECT_EQ(ui::LAYER_TEXTURED, views::InkDrop::Get(location_icon)
-                                    ->CreateInkDropHighlight()
-                                    ->layer()
-                                    ->type());
+  // The hover highlight follows the icon color rather than the Omnibox hover
+  // color, which would be invisible on a white header in Dark Mode.
+  std::unique_ptr<views::InkDropHighlight> highlight =
+      views::InkDrop::Get(location_icon)->CreateInkDropHighlight();
+  ASSERT_TRUE(highlight);
+  const ui::LayerSolidColor* highlight_layer =
+      highlight->layer()->AsSolidColor();
+  ASSERT_TRUE(highlight_layer);
+  EXPECT_EQ(location_icon->GetForegroundColor(),
+            highlight_layer->background_color().toSkColor());
 
   // Navigating to a page without a theme color restores the light icon color.
   content::ThemeChangeWaiter waiter(payment_handler_web_contents);
@@ -419,12 +424,16 @@ IN_PROC_BROWSER_TEST_F(PaymentHandlerHeaderViewUITest,
               color_utils::IsDark(location_icon->GetForegroundColor()));
     EXPECT_EQ(views::InkDropHost::InkDropMode::ON,
               views::InkDrop::Get(location_icon)->GetMode());
-    // The default InkDropHighlight is a textured layer tinted with the icon
-    // color, whereas the Omnibox Refresh2023 highlight is a solid color layer.
-    EXPECT_EQ(ui::LAYER_TEXTURED, views::InkDrop::Get(location_icon)
-                                      ->CreateInkDropHighlight()
-                                      ->layer()
-                                      ->type());
+    // The default InkDropHighlight is tinted with the icon color rather than
+    // using the Omnibox Refresh2023 hover color.
+    std::unique_ptr<views::InkDropHighlight> highlight =
+        views::InkDrop::Get(location_icon)->CreateInkDropHighlight();
+    ASSERT_TRUE(highlight);
+    const ui::LayerSolidColor* highlight_layer =
+        highlight->layer()->AsSolidColor();
+    ASSERT_TRUE(highlight_layer);
+    EXPECT_EQ(location_icon->GetForegroundColor(),
+              highlight_layer->background_color().toSkColor());
     EXPECT_NE(nullptr,
               views::InkDrop::Get(location_icon)->CreateInkDropRipple());
     EXPECT_EQ(location_icon->GetForegroundColor(),
