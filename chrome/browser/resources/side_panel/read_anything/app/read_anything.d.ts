@@ -79,6 +79,9 @@ declare namespace chrome {
     let lastNonDisabledLineFocus: number;
     // Whether line focus is currently on. i.e. it is in a mode other than off.
     let isLineFocusOn: boolean;
+    // Whether the user turned on caret browsing ("Navigate pages with a text
+    // cursor").
+    let isCaretBrowsingEnabled: boolean;
 
     // Enum values for speech stop sources.
     let pauseButtonStopSource: number;

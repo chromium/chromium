@@ -10,12 +10,14 @@ import {assertEquals, assertFalse, assertLT, assertTrue} from 'chrome-untrusted:
 import {eventToPromise, microtasksFinished, whenCheck} from 'chrome-untrusted://webui-test/test_util.js';
 
 import {applyContainerStyles, createWordSegment, emitEvent, getLineFocusPadding, setupAppTestEnvironment} from './common.js';
+import type {TestVisualBrowserProxy} from './test_visual_browser_proxy.js';
 
 suite('AppLineFocus', () => {
   let app: AppElement;
   let contentController: ContentController;
   let selectionController: SelectionController;
   let speechController: SpeechController;
+  let visualBrowserProxy: TestVisualBrowserProxy;
 
   setup(async () => {
     const result = await setupAppTestEnvironment();
@@ -23,6 +25,7 @@ suite('AppLineFocus', () => {
     contentController = result.contentController;
     selectionController = result.selectionController;
     speechController = result.speechController;
+    visualBrowserProxy = result.visualBrowserProxy;
   });
 
   teardown(() => {
@@ -49,6 +52,16 @@ suite('AppLineFocus', () => {
         app, ToolbarEvent.LINE_FOCUS_MOVEMENT,
         {detail: {data: LineFocusMovement.STATIC}});
     emitEvent(app, ToolbarEvent.LINE_FOCUS_TOGGLE, {detail: {data: true}});
+    await microtasksFinished();
+    return paragraph;
+  }
+
+  // Shows a paragraph of content to put the text cursor in.
+  async function setUpCaretParagraph(): Promise<HTMLParagraphElement> {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = 'Hakuna matata';
+    app.$.container.replaceChildren(paragraph);
+    contentController.setState(ContentType.HAS_CONTENT);
     await microtasksFinished();
     return paragraph;
   }
@@ -234,6 +247,54 @@ suite('AppLineFocus', () => {
     assertTrue(scrolled);
     assertFalse(textLocationsChanged);
   });
+
+  test('selection change notifies line focus of the text cursor', async () => {
+    const paragraph = await setUpCaretParagraph();
+    emitEvent(app, ToolbarEvent.LINE_FOCUS_TOGGLE, {detail: {data: true}});
+    visualBrowserProxy.caretBrowsingEnabled = true;
+    let caretRect: DOMRect|null = null;
+    LineFocusController.getInstance().onCaretChange = (rect: DOMRect|null) => {
+      caretRect = rect;
+    };
+
+    document.getSelection()!.collapse(paragraph.firstChild, 2);
+    document.dispatchEvent(new Event('selectionchange'));
+
+    assertTrue(!!caretRect);
+  });
+
+  test(
+      'selection change ignores text cursor when line focus is off',
+      async () => {
+        const paragraph = await setUpCaretParagraph();
+        visualBrowserProxy.caretBrowsingEnabled = true;
+        let called = false;
+        LineFocusController.getInstance().onCaretChange = () => {
+          called = true;
+        };
+
+        document.getSelection()!.collapse(paragraph.firstChild, 2);
+        document.dispatchEvent(new Event('selectionchange'));
+
+        assertFalse(called);
+      });
+
+  test(
+      'selection change ignores text cursor when caret browsing is off',
+      async () => {
+        const paragraph = await setUpCaretParagraph();
+        emitEvent(app, ToolbarEvent.LINE_FOCUS_TOGGLE, {detail: {data: true}});
+        visualBrowserProxy.caretBrowsingEnabled = false;
+        let called = false;
+        LineFocusController.getInstance().onCaretChange = () => {
+          called = true;
+        };
+
+        document.getSelection()!.collapse(paragraph.firstChild, 2);
+        document.dispatchEvent(new Event('selectionchange'));
+
+        assertFalse(called);
+      });
 
   test('onNeedScrollForLineFocus scrolls', () => {
     const startingScrollTop = app.$.containerScroller.scrollTop;

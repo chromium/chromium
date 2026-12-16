@@ -26,6 +26,7 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   distillationTypeScreen2x: number = 0;
   distillationTypeReadability: number = 1;
   lineFocusOn: boolean = false;
+  caretBrowsingEnabled: boolean = false;
   lineFocusValue: LineFocus = LineFocus.kOff;
   lineFocusLastNonDisabledValue: LineFocus = LineFocus.kOff;
   webUiOwner: ReadAnythingWebUiOwner|null = ReadAnythingWebUiOwner.kSidePanel;
@@ -77,6 +78,7 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
       'shouldShowUi',
       'getLastNonDisabledLineFocus',
       'isLineFocusOn',
+      'isCaretBrowsingEnabled',
       'close',
       'isReadAnythingImprovedUiEnabled',
       'isImagesEnabled',
@@ -294,5 +296,10 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   isLineFocusOn(): boolean {
     this.methodCalled('isLineFocusOn');
     return this.lineFocusOn;
+  }
+
+  isCaretBrowsingEnabled(): boolean {
+    this.methodCalled('isCaretBrowsingEnabled');
+    return this.caretBrowsingEnabled;
   }
 }

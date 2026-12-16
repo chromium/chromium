@@ -54,9 +54,11 @@
 #include "gin/persistent.h"
 #include "services/metrics/public/cpp/mojo_ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "third_party/blink/public/common/renderer_preferences/renderer_preferences.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/public/platform/scheduler/web_agent_group_scheduler.h"
 #include "third_party/blink/public/web/web_local_frame.h"
+#include "third_party/blink/public/web/web_view.h"
 #include "third_party/skia/include/core/SkColorType.h"
 #include "third_party/skia/include/core/SkImageInfo.h"
 #include "ui/accessibility/accessibility_features.h"
@@ -1380,6 +1382,8 @@ gin::ObjectTemplateBuilder ReadAnythingAppController::GetObjectTemplateBuilder(
       .SetProperty<&ReadAnythingAppController::LastNonDisabledLineFocus>(
           "lastNonDisabledLineFocus")
       .SetProperty<&ReadAnythingAppController::IsLineFocusOn>("isLineFocusOn")
+      .SetProperty<&ReadAnythingAppController::IsCaretBrowsingEnabled>(
+          "isCaretBrowsingEnabled")
       .SetProperty<&ReadAnythingAppController::PauseButtonStopSource>(
           "pauseButtonStopSource")
       .SetProperty<&ReadAnythingAppController::KeyboardShortcutStopSource>(
@@ -1670,6 +1674,15 @@ int ReadAnythingAppController::LastNonDisabledLineFocus() const {
 
 bool ReadAnythingAppController::IsLineFocusOn() const {
   return model_.line_focus_enabled();
+}
+
+bool ReadAnythingAppController::IsCaretBrowsingEnabled() const {
+  // Read on each call, since the user can toggle caret browsing (e.g. with F7)
+  // while Reading Mode is open.
+  return render_frame() && render_frame()
+                               ->GetWebView()
+                               ->GetRendererPreferences()
+                               .caret_browsing_enabled;
 }
 
 bool ReadAnythingAppController::IsHighlightOn() {

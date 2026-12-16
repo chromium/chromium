@@ -4,6 +4,7 @@
 
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
+import {FocusOutlineManager} from '//resources/js/focus_outline_manager.js';
 import type {LineFocusListener} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {LineFocus, LineFocusController, LineFocusModel, LineFocusMovement, LineFocusStyle, LineFocusType, ReadAloudNode} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {SpeechController} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
@@ -538,6 +539,139 @@ suite('LineFocusController', () => {
     }
     assertFalse(lineFocusContentPositionChanged);
     assertEquals(0, model.getCurrentLineIndex());
+  });
+
+  suite('caret browsing', () => {
+    // Returns the bounds of a text cursor at the start of the given line.
+    function getCaretRectOnLine(container: HTMLElement, line: number): DOMRect {
+      const textNodes = Array.from(container.childNodes)
+                            .filter(node => node.nodeType === Node.TEXT_NODE);
+      assertLT(line, textNodes.length);
+      const range = document.createRange();
+      range.setStart(textNodes[line]!, 0);
+      return range.getBoundingClientRect();
+    }
+
+    function moveCaretToLine(container: HTMLElement, line: number) {
+      lineFocusController.onCaretChange(getCaretRectOnLine(container, line));
+    }
+
+    setup(() => {
+      visualBrowserProxy.caretBrowsingEnabled = true;
+      FocusOutlineManager.forDocument(document).visible = true;
+    });
+
+    test('onKeyDown arrows lets the browser move the text cursor', () => {
+      const container = enableCursorLineFocus();
+
+      assertFalse(
+          lineFocusController.onKeyDown(downKey(), container, defaultHeight));
+      assertFalse(
+          lineFocusController.onKeyDown(upKey(), container, defaultHeight));
+
+      assertFalse(lineFocusContentPositionChanged);
+      assertEquals(0, model.getCurrentLineIndex());
+    });
+
+    test('line focus follows the text cursor', () => {
+      const container = enableCursorLineFocus();
+      const startingTop = model.getTop();
+
+      moveCaretToLine(container, 1);
+      assertEquals(1, model.getCurrentLineIndex());
+      assertLT(startingTop, model.getTop());
+      assertTrue(lineFocusContentPositionChanged);
+
+      moveCaretToLine(container, 0);
+      assertEquals(0, model.getCurrentLineIndex());
+      assertEquals(startingTop, model.getTop());
+    });
+
+    test('line focus scrolls to the text cursor in static mode', () => {
+      const container = createLongContainer();
+      lineFocusController.onStyleChange(
+          LineFocusStyle.UNDERLINE, container, defaultHeight);
+      lineFocusController.onMovementChange(
+          LineFocusMovement.STATIC, container, defaultHeight);
+      lineFocusController.toggle(true, container, defaultHeight);
+      const scrollDiffs: number[] = [];
+      lineFocusController.addListener({
+        ...lineFocusListener,
+        onNeedScrollForLineFocus(scrollDiff: number) {
+          scrollDiffs.push(scrollDiff);
+        },
+      });
+
+      moveCaretToLine(container, 3);
+
+      assertEquals(3, model.getCurrentLineIndex());
+      assertEquals(1, scrollDiffs.length);
+      assertNotEquals(0, scrollDiffs[0]);
+    });
+
+    test('line focus does not follow the text cursor during speech', () => {
+      readAloudModel.setInitialized(false);
+      const container = enableCursorLineFocus();
+      readAloudModel.setCurrentTextSegments(
+          [{node: ReadAloudNode.create(container), start: 0, length: 1}]);
+      readAloudModel.setCurrentTextContent('a');
+      speechController.onPlayPauseToggle(container);
+      lineFocusContentPositionChanged = false;
+
+      moveCaretToLine(container, 1);
+
+      assertEquals(0, model.getCurrentLineIndex());
+      assertFalse(lineFocusContentPositionChanged);
+    });
+
+    test('onKeyDown arrows moves line focus when caret browsing is off', () => {
+      visualBrowserProxy.caretBrowsingEnabled = false;
+      const container = enableCursorLineFocus();
+
+      assertTrue(
+          lineFocusController.onKeyDown(downKey(), container, defaultHeight));
+      assertEquals(1, model.getCurrentLineIndex());
+    });
+
+    test('arrow key caret move increments keyboard lines', () => {
+      const container = enableCursorLineFocus();
+      metrics.reset();
+
+      lineFocusController.onKeyDown(downKey(), container, defaultHeight);
+      assertEquals(0, metrics.getCallCount('incrementLineFocusKeyboardLines'));
+      moveCaretToLine(container, 1);
+      assertEquals(1, metrics.getCallCount('incrementLineFocusKeyboardLines'));
+
+      // Staying on the same line does not increment again.
+      lineFocusController.onKeyDown(downKey(), container, defaultHeight);
+      moveCaretToLine(container, 1);
+      assertEquals(1, metrics.getCallCount('incrementLineFocusKeyboardLines'));
+    });
+
+    test('caret move after a click does not increment keyboard lines', () => {
+      const container = enableCursorLineFocus();
+      metrics.reset();
+
+      lineFocusController.onKeyDown(downKey(), container, defaultHeight);
+      FocusOutlineManager.forDocument(document).visible = false;
+      moveCaretToLine(container, 1);
+
+      assertEquals(0, metrics.getCallCount('incrementLineFocusKeyboardLines'));
+    });
+
+    test(
+        'caret move after another key does not increment keyboard lines',
+        () => {
+          const container = enableCursorLineFocus();
+          metrics.reset();
+
+          lineFocusController.onKeyDown(
+              keyDown('ArrowRight'), container, defaultHeight);
+          moveCaretToLine(container, 1);
+
+          assertEquals(
+              0, metrics.getCallCount('incrementLineFocusKeyboardLines'));
+        });
   });
 
   suite('toggle', () => {

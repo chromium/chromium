@@ -300,6 +300,12 @@ export class AppElement extends AppElementBase implements SpeechListener,
           null;
       this.speechController_.onSelectionChange(position);
       this.contentController_.onSelectionChange(this.shadowRoot);
+      if (this.lineFocusController_.isEnabled() &&
+          this.visualBrowserProxy_.isCaretBrowsingEnabled()) {
+        this.lineFocusController_.onCaretChange(
+            this.selectionController_.getCaretRect(
+                selection, this.$.container));
+      }
     };
 
     // Pass copy commands to main page. Copy commands will not work if they are

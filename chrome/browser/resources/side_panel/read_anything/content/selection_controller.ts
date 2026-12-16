@@ -30,6 +30,19 @@ export class SelectionController {
   private currentSelection_: Selection|null = null;
   private isSelectionFromMainPanel_: boolean = false;
 
+  // Returns the bounds of a collapsed selection in the content, or null if
+  // there isn't one.
+  getCaretRect(selection: Selection|null, contentContainer: Node): DOMRect
+      |null {
+    if (!selection || !selection.isCollapsed || !selection.focusNode ||
+        !contentContainer.contains(selection.focusNode)) {
+      return null;
+    }
+    const rect = selection.getRangeAt(0).getBoundingClientRect();
+    // A cursor that isn't in text has no height, so it isn't on a line.
+    return rect.height > 0 ? rect : null;
+  }
+
   hasSelection(): boolean {
     const selection = this.currentSelection_;
     return (selection !== null) &&

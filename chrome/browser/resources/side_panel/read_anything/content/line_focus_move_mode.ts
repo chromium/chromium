@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import {assert} from '//resources/js/assert.js';
+import {FocusOutlineManager} from '//resources/js/focus_outline_manager.js';
 
 import type {VisualBrowserProxy} from '../app/visual_browser_proxy.js';
 import {VisualBrowserProxyImpl} from '../app/visual_browser_proxy.js';
@@ -116,6 +117,27 @@ export abstract class LineFocusMoveMode {
     }
 
     return true;
+  }
+
+  // Moves the focus to the line with the text cursor, so each line the cursor
+  // moves also moves the focus by one line.
+  moveToCaret(caretRect: DOMRect): void {
+    // The browser may have scrolled the cursor into view.
+    this.syncBoundsWithScroll();
+    const lines = this.model_.getTextBounds();
+    const line = getLineForRect(caretRect, lines);
+    if (!line) {
+      return;
+    }
+    const previousIndex = this.model_.getCurrentLineIndex();
+    const index = this.styleMode_.clampLineIndex(lines.indexOf(line));
+    this.model_.setCurrentLineIndex(index);
+    // FocusOutlineManager is false after a click, so clicks aren't counted.
+    if (index !== previousIndex && this.model_.getLastKeyWasVerticalArrow() &&
+        FocusOutlineManager.forDocument(document).visible) {
+      this.metricsBrowserProxy_.incrementLineFocusKeyboardLines();
+    }
+    this.moveToRect(lines[index]!);
   }
 
   // Updates focus when speech reaches a new word boundary.
@@ -709,6 +731,7 @@ export class LineFocusNoneMoveMode extends LineFocusMoveMode {
   onScrollEnd(_newScrollTop: number): void {}
   onTextLocationsChange(_container: HTMLElement, _height: number): void {}
   override onWordBoundary(_segments: Segment[]): void {}
+  override moveToCaret(_caretRect: DOMRect): void {}
   override snapToNextLine(_isForward: boolean): boolean {
     return false;
   }

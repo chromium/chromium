@@ -74,19 +74,31 @@ export class LineFocusController implements MoveModeDelegate {
   }
 
   onKeyDown(e: KeyboardEvent, container: HTMLElement, height: number): boolean {
+    const isUnmodifiedVerticalArrow =
+        isVerticalArrow(e.key) && hasNoModifiers(e);
+    this.model_.setLastKeyWasVerticalArrow(isUnmodifiedVerticalArrow);
     if (isLineFocusShortcut(e)) {
       this.toggle(!this.isEnabled(), container, height);
       this.logger_.logLineFocusToggled(this.isEnabled());
       return true;
     }
 
-    if (isVerticalArrow(e.key) && hasNoModifiers(e) &&
-        !this.speechController_.isSpeechActive()) {
+    // When caret browsing is on, let the browser handle Up/Down so the text
+    // cursor moves; line focus then follows it in onCaretChange().
+    if (isUnmodifiedVerticalArrow && !this.speechController_.isSpeechActive() &&
+        !this.visualBrowserProxy_.isCaretBrowsingEnabled()) {
       return this.model_.getCurrentMoveMode().snapToNextLine(
           isForwardArrow(e.key));
     }
 
     return false;
+  }
+
+  onCaretChange(caretRect: DOMRect|null) {
+    if (caretRect && this.isEnabled() &&
+        !this.speechController_.isSpeechActive()) {
+      this.model_.getCurrentMoveMode().moveToCaret(caretRect);
+    }
   }
 
   onScroll() {

@@ -49,6 +49,9 @@ export class LineFocusModel {
   // Whether line focus caused the latest scroll action.
   private initiatedScroll_: boolean = false;
 
+  // Whether the last key pressed was an unmodified Up/Down arrow.
+  private lastKeyWasVerticalArrow_: boolean = false;
+
   // Document-space Y of the line that an in-flight line-focus-initiated scroll
   // is bringing into focus. Cleared when initiatedScroll_ is set or text
   // positions change.
@@ -169,6 +172,14 @@ export class LineFocusModel {
     this.scrollingLineY_ = y;
   }
 
+  getLastKeyWasVerticalArrow(): boolean {
+    return this.lastKeyWasVerticalArrow_;
+  }
+
+  setLastKeyWasVerticalArrow(wasVerticalArrow: boolean): void {
+    this.lastKeyWasVerticalArrow_ = wasVerticalArrow;
+  }
+
   // Resets the model to its initial state.
   reset(): void {
     this.minY_ = 0;
@@ -181,6 +192,7 @@ export class LineFocusModel {
     this.lastScrollTop_ = 0;
     this.initiatedScroll_ = false;
     this.scrollingLineY_ = null;
+    this.lastKeyWasVerticalArrow_ = false;
     this.isSessionActive_ = false;
     this.adaptMultiLineWindow_ = false;
   }

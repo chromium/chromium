@@ -60,6 +60,7 @@ export interface VisualBrowserProxy {
 
   isLineFocusOn(): boolean;
   getLastNonDisabledLineFocus(): LineFocus;
+  isCaretBrowsingEnabled(): boolean;
 
   onFontChange(font: string): void;
   onLineSpacingChange(value: LineSpacing): void;
@@ -268,6 +269,10 @@ export class VisualBrowserProxyImpl implements VisualBrowserProxy {
 
   isLineFocusOn(): boolean {
     return chrome.readingMode.isLineFocusOn;
+  }
+
+  isCaretBrowsingEnabled(): boolean {
+    return chrome.readingMode.isCaretBrowsingEnabled;
   }
 
   static getInstance(): VisualBrowserProxy {

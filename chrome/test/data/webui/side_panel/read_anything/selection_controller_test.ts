@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import type {NodeStore, SelectionController} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertGT, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 
 import {setupTestEnvironment} from './common.js';
 import type {TestContentBrowserProxy} from './test_content_browser_proxy.js';
@@ -44,6 +44,54 @@ suite('SelectionController', () => {
     contentBrowserProxy = result.contentBrowserProxy;
     nodeStore = result.nodeStore;
     selectionController = result.selectionController;
+  });
+
+  suite('getCaretRect', () => {
+    let container: HTMLElement;
+    let textNode: Text;
+
+    setup(() => {
+      container = document.createElement('p');
+      textNode = document.createTextNode('Hakuna matata');
+      container.appendChild(textNode);
+      document.body.appendChild(container);
+    });
+
+    test('returns the text cursor bounds', () => {
+      const selection = document.getSelection()!;
+      selection.collapse(textNode, 2);
+
+      const caretRect = selectionController.getCaretRect(selection, container);
+
+      assertTrue(!!caretRect);
+      assertGT(caretRect.height, 0);
+    });
+
+    test('returns null for selected text', () => {
+      const selection = document.getSelection()!;
+      selection.setBaseAndExtent(textNode, 0, textNode, 3);
+
+      assertEquals(
+          null, selectionController.getCaretRect(selection, container));
+    });
+
+    test('returns null for a text cursor outside the content', () => {
+      const outside = document.createTextNode('What a wonderful phrase');
+      document.body.appendChild(outside);
+      const selection = document.getSelection()!;
+      selection.collapse(outside, 2);
+
+      assertEquals(
+          null, selectionController.getCaretRect(selection, container));
+    });
+
+    test('returns null without a selection', () => {
+      const selection = document.getSelection()!;
+      selection.removeAllRanges();
+
+      assertEquals(
+          null, selectionController.getCaretRect(selection, container));
+    });
   });
 
   suite('onSelectionChange', () => {

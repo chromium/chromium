@@ -220,6 +220,7 @@ class ReadAnythingAppController
   int HighlightGranularity() const;
   int LastNonDisabledLineFocus() const;
   bool IsLineFocusOn() const;
+  bool IsCaretBrowsingEnabled() const;
   bool IsHighlightOn();
   int PauseButtonStopSource() const;
   int KeyboardShortcutStopSource() const;
