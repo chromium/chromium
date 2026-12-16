@@ -98,9 +98,11 @@ ReportingServiceSettings::GetReportingSettings() const {
 
 bool ReportingServiceSettings::IsValid() const {
   // The settings are valid only if a provider with a reporting config was used,
-  // and events are enabled. The list could be empty. The absence of a list
-  // means "all events", but the presence of an empty list means "no events".
-  return reporting_config_ && !enabled_event_names_.empty();
+  // and at least one standard event or opt-in event with URL patterns is
+  // enabled. The absence of `enabled_event_names` means "all events", but the
+  // presence of an empty list means "no standard events".
+  return reporting_config_ &&
+         (!enabled_event_names_.empty() || !enabled_opt_in_events_.empty());
 }
 
 ReportingServiceSettings::ReportingServiceSettings(ReportingServiceSettings&&) =

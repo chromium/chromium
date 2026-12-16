@@ -35,6 +35,30 @@ constexpr char kNormalSettingsWithOptInEvents[] =
             }
           ]})";
 
+constexpr char kSettingsWithEmptyEventsAndOptInEvents[] =
+    R"({ "service_provider": "google",
+         "enabled_event_names": [],
+         "enabled_opt_in_events": [
+            { "name": "opt_in_event 1", "url_patterns": [] },
+            { "name": "opt_in_event 2", "url_patterns": ["*"] },
+            {
+              "name": "opt_in_event 3",
+              "url_patterns": ["example.com", "other.example.com"]
+            }
+          ]})";
+
+constexpr char kSettingsWithEmptyEvents[] =
+    R"({ "service_provider": "google",
+         "enabled_event_names": []
+       })";
+
+constexpr char kSettingsWithEmptyEventsAndEmptyOptInUrlPatterns[] =
+    R"({ "service_provider": "google",
+         "enabled_event_names": [],
+         "enabled_opt_in_events": [
+            { "name": "opt_in_event 1", "url_patterns": [] }
+          ]})";
+
 }  // namespace
 
 class ReportingServiceSettingsTest : public testing::Test {
@@ -96,6 +120,29 @@ TEST_F(ReportingServiceSettingsTest, TestNormalSettingsWithOptInEvents) {
   ASSERT_NE(actual_opt_in_events.find("opt_in_event 3"),
             actual_opt_in_events.end());
   ASSERT_EQ(2UL, actual_opt_in_events["opt_in_event 3"].size());
+}
+
+TEST_F(ReportingServiceSettingsTest, TestEmptyEventsWithOptInEvents) {
+  std::optional<ReportingSettings> reporting_settings =
+      GetReportingSettings(kSettingsWithEmptyEventsAndOptInEvents);
+  ASSERT_TRUE(reporting_settings.has_value());
+
+  EXPECT_TRUE(reporting_settings->enabled_event_names.empty());
+  base::flat_map<std::string, std::vector<std::string>> expected_opt_in_events{
+      {"opt_in_event 2", {"*"}},
+      {"opt_in_event 3", {"example.com", "other.example.com"}},
+  };
+  EXPECT_EQ(expected_opt_in_events, reporting_settings->enabled_opt_in_events);
+}
+
+TEST_F(ReportingServiceSettingsTest, TestEmptyEventsOnly) {
+  EXPECT_FALSE(GetReportingSettings(kSettingsWithEmptyEvents).has_value());
+}
+
+TEST_F(ReportingServiceSettingsTest, TestEmptyEventsWithEmptyOptInUrlPatterns) {
+  EXPECT_FALSE(
+      GetReportingSettings(kSettingsWithEmptyEventsAndEmptyOptInUrlPatterns)
+          .has_value());
 }
 
 }  // namespace enterprise_connectors
