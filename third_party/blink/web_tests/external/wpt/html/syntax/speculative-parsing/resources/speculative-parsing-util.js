@@ -1,5 +1,4 @@
-// The tests write <plaintext> so that only the speculative parser sees what
-// follows. Don't render that text.
+// The tests write <plaintext> so that only the speculative parser sees what follows. Don't render that text.
 {
   const style = document.createElement('style');
   style.textContent = 'plaintext { display: none }';

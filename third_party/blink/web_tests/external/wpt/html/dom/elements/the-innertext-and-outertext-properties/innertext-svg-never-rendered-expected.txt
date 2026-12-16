@@ -1,0 +1,17 @@
+This is a testharness.js-based test.
+[FAIL] innerText ignores the text inside pattern
+  assert_equals: expected "" but got "abc"
+[FAIL] innerText ignores the text inside mask
+  assert_equals: expected "" but got "abc"
+[FAIL] innerText ignores the text inside clipPath
+  assert_equals: expected "" but got "abc"
+[FAIL] innerText ignores the text inside marker
+  assert_equals: expected "" but got "abc"
+[FAIL] innerText ignores the text inside symbol
+  assert_equals: expected "" but got "abc"
+[FAIL] innerText ignores the text inside nested
+  assert_equals: expected "" but got "abc"
+[FAIL] innerText keeps rendered text next to never-rendered text
+  assert_equals: expected "abc" but got "abc\\ndef"
+Harness: the test ran to completion.
+
