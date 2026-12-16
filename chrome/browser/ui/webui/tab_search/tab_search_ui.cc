@@ -15,7 +15,6 @@
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
 #include "chrome/browser/ui/webui/favicon_source.h"
 #include "chrome/browser/ui/webui/metrics_reporter/metrics_reporter_service.h"
-#include "chrome/browser/ui/webui/plural_string_handler.h"
 #include "chrome/browser/ui/webui/tab_search/search_handler.h"
 #include "chrome/browser/ui/webui/tab_search/tab_search_page_handler.h"
 #include "chrome/browser/ui/webui/theme_source.h"
@@ -26,14 +25,11 @@
 #include "chrome/grit/tab_search_resources.h"
 #include "chrome/grit/tab_search_resources_map.h"
 #include "components/favicon_base/favicon_url_parser.h"
-#include "components/prefs/pref_service.h"
-#include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 #include "ui/base/accelerators/accelerator.h"
-#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/views/style/platform_style.h"
 #include "ui/webui/webui_util.h"
@@ -82,7 +78,6 @@ TabSearchUI::TabSearchUI(content::WebUI* web_ui)
       {"audioMuting", IDS_TAB_AX_LABEL_AUDIO_MUTING_FORMAT},
       {"audioPlaying", IDS_TAB_AX_LABEL_AUDIO_PLAYING_FORMAT},
       {"blobUrlSource", IDS_HOVER_CARD_BLOB_URL_SOURCE},
-      {"clearSearch", IDS_CLEAR_SEARCH},
       {"closeTab", IDS_TAB_SEARCH_CLOSE_TAB},
       {"collapseRecentlyClosed", IDS_TAB_SEARCH_COLLAPSE_RECENTLY_CLOSED},
       {"expandRecentlyClosed", IDS_TAB_SEARCH_EXPAND_RECENTLY_CLOSED},
@@ -99,13 +94,9 @@ TabSearchUI::TabSearchUI(content::WebUI* web_ui)
        IDS_TAB_SEARCH_EXPAND_RECENTLY_CLOSED_ITEMS},
       {"searchTabs", IDS_TAB_SEARCH_SEARCH_TABS},
       {"tabCount", IDS_TAB_SEARCH_TAB_COUNT},
-      {"tabSearchTabName", IDS_TAB_SEARCH_TAB_NAME},
       {"viewSourceSource", IDS_HOVER_CARD_VIEW_SOURCE_URL_SOURCE},
       // Split view new tab page strings
-      {"splitViewEmptyBody", IDS_SPLIT_VIEW_NTP_EMPTY_BODY},
-      {"splitViewEmptyTitle", IDS_SPLIT_VIEW_NTP_EMPTY_TITLE},
       {"splitViewTabTitle", IDS_SPLIT_VIEW_NTP_TAB_TITLE},
-      {"splitViewTitle", IDS_SPLIT_VIEW_NTP_TITLE},
       {"splitViewCloseButtonAriaLabel",
        IDS_SPLIT_VIEW_NTP_CLOSE_BUTTON_ARIA_LABEL},
   };
@@ -114,8 +105,6 @@ TabSearchUI::TabSearchUI(content::WebUI* web_ui)
   source->AddBoolean(
       "tabSearchPerformanceImprovements",
       base::FeatureList::IsEnabled(tabs::kTabSearchPerformanceImprovements));
-
-  source->AddLocalizedString("close", IDS_CLOSE);
 
   source->AddInteger("recentlyClosedDefaultItemDisplayCount",
                      TabSearchPageHandler::kMinRecentlyClosedItemDisplayCount);
@@ -136,9 +125,6 @@ TabSearchUI::TabSearchUI(content::WebUI* web_ui)
       profile, std::make_unique<FaviconSource>(
                    profile, chrome::FaviconUrlFormat::kFavicon2));
   content::URLDataSource::Add(profile, std::make_unique<ThemeSource>(profile));
-
-  auto plural_string_handler = std::make_unique<PluralStringHandler>();
-  web_ui->AddMessageHandler(std::move(plural_string_handler));
 
   page_handler_timer_ = base::ElapsedTimer();
   TRACE_EVENT_BEGIN("browser", "TabSearchPageHandlerConstructionDelay",

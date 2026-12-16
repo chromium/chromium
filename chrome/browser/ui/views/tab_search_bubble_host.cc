@@ -14,14 +14,12 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/view_ids.h"
-#include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/tab_search_bubble_host_observer.h"
 #include "chrome/browser/ui/views/tabs/tab_strip.h"
 #include "chrome/browser/ui/views/tabs/tab_strip_controller.h"
@@ -236,21 +234,6 @@ bool TabSearchBubbleHost::ShowTabSearchBubble(
 
 void TabSearchBubbleHost::CloseTabSearchBubble() {
   webui_bubble_manager_->CloseBubble();
-}
-
-BrowserWindowInterface* TabSearchBubbleHost::GetBrowser() {
-  BrowserWindowInterface* result = nullptr;
-  ProfileBrowserCollection::GetForProfile(profile_)
-      ->ForEach([&](BrowserWindowInterface* browser) {
-        BrowserView* browser_view =
-            BrowserView::GetBrowserViewForBrowser(browser);
-        if (browser_view->GetTabSearchBubbleHost() == this) {
-          result = browser;
-          return false;  // Stop iterating.
-        }
-        return true;  // Continue iterating.
-      });
-  return result;
 }
 
 void TabSearchBubbleHost::ButtonPressed(const ui::Event& event) {

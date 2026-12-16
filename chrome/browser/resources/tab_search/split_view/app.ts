@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import '/strings.m.js';
+import '../icons.html.js';
 import '../tab_search_item.js';
 import '../selectable_lazy_list.js';
 import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';

@@ -18,8 +18,7 @@ export interface TemplatizedDomNodes {
 export function getHtml(this: TabSearchPageElement) {
   return html`<!--_html_template_start_-->
 <div id="tabSearchPage">
-  <div id="searchField" @keydown="${this.onSearchKeydown_}"
-      clear-label="$i18n{clearSearch}">
+  <div id="searchField" @keydown="${this.onSearchKeydown_}">
     <cr-icon id="searchIcon"
         icon="${this.webuiRoundedIconsEnabled_ ? 'tab-search:search' :
                                                  'tab-search:search-old'}">

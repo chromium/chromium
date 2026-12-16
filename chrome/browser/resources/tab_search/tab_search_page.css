@@ -91,37 +91,6 @@
   text-align: center;
 }
 
-#feedback-text {
-  color: var(--cr-primary-text-color);
-  font-size: var(--mwb-primary-text-font-size);
-  margin-inline-start: var(--mwb-list-item-horizontal-margin);
-  user-select: none;
-}
-
-#feedback-footer {
-  border: none;
-  border-top: 1px solid var(--google-grey-500);
-  height: 40px;
-  width: 100%;
-}
-
-#feedback-footer:focus {
-  background-color: var(--mwb-list-item-selected-background-color);
-  outline: none;
-}
-
-#feedback-icon {
-  --iron-icon-fill-color: var(--google-grey-700);
-  height: var(--mwb-icon-size);
-  width: var(--mwb-icon-size);
-}
-
-@media (prefers-color-scheme: dark) {
-  #feedback-icon {
-    --iron-icon-fill-color: var(--google-blue-300);
-  }
-}
-
 .list-section-title {
   align-items: center;
   background-color: var(--mwb-background-color);

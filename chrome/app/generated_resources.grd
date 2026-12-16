@@ -9946,20 +9946,8 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_TOOLTIP_FIND" desc="The tooltip for the find button">
         Find
       </message>
-      <message name="IDS_TOOLTIP_TAB_SEARCH" desc="The tooltip for the Tab Search bubble.">
-        Search tabs
-      </message>
 
       <!-- Strings for split view -->
-      <message name="IDS_SPLIT_VIEW_NTP_EMPTY_TITLE" desc="The title of the split view new tab page in its empty state.">
-        Complete your split view
-      </message>
-      <message name="IDS_SPLIT_VIEW_NTP_EMPTY_BODY" desc="The body text of the split view new tab page in its empty state.">
-        Visit a site or start a search in the address bar
-      </message>
-      <message name="IDS_SPLIT_VIEW_NTP_TITLE" desc="The title of the split view new tab page.">
-        Choose a tab to add to split view
-      </message>
       <message name="IDS_SPLIT_VIEW_NTP_TAB_TITLE" desc="The title of the split view new tab page as displayed in the tab strip.">
         Choose a tab
       </message>
@@ -12137,9 +12125,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
       </message>
       <message name="IDS_TAB_SEARCH_COLLAPSE_RECENTLY_CLOSED" desc="The tooltip for the RECENTLY CLOSED button when it's expanded">
         Collapse recently closed
-      </message>
-      <message name="IDS_TAB_SEARCH_TAB_NAME" desc="The tab title for tab search in the tab search bubble">
-        Search
       </message>
       <message name="IDS_TAB_SEARCH_MENU" desc="The text label for the tab search menu item">
         Tab search

@@ -222,7 +222,6 @@ TabSearchPageHandler::~TabSearchPageHandler() {
   if (bubble_showing_) {
     LogCloseMetrics();
   }
-  pref_change_registrar_.Reset();
 }
 
 void TabSearchPageHandler::CloseTab(int32_t tab_id) {
@@ -846,7 +845,6 @@ tab_search::mojom::TabPtr TabSearchPageHandler::GetTab(
        !tab_strip_model->IsEphemeralTabGroup(group_id.value()))) {
     tab_mojom_data->group_id = group_id.value().token();
   }
-  tab_mojom_data->pinned = tab->IsPinned();
   tab_mojom_data->split = tab->IsSplit();
   const std::optional<split_tabs::SplitTabId> split_id = tab->GetSplit();
   if (split_id.has_value()) {
@@ -907,8 +905,6 @@ tab_search::mojom::TabPtr TabSearchPageHandler::GetTab(
           raster_favicon.BackedBySameObjectAs(default_favicon);
     }
   }
-
-  tab_mojom_data->show_icon = tab_ui_helper->ShouldDisplayFavicon();
 
   // https://crbug.com/435697558: Use the max value of
   // GetLastInteractionTimeTicks and GetLastActiveTimeTicks to account for

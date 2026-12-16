@@ -7,7 +7,6 @@
  * #import=chrome://resources/cr_elements/cr_shared_vars.css.js
  * #import=chrome://resources/cr_elements/mwb_element_shared_style_lit.css.js
  * #import=chrome://resources/cr_elements/mwb_shared_vars.css.js
- * #import=./icons.html.js
  * #scheme=relative
  * #include=mwb-element-shared-style-lit
  * #css_wrapper_metadata_end */
@@ -110,12 +109,6 @@
 
 #secondaryTimestamp {
   flex-shrink: 0;
-}
-
-#textAriaLabel {
-  clip: rect(0,0,0,0);
-  display: inline-block;
-  position: fixed;
 }
 
 .separator {

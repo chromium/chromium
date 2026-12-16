@@ -157,7 +157,6 @@ void ExpectNewTab(const tab_search::mojom::Tab* tab,
                   const std::string title) {
   EXPECT_LT(0, tab->tab_id);
   EXPECT_FALSE(tab->group_id.has_value());
-  EXPECT_FALSE(tab->pinned);
   EXPECT_EQ(title, tab->title);
   EXPECT_EQ(url, tab->url.spec());
   // When kTabSearchPerformanceImprovements is enabled, non-OTR profiles do not
@@ -170,7 +169,6 @@ void ExpectNewTab(const tab_search::mojom::Tab* tab,
     EXPECT_TRUE(tab->favicon_url.has_value());
     EXPECT_TRUE(tab->is_default_favicon);
   }
-  EXPECT_TRUE(tab->show_icon);
   EXPECT_GT(tab->last_active_time_ticks, base::TimeTicks());
 }
 

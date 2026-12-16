@@ -20,7 +20,7 @@ const colorMap = new Map<Color, string>([
   [Color.kOrange, 'orange'],
 ]);
 
-export function colorName(color: Color): string {
+function colorName(color: Color): string {
   assert(colorMap.has(color), 'Undefined color id');
   return colorMap.get(color)!;
 }

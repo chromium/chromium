@@ -337,9 +337,6 @@ void AddNativeChromeColorMixer(ui::ColorProvider* provider,
       GetCaptionForegroundColor(ui::kColorFrameActive);
   mixer[kColorCaptionForegroundInactive] =
       SetAlpha(GetCaptionForegroundColor(ui::kColorFrameInactive), 0x66);
-  mixer[kColorTabSearchCaptionButtonFocusRing] = ui::PickGoogleColor(
-      ui::kColorFocusableBorderFocused, ui::kColorFrameActive,
-      color_utils::kMinimumVisibleContrastRatio);
 
   if (key.color_mode == ui::ColorProviderKey::ColorMode::kLight) {
     mixer[kColorNewTabPageBackground] = {ui::kColorNativeWindow};

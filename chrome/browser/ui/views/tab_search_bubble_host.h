@@ -53,10 +53,6 @@ class TabSearchBubbleHost : public views::WidgetObserver,
   bool ShowTabSearchBubble(bool triggered_by_keyboard_shortcut = false);
   void CloseTabSearchBubble();
 
-  BrowserWindowInterface* GetBrowser();
-
-  views::View* button() { return button_; }
-
   WebUIBubbleManager* webui_bubble_manager_for_testing() {
     return webui_bubble_manager_.get();
   }

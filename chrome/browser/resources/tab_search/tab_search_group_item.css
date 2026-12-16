@@ -41,12 +41,6 @@
   font-weight: var(--mwb-secondary-text-font-weight);
 }
 
-#textAriaLabel {
-  clip: rect(0,0,0,0);
-  display: inline-block;
-  position: fixed;
-}
-
 #groupDot {
   flex-shrink: 0;
   margin-inline-end: 6px;

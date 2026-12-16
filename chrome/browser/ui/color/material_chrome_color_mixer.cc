@@ -248,20 +248,8 @@ void ApplyAlwaysAppliedMaterialChromeColors(ui::ColorMixer& mixer) {
       ui::kColorLabelForegroundSecondary, gfx::kDisabledControlAlpha);
 
   // Tab Search colors.
-  mixer[kColorTabSearchButtonBackground] = {ui::kColorSysSurface2};
-  mixer[kColorTabSearchButtonIcon] = {ui::kColorSysOnTonalContainer};
-  mixer[kColorTabSearchButtonIconBackground] = {ui::kColorSysTonalContainer};
-  mixer[kColorTabSearchCardBackground] = {ui::kColorSysSurface3};
   mixer[kColorTabSearchBackground] = {ui::kColorSysSurface};
-  mixer[kColorTabSearchDisabled] = {ui::kColorSysStateDisabled};
-  mixer[kColorTabSearchDisabledContainer] = {
-      ui::kColorSysStateDisabledContainer};
   mixer[kColorTabSearchDivider] = {ui::kColorSysDivider};
-  mixer[kColorTabSearchFooterBackground] = {ui::kColorSysNeutralContainer};
-  mixer[kColorTabSearchImageTabContentBottom] = {ui::kColorSysHeaderContainer};
-  mixer[kColorTabSearchImageTabContentTop] = {ui::kColorSysOnPrimary};
-  mixer[kColorTabSearchImageTabText] = {ui::kColorSysStateRipplePrimary};
-  mixer[kColorTabSearchImageWindowFrame] = {ui::kColorSysInversePrimary};
   mixer[kColorTabSearchMediaIcon] = {ui::kColorSysOnSurfaceSubtle};
   mixer[kColorTabSearchMediaRecordingIcon] = {ui::kColorSysError};
   mixer[kColorTabSearchMediaGlicActiveIcon] = {ui::kColorSysPrimary};

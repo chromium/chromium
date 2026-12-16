@@ -1129,21 +1129,10 @@
   /* cr-tab colors. */ \
   E_CPONLY(kColorTabNavItemSelected) \
   /* Tab Search colors */ \
-  E_CPONLY(kColorTabSearchButtonBackground) \
-  E_CPONLY(kColorTabSearchButtonIcon) \
-  E_CPONLY(kColorTabSearchButtonIconBackground) \
   E_CPONLY(kColorTabSearchBackground) \
   E_CPONLY(kColorTabSearchButtonCRForegroundFrameActive) \
   E_CPONLY(kColorTabSearchButtonCRForegroundFrameInactive) \
-  E_CPONLY(kColorTabSearchCardBackground) \
-  E_CPONLY(kColorTabSearchDisabled) \
-  E_CPONLY(kColorTabSearchDisabledContainer) \
   E_CPONLY(kColorTabSearchDivider) \
-  E_CPONLY(kColorTabSearchFooterBackground) \
-  E_CPONLY(kColorTabSearchImageTabContentBottom) \
-  E_CPONLY(kColorTabSearchImageTabContentTop) \
-  E_CPONLY(kColorTabSearchImageTabText) \
-  E_CPONLY(kColorTabSearchImageWindowFrame) \
   E_CPONLY(kColorTabSearchMediaIcon) \
   E_CPONLY(kColorTabSearchMediaRecordingIcon) \
   E_CPONLY(kColorTabSearchMediaGlicActiveIcon) \
@@ -1266,9 +1255,7 @@
     E_CPONLY(kColorCaptionCloseButtonBackgroundHovered) \
     E_CPONLY(kColorCaptionCloseButtonForegroundHovered) \
     E_CPONLY(kColorCaptionForegroundActive) \
-    E_CPONLY(kColorCaptionForegroundInactive) \
-    /* Tab search caption button colors. */ \
-    E_CPONLY(kColorTabSearchCaptionButtonFocusRing)
+    E_CPONLY(kColorCaptionForegroundInactive)
 #elif BUILDFLAG(IS_ANDROID)
 #define CHROME_PLATFORM_SPECIFIC_COLOR_IDS \
     /* History colors. */ \

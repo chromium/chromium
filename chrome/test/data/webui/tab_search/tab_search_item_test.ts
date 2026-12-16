@@ -32,7 +32,6 @@ suite('TabSearchItemTest', () => {
         createTab({
           active: true,
           isDefaultFavicon: true,
-          showIcon: true,
           title: text,
         }),
         TabItemType.OPEN_TAB, text);
@@ -76,7 +75,6 @@ suite('TabSearchItemTest', () => {
         createTab({
           active: true,
           isDefaultFavicon: true,
-          showIcon: true,
         }),
         TabItemType.OPEN_TAB, 'example'));
 
@@ -117,7 +115,6 @@ suite('TabSearchItemTest', () => {
     const tab: Tab = createTab({
       active: true,
       isDefaultFavicon: true,
-      showIcon: true,
       groupId: token,
     });
 
@@ -150,7 +147,6 @@ suite('TabSearchItemTest', () => {
       active: true,
       alertStates: [TabAlertState.kMediaRecording, TabAlertState.kAudioPlaying],
       isDefaultFavicon: true,
-      showIcon: true,
       groupId: token,
     });
 
@@ -197,7 +193,6 @@ suite('TabSearchItemTest', () => {
         createTab({
           active: true,
           isDefaultFavicon: true,
-          showIcon: true,
         }),
         TabItemType.OPEN_TAB, 'example'));
 

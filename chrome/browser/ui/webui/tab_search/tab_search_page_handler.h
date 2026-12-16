@@ -23,7 +23,6 @@
 #include "components/browser_apis/tab_strip/observation/tab_strip_api_batched_observer.h"
 #include "components/browser_apis/tab_strip/tab_strip_api.mojom.h"
 #include "components/browser_apis/tab_strip/tab_strip_api_events.mojom.h"
-#include "components/prefs/pref_change_registrar.h"
 #include "components/sessions/core/tab_restore_service.h"
 #include "components/sessions/core/tab_restore_service_observer.h"
 #include "components/split_tabs/split_tab_id.h"
@@ -234,7 +233,6 @@ class TabSearchPageHandler
   const raw_ptr<TopChromeWebUIController> webui_controller_;
   const raw_ptr<MetricsReporter> metrics_reporter_;
   std::unique_ptr<base::RetainingOneShotTimer> debounce_timer_;
-  PrefChangeRegistrar pref_change_registrar_;
 
   // Tracks how many times |CloseTab()| has been evoked for the currently open
   // instance of Tab Search for logging in UMA.
