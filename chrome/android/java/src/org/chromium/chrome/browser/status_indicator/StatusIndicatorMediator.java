@@ -19,6 +19,7 @@ import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker.TopControlType;
 import org.chromium.chrome.browser.tab.TabObscuringHandler;
@@ -418,7 +419,7 @@ class StatusIndicatorMediator
                 new CancelAwareAnimatorListener() {
                     @Override
                     public void onEnd(Animator animation) {
-                        if (mCanAnimateNativeBrowserControls.get()) {
+                        if (useCompositedView()) {
                             mInvalidateCompositorView.onResult(() -> updateVisibility(true));
                         } else {
                             updateVisibility(true);
@@ -479,7 +480,7 @@ class StatusIndicatorMediator
         // min-height) and we're running the animations in native.
         mModel.set(
                 StatusIndicatorProperties.COMPOSITED_VIEW_VISIBLE,
-                indicatorVisible && mCanAnimateNativeBrowserControls.get());
+                indicatorVisible && useCompositedView());
 
         mModel.set(StatusIndicatorProperties.TOP_OFFSET, offsetToTop);
         mModel.set(StatusIndicatorProperties.CURRENT_VISIBLE_HEIGHT, indicatorVisibleHeight);
@@ -491,11 +492,9 @@ class StatusIndicatorMediator
         // screen boundaries.
         mModel.set(
                 StatusIndicatorProperties.ANDROID_VIEW_VISIBILITY,
-                mIsHiding && (mCanAnimateNativeBrowserControls.get() || !indicatorVisible)
+                mIsHiding && (useCompositedView() || !indicatorVisible)
                         ? View.GONE
-                        : (isCompletelyShown
-                                        || (indicatorVisible
-                                                && !mCanAnimateNativeBrowserControls.get())
+                        : (isCompletelyShown || (indicatorVisible && !useCompositedView())
                                 ? View.VISIBLE
                                 : View.INVISIBLE));
 
@@ -538,6 +537,16 @@ class StatusIndicatorMediator
     @Override
     public void updateObscured(boolean obscureTabContent, boolean obscureToolbar) {
         mModel.set(StatusIndicatorProperties.IS_OBSCURED, obscureToolbar);
+    }
+
+    /**
+     * Returns whether the composited view draws the indicator while it slides in and out. When the
+     * browser positions the controls (Controls-in-Browser), only the Android view is drawn: it
+     * stays visible and slides with the controls, as when native animations aren't available.
+     */
+    private boolean useCompositedView() {
+        return mCanAnimateNativeBrowserControls.get()
+                && !BrowserControlsUtils.isBrowserPositioningControls();
     }
 
     /**

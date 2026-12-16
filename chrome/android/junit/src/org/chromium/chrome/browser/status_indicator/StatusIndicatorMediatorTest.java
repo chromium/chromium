@@ -283,6 +283,47 @@ public class StatusIndicatorMediatorTest {
         verify(mBrowserControlsStateProvider).removeObserver(mMediator);
     }
 
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_androidViewDrawsSlides() {
+        // Native animations are available, but with CIB only the Android view is drawn.
+        setViewHeight(20);
+        mMediator.onLayoutChange(mStatusIndicatorView, 0, 0, 0, 0, 0, 0, 0, 0);
+
+        // The Android view slides in.
+        mMediator.onControlsOffsetChanged(0, 10, true, 0, 0, false, false, false);
+        assertEquals(View.VISIBLE, mModel.get(StatusIndicatorProperties.ANDROID_VIEW_VISIBILITY));
+        assertFalse(mModel.get(StatusIndicatorProperties.COMPOSITED_VIEW_VISIBLE));
+        mMediator.onControlsOffsetChanged(0, 20, true, 0, 0, false, false, false);
+        assertEquals(View.VISIBLE, mModel.get(StatusIndicatorProperties.ANDROID_VIEW_VISIBILITY));
+        assertFalse(mModel.get(StatusIndicatorProperties.COMPOSITED_VIEW_VISIBLE));
+
+        // The Android view slides out, and is gone once it's hidden.
+        mMediator.updateVisibilityForTesting(true);
+        mMediator.onControlsOffsetChanged(0, 10, true, 0, 0, false, false, false);
+        assertEquals(View.VISIBLE, mModel.get(StatusIndicatorProperties.ANDROID_VIEW_VISIBILITY));
+        assertFalse(mModel.get(StatusIndicatorProperties.COMPOSITED_VIEW_VISIBLE));
+        mMediator.onControlsOffsetChanged(0, 0, true, 0, 0, false, false, false);
+        assertEquals(View.GONE, mModel.get(StatusIndicatorProperties.ANDROID_VIEW_VISIBILITY));
+        assertFalse(mModel.get(StatusIndicatorProperties.COMPOSITED_VIEW_VISIBLE));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_animateHideDoesNotInvalidateCompositorView() {
+        mMediator.addObserver(mObserver);
+        setViewHeight(20);
+        mMediator.onLayoutChange(mStatusIndicatorView, 0, 0, 0, 0, 0, 0, 0, 0);
+        mMediator.onControlsOffsetChanged(0, 20, true, 0, 0, false, false, false);
+
+        // The composited view isn't drawn, so hiding doesn't wait for it to be invalidated.
+        mMediator.animateHide();
+        mMediator.finishAnimationsForTesting();
+        verify(mInvalidateCompositorView, never()).onResult(any(Runnable.class));
+        verify(mObserver).onStatusIndicatorHeightChanged(0);
+        mMediator.removeObserver(mObserver);
+    }
+
     private void setViewHeight(int height) {
         mStatusIndicatorView.layout(0, 0, 0, height);
     }
