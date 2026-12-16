@@ -25,6 +25,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_decoder_config.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_decoder_init.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_decoder_support.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_video_frame.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/testing/mock_function_scope.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer.h"
@@ -56,6 +57,22 @@ class MockErrorCallbackFunction : public ScriptFunction {
 
  private:
   raw_ptr<v8::Isolate> const isolate_;
+};
+
+class MockVideoFrameOutputCallbackFunction : public ScriptFunction {
+ public:
+  MOCK_METHOD1(OnOutput, void(int64_t));
+
+  ScriptValue Call(ScriptState* script_state, ScriptValue args) override {
+    auto* frame =
+        V8VideoFrame::ToWrappable(script_state->GetIsolate(), args.V8Value());
+    EXPECT_TRUE(frame);
+    if (frame) {
+      OnOutput(frame->timestamp());
+      frame->close();
+    }
+    return ScriptValue();
+  }
 };
 
 class FakeVideoDecoder : public VideoDecoder {
@@ -190,6 +207,27 @@ class VideoDecoderTest : public testing::Test {
     fake_decoder->configure(config, v8_scope.GetExceptionState());
     EXPECT_FALSE(v8_scope.GetExceptionState().HadException());
     return init_cb_future.Take();
+  }
+
+  media::VideoDecoder::DecodeCB ConfigureUnsupportedWithPendingFlush(
+      V8TestingScope& v8_scope,
+      FakeVideoDecoder* fake_decoder) {
+    media::VideoDecoder::DecodeCB pending_eos_cb;
+    EXPECT_CALL(*fake_decoder->mock_decoder(), GetMaxDecodeRequests())
+        .WillRepeatedly(testing::Return(4));
+    EXPECT_CALL(*fake_decoder->mock_decoder(), Decode_(_, _))
+        .WillOnce([&pending_eos_cb](scoped_refptr<media::DecoderBuffer> buffer,
+                                    media::VideoDecoder::DecodeCB& decode_cb) {
+          EXPECT_TRUE(buffer->end_of_stream());
+          EXPECT_FALSE(buffer->next_config().has_value());
+          pending_eos_cb = std::move(decode_cb);
+        });
+
+    auto* unsupported_config = MakeGarbageCollected<VideoDecoderConfig>();
+    unsupported_config->setCodec("unsupported");
+    fake_decoder->configure(unsupported_config, v8_scope.GetExceptionState());
+    EXPECT_FALSE(v8_scope.GetExceptionState().HadException());
+    return pending_eos_cb;
   }
 
   test::TaskEnvironment task_environment_;
@@ -755,6 +793,109 @@ TEST_F(VideoDecoderTest, ResetDuringFlushError) {
 
   ExpectPromiseRejectedWithAbortError(v8_scope, flush_promise);
   test::RunPendingTasks();
+}
+
+TEST_F(VideoDecoderTest, UnsupportedConfigureFlushesPendingFramesBeforeError) {
+  V8TestingScope v8_scope;
+
+  auto* output_callback =
+      MakeGarbageCollected<MockVideoFrameOutputCallbackFunction>();
+  auto* error_callback = MakeGarbageCollected<MockErrorCallbackFunction>(
+      v8_scope.GetScriptState()->GetIsolate());
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(*output_callback, OnOutput(42)).Times(1);
+    EXPECT_CALL(*error_callback, OnError(DOMException::GetErrorName(
+                                     DOMExceptionCode::kNotSupportedError)))
+        .Times(1);
+  }
+
+  auto* init = MakeGarbageCollected<VideoDecoderInit>();
+  init->setOutput(V8VideoFrameOutputCallback::Create(
+      output_callback->ToV8Function(v8_scope.GetScriptState())));
+  init->setError(V8WebCodecsErrorCallback::Create(
+      error_callback->ToV8Function(v8_scope.GetScriptState())));
+
+  auto* fake_decoder = CreateFakeDecoder(v8_scope.GetScriptState(), init,
+                                         v8_scope.GetExceptionState());
+  ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+
+  // First configure succeeds and captures the media output callback.
+  media::VideoDecoder::OutputCB media_output_cb;
+  {
+    base::test::TestFuture<void> init_done;
+    fake_decoder->CreateMockSoftwareDecoder();
+    EXPECT_CALL(*fake_decoder->mock_decoder(), GetMaxDecodeRequests())
+        .WillRepeatedly(testing::Return(4));
+    EXPECT_CALL(*fake_decoder->mock_decoder(), Decode_(_, _))
+        .WillOnce([](Unused, media::VideoDecoder::DecodeCB& decode_cb) {
+          std::move(decode_cb).Run(media::OkStatus());
+        });
+    EXPECT_CALL(*fake_decoder->mock_decoder(), Initialize_(_, _, _, _, _, _))
+        .WillOnce([&](Unused, Unused, Unused,
+                      media::VideoDecoder::InitCB& init_cb,
+                      const media::VideoDecoder::OutputCB& output_cb, Unused) {
+          media_output_cb = output_cb;
+          std::move(init_cb).Run(media::OkStatus());
+          init_done.GetRepeatingCallback().Run();
+        });
+
+    fake_decoder->configure(CreateVideoConfig(), v8_scope.GetExceptionState());
+    ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+    ASSERT_TRUE(init_done.Wait());
+  }
+  ASSERT_TRUE(media_output_cb);
+  testing::Mock::VerifyAndClearExpectations(fake_decoder->mock_decoder());
+
+  // Reconfiguring with an unsupported codec must flush the active decoder with
+  // a plain EOS buffer (no next_config) before reporting NotSupportedError.
+  media::VideoDecoder::DecodeCB pending_eos_cb =
+      ConfigureUnsupportedWithPendingFlush(v8_scope, fake_decoder);
+  ASSERT_TRUE(pending_eos_cb);
+
+  // Simulate a buffered frame being drained by EOS before EOS completes.
+  media_output_cb.Run(CreateMediaFrameWithTimestamp(42));
+  std::move(pending_eos_cb).Run(media::OkStatus());
+  test::RunPendingTasks();
+
+  EXPECT_EQ(fake_decoder->state(), V8CodecState::Enum::kClosed);
+}
+
+TEST_F(VideoDecoderTest, ResetDuringUnsupportedConfigureFlushSuppressesError) {
+  V8TestingScope v8_scope;
+  MockFunctionScope mock_functions(v8_scope.GetScriptState());
+
+  auto* fake_decoder = CreateFakeDecoder(
+      v8_scope.GetScriptState(),
+      CreateVideoDecoderInit(v8_scope.GetScriptState(), mock_functions),
+      v8_scope.GetExceptionState());
+  ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+
+  {
+    base::test::TestFuture<void> init_done;
+    fake_decoder->SetupMockSoftwareDecoder(init_done.GetRepeatingCallback());
+    fake_decoder->configure(CreateVideoConfig(), v8_scope.GetExceptionState());
+    ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+    ASSERT_TRUE(init_done.Wait());
+  }
+  testing::Mock::VerifyAndClearExpectations(fake_decoder->mock_decoder());
+
+  media::VideoDecoder::DecodeCB pending_eos_cb =
+      ConfigureUnsupportedWithPendingFlush(v8_scope, fake_decoder);
+  ASSERT_TRUE(pending_eos_cb);
+  testing::Mock::VerifyAndClearExpectations(fake_decoder->mock_decoder());
+
+  // Calling reset() while the unsupported configure() is flushing must abort
+  // the NotSupportedError and reset the underlying decoder.
+  fake_decoder->reset(v8_scope.GetExceptionState());
+  ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+
+  EXPECT_CALL(*fake_decoder->mock_decoder(), Reset_(_))
+      .WillOnce([](base::OnceClosure& closure) { std::move(closure).Run(); });
+  std::move(pending_eos_cb).Run(media::OkStatus());
+  test::RunPendingTasks();
+
+  EXPECT_EQ(fake_decoder->state(), V8CodecState::Enum::kUnconfigured);
 }
 
 }  // namespace

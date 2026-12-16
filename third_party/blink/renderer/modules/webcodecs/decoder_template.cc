@@ -325,6 +325,18 @@ bool DecoderTemplate<Traits>::ProcessConfigureRequest(Request* request) {
   }
 
   if (!request->media_config) {
+    if (decoder_ && active_config_) {
+      // Flush any in-flight or buffered outputs from the previous
+      // configuration before reporting NotSupportedError in OnFlushDone().
+      // Omit next_config so the EOS cannot be elided.
+      pending_request_ = request;
+      pending_request_->StartTracing();
+      decoder_->Decode(
+          media::DecoderBuffer::CreateEOSBuffer(),
+          BindOnce(&DecoderTemplate::OnFlushDone, WrapWeakPersistent(this)));
+      return true;
+    }
+
     QueueShutdown(MakeGarbageCollected<DOMException>(
         DOMExceptionCode::kNotSupportedError, request->js_error_message));
     return true;
@@ -687,6 +699,13 @@ void DecoderTemplate<Traits>::OnFlushDone(media::DecoderStatus status) {
   const bool is_flush = pending_request_->type == Request::Type::kFlush;
   if (is_flush) {
     DCHECK(!did_elide_eos);
+  } else if (!pending_request_->media_config) {
+    DCHECK(!did_elide_eos);
+    String js_error_message = pending_request_->js_error_message;
+    pending_request_.Release()->EndTracing(/*shutting_down=*/true);
+    QueueShutdown(MakeGarbageCollected<DOMException>(
+        DOMExceptionCode::kNotSupportedError, js_error_message));
+    return;
   } else {
     SetHardwarePreference(pending_request_->hw_pref.value());
 
