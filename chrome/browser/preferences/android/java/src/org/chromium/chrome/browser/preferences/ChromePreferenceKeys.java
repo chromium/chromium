@@ -447,6 +447,10 @@ public final class ChromePreferenceKeys {
     public static final String LOCALE_MANAGER_WAS_IN_SPECIAL_LOCALE =
             "LocaleManager_WAS_IN_SPECIAL_LOCALE";
 
+    /**
+     * App-wide: IDs of active WebRTC media capture notifications (derived from globally unique tab
+     * IDs), used to cancel stale system-tray notifications across all profiles after a crash.
+     */
     public static final String MEDIA_WEBRTC_NOTIFICATION_IDS = "WebRTCNotificationIds";
 
     public static final String METRICS_MAIN_INTENT_LAUNCH_COUNT = "MainIntent.LaunchCount";
