@@ -22,7 +22,6 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.tab.TabSelectionType;
-import org.chromium.chrome.browser.tab.TabUtils;
 import org.chromium.chrome.browser.tabmodel.TabGroupObserver;
 import org.chromium.chrome.browser.tabmodel.TabGroupObserver.DidRemoveTabGroupReason;
 import org.chromium.chrome.browser.tabmodel.TabList;
@@ -373,7 +372,11 @@ abstract class TabListLayoutDelegate implements TabGroupObserver, TabObserver {
      */
     @Override
     public void onUrlUpdated(Tab updatedTab) {
-        if (!mMediator.isTrackingTabs() || !TabUtils.isValid(updatedTab)) return;
+        if (!mMediator.isTrackingTabs()
+                || !updatedTab.isInitialized()
+                || updatedTab.isDestroyed()) {
+            return;
+        }
         if (isChildTabRepresentedByGroupCard(updatedTab)) {
             updateGroupThumbnailForTab(updatedTab);
             return;

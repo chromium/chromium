@@ -33,7 +33,6 @@ import org.chromium.base.Callback;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.tab.TabUtils;
 import org.chromium.chrome.browser.tab.state.ShoppingPersistedTabData.PriceDrop;
 import org.chromium.chrome.browser.tab_ui.TabCardThemeUtil;
 import org.chromium.chrome.browser.tab_ui.TabListFaviconProvider.TabFavicon;
@@ -405,7 +404,8 @@ public class TabGridViewBinder {
 
         // TODO(crbug.com/40882123): Consider unsetting the bitmap early to allow memory reuse if
         // needed.
-        final Size thumbnailSize = TabUtils.deriveThumbnailSize(cardSize, view.getContext());
+        final Size thumbnailSize =
+                TabGridCardUtils.deriveThumbnailSize(cardSize, view.getContext());
         // This callback will be made cancelable inside ThumbnailFetcher so only the latest fetch
         // request will return. When the fetcher is replaced any outbound requests are first
         // canceled inside TabListMediator so it is not necessary to do any sort of validation that
@@ -416,7 +416,8 @@ public class TabGridViewBinder {
 
                     if (result != null) {
                         thumbnail.setThumbnailViewState(ThumbnailViewState.THUMBNAIL_LOADED);
-                        TabUtils.setDrawableAndUpdateImageMatrix(thumbnail, result, thumbnailSize);
+                        TabGridCardUtils.setDrawableAndUpdateImageMatrix(
+                                thumbnail, result, thumbnailSize);
                     } else {
                         thumbnail.setThumbnailViewState(ThumbnailViewState.PLACEHOLDER_LOADED);
                         thumbnail.setImageDrawable(null);

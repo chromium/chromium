@@ -55,13 +55,13 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabFavicon;
-import org.chromium.chrome.browser.tab.TabUtils;
 import org.chromium.chrome.browser.tab_ui.MultiThumbnailCardProvider;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tab_ui.TabThumbnailView;
 import org.chromium.chrome.browser.tab_ui.ThumbnailProvider.MultiThumbnailMetadata;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.chrome.browser.tasks.tab_management.TabGridCardUtils;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupColorPickerUtils;
@@ -170,7 +170,7 @@ public class StripDragShadowViewUnitTest {
 
         int expectedWidth = StripDragShadowView.WIDTH_DP;
         int expectedHeight =
-                TabUtils.deriveGridCardHeight(
+                TabGridCardUtils.deriveGridCardHeight(
                         expectedWidth, mActivity, mMockBrowserControlsStateProvider);
         LayoutParams layoutParams = mStripDragShadowView.getLayoutParams();
         assertEquals("Unexpected view width.", expectedWidth, layoutParams.width);
@@ -185,7 +185,7 @@ public class StripDragShadowViewUnitTest {
         float density = mActivity.getResources().getDisplayMetrics().density;
         int expectedWidth = (int) (density * StripDragShadowView.WIDTH_DP);
         int expectedHeight =
-                TabUtils.deriveGridCardHeight(
+                TabGridCardUtils.deriveGridCardHeight(
                         expectedWidth, mActivity, mMockBrowserControlsStateProvider);
         assertTrue(expectedHeight > StripDragShadowView.HEIGHT_DP);
         assertTrue(expectedHeight < density * StripDragShadowView.HEIGHT_DP);
@@ -201,7 +201,7 @@ public class StripDragShadowViewUnitTest {
 
         int expectedHeight = StripDragShadowView.HEIGHT_DP;
         int expectedWidth =
-                TabUtils.deriveGridCardWidth(
+                TabGridCardUtils.deriveGridCardWidth(
                         expectedHeight, mActivity, mMockBrowserControlsStateProvider);
         LayoutParams layoutParams = mStripDragShadowView.getLayoutParams();
         assertEquals("Unexpected view width.", expectedWidth, layoutParams.width);

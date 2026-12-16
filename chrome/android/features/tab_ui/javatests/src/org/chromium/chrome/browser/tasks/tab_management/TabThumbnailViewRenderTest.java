@@ -37,7 +37,6 @@ import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
-import org.chromium.chrome.browser.tab.TabUtils;
 import org.chromium.chrome.browser.tab_ui.TabCardThemeUtil;
 import org.chromium.chrome.browser.tab_ui.TabThumbnailView;
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties.TabActionState;
@@ -119,7 +118,7 @@ public class TabThumbnailViewRenderTest {
                 () -> {
                     final int cardWidthPx = mContentView.getMeasuredWidth() / 2;
                     final int cardHeightPx =
-                            TabUtils.deriveGridCardHeight(
+                            TabGridCardUtils.deriveGridCardHeight(
                                     cardWidthPx,
                                     mActivityTestRule.getActivity(),
                                     mBrowserControlsStateProvider);

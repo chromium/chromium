@@ -54,7 +54,6 @@ import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
-import org.chromium.chrome.browser.tab.TabUtils;
 import org.chromium.chrome.browser.tab_ui.TabListMode;
 import org.chromium.chrome.browser.tasks.tab_management.TabListContainerProperties.SupplementaryContainerAnimationMetadata;
 import org.chromium.chrome.tab_ui.R;
@@ -326,7 +325,7 @@ class TabListContainerViewBinder {
         assumeNonNull(gridLayoutManager);
         int cardWidth = width / gridLayoutManager.getSpanCount();
         int cardHeight =
-                TabUtils.deriveGridCardHeight(
+                TabGridCardUtils.deriveGridCardHeight(
                         cardWidth, view.getContext(), browserControlsStateProvider);
         return Math.max(0, height / 2 - cardHeight / 2);
     }

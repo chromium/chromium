@@ -67,7 +67,7 @@ constexpr std::array<TabAlert, 19> kTabAlertPriority = {
     TabAlert::kAudioMuting,
     TabAlert::kAudioPlaying,
 };
-// LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/tab/TabUtils.java:TabAlertPriority)
+// LINT.ThenChange(//chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabAlertUtils.java:TabAlertPriority)
 
 static_assert(
     []() consteval {

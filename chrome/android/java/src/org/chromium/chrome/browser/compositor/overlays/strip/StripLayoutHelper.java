@@ -101,7 +101,6 @@ import org.chromium.chrome.browser.tab.SplitViewPosition;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.TabLaunchType;
-import org.chromium.chrome.browser.tab.TabUtils;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tab_ui.ActionConfirmationManager;
 import org.chromium.chrome.browser.tabmodel.NextTabSelectionUtil;
@@ -122,6 +121,7 @@ import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.tabmodel.TabRemover;
 import org.chromium.chrome.browser.tasks.tab_management.GroupSharedState;
 import org.chromium.chrome.browser.tasks.tab_management.HoverCardView;
+import org.chromium.chrome.browser.tasks.tab_management.TabAlertUtils;
 import org.chromium.chrome.browser.tasks.tab_management.TabGroupHoverCardView;
 import org.chromium.chrome.browser.tasks.tab_management.TabGroupListBottomSheetCoordinator;
 import org.chromium.chrome.browser.tasks.tab_management.TabGroupListBottomSheetCoordinatorFactory;
@@ -5976,7 +5976,7 @@ public class StripLayoutHelper
                         stripTab.getNotificationBubbleShown(),
                         isHidden,
                         stripTab.getIsMultiSelected(),
-                        TabUtils.getMediaStateForAlert(stripTab.getAlertState()));
+                        TabAlertUtils.getMediaStateForAlert(stripTab.getAlertState()));
 
         if (!stripTab.needsAccessibilityDescriptionUpdate(title, resId)) {
             // The resulting accessibility description would be the same as the current description,

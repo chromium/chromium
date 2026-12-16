@@ -18,7 +18,6 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
-import org.chromium.chrome.browser.tab.TabUtils;
 import org.chromium.chrome.browser.tab_ui.ThumbnailProvider;
 import org.chromium.chrome.browser.tabmodel.TabGroupUtils;
 import org.chromium.chrome.browser.tabmodel.TabList;
@@ -58,16 +57,16 @@ class GroupedLayoutDelegate extends TabListLayoutDelegate {
     @TabAlert
     int getAlertStateForGroupHeader(Token tabGroupId) {
         @TabAlert int stateToReturn = TabAlert.NONE;
-        int statePriority = TabUtils.getTabAlertPriority(stateToReturn);
+        int statePriority = TabAlertUtils.getTabAlertPriority(stateToReturn);
         List<Tab> groupTabs = mMediator.getTabsInGroup(TabGroupId.fromRawToken(tabGroupId));
         for (Tab tab : groupTabs) {
             @TabAlert int currentState = getAlertStateForTab(tab);
-            int currentPriority = TabUtils.getTabAlertPriority(currentState);
+            int currentPriority = TabAlertUtils.getTabAlertPriority(currentState);
             if (currentPriority > statePriority) {
                 statePriority = currentPriority;
                 stateToReturn = currentState;
             }
-            if (statePriority == TabUtils.MAX_TAB_ALERT_PRIORITY) {
+            if (statePriority == TabAlertUtils.MAX_TAB_ALERT_PRIORITY) {
                 break;
             }
         }

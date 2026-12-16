@@ -25,7 +25,6 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabObserver;
-import org.chromium.chrome.browser.tab.TabUtils;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tab_ui.TabThumbnailView;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
@@ -227,15 +226,15 @@ public class TabHoverCardView extends HoverCardView {
     }
 
     private void updateAlertStatusView(@TabAlert int alertState) {
-        @DrawableRes int iconRes = TabUtils.getTabAlertDrawable(alertState);
-        @StringRes int stringRes = TabUtils.getTabAlertDescriptionRes(alertState);
+        @DrawableRes int iconRes = TabAlertUtils.getTabAlertDrawable(alertState);
+        @StringRes int stringRes = TabAlertUtils.getTabAlertDescriptionRes(alertState);
 
         boolean showAlert = iconRes != Resources.ID_NULL && stringRes != Resources.ID_NULL;
         boolean visibilityChanged = (mAlertStatusView.getVisibility() == VISIBLE) != showAlert;
         if (showAlert) {
             @ColorInt int defaultTint = SemanticColorUtils.getDefaultIconColorAccent1(getContext());
             @ColorInt
-            int tint = TabUtils.getTabAlertTintColor(getContext(), alertState, defaultTint);
+            int tint = TabAlertUtils.getTabAlertTintColor(getContext(), alertState, defaultTint);
             mAlertStatusView.setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes, 0, 0, 0);
             mAlertStatusView.setDrawableTintColor(ColorStateList.valueOf(tint));
             mAlertStatusView.setText(stringRes);
@@ -298,7 +297,7 @@ public class TabHoverCardView extends HoverCardView {
                     // View is not visible any more.
                     if (!isShowing()) return;
                     if (thumbnail != null) {
-                        TabUtils.setDrawableAndUpdateImageMatrix(
+                        TabGridCardUtils.setDrawableAndUpdateImageMatrix(
                                 mThumbnailView, new BitmapDrawable(thumbnail), thumbnailSize);
                     }
                 });

@@ -35,7 +35,7 @@ enum class TabAlert {
 };
 // Any changes to the TabAlert enum needs to be updated in kTabAlertPriority
 // in tab_alert_controller.cc as well.
-// LINT.ThenChange(/chrome/browser/ui/tabs/alert/tab_alert_controller.cc,/chrome/android/java/src/org/chromium/chrome/browser/tab/TabUtils.java:TabAlert)
+// LINT.ThenChange(/chrome/browser/ui/tabs/alert/tab_alert_controller.cc,/chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/tasks/tab_management/TabAlertUtils.java:TabAlert)
 }  // namespace tabs
 
 #endif  // COMPONENTS_TABS_PUBLIC_TAB_ALERT_H_

@@ -38,7 +38,6 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.actor.ui.InnerGlowDrawable;
 import org.chromium.chrome.browser.quick_delete.QuickDeleteAnimationGradientDrawable;
-import org.chromium.chrome.browser.tab.TabUtils;
 import org.chromium.chrome.browser.tab_ui.TabThumbnailView;
 import org.chromium.chrome.browser.tab_ui.TabThumbnailView.ThumbnailViewState;
 import org.chromium.chrome.browser.tasks.tab_management.TabActionButtonData.TabActionButtonType;
@@ -255,7 +254,7 @@ public class TabGridView extends SelectableItemViewBase<TabListEditorItemSelecti
     void setAlertState(@TabAlert int alertState) {
         TextView tabTitle = fastFindViewById(R.id.tab_title);
         ImageView tabAlertIndicator = fastFindViewById(R.id.alert_indicator_icon);
-        @DrawableRes int iconRes = TabUtils.getTabAlertDrawable(alertState);
+        @DrawableRes int iconRes = TabAlertUtils.getTabAlertDrawable(alertState);
         tabAlertIndicator.setImageResource(iconRes);
         ConstraintLayout.LayoutParams titleParams =
                 (ConstraintLayout.LayoutParams) tabTitle.getLayoutParams();

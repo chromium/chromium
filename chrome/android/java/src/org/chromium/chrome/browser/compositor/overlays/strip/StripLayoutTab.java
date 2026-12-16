@@ -37,7 +37,7 @@ import org.chromium.chrome.browser.layouts.animation.CompositorAnimator;
 import org.chromium.chrome.browser.layouts.components.VirtualView;
 import org.chromium.chrome.browser.tab.SplitViewPosition;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.browser.tab.TabUtils;
+import org.chromium.chrome.browser.tasks.tab_management.TabAlertUtils;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.split_tabs.SplitTabId;
@@ -442,7 +442,7 @@ public class StripLayoutTab extends StripLayoutView {
         boolean hasSpace =
                 mCloseButton.getOpacity() == 0.f
                         || getWidth() > WIDTH_TO_HIDE_ICON - getHorizontalPaddingReduction();
-        return TabUtils.getTabAlertDrawable(mAlertState) != Resources.ID_NULL && hasSpace;
+        return TabAlertUtils.getTabAlertDrawable(mAlertState) != Resources.ID_NULL && hasSpace;
     }
 
     /** Returns the resource ID of the alert indicator to show. */
@@ -450,12 +450,13 @@ public class StripLayoutTab extends StripLayoutView {
         if (!shouldShowAlertIndicator()) {
             return Resources.ID_NULL;
         }
-        return TabUtils.getTabAlertDrawable(mAlertState);
+        return TabAlertUtils.getTabAlertDrawable(mAlertState);
     }
 
     /** Returns the tint color for the active alert indicator. */
     public @ColorInt int getAlertIndicatorTint() {
-        return TabUtils.getTabAlertTintColor(mContext, mAlertState, getCloseButton().getTint());
+        return TabAlertUtils.getTabAlertTintColor(
+                mContext, mAlertState, getCloseButton().getTint());
     }
 
     /** Returns the resource ID of the alert indicator overlay to show. */

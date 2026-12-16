@@ -5,7 +5,6 @@
 package org.chromium.chrome.browser.tab;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -16,14 +15,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
-import android.graphics.Bitmap;
 import android.graphics.Insets;
-import android.graphics.drawable.BitmapDrawable;
 import android.os.Build;
 import android.os.Build.VERSION;
 import android.os.Build.VERSION_CODES;
-import android.util.DisplayMetrics;
-import android.util.Size;
 import android.view.WindowInsets;
 import android.view.WindowMetrics;
 
@@ -41,12 +36,10 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 
-import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab_ui.TabCardThemeUtil;
-import org.chromium.chrome.browser.tab_ui.TabThumbnailView;
 import org.chromium.chrome.test.OverrideContextWrapperTestRule;
 import org.chromium.components.browser_ui.site_settings.WebsitePreferenceBridge;
 import org.chromium.components.browser_ui.site_settings.WebsitePreferenceBridgeJni;
@@ -56,7 +49,6 @@ import org.chromium.components.content_settings.ContentSettingsType;
 import org.chromium.content_public.browser.NavigationController;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.TestActivity;
-import org.chromium.ui.display.DisplayUtil;
 import org.chromium.url.JUnitTestGURLs;
 
 /** Unit tests for {@link TabUtils}. */
@@ -223,53 +215,6 @@ public class TabUtilsUnitTest {
                             callAndVerifyGetTabThumbnailAspectRatio(
                                     activity, 0, verticalAutomotiveToolbarWidthDp);
                         });
-    }
-
-    @Test
-    public void testUpdateThumbnailMatrix_notOnAutomotiveDevice_thumbnailImageHasOriginalDensity() {
-        mAutomotiveContextWrapperTestRule.setIsAutomotive(false);
-        int mockImageSize = 100;
-        int mockTargetSize = 50;
-
-        TabThumbnailView thumbnailView =
-                new TabThumbnailView(ContextUtils.getApplicationContext(), null);
-        Bitmap bitmap = Bitmap.createBitmap(mockImageSize, mockImageSize, Bitmap.Config.ARGB_8888);
-        bitmap.setDensity(DisplayMetrics.DENSITY_DEFAULT);
-        TabUtils.setDrawableAndUpdateImageMatrix(
-                thumbnailView,
-                new BitmapDrawable(bitmap),
-                new Size(mockTargetSize, mockTargetSize));
-
-        assertNotEquals("The bitmap image density should not be zero.", 0, bitmap.getDensity());
-        assertEquals(
-                "The bitmap image's density should not be scaled up on non-automotive"
-                        + " devices.",
-                DisplayMetrics.DENSITY_DEFAULT,
-                bitmap.getDensity());
-    }
-
-    @Test
-    public void testUpdateThumbnailMatrix_onAutomotiveDevice_thumbnailImageHasScaledUpDensity() {
-        mAutomotiveContextWrapperTestRule.setIsAutomotive(true);
-        int mockImageSize = 100;
-        int mockTargetSize = 50;
-
-        TabThumbnailView thumbnailView =
-                new TabThumbnailView(ContextUtils.getApplicationContext(), null);
-
-        Bitmap bitmap = Bitmap.createBitmap(mockImageSize, mockImageSize, Bitmap.Config.ARGB_8888);
-        bitmap.setDensity(DisplayMetrics.DENSITY_DEFAULT);
-        TabUtils.setDrawableAndUpdateImageMatrix(
-                thumbnailView,
-                new BitmapDrawable(bitmap),
-                new Size(mockTargetSize, mockTargetSize));
-
-        assertNotEquals("The bitmap image density should not be zero.", 0, bitmap.getDensity());
-        assertEquals(
-                "The bitmap image's density should be scaled up on automotive.",
-                DisplayUtil.getUiDensityForAutomotive(
-                        ContextUtils.getApplicationContext(), DisplayMetrics.DENSITY_DEFAULT),
-                bitmap.getDensity());
     }
 
     @Test

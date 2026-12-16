@@ -61,7 +61,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
-import org.chromium.chrome.browser.tab.TabUtils;
 import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -274,7 +273,7 @@ class TabGridDialogViewBinder {
         if (layoutManager instanceof GridLayoutManager) {
             int cardWidth = width / ((GridLayoutManager) layoutManager).getSpanCount();
             cardHeight =
-                    TabUtils.deriveGridCardHeight(
+                    TabGridCardUtils.deriveGridCardHeight(
                             cardWidth, view.getContext(), browserControlsStateProvider);
         } else {
             // Avoid divide by 0 when there are no tabs.

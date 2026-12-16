@@ -47,7 +47,6 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabFavicon;
 import org.chromium.chrome.browser.tab.TabId;
-import org.chromium.chrome.browser.tab.TabUtils;
 import org.chromium.chrome.browser.tab_ui.RecyclerViewPosition;
 import org.chromium.chrome.browser.tab_ui.TabListFaviconProvider;
 import org.chromium.chrome.browser.tab_ui.TabListMode;
@@ -572,7 +571,7 @@ public class TabListCoordinator implements PriceWelcomeMessageProvider, DestroyO
     Size getThumbnailSize() {
         Size size = mMediator.getDefaultGridCardSize();
         assert size != null;
-        return TabUtils.deriveThumbnailSize(size, mActivity);
+        return TabGridCardUtils.deriveThumbnailSize(size, mActivity);
     }
 
     void waitForLayoutWithTab(int tabId, Runnable r) {
@@ -691,7 +690,7 @@ public class TabListCoordinator implements PriceWelcomeMessageProvider, DestroyO
                 ((viewWidth - mRecyclerView.getPaddingStart() - mRecyclerView.getPaddingEnd())
                         / layoutManager.getSpanCount());
         final int cardHeightPx =
-                TabUtils.deriveGridCardHeight(
+                TabGridCardUtils.deriveGridCardHeight(
                         cardWidthPx, mActivity, mBrowserControlsStateProvider);
 
         final Size oldDefaultSize = mMediator.getDefaultGridCardSize();

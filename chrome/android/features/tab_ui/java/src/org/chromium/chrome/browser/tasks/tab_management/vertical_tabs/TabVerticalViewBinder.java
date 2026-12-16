@@ -29,11 +29,11 @@ import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
-import org.chromium.chrome.browser.tab.TabUtils;
 import org.chromium.chrome.browser.tab_ui.TabCardThemeUtil;
 import org.chromium.chrome.browser.tasks.tab_management.TabActionButtonData;
 import org.chromium.chrome.browser.tasks.tab_management.TabActionButtonData.TabActionButtonType;
 import org.chromium.chrome.browser.tasks.tab_management.TabActionListener;
+import org.chromium.chrome.browser.tasks.tab_management.TabAlertUtils;
 import org.chromium.chrome.browser.tasks.tab_management.TabListViewBinderUtils;
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil;
@@ -424,7 +424,7 @@ class TabVerticalViewBinder {
                             ? model.get(TabProperties.ALERT_STATE)
                             : TabAlert.NONE;
             if (alertState != TabAlert.NONE) {
-                alertIndicator.setImageResource(TabUtils.getTabAlertDrawable(alertState));
+                alertIndicator.setImageResource(TabAlertUtils.getTabAlertDrawable(alertState));
             }
             boolean isDynamicActorAlert = alertState == TabAlert.ACTOR_ACCESSING;
             Resources res = view.getResources();
@@ -469,7 +469,8 @@ class TabVerticalViewBinder {
             ImageViewCompat.setImageTintList(
                     alertIndicator,
                     ColorStateList.valueOf(
-                            TabUtils.getTabAlertTintColor(context, alertState, defaultIconColor)));
+                            TabAlertUtils.getTabAlertTintColor(
+                                    context, alertState, defaultIconColor)));
         }
     }
 

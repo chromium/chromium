@@ -167,7 +167,8 @@ public class TabListContainerViewBinderTest {
         mContainerModel.set(TabListContainerProperties.MODE, TabListMode.GRID);
         mContainerModel.set(TabListContainerProperties.INITIAL_SCROLL_INDEX, 5);
 
-        // Offset will be view height (500) / 2 - tab card height calculated from TabUtils / 2
+        // Offset will be view height (500) / 2 - tab card height calculated from
+        // TabGridCardUtils / 2
         verify(mGridLayoutManager, times(1))
                 .scrollToPositionWithOffset(
                         eq(5),
