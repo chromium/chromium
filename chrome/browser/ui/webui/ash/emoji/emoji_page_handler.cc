@@ -311,11 +311,6 @@ void EmojiPageHandler::GetFeatureList(GetFeatureListCallback callback) {
         emoji_picker::mojom::Feature::EMOJI_PICKER_GIF_SUPPORT);
   }
 
-  if (base::FeatureList::IsEnabled(features::kImeSystemEmojiPickerMojoSearch)) {
-    enabled_features.push_back(
-        emoji_picker::mojom::Feature::EMOJI_PICKER_MOJO_SEARCH);
-  }
-
   if (base::FeatureList::IsEnabled(
           features::kImeSystemEmojiPickerVariantGrouping)) {
     enabled_features.push_back(
