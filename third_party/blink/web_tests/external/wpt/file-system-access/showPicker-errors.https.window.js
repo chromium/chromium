@@ -27,11 +27,60 @@ for (const method of ['showOpenFilePicker', 'showSaveFilePicker',
 
 // TODO(mek): Add tests for cross-origin iframes, opaque origins, etc.
 
+define_starting_directory_error_tests('showOpenFilePicker');
+define_starting_directory_error_tests('showSaveFilePicker');
+define_starting_directory_error_tests('showDirectoryPicker');
+
 define_file_picker_error_tests('showOpenFilePicker');
 define_file_picker_error_tests('showSaveFilePicker');
 
+promise_test(async t => {
+  await promise_rejects_js(t, TypeError,
+                           self.showDirectoryPicker({mode: 'invalid'}));
+  await promise_rejects_js(t, TypeError,
+                           self.showDirectoryPicker({mode: 'write'}));
+}, 'showDirectoryPicker: invalid permission mode.');
+
+function define_starting_directory_error_tests(showPickerMethod) {
+  promise_test(async t => {
+    await promise_rejects_js(
+        t, TypeError, self[showPickerMethod]({startIn: 'secrets'}));
+  }, showPickerMethod + ': unknown well-known starting directory.');
+
+  promise_test(async t => {
+    await promise_rejects_js(
+        t, TypeError, self[showPickerMethod]({startIn: ''}));
+  }, showPickerMethod + ': starting directory can\'t be empty.');
+
+  promise_test(async t => {
+    await promise_rejects_js(
+        t, TypeError, self[showPickerMethod]({startIn: null}));
+  }, showPickerMethod + ': starting directory can\'t be null.');
+
+  promise_test(async t => {
+    await promise_rejects_js(
+        t, TypeError,
+        self[showPickerMethod]({id: 'inv*l:d\\ chara<ters'}));
+  }, showPickerMethod + ': starting directory ID contains invalid characters.');
+
+  promise_test(async t => {
+    await promise_rejects_js(
+        t, TypeError, self[showPickerMethod]({id: 'a'.repeat(33)}));
+  }, showPickerMethod + ': starting directory ID cannot exceed 32 characters.');
+
+  promise_test(async t => {
+    // Valid options pass option validation and reach the user-activation check,
+    // rejecting with SecurityError instead of TypeError.
+    const validId = 'aA-b_0' + 'a'.repeat(26);
+    await promise_rejects_dom(
+        t, 'SecurityError', self[showPickerMethod]({id: validId}));
+  }, showPickerMethod + ': 32-character starting directory ID is valid.');
+}
+
 function define_file_picker_error_tests(showPickerMethod) {
   promise_test(async t => {
+    await promise_rejects_js(
+        t, TypeError, self[showPickerMethod]({excludeAcceptAllOption: true}));
     await promise_rejects_js(
         t, TypeError,
         self[showPickerMethod]({excludeAcceptAllOption: true, types: []}));
@@ -94,34 +143,14 @@ function define_file_picker_error_tests(showPickerMethod) {
           ': MIME type can\'t have invalid characters in subtype.');
 
   promise_test(async t => {
-    await promise_rejects_js(t, TypeError, self[showPickerMethod]({
-      startIn: 'secrets',
-    }));
-  }, showPickerMethod + ': unknown well-known starting directory.');
-
-  promise_test(async t => {
-    await promise_rejects_js(t, TypeError, self[showPickerMethod]({
-                               startIn: '',
-                             }));
-  }, showPickerMethod + ': starting directory can\t be empty.');
-
-  promise_test(async t => {
-    await promise_rejects_js(t, TypeError, self[showPickerMethod]({
-                               startIn: null,
-                             }));
-  }, showPickerMethod + ': starting directory can\t be null.');
-
-  promise_test(async t => {
-    await promise_rejects_js(t, TypeError, self[showPickerMethod]({
-      id: "inv*l:d\\ chara<ters",
-    }));
-  }, showPickerMethod + ': starting directory ID contains invalid characters.');
-
-  promise_test(async t => {
-    await promise_rejects_js(t, TypeError, self[showPickerMethod]({
-      id: "id-length-cannot-exceed-32-characters",
-    }));
-  }, showPickerMethod + ': starting directory ID cannot exceed 32 characters.');
+    // Valid options pass option validation and reach the user-activation check,
+    // rejecting with SecurityError instead of TypeError.
+    const validExtension = '.aA+0.a' + 'a'.repeat(9);
+    await promise_rejects_dom(
+        t, 'SecurityError',
+        self[showPickerMethod](
+            {types: [{accept: {'text/plain': validExtension}}]}));
+  }, showPickerMethod + ': 16-character extension is valid.');
 
   const invalid_extensions = {
     '.extensiontoolong': 'extension length more than 16.',
@@ -154,8 +183,11 @@ function define_file_picker_error_tests(showPickerMethod) {
 function define_file_picker_extension_error_test(showPickerMethod, extension, description) {
   promise_test(async t => {
     await promise_rejects_js(
-      t, TypeError,
-      self[showPickerMethod](
-        { types: [{ accept: { 'text/plain': ['.txt', extension] } }] }));
+        t, TypeError,
+        self[showPickerMethod](
+            {types: [{accept: {'text/plain': ['.txt', extension]}}]}));
+    await promise_rejects_js(
+        t, TypeError,
+        self[showPickerMethod]({types: [{accept: {'text/plain': extension}}]}));
   }, showPickerMethod + ': invalid extension "' + extension + '". ' + description + ".");
 }
