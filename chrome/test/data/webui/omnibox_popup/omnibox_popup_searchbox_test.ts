@@ -9357,6 +9357,267 @@ suite('OmniboxPopupSearchboxTest', function() {
    });
  });
 
+ // Pasting long RTL text into the focused input (whether empty or replacing a
+ // selected URL) flips direction to RTL and must scroll the input to its most
+ // negative offset so the caret at the end is visible, with #mirror following.
+ ['ltr', 'rtl'].forEach(uiDir => {
+   test(
+       `HandlesPasteLongRtlScrollsCaretAtEndIntoView_${uiDir.toUpperCase()}`,
+       async () => {
+         searchbox.dir = uiDir;
+         const longRtl = 'مرحبا بالعالم '.repeat(25) + 'مرحبا chrome world 123';
+         const input = searchbox.$.input.inputElement;
+         input.focus();
+
+         const dataTransfer = new DataTransfer();
+         dataTransfer.setData('text/plain', longRtl);
+         const pasteEvent = new ClipboardEvent('paste', {
+           clipboardData: dataTransfer,
+           cancelable: true,
+         });
+         searchbox.$.input.dispatchEvent(pasteEvent);
+         await microtasksFinished();
+         await new Promise(resolve => requestAnimationFrame(resolve));
+
+         assertTrue(pasteEvent.defaultPrevented);
+         assertEquals(longRtl, input.value);
+         assertEquals(longRtl.length, input.selectionStart);
+         assertEquals(longRtl.length, input.selectionEnd);
+         assertEquals('rtl', getComputedStyle(input).direction);
+         assertTrue(input.scrollWidth > input.clientWidth);
+         assertTrue(
+             Math.abs(
+                 input.scrollLeft - -(input.scrollWidth - input.clientWidth)) <=
+                 1,
+             `scrollLeft ${input.scrollLeft} should be near ${
+                 - (input.scrollWidth - input.clientWidth)}`);
+         assertMirrorAlignedWithInput(
+             uiDir, 'after RTL paste', /*textDir=*/ 'rtl');
+       });
+
+   test(
+       `HandlesPasteLongRtlOverSelectedUrlScrollsCaretAtEndIntoView_${
+           uiDir.toUpperCase()}`,
+       async () => {
+         searchbox.dir = uiDir;
+         const url = 'https://example.com';
+         callbackRouter.setInputState(createDefaultOmniboxInputState({
+           text: url,
+           fullUrl: url,
+           urlEmphasis: {
+             deemphasisMode: UrlDeemphasisMode.kAllButHost,
+             textIsUrl: true,
+             schemeRange: {start: 0, end: 5},
+             hostRange: {start: 8, end: 19},
+             schemeStrikeThrough: false,
+             schemeDangerous: false,
+           },
+           selection: {start: 0, end: url.length},
+           isFocused: true,
+         }));
+         await microtasksFinished();
+         const input = searchbox.$.input.inputElement;
+         input.focus();
+         assertEquals('ltr', getComputedStyle(input).direction);
+
+         const longRtl = 'مرحبا بالعالم '.repeat(25) + 'مرحبا chrome world 123';
+         const dataTransfer = new DataTransfer();
+         dataTransfer.setData('text/plain', longRtl);
+         searchbox.$.input.dispatchEvent(new ClipboardEvent('paste', {
+           clipboardData: dataTransfer,
+           cancelable: true,
+         }));
+         await microtasksFinished();
+         await new Promise(resolve => requestAnimationFrame(resolve));
+
+         assertEquals(longRtl, input.value);
+         assertEquals(longRtl.length, input.selectionStart);
+         assertEquals(longRtl.length, input.selectionEnd);
+         assertEquals('rtl', getComputedStyle(input).direction);
+         assertTrue(
+             Math.abs(
+                 input.scrollLeft - -(input.scrollWidth - input.clientWidth)) <=
+             1);
+         assertMirrorAlignedWithInput(
+             uiDir, 'after RTL paste over URL', /*textDir=*/ 'rtl');
+       });
+
+   test(
+       `SetInputStateLongRtlCaretAtEndScrollsToEnd_${uiDir.toUpperCase()}`,
+       async () => {
+         searchbox.dir = uiDir;
+         const longRtl = 'مرحبا بالعالم '.repeat(25) + 'مرحبا chrome world 123';
+         callbackRouter.setInputState(createDefaultOmniboxInputState({
+           text: longRtl,
+           userInputInProgress: true,
+           selection: {start: longRtl.length, end: longRtl.length},
+           isFocused: true,
+         }));
+         await microtasksFinished();
+         await new Promise(resolve => requestAnimationFrame(resolve));
+
+         const input = searchbox.$.input.inputElement;
+         assertEquals(longRtl.length, input.selectionStart);
+         assertEquals(longRtl.length, input.selectionEnd);
+         assertEquals('rtl', getComputedStyle(input).direction);
+         assertTrue(input.scrollWidth > input.clientWidth);
+         assertTrue(
+             Math.abs(
+                 input.scrollLeft - -(input.scrollWidth - input.clientWidth)) <=
+             1);
+         assertMirrorAlignedWithInput(
+             uiDir, 'after setInputState RTL', /*textDir=*/ 'rtl');
+       });
+ });
+
+ test('MirrorElidesUnfocusedLongRtlDraftAfterTabSwitch', async () => {
+   const longRtl = 'مرحبا بالعالم '.repeat(25) + 'مرحبا chrome world 123';
+   callbackRouter.setInputState(createDefaultOmniboxInputState({
+     text: longRtl,
+     selection: {start: longRtl.length, end: longRtl.length},
+     userInputInProgress: true,
+     isFocused: false,
+     isTabSwitch: true,
+   }));
+   await microtasksFinished();
+   await new Promise(resolve => requestAnimationFrame(resolve));
+
+   const input = searchbox.$.input.inputElement;
+   const mirror = $$<HTMLElement>(searchbox.$.input, '#mirror');
+   assertTrue(!!mirror);
+   assertEquals('rtl', getComputedStyle(input).direction);
+   assertTrue(input.scrollWidth > input.clientWidth);
+   assertEquals('ellipsis', getComputedStyle(mirror).textOverflow);
+   assertEquals(0, input.scrollLeft);
+   assertEquals(0, mirror.scrollLeft);
+ });
+
+ test('HandlesPasteLongRtlInMiddleScrollsCaretIntoView', async () => {
+   const prefix = 'مرحبا ';
+   const suffix = 'نهاية';
+   callbackRouter.setInputState(createDefaultOmniboxInputState({
+     text: prefix + suffix,
+     userInputInProgress: true,
+     selection: {start: prefix.length, end: prefix.length},
+     isFocused: true,
+   }));
+   await microtasksFinished();
+   const input = searchbox.$.input.inputElement;
+   input.focus();
+
+   const pasted = 'مرحبا بالعالم '.repeat(25).trim();
+   const dataTransfer = new DataTransfer();
+   dataTransfer.setData('text/plain', pasted);
+   searchbox.$.input.dispatchEvent(new ClipboardEvent('paste', {
+     clipboardData: dataTransfer,
+     cancelable: true,
+   }));
+   await microtasksFinished();
+   await new Promise(resolve => requestAnimationFrame(resolve));
+
+   const expectedCaret = prefix.length + pasted.length;
+   assertEquals(expectedCaret, input.selectionStart);
+   assertEquals(expectedCaret, input.selectionEnd);
+   assertEquals('rtl', getComputedStyle(input).direction);
+   assertTextOffsetVisible(input, expectedCaret);
+   assertMirrorAlignedWithInput(
+       'ltr', 'after mid-string RTL paste', /*textDir=*/ 'rtl');
+ });
+
+ // RTL text lays out runs like an English word or a number LTR, so the width
+ // of the text before an offset isn't its distance from the start edge there.
+ // A range handed off from the native omnibox inside such a run must not be
+ // scrolled out of view.
+ test('SetInputStateKeepsRangeInLtrRunOfRtlQueryInView', async () => {
+   const ltrRun = 'chrome world 123';
+   // "Open new tab", repeated so that it overflows the input.
+   const text = 'افتح علامة تبويب جديدة '.repeat(15) + ltrRun;
+   callbackRouter.setInputState(createDefaultOmniboxInputState({
+     text,
+     userInputInProgress: true,
+     selection: {start: text.length, end: text.length},
+     isFocused: true,
+   }));
+   await microtasksFinished();
+   const input = searchbox.$.input.inputElement;
+   assertEquals('rtl', getComputedStyle(input).direction);
+   assertTrue(input.scrollWidth > input.clientWidth);
+
+   // A drag over "rom" in "chrome".
+   const start = text.length - ltrRun.length + 'ch'.length;
+   const end = start + 'rom'.length;
+   callbackRouter.setInputState(createDefaultOmniboxInputState({
+     sequenceNumber: 2,
+     text,
+     userInputInProgress: true,
+     selection: {start, end},
+     isFocused: true,
+   }));
+   await microtasksFinished();
+   // Let the input's scroll event sync the #mirror.
+   await new Promise(resolve => requestAnimationFrame(resolve));
+
+   assertEquals(start, input.selectionStart);
+   assertEquals(end, input.selectionEnd);
+   assertMirrorAlignedWithInput('ltr', 'after handoff', /*textDir=*/ 'rtl');
+   // The #mirror paints the same text at the same place, so measure where the
+   // range is painted there.
+   const mirror = $$<HTMLElement>(searchbox.$.input, '#mirror');
+   assertTrue(!!mirror);
+   const textNode = mirror.querySelector('span')!.firstChild!;
+   const range = document.createRange();
+   range.setStart(textNode, start);
+   range.setEnd(textNode, end);
+   const rangeRect = range.getBoundingClientRect();
+   const inputRect = input.getBoundingClientRect();
+   const style = getComputedStyle(input);
+   const visibleLeft = inputRect.left + parseFloat(style.borderLeftWidth) +
+       parseFloat(style.paddingLeft);
+   const visibleRight = inputRect.right - parseFloat(style.borderRightWidth) -
+       parseFloat(style.paddingRight);
+   assertTrue(
+       rangeRect.left >= visibleLeft - 1 && rangeRect.right <= visibleRight + 1,
+       `range at ${rangeRect.left}px to ${rangeRect.right}px is outside the ` +
+           `visible ${visibleLeft}px to ${visibleRight}px`);
+ });
+
+ test('RedoPasteLongRtlScrollsCaretAtEndIntoView', async () => {
+   const longRtl = 'مرحبا بالعالم '.repeat(25) + 'مرحبا chrome world 123';
+   const input = searchbox.$.input.inputElement;
+   input.focus();
+
+   const dataTransfer = new DataTransfer();
+   dataTransfer.setData('text/plain', longRtl);
+   searchbox.$.input.dispatchEvent(new ClipboardEvent('paste', {
+     clipboardData: dataTransfer,
+     cancelable: true,
+   }));
+   await microtasksFinished();
+   assertEquals(longRtl, input.value);
+
+   // Undo clears back to empty.
+   dispatchKeydown({key: 'z', ctrlKey: !isMac, metaKey: isMac});
+   await microtasksFinished();
+   assertEquals('', input.value);
+   assertEquals(0, input.scrollLeft);
+
+   // Redo restores the long RTL text and scrolls the caret at the end into
+   // view.
+   dispatchKeydown({key: 'z', shiftKey: true, ctrlKey: !isMac, metaKey: isMac});
+   await microtasksFinished();
+   await new Promise(resolve => requestAnimationFrame(resolve));
+
+   assertEquals(longRtl, input.value);
+   assertEquals(longRtl.length, input.selectionStart);
+   assertEquals(longRtl.length, input.selectionEnd);
+   assertEquals('rtl', getComputedStyle(input).direction);
+   assertTrue(
+       Math.abs(input.scrollLeft - -(input.scrollWidth - input.clientWidth)) <=
+       1);
+   assertMirrorAlignedWithInput(
+       'ltr', 'after redo RTL paste', /*textDir=*/ 'rtl');
+ });
+
  // Like in the native omnibox (`OmniboxViewViews`), ArrowLeft collapses a
  // select-all of an elided URL to the start of the elided URL within the
  // unelided one, i.e. after the elided prefix, while Home collapses it to the

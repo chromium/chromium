@@ -1563,4 +1563,192 @@ suite('SearchboxInputTest', () => {
     await input.updateComplete;
     assertNotEquals('none', window.getComputedStyle(slot).display);
   });
+
+  test('Scrolls to end when setInput sets long RTL text', async () => {
+    input = await createInput({urlEmphasisEnabled: true});
+    input.style.width = '200px';
+    await input.updateComplete;
+
+    const inputEl = input.inputElement;
+    const mirror = input.shadowRoot.querySelector<HTMLElement>('#mirror');
+    assertTrue(!!mirror);
+    const longRtl = 'مرحبا بالعالم '.repeat(25) + 'مرحبا chrome world 123';
+
+    // While unfocused, the input stays at its start, where the #mirror elides
+    // the text.
+    input.setInput({text: longRtl, inline: '', moveCursorToEnd: true});
+    await input.updateComplete;
+    assertEquals('rtl', getComputedStyle(inputEl).direction);
+    assertTrue(inputEl.scrollWidth > inputEl.clientWidth);
+    assertEquals(0, inputEl.scrollLeft);
+    assertEquals(0, mirror.scrollLeft);
+
+    // While focused, it scrolls to the caret at the end, on the left.
+    input.focus();
+    input.setInput({text: longRtl, inline: '', moveCursorToEnd: true});
+    await input.updateComplete;
+    assertTrue(inputEl.scrollLeft < 0);
+    assertTrue(
+        Math.abs(
+            inputEl.scrollLeft -
+            -(inputEl.scrollWidth - inputEl.clientWidth)) <= 1);
+    assertTrue(
+        Math.abs(
+            mirror.scrollLeft - -(mirror.scrollWidth - mirror.clientWidth)) <=
+        1);
+  });
+
+  test('Keeps caret in view when edit flips direction to RTL', async () => {
+    input = await createInput({urlEmphasisEnabled: true});
+    input.style.width = '200px';
+    await input.updateComplete;
+
+    const inputEl = input.inputElement;
+    const mirror = input.shadowRoot.querySelector<HTMLElement>('#mirror');
+    assertTrue(!!mirror);
+    const longRtl = 'مرحبا بالعالم '.repeat(25) + 'مرحبا chrome world 123';
+
+    // Inserting long RTL text into an empty focused input (where dir=""
+    // inherits LTR) flips the input's direction to RTL during the input event.
+    input.focus();
+    assertEquals('', inputEl.dir);
+    document.execCommand('insertText', false, longRtl);
+    await input.updateComplete;
+
+    assertEquals('auto', inputEl.dir);
+    assertEquals('rtl', getComputedStyle(inputEl).direction);
+    assertEquals(longRtl.length, inputEl.selectionStart);
+    assertEquals(longRtl.length, inputEl.selectionEnd);
+    assertTrue(inputEl.scrollWidth > inputEl.clientWidth);
+    assertTrue(inputEl.scrollLeft < 0);
+    assertTrue(
+        Math.abs(
+            inputEl.scrollLeft -
+            -(inputEl.scrollWidth - inputEl.clientWidth)) <= 1);
+    assertTrue(
+        Math.abs(
+            mirror.scrollLeft - -(mirror.scrollWidth - mirror.clientWidth)) <=
+        1);
+
+    // Replacing a focused selected URL (dir="ltr") with long RTL text also
+    // flips direction to RTL and must keep the caret at the end in view.
+    input.setInput({text: 'https://example.com', inline: ''});
+    input.urlEmphasis = {
+      textIsUrl: true,
+      deemphasisMode: UrlDeemphasisMode.kAllButHost,
+      schemeRange: {start: 0, end: 5},
+      hostRange: {start: 8, end: 19},
+      schemeStrikeThrough: false,
+      schemeDangerous: false,
+    };
+    await input.updateComplete;
+    assertEquals('ltr', inputEl.dir);
+    input.select();
+
+    document.execCommand('insertText', false, longRtl);
+    await input.updateComplete;
+
+    assertEquals('auto', inputEl.dir);
+    assertEquals('rtl', getComputedStyle(inputEl).direction);
+    assertEquals(longRtl.length, inputEl.selectionStart);
+    assertEquals(longRtl.length, inputEl.selectionEnd);
+    assertTrue(inputEl.scrollLeft < 0);
+    assertTrue(
+        Math.abs(
+            inputEl.scrollLeft -
+            -(inputEl.scrollWidth - inputEl.clientWidth)) <= 1);
+    assertTrue(
+        Math.abs(
+            mirror.scrollLeft - -(mirror.scrollWidth - mirror.clientWidth)) <=
+        1);
+
+    // Flipping direction while unfocused must not scroll away from the start
+    // (where the #mirror elides the overflowing end with an ellipsis).
+    input.blur();
+    inputEl.scrollLeft = 0;
+    input.urlEmphasis = {
+      textIsUrl: true,
+      deemphasisMode: UrlDeemphasisMode.kNothing,
+      schemeRange: {start: 0, end: 0},
+      hostRange: {start: 0, end: 0},
+      schemeStrikeThrough: false,
+      schemeDangerous: false,
+    };
+    await input.updateComplete;
+    assertEquals('ltr', getComputedStyle(inputEl).direction);
+    assertEquals(0, inputEl.scrollLeft);
+    assertEquals(0, mirror.scrollLeft);
+  });
+
+  test(
+      'Keeps caret in view when edit flips direction to LTR in RTL UI',
+      async () => {
+        input = await createInput({urlEmphasisEnabled: true});
+        input.dir = 'rtl';
+        input.style.width = '200px';
+        await input.updateComplete;
+
+        const inputEl = input.inputElement;
+        const mirror = input.shadowRoot.querySelector<HTMLElement>('#mirror');
+        assertTrue(!!mirror);
+        const longLtr = 'hello world '.repeat(30);
+
+        input.focus();
+        assertEquals('', inputEl.dir);
+        assertEquals('rtl', getComputedStyle(inputEl).direction);
+        document.execCommand('insertText', false, longLtr);
+        await input.updateComplete;
+
+        assertEquals('auto', inputEl.dir);
+        assertEquals('ltr', getComputedStyle(inputEl).direction);
+        assertEquals(longLtr.length, inputEl.selectionStart);
+        assertEquals(longLtr.length, inputEl.selectionEnd);
+        assertTrue(inputEl.scrollWidth > inputEl.clientWidth);
+        assertTrue(inputEl.scrollLeft > 0);
+        assertTrue(
+            Math.abs(
+                inputEl.scrollLeft -
+                (inputEl.scrollWidth - inputEl.clientWidth)) <= 1);
+        assertTrue(
+            Math.abs(
+                mirror.scrollLeft -
+                (mirror.scrollWidth - mirror.clientWidth)) <= 1);
+      });
+
+  test(
+      'Keeps caret in view when dir=auto flips LTR to RTL on insertText',
+      async () => {
+        input = await createInput({urlEmphasisEnabled: true});
+        input.style.width = '200px';
+        await input.updateComplete;
+
+        const inputEl = input.inputElement;
+        const mirror = input.shadowRoot.querySelector<HTMLElement>('#mirror');
+        assertTrue(!!mirror);
+        const longRtl = 'مرحبا بالعالم '.repeat(25) + 'مرحبا chrome world 123';
+
+        input.focus();
+        input.setInput({text: 'hello', inline: ''});
+        await input.updateComplete;
+        assertEquals('auto', inputEl.dir);
+        assertEquals('ltr', getComputedStyle(inputEl).direction);
+        input.select();
+
+        document.execCommand('insertText', false, longRtl);
+        await input.updateComplete;
+
+        assertEquals('auto', inputEl.dir);
+        assertEquals('rtl', getComputedStyle(inputEl).direction);
+        assertEquals(longRtl.length, inputEl.selectionStart);
+        assertEquals(longRtl.length, inputEl.selectionEnd);
+        assertTrue(inputEl.scrollLeft < 0);
+        assertTrue(
+            Math.abs(
+                inputEl.scrollLeft -
+                -(inputEl.scrollWidth - inputEl.clientWidth)) <= 1);
+        assertTrue(
+            Math.abs(
+                mirror.scrollLeft -
+                -(mirror.scrollWidth - mirror.clientWidth)) <= 1);
+      });
 });

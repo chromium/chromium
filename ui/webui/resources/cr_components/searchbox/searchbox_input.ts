@@ -239,6 +239,9 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
   accessor textInputType: ''|'url'|'search' = '';
 
   private lastInput_: Input = {text: '', inline: ''};
+  // Computed CSS `direction` of `#input` after the last `updateMirror_()`, or
+  // empty while `#input` has no text (so it re-reads inherited UI direction).
+  private lastInputDirection_: string = '';
   // See `InputUpdate.additionalText`. Rendered by the #mirror.
   private additionalText_: string = '';
   private lastUserInput_: string = '';
@@ -349,6 +352,26 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
             '#input');
     assert(input);
     input.setSelectionRange(start, end, direction);
+  }
+
+  /**
+   * Scrolls `#input` (and `#mirror`, if enabled) to the end of its text.
+   * Single-line RTL inputs scroll towards their end with negative offsets.
+   */
+  scrollToEnd() {
+    const input = this.inputElement;
+    if (this.multiLineEnabled) {
+      input.scrollTop = input.scrollHeight;
+      return;
+    }
+    const isRtl = getComputedStyle(input).direction === 'rtl';
+    input.scrollLeft = isRtl ? -input.scrollWidth : input.scrollWidth;
+    if (this.urlEmphasisEnabled) {
+      const mirror = this.shadowRoot?.getElementById('mirror');
+      if (mirror) {
+        mirror.scrollLeft = input.scrollLeft;
+      }
+    }
   }
 
   getInputValue(): string {
@@ -745,6 +768,7 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
       needsSelectionUpdate = true;  // Setting .value blows away selection.
     }
 
+    let shouldScrollToEnd = false;
     if (input && newInputValue.trim() && needsSelectionUpdate) {
       // If the cursor is to be moved to the end (implies selection should not
       // be preserved), set the selection start to same as the selection end.
@@ -755,15 +779,16 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
           preserveSelection ? oldSelectionEnd : newInputValue.length;
 
       // Programmatic value and selection updates do not automatically scroll
-      // the input element. Explicitly scroll to the end when the caret is
-      // placed at the end of the input.
-      if (this.multiLineEnabled) {
-        input.scrollTop = input.scrollHeight;
-      } else if (
-          input.selectionStart === newInputValue.length &&
-          input.selectionEnd === newInputValue.length) {
-        input.scrollLeft = input.scrollWidth;
-      }
+      // the input element. Defer scrolling to the end until after
+      // `updateMirror_()` updates `input.dir` so RTL inputs scroll to their
+      // negative end offset. Like `updateMirror_()`, leave an unfocused input
+      // with url emphasis at its start, where the #mirror elides its text (see
+      // searchbox_input.css).
+      shouldScrollToEnd = this.multiLineEnabled ||
+          (input.selectionStart === newInputValue.length &&
+           input.selectionEnd === newInputValue.length &&
+           (!this.urlEmphasisEnabled ||
+            this.shadowRoot?.activeElement === input));
     }
 
     this.isDeletingInput_ = update.isDeletingInput ??
@@ -784,6 +809,9 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
     this.additionalText_ = update.additionalText ?? '';
     this.updateEllipsisState_();
     this.updateMirror_();
+    if (shouldScrollToEnd) {
+      this.scrollToEnd();
+    }
   }
 
   private setLastInput_(newInput: Input) {
@@ -817,6 +845,7 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
     if (!fullText) {
       mirror.dir = '';
       this.inputElement.dir = '';
+      this.lastInputDirection_ = '';
       return;
     }
 
@@ -835,9 +864,12 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
     // `OmniboxViewViews::EmphasizeURLComponents()`
     // (`DIRECTIONALITY_AS_URL` for URLs, `DIRECTIONALITY_FROM_TEXT` for
     // queries).
+    const input = this.inputElement;
+    const prevDirection =
+        this.lastInputDirection_ || getComputedStyle(input).direction;
     const dir = textIsUrl ? 'ltr' : 'auto';
     mirror.dir = dir;
-    this.inputElement.dir = dir;
+    input.dir = dir;
 
     // While showing additional text (e.g. the URL of a page whose title is
     // inline autocompleted) after the text, as the native omnibox does with a
@@ -932,9 +964,22 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
       mirror.appendChild(additionalTextSpan);
     }
 
-    // Synchronize horizontal scroll position between <input> and #mirror for
-    // long text.
-    mirror.scrollLeft = this.inputElement.scrollLeft;
+    // When an edit or `dir` change flips the focused input's computed
+    // direction, Blink can leave `scrollLeft` at 0 (the start of the text),
+    // leaving a caret at the end off-screen. Re-scroll while focused; leave
+    // unfocused inputs at 0 for text-overflow ellipsis.
+    const direction = getComputedStyle(input).direction;
+    this.lastInputDirection_ = direction;
+    if (direction !== prevDirection && !this.multiLineEnabled &&
+        this.shadowRoot?.activeElement === input &&
+        input.selectionStart === input.value.length &&
+        input.selectionEnd === input.value.length) {
+      this.scrollToEnd();
+    } else {
+      // Synchronize horizontal scroll position between <input> and #mirror for
+      // long text.
+      mirror.scrollLeft = input.scrollLeft;
+    }
   }
 
   /**

@@ -81,6 +81,12 @@ const DRAG_THRESHOLD_PX = 3;
 const BLOCKED_URL = 'about:blank#blocked';
 
 /**
+ * Matches characters that RTL text may lay out left-to-right: digits, and
+ * letters of scripts other than Arabic and Hebrew (e.g. an English word).
+ */
+const LTR_RUN_CHARACTER = /\p{Nd}|[^\P{L}\p{Script=Arabic}\p{Script=Hebrew}]/u;
+
+/**
  * Sequences of whitespace as `base::IsUnicodeWhitespace()` defines it. Unlike
  * `\s`, that includes U+0085 and excludes U+FEFF.
  */
@@ -1582,15 +1588,14 @@ export class OmniboxPopupSearchboxElement extends
         input.setSelectionRange(caret, caret);
         // Blink doesn't scroll a text field for `setSelectionRange()`, so
         // scroll the caret into view.
-        if (this.multiLineEnabled) {
-          input.scrollTop = toStart ? 0 : input.scrollHeight;
-        } else if (toStart) {
-          input.scrollLeft = 0;
+        if (toStart) {
+          if (this.multiLineEnabled) {
+            input.scrollTop = 0;
+          } else {
+            input.scrollLeft = 0;
+          }
         } else {
-          // An RTL input (e.g. for an Arabic query) scrolls towards its end
-          // with negative offsets, which are clamped like positive ones.
-          const isRtl = getComputedStyle(input).direction === 'rtl';
-          input.scrollLeft = isRtl ? -input.scrollWidth : input.scrollWidth;
+          this.getInputElement().scrollToEnd();
         }
       }
     }
@@ -1672,10 +1677,10 @@ export class OmniboxPopupSearchboxElement extends
     // Programmatic selection changes do not automatically scroll the input
     // element. Explicitly adjust scroll position so the trailing caret/pasted
     // text is visible.
-    if (this.multiLineEnabled) {
-      input.scrollTop = input.scrollHeight;
-    } else if (cursorPos === newValue.length) {
-      input.scrollLeft = input.scrollWidth;
+    if (this.multiLineEnabled || cursorPos === newValue.length) {
+      this.getInputElement().scrollToEnd();
+    } else {
+      this.scrollOffsetIntoView_(cursorPos, input.scrollLeft);
     }
 
     const selectionRange = {start: cursorPos, end: cursorPos};
@@ -2346,7 +2351,7 @@ export class OmniboxPopupSearchboxElement extends
       } else if (
           selStart === inputEl.value.length &&
           selEnd === inputEl.value.length) {
-        inputEl.scrollLeft = inputEl.scrollWidth;
+        this.getInputElement().scrollToEnd();
       } else if (!isFullSelection) {
         this.scrollSelectionStartIntoView_(selStart);
         // Then scroll only as far past the start as the caret (`end`) needs. A
@@ -2385,26 +2390,32 @@ export class OmniboxPopupSearchboxElement extends
     if (visibleWidth <= 0) {
       return;
     }
-    const offsetLeft =
+    const isRtl = window.getComputedStyle(inputEl).direction === 'rtl';
+    // The width of the text before `offset` is only the caret's distance from
+    // the start edge if all of the text is laid out in one direction. RTL text
+    // lays out runs like an English word or a number LTR, so leave its scroll
+    // offset as is.
+    if (isRtl && LTR_RUN_CHARACTER.test(inputEl.value)) {
+      return;
+    }
+    const offsetFromStart =
         this.getTextWidth_(inputEl.value.substring(0, offset), inputEl);
+    const fromScrolled = isRtl ? -fromScrollLeft : fromScrollLeft;
     // Leave room for the 1px caret at `offset`.
-    inputEl.scrollLeft = Math.min(
-        offsetLeft, Math.max(fromScrollLeft, offsetLeft + 1 - visibleWidth));
+    const scrolled = Math.min(
+        offsetFromStart,
+        Math.max(0, fromScrolled, offsetFromStart + 1 - visibleWidth));
+    inputEl.scrollLeft = isRtl ? -scrolled : scrolled;
   }
 
   /**
-   * Returns the width of the single-line input's text area (its content box),
-   * or 0 if the text isn't LTR, since the width of the text before an offset
-   * is only its position in LTR text. Doesn't use `clientWidth`: for text
-   * fields, it already excludes the inline padding while the
-   * InputClientRectWithoutInlinePadding Blink feature is enabled (the
-   * default), but includes it otherwise.
+   * Returns the width of the single-line input's text area (its content box).
+   * Doesn't use `clientWidth`: for text fields, it already excludes the inline
+   * padding while the InputClientRectWithoutInlinePadding Blink feature is
+   * enabled (the default), but includes it otherwise.
    */
   private getVisibleTextWidth_(inputEl: HTMLElement): number {
     const style = window.getComputedStyle(inputEl);
-    if (style.direction !== 'ltr') {
-      return 0;
-    }
     return inputEl.offsetWidth - parseFloat(style.paddingLeft) -
         parseFloat(style.paddingRight) - parseFloat(style.borderLeftWidth) -
         parseFloat(style.borderRightWidth);
@@ -2814,6 +2825,14 @@ export class OmniboxPopupSearchboxElement extends
       const inputEl = this.getInputElement();
       inputEl.setInput({text: result.text, inline: '', isDeletingInput: false});
       inputEl.setSelectionRange(result.selection.start, result.selection.end);
+      if (this.multiLineEnabled ||
+          (result.selection.start === result.text.length &&
+           result.selection.end === result.text.length)) {
+        inputEl.scrollToEnd();
+      } else if (result.selection.start === result.selection.end) {
+        this.scrollOffsetIntoView_(
+            result.selection.end, inputEl.inputElement.scrollLeft);
+      }
 
       if (this.isInputCleared_(result.text)) {
         this.clearAutocompleteMatches();
