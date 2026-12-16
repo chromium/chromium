@@ -895,6 +895,23 @@ public class TabListMediatorUnitTest {
     }
 
     @Test
+    public void clearTabGroupProperties_ResetsCardTypeToTab() {
+        PropertyModel model = mModelList.get(0).model;
+        model.set(CARD_TYPE, TAB_GROUP);
+        model.set(TabProperties.TAB_GROUP_ID, TAB_GROUP_ID);
+        model.set(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID);
+        model.set(TabProperties.TAB_GROUP_COLOR_VIEW_PROVIDER, mTabGroupColorViewProvider);
+
+        mMediator.clearTabGroupProperties(model);
+
+        assertEquals(TAB, model.get(CARD_TYPE));
+        assertNull(model.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertNull(model.get(TabProperties.TAB_GROUP_ID));
+        assertNull(model.get(TabProperties.TAB_GROUP_COLOR_VIEW_PROVIDER));
+        verify(mTabGroupColorViewProvider).destroy();
+    }
+
+    @Test
     public void testUpdateColorForChildTabs() {
         PropertyModel childModel = mModelList.get(0).model;
         PropertyModel ungroupedModel = mModelList.get(1).model;
@@ -2894,6 +2911,10 @@ public class TabListMediatorUnitTest {
         assertNull(mModelList.get(1).model.get(TabProperties.SHOPPING_PERSISTED_TAB_DATA_FETCHER));
         resetWithRegularTabs(false);
         assertThat(mModelList.size(), equalTo(2));
+        assertEquals(TAB, mModelList.get(0).model.get(CARD_TYPE));
+        assertEquals(TAB, mModelList.get(1).model.get(CARD_TYPE));
+        assertNull(mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertNull(mModelList.get(1).model.get(TabProperties.TAB_GROUP_HEADER_ID));
         assertThat(
                 mModelList.get(0).model.get(TabProperties.SHOPPING_PERSISTED_TAB_DATA_FETCHER),
                 instanceOf(TabListMediator.ShoppingPersistedTabDataFetcher.class));
@@ -2916,6 +2937,10 @@ public class TabListMediatorUnitTest {
                 instanceOf(TabListMediator.ShoppingPersistedTabDataFetcher.class));
         resetWithRegularTabs(true);
         assertThat(mModelList.size(), equalTo(2));
+        assertEquals(TAB_GROUP, mModelList.get(0).model.get(CARD_TYPE));
+        assertEquals(TAB_GROUP, mModelList.get(1).model.get(CARD_TYPE));
+        assertEquals(TAB_GROUP_ID, mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(TAB_GROUP_ID, mModelList.get(1).model.get(TabProperties.TAB_GROUP_HEADER_ID));
         assertNull(mModelList.get(0).model.get(TabProperties.SHOPPING_PERSISTED_TAB_DATA_FETCHER));
         assertNull(mModelList.get(1).model.get(TabProperties.SHOPPING_PERSISTED_TAB_DATA_FETCHER));
     }
@@ -6633,6 +6658,60 @@ public class TabListMediatorUnitTest {
     }
 
     @Test
+    public void testReopenAfterHiding_SingleTabGroupUngrouped_RemovesOnClose() {
+        createTabGroup(List.of(mTab1), TAB_GROUP_ID);
+        List<Tab> tabs = List.of(mTab1, mTab2);
+        mMediator.resetWithListOfTabs(tabs, /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+        PropertyModel originalModel = mModelList.get(0).model;
+        assertEquals(TAB_GROUP, originalModel.get(CARD_TYPE));
+        assertEquals(TAB_GROUP_ID, originalModel.get(TabProperties.TAB_GROUP_HEADER_ID));
+
+        mMediator.prepareHiding();
+        mMediator.softCleanup();
+
+        // Ungroup the 1-tab group while GTS is hidden.
+        when(mTab1.getTabGroupId()).thenReturn(null);
+        when(mTabModel.isTabInTabGroup(mTab1)).thenReturn(false);
+        when(mTabModel.containsTabGroup(TabGroupId.fromRawToken(TAB_GROUP_ID))).thenReturn(false);
+        when(mTabModel.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(Collections.emptyList());
+        when(mTabModel.getRelatedTabList(TAB1_ID)).thenReturn(List.of(mTab1));
+
+        mMediator.resetWithListOfTabs(tabs, /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+
+        assertEquals(2, mModelList.size());
+        PropertyModel reopenedModel = mModelList.get(0).model;
+        assertNotSame(originalModel, reopenedModel);
+        assertEquals(TAB, reopenedModel.get(CARD_TYPE));
+        assertNull(reopenedModel.get(TabProperties.TAB_GROUP_HEADER_ID));
+
+        // Closing the ungrouped tab after detach removes its card instead of leaving a stale card.
+        when(mTabModel.getTabById(TAB1_ID)).thenReturn(null);
+        mTabModelObserverCaptor.getValue().didRemoveTabForClosure(mTab1);
+        assertEquals(1, mModelList.size());
+        assertEquals(TAB2_ID, mModelList.get(0).model.get(TabProperties.TAB_ID));
+    }
+
+    @Test
+    public void testReopenAfterPrepareHiding_TabMovedToDifferentGroup_UpdatesHeaderId() {
+        createTabGroup(List.of(mTab1), TAB_GROUP_ID);
+        List<Tab> tabs = List.of(mTab1, mTab2);
+        mMediator.resetWithListOfTabs(tabs, /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+        PropertyModel originalModel = mModelList.get(0).model;
+        assertEquals(TAB_GROUP_ID, originalModel.get(TabProperties.TAB_GROUP_HEADER_ID));
+
+        mMediator.prepareHiding();
+        Token newTabGroupId = new Token(900L, 901L);
+        createTabGroup(List.of(mTab1), newTabGroupId);
+        mMediator.resetWithListOfTabs(tabs, /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+
+        PropertyModel reopenedModel = mModelList.get(0).model;
+        assertNotSame(originalModel, reopenedModel);
+        assertEquals(TAB_GROUP, reopenedModel.get(CARD_TYPE));
+        assertEquals(newTabGroupId, reopenedModel.get(TabProperties.TAB_GROUP_HEADER_ID));
+    }
+
+    @Test
     public void testGetSpanCount_OnXrDevice() {
         DeviceInfo.setIsXrForTesting(true);
         // Perform action and validate for compact width.
@@ -7586,6 +7665,22 @@ public class TabListMediatorUnitTest {
         initAndAssertAllProperties();
 
         mMediator.setThumbnailSpinnerVisibility(mTab1, true);
+    }
+
+    @Test
+    public void testUpdateThumbnailFetcher_EmptyGroupHeader_DoesNotFallbackToSingleTab() {
+        createTabGroup(List.of(mTab1), TAB_GROUP_ID);
+        mMediator.resetWithListOfTabs(
+                List.of(mTab1), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+        PropertyModel groupModel = mModelList.get(0).model;
+        ThumbnailFetcher originalFetcher = groupModel.get(TabProperties.THUMBNAIL_FETCHER);
+        assertNotNull(originalFetcher);
+
+        when(mTabModel.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(Collections.emptyList());
+        mMediator.updateThumbnailFetcher(groupModel, TAB1_ID);
+
+        assertSame(originalFetcher, groupModel.get(TabProperties.THUMBNAIL_FETCHER));
     }
 
     @Test

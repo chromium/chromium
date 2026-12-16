@@ -1316,18 +1316,22 @@ public class TabListMediator implements TabListNotificationHandler {
         int tabsIndex = 0;
         for (int i = 0; i < mModelList.size(); i++) {
             PropertyModel model = mModelList.get(i).model;
-            if (TabProperties.isTabOrTabGroup(model)) {
-                Tab tab = tabs.get(tabsIndex++);
-                int modelTabId = TabProperties.getTabId(model);
+            if (!TabProperties.isTabOrTabGroup(model)) continue;
 
-                if (modelTabId != tab.getId()) {
-                    // If the tab is in the same tab group, we can just update the model's TAB_ID
-                    // rather than resetting the list.
-                    if (mTabListLayoutDelegate.areTabsInSameGroup(model, tab)) {
-                        continue;
-                    }
-                    return false;
-                }
+            Tab tab = tabs.get(tabsIndex++);
+            // Reset the list if group membership or card type changed so a TAB_GROUP card is not
+            // updated in place for an ungrouped tab and left unfindable by tab ID.
+            Token tabGroupToken =
+                    mTabListConfig.supportsTabGroups
+                            ? TabGroupId.toOptionalToken(tab.getTabGroupId())
+                            : null;
+            Token modelGroupToken = mModelList.getTabGroupIdForIndex(i);
+            if (!Objects.equals(tabGroupToken, modelGroupToken)) return false;
+            if (tabGroupToken == null && model.get(CARD_TYPE) != ModelType.TAB) return false;
+
+            if (TabProperties.getTabId(model) != tab.getId()
+                    && !mTabListLayoutDelegate.areTabsInSameGroup(model, tab)) {
+                return false;
             }
         }
         return true;
@@ -3697,11 +3701,10 @@ public class TabListMediator implements TabListNotificationHandler {
 
             MultiThumbnailMetadata metadata;
             Token tabGroupId = model.get(TabProperties.TAB_GROUP_HEADER_ID);
-            List<Tab> groupTabs =
-                    tabGroupId == null
-                            ? Collections.emptyList()
-                            : getTabsInGroup(TabGroupId.fromRawToken(tabGroupId));
-            if (tabGroupId != null && !groupTabs.isEmpty()) {
+            if (tabGroupId != null) {
+                List<Tab> groupTabs = getTabsInGroup(TabGroupId.fromRawToken(tabGroupId));
+                if (groupTabs.isEmpty()) return;
+
                 @TabGroupColorId
                 int tabGroupColor = getTabGroupColor(TabGroupId.fromRawToken(tabGroupId));
                 List<Integer> actingTabIds = new ArrayList<>();
@@ -3890,6 +3893,7 @@ public class TabListMediator implements TabListNotificationHandler {
         model.set(TabProperties.TAB_GROUP_CARD_COLOR, null);
         model.set(TabProperties.TAB_GROUP_HEADER_ID, null);
         model.set(TAB_GROUP_COLOR_VIEW_PROVIDER, null);
+        model.set(CARD_TYPE, ModelType.TAB);
         if (provider != null) provider.destroy();
     }
 
