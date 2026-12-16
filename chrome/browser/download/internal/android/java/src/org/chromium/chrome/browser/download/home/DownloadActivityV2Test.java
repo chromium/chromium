@@ -38,6 +38,7 @@ import android.util.Pair;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.RecyclerView.ViewHolder;
 import androidx.test.espresso.action.ViewActions;
 import androidx.test.espresso.contrib.RecyclerViewActions;
@@ -46,6 +47,7 @@ import androidx.test.filters.MediumTest;
 
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
+import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.BeforeClass;
@@ -71,6 +73,7 @@ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.base.test.BaseActivityTestRule;
+import org.chromium.base.test.transit.ViewFinder;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
@@ -93,6 +96,7 @@ import org.chromium.chrome.test.util.browser.edge_to_edge.TestEdgeToEdgeControll
 import org.chromium.components.browser_ui.modaldialog.AppModalPresenter;
 import org.chromium.components.browser_ui.modaldialog.ModalDialogView;
 import org.chromium.components.browser_ui.util.date.StringUtils;
+import org.chromium.components.browser_ui.widget.RecyclerViewTestUtils;
 import org.chromium.components.download.DownloadDangerType;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.feature_engagement.Tracker;
@@ -219,6 +223,22 @@ public class DownloadActivityV2Test {
         mStubbedOfflineContentProvider.addItem(item3);
 
         mDiscardableReferencePool = new DiscardableReferencePool();
+    }
+
+    @After
+    public void tearDown() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    if (mDownloadCoordinator != null) {
+                        mDownloadCoordinator.destroy();
+                        mDownloadCoordinator = null;
+                    }
+                    if (mModalDialogManager != null) {
+                        mModalDialogManager.destroy();
+                        mModalDialogManager = null;
+                    }
+                    sActivity.setContentView(new View(sActivity));
+                });
     }
 
     private void setUpUi() {
@@ -495,26 +515,20 @@ public class DownloadActivityV2Test {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "crbug.com/427410747")
-    @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // crbug.com/479879586
     public void testDeleteDangerousUsingMenu() throws Exception {
         ThreadUtils.runOnUiThreadBlocking(() -> setUpUi());
 
         // Add a dangerous item.
         setUpDangerousItem();
-        onView(withText("dangerous")).check(matches(isDisplayed()));
+        ViewFinder.waitForView(withText("dangerous"));
+        RecyclerViewTestUtils.waitForStableRecyclerView(
+                (RecyclerView) mDownloadCoordinator.getListViewForTesting());
 
         // Delete a dangerous item using three dot menu. The item should be removed from the list.
-        onView(allOf(withId(R.id.more), hasSibling(withText("dangerous"))))
-                .perform(ViewActions.click());
-        onView(withText("Delete from history"))
-                .check(matches(isDisplayed()))
-                .perform(ViewActions.click());
+        ViewFinder.waitForView(allOf(withId(R.id.more), hasSibling(withText("dangerous")))).click();
+        ViewFinder.waitForView(withText("Delete from history")).click();
 
-        CriteriaHelper.pollInstrumentationThread(
-                () -> {
-                    onView(withText("dangerous")).check(doesNotExist());
-                });
+        ViewFinder.waitForNoView(withText("dangerous"));
     }
 
     @Test
@@ -574,11 +588,7 @@ public class DownloadActivityV2Test {
 
         // The UI has updated that the download is no longer dangerous, and now counts towards the
         // storage total.
-        CriteriaHelper.pollInstrumentationThread(
-                () -> {
-                    onView(withText(containsString("Dangerous download blocked")))
-                            .check(doesNotExist());
-                });
+        ViewFinder.waitForNoView(withText(containsString("Dangerous download blocked")));
         onView(withText(containsString("Using 2.15 KB of"))).check(matches(isDisplayed()));
     }
 
@@ -911,6 +921,7 @@ public class DownloadActivityV2Test {
         assertTrue(listView.getClipToPadding());
 
         ThreadUtils.runOnUiThreadBlocking(mDownloadCoordinator::destroy);
+        mDownloadCoordinator = null;
         verify(mEdgeToEdgeController).unregisterAdjuster(padAdjuster);
     }
 
