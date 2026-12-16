@@ -712,9 +712,14 @@ void BackgroundImageGeometry::Calculate(
         paint_context.ComputeBorderShapeReferenceRects(border_rect,
                                                        *border_shape);
     const EFillBox effective_clip = paint_context.EffectiveClip(fill_layer);
-    if ((effective_clip == EFillBox::kBorderArea ||
-         effective_clip == EFillBox::kBorderAreaText) &&
-        RuntimeEnabledFeatures::CSSBackgroundClipBorderAreaEnabled()) {
+    const bool should_expand_to_outer_bounds =
+        (effective_clip != EFillBox::kNoClip &&
+         effective_clip != EFillBox::kText &&
+         RuntimeEnabledFeatures::BorderShapeRenderingAdjustmentsEnabled()) ||
+        ((effective_clip == EFillBox::kBorderArea ||
+          effective_clip == EFillBox::kBorderAreaText) &&
+         RuntimeEnabledFeatures::CSSBackgroundClipBorderAreaEnabled());
+    if (should_expand_to_outer_bounds) {
       SetBorderShapeState(style, rects);
       // Expand the dest rect to cover the parts of the border-shape outer
       // path that extend beyond paint_rect. Uniting with the full outer

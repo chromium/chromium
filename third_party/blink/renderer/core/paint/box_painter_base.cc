@@ -35,6 +35,7 @@
 #include "third_party/blink/renderer/core/style/style_mask_source_image.h"
 #include "third_party/blink/renderer/platform/geometry/contoured_rect.h"
 #include "third_party/blink/renderer/platform/geometry/float_rounded_rect.h"
+#include "third_party/blink/renderer/platform/geometry/path.h"
 #include "third_party/blink/renderer/platform/geometry/stroke_data.h"
 #include "third_party/blink/renderer/platform/graphics/bitmap_image.h"
 #include "third_party/blink/renderer/platform/graphics/blend_mode.h"
@@ -1472,22 +1473,37 @@ void BoxPainterBase::PaintFillLayer(
   // Skip the generic border-shape clip for border-area: border-area handles
   // its own border-shape clipping (outer minus inner ring) in
   // PaintFillLayerBorderAreaFillBox().
-  if (border_shape && !is_border_area_clip) {
+  if (border_shape && !is_border_area_clip &&
+      (!RuntimeEnabledFeatures::BorderShapeRenderingAdjustmentsEnabled() ||
+       effective_clip != EFillBox::kNoClip)) {
     DCHECK(!bg_paint_context.CanCompositeBackgroundAttachmentFixed());
     border_shape_saver.emplace(context);
     DCHECK(geometry.BorderShapeRects());
     const auto& shape_rects = *geometry.BorderShapeRects();
 
-    const bool use_inner_shape = border_shape->HasSeparateInnerShape();
-    const BasicShape& clip_shape = use_inner_shape ? border_shape->InnerShape()
-                                                   : border_shape->OuterShape();
-    const PhysicalRect& clip_ref_rect =
-        use_inner_shape ? shape_rects.inner : shape_rects.outer;
+    Path clip_path;
+    if (RuntimeEnabledFeatures::BorderShapeRenderingAdjustmentsEnabled()) {
+      const bool should_use_inner_path =
+          effective_clip == EFillBox::kPadding ||
+          effective_clip == EFillBox::kContent ||
+          effective_clip == EFillBox::kFillBox ||
+          fill_layer_info.is_clipped_with_local_scrolling;
+      clip_path =
+          should_use_inner_path
+              ? BorderShapePainter::InnerPath(style_, shape_rects.inner)
+              : BorderShapePainter::OuterPath(style_, shape_rects.outer);
+    } else {
+      const bool use_inner_shape = border_shape->HasSeparateInnerShape();
+      const BasicShape& clip_shape = use_inner_shape
+                                         ? border_shape->InnerShape()
+                                         : border_shape->OuterShape();
+      const PhysicalRect& clip_ref_rect =
+          use_inner_shape ? shape_rects.inner : shape_rects.outer;
+      clip_path = clip_shape.GetPath(gfx::RectF(clip_ref_rect),
+                                     style_.EffectiveZoom(), 1);
+    }
 
-    context.ClipPath(
-        clip_shape.GetPath(gfx::RectF(clip_ref_rect), style_.EffectiveZoom(), 1)
-            .GetSkPath(),
-        kAntiAliased);
+    context.ClipPath(clip_path.GetSkPath(), kAntiAliased);
   } else if (fill_layer_info.is_rounded_fill) {
     DCHECK(!bg_paint_context.CanCompositeBackgroundAttachmentFixed());
     clip_to_border.emplace(context, rect, border_rect);
@@ -1515,13 +1531,20 @@ void BoxPainterBase::PaintFillLayer(
   std::optional<GraphicsContextStateSaver> background_clip_state_saver;
   if (!bg_paint_context.CanCompositeBackgroundAttachmentFixed()) {
     switch (effective_clip) {
+      case EFillBox::kPadding:
       case EFillBox::kFillBox:
       // Spec: For elements with associated CSS layout box, the used values for
       // fill-box compute to content-box.
       // https://drafts.fxtf.org/css-masking/#the-mask-clip
-      case EFillBox::kPadding:
       case EFillBox::kContent: {
-        if (fill_layer_info.is_rounded_fill || border_shape) {
+        if (RuntimeEnabledFeatures::BorderShapeRenderingAdjustmentsEnabled()) {
+          // `border-shape` already clips padding-box to its inner path, while
+          // content-box still needs to be intersected with the content rect.
+          if (border_shape ? effective_clip == EFillBox::kPadding
+                           : fill_layer_info.is_rounded_fill) {
+            break;
+          }
+        } else if (fill_layer_info.is_rounded_fill || border_shape) {
           break;
         }
 
@@ -1553,9 +1576,15 @@ void BoxPainterBase::PaintFillLayer(
     }
   }
 
+  PhysicalRect background_paint_rect = scrolled_paint_rect;
+  if (geometry.BorderShapeOuterBounds() &&
+      RuntimeEnabledFeatures::BorderShapeRenderingAdjustmentsEnabled()) {
+    background_paint_rect.Unite(
+        PhysicalRect::EnclosingRect(*geometry.BorderShapeOuterBounds()));
+  }
   PaintFillLayerBackground(document_, context, fill_layer_info, node_,
                            paint_timing_layout_object, style_, image.get(),
-                           composite_op, geometry, scrolled_paint_rect);
+                           composite_op, geometry, background_paint_rect);
 }
 
 void BoxPainterBase::PaintFillLayerTextFillBox(
