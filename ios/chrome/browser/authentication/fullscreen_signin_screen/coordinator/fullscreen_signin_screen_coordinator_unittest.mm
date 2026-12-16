@@ -338,9 +338,8 @@ TEST_F(FullscreenSigninScreenCoordinatorTest,
 }
 
 // Tests that accepting the account switching promo switches the primary
-// account, records `kAccepted`, reverse-pair suppression, and 24-hour retention
-// state in profile prefs, and stops the coordinator without showing a
-// snackbar.
+// account, records `kAccepted` and 24-hour retention state in profile prefs,
+// and stops the coordinator without showing a snackbar.
 TEST_F(FullscreenSigninScreenCoordinatorTest,
        AccountSwitchingPromoAcceptedRecordsOutcome) {
   base::test::ScopedFeatureList scoped_feature_list(
@@ -427,7 +426,8 @@ TEST_F(FullscreenSigninScreenCoordinatorTest,
   histogram_tester.ExpectBucketCount(
       signin::kAccountSwitchingPromoEventsHistogram,
       signin::AccountSwitchingPromoEvent::kIgnored, 0);
-  EXPECT_FALSE(signin::CanShowAccountSwitchingPromo(
+  // Accepting the promo does not suppress the reverse pair by itself.
+  EXPECT_TRUE(signin::CanShowAccountSwitchingPromo(
       *profile_->GetPrefs(), target_identity.gaiaId, primary_identity.gaiaId));
   // Simulate the user switching back to `primary_identity` within 24 hours.
   signin::MaybeRecordAccountSwitchingRetention(*profile_->GetPrefs(),

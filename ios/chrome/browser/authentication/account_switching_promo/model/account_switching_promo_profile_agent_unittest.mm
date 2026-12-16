@@ -611,48 +611,14 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
 
   EXPECT_CALL(*promos_manager_,
               DeregisterPromo(promos_manager::Promo::AccountSwitching));
-  signin::SuppressAccountSwitchingReversePair(*profile_->GetPrefs(),
-                                              target.gaiaId, primary.gaiaId);
+  signin::RecordAccountSwitchingPromoExplicitlyDismissed(
+      *profile_->GetPrefs(), primary.gaiaId, target.gaiaId);
+  signin::RecordAccountSwitchingPromoExplicitlyDismissed(
+      *profile_->GetPrefs(), primary.gaiaId, target.gaiaId);
 }
 
-// Tests that the promo is not registered for a suppressed reverse pair, even
-// 60 days after the switch.
-TEST_F(AccountSwitchingPromoProfileAgentTest,
-       SwitchingAccountsPermanentlySuppressesReversePair) {
-  FakeSystemIdentity* primary = [FakeSystemIdentity fakeIdentity1];
-  FakeSystemIdentity* target = [FakeSystemIdentity fakeIdentity2];
-  FakeSystemIdentityManager* system_identity_manager =
-      FakeSystemIdentityManager::FromSystemIdentityManager(
-          GetApplicationContext()->GetSystemIdentityManager());
-  system_identity_manager->AddIdentity(primary);
-  system_identity_manager->AddIdentity(target);
-
-  // Sign into `target` first, then switch to `primary`.
-  authentication_service_->SignIn(target,
-                                  signin_metrics::AccessPoint::kStartPage);
-  authentication_service_->SignOut(signin_metrics::ProfileSignout::kTest);
-  authentication_service_->SignIn(primary,
-                                  signin_metrics::AccessPoint::kStartPage);
-  signin::SuppressAccountSwitchingReversePair(*profile_->GetPrefs(),
-                                              target.gaiaId, primary.gaiaId);
-  SetNotSupervised(primary);
-
-  signin::AccountPreviewDataService::AccountPreviewPreference pref{
-      .gaia_id = target.gaiaId};
-  test_preview_service_->SetPreferredAccountForSwitching(pref);
-
-  // Even 60 days later, prompting (`primary` -> `target`) remains suppressed.
-  task_environment_.FastForwardBy(base::Days(60));
-  EXPECT_CALL(*promos_manager_, RegisterPromoForSingleDisplay(testing::_))
-      .Times(0);
-  EXPECT_CALL(*promos_manager_,
-              DeregisterPromo(promos_manager::Promo::AccountSwitching))
-      .Times(testing::AtLeast(1));
-  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
-}
-
-// Tests that removing an account from the device deletes its reverse pair
-// suppression, so the promo is registered again once it is re-added.
+// Tests that removing an account from the device deletes its pair suppression
+// state, so the promo is registered again once it is re-added.
 TEST_F(AccountSwitchingPromoProfileAgentTest,
        RemovingAccountDeletesPairStateAllowingFreshStartWhenReadded) {
   FakeSystemIdentity* primary = [FakeSystemIdentity fakeIdentity1];
@@ -663,15 +629,13 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
   system_identity_manager->AddIdentity(primary);
   system_identity_manager->AddIdentity(target);
 
-  // Switch `target` -> `primary` so reverse pair (`primary` -> `target`) is
-  // suppressed.
-  authentication_service_->SignIn(target,
-                                  signin_metrics::AccessPoint::kStartPage);
-  authentication_service_->SignOut(signin_metrics::ProfileSignout::kTest);
+  // Dismiss (`primary` -> `target`) twice so the pair is suppressed.
   authentication_service_->SignIn(primary,
                                   signin_metrics::AccessPoint::kStartPage);
-  signin::SuppressAccountSwitchingReversePair(*profile_->GetPrefs(),
-                                              target.gaiaId, primary.gaiaId);
+  signin::RecordAccountSwitchingPromoExplicitlyDismissed(
+      *profile_->GetPrefs(), primary.gaiaId, target.gaiaId);
+  signin::RecordAccountSwitchingPromoExplicitlyDismissed(
+      *profile_->GetPrefs(), primary.gaiaId, target.gaiaId);
   SetNotSupervised(primary);
   task_environment_.FastForwardBy(base::Days(60));
 

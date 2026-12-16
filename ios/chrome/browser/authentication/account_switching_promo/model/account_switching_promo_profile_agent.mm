@@ -384,8 +384,7 @@ BOOL gPromoAlreadyEvaluated = NO;
     return NO;
   }
 
-  // Per-account-pair rules (explicit dismissals cap or reverse-switch
-  // suppression).
+  // Per-account-pair rules.
   return signin::CanShowAccountSwitchingPromo(
       *prefService, primaryIdentity.gaiaId, targetIdentity.gaiaId);
 }

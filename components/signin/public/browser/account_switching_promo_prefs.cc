@@ -43,17 +43,13 @@ namespace {
 //     "<primary_gaia_id>": {
 //       "<target_gaia_id>": {
 //         // Number of times the user tapped "Not now".
-//         "explicit_dismissal_count": 1,
-//         // Set when the user switched from `target` to `primary`.
-//         "suppressed_by_reverse_switch": true
+//         "explicit_dismissal_count": 1
 //       }
 //     }
 //   }
 // }
 constexpr char kPairsDictKey[] = "pairs";
 constexpr char kPairExplicitDismissalCountKey[] = "explicit_dismissal_count";
-constexpr char kPairSuppressedByReverseSwitchKey[] =
-    "suppressed_by_reverse_switch";
 constexpr char kAcceptedSwitchInfoDictKey[] = "accepted_switch_info";
 constexpr char kLastAcceptedSwitchTimeKey[] = "last_accepted_switch_time";
 constexpr char kSwitchedTargetGaiaIdKey[] = "switched_target_gaia_id";
@@ -107,13 +103,6 @@ bool IsSuppressedByPairRules(const base::DictValue* pairs_dict,
     return false;
   }
 
-  if (pair_dict->FindBool(kPairSuppressedByReverseSwitchKey).value_or(false)) {
-    // The user previously switched away from `target_gaia_id` to
-    // `primary_gaia_id`; do not suggest switching back while both accounts
-    // remain on the device.
-    return true;
-  }
-
   return pair_dict->FindInt(kPairExplicitDismissalCountKey).value_or(0) >=
          kMaxPairExplicitDismissals;
 }
@@ -144,26 +133,6 @@ bool CanShowAccountSwitchingPromo(const PrefService& profile_prefs,
       profile_prefs.GetDict(kAccountSwitchingPromoStatePref);
   return !IsSuppressedByPairRules(state_dict.FindDict(kPairsDictKey),
                                   primary_gaia_id, target_gaia_id);
-}
-
-void SuppressAccountSwitchingReversePair(PrefService& profile_prefs,
-                                         const GaiaId& previous_primary_gaia_id,
-                                         const GaiaId& new_primary_gaia_id) {
-  CHECK(!previous_primary_gaia_id.empty(), base::NotFatalUntil::M170);
-  CHECK(!new_primary_gaia_id.empty(), base::NotFatalUntil::M170);
-  CHECK_NE(previous_primary_gaia_id, new_primary_gaia_id,
-           base::NotFatalUntil::M170);
-  if (previous_primary_gaia_id.empty() || new_primary_gaia_id.empty() ||
-      previous_primary_gaia_id == new_primary_gaia_id) {
-    return;
-  }
-
-  ScopedDictPrefUpdate update(&profile_prefs, kAccountSwitchingPromoStatePref);
-  // User switched from `previous_primary_gaia_id` (Account B) to
-  // `new_primary_gaia_id` (Account A): suppress reverse pair (A -> B) until one
-  // of the accounts is removed from the device.
-  EnsurePairDict(*update, new_primary_gaia_id, previous_primary_gaia_id)
-      .Set(kPairSuppressedByReverseSwitchKey, true);
 }
 
 void DeleteAccountSwitchingPromoStateForRemovedAccounts(

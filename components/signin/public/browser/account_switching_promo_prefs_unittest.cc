@@ -48,17 +48,6 @@ TEST_F(AccountSwitchingPromoPrefsTest, InitiallyAllowed) {
       CanShowAccountSwitchingPromo(pref_service(), account_a_, account_b_));
 }
 
-TEST_F(AccountSwitchingPromoPrefsTest, SwitchingAccountsSuppressesReversePair) {
-  // User switches from Account B to Account A.
-  SuppressAccountSwitchingReversePair(pref_service(), account_b_, account_a_);
-
-  // Reverse pair (A -> B) is suppressed, whereas (A -> C) is allowed.
-  EXPECT_FALSE(
-      CanShowAccountSwitchingPromo(pref_service(), account_a_, account_b_));
-  EXPECT_TRUE(
-      CanShowAccountSwitchingPromo(pref_service(), account_a_, account_c_));
-}
-
 // Tests that explicitly dismissing the account switching promo twice for a
 // specific (`account_a_`, `account_b_`) pair suppresses that pair from being
 // shown, while other pairs and the reverse direction (`account_b_`,
@@ -140,50 +129,6 @@ TEST_F(AccountSwitchingPromoPrefsTest,
   // Remove primary Account A from the device; B remains active.
   DeleteAccountSwitchingPromoStateForRemovedAccounts(pref_service(),
                                                      {account_b_});
-
-  EXPECT_TRUE(
-      CanShowAccountSwitchingPromo(pref_service(), account_a_, account_b_));
-}
-
-// Tests that removing the primary account of a pair deletes its reverse switch
-// suppression, while preserving suppression of pairs where both accounts
-// remain on the device.
-TEST_F(AccountSwitchingPromoPrefsTest,
-       RemovingPrimaryAccountDeletesReverseSwitchSuppression) {
-  // User switches from Account B to Account A, suppressing (A -> B).
-  SuppressAccountSwitchingReversePair(pref_service(), account_b_, account_a_);
-  // User switches from Account D to Account C, suppressing (C -> D).
-  SuppressAccountSwitchingReversePair(pref_service(), account_d_, account_c_);
-
-  ASSERT_FALSE(
-      CanShowAccountSwitchingPromo(pref_service(), account_a_, account_b_));
-  ASSERT_FALSE(
-      CanShowAccountSwitchingPromo(pref_service(), account_c_, account_d_));
-
-  // Remove Account A from the device; B, C, and D remain active.
-  DeleteAccountSwitchingPromoStateForRemovedAccounts(
-      pref_service(), {account_b_, account_c_, account_d_});
-
-  // Reverse pair (A -> B) is cleared since primary Account A was removed.
-  EXPECT_TRUE(
-      CanShowAccountSwitchingPromo(pref_service(), account_a_, account_b_));
-  // Unaffected reverse pair (C -> D) remains suppressed.
-  EXPECT_FALSE(
-      CanShowAccountSwitchingPromo(pref_service(), account_c_, account_d_));
-}
-
-// Tests that removing the target account of a reverse suppressed pair deletes
-// its suppression.
-TEST_F(AccountSwitchingPromoPrefsTest,
-       RemovingTargetAccountDeletesReverseSwitchSuppression) {
-  // User switches from Account B to Account A, suppressing (A -> B).
-  SuppressAccountSwitchingReversePair(pref_service(), account_b_, account_a_);
-  ASSERT_FALSE(
-      CanShowAccountSwitchingPromo(pref_service(), account_a_, account_b_));
-
-  // Remove target Account B from the device; A remains active.
-  DeleteAccountSwitchingPromoStateForRemovedAccounts(pref_service(),
-                                                     {account_a_});
 
   EXPECT_TRUE(
       CanShowAccountSwitchingPromo(pref_service(), account_a_, account_b_));

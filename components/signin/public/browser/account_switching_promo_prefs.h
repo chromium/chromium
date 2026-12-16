@@ -31,21 +31,12 @@ void RegisterAccountSwitchingPromoProfilePrefs(PrefRegistrySimple* registry);
 
 // Returns whether the account switching promo may be shown for the
 // (`primary_gaia_id`, `target_gaia_id`) pair. Applies the per-account-pair
-// rules (reverse-switch suppression and a cap of 2 explicit dismissals). Global
-// cooldowns and caps are enforced by Feature Engagement Tracker.
+// rules (a cap of 2 explicit dismissals). Global cooldowns and caps are
+// enforced by Feature Engagement Tracker.
 // On iOS, `profile_prefs` must be the personal profile's `PrefService`.
 bool CanShowAccountSwitchingPromo(const PrefService& profile_prefs,
                                   const GaiaId& primary_gaia_id,
                                   const GaiaId& target_gaia_id);
-
-// Suppresses the reverse pair
-// `(new_primary_gaia_id, previous_primary_gaia_id)` when the user switches from
-// `previous_primary_gaia_id` to `new_primary_gaia_id` (until one of the
-// accounts is removed from the device). On iOS, `profile_prefs` must be the
-// personal profile's `PrefService`.
-void SuppressAccountSwitchingReversePair(PrefService& profile_prefs,
-                                         const GaiaId& previous_primary_gaia_id,
-                                         const GaiaId& new_primary_gaia_id);
 
 // Deletes any stored per-pair or retention state referencing accounts absent
 // from `active_gaia_ids`. `active_gaia_ids` is expected to be the complete set
@@ -68,9 +59,7 @@ void RecordAccountSwitchingPromoExplicitlyDismissed(
 
 // Must be called after an account switch initiated from the account switching
 // promo to `switched_target_gaia_id` has succeeded. Records the acceptance
-// timestamp and target account to evaluate 24-hour retention later. Reverse
-// pair suppression is recorded separately via
-// `SuppressAccountSwitchingReversePair()` when the switch is performed. On iOS,
+// timestamp and target account to evaluate 24-hour retention later. On iOS,
 // `profile_prefs` must be the personal profile's `PrefService`.
 void RecordAccountSwitchingPromoAccepted(PrefService& profile_prefs,
                                          const GaiaId& switched_target_gaia_id);
