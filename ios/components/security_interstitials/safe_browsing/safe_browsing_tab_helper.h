@@ -119,12 +119,6 @@ class SafeBrowsingTabHelper
     // navigations occurred before the URL check has finished.
     bool IsQueryStale(const SafeBrowsingQueryManager::Query& query);
 
-    // Decides if a page is reloaded on commit. Returns the URL to reload if an
-    // async check is completed while an unsafe query is in the
-    // `to_be_committed_redirect_chain_`. This also clears
-    // `reload_url_on_commit_`.
-    std::optional<GURL> TakeReloadUrlOnCommit();
-
     // Returns whether a query contained in `query_data` is still relevant. May
     // return false if navigations occurred before the URL check has finished.
     bool IsQueryStale(const SafeBrowsingQueryManager::QueryData& query_data);
@@ -240,6 +234,11 @@ class SafeBrowsingTabHelper
       bool has_async_check = false;
       bool sync_check_complete = false;
       bool async_check_complete = false;
+      // Set when an async check decides this URL is unsafe after its response
+      // callback has already run or before a response callback is stored, so
+      // that the interstitial is shown by reloading once the navigation
+      // commits.
+      bool reload_on_commit = false;
 
       // The time at which a navigation was delayed waiting for the result of
       // this query.
@@ -300,6 +299,12 @@ class SafeBrowsingTabHelper
     MainFrameUrlQuery* GetUnansweredQueryForRedirectChain(
         RedirectChain redirect_chain,
         const SafeBrowsingQueryManager::QueryData& query_data);
+
+    // Returns the uncommitted query matching `query` across the to-be-committed
+    // and pending main-frame query state, regardless of whether its async check
+    // has already been marked complete, or null if it has been cleared.
+    MainFrameUrlQuery* FindUncommittedQuery(
+        const SafeBrowsingQueryManager::Query& query);
 
     // Returns whether the navigation described by `request_info` to
     // `request_url` is a reload or back/forward load issued while Safe
@@ -424,7 +429,6 @@ class SafeBrowsingTabHelper
     // retained from superseded committed documents across renderer-initiated,
     // same-origin cross-document navigations.
     std::map<size_t, GURL> superseded_committed_async_queries_;
-    std::optional<GURL> reload_url_on_commit_;
     // The navigation ID of the navigation that populated
     // `committed_redirect_chain_`, if any.
     std::optional<int64_t> committed_navigation_id_;

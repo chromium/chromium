@@ -60,7 +60,9 @@ class SafeBrowsingClient : public KeyedService {
   // Returns a boolean to indicate if the `web_state` cancelled should display
   // an error page. If the `web_state` is prerendered, logic shouldn't display
   // an error page since displaying an error page for a prerendered web state
-  // may cause a crash.
+  // may cause a crash. Implementations may synchronously destroy `web_state`
+  // (e.g., when cancelling a prerender), so callers must guard subsequent
+  // access to `web_state` or objects owned by it with a `WeakPtr`.
   // `web_state` The associated web state.
   // `url` The url which was cancelled.
   virtual bool OnMainFrameUrlQueryCancellationDecided(web::WebState* web_state,

@@ -54,7 +54,10 @@ bool FakeSafeBrowsingClient::OnMainFrameUrlQueryCancellationDecided(
     web::WebState* web_state,
     const GURL& url) {
   main_frame_cancellation_decided_called_ = true;
-  return main_frame_cancellation_decided_called_;
+  if (on_main_frame_cancellation_decided_callback_) {
+    std::move(on_main_frame_cancellation_decided_callback_).Run();
+  }
+  return should_display_error_on_cancellation_;
 }
 
 bool FakeSafeBrowsingClient::ShouldForceSyncRealTimeUrlChecks() const {

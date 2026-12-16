@@ -5,6 +5,7 @@
 #ifndef IOS_COMPONENTS_SECURITY_INTERSTITIALS_SAFE_BROWSING_FAKE_SAFE_BROWSING_CLIENT_H_
 #define IOS_COMPONENTS_SECURITY_INTERSTITIALS_SAFE_BROWSING_FAKE_SAFE_BROWSING_CLIENT_H_
 
+#import "base/functional/callback.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/scoped_refptr.h"
 #import "base/run_loop.h"
@@ -45,6 +46,20 @@ class FakeSafeBrowsingClient : public SafeBrowsingClient {
   // Controls the return value of `ShouldBlockUnsafeResource`.
   void set_should_block_unsafe_resource(bool should_block_unsafe_resource) {
     should_block_unsafe_resource_ = should_block_unsafe_resource;
+  }
+
+  // Controls the return value of `OnMainFrameUrlQueryCancellationDecided`.
+  void set_should_display_error_on_cancellation(
+      bool should_display_error_on_cancellation) {
+    should_display_error_on_cancellation_ =
+        should_display_error_on_cancellation;
+  }
+
+  // Sets a callback invoked inside `OnMainFrameUrlQueryCancellationDecided`
+  // before returning `should_display_error_on_cancellation_`.
+  void set_on_main_frame_cancellation_decided_callback(
+      base::OnceClosure callback) {
+    on_main_frame_cancellation_decided_callback_ = std::move(callback);
   }
 
   // Controls the return value of `GetRealTimeUrlLookupService`.
@@ -135,6 +150,8 @@ class FakeSafeBrowsingClient : public SafeBrowsingClient {
       v5_get_hash_protocol_manager_ = nullptr;
 
   bool should_block_unsafe_resource_ = false;
+  bool should_display_error_on_cancellation_ = true;
+  base::OnceClosure on_main_frame_cancellation_decided_callback_;
   bool main_frame_cancellation_decided_called_ = false;
   bool should_force_sync_real_time_url_checks_ = false;
   bool on_security_interstitial_shown_called_ = false;
