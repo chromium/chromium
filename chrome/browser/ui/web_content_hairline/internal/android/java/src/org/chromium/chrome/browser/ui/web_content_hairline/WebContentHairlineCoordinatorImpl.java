@@ -4,16 +4,17 @@
 
 package org.chromium.chrome.browser.ui.web_content_hairline;
 
+import android.content.res.Resources;
 import android.transition.ChangeBounds;
 import android.transition.Fade;
 import android.transition.Transition;
-import android.view.View;
 import android.view.ViewGroup.MarginLayoutParams;
 import android.view.ViewStub;
 
 import com.google.errorprone.annotations.DoNotMock;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker.TopControlType;
@@ -24,9 +25,12 @@ import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.AnchorSide;
 import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.SideUiId;
 import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.SideUiSpecs;
 import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.UiUpdateRequest;
+import org.chromium.chrome.browser.ui.side_ui.SideUiObserver;
 import org.chromium.chrome.browser.ui.side_ui.SideUiStateProvider;
 import org.chromium.chrome.browser.ui.side_ui.ViewMarginAdjusterForSideUi;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 
 /** Implementation of {@link WebContentHairlineCoordinator}. */
@@ -38,10 +42,15 @@ import java.util.Set;
     private final BrowserControlsStateProvider mBrowserControlsStateProvider;
     private final SideUiStateProvider mSideUiStateProvider;
     private final IncognitoStateProvider mIncognitoStateProvider;
+    private final TopControlsStacker mTopControlsStacker;
+    private final WebContentHairlineContainer mWebContentHairlineContainer;
 
-    private final WebContentHairlineControlsObserver mWebContentHairlineControlsObserver;
-    private final WebContentHairlineAdjuster mWebContentHairlineAdjuster;
-    private final WebContentHairlineIncognitoObserver mWebContentHairlineIncognitoObserver;
+    private final BrowserControlsStateProvider.Observer mBrowserControlsObserver;
+    private final SideUiObserver mSideUiObserver;
+    private final IncognitoStateObserver mIncognitoStateObserver;
+
+    private @Nullable WebContentPaneFrameSpec mLastSinglePaneSpec;
+    private float mLastDensity;
 
     /**
      * Creates a {@link WebContentHairlineCoordinatorImpl}.
@@ -63,56 +72,144 @@ import java.util.Set;
         mBrowserControlsStateProvider = browserControlsStateProvider;
         mSideUiStateProvider = sideUiStateProvider;
         mIncognitoStateProvider = incognitoStateProvider;
+        mTopControlsStacker = topControlsStacker;
 
         webContentHairlineContainerStub.setLayoutResource(R.layout.web_content_hairline_container);
-        WebContentHairlineContainer webContentHairlineContainer =
+        mWebContentHairlineContainer =
                 (WebContentHairlineContainer) webContentHairlineContainerStub.inflate();
 
-        Runnable updateWebContentHairlineContainerRunnable =
-                () ->
-                        updateWebContentHairlineContainer(
-                                browserControlsStateProvider,
-                                sideUiStateProvider,
-                                webContentHairlineContainer,
-                                topControlsStacker);
+        mBrowserControlsObserver =
+                new BrowserControlsStateProvider.Observer() {
+                    @Override
+                    public void onTopControlsHeightChanged(
+                            int topControlsHeight, int topControlsMinHeight) {
+                        updateWebContentHairlineContainer();
+                    }
 
-        mWebContentHairlineControlsObserver =
-                new WebContentHairlineControlsObserver(updateWebContentHairlineContainerRunnable);
-        browserControlsStateProvider.addObserver(mWebContentHairlineControlsObserver);
+                    @Override
+                    public void onControlsOffsetChanged(
+                            int topOffset,
+                            int topControlsMinHeightOffset,
+                            boolean topControlsMinHeightChanged,
+                            int bottomOffset,
+                            int bottomControlsMinHeightOffset,
+                            boolean bottomControlsMinHeightChanged,
+                            boolean requestNewFrame,
+                            boolean isVisibilityForced) {
+                        updateWebContentHairlineContainer();
+                    }
+                };
+        mBrowserControlsStateProvider.addObserver(mBrowserControlsObserver);
 
-        mWebContentHairlineAdjuster =
-                new WebContentHairlineAdjuster(
-                        sideUiStateProvider,
-                        webContentHairlineContainer,
-                        updateWebContentHairlineContainerRunnable);
-        sideUiStateProvider.addObserver(mWebContentHairlineAdjuster);
+        mSideUiObserver =
+                new ViewMarginAdjusterForSideUi(mWebContentHairlineContainer) {
+                    @Override
+                    public Set<Transition> createTransitions() {
+                        return Set.of(new ChangeBounds(), new Fade());
+                    }
 
-        mWebContentHairlineIncognitoObserver =
-                new WebContentHairlineIncognitoObserver(webContentHairlineContainer);
-        mIncognitoStateProvider.addIncognitoStateObserverAndTrigger(
-                mWebContentHairlineIncognitoObserver);
+                    @Override
+                    public void onSideUiSpecsChangeCompleted(
+                            SideUiSpecs sideUiSpecs, UiUpdateRequest request) {
+                        updateWebContentHairlineContainer();
+                    }
+                };
+        mSideUiStateProvider.addObserver(mSideUiObserver);
 
-        updateWebContentHairlineContainerRunnable.run();
+        mIncognitoStateObserver = mWebContentHairlineContainer::setIncognitoState;
+        mIncognitoStateProvider.addIncognitoStateObserverAndTrigger(mIncognitoStateObserver);
+
+        updateWebContentHairlineContainer();
     }
 
     @Override
     public void destroy() {
-        mBrowserControlsStateProvider.removeObserver(mWebContentHairlineControlsObserver);
-        mSideUiStateProvider.removeObserver(mWebContentHairlineAdjuster);
-        mIncognitoStateProvider.removeObserver(mWebContentHairlineIncognitoObserver);
+        mBrowserControlsStateProvider.removeObserver(mBrowserControlsObserver);
+        mSideUiStateProvider.removeObserver(mSideUiObserver);
+        mIncognitoStateProvider.removeObserver(mIncognitoStateObserver);
     }
 
     /**
-     * Updates the {@link WebContentHairlineContainer}'s top margin and top hairline visibility to
-     * account for the current top controls and side UI state.
+     * Updates the {@link WebContentHairlineContainer}'s pane frames and top margin to account for
+     * the current top controls and side UI state.
      */
-    private static void updateWebContentHairlineContainer(
-            BrowserControlsStateProvider browserControlsStateProvider,
-            SideUiStateProvider sideUiStateProvider,
-            WebContentHairlineContainer webContentHairlineContainer,
-            TopControlsStacker topControlsStacker) {
+    private void updateWebContentHairlineContainer() {
+        boolean isAnySideUiShowing = mSideUiStateProvider.isAnySideUiShowing();
+        SideUiSpecs sideUiSpecs = mSideUiStateProvider.getCurrentSideUiSpecs();
+        boolean isLeftShowing =
+                sideUiSpecs != null && sideUiSpecs.getReservedWidth(AnchorSide.LEFT) != 0;
+        boolean isRightShowing =
+                sideUiSpecs != null && sideUiSpecs.getReservedWidth(AnchorSide.RIGHT) != 0;
+
+        if (!isAnySideUiShowing && !isLeftShowing && !isRightShowing) {
+            clearPaneFrames();
+            return;
+        }
+
+        int topVisibleContentOffset = getSinglePaneTopVisibleContentOffset();
+        boolean drawTopEdge =
+                ChromeFeatureList.sSidePanelTopHairlineRefactorAndroid.isEnabled()
+                        && topVisibleContentOffset != 0
+                        && isAnySideUiShowing;
+        boolean isVtShowing = mSideUiStateProvider.isSideUiShowing(SideUiId.VERTICAL_TABS);
+        // TODO(crbug.com/525353575): Determine the innermost side UI to figure out which
+        //  corner to show when supporting VT and SP on the same side.
+        boolean drawLeftEdge = isLeftShowing && !isVtShowing;
+        boolean drawRightEdge = isRightShowing;
+        boolean showBottomLeftVtCorner = isLeftShowing && isVtShowing;
+        applySinglePaneSpecIfChanged(
+                mWebContentHairlineContainer,
+                drawTopEdge,
+                drawLeftEdge,
+                drawRightEdge,
+                showBottomLeftVtCorner);
+
+        // Avoid redundant layout passes on per-frame browser controls scroll updates.
+        if (isAnySideUiShowing) {
+            updateTopMarginIfChanged(mWebContentHairlineContainer, topVisibleContentOffset);
+        }
+    }
+
+    private void applySinglePaneSpecIfChanged(
+            WebContentHairlineContainer container,
+            boolean drawTopEdge,
+            boolean drawLeftEdge,
+            boolean drawRightEdge,
+            boolean showBottomLeftVtCorner) {
+        Resources res = container.getResources();
+        float density = res.getDisplayMetrics().density;
+        if (mLastSinglePaneSpec != null
+                && mLastSinglePaneSpec.shouldDrawTopEdge() == drawTopEdge
+                && mLastSinglePaneSpec.shouldDrawLeftEdge() == drawLeftEdge
+                && mLastSinglePaneSpec.shouldDrawRightEdge() == drawRightEdge
+                && mLastSinglePaneSpec.shouldUseRailSurfaceForBottomLeft() == showBottomLeftVtCorner
+                && mLastDensity == density) {
+            return;
+        }
+
+        float cornerRadiusPx = res.getDimension(R.dimen.rounded_corner_radius);
+        float bottomLeftCornerRadiusPx =
+                res.getDimension(R.dimen.bottom_left_rounded_corner_radius);
+        WebContentPaneFrameSpec singlePaneSpec =
+                WebContentPaneFrameSpec.forSinglePane(
+                        drawTopEdge,
+                        drawLeftEdge,
+                        drawRightEdge,
+                        /* topLeftRadiusPx= */ drawLeftEdge ? cornerRadiusPx : 0f,
+                        /* topRightRadiusPx= */ drawRightEdge ? cornerRadiusPx : 0f,
+                        /* bottomLeftRadiusPx= */ showBottomLeftVtCorner
+                                ? bottomLeftCornerRadiusPx
+                                : 0f,
+                        /* useRailSurfaceForBottomLeft= */ showBottomLeftVtCorner);
+        mLastSinglePaneSpec = singlePaneSpec;
+        mLastDensity = density;
+        container.setPaneFrames(
+                singlePaneSpec.isEmpty() ? Collections.emptyList() : List.of(singlePaneSpec));
+    }
+
+    private int getSinglePaneTopVisibleContentOffset() {
         int topVisibleContentOffset =
-                (int) browserControlsStateProvider.getTopVisibleContentOffset();
+                (int) mBrowserControlsStateProvider.getTopVisibleContentOffset();
 
         // When the bookmarks bar is showing, its layer bakes in the hairline height, causing the
         // visible content offset to extend past the top of the hairline. Subtract the hairline
@@ -122,142 +219,23 @@ import java.util.Set;
         // TODO(crbug.com/532218047): Once the toolbar refactor is complete, this logic should be
         //  safe to remove.
         if (!ChromeFeatureList.sToolbarProgressBarRefactor.isEnabled()
-                && topControlsStacker.isLayerAtBottom(TopControlType.BOOKMARK_BAR)) {
-            int hairlineHeight = browserControlsStateProvider.getTopControlsHairlineHeight();
+                && mTopControlsStacker.isLayerAtBottom(TopControlType.BOOKMARK_BAR)) {
+            int hairlineHeight = mBrowserControlsStateProvider.getTopControlsHairlineHeight();
             topVisibleContentOffset = Math.max(0, topVisibleContentOffset - hairlineHeight);
         }
-
-        // Hides the top hairline, if needed.
-        boolean isAnySideUiShowing = sideUiStateProvider.isAnySideUiShowing();
-        boolean hideTopHairline =
-                !ChromeFeatureList.sSidePanelTopHairlineRefactorAndroid.isEnabled()
-                        || topVisibleContentOffset == 0
-                        || !isAnySideUiShowing;
-        webContentHairlineContainer
-                .getTopHairline()
-                .setVisibility(hideTopHairline ? View.INVISIBLE : View.VISIBLE);
-
-        // Adjusts the top margin based on how far the content is offset. Setting the layout params
-        // requests a layout pass, and this runs on every browser controls offset change (e.g. each
-        // frame while scrolling), so skip it when the margin wouldn't change, or when no side UI is
-        // showing and all hairlines are hidden. The side UI observer re-runs this update once a
-        // side UI shows.
-        MarginLayoutParams layoutParams =
-                (MarginLayoutParams) webContentHairlineContainer.getLayoutParams();
-        if (!isAnySideUiShowing || layoutParams.topMargin == topVisibleContentOffset) return;
-        layoutParams.topMargin = topVisibleContentOffset;
-        webContentHairlineContainer.setLayoutParams(layoutParams);
+        return topVisibleContentOffset;
     }
 
-    /**
-     * Implementation of {@link BrowserControlsStateProvider.Observer} that updates the height of
-     * the side hairlines and the visibility of the top hairline based on top controls changes.
-     */
-    private static final class WebContentHairlineControlsObserver
-            implements BrowserControlsStateProvider.Observer {
-
-        private final Runnable mUpdateWebContentHairlineContainerRunnable;
-
-        WebContentHairlineControlsObserver(Runnable updateWebContentHairlineContainerRunnable) {
-            mUpdateWebContentHairlineContainerRunnable = updateWebContentHairlineContainerRunnable;
-        }
-
-        @Override
-        public void onTopControlsHeightChanged(int topControlsHeight, int topControlsMinHeight) {
-            mUpdateWebContentHairlineContainerRunnable.run();
-        }
-
-        @Override
-        public void onControlsOffsetChanged(
-                int topOffset,
-                int topControlsMinHeightOffset,
-                boolean topControlsMinHeightChanged,
-                int bottomOffset,
-                int bottomControlsMinHeightOffset,
-                boolean bottomControlsMinHeightChanged,
-                boolean requestNewFrame,
-                boolean isVisibilityForced) {
-            mUpdateWebContentHairlineContainerRunnable.run();
-        }
+    private void clearPaneFrames() {
+        mLastSinglePaneSpec = null;
+        mWebContentHairlineContainer.setPaneFrames(Collections.emptyList());
     }
 
-    /**
-     * Extension of {@link ViewMarginAdjusterForSideUi} that also sets the {@link
-     * WebContentHairlineContainer}'s hairline visibility.
-     */
-    private static final class WebContentHairlineAdjuster extends ViewMarginAdjusterForSideUi {
-
-        private final SideUiStateProvider mSideUiStateProvider;
-        private final WebContentHairlineContainer mWebContentHairlineContainer;
-        private final Runnable mUpdateWebContentHairlineContainerRunnable;
-
-        WebContentHairlineAdjuster(
-                SideUiStateProvider sideUiStateProvider,
-                WebContentHairlineContainer webContentHairlineContainer,
-                Runnable updateWebContentHairlineContainerRunnable) {
-            super(webContentHairlineContainer);
-
-            mSideUiStateProvider = sideUiStateProvider;
-            mWebContentHairlineContainer = webContentHairlineContainer;
-            mUpdateWebContentHairlineContainerRunnable = updateWebContentHairlineContainerRunnable;
-        }
-
-        @Override
-        public Set<Transition> createTransitions() {
-            return Set.of(new ChangeBounds(), new Fade());
-        }
-
-        @Override
-        public void onSideUiSpecsChangeCompleted(SideUiSpecs sideUiSpecs, UiUpdateRequest request) {
-            // TODO(crbug.com/525353575): Determine the innermost side UI to figure out which
-            //  corner to show when supporting VT and SP on the same side.
-            boolean isLeftShowing = sideUiSpecs.getReservedWidth(AnchorSide.LEFT) != 0;
-            boolean isVtShowing = mSideUiStateProvider.isSideUiShowing(SideUiId.VERTICAL_TABS);
-
-            int leftHairlineVisibility =
-                    (isLeftShowing && !isVtShowing) ? View.VISIBLE : View.INVISIBLE;
-            mWebContentHairlineContainer.getLeftHairline().setVisibility(leftHairlineVisibility);
-            mWebContentHairlineContainer
-                    .getTopLeftRoundedCorner()
-                    .setVisibility(leftHairlineVisibility);
-
-            int leftBottomCornerVisibility =
-                    (isLeftShowing && isVtShowing) ? View.VISIBLE : View.INVISIBLE;
-            mWebContentHairlineContainer
-                    .getBottomLeftRoundedCorner()
-                    .setVisibility(leftBottomCornerVisibility);
-
-            int rightHairlineVisibility =
-                    sideUiSpecs.getReservedWidth(AnchorSide.RIGHT) == 0
-                            ? View.INVISIBLE
-                            : View.VISIBLE;
-            mWebContentHairlineContainer.getRightHairline().setVisibility(rightHairlineVisibility);
-            mWebContentHairlineContainer
-                    .getTopRightRoundedCorner()
-                    .setVisibility(rightHairlineVisibility);
-
-            // The top hairline's visibility depends on whether any side UI is showing, so it needs
-            // to be refreshed whenever the side UI specs change.
-            mUpdateWebContentHairlineContainerRunnable.run();
-        }
-    }
-
-    /**
-     * Implementation of {@link IncognitoStateObserver} that updates the colors of the hairlines and
-     * rounded corners when incognito mode changes.
-     */
-    private static final class WebContentHairlineIncognitoObserver
-            implements IncognitoStateObserver {
-        private final WebContentHairlineContainer mWebContentHairlineContainer;
-
-        WebContentHairlineIncognitoObserver(
-                WebContentHairlineContainer webContentHairlineContainer) {
-            mWebContentHairlineContainer = webContentHairlineContainer;
-        }
-
-        @Override
-        public void onIncognitoStateChanged(boolean isIncognito) {
-            mWebContentHairlineContainer.setIncognitoState(isIncognito);
-        }
+    private static void updateTopMarginIfChanged(
+            WebContentHairlineContainer container, int topMargin) {
+        MarginLayoutParams layoutParams = (MarginLayoutParams) container.getLayoutParams();
+        if (layoutParams.topMargin == topMargin) return;
+        layoutParams.topMargin = topMargin;
+        container.setLayoutParams(layoutParams);
     }
 }
