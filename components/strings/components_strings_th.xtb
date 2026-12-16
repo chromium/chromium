@@ -3063,6 +3063,7 @@
 <translation id="6060009363608157444">โหมด DnsOverHttps ไม่ถูกต้อง</translation>
 <translation id="6062405040252994646">เครื่องมือ</translation>
 <translation id="6062937464449575061">ยกเลิกการติดตามราคา</translation>
+<translation id="6067868180164676527"><ph name="DOCUMENT_TITLE" />, <ph name="DOCUMENT_DETAILS" />, <ph name="SHORT_URL" /></translation>
 <translation id="6069343053547121389">ถามคำถามเกี่ยวกับแท็บนี้ด้วยโหมด AI</translation>
 <translation id="6070432475334343308">ไม่ได้อัปโหลดไฟล์อย่างน้อย 1 รายการไปยัง <ph name="FOLDER_NAME" /> ใน <ph name="CLOUD_PROVIDER" /></translation>
 <translation id="6071503852498277813">บริการโปรแกรมแยกวิเคราะห์บุ๊กมาร์กเนื้อหา</translation>
@@ -3300,6 +3301,7 @@
 <translation id="6446608382365791566">เพิ่มข้อมูลเพิ่มเติม</translation>
 <translation id="6447842834002726250">คุกกี้</translation>
 <translation id="6448371595882710519">ดูข้อมูลเพิ่มเติมเกี่ยวกับการควบคุมข้อมูล</translation>
+<translation id="6449111415641327648">ถามคำถามของคุณเอง</translation>
 <translation id="6450077999570164268">Quarto</translation>
 <translation id="6450212216969386944">Envelope Chou 40</translation>
 <translation id="6451458296329894277">ยืนยันการส่งแบบฟอร์มอีกครั้ง</translation>

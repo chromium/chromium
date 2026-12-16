@@ -2611,6 +2611,7 @@
 <translation id="3786224729726357296"><ph name="SITE" /> සඳහා වන අඩවි දත්ත සහ අවසර මකන්න</translation>
 <translation id="3786890785076278600">ස්ථිතික රේඛාව</translation>
 <translation id="3787434344076711519">පරිවර්තනය සඳහා රැඳී සිටිමින්</translation>
+<translation id="378881628763859478">ඔබේ මීළඟ රැස්වීම හෙට <ph name="START_TIME" />ට වේ</translation>
 <translation id="3789432704615470433">SharePoint සහ OneDrive ගොනු</translation>
 <translation id="3789493399245366422">පූර්ණ තිරය, පූර්ණ-තිරය, උපරිම කිරීම, බාධාවකින් තොර, මෙවලම් තීරුව සඟවන්න, ඉදිරිපත් කිරීම, F11</translation>
 <translation id="3789841737615482174">ස්ථාපනය</translation>
@@ -2892,6 +2893,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">සැකසීම් සුරකින ලදී. සමමුහුර්ත කිරීම ආරම්භ විය.</translation>
+<translation id="4090539374356483788">අද රැස්වීම් නැත</translation>
 <translation id="4091346685368677743">පද්ධති ශ්‍රව්‍ය සමග බෙදා ගන්න. ප්‍රතිපෝෂණය වැළැක්වීමට මෙම උපාංගය නිහඬ කරනු ඇත.</translation>
 <translation id="4092709865241032354">Google මුරපද කළමනාකරුට ඔබේ පුරනය වීමේ තතු සුරැකීමට උදවු කිරීම සඳහා, මෙම අඩවිය සඳහා ඔබේ පරිශීලක නාමය එක් කරන්න</translation>
 <translation id="4093955363990068916">දේශීය ගොනුව:</translation>
@@ -4025,6 +4027,7 @@
 <translation id="5357010010552553606">පූර්ණ තිරයට ස්වයංක්‍රීයව ඇතුළු වීමට ඉඩ නොදෙනු ලැබේ</translation>
 <translation id="5359910752122114278">1 ප්‍රතිඑලයක්</translation>
 <translation id="5359944933953785675">ටැබ <ph name="NUM" /></translation>
+<translation id="5361178654165527562">ඉදිරි දින 7 සඳහා රැස්වීම් මෙහි පෙන්වයි</translation>
 <translation id="5362741141255528695">පුද්ගලික යතුරු ගොනුව තෝරන්න.</translation>
 <translation id="536278396489099088">ChromeOS පද්ධති තත්ත්වය සහ වාර්තා</translation>
 <translation id="5362916924854054326">SharePoint සහ OneDrive ගොනු නොපෙන්වන්න</translation>
@@ -5630,6 +5633,7 @@
 <translation id="71200494435060621"><ph name="OWNER_FULL_NAME" /> ලෙස එක්වන්න</translation>
 <translation id="7121728544325372695">ස්මාර්ට් ඩෑෂ්</translation>
 <translation id="7123030151043029868">ගොනු කිහිපයක් ස්වයංක්‍රියව බාගැනීමට ඉඩ දේ</translation>
+<translation id="7123552243137865079">අද සහ හෙට සඳහා රැස්වීම් මෙහි පෙන්වයි</translation>
 <translation id="7124712201233930202">ඔබේ සංවිධානයේ ප්‍රතිපත්ති සපුරා නැත</translation>
 <translation id="7125576351373654452">ඔබේ සියලු උපාංගවල ඔබේ දිගු සහ තවත් දේ ලබා ගැනීමට පුරන්න</translation>
 <translation id="7127980134843952133">බාගැනීමේ ඉතිහාසය</translation>
@@ -6579,6 +6583,7 @@
 <translation id="8160775796528709999">සැකසීම් තුළ සජීවී සිරස්තල සබල කිරීමෙන් ඔබගේ ශ්‍රව්‍ය සහ වීඩියෝ සඳහා සිරස්තල ලබා ගන්න</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">බ්‍රවුස් කිරීම නැවත පටන් ගන්න</translation>
+<translation id="8162119658466024976">ඔබේ මීළඟ රැස්වීම <ph name="DAY" /> <ph name="START_TIME" />ට වේ</translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{පටිත්ත නව කවුළුවට ගෙන යන්න}one{පටිති නව කවුළුවට ගෙන යන්න}other{පටිති නව කවුළුවට ගෙන යන්න}}</translation>
 <translation id="8163152278172770963">පින්තූරය තුළ පින්තූරයට ස්වයංක්‍රීයව ඇතුළු වීමට අඩවිවලට ඉඩ නොදෙන්න</translation>
 <translation id="8163708146810922598">පරණම</translation>

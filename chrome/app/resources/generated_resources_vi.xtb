@@ -2621,6 +2621,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="3786224729726357296">Xoá dữ liệu trang web và quyền của <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Dòng tĩnh</translation>
 <translation id="3787434344076711519">Đang chờ bản dịch</translation>
+<translation id="378881628763859478">Cuộc họp tiếp theo của bạn là vào <ph name="START_TIME" /> ngày mai</translation>
 <translation id="3789432704615470433">Tệp SharePoint và OneDrive</translation>
 <translation id="3789493399245366422">toàn màn hình, xem toàn màn hình, tối đa hoá, mở rộng màn hình, ẩn thanh công cụ, trình chiếu, bản trình bày, F11, fullscreen</translation>
 <translation id="3789841737615482174">Cài đặt</translation>
@@ -2902,6 +2903,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Đã lưu chế độ cài đặt. Đã bắt đầu đồng bộ hóa.</translation>
+<translation id="4090539374356483788">Hôm nay không có cuộc họp nào</translation>
 <translation id="4091346685368677743">Chia sẻ kèm âm thanh hệ thống. Thiết bị này sẽ được tắt tiếng để ngăn tiếng vọng.</translation>
 <translation id="4092709865241032354">Để giúp Trình quản lý mật khẩu của Google lưu thông tin đăng nhập của bạn, hãy thêm tên người dùng cho trang web này</translation>
 <translation id="4093955363990068916">Tệp cục bộ:</translation>
@@ -4035,6 +4037,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="5357010010552553606">Không được tự động chuyển sang chế độ toàn màn hình</translation>
 <translation id="5359910752122114278">1 kết quả</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> Thẻ</translation>
+<translation id="5361178654165527562">Các cuộc họp trong 7 ngày tới sẽ xuất hiện tại đây</translation>
 <translation id="5362741141255528695">Chọn tệp khóa cá nhân.</translation>
 <translation id="536278396489099088">Báo cáo và trạng thái hệ thống của ChromeOS</translation>
 <translation id="5362916924854054326">Không hiển thị tệp SharePoint và OneDrive</translation>
@@ -5639,6 +5642,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="71200494435060621">Tham gia dưới tên <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Dấu gạch ngang thông minh</translation>
 <translation id="7123030151043029868">Được phép tự động tải nhiều tệp xuống</translation>
+<translation id="7123552243137865079">Các cuộc họp trong hôm nay và ngày mai sẽ xuất hiện tại đây</translation>
 <translation id="7124712201233930202">Tệp tải xuống không đáp ứng các chính sách của tổ chức</translation>
 <translation id="7125576351373654452">Đăng nhập để sử dụng các tiện ích và nhiều nội dung khác trên mọi thiết bị của bạn</translation>
 <translation id="7127980134843952133">Nhật ký tải xuống</translation>
@@ -6586,6 +6590,7 @@ Giữ tệp khóa của bạn ở nơi an toàn. Bạn sẽ cần tệp khóa đ
 <translation id="8160775796528709999">Hiển thị phụ đề cho âm thanh và video bằng cách bật tính năng Phụ đề trực tiếp trong phần cài đặt</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Tiếp tục duyệt xem</translation>
+<translation id="8162119658466024976">Cuộc họp tiếp theo của bạn là vào <ph name="START_TIME" /> <ph name="DAY" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Di chuyển thẻ sang cửa sổ mới}other{Di chuyển các thẻ sang cửa sổ mới}}</translation>
 <translation id="8163152278172770963">Không cho phép các trang web tự động chuyển sang chế độ hình trong hình</translation>
 <translation id="8163708146810922598">cũ nhất</translation>

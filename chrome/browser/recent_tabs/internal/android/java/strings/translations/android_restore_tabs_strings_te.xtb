@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">ఎంచుకోబడింది</translation>
 <translation id="1356944128023012143">తాజా రీస్టోర్ వర్క్‌ఫ్లోలో రీస్టోర్ చేయాల్సిన సింక్ అయి ఉన్న పరికరాల లిస్ట్, ఆ పరికరాలలో ఎంచుకున్న ట్యాబ్‌లు మూసివేయబడ్డాయి.</translation>
 <translation id="1816430105422765050">ఈ మెనూ ఐటెమ్‌లోని సింక్ అయి ఉన్న ఇతర పరికరాలకు మారండి.</translation>
+<translation id="2279895109976596821"><ph name="GROUP_TITLE" /> ట్యాబ్ గ్రూప్‌ను ఎంచుకోండి</translation>
 <translation id="2575169127313449202">కింద లిస్ట్ చేయబడిన పరికరం నుండి మీరు ట్యాబ్‌లను పొందవచ్చు</translation>
 <translation id="3575801299326994724">ప్రస్తుతం ఎంచుకున్న పరికరం నుండి రీస్టోర్ చేయాల్సిన ఎంపిక చేసిన ట్యాబ్‌లను రివ్యూ చేయండి.</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> ట్యాబ్, చివరిగా అప్‌డేట్ చేసిన సమయం: <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> ట్యాబ్‌లు, చివరిగా అప్‌డేట్ చేసిన సమయం: <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">ఎంచుకోబడలేదు</translation>
 <translation id="8003146088970081079">మీరు ఏ పరికరం నుండి ట్యాబ్‌లను పొందాలనుకుంటున్నారో దానిని ఎంచుకోండి</translation>
 <translation id="8019269305087157499">ఇక్కడి నుండి తెరవండి</translation>
+<translation id="8534376667493353823">ఇప్పటికే తెరిచి ఉంది</translation>
 </translationbundle>

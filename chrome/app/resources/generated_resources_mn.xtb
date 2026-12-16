@@ -2627,6 +2627,7 @@
 <translation id="3786224729726357296"><ph name="SITE" />-н сайтын өгөгдөл болон зөвшөөрлийг устгах</translation>
 <translation id="3786890785076278600">Статик мөр</translation>
 <translation id="3787434344076711519">Орчуулгыг хүлээж байна</translation>
+<translation id="378881628763859478">Таны дараагийн уулзалт маргааш <ph name="START_TIME" />-д байна</translation>
 <translation id="3789432704615470433">SharePoint, OneDrive-н файлууд</translation>
 <translation id="3789493399245366422">бүтэн дэлгэц, бүтэн-дэлгэц, нэмэгдүүлэх, нэмэгдүүлэх, бодит мэт, хэрэгслийн мөрийг нуух, үзүүлэн, F11</translation>
 <translation id="3789841737615482174">Суулгах</translation>
@@ -2907,6 +2908,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Тохиргоонуудыг хадгалсан. Синкийг эхлүүлсэн.</translation>
+<translation id="4090539374356483788">Өнөөдөр ямар ч уулзалт байхгүй</translation>
 <translation id="4091346685368677743">Системийн аудиотой хуваалцана уу. Санал хүсэлтээс сэргийлэхийн тулд энэ төхөөрөмжийн дууг хаана.</translation>
 <translation id="4092709865241032354">Google Password Manager-т таны нэвтрэх мэдээллийг хадгалахад туслахын тулд энэ сайтын хэрэглэгчийн нэрээ нэмнэ үү</translation>
 <translation id="4093955363990068916">Суурин файл:</translation>
@@ -4042,6 +4044,7 @@
 <translation id="5357010010552553606">Бүтэн дэлгэцэд автоматаар орохыг зөвшөөрдөггүй</translation>
 <translation id="5359910752122114278">1 илэрц</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> таб</translation>
+<translation id="5361178654165527562">Дараагийн 7 хоногийн уулзалтууд энд харагдана</translation>
 <translation id="5362741141255528695">Хувийн түлхүүр файлыг сонго</translation>
 <translation id="536278396489099088">ChromeOS системийн төлөв болон тайлангууд</translation>
 <translation id="5362916924854054326">SharePoint, OneDrive-н файлуудыг бүү харуул</translation>
@@ -5651,6 +5654,7 @@
 <translation id="71200494435060621"><ph name="OWNER_FULL_NAME" />-р нэгдэх</translation>
 <translation id="7121728544325372695">Ухаалаг зураас</translation>
 <translation id="7123030151043029868">Автоматаар олон файл татахыг зөвшөөрсөн</translation>
+<translation id="7123552243137865079">Өнөөдөр, маргаашийн уулзалтууд энд харагдана</translation>
 <translation id="7124712201233930202">Танай байгууллагын бодлогод нийцэхгүй байна</translation>
 <translation id="7125576351373654452">Өргөтгөл болон бусад зүйлээ бүх төхөөрөмж дээрээ авахын тулд нэвтэрнэ үү</translation>
 <translation id="7127980134843952133">Түүхийг татаж авах</translation>
@@ -6604,6 +6608,7 @@
 <translation id="8160775796528709999">Шууд тайлбарыг тохиргоонд идэвхжүүлж аудио болон видеондоо хадмал аваарай</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" /> , <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Үргэлжлүүлж үзэх</translation>
+<translation id="8162119658466024976">Таны дараагийн уулзалт <ph name="DAY" />-ны <ph name="START_TIME" />-д байна</translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Табыг шинэ цонх руу зөөх}other{Табуудыг шинэ цонх руу зөөх}}</translation>
 <translation id="8163152278172770963">Сайтуудад дэлгэц доторх дэлгэцэд автоматаар орохыг бүү зөвшөөр</translation>
 <translation id="8163708146810922598">хамгийн хуучин</translation>

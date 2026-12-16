@@ -2608,6 +2608,7 @@
 <translation id="3786224729726357296">ลบข้อมูลเว็บไซต์และสิทธิ์ของ <ph name="SITE" /></translation>
 <translation id="3786890785076278600">เส้นคงที่</translation>
 <translation id="3787434344076711519">กำลังรอการแปล</translation>
+<translation id="378881628763859478">การประชุมถัดไปของคุณคือวันพรุ่งนี้เวลา <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">ไฟล์ SharePoint และ OneDrive</translation>
 <translation id="3789493399245366422">เต็มหน้าจอ, ขยายใหญ่สุด, เต็มตา, ไร้สิ่งรบกวน, การนำเสนอ, F11</translation>
 <translation id="3789841737615482174">ติดตั้ง</translation>
@@ -2889,6 +2890,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">บันทึกการตั้งค่าและเริ่มซิงค์แล้ว</translation>
+<translation id="4090539374356483788">ไม่มีการประชุมวันนี้</translation>
 <translation id="4091346685368677743">แชร์พร้อมเสียงของระบบ ระบบจะปิดเสียงอุปกรณ์นี้เพื่อป้องกันเสียงฟีดแบ็ก</translation>
 <translation id="4092709865241032354">เพิ่มชื่อผู้ใช้สำหรับเว็บไซต์นี้เพื่อช่วยเครื่องมือจัดการรหัสผ่านบน Google บันทึกข้อมูลการลงชื่อเข้าใช้</translation>
 <translation id="4093955363990068916">ไฟล์ในเครื่อง:</translation>
@@ -4021,6 +4023,7 @@
 <translation id="5357010010552553606">ไม่ได้รับอนุญาตให้เข้าสู่โหมดเต็มหน้าจอโดยอัตโนมัติ</translation>
 <translation id="5359910752122114278">ผลการค้นหา 1 รายการ</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> แท็บ</translation>
+<translation id="5361178654165527562">การประชุมสำหรับ 7 วันถัดไปจะปรากฏที่นี่</translation>
 <translation id="5362741141255528695">เลือกไฟล์กุญแจส่วนตัว</translation>
 <translation id="536278396489099088">สถานะและรายงานระบบ ChromeOS</translation>
 <translation id="5362916924854054326">ไม่ต้องแสดงไฟล์ SharePoint และ OneDrive</translation>
@@ -5623,6 +5626,7 @@
 <translation id="71200494435060621">เข้าร่วมในชื่อ <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">เครื่องหมายขีดกลางอัจฉริยะ</translation>
 <translation id="7123030151043029868">ได้รับอนุญาตให้ดาวน์โหลดไฟล์หลายไฟล์โดยอัตโนมัติ</translation>
+<translation id="7123552243137865079">การประชุมสำหรับวันนี้และวันพรุ่งนี้จะปรากฏที่นี่</translation>
 <translation id="7124712201233930202">ไม่เป็นไปตามนโยบายขององค์กร</translation>
 <translation id="7125576351373654452">ลงชื่อเข้าใช้เพื่อรับส่วนขยายและอื่นๆ ในอุปกรณ์ทุกเครื่อง</translation>
 <translation id="7127980134843952133">ประวัติการดาวน์โหลด</translation>
@@ -6572,6 +6576,7 @@
 <translation id="8160775796528709999">รับคำบรรยายแทนเสียงสำหรับเสียงและวิดีโอของคุณโดยเปิดใช้คำบรรยายแทนเสียงแบบสดในการตั้งค่า</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">เรียกดูต่อ</translation>
+<translation id="8162119658466024976">การประชุมถัดไปของคุณคือวัน<ph name="DAY" /> เวลา <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{ย้ายแท็บไปที่หน้าต่างใหม่}other{ย้ายแท็บไปที่หน้าต่างใหม่}}</translation>
 <translation id="8163152278172770963">ไม่อนุญาตให้เว็บไซต์เข้าสู่การแสดงภาพซ้อนภาพโดยอัตโนมัติ</translation>
 <translation id="8163708146810922598">เก่าที่สุด</translation>
