@@ -358,27 +358,34 @@ std::string ResourceBundle::InitSharedInstanceWithLocale(
     LoadResources load_resources) {
   const std::optional<base::i18n::LanguageTag> locale =
       ResolvePrefLocale(pref_locale);
-  return InitSharedInstanceWithLocaleInternal(locale, delegate,
-                                              load_resources) &&
-                 locale
+
+  // https://crbug.com/40688225 and https://crbug.com/394631579: record the raw
+  // pref value, so that crash reports can distinguish it from the resolved
+  // locale (reported as `app_locale` by LoadLocaleResources()) if loading the
+  // locale file fails.
+  SCOPED_CRASH_KEY_STRING32("LoadLocaleResources", "pref_locale", pref_locale);
+  if (!locale) {
+    InitSharedInstance(delegate);
+    if (load_resources == LOAD_COMMON_RESOURCES) {
+      g_shared_instance_->LoadCommonResources();
+    }
+    g_shared_instance_->InitDefaultFontList();
+    static auto* const pref_locale_key = base::debug::AllocateCrashKeyString(
+        "LoadLocaleResourcesNoPath-pref_locale",
+        base::debug::CrashKeySize::Size32);
+    base::debug::SetCrashKeyString(pref_locale_key, pref_locale);
+    return std::string();
+  }
+
+  return InitShared(*locale, delegate, load_resources)
              ? std::string(locale->tag_string())
              : std::string();
 }
 
 // static
-bool ResourceBundle::InitSharedInstanceWithLocale(
-    const base::i18n::LanguageTag& pref_locale,
-    Delegate* delegate,
-    LoadResources load_resources) {
-  return InitSharedInstanceWithLocaleInternal(pref_locale, delegate,
-                                              load_resources);
-}
-
-// static
-bool ResourceBundle::InitSharedInstanceWithLocaleInternal(
-    const std::optional<base::i18n::LanguageTag>& locale,
-    Delegate* delegate,
-    LoadResources load_resources) {
+bool ResourceBundle::InitShared(const base::i18n::LanguageTag& locale,
+                                Delegate* delegate,
+                                LoadResources load_resources) {
   InitSharedInstance(delegate);
   if (load_resources == LOAD_COMMON_RESOURCES) {
     g_shared_instance_->LoadCommonResources();
@@ -567,14 +574,10 @@ base::FilePath ResourceBundle::GetLocaleFilePath(
 }
 
 #if !BUILDFLAG(IS_ANDROID)
-bool ResourceBundle::LoadLocaleResources(
-    const std::optional<base::i18n::LanguageTag>& locale,
-    bool crash_on_failure) {
+bool ResourceBundle::LoadLocaleResources(const base::i18n::LanguageTag& locale,
+                                         bool crash_on_failure) {
   DCHECK_EQ(locale_resources_data_.size(), 0u) << "locale.pak already loaded";
-  // The locale to load, or an empty string if none could be resolved.
-  const std::string_view app_locale =
-      locale ? locale->tag_string() : std::string_view();
-  const base::FilePath locale_file_path = GetLocaleFilePath(app_locale);
+  const base::FilePath locale_file_path = GetLocaleFilePath(locale);
   if (locale_file_path.empty()) {
     if (crash_on_failure) {
       // Store the locale string in a crash key in case the caller subsequently
@@ -582,9 +585,10 @@ bool ResourceBundle::LoadLocaleResources(
       static auto* const app_locale_key = base::debug::AllocateCrashKeyString(
           "LoadLocaleResourcesNoPath-app_locale",
           base::debug::CrashKeySize::Size32);
-      base::debug::SetCrashKeyString(app_locale_key, app_locale);
+      base::debug::SetCrashKeyString(app_locale_key, locale.tag_string());
     }
-    LOG(WARNING) << "locale_file_path.empty() for locale " << app_locale;
+    LOG(WARNING) << "locale_file_path.empty() for locale "
+                 << locale.tag_string();
     return false;
   }
 
@@ -601,8 +605,9 @@ bool ResourceBundle::LoadLocaleResources(
     // data.
 
     // The locale that could not be loaded.
-    SCOPED_CRASH_KEY_STRING32("LoadLocaleResources", "app_locale", app_locale);
-    // The path to the (possibly overridden) file that could not be opened.
+    SCOPED_CRASH_KEY_STRING32("LoadLocaleResources", "app_locale",
+                              locale.tag_string());
+    // The path to the file that could not be opened.
     SCOPED_CRASH_KEY_STRING1024("LoadLocaleResources", "locale_filepath",
                                 locale_file_path.AsUTF8Unsafe());
 
@@ -623,7 +628,7 @@ bool ResourceBundle::LoadLocaleResources(
   }
 
   locale_resources_data_.push_back(std::move(data_pack));
-  loaded_locale_ = locale;
+  loaded_locale_ = std::make_unique<base::i18n::LanguageTag>(locale);
   return true;
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
@@ -669,6 +674,16 @@ void ResourceBundle::OverrideLocaleStringResource(
   overridden_locale_strings_[resource_id] = string;
 }
 
+std::optional<base::i18n::LanguageTag> ResourceBundle::GetLoadedLocale() const {
+  // `loaded_locale_` may be reset and reassigned by ReloadResources(), which
+  // can run off the UI thread.
+  base::AutoLock lock_scope(*locale_resources_data_lock_);
+  if (!loaded_locale_) {
+    return std::nullopt;
+  }
+  return *loaded_locale_;
+}
+
 std::u16string ResourceBundle::MaybeMangleLocalizedString(
     const std::u16string& str) const {
   if (!mangle_localized_strings_)
@@ -701,18 +716,11 @@ std::string ResourceBundle::ReloadLocaleResources(
     const std::string& pref_locale) {
   const std::optional<base::i18n::LanguageTag> locale =
       ResolvePrefLocale(pref_locale);
-  return ReloadLocaleResourcesInternal(locale) && locale
-             ? std::string(locale->tag_string())
-             : std::string();
+  return locale && ReloadResources(*locale) ? std::string(locale->tag_string())
+                                            : std::string();
 }
 
-bool ResourceBundle::ReloadLocaleResources(
-    const base::i18n::LanguageTag& pref_locale) {
-  return ReloadLocaleResourcesInternal(pref_locale);
-}
-
-bool ResourceBundle::ReloadLocaleResourcesInternal(
-    const std::optional<base::i18n::LanguageTag>& locale) {
+bool ResourceBundle::ReloadResources(const base::i18n::LanguageTag& locale) {
   base::AutoLock lock_scope(*locale_resources_data_lock_);
 
   // Remove all overriden strings, as they will not be valid for the new locale.

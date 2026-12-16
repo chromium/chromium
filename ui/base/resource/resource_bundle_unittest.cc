@@ -412,35 +412,13 @@ TEST_F(ResourceBundleTest, LocaleDataPakExists) {
 }
 
 TEST(ResourceBundleLocaleTest, GetLocaleFilePathMatchesStringOverload) {
-  EXPECT_EQ(ResourceBundle::GetLocaleFilePath(GetKnownLanguageTag("fr-FR")),
-            ResourceBundle::GetLocaleFilePath("fr-FR"));
+  // Use "en-US", which has a locale file on all platforms (on Apple platforms,
+  // e.g. "fr-FR" has no bundle localization and would yield an empty path).
+  const base::FilePath path =
+      ResourceBundle::GetLocaleFilePath(GetKnownLanguageTag("en-US"));
+  EXPECT_FALSE(path.empty());
+  EXPECT_EQ(path, ResourceBundle::GetLocaleFilePath("en-US"));
 }
-
-#if !BUILDFLAG(IS_ANDROID)
-TEST_F(ResourceBundleTest, ReloadLocaleResourcesWithLanguageTag) {
-  // The `LanguageTag` overload must not change the default ICU locale.
-  base::i18n::ScopedDefaultIcuLocale scoped_icu_locale(
-      GetKnownLanguageTag("de"));
-  ResourceBundle* resource_bundle = CreateResourceBundle(nullptr);
-
-  EXPECT_TRUE(
-      resource_bundle->ReloadLocaleResources(GetKnownLanguageTag("en-US")));
-  EXPECT_EQ(GetKnownLanguageTag("en-US"), resource_bundle->GetLoadedLocale());
-  EXPECT_EQ(GetKnownLanguageTag("de"), base::i18n::GetDefaultIcuLocale());
-}
-
-TEST_F(ResourceBundleTest, ReloadLocaleResourcesWithMissingLanguageTag) {
-  ResourceBundle* resource_bundle = CreateResourceBundle(nullptr);
-  ASSERT_TRUE(
-      resource_bundle->ReloadLocaleResources(GetKnownLanguageTag("en-US")));
-
-  // There is no locale pak for "en-JP": the reload fails and leaves no locale
-  // loaded, rather than the previous or a bogus one.
-  EXPECT_FALSE(
-      resource_bundle->ReloadLocaleResources(GetKnownLanguageTag("en-JP")));
-  EXPECT_EQ(std::nullopt, resource_bundle->GetLoadedLocale());
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 class ResourceBundleImageTest : public ResourceBundleTest {
  public:

@@ -44,8 +44,7 @@ std::string ScopedResourceBundleLocale::ReloadLocale(
   const std::optional<base::i18n::LanguageTag> resolved_tag =
       base::i18n::GetLanguageTagFromString(*resolved);
   if (!resolved_tag.has_value() ||
-      !ui::ResourceBundle::GetSharedInstance().ReloadLocaleResourcesInternal(
-          *resolved_tag)) {
+      !ui::ResourceBundle::GetSharedInstance().ReloadResources(*resolved_tag)) {
     return std::string();
   }
   return *resolved;

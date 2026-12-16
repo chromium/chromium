@@ -40,9 +40,9 @@ void AdjustParagraphDirectionality(std::u16string* paragraph) {
 }
 
 // Returns the tag of the locale loaded in `rb`, or an empty string if none.
-std::string_view GetLoadedLocaleTag(const ui::ResourceBundle& rb) {
-  const std::optional<base::i18n::LanguageTag>& locale = rb.GetLoadedLocale();
-  return locale ? locale->tag_string() : std::string_view();
+std::string GetLoadedLocaleTag(const ui::ResourceBundle& rb) {
+  const std::optional<base::i18n::LanguageTag> locale = rb.GetLoadedLocale();
+  return locale ? std::string(locale->tag_string()) : std::string();
 }
 
 // Formats `format_string` (loaded for `message_id`) with `replacements`.

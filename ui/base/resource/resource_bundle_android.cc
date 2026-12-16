@@ -80,13 +80,14 @@ bool LoadFromApkOrFile(const char* apk_path,
 // Only locale paks for the active Android language can be retrieved when
 // installed as splits.
 // If `log_error`, logs the path to logcat, but does not abort.
-std::string GetPathForAndroidLocalePakWithinApk(std::string_view locale,
-                                                ResourceBundle::Gender gender,
-                                                bool log_error) {
+std::string GetPathForAndroidLocalePakWithinApk(
+    const base::i18n::LanguageTag& locale,
+    ResourceBundle::Gender gender,
+    bool log_error) {
   JNIEnv* env = base::android::AttachCurrentThread();
   base::android::ScopedJavaLocalRef<jstring> ret =
       Java_ResourceBundle_getLocalePakResourcePath(
-          env, base::android::ConvertUTF8ToJavaString(env, locale),
+          env, base::android::ConvertUTF8ToJavaString(env, locale.tag_string()),
           static_cast<int32_t>(gender), log_error);
   if (ret.obj() == nullptr) {
     return std::string();
@@ -95,11 +96,11 @@ std::string GetPathForAndroidLocalePakWithinApk(std::string_view locale,
 }
 
 FileDescriptor LoadLocalePakFromApk(
-    const std::string& app_locale,
+    const base::i18n::LanguageTag& locale,
     ResourceBundle::Gender gender,
     base::MemoryMappedFile::Region* out_region) {
-  std::string locale_path_within_apk = GetPathForAndroidLocalePakWithinApk(
-      app_locale, gender, /*log_error=*/true);
+  std::string locale_path_within_apk =
+      GetPathForAndroidLocalePakWithinApk(locale, gender, /*log_error=*/true);
   if (locale_path_within_apk.empty()) {
     return -1;
   }
@@ -107,7 +108,7 @@ FileDescriptor LoadLocalePakFromApk(
 }
 
 bool LoadLocaleResourcesForLocaleAndGender(
-    const std::string& app_locale,
+    const base::i18n::LanguageTag& locale,
     const ResourceBundle::Gender gender,
     ResourceBundle::FdAndRegion* out_locale_pack,
     std::vector<std::unique_ptr<ResourceHandle>>* locale_resources_data) {
@@ -122,23 +123,23 @@ bool LoadLocaleResourcesForLocaleAndGender(
   // .pak files are also checked for tests.
   if (g_locale_paks_in_apk) {
     out_locale_pack->fd =
-        LoadLocalePakFromApk(app_locale, gender, &out_locale_pack->region);
+        LoadLocalePakFromApk(locale, gender, &out_locale_pack->region);
     if (out_locale_pack->fd < 0) {
       LOG(WARNING) << "Failed to load locale pak from APK for locale "
-                   << app_locale;
+                   << locale;
       return false;
     }
   } else {
     // Try to find the uncompressed asset file.
     out_locale_pack->fd =
-        LoadLocalePakFromApk(app_locale, gender, &out_locale_pack->region);
+        LoadLocalePakFromApk(locale, gender, &out_locale_pack->region);
     if (out_locale_pack->fd < 0) {
       // Otherwise, try to locate the side-loaded locale .pak file (for tests).
       const base::FilePath locale_file_path =
-          ResourceBundle::GetLocaleFilePath(app_locale);
+          ResourceBundle::GetLocaleFilePath(locale);
       if (locale_file_path.empty() || !base::PathExists(locale_file_path)) {
         // It's possible that there is no locale.pak.
-        LOG(WARNING) << "locale_file_path.empty() for locale " << app_locale;
+        LOG(WARNING) << "locale_file_path.empty() for locale " << locale;
         return false;
       }
       auto flags =
@@ -188,31 +189,26 @@ void ResourceBundle::LoadCommonResources() {
 // static
 bool ResourceBundle::LocaleDataPakExists(const base::i18n::LanguageTag& locale,
                                          Gender gender) {
-  const bool exists = !GetPathForAndroidLocalePakWithinApk(
-                           locale.tag_string(), gender, /*log_error=*/false)
-                           .empty();
+  const bool exists =
+      !GetPathForAndroidLocalePakWithinApk(locale, gender, /*log_error=*/false)
+           .empty();
   if (exists || g_locale_paks_in_apk) {
     return exists;
   }
 
   // Fall back to checking on disk, which is necessary only for tests.
-  const auto path = GetLocaleFilePath(locale.tag_string());
+  const auto path = GetLocaleFilePath(locale);
   return !path.empty() && base::PathExists(path);
 }
 
-bool ResourceBundle::LoadLocaleResources(
-    const std::optional<base::i18n::LanguageTag>& locale,
-    bool crash_on_failure) {
+bool ResourceBundle::LoadLocaleResources(const base::i18n::LanguageTag& locale,
+                                         bool crash_on_failure) {
   DCHECK_EQ(locale_resources_data_.size(), 0u) << "locale.pak already loaded";
-  // The locale to load, or an empty string if none could be resolved.
-  const std::string app_locale =
-      locale ? std::string(locale->tag_string()) : std::string();
-
   // TODO(crbug.com/420947195): Fetch user's gender (behind a flag).
   const Gender gender = Gender::kDefault;
 
   FdAndRegion locale_pack;
-  if (!LoadLocaleResourcesForLocaleAndGender(app_locale, gender, &locale_pack,
+  if (!LoadLocaleResourcesForLocaleAndGender(locale, gender, &locale_pack,
                                              &locale_resources_data_)) {
     return false;
   }
@@ -223,9 +219,8 @@ bool ResourceBundle::LoadLocaleResources(
   locale_packs.push_back(locale_pack);
 
   if (gender != Gender::kDefault) {
-    if (!LoadLocaleResourcesForLocaleAndGender(app_locale, Gender::kDefault,
-                                               &locale_pack,
-                                               &locale_resources_data_)) {
+    if (!LoadLocaleResourcesForLocaleAndGender(
+            locale, Gender::kDefault, &locale_pack, &locale_resources_data_)) {
       return false;
     }
     locale_packs.push_back(locale_pack);
