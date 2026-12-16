@@ -107,7 +107,7 @@ public class SuggestionEventObserver {
                             Tab tab, NavigationHandle navigationHandle) {
                         NavigationController controller =
                                 navigationHandle.getWebContents().getNavigationController();
-                        if (tab.isIncognitoBranded() || controller == null) {
+                        if (tab.isOffTheRecord() || controller == null) {
                             return;
                         }
                         NavigationHistory history = controller.getNavigationHistory();

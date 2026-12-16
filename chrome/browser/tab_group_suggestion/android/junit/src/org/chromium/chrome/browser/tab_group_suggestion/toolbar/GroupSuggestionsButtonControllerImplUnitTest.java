@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.tab_group_suggestion.toolbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -25,6 +26,8 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.JniOnceCallback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab_group_suggestion.SuggestionMetricsService;
@@ -284,6 +287,16 @@ public class GroupSuggestionsButtonControllerImplUnitTest {
         var controller = new GroupSuggestionsButtonControllerImpl(mMockGroupSuggestionService);
         controller.destroy();
         // Nothing should happen, and no exception should be thrown.
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.GROUP_SUGGESTION_SERVICE)
+    public void testFactoryGetForProfile_offTheRecordReturnsNull() {
+        Profile otrProfile = mock(Profile.class);
+        when(otrProfile.isOffTheRecord()).thenReturn(true);
+        when(otrProfile.isIncognitoBranded()).thenReturn(false);
+
+        assertNull(GroupSuggestionsButtonControllerFactory.getForProfile(otrProfile));
     }
 
     private CachedSuggestions createCachedSuggestions(

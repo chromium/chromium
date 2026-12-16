@@ -230,7 +230,7 @@ public class SuggestionEventObserverUnitTest {
 
     @Test
     public void testTabNavigation() {
-        when(mTab.isIncognitoBranded()).thenReturn(false);
+        when(mTab.isOffTheRecord()).thenReturn(false);
 
         when(mNavigationEntry.getTransition()).thenReturn(PageTransition.LINK);
         mSuggestionEventObserver
@@ -241,14 +241,15 @@ public class SuggestionEventObserverUnitTest {
     }
 
     @Test
-    public void testTabNavigation_IncognitoTab() {
-        Tab incognitoTab = mock(Tab.class);
-        when(incognitoTab.isIncognitoBranded()).thenReturn(true);
+    public void testTabNavigation_OffTheRecordTab() {
+        Tab otrTab = mock(Tab.class);
+        when(otrTab.isOffTheRecord()).thenReturn(true);
+        when(otrTab.isIncognitoBranded()).thenReturn(false);
 
         when(mNavigationEntry.getTransition()).thenReturn(PageTransition.LINK);
         mSuggestionEventObserver
                 .getTabModelSelectorTabObserverForTesting()
-                .onDidFinishNavigationInPrimaryMainFrame(incognitoTab, mNavigationHandle);
+                .onDidFinishNavigationInPrimaryMainFrame(otrTab, mNavigationHandle);
 
         verify(mGroupSuggestionsService, never()).onDidFinishNavigation(anyInt(), anyInt());
     }

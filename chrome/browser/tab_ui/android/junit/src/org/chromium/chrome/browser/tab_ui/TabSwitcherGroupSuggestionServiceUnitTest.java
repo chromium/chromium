@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.tab_ui;
 
 import static org.junit.Assert.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -123,6 +124,17 @@ public class TabSwitcherGroupSuggestionServiceUnitTest {
         when(mGroupSuggestionsService.getCachedSuggestions(WINDOW_ID)).thenReturn(null);
         mService.maybeShowSuggestions();
         verify(mSuggestionLifecycleObserverHandler).onSuggestionIgnored();
+    }
+
+    @Test
+    public void testMaybeShowSuggestions_offTheRecordTabModel() {
+        when(mTabModel.isOffTheRecord()).thenReturn(true);
+        when(mTabModel.isIncognitoBranded()).thenReturn(false);
+
+        mService.maybeShowSuggestions();
+
+        verify(mSuggestionLifecycleObserverHandler).onSuggestionIgnored();
+        verify(mGroupSuggestionsService, never()).getCachedSuggestions(anyInt());
     }
 
     @Test

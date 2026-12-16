@@ -273,7 +273,7 @@ public class TabSwitcherGroupSuggestionService {
     public void maybeShowSuggestions() {
         TabModel tabModel = mCurrentTabModelSupplier.get();
         clearSuggestions();
-        if (tabModel == null || isIncognitoMode(tabModel)) return;
+        if (tabModel == null || tabModel.isOffTheRecord()) return;
 
         recordGroupSuggestionHistogram(SuggestionUiEvent.REQUEST_STARTED);
         CachedSuggestions cachedSuggestions =
@@ -384,10 +384,6 @@ public class TabSwitcherGroupSuggestionService {
             }
         }
         return true;
-    }
-
-    private boolean isIncognitoMode(TabModel tabModel) {
-        return tabModel.isIncognitoBranded();
     }
 
     /** Clears tab group suggestions if present. */

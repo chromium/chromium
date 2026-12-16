@@ -28,6 +28,10 @@ public class GroupSuggestionsButtonControllerFactory {
             return sButtonControllerForTesting;
         }
 
+        if (profile.isOffTheRecord()) {
+            return null;
+        }
+
         if (!ChromeFeatureList.isEnabled(ChromeFeatureList.GROUP_SUGGESTION_SERVICE)) {
             return null;
         }
