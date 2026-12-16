@@ -32,6 +32,7 @@ import android.graphics.drawable.LayerDrawable;
 import androidx.annotation.Nullable;
 import androidx.annotation.Px;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -46,8 +47,7 @@ import org.robolectric.RuntimeEnvironment;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
-import org.chromium.base.MemoryPressureLevel;
-import org.chromium.base.MemoryPressureListener;
+import org.chromium.base.memory_coordinator.TestMemoryConsumerRegistry;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.browser.omnibox.R;
@@ -129,6 +129,12 @@ public final class OmniboxImageSupplierUnitTest {
                         })
                 .when(mUrlFormatterJni)
                 .formatUrlForDisplayOmitScheme(any());
+    }
+
+    @After
+    public void tearDown() {
+        // Closes the MemoryConsumerRegistration. Safe to call if the test already destroyed it.
+        mSupplier.destroy();
     }
 
     /**
@@ -560,25 +566,19 @@ public final class OmniboxImageSupplierUnitTest {
     }
 
     @Test
-    public void memoryPressureListener_resetsCacheWhenUnderPressureAndStopsAfterDestroy() {
+    public void memoryConsumer_resetsCacheOnReleaseAndStopsAfterDestroy() {
+        TestMemoryConsumerRegistry registry = new TestMemoryConsumerRegistry();
         mSupplier.setImageFetcherForTesting(mImageFetcher);
+        assertEquals(1, registry.size());
 
-        MemoryPressureListener.notifyMemoryPressure(MemoryPressureLevel.NONE);
-        verify(mImageFetcher, never()).clear();
-
-        MemoryPressureListener.notifyMemoryPressure(MemoryPressureLevel.MODERATE);
-        verify(mImageFetcher).clear();
-        clearInvocations(mImageFetcher);
-
-        MemoryPressureListener.notifyMemoryPressure(MemoryPressureLevel.CRITICAL);
+        registry.notifyReleaseMemory();
         verify(mImageFetcher).clear();
         clearInvocations(mImageFetcher);
 
         mSupplier.destroy();
-        verify(mImageFetcher).destroy();
-        clearInvocations(mImageFetcher);
+        assertEquals(0, registry.size());
 
-        MemoryPressureListener.notifyMemoryPressure(MemoryPressureLevel.CRITICAL);
+        registry.notifyReleaseMemory();
         verify(mImageFetcher, never()).clear();
     }
 

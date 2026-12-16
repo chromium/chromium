@@ -23,9 +23,16 @@ import androidx.annotation.Px;
 import androidx.appcompat.content.res.AppCompatResources;
 
 import org.chromium.base.Callback;
-import org.chromium.base.MemoryPressureLevel;
-import org.chromium.base.MemoryPressureListener;
-import org.chromium.base.memory.MemoryPressureCallback;
+import org.chromium.base.memory_coordinator.EstimatedMemoryUsage;
+import org.chromium.base.memory_coordinator.ExecutionType;
+import org.chromium.base.memory_coordinator.InformationRetention;
+import org.chromium.base.memory_coordinator.IsStateful;
+import org.chromium.base.memory_coordinator.MemoryConsumer;
+import org.chromium.base.memory_coordinator.MemoryConsumerRegistration;
+import org.chromium.base.memory_coordinator.MemoryConsumerTraits;
+import org.chromium.base.memory_coordinator.MemoryLimit;
+import org.chromium.base.memory_coordinator.ReleaseMemoryDataAccess;
+import org.chromium.base.memory_coordinator.SupportsMemoryLimit;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
@@ -98,13 +105,18 @@ public class OmniboxImageSupplier {
     private final Context mContext;
     private final Map<GURL, List<Callback<Drawable>>> mPendingImageRequests;
     private final Map<String, Drawable.ConstantState> mDrawableCache;
-    private final MemoryPressureCallback mMemoryPressureCallback =
-            pressure -> {
-                if (pressure == MemoryPressureLevel.MODERATE
-                        || pressure == MemoryPressureLevel.CRITICAL) {
+    private final MemoryConsumer mMemoryConsumer =
+            new MemoryConsumer() {
+                @Override
+                public void onUpdateMemoryLimit(MemoryLimit memoryLimit) {}
+
+                @Override
+                public void onReleaseMemory() {
                     resetCache();
                 }
             };
+    // Spans the lifetime of this object, so try-with-resources can't be used. Closed in destroy().
+    private final MemoryConsumerRegistration mMemoryConsumerRegistration;
     private Drawable.@Nullable ConstantState mBackgroundDrawableState;
     private final int mDesiredFaviconWidthPx;
     private final int mFallbackIconSize;
@@ -132,12 +144,30 @@ public class OmniboxImageSupplier {
                 context.getResources().getDimensionPixelSize(R.dimen.tile_view_icon_text_size);
         mPendingImageRequests = new HashMap<>();
         mDrawableCache = new HashMap<>();
-        MemoryPressureListener.addCallback(mMemoryPressureCallback);
+
+        MemoryConsumerTraits traits =
+                new MemoryConsumerTraits.Builder(
+                                // LargeIconBridge cache (MAX_IMAGE_CACHE_SIZE) and ImageFetcher
+                                // in-memory cache.
+                                EstimatedMemoryUsage.SMALL,
+                                // Only drops references; the cached images are not read.
+                                ReleaseMemoryDataAccess.NONE,
+                                // Images are fetched again when needed.
+                                InformationRetention.LOSSLESS,
+                                // resetCache() completes before onReleaseMemory() returns.
+                                ExecutionType.SYNCHRONOUS)
+                        // A memory limit is not supported; the caches are only cleared on release.
+                        .setSupportsMemoryLimit(SupportsMemoryLimit.NO)
+                        // No limit is kept between calls; each release is a one-time clear.
+                        .setIsStateful(IsStateful.NO)
+                        .build();
+        mMemoryConsumerRegistration =
+                MemoryConsumerRegistration.create("OmniboxImageSupplier", traits, mMemoryConsumer);
     }
 
     /** Release any resources and deregister any callbacks created by this class. */
     public void destroy() {
-        MemoryPressureListener.removeCallback(mMemoryPressureCallback);
+        mMemoryConsumerRegistration.close();
 
         if (mIconBridge != null) {
             mIconBridge.destroy();
