@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -138,6 +139,19 @@ class ServiceWorkerContextWrapperTest : public testing::Test {
   }
 
  protected:
+  class ScopedCommandLineSwitch {
+   public:
+    explicit ScopedCommandLineSwitch(std::string_view switch_string) {
+      command_line_.GetProcessCommandLine()->AppendSwitch(switch_string);
+    }
+
+   private:
+    base::test::ScopedCommandLine command_line_;
+  };
+
+  explicit ServiceWorkerContextWrapperTest(std::string_view command_line_switch)
+      : scoped_command_line_(std::in_place, command_line_switch) {}
+
   void BindStorageControl(
       mojo::PendingReceiver<storage::mojom::ServiceWorkerStorageControl>
           receiver) {
@@ -149,6 +163,9 @@ class ServiceWorkerContextWrapperTest : public testing::Test {
             std::move(receiver));
   }
 
+  // Must be declared before `task_environment_` so command-line switches are
+  // appended before the ThreadPool starts and restored after it is joined.
+  std::optional<ScopedCommandLineSwitch> scoped_command_line_;
   BrowserTaskEnvironment task_environment_{BrowserTaskEnvironment::IO_MAINLOOP};
   base::ScopedTempDir user_data_directory_;
   std::unique_ptr<TestBrowserContext> browser_context_;
@@ -498,6 +515,9 @@ class ScopedFactoryParamsTestBrowserClient : public TestContentBrowserClient {
 
 class ServiceWorkerLoaderFactoryParamsTest
     : public ServiceWorkerContextWrapperTest {
+ public:
+  using ServiceWorkerContextWrapperTest::ServiceWorkerContextWrapperTest;
+
  protected:
   void SetUpCapturingNetworkContext() {
     wrapper_->context()->registry().WaitForRegistrationsInitializedForTest();
@@ -626,13 +646,16 @@ TEST_F(ServiceWorkerLoaderFactoryParamsTest,
             test_browser_client.last_override_origin());
 }
 
-TEST_F(ServiceWorkerLoaderFactoryParamsTest,
+class ServiceWorkerLoaderFactoryParamsDisableWebSecurityTest
+    : public ServiceWorkerLoaderFactoryParamsTest {
+ public:
+  ServiceWorkerLoaderFactoryParamsDisableWebSecurityTest()
+      : ServiceWorkerLoaderFactoryParamsTest(switches::kDisableWebSecurity) {}
+};
+
+TEST_F(ServiceWorkerLoaderFactoryParamsDisableWebSecurityTest,
        GetLoaderFactoryForUpdateCheckRespectsDisableWebSecurity) {
   ASSERT_NO_FATAL_FAILURE(SetUpCapturingNetworkContext());
-
-  base::test::ScopedCommandLine scoped_command_line;
-  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
-      switches::kDisableWebSecurity);
 
   scoped_refptr<network::SharedURLLoaderFactory> factory =
       wrapper_->GetLoaderFactoryForUpdateCheck(
