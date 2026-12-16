@@ -48,7 +48,6 @@ constexpr const char* kDefaultBrowserHistograms[] = {
     "IOS.IsDefaultBrowser",   "IOS.IsDefaultBrowser1",
     "IOS.IsDefaultBrowser3",  "IOS.IsDefaultBrowser14",
     "IOS.IsDefaultBrowser21", "IOS.IsDefaultBrowser28",
-    "IOS.IsDefaultBrowser35", "IOS.IsDefaultBrowser42",
 };
 
 constexpr char kDeviceSwitcherUserSegmentPrefKey[] =

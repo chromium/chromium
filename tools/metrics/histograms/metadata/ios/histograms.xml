@@ -4848,8 +4848,6 @@ chromium-metrics-reviews@google.com.
     <variant name="3"/>
     <variant name="14"/>
     <variant name="28"/>
-    <variant name="35"/>
-    <variant name="42"/>
   </token>
 </histogram>
 
@@ -4873,8 +4871,6 @@ chromium-metrics-reviews@google.com.
     <variant name="14"/>
     <variant name="21"/>
     <variant name="28"/>
-    <variant name="35"/>
-    <variant name="42"/>
   </token>
   <token key="Signal">
     <variant name="SegmentationPlatform"

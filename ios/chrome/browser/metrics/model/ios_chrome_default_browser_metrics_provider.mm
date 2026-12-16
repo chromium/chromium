@@ -83,7 +83,7 @@ struct DefaultBrowserHistogramSample {
 };
 
 using DefaultBrowserHistogramSamples =
-    std::array<DefaultBrowserHistogramSample, 8>;
+    std::array<DefaultBrowserHistogramSample, 6>;
 
 // Returns true if `result` has a valid device switcher classification (i.e.,
 // the prediction succeeded and sync device info did not fail or time out with
@@ -273,8 +273,6 @@ DefaultBrowserHistogramSamples ProvideUmaHistograms() {
       {"IOS.IsDefaultBrowser3", IsChromeLikelyDefaultBrowserXDays(3)},
       {"IOS.IsDefaultBrowser14", IsChromeLikelyDefaultBrowserXDays(14)},
       {"IOS.IsDefaultBrowser28", IsChromeLikelyDefaultBrowserXDays(28)},
-      {"IOS.IsDefaultBrowser35", IsChromeLikelyDefaultBrowserXDays(35)},
-      {"IOS.IsDefaultBrowser42", IsChromeLikelyDefaultBrowserXDays(42)},
   }};
 
   for (const DefaultBrowserHistogramSample& sample : samples) {
