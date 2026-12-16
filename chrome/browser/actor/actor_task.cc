@@ -1206,6 +1206,12 @@ bool ActorTask::HasActorSurface(ActorSurfaceHandle actor_surface_handle) const {
   return controlled_tabs_.contains(actor_surface_handle);
 }
 
+bool ActorTask::IsTrackingActorSurface(
+    ActorSurfaceHandle actor_surface_handle) const {
+  return controlled_tabs_.contains(actor_surface_handle) ||
+         to_observe_tabs_.contains(actor_surface_handle);
+}
+
 bool ActorTask::IsActingOnActorSurface(
     ActorSurfaceHandle actor_surface_handle) const {
   if (!IsUnderActorControl()) {
@@ -1317,7 +1323,12 @@ ActorTask::ActorSurfaceHandleSet ActorTask::GetLastActedActorSurfaces() const {
   // smarter about which tabs are relevant to the last/current action.
   ActorSurfaceHandleSet actor_surface_handles = GetActorSurfaces();
   for (const auto& [actor_surface_handle, _] : to_observe_tabs_) {
-    actor_surface_handles.insert(actor_surface_handle);
+    // Re-check observation eligibility at capture time in case the surface lost
+    // sharing/focus eligibility while an action (e.g. WaitAction) was running.
+    if (!delegate_ ||
+        delegate_->CanObserveActorSurface(id_, actor_surface_handle)) {
+      actor_surface_handles.insert(actor_surface_handle);
+    }
   }
   return actor_surface_handles;
 }

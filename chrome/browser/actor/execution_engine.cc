@@ -1629,6 +1629,26 @@ void ExecutionEngine::StartExecutingNewRequest() {
     current_request_start_time_ = base::TimeTicks::Now();
   }
 
+  // Gate observe-only requests (e.g. WaitAction with `observe_tab_id`) before
+  // crashed-tab checks, URL safety checks, or tool validation can touch or
+  // register the surface for observation.
+  if (const ToolRequest& action = GetInProgressToolRequest();
+      action.GetActorSurfaceHandle().is_null() &&
+      !action.GetActorSurfaceForValidation().is_null() && task_->delegate() &&
+      !task_->delegate()->CanObserveActorSurface(
+          task_->id(), action.GetActorSurfaceForValidation())) {
+    journal_->Log(GURL::EmptyGURL(), task_->id(), "Act Failed",
+                  JournalDetailsBuilder()
+                      .AddError("Observed surface is not allowed by delegate")
+                      .Add("tool", action.JournalEvent())
+                      .Build());
+    ReportResultAndStartNext(ToolResult::FromDeprecatedActionResult(
+        MakeResult(mojom::ActionResultCode::kArgumentsInvalid,
+                   /*requires_page_stabilization=*/false,
+                   "Observed surface is not allowed.")));
+    return;
+  }
+
   // TODO(b/467984847): ActorTask::AddTab isn't the best way to track a crashed
   // tab here. We should refactor this to be more explicit.
   if (ActorSurface* actor_surface =

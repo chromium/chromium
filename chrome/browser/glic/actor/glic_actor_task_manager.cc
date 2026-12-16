@@ -71,6 +71,12 @@
 
 namespace glic {
 
+// Default-enabled platforms: all (killswitch for rejecting observe-only tool
+// requests that ask to observe a tab neither part of the task nor shared with
+// Glic).
+BASE_FEATURE(kGlicRestrictActorObservedSurfaces,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 namespace {
 BASE_FEATURE(kGlicRequireConversationIdForActorTask,
              base::FEATURE_DISABLED_BY_DEFAULT);
@@ -959,6 +965,27 @@ bool GlicActorClientSession::ValidateTaskIdMatchesCurrent(
     return false;
   }
   return true;
+}
+
+bool GlicActorClientSession::CanObserveActorSurface(
+    actor::TaskId task_id,
+    actor::ActorSurfaceHandle actor_surface_handle) const {
+  if (!base::FeatureList::IsEnabled(kGlicRestrictActorObservedSurfaces)) {
+    return true;
+  }
+  // Surfaces the task already controls, including tabs it created, are
+  // observed on every turn anyway.
+  if (const actor::ActorTask* task = actor_keyed_service().GetTask(task_id);
+      task && task->HasActorSurface(actor_surface_handle)) {
+    return true;
+  }
+  // Otherwise, only allow tabs the web client could already read with
+  // GetContextFromTab(), i.e. an eligible focused or pinned tab.
+  return manager_->sharing_manager_ &&
+         !manager_->sharing_manager_
+              ->CheckPreliminaryContextSharingEligibility(
+                  actor_surface_handle.GetTabHandle())
+              .has_value();
 }
 
 actor::ActorKeyedService& GlicActorClientSession::actor_keyed_service() const {

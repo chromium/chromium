@@ -24,6 +24,7 @@
 #include "chrome/browser/glic/public/glic_perf_traits_tracker.h"
 #include "chrome/common/actor.mojom-forward.h"
 #include "chrome/common/actor_webui.mojom.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
 #include "components/tabs/public/tab_interface.h"
@@ -38,6 +39,9 @@ class ActorTaskDelegate;
 }  // namespace actor
 
 namespace glic {
+
+BASE_DECLARE_FEATURE(kGlicRestrictActorObservedSurfaces);
+
 class GlicActorClientSession;
 class GlicInstanceMetrics;
 class GlicActorJournalHandler;
@@ -243,6 +247,9 @@ class GlicActorClientSession : public GlicActorClientSessionInterface {
       actor::TaskId task_id,
       const actor::ToolRequest& request,
       actor::ActorTaskDelegate::ToolValidationCallback callback) override;
+  bool CanObserveActorSurface(
+      actor::TaskId task_id,
+      actor::ActorSurfaceHandle actor_surface_handle) const override;
   void AutofillSuggestionDialogOnFormPresented(
       int32_t task_id,
       actor::webui::mojom::AutofillSuggestionDialogOnFormPresentedParamsPtr

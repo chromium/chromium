@@ -229,6 +229,13 @@ void BrowserActuatorActorTaskDelegate::DidToolValidation(
       FROM_HERE, base::BindOnce(std::move(callback), MakeOkResult()));
 }
 
+bool BrowserActuatorActorTaskDelegate::CanObserveActorSurface(
+    TaskId task_id,
+    ActorSurfaceHandle actor_surface_handle) const {
+  const ActorTask* task = actor_service_->GetTask(task_id);
+  return task && task->HasActorSurface(actor_surface_handle);
+}
+
 void BrowserActuatorActorTaskDelegate::FailTaskForUnsupportedRequest(
     TaskId task_id,
     base::OnceClosure respond) {

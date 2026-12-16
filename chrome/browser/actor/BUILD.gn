@@ -564,6 +564,7 @@ source_set("types") {
     "//base",
     "//chrome/common:actor_webui_mojom",
     "//chrome/common:mojo_bindings",
+    "//components/actor/core:actor_surface",
     "//components/actor/core:task_id",
     "//components/tabs:public",
     "//ui/gfx/geometry",

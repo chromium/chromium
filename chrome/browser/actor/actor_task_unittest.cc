@@ -1784,6 +1784,39 @@ TEST_F(ActorTaskSurfaceTest, ObserveActorSurfaceOnceThroughSurface) {
   EXPECT_FALSE(web_contents_->IsBeingCaptured());
 }
 
+// Observe-only surfaces are re-checked against the delegate at capture time,
+// closing the TOCTOU window if a tab loses sharing/focus eligibility during a
+// wait.
+TEST_F(ActorTaskSurfaceTest, ObserveActorSurfaceOnceFilteredByDelegate) {
+  MockActorTaskDelegate mock_delegate;
+  task_->SetDelegateForTesting(mock_delegate.GetWeakPtr());
+
+  const ActorSurfaceHandle actor_surface_handle =
+      ActorSurfaceHandle::From(mock_tab_.GetHandle());
+  task_->ObserveActorSurfaceOnce(actor_surface_handle);
+  ASSERT_FALSE(task_->HasActorSurface(actor_surface_handle));
+
+  EXPECT_CALL(mock_delegate,
+              CanObserveActorSurface(task_->id(), actor_surface_handle))
+      .WillOnce(::testing::Return(true))
+      .WillOnce(::testing::Return(false));
+
+  EXPECT_THAT(task_->GetLastActedActorSurfaces(),
+              ::testing::UnorderedElementsAre(actor_surface_handle));
+  EXPECT_TRUE(task_->GetLastActedActorSurfaces().empty());
+
+  // Lifecycle/detach tracking must remain unfiltered even after observation
+  // eligibility flips to false, so closing the tab still notifies the task.
+  EXPECT_TRUE(task_->IsTrackingActorSurface(actor_surface_handle));
+  EXPECT_THAT(service().FindActiveTaskIdsForActorSurface(actor_surface_handle),
+              ::testing::UnorderedElementsAre(task_->id()));
+
+  task_->OnActorSurfaceWillDetach(actor_surface_handle);
+  EXPECT_FALSE(task_->IsTrackingActorSurface(actor_surface_handle));
+  EXPECT_TRUE(
+      service().FindActiveTaskIdsForActorSurface(actor_surface_handle).empty());
+}
+
 // A surface without a tab comes under actor control like a tab, but doesn't
 // count as visible.
 TEST_F(ActorTaskSurfaceTest, ControlsSurfaceWithoutTab) {

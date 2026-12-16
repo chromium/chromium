@@ -272,4 +272,10 @@ void TtcActorTaskDelegate::DidToolValidation(actor::TaskId task_id,
 #endif
 }
 
+bool TtcActorTaskDelegate::CanObserveActorSurface(
+    actor::TaskId task_id,
+    actor::ActorSurfaceHandle actor_surface_handle) const {
+  return true;
+}
+
 }  // namespace ttc

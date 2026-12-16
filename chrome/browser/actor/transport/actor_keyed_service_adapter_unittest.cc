@@ -3410,5 +3410,33 @@ TEST_F(ActorKeyedServiceAdapterFlowLoggingDisabledTest,
   EXPECT_TRUE(flow_recorder_.batches().empty());
 }
 
+TEST_F(ActorKeyedServiceAdapterTest,
+       CanObserveActorSurfaceRequiresTaskOwnership) {
+  std::unique_ptr<tabs::MockTabInterface> owned_tab =
+      CreateMockTab(/*contents=*/nullptr);
+  std::unique_ptr<tabs::MockTabInterface> other_tab =
+      CreateMockTab(/*contents=*/nullptr);
+  const ActorSurfaceHandle owned_surface =
+      ActorSurfaceHandle::From(owned_tab->GetHandle());
+  const ActorSurfaceHandle other_surface =
+      ActorSurfaceHandle::From(other_tab->GetHandle());
+
+  proto::StartTaskRequest request;
+  proto::TargetSurface* target = request.add_target_surfaces();
+  target->set_tab_id(owned_surface.raw_value());
+  target->set_execution_mode(proto::TargetSurface::HEADED);
+
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+  adapter_.StartTask(request, future.GetCallback());
+  const auto& [task_id, response] = future.Get();
+  ASSERT_EQ(response.status(), proto::StartTaskResponse::STATUS_OK);
+
+  base::WeakPtr<ActorTaskDelegate> delegate = GetTaskDelegate(adapter_);
+  ASSERT_TRUE(delegate);
+  EXPECT_TRUE(delegate->CanObserveActorSurface(task_id, owned_surface));
+  EXPECT_FALSE(delegate->CanObserveActorSurface(task_id, other_surface));
+  EXPECT_FALSE(delegate->CanObserveActorSurface(TaskId(99999), owned_surface));
+}
+
 }  // namespace
 }  // namespace actor

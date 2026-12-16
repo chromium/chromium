@@ -92,6 +92,9 @@ class TtcActorTaskDelegate : public actor::ActorTaskDelegate {
   void DidToolValidation(actor::TaskId task_id,
                          const actor::ToolRequest& request,
                          ToolValidationCallback callback) override;
+  bool CanObserveActorSurface(
+      actor::TaskId task_id,
+      actor::ActorSurfaceHandle actor_surface_handle) const override;
 
  private:
   raw_ptr<SessionControllerImpl> session_controller_ = nullptr;

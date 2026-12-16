@@ -12,6 +12,7 @@
 #include "base/memory/weak_ptr.h"
 #include "chrome/common/actor.mojom-forward.h"
 #include "chrome/common/actor_webui.mojom-forward.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 #include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
@@ -96,6 +97,14 @@ class ActorTaskDelegate {
   virtual void DidToolValidation(TaskId task_id,
                                  const ToolRequest& request,
                                  ToolValidationCallback callback) = 0;
+
+  // Returns whether `task_id` may observe `actor_surface_handle` without
+  // controlling it (e.g., via `WaitAction.observe_tab_id`). Checked before
+  // safety checks and tool execution so disallowed surfaces are neither probed
+  // nor observed.
+  virtual bool CanObserveActorSurface(
+      TaskId task_id,
+      ActorSurfaceHandle actor_surface_handle) const = 0;
 };
 
 }  // namespace actor

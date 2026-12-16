@@ -10,12 +10,15 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/ui/actor_ui_tab_controller_interface.h"
 #include "chrome/browser/glic/actor/glic_actor_metrics.h"
+#include "chrome/browser/glic/actor/glic_actor_task_manager.h"
 #include "chrome/browser/glic/actor/glic_actor_test_util.h"
 #include "chrome/browser/glic/actor/new_glic_actor_functional_browsertest.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/test/browser_test.h"
@@ -305,6 +308,120 @@ IN_PROC_BROWSER_TEST_F(GlicActorActionExecutionFunctionalBrowserTest,
               TabObservation::TAB_OBSERVATION_OK);
   EXPECT_THAT(result_2.tabs().at(1).result(),
               TabObservation::TAB_OBSERVATION_OK);
+
+  StopActorTask(task_id, glic::mojom::ActorTaskStopReason::kTaskComplete);
+}
+
+// A WaitAction can't observe a tab that is neither part of the task nor shared
+// with Glic, so the web client can't read arbitrary tabs in the profile.
+IN_PROC_BROWSER_TEST_F(GlicActorActionExecutionFunctionalBrowserTest,
+                       WaitCannotObserveTabOutsideTaskAndNotShared) {
+  ASSERT_OK_AND_ASSIGN(TaskId task_id, CreateTask());
+  ASSERT_NE(task_id, TaskId());
+
+  // A background tab the user never shared with Glic.
+  tabs::TabInterface* unshared_tab =
+      CreateBackgroundTab(GURL(url::kAboutBlankURL));
+  ASSERT_NE(unshared_tab, active_tab());
+  ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  ASSERT_TRUE(task);
+  const ::actor::ActorSurfaceHandle unshared_surface =
+      ::actor::ActorSurfaceHandle::From(unshared_tab->GetHandle());
+  ASSERT_FALSE(task->HasActorSurface(unshared_surface));
+
+  Actions wait_action =
+      ::actor::MakeWait(kShortWaitTime, unshared_tab->GetHandle(), task_id);
+  ASSERT_OK_AND_ASSIGN(ActionsResult result,
+                       PerformActionsAsync(wait_action)->Wait());
+
+  EXPECT_THAT(result, HasResultCode(
+                          ::actor::mojom::ActionResultCode::kArgumentsInvalid));
+  const int32_t unshared_surface_id = unshared_surface.raw_value();
+  for (const TabObservation& tab : result.tabs()) {
+    EXPECT_NE(tab.id(), unshared_surface_id);
+  }
+  EXPECT_FALSE(task->HasActorSurface(unshared_surface));
+
+  StopActorTask(task_id, glic::mojom::ActorTaskStopReason::kTaskComplete);
+}
+
+// A WaitAction can observe a background (unshared) tab once it belongs to the
+// task.
+IN_PROC_BROWSER_TEST_F(GlicActorActionExecutionFunctionalBrowserTest,
+                       WaitCanObserveTabAlreadyInTaskWhenNotShared) {
+  ASSERT_OK_AND_ASSIGN(TaskId task_id, CreateTask());
+  ASSERT_NE(task_id, TaskId());
+
+  tabs::TabInterface* task_tab =
+      CreateBackgroundTab(GURL(url::kAboutBlankURL));
+  ASSERT_NE(task_tab, active_tab());
+  ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  const ::actor::ActorSurfaceHandle task_surface =
+      ::actor::ActorSurfaceHandle::From(task_tab->GetHandle());
+  base::test::TestFuture<::actor::mojom::ActionResultPtr> add_tab_future;
+  task->AddActorSurface(task_surface, /*stop_task_on_detach=*/false,
+                        add_tab_future.GetCallback());
+  ASSERT_EQ(add_tab_future.Get()->code, ::actor::mojom::ActionResultCode::kOk);
+  ASSERT_TRUE(task->HasActorSurface(task_surface));
+
+  Actions wait_action =
+      ::actor::MakeWait(kShortWaitTime, task_tab->GetHandle(), task_id);
+  ASSERT_OK_AND_ASSIGN(ActionsResult result,
+                       PerformActionsAsync(wait_action)->Wait());
+
+  EXPECT_THAT(result, HasResultCode(::actor::mojom::ActionResultCode::kOk));
+  const int32_t task_surface_id = task_surface.raw_value();
+  bool observed = false;
+  for (const TabObservation& tab : result.tabs()) {
+    if (tab.id() == task_surface_id) {
+      observed = true;
+    }
+  }
+  EXPECT_TRUE(observed);
+
+  StopActorTask(task_id, glic::mojom::ActorTaskStopReason::kTaskComplete);
+}
+
+class GlicActorActionExecutionKillswitchDisabledBrowserTest
+    : public GlicActorActionExecutionFunctionalBrowserTest {
+ public:
+  GlicActorActionExecutionKillswitchDisabledBrowserTest() {
+    killswitch_feature_list_.InitAndDisableFeature(
+        kGlicRestrictActorObservedSurfaces);
+  }
+
+ private:
+  base::test::ScopedFeatureList killswitch_feature_list_;
+};
+
+// When kGlicRestrictActorObservedSurfaces is disabled, WaitAction may observe
+// an unshared tab outside the task.
+IN_PROC_BROWSER_TEST_F(GlicActorActionExecutionKillswitchDisabledBrowserTest,
+                       WaitCanObserveUnsharedTabWhenKillswitchDisabled) {
+  ASSERT_OK_AND_ASSIGN(TaskId task_id, CreateTask());
+  ASSERT_NE(task_id, TaskId());
+
+  tabs::TabInterface* unshared_tab =
+      CreateBackgroundTab(GURL(url::kAboutBlankURL));
+  ASSERT_NE(unshared_tab, active_tab());
+
+  Actions wait_action =
+      ::actor::MakeWait(kShortWaitTime, unshared_tab->GetHandle(), task_id);
+  ASSERT_OK_AND_ASSIGN(ActionsResult result,
+                       PerformActionsAsync(wait_action)->Wait());
+
+  EXPECT_THAT(result, HasResultCode(::actor::mojom::ActionResultCode::kOk));
+  const int32_t unshared_surface_id =
+      ::actor::ActorSurfaceHandle::From(unshared_tab->GetHandle()).raw_value();
+  bool observed = false;
+  for (const TabObservation& tab : result.tabs()) {
+    if (tab.id() == unshared_surface_id) {
+      observed = true;
+    }
+  }
+  EXPECT_TRUE(observed);
 
   StopActorTask(task_id, glic::mojom::ActorTaskStopReason::kTaskComplete);
 }

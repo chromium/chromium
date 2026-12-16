@@ -25,6 +25,7 @@
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/optimization_guide/content/browser/page_content_proto_util.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
@@ -183,6 +184,18 @@ class GlicActorGeneralUiTest : public GlicActorUiTest {
               initiator_window);
           *out_acting_tab_id =
               content::EvalJs(glic_contents, script).ExtractInt();
+        })));
+  }
+
+  // Pins `tab` through the web client, sharing it with Glic.
+  MultiStep PinTab(tabs::TabHandle& tab) {
+    return Steps(ExecuteInGlic(
+        base::BindLambdaForTesting([&tab](content::WebContents* glic_contents) {
+          EXPECT_EQ(true, content::EvalJs(
+                              glic_contents,
+                              content::JsReplace(
+                                  "client.browser.pinTabs([($1).toString()])",
+                                  tab.raw_value())));
         })));
   }
 
@@ -584,6 +597,11 @@ IN_PROC_BROWSER_TEST_F(GlicActorGeneralUiTest, WaitObserveTabFirstAction) {
             tab2 = tabs::TabInterface::GetFromContents(contents)->GetHandle();
           })),
 
+      // Pin both tabs so they're shared with Glic. A WaitAction may only
+      // observe a tab that is part of the task or shared.
+      PinTab(tab1),
+      PinTab(tab2),
+
       // Wait observing tab1. Ensure tab1 has a TabObservation in the result.
       WaitAction(task_id_, kWaitTime, tab1),
       CheckResult([this]() { return last_execution_result()->tabs().size(); },
@@ -626,6 +644,46 @@ IN_PROC_BROWSER_TEST_F(GlicActorGeneralUiTest, WaitObserveTabFirstAction) {
                   1),
       Check([&, this]() {
         return last_execution_result()->tabs().at(0).id() == tab1.raw_value();
+      })
+  );
+  // clang-format on
+}
+
+// A WaitAction can't observe a tab that is neither part of the task nor shared
+// with Glic, so a compromised web client can't read arbitrary tabs.
+IN_PROC_BROWSER_TEST_F(GlicActorGeneralUiTest,
+                       WaitCannotObserveTabOutsideTaskAndNotShared) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTab1Id);
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTab2Id);
+
+  const GURL url1 = embedded_https_test_server().GetURL(
+      "example.com", "/actor/simple.html?tab1");
+  const GURL url2 = embedded_https_test_server().GetURL(
+      "example.com", "/actor/simple.html?tab2");
+
+  tabs::TabHandle tab1;
+
+  // clang-format off
+  RunTestSequence(
+      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+      CreateTask(task_id_, ""),
+
+      // Add tab1, then tab2, so that tab1 is neither focused nor pinned.
+      AddInstrumentedTab(kTab1Id, url1),
+      InAnyContext(WithElement(
+          kTab1Id,
+          [&tab1](ui::TrackedElement* el) {
+            content::WebContents* contents =
+                AsInstrumentedWebContents(el)->web_contents();
+            tab1 = tabs::TabInterface::GetFromContents(contents)->GetHandle();
+          })),
+      AddInstrumentedTab(kTab2Id, url2),
+
+      WaitAction(task_id_, kWaitTime, tab1,
+                 actor::mojom::ActionResultCode::kArgumentsInvalid),
+      Check([&, this]() {
+        return !GetActorTask()->HasActorSurface(
+            actor::ActorSurfaceHandle::From(tab1));
       })
   );
   // clang-format on

@@ -19,6 +19,7 @@
 #include "base/types/expected.h"
 #include "chrome/browser/actor/actor_task_delegate.h"
 #include "chrome/browser/actor/transport/tab_context_item_uploader.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 #include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
@@ -94,6 +95,9 @@ class BrowserActuatorActorTaskDelegate final : public ActorTaskDelegate {
   void DidToolValidation(TaskId task_id,
                          const ToolRequest& request,
                          ToolValidationCallback callback) override;
+  bool CanObserveActorSurface(
+      TaskId task_id,
+      ActorSurfaceHandle actor_surface_handle) const override;
 
  private:
   // Fails a task whose delegate request cannot be served over transport yet.

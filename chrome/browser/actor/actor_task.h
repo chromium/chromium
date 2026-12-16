@@ -328,6 +328,11 @@ class ActorTask : public base::SupportsUserData {
   // Returns true if the given surface is part of this task's set.
   bool HasActorSurface(ActorSurfaceHandle actor_surface_handle) const;
 
+  // Returns true if the given surface is tracked by this task, either in its
+  // controlled set or in its transient observe-only set (unfiltered by current
+  // observation eligibility). Used for lifecycle/detach tracking.
+  bool IsTrackingActorSurface(ActorSurfaceHandle actor_surface_handle) const;
+
   // Returns true if the given surface is part of this task's controlled set
   // and the task is under actor control.
   bool IsActingOnActorSurface(ActorSurfaceHandle actor_surface_handle) const;

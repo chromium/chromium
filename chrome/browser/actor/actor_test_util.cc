@@ -1048,6 +1048,7 @@ MockActorTaskDelegate::MockActorTaskDelegate() {
             base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
                 FROM_HERE, base::BindOnce(std::move(callback), MakeOkResult()));
           });
+  ON_CALL(*this, CanObserveActorSurface).WillByDefault(testing::Return(true));
 }
 MockActorTaskDelegate::~MockActorTaskDelegate() = default;
 

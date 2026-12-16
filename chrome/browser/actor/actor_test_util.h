@@ -491,6 +491,12 @@ class MockActorTaskDelegate : public ActorTaskDelegate {
                ToolValidationCallback callback),
               (override));
 
+  // Returns true by default.
+  MOCK_METHOD(bool,
+              CanObserveActorSurface,
+              (TaskId task_id, ActorSurfaceHandle actor_surface_handle),
+              (const, override));
+
   base::WeakPtr<MockActorTaskDelegate> GetWeakPtr() {
     return weak_factory_.GetWeakPtr();
   }

@@ -1394,8 +1394,7 @@ std::vector<TaskId> ActorKeyedService::FindTaskIdsInActive(
 std::vector<TaskId> ActorKeyedService::FindActiveTaskIdsForActorSurface(
     ActorSurfaceHandle actor_surface_handle) const {
   return FindTaskIdsInActive([actor_surface_handle](const ActorTask& task) {
-    return task.HasActorSurface(actor_surface_handle) ||
-           task.GetLastActedActorSurfaces().contains(actor_surface_handle);
+    return task.IsTrackingActorSurface(actor_surface_handle);
   });
 }
 
