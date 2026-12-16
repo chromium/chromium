@@ -49,13 +49,17 @@ interface AccessibilityStateDelegate {
     int getNumberOfRunningServices();
 
     /**
-     * The current font weight adjustment set at the Android-OS level. Initialized to be 0, the
-     * default font weight. If a user has the bold text setting enabled, this will be 300. This is
-     * not included as a part of the {State} object since it is only needed for the web contents
-     * rendering (native widgets have font weight adjusted by the framework). This is only available
-     * on Android S+, on previous versions of Android this is always 0.
+     * The current font weight adjustment set at the Android-OS level, read live from the
+     * application Configuration. If a user has the bold text setting enabled, this is typically 300
+     * (or FONT_WEIGHT_ADJUSTMENT_UNDEFINED if unset). This is not included as a part of the {State}
+     * object since it is only needed for the web contents rendering (native widgets have font
+     * weight adjusted by the framework). This is only available on Android S+; on previous versions
+     * of Android this is always 0.
      */
     int getFontWeightAdjustment();
+
+    /** Returns whether the Android-OS level bold text setting is enabled. */
+    boolean prefersBoldText();
 
     /**
      * Convenience method to get a recommended timeout on all versions of Android. The method that

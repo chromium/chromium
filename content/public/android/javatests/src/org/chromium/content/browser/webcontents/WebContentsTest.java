@@ -30,6 +30,7 @@ import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.UrlUtils;
+import org.chromium.blink_public.common.BlinkFeatures;
 import org.chromium.content.browser.ChildProcessLauncherHelperImpl;
 import org.chromium.content.browser.navigation_transitions.BackForwardTransitionAnimationManagerImpl;
 import org.chromium.content.browser.navigation_transitions.BackForwardTransitionAnimationManagerImplJni;
@@ -42,11 +43,13 @@ import org.chromium.content_public.browser.WebContentsObserver;
 import org.chromium.content_public.browser.WebContentsStatics;
 import org.chromium.content_public.browser.back_forward_transition.AnimationStage;
 import org.chromium.content_public.browser.test.util.BackForwardTransitionAnimationManagerTestUtils;
+import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.content_public.common.ContentFeatures;
 import org.chromium.content_shell.Shell;
 import org.chromium.content_shell_apk.ChildProcessLauncherTestUtils;
 import org.chromium.content_shell_apk.ContentShellActivity;
 import org.chromium.content_shell_apk.ContentShellActivityTestRule;
+import org.chromium.ui.accessibility.AccessibilityStateTestHelper;
 import org.chromium.ui.base.BackGestureEventSwipeEdge;
 
 import java.util.List;
@@ -579,6 +582,37 @@ public class WebContentsTest {
                 () -> wasDiscarded.get(), "wasDiscarded not called.");
 
         Assert.assertFalse(isWebContentsDestroyed(webContents));
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(BlinkFeatures.PREFERS_BOLD_TEXT)
+    public void testPrefersBoldText() {
+        final ContentShellActivity activity =
+                mActivityTestRule.launchContentShellWithUrl(TEST_URL_1);
+        mActivityTestRule.waitForActiveShellToBeDoneLoading();
+        final WebContents webContents = activity.getActiveWebContents();
+
+        setPrefersBoldTextAndWait(webContents, false);
+        setPrefersBoldTextAndWait(webContents, true);
+        setPrefersBoldTextAndWait(webContents, false);
+    }
+
+    private void setPrefersBoldTextAndWait(WebContents webContents, boolean prefersBold) {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    AccessibilityStateTestHelper.setPrefersBoldTextForTesting(prefersBold);
+                    webContents.notifyRendererPreferenceUpdate();
+                });
+        CriteriaHelper.pollInstrumentationThread(
+                () ->
+                        String.valueOf(prefersBold)
+                                .equals(
+                                        JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                                                webContents,
+                                                "window.matchMedia('(prefers-bold-text:"
+                                                        + " bold)').matches")),
+                "Expected prefers-bold-text: bold to be " + prefersBold);
     }
 
     private boolean isWebContentsDestroyed(final WebContents webContents) {

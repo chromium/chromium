@@ -91,6 +91,9 @@ class COMPONENT_EXPORT(AX_BASE_ANDROID) AccessibilityState {
   // Returns true when the user has set the OS-level setting to reduce motion.
   static bool PrefersReducedMotion();
 
+  // Returns true when the Android 12+ OS-level "Bold text" setting is enabled.
+  static bool PrefersBoldText();
+
   // Returns true when Samsung TalkBack is running.
   static bool IsSamsungTalkBackEnabled();
 

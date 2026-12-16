@@ -66,6 +66,10 @@ public class AccessibilityStateTestHelper {
         delegate.notifyStateChange();
     }
 
+    public static void setPrefersBoldTextForTesting(boolean enabled) {
+        getOrCreateDelegateForTesting().setPrefersBoldText(enabled);
+    }
+
     public static void setEventMaskForTesting(int eventMask) {
         FakeAccessibilityStateDelegate delegate = getOrCreateDelegateForTesting();
         delegate.setEventMask(eventMask);

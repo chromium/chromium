@@ -321,6 +321,12 @@ public class AccessibilityState {
         return getAnimatorDurationScale() == 0.0;
     }
 
+    /** Returns whether the user settings specify bold text. */
+    @CalledByNative
+    public static boolean prefersBoldText() {
+        return getDelegate().prefersBoldText();
+    }
+
     public static Set<Integer> relevantEventTypesForCurrentServices() {
         Set<Integer> relevantEventTypes = new HashSet<>();
         int eventTypeBit;

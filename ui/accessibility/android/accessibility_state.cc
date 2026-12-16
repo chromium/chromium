@@ -154,6 +154,12 @@ bool AccessibilityState::PrefersReducedMotion() {
 }
 
 // static
+bool AccessibilityState::PrefersBoldText() {
+  return Java_AccessibilityState_prefersBoldText(
+      base::android::AttachCurrentThread());
+}
+
+// static
 bool AccessibilityState::IsSamsungTalkBackEnabled() {
   if (g_is_samsung_talkback_enabled_for_testing.has_value()) {
     return *g_is_samsung_talkback_enabled_for_testing;

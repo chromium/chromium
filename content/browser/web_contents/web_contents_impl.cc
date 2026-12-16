@@ -269,6 +269,7 @@
 #include "content/public/browser/android/selection_popup_delegate.h"
 #include "services/device/public/mojom/nfc.mojom.h"
 #include "services/service_manager/public/cpp/interface_provider.h"
+#include "ui/accessibility/android/accessibility_state.h"
 #include "ui/android/event_forwarder.h"
 #include "ui/android/view_android.h"
 #include "ui/base/device_form_factor.h"
@@ -4170,6 +4171,14 @@ const blink::web_pref::WebPreferences WebContentsImpl::ComputeWebPreferences(
        gfx::Animation::ScrollAnimationsEnabledBySystem());
 
   prefs.prefers_reduced_motion = gfx::Animation::PrefersReducedMotion();
+
+#if BUILDFLAG(IS_ANDROID)
+  if (base::FeatureList::IsEnabled(blink::features::kPrefersBoldText) ||
+      command_line.HasSwitch(
+          switches::kEnableExperimentalWebPlatformFeatures)) {
+    prefs.prefers_bold_text = ui::AccessibilityState::PrefersBoldText();
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
 
   const auto* const theme = ui::NativeTheme::GetInstanceForWeb();
   prefers_reduced_transparency_ = theme->prefers_reduced_transparency();

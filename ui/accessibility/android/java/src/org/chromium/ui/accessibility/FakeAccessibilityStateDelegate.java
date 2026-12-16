@@ -23,6 +23,7 @@ public class FakeAccessibilityStateDelegate implements AccessibilityStateDelegat
     private boolean mIsOnlyPasswordManagersEnabled;
     private boolean mIsKnownScreenReaderEnabled;
     private boolean mIsSamsungTalkBackEnabled;
+    private boolean mPrefersBoldText;
 
     private int mEventTypeMask;
     private String[] mAccessibilityServiceIds = new String[0];
@@ -149,6 +150,10 @@ public class FakeAccessibilityStateDelegate implements AccessibilityStateDelegat
         mIsSamsungTalkBackEnabled = enabled;
     }
 
+    public void setPrefersBoldText(boolean enabled) {
+        mPrefersBoldText = enabled;
+    }
+
     public void setEventMask(int eventMask) {
         mEventTypeMask = eventMask;
     }
@@ -176,6 +181,11 @@ public class FakeAccessibilityStateDelegate implements AccessibilityStateDelegat
     @Override
     public int getFontWeightAdjustment() {
         return 0;
+    }
+
+    @Override
+    public boolean prefersBoldText() {
+        return mPrefersBoldText;
     }
 
     @Override

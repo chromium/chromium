@@ -1012,6 +1012,9 @@ public final class ProductionSupportedFlagList {
                         + " promotes active QUIC job priority when a higher-priority request"
                         + " attaches."),
         Flag.baseFeature(
+                BlinkFeatures.PREFERS_BOLD_TEXT,
+                "Enables the CSS prefers-bold-text media feature."),
+        Flag.baseFeature(
                 "PrefetchCancelUnrelatedPrefetch",
                 "Cancels unrelated prefetch when a navigation is started."),
         Flag.baseFeature(
