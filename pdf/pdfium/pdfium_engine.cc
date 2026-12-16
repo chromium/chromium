@@ -31,6 +31,7 @@
 #include "base/i18n/rtl.h"
 #include "base/i18n/string_search.h"
 #include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
@@ -1223,8 +1224,8 @@ void PDFiumEngine::ScrolledToYPosition(int position) {
 }
 
 void PDFiumEngine::PrePaint() {
-  for (ProgressivePaint& paint : progressive_paints_) {
-    paint.set_painted(false);
+  for (std::unique_ptr<ProgressivePaint>& paint : progressive_paints_) {
+    paint->set_painted(false);
   }
 }
 
@@ -1276,11 +1277,9 @@ void PDFiumEngine::Paint(const gfx::Rect& rect,
     }
 
     if (pages_[index]->available()) {
-      std::optional<size_t> progressive_index = GetProgressiveIndex(index);
-      if (progressive_index.has_value()) {
-        CHECK_LT(progressive_index.value(), progressive_paints_.size());
-        if (progressive_paints_[progressive_index.value()].rect() !=
-            dirty_in_screen) {
+      base::WeakPtr<ProgressivePaint> paint = GetProgressiveForPage(index);
+      if (paint) {  // possibly null from being not started yet
+        if (paint->rect() != dirty_in_screen) {
           // The PDFium code can only handle one progressive paint at a time, so
           // queue this up. Previously we used to merge the rects when this
           // happened, but it made scrolling up on complex PDFs very slow since
@@ -1289,18 +1288,20 @@ void PDFiumEngine::Paint(const gfx::Rect& rect,
           pending.push_back(dirty_in_screen);
           continue;
         }
-      }
-
-      if (progressive_index.has_value()) {
         progressive_paint_timeout_ = kMaxProgressivePaintTime;
       } else {
-        progressive_index = StartPaint(index, dirty_in_screen);
+        paint = StartPaint(index, dirty_in_screen);
         progressive_paint_timeout_ = kMaxInitialProgressivePaintTime;
       }
 
-      progressive_paints_[progressive_index.value()].set_painted(true);
-      if (ContinuePaint(progressive_index.value(), image_data)) {
-        FinishPaint(progressive_index.value(), image_data);
+      paint->set_painted(true);
+      if (ContinuePaint(paint, image_data)) {
+        if (!paint) {
+          return;  // Painting was cancelled during ContinuePaint
+        }
+        if (!FinishPaint(paint, image_data)) {
+          return;  // Painting was cancelled during FinishPaint
+        }
         ready.push_back(dirty_in_screen);
 
         // Reaching here means a page whose data was available finished
@@ -1312,8 +1313,12 @@ void PDFiumEngine::Paint(const gfx::Rect& rect,
           client_->OnFirstContentPainted();
         }
       } else {
+        if (!paint) {
+          return;  // Painting was cancelled during ContinuePaint
+        }
         pending.push_back(dirty_in_screen);
       }
+
     } else {
       PaintUnavailablePage(index, dirty_in_screen, image_data);
       ready.push_back(dirty_in_screen);
@@ -1327,13 +1332,15 @@ void PDFiumEngine::Paint(const gfx::Rect& rect,
 void PDFiumEngine::PostPaint() {
   // Remove all entries that were never painted, as they must have been merged
   // with other entries. If they are not removed, painting will never finish.
-  for (const ProgressivePaint& entry : progressive_paints_) {
-    if (!entry.painted() && PageIndexInBounds(entry.page_index())) {
-      FPDF_RenderPage_Close(pages_[entry.page_index()]->page());
+  for (const std::unique_ptr<ProgressivePaint>& entry : progressive_paints_) {
+    if (!entry->painted() && PageIndexInBounds(entry->page_index())) {
+      FPDF_RenderPage_Close(pages_[entry->page_index()]->page());
     }
   }
   std::erase_if(progressive_paints_,
-                [](const ProgressivePaint& entry) { return !entry.painted(); });
+                [](const std::unique_ptr<ProgressivePaint>& entry) {
+                  return !entry->painted();
+                });
 }
 
 bool PDFiumEngine::HandleDocumentLoad(std::unique_ptr<UrlLoader> loader,
@@ -2059,7 +2066,7 @@ PDFiumEngine::PointData PDFiumEngine::GetPointData(const gfx::PointF& point) {
 
   // If the page hasn't finished rendering, calling into the page sometimes
   // leads to hangs.
-  if (GetProgressiveIndex(page.value()).has_value()) {
+  if (IsPageScheduledForPaint(page.value())) {
     return point_data;
   }
 
@@ -4305,50 +4312,53 @@ std::optional<size_t> PDFiumEngine::GetAdjacentPageIndexForTwoUpView(
   return adjacent_page_index;
 }
 
-size_t PDFiumEngine::StartPaint(uint32_t page_index, const gfx::Rect& dirty) {
+base::WeakPtr<PDFiumEngine::ProgressivePaint> PDFiumEngine::StartPaint(
+    uint32_t page_index,
+    const gfx::Rect& dirty) {
   // For the first time we hit paint, do nothing and just record the paint for
   // the next callback.  This keeps the UI responsive in case the user is doing
   // a lot of scrolling.
-  progressive_paints_.emplace_back(page_index, dirty);
-  return progressive_paints_.size() - 1;
+  progressive_paints_.push_back(
+      std::make_unique<ProgressivePaint>(page_index, dirty));
+  return progressive_paints_.back()->GetWeakPtr();
 }
 
-bool PDFiumEngine::ContinuePaint(size_t progressive_index,
+bool PDFiumEngine::ContinuePaint(base::WeakPtr<ProgressivePaint> paint,
                                  SkBitmap& image_data) {
-  CHECK_LT(progressive_index, progressive_paints_.size());
-  ProgressivePaint& paint = progressive_paints_[progressive_index];
-
+  CHECK(paint);
   last_progressive_start_time_ = base::Time::Now();
 
-  CHECK(PageIndexInBounds(paint.page_index()));
-  FPDF_PAGE page = pages_[paint.page_index()]->GetPage();
-  if (paint.bitmap()) {
+  CHECK(PageIndexInBounds(paint->page_index()));
+  FPDF_PAGE page = pages_[paint->page_index()]->GetPage();
+  if (!paint) {
+    return true;  // paint cancelled
+  }
+  if (paint->bitmap()) {
     if (FPDF_RenderPage_Continue(page, this) == FPDF_RENDER_TOBECONTINUED) {
       // Don't CheckBitmapProperties() because pdfium converts unpremul to
       // premul in the middle stages of rendering in skia mode.
       return false;
     }
-    CheckBitmapProperties(image_data, paint.bitmap());
+    CheckBitmapProperties(image_data, paint->bitmap());
     return true;
   }
 
-  const gfx::Rect& dirty = paint.rect();
+  const gfx::Rect& dirty = paint->rect();
   const bool has_alpha = !!FPDFPage_HasTransparency(page);
   ScopedFPDFBitmap new_bitmap = CreateBitmap(dirty, has_alpha, image_data);
-  FPDF_BITMAP new_bitmap_ptr = new_bitmap.get();
-  paint.SetBitmapAndImageData(std::move(new_bitmap), image_data);
+  paint->SetBitmapAndImageData(std::move(new_bitmap), image_data);
 
-  const gfx::Rect pdfium_rect = GetPDFiumRect(paint.page_index(), dirty);
+  const gfx::Rect pdfium_rect = GetPDFiumRect(paint->page_index(), dirty);
   // When `has_alpha` is true, use a transparent bitmap to render correctly.
   // If the bitmap was painted white, then certain blend operations would
   // blend into the white color and draw incorrectly. Instead, PaintManager
   // will draw the white page under this bitmap.
   const uint32_t fill_color = has_alpha ? 0x00000000 : 0xFFFFFFFF;
-  FPDFBitmap_FillRect(new_bitmap_ptr, pdfium_rect.x(), pdfium_rect.y(),
+  FPDFBitmap_FillRect(paint->bitmap(), pdfium_rect.x(), pdfium_rect.y(),
                       pdfium_rect.width(), pdfium_rect.height(), fill_color);
 
   if (FPDF_RenderPageBitmap_Start(
-          new_bitmap_ptr, page, pdfium_rect.x(), pdfium_rect.y(),
+          paint->bitmap(), page, pdfium_rect.x(), pdfium_rect.y(),
           pdfium_rect.width(), pdfium_rect.height(),
           GetClockwiseRotationSteps(GetCurrentOrientation()),
           GetRenderingFlags(), this) == FPDF_RENDER_TOBECONTINUED) {
@@ -4356,63 +4366,71 @@ bool PDFiumEngine::ContinuePaint(size_t progressive_index,
     // premul in the middle stages of rendering in skia mode.
     return false;
   }
-  CheckBitmapProperties(image_data, paint.bitmap());
+  CheckBitmapProperties(image_data, paint->bitmap());
   return true;
 }
 
-void PDFiumEngine::FinishPaint(size_t progressive_index, SkBitmap& image_data) {
-  CHECK_LT(progressive_index, progressive_paints_.size());
-
-  int page_index = progressive_paints_[progressive_index].page_index();
+bool PDFiumEngine::FinishPaint(base::WeakPtr<ProgressivePaint> paint,
+                               SkBitmap& image_data) {
+  if (!paint) {
+    return false;
+  }
+  int page_index = paint->page_index();
   CHECK(PageIndexInBounds(page_index));
-  gfx::Rect dirty_in_screen = progressive_paints_[progressive_index].rect();
+  gfx::Rect dirty_in_screen = paint->rect();
 
-  FPDF_BITMAP bitmap = progressive_paints_[progressive_index].bitmap();
   const gfx::Rect pdfium_rect = GetPDFiumRect(page_index, dirty_in_screen);
 
+  FPDF_PAGE page_to_draw = pages_[page_index]->GetPage();
+  if (!paint) {
+    return false;
+  }
   // Draw the forms.
-  FPDF_FFLDraw(form(), bitmap, pages_[page_index]->GetPage(), pdfium_rect.x(),
+  FPDF_FFLDraw(form(), paint->bitmap(), page_to_draw, pdfium_rect.x(),
                pdfium_rect.y(), pdfium_rect.width(), pdfium_rect.height(),
                GetClockwiseRotationSteps(GetCurrentOrientation()),
                GetRenderingFlags());
 
-  FillPageSides(progressive_index);
+  FillPageSides(paint.get());
 
   // Paint the page shadows.
-  PaintPageShadow(progressive_index, image_data);
+  PaintPageShadow(paint.get(), image_data);
 
-  DrawCaret(progressive_index, image_data);
-  DrawSelections(progressive_index, image_data);
+  DrawCaret(paint.get(), image_data);
+  DrawSelections(paint.get(), image_data);
   form_highlights_.clear();
 
   FPDF_RenderPage_Close(pages_[page_index]->page());
-  CheckBitmapProperties(image_data, bitmap);
-  progressive_paints_.erase(progressive_paints_.begin() + progressive_index);
+  CheckBitmapProperties(image_data, paint->bitmap());
+
+  std::erase_if(progressive_paints_,
+                [&paint](const std::unique_ptr<ProgressivePaint>& rhs) {
+                  return paint == rhs.get();
+                });
 
   MaybeRequestPendingThumbnail(page_index);
+  return true;
 }
 
 std::vector<gfx::Rect> PDFiumEngine::CancelPaints() {
   std::vector<gfx::Rect> canceled_rects;
   canceled_rects.reserve(progressive_paints_.size());
-  for (const ProgressivePaint& paint : progressive_paints_) {
-    if (PageIndexInBounds(paint.page_index())) {
-      FPDF_RenderPage_Close(pages_[paint.page_index()]->page());
+  for (const std::unique_ptr<ProgressivePaint>& paint : progressive_paints_) {
+    if (PageIndexInBounds(paint->page_index())) {
+      FPDF_RenderPage_Close(pages_[paint->page_index()]->page());
     }
-    canceled_rects.push_back(paint.rect());
+    canceled_rects.push_back(paint->rect());
   }
 
   progressive_paints_.clear();
   return canceled_rects;
 }
 
-void PDFiumEngine::FillPageSides(int progressive_index) {
-  DCHECK_GE(progressive_index, 0);
-  DCHECK_LT(static_cast<size_t>(progressive_index), progressive_paints_.size());
+void PDFiumEngine::FillPageSides(ProgressivePaint* paint) {
+  CHECK(paint);
 
-  int page_index = progressive_paints_[progressive_index].page_index();
-  gfx::Rect dirty_in_screen = progressive_paints_[progressive_index].rect();
-  FPDF_BITMAP bitmap = progressive_paints_[progressive_index].bitmap();
+  int page_index = paint->page_index();
+  gfx::Rect dirty_in_screen = paint->rect();
   gfx::Insets insets = GetInsets(layout_.options(), page_index, pages_.size());
 
   gfx::Rect page_rect = pages_[page_index]->rect();
@@ -4426,10 +4444,10 @@ void PDFiumEngine::FillPageSides(int progressive_index) {
         page_rect, insets, DocumentLayout::kBottomSeparator));
     left_in_screen.Intersect(dirty_in_screen);
 
-    FPDFBitmap_FillRect(bitmap, left_in_screen.x() - dirty_in_screen.x(),
-                        left_in_screen.y() - dirty_in_screen.y(),
-                        left_in_screen.width(), left_in_screen.height(),
-                        client_->GetBackgroundColor());
+    FPDFBitmap_FillRect(
+        paint->bitmap(), left_in_screen.x() - dirty_in_screen.x(),
+        left_in_screen.y() - dirty_in_screen.y(), left_in_screen.width(),
+        left_in_screen.height(), client_->GetBackgroundColor());
   }
 
   if (page_rect.right() < layout_.size().width()) {
@@ -4438,10 +4456,10 @@ void PDFiumEngine::FillPageSides(int progressive_index) {
                                      DocumentLayout::kBottomSeparator));
     right_in_screen.Intersect(dirty_in_screen);
 
-    FPDFBitmap_FillRect(bitmap, right_in_screen.x() - dirty_in_screen.x(),
-                        right_in_screen.y() - dirty_in_screen.y(),
-                        right_in_screen.width(), right_in_screen.height(),
-                        client_->GetBackgroundColor());
+    FPDFBitmap_FillRect(
+        paint->bitmap(), right_in_screen.x() - dirty_in_screen.x(),
+        right_in_screen.y() - dirty_in_screen.y(), right_in_screen.width(),
+        right_in_screen.height(), client_->GetBackgroundColor());
   }
 
   gfx::Rect bottom_in_screen;
@@ -4462,18 +4480,18 @@ void PDFiumEngine::FillPageSides(int progressive_index) {
     bottom_in_screen.Intersect(dirty_in_screen);
   }
 
-  FPDFBitmap_FillRect(bitmap, bottom_in_screen.x() - dirty_in_screen.x(),
-                      bottom_in_screen.y() - dirty_in_screen.y(),
-                      bottom_in_screen.width(), bottom_in_screen.height(),
-                      client_->GetBackgroundColor());
+  FPDFBitmap_FillRect(
+      paint->bitmap(), bottom_in_screen.x() - dirty_in_screen.x(),
+      bottom_in_screen.y() - dirty_in_screen.y(), bottom_in_screen.width(),
+      bottom_in_screen.height(), client_->GetBackgroundColor());
 }
 
-void PDFiumEngine::PaintPageShadow(size_t progressive_index,
+void PDFiumEngine::PaintPageShadow(ProgressivePaint* paint,
                                    SkBitmap& image_data) {
-  CHECK_LT(progressive_index, progressive_paints_.size());
+  CHECK(paint);
 
-  int page_index = progressive_paints_[progressive_index].page_index();
-  gfx::Rect dirty_in_screen = progressive_paints_[progressive_index].rect();
+  int page_index = paint->page_index();
+  gfx::Rect dirty_in_screen = paint->rect();
   gfx::Rect shadow_rect(pages_[page_index]->rect());
   gfx::Insets insets = GetInsets(layout_.options(), page_index, pages_.size());
   shadow_rect.Inset(ScaleToCeiledInsets(insets, -1));
@@ -4489,16 +4507,14 @@ void PDFiumEngine::PaintPageShadow(size_t progressive_index,
   DrawPageShadow(page_rect, shadow_rect, dirty_in_screen, image_data);
 }
 
-void PDFiumEngine::DrawCaret(size_t progressive_index,
+void PDFiumEngine::DrawCaret(ProgressivePaint* paint,
                              SkBitmap& image_data) const {
   if (!caret_) {
     return;
   }
+  CHECK(paint);
 
-  CHECK_LT(progressive_index, progressive_paints_.size());
-
-  const gfx::Rect& dirty_in_screen =
-      progressive_paints_[progressive_index].rect();
+  const gfx::Rect& dirty_in_screen = paint->rect();
 
   const std::optional<RegionData> region =
       GetRegion(dirty_in_screen.origin(), image_data);
@@ -4509,12 +4525,12 @@ void PDFiumEngine::DrawCaret(size_t progressive_index,
   caret_->MaybeDrawCaret(region.value(), dirty_in_screen);
 }
 
-void PDFiumEngine::DrawSelections(size_t progressive_index,
+void PDFiumEngine::DrawSelections(ProgressivePaint* paint,
                                   SkBitmap& image_data) const {
-  CHECK_LT(progressive_index, progressive_paints_.size());
+  CHECK(paint);
 
-  uint32_t page_index = progressive_paints_[progressive_index].page_index();
-  gfx::Rect dirty_in_screen = progressive_paints_[progressive_index].rect();
+  uint32_t page_index = paint->page_index();
+  gfx::Rect dirty_in_screen = paint->rect();
 
   const std::optional<RegionData> region =
       GetRegion(dirty_in_screen.origin(), image_data);
@@ -4551,7 +4567,7 @@ void PDFiumEngine::DrawSelections(size_t progressive_index,
   // Draw block highlights like the selection. Rects already drawn for the
   // selection are skipped, so where they overlap, the highlight isn't drawn on
   // top of the selection.
-  for (const auto& range : block_highlights_) {
+  for (const PDFiumRange& range : block_highlights_) {
     if (range.page_index() != page_index) {
       continue;
     }
@@ -4595,14 +4611,14 @@ void PDFiumEngine::PaintUnavailablePage(int page_index,
                       kPendingPageColor);
 }
 
-std::optional<size_t> PDFiumEngine::GetProgressiveIndex(
-    uint32_t page_index) const {
-  for (size_t i = 0; i < progressive_paints_.size(); ++i) {
-    if (progressive_paints_[i].page_index() == page_index) {
-      return i;
+base::WeakPtr<PDFiumEngine::ProgressivePaint>
+PDFiumEngine::GetProgressiveForPage(uint32_t page_index) {
+  for (const std::unique_ptr<ProgressivePaint>& paint : progressive_paints_) {
+    if (paint->page_index() == page_index) {
+      return paint->GetWeakPtr();
     }
   }
-  return std::nullopt;
+  return nullptr;
 }
 
 ScopedFPDFBitmap PDFiumEngine::CreateBitmap(const gfx::Rect& rect,
@@ -5750,7 +5766,12 @@ void PDFiumEngine::OnHasSearchifyText() {
 }
 
 bool PDFiumEngine::IsPageScheduledForPaint(uint32_t page_index) const {
-  return GetProgressiveIndex(page_index).has_value();
+  for (const std::unique_ptr<ProgressivePaint>& paint : progressive_paints_) {
+    if (paint->page_index() == page_index) {
+      return true;
+    }
+  }
+  return false;
 }
 
 void PDFiumEngine::MaybeUnloadPage(int page_index) {
@@ -5828,7 +5849,7 @@ void PDFiumEngine::RequestThumbnail(int page_index,
   // page. Generate the thumbnail immediately only if the page is not currently
   // being progressively painted. Otherwise, wait for progressive painting to
   // finish.
-  if (!GetProgressiveIndex(page_index).has_value()) {
+  if (!IsPageScheduledForPaint(page_index)) {
     pages_[page_index]->RequestThumbnail(device_pixel_ratio,
                                          std::move(send_callback));
     return;
@@ -5842,7 +5863,7 @@ void PDFiumEngine::RequestThumbnail(int page_index,
 }
 
 void PDFiumEngine::MaybeRequestPendingThumbnail(int page_index) {
-  CHECK(!GetProgressiveIndex(page_index).has_value());
+  CHECK(!IsPageScheduledForPaint(page_index));
 
   auto it = pending_thumbnails_.find(page_index);
   if (it == pending_thumbnails_.end()) {
@@ -6470,12 +6491,6 @@ PDFiumEngine::InkTextData::~InkTextData() = default;
 PDFiumEngine::ProgressivePaint::ProgressivePaint(uint32_t index,
                                                  const gfx::Rect& rect)
     : page_index_(index), rect_(rect) {}
-
-PDFiumEngine::ProgressivePaint::ProgressivePaint(
-    ProgressivePaint&& that) noexcept = default;
-
-PDFiumEngine::ProgressivePaint& PDFiumEngine::ProgressivePaint::operator=(
-    ProgressivePaint&& that) noexcept = default;
 
 PDFiumEngine::ProgressivePaint::~ProgressivePaint() = default;
 

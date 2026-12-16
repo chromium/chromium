@@ -4,12 +4,12 @@
 
 #include "pdf/pdfium/pdfium_draw_selection_test_base.h"
 
-#include <stddef.h>
 #include <stdint.h>
 
 #include <string_view>
 
 #include "base/check.h"
+#include "base/memory/weak_ptr.h"
 #include "pdf/pdfium/pdfium_engine.h"
 #include "pdf/test/test_helpers.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -126,16 +126,17 @@ SkBitmap PDFiumDrawSelectionTestBase::Draw(PDFiumEngine& engine,
   SkCanvas canvas(plugin_bitmap);
   canvas.clear(SK_ColorWHITE);
 
-  const size_t progressive_index =
+  base::WeakPtr<PDFiumEngine::ProgressivePaint> paint =
       engine.StartPaint(page_index, visible_page_rect);
-  CHECK_EQ(0u, progressive_index);
+  CHECK(paint);
   if (draw_caret) {
-    engine.DrawCaret(progressive_index, plugin_bitmap);
+    engine.DrawCaret(paint.get(), plugin_bitmap);
   }
-  engine.DrawSelections(progressive_index, plugin_bitmap);
+  engine.DrawSelections(paint.get(), plugin_bitmap);
   // Effectively the same as how PDFiumEngine::FinishPaint() cleans up
   // `progressive_paints_`.
   engine.progressive_paints_.clear();
+  CHECK(!paint);
 
   SkBitmap page_bitmap;
   plugin_bitmap.extractSubset(&page_bitmap,

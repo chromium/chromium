@@ -21,6 +21,7 @@
 #include "base/i18n/language_tag.h"
 #include "base/i18n/string_search.h"
 #include "base/i18n/tag_converters.h"
+#include "base/memory/weak_ptr.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
@@ -2337,6 +2338,8 @@ INSTANTIATE_TEST_SUITE_P(All, PDFiumEngineDeathTest, testing::Bool());
 
 class PDFiumEnginePageMutationTest : public PDFiumEngineTest {
  protected:
+  using ProgressivePaint = PDFiumEngine::ProgressivePaint;
+
   FPDF_FORMHANDLE GetFormHandle(PDFiumEngine* engine) { return engine->form(); }
 
   FPDF_DOCUMENT GetDoc(PDFiumEngine* engine) { return engine->doc(); }
@@ -2358,10 +2361,33 @@ class PDFiumEnginePageMutationTest : public PDFiumEngineTest {
     return engine->visible_pages_;
   }
 
-  size_t StartPaint(PDFiumEngine* engine,
-                    uint32_t page_index,
-                    const gfx::Rect& dirty) {
+  base::WeakPtr<ProgressivePaint> StartPaint(PDFiumEngine* engine,
+                                             uint32_t page_index,
+                                             const gfx::Rect& dirty) {
     return engine->StartPaint(page_index, dirty);
+  }
+
+  bool ContinuePaint(PDFiumEngine* engine,
+                     base::WeakPtr<ProgressivePaint> paint,
+                     SkBitmap& image_data) {
+    return engine->ContinuePaint(std::move(paint), image_data);
+  }
+
+  bool FinishPaint(PDFiumEngine* engine,
+                   base::WeakPtr<ProgressivePaint> paint,
+                   SkBitmap& image_data) {
+    return engine->FinishPaint(std::move(paint), image_data);
+  }
+
+  base::WeakPtr<ProgressivePaint> GetProgressiveForPage(
+      PDFiumEngine* engine,
+      uint32_t page_index) const {
+    return engine->GetProgressiveForPage(page_index);
+  }
+
+  bool IsPageScheduledForPaint(const PDFiumEngine* engine,
+                               uint32_t page_index) const {
+    return engine->IsPageScheduledForPaint(page_index);
   }
 
   std::vector<gfx::Rect> CancelPaints(PDFiumEngine* engine) {
@@ -2647,6 +2673,65 @@ TEST_P(PDFiumEnginePageMutationTest, InvalidateAllPagesWithZeroPages) {
   InvalidateAllPages(engine.get());
   ASSERT_EQ(0, engine->GetNumberOfPages());
   EXPECT_THAT(GetVisiblePages(engine.get()), IsEmpty());
+}
+
+TEST_P(PDFiumEnginePageMutationTest, ProgressivePaintWeakPtrInvalidation) {
+  NiceMock<MockTestClient> client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine = InitializeEngine(
+      &client, FILE_PATH_LITERAL("annotation_form_fields.pdf"));
+  ASSERT_TRUE(engine);
+  ASSERT_EQ(2, engine->GetNumberOfPages());
+
+  constexpr gfx::Rect kDirtyRect(0, 0, 100, 100);
+  EXPECT_FALSE(IsPageScheduledForPaint(engine.get(), 0));
+  EXPECT_FALSE(GetProgressiveForPage(engine.get(), 0));
+
+  base::WeakPtr<ProgressivePaint> paint =
+      StartPaint(engine.get(), 0, kDirtyRect);
+  ASSERT_TRUE(paint);
+  EXPECT_TRUE(IsPageScheduledForPaint(engine.get(), 0));
+  EXPECT_EQ(paint.get(), GetProgressiveForPage(engine.get(), 0).get());
+
+  // Cancelling paints destroys `ProgressivePaint` and invalidates `WeakPtr`s.
+  EXPECT_THAT(CancelPaints(engine.get()), ElementsAre(kDirtyRect));
+  EXPECT_FALSE(paint);
+  EXPECT_FALSE(IsPageScheduledForPaint(engine.get(), 0));
+  EXPECT_FALSE(GetProgressiveForPage(engine.get(), 0));
+
+  // Unpainted entries discarded by `PostPaint()` also invalidate `WeakPtr`s.
+  paint = StartPaint(engine.get(), 0, kDirtyRect);
+  ASSERT_TRUE(paint);
+  engine->PostPaint();
+  EXPECT_FALSE(paint);
+  EXPECT_FALSE(IsPageScheduledForPaint(engine.get(), 0));
+
+  // Completing a paint via `ContinuePaint()` + `FinishPaint()` removes the
+  // entry and invalidates the `WeakPtr`.
+  engine->PluginSizeUpdated({1024, 4096});
+  SkBitmap image_data;
+  image_data.allocN32Pixels(1024, 4096);
+  paint = StartPaint(engine.get(), 0, engine->GetPageScreenRect(0));
+  ASSERT_TRUE(paint);
+  ASSERT_TRUE(ContinuePaint(engine.get(), paint, image_data));
+  ASSERT_TRUE(paint);
+  EXPECT_TRUE(FinishPaint(engine.get(), paint, image_data));
+  EXPECT_FALSE(paint);
+  EXPECT_FALSE(IsPageScheduledForPaint(engine.get(), 0));
+
+  // `FinishPaint()` with an already-invalidated `WeakPtr` safely returns false.
+  EXPECT_FALSE(FinishPaint(engine.get(), paint, image_data));
+
+  // Invalidating all pages after `ContinuePaint()` (while `ProgressivePaint`
+  // owns its bitmap/render state) destroys the pending paint, invalidates the
+  // `WeakPtr`, and causes `FinishPaint()` to return false.
+  paint = StartPaint(engine.get(), 0, engine->GetPageScreenRect(0));
+  ASSERT_TRUE(paint);
+  ASSERT_TRUE(ContinuePaint(engine.get(), paint, image_data));
+  ASSERT_TRUE(paint);
+  InvalidateAllPages(engine.get());
+  EXPECT_FALSE(paint);
+  EXPECT_FALSE(IsPageScheduledForPaint(engine.get(), 0));
+  EXPECT_FALSE(FinishPaint(engine.get(), paint, image_data));
 }
 
 INSTANTIATE_TEST_SUITE_P(All, PDFiumEnginePageMutationTest, testing::Bool());
