@@ -6,8 +6,6 @@
 
 #include <Windows.h>
 
-#include <dxva.h>
-
 #include <memory>
 #include <optional>
 #include <vector>
@@ -23,9 +21,9 @@
 #include "media/gpu/windows/d3d12_fence.h"
 #include "media/gpu/windows/d3d12_helpers.h"
 #include "media/gpu/windows/d3d12_video_decode_task.h"
+#include "media/gpu/windows/d3d_decoder_configurator.h"
 #include "media/gpu/windows/d3d_picture_buffer.h"
 #include "media/gpu/windows/scoped_d3d_buffers.h"
-#include "media/gpu/windows/supported_profile_helpers.h"
 
 #define RETURN_IF_FAILED(message, status_code, hr)                          \
   do {                                                                      \
@@ -428,30 +426,20 @@ std::unique_ptr<D3D12VideoDecoderWrapper> D3D12VideoDecoderWrapper::Create(
     VideoChromaSampling chroma_sampling,
     int max_decode_requests,
     const gpu::GpuDriverBugWorkarounds& gpu_workarounds) {
-  GUID guid =
-      GetD3D12VideoDecodeGUID(config.profile(), bit_depth, chroma_sampling);
-  DXGI_FORMAT decode_format = GetOutputDXGIFormat(bit_depth, chroma_sampling);
-#if BUILDFLAG(ENABLE_HEVC_PARSER_AND_HW_DECODER)
-  if (guid == DXVA_ModeHEVC_VLD_Main12) {
-    constexpr UINT kNVIDIADeviceId = 0x10DE;
-    ComDXGIDevice dxgi_device;
-    if (SUCCEEDED(video_device.As(&dxgi_device)) &&
-        GetGPUVendorID(dxgi_device) == kNVIDIADeviceId) {
-      // NVIDIA driver requires output format to be P010 for HEVC 12b420 range
-      // extension profile.
-      decode_format = DXGI_FORMAT_P010;
-    }
-  }
-#endif  // BUILDFLAG(ENABLE_HEVC_PARSER_AND_HW_DECODER)
+  ComD3D12Device device;
+  HRESULT hr = video_device.As(&device);
+  CHECK_EQ(hr, S_OK);
 
-  if (guid == DXVA_ModeAV1_VLD_Profile1) {
-    // AV1 profile 1 is YUV 4:4:4 only.
-    if (bit_depth == 8) {
-      decode_format = DXGI_FORMAT_AYUV;
-    } else if (bit_depth == 10) {
-      decode_format = DXGI_FORMAT_Y410;
-    }
+  // TODO(crbug.com/542565485): Accept a D3DDecoderConfigurator* from the
+  // caller instead of creating a temporary one here, matching
+  // D3D11VideoDecoderWrapper::Create().
+  auto configurator = D3DDecoderConfigurator::CreateForD3D12(
+      config, bit_depth, chroma_sampling, media_log, device);
+  if (!configurator) {
+    return nullptr;
   }
+  const GUID guid = configurator->DecoderGuid();
+  const DXGI_FORMAT decode_format = configurator->TextureFormat();
 
   D3D12_FEATURE_DATA_VIDEO_DECODE_SUPPORT feature{
       .Configuration = {guid},
@@ -459,8 +447,8 @@ std::unique_ptr<D3D12VideoDecoderWrapper> D3D12VideoDecoderWrapper::Create(
       .Height = static_cast<UINT>(config.coded_size().height()),
       .DecodeFormat = decode_format,
   };
-  HRESULT hr = video_device->CheckFeatureSupport(
-      D3D12_FEATURE_VIDEO_DECODE_SUPPORT, &feature, sizeof(feature));
+  hr = video_device->CheckFeatureSupport(D3D12_FEATURE_VIDEO_DECODE_SUPPORT,
+                                         &feature, sizeof(feature));
   STATIC_RETURN_IF_FAILED(hr, "D3D12VideoDevice CheckFeatureSupport failed");
   if (feature.SupportFlags != D3D12_VIDEO_DECODE_SUPPORT_FLAG_SUPPORTED) {
     MEDIA_LOG(ERROR, media_log)
@@ -488,10 +476,6 @@ std::unique_ptr<D3D12VideoDecoderWrapper> D3D12VideoDecoderWrapper::Create(
   hr = video_device->CreateVideoDecoderHeap(&heap_desc,
                                             IID_PPV_ARGS(&video_decoder_heap));
   STATIC_RETURN_IF_FAILED(hr, "D3D12VideoDevice CreateVideoDecoderHeap failed");
-
-  ComD3D12Device device;
-  hr = video_device.As(&device);
-  CHECK_EQ(hr, S_OK);
 
   // TODO(crbug.com/40233230): Share the command queue across video decoders.
   ComD3D12CommandQueue command_queue;
