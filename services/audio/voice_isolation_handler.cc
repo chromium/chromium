@@ -5,6 +5,7 @@
 #include "services/audio/voice_isolation_handler.h"
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -26,6 +27,7 @@
 #include "media/audio/audio_debug_recording_helper.h"
 #include "media/audio/audio_debug_recording_manager.h"
 #include "media/base/audio_bus.h"
+#include "media/base/audio_processing_metadata.h"
 #include "media/base/media_switches.h"
 #include "media/webrtc/ml_model_handle.h"
 #include "media/webrtc/voice_isolation/voice_isolation.h"
@@ -37,6 +39,31 @@
 namespace audio {
 
 namespace {
+
+// Maps linear removed-noise power (expected >= 0.0 per
+// media::VoiceIsolation::ProcessAudio()) to [0.0, 1.0].
+double NoisePowerToVoiceIsolationEffort(double noise_power) {
+  CHECK_GE(noise_power, 0.0);  // Also rejects NaN.
+
+  // Calibration parameters that map linear removed-noise power (mean squared
+  // sample value, relative to power 1.0 for constant +/-1.0 samples) onto the
+  // normalized [0.0, 1.0] voice isolation effort range:
+  //   R = 10 * log10(max(N, N_ref) / N_ref)
+  //   effort = min(1.0, R / D)
+  // Values at or below -53 dBFS (the calibrated quiet-room floor where removed
+  // noise is negligible) map to 0.0, and values at or above -3 dBFS (just above
+  // the -3.01 dBFS, i.e. 0.5, linear power of a full-scale [-1.0, 1.0] sine
+  // wave) map to 1.0.
+  // 10^(-53.0 / 10.0), matching the -53 dBFS quiet-room reference floor.
+  static constexpr double kEffortReferencePower = 5.0118723362727224e-6;
+  static constexpr double kEffortDynamicRangeDb = 50.0;
+
+  const double clamped_power = std::max(kEffortReferencePower, noise_power);
+  const double removed_noise_above_reference_db =
+      10.0 * std::log10(clamped_power / kEffortReferencePower);
+  return std::min(1.0,
+                  removed_noise_above_reference_db / kEffortDynamicRangeDb);
+}
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
@@ -323,6 +350,7 @@ void VoiceIsolationHandler::ProcessCapturedAudioInternal(
 
   const media::AudioBus* delivered_bus = &audio_source;
   base::TimeTicks delivered_capture_time = audio_capture_time;
+  media::AudioProcessingMetadata metadata;
   const bool is_bypassed = IsVoiceIsolationBypassed();
 
   // Run voice isolation while it is enabled, and one last time on the ON -> OFF
@@ -332,14 +360,17 @@ void VoiceIsolationHandler::ProcessCapturedAudioInternal(
     CHECK(voice_isolation_);
     DCHECK_EQ(output_bus_->channels(), audio_source.channels());
     DCHECK_EQ(output_bus_->frames(), audio_source.frames());
-    voice_isolation_->ProcessAudio(audio_source, *output_bus_);
+    const std::optional<double> noise_power =
+        voice_isolation_->ProcessAudio(audio_source, *output_bus_);
     delivered_bus = output_bus_.get();
 
     if (is_bypassed) {
       // ON -> OFF transition: switch from the denoised signal to the original
       // signal. Crossfade to the microphone signal, then purge the lookahead
       // frames so that stale speech does not leak when voice isolation is
-      // re-enabled.
+      // re-enabled. Leave `metadata.voice_isolation_effort` as std::nullopt
+      // because
+      // voice isolation is being bypassed on this frame.
       // Note: the voice isolation output lags the microphone signal by its
       // algorithmic delay, so this transition still skips the buffered
       // lookahead; the delivered timestamp jumps forward by the algorithmic
@@ -351,6 +382,10 @@ void VoiceIsolationHandler::ProcessCapturedAudioInternal(
                                        /*destination=*/*output_bus_);
       voice_isolation_->ClearBuffers();
     } else {
+      if (noise_power.has_value()) {
+        metadata.voice_isolation_effort =
+            NoisePowerToVoiceIsolationEffort(*noise_power);
+      }
       // VI output lags its input by AlgorithmicDelay(). After an OFF -> ON
       // transition, t - delay falls behind the last delivered timestamp, so
       // clamp to keep timestamps non-decreasing (the last value is repeated for
@@ -380,7 +415,7 @@ void VoiceIsolationHandler::ProcessCapturedAudioInternal(
   last_delivered_capture_time_ = delivered_capture_time;
 
   deliver_processed_audio_callback_.Run(*delivered_bus, delivered_capture_time,
-                                        audio_glitch_info);
+                                        audio_glitch_info, metadata);
 }
 
 void VoiceIsolationHandler::SetVoiceIsolation(bool enabled) {

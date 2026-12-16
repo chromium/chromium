@@ -5,12 +5,14 @@
 #include "services/audio/audio_processor_handler.h"
 
 #include <algorithm>
+#include <optional>
 
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/trace_event/trace_event.h"
 #include "media/base/audio_bus.h"
 #include "media/base/audio_parameters.h"
+#include "media/base/audio_processing_metadata.h"
 #include "media/base/media_switches.h"
 #include "media/webrtc/ml_model_handle.h"
 #include "media/webrtc/voice_isolation/voice_isolation.h"
@@ -249,7 +251,8 @@ void AudioProcessorHandler::OnAudioProcessorOutput(
   } else if (deliver_processed_audio_callback_) {
     // Deliver directly to the final destination callback.
     deliver_processed_audio_callback_.Run(audio_bus, audio_capture_time,
-                                          glitch_info);
+                                          glitch_info,
+                                          media::AudioProcessingMetadata{});
   }
 }
 }  // namespace audio

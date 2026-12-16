@@ -34,6 +34,7 @@ class AudioDebugRecordingManager;
 class AudioInputStream;
 class AudioManager;
 struct AudioGlitchInfo;
+struct AudioProcessingMetadata;
 }  // namespace media
 
 namespace audio {
@@ -321,7 +322,8 @@ class InputController final {
   using DeliverProcessedAudioCallback = base::RepeatingCallback<void(
       const media::AudioBus& audio_bus,
       base::TimeTicks audio_capture_time,
-      const media::AudioGlitchInfo& audio_glitch_info)>;
+      const media::AudioGlitchInfo& audio_glitch_info,
+      const media::AudioProcessingMetadata& metadata)>;
 
   // Called from DoCreate. Helper to isolate logic setting up audio processing
   // components.
@@ -344,10 +346,12 @@ class InputController final {
       const media::AudioParameters& processing_output_params,
       DeliverProcessedAudioCallback deliver_processed_audio_callback);
 
-  // Used as a callback for |audio_processor_handler_|.
+  // Used as a callback for `AudioProcessorHandler` and
+  // `VoiceIsolationHandler`.
   void DeliverProcessedAudio(const media::AudioBus& audio_bus,
                              base::TimeTicks audio_capture_time,
-                             const media::AudioGlitchInfo& glitch_info);
+                             const media::AudioGlitchInfo& glitch_info,
+                             const media::AudioProcessingMetadata& metadata);
 #endif
 
   static StreamType ParamsToStreamType(const media::AudioParameters& params);

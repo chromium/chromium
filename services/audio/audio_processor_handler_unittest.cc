@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <numbers>
 #include <optional>
@@ -29,6 +30,7 @@
 #include "media/audio/mock_audio_debug_recording_manager.h"
 #include "media/base/audio_bus.h"
 #include "media/base/audio_parameters.h"
+#include "media/base/audio_processing_metadata.h"
 #include "media/base/media_switches.h"
 #include "media/webrtc/ml_model_handle.h"
 #include "media/webrtc/voice_isolation/mock_voice_isolation.h"
@@ -52,6 +54,18 @@ namespace {
 constexpr int kSampleRate = 48000;
 // WebRTC APM requires 10ms buffer size.
 constexpr int kFramesPerBuffer = kSampleRate / 100;
+
+#if BUILDFLAG(CHROME_WIDE_ECHO_CANCELLATION)
+// Linear power of -20 dBFS (10^(-20 / 10)) and its expected voice isolation
+// effort under the [-53 dBFS, -3 dBFS] mapping: (-20 - (-53)) / 50 = 0.66.
+constexpr double kMinus20DbfsPower = 0.01;
+constexpr double kExpectedEffortAtMinus20Dbfs = 0.66;
+constexpr double kEffortTolerance = 1.0e-12;
+
+double DbfsToPower(double dbfs) {
+  return std::pow(10.0, dbfs / 10.0);
+}
+#endif
 }  // namespace
 
 class AudioProcessorHandlerTest : public ::testing::Test {
@@ -116,6 +130,38 @@ class AudioProcessorHandlerTest : public ::testing::Test {
     return VoiceIsolationHandler::CreateForTesting(
         std::move(mock_voice_isolation), output_params, callback,
         /*log_callback=*/base::DoNothing(), std::move(debug_recorder));
+  }
+
+  // Runs one active frame through a VoiceIsolationHandler whose mock
+  // VoiceIsolation returns `noise_power`, and returns the delivered effort.
+  std::optional<double> ProcessVoiceIsolationWithNoisePower(
+      std::optional<double> noise_power) {
+    auto voice_isolation_mock =
+        std::make_unique<testing::NiceMock<media::MockVoiceIsolation>>();
+    media::MockVoiceIsolation* voice_isolation_mock_ptr =
+        voice_isolation_mock.get();
+    base::MockCallback<VoiceIsolationHandler::DeliverProcessedAudioCallback>
+        local_deliver_callback;
+    std::unique_ptr<VoiceIsolationHandler> handler =
+        CreateVoiceIsolationHandlerWithMock(std::move(voice_isolation_mock),
+                                            output_params_,
+                                            local_deliver_callback.Get());
+    EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _))
+        .WillOnce([noise_power](const media::AudioBus& input,
+                                media::AudioBus& output) {
+          input.CopyTo(&output);
+          return noise_power;
+        });
+
+    media::AudioProcessingMetadata delivered_metadata;
+    EXPECT_CALL(local_deliver_callback, Run(_, _, _, _))
+        .WillOnce(testing::SaveArg<3>(&delivered_metadata));
+
+    std::unique_ptr<media::AudioBus> input_bus =
+        media::AudioBus::Create(output_params_);
+    input_bus->Zero();
+    handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), {});
+    return delivered_metadata.voice_isolation_effort;
   }
 #endif
 };
@@ -184,12 +230,14 @@ TEST_F(AudioProcessorHandlerTest, ProcessingWithoutVoiceIsolationHandler) {
   input_bus->Zero();
 
   base::RunLoop run_loop;
-  EXPECT_CALL(deliver_callback_, Run(_, _, _))
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
       .WillOnce([&](const media::AudioBus& processed_bus,
                     base::TimeTicks capture_time,
-                    const media::AudioGlitchInfo& glitch_info) {
+                    const media::AudioGlitchInfo& glitch_info,
+                    const media::AudioProcessingMetadata& metadata) {
         EXPECT_EQ(processed_bus.channels(), output_params_.channels());
         EXPECT_EQ(processed_bus.frames(), output_params_.frames_per_buffer());
+        EXPECT_EQ(metadata, media::AudioProcessingMetadata{});
         run_loop.Quit();
       });
 
@@ -213,7 +261,7 @@ TEST_F(AudioProcessorHandlerTest, ProcessingWithVoiceIsolationHandler) {
   EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _))
       .WillOnce([](const media::AudioBus& input, media::AudioBus& output) {
         input.CopyTo(&output);
-        return 0.0;
+        return kMinus20DbfsPower;
       });
 
   auto handler = std::make_unique<AudioProcessorHandler>(
@@ -233,13 +281,17 @@ TEST_F(AudioProcessorHandlerTest, ProcessingWithVoiceIsolationHandler) {
   input_bus->Zero();
 
   base::RunLoop run_loop;
-  // Processed audio is delivered.
-  EXPECT_CALL(deliver_callback_, Run(_, _, _))
+  // Processed audio and mapped voice isolation effort are delivered.
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
       .WillOnce([&](const media::AudioBus& processed_bus,
                     base::TimeTicks capture_time,
-                    const media::AudioGlitchInfo& glitch_info) {
+                    const media::AudioGlitchInfo& glitch_info,
+                    const media::AudioProcessingMetadata& metadata) {
         EXPECT_EQ(processed_bus.channels(), output_params_.channels());
         EXPECT_EQ(processed_bus.frames(), output_params_.frames_per_buffer());
+        EXPECT_THAT(metadata.voice_isolation_effort,
+                    testing::Optional(testing::DoubleNear(
+                        kExpectedEffortAtMinus20Dbfs, kEffortTolerance)));
         run_loop.Quit();
       });
 
@@ -286,7 +338,7 @@ TEST_F(AudioProcessorHandlerTest, VolumeAdjustmentWithVoiceIsolation) {
   // VoiceIsolationHandler without volume.
   EXPECT_CALL(volume_callback_, Run(testing::Gt(0.0)))
       .WillOnce([&](double new_volume) { run_loop.Quit(); });
-  EXPECT_CALL(deliver_callback_, Run(_, _, _));
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _));
 
   handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(),
                                 /*volume=*/0.0, media::AudioGlitchInfo());
@@ -325,12 +377,12 @@ TEST_F(AudioProcessorHandlerTest,
     base::RunLoop run_loop;
     EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _)).Times(1);
     EXPECT_CALL(*voice_isolation_mock_ptr, ClearBuffers()).Times(0);
-    EXPECT_CALL(deliver_callback_, Run(_, _, _))
-        .WillOnce([&](const media::AudioBus& processed_bus,
-                      base::TimeTicks capture_time,
-                      const media::AudioGlitchInfo& glitch_info) {
-          run_loop.Quit();
-        });
+    EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
+        .WillOnce(
+            [&](const media::AudioBus& processed_bus,
+                base::TimeTicks capture_time,
+                const media::AudioGlitchInfo& glitch_info,
+                const media::AudioProcessingMetadata&) { run_loop.Quit(); });
     handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), 1.0,
                                   media::AudioGlitchInfo());
     run_loop.Run();
@@ -349,12 +401,12 @@ TEST_F(AudioProcessorHandlerTest,
     base::RunLoop run_loop;
     EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _)).Times(1);
     EXPECT_CALL(*voice_isolation_mock_ptr, ClearBuffers()).Times(1);
-    EXPECT_CALL(deliver_callback_, Run(_, _, _))
-        .WillOnce([&](const media::AudioBus& processed_bus,
-                      base::TimeTicks capture_time,
-                      const media::AudioGlitchInfo& glitch_info) {
-          run_loop.Quit();
-        });
+    EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
+        .WillOnce(
+            [&](const media::AudioBus& processed_bus,
+                base::TimeTicks capture_time,
+                const media::AudioGlitchInfo& glitch_info,
+                const media::AudioProcessingMetadata&) { run_loop.Quit(); });
     handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), 1.0,
                                   media::AudioGlitchInfo());
     run_loop.Run();
@@ -371,12 +423,12 @@ TEST_F(AudioProcessorHandlerTest,
     base::RunLoop run_loop;
     EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _)).Times(1);
     EXPECT_CALL(*voice_isolation_mock_ptr, ClearBuffers()).Times(0);
-    EXPECT_CALL(deliver_callback_, Run(_, _, _))
-        .WillOnce([&](const media::AudioBus& processed_bus,
-                      base::TimeTicks capture_time,
-                      const media::AudioGlitchInfo& glitch_info) {
-          run_loop.Quit();
-        });
+    EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
+        .WillOnce(
+            [&](const media::AudioBus& processed_bus,
+                base::TimeTicks capture_time,
+                const media::AudioGlitchInfo& glitch_info,
+                const media::AudioProcessingMetadata&) { run_loop.Quit(); });
     handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), 1.0,
                                   media::AudioGlitchInfo());
     run_loop.Run();
@@ -440,11 +492,12 @@ TEST_F(AudioProcessorHandlerTest, NoVolumeAdjustmentOnSilence) {
   // volume adjustment. Since the input is silent, the AGC recommends no change,
   // so volume_callback_ should not be called.
   EXPECT_CALL(volume_callback_, Run(_)).Times(0);
-  EXPECT_CALL(deliver_callback_, Run(_, _, _))
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
       .WillOnce(
           [&](const media::AudioBus& processed_bus,
               base::TimeTicks capture_time,
-              const media::AudioGlitchInfo& glitch_info) { run_loop.Quit(); });
+              const media::AudioGlitchInfo& glitch_info,
+              const media::AudioProcessingMetadata&) { run_loop.Quit(); });
 
   handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), volume,
                                 media::AudioGlitchInfo());
@@ -476,7 +529,7 @@ TEST_F(AudioProcessorHandlerTest, VolumeAdjustmentRecommendedByAgc) {
   base::RunLoop run_loop;
   EXPECT_CALL(volume_callback_, Run(testing::Gt(0.0)))
       .WillOnce([&](double new_volume) { run_loop.Quit(); });
-  EXPECT_CALL(deliver_callback_, Run(_, _, _));
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _));
 
   handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(),
                                 /*volume=*/0.0, media::AudioGlitchInfo());
@@ -508,11 +561,11 @@ TEST_F(AudioProcessorHandlerTest, GlitchInfoAccumulation) {
   media::AudioGlitchInfo glitch_info2{.duration = base::Milliseconds(5),
                                       .count = 1};
 
-  EXPECT_CALL(deliver_callback_, Run(_, _, glitch_info1)).Times(1);
+  EXPECT_CALL(deliver_callback_, Run(_, _, glitch_info1, _)).Times(1);
   handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), 1.0,
                                 glitch_info1);
 
-  EXPECT_CALL(deliver_callback_, Run(_, _, glitch_info2)).Times(1);
+  EXPECT_CALL(deliver_callback_, Run(_, _, glitch_info2, _)).Times(1);
   handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), 1.0,
                                 glitch_info2);
 
@@ -546,7 +599,7 @@ TEST_F(AudioProcessorHandlerTest, GlitchInfoAccumulationWithFifo) {
   // accumulator and then calls OnAudioProcessorOutput(), delivering the
   // accumulated glitch info and resetting the accumulator for the next frame.
   base::RunLoop run_loop1;
-  EXPECT_CALL(deliver_callback_, Run(_, _, glitch_info1)).WillOnce([&]() {
+  EXPECT_CALL(deliver_callback_, Run(_, _, glitch_info1, _)).WillOnce([&]() {
     run_loop1.Quit();
   });
   handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), 1.0,
@@ -554,7 +607,7 @@ TEST_F(AudioProcessorHandlerTest, GlitchInfoAccumulationWithFifo) {
   run_loop1.Run();
 
   base::RunLoop run_loop2;
-  EXPECT_CALL(deliver_callback_, Run(_, _, glitch_info2)).WillOnce([&]() {
+  EXPECT_CALL(deliver_callback_, Run(_, _, glitch_info2, _)).WillOnce([&]() {
     run_loop2.Quit();
   });
   handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), 1.0,
@@ -597,7 +650,7 @@ TEST_F(AudioProcessorHandlerTest,
   media::AudioGlitchInfo glitch_info2{.duration = base::Milliseconds(5),
                                       .count = 1};
   base::RunLoop run_loop1;
-  EXPECT_CALL(deliver_callback_, Run(_, _, glitch_info1)).WillOnce([&]() {
+  EXPECT_CALL(deliver_callback_, Run(_, _, glitch_info1, _)).WillOnce([&]() {
     run_loop1.Quit();
   });
   handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), 1.0,
@@ -605,7 +658,7 @@ TEST_F(AudioProcessorHandlerTest,
   run_loop1.Run();
 
   base::RunLoop run_loop2;
-  EXPECT_CALL(deliver_callback_, Run(_, _, glitch_info2)).WillOnce([&]() {
+  EXPECT_CALL(deliver_callback_, Run(_, _, glitch_info2, _)).WillOnce([&]() {
     run_loop2.Quit();
   });
   handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), 1.0,
@@ -724,7 +777,8 @@ TEST_F(AudioProcessorHandlerTest,
   auto input_bus = media::AudioBus::Create(output_params_);
   input_bus->Zero();
 
-  EXPECT_CALL(deliver_callback_, Run(testing::Ref(*input_bus), _, _));
+  EXPECT_CALL(deliver_callback_, Run(testing::Ref(*input_bus), _, _,
+                                     Eq(media::AudioProcessingMetadata{})));
   handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), {});
 
   EXPECT_TRUE(base::test::RunUntil(
@@ -732,9 +786,10 @@ TEST_F(AudioProcessorHandlerTest,
   EXPECT_FALSE(handler->IsVoiceIsolationBypassedForTesting());
 
   bool delivered_same_instance = true;
-  EXPECT_CALL(deliver_callback_, Run(_, _, _))
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
       .WillOnce([&](const media::AudioBus& bus, base::TimeTicks,
-                    const media::AudioGlitchInfo&) {
+                    const media::AudioGlitchInfo&,
+                    const media::AudioProcessingMetadata&) {
         delivered_same_instance = (&bus == input_bus.get());
       });
   handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), {});
@@ -1012,18 +1067,22 @@ TEST_F(AudioProcessorHandlerTest, AudioProcessedAndDeliveredViaDedicatedFifo) {
   EXPECT_CALL(*mock_ptr, ProcessAudio(_, _))
       .WillOnce([](const media::AudioBus& input, media::AudioBus& output) {
         input.CopyTo(&output);
-        return 0.0;
+        return kMinus20DbfsPower;
       });
 
   base::RunLoop run_loop;
-  EXPECT_CALL(deliver_callback_, Run(_, _, _))
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
       .WillOnce([&](const media::AudioBus& processed_bus,
                     base::TimeTicks capture_time,
-                    const media::AudioGlitchInfo& glitch_info) {
+                    const media::AudioGlitchInfo& glitch_info,
+                    const media::AudioProcessingMetadata& metadata) {
         EXPECT_EQ(processed_bus.channels(), output_params_.channels());
         EXPECT_EQ(processed_bus.frames(), output_params_.frames_per_buffer());
         EXPECT_EQ(glitch_info.duration, base::Milliseconds(10));
         EXPECT_EQ(glitch_info.count, 1u);
+        EXPECT_THAT(metadata.voice_isolation_effort,
+                    testing::Optional(testing::DoubleNear(
+                        kExpectedEffortAtMinus20Dbfs, kEffortTolerance)));
         run_loop.Quit();
       });
 
@@ -1095,10 +1154,11 @@ TEST_F(AudioProcessorHandlerTest,
   input_bus->Zero();
 
   base::RunLoop run_loop;
-  EXPECT_CALL(deliver_callback_, Run(_, _, _))
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
       .WillOnce([&](const media::AudioBus& processed_bus,
                     base::TimeTicks capture_time,
-                    const media::AudioGlitchInfo& glitch_info) {
+                    const media::AudioGlitchInfo& glitch_info,
+                    const media::AudioProcessingMetadata&) {
         EXPECT_EQ(processed_bus.channels(), output_params_.channels());
         EXPECT_EQ(processed_bus.frames(), output_params_.frames_per_buffer());
         run_loop.Quit();
@@ -1147,10 +1207,11 @@ TEST_F(AudioProcessorHandlerTest,
   input_bus->Zero();
 
   base::RunLoop run_loop;
-  EXPECT_CALL(deliver_callback_, Run(_, _, _))
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
       .WillOnce([&](const media::AudioBus& processed_bus,
                     base::TimeTicks capture_time,
-                    const media::AudioGlitchInfo& glitch_info) {
+                    const media::AudioGlitchInfo& glitch_info,
+                    const media::AudioProcessingMetadata&) {
         EXPECT_EQ(processed_bus.channels(), output_params_.channels());
         EXPECT_EQ(processed_bus.frames(), output_params_.frames_per_buffer());
         run_loop.Quit();
@@ -1185,10 +1246,11 @@ TEST_F(AudioProcessorHandlerTest,
   input_bus->Zero();
 
   base::RunLoop run_loop;
-  EXPECT_CALL(deliver_callback_, Run(_, _, _))
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
       .WillOnce([&](const media::AudioBus& processed_bus,
                     base::TimeTicks capture_time,
-                    const media::AudioGlitchInfo& glitch_info) {
+                    const media::AudioGlitchInfo& glitch_info,
+                    const media::AudioProcessingMetadata&) {
         EXPECT_EQ(glitch_info.duration, base::Milliseconds(15));
         EXPECT_EQ(glitch_info.count, 2u);
         run_loop.Quit();
@@ -1247,10 +1309,11 @@ TEST_F(AudioProcessorHandlerTest,
   input_bus->Zero();
 
   base::RunLoop run_loop;
-  EXPECT_CALL(deliver_callback_, Run(_, _, _))
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
       .WillOnce([&](const media::AudioBus& processed_bus,
                     base::TimeTicks capture_time,
-                    const media::AudioGlitchInfo& glitch_info) {
+                    const media::AudioGlitchInfo& glitch_info,
+                    const media::AudioProcessingMetadata&) {
         EXPECT_EQ(processed_bus.channels(), output_params_.channels());
         EXPECT_EQ(processed_bus.frames(), output_params_.frames_per_buffer());
         run_loop.Quit();
@@ -1285,9 +1348,10 @@ TEST_F(AudioProcessorHandlerTest,
   input_bus->Zero();
 
   base::RunLoop run_loop1;
-  EXPECT_CALL(deliver_callback_, Run(_, _, _))
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
       .WillOnce([&](const media::AudioBus& bus, base::TimeTicks,
-                    const media::AudioGlitchInfo&) {
+                    const media::AudioGlitchInfo&,
+                    const media::AudioProcessingMetadata&) {
         EXPECT_EQ(bus.channels(), output_params_.channels());
         EXPECT_EQ(bus.frames(), output_params_.frames_per_buffer());
         run_loop1.Quit();
@@ -1300,9 +1364,10 @@ TEST_F(AudioProcessorHandlerTest,
   EXPECT_FALSE(handler->IsVoiceIsolationBypassedForTesting());
 
   base::RunLoop run_loop2;
-  EXPECT_CALL(deliver_callback_, Run(_, _, _))
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
       .WillOnce([&](const media::AudioBus& bus, base::TimeTicks,
-                    const media::AudioGlitchInfo&) {
+                    const media::AudioGlitchInfo&,
+                    const media::AudioProcessingMetadata&) {
         EXPECT_EQ(bus.channels(), output_params_.channels());
         EXPECT_EQ(bus.frames(), output_params_.frames_per_buffer());
         run_loop2.Quit();
@@ -1337,7 +1402,7 @@ TEST_F(AudioProcessorHandlerTest,
           input.CopyTo(&output);
           return 0.0;
         });
-    EXPECT_CALL(deliver_callback_, Run(_, _, _)).WillOnce([&]() {
+    EXPECT_CALL(deliver_callback_, Run(_, _, _, _)).WillOnce([&]() {
       run_loop.Quit();
     });
     handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), {});
@@ -1352,7 +1417,7 @@ TEST_F(AudioProcessorHandlerTest,
     base::RunLoop run_loop;
     EXPECT_CALL(*mock_ptr, ProcessAudio(_, _)).Times(1);
     EXPECT_CALL(*mock_ptr, ClearBuffers()).Times(1);
-    EXPECT_CALL(deliver_callback_, Run(_, _, _)).WillOnce([&]() {
+    EXPECT_CALL(deliver_callback_, Run(_, _, _, _)).WillOnce([&]() {
       run_loop.Quit();
     });
     handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), {});
@@ -1369,7 +1434,7 @@ TEST_F(AudioProcessorHandlerTest,
           input.CopyTo(&output);
           return 0.0;
         });
-    EXPECT_CALL(deliver_callback_, Run(_, _, _)).WillOnce([&]() {
+    EXPECT_CALL(deliver_callback_, Run(_, _, _, _)).WillOnce([&]() {
       run_loop.Quit();
     });
     handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), {});
@@ -1418,7 +1483,7 @@ TEST_F(AudioProcessorHandlerTest,
   // test constructor. ProcessAudio is called, ClearBuffers is NOT called.
   EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _)).Times(1);
   EXPECT_CALL(*voice_isolation_mock_ptr, ClearBuffers()).Times(0);
-  EXPECT_CALL(deliver_callback_, Run(_, _, _)).Times(1);
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _)).Times(1);
   handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(),
                                 media::AudioGlitchInfo());
   testing::Mock::VerifyAndClearExpectations(voice_isolation_mock_ptr);
@@ -1432,7 +1497,7 @@ TEST_F(AudioProcessorHandlerTest,
   EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _)).Times(1);
   EXPECT_CALL(*voice_isolation_mock_ptr, ClearBuffers()).Times(1);
   EXPECT_CALL(deliver_callback_,
-              Run(testing::Not(testing::Ref(*input_bus)), _, _))
+              Run(testing::Not(testing::Ref(*input_bus)), _, _, _))
       .Times(1);
   handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(),
                                 media::AudioGlitchInfo());
@@ -1443,7 +1508,8 @@ TEST_F(AudioProcessorHandlerTest,
   // (idempotent, avoids redundant clearing work).
   EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _)).Times(0);
   EXPECT_CALL(*voice_isolation_mock_ptr, ClearBuffers()).Times(0);
-  EXPECT_CALL(deliver_callback_, Run(testing::Ref(*input_bus), _, _)).Times(1);
+  EXPECT_CALL(deliver_callback_, Run(testing::Ref(*input_bus), _, _, _))
+      .Times(1);
   handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(),
                                 media::AudioGlitchInfo());
   testing::Mock::VerifyAndClearExpectations(voice_isolation_mock_ptr);
@@ -1453,7 +1519,7 @@ TEST_F(AudioProcessorHandlerTest,
   handler->SetVoiceIsolation(true);
   EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _)).Times(1);
   EXPECT_CALL(*voice_isolation_mock_ptr, ClearBuffers()).Times(0);
-  EXPECT_CALL(deliver_callback_, Run(_, _, _)).Times(1);
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _)).Times(1);
   handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(),
                                 media::AudioGlitchInfo());
   testing::Mock::VerifyAndClearExpectations(voice_isolation_mock_ptr);
@@ -1464,7 +1530,7 @@ TEST_F(AudioProcessorHandlerTest,
   EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _)).Times(1);
   EXPECT_CALL(*voice_isolation_mock_ptr, ClearBuffers()).Times(1);
   EXPECT_CALL(deliver_callback_,
-              Run(testing::Not(testing::Ref(*input_bus)), _, _))
+              Run(testing::Not(testing::Ref(*input_bus)), _, _, _))
       .Times(1);
   handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(),
                                 media::AudioGlitchInfo());
@@ -1494,7 +1560,8 @@ TEST_F(AudioProcessorHandlerTest,
   // ClearBuffers() should not be called.
   EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _)).Times(0);
   EXPECT_CALL(*voice_isolation_mock_ptr, ClearBuffers()).Times(0);
-  EXPECT_CALL(deliver_callback_, Run(testing::Ref(*input_bus), _, _)).Times(1);
+  EXPECT_CALL(deliver_callback_, Run(testing::Ref(*input_bus), _, _, _))
+      .Times(1);
   handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(),
                                 media::AudioGlitchInfo());
 }
@@ -1525,7 +1592,7 @@ TEST_F(AudioProcessorHandlerTest,
 
   // 1. Frame `t0` (1000 ms): when voice isolation is active, delivered
   // timestamp is adjusted by `kDelay` (25 ms) -> `t0 - kDelay` (975 ms).
-  EXPECT_CALL(deliver_callback_, Run(_, t0 - kDelay, _)).Times(1);
+  EXPECT_CALL(deliver_callback_, Run(_, t0 - kDelay, _, _)).Times(1);
   handler->ProcessCapturedAudio(*input_bus, t0, media::AudioGlitchInfo());
   testing::Mock::VerifyAndClearExpectations(&deliver_callback_);
 
@@ -1535,7 +1602,7 @@ TEST_F(AudioProcessorHandlerTest,
   // unadjusted -> `t1` (1010 ms).
   handler->SetVoiceIsolation(false);
   const base::TimeTicks t1 = t0 + base::Milliseconds(10);
-  EXPECT_CALL(deliver_callback_, Run(_, t1, _)).Times(1);
+  EXPECT_CALL(deliver_callback_, Run(_, t1, _, _)).Times(1);
   handler->ProcessCapturedAudio(*input_bus, t1, media::AudioGlitchInfo());
   testing::Mock::VerifyAndClearExpectations(&deliver_callback_);
 
@@ -1544,7 +1611,7 @@ TEST_F(AudioProcessorHandlerTest,
   // unadjusted -> `t2` (1020 ms).
   const base::TimeTicks t2 = t1 + base::Milliseconds(10);
   EXPECT_CALL(*mock_ptr, ProcessAudio(_, _)).Times(0);
-  EXPECT_CALL(deliver_callback_, Run(_, t2, _)).Times(1);
+  EXPECT_CALL(deliver_callback_, Run(_, t2, _, _)).Times(1);
   handler->ProcessCapturedAudio(*input_bus, t2, media::AudioGlitchInfo());
   testing::Mock::VerifyAndClearExpectations(&deliver_callback_);
 }
@@ -1579,7 +1646,7 @@ TEST_F(AudioProcessorHandlerTest,
   // 1. Frame `t0` (1000 ms): while bypassed, the delivered timestamp is
   // unadjusted -> `t0` (1000 ms).
   handler->SetVoiceIsolation(false);
-  EXPECT_CALL(deliver_callback_, Run(_, t0, _)).Times(1);
+  EXPECT_CALL(deliver_callback_, Run(_, t0, _, _)).Times(1);
   handler->ProcessCapturedAudio(*input_bus, t0, media::AudioGlitchInfo());
   testing::Mock::VerifyAndClearExpectations(&deliver_callback_);
 
@@ -1588,7 +1655,7 @@ TEST_F(AudioProcessorHandlerTest,
   // `t0` (1000 ms) to guarantee monotonicity.
   handler->SetVoiceIsolation(true);
   const base::TimeTicks t1 = t0 + base::Milliseconds(10);
-  EXPECT_CALL(deliver_callback_, Run(_, t0, _)).Times(1);
+  EXPECT_CALL(deliver_callback_, Run(_, t0, _, _)).Times(1);
   handler->ProcessCapturedAudio(*input_bus, t1, media::AudioGlitchInfo());
   testing::Mock::VerifyAndClearExpectations(&deliver_callback_);
 
@@ -1596,7 +1663,7 @@ TEST_F(AudioProcessorHandlerTest,
   // `< t0` (1000 ms), so the delivered timestamp is clamped to `t0` (1000 ms)
   // for a second active frame.
   const base::TimeTicks t2 = t1 + base::Milliseconds(10);
-  EXPECT_CALL(deliver_callback_, Run(_, t0, _)).Times(1);
+  EXPECT_CALL(deliver_callback_, Run(_, t0, _, _)).Times(1);
   handler->ProcessCapturedAudio(*input_bus, t2, media::AudioGlitchInfo());
   testing::Mock::VerifyAndClearExpectations(&deliver_callback_);
 
@@ -1604,7 +1671,7 @@ TEST_F(AudioProcessorHandlerTest,
   // `>= t0` (1000 ms), so the delivered timestamp resumes advancing as
   // `t3 - kDelay` (1005 ms).
   const base::TimeTicks t3 = t2 + base::Milliseconds(10);
-  EXPECT_CALL(deliver_callback_, Run(_, t3 - kDelay, _)).Times(1);
+  EXPECT_CALL(deliver_callback_, Run(_, t3 - kDelay, _, _)).Times(1);
   handler->ProcessCapturedAudio(*input_bus, t3, media::AudioGlitchInfo());
   testing::Mock::VerifyAndClearExpectations(&deliver_callback_);
 }
@@ -1633,9 +1700,11 @@ TEST_F(AudioProcessorHandlerTest,
     base::RunLoop run_loop;
     EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _)).Times(1);
     EXPECT_CALL(*voice_isolation_mock_ptr, ClearBuffers()).Times(0);
-    EXPECT_CALL(deliver_callback_, Run(_, _, _))
-        .WillOnce([&](const media::AudioBus&, base::TimeTicks,
-                      const media::AudioGlitchInfo&) { run_loop.Quit(); });
+    EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
+        .WillOnce(
+            [&](const media::AudioBus&, base::TimeTicks,
+                const media::AudioGlitchInfo&,
+                const media::AudioProcessingMetadata&) { run_loop.Quit(); });
 
     handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(),
                                   media::AudioGlitchInfo());
@@ -1653,9 +1722,11 @@ TEST_F(AudioProcessorHandlerTest,
     base::RunLoop run_loop;
     EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _)).Times(1);
     EXPECT_CALL(*voice_isolation_mock_ptr, ClearBuffers()).Times(1);
-    EXPECT_CALL(deliver_callback_, Run(_, _, _))
-        .WillOnce([&](const media::AudioBus&, base::TimeTicks,
-                      const media::AudioGlitchInfo&) { run_loop.Quit(); });
+    EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
+        .WillOnce(
+            [&](const media::AudioBus&, base::TimeTicks,
+                const media::AudioGlitchInfo&,
+                const media::AudioProcessingMetadata&) { run_loop.Quit(); });
 
     handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(),
                                   media::AudioGlitchInfo());
@@ -1670,9 +1741,11 @@ TEST_F(AudioProcessorHandlerTest,
     base::RunLoop run_loop;
     EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _)).Times(0);
     EXPECT_CALL(*voice_isolation_mock_ptr, ClearBuffers()).Times(0);
-    EXPECT_CALL(deliver_callback_, Run(_, _, _))
-        .WillOnce([&](const media::AudioBus&, base::TimeTicks,
-                      const media::AudioGlitchInfo&) { run_loop.Quit(); });
+    EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
+        .WillOnce(
+            [&](const media::AudioBus&, base::TimeTicks,
+                const media::AudioGlitchInfo&,
+                const media::AudioProcessingMetadata&) { run_loop.Quit(); });
 
     handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(),
                                   media::AudioGlitchInfo());
@@ -1687,9 +1760,11 @@ TEST_F(AudioProcessorHandlerTest,
     base::RunLoop run_loop;
     EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _)).Times(1);
     EXPECT_CALL(*voice_isolation_mock_ptr, ClearBuffers()).Times(0);
-    EXPECT_CALL(deliver_callback_, Run(_, _, _))
-        .WillOnce([&](const media::AudioBus&, base::TimeTicks,
-                      const media::AudioGlitchInfo&) { run_loop.Quit(); });
+    EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
+        .WillOnce(
+            [&](const media::AudioBus&, base::TimeTicks,
+                const media::AudioGlitchInfo&,
+                const media::AudioProcessingMetadata&) { run_loop.Quit(); });
 
     handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(),
                                   media::AudioGlitchInfo());
@@ -1734,9 +1809,10 @@ TEST_F(AudioProcessorHandlerTest,
       media::AudioBus::Create(input_params_);
   FillBus(*input_bus, kMicLevel);
   std::vector<float> delivered(kFramesPerBuffer);
-  EXPECT_CALL(deliver_callback_, Run(_, _, _))
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
       .WillRepeatedly([&](const media::AudioBus& bus, base::TimeTicks,
-                          const media::AudioGlitchInfo&) {
+                          const media::AudioGlitchInfo&,
+                          const media::AudioProcessingMetadata&) {
         base::span(delivered).copy_from_nonoverlapping(bus.channel(0));
       });
 
@@ -1814,9 +1890,10 @@ TEST_F(AudioProcessorHandlerTest,
   FillBus(*input_bus, kMicLevel);
   std::vector<float> delivered(kFramesPerBuffer);
   const media::AudioBus* delivered_bus = nullptr;
-  EXPECT_CALL(deliver_callback_, Run(_, _, _))
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
       .WillRepeatedly([&](const media::AudioBus& bus, base::TimeTicks,
-                          const media::AudioGlitchInfo&) {
+                          const media::AudioGlitchInfo&,
+                          const media::AudioProcessingMetadata&) {
         delivered_bus = &bus;
         base::span(delivered).copy_from_nonoverlapping(bus.channel(0));
       });
@@ -1892,9 +1969,10 @@ TEST_F(AudioProcessorHandlerTest,
       media::AudioBus::Create(input_params_);
   FillBus(*input_bus, kMicLevel);
   std::vector<float> delivered(kFramesPerBuffer);
-  EXPECT_CALL(deliver_callback_, Run(_, _, _))
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
       .WillRepeatedly([&](const media::AudioBus& bus, base::TimeTicks,
-                          const media::AudioGlitchInfo&) {
+                          const media::AudioGlitchInfo&,
+                          const media::AudioProcessingMetadata&) {
         base::span(delivered).copy_from_nonoverlapping(bus.channel(0));
       });
 
@@ -1964,10 +2042,12 @@ TEST_F(AudioProcessorHandlerTest,
   }
   std::unique_ptr<media::AudioBus> delivered =
       media::AudioBus::Create(stereo_params);
-  EXPECT_CALL(deliver_callback_, Run(_, _, _))
-      .WillRepeatedly(
-          [&](const media::AudioBus& bus, base::TimeTicks,
-              const media::AudioGlitchInfo&) { bus.CopyTo(delivered.get()); });
+  EXPECT_CALL(deliver_callback_, Run(_, _, _, _))
+      .WillRepeatedly([&](const media::AudioBus& bus, base::TimeTicks,
+                          const media::AudioGlitchInfo&,
+                          const media::AudioProcessingMetadata&) {
+        bus.CopyTo(delivered.get());
+      });
 
   // OFF -> ON edge: every channel is fed unmodified to voice isolation and
   // crossfaded from the microphone signal at the output.
@@ -1996,6 +2076,136 @@ TEST_F(AudioProcessorHandlerTest,
           << "channel " << ch << ", sample " << i;
     }
   }
+}
+
+TEST_F(AudioProcessorHandlerTest,
+       VoiceIsolationHandlerEffortClampsOutOfRangeInputs) {
+  constexpr double kMinEffort = 0.0;
+  constexpr double kMaxEffort = 1.0;
+  constexpr double kZeroPower = 0.0;
+  constexpr double kDenormMin = std::numeric_limits<double>::denorm_min();
+  constexpr double kMinus60DbfsPower = 1.0e-6;
+  constexpr double kZeroDbfsPower = 1.0;
+  constexpr double kOverFullScalePower = 4.0;
+  constexpr double kPosInf = std::numeric_limits<double>::infinity();
+
+  // Zero and below-floor inputs clamp to 0.0.
+  EXPECT_THAT(ProcessVoiceIsolationWithNoisePower(kZeroPower),
+              testing::Optional(testing::DoubleEq(kMinEffort)));
+  EXPECT_THAT(ProcessVoiceIsolationWithNoisePower(kDenormMin),
+              testing::Optional(testing::DoubleEq(kMinEffort)));
+  EXPECT_THAT(ProcessVoiceIsolationWithNoisePower(kMinus60DbfsPower),
+              testing::Optional(testing::DoubleEq(kMinEffort)));
+
+  // Above-ceiling and +inf inputs clamp to 1.0.
+  EXPECT_THAT(ProcessVoiceIsolationWithNoisePower(kZeroDbfsPower),
+              testing::Optional(testing::DoubleEq(kMaxEffort)));
+  EXPECT_THAT(ProcessVoiceIsolationWithNoisePower(kOverFullScalePower),
+              testing::Optional(testing::DoubleEq(kMaxEffort)));
+  EXPECT_THAT(ProcessVoiceIsolationWithNoisePower(kPosInf),
+              testing::Optional(testing::DoubleEq(kMaxEffort)));
+}
+
+TEST_F(AudioProcessorHandlerTest, VoiceIsolationHandlerEffortMapsDecibelRange) {
+  constexpr double kFloorDbfs = -53.0;
+  constexpr double kMinus40Dbfs = -40.0;
+  constexpr double kMidpointDbfs = -28.0;
+  constexpr double kMinus13Dbfs = -13.0;
+  constexpr double kCeilingDbfs = -3.0;
+  constexpr double kMinEffort = 0.0;
+  constexpr double kExpectedAtMinus40Dbfs = 0.26;
+  constexpr double kExpectedMidpoint = 0.5;
+  constexpr double kExpectedAtMinus13Dbfs = 0.8;
+  constexpr double kMaxEffort = 1.0;
+
+  EXPECT_THAT(
+      ProcessVoiceIsolationWithNoisePower(DbfsToPower(kFloorDbfs)),
+      testing::Optional(testing::DoubleNear(kMinEffort, kEffortTolerance)));
+  EXPECT_THAT(ProcessVoiceIsolationWithNoisePower(DbfsToPower(kMinus40Dbfs)),
+              testing::Optional(testing::DoubleNear(kExpectedAtMinus40Dbfs,
+                                                    kEffortTolerance)));
+  EXPECT_THAT(ProcessVoiceIsolationWithNoisePower(DbfsToPower(kMidpointDbfs)),
+              testing::Optional(
+                  testing::DoubleNear(kExpectedMidpoint, kEffortTolerance)));
+  EXPECT_THAT(ProcessVoiceIsolationWithNoisePower(kMinus20DbfsPower),
+              testing::Optional(testing::DoubleNear(
+                  kExpectedEffortAtMinus20Dbfs, kEffortTolerance)));
+  EXPECT_THAT(ProcessVoiceIsolationWithNoisePower(DbfsToPower(kMinus13Dbfs)),
+              testing::Optional(testing::DoubleNear(kExpectedAtMinus13Dbfs,
+                                                    kEffortTolerance)));
+  EXPECT_THAT(
+      ProcessVoiceIsolationWithNoisePower(DbfsToPower(kCeilingDbfs)),
+      testing::Optional(testing::DoubleNear(kMaxEffort, kEffortTolerance)));
+}
+
+TEST_F(AudioProcessorHandlerTest,
+       VoiceIsolationHandlerEffortIsNulloptWhenComponentReturnsNullopt) {
+  EXPECT_EQ(ProcessVoiceIsolationWithNoisePower(std::nullopt), std::nullopt);
+}
+
+TEST_F(AudioProcessorHandlerTest,
+       VoiceIsolationHandlerEffortIsNulloptWhenBypassedAndOnDisableTransition) {
+  auto voice_isolation_mock =
+      std::make_unique<testing::NiceMock<media::MockVoiceIsolation>>();
+  media::MockVoiceIsolation* voice_isolation_mock_ptr =
+      voice_isolation_mock.get();
+  std::unique_ptr<VoiceIsolationHandler> handler =
+      CreateVoiceIsolationHandlerWithMock(std::move(voice_isolation_mock),
+                                          output_params_,
+                                          deliver_callback_.Get());
+  ON_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _))
+      .WillByDefault([](const media::AudioBus& input, media::AudioBus& output) {
+        input.CopyTo(&output);
+        return kMinus20DbfsPower;
+      });
+
+  std::unique_ptr<media::AudioBus> input_bus =
+      media::AudioBus::Create(output_params_);
+  input_bus->Zero();
+
+  // Bypassed before the first frame: ProcessAudio() does not run and effort is
+  // std::nullopt.
+  handler->SetVoiceIsolation(false);
+  EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _)).Times(0);
+  EXPECT_CALL(deliver_callback_,
+              Run(_, _, _, Eq(media::AudioProcessingMetadata{})));
+  handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), {});
+  testing::Mock::VerifyAndClearExpectations(voice_isolation_mock_ptr);
+  testing::Mock::VerifyAndClearExpectations(&deliver_callback_);
+
+  // OFF -> ON transition frame and steady active frame report the mapped
+  // effort.
+  handler->SetVoiceIsolation(true);
+  EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _)).Times(2);
+  EXPECT_CALL(deliver_callback_,
+              Run(_, _, _,
+                  testing::Field(
+                      &media::AudioProcessingMetadata::voice_isolation_effort,
+                      testing::Optional(testing::DoubleNear(
+                          kExpectedEffortAtMinus20Dbfs, kEffortTolerance)))))
+      .Times(2);
+  handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), {});
+  handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), {});
+  testing::Mock::VerifyAndClearExpectations(voice_isolation_mock_ptr);
+  testing::Mock::VerifyAndClearExpectations(&deliver_callback_);
+
+  // ON -> OFF transition frame still runs ProcessAudio() once to crossfade back
+  // to the microphone signal and clears buffers, but reports std::nullopt.
+  handler->SetVoiceIsolation(false);
+  EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _)).Times(1);
+  EXPECT_CALL(*voice_isolation_mock_ptr, ClearBuffers()).Times(1);
+  EXPECT_CALL(deliver_callback_,
+              Run(_, _, _, Eq(media::AudioProcessingMetadata{})));
+  handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), {});
+  testing::Mock::VerifyAndClearExpectations(voice_isolation_mock_ptr);
+  testing::Mock::VerifyAndClearExpectations(&deliver_callback_);
+
+  // Subsequent steady-state bypassed frame reports std::nullopt without calling
+  // ProcessAudio().
+  EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _)).Times(0);
+  EXPECT_CALL(deliver_callback_,
+              Run(_, _, _, Eq(media::AudioProcessingMetadata{})));
+  handler->ProcessCapturedAudio(*input_bus, base::TimeTicks::Now(), {});
 }
 #endif
 

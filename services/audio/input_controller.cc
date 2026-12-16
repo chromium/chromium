@@ -11,6 +11,7 @@
 #include <limits>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <utility>
 
 #include "base/compiler_specific.h"
@@ -35,6 +36,7 @@
 #include "media/base/audio_bus.h"
 #include "media/base/audio_parameters.h"
 #include "media/base/audio_processing.h"
+#include "media/base/audio_processing_metadata.h"
 #include "media/base/media_switches.h"
 #include "services/audio/audio_manager_power_user.h"
 #include "services/audio/output_tapper.h"
@@ -1041,13 +1043,16 @@ void InputController::OnData(const media::AudioBus* source,
 void InputController::DeliverProcessedAudio(
     const media::AudioBus& audio_bus,
     base::TimeTicks audio_capture_time,
-    const media::AudioGlitchInfo& glitch_info) {
+    const media::AudioGlitchInfo& glitch_info,
+    const media::AudioProcessingMetadata& /*metadata*/) {
   TRACE_EVENT("audio", "InputController::DeliverProcessedAudio", "this",
               static_cast<void*>(this), "frames", audio_bus.frames(),
               "channels", audio_bus.channels());
   stats_reporter_->ReportDelayAndGlitches(audio_capture_time, glitch_info);
   // When processing is performed in the audio service, the consumer is not
   // expected to use the input volume and keypress information.
+  // TODO(crbug.com/512016773): Forward `metadata` once SyncWriter::Write()
+  // accepts it.
   sync_writer_->Write(&audio_bus, /*volume=*/1.0, audio_capture_time,
                       glitch_info);
 }

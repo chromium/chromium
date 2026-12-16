@@ -6,6 +6,7 @@
 #define SERVICES_AUDIO_AUDIO_PROCESSOR_HANDLER_H_
 
 #include <atomic>
+#include <optional>
 #include <string_view>
 
 #include "base/memory/raw_ptr.h"
@@ -22,6 +23,7 @@
 namespace media {
 class AudioBus;
 class AudioParameters;
+struct AudioProcessingMetadata;
 }  // namespace media
 
 namespace audio {
@@ -89,7 +91,8 @@ class AudioProcessorHandler final : public ReferenceOutput::Listener,
   using DeliverProcessedAudioCallback = base::RepeatingCallback<void(
       const media::AudioBus& audio_bus,
       base::TimeTicks audio_capture_time,
-      const media::AudioGlitchInfo& audio_glitch_info)>;
+      const media::AudioGlitchInfo& audio_glitch_info,
+      const media::AudioProcessingMetadata& metadata)>;
 
   using VolumeAdjustmentCallback =
       base::RepeatingCallback<void(double new_volume)>;

@@ -30,6 +30,7 @@ class MlModelHandle;
 class VoiceIsolation;
 class VoiceIsolationComponent;
 enum class VoiceIsolationCreationResult;
+struct AudioProcessingMetadata;
 }  // namespace media
 
 namespace audio {
@@ -49,10 +50,15 @@ class VoiceIsolationHandler {
   // when voice isolation is active and clamped to be monotonically
   // non-decreasing across bypass-to-active transitions (consecutive buffers may
   // share a timestamp immediately after re-enabling).
+  // Populates `metadata.voice_isolation_effort` when voice isolation is active
+  // and a noise-power estimate is available; leaves it as std::nullopt when
+  // bypassed (during async startup or when disabled, including on the
+  // ON -> OFF transition frame) or before an estimate is available.
   using DeliverProcessedAudioCallback = base::RepeatingCallback<void(
       const media::AudioBus& audio_bus,
       base::TimeTicks audio_capture_time,
-      const media::AudioGlitchInfo& audio_glitch_info)>;
+      const media::AudioGlitchInfo& audio_glitch_info,
+      const media::AudioProcessingMetadata& metadata)>;
   using InvalidateModelCallback =
       base::OnceCallback<void(scoped_refptr<media::MlModelHandle>)>;
   using ErrorCallback = base::OnceClosure;
