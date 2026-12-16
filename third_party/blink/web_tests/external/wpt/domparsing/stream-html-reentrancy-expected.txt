@@ -1,22 +1,16 @@
 This is a testharness.js-based test.
-[FAIL] streamHTMLUnsafe: abort() from a microtask before a streamed script is prepared prevents that script from running
-  assert_false: the script whose end tag was being processed does not run expected false got true
 [FAIL] streamHTMLUnsafe: abort() from a custom element reaction drops text that the current token would insert
   assert_equals: the reconstructed <b> was inserted expected 2 but got 1
 [FAIL] streamHTMLUnsafe: abort() from a custom element reaction drops elements that the current token would insert
   assert_equals: the reconstructed <b> was inserted expected 2 but got 1
 [FAIL] streamHTMLUnsafe: abort() from a foster-parented custom element reaction in table text keeps patch markers at </template>
   assert_equals: foster-parented formatting element connectedCallback ran expected 2 but got 1
-[FAIL] streamAppendHTMLUnsafe: abort() from a microtask before a streamed script is prepared prevents that script from running
-  assert_false: the script whose end tag was being processed does not run expected false got true
 [FAIL] streamAppendHTMLUnsafe: abort() from a custom element reaction drops text that the current token would insert
   assert_equals: the reconstructed <b> was inserted expected 2 but got 1
 [FAIL] streamAppendHTMLUnsafe: abort() from a custom element reaction drops elements that the current token would insert
   assert_equals: the reconstructed <b> was inserted expected 2 but got 1
 [FAIL] streamAppendHTMLUnsafe: abort() from a foster-parented custom element reaction in table text keeps patch markers at </template>
   assert_equals: foster-parented formatting element connectedCallback ran expected 2 but got 1
-[FAIL] streamPrependHTMLUnsafe: abort() from a microtask before a streamed script is prepared prevents that script from running
-  assert_false: the script whose end tag was being processed does not run expected false got true
 [FAIL] streamPrependHTMLUnsafe: abort() from a custom element reaction drops text that the current token would insert
   assert_equals: the reconstructed <b> was inserted expected 2 but got 1
 [FAIL] streamPrependHTMLUnsafe: abort() from a custom element reaction drops elements that the current token would insert

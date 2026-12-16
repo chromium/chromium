@@ -43,6 +43,7 @@ class CORE_EXPORT HTMLParserScriptRunnerHost : public GarbageCollectedMixin {
 
   virtual bool HasPreloadScanner() const = 0;
   virtual void AppendCurrentInputStreamToPreloadScannerAndScan() = 0;
+  virtual bool IsFragmentParserAbortRequested() const { return false; }
 };
 
 }  // namespace blink

@@ -585,8 +585,13 @@ void HTMLParserScriptRunner::ProcessScriptElementInternal(
     // <spec>... If the active speculative HTML parser is null and the
     // JavaScript execution context stack is empty, then perform a microtask
     // checkpoint. ...</spec>
-    if (!IsExecutingScript())
+    if (!IsExecutingScript()) {
       document_->GetAgent().event_loop()->PerformMicrotaskCheckpoint();
+    }
+    if (host_->IsFragmentParserAbortRequested()) {
+      script_loader->SetAlreadyStarted();
+      return;
+    }
 
     // <spec>... Let the old insertion point have the same value as the current
     // insertion point. Let the insertion point be just before the next input

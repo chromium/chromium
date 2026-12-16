@@ -214,6 +214,9 @@
       assert_not_equals(abortPromise, null, "the mutation observer aborted the stream");
       assert_not_equals(target.querySelector("#late"), null, "the inline script was inserted");
       assert_false(window.ran_after_abort, "the script whose end tag was being processed does not run");
+      const late = target.querySelector("#late");
+      target.appendChild(late.cloneNode(true));
+      assert_false(window.ran_after_abort, "cloning and inserting the aborted script does not run it");
       await failOnTimeout(abortPromise);
       await promise_rejects_exactly(t, "aborted-from-microtask", writer.closed);
     }, `${method}: abort() from a microtask before a streamed script is prepared prevents that script from running`);

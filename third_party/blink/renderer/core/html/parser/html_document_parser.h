@@ -214,7 +214,7 @@ class CORE_EXPORT HTMLDocumentParser : public ScriptableDocumentParser,
   // is deferred until the current run returns, so that the stack of open
   // elements is not popped in the middle of processing a token.
   void AbortFragmentParser();
-  bool IsFragmentParserAbortRequested() const {
+  bool IsFragmentParserAbortRequested() const final {
     return fragment_parser_abort_requested_;
   }
 
