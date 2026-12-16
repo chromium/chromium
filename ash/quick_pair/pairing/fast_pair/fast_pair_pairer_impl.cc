@@ -26,6 +26,7 @@
 #include "ash/system/model/system_tray_model.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/ptr_util.h"
 #include "chromeos/ash/services/quick_pair/public/cpp/fast_pair_message_type.h"
 #include "components/cross_device/logging/logging.h"
 #include "device/bluetooth/bluetooth_adapter.h"

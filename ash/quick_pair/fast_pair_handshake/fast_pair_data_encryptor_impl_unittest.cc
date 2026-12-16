@@ -18,13 +18,10 @@
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
-#include "base/test/gmock_callback_support.h"
 #include "base/test/task_environment.h"
-#include "chromeos/ash/services/quick_pair/fast_pair_data_parser.h"
 #include "chromeos/ash/services/quick_pair/mock_quick_pair_process_manager.h"
+#include "chromeos/ash/services/quick_pair/public/cpp/fast_pair_message_type.h"
 #include "chromeos/ash/services/quick_pair/quick_pair_process.h"
-#include "chromeos/ash/services/quick_pair/quick_pair_process_manager.h"
-#include "chromeos/ash/services/quick_pair/quick_pair_process_manager_impl.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -34,9 +31,24 @@ const std::array<uint8_t, kBlockSizeBytes> kResponseBytes = {
     0x01, 0x5E, 0x3F, 0x45, 0x61, 0xC3, 0x32, 0x1D,
     0xA0, 0xBA, 0xF0, 0xBB, 0x95, 0x1F, 0xF7, 0xB6};
 
+const std::array<uint8_t, 6> kResponseAddressBytes = {0x5E, 0x3F, 0x45,
+                                                      0x61, 0xC3, 0x32};
+
+const std::array<uint8_t, 9> kResponseSaltBytes = {0x1D, 0xA0, 0xBA, 0xF0, 0xBB,
+                                                   0x95, 0x1F, 0xF7, 0xB6};
+
 const std::array<uint8_t, kBlockSizeBytes> kPasskeyBytes = {
     0x02, 0x5E, 0x3F, 0x45, 0x61, 0xC3, 0x32, 0x1D,
     0xA0, 0xBA, 0xF0, 0xBB, 0x95, 0x1F, 0xF7, 0xB6};
+
+const std::array<uint8_t, kBlockSizeBytes> kProviderPasskeyBytes = {
+    0x03, 0x5E, 0x3F, 0x45, 0x61, 0xC3, 0x32, 0x1D,
+    0xA0, 0xBA, 0xF0, 0xBB, 0x95, 0x1F, 0xF7, 0xB6};
+
+constexpr uint32_t kPasskey = 0x5E3F45;
+
+const std::array<uint8_t, 12> kPasskeySaltBytes = {
+    0x61, 0xC3, 0x32, 0x1D, 0xA0, 0xBA, 0xF0, 0xBB, 0x95, 0x1F, 0xF7, 0xB6};
 
 constexpr std::array<uint8_t, 16> kAccountKey = {
     0xA0, 0xBA, 0xF0, 0xBB, 0x95, 0x1F, 0xF7, 0xB6,
@@ -61,12 +73,6 @@ using TestParam = bool;
 class FastPairDataEncryptorImplTest : public testing::TestWithParam<TestParam> {
  public:
   void SetUp() override {
-    data_parser_ = std::make_unique<ash::quick_pair::FastPairDataParser>(
-        fast_pair_data_parser_.InitWithNewPipeAndPassReceiver());
-
-    data_parser_remote_.Bind(std::move(fast_pair_data_parser_),
-                             task_environment_.GetMainThreadTaskRunner());
-
     process_manager_ = std::make_unique<MockQuickPairProcessManager>();
     quick_pair_process::SetProcessManager(process_manager_.get());
   }
@@ -180,9 +186,10 @@ class FastPairDataEncryptorImplTest : public testing::TestWithParam<TestParam> {
     return data_encryptor_->EncryptBytes(kResponseBytes);
   }
 
-  void ParseDecryptedResponse() {
+  void ParseDecryptedResponse(const std::array<uint8_t, kBlockSizeBytes>&
+                                  response_bytes = kResponseBytes) {
     const std::array<uint8_t, kBlockSizeBytes> bytes =
-        data_encryptor_->EncryptBytes(kResponseBytes);
+        data_encryptor_->EncryptBytes(response_bytes);
 
     data_encryptor_->ParseDecryptedResponse(
         std::vector<uint8_t>(bytes.begin(), bytes.end()),
@@ -204,12 +211,14 @@ class FastPairDataEncryptorImplTest : public testing::TestWithParam<TestParam> {
 
   void ParseDecryptedResponseCallback(
       const std::optional<DecryptedResponse>& response) {
+    response_callback_called_ = true;
     response_ = response;
   }
 
-  void ParseDecryptedPasskey() {
+  void ParseDecryptedPasskey(
+      const std::array<uint8_t, kBlockSizeBytes>& passkey_bytes) {
     const std::array<uint8_t, kBlockSizeBytes> bytes =
-        data_encryptor_->EncryptBytes(kPasskeyBytes);
+        data_encryptor_->EncryptBytes(passkey_bytes);
 
     data_encryptor_->ParseDecryptedPasskey(
         std::vector<uint8_t>(bytes.begin(), bytes.end()),
@@ -231,19 +240,17 @@ class FastPairDataEncryptorImplTest : public testing::TestWithParam<TestParam> {
 
   void ParseDecryptedPasskeyCallback(
       const std::optional<DecryptedPasskey>& passkey) {
+    passkey_callback_called_ = true;
     passkey_ = passkey;
   }
 
  protected:
   std::unique_ptr<FastPairDataEncryptor> data_encryptor_;
+  bool response_callback_called_ = false;
   std::optional<DecryptedResponse> response_ = std::nullopt;
+  bool passkey_callback_called_ = false;
   std::optional<DecryptedPasskey> passkey_ = std::nullopt;
   std::unique_ptr<MockQuickPairProcessManager> process_manager_;
-  mojo::SharedRemote<ash::quick_pair::mojom::FastPairDataParser>
-      data_parser_remote_;
-  mojo::PendingRemote<ash::quick_pair::mojom::FastPairDataParser>
-      fast_pair_data_parser_;
-  std::unique_ptr<ash::quick_pair::FastPairDataParser> data_parser_;
 
  private:
   scoped_refptr<Device> device_;
@@ -277,18 +284,50 @@ TEST_P(FastPairDataEncryptorImplTest, ParseDecryptedResponse) {
   SuccessfulSetUp(kAccountKey);
   base::RunLoop().RunUntilIdle();
   EXPECT_TRUE(data_encryptor_);
-  EXPECT_CALL(*process_manager_, GetProcessReference);
+  // The response block is decrypted in-process using the locally held secret
+  // key; the utility process must not be consulted.
+  EXPECT_CALL(*process_manager_, GetProcessReference).Times(0);
   ParseDecryptedResponse();
+  EXPECT_FALSE(response_callback_called_);
   base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(response_callback_called_);
+  ASSERT_TRUE(response_.has_value());
+  EXPECT_EQ(response_->message_type,
+            FastPairMessageType::kKeyBasedPairingResponse);
+  EXPECT_EQ(response_->address_bytes, kResponseAddressBytes);
+  EXPECT_EQ(response_->salt, kResponseSaltBytes);
 }
 
 TEST_P(FastPairDataEncryptorImplTest, ParseDecryptedPasskey) {
   SuccessfulSetUp(kAccountKey);
   base::RunLoop().RunUntilIdle();
   EXPECT_TRUE(data_encryptor_);
-  EXPECT_CALL(*process_manager_, GetProcessReference);
-  ParseDecryptedPasskey();
+  // The passkey block is decrypted in-process using the locally held secret
+  // key; the utility process must not be consulted.
+  EXPECT_CALL(*process_manager_, GetProcessReference).Times(0);
+  ParseDecryptedPasskey(kPasskeyBytes);
+  EXPECT_FALSE(passkey_callback_called_);
   base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(passkey_callback_called_);
+  ASSERT_TRUE(passkey_.has_value());
+  EXPECT_EQ(passkey_->message_type, FastPairMessageType::kSeekersPasskey);
+  EXPECT_EQ(passkey_->passkey, kPasskey);
+  EXPECT_EQ(passkey_->salt, kPasskeySaltBytes);
+}
+
+TEST_P(FastPairDataEncryptorImplTest, ParseDecryptedPasskey_ProviderPasskey) {
+  SuccessfulSetUp(kAccountKey);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(data_encryptor_);
+  EXPECT_CALL(*process_manager_, GetProcessReference).Times(0);
+  ParseDecryptedPasskey(kProviderPasskeyBytes);
+  EXPECT_FALSE(passkey_callback_called_);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(passkey_callback_called_);
+  ASSERT_TRUE(passkey_.has_value());
+  EXPECT_EQ(passkey_->message_type, FastPairMessageType::kProvidersPasskey);
+  EXPECT_EQ(passkey_->passkey, kPasskey);
+  EXPECT_EQ(passkey_->salt, kPasskeySaltBytes);
 }
 
 TEST_P(FastPairDataEncryptorImplTest, ParseDecryptedPasskey_InvalidInputSize) {
@@ -297,7 +336,10 @@ TEST_P(FastPairDataEncryptorImplTest, ParseDecryptedPasskey_InvalidInputSize) {
   EXPECT_TRUE(data_encryptor_);
   EXPECT_CALL(*process_manager_, GetProcessReference).Times(0);
   ParseDecryptedPasskeyInvalidBytes();
+  EXPECT_FALSE(passkey_callback_called_);
   base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(passkey_callback_called_);
+  EXPECT_FALSE(passkey_.has_value());
 }
 
 TEST_P(FastPairDataEncryptorImplTest, ParseDecryptedResponse_InvalidInputSize) {
@@ -306,7 +348,39 @@ TEST_P(FastPairDataEncryptorImplTest, ParseDecryptedResponse_InvalidInputSize) {
   EXPECT_TRUE(data_encryptor_);
   EXPECT_CALL(*process_manager_, GetProcessReference).Times(0);
   ParseDecryptedResponseInvalidBytes();
+  EXPECT_FALSE(response_callback_called_);
   base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(response_callback_called_);
+  EXPECT_FALSE(response_.has_value());
+}
+
+TEST_P(FastPairDataEncryptorImplTest,
+       ParseDecryptedResponse_InvalidMessageType) {
+  SuccessfulSetUp(kAccountKey);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(data_encryptor_);
+  EXPECT_CALL(*process_manager_, GetProcessReference).Times(0);
+  // kProviderPasskeyBytes has message type 0x03 (not a Key-Based Pairing
+  // response).
+  ParseDecryptedResponse(kProviderPasskeyBytes);
+  EXPECT_FALSE(response_callback_called_);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(response_callback_called_);
+  EXPECT_FALSE(response_.has_value());
+}
+
+TEST_P(FastPairDataEncryptorImplTest,
+       ParseDecryptedPasskey_InvalidMessageType) {
+  SuccessfulSetUp(kAccountKey);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(data_encryptor_);
+  EXPECT_CALL(*process_manager_, GetProcessReference).Times(0);
+  // kResponseBytes has message type 0x01 (not a Passkey message).
+  ParseDecryptedPasskey(kResponseBytes);
+  EXPECT_FALSE(passkey_callback_called_);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(passkey_callback_called_);
+  EXPECT_FALSE(passkey_.has_value());
 }
 
 TEST_P(FastPairDataEncryptorImplTest, NoKeyPair) {
@@ -348,64 +422,12 @@ TEST_P(FastPairDataEncryptorImplTest, OversizedAccountKey) {
   EXPECT_FALSE(data_encryptor_);
 }
 
-// TODO(crbug.com/40822900) flaky on ASan + LSan bots
-#if defined(ADDRESS_SANITIZER) && defined(LEAK_SANITIZER)
-#define MAYBE_ParseDecryptedPasskey_ProcessStopped \
-  DISABLED_ParseDecryptedPasskey_ProcessStopped
-#else
-#define MAYBE_ParseDecryptedPasskey_ProcessStopped \
-  ParseDecryptedPasskey_ProcessStopped
-#endif
-TEST_P(FastPairDataEncryptorImplTest,
-       MAYBE_ParseDecryptedPasskey_ProcessStopped) {
-  SuccessfulSetUp(kAccountKey);
-  base::RunLoop().RunUntilIdle();
-  EXPECT_TRUE(data_encryptor_);
-  EXPECT_CALL(*process_manager_, GetProcessReference)
-      .WillRepeatedly(
-          [&](QuickPairProcessManager::ProcessStoppedCallback callback) {
-            std::move(callback).Run(
-                QuickPairProcessManager::ShutdownReason::kCrash);
-            return std::make_unique<
-                QuickPairProcessManagerImpl::ProcessReferenceImpl>(
-                data_parser_remote_, base::DoNothing());
-          });
-  ParseDecryptedPasskey();
-  base::RunLoop().RunUntilIdle();
-}
-
-// TODO(crbug.com/40822900) flaky on ASan + LSan bots
-#if defined(ADDRESS_SANITIZER) && defined(LEAK_SANITIZER)
-#define MAYBE_ParseDecryptedResponse_ProcessStopped \
-  DISABLED_ParseDecryptedResponse_ProcessStopped
-#else
-#define MAYBE_ParseDecryptedResponse_ProcessStopped \
-  ParseDecryptedResponse_ProcessStopped
-#endif
-TEST_P(FastPairDataEncryptorImplTest,
-       MAYBE_ParseDecryptedResponse_ProcessStopped) {
-  SuccessfulSetUp(kAccountKey);
-  base::RunLoop().RunUntilIdle();
-  EXPECT_TRUE(data_encryptor_);
-  EXPECT_CALL(*process_manager_, GetProcessReference)
-      .WillRepeatedly(
-          [&](QuickPairProcessManager::ProcessStoppedCallback callback) {
-            std::move(callback).Run(
-                QuickPairProcessManager::ShutdownReason::kCrash);
-            return std::make_unique<
-                QuickPairProcessManagerImpl::ProcessReferenceImpl>(
-                data_parser_remote_, base::DoNothing());
-          });
-  ParseDecryptedResponse();
-  base::RunLoop().RunUntilIdle();
-}
-
 TEST_P(FastPairDataEncryptorImplTest, GetPublicKey) {
   SuccessfulSetUpToTestPublicKey();
   base::RunLoop().RunUntilIdle();
   EXPECT_TRUE(data_encryptor_);
-  EXPECT_CALL(*process_manager_, GetProcessReference);
-  ParseDecryptedPasskey();
+  EXPECT_CALL(*process_manager_, GetProcessReference).Times(0);
+  ParseDecryptedPasskey(kPasskeyBytes);
   base::RunLoop().RunUntilIdle();
   EXPECT_NE(data_encryptor_->GetPublicKey(), std::nullopt);
 }

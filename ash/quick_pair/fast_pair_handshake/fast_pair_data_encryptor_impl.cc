@@ -6,6 +6,8 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
+#include <utility>
 
 #include "ash/quick_pair/common/fast_pair/fast_pair_metrics.h"
 #include "ash/quick_pair/common/protocol.h"
@@ -15,9 +17,12 @@
 #include "ash/quick_pair/repository/fast_pair_repository.h"
 #include "base/check.h"
 #include "base/containers/span.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/ptr_util.h"
 #include "base/notreached.h"
-#include "chromeos/ash/services/quick_pair/quick_pair_process.h"
+#include "base/task/sequenced_task_runner.h"
+#include "chromeos/ash/services/quick_pair/fast_pair_decryption.h"
 #include "components/cross_device/logging/logging.h"
 
 namespace ash {
@@ -174,47 +179,35 @@ void FastPairDataEncryptorImpl::ParseDecryptedResponse(
     const std::vector<uint8_t>& encrypted_response_bytes,
     base::OnceCallback<void(const std::optional<DecryptedResponse>&)>
         callback) {
-  if (!ValidateInputSize(encrypted_response_bytes)) {
-    std::move(callback).Run(std::nullopt);
-    return;
+  std::optional<DecryptedResponse> response;
+  if (ValidateInputSize(encrypted_response_bytes)) {
+    std::array<uint8_t, kBlockSizeBytes> encrypted_bytes;
+    base::span(encrypted_bytes).copy_from(encrypted_response_bytes);
+    response = fast_pair_decryption::ParseDecryptedResponse(secret_key_,
+                                                            encrypted_bytes);
   }
 
-  quick_pair_process::ParseDecryptedResponse(
-      std::vector<uint8_t>(secret_key_.begin(), secret_key_.end()),
-      encrypted_response_bytes, std::move(callback),
-      base::BindOnce(
-          &FastPairDataEncryptorImpl::QuickPairProcessStoppedOnResponse,
-          weak_ptr_factory_.GetWeakPtr()));
+  // Post asynchronously to preserve the existing callback contract and avoid
+  // synchronous reentrancy into callers (e.g. FastPairGattServiceClientImpl).
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(std::move(callback), std::move(response)));
 }
 
 void FastPairDataEncryptorImpl::ParseDecryptedPasskey(
     const std::vector<uint8_t>& encrypted_passkey_bytes,
     base::OnceCallback<void(const std::optional<DecryptedPasskey>&)> callback) {
-  if (!ValidateInputSize(encrypted_passkey_bytes)) {
-    std::move(callback).Run(std::nullopt);
-    return;
+  std::optional<DecryptedPasskey> passkey;
+  if (ValidateInputSize(encrypted_passkey_bytes)) {
+    std::array<uint8_t, kBlockSizeBytes> encrypted_bytes;
+    base::span(encrypted_bytes).copy_from(encrypted_passkey_bytes);
+    passkey = fast_pair_decryption::ParseDecryptedPasskey(secret_key_,
+                                                          encrypted_bytes);
   }
 
-  quick_pair_process::ParseDecryptedPasskey(
-      std::vector<uint8_t>(secret_key_.begin(), secret_key_.end()),
-      encrypted_passkey_bytes, std::move(callback),
-      base::BindOnce(
-          &FastPairDataEncryptorImpl::QuickPairProcessStoppedOnPasskey,
-          weak_ptr_factory_.GetWeakPtr()));
-}
-
-void FastPairDataEncryptorImpl::QuickPairProcessStoppedOnResponse(
-    QuickPairProcessManager::ShutdownReason shutdown_reason) {
-  CD_LOG(WARNING, Feature::FP)
-      << ": Quick Pair process stopped while decrypting response due to error: "
-      << shutdown_reason;
-}
-
-void FastPairDataEncryptorImpl::QuickPairProcessStoppedOnPasskey(
-    QuickPairProcessManager::ShutdownReason shutdown_reason) {
-  CD_LOG(WARNING, Feature::FP)
-      << ": Quick Pair process stopped while decrypting passkey due to error: "
-      << shutdown_reason;
+  // Post asynchronously to preserve the existing callback contract and avoid
+  // synchronous reentrancy into callers.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(std::move(callback), std::move(passkey)));
 }
 
 std::vector<uint8_t> FastPairDataEncryptorImpl::CreateAdditionalDataPacket(

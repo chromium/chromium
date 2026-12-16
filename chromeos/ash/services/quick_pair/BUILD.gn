@@ -27,6 +27,7 @@ source_set("quick_pair") {
   deps = [
     "//ash/constants",
     "//ash/quick_pair/common",
+    "//base",
     "//chromeos/ash/services/quick_pair/public/cpp",
     "//chromeos/ash/services/quick_pair/public/mojom",
     "//components/cross_device/logging",

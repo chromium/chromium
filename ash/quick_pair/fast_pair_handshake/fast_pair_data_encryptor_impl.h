@@ -14,8 +14,6 @@
 #include "ash/quick_pair/fast_pair_handshake/fast_pair_data_encryptor.h"
 #include "ash/quick_pair/fast_pair_handshake/fast_pair_key_pair.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/memory/weak_ptr.h"
-#include "chromeos/ash/services/quick_pair/quick_pair_process_manager.h"
 
 namespace ash {
 namespace quick_pair {
@@ -98,19 +96,12 @@ class FastPairDataEncryptorImpl : public FastPairDataEncryptor {
       delete;
 
  private:
-  void QuickPairProcessStoppedOnResponse(
-      QuickPairProcessManager::ShutdownReason shutdown_reason);
-  void QuickPairProcessStoppedOnPasskey(
-      QuickPairProcessManager::ShutdownReason shutdown_reason);
-
   std::array<uint8_t, kPrivateKeyByteSize> secret_key_;
 
   // The public key is only required during initial pairing and optional during
   // communication with paired devices.
   std::optional<std::array<uint8_t, kPublicKeyByteSize>> public_key_ =
       std::nullopt;
-
-  base::WeakPtrFactory<FastPairDataEncryptorImpl> weak_ptr_factory_{this};
 };
 
 }  // namespace quick_pair
