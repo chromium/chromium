@@ -30,6 +30,7 @@
 #include "third_party/blink/renderer/core/css/style_engine.h"
 
 #include <algorithm>
+#include <optional>
 #include <ranges>
 
 #include "base/auto_reset.h"
@@ -37,6 +38,7 @@
 #include "base/functional/function_ref.h"
 #include "base/hash/hash.h"
 #include "base/rand_util.h"
+#include "base/types/optional_util.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/blink/public/mojom/timing/resource_timing.mojom-blink.h"
 #include "third_party/blink/renderer/core/css/cascade_layer_map.h"
@@ -142,6 +144,9 @@
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+#include "third_party/blink/renderer/platform/wtf/hash_set.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string_hash.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 
@@ -180,6 +185,45 @@ CSSFontSelector* CreateCSSFontSelectorFor(Document& document) {
 // Includes kFullRecalcRules: layer-order changes can affect rules in unchanged
 // sheets and therefore require subtree style recalc.
 const RuleSetFlags kRuleSetFlagsAll = RuleSetFlags::All();
+
+// Collects the names of @keyframes rules in `changed_rule_sets`, plus any old
+// names from `existing_keyframes_map` whose rule was renamed in place via
+// CSSOM. Returns std::nullopt when selective invalidation is disabled or when
+// reordered cascade layers may change which @keyframes rule wins for any name.
+std::optional<HashSet<AtomicString>> CollectChangedKeyframesNames(
+    const HeapHashSet<Member<RuleSet>>& changed_rule_sets,
+    RuleSetFlags changed_rule_flags,
+    ActiveSheetsChange change,
+    const ScopedStyleResolver::KeyframesRuleMap* existing_keyframes_map) {
+  // Fall back to full invalidation when selective invalidation is disabled.
+  if (!RuntimeEnabledFeatures::SelectiveKeyframesRuleInvalidationEnabled()) {
+    return std::nullopt;
+  }
+  // Reordered cascade layers may change which @keyframes rule wins for any
+  // animation-name, so fall back to full invalidation.
+  if (changed_rule_flags.Has(RuleSetFlag::kLayerRules) &&
+      change == kActiveSheetsChanged) {
+    return std::nullopt;
+  }
+  HashSet<AtomicString> changed_keyframes_names;
+  for (const RuleSet* rule_set : changed_rule_sets) {
+    for (const CascadeLayered<StyleRuleKeyframes>& keyframes_rule :
+         rule_set->KeyframesRules()) {
+      changed_keyframes_names.insert(keyframes_rule.value->GetName());
+    }
+  }
+  if (existing_keyframes_map) {
+    // A @keyframes rule renamed through CSSOM is mutated in place, so the
+    // changed RuleSets only see its new name. Its old name is still a key in
+    // the map until rebuilt.
+    for (const auto& entry : *existing_keyframes_map) {
+      if (entry.key != entry.value.value->GetName()) {
+        changed_keyframes_names.insert(entry.key);
+      }
+    }
+  }
+  return changed_keyframes_names;
+}
 
 RuleSetFlags GetRuleSetFlags(const HeapHashSet<Member<RuleSet>>& rule_sets) {
   RuleSetFlags flags;
@@ -3176,6 +3220,9 @@ void StyleEngine::ApplyUserRuleSetChanges(
   }
 
   if (changed_rule_flags.Has(RuleSetFlag::kKeyframesRules)) {
+    std::optional<HashSet<AtomicString>> changed_keyframes_names =
+        CollectChangedKeyframesNames(changed_rule_sets, changed_rule_flags,
+                                     change, &keyframes_rule_map_);
     if (change == kActiveSheetsChanged) {
       ClearKeyframeRules();
     }
@@ -3184,7 +3231,8 @@ void StyleEngine::ApplyUserRuleSetChanges(
       DCHECK(sheet.second);
       AddUserKeyframeRules(*sheet.second);
     }
-    ScopedStyleResolver::KeyframesRulesAdded(GetDocument());
+    ScopedStyleResolver::KeyframesRulesAdded(
+        GetDocument(), base::OptionalToPtr(changed_keyframes_names));
   }
 
   if (changed_rule_flags.Has(RuleSetFlag::kCounterStyleRules)) {
@@ -3324,7 +3372,12 @@ void StyleEngine::ApplyRuleSetChanges(
   global_rule_set_->MarkDirty();
 
   if (changed_rule_flags.Has(RuleSetFlag::kKeyframesRules)) {
-    ScopedStyleResolver::KeyframesRulesAdded(tree_scope);
+    std::optional<HashSet<AtomicString>> changed_keyframes_names =
+        CollectChangedKeyframesNames(
+            changed_rule_sets, changed_rule_flags, change,
+            scoped_resolver ? &scoped_resolver->KeyframesRules() : nullptr);
+    ScopedStyleResolver::KeyframesRulesAdded(
+        tree_scope, base::OptionalToPtr(changed_keyframes_names));
   }
 
   if (changed_rule_flags.Has(RuleSetFlag::kCounterStyleRules)) {

@@ -11,6 +11,7 @@
 #include "base/test/gtest_util.h"
 #include "cc/animation/animation.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/web/web_css_origin.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_timeline_range_offset.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_cssnumericvalue_double.h"
 #include "third_party/blink/renderer/core/animation/animation.h"
@@ -26,14 +27,19 @@
 #include "third_party/blink/renderer/core/animation/pending_animations.h"
 #include "third_party/blink/renderer/core/animation/property_handle.h"
 #include "third_party/blink/renderer/core/animation/timeline_trigger.h"
+#include "third_party/blink/renderer/core/css/css_keyframes_rule.h"
 #include "third_party/blink/renderer/core/css/css_numeric_literal_value.h"
 #include "third_party/blink/renderer/core/css/css_property_equality.h"
+#include "third_party/blink/renderer/core/css/css_style_sheet.h"
 #include "third_party/blink/renderer/core/css/cssom/css_numeric_value.h"
+#include "third_party/blink/renderer/core/css/parser/css_parser_context.h"
 #include "third_party/blink/renderer/core/css/post_style_update_scope.h"
 #include "third_party/blink/renderer/core/css/properties/computed_style_utils.h"
 #include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
+#include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/css/style_recalc_context.h"
+#include "third_party/blink/renderer/core/css/style_sheet_contents.h"
 #include "third_party/blink/renderer/core/dom/dom_token_list.h"
 #include "third_party/blink/renderer/core/dom/node_traversal.h"
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
@@ -41,6 +47,7 @@
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/html/html_div_element.h"
 #include "third_party/blink/renderer/core/html/html_slot_element.h"
+#include "third_party/blink/renderer/core/html/html_style_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/layout/layout_object_inlines.h"
@@ -5728,6 +5735,207 @@ TEST_P(CSSAnimationsTest, TransitionKeyframeReSnapshotUpdatesZoomedTranslate) {
 
   EXPECT_NEAR(20.0f, get_snapshot_x(0), kTolerance);
   EXPECT_NEAR(200.0f, get_snapshot_x(1), kTolerance);
+}
+
+// Adding an unrelated @keyframes rule only invalidates animations when
+// SelectiveKeyframesRuleInvalidation is disabled.
+TEST_P(CSSAnimationsTest, SelectiveKeyframesInvalidationUnrelatedKeyframes) {
+  for (bool enabled : {false, true}) {
+    SCOPED_TRACE(enabled);
+    ScopedSelectiveKeyframesRuleInvalidationForTest scoped_feature(enabled);
+    SetBodyInnerHTML(R"HTML(
+      <style>
+        @keyframes foo { to { margin-left: 100px; } }
+        #css { animation: foo 100s linear; }
+      </style>
+      <div id="css"></div>
+      <div id="js"></div>
+    )HTML");
+    Element* css_target = GetElementById("css");
+    Element* js_target = GetElementById("js");
+    GetDocument().Timeline().Play(
+        animation_test_helpers::CreateSimpleKeyframeEffectForTest(
+            js_target, CSSPropertyID::kMarginTop, "0px", "100px"));
+    UpdateAllLifecyclePhasesForTest();
+    ASSERT_TRUE(css_target->GetElementAnimations());
+    EXPECT_FALSE(css_target->GetElementAnimations()->CssAnimations().IsEmpty());
+    EXPECT_TRUE(js_target->GetElementAnimations());
+    EXPECT_FALSE(css_target->NeedsStyleRecalc());
+    EXPECT_FALSE(js_target->NeedsStyleRecalc());
+
+    auto* style = GetDocument().CreateRawElement(html_names::kStyleTag);
+    style->setTextContent("@keyframes bar { to { margin-left: 50px; } }");
+    GetDocument().body()->AppendChild(style);
+    GetStyleEngine().UpdateActiveStyle();
+    EXPECT_EQ(!enabled, css_target->NeedsStyleRecalc());
+    EXPECT_EQ(!enabled, js_target->NeedsStyleRecalc());
+  }
+}
+
+// Adding, removing, or renaming @keyframes rules used by a CSS animation
+// invalidates it with SelectiveKeyframesRuleInvalidation enabled.
+TEST_P(CSSAnimationsTest, SelectiveKeyframesInvalidationChangedKeyframes) {
+  ScopedSelectiveKeyframesRuleInvalidationForTest scoped_feature(true);
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #target { animation: foo 100s linear; }
+    </style>
+    <style id="foo">
+      @keyframes foo { to { margin-left: 100px; } }
+    </style>
+    <div id="target"></div>
+  )HTML");
+  Element* target = GetElementById("target");
+  auto affects = [target](const CSSProperty& property) {
+    Animation* animation =
+        (*target->GetElementAnimations()->Animations().begin()).key;
+    return To<KeyframeEffect>(animation->effect())
+        ->Affects(PropertyHandle(property));
+  };
+  ASSERT_TRUE(target->GetElementAnimations());
+  ASSERT_EQ(1u, target->GetElementAnimations()->Animations().size());
+  EXPECT_TRUE(affects(GetCSSPropertyMarginLeft()));
+  EXPECT_FALSE(target->NeedsStyleRecalc());
+
+  // Override @keyframes foo.
+  auto* override_style = GetDocument().CreateRawElement(html_names::kStyleTag);
+  override_style->setTextContent(
+      "@keyframes foo { to { margin-top: 100px; } }");
+  GetDocument().body()->AppendChild(override_style);
+  GetStyleEngine().UpdateActiveStyle();
+  EXPECT_TRUE(target->NeedsStyleRecalc());
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_EQ(1u, target->GetElementAnimations()->Animations().size());
+  EXPECT_TRUE(affects(GetCSSPropertyMarginTop()));
+  EXPECT_FALSE(affects(GetCSSPropertyMarginLeft()));
+  EXPECT_FALSE(target->NeedsStyleRecalc());
+
+  // Remove the override.
+  override_style->remove();
+  GetStyleEngine().UpdateActiveStyle();
+  EXPECT_TRUE(target->NeedsStyleRecalc());
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_EQ(1u, target->GetElementAnimations()->Animations().size());
+  EXPECT_TRUE(affects(GetCSSPropertyMarginLeft()));
+  EXPECT_FALSE(affects(GetCSSPropertyMarginTop()));
+  EXPECT_FALSE(target->NeedsStyleRecalc());
+
+  // Rename @keyframes foo through CSSOM.
+  auto* foo_style = To<HTMLStyleElement>(GetElementById("foo"));
+  To<CSSKeyframesRule>(foo_style->sheet()->ItemInternal(0))->setName("bar");
+  GetStyleEngine().UpdateActiveStyle();
+  EXPECT_TRUE(target->NeedsStyleRecalc());
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(target->GetElementAnimations()->CssAnimations().IsEmpty());
+}
+
+// An animation referencing a missing @keyframes rule starts once the rule is
+// added with SelectiveKeyframesRuleInvalidation enabled.
+TEST_P(CSSAnimationsTest, SelectiveKeyframesInvalidationUnresolvedKeyframes) {
+  ScopedSelectiveKeyframesRuleInvalidationForTest scoped_feature(true);
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #target { animation: baz 100s linear; }
+    </style>
+    <div id="target"></div>
+  )HTML");
+  Element* target = GetElementById("target");
+  EXPECT_TRUE(!target->GetElementAnimations() ||
+              target->GetElementAnimations()->CssAnimations().IsEmpty());
+
+  auto* style = GetDocument().CreateRawElement(html_names::kStyleTag);
+  style->setTextContent("@keyframes baz { to { margin-left: 100px; } }");
+  GetDocument().body()->AppendChild(style);
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(target->GetElementAnimations());
+  EXPECT_FALSE(target->GetElementAnimations()->CssAnimations().IsEmpty());
+}
+
+// Adding a user stylesheet with an unrelated @keyframes rule only invalidates
+// animations when SelectiveKeyframesRuleInvalidation is disabled, while a
+// matching @keyframes rule still invalidates the targeted animation.
+TEST_P(CSSAnimationsTest, SelectiveKeyframesInvalidationUserStyleSheet) {
+  for (bool enabled : {false, true}) {
+    SCOPED_TRACE(enabled);
+    ScopedSelectiveKeyframesRuleInvalidationForTest scoped_feature(enabled);
+    SetBodyInnerHTML(R"HTML(
+      <style>
+        @keyframes foo { to { margin-left: 100px; } }
+        #css { animation: foo 100s linear; }
+      </style>
+      <div id="css"></div>
+    )HTML");
+    Element* css_target = GetElementById("css");
+    UpdateAllLifecyclePhasesForTest();
+    EXPECT_TRUE(css_target->GetElementAnimations());
+    EXPECT_FALSE(css_target->NeedsStyleRecalc());
+
+    auto* unrelated_sheet = MakeGarbageCollected<StyleSheetContents>(
+        MakeGarbageCollected<CSSParserContext>(GetDocument()));
+    unrelated_sheet->ParseString(
+        "@keyframes bar { to { margin-left: 50px; } }");
+    StyleSheetKey unrelated_key("user_unrelated");
+    GetStyleEngine().InjectSheet(unrelated_key, unrelated_sheet,
+                                 WebCssOrigin::kUser);
+    GetStyleEngine().UpdateActiveStyle();
+    EXPECT_EQ(!enabled, css_target->NeedsStyleRecalc());
+
+    UpdateAllLifecyclePhasesForTest();
+    EXPECT_FALSE(css_target->NeedsStyleRecalc());
+
+    auto* matching_sheet = MakeGarbageCollected<StyleSheetContents>(
+        MakeGarbageCollected<CSSParserContext>(GetDocument()));
+    matching_sheet->ParseString("@keyframes foo { to { margin-top: 50px; } }");
+    StyleSheetKey matching_key("user_matching");
+    GetStyleEngine().InjectSheet(matching_key, matching_sheet,
+                                 WebCssOrigin::kUser);
+    GetStyleEngine().UpdateActiveStyle();
+    EXPECT_TRUE(css_target->NeedsStyleRecalc());
+
+    GetStyleEngine().RemoveInjectedSheet(unrelated_key, WebCssOrigin::kUser);
+    GetStyleEngine().RemoveInjectedSheet(matching_key, WebCssOrigin::kUser);
+  }
+}
+
+// Replaying an orphaned CSSAnimation (whose owning element was cleared) is not
+// invalidated by changes to @keyframes rules with the same name when
+// SelectiveKeyframesRuleInvalidation is enabled.
+TEST_P(CSSAnimationsTest, SelectiveKeyframesInvalidationOrphanedCSSAnimation) {
+  for (bool enabled : {false, true}) {
+    SCOPED_TRACE(enabled);
+    ScopedSelectiveKeyframesRuleInvalidationForTest scoped_feature(enabled);
+    SetBodyInnerHTML(R"HTML(
+      <style>
+        @keyframes foo { to { margin-left: 100px; } }
+        .fade { animation: foo 100s linear; }
+      </style>
+      <div id="target" class="fade"></div>
+    )HTML");
+    Element* target = GetElementById("target");
+    UpdateAllLifecyclePhasesForTest();
+    ASSERT_TRUE(target->GetElementAnimations());
+    ASSERT_EQ(1u, target->GetElementAnimations()->Animations().size());
+    Animation* animation =
+        (*target->GetElementAnimations()->Animations().begin()).key;
+    EXPECT_TRUE(animation->IsCSSAnimation());
+    EXPECT_EQ(target, animation->OwningElement());
+
+    // Cancel the CSS animation by removing the class, then replay it via JS.
+    target->removeAttribute(html_names::kClassAttr);
+    UpdateAllLifecyclePhasesForTest();
+    EXPECT_EQ(nullptr, animation->OwningElement());
+    animation->play();
+    UpdateAllLifecyclePhasesForTest();
+    EXPECT_FALSE(target->NeedsStyleRecalc());
+
+    auto* override_style =
+        GetDocument().CreateRawElement(html_names::kStyleTag);
+    override_style->setTextContent(
+        "@keyframes foo { to { margin-top: 100px; } }");
+    GetDocument().body()->AppendChild(override_style);
+    GetStyleEngine().UpdateActiveStyle();
+    EXPECT_EQ(!enabled, target->NeedsStyleRecalc());
+  }
 }
 
 }  // namespace blink

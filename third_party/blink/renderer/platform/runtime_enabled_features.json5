@@ -6850,6 +6850,13 @@
       status: "stable",
     },
     {
+      // If enabled, adding or removing @keyframes rules only invalidates CSS
+      // animations whose animation-name matches a changed @keyframes rule,
+      // instead of every animation in the affected tree scope.
+      // https://crbug.com/594590734
+      name: "SelectiveKeyframesRuleInvalidation",
+    },
+    {
       // See https://chromestatus.com/feature/4811835974615040
       name: "SelectivePermissionsIntervention",
       status: "stable",

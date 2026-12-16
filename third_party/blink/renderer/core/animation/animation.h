@@ -59,6 +59,8 @@
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/prefinalizer.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
+#include "third_party/blink/renderer/platform/wtf/hash_set.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 
 namespace blink {
 
@@ -427,8 +429,13 @@ class CORE_EXPORT Animation : public EventTarget,
   bool EffectSuppressed() const override { return effect_suppressed_; }
   void SetEffectSuppressed(bool);
 
-  void InvalidateKeyframeEffect(const TreeScope&,
-                                const StyleChangeReasonForTracing&);
+  // If `changed_keyframes_names` is non-null, only CSS animations whose
+  // animation-name is in the set are invalidated. Otherwise, all animations
+  // which may be affected by @keyframes rules from the TreeScope are.
+  void InvalidateKeyframeEffect(
+      const TreeScope&,
+      const StyleChangeReasonForTracing&,
+      const HashSet<AtomicString>* changed_keyframes_names);
   void InvalidateEffectTargetStyle();
   void InvalidateNormalizedTiming();
   void InvalidateEffect() { effect()->Invalidate(); }

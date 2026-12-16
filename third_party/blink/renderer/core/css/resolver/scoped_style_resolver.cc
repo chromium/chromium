@@ -249,7 +249,9 @@ Element& ScopedStyleResolver::InvalidationRootForTreeScope(
   return To<ShadowRoot>(tree_scope.RootNode()).host();
 }
 
-void ScopedStyleResolver::KeyframesRulesAdded(const TreeScope& tree_scope) {
+void ScopedStyleResolver::KeyframesRulesAdded(
+    const TreeScope& tree_scope,
+    const HashSet<AtomicString>* changed_keyframes_names) {
   // Called when @keyframes rules are about to be added/removed from a
   // TreeScope. @keyframes rules may apply to animations on elements in the
   // same TreeScope as the stylesheet, or the host element in the parent
@@ -287,8 +289,8 @@ void ScopedStyleResolver::KeyframesRulesAdded(const TreeScope& tree_scope) {
   }
 
   // If we have animations running, added/removed @keyframes may affect these.
-  tree_scope.GetDocument().Timeline().InvalidateKeyframeEffects(tree_scope,
-                                                                reason);
+  tree_scope.GetDocument().Timeline().InvalidateKeyframeEffects(
+      tree_scope, reason, changed_keyframes_names);
 }
 
 // The `scope_root` represents the node that should match the `:scope`

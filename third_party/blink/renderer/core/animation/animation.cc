@@ -92,6 +92,7 @@
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/event_loop.h"
 #include "third_party/blink/renderer/platform/wtf/math_extras.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string_hash.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 
 namespace blink {
@@ -3720,17 +3721,25 @@ void Animation::DisableCompositedAnimationForTesting() {
 
 void Animation::InvalidateKeyframeEffect(
     const TreeScope& tree_scope,
-    const StyleChangeReasonForTracing& reason) {
+    const StyleChangeReasonForTracing& reason,
+    const HashSet<AtomicString>* changed_keyframes_names) {
   auto* keyframe_effect = DynamicTo<KeyframeEffect>(content_.Get());
   if (!keyframe_effect)
     return;
 
+  if (changed_keyframes_names) {
+    // Only CSS animations that are still owned by an element use @keyframes
+    // rules, and only the rule matching their animation-name.
+    const auto* css_animation = DynamicTo<CSSAnimation>(this);
+    if (!css_animation || !css_animation->OwningElement() ||
+        !changed_keyframes_names->Contains(
+            AtomicString(css_animation->animationName()))) {
+      return;
+    }
+  }
+
   Element* target = keyframe_effect->EffectTarget();
 
-  // TODO(alancutter): Remove dependency of this function on CSSAnimations.
-  // This function makes the incorrect assumption that the animation uses
-  // @keyframes for its effect model when it may instead be using JS provided
-  // keyframes.
   if (target &&
       CSSAnimations::IsAffectedByKeyframesFromScope(*target, tree_scope)) {
     target->SetNeedsStyleRecalc(kLocalStyleChange, reason);

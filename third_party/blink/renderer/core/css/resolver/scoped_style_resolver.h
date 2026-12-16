@@ -41,6 +41,8 @@
 #include "third_party/blink/renderer/core/dom/tree_scope.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
+#include "third_party/blink/renderer/platform/wtf/hash_set.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 
 namespace blink {
 
@@ -128,7 +130,16 @@ class CORE_EXPORT ScopedStyleResolver final
   void SetNeedsAppendAllSheets() { needs_append_all_sheets_ = true; }
   void SetPendingOldUserStyleSheets(ActiveStyleSheetVector&);
   std::optional<ActiveStyleSheetVector> TakePendingOldUserStyleSheets();
-  static void KeyframesRulesAdded(const TreeScope&);
+  using KeyframesRuleMap =
+      HeapHashMap<AtomicString, CascadeLayered<StyleRuleKeyframes>>;
+  const KeyframesRuleMap& KeyframesRules() const { return keyframes_rule_map_; }
+
+  // `changed_keyframes_names` holds the names of the @keyframes rules which
+  // were added, removed, or renamed, or nullptr if any @keyframes rule may be
+  // affected.
+  static void KeyframesRulesAdded(
+      const TreeScope&,
+      const HashSet<AtomicString>* changed_keyframes_names);
   static Element& InvalidationRootForTreeScope(const TreeScope&);
 
   void AddImplicitScopeTriggers(unsigned start_index,
@@ -166,8 +177,6 @@ class CORE_EXPORT ScopedStyleResolver final
   Member<GCedHeapVector<ActiveStyleSheet>> pending_old_user_style_sheets_;
   HeapVector<RuleSetGroup> rule_set_groups_;
 
-  using KeyframesRuleMap =
-      HeapHashMap<AtomicString, CascadeLayered<StyleRuleKeyframes>>;
   KeyframesRuleMap keyframes_rule_map_;
 
   using PositionTryRuleMap =

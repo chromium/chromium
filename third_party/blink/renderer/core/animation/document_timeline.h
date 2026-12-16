@@ -37,6 +37,8 @@
 #include "third_party/blink/renderer/core/animation/animation_timeline.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/platform/timer.h"
+#include "third_party/blink/renderer/platform/wtf/hash_set.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 
 namespace blink {
 
@@ -85,8 +87,11 @@ class CORE_EXPORT DocumentTimeline : public AnimationTimeline {
 
   void PauseAnimationsForTesting(AnimationTimeDelta);
 
-  void InvalidateKeyframeEffects(const TreeScope&,
-                                 const StyleChangeReasonForTracing&);
+  // See Animation::InvalidateKeyframeEffect().
+  void InvalidateKeyframeEffects(
+      const TreeScope&,
+      const StyleChangeReasonForTracing&,
+      const HashSet<AtomicString>* changed_keyframes_names);
 
   void SetPlaybackRate(double);
   double PlaybackRate() const;
