@@ -1430,13 +1430,12 @@ INSTANTIATE_TEST_SUITE_P(,
                            return VersionSuffix(info.param);
                          });
 
-class FirstRunParameterizedInteractiveUiTest
-    : public FirstRunInteractiveUiBaseTest,
-      public WithParamInterface<TestParam> {
+class FirstRunWithChoiceScreenInteractiveUiTestBase
+    : public FirstRunInteractiveUiBaseTest {
  public:
-  FirstRunParameterizedInteractiveUiTest()
+  explicit FirstRunWithChoiceScreenInteractiveUiTestBase(const TestParam& param)
       : FirstRunInteractiveUiBaseTest(
-            GetParam(),
+            param,
             /*fixture_enabled_features=*/{
                 {feature_engagement::kIPHSupervisedUserProfileSigninFeature,
                  {}}}) {
@@ -1472,14 +1471,6 @@ class FirstRunParameterizedInteractiveUiTest
         /*dialog_disabled=*/false);
   }
 
-  static enum SyncButtonsFeatureConfig SyncButtonsFeatureConfig() {
-    return GetParam().sync_buttons_feature_config;
-  }
-
-  static bool WithSupervisedUser() {
-    return GetParam().with_supervision.value_or(false);
-  }
-
   auto CompleteDefaultBrowserStep() {
     return Steps(
         WaitForWebContentsNavigation(
@@ -1508,6 +1499,17 @@ class FirstRunParameterizedInteractiveUiTest
 
  private:
   std::unique_ptr<base::AutoReset<bool>> scoped_chrome_build_override_;
+};
+
+// Tests that do not exercise the History Sync screen or supervision/sync
+// capabilities only vary across `FirstRunVersion::Value` (4 flows vs 24).
+class FirstRunParameterizedInteractiveUiTest
+    : public FirstRunWithChoiceScreenInteractiveUiTestBase,
+      public WithParamInterface<FirstRunVersion::Value> {
+ public:
+  FirstRunParameterizedInteractiveUiTest()
+      : FirstRunWithChoiceScreenInteractiveUiTestBase(
+            TestParam{.flow_version = GetParam()}) {}
 };
 
 // This test doesn't check for the search engine choice dialog because the point
@@ -1815,23 +1817,40 @@ IN_PROC_BROWSER_TEST_P(FirstRunParameterizedInteractiveUiTest,
 
 INSTANTIATE_TEST_SUITE_P(,
                          FirstRunParameterizedInteractiveUiTest,
-                         ValuesIn(GetTestParams()),
-                         &ParamToTestSuffix);
+                         Values(FirstRunVersion::Legacy{},
+                                FirstRunVersion::Refreshed{},
+                                FirstRunVersion::Revamped{},
+                                FirstRunVersion::PreFirstRunRefreshed{}),
+                         [](const TestParamInfo<FirstRunVersion::Value>& info) {
+                           return VersionSuffix(info.param);
+                         });
 
-using FirstRunParameterizedInteractiveUiTestWithSyncService =
-    WithTestSyncServiceMixin<FirstRunParameterizedInteractiveUiTest>;
+class FirstRunParameterizedInteractiveUiTestWithSyncService
+    : public WithTestSyncServiceMixin<
+          FirstRunWithChoiceScreenInteractiveUiTestBase>,
+      public WithParamInterface<TestParam> {
+ public:
+  FirstRunParameterizedInteractiveUiTestWithSyncService()
+      : WithTestSyncServiceMixin<FirstRunWithChoiceScreenInteractiveUiTestBase>(
+            GetParam()) {}
 
-IN_PROC_BROWSER_TEST_P(FirstRunParameterizedInteractiveUiTestWithSyncService,
-                       SignInAndSync) {
-  bool should_skip_test = false;
-#if BUILDFLAG(IS_WIN)
-  // TODO(crbug.com/363254870, crbug.com/366082752): Re-enable this test
-  should_skip_test = true;
-#endif  // WIN
-  if (should_skip_test) {
-    GTEST_SKIP() << "Test is flaky on win64";
+  static enum SyncButtonsFeatureConfig SyncButtonsFeatureConfig() {
+    return GetParam().sync_buttons_feature_config;
   }
 
+  static bool WithSupervisedUser() {
+    return GetParam().with_supervision.value_or(false);
+  }
+};
+
+// TODO(crbug.com/363254870, crbug.com/366082752): Re-enable this test on Win.
+#if BUILDFLAG(IS_WIN)
+#define MAYBE_SignInAndSync DISABLED_SignInAndSync
+#else
+#define MAYBE_SignInAndSync SignInAndSync
+#endif  // BUILDFLAG(IS_WIN)
+IN_PROC_BROWSER_TEST_P(FirstRunParameterizedInteractiveUiTestWithSyncService,
+                       MAYBE_SignInAndSync) {
   auto iph_delay =
       AvatarToolbarIphController::SetScopedIPHMinDelayAfterCreationForTesting(
           base::Seconds(0));
@@ -1990,17 +2009,14 @@ IN_PROC_BROWSER_TEST_P(FirstRunParameterizedInteractiveUiTestWithSyncService,
              user_education::HelpBubbleView::kHelpBubbleElementIdForTesting))));
 }
 
-IN_PROC_BROWSER_TEST_P(FirstRunParameterizedInteractiveUiTestWithSyncService,
-                       DeclineSync) {
-  bool should_skip_test = false;
+// TODO(crbug.com/366082752): Re-enable this test on Win.
 #if BUILDFLAG(IS_WIN)
-  // TODO(crbug.com/366082752): Re-enable this test
-  should_skip_test = true;
-#endif  // WIN
-  if (should_skip_test) {
-    GTEST_SKIP() << "Test is flaky on win64";
-  }
-
+#define MAYBE_DeclineSync DISABLED_DeclineSync
+#else
+#define MAYBE_DeclineSync DeclineSync
+#endif  // BUILDFLAG(IS_WIN)
+IN_PROC_BROWSER_TEST_P(FirstRunParameterizedInteractiveUiTestWithSyncService,
+                       MAYBE_DeclineSync) {
   auto iph_delay =
       AvatarToolbarIphController::SetScopedIPHMinDelayAfterCreationForTesting(
           base::Seconds(0));
