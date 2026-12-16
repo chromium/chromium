@@ -28,7 +28,7 @@ ToolbarGlicActorTaskIcon::ToolbarGlicActorTaskIcon(
 
   // The task icon will only ever be shown with the GlicButton, so can always
   // set the corner radii for split button styling.
-  SetLeftRightCornerRadii(kSplitLeftEdgeRadius, GetSplitRoundedEdgeRadius());
+  SetLeftRightCornerRadii(kSplitLeftEdgeRadius, /*right=*/0);
   SetInkdropHoverColorId(kColorTabBackgroundInactiveHoverFrameActive);
 
   UpdateColors();
@@ -79,9 +79,6 @@ void ToolbarGlicActorTaskIcon::GetBubbleAnchorAsync(
 }
 
 void ToolbarGlicActorTaskIcon::AddedToWidget() {
-  split_rounded_edge_radius_ = GetRoundedCornerRadius();
-  SetLeftRightCornerRadii(kSplitLeftEdgeRadius, GetSplitRoundedEdgeRadius());
-
   SetDefaultBackgroundColorId(kColorToolbarGlicButtonBackgroundDefault);
   if (GetColorProvider()) {
     UpdateIcon();
@@ -126,7 +123,6 @@ void ToolbarGlicActorTaskIcon::UpdateColorsAndInsets() {
 
 void ToolbarGlicActorTaskIcon::SetLeftRightCornerRadii(int left, int right) {
   left_corner_radius_ = left;
-  right_corner_radius_ = right;
 }
 
 float ToolbarGlicActorTaskIcon::GetCornerRadiusFor(
@@ -141,10 +137,6 @@ float ToolbarGlicActorTaskIcon::GetCornerRadiusFor(
     case ToolbarButton::Edge::kBottomRight:
       return GetRoundedCornerRadius();
   }
-}
-
-int ToolbarGlicActorTaskIcon::GetSplitRoundedEdgeRadius() {
-  return split_rounded_edge_radius_;
 }
 
 BEGIN_METADATA(ToolbarGlicActorTaskIcon)

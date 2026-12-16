@@ -178,10 +178,6 @@ void PinnedActionToolbarButton::ResetHighlight() {
   UpdateStatusIndicator();
 }
 
-bool PinnedActionToolbarButton::IsHighlighted() const {
-  return IsActive();
-}
-
 void PinnedActionToolbarButton::SetPinned(bool pinned) {
   if (pinned_ == pinned) {
     return;
@@ -278,8 +274,6 @@ int PinnedActionToolbarButton::GetIconSize() const {
 
 void PinnedActionToolbarButton::UpdateIcon() {
   const std::optional<VectorIcons>& icons = GetVectorIcons();
-  // If the button is a cached permanent button the color provider will not be
-  // available.
   if (!icons.has_value() || !GetColorProvider()) {
     return;
   }
@@ -320,10 +314,6 @@ void PinnedActionToolbarButton::SetEngagedIndicatorStyle(
 void PinnedActionToolbarButton::SetActionEngaged(bool action_engaged) {
   action_engaged_ = action_engaged;
   UpdateFlexPriority();
-}
-
-void PinnedActionToolbarButton::HideStatusIndicator() {
-  status_indicator_->Hide();
 }
 
 void PinnedActionToolbarButton::UpdateStatusIndicator() {

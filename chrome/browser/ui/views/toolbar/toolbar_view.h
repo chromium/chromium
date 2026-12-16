@@ -68,7 +68,6 @@ class ReloadButton;
 class WebUIToolbarWebView;
 class PinnedToolbarActionsContainer;
 class ToolbarButton;
-class AvatarToolbarButtonBrowserTest;
 class ToolbarController;
 class ToolbarDivider;
 class OverflowButton;
@@ -469,8 +468,6 @@ class ToolbarView : public views::AccessiblePaneView,
   // MouseWatcher is used to lock and unlock the expansion state of this
   // container.
   std::unique_ptr<views::MouseWatcher> mouse_watcher_;
-
-  raw_ptr<ToolbarButton> ai_overlay_dialog_button_ = nullptr;
 
   const raw_ptr<BrowserWindowInterface> browser_;
   const raw_ptr<BrowserView> browser_view_;

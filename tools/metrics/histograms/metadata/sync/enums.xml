@@ -663,7 +663,8 @@ chromium-metrics-reviews@google.com.
   <int value="100231"
       label="(Obsolete) AccessibilityReadAnythingHighlightColor"/>
   <int value="100232" label="PinnedActions"/>
-  <int value="100233" label="PinnedSearchCompanionMigrationComplete"/>
+  <int value="100233"
+      label="(Obsolete) PinnedSearchCompanionMigrationComplete"/>
   <int value="100234" label="TouchpadInternalSettings"/>
   <int value="100235" label="PointingStickInternalSettings"/>
   <int value="100236" label="MouseDefaultSettings"/>

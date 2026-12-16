@@ -107,26 +107,15 @@ class PinnedToolbarActionsContainer
   void MovePinnedAction(actions::ActionId action_id, int target_index) override;
   void MovePinnedActionBy(actions::ActionId action_id, int delta) override;
 
-  // Returns the button associated with `id`. This does not return permanent
-  // buttons which are currently invisible, an accessor for these can be
-  // obtained on creation via `CreatePermanentButtonFor`.
+  // Returns the button associated with `id`.
   PinnedActionToolbarButton* GetButtonFor(actions::ActionId id);
 
   // Removes the popped out button if it should no longer remain in the toolbar.
   void MaybeRemovePoppedOutButtonFor(actions::ActionId id);
 
-  // Ensures that if `id` is unpinned, the associated button object will not
-  // get destroyed. This is useful for features which need to maintain a
-  // persistent reference to the button.
-  PinnedActionToolbarButton* CreatePermanentButtonFor(actions::ActionId id);
-
   gfx::Size GetDefaultButtonSize() const;
 
   const std::vector<actions::ActionId>& PinnedActionIds() const override;
-
-  base::WeakPtr<PinnedToolbarActionsContainer> GetWeakPtrForTesting() {
-    return weak_ptr_factory_.GetWeakPtr();
-  }
 
  private:
   friend class PinnedSidePanelInteractiveTest;
@@ -142,11 +131,6 @@ class PinnedToolbarActionsContainer
   PinnedActionToolbarButton* GetPinnedButtonFor(actions::ActionId id);
   PinnedActionToolbarButton* GetPoppedOutButtonFor(actions::ActionId id);
   bool ShouldRemainPoppedOutInToolbar(PinnedActionToolbarButton* button);
-  // Returns the size based on the layout manager's default flex specification.
-  gfx::Size DefaultFlexRule(const views::SizeBounds& size_bounds);
-  // Returns the total width of the `popped_out_buttons_` including margins
-  // between them.
-  int CalculatePoppedOutButtonsWidth();
 
   // Sorts child views to display them in the correct order.
   void ReorderViews();
@@ -166,7 +150,7 @@ class PinnedToolbarActionsContainer
       ui::mojom::DragOperation& output_drag_op,
       std::unique_ptr<ui::LayerTreeOwner> drag_image_layer_owner);
 
-  std::unique_ptr<PinnedActionToolbarButton> CreateOrGetButtonForAction(
+  std::unique_ptr<PinnedActionToolbarButton> CreateButtonForAction(
       actions::ActionId id);
 
   // Performs clean up after dragging.
@@ -182,7 +166,6 @@ class PinnedToolbarActionsContainer
   std::unique_ptr<views::ActionViewController> action_view_controller_;
   std::vector<raw_ptr<PinnedActionToolbarButton>> pinned_buttons_;
   std::vector<raw_ptr<PinnedActionToolbarButton>> popped_out_buttons_;
-  std::vector<std::unique_ptr<PinnedActionToolbarButton>> permanent_buttons_;
   raw_ptr<ToolbarDivider> toolbar_divider_;
   raw_ptr<PinnedToolbarActionsModel> model_;
 

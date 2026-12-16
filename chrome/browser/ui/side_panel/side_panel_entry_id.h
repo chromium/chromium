@@ -35,7 +35,7 @@
   V(kAssistant, kActionSidePanelShowAssistant, "Assistant")                   \
   V(kAboutThisSite, kActionSidePanelShowAboutThisSite, "AboutThisSite")       \
   V(kCustomizeChrome, kActionSidePanelShowCustomizeChrome, "CustomizeChrome") \
-  V(kSearchCompanion, kActionSidePanelShowSearchCompanion, "Companion")       \
+  V(kSearchCompanion, std::nullopt, "Companion")                              \
   V(kShoppingInsights, kActionSidePanelShowShoppingInsights,                  \
     "ShoppingInsights")                                                       \
   V(kLensOverlayResults, kActionSidePanelShowLensOverlayResults,              \

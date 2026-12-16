@@ -32698,8 +32698,6 @@ should be able to be added at any place in this file.
         summary="Pinned show read anything side panel button"/>
     <variant name=".PinnedShowReadingListSidePanelButton"
         summary="Pinned show reading list side panel button"/>
-    <variant name=".PinnedShowSearchCompanionSidePanelButton"
-        summary="Pinned show search companion side panel button"/>
     <variant name=".PinnedShowTranslateButton"
         summary="Pinned show translate button"/>
     <variant name=".PinnedTabsFromOtherDevicesButton"

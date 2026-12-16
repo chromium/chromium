@@ -14,10 +14,6 @@ namespace prefs {
 // A preference that tracks actions pinned to the toolbar. This is a list.
 // The actions are stored by ID.
 inline constexpr char kPinnedActions[] = "toolbar.pinned_actions";
-// Indicates whether the search companion pin state pref has been migrated to
-// the new toolbar container.
-inline constexpr char kPinnedSearchCompanionMigrationComplete[] =
-    "toolbar.pinned_search_companion_migration_complete";
 
 // Indicates whether the Chrome Labs pin state pref has been migrated to
 // the new toolbar container.

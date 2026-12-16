@@ -47,9 +47,6 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
                              std::move(default_pinned_actions),
                              user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
   registry->RegisterBooleanPref(
-      prefs::kPinnedSearchCompanionMigrationComplete, false,
-      user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
-  registry->RegisterBooleanPref(
       prefs::kPinnedChromeLabsMigrationComplete, false,
       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
   registry->RegisterBooleanPref(

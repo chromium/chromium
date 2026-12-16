@@ -96,9 +96,6 @@ MojoActionForChromeAction(actions::ActionId action_id) {
       return side_panel::customize_chrome::mojom::ActionId::kShowReadingList;
     case kActionSidePanelShowLensOverlayResults:
       return side_panel::customize_chrome::mojom::ActionId::kShowLensOverlay;
-    case kActionSidePanelShowSearchCompanion:
-      return side_panel::customize_chrome::mojom::ActionId::
-          kShowSearchCompanion;
     case kActionHome:
       return side_panel::customize_chrome::mojom::ActionId::kHome;
     case kActionForward:
@@ -168,8 +165,6 @@ std::optional<actions::ActionId> ChromeActionForMojoAction(
       return kActionSidePanelShowTabsFromOtherDevices;
     case side_panel::customize_chrome::mojom::ActionId::kShowLensOverlay:
       return kActionSidePanelShowLensOverlayResults;
-    case side_panel::customize_chrome::mojom::ActionId::kShowSearchCompanion:
-      return kActionSidePanelShowSearchCompanion;
     case side_panel::customize_chrome::mojom::ActionId::kHome:
       return kActionHome;
     case side_panel::customize_chrome::mojom::ActionId::kForward:
@@ -514,8 +509,6 @@ void CustomizeToolbarHandler::ListActions(ListActionsCallback callback) {
   add_action(kActionSidePanelShowLensOverlayResults,
              side_panel::customize_chrome::mojom::CategoryId::kTools);
   add_action(kActionGlicSmartSelectionToolbar,
-             side_panel::customize_chrome::mojom::CategoryId::kTools);
-  add_action(kActionSidePanelShowSearchCompanion,
              side_panel::customize_chrome::mojom::CategoryId::kTools);
   add_action(kActionShowTranslate,
              side_panel::customize_chrome::mojom::CategoryId::kTools);

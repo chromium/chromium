@@ -55,8 +55,6 @@ class ToolbarIconContainerView : public views::View,
   void OnViewBlurred(views::View* observed_view) override;
   void OnViewIsDeleting(views::View* observed_view) override;
 
-  bool uses_highlight() const { return uses_highlight_; }
-
   // Provides access to the animating layout manager for subclasses.
   views::AnimatingLayoutManager* GetAnimatingLayoutManager();
   const views::AnimatingLayoutManager* GetAnimatingLayoutManager() const;

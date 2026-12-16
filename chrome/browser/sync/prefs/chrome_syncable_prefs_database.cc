@@ -295,7 +295,7 @@ enum {
   kAccessibilityReadAnythingHighlightGranularity = 100230,
   // kAccessibilityReadAnythingHighlightColor = 100231, (deprecated, never used)
   kPinnedActions = 100232,
-  kPinnedSearchCompanionMigrationComplete = 100233,
+  // kPinnedSearchCompanionMigrationComplete = 100233, (deprecated)
   kTouchpadInternalSettings = 100234,
   kPointingStickInternalSettings = 100235,
   kMouseDefaultSettings = 100236,
@@ -700,11 +700,6 @@ constexpr auto kChromeSyncablePrefsAllowlist = base::MakeFixedFlatMap<
      {syncable_prefs_ids::kPinnedActions, syncer::PREFERENCES,
       sync_preferences::PrefSensitivity::kNone,
       sync_preferences::MergeBehavior::kMergeableListWithRewriteOnUpdate,
-      sync_preferences::WriteBehavior::kWriteToBoth}},
-    {prefs::kPinnedSearchCompanionMigrationComplete,
-     {syncable_prefs_ids::kPinnedSearchCompanionMigrationComplete,
-      syncer::PREFERENCES, sync_preferences::PrefSensitivity::kNone,
-      sync_preferences::MergeBehavior::kNone,
       sync_preferences::WriteBehavior::kWriteToBoth}},
     {prefs::kPinnedChromeLabsMigrationComplete,
      {syncable_prefs_ids::kPinnedChromeLabsMigrationComplete,

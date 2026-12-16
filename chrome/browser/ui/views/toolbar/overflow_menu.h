@@ -184,9 +184,6 @@ class OverflowMenu : public views::MenuDelegate,
   bool IsMenuRunning() const;
 
   views::MenuItemView* root_menu_item() { return root_menu_item_.get(); }
-  const views::MenuItemView* root_menu_item() const {
-    return root_menu_item_.get();
-  }
 
   const ui::SimpleMenuModel* menu_model_for_testing() const {
     return menu_model_.get();

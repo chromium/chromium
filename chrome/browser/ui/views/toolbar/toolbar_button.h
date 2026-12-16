@@ -318,11 +318,6 @@ class ToolbarButton : public views::LabelButton,
   // Callback for MenuModelAdapter.
   void OnMenuClosed();
 
-  // Sets the in product help promo. Called after the kHasInProductHelpPromoKey
-  // property changes. When this button has an in product help promo, the button
-  // gets a blue highlight that pulses.
-  void SetHasInProductHelpPromo(bool has_in_product_help_promo);
-
   // The model that populates the attached menu.
   std::unique_ptr<ui::MenuModel> model_;
 
@@ -379,8 +374,6 @@ class ToolbarButton : public views::LabelButton,
           base::BindRepeating(&ToolbarButton::TouchUiChanged,
                               base::Unretained(this)));
 
-  // Default background color
-  std::optional<SkColor> default_background_color_;
   // Default background color id
   ChromeColorIds default_background_color_id_ =
       ChromeColorIds::kChromeColorsStart;

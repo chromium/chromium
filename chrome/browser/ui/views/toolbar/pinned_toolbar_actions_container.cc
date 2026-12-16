@@ -179,33 +179,6 @@ PinnedToolbarActionsContainer::PinnedToolbarActionsContainer(
   UpdateViews();
 }
 
-int PinnedToolbarActionsContainer::CalculatePoppedOutButtonsWidth() {
-  if (popped_out_buttons_.empty()) {
-    return 0;
-  }
-
-  int popped_out_buttons_width = 0;
-
-  for (PinnedActionToolbarButton* const popped_button : popped_out_buttons_) {
-    popped_out_buttons_width += popped_button->GetPreferredSize().width();
-  }
-
-  popped_out_buttons_width +=
-      (popped_out_buttons_.size() - 1) *
-      (GetLayoutConstant(LayoutConstant::kToolbarIconDefaultMargin));
-
-  return popped_out_buttons_width;
-}
-
-gfx::Size PinnedToolbarActionsContainer::DefaultFlexRule(
-    const views::SizeBounds& size_bounds) {
-  // Get the default flex rule
-  auto default_flex_rule = GetAnimatingLayoutManager()->GetDefaultFlexRule();
-
-  // Calculate the size according to the default flex rule
-  return default_flex_rule.Run(this, size_bounds);
-}
-
 PinnedToolbarActionsContainer::~PinnedToolbarActionsContainer() = default;
 
 void PinnedToolbarActionsContainer::UpdateActionState(actions::ActionId id,
@@ -474,14 +447,9 @@ actions::ActionItem* PinnedToolbarActionsContainer::GetActionItemFor(
 PinnedActionToolbarButton* PinnedToolbarActionsContainer::AddPoppedOutButtonFor(
     actions::ActionId id) {
   CHECK(GetActionItemFor(id));
-  auto popped_out_button = CreateOrGetButtonForAction(id);
+  auto popped_out_button = CreateButtonForAction(id);
   auto* button = popped_out_button.get();
   popped_out_buttons_.push_back(AddChildView(std::move(popped_out_button)));
-  // If the added button was previously a cached permanent button then the icon
-  // may not be correct for the current state (i.e. touch ui).
-  if (button->IsPermanent()) {
-    button->UpdateIcon();
-  }
   ReorderViews();
   return button;
 }
@@ -501,22 +469,6 @@ void PinnedToolbarActionsContainer::MaybeRemovePoppedOutButtonFor(
                      weak_ptr_factory_.GetWeakPtr(), *iter));
   popped_out_buttons_.erase(iter);
   ReorderViews();
-}
-
-PinnedActionToolbarButton*
-PinnedToolbarActionsContainer::CreatePermanentButtonFor(actions::ActionId id) {
-  PinnedActionToolbarButton* existing_button = GetButtonFor(id);
-  if (existing_button) {
-    existing_button->SetIsPermanent();
-    return existing_button;
-  } else {
-    std::unique_ptr<PinnedActionToolbarButton> new_button =
-        CreateOrGetButtonForAction(id);
-    new_button->SetIsPermanent();
-    PinnedActionToolbarButton* new_button_raw_ptr = new_button.get();
-    permanent_buttons_.push_back(std::move(new_button));
-    return new_button_raw_ptr;
-  }
 }
 
 gfx::Size PinnedToolbarActionsContainer::GetDefaultButtonSize() const {
@@ -556,15 +508,9 @@ void PinnedToolbarActionsContainer::AddPinnedActionButtonFor(
     pinned_buttons_.push_back(*iter);
     popped_out_buttons_.erase(iter);
   } else {
-    auto pinned_button = CreateOrGetButtonForAction(id);
-    auto* button = pinned_button.get();
+    auto pinned_button = CreateButtonForAction(id);
     pinned_button->SetPinned(true);
     pinned_buttons_.push_back(AddChildView(std::move(pinned_button)));
-    // If the added button was previously a cached permanent button then the
-    // icon may not be correct for the current state (i.e. touch ui).
-    if (button->IsPermanent()) {
-      button->UpdateIcon();
-    }
   }
 }
 
@@ -622,7 +568,7 @@ bool PinnedToolbarActionsContainer::ShouldRemainPoppedOutInToolbar(
 
 void PinnedToolbarActionsContainer::RemoveButton(
     PinnedActionToolbarButton* button) {
-  if (!button->IsPermanent() && button->NeedsDelayedDestruction()) {
+  if (button->NeedsDelayedDestruction()) {
     // Defer deletion of the view to allow the pressed event handler
     // that triggers its removal to run to completion.
     base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(
@@ -635,10 +581,7 @@ void PinnedToolbarActionsContainer::RemoveButton(
                        // mid-layout so the value passed here doesn't matter.
                        /*avoid_propagate_during_layout=*/false));
   } else {
-    auto removed_button = RemoveChildViewT(button);
-    if (removed_button->IsPermanent()) {
-      permanent_buttons_.push_back(std::move(removed_button));
-    }
+    RemoveChildViewT(button);
     InvalidateLayout();
   }
 }
@@ -854,21 +797,7 @@ PinnedToolbarActionsContainer::PinnedActionIds() const {
 }
 
 std::unique_ptr<PinnedActionToolbarButton>
-PinnedToolbarActionsContainer::CreateOrGetButtonForAction(
-    actions::ActionId id) {
-  const auto iter = std::ranges::find(
-      permanent_buttons_, id,
-      [](const std::unique_ptr<PinnedActionToolbarButton>& button) {
-        return button->GetActionId();
-      });
-
-  if (iter != permanent_buttons_.end()) {
-    auto button = std::move(*iter);
-    button->SetVisible(true);
-    permanent_buttons_.erase(iter);
-    return button;
-  }
-
+PinnedToolbarActionsContainer::CreateButtonForAction(actions::ActionId id) {
   std::unique_ptr<PinnedActionToolbarButton> button;
   actions::ActionItem* action_item = GetActionItemFor(id);
   auto* custom_factory =

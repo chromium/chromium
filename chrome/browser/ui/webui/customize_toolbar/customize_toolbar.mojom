@@ -14,7 +14,6 @@ enum ActionId {
   kShowReadAnything,
   kShowReadingList,
   kShowLensOverlay,
-  kShowSearchCompanion,
   kHome,
   kForward,
   kNewIncognitoWindow,

@@ -214,10 +214,6 @@ class ToolbarController : public OverflowMenu::Delegate {
     return overflow_menu_.root_menu_item();
   }
 
-  const views::MenuItemView* root_menu_item() const {
-    return overflow_menu_.root_menu_item();
-  }
-
   const ui::SimpleMenuModel* menu_model_for_testing() const {
     return overflow_menu_.menu_model_for_testing();
   }

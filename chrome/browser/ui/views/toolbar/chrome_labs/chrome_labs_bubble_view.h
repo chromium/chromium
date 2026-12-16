@@ -46,7 +46,6 @@ class ChromeLabsBubbleView : public views::BubbleDialogDelegateView {
   void ShowRelaunchPrompt();
 
   // Getter functions for testing.
-  static ChromeLabsBubbleView* GetChromeLabsBubbleViewForTesting();
   views::View* GetMenuItemContainerForTesting();
   bool IsRestartPromptVisibleForTesting();
   views::ScrollView* GetScrollViewForTesting();

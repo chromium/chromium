@@ -55,13 +55,6 @@ class CastToolbarButtonController : public media_router::IssuesObserver,
   // Updates the icon for all browsers with the same profile.
   void UpdateIcon();
 
-  // On Windows (with a right click) and Chrome OS (with touch), pressing the
-  // toolbar icon makes the dialog disappear, but the context menu does not
-  // appear until mouse/touch release. These methods ensure that the icon is
-  // still shown at mouse/touch release so that the context menu can be shown.
-  void KeepIconShownOnPressed();
-  void MaybeHideIconOnReleased();
-
   // Returns |true| if the Media Router action should be present on the toolbar
   // or the overflow menu.
   bool ShouldEnableAction() const;
@@ -96,13 +89,6 @@ class CastToolbarButtonController : public media_router::IssuesObserver,
   // Whether the Cast toolbar icon is showing a context menu. The toolbar icon
   // should not be hidden while a context menu is shown.
   bool context_menu_shown_ = false;
-
-  // On Windows (with the right mouse button) and on Chrome OS (with touch),
-  // when the user presses the toolbar icon, the dialog gets hidden, but the
-  // context menu is not shown until mouse/touch release. If the icon is
-  // ephemeral, it gets hidden on press and can't show the context menu. So we
-  // must keep the icon shown while the right click or touch is held.
-  bool keep_visible_for_right_click_or_hold_ = false;
 
   PrefChangeRegistrar pref_change_registrar_;
 

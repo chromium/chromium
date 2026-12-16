@@ -258,8 +258,6 @@ std::string ToolbarController::GetActionNameFromElementIdentifier(
            "PinnedShowHistorySidePanelButton"},
           {kActionSidePanelShowReadingList,
            "PinnedShowReadingListSidePanelButton"},
-          {kActionSidePanelShowSearchCompanion,
-           "PinnedShowSearchCompanionSidePanelButton"},
           {kActionTaskManager, "PinnedTaskManagerButton"},
           {kActionTtcToolbar, "PinnedTtcButton"},
           {kActionGlicSmartSelectionToolbar, "PinnedGlicSmartSelectionButton"},

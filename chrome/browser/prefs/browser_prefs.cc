@@ -1327,6 +1327,8 @@ constexpr char kOrganizerPanelEntrypointEnabled[] =
     "organizer_panel.entrypoint_enabled";
 constexpr char kOrganizerPanelPinnedToTabstrip[] =
     "organizer_panel.pinned_to_tabstrip";
+constexpr char kPinnedSearchCompanionMigrationComplete[] =
+    "toolbar.pinned_search_companion_migration_complete";
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 // Register local state used only for migration (clearing or moving to a new
@@ -1975,6 +1977,7 @@ void RegisterProfilePrefsForMigration(
   // Deprecated 12/2026.
   registry->RegisterBooleanPref(kOrganizerPanelEntrypointEnabled, true);
   registry->RegisterBooleanPref(kOrganizerPanelPinnedToTabstrip, true);
+  registry->RegisterBooleanPref(kPinnedSearchCompanionMigrationComplete, false);
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 
@@ -3599,6 +3602,7 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
   // Added 12/2026.
   profile_prefs->ClearPref(kOrganizerPanelEntrypointEnabled);
   profile_prefs->ClearPref(kOrganizerPanelPinnedToTabstrip);
+  profile_prefs->ClearPref(kPinnedSearchCompanionMigrationComplete);
 #endif  // !BUILDFLAG(IS_ANDROID)
 
   // Please don't delete the following line. It is used by PRESUBMIT.py.

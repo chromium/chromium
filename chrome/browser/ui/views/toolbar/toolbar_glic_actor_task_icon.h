@@ -8,7 +8,6 @@
 #include "chrome/browser/ui/views/glic/glic_actor_task_icon.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_button.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_glic_actor_task_icon_interface.h"
-#include "chrome/browser/ui/views/toolbar/toolbar_glic_constants.h"
 
 class BrowserWindowInterface;
 
@@ -47,13 +46,9 @@ class ToolbarGlicActorTaskIcon : public GlicActorTaskIcon<ToolbarButton>,
 
   void SetLeftRightCornerRadii(int left, int right) override;
   float GetCornerRadiusFor(ToolbarButton::Edge edge) const override;
-  int GetSplitRoundedEdgeRadius() override;
 
  private:
-  int split_rounded_edge_radius_ = kDefaultSplitButtonRoundedCornerRadius;
-
   std::optional<int> left_corner_radius_;
-  std::optional<int> right_corner_radius_;
 };
 }  // namespace glic
 

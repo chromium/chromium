@@ -127,21 +127,9 @@ void CastToolbarButtonController::UpdateIcon() {
       });
 }
 
-void CastToolbarButtonController::KeepIconShownOnPressed() {
-  CHECK(!keep_visible_for_right_click_or_hold_, base::NotFatalUntil::M162);
-  keep_visible_for_right_click_or_hold_ = true;
-  MaybeToggleIconVisibility();
-}
-
-void CastToolbarButtonController::MaybeHideIconOnReleased() {
-  keep_visible_for_right_click_or_hold_ = false;
-  MaybeToggleIconVisibility();
-}
-
 bool CastToolbarButtonController::ShouldEnableAction() const {
   return shown_by_policy_ || has_local_display_route_ || has_issue_ ||
          dialog_count_ || context_menu_shown_ ||
-         keep_visible_for_right_click_or_hold_ ||
          GetAlwaysShowActionPref(profile_);
 }
 

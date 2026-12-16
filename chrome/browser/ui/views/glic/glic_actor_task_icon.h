@@ -33,8 +33,6 @@ namespace glic {
 inline constexpr int kActorNudgeLabelMargin = 6;
 inline constexpr int kSplitLeftEdgeRadius = 2;
 
-// Rounded edge radius for Gemini Button when split with actor task icon.
-inline constexpr int kSplitButtonRoundedRadius = 10;
 // Flag edge radius for Gemini Button when split with actor task icon.
 inline constexpr int kSplitRightEdgeRadius = 10;
 
@@ -229,8 +227,6 @@ class GlicActorTaskIcon : public GlicBaseShim<T> {
  protected:
   // views::LabelButton:
   void SetText(std::u16string_view text) override { T::SetText(text); }
-
-  virtual int GetSplitRoundedEdgeRadius() { return kSplitButtonRoundedRadius; }
 
   void SetForegroundFrameActiveColorId(ui::ColorId new_color_id) override {
     GlicBaseShim<T>::SetForegroundFrameActiveColorId(new_color_id);

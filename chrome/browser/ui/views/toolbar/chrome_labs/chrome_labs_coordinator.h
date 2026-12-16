@@ -61,10 +61,6 @@ class ChromeLabsCoordinator : public PinnedToolbarActionsModel::Observer {
   // PinnedToolbarActionsModel::Observer:
   void OnActionsChanged() override;
 
-  ChromeLabsViewController* GetViewControllerForTesting() {
-    return controller_.get();
-  }
-
 #if BUILDFLAG(IS_CHROMEOS)
   void SetShouldCircumventDeviceCheckForTesting(bool should_circumvent) {
     should_circumvent_device_check_for_testing_ = should_circumvent;

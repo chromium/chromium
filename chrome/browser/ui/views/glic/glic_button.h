@@ -790,14 +790,11 @@ class GlicButton : public GlicBaseShim<T>,
 
   PrefService* GetPrefService() { return profile_->GetPrefs(); }
 
-  // Preferred width multiplier, between 0-1. Used to animate button size.
-  raw_ptr<views::View> close_button_;
-
   views::View* close_button() {
     if constexpr (std::is_same_v<T, TabStripNudgeButton>) {
       return T::close_button();
     }
-    return close_button_;
+    return nullptr;
   }
 
   static bool ShouldShowDefaultLabel() {

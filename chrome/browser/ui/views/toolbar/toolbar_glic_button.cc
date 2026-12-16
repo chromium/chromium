@@ -1,37 +1,23 @@
 // Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
+
 #include "chrome/browser/ui/views/toolbar/toolbar_glic_button.h"
 
 #include <algorithm>
 
-#include "base/logging.h"
-#include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/glic/public/features.h"
-#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
-#include "chrome/browser/ui/views/frame/browser_frame_view.h"
-#include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/glic/glic_button.h"
-#include "chrome/browser/ui/views/interaction/browser_elements_views.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_button.h"
-#include "chrome/browser/ui/views/toolbar/toolbar_glic_button.h"
-#include "chrome/browser/ui/views/toolbar/toolbar_ink_drop_util.h"
-#include "components/vector_icons/vector_icons.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
-#include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
 #include "ui/gfx/geometry/insets.h"
-#include "ui/gfx/geometry/rounded_corners_f.h"
-#include "ui/gfx/vector_icon_types.h"
-#include "ui/views/animation/ink_drop.h"
-#include "ui/views/background.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/view_class_properties.h"
 
 namespace {
-constexpr int kCloseButtonSize = 16;
 constexpr int kSpaceBetweenButtons = 2;
 constexpr int kLabelToolbarButtonRightMargin = 6;
 constexpr int kIconToolbarButtonLeftMargin = 3;
@@ -105,11 +91,6 @@ void ToolbarGlicButton::AddedToWidget() {
   if (ShouldApplyCustomThemeFallback()) {
     SetEnabledTextColors(GetHighlightTextColor());
   }
-}
-
-bool ToolbarGlicButton::IsWidgetAlive() const {
-  const views::Widget* widget = GetWidget();
-  return widget && !widget->IsClosed();
 }
 
 void ToolbarGlicButton::SetForegroundFrameActiveColorId(
@@ -187,87 +168,10 @@ void ToolbarGlicButton::SetIsSplit(bool is_split) {
   }
 }
 
-void ToolbarGlicButton::SetCloseButtonFocusBehavior(
-    views::View::FocusBehavior focus_behavior) {}
-
 void ToolbarGlicButton::SetLabelMargins() {
-  const bool close_button_visible =
-      close_button() && close_button()->GetVisible();
   this->label()->SetProperty(
       views::kMarginsKey,
-      gfx::Insets().set_right(close_button_visible
-                                  ? kLabelWithCloseButtonRightMargin
-                                  : kLabelToolbarButtonRightMargin));
-}
-
-void ToolbarGlicButton::AddCloseButton(PressedCallback pressed_callback) {
-  auto close_button =
-      std::make_unique<views::LabelButton>(std::move(pressed_callback));
-  close_button->SetTooltipText(
-      l10n_util::GetStringUTF16(IDS_TOOLTIP_GLIC_CLOSE));
-
-  close_button->SetPaintToLayer();
-  close_button->layer()->SetFillsBoundsOpaquely(false);
-
-  views::InkDrop::Get(close_button.get())
-      ->SetMode(views::InkDropHost::InkDropMode::ON);
-  views::InkDrop::Get(close_button.get())->SetHighlightOpacity(0.16f);
-  views::InkDrop::Get(close_button.get())->SetVisibleOpacity(0.14f);
-
-  auto ink_drop_highlight_path =
-      std::make_unique<views::CircleHighlightPathGenerator>(gfx::Insets());
-  views::HighlightPathGenerator::Install(close_button.get(),
-                                         std::move(ink_drop_highlight_path));
-
-  close_button->SetPreferredSize(gfx::Size(kCloseButtonSize, kCloseButtonSize));
-  close_button->SetBorder(nullptr);
-
-  const gfx::Insets margin =
-      gfx::Insets().set_left_right(kCloseButtonMargin, kCloseButtonMargin);
-  close_button->SetProperty(views::kMarginsKey, margin);
-
-  close_button_ = AddChildView(std::move(close_button));
-  UpdateCloseButton();
-  SetIsShowingNudge(false);
-}
-
-void ToolbarGlicButton::UpdateCloseButton() {
-  if (!close_button_) {
-    return;
-  }
-  const ui::ColorId close_button_color =
-      ShouldApplyCustomThemeFallback()
-          ? GetCustomThemeForegroundId()
-          : kColorTabSearchButtonCRForegroundFrameActive;
-
-  const ui::ImageModel icon_image_model = ui::ImageModel::FromVectorIcon(
-      features::IsRoundedIconsEnabled()
-          ? vector_icons::kCloseIcon
-          : vector_icons::kCloseChromeRefreshOldIcon,
-      close_button_color, kCloseButtonSize);
-
-  auto* close_btn = static_cast<views::LabelButton*>(close_button_);
-  close_btn->SetImageModel(views::Button::STATE_NORMAL, icon_image_model);
-  close_btn->SetImageModel(views::Button::STATE_HOVERED, icon_image_model);
-  close_btn->SetImageModel(views::Button::STATE_PRESSED, icon_image_model);
-  views::InkDrop::Get(close_btn)->SetBaseColor(close_button_color);
-}
-
-BrowserFrameView* ToolbarGlicButton::GetBrowserFrameView() const {
-  BrowserView* const browser_view =
-      BrowserView::GetBrowserViewForBrowser(browser_window_interface_);
-  // 'browser_view' can be null during startup before the BrowserView is added
-  // to a widget and is associated to `browser_window_interface_`
-  if (!browser_view) {
-    return nullptr;
-  }
-
-  return browser_view->browser_widget()->GetFrameView();
-}
-
-ui::ColorId ToolbarGlicButton::GetBackgroundColor() {
-  std::optional<SkColor> background = ToolbarButton::GetBackgroundColor();
-  return background.value_or(kColorToolbarButtonBackgroundHighlightedDefault);
+      gfx::Insets().set_right(kLabelToolbarButtonRightMargin));
 }
 
 void ToolbarGlicButton::OnBoundsChanged(const gfx::Rect& previous_bounds) {
@@ -408,7 +312,6 @@ void ToolbarGlicButton::OnThemeChanged() {
   if (ShouldApplyCustomThemeFallback()) {
     SetEnabledTextColors(GetHighlightTextColor());
   }
-  UpdateCloseButton();
 }
 
 BEGIN_METADATA(ToolbarGlicButton)

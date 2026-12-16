@@ -13,8 +13,6 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/views/layout/layout_types.h"
 
-class BrowserFrameView;
-
 namespace glic {
 inline constexpr int kToolbarGlicIconSize = 16;
 
@@ -36,15 +34,10 @@ class ToolbarGlicButton : public GlicButton<ToolbarButton>,
   gfx::Size GetMinimumSize() const override;
 
   // GlicButton:
-  void SetCloseButtonFocusBehavior(
-      views::View::FocusBehavior focus_behavior) override;
   void SetLabelMargins() override;
 
-  bool IsWidgetAlive() const;
   void AddedToWidget() override;
   void UpdateColors() override;
-  void AddCloseButton(PressedCallback pressed_callback);
-  BrowserFrameView* GetBrowserFrameView() const;
   void SetForegroundFrameActiveColorId(ui::ColorId new_color_id) override;
   void SetForegroundFrameInactiveColorId(ui::ColorId new_color_id) override;
   void SetBackgroundFrameActiveColorId(ui::ColorId new_color_id) override;
@@ -56,7 +49,6 @@ class ToolbarGlicButton : public GlicButton<ToolbarButton>,
   int GetRoundedCornerRadius() const override;
   int GetSplitRoundedEdgeRadius() override;
   int GetIconSize() const override;
-  ui::ColorId GetBackgroundColor();
   SkColor GetForegroundColor(ButtonState state) const override;
 
   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
@@ -78,9 +70,6 @@ class ToolbarGlicButton : public GlicButton<ToolbarButton>,
   float GetWidthFactor() const override;
 
  private:
-  void UpdateBackground();
-  void UpdateInkDrop();
-  void UpdateCloseButton();
   void UpdateLabelLayout(bool check_bounds_width);
 
   void SetWidthFactor(float factor) override;
