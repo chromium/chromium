@@ -11,9 +11,11 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
@@ -24,8 +26,12 @@
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_observer.h"
+#include "components/sessions/core/session_id.h"
+#include "components/tabs/public/tab_interface.h"
 #include "extensions/common/extension_id.h"
 #include "url/gurl.h"
+
+class BrowserWindowInterface;
 
 namespace content {
 class WebContents;
@@ -35,6 +41,9 @@ namespace agents {
 
 // Presentation state of an agent-owned pane (1 pane = 1 WebContents).
 enum class AgentPaneMode {
+  // Docked in a window's side panel and bound to one or more target tabs.
+  // The `WebContents` is owned by `AgentPaneManager`.
+  kCobrowse,
   // Live `WebContents` owned by `AgentPaneManager`, not attached to any side
   // panel or tab strip.
   kHidden,
@@ -44,10 +53,14 @@ enum class AgentPaneMode {
 
 // Reason an agent pane's presentation state changed.
 enum class AgentPaneChangeReason {
-  // Triggered by an extension API call (`closePane` or agent unload).
+  // Triggered by an extension API call (`bindToTabs`, `closePane`, or agent
+  // unload).
   kApi,
   // Triggered directly by the user (e.g. closing the side panel).
   kUserAction,
+  // Another pane was bound to one or more of this pane's target tabs,
+  // displacing this pane's binding.
+  kBindingReplaced,
 };
 
 // Snapshot of an agent pane's current metadata and presentation state.
@@ -68,6 +81,10 @@ struct AgentPaneInfo {
   std::optional<std::string> conversation_id;
   GURL url;
   AgentPaneMode mode = AgentPaneMode::kHidden;
+  // Set when `mode` is `kCobrowse`; unset for `kHidden`/`kClosed`.
+  std::optional<SessionID> window_id;
+  // Bound tabs when `mode` is `kCobrowse`; empty otherwise.
+  std::vector<tabs::TabHandle> target_tabs;
 };
 
 // Payload delivered to observers when a pane's presentation changes.
@@ -103,6 +120,8 @@ struct CreatePaneOptions {
 
   GURL url;
   AgentPaneMode mode = AgentPaneMode::kHidden;
+  // Required (non-empty, single normal window) when `mode` is `kCobrowse`.
+  std::vector<tabs::TabHandle> target_tabs;
   std::optional<std::string> conversation_id;
 };
 
@@ -117,14 +136,18 @@ struct PaneFilter {
 
   std::optional<extensions::ExtensionId> agent_id;
   std::optional<std::string> conversation_id;
+  std::optional<SessionID> window_id;
   std::optional<AgentPaneMode> mode;
+  tabs::TabHandle target_tab;
 };
 
-// Desktop profile-scoped manager for agent-owned `WebContents` panes.
+// Desktop profile-scoped controller and manager for agent-owned `WebContents`
+// panes.
 //
 // Each pane represents one live `WebContents` keyed by an opaque `pane_id`.
-// This manager owns off-screen and docked pane `WebContents` and notifies pure
-// observers when panes are created or change presentation state.
+// This manager sequences side-panel detach and sync operations directly on
+// window-scoped `AgentPaneHost` instances, and notifies pure `Observer`s only
+// after state updates and host updates are complete.
 class AgentPaneManager : public ProfileObserver {
  public:
   // Pure observation interface for pane creation and presentation transitions.
@@ -134,8 +157,8 @@ class AgentPaneManager : public ProfileObserver {
     // Called after a new pane is created via `CreatePane()`.
     virtual void OnPaneCreated(const AgentPaneInfo& pane) {}
 
-    // Called whenever a pane's presentation state changes, including when a
-    // pane closes (`new_mode == kClosed`).
+    // Called whenever a pane's presentation state or target-tab bindings
+    // change, including when a pane closes (`new_mode == kClosed`).
     virtual void OnPanePresentationChanged(
         const AgentPanePresentationChange& change) {}
   };
@@ -159,6 +182,16 @@ class AgentPaneManager : public ProfileObserver {
       const extensions::ExtensionId& agent_id,
       CreatePaneOptions options);
 
+  // Replaces `pane_id`'s bound target tabs atomically. Passing an empty vector
+  // unbinds the pane and transitions it to `kHidden` while keeping its
+  // `WebContents` alive. All `target_tabs` must belong to one normal window.
+  // Any other pane previously bound to a tab in `target_tabs` is displaced and
+  // notified with `AgentPaneChangeReason::kBindingReplaced`.
+  base::expected<AgentPaneInfo, std::string> BindToTabs(
+      const extensions::ExtensionId& agent_id,
+      std::string_view pane_id,
+      std::vector<tabs::TabHandle> target_tabs);
+
   // Closes and destroys `pane_id` owned by `agent_id`, emitting
   // `AgentPaneMode::kClosed` with `AgentPaneChangeReason::kApi`.
   base::expected<void, std::string> ClosePane(
@@ -180,6 +213,9 @@ class AgentPaneManager : public ProfileObserver {
   // Returns the pane associated with `web_contents`, or `std::nullopt`.
   std::optional<AgentPaneInfo> GetPaneForWebContents(
       const content::WebContents* web_contents) const;
+
+  // Returns the `kCobrowse` pane currently bound to `tab`, or `std::nullopt`.
+  std::optional<AgentPaneInfo> GetBoundPaneForTab(tabs::TabHandle tab) const;
 
   // Returns the live `WebContents` for `pane_id`, or nullptr if not found.
   content::WebContents* GetWebContents(std::string_view pane_id) const;
@@ -206,8 +242,57 @@ class AgentPaneManager : public ProfileObserver {
  private:
   struct PaneEntry;
 
+  // Validates that every tab in `target_tabs` exists in the same eligible
+  // normal browser window of `profile_`. Returns that window and deduplicated
+  // handles.
+  base::expected<
+      std::pair<BrowserWindowInterface*, std::vector<tabs::TabHandle>>,
+      std::string>
+  ValidateTargetTabs(const std::vector<tabs::TabHandle>& target_tabs) const;
+
+  // Validates that `window` is a live normal window of `profile_` with an
+  // editable, non-closing tab strip.
+  bool IsEligibleWindow(const BrowserWindowInterface* window) const;
+
+  // Records `window` as the host window for `entry` in `kCobrowse` mode and
+  // subscribes to its close notification so `cobrowse_window` never dangles.
+  void SetCobrowseWindow(PaneEntry& entry, BrowserWindowInterface* window);
+
+  // Clears `entry`'s `cobrowse_window` pointer and close subscription.
+  void ClearCobrowseWindow(PaneEntry& entry);
+
+  // Handles the host window closing while `pane_id` is still in `kCobrowse`.
+  void OnCobrowseWindowDidClose(const std::string& pane_id,
+                                BrowserWindowInterface* browser);
+
+  // Detaches `web_contents` from `window`'s `AgentPaneHost`, if any, while
+  // guarding against reentrant calls back into `AgentPaneManager`.
+  void DetachFromHost(BrowserWindowInterface* window,
+                      content::WebContents* web_contents);
+
+  // Synchronizes `window`'s `AgentPaneHost` UI with its active tab's bound
+  // pane while guarding against reentrant calls back into `AgentPaneManager`.
+  void SyncHost(BrowserWindowInterface* window);
+
   // Builds a snapshot `AgentPaneInfo` for `entry`.
   AgentPaneInfo BuildPaneInfo(const PaneEntry& entry) const;
+
+  // Unbinds any existing panes (other than `skip_pane_id`) from `target_tabs`,
+  // detaching their `WebContents` from their `AgentPaneHost` if they leave
+  // `kCobrowse`, recording affected windows in `out_affected_windows`, and
+  // appending displaced change notifications to `out_changes`.
+  void DisplaceExistingBindings(
+      const std::vector<tabs::TabHandle>& target_tabs,
+      std::string_view skip_pane_id,
+      std::vector<AgentPanePresentationChange>& out_changes,
+      base::flat_set<BrowserWindowInterface*>& out_affected_windows);
+
+  // Clears `entry`'s `target_tabs` and reverse index entries.
+  void ClearBoundTabs(PaneEntry& entry);
+
+  // Installs `target_tabs` on `entry` and updates `tab_to_pane_id_`.
+  void InstallBoundTabs(PaneEntry& entry,
+                        const std::vector<tabs::TabHandle>& target_tabs);
 
   // Shared close helper used by `ClosePane()`, `ClosePaneFromUserAction()`, and
   // `RemovePanesForAgent()`.
@@ -221,12 +306,16 @@ class AgentPaneManager : public ProfileObserver {
 
   uint64_t next_creation_seq_ = 1;
   bool is_shutdown_ = false;
+  bool in_host_call_ = false;
 
   // All active panes keyed by `pane_id`.
   base::flat_map<std::string, std::unique_ptr<PaneEntry>, std::less<>> panes_;
   // Reverse index from live `WebContents*` to `pane_id`.
   base::flat_map<const content::WebContents*, std::string>
       web_contents_to_pane_id_;
+  // Reverse index from bound target `TabHandle` to `pane_id` (at most one
+  // `kCobrowse` pane per tab across all agents).
+  base::flat_map<tabs::TabHandle, std::string> tab_to_pane_id_;
 
   base::ObserverList<Observer> observers_;
   SEQUENCE_CHECKER(sequence_checker_);

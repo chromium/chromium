@@ -104,6 +104,8 @@ source_set("tab_controller") {
 if (!is_android) {
   source_set("pane_manager") {
     sources = [
+      "agent_pane_host.cc",
+      "agent_pane_host.h",
       "agent_pane_manager.cc",
       "agent_pane_manager.h",
     ]
@@ -112,11 +114,16 @@ if (!is_android) {
       ":agents",
       "//base",
       "//chrome/browser/profiles:profile",
+      "//components/sessions:session_id",
+      "//components/tabs:public",
       "//extensions/common",
+      "//ui/base/unowned_user_data",
       "//url",
     ]
 
     deps = [
+      "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/tabs:tab_strip",
       "//content/public/browser",
       "//extensions/browser",
       "//extensions/common:mojom",
@@ -192,6 +199,7 @@ source_set("unit_tests") {
       "//chrome/browser/ui/browser_window/test:test_support",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/tabs:test_support",
+      "//components/sessions:session_id",
       "//components/split_tabs",
       "//components/tab_groups",
       "//content/public/browser",
