@@ -292,7 +292,6 @@ crbug.com/453704683 [ win11 qualcomm-0x36334330 ] OverlayModeTraceTest_DirectCom
 
 
 
-crbug.com/590209754 [ android android-pixel-6 ] TraceTest_WebGLFloat [ RetryOnFailure ]
 
 ###############################
 # Permanent Slow Expectations #
