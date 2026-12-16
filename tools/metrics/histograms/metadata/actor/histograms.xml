@@ -472,6 +472,38 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Actor.JavaScriptDialog.ExistingDialogDismissed" enum="Boolean"
+    expires_after="2027-06-16">
+  <owner>junzou@chromium.org</owner>
+  <owner>weiguo@google.com</owner>
+  <owner>chrome-synapse-team@google.com</owner>
+  <summary>
+    Records when JavaScriptDialogInterceptor dismisses a pre-existing active or
+    pending tab-modal JavaScript dialog as a WebContents enters or resumes actor
+    control. Emitted once per dismissed dialog (true only) when
+    ActorInterceptJavaScriptDialogs is enabled. Does not emit false for
+    dialog-free tabs so they do not prematurely activate the
+    ActorInterceptJavaScriptDialogs field trial. Excludes app-modal beforeunload
+    dialogs and stale dialogs closed when a subsequent dialog is intercepted.
+  </summary>
+</histogram>
+
+<histogram name="Actor.JavaScriptDialog.InterceptedType"
+    enum="ActorJavaScriptDialogType" expires_after="2027-06-16">
+  <owner>junzou@chromium.org</owner>
+  <owner>weiguo@google.com</owner>
+  <owner>chrome-synapse-team@google.com</owner>
+  <summary>
+    Records the type of JavaScript dialog (alert, confirm, or prompt)
+    intercepted and auto-dismissed by JavaScriptDialogInterceptor while an
+    active actor task controls a WebContents. Emitted once per intercepted
+    dialog when ActorInterceptJavaScriptDialogs is enabled, including dialogs
+    from opaque-origin or cross-origin subframes, non-MPArch guest WebContents,
+    and dialogs beyond the 50-dialog per-drain receipt buffer cap. Excludes
+    beforeunload dialogs, which are not intercepted by this manager.
+  </summary>
+</histogram>
+
 <histogram name="Actor.Login.AccountAutoSelected" enum="Boolean"
     expires_after="2027-05-30">
   <owner>ioanap@google.com</owner>

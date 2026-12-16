@@ -295,6 +295,16 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/actor/ActorForegroundServiceUmaHelper.java:StopReason) -->
 
+<!-- LINT.IfChange(ActorJavaScriptDialogType) -->
+
+<enum name="ActorJavaScriptDialogType">
+  <int value="0" label="Alert"/>
+  <int value="1" label="Confirm"/>
+  <int value="2" label="Prompt"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/actor/tools/tool_result.h:ActorJavaScriptDialogType) -->
+
 <!-- LINT.IfChange(ActorLoginAccountTypes) -->
 
 <enum name="ActorLoginAccountTypes">
