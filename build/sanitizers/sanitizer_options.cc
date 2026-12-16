@@ -142,15 +142,6 @@ const char kLsanDefaultOptions[] =
     "external_symbolizer_path=%d/../../third_party/llvm-build/Release+Asserts/"
     "bin/llvm-symbolizer "
 #endif
-
-#if BUILDFLAG(IS_FUCHSIA) && defined(ARCH_CPU_64_BITS)
-    // crbug.com/40344974: When pointer compression in V8 is enabled without the
-    // full sandbox (currently the case on Fuchsia - crbug.com/42050478), the
-    // external pointers in the heap are guaranteed to be only 4 bytes aligned.
-    // So we need this option in order to ensure that LSAN will find all the
-    // external pointers.
-    "use_unaligned=1 "
-#endif
     ;
 
 SANITIZER_HOOK_ATTRIBUTE const char *__lsan_default_options() {
