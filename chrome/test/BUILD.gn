@@ -2959,6 +2959,7 @@ test("unit_tests") {
       "//chrome/browser/facilitated_payments/ui/android:unit_tests",
       "//chrome/browser/feature_engagement:unit_tests",
       "//chrome/browser/finds/core:unit_tests",
+      "//chrome/browser/history:native_unit_test_support_java",
       "//chrome/browser/keyboard_accessory/android:unit_tests",
       "//chrome/browser/keyboard_accessory/test_utils/android",
       "//chrome/browser/long_screenshots:unit_tests",

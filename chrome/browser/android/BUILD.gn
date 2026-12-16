@@ -1333,6 +1333,7 @@ source_set("unit_tests") {
     "//chrome/browser/flags:flags_android",
     "//chrome/browser/glic",
     "//chrome/browser/history",
+    "//chrome/browser/history:native_unit_test_support_jni",
     "//chrome/browser/keyboard_accessory/android:impl",
     "//chrome/browser/media/webrtc",
     "//chrome/browser/metrics",
