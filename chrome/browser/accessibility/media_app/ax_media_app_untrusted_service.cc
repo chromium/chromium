@@ -27,6 +27,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"  // nogncheck crbug.com/40147906
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "components/accessibility/ocr/ocr_service_handler_factory.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/message.h"
@@ -900,10 +901,10 @@ void AXMediaAppUntrustedService::InitializeOcrService() {
   if (IsOcrServiceEnabled()) {
     return;
   }
-  auto* profile =
-      Profile::FromBrowserContext(base::to_address(browser_context_));
   ocr_ = screen_ai::OpticalCharacterRecognizer::CreateWithStatusCallback(
-      profile, screen_ai::mojom::OcrClientType::kMediaApp,
+      screen_ai::OcrServiceHandlerFactory::GetForBrowserContext(
+          base::to_address(browser_context_)),
+      screen_ai::mojom::OcrClientType::kMediaApp,
       base::BindOnce(&AXMediaAppUntrustedService::OnOCRServiceInitialized,
                      weak_ptr_factory_.GetWeakPtr()));
 }

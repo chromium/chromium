@@ -22,6 +22,7 @@ source_set("text_detection") {
     "//base",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/screen_ai/public:optical_character_recognizer",
+    "//components/accessibility/ocr",
     "//content/public/browser",
     "//mojo/public/cpp/bindings",
     "//ui/gfx/geometry",

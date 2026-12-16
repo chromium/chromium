@@ -5,26 +5,105 @@
 #include "chrome/browser/screen_ai/public/optical_character_recognizer.h"
 
 #include <memory>
+#include <utility>
 
+#include "base/callback_list.h"
+#include "base/files/file_path.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/no_destructor.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/task/thread_pool.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/screen_ai/screen_ai_library_provider_impl.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_profile.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/accessibility/ocr/ocr_service_handler.h"
 #include "components/accessibility/ocr/ocr_service_handler_factory.h"
 #include "components/accessibility/screen_ai/screen_ai_library_provider.h"
+#include "content/public/browser/browser_thread.h"
 #include "content/public/test/browser_task_environment.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/accessibility/ax_features.mojom-features.h"
 
 namespace screen_ai {
 
-// Normally a recognizer asks the OCR service handler of its profile to start
-// the service, and it is ready when the service is. These tests check what it
-// does when there is no handler to ask.
+namespace {
+
+// A library provider without a library. It never answers the requests for the
+// library.
+class FakeLibraryProvider : public ScreenAILibraryProvider {
+ public:
+  // ScreenAILibraryProvider:
+  base::FilePath GetBinaryPath() const override { return base::FilePath(); }
+  void RecordUsage() override {}
+  base::CallbackListSubscription EnsureLibraryAvailable(
+      base::OnceCallback<void(bool)> callback) override {
+    return {};
+  }
+};
+
+// A getter that gives every browser context the same fake library provider.
+ScreenAILibraryProvider* GetFakeLibraryProvider(
+    content::BrowserContext* context) {
+  static base::NoDestructor<FakeLibraryProvider> provider;
+  return provider.get();
+}
+
+// A recognizer that is ready from the start, without a service. The tests
+// give it a handler that never starts the service, and check the requests
+// that a ready recognizer gets after its handler has shut down.
+// `on_destroyed` runs when the recognizer is destroyed.
+class ReadyOpticalCharacterRecognizer : public OpticalCharacterRecognizer {
+ public:
+  explicit ReadyOpticalCharacterRecognizer(
+      OcrServiceHandler* handler,
+      base::OnceClosure on_destroyed = base::OnceClosure())
+      : OpticalCharacterRecognizer(handler, mojom::OcrClientType::kTest),
+        on_destroyed_(std::move(on_destroyed)) {
+    ready_ = true;
+  }
+
+ private:
+  ~ReadyOpticalCharacterRecognizer() override {
+    if (on_destroyed_) {
+      std::move(on_destroyed_).Run();
+    }
+  }
+
+  base::OnceClosure on_destroyed_;
+};
+
+}  // namespace
+
+// Normally a recognizer asks its OCR service handler to start the service, and
+// it is ready when the service is. These tests check what it does when it has
+// no handler, and when its handler shuts down.
 class OpticalCharacterRecognizerTest : public testing::Test {
  protected:
+  // Returns the OCR service handler of `profile`. This handler never gets the
+  // library, so a recognizer that asks it for the service keeps waiting. The
+  // handler must not exist yet.
+  OcrServiceHandler* GetHandlerWithoutLibrary(Profile* profile) {
+    // The factory asks for the library provider when it creates the handler.
+    ScopedLibraryProviderGetterForTesting fake_library_provider_getter{
+        &GetFakeLibraryProvider};
+    return OcrServiceHandlerFactory::GetForBrowserContext(profile);
+  }
+
+  // The OCR service is enabled by default. The tests make sure of it, because
+  // a handler only asks for the library when its service is enabled.
+  base::test::ScopedFeatureList feature_list_{
+      ax::mojom::features::kScreenAIOCREnabled};
   content::BrowserTaskEnvironment task_environment_;
   // The browser sets the getter of the library provider at startup. In unit
   // tests this normally happens when a `TestingProfile` is created, but one
@@ -34,36 +113,124 @@ class OpticalCharacterRecognizerTest : public testing::Test {
       &ScreenAILibraryProviderImpl::GetForBrowserContext};
 };
 
-// Some profiles have no handler. The recognizer of such a profile tells that
+// Some profiles have no handler. A recognizer that gets no handler tells that
 // it is not ready.
-TEST_F(OpticalCharacterRecognizerTest, NotReadyForProfileWithoutHandler) {
+TEST_F(OpticalCharacterRecognizerTest, NotReadyWithoutHandler) {
   webui::ScopedTopChromeWebUIProfileForTesting top_chrome_webui_profile;
   Profile* profile = webui::GetTopChromeWebUIProfile();
   ASSERT_TRUE(profile);
-  ASSERT_FALSE(OcrServiceHandlerFactory::GetForBrowserContext(profile));
+  OcrServiceHandler* handler =
+      OcrServiceHandlerFactory::GetForBrowserContext(profile);
+  ASSERT_FALSE(handler);
 
   base::test::TestFuture<bool> status;
   scoped_refptr<OpticalCharacterRecognizer> ocr =
       OpticalCharacterRecognizer::CreateWithStatusCallback(
-          profile, mojom::OcrClientType::kTest, status.GetCallback());
+          handler, mojom::OcrClientType::kTest, status.GetCallback());
 
   EXPECT_FALSE(status.Get());
   EXPECT_FALSE(ocr->is_ready());
 }
 
 // The recognizer starts to initialize in a posted task. Here the profile is
-// destroyed before that task runs.
-TEST_F(OpticalCharacterRecognizerTest, NotReadyWhenProfileIsDestroyedFirst) {
+// destroyed before that task runs, which shuts the handler down.
+TEST_F(OpticalCharacterRecognizerTest, NotReadyWhenHandlerShutsDownFirst) {
   auto profile = std::make_unique<TestingProfile>();
+  OcrServiceHandler* handler =
+      OcrServiceHandlerFactory::GetForBrowserContext(profile.get());
+  ASSERT_TRUE(handler);
 
   base::test::TestFuture<bool> status;
   scoped_refptr<OpticalCharacterRecognizer> ocr =
       OpticalCharacterRecognizer::CreateWithStatusCallback(
-          profile.get(), mojom::OcrClientType::kTest, status.GetCallback());
+          handler, mojom::OcrClientType::kTest, status.GetCallback());
   profile.reset();
 
   EXPECT_FALSE(status.Get());
   EXPECT_FALSE(ocr->is_ready());
+}
+
+// A handler shuts down some time before it is destroyed. A recognizer that
+// gets such a handler does not ask it for the service.
+TEST_F(OpticalCharacterRecognizerTest, NotReadyWithHandlerThatHasShutDown) {
+  auto profile = std::make_unique<TestingProfile>();
+  OcrServiceHandler* handler = GetHandlerWithoutLibrary(profile.get());
+  ASSERT_TRUE(handler);
+  handler->Shutdown();
+
+  base::test::TestFuture<bool> status;
+  scoped_refptr<OpticalCharacterRecognizer> ocr =
+      OpticalCharacterRecognizer::CreateWithStatusCallback(
+          handler, mojom::OcrClientType::kTest, status.GetCallback());
+
+  EXPECT_FALSE(status.Get());
+  EXPECT_FALSE(ocr->is_ready());
+}
+
+// Here the handler shuts down while the recognizer waits for the service. The
+// handler tells the recognizer, which is not ready from then on.
+TEST_F(OpticalCharacterRecognizerTest,
+       NotReadyWhenHandlerShutsDownWhileWaiting) {
+  auto profile = std::make_unique<TestingProfile>();
+  OcrServiceHandler* handler = GetHandlerWithoutLibrary(profile.get());
+  ASSERT_TRUE(handler);
+
+  scoped_refptr<OpticalCharacterRecognizer> ocr =
+      OpticalCharacterRecognizer::Create(handler, mojom::OcrClientType::kTest);
+  // The recognizer asks the handler for the service in a posted task. Wait
+  // for a task that is posted after it.
+  base::test::TestFuture<void> initialize_started;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, initialize_started.GetCallback());
+  ASSERT_TRUE(initialize_started.Wait());
+  EXPECT_FALSE(ocr->StatusAvailableForTesting());
+
+  profile.reset();
+  EXPECT_TRUE(ocr->StatusAvailableForTesting());
+  EXPECT_FALSE(ocr->is_ready());
+}
+
+// A request that a client sends from another sequence holds a reference to
+// the recognizer until its answer comes. Here the client drops its own
+// reference, so the request holds the last one. Then the handler shuts down,
+// which drops the request, and with it the recognizer. The recognizer must
+// not touch itself once it is destroyed.
+TEST_F(OpticalCharacterRecognizerTest, HandlerShutdownDropsLastReference) {
+  auto profile = std::make_unique<TestingProfile>();
+  OcrServiceHandler* handler = GetHandlerWithoutLibrary(profile.get());
+  ASSERT_TRUE(handler);
+  base::test::TestFuture<void> destroyed;
+  scoped_refptr<OpticalCharacterRecognizer> ocr =
+      base::MakeRefCounted<ReadyOpticalCharacterRecognizer>(
+          handler, destroyed.GetCallback());
+  OpticalCharacterRecognizer* ocr_ptr = ocr.get();
+
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(1, 1);
+  base::ThreadPool::CreateSequencedTaskRunner({})->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          [](scoped_refptr<OpticalCharacterRecognizer> ocr,
+             const SkBitmap& bitmap) {
+            ocr->PerformOCR(
+                bitmap, base::DoNothingAs<void(mojom::VisualAnnotationPtr)>());
+          },
+          std::move(ocr), bitmap));
+  // Wait until the client has called and dropped its reference. Its request
+  // is then in the queue of the UI thread, which is this thread.
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+
+  // Let the UI thread send the request. The handler has no library, so the
+  // service disconnects, but only in a task that comes after this one.
+  base::test::TestFuture<void> request_sent;
+  content::GetUIThreadTaskRunner()->PostTask(FROM_HERE,
+                                             request_sent.GetCallback());
+  ASSERT_TRUE(request_sent.Wait());
+  ASSERT_FALSE(destroyed.IsReady());
+  ASSERT_TRUE(ocr_ptr->is_connected());
+
+  profile.reset();
+  EXPECT_TRUE(destroyed.IsReady());
 }
 
 }  // namespace screen_ai

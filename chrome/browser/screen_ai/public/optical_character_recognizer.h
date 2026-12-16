@@ -7,15 +7,13 @@
 
 #include <optional>
 
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/ref_counted_delete_on_sequence.h"
 #include "base/memory/weak_ptr.h"
-#include "base/scoped_observation.h"
 #include "base/sequence_checker.h"
 #include "base/threading/sequence_bound.h"
-#include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/profiles/profile_observer.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
 
@@ -25,27 +23,32 @@ class SequenceBoundReceiver;
 
 namespace screen_ai {
 
+class OcrServiceHandler;
+
 // A simple class to initialize and perform OCR service.
 // See OCR section in `chrome/browser/screen_ai/README.md` for more info.
 class OpticalCharacterRecognizer
-    : public ProfileObserver,
-      public base::RefCountedDeleteOnSequence<OpticalCharacterRecognizer> {
+    : public base::RefCountedDeleteOnSequence<OpticalCharacterRecognizer> {
  public:
   using OcrDisconnectedCallback = base::RepeatingCallback<void()>;
 
-  // Creates OCR using ScreenAI service instance for `profile`. If needed,
-  // triggers download and initialization of the component. Calls
-  // `status_callback` asynchronously after the OCR has been created and the
-  // service initialization status is known.
+  // Creates OCR that uses the OCR service of `handler`. If needed, triggers
+  // download and initialization of the component. Calls `status_callback`
+  // asynchronously after the OCR has been created and the service
+  // initialization status is known.
+  //
+  // `handler` is what `OcrServiceHandlerFactory::GetForBrowserContext()`
+  // returns. It can be null, as some browser contexts have no handler. Then
+  // the OCR is never ready. The OCR can outlive `handler`: it stops using it
+  // when `handler` shuts down, and is not ready from then on.
   static scoped_refptr<screen_ai::OpticalCharacterRecognizer>
-  CreateWithStatusCallback(Profile* profile,
+  CreateWithStatusCallback(OcrServiceHandler* handler,
                            mojom::OcrClientType client_type,
                            base::OnceCallback<void(bool)> status_callback);
 
-  // Creates OCR using ScreenAI service instance for `profile`. If needed,
-  // triggers download and initialization of the component.
+  // Same as `CreateWithStatusCallback()`, without the callback.
   static scoped_refptr<screen_ai::OpticalCharacterRecognizer> Create(
-      Profile* profile,
+      OcrServiceHandler* handler,
       mojom::OcrClientType client_type);
 
   // Creates OCR for testing. The object will not be connected to ScreenAI
@@ -56,9 +59,6 @@ class OpticalCharacterRecognizer
   OpticalCharacterRecognizer(const OpticalCharacterRecognizer&) = delete;
   OpticalCharacterRecognizer& operator=(const OpticalCharacterRecognizer&) =
       delete;
-
-  // ProfileObserver::
-  void OnProfileWillBeDestroyed(Profile* profile) override;
 
   // Returns true if OCR service is ready. This state will be preserved if the
   // connection to the OCR service is reset due to being idle or if the service
@@ -117,9 +117,10 @@ class OpticalCharacterRecognizer
   void GetMaxImageDimension(base::OnceCallback<void(uint32_t)> callback);
 
  protected:
-  explicit OpticalCharacterRecognizer(Profile* profile,
+  // `handler` can be null, see `CreateWithStatusCallback()`.
+  explicit OpticalCharacterRecognizer(OcrServiceHandler* handler,
                                       mojom::OcrClientType client_type);
-  ~OpticalCharacterRecognizer() override;
+  virtual ~OpticalCharacterRecognizer();
 
   // OCR Service is ready to use. The value is set after initialization has
   // finished successfully or with failure.
@@ -140,9 +141,15 @@ class OpticalCharacterRecognizer
 
   void OnOcrDisconnected();
 
-  // Is initialized in the constructor and is cleared if profile gets destroyed
-  // while this object still exists.
-  raw_ptr<Profile> profile_;
+  // Called when `handler_` shuts down, which happens when its browser context
+  // is destroyed.
+  void OnHandlerShutdown();
+
+  // The handler that gives access to the OCR service. Not owned: it is a
+  // keyed service of its browser context. It is cleared when the handler
+  // shuts down, so it never points to a destroyed handler. Null also if no
+  // handler was given.
+  raw_ptr<OcrServiceHandler> handler_;
 
   mojom::OcrClientType client_type_;
 
@@ -158,7 +165,8 @@ class OpticalCharacterRecognizer
 
   std::unique_ptr<mojo::Remote<mojom::ScreenAIAnnotator>> screen_ai_annotator_;
 
-  base::ScopedObservation<Profile, ProfileObserver> profile_observer_{this};
+  // Keeps `OnHandlerShutdown()` registered in `handler_`.
+  base::CallbackListSubscription handler_shutdown_subscription_;
 
   SEQUENCE_CHECKER(sequence_checker_);
   base::WeakPtrFactory<OpticalCharacterRecognizer> weak_ptr_factory_{this};

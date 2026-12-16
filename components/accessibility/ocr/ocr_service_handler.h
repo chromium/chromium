@@ -7,6 +7,7 @@
 
 #include <string>
 
+#include "base/callback_list.h"
 #include "base/containers/flat_map.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
@@ -36,7 +37,19 @@ class OcrServiceHandler : public ScreenAIServiceHandlerBase {
   OcrServiceHandler& operator=(const OcrServiceHandler&) = delete;
   ~OcrServiceHandler() override;
 
+  // Must not be called after `Shutdown()`.
   void BindService(mojo::PendingReceiver<mojom::ScreenAIAnnotator> receiver);
+
+  // Registers `callback` to run when this handler shuts down, which happens
+  // when its browser context is destroyed. From then on the caller must not
+  // use the handler. If the handler has already shut down, `callback` runs
+  // before this function returns. The callback stays registered as long as
+  // the returned subscription lives.
+  [[nodiscard]] base::CallbackListSubscription AddShutdownCallback(
+      base::OnceClosure callback);
+
+  // KeyedService:
+  void Shutdown() override;
 
  private:
   // ScreenAIServiceHandlerBase:
@@ -52,6 +65,11 @@ class OcrServiceHandler : public ScreenAIServiceHandlerBase {
                          base::OnceCallback<void(bool)> callback) override;
 
   mojo::Remote<mojom::OCRService> service_;
+
+  base::OnceClosureList shutdown_callbacks_;
+
+  // True from the start of `Shutdown()`.
+  bool has_shut_down_ = false;
 };
 
 }  // namespace screen_ai

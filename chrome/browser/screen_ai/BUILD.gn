@@ -132,7 +132,9 @@ source_set("unit_tests") {
     "//components/accessibility/screen_ai:library_provider",
     "//content/test:test_support",
     "//services/screen_ai/public/mojom",
+    "//skia",
     "//testing/gtest",
+    "//ui/accessibility:ax_features_mojo",
   ]
 
   if (is_chromeos) {

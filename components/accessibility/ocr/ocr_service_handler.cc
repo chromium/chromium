@@ -50,11 +50,26 @@ void OcrServiceHandler::ResetConnection() {
 
 void OcrServiceHandler::BindService(
     mojo::PendingReceiver<mojom::ScreenAIAnnotator> receiver) {
+  CHECK(!has_shut_down_);
   InitializeServiceIfNeeded();
 
   if (service_.is_bound()) {
     service_->BindAnnotator(std::move(receiver));
   }
+}
+
+base::CallbackListSubscription OcrServiceHandler::AddShutdownCallback(
+    base::OnceClosure callback) {
+  if (has_shut_down_) {
+    std::move(callback).Run();
+    return {};
+  }
+  return shutdown_callbacks_.Add(std::move(callback));
+}
+
+void OcrServiceHandler::Shutdown() {
+  has_shut_down_ = true;
+  shutdown_callbacks_.Notify();
 }
 
 void OcrServiceHandler::InitializeService(

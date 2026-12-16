@@ -12,6 +12,8 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/supports_user_data.h"
+#include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/accessibility/ocr/ocr_service_handler.h"
 #include "components/accessibility/screen_ai/screen_ai_library_provider.h"
@@ -19,6 +21,8 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_browser_context.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_features.mojom-features.h"
 
@@ -173,6 +177,81 @@ TEST_F(OcrServiceHandlerFactoryTest,
   handler->GetServiceStateAsync(base::DoNothing());
   EXPECT_EQ(off_the_record_provider->library_request_count(), 1);
   EXPECT_EQ(provider->library_request_count(), 1);
+}
+
+// Users of a handler, like `OpticalCharacterRecognizer`, can live longer than
+// the handler. They learn from the shutdown callback when to stop using it. A
+// user that is destroyed before the handler drops its subscription, and is not
+// called anymore.
+TEST_F(OcrServiceHandlerFactoryTest, ShutdownRunsShutdownCallbacks) {
+  AddFakeLibraryProvider(&browser_context_);
+  OcrServiceHandler* handler =
+      OcrServiceHandlerFactory::GetForBrowserContext(&browser_context_);
+  ASSERT_TRUE(handler);
+
+  int first_count = 0;
+  int dropped_count = 0;
+  int last_count = 0;
+  base::CallbackListSubscription first = handler->AddShutdownCallback(
+      base::BindLambdaForTesting([&first_count]() { ++first_count; }));
+  base::CallbackListSubscription dropped = handler->AddShutdownCallback(
+      base::BindLambdaForTesting([&dropped_count]() { ++dropped_count; }));
+  base::CallbackListSubscription last = handler->AddShutdownCallback(
+      base::BindLambdaForTesting([&last_count]() { ++last_count; }));
+  dropped = {};
+  EXPECT_EQ(first_count, 0);
+  EXPECT_EQ(last_count, 0);
+
+  // The keyed service system calls `Shutdown()` when the browser context is
+  // destroyed, before it destroys the handler.
+  handler->Shutdown();
+  EXPECT_EQ(first_count, 1);
+  EXPECT_EQ(dropped_count, 0);
+  EXPECT_EQ(last_count, 1);
+}
+
+// A callback that is added after the shutdown runs at once. So a user that
+// gets the handler too late also learns that it must not use it.
+TEST_F(OcrServiceHandlerFactoryTest, ShutdownCallbackRunsAtOnceAfterShutdown) {
+  AddFakeLibraryProvider(&browser_context_);
+  OcrServiceHandler* handler =
+      OcrServiceHandlerFactory::GetForBrowserContext(&browser_context_);
+  ASSERT_TRUE(handler);
+
+  // The same happens to a callback that is added while the shutdown
+  // callbacks run.
+  int nested_count = 0;
+  base::CallbackListSubscription nested;
+  base::CallbackListSubscription outer = handler->AddShutdownCallback(
+      base::BindLambdaForTesting([&nested, handler, &nested_count]() {
+        nested = handler->AddShutdownCallback(
+            base::BindLambdaForTesting([&nested_count]() { ++nested_count; }));
+        EXPECT_EQ(nested_count, 1);
+      }));
+  handler->Shutdown();
+  EXPECT_EQ(nested_count, 1);
+
+  int late_count = 0;
+  base::CallbackListSubscription late = handler->AddShutdownCallback(
+      base::BindLambdaForTesting([&late_count]() { ++late_count; }));
+  EXPECT_EQ(late_count, 1);
+}
+
+using OcrServiceHandlerFactoryDeathTest = OcrServiceHandlerFactoryTest;
+
+// Normally the users of a handler stop using it when the shutdown callback
+// runs. Here the handler is asked for the service after its shutdown, which is
+// a bug, so it crashes.
+TEST_F(OcrServiceHandlerFactoryDeathTest, BindServiceAfterShutdown) {
+  AddFakeLibraryProvider(&browser_context_);
+  OcrServiceHandler* handler =
+      OcrServiceHandlerFactory::GetForBrowserContext(&browser_context_);
+  ASSERT_TRUE(handler);
+  handler->Shutdown();
+
+  EXPECT_CHECK_DEATH_WITH(
+      handler->BindService(mojo::PendingReceiver<mojom::ScreenAIAnnotator>()),
+      "has_shut_down_");
 }
 
 }  // namespace screen_ai

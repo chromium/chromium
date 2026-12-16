@@ -4,6 +4,7 @@
 
 #include "chrome/browser/screen_ai/public/optical_character_recognizer.h"
 
+#include "base/callback_list.h"
 #include "base/command_line.h"
 #include "base/containers/span.h"
 #include "base/files/file_util.h"
@@ -198,7 +199,8 @@ class OpticalCharacterRecognizerTestBase : public InProcessBrowserTest {
       mojom::OcrClientType client_type = mojom::OcrClientType::kTest) {
     base::test::TestFuture<bool> init_future;
     ocr_ = OpticalCharacterRecognizer::CreateWithStatusCallback(
-        browser()->GetProfile(), client_type, init_future.GetCallback());
+        OcrServiceHandlerFactory::GetForBrowserContext(browser()->GetProfile()),
+        client_type, init_future.GetCallback());
     EXPECT_TRUE(init_future.Wait());
     return init_future.Get<bool>();
   }
@@ -341,7 +343,9 @@ class OpticalCharacterRecognizerTest
 IN_PROC_BROWSER_TEST_P(OpticalCharacterRecognizerTest, Create) {
   scoped_refptr<screen_ai::OpticalCharacterRecognizer> ocr =
       screen_ai::OpticalCharacterRecognizer::Create(
-          browser()->GetProfile(), mojom::OcrClientType::kTest);
+          OcrServiceHandlerFactory::GetForBrowserContext(
+              browser()->GetProfile()),
+          mojom::OcrClientType::kTest);
   // This step can be slow.
   ASSERT_TRUE(
       base::test::RunUntil([&] { return ocr->StatusAvailableForTesting(); }));
@@ -360,8 +364,9 @@ IN_PROC_BROWSER_TEST_P(OpticalCharacterRecognizerTest,
   base::test::TestFuture<bool> future;
   scoped_refptr<OpticalCharacterRecognizer> ocr =
       OpticalCharacterRecognizer::CreateWithStatusCallback(
-          browser()->GetProfile(), mojom::OcrClientType::kTest,
-          future.GetCallback());
+          OcrServiceHandlerFactory::GetForBrowserContext(
+              browser()->GetProfile()),
+          mojom::OcrClientType::kTest, future.GetCallback());
 
   ASSERT_TRUE(future.Wait());
   ASSERT_EQ(future.Get<bool>(), IsOcrAvailable());
@@ -381,8 +386,8 @@ IN_PROC_BROWSER_TEST_P(OpticalCharacterRecognizerTest,
   // Create an `OpticalCharacterRecognizer` scoped_refptr and then immediately
   // discard the result.
   OpticalCharacterRecognizer::CreateWithStatusCallback(
-      browser()->GetProfile(), mojom::OcrClientType::kTest,
-      future.GetCallback());
+      OcrServiceHandlerFactory::GetForBrowserContext(browser()->GetProfile()),
+      mojom::OcrClientType::kTest, future.GetCallback());
 
   // The status callback should still be run without crashing even though the
   // created scoped_refptr was destroyed.
@@ -606,6 +611,51 @@ IN_PROC_BROWSER_TEST_P(OpticalCharacterRecognizerTest,
 #endif
 }
 
+// A recognizer can live longer than the browser context of its handler. Here
+// an off-the-record profile is destroyed while its recognizer is connected to
+// the service. From then on the recognizer is neither ready nor connected.
+IN_PROC_BROWSER_TEST_P(OpticalCharacterRecognizerTest,
+                       NotReadyAfterBrowserContextIsDestroyed) {
+  if (!IsOcrAvailable()) {
+    GTEST_SKIP() << "This test is only available when service is available";
+  }
+
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  OcrServiceHandler* incognito_handler =
+      OcrServiceHandlerFactory::GetForBrowserContext(
+          incognito_browser->GetProfile());
+  ASSERT_TRUE(incognito_handler);
+  base::test::TestFuture<bool> init_future;
+  scoped_refptr<OpticalCharacterRecognizer> incognito_ocr =
+      OpticalCharacterRecognizer::CreateWithStatusCallback(
+          incognito_handler, mojom::OcrClientType::kTest,
+          init_future.GetCallback());
+  ASSERT_TRUE(init_future.Get());
+  incognito_ocr->MaybeConnectToOcrService();
+  ASSERT_TRUE(incognito_ocr->is_ready());
+  ASSERT_TRUE(incognito_ocr->is_connected());
+
+  // Closing its only browser destroys the off-the-record profile, but not
+  // always at once: the profile can wait for its renderer processes first. So
+  // wait until the handler has shut down.
+  base::test::TestFuture<void> handler_shutdown_future;
+  base::CallbackListSubscription handler_shutdown_subscription =
+      incognito_handler->AddShutdownCallback(
+          handler_shutdown_future.GetCallback());
+  CloseBrowserSynchronously(incognito_browser);
+  ASSERT_TRUE(handler_shutdown_future.Wait());
+
+  EXPECT_FALSE(incognito_ocr->is_ready());
+  EXPECT_FALSE(incognito_ocr->is_connected());
+
+  // The recognizer answers without the service.
+  SkBitmap bitmap = LoadImageFromTestFile(
+      base::FilePath(FILE_PATH_LITERAL("ocr/just_one_letter.png")));
+  base::test::TestFuture<mojom::VisualAnnotationPtr> perform_future;
+  incognito_ocr->PerformOCR(bitmap, perform_future.GetCallback());
+  EXPECT_TRUE(perform_future.Get()->lines.empty());
+}
+
 INSTANTIATE_TEST_SUITE_P(
     All,
     OpticalCharacterRecognizerTest,
@@ -819,8 +869,9 @@ IN_PROC_BROWSER_TEST_F(OpticalCharacterRecognizerResultsTest,
       auto* ocr = std::begin(ocr_clients);
       for (int i = 0; i < kTestFilenamesCount; i++) {
         (*ocr) = OpticalCharacterRecognizer::CreateWithStatusCallback(
-            browser()->GetProfile(), mojom::OcrClientType::kTest,
-            future->GetCallback());
+            OcrServiceHandlerFactory::GetForBrowserContext(
+                browser()->GetProfile()),
+            mojom::OcrClientType::kTest, future->GetCallback());
         future = std::next(future);
         ocr = std::next(ocr);
       }
@@ -970,11 +1021,11 @@ IN_PROC_BROWSER_TEST_F(OpticalCharacterRecognizerResultsTest,
     base::test::TestFuture<bool> futures[2];
 
     ocr_clients[0] = OpticalCharacterRecognizer::CreateWithStatusCallback(
-        browser()->GetProfile(), mojom::OcrClientType::kTest,
-        futures[0].GetCallback());
+        OcrServiceHandlerFactory::GetForBrowserContext(browser()->GetProfile()),
+        mojom::OcrClientType::kTest, futures[0].GetCallback());
     ocr_clients[1] = OpticalCharacterRecognizer::CreateWithStatusCallback(
-        browser()->GetProfile(), mojom::OcrClientType::kTest,
-        futures[1].GetCallback());
+        OcrServiceHandlerFactory::GetForBrowserContext(browser()->GetProfile()),
+        mojom::OcrClientType::kTest, futures[1].GetCallback());
 
     ASSERT_TRUE(futures[0].Wait());
     ASSERT_TRUE(futures[1].Wait());

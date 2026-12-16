@@ -67,7 +67,7 @@ class MockOpticalCharacterRecognizer
   }
 
   MockOpticalCharacterRecognizer()
-      : OpticalCharacterRecognizer(/*profile=*/nullptr,
+      : OpticalCharacterRecognizer(/*handler=*/nullptr,
                                    screen_ai::mojom::OcrClientType::kTest) {
     ready_ = true;
   }

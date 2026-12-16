@@ -57,6 +57,7 @@
 #include "chromeos/constants/chromeos_features.h"
 #include "chromeos/constants/devicetype.h"
 #include "chromeos/ui/base/window_properties.h"
+#include "components/accessibility/ocr/ocr_service_handler_factory.h"
 #include "components/account_id/account_id.h"
 #include "components/language/core/browser/pref_names.h"
 #include "components/prefs/pref_service.h"
@@ -495,7 +496,9 @@ ChromeCameraAppUIDelegate::ChromeCameraAppUIDelegate(content::WebUI* web_ui)
   InitializeStorageMonitor();
   // TODO(b/338363415): Check the service availability before trying to use it.
   optical_character_recognizer_ = screen_ai::OpticalCharacterRecognizer::Create(
-      Profile::FromWebUI(web_ui_), screen_ai::mojom::OcrClientType::kCameraApp);
+      screen_ai::OcrServiceHandlerFactory::GetForBrowserContext(
+          Profile::FromWebUI(web_ui_)),
+      screen_ai::mojom::OcrClientType::kCameraApp);
   pdf_service_manager_ =
       std::make_unique<PdfServiceManager>(optical_character_recognizer_);
 }

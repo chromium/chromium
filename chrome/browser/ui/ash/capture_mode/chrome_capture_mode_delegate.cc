@@ -65,6 +65,7 @@
 #include "chromeos/ash/components/signin/identity_manager_provider.h"
 #include "chromeos/ash/experiences/screenshot_area/screenshot_area.h"
 #include "chromeos/ash/services/recording/public/mojom/recording_service.mojom.h"
+#include "components/accessibility/ocr/ocr_service_handler_factory.h"
 #include "components/drive/file_errors.h"
 #include "components/lens/lens_constants.h"
 #include "components/lens/lens_metadata.mojom-shared.h"
@@ -797,7 +798,8 @@ void ChromeCaptureModeDelegate::DetectTextInImage(
                        weak_ptr_factory_.GetWeakPtr()));
     optical_character_recognizer_ =
         screen_ai::OpticalCharacterRecognizer::CreateWithStatusCallback(
-            profile, screen_ai::mojom::OcrClientType::kScreenshotTextDetection,
+            screen_ai::OcrServiceHandlerFactory::GetForBrowserContext(profile),
+            screen_ai::mojom::OcrClientType::kScreenshotTextDetection,
             ocr_service_initialized_callback_.callback());
   }
 }

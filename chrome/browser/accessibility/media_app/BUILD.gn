@@ -24,6 +24,7 @@ source_set("media_app") {
     "//chrome/browser/screen_ai/public:optical_character_recognizer",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/tabs:tab_strip",
+    "//components/accessibility/ocr",
     "//components/strings:components_strings_grit",
     "//content/public/browser",
     "//extensions/browser/api/automation_internal",

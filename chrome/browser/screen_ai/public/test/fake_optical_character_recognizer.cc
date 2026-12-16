@@ -21,7 +21,7 @@ FakeOpticalCharacterRecognizer::Create(bool return_empty) {
 
 FakeOpticalCharacterRecognizer::FakeOpticalCharacterRecognizer(
     bool empty_ax_tree_update_result)
-    : OpticalCharacterRecognizer(/*profile=*/nullptr,
+    : OpticalCharacterRecognizer(/*handler=*/nullptr,
                                  mojom::OcrClientType::kTest),
       empty_ax_tree_update_result_(empty_ax_tree_update_result) {
   ready_ = true;

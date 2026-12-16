@@ -15,6 +15,7 @@
 #include "base/notreached.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/screen_ai/public/optical_character_recognizer.h"
+#include "components/accessibility/ocr/ocr_service_handler_factory.h"
 #include "content/public/browser/render_frame_host.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
@@ -58,7 +59,8 @@ TextDetectionImpl::TextDetectionImpl(
     base::SelfDeletingPassKey key)
     : DocumentService(render_frame_host, std::move(receiver), key) {
   ocr_ = screen_ai::OpticalCharacterRecognizer::CreateWithStatusCallback(
-      profile, screen_ai::mojom::OcrClientType::kTextDetectionApi,
+      screen_ai::OcrServiceHandlerFactory::GetForBrowserContext(profile),
+      screen_ai::mojom::OcrClientType::kTextDetectionApi,
       base::BindOnce(&TextDetectionImpl::OnOcrInitialized,
                      weak_factory_.GetWeakPtr()));
 }

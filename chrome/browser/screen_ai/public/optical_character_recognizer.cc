@@ -13,7 +13,6 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "components/accessibility/ocr/ocr_service_handler.h"
-#include "components/accessibility/ocr/ocr_service_handler_factory.h"
 #include "content/public/browser/browser_thread.h"
 
 namespace {
@@ -43,22 +42,20 @@ namespace screen_ai {
 
 // static
 scoped_refptr<screen_ai::OpticalCharacterRecognizer>
-OpticalCharacterRecognizer::Create(Profile* profile,
+OpticalCharacterRecognizer::Create(OcrServiceHandler* handler,
                                    mojom::OcrClientType client_type) {
-  CHECK(profile);
-  return CreateWithStatusCallback(profile, client_type,
+  return CreateWithStatusCallback(handler, client_type,
                                   base::NullCallbackAs<void(bool)>());
 }
 
 // static
 scoped_refptr<screen_ai::OpticalCharacterRecognizer>
 OpticalCharacterRecognizer::CreateWithStatusCallback(
-    Profile* profile,
+    OcrServiceHandler* handler,
     mojom::OcrClientType client_type,
     base::OnceCallback<void(bool)> status_callback) {
-  CHECK(profile);
   auto ocr = base::MakeRefCounted<screen_ai::OpticalCharacterRecognizer>(
-      profile, client_type);
+      handler, client_type);
   // Post a task to initialize the OCR asynchronously, so that `status_callback`
   // can be called only after `ocr` is created and returned.
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
@@ -68,34 +65,35 @@ OpticalCharacterRecognizer::CreateWithStatusCallback(
 }
 
 OpticalCharacterRecognizer::OpticalCharacterRecognizer(
-    Profile* profile,
+    OcrServiceHandler* handler,
     mojom::OcrClientType client_type)
     : RefCountedDeleteOnSequence<OpticalCharacterRecognizer>(
           content::GetUIThreadTaskRunner()),
-      profile_(profile),
+      handler_(handler),
       client_type_(client_type) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-  // Tests may pass an empty profile.
-  if (profile_) {
-    profile_observer_.Observe(profile_);
+  if (handler_) {
+    // `Unretained` is safe: the subscription is a member, so the handler
+    // cannot run the callback after this object is destroyed.
+    handler_shutdown_subscription_ = handler_->AddShutdownCallback(
+        base::BindOnce(&OpticalCharacterRecognizer::OnHandlerShutdown,
+                       base::Unretained(this)));
   }
 }
 
 void OpticalCharacterRecognizer::Initialize(
     base::OnceCallback<void(bool)> status_callback) {
-  // There is no handler when the profile is gone or was never given, and for
-  // the profiles that have none, like the Top Chrome WebUI profile.
-  OcrServiceHandler* handler =
-      OcrServiceHandlerFactory::GetForBrowserContext(profile_);
-  if (!handler) {
-    RunCallback(std::move(status_callback), false);
+  // There is no handler when it was never given, like for the Top Chrome
+  // WebUI profile, or when it has already shut down.
+  if (!handler_) {
     ready_ = false;
+    RunCallback(std::move(status_callback), false);
     return;
   }
 
   // Trigger service initialization to get a feedback when it's ready.
   scoped_refptr<OpticalCharacterRecognizer> ref_ptr(this);
-  handler->GetServiceStateAsync(
+  handler_->GetServiceStateAsync(
       base::BindOnce(&OpticalCharacterRecognizer::OnOCRInitializationCallback,
                      ref_ptr, std::move(status_callback)));
 }
@@ -105,8 +103,8 @@ void OpticalCharacterRecognizer::OnOCRInitializationCallback(
     bool successful) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  // If the profile is already destroyed, stop here.
-  if (!profile_) {
+  // If the handler has already shut down, stop here.
+  if (!handler_) {
     ready_ = false;
   } else {
     // This should be called only once.
@@ -134,22 +132,24 @@ void OpticalCharacterRecognizer::MaybeConnectToOcrService() {
     screen_ai_annotator_ =
         std::make_unique<mojo::Remote<mojom::ScreenAIAnnotator>>();
   }
-  OcrServiceHandlerFactory::GetForBrowserContext(profile_)->BindService(
-      screen_ai_annotator_->BindNewPipeAndPassReceiver());
+  handler_->BindService(screen_ai_annotator_->BindNewPipeAndPassReceiver());
   (*screen_ai_annotator_)->SetClientType(client_type_);
   screen_ai_annotator_->set_disconnect_handler(
       base::BindOnce(&OpticalCharacterRecognizer::OnOcrDisconnected,
                      weak_ptr_factory_.GetWeakPtr()));
 }
 
-void OpticalCharacterRecognizer::OnProfileWillBeDestroyed(Profile* profile) {
+void OpticalCharacterRecognizer::OnHandlerShutdown() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (screen_ai_annotator_) {
-    screen_ai_annotator_.reset();
-  }
-  profile_ = nullptr;
+  // Resetting the remote drops the requests that wait for an answer, and one
+  // of them can hold the last reference to this object. So take the remote
+  // out first, and reset it only at the end, when nothing here uses this
+  // object any more.
+  std::unique_ptr<mojo::Remote<mojom::ScreenAIAnnotator>> annotator =
+      std::move(screen_ai_annotator_);
+  handler_ = nullptr;
   ready_ = false;
-  profile_observer_.Reset();
+  annotator.reset();
 }
 
 OpticalCharacterRecognizer::~OpticalCharacterRecognizer() {

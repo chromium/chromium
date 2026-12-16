@@ -45,6 +45,7 @@ static_library("local_image_search") {
     "//chromeos/ash/components/string_matching",
     "//chromeos/services/machine_learning/public/cpp",
     "//chromeos/services/machine_learning/public/mojom",
+    "//components/accessibility/ocr",
     "//components/keyed_service/core",
     "//services/screen_ai/public/mojom",
     "//sql",

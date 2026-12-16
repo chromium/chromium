@@ -59,6 +59,7 @@ static_library("camera_app") {
     "//chromeos/ash/experiences/settings_ui",
     "//chromeos/constants",
     "//chromeos/ui/base",
+    "//components/accessibility/ocr",
     "//components/account_id",
     "//components/language/core/browser",
     "//components/prefs",
