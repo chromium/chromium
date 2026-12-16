@@ -16,10 +16,8 @@ namespace ui {
 using AXRole = ax::mojom::Role;
 using FuchsiaRole = fuchsia_accessibility_semantics::Role;
 
-BrowserAccessibilityFuchsia::BrowserAccessibilityFuchsia(
-    BrowserAccessibilityManager* manager,
-    AXNode* node)
-    : BrowserAccessibility(manager, node),
+BrowserAccessibilityFuchsia::BrowserAccessibilityFuchsia(AXNode* node)
+    : BrowserAccessibility(node),
       platform_node_(AXPlatformNode::Create(*this)) {}
 
 AccessibilityBridgeFuchsia*
@@ -33,9 +31,8 @@ BrowserAccessibilityFuchsia::GetAccessibilityBridge() const {
 
 // static
 std::unique_ptr<BrowserAccessibility> BrowserAccessibility::Create(
-    BrowserAccessibilityManager* manager,
     AXNode* node) {
-  return std::make_unique<BrowserAccessibilityFuchsia>(manager, node);
+  return std::make_unique<BrowserAccessibilityFuchsia>(node);
 }
 
 BrowserAccessibilityFuchsia::~BrowserAccessibilityFuchsia() {
@@ -422,8 +419,12 @@ void BrowserAccessibilityFuchsia::UpdateNode() {
 }
 
 void BrowserAccessibilityFuchsia::DeleteNode() {
-  if (!GetAccessibilityBridge())
+  // `node()` can be null during aborted-reparent teardown; those orphaned
+  // wrappers are flushed in ~BrowserAccessibilityManagerFuchsia(). Normal live
+  // single-node deletions still run here while `node()` is non-null.
+  if (!node() || !GetAccessibilityBridge()) {
     return;
+  }
 
   GetAccessibilityBridge()->DeleteNode(GetFuchsiaNodeID());
 }

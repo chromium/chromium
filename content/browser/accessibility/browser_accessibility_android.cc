@@ -254,10 +254,8 @@ bool CanDropChildrenWithNameFromContents(
 namespace ui {
 // static
 std::unique_ptr<BrowserAccessibility> BrowserAccessibility::Create(
-    BrowserAccessibilityManager* manager,
     AXNode* node) {
-  return base::WrapUnique(
-      new content::BrowserAccessibilityAndroid(manager, node));
+  return base::WrapUnique(new content::BrowserAccessibilityAndroid(node));
 }
 }  // namespace ui
 
@@ -280,10 +278,8 @@ void BrowserAccessibilityAndroid::ResetLeafCache() {
   GetLeafMap().clear();
 }
 
-BrowserAccessibilityAndroid::BrowserAccessibilityAndroid(
-    ui::BrowserAccessibilityManager* manager,
-    ui::AXNode* node)
-    : BrowserAccessibility(manager, node) {
+BrowserAccessibilityAndroid::BrowserAccessibilityAndroid(ui::AXNode* node)
+    : BrowserAccessibility(node) {
   GetUniqueIdMap()[GetUniqueId()] = this;
 }
 

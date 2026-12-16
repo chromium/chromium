@@ -221,10 +221,8 @@ namespace {
 class TogglablePlatformNodeBrowserAccessibilityAuraLinux
     : public BrowserAccessibilityAuraLinux {
  public:
-  TogglablePlatformNodeBrowserAccessibilityAuraLinux(
-      BrowserAccessibilityManager* manager,
-      AXNode* node)
-      : BrowserAccessibilityAuraLinux(manager, node) {}
+  explicit TogglablePlatformNodeBrowserAccessibilityAuraLinux(AXNode* node)
+      : BrowserAccessibilityAuraLinux(node) {}
 
   bool ShouldHavePlatformNode() const override { return should_have_; }
 
@@ -265,9 +263,9 @@ class BrowserAccessibilityPlatformNodeAuraLinuxTest
     manager_.reset(BrowserAccessibilityManager::Create(
         MakeAXTreeUpdateForTesting(root, ignored_child, grandchild),
         node_id_delegate_, test_browser_accessibility_delegate_.get()));
-    auto node = std::make_unique<
-        TogglablePlatformNodeBrowserAccessibilityAuraLinux>(
-        manager_.get(), manager_->GetFromID(2)->node());
+    auto node =
+        std::make_unique<TogglablePlatformNodeBrowserAccessibilityAuraLinux>(
+            manager_->GetFromID(2)->node());
     // The manager does this for every wrapper that it creates.
     node->OnDataChanged();
     return node;

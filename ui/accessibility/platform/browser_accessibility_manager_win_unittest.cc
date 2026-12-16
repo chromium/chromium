@@ -503,10 +503,8 @@ namespace {
 class TogglablePlatformNodeBrowserAccessibilityWin
     : public BrowserAccessibilityWin {
  public:
-  TogglablePlatformNodeBrowserAccessibilityWin(
-      BrowserAccessibilityManager* manager,
-      AXNode* node)
-      : BrowserAccessibilityWin(manager, node) {}
+  explicit TogglablePlatformNodeBrowserAccessibilityWin(AXNode* node)
+      : BrowserAccessibilityWin(node) {}
 
   bool ShouldHavePlatformNode() const override { return should_have_; }
 
@@ -547,7 +545,7 @@ class BrowserAccessibilityPlatformNodeWinTest
         MakeAXTreeUpdateForTesting(root, ignored_child, grandchild),
         node_id_delegate_, test_browser_accessibility_delegate_.get()));
     auto node = std::make_unique<TogglablePlatformNodeBrowserAccessibilityWin>(
-        manager_.get(), manager_->GetFromID(2)->node());
+        manager_->GetFromID(2)->node());
     // The manager does this for every wrapper that it creates.
     node->OnDataChanged();
     return node;
@@ -600,7 +598,7 @@ TEST_F(BrowserAccessibilityPlatformNodeWinTest, NoPlatformNodeFiresNoEvent) {
           node_id_delegate_, test_browser_accessibility_delegate_.get()));
 
   auto node = std::make_unique<TogglablePlatformNodeBrowserAccessibilityWin>(
-      manager.get(), manager->GetFromID(3)->node());
+      manager->GetFromID(3)->node());
   node->OnDataChanged();
 
   // The option is inside a leaf, thus the base class alone would give it no

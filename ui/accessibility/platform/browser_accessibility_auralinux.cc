@@ -18,15 +18,12 @@ BrowserAccessibilityAuraLinux* ToBrowserAccessibilityAuraLinux(
 
 // static
 std::unique_ptr<BrowserAccessibility> BrowserAccessibility::Create(
-    BrowserAccessibilityManager* manager,
     AXNode* node) {
-  return std::make_unique<BrowserAccessibilityAuraLinux>(manager, node);
+  return std::make_unique<BrowserAccessibilityAuraLinux>(node);
 }
 
-BrowserAccessibilityAuraLinux::BrowserAccessibilityAuraLinux(
-    BrowserAccessibilityManager* manager,
-    AXNode* node)
-    : BrowserAccessibility(manager, node) {
+BrowserAccessibilityAuraLinux::BrowserAccessibilityAuraLinux(AXNode* node)
+    : BrowserAccessibility(node) {
   UpdatePlatformNode();
 }
 

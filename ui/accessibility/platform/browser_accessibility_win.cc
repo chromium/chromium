@@ -14,15 +14,12 @@ namespace ui {
 
 // static
 std::unique_ptr<BrowserAccessibility> BrowserAccessibility::Create(
-    BrowserAccessibilityManager* manager,
     AXNode* node) {
-  return base::WrapUnique(new BrowserAccessibilityWin(manager, node));
+  return base::WrapUnique(new BrowserAccessibilityWin(node));
 }
 
-BrowserAccessibilityWin::BrowserAccessibilityWin(
-    BrowserAccessibilityManager* manager,
-    AXNode* node)
-    : BrowserAccessibility(manager, node) {
+BrowserAccessibilityWin::BrowserAccessibilityWin(AXNode* node)
+    : BrowserAccessibility(node) {
   UpdatePlatformNode();
 }
 

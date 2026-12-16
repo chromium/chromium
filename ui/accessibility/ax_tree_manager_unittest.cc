@@ -4,6 +4,7 @@
 
 #include "ui/accessibility/ax_tree_manager.h"
 
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -386,6 +387,44 @@ TEST(AXTreeManagerTest, CrashOnRoleChangeFromInlineText) {
   update.nodes[0].role = ax::mojom::Role::kImage;
 
   EXPECT_DEATH_IF_SUPPORTED(manager.GetTree()->Unserialize(update), "");
+}
+
+TEST(AXTreeManagerTest, TreeManagerBackPointer) {
+  auto make_update = [](AXTreeID tree_id) {
+    AXTreeUpdate update = CreateRootOnlyUpdate();
+    update.has_tree_data = true;
+    update.tree_data.tree_id = tree_id;
+    return update;
+  };
+
+  // Standalone tree has no owning manager.
+  AXTree standalone_tree(make_update(AXTreeID::CreateNewAXTreeID()));
+  EXPECT_EQ(standalone_tree.manager(), nullptr);
+  EXPECT_EQ(standalone_tree.root()->GetManager(), nullptr);
+
+  // Manager with an unknown tree ID still wires the back-pointer.
+  TestSingleAXTreeManager unknown_id_manager(
+      std::make_unique<AXTree>(make_update(AXTreeIDUnknown())));
+  EXPECT_EQ(unknown_id_manager.ax_tree()->manager(), &unknown_id_manager);
+  EXPECT_EQ(unknown_id_manager.ax_tree()->root()->GetManager(),
+            &unknown_id_manager);
+
+  // AXTreeManager::SetTree() clears the returned old tree and wires the new.
+  TestSingleAXTreeManager set_tree_manager;
+  set_tree_manager.AXTreeManager::SetTree(
+      std::make_unique<AXTree>(make_update(AXTreeID::CreateNewAXTreeID())));
+  EXPECT_EQ(set_tree_manager.ax_tree()->manager(), &set_tree_manager);
+  EXPECT_EQ(set_tree_manager.ax_tree()->root()->GetManager(),
+            &set_tree_manager);
+
+  std::unique_ptr<AXTree> old_tree = set_tree_manager.AXTreeManager::SetTree(
+      std::make_unique<AXTree>(make_update(AXTreeID::CreateNewAXTreeID())));
+  ASSERT_NE(old_tree, nullptr);
+  EXPECT_EQ(old_tree->manager(), nullptr);
+  EXPECT_EQ(old_tree->root()->GetManager(), nullptr);
+  EXPECT_EQ(set_tree_manager.ax_tree()->manager(), &set_tree_manager);
+  EXPECT_EQ(set_tree_manager.ax_tree()->root()->GetManager(),
+            &set_tree_manager);
 }
 
 }  // namespace ui

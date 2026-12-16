@@ -88,6 +88,7 @@ AXTreeManager::AXTreeManager(std::unique_ptr<AXTree> tree,
   // This is temporary until the ViewAXTreeManager is not needed anymore. After
   // that, we could instead have a DCHECK(ax_tree()). See crbug.com/1468416.
   if (ax_tree()) {
+    ax_tree_->set_manager(this);
     tree_observation_.Observe(ax_tree());
   }
 }
@@ -249,8 +250,9 @@ AXTreeManager::~AXTreeManager() {
 
   // Fire any events that need to be fired when tree nodes get deleted. For
   // example, events that fire every time "OnSubtreeWillBeDeleted" is called.
-  if (ax_tree_)
+  if (ax_tree_) {
     ax_tree_->Destroy();
+  }
 
   // Stop observing so we don't get a callback for every node being deleted.
   event_generator_.ReleaseTree();
@@ -260,6 +262,9 @@ AXTreeManager::~AXTreeManager() {
         GetTreeID() == *last_focused_node_tree_id_) {
       SetLastFocusedNode(nullptr);
     }
+  }
+  if (ax_tree_) {
+    ax_tree_->set_manager(nullptr);
   }
 
   ParentConnectionChanged(parent);
@@ -278,9 +283,11 @@ std::unique_ptr<AXTree> AXTreeManager::SetTree(std::unique_ptr<AXTree> tree) {
   if (ax_tree_) {
     ax_tree_->NotifyTreeManagerWillBeRemoved(GetTreeID());
     GetMap().RemoveTreeManager(GetTreeID());
+    ax_tree_->set_manager(nullptr);
   }
 
   std::swap(ax_tree_, tree);
+  ax_tree_->set_manager(this);
   GetMap().AddTreeManager(GetTreeID(), this);
   return tree;
 }

@@ -69,8 +69,20 @@ BrowserAccessibilityManagerFuchsia::BrowserAccessibilityManagerFuchsia(
   }
 }
 
-BrowserAccessibilityManagerFuchsia::~BrowserAccessibilityManagerFuchsia() =
-    default;
+BrowserAccessibilityManagerFuchsia::~BrowserAccessibilityManagerFuchsia() {
+  // Wrappers whose AXNode was cleared (e.g. during aborted reparenting) skip
+  // DeleteNode() in ~BrowserAccessibilityFuchsia() because manager() requires
+  // a live node(). Flush any such orphaned Fuchsia nodes here while the bridge
+  // is still accessible.
+  if (AccessibilityBridgeFuchsia* bridge = GetAccessibilityBridge()) {
+    for (const auto& [id, wrapper] : id_wrapper_map_) {
+      if (!wrapper->node()) {
+        bridge->DeleteNode(
+            ToBrowserAccessibilityFuchsia(wrapper.get())->GetFuchsiaNodeID());
+      }
+    }
+  }
+}
 
 AccessibilityBridgeFuchsia*
 BrowserAccessibilityManagerFuchsia::GetAccessibilityBridge() const {

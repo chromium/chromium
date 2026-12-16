@@ -44,10 +44,9 @@ class COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibility
     : public AXPlatformNodeDelegate {
  public:
   // Creates a platform specific BrowserAccessibility. Ownership passes to the
-  // caller.
-  static std::unique_ptr<BrowserAccessibility> Create(
-      BrowserAccessibilityManager* manager,
-      AXNode* node);
+  // caller. `node` must be non-null and belong to a tree owned by a
+  // `BrowserAccessibilityManager`.
+  static std::unique_ptr<BrowserAccessibility> Create(AXNode* node);
 
   // Returns |delegate| as a BrowserAccessibility object, if |delegate| is
   // non-null and an object in the BrowserAccessibility class hierarchy.
@@ -325,7 +324,8 @@ class COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibility
   // Accessors and simple setters.
   //
 
-  BrowserAccessibilityManager* manager() const { return manager_; }
+  // Returns the owning manager. `node()` must be non-null.
+  BrowserAccessibilityManager* manager() const;
 
   // These access the internal unignored accessibility tree, which doesn't
   // necessarily reflect the accessibility tree that should be exposed on each
@@ -481,12 +481,9 @@ class COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibility
   std::string ToString() const;
 
  protected:
-  BrowserAccessibility(BrowserAccessibilityManager* manager, AXNode* node);
+  explicit BrowserAccessibility(AXNode* node);
 
   virtual TextAttributeList ComputeTextAttributes() const;
-
-  // The manager of this tree of accessibility objects. Weak, owns us.
-  const raw_ptr<BrowserAccessibilityManager> manager_;
 
   // A unique ID, needed by some platform APIs, since node IDs are frame-local.
   // Protected so that it can't be called directly on a BrowserAccessibility

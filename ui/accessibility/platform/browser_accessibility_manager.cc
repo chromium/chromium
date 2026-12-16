@@ -2336,7 +2336,7 @@ bool BrowserAccessibilityManager::ShouldFireEventForNode(
 std::unique_ptr<BrowserAccessibility>
 BrowserAccessibilityManager::CreateBrowserAccessibility(AXNode* node) {
 #if !BUILDFLAG(IS_ANDROID)
-  return BrowserAccessibility::Create(this, node);
+  return BrowserAccessibility::Create(node);
 #else
   NOTREACHED();
 #endif

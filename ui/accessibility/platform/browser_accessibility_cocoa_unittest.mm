@@ -205,7 +205,6 @@ TEST_P(BrowserAccessibilityCocoaTest, TestNoNodeForDefaultAction) {
   ui::AXTreeUpdate update;
   update.root_id = root.id;
   update.nodes.push_back(root);
-  ui::AXTree tree(update);
 
   TestAXNodeIdDelegate node_id_delegate;
   std::unique_ptr<MockBrowserAccessibilityManagerMac> mock_manager =
@@ -213,7 +212,7 @@ TEST_P(BrowserAccessibilityCocoaTest, TestNoNodeForDefaultAction) {
           update, node_id_delegate, nullptr);
 
   std::unique_ptr<BrowserAccessibility> accessibility =
-      BrowserAccessibility::Create(mock_manager.get(), tree.root());
+      BrowserAccessibility::Create(mock_manager->ax_tree()->root());
 
   ui::AXPlatformNodeMac* platform_node = static_cast<ui::AXPlatformNodeMac*>(
       AXPlatformNodeMac::GetFromUniqueId(root.id));

@@ -34,7 +34,7 @@ class BrowserAccessibilityIOS : public BrowserAccessibility,
   float GetDeviceScaleFactor() const override;
 
  protected:
-  BrowserAccessibilityIOS(BrowserAccessibilityManager* manager, AXNode* node);
+  explicit BrowserAccessibilityIOS(AXNode* node);
 
   friend class BrowserAccessibility;  // Needs access to our constructor.
 

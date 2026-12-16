@@ -45,6 +45,9 @@ void TestSingleAXTreeManager::DestroyTree() {
   if (HasValidTreeID()) {
     GetMap().RemoveTreeManager(GetTreeID());
   }
+  if (ax_tree_) {
+    SetTreeManager(ax_tree_.get(), nullptr);
+  }
   ax_tree_.reset();
 }
 
@@ -57,8 +60,14 @@ void TestSingleAXTreeManager::SetTree(std::unique_ptr<AXTree> tree) {
   if (HasValidTreeID()) {
     GetMap().RemoveTreeManager(GetTreeID());
   }
+  if (ax_tree_) {
+    SetTreeManager(ax_tree_.get(), nullptr);
+  }
 
   ax_tree_ = std::move(tree);
+  if (ax_tree_) {
+    SetTreeManager(ax_tree_.get(), this);
+  }
   if (HasValidTreeID()) {
     GetMap().AddTreeManager(GetTreeID(), this);
   }

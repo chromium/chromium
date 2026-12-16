@@ -15,8 +15,7 @@ class AXPlatformNodeAuraLinux;
 class COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibilityAuraLinux
     : public BrowserAccessibility {
  public:
-  BrowserAccessibilityAuraLinux(BrowserAccessibilityManager* manager,
-                                AXNode* node);
+  explicit BrowserAccessibilityAuraLinux(AXNode* node);
   ~BrowserAccessibilityAuraLinux() override;
   BrowserAccessibilityAuraLinux(const BrowserAccessibilityAuraLinux&) = delete;
   BrowserAccessibilityAuraLinux& operator=(

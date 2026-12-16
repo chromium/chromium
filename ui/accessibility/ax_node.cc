@@ -945,7 +945,7 @@ SkColor AXNode::ComputeColorAttribute(ax::mojom::IntAttribute attr) const {
 }
 
 AXTreeManager* AXNode::GetManager() const {
-  return AXTreeManager::FromID(tree_->GetAXTreeID());
+  return tree_->manager();
 }
 
 bool AXNode::HasSelectionFocusInSubtree() const {

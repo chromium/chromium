@@ -64,15 +64,12 @@ bool HasOnlyPresentationalButtonDescendants(
 
 // static
 std::unique_ptr<BrowserAccessibility> BrowserAccessibility::Create(
-    BrowserAccessibilityManager* manager,
     AXNode* node) {
-  return base::WrapUnique(new BrowserAccessibilityMac(manager, node));
+  return base::WrapUnique(new BrowserAccessibilityMac(node));
 }
 
-BrowserAccessibilityMac::BrowserAccessibilityMac(
-    BrowserAccessibilityManager* manager,
-    AXNode* node)
-    : BrowserAccessibility(manager, node) {}
+BrowserAccessibilityMac::BrowserAccessibilityMac(AXNode* node)
+    : BrowserAccessibility(node) {}
 
 BrowserAccessibilityMac::~BrowserAccessibilityMac() = default;
 
@@ -140,7 +137,7 @@ void BrowserAccessibilityMac::ReplaceNativeObject() {
   [parent_native childrenChanged];
 
   // If focused, fire a focus notification on the new native object.
-  if (manager_->GetFocus() == this) {
+  if (manager()->GetFocus() == this) {
     NSAccessibilityPostNotification(
         new_native_obj, NSAccessibilityFocusedUIElementChangedNotification);
   }
@@ -199,7 +196,7 @@ BrowserAccessibility* BrowserAccessibilityMac::PlatformGetChild(
 
   child_index -= BrowserAccessibility::PlatformChildCount();
   if (child_index < extra_mac_nodes->size())
-    return manager_->GetFromAXNode((*extra_mac_nodes)[child_index]);
+    return manager()->GetFromAXNode((*extra_mac_nodes)[child_index]);
 
   return nullptr;
 }
@@ -228,7 +225,7 @@ BrowserAccessibility* BrowserAccessibilityMac::PlatformGetLastChild() const {
   const std::vector<raw_ptr<AXNode, DanglingUntriaged>>* extra_mac_nodes =
       node()->GetExtraMacNodes();
   if (extra_mac_nodes && !extra_mac_nodes->empty())
-    return manager_->GetFromAXNode(extra_mac_nodes->back());
+    return manager()->GetFromAXNode(extra_mac_nodes->back());
   return BrowserAccessibility::PlatformGetLastChild();
 }
 

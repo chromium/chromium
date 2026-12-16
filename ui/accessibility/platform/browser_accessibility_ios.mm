@@ -14,15 +14,12 @@ namespace ui {
 
 // static
 std::unique_ptr<BrowserAccessibility> BrowserAccessibility::Create(
-    BrowserAccessibilityManager* manager,
     AXNode* node) {
-  return base::WrapUnique(new BrowserAccessibilityIOS(manager, node));
+  return base::WrapUnique(new BrowserAccessibilityIOS(node));
 }
 
-BrowserAccessibilityIOS::BrowserAccessibilityIOS(
-    BrowserAccessibilityManager* manager,
-    AXNode* node)
-    : BrowserAccessibility(manager, node) {}
+BrowserAccessibilityIOS::BrowserAccessibilityIOS(AXNode* node)
+    : BrowserAccessibility(node) {}
 
 BrowserAccessibilityIOS::~BrowserAccessibilityIOS() = default;
 
@@ -90,7 +87,7 @@ BrowserAccessibility* BrowserAccessibilityIOS::PlatformGetChild(
 
   child_index -= BrowserAccessibility::PlatformChildCount();
   if (child_index < extra_mac_nodes->size()) {
-    return manager_->GetFromAXNode((*extra_mac_nodes)[child_index]);
+    return manager()->GetFromAXNode((*extra_mac_nodes)[child_index]);
   }
 
   return nullptr;
@@ -104,7 +101,7 @@ BrowserAccessibility* BrowserAccessibilityIOS::PlatformGetLastChild() const {
   const std::vector<raw_ptr<AXNode, DanglingUntriaged>>* extra_mac_nodes =
       node()->GetExtraMacNodes();
   if (extra_mac_nodes && !extra_mac_nodes->empty()) {
-    return manager_->GetFromAXNode(extra_mac_nodes->back());
+    return manager()->GetFromAXNode(extra_mac_nodes->back());
   }
   return BrowserAccessibility::PlatformGetLastChild();
 }
@@ -152,7 +149,7 @@ AXPlatformNode* BrowserAccessibilityIOS::GetAXPlatformNode() const {
 }
 
 float BrowserAccessibilityIOS::GetDeviceScaleFactor() const {
-  return manager_->device_scale_factor();
+  return manager()->device_scale_factor();
 }
 
 void BrowserAccessibilityIOS::CreatePlatformNode() {

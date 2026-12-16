@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "base/test/task_environment.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/accessibility/ax_node_id_forward.h"
@@ -15,9 +16,9 @@
 #include "ui/accessibility/platform/ax_platform_tree_manager_delegate.h"
 #include "ui/accessibility/platform/browser_accessibility.h"
 #include "ui/accessibility/platform/browser_accessibility_manager.h"
-#include "ui/accessibility/platform/fuchsia/browser_accessibility_fuchsia.h"
 #include "ui/accessibility/platform/fuchsia/accessibility_bridge_fuchsia.h"
 #include "ui/accessibility/platform/fuchsia/accessibility_bridge_fuchsia_registry.h"
+#include "ui/accessibility/platform/fuchsia/browser_accessibility_fuchsia.h"
 #include "ui/accessibility/platform/test_ax_node_id_delegate.h"
 #include "ui/accessibility/platform/test_ax_platform_tree_manager_delegate.h"
 
@@ -563,6 +564,43 @@ TEST_F(BrowserAccessibilityManagerFuchsiaTest, PerformAction) {
                   {ax::mojom::Action::kScrollToMakeVisible,
                    ax::mojom::Action::kSetAccessibilityFocus}));
   }
+}
+
+TEST_F(BrowserAccessibilityManagerFuchsiaTest,
+       TeardownDeletesResetNodeWrapper) {
+  MockAccessibilityBridge mock_accessibility_bridge;
+
+  AXTreeUpdate initial_state;
+  initial_state.tree_data.tree_id = AXTreeID::CreateNewAXTreeID();
+  initial_state.has_tree_data = true;
+  initial_state.tree_data.loaded = true;
+  initial_state.root_id = 1;
+  initial_state.nodes.resize(2);
+  initial_state.nodes[0].id = 1;
+  initial_state.nodes[0].child_ids.push_back(2);
+  initial_state.nodes[1].id = 2;
+
+  manager_->ax_tree()->Unserialize(initial_state);
+
+  BrowserAccessibilityFuchsia* node_1 =
+      ToBrowserAccessibilityFuchsia(manager_->GetFromID(1));
+  BrowserAccessibilityFuchsia* node_2 =
+      ToBrowserAccessibilityFuchsia(manager_->GetFromID(2));
+  ASSERT_TRUE(node_1);
+  ASSERT_TRUE(node_2);
+  const uint32_t node_1_id = node_1->GetFuchsiaNodeID();
+  const uint32_t node_2_id = node_2->GetFuchsiaNodeID();
+
+  mock_accessibility_bridge.reset();
+
+  // Simulate an orphaned wrapper (e.g. aborted reparenting) whose AXNode was
+  // cleared prior to manager teardown.
+  node_2->reset_node();
+
+  manager_.reset();
+
+  EXPECT_THAT(mock_accessibility_bridge.node_deletions(),
+              testing::UnorderedElementsAre(node_1_id, node_2_id));
 }
 
 }  // namespace

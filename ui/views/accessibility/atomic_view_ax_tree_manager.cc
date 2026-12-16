@@ -44,6 +44,7 @@ AtomicViewAXTreeManager::AtomicViewAXTreeManager(
   initial_state.root_id = node_data.id;
   initial_state.nodes = {ui::AXNodeData(node_data)};
   ax_tree_ = std::make_unique<ui::AXTree>(initial_state);
+  SetTreeManager(ax_tree_.get(), this);
   if (HasValidTreeID()) {
     GetMap().AddTreeManager(GetTreeID(), this);
   }

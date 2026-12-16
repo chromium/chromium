@@ -54,7 +54,7 @@ class COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibilityWin : public BrowserAcce
   class BrowserAccessibilityComWin* GetCOM() const;
 
  protected:
-  BrowserAccessibilityWin(BrowserAccessibilityManager* manager, AXNode* node);
+  explicit BrowserAccessibilityWin(AXNode* node);
 
   TextAttributeList ComputeTextAttributes() const override;
 

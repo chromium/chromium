@@ -194,6 +194,14 @@ class AX_EXPORT AXTreeManager : public AXTreeObserver {
   const bool is_platform_tree_manager_ = false;
 
  protected:
+  // Allows AXTreeManager subclasses that manage `ax_tree_` directly to update
+  // the tree's non-owning back-pointer. `tree` must be non-null. `manager` may
+  // be nullptr to clear the back-pointer, and must be cleared before `manager`
+  // is destroyed or replaced.
+  static void SetTreeManager(AXTree* tree, AXTreeManager* manager) {
+    tree->set_manager(manager);
+  }
+
   // True if the root's parent is in another accessibility tree and that
   // parent's child is the root. Ensures that the parent node is notified
   // once when this subtree is first connected.

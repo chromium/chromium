@@ -1069,7 +1069,7 @@ void BrowserAccessibilityManagerAndroid::HandleHoverEvent(
 std::unique_ptr<ui::BrowserAccessibility>
 BrowserAccessibilityManagerAndroid::CreateBrowserAccessibility(
     ui::AXNode* node) {
-  return ui::BrowserAccessibility::Create(this, node);
+  return ui::BrowserAccessibility::Create(node);
 }
 
 void BrowserAccessibilityManagerAndroid::OnAtomicUpdateStarting(

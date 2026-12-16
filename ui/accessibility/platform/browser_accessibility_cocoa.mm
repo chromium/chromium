@@ -3371,7 +3371,6 @@ bool IsAXCustomActionNamesForTestingProjectionEnabled() {
 
   // TODO(dmazzoni): Support more actions.
   BrowserAccessibility* actionTarget = [self actionTarget];
-  BrowserAccessibilityManager* manager = actionTarget->manager();
   if ([action isEqualToString:NSAccessibilityPressAction]) {
     [self accessibilityPerformPress];
   } else if ([action isEqualToString:NSAccessibilityShowMenuAction]) {
@@ -3387,9 +3386,9 @@ bool IsAXCustomActionNamesForTestingProjectionEnabled() {
             actionTarget->GetNativeViewAccessible().Get()) node];
     mac_obj->ScrollToNode(ui::AXPlatformNodeMac::ScrollType::Anywhere);
   } else if ([action isEqualToString:NSAccessibilityIncrementAction]) {
-    manager->Increment(*actionTarget);
+    actionTarget->manager()->Increment(*actionTarget);
   } else if ([action isEqualToString:NSAccessibilityDecrementAction]) {
-    manager->Decrement(*actionTarget);
+    actionTarget->manager()->Decrement(*actionTarget);
   }
 }
 

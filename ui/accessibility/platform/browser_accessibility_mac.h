@@ -45,7 +45,7 @@ class COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibilityMac
   void ReplaceNativeObject();
 
  protected:
-  BrowserAccessibilityMac(BrowserAccessibilityManager* manager, AXNode* node);
+  explicit BrowserAccessibilityMac(AXNode* node);
 
   friend class BrowserAccessibility;  // Needs access to our constructor.
 

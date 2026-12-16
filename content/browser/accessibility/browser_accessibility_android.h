@@ -346,8 +346,7 @@ class CONTENT_EXPORT BrowserAccessibilityAndroid
   void EraseLeafCacheDataForNode();
 
  protected:
-  BrowserAccessibilityAndroid(ui::BrowserAccessibilityManager* manager,
-                              ui::AXNode* node);
+  explicit BrowserAccessibilityAndroid(ui::AXNode* node);
 
   std::u16string GetLocalizedString(int message_id) const override;
 

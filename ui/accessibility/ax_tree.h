@@ -29,6 +29,8 @@
 
 namespace ui {
 
+class AXTreeManager;
+
 struct AXEvent;
 class AXNode;
 struct AXNodeData;
@@ -139,6 +141,10 @@ class AX_EXPORT AXTree {
   AXTree();
   explicit AXTree(const AXTreeUpdate& initial_state);
   virtual ~AXTree();
+
+  // The AXTreeManager owning this tree, or nullptr if unattached.
+  AXTreeManager* manager() { return manager_; }
+  const AXTreeManager* manager() const { return manager_; }
 
   // AXTree owns pointers so copying is non-trivial.
   AXTree(const AXTree&) = delete;
@@ -585,6 +591,11 @@ class AX_EXPORT AXTree {
 #endif
 
   raw_ptr<const AXEvent> event_data_ = nullptr;
+
+  // The manager owning this tree, if any. Cleared before manager teardown.
+  friend class AXTreeManager;
+  void set_manager(AXTreeManager* manager) { manager_ = manager; }
+  raw_ptr<AXTreeManager> manager_ = nullptr;
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
   std::unique_ptr<ExtraAnnouncementNodes> extra_announcement_nodes_ = nullptr;

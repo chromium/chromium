@@ -16,7 +16,6 @@
 #include "ui/accessibility/platform/browser_accessibility.h"
 #include "ui/accessibility/platform/fuchsia/accessibility_bridge_fuchsia.h"
 #include "ui/accessibility/platform/fuchsia/ax_platform_node_fuchsia.h"
-#include "ui/accessibility/platform/fuchsia/browser_accessibility_manager_fuchsia.h"
 
 namespace ui {
 
@@ -25,8 +24,7 @@ namespace ui {
 // BrowserAccessibilityManagerFuchsia.
 class COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibilityFuchsia : public BrowserAccessibility {
  public:
-  BrowserAccessibilityFuchsia(BrowserAccessibilityManager* manager,
-                              AXNode* node);
+  explicit BrowserAccessibilityFuchsia(AXNode* node);
   ~BrowserAccessibilityFuchsia() override;
 
   // Disallow copy and assign.
