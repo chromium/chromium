@@ -31,7 +31,6 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
-#include "chrome/browser/account_settings/account_setting_service_factory.h"
 #include "chrome/browser/actor/actor_critical_action_logger.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
@@ -42,6 +41,7 @@
 #include "chrome/browser/autofill/autofill_ai_model_cache_factory.h"
 #include "chrome/browser/autofill/autofill_ai_model_executor_factory.h"
 #include "chrome/browser/autofill/autofill_ai_personal_context_access_manager_factory.h"
+#include "chrome/browser/autofill/autofill_client_util.h"
 #include "chrome/browser/autofill/autofill_entity_data_manager_factory.h"
 #include "chrome/browser/autofill/autofill_field_classification_model_service_factory.h"
 #include "chrome/browser/autofill/autofill_optimization_guide_decider_factory.h"
@@ -107,7 +107,6 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/common/webui_url_constants.h"
-#include "components/account_settings/account_setting_service.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/application_locale_storage/application_locale_storage.h"
 #include "components/autofill/content/browser/content_autofill_driver.h"
@@ -190,7 +189,6 @@
 #include "components/translate/core/browser/translate_manager.h"
 #include "components/unified_consent/pref_names.h"
 #include "components/variations/service/google_groups_manager.h"
-#include "components/variations/service/variations_service.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
@@ -789,14 +787,7 @@ translate::TranslateDriver* ChromeAutofillClient::GetTranslateDriver() {
 }
 
 GeoIpCountryCode ChromeAutofillClient::GetVariationConfigCountryCode() const {
-  variations::VariationsService* variation_service =
-      g_browser_process->variations_service();
-  // Retrieves the country code from variation service and converts it to upper
-  // case.
-  return GeoIpCountryCode(
-      variation_service
-          ? base::ToUpperASCII(variation_service->GetLatestCountry())
-          : std::string());
+  return GetCountryCodeFromVariations();
 }
 
 profile_metrics::BrowserProfileType ChromeAutofillClient::GetProfileType()
@@ -1172,12 +1163,7 @@ bool ChromeAutofillClient::IsAutocompleteEnabled() const {
 }
 
 bool ChromeAutofillClient::IsWalletPublicPassStorageEnabled() const {
-  account_settings::AccountSettingService* setting_service =
-      AccountSettingServiceFactory::GetForBrowserContext(GetProfile());
-  return setting_service &&
-         setting_service
-             ->GetBoolean(account_settings::kWalletPrivacyContextualSurfacing)
-             .value_or(false);
+  return autofill::IsWalletPublicPassStorageEnabled(GetProfile());
 }
 
 bool ChromeAutofillClient::IsPasswordManagerEnabled() const {

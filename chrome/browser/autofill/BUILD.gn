@@ -20,6 +20,8 @@ static_library("autofill") {
     "autofill_ai_model_executor_factory.h",
     "autofill_ai_personal_context_access_manager_factory.cc",
     "autofill_ai_personal_context_access_manager_factory.h",
+    "autofill_client_util.cc",
+    "autofill_client_util.h",
     "autofill_entity_data_manager_factory.cc",
     "autofill_entity_data_manager_factory.h",
     "autofill_field_classification_model_service_factory.cc",
@@ -424,6 +426,7 @@ source_set("unit_tests") {
   testonly = true
 
   sources = [
+    "autofill_client_util_unittest.cc",
     "automated_tests/cache_replayer_unittest.cc",
     "otp_filling_safe_browsing_checker_client_unittest.cc",
   ]
@@ -432,16 +435,34 @@ source_set("unit_tests") {
     ":autofill",
     ":test_support",
     "//base",
+    "//base/test:test_support",
+    "//chrome/browser/account_settings",
+    "//chrome/browser/personal_context",
+    "//chrome/browser/signin:identity_test_support",
     "//chrome/test:test_support",
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//chrome/test/base:testing_browser_process",
+    "//components/account_settings",
+    "//components/account_settings:test_support",
+    "//components/autofill/core/browser",
+    "//components/autofill/core/browser:test_support",
     "//components/autofill/core/browser/proto",
+    "//components/autofill/core/common:features",
+    "//components/metrics",
+    "//components/metrics:test_support",
+    "//components/personal_context/core",
+    "//components/personal_context/core:test_support",
     "//components/safe_browsing:buildflags",
     "//components/safe_browsing/core/browser/db:database_manager",
     "//components/safe_browsing/core/browser/db:sb_protocol_manager_util",
     "//components/safe_browsing/core/browser/db:test_database_manager",
     "//components/safe_browsing/core/browser/db:util",
     "//components/safe_browsing/core/browser/db:v5_get_hash_protocol_manager",
+    "//components/signin/public/base",
+    "//components/signin/public/identity_manager:test_support",
+    "//components/variations",
+    "//components/variations:test_support",
+    "//components/variations/service",
     "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",
@@ -459,10 +480,7 @@ source_set("unit_tests") {
       ":generated_find_and_fill_with_gemini_pref",
       ":generated_offers_and_loyalty_cards_pref",
       "//chrome/browser/extensions:test_support",
-      "//chrome/browser/personal_context",
-      "//components/autofill/core/browser",
       "//components/autofill/core/common",
-      "//components/personal_context/core",
       "//ui/base",
       "//ui/gfx:test_support",
     ]
@@ -483,7 +501,6 @@ source_set("unit_tests") {
     deps += [
       "//chrome/browser/sync",
       "//chrome/browser/ui/autofill",
-      "//components/account_settings:test_support",
     ]
   }
 }
