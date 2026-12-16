@@ -131,11 +131,11 @@ public class ProfileDataCacheIntegrationTest {
 
         // Adding an account triggers an onAccountsUpdated(), which caused a cache rebuild and
         // trigger onAccountsUpdated() and onProfileDataUpdated() for that account.
-        // AccountTrackerService triggers three onExtendedAccountInfoUpdated() for each added
-        // account - one for the account info, one for the avatar image, and one for the
+        // AccountTrackerService triggers two onExtendedAccountInfoUpdated() for each added
+        // account - one for the account info (including its avatar image), and one for the
         // capabilities.
         assertAccountsUpdatedCount(1);
-        assertProfileDataUpdatedCount(4);
+        assertProfileDataUpdatedCount(3);
     }
 
     @Test
@@ -149,7 +149,7 @@ public class ProfileDataCacheIntegrationTest {
         mSigninTestRule.addAccount(account);
         waitForCachedAccounts(List.of(account));
 
-        // All three onExtendedAccountInfoUpdated() calls for the new account (account info, avatar
+        // Both onExtendedAccountInfoUpdated() calls for the new account (account info with avatar
         // image, and capabilities) arrive before its refresh token and are ignored. The following
         // onRefreshTokenUpdatedForAccount() adds the account and notifies about it once.
         assertAccountsUpdatedCount(1);
@@ -175,12 +175,12 @@ public class ProfileDataCacheIntegrationTest {
         // account has been changed.
         // LARGE_ACCOUNTS_LIST_SIZE + 1 is triggered by the cache rebuild caused by
         // onAccountsUpdated.
-        // +3 is triggered by the onExtendedAccountInfoUpdated, caused by the triple notification
-        // triggered by AccountTrackerService. One notification for the newly added account, second
-        // for the account's avatar image, and third for its capabilities.
+        // +2 is triggered by the onExtendedAccountInfoUpdated, caused by the double notification
+        // triggered by AccountTrackerService. One notification for the newly added account
+        // (including its avatar image), and second for its capabilities.
         assertAccountsUpdatedCount(1);
         // TODO(crbug.com/569949003): Limit number of onProfileDataUpdated callbacks
-        assertProfileDataUpdatedCount((LARGE_ACCOUNTS_LIST_SIZE + 1) + 3);
+        assertProfileDataUpdatedCount((LARGE_ACCOUNTS_LIST_SIZE + 1) + 2);
     }
 
     @Test
@@ -197,7 +197,7 @@ public class ProfileDataCacheIntegrationTest {
         expectedAccounts.add(newAccount);
         waitForCachedAccounts(expectedAccounts);
 
-        // All three onExtendedAccountInfoUpdated() calls for the new account (account info, avatar
+        // Both onExtendedAccountInfoUpdated() calls for the new account (account info with avatar
         // image, and capabilities) arrive before its refresh token and are ignored. The following
         // onRefreshTokenUpdatedForAccount() adds the account and notifies about it once. The
         // refresh token updates of the other accounts are ignored, as they are already known.

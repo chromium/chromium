@@ -222,7 +222,7 @@ class AccountTrackerService {
   void LoadAccountImagesFromDisk();
   void SaveAccountImageToDisk(const CoreAccountId& account_id,
                               const gfx::Image& image,
-                              const std::string& image_url_with_size);
+                              std::string_view image_url_with_size);
   void OnAccountImageUpdated(const CoreAccountId& account_id,
                              const std::string& image_url_with_size,
                              bool success);
@@ -256,6 +256,15 @@ class AccountTrackerService {
   // Returns true if the child status was modified, false otherwise.
   bool UpdateAccountInfoChildStatus(AccountInfo& account_info,
                                     bool is_child_account);
+
+  // Updates the avatar image and URL on `account_info` in memory and queues an
+  // async disk write (which persists `kLastDownloadedImageURLWithSizeKey` to
+  // prefs on success only if the account already exists in prefs). Does not
+  // call `SaveToPrefs()` or `MaybeNotifyAccountUpdated()`. Callers persisting
+  // other fields via `SaveToPrefs()` must do so before calling this method.
+  void UpdateAccountImage(AccountInfo& account_info,
+                          std::string_view image_url_with_size,
+                          const gfx::Image& image);
 
   const raw_ptr<PrefService> pref_service_ = nullptr;  // Not owned.
   const base::FilePath user_data_dir_;
