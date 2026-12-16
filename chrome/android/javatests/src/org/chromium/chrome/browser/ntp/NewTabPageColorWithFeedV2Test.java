@@ -67,7 +67,7 @@ public class NewTabPageColorWithFeedV2Test {
                     FirstRunUtils.setEulaAccepted();
                 });
 
-        mFeedServer = new TestFeedServer();
+        mFeedServer = new TestFeedServer(mActivityTestRule.getProfile(/* incognito= */ false));
 
         mNtp = blankPage.loadNativeNtp().nativePageElement.value();
     }

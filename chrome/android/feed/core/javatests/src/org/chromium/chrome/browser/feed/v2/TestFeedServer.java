@@ -9,7 +9,7 @@ import org.chromium.base.Log;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.UrlUtils;
 import org.chromium.chrome.browser.preferences.Pref;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.net.test.util.WebServer;
 
@@ -28,23 +28,23 @@ public class TestFeedServer implements WebServer.RequestHandler {
     private boolean mReceivedQueryRequest;
 
     /** Serves the default synthetic feed response. */
-    public TestFeedServer() {
-        this(FEED_RESPONSE_BINARYPB_PATH);
+    public TestFeedServer(Profile profile) {
+        this(profile, FEED_RESPONSE_BINARYPB_PATH);
     }
 
     /**
+     * @param profile The profile whose prefs are overridden to point to this server.
      * @param responsePath Path, relative to the isolated test data root, of the serialized {@code
      *     feedwire.Response} to serve for feed queries.
      */
-    public TestFeedServer(String responsePath) {
+    public TestFeedServer(Profile profile, String responsePath) {
         mResponsePath = responsePath;
         try {
             mServer = new WebServer(0, false);
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {
-                        UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
-                                .setString(Pref.HOST_OVERRIDE_HOST, getBaseUrl());
-                        UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                        UserPrefs.get(profile).setString(Pref.HOST_OVERRIDE_HOST, getBaseUrl());
+                        UserPrefs.get(profile)
                                 .setString(Pref.DISCOVER_API_ENDPOINT_OVERRIDE, getBaseUrl());
                     });
             mServer.setRequestHandler(this);

@@ -130,7 +130,7 @@ public class FeedV2NewTabPageTest {
                     FirstRunUtils.setEulaAccepted();
                 });
 
-        mFeedServer = new TestFeedServer();
+        mFeedServer = new TestFeedServer(mActivityTestRule.getProfile(/* incognito= */ false));
 
         mSiteSuggestions = NewTabPageTestUtils.createFakeSiteSuggestions();
         FakeMostVisitedSites mostVisitedSites = new FakeMostVisitedSites();
