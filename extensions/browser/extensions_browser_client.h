@@ -525,7 +525,9 @@ class ExtensionsBrowserClient {
   virtual base::expected<void, ScreenshotAccessError> IsScreenshotRestricted(
       content::WebContents* web_contents) const;
 
-  // Returns true if `tab_id` exists on `browser_context`.
+  // Returns true if `tab_id` exists on `browser_context`. `browser_context`
+  // may be null (e.g. after an ExtensionFunction has been shut down); return
+  // false then.
   virtual bool IsValidTabId(content::BrowserContext* browser_context,
                             int tab_id,
                             bool include_incognito,

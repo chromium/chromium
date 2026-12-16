@@ -695,10 +695,6 @@
     "dependencies": ["manifest:page_action"],
     "contexts": ["privileged_extension"]
   },
-  "pageCapture": {
-    "dependencies": ["permission:pageCapture"],
-    "contexts": ["privileged_extension"]
-  },
   "passwordsPrivate": [{
     "dependencies": ["permission:passwordsPrivate"],
     "contexts": ["privileged_extension"]

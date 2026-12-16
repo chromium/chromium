@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/extensions/api/page_capture/page_capture_api.h"
+#include "extensions/browser/api/page_capture/page_capture_api.h"
 
 #include <memory>
 

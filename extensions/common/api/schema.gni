@@ -19,6 +19,7 @@ extensions_api_schema_files_ = [
   "management.json",
   "metrics_private.json",
   "offscreen.webidl",
+  "page_capture.json",
   "permissions.json",
   "power.webidl",
   "proxy.json",

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/extensions/api/page_capture/page_capture_api.h"
+#include "extensions/browser/api/page_capture/page_capture_api.h"
 
 #include <limits>
 #include <memory>
@@ -14,7 +14,6 @@
 #include "base/functional/bind.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/task/thread_pool.h"
-#include "chrome/browser/extensions/extension_tab_util.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "content/public/browser/blob_handle.h"
 #include "content/public/browser/browser_context.h"
@@ -24,6 +23,7 @@
 #include "content/public/common/mhtml_generation_params.h"
 #include "extensions/browser/extension_api_frame_id_map.h"
 #include "extensions/browser/extension_util.h"
+#include "extensions/browser/extensions_browser_client.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "url/gurl.h"
@@ -32,21 +32,22 @@
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
+namespace extensions {
+
 using content::BrowserThread;
 using content::WebContents;
-using extensions::PageCaptureSaveAsMHTMLFunction;
 
-namespace SaveAsMHTML = extensions::api::page_capture::SaveAsMHTML;
+namespace SaveAsMHTML = api::page_capture::SaveAsMHTML;
 
 namespace {
 
-const char kFileTooBigError[] = "The MHTML file generated is too big.";
-const char kMHTMLGenerationFailedError[] = "Failed to generate MHTML.";
-const char kTemporaryFileError[] = "Failed to create a temporary file.";
-const char kTabClosedError[] = "Cannot find the tab for this request.";
-const char kTabNavigatedError[] =
+constexpr char kFileTooBigError[] = "The MHTML file generated is too big.";
+constexpr char kMHTMLGenerationFailedError[] = "Failed to generate MHTML.";
+constexpr char kTemporaryFileError[] = "Failed to create a temporary file.";
+constexpr char kTabClosedError[] = "Cannot find the tab for this request.";
+constexpr char kTabNavigatedError[] =
     "Tab navigated before capture could complete.";
-const char kPageCaptureNotAllowed[] =
+constexpr char kPageCaptureNotAllowed[] =
     "Don't have permissions required to capture this page.";
 
 storage::ScopedFile CreateTemporaryMHTMLFile() {
@@ -60,9 +61,9 @@ storage::ScopedFile CreateTemporaryMHTMLFile() {
           {base::MayBlock(), base::TaskShutdownBehavior::BLOCK_SHUTDOWN}));
 }
 
-}  // namespace
+PageCaptureSaveAsMHTMLFunction::TestDelegate* test_delegate_ = nullptr;
 
-static PageCaptureSaveAsMHTMLFunction::TestDelegate* test_delegate_ = nullptr;
+}  // namespace
 
 PageCaptureSaveAsMHTMLFunction::PageCaptureSaveAsMHTMLFunction() = default;
 
@@ -134,14 +135,14 @@ bool PageCaptureSaveAsMHTMLFunction::CanCaptureFrame(
         extension()->permissions_data()->IsPolicyBlockedHost(check_url)) {
       return false;
     }
-    return extensions::util::AllowFileAccess(extension()->id(),
-                                             web_contents->GetBrowserContext());
+    return util::AllowFileAccess(extension()->id(),
+                                 web_contents->GetBrowserContext());
   }
 
   std::string unused_error;
   return extension()->permissions_data()->CanCaptureVisiblePage(
       check_url, sessions::SessionTabHelper::IdForTab(web_contents).id(),
-      &unused_error, extensions::CaptureRequirement::kPageCapture);
+      &unused_error, CaptureRequirement::kPageCapture);
 }
 
 bool PageCaptureSaveAsMHTMLFunction::CanCaptureCurrentPage(
@@ -237,11 +238,18 @@ void PageCaptureSaveAsMHTMLFunction::OnBlobCreated(
 }
 
 WebContents* PageCaptureSaveAsMHTMLFunction::GetWebContents() const {
+  // `browser_context()` is null once the function has been shut down, which
+  // can happen while waiting for an async step.
+  if (!browser_context()) {
+    return nullptr;
+  }
   content::WebContents* web_contents = nullptr;
-  if (!ExtensionTabUtil::GetTabById(params_->details.tab_id, browser_context(),
-                                    include_incognito_information(),
-                                    &web_contents)) {
+  if (!ExtensionsBrowserClient::Get()->IsValidTabId(
+          browser_context(), params_->details.tab_id,
+          include_incognito_information(), &web_contents)) {
     return nullptr;
   }
   return web_contents;
 }
+
+}  // namespace extensions

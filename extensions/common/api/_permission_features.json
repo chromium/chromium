@@ -609,6 +609,10 @@
     "feature_flag": "ExperimentalOmniboxLabs",
     "extension_types": [ "extension"]
   },
+  "pageCapture": {
+    "channel": "stable",
+    "extension_types": ["extension", "legacy_packaged_app"]
+  },
   "power": [{
     "channel": "stable",
     "extension_types": [ "extension", "legacy_packaged_app", "platform_app" ]

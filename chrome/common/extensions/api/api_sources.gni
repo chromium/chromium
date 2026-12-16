@@ -34,7 +34,6 @@ schema_sources_ = [
   "instance_id.json",
   "notifications.webidl",
   "omnibox.json",
-  "page_capture.json",
   "processes.idl",
   "reading_list.webidl",
   "search.idl",

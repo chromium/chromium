@@ -2,18 +2,19 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_EXTENSIONS_API_PAGE_CAPTURE_PAGE_CAPTURE_API_H_
-#define CHROME_BROWSER_EXTENSIONS_API_PAGE_CAPTURE_PAGE_CAPTURE_API_H_
+#ifndef EXTENSIONS_BROWSER_API_PAGE_CAPTURE_PAGE_CAPTURE_API_H_
+#define EXTENSIONS_BROWSER_API_PAGE_CAPTURE_PAGE_CAPTURE_API_H_
 
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 
-#include "chrome/common/extensions/api/page_capture.h"
 #include "extensions/browser/extension_api_frame_id_map.h"
 #include "extensions/browser/extension_function.h"
 #include "extensions/buildflags/buildflags.h"
+#include "extensions/common/api/page_capture.h"
 #include "storage/browser/blob/scoped_file.h"
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -70,7 +71,7 @@ class PageCaptureSaveAsMHTMLFunction : public ExtensionFunction {
   // hasn't navigated before the capture completes.
   ExtensionApiFrameIdMap::DocumentId document_id_;
 
-  std::optional<extensions::api::page_capture::SaveAsMHTML::Params> params_;
+  std::optional<api::page_capture::SaveAsMHTML::Params> params_;
 
   // The file containing the MHTML.
   storage::ScopedFile mhtml_file_;
@@ -80,4 +81,4 @@ class PageCaptureSaveAsMHTMLFunction : public ExtensionFunction {
 
 }  // namespace extensions
 
-#endif  // CHROME_BROWSER_EXTENSIONS_API_PAGE_CAPTURE_PAGE_CAPTURE_API_H_
+#endif  // EXTENSIONS_BROWSER_API_PAGE_CAPTURE_PAGE_CAPTURE_API_H_

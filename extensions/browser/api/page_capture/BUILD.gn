@@ -4,8 +4,7 @@
 
 import("//extensions/buildflags/buildflags.gni")
 
-assert(enable_extensions_core,
-       "Cannot depend on extensions because enable_extensions_core=false.")
+assert(enable_extensions_core)
 
 source_set("page_capture") {
   sources = [
@@ -14,14 +13,14 @@ source_set("page_capture") {
   ]
 
   public_deps = [
-    "//base",
-    "//chrome/common/extensions/api",
-    "//extensions/browser",
+    "//extensions/browser:browser_sources",
+    "//extensions/buildflags",
+    "//extensions/common/api",
     "//storage/browser",
   ]
 
   deps = [
-    "//chrome/browser/extensions",
+    "//base",
     "//components/sessions",
     "//content/public/browser",
     "//content/public/common",

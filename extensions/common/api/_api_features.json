@@ -602,6 +602,10 @@
     "dependencies": ["permission:offscreen"],
     "contexts": ["privileged_extension"]
   },
+  "pageCapture": {
+    "dependencies": ["permission:pageCapture"],
+    "contexts": ["privileged_extension"]
+  },
   "permissions": {
     "channel": "stable",
     "extension_types": [
