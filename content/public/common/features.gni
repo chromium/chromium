@@ -16,8 +16,9 @@ declare_args() {
   # In particular, the Desktop PDF viewer (enable_pdf) requires plugin support.
   enable_plugins = !is_android && !is_ios && !is_castos && !is_fuchsia
 
-  # Enables building a separate renderer binary. Defaults to true on Windows.
-  enable_separate_renderer_binary = is_win
+  # Enables building a separate renderer binary. Defaults to true on non-x86
+  # Windows.
+  enable_separate_renderer_binary = is_win && target_cpu != "x86"
 }
 
 # Enables the memory coordinator diagnostic APIs (e.g. for inspecting
