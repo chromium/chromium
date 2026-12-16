@@ -29,7 +29,7 @@ public final class ModalDialogFeatureMap extends FeatureMap {
             new CachedFlag(
                     sInstance, ModalDialogFeatureList.MODAL_DIALOG_LAYOUT_WITH_SYSTEM_INSETS, true);
     public static final CachedFlag sModalDialogUiPolish =
-            new CachedFlag(sInstance, ModalDialogFeatureList.MODAL_DIALOG_UI_POLISH, false);
+            new CachedFlag(sInstance, ModalDialogFeatureList.MODAL_DIALOG_UI_POLISH, true);
     public static final List<CachedFlag> sCachedFlags =
             List.of(
                     sDialogsOnLargeFormFactors,

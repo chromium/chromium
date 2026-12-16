@@ -94,8 +94,9 @@ public class AppModalPresenterUnitTest {
 
     @Test
     public void addDialogView_NonZeroSystemBarsInsets_EdgeToEdgeInactive() {
-        // expectedHorizontalMargin = expectedVerticalMargin = fixedMargin = 16.
-        int expectedHorizontalMargin = 16;
+        // Insets are ignored without edge-to-edge, and phones have no fixed horizontal margin.
+        int expectedHorizontalMargin = 0;
+        // fixedMargin = 16.
         int expectedVerticalMargin = 16;
         doTestAddViewWithSystemBarsInsets(
                 /* left= */ 25,
@@ -108,9 +109,23 @@ public class AppModalPresenterUnitTest {
     }
 
     @Test
+    @Config(qualifiers = "sw600dp")
+    public void addDialogView_NonZeroSystemBarsInsets_EdgeToEdgeInactive_Tablet() {
+        // Insets are ignored without edge-to-edge: fixedMargin = 16, lffVerticalMargin = 24.
+        doTestAddViewWithSystemBarsInsets(
+                /* left= */ 25,
+                /* top= */ 40,
+                /* right= */ 20,
+                /* bottom= */ 32,
+                /* expectedHorizontalMargin= */ 16,
+                /* expectedVerticalMargin= */ 24,
+                /* isEdgeToEdgeActive= */ false);
+    }
+
+    @Test
     public void addDialogView_NoSystemBarsInsets_EdgeToEdgeActive() {
-        // max(left, right, fixedMargin) = max(0, 0, 16) = 16.
-        int expectedHorizontalMargin = 16;
+        // Phones have no fixed horizontal margin: max(left, right) = max(0, 0) = 0.
+        int expectedHorizontalMargin = 0;
         // max(top, bottom, fixedMargin) = max(0, 0, 16) = 16.
         int expectedVerticalMargin = 16;
         doTestAddViewWithSystemBarsInsets(
@@ -124,10 +139,25 @@ public class AppModalPresenterUnitTest {
     }
 
     @Test
-    public void addDialogView_NoSystemBarsInsets_EdgeToEdgeInactive() {
+    @Config(qualifiers = "sw600dp")
+    public void addDialogView_NoSystemBarsInsets_EdgeToEdgeActive_Tablet() {
         // max(left, right, fixedMargin) = max(0, 0, 16) = 16.
-        int expectedHorizontalMargin = 16;
-        // max(top, bottom, fixedMargin) = max(0, 0, 16) = 16.
+        // max(top, bottom, lffVerticalMargin) = max(0, 0, 24) = 24.
+        doTestAddViewWithSystemBarsInsets(
+                /* left= */ 0,
+                /* top= */ 0,
+                /* right= */ 0,
+                /* bottom= */ 0,
+                /* expectedHorizontalMargin= */ 16,
+                /* expectedVerticalMargin= */ 24,
+                /* isEdgeToEdgeActive= */ true);
+    }
+
+    @Test
+    public void addDialogView_NoSystemBarsInsets_EdgeToEdgeInactive() {
+        // Phones have no fixed horizontal margin.
+        int expectedHorizontalMargin = 0;
+        // fixedMargin = 16.
         int expectedVerticalMargin = 16;
         doTestAddViewWithSystemBarsInsets(
                 /* left= */ 0,
@@ -238,7 +268,8 @@ public class AppModalPresenterUnitTest {
         mAppModalPresenter
                 .getWindowInsetsListenerForTesting()
                 .onApplyWindowInsets(new View(mActivity), mock(WindowInsetsCompat.class));
-        verifyDialogMargins(/* expectedHorizontalMargin= */ 16, /* expectedVerticalMargin= */ 32);
+        // Phones have no fixed horizontal margin, so it follows the 0 side insets.
+        verifyDialogMargins(/* expectedHorizontalMargin= */ 0, /* expectedVerticalMargin= */ 32);
         verifyDialogPadding(
                 /* expectedPaddingLeft= */ 0,
                 /* expectedPaddingTop= */ 0,
@@ -261,8 +292,8 @@ public class AppModalPresenterUnitTest {
         // Add dialog view.
         addDialogView();
 
-        // Verify dialog margins.
-        verifyDialogMargins(16, 16);
+        // Verify dialog margins. Phones have no fixed horizontal margin.
+        verifyDialogMargins(/* expectedHorizontalMargin= */ 0, /* expectedVerticalMargin= */ 16);
         verifyDialogPadding(
                 /* expectedPaddingLeft= */ 0,
                 /* expectedPaddingTop= */ 0,
@@ -282,7 +313,7 @@ public class AppModalPresenterUnitTest {
         mAppModalPresenter
                 .getWindowInsetsListenerForTesting()
                 .onApplyWindowInsets(new View(mActivity), mock(WindowInsetsCompat.class));
-        verifyDialogMargins(/* expectedHorizontalMargin= */ 16, /* expectedVerticalMargin= */ 16);
+        verifyDialogMargins(/* expectedHorizontalMargin= */ 0, /* expectedVerticalMargin= */ 16);
         verifyDialogPadding(
                 /* expectedPaddingLeft= */ 0,
                 /* expectedPaddingTop= */ 0,
@@ -328,7 +359,8 @@ public class AppModalPresenterUnitTest {
                 .getWindowInsetsListenerForTesting()
                 .onApplyWindowInsets(new View(mActivity), mock(WindowInsetsCompat.class));
 
-        verifyDialogMargins(/* expectedHorizontalMargin= */ 16, /* expectedVerticalMargin= */ 16);
+        // Phones have no fixed horizontal margin once edge-to-edge is off.
+        verifyDialogMargins(/* expectedHorizontalMargin= */ 0, /* expectedVerticalMargin= */ 16);
         verifyDialogPadding(
                 /* expectedPaddingLeft= */ 0,
                 /* expectedPaddingTop= */ 0,
@@ -351,8 +383,8 @@ public class AppModalPresenterUnitTest {
         // Add dialog view.
         addDialogView();
 
-        // Verify dialog margins.
-        verifyDialogMargins(/* expectedHorizontalMargin= */ 16, /* expectedVerticalMargin= */ 16);
+        // Verify dialog margins. Phones have no fixed horizontal margin.
+        verifyDialogMargins(/* expectedHorizontalMargin= */ 0, /* expectedVerticalMargin= */ 16);
         verifyDialogPadding(
                 /* expectedPaddingLeft= */ 0,
                 /* expectedPaddingTop= */ 0,
@@ -405,8 +437,8 @@ public class AppModalPresenterUnitTest {
                         .build();
         addDialogView();
 
-        // Verify dialog margins.
-        verifyDialogMargins(/* expectedHorizontalMargin= */ 16, /* expectedVerticalMargin= */ 16);
+        // Verify dialog margins. Phones have no fixed horizontal margin.
+        verifyDialogMargins(/* expectedHorizontalMargin= */ 0, /* expectedVerticalMargin= */ 16);
         verifyDialogPadding(
                 /* expectedPaddingLeft= */ 0,
                 /* expectedPaddingTop= */ 0,
@@ -565,9 +597,9 @@ public class AppModalPresenterUnitTest {
         // Add dialog view.
         addDialogView();
 
-        // Verify dialog margins are set to the fixed value of 16dp, when window insets are not
-        // available.
-        verifyDialogMargins(16, 16);
+        // Verify dialog margins fall back to the fixed values when window insets are not
+        // available. Phones have no fixed horizontal margin.
+        verifyDialogMargins(/* expectedHorizontalMargin= */ 0, /* expectedVerticalMargin= */ 16);
         verifyDialogPadding(
                 /* expectedPaddingLeft= */ 0,
                 /* expectedPaddingTop= */ 0,
@@ -640,47 +672,6 @@ public class AppModalPresenterUnitTest {
                 "Dialog bottom padding is incorrect.",
                 expectedPaddingBottom,
                 dialogView.getPaddingBottom());
-    }
-
-    @Test
-    @EnableFeatures(ModalDialogFeatureList.MODAL_DIALOG_UI_POLISH)
-    public void addDialogView_UiPolish_Phone_NoFixedHorizontalMargin() {
-        mAppModalPresenter.setInsetObserver(null);
-
-        addDialogView();
-
-        // The dialog view fills its window, so it is as wide as the window's background.
-        verifyDialogMargins(/* expectedHorizontalMargin= */ 0, /* expectedVerticalMargin= */ 16);
-    }
-
-    @Test
-    @EnableFeatures(ModalDialogFeatureList.MODAL_DIALOG_UI_POLISH)
-    public void addDialogView_UiPolish_Phone_EdgeToEdge_HorizontalMarginFromInsets() {
-        setupWindow(
-                WINDOW_WIDTH,
-                WINDOW_HEIGHT,
-                /* leftInset= */ 25,
-                /* topInset= */ 40,
-                /* rightInset= */ 20,
-                /* bottomInset= */ 32,
-                /* isEdgeToEdgeActive= */ true);
-
-        addDialogView();
-
-        // max(left, right) = max(25, 20) = 25; max(top, bottom, fixedMargin) = max(40, 32, 16) =
-        // 40.
-        verifyDialogMargins(/* expectedHorizontalMargin= */ 25, /* expectedVerticalMargin= */ 40);
-    }
-
-    @Test
-    @Config(qualifiers = "sw600dp")
-    @EnableFeatures(ModalDialogFeatureList.MODAL_DIALOG_UI_POLISH)
-    public void addDialogView_UiPolish_Tablet_KeepsFixedHorizontalMargin() {
-        mAppModalPresenter.setInsetObserver(null);
-
-        addDialogView();
-
-        verifyDialogMargins(/* expectedHorizontalMargin= */ 16, /* expectedVerticalMargin= */ 24);
     }
 
     @Test

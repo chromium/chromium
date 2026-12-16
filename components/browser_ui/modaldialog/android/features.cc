@@ -17,6 +17,6 @@ BASE_FEATURE(kModalDialogLayoutWithSystemInsets,
 // Enables updated modal dialog spacing, title icon sizing, close button
 // positioning, and desktop-specific padding.
 // TODO(crbug.com/552592781): Remove once the updated spacing has launched.
-BASE_FEATURE(kModalDialogUiPolish, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kModalDialogUiPolish, base::FEATURE_ENABLED_BY_DEFAULT);
 
 }  // namespace browser_ui
