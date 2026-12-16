@@ -8,7 +8,9 @@
 #include <utility>
 
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/translate/translate_bubble_model.h"
@@ -24,6 +26,7 @@
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/ime/composition_text.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/event_utils.h"
@@ -38,8 +41,9 @@
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/layout/box_layout_view.h"
-#include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/test/button_test_api.h"
+#include "ui/views/view_observer.h"
+#include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 
@@ -1240,4 +1244,97 @@ TEST_F(TranslateBubbleViewTest, FocusReturnsToSearchFieldOnReset) {
   EXPECT_FALSE(reset_button->GetEnabled());
   EXPECT_FALSE(done_button->HasFocus());
   EXPECT_TRUE(search_field->HasFocus());
+}
+
+TEST_F(TranslateBubbleViewTest, SearchAndSelectLanguageWithImeComposition) {
+  base::test::ScopedFeatureList features(translate::kTranslateLanguageSearchUI);
+  mock_model_->SetNumberOfTargetLanguages(21);
+  CreateAndShowBubble();
+  SwitchView(TranslateBubbleModel::VIEW_STATE_TARGET_LANGUAGE);
+
+  TranslateLanguageSearchView* search_view = translate_language_search_view();
+  ASSERT_TRUE(search_view);
+  views::Textfield* search_field = GetSearchField(search_view);
+  ASSERT_TRUE(search_field);
+  views::BoxLayoutView* list_view = GetListView(search_view);
+  ASSERT_TRUE(list_view);
+
+  ASSERT_TRUE(search_field->HasFocus());
+
+  // Typing with an IME produces an uncommitted composition that live-filters
+  // the language list.
+  ui::CompositionText composition;
+  composition.text = u"f";
+  search_field->SetCompositionText(composition);
+  ASSERT_TRUE(search_field->HasCompositionText());
+
+  ASSERT_EQ(list_view->children().size(), 1u);
+  HoverButton* french_button =
+      views::AsViewClass<HoverButton>(list_view->children().front());
+  ASSERT_TRUE(french_button);
+  EXPECT_EQ(french_button->GetText(), u"French");
+
+  // Moving focus to the matching language via the Down arrow blurs the search
+  // field and commits the unchanged IME composition without tearing down the
+  // list.
+  views::ViewTracker french_tracker(french_button);
+  ui::KeyEvent down_event(ui::EventType::kKeyPressed, ui::VKEY_DOWN,
+                          ui::EF_NONE);
+  bubble_->GetWidget()->OnKeyEvent(&down_event);
+
+  EXPECT_FALSE(search_field->HasCompositionText());
+  ASSERT_EQ(french_tracker.view(), french_button);
+  EXPECT_TRUE(french_button->HasFocus());
+
+  // Return focus to the search field and simulate an IME (e.g., Windows TSF or
+  // ChromeOS Ash) that alters the query during Textfield::OnBlur().
+  ui::KeyEvent up_event(ui::EventType::kKeyPressed, ui::VKEY_UP, ui::EF_NONE);
+  bubble_->GetWidget()->OnKeyEvent(&up_event);
+  ASSERT_TRUE(search_field->HasFocus());
+
+  class BlurContentsChanger : public views::ViewObserver {
+   public:
+    BlurContentsChanger(TranslateLanguageSearchView* search_view,
+                        views::Textfield* search_field)
+        : search_view_(search_view), search_field_(search_field) {
+      observation_.Observe(search_field);
+    }
+    void OnViewBlurred(views::View* observed_view) override {
+      search_view_->ContentsChanged(search_field_, u"sp");
+    }
+
+   private:
+    raw_ptr<TranslateLanguageSearchView> search_view_;
+    raw_ptr<views::Textfield> search_field_;
+    base::ScopedObservation<views::View, views::ViewObserver> observation_{
+        this};
+  };
+
+  {
+    BlurContentsChanger blur_changer(search_view, search_field);
+    bubble_->GetWidget()->OnKeyEvent(&down_event);
+
+    // Child buttons must not be synchronously destroyed while focus changes.
+    EXPECT_EQ(french_tracker.view(), french_button);
+  }
+
+  // Once the deferred task runs, the list reflects the updated query.
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return french_tracker.view() == nullptr; }));
+  ASSERT_EQ(list_view->children().size(), 1u);
+  HoverButton* spanish_button =
+      views::AsViewClass<HoverButton>(list_view->children().front());
+  ASSERT_TRUE(spanish_button);
+  EXPECT_EQ(spanish_button->GetText(), u"Spanish");
+
+  // Activating the language selects it, clears the list, and returns focus to
+  // the search field.
+  views::test::ButtonTestApi(spanish_button)
+      .NotifyClick(ui::KeyEvent(ui::EventType::kKeyPressed, ui::VKEY_RETURN,
+                                ui::DomCode::ENTER, ui::EF_NONE));
+
+  EXPECT_EQ(search_field->GetText(), u"Spanish");
+  EXPECT_TRUE(list_view->children().empty());
+  EXPECT_TRUE(search_field->HasFocus());
+  EXPECT_EQ(mock_model_->GetTargetLanguageIndex(), 10);
 }

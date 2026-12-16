@@ -6,11 +6,13 @@
 #define CHROME_BROWSER_UI_VIEWS_TRANSLATE_TRANSLATE_LANGUAGE_SEARCH_VIEW_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/textfield/textfield_controller.h"
@@ -66,6 +68,11 @@ class TranslateLanguageSearchView : public views::View,
   raw_ptr<views::Textfield> search_field_ = nullptr;
   raw_ptr<views::ScrollView> scroll_view_ = nullptr;
   raw_ptr<views::BoxLayoutView> list_view_ = nullptr;
+
+  // Last query rendered in `list_view_`, or `std::nullopt` when cleared.
+  std::optional<std::u16string> last_query_;
+
+  base::WeakPtrFactory<TranslateLanguageSearchView> weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_TRANSLATE_TRANSLATE_LANGUAGE_SEARCH_VIEW_H_
