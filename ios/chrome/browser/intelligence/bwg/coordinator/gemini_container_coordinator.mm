@@ -91,18 +91,16 @@
   if (!_sessionMetricsManager) {
     _sessionMetricsManager = [[GeminiSessionMetricsManager alloc] init];
   }
-  [_sessionMetricsManager geminiWillStart];
   GeminiBrowserAgent* geminiBrowserAgent =
       GeminiBrowserAgent::FromBrowser(self.browser);
   // TODO(crbug.com/571095367): Move source of truth back to coordinator.
   if (geminiBrowserAgent && geminiBrowserAgent->is_floaty_invoked()) {
     CHECK(_mediator, base::NotFatalUntil::M160);
     [_mediator updateWithStartupState:_startupState];
-    // TODO(crbug.com/573609932): Consider recording a separate metrics for
-    // Gemini invoked case.
-    [_sessionMetricsManager geminiStarted:_startupState.isFirstSession];
     return;
   }
+
+  [_sessionMetricsManager geminiWillStart];
 
   // `start` may be called again while a previous presentation is still pending
   // (in `prepareForPresentation` or waiting for other windows to dismiss). In

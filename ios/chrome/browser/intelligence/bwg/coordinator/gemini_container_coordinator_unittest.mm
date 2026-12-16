@@ -10,6 +10,7 @@
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/test/ios/wait_util.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
 #import "ios/chrome/browser/assistant/coordinator/assistant_container_commands.h"
@@ -18,6 +19,7 @@
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator.h"
+#import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_block_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_capabilities_manager_factory.h"
@@ -633,4 +635,42 @@ TEST_F(GeminiContainerCoordinatorTest, TestWebModalCanBeReshownAfterDismiss) {
       base_view_controller_.presentedViewController;
   EXPECT_TRUE(second_modal);
   EXPECT_NE(first_modal, second_modal);
+}
+
+// Tests that `start` records startup time for the initial container
+// presentation, but not when re-invoking an already-presented container.
+TEST_F(GeminiContainerCoordinatorTest,
+       TestStartDoesNotRecordStartupTimeOnReinvocation) {
+  id mock_container_handler =
+      OCMProtocolMock(@protocol(AssistantContainerCommands));
+  CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
+  [dispatcher startDispatchingToTarget:mock_container_handler
+                           forProtocol:@protocol(AssistantContainerCommands)];
+  OCMExpect([mock_container_handler
+      showAssistantContainerWithContent:[OCMArg any]
+                               delegate:[OCMArg any]]);
+
+  base::HistogramTester histogram_tester;
+  GeminiBrowserAgent* agent = GeminiBrowserAgent::FromBrowser(browser_.get());
+  ASSERT_TRUE(agent);
+
+  startup_state_.isFirstSession = NO;
+  [coordinator_ start];
+  ASSERT_TRUE(agent->is_floaty_invoked());
+  EXPECT_OCMOCK_VERIFY(mock_container_handler);
+  histogram_tester.ExpectTotalCount(kStartupTimeNoFirstRunHistogram, 1);
+  histogram_tester.ExpectTotalCount(kStartupTimeWithFirstRunHistogram, 0);
+
+  // Re-invoking while already presented updates the container without logging
+  // startup latency.
+  startup_state_.isFirstSession = NO;
+  [coordinator_ start];
+  startup_state_.isFirstSession = YES;
+  [coordinator_ start];
+
+  histogram_tester.ExpectTotalCount(kStartupTimeNoFirstRunHistogram, 1);
+  histogram_tester.ExpectTotalCount(kStartupTimeWithFirstRunHistogram, 0);
+
+  [coordinator_ stop];
+  [dispatcher stopDispatchingForProtocol:@protocol(AssistantContainerCommands)];
 }

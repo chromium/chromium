@@ -716,8 +716,6 @@ void GeminiBrowserAgent::SetIsShowingLiveSessionDormantSnackbar(bool showing) {
 
 void GeminiBrowserAgent::StartGeminiFlow(UIViewController* base_view_controller,
                                          GeminiStartupState* startup_state) {
-  [session_metrics_manager_ geminiWillStart];
-
   // A new flow supersedes a presentation still waiting for page context.
   CancelPendingPresentation();
 
@@ -749,9 +747,10 @@ void GeminiBrowserAgent::StartGeminiFlow(UIViewController* base_view_controller,
     ForceShowFloatyIfInvoked();
     ios::provider::UpdateGeminiViewState(
         ios::provider::GeminiViewState::kExpanded, /*animated=*/true);
-    [session_metrics_manager_ geminiStarted:startup_state.isFirstSession];
     return;
   }
+
+  [session_metrics_manager_ geminiWillStart];
 
   // `updateWithStartupState:` already updates shared tabs when the floaty is
   // invoked. For a new invocation, update shared tabs before generating and

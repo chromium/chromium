@@ -2021,6 +2021,35 @@ TEST_F(GeminiBrowserAgentTest, TestSetLastShownViewStateMetrics) {
                    "MobileGeminiFloatyExpandedToCollapsed"));
 }
 
+// Tests that `StartGeminiFlow` records startup time for an initial floaty
+// presentation, but not when re-invoking an already-invoked floaty.
+TEST_F(GeminiBrowserAgentTest,
+       TestStartGeminiFlowDoesNotRecordStartupTimeOnReinvocation) {
+  personal_profile_->GetPrefs()->SetBoolean(prefs::kIOSBwgConsent, true);
+  web_state_->SetCurrentURL(GURL("https://example.com"));
+  web_state_->SetContentsMimeType("text/html");
+  web_state_->WasShown();
+
+  base::HistogramTester histogram_tester;
+  UIViewController* base_view_controller = [[UIViewController alloc] init];
+  GeminiStartupState* startup_state = [[GeminiStartupState alloc]
+      initWithEntryPoint:gemini::EntryPoint::OverflowMenu];
+  startup_state.isFirstSession = NO;
+
+  gemini_browser_agent_->StartGeminiFlow(base_view_controller, startup_state);
+  ASSERT_TRUE(IsFloatyInvoked());
+  histogram_tester.ExpectTotalCount(kStartupTimeNoFirstRunHistogram, 1);
+  histogram_tester.ExpectTotalCount(kStartupTimeWithFirstRunHistogram, 0);
+
+  // Re-invoking while already invoked must not record startup latency.
+  gemini_browser_agent_->StartGeminiFlow(base_view_controller, startup_state);
+  startup_state.isFirstSession = YES;
+  gemini_browser_agent_->StartGeminiFlow(base_view_controller, startup_state);
+
+  histogram_tester.ExpectTotalCount(kStartupTimeNoFirstRunHistogram, 1);
+  histogram_tester.ExpectTotalCount(kStartupTimeWithFirstRunHistogram, 0);
+}
+
 // Test fixture for the browser actuation capability that `GeminiBrowserAgent`
 // sends to Gemini in the startup configuration.
 class GeminiBrowserAgentActuationTest : public PlatformTest {
