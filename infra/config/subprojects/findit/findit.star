@@ -17,8 +17,15 @@ luci.bucket(
         ),
         luci.binding(
             roles = "role/buildbucket.triggerer",
+            users = [
+                "luci-bisection-dev@appspot.gserviceaccount.com",
+                "luci-bisection@appspot.gserviceaccount.com",
+                "luci-scheduler@appspot.gserviceaccount.com",
+            ],
+        ),
+        luci.binding(
+            roles = "role/buildbucket.limitedTriggerer",
             groups = "findit-tryjob-access",
-            users = "luci-scheduler@appspot.gserviceaccount.com",
         ),
     ],
 )
