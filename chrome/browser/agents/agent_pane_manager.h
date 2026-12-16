@@ -32,6 +32,7 @@
 #include "url/gurl.h"
 
 class BrowserWindowInterface;
+class TabStripModel;
 
 namespace content {
 class WebContents;
@@ -44,6 +45,9 @@ enum class AgentPaneMode {
   // Docked in a window's side panel and bound to one or more target tabs.
   // The `WebContents` is owned by `AgentPaneManager`.
   kCobrowse,
+  // Promoted to a normal tab in a browser window's tab strip. The
+  // `WebContents` is owned by that window's `TabStripModel`.
+  kTab,
   // Live `WebContents` owned by `AgentPaneManager`, not attached to any side
   // panel or tab strip.
   kHidden,
@@ -53,10 +57,10 @@ enum class AgentPaneMode {
 
 // Reason an agent pane's presentation state changed.
 enum class AgentPaneChangeReason {
-  // Triggered by an extension API call (`bindToTabs`, `closePane`, or agent
-  // unload).
+  // Triggered by an extension API call (`bindToTabs`, `showAsTab`, `closePane`,
+  // or agent unload).
   kApi,
-  // Triggered directly by the user (e.g. closing the side panel).
+  // Triggered directly by the user (e.g. closing the side panel or tab).
   kUserAction,
   // Another pane was bound to one or more of this pane's target tabs,
   // displacing this pane's binding.
@@ -74,15 +78,17 @@ struct AgentPaneInfo {
 
   friend bool operator==(const AgentPaneInfo&, const AgentPaneInfo&) = default;
 
-  // Opaque, stable identifier across presentation transitions for the lifetime
-  // of the pane.
+  // Opaque, stable identifier across `kCobrowse` <-> `kTab` <-> `kHidden`
+  // transitions for the lifetime of the pane.
   std::string pane_id;
   extensions::ExtensionId agent_id;
   std::optional<std::string> conversation_id;
   GURL url;
   AgentPaneMode mode = AgentPaneMode::kHidden;
-  // Set when `mode` is `kCobrowse`; unset for `kHidden`/`kClosed`.
+  // Set when `mode` is `kCobrowse` or `kTab`; unset for `kHidden`/`kClosed`.
   std::optional<SessionID> window_id;
+  // Set only when `mode` is `kTab`.
+  tabs::TabHandle tab;
   // Bound tabs when `mode` is `kCobrowse`; empty otherwise.
   std::vector<tabs::TabHandle> target_tabs;
 };
@@ -122,7 +128,44 @@ struct CreatePaneOptions {
   AgentPaneMode mode = AgentPaneMode::kHidden;
   // Required (non-empty, single normal window) when `mode` is `kCobrowse`.
   std::vector<tabs::TabHandle> target_tabs;
+  // Required (normal window of the same profile) when `mode` is `kTab`.
+  raw_ptr<BrowserWindowInterface> window = nullptr;
+  // Used when `mode` is `kTab`.
+  bool active = true;
   std::optional<std::string> conversation_id;
+};
+
+// Options for `AgentPaneManager::CreatePaneFromTab()`.
+struct CreatePaneFromTabOptions {
+  CreatePaneFromTabOptions();
+  CreatePaneFromTabOptions(const CreatePaneFromTabOptions&);
+  CreatePaneFromTabOptions& operator=(const CreatePaneFromTabOptions&);
+  CreatePaneFromTabOptions(CreatePaneFromTabOptions&&) noexcept;
+  CreatePaneFromTabOptions& operator=(CreatePaneFromTabOptions&&) noexcept;
+  ~CreatePaneFromTabOptions();
+
+  // Required (non-empty, single normal window, excluding the claimed source
+  // tab). These are the user's browsing tabs to dock beside and may be on any
+  // URL.
+  std::vector<tabs::TabHandle> target_tabs;
+  std::optional<std::string> conversation_id;
+};
+
+// Options for `AgentPaneManager::ShowAsTab()`.
+struct ShowAsTabOptions {
+  ShowAsTabOptions();
+  ShowAsTabOptions(const ShowAsTabOptions&);
+  ShowAsTabOptions& operator=(const ShowAsTabOptions&);
+  ~ShowAsTabOptions();
+
+  // Target normal window. If null, defaults to the pane's current window (when
+  // `kCobrowse` or `kTab`). Required when promoting a `kHidden` pane.
+  raw_ptr<BrowserWindowInterface> window = nullptr;
+  // Optional tab-strip insertion index; appends when unset.
+  std::optional<int> index;
+  // Whether to activate the tab within its `TabStripModel`. Does not activate
+  // or focus the browser window itself.
+  bool active = true;
 };
 
 // Filter for `AgentPaneManager::GetPanes()`. Unset fields match any value.
@@ -145,16 +188,19 @@ struct PaneFilter {
 // panes.
 //
 // Each pane represents one live `WebContents` keyed by an opaque `pane_id`.
-// This manager sequences side-panel detach and sync operations directly on
+// This manager transfers `WebContents` between its own ownership (`kCobrowse`
+// / `kHidden`) and a browser window's `TabStripModel` (`kTab`) without
+// reloading, directly sequences side-panel detach and sync calls on
 // window-scoped `AgentPaneHost` instances, and notifies pure `Observer`s only
-// after state updates and host updates are complete.
+// after state and host updates complete.
 class AgentPaneManager : public ProfileObserver {
  public:
   // Pure observation interface for pane creation and presentation transitions.
   // Observers must not trigger side effects back into `AgentPaneManager`.
   class Observer : public base::CheckedObserver {
    public:
-    // Called after a new pane is created via `CreatePane()`.
+    // Called after a new pane is created via `CreatePane()` or
+    // `CreatePaneFromTab()`.
     virtual void OnPaneCreated(const AgentPaneInfo& pane) {}
 
     // Called whenever a pane's presentation state or target-tab bindings
@@ -176,21 +222,46 @@ class AgentPaneManager : public ProfileObserver {
   // new `WebContents` (e.g., to attach tab/extension helpers).
   void SetWebContentsCreatedHook(WebContentsHook hook);
 
+  // Sets an optional hook invoked immediately after a tab's `WebContents` is
+  // detached from its `TabStripModel` for docking into the side panel (e.g., to
+  // close an attached DevTools window).
+  void SetWebContentsWillDockHook(WebContentsHook hook);
+
   // Creates a new pane owned by `agent_id`. `options.url` must satisfy
   // `IsUrlAllowedForAgent()`. Returns an error string on validation failure.
   base::expected<AgentPaneInfo, std::string> CreatePane(
       const extensions::ExtensionId& agent_id,
       CreatePaneOptions options);
 
+  // Claims an existing normal browser tab (`source_tab`) whose URL satisfies
+  // `IsUrlAllowedForAgent()` (e.g., an already-open `claude.ai` tab) into a
+  // managed `kCobrowse` pane docked beside `options.target_tabs` (which may be
+  // on any URL) without reloading its `WebContents`.
+  base::expected<AgentPaneInfo, std::string> CreatePaneFromTab(
+      const extensions::ExtensionId& agent_id,
+      tabs::TabHandle source_tab,
+      CreatePaneFromTabOptions options);
+
   // Replaces `pane_id`'s bound target tabs atomically. Passing an empty vector
   // unbinds the pane and transitions it to `kHidden` while keeping its
-  // `WebContents` alive. All `target_tabs` must belong to one normal window.
+  // `WebContents` alive. If `pane_id` is currently in `kTab` mode, transfers
+  // its `WebContents` out of the tab strip without reloading and prunes its
+  // navigation history. All `target_tabs` must belong to one normal window.
   // Any other pane previously bound to a tab in `target_tabs` is displaced and
   // notified with `AgentPaneChangeReason::kBindingReplaced`.
   base::expected<AgentPaneInfo, std::string> BindToTabs(
       const extensions::ExtensionId& agent_id,
       std::string_view pane_id,
       std::vector<tabs::TabHandle> target_tabs);
+
+  // Promotes `pane_id` to a normal tab in `options.window` (or its current
+  // window) without reloading its `WebContents`. If already in `kTab` mode,
+  // activates/moves it within its window (when `options.active` is true) or
+  // transfers the tab to `options.window`.
+  base::expected<AgentPaneInfo, std::string> ShowAsTab(
+      const extensions::ExtensionId& agent_id,
+      std::string_view pane_id,
+      ShowAsTabOptions options);
 
   // Closes and destroys `pane_id` owned by `agent_id`, emitting
   // `AgentPaneMode::kClosed` with `AgentPaneChangeReason::kApi`.
@@ -220,8 +291,10 @@ class AgentPaneManager : public ProfileObserver {
   // Returns the live `WebContents` for `pane_id`, or nullptr if not found.
   content::WebContents* GetWebContents(std::string_view pane_id) const;
 
-  // Closes all panes owned by `agent_id` (e.g., when the agent extension is
-  // unloaded).
+  // Removes all panes owned by `agent_id` (e.g., when the agent extension is
+  // unloaded). Closes owned (`kCobrowse`/`kHidden`) panes and extension-URL
+  // `kTab` panes, while untracking non-extension `kTab` tabs without closing
+  // the user's open web tab.
   void RemovePanesForAgent(const extensions::ExtensionId& agent_id);
 
   // Tears down all owned `WebContents` and clears tracking state without
@@ -240,15 +313,17 @@ class AgentPaneManager : public ProfileObserver {
   static bool IsUrlAllowedForAgent(const Agent& agent, const GURL& url);
 
  private:
+  class PaneWebContentsObserver;
   struct PaneEntry;
 
   // Validates that every tab in `target_tabs` exists in the same eligible
-  // normal browser window of `profile_`. Returns that window and deduplicated
-  // handles.
+  // normal browser window of `profile_` and is not `excluded_tab`. Returns that
+  // window and deduplicated handles.
   base::expected<
       std::pair<BrowserWindowInterface*, std::vector<tabs::TabHandle>>,
       std::string>
-  ValidateTargetTabs(const std::vector<tabs::TabHandle>& target_tabs) const;
+  ValidateTargetTabs(const std::vector<tabs::TabHandle>& target_tabs,
+                     tabs::TabHandle excluded_tab) const;
 
   // Validates that `window` is a live normal window of `profile_` with an
   // editable, non-closing tab strip.
@@ -274,8 +349,29 @@ class AgentPaneManager : public ProfileObserver {
   // pane while guarding against reentrant calls back into `AgentPaneManager`.
   void SyncHost(BrowserWindowInterface* window);
 
+  // Detaches `tab` from `source_strip` for docking into the side panel, runs
+  // the dock hook, prunes navigation history, and sets the tab view type.
+  std::unique_ptr<content::WebContents> DetachTabForDocking(
+      TabStripModel& source_strip,
+      tabs::TabHandle tab);
+
+  // Transitions `entry` out of `kCobrowse` into `kHidden` by clearing bound
+  // tabs and cobrowse window state and detaching from its `AgentPaneHost`.
+  void LeaveCobrowse(PaneEntry& entry);
+
+  // Handles `ShowAsTab()` when `entry` is already in `kTab` mode, activating,
+  // reordering, or moving the tab to `target_window`.
+  base::expected<AgentPaneInfo, std::string> UpdateOrMoveHostedTab(
+      PaneEntry& entry,
+      BrowserWindowInterface* target_window,
+      const ShowAsTabOptions& options);
+
   // Builds a snapshot `AgentPaneInfo` for `entry`.
   AgentPaneInfo BuildPaneInfo(const PaneEntry& entry) const;
+
+  // Builds a terminal `kClosed` snapshot `AgentPaneInfo` for `entry`.
+  AgentPaneInfo BuildClosedPaneInfo(const PaneEntry& entry,
+                                    const GURL& url) const;
 
   // Unbinds any existing panes (other than `skip_pane_id`) from `target_tabs`,
   // detaching their `WebContents` from their `AgentPaneHost` if they leave
@@ -294,14 +390,20 @@ class AgentPaneManager : public ProfileObserver {
   void InstallBoundTabs(PaneEntry& entry,
                         const std::vector<tabs::TabHandle>& target_tabs);
 
-  // Shared close helper used by `ClosePane()`, `ClosePaneFromUserAction()`, and
-  // `RemovePanesForAgent()`.
+  // Shared close/untrack helper used by `ClosePane()`,
+  // `ClosePaneFromUserAction()`, and `RemovePanesForAgent()`.
   bool ClosePaneInternal(std::string_view pane_id,
-                         AgentPaneChangeReason reason);
+                         AgentPaneChangeReason reason,
+                         bool close_hosted_tab);
+
+  // Handles an externally owned (`kTab`) `WebContents` being destroyed while
+  // still tracked by `AgentPaneManager`.
+  void OnHostedWebContentsDestroyed(const std::string& pane_id);
 
   const raw_ptr<Profile> profile_;
   AgentLookup agent_lookup_;
   WebContentsHook web_contents_created_hook_;
+  WebContentsHook web_contents_will_dock_hook_;
   base::ScopedObservation<Profile, ProfileObserver> profile_observation_{this};
 
   uint64_t next_creation_seq_ = 1;
