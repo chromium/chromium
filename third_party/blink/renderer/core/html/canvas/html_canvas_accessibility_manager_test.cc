@@ -93,6 +93,17 @@ class HTMLCanvasAccessibilityManagerTest : public PageTestBase {
   Persistent<HTMLCanvasElement> canvas_element_;
 };
 
+class HTMLCanvasAccessibilityManagerEnabledTest
+    : public HTMLCanvasAccessibilityManagerTest {
+ public:
+  HTMLCanvasAccessibilityManagerEnabledTest() {
+    feature_list_.InitAndEnableFeature(::features::kAccessibilityCanvas);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
 TEST_F(HTMLCanvasAccessibilityManagerTest, NoAccessibilityService) {
   SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
 
@@ -214,10 +225,8 @@ TEST_F(HTMLCanvasAccessibilityManagerTest, NeedsA11ySupport) {
       HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport, 1);
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerTest,
+TEST_F(HTMLCanvasAccessibilityManagerEnabledTest,
        TextRunsCountNotRecordedWhenSupportNotNeeded) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
   base::HistogramTester histogram_tester;
   SetUpCanvas(
       "<body><canvas id='c' width=300 height=200 "
@@ -234,12 +243,10 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
 namespace {
 
 class HTMLCanvasAccessibilityManagerTextRunsUmaTest
-    : public HTMLCanvasAccessibilityManagerTest,
+    : public HTMLCanvasAccessibilityManagerEnabledTest,
       public testing::WithParamInterface<size_t> {};
 
 TEST_P(HTMLCanvasAccessibilityManagerTextRunsUmaTest, RecordsSample) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
   base::HistogramTester histogram_tester;
   SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
   canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
@@ -343,83 +350,8 @@ TEST_F(HTMLCanvasAccessibilityManagerTest, InitiallyIgnoredBecomesVisible) {
             HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
 }
 
-class HTMLCanvasAccessibilityManagerCaptureTest
-    : public HTMLCanvasAccessibilityManagerTest {
- public:
-  void SetUp() override {
-    HTMLCanvasAccessibilityManagerTest::SetUp();
-    feature_list_.InitAndEnableFeature(::features::kAccessibilityCanvas);
-    SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
-    canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
-    WaitForAccessibilityManagerUpdate();
-
-    manager_ = canvas_element_->GetAccessibilityManagerForTesting();
-    ASSERT_TRUE(manager_);
-    ASSERT_TRUE(manager_->ShouldCaptureRenderedTextForTesting());
-  }
-
- protected:
-  base::test::ScopedFeatureList feature_list_;
-  Persistent<HTMLCanvasAccessibilityManager> manager_;
-};
-
-TEST_F(HTMLCanvasAccessibilityManagerCaptureTest,
-       RecordTextRunsVerticalSorting) {
-  // "World" is lower (larger Y) so it should come second.
-  manager_->RecordRenderedText("World", gfx::RectF(0, 50, 100, 20), 12.0f);
-  // "Hello" is higher (smaller Y) so it should come first.
-  manager_->RecordRenderedText("Hello", gfx::RectF(0, 0, 100, 20), 12.0f);
-  manager_->UpdateAnnotation();
-  EXPECT_EQ(manager_->CanvasAnnotation(), "Hello World");
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerCaptureTest,
-       RecordTextRunsHorizontalSorting) {
-  manager_->RecordRenderedText("World", gfx::RectF(0, 50, 100, 20), 12.0f);
-  // "Again" is to the right of "World" (bounds.x() = 110) on the same line.
-  manager_->RecordRenderedText("Again", gfx::RectF(110, 50, 100, 20), 12.0f);
-  manager_->UpdateAnnotation();
-  EXPECT_EQ(manager_->CanvasAnnotation(), "World Again");
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerCaptureTest, RecordTextRunsOverwrite) {
-  manager_->RecordRenderedText("Hello", gfx::RectF(0, 0, 100, 20), 12.0f);
-  // Recording text in a sufficiently overlapping area should overwrite the
-  // existing run.
-  manager_->RecordRenderedText("Hi", gfx::RectF(0, 0, 100, 20), 12.0f);
-  manager_->UpdateAnnotation();
-  EXPECT_EQ(manager_->CanvasAnnotation(), "Hi");
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerCaptureTest, RecordTextRunsClearRegion) {
-  manager_->RecordRenderedText("Hi", gfx::RectF(0, 0, 100, 20), 12.0f);
-  manager_->RecordRenderedText("World", gfx::RectF(0, 50, 100, 20), 12.0f);
-  manager_->RecordRenderedText("Again", gfx::RectF(110, 50, 100, 20), 12.0f);
-  manager_->UpdateAnnotation();
-  ASSERT_EQ(manager_->CanvasAnnotation(), "Hi World Again");
-
-  // This rect intersects mainly with the "World" run (at Y=50).
-  manager_->ClearRenderedText(gfx::RectF(-10, 40, 120, 30));
-  manager_->UpdateAnnotation();
-  EXPECT_EQ(manager_->CanvasAnnotation(), "Hi Again");
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerCaptureTest, RecordTextRunsFullClear) {
-  manager_->RecordRenderedText("Hi", gfx::RectF(0, 0, 100, 20), 12.0f);
-  manager_->RecordRenderedText("Again", gfx::RectF(110, 50, 100, 20), 12.0f);
-  manager_->UpdateAnnotation();
-  ASSERT_EQ(manager_->CanvasAnnotation(), "Hi Again");
-
-  manager_->ClearRenderedText();
-  manager_->UpdateAnnotation();
-  EXPECT_TRUE(manager_->CanvasAnnotation().empty());
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerTest,
+TEST_F(HTMLCanvasAccessibilityManagerEnabledTest,
        EnsureAccessibilityManagerEarlyDrawing) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
-
   // Enable accessibility complete mode.
   AXContext ax_context(GetDocument(), ui::kAXModeComplete);
   ASSERT_TRUE(GetDocument().ExistingAXObjectCache());
@@ -486,11 +418,10 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
 }
 
 class HTMLCanvasAccessibilityManagerAnnotationTest
-    : public HTMLCanvasAccessibilityManagerTest {
+    : public HTMLCanvasAccessibilityManagerEnabledTest {
  public:
   void SetUp() override {
-    HTMLCanvasAccessibilityManagerTest::SetUp();
-    feature_list_.InitAndEnableFeature(::features::kAccessibilityCanvas);
+    HTMLCanvasAccessibilityManagerEnabledTest::SetUp();
     ax_context_ =
         std::make_unique<AXContext>(GetDocument(), ui::kAXModeComplete);
     SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
@@ -500,6 +431,7 @@ class HTMLCanvasAccessibilityManagerAnnotationTest
     manager_ = canvas_element_->GetAccessibilityManagerForTesting();
     ASSERT_TRUE(manager_);
     ASSERT_TRUE(manager_->NeedsA11ySupport());
+    ASSERT_TRUE(manager_->ShouldCaptureRenderedTextForTesting());
   }
 
   void TearDown() override {
@@ -507,7 +439,7 @@ class HTMLCanvasAccessibilityManagerAnnotationTest
     if (canvas_element_) {
       canvas_element_->UnregisterPlaceholderCanvas();
     }
-    HTMLCanvasAccessibilityManagerTest::TearDown();
+    HTMLCanvasAccessibilityManagerEnabledTest::TearDown();
     CanvasRenderingContext::GetCanvasPerformanceMonitor().ResetForTesting();
   }
 
@@ -538,11 +470,63 @@ class HTMLCanvasAccessibilityManagerAnnotationTest
   }
 
  protected:
-  base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<AXContext> ax_context_;
   Persistent<HTMLCanvasAccessibilityManager> manager_;
   std::unique_ptr<TestWebGraphicsSharedImageInterfaceProvider> sii_provider_;
 };
+
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
+       RecordTextRunsVerticalSorting) {
+  // "World" is lower (larger Y) so it should come second.
+  manager_->RecordRenderedText("World", gfx::RectF(0, 50, 100, 20), 12.0f);
+  // "Hello" is higher (smaller Y) so it should come first.
+  manager_->RecordRenderedText("Hello", gfx::RectF(0, 0, 100, 20), 12.0f);
+  manager_->UpdateAnnotation();
+  EXPECT_EQ(manager_->CanvasAnnotation(), "Hello World");
+}
+
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
+       RecordTextRunsHorizontalSorting) {
+  manager_->RecordRenderedText("World", gfx::RectF(0, 50, 100, 20), 12.0f);
+  // "Again" is to the right of "World" (bounds.x() = 110) on the same line.
+  manager_->RecordRenderedText("Again", gfx::RectF(110, 50, 100, 20), 12.0f);
+  manager_->UpdateAnnotation();
+  EXPECT_EQ(manager_->CanvasAnnotation(), "World Again");
+}
+
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest, RecordTextRunsOverwrite) {
+  manager_->RecordRenderedText("Hello", gfx::RectF(0, 0, 100, 20), 12.0f);
+  // Recording text in a sufficiently overlapping area should overwrite the
+  // existing run.
+  manager_->RecordRenderedText("Hi", gfx::RectF(0, 0, 100, 20), 12.0f);
+  manager_->UpdateAnnotation();
+  EXPECT_EQ(manager_->CanvasAnnotation(), "Hi");
+}
+
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
+       RecordTextRunsClearRegion) {
+  manager_->RecordRenderedText("Hi", gfx::RectF(0, 0, 100, 20), 12.0f);
+  manager_->RecordRenderedText("World", gfx::RectF(0, 50, 100, 20), 12.0f);
+  manager_->RecordRenderedText("Again", gfx::RectF(110, 50, 100, 20), 12.0f);
+  manager_->UpdateAnnotation();
+  ASSERT_EQ(manager_->CanvasAnnotation(), "Hi World Again");
+
+  // This rect intersects mainly with the "World" run (at Y=50).
+  manager_->ClearRenderedText(gfx::RectF(-10, 40, 120, 30));
+  manager_->UpdateAnnotation();
+  EXPECT_EQ(manager_->CanvasAnnotation(), "Hi Again");
+}
+
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest, RecordTextRunsFullClear) {
+  manager_->RecordRenderedText("Hi", gfx::RectF(0, 0, 100, 20), 12.0f);
+  manager_->RecordRenderedText("Again", gfx::RectF(110, 50, 100, 20), 12.0f);
+  manager_->UpdateAnnotation();
+  ASSERT_EQ(manager_->CanvasAnnotation(), "Hi Again");
+
+  manager_->ClearRenderedText();
+  manager_->UpdateAnnotation();
+  EXPECT_TRUE(manager_->CanvasAnnotation().empty());
+}
 
 TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
        AnnotationTriggerFromEmptyTextRuns) {
@@ -742,7 +726,7 @@ TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
   canvas_element_->PostFinalizeFrame(FlushReason::kOther);
   ASSERT_FALSE(manager_->IsAnnotationTimerActiveForTesting());
 
-  // Same-origin Basic Mode text drawn via fillText/strokeText remains
+  // Same-origin captured 2D text drawn via fillText/strokeText remains
   // functional on a tainted canvas without scheduling annotation.
   manager_->RecordRenderedText("Label", gfx::RectF(0, 0, 100, 20), 12.0f);
   manager_->UpdateAnnotation();
@@ -875,11 +859,8 @@ TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
   EXPECT_TRUE(cache.IsDirty());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerTest,
+TEST_F(HTMLCanvasAccessibilityManagerEnabledTest,
        AnnotationTriggeredOnAccessibilityEnabledLater) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
-
   // Set up canvas without accessibility active initially.
   SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
 
@@ -902,10 +883,8 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
   EXPECT_TRUE(manager->IsAnnotationTimerActiveForTesting());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerTest,
+TEST_F(HTMLCanvasAccessibilityManagerEnabledTest,
        PreCreatedManagerForUkmStillInitializesWhenAXEnabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
   base::HistogramTester histogram_tester;
 
   SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
@@ -1026,11 +1005,8 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
   EXPECT_FALSE(canvas_element_->ShouldCaptureRenderedText());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerTest,
+TEST_F(HTMLCanvasAccessibilityManagerEnabledTest,
        CanvasAnnotationClearedOnHeuristicExit) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
-
   SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
   canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
   WaitForAccessibilityManagerUpdate();
@@ -1075,11 +1051,8 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
             HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerTest,
+TEST_F(HTMLCanvasAccessibilityManagerEnabledTest,
        OffscreenCanvasStandaloneDoesNotCaptureText) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
-
   auto* offscreen = OffscreenCanvas::Create(
       ToScriptStateForMainWorld(GetDocument().GetFrame()), 300, 200);
   EXPECT_FALSE(offscreen->HasPlaceholderCanvas());
@@ -1145,42 +1118,41 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
 
   canvas_element_->PostFinalizeFrame(FlushReason::kOther);
   EXPECT_FALSE(cache->IsDirty());
+
+  // Tainting the canvas must also skip marking the cache dirty when the
+  // feature flag is disabled.
+  canvas_element_->SetOriginTainted();
+  EXPECT_FALSE(cache->IsDirty());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerCaptureTest,
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
        UpdateAnnotationMarksDirtyOnlyWhenChanged) {
-  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
-  AXObjectCache* cache = GetDocument().ExistingAXObjectCache();
-  ASSERT_NE(cache, nullptr);
-
-  cache->UpdateAXForAllDocuments();
-  ASSERT_FALSE(cache->IsDirty());
+  AXObjectCache& cache = FlushAXObjectCache();
 
   // Updating with empty text runs when the annotation is already empty should
   // not mark the accessibility cache dirty.
   manager_->UpdateAnnotation();
-  EXPECT_FALSE(cache->IsDirty());
+  EXPECT_FALSE(cache.IsDirty());
 
   // Updating with a new text run changes the annotation and marks the element
   // dirty.
   manager_->RecordRenderedText("Hello", gfx::RectF(0, 0, 100, 20), 12.0f);
   manager_->UpdateAnnotation();
   EXPECT_EQ(manager_->CanvasAnnotation(), "Hello");
-  EXPECT_TRUE(cache->IsDirty());
+  EXPECT_TRUE(cache.IsDirty());
 
   // Subsequent updates with identical text runs should not mark the element
   // dirty again.
-  cache->UpdateAXForAllDocuments();
-  ASSERT_FALSE(cache->IsDirty());
+  FlushAXObjectCache();
   manager_->UpdateAnnotation();
-  EXPECT_FALSE(cache->IsDirty());
+  EXPECT_FALSE(cache.IsDirty());
 
   // Clearing text runs transitions the annotation back to empty and marks the
   // element dirty.
   manager_->ClearRenderedText();
   manager_->UpdateAnnotation();
   EXPECT_TRUE(manager_->CanvasAnnotation().empty());
-  EXPECT_TRUE(cache->IsDirty());
+  EXPECT_TRUE(cache.IsDirty());
 }
 
 TEST_F(HTMLCanvasAccessibilityManagerTest, HasAriaDetailsAndRoleDescription) {
@@ -1296,9 +1268,8 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
             HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerTest, ManagedByApplicationPositive) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
+TEST_F(HTMLCanvasAccessibilityManagerEnabledTest,
+       ManagedByApplicationPositive) {
   AXContext ax_context(GetDocument(), ui::kAXModeComplete);
 
   // Case 1: role="application" ancestor + offscreen aria-live + offscreen
@@ -1351,14 +1322,12 @@ struct ManagedByApplicationNegativeTestCase {
 };
 
 class HTMLCanvasAccessibilityManagerManagedByApplicationNegativeTest
-    : public HTMLCanvasAccessibilityManagerTest,
+    : public HTMLCanvasAccessibilityManagerEnabledTest,
       public testing::WithParamInterface<ManagedByApplicationNegativeTestCase> {
 };
 
 TEST_P(HTMLCanvasAccessibilityManagerManagedByApplicationNegativeTest,
        NeedsA11ySupport) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
   AXContext ax_context(GetDocument(), ui::kAXModeComplete);
 
   SetUpCanvas(GetParam().html);
@@ -1448,10 +1417,8 @@ INSTANTIATE_TEST_SUITE_P(
 
 }  // namespace
 
-TEST_F(HTMLCanvasAccessibilityManagerTest,
+TEST_F(HTMLCanvasAccessibilityManagerEnabledTest,
        ManagedByApplicationDynamicMechanismUpdate) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
   AXContext ax_context(GetDocument(), ui::kAXModeComplete);
 
   SetUpCanvas(R"(
