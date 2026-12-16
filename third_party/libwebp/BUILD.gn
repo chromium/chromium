@@ -767,7 +767,6 @@ if (current_toolchain == host_toolchain) {
       ":libwebp",
       ":libwebp_sharpyuv",
       ":libwebp_webp",
-      "//base",
       "//build/win:default_exe_manifest",
     ]
     configs += [ ":libwebp_config" ]
