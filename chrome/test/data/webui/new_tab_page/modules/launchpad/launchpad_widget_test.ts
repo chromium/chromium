@@ -201,8 +201,8 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     assertFalse(isVisible(module.$.updatedText));
     assertFalse(isVisible(module.$.errorStatus));
 
-    assertTrue(isVisible(module.$.greeting));
-    assertEquals('You’re all caught up', normalizeText(module.$.greeting));
+    assertFalse(isVisible(module.$.greetingRow));
+    assertFalse(isVisible(module.$.greeting));
     assertTrue(isVisible(module.$.emptyStateCard));
     assertEquals(
         'No pending to-dos right now', normalizeText(module.$.emptyStateTitle));
@@ -213,20 +213,18 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     assertFalse(isVisible(module.$.generatingCard));
     assertFalse(isVisible(module.$.taskList));
 
-    // Populated userGivenName from loadTimeData is trimmed into greeting.
+    // Populated or blank userGivenName keeps greeting hidden in zero state.
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({userGivenName: '  Camille  '});
     const namedModule = await createLaunchpadWidget();
-    assertEquals(
-        'Hi Camille 👋 You’re all caught up',
-        normalizeText(namedModule.$.greeting));
+    assertFalse(isVisible(namedModule.$.greetingRow));
+    assertFalse(isVisible(namedModule.$.greeting));
 
-    // Whitespace-only userGivenName falls back to anonymous greeting.
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({userGivenName: '   '});
     const blankNameModule = await createLaunchpadWidget();
-    assertEquals(
-        'You’re all caught up', normalizeText(blankNameModule.$.greeting));
+    assertFalse(isVisible(blankNameModule.$.greetingRow));
+    assertFalse(isVisible(blankNameModule.$.greeting));
   });
 
   test(
@@ -347,10 +345,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         await usageFired;
 
         await pushTasks([]);
-        assertTrue(isVisible(namedModule.$.greeting));
-        assertEquals(
-            'Hi Camille 👋 You’re all caught up',
-            normalizeText(namedModule.$.greeting));
+        assertFalse(isVisible(namedModule.$.greeting));
         assertTrue(isVisible(namedModule.$.emptyStateCard));
         assertFalse(isVisible(namedModule.$.taskList));
       });
@@ -838,7 +833,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         getTasksResolver.reject(new Error('Mojo failure'));
         await microtasksFinished();
         assertTrue(isVisible(module.$.headerActions));
-        assertTrue(isVisible(module.$.greeting));
+        assertFalse(isVisible(module.$.greeting));
         assertTrue(isVisible(module.$.emptyStateCard));
         assertFalse(isVisible(module.$.generatingCard));
         assertTrue(isVisible(module.$.errorStatus));
@@ -2182,7 +2177,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         ];
         await pushTasks(allResolvedTasks);
 
-        assertEquals('You’re all caught up', normalizeText(module.$.greeting));
+        assertFalse(isVisible(module.$.greeting));
         assertTrue(isVisible(module.$.emptyStateCard));
         assertFalse(isVisible(module.$.taskList));
       });
@@ -2795,7 +2790,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
       document.body.innerHTML = window.trustedTypes!.emptyHTML;
       loadTimeData.overrideValues({launchpadFeedbackUrl: url});
       const module = await createLaunchpadWidget();
-      assertTrue(isVisible(module.$.greetingRow));
+      assertFalse(isVisible(module.$.greetingRow));
       assertFalse(isVisible(module.$.feedbackLink));
     }
   });
@@ -2826,10 +2821,17 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     assertFalse(isVisible(module.$.greetingRow));
     assertFalse(isVisible(module.$.feedbackLink));
 
-    // Visible in zero/empty state once generation finishes.
+    // Visible in zero/empty state once generation finishes, aligned to the
+    // inline-end at wide widths even though #greeting is hidden.
     await pushMetadata({isGenerating: false});
     assertTrue(isVisible(module.$.greetingRow));
+    assertFalse(isVisible(module.$.greeting));
     assertTrue(isVisible(module.$.feedbackLink));
+    module.style.width = '728px';
+    await microtasksFinished();
+    assertTrue(
+        module.$.feedbackLink.getBoundingClientRect().left >
+        module.$.greetingRow.getBoundingClientRect().left + 100);
     assertEquals(feedbackUrl, module.$.feedbackLink.href);
     assertEquals('_blank', module.$.feedbackLink.target);
     assertEquals('noopener', module.$.feedbackLink.rel);
@@ -3472,9 +3474,12 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
     await pushTasks([taskWithDeadline, taskWithoutDeadline]);
 
+    const todoCount =
+        module.$.greeting.querySelector<HTMLElement>('#todoCount')!;
+    assertEquals('2 to-dos', normalizeText(todoCount));
     assertEquals(
-        '2 to-dos',
-        normalizeText(module.$.greeting.querySelector('#todoCount')!));
+        getComputedStyle(module.$.greeting).color,
+        getComputedStyle(todoCount).color);
     const items = module.$.taskList.shadowRoot.querySelectorAll(
         'ntp-launchpad-task-item');
     assertEquals(2, items.length);

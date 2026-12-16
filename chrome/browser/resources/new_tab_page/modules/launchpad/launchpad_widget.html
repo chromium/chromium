@@ -35,14 +35,14 @@
      strings once UX copy is finalized, and clean up the unused
      modulesLaunchpadZeroStateGreeting /
      IDS_NTP_MODULES_LAUNCHPAD_ZERO_STATE_GREETING string. -->
-<div id="greetingRow" ?hidden="${this.isBodyHidden_()}">
-  <div id="greeting">
+<div id="greetingRow"
+    ?hidden="${this.isBodyHidden_() ||
+        (this.totalActiveTaskCount_ === 0 && !this.feedbackFormUrl_)}">
+  <div id="greeting" ?hidden="${this.totalActiveTaskCount_ === 0}">
     ${this.userName_ ?
       html`Hi ${this.userName_} <span aria-hidden="true">👋</span> ` :
-      ''}${this.totalActiveTaskCount_ === 0 ?
-      html`You’re <span id="caughtUpText">all caught up</span>` :
-      html`You have <span id="todoCount">${this.getTodoCountText_()}</span>
-          to catch up on`}
+      ''}You have <span id="todoCount">${this.getTodoCountText_()}</span>
+    to catch up on
   </div>
   <a id="feedbackLink" href="${this.feedbackFormUrl_}" target="_blank"
       rel="noopener" aria-label="Provide feedback for Chrome Launchpad"
