@@ -28,6 +28,7 @@ import org.chromium.build.BuildConfig;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 
 /** Unit tests for {@link ProfileSharedPreferences} and {@link ChromeSharedPreferences}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -91,6 +92,69 @@ public class ProfileSharedPreferencesTest {
         assertSame(
                 ProfileSharedPreferences.get(mSecondProfile),
                 ProfileSharedPreferences.get(TestProfile.createRegular("Profile 1")));
+    }
+
+    private static ProfileToken token(String relativePath, String otrProfileId) {
+        return ProfileToken.newBuilder()
+                .setRelativePath(relativePath)
+                .setOtrProfileId(otrProfileId)
+                .build();
+    }
+
+    @Test
+    public void testGetForProfileToken_returnsSameManagerAsProfile() {
+        assertSame(
+                ProfileSharedPreferences.get(mDefaultProfile),
+                ProfileSharedPreferences.getForProfileToken(token("Default", "")));
+        assertSame(
+                ProfileSharedPreferences.get(mSecondProfile),
+                ProfileSharedPreferences.getForProfileToken(token("Profile 1", "")));
+    }
+
+    @Test
+    public void testGetForProfileToken_rejectsOffTheRecordToken() {
+        ProfileToken otrToken = token("Profile 1", "Incognito::1");
+        IllegalArgumentException e =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> ProfileSharedPreferences.getForProfileToken(otrToken));
+        assertTrue(e.getMessage().contains("requires a regular profile token"));
+    }
+
+    @Test
+    public void testGetSideStoreForProfileToken_rejectsOffTheRecordToken() {
+        ProfileToken otrToken = token("Profile 1", "Incognito::1");
+        IllegalArgumentException e =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () ->
+                                ProfileSharedPreferences.getSideStoreForProfileToken(
+                                        otrToken, SIDE_STORE_BASE));
+        assertTrue(e.getMessage().contains("requires a regular profile token"));
+    }
+
+    @Test
+    public void testGetForProfileToken_invalidRelativePathThrows() {
+        ProfileToken emptyPath = token("", "");
+        ProfileToken parentPath = token("..", "");
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ProfileSharedPreferences.getForProfileToken(emptyPath));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ProfileSharedPreferences.getForProfileToken(parentPath));
+    }
+
+    @Test
+    public void testGetSideStoreForProfileToken_returnsSameManagerAsProfile() {
+        assertSame(
+                ProfileSharedPreferences.getSideStore(mSecondProfile, SIDE_STORE_BASE),
+                ProfileSharedPreferences.getSideStoreForProfileToken(
+                        token("Profile 1", ""), SIDE_STORE_BASE));
+        assertSame(
+                ProfileSharedPreferences.getSideStore(mDefaultProfile, SIDE_STORE_BASE),
+                ProfileSharedPreferences.getSideStoreForProfileToken(
+                        token("Default", ""), SIDE_STORE_BASE));
     }
 
     @Test
