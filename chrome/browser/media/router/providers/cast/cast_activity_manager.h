@@ -290,6 +290,17 @@ class CastActivityManager : public CastActivityManagerBase,
   std::optional<MediaSinkInternal> GetSinkForMirroringActivity(
       content::FrameTreeNodeId frame_tree_node_id) const;
 
+  // Launches `cast_source` on the sink of the mirroring activity for
+  // `frame_tree_node_id` if `can_switch` is true and that activity still
+  // exists. Otherwise, runs `callback` with ROUTE_NOT_FOUND.
+  void SwitchMirroringToFlinging(
+      const CastMediaSource& cast_source,
+      const std::string& presentation_id,
+      const url::Origin& origin,
+      content::FrameTreeNodeId frame_tree_node_id,
+      mojom::MediaRouteProvider::JoinRouteCallback callback,
+      bool can_switch);
+
   std::string ChooseAppId(const CastMediaSource& source,
                           const MediaSinkInternal& sink) const;
 

@@ -31,6 +31,8 @@
 #include "chrome/browser/media/router/providers/cast/test_util.h"
 #include "chrome/browser/media/router/test/mock_mojo_media_router.h"
 #include "chrome/browser/media/router/test/provider_test_helpers.h"
+#include "chrome/test/base/testing_profile.h"
+#include "components/media_router/browser/presentation/web_contents_presentation_manager.h"
 #include "components/media_router/common/media_source.h"
 #include "components/media_router/common/mojom/debugger.mojom.h"
 #include "components/media_router/common/mojom/logger.mojom.h"
@@ -40,7 +42,10 @@
 #include "components/media_router/common/test/test_helper.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/presentation_request.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/test_renderer_host.h"
+#include "content/public/test/web_contents_tester.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -267,7 +272,8 @@ class CastActivityManagerTest : public testing::Test,
       const std::string& app_id,
       const std::string& app_params,
       const std::string& client_id,
-      mojom::MediaRouteProvider::CreateRouteCallback callback) {
+      mojom::MediaRouteProvider::CreateRouteCallback callback,
+      content::FrameTreeNodeId frame_tree_node_id = kFrameTreeNodeId) {
     ExpectSingleRouteUpdate();
     // A launch session request is sent to the sink.
     const std::optional<base::Value> json = base::JSONReader::Read(
@@ -286,14 +292,16 @@ class CastActivityManagerTest : public testing::Test,
 
     // Callback needs to be invoked by running |launch_session_callback_|.
     manager_->LaunchSession(*source, sink_, kPresentationId, origin_,
-                            kFrameTreeNodeId, std::move(callback));
+                            frame_tree_node_id, std::move(callback));
 
     RunUntilIdle();
   }
 
-  void CallLaunchSessionSuccess(const std::string& app_id = kAppId1,
-                                const std::string& app_params = "",
-                                const std::string& client_id = kClientId) {
+  void CallLaunchSessionSuccess(
+      const std::string& app_id = kAppId1,
+      const std::string& app_params = "",
+      const std::string& client_id = kClientId,
+      content::FrameTreeNodeId frame_tree_node_id = kFrameTreeNodeId) {
     app_activity_callback_ =
         base::BindLambdaForTesting([this](MockAppActivity* activity) {
           // TODO(crbug.com/1291744): Check parameters.
@@ -308,7 +316,8 @@ class CastActivityManagerTest : public testing::Test,
     CallLaunchSessionCommon(
         app_id, app_params, client_id,
         base::BindOnce(&CastActivityManagerTest::ExpectLaunchSessionSuccess,
-                       base::Unretained(this)));
+                       base::Unretained(this)),
+        frame_tree_node_id);
   }
 
   void CallLaunchSessionFailure(const std::string& app_id = kAppId1,
@@ -371,7 +380,8 @@ class CastActivityManagerTest : public testing::Test,
     }
   }
 
-  void LaunchNonSdkMirroringSession() {
+  void LaunchNonSdkMirroringSession(
+      content::FrameTreeNodeId frame_tree_node_id = kFrameTreeNodeId) {
     mirroring_activity_callback_ =
         base::BindLambdaForTesting([this](MockMirroringActivity* activity) {
           EXPECT_CALL(*activity, OnSessionSet).WillOnce([this]() {
@@ -381,7 +391,7 @@ class CastActivityManagerTest : public testing::Test,
         });
 
     CallLaunchSessionSuccess(cast_streaming_app_id_, /* app_params */ "",
-                             /* client_id */ "");
+                             /* client_id */ "", frame_tree_node_id);
 
     ResolveMirroringSessionLaunch();
   }
@@ -1348,6 +1358,372 @@ TEST_F(CastActivityManagerJoinTest, AutoJoinForDifferentAppFails) {
                   kAutoJoinPresentationId, origin_, kFrameTreeNodeId);
 
   EXPECT_EQ(mojom::RouteRequestResultCode::ROUTE_NOT_FOUND, result.result_code);
+}
+
+namespace {
+
+class FakeWebContentsPresentationManager
+    : public WebContentsPresentationManager {
+ public:
+  FakeWebContentsPresentationManager() = default;
+  ~FakeWebContentsPresentationManager() override = default;
+
+  void SetDefaultPresentationRequest(
+      const content::PresentationRequest& request) {
+    default_presentation_request_ = request;
+  }
+
+  void ClearDefaultPresentationRequest() {
+    default_presentation_request_.reset();
+  }
+
+  bool HasDefaultPresentationRequest() const override {
+    return default_presentation_request_.has_value();
+  }
+
+  const content::PresentationRequest& GetDefaultPresentationRequest()
+      const override {
+    return *default_presentation_request_;
+  }
+
+  base::WeakPtr<WebContentsPresentationManager> GetWeakPtr() override {
+    return weak_factory_.GetWeakPtr();
+  }
+
+  void AddObserver(content::PresentationObserver* observer) override {}
+  void RemoveObserver(content::PresentationObserver* observer) override {}
+  std::vector<MediaRoute> GetMediaRoutes() override { return {}; }
+  void OnPresentationResponse(
+      const content::PresentationRequest& presentation_request,
+      mojom::RoutePresentationConnectionPtr connection,
+      const RouteRequestResult& result) override {}
+
+ private:
+  std::optional<content::PresentationRequest> default_presentation_request_;
+  base::WeakPtrFactory<FakeWebContentsPresentationManager> weak_factory_{this};
+};
+
+}  // namespace
+
+class CastActivityManagerMirroringToFlingingTest
+    : public CastActivityManagerJoinTest {
+ public:
+  void SetUp() override {
+    CastActivityManagerJoinTest::SetUp();
+    web_contents_ =
+        content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+    content::WebContentsTester::For(web_contents_.get())
+        ->NavigateAndCommit(origin_.GetURL());
+    presentation_manager_ =
+        std::make_unique<FakeWebContentsPresentationManager>();
+    WebContentsPresentationManager::SetTestInstance(
+        presentation_manager_.get());
+  }
+
+  void TearDown() override {
+    WebContentsPresentationManager::SetTestInstance(nullptr);
+    presentation_manager_.reset();
+    web_contents_.reset();
+    CastActivityManagerJoinTest::TearDown();
+  }
+
+ protected:
+  content::FrameTreeNodeId MainFrameTreeNodeId() const {
+    return web_contents_->GetPrimaryMainFrame()->GetFrameTreeNodeId();
+  }
+
+  void SetDefaultCastApp(const std::string& app_id,
+                         const url::Origin& request_origin) {
+    presentation_manager_->SetDefaultPresentationRequest(
+        content::PresentationRequest(
+            web_contents_->GetPrimaryMainFrame()->GetGlobalId(),
+            {GURL(MakeSourceId(app_id))}, request_origin));
+  }
+
+  JoinResult JoinSessionAndWait(const std::string& source_id,
+                                const std::string& presentation_id,
+                                const url::Origin& origin,
+                                content::FrameTreeNodeId frame_tree_node_id) {
+    auto source = CastMediaSource::FromMediaSourceId(source_id);
+    CHECK(source);
+    JoinResult result;
+    base::RunLoop run_loop;
+    manager_->JoinSession(*source, presentation_id, origin, frame_tree_node_id,
+                          base::BindLambdaForTesting(
+                              [&](const std::optional<MediaRoute>& route,
+                                  mojom::RoutePresentationConnectionPtr,
+                                  const std::optional<std::string>& error,
+                                  mojom::RouteRequestResultCode result_code) {
+                                result.route = route;
+                                result.error_message = error;
+                                result.result_code = result_code;
+                                run_loop.Quit();
+                              }));
+    run_loop.Run();
+    return result;
+  }
+
+  content::RenderViewHostTestEnabler rvh_test_enabler_;
+  TestingProfile profile_;
+  std::unique_ptr<content::WebContents> web_contents_;
+  std::unique_ptr<FakeWebContentsPresentationManager> presentation_manager_;
+};
+
+TEST_F(CastActivityManagerMirroringToFlingingTest,
+       AutoJoinWhileMirroringAllowedLaunchesCastApp) {
+  SetDefaultCastApp(kAppId1, origin_);
+  LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
+  ASSERT_TRUE(mirroring_activity_);
+  ASSERT_TRUE(route_);
+  // Clear unused `app_activity_callback_` set by CallLaunchSessionSuccess()
+  // during LaunchNonSdkMirroringSession().
+  app_activity_callback_ = base::DoNothing();
+
+  ExpectMirroringActivityStoppedTimes(1);
+  EXPECT_CALL(mock_router_, OnRoutesUpdated).Times(testing::AtLeast(1));
+  base::RunLoop launch_run_loop;
+  EXPECT_CALL(message_handler_,
+              LaunchSession(kChannelId, kAppId1, kDefaultLaunchTimeout,
+                            testing::ElementsAre("WEB"), _, _))
+      .WillOnce(WithArg<5>([this, &launch_run_loop](auto callback) {
+        launch_session_callback_ = std::move(callback);
+        launch_run_loop.Quit();
+      }));
+
+  auto source = CastMediaSource::FromMediaSourceId(
+      MakeJoinSourceId(kAppId1, kClientId2, "page_scoped"));
+  ASSERT_TRUE(source);
+  JoinResult result;
+  bool called = false;
+  manager_->JoinSession(*source, kAutoJoinPresentationId, origin_,
+                        MainFrameTreeNodeId(),
+                        base::BindLambdaForTesting(
+                            [&](const std::optional<MediaRoute>& route,
+                                mojom::RoutePresentationConnectionPtr,
+                                const std::optional<std::string>& error_message,
+                                mojom::RouteRequestResultCode result_code) {
+                              called = true;
+                              result.route = route;
+                              result.error_message = error_message;
+                              result.result_code = result_code;
+                            }));
+  launch_run_loop.Run();
+  ASSERT_TRUE(launch_session_callback_);
+  ASSERT_TRUE(app_activity_);
+
+  EXPECT_CALL(*app_activity_, SendMessageToClient).Times(2);
+  EXPECT_CALL(*app_activity_, OnSessionSet);
+  EXPECT_CALL(message_handler_,
+              EnsureConnection(kChannelId, kClientId2, "theTransportId",
+                               cast_channel::VirtualConnectionType::kStrong));
+  EXPECT_CALL(
+      message_handler_,
+      SendMediaRequest(kChannelId, IsJson(R"({"type": "MEDIA_GET_STATUS"})"),
+                       kClientId2, "theTransportId"));
+
+  ReceiveLaunchSuccessResponseFromReceiver(kAppId1);
+  EXPECT_TRUE(called);
+  EXPECT_EQ(mojom::RouteRequestResultCode::OK, result.result_code);
+  ASSERT_TRUE(result.route);
+  EXPECT_EQ(kAppId1, app_activity_->app_id());
+  testing::Mock::VerifyAndClearExpectations(mirroring_activity_);
+  testing::Mock::VerifyAndClearExpectations(&message_handler_);
+}
+
+TEST_F(CastActivityManagerMirroringToFlingingTest,
+       AutoJoinWhileMirroringMissingDefaultRequestDoesNotLaunch) {
+  LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
+  ASSERT_TRUE(mirroring_activity_);
+  ASSERT_TRUE(route_);
+  const MediaRoute::Id mirroring_route_id = route_->media_route_id();
+
+  EXPECT_CALL(message_handler_, LaunchSession).Times(0);
+  ExpectMirroringActivityStoppedTimes(0);
+
+  JoinResult result = JoinSessionAndWait(
+      MakeJoinSourceId(kAppId1, kClientId2, "page_scoped"),
+      kAutoJoinPresentationId, origin_, MainFrameTreeNodeId());
+
+  EXPECT_EQ(mojom::RouteRequestResultCode::ROUTE_NOT_FOUND, result.result_code);
+  EXPECT_FALSE(result.route);
+  EXPECT_TRUE(manager_->GetRoute(mirroring_route_id));
+  testing::Mock::VerifyAndClearExpectations(mirroring_activity_);
+  testing::Mock::VerifyAndClearExpectations(&message_handler_);
+}
+
+TEST_F(CastActivityManagerMirroringToFlingingTest,
+       AutoJoinWhileMirroringMismatchedAppIdDoesNotLaunch) {
+  SetDefaultCastApp(kAppId1, origin_);
+  LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
+  ASSERT_TRUE(mirroring_activity_);
+  ASSERT_TRUE(route_);
+  const MediaRoute::Id mirroring_route_id = route_->media_route_id();
+
+  EXPECT_CALL(message_handler_, LaunchSession).Times(0);
+  ExpectMirroringActivityStoppedTimes(0);
+
+  JoinResult result = JoinSessionAndWait(
+      MakeJoinSourceId(kAppId2, kClientId2, "page_scoped"),
+      kAutoJoinPresentationId, origin_, MainFrameTreeNodeId());
+
+  EXPECT_EQ(mojom::RouteRequestResultCode::ROUTE_NOT_FOUND, result.result_code);
+  EXPECT_FALSE(result.route);
+  EXPECT_TRUE(manager_->GetRoute(mirroring_route_id));
+  testing::Mock::VerifyAndClearExpectations(mirroring_activity_);
+  testing::Mock::VerifyAndClearExpectations(&message_handler_);
+}
+
+TEST_F(CastActivityManagerMirroringToFlingingTest,
+       AutoJoinWhileMirroringCrossOriginDoesNotLaunch) {
+  SetDefaultCastApp(kAppId1, origin_);
+  LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
+  ASSERT_TRUE(mirroring_activity_);
+  ASSERT_TRUE(route_);
+  const MediaRoute::Id mirroring_route_id = route_->media_route_id();
+
+  EXPECT_CALL(message_handler_, LaunchSession).Times(0);
+  ExpectMirroringActivityStoppedTimes(0);
+
+  JoinResult result = JoinSessionAndWait(
+      MakeJoinSourceId(kAppId1, kClientId2, "page_scoped"),
+      kAutoJoinPresentationId, other_origin_, MainFrameTreeNodeId());
+
+  EXPECT_EQ(mojom::RouteRequestResultCode::ROUTE_NOT_FOUND, result.result_code);
+  EXPECT_FALSE(result.route);
+  EXPECT_TRUE(manager_->GetRoute(mirroring_route_id));
+  testing::Mock::VerifyAndClearExpectations(mirroring_activity_);
+  testing::Mock::VerifyAndClearExpectations(&message_handler_);
+}
+
+TEST_F(CastActivityManagerMirroringToFlingingTest,
+       AutoJoinWhileMirroringRejectsSubframeTreeNodeId) {
+  SetDefaultCastApp(kAppId1, origin_);
+  LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
+  ASSERT_TRUE(mirroring_activity_);
+  ASSERT_TRUE(route_);
+  const MediaRoute::Id mirroring_route_id = route_->media_route_id();
+
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(web_contents_->GetPrimaryMainFrame())
+          ->AppendChild("subframe");
+  ASSERT_TRUE(subframe);
+
+  EXPECT_CALL(message_handler_, LaunchSession).Times(0);
+  ExpectMirroringActivityStoppedTimes(0);
+
+  JoinResult result = JoinSessionAndWait(
+      MakeJoinSourceId(kAppId1, kClientId2, "page_scoped"),
+      kAutoJoinPresentationId, origin_, subframe->GetFrameTreeNodeId());
+
+  EXPECT_EQ(mojom::RouteRequestResultCode::ROUTE_NOT_FOUND, result.result_code);
+  EXPECT_FALSE(result.route);
+  EXPECT_TRUE(manager_->GetRoute(mirroring_route_id));
+  testing::Mock::VerifyAndClearExpectations(mirroring_activity_);
+  testing::Mock::VerifyAndClearExpectations(&message_handler_);
+}
+
+TEST_F(CastActivityManagerMirroringToFlingingTest,
+       AutoJoinWhileMirroringRejectsNonCastUrl) {
+  SetDefaultCastApp(kAppId1, origin_);
+  LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
+  ASSERT_TRUE(mirroring_activity_);
+  ASSERT_TRUE(route_);
+  const MediaRoute::Id mirroring_route_id = route_->media_route_id();
+
+  EXPECT_CALL(message_handler_, LaunchSession).Times(0);
+  ExpectMirroringActivityStoppedTimes(0);
+
+  JoinResult result = JoinSessionAndWait("https://evil.example/offscreen",
+                                         kAutoJoinPresentationId, origin_,
+                                         MainFrameTreeNodeId());
+
+  EXPECT_EQ(mojom::RouteRequestResultCode::ROUTE_NOT_FOUND, result.result_code);
+  EXPECT_FALSE(result.route);
+  EXPECT_TRUE(manager_->GetRoute(mirroring_route_id));
+  testing::Mock::VerifyAndClearExpectations(mirroring_activity_);
+  testing::Mock::VerifyAndClearExpectations(&message_handler_);
+}
+
+TEST_F(CastActivityManagerMirroringToFlingingTest,
+       AutoJoinWhileMirroringRejectsStreamingApp) {
+  SetDefaultCastApp(kAppId1, origin_);
+  LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
+  ASSERT_TRUE(mirroring_activity_);
+  ASSERT_TRUE(route_);
+  const MediaRoute::Id mirroring_route_id = route_->media_route_id();
+
+  EXPECT_CALL(message_handler_, LaunchSession).Times(0);
+  ExpectMirroringActivityStoppedTimes(0);
+
+  JoinResult result = JoinSessionAndWait(
+      MakeJoinSourceId(cast_streaming_app_id_, kClientId2, "page_scoped"),
+      kAutoJoinPresentationId, origin_, MainFrameTreeNodeId());
+
+  EXPECT_EQ(mojom::RouteRequestResultCode::ROUTE_NOT_FOUND, result.result_code);
+  EXPECT_FALSE(result.route);
+  EXPECT_TRUE(manager_->GetRoute(mirroring_route_id));
+  testing::Mock::VerifyAndClearExpectations(mirroring_activity_);
+  testing::Mock::VerifyAndClearExpectations(&message_handler_);
+}
+
+TEST_F(CastActivityManagerMirroringToFlingingTest,
+       AutoJoinWhileMirroringRejectsCastThisTabPolicy) {
+  SetDefaultCastApp(kAppId1, origin_);
+  LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
+  ASSERT_TRUE(mirroring_activity_);
+  ASSERT_TRUE(route_);
+  const MediaRoute::Id mirroring_route_id = route_->media_route_id();
+
+  EXPECT_CALL(message_handler_, LaunchSession).Times(0);
+  ExpectMirroringActivityStoppedTimes(0);
+
+  JoinResult result = JoinSessionAndWait(
+      base::StrCat({"cast:", kAppId1, "?clientId=", kClientId2,
+                    "&defaultActionPolicy=cast_this_tab"}),
+      kAutoJoinPresentationId, origin_, MainFrameTreeNodeId());
+
+  EXPECT_EQ(mojom::RouteRequestResultCode::ROUTE_NOT_FOUND, result.result_code);
+  EXPECT_FALSE(result.route);
+  EXPECT_TRUE(manager_->GetRoute(mirroring_route_id));
+  testing::Mock::VerifyAndClearExpectations(mirroring_activity_);
+  testing::Mock::VerifyAndClearExpectations(&message_handler_);
+}
+
+TEST_F(CastActivityManagerMirroringToFlingingTest,
+       AutoJoinWhileMirroringReturnsNotFoundIfMirroringStopsBeforeCheck) {
+  SetDefaultCastApp(kAppId1, origin_);
+  LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
+  ASSERT_TRUE(mirroring_activity_);
+  ASSERT_TRUE(route_);
+
+  auto source = CastMediaSource::FromMediaSourceId(
+      MakeJoinSourceId(kAppId1, kClientId2, "page_scoped"));
+  ASSERT_TRUE(source);
+  JoinResult result;
+  base::RunLoop run_loop;
+  EXPECT_CALL(message_handler_, LaunchSession).Times(0);
+  manager_->JoinSession(*source, kAutoJoinPresentationId, origin_,
+                        MainFrameTreeNodeId(),
+                        base::BindLambdaForTesting(
+                            [&](const std::optional<MediaRoute>& route,
+                                mojom::RoutePresentationConnectionPtr,
+                                const std::optional<std::string>& error_message,
+                                mojom::RouteRequestResultCode result_code) {
+                              result.route = route;
+                              result.error_message = error_message;
+                              result.result_code = result_code;
+                              run_loop.Quit();
+                            }));
+
+  // Stop the mirroring activity before the UI-thread check reply executes.
+  ExpectMirroringActivityStoppedTimes(1);
+  ExpectEmptyRouteUpdate();
+  TerminateSession(true);
+  run_loop.Run();
+
+  EXPECT_EQ(mojom::RouteRequestResultCode::ROUTE_NOT_FOUND, result.result_code);
+  EXPECT_FALSE(result.route);
+  testing::Mock::VerifyAndClearExpectations(&message_handler_);
 }
 
 }  // namespace media_router
