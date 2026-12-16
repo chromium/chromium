@@ -10,6 +10,7 @@
 #include <memory>
 #include <string_view>
 
+#include "base/containers/span.h"
 #include "base/memory/stack_allocated.h"
 #include "base/test/gtest_util.h"
 #include "build/build_config.h"
@@ -40,6 +41,7 @@
 #include "third_party/blink/renderer/core/css/properties/css_property_ref.h"
 #include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/css/property_registry.h"
+#include "third_party/blink/renderer/core/css/resolver/match_request.h"
 #include "third_party/blink/renderer/core/css/resolver/scoped_style_resolver.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver_stats.h"
@@ -50,6 +52,7 @@
 #include "third_party/blink/renderer/core/display_lock/display_lock_context.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/first_letter_pseudo_element.h"
+#include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/scriptable_document_parser.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_engine.h"
@@ -94,6 +97,8 @@
 #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
+#include "third_party/blink/renderer/platform/wtf/text/strcat.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "ui/base/mojom/window_show_state.mojom-blink.h"
 #include "ui/gfx/geometry/size_f.h"
 
@@ -206,11 +211,11 @@ void StyleEngineTest::ApplyRuleSetInvalidation(TreeScope& tree_scope,
       MakeGarbageCollected<CSSParserContext>(
           kHTMLStandardMode, SecureContextMode::kInsecureContext));
   sheet->ParseString(css_text);
-  HeapHashSet<Member<RuleSet>> rule_sets;
   RuleSet& rule_set = sheet->EnsureRuleSet(
       MediaQueryEvaluator(GetDocument().GetFrame()), /*mixins=*/{});
   rule_set.CompactRulesIfNeeded();
-  rule_sets.insert(&rule_set);
+  RuleSetGroup rule_set_group(/*rule_set_group_index=*/0u);
+  rule_set_group.AddRuleSet(&rule_set);
   SelectorFilter selector_filter;
   selector_filter.PushAllParentsOf(tree_scope);
   StyleScopeFrame style_scope_frame(
@@ -219,7 +224,8 @@ void StyleEngineTest::ApplyRuleSetInvalidation(TreeScope& tree_scope,
           : *tree_scope.GetDocument().documentElement());
   GetStyleEngine().ApplyRuleSetInvalidationForTreeScope(
       tree_scope, tree_scope.RootNode(), selector_filter, style_scope_frame,
-      rule_sets, /*changed_rule_flags=*/{}, InvalidationScope::kCurrentScope);
+      base::span_from_ref(rule_set_group), /*changed_rule_flags=*/{},
+      InvalidationScope::kCurrentScope);
 }
 
 TEST_F(StyleEngineTest, ClearWebDXFeatureCounter) {
@@ -1244,6 +1250,100 @@ TEST_F(StyleEngineTest, RuleSetInvalidationHostContext) {
   UpdateAllLifecyclePhases();
   after_count = GetStyleEngine().StyleForElementCount();
   EXPECT_EQ(1u, after_count - before_count);
+}
+
+namespace {
+
+void AppendStyleElement(ContainerNode& parent, const String& css_text) {
+  auto* style = MakeGarbageCollected<HTMLStyleElement>(parent.GetDocument());
+  style->SetInnerHTMLWithoutTrustedTypes(css_text);
+  parent.AppendChild(style);
+}
+
+Color ComputedColor(const Element* element, const Longhand& property) {
+  return element->GetComputedStyle()->VisitedDependentColor(property);
+}
+
+}  // namespace
+
+TEST_F(StyleEngineTest, MultiRuleSetGroupInvalidation) {
+  // 65 stylesheets exceed both `RuleSetGroup::kRulesetsRoom` (32) and the
+  // inline capacity (2 groups = 64 RuleSets), guaranteeing matching rules
+  // span 3 groups regardless of `HeapHashSet` iteration order and exercising
+  // inline-to-heap `RuleSetGroup` moves.
+  constexpr unsigned kRuleSetCount = 65;
+  StringBuilder html;
+  for (unsigned i = 0; i < kRuleSetCount; ++i) {
+    html.Append("<div id='e");
+    html.AppendNumber(i);
+    html.Append("'></div>");
+  }
+  html.Append("<div id='untouched'></div>");
+  SetBodyInnerHTML(html.ToString());
+  UpdateAllLifecyclePhases();
+  unsigned before_count = GetStyleEngine().StyleForElementCount();
+
+  for (unsigned i = 0; i < kRuleSetCount; ++i) {
+    AppendStyleElement(
+        *GetDocument().body(),
+        StrCat({"#e", String::Number(i), " { color: rgb(0, 128, 0); }"}));
+  }
+  UpdateAllLifecyclePhases();
+
+  // 65 newly inserted <style> elements plus 65 matched #e* elements
+  // (#untouched stays clean).
+  EXPECT_EQ(2 * kRuleSetCount,
+            GetStyleEngine().StyleForElementCount() - before_count);
+  for (unsigned i = 0; i < kRuleSetCount; ++i) {
+    EXPECT_EQ(Color::FromRGB(0, 128, 0),
+              ComputedColor(GetDocument().getElementById(
+                                AtomicString(StrCat({"e", String::Number(i)}))),
+                            GetCSSPropertyColor()));
+  }
+  EXPECT_EQ(Color::kBlack,
+            ComputedColor(GetElementById("untouched"), GetCSSPropertyColor()));
+}
+
+TEST_F(StyleEngineTest, ShadowTreeAndPseudoElementRuleSetInvalidation) {
+  SetBodyInnerHTML(R"HTML(
+    <div id="host"><span id="slotted" class="slotted"></span></div>
+    <div id="pseudo"></div>
+    <div id="untouched"></div>
+  )HTML");
+  Element* host = GetElementById("host");
+  ShadowRoot& shadow_root =
+      host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  shadow_root.SetInnerHTMLWithoutTrustedTypes(
+      "<slot></slot><div id='shadow_child' part='p'></div>"
+      "<div id='shadow_untouched'></div>");
+  UpdateAllLifecyclePhases();
+  unsigned before_count = GetStyleEngine().StyleForElementCount();
+
+  AppendStyleElement(*GetDocument().body(),
+                     "#pseudo::before { content: 'x'; color: rgb(255, 0, 0); }"
+                     "::part(p) { color: rgb(0, 128, 0); }");
+  AppendStyleElement(shadow_root,
+                     ":host { background-color: rgb(10, 20, 30); }"
+                     "::slotted(.slotted) { color: rgb(0, 0, 255); }");
+  UpdateAllLifecyclePhases();
+
+  // 2 newly inserted <style> elements plus #host, #slotted, #shadow_child,
+  // #pseudo, and #pseudo::before (#untouched, #shadow_untouched, and <slot>
+  // stay clean).
+  EXPECT_EQ(7u, GetStyleEngine().StyleForElementCount() - before_count);
+  PseudoElement* before =
+      GetElementById("pseudo")->GetPseudoElement(kPseudoIdBefore);
+  ASSERT_TRUE(before);
+  EXPECT_EQ(Color::FromRGB(255, 0, 0),
+            ComputedColor(before, GetCSSPropertyColor()));
+  EXPECT_EQ(
+      Color::FromRGB(0, 128, 0),
+      ComputedColor(shadow_root.getElementById(AtomicString("shadow_child")),
+                    GetCSSPropertyColor()));
+  EXPECT_EQ(Color::FromRGB(10, 20, 30),
+            ComputedColor(host, GetCSSPropertyBackgroundColor()));
+  EXPECT_EQ(Color::FromRGB(0, 0, 255),
+            ComputedColor(GetElementById("slotted"), GetCSSPropertyColor()));
 }
 
 TEST_F(StyleEngineTest, MayHaveViewportDependentMediaQueries) {

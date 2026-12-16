@@ -35,6 +35,7 @@
 
 #include "base/auto_reset.h"
 #include "base/containers/enum_set.h"
+#include "base/containers/span.h"
 #include "base/gtest_prod_util.h"
 #include "third_party/blink/public/common/css/forced_colors.h"
 #include "third_party/blink/public/mojom/css/preferred_color_scheme.mojom-blink-forward.h"
@@ -632,19 +633,20 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
                                               Element& removed_element,
                                               Element& after_element);
   void ScheduleNthPseudoInvalidations(ContainerNode&);
-  void ApplyRuleSetInvalidationForTreeScope(TreeScope&,
-                                            ContainerNode&,
-                                            SelectorFilter&,
-                                            StyleScopeFrame&,
-                                            const HeapHashSet<Member<RuleSet>>&,
-                                            RuleSetFlags changed_rule_flags,
-                                            InvalidationScope);
+  void ApplyRuleSetInvalidationForTreeScope(
+      TreeScope&,
+      ContainerNode&,
+      SelectorFilter&,
+      StyleScopeFrame&,
+      base::span<const RuleSetGroup> rule_set_groups,
+      RuleSetFlags changed_rule_flags,
+      InvalidationScope);
   void ApplyRuleSetInvalidationForSubtree(
       TreeScope&,
       Element&,
       SelectorFilter&,
       StyleRecalcContext& parent_style_recalc_context,
-      const HeapHashSet<Member<RuleSet>>&,
+      base::span<const RuleSetGroup> rule_set_groups,
       RuleSetFlags changed_rule_flags,
       InvalidationScope,
       bool invalidate_slotted,
@@ -996,7 +998,7 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
       Element& element,
       SelectorFilter& selector_filter,
       StyleRecalcContext& style_recalc_context,
-      const HeapHashSet<Member<RuleSet>>& rule_sets,
+      base::span<const RuleSetGroup> rule_set_groups,
       RuleSetFlags changed_rule_flags,
       bool is_shadow_host);
   void InvalidateSlottedElements(HTMLSlotElement&,

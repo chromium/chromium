@@ -27,11 +27,14 @@
 #include <array>
 
 #include "base/check_op.h"
+#include "base/containers/span.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/css/css_style_sheet.h"
 #include "third_party/blink/renderer/core/css/rule_set.h"
 #include "third_party/blink/renderer/core/dom/container_node.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
+#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 
 namespace blink {
 
@@ -74,6 +77,10 @@ class CORE_EXPORT RuleSetGroup {
 
   bool IsEmpty() const { return num_rule_sets_ == 0; }
   bool IsFull() const { return num_rule_sets_ == kRulesetsRoom; }
+  base::span<const blink::subtle::UncompressedMember<const RuleSet>> RuleSets()
+      const {
+    return base::span(rule_sets_).first(num_rule_sets_);
+  }
 
 #if DCHECK_IS_ON()
   void AssertEqualTo(const RuleSetGroup& other) const {
@@ -303,14 +310,21 @@ class CORE_EXPORT MatchRequest {
   RuleSetGroup::RuleSetBitmap enabled_;
 };
 
-void AddRuleSetToRuleSetGroupList(RuleSet* rule_set,
-                                  HeapVector<RuleSetGroup>& rule_set_group);
-
 template <>
 struct VectorTraits<RuleSetGroup> : VectorTraitsBase<RuleSetGroup> {
   static constexpr bool kCanClearUnusedSlotsWithMemset = true;
   static constexpr bool kCanMoveWithMemcpy = true;
 };
+
+template <wtf_size_t kInlineCapacity>
+void AddRuleSetToRuleSetGroupList(
+    RuleSet* rule_set,
+    HeapVector<RuleSetGroup, kInlineCapacity>& rule_set_groups) {
+  if (rule_set_groups.empty() || rule_set_groups.back().IsFull()) {
+    rule_set_groups.emplace_back(rule_set_groups.size());
+  }
+  rule_set_groups.back().AddRuleSet(rule_set);
+}
 
 }  // namespace blink
 

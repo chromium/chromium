@@ -67,6 +67,7 @@
 #include "third_party/blink/renderer/core/css/properties/computed_style_utils.h"
 #include "third_party/blink/renderer/core/css/property_registration.h"
 #include "third_party/blink/renderer/core/css/property_registry.h"
+#include "third_party/blink/renderer/core/css/resolver/match_request.h"
 #include "third_party/blink/renderer/core/css/resolver/media_query_result.h"
 #include "third_party/blink/renderer/core/css/resolver/scoped_style_resolver.h"
 #include "third_party/blink/renderer/core/css/resolver/selector_filter_parent_scope.h"
@@ -139,6 +140,7 @@
 #include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/fonts/font_selector.h"
 #include "third_party/blink/renderer/platform/geometry/physical_size.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/instrumentation/histogram.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
@@ -2421,7 +2423,7 @@ void StyleEngine::ApplyRuleSetInvalidationForElement(
     Element& element,
     SelectorFilter& selector_filter,
     StyleRecalcContext& style_recalc_context,
-    const HeapHashSet<Member<RuleSet>>& rule_sets,
+    base::span<const RuleSetGroup> rule_set_groups,
     RuleSetFlags changed_rule_flags,
     bool is_shadow_host) {
   if (changed_rule_flags.Has(RuleSetFlag::kFunctionRules) &&
@@ -2444,26 +2446,14 @@ void StyleEngine::ApplyRuleSetInvalidationForElement(
   ElementRuleCollector collector(element_resolve_context, style_recalc_context,
                                  selector_filter, match_result, inside_link);
 
-  unsigned rule_set_group_index = 0;
-  RuleSetGroup rule_set_group(rule_set_group_index++);
   bool matched_any = false;
-  for (const Member<RuleSet>& rule_set : rule_sets) {
-    rule_set_group.AddRuleSet(rule_set.Get());
-    if (rule_set_group.IsFull()) {
-      MatchRequest match_request(rule_set_group, &tree_scope.RootNode(),
-                                 collector);
-      if (AnyRuleCausesInvalidation(match_request, collector, is_shadow_host)) {
-        matched_any = true;
-        break;
-      }
-      rule_set_group = RuleSetGroup(rule_set_group_index++);
-    }
-  }
-  if (!rule_set_group.IsEmpty() && !matched_any) {
+  for (const RuleSetGroup& rule_set_group : rule_set_groups) {
     MatchRequest match_request(rule_set_group, &tree_scope.RootNode(),
                                collector);
-    matched_any =
-        AnyRuleCausesInvalidation(match_request, collector, is_shadow_host);
+    if (AnyRuleCausesInvalidation(match_request, collector, is_shadow_host)) {
+      matched_any = true;
+      break;
+    }
   }
   if (matched_any) {
     element.SetNeedsStyleRecalc(kLocalStyleChange,
@@ -2717,7 +2707,7 @@ void StyleEngine::ApplyRuleSetInvalidationForTreeScope(
     ContainerNode& node,
     SelectorFilter& selector_filter,
     StyleScopeFrame& style_scope_frame,
-    const HeapHashSet<Member<RuleSet>>& rule_sets,
+    base::span<const RuleSetGroup> rule_set_groups,
     RuleSetFlags changed_rule_flags,
     InvalidationScope invalidation_scope) {
   TRACE_EVENT0("blink,blink_style",
@@ -2739,7 +2729,7 @@ void StyleEngine::ApplyRuleSetInvalidationForTreeScope(
         StyleRecalcContext::FromAncestors(host);
     style_recalc_context.style_scope_frame = &style_scope_frame;
     ApplyRuleSetInvalidationForElement(tree_scope, host, selector_filter,
-                                       style_recalc_context, rule_sets,
+                                       style_recalc_context, rule_set_groups,
                                        changed_rule_flags,
                                        /*is_shadow_host=*/true);
     selector_filter.PushParent(host);
@@ -2749,12 +2739,17 @@ void StyleEngine::ApplyRuleSetInvalidationForTreeScope(
       // recalc, or if the host is not rendered.
       return;
     }
-    for (const auto& rule_set : rule_sets) {
-      if (rule_set->HasSlottedRules()) {
-        invalidate_slotted = true;
-      }
-      if (rule_set->HasPartPseudoRules()) {
-        invalidate_part = true;
+    for (const RuleSetGroup& rule_set_group : rule_set_groups) {
+      for (const RuleSet* rule_set : rule_set_group.RuleSets()) {
+        if (rule_set->HasSlottedRules()) {
+          invalidate_slotted = true;
+        }
+        if (rule_set->HasPartPseudoRules()) {
+          invalidate_part = true;
+        }
+        if (invalidate_slotted && invalidate_part) {
+          break;
+        }
       }
       if (invalidate_slotted && invalidate_part) {
         break;
@@ -2768,10 +2763,15 @@ void StyleEngine::ApplyRuleSetInvalidationForTreeScope(
   //
   // We do a similar thing for :part(), descending into all shadows.
   if (invalidation_scope != InvalidationScope::kAllScopes) {
-    for (const auto& rule_set : rule_sets) {
-      if (rule_set->HasUAShadowPseudoElementRules() ||
-          rule_set->HasPartPseudoRules()) {
-        invalidation_scope = InvalidationScope::kAllScopes;
+    for (const RuleSetGroup& rule_set_group : rule_set_groups) {
+      for (const RuleSet* rule_set : rule_set_group.RuleSets()) {
+        if (rule_set->HasUAShadowPseudoElementRules() ||
+            rule_set->HasPartPseudoRules()) {
+          invalidation_scope = InvalidationScope::kAllScopes;
+          break;
+        }
+      }
+      if (invalidation_scope == InvalidationScope::kAllScopes) {
         break;
       }
     }
@@ -2785,7 +2785,7 @@ void StyleEngine::ApplyRuleSetInvalidationForTreeScope(
         StyleRecalcContext::FromAncestors(child);
     style_recalc_context.style_scope_frame = &style_scope_frame;
     ApplyRuleSetInvalidationForSubtree(tree_scope, child, selector_filter,
-                                       style_recalc_context, rule_sets,
+                                       style_recalc_context, rule_set_groups,
                                        changed_rule_flags, invalidation_scope,
                                        invalidate_slotted, invalidate_part);
   }
@@ -2796,7 +2796,7 @@ void StyleEngine::ApplyRuleSetInvalidationForSubtree(
     Element& element,
     SelectorFilter& selector_filter,
     StyleRecalcContext& parent_style_recalc_context,
-    const HeapHashSet<Member<RuleSet>>& rule_sets,
+    base::span<const RuleSetGroup> rule_set_groups,
     RuleSetFlags changed_rule_flags,
     InvalidationScope invalidation_scope,
     bool invalidate_slotted,
@@ -2817,7 +2817,7 @@ void StyleEngine::ApplyRuleSetInvalidationForSubtree(
                                               element);
     style_recalc_context.style_scope_frame = &style_scope_frame;
     ApplyRuleSetInvalidationForElement(tree_scope, element, selector_filter,
-                                       style_recalc_context, rule_sets,
+                                       style_recalc_context, rule_set_groups,
                                        changed_rule_flags,
                                        /*is_shadow_host=*/false);
   }
@@ -2835,7 +2835,7 @@ void StyleEngine::ApplyRuleSetInvalidationForSubtree(
       selector_filter.PushParent(element);
       ApplyRuleSetInvalidationForTreeScope(tree_scope, shadow_root->RootNode(),
                                            selector_filter, style_scope_frame,
-                                           rule_sets, changed_rule_flags,
+                                           rule_set_groups, changed_rule_flags,
                                            InvalidationScope::kAllScopes);
       selector_filter.PopTo(mark);
     }
@@ -2858,7 +2858,7 @@ void StyleEngine::ApplyRuleSetInvalidationForSubtree(
 
     for (Element& child : ElementTraversal::ChildrenOf(element)) {
       ApplyRuleSetInvalidationForSubtree(tree_scope, child, selector_filter,
-                                         style_recalc_context, rule_sets,
+                                         style_recalc_context, rule_set_groups,
                                          changed_rule_flags, invalidation_scope,
                                          invalidate_slotted, invalidate_part);
     }
@@ -3072,6 +3072,11 @@ void StyleEngine::InvalidateForRuleSetChanges(
   SelectorFilter selector_filter;
   selector_filter.PushAllParentsOf(tree_scope);
 
+  HeapVector<RuleSetGroup, 2> rule_set_groups;
+  for (const Member<RuleSet>& rule_set : changed_rule_sets) {
+    AddRuleSetToRuleSetGroupList(rule_set, rule_set_groups);
+  }
+
   // Note that unlike the SelectorFilter, there is no need to explicitly
   // handle the ancestor chain. It's OK to have a "root" StyleScopeFrame
   // (i.e. a StyleScopeFrame without a parent frame) in the middle of the
@@ -3089,7 +3094,7 @@ void StyleEngine::InvalidateForRuleSetChanges(
   NthIndexCache nth_index_cache(tree_scope.GetDocument());
   ApplyRuleSetInvalidationForTreeScope(
       tree_scope, tree_scope.RootNode(), selector_filter, style_scope_frame,
-      changed_rule_sets, changed_rule_flags, invalidation_scope);
+      rule_set_groups, changed_rule_flags, invalidation_scope);
 }
 
 void StyleEngine::InvalidateInitialData() {
