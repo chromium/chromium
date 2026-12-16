@@ -31,12 +31,6 @@
 
 namespace content {
 
-// (crbug.com/340949948): When enabled, deprecates TwoPhaseWrite in
-// ServiceWorkerRaceNetworkRequestURLLoaderClient when the fetch handler
-// responds first for Static Routing race requests.
-BASE_FEATURE(kServiceWorkerRaceNetworkRequestDeprecateTwoPhaseWrite,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Kill switch for crbug.com/559592113.
 BASE_FEATURE(kServiceWorkerAutoPreloadFixRedirectHang,
              base::FEATURE_ENABLED_BY_DEFAULT);
@@ -212,11 +206,9 @@ void ServiceWorkerRaceNetworkRequestURLLoaderClient::OnReceiveResponse(
       // blink::ServiceWorkerLoaderHelpers::SaveResponseInfo(). But currently
       // this is called only when the response is returned from the fetch event.
       head_->was_fetched_via_service_worker = true;
-      if (base::FeatureList::IsEnabled(
-              kServiceWorkerRaceNetworkRequestDeprecateTwoPhaseWrite) &&
-          owner_->dispatched_preload_type() ==
-              ServiceWorkerResourceLoader::DispatchedPreloadType::
-                  kRaceNetworkRequest) {
+      if (owner_->dispatched_preload_type() ==
+          ServiceWorkerResourceLoader::DispatchedPreloadType::
+              kRaceNetworkRequest) {
         simple_buffer_manager_.emplace(std::move(body));
         switch (owner_->commit_responsibility()) {
           case FetchResponseFrom::kNoResponseYet:

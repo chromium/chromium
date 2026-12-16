@@ -787,11 +787,7 @@ TEST_F(ServiceWorkerRaceNetworkRequestURLLoaderClientTest,
 }
 
 TEST_F(ServiceWorkerRaceNetworkRequestURLLoaderClientTest,
-       FetchHandlerWins_DeprecateTwoPhaseWrite) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      kServiceWorkerRaceNetworkRequestDeprecateTwoPhaseWrite);
-
+       RaceNetworkRequest_FetchHandlerWins) {
   SetUpURLLoaderClient(network::GetDataPipeDefaultAllocationSize());
 
   owner()->SetDispatchedPreloadType(

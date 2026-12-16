@@ -75,7 +75,6 @@
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/common/features.h"
 #include "content/common/service_worker/forwarded_race_network_request_url_loader_factory.h"
-#include "content/common/service_worker/race_network_request_url_loader_client.h"
 #include "content/common/service_worker/race_network_request_write_buffer_manager.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
@@ -8429,47 +8428,6 @@ IN_PROC_BROWSER_TEST_P(
       1);
 }
 
-class ServiceWorkerRaceNetworkRequestCloseUnconsumedPipeTwoPhaseWriteBrowserTest
-    : public ServiceWorkerStaticRouterRaceNetworkAndFetchHandlerSourceBrowserTest {
- public:
-  ServiceWorkerRaceNetworkRequestCloseUnconsumedPipeTwoPhaseWriteBrowserTest() {
-    feature_list_.InitWithFeatureStates({
-        {kServiceWorkerRaceNetworkRequestCloseUnconsumedClientPipe, true},
-        {kServiceWorkerRaceNetworkRequestDeprecateTwoPhaseWrite, false},
-        {blink::features::kServiceWorkerRaceNetworkRequestFallbackOnDisconnect,
-         GetParam()},
-    });
-  }
-  ~ServiceWorkerRaceNetworkRequestCloseUnconsumedPipeTwoPhaseWriteBrowserTest()
-      override = default;
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    ServiceWorkerRaceNetworkRequestCloseUnconsumedPipeTwoPhaseWriteBrowserTest,
-    testing::Bool());
-
-IN_PROC_BROWSER_TEST_P(
-    ServiceWorkerRaceNetworkRequestCloseUnconsumedPipeTwoPhaseWriteBrowserTest,
-    FetchHandlerFallback_LargeBody_DoesNotAbort) {
-  SetupAndRegisterServiceWorker();
-
-  // SW falls back without calling `fetch(event.request)` before the slow server
-  // sends headers. With `DeprecateTwoPhaseWrite` disabled, the multi-chunk
-  // response flows through `TwoPhaseWrite` after `forwarding_client_` has
-  // already disconnected; cancelling the fetch-handler pipe must not abort the
-  // committed navigation response.
-  const std::string relative_url =
-      "/service_worker/mock_response?server_slow&server_large_data&sw_fallback";
-  NavigateToURLBlockUntilNavigationsComplete(
-      shell(), embedded_test_server()->GetURL(relative_url), 1);
-  EXPECT_EQ(std::string(1024 * 3, 'A'), GetInnerText());
-  EXPECT_EQ(1, GetRequestCount(relative_url));
-}
-
 class ServiceWorkerRaceNetworkRequestAbortedErrorMessageBrowserTest
     : public ServiceWorkerStaticRouterRaceNetworkAndFetchHandlerSourceBrowserTest {
  public:
@@ -8983,9 +8941,9 @@ IN_PROC_BROWSER_TEST_P(ServiceWorkerAutoPreloadCloseUnconsumedPipeBrowserTest,
                        FetchHandlerFallback_LargeBody_DoesNotAbort) {
   SetupAndRegisterServiceWorker();
 
-  // AutoPreload uses `TwoPhaseWrite` even when `DeprecateTwoPhaseWrite` is
-  // enabled. Verify multi-chunk fallback responses still complete cleanly when
-  // the unconsumed fetch-handler pipe disconnects on FetchEvent completion.
+  // AutoPreload uses `TwoPhaseWrite`. Verify multi-chunk fallback responses
+  // still complete cleanly when the unconsumed fetch-handler pipe disconnects
+  // on FetchEvent completion.
   const std::string relative_url =
       "/service_worker/mock_response?server_slow&server_large_data&sw_fallback";
   NavigateToURLBlockUntilNavigationsComplete(

@@ -27,9 +27,6 @@
 
 namespace content {
 
-CONTENT_EXPORT BASE_DECLARE_FEATURE(
-    kServiceWorkerRaceNetworkRequestDeprecateTwoPhaseWrite);
-
 // Kill switch for crbug.com/559592113.
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kServiceWorkerAutoPreloadFixRedirectHang);
 
