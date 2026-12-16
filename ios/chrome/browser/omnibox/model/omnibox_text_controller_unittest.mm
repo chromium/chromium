@@ -165,9 +165,8 @@ class OmniboxTextControllerTest : public PlatformTest {
   // `omnibox_text_controller_.textInput`.
   OmniboxTextFieldIOS* SetUpTextField() {
     TearDownTextField();
-    text_field_ = [[OmniboxTextFieldIOS alloc]
-              initWithFrame:CGRectMake(0, 0, 300, 44)
-        presentationContext:OmniboxPresentationContext::kLensOverlay];
+    text_field_ =
+        [[OmniboxTextFieldIOS alloc] initWithFrame:CGRectMake(0, 0, 300, 44)];
     [GetAnyKeyWindow().rootViewController.view addSubview:text_field_];
     [text_field_ becomeFirstResponder];
     omnibox_text_controller_.textInput = text_field_;

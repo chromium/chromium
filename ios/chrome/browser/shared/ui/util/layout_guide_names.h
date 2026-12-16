@@ -32,12 +32,6 @@ extern GuideName* const kTopOmniboxGuide;
 // the referenced view may be hidden (e.g. during Glass Toolbar fullscreen or
 // when the location bar is hidden on the NTP).
 extern GuideName* const kLocationBarSteadyViewGuide;
-// A guide that is constrained to match the frame of the leading image view in
-// the omnibox.
-extern GuideName* const kOmniboxLeadingImageGuide;
-// A guide that is constrained to match the frame of the text field in the
-// omnibox.
-extern GuideName* const kOmniboxTextFieldGuide;
 // A guide that is constrained to match the frame of the back button's image.
 extern GuideName* const kBackButtonGuide;
 // A guide that is constrained to match the frame of the forward button's image.

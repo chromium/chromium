@@ -13,7 +13,6 @@
 #import "ios/chrome/browser/orchestrator/ui_bundled/edit_view_animatee.h"
 #import "ios/chrome/browser/orchestrator/ui_bundled/location_bar_offset_provider.h"
 
-@class LayoutGuideCenter;
 @protocol OmniboxMutator;
 @protocol OmniboxKeyboardDelegate;
 @protocol OmniboxTextInput;
@@ -54,9 +53,6 @@
 
 /// Delegate for keyboard actions.
 @property(nonatomic, weak) id<OmniboxKeyboardDelegate> popupKeyboardDelegate;
-
-// The layout guide center to use to refer to the omnibox leading image.
-@property(nonatomic, strong) LayoutGuideCenter* layoutGuideCenter;
 
 - (instancetype)initWithPresentationContext:
     (OmniboxPresentationContext)presentationContext NS_DESIGNATED_INITIALIZER;

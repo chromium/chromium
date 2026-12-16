@@ -166,24 +166,11 @@ const char kOmniboxFocusResultedInNavigation[] =
     _omniboxTextModel->KillFocus();
   }
 
-  // Skip exit pre edit here to avoid resizing the multiline omnibox on exit.
-  // Exiting pre edit also shows the selections handle when animating the
-  // defocus (crbug.com/458055336).
-  BOOL skipExitPreEdit =
-      _presentationContext == OmniboxPresentationContext::kComposebox ||
-      _presentationContext == OmniboxPresentationContext::kCobrowse;
-  if (!skipExitPreEdit) {
-    [self.textInput exitPreEditState];
-  }
-
-  // The controller looks at the current pre-edit state, so the call to
-  // OnKillFocus() must come after exiting pre-edit.
   [self.focusDelegate omniboxDidEndEditing];
 
-  // Composebox is destroyed on endEditing, skip revert to avoid resizing on
-  // revert.
-  if (_presentationContext != OmniboxPresentationContext::kComposebox &&
-      _presentationContext != OmniboxPresentationContext::kCobrowse) {
+  // Composebox and Cobrowse UI are destroyed on endEditing; skip revert to
+  // avoid resizing on revert.
+  if (_presentationContext == OmniboxPresentationContext::kLensOverlay) {
     // Blow away any in-progress edits.
     [self revertAll];
     DCHECK(![self.textInput hasAutocompleteText]);
@@ -583,15 +570,13 @@ const char kOmniboxFocusResultedInNavigation[] =
   // behavior should not be invoked. When `is_lens_overlay_` is true, the
   // omnibox only display search terms.
   if (!popupOpenBeforeEdit &&
-      _presentationContext != OmniboxPresentationContext::kLensOverlay &&
-      _presentationContext != OmniboxPresentationContext::kCobrowse &&
+      _presentationContext == OmniboxPresentationContext::kComposebox &&
       !userInputInProgress) {
     [textInput enterPreEditState];
   }
 
-  // `location_bar_` is only forwarding the call to the BVC. This should only
-  // happen when the omnibox is being focused and it starts showing the popup;
-  // if the popup was already open, no need to call this.
+  // Only notify the focus delegate when the omnibox is being focused and
+  // starts showing the popup (or in Cobrowse, which has no popup).
   if (!popupOpenBeforeEdit ||
       _presentationContext == OmniboxPresentationContext::kCobrowse) {
     [self.focusDelegate omniboxDidBecomeFirstResponder];

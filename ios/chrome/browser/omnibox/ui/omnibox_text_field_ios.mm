@@ -67,7 +67,6 @@ NSString* const kOmniboxFadeAnimationKey = @"OmniboxFadeAnimation";
   UITapGestureRecognizer* _tapGestureRecognizer;
   /// Whether the pasteboard currently has strings.
   BOOL _pasteboardHasStrings;
-  OmniboxPresentationContext _presentationContext;
   /// Whether to force disable the return key.
   BOOL _forceDisableReturnKey;
   // The default and custom placeholder texts to be shown when there is no other
@@ -84,24 +83,18 @@ NSString* const kOmniboxFadeAnimationKey = @"OmniboxFadeAnimation";
 #pragma mark - Public methods
 
 // Overload to allow for code-based initialization.
-- (instancetype)initWithFrame:(CGRect)frame
-          presentationContext:(OmniboxPresentationContext)presentationContext {
-  return [self initWithFrame:frame
-                   textColor:TextColor()
-                   tintColor:nil
-         presentationContext:presentationContext];
+- (instancetype)initWithFrame:(CGRect)frame {
+  return [self initWithFrame:frame textColor:TextColor() tintColor:nil];
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
                     textColor:(UIColor*)textColor
-                    tintColor:(UIColor*)tintColor
-          presentationContext:(OmniboxPresentationContext)presentationContext {
+                    tintColor:(UIColor*)tintColor {
   self = [super initWithFrame:frame];
   if (self) {
     if (tintColor) {
       [self setTintColor:tintColor];
     }
-    _presentationContext = presentationContext;
     self.textColor = textColor;
     self.autocorrectionType = UITextAutocorrectionTypeNo;
     self.autocapitalizationType = UITextAutocapitalizationTypeNone;
@@ -300,40 +293,9 @@ NSString* const kOmniboxFadeAnimationKey = @"OmniboxFadeAnimation";
 }
 
 - (UISemanticContentAttribute)bestSemanticContentAttribute {
-  // This method will be called in response to
-  // UITextInputCurrentInputModeDidChangeNotification. At this
-  // point, the baseWritingDirectionForPosition doesn't yet return the correct
-  // direction if the text field is empty. Instead, treat this as a special case
-  // and calculate the direction from the keyboard locale if there is no text.
-  if (self.text.length == 0 ||
-      _presentationContext == OmniboxPresentationContext::kLensOverlay) {
-    NSLocaleLanguageDirection direction = [NSLocale
-        characterDirectionForLanguage:self.textInputMode.primaryLanguage];
-    return direction == NSLocaleLanguageDirectionRightToLeft
-               ? UISemanticContentAttributeForceRightToLeft
-               : UISemanticContentAttributeForceLeftToRight;
-  }
-
-  [self setTextAlignment:NSTextAlignmentNatural];
-
-  NSWritingDirection textDirection =
-      [self baseWritingDirectionForPosition:[self beginningOfDocument]
-                                inDirection:UITextStorageDirectionForward];
-  NSLocaleLanguageDirection currentLocaleDirection = [NSLocale
-      characterDirectionForLanguage:NSLocale.currentLocale.languageCode];
-
-  if ((textDirection == NSWritingDirectionLeftToRight &&
-       currentLocaleDirection == NSLocaleLanguageDirectionLeftToRight) ||
-      (textDirection == NSWritingDirectionRightToLeft &&
-       currentLocaleDirection == NSLocaleLanguageDirectionRightToLeft)) {
-    return UISemanticContentAttributeUnspecified;
-  }
-
-  if (textDirection == NSWritingDirectionNatural) {
-    return self.semanticContentAttribute;
-  }
-
-  return textDirection == NSWritingDirectionRightToLeft
+  NSLocaleLanguageDirection direction = [NSLocale
+      characterDirectionForLanguage:self.textInputMode.primaryLanguage];
+  return direction == NSLocaleLanguageDirectionRightToLeft
              ? UISemanticContentAttributeForceRightToLeft
              : UISemanticContentAttributeForceLeftToRight;
 }
@@ -344,17 +306,12 @@ NSString* const kOmniboxFadeAnimationKey = @"OmniboxFadeAnimation";
 - (void)updateTextDirection {
   // If the keyboard language direction does not match the device
   // language direction, the alignment of the placeholder text will be off.
-  if (self.text.length == 0 ||
-      _presentationContext == OmniboxPresentationContext::kLensOverlay) {
-    NSLocaleLanguageDirection direction = [NSLocale
-        characterDirectionForLanguage:self.textInputMode.primaryLanguage];
-    if (direction == NSLocaleLanguageDirectionRightToLeft) {
-      [self setTextAlignment:NSTextAlignmentRight];
-    } else {
-      [self setTextAlignment:NSTextAlignmentLeft];
-    }
+  NSLocaleLanguageDirection direction = [NSLocale
+      characterDirectionForLanguage:self.textInputMode.primaryLanguage];
+  if (direction == NSLocaleLanguageDirectionRightToLeft) {
+    [self setTextAlignment:NSTextAlignmentRight];
   } else {
-    [self setTextAlignment:NSTextAlignmentNatural];
+    [self setTextAlignment:NSTextAlignmentLeft];
   }
 }
 

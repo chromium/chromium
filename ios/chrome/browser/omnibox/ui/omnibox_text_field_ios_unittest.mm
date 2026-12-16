@@ -11,7 +11,6 @@
 #import "base/strings/string_split.h"
 #import "base/test/allow_check_is_test_for_testing.h"
 #import "base/test/task_environment.h"
-#import "ios/chrome/browser/omnibox/public/omnibox_presentation_context.h"
 #import "ios/chrome/browser/omnibox/ui/omnibox_text_field_paste_delegate.h"
 #import "ios/chrome/browser/omnibox/ui/omnibox_text_input_delegate.h"
 #import "ios/chrome/browser/shared/model/paths/paths.h"
@@ -37,9 +36,7 @@ class OmniboxTextFieldIOSTest : public PlatformTest {
     // This rect is fairly arbitrary. The text field just needs a non-zero width
     // so that the pre-edit label's text alignment can be tested.
     CGRect rect = CGRectMake(0, 0, 100, 20);
-    textfield_ = [[OmniboxTextFieldIOS alloc]
-              initWithFrame:rect
-        presentationContext:OmniboxPresentationContext::kLensOverlay];
+    textfield_ = [[OmniboxTextFieldIOS alloc] initWithFrame:rect];
     root_view_controller_ = GetAnyKeyWindow().rootViewController;
     [root_view_controller_.view addSubview:textfield_];
   }

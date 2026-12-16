@@ -4,8 +4,6 @@
 
 #import "ios/chrome/browser/omnibox/public/omnibox_constants.h"
 
-const CGFloat kOmniboxPlaceholderAlpha = 0.3;
-
 NSString* const kOmniboxCancelButtonAccessibilityIdentifier =
     @"OmniboxCancelButtonAccessibilityIdentifier";
 

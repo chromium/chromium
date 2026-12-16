@@ -7,7 +7,6 @@
 
 #import <UIKit/UIKit.h>
 
-#import "ios/chrome/browser/omnibox/public/omnibox_presentation_context.h"
 #import "ios/chrome/browser/omnibox/ui/omnibox_text_input.h"
 
 /// UITextField subclass to allow for adjusting borders.
@@ -21,12 +20,10 @@
 /// Initialize the omnibox with the given `frame`, `textColor`, and `tintColor`.
 - (instancetype)initWithFrame:(CGRect)frame
                     textColor:(UIColor*)textColor
-                    tintColor:(UIColor*)tintColor
-          presentationContext:(OmniboxPresentationContext)presentationContext;
+                    tintColor:(UIColor*)tintColor;
 
 /// Initialize the omnibox with the given `frame`.
-- (instancetype)initWithFrame:(CGRect)frame
-          presentationContext:(OmniboxPresentationContext)presentationContext;
+- (instancetype)initWithFrame:(CGRect)frame;
 
 @end
 

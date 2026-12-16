@@ -7,8 +7,6 @@
 
 #import <UIKit/UIKit.h>
 
-extern const CGFloat kOmniboxPlaceholderAlpha;
-
 extern NSString* const kOmniboxCancelButtonAccessibilityIdentifier;
 
 extern NSString* const kOmniboxClearButtonAccessibilityIdentifier;

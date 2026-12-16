@@ -136,7 +136,6 @@
   self.viewController = viewController;
   viewController.defaultLeadingImage =
       GetOmniboxSuggestionIcon(OmniboxSuggestionIconType::kDefaultFavicon);
-  viewController.layoutGuideCenter = LayoutGuideCenterForBrowser(browser);
   viewController.searchOnlyUI = self.searchOnlyUI;
 
   BOOL incognito = profile->IsOffTheRecord();

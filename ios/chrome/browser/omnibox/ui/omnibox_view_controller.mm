@@ -198,7 +198,6 @@ UITextRange* FlattenAutocompleteTextForCut(id<OmniboxTextInput> text_input,
                                             textInputTint:textInputTintColor
                                                  iconTint:iconTintColor
                                       presentationContext:_presentationContext];
-  self.view.layoutGuideCenter = self.layoutGuideCenter;
   self.view.metricsRecorder = self.metricsRecorder;
   _clearButton = self.view.clearButton;
 

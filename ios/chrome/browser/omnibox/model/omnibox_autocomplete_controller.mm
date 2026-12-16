@@ -670,39 +670,6 @@ using base::UserMetricsAction;
   return _autocompleteController ? &_autocompleteController->result() : nullptr;
 }
 
-#pragma mark - Prefetch events
-
-- (void)startZeroSuggestPrefetch {
-  TRACE_EVENT0("omnibox",
-               "OmniboxAutocompleteController::StartZeroSuggestPrefetch");
-
-  if (!_autocompleteController || !_omniboxClient) {
-    return;
-  }
-
-  auto page_classification =
-      _omniboxClient->GetPageClassification(/*is_prefetch=*/true);
-  GURL currentURL = _omniboxClient->GetURL();
-  std::u16string text = base::UTF8ToUTF16(currentURL.spec());
-
-  if (omnibox::IsNTPPage(page_classification)) {
-    text.clear();
-  }
-
-  AutocompleteInput input(text, page_classification,
-                          _omniboxClient->GetSchemeClassifier());
-  input.set_current_url(currentURL);
-  input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
-  _autocompleteController->StartPrefetch(input);
-}
-
-- (void)setBackgroundStateForProviders:(BOOL)inBackground {
-  if (_autocompleteController) {
-    _autocompleteController->autocomplete_provider_client()
-        ->set_in_background_state(inBackground);
-  }
-}
-
 #pragma mark - Private
 
 - (void)attachInputStateToAutocompleteInput:(AutocompleteInput&)input {
