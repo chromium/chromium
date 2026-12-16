@@ -754,12 +754,6 @@ void ContentWebState::RenderFrameDeleted(
   // TODO(crbug.com/40257932): handle WebFrames.
 }
 
-void ContentWebState::DocumentOnLoadCompletedInPrimaryMainFrame() {
-  for (auto& observer : observers_) {
-    observer.PageLoaded(this, web::PageLoadCompletionStatus::SUCCESS);
-  }
-}
-
 void ContentWebState::RenderFrameHostStateChanged(
     content::RenderFrameHost* render_frame_host,
     content::RenderFrameHost::LifecycleState old_state,

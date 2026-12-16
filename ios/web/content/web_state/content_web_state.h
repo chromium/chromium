@@ -198,7 +198,6 @@ class ContentWebState : public WebState,
 
   void RenderFrameCreated(content::RenderFrameHost* render_frame_host) override;
   void RenderFrameDeleted(content::RenderFrameHost* render_frame_host) override;
-  void DocumentOnLoadCompletedInPrimaryMainFrame() override;
   void RenderFrameHostStateChanged(
       content::RenderFrameHost* render_frame_host,
       content::RenderFrameHost::LifecycleState old_state,

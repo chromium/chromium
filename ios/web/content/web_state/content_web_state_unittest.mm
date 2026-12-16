@@ -4,9 +4,13 @@
 
 #import "ios/web/content/web_state/content_web_state.h"
 
+#import <vector>
+
+#import "content/public/browser/render_frame_host.h"
 #import "content/public/browser/visibility.h"
 #import "content/public/browser/web_contents.h"
 #import "content/public/browser/web_contents_delegate.h"
+#import "content/public/browser/web_contents_observer.h"
 #import "content/public/test/browser_task_environment.h"
 #import "ios/web/public/test/fakes/fake_browser_state.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
@@ -16,11 +20,36 @@
 #import "ios/web/public/ui/crw_web_view_proxy.h"
 #import "ios/web/public/ui/crw_web_view_scroll_view_proxy.h"
 #import "ios/web/public/web_client.h"
+#import "net/base/net_errors.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 
 namespace web {
+
+namespace {
+
+// Records every page-load completion, including duplicate notifications.
+class PageLoadCountingObserver : public FakeWebStateObserver {
+ public:
+  explicit PageLoadCountingObserver(WebState* web_state)
+      : FakeWebStateObserver(web_state) {}
+
+  const std::vector<PageLoadCompletionStatus>& load_results() const {
+    return load_results_;
+  }
+
+ private:
+  void PageLoaded(WebState* web_state,
+                  PageLoadCompletionStatus load_completion_status) override {
+    EXPECT_EQ(this->web_state(), web_state);
+    load_results_.push_back(load_completion_status);
+  }
+
+  std::vector<PageLoadCompletionStatus> load_results_;
+};
+
+}  // namespace
 
 class ContentWebStateTest : public PlatformTest {
  public:
@@ -61,6 +90,43 @@ TEST_F(ContentWebStateTest, VisibilityTest) {
   ASSERT_TRUE(observer->was_shown_info());
   EXPECT_EQ(content_web_state(), observer->was_shown_info()->web_state);
   EXPECT_TRUE(content_web_state()->IsVisible());
+}
+
+// A completed document produces both content callbacks, but only one PageLoaded
+// notification. Repeated loads of the same URL must each notify observers.
+TEST_F(ContentWebStateTest, PageLoadedOncePerMainFrameLoad) {
+  PageLoadCountingObserver observer(content_web_state());
+  content::WebContentsObserver* content_observer = content_web_state();
+  content::RenderFrameHost* main_frame =
+      content_web_state()->GetWebContents()->GetPrimaryMainFrame();
+  ASSERT_TRUE(main_frame);
+  ASSERT_TRUE(main_frame->IsInPrimaryMainFrame());
+  const GURL url("https://chromium.test/page");
+
+  content_observer->DocumentOnLoadCompletedInPrimaryMainFrame();
+  content_observer->DidFinishLoad(main_frame, url);
+  EXPECT_THAT(observer.load_results(),
+              testing::ElementsAre(PageLoadCompletionStatus::SUCCESS));
+
+  content_observer->DocumentOnLoadCompletedInPrimaryMainFrame();
+  content_observer->DidFinishLoad(main_frame, url);
+  EXPECT_THAT(observer.load_results(),
+              testing::ElementsAre(PageLoadCompletionStatus::SUCCESS,
+                                   PageLoadCompletionStatus::SUCCESS));
+}
+
+TEST_F(ContentWebStateTest, PageLoadedReportsMainFrameLoadFailure) {
+  PageLoadCountingObserver observer(content_web_state());
+  content::WebContentsObserver* content_observer = content_web_state();
+  content::RenderFrameHost* main_frame =
+      content_web_state()->GetWebContents()->GetPrimaryMainFrame();
+  ASSERT_TRUE(main_frame);
+  ASSERT_TRUE(main_frame->IsInPrimaryMainFrame());
+
+  content_observer->DidFailLoad(main_frame, GURL("https://chromium.test/page"),
+                                net::ERR_FAILED);
+  EXPECT_THAT(observer.load_results(),
+              testing::ElementsAre(PageLoadCompletionStatus::FAILURE));
 }
 
 // Native frame resizing must not also reserve toolbar space in Blink.
