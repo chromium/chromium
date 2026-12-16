@@ -180,6 +180,21 @@ public class FuseboxPopupUnitTest {
     }
 
     @Test
+    public void testAttachmentItems_noContentDescription() {
+        // Visible labels are resolved at bind time; a static content description would make
+        // accessibility services announce a different label than the one shown.
+        for (View item :
+                List.of(
+                        mFuseboxPopup.mTabButton,
+                        mFuseboxPopup.mCameraButton,
+                        mFuseboxPopup.mGalleryButton,
+                        mFuseboxPopup.mFileButton,
+                        mFuseboxPopup.mDriveButton)) {
+            assertNull(item.getContentDescription());
+        }
+    }
+
+    @Test
     public void testSetPopupState_Hidden() {
         mFuseboxPopup.setPopupState(PopupState.HIDDEN);
         verify(mDynamicRectProvider).setPopupState(PopupState.HIDDEN);

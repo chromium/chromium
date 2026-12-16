@@ -5769,21 +5769,6 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
       <message name="IDS_ACCESSIBILITY_OMNIBOX_RESET_MODE" desc="Accessibility announcement when the 'Reset mode' button in the omnibox is highlighted.">
         Reset current mode <ph name="MODE_NAME">%1$s<ex>AI Mode</ex></ph> to Search
       </message>
-      <message name="IDS_ACCESSIBILITY_OMNIBOX_ADD_FILES" desc="Accessibility announcement when the 'Files' option in the Omnibox 'Add context' popup is highlighted.">
-        Attach files
-      </message>
-      <message name="IDS_ACCESSIBILITY_OMNIBOX_ADD_IMAGES" desc="Accessibility announcement when the 'Gallery' option in the Omnibox 'Add context' popup is highlighted.">
-        Attach images from gallery
-      </message>
-      <message name="IDS_ACCESSIBILITY_OMNIBOX_ADD_CAMERA_PICTURE" desc="Accessibility announcement when the 'Camera' option in the Omnibox 'Add context' popup is highlighted.">
-        Attach camera picture
-      </message>
-      <message name="IDS_ACCESSIBILITY_OMNIBOX_ADD_TABS" desc="Accessibility announcement when the 'Tabs' option in the Omnibox 'Add context' popup is highlighted.">
-        Attach tabs
-      </message>
-      <message name="IDS_ACCESSIBILITY_OMNIBOX_ADD_FROM_DRIVE" desc="Accessibility announcement when the 'Drive' option in the Omnibox 'Add context' popup is highlighted.">
-        Attach files from Drive
-      </message>
       <message name="IDS_ACCESSIBILITY_OMNIBOX_DRIVE_CONSENT_DIALOG" is_accessibility_with_no_ui="true" desc="Accessibility description for the modal dialog that prompts the user for permission to connect Google Drive when attaching files in the Omnibox.">
         Consent to connect Google Workspace to Search services
       </message>

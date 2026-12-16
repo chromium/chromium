@@ -259,38 +259,13 @@ class FuseboxPopup {
         mPinnedSectionBottomDivider =
                 contentView.findViewById(R.id.fusebox_pinned_section_bottom_divider);
 
-        initializeItem(
-                mAddCurrentTab, R.string.fusebox_add_tab, Resources.ID_NULL, Resources.ID_NULL);
-        initializeItem(
-                mTabButton,
-                R.string.omnibox_navattach_tabs,
-                R.drawable.ic_grid_view_24dp,
-                R.string.accessibility_omnibox_add_tabs);
-        initializeItem(
-                mCameraButton,
-                Resources.ID_NULL,
-                Resources.ID_NULL,
-                R.string.accessibility_omnibox_add_camera_picture);
-        initializeItem(
-                mGalleryButton,
-                Resources.ID_NULL,
-                Resources.ID_NULL,
-                R.string.accessibility_omnibox_add_images);
-        initializeItem(
-                mFileButton,
-                Resources.ID_NULL,
-                Resources.ID_NULL,
-                R.string.accessibility_omnibox_add_files);
-        initializeItem(
-                mDriveButton,
-                Resources.ID_NULL,
-                Resources.ID_NULL,
-                R.string.accessibility_omnibox_add_from_drive);
-        initializeItem(
-                mMoreOptionsButton,
-                R.string.fusebox_more_options,
-                Resources.ID_NULL,
-                R.string.fusebox_more_options);
+        // These items intentionally have no content description, so TalkBack and Voice Access
+        // announce exactly the visible label. Camera, Gallery, Files and Drive are not initialized
+        // here because their label and icon are set at bind time (from server InputState or
+        // platform defaults).
+        initializeItem(mAddCurrentTab, R.string.fusebox_add_tab, Resources.ID_NULL);
+        initializeItem(mTabButton, R.string.omnibox_navattach_tabs, R.drawable.ic_grid_view_24dp);
+        initializeItem(mMoreOptionsButton, R.string.fusebox_more_options, Resources.ID_NULL);
         ImageView startIcon = mMoreOptionsButton.findViewById(R.id.start_icon);
         startIcon.setVisibility(View.GONE);
         updateMoreOptionsButtonIcon(/* expand= */ false);
@@ -494,8 +469,7 @@ class FuseboxPopup {
         updateDesiredWidth();
     }
 
-    private void initializeItem(
-            View item, @StringRes int textRes, @DrawableRes int iconRes, @StringRes int a11yRes) {
+    private void initializeItem(View item, @StringRes int textRes, @DrawableRes int iconRes) {
         if (textRes != Resources.ID_NULL) {
             TextView actionText = item.findViewById(R.id.action_text);
             actionText.setText(textRes);
@@ -504,10 +478,6 @@ class FuseboxPopup {
         if (iconRes != Resources.ID_NULL) {
             ImageView actionIcon = item.findViewById(R.id.start_icon);
             actionIcon.setImageResource(iconRes);
-        }
-
-        if (a11yRes != Resources.ID_NULL) {
-            item.setContentDescription(item.getContext().getString(a11yRes));
         }
     }
 
