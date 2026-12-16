@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/config/sysroot.gni")
 import("//build/config/zip.gni")
 import("//build/timestamp.gni")
 import("//remoting/build/config/remoting_build.gni")
@@ -128,6 +129,13 @@ if (is_chrome_branded && enable_me2me_host && target_cpu == "x64" &&
       "-b",
       build_timestamp,
     ]
+    if (sysroot != "") {
+      inputs += [ "//third_party/dpkg-shlibdeps/dpkg-shlibdeps.pl" ]
+      args += [
+        "-S",
+        rebase_path(sysroot, root_build_dir),
+      ]
+    }
 
     deps = [
       ":credits",

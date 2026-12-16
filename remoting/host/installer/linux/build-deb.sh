@@ -49,20 +49,25 @@ get_version_full() {
 }
 
 usage() {
-  echo "usage: $(basename $0) [-hp] [-o path] [-s path] [-O option]"
+  echo "usage: $(basename $0) [-hp] [-o path] [-s path] [-S path] [-O option]"
   echo "-h     this help message"
   echo "-p     just print the expected DEB filename that this will build."
   echo "-s     path to the top of the src tree."
+  echo "-S     path to the sysroot directory."
   echo "-o     output directory path."
   echo "-O     option (no options currently defined)"
   echo "-b     build timestamp (Epoch seconds)"
 }
 
-while getopts ":s:o:O:phb:" OPTNAME
+SYSROOT=""
+while getopts ":s:S:o:O:phb:" OPTNAME
 do
   case $OPTNAME in
     s )
       src_root="$(readlink -f "$OPTARG")"
+      ;;
+    S )
+      SYSROOT="$(readlink -f "$OPTARG")"
       ;;
     o )
       OUTPUT_PATH="$(readlink -f "$OPTARG")"
@@ -171,6 +176,7 @@ SAVE_LDLP=$LD_LIBRARY_PATH
 unset LD_LIBRARY_PATH
 SOURCE_DATE_EPOCH="$BUILD_TIMESTAMP" \
   BUILD_DIR=$OUTPUT_PATH SRC_DIR=${SCRIPTDIR}/../../../.. \
+  SYSROOT="$SYSROOT" \
   dpkg-buildpackage -b -us -uc
 LD_LIBRARY_PATH=$SAVE_LDLP
 
