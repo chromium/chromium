@@ -11,6 +11,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -55,6 +56,10 @@ struct CustomInt {
 
 struct CustomEnvInt {
   int value = 0;
+};
+
+struct CustomLocalHolder {
+  ScopedJavaLocalRef<jobject> ref;
 };
 
 enum class TestEnum : int32_t {
@@ -153,6 +158,26 @@ struct ToJniTrait<int64_t, MoveOnlyFoo> {
   }
 };
 
+// CustomLocalHolder has a non-trivial destructor (holds ScopedJavaLocalRef)
+// so kHoldsLocalRef defaults to true without needing a specialization.
+template <>
+struct FromJniTrait<CustomLocalHolder, JInteger> {
+  static CustomLocalHolder Convert(JavaRef<JInteger> from) {
+    return CustomLocalHolder{
+        ScopedJavaLocalRef<jobject>(AttachCurrentThread(), from)};
+  }
+};
+
+struct SelfValueType {
+  using value_type = SelfValueType;
+  const SelfValueType* begin() const;
+  const SelfValueType* end() const;
+  size_t size() const;
+};
+
+static_assert(internal::IsConvertibleContainer<SelfValueType>);
+static_assert(!kHoldsLocalRef<SelfValueType>);
+
 namespace {
 
 // ============================================================================
@@ -169,6 +194,27 @@ static_assert(internal::IsJobject<JArray<test_jni::JTestFoo>>);
 static_assert(!IsJavaRef<IncompleteCppType>);
 static_assert(!internal::IsContainer<IncompleteCppType>);
 static_assert(!internal::IsMap<IncompleteCppType>);
+static_assert(kHoldsLocalRef<IncompleteCppType>);
+static_assert(!kHoldsLocalRef<IncompleteCppType*>);
+static_assert(!kHoldsLocalRef<int32_t>);
+static_assert(!kHoldsLocalRef<std::string>);
+static_assert(!kHoldsLocalRef<std::u16string>);
+static_assert(!kHoldsLocalRef<std::string_view>);
+static_assert(!kHoldsLocalRef<std::vector<int32_t>>);
+static_assert(!kHoldsLocalRef<std::vector<std::string>>);
+static_assert(!kHoldsLocalRef<std::unique_ptr<int32_t>>);
+static_assert(kHoldsLocalRef<std::unique_ptr<ScopedJavaLocalRef<jobject>>>);
+static_assert(!kHoldsLocalRef<ScopedJavaGlobalRef<jobject>>);
+static_assert(!kHoldsLocalRef<ScopedJavaGlobalWeakRef>);
+static_assert(kHoldsLocalRef<JavaRef<jobject>>);
+static_assert(kHoldsLocalRef<ScopedJavaLocalRef<jobject>>);
+static_assert(kHoldsLocalRef<ScopedJavaLocalRef<test_jni::JTestFoo>>);
+static_assert(kHoldsLocalRef<std::optional<ScopedJavaLocalRef<jstring>>>);
+static_assert(kHoldsLocalRef<std::optional<const ScopedJavaLocalRef<jstring>>>);
+static_assert(kHoldsLocalRef<std::tuple<int32_t, ScopedJavaLocalRef<jobject>>>);
+static_assert(kHoldsLocalRef<std::vector<ScopedJavaLocalRef<jobject>>>);
+static_assert(kHoldsLocalRef<std::map<int32_t, ScopedJavaLocalRef<jobject>>>);
+static_assert(kHoldsLocalRef<CustomLocalHolder>);
 
 // ============================================================================
 // Compile-time checks: type safety of ToJniTrait / FromJniTrait
@@ -793,6 +839,222 @@ TEST_F(TypeConversionsTest, JvmCollectionsMapsAndTypedApis) {
   ASSERT_EQ(2u, mixed_out.size());
   EXPECT_TRUE(env->IsSameObject(mixed_in[1].obj(), mixed_out[1].obj()));
   EXPECT_TRUE(env->IsSameObject(mixed_in[2].obj(), mixed_out[2].obj()));
+}
+
+TEST_F(TypeConversionsTest, PushLocalFrameFailureCrashes) {
+  JNINativeInterface funcs{};
+  funcs.PushLocalFrame = [](JNIEnv*, jint) -> jint { return JNI_ERR; };
+  funcs.PopLocalFrame = [](JNIEnv*, jobject) -> jobject { return nullptr; };
+  JNIEnv fake_env{&funcs};
+
+  EXPECT_DEATH_IF_SUPPORTED({ ScopedJavaLocalFrame frame(&fake_env, 16); }, "");
+
+  // Also verify MaybeResetChunk crashes if the re-push fails.
+  static int g_push_calls = 0;
+  funcs.PushLocalFrame = [](JNIEnv*, jint) -> jint {
+    return ++g_push_calls == 1 ? JNI_OK : JNI_ERR;
+  };
+  EXPECT_DEATH_IF_SUPPORTED(
+      {
+        g_push_calls = 0;
+        ScopedJavaLocalFrame frame(&fake_env,
+                                   ScopedJavaLocalFrame::kChunkCapacity);
+        frame.MaybeResetChunk(ScopedJavaLocalFrame::kChunkCapacity);
+      },
+      "");
+}
+
+class ScopedLocalFrameCounterHook {
+ public:
+  explicit ScopedLocalFrameCounterHook(JNIEnv* env)
+      : env_(env), orig_funcs_(env->functions), hooked_funcs_(*env->functions) {
+    active_ = this;
+    hooked_funcs_.PushLocalFrame = [](JNIEnv* e, jint cap) -> jint {
+      ++active_->push_calls_;
+      return active_->orig_funcs_->PushLocalFrame(e, cap);
+    };
+    hooked_funcs_.PopLocalFrame = [](JNIEnv* e, jobject res) -> jobject {
+      ++active_->pop_calls_;
+      return active_->orig_funcs_->PopLocalFrame(e, res);
+    };
+    hooked_funcs_.DeleteLocalRef = [](JNIEnv* e, jobject obj) {
+      ++active_->delete_local_ref_calls_;
+      active_->orig_funcs_->DeleteLocalRef(e, obj);
+    };
+    env_->functions = &hooked_funcs_;
+  }
+
+  ScopedLocalFrameCounterHook(const ScopedLocalFrameCounterHook&) = delete;
+  ScopedLocalFrameCounterHook& operator=(const ScopedLocalFrameCounterHook&) =
+      delete;
+
+  ~ScopedLocalFrameCounterHook() {
+    env_->functions = orig_funcs_;
+    active_ = nullptr;
+  }
+
+  void Reset() {
+    push_calls_ = 0;
+    pop_calls_ = 0;
+    delete_local_ref_calls_ = 0;
+  }
+
+  int push_calls() const { return push_calls_; }
+  int pop_calls() const { return pop_calls_; }
+  int delete_local_ref_calls() const { return delete_local_ref_calls_; }
+
+ private:
+  int push_calls_ = 0;
+  int pop_calls_ = 0;
+  int delete_local_ref_calls_ = 0;
+  static inline ScopedLocalFrameCounterHook* active_ = nullptr;
+  JNIEnv* env_;
+  const JNINativeInterface* orig_funcs_;
+  JNINativeInterface hooked_funcs_;
+};
+
+TEST_F(TypeConversionsTest, JvmLocalFrameChunkingCounts) {
+  if (!IsVMInitialized()) {
+    GTEST_SKIP() << "Requires initialized JVM";
+  }
+  JNIEnv* env = AttachCurrentThread();
+  ScopedJavaLocalRef<jclass> int_cls = GetClass(env, "java/lang/Integer");
+
+  // 130 elements -> initial push + 2 resets (at 64 and 128) = 3 pushes/pops,
+  // with 0 per-element DeleteLocalRef calls.
+  std::vector<int32_t> nums(130);
+  for (int32_t i = 0; i < 130; ++i) {
+    nums[i] = i;
+  }
+
+  // Warm up LazyGetClass / JNI method caches before counting DeleteLocalRef
+  // calls so this test passes when run standalone (--gtest_filter).
+  {
+    std::vector<int32_t> warmup_vec = {0};
+    auto warmup_arr = ToJniType<JArray<JInteger>>(warmup_vec, int_cls.obj());
+    EXPECT_EQ(warmup_vec, FromJniType<std::vector<int32_t>>(warmup_arr));
+
+    auto warmup_list = ToJniType<JList<JInteger>>(warmup_vec);
+    EXPECT_EQ(warmup_vec, FromJniType<std::vector<int32_t>>(warmup_list));
+
+    std::map<int32_t, int64_t> warmup_map = {{0, 0}};
+    auto warmup_jmap = ToJniType<JMap<JInteger, JLong>>(warmup_map);
+    EXPECT_EQ(warmup_map,
+              (FromJniType<std::map<int32_t, int64_t>>(warmup_jmap)));
+  }
+
+  ScopedLocalFrameCounterHook hook(env);
+  {
+    ScopedJavaLocalRef<JArray<JInteger>> j_arr =
+        ToJniType<JArray<JInteger>>(nums, int_cls.obj());
+    EXPECT_EQ(3, hook.push_calls());
+    EXPECT_EQ(3, hook.pop_calls());
+    EXPECT_EQ(0, hook.delete_local_ref_calls());
+
+    hook.Reset();
+    EXPECT_EQ(nums, FromJniType<std::vector<int32_t>>(j_arr));
+    EXPECT_EQ(3, hook.push_calls());
+    EXPECT_EQ(3, hook.pop_calls());
+    EXPECT_EQ(0, hook.delete_local_ref_calls());
+
+    // ScopedJavaGlobalRef does not retain local refs, so FromJniType uses
+    // 64-slot chunking, while ToJniType skips the frame (borrows existing
+    // refs).
+    hook.Reset();
+    auto global_refs =
+        FromJniType<std::vector<ScopedJavaGlobalRef<JInteger>>>(j_arr);
+    ASSERT_EQ(130u, global_refs.size());
+    EXPECT_EQ(3, hook.push_calls());
+    EXPECT_EQ(3, hook.pop_calls());
+    EXPECT_EQ(0, hook.delete_local_ref_calls());
+
+    hook.Reset();
+    ScopedJavaLocalRef<JArray<JInteger>> j_from_globals =
+        ToJniType<JArray<JInteger>>(global_refs, int_cls.obj());
+    EXPECT_EQ(0, hook.push_calls());
+    EXPECT_EQ(0, hook.pop_calls());
+    EXPECT_EQ(0, hook.delete_local_ref_calls());
+    EXPECT_EQ(nums, FromJniType<std::vector<int32_t>>(j_from_globals));
+
+    // kHoldsLocalRef<CustomLocalHolder> bypasses the chunked local frame so
+    // retained ScopedJavaLocalRefs survive conversion.
+    hook.Reset();
+    auto holders = FromJniType<std::vector<CustomLocalHolder>>(j_arr);
+    ASSERT_EQ(130u, holders.size());
+    EXPECT_EQ(0, hook.push_calls());
+    EXPECT_EQ(0, hook.pop_calls());
+    EXPECT_EQ(0, FromJniType<int32_t>(holders.front().ref.As<JInteger>()));
+    EXPECT_EQ(129, FromJniType<int32_t>(holders.back().ref.As<JInteger>()));
+  }
+
+  // 2D object array releases inner arrays into the enclosing frame (0
+  // DeleteLocalRef calls).
+  {
+    std::vector<std::vector<int32_t>> matrix = {{1, 2}, {3, 4}};
+    // Warm up element array class cache.
+    (void)ToJniType<JArray<JArray<JInteger>>>(matrix, int_cls.obj());
+    hook.Reset();
+    ScopedJavaLocalRef<JArray<JArray<JInteger>>> j_matrix =
+        ToJniType<JArray<JArray<JInteger>>>(matrix, int_cls.obj());
+    EXPECT_EQ(3, hook.push_calls());
+    EXPECT_EQ(3, hook.pop_calls());
+    EXPECT_EQ(0, hook.delete_local_ref_calls());
+    EXPECT_EQ(matrix, FromJniType<std::vector<std::vector<int32_t>>>(j_matrix));
+  }
+
+  // NewArray in jni_wrappers.h uses the same 64-slot chunking.
+  hook.Reset();
+  {
+    ScopedJavaLocalRef<JArray<JInteger>> j_new_arr =
+        NewArray<JInteger>(env, std::span<const int32_t>(nums), int_cls.obj());
+    EXPECT_EQ(3, hook.push_calls());
+    EXPECT_EQ(3, hook.pop_calls());
+    EXPECT_EQ(0, hook.delete_local_ref_calls());
+    EXPECT_EQ(nums, FromJniType<std::vector<int32_t>>(j_new_arr));
+  }
+
+  // JList uses 64-slot chunking with 1 DeleteLocalRef for the staging array.
+  hook.Reset();
+  {
+    ScopedJavaLocalRef<JList<JInteger>> j_list =
+        ToJniType<JList<JInteger>>(nums);
+    EXPECT_EQ(3, hook.push_calls());
+    EXPECT_EQ(3, hook.pop_calls());
+    EXPECT_EQ(1, hook.delete_local_ref_calls());
+    ScopedJavaLocalRef<jstring> sentinel = NewAsciiString(env, "list_sentinel");
+    EXPECT_EQ(JNILocalRefType, env->GetObjectRefType(j_list.obj()));
+
+    hook.Reset();
+    EXPECT_EQ(nums, FromJniType<std::vector<int32_t>>(j_list));
+    EXPECT_EQ(3, hook.push_calls());
+    EXPECT_EQ(3, hook.pop_calls());
+    EXPECT_EQ(1, hook.delete_local_ref_calls());
+  }
+
+  // 65 map entries = 130 key/value slots -> 3 pushes/pops, and only 1
+  // DeleteLocalRef for the temporary staging jobjectArray (not 130).
+  std::map<int32_t, int64_t> map_in;
+  for (int32_t i = 0; i < 65; ++i) {
+    map_in.emplace(i, int64_t{i} * 10);
+  }
+  hook.Reset();
+  {
+    ScopedJavaLocalRef<JMap<JInteger, JLong>> j_map =
+        ToJniType<JMap<JInteger, JLong>>(map_in);
+    EXPECT_EQ(3, hook.push_calls());
+    EXPECT_EQ(3, hook.pop_calls());
+    EXPECT_EQ(1, hook.delete_local_ref_calls());
+    // Returned j_map must belong to the caller's frame, not the popped
+    // elem_frame (verify it stays a valid local ref after another allocation).
+    ScopedJavaLocalRef<jstring> sentinel = NewAsciiString(env, "sentinel");
+    EXPECT_EQ(JNILocalRefType, env->GetObjectRefType(j_map.obj()));
+
+    hook.Reset();
+    EXPECT_EQ(map_in, (FromJniType<std::map<int32_t, int64_t>>(j_map)));
+    EXPECT_EQ(3, hook.push_calls());
+    EXPECT_EQ(3, hook.pop_calls());
+    EXPECT_EQ(1, hook.delete_local_ref_calls());
+  }
 }
 
 }  // namespace

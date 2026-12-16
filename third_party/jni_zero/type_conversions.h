@@ -150,7 +150,38 @@ inline decltype(auto) InvokeFromJniObjectTrait(JavaRef<JType> obj) {
   }
 }
 
+template <typename T>
+concept IsTriviallyDestructibleComplete =
+    requires { sizeof(T); } && std::is_trivially_destructible_v<T>;
+
 }  // namespace internal
+
+// True when a C++ value of type `T` may hold JNI local references (e.g.
+// `JavaRef<...>`, `ScopedJavaLocalRef<...>`, or a struct/container holding one)
+// that must outlive an enclosing `ScopedJavaLocalFrame`. Defaults to true for
+// any incomplete or non-trivially-destructible type for safety; trivially
+// destructible types (primitives, enums, pointers, POD structs) and global refs
+// default to false (STL specializations for strings, `std::optional`,
+// `std::unique_ptr`, `std::pair`, `std::tuple`, and containers live in
+// `default_conversions.h`). Specialize to false for non-trivial custom types
+// that do not hold any local refs.
+template <typename T>
+inline constexpr bool kHoldsLocalRef =
+    !internal::IsTriviallyDestructibleComplete<std::remove_cvref_t<T>>;
+
+template <typename T>
+  requires(!std::same_as<T, std::remove_cvref_t<T>>)
+inline constexpr bool kHoldsLocalRef<T> =
+    kHoldsLocalRef<std::remove_cvref_t<T>>;
+
+template <typename T>
+inline constexpr bool kHoldsLocalRef<JavaRef<T>> = true;
+
+template <typename T>
+inline constexpr bool kHoldsLocalRef<ScopedJavaGlobalRef<T>> = false;
+
+template <>
+inline constexpr bool kHoldsLocalRef<ScopedJavaGlobalWeakRef> = false;
 
 // Allow null literal conversions to any jobject subclass.
 template <typename JType>
@@ -295,6 +326,20 @@ template <typename JType, typename CppType>
   requires(IsJobject<JType> && !IsJavaRef<std::remove_cvref_t<CppType>>)
 inline ScopedJavaLocalRef<JType> ToJniArg(CppType&& from) {
   return ToJniType<JType>(std::forward<CppType>(from));
+}
+
+// Converts `from` to a raw `jobject` inside an active `ScopedJavaLocalFrame`:
+// borrows compatible `JavaRef` inputs directly (no extra local ref) and
+// releases newly converted `ScopedJavaLocalRef`s so the enclosing local frame
+// frees them in bulk on pop/reset.
+template <typename JType, typename CppType>
+  requires IsJobject<JType>
+inline jobject ToJniInFrame(CppType&& from) {
+  if constexpr (IsJavaRef<std::remove_cvref_t<CppType>>) {
+    return ToJniArg<JType>(from).obj();
+  } else {
+    return ToJniType<JType>(std::forward<CppType>(from)).Release();
+  }
 }
 
 }  // namespace internal

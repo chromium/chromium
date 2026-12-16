@@ -17,21 +17,32 @@ static_assert(
 
 namespace {
 const int kDefaultLocalFrameCapacity = 16;
-}
 
-ScopedJavaLocalFrame::ScopedJavaLocalFrame(JNIEnv* env) : env_(env) {
-  int failed = env_->PushLocalFrame(kDefaultLocalFrameCapacity);
-  JNI_ZERO_DCHECK(!failed);
+void PushLocalFrameOrCrash(JNIEnv* env, int capacity) {
+  int failed = env->PushLocalFrame(capacity);
+  if (failed) [[unlikely]] {
+    // Must abort so ~ScopedJavaLocalFrame() does not pop the caller's frame.
+    JNI_ZERO_IMMEDIATE_CRASH();
+  }
 }
+}  // namespace
+
+ScopedJavaLocalFrame::ScopedJavaLocalFrame(JNIEnv* env)
+    : ScopedJavaLocalFrame(env, kDefaultLocalFrameCapacity) {}
 
 ScopedJavaLocalFrame::ScopedJavaLocalFrame(JNIEnv* env, int capacity)
     : env_(env) {
-  int failed = env_->PushLocalFrame(capacity);
-  JNI_ZERO_DCHECK(!failed);
+  PushLocalFrameOrCrash(env_, capacity);
 }
 
 ScopedJavaLocalFrame::~ScopedJavaLocalFrame() {
   env_->PopLocalFrame(nullptr);
+}
+
+// static
+void ScopedJavaLocalFrame::ResetChunkImpl(JNIEnv* env) {
+  env->PopLocalFrame(nullptr);
+  PushLocalFrameOrCrash(env, kChunkCapacity);
 }
 
 #if JNI_ZERO_DCHECK_IS_ON()

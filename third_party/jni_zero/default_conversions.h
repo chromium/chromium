@@ -9,10 +9,12 @@
 
 #include <atomic>
 #include <concepts>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -127,6 +129,32 @@ concept IsCompatiblePrimitiveArray =
                      typename _JArrayElementType<JArrayType>::type>::type>;
 
 }  // namespace internal
+
+template <typename CharT, typename Traits, typename Alloc>
+inline constexpr bool kHoldsLocalRef<std::basic_string<CharT, Traits, Alloc>> =
+    false;
+
+template <typename T>
+inline constexpr bool kHoldsLocalRef<std::optional<T>> = kHoldsLocalRef<T>;
+
+template <typename T, typename Deleter>
+inline constexpr bool kHoldsLocalRef<std::unique_ptr<T, Deleter>> =
+    kHoldsLocalRef<T>;
+
+template <typename K, typename V>
+inline constexpr bool kHoldsLocalRef<std::pair<K, V>> =
+    kHoldsLocalRef<K> || kHoldsLocalRef<V>;
+
+template <typename... Ts>
+inline constexpr bool kHoldsLocalRef<std::tuple<Ts...>> =
+    (kHoldsLocalRef<Ts> || ...);
+
+template <typename C>
+  requires(std::same_as<C, std::remove_cvref_t<C>> &&
+           (internal::IsConvertibleContainer<C> || internal::IsMap<C>) &&
+           !std::same_as<C, std::remove_cvref_t<typename C::value_type>>)
+inline constexpr bool kHoldsLocalRef<C> =
+    kHoldsLocalRef<typename C::value_type>;
 
 // Conversion from a Java object to std::optional<T>.
 // A null Java reference results in std::nullopt.
@@ -266,6 +294,22 @@ struct ToJniTrait<jintArray, ContainerType> {
   }
 };
 
+namespace internal {
+
+// Converts a raw local ref `j_elem` to `CppType`. When `kInFrame` is true, an
+// enclosing `ScopedJavaLocalFrame` will bulk-free `j_elem` on pop/reset, so we
+// wrap it with `CreateLeaky` to avoid a per-element `DeleteLocalRef`.
+template <bool kInFrame, typename CppType, typename JType>
+inline CppType FromJniInFrame(JNIEnv* env, JType j_elem) {
+  if constexpr (kInFrame) {
+    return FromJniType<CppType>(JavaRef<JType>::CreateLeaky(env, j_elem));
+  } else {
+    return FromJniType<CppType>(AdoptRef(env, j_elem));
+  }
+}
+
+}  // namespace internal
+
 // Java object array -> C++ container.
 template <internal::IsConvertibleContainer ContainerType, typename JArrayType>
   requires(internal::IsJObjectArray<JArrayType> &&
@@ -276,6 +320,7 @@ struct FromJniTrait<ContainerType, JArrayType> {
   using ElementType = std::remove_const_t<typename ContainerType::value_type>;
 
   static ContainerType Convert(JNIEnv* env, JavaRef<JArrayType> j_object) {
+    internal::AssumeThreadEnv(env);
     ContainerType ret;
     // If nullptr is a valid option, std::optional<> should be used. Without
     // std::optional<>, it's convenient to map null -> empty container. If null
@@ -292,14 +337,26 @@ struct FromJniTrait<ContainerType, JArrayType> {
     if constexpr (internal::HasReserve<ContainerType>) {
       ret.reserve(static_cast<size_t>(array_jsize));
     }
-    for (jsize i = 0; i < array_jsize; ++i) {
+    // Skip the chunked local frame if converted elements may retain JNI local
+    // refs (e.g. `JavaRef<T>`, `ScopedJavaLocalRef<T>`,
+    // `std::optional<ScopedJavaLocalRef<T>>`,
+    // `std::vector<ScopedJavaLocalRef<T>>`, or non-trivially-destructible
+    // custom types that have not specialized `kHoldsLocalRef<T> = false`),
+    // since popping the frame would invalidate them.
+    constexpr bool kRetainsLocalRef = kHoldsLocalRef<ElementType>;
+    internal::ConditionalLocalFrame<!kRetainsLocalRef> frame(
+        env, ScopedJavaLocalFrame::kChunkCapacity);
+    for (jsize i = 0; i < array_jsize;) {
       auto j_elem =
           static_cast<JElementType>(env->GetObjectArrayElement(j_array, i));
+      ElementType elem =
+          internal::FromJniInFrame<!kRetainsLocalRef, ElementType>(env, j_elem);
       if constexpr (internal::HasPushBack<ContainerType>) {
-        ret.push_back(FromJniType<ElementType>(AdoptRef(env, j_elem)));
+        ret.push_back(std::move(elem));
       } else {
-        ret.insert(FromJniType<ElementType>(AdoptRef(env, j_elem)));
+        ret.insert(std::move(elem));
       }
+      frame.MaybeResetChunk(static_cast<size_t>(++i));
     }
     return ret;
   }
@@ -413,6 +470,7 @@ template <typename JArrayType, internal::IsConvertibleContainer ContainerType>
   requires internal::IsJObjectArray<JArrayType>
 struct ToJniTrait<JArrayType, ContainerType> {
   using JElementType = typename internal::_JArrayElementType<JArrayType>::type;
+  using ElementType = std::remove_const_t<typename ContainerType::value_type>;
 
   // |leaf_clazz| is the leaf (non-array) element class (e.g. `Foo.class` for
   // both `Foo[]` and `Foo[][]`), allowing multi-dimensional app-class arrays to
@@ -441,18 +499,27 @@ struct ToJniTrait<JArrayType, ContainerType> {
         AdoptRef(env, static_cast<JArrayType>(env->NewObjectArray(
                           array_jsize, elem_clazz, nullptr)));
     CheckException(env);
+    if (array_jsize == 0) {
+      return j_array;
+    }
+
+    // Skip the local frame when elements are already `JavaRef`s, since
+    // `ToJniInFrame` borrows them directly without allocating new local refs.
+    internal::ConditionalLocalFrame<!IsJavaRef<ElementType>> frame(
+        env, ScopedJavaLocalFrame::kChunkCapacity);
     jsize i = 0;
     for (auto&& value : collection) {
       if constexpr (internal::IsJObjectArray<JElementType> &&
                     internal::HasToJniTraitWithClass<JElementType,
                                                      decltype(value)>) {
         env->SetObjectArrayElement(
-            j_array.obj(), i++,
-            ToJniType<JElementType>(value, leaf_clazz).obj());
+            j_array.obj(), i,
+            ToJniType<JElementType>(value, leaf_clazz).Release());
       } else {
-        env->SetObjectArrayElement(
-            j_array.obj(), i++, internal::ToJniArg<JElementType>(value).obj());
+        env->SetObjectArrayElement(j_array.obj(), i,
+                                   internal::ToJniInFrame<JElementType>(value));
       }
+      frame.MaybeResetChunk(static_cast<size_t>(++i));
     }
     return j_array;
   }
@@ -507,6 +574,7 @@ template <typename JCollectionType,
 struct ToJniTrait<JCollectionType, ContainerType> {
   using JElementType =
       typename internal::_JCollectionElementType<JCollectionType>::type;
+  using ElementType = std::remove_const_t<typename ContainerType::value_type>;
 
   static ScopedJavaLocalRef<JCollectionType> Convert(
       JNIEnv* env,
@@ -518,10 +586,17 @@ struct ToJniTrait<JCollectionType, ContainerType> {
     ScopedJavaLocalRef<jobjectArray> arr = AdoptRef(
         env, env->NewObjectArray(array_jsize, g_object_class, nullptr));
     CheckException(env);
-    jsize i = 0;
-    for (auto&& value : collection) {
-      env->SetObjectArrayElement(arr.obj(), i++,
-                                 internal::ToJniArg<JElementType>(value).obj());
+    {
+      // Skip the local frame when elements are already `JavaRef`s, since
+      // `ToJniInFrame` borrows them directly without allocating new local refs.
+      internal::ConditionalLocalFrame<!IsJavaRef<ElementType>> elem_frame(
+          env, ScopedJavaLocalFrame::kChunkCapacity);
+      jsize i = 0;
+      for (auto&& value : collection) {
+        env->SetObjectArrayElement(arr.obj(), i,
+                                   internal::ToJniInFrame<JElementType>(value));
+        elem_frame.MaybeResetChunk(static_cast<size_t>(++i));
+      }
     }
     return ArrayToList(env, arr).template As<JCollectionType>();
   }
@@ -537,11 +612,11 @@ struct FromJniTrait<ContainerType, JMapType> {
   using ValueType = typename ContainerType::mapped_type;
 
   static ContainerType Convert(JNIEnv* env, JavaRef<JMapType> j_object) {
+    internal::AssumeThreadEnv(env);
     ContainerType ret;
     if (!j_object) {
       return ret;
     }
-    internal::AssumeThreadEnv(env);
     ScopedJavaLocalRef<jobjectArray> j_array = MapToArray(env, j_object);
     jsize array_jsize = env->GetArrayLength(j_array.obj());
     if (array_jsize == 0) {
@@ -550,13 +625,23 @@ struct FromJniTrait<ContainerType, JMapType> {
     if constexpr (internal::HasReserve<ContainerType>) {
       ret.reserve(static_cast<size_t>(array_jsize) / 2);
     }
-    for (jsize i = 0; i < array_jsize; i += 2) {
-      ret.emplace(FromJniType<KeyType>(AdoptRef(
-                      env, static_cast<JKeyType>(
-                               env->GetObjectArrayElement(j_array.obj(), i)))),
-                  FromJniType<ValueType>(AdoptRef(
-                      env, static_cast<JValueType>(env->GetObjectArrayElement(
-                               j_array.obj(), i + 1)))));
+    // Skip the chunked local frame if converted keys or values may retain JNI
+    // local refs (see `kHoldsLocalRef`), since popping the frame would
+    // invalidate them.
+    constexpr bool kRetainsLocalRef =
+        kHoldsLocalRef<KeyType> || kHoldsLocalRef<ValueType>;
+    internal::ConditionalLocalFrame<!kRetainsLocalRef> elem_frame(
+        env, ScopedJavaLocalFrame::kChunkCapacity);
+    for (jsize i = 0; i < array_jsize;) {
+      auto j_key =
+          static_cast<JKeyType>(env->GetObjectArrayElement(j_array.obj(), i));
+      auto j_val = static_cast<JValueType>(
+          env->GetObjectArrayElement(j_array.obj(), i + 1));
+      ret.emplace(
+          internal::FromJniInFrame<!kRetainsLocalRef, KeyType>(env, j_key),
+          internal::FromJniInFrame<!kRetainsLocalRef, ValueType>(env, j_val));
+      i += 2;
+      elem_frame.MaybeResetChunk(static_cast<size_t>(i));
     }
     return ret;
   }
@@ -568,6 +653,8 @@ template <typename JMapType, internal::IsMap ContainerType>
 struct ToJniTrait<JMapType, ContainerType> {
   using JKeyType = typename internal::_JMapTypes<JMapType>::key_type;
   using JValueType = typename internal::_JMapTypes<JMapType>::value_type;
+  using KeyType = std::remove_const_t<typename ContainerType::key_type>;
+  using ValueType = std::remove_const_t<typename ContainerType::mapped_type>;
 
   static ScopedJavaLocalRef<JMapType> Convert(JNIEnv* env,
                                               const ContainerType& map) {
@@ -580,12 +667,21 @@ struct ToJniTrait<JMapType, ContainerType> {
         env, env->NewObjectArray(array_jsize, g_object_class, nullptr));
     CheckException(env);
 
-    jsize i = 0;
-    for (auto const& [key, value] : map) {
-      env->SetObjectArrayElement(j_array.obj(), i++,
-                                 internal::ToJniArg<JKeyType>(key).obj());
-      env->SetObjectArrayElement(j_array.obj(), i++,
-                                 internal::ToJniArg<JValueType>(value).obj());
+    {
+      // Skip the local frame when both keys and values are already `JavaRef`s,
+      // since `ToJniInFrame` borrows them directly without allocating new local
+      // refs.
+      internal::ConditionalLocalFrame<!(IsJavaRef<KeyType> &&
+                                        IsJavaRef<ValueType>)>
+          elem_frame(env, ScopedJavaLocalFrame::kChunkCapacity);
+      jsize i = 0;
+      for (auto const& [key, value] : map) {
+        env->SetObjectArrayElement(j_array.obj(), i++,
+                                   internal::ToJniInFrame<JKeyType>(key));
+        env->SetObjectArrayElement(j_array.obj(), i++,
+                                   internal::ToJniInFrame<JValueType>(value));
+        elem_frame.MaybeResetChunk(static_cast<size_t>(i));
+      }
     }
     return ArrayToMap(env, j_array).template As<JMapType>();
   }

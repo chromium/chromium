@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "third_party/jni_zero/compiler_specific.h"
+#include "third_party/jni_zero/jni_export.h"
 #include "third_party/jni_zero/logging.h"
 
 // Forward declaration of template class that contains @CalledByNative methods.
@@ -292,11 +293,46 @@ class ScopedJavaLocalFrame {
 
   ~ScopedJavaLocalFrame();
 
+  // Chunk size for container conversion loops: stays well below API 24-25's
+  // 512 local-ref limit while amortizing PushLocalFrame/PopLocalFrame overhead.
+  // Must be a power of 2 so `MaybeResetChunk` can check divisibility with a
+  // bitmask (`count & (kChunkCapacity - 1)`) instead of integer division.
+  static constexpr int kChunkCapacity = 64;
+  static_assert(kChunkCapacity > 0 &&
+                    (kChunkCapacity & (kChunkCapacity - 1)) == 0,
+                "kChunkCapacity must be a power of 2");
+
+  // Pops all local references in the current frame and pushes a fresh
+  // `kChunkCapacity`-slot frame every `kChunkCapacity` slots (1-based `count`),
+  // bounding peak local reference usage in large container loops. Callers must
+  // construct `ScopedJavaLocalFrame` with `kChunkCapacity`.
+  void MaybeResetChunk(size_t count) {
+    JNI_ZERO_DCHECK(count > 0);
+    if ((count & (kChunkCapacity - 1)) == 0) [[unlikely]] {
+      ResetChunkImpl(env_);
+    }
+  }
+
  private:
+  // Static (taking `env` rather than `this`) so `ScopedJavaLocalFrame` does not
+  // escape to an out-of-line call and remains SROA-eligible in registers.
+  JNI_ZERO_NEVER_INLINE static void ResetChunkImpl(JNIEnv* env);
+
   // This class is only good for use on the thread it was created on so
   // it's safe to cache the non-threadsafe JNIEnv* inside this object.
   JNIEnv* env_;
 };
+
+namespace internal {
+struct NoOpLocalFrame {
+  NoOpLocalFrame(JNIEnv* /*env*/, int /*capacity*/) {}
+  void MaybeResetChunk(size_t /*count*/) {}
+};
+
+template <bool kEnabled>
+using ConditionalLocalFrame =
+    std::conditional_t<kEnabled, ScopedJavaLocalFrame, NoOpLocalFrame>;
+}  // namespace internal
 
 // Forward declare the generic java reference template classes.
 template <typename T = jobject>
