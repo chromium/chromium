@@ -82,8 +82,9 @@ class CORE_EXPORT KeyframeEffect final : public AnimationEffect {
 
   // IDL implementation.
 
-  // Returns the target element. If the animation targets a pseudo-element,
-  // this returns the originating element.
+  // Returns the sanitized web-exposed target element. If the animation targets
+  // a pseudo-element or an element inside a user-agent shadow tree, this
+  // returns the outermost web-exposed originating/host element.
   Element* target() const { return target_element_.Get(); }
   void setTarget(Element*);
   const String& pseudoElement() const;
@@ -98,7 +99,8 @@ class CORE_EXPORT KeyframeEffect final : public AnimationEffect {
                     ExceptionState&);
 
   // Returns blink's representation of the effect target.
-  // This can be a blink::PseudoElement which should not be web-exposed.
+  // This can be a blink::PseudoElement or an element inside a user-agent shadow
+  // tree, neither of which should be web-exposed.
   Element* EffectTarget() const { return effect_target_.Get(); }
   void SetKeyframes(StringKeyframeVector keyframes);
 
