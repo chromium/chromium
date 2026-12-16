@@ -49,10 +49,13 @@ import org.mockito.stubbing.Answer;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.ApkInfo;
+import org.chromium.base.BaseFeatures;
 import org.chromium.base.ChildBindingState;
 import org.chromium.base.library_loader.IRelroLibInfo;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.build.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -843,5 +846,89 @@ public class ChildProcessConnectionTest {
         connection.unbindServiceConnection(null);
         connection.rebindService(Context.BIND_IMPORTANT, /* urgent= */ false);
         verify(context, times(1)).rebindService(eq(connection), any());
+    }
+
+    // Matches LegacyChildServiceConnectionController.createBindings() order:
+    // visible (0), not-perceptible (1), strong (2), waived (3).
+    private ChildServiceConnectionMock getNotPerceptibleMockConnection() {
+        return mMockConnections.get(1);
+    }
+
+    @Test
+    @DisableFeatures(BaseFeatures.KEEP_NOT_PERCEPTIBLE_BINDING)
+    public void testKeepNotPerceptibleBinding_disabledUnbindsOnUpgrade() {
+        ChildProcessConnection connection = createDefaultTestConnection();
+        connection.start(ChildBindingState.NOT_PERCEPTIBLE, /* serviceCallback= */ null);
+        ChildServiceConnectionMock notPerceptibleBinding = getNotPerceptibleMockConnection();
+        assertTrue(notPerceptibleBinding.isBound());
+
+        connection.addStrongBinding();
+        assertEquals(ChildBindingState.STRONG, connection.bindingStateCurrent());
+        assertFalse(notPerceptibleBinding.isBound());
+
+        connection.removeStrongBinding();
+        assertEquals(ChildBindingState.NOT_PERCEPTIBLE, connection.bindingStateCurrent());
+        assertTrue(notPerceptibleBinding.isBound());
+    }
+
+    @Test
+    @EnableFeatures(BaseFeatures.KEEP_NOT_PERCEPTIBLE_BINDING)
+    public void testKeepNotPerceptibleBinding_enabledRetainsUnderStrongAndVisible() {
+        ChildProcessConnection connection = createDefaultTestConnection();
+        connection.start(ChildBindingState.NOT_PERCEPTIBLE, /* serviceCallback= */ null);
+        ChildServiceConnectionMock notPerceptibleBinding = getNotPerceptibleMockConnection();
+
+        connection.addStrongBinding();
+        assertEquals(ChildBindingState.STRONG, connection.bindingStateCurrent());
+        assertTrue(notPerceptibleBinding.isBound());
+        connection.removeStrongBinding();
+        assertEquals(ChildBindingState.NOT_PERCEPTIBLE, connection.bindingStateCurrent());
+        assertTrue(notPerceptibleBinding.isBound());
+        connection.addVisibleBinding();
+        assertEquals(ChildBindingState.VISIBLE, connection.bindingStateCurrent());
+        assertTrue(notPerceptibleBinding.isBound());
+        connection.removeVisibleBinding();
+
+        assertEquals(ChildBindingState.NOT_PERCEPTIBLE, connection.bindingStateCurrent());
+        assertTrue(notPerceptibleBinding.isBound());
+
+        // Direct STRONG -> WAIVED transition still unbinds the retained not-perceptible binding.
+        connection.addStrongBinding();
+        connection.removeNotPerceptibleBinding();
+        assertTrue(notPerceptibleBinding.isBound());
+        connection.removeStrongBinding();
+
+        assertEquals(ChildBindingState.WAIVED, connection.bindingStateCurrent());
+        assertFalse(notPerceptibleBinding.isBound());
+    }
+
+    @Test
+    @EnableFeatures(BaseFeatures.KEEP_NOT_PERCEPTIBLE_BINDING)
+    public void testKeepNotPerceptibleBinding_coldStrongDoesNotBindNotPerceptible() {
+        ChildProcessConnection connection = createDefaultTestConnection();
+
+        connection.start(ChildBindingState.STRONG, /* serviceCallback= */ null);
+        connection.addVisibleBinding();
+        connection.removeStrongBinding();
+
+        ChildServiceConnectionMock notPerceptibleBinding = getNotPerceptibleMockConnection();
+        assertEquals(ChildBindingState.VISIBLE, connection.bindingStateCurrent());
+        assertFalse(notPerceptibleBinding.isBound());
+    }
+
+    @Test
+    @EnableFeatures(BaseFeatures.KEEP_NOT_PERCEPTIBLE_BINDING)
+    public void testKeepNotPerceptibleBinding_unbindClosesRetainedNotPerceptible() {
+        ChildProcessConnection connection = createDefaultTestConnection();
+        connection.start(ChildBindingState.NOT_PERCEPTIBLE, /* serviceCallback= */ null);
+        ChildServiceConnectionMock notPerceptibleBinding = getNotPerceptibleMockConnection();
+        connection.addStrongBinding();
+        assertEquals(ChildBindingState.STRONG, connection.bindingStateCurrent());
+        assertTrue(notPerceptibleBinding.isBound());
+
+        connection.unbind();
+
+        assertEquals(ChildBindingState.UNBOUND, connection.bindingStateCurrent());
+        assertFalse(notPerceptibleBinding.isBound());
     }
 }

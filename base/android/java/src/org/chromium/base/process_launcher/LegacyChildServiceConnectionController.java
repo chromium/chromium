@@ -268,7 +268,12 @@ import javax.annotation.concurrent.GuardedBy;
         // Unbind bindings that are not in the effective binding state. Unbinding is done in the
         // reverse order of binding to make the getBindingState() result consistent.
         if (effectiveBindingState != ChildBindingState.NOT_PERCEPTIBLE) {
-            if (mNotPerceptibleBinding != null) {
+            // Retain an already-bound not-perceptible binding underneath VISIBLE/STRONG so warm
+            // tab switches avoid unbinding and re-binding it, while still unbinding on WAIVED.
+            boolean keepNotPerceptible =
+                    effectiveBindingState > ChildBindingState.NOT_PERCEPTIBLE
+                            && BaseFeatureList.sKeepNotPerceptibleBinding.isEnabled();
+            if (!keepNotPerceptible) {
                 mNotPerceptibleBinding.unbindServiceConnection(() -> updateBindingState());
             }
         }

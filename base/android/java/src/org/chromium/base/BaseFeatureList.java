@@ -17,6 +17,10 @@ public class BaseFeatureList {
                     BaseFeatures.BACKGROUND_NOT_PERCEPTIBLE_BINDING,
                     true);
 
+    public static final MutableFlagWithSafeDefault sKeepNotPerceptibleBinding =
+            new MutableFlagWithSafeDefault(
+                    BaseFeatureMap.getInstance(), BaseFeatures.KEEP_NOT_PERCEPTIBLE_BINDING, false);
+
     public static final MutableFlagWithSafeDefault sRebindingChildServiceConnectionController =
             new MutableFlagWithSafeDefault(
                     BaseFeatureMap.getInstance(),
