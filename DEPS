@@ -377,10 +377,6 @@ vars = {
   # and whatever else without interference from each other.
   'harfbuzz_revision': 'c8f3caa93552614c7f2dac71d506671fbe07dacf',
   # Three lines of non-changing comments so that
-  # the commit queue can handle CLs rolling Emoji Segmenter
-  # and whatever else without interference from each other.
-  'emoji_segmenter_revision': '955936be8b391e00835257059607d7c5b72ce744',
-  # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling OTS
   # and whatever else without interference from each other.
   'ots_revision': '46bea9879127d0ff1c6601b078e2ce98e83fcd33',
@@ -2359,9 +2355,6 @@ deps = {
     'url': Var('chromium_git') + '/chromium/third_party/instrumented_libraries.git' + '@' + '301bc7189ff34af9dc88b8fa0907a1e8a064589e',
     'condition': 'checkout_instrumented_libraries',
   },
-
-  'src/third_party/emoji-segmenter/upstream':
-    Var('chromium_git') + '/external/github.com/google/emoji-segmenter.git' + '@' + Var('emoji_segmenter_revision'),
 
   'src/third_party/oak/src':
     Var('chromium_git') + '/external/github.com/project-oak/oak.git' + '@' + 'ccf9a39df8d739f221ad6e36fd6b474b451021a8',
