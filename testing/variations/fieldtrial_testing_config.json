@@ -2553,6 +2553,27 @@
             ]
         }
     ],
+    "AutofillFixVcnStrikeDatabaseFallback": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "chromeos",
+                "ios",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "AutofillFixVcnStrikeDatabaseFallback"
+                    ]
+                }
+            ]
+        }
+    ],
     "AutofillGmailOtpsDesktop": [
         {
             "platforms": [
@@ -3268,28 +3289,6 @@
                     "name": "Enabled",
                     "enable_features": [
                         "AutofillPostTaskAfterFillOrPreviewForm"
-                    ]
-                }
-            ]
-        }
-    ],
-    "AutofillPrioritizeCvcSaveAndFixVcnStrikeFallback": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "chromeos",
-                "ios",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "AutofillEnablePrioritizeCvcSaveOverVcn",
-                        "AutofillFixVcnStrikeDatabaseFallback"
                     ]
                 }
             ]
