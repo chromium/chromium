@@ -57,11 +57,11 @@ const DetailedImports kAvailableImports = {
 };
 
 // Highest min version of each ApiSet that is allowed - this file is checked in
-// but can be regenerated using `generate_allowed_apisets.py`.
+// but can be regenerated using `generate_supported_apisets.py`.
 // e.g. { "api-ms-win-core-synch-l1-2", 2}
 // allows "api-ms-win-core-synch-l1-2-1.dll"
 const SupportedApiSets kSupportedApiSets = {
-#include "chrome/test/delayload/supported_apisets_10.0.10240.inc"
+#include "chrome/test/delayload/supported_apisets_10.0.17763.inc"
 };
 
 class DelayloadsTest : public testing::Test {
@@ -717,7 +717,7 @@ TEST_F(MinimumWindowsSupportTest, ChromeDllCoreDllsDelayImports) {
 
     const auto available = kAvailableImports.find(module);
     ASSERT_TRUE(available != kAvailableImports.end())
-        << "No Windows 10 10240 export data for " << core_dll;
+        << "No Windows 10 17763 export data for " << core_dll;
 
     const auto known_missing = kKnownMissingDelayImports.find(module);
     for (const std::string& function : imports->second) {
@@ -727,7 +727,7 @@ TEST_F(MinimumWindowsSupportTest, ChromeDllCoreDllsDelayImports) {
       }
       EXPECT_TRUE(available->second.contains(function))
           << core_dll << " does not export " << function
-          << " on Windows 10 10240. Resolve it with GetProcAddress() instead "
+          << " on Windows 10 17763. Resolve it with GetProcAddress() instead "
              "of importing it.";
     }
   }
@@ -776,12 +776,17 @@ TEST_F(DelayloadsTest, ChromeExeLoadSanityCheck) {
 }
 
 TEST_F(MinimumWindowsSupportTest, ValidateImportChecker) {
-  // These may need to be updated if the checked-in apiset file is updated.
-  DetailedImports expected_ok = {{"ntdll.dll", {"DbgPrint"}}};
+  // These may need to be updated if the checked-in imports file is updated.
+  DetailedImports expected_ok = {
+      {"ntdll.dll", {"DbgPrint"}},
+      {"kernel32.dll", {"IsEnclaveTypeSupported", "CreatePseudoConsole"}},
+  };
   AreImportsOk(expected_ok, {});
   // Tests exist to catch a repeat of crbug.com/40072176.
+  // GetDpiAwarenessContextForProcess was added in Windows 10 1903 (18362).
   DetailedImports expected_missing = {
-      {"kernel32.dll", {"IsEnclaveTypeSupported"}}};
+      {"user32.dll", {"GetDpiAwarenessContextForProcess"}},
+  };
   EXPECT_NONFATAL_FAILURE(AreImportsOk(expected_missing, {}), "");
 }
 
@@ -790,6 +795,8 @@ TEST_F(MinimumWindowsSupportTest, ValidateApisetChecker) {
   ASSERT_TRUE(SupportedApiSet("api-ms-win-core-synch-l1-2-0.dll"));
   ASSERT_FALSE(SupportedApiSet("api-ms-win-core-synch-l1-2-2.dll"));
   ASSERT_FALSE(SupportedApiSet("api-ms-win-core-synch-l1-3-0.dll"));
+  ASSERT_TRUE(SupportedApiSet("api-ms-win-core-com-l1-1-2.dll"));
+  ASSERT_FALSE(SupportedApiSet("api-ms-win-core-com-l1-1-3.dll"));
 }
 
 }  // namespace
