@@ -18,7 +18,7 @@ export function getHtml(this: SettingsPrivacyPageIndexElement) {
     </settings-section>
   ` : ''}
 
-  ${this.shouldShowPage_(this.pageVisibility_.safetyHub) ? html`
+  ${this.pageVisibility_.safetyHub ? html`
     ${this.shouldRenderView_(this.routes_.PRIVACY) ? html`
       <settings-safety-hub-entry-point slot="view" id="safetyHubEntryPoint">
       </settings-safety-hub-entry-point>

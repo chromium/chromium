@@ -17,7 +17,7 @@ export function getHtml(this: SettingsMenuElement) {
       @click="${this.onLinkClick_}" selected-attribute="selected">
     ${this.settingsRefresh2026Enabled_ ? html`
       <a role="menuitem" id="home" href="/"
-          ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.home)}"
+          ?hidden="${!this.pageVisibility_.home}"
           class="cr-nav-menu-item menu-item">
         <cr-icon icon="${this.getRouteIcon_(routes.BASIC)}"></cr-icon>
         <span class="menu-label">$i18n{homePageTitle}</span>
@@ -25,7 +25,7 @@ export function getHtml(this: SettingsMenuElement) {
       </a>
     ` : html`
       <a role="menuitem" id="people" href="/people"
-          ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.people)}"
+          ?hidden="${!this.pageVisibility_.people}"
           class="cr-nav-menu-item menu-item">
         <cr-icon icon="${this.getRouteIcon_(routes.PEOPLE)}"></cr-icon>
         <span class="menu-label">$i18n{peoplePageTitle}</span>
@@ -34,35 +34,33 @@ export function getHtml(this: SettingsMenuElement) {
     `}
     <a role="menuitem" id="autofill" href="/autofill"
         @click="${this.onAutofillClick_}" class="cr-nav-menu-item menu-item"
-        ?hidden="${
-            this.shouldHideMenuItem_(this.pageVisibility_?.yourSavedInfo)}">
+        ?hidden="${!this.pageVisibility_.yourSavedInfo}">
       <cr-icon icon="${this.getRouteIcon_(routes.AUTOFILL)}"></cr-icon>
       <span class="menu-label">$i18n{autofillPageTitle}</span>
       <cr-ripple></cr-ripple>
     </a>
     <a role="menuitem" id="privacy" href="/privacy"
-        ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.privacy)}"
+        ?hidden="${!this.pageVisibility_.privacy}"
         class="cr-nav-menu-item menu-item">
       <cr-icon icon="${this.getRouteIcon_(routes.PRIVACY)}"></cr-icon>
       <span class="menu-label">$i18n{privacyPageTitle}</span>
       <cr-ripple></cr-ripple>
     </a>
     <a role="menuitem" id="performance" href="/performance"
-        class="cr-nav-menu-item menu-item" ?hidden="${
-            this.shouldHideMenuItem_(this.pageVisibility_?.performance)}">
+        class="cr-nav-menu-item menu-item"
+        ?hidden="${!this.pageVisibility_.performance}">
       <cr-icon icon="${this.getRouteIcon_(routes.PERFORMANCE)}"></cr-icon>
       <span class="menu-label">$i18n{performancePageTitle}</span>
       <cr-ripple></cr-ripple>
     </a>
-    <a role="menuitem" id="ai" href="/ai"
-        ?hidden="${!this.showAiPageMenuItem_()}"
+    <a role="menuitem" id="ai" href="/ai" ?hidden="${!this.showAiPageMenuItem_}"
         class="cr-nav-menu-item menu-item">
       <cr-icon icon="${this.getRouteIcon_(routes.AI)}"></cr-icon>
       <span class="menu-label">$i18n{aiPageTitle}</span>
       <cr-ripple></cr-ripple>
     </a>
     <a role="menuitem" id="appearance" href="/appearance"
-        ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.appearance)}"
+        ?hidden="${!this.pageVisibility_.appearance}"
         class="cr-nav-menu-item menu-item">
       <cr-icon icon="${this.getRouteIcon_(routes.APPEARANCE)}"></cr-icon>
       <span class="menu-label">$i18n{appearancePageTitle}</span>
@@ -77,16 +75,16 @@ export function getHtml(this: SettingsMenuElement) {
       </a>
 <if expr="not is_chromeos">
       <a role="menuitem" id="defaultBrowser" class="cr-nav-menu-item menu-item"
-          href="/defaultBrowser" ?hidden="${
-              this.shouldHideMenuItem_(this.pageVisibility_?.defaultBrowser)}">
+          href="/defaultBrowser"
+          ?hidden="${!this.pageVisibility_.defaultBrowser}">
         <cr-icon icon="${this.getRouteIcon_(routes.DEFAULT_BROWSER)}"></cr-icon>
         <span class="menu-label">$i18n{defaultBrowser}</span>
         <cr-ripple></cr-ripple>
       </a>
 </if>
       <a role="menuitem" id="onStartup" href="/onStartup"
-          class="cr-nav-menu-item menu-item" ?hidden="${
-              this.shouldHideMenuItem_(this.pageVisibility_?.onStartup)}">
+          class="cr-nav-menu-item menu-item"
+          ?hidden="${!this.pageVisibility_.onStartup}">
         <cr-icon icon="${this.getRouteIcon_(routes.ON_STARTUP)}"></cr-icon>
         <span class="menu-label">$i18n{onStartup}</span>
         <cr-ripple></cr-ripple>
@@ -95,15 +93,15 @@ export function getHtml(this: SettingsMenuElement) {
     ` : ''}
     <a role="menuitem" id="languages" href="/languages"
         class="cr-nav-menu-item menu-item"
-        ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.languages)}">
+        ?hidden="${!this.pageVisibility_.languages}">
       <cr-icon icon="${this.getRouteIcon_(routes.LANGUAGES)}"></cr-icon>
       <span class="menu-label">$i18n{languagesPageTitle}</span>
       <cr-ripple></cr-ripple>
     </a>
     ${!this.settingsRefresh2026Enabled_ ? html`
       <a role="menuitem" id="downloads" href="/downloads"
-          class="cr-nav-menu-item menu-item" ?hidden="${
-              this.shouldHideMenuItem_(this.pageVisibility_?.downloads)}">
+          class="cr-nav-menu-item menu-item"
+          ?hidden="${!this.pageVisibility_.downloads}">
         <cr-icon icon="${this.getRouteIcon_(routes.DOWNLOADS)}"></cr-icon>
         <span class="menu-label">$i18n{downloadsPageTitle}</span>
         <cr-ripple></cr-ripple>
@@ -111,7 +109,7 @@ export function getHtml(this: SettingsMenuElement) {
     ` : ''}
     <a role="menuitem" id="accessibility" href="/accessibility"
         class="cr-nav-menu-item menu-item"
-        ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.a11y)}">
+        ?hidden="${!this.pageVisibility_.a11y}">
       <cr-icon icon="${this.getRouteIcon_(routes.ACCESSIBILITY)}"></cr-icon>
       <span class="menu-label">$i18n{a11yPageTitle}</span>
       <cr-ripple></cr-ripple>
@@ -125,7 +123,7 @@ export function getHtml(this: SettingsMenuElement) {
       </a>
       <a role="menuitem" id="general" href="/general"
           class="cr-nav-menu-item menu-item"
-          ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.general)}">
+          ?hidden="${!this.pageVisibility_.general}">
         <cr-icon icon="${this.getRouteIcon_(routes.GENERAL)}"></cr-icon>
         <span class="menu-label">$i18n{generalPageTitle}</span>
         <cr-ripple></cr-ripple>
@@ -134,14 +132,14 @@ export function getHtml(this: SettingsMenuElement) {
 <if expr="not is_chromeos">
       <a role="menuitem" id="system" href="/system"
           class="cr-nav-menu-item menu-item"
-          ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.system)}">
+          ?hidden="${!this.pageVisibility_.system}">
         <cr-icon icon="${this.getRouteIcon_(routes.SYSTEM)}"></cr-icon>
         <span class="menu-label">$i18n{systemPageTitle}</span>
         <cr-ripple></cr-ripple>
       </a>
 </if>
       <a role="menuitem" id="reset" href="/reset"
-          ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.reset)}"
+          ?hidden="${!this.pageVisibility_.reset}"
           class="cr-nav-menu-item menu-item">
         <cr-icon icon="${this.getRouteIcon_(routes.RESET)}"></cr-icon>
         <span class="menu-label">$i18n{resetPageTitle}</span>
@@ -152,7 +150,7 @@ export function getHtml(this: SettingsMenuElement) {
     </div>
     <a role="menuitem" id="extensionsLink" class="cr-nav-menu-item menu-item"
         href="chrome://extensions" target="_blank"
-        ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.extensions)}"
+        ?hidden="${!this.pageVisibility_.extensions}"
         @click="${this.onExtensionsLinkClick_}"
         title="$i18n{extensionsLinkTooltip}">
       <cr-icon icon="settings:chrome-extension"></cr-icon>

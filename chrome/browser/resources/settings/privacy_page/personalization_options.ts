@@ -64,7 +64,6 @@ import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
 import type {SettingsToggleButtonElement} from '../controls/settings_toggle_button.js';
 import {loadTimeData} from '../i18n_setup.js';
 import {pageVisibility} from '../page_visibility.js';
-import type {PrivacyPageVisibility} from '../page_visibility.js';
 import type {SettingsSignoutDialogElement} from '../people_page/signout_dialog.js';
 // clang-format off
 // <if expr="not is_chromeos">
@@ -145,6 +144,8 @@ export class SettingsPersonalizationOptionsElement extends
   protected accessor showRestart_: boolean = false;
   // </if>
 
+  protected readonly showSearchSuggestToggle_: boolean =
+      pageVisibility.searchPrediction;
   protected readonly showSearchAggregatorSuggest_: boolean =
       loadTimeData.getBoolean('showSearchAggregatorSuggest');
 
@@ -258,15 +259,6 @@ export class SettingsPersonalizationOptionsElement extends
     }
   }
   // </if>
-
-  protected showSearchSuggestToggle_(): boolean {
-    if (pageVisibility?.privacy === undefined) {
-      // pageVisibility isn't defined in non-Guest profiles
-      // (crbug.com/40211731).
-      return true;
-    }
-    return (pageVisibility.privacy as PrivacyPageVisibility).searchPrediction;
-  }
 
   // <if expr="_google_chrome">
   // <if expr="not is_chromeos">

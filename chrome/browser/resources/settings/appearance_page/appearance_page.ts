@@ -34,7 +34,7 @@ import {loadTimeData} from '../i18n_setup.js';
 import type {MetricsBrowserProxy} from '../metrics_browser_proxy.js';
 import {MetricsBrowserProxyImpl} from '../metrics_browser_proxy.js';
 import {pageVisibility} from '../page_visibility.js';
-import type {AppearancePageVisibility} from '../page_visibility.js';
+import type {PageVisibility} from '../page_visibility.js';
 import {RelaunchMixinLit} from '../relaunch_mixin_lit.js';
 import {routes} from '../route.js';
 import {Router} from '../router.js';
@@ -82,34 +82,6 @@ export interface SettingsAppearancePageElement {
   };
 }
 
-function normalizePageVisibility(
-    visibility: boolean|AppearancePageVisibility|
-    undefined): AppearancePageVisibility {
-  if (visibility === undefined) {
-    return {
-      bookmarksBar: true,
-      homeButton: true,
-      hoverCard: true,
-      pageZoom: true,
-      setTheme: true,
-      sidePanel: true,
-    };
-  }
-
-  if (typeof visibility === 'boolean') {
-    return {
-      bookmarksBar: visibility,
-      homeButton: visibility,
-      hoverCard: visibility,
-      pageZoom: visibility,
-      setTheme: visibility,
-      sidePanel: visibility,
-    };
-  }
-
-  return visibility;
-}
-
 const SettingsAppearancePageElementBase =
     SettingsViewMixinLit(HelpBubbleMixinLit(RelaunchMixinLit(
         I18nMixinLit(PrefServiceObserverMixinLit(CrLitElement)))));
@@ -130,7 +102,6 @@ export class SettingsAppearancePageElement extends
 
   static override get properties() {
     return {
-      pageVisibility_: {type: Object},
       defaultZoom_: {type: Number},
 
       defaultFontSizePref_: {type: Object},
@@ -170,8 +141,7 @@ export class SettingsAppearancePageElement extends
   /**
    * Dictionary defining page visibility.
    */
-  protected accessor pageVisibility_: AppearancePageVisibility =
-      normalizePageVisibility(pageVisibility?.appearance);
+  protected readonly pageVisibility_: PageVisibility = pageVisibility;
   protected accessor defaultZoom_: number = 1.0;
 
   // Mirrored prefs.

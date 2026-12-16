@@ -29,7 +29,7 @@ import {loadTimeData} from '../i18n_setup.js';
 import type {MetricsBrowserProxy} from '../metrics_browser_proxy.js';
 import {MetricsBrowserProxyImpl} from '../metrics_browser_proxy.js';
 import {pageVisibility} from '../page_visibility.js';
-import type {AppearancePageVisibility} from '../page_visibility.js';
+import type {PageVisibility} from '../page_visibility.js';
 import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
 
 import type {AppearanceBrowserProxy} from './appearance_browser_proxy.js';
@@ -66,34 +66,6 @@ export interface SettingsAppearancePageV2Element {
   };
 }
 
-function normalizePageVisibility(
-    visibility: boolean|AppearancePageVisibility|
-    undefined): AppearancePageVisibility {
-  if (visibility === undefined) {
-    return {
-      bookmarksBar: true,
-      homeButton: true,
-      hoverCard: true,
-      pageZoom: true,
-      setTheme: true,
-      sidePanel: true,
-    };
-  }
-
-  if (typeof visibility === 'boolean') {
-    return {
-      bookmarksBar: visibility,
-      homeButton: visibility,
-      hoverCard: visibility,
-      pageZoom: visibility,
-      setTheme: visibility,
-      sidePanel: visibility,
-    };
-  }
-
-  return visibility;
-}
-
 const SettingsAppearancePageV2ElementBase =
     SettingsViewMixinLit(HelpBubbleMixinLit(
         I18nMixinLit(PrefServiceObserverMixinLit(CrLitElement))));
@@ -114,8 +86,6 @@ export class SettingsAppearancePageV2Element extends
 
   static override get properties() {
     return {
-      pageVisibility_: {type: Object},
-
       sidePanelAlignmentOverridesPref_: {type: Object},
       sidePanelIsRightAlignedPref_: {type: Object},
       themeIdPref_: {type: Object},
@@ -146,8 +116,7 @@ export class SettingsAppearancePageV2Element extends
   /**
    * Dictionary defining page visibility.
    */
-  protected accessor pageVisibility_: AppearancePageVisibility =
-      normalizePageVisibility(pageVisibility?.appearance);
+  protected readonly pageVisibility_: PageVisibility = pageVisibility;
 
   // Mirrored prefs.
   private accessor sidePanelAlignmentOverridesPref_:

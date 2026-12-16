@@ -101,10 +101,7 @@ export class PageContentPageElement extends PageContentPageElementBase {
   ];
   protected readonly pageZoomLevels_: number[] =
       JSON.parse(loadTimeData.getString('presetZoomFactors'));
-  protected readonly showPageZoom_: boolean =
-      pageVisibility?.appearance !== false &&
-      (typeof pageVisibility?.appearance !== 'object' ||
-       pageVisibility.appearance.pageZoom !== false);
+  protected readonly showPageZoom_: boolean = pageVisibility.pageZoom;
   // <if expr="not is_chromeos">
   protected readonly pageColorsOptions_: DropdownMenuOptionList = [
     {

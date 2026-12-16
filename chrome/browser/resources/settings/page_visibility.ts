@@ -5,113 +5,88 @@
 import {loadTimeData} from './i18n_setup.js';
 
 /**
- * Specifies page visibility based on incognito status and Chrome OS guest mode.
+ * Specifies page visibility based on guest mode and platform.
  */
 export interface PageVisibility {
-  a11y?: boolean;
-  ai?: boolean;
-  appearance?: boolean|AppearancePageVisibility;
-  autofill?: boolean;
-  defaultBrowser?: boolean;
-  downloads?: boolean;
-  extensions?: boolean;
-  general?: boolean;
-  home?: boolean;
-  languages?: boolean;
-  onStartup?: boolean;
-  people?: boolean;
-  performance?: boolean;
-  privacy?: boolean|PrivacyPageVisibility;
-  reset?: boolean;
-  safetyHub?: boolean;
-  system?: boolean;
-  yourSavedInfo?: boolean;
-}
-
-export interface AppearancePageVisibility {
+  a11y: boolean;
+  ai: boolean;
+  appearance: boolean;
   bookmarksBar: boolean;
+  defaultBrowser: boolean;
+  downloads: boolean;
+  extensions: boolean;
+  general: boolean;
+  home: boolean;
   homeButton: boolean;
   hoverCard: boolean;
+  languages: boolean;
+  onStartup: boolean;
   pageZoom: boolean;
-  setTheme: boolean;
-  sidePanel: boolean;
-}
-
-// TODO(crbug.com/362659905): Merge pageVisibility.safetyHub with
-// PrivacyPageVisibility when the crash is fixed.
-export interface PrivacyPageVisibility {
-  networkPrediction: boolean;
+  people: boolean;
+  performance: boolean;
+  privacy: boolean;
+  reset: boolean;
+  safetyHub: boolean;
   searchPrediction: boolean;
+  setTheme: boolean;
+  system: boolean;
+  yourSavedInfo: boolean;
 }
 
-function createPageVisibility(): PageVisibility|undefined {
+function createAll(visible: boolean): PageVisibility {
+  return {
+    a11y: visible,
+    ai: visible,
+    appearance: visible,
+    bookmarksBar: visible,
+    defaultBrowser: visible,
+    downloads: visible,
+    extensions: visible,
+    general: visible,
+    home: visible,
+    homeButton: visible,
+    hoverCard: visible,
+    languages: visible,
+    onStartup: visible,
+    pageZoom: visible,
+    people: visible,
+    performance: visible,
+    privacy: visible,
+    reset: visible,
+    safetyHub: visible,
+    searchPrediction: visible,
+    setTheme: visible,
+    system: visible,
+    yourSavedInfo: visible,
+  };
+}
+
+function createPageVisibility(): PageVisibility {
   if (!loadTimeData.getBoolean('isGuest')) {
-    return undefined;
+    return createAll(true);
   }
 
   // <if expr="not is_chromeos">
-  const pageVisibility: PageVisibility = {
-    a11y: false,
-    ai: false,
-    appearance: false,
-    autofill: false,
-    defaultBrowser: false,
-    downloads: false,
-    extensions: false,
-    languages: false,
-    onStartup: false,
-    people: false,
-    performance: false,
-    privacy: false,
-    reset: false,
-    safetyHub: false,
-    system: false,
-    yourSavedInfo: false,
-  };
+  return createAll(false);
   // </if>
   // <if expr="is_chromeos">
-  const pageVisibility: PageVisibility = {
-    ai: false,
-    autofill: false,
-    people: false,
-    onStartup: false,
-    reset: false,
-    safetyHub: false,
-    appearance: {
-      setTheme: false,
-      homeButton: false,
-      hoverCard: false,
-      bookmarksBar: false,
-      pageZoom: false,
-      sidePanel: false,
-    },
-    privacy: {
-      searchPrediction: false,
-      networkPrediction: false,
-    },
-    downloads: true,
+  return {
+    ...createAll(false),
     a11y: true,
-    extensions: false,
+    appearance: true,
+    downloads: true,
     languages: true,
-    performance: false,
-    yourSavedInfo: false,
+    privacy: true,
   };
   // </if>
-
-  if (loadTimeData.getString('settingsRefresh2026') !== '') {
-    pageVisibility.general = false;
-    pageVisibility.home = false;
-  }
-
-  return pageVisibility;
 }
 
 /**
  * Dictionary defining page visibility.
  */
-export let pageVisibility: PageVisibility|undefined = createPageVisibility();
+export let pageVisibility: PageVisibility = createPageVisibility();
 
 export function resetPageVisibilityForTesting(
-    testVisibility: PageVisibility|undefined = createPageVisibility()) {
-  pageVisibility = testVisibility;
+    testVisibility?: Partial<PageVisibility>) {
+  pageVisibility = Object.assign(createPageVisibility(), testVisibility);
 }

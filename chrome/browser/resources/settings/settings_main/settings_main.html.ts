@@ -22,9 +22,7 @@ ${this.showResetProfileBanner_ ? html`
 ` : ''}
 
 <cr-view-manager id="switcher" ?show-all="${this.shouldShowAll_()}">
-  ${this.settingsRefresh2026Enabled_ &&
-          this.showPage_(this.pageVisibility_?.home) ?
-      html`
+  ${this.settingsRefresh2026Enabled_ && this.pageVisibility_.home ? html`
     <div slot="view" id="home">
       ${this.renderPlugin_(this.routes_.BASIC) ? html`
         <settings-home-page-index ?in-search-mode="${this.inSearchMode_}">
@@ -33,9 +31,7 @@ ${this.showResetProfileBanner_ ? html`
     </div>
   ` : ''}
 
-  ${!this.settingsRefresh2026Enabled_ &&
-          this.showPage_(this.pageVisibility_?.people) ?
-      html`
+  ${!this.settingsRefresh2026Enabled_ && this.pageVisibility_.people ? html`
     <div slot="view" id="people">
       ${this.renderPlugin_(this.routes_.PEOPLE) ? html`
         <settings-people-page-index ?in-search-mode="${this.inSearchMode_}">
@@ -44,7 +40,7 @@ ${this.showResetProfileBanner_ ? html`
     </div>
   ` : ''}
 
-  ${this.showPage_(this.pageVisibility_?.privacy) ? html`
+  ${this.pageVisibility_.privacy ? html`
     <div slot="view" id="privacy">
       ${this.renderPlugin_(this.routes_.PRIVACY) ? html`
         <settings-privacy-page-index ?in-search-mode="${this.inSearchMode_}">
@@ -53,7 +49,7 @@ ${this.showResetProfileBanner_ ? html`
     </div>
   ` : ''}
 
-  ${this.showPage_(this.pageVisibility_?.yourSavedInfo) ? html`
+  ${this.pageVisibility_.yourSavedInfo ? html`
     <div slot="view" id="yourSavedInfo">
       ${this.renderPlugin_(this.routes_.AUTOFILL) ? html`
         <settings-autofill-page-index ?in-search-mode="${this.inSearchMode_}">
@@ -62,7 +58,7 @@ ${this.showResetProfileBanner_ ? html`
     </div>
   ` : ''}
 
-  ${this.showPage_(this.pageVisibility_?.performance) ? html`
+  ${this.pageVisibility_.performance ? html`
     <div slot="view" id="performance">
       ${this.renderPlugin_(this.routes_.PERFORMANCE) ? html`
         <settings-performance-page-index
@@ -72,7 +68,7 @@ ${this.showResetProfileBanner_ ? html`
     </div>
   ` : ''}
 
-  ${this.showAiPage_(this.pageVisibility_?.ai) ? html`
+  ${this.showAiPage_ ? html`
     <div slot="view" id="ai">
       ${this.renderPlugin_(this.routes_.AI) ? html`
         <settings-ai-page-index ?in-search-mode="${this.inSearchMode_}">
@@ -81,7 +77,7 @@ ${this.showResetProfileBanner_ ? html`
     </div>
   ` : ''}
 
-  ${this.showPage_(this.pageVisibility_?.appearance) ? html`
+  ${this.pageVisibility_.appearance ? html`
     <div slot="view" id="appearance">
       ${this.renderPlugin_(this.routes_.APPEARANCE) ? html`
         <settings-appearance-page-index ?in-search-mode="${this.inSearchMode_}">
@@ -98,8 +94,7 @@ ${this.showResetProfileBanner_ ? html`
   </div>
 
 <if expr="not is_chromeos">
-  ${!this.settingsRefresh2026Enabled_ &&
-          this.showPage_(this.pageVisibility_?.defaultBrowser) ?
+  ${!this.settingsRefresh2026Enabled_ && this.pageVisibility_.defaultBrowser ?
       html`
     <div slot="view" id="defaultBrowser">
       ${this.renderPlugin_(this.routes_.DEFAULT_BROWSER) ? html`
@@ -109,8 +104,7 @@ ${this.showResetProfileBanner_ ? html`
   ` : ''}
 </if>
 
-  ${!this.settingsRefresh2026Enabled_ &&
-          this.showPage_(this.pageVisibility_?.onStartup) ?
+  ${!this.settingsRefresh2026Enabled_ && this.pageVisibility_.onStartup ?
       html`
     <div slot="view" id="onStartup">
       ${this.renderPlugin_(this.routes_.ON_STARTUP) ? html`
@@ -119,7 +113,7 @@ ${this.showResetProfileBanner_ ? html`
     </div>
   ` : ''}
 
-  ${this.showPage_(this.pageVisibility_?.languages) ? html`
+  ${this.pageVisibility_.languages ? html`
     <div slot="view" id="languages">
       ${this.renderPlugin_(this.routes_.LANGUAGES) ? html`
 <if expr="is_chromeos">
@@ -134,8 +128,7 @@ ${this.showResetProfileBanner_ ? html`
     </div>
   ` : ''}
 
-  ${!this.settingsRefresh2026Enabled_ &&
-          this.showPage_(this.pageVisibility_?.downloads) ?
+  ${!this.settingsRefresh2026Enabled_ && this.pageVisibility_.downloads ?
       html`
     <div slot="view" id="downloads">
       ${this.renderPlugin_(this.routes_.DOWNLOADS) ? html`
@@ -144,7 +137,7 @@ ${this.showResetProfileBanner_ ? html`
     </div>
   ` : ''}
 
-  ${this.showPage_(this.pageVisibility_?.a11y) ? html`
+  ${this.pageVisibility_.a11y ? html`
     <div slot="view" id="a11y">
       ${this.renderPlugin_(this.routes_.ACCESSIBILITY) ? html`
         <settings-a11y-page-index ?in-search-mode="${this.inSearchMode_}">
@@ -153,9 +146,7 @@ ${this.showResetProfileBanner_ ? html`
     </div>
   ` : ''}
 
-  ${this.settingsRefresh2026Enabled_ &&
-          this.showPage_(this.pageVisibility_?.general) ?
-      html`
+  ${this.settingsRefresh2026Enabled_ && this.pageVisibility_.general ? html`
     <div slot="view" id="general">
       ${this.renderPlugin_(this.routes_.GENERAL) ? html`
         <settings-general-page-index ?in-search-mode="${this.inSearchMode_}">
@@ -165,9 +156,7 @@ ${this.showResetProfileBanner_ ? html`
   ` : ''}
 
 <if expr="not is_chromeos">
-  ${!this.settingsRefresh2026Enabled_ &&
-          this.showPage_(this.pageVisibility_?.system) ?
-      html`
+  ${!this.settingsRefresh2026Enabled_ && this.pageVisibility_.system ? html`
     <div slot="view" id="system">
       ${this.renderPlugin_(this.routes_.SYSTEM) ? html`
         <settings-system-page></settings-system-page>
@@ -176,9 +165,7 @@ ${this.showResetProfileBanner_ ? html`
   ` : ''}
 </if>
 
-  ${!this.settingsRefresh2026Enabled_ &&
-          this.showPage_(this.pageVisibility_?.reset) ?
-      html`
+  ${!this.settingsRefresh2026Enabled_ && this.pageVisibility_.reset ? html`
     <div slot="view" id="reset">
       ${this.renderPlugin_(this.routes_.RESET) ? html`
         <settings-reset-page></settings-reset-page>

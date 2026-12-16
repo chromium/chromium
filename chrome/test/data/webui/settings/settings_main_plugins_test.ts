@@ -4,7 +4,7 @@
 
 import 'chrome://settings/settings.js';
 
-import type {Route, SettingsMainElement} from 'chrome://settings/settings.js';
+import type {PageVisibility, Route, SettingsMainElement} from 'chrome://settings/settings.js';
 import {loadTimeData, pageVisibility, PrefService, PrefValues, resetPageVisibilityForTesting, resetRouterForTesting, Router, routes, setSearchManagerForTesting} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -140,12 +140,21 @@ suite('SettingsMain', function() {
 
   test('RespectsVisibility', function() {
     function assertVisibilityRespected() {
-      const viewIds: string[] = [
-        'a11y', 'about', 'appearance', 'downloads', 'languages', 'onStartup',
-        'people', 'performance', 'reset', 'search',
+      const viewIds: Array<'about'|'search'|keyof PageVisibility> = [
+        'a11y',
+        'about',
+        'appearance',
+        'downloads',
+        'languages',
+        'onStartup',
+        'people',
+        'performance',
+        'reset',
+        'search',
 
         // <if expr='not is_chromeos'>
-        'defaultBrowser', 'system',
+        'defaultBrowser',
+        'system',
         // </if>
       ];
 
@@ -155,10 +164,8 @@ suite('SettingsMain', function() {
           continue;
         }
 
-        const visibiilty: Record<string, unknown> =
-            (pageVisibility as Record<string, unknown>) || {};
         assertEquals(
-            visibiilty[id] !== false, !!queryView(id),
+            pageVisibility[id], !!queryView(id),
             `Visibility check failed for view with id: '${id}'`);
       }
 
@@ -167,7 +174,7 @@ suite('SettingsMain', function() {
 
     // Case1: Default (non-guest mode)
     createSettingsMain({isGuest: false, settingsRefresh2026: ''});
-    assertEquals(undefined, pageVisibility);
+    assertTrue(Object.values(pageVisibility).every(v => v === true));
     assertVisibilityRespected();
 
     // Case2: Guest mode
@@ -177,7 +184,7 @@ suite('SettingsMain', function() {
 
   test('RespectsVisibilityRefresh2026', function() {
     function assertVisibilityRespected() {
-      const viewIds: string[] = [
+      const viewIds: Array<'about'|'search'|keyof PageVisibility> = [
         'a11y',
         'about',
         'appearance',
@@ -194,10 +201,8 @@ suite('SettingsMain', function() {
           continue;
         }
 
-        const visibiilty: Record<string, unknown> =
-            (pageVisibility as Record<string, unknown>) || {};
         assertEquals(
-            visibiilty[id] !== false, !!queryView(id),
+            pageVisibility[id], !!queryView(id),
             `Visibility check failed for view with id: '${id}'`);
       }
 
@@ -216,7 +221,7 @@ suite('SettingsMain', function() {
       isGuest: false,
       settingsRefresh2026: 'settings-refresh-2026',
     });
-    assertEquals(undefined, pageVisibility);
+    assertTrue(Object.values(pageVisibility).every(v => v === true));
     assertVisibilityRespected();
 
     // Case2: Guest mode

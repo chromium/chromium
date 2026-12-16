@@ -118,7 +118,7 @@ ${!this.shouldUseMetricsConsentRestructure_ ? html`
 </cr-link-row>
 </if><!-- chromeos -->
 </if><!-- _google_chrome -->
-${this.showSearchSuggestToggle_() ? html`
+${this.showSearchSuggestToggle_ ? html`
   <settings-toggle-button id="searchSuggestToggle" class="hr"
       pref-key="search.suggest_enabled" label="$i18n{searchSuggestPref}"
       sub-label="$i18n{searchSuggestPrefDesc}">

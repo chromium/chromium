@@ -131,20 +131,7 @@ suite('PageContentPage', () => {
   test('page zoom row shows based on pageVisibility', async () => {
     assertTrue(isVisible(page.$.zoomLevel));
 
-    resetPageVisibilityForTesting({
-      appearance: {
-        bookmarksBar: false,
-        homeButton: false,
-        hoverCard: false,
-        pageZoom: false,
-        setTheme: false,
-        sidePanel: false,
-      },
-    });
-    await createPage();
-    assertFalse(isVisible(page.$.zoomLevel));
-
-    resetPageVisibilityForTesting({appearance: false});
+    resetPageVisibilityForTesting({pageZoom: false});
     await createPage();
     assertFalse(isVisible(page.$.zoomLevel));
   });

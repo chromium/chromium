@@ -71,7 +71,7 @@ export class SettingsPrivacyPageIndexElement extends
       chrome.settingsPrivate.PrefObject<boolean>|undefined;
   protected accessor showPrivacyGuidePromo_: boolean = false;
 
-  protected readonly pageVisibility_: PageVisibility = pageVisibility || {};
+  protected readonly pageVisibility_: PageVisibility = pageVisibility;
   protected readonly routes_: SettingsRoutes = routes;
   protected readonly enableCapturedSurfaceControl_: boolean =
       loadTimeData.getBoolean('enableCapturedSurfaceControl');
@@ -145,7 +145,7 @@ export class SettingsPrivacyPageIndexElement extends
       defaultViews.push('privacyGuidePromo');
     }
 
-    if (this.shouldShowPage_(this.pageVisibility_.safetyHub)) {
+    if (this.pageVisibility_.safetyHub) {
       defaultViews.push('safetyHubEntryPoint');
     }
 
@@ -247,10 +247,6 @@ export class SettingsPrivacyPageIndexElement extends
   // currentRouteChanged is called.
   whenViewSwitchingDone(): Promise<void> {
     return this.pendingViewSwitching_.promise;
-  }
-
-  protected shouldShowPage_(visibility?: boolean): boolean {
-    return visibility !== false;
   }
 
   protected shouldRenderView_(route: Route): boolean {

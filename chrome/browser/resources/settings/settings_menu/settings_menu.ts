@@ -65,11 +65,6 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
 
       managedByIcon_: {type: String},
       managementPageUrl_: {type: String},
-
-      /**
-       * Dictionary defining page visibility.
-       */
-      pageVisibility_: {type: Object},
     };
   }
 
@@ -81,8 +76,9 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
       loadTimeData.getString('managedByIcon');
   protected accessor managementPageUrl_: string =
       loadTimeData.getString('managementPageUrl');
-  protected accessor pageVisibility_: PageVisibility|undefined = pageVisibility;
-  private readonly showAiPage_: boolean = loadTimeData.getBoolean('showAiPage');
+  protected readonly pageVisibility_: PageVisibility = pageVisibility;
+  protected readonly showAiPageMenuItem_: boolean =
+      loadTimeData.getBoolean('showAiPage') && pageVisibility.ai;
   private pathToActionMap_: Map<string, string>;
 
   private metricsBrowserProxy_: MetricsBrowserProxy =
@@ -114,19 +110,10 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
     }
   }
 
-  protected shouldHideMenuItem_(visibility: boolean|object|undefined): boolean {
-    return visibility === false;
-  }
-
   // `route` is undefined when its page is hidden, in which case so is its
   // menu item.
   protected getRouteIcon_(route: Route|undefined): string {
     return route?.getIcon() ?? '';
-  }
-
-  protected showAiPageMenuItem_(): boolean {
-    return this.showAiPage_ &&
-        (!this.pageVisibility_ || this.pageVisibility_.ai !== false);
   }
 
   override currentRouteChanged(newRoute: Route) {
@@ -201,10 +188,6 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
   }
 
   protected hideBottomMenuSeparator_(): boolean {
-    if (!this.pageVisibility_) {
-      return false;
-    }
-
     const visibilities = [
       this.pageVisibility_.languages,
       this.pageVisibility_.downloads,
@@ -214,7 +197,7 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
       // </if>
       this.pageVisibility_.reset,
     ];
-    return visibilities.every(visibility => visibility === false);
+    return visibilities.every(visibility => !visibility);
   }
 
   protected getManagementString_(): TrustedHTML {

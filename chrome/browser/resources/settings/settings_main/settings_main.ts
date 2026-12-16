@@ -36,7 +36,7 @@ import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {ensureLazyLoaded} from '../ensure_lazy_loaded.js';
 import {loadTimeData} from '../i18n_setup.js';
 import {pageVisibility} from '../page_visibility.js';
-import type {AppearancePageVisibility, PageVisibility, PrivacyPageVisibility} from '../page_visibility.js';
+import type {PageVisibility} from '../page_visibility.js';
 import {getTopLevelRoute, routes} from '../route.js';
 import {RouteObserverMixinLit} from '../router.js';
 import type {Route, SettingsRoutes} from '../router.js';
@@ -83,7 +83,6 @@ export class SettingsMainElement extends SettingsMainElementBase {
 
   static override get properties() {
     return {
-      pageVisibility_: {type: Object},
       lastRoute_: {type: Object},
       routes_: {type: Object},
 
@@ -102,7 +101,6 @@ export class SettingsMainElement extends SettingsMainElementBase {
     };
   }
 
-  protected accessor pageVisibility_: PageVisibility = pageVisibility || {};
   private accessor lastRoute_: Route|null = null;
   protected accessor routes_: SettingsRoutes = routes;
   protected accessor inSearchMode_: boolean = false;
@@ -113,6 +111,9 @@ export class SettingsMainElement extends SettingsMainElementBase {
       loadTimeData.getString('settingsRefresh2026') !== '';
   accessor toolbarSpinnerActive: boolean = false;
 
+  protected readonly pageVisibility_: PageVisibility = pageVisibility;
+  protected readonly showAiPage_: boolean =
+      loadTimeData.getBoolean('showAiPage') && pageVisibility.ai;
   private eventTracker_: EventTracker = new EventTracker();
   private pendingViewSwitching_: PromiseResolver<void> = new PromiseResolver();
   private topLevelEquivalentRoute_: Route = getTopLevelRoute();
@@ -343,16 +344,6 @@ export class SettingsMainElement extends SettingsMainElementBase {
 
   protected renderPlugin_(route: Route): boolean {
     return this.hasSearched_ || this.renderedRoutes_.has(route);
-  }
-
-  protected showPage_(
-      visibility?: boolean|AppearancePageVisibility|
-      PrivacyPageVisibility): boolean {
-    return visibility !== false;
-  }
-
-  protected showAiPage_(visibility?: boolean): boolean {
-    return loadTimeData.getBoolean('showAiPage') && this.showPage_(visibility);
   }
 
   protected showManagedHeader_(): boolean {

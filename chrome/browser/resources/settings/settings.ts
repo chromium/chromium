@@ -109,7 +109,7 @@ export {SettingsStartupUrlsPageElement} from './on_startup_page/startup_urls_pag
 export {StartupUrlsPageBrowserProxyImpl} from './on_startup_page/startup_urls_page_browser_proxy.js';
 export type {StartupPageInfo, StartupUrlsPageBrowserProxy} from './on_startup_page/startup_urls_page_browser_proxy.js';
 export {pageVisibility, resetPageVisibilityForTesting} from './page_visibility.js';
-export type {PrivacyPageVisibility} from './page_visibility.js';
+export type {PageVisibility} from './page_visibility.js';
 // <if expr="is_chromeos">
 export {AccountManagerBrowserProxyImpl} from './people_page/account_manager_browser_proxy.js';
 export type {Account, AccountManagerBrowserProxy} from './people_page/account_manager_browser_proxy.js';
