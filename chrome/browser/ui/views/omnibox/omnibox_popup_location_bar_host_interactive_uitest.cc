@@ -24,7 +24,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/ui/browser_commands.h"
-#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
@@ -34,7 +33,6 @@
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
-#include "chrome/browser/ui/views/interaction/browser_elements_views.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_full_popup_webui_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_host.h"
@@ -73,7 +71,6 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/range/range.h"
 #include "ui/views/accessibility/view_accessibility.h"
-#include "ui/views/controls/button/button.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/widget/widget.h"
@@ -89,7 +86,6 @@
 
 #if defined(USE_AURA)
 #include "ui/aura/window.h"
-#include "ui/aura/window_targeter.h"
 #include "ui/wm/core/window_util.h"
 #endif
 
@@ -1962,81 +1958,3 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
   EXPECT_TRUE(popup_contents()->GetRenderWidgetHostView()->HasFocus());
   EXPECT_TRUE(WaitForJs("sb.aimButtonVisible_ === true"));
 }
-
-#if defined(USE_AURA)
-// The unbounded element's window extends beyond `#inputWrapper` to paint its
-// shadow, overlapping the new tab button. Mouse events over the shadow must
-// reach the button, and a click must also dismiss the dropdown.
-IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
-                       MouseEventsPassThroughShadowToNewTabButton) {
-  NavigateTo("/title1.html");
-  FocusAndWaitForPopup();
-  TypeAndWaitForDropdown("a");
-
-  aura::Window* popup_native_view =
-      popup_contents()->GetRenderWidgetHostView()->GetNativeView();
-  ASSERT_TRUE(popup_native_view);
-  // Wait for the hit-test insets, on the surface window's top-level host window
-  // on desktop Aura, or else on the surface window.
-  aura::Window* unbounded_window = nullptr;
-  gfx::Rect hit_test_bounds;
-  ASSERT_TRUE(base::test::RunUntil([&] {
-    for (aura::Window* child : wm::GetTransientChildren(popup_native_view)) {
-      if (child->GetType() != aura::client::WINDOW_TYPE_MENU) {
-        continue;
-      }
-      aura::Window* hit_test_window =
-          child->parent() && child->parent()->targeter() ? child->parent()
-                                                         : child;
-      if (!hit_test_window->targeter()) {
-        continue;
-      }
-      gfx::Rect hit_test_rect_in_parent;
-      gfx::Rect touch_rect;
-      if (hit_test_window->targeter()->GetHitTestRects(
-              hit_test_window, &hit_test_rect_in_parent, &touch_rect) &&
-          hit_test_rect_in_parent != hit_test_window->bounds()) {
-        unbounded_window = child;
-        hit_test_bounds = hit_test_rect_in_parent;
-        hit_test_bounds.Offset(hit_test_window->GetBoundsInScreen().origin() -
-                               hit_test_window->bounds().origin());
-        return true;
-      }
-    }
-    return false;
-  }));
-
-  const gfx::Rect unbounded_bounds = unbounded_window->GetBoundsInScreen();
-  EXPECT_LT(unbounded_bounds.y(), hit_test_bounds.y());
-
-  views::Button* new_tab_button =
-      BrowserElementsViews::From(browser())->GetViewAs<views::Button>(
-          kNewTabButtonElementId);
-  ASSERT_TRUE(new_tab_button);
-  const gfx::Rect button_bounds = new_tab_button->GetBoundsInScreen();
-  const gfx::Rect shadow_overlap =
-      gfx::IntersectRects(button_bounds, unbounded_bounds);
-  ASSERT_FALSE(shadow_overlap.IsEmpty())
-      << "Expected new tab button " << button_bounds.ToString()
-      << " to overlap unbounded shadow bounds " << unbounded_bounds.ToString();
-
-  // A point on the button, over the shadow but outside the hit-test area.
-  const gfx::Point target_point(button_bounds.CenterPoint().x(),
-                                shadow_overlap.CenterPoint().y());
-  ASSERT_TRUE(unbounded_bounds.Contains(target_point));
-  ASSERT_FALSE(hit_test_bounds.Contains(target_point));
-
-  ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(target_point));
-  ASSERT_TRUE(base::test::RunUntil([&] {
-    return new_tab_button->GetState() == views::Button::STATE_HOVERED;
-  })) << "New tab button did not become hovered through unbounded shadow";
-
-  const int initial_tab_count = browser()->GetTabStripModel()->count();
-  ASSERT_TRUE(ui_test_utils::SendMouseEventsSync(
-      ui_controls::LEFT, ui_controls::DOWN | ui_controls::UP));
-  EXPECT_TRUE(WaitForJs(kDropdownClosed));
-  ASSERT_TRUE(base::test::RunUntil([&] {
-    return browser()->GetTabStripModel()->count() == initial_tab_count + 1;
-  }));
-}
-#endif  // defined(USE_AURA)

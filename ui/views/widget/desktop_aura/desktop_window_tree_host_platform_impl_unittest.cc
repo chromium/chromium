@@ -3,14 +3,12 @@
 // found in the LICENSE file.
 
 #include <memory>
-#include <optional>
 #include <utility>
 #include <vector>
 
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/raw_ref.h"
 #include "build/build_config.h"
 #include "ui/aura/env.h"
 #include "ui/aura/native_window_occlusion_tracker.h"
@@ -35,9 +33,7 @@
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "ui/aura/scoped_enable_unadjusted_mouse_events.h"
-#include "ui/aura/window_targeter.h"
 #include "ui/base/ui_base_features.h"
-#include "ui/gfx/geometry/insets.h"
 #include "ui/platform_window/extensions/system_modal_extension.h"
 #include "ui/platform_window/extensions/wayland_extension.h"
 #include "ui/platform_window/stub/stub_window.h"
@@ -948,93 +944,6 @@ TEST_F(DesktopWindowTreeHostPlatformImplTest, InitModalTypeSetsSystemModal) {
     EXPECT_EQ(test_case.expected_calls, factory.last_stub()->modal_calls());
     widget.CloseNow();
   }
-}
-
-// The input region follows the content window's targeter only once the host is
-// told that the hit-test area changed.
-TEST_F(DesktopWindowTreeHostPlatformImplTest,
-       OnWindowHitTestAreaChangedUpdatesInputRegion) {
-  using InputRegion = std::optional<std::vector<gfx::Rect>>;
-
-  class RecordingStubWindow : public ui::StubWindow {
-   public:
-    RecordingStubWindow(ui::PlatformWindowDelegate* delegate,
-                        InputRegion& last_region)
-        : ui::StubWindow(gfx::Rect(100, 100, 100, 100)),
-          last_region_(last_region) {
-      InitDelegateWithWidget(delegate, gfx::AcceleratedWidget{1});
-    }
-    // ui::PlatformWindow:
-    void SetInputRegion(InputRegion region_px) override {
-      *last_region_ = std::move(region_px);
-    }
-
-   private:
-    const raw_ref<InputRegion> last_region_;
-  };
-
-  class ScopedFactory : public aura::WindowTreeHostPlatform::
-                            PlatformWindowFactoryDelegateForTesting {
-   public:
-    ScopedFactory() {
-      aura::WindowTreeHostPlatform::SetPlatformWindowFactoryDelegateForTesting(
-          this);
-    }
-    ~ScopedFactory() override {
-      aura::WindowTreeHostPlatform::SetPlatformWindowFactoryDelegateForTesting(
-          nullptr);
-    }
-    std::unique_ptr<ui::PlatformWindow> Create(
-        aura::WindowTreeHostPlatform* host) override {
-      return std::make_unique<RecordingStubWindow>(host, input_region_px_);
-    }
-    const InputRegion& input_region_px() const { return input_region_px_; }
-
-   private:
-    InputRegion input_region_px_;
-  } factory;
-
-  auto widget = std::make_unique<Widget>();
-  Widget::InitParams params = CreateParams(
-      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
-  auto* native_widget = new DesktopNativeWidgetAura(widget.get());
-  params.native_widget = native_widget;
-  auto* host_linux =
-      new DesktopWindowTreeHostLinux(widget.get(), native_widget);
-  params.desktop_window_tree_host = host_linux;
-  params.remove_standard_frame = true;
-  params.bounds = gfx::Rect(100, 100, 100, 100);
-  widget->Init(std::move(params));
-  widget->Show();
-
-  aura::Window* content_window = widget->GetNativeView();
-  ASSERT_FALSE(content_window->bounds().IsEmpty());
-  aura::WindowTreeHost* host = widget->GetNativeWindow()->GetHost();
-  auto region_for = [&](const gfx::Insets& insets) -> InputRegion {
-    gfx::Rect rect = content_window->bounds();
-    rect.Inset(insets);
-    return std::vector<gfx::Rect>{host_linux->ConvertRectToPixels(rect)};
-  };
-
-  const gfx::Insets first_insets = gfx::Insets::TLBR(10, 20, 30, 40);
-  content_window->SetEventTargeter(std::make_unique<aura::WindowTargeter>());
-  content_window->targeter()->SetInsets(first_insets);
-  EXPECT_FALSE(factory.input_region_px().has_value());
-  host->OnWindowHitTestAreaChanged();
-  EXPECT_EQ(region_for(first_insets), factory.input_region_px());
-
-  const gfx::Insets second_insets = gfx::Insets::TLBR(1, 2, 3, 4);
-  content_window->targeter()->SetInsets(second_insets);
-  EXPECT_EQ(region_for(first_insets), factory.input_region_px());
-  host->OnWindowHitTestAreaChanged();
-  EXPECT_EQ(region_for(second_insets), factory.input_region_px());
-
-  // Without a targeter, the whole window takes input.
-  content_window->SetEventTargeter(nullptr);
-  host->OnWindowHitTestAreaChanged();
-  EXPECT_FALSE(factory.input_region_px().has_value());
-
-  widget->CloseNow();
 }
 #endif  // BUILDFLAG(IS_LINUX)
 

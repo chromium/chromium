@@ -702,8 +702,6 @@ blink_core_sources_layout = [
   "transform_utils.h",
   "tree_traversal_utils.cc",
   "tree_traversal_utils.h",
-  "unbounded_element_bounds_utils.cc",
-  "unbounded_element_bounds_utils.h",
   "unpositioned_float.h",
 ]
 

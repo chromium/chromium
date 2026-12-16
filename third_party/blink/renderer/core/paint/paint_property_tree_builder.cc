@@ -57,7 +57,6 @@
 #include "third_party/blink/renderer/core/layout/table/layout_table_row.h"
 #include "third_party/blink/renderer/core/layout/table/layout_table_section.h"
 #include "third_party/blink/renderer/core/layout/transform_utils.h"
-#include "third_party/blink/renderer/core/layout/unbounded_element_bounds_utils.h"
 #include "third_party/blink/renderer/core/overscroll/overscroll_utils.h"
 #include "third_party/blink/renderer/core/page/link_highlight.h"
 #include "third_party/blink/renderer/core/page/page.h"
@@ -2219,10 +2218,7 @@ void FragmentPaintPropertyTreeBuilder::UpdateUnboundedWrapperNodes(
   // relative to that window. The wrapper effect escapes all ancestor clips and
   // forces a separate compositor render surface for the window's content.
   gfx::Rect absolute_bounds =
-      ComputeUnboundedElementBounds(object_,
-                                    /*include_bounds_without_ink_overflow=*/
-                                    false)
-          .visual_bounds;
+      object_.AbsoluteBoundingBoxRectForUnboundedElement();
   if (auto* frame = object_.GetFrame()) {
     if (auto* view = frame->View()) {
       absolute_bounds = view->FrameToViewport(absolute_bounds);

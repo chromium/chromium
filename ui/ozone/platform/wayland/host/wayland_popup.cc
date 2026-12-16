@@ -271,11 +271,6 @@ bool WaylandPopup::IsVisible() const {
   return !!xdg_popup_;
 }
 
-void WaylandPopup::SetInputRegion(
-    std::optional<std::vector<gfx::Rect>> region_px) {
-  root_surface()->set_input_region(std::move(region_px));
-}
-
 void WaylandPopup::SetBoundsInDIP(const gfx::Rect& bounds_dip) {
   auto* xdg_parent_window = GetXdgParentWindow();
   if (!xdg_parent_window) {

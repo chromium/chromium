@@ -249,17 +249,6 @@ void DesktopWindowTreeHostLinux::UpdateFrameHints() {
   UpdateFrameRegions();
 }
 
-void DesktopWindowTreeHostLinux::OnWindowHitTestAreaChanged() {
-  if (!platform_window()) {
-    return;
-  }
-  UpdateFrameHints();
-  // On Wayland, the input region is only committed with the next frame.
-  if (compositor()) {
-    compositor()->ScheduleFullRedraw();
-  }
-}
-
 gfx::Insets DesktopWindowTreeHostLinux::CalculateInsetsInDIP(
     ui::PlatformWindowState window_state) const {
   if (window_state == ui::PlatformWindowState::kMaximized ||

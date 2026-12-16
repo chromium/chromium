@@ -17,11 +17,8 @@ interface UnboundedSurfaceHost {
       pending_receiver<viz.mojom.CompositorFrameSink> sink,
       pending_remote<viz.mojom.CompositorFrameSinkClient> client);
 
-  // Updates the bounds of the allocated window in screen coordinates, and the
-  // insets of the part of them that only shows ink overflow (e.g. a
-  // box-shadow), which must fit in them. The browser may let input there
-  // through to what is beneath the window.
-  UpdateBounds(gfx.mojom.Rect bounds, gfx.mojom.Insets ink_overflow_insets);
+  // Updates the bounds of the allocated window in screen coordinates.
+  UpdateBounds(gfx.mojom.Rect bounds);
 
   // Signals that the renderer has presented a new frame after dismissing
   // the unbounded window.

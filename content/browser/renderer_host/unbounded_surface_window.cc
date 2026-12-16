@@ -19,7 +19,6 @@
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/blink/public/common/input/web_mouse_wheel_event.h"
-#include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/latency/latency_info.h"
 
@@ -162,11 +161,7 @@ bool UnboundedSurfaceWindow::ContainsRootPoint(const gfx::PointF& root_point,
   if (!IsValid() || !parent_view_) {
     return false;
   }
-  gfx::RectF bounds(GetHitTestBounds());
-  // The tolerance must not make an empty area take input.
-  if (bounds.IsEmpty()) {
-    return false;
-  }
+  gfx::RectF bounds(GetBounds());
   if (tolerance > 0.0f) {
     bounds.Outset(tolerance);
   }
@@ -183,12 +178,6 @@ UnboundedSurfaceWindow::GetTargetViewFrameSinkId() const {
     return std::nullopt;
   }
   return target_view->host()->GetFrameSinkId();
-}
-
-void UnboundedSurfaceWindow::SetHitTestInsets(const gfx::Insets& insets) {}
-
-gfx::Rect UnboundedSurfaceWindow::GetHitTestBounds() const {
-  return GetBounds();
 }
 
 template <typename EventType>

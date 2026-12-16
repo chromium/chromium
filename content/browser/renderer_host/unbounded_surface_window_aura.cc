@@ -4,8 +4,6 @@
 
 #include "content/browser/renderer_host/unbounded_surface_window_aura.h"
 
-#include <memory>
-
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
@@ -31,8 +29,6 @@
 #include "ui/aura/client/transient_window_client.h"
 #include "ui/aura/client/window_parenting_client.h"
 #include "ui/aura/env.h"
-#include "ui/aura/window_targeter.h"
-#include "ui/aura/window_tree_host.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/compositor/compositor.h"
 #include "ui/compositor/layer_surface.h"
@@ -91,40 +87,6 @@ bool IsModifierKey(ui::KeyboardCode key_code) {
     default:
       return false;
   }
-}
-
-// A targeter that its installer can tell is still alive.
-class HitTestInsetsTargeter : public aura::WindowTargeter {
- public:
-  base::WeakPtr<aura::WindowTargeter> AsWeakPtr() {
-    return weak_factory_.GetWeakPtr();
-  }
-
- private:
-  base::WeakPtrFactory<HitTestInsetsTargeter> weak_factory_{this};
-};
-
-// Limits the located events that `window` handles to its bounds inset by
-// `insets`, via a targeter tracked by `targeter`. Leaves alone a targeter that
-// something else set.
-void SetWindowHitTestInsets(aura::Window* window,
-                            const gfx::Insets& insets,
-                            base::WeakPtr<aura::WindowTargeter>& targeter) {
-  if (!targeter) {
-    if (insets.IsEmpty() || window->targeter()) {
-      return;
-    }
-    auto new_targeter = std::make_unique<HitTestInsetsTargeter>();
-    targeter = new_targeter->AsWeakPtr();
-    window->SetEventTargeter(std::move(new_targeter));
-  }
-  if (insets.IsEmpty() && window->targeter() == targeter.get()) {
-    // Destroys the targeter, and with it `targeter`.
-    window->SetEventTargeter(nullptr);
-    return;
-  }
-  // Also when temporarily replaced (e.g. by aura::ScopedWindowTargeter).
-  targeter->SetInsets(insets);
 }
 
 }  // namespace
@@ -496,58 +458,6 @@ void UnboundedSurfaceWindowAura::OnFirstSurfaceActivation(
       /*stretch_content_to_fill_bounds=*/false);
   if (result == ActivatedSurfaceId::kNewAllocationGroup) {
     NotifyLocalSurfaceIdChanged();
-  }
-}
-
-void UnboundedSurfaceWindowAura::SetHitTestInsets(const gfx::Insets& insets) {
-  if (hit_test_insets_ == insets) {
-    return;
-  }
-  hit_test_insets_ = insets;
-  UpdateHitTestArea();
-}
-
-gfx::Rect UnboundedSurfaceWindowAura::GetHitTestBounds() const {
-  gfx::Rect hit_test_bounds = GetBounds();
-  hit_test_bounds.Inset(hit_test_insets_);
-  return hit_test_bounds;
-}
-
-aura::Window* UnboundedSurfaceWindowAura::GetTopLevelHostWindow() {
-  aura::Window* parent_native_view =
-      parent_view_ ? parent_view_->GetNativeView() : nullptr;
-  if (!window_ || !parent_native_view) {
-    return nullptr;
-  }
-  // Only a parent that is top-level and outside the owner view's root window.
-  aura::Window* top_level_window = window_->GetToplevelWindow();
-  if (top_level_window == window_.get() ||
-      top_level_window != window_->parent() ||
-      window_->GetRootWindow() == parent_native_view->GetRootWindow()) {
-    return nullptr;
-  }
-  return top_level_window;
-}
-
-void UnboundedSurfaceWindowAura::UpdateHitTestArea() {
-  if (!window_) {
-    return;
-  }
-  aura::Window* top_level_host_window = GetTopLevelHostWindow();
-  if (!top_level_host_window) {
-    // E.g. ChromeOS: the windows beneath share the root window of `window_`.
-    SetWindowHitTestInsets(window_.get(), hit_test_insets_, window_targeter_);
-    return;
-  }
-  // On desktop Aura, the host's platform window takes all events over
-  // `window_` unless its top-level window's targeter excludes them (see
-  // DesktopWindowTreeHostWin::GetNonClientComponent() and
-  // DesktopWindowTreeHostLinux::UpdateFrameHints()). `window_` gets no targeter
-  // of its own, which could disagree at the edges after rounding.
-  SetWindowHitTestInsets(top_level_host_window, hit_test_insets_,
-                         top_level_targeter_);
-  if (aura::WindowTreeHost* host = top_level_host_window->GetHost()) {
-    host->OnWindowHitTestAreaChanged();
   }
 }
 

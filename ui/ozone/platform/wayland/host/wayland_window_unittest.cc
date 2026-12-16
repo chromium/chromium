@@ -5062,57 +5062,6 @@ TEST_P(WaylandWindowTest, WaylandPopupSimpleParent) {
   wayland_popup->Hide();
 }
 
-TEST_P(WaylandWindowTest, WaylandPopupSetInputRegion) {
-  VerifyAndClearExpectations();
-
-  gfx::Rect popup_bounds(gfx::Point(15, 15), gfx::Size(100, 80));
-  std::unique_ptr<WaylandWindow> wayland_popup =
-      CreateWaylandWindowWithParams(PlatformWindowType::kMenu, popup_bounds,
-                                    &delegate_, window_->GetWidget());
-  ASSERT_TRUE(wayland_popup);
-
-  wayland_popup->Show(false);
-  const uint32_t popup_surface_id =
-      wayland_popup->root_surface()->get_surface_id();
-
-  const gfx::Rect hit_test_rect(10, 12, 80, 56);
-  wayland_popup->SetInputRegion(std::vector<gfx::Rect>{hit_test_rect});
-  wayland_popup->root_surface()->ApplyPendingState();
-  wayland_popup->root_surface()->Commit();
-
-  PostToServerAndWait([popup_surface_id,
-                       hit_test_rect](wl::TestWaylandServerThread* server) {
-    auto* mock_surface = server->GetObject<wl::MockSurface>(popup_surface_id);
-    ASSERT_TRUE(mock_surface);
-    EXPECT_EQ(mock_surface->input_region(), hit_test_rect);
-  });
-
-  // An empty region: no input.
-  wayland_popup->SetInputRegion(std::vector<gfx::Rect>{gfx::Rect()});
-  wayland_popup->root_surface()->ApplyPendingState();
-  wayland_popup->root_surface()->Commit();
-
-  PostToServerAndWait([popup_surface_id](wl::TestWaylandServerThread* server) {
-    auto* mock_surface = server->GetObject<wl::MockSurface>(popup_surface_id);
-    ASSERT_TRUE(mock_surface);
-    EXPECT_EQ(mock_surface->input_region(), gfx::Rect());
-  });
-
-  // No region: input over the whole surface, which MockSurface records as
-  // (-1, -1, 0, 0).
-  wayland_popup->SetInputRegion(std::nullopt);
-  wayland_popup->root_surface()->ApplyPendingState();
-  wayland_popup->root_surface()->Commit();
-
-  PostToServerAndWait([popup_surface_id](wl::TestWaylandServerThread* server) {
-    auto* mock_surface = server->GetObject<wl::MockSurface>(popup_surface_id);
-    ASSERT_TRUE(mock_surface);
-    EXPECT_EQ(mock_surface->input_region(), gfx::Rect(-1, -1, 0, 0));
-  });
-
-  wayland_popup->Hide();
-}
-
 TEST_P(WaylandWindowTest, WaylandPopupNestedParent) {
   VerifyAndClearExpectations();
 

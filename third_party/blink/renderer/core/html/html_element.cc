@@ -142,7 +142,6 @@
 #include "third_party/blink/renderer/core/layout/layout_box_model_object.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/layout/layout_object_inlines.h"
-#include "third_party/blink/renderer/core/layout/unbounded_element_bounds_utils.h"
 #include "third_party/blink/renderer/core/mathml/mathml_element.h"
 #include "third_party/blink/renderer/core/mathml_names.h"
 #include "third_party/blink/renderer/core/overscroll/overscroll_area_tracker.h"
@@ -1846,9 +1845,7 @@ ScriptPromise<IDLUndefined> HTMLElement::showUnboundedElement(
   }
   gfx::Rect bounds;
   if (auto* layout_object = GetLayoutObject()) {
-    bounds = ComputeUnboundedElementBounds(
-                 *layout_object, /*include_bounds_without_ink_overflow=*/false)
-                 .visual_bounds;
+    bounds = layout_object->AbsoluteBoundingBoxRectForUnboundedElement();
     bounds = view->FrameToViewport(bounds);
     if (auto* local_root_widget = frame->GetWidgetForLocalRoot()) {
       bounds = gfx::ToRoundedRect(

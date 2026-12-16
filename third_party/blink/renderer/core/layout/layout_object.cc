@@ -140,6 +140,7 @@
 #include "third_party/blink/renderer/core/overscroll/overscroll_utils.h"
 #include "third_party/blink/renderer/core/page/autoscroll_controller.h"
 #include "third_party/blink/renderer/core/page/page.h"
+#include "third_party/blink/renderer/core/paint/clip_path_clipper.h"
 #include "third_party/blink/renderer/core/paint/fragment_data_iterator.h"
 #include "third_party/blink/renderer/core/paint/object_paint_invalidator.h"
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
@@ -2211,6 +2212,99 @@ bool DoesParentFrameAllowUnboundedElementEscape(const Frame* parent,
 // LINT.ThenChange(//content/browser/renderer_host/render_frame_host_impl.cc:UnboundedElementEscape)
 
 }  // namespace
+
+static void ExpandUnboundedBoundsForDescendants(
+    const LayoutBoxModelObject& root,
+    const PaintLayer& layer,
+    PhysicalRect& overflow) {
+  for (const PaintLayer* child = layer.FirstChild(); child;
+       child = child->NextSibling()) {
+    const auto& child_object = child->GetLayoutObject();
+    if (child_object.Style().Visibility() == EVisibility::kVisible) {
+      // `MapToVisualRectInAncestorSpace` below already expands `child_rect` for
+      // filters when `child_object` is a box, but not when it is an inline.
+      // Avoid including filters here for boxes so filters aren't applied twice.
+      PhysicalRect child_rect =
+          child_object.IsBox()
+              ? child_object.VisualOverflowRect()
+              : child_object.VisualOverflowRectIncludingFilters();
+      if (child_object.MapToVisualRectInAncestorSpace(&root, child_rect)) {
+        // `MapToVisualRectInAncestorSpace` applies clips and scroll offsets for
+        // ancestors up to `root`, but does not apply `root`'s own clip or
+        // scroll offset. Apply them here if `root` is in `child_object`'s
+        // containing block chain.
+        if (const auto* root_box = DynamicTo<LayoutBox>(&root)) {
+          const LayoutObject* current = &child_object;
+          LayoutObject::AncestorSkipInfo skip_info(&root);
+          while (current) {
+            const LayoutObject* container = current->Container(&skip_info);
+            if (skip_info.AncestorSkipped() || !container) {
+              break;
+            }
+            if (container == &root) {
+              if (root_box->ContainedContentsScroll(*current)) {
+                child_rect.Move(-root_box->ScrolledContentOffset());
+              }
+              if (root_box->HasClipRelatedProperty()) {
+                child_rect.Intersect(root_box->ClippingRect());
+              }
+              break;
+            }
+            current = container;
+          }
+        }
+        overflow.Unite(child_rect);
+      }
+    }
+
+    ExpandUnboundedBoundsForDescendants(root, *child, overflow);
+  }
+}
+
+gfx::Rect LayoutObject::AbsoluteBoundingBoxRectForUnboundedElement() const {
+  NOT_DESTROYED();
+  DCHECK(RuntimeEnabledFeatures::UnboundedElementEnabled());
+  gfx::Rect result;
+  if (const auto* box_model = DynamicTo<LayoutBoxModelObject>(this)) {
+    PhysicalRect overflow = box_model->VisualOverflowRectIncludingFilters();
+    if (const auto* layer = box_model->Layer()) {
+      ExpandUnboundedBoundsForDescendants(*box_model, *layer, overflow);
+    }
+    // Intersect with the clip-path bounding box so that the browser-side window
+    // bounds match the clipped/visible area of the element rather than its
+    // unclipped layout size. This prevents size/origin mismatches in the
+    // compositor.
+    if (auto clip_path_bounds =
+            ClipPathClipper::LocalClipPathBoundingBox(*this)) {
+      overflow.Intersect(PhysicalRect::EnclosingRect(*clip_path_bounds));
+    }
+    result = ToEnclosingRect(LocalToAbsoluteRect(overflow));
+  } else {
+    result = AbsoluteBoundingBoxRect();
+  }
+
+  std::optional<gfx::Rect> constraining_bounds =
+      UnboundedFrameConstrainingBounds();
+  if (constraining_bounds.has_value()) {
+    gfx::Rect unconstrained = result;
+    result.Intersect(*constraining_bounds);
+    if (result.IsEmpty()) {
+      // Intersect() resets to (0, 0, 0, 0) when completely out of bounds. Pin a
+      // 1x1 rect to the nearest allowed edge instead so the surface stays
+      // non-empty.
+      int max_x =
+          std::max(constraining_bounds->x(), constraining_bounds->right() - 1);
+      int max_y =
+          std::max(constraining_bounds->y(), constraining_bounds->bottom() - 1);
+      int clamped_x =
+          std::clamp(unconstrained.x(), constraining_bounds->x(), max_x);
+      int clamped_y =
+          std::clamp(unconstrained.y(), constraining_bounds->y(), max_y);
+      result = gfx::Rect(clamped_x, clamped_y, 1, 1);
+    }
+  }
+  return result;
+}
 
 std::optional<gfx::Rect> LayoutObject::UnboundedFrameConstrainingBounds()
     const {

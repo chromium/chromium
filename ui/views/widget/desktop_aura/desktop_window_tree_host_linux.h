@@ -75,9 +75,6 @@ class VIEWS_EXPORT DesktopWindowTreeHostLinux
   // client-drawn shadow.
   virtual void UpdateFrameHints();
 
-  // aura::WindowTreeHost:
-  void OnWindowHitTestAreaChanged() override;
-
  protected:
   // Overridden from DesktopWindowTreeHost:
   void Init(const Widget::InitParams& params) override;

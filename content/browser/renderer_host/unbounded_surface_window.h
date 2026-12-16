@@ -26,10 +26,6 @@ class WebMouseEvent;
 class WebMouseWheelEvent;
 }
 
-namespace gfx {
-class Insets;
-}
-
 namespace ui {
 class Cursor;
 }
@@ -124,15 +120,6 @@ class CONTENT_EXPORT UnboundedSurfaceWindow {
   // Android) to the platform window's position without resizing the surface or
   // allocating a new LocalSurfaceId.
   virtual void UpdateContentOffsets() {}
-
-  // Limits input to the window's bounds inset by `insets`, so that events over
-  // the rest (e.g. a box-shadow) reach what is beneath the window. No-op by
-  // default. TODO(crbug.com/508672616): Implement on macOS and Android.
-  virtual void SetHitTestInsets(const gfx::Insets& insets);
-
-  // Returns the part of GetBounds() that takes input, in screen coordinates.
-  virtual gfx::Rect GetHitTestBounds() const;
-
   virtual viz::FrameSinkId GetFrameSinkId() const = 0;
   virtual viz::LocalSurfaceId GetLocalSurfaceId() const = 0;
 
@@ -158,9 +145,9 @@ class CONTENT_EXPORT UnboundedSurfaceWindow {
   // Returns true if this window currently has an active touch point.
   virtual bool HasActiveTouch() const;
 
-  // Returns true if this window is valid and its hit-test bounds (optionally
-  // outset by `tolerance` DIPs to absorb float round-trip error) contain
-  // `root_point` (given in the root view's DIP coordinate space).
+  // Returns true if this window is valid and its bounds (optionally outset by
+  // `tolerance` DIPs to absorb float round-trip error) contain `root_point`
+  // (given in the root view's DIP coordinate space).
   bool ContainsRootPoint(const gfx::PointF& root_point,
                          float tolerance = 0.0f) const;
   virtual void CopyFromSurface(
