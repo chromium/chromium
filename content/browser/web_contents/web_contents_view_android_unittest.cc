@@ -26,6 +26,7 @@
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/unguessable_token.h"
+#include "base/values.h"
 #include "content/browser/android/drop_data_android.h"
 #include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
@@ -48,6 +49,7 @@
 #include "third_party/blink/public/mojom/drag/drag.mojom.h"
 #include "third_party/jni_zero/default_conversions.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/android/drop_data_android_test_support.h"
 #include "ui/android/window_android.h"
 #include "ui/base/clipboard/clipboard_constants.h"
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom-shared.h"
@@ -917,23 +919,14 @@ TEST_F(WebContentsViewAndroidTest, OnDragEnded_ResetsDragId) {
 // `DropDataAndroid.dragId`, which DragAndDropDelegateImpl copies into the
 // ClipDescription extras) and back in through a drag event.
 TEST(DropDataAndroidTest, DragIdRoundTripsThroughJava) {
-  JNIEnv* env = base::android::AttachCurrentThread();
   DropData drop_data;
   drop_data.drag_id = base::UnguessableToken::Create();
 
   base::android::ScopedJavaLocalRef<jobject> j_drop_data =
       ToJavaDropData(drop_data);
   ASSERT_FALSE(j_drop_data.is_null());
-  base::android::ScopedJavaLocalRef<jclass> j_class =
-      base::android::ScopedJavaLocalRef<jclass>::Adopt(
-          env, env->GetObjectClass(j_drop_data.obj()));
-  jfieldID drag_id_field =
-      env->GetFieldID(j_class.obj(), "dragId", "Ljava/lang/String;");
-  ASSERT_TRUE(drag_id_field);
   base::android::ScopedJavaLocalRef<jstring> j_drag_id =
-      base::android::ScopedJavaLocalRef<jstring>::Adopt(
-          env, static_cast<jstring>(
-                   env->GetObjectField(j_drop_data.obj(), drag_id_field)));
+      ui::GetDropDataAndroidDragId(j_drop_data);
   ASSERT_FALSE(j_drag_id.is_null());
 
   ui::DragEventAndroid drop_event = MakeDragEvent(
@@ -942,20 +935,42 @@ TEST(DropDataAndroidTest, DragIdRoundTripsThroughJava) {
 }
 
 TEST(DropDataAndroidTest, NoDragIdInJavaWithoutOne) {
-  JNIEnv* env = base::android::AttachCurrentThread();
   base::android::ScopedJavaLocalRef<jobject> j_drop_data =
       ToJavaDropData(DropData());
   ASSERT_FALSE(j_drop_data.is_null());
-  base::android::ScopedJavaLocalRef<jclass> j_class =
-      base::android::ScopedJavaLocalRef<jclass>::Adopt(
-          env, env->GetObjectClass(j_drop_data.obj()));
-  jfieldID drag_id_field =
-      env->GetFieldID(j_class.obj(), "dragId", "Ljava/lang/String;");
-  ASSERT_TRUE(drag_id_field);
-  base::android::ScopedJavaLocalRef<jobject> j_drag_id =
-      base::android::ScopedJavaLocalRef<jobject>::Adopt(
-          env, env->GetObjectField(j_drop_data.obj(), drag_id_field));
-  EXPECT_TRUE(j_drag_id.is_null());
+  EXPECT_TRUE(ui::GetDropDataAndroidDragId(j_drop_data).is_null());
+}
+
+TEST(DropDataAndroidTest, CustomDataRoundTripsThroughJava) {
+  DropData drop_data;
+  drop_data.custom_data[u"application/x-custom"] = u"custom-value";
+
+  base::android::ScopedJavaLocalRef<jobject> j_drop_data =
+      ToJavaDropData(drop_data);
+  ASSERT_FALSE(j_drop_data.is_null());
+  EXPECT_TRUE(ui::HasDropDataAndroidCustomData(j_drop_data));
+  base::android::ScopedJavaLocalRef<jstring> j_custom_data =
+      ui::GetDropDataAndroidCustomData(j_drop_data);
+  ASSERT_FALSE(j_custom_data.is_null());
+
+  ui::DragEventAndroid drop_event = MakeDragEvent(
+      {.action = DragEventJni::ACTION_DROP, .custom_data = j_custom_data});
+  std::optional<base::Value> parsed = ParseCustomDataFromEvent(drop_event);
+  ASSERT_TRUE(parsed);
+  ASSERT_TRUE(parsed->is_dict());
+  EXPECT_EQ(parsed->GetDict().FindStr("application/x-custom"), "custom-value");
+}
+
+// Ensures empty `DropData::custom_data` maps to a null
+// `DropDataAndroid.customData` (rather than `"{}"`), so `hasCustomData()`
+// returns false and `DragAndDropDelegateImpl` does not classify empty drags as
+// `WEB_CUSTOM_DATA` or attach `View.DRAG_FLAG_GLOBAL`.
+TEST(DropDataAndroidTest, NoCustomDataInJavaWhenEmpty) {
+  base::android::ScopedJavaLocalRef<jobject> j_drop_data =
+      ToJavaDropData(DropData());
+  ASSERT_FALSE(j_drop_data.is_null());
+  EXPECT_TRUE(ui::GetDropDataAndroidCustomData(j_drop_data).is_null());
+  EXPECT_FALSE(ui::HasDropDataAndroidCustomData(j_drop_data));
 }
 
 TEST_F(WebContentsViewAndroidTest, UpdateDragOperation_IgnoresStaleTargetRwh) {

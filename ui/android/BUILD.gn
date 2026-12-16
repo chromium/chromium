@@ -139,6 +139,8 @@ android_library("ui_android_features_java") {
 static_library("test_support") {
   testonly = true
   sources = [
+    "drop_data_android_test_support.cc",
+    "drop_data_android_test_support.h",
     "dummy_screen_android.cc",
     "dummy_screen_android.h",
     "fake_modal_dialog_manager_bridge.cc",
@@ -708,6 +710,7 @@ robolectric_library("ui_junit_test_support") {
 android_library("ui_java_test_support") {
   testonly = true
   sources = [
+    "javatests/src/org/chromium/ui/dragdrop/DropDataAndroidTestSupport.java",
     "javatests/src/org/chromium/ui/hierarchicalmenu/HierarchicalMenuTestUtils.java",
     "javatests/src/org/chromium/ui/listmenu/ListMenuTestUtils.java",
     "javatests/src/org/chromium/ui/test/transit/SoftKeyboardCondition.java",
@@ -1096,6 +1099,7 @@ generate_jni("ui_javatest_jni_headers") {
 
   sources = [
     "javatests/src/org/chromium/ui/base/ClipboardAndroidTestSupport.java",
+    "javatests/src/org/chromium/ui/dragdrop/DropDataAndroidTestSupport.java",
     "javatests/src/org/chromium/ui/test/util/TestViewAndroidDelegate.java",
     "javatests/src/org/chromium/ui/test/util/modaldialog/FakeModalDialogManager.java",
   ]

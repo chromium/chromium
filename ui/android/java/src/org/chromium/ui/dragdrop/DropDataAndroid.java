@@ -20,6 +20,14 @@ import org.chromium.url.GURL;
 @NullMarked
 public class DropDataAndroid {
     public static final String EXTRA_CUSTOM_DATA = "org.chromium.ui.dragdrop.customData";
+
+    /**
+     * ClipDescription extra carrying the source {@code effectAllowed} value
+     * (content::DropData::source_effect_allowed) of a drag started from web content. Drags without
+     * ClipData, such as empty-payload DOM element moves, don't carry it (matching {@link
+     * #EXTRA_DRAG_ID}), so drop targets fall back to the drag's allowed-operations mask instead of
+     * the source value.
+     */
     public static final String EXTRA_EFFECT_ALLOWED = "org.chromium.ui.dragdrop.effectAllowed";
 
     /**

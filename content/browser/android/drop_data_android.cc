@@ -76,17 +76,19 @@ ScopedJavaLocalRef<jobject> ToJavaDropData(const DropData& drop_data) {
     }
   }
 
-  base::DictValue custom_data_dict;
-  for (const auto& pair : drop_data.custom_data) {
-    // Key must be converted to UTF-8 as base::Value only supports UTF-8 keys.
-    // Value can remain UTF-16 as there is a specific overload for it.
-    custom_data_dict.Set(base::UTF16ToUTF8(pair.first), pair.second);
-  }
-  std::optional<std::string> custom_data_json =
-      base::WriteJson(base::Value(std::move(custom_data_dict)));
   ScopedJavaLocalRef<jstring> jcustom_data;
-  if (custom_data_json) {
-    jcustom_data = ConvertUTF8ToJavaString(env, *custom_data_json);
+  if (!drop_data.custom_data.empty()) {
+    base::DictValue custom_data_dict;
+    for (const auto& pair : drop_data.custom_data) {
+      // Key must be converted to UTF-8 as base::Value only supports UTF-8 keys.
+      // Value can remain UTF-16 as there is a specific overload for it.
+      custom_data_dict.Set(base::UTF16ToUTF8(pair.first), pair.second);
+    }
+    std::optional<std::string> custom_data_json =
+        base::WriteJson(base::Value(std::move(custom_data_dict)));
+    if (custom_data_json) {
+      jcustom_data = ConvertUTF8ToJavaString(env, *custom_data_json);
+    }
   }
 
   ScopedJavaLocalRef<jstring> jeffect_allowed;

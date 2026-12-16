@@ -911,10 +911,8 @@ export class DndManager {
     // except for `javascript:` bookmarklets) and allow copy/link/move (`'all'`,
     // or `'copyMove'` when `text/uri-list` is omitted). Leave `DataTransfer`
     // empty with `'move'` for folder and multi-item drags so no plain-text or
-    // URI payload is exposed to inputs or external apps. (Note: Android's
-    // `ToJavaDropData()` currently serializes an empty `custom_data` map as
-    // `"{}"`, which still sets `View.DRAG_FLAG_GLOBAL` with an empty
-    // `chromium/x-web-custom-data` placeholder item.)
+    // URI payload is exposed to inputs or external apps and Android keeps the
+    // drag in-window without `View.DRAG_FLAG_GLOBAL`.
     if (count === 1 && node.url) {
       const isJsUrl = isJavaScriptUrl(node.url);
       dataTransfer.effectAllowed = isJsUrl ? 'copyMove' : 'all';
