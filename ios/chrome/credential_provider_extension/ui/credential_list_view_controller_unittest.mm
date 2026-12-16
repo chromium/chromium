@@ -10,10 +10,13 @@
 #import "base/files/scoped_temp_dir.h"
 #import "base/test/ios/wait_util.h"
 #import "ios/chrome/common/credential_provider/archivable_credential.h"
+#import "ios/chrome/common/credential_provider/archivable_credential_test_util.h"
 #import "ios/chrome/common/ui/favicon/favicon_attributes.h"
 #import "ios/chrome/common/ui/favicon/favicon_view.h"
 #import "ios/chrome/common/ui/table_view/favicon_table_view_cell.h"
 #import "ios/chrome/credential_provider_extension/favicon_util.h"
+#import "ios/chrome/credential_provider_extension/generated_localized_strings.h"
+#import "ios/chrome/credential_provider_extension/ui/credential_list_header_view.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 
@@ -279,6 +282,37 @@ TEST_F(CredentialListViewControllerTest, UncachedFaviconLoadsAsynchronously) {
         return [DisplayedMonogram(favicon_cell.faviconView)
             isEqualToString:kMonogram];
       }));
+}
+
+// Tests that the section header uses "All Passwords" for a mixed list even when
+// a passkey sorts first, and uses "All Passkeys" only for passkey-only lists.
+TEST_F(CredentialListViewControllerTest, SectionHeaderForMixedAndPasskeyLists) {
+  ArchivableCredential* passkey = TestPasskeyCredential(
+      TestPasskeyCredentialOverrides{.favicon = nil, .rp_id = @"a.com"});
+  ArchivableCredential* password = MakeCredential(@"z.com");
+
+  [controller_ presentSuggestedCredentials:@[ passkey ]
+                            allCredentials:@[ passkey, password ]
+                             showSearchBar:YES
+                     showNewPasswordOption:NO];
+  UITableView* table_view = controller_.tableView;
+  ASSERT_EQ(table_view.numberOfSections, 2);
+  CredentialListHeaderView* mixed_header =
+      base::apple::ObjCCastStrict<CredentialListHeaderView>(
+          [controller_ tableView:table_view viewForHeaderInSection:1]);
+  EXPECT_NSEQ(mixed_header.headerTextLabel.text,
+              CredentialProviderAllPasswordsString());
+
+  [controller_ presentSuggestedCredentials:@[ passkey ]
+                            allCredentials:@[ passkey ]
+                             showSearchBar:YES
+                     showNewPasswordOption:NO];
+  ASSERT_EQ(table_view.numberOfSections, 2);
+  CredentialListHeaderView* passkey_only_header =
+      base::apple::ObjCCastStrict<CredentialListHeaderView>(
+          [controller_ tableView:table_view viewForHeaderInSection:1]);
+  EXPECT_NSEQ(passkey_only_header.headerTextLabel.text,
+              CredentialProviderAllPasskeysString());
 }
 
 }  // namespace

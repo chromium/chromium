@@ -64,6 +64,24 @@ ArchivableCredential* TestPasswordCredential2() {
                                        lastUsedTime:0];
 }
 
+ArchivableCredential* TestPasswordCredentialWithService(
+    NSString* service_name,
+    NSString* registry_controlled_domain = nil) {
+  return [[ArchivableCredential alloc]
+               initWithFavicon:nil
+                          gaia:nil
+                      password:@"qwerty123"
+                          rank:1
+              recordIdentifier:service_name
+             serviceIdentifier:[@"https://"
+                                   stringByAppendingString:service_name]
+                   serviceName:service_name
+      registryControlledDomain:registry_controlled_domain ?: service_name
+                      username:@"username_value"
+                          note:@"note"
+                  lastUsedTime:0];
+}
+
 NSArray<ASCredentialServiceIdentifier*>* ServiceIdentifierWithName(
     NSString* serviceName) {
   ASCredentialServiceIdentifier* serviceIdentifier =
@@ -244,8 +262,47 @@ TEST_F(CredentialListMediatorTest, FetchAllCredentialsPasskeysAndPasswords) {
 
   ASSERT_EQ(all_credentials.count, 3u);
   EXPECT_NSEQ(all_credentials[0], password_credential_1);
-  EXPECT_NSEQ(all_credentials[1], password_credential_2);
-  EXPECT_NSEQ(all_credentials[2], passkey_credential);
+  EXPECT_NSEQ(all_credentials[1], passkey_credential);
+  EXPECT_NSEQ(all_credentials[2], password_credential_2);
+}
+
+// Tests that fetching all credentials sorts mixed passkeys and passwords by
+// identifier when passwords are included in a passkey request.
+TEST_F(CredentialListMediatorTest,
+       FetchAllCredentialsPasskeysAndPasswordsIsSorted) {
+  ArchivableCredential* password_z =
+      TestPasswordCredentialWithService(@"z.com");
+  ArchivableCredential* password_login_m =
+      TestPasswordCredentialWithService(@"login.m.com", @"m.com");
+  ArchivableCredential* password_a =
+      TestPasswordCredentialWithService(@"a.com");
+  ArchivableCredential* passkey_m =
+      TestPasskeyCredential(TestPasskeyCredentialOverrides{.rp_id = @"m.com"});
+
+  NSArray<id<Credential>>* credentials =
+      @[ password_z, passkey_m, password_login_m, password_a ];
+  NS_VALID_UNTIL_END_OF_SCOPE id<CredentialStore> credential_store =
+      [[MockCredentialStore alloc] initWithCredentials:credentials];
+
+  NS_VALID_UNTIL_END_OF_SCOPE id<CredentialListUIHandler> ui_handler =
+      UIHandlerWithCredential(passkey_m);
+
+  CredentialListMediator* credential_list_mediator =
+      [[CredentialListMediator alloc]
+                   initWithConsumer:nil
+                          UIHandler:ui_handler
+                    credentialStore:credential_store
+                 serviceIdentifiers:ServiceIdentifierWithName(@"m.com")
+          credentialResponseHandler:nil];
+
+  NSArray<id<Credential>>* all_credentials =
+      [credential_list_mediator fetchAllCredentials];
+
+  ASSERT_EQ(all_credentials.count, 4u);
+  EXPECT_NSEQ(all_credentials[0], password_a);
+  EXPECT_NSEQ(all_credentials[1], password_login_m);
+  EXPECT_NSEQ(all_credentials[2], passkey_m);
+  EXPECT_NSEQ(all_credentials[3], password_z);
 }
 
 // Tests that fetching all credentials works properly when there there are only

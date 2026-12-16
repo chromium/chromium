@@ -453,14 +453,27 @@ bool AreCredentialArraysEqual(NSArray<id<Credential>>* first,
       [self.suggestedCredentials count] + (self.showNewPasswordOption ? 1 : 0);
 }
 
-// Returns the title of the given section
+// Returns `YES` if `allCredentials` is non-empty and contains only passkeys.
+- (BOOL)hasOnlyPasskeys {
+  NSArray<id<Credential>>* allCredentials = self.allCredentials;
+  if (!allCredentials.count) {
+    return NO;
+  }
+  for (id<Credential> credential in allCredentials) {
+    if (![credential isPasskey]) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
+// Returns the title of the given section.
 - (NSString*)titleForHeaderInSection:(NSInteger)section {
   if ([self isEmptyTable]) {
     return CredentialProviderNoSearchResultsString();
   } else if ([self isSuggestedCredentialSection:section]) {
     return nil;
-  } else if ([self.allCredentials count] > 0 &&
-             self.allCredentials[0].isPasskey) {
+  } else if ([self hasOnlyPasskeys]) {
     return CredentialProviderAllPasskeysString();
   } else {
     return CredentialProviderAllPasswordsString();

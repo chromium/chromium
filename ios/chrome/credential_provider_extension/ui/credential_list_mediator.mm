@@ -172,10 +172,10 @@
                (includePasskeys && isValidPasskey);
       }]];
 
-  // Only sort if there's no relying party identifier. Otherwise, it means that
-  // the `credentials` list only contains passkeys, and hence there's no need to
-  // sort as they all have the same `rpId`.
-  if (!relyingPartyIdentifier) {
+  // Only sort if passwords are included. Otherwise, the `credentials` list only
+  // contains passkeys, and hence there's no need to sort as they all have the
+  // same `rpId`.
+  if (includePasswords) {
     credentials = [credentials sortedArrayUsingComparator:^NSComparisonResult(
                                    id<Credential> obj1, id<Credential> obj2) {
       NSString* firstIdentifier = obj1.isPasskey ? obj1.rpId : obj1.serviceName;
