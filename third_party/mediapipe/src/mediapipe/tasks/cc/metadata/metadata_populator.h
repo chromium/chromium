@@ -21,7 +21,7 @@ limitations under the License.
 #include "absl/status/statusor.h"          // from @com_google_absl
 #include "flatbuffers/flatbuffers.h"       // from @flatbuffers
 #include "mediapipe/tasks/metadata/metadata_schema_generated.h"
-#include "tensorflow/lite/schema/schema_generated.h"  // from @litert
+#include "tflite/schema/schema_generated.h"  // from @litert
 
 namespace mediapipe {
 namespace tasks {

@@ -67,7 +67,7 @@ limitations under the License.
 #include "runtime/proto/text2speech_model_type.pb.h"       // from @litert_lm
 #include "runtime/proto/text2speech_session_config.pb.h"   // from @litert_lm
 #include "schema/core/litertlm_header_schema_generated.h"  // from @litert_lm
-#include "tensorflow/lite/schema/schema_generated.h"                // from @litert
+#include "tflite/schema/schema_generated.h"                // from @litert
 
 ABSL_FLAG(std::string, cache_dir,
           std::string(mediapipe::tasks::audio::benchmarks::kDefaultCacheDir),

@@ -23,8 +23,8 @@
 #include "mediapipe/util/tflite/operations/transform_landmarks.h"
 #include "mediapipe/util/tflite/operations/transform_tensor_bilinear.h"
 #include "mediapipe/util/tflite/operations/transpose_conv_bias.h"
-#include "tensorflow/lite/builtin_op_data.h"      // from @litert
-#include "tensorflow/lite/mutable_op_resolver.h"  // from @litert
+#include "tflite/builtin_op_data.h"      // from @litert
+#include "tflite/mutable_op_resolver.h"  // from @litert
 
 namespace mediapipe {
 

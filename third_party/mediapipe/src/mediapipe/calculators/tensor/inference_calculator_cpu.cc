@@ -31,7 +31,7 @@
 #include "mediapipe/framework/formats/tensor.h"
 #include "mediapipe/framework/port/ret_check.h"
 #if defined(MEDIAPIPE_ANDROID)
-#include "tensorflow/lite/delegates/nnapi/nnapi_delegate.h"      // from @litert
+#include "tflite/delegates/nnapi/nnapi_delegate.h"      // from @litert
 #endif                                                  // ANDROID
 
 namespace mediapipe {

@@ -28,17 +28,17 @@
 #include "mediapipe/framework/port/opencv_imgproc_inc.h"
 #include "mediapipe/framework/port/ret_check.h"
 #include "mediapipe/util/resource_util.h"
-#include "tensorflow/lite/interpreter.h"  // from @litert
+#include "tflite/interpreter.h"  // from @litert
 
 #if !defined(MEDIAPIPE_DISABLE_GL_COMPUTE)
 #include "mediapipe/gpu/gl_calculator_helper.h"
 #include "mediapipe/gpu/gl_simple_shaders.h"
 #include "mediapipe/gpu/shader_util.h"
-#include "tensorflow/lite/delegates/gpu/gl/gl_buffer.h"   // from @litert
-#include "tensorflow/lite/delegates/gpu/gl/gl_program.h"  // from @litert
-#include "tensorflow/lite/delegates/gpu/gl/gl_shader.h"   // from @litert
-#include "tensorflow/lite/delegates/gpu/gl/gl_texture.h"  // from @litert
-#include "tensorflow/lite/delegates/gpu/gl_delegate.h"    // from @litert
+#include "tflite/delegates/gpu/gl/gl_buffer.h"   // from @litert
+#include "tflite/delegates/gpu/gl/gl_program.h"  // from @litert
+#include "tflite/delegates/gpu/gl/gl_shader.h"   // from @litert
+#include "tflite/delegates/gpu/gl/gl_texture.h"  // from @litert
+#include "tflite/delegates/gpu/gl_delegate.h"    // from @litert
 #endif                                           // !MEDIAPIPE_DISABLE_GPU
 
 namespace {

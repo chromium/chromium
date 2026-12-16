@@ -33,10 +33,10 @@
 #endif  // !__EMSCRIPTEN__ || __EMSCRIPTEN_PTHREADS__
 
 #include "mediapipe/util/tflite/tflite_model_loader.h"
-#include "tensorflow/lite/error_reporter.h"    // from @litert
-#include "tensorflow/lite/interpreter.h"       // from @litert
-#include "tensorflow/lite/kernels/register.h"  // from @litert
-#include "tensorflow/lite/model.h"             // from @litert
+#include "tflite/error_reporter.h"    // from @litert
+#include "tflite/interpreter.h"       // from @litert
+#include "tflite/kernels/register.h"  // from @litert
+#include "tflite/model.h"             // from @litert
 
 #if defined(MEDIAPIPE_ANDROID)
 #include "mediapipe/util/android/file/base/file.h"
@@ -48,11 +48,11 @@
 #include "mediapipe/gpu/gl_calculator_helper.h"
 #include "mediapipe/gpu/gpu_buffer.h"
 #include "mediapipe/util/tflite/tflite_gpu_runner.h"
-#include "tensorflow/lite/delegates/gpu/common/shape.h"   // from @litert
-#include "tensorflow/lite/delegates/gpu/gl/gl_buffer.h"   // from @litert
-#include "tensorflow/lite/delegates/gpu/gl/gl_program.h"  // from @litert
-#include "tensorflow/lite/delegates/gpu/gl/gl_shader.h"   // from @litert
-#include "tensorflow/lite/delegates/gpu/gl_delegate.h"    // from @litert
+#include "tflite/delegates/gpu/common/shape.h"   // from @litert
+#include "tflite/delegates/gpu/gl/gl_buffer.h"   // from @litert
+#include "tflite/delegates/gpu/gl/gl_program.h"  // from @litert
+#include "tflite/delegates/gpu/gl/gl_shader.h"   // from @litert
+#include "tflite/delegates/gpu/gl_delegate.h"    // from @litert
 #endif  // MEDIAPIPE_TFLITE_GL_INFERENCE
 
 #if MEDIAPIPE_TFLITE_METAL_INFERENCE
@@ -63,17 +63,17 @@
 #import "mediapipe/gpu/MPPMetalHelper.h"
 #include "mediapipe/gpu/MPPMetalUtil.h"
 #include "mediapipe/gpu/gpu_buffer.h"
-#include "tensorflow/lite/delegates/gpu/common/shape.h"             // from @litert
-#include "tensorflow/lite/delegates/gpu/metal/buffer_convert.h"     // from @litert
-#include "tensorflow/lite/delegates/gpu/metal_delegate.h"           // from @litert
-#include "tensorflow/lite/delegates/gpu/metal_delegate_internal.h"  // from @litert
+#include "tflite/delegates/gpu/common/shape.h"             // from @litert
+#include "tflite/delegates/gpu/metal/buffer_convert.h"     // from @litert
+#include "tflite/delegates/gpu/metal_delegate.h"           // from @litert
+#include "tflite/delegates/gpu/metal_delegate_internal.h"  // from @litert
 #endif  // MEDIAPIPE_TFLITE_METAL_INFERENCE
 
 #if !defined(MEDIAPIPE_EDGE_TPU)
-#include "tensorflow/lite/delegates/xnnpack/xnnpack_delegate.h"  // from @litert
+#include "tflite/delegates/xnnpack/xnnpack_delegate.h"  // from @litert
 #endif                                                  // !EDGETPU
 #if defined(MEDIAPIPE_ANDROID)
-#include "tensorflow/lite/delegates/nnapi/nnapi_delegate.h"  // from @litert
+#include "tflite/delegates/nnapi/nnapi_delegate.h"  // from @litert
 #endif                                              // ANDROID
 
 namespace {

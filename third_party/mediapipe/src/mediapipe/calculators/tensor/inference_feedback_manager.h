@@ -8,7 +8,7 @@
 #include "absl/status/statusor.h"          // from @com_google_absl
 #include "mediapipe/calculators/tensor/inference_calculator.pb.h"
 #include "mediapipe/calculators/tensor/inference_io_mapper.h"
-#include "tensorflow/lite/interpreter.h"  // from @litert
+#include "tflite/interpreter.h"  // from @litert
 
 namespace mediapipe {
 

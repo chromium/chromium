@@ -24,7 +24,7 @@
 #include "absl/status/statusor.h"  // from @com_google_absl
 #include "mediapipe/framework/api2/packet.h"
 #include "mediapipe/framework/resources.h"
-#include "tensorflow/lite/model_builder.h"  // from @litert
+#include "tflite/model_builder.h"  // from @litert
 
 namespace mediapipe {
 

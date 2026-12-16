@@ -31,10 +31,10 @@
 #include "mediapipe/framework/memory_manager.h"
 #include "mediapipe/framework/port.h"  // NOLINT: provides MEDIAPIPE_ANDROID/IOS
 #include "mediapipe/framework/port/ret_check.h"
-#include "tensorflow/lite/c/common.h"                     // from @litert
-#include "tensorflow/lite/interpreter.h"                  // from @litert
-#include "tensorflow/lite/portable_type_to_tflitetype.h"  // from @litert
-#include "tensorflow/lite/string_util.h"                  // from @litert
+#include "tflite/c/common.h"                     // from @litert
+#include "tflite/interpreter.h"                  // from @litert
+#include "tflite/portable_type_to_tflitetype.h"  // from @litert
+#include "tflite/string_util.h"                  // from @litert
 
 #if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
 #include "mediapipe/util/cpu_util.h"

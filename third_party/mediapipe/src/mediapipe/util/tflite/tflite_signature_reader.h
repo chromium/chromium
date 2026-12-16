@@ -8,7 +8,7 @@
 
 #include "absl/container/flat_hash_map.h"  // from @com_google_absl
 #include "absl/status/statusor.h"          // from @com_google_absl
-#include "tensorflow/lite/interpreter.h"            // from @litert
+#include "tflite/interpreter.h"            // from @litert
 
 namespace mediapipe {
 using SignatureName = std::string;

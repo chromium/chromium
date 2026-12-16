@@ -14,7 +14,7 @@
 
 #include "mediapipe/framework/calculator_framework.h"
 #include "mediapipe/framework/port/ret_check.h"
-#include "tensorflow/lite/interpreter.h"  // from @litert
+#include "tflite/interpreter.h"  // from @litert
 
 namespace mediapipe {
 

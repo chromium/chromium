@@ -26,8 +26,8 @@
 #include "mediapipe/calculators/tensor/tensor_span.h"
 #include "mediapipe/framework/formats/tensor.h"
 #include "mediapipe/util/tflite/tflite_signature_reader.h"
-#include "tensorflow/lite/interpreter.h"    // from @litert
-#include "tensorflow/lite/model_builder.h"  // from @litert
+#include "tflite/interpreter.h"    // from @litert
+#include "tflite/model_builder.h"  // from @litert
 
 namespace mediapipe {
 // Maps signature names to a list of input and output tensor names in the

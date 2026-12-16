@@ -31,12 +31,12 @@
 #include "mediapipe/framework/formats/tensor.h"
 #include "mediapipe/framework/port/ret_check.h"
 #include "mediapipe/util/tflite/tflite_signature_reader.h"
-#include "tensorflow/lite/c/c_api_types.h"         // from @litert
-#include "tensorflow/lite/core/api/op_resolver.h"  // from @litert
-#include "tensorflow/lite/interpreter.h"           // from @litert
-#include "tensorflow/lite/interpreter_builder.h"   // from @litert
-#include "tensorflow/lite/kernels/register.h"      // from @litert
-#include "tensorflow/lite/model_builder.h"         // from @litert
+#include "tflite/c/c_api_types.h"         // from @litert
+#include "tflite/core/api/op_resolver.h"  // from @litert
+#include "tflite/interpreter.h"           // from @litert
+#include "tflite/interpreter_builder.h"   // from @litert
+#include "tflite/kernels/register.h"      // from @litert
+#include "tflite/model_builder.h"         // from @litert
 
 namespace mediapipe {
 

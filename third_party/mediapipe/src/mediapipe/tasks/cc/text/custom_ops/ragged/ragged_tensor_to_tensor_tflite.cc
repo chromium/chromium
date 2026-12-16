@@ -20,14 +20,14 @@ limitations under the License.
 
 #include "flatbuffers/flexbuffers.h"  // from @flatbuffers
 #include "tensorflow/core/util/ragged_to_dense_util_common.h"  // from @org_tensorflow
-#include "tensorflow/lite/c/common.h"                                   // from @litert
-#include "tensorflow/lite/context.h"                                    // from @litert
-#include "tensorflow/lite/kernels/internal/runtime_shape.h"             // from @litert
-#include "tensorflow/lite/kernels/internal/tensor.h"                    // from @litert
-#include "tensorflow/lite/kernels/internal/tensor_ctypes.h"             // from @litert
-#include "tensorflow/lite/kernels/internal/types.h"                     // from @litert
-#include "tensorflow/lite/kernels/kernel_util.h"                        // from @litert
-#include "tensorflow/lite/model.h"                                      // from @litert
+#include "tflite/c/common.h"                                   // from @litert
+#include "tflite/context.h"                                    // from @litert
+#include "tflite/kernels/internal/runtime_shape.h"             // from @litert
+#include "tflite/kernels/internal/tensor.h"                    // from @litert
+#include "tflite/kernels/internal/tensor_ctypes.h"             // from @litert
+#include "tflite/kernels/internal/types.h"                     // from @litert
+#include "tflite/kernels/kernel_util.h"                        // from @litert
+#include "tflite/model.h"                                      // from @litert
 
 namespace mediapipe::tflite_operations {
 namespace ragged::ragged_tensor_to_tensor {

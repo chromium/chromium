@@ -14,9 +14,9 @@
 
 #include "mediapipe/util/tflite/operations/max_unpooling.h"
 
-#include "tensorflow/lite/kernels/internal/common.h"  // from @litert
-#include "tensorflow/lite/kernels/internal/tensor.h"  // from @litert
-#include "tensorflow/lite/kernels/padding.h"          // from @litert
+#include "tflite/kernels/internal/common.h"  // from @litert
+#include "tflite/kernels/internal/tensor.h"  // from @litert
+#include "tflite/kernels/padding.h"          // from @litert
 
 namespace mediapipe {
 namespace tflite_operations {

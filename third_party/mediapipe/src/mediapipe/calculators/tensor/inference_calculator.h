@@ -38,8 +38,8 @@
 #include "mediapipe/framework/formats/tensor.h"
 #include "mediapipe/framework/resources.h"
 #include "mediapipe/util/tflite/tflite_model_loader.h"
-#include "tensorflow/lite/core/api/op_resolver.h"  // from @litert
-#include "tensorflow/lite/kernels/register.h"      // from @litert
+#include "tflite/core/api/op_resolver.h"  // from @litert
+#include "tflite/kernels/register.h"      // from @litert
 
 namespace mediapipe {
 

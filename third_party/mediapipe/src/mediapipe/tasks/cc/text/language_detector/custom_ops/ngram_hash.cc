@@ -22,8 +22,8 @@ limitations under the License.
 #include "flatbuffers/flexbuffers.h"  // from @flatbuffers
 #include "mediapipe/tasks/cc/text/language_detector/custom_ops/utils/hash/murmur.h"
 #include "mediapipe/tasks/cc/text/language_detector/custom_ops/utils/ngram_hash_ops_utils.h"
-#include "tensorflow/lite/kernels/kernel_util.h"  // from @litert
-#include "tensorflow/lite/string_util.h"          // from @litert
+#include "tflite/kernels/kernel_util.h"  // from @litert
+#include "tflite/string_util.h"          // from @litert
 
 namespace mediapipe::tflite_operations {
 

@@ -25,8 +25,8 @@
 #include "mediapipe/framework/formats/tensor.h"
 #include "mediapipe/framework/memory_manager.h"
 #include "mediapipe/framework/port/ret_check.h"
-#include "tensorflow/lite/interpreter.h"  // from @litert
-#include "tensorflow/lite/util.h"         // from @litert
+#include "tflite/interpreter.h"  // from @litert
+#include "tflite/util.h"         // from @litert
 
 namespace mediapipe {
 

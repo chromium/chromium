@@ -3,11 +3,11 @@
 #include <cmath>
 #include <cstring>
 
-#include "tensorflow/lite/c/c_api_types.h"                   // from @litert
-#include "tensorflow/lite/c/common.h"                        // from @litert
-#include "tensorflow/lite/kernels/internal/tensor_ctypes.h"  // from @litert
-#include "tensorflow/lite/kernels/kernel_util.h"             // from @litert
-#include "tensorflow/lite/schema/schema_generated.h"         // from @litert
+#include "tflite/c/c_api_types.h"                   // from @litert
+#include "tflite/c/common.h"                        // from @litert
+#include "tflite/kernels/internal/tensor_ctypes.h"  // from @litert
+#include "tflite/kernels/kernel_util.h"             // from @litert
+#include "tflite/schema/schema_generated.h"         // from @litert
 
 namespace mediapipe {
 namespace tflite_operations {
