@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.bookmarks.bar;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -293,6 +294,28 @@ public class BookmarkBarButtonTest {
         when(moveEvent.getX()).thenReturn(10f + touchSlop + 1);
         mButton.onTouchEvent(moveEvent);
         verify(mDragStartCallback).onResult(mButton);
+    }
+
+    @Test
+    public void testContentDescriptionProperty_RebindClearsStaleDescription() {
+        PropertyModel folderModel =
+                new PropertyModel.Builder(BookmarkBarButtonProperties.ALL_KEYS)
+                        .with(BookmarkBarButtonProperties.CONTENT_DESCRIPTION, "Foo folder")
+                        .build();
+        PropertyModelChangeProcessor processor =
+                PropertyModelChangeProcessor.create(
+                        folderModel, mButton, BookmarkBarButtonViewBinder::bind);
+        assertEquals("Foo folder", mButton.getContentDescription());
+        processor.destroy();
+
+        // A recycled button bound to a named bookmark must not keep the folder's description.
+        PropertyModel bookmarkModel =
+                new PropertyModel.Builder(BookmarkBarButtonProperties.ALL_KEYS)
+                        .with(BookmarkBarButtonProperties.CONTENT_DESCRIPTION, null)
+                        .build();
+        PropertyModelChangeProcessor.create(
+                bookmarkModel, mButton, BookmarkBarButtonViewBinder::bind);
+        assertNull(mButton.getContentDescription());
     }
 
     @Test

@@ -1634,7 +1634,7 @@ public class BookmarkBarMediatorTest {
         PropertyModel model = addBookmarkBarItem(bookmarkId);
 
         assertEquals("Testing", model.get(BookmarkBarButtonProperties.TITLE));
-        assertNull(model.get(BookmarkBarButtonProperties.FOLDER_CONTENT_DESCRIPTION));
+        assertNull(model.get(BookmarkBarButtonProperties.CONTENT_DESCRIPTION));
         assertEquals(
                 "Testing\nhttps://testing.com", model.get(BookmarkBarButtonProperties.TOOLTIP));
     }
@@ -1680,7 +1680,8 @@ public class BookmarkBarMediatorTest {
         PropertyModel model = addBookmarkBarItem(bookmarkId);
 
         assertEquals("", model.get(BookmarkBarButtonProperties.TITLE));
-        assertNull(model.get(BookmarkBarButtonProperties.FOLDER_CONTENT_DESCRIPTION));
+        assertEquals(
+                "https://testing.com", model.get(BookmarkBarButtonProperties.CONTENT_DESCRIPTION));
         assertEquals("https://testing.com", model.get(BookmarkBarButtonProperties.TOOLTIP));
     }
 
@@ -1705,7 +1706,7 @@ public class BookmarkBarMediatorTest {
         assertEquals("Something", model.get(BookmarkBarButtonProperties.TITLE));
         assertEquals(
                 mActivity.getString(R.string.bookmark_bar_folder_content_description, "Something"),
-                model.get(BookmarkBarButtonProperties.FOLDER_CONTENT_DESCRIPTION));
+                model.get(BookmarkBarButtonProperties.CONTENT_DESCRIPTION));
         assertEquals("Something", model.get(BookmarkBarButtonProperties.TOOLTIP));
     }
 
@@ -1716,8 +1717,8 @@ public class BookmarkBarMediatorTest {
 
         assertEquals("", model.get(BookmarkBarButtonProperties.TITLE));
         assertEquals(
-                mActivity.getString(R.string.bookmark_bar_folder_content_description, ""),
-                model.get(BookmarkBarButtonProperties.FOLDER_CONTENT_DESCRIPTION));
+                mActivity.getString(R.string.bookmark_folder),
+                model.get(BookmarkBarButtonProperties.CONTENT_DESCRIPTION));
         assertEquals(
                 mActivity.getString(R.string.unnamed_bookmark_folder),
                 model.get(BookmarkBarButtonProperties.TOOLTIP));
@@ -1745,7 +1746,9 @@ public class BookmarkBarMediatorTest {
 
         PropertyModel untitledBookmark = modelList.get(1).model;
         assertEquals("", untitledBookmark.get(ListMenuItemProperties.TITLE));
-        assertNull(untitledBookmark.get(ListMenuItemProperties.CONTENT_DESCRIPTION));
+        assertEquals(
+                "https://testing.com",
+                untitledBookmark.get(ListMenuItemProperties.CONTENT_DESCRIPTION));
         assertEquals("https://testing.com", untitledBookmark.get(ListMenuItemProperties.TOOLTIP));
 
         PropertyModel titledFolder = modelList.get(2).model;
@@ -1758,7 +1761,7 @@ public class BookmarkBarMediatorTest {
         PropertyModel untitledFolder = modelList.get(3).model;
         assertEquals("", untitledFolder.get(ListMenuItemProperties.TITLE));
         assertEquals(
-                mActivity.getString(R.string.bookmark_bar_folder_content_description, ""),
+                mActivity.getString(R.string.bookmark_folder),
                 untitledFolder.get(ListMenuItemProperties.CONTENT_DESCRIPTION));
         assertEquals(
                 mActivity.getString(R.string.unnamed_bookmark_folder),

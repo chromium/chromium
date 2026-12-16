@@ -1388,7 +1388,7 @@ class BookmarkBarMediator
                                 BookmarkBarButtonProperties.ICON_TINT_LIST_ID,
                                 item.isFolder() ? iconTintRes : Resources.ID_NULL)
                         .with(
-                                BookmarkBarButtonProperties.FOLDER_CONTENT_DESCRIPTION,
+                                BookmarkBarButtonProperties.CONTENT_DESCRIPTION,
                                 getContentDescription(item))
                         .with(BookmarkBarButtonProperties.TITLE, getTitle(item))
                         .with(BookmarkBarButtonProperties.TOOLTIP, getTooltip(item))
@@ -1409,9 +1409,21 @@ class BookmarkBarMediator
     }
 
     private @Nullable String getContentDescription(BookmarkItem item) {
-        if (!item.isFolder()) return null;
-        return mActivity.getString(
-                R.string.bookmark_bar_folder_content_description, item.getTitle());
+        // Screen readers read the visible title when there is no content description, so one is
+        // only needed when the title alone isn't enough:
+        // * Unnamed folder - "Folder"
+        // * Named folder - "<Name> folder"
+        // * Unnamed bookmark - "<URL>"
+        // * Named bookmark - null, so the title "<Name>" is read
+        String title = item.getTitle();
+        if (item.isFolder()) {
+            if (TextUtils.isEmpty(title)) return mActivity.getString(R.string.bookmark_folder);
+            return mActivity.getString(R.string.bookmark_bar_folder_content_description, title);
+        }
+        if (TextUtils.isEmpty(title)) {
+            return UrlFormatter.formatUrlForDisplayOmitHTTPScheme(item.getUrl().getSpec());
+        }
+        return null;
     }
 
     private String getTooltip(BookmarkItem item) {

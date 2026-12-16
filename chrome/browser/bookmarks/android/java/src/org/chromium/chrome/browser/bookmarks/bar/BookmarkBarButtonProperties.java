@@ -51,8 +51,10 @@ class BookmarkBarButtonProperties {
     public static final WritableObjectPropertyKey<String> TOOLTIP =
             new WritableObjectPropertyKey<>();
 
-    /** The content description for folders in the bookmark bar. */
-    public static final WritableObjectPropertyKey<String> FOLDER_CONTENT_DESCRIPTION =
+    /**
+     * The content description for the button, or {@code null} to fall back to the visible title.
+     */
+    public static final WritableObjectPropertyKey<@Nullable String> CONTENT_DESCRIPTION =
             new WritableObjectPropertyKey<>();
 
     /** The style resource identifier for the title's text appearance. */
@@ -91,7 +93,7 @@ class BookmarkBarButtonProperties {
                 ICON_TINT_LIST_ID,
                 TITLE,
                 TOOLTIP,
-                FOLDER_CONTENT_DESCRIPTION,
+                CONTENT_DESCRIPTION,
                 TEXT_APPEARANCE_ID,
                 BOOKMARK_ITEM,
                 BACKGROUND_DRAWABLE_ID,

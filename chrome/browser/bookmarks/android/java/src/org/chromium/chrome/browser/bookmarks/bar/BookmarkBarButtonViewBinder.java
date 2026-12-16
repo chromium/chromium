@@ -35,12 +35,9 @@ class BookmarkBarButtonViewBinder {
             view.setTitle(model.get(BookmarkBarButtonProperties.TITLE));
         } else if (key == BookmarkBarButtonProperties.TOOLTIP) {
             view.setTooltipText(model.get(BookmarkBarButtonProperties.TOOLTIP));
-        } else if (key == BookmarkBarButtonProperties.FOLDER_CONTENT_DESCRIPTION) {
-            String contentDescription =
-                    model.get(BookmarkBarButtonProperties.FOLDER_CONTENT_DESCRIPTION);
-            if (contentDescription != null && !contentDescription.isEmpty()) {
-                view.setContentDescription(contentDescription);
-            }
+        } else if (key == BookmarkBarButtonProperties.CONTENT_DESCRIPTION) {
+            // Always bind so recycled buttons never keep a stale description.
+            view.setContentDescription(model.get(BookmarkBarButtonProperties.CONTENT_DESCRIPTION));
         } else if (key == BookmarkBarButtonProperties.TEXT_APPEARANCE_ID) {
             int resId = model.get(BookmarkBarButtonProperties.TEXT_APPEARANCE_ID);
             view.setTitleTextAppearance(resId);
