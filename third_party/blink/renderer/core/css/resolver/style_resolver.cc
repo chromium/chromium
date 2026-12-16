@@ -3095,7 +3095,6 @@ void StyleResolver::InvalidateMatchedPropertiesCacheForViewportUnits() {
 
 void StyleResolver::SetResizedForViewportUnits() {
   was_viewport_resized_ = true;
-  GetDocument().GetStyleEngine().UpdateActiveStyle();
   matched_properties_cache_.ClearViewportDependent();
 }
 

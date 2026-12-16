@@ -5113,6 +5113,17 @@ void Element::AttachLayoutTree(AttachContext& context) {
 
 void Element::DetachLayoutTree(DetachReason reason) {
   const bool is_removing = reason == DetachReason::kRemove;
+  const bool is_removing_or_moving =
+      reason != DetachReason::kReattach ||
+      !RuntimeEnabledFeatures::MoveBeforeEagerDetachLayoutTreeEnabled();
+  if (is_removing_or_moving) {
+    if (const ComputedStyle* old_style = GetComputedStyle()) {
+      if (old_style->GetCounterDirectives() || old_style->ContainsStyle() ||
+          PseudoElementStylesAffectCounters()) {
+        GetDocument().GetStyleEngine().MarkCountersDirty();
+      }
+    }
+  }
   // Pseudo-elements that may have child pseudo-elements (such as ::column) must
   // be cleared before clearing the rare data vector below.
   ClearColumnPseudoElements();
@@ -5135,7 +5146,6 @@ void Element::DetachLayoutTree(DetachReason reason) {
         data->ClearContainerQueryData();
       }
       data->ClearOutOfFlowData();
-      data->RemoveScrollMarkerGroupData();
     } else if (data->GetOutOfFlowData()) {
       GetDocument()
           .GetStyleEngine()
@@ -5191,6 +5201,26 @@ void Element::DetachLayoutTree(DetachReason reason) {
 
   DetachSucceedingPseudoElements(reason);
   DetachTransitionPseudoElements(reason);
+
+  if (is_removing_or_moving) {
+    if (const ComputedStyle* old_style = GetComputedStyle()) {
+      if (old_style->ContainsStyle()) {
+        if (StyleContainmentScopeTree* tree =
+                GetDocument().GetStyleEngine().GetStyleContainmentScopeTree()) {
+          tree->RemoveScopeForElement(*this);
+        }
+      }
+      if (!old_style->ScrollTargetGroupNone()) {
+        if (ScrollTargetGroupScopeTree* tree =
+                GetDocument()
+                    .GetStyleEngine()
+                    .GetScrollTargetGroupScopeTree()) {
+          tree->RemoveScopeForElement(*this);
+        }
+      }
+    }
+    RemoveScrollTargetGroupData();
+  }
 
   if (is_removing) {
     UpdateCallbackSelectors(GetComputedStyle(), nullptr);

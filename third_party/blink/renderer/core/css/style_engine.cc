@@ -3693,23 +3693,6 @@ bool StyleEngine::HasComplexSafeAreaConstraints() {
 
 void StyleEngine::NodeWillBeRemoved(Node& node) {
   if (auto* element = DynamicTo<Element>(node)) {
-    if (const ComputedStyle* style = element->GetComputedStyle()) {
-      if (style->GetCounterDirectives() || style->ContainsStyle() ||
-          element->PseudoElementStylesAffectCounters()) {
-        MarkCountersDirty();
-      }
-      if (style->ContainsStyle()) {
-        if (StyleContainmentScopeTree* tree = GetStyleContainmentScopeTree()) {
-          tree->RemoveScopeForElement(*element);
-        }
-      }
-      if (!style->ScrollTargetGroupNone()) {
-        if (ScrollTargetGroupScopeTree* tree =
-                GetScrollTargetGroupScopeTree()) {
-          tree->RemoveScopeForElement(*element);
-        }
-      }
-    }
     pending_invalidations_.RescheduleSiblingInvalidationsAsDescendants(
         *element);
   }

@@ -44,6 +44,7 @@
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
@@ -2660,6 +2661,43 @@ TEST_F(InspectorCSSAgentTest, GetMatchedStylesForNodeReentrancyDuringSyncText) {
     }
   }
   EXPECT_EQ(Vector<String>({"#target"}), selectors);
+}
+
+// Regression test for crbug.com/591294372.
+TEST_F(InspectorCSSAgentTest,
+       FlushPendingProtocolNotificationsDefersWhenSlotAssignmentForbidden) {
+  InspectorCSSAgent* agent =
+      CreateAttachedInspectorCSSAgent(/*attach_audits=*/false);
+
+  SetBodyInnerHTML(R"HTML(
+    <style>.a { color: red; }</style>
+    <div id="host"><span class="a"></span></div>
+  )HTML");
+  Element* host = GetDocument().getElementById(AtomicString("host"));
+  ShadowRoot& sr = host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  sr.SetInnerHTMLWithoutTrustedTypes("<slot></slot>");
+  UpdateAllLifecyclePhasesForTest();
+  agent->FlushPendingProtocolNotifications();
+  Channel().ClearNotifications();
+
+  Element* extra_style = GetDocument().CreateRawElement(html_names::kStyleTag);
+  extra_style->setTextContent(".a { color: blue; }");
+  GetDocument().body()->AppendChild(extra_style);
+  host->AppendChild(GetDocument().CreateRawElement(html_names::kSpanTag));
+  agent->ActiveStyleSheetsUpdated(&GetDocument());
+
+  {
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
+    agent->MediaQueryResultChanged();
+    EXPECT_TRUE(Channel().Notifications().empty());
+    EXPECT_TRUE(HasInvalidatedDocument(agent, &GetDocument()));
+  }
+
+  agent->FlushPendingProtocolNotifications();
+  ASSERT_EQ(2u, Channel().Notifications().size());
+  EXPECT_TRUE(Channel().Notifications()[0].contains("CSS.styleSheetAdded"));
+  EXPECT_TRUE(
+      Channel().Notifications()[1].contains("CSS.mediaQueryResultChanged"));
 }
 
 }  // namespace blink

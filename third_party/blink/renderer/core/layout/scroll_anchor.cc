@@ -431,7 +431,7 @@ bool ScrollAnchor::FindAnchorInPriorityCandidates() {
   ExamineResult result{kSkip};
   auto* focused_element = document.FocusedElement();
   if (focused_element && IsEditable(*focused_element)) {
-    candidate = PriorityCandidateFromNode(focused_element);
+    candidate = PriorityCandidateFromNode(focused_element, document);
     if (candidate) {
       result = ExaminePriorityCandidate(candidate);
       if (IsViable(result.status)) {
@@ -449,8 +449,8 @@ bool ScrollAnchor::FindAnchorInPriorityCandidates() {
   }
 
   // Active find-in-page match.
-  candidate =
-      PriorityCandidateFromNode(document.GetFindInPageActiveMatchNode());
+  candidate = PriorityCandidateFromNode(document.GetFindInPageActiveMatchNode(),
+                                        document);
   result = ExaminePriorityCandidate(candidate);
   if (IsViable(result.status)) {
     // Start with the candidate object.
@@ -466,7 +466,12 @@ bool ScrollAnchor::FindAnchorInPriorityCandidates() {
   return false;
 }
 
-LayoutObject* ScrollAnchor::PriorityCandidateFromNode(const Node* node) const {
+LayoutObject* ScrollAnchor::PriorityCandidateFromNode(
+    const Node* node,
+    const Document& document) const {
+  if (!node || !node->isConnected() || node->GetDocument() != document) {
+    return nullptr;
+  }
   while (node) {
     if (auto* layout_object = node->GetLayoutObject()) {
       if (!layout_object->IsAnonymous() &&

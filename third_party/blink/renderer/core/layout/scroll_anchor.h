@@ -18,6 +18,7 @@ class Vector2d;
 
 namespace blink {
 
+class Document;
 class LayoutObject;
 class Node;
 class ScrollableArea;
@@ -138,7 +139,7 @@ class CORE_EXPORT ScrollAnchor final {
   bool FindAnchorInPriorityCandidates();
   // Returns a closest ancestor layout object from the given node which isn't a
   // non-atomic inline and is not anonymous.
-  LayoutObject* PriorityCandidateFromNode(const Node*) const;
+  LayoutObject* PriorityCandidateFromNode(const Node*, const Document&) const;
 
   struct ExamineResult {
     explicit ExamineResult(WalkStatus s) : status(s), corner(Corner::kTopLeft) {

@@ -123,6 +123,7 @@
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_engine.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/dom/text.h"
 #include "third_party/blink/renderer/core/dom/tree_scope.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
@@ -874,15 +875,16 @@ void InspectorCSSAgent::Restore() {
 }
 
 void InspectorCSSAgent::FlushPendingProtocolNotifications() {
-  // Defer flushing while any V8 API interrupt is running on this thread so
-  // probe-driven flushes (such as `MediaQueryResultChanged()`) cannot re-enter
-  // `StyleEngine::UpdateActiveStyle()` from inside an interrupt callback, and
-  // guard against synchronous self-re-entrancy (for example via
-  // `BindStyleSheet()` reporting an `AuditsIssue` that triggers
-  // `GetFrontend()->flush()`). Deferred notifications are flushed later by
-  // `DevToolsSession::FlushProtocolNotifications()`.
+  // Defer flushing while any V8 API interrupt is running on this thread, while
+  // protocol notifications are deferred or slot assignment recalc is forbidden,
+  // or during synchronous self-re-entrancy (for example via `BindStyleSheet()`
+  // reporting an `AuditsIssue` that triggers `GetFrontend()->flush()`), so
+  // probe-driven flushes (such as `MediaQueryResultChanged()`) cannot enter
+  // `StyleEngine::UpdateActiveStyle()`. Deferred notifications are flushed
+  // later by `DevToolsSession::FlushProtocolNotifications()`.
   if (InspectorTaskRunner::IsInterruptingOnCurrentThread() ||
       DevToolsSession::DeferProtocolNotificationsScope::Current() ||
+      SlotAssignmentRecalcForbiddenScope::IsForbidden() ||
       is_flushing_pending_protocol_notifications_) {
     return;
   }

@@ -17,6 +17,7 @@
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/geometry/dom_rect.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
+#include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/layout/layout_box.h"
 #include "third_party/blink/renderer/core/page/print_context.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
@@ -1459,6 +1460,73 @@ TEST_F(ScrollAnchorPageTest, SvgRelativeBoundsCrashAfterClearLayoutResults) {
 // https://crbug.com/471610993
 TEST_F(ScrollAnchorTest, SuppressScrollAnchorScopeWithNullScroller) {
   SuppressScrollAnchorScope scope(nullptr);
+  // Pass if no crashes.
+}
+
+// Regression test for crbug.com/591294372.
+TEST_F(ScrollAnchorTest, DisconnectedFindInPageMatchInDirtyShadowHost) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      body { height: 4000px; margin: 0; }
+      #spacer { height: 200px; }
+    </style>
+    <div id="spacer"></div>
+    <div id="host"><span id="match">match</span></div>
+  )HTML");
+
+  Element* host = GetDocument().getElementById(AtomicString("host"));
+  Element* match = GetDocument().getElementById(AtomicString("match"));
+  ShadowRoot& sr = host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  sr.SetInnerHTMLWithoutTrustedTypes("<slot></slot>");
+  Update();
+
+  ScrollLayoutViewport(ScrollOffset(0, 100));
+  GetDocument().SetFindInPageActiveMatchNode(match);
+
+  // Disconnect the shadow host and dirty its slot assignment while the
+  // find-in-page active match still points at #match.
+  host->remove();
+  host->AppendChild(GetDocument().CreateRawElement(html_names::kSpanTag));
+
+  SetHeight(GetDocument().getElementById(AtomicString("spacer")), 400);
+  // Pass if no crashes.
+}
+
+// Regression test for crbug.com/591294372.
+TEST_F(ScrollAnchorTest, AdoptedFindInPageMatchInDirtyShadowHost) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      body { height: 4000px; margin: 0; }
+      #spacer { height: 200px; }
+    </style>
+    <div id="spacer"></div>
+    <span id="match">match</span>
+    <iframe id="frame"></iframe>
+  )HTML");
+
+  Element* match = GetDocument().getElementById(AtomicString("match"));
+  auto* iframe = To<HTMLIFrameElement>(
+      GetDocument().getElementById(AtomicString("frame")));
+  Document* child_doc = iframe->contentDocument();
+  ASSERT_TRUE(child_doc);
+  Element* child_host = child_doc->CreateRawElement(html_names::kDivTag);
+  child_doc->body()->AppendChild(child_host);
+  ShadowRoot& sr =
+      child_host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  sr.SetInnerHTMLWithoutTrustedTypes("<slot></slot>");
+  Update();
+
+  ScrollLayoutViewport(ScrollOffset(0, 100));
+  GetDocument().SetFindInPageActiveMatchNode(match);
+
+  // Move #match into a connected dirty shadow host in the child document while
+  // the parent document's find-in-page active match still points at #match.
+  child_host->AppendChild(match);
+  ASSERT_TRUE(match->isConnected());
+  ASSERT_EQ(&match->GetDocument(), child_doc);
+  ASSERT_TRUE(child_doc->IsSlotAssignmentDirty());
+
+  SetHeight(GetDocument().getElementById(AtomicString("spacer")), 400);
   // Pass if no crashes.
 }
 }
