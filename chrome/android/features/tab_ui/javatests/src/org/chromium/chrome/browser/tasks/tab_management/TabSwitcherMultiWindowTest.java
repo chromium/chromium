@@ -23,7 +23,6 @@ import android.os.Build.VERSION_CODES;
 
 import androidx.test.filters.LargeTest;
 import androidx.test.filters.MediumTest;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
 import org.junit.Before;
@@ -45,8 +44,8 @@ import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.util.MenuUtils;
 import org.chromium.ui.base.DeviceFormFactor;
 
 /** Tests for Multi-window related behavior in grid tab switcher. */
@@ -103,10 +102,7 @@ public class TabSwitcherMultiWindowTest {
 
         // Move 2 incognito tabs to mCta2.
         clickFirstCardFromTabSwitcher(mCta1);
-        MenuUtils.invokeCustomMenuActionSync(
-                InstrumentationRegistry.getInstrumentation(),
-                mCta1,
-                R.id.move_to_other_window_menu_id);
+        ChromeTriggers.invokeCustomMenuAction(R.id.move_to_other_window_menu_id, mCta1);
         mCta2 = waitForSecondChromeTabbedActivity(/* isIncognito= */ true);
         moveActivityToFront(mCta1);
         moveTabsToOtherWindow(mCta1, 1);
@@ -153,10 +149,7 @@ public class TabSwitcherMultiWindowTest {
 
         // Move the incognito tab to mCta2.
         assertTrue(mCta1.getTabModelSelector().getCurrentModel().isIncognito());
-        MenuUtils.invokeCustomMenuActionSync(
-                InstrumentationRegistry.getInstrumentation(),
-                mCta1,
-                R.id.move_to_other_window_menu_id);
+        ChromeTriggers.invokeCustomMenuAction(R.id.move_to_other_window_menu_id, mCta1);
         mCta2 = waitForSecondChromeTabbedActivity(/* isIncognito= */ true);
 
         int incognitoTabCount1 =
@@ -171,10 +164,7 @@ public class TabSwitcherMultiWindowTest {
 
     private void moveTabsToOtherWindow(ChromeTabbedActivity cta, int number) {
         for (int i = 0; i < number; i++) {
-            MenuUtils.invokeCustomMenuActionSync(
-                    InstrumentationRegistry.getInstrumentation(),
-                    cta,
-                    R.id.move_to_other_window_menu_id);
+            ChromeTriggers.invokeCustomMenuAction(R.id.move_to_other_window_menu_id, cta);
             moveActivityToFront(cta);
         }
     }

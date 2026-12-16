@@ -79,6 +79,7 @@ import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeController;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeUtils;
 import org.chromium.chrome.browser.ui.signin.ForcedSigninStatusProvider;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
+import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.chrome.test.util.FullscreenTestUtils;
@@ -991,10 +992,7 @@ public class ContextualSearchManagerTest extends ContextualSearchInstrumentation
         mPage.openNewTabFast().selectTabFast(testTab, WebPageStation::newBuilder);
 
         int testTabId = testTab.getId();
-        MenuUtils.invokeCustomMenuActionSync(
-                InstrumentationRegistry.getInstrumentation(),
-                ca,
-                R.id.move_to_other_window_menu_id);
+        ChromeTriggers.invokeCustomMenuAction(R.id.move_to_other_window_menu_id, ca);
 
         // Wait for the second activity to start up and be ready for interaction.
         final ChromeTabbedActivity activity2 = waitForSecondChromeTabbedActivity();

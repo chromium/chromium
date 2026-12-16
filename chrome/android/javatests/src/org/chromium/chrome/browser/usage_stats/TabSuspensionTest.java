@@ -15,7 +15,6 @@ import android.media.AudioManager;
 
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.filters.MediumTest;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
 import org.junit.Before;
@@ -54,7 +53,6 @@ import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
 import org.chromium.chrome.test.transit.page.CctPageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.tabmodel.TabCountChangedCondition;
-import org.chromium.chrome.test.util.MenuUtils;
 import org.chromium.components.safe_browsing.SafeBrowsingApiBridge;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.test.util.DOMUtils;
@@ -290,10 +288,7 @@ public class TabSuspensionTest {
 
         MultiWindowUtils.getInstance().setIsInMultiWindowModeForTesting(true);
 
-        MenuUtils.invokeCustomMenuActionSync(
-                InstrumentationRegistry.getInstrumentation(),
-                mActivity,
-                R.id.move_to_other_window_menu_id);
+        ChromeTriggers.invokeCustomMenuAction(R.id.move_to_other_window_menu_id, mActivity);
         final ChromeTabbedActivity2 activity2 =
                 MultiWindowTestHelper.waitForSecondChromeTabbedActivity();
         // Each PageViewObserver is associated with a single ChromeTabbedActivity, so we need to

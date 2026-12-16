@@ -12,7 +12,6 @@ import static org.chromium.chrome.browser.multiwindow.MultiWindowTestHelper.wait
 import android.os.Build;
 
 import androidx.test.filters.MediumTest;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.hamcrest.Matchers;
 import org.junit.Assert;
@@ -39,9 +38,9 @@ import org.chromium.chrome.browser.layouts.LayoutTestUtils;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.util.MenuUtils;
 import org.chromium.net.test.EmbeddedTestServer;
 
 /** Integration testing for Android's N+ MultiWindow. */
@@ -74,10 +73,8 @@ public class MultiWindowIntegrationTest {
 
             final int incognitoTabId = mPage.openNewIncognitoTabFast().getTab().getId();
 
-            MenuUtils.invokeCustomMenuActionSync(
-                    InstrumentationRegistry.getInstrumentation(),
-                    mActivityTestRule.getActivity(),
-                    R.id.move_to_other_window_menu_id);
+            ChromeTriggers.invokeCustomMenuAction(
+                    R.id.move_to_other_window_menu_id, mActivityTestRule.getActivity());
 
             final ChromeTabbedActivity2 cta2 =
                     waitForSecondChromeTabbedActivity(/* isIncognito= */ true);
@@ -117,10 +114,7 @@ public class MultiWindowIntegrationTest {
         final ChromeTabbedActivity cta = mActivityTestRule.getActivity();
 
         // Move 'google' tab to cta2.
-        MenuUtils.invokeCustomMenuActionSync(
-                InstrumentationRegistry.getInstrumentation(),
-                cta,
-                R.id.move_to_other_window_menu_id);
+        ChromeTriggers.invokeCustomMenuAction(R.id.move_to_other_window_menu_id, cta);
 
         final ChromeTabbedActivity2 cta2 = waitForSecondChromeTabbedActivity();
 
@@ -130,10 +124,7 @@ public class MultiWindowIntegrationTest {
 
         // Move 'google' tab back to cta.
         moveActivityToFront(cta2);
-        MenuUtils.invokeCustomMenuActionSync(
-                InstrumentationRegistry.getInstrumentation(),
-                cta2,
-                R.id.move_to_other_window_menu_id);
+        ChromeTriggers.invokeCustomMenuAction(R.id.move_to_other_window_menu_id, cta2);
 
         // At this point cta2 should have zero tabs, and cta should have 2 tabs (NTP, 'google').
         waitForTabs("CTA2", cta2, 0, Tab.INVALID_TAB_ID);
@@ -150,10 +141,7 @@ public class MultiWindowIntegrationTest {
         int blankTab = cta.getActivityTabProvider().get().getId();
 
         // Move the blank tab to cta2.
-        MenuUtils.invokeCustomMenuActionSync(
-                InstrumentationRegistry.getInstrumentation(),
-                cta,
-                R.id.move_to_other_window_menu_id);
+        ChromeTriggers.invokeCustomMenuAction(R.id.move_to_other_window_menu_id, cta);
 
         final ChromeTabbedActivity2 cta2 = waitForSecondChromeTabbedActivity();
 
