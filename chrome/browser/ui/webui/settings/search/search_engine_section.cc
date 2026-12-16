@@ -77,7 +77,8 @@ void SearchEngineSection::RegisterSearchItems(Profile* profile) {
   } else {
     search.AddLink(SettingId::kManageSearchEngines,
                    chrome::kSearchEnginesSubPage,
-                   IDS_SETTINGS_SEARCH_MANAGE_SEARCH_ENGINES_AND_SITE_SEARCH);
+                   IDS_SETTINGS_SEARCH_MANAGE_SEARCH_ENGINES_AND_SITE_SEARCH,
+                   IDS_SETTINGS_TAG_MANAGE_SEARCH_ENGINES);
 
     Page search_engines(registry(), chrome::kSearchEnginesSubPage,
                         kSearchEnginesBreadcrumbs);

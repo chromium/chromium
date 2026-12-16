@@ -305,6 +305,9 @@
   <message name="IDS_SETTINGS_TAG_SEARCH_ENGINE" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Search engine') that users might type in the Settings search bar to find the Search engine settings page to choose the default search provider and site search shortcuts. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     address, bar, browser, default, manage, query, shortcuts
   </message>
+  <message name="IDS_SETTINGS_TAG_MANAGE_SEARCH_ENGINES" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Manage search engines and site search') that users might type in the Settings search bar to find the subpage to configure custom site search shortcuts and keyboard triggers for the address bar. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    keywords, shortcuts, custom, url, query, omnibox
+  </message>
   <message name="IDS_SETTINGS_TAG_DEFAULT_BROWSER" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Default browser') that users might type in the Settings search bar to find the Default browser settings page to make Chrome the default application for web links. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     web, links, browser, primary, protocols, default, startup
   </message>

@@ -149,7 +149,9 @@ TEST_F(SearchEngineSectionTest, DefaultItemMetadata) {
             manage.GetTitle());
   EXPECT_THAT(manage.breadcrumbs(),
               ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_SEARCH)));
-  EXPECT_THAT(manage.GetSynonyms(), IsEmpty());
+  EXPECT_THAT(
+      manage.GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_MANAGE_SEARCH_ENGINES)));
 
   const std::vector<std::u16string> expected_subpage_breadcrumbs = {
       l10n_util::GetStringUTF16(IDS_SETTINGS_SEARCH),
