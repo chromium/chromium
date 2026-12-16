@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "base/i18n/rtl.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
@@ -351,13 +352,17 @@ int PermissionChipView::GetCornerRadius() const {
 }
 
 gfx::RoundedCornersF PermissionChipView::GetCornerRadii() const {
-  const int leading_radius = GetCornerRadius();
-  // If the chips' divider is visible, the left/trailing side of the request
-  // chip should be rectangular.
-  const int trailing_radius = is_divider_visible_ ? 0 : leading_radius;
+  const int outer_radius = GetCornerRadius();
+  // If the chips' divider is visible, the side of the request chip adjacent to
+  // the divider (left in LTR, right in RTL) should be rectangular.
+  const int inner_radius = is_divider_visible_ ? 0 : outer_radius;
 
-  return gfx::RoundedCornersF(trailing_radius, leading_radius, leading_radius,
-                              trailing_radius);
+  if (base::i18n::IsRTL()) {
+    return gfx::RoundedCornersF(outer_radius, inner_radius, inner_radius,
+                                outer_radius);
+  }
+  return gfx::RoundedCornersF(inner_radius, outer_radius, outer_radius,
+                              inner_radius);
 }
 
 gfx::Insets PermissionChipView::GetPadding() const {

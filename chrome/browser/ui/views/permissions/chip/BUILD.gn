@@ -52,6 +52,7 @@ source_set("impl") {
 
   deps = [
     ":chip",
+    "//base:i18n",
     "//chrome/browser/themes",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/interaction",
@@ -75,11 +76,13 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "multi_image_container_unittest.cc",
+    "permission_dashboard_view_unittest.cc",
     "webui_permission_chip_unittest.cc",
   ]
 
   deps = [
     ":chip",
+    "//base/i18n:test_support",
     "//chrome/browser/ui:browser_element_identifiers",
     "//chrome/browser/ui/browser_window/test:test_support",
     "//chrome/browser/ui/interaction",

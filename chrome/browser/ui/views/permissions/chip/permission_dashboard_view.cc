@@ -106,6 +106,7 @@ PermissionDashboardView::PermissionDashboardView() {
   auto chip_divider_view = std::make_unique<views::View>();
   chip_divider_view->SetPaintToLayer();
   chip_divider_view->layer()->SetFillsBoundsOpaquely(false);
+  chip_divider_view->SetFlipCanvasOnPaintForRTLUI(true);
   chip_divider_view->SetVisible(false);
   chip_divider_view_ = AddChildView(std::move(chip_divider_view));
 
