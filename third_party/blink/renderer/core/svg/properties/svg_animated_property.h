@@ -149,7 +149,7 @@ class SVGAnimatedPropertyBase : public GarbageCollectedMixin {
 
   // Tracks the state of the associated content attribute. See
   // ContentAttributeState above for details.
-  uint32_t content_attribute_state_ : 3;
+  uint32_t content_attribute_state_ : 3 = kNotSet;
 
   Member<SVGElement> context_element_;
   const raw_ref<const QualifiedName, UnprotectedInRelease | DanglingUntriaged>

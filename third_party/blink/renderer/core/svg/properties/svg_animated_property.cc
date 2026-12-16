@@ -47,7 +47,6 @@ SVGAnimatedPropertyBase::SVGAnimatedPropertyBase(
       // used here. See static_assert in header.
       css_property_id_(static_cast<uint32_t>(css_property_id)),
       initial_value_storage_(initial_value),
-      content_attribute_state_(kNotSet),
       context_element_(context_element),
       attribute_name_(attribute_name) {
   DCHECK(context_element_);
