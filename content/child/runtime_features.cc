@@ -177,9 +177,6 @@ void SetRuntimeFeaturesFromChromiumFeatures() {
           {wf::EnableInstalledApp, features::kInstalledApp},
           {wf::EnableIntegrityPolicyScript,
            network::features::kIntegrityPolicyScript},
-#if BUILDFLAG(IS_CHROMEOS)
-          {wf::EnableLockedMode, blink::features::kLockedMode},
-#endif
           {wf::EnableMediaEngagementBypassAutoplayPolicies,
            media::kMediaEngagementBypassAutoplayPolicies},
           {wf::EnablePaymentApp, features::kServiceWorkerPaymentApps},

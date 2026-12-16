@@ -2648,13 +2648,6 @@
     "expiry_milestone": 160
   },
   {
-    "name": "cros-locked-mode",
-    "owners": [
-      "//chrome/browser/chromeos/OWNERS"
-    ],
-    "expiry_milestone": 140
-  },
-  {
     "name": "cross-device-signin",
     "owners": ["lbarczynski@google.com", "myuu@google.com", "chrome-signin-mobile-team@google.com" ],
     "expiry_milestone": 156

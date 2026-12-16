@@ -8153,11 +8153,6 @@ inline constexpr char kCrosCachedLocationProviderDescription[] =
     "wifi/cellular scan data. Enabling this feature will NOT incur extra power "
     "overhead.";
 
-inline constexpr char kLockedModeName[] = "Enable the Locked Mode API.";
-inline constexpr char kLockedModeDescription[] =
-    "Enabled the Locked Mode Web API which allows admin-allowlisted sites "
-    "to enter a locked down fullscreen mode.";
-
 inline constexpr char kPlatformKeysChangesWave1Name[] =
     "Platform Keys Changes Wave 1";
 inline constexpr char kPlatformKeysChangesWave1Description[] =
