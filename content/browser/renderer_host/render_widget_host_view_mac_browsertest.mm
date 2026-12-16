@@ -386,6 +386,41 @@ class RenderWidgetHostViewMacTest : public ContentBrowserTest {
                                     "WebAutocorrectByDefault");
   }
 
+ protected:
+  RenderWidgetHostViewMac* rwhv_mac() {
+    return static_cast<RenderWidgetHostViewMac*>(
+        shell()->web_contents()->GetPrimaryMainFrame()->GetView());
+  }
+
+  RenderWidgetHostViewCocoa* rwhv_cocoa() {
+    return rwhv_mac()->GetInProcessNSView();
+  }
+
+  // Navigates to a focused `<textarea id=editor>`, activates its input router,
+  // and installs a FakeSpellChecker ("omw" -> "On my way").
+  FakeSpellChecker* SetUpTextReplacementTest() {
+    EXPECT_TRUE(NavigateToURL(
+        shell(),
+        GURL("data:text/html,<textarea id=editor autofocus></textarea>")));
+    FakeSpellChecker* fake_spell_checker = [[FakeSpellChecker alloc] init];
+    rwhv_cocoa().spellCheckerForTesting =
+        static_cast<NSSpellChecker*>(fake_spell_checker);
+    EXPECT_TRUE(ExecJs(shell(), "editor.focus()"));
+    FocusPrimaryMainFrame(shell());
+    static_cast<RenderWidgetHostImpl*>(rwhv_mac()->GetRenderWidgetHost())
+        ->input_router()
+        ->MakeActive();
+    return fake_spell_checker;
+  }
+
+  void PressKeyAndWaitForSelection(unsigned short key_code,
+                                   unichar character,
+                                   int expected_changes = 1) {
+    TextSelectionWaiter selection_waiter(rwhv_mac(), expected_changes);
+    PressKey(rwhv_cocoa(), key_code, character, 0);
+    selection_waiter.Wait();
+  }
+
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
@@ -1375,6 +1410,71 @@ IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewMacTest,
   // Wait for the replacement to reach the page.
   RunUntilInputProcessed(rwhv->GetRenderWidgetHost());
   EXPECT_EQ("On my way ", EvalJs(shell(), "editor.value").ExtractString());
+}
+
+// Verifies that an unchanged selection sync arriving while a pending
+// correction is waiting for its bounds does not prematurely accept or discard
+// the correction (see https://crbug.com/596050208).
+IN_PROC_BROWSER_TEST_F(
+    RenderWidgetHostViewMacTest,
+    TextReplacementNotAcceptedOnRedundantSelectionSyncBeforeRect) {
+  FakeSpellChecker* fake_spell_checker = SetUpTextReplacementTest();
+  ScopedHeldFirstRectRequests held_requests;
+
+  TypeTextAndWaitForChecks(rwhv_cocoa(), fake_spell_checker, @"om");
+
+  // Handle "w" in JS and prevent keypress so Blink sends ("omw", 0, [3, 3])
+  // twice: once from updating the textarea and again from the prevented
+  // keypress sync, before the bounds of "omw" arrive.
+  EXPECT_TRUE(ExecJs(shell(), "editor.addEventListener('keypress', e => {"
+                              "  e.preventDefault();"
+                              "  editor.value = 'omw';"
+                              "}, {once: true});"));
+  PressKeyAndWaitForSelection(kVK_ANSI_W, 'w', /*expected_changes=*/2);
+
+  ASSERT_FALSE(held_requests.requests().empty());
+  EXPECT_EQ(0u, fake_spell_checker.correctionIndicatorCount);
+  RunUntilInputProcessed(rwhv_mac()->GetRenderWidgetHost());
+  EXPECT_EQ("omw", EvalJs(shell(), "editor.value"));
+
+  // The pending correction should still show once its bounds arrive.
+  held_requests.RespondToAll(gfx::Rect(10, 10, 30, 20));
+  EXPECT_EQ(1u, fake_spell_checker.correctionIndicatorCount);
+
+  // Continuing the word should dismiss the indicator without replacing "omw".
+  PressKeyAndWaitForSelection(kVK_ANSI_X, 'x');
+  RunUntilInputProcessed(rwhv_mac()->GetRenderWidgetHost());
+  EXPECT_EQ("omwx", EvalJs(shell(), "editor.value"));
+  EXPECT_EQ(nil, fake_spell_checker.correctionCompletionHandler);
+}
+
+// Verifies that an unchanged selection sync arriving while a correction
+// indicator is shown (such as the forced sync after a prevented keypress that
+// resets Cocoa's optimistic text and selection update) leaves the indicator
+// active without replacing the text, and a subsequent space still accepts it.
+IN_PROC_BROWSER_TEST_F(
+    RenderWidgetHostViewMacTest,
+    TextReplacementNotAcceptedOnRedundantSelectionSyncAfterIndicator) {
+  FakeSpellChecker* fake_spell_checker = SetUpTextReplacementTest();
+
+  TypeTextAndWaitForChecks(rwhv_cocoa(), fake_spell_checker, @"omw");
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return fake_spell_checker.correctionIndicatorCount > 0; }));
+
+  // Prevent the next keypress so Cocoa optimistically advances `_availableText`
+  // and `_textSelectionRange`, then Blink forces a sync back to ("omw", 0,
+  // [3, 3]).
+  EXPECT_TRUE(ExecJs(shell(), "editor.addEventListener('keypress', e => "
+                              "e.preventDefault(), {once: true});"));
+  PressKeyAndWaitForSelection(kVK_ANSI_X, 'x');
+  RunUntilInputProcessed(rwhv_mac()->GetRenderWidgetHost());
+  EXPECT_EQ("omw", EvalJs(shell(), "editor.value"));
+  EXPECT_TRUE(fake_spell_checker.correctionCompletionHandler != nil);
+
+  // Typing a space afterwards should still accept the pending replacement.
+  PressKeyAndWaitForSelection(kVK_Space, ' ');
+  RunUntilInputProcessed(rwhv_mac()->GetRenderWidgetHost());
+  EXPECT_EQ("On my way ", EvalJs(shell(), "editor.value"));
 }
 
 // Tests that selection is synced between browser and renderer when

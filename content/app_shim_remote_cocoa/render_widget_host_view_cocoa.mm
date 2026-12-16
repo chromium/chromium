@@ -14,6 +14,8 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -275,7 +277,7 @@ void ExtractUnderlines(NSAttributedString* string,
 - (void)requestTextSubstitutions;
 - (void)didGetRect:(const std::optional<gfx::Rect>&)rect
     forTextCheckingResult:(NSTextCheckingResult*)result;
-- (BOOL)isPendingCorrectionTextUnchanged;
+- (void)dismissPendingCorrection;
 - (BOOL)isPasswordLike;
 - (void)requestTextSuggestions;
 - (void)sendWindowFrameInScreenToHost;
@@ -291,6 +293,42 @@ void ExtractUnderlines(NSAttributedString* string,
 @end
 
 namespace {
+
+// A pending text replacement candidate and the renderer-reported selection
+// state when it was created. The snapshot is stored separately from
+// RenderWidgetHostViewCocoa's cached selection ivars because
+// `-insertText:replacementRange:` mutates those optimistically before the
+// renderer responds.
+struct PendingCorrection {
+  NSTextCheckingResult* __strong result;
+  NSUInteger change_number = 0;
+  std::u16string available_text;
+  size_t available_text_offset = 0;
+  gfx::Range selection_range;
+
+  bool MatchesSelection(std::u16string_view text,
+                        size_t offset,
+                        const gfx::Range& range) const {
+    return text == available_text && offset == available_text_offset &&
+           range == selection_range;
+  }
+
+  // Whether the text that `result` replaces still matches the slice at the same
+  // range in `text`, starting at `offset` within the field.
+  bool IsReplacedTextUnchanged(std::u16string_view text, size_t offset) const {
+    const NSRange range = result.range;
+    if (range.location < available_text_offset ||
+        NSMaxRange(range) > available_text_offset + available_text.length() ||
+        range.location < offset || NSMaxRange(range) > offset + text.length()) {
+      return false;
+    }
+
+    const std::u16string_view original_text =
+        std::u16string_view(available_text)
+            .substr(range.location - available_text_offset, range.length);
+    return text.substr(range.location - offset, range.length) == original_text;
+  }
+};
 
 gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
   return gfx::PointF(gfx::ClampFloatGeometry(point.x),
@@ -474,11 +512,9 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
   // Whether an edit command ran since the user last typed, so `_typedText`
   // should be trimmed to match the renderer's text.
   BOOL _shouldSyncTypedText;
-  // The text replacement candidate whose correction indicator is waiting for
-  // the bounds of the text it replaces (see -requestTextSubstitutions).
-  NSTextCheckingResult* __strong _pendingCorrectionResult;
-  NSUInteger _pendingCorrectionChangeNumber;
-  std::u16string _pendingCorrectionText;
+  // The text replacement candidate while its bounds are in flight or its
+  // correction indicator is shown (see -requestTextSubstitutions).
+  std::optional<PendingCorrection> _pendingCorrection;
   bool _sonomaAccessibilityRefinementsAreActive;
   std::unique_ptr<content::ScopedAccessibilityMode> _basic_accessibility_mode;
 }
@@ -609,12 +645,13 @@ static NSWindow* __weak _deferredResignKeyWindow;
     return;
   }
 
-  const size_t candidateStart =
-      candidateResult.range.location - _availableTextOffset;
-  _pendingCorrectionResult = candidateResult;
-  _pendingCorrectionChangeNumber = _availableTextChangeCounter;
-  _pendingCorrectionText =
-      _availableText.substr(candidateStart, candidateResult.range.length);
+  _pendingCorrection = PendingCorrection{
+      .result = candidateResult,
+      .change_number = _availableTextChangeCounter,
+      .available_text = _availableText,
+      .available_text_offset = _availableTextOffset,
+      .selection_range = _textSelectionRange,
+  };
   RenderWidgetHostViewCocoa* __weak weakSelf = self;
   _host->GetFirstRectForRange(
       gfx::Range::FromPossiblyInvalidNSRange(candidateResult.range),
@@ -627,14 +664,14 @@ static NSWindow* __weak _deferredResignKeyWindow;
     forTextCheckingResult:(NSTextCheckingResult*)result {
   // Ignore the bounds if the candidate is no longer pending, e.g. because the
   // text changed or the composition was cancelled before they arrived.
-  if (_pendingCorrectionResult != result) {
+  if (!_pendingCorrection || _pendingCorrection->result != result) {
     return;
   }
 
   // Check IsZero instead of IsEmpty (the caret's position is a zero-width rect)
   // to ensure we only drop rects with no size at all.
   if (!rect || rect->size().IsZero()) {
-    _pendingCorrectionResult = nil;
+    _pendingCorrection.reset();
     return;
   }
 
@@ -644,7 +681,7 @@ static NSWindow* __weak _deferredResignKeyWindow;
   textRectInViewCoordinates.origin.y =
       NSHeight([self frame]) - NSMaxY(textRectInViewCoordinates);
 
-  NSUInteger changeNumber = _pendingCorrectionChangeNumber;
+  NSUInteger changeNumber = _pendingCorrection->change_number;
   [self.spellChecker
       showCorrectionIndicatorOfType:NSCorrectionIndicatorTypeDefault
                       primaryString:result.replacementString
@@ -652,8 +689,9 @@ static NSWindow* __weak _deferredResignKeyWindow;
                     forStringInRect:textRectInViewCoordinates
                                view:self
                   completionHandler:^(NSString* acceptedString) {
-                    if (self->_pendingCorrectionResult == result) {
-                      self->_pendingCorrectionResult = nil;
+                    if (self->_pendingCorrection &&
+                        self->_pendingCorrection->result == result) {
+                      self->_pendingCorrection.reset();
                       [self didAcceptReplacementString:acceptedString
                                  forTextCheckingResult:result
                                       withChangeNumber:changeNumber];
@@ -661,16 +699,13 @@ static NSWindow* __weak _deferredResignKeyWindow;
                   }];
 }
 
-// Returns whether the text that the pending correction replaces is unchanged.
-- (BOOL)isPendingCorrectionTextUnchanged {
-  // `_availableText` starts at `_availableTextOffset` within the field.
-  const NSRange range = _pendingCorrectionResult.range;
-  if (range.location < _availableTextOffset ||
-      NSMaxRange(range) > _availableTextOffset + _availableText.length()) {
-    return NO;
-  }
-  return _availableText.compare(range.location - _availableTextOffset,
-                                range.length, _pendingCorrectionText) == 0;
+// Clears the pending correction and dismisses any shown indicator without
+// accepting it.
+- (void)dismissPendingCorrection {
+  // Clear `_pendingCorrection` before dismissing so the indicator's completion
+  // handler ignores the callback fired by NSSpellChecker.
+  _pendingCorrection.reset();
+  [self.spellChecker dismissCorrectionIndicatorForView:self];
 }
 
 - (void)didAcceptReplacementString:(NSString*)acceptedString
@@ -878,19 +913,29 @@ static NSWindow* __weak _deferredResignKeyWindow;
       _typedText.pop_back();
     }
   }
-  // Dismissing the indicator makes NSSpellChecker accept the correction, so
-  // decide here instead: accept it only if its text is unchanged.
-  NSTextCheckingResult* pendingResult = _pendingCorrectionResult;
-  const BOOL isSuggestionTextUnchanged =
-      pendingResult && [self isPendingCorrectionTextUnchanged];
-  _pendingCorrectionResult = nil;
-  [self.spellChecker dismissCorrectionIndicatorForView:self];
-  if (isSuggestionTextUnchanged) {
-    [self didAcceptReplacementString:pendingResult.replacementString
-               forTextCheckingResult:pendingResult
-                    withChangeNumber:_pendingCorrectionChangeNumber];
+  // Ignore redundant selection syncs carrying the same text, offset, and range
+  // as `_pendingCorrection`, so they don't dismiss or accept it. Blink can
+  // resend an unchanged selection when a page prevents keypress or re-applies
+  // a collapsed selection while handling input in JS.
+  const bool isRedundantUpdateForPendingCorrection =
+      _pendingCorrection &&
+      _pendingCorrection->MatchesSelection(_availableText, _availableTextOffset,
+                                           _textSelectionRange);
+  if (!isRedundantUpdateForPendingCorrection) {
+    // Dismissing the indicator makes NSSpellChecker accept the correction, so
+    // decide here instead: accept it only if its text is unchanged.
+    std::optional<PendingCorrection> pending =
+        std::exchange(_pendingCorrection, std::nullopt);
+    [self.spellChecker dismissCorrectionIndicatorForView:self];
+    if (pending && pending->IsReplacedTextUnchanged(_availableText,
+                                                    _availableTextOffset)) {
+      [self didAcceptReplacementString:pending->result.replacementString
+                 forTextCheckingResult:pending->result
+                      withChangeNumber:pending->change_number];
+    }
   }
   if (_shouldRequestTextSubstitutions && !_substitutionWasApplied &&
+      !isRedundantUpdateForPendingCorrection &&
       _textSelectionRange.is_empty()) {
     _shouldRequestTextSubstitutions = NO;
     [self requestTextSubstitutions];
@@ -3073,9 +3118,8 @@ extern NSString* NSTextInputReplacementRangeAttributeName;
     // Keep `_typedText` in sync with edits (deletions, caret moves, etc.) once
     // the renderer reports their effect; see -setTextSelectionText:.
     _shouldSyncTypedText = YES;
-    if (_pendingCorrectionResult) {
-      _pendingCorrectionResult = nil;
-      [self.spellChecker dismissCorrectionIndicatorForView:self];
+    if (_pendingCorrection) {
+      [self dismissPendingCorrection];
     }
   }
 
@@ -3302,10 +3346,9 @@ extern NSString* NSTextInputReplacementRangeAttributeName;
 }
 
 - (void)cancelComposition {
-  [NSSpellChecker.sharedSpellChecker dismissCorrectionIndicatorForView:self];
-  // Don't show an indicator for a pending correction once the input session is
-  // cancelled, e.g. because focus moved.
-  _pendingCorrectionResult = nil;
+  // Don't accept or show an indicator for a pending correction once the input
+  // session is cancelled, e.g. because focus moved.
+  [self dismissPendingCorrection];
 
   if (!_hasMarkedText)
     return;
