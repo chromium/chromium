@@ -9,6 +9,7 @@
 
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
+#include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/numerics/safe_conversions.h"
 #include "chrome/browser/android/tab_android.h"
@@ -291,13 +292,16 @@ RecentlyClosedTabsBridge::RecentlyClosedTabsBridge(
     Profile* profile)
     : bridge_(std::move(jbridge)),
       profile_(profile),
-      tab_restore_service_(nullptr) {}
-
-RecentlyClosedTabsBridge::~RecentlyClosedTabsBridge() {
-  if (tab_restore_service_) {
-    tab_restore_service_->RemoveObserver(this);
+      tab_restore_service_(nullptr) {
+  if (profile_ && !profile_->ShutdownStarted()) {
+    profile_observation_.Observe(profile_);
+  } else {
+    profile_ = nullptr;
+    bridge_.Reset();
   }
 }
+
+RecentlyClosedTabsBridge::~RecentlyClosedTabsBridge() = default;
 
 bool RecentlyClosedTabsBridge::GetRecentlyClosedEntries(
     JNIEnv* env,
@@ -449,11 +453,23 @@ void RecentlyClosedTabsBridge::TabRestoreServiceChanged(
 
 void RecentlyClosedTabsBridge::TabRestoreServiceDestroyed(
     sessions::TabRestoreService* service) {
+  tab_restore_service_observation_.Reset();
   tab_restore_service_ = nullptr;
+  // Do not reset `bridge_` here: TabRestoreServiceFactory::ResetForProfile()
+  // can destroy and recreate the service while the Profile remains alive.
+}
+
+void RecentlyClosedTabsBridge::OnProfileWillBeDestroyed(Profile* profile) {
+  CHECK_EQ(profile, profile_);
+  tab_restore_service_observation_.Reset();
+  tab_restore_service_ = nullptr;
+  profile_observation_.Reset();
+  profile_ = nullptr;
+  bridge_.Reset();
 }
 
 void RecentlyClosedTabsBridge::EnsureTabRestoreService() {
-  if (tab_restore_service_) {
+  if (tab_restore_service_ || !profile_ || profile_->ShutdownStarted()) {
     return;
   }
 
@@ -465,7 +481,7 @@ void RecentlyClosedTabsBridge::EnsureTabRestoreService() {
     // This does nothing if the tabs have already been loaded or they
     // shouldn't be loaded.
     tab_restore_service_->LoadTabsFromLastSession();
-    tab_restore_service_->AddObserver(this);
+    tab_restore_service_observation_.Observe(tab_restore_service_.get());
   }
 }
 
