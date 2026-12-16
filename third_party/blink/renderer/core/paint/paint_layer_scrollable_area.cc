@@ -1021,10 +1021,29 @@ void PaintLayerScrollableArea::UpdateScrollbarEnabledState(
 }
 
 void PaintLayerScrollableArea::UpdateScrollbarProportions() {
-  if (Scrollbar* horizontal_scrollbar = HorizontalScrollbar())
+  Scrollbar* horizontal_scrollbar = HorizontalScrollbar();
+  Scrollbar* vertical_scrollbar = VerticalScrollbar();
+  if (!horizontal_scrollbar && !vertical_scrollbar) {
+    return;
+  }
+  const bool cache_maximum =
+      RuntimeEnabledFeatures::CacheScrollbarMaximumEnabled();
+  gfx::Vector2d max_offset;
+  if (cache_maximum) {
+    max_offset = MaximumScrollOffsetInt() - MinimumScrollOffsetInt();
+  }
+  if (horizontal_scrollbar) {
     horizontal_scrollbar->SetProportion(VisibleWidth(), ContentsSize().width());
-  if (Scrollbar* vertical_scrollbar = VerticalScrollbar())
+    if (cache_maximum) {
+      horizontal_scrollbar->SetMaximum(max_offset.x());
+    }
+  }
+  if (vertical_scrollbar) {
     vertical_scrollbar->SetProportion(VisibleHeight(), ContentsSize().height());
+    if (cache_maximum) {
+      vertical_scrollbar->SetMaximum(max_offset.y());
+    }
+  }
 }
 
 void PaintLayerScrollableArea::SetScrollOffsetUnconditionally(
@@ -1265,6 +1284,9 @@ void PaintLayerScrollableArea::ClampScrollOffsetAfterOverflowChangeInternal() {
   }
 
   UpdateScrollDimensions();
+  if (RuntimeEnabledFeatures::CacheScrollbarMaximumEnabled()) {
+    UpdateScrollbarProportions();
+  }
   if (ScrollOriginChanged()) {
     SetScrollOffsetUnconditionally(ClampScrollOffset(GetScrollOffset()));
   } else {
@@ -1303,6 +1325,9 @@ void PaintLayerScrollableArea::DidChangeGlobalRootScroller() {
     SetHasHorizontalScrollbar(needs_horizontal_scrollbar);
     SetHasVerticalScrollbar(needs_vertical_scrollbar);
     UpdateScrollOrigin();
+  }
+  if (RuntimeEnabledFeatures::CacheScrollbarMaximumEnabled()) {
+    UpdateScrollbarProportions();
   }
 
   // Recalculate the snap container data since the scrolling behaviour for this

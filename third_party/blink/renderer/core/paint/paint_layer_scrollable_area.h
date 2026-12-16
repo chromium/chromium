@@ -556,6 +556,7 @@ class CORE_EXPORT PaintLayerScrollableArea final
       ScrollbarOrientation orientation) const;
 
   void DidUpdateVisualViewport() override;
+  void UpdateScrollbarProportions() override;
 
   bool HasHorizontalOverflow() const;
   bool HasVerticalOverflow() const;
@@ -716,9 +717,6 @@ class CORE_EXPORT PaintLayerScrollableArea final
   void UpdateScrollDimensions();
   void UpdateScrollbarEnabledState(bool is_horizontal_scrollbar_frozen = false,
                                    bool is_vertical_scrollbar_frozen = false);
-
-  // Update the proportions used for thumb rect dimensions.
-  void UpdateScrollbarProportions();
 
   void UpdateScrollOffset(const ScrollOffset&,
                           mojom::blink::ScrollType,

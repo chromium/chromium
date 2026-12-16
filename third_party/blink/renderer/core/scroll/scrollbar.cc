@@ -67,8 +67,15 @@ bool ButtonInteractsWithScrollbar(const WebPointerProperties::Button button) {
 Scrollbar* Scrollbar::CreateForTesting(ScrollableArea* scrollable_area,
                                        ScrollbarOrientation orientation,
                                        ScrollbarTheme* theme) {
-  return MakeGarbageCollected<Scrollbar>(
+  auto* scrollbar = MakeGarbageCollected<Scrollbar>(
       scrollable_area, orientation, scrollable_area->GetLayoutBox(), theme);
+  if (RuntimeEnabledFeatures::CacheScrollbarMaximumEnabled()) {
+    gfx::Vector2d max_offset = scrollable_area->MaximumScrollOffsetInt() -
+                               scrollable_area->MinimumScrollOffsetInt();
+    scrollbar->maximum_ =
+        orientation == kHorizontalScrollbar ? max_offset.x() : max_offset.y();
+  }
+  return scrollbar;
 }
 
 Scrollbar::Scrollbar(ScrollableArea* scrollable_area,
@@ -80,6 +87,7 @@ Scrollbar::Scrollbar(ScrollableArea* scrollable_area,
       theme_(theme ? *theme : scrollable_area->GetPageScrollbarTheme()),
       visible_size_(0),
       total_size_(0),
+      maximum_(0),
       current_pos_(0),
       drag_origin_(0),
       hovered_part_(kNoPart),
@@ -141,6 +149,9 @@ bool Scrollbar::IsLeftSideVerticalScrollbar() const {
 }
 
 int Scrollbar::Maximum() const {
+  if (RuntimeEnabledFeatures::CacheScrollbarMaximumEnabled()) {
+    return maximum_;
+  }
   if (!scrollable_area_) {
     return 0;
   }
@@ -197,6 +208,7 @@ void Scrollbar::OffsetDidChange(mojom::blink::ScrollType scroll_type) {
 
 void Scrollbar::DisconnectFromScrollableArea() {
   scrollable_area_ = nullptr;
+  maximum_ = 0;
 }
 
 void Scrollbar::SetProportion(int visible_size, int total_size) {
@@ -212,6 +224,22 @@ void Scrollbar::SetProportion(int visible_size, int total_size) {
   }
 
   SetNeedsPaintInvalidation(kAllParts);
+}
+
+void Scrollbar::SetMaximum(int maximum) {
+  if (maximum == maximum_) {
+    return;
+  }
+
+  bool was_at_maximum = current_pos_ >= maximum_;
+  bool was_zero = maximum_ == 0;
+  maximum_ = maximum;
+  if (was_at_maximum != (current_pos_ >= maximum_) && !IsCustomScrollbar() &&
+      theme_->HasButtons(*this)) {
+    SetNeedsPaintInvalidation(kForwardButtonEndPart);
+  } else if (was_zero != (maximum_ == 0) && scrollable_area_) {
+    scrollable_area_->SetScrollbarNeedsPaintInvalidation(Orientation());
+  }
 }
 
 void Scrollbar::AutoscrollTimerFired(TimerBase*) {

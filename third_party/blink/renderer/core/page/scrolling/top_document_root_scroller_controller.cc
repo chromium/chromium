@@ -18,6 +18,7 @@
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
 #include "third_party/blink/renderer/core/scroll/scrollable_area.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
@@ -62,6 +63,11 @@ void TopDocumentRootScrollerController::DidResizeViewport() {
   if (layout_object->HasLayer()) {
     layout_object->Layer()->SetNeedsCompositingInputsUpdate();
     layout_object->Layer()->UpdateSelfPaintingLayer();
+    if (RuntimeEnabledFeatures::CacheScrollbarMaximumEnabled()) {
+      if (auto* scrollable_area = layout_object->GetScrollableArea()) {
+        scrollable_area->UpdateScrollbarProportions();
+      }
+    }
   }
 
   layout_object->SetNeedsPaintPropertyUpdate();
