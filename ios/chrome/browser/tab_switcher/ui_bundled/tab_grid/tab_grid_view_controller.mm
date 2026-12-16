@@ -6,6 +6,9 @@
 
 #import <objc/runtime.h>
 
+#import <optional>
+
+#import "base/auto_reset.h"
 #import "base/debug/dump_without_crashing.h"
 #import "base/functional/bind.h"
 #import "base/ios/ios_util.h"
@@ -203,6 +206,13 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   // while the top toolbar is hidden for the vertical sidebar. Created on first
   // use.
   UIView* _floatingPageControlContainer;
+  // YES while `-setScrollViewAndToolbarContentOffset:animated:` is calling
+  // `-setContentOffset:animated:` on `self.scrollView`, used to ignore
+  // synchronous `-scrollViewDidEndScrollingAnimation:` callbacks from
+  // cancelled prior animations.
+  BOOL _updatingScrollViewContentOffset;
+  // Target page of the currently running animated scroll, if any.
+  std::optional<TabGridPage> _scrollAnimationTargetPage;
 }
 
 - (instancetype)initWithPageConfiguration:
@@ -449,10 +459,12 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
                                           animated:NO];
 
     TabGridPage page = GetPageFromScrollView(scrollView);
+    // Notify even if `self.currentPage` has not updated yet, e.g. when a drag
+    // interrupts an in-flight page-control scroll back to the starting page;
+    // the mutator deduplicates unchanged pages.
+    [self.mutator pageChanged:page
+                  interaction:TabSwitcherPageChangeInteraction::kScrollDrag];
     if (page != self.currentPage) {
-      // Records when the user drags the scrollView to switch pages.
-      [self.mutator pageChanged:page
-                    interaction:TabSwitcherPageChangeInteraction::kScrollDrag];
       self.currentPage = page;
       [self broadcastIncognitoContentVisibility];
     }
@@ -460,6 +472,9 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
 }
 
 - (void)scrollViewWillBeginDragging:(UIScrollView*)scrollView {
+  // User dragging cancels any in-flight `setContentOffset:animated:YES` without
+  // UIKit invoking `-scrollViewDidEndScrollingAnimation:`.
+  self.scrollViewAnimatingContentOffset = NO;
   // Disable the page control when the user drags on the scroll view since
   // tapping on the page control during scrolling can result in erratic
   // scrolling.
@@ -477,10 +492,10 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   // important here for 3-finger accessibility swipes since it's not registered
   // as dragging in scrollViewDidScroll:
   TabGridPage page = GetPageFromScrollView(scrollView);
+  [self.mutator
+      pageChanged:page
+      interaction:TabSwitcherPageChangeInteraction::kAccessibilitySwipe];
   if (page != self.currentPage) {
-    [self.mutator
-        pageChanged:page
-        interaction:TabSwitcherPageChangeInteraction::kAccessibilitySwipe];
     self.currentPage = page;
     [self broadcastIncognitoContentVisibility];
     [self.topToolbar.pageControl setSelectedPage:page animated:YES];
@@ -488,6 +503,9 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
 }
 
 - (void)scrollViewDidEndScrollingAnimation:(UIScrollView*)scrollView {
+  if (_updatingScrollViewContentOffset) {
+    return;
+  }
   TabGridPage currentPage = GetPageFromScrollView(scrollView);
   if (currentPage != self.currentPage && self.isDragSessionInProgress) {
     // This happens when the user drags an item from one scroll view into
@@ -574,7 +592,11 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   if (self.topToolbar.pageControl.selectedPage != page) {
     [self.topToolbar.pageControl setSelectedPage:page animated:animated];
   }
-  if (self.currentPage != page) {
+  if (animated && self.scrollViewAnimatingContentOffset &&
+      _scrollAnimationTargetPage == page) {
+    return;
+  }
+  if (self.currentPage != page || self.scrollViewAnimatingContentOffset) {
     [self.mutator pageChanged:page
                   interaction:TabSwitcherPageChangeInteraction::kNone];
     self.currentPage = page;
@@ -648,6 +670,23 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
 }
 
 #pragma mark - Private
+
+// Updates the content offset of `self.scrollView` and both toolbars, and
+// updates `scrollViewAnimatingContentOffset` to match `animated`.
+- (void)setScrollViewAndToolbarContentOffset:(CGPoint)targetOffset
+                                    animated:(BOOL)animated {
+  // UIKit synchronously invokes `-scrollViewDidEndScrollingAnimation:` for any
+  // cancelled in-flight animation inside `-setContentOffset:animated:`. Ignore
+  // that stale callback and update `scrollViewAnimatingContentOffset` for the
+  // new transition afterwards so layout passes do not snap to the cancelled
+  // page.
+  base::AutoReset<BOOL> updating(&_updatingScrollViewContentOffset, YES);
+  [self.scrollView setContentOffset:targetOffset animated:animated];
+  self.scrollViewAnimatingContentOffset = animated;
+  [self.topToolbar setBackgroundContentOffset:targetOffset animated:animated];
+  [self.bottomToolbar setBackgroundContentOffset:targetOffset
+                                        animated:animated];
+}
 
 // Returns the bottom offset needed to clear the App Bar in portrait, or 0 when
 // the App Bar is not at the bottom.
@@ -974,10 +1013,14 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   [self updateGridViewContentInsets];
 }
 
+// Updates `activePage` and scrolls to it with animation. Does not notify
+// `self.mutator`.
 - (void)setActivePage:(TabGridPage)activePage {
   [self setActivePage:activePage behavior:TabGridScrollBehaviorAnimated];
 }
 
+// Updates `activePage` and scrolls according to `behavior`. Does not notify
+// `self.mutator`, as callers already drive the page change.
 - (void)setActivePage:(TabGridPage)activePage
              behavior:(TabGridScrollBehavior)behavior {
   switch (behavior) {
@@ -1087,9 +1130,7 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   // If the view is visible and `animated` is YES, animate the change.
   // Otherwise don't.
   if (!self.viewVisible || !animated) {
-    [self.scrollView setContentOffset:targetOffset animated:NO];
-    [self.topToolbar setBackgroundContentOffset:targetOffset animated:NO];
-    [self.bottomToolbar setBackgroundContentOffset:targetOffset animated:NO];
+    [self setScrollViewAndToolbarContentOffset:targetOffset animated:NO];
     self.currentPage = targetPage;
     // Important updates (e.g., button configurations, incognito visibility) are
     // made at the end of scrolling animations after `self.currentPage` is set.
@@ -1100,12 +1141,17 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
     // change in the contentOffset, as `-scrollViewDidEndScrollingAnimation:` is
     // never called if the animation does not occur.
     if (scrolled) {
-      self.scrollViewAnimatingContentOffset = YES;
-      [self.scrollView setContentOffset:targetOffset animated:YES];
-      [self.topToolbar setBackgroundContentOffset:targetOffset animated:YES];
-      [self.bottomToolbar setBackgroundContentOffset:targetOffset animated:YES];
+      [self setScrollViewAndToolbarContentOffset:targetOffset animated:YES];
+      _scrollAnimationTargetPage = targetPage;
       // `self.currentPage` is set in scrollViewDidEndScrollingAnimation:
     } else {
+      if (self.scrollViewAnimatingContentOffset) {
+        // Cancel any in-flight scroll animation targeting another page before
+        // `scrollView.contentOffset` has moved away from `targetOffset`;
+        // otherwise the animation still finishes on the intermediate page and
+        // `scrollViewDidEndScrollingAnimation:` sets `self.currentPage` to it.
+        [self setScrollViewAndToolbarContentOffset:targetOffset animated:NO];
+      }
       self.currentPage = targetPage;
       if (changed) {
         // When there is no scrolling and the page changed, it can be due to
@@ -1137,6 +1183,9 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
 
 - (void)setScrollViewAnimatingContentOffset:
     (BOOL)scrollViewAnimatingContentOffset {
+  if (!scrollViewAnimatingContentOffset) {
+    _scrollAnimationTargetPage.reset();
+  }
   if (_scrollViewAnimatingContentOffset == scrollViewAnimatingContentOffset) {
     return;
   }
@@ -2042,10 +2091,8 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   TabGridPage newPage = self.topToolbar.pageControl.selectedPage;
 
   // Records when the user uses the pageControl to switch pages.
-  if (self.currentPage != newPage) {
-    [self.mutator pageChanged:newPage
-                  interaction:TabSwitcherPageChangeInteraction::kControlDrag];
-  }
+  [self.mutator pageChanged:newPage
+                interaction:TabSwitcherPageChangeInteraction::kControlDrag];
   [self scrollToPage:newPage animated:YES];
 }
 
@@ -2053,10 +2100,8 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   TabGridPage newPage = self.topToolbar.pageControl.selectedPage;
 
   // Records when the user uses the pageControl to switch pages.
-  if (self.currentPage != newPage) {
-    [self.mutator pageChanged:newPage
-                  interaction:TabSwitcherPageChangeInteraction::kControlTap];
-  }
+  [self.mutator pageChanged:newPage
+                interaction:TabSwitcherPageChangeInteraction::kControlTap];
   [self scrollToPage:newPage animated:YES];
 }
 

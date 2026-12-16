@@ -4,6 +4,9 @@
 
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_view_controller.h"
 
+#import <cmath>
+#import <optional>
+
 #import "base/apple/foundation_util.h"
 #import "base/test/metrics/user_action_tester.h"
 #import "base/test/scoped_feature_list.h"
@@ -41,7 +44,12 @@
 #import "third_party/ocmock/gtest_support.h"
 
 @interface TabGridViewController (Testing)
+@property(nonatomic, assign, getter=isScrollViewAnimatingContentOffset)
+    BOOL scrollViewAnimatingContentOffset;
 - (void)handleTraitChanges;
+- (void)scrollViewWillBeginDragging:(UIScrollView*)scrollView;
+- (void)scrollViewDidScroll:(UIScrollView*)scrollView;
+- (void)scrollViewDidEndScrollingAnimation:(UIScrollView*)scrollView;
 @end
 
 namespace {
@@ -119,6 +127,28 @@ class TabGridViewControllerTest : public PlatformTest,
   }
   ~TabGridViewControllerTest() override {}
 
+  void TearDown() override {
+    if (scoped_key_window_) {
+      scoped_key_window_->Get().rootViewController = nil;
+      scoped_key_window_.reset();
+    }
+    PlatformTest::TearDown();
+  }
+
+  // Mounts `view_controller_` in a key window on `page` and lays it out.
+  void MountViewControllerOnPage(TabGridPage page) {
+    scoped_key_window_.emplace();
+    UIWindow* window = scoped_key_window_->Get();
+    window.rootViewController = view_controller_;
+    UIView* view = view_controller_.view;
+    [window layoutIfNeeded];
+    [view layoutIfNeeded];
+
+    [view_controller_ setCurrentPageAndPageControl:page animated:NO];
+    [view_controller_ contentWillAppearAnimated:NO];
+    [view layoutIfNeeded];
+  }
+
   // Checks that `view_controller_` can perform the `action` with the given
   // `sender`.
   bool CanPerform(NSString* action, id sender) {
@@ -177,6 +207,7 @@ class TabGridViewControllerTest : public PlatformTest,
   GridContainerViewController* regular_grid_;
   GridContainerViewController* incognito_grid_;
   GridContainerViewController* third_panel_grid_;
+  std::optional<ScopedKeyWindow> scoped_key_window_;
   id mock_mutator_ = OCMProtocolMock(@protocol(TabGridMutator));
 };
 
@@ -829,6 +860,274 @@ TEST_F(TabGridViewControllerTest,
 
   window.rootViewController = nil;
   [mock_scene stopMocking];
+}
+
+// Tests that rapidly tapping back to the starting page mid-animation still
+// notifies the mutator so toolbar button styling does not stay stuck on the
+// intermediate page.
+TEST_F(TabGridViewControllerTest, RapidPageControlTapBackNotifiesMutator) {
+  MountViewControllerOnPage(TabGridPageRegularTabs);
+
+  id strict_mutator = OCMStrictProtocolMock(@protocol(TabGridMutator));
+  view_controller_.mutator = strict_mutator;
+
+  OCMExpect([strict_mutator
+      pageChanged:TabGridPageIncognitoTabs
+      interaction:TabSwitcherPageChangeInteraction::kControlTap]);
+  OCMExpect([strict_mutator
+      pageChanged:TabGridPageRegularTabs
+      interaction:TabSwitcherPageChangeInteraction::kControlTap]);
+
+  TabGridPageControl* page_control = view_controller_.topToolbar.pageControl;
+  [page_control setSelectedPage:TabGridPageIncognitoTabs animated:NO];
+  [view_controller_ pageControlChangedPageByTap:page_control];
+
+  // Still mid-animation: `currentPage` has not updated yet, but tapping back
+  // must still notify the mutator and clear the in-flight animation state.
+  ASSERT_EQ(view_controller_.currentPage, TabGridPageRegularTabs);
+  ASSERT_TRUE(view_controller_.scrollViewAnimatingContentOffset);
+
+  [page_control setSelectedPage:TabGridPageRegularTabs animated:NO];
+  [view_controller_ pageControlChangedPageByTap:page_control];
+
+  EXPECT_OCMOCK_VERIFY(strict_mutator);
+  EXPECT_EQ(view_controller_.currentPage, TabGridPageRegularTabs);
+  EXPECT_FALSE(view_controller_.scrollViewAnimatingContentOffset);
+}
+
+// Tests that rapidly dragging the page control back to the starting page
+// mid-animation still notifies the mutator.
+TEST_F(TabGridViewControllerTest, RapidPageControlDragBackNotifiesMutator) {
+  MountViewControllerOnPage(TabGridPageIncognitoTabs);
+
+  id strict_mutator = OCMStrictProtocolMock(@protocol(TabGridMutator));
+  view_controller_.mutator = strict_mutator;
+
+  OCMExpect([strict_mutator
+      pageChanged:TabGridPageRegularTabs
+      interaction:TabSwitcherPageChangeInteraction::kControlDrag]);
+  OCMExpect([strict_mutator
+      pageChanged:TabGridPageIncognitoTabs
+      interaction:TabSwitcherPageChangeInteraction::kControlDrag]);
+
+  TabGridPageControl* page_control = view_controller_.topToolbar.pageControl;
+  [page_control setSelectedPage:TabGridPageRegularTabs animated:NO];
+  [view_controller_ pageControlChangedPageByDrag:page_control];
+
+  ASSERT_EQ(view_controller_.currentPage, TabGridPageIncognitoTabs);
+
+  [page_control setSelectedPage:TabGridPageIncognitoTabs animated:NO];
+  [view_controller_ pageControlChangedPageByDrag:page_control];
+
+  EXPECT_OCMOCK_VERIFY(strict_mutator);
+  EXPECT_EQ(view_controller_.currentPage, TabGridPageIncognitoTabs);
+  EXPECT_FALSE(view_controller_.scrollViewAnimatingContentOffset);
+}
+
+// Tests that tapping a page after leaving mid-animation and re-entering the
+// Tab Grid still notifies the mutator.
+TEST_F(TabGridViewControllerTest, TapAfterReentryMidAnimationNotifiesMutator) {
+  MountViewControllerOnPage(TabGridPageRegularTabs);
+
+  TabGridPageControl* page_control = view_controller_.topToolbar.pageControl;
+  // Leave TabGrid mid-animation after switching to Incognito, then re-enter on
+  // Regular.
+  [page_control setSelectedPage:TabGridPageIncognitoTabs animated:NO];
+  [view_controller_ pageControlChangedPageByTap:page_control];
+  [view_controller_ contentWillDisappearAnimated:NO];
+  [view_controller_ contentWillAppearAnimated:NO];
+
+  id strict_mutator = OCMStrictProtocolMock(@protocol(TabGridMutator));
+  view_controller_.mutator = strict_mutator;
+  OCMExpect([strict_mutator
+      pageChanged:TabGridPageIncognitoTabs
+      interaction:TabSwitcherPageChangeInteraction::kControlTap]);
+
+  [page_control setSelectedPage:TabGridPageIncognitoTabs animated:NO];
+  [view_controller_ pageControlChangedPageByTap:page_control];
+
+  EXPECT_OCMOCK_VERIFY(strict_mutator);
+}
+
+// Tests that tapping back to the starting page while an animated programmatic
+// `setActivePageFromPage:behavior:` scroll is in flight still notifies the
+// mutator, and that a non-animated scroll cancels the in-flight animation flag.
+TEST_F(TabGridViewControllerTest,
+       ProgrammaticAnimatedScrollThenTapBackNotifiesMutator) {
+  MountViewControllerOnPage(TabGridPageRegularTabs);
+
+  [view_controller_ setActivePageFromPage:TabGridPageIncognitoTabs
+                                 behavior:TabGridScrollBehaviorAnimated];
+  ASSERT_EQ(view_controller_.currentPage, TabGridPageRegularTabs);
+  ASSERT_TRUE(view_controller_.scrollViewAnimatingContentOffset);
+
+  id strict_mutator = OCMStrictProtocolMock(@protocol(TabGridMutator));
+  view_controller_.mutator = strict_mutator;
+  OCMExpect([strict_mutator
+      pageChanged:TabGridPageRegularTabs
+      interaction:TabSwitcherPageChangeInteraction::kControlTap]);
+
+  TabGridPageControl* page_control = view_controller_.topToolbar.pageControl;
+  [page_control setSelectedPage:TabGridPageRegularTabs animated:NO];
+  [view_controller_ pageControlChangedPageByTap:page_control];
+
+  EXPECT_OCMOCK_VERIFY(strict_mutator);
+  EXPECT_FALSE(view_controller_.scrollViewAnimatingContentOffset);
+
+  // Start another animated scroll and verify an instant scroll clears the
+  // in-flight animation flag.
+  [view_controller_ setActivePageFromPage:TabGridPageIncognitoTabs
+                                 behavior:TabGridScrollBehaviorAnimated];
+  ASSERT_TRUE(view_controller_.scrollViewAnimatingContentOffset);
+  [view_controller_ setActivePageFromPage:TabGridPageRegularTabs
+                                 behavior:TabGridScrollBehaviorInstant];
+  EXPECT_FALSE(view_controller_.scrollViewAnimatingContentOffset);
+}
+
+// Tests that dragging the scroll view back onto the starting page while a
+// page-control scroll animation is in flight resets the in-flight animation
+// flag and notifies the mutator as `kScrollDrag` even before `currentPage` has
+// updated.
+TEST_F(TabGridViewControllerTest,
+       DragBackInterruptingAnimationNotifiesScrollDrag) {
+  MountViewControllerOnPage(TabGridPageRegularTabs);
+
+  TabGridPageControl* page_control = view_controller_.topToolbar.pageControl;
+  [page_control setSelectedPage:TabGridPageIncognitoTabs animated:NO];
+  [view_controller_ pageControlChangedPageByTap:page_control];
+  ASSERT_EQ(view_controller_.currentPage, TabGridPageRegularTabs);
+  ASSERT_TRUE(view_controller_.scrollViewAnimatingContentOffset);
+
+  id strict_mutator = OCMStrictProtocolMock(@protocol(TabGridMutator));
+  view_controller_.mutator = strict_mutator;
+  OCMExpect([strict_mutator
+      pageChanged:TabGridPageRegularTabs
+      interaction:TabSwitcherPageChangeInteraction::kScrollDrag]);
+
+  UIScrollView* scroll_view = [view_controller_ valueForKey:@"scrollView"];
+  ASSERT_TRUE(scroll_view);
+  id mock_scroll_view = OCMPartialMock(scroll_view);
+  OCMStub([mock_scroll_view isDragging]).andReturn(YES);
+
+  [view_controller_ scrollViewWillBeginDragging:mock_scroll_view];
+  EXPECT_FALSE(view_controller_.scrollViewAnimatingContentOffset);
+
+  [view_controller_ scrollViewDidScroll:mock_scroll_view];
+
+  EXPECT_OCMOCK_VERIFY(strict_mutator);
+  [mock_scroll_view stopMocking];
+}
+
+// Tests that tapping back to the starting page after the in-flight scroll
+// animation has crossed the midpoint ignores the synchronous
+// `-scrollViewDidEndScrollingAnimation:` fired by UIKit when cancelling the
+// prior animation, keeping `scrollViewAnimatingContentOffset` set so layout
+// passes do not snap back to the cancelled destination page.
+TEST_F(TabGridViewControllerTest,
+       RapidPageControlTapBackPastMidpointKeepsAnimationState) {
+  MountViewControllerOnPage(TabGridPageRegularTabs);
+
+  UIScrollView* scroll_view = [view_controller_ valueForKey:@"scrollView"];
+  ASSERT_TRUE(scroll_view);
+  CGFloat page_width = scroll_view.frame.size.width;
+  ASSERT_GT(page_width, 0);
+
+  TabGridPageControl* page_control = view_controller_.topToolbar.pageControl;
+  [page_control setSelectedPage:TabGridPageTabGroups animated:NO];
+  [view_controller_ pageControlChangedPageByTap:page_control];
+  ASSERT_TRUE(view_controller_.scrollViewAnimatingContentOffset);
+
+  // Advance the scroll offset past the midpoint toward TabGroups, and mimic
+  // UIKit synchronously notifying the delegate that the prior animation ended
+  // when a new `-setContentOffset:animated:YES` cancels it. Floor to a whole
+  // point so UIScrollView's pixel-grid rounding (e.g. on 3x screens with odd
+  // widths) preserves the exact offset.
+  CGFloat past_midpoint_x = std::floor(page_width * 1.75);
+  scroll_view.contentOffset = CGPointMake(past_midpoint_x, 0);
+
+  id mock_scroll_view = OCMPartialMock(scroll_view);
+  OCMStub([mock_scroll_view setContentOffset:CGPointMake(page_width, 0)
+                                    animated:YES])
+      .andDo(^(NSInvocation*) {
+        [view_controller_ scrollViewDidEndScrollingAnimation:scroll_view];
+      });
+
+  [page_control setSelectedPage:TabGridPageRegularTabs animated:NO];
+  [view_controller_ pageControlChangedPageByTap:page_control];
+
+  EXPECT_EQ(view_controller_.currentPage, TabGridPageRegularTabs);
+  EXPECT_TRUE(view_controller_.scrollViewAnimatingContentOffset);
+
+  // Triggering a layout pass while the return animation is in flight must not
+  // snap the scroll view to TabGroups.
+  [view_controller_.view setNeedsLayout];
+  [view_controller_.view layoutIfNeeded];
+  EXPECT_EQ(scroll_view.contentOffset.x, past_midpoint_x);
+
+  // Finishing the return animation updates the page and clears the flag.
+  scroll_view.contentOffset = CGPointMake(page_width, 0);
+  [view_controller_ scrollViewDidEndScrollingAnimation:scroll_view];
+  EXPECT_EQ(view_controller_.currentPage, TabGridPageRegularTabs);
+  EXPECT_FALSE(view_controller_.scrollViewAnimatingContentOffset);
+
+  [mock_scroll_view stopMocking];
+}
+
+// Tests that calling `setCurrentPageAndPageControl:animated:YES` mid-animation
+// skips re-entry when targeting the already in-flight destination page, while
+// still notifying the mutator and cancelling the scroll when returning to the
+// starting page.
+TEST_F(TabGridViewControllerTest,
+       SetCurrentPageMidAnimationSkipsTargetRepeatAndAllowsReturnToStart) {
+  MountViewControllerOnPage(TabGridPageRegularTabs);
+
+  id strict_mutator = OCMStrictProtocolMock(@protocol(TabGridMutator));
+  view_controller_.mutator = strict_mutator;
+
+  // First programmatic selection notifies once and starts an animated scroll.
+  OCMExpect([strict_mutator
+      pageChanged:TabGridPageIncognitoTabs
+      interaction:TabSwitcherPageChangeInteraction::kNone]);
+  [view_controller_ setCurrentPageAndPageControl:TabGridPageIncognitoTabs
+                                        animated:YES];
+  ASSERT_TRUE(view_controller_.scrollViewAnimatingContentOffset);
+  EXPECT_OCMOCK_VERIFY(strict_mutator);
+
+  // Repeating the same in-flight target mid-animation is ignored without
+  // re-notifying the mutator.
+  [view_controller_ setCurrentPageAndPageControl:TabGridPageIncognitoTabs
+                                        animated:YES];
+  EXPECT_TRUE(view_controller_.scrollViewAnimatingContentOffset);
+  EXPECT_OCMOCK_VERIFY(strict_mutator);
+
+  // Returning to the starting page mid-animation notifies the mutator and
+  // cancels the in-flight animation.
+  OCMExpect([strict_mutator
+      pageChanged:TabGridPageRegularTabs
+      interaction:TabSwitcherPageChangeInteraction::kNone]);
+  [view_controller_ setCurrentPageAndPageControl:TabGridPageRegularTabs
+                                        animated:YES];
+  EXPECT_EQ(view_controller_.currentPage, TabGridPageRegularTabs);
+  EXPECT_FALSE(view_controller_.scrollViewAnimatingContentOffset);
+  EXPECT_OCMOCK_VERIFY(strict_mutator);
+
+  // Tapping Incognito on the page control and then pressing a shortcut
+  // targeting the same in-flight Incognito destination skips duplicate
+  // notification.
+  OCMExpect([strict_mutator
+      pageChanged:TabGridPageIncognitoTabs
+      interaction:TabSwitcherPageChangeInteraction::kControlTap]);
+  TabGridPageControl* page_control = view_controller_.topToolbar.pageControl;
+  [page_control setSelectedPage:TabGridPageIncognitoTabs animated:NO];
+  [view_controller_ pageControlChangedPageByTap:page_control];
+  ASSERT_EQ(view_controller_.currentPage, TabGridPageRegularTabs);
+  ASSERT_TRUE(view_controller_.scrollViewAnimatingContentOffset);
+  EXPECT_OCMOCK_VERIFY(strict_mutator);
+
+  [view_controller_ setCurrentPageAndPageControl:TabGridPageIncognitoTabs
+                                        animated:YES];
+  EXPECT_TRUE(view_controller_.scrollViewAnimatingContentOffset);
+  EXPECT_OCMOCK_VERIFY(strict_mutator);
 }
 
 }  // namespace

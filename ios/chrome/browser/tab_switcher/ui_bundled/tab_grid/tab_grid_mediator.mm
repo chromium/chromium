@@ -151,6 +151,12 @@
 
 - (void)pageChanged:(TabGridPage)currentPage
         interaction:(TabSwitcherPageChangeInteraction)interaction {
+  // Deduplicate repeated notifications for the already-active page (e.g., from
+  // continuous scroll-view dragging or repeated programmatic selections).
+  if (_currentPageMutator && self.tabGridState.currentPage == currentPage) {
+    return;
+  }
+
   UMA_HISTOGRAM_ENUMERATION(kUMATabSwitcherPageChangeInteractionHistogram,
                             interaction);
 
