@@ -4,13 +4,12 @@
 
 import './icons.html.js';
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {BookmarksItemElement} from './item.js';
 
 export function getHtml(this: BookmarksItemElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <div id="icon"></div>
 <div id="website-text" role="gridcell">
   <div id="website-title" class="elided-text" title="${this.getItemTitle_()}">
@@ -38,7 +37,5 @@ export function getHtml(this: BookmarksItemElement) {
       aria-label="${this.getButtonAriaLabel_()}"
       @click="${this.onMenuButtonClick_}" aria-haspopup="menu">
   </cr-icon-button>
-</div>
-<!--_html_template_end_-->`;
-  // clang-format on
+</div>`;
 }

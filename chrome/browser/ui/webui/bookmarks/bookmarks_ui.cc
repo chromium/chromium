@@ -50,7 +50,8 @@ content::WebUIDataSource* CreateAndAddBookmarksUIHTMLSource(Profile* profile) {
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
       profile, chrome::kChromeUIBookmarksHost);
   webui::SetupWebUIDataSource(source, kBookmarksResources,
-                              IDR_BOOKMARKS_BOOKMARKS_HTML);
+                              IDR_BOOKMARKS_BOOKMARKS_HTML,
+                              /*enable_replace_i18n_in_js=*/false);
 
   // Build an Accelerator to describe undo shortcut
   // NOTE: the undo shortcut is also defined in bookmarks/command_manager.js

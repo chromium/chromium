@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {PromoCardElement} from './promo_card.js';
 
 export function getHtml(this: PromoCardElement) {
-  return html`<!--_html_template_start_-->
+  return html`
 <div id="promoCard" role="dialog">
   <img id="image" class="banner" alt="">
   <div id="promoContent">
@@ -29,6 +29,5 @@ export function getHtml(this: PromoCardElement) {
   <cr-icon-button id="closeButton" class="icon-clear no-overlap"
       @click="${this.onCloseClick_}" title="$i18n{close}">
   </cr-icon-button>
-</div>
-<!--_html_template_end_-->`;
+</div>`;
 }

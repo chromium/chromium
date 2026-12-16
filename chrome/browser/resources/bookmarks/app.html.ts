@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {BookmarksAppElement} from './app.js';
 
 export function getHtml(this: BookmarksAppElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <bookmarks-toolbar sidebar-width="${this.sidebarWidth_}" role="banner">
 </bookmarks-toolbar>
 <div id="main-container">
@@ -29,7 +28,5 @@ export function getHtml(this: BookmarksAppElement) {
   <cr-button @click="${this.onUndoClick_}" aria-label="$i18n{undoDescription}">
     $i18n{undo}
   </cr-button>
-</cr-toast-manager>
-<!--_html_template_end_-->`;
-  // clang-format on
+</cr-toast-manager>`;
 }

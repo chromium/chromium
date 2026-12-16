@@ -7,8 +7,7 @@ import {html} from '//resources/lit/v3_0/lit.rollup.js';
 import type {BookmarksFolderNodeElement} from './folder_node.js';
 
 export function getHtml(this: BookmarksFolderNodeElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <div id="container"
     class="cr-vertical-tab cr-nav-menu-item ${this.getContainerClass_()}"
     ?hidden="${this.isRootFolder_()}" role="treeitem"
@@ -41,7 +40,5 @@ export function getHtml(this: BookmarksFolderNodeElement) {
       </bookmarks-folder-node>
     `)}
   ` : ''}
-</div>
-<!--_html_template_end_-->`;
-  // clang-format on
+</div>`;
 }

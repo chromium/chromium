@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import type {CrLazyListElement} from '//resources/cr_elements/cr_lazy_list/cr_lazy_list.js';
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {BookmarksListElement} from './list.js';
 
@@ -12,8 +12,7 @@ export interface TemplatizedDomNodes {
 }
 
 export function getHtml(this: BookmarksListElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <promo-card id="promoCard" class="card" ?hidden="${!this.shouldShowPromoCard_}"
     @should-show-promo-card="${this.onShouldShowPromoCard_}">
 </promo-card>
@@ -34,7 +33,5 @@ export function getHtml(this: BookmarksListElement) {
 </cr-lazy-list>
 <div id="message" class="centered-message" ?hidden="${!this.isEmptyList_()}">
   ${this.emptyListMessage_()}
-</div>
-<!--_html_template_end_-->`;
-  // clang-format on
+</div>`;
 }

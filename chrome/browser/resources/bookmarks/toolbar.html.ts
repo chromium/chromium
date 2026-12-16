@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {BookmarksToolbarElement} from './toolbar.js';
 
 export function getHtml(this: BookmarksToolbarElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <cr-toolbar page-name="$i18n{title}" ?has-overlay="${this.showSelectionOverlay}"
     clear-label="$i18n{clearSearch}" search-prompt="$i18n{searchPrompt}"
     ?narrow="${this.narrow_}" @narrow-changed="${this.onNarrowChanged_}"
@@ -26,7 +25,5 @@ export function getHtml(this: BookmarksToolbarElement) {
       ?disabled="${!this.canDeleteSelection_()}">
     $i18n{delete}
   </cr-button>
-</cr-toolbar-selection-overlay>
-<!--_html_template_end_-->`;
-  // clang-format on
+</cr-toolbar-selection-overlay>`;
 }
