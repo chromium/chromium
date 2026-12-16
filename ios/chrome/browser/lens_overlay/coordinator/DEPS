@@ -13,7 +13,6 @@ include_rules = [
   "+ios/chrome/browser/lens/ui_bundled",
   "+ios/chrome/browser/level_up/model",
   "+ios/chrome/browser/omnibox/coordinator",
-  "+ios/chrome/browser/omnibox/model/chrome_omnibox_client_ios.h",
   "+ios/chrome/browser/omnibox/model/omnibox_client_ios.h",
   "+ios/chrome/browser/omnibox/public",
   "+ios/chrome/browser/omnibox/ui",

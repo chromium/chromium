@@ -22,19 +22,3 @@ source_set("model") {
     "//url",
   ]
 }
-
-source_set("test_support") {
-  testonly = true
-  sources = [
-    "test_web_location_bar.cc",
-    "test_web_location_bar.h",
-  ]
-  public_deps = [ "//ui/base/mojom" ]
-  deps = [
-    ":model",
-    "//base",
-    "//components/omnibox/browser:location_bar",
-    "//url",
-  ]
-  frameworks = [ "UIKit.framework" ]
-}
