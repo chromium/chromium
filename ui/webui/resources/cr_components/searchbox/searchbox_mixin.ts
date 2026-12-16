@@ -863,6 +863,63 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
     }
 
     /**
+     * Moves the virtual selection on 'Tab' or 'Shift+Tab'. Unlike the arrow
+     * keys, this also works without matches, e.g. to reach the AI Mode and "+"
+     * buttons. If the step would cycle (see `stepCyclesSelection()`), resets
+     * the selection and lets the browser move focus instead.
+     */
+    private async handleVirtualFocusTab_(e: KeyboardEvent) {
+      if (!this.result || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) {
+        return;
+      }
+      const direction = e.shiftKey ? SelectionDirection.kBackward :
+                                     SelectionDirection.kForward;
+      const step = SelectionStep.kStateOrLine;
+      if (this.stepCyclesSelection(
+              this.result, this.selection, direction, step)) {
+        this.setSelection(kDefaultSelection);
+        // Do not preventDefault, allow native browser focus to move.
+        return;
+      }
+      const nextSelection =
+          this.getNextSelection(this.result, this.selection, direction, step);
+      if (!selectionsEqual(nextSelection, this.selection)) {
+        await this.applyKeyboardSelection_(e, nextSelection);
+      }
+    }
+
+    /**
+     * Applies a selection made with the keyboard (e.g. arrow keys or 'Tab'):
+     * selects it, enters keyword mode if needed, keeps focus in the input and
+     * updates the input's text for it.
+     */
+    private async applyKeyboardSelection_(
+        e: KeyboardEvent, selection: OmniboxPopupSelection) {
+      e.preventDefault();
+      this.setSelection(selection);
+
+      // Entering keyword mode via the keyboard must also enter keyword mode in
+      // the browser, like clicking the keyword chip does in
+      // `cr-searchbox-match`; otherwise the browser's keyword state diverges
+      // from the WebUI's. Sent before `updateComplete` so it precedes the
+      // `setPopupSelection()` issued on update.
+      if (selection.state === SelectionLineState.kKeywordMode) {
+        const match = this.result?.matches[selection.line];
+        if (match?.keywordModel) {
+          this.pageHandler().activateKeyword(
+              selection.line, match.destinationUrl, mojoTimeTicks(Date.now()),
+              KeywordActivationMethod.kKeyboard);
+        }
+      }
+
+      this.getInputElement().focus();
+
+      await this.updateComplete;
+
+      this.updateInputForSelection(selection, e.key);
+    }
+
+    /**
      * Determines whether the key event originated from an element participating
      * in virtual focus navigation (the input, dropdown matches, or compose
      * button). Events from nested controls (e.g. contextual entrypoints, lens
@@ -1204,6 +1261,8 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
             !this.isVirtualFocusEventTarget_(e)) {
           return;
         }
+        await this.handleVirtualFocusTab_(e);
+        return;
       }
 
       // ArrowUp/ArrowDown query autocomplete when matches are not
@@ -1271,43 +1330,27 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
         let direction = SelectionDirection.kForward;
         let valid = false;
 
-        if (!e.altKey && !e.ctrlKey && !e.metaKey) {
-          if (e.key === 'Tab' && this.dropdownIsVisible) {
-            step = SelectionStep.kStateOrLine;
-            direction = e.shiftKey ? SelectionDirection.kBackward :
-                                     SelectionDirection.kForward;
+        if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+          if (e.key === 'ArrowDown') {
+            step = SelectionStep.kWholeLine;
+            direction = SelectionDirection.kForward;
             valid = true;
-          } else if (!e.shiftKey) {
-            if (e.key === 'ArrowDown') {
-              step = SelectionStep.kWholeLine;
-              direction = SelectionDirection.kForward;
-              valid = true;
-            } else if (e.key === 'ArrowUp') {
-              step = SelectionStep.kWholeLine;
-              direction = SelectionDirection.kBackward;
-              valid = true;
-            } else if (e.key === 'PageDown') {
-              step = SelectionStep.kAllLines;
-              direction = SelectionDirection.kForward;
-              valid = true;
-            } else if (e.key === 'PageUp' || e.key === 'Escape') {
-              step = SelectionStep.kAllLines;
-              direction = SelectionDirection.kBackward;
-              valid = true;
-            }
+          } else if (e.key === 'ArrowUp') {
+            step = SelectionStep.kWholeLine;
+            direction = SelectionDirection.kBackward;
+            valid = true;
+          } else if (e.key === 'PageDown') {
+            step = SelectionStep.kAllLines;
+            direction = SelectionDirection.kForward;
+            valid = true;
+          } else if (e.key === 'PageUp' || e.key === 'Escape') {
+            step = SelectionStep.kAllLines;
+            direction = SelectionDirection.kBackward;
+            valid = true;
           }
         }
 
         if (valid) {
-          if (e.key === 'Tab') {
-            if (this.stepCyclesSelection(
-                    this.result, this.selection, direction, step)) {
-              this.setSelection(kDefaultSelection);
-              // Do not preventDefault, allow native browser focus to move.
-              return;
-            }
-          }
-
           const nextSelection = this.getNextSelection(
               this.result, this.selection, direction, step);
 
@@ -1320,28 +1363,7 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
             return;
           }
 
-          e.preventDefault();
-          this.setSelection(nextSelection);
-
-          // Entering keyword mode via the keyboard must also enter keyword
-          // mode in the browser, like clicking the keyword chip does in
-          // `cr-searchbox-match`; otherwise the browser's keyword state
-          // diverges from the WebUI's. Sent before `updateComplete` so it
-          // precedes the `setPopupSelection()` issued on update.
-          if (nextSelection.state === SelectionLineState.kKeywordMode) {
-            const match = this.result?.matches[nextSelection.line];
-            if (match?.keywordModel) {
-              this.pageHandler().activateKeyword(
-                  nextSelection.line, match.destinationUrl,
-                  mojoTimeTicks(Date.now()), KeywordActivationMethod.kKeyboard);
-            }
-          }
-
-          this.getInputElement().focus();
-
-          await this.updateComplete;
-
-          this.updateInputForSelection(nextSelection, e.key);
+          await this.applyKeyboardSelection_(e, nextSelection);
           return;
         }
       }

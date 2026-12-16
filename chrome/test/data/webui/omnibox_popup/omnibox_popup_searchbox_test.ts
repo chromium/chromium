@@ -5933,6 +5933,93 @@ suite('OmniboxPopupSearchboxTest', function() {
        assertFalse(!!contextualEntrypoint);
      });
 
+     // E.g. in Incognito, where there are no zero-prefix suggestions.
+     async function showResultWithoutMatches(showPopupWithoutMatches: boolean) {
+       localSearchbox.activeQueryId = 0;
+       testProxy.page.autocompleteResultChanged(createAutocompleteResult({
+         queryId: 0,
+         input: '',
+         matches: [],
+         showPopupWithoutMatches,
+       }));
+       await microtasksFinished();
+     }
+
+     test('DropdownVisibleForContextEntrypointWithoutMatches', async () => {
+       localSearchbox.dropdownIsVisible = false;
+       testProxy.page.updateAimPopupEligibility(true);
+       await microtasksFinished();
+       assertFalse(localSearchbox.dropdownIsVisible);
+
+       await showResultWithoutMatches(/*showPopupWithoutMatches=*/ true);
+
+       assertTrue(localSearchbox.dropdownIsVisible);
+       const contextualEntrypoint =
+           getContextualEntrypointButton(localSearchbox);
+       assertTrue(!!contextualEntrypoint);
+       assertTrue(isVisible(contextualEntrypoint));
+     });
+
+     test('EscapeHidesContextEntrypointDropdownWithoutMatches', async () => {
+       testProxy.page.updateAimPopupEligibility(true);
+       await showResultWithoutMatches(/*showPopupWithoutMatches=*/ true);
+       assertTrue(localSearchbox.dropdownIsVisible);
+
+       await localSearchbox.handleKeyNavigation(new KeyboardEvent('keydown', {
+         key: 'Escape',
+         cancelable: true,
+       }));
+       await microtasksFinished();
+
+       assertFalse(localSearchbox.dropdownIsVisible);
+       assertFalse(!!getContextualEntrypointButton(localSearchbox));
+       assertEquals(
+           OmniboxEscapeAction.kClosePopup,
+           handler.getArgs('logEscapeAction')[0]);
+     });
+
+     test('DropdownHiddenWithoutMatchesWhenResultCleared', async () => {
+       testProxy.page.updateAimPopupEligibility(true);
+       await showResultWithoutMatches(/*showPopupWithoutMatches=*/ true);
+       assertTrue(localSearchbox.dropdownIsVisible);
+
+       // The browser clears the result, e.g. on blur or when the window moves.
+       await showResultWithoutMatches(/*showPopupWithoutMatches=*/ false);
+
+       assertFalse(localSearchbox.dropdownIsVisible);
+       assertFalse(!!getContextualEntrypointButton(localSearchbox));
+     });
+
+     test('TabMovesBetweenButtonsWithoutMatches', async () => {
+       testProxy.page.updateAimPopupEligibility(true);
+       testProxy.page.setAimButtonVisible(true);
+       localSearchbox.focusInput();
+       await showResultWithoutMatches(/*showPopupWithoutMatches=*/ true);
+       assertTrue(localSearchbox.dropdownIsVisible);
+
+       async function pressTab(): Promise<KeyboardEvent> {
+         const tabEvent = new KeyboardEvent('keydown', {
+           key: 'Tab',
+           cancelable: true,
+           bubbles: true,
+         });
+         await localSearchbox.handleKeyNavigation(tabEvent);
+         await microtasksFinished();
+         return tabEvent;
+       }
+
+       // Like with matches, Tab moves from the input to the AI Mode button and
+       // then to the "+" button.
+       assertTrue((await pressTab()).defaultPrevented);
+       assertTrue(localSearchbox.isAiModeVirtualFocused());
+       assertTrue((await pressTab()).defaultPrevented);
+       assertTrue(localSearchbox.isContextEntrypointVirtualFocused());
+
+       // The next Tab cycles back to the input.
+       assertTrue((await pressTab()).defaultPrevented);
+       assertDeepEquals(kDefaultSelection, localSearchbox.selection);
+     });
+
      test('DropdownHiddenWhenAskGShowChipDisabledAndNoMatches', async () => {
        document.body.innerHTML = window.trustedTypes!.emptyHTML;
        loadTimeData.overrideValues({composeboxShowChip: false});

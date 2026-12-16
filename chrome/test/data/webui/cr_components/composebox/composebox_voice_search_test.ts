@@ -1308,6 +1308,7 @@ suite('ComposeboxVoiceSearch', () => {
           suggestionGroupsMap: {},
           smartComposeInlineHint: '',
           showAimActivityLink: false,
+          showPopupWithoutMatches: false,
           sequenceId: 0,
         },
       });

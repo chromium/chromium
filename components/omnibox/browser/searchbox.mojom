@@ -353,6 +353,10 @@ struct AutocompleteResult {
   // Whether to show the AIM suggestion activity link below the matches. True
   // when any match is a non-canned AIM suggestion.
   bool show_aim_activity_link;
+  // Whether the omnibox popup may show without matches, e.g. for the "+"
+  // button. False once the result is cleared. Only read by the full WebUI
+  // omnibox popup.
+  bool show_popup_without_matches;
 };
 
 enum SelectionLineState {

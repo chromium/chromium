@@ -924,16 +924,21 @@ export class OmniboxPopupSearchboxElement extends
   }
 
   /**
-   * Determines whether the dropdown should be visible considering contextual
-   * chips because the header "Ask Google about this page" is suppressed when
-   * this chip mode is enabled.
+   * Determines whether the dropdown should be visible. Besides matches, it can
+   * show:
+   * - Contextual chips, because this chip mode suppresses the "Ask Google
+   *   about this page" header.
+   * - The "+" button if available, which is the case when the AI Mode button
+   *   is present. The browser decides this in `showPopupWithoutMatches`.
    * TODO(crbug.com/555355466): Clean up contextual chip visibility logic.
    */
   override shouldDropdownBeVisible(): boolean {
     const hasContextualChips =
         this.isComposeboxChipEnabled_ && this.isLensSearchEligible_;
-    return this.hasMatches() || hasContextualChips;
+    return this.hasMatches() || hasContextualChips ||
+        !!this.result?.showPopupWithoutMatches;
   }
+
   /**
    * Dispatches an autocomplete query to the browser process via Mojo.
    *

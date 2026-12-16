@@ -168,6 +168,7 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
     matches: Array(5).fill(null).map(() => createGhostMatch()),
     smartComposeInlineHint: null,
     showAimActivityLink: false,
+    showPopupWithoutMatches: false,
     sequenceId: 0,
   };
   /* If suggestions are loading. Set this any time that should hide suggestions

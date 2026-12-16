@@ -1247,9 +1247,14 @@ IN_PROC_BROWSER_TEST_P(WebUILocationBarInteractiveUiTest,
       WaitTillOmniboxViewPlaceholder(kAimHint),
       WaitForJsResultAt(InputWebContents(), kFullPopupInputDeepQuery,
                         kPlaceholderVisibility, "visible"),
-      // With no suggestions, Tab moves focus to the AIM button itself.
+      // Without suggestions, the dropdown shows the "+" button. Close it so
+      // that Tab moves focus to the AIM button.
+      WaitForJsResultAt(InputWebContents(), kSearchbox,
+                        "(el) => el.dropdownIsVisible"),
+      InAnyContext(SendKeyPress(InputWebContents(), ui::VKEY_ESCAPE)),
       WaitForJsResultAt(InputWebContents(), kSearchbox,
                         "(el) => el.dropdownIsVisible", false),
+      WaitTillOmniboxViewText(""),
       InAnyContext(SendKeyPress(InputWebContents(), ui::VKEY_TAB)),
       WaitForJsResultAt(InputWebContents(), AIMButtonOuter(),
                         "(el) => el.matches(':focus-within')"),
