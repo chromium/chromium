@@ -4,7 +4,7 @@
 
 import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
-import {assertDeepEquals, assertEquals, assertFalse, assertGE, assertLE, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertArrayEquals, assertDeepEquals, assertEquals, assertFalse, assertGE, assertLE, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {BrowserProxyImpl, OmniboxTextColor, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {ReadonlyOmniboxElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
@@ -243,6 +243,46 @@ suite('ReadonlyOmnibox', function() {
     checkPiece(pieces[5], 'C1', true, 'rgb(0, 0, 255)');
     checkPiece(pieces[6], 'D0', false, 'rgb(255, 0, 0)');
     checkPiece(pieces[7], 'D1', true, 'rgb(255, 0, 0)');
+
+    // Check CSS highlights.
+    function verifyHighlight(
+        hlName: string, expectText: string[], expectColor: string,
+        expectStrike: boolean, expectPriority: number) {
+      const hl = CSS.highlights.get(hlName);
+      assertTrue(!!hl);
+      assertEquals(expectPriority, hl.priority);
+      assertEquals(expectText.length, hl.size);
+      const text = [];
+      for (const range of hl.values()) {
+        text.push(
+            getTextInput().value.substring(range.startOffset, range.endOffset));
+        const hlStyle =
+            getComputedStyle(getTextInput(), `::highlight(${hlName})`);
+        assertEquals(expectColor, hlStyle.color);
+        assertEquals(
+            expectStrike ? 'line-through' : 'none', hlStyle.textDecorationLine);
+      }
+      expectText.sort();
+      text.sort();
+      assertArrayEquals(expectText, text);
+    }
+
+    // The color highlight ranges don't include the strikethrough state (since
+    // that's a separate highlight).
+    verifyHighlight(
+        'toolbar-omnibox-dim', ['B0', 'B1'], 'rgb(0, 255, 0)',
+        /*expectStrike=*/ false, /*expectPriority=*/ 0);
+    verifyHighlight(
+        'toolbar-omnibox-disabled', ['C0', 'C1'], 'rgb(0, 0, 255)',
+        /*expectStrike=*/ false, /*expectPriority=*/ 0);
+    verifyHighlight(
+        'toolbar-omnibox-danger', ['D0', 'D1'], 'rgb(255, 0, 0)',
+        /*expectStrike=*/ false, /*expectPriority=*/ 0);
+
+    // Likewise strikethrough doesn't set color, so it gets the default.
+    verifyHighlight(
+        'toolbar-omnibox-strike', ['A1', 'B1', 'C1', 'D1'], 'rgb(0, 255, 255)',
+        /*expectStrike=*/ true, /*expectPriority=*/ 1);
   });
 
   test('Placeholder formatting', async () => {

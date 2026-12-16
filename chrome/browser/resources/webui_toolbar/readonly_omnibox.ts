@@ -24,6 +24,11 @@ import type {BrowserProxy, FocusRequestHandle} from './browser_proxy.js';
 import {getCss} from './readonly_omnibox.css.js';
 import {getHtml} from './readonly_omnibox.html.js';
 
+const DIM_HL = 'toolbar-omnibox-dim';
+const DISABLED_HL = 'toolbar-omnibox-disabled';
+const DANGER_HL = 'toolbar-omnibox-danger';
+const STRIKE_HL = 'toolbar-omnibox-strike';
+
 export interface ReadonlyOmniboxElement {
   $: {
     additionalText: HTMLElement,
@@ -384,6 +389,7 @@ export class ReadonlyOmniboxElement extends CrLitElement {
     document.removeEventListener(
         'selectionchange', this.onSelectionChangeBound_);
     this.trackedElementManager_.stopTracking(this.$.textInput);
+    this.removeInputHighlights_();
   }
 
   override willUpdate(changedProperties: PropertyValues<this>): void {
@@ -535,6 +541,8 @@ export class ReadonlyOmniboxElement extends CrLitElement {
           this.inputDelegate_.handleTabSwitchRendered(currentTabVersion);
         });
       }
+
+      this.updateInputHighlights_();
     } else if (
         changedProperties.has('isComposing') && !this.isComposing &&
         this.omniboxViewState.inlineAutocompletion.length > 0) {
@@ -549,6 +557,73 @@ export class ReadonlyOmniboxElement extends CrLitElement {
               this.omniboxViewState.inlineAutocompletion.length,
           'forward');
       this.syncedSelection_ = this.getMojoSelection();
+    }
+  }
+
+  private removeInputHighlights_() {
+    this.removeInputHighlight_(DIM_HL);
+    this.removeInputHighlight_(DISABLED_HL);
+    this.removeInputHighlight_(DANGER_HL);
+    this.removeInputHighlight_(STRIKE_HL);
+  }
+
+  private removeInputHighlight_(name: string) {
+    // Make sure to disconnect opaque ranges so they don't leak.
+    const existing = CSS.highlights.get(name);
+    if (!existing) {
+      return;
+    }
+    const ranges: AbstractRange[] = Array.from(existing);
+    CSS.highlights.delete(name);
+    for (const range of ranges) {
+      (range as OpaqueRange).disconnect();
+    }
+  }
+
+  private updateInputHighlights_() {
+    this.removeInputHighlights_();
+
+    let pos = 0;
+    for (const piece of this.omniboxViewState.textPieces) {
+      const end = pos + piece.text.length;
+      switch (piece.color) {
+        case OmniboxTextColor.kOmniboxTextDimmed:
+          this.highlightPortion_(pos, end, DIM_HL, 0);
+          break;
+        case OmniboxTextColor.kOmniboxForegroundDisabled:
+          this.highlightPortion_(pos, end, DISABLED_HL, 0);
+          break;
+        case OmniboxTextColor.kOmniboxSecurityChipDangerous:
+          this.highlightPortion_(pos, end, DANGER_HL, 0);
+          break;
+        case OmniboxTextColor.kUnspecified:
+          // Errors out elsewhere.
+        case OmniboxTextColor.kOmniboxText:
+          // The default is fine.
+          break;
+        default:
+          assertNotReachedCase(piece.color);
+      }
+
+      if (piece.strikethrough) {
+        this.highlightPortion_(pos, end, STRIKE_HL, 1);
+      }
+
+      pos = end;
+    }
+  }
+
+  private highlightPortion_(
+      start: number, end: number, name: string, priority: number = 0) {
+    const input = this.$.textInput.inputElement;
+    const range = input.createValueRange(start, end);
+    const existingHighlight = CSS.highlights.get(name);
+    if (existingHighlight) {
+      existingHighlight.add(range);
+    } else {
+      const newHighlight = new Highlight(range);
+      newHighlight.priority = priority;
+      CSS.highlights.set(name, newHighlight);
     }
   }
 
@@ -1611,6 +1686,18 @@ declare global {
     // argument, so provide a two-argument overfload.
     // See https://www.w3.org/TR/wai-aria-1.3/#ARIANotifyMixin
     ariaNotify?(message: string, options: AriaNotificationOptions): void;
+  }
+
+  interface HTMLInputElement {
+    createValueRange(start: number, end: number): OpaqueRange;
+  }
+
+  interface HTMLTextAreaElement {
+    createValueRange(start: number, end: number): OpaqueRange;
+  }
+
+  interface OpaqueRange extends AbstractRange {
+    disconnect(): void;
   }
 }
 
