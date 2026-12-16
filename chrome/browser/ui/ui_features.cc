@@ -45,7 +45,7 @@ bool IsBrowserWindowListenerObservationEnabled() {
 // Splits the bookmark bar into three Tab areas while Left/Right arrows move
 // across all visible bar buttons. No effect on macOS.
 BASE_FEATURE(kBookmarkBarAreaKeyboardNavigation,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // !BUILDFLAG(IS_ANDROID)
 BASE_FEATURE(kCtrlTabMru, base::FEATURE_ENABLED_BY_DEFAULT);
 
