@@ -7,7 +7,6 @@
 // chrome/browser/resources/glic/glic_api_impl/generate.py
 
 import type {                                         //
-             AdditionalContextPart,                   //
              ImageOriginAnnotations,                  //
              LegacyOrigin,                            //
              Point,                                   //
@@ -2045,6 +2044,28 @@ export declare interface InvocationPayload {
   skillsPayload?: SkillsPayload;
   experimentalTriggering?: ExperimentalTriggeringPayload;
   captureRegion?: CaptureRegionPayload;
+}
+
+// Part of an additional context object. Only one field will be present (except
+// `filename`, which may accompany `data`).
+export declare interface AdditionalContextPart {
+  // The context data. The MIME type is available from the `type` property.
+  // Callers can use `arrayBuffer()` to get the data as a buffer, or `stream()`
+  // to read it as a stream if the data is large.
+  data?: Blob;
+  // The following four fields can be contained by `tabContext` and are
+  // deprecated.
+  screenshot?: Screenshot;
+  webPageData?: WebPageData;
+  annotatedPageData?: AnnotatedPageData;
+  pdf?: PdfDocumentData;
+  tabContext?: TabContextResult;
+  // @deprecated Chrome no longer sends `region`. Use `pendingRegion` instead.
+  region?: CapturedRegion;
+  pendingRegion?: PendingCapturedRegion;
+  parentConversationMetadata?: ParentConversationMetadata;
+  // The filename of the data, if available.
+  filename?: string;
 }
 
 // A region captured by the user from a document in a tab.

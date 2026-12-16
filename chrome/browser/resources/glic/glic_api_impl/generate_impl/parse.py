@@ -183,6 +183,7 @@ def _ConvertStruct(struct_node) -> dict:
 
 def _ConvertUnion(union_node) -> dict:
     comments = _GetComments(union_node)
+    body_comments = _GetCommentsAfter(union_node)
 
     fields = []
     if union_node.body:
@@ -194,6 +195,7 @@ def _ConvertUnion(union_node) -> dict:
         'name': union_node.mojom_name.name,
         'fields': fields,
         'comments': comments,
+        'bodyComments': body_comments,
     }
     if _HasAttribute(union_node, 'Extensible'):
         result['isExtensible'] = True

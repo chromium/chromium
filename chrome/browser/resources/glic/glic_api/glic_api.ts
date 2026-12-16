@@ -34,6 +34,7 @@ import * as generated from './glic_api_generated.js';
 export import ActionFirstSuggestions = generated.ActionFirstSuggestions;
 export import ActivateTabOptions = generated.ActivateTabOptions;
 export import AdditionalContext = generated.AdditionalContext;
+export import AdditionalContextPart = generated.AdditionalContextPart;
 export import AnnotatedPageData = generated.AnnotatedPageData;
 export import AutofillSuggestion = generated.AutofillSuggestion;
 export import CaptureRegionParams = generated.CaptureRegionParams;
@@ -221,34 +222,6 @@ export declare interface GlicHostRegistry {
    * This should only be called once! Subsequent calls will break.
    */
   registerWebClient(webClient: GlicWebClient): Promise<void>;
-}
-
-/** Part of an additional context object. Only one field will be present. */
-export declare interface AdditionalContextPart {
-  /**
-   * The context data. The MIME type is available from the `type` property.
-   * Callers can use `arrayBuffer()` to get the data as a buffer, or `stream()`
-   * to read it as a stream if the data is large.
-   */
-  data?: Blob;
-  /** The filename of the data, if available. */
-  filename?: string;
-  /**
-   * The following four fields can be contained by `tabContext` and are
-   * deprecated
-   */
-  screenshot?: Screenshot;
-  webPageData?: WebPageData;
-  annotatedPageData?: AnnotatedPageData;
-  pdf?: PdfDocumentData;
-  tabContext?: TabContextResult;
-  /**
-   * @deprecated Chrome no longer sends `region`. Use `pendingRegion`
-   * instead.
-   */
-  region?: CapturedRegion;
-  pendingRegion?: PendingCapturedRegion;
-  parentConversationMetadata?: ParentConversationMetadata;
 }
 
 /**

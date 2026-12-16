@@ -364,9 +364,72 @@ function testTsFields() {
   }, /after the last Mojom field/);
 }
 
+function testPartialUnionsAndUnionTsFields() {
+  const model = new MojomModel([makeModule(
+      [{
+        name: 'CustomStruct',
+        comments: [],
+        fields: [field('raw', {kind: 'primitive', name: 'string'})],
+      }],
+      [
+        {
+          name: 'PartialToClientUnion',
+          comments: ['// @generate glic_api'],
+          isExtensible: true,
+          fields: [
+            field(
+                'custom', {kind: 'named', name: 'CustomStruct'},
+                {comments: ['// @glic_type Blob']}),
+            field('origin', {kind: 'named', name: 'url.mojom.Origin'}),
+            field('msg', {kind: 'primitive', name: 'string'}),
+          ],
+          bodyComments: [
+            '// Optional filename.',
+            '// @glic_ts_field filename?: ExternalName;',
+          ],
+        },
+        {
+          name: 'PartialBidiUnion',
+          comments: ['// @generate glic_api'],
+          isExtensible: false,
+          fields: [
+            field('counts', {
+              kind: 'map',
+              keyType: 'int64',
+              valueType: {kind: 'primitive', name: 'string'},
+            }),
+            field('msg', {kind: 'primitive', name: 'string'}),
+          ],
+        },
+      ])]);
+
+  const partialIface =
+      model.interfaces.find(i => i.name === 'PartialToClientUnion')!;
+  assert.deepStrictEqual(partialIface.tsFields, [
+    {
+      comments: ['// Optional filename.'],
+      declaration: 'filename?: ExternalName;',
+    },
+  ]);
+  assert.ok(model.referencedTypes.has('ExternalName'));
+
+  const out = new Generator(model).generate();
+  assert.match(
+      out,
+      /partialToClientUnionToClientBase\(v: mojomGlic\.PartialToClientUnion\): Pick<glicApi\.PartialToClientUnion, 'origin'\|'msg'>\|undefined \{[\s\S]*if \(v\.origin != null\) return \{origin: originToClientOpaqueAsNull\(v\.origin\)\};[\s\S]*if \(v\.msg != null\) return \{msg: v\.msg\};[\s\S]*return undefined;/);
+  assert.doesNotMatch(out, /partialToClientUnionFromClient/);
+  assert.match(
+      out,
+      /partialBidiUnionToClientBase\(v: mojomGlic\.PartialBidiUnion\): Pick<glicApi\.PartialBidiUnion, 'msg'>\|undefined \{[\s\S]*if \(v\.msg != null\) return \{msg: v\.msg\};[\s\S]*return undefined;/);
+  assert.match(
+      out,
+      /partialBidiUnionFromClientBase\(v: glicApi\.PartialBidiUnion\): Omit<mojomGlic\.PartialBidiUnion, 'counts'>\|null \{[\s\S]*if \(v\.msg != null\) return \{msg: v\.msg\};[\s\S]*return null;/);
+}
+
 testUnions();
 testIdsOriginsAndIgnore();
 testDefaultExprEdgeCases();
 testMapsAndRecursion();
 testLegacyOriginOverride();
 testTsFields();
+testPartialUnionsAndUnionTsFields();

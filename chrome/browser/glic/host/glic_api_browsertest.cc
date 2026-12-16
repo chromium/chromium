@@ -5059,7 +5059,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testAdditionalContext) {
   // Add a part with pdf document data.
   std::vector<uint8_t> pdf_data = {'p', 'd', 'f'};
   additional_context->parts.push_back(
-      glic::mojom::AdditionalContextPart::NewPdfDocumentData(
+      glic::mojom::AdditionalContextPart::NewPdf(
           glic::mojom::PdfDocumentData::New(url::Origin(), pdf_data, false)));
 
   // Add a part with tab context.

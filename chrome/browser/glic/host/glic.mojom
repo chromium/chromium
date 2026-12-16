@@ -2084,20 +2084,29 @@ struct ParentConversationMetadata {
   string? conversation_title;
 };
 
-// Part of an additional context object.
+// @generate glic_api
+// Part of an additional context object. Only one field will be present (except
+// `filename`, which may accompany `data`).
 union AdditionalContextPart {
+  // @glic_type Blob
+  // The context data. The MIME type is available from the `type` property.
+  // Callers can use `arrayBuffer()` to get the data as a buffer, or `stream()`
+  // to read it as a stream if the data is large.
   ContextData data;
-  // The four items below can be contained by TabContextResult and are
+  // The following four fields can be contained by `tabContext` and are
   // deprecated.
   Screenshot screenshot;
   WebPageData web_page_data;
   AnnotatedPageData annotated_page_data;
-  PdfDocumentData pdf_document_data;
+  PdfDocumentData pdf;
   TabContextResult tab_context;
-  // @deprecated Chrome no longer sends `region`. Use `pending_region` instead.
+  // @deprecated Chrome no longer sends `region`. Use `pendingRegion` instead.
   CapturedRegion region;
   PendingCapturedRegion pending_region;
   ParentConversationMetadata parent_conversation_metadata;
+
+  // The filename of the data, if available.
+  // @glic_ts_field filename?: string;
 };
 
 // @generate glic_api

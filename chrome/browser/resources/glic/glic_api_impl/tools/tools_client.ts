@@ -5,16 +5,15 @@
 import {assert} from '//resources/js/assert.js';
 
 import {kBuiltInToolDefinitions} from '../../generated_tool_definitions.js';
+import {HostCapability as HostCapabilityMojo} from '../../glic.mojom-webui.js';
 import type {WebClientHandlerRemote, WebClientInitialState} from '../../glic.mojom-webui.js';
 import {                         //
   ChromeToolBlockingBehavior,    //
   ChromeToolResponseScheduling,  //
   ExecuteToolErrorReason,        //
-  HostCapability,                //
 } from '../../glic_api/glic_api.js';
 import type {ChromeTool, ChromeToolExecutionResult, GlicBrowserHost, GlicToolsHost} from '../../glic_api/glic_api.js';
 import {AiOverlayToolsRemote, ScrollGranularity} from '../../tools.mojom-webui.js';
-import {hostCapabilitiesToClient} from '../conversions.js';
 import {wrapMojoRemote} from '../mojo_remote.js';
 
 class InvalidArgumentError extends Error {}
@@ -264,8 +263,8 @@ export class GlicBrowserHostTools implements Partial<GlicBrowserHost> {
 
   initialize(
       initialState: WebClientInitialState, handler?: WebClientHandlerRemote) {
-    if (!hostCapabilitiesToClient(initialState.hostCapabilities)
-             .includes(HostCapability.CHROME_TOOLS) ||
+    if (!initialState.hostCapabilities.includes(
+            HostCapabilityMojo.kChromeTools) ||
         !handler) {
       this.tools = undefined;
       return;

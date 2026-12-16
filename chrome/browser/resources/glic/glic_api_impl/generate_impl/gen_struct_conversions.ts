@@ -382,8 +382,7 @@ export class Generator {
 
   private planInterface(dir: Dir, iface: Interface, partial: boolean): Plan
       |null {
-    if (iface.isUnion &&
-        (partial || iface.fields.some(f => f.typeInfo.isNullable))) {
+    if (iface.isUnion && iface.fields.some(f => f.typeInfo.isNullable)) {
       return null;
     }
     if (dir === 'fromClient' && iface.fields.some(f => {
@@ -479,9 +478,26 @@ export class Generator {
     const inType = dir === 'toClient' ? mojomType : apiType;
     const fnName =
         `${lowerFirst(iface.name)}${cfg.suffix}${isBase ? 'Base' : ''}`;
+    let outType = dir === 'toClient' ? apiType : mojomType;
+    if (dir === 'toClient' && isBase) {
+      outType = `Pick<${apiType}, ${fields.map(f => `'${f.name}'`).join('|')}>`;
+    } else if (dir === 'fromClient' && omitted.length > 0) {
+      outType = `Omit<${mojomType}, ${omitted.map(n => `'${n}'`).join('|')}>`;
+    }
 
     if (iface.isUnion) {
-      const outType = dir === 'toClient' ? apiType : mojomType;
+      if (isBase) {
+        w.writeLine(`export function ${fnName}(v: ${inType}): ${outType}|${
+            cfg.outNull} {`);
+        for (const f of fields) {
+          const e = this.fieldExpr(dir, iface, f)!;
+          w.writeLine(`if (v.${f.name} != null) return {${f.name}: ${e}};`);
+        }
+        w.writeLine(`return ${cfg.outNull};`);
+        w.writeLine('}');
+        w.writeLine();
+        return;
+      }
       const alwaysNonNull = dir === 'toClient' || Boolean(unionDefault);
       if (alwaysNonNull) {
         w.writeLine(`export function ${fnName}(v: ${inType}): ${outType};`);
@@ -511,13 +527,6 @@ export class Generator {
       w.writeLine('}');
       w.writeLine();
       return;
-    }
-
-    let outType = dir === 'toClient' ? apiType : mojomType;
-    if (dir === 'toClient' && isBase) {
-      outType = `Pick<${apiType}, ${fields.map(f => `'${f.name}'`).join('|')}>`;
-    } else if (dir === 'fromClient' && omitted.length > 0) {
-      outType = `Omit<${mojomType}, ${omitted.map(n => `'${n}'`).join('|')}>`;
     }
 
     const entries = fields.map(f => {

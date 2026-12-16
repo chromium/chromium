@@ -9,15 +9,12 @@
 // thin wrappers around `*Base` helpers (for structs with `@glic_ts_field`
 // members or non-generated fields), and the few structurally custom converters.
 
-import {enumToClient} from '../enum_conversions.js';
 import type {                                                      //
              ActuationLocalityState as ActuationLocalityStateMojo, //
              AdditionalContext as AdditionalContextMojo,           //
              AdditionalContextPart as AdditionalContextPartMojo,   //
              ConversationStatus as ConversationStatusMojo,         //
-             FileUploadPolicyState as FileUploadPolicyStateMojo,   //
              FocusedTabData as FocusedTabDataMojo,                 //
-             HostCapability as HostCapabilityMojo,                 //
              ImageBytesResult as ImageBytesResultMojo,             //
              InvokeOptions as InvokeOptionsMojo,                   //
              PanelOpeningData as PanelOpeningDataMojo,             //
@@ -25,39 +22,31 @@ import type {                                                      //
              TabContextResult as TabContextResultMojo,             //
              TabData as TabDataMojo,                               //
 } from '../glic.mojom-webui.js';
-import {MicrophoneStatus as MicrophoneStatusMojo, WebClientMode as WebClientModeMojo} from '../glic.mojom-webui.js';
-import type {                                                   //
-             ActuationLocalityState,                            //
-             AdditionalContext,                                 //
-             AdditionalContextPart,                             //
-             ConversationStatus,                                //
-             FileUploadPolicyState as FileUploadPolicyStateApi, //
-             FocusedTabData,                                    //
-             HostCapability,                                    //
-             ImageBytesResult,                                  //
-             InvokeOptions,                                     //
-             PanelOpeningData,                                  //
-             PinCandidate,                                      //
-             TabContextOptions,                                 //
-             TabContextResult,                                  //
-             TabData,                                           //
+import {WebClientMode as WebClientModeMojo} from '../glic.mojom-webui.js';
+import type {                        //
+             ActuationLocalityState, //
+             AdditionalContext,      //
+             AdditionalContextPart,  //
+             ConversationStatus,     //
+             FocusedTabData,         //
+             ImageBytesResult,       //
+             InvokeOptions,          //
+             PanelOpeningData,       //
+             PinCandidate,           //
+             TabContextOptions,      //
+             TabContextResult,       //
+             TabData,                //
 } from '../glic_api/glic_api.js';
-import {ActuationLocality, MicrophoneStatus, WebClientMode} from '../glic_api/glic_api.js';
-import {                               //
-  additionalContextToClientBase,       //
-  annotatedPageDataToClient,           //
-  capturedRegionToClient,              //
-  conversationStatusFromClient,        //
-  imageBytesResultToClientBase,        //
-  invokeOptionsToClientBase,           //
-  panelOpeningDataToClientBase,        //
-  parentConversationMetadataToClient,  //
-  pdfDocumentDataToClient,             //
-  pendingCapturedRegionToClient,       //
-  screenshotToClient,                  //
-  tabContextResultToClientBase,        //
-  tabDataToClientBase,                 //
-  webPageDataToClient,                 //
+import {ActuationLocality, WebClientMode} from '../glic_api/glic_api.js';
+import {                              //
+  additionalContextPartToClientBase,  //
+  additionalContextToClientBase,      //
+  conversationStatusFromClient,       //
+  imageBytesResultToClientBase,       //
+  invokeOptionsToClientBase,          //
+  panelOpeningDataToClientBase,       //
+  tabContextResultToClientBase,       //
+  tabDataToClientBase,                //
 } from '../struct_conversions.js';
 
 import {                        //
@@ -67,6 +56,7 @@ import {                        //
   idToClient,                   //
   optionalToClient,             //
 } from './conversion_helpers.js';
+import {assertNever} from './glic_client_common.js';
 import type {RgbaImage} from './image_utils.js';
 import {rgbaImageToBlob} from './image_utils.js';
 
@@ -147,6 +137,25 @@ export function invokeOptionsToClient(options: InvokeOptionsMojo):
   };
 }
 
+export function additionalContextPartToClient(part: AdditionalContextPartMojo):
+    AdditionalContextPart|undefined {
+  assertNever<Exclude<
+      keyof AdditionalContextPartMojo,
+      keyof NonNullable<ReturnType<typeof additionalContextPartToClientBase>>|
+      'data'|'tabContext'>>();
+  if (part.data) {
+    const buffer = getArrayBufferFromBigBuffer(part.data.data)!;
+    return {
+      data: new Blob([buffer], {type: part.data.mimeType}),
+      filename: optionalToClient(part.data.filename),
+    };
+  }
+  if (part.tabContext) {
+    return {tabContext: tabContextToClient(part.tabContext)};
+  }
+  return additionalContextPartToClientBase(part);
+}
+
 export function additionalContextToClient(context: AdditionalContextMojo):
     AdditionalContext {
   const parts = context.parts ?
@@ -189,17 +198,7 @@ export function conversationStatusToMojo(status: ConversationStatus):
   return {idle: {}};
 }
 
-// Legacy enum helper functions.
-
-export function hostCapabilitiesToClient(capabilities: HostCapabilityMojo[]):
-    HostCapability[] {
-  return capabilities.map(capability => enumToClient(capability));
-}
-
-export function fileUploadPolicyStateToClient(state: FileUploadPolicyStateMojo):
-    FileUploadPolicyStateApi {
-  return enumToClient(state);
-}
+// Legacy enum helper.
 
 export function webClientModeToMojo(mode: WebClientMode|undefined):
     WebClientModeMojo {
@@ -210,19 +209,6 @@ export function webClientModeToMojo(mode: WebClientMode|undefined):
       return WebClientModeMojo.kText;
     default:
       return WebClientModeMojo.kUnknown;
-  }
-}
-
-export function microphoneStatusToMojo(status: MicrophoneStatus):
-    MicrophoneStatusMojo {
-  switch (status) {
-    case MicrophoneStatus.LISTENING:
-      return MicrophoneStatusMojo.kListening;
-    case MicrophoneStatus.NOT_LISTENING:
-      return MicrophoneStatusMojo.kNotListening;
-    case MicrophoneStatus.UNKNOWN:
-    default:
-      return MicrophoneStatusMojo.kUnknown;
   }
 }
 
@@ -246,35 +232,6 @@ export function focusedTabDataToClient(focusedTabData: FocusedTabDataMojo):
   }
   console.error('Invalid FocusedTabDataMojo');
   return {};
-}
-
-export function additionalContextPartToClient(part: AdditionalContextPartMojo):
-    AdditionalContextPart|undefined {
-  const result: AdditionalContextPart = {};
-  if (part.data) {
-    const buffer = getArrayBufferFromBigBuffer(part.data.data)!;
-    result.data = new Blob([buffer], {type: part.data.mimeType});
-    result.filename = optionalToClient(part.data.filename);
-  } else if (part.screenshot) {
-    result.screenshot = screenshotToClient(part.screenshot);
-  } else if (part.webPageData) {
-    result.webPageData = webPageDataToClient(part.webPageData);
-  } else if (part.annotatedPageData) {
-    result.annotatedPageData =
-        annotatedPageDataToClient(part.annotatedPageData);
-  } else if (part.pdfDocumentData) {
-    result.pdf = pdfDocumentDataToClient(part.pdfDocumentData);
-  } else if (part.tabContext) {
-    result.tabContext = tabContextToClient(part.tabContext);
-  } else if (part.region) {
-    return {region: capturedRegionToClient(part.region)};
-  } else if (part.pendingRegion) {
-    return {pendingRegion: pendingCapturedRegionToClient(part.pendingRegion)};
-  } else if (part.parentConversationMetadata) {
-    result.parentConversationMetadata =
-        parentConversationMetadataToClient(part.parentConversationMetadata);
-  }
-  return result;
 }
 
 export function actuationLocalityStateToClient(

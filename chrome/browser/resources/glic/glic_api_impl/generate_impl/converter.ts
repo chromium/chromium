@@ -304,7 +304,7 @@ function parseComments(rawComments: string[]): ParsedComments {
     if (line.includes('@glic_ts_field')) {
       throw new Error(
           '@glic_ts_field must be placed after the last Mojom field inside ' +
-          `the struct body: '${line}'`);
+          `the struct/union body: '${line}'`);
     }
 
     // Ignore lint and version comments
@@ -459,10 +459,15 @@ export class MojomModel {
     this.generatedInterfaces.add(unionName);
     const fields = this.convertFields(
         unionName, 'union', unionNode.fields, typeMappings, true);
+    const tsFields = parseTsFields(unionName, unionNode.bodyComments ?? []);
+    for (const tf of tsFields) {
+      collectTsFieldReferencedTypes(tf.declaration, this.referencedTypes);
+    }
     this.interfaces.push({
       name: unionName,
       comments: cleanComments,
       fields,
+      ...(tsFields.length > 0 ? {tsFields} : {}),
       isUnion: true,
       ...(unionNode.isExtensible ? {isExtensible: true} : {}),
       mojomFile: getMojoImportFile(filename),

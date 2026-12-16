@@ -66,6 +66,7 @@ export interface MojomUnion {
   name: string;
   fields: MojomField[];
   comments: string[];
+  bodyComments?: string[];
   isExtensible?: boolean;
 }
 

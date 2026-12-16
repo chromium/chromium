@@ -127,7 +127,6 @@ import {                                     //
   dataTransferActionsBlockedNoticeToClient,  //
   drivePickerOptionsFromClient,              //
   drivePickerResultToClient,                 //
-  fileUploadPolicyStateToClient,             //
   focusedTabDataToClient,                    //
   geminiEnterpriseSettingsToClient,          //
   getPinCandidatesOptionsFromClient,         //
@@ -135,7 +134,6 @@ import {                                     //
   idToClient,                                //
   imageBytesResultToClient,                  //
   invokeOptionsToClient,                     //
-  microphoneStatusToMojo,                    //
   openPinnedTabPickerOptionsFromClient,      //
   openSettingsOptionsFromClient,             //
   optionalFromClient,                        //
@@ -479,7 +477,7 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
     this.actuationOnWebState.assignAndSignal(
         state.actuationOnWebSettingEnabled);
     this.fileUploadAllowedState.assignAndSignal(
-        fileUploadPolicyStateToClient(state.fileUploadPolicyState));
+        enumToClient(state.fileUploadPolicyState));
     for (const capability of state.hostCapabilities) {
       this.hostCapabilities.add(enumToClient(capability));
     }
@@ -691,8 +689,7 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
   }
 
   notifyFileUploadStateChanged(state: FileUploadPolicyStateMojo): void {
-    this.fileUploadAllowedState.assignAndSignal(
-        fileUploadPolicyStateToClient(state));
+    this.fileUploadAllowedState.assignAndSignal(enumToClient(state));
   }
 
   notifyZoomLevelChanged(zoomFactor: number): void {
@@ -1000,7 +997,7 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
   }
 
   onMicrophoneStatusChange?(status: MicrophoneStatus): void {
-    this.handler.onMicrophoneStatusChange(microphoneStatusToMojo(status));
+    this.handler.onMicrophoneStatusChange(enumFromClient(status));
   }
 
   setErrorDialogState?(shownDialogType?: ClientErrorDialogType): void {
