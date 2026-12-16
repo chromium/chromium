@@ -4,12 +4,15 @@
 
 #include "chrome/browser/glic/glic_profile_metrics.h"
 
+#include <cstddef>
 #include <utility>
 
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
+#include "build/build_config.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_pref_names_internal.h"
@@ -21,12 +24,15 @@
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
+#include "chrome/browser/glic/public/glic_provider.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/selection/inline_cue_blocklist_utils.h"
 #include "chrome/browser/glic/service/glic_onboarding_status.h"
 #include "chrome/browser/glic/service/metrics/metrics_types.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
+#include "chrome/browser/glic/test_support/scoped_glic_provider_override.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/status_icons/status_icon.h"
 #include "chrome/browser/status_icons/status_icon_menu_model.h"
@@ -461,6 +467,26 @@ TEST_F(GlicProfileMetricsFeaturesEnabledTest, TimeToEnabledFromStartupDelayed) {
       "Glic.ProfileEnablement.TimeToEnabledFromStartup", 1);
 }
 
+class GlicProfileMetricsGeminiEnterpriseTest
+    : public GlicProfileMetricsFeaturesEnabledTest {
+ private:
+  ScopedGlicProviderOverride provider_override_{
+      GlicProvider::kGeminiEnterprise};
+};
+
+TEST_F(GlicProfileMetricsGeminiEnterpriseTest,
+       TimeToEnabledFromStartupNotRecorded) {
+  ASSERT_FALSE(
+      GetGlicProviderSpec(profile()).RequiresGeminiAccountEligibility());
+  ASSERT_TRUE(GlicKeyedService::Get(profile())->enabling().IsAllowed());
+  ASSERT_FALSE(startup_metric_utils::GetBrowser()
+                   .GetApplicationStartTicksForStartup()
+                   .is_null());
+
+  histogram_tester().ExpectTotalCount(
+      "Glic.ProfileEnablement.TimeToEnabledFromStartup", 0);
+}
+
 TEST_F(GlicProfileMetricsFeaturesEnabledTest, ImpressionBeforeFre) {
   glic::GlicKeyedService::Get(profile())->enabling().SetCompletedFre(
       prefs::FreStatus::kNotStarted);
@@ -616,6 +642,33 @@ TEST_F(GlicProfileMetricsFeaturesEnabledTest,
       prefs::FreStatus::kNotStarted);
 
   EXPECT_EQ(post_shutdown_user_action_tester.GetActionCount("Glic.Disabled"),
+            0);
+}
+
+TEST_F(GlicProfileMetricsTest, ShutdownStopsOnboardingConsentSubscription) {
+  metrics()->OnInvoke(mojom::InvocationSource::kOsButton,
+                      ukm::kInvalidSourceId);
+  metrics()->OnUserInputSubmitted();
+  ASSERT_EQ(profile()->GetPrefs()->GetInteger(prefs::kGlicOnboardingStatus),
+            static_cast<int>(OnboardingStatus::kPromptWithNoOptIn));
+  const size_t ukm_count_before_shutdown =
+      ukm_tester()
+          .GetEntriesByName(ukm::builders::Glic_Onboarding::kEntryName)
+          .size();
+
+  metrics()->Shutdown();
+
+  base::UserActionTester post_shutdown_user_action_tester;
+  enabling()->SetCompletedFre(prefs::FreStatus::kCompleted);
+
+  EXPECT_EQ(profile()->GetPrefs()->GetInteger(prefs::kGlicOnboardingStatus),
+            static_cast<int>(OnboardingStatus::kPromptWithNoOptIn));
+  EXPECT_EQ(ukm_tester()
+                .GetEntriesByName(ukm::builders::Glic_Onboarding::kEntryName)
+                .size(),
+            ukm_count_before_shutdown);
+  EXPECT_EQ(post_shutdown_user_action_tester.GetActionCount(
+                "Glic.Onboarding.Completed"),
             0);
 }
 

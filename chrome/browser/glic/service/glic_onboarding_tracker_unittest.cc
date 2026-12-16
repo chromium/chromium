@@ -4,6 +4,8 @@
 
 #include "chrome/browser/glic/service/glic_onboarding_tracker.h"
 
+#include <cstddef>
+
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/time/time.h"
@@ -582,6 +584,58 @@ TEST_F(GlicOnboardingTrackerTest,
   histogram_tester.ExpectTotalCount("Glic.FreToFirstQueryTime", 0);
   histogram_tester.ExpectTotalCount("Glic.FreToFirstQueryTimeMax24H", 0);
   histogram_tester.ExpectTotalCount("Glic.Fre.UserInput.InvocationSource", 0);
+  histogram_tester.ExpectTotalCount("Glic.Fre.FirstResponse.StopCause", 0);
+  histogram_tester.ExpectTotalCount("Glic.Fre.FirstResponseTime", 0);
+}
+
+TEST_F(GlicOnboardingTrackerTest, ShutdownStopsConsentSubscription) {
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  base::UserActionTester user_action_tester;
+  GlicOnboardingTracker tracker(profile_, enabling_.get());
+
+  // Drive into kPromptWithNoOptIn so consent would otherwise emit UKM, mutate
+  // the persisted status pref, and record Glic.Onboarding.Completed.
+  tracker.OnInvoke(mojom::InvocationSource::kTopChromeButton,
+                   ukm::kInvalidSourceId);
+  tracker.OnPrompt(ukm::kInvalidSourceId);
+  ASSERT_EQ(tracker.GetStatus(), OnboardingStatus::kPromptWithNoOptIn);
+  const size_t ukm_count_before_shutdown =
+      ukm_recorder.GetEntriesByName(ukm::builders::Glic_Onboarding::kEntryName)
+          .size();
+
+  tracker.Shutdown();
+
+  profile_->GetPrefs()->SetInteger(
+      prefs::kGlicCompletedFre, static_cast<int>(prefs::FreStatus::kCompleted));
+
+  EXPECT_EQ(tracker.GetStatus(), OnboardingStatus::kPromptWithNoOptIn);
+  EXPECT_EQ(
+      ukm_recorder.GetEntriesByName(ukm::builders::Glic_Onboarding::kEntryName)
+          .size(),
+      ukm_count_before_shutdown);
+  EXPECT_EQ(user_action_tester.GetActionCount("Glic.Onboarding.Completed"), 0);
+}
+
+TEST_F(GlicOnboardingTrackerTest, PostFre_ShutdownClearsPendingState) {
+  base::HistogramTester histogram_tester;
+  GlicOnboardingTracker tracker(profile_, enabling_.get());
+
+  tracker.OnFreAccepted();
+  tracker.Shutdown();
+  tracker.OnPrompt(ukm::kInvalidSourceId);
+
+  histogram_tester.ExpectTotalCount("Glic.FreToFirstQueryTime", 0);
+}
+
+TEST_F(GlicOnboardingTrackerTest, PostFre_ShutdownClearsAwaitingFirstResponse) {
+  base::HistogramTester histogram_tester;
+  GlicOnboardingTracker tracker(profile_, enabling_.get());
+
+  tracker.OnFreAccepted();
+  tracker.OnPrompt(ukm::kInvalidSourceId);
+  tracker.Shutdown();
+  tracker.OnResponseStopped(mojom::ResponseStopCause::kUnknown);
+
   histogram_tester.ExpectTotalCount("Glic.Fre.FirstResponse.StopCause", 0);
   histogram_tester.ExpectTotalCount("Glic.Fre.FirstResponseTime", 0);
 }

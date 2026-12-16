@@ -52,7 +52,8 @@ bool IsForeground(content::Visibility visibility) {
 }
 
 void RecordTabPinnedForSharing(GlicTabPinnedForSharingResult result) {
-  // Justification: Not split by provider yet; TODO(b/468097191).
+  // Justification: Legacy unsplit tab-pinning histogram; per-provider tab
+  // pinning is tracked via Glic{GlicProvider}.Instance.TabPinTrigger.
   base::UmaHistogramEnumeration("Glic.Sharing.TabPinnedForSharing", result);
 }
 

@@ -4,26 +4,35 @@
 
 #include "chrome/browser/glic/glic_profile_metrics.h"
 
-#include "base/memory/raw_ptr.h"
+#include <cstddef>
+#include <memory>
+
+#include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
+#include "base/metrics/user_metrics_action.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
-#include "chrome/browser/background/glic/glic_launcher_configuration.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
-#include "chrome/browser/glic/public/glic_keyed_service.h"
-#include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/service/glic_onboarding_tracker.h"
-#include "chrome/common/chrome_features.h"
+#include "chrome/browser/profiles/profile.h"
+#include "components/prefs/pref_service.h"
+#include "components/startup_metric_utils/browser/startup_metric_utils.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/glic/public/glic_keyed_service.h"
+#else
+#include "chrome/browser/background/glic/glic_launcher_configuration.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
-#include "components/prefs/pref_service.h"
-#include "components/startup_metric_utils/browser/startup_metric_utils.h"
 #include "ui/base/accelerators/accelerator.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace glic {
 
@@ -73,6 +82,7 @@ void GlicProfileMetrics::Shutdown() {
   impression_timer_.Stop();
   subscriptions_.clear();
   pref_registrar_.RemoveAll();
+  onboarding_tracker_->Shutdown();
 }
 
 void GlicProfileMetrics::RecordGlicProfilePreferences() {
@@ -303,6 +313,10 @@ void GlicProfileMetrics::OnPinningPrefChanged() {
 }
 
 void GlicProfileMetrics::RecordStartupEnablement() {
+  if (!GetGlicProviderSpec(profile_).RequiresGeminiAccountEligibility()) {
+    return;
+  }
+
   base::TimeTicks startup_time =
       startup_metric_utils::GetBrowser().GetApplicationStartTicksForStartup();
   if (startup_time.is_null()) {
@@ -310,7 +324,8 @@ void GlicProfileMetrics::RecordStartupEnablement() {
   }
 
   base::TimeDelta delta = base::TimeTicks::Now() - startup_time;
-  // Justification: Not split by provider yet; TODO(b/468097191).
+  // Justification: Intentionally left unsplit; gated above to consumer
+  // profiles that run async capability checks (not Gemini Enterprise).
   base::UmaHistogramLongTimes("Glic.ProfileEnablement.TimeToEnabledFromStartup",
                               delta);
   recorded_startup_enablement_ = true;

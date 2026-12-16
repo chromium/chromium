@@ -6,14 +6,11 @@
 #define CHROME_BROWSER_GLIC_GLIC_PROFILE_METRICS_H_
 
 #include <memory>
-#include <optional>
 #include <vector>
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/timer/timer.h"
-#include "build/build_config.h"
-#include "chrome/browser/glic/host/context/glic_tab_data.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
@@ -51,8 +48,8 @@ class GlicProfileMetrics {
   GlicProfileMetrics& operator=(const GlicProfileMetrics&) = delete;
   ~GlicProfileMetrics();
 
-  // Stops `impression_timer_` and clears `subscriptions_` and
-  // `pref_registrar_` during service shutdown.
+  // Stops `impression_timer_`, shuts down `onboarding_tracker_`, and clears
+  // `subscriptions_` and `pref_registrar_` during service shutdown.
   void Shutdown();
 
   // Called when the web client reports submitted user input. Forwards to

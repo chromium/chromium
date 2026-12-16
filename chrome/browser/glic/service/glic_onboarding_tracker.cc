@@ -100,6 +100,11 @@ void GlicOnboardingTracker::OnConsentChanged() {
 
 GlicOnboardingTracker::~GlicOnboardingTracker() = default;
 
+void GlicOnboardingTracker::Shutdown() {
+  consent_subscription_ = {};
+  post_fre_state_ = std::monostate{};
+}
+
 OnboardingStatus GlicOnboardingTracker::GetStatus() const {
   return onboarding_status_.GetStatus();
 }

@@ -33,6 +33,10 @@ class GlicOnboardingTracker {
   GlicOnboardingTracker& operator=(const GlicOnboardingTracker&) = delete;
   ~GlicOnboardingTracker();
 
+  // Drops the enabling consent subscription and clears pending post-FRE state
+  // during service shutdown.
+  void Shutdown();
+
   void OnInvoke(mojom::InvocationSource source, ukm::SourceId source_id);
   void OnFreOptInShown(ukm::SourceId source_id);
   // Called when the user accepts the consumer FRE (not triggered on consent
