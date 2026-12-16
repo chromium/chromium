@@ -11,11 +11,8 @@
 #include "base/uuid.h"
 #include "chrome/browser/android/tab_android_data_provider.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/sync/glue/synced_window_delegates_getter_android.h"
 #include "chrome/browser/sync/glue/web_contents_state_synced_tab_delegate.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
-#include "chrome/browser/ui/android/tab_model/tab_model.h"
-#include "chrome/browser/ui/android/tab_model/tab_model_list.h"
 #include "chrome/browser/ui/sync/tab_contents_synced_tab_delegate.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
 #include "components/saved_tab_groups/public/saved_tab_group_tab.h"
@@ -23,7 +20,6 @@
 #include "components/sessions/core/session_id.h"
 #include "components/sync_sessions/features.h"
 #include "components/sync_sessions/sync_sessions_client.h"
-#include "components/sync_sessions/synced_window_delegate.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
 
@@ -57,17 +53,7 @@ SessionID SyncedTabDelegateAndroid::GetSessionId() const {
 }
 
 std::optional<base::Uuid> SyncedTabDelegateAndroid::GetSavedTabGuid() const {
-  Profile* profile = GetProfile();
-  if (!profile) {
-    const SessionID window_id = tab_android_data_provider_->GetWindowId();
-    if (window_id.is_valid()) {
-      if (TabModel* tab_model =
-              TabModelList::FindTabModelWithWindowSessionId(window_id)) {
-        profile = tab_model->GetProfile();
-      }
-    }
-  }
-  return GetSavedTabGuidForTab(profile,
+  return GetSavedTabGuidForTab(tab_android_data_provider_->GetProfile(),
                                tab_android_data_provider_->GetAndroidId());
 }
 
@@ -81,6 +67,11 @@ bool SyncedTabDelegateAndroid::IsPlaceholderTab() const {
 std::unique_ptr<sync_sessions::SyncedTabDelegate>
 SyncedTabDelegateAndroid::ReadPlaceholderTabSnapshotIfItShouldSync(
     sync_sessions::SyncSessionsClient* sessions_client) {
+  Profile* profile = tab_android_data_provider_->GetProfile();
+  if (!profile) {
+    return nullptr;
+  }
+
   std::unique_ptr<WebContentsStateByteBuffer> web_contents_byte_buffer =
       tab_android_data_provider_->GetWebContentsByteBuffer();
 
@@ -106,11 +97,6 @@ SyncedTabDelegateAndroid::ReadPlaceholderTabSnapshotIfItShouldSync(
       return nullptr;
     }
   }
-
-  TabModel* tab_model = TabModelList::FindTabModelWithWindowSessionId(
-      tab_android_data_provider_->GetWindowId());
-  CHECK(tab_model, base::NotFatalUntil::M163);
-  Profile* profile = tab_model->GetProfile();
 
   return WebContentsStateSyncedTabDelegate::Create(
       profile, tab_android_data_provider_, web_contents_byte_buffer.get());

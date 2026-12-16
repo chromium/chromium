@@ -43,7 +43,6 @@
 #include "components/sync_sessions/mock_sync_sessions_client.h"
 #include "components/sync_sessions/synced_window_delegate.h"
 #include "components/tab_groups/tab_group_color.h"
-#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -61,6 +60,7 @@ class MockTabAndroidDataProvider : public TabAndroidDataProvider {
  public:
   MOCK_METHOD(SessionID, GetWindowId, (), (const override));
   MOCK_METHOD(int, GetAndroidId, (), (const override));
+  MOCK_METHOD(Profile*, GetProfile, (), (const override));
   MOCK_METHOD(std::unique_ptr<WebContentsStateByteBuffer>,
               GetWebContentsByteBuffer,
               (),
@@ -105,6 +105,8 @@ class SyncedTabDelegateAndroidTest : public testing::Test {
         .WillByDefault(Return(false));
     ON_CALL(mock_tab_android_data_provider_, GetWindowId())
         .WillByDefault(Return(test_tab_model_->GetSessionId()));
+    ON_CALL(mock_tab_android_data_provider_, GetProfile())
+        .WillByDefault(Return(profile_.get()));
   }
 
   void TearDown() override {
@@ -126,16 +128,45 @@ class SyncedTabDelegateAndroidTest : public testing::Test {
         .WillOnce(Return(std::move(buffer)));
   }
 
-  tab_groups::FakeTabGroupSyncService* SetUpFakeTabGroupSyncService() {
+  struct CollidingProfileFixture {
+    // Declared before `tab_model` so `~ScopedTabModel()` unregisters before
+    // `profile` is destroyed.
+    std::unique_ptr<TestingProfile> profile;
+    std::unique_ptr<ScopedTabModel> tab_model;
+  };
+
+  tab_groups::FakeTabGroupSyncService* SetUpFakeTabGroupSyncService(
+      Profile* profile) {
     return static_cast<tab_groups::FakeTabGroupSyncService*>(
         tab_groups::TabGroupSyncServiceFactory::GetInstance()
             ->SetTestingFactoryAndUse(
-                profile_.get(),
+                profile,
                 base::BindRepeating([](content::BrowserContext*)
                                         -> std::unique_ptr<KeyedService> {
                   return std::make_unique<
                       tab_groups::FakeTabGroupSyncService>();
                 })));
+  }
+
+  CollidingProfileFixture SetUpCollidingProfileGroups(
+      int android_tab_id,
+      const base::Uuid& tab_guid,
+      SessionID other_window_id) {
+    tab_groups::FakeTabGroupSyncService* service =
+        SetUpFakeTabGroupSyncService(profile_.get());
+    service->AddGroup(MakeSavedTabGroup(tab_guid, android_tab_id,
+                                        base::Token::CreateRandom()));
+    auto other_profile = TestingProfile::Builder().Build();
+    auto other_tab_model =
+        std::make_unique<ScopedTabModel>(other_profile.get(), other_window_id);
+    tab_groups::FakeTabGroupSyncService* other_service =
+        SetUpFakeTabGroupSyncService(other_profile.get());
+    other_service->AddGroup(MakeSavedTabGroup(base::Uuid::GenerateRandomV4(),
+                                              android_tab_id,
+                                              base::Token::CreateRandom()));
+    ON_CALL(mock_tab_android_data_provider_, GetAndroidId())
+        .WillByDefault(Return(android_tab_id));
+    return {std::move(other_profile), std::move(other_tab_model)};
   }
 
   tab_groups::SavedTabGroup MakeSavedTabGroup(
@@ -223,6 +254,49 @@ TEST_F(SyncedTabDelegateAndroidTest,
 }
 
 TEST_F(SyncedTabDelegateAndroidTest,
+       ReadPlaceholderReturnsNullptrWhenProfileIsNull) {
+  TabModelList::RemoveTabModel(test_tab_model_.get());
+  std::unique_ptr<TestingProfile> other_profile =
+      TestingProfile::Builder().Build();
+  ScopedTabModel other_unassociated_model(other_profile.get(),
+                                          SessionID::InvalidValue());
+
+  ON_CALL(mock_tab_android_data_provider_, GetProfile())
+      .WillByDefault(Return(nullptr));
+  ON_CALL(mock_tab_android_data_provider_, GetWindowId())
+      .WillByDefault(Return(SessionID::InvalidValue()));
+  EXPECT_CALL(mock_tab_android_data_provider_, GetWebContentsByteBuffer())
+      .Times(0);
+
+  EXPECT_EQ(
+      nullptr,
+      synced_tab_delegate_android_.ReadPlaceholderTabSnapshotIfItShouldSync(
+          &mock_sync_sessions_client_));
+}
+
+TEST_F(SyncedTabDelegateAndroidTest,
+       ReadPlaceholderUsesTabProfileWithoutMatchingTabModel) {
+  constexpr int kAndroidTabId = 42;
+  const base::Uuid tab_guid = base::Uuid::GenerateRandomV4();
+  TabModelList::RemoveTabModel(test_tab_model_.get());
+  CollidingProfileFixture other = SetUpCollidingProfileGroups(
+      kAndroidTabId, tab_guid, SessionID::InvalidValue());
+
+  ON_CALL(mock_tab_android_data_provider_, GetWindowId())
+      .WillByDefault(Return(SessionID::InvalidValue()));
+
+  base::Pickle pickle = WebContentsState::CreateSingleNavigationStateAsPickle(
+      profile_.get(), kTitle, kInterestingUrl, kReferrer, kInitiatorOrigin);
+  MockBufferFromPickle(pickle);
+
+  std::unique_ptr<sync_sessions::SyncedTabDelegate> placeholder =
+      synced_tab_delegate_android_.ReadPlaceholderTabSnapshotIfItShouldSync(
+          &mock_sync_sessions_client_);
+  ASSERT_NE(nullptr, placeholder);
+  EXPECT_EQ(tab_guid, placeholder->GetSavedTabGuid());
+}
+
+TEST_F(SyncedTabDelegateAndroidTest,
        SyncedWindowDelegatesGetterAndroidIsScopedToProfile) {
   std::unique_ptr<TestingProfile> other_profile =
       TestingProfile::Builder().Build();
@@ -278,7 +352,8 @@ TEST_F(SyncedTabDelegateAndroidTest, GetSavedTabGuidReturnsGuidForOpenGroup) {
   constexpr int kAndroidTabId = 0;
   const base::Uuid tab_guid = base::Uuid::GenerateRandomV4();
   ScopedTabModel valid_tab_model(profile_.get(), SessionID::NewUnique());
-  tab_groups::FakeTabGroupSyncService* service = SetUpFakeTabGroupSyncService();
+  tab_groups::FakeTabGroupSyncService* service =
+      SetUpFakeTabGroupSyncService(profile_.get());
 
   tab_groups::SavedTabGroup shared_group = MakeSavedTabGroup(
       base::Uuid::GenerateRandomV4(), 10, base::Token::CreateRandom());
@@ -303,56 +378,11 @@ TEST_F(SyncedTabDelegateAndroidTest, GetSavedTabGuidReturnsGuidForOpenGroup) {
   EXPECT_EQ(tab_guid, synced_tab_delegate_android_.GetSavedTabGuid());
 }
 
-TEST_F(SyncedTabDelegateAndroidTest,
-       GetSavedTabGuidReturnsGuidFromWebContents) {
-  constexpr int kAndroidTabId = 42;
-  const base::Uuid tab_guid = base::Uuid::GenerateRandomV4();
-  tab_groups::FakeTabGroupSyncService* service = SetUpFakeTabGroupSyncService();
-  service->AddGroup(
-      MakeSavedTabGroup(tab_guid, kAndroidTabId, base::Token::CreateRandom()));
-  ON_CALL(mock_tab_android_data_provider_, GetWindowId())
-      .WillByDefault(Return(SessionID::InvalidValue()));
-  ON_CALL(mock_tab_android_data_provider_, GetAndroidId())
-      .WillByDefault(Return(kAndroidTabId));
-
-  std::unique_ptr<content::WebContents> web_contents =
-      content::WebContents::Create(
-          content::WebContents::CreateParams(profile_.get()));
-  synced_tab_delegate_android_.SetWebContents(web_contents.get(), nullptr,
-                                              nullptr);
-
-  EXPECT_EQ(tab_guid, synced_tab_delegate_android_.GetSavedTabGuid());
-  synced_tab_delegate_android_.ResetWebContents();
-}
-
-TEST_F(SyncedTabDelegateAndroidTest,
-       GetSavedTabGuidReturnsGuidForPlaceholderSnapshot) {
-  constexpr int kAndroidTabId = 42;
-  const base::Uuid tab_guid = base::Uuid::GenerateRandomV4();
-  ScopedTabModel valid_tab_model(profile_.get(), SessionID::NewUnique());
-  tab_groups::FakeTabGroupSyncService* service = SetUpFakeTabGroupSyncService();
-  service->AddGroup(
-      MakeSavedTabGroup(tab_guid, kAndroidTabId, base::Token::CreateRandom()));
-  ON_CALL(mock_tab_android_data_provider_, GetWindowId())
-      .WillByDefault(Return(valid_tab_model.session_id()));
-  ON_CALL(mock_tab_android_data_provider_, GetAndroidId())
-      .WillByDefault(Return(kAndroidTabId));
-
-  base::Pickle pickle = WebContentsState::CreateSingleNavigationStateAsPickle(
-      profile_.get(), kTitle, kInterestingUrl, kReferrer, kInitiatorOrigin);
-  MockBufferFromPickle(pickle);
-
-  std::unique_ptr<sync_sessions::SyncedTabDelegate> placeholder =
-      synced_tab_delegate_android_.ReadPlaceholderTabSnapshotIfItShouldSync(
-          &mock_sync_sessions_client_);
-  ASSERT_NE(nullptr, placeholder);
-  EXPECT_EQ(tab_guid, placeholder->GetSavedTabGuid());
-}
-
 TEST_F(SyncedTabDelegateAndroidTest, GetSavedTabGuidIgnoresSharedTabGroup) {
   constexpr int kAndroidTabId = 42;
   ScopedTabModel valid_tab_model(profile_.get(), SessionID::NewUnique());
-  tab_groups::FakeTabGroupSyncService* service = SetUpFakeTabGroupSyncService();
+  tab_groups::FakeTabGroupSyncService* service =
+      SetUpFakeTabGroupSyncService(profile_.get());
   tab_groups::SavedTabGroup shared_group =
       MakeSavedTabGroup(base::Uuid::GenerateRandomV4(), kAndroidTabId,
                         base::Token::CreateRandom());
@@ -369,7 +399,8 @@ TEST_F(SyncedTabDelegateAndroidTest, GetSavedTabGuidIgnoresSharedTabGroup) {
 TEST_F(SyncedTabDelegateAndroidTest, GetSavedTabGuidIgnoresClosedSavedGroup) {
   constexpr int kAndroidTabId = 42;
   ScopedTabModel valid_tab_model(profile_.get(), SessionID::NewUnique());
-  tab_groups::FakeTabGroupSyncService* service = SetUpFakeTabGroupSyncService();
+  tab_groups::FakeTabGroupSyncService* service =
+      SetUpFakeTabGroupSyncService(profile_.get());
   service->AddGroup(MakeSavedTabGroup(base::Uuid::GenerateRandomV4(),
                                       kAndroidTabId, std::nullopt));
   ON_CALL(mock_tab_android_data_provider_, GetWindowId())
@@ -383,7 +414,8 @@ TEST_F(SyncedTabDelegateAndroidTest, GetSavedTabGuidIgnoresClosedSavedGroup) {
 TEST_F(SyncedTabDelegateAndroidTest, GetSavedTabGuidIgnoresArchivedSavedGroup) {
   constexpr int kAndroidTabId = 42;
   ScopedTabModel valid_tab_model(profile_.get(), SessionID::NewUnique());
-  tab_groups::FakeTabGroupSyncService* service = SetUpFakeTabGroupSyncService();
+  tab_groups::FakeTabGroupSyncService* service =
+      SetUpFakeTabGroupSyncService(profile_.get());
   tab_groups::SavedTabGroup archived_group =
       MakeSavedTabGroup(base::Uuid::GenerateRandomV4(), kAndroidTabId,
                         base::Token::CreateRandom());
@@ -400,7 +432,8 @@ TEST_F(SyncedTabDelegateAndroidTest, GetSavedTabGuidIgnoresArchivedSavedGroup) {
 TEST_F(SyncedTabDelegateAndroidTest, GetSavedTabGuidIgnoresInvalidTabGuid) {
   constexpr int kAndroidTabId = 42;
   ScopedTabModel valid_tab_model(profile_.get(), SessionID::NewUnique());
-  tab_groups::FakeTabGroupSyncService* service = SetUpFakeTabGroupSyncService();
+  tab_groups::FakeTabGroupSyncService* service =
+      SetUpFakeTabGroupSyncService(profile_.get());
   service->AddGroup(MakeSavedTabGroup(base::Uuid(), kAndroidTabId,
                                       base::Token::CreateRandom()));
   ON_CALL(mock_tab_android_data_provider_, GetWindowId())
@@ -414,7 +447,8 @@ TEST_F(SyncedTabDelegateAndroidTest, GetSavedTabGuidIgnoresInvalidTabGuid) {
 TEST_F(SyncedTabDelegateAndroidTest,
        GetSavedTabGuidReturnsNulloptForUngroupedOrNegativeTabId) {
   ScopedTabModel valid_tab_model(profile_.get(), SessionID::NewUnique());
-  tab_groups::FakeTabGroupSyncService* service = SetUpFakeTabGroupSyncService();
+  tab_groups::FakeTabGroupSyncService* service =
+      SetUpFakeTabGroupSyncService(profile_.get());
   service->AddGroup(MakeSavedTabGroup(base::Uuid::GenerateRandomV4(), 42,
                                       base::Token::CreateRandom()));
   service->AddGroup(MakeSavedTabGroup(base::Uuid::GenerateRandomV4(), -1,
@@ -432,24 +466,38 @@ TEST_F(SyncedTabDelegateAndroidTest,
 }
 
 TEST_F(SyncedTabDelegateAndroidTest,
-       GetSavedTabGuidReturnsNulloptForInvalidOrMissingWindowId) {
+       GetSavedTabGuidReturnsNulloptWhenProfileIsNull) {
   constexpr int kAndroidTabId = 42;
-  tab_groups::FakeTabGroupSyncService* service = SetUpFakeTabGroupSyncService();
+  ScopedTabModel valid_tab_model(profile_.get(), SessionID::NewUnique());
+  tab_groups::FakeTabGroupSyncService* service =
+      SetUpFakeTabGroupSyncService(profile_.get());
   service->AddGroup(MakeSavedTabGroup(base::Uuid::GenerateRandomV4(),
                                       kAndroidTabId,
                                       base::Token::CreateRandom()));
+  ON_CALL(mock_tab_android_data_provider_, GetWindowId())
+      .WillByDefault(Return(valid_tab_model.session_id()));
   ON_CALL(mock_tab_android_data_provider_, GetAndroidId())
       .WillByDefault(Return(kAndroidTabId));
+  ON_CALL(mock_tab_android_data_provider_, GetProfile())
+      .WillByDefault(Return(nullptr));
 
-  // `test_tab_model_` in SetUp() has SessionID::InvalidValue(), so an invalid
-  // window ID must not match it.
+  EXPECT_EQ(std::nullopt, synced_tab_delegate_android_.GetSavedTabGuid());
+}
+
+TEST_F(SyncedTabDelegateAndroidTest,
+       GetSavedTabGuidUsesTabProfileAndDoesNotLeakAcrossProfiles) {
+  constexpr int kAndroidTabId = 42;
+  const base::Uuid tab_guid = base::Uuid::GenerateRandomV4();
+  CollidingProfileFixture other = SetUpCollidingProfileGroups(
+      kAndroidTabId, tab_guid, SessionID::NewUnique());
+
   ON_CALL(mock_tab_android_data_provider_, GetWindowId())
       .WillByDefault(Return(SessionID::InvalidValue()));
-  EXPECT_EQ(std::nullopt, synced_tab_delegate_android_.GetSavedTabGuid());
+  EXPECT_EQ(tab_guid, synced_tab_delegate_android_.GetSavedTabGuid());
 
   ON_CALL(mock_tab_android_data_provider_, GetWindowId())
-      .WillByDefault(Return(SessionID::NewUnique()));
-  EXPECT_EQ(std::nullopt, synced_tab_delegate_android_.GetSavedTabGuid());
+      .WillByDefault(Return(other.tab_model->session_id()));
+  EXPECT_EQ(tab_guid, synced_tab_delegate_android_.GetSavedTabGuid());
 }
 
 TEST_F(SyncedTabDelegateAndroidTest,
@@ -473,13 +521,16 @@ TEST_F(SyncedTabDelegateAndroidTest,
 TEST_F(SyncedTabDelegateAndroidTest,
        GetSavedTabGuidReturnsNulloptForOffTheRecordProfile) {
   constexpr int kAndroidTabId = 42;
-  tab_groups::FakeTabGroupSyncService* service = SetUpFakeTabGroupSyncService();
+  tab_groups::FakeTabGroupSyncService* service =
+      SetUpFakeTabGroupSyncService(profile_.get());
   service->AddGroup(MakeSavedTabGroup(base::Uuid::GenerateRandomV4(),
                                       kAndroidTabId,
                                       base::Token::CreateRandom()));
   Profile* otr_profile =
       profile_->GetPrimaryOTRProfile(/*create_if_needed=*/true);
   ScopedTabModel otr_tab_model(otr_profile, SessionID::NewUnique());
+  ON_CALL(mock_tab_android_data_provider_, GetProfile())
+      .WillByDefault(Return(otr_profile));
   ON_CALL(mock_tab_android_data_provider_, GetWindowId())
       .WillByDefault(Return(otr_tab_model.session_id()));
   ON_CALL(mock_tab_android_data_provider_, GetAndroidId())
