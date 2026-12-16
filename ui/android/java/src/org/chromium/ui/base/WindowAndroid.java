@@ -453,13 +453,19 @@ public class WindowAndroid
     }
 
     private boolean shouldTrackOcclusionWithTrustedPresentationApi() {
+        if (!mOcclusionTrackingAllowed) {
+            return false;
+        }
+
         AconfigFlaggedApiDelegate delegate = AconfigFlaggedApiDelegate.getInstance();
+        if (delegate == null
+                || !delegate.isStrictOcclusionAvailable()
+                || !UiAndroidFeatureList.sAndroidWindowOcclusion.isEnabled()) {
+            return false;
+        }
+
         String mode = UiAndroidFeatureList.sAndroidWindowOcclusionTrackingMode.getValue();
-        return mOcclusionTrackingAllowed
-                && delegate != null
-                && delegate.isStrictOcclusionAvailable()
-                && UiAndroidFeatureList.sAndroidWindowOcclusion.isEnabled()
-                && ("trusted_presentation_strict_mode".equals(mode) || "auto".equals(mode));
+        return "trusted_presentation_strict_mode".equals(mode) || "auto".equals(mode);
     }
 
     private void maybeTrackOcclusionWithTrustedPresentationApi() {

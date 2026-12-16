@@ -31,6 +31,7 @@ import android.app.Activity;
 import android.content.ComponentCallbacks;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.os.Build;
@@ -51,7 +52,10 @@ import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.shadows.ShadowSystemClock;
 
+import org.chromium.base.AconfigFlaggedApiDelegate;
 import org.chromium.base.ContextUtils;
+import org.chromium.base.FeatureOverrides;
+import org.chromium.base.cached_flags.ValuesReturned;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -712,6 +716,29 @@ public class WindowAndroidTest {
             verifyNoInteractions(globalDelegate);
         } finally {
             KeyboardVisibilityDelegate.setInstance(initialDelegate);
+        }
+    }
+
+    @Test
+    public void testConstructor_doesNotReadCachedFlags_whenOcclusionTrackingDisallowed() {
+        // Remove class-level @EnableFeatures overrides so any CachedFlag read records into
+        // ValuesReturned rather than short-circuiting on FeatureOverrides.
+        FeatureOverrides.removeAllIncludingAnnotations();
+        AconfigFlaggedApiDelegate delegate = mock(AconfigFlaggedApiDelegate.class);
+        when(delegate.isStrictOcclusionAvailable()).thenReturn(true);
+        AconfigFlaggedApiDelegate.setInstanceForTesting(delegate);
+
+        // Clear any values populated by @Before setup()'s occlusion-enabled WindowAndroid, then
+        // verify construction records no cached flags or params.
+        SharedPreferences.Editor editor = mock(SharedPreferences.Editor.class);
+        ValuesReturned.clearForTesting();
+
+        WindowAndroid window = new WindowAndroid(mContext, /* occlusionTrackingAllowed= */ false);
+        try {
+            ValuesReturned.dumpToSharedPreferences(editor);
+            verifyNoInteractions(editor);
+        } finally {
+            window.destroy();
         }
     }
 
