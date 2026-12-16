@@ -4810,11 +4810,6 @@ inline constexpr char kTouchSelectionStrategyDescription[] =
 inline constexpr char kTouchSelectionStrategyCharacter[] = "Character";
 inline constexpr char kTouchSelectionStrategyDirection[] = "Direction";
 
-inline constexpr char kTouchTextEditingRedesignName[] =
-    "Touch Text Editing Redesign";
-inline constexpr char kTouchTextEditingRedesignDescription[] =
-    "Enables new touch text editing features.";
-
 inline constexpr char kTranslatePdfName[] = "Translate PDF documents";
 inline constexpr char kTranslatePdfDescription[] =
     "Enables PDF translation in Chrome.";

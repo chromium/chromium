@@ -3871,11 +3871,6 @@
     "expiry_milestone": 128
   },
   {
-    "name": "enable-cros-touch-text-editing-redesign",
-    "owners": [ "michellegc@chromium.org", "essential-inputs-team@google.com" ],
-    "expiry_milestone": 140
-  },
-  {
     "name": "enable-cross-device-pref-tracker",
     "owners": [ "bwwilliams@google.com", "jhimawan@google.com", "scottyoder@google.com", "treib@google.com" ],
     "expiry_milestone": 180
