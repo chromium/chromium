@@ -84,9 +84,14 @@ XrCompositionLayerQuad BuildQuadLayerData(const XrLocation& location,
   quad.next = xr_next_struct;
   quad.space = location.space;
   quad.eyeVisibility = eye;
+  // Treat the passed width and height as a half width and half height to match
+  // the behavior of Meta's browser. Meta's OpenXR implementation seems to have
+  // a bug where the layers are twice as large as the spec says they should be,
+  // but given that any content using quad layers was likely developed against
+  // Meta's browser we should match their output.
   quad.size = {
-      .width = layer_specific_data.width,
-      .height = layer_specific_data.height,
+      .width = layer_specific_data.width * 2.0f,
+      .height = layer_specific_data.height * 2.0f,
   };
   quad.pose = location.pose;
   if (layer.mutable_data().blend_texture_source_alpha) {
