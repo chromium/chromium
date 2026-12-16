@@ -90,6 +90,7 @@ import org.chromium.chrome.browser.util.WindowFeatures;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.ui.base.UiAndroidFeatures;
 import org.chromium.ui.display.DisplayAndroid;
 import org.chromium.ui.display.DisplayAndroidManager;
 import org.chromium.ui.mojom.WindowOpenDisposition;
@@ -895,6 +896,7 @@ public class ActivityTabWebContentsDelegateAndroidUnitTest {
     }
 
     @Test
+    @DisableFeatures(UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS)
     public void testHandleKeyboardEvent_escapeStopsLoadingWhenRepeatCountZero() {
         when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mWebContents.isLoading()).thenReturn(true);
@@ -906,6 +908,7 @@ public class ActivityTabWebContentsDelegateAndroidUnitTest {
     }
 
     @Test
+    @DisableFeatures(UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS)
     public void testHandleKeyboardEvent_escapeIgnoredWhenRepeatCountNonZero() {
         KeyEvent escapeRepeatEvent =
                 new KeyEvent(
@@ -921,9 +924,22 @@ public class ActivityTabWebContentsDelegateAndroidUnitTest {
     }
 
     @Test
+    @DisableFeatures(UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS)
     public void testHandleKeyboardEvent_escapeIgnoredWhenNotLoading() {
         when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mWebContents.isLoading()).thenReturn(false);
+        KeyEvent escapeEvent = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE);
+
+        mTabWebContentsDelegateAndroid.handleKeyboardEvent(escapeEvent);
+
+        verify(mWebContents, never()).stop();
+    }
+
+    @Test
+    @EnableFeatures(UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS)
+    public void testHandleKeyboardEvent_escapeDoesNotStopLoadingWhenUnifiedShortcutsEnabled() {
+        lenient().when(mTab.getWebContents()).thenReturn(mWebContents);
+        lenient().when(mWebContents.isLoading()).thenReturn(true);
         KeyEvent escapeEvent = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE);
 
         mTabWebContentsDelegateAndroid.handleKeyboardEvent(escapeEvent);

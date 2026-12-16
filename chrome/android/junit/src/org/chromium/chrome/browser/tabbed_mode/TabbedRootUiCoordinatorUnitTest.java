@@ -161,6 +161,7 @@ import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.base.IntentRequestTracker;
 import org.chromium.ui.base.TestActivity;
+import org.chromium.ui.base.UiAndroidFeatures;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeManager;
 import org.chromium.ui.insets.InsetObserver;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -1159,6 +1160,66 @@ public class TabbedRootUiCoordinatorUnitTest {
                 mCoordinator.handleMenuOrKeyboardAction(R.id.page_zoom_id, /* fromMenu= */ true));
         verify(mTracker).notifyEvent(EventConstants.PAGE_ZOOM_OPENED);
         verify(mPageZoomBarCoordinator).show(mWebContents);
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.KEYBOARD_ESC_BACK_NAVIGATION,
+        UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS
+    })
+    public void testHandleMenuOrKeyboardAction_escKey_dismissesOverlayBeforeStoppingLoad() {
+        setActiveTab();
+        when(mTab.isLoading()).thenReturn(true);
+
+        // Overlay handled by BackPressManager takes precedence over stopping the load.
+        when(mBackPressManager.processEscapeKeyEvent()).thenReturn(true);
+        assertTrue(mCoordinator.handleMenuOrKeyboardAction(R.id.esc_key, /* fromMenu= */ false));
+        verify(mTab, never()).stopLoading();
+
+        // Once no overlay handles Escape, fall back to stopping the loading tab.
+        when(mBackPressManager.processEscapeKeyEvent()).thenReturn(null);
+        assertTrue(mCoordinator.handleMenuOrKeyboardAction(R.id.esc_key, /* fromMenu= */ false));
+        verify(mTab).stopLoading();
+
+        clearInvocations(mTab);
+        when(mBackPressManager.processEscapeKeyEvent()).thenReturn(false);
+        assertTrue(mCoordinator.handleMenuOrKeyboardAction(R.id.esc_key, /* fromMenu= */ false));
+        verify(mTab).stopLoading();
+
+        // Not loading or null tab should not consume Escape.
+        clearInvocations(mTab);
+        when(mTab.isLoading()).thenReturn(false);
+        assertFalse(mCoordinator.handleMenuOrKeyboardAction(R.id.esc_key, /* fromMenu= */ false));
+        verify(mTab, never()).stopLoading();
+
+        mActivityTabProvider.setForTesting(null);
+        assertFalse(mCoordinator.handleMenuOrKeyboardAction(R.id.esc_key, /* fromMenu= */ false));
+        verify(mTab, never()).stopLoading();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.KEYBOARD_ESC_BACK_NAVIGATION)
+    @EnableFeatures(UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS)
+    public void testHandleMenuOrKeyboardAction_escKey_escBackNavDisabled_stopsLoadingTab() {
+        setActiveTab();
+        when(mTab.isLoading()).thenReturn(true);
+
+        assertTrue(mCoordinator.handleMenuOrKeyboardAction(R.id.esc_key, /* fromMenu= */ false));
+        verify(mBackPressManager, never()).processEscapeKeyEvent();
+        verify(mTab).stopLoading();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.KEYBOARD_ESC_BACK_NAVIGATION)
+    @DisableFeatures(UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS)
+    public void testHandleMenuOrKeyboardAction_escKey_unifiedShortcutsDisabled_doesNotStopLoad() {
+        setActiveTab();
+        lenient().when(mTab.isLoading()).thenReturn(true);
+        when(mBackPressManager.processEscapeKeyEvent()).thenReturn(null);
+
+        assertFalse(mCoordinator.handleMenuOrKeyboardAction(R.id.esc_key, /* fromMenu= */ false));
+        verify(mBackPressManager).processEscapeKeyEvent();
+        verify(mTab, never()).stopLoading();
     }
 
     private void setActiveTab() {

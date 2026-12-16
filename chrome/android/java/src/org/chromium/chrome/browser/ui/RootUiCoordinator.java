@@ -267,6 +267,7 @@ import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.IntentRequestTracker;
 import org.chromium.ui.base.MimeTypeUtils;
 import org.chromium.ui.base.PageTransition;
+import org.chromium.ui.base.UiAndroidFeatureList;
 import org.chromium.ui.display.DisplayAndroid;
 import org.chromium.ui.display.DisplayUtil;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeManager;
@@ -2059,12 +2060,18 @@ public class RootUiCoordinator
             // same as Back presses, so we intercept them here and send them to the
             // BackPressManager, but Views can override this for custom behavior. Escape key
             // presses that include modifier keys (e.g. Ctrl), are not sent to BackPressManager.
-            if (ChromeFeatureList.sKeyboardEscBackNavigation.isEnabled()) {
-                if (mBackPressManager != null) {
-                    Boolean result = mBackPressManager.processEscapeKeyEvent();
-                    return result != null && result;
+            if (ChromeFeatureList.sKeyboardEscBackNavigation.isEnabled()
+                    && Boolean.TRUE.equals(mBackPressManager.processEscapeKeyEvent())) {
+                return true;
+            }
+            if (UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled()) {
+                Tab tab = mActivityTabProvider.get();
+                if (tab != null && tab.isLoading()) {
+                    tab.stopLoading();
+                    return true;
                 }
             }
+            return false;
         } else if (id == R.id.focus_app_menu_button || id == R.id.focus_toolbar) {
             if (mToolbarManager == null) return false;
             if (id == R.id.focus_app_menu_button) {

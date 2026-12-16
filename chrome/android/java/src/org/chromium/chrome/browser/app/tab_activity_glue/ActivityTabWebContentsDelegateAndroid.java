@@ -79,6 +79,7 @@ import org.chromium.content_public.browser.ImmersiveStereoMode;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.common.ResourceRequestBody;
+import org.chromium.ui.base.UiAndroidFeatureList;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -524,9 +525,12 @@ public class ActivityTabWebContentsDelegateAndroid extends TabWebContentsDelegat
             }
 
             // Handle the Escape key here (instead of in KeyboardShortcuts.java), so it doesn't
-            // interfere with other parts of the activity (e.g. the URL bar).
+            // interfere with other parts of the activity (e.g. the URL bar). When unified keyboard
+            // shortcuts are enabled, stop-loading is deferred to RootUiCoordinator after
+            // BackPressManager.
             // TODO(crbug.com/537851949): Audit Escape key usage and behavior.
-            if (event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE
+            if (!UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled()
+                    && event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE
                     && event.hasNoModifiers()
                     && event.getRepeatCount() == 0) {
                 WebContents wc = mTab.getWebContents();
