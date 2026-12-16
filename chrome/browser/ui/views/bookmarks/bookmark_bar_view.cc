@@ -1555,8 +1555,7 @@ void BookmarkBarView::Init() {
   if (tab_groups::SavedTabGroupUtils::IsEnabledForProfile(
           browser_->GetProfile())) {
     saved_tab_group_bar_ =
-        AddChildView(std::make_unique<tab_groups::SavedTabGroupBar>(
-            browser_, animations_enabled));
+        AddChildView(std::make_unique<tab_groups::SavedTabGroupBar>(browser_));
     saved_tab_group_bar_->SetVisible(
         chrome::ShouldShowTabGroupsInBookmarkBar(browser_->GetProfile()));
     saved_tab_group_bar_->SetAreaKeyboardNavigationEnabled(

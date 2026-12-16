@@ -80,7 +80,6 @@ source_set("impl") {
     "//ui/accessibility",
     "//ui/color",
     "//ui/compositor",
-    "//ui/gfx/animation",
   ]
 }
 

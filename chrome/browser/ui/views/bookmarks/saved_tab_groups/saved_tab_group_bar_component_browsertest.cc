@@ -86,7 +86,7 @@ class SavedTabGroupBarComponentBrowserTest : public InProcessBrowserTest {
     service->SetIsInitializedForTesting(true);
     Wait();
 
-    saved_tab_group_bar_ = std::make_unique<SavedTabGroupBar>(browser(), false);
+    saved_tab_group_bar_ = std::make_unique<SavedTabGroupBar>(browser());
   }
 
   void TearDownOnMainThread() override {
@@ -258,7 +258,7 @@ IN_PROC_BROWSER_TEST_F(SavedTabGroupBarComponentBrowserTest,
   EnforceGroupSaved(SavedTabGroupUtils::CreateSavedTabGroupFromLocalId(
       CreateNewGroupInBrowser()));
 
-  SavedTabGroupBar another_tab_group_bar_on_same_model(browser(), false);
+  SavedTabGroupBar another_tab_group_bar_on_same_model(browser());
 
   EXPECT_EQ(saved_tab_group_bar()->children().size(),
             another_tab_group_bar_on_same_model.children().size());
@@ -574,8 +574,7 @@ IN_PROC_BROWSER_TEST_F(SavedTabGroupBarComponentBrowserTest,
   base::Uuid uuid2 = AddGroupFromLocal();
   base::Uuid uuid3 = AddGroupFromLocal();
 
-  auto saved_tab_group_bar =
-      std::make_unique<SavedTabGroupBar>(browser(), false);
+  auto saved_tab_group_bar = std::make_unique<SavedTabGroupBar>(browser());
   auto children = saved_tab_group_bar->children();
 
   // Verify groups are shown in reverse order(last added groups show first).
@@ -600,7 +599,7 @@ IN_PROC_BROWSER_TEST_F(SavedTabGroupBarComponentBrowserTest,
   Wait();
 
   // Simulates a new window loading already-named saved tab groups.
-  auto new_bar = std::make_unique<SavedTabGroupBar>(browser(), false);
+  auto new_bar = std::make_unique<SavedTabGroupBar>(browser());
   std::vector<SavedTabGroupButton*> buttons =
       new_bar->GetSavedTabGroupButtons();
   ASSERT_EQ(2u, buttons.size());

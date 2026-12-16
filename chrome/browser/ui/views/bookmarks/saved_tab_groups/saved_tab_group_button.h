@@ -46,8 +46,7 @@ class SavedTabGroupButton : public views::MenuButton,
  public:
   SavedTabGroupButton(const SavedTabGroup& group,
                       PressedCallback callback,
-                      BrowserWindowInterface* browser,
-                      bool animations_enabled = true);
+                      BrowserWindowInterface* browser);
 
   SavedTabGroupButton(const SavedTabGroupButton&) = delete;
   SavedTabGroupButton& operator=(const SavedTabGroupButton&) = delete;
@@ -106,9 +105,6 @@ class SavedTabGroupButton : public views::MenuButton,
   void OnContextMenuClosed();
 
   raw_ptr<BrowserWindowInterface> browser_;
-
-  // The animations for button movement.
-  std::unique_ptr<gfx::SlideAnimation> show_animation_;
 
   // The shared state of the TabGroup.
   bool is_shared_;

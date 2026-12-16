@@ -929,7 +929,7 @@ IN_PROC_BROWSER_TEST_F(
     TabGroupSyncDelegateBrowserTest,
     GroupsWithIndicesOutsideLocalIndexRangeInsertedAtTheEnd) {
   auto saved_tab_group_bar =
-      std::make_unique<SavedTabGroupBar>(browser(), service_, false);
+      std::make_unique<SavedTabGroupBar>(browser(), service_);
   EXPECT_EQ(1u, saved_tab_group_bar->children().size());
 
   chrome::AddTabAt(browser(), GURL("chrome://newtab"), 0, false);

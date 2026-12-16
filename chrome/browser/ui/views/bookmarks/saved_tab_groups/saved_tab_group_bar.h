@@ -46,11 +46,9 @@ class SavedTabGroupBar : public views::AccessiblePaneView,
   // Exposed constant for spacing between elements.
   static constexpr int kBetweenElementSpacing = 8;
 
-  explicit SavedTabGroupBar(BrowserWindowInterface* browser,
-                            bool animations_enabled = true);
+  explicit SavedTabGroupBar(BrowserWindowInterface* browser);
   SavedTabGroupBar(BrowserWindowInterface* browser,
-                   TabGroupSyncService* tab_group_service,
-                   bool animations_enabled = true);
+                   TabGroupSyncService* tab_group_service);
   SavedTabGroupBar(const SavedTabGroupBar&) = delete;
   SavedTabGroupBar& operator=(const SavedTabGroupBar&) = delete;
   ~SavedTabGroupBar() override;
@@ -210,11 +208,6 @@ class SavedTabGroupBar : public views::AccessiblePaneView,
   // the overflow menu) at which we should show a drop indicator, or nullopt if
   // we should not show an indicator anywhere at all.
   std::optional<int> CalculateDropIndicatorIndexInCombinedSpace() const;
-
-  // animations have been noted to cause issues with tests in the bookmarks bar.
-  // this boolean lets the SavedTabGroupButton choose whether they want to
-  // animate or not.
-  const bool animations_enabled_ = true;
 
   // See SetAreaKeyboardNavigationEnabled().
   bool area_keyboard_navigation_enabled_ = false;

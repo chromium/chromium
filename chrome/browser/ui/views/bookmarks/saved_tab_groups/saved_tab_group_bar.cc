@@ -64,11 +64,8 @@ constexpr int kDropIndicatorThicknessDips = 2;
 }  // namespace
 
 SavedTabGroupBar::SavedTabGroupBar(BrowserWindowInterface* browser,
-                                   TabGroupSyncService* tab_group_service,
-                                   bool animations_enabled)
-    : animations_enabled_(animations_enabled),
-      tab_group_service_(tab_group_service),
-      browser_(browser) {
+                                   TabGroupSyncService* tab_group_service)
+    : tab_group_service_(tab_group_service), browser_(browser) {
   CHECK(tab_group_service_);
   CHECK(browser_, base::NotFatalUntil::M162);
   GetViewAccessibility().SetRole(ax::mojom::Role::kToolbar);
@@ -89,12 +86,10 @@ SavedTabGroupBar::SavedTabGroupBar(BrowserWindowInterface* browser,
   tab_group_service_->AddObserver(this);
 }
 
-SavedTabGroupBar::SavedTabGroupBar(BrowserWindowInterface* browser,
-                                   bool animations_enabled)
+SavedTabGroupBar::SavedTabGroupBar(BrowserWindowInterface* browser)
     : SavedTabGroupBar(browser,
                        tab_groups::TabGroupSyncServiceFactory::GetForProfile(
-                           browser->GetProfile()),
-                       animations_enabled) {}
+                           browser->GetProfile())) {}
 
 SavedTabGroupBar::~SavedTabGroupBar() {
   tab_group_service_->RemoveObserver(this);
@@ -386,7 +381,7 @@ void SavedTabGroupBar::AddTabGroupButton(const SavedTabGroup& group,
           base::BindRepeating(&SavedTabGroupBar::OnTabGroupButtonPressed,
                               weak_ptr_factory_.GetWeakPtr(),
                               group.saved_guid()),
-          browser_, animations_enabled_),
+          browser_),
       clamped_index);
   view->SetProperty(views::kMarginsKey, gfx::Insets::VH(kButtonPadding, 0));
   if (group.saved_tabs().size() == 0) {
