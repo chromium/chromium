@@ -6643,12 +6643,6 @@ Penonaktifan decoding video dengan akselerasi hardware tidak disarankan karena a
 
           Jika kebijakan ini tidak ditetapkan, audio mono mula-mula akan dinonaktifkan di layar login, tetapi dapat diaktifkan oleh pengguna kapan saja.</translation>
 <translation id="493253860646951791">Aktifkan dukungan untuk penggantian WebGL SwiftShader yang tidak aman</translation>
-<translation id="4933301190614090397">Mengontrol durasi (dalam detik) yang diizinkan untuk permintaan keepalive saat browser ditutup.
-
-      Jika ditentukan, penutupan browser dapat diblokir hingga durasi dalam detik yang telah ditentukan,
-      untuk memproses permintaan keepalive (https://fetch.spec.whatwg.org/#request-keepalive-flag).
-
-      Nilai default (0) berarti fitur ini dinonaktifkan.</translation>
 <translation id="4933339133618140916">Jika kebijakan disetel ke Benar (True) atau tidak disetel, <ph name="PRODUCT_NAME" /> akan dapat menampilkan konten promosi produk kepada pengguna.
 
 Jika kebijakan disetel ke Salah (False), <ph name="PRODUCT_NAME" /> tidak akan dapat menampilkan konten promosi produk.

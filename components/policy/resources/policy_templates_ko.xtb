@@ -6524,11 +6524,6 @@ Chrome 114까지 이 정책을 적용하려면 <ph name="SYNC_DISABLED_POLICY_NA
 
           이 정책이 설정되지 않으면 처음에는 로그인 화면에서 모노 오디오가 사용되지 않지만 나중에 사용자가 언제든지 사용 설정할 수 있습니다.</translation>
 <translation id="493253860646951791">안전하지 않은 SwiftShader WebGL 대체 지원 사용 설정</translation>
-<translation id="4933301190614090397">브라우저 종료 시 연결 유지 요청에 허용되는 길이(초)를 설정합니다.
-
-      지정하면 지정된 초만큼 브라우저 종료가 차단되어 연결 유지(https://fetch.spec.whatwg.org/#request-keepalive-flag) 요청을 처리할 수 있습니다.
-
-      기본값(0)으로 두면 기능이 비활성화됩니다.</translation>
 <translation id="4933339133618140916">정책을 True로 설정하거나 설정하지 않으면 <ph name="PRODUCT_NAME" />에서 사용자에게 제품 프로모션 콘텐츠를 표시할 수 있습니다.
 
 정책을 False로 설정하면 <ph name="PRODUCT_NAME" />에서 제품 프로모션 콘텐츠를 표시하지 않습니다.

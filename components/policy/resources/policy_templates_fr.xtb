@@ -6396,9 +6396,6 @@ La désactivation du décodage vidéo avec accélération matérielle n'est pas 
 
           Si cette règle n'est pas configurée, l'audio mono est initialement désactivé sur l'écran de connexion, mais les utilisateurs peuvent l'activer à tout moment.</translation>
 <translation id="493253860646951791">Activer la prise en charge du remplacement WebGL SwiftShader non sécurisé</translation>
-<translation id="4933301190614090397">Permet de contrôler la durée (en secondes) pendant laquelle la fermeture du navigateur sera bloquée le temps de traiter les demandes keepalive (https://fetch.spec.whatwg.org/#request-keepalive-flag).
-
-      Utilisez la valeur par défaut (0) pour désactiver cette fonctionnalité.</translation>
 <translation id="4933339133618140916">Si cette règle est définie sur "True" ou qu'elle n'est pas configurée, <ph name="PRODUCT_NAME" /> présente aux utilisateurs des contenus promotionnels sur le produit.
 
 Si elle est définie sur "False", <ph name="PRODUCT_NAME" /> ne peut pas présenter ces contenus promotionnels.

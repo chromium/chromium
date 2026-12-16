@@ -6625,12 +6625,6 @@ Não é recomendável desativar a decodificação de vídeo acelerada por hardwa
 
           Se esta política não for definida, o áudio mono ficará desativado na tela de login, mas poderá ser ativado pelo usuário a qualquer momento.</translation>
 <translation id="493253860646951791">Ativar o suporte ao SwiftShader, substituto do WebGL não seguro</translation>
-<translation id="4933301190614090397">Controla a duração (em segundos) permitida para solicitações de sinal de atividade no encerramento do navegador.
-
-      Quando especificada, o encerramento do navegador pode ser bloqueado pelo número de segundos especificado
-      para processar as solicitações de sinal de atividade (https://fetch.spec.whatwg.org/#request-keepalive-flag, link em inglês).
-
-      O valor padrão (0) significa que esse recurso está desativado.</translation>
 <translation id="4933339133618140916">Se a política for definida como verdadeira ou deixada sem definição, o <ph name="PRODUCT_NAME" /> poderá mostrar conteúdo promocional de produtos aos usuários.
 
 Se ela for definida como falsa, o <ph name="PRODUCT_NAME" /> não poderá mostrar conteúdo promocional de produtos.

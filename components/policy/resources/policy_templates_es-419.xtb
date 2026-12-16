@@ -6626,12 +6626,6 @@ No se recomienda inhabilitar la decodificación de video acelerada por hardware,
 
           Si no la estableces, el audio mono estará inicialmente inhabilitado en la pantalla de acceso, pero el usuario podrá habilitarlo en cualquier momento.</translation>
 <translation id="493253860646951791">Habilitar la compatibilidad con el resguardo no seguro de WebGL con SwiftShader</translation>
-<translation id="4933301190614090397">Controla la duración (en segundos) permitida para las solicitudes de keepalive cuando se cierra el navegador.
-
-      Si especificas la política, se podrá bloquear el cierre del navegador hasta la cantidad de segundos especificados,
-      para procesar las solicitudes (https://fetch.spec.whatwg.org/#request-keepalive-flag) de keepalive.
-
-      El valor predeterminado (0) significa que esta función está inhabilitada.</translation>
 <translation id="4933339133618140916">Si estableces la política como verdadera o no la estableces, <ph name="PRODUCT_NAME" /> podrá mostrarles a los usuarios contenido promocional de productos.
 
 Si la estableces como falsa, <ph name="PRODUCT_NAME" /> no podrá mostrar contenido promocional de productos.

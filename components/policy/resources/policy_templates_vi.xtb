@@ -6487,12 +6487,6 @@ Bạn không nên tắt tính năng giải mã video có tăng tốc phần cứ
 
           Nếu bạn không đặt chính sách này, thì ban đầu, chế độ đơn âm sẽ tắt trên màn hình đăng nhập nhưng người dùng có thể bật bất cứ lúc nào.</translation>
 <translation id="493253860646951791">Bật tuỳ chọn hỗ trợ phương án dự phòng WebGL bằng SwiftShader không an toàn</translation>
-<translation id="4933301190614090397">Kiểm soát thời lượng (tính bằng giây) được phép đối với các yêu cầu giữ kết nối khi tắt trình duyệt.
-
-      Khi được chỉ định, chính sách này có thể chặn việc tắt trình duyệt trong khoảng thời gian tối đa bằng số giây đã chỉ định,
-      để xử lý các yêu cầu giữ kết nối (https://fetch.spec.whatwg.org/#request-keepalive-flag).
-
-      Giá trị mặc định (0) có nghĩa là tính năng này bị tắt.</translation>
 <translation id="4933339133618140916">Nếu bạn đặt chính sách này thành True hoặc không đặt thì <ph name="PRODUCT_NAME" /> có thể hiển thị cho người dùng nội dung quảng bá sản phẩm.
 
 Nếu bạn đặt chính sách này thành False thì <ph name="PRODUCT_NAME" /> sẽ không hiển thị nội dung quảng bá sản phẩm.

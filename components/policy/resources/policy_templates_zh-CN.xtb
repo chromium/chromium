@@ -6348,11 +6348,6 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 
           如果此政策未设置，“单声道音频”在登录屏幕上最初会处于停用状态，但用户可以随时启用它。</translation>
 <translation id="493253860646951791">启用对不安全的 SwiftShader WebGL 回退方案的支持</translation>
-<translation id="4933301190614090397">控制在浏览器关闭时系统对 keepalive 请求的处理时长（以秒为单位）。
-
-      如果您指定了此政策，系统在关闭浏览器时便可延迟所设秒数之久，以处理 keepalive (https://fetch.spec.whatwg.org/#request-keepalive-flag) 请求。
-
-      默认值 (0) 表示此功能已停用。</translation>
 <translation id="4933339133618140916">如果此政策设为 True 或未设置，<ph name="PRODUCT_NAME" /> 会向用户显示产品推广内容。
 
 如果此政策设为 False，<ph name="PRODUCT_NAME" /> 不会显示产品推广内容。

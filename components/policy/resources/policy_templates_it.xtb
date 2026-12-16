@@ -6511,12 +6511,6 @@ La disattivazione della decodifica video con accelerazione hardware non è consi
 
           Se questa policy non viene impostata, inizialmente l'audio in formato mono è disattivato nella schermata di accesso, ma l'utente può attivarlo in qualsiasi momento.</translation>
 <translation id="493253860646951791">Attiva il supporto per l'elemento di riserva SwiftShader per WebGL non sicuro</translation>
-<translation id="4933301190614090397">Consente di controllare la durata (in secondi) consentita per le richieste keepalive alla chiusura del browser.
-
-      Se specificato, è possibile bloccare la chiusura del browser per un massimo di secondi specificati
-      al fine di elaborare le richieste keepalive (https://fetch.spec.whatwg.org/#request-keepalive-flag).
-
-      Il valore predefinito (0) significa che questa funzionalità è disattivata.</translation>
 <translation id="4933339133618140916">Se la policy viene impostata su true o se non viene configurata, <ph name="PRODUCT_NAME" /> mostra agli utenti i contenuti promozionali dei prodotti.
 
 Se la policy viene impostata su false, <ph name="PRODUCT_NAME" /> non può mostrare i contenuti promozionali dei prodotti.

@@ -6252,11 +6252,6 @@ https://developers.google.com/privacy-sandbox/cookies/storage-partitioning。</t
 
           如果不設定這項政策，系統會在初次顯示登入畫面時停用單聲道音訊，但使用者隨時可以啟用。</translation>
 <translation id="493253860646951791">啟用不安全的 SwiftShader WebGL 後備機制支援</translation>
-<translation id="4933301190614090397">控管允許瀏覽器在關閉前處理保持運作要求的時間長度 (以秒為單位)。
-
-      指定這項政策後，可以阻止瀏覽器在指定的秒數內關閉，藉此處理保持運作 (https://fetch.spec.whatwg.org/#request-keepalive-flag) 要求。
-
-      預設值 (0) 代表這項功能已停用。</translation>
 <translation id="4933339133618140916">如果將這項政策設為 True 或未設定，<ph name="PRODUCT_NAME" /> 將能向使用者顯示產品宣傳內容。
 
 如果將這項政策設為 False，<ph name="PRODUCT_NAME" /> 就無法顯示產品宣傳內容。

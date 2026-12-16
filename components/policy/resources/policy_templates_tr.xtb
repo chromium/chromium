@@ -6533,12 +6533,6 @@ Donanım hızlandırmalı video kodu çözme işleminin devre dışı bırakılm
 
           Bu politika ayarlanmadan bırakılırsa giriş ekranında mono ses başlangıçta devre dışı bırakılır, ancak kullanıcılar istedikleri zaman bunu etkinleştirebilir.</translation>
 <translation id="493253860646951791">Güvenli olmayan SwiftShader WebGL yedeğini etkinleştir</translation>
-<translation id="4933301190614090397">Tarayıcı kapanırken keepalive isteklerine tanınacak süreyi (saniye cinsinden) kontrol eder.
-
-      Bir değer belirtildiğinde keepalive isteklerini işlemek üzere (https://fetch.spec.whatwg.org/#request-keepalive-flag)
-       belirtilen süre boyunca tarayıcının kapanması engellenebilir.
-
-      Varsayılan değer (0) bu özelliğin devre dışı olduğu anlamına gelir.</translation>
 <translation id="4933339133618140916">Politika, Doğru değerine ayarlanır veya ayarlanmadan bırakılırsa <ph name="PRODUCT_NAME" />, kullanıcılara ürünle ilgili tanıtım amaçlı içerik gösterebilir.
 
 Politika, Yanlış değerine ayarlanırsa <ph name="PRODUCT_NAME" />, ürünle ilgili tanıtım amaçlı içerik gösteremez.

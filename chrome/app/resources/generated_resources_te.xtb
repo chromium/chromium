@@ -16,6 +16,7 @@
 <translation id="1008261151167010035">మీరు ఎలా సైన్ ఇన్ చేశారు అనే దానిని <ph name="BRAND" /> గుర్తుంచుకొని, వీలయినప్పుడు ఆటోమేటిక్‌గా మిమ్మల్ని సైన్ ఇన్ చేస్తుంది. ఇది ఆఫ్‌లో ఉన్నప్పుడు, ప్రతిసారి ధృవీకరించమని మిమ్మల్ని అడుగుతుంది.</translation>
 <translation id="1008557486741366299">ఇప్పుడు కాదు</translation>
 <translation id="100881991356161927">సైట్ పేరు</translation>
+<translation id="1009435228598430690">షేర్ చేసిన ట్యాబ్‌లు: <ph name="COUNT" /></translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{పేజీ ప్రతిస్పందించడం లేదు}other{పేజీలు ప్రతిస్పందించడం లేదు}}</translation>
 <translation id="1011431628606634753">Google Password Manager కోసం మీ రికవరీ PINను మార్చండి</translation>
 <translation id="1015318665228971643">ఫోల్డర్ పేరును ఎడిట్ చేయండి</translation>
@@ -237,6 +238,7 @@
 <translation id="1227260640693522019">కోట</translation>
 <translation id="1227660082540388410">పాస్-కీని ఎడిట్ చేయండి</translation>
 <translation id="1227993798763400520">ప్రసారం చేయడంలో విఫలమైంది. దయచేసి మళ్లీ ట్రై చేయండి.</translation>
+<translation id="123061949293974774">తిరిగి <ph name="PRESET_NAME" />కు స్విచ్ అవ్వండి</translation>
 <translation id="1230961867057865279">పేజీ <ph name="LANGUAGE" />‌లో లేదు</translation>
 <translation id="1231489110997683307">పేజీ <ph name="LANGUAGE" />‌లో లేదు</translation>
 <translation id="1231572247662419826">మీ మౌస్ ఇన్‌పుట్‌ను క్యాప్చర్ చేయడానికి, ఉపయోగించడానికి సైట్‌లు అనుమతి కోరవచ్చు</translation>
@@ -486,6 +488,7 @@
 <translation id="1512642802859169995"><ph name="FILE_NAME" /> ఎన్‌క్రిప్ట్ చేయబడింది. డీక్రిప్ట్ చేయమని ఫైల్ యజమానిని అడగండి.</translation>
 <translation id="151501797353681931">Safari నుండి దిగుమతి చేయబడింది</translation>
 <translation id="1517467582299994451">కోడ్‌తో ప్రసారం చేయడానికి, Chrome బ్రౌజర్ సింక్ సెట్టింగ్‌లను ఆన్ చేయండి</translation>
+<translation id="1518936887781519196">ఎడిట్ చేసినవి · <ph name="WIDGET_SUMMARY" /></translation>
 <translation id="1521442365706402292">సర్టిఫికెట్‌లను మేనేజ్ చేయండి</translation>
 <translation id="1524903662136734524">Drive నుండి జోడించండి</translation>
 <translation id="1526274304859009691"><ph name="DEVICE" /> నుండి మీ ఎక్స్‌టెన్షన్‌లను, అలాగే మరిన్ని వివరాలను పొందడానికి సైన్ ఇన్ చేయండి</translation>
@@ -811,6 +814,7 @@
 <translation id="1869433484041798909">బుక్‌మార్క్ బటన్</translation>
 <translation id="1871098866036088250">Chrome browserలో తెరవండి</translation>
 <translation id="1871131409931646355">పూర్తి డౌన్‌లోడ్ హిస్టరీ</translation>
+<translation id="1871706713528993521">సెర్చ్ బాక్స్, మీ షార్ట్‌కట్‌లు</translation>
 <translation id="1872846000961079826">పాస్‌వర్డ్ మార్పు సమయంలో, పాస్‌వర్డ్ పేజీల నుండి కంటెంట్, సంబంధిత సమాచారం Googleకు పంపడం జరుగుతుంది, ఈ ఫీచర్ క్వాలిటీని మెరుగుపరచడానికి రివ్యూవర్‌లు రివ్యూ చేయవచ్చు</translation>
 <translation id="1873513359268939357">Outlook క్యాలెండర్</translation>
 <translation id="1873920700418191231"><ph name="WEBSITE" />‌కు అనుమతులను తిరిగి మంజూరు చేయండి</translation>
@@ -1552,6 +1556,7 @@
 <translation id="268053382412112343">&amp;చరిత్ర</translation>
 <translation id="2683638487103917598">ఫోల్డర్ క్రమబద్ధీకరించబడింది</translation>
 <translation id="2690024944919328218">భాష ఎంపికలను చూపు</translation>
+<translation id="2691456337999647108">రక్షిత వీడియోను ప్రసారం చేయడం సాధ్యం కాదు</translation>
 <translation id="2692901429679246677">ఆక్వా</translation>
 <translation id="2694330288297637442">టాస్క్‌పై వర్క్ చేస్తోంది. Geminiని అడగండి</translation>
 <translation id="2695943520968279338">ఎక్స్‌టెన్షన్‌లను అన్వేషించండి</translation>
@@ -3289,6 +3294,7 @@
 <translation id="4531451811601110068">మీరు మళ్లీ ట్రై చేయవచ్చు లేదా సహాయం కోసం మీ అడ్మినిస్ట్రేటర్‌ను కాంటాక్ట్ చేయవచ్చు</translation>
 <translation id="4532183705767666195">{COUNT,plural, =1{1 పాస్-కీ}other{{COUNT} పాస్-కీలు}}</translation>
 <translation id="4532646538815530781">ఈ సైట్ మోషన్ సెన్సార్‌లను ఉపయోగిస్తోంది.</translation>
+<translation id="4533776209722472459"><ph name="PRESET_NAME" /> ఫైల్‌ను అలాగే ఉంచండి</translation>
 <translation id="4533985347672295764">CPU సమయం</translation>
 <translation id="4535127706710932914">డిఫాల్ట్ ప్రొఫైల్</translation>
 <translation id="4538417792467843292">పదాన్ని తొలగించండి</translation>
@@ -4052,6 +4058,7 @@
 <translation id="5376169624176189338">వెనుకకు వెళ్ల‌డానికి క్లిక్ చేయండి. హిస్టరీని చూడటానికి నొక్కి ఉంచండి</translation>
 <translation id="5376931455988532197">ఫైల్ చాలా పెద్దదిగా ఉంది</translation>
 <translation id="5379140238605961210">మైక్రోఫోన్ యాక్సెస్‌ను బ్లాక్ చేయడాన్ని కొనసాగించండి</translation>
+<translation id="5382844068579584645">మీ థీమ్‌లో, ఈ పేజీ కోసం కొత్త లుక్స్, కార్డ్‌లు. మీ విడ్జెట్‌లు అలాగే దిగువున ఉంటాయి.</translation>
 <translation id="5386856927586721327"><ph name="LENS_ICON" />Google Lensతో మీ స్క్రీన్ గురించి అడగండి</translation>
 <translation id="5387116558048951800"><ph name="CREDENTIAL_TYPE" />ను ఎడిట్ చేయండి</translation>
 <translation id="538822246583124912">ఎంటర్‌ప్రైజ్ పాలసీ మార్చబడింది. టూల్‌బార్‌కు ప్రయోగాల బటన్ జోడించబడింది. ప్రయోగాలను ఎనేబుల్ చేసేందుకు డైలాగ్‌ను తెరవడానికి బటన్‌ను క్లిక్ చేయండి.</translation>
@@ -4732,6 +4739,7 @@
 <translation id="6155141482566063812">బ్యాక్‌గ్రౌండ్ ట్యాబ్ మీ స్క్రీన్‌ను షేర్ చేస్తోంది</translation>
 <translation id="6156323911414505561">బుక్‌మార్క్‌ల బార్‌ను చూపాలి</translation>
 <translation id="6156863943908443225">స్క్రిప్ట్ కాష్</translation>
+<translation id="6157917544115107235">మీరు Gmail లేదా YouTube వంటి కొన్ని Google యాప్‌ల కోసం ట్యాబ్‌లను రిఫ్రెష్ చేయాల్సి రావచ్చు.</translation>
 <translation id="615930144153753547">సైట్‌లు ఇమేజ్‌లను చూపగలవు</translation>
 <translation id="6160625263637492097">ప్రామాణీకరణ కోసం ప్రమాణపత్రాలను అందించడానికి అనుమతి</translation>
 <translation id="6160887111111841751">సేవ్ చేసిన సమాచారం ఇక్కడ కనిపిస్తుంది</translation>
@@ -4943,6 +4951,7 @@
 <translation id="6390046581187330789">{COUNT,plural, =0{ఏవీ లేవు}=1{<ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> ఇంకా మరో 1 వెబ్‌సైట్ కోసం}other{<ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> ఇంకా మరో {COUNT} వెబ్‌సైట్‌ల కోసం}}</translation>
 <translation id="6393156038355142111">శక్తివంతమైన పాస్‌వర్డ్‌ని సూచించు</translation>
 <translation id="6393550101331051049">సురక్షితం కాని కంటెంట్‌ను చూపడానికి అనుమతించబడింది</translation>
+<translation id="6394271730634470150">ఈ స్క్రీన్ నుండి ఎంచుకోండి</translation>
 <translation id="6394634179843537518">ఫైల్‌ను జోడించండి</translation>
 <translation id="6395423953133416962"><ph name="BEGIN_LINK1" />సిస్టమ్ సమాచారం<ph name="END_LINK1" /> మరియు <ph name="BEGIN_LINK2" />గణాంకాలు<ph name="END_LINK2" /> పంపు</translation>
 <translation id="6397487714290370018">Chromeలో Gemini Enterpriseతో బ్రౌజింగ్ ప్రారంభించడానికి రీ-లాంచ్ చేయండి</translation>
@@ -5284,6 +5293,7 @@
 <translation id="6756882635793733911">మీ స్క్రీన్‌పై ఉన్న దేని గురించి అయినా అడగండి</translation>
 <translation id="6757615605516049275">దయచేసి <ph name="TOKEN_NAME" />‌ను అన్‌లాక్ చేయండి.</translation>
 <translation id="6760354150216532978">హెచ్చరిక: ఈ సైట్ మీరు చేసే ఎడిట్‌లను చూడగలదు</translation>
+<translation id="6760445870754327294">మీ కొత్త ట్యాబ్‌లో కొత్తది</translation>
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">పరికరంలోని సైట్ డేటా అనుమతించబడదు</translation>
 <translation id="6762861159308991328">లింక్‌లు ఎలా తెరుచుకోవాలో మీరు యాప్ సెట్టింగ్‌లలో మార్చవచ్చు</translation>
@@ -5348,6 +5358,7 @@
 <translation id="6815787852028615386">ఈ ఫైల్ మోసపూరితమైనది, మీ పరికరంలో ఇది ఊహించని మార్పులను చేయవచ్చు</translation>
 <translation id="6816637904848970547">లిస్ట్‌లో నావిగేట్ చేయడానికి పై వైపు బాణం, కింది వైపు బాణం కీలను ఉపయోగించండి.</translation>
 <translation id="6818198425579322765">పేజీని అనువదించాల్సిన భాష</translation>
+<translation id="6819620738406509436">ఈ ఎక్స్‌టెన్షన్‌ను ఉపయోగించడం ప్రారంభించడానికి, టూల్‌బార్‌లోని ఎక్స్‌టెన్షన్‌ల మెనూను తెరిచి, ఈ ఎక్స్‌టెన్షన్‌ను క్లిక్ చేయండి</translation>
 <translation id="6820107710950761542">మీ అడ్మినిస్ట్రేటర్‌ను సంప్రదించండి లేదా మరింత సమాచారం కోసం <ph name="BEGIN_LINK" /><ph name="LINK_TEXT" /><ph name="END_LINK" />‌ను చెక్ చేయండి</translation>
 <translation id="6821439254917412979"><ph name="EXTENSION_NAME" />ను అన్‌పిన్ చేయండి</translation>
 <translation id="6822549133264420850">స్మాల్ ఫోకస్ స్టయిల్</translation>
@@ -5752,6 +5763,7 @@
 <translation id="7235873936132740888">మీరు మీ ఈమెయిల్‌ క్లయింట్‌లో కొత్త మెసేజ్‌ను క్రియేట్ చేయడం లేదా మీ ఆన్‌లైన్ క్యాలెండర్‌కు కొత్త ఈవెంట్‌లను జోడించడం వంటి కొన్ని రకాల లింక్‌లపై క్లిక్ చేసినప్పుడు సైట్‌లు ప్రత్యేక టాస్క్‌లను హ్యాండిల్ చేయగలవు</translation>
 <translation id="7237454422623102448">సిస్టమ్ సెట్టింగ్‌లు</translation>
 <translation id="7237820815228048635"><ph name="EXAMPLE_DOMAIN_2" />, <ph name="EXAMPLE_DOMAIN_1" /> కోసం</translation>
+<translation id="7239335629631933323">ఇతర డివైజ్ ట్యాబ్‌లను చూడటానికి హిస్టరీని సింక్ చేయండి</translation>
 <translation id="7239401402533584029">కొంచెం అదనపు మెరుగులు లేదా క్రియేటివ్ స్ఫూర్తితో వెబ్‌లో ఏదైనా రాయడంలో మీకు సహాయపడుతుంది</translation>
 <translation id="7241763419756062043">మీ సెర్చ్, బ్రౌజింగ్ క్వాలిటీని ఎంచుకోండి</translation>
 <translation id="7243092385765551741">పాస్-కీని తొలగించాలా?</translation>
@@ -5874,6 +5886,7 @@
 <translation id="7364796246159120393">ఫైల్‌ను ఎంచుకోండి</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - పిన్ చేయబడింది</translation>
 <translation id="7366415735885268578">సైట్‌ను జోడించండి</translation>
+<translation id="7368269419268714200">ప్రాంతాన్ని ఎంచుకోవడానికి ఈ స్క్రీన్‌ను షేర్ చేయండి</translation>
 <translation id="7368695150573390554">ఆఫ్‌లైన్ డేటా ఏదైనా ఉంటే, అది తొలగించబడుతుంది</translation>
 <translation id="736877393389250337"><ph name="URL" />ను <ph name="ALTERNATIVE_BROWSER_NAME" />లో తెరవలేకపోయింది. దయచేసి మీ సిస్టమ్ అడ్మినిస్ట్రేటర్‌ను సంప్రదించండి.</translation>
 <translation id="7368927539449986686">సైట్ సెర్చ్‌ను ఎడిట్ చేయండి</translation>
@@ -6018,6 +6031,7 @@
 <translation id="7508707215237589321">"<ph name="CERT_NAME" />"ను తొలగించాలా?</translation>
 <translation id="7508971277215079477">{MULTI_GROUP_TAB_COUNT,plural, =0{ట్యాబ్‌ను మూసివేసి, గ్రూప్‌ను తొలగించాలా?}=1{ట్యాబ్‌లను మూసివేసి, గ్రూప్‌ను తొలగించాలా?}other{ట్యాబ్‌లను మూసివేసి, గ్రూప్‌లను తొలగించాలా?}}</translation>
 <translation id="7509539379068593709">యాప్‌ను అన్‌ఇన్‌స్టాల్ చేయండి</translation>
+<translation id="7511089201454813690">నా పేజీని అలాగే ఉంచండి</translation>
 <translation id="7513438205469584978">మీ <ph name="BEGIN_LINK_GOOGLE_ACTIVITY" />Google యాక్టివిటీ<ph name="END_LINK_GOOGLE_ACTIVITY" /> ఆధారంగా సూచనలు</translation>
 <translation id="7514365320538308">డౌన్‌లోడ్ చేయండి</translation>
 <translation id="7515139121338932179">మీ విండోను షేర్ చేయడానికి, మీ సిస్టమ్ విండో సెలెక్టర్‌ను ఉపయోగించండి</translation>
@@ -6052,6 +6066,7 @@
 <translation id="7552196109089297786">Microsoft నుండి సైన్ అవుట్ చేయండి</translation>
 <translation id="7552846755917812628">కింది చిట్కాలను ప్రయత్నించండి:</translation>
 <translation id="7554791636758816595">కొత్త ట్యాబ్</translation>
+<translation id="755673540429820145"><ph name="PRESET_NAME" /> ప్రీసెట్‌ను ట్రై చేయండి</translation>
 <translation id="7561196759112975576">ఎల్లప్పుడూ</translation>
 <translation id="7563576896417108627"><ph name="APP_NAME" />ను అనుకూలంగా మార్చండి, కంట్రోల్ చేయండి. అప్‌డేట్ అందుబాటులో ఉంది.</translation>
 <translation id="756445078718366910">బ్రౌజర్ విండోను తెరువు</translation>
@@ -6073,6 +6088,7 @@
 <translation id="7586498138629385861">Chrome యాప్‌లు తెరవబడి ఉన్నప్పుడు Chrome నిరంతరాయంగా అమలులో ఉంటుంది.</translation>
 <translation id="7587297195142686341">Gemini మీ కోసం సైన్ ఇన్ చేయగలదు</translation>
 <translation id="7589448773774086276">ప్రస్తుత ట్యాబ్‌తో కూడిన సరికొత్త 'స్ప్లిట్ వ్యూ'</translation>
+<translation id="7592220421768782272">విడ్జెట్‌లు లేవు</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (ఎర్రర్ కోడ్ <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Mac మెనూ బార్ నుండి తెరవండి</translation>
 <translation id="7600054753482800821">సెర్చ్ ఇంజిన్‌లను, సైట్ సెర్చ్‌ను &amp;మేనేజ్ చేయండి</translation>
@@ -7185,6 +7201,7 @@
 <translation id="8805140816472474147">సింక్‌ను ప్రారంభించడం కోసం సింక్‌ సెట్టింగ్‌లను నిర్ధారించండి.</translation>
 <translation id="8805255531353778052">భారీ మెమరీ సేవింగ్స్</translation>
 <translation id="8805385115381080995">మీరు నిజమైన వ్యక్తే అని వెరిఫై చేయాల్సిందిగా సైట్ మిమ్మల్ని అడిగే అవకాశం తక్కువ ఉంటుంది కాబట్టి, బ్రౌజింగ్ స్పీడ్ పెరుగుతుంది</translation>
+<translation id="8806541647632154365">ఈ ఎక్స్‌టెన్షన్‌ను ఉపయోగించడం ప్రారంభించడానికి, టూల్‌బార్‌లో దాని చిహ్నాన్ని క్లిక్ చేయండి లేదా ఎక్స్‌టెన్షన్‌ల మెనూ నుండి దాన్ని ఎంచుకోండి</translation>
 <translation id="8808478386290700967">వెబ్ స్టోర్</translation>
 <translation id="8808686172382650546">పిల్లి</translation>
 <translation id="8809147117840417135">లేత నీలి ఆకుపచ్చ రంగు</translation>
@@ -7447,6 +7464,7 @@
 <translation id="909554839118732438">అజ్ఞాత విండోలన్నింటినీ మూసివేయండి</translation>
 <translation id="9095819602391364796">మీ MIDI పరికరాలను కంట్రోల్ చేయడానికి, రీప్రోగ్రామ్ చేయడానికి సైట్‌లను అనుమతించవద్దు</translation>
 <translation id="9096776523567481218">పరికరంలో ఇన్‌స్టాల్ చేయబడలేదు</translation>
+<translation id="9097305144250507866">షేర్ చేసిన ట్యాబ్‌ల గరిష్ఠ సంఖ్యను చేరుకున్నారు</translation>
 <translation id="9099383880226822604">రెయిన్ ఫారెస్ట్</translation>
 <translation id="9100765901046053179">అడ్వాన్స్‌డ్ సెట్టింగ్స్</translation>
 <translation id="9100928301185810363">పేరు లేని గ్రూప్‌పై ఫోకస్ అయింది - <ph name="GROUP_CONTENTS" /></translation>
