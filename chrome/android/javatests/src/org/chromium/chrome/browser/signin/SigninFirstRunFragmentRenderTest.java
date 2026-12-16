@@ -31,6 +31,7 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Promise;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.test.params.ParameterAnnotations;
 import org.chromium.base.test.params.ParameterProvider;
@@ -177,11 +178,8 @@ public class SigninFirstRunFragmentRenderTest {
                     when(mFirstRunPageDelegateMock.getNativeInitializationPromise())
                             .thenReturn(nativeSideIsInitialized);
 
-                    OneshotSupplierImpl<Boolean> childAccountStatusListener =
-                            new OneshotSupplierImpl<>();
-                    childAccountStatusListener.set(false);
                     when(mFirstRunPageDelegateMock.getChildAccountStatusSupplier())
-                            .thenReturn(childAccountStatusListener);
+                            .thenReturn(ObservableSuppliers.alwaysFalse());
                 });
     }
 

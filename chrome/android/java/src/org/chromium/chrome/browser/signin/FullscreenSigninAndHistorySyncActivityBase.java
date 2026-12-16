@@ -10,6 +10,7 @@ import android.os.SystemClock;
 import androidx.annotation.CallSuper;
 
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplier;
@@ -83,6 +84,9 @@ public abstract class FullscreenSigninAndHistorySyncActivityBase extends AsyncIn
         super.onDestroy();
 
         mPolicyLoadListener.destroy();
+        if (mChildAccountStatusSupplier != null) {
+            mChildAccountStatusSupplier.destroy();
+        }
     }
 
     @Override
@@ -117,7 +121,7 @@ public abstract class FullscreenSigninAndHistorySyncActivityBase extends AsyncIn
     }
 
     /** Returns the supplier that supplies child account status. */
-    public @Nullable OneshotSupplier<Boolean> getChildAccountStatusSupplier() {
+    public @Nullable MonotonicObservableSupplier<Boolean> getChildAccountStatusSupplier() {
         return mChildAccountStatusSupplier;
     }
 

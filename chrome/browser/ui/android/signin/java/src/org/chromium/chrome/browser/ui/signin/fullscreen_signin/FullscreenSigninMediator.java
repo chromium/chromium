@@ -9,6 +9,8 @@ import static org.chromium.build.NullUtil.assertNonNull;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
 
+import org.chromium.base.Callback;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.preferences.Pref;
@@ -66,6 +68,9 @@ class FullscreenSigninMediator
                 FullscreenSigninStateMachine.ExternalState {
     private final Context mContext;
     private final Delegate mDelegate;
+    private final MonotonicObservableSupplier<Boolean> mChildAccountStatusSupplier;
+    private final Callback<Boolean> mChildAccountStatusObserver =
+            this::onChildAccountStatusAvailable;
     private final @SigninAccessPoint int mAccessPoint;
     private final PropertyModel mModel;
     private final FullscreenSigninStateMachine mStateMachine;
@@ -112,6 +117,7 @@ class FullscreenSigninMediator
             @SigninAccessPoint int accessPoint) {
         mContext = context;
         mDelegate = delegate;
+        mChildAccountStatusSupplier = delegate.getChildAccountStatusSupplier();
         mConfig = config;
         mAccessPoint = accessPoint;
 
@@ -146,6 +152,7 @@ class FullscreenSigninMediator
     @Override
     public void destroy() {
         assert !mDestroyed;
+        mChildAccountStatusSupplier.removeObserver(mChildAccountStatusObserver);
         if (mProfileDataCache != null) {
             mProfileDataCache.removeObserver(mProfileDataCacheObserver);
             mProfileDataCache = null;
@@ -245,7 +252,8 @@ class FullscreenSigninMediator
         dispatch(new PoliciesLoaded());
     }
 
-    private void onChildAccountStatusAvailable() {
+    private void onChildAccountStatusAvailable(boolean isChild) {
+        mChildAccountStatusSupplier.removeObserver(mChildAccountStatusObserver);
         dispatch(new ChildAccountStatusLoaded());
     }
 
@@ -288,9 +296,8 @@ class FullscreenSigninMediator
                                     onNativeLoaded();
                                 });
                 mDelegate.getPolicyLoadListener().onAvailable(hasPolicies -> onPolicyLoad());
-                mDelegate
-                        .getChildAccountStatusSupplier()
-                        .onAvailable(ignored -> onChildAccountStatusAvailable());
+                mChildAccountStatusSupplier.addSyncObserverAndPostIfNonNull(
+                        mChildAccountStatusObserver);
             }
             case NotifyForcedSigninScreenShown _ -> {
                 assert mForcedSigninStatusProvider == null;
@@ -414,7 +421,7 @@ class FullscreenSigninMediator
 
     @Override
     public boolean isChildAccountStatusLoaded() {
-        return mDelegate.getChildAccountStatusSupplier().get() != null;
+        return mChildAccountStatusSupplier.get() != null;
     }
 
     @Override

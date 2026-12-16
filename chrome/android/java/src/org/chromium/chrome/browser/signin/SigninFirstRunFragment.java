@@ -33,6 +33,7 @@ import androidx.fragment.app.Fragment;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.Promise;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
@@ -351,7 +352,7 @@ public class SigninFirstRunFragment extends Fragment
 
     /** Implements {@link FullscreenSigninCoordinator.Delegate}. */
     @Override
-    public OneshotSupplier<Boolean> getChildAccountStatusSupplier() {
+    public MonotonicObservableSupplier<Boolean> getChildAccountStatusSupplier() {
         return assumeNonNull(getPageDelegate()).getChildAccountStatusSupplier();
     }
 

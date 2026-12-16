@@ -15,6 +15,7 @@ import android.os.Bundle;
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.ApiCompatibilityUtils;
+import org.chromium.base.Callback;
 import org.chromium.base.CallbackController;
 import org.chromium.base.CommandLine;
 import org.chromium.base.DeviceInfo;
@@ -25,6 +26,7 @@ import org.chromium.base.TimeUtils;
 import org.chromium.base.TriState;
 import org.chromium.base.TriStateUtils;
 import org.chromium.base.metrics.RecordHistogram;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -119,6 +121,8 @@ public abstract class FirstRunFlowSequencer {
     private static @Nullable DelegateFactoryForTesting sDelegateFactoryForTesting;
 
     private final CallbackController mCallbackController = new CallbackController();
+    private final MonotonicObservableSupplier<Boolean> mChildAccountStatusSupplier;
+    private final Callback<Boolean> mChildAccountStatusObserver = this::setChildAccountStatus;
 
     private boolean mIsFlowKnown;
     private boolean mAccountsAvailable;
@@ -134,15 +138,14 @@ public abstract class FirstRunFlowSequencer {
 
     public FirstRunFlowSequencer(
             OneshotSupplier<ProfileProvider> profileSupplier,
-            OneshotSupplier<Boolean> childAccountStatusSupplier) {
-
+            MonotonicObservableSupplier<Boolean> childAccountStatusSupplier) {
+        mChildAccountStatusSupplier = childAccountStatusSupplier;
         mDelegate =
                 sDelegateFactoryForTesting != null
                         ? sDelegateFactoryForTesting.buildFactory(profileSupplier)
                         : new FirstRunFlowSequencerDelegate(profileSupplier);
 
-        childAccountStatusSupplier.onAvailable(
-                mCallbackController.makeCancelable(this::setChildAccountStatus));
+        mChildAccountStatusSupplier.addSyncObserverAndPostIfNonNull(mChildAccountStatusObserver);
     }
 
     /**
@@ -170,6 +173,7 @@ public abstract class FirstRunFlowSequencer {
     /** Cleans up pending callbacks registered by this sequencer. */
     public void destroy() {
         mCallbackController.destroy();
+        mChildAccountStatusSupplier.removeObserver(mChildAccountStatusObserver);
     }
 
     @VisibleForTesting
@@ -183,6 +187,7 @@ public abstract class FirstRunFlowSequencer {
     }
 
     private void setChildAccountStatus(boolean isChild) {
+        mChildAccountStatusSupplier.removeObserver(mChildAccountStatusObserver);
         assert mIsChild == TriState.NOT_SET;
         mIsChild = TriStateUtils.from(isChild);
         maybeProcessFreEnvironmentPreNative();

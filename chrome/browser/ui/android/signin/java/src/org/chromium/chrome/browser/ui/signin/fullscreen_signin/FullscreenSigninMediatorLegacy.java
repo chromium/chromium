@@ -14,10 +14,12 @@ import android.graphics.drawable.Drawable;
 import android.text.SpannableString;
 import android.text.TextUtils;
 
+import org.chromium.base.Callback;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -94,6 +96,9 @@ class FullscreenSigninMediatorLegacy
 
     private @MonotonicNonNull ForcedSigninStatusProvider mForcedSigninStatusProvider;
     private final Delegate mDelegate;
+    private final MonotonicObservableSupplier<Boolean> mChildAccountStatusSupplier;
+    private final Callback<Boolean> mChildAccountStatusObserver =
+            this::onChildAccountStatusAvailable;
     private final PrivacyPreferencesManager mPrivacyPreferencesManager;
     private final @SigninAccessPoint int mAccessPoint;
     private FullscreenSigninConfig mConfig;
@@ -138,6 +143,7 @@ class FullscreenSigninMediatorLegacy
         mModalDialogManager = modalDialogManager;
         mAccountManagerFacade = AccountManagerFacadeProvider.getInstance();
         mDelegate = delegate;
+        mChildAccountStatusSupplier = delegate.getChildAccountStatusSupplier();
         mPrivacyPreferencesManager = privacyPreferencesManager;
         mAccessPoint = accessPoint;
         mConfig = config;
@@ -150,7 +156,7 @@ class FullscreenSigninMediatorLegacy
         mInitialLoadCompleted =
                 isNativeLoaded
                         && areAccountsLoaded()
-                        && mDelegate.getChildAccountStatusSupplier().get() != null
+                        && mChildAccountStatusSupplier.get() != null
                         && mDelegate.getPolicyLoadListener().get() != null;
         mModel =
                 FullscreenSigninProperties.createModel(
@@ -175,9 +181,8 @@ class FullscreenSigninMediatorLegacy
                                 onNativeLoaded();
                             });
             mDelegate.getPolicyLoadListener().onAvailable(hasPolicies -> onPolicyLoad());
-            mDelegate
-                    .getChildAccountStatusSupplier()
-                    .onAvailable(ignored -> onChildAccountStatusAvailable());
+            mChildAccountStatusSupplier.addSyncObserverAndPostIfNonNull(
+                    mChildAccountStatusObserver);
         }
 
         SigninMetricsUtils.logSigninStarted(accessPoint);
@@ -229,6 +234,7 @@ class FullscreenSigninMediatorLegacy
     @Override
     public void destroy() {
         assert !mDestroyed;
+        mChildAccountStatusSupplier.removeObserver(mChildAccountStatusObserver);
         if (mContinueButtonProfileDataCache != null) {
             mContinueButtonProfileDataCache.removeObserver(mContinueButtonObserver);
             mContinueButtonProfileDataCache = null;
@@ -272,7 +278,8 @@ class FullscreenSigninMediatorLegacy
         checkWhetherInitialLoadCompleted(FullscreenSigninLoadPoint.NATIVE_INITIALIZATION);
     }
 
-    private void onChildAccountStatusAvailable() {
+    private void onChildAccountStatusAvailable(boolean isChild) {
+        mChildAccountStatusSupplier.removeObserver(mChildAccountStatusObserver);
         checkWhetherInitialLoadCompleted(FullscreenSigninLoadPoint.CHILD_STATUS_LOAD);
     }
 
@@ -294,7 +301,7 @@ class FullscreenSigninMediatorLegacy
         // spinner.
         if (!areAccountsLoaded()) return;
 
-        if (mDelegate.getChildAccountStatusSupplier().get() != null
+        if (mChildAccountStatusSupplier.get() != null
                 && mDelegate.getPolicyLoadListener().get() != null
                 && !mInitialLoadCompleted) {
             mInitialLoadCompleted = true;

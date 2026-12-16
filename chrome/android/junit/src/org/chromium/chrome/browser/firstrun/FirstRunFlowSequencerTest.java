@@ -25,8 +25,11 @@ import org.robolectric.Robolectric;
 import org.robolectric.android.controller.ActivityController;
 
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.base.supplier.OneshotSupplierImpl;
+import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Feature;
@@ -43,6 +46,9 @@ import org.chromium.components.signin.AccountManagerFacadeProvider;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.components.sync.SyncService;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Tests FirstRunFlowSequencer which contains the core logic of what should be shown during the
@@ -74,30 +80,29 @@ public class FirstRunFlowSequencerTest {
         }
     }
 
-    private static class TestFirstRunFlowSequencer extends FirstRunFlowSequencer {
+    private class TestFirstRunFlowSequencer extends FirstRunFlowSequencer {
         public Bundle bundle;
         public boolean calledOnFlowIsKnown;
+        public int onFlowIsKnownCount;
+        public boolean isChild;
 
         public TestFirstRunFlowSequencer(
                 Activity activity, OneshotSupplier<ProfileProvider> profileSupplier) {
-            this(
-                    activity,
-                    profileSupplier,
-                    new ChildAccountStatusSupplier(
-                            AccountManagerFacadeProvider.getInstance(),
-                            new AppRestrictionSupplier()));
+            this(activity, profileSupplier, createChildAccountStatusSupplier());
         }
 
         public TestFirstRunFlowSequencer(
                 Activity activity,
                 OneshotSupplier<ProfileProvider> profileSupplier,
-                OneshotSupplier<Boolean> childAccountStatusSupplier) {
+                MonotonicObservableSupplier<Boolean> childAccountStatusSupplier) {
             super(profileSupplier, childAccountStatusSupplier);
         }
 
         @Override
         public void onFlowIsKnown(boolean isChild) {
             calledOnFlowIsKnown = true;
+            onFlowIsKnownCount++;
+            this.isChild = isChild;
             Bundle freProperties = new Bundle();
             updateFirstRunProperties(freProperties);
             bundle = freProperties;
@@ -107,6 +112,8 @@ public class FirstRunFlowSequencerTest {
     @Mock private IdentityManager mIdentityManagerMock;
     @Mock private SyncService mSyncServiceMock;
     @Mock private HistorySyncHelper mHistorySyncHelperMock;
+
+    private final List<ChildAccountStatusSupplier> mChildAccountStatusSuppliers = new ArrayList<>();
 
     private ActivityController<Activity> mActivityController;
     private Activity mActivity;
@@ -134,7 +141,19 @@ public class FirstRunFlowSequencerTest {
 
     @After
     public void tearDown() {
+        for (ChildAccountStatusSupplier supplier : mChildAccountStatusSuppliers) {
+            supplier.destroy();
+        }
+        mChildAccountStatusSuppliers.clear();
         mActivityController.pause().stop().destroy();
+    }
+
+    private ChildAccountStatusSupplier createChildAccountStatusSupplier() {
+        ChildAccountStatusSupplier supplier =
+                new ChildAccountStatusSupplier(
+                        AccountManagerFacadeProvider.getInstance(), new AppRestrictionSupplier());
+        mChildAccountStatusSuppliers.add(supplier);
+        return supplier;
     }
 
     private void setDelegateFactory(boolean shouldShowSearchEnginePage) {
@@ -380,7 +399,8 @@ public class FirstRunFlowSequencerTest {
     @Feature({"FirstRun"})
     public void testDestroyCancelsPendingChildAccountStatusCallback() {
         setDelegateFactory(false);
-        OneshotSupplierImpl<Boolean> childAccountStatusSupplier = new OneshotSupplierImpl<>();
+        SettableMonotonicObservableSupplier<Boolean> childAccountStatusSupplier =
+                ObservableSuppliers.createMonotonic();
         TestFirstRunFlowSequencer sequencer =
                 new TestFirstRunFlowSequencer(
                         mActivity, mProfileSupplier, childAccountStatusSupplier);
@@ -395,5 +415,28 @@ public class FirstRunFlowSequencerTest {
         // After destroy(), fulfilling the pending childAccountStatusSupplier must not invoke
         // onFlowIsKnown().
         assertFalse(sequencer.calledOnFlowIsKnown);
+    }
+
+    @Test
+    @Feature({"FirstRun"})
+    public void testChildAccountStatusSecondEmissionIgnored() {
+        setDelegateFactory(false);
+        SettableMonotonicObservableSupplier<Boolean> childAccountStatusSupplier =
+                ObservableSuppliers.createMonotonic();
+        TestFirstRunFlowSequencer sequencer =
+                new TestFirstRunFlowSequencer(
+                        mActivity, mProfileSupplier, childAccountStatusSupplier);
+        sequencer.start();
+        childAccountStatusSupplier.set(false);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertEquals(0, childAccountStatusSupplier.getObserverCount());
+        assertEquals(1, sequencer.onFlowIsKnownCount);
+        assertFalse(sequencer.isChild);
+
+        childAccountStatusSupplier.set(true);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertEquals(1, sequencer.onFlowIsKnownCount);
+        assertFalse(sequencer.isChild);
+        assertFalse(sequencer.bundle.getBoolean(FirstRunActivityBase.SHOW_HISTORY_SYNC_PAGE));
     }
 }

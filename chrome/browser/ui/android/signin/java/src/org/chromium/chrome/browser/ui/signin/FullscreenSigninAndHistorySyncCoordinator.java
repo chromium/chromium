@@ -16,6 +16,7 @@ import android.widget.FrameLayout;
 
 import org.chromium.base.Promise;
 import org.chromium.base.metrics.RecordHistogram;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.annotations.EnsuresNonNull;
 import org.chromium.build.annotations.NullMarked;
@@ -64,7 +65,7 @@ public final class FullscreenSigninAndHistorySyncCoordinator extends SigninAndHi
         OneshotSupplier<Boolean> getPolicyLoadListener();
 
         /** Returns the supplier that supplies child account status. */
-        OneshotSupplier<Boolean> getChildAccountStatusSupplier();
+        MonotonicObservableSupplier<Boolean> getChildAccountStatusSupplier();
 
         /**
          * Returns the promise that provides information about native initialization. Callers can
@@ -334,7 +335,7 @@ public final class FullscreenSigninAndHistorySyncCoordinator extends SigninAndHi
     }
 
     @Override
-    public OneshotSupplier<Boolean> getChildAccountStatusSupplier() {
+    public MonotonicObservableSupplier<Boolean> getChildAccountStatusSupplier() {
         return mDelegate.getChildAccountStatusSupplier();
     }
 

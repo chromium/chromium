@@ -13,6 +13,7 @@ import androidx.annotation.MainThread;
 import androidx.annotation.StringRes;
 
 import org.chromium.base.Promise;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -113,7 +114,7 @@ public class FullscreenSigninCoordinator implements IdentityManager.Observer {
         OneshotSupplier<Boolean> getPolicyLoadListener();
 
         /** Returns the supplier that supplies child account status. */
-        OneshotSupplier<Boolean> getChildAccountStatusSupplier();
+        MonotonicObservableSupplier<Boolean> getChildAccountStatusSupplier();
 
         /**
          * Returns the promise that provides information about native initialization. Callers can

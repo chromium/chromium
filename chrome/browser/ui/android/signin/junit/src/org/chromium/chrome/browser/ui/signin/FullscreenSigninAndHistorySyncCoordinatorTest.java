@@ -29,7 +29,9 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.Promise;
+import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
+import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -97,8 +99,8 @@ public class FullscreenSigninAndHistorySyncCoordinatorTest {
     private final OneshotSupplierImpl<ProfileProvider> mProfileSupplier =
             new OneshotSupplierImpl<>();
     private final OneshotSupplierImpl<Boolean> mPolicyLoadListener = new OneshotSupplierImpl<>();
-    private final OneshotSupplierImpl<Boolean> mChildAccountStatusSupplier =
-            new OneshotSupplierImpl<>();
+    private final SettableMonotonicObservableSupplier<Boolean> mChildAccountStatusSupplier =
+            ObservableSuppliers.createMonotonic();
     private final Promise<Void> mNativeInitializationPromise = new Promise<>();
 
     private Activity mActivity;

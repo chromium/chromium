@@ -68,7 +68,9 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.Callback;
 import org.chromium.base.Promise;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
+import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.params.ParameterAnnotations;
 import org.chromium.base.test.params.ParameterizedRunner;
 import org.chromium.base.test.transit.ViewElement;
@@ -162,7 +164,7 @@ public class SigninFirstRunFragmentTest {
     @Mock private ExternalAuthUtils mExternalAuthUtilsMock;
     @Mock private FirstRunPageDelegate mFirstRunPageDelegateMock;
     @Mock private PolicyLoadListener mPolicyLoadListenerMock;
-    @Mock private OneshotSupplierImpl<Boolean> mChildAccountStatusListenerMock;
+    private SettableMonotonicObservableSupplier<Boolean> mChildAccountStatusSupplier;
     @Mock private SigninManager mSigninManagerMock;
     @Captor private ArgumentCaptor<Callback<Boolean>> mCallbackCaptor;
     @Mock private PrivacyPreferencesManagerImpl mPrivacyPreferencesManagerMock;
@@ -207,9 +209,10 @@ public class SigninFirstRunFragmentTest {
 
         when(mPolicyLoadListenerMock.get()).thenReturn(false);
         when(mFirstRunPageDelegateMock.getPolicyLoadListener()).thenReturn(mPolicyLoadListenerMock);
-        when(mChildAccountStatusListenerMock.get()).thenReturn(false);
+        mChildAccountStatusSupplier =
+                ThreadUtils.runOnUiThreadBlocking(() -> ObservableSuppliers.createMonotonic(false));
         when(mFirstRunPageDelegateMock.getChildAccountStatusSupplier())
-                .thenReturn(mChildAccountStatusListenerMock);
+                .thenReturn(mChildAccountStatusSupplier);
         when(mFirstRunPageDelegateMock.isLaunchedFromCct()).thenReturn(false);
 
         OneshotSupplierImpl<ProfileProvider> profileSupplier =
@@ -1500,20 +1503,16 @@ public class SigninFirstRunFragmentTest {
     @Restriction({DeviceRestriction.RESTRICTION_TYPE_NON_AUTO})
     public void testFragmentWhenChildStatusIsLoadedAfterNativeAndPolicyAndAccounts() {
         mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
-        when(mChildAccountStatusListenerMock.get()).thenReturn(null);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mChildAccountStatusSupplier = ObservableSuppliers.createMonotonic();
+                });
+        when(mFirstRunPageDelegateMock.getChildAccountStatusSupplier())
+                .thenReturn(mChildAccountStatusSupplier);
         launchActivityWithFragment();
         checkFragmentWhenLoading();
 
-        // TODO(crbug.com/40232416): Use OneshotSupplierImpl instead.
-        when(mChildAccountStatusListenerMock.get()).thenReturn(false);
-        verify(mChildAccountStatusListenerMock, atLeastOnce())
-                .onAvailable(mCallbackCaptor.capture());
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    for (Callback<Boolean> callback : mCallbackCaptor.getAllValues()) {
-                        callback.onResult(false);
-                    }
-                });
+        ThreadUtils.runOnUiThreadBlocking(() -> mChildAccountStatusSupplier.set(false));
 
         checkFragmentWithSelectedAccount(
                 TestAccounts.ACCOUNT1, FullscreenSigninLoadPoint.CHILD_STATUS_LOAD);

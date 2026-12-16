@@ -53,7 +53,9 @@ import org.robolectric.shadows.ShadowToast;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.Promise;
+import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
+import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRule;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -154,7 +156,8 @@ public class FullscreenSigninMediatorTest {
     private final OneshotSupplierImpl<ProfileProvider> mProfileSupplier =
             new OneshotSupplierImpl<>();
     private OneshotSupplierImpl<Boolean> mPolicyLoadListener = new OneshotSupplierImpl<>();
-    private OneshotSupplierImpl<Boolean> mChildAccountStatusSupplier = new OneshotSupplierImpl<>();
+    private SettableMonotonicObservableSupplier<Boolean> mChildAccountStatusSupplier =
+            ObservableSuppliers.createMonotonic();
     private final Promise<Void> mNativeInitializationPromise = new Promise<>();
     private final FakeProfileAttributesStorage mProfileAttributesStorage =
             new FakeProfileAttributesStorage();
@@ -326,7 +329,7 @@ public class FullscreenSigninMediatorTest {
     @Test
     public void testInitialLoadWaitsForChildAccountStatusLoad() {
         mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
-        mChildAccountStatusSupplier = new OneshotSupplierImpl<>();
+        mChildAccountStatusSupplier = ObservableSuppliers.createMonotonic();
         when(mDelegateMock.getChildAccountStatusSupplier()).thenReturn(mChildAccountStatusSupplier);
 
         createMediator();
