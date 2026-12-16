@@ -492,8 +492,7 @@ public class FindToolbarTabletUnitTest {
     private View setUpFindToolbarForInteraction(String previousFindText) {
         setUpCurrentTab();
         FindInPageBridgeJni.setInstanceForTesting(mFindInPageBridgeJni);
-        when(mFindInPageBridgeJni.init(any(), any()))
-                .thenAnswer(inv -> JniUniquePtr.createForTesting(1L));
+        when(mFindInPageBridgeJni.init(any())).thenAnswer(inv -> JniUniquePtr.createForTesting(1L));
         when(mFindInPageBridgeJni.getPreviousFindText(any())).thenReturn(previousFindText);
         when(mTabModelSelector.getCurrentTabModelSupplier())
                 .thenReturn(ObservableSuppliers.createMonotonic());

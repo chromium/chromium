@@ -119,7 +119,7 @@ public class FakeExtensionActionsBridge {
 
         @Override
         public JniUniquePtr<ExtensionActionsBridge.NativeExtensionActionsBridge> init(
-                ExtensionActionsBridge bridge, JniPtr<NativeBrowserWindowInterface> browserWindow) {
+                JniPtr<NativeBrowserWindowInterface> browserWindow) {
             // Use the bridge ID as the fake native bridge pointer.
             return JniUniquePtr.createForTesting(allocateBridgeId(browserWindow));
         }

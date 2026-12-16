@@ -31,8 +31,7 @@ public class ExtensionActionsBridge implements Destroyable {
 
     public ExtensionActionsBridge(ChromeAndroidTask task, Profile profile) {
         mNative =
-                ExtensionActionsBridgeJni.get()
-                        .init(this, task.getOrCreateNativeBrowserWindow(profile));
+                ExtensionActionsBridgeJni.get().init(task.getOrCreateNativeBrowserWindow(profile));
     }
 
     @Override
@@ -45,6 +44,6 @@ public class ExtensionActionsBridge implements Destroyable {
     interface Natives {
 
         JniUniquePtr<NativeExtensionActionsBridge> init(
-                ExtensionActionsBridge bridge, JniPtr<NativeBrowserWindowInterface> browserWindow);
+                JniPtr<NativeBrowserWindowInterface> browserWindow);
     }
 }

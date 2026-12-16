@@ -80,7 +80,7 @@ public abstract class ContextualSearchContext {
 
     /** Constructs a context that tracks the selection and some amount of page content. */
     ContextualSearchContext() {
-        mNativePointer = ContextualSearchContextJni.get().init(this);
+        mNativePointer = ContextualSearchContextJni.get().init();
         mHasSetResolveProperties = false;
     }
 
@@ -441,7 +441,7 @@ public abstract class ContextualSearchContext {
 
     @NativeMethods
     interface Natives {
-        JniUniquePtr<NativeContextualSearchContext> init(ContextualSearchContext self);
+        JniUniquePtr<NativeContextualSearchContext> init();
 
         void setResolveProperties(
                 JniPtr<NativeContextualSearchContext> self,

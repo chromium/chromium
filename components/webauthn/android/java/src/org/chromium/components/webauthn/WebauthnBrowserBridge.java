@@ -304,15 +304,14 @@ public class WebauthnBrowserBridge {
         if (mNativeWebauthnBrowserBridge == null) {
             log(TAG, "prepareNativeBrowserBridgeIfRequired");
             mNativeWebauthnBrowserBridge =
-                    WebauthnBrowserBridgeJni.get().createNativeWebauthnBrowserBridge(this);
+                    WebauthnBrowserBridgeJni.get().createNativeWebauthnBrowserBridge();
         }
     }
 
     @NativeMethods
     public interface Natives {
         // Native methods are implemented in webauthn_browser_bridge.cc.
-        JniUniquePtr<NativeWebauthnBrowserBridge> createNativeWebauthnBrowserBridge(
-                WebauthnBrowserBridge self);
+        JniUniquePtr<NativeWebauthnBrowserBridge> createNativeWebauthnBrowserBridge();
 
         void onCredentialsDetailsListReceived(
                 JniPtr<NativeWebauthnBrowserBridge> self,

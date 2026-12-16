@@ -23,7 +23,6 @@ namespace thin_webview::android {
 
 static jni_zero::JniUniquePtr<ThinWebView> JNI_ThinWebViewImpl_Init(
     JNIEnv* env,
-    const JavaRef<jobject>& obj,
     const JavaRef<jobject>& jcompositor_view,
     const JavaRef<jobject>& jwindow_android) {
   CompositorView* compositor_view =

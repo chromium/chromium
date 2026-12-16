@@ -67,7 +67,6 @@ void FindInPageBridge::ActivateFindInPageResultForAccessibility(JNIEnv* env) {
 // static
 static jni_zero::JniUniquePtr<FindInPageBridge> JNI_FindInPageBridge_Init(
     JNIEnv* env,
-    const JavaRef<jobject>& self,
     const JavaRef<jobject>& j_web_contents) {
   return jni_zero::MakeUnique<FindInPageBridge>(j_web_contents);
 }

@@ -100,9 +100,7 @@ void OnHybridAssertionInvoked(
 }
 
 static jni_zero::JniUniquePtr<WebauthnBrowserBridge>
-JNI_WebauthnBrowserBridge_CreateNativeWebauthnBrowserBridge(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& jbridge) {
+JNI_WebauthnBrowserBridge_CreateNativeWebauthnBrowserBridge(JNIEnv* env) {
   return jni_zero::MakeUnique<WebauthnBrowserBridge>();
 }
 

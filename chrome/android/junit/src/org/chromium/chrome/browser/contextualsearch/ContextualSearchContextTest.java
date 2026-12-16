@@ -53,7 +53,7 @@ public class ContextualSearchContextTest {
     @Before
     public void setup() {
         ContextualSearchContextJni.setInstanceForTesting(mContextJniMock);
-        when(mContextJniMock.init(any())).thenReturn(mFakeNativeContext);
+        when(mContextJniMock.init()).thenReturn(mFakeNativeContext);
         mDidSelectionChange = false;
         mContext = new ContextualSearchContextForTest();
     }

@@ -141,8 +141,7 @@ public class ThinWebViewImpl extends FrameLayout implements ThinWebView {
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         addView(mCompositorView.getView(), layoutParams);
 
-        mNativeThinWebViewImpl =
-                ThinWebViewImplJni.get().init(this, mCompositorView, mWindowAndroid);
+        mNativeThinWebViewImpl = ThinWebViewImplJni.get().init(mCompositorView, mWindowAndroid);
     }
 
     @Override
@@ -251,7 +250,7 @@ public class ThinWebViewImpl extends FrameLayout implements ThinWebView {
     @NativeMethods
     interface Natives {
         JniUniquePtr<NativeThinWebView> init(
-                ThinWebViewImpl self, CompositorView compositorView, WindowAndroid windowAndroid);
+                CompositorView compositorView, WindowAndroid windowAndroid);
 
         void setWebContents(
                 JniPtr<NativeThinWebView> self,

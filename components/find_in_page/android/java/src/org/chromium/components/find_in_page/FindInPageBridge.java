@@ -25,7 +25,7 @@ public class FindInPageBridge {
 
     public FindInPageBridge(WebContents webContents) {
         assert webContents != null;
-        mNativeFindInPageBridge = FindInPageBridgeJni.get().init(this, webContents);
+        mNativeFindInPageBridge = FindInPageBridgeJni.get().init(webContents);
     }
 
     /** Destroys this instance so no further calls can be executed. */
@@ -81,7 +81,7 @@ public class FindInPageBridge {
 
     @NativeMethods
     public interface Natives {
-        JniUniquePtr<NativeFindInPageBridge> init(FindInPageBridge self, WebContents webContents);
+        JniUniquePtr<NativeFindInPageBridge> init(WebContents webContents);
 
         void startFinding(
                 JniPtr<NativeFindInPageBridge> self,

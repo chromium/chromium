@@ -70,8 +70,7 @@ void NativeContextualSearchContext::SetTranslationLanguages(
 // Java wrapper boilerplate
 
 static jni_zero::JniUniquePtr<NativeContextualSearchContext>
-JNI_ContextualSearchContext_Init(JNIEnv* env,
-                                 const base::android::JavaRef<jobject>& obj) {
+JNI_ContextualSearchContext_Init(JNIEnv* env) {
   return jni_zero::MakeUnique<NativeContextualSearchContext>();
 }
 
