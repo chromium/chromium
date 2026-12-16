@@ -13,6 +13,7 @@
 #include "base/strings/strcat.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/gmock_move_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
@@ -36,6 +37,7 @@
 #include "components/enterprise/browser/reporting/report_generator.h"
 #include "components/enterprise/browser/reporting/report_request.h"
 #include "components/enterprise/browser/reporting/reporting_features.h"
+#include "components/enterprise/browser/reporting/security_signals_service.h"
 #include "components/enterprise/isolated_mode/isolated_mode_features.h"
 #include "components/policy/core/common/cloud/mock_cloud_policy_client.h"
 #include "components/prefs/pref_service.h"
@@ -1163,11 +1165,20 @@ class EnabledProfileSecuritySignalsReportSchedulerTest
   }
 
   // Creates a profile for which only security signals reporting is enabled.
-  TestingProfile* CreateSignalsOnlyProfile(
+  TestingProfile* CreateSignalsOnlyProfile() {
+    TestingProfile* profile = profile_manager_.CreateTestingProfile("profile");
+    SetCloudProfileReportingPolicy(profile, false);
+    SetUserSecuritySignalsPolicy(profile, /*enabled=*/true);
+    return profile;
+  }
+
+  // Creates a profile for which status reporting and security signals
+  // reporting are enabled.
+  TestingProfile* CreateStatusAndSignalsProfile(
       TestingProfile::TestingFactories factories = {}) {
     TestingProfile* profile =
         profile_manager_.CreateTestingProfile("profile", std::move(factories));
-    SetCloudProfileReportingPolicy(profile, false);
+    SetCloudProfileReportingPolicy(profile, true);
     SetUserSecuritySignalsPolicy(profile, /*enabled=*/true);
     return profile;
   }
@@ -1194,17 +1205,16 @@ class EnabledProfileSecuritySignalsReportSchedulerTest
     return cert_selectors;
   }
 
-  // Starts the profile-opened report, stops the scheduler while it is in
-  // flight, and triggers a manual report, verifying both callbacks arrive.
+  // Starts the profile-opened report, then disables status reporting while it
+  // is in flight and verifies a replacement report starts immediately.
   template <typename Callback>
-  void AbandonStartupReportAndStartManualReport(
-      const std::vector<Callback>& callbacks,
-      base::test::TestFuture<void>& manual_report_future) {
+  void StartReportThenDisableStatusReporting(
+      TestingProfile* profile,
+      const std::vector<Callback>& callbacks) {
     task_environment_.FastForwardBy(base::TimeDelta());
     ASSERT_EQ(callbacks.size(), 1u);
 
-    scheduler_->OnDMTokenUpdated();
-    scheduler_->UploadReport(manual_report_future.GetCallback());
+    SetCloudProfileReportingPolicy(profile, false);
     ASSERT_EQ(callbacks.size(), 2u);
   }
 
@@ -1248,6 +1258,19 @@ class EnabledProfileSecuritySignalsReportSchedulerTest
     return ReportGenerationConfig(trigger, ReportType::kProfileReport,
                                   security_signals_mode,
                                   /*use_cookies=*/false);
+  }
+
+  // Triggers a security signals report, as the user security signals service
+  // does periodically.
+  void TriggerSecurityReport() {
+    auto* delegate = scheduler_->GetDelegateForTesting();
+#if BUILDFLAG(IS_ANDROID)
+    static_cast<ReportSchedulerAndroid*>(delegate)->OnReportEventTriggered(
+        SecurityReportTrigger::kTimer);
+#else
+    static_cast<ReportSchedulerDesktop*>(delegate)->OnReportEventTriggered(
+        SecurityReportTrigger::kTimer);
+#endif  // BUILDFLAG(IS_ANDROID)
   }
 };
 
@@ -1665,15 +1688,7 @@ TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
 
   CreateSchedulerForProfileReporting(profile);
 
-  // Trigger security report via delegate callback.
-  auto* delegate = scheduler_->GetDelegateForTesting();
-#if BUILDFLAG(IS_ANDROID)
-  static_cast<ReportSchedulerAndroid*>(delegate)->OnReportEventTriggered(
-      SecurityReportTrigger::kTimer);
-#else
-  static_cast<ReportSchedulerDesktop*>(delegate)->OnReportEventTriggered(
-      SecurityReportTrigger::kTimer);
-#endif
+  TriggerSecurityReport();
 
   EXPECT_NE(scheduler_->GetActiveTriggerForTesting(),
             ReportTrigger::kTriggerSecurity);
@@ -2199,8 +2214,8 @@ TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
   task_environment_.FastForwardBy(base::TimeDelta());
   ASSERT_EQ(GetLastUploadedCertificatesCount(), 2);
 
-  // The scheduler is stopped whenever status reporting is disabled, which is
-  // always the case for signals-only profiles. The signals are kept as long as
+  // Status reporting is always disabled for signals-only profiles, so a DM
+  // token update stops status reporting. The signals are kept as long as
   // signals reporting is enabled.
   scheduler_->OnDMTokenUpdated();
   EXPECT_EQ(GetLastUploadedCertificatesCount(), 2);
@@ -2212,9 +2227,10 @@ TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
   EXPECT_FALSE(scheduler_->GetLastUploadedSignals());
 }
 
-// Tests that a report whose generation was abandoned when the scheduler stopped
-// is not uploaded in place of the next report when it completes first
-// (b:585266806).
+// Tests that disabling status reporting stops the status reports, including the
+// one in progress, and that a signals-only report replaces the latter. The
+// abandoned report is dropped when it completes first, instead of being
+// uploaded in place of the signals-only report (b:585266806, b:597359180).
 TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
        StaleReportFromBeforeStopIsNotUploadedForNextReport) {
   std::vector<ChromeProfileRequestGenerator::ReportCallback>
@@ -2222,15 +2238,26 @@ TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
   EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
       .Times(2)
       .WillRepeatedly(CaptureCallback<0>(generator_callbacks));
+  // Only the signals-only report is uploaded.
   ExpectUploadWithStatus(ProfileReportConfig(ReportTrigger::kTriggerSecurity,
                                              SecuritySignalsMode::kSignalsOnly),
                          ReportUploader::kSuccess);
 
-  CreateSchedulerForSignalsOnlyProfile();
+  TestingProfile* profile = CreateStatusAndSignalsProfile();
+  CreateSchedulerForProfileReporting(profile);
+  EXPECT_TRUE(scheduler_->IsNextReportScheduledForTesting());
 
+  // The profile-opened report, with status data and signals, starts being
+  // generated, then status reporting is disabled. The periodic report stops,
+  // a signals-only report replaces the one in progress, and a manual upload
+  // waits for the signals-only report.
+  ASSERT_NO_FATAL_FAILURE(
+      StartReportThenDisableStatusReporting(profile, generator_callbacks));
+  EXPECT_FALSE(scheduler_->IsNextReportScheduledForTesting());
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerSecurity);
   base::test::TestFuture<void> manual_report_future;
-  ASSERT_NO_FATAL_FAILURE(AbandonStartupReportAndStartManualReport(
-      generator_callbacks, manual_report_future));
+  scheduler_->UploadReport(manual_report_future.GetCallback());
 
   // The abandoned report completes first. It is dropped, and the scheduler
   // keeps waiting for the new report.
@@ -2240,21 +2267,23 @@ TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
             ReportTrigger::kTriggerSecurity);
   EXPECT_FALSE(manual_report_future.IsReady());
 
-  // The new report is uploaded once generated.
+  // The new report is uploaded once generated, and no status report is
+  // scheduled.
   std::move(generator_callbacks[1])
       .Run(CreateProfileRequestWithCertificates(/*certificates_count=*/2));
   EXPECT_TRUE(manual_report_future.IsReady());
   EXPECT_EQ(GetLastUploadedCertificatesCount(), 2);
+  EXPECT_FALSE(scheduler_->IsNextReportScheduledForTesting());
   EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
             ReportTrigger::kTriggerNone);
 }
 
-// Tests that a challenge fetched for a report that was abandoned when the
-// scheduler stopped does not start a second generation for the next report
-// (b:585266806).
+// Tests that a challenge fetched for a report that was abandoned when status
+// reporting was disabled does not start a second generation for the next
+// report (b:585266806).
 TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
        StaleChallengeFromBeforeStopIsDropped) {
-  TestingProfile* profile = CreateSignalsOnlyProfile();
+  TestingProfile* profile = CreateStatusAndSignalsProfile();
   base::ListValue cert_selectors =
       SetClientCertificatesSelectorsPolicy(profile);
 
@@ -2265,9 +2294,8 @@ TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
       .WillRepeatedly(CaptureCallback<0>(challenge_callbacks));
   CreateSchedulerForProfileReporting(profile);
 
-  base::test::TestFuture<void> manual_report_future;
-  ASSERT_NO_FATAL_FAILURE(AbandonStartupReportAndStartManualReport(
-      challenge_callbacks, manual_report_future));
+  ASSERT_NO_FATAL_FAILURE(
+      StartReportThenDisableStatusReporting(profile, challenge_callbacks));
 
   // Only the new report is generated and uploaded, with its own challenge.
   EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
@@ -2286,6 +2314,170 @@ TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
       .Run(policy::DM_STATUS_SUCCESS, CreateChallengeResponse("new_challenge"));
   task_environment_.FastForwardBy(base::TimeDelta());
 
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+}
+
+// Tests that a DM token update lets a signals-only report in progress complete,
+// along with the manual upload waiting for it (b:597359180). On iOS, the DM
+// token is updated every time policies are loaded.
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       DMTokenUpdateKeepsSignalsOnlyReport) {
+  ChromeProfileRequestGenerator::ReportCallback generator_callback;
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(MoveArg<0>(&generator_callback));
+  ExpectUploadWithStatus(
+      ProfileReportConfig(ReportTrigger::kTriggerProfileOpened,
+                          SecuritySignalsMode::kSignalsOnly),
+      ReportUploader::kSuccess);
+
+  CreateSchedulerForSignalsOnlyProfile();
+
+  // The profile-opened report starts being generated, and a manual upload
+  // waits for it.
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(generator_callback);
+  base::test::TestFuture<void> manual_report_future;
+  scheduler_->UploadReport(manual_report_future.GetCallback());
+
+  // The DM token is updated while the report is being generated.
+  scheduler_->OnDMTokenUpdated();
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerProfileOpened);
+  EXPECT_FALSE(manual_report_future.IsReady());
+
+  // The report is uploaded once generated.
+  std::move(generator_callback)
+      .Run(CreateProfileRequestWithCertificates(/*certificates_count=*/2));
+  EXPECT_TRUE(manual_report_future.IsReady());
+  EXPECT_EQ(GetLastUploadedCertificatesCount(), 2);
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+}
+
+// Tests that a DM token update during the challenge fetch of a signals-only
+// report lets the report complete with that challenge (b:597359180).
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       DMTokenUpdateDuringChallengeFetchKeepsSignalsOnlyReport) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  base::ListValue cert_selectors =
+      SetClientCertificatesSelectorsPolicy(profile);
+
+  policy::CloudPolicyClient::GenerateChromeProfileChallengeCallback
+      challenge_callback;
+  EXPECT_CALL(*client_, GenerateChromeProfileChallenge(_))
+      .WillOnce(MoveArg<0>(&challenge_callback));
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()));
+  ExpectUploadWithStatus(
+      ReportGenerationConfig(
+          ReportTrigger::kTriggerProfileOpened, ReportType::kProfileReport,
+          SecuritySignalsMode::kSignalsOnly,
+          /*use_cookies=*/false, "challenge", std::move(cert_selectors)),
+      ReportUploader::kSuccess);
+
+  CreateSchedulerForProfileReporting(profile);
+
+  // The profile-opened report starts fetching a challenge.
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(challenge_callback);
+
+  // The DM token is updated while the challenge is being fetched.
+  scheduler_->OnDMTokenUpdated();
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerProfileOpened);
+
+  // The report is generated and uploaded with the challenge.
+  std::move(challenge_callback)
+      .Run(policy::DM_STATUS_SUCCESS, CreateChallengeResponse("challenge"));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+}
+
+// Tests that a DM token update while the upload of a signals-only report waits
+// to be retried lets the retry regenerate and upload the report (b:597359180).
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       DMTokenUpdateDuringRetryKeepsSignalsOnlyReport) {
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .Times(2)
+      .WillRepeatedly(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()));
+  // The first upload attempt doesn't complete: it waits to be retried.
+  EXPECT_CALL(*uploader_,
+              SetRequestAndUpload(
+                  ProfileReportConfig(ReportTrigger::kTriggerProfileOpened,
+                                      SecuritySignalsMode::kSignalsOnly),
+                  _, _));
+
+  CreateSchedulerForSignalsOnlyProfile();
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(uploader_->HasListener(scheduler_.get()));
+
+  // The DM token is updated before the upload is retried.
+  scheduler_->OnDMTokenUpdated();
+  ASSERT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerProfileOpened);
+
+  // The retry regenerates the report and uploads it.
+  ExpectUploadWithStatus(
+      ReportGenerationConfig(
+          ReportTrigger::kTriggerProfileOpened, ReportType::kProfileReport,
+          SecuritySignalsMode::kSignalsOnly,
+          /*use_cookies=*/false, std::nullopt, base::ListValue(),
+          /*is_retrying=*/true),
+      ReportUploader::kSuccess);
+  uploader_->NotifyReportWillRetry(ProfileReportConfig(
+      ReportTrigger::kTriggerProfileOpened, SecuritySignalsMode::kSignalsOnly));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+}
+
+// Tests that disabling status reporting lets a signals-only report in progress
+// complete, and that a manual upload requested before keeps waiting for it
+// (b:597359180).
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       DisablingStatusReportingKeepsSignalsOnlyReport) {
+  ChromeProfileRequestGenerator::ReportCallback security_generator_callback;
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()))
+      .WillOnce(MoveArg<0>(&security_generator_callback));
+  ExpectUploadWithStatus(
+      ProfileReportConfig(ReportTrigger::kTriggerProfileOpened,
+                          SecuritySignalsMode::kSignalsAttached),
+      ReportUploader::kSuccess);
+
+  TestingProfile* profile = CreateStatusAndSignalsProfile();
+  CreateSchedulerForProfileReporting(profile);
+
+  // The profile-opened report, with status data and signals, is uploaded.
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  // A signals-only report starts being generated, and a manual upload is
+  // requested meanwhile.
+  auto second_uploader = std::make_unique<MockReportUploader>();
+  EXPECT_CALL(*second_uploader,
+              SetRequestAndUpload(
+                  ProfileReportConfig(ReportTrigger::kTriggerSecurity,
+                                      SecuritySignalsMode::kSignalsOnly),
+                  _, _))
+      .WillOnce(RunOnceCallback<2>(ReportUploader::kSuccess));
+  scheduler_->QueueReportUploaderForTesting(std::move(second_uploader));
+  TriggerSecurityReport();
+  ASSERT_TRUE(security_generator_callback);
+  base::test::TestFuture<void> manual_report_future;
+  scheduler_->UploadReport(manual_report_future.GetCallback());
+
+  // Status reporting is disabled. The signals-only report goes on, and the
+  // manual upload keeps waiting for it.
+  SetCloudProfileReportingPolicy(profile, false);
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerSecurity);
+  EXPECT_FALSE(manual_report_future.IsReady());
+
+  // The signals-only report is uploaded once generated.
+  std::move(security_generator_callback)
+      .Run(CreateProfileRequestWithCertificates(/*certificates_count=*/1));
   EXPECT_TRUE(manual_report_future.IsReady());
   EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
             ReportTrigger::kTriggerNone);
@@ -2304,12 +2496,13 @@ class RequestGeneratorProfileSecuritySignalsReportSchedulerTest
     EnabledProfileSecuritySignalsReportSchedulerTest::TearDown();
   }
 
-  // Creates a profile for which only security signals reporting is enabled,
-  // and a scheduler for it that uses a real request generator.
-  void CreateSchedulerWithRequestGeneratorForSignalsOnlyProfile() {
-    TestingProfile* profile =
-        CreateSignalsOnlyProfile(IdentityTestEnvironmentProfileAdaptor::
-                                     GetIdentityTestEnvironmentFactories());
+  // Creates a profile for which status reporting and security signals
+  // reporting are enabled, and a scheduler for it that uses a real request
+  // generator.
+  TestingProfile* CreateSchedulerWithRequestGenerator() {
+    TestingProfile* profile = CreateStatusAndSignalsProfile(
+        IdentityTestEnvironmentProfileAdaptor::
+            GetIdentityTestEnvironmentFactories());
 
     // The mock request generator is not used.
     profile_request_generator_ = nullptr;
@@ -2318,6 +2511,7 @@ class RequestGeneratorProfileSecuritySignalsReportSchedulerTest
         profile, std::make_unique<ChromeProfileRequestGenerator>(
                      profile->GetPath(), &report_delegate_factory_,
                      &signals_aggregator_));
+    return profile;
   }
 
   ::testing::StrictMock<device_signals::MockSignalsAggregator>
@@ -2325,9 +2519,9 @@ class RequestGeneratorProfileSecuritySignalsReportSchedulerTest
 };
 
 // Regression test for b:585266806: a report whose generation was abandoned when
-// the scheduler stopped completes, after device attestation, while the next
-// report is being uploaded. It must be dropped instead of being handed to the
-// busy uploader.
+// status reporting was disabled completes, after device attestation, while the
+// signals-only report that replaced it is being uploaded. It must be dropped
+// instead of being handed to the busy uploader.
 TEST_F(RequestGeneratorProfileSecuritySignalsReportSchedulerTest,
        StaleReportFromBeforeStopIsDroppedDuringNextUpload) {
   std::vector<device_signals::SignalsAggregator::GetSignalsCallback>
@@ -2336,11 +2530,10 @@ TEST_F(RequestGeneratorProfileSecuritySignalsReportSchedulerTest,
       .Times(2)
       .WillRepeatedly(CaptureCallback<1>(signals_callbacks));
 
-  CreateSchedulerWithRequestGeneratorForSignalsOnlyProfile();
+  TestingProfile* profile = CreateSchedulerWithRequestGenerator();
 
-  base::test::TestFuture<void> manual_report_future;
-  ASSERT_NO_FATAL_FAILURE(AbandonStartupReportAndStartManualReport(
-      signals_callbacks, manual_report_future));
+  ASSERT_NO_FATAL_FAILURE(
+      StartReportThenDisableStatusReporting(profile, signals_callbacks));
 
   // The new report is generated first, and its upload starts.
   ReportUploader::ReportCallback upload_callback;
@@ -2357,11 +2550,9 @@ TEST_F(RequestGeneratorProfileSecuritySignalsReportSchedulerTest,
       .Run(device_signals::SignalsAggregationResponse());
   EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
             ReportTrigger::kTriggerSecurity);
-  EXPECT_FALSE(manual_report_future.IsReady());
 
   // The upload of the new report completes.
   std::move(upload_callback).Run(ReportUploader::kSuccess);
-  EXPECT_TRUE(manual_report_future.IsReady());
   EXPECT_TRUE(scheduler_->GetLastUploadedSignals());
   EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
             ReportTrigger::kTriggerNone);

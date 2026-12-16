@@ -149,6 +149,17 @@ class ReportScheduler : public ReportUploader::Listener {
   // in progress, if any.
   void Stop();
 
+  // Stops status reporting while security signals reporting goes on: stops
+  // the periodic timer and the update observer, and drops the status reports,
+  // but lets signals-only reports continue.
+  void StopStatusReports();
+
+  // Stops the periodic timer and the update observer.
+  void StopPeriodicReports();
+
+  // Abandons the report being generated or uploaded, if any.
+  void AbandonActiveReport();
+
   // Stop the timer if there is any and reschedule the next report based on
   // latest report frequency.
   void RestartReportTimer();

@@ -243,7 +243,13 @@ void ReportScheduler::RegisterPrefObservers() {
 
 void ReportScheduler::OnReportEnabledPrefChanged() {
   if (!IsReportingEnabled()) {
-    Stop();
+    // Signals-only reports don't need status reporting, so let them go on
+    // while security signals reporting is enabled.
+    if (AreSecurityReportsEnabled()) {
+      StopStatusReports();
+    } else {
+      Stop();
+    }
     return;
   }
 
@@ -276,30 +282,69 @@ void ReportScheduler::OnReportEnabledPrefChanged() {
 }
 
 void ReportScheduler::Stop() {
+  StopPeriodicReports();
+  pending_triggers_ = 0;
+  // Signals-only reports may still be uploaded after `Stop()`, e.g. following
+  // a persistent upload error. Only clear the signals from the last successful
+  // upload when signals reporting is disabled too.
+  if (!AreSecurityReportsEnabled()) {
+    last_uploaded_signals_.reset();
+  }
+  AbandonActiveReport();
+}
+
+void ReportScheduler::StopStatusReports() {
+  StopPeriodicReports();
+
+  // Status triggers are disabled from now on. Drop the queued ones, since
+  // `RunPendingTriggers()` would favor them over the queued signals triggers,
+  // and then drop those.
+  pending_triggers_ &=
+      ~(ReportTrigger::kTriggerTimer | ReportTrigger::kTriggerManual |
+        ReportTrigger::kTriggerUpdate | ReportTrigger::kTriggerNewVersion);
+
+  // A signals-only report in progress goes on. A report with status data must
+  // not be uploaded anymore.
+  if (active_report_generation_config_.report_trigger ==
+          ReportTrigger::kTriggerNone ||
+      active_report_generation_config_.security_signals_mode ==
+          SecuritySignalsMode::kSignalsOnly) {
+    return;
+  }
+  // Replace the signals of the abandoned report with a signals-only report.
+  if (active_report_generation_config_.security_signals_mode !=
+      SecuritySignalsMode::kNoSignals) {
+    pending_triggers_ |= ReportTrigger::kTriggerSecurity;
+  }
+  AbandonActiveReport();
+  // Running the manual upload callback may have started a report already.
+  if (active_report_generation_config_.report_trigger ==
+      ReportTrigger::kTriggerNone) {
+    RunPendingTriggers();
+  }
+}
+
+void ReportScheduler::StopPeriodicReports() {
   request_timer_.Stop();
   if (report_generator_) {
     delegate_->StopWatchingUpdates();
   }
+  if (pref_change_registrar_.IsObserved(kCloudReportingUploadFrequency)) {
+    pref_change_registrar_.Remove(kCloudReportingUploadFrequency);
+  }
+}
+
+void ReportScheduler::AbandonActiveReport() {
   if (report_uploader_) {
     report_uploader_->RemoveListener(this);
   }
   report_uploader_.reset();
-  if (pref_change_registrar_.IsObserved(kCloudReportingUploadFrequency)) {
-    pref_change_registrar_.Remove(kCloudReportingUploadFrequency);
-  }
   // Drop the result of the challenge fetch or report generation in progress,
   // if any, so that it is not taken for the result of the next report.
   report_generation_weak_ptr_factory_.InvalidateWeakPtrs();
   active_report_generation_config_ =
       ReportGenerationConfig(ReportTrigger::kTriggerNone);
-  pending_triggers_ = 0;
   pending_signals_.reset();
-  // `Stop()` is also called when only status reporting is disabled, in which
-  // case signals-only reports may still be uploaded. Only clear the signals
-  // from the last successful upload when signals reporting is disabled too.
-  if (!AreSecurityReportsEnabled()) {
-    last_uploaded_signals_.reset();
-  }
   if (on_manual_report_uploaded_) {
     std::move(on_manual_report_uploaded_).Run();
   }
@@ -452,8 +497,10 @@ void ReportScheduler::StartReportGeneration(ReportTrigger trigger,
   ReportType report_type = TriggerToReportType(trigger);
   SecuritySignalsMode signals_mode = GetSecurityMode(report_type, trigger);
 
-  // Set active config trigger so we know we are generating.
+  // Set active config trigger so we know we are generating. The signals mode
+  // tells whether the report includes status data until it's generated.
   active_report_generation_config_.report_trigger = trigger;
+  active_report_generation_config_.security_signals_mode = signals_mode;
   active_report_generation_config_.is_retrying = is_retrying;
 
   if (NeedChallenge(trigger, signals_mode)) {
