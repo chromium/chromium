@@ -686,6 +686,7 @@ if (is_android) {
       "com/google/android/gms/*",
       "com/google/androidxr/*",
       "com/google/ar/*",
+      "com/google/common/*",
       "com/google/firebase/*",
       "com/google/protobuf/*",
       "com/google/vr/*",
