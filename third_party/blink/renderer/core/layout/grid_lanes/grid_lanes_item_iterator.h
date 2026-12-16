@@ -62,22 +62,11 @@ class CORE_EXPORT GridLanesItemIterator {
   struct Entry;
   Entry NextEntry();
 
-  bool HasMoreBreakTokens() const { return break_token_; }
-
+ private:
   // Move the iterator to the next lane, unless we are already at the start of a
   // lane.
   void NextLane();
 
-  // Returns true if the next item to be processed is in the same lane as
-  // `grid_lane_idx`.
-  bool HasNextItemInLane(wtf_size_t grid_lane_idx) const {
-    DCHECK_LT(grid_lane_idx, grid_lanes_.size());
-
-    // If there is no next item, then we are past the last lane with items.
-    return grid_lane_idx == grid_lane_idx_ && next_unstarted_item_;
-  }
-
- private:
   GridLanesItemData* FindNextItem(
       const BlockBreakToken* item_break_token = nullptr);
   void AdjustItemIndexForNewLane();
@@ -172,12 +161,6 @@ struct GridLanesItemIterator::Entry {
   const BlockBreakToken* token = nullptr;
 
   bool IsNull() const { return !grid_lanes_item && !token; }
-  bool operator==(const GridLanesItemIterator::Entry& other) const {
-    return grid_lanes_item == other.grid_lanes_item &&
-           grid_lane_idx == other.grid_lane_idx &&
-           is_last_item_in_lane == other.is_last_item_in_lane &&
-           token == other.token;
-  }
 };
 
 }  // namespace blink

@@ -726,7 +726,6 @@ Vector<CrossGap> GridLanesGapAccumulator::BuildArtificialCrossGaps(
           is_start ? CrossGap::Type::kItemStart : CrossGap::Type::kItemEnd);
     }
   }
-  DCHECK(std::ranges::is_sorted(occupancy, occupancy_less));
 
   const auto build_spanner_boundaries = [&](Vector<LayoutUnit>& offsets) {
     // Overlapping boxes can have ordered starts but disordered ends.

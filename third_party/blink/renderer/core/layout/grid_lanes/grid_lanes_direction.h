@@ -5,6 +5,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_GRID_LANES_GRID_LANES_DIRECTION_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_GRID_LANES_GRID_LANES_DIRECTION_H_
 
+#include "base/check.h"
+
 namespace blink {
 
 // Types used to keep track of the current value of the 'grid-lanes-direction'
@@ -18,7 +20,7 @@ namespace blink {
 enum GridLanesOrientation { kNormal, kRow, kColumn };
 
 struct GridLanesDirection {
-  explicit GridLanesDirection() = default;
+  GridLanesDirection() = default;
 
   GridLanesDirection(GridLanesOrientation orientation,
                      bool is_fill_reverse,
@@ -34,7 +36,6 @@ struct GridLanesDirection {
   }
 
   bool operator==(const GridLanesDirection& other) const = default;
-  bool operator!=(const GridLanesDirection& other) const = default;
 
   GridLanesOrientation orientation = GridLanesOrientation::kNormal;
   bool is_fill_reverse = false;

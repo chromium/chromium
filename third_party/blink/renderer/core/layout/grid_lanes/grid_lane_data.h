@@ -93,7 +93,7 @@ struct GridLanesItemData : public GarbageCollected<GridLanesItemData> {
   }
 
   void AddDenselyPackedItem(GridLanesItemData* packed_item) {
-    items_densely_packed_above.push_back(std::move(packed_item));
+    items_densely_packed_above.push_back(packed_item);
   }
 
   void Trace(Visitor* visitor) const {
@@ -118,9 +118,7 @@ struct GridLanesItemData : public GarbageCollected<GridLanesItemData> {
 struct GridLaneData {
   DISALLOW_NEW();
 
-  void AddItem(GridLanesItemData* item) {
-    item_data.push_back(std::move(item));
-  }
+  void AddItem(GridLanesItemData* item) { item_data.push_back(item); }
 
   void Trace(Visitor* visitor) const { visitor->Trace(item_data); }
 
