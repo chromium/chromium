@@ -1257,6 +1257,7 @@ if (use_blink) {
       "//components/facilitated_payments/content/renderer:browser_tests",
       "//components/input:browser_tests",
       "//components/js_injection/browser:browser_tests",
+      "//components/js_injection/renderer:browser_tests",
       "//components/login_detection:browser_tests",
       "//components/metrics:content",
       "//components/network_session_configurator/common",

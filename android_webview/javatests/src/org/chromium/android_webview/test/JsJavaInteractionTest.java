@@ -2443,6 +2443,106 @@ public class JsJavaInteractionTest extends AwParameterizedTest {
     @Test
     @MediumTest
     @Feature({"AndroidWebView", "JsJavaInteraction"})
+    public void testAddJavaScriptOnEvent_isolatedWorldIsNotSubjectToPageCsp() throws Throwable {
+        // The page's Content Security Policy should neither restrict, nor tell the page about,
+        // what scripts in an isolated world do.
+        String isolatedWorld = "isolated";
+        // Receives the results of the script in the isolated world.
+        addWebMessageListenerOnUiThreadInIsolatedWorld(
+                mAwContents, JS_OBJECT_NAME, new String[] {"*"}, mListener, isolatedWorld);
+        // Receives the CSP violations that are reported to the page.
+        TestWebMessageListener pageWorldListener = new TestWebMessageListener();
+        addWebMessageListenerOnUiThread(
+                mAwContents, JS_OBJECT_NAME_2, new String[] {"*"}, pageWorldListener);
+
+        try (TestWebServer webServer = TestWebServer.start()) {
+            final String requestPath = "/request?token=isolated-world";
+            webServer.setResponse(requestPath, "response", null);
+
+            List<Pair<String, String>> headers = CommonResources.getTextHtmlHeaders(true);
+            headers.add(
+                    Pair.create(
+                            "Content-Security-Policy",
+                            "connect-src 'none'; require-trusted-types-for 'script'"));
+            final String pageHtml =
+                    String.format(
+                            Locale.ROOT,
+                            """
+                                <html><head><script>
+                                  document.addEventListener('securitypolicyviolation', (e) => {
+                                    %s.postMessage(
+                                        e.effectiveDirective + ' ' + e.blockedURI + ' ' + e.sample);
+                                  });
+                                  document.addEventListener('causeViolation', () => {
+                                    try {
+                                      document.body.innerHTML = 'page-world';
+                                    } catch (e) {}
+                                  });
+                                </script></head><body></body></html>
+                            """,
+                            JS_OBJECT_NAME_2);
+            final String pageUrl = webServer.setResponse("/csp.html", pageHtml, headers);
+
+            // Does things that the page's CSP disallows, and then makes the page violate its CSP.
+            final String isolatedWorldScript =
+                    String.format(
+                            Locale.ROOT,
+                            """
+                                (async () => {
+                                  const results = [];
+                                  try {
+                                    document.createElement('div').innerHTML = 'isolated-world';
+                                    results.push('innerHTML allowed');
+                                  } catch (e) {
+                                    results.push('innerHTML blocked');
+                                  }
+                                  try {
+                                    await fetch('%s');
+                                    results.push('fetch allowed');
+                                  } catch (e) {
+                                    results.push('fetch blocked');
+                                  }
+                                  %s.postMessage(results.join(', '));
+                                  document.dispatchEvent(new Event('causeViolation'));
+                                })();
+                            """,
+                            requestPath,
+                            JS_OBJECT_NAME);
+            addJavaScriptOnEventOnUiThread(
+                    mAwContents,
+                    isolatedWorldScript,
+                    DocumentInjectionTime.DOCUMENT_END,
+                    new String[] {"*"},
+                    isolatedWorld);
+
+            mActivityTestRule.loadUrlSync(
+                    mAwContents, mContentsClient.getOnPageFinishedHelper(), pageUrl);
+
+            Assert.assertEquals(
+                    "The page's CSP should not apply to the isolated world",
+                    "innerHTML allowed, fetch allowed",
+                    mListener.waitForOnPostMessage().getAsString());
+            Assert.assertEquals(
+                    "The isolated world's request should have reached the server",
+                    1,
+                    webServer.getRequestCount(requestPath));
+
+            // CSP violations are reported to the page asynchronously, but in order. Had any of the
+            // isolated world's actions been reported to the page, they would therefore have been
+            // reported before the page's own violation.
+            String violation = pageWorldListener.waitForOnPostMessage().getAsString();
+            Assert.assertTrue(
+                    "Unexpected CSP violation reported to the page: " + violation,
+                    violation.endsWith("page-world"));
+
+            Assert.assertTrue(mListener.hasNoMoreOnPostMessage());
+            Assert.assertTrue(pageWorldListener.hasNoMoreOnPostMessage());
+        }
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView", "JsJavaInteraction"})
     public void testAddJavaScriptOnEvent_documentEndRunsAfterPageLoaded() throws Throwable {
         addWebMessageListenerOnUiThread(mAwContents, JS_OBJECT_NAME, new String[] {"*"}, mListener);
 

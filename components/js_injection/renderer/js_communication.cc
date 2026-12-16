@@ -5,8 +5,11 @@
 #include "components/js_injection/renderer/js_communication.h"
 
 #include <algorithm>
+#include <cstdint>
 
+#include "base/containers/flat_set.h"
 #include "base/feature_list.h"
+#include "base/no_destructor.h"
 #include "components/js_injection/common/interfaces.mojom-shared.h"
 #include "components/js_injection/renderer/js_binding.h"
 #include "components/origin_matcher/origin_matcher.h"
@@ -15,6 +18,8 @@
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_registry.h"
 #include "third_party/blink/public/platform/scheduler/web_agent_group_scheduler.h"
 #include "third_party/blink/public/platform/task_type.h"
+#include "third_party/blink/public/platform/web_isolated_world_info.h"
+#include "third_party/blink/public/platform/web_security_origin.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_script_source.h"
 #include "url/gurl.h"
@@ -28,6 +33,26 @@ namespace {
 // If enabled will bind browser->js pipes lazily instead of when the window
 // object is cleared.
 BASE_FEATURE(kLazyBindJsInjection, base::FEATURE_ENABLED_BY_DEFAULT);
+
+// Sets up `world_id` in Blink with an empty CSP once per process, so the page's
+// CSP and sandbox don't apply to embedder scripts.
+void EnsureIsolatedWorldInitialized(int32_t world_id) {
+  if (world_id == content::ISOLATED_WORLD_ID_GLOBAL) {
+    return;
+  }
+
+  static base::NoDestructor<base::flat_set<int32_t>> initialized_world_ids;
+  if (!initialized_world_ids->insert(world_id).second) {
+    return;
+  }
+
+  blink::WebIsolatedWorldInfo info;
+  // Blink requires an origin alongside a non-null CSP; an opaque origin grants
+  // no extra privileges.
+  info.security_origin = blink::WebSecurityOrigin(url::Origin());
+  info.content_security_policy = blink::WebString::FromUtf8("");
+  blink::SetIsolatedWorldInfo(world_id, info);
+}
 
 }  // namespace
 
@@ -98,6 +123,7 @@ void JsCommunication::SetJsObjects(
   JsObjectMap js_objects;
   for (auto& js_object : js_object_ptrs) {
     int32_t world_id = js_object->js_world;
+    EnsureIsolatedWorldInitialized(world_id);
     std::u16string name = js_object->js_object_name;
     js_objects[world_id][name] =
         std::make_unique<JsObjectInfo>(std::move(js_object));
@@ -109,6 +135,7 @@ void JsCommunication::SetJsObjects(
 
 void JsCommunication::AddPersistentJavaScript(
     mojom::JavaScriptExecutablePtr script_ptr) {
+  EnsureIsolatedWorldInitialized(script_ptr->js_world);
   JavaScriptExecutable* script = new JavaScriptExecutable{
       script_ptr->origin_matcher,
       blink::WebString::FromUtf16(script_ptr->script), script_ptr->script_id,

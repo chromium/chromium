@@ -23,3 +23,22 @@ source_set("renderer") {
     "//v8",
   ]
 }
+
+source_set("browser_tests") {
+  testonly = true
+
+  sources = [ "js_communication_browsertest.cc" ]
+
+  deps = [
+    ":renderer",
+    "//base",
+    "//components/js_injection/common:common_mojom",
+    "//components/origin_matcher",
+    "//content/public/common",
+    "//content/test:test_support",
+    "//gin",
+    "//testing/gtest",
+    "//third_party/blink/public:blink",
+    "//v8",
+  ]
+}
