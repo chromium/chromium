@@ -13,6 +13,11 @@
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "content/public/browser/browser_context.h"
+#include "extensions/buildflags/buildflags.h"
+
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+#include "chrome/browser/agent_provider/agent_provider_service_factory.h"
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model_factory.h"
@@ -56,6 +61,10 @@ TtcKeyedServiceFactory::TtcKeyedServiceFactory(
   // The debug tools must outlive this service, whose sessions report to them.
   DependsOn(TtcDebugToolsServiceFactory::GetInstance());
 #endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+  // ToolController dispatches delegated tasks through AgentProviderService.
+  DependsOn(agent_provider::AgentProviderServiceFactory::GetInstance());
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 }
 
 TtcKeyedServiceFactory::~TtcKeyedServiceFactory() = default;
