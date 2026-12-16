@@ -5875,7 +5875,6 @@ if (is_android) {
     ]
     deps = [
       ":callback_jni_java",
-      "//third_party/android_deps:com_google_code_findbugs_jsr305_java",
       "//third_party/androidx:androidx_annotation_annotation_experimental_java",
       "//third_party/androidx:androidx_annotation_annotation_java",
       "//third_party/jni_zero:jni_zero_java",
@@ -5986,7 +5985,6 @@ if (is_android) {
       ":base_switches_java",
       ":command_line_java",
       ":log_java",
-      ":metrics_java",
       ":resetters_java",
       ":time_utils_java",
       "//third_party/android_deps:com_google_code_findbugs_jsr305_java",
@@ -6120,8 +6118,6 @@ if (is_android) {
       ":log_java",
       ":resetters_java",
       ":tasks_java",
-      "//base/version_info/android:channel_enum_java",
-      "//third_party/android_deps:com_google_code_findbugs_jsr305_java",
       "//third_party/androidx:androidx_annotation_annotation_experimental_java",
       "//third_party/androidx:androidx_annotation_annotation_java",
       "//third_party/jni_zero:jni_zero_java",
@@ -6212,9 +6208,7 @@ if (is_android) {
       ":stream_util_java",
       ":sys_utils_java",
       ":tasks_java",
-      ":time_utils_java",
       "//third_party/android_deps:com_google_code_findbugs_jsr305_java",
-      "//third_party/android_deps:com_google_errorprone_error_prone_annotations_java",
       "//third_party/androidx:androidx_annotation_annotation_experimental_java",
       "//third_party/androidx:androidx_annotation_annotation_java",
       "//third_party/jni_zero:jni_zero_java",
@@ -6413,6 +6407,8 @@ if (is_android) {
       "//third_party/android_sdk:android_test_mock_java",
       "//third_party/androidx:androidx_annotation_annotation_java",
       "//third_party/androidx:androidx_core_core_java",
+
+      # Used via reflection by androidx.test.runner.MonitoringInstrumentation.
       "//third_party/androidx:androidx_multidex_multidex_java",
       "//third_party/androidx:androidx_test_monitor_java",
       "//third_party/androidx:androidx_test_runner_java",
