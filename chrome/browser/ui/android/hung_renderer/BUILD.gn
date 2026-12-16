@@ -4,6 +4,25 @@
 
 import("//build/config/android/rules.gni")
 
+source_set("bridge") {
+  sources = [ "hung_renderer_dialog_bridge.h" ]
+}
+
+source_set("tab_tracker") {
+  sources = [
+    "hung_renderer_tab_tracker.cc",
+    "hung_renderer_tab_tracker.h",
+  ]
+  public_deps = [ "//base" ]
+  deps = [
+    "//chrome/browser/ui/hung_renderer",
+    "//components/favicon/content",
+    "//content/public/browser",
+    "//skia",
+    "//ui/gfx",
+  ]
+}
+
 android_library("java") {
   sources = [ "java/src/org/chromium/chrome/browser/ui/hung_renderer/HungRendererDialog.java" ]
   deps = [
@@ -41,5 +60,30 @@ robolectric_library("junit") {
     "//third_party/mockito:mockito_java",
     "//ui/android:ui_no_recycler_view_java",
     "//ui/android:ui_utils_java",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "hung_renderer_tab_tracker_unittest.cc" ]
+  deps = [
+    ":tab_tracker",
+    "//base",
+    "//chrome/browser/tab_list",
+    "//chrome/browser/tab_list:test_support",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/browser_window/test:test_support",
+    "//chrome/test/base:chrome_render_view_host_test_harness",
+    "//components/favicon/content",
+    "//components/tabs:public",
+    "//components/tabs:test_support",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//skia",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//ui/base/unowned_user_data",
+    "//ui/gfx",
+    "//url",
   ]
 }
