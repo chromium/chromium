@@ -227,6 +227,8 @@ bool SynchronousLayerTreeFrameSink::BindToClient(
       kChildFrameSinkId, child_support_is_root);
 
   viz::RendererSettings software_renderer_settings;
+  // WebView does not own the canvas so should not clear it.
+  software_renderer_settings.should_clear_root_render_pass = false;
 
   auto output_surface = std::make_unique<SoftwareOutputSurface>(
       std::make_unique<SoftwareDevice>(&current_sw_canvas_));
