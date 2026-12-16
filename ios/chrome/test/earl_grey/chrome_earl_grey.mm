@@ -1886,17 +1886,12 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration) {
          [self localStateBooleanPref:omnibox::kIsOmniboxInBottomPosition];
 }
 
-- (BOOL)isChromeNextEnabled {
-  return [ChromeEarlGreyAppInterface isChromeNextEnabled];
-}
-
 - (BOOL)isGlassToolbarEnabled {
   return [ChromeEarlGreyAppInterface isGlassToolbarEnabled];
 }
 
 - (BOOL)isAppBarLayout {
-  return [self isChromeNextEnabled] && ![self isRegularXRegularSizeClass] &&
-         ![self isDuoFoldedLayout];
+  return ![self isRegularXRegularSizeClass] && ![self isDuoFoldedLayout];
 }
 
 - (BOOL)isAimCobrowseWebSelectionSearchEnabled {

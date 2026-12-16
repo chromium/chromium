@@ -2005,10 +2005,6 @@ UIView* PresentedContainerView(UIView* view) {
   return IsCurrentLayoutBottomOmnibox(chrome_test_util::GetCurrentBrowser());
 }
 
-+ (BOOL)isChromeNextEnabled {
-  return IsChromeNextIaEnabled();
-}
-
 + (BOOL)isGlassToolbarEnabled {
   return IsGlassToolbarEnabled();
 }

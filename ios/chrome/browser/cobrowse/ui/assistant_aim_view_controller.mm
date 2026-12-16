@@ -13,7 +13,6 @@
 #import "ios/chrome/browser/cobrowse/ui/assistant_aim_mutator.h"
 #import "ios/chrome/browser/cobrowse/ui/assistant_aim_zero_state_view_controller.h"
 #import "ios/chrome/browser/composebox/ui/composebox_input_plate_view_controller.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -321,11 +320,6 @@ constexpr CGFloat kThresholdForCompleteVisibility = 0.3;
                       object:nil];
 
   [defaultCenter addObserver:self
-                    selector:@selector(textViewDidBeginEditing:)
-                        name:UITextViewTextDidBeginEditingNotification
-                      object:nil];
-
-  [defaultCenter addObserver:self
                     selector:@selector(keyboardWillChangeFrame:)
                         name:UIKeyboardWillChangeFrameNotification
                       object:nil];
@@ -586,25 +580,6 @@ constexpr CGFloat kThresholdForCompleteVisibility = 0.3;
   [self.delegate assistantAIMViewController:self
                willShowKeyboardWithDuration:duration
                                       curve:curve];
-}
-
-// Called when the text view begins editing.
-- (void)textViewDidBeginEditing:(NSNotification*)notification {
-  if (![notification.object isKindOfClass:[UITextView class]]) {
-    return;
-  }
-  UITextView* textView = (UITextView*)notification.object;
-  if (![textView isDescendantOfView:self.view]) {
-    return;
-  }
-
-  // If the software keyboard is showing in fallback mode, `keyboardWillShow:`
-  // handles the synced animation. We only fallback if the hardware keyboard is
-  // used in the non-ChromeNext flow.
-  if (!IsChromeNextIaEnabled() &&
-      CGRectGetHeight(_keyboardFrameInWindow) == 0) {
-    [self keyboardWillShow:notification];
-  }
 }
 
 // Called when the keyboard has finished showing.

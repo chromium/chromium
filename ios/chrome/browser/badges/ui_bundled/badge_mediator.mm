@@ -161,9 +161,6 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
                     overlayPresenter:(OverlayPresenter*)overlayPresenter {
   self = [super init];
   if (self) {
-    if (!IsChromeNextIaEnabled()) {
-      _active = YES;
-    }
     // Set up the OverlayPresenterObserver for the infobar banner presentation.
     _overlayPresenterObserver =
         std::make_unique<OverlayPresenterObserverBridge>(self);
@@ -180,9 +177,6 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
     _webStateObserver = std::make_unique<web::WebStateObserverBridge>(self);
 
     if (_webState) {
-      if (!IsChromeNextIaEnabled()) {
-        InfobarBadgeTabHelper::FromWebState(_webState)->SetDelegate(self);
-      }
       if (ReaderModeTabHelper* readerModeTabHelper =
               ReaderModeTabHelper::FromWebState(_webState)) {
         readerModeTabHelper->AddObserver(_readerModeObserver.get());

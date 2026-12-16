@@ -570,12 +570,6 @@ BASE_DECLARE_FEATURE(kComposeboxPlusButtonLargeCarousel);
 // Returns true if the ComposeboxPlusButtonLargeCarousel feature is enabled.
 bool IsComposeboxPlusButtonLargeCarousel();
 
-// Enables the ChromeNextIa feature.
-BASE_DECLARE_FEATURE(kChromeNextIa);
-
-// Returns true if the ChromeNextIa feature is enabled.
-bool IsChromeNextIaEnabled();
-
 // Enables the EnableNewStartupFlow feature.
 BASE_DECLARE_FEATURE(kEnableNewStartupFlow);
 

@@ -10,7 +10,6 @@
 #import "ios/chrome/browser/policy/model/policy_app_interface.h"
 #import "ios/chrome/browser/policy/model/policy_earl_grey_matchers.h"
 #import "ios/chrome/browser/popup_menu/public/popup_menu_constants.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_metrics.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_constants.h"
@@ -65,12 +64,6 @@ void SetIncognitoAvailabiliy(IncognitoAvailability availability) {
 id<GREYMatcher> IncognitoSearchButton() {
   return chrome_test_util::ButtonWithAccessibilityLabelId(
       IDS_IOS_TOOLS_MENU_NEW_INCOGNITO_SEARCH);
-}
-
-// Returns a matcher for the new tab button in incognito mode.
-id<GREYMatcher> IncognitoNewTabButton() {
-  return chrome_test_util::ButtonWithAccessibilityLabelId(
-      IDS_IOS_TOOLBAR_OPEN_NEW_TAB_INCOGNITO);
 }
 
 }  // namespace
@@ -383,10 +376,7 @@ id<GREYMatcher> IncognitoNewTabButton() {
   if ([ChromeEarlGrey isIPhoneIdiom]) {
     [self restartWithIncognitoPolicy:IncognitoAvailability::kOnly];
 
-    id<GREYMatcher> matcher = [ChromeEarlGrey isChromeNextEnabled]
-                                  ? chrome_test_util::NewTabButton()
-                                  : IncognitoNewTabButton();
-    [[EarlGrey selectElementWithMatcher:matcher]
+    [[EarlGrey selectElementWithMatcher:chrome_test_util::NewTabButton()]
         performAction:grey_longPress()];
 
     AssertContextMenuItemDisabled(IDS_IOS_TOOLS_MENU_NEW_SEARCH);

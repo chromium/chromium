@@ -25,7 +25,6 @@
 #import "ios/chrome/browser/autofill/form_input_accessory/ui/form_suggestion_label.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/ui/form_suggestion_view.h"
 #import "ios/chrome/browser/autofill/model/features.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_utils.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
 #import "ios/chrome/common/ui/elements/form_input_accessory_view.h"
@@ -772,46 +771,9 @@ TEST_F(FormInputAccessoryViewControllerTest,
                                     2);
 }
 
-// Tests that the omnibox typing shield height matches `ToolbarCollapsedHeight`
-// in split toolbar mode and is zero otherwise when `kChromeNextIa` is disabled.
-TEST_F(FormInputAccessoryViewControllerTest, OmniboxTypingShieldHeight_Legacy) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(kChromeNextIa);
-
-  id<FormInputAccessoryViewDelegate> delegate_mock =
-      CreateNavigationDelegateMock();
-  FormInputAccessoryViewController* controller =
-      CreateControllerWithNavigationDelegate(delegate_mock);
-
-  // Portrait (Compact x Regular) with bottom omnibox.
-  EXPECT_EQ(
-      TypingShieldHeightForTraits(controller, UIUserInterfaceSizeClassCompact,
-                                  UIUserInterfaceSizeClassRegular,
-                                  /*is_bottom_omnibox=*/YES),
-      ToolbarCollapsedHeight(UIContentSizeCategoryLarge));
-
-  // Portrait with top omnibox has no typing shield.
-  EXPECT_EQ(
-      TypingShieldHeightForTraits(controller, UIUserInterfaceSizeClassCompact,
-                                  UIUserInterfaceSizeClassRegular,
-                                  /*is_bottom_omnibox=*/NO),
-      0.0);
-
-  // Landscape has no typing shield when `kChromeNextIa` is disabled.
-  EXPECT_EQ(
-      TypingShieldHeightForTraits(controller, UIUserInterfaceSizeClassCompact,
-                                  UIUserInterfaceSizeClassCompact,
-                                  /*is_bottom_omnibox=*/YES),
-      0.0);
-}
-
-// Tests that the omnibox typing shield includes the Next IA keyboard-attached
-// padding in portrait and landscape when `kChromeNextIa` is enabled.
-TEST_F(FormInputAccessoryViewControllerTest,
-       OmniboxTypingShieldHeight_ChromeNextIa) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kChromeNextIa);
-
+// Tests that the omnibox typing shield includes the keyboard-attached padding
+// in portrait and landscape.
+TEST_F(FormInputAccessoryViewControllerTest, OmniboxTypingShieldHeight) {
   id<FormInputAccessoryViewDelegate> delegate_mock =
       CreateNavigationDelegateMock();
   FormInputAccessoryViewController* controller =

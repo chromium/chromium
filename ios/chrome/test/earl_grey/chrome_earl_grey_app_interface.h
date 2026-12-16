@@ -730,9 +730,6 @@ enum class TipsNotificationType;
 // Returns whether the current layout is showing the bottom omnibox.
 + (BOOL)isCurrentLayoutBottomOmnibox;
 
-// Returns whether chrome next is enabled.
-+ (BOOL)isChromeNextEnabled;
-
 // Returns whether the glass toolbar is enabled.
 + (BOOL)isGlassToolbarEnabled;
 

@@ -48,10 +48,8 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
-#import "ios/chrome/browser/shared/public/commands/page_action_menu_entry_point_commands.h"
 #import "ios/chrome/browser/shared/public/commands/popup_menu_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_strip_commands.h"
-#import "ios/chrome/browser/shared/public/commands/toolbar_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
@@ -472,10 +470,7 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
 }
 
 - (void)presentLensOverlayTipBubble {
-  BOOL checkTabScrolledToTop = YES;
-  if (IsChromeNextIaEnabled() && ![self isBottomOmnibox]) {
-    checkTabScrolledToTop = NO;
-  }
+  BOOL checkTabScrolledToTop = [self isBottomOmnibox];
   if (![self canPresentBubbleWithCheckTabScrolledToTop:checkTabScrolledToTop]) {
     return;
   }
@@ -803,50 +798,41 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
     return;
   }
 
-  BOOL nextIAEnabled = IsChromeNextIaEnabled();
-
-  GuideName* anchorGuide;
+  // The Assistant button is located in the App Bar, or in the vertical sidebar
+  // or toolbar when there is no App Bar.
+  GuideName* anchorGuide = kAppBarAssistantButtonGuide;
   BubbleArrowDirection arrowDirection;
   BubbleAlignment alignment = BubbleAlignmentTopOrLeading;
 
-  if (nextIAEnabled) {
-    // In Next IA, the Assistant button is located in the App Bar.
-    anchorGuide = kAppBarAssistantButtonGuide;
-    switch (_layoutState.appBarPosition) {
-      case AppBarPosition::kLeft:
-        // AppBar position is actual left/right, not leading/trailing, so RTL
-        // must be handled specially.
-        arrowDirection = UseRTLLayout() ? BubbleArrowDirectionTrailing
-                                        : BubbleArrowDirectionLeading;
-        break;
-      case AppBarPosition::kRight:
-        // AppBar position is actual left/right, not leading/trailing, so RTL
-        // must be handled specially.
-        arrowDirection = UseRTLLayout() ? BubbleArrowDirectionLeading
-                                        : BubbleArrowDirectionTrailing;
-        break;
-      case AppBarPosition::kBottom:
-        arrowDirection = BubbleArrowDirectionDown;
+  switch (_layoutState.appBarPosition) {
+    case AppBarPosition::kLeft:
+      // AppBar position is actual left/right, not leading/trailing, so RTL
+      // must be handled specially.
+      arrowDirection = UseRTLLayout() ? BubbleArrowDirectionTrailing
+                                      : BubbleArrowDirectionLeading;
+      break;
+    case AppBarPosition::kRight:
+      // AppBar position is actual left/right, not leading/trailing, so RTL
+      // must be handled specially.
+      arrowDirection = UseRTLLayout() ? BubbleArrowDirectionLeading
+                                      : BubbleArrowDirectionTrailing;
+      break;
+    case AppBarPosition::kBottom:
+      arrowDirection = BubbleArrowDirectionDown;
+      alignment = BubbleAlignmentBottomOrTrailing;
+      break;
+    case AppBarPosition::kNone:
+      if ([self isVerticalBarColumnActive]) {
+        // iPhone Duo folded, where the vertical sidebar has the Assistant
+        // button.
+        arrowDirection = [self sidebarAssistantButtonArrowDirection];
+        alignment = [self sidebarAssistantButtonAlignment];
+      } else {
+        // iPad, where the Assistant button is in the toolbar.
+        arrowDirection = BubbleArrowDirectionUp;
         alignment = BubbleAlignmentBottomOrTrailing;
-        break;
-      case AppBarPosition::kNone:
-        if ([self isVerticalBarColumnActive]) {
-          // iPhone Duo folded, where the vertical sidebar has the Assistant
-          // button.
-          arrowDirection = [self sidebarAssistantButtonArrowDirection];
-          alignment = [self sidebarAssistantButtonAlignment];
-        } else {
-          // iPad, where the Assistant button is in the toolbar.
-          arrowDirection = BubbleArrowDirectionUp;
-          alignment = BubbleAlignmentBottomOrTrailing;
-        }
-        break;
-    }
-  } else {
-    anchorGuide = kPageActionMenuEntrypointGuide;
-    arrowDirection = [self isGuideAtBottom:anchorGuide]
-                         ? BubbleArrowDirectionDown
-                         : BubbleArrowDirectionUp;
+      }
+      break;
   }
 
   UIView* anchorView = [_layoutGuideCenter referencedViewUnderName:anchorGuide];
@@ -862,22 +848,16 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
 
   NSString* text = l10n_util::GetNSString(IDS_IOS_BWG_IPH_TEXT);
 
-  __weak __typeof(self) weakSelf = self;
-  BubbleViewControllerPresenter* presenter = [self
-      presentBubbleForFeature:feature
-      direction:arrowDirection
-      alignment:alignment
-      text:text
-      voiceOverAnnouncement:text
-      anchorPoint:anchorPointInWindow
-      anchorViewFrame:anchorFrameInWindow
-      presentAction:^{
-        [weakSelf.pageActionMenuEntryPointHandler
-            toggleEntryPointHighlight:YES];
-      }
-      dismissAction:^(IPHDismissalReasonType reason) {
-        [weakSelf.pageActionMenuEntryPointHandler toggleEntryPointHighlight:NO];
-      }];
+  BubbleViewControllerPresenter* presenter =
+      [self presentBubbleForFeature:feature
+                          direction:arrowDirection
+                          alignment:alignment
+                               text:text
+              voiceOverAnnouncement:text
+                        anchorPoint:anchorPointInWindow
+                    anchorViewFrame:anchorFrameInWindow
+                      presentAction:nil
+                      dismissAction:nil];
 
   if (presenter &&
       feature.name == feature_engagement::kIPHIOSPageActionMenu.name) {
@@ -958,8 +938,7 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
   web::WebState* currentWebState = _webStateList->GetActiveWebState();
   if (!IsBottomOmniboxAvailable() || [self isBottomOmnibox] ||
       ![self canPresentBubbleWithCheckTabScrolledToTop:NO] ||
-      !currentWebState || IsUrlNtp(currentWebState->GetVisibleURL()) ||
-      !IsChromeNextIaEnabled()) {
+      !currentWebState || IsUrlNtp(currentWebState->GetVisibleURL())) {
     return;
   }
 
@@ -985,52 +964,41 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
 }
 
 - (void)presentGeminiImageRemixBubbleWithGeminiHandler:
-            (id<GeminiCommands>)geminiHandler
-                       pageActionMenuEntryPointHandler:
-                           (id<PageActionMenuEntryPointCommands>)
-                               pageActionMenuEntryPointHandler {
+    (id<GeminiCommands>)geminiHandler {
   if (![self canPresentBubbleWithCheckTabScrolledToTop:NO]) {
     return;
   }
 
-  BOOL nextIAEnabled = IsChromeNextIaEnabled();
   BubbleArrowDirection arrowDirection;
   BubbleAlignment alignment = BubbleAlignmentTopOrLeading;
-  if (nextIAEnabled) {
-    switch (_layoutState.appBarPosition) {
-      case AppBarPosition::kLeft:
-        arrowDirection = BubbleArrowDirectionLeading;
-        break;
-      case AppBarPosition::kRight:
-        arrowDirection = BubbleArrowDirectionTrailing;
-        break;
-      case AppBarPosition::kBottom:
-        arrowDirection = BubbleArrowDirectionDown;
+  switch (_layoutState.appBarPosition) {
+    case AppBarPosition::kLeft:
+      arrowDirection = BubbleArrowDirectionLeading;
+      break;
+    case AppBarPosition::kRight:
+      arrowDirection = BubbleArrowDirectionTrailing;
+      break;
+    case AppBarPosition::kBottom:
+      arrowDirection = BubbleArrowDirectionDown;
+      alignment = BubbleAlignmentBottomOrTrailing;
+      break;
+    case AppBarPosition::kNone:
+      if ([self isVerticalBarColumnActive]) {
+        // iPhone Duo folded, where the vertical sidebar has the Assistant
+        // button.
+        arrowDirection = [self sidebarAssistantButtonArrowDirection];
+        alignment = [self sidebarAssistantButtonAlignment];
+      } else {
+        // iPad, where the Assistant button is in the toolbar.
+        arrowDirection = BubbleArrowDirectionUp;
         alignment = BubbleAlignmentBottomOrTrailing;
-        break;
-      case AppBarPosition::kNone:
-        if ([self isVerticalBarColumnActive]) {
-          // iPhone Duo folded, where the vertical sidebar has the Assistant
-          // button.
-          arrowDirection = [self sidebarAssistantButtonArrowDirection];
-          alignment = [self sidebarAssistantButtonAlignment];
-        } else {
-          // iPad, where the Assistant button is in the toolbar.
-          arrowDirection = BubbleArrowDirectionUp;
-          alignment = BubbleAlignmentBottomOrTrailing;
-        }
-        break;
-    }
-  } else {
-    arrowDirection = [self isGuideAtBottom:kPageActionMenuEntrypointGuide]
-                         ? BubbleArrowDirectionDown
-                         : BubbleArrowDirectionUp;
+      }
+      break;
   }
   NSString* text =
       l10n_util::GetNSString(IDS_IOS_GEMINI_IMAGE_REMIX_ENTRY_POINT_IPH);
 
-  GuideName* anchorGuide = nextIAEnabled ? kAppBarAssistantButtonGuide
-                                         : kPageActionMenuEntrypointGuide;
+  GuideName* anchorGuide = kAppBarAssistantButtonGuide;
   if (![_layoutGuideCenter referencedViewUnderName:anchorGuide]) {
     // The button can be missing, e.g. the Assistant button while Gemini isn't
     // available, or before the App Bar or the vertical sidebar shows it.
@@ -1040,43 +1008,48 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
   CGPoint pageActionMenuEntrypointAnchor =
       [self anchorPointToGuide:anchorGuide direction:arrowDirection];
 
+  __weak __typeof(self) weakSelf = self;
+  void (^dismissAction)(IPHDismissalReasonType) = ^(
+      IPHDismissalReasonType reason) {
+    [weakSelf handleGeminiImageRemixBubbleDismissalWithReason:reason
+                                                geminiHandler:geminiHandler];
+  };
+
   BubbleViewControllerPresenter* presenter = [self
       presentBubbleForFeature:feature_engagement::kIPHiOSGeminiImageRemixFeature
-      direction:arrowDirection
-      alignment:alignment
-      text:text
-      voiceOverAnnouncement:text
-      anchorPoint:CGPoint(pageActionMenuEntrypointAnchor.x,
-                          pageActionMenuEntrypointAnchor.y)
-      anchorViewFrame:[self anchorViewFrameForGuide:anchorGuide]
-      presentAction:^{
-        if (!nextIAEnabled) {
-          [pageActionMenuEntryPointHandler toggleEntryPointHighlight:YES];
-        }
-      }
-      dismissAction:^(IPHDismissalReasonType reason) {
-        if (!nextIAEnabled) {
-          [pageActionMenuEntryPointHandler toggleEntryPointHighlight:NO];
-        }
-        base::UmaHistogramEnumeration(
-            "IOS.Gemini.ImageRemix.IPH.DismissalReason", reason);
-
-        if (reason == IPHDismissalReasonType::kTappedIPH ||
-            reason == IPHDismissalReasonType::kTappedAnchorView) {
-          base::RecordAction(
-              base::UserMetricsAction("MobileGeminiImageRemixIPHTapped"));
-          [geminiHandler
-              startGeminiEntryFlowWithStartupState:
-                  [[GeminiStartupState alloc]
-                      initWithEntryPoint:gemini::EntryPoint::ImageRemixIPH]
-                                baseViewController:self.rootViewController
-                          showSnackbarOnCompletion:YES
-                                        completion:nil];
-        }
-      }];
+                    direction:arrowDirection
+                    alignment:alignment
+                         text:text
+        voiceOverAnnouncement:text
+                  anchorPoint:CGPoint(pageActionMenuEntrypointAnchor.x,
+                                      pageActionMenuEntrypointAnchor.y)
+              anchorViewFrame:[self anchorViewFrameForGuide:anchorGuide]
+                presentAction:nil
+                dismissAction:dismissAction];
 
   if (presenter) {
     _geminiImageRemixBubblePresenter = presenter;
+  }
+}
+
+// Handles dismissal of the Gemini image remix IPH bubble.
+- (void)handleGeminiImageRemixBubbleDismissalWithReason:
+            (IPHDismissalReasonType)reason
+                                          geminiHandler:(id<GeminiCommands>)
+                                                            geminiHandler {
+  base::UmaHistogramEnumeration("IOS.Gemini.ImageRemix.IPH.DismissalReason",
+                                reason);
+
+  if (reason == IPHDismissalReasonType::kTappedIPH ||
+      reason == IPHDismissalReasonType::kTappedAnchorView) {
+    base::RecordAction(
+        base::UserMetricsAction("MobileGeminiImageRemixIPHTapped"));
+    [geminiHandler startGeminiEntryFlowWithStartupState:
+                       [[GeminiStartupState alloc]
+                           initWithEntryPoint:gemini::EntryPoint::ImageRemixIPH]
+                                     baseViewController:self.rootViewController
+                               showSnackbarOnCompletion:YES
+                                             completion:nil];
   }
 }
 
@@ -1336,32 +1309,21 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
 }
 
 // Returns whether the system vertical bar column is active (iPhone Duo folded),
-// where the vertical sidebar shows the tools menu button at either edge.
+// where the vertical sidebar shows the Assistant button.
 - (BOOL)isVerticalBarColumnActive {
   return !CGRectIsNull(VerticalBarColumnFrame(self.rootViewController.view));
 }
 
-// Returns whether bubbles pointing at the tools menu button follow where the
-// button is, rather than the Legacy toolbars' layout: in the Next IA, and while
-// the vertical bar column is active, where the vertical sidebar shows the
-// button at either edge.
-- (BOOL)isToolsMenuPositionDynamic {
-  return IsChromeNextIaEnabled() || [self isVerticalBarColumnActive];
-}
-
 // Returns the arrow direction of a bubble pointing at the tools menu button.
 - (BubbleArrowDirection)toolsMenuArrowDirection {
-  BOOL atBottom = [self isToolsMenuPositionDynamic]
-                      ? [self isGuideAtBottom:kToolsMenuGuide]
-                      : IsSplitToolbarMode(self.rootViewController);
-  return atBottom ? BubbleArrowDirectionDown : BubbleArrowDirectionUp;
+  return [self isGuideAtBottom:kToolsMenuGuide] ? BubbleArrowDirectionDown
+                                                : BubbleArrowDirectionUp;
 }
 
 // Returns the alignment of a bubble pointing at the tools menu button, which
 // extends away from the closer edge so that it fits.
 - (BubbleAlignment)toolsMenuAlignment {
-  return [self isToolsMenuPositionDynamic] &&
-                 [self isGuideAtLeading:kToolsMenuGuide]
+  return [self isGuideAtLeading:kToolsMenuGuide]
              ? BubbleAlignmentTopOrLeading
              : BubbleAlignmentBottomOrTrailing;
 }

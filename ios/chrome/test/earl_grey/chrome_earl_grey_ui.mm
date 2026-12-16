@@ -18,7 +18,7 @@
 #import "ios/chrome/browser/popup_menu/public/popup_menu_constants.h"
 #import "ios/chrome/browser/settings/clear_browsing_data/public/quick_delete_constants.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_constants.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_constants.h"
+#import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/earl_grey/chrome_actions.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
@@ -151,25 +151,22 @@ const int kMaxNumberOfAttemptsAtTypingTextInOmnibox = 3;
 }
 
 - (void)openToolsMenu {
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    // Dismiss infobar banner if present, as it might cover the tools menu
-    // button.
-    NSError* error = nil;
+  // Dismiss infobar banner if present, as it might cover the tools menu button.
+  NSError* error = nil;
+  [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                          kInfobarBannerViewIdentifier)]
+      assertWithMatcher:grey_sufficientlyVisible()
+                  error:&error];
+  if (!error) {
     [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
                                             kInfobarBannerViewIdentifier)]
-        assertWithMatcher:grey_sufficientlyVisible()
-                    error:&error];
-    if (!error) {
-      [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
-                                              kInfobarBannerViewIdentifier)]
-          performAction:grey_swipeFastInDirection(kGREYDirectionUp)];
-    }
+        performAction:grey_swipeFastInDirection(kGREYDirectionUp)];
   }
 
   // TODO(crbug.com/41271107): Add logic to ensure the app is in the correct
   // state, for example DCHECK if no tabs are displayed.
-  if ([ChromeEarlGrey isChromeNextEnabled] && ![ChromeEarlGrey isIPadIdiom] &&
-      ![ChromeEarlGrey isIncognitoMode] && [ChromeEarlGrey isCurrentTabNTP]) {
+  if (![ChromeEarlGrey isIPadIdiom] && ![ChromeEarlGrey isIncognitoMode] &&
+      [ChromeEarlGrey isCurrentTabNTP]) {
     [self openToolsMenuWithMatcher:chrome_test_util::ToolsMenuNTPButton()];
   } else {
     [self openToolsMenuWithMatcher:chrome_test_util::ToolsMenuButton()];
@@ -219,7 +216,7 @@ const int kMaxNumberOfAttemptsAtTypingTextInOmnibox = 3;
                 chrome_test_util::WindowWithNumber(windowNumber)];
   // TODO(crbug.com/41271107): Add logic to ensure the app is in the correct
   // state, for example DCHECK if no tabs are displayed.
-  chrome_test_util::TapAtOffsetOf(kLegacyToolbarToolsMenuButtonIdentifier,
+  chrome_test_util::TapAtOffsetOf(kToolbarToolsMenuButtonIdentifier,
                                   windowNumber, CGVectorMake(0.5, 0.5));
 }
 
@@ -382,13 +379,8 @@ const int kMaxNumberOfAttemptsAtTypingTextInOmnibox = 3;
 }
 
 - (void)openNewTab {
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    [[EarlGrey selectElementWithMatcher:chrome_test_util::NewTabButton()]
-        performAction:grey_tap()];
-  } else {
-    [self openToolsMenu];
-    [self tapToolsMenuAction:grey_accessibilityID(kToolsMenuNewTabId)];
-  }
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::NewTabButton()]
+      performAction:grey_tap()];
   [self waitForAppToIdle];
 }
 

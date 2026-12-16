@@ -16,7 +16,6 @@
 #import "ios/chrome/browser/download/ui/radial_progress_view.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer_bridge.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/file_size_util.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
@@ -1181,18 +1180,12 @@ UIImageView* CreateProgressIcon(Symbol symbol) {
     return;
   }
 
-  if (IsChromeNextIaEnabled()) {
-    // Lower priority avoids conflicts when `VerticalAnimationContainer`
-    // slides `view` offscreen.
-    NSLayoutConstraint* toolbarTopConstraint = [bottomMarginGuide.topAnchor
-        constraintLessThanOrEqualToAnchor:secondaryToolbar.topAnchor];
-    toolbarTopConstraint.priority = UILayoutPriorityDefaultHigh - 1;
-    toolbarTopConstraint.active = YES;
-  } else {
-    [bottomMarginGuide.heightAnchor
-        constraintGreaterThanOrEqualToAnchor:secondaryToolbar.heightAnchor]
-        .active = YES;
-  }
+  // Lower priority avoids conflicts when `VerticalAnimationContainer` slides
+  // `view` offscreen.
+  NSLayoutConstraint* toolbarTopConstraint = [bottomMarginGuide.topAnchor
+      constraintLessThanOrEqualToAnchor:secondaryToolbar.topAnchor];
+  toolbarTopConstraint.priority = UILayoutPriorityDefaultHigh - 1;
+  toolbarTopConstraint.active = YES;
 }
 
 // Returns a localized string with the file name as well as its size if it is

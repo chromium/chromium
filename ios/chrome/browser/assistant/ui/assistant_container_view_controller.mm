@@ -675,15 +675,13 @@ AccessibilityNotificationPoster DefaultAccessibilityNotificationPoster() {
       CalculateMorphingConstraints(height, minimizedHeight, mediumHeight,
                                    largeHeight, largestUndimmedHeight);
 
-  if (IsChromeNextIaEnabled()) {
-    BOOL isAppBarAtBottom =
-        self.sceneLayoutState.appBarPosition == AppBarPosition::kBottom;
-    BOOL isToolbarAtTop =
-        self.browserLayoutState.toolbarPosition == ToolbarPosition::kTop;
-    if (isAppBarAtBottom && isToolbarAtTop) {
-      constraints.bottom_corner_radius =
-          std::max(kAppBarCornerRadius, constraints.bottom_corner_radius);
-    }
+  BOOL isAppBarAtBottom =
+      self.sceneLayoutState.appBarPosition == AppBarPosition::kBottom;
+  BOOL isToolbarAtTop =
+      self.browserLayoutState.toolbarPosition == ToolbarPosition::kTop;
+  if (isAppBarAtBottom && isToolbarAtTop) {
+    constraints.bottom_corner_radius =
+        std::max(kAppBarCornerRadius, constraints.bottom_corner_radius);
   }
 
   if (IsRegularXRegularSizeClass(self.traitCollection)) {

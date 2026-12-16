@@ -449,10 +449,6 @@ inline constexpr char kBrowsingHistorySimilarVisitsGroupingName[] =
 inline constexpr char kBrowsingHistorySimilarVisitsGroupingDescription[] =
     "Enables improvements to grouping of similar browsing history.";
 
-inline constexpr char kChromeNextIaName[] = "ChromeNextIa";
-inline constexpr char kChromeNextIaDescription[] =
-    "Enables the chrome_next_ia feature.";
-
 inline constexpr char kClientSideDetectionIosName[] =
     "Client Side Detection on iOS";
 inline constexpr char kClientSideDetectionIosDescription[] =

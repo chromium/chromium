@@ -547,21 +547,15 @@ void TriggerHapticFeedbackForNotification(UINotificationFeedbackType type) {
 NSAttributedString* TextForTabCount(int count, CGFloat font_size) {
   NSString* string;
   if (count <= 0) {
-    string = IsChromeNextIaEnabled() ? @"0" : @"";
+    string = @"0";
   } else if (count > 99) {
     string = @":)";
   } else {
     string = [NSString stringWithFormat:@"%d", count];
   }
 
-  UIFontWeight weight;
-  if (IsChromeNextIaEnabled()) {
-    weight = UIAccessibilityIsBoldTextEnabled() ? UIFontWeightBlack
-                                                : UIFontWeightHeavy;
-  } else {
-    weight = UIAccessibilityIsBoldTextEnabled() ? UIFontWeightHeavy
-                                                : UIFontWeightBold;
-  }
+  UIFontWeight weight = UIAccessibilityIsBoldTextEnabled() ? UIFontWeightBlack
+                                                           : UIFontWeightHeavy;
   UIFont* font = [UIFont systemFontOfSize:font_size weight:weight];
   UIFontDescriptor* descriptor = [font.fontDescriptor
       fontDescriptorWithDesign:UIFontDescriptorSystemDesignRounded];

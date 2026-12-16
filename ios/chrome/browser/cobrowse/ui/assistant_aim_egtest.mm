@@ -856,14 +856,6 @@ void ExpectTotalHistogramCount(std::string_view histogram, int expectedCount) {
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
   WaitForDetent(initialDetent);
 
-  // When ChromeNext is disabled and the assistant opens directly in the Large
-  // detent (e.g. iPhone landscape), minimize it first so the dimmed sheet does
-  // not cover the top toolbar's Tab Grid button.
-  if (initialDetent == AssistantContainerDetent::kLarge &&
-      ![ChromeEarlGrey isChromeNextEnabled]) {
-    TapGrabberAndWaitForDetent(AssistantContainerDetent::kMinimized);
-  }
-
   // Enter Tab Grid.
   [ChromeEarlGreyUI openTabGrid];
 
@@ -2455,14 +2447,6 @@ void ExpectTotalHistogramCount(std::string_view histogram, int expectedCount) {
   AssistantContainerDetent initialDetent = [self defaultExpandedDetent];
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
   WaitForDetent(initialDetent);
-
-  // When ChromeNext is disabled and the assistant opens directly in the Large
-  // detent (e.g. iPhone landscape), minimize it first so the dimmed sheet does
-  // not cover the top toolbar's Tab Grid button.
-  if (initialDetent == AssistantContainerDetent::kLarge &&
-      ![ChromeEarlGrey isChromeNextEnabled]) {
-    TapGrabberAndWaitForDetent(AssistantContainerDetent::kMinimized);
-  }
 
   [ChromeEarlGreyUI openTabGrid];
   [[EarlGrey selectElementWithMatcher:chrome_test_util::RegularTabGrid()]

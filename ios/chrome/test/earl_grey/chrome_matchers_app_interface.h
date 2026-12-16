@@ -264,8 +264,7 @@
 // Matcher for Tools menu button.
 + (id<GREYMatcher>)toolsMenuButton;
 
-// Matcher for Tools menu button on NTP, only active when ChromeNextIA is
-// enabled.
+// Matcher for Tools menu button on NTP.
 + (id<GREYMatcher>)toolsMenuNTPButton;
 
 // Matcher for the New Tab button, which can be long-pressed for a menu.

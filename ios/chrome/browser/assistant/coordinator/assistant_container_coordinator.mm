@@ -25,7 +25,6 @@
 #import "ios/chrome/browser/shared/coordinator/scene/state/tab_grid_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
@@ -160,13 +159,11 @@ enum class TransitionState {
   LayoutGuideCenter* center = LayoutGuideCenterForBrowser(self.browser);
   _containerViewController.layoutGuideCenter = center;
 
-  if (IsChromeNextIaEnabled()) {
-    _tabGridState = self.browser->GetSceneState().tabGridState;
-    [_tabGridState addObserver:self];
-  }
+  _tabGridState = self.browser->GetSceneState().tabGridState;
+  [_tabGridState addObserver:self];
   _containerViewController.tabGridState = _tabGridState;
 
-  if (_tabGridState && _tabGridState.tabGridVisible) {
+  if (_tabGridState.tabGridVisible) {
     _containerViewController.guideName = kTabGridBottomToolbarGuide;
   } else {
     _containerViewController.guideName = kSecondaryToolbarGuide;

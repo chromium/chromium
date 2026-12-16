@@ -8,7 +8,6 @@
 
 #import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
-#import "base/test/scoped_feature_list.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/test/mock_tracker.h"
 #import "components/omnibox/browser/omnibox_pref_names.h"
@@ -21,7 +20,6 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
@@ -64,7 +62,6 @@
     (const base::Feature&)feature;
 - (BOOL)isGuideAtBottom:(GuideName*)guideName;
 - (BOOL)isGuideAtLeading:(GuideName*)guideName;
-- (BOOL)isVerticalBarColumnActive;
 - (BubbleArrowDirection)toolsMenuArrowDirection;
 - (BubbleAlignment)toolsMenuAlignment;
 - (BubbleArrowDirection)sidebarAssistantButtonArrowDirection;
@@ -107,18 +104,13 @@ class BubblePresenterTest : public PlatformTest {
     PlatformTest::TearDown();
   }
 
-  // Shows `bubble_presenter_` in `root_view_controller_`, with the vertical bar
-  // column `vertical_bar_active` and the tools menu guide `at_bottom` and
-  // `at_leading`. Returns the partial mock, which stubs `bubble_presenter_` in
-  // place, for `-stopMocking`.
-  OCMockObject* StubToolsMenuPosition(bool vertical_bar_active,
-                                      bool at_bottom,
-                                      bool at_leading) {
+  // Shows `bubble_presenter_` in `root_view_controller_`, with the tools menu
+  // guide `at_bottom` and `at_leading`. Returns the partial mock, which stubs
+  // `bubble_presenter_` in place, for `-stopMocking`.
+  OCMockObject* StubToolsMenuPosition(bool at_bottom, bool at_leading) {
     [root_view_controller_.view layoutIfNeeded];
     bubble_presenter_.rootViewController = root_view_controller_;
     id mock = OCMPartialMock(bubble_presenter_);
-    OCMStub([mock isVerticalBarColumnActive])
-        .andReturn(vertical_bar_active ? YES : NO);
     OCMStub([mock isGuideAtBottom:kToolsMenuGuide])
         .andReturn(at_bottom ? YES : NO);
     OCMStub([mock isGuideAtLeading:kToolsMenuGuide])
@@ -243,7 +235,6 @@ TEST_F(BubblePresenterTest, PresentBottomOmniboxBubblePreconditions) {
   if (!IsBottomOmniboxAvailable()) {
     return;
   }
-  base::test::ScopedFeatureList feature_list(kChromeNextIa);
   UIViewController* root_view_controller = [[UIViewController alloc] init];
   bubble_presenter_.rootViewController = root_view_controller;
   delegate_.rootViewVisible = YES;
@@ -277,7 +268,6 @@ TEST_F(BubblePresenterTest, PresentBottomOmniboxBubble) {
   if (!IsBottomOmniboxAvailable()) {
     return;
   }
-  base::test::ScopedFeatureList feature_list(kChromeNextIa);
   GetApplicationContext()->GetLocalState()->SetBoolean(
       omnibox::kIsOmniboxInBottomPosition, false);
 
@@ -297,63 +287,21 @@ TEST_F(BubblePresenterTest, PresentBottomOmniboxBubble) {
                          feature_engagement::kIPHiOSBottomOmniboxFeature]);
 }
 
-// Tests that, while the vertical bar column is active (iPhone Duo folded),
-// bubbles pointing at the tools menu button follow the vertical sidebar's
-// button, which can be at either edge, rather than the Legacy toolbars.
-TEST_F(BubblePresenterTest, ToolsMenuBubbleFollowsVerticalSidebar) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(kChromeNextIa);
-  // Not split, so the toolbars' tools menu button would be at the top.
-  root_view_controller_.traitOverrides.verticalSizeClass =
-      UIUserInterfaceSizeClassCompact;
-
-  OCMockObject* mock = StubToolsMenuPosition(/*vertical_bar_active=*/true,
-                                             /*at_bottom=*/true,
-                                             /*at_leading=*/false);
-  EXPECT_EQ(BubbleArrowDirectionDown,
-            [bubble_presenter_ toolsMenuArrowDirection]);
-  EXPECT_EQ(BubbleAlignmentBottomOrTrailing,
-            [bubble_presenter_ toolsMenuAlignment]);
-  [mock stopMocking];
-
-  mock = StubToolsMenuPosition(/*vertical_bar_active=*/true, /*at_bottom=*/true,
-                               /*at_leading=*/true);
-  EXPECT_EQ(BubbleAlignmentTopOrLeading,
-            [bubble_presenter_ toolsMenuAlignment]);
-  [mock stopMocking];
-}
-
-// Tests that, without the vertical bar column, bubbles pointing at the Legacy
-// IA's tools menu button follow the toolbars: down at the bottom toolbar when
-// split, and trailing aligned.
-TEST_F(BubblePresenterTest, LegacyToolsMenuBubbleFollowsToolbars) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(kChromeNextIa);
-  root_view_controller_.traitOverrides.horizontalSizeClass =
-      UIUserInterfaceSizeClassCompact;
-  root_view_controller_.traitOverrides.verticalSizeClass =
-      UIUserInterfaceSizeClassRegular;
-
-  OCMockObject* mock = StubToolsMenuPosition(/*vertical_bar_active=*/false,
-                                             /*at_bottom=*/false,
-                                             /*at_leading=*/true);
-  EXPECT_EQ(BubbleArrowDirectionDown,
-            [bubble_presenter_ toolsMenuArrowDirection]);
-  EXPECT_EQ(BubbleAlignmentBottomOrTrailing,
-            [bubble_presenter_ toolsMenuAlignment]);
-  [mock stopMocking];
-}
-
-// Tests that in the Next IA, bubbles pointing at the tools menu button always
-// follow where the button is.
-TEST_F(BubblePresenterTest, NextIaToolsMenuBubbleFollowsButton) {
-  base::test::ScopedFeatureList feature_list(kChromeNextIa);
-  OCMockObject* mock = StubToolsMenuPosition(/*vertical_bar_active=*/false,
-                                             /*at_bottom=*/true,
+// Tests that bubbles pointing at the tools menu button follow where the button
+// is, which can be at either edge (e.g. in the vertical sidebar).
+TEST_F(BubblePresenterTest, ToolsMenuBubbleFollowsButton) {
+  OCMockObject* mock = StubToolsMenuPosition(/*at_bottom=*/true,
                                              /*at_leading=*/true);
   EXPECT_EQ(BubbleArrowDirectionDown,
             [bubble_presenter_ toolsMenuArrowDirection]);
   EXPECT_EQ(BubbleAlignmentTopOrLeading,
+            [bubble_presenter_ toolsMenuAlignment]);
+  [mock stopMocking];
+
+  mock = StubToolsMenuPosition(/*at_bottom=*/false, /*at_leading=*/false);
+  EXPECT_EQ(BubbleArrowDirectionUp,
+            [bubble_presenter_ toolsMenuArrowDirection]);
+  EXPECT_EQ(BubbleAlignmentBottomOrTrailing,
             [bubble_presenter_ toolsMenuAlignment]);
   [mock stopMocking];
 }

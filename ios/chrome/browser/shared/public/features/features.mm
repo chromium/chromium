@@ -725,12 +725,6 @@ bool IsComposeboxPlusButtonLargeCarousel() {
   return base::FeatureList::IsEnabled(kComposeboxPlusButtonLargeCarousel);
 }
 
-BASE_FEATURE(kChromeNextIa, base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsChromeNextIaEnabled() {
-  return base::FeatureList::IsEnabled(kChromeNextIa);
-}
-
 NSString* const kNewStartupFlowKey = @"IsEnableNewStartupFlowEnabled";
 
 BASE_FEATURE(kEnableNewStartupFlow, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -855,8 +849,7 @@ bool IsGridMediatorSnapshotUpdateBatchGuardEnabled() {
 BASE_FEATURE(kAssistantSidePanel, base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool IsAssistantSidePanelEnabled() {
-  return base::FeatureList::IsEnabled(kAssistantSidePanel) &&
-         IsChromeNextIaEnabled();
+  return base::FeatureList::IsEnabled(kAssistantSidePanel);
 }
 
 bool IsUpdateTabGroupColorsEnabled() {

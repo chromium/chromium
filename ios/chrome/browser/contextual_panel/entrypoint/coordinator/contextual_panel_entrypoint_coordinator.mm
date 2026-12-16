@@ -20,7 +20,6 @@
 #import "ios/chrome/browser/shared/public/commands/contextual_panel_entrypoint_iph_commands.h"
 #import "ios/chrome/browser/shared/public/commands/contextual_sheet_commands.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/omnibox_util.h"
 
 @interface ContextualPanelEntrypointCoordinator () <
@@ -45,15 +44,6 @@
 
   WebStateList* webStateList = self.browser->GetWebStateList();
   CommandDispatcher* dispatcher = self.browser->GetCommandDispatcher();
-
-  // Skip registration if Next is enabled to avoid a duplicate registration
-  // crash. In that mode, MainToolbarCoordinator takes over command handling
-  // and forwards them to LocationBarCoordinator.
-  if (!IsChromeNextIaEnabled()) {
-    [dispatcher
-        startDispatchingToTarget:self
-                     forProtocol:@protocol(ContextualPanelEntrypointCommands)];
-  }
 
   id<ContextualSheetCommands> contextualSheetHandler =
       HandlerForProtocol(dispatcher, ContextualSheetCommands);
@@ -80,9 +70,6 @@
   CHECK(_mediator);
 
   [super stop];
-
-  CommandDispatcher* dispatcher = self.browser->GetCommandDispatcher();
-  [dispatcher stopDispatchingToTarget:self];
 
   _fullscreenDisabler = nullptr;
 

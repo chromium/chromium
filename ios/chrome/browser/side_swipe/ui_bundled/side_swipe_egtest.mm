@@ -5,7 +5,6 @@
 #import "components/omnibox/browser/omnibox_pref_names.h"
 #import "ios/chrome/browser/metrics/model/metrics_app_interface.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey_ui.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
@@ -54,10 +53,8 @@ const CGFloat kEdgeSwipeStartY = 0.5;
         @"present");
   }
 
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
-    [ChromeEarlGrey setBoolValue:YES
-               forLocalStatePref:omnibox::kIsOmniboxInBottomPosition];
-  }
+  [ChromeEarlGrey setBoolValue:YES
+             forLocalStatePref:omnibox::kIsOmniboxInBottomPosition];
 
   [self checkSideSwipeOnToolbarMatcher:SecondaryToolbar()];
 }

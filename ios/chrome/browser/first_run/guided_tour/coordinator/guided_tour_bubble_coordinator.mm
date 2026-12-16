@@ -4,24 +4,20 @@
 
 #import "ios/chrome/browser/first_run/guided_tour/coordinator/guided_tour_bubble_coordinator.h"
 
-#import "base/apple/foundation_util.h"
 #import "base/notreached.h"
 #import "ios/chrome/browser/bubble/ui_bundled/bubble_util.h"
 #import "ios/chrome/browser/bubble/ui_bundled/guided_tour/guided_tour_bubble_view_controller_presenter.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/rtl_geometry.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/legacy_toolbar_button.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 
 namespace {
 // Corner radius of the spotlight cutouts.
-const CGFloat kNTPTabGridButtonSpotlightCornerRadius = 7.0f;
 const CGFloat kNTPAppBarTabGridButtonSpotlightCornerRadius = 14.0f;
 const CGFloat kNTPTabGridPageControlCornerRadius = 13.0f;
 }  // namespace
@@ -87,17 +83,7 @@ const CGFloat kNTPTabGridPageControlCornerRadius = 13.0f;
   LayoutGuideCenter* layoutGuideCenter =
       LayoutGuideCenterForBrowser(self.browser);
   if (_step == GuidedTourStep::kNTP) {
-    if (IsChromeNextIaEnabled()) {
-      return [layoutGuideCenter referencedViewUnderName:kTabSwitcherGuide];
-    }
-    UIView* tabSwitcherView =
-        [layoutGuideCenter referencedViewUnderName:kTabSwitcherGuide];
-    // The guide can also reference a button that isn't a Legacy toolbar's,
-    // e.g. the iPhone Duo vertical sidebar's, which has no spotlight view.
-    LegacyToolbarButton* tabSwitcherButton =
-        base::apple::ObjCCast<LegacyToolbarButton>(tabSwitcherView);
-    return tabSwitcherButton ? tabSwitcherButton.spotlightView
-                             : tabSwitcherView;
+    return [layoutGuideCenter referencedViewUnderName:kTabSwitcherGuide];
   } else if (_step == GuidedTourStep::kTabGridIncognito) {
     return [layoutGuideCenter
         referencedViewUnderName:kTabGridPageControlIncognitoGuide];
@@ -181,11 +167,9 @@ const CGFloat kNTPTabGridPageControlCornerRadius = 13.0f;
 
 // The corner radius of the spotlight cutout for this Bubble View.
 - (CGFloat)backgroundCutoutCornerRadius {
-  CGFloat NTPTabGridButtonSpotlightCornerRadius =
-      IsChromeNextIaEnabled() ? kNTPAppBarTabGridButtonSpotlightCornerRadius
-                              : kNTPTabGridButtonSpotlightCornerRadius;
-  return _step == GuidedTourStep::kNTP ? NTPTabGridButtonSpotlightCornerRadius
-                                       : kNTPTabGridPageControlCornerRadius;
+  return _step == GuidedTourStep::kNTP
+             ? kNTPAppBarTabGridButtonSpotlightCornerRadius
+             : kNTPTabGridPageControlCornerRadius;
 }
 
 // YES if the bubble arrow should point down (e.g. the NTP step is pointing down

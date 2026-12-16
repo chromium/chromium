@@ -4,8 +4,6 @@
 
 #import "ios/chrome/browser/lens_overlay/coordinator/lens_overlay_coordinator.h"
 
-#import <vector>
-
 #import "base/apple/foundation_util.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
@@ -13,7 +11,6 @@
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/metrics/user_action_tester.h"
-#import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
 #import "components/lens/lens_overlay_permission_utils.h"
 #import "components/sync/test/test_sync_service.h"
@@ -52,7 +49,6 @@
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/commands/toolbar_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
@@ -309,12 +305,6 @@ class LensOverlayCoordinatorTest : public PlatformTest {
  protected:
   LensOverlayCoordinatorTest() = default;
 
-  // Initializes `feature_list_` before `task_environment_` starts its threads.
-  explicit LensOverlayCoordinatorTest(
-      const std::vector<base::test::FeatureRef>& enabled_features)
-      : feature_list_(enabled_features, {}) {}
-
-  base::test::ScopedFeatureList feature_list_;
   web::WebTaskEnvironment task_environment_{
       web::WebTaskEnvironment::IOThreadType::REAL_THREAD};
   variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
@@ -810,12 +800,8 @@ TEST_F(LensOverlayCoordinatorTest,
   detached_web_state.reset();
 }
 
-class LensOverlayCoordinatorChromeNextIATest
-    : public LensOverlayCoordinatorTest {
+class LensOverlayCoordinatorAppBarTest : public LensOverlayCoordinatorTest {
  public:
-  LensOverlayCoordinatorChromeNextIATest()
-      : LensOverlayCoordinatorTest({kChromeNextIa}) {}
-
   void TearDown() override {
     [app_bar_view_ removeFromSuperview];
     app_bar_view_ = nil;
@@ -913,7 +899,7 @@ class LensOverlayCoordinatorChromeNextIATest
 
 // Tests that `visibleAreaLayoutGuide` snaps above the bottom App Bar, updates
 // when the App Bar moves, and re-attaches after hide/show.
-TEST_F(LensOverlayCoordinatorChromeNextIATest,
+TEST_F(LensOverlayCoordinatorAppBarTest,
        VisibleAreaLayoutGuideTracksBottomAppBar) {
   UIView* app_bar_view = CreateBottomAppBarViewInWindow();
   SetAppBarPosition(AppBarPosition::kBottom);

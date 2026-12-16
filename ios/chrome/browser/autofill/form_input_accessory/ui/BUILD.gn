@@ -64,7 +64,6 @@ source_set("unit_tests") {
     "//ios/chrome/browser/autofill/form_input_accessory/ui",
     "//ios/chrome/browser/autofill/model:constants",
     "//ios/chrome/browser/autofill/model:features",
-    "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/toolbar/legacy/ui_bundled/public",
     "//ios/chrome/browser/toolbar/ui:constants",
     "//ios/chrome/common/ui/elements:form_input_accessory",

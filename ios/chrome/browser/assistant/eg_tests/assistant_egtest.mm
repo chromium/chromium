@@ -155,7 +155,6 @@ void OpenAssistantFromOmnibox() {
 - (AppLaunchConfiguration)appConfigurationForTestCase {
   AppLaunchConfiguration config = [super appConfigurationForTestCase];
   config.features_enabled.push_back(kAssistantSidePanel);
-  config.features_enabled.push_back(kChromeNextIa);
 
   return config;
 }

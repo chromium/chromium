@@ -697,8 +697,7 @@ void FullscreenBrowserAgent::ForceFullscreen(PassKey pass_key,
   }
   FullscreenModeTransitionTrigger trigger = TriggerForForcedFeature(feature);
   if (IsForceFullscreen()) {
-    was_collapsed_before_force_ =
-        IsChromeNextIaEnabled() && State() == FullscreenState::kUICollapsed;
+    was_collapsed_before_force_ = State() == FullscreenState::kUICollapsed;
     if (!IsEnabled()) {
       return;
     }

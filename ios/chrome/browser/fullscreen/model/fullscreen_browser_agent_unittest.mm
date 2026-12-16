@@ -966,7 +966,6 @@ TEST_F(FullscreenBrowserAgentTest, ForceFullscreenMultipleFeatures) {
 // already collapsed before forced fullscreen began, including across
 // overlapping forced features, without recording spurious transition triggers.
 TEST_F(FullscreenBrowserAgentTest, ForceFullscreenRestoresCollapsedState) {
-  base::test::ScopedFeatureList feature_list(kChromeNextIa);
   FullscreenBrowserAgent::CreateForBrowser(browser_.get());
   FullscreenBrowserAgent* agent =
       FullscreenBrowserAgent::FromBrowser(browser_.get());
@@ -1012,7 +1011,6 @@ TEST_F(FullscreenBrowserAgentTest, ForceFullscreenRestoresCollapsedState) {
 // (`kInProgress`) expand toolbars instead of staying collapsed.
 TEST_F(FullscreenBrowserAgentTest,
        ExitFullscreenWhileForcedClearsSavedCollapsedState) {
-  base::test::ScopedFeatureList feature_list(kChromeNextIa);
   FullscreenBrowserAgent::CreateForBrowser(browser_.get());
   FullscreenBrowserAgent* agent =
       FullscreenBrowserAgent::FromBrowser(browser_.get());

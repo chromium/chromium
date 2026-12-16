@@ -36,7 +36,6 @@
 #import "ios/chrome/browser/settings/ui_bundled/cells/sync_switch_item.h"
 #import "ios/chrome/browser/shared/coordinator/alert/action_sheet_coordinator.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/list_model/list_item+Controller.h"
 #import "ios/chrome/browser/shared/ui/list_model/list_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_link_header_footer_item.h"
@@ -1320,9 +1319,7 @@ BOOL IsAllSelected(NSUInteger selected_unread_count,
   // elements may be outdated and the layout triggered by this function will
   // generate access non-existing items.
   [self.tableView reloadData];
-  UIImage* emptyImage = [UIImage imageNamed:IsChromeNextIaEnabled()
-                                                ? @"reading_list_empty"
-                                                : @"reading_list_empty_legacy"];
+  UIImage* emptyImage = [UIImage imageNamed:@"reading_list_empty"];
   NSString* title =
       l10n_util::GetNSString(IDS_IOS_READING_LIST_NO_ENTRIES_TITLE);
   NSString* subtitle =

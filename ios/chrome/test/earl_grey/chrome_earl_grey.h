@@ -1078,16 +1078,12 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration);
 // Returns whether the unfocused omnibox is at the bottom.
 - (BOOL)isUnfocusedOmniboxAtBottom;
 
-// Returns whether Chrome Next is enabled.
-- (BOOL)isChromeNextEnabled;
-
 // Returns whether the glass toolbar is enabled.
 - (BOOL)isGlassToolbarEnabled;
 
 // Returns whether the App Bar hosts the toolbar buttons, including the Tab Grid
-// ones. This is the case with Chrome Next outside Regular x Regular size
-// classes and outside the iPhone Duo folded layout, where the vertical sidebar
-// replaces the App Bar.
+// ones. This is the case outside Regular x Regular size classes and outside the
+// iPhone Duo folded layout, where the vertical sidebar replaces the App Bar.
 - (BOOL)isAppBarLayout;
 
 // Returns whether Aim Cobrowse Web Selection Search is enabled.

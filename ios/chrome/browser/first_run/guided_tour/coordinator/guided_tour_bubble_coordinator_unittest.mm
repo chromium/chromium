@@ -9,7 +9,6 @@
 #import <memory>
 
 #import "base/i18n/test/scoped_rtl_for_testing.h"
-#import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/bubble/ui_bundled/bubble_constants.h"
 #import "ios/chrome/browser/bubble/ui_bundled/bubble_util.h"
 #import "ios/chrome/browser/bubble/ui_bundled/guided_tour/guided_tour_bubble_view_controller_presenter.h"
@@ -18,7 +17,6 @@
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -97,12 +95,9 @@ class GuidedTourBubbleCoordinatorTest : public PlatformTest {
   GuidedTourBubbleCoordinator* coordinator_;
 };
 
-// Tests that, in the Legacy IA, the bubble anchors to the view under the tab
-// switcher guide when it isn't a Legacy toolbar button, e.g. the sidebar's tab
-// grid button, which has no spotlight view.
+// Tests that the bubble anchors to the view under the tab switcher guide, e.g.
+// the sidebar's tab grid button.
 TEST_F(GuidedTourBubbleCoordinatorTest, NTPStepAnchorsToSidebarTabGridButton) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(kChromeNextIa);
   UIView* tab_grid_button =
       [[UIView alloc] initWithFrame:kRightSidebarTabGridFrame];
   [base_view_controller_.view addSubview:tab_grid_button];

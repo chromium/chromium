@@ -168,14 +168,11 @@ CGFloat OmniboxTypingShieldHeight(bool is_bottom_omnibox,
     return 0.0;
   }
   if (IsSplitToolbarMode(trait_collection)) {
-    CGFloat height =
-        ToolbarCollapsedHeight(trait_collection.preferredContentSizeCategory);
-    if (IsChromeNextIaEnabled()) {
-      height += kKeyboardAttachedOmniboxBottomPadding;
-    }
-    return height;
+    return ToolbarCollapsedHeight(
+               trait_collection.preferredContentSizeCategory) +
+           kKeyboardAttachedOmniboxBottomPadding;
   }
-  if (IsChromeNextIaEnabled() && IsIPhoneLandscape(trait_collection)) {
+  if (IsIPhoneLandscape(trait_collection)) {
     // In landscape, split toolbar mode is off, so this constant already
     // accounts for the full collapsed bottom omnibox height above the keyboard.
     return kKeyboardAttachedOmniboxBottomPaddingLandscape;

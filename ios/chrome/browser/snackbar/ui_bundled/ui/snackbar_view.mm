@@ -5,7 +5,6 @@
 #import "ios/chrome/browser/snackbar/ui_bundled/ui/snackbar_view.h"
 
 #import "base/check.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_constants.h"
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_message.h"
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_message_action.h"
@@ -23,19 +22,16 @@ namespace {
 const NSTimeInterval kSnackbarAnimationDuration = 0.8;
 
 // Snackbar constants.
-const CGFloat kSnackbarCornerRadius = 16.0;
 const CGFloat kHorizontalPadding = 16.0;
 const CGFloat kVerticalPadding = 16.0;
 const CGFloat kKeyboardOffset = 10.0;
 const CGFloat kInterItemSpacing = 16.0;
 const CGFloat kAccessoryViewSize = 32.0;
-const CGFloat kSnackbarMarginLegacy = 8.0;
-const CGFloat kSnackbarMarginNext = 4.0;
+const CGFloat kSnackbarMargin = 4.0;
 const CGFloat kSnackbarMinWidthRegular = 288.0;
 const CGFloat kSnackbarMaxWidthRegular = 568.0;
 
 // Button constants.
-const CGFloat kButtonCornerRadius = 13.0;
 const CGFloat kButtonMargin = 6.0;
 const CGFloat kButtonBackgroundAlpha = 0.1;
 
@@ -139,9 +135,7 @@ const CGFloat kTextSpacing = 2.0;
 
 - (void)setBottomOffset:(CGFloat)bottomOffset {
   _bottomOffset = bottomOffset;
-  const CGFloat margin =
-      IsChromeNextIaEnabled() ? kSnackbarMarginNext : kSnackbarMarginLegacy;
-  _bottomConstraint.constant = -(self.bottomOffset + margin);
+  _bottomConstraint.constant = -(self.bottomOffset + kSnackbarMargin);
 }
 
 - (void)didMoveToSuperview {
@@ -175,11 +169,7 @@ const CGFloat kTextSpacing = 2.0;
 - (void)setupView {
   _contentView.accessibilityIdentifier = kSnackbarAccessibilityId;
   _contentView.isAccessibilityElement = NO;
-  if (IsChromeNextIaEnabled()) {
-    _contentView.layer.cornerRadius = kAppBarCornerRadius - kSnackbarMarginNext;
-  } else {
-    _contentView.layer.cornerRadius = kSnackbarCornerRadius;
-  }
+  _contentView.layer.cornerRadius = kAppBarCornerRadius - kSnackbarMargin;
   _contentView.clipsToBounds = YES;
 
   UIBlurEffect* blurEffect =
@@ -291,12 +281,8 @@ const CGFloat kTextSpacing = 2.0;
   config.baseBackgroundColor =
       [[UIColor colorNamed:kInvertedPrimaryBackgroundColor]
           colorWithAlphaComponent:kButtonBackgroundAlpha];
-  if (IsChromeNextIaEnabled()) {
-    config.background.cornerRadius =
-        _contentView.layer.cornerRadius - kButtonMargin;
-  } else {
-    config.background.cornerRadius = kButtonCornerRadius;
-  }
+  config.background.cornerRadius =
+      _contentView.layer.cornerRadius - kButtonMargin;
   _button = [UIButton buttonWithConfiguration:config primaryAction:nil];
   _button.accessibilityLabel =
       _message.action.accessibilityLabel ?: _message.action.title;
@@ -402,20 +388,16 @@ const CGFloat kTextSpacing = 2.0;
   }
 
   // Ensure the height is at least twice the corner radius to maintain a capsule
-  // look when chromeNext is enabled.
-  if (IsChromeNextIaEnabled()) {
-    [_contentView.heightAnchor
-        constraintGreaterThanOrEqualToConstant:2 *
-                                               _contentView.layer.cornerRadius]
-        .active = YES;
-  }
+  // look.
+  [_contentView.heightAnchor
+      constraintGreaterThanOrEqualToConstant:2 *
+                                             _contentView.layer.cornerRadius]
+      .active = YES;
 }
 
 // Sets up the constraints with the superview.
 - (void)setupSuperviewConstraints {
   UILayoutGuide* safeAreaLayoutGuide = self.safeAreaLayoutGuide;
-  const CGFloat margin =
-      IsChromeNextIaEnabled() ? kSnackbarMarginNext : kSnackbarMarginLegacy;
 
   NSLayoutConstraint* toKeyboard = [_contentView.bottomAnchor
       constraintLessThanOrEqualToAnchor:self.keyboardLayoutGuide.topAnchor
@@ -423,7 +405,7 @@ const CGFloat kTextSpacing = 2.0;
 
   _bottomConstraint = [_contentView.bottomAnchor
       constraintLessThanOrEqualToAnchor:safeAreaLayoutGuide.bottomAnchor
-                               constant:-(self.bottomOffset + margin)];
+                               constant:-(self.bottomOffset + kSnackbarMargin)];
   _bottomConstraint.priority = toKeyboard.priority - 1;
 
   [NSLayoutConstraint activateConstraints:@[ toKeyboard, _bottomConstraint ]];
@@ -432,10 +414,10 @@ const CGFloat kTextSpacing = 2.0;
   _compactWidthConstraints = @[
     [_contentView.leadingAnchor
         constraintEqualToAnchor:safeAreaLayoutGuide.leadingAnchor
-                       constant:margin],
+                       constant:kSnackbarMargin],
     [_contentView.trailingAnchor
         constraintEqualToAnchor:safeAreaLayoutGuide.trailingAnchor
-                       constant:-margin],
+                       constant:-kSnackbarMargin],
   ];
 
   // On iPad or iPhone landscape, center the snackbar with a min and max width.
@@ -447,10 +429,10 @@ const CGFloat kTextSpacing = 2.0;
         constraintGreaterThanOrEqualToConstant:kSnackbarMinWidthRegular],
     [_contentView.leadingAnchor
         constraintGreaterThanOrEqualToAnchor:safeAreaLayoutGuide.leadingAnchor
-                                    constant:margin],
+                                    constant:kSnackbarMargin],
     [_contentView.trailingAnchor
         constraintLessThanOrEqualToAnchor:safeAreaLayoutGuide.trailingAnchor
-                                 constant:-margin],
+                                 constant:-kSnackbarMargin],
   ];
 }
 
