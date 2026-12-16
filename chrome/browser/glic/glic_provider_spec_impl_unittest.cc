@@ -645,6 +645,13 @@ TEST(GlicProviderSpecImplTest, CanonicalizeGuestNavigationUrl) {
   EXPECT_EQ(geic_spec->CanonicalizeGuestNavigationUrl(
                 GURL("https://business.gemini.google/work/cid/abc123")),
             GURL("https://business.gemini.google/work/cid/abc123/side-panel"));
+  EXPECT_EQ(geic_spec->CanonicalizeGuestNavigationUrl(
+                GURL("https://enterprise.gemini.google.com/cid/abc123")),
+            GURL("https://enterprise.gemini.google.com/cid/abc123/side-panel"));
+  EXPECT_EQ(geic_spec->CanonicalizeGuestNavigationUrl(GURL(
+                "https://gemini-autopush.corp.google.com/work/cid/abc123")),
+            GURL("https://gemini-autopush.corp.google.com/work/cid/abc123/"
+                 "side-panel"));
   // Non-GE login/SSO hosts are never rewritten even if their path resembles a
   // GE landing route.
   EXPECT_EQ(geic_spec->CanonicalizeGuestNavigationUrl(
@@ -684,6 +691,23 @@ TEST(GlicProviderSpecImplTest, CanonicalizeGuestNavigationUrl) {
             GURL("https://business.gemini.google/side-panel?csesidx=1&"
                  "idp=locations%2Fglobal%2FworkforcePools%2F"
                  "biz-pool%2Fproviders%2Fbiz-idp&configId=abc123"));
+
+  // Enterprise BYOID Auth Portal URL restores `idp` when server redirect drops
+  // it.
+  auto enterprise_byoid_spec = CreateGlicProviderSpec(
+      GlicProvider::kGeminiEnterprise,
+      {.guest_url =
+           geic::GeicGuestUrl::FromPolicy(
+               "https://auth.cloud.google/signin/locations/global/"
+               "workforcePools/enterprise-pool/providers/enterprise-idp?"
+               "continueUrl=https%3A%2F%2Fenterprise.gemini.cloud.google%2F")
+               .value()});
+  EXPECT_EQ(enterprise_byoid_spec->CanonicalizeGuestNavigationUrl(
+                GURL("https://enterprise.gemini.cloud.google/cid/abc123?"
+                     "csesidx=1")),
+            GURL("https://enterprise.gemini.cloud.google/cid/abc123/side-panel?"
+                 "csesidx=1&idp=locations%2Fglobal%2FworkforcePools%2F"
+                 "enterprise-pool%2Fproviders%2Fenterprise-idp"));
 }
 
 TEST(GlicProviderSpecImplTest, WebActuationSettingsParamsConsumer) {

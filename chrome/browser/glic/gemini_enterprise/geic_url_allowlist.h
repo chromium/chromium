@@ -35,11 +35,11 @@ bool IsAllowedGeminiEnterpriseHost(const GURL& url);
 // Enterprise host. These hosts are accepted from Finch or the command line.
 // Policy accepts only hosts allowed by `IsAllowedGeminiEnterpriseHost()`,
 // which may include a host that also matches here (e.g.
-// `ucs-widget.corp.google.com`). Hosts are matched by product-prefixed
-// patterns (e.g. `business-<label>.gemini.google` or
-// `ucs-<label>.corp.google.com`), where `<label>` is a single DNS label. Only
-// the host is checked; callers are responsible for scheme and other URL
-// requirements.
+// `ucs-widget.corp.google.com`). Hosts are matched either against an exact
+// pre-production host allowlist or by product-prefixed patterns (e.g.
+// `business-<label>.gemini.google` or `ucs-<label>.corp.google.com`), where
+// `<label>` is a single DNS label. Only the host is checked; callers are
+// responsible for scheme and other URL requirements.
 bool IsAllowedGeminiEnterprisePreProductionHost(const GURL& url);
 
 struct WorkforceAuthPortalInfo {

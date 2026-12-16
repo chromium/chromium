@@ -133,8 +133,15 @@ TEST(GeicGuestUrlTest, PolicyAcceptsOnlyProductionHosts) {
       "https://evil.com/side-panel",
       "https://ucs-widget-staging.corp.google.com/",
       "https://ucs-app-autopush.corp.google.com/side-panel",
+      "https://gemini-autopush.corp.google.com/work/cid/123",
+      "https://gemini-staging.corp.google.com/work/cid/123",
+      "https://gemini-preprod.corp.google.com/work/cid/123",
+      "https://gemini-autopush.corp.cloud.google/work/cid/123",
+      "https://gemini-staging.corp.cloud.google/work/cid/123",
+      "https://gemini-preprod.corp.cloud.google/work/cid/123",
       "https://business-staging.gemini.google/side-panel",
       "https://gemini.google.com/",
+      "https://gemini.google.com/work/cid/123",
       "https://cloud.google.com.evil.com/",
       "https://vertexaisearch.cloud.google.evil.com/",
       "https://notcloud.google/",
@@ -179,6 +186,7 @@ TEST(GeicGuestUrlTest, FinchAcceptsPreProductionHosts) {
 
   const char* const kDisallowed[] = {
       "https://evil.com/side-panel",
+      "https://gemini.google.com/work/cid/123",
       "https://foo.corp.google.com/side-panel",
       "https://custom-host.corp.google.com/side-panel",
       "https://a.business-staging.gemini.google/side-panel",
@@ -430,6 +438,18 @@ TEST(GeicGuestUrlTest, UnwrapsWorkforceAuthPortalUrls) {
        "https://vertexaisearch.cloud.google/side-panel?configId=123&"
        "idp=locations%2Fglobal%2FworkforcePools%2Fmy-pool-1%2Fproviders%2F"
        "new-idp"},
+      {"https://auth.cloud.google/signin/locations/global/workforcePools/"
+       "my-pool-1/providers/my-idp?continueUrl=https%3A%2F%2F"
+       "enterprise.gemini.cloud.google%2Fcid%2F12345",
+       "https://enterprise.gemini.cloud.google/cid/12345/side-panel?"
+       "idp=locations%2Fglobal%2FworkforcePools%2Fmy-pool-1%2Fproviders%2F"
+       "my-idp"},
+      {"https://auth.cloud.google/signin/locations/global/workforcePools/"
+       "my-pool-1/providers/my-idp?continueUrl=https%3A%2F%2F"
+       "enterprise.gemini.cloud.google%2Fhome%2Fcid%2F12345",
+       "https://enterprise.gemini.cloud.google/side-panel?configId=12345&"
+       "idp=locations%2Fglobal%2FworkforcePools%2Fmy-pool-1%2Fproviders%2F"
+       "my-idp"},
   };
   for (const PortalCase& test_case : kPortalCases) {
     base::expected<GeicGuestUrl, GuestUrlError> unwrapped =
@@ -458,6 +478,116 @@ TEST(GeicGuestUrlTest, UnwrapsWorkforceAuthPortalUrls) {
       GeicGuestUrl::FromSwitch(kPreProdPortal, /*allow_any_http_url=*/false);
   ASSERT_TRUE(switch_portal.has_value());
   EXPECT_EQ(switch_portal->url(), GURL(kExpectedPreProdUrl));
+}
+
+TEST(GeicGuestUrlTest,
+     EnterpriseAndPreProdCidUrlsCanonicalizeAndDeriveSkillsUrl) {
+  // Prod 1P: enterprise.gemini.google.com/cid/<cid>.
+  base::expected<GeicGuestUrl, GuestUrlError> prod_1p =
+      GeicGuestUrl::FromPolicy(
+          "https://enterprise.gemini.google.com/cid/cfg-1?hl=en");
+  ASSERT_TRUE(prod_1p.has_value());
+  EXPECT_EQ(prod_1p->url(),
+            GURL("https://enterprise.gemini.google.com/cid/cfg-1/side-panel?"
+                 "hl=en"));
+  EXPECT_EQ(prod_1p->SkillsUrl(),
+            GURL("https://enterprise.gemini.google.com/cid/cfg-1/customize/"
+                 "skills"));
+
+  // Legacy /home/cid/<cid> on enterprise.gemini.google.com is preserved.
+  base::expected<GeicGuestUrl, GuestUrlError> legacy_1p =
+      GeicGuestUrl::FromPolicy(
+          "https://enterprise.gemini.google.com/home/cid/cfg-1");
+  ASSERT_TRUE(legacy_1p.has_value());
+  EXPECT_EQ(
+      legacy_1p->url(),
+      GURL("https://enterprise.gemini.google.com/side-panel?configId=cfg-1"));
+  EXPECT_EQ(
+      legacy_1p->SkillsUrl(),
+      GURL("https://enterprise.gemini.google.com/home/cid/cfg-1/r/skills"));
+
+  // Prod 3P (BYOID): unwrapped from auth.cloud.google, rewritten to
+  // /cid/<cid>/side-panel with ?idp=<provider>.
+  base::expected<GeicGuestUrl, GuestUrlError> prod_3p =
+      GeicGuestUrl::FromPolicy(
+          "https://auth.cloud.google/signin/locations/global/workforcePools/"
+          "my-pool/providers/my-idp?continueUrl=https%3A%2F%2F"
+          "enterprise.gemini.cloud.google%2Fcid%2Fcfg-1");
+  ASSERT_TRUE(prod_3p.has_value());
+  EXPECT_EQ(
+      prod_3p->url(),
+      GURL("https://enterprise.gemini.cloud.google/cid/cfg-1/side-panel?"
+           "idp=locations%2Fglobal%2FworkforcePools%2Fmy-pool%2Fproviders%2F"
+           "my-idp"));
+  EXPECT_EQ(prod_3p->SkillsUrl(),
+            GURL("https://enterprise.gemini.cloud.google/cid/cfg-1/customize/"
+                 "skills"));
+
+  // Pre-prod 1P and 3P (autopush, staging, preprod) are rejected by Policy
+  // and accepted by Finch and Switch.
+  struct PreProdCase {
+    const char* input;
+    const char* expected_url;
+    const char* expected_skills_url;
+  };
+  const PreProdCase kPreProdCases[] = {
+      {"https://gemini-autopush.corp.google.com/work/cid/cfg-1",
+       "https://gemini-autopush.corp.google.com/work/cid/cfg-1/side-panel",
+       "https://gemini-autopush.corp.google.com/work/cid/cfg-1/customize/"
+       "skills"},
+      {"https://gemini-staging.corp.google.com/work/cid/cfg-1?"
+       "hl=en_US&apiEnv=staging",
+       "https://gemini-staging.corp.google.com/work/cid/cfg-1/side-panel?"
+       "hl=en_US&apiEnv=staging",
+       "https://gemini-staging.corp.google.com/work/cid/cfg-1/customize/"
+       "skills?apiEnv=staging"},
+      {"https://gemini-preprod.corp.google.com/work/cid/cfg-1",
+       "https://gemini-preprod.corp.google.com/work/cid/cfg-1/side-panel",
+       "https://gemini-preprod.corp.google.com/work/cid/cfg-1/customize/"
+       "skills"},
+      {"https://auth-autopush.corp.cloud.google/signin/locations/global/"
+       "workforcePools/my-pool/providers/my-idp?continueUrl=https%3A%2F%2F"
+       "gemini-autopush.corp.cloud.google%2Fwork%2Fcid%2Fcfg-1",
+       "https://gemini-autopush.corp.cloud.google/work/cid/cfg-1/side-panel?"
+       "idp=locations%2Fglobal%2FworkforcePools%2Fmy-pool%2Fproviders%2F"
+       "my-idp",
+       "https://gemini-autopush.corp.cloud.google/work/cid/cfg-1/customize/"
+       "skills"},
+      {"https://auth-staging.corp.cloud.google/signin/locations/global/"
+       "workforcePools/my-pool/providers/my-idp?continueUrl=https%3A%2F%2F"
+       "gemini-staging.corp.cloud.google%2Fwork%2Fcid%2Fcfg-1",
+       "https://gemini-staging.corp.cloud.google/work/cid/cfg-1/side-panel?"
+       "idp=locations%2Fglobal%2FworkforcePools%2Fmy-pool%2Fproviders%2F"
+       "my-idp",
+       "https://gemini-staging.corp.cloud.google/work/cid/cfg-1/customize/"
+       "skills"},
+      {"https://auth-staging.corp.cloud.google/signin/locations/global/"
+       "workforcePools/my-pool/providers/my-idp?continueUrl=https%3A%2F%2F"
+       "gemini-preprod.corp.cloud.google%2Fwork%2Fcid%2Fcfg-1",
+       "https://gemini-preprod.corp.cloud.google/work/cid/cfg-1/side-panel?"
+       "idp=locations%2Fglobal%2FworkforcePools%2Fmy-pool%2Fproviders%2F"
+       "my-idp",
+       "https://gemini-preprod.corp.cloud.google/work/cid/cfg-1/customize/"
+       "skills"},
+  };
+  for (const PreProdCase& test_case : kPreProdCases) {
+    EXPECT_EQ(GeicGuestUrl::FromPolicy(test_case.input),
+              base::unexpected(GuestUrlError::kInvalid))
+        << test_case.input;
+
+    base::expected<GeicGuestUrl, GuestUrlError> finch =
+        GeicGuestUrl::FromFinch(test_case.input);
+    ASSERT_TRUE(finch.has_value()) << test_case.input;
+    EXPECT_EQ(finch->url(), GURL(test_case.expected_url)) << test_case.input;
+    EXPECT_EQ(finch->SkillsUrl(), GURL(test_case.expected_skills_url))
+        << test_case.input;
+
+    base::expected<GeicGuestUrl, GuestUrlError> from_switch =
+        GeicGuestUrl::FromSwitch(test_case.input, /*allow_any_http_url=*/false);
+    ASSERT_TRUE(from_switch.has_value()) << test_case.input;
+    EXPECT_EQ(from_switch->url(), GURL(test_case.expected_url))
+        << test_case.input;
+  }
 }
 
 TEST(GeicGuestUrlTest, Equality) {
@@ -525,6 +655,18 @@ TEST(GeicGuestUrlTest, CanonicalizeGuestUrlRewritesStandaloneLandingPaths) {
        "https://business.gemini.google/work/cid/abc123/side-panel?hl=en"},
       {"https://business.gemini.google/side-panel/?configId=abc123",
        "https://business.gemini.google/side-panel?configId=abc123"},
+      {"https://enterprise.gemini.google.com/us/cid/abc123/",
+       "https://enterprise.gemini.google.com/us/cid/abc123/side-panel"},
+      {"https://enterprise.gemini.cloud.google/cid/abc123",
+       "https://enterprise.gemini.cloud.google/cid/abc123/side-panel"},
+      {"https://gemini-autopush.corp.google.com/work/cid/abc123",
+       "https://gemini-autopush.corp.google.com/work/cid/abc123/side-panel"},
+      {"https://gemini-staging.corp.google.com/work/cid/abc123?hl=en&"
+       "apiEnv=staging",
+       "https://gemini-staging.corp.google.com/work/cid/abc123/side-panel?"
+       "hl=en&apiEnv=staging"},
+      {"https://gemini-preprod.corp.cloud.google/work/cid/abc123/",
+       "https://gemini-preprod.corp.cloud.google/work/cid/abc123/side-panel"},
   };
   for (const Case& test_case : kCases) {
     EXPECT_EQ(CanonicalizeGuestUrl(GURL(test_case.input)),

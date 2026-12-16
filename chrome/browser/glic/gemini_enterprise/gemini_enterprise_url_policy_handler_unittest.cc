@@ -152,6 +152,55 @@ TEST_F(GeminiEnterpriseUrlPolicyHandlerTest, AllowedSubdomainHost) {
       "https://vertexaisearch.cloud.google.com/home/cid/12345678");
 }
 
+TEST_F(GeminiEnterpriseUrlPolicyHandlerTest, AllowedEnterpriseGeminiHost) {
+  SetPolicy(base::Value("https://enterprise.gemini.google.com/cid/12345678"));
+
+  EXPECT_TRUE(handler_.CheckPolicySettings(policies_, &errors_));
+  EXPECT_TRUE(errors_.empty());
+
+  ExpectAppliedPref("https://enterprise.gemini.google.com/cid/12345678");
+}
+
+TEST_F(GeminiEnterpriseUrlPolicyHandlerTest,
+       ValidEnterpriseGeminiWorkforceAuthPortalUrl) {
+  const std::string url =
+      "https://auth.cloud.google/signin/locations/global/workforcePools/"
+      "my-pool-1/providers/my-provider?continueUrl=https%3A%2F%2F"
+      "enterprise.gemini.cloud.google%2Fcid%2F12345678";
+  SetPolicy(base::Value(url));
+
+  EXPECT_TRUE(handler_.CheckPolicySettings(policies_, &errors_));
+  EXPECT_TRUE(errors_.empty());
+
+  ExpectAppliedPref(url);
+}
+
+TEST_F(GeminiEnterpriseUrlPolicyHandlerTest,
+       PreProductionAndGeminiWorkUrlsRejectedByPolicy) {
+  for (const char* url : {
+           "https://gemini-autopush.corp.google.com/work/cid/12345678",
+           "https://gemini-staging.corp.google.com/work/cid/12345678",
+           "https://gemini-preprod.corp.google.com/work/cid/12345678",
+           "https://gemini-autopush.corp.cloud.google/work/cid/12345678",
+           "https://auth.cloud.google/signin/locations/global/workforcePools/"
+           "my-pool-1/providers/my-provider?continueUrl=https%3A%2F%2F"
+           "gemini-autopush.corp.cloud.google%2Fwork%2Fcid%2F12345678",
+           "https://gemini.google.com/work/cid/12345678",
+       }) {
+    SCOPED_TRACE(url);
+    PolicyErrorMap errors;
+    SetPolicy(base::Value(url));
+
+    EXPECT_FALSE(handler_.CheckPolicySettings(policies_, &errors));
+    const std::vector<PolicyErrorMap::Data> entries =
+        errors.GetErrors(key::kGeminiEnterpriseUrl);
+    ASSERT_EQ(1u, entries.size());
+    EXPECT_NE(entries[0].message.find(l10n_util::GetStringUTF16(
+                  IDS_POLICY_GEMINI_ENTERPRISE_URL_HOST_NOT_ALLOWED_ERROR)),
+              std::u16string::npos);
+  }
+}
+
 TEST_F(GeminiEnterpriseUrlPolicyHandlerTest, DisallowedHost) {
   SetPolicy(base::Value("https://example.com/home/cid/12345678"));
 
