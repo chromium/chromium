@@ -6,22 +6,41 @@
 
 #include <stdint.h>
 
+#include <memory>
+#include <string>
+#include <utility>
+
 #include "base/functional/callback_helpers.h"
+#include "base/message_loop/message_pump_type.h"
 #include "base/run_loop.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/test/test_simple_task_runner.h"
+#include "base/threading/thread.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "gpu/command_buffer/common/mailbox.h"
 #include "gpu/command_buffer/common/shared_image_usage.h"
 #include "gpu/command_buffer/service/scheduler.h"
 #include "gpu/command_buffer/service/shared_context_state.h"
+#include "gpu/config/gpu_feature_info.h"
 #include "gpu/config/gpu_finch_features.h"
+#include "gpu/config/gpu_info.h"
 #include "gpu/ipc/common/command_buffer_id.h"
 #include "gpu/ipc/common/gpu_channel.mojom.h"
 #include "gpu/ipc/service/gpu_channel_manager.h"
 #include "gpu/ipc/service/gpu_channel_test_common.h"
 #include "gpu/ipc/service/shared_image_stub.h"
 #include "ipc/constants.mojom.h"
+#include "ipc/ipc_channel.h"
+#include "ipc/ipc_channel_proxy.h"
+#include "ipc/ipc_listener.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
+#include "mojo/public/cpp/system/functions.h"
+#include "mojo/public/cpp/system/message_pipe.h"
+#include "services/viz/privileged/mojom/gl/gpu_client_type.mojom.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/gfx/gpu_memory_buffer_handle.h"
 #include "ui/gl/gl_context.h"
 #include "ui/gl/gl_share_group.h"
@@ -29,6 +48,8 @@
 #include "ui/gl/init/gl_factory.h"
 
 namespace gpu {
+
+namespace {
 
 class GpuChannelTest : public GpuChannelTestCommon {
  public:
@@ -116,8 +137,6 @@ TEST_F(GpuChannelTest, CreateSharedImageWithNullBufferRejected) {
   EXPECT_FALSE(channel_manager()->LookupChannel(kClientId));
 }
 
-namespace {
-
 mojom::CreateSharedImageParamsPtr MakeCreateSharedImageParams(
     const Mailbox& mailbox) {
   auto params = mojom::CreateSharedImageParams::New();
@@ -132,8 +151,6 @@ mojom::CreateSharedImageParamsPtr MakeCreateSharedImageParams(
       SHARED_IMAGE_USAGE_GLES2_READ | SHARED_IMAGE_USAGE_GLES2_WRITE;
   return params;
 }
-
-}  // namespace
 
 TEST_F(GpuChannelTest, AddReferenceMakesSharedContextCurrent) {
   constexpr int32_t kClientId1 = 1;
@@ -447,5 +464,106 @@ TEST_F(GpuChannelExitForContextLostTest,
   EXPECT_EQ(result, gpu::ContextResult::kTransientFailure);
   EXPECT_FALSE(channel->LookupCommandBuffer(kRouteId));
 }
+
+class DisableRemoveGpuLegacyIpcFeature {
+ protected:
+  DisableRemoveGpuLegacyIpcFeature() {
+    feature_list_.InitAndDisableFeature(features::kRemoveGPULegacyIPC);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// The global feature list needs to be set up before `GpuChannelTestCommon`'s
+// constructor runs, hence the separate `DisableRemoveGpuLegacyIpcFeature` as
+// the first base class.
+class GpuChannelLegacyIpcTest : public DisableRemoveGpuLegacyIpcFeature,
+                                public GpuChannelTestCommon {
+ public:
+  GpuChannelLegacyIpcTest()
+      : GpuChannelTestCommon(/*use_stub_bindings=*/true) {}
+  ~GpuChannelLegacyIpcTest() override = default;
+};
+
+// Calling GetAssociatedInterface("gpu.mojom.GpuChannel") a second time when
+// GpuChannel is already bound must report a bad message while keeping the
+// original GpuChannel binding alive and functional.
+TEST_F(GpuChannelLegacyIpcTest, DuplicateBindGpuChannelReportsBadMessage) {
+  base::test::TestFuture<std::string> bad_messages(
+      base::test::TestFutureMode::kQueue);
+  mojo::ScopedDefaultProcessErrorHandlerForTesting error_handler(
+      bad_messages.GetSequenceBoundRepeatingCallback<const std::string&>());
+
+  base::Thread io_thread("GpuChannelLegacyIpcTestIO");
+  ASSERT_TRUE(io_thread.StartWithOptions(
+      base::Thread::Options(base::MessagePumpType::IO, 0)));
+
+  auto main_task_runner = task_environment().GetMainThreadTaskRunner();
+  constexpr int32_t kClientId = 1;
+  constexpr uint64_t kClientTracingId = 1;
+  std::unique_ptr<GpuChannel> channel = GpuChannel::Create(
+      channel_manager(), base::UnguessableToken::Create(), scheduler(),
+      channel_manager()->sync_point_manager(), channel_manager()->share_group(),
+      main_task_runner, io_thread.task_runner(), kClientId, kClientTracingId,
+      viz::mojom::GpuClientType::kRenderer, gpu::GPUInfo(),
+      gpu::GpuFeatureInfo());
+  ASSERT_TRUE(channel);
+
+  mojo::MessagePipe pipe;
+  channel->Init(pipe.handle0.release());
+
+  class DummyListener : public IPC::Listener {};
+  DummyListener client_listener;
+  auto client_proxy = std::make_unique<IPC::ChannelProxy>(
+      &client_listener, io_thread.task_runner(), main_task_runner);
+  client_proxy->Init(std::move(pipe.handle1), IPC::Channel::MODE_CLIENT,
+                     /*create_pipe_now=*/true);
+
+  mojo::AssociatedRemote<mojom::GpuChannel> gpu_channel1;
+  mojo::AssociatedRemote<mojom::GpuChannel> gpu_channel2;
+
+  // Declared last so IO-thread teardown completes before `error_handler` and
+  // `bad_messages` unwind, even on early assertion failure.
+  base::ScopedClosureRunner cleanup(base::BindLambdaForTesting([&] {
+    gpu_channel2.reset();
+    gpu_channel1.reset();
+    client_proxy->Close();
+    client_proxy.reset();
+    channel.reset();
+    io_thread.Stop();
+  }));
+
+  // First bind succeeds cleanly.
+  client_proxy->GetRemoteAssociatedInterface(&gpu_channel1);
+  {
+    base::test::TestFuture<void> flush;
+    gpu_channel1->Flush(flush.GetCallback());
+    ASSERT_TRUE(flush.Wait());
+  }
+  EXPECT_FALSE(bad_messages.IsReady());
+
+  // Duplicate bind reports a bad message and disconnects the second remote
+  // without disrupting the original binding.
+  base::test::TestFuture<void> second_disconnected;
+  client_proxy->GetRemoteAssociatedInterface(&gpu_channel2);
+  gpu_channel2.set_disconnect_handler(second_disconnected.GetCallback());
+
+  ASSERT_TRUE(bad_messages.Wait());
+  EXPECT_THAT(bad_messages.Take(),
+              testing::HasSubstr("GpuChannel is already bound"));
+  ASSERT_TRUE(second_disconnected.Wait());
+
+  // Original GpuChannel binding stays connected and functional.
+  EXPECT_TRUE(gpu_channel1.is_connected());
+  {
+    base::test::TestFuture<void> flush;
+    gpu_channel1->Flush(flush.GetCallback());
+    ASSERT_TRUE(flush.Wait());
+  }
+  EXPECT_FALSE(bad_messages.IsReady());
+}
+
+}  // namespace
 
 }  // namespace gpu

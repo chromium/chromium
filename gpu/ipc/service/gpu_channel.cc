@@ -60,6 +60,7 @@
 #include "ipc/ipc_channel.h"
 #include "mojo/public/cpp/base/shared_memory_version.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
+#include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "ui/base/ozone_buildflags.h"
 #include "ui/gl/buildflags.h"
@@ -134,7 +135,12 @@ class GPU_IPC_SERVICE_EXPORT GpuChannelMessageFilter
     DCHECK(std::holds_alternative<AssociatedReceiver>(receiver_))
         << "This method for binding can only be used when GpuChannel is "
            "channel-associated";
-    std::get<AssociatedReceiver>(receiver_).Bind(std::move(receiver));
+    auto& assoc_receiver = std::get<AssociatedReceiver>(receiver_);
+    if (assoc_receiver.is_bound()) {
+      mojo::ReportBadMessage("GpuChannel is already bound");
+      return;
+    }
+    assoc_receiver.Bind(std::move(receiver));
   }
 
  private:
