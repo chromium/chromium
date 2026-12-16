@@ -32,6 +32,7 @@
 #include <v8-inspector.h>
 
 #include <memory>
+#include <optional>
 
 #include "base/memory/raw_ptr.h"
 #include "third_party/blink/public/common/dom/dom_node_id.h"
@@ -311,7 +312,12 @@ class CORE_EXPORT InspectorOverlayAgent final
   void Restore() override;
   void Dispose() override;
 
-  void Inspect(Node*);
+  // Requests inspection of `inspected_node` in DevTools (no-op if null).
+  // `modifiers`, when present, uses the CDP modifier bitfield (Alt=1, Ctrl=2,
+  // Meta/Command=4, Shift=8); std::nullopt omits the optional `modifiers` field
+  // from Overlay.inspectNodeRequested.
+  void Inspect(Node* inspected_node,
+               std::optional<int> modifiers = std::nullopt);
   bool HasAXContext(Node*);
   void EnsureAXContext(Node*);
   void EnsureAXContext(Document&);

@@ -554,6 +554,9 @@ experimental domain Overlay
     parameters
       # Id of the node to inspect.
       DOM.BackendNodeId backendNodeId
+      # Bit field representing pressed modifier keys. Alt=1, Ctrl=2, Meta/Command=4, Shift=8.
+      # Omitted when inspection is not triggered by an input event.
+      optional integer modifiers
 
   # Fired when the node should be highlighted. This happens after call to `setInspectMode`.
   event nodeHighlightRequested

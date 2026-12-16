@@ -30,6 +30,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/no_destructor.h"
@@ -1764,7 +1765,8 @@ bool InspectorOverlayAgent::InSomeInspectMode() {
   return inspect_mode_.Get() != protocol::Overlay::InspectModeEnum::None;
 }
 
-void InspectorOverlayAgent::Inspect(Node* inspected_node) {
+void InspectorOverlayAgent::Inspect(Node* inspected_node,
+                                    std::optional<int> modifiers) {
   if (!inspected_node) {
     return;
   }
@@ -1784,7 +1786,8 @@ void InspectorOverlayAgent::Inspect(Node* inspected_node) {
     return;
   }
 
-  GetFrontend()->inspectNodeRequested(IdentifiersFactory::IntIdForNode(node));
+  GetFrontend()->inspectNodeRequested(IdentifiersFactory::IntIdForNode(node),
+                                      modifiers);
 }
 
 protocol::Response InspectorOverlayAgent::setInspectMode(

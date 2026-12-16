@@ -1,0 +1,11 @@
+Tests that Overlay.inspectNodeRequested reports modifier keys.
+id=first modifiers=0 highlights=1
+id=second modifiers=1 highlights=1
+id=second modifiers=0 highlights=0
+id=second modifiers=3 highlights=0
+id=first modifiers=8 highlights=1
+id=second modifiers=9 highlights=1
+id=first modifiers=2 highlights=1
+id=second modifiers=4 highlights=1
+page clicked=false
+
