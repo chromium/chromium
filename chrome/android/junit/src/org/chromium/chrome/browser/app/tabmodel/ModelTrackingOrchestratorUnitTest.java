@@ -81,6 +81,7 @@ public class ModelTrackingOrchestratorUnitTest {
 
     @Captor private ArgumentCaptor<IncognitoTabModelObserver> mIncognitoObserverCaptor;
     @Captor private ArgumentCaptor<TabGroupObserver> mTabGroupObserverCaptor;
+    @Captor private ArgumentCaptor<TabStateStorageService.Observer> mStorageServiceObserverCaptor;
     @Captor private ArgumentCaptor<Runnable> mRunnableCaptor;
 
     @Mock private PersistentStoreMigrationManager mMigrationManager;
@@ -1733,6 +1734,367 @@ public class ModelTrackingOrchestratorUnitTest {
         ShadowLooper.runUiThreadTasks();
 
         verify(mMigrationManager, times(1)).onShadowStoreCaughtUp();
+    }
+
+    @Test
+    public void testOnDatabaseRecovered_IsNoOp() {
+        stubRegularModelForTracking();
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
+        verify(mTabStateStorageService).addObserver(mStorageServiceObserverCaptor.capture());
+
+        mOrchestrator.onDataLoaded(createLoadedData(1), /* incognito= */ false);
+        mOrchestrator.onRestoredForModel(/* incognito= */ false);
+        clearInvocations(
+                mTabStateStorageService,
+                mRegularSynchronizer,
+                mSynchronizerFactory,
+                mMigrationManager);
+
+        mStorageServiceObserverCaptor.getValue().onDatabaseRecovered();
+
+        verify(mRegularSynchronizer, never()).destroy();
+        verify(mSynchronizerFactory, never()).build(any(), any());
+        verify(mTabStateStorageService, never()).saveTabData(any());
+        verify(mRegularSynchronizer, never()).saveStructureSnapshot(anyBoolean(), any());
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+        verify(mMigrationManager, never()).onShadowStoreRazed();
+        verify(mMigrationManager, never()).onAllStoresRazed();
+    }
+
+    @Test
+    public void testOnDatabaseRazed_InTracking_Authoritative_ResavesOnce() {
+        stubRegularModelForTracking();
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
+        verify(mTabStateStorageService).addObserver(mStorageServiceObserverCaptor.capture());
+
+        MockTab tab = createTabWithUrl(1, JUnitTestGURLs.EXAMPLE_URL);
+        TabStateAttributesRegistry.createAttributesForTab(
+                tab, TabStateStore.class, TabCreationState.FROZEN_ON_RESTORE);
+        when(mRegularTabModel.iterator())
+                .thenAnswer(inv -> Collections.singletonList((Tab) tab).iterator());
+
+        mOrchestrator.onDataLoaded(createLoadedData(1), /* incognito= */ false);
+        mOrchestrator.onRestoredForModel(/* incognito= */ false);
+        clearInvocations(
+                mTabStateStorageService,
+                mRegularSynchronizer,
+                mSynchronizerFactory,
+                mMigrationManager);
+
+        mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+        verify(mMigrationManager, never()).onShadowStoreRazed();
+        verify(mMigrationManager, never()).onAllStoresRazed();
+        InOrder inOrder =
+                inOrder(mRegularSynchronizer, mSynchronizerFactory, mTabStateStorageService);
+        inOrder.verify(mRegularSynchronizer).destroy();
+        inOrder.verify(mSynchronizerFactory).build(any(), eq(mRegularTabStripCollection));
+        inOrder.verify(mRegularSynchronizer).consumeCollectionObserverFactory(any());
+        inOrder.verify(mTabStateStorageService).saveTabData(tab);
+        inOrder.verify(mRegularSynchronizer).saveStructureSnapshot(eq(true), any());
+        inOrder.verify(mRegularSynchronizer).flushPendingStructureSnapshot();
+
+        // A second raze in TRACKING must not trigger another resave loop.
+        clearInvocations(
+                mTabStateStorageService,
+                mRegularSynchronizer,
+                mSynchronizerFactory,
+                mMigrationManager);
+        mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+        verify(mMigrationManager, never()).onShadowStoreRazed();
+        verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mRegularSynchronizer, never()).destroy();
+        verify(mSynchronizerFactory, never()).build(any(), any());
+        verify(mTabStateStorageService, never()).saveTabData(any());
+        verify(mRegularSynchronizer, never()).saveStructureSnapshot(anyBoolean(), any());
+    }
+
+    @Test
+    public void testOnDatabaseRazed_InTracking_Incognito_ResavesOnce() {
+        Profile incognitoProfile = mock(Profile.class);
+        when(incognitoProfile.isOffTheRecord()).thenReturn(true);
+        when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.STANDARD);
+        when(mIncognitoTabModel.getProfile()).thenReturn(incognitoProfile);
+        when(mIncognitoTabModel.getTabStripCollection()).thenReturn(mIncognitoTabStripCollection);
+        when(mIncognitoTabModel.getCurrentTabSupplier()).thenReturn(mIncognitoTabSupplier);
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
+        verify(mTabStateStorageService).addObserver(mStorageServiceObserverCaptor.capture());
+
+        MockTab tab = createTab(1, incognitoProfile, /* hasParentCollection= */ true);
+        tab.setGurlOverrideForTesting(JUnitTestGURLs.EXAMPLE_URL);
+        TabStateAttributesRegistry.createAttributesForTab(
+                tab, TabStateStore.class, TabCreationState.FROZEN_ON_RESTORE);
+        when(mIncognitoTabModel.iterator())
+                .thenAnswer(inv -> Collections.singletonList((Tab) tab).iterator());
+
+        mOrchestrator.onDataLoaded(createLoadedData(1), /* incognito= */ true);
+        mOrchestrator.onRestoredForModel(/* incognito= */ true);
+        clearInvocations(
+                mTabStateStorageService,
+                mIncognitoSynchronizer,
+                mSynchronizerFactory,
+                mMigrationManager);
+
+        mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+        verify(mMigrationManager, never()).onShadowStoreRazed();
+        verify(mMigrationManager, never()).onAllStoresRazed();
+        InOrder inOrder =
+                inOrder(mIncognitoSynchronizer, mSynchronizerFactory, mTabStateStorageService);
+        inOrder.verify(mIncognitoSynchronizer).destroy();
+        inOrder.verify(mSynchronizerFactory).build(incognitoProfile, mIncognitoTabStripCollection);
+        inOrder.verify(mIncognitoSynchronizer).consumeCollectionObserverFactory(any());
+        inOrder.verify(mTabStateStorageService).saveTabData(tab);
+        inOrder.verify(mIncognitoSynchronizer).saveStructureSnapshot(eq(true), any());
+        inOrder.verify(mIncognitoSynchronizer).flushPendingStructureSnapshot();
+
+        // A second raze in TRACKING must not trigger another resave loop.
+        clearInvocations(
+                mTabStateStorageService,
+                mIncognitoSynchronizer,
+                mSynchronizerFactory,
+                mMigrationManager);
+        mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+        verify(mMigrationManager, never()).onShadowStoreRazed();
+        verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mIncognitoSynchronizer, never()).destroy();
+        verify(mSynchronizerFactory, never()).build(any(), any());
+        verify(mTabStateStorageService, never()).saveTabData(any());
+        verify(mIncognitoSynchronizer, never()).saveStructureSnapshot(anyBoolean(), any());
+    }
+
+    @Test
+    public void testOnDatabaseRazed_InTracking_Shadow_ResavesAndBlocksMidSessionCatchUp() {
+        stubRegularModelForTracking();
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ false);
+        verify(mTabStateStorageService).addObserver(mStorageServiceObserverCaptor.capture());
+
+        MockTab tab = createTabWithUrl(1, JUnitTestGURLs.EXAMPLE_URL);
+        TabStateAttributesRegistry.createAttributesForTab(
+                tab, TabStateStore.class, TabCreationState.FROZEN_ON_RESTORE);
+        when(mRegularTabModel.iterator())
+                .thenAnswer(inv -> Collections.singletonList((Tab) tab).iterator());
+
+        mOrchestrator.onAuthoritativeStateLoaded();
+        mOrchestrator.setLoadIncognitoTabsOnStart(false);
+        mOrchestrator.onRestoredForModel(/* incognito= */ false);
+        verify(mRegularSynchronizer).saveStructureSnapshot(eq(true), mRunnableCaptor.capture());
+        Runnable initialSaveCallback = mRunnableCaptor.getValue();
+
+        clearInvocations(
+                mTabStateStorageService,
+                mRegularSynchronizer,
+                mSynchronizerFactory,
+                mMigrationManager);
+
+        ArgumentCaptor<Runnable> resaveCallbackCaptor = ArgumentCaptor.forClass(Runnable.class);
+        mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+
+        InOrder inOrder =
+                inOrder(mRegularSynchronizer, mSynchronizerFactory, mTabStateStorageService);
+        inOrder.verify(mRegularSynchronizer).destroy();
+        inOrder.verify(mSynchronizerFactory).build(any(), eq(mRegularTabStripCollection));
+        inOrder.verify(mTabStateStorageService).saveTabData(tab);
+        inOrder.verify(mRegularSynchronizer)
+                .saveStructureSnapshot(eq(true), resaveCallbackCaptor.capture());
+        inOrder.verify(mRegularSynchronizer).flushPendingStructureSnapshot();
+
+        // Neither the earlier in-flight initial save callback nor the best-effort resave callback
+        // may promote the razed shadow store mid-session.
+        initialSaveCallback.run();
+        resaveCallbackCaptor.getValue().run();
+        ShadowLooper.runUiThreadTasks();
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+        verify(mMigrationManager, never()).onShadowStoreRazed();
+        verify(mMigrationManager, never()).onAllStoresRazed();
+    }
+
+    @Test
+    public void testOnDatabaseRazed_InStartAndModelPending_IsNoOp() {
+        when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
+        verify(mTabStateStorageService).addObserver(mStorageServiceObserverCaptor.capture());
+
+        // START state: no-op.
+        mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+        verify(mMigrationManager, never()).onShadowStoreRazed();
+        verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mRegularSynchronizer, never()).destroy();
+        verify(mTabStateStorageService, never()).saveTabData(any());
+
+        // MODEL_PENDING state: no-op.
+        mOrchestrator.onDataLoaded(createLoadedData(1), /* incognito= */ true);
+        clearInvocations(mIncognitoSynchronizer, mSynchronizerFactory, mMigrationManager);
+        mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+        verify(mMigrationManager, never()).onShadowStoreRazed();
+        verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mIncognitoSynchronizer, never()).destroy();
+        verify(mSynchronizerFactory, never()).build(any(), any());
+        verify(mTabStateStorageService, never()).saveTabData(any());
+    }
+
+    @Test
+    public void testOnDatabaseRazed_InRestoring_DefersFullSaveUntilRestoreFinishes() {
+        stubRegularModelForTracking();
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
+        verify(mTabStateStorageService).addObserver(mStorageServiceObserverCaptor.capture());
+
+        MockTab regularTab = createTabWithUrl(1, JUnitTestGURLs.EXAMPLE_URL);
+        TabStateAttributesRegistry.createAttributesForTab(
+                regularTab, TabStateStore.class, TabCreationState.FROZEN_ON_RESTORE);
+        when(mRegularTabModel.iterator())
+                .thenAnswer(inv -> Collections.singletonList((Tab) regularTab).iterator());
+
+        mOrchestrator.onDataLoaded(createLoadedData(1), /* incognito= */ false);
+        clearInvocations(
+                mRegularSynchronizer,
+                mSynchronizerFactory,
+                mTabStateStorageService,
+                mMigrationManager);
+
+        // In RESTORING: does not interrupt restore.
+        mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+        verify(mMigrationManager, never()).onShadowStoreRazed();
+        verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mRegularSynchronizer, never()).destroy();
+        verify(mRegularSynchronizer, never()).saveStructureSnapshot(eq(true), any());
+
+        // Finishing restore enters TRACKING and performs the single full resave.
+        mOrchestrator.onRestoredForModel(/* incognito= */ false);
+        InOrder inOrder =
+                inOrder(mRegularSynchronizer, mSynchronizerFactory, mTabStateStorageService);
+        inOrder.verify(mRegularSynchronizer).destroy();
+        inOrder.verify(mSynchronizerFactory).build(any(), eq(mRegularTabStripCollection));
+        inOrder.verify(mRegularSynchronizer).consumeCollectionObserverFactory(any());
+        inOrder.verify(mTabStateStorageService).saveTabData(regularTab);
+        inOrder.verify(mRegularSynchronizer).saveStructureSnapshot(eq(true), any());
+        inOrder.verify(mRegularSynchronizer).flushPendingStructureSnapshot();
+
+        // A subsequent raze in TRACKING must not loop since the post-raze resave already ran.
+        clearInvocations(mRegularSynchronizer, mSynchronizerFactory, mTabStateStorageService);
+        mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+        verify(mRegularSynchronizer, never()).destroy();
+        verify(mSynchronizerFactory, never()).build(any(), any());
+        verify(mTabStateStorageService, never()).saveTabData(any());
+    }
+
+    @Test
+    public void testOnDatabaseRazed_ProfileNull_KeepsTrackingIntact() {
+        stubRegularModelForTracking();
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
+        verify(mTabStateStorageService).addObserver(mStorageServiceObserverCaptor.capture());
+
+        mOrchestrator.onDataLoaded(createLoadedData(1), /* incognito= */ false);
+        mOrchestrator.onRestoredForModel(/* incognito= */ false);
+        assertTrue(mOrchestrator.isSynchronizerPresent(/* incognito= */ false));
+        clearInvocations(
+                mTabStateStorageService,
+                mRegularSynchronizer,
+                mSynchronizerFactory,
+                mMigrationManager);
+
+        when(mRegularTabModel.getProfile()).thenReturn(null);
+        mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+        verify(mMigrationManager, never()).onShadowStoreRazed();
+        verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mRegularSynchronizer, never()).destroy();
+        verify(mSynchronizerFactory, never()).build(any(), any());
+        assertTrue(mOrchestrator.isSynchronizerPresent(/* incognito= */ false));
+
+        // Once profile is available again, TRACKING still performs its single best-effort resave.
+        when(mRegularTabModel.getProfile()).thenReturn(mProfile);
+        when(mRegularTabModel.iterator()).thenAnswer(inv -> Collections.emptyIterator());
+        mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+        verify(mRegularSynchronizer, times(1)).destroy();
+        verify(mSynchronizerFactory, times(1)).build(any(), eq(mRegularTabStripCollection));
+    }
+
+    @Test
+    public void testOnDatabaseRazed_AfterDestroy_Ignored() {
+        stubRegularModelForFullSave();
+        when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ false);
+        verify(mTabStateStorageService).addObserver(mStorageServiceObserverCaptor.capture());
+
+        mOrchestrator.onAuthoritativeStateLoaded();
+        mOrchestrator.setLoadIncognitoTabsOnStart(false);
+        mOrchestrator.onRestoredForModel(/* incognito= */ false);
+        verify(mRegularSynchronizer).saveStructureSnapshot(eq(true), mRunnableCaptor.capture());
+        Runnable inFlightCallback = mRunnableCaptor.getValue();
+        clearInvocations(mRegularSynchronizer, mSynchronizerFactory, mMigrationManager);
+
+        mOrchestrator.destroy();
+        verify(mTabStateStorageService).removeObserver(mStorageServiceObserverCaptor.getValue());
+
+        mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+        inFlightCallback.run();
+        ShadowLooper.runUiThreadTasks();
+
+        verify(mMigrationManager, never()).onShadowStoreCaughtUp();
+        verify(mMigrationManager, never()).onShadowStoreRazed();
+        verify(mMigrationManager, never()).onAllStoresRazed();
+        verify(mSynchronizerFactory, never()).build(any(), any());
+        verify(mRegularSynchronizer, never()).saveStructureSnapshot(anyBoolean(), any());
+    }
+
+    @Test
+    public void testReset_PreventsResaveOnDatabaseRazed() {
+        stubRegularModelForTracking();
+        stubIncognitoModelForTracking();
+        when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.STANDARD);
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
+        verify(mTabStateStorageService).addObserver(mStorageServiceObserverCaptor.capture());
+
+        mOrchestrator.onDataLoaded(createLoadedData(1), /* incognito= */ false);
+        mOrchestrator.onRestoredForModel(/* incognito= */ false);
+        mOrchestrator.onDataLoaded(createLoadedData(1), /* incognito= */ true);
+        mOrchestrator.onRestoredForModel(/* incognito= */ true);
+
+        mOrchestrator.reset();
+        clearInvocations(
+                mTabStateStorageService,
+                mRegularSynchronizer,
+                mIncognitoSynchronizer,
+                mSynchronizerFactory);
+
+        mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+        verify(mSynchronizerFactory, never()).build(any(), any());
+        verify(mTabStateStorageService, never()).saveTabData(any());
+        verify(mRegularSynchronizer, never()).saveStructureSnapshot(anyBoolean(), any());
+        verify(mIncognitoSynchronizer, never()).saveStructureSnapshot(anyBoolean(), any());
+    }
+
+    @Test
+    public void testOnDatabaseRazed_PreservesUnpersistedTabsAcrossResave() {
+        stubRegularModelForFullSave();
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
+        verify(mTabStateStorageService).addObserver(mStorageServiceObserverCaptor.capture());
+
+        mOrchestrator.onDataLoaded(createLoadedData(1), /* incognito= */ false);
+        mOrchestrator.onRestoredForModel(/* incognito= */ false);
+
+        MockTab ntpTab = createTabWithUrl(1, JUnitTestGURLs.NTP_URL);
+        mOrchestrator.onTabRegistered(ntpTab);
+        clearInvocations(mTabStateStorageService);
+
+        mStorageServiceObserverCaptor.getValue().onDatabaseRazed();
+        verify(mTabStateStorageService, never()).saveTabData(ntpTab);
+        clearInvocations(mTabStateStorageService);
+
+        ntpTab.setGurlOverrideForTesting(JUnitTestGURLs.EXAMPLE_URL);
+        mOrchestrator.drainDirtyTabs(/* incognito= */ false);
+        verify(mTabStateStorageService, times(1)).saveTabData(ntpTab);
     }
 
     private MockTab createTabWithUrl(int id, GURL url) {
