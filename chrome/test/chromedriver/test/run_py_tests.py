@@ -137,8 +137,6 @@ _OS_SPECIFIC_FILTER['linux'] = []
 _OS_SPECIFIC_FILTER['mac'] = [
   # Flaky: crbug.com/40651570
   'ChromeDriverTest.testActionsMultiTouchPoint',
-  # Flaky: https://crbug.com/535680157
-  'ChromeDriverTest.testCloseWindowWhileExecutingCommands',
   # Flaky: https://crbug.com/446461733 (consistently times out on first attempt
   # then succeeds on retry)
   'ChromeDriverTest.testDoesntCrashOnClosingBrowserFromAsyncScript',
@@ -4940,11 +4938,25 @@ class ChromeDriverTest(ChromeDriverBaseTestWithWebServer):
         pass
 
   def testCloseWindowWhileExecutingCommands(self):
-    def spamWithRequests(driver, stop_event):
-      # Make repeated requests to the target window until stop_event is set
+    def spamWithRequests(session_id, stop_event):
+      # Make repeated requests to the target window until stop_event is set.
+      # Send them over separate HTTP connections: the driver's client wraps a
+      # single http.client.HTTPConnection, which must not be shared between
+      # threads.
+      url = '%s/session/%s/execute/sync' % (
+        _CHROMEDRIVER_SERVER_URL,
+        session_id,
+      )
+      body = json.dumps({'script': 'return !!window.test;', 'args': []})
       while not stop_event.is_set():
         try:
-          driver.ExecuteScript("return !!window.test;")
+          request = urllib.request.Request(
+            url,
+            data=body.encode('utf-8'),
+            headers={'Content-Type': 'application/json'},
+          )
+          with urllib.request.urlopen(request, timeout=30) as response:
+            response.read()
         except Exception:
           # when window is closed this will eventually result in an error
           break
@@ -4957,7 +4969,9 @@ class ChromeDriverTest(ChromeDriverBaseTestWithWebServer):
 
       # Start thread to make repeated requests to the child window
       request_thread = threading.Thread(
-        target=spamWithRequests, args=(driver, stop_event), daemon=True
+        target=spamWithRequests,
+        args=(driver.GetSessionId(), stop_event),
+        daemon=True,
       )
 
       try:
@@ -4971,7 +4985,7 @@ class ChromeDriverTest(ChromeDriverBaseTestWithWebServer):
         # Ensure request thread stops
         stop_event.set()
         if request_thread.is_alive():
-          request_thread.join(timeout=1.0)
+          request_thread.join(timeout=30)
         driver.SwitchToWindow(baseWindow)
 
     self._driver.Load(
@@ -4990,19 +5004,21 @@ class ChromeDriverTest(ChromeDriverBaseTestWithWebServer):
       "</script>"
     )
 
+    base = self._driver.GetCurrentWindowHandle()
+
     # the crash doesn't consistently reproduce
     # it generally happens within 10 iterations
     for i in range(10):
       print(f"Test iteration {i + 1}/10")
 
+      old_handles = self._driver.GetWindowHandles()
       self._driver.FindElement("css selector", "#btn").Click()
 
-      # Switch to the newest window
-      handles = self._driver.GetWindowHandles()
-      base = handles[0]
-      if len(handles) < 2:
-        raise RuntimeError("Second window did not open")
-      child = handles[-1]
+      # The popup from the previous iteration may still be closing.
+      child = self.WaitForNewWindow(
+        self._driver, old_handles, check_closed_windows=False
+      )
+      self.assertIsNotNone(child, 'Second window did not open')
 
       # Close with timeout mechanism
       closeWindowWhileSpammingWithRequests(self._driver, child, base)
