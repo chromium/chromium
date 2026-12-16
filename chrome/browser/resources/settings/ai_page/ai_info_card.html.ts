@@ -10,8 +10,8 @@ export function getHtml(this: SettingsAiInfoCardElement) {
   return html`<!--_html_template_start_-->
 ${this.settingsRefresh2026Enabled_ ? html`
   <div id="editorialHeader">
-    <h2 class="title">$i18n{aiPageMainTitle}</h2>
-    <div class="description secondary">$i18n{aiPageMainSublabel1}</div>
+    <h2 class="title">$i18n{aiPageEditorialTitle}</h2>
+    <div class="description secondary">$i18n{aiPageEditorialDescription}</div>
   </div>
 ` : html`
   <settings-section>

@@ -135,6 +135,12 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
         this.aiSettingsSection_ !== AiSettingsSection.GEMINI;
   }
 
+  protected getFeaturesSectionTitle_(): string {
+    return loadTimeData.getString(
+        this.settingsRefresh2026Enabled_ ? 'aiFeaturesSectionTitle' :
+                                           'aiPageTitle');
+  }
+
   protected shouldShowFeaturesSection_(): boolean {
     if (!this.settingsRefresh2026Enabled_) {
       return true;
@@ -239,6 +245,12 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
     return loadTimeData.getString(
         this.showOnDeviceAiAdvancedSettings_ ? 'onDeviceAiSectionTitle' :
                                                'onDeviceAiEnabledLabel');
+  }
+
+  protected getOnDeviceAiToggleLabel_(): string {
+    return loadTimeData.getString(
+        this.settingsRefresh2026Enabled_ ? 'onDeviceAiModelsToggleLabel' :
+                                           'onDeviceAiEnabledLabel');
   }
 
   protected onOnDeviceAiRowClick_() {

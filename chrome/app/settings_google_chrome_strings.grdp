@@ -429,6 +429,10 @@
   <message name="IDS_SETTINGS_HTTPS_FIRST_MODE_DISABLED_SUBLABEL" desc="Sublabel for radio button to disable HTTPS-First Mode">
     When HTTPS isn't available, Chrome will use an insecure connection without warning you
   </message>
+  <!-- AI Settings Page -->
+  <message name="IDS_SETTINGS_AI_PAGE_EDITORIAL_TITLE" desc="Heading for the editorial introduction at the top of the AI controls settings page.">
+    Put AI to work in Chrome
+  </message>
   <!-- Skills Settings Page -->
   <message name="IDS_SETTINGS_SKILLS_SETTING_LABEL" desc="Label for the Skills setting entry point in Settings > AI page.">
     Skills in Chrome

@@ -1698,6 +1698,13 @@ suite('GlicSubpage', function() {
       assertTrue(!!geminiAppSettingsSection);
       assertTrue(isVisible(geminiAppSettingsSection));
 
+      const heading = geminiAppSettingsSection.querySelector('h2');
+      assertTrue(!!heading);
+      assertTrue(isVisible(heading));
+      assertEquals(
+          loadTimeData.getString('glicGeminiAppSettingsSection'),
+          heading.textContent.trim());
+
       const activityButton =
           geminiAppSettingsSection.querySelector<HTMLElement>(
               '#activityButton');

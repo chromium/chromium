@@ -524,8 +524,7 @@ export function getHtml(this: SettingsGlicSubpageElement) {
   </settings-glic-web-actuation-section>
   ${this.settingsRefresh2026Enabled_ && !this.disallowedByAdmin_ ? html`
     <div id="geminiAppSettingsSection" class="section">
-      <!-- TODO(b/549886607): Add Gemini App settings section header once string
-          is finalized. -->
+      <h2 class="cr-title-text">$i18n{glicGeminiAppSettingsSection}</h2>
       <div class="card">
         ${getGeminiAppSettingsHtml.bind(this)()}
       </div>

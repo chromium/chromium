@@ -390,6 +390,10 @@ void AddAboutStrings(content::WebUIDataSource* html_source, Profile* profile) {
 
 void AddAiStrings(content::WebUIDataSource* html_source) {
   static constexpr webui::LocalizedString kLocalizedStrings[] = {
+      {"aiFeaturesSectionTitle", IDS_SETTINGS_AI_FEATURES_SECTION_TITLE},
+      {"aiPageEditorialTitle", IDS_SETTINGS_AI_PAGE_EDITORIAL_TITLE},
+      {"aiPageEditorialDescription",
+       IDS_SETTINGS_AI_PAGE_EDITORIAL_DESCRIPTION},
       {"aiPageMainTitle", IDS_SETTINGS_AI_PAGE_MAIN_TITLE},
       {"aiPageMainSublabel1", IDS_SETTINGS_AI_PAGE_MAIN_SUBLABEL_1},
       {"aiPageMainSublabel2", IDS_SETTINGS_AI_PAGE_MAIN_SUBLABEL_2_DESKTOP},
@@ -452,7 +456,6 @@ void AddAiStrings(content::WebUIDataSource* html_source) {
       // Skills settings.
       {"skillsGalleryHeader", IDS_SETTINGS_SKILLS_GALLERY_HEADER},
       {"skillsGalleryLabel", IDS_SETTINGS_SKILLS_GALLERY_LABEL},
-      {"skillsSettingLabel", IDS_SETTINGS_SKILLS_SETTING_LABEL},
       {"skillsSettingSublabel", IDS_SETTINGS_SKILLS_SETTING_SUBLABEL},
       {"skillsToggleLabel", IDS_SETTINGS_SKILLS_TOGGLE_LABEL},
       {"skillsWhenOnBulletOne", IDS_SETTINGS_SKILLS_WHEN_ON_BULLET_ONE},
@@ -467,14 +470,10 @@ void AddAiStrings(content::WebUIDataSource* html_source) {
       {"indigoSublabel", IDS_INDIGO_SETTINGS_SUB_LABEL},
 
       // Google Search AI Mode and connected apps (AIM Workspace) strings.
-      {"googleSearchAiModeWorkspaceLabel",
-       IDS_SETTINGS_GOOGLE_SEARCH_AI_MODE_WORKSPACE_LABEL},
       {"googleSearchAiModeWorkspaceSublabel",
        IDS_SETTINGS_GOOGLE_SEARCH_AI_MODE_WORKSPACE_SUBLABEL},
 
       // AI Mode Search Settings strings for Smart Tab Sharing (STS)
-      {"stsSettingsEntrypointGoogleSearchAiMode",
-       IDS_STS_SETTINGS_ENTRYPOINT_GOOGLE_SEARCH_AI_MODE},
       {"stsSettingsEntrypointGetResponsesWithContext",
        IDS_STS_SETTINGS_ENTRYPOINT_GET_RESPONSES_WITH_CONTEXT},
       {"stsSettingsOption1ShareOpenTabsForEveryThreadV3",
@@ -486,7 +485,6 @@ void AddAiStrings(content::WebUIDataSource* html_source) {
        IDS_STS_SETTINGS_OPTION_1_NEVER_SHARE_THESE_SITES},
 
       // Suggestions strings.
-      {"aiSuggestionsLabel", IDS_CONTEXTUAL_CUEING_SETTINGS_PAGE_TITLE},
       {"aiSuggestionsSublabel", IDS_CONTEXTUAL_CUEING_SETTINGS_PAGE_SUBLABEL},
       {"aiSuggestionsToggleLabel", IDS_CONTEXTUAL_CUEING_SETTINGS_TOGGLE_LABEL},
       {"aiSuggestionsToggleSublabel",
@@ -512,6 +510,8 @@ void AddAiStrings(content::WebUIDataSource* html_source) {
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
       {"onDeviceAiEnabledLabel",
        IDS_SETTINGS_SYSTEM_FEATURE_ON_DEVICE_AI_ENABLED_LABEL},
+      {"onDeviceAiModelsToggleLabel",
+       IDS_SETTINGS_ON_DEVICE_AI_MODELS_TOGGLE_LABEL},
       {"onDeviceAiSectionTitle", IDS_SETTINGS_ON_DEVICE_AI_SECTION_TITLE},
       {"onDeviceAiRowSubLabel", IDS_SETTINGS_ON_DEVICE_AI_ROW_SUB_LABEL},
       {"onDeviceAiCapabilitiesLabel",
@@ -546,10 +546,30 @@ void AddAiStrings(content::WebUIDataSource* html_source) {
 #endif
   };
   html_source->AddLocalizedStrings(kLocalizedStrings);
-  html_source->AddLocalizedString("aiPageTitle",
-                                  features::IsWebuiRefresh2026Enabled()
-                                      ? IDS_SETTINGS_AI_PAGE_TITLE
-                                      : IDS_SETTINGS_AI_INNOVATIONS_PAGE_TITLE);
+  html_source->AddLocalizedString(
+      "aiPageTitle", features::IsSettingsRefresh2026Enabled()
+                         ? IDS_SETTINGS_AI_CONTROLS_PAGE_TITLE
+                         : (features::IsWebuiRefresh2026Enabled()
+                                ? IDS_SETTINGS_AI_PAGE_TITLE
+                                : IDS_SETTINGS_AI_INNOVATIONS_PAGE_TITLE));
+  html_source->AddLocalizedString(
+      "stsSettingsEntrypointGoogleSearchAiMode",
+      features::IsSettingsRefresh2026Enabled()
+          ? IDS_SETTINGS_AI_MODE_SECTION_TITLE
+          : IDS_STS_SETTINGS_ENTRYPOINT_GOOGLE_SEARCH_AI_MODE);
+  html_source->AddLocalizedString(
+      "googleSearchAiModeWorkspaceLabel",
+      features::IsSettingsRefresh2026Enabled()
+          ? IDS_SETTINGS_AI_MODE_CONNECTED_CONTENT_APPS_LABEL
+          : IDS_SETTINGS_GOOGLE_SEARCH_AI_MODE_WORKSPACE_LABEL);
+  html_source->AddLocalizedString("skillsSettingLabel",
+                                  features::IsSettingsRefresh2026Enabled()
+                                      ? IDS_SETTINGS_SKILLS_SETTING_LABEL_V2
+                                      : IDS_SETTINGS_SKILLS_SETTING_LABEL);
+  html_source->AddLocalizedString(
+      "aiSuggestionsLabel", features::IsSettingsRefresh2026Enabled()
+                                ? IDS_SETTINGS_AI_SUGGESTIONS_LABEL_V2
+                                : IDS_CONTEXTUAL_CUEING_SETTINGS_PAGE_TITLE);
   html_source->AddLocalizedString(
       "aiSuggestionsConsider1",
       contextual_cueing::kUsePrivateAi.Get()
@@ -1045,13 +1065,13 @@ void AddGlicWebActuationStrings(content::WebUIDataSource* html_source,
 void AddGlicStrings(content::WebUIDataSource* html_source, Profile* profile) {
   static constexpr webui::LocalizedString kLocalizedStrings[] = {
       {"glicPageTitle", IDS_SETTINGS_GLIC_PAGE_TITLE},
-      {"glicSectionTitle", IDS_SETTINGS_GLIC_SECTION_TITLE},
       {"glicRowLabel", IDS_SETTINGS_GLIC_ROW_LABEL},
       {"glicRowSublabel", IDS_SETTINGS_GLIC_ROW_SUBLABEL},
       {"glicPolicyDisabledMessage", IDS_SETTINGS_GLIC_POLICY_DISABLED_MESSAGE},
       {"glicPreferencesSection", IDS_SETTINGS_GLIC_PREFERENCES_SECTION},
       {"glicDataSection", IDS_SETTINGS_GLIC_PERMISSIONS_SECTION},
-      {"glicAutoBrowseSection", IDS_SETTINGS_GLIC_AUTO_BROWSE_SECTION},
+      {"glicGeminiAppSettingsSection",
+       IDS_SETTINGS_GLIC_GEMINI_APP_SETTINGS_SECTION},
       {"glicTabstripButtonToggle", IDS_SETTINGS_GLIC_BUTTON_TOGGLE},
       {"glicTabstripButtonToggleSublabel",
        IDS_SETTINGS_GLIC_BUTTON_TOGGLE_SUBLABEL},
@@ -1096,7 +1116,6 @@ void AddGlicStrings(content::WebUIDataSource* html_source, Profile* profile) {
       {"glicShakeTriggerToggle", IDS_SETTINGS_GLIC_SHAKE_TRIGGER_TOGGLE},
       {"glicShakeTriggerToggleSublabel",
        IDS_SETTINGS_GLIC_SHAKE_TRIGGER_TOGGLE_SUBLABEL},
-      {"glicLocationToggle", IDS_SETTINGS_GLIC_PERMISSIONS_LOCATION_TOGGLE},
       {"glicLocationToggleSublabel",
        IDS_SETTINGS_GLIC_PERMISSIONS_LOCATION_TOGGLE_SUBLABEL},
       {"glicLocationToggleSublabelDataProtected",
@@ -1199,6 +1218,20 @@ void AddGlicStrings(content::WebUIDataSource* html_source, Profile* profile) {
        IDS_SETTINGS_GLIC_HOTKEY_GLOBAL_SCOPE_DESCRIPTION},
   };
   html_source->AddLocalizedStrings(kLocalizedStrings);
+
+  html_source->AddLocalizedString("glicSectionTitle",
+                                  features::IsSettingsRefresh2026Enabled()
+                                      ? IDS_SETTINGS_GLIC_SECTION_TITLE_V2
+                                      : IDS_SETTINGS_GLIC_SECTION_TITLE);
+  html_source->AddLocalizedString("glicAutoBrowseSection",
+                                  features::IsSettingsRefresh2026Enabled()
+                                      ? IDS_SETTINGS_GLIC_AUTO_BROWSE_SECTION_V2
+                                      : IDS_SETTINGS_GLIC_AUTO_BROWSE_SECTION);
+  html_source->AddLocalizedString(
+      "glicLocationToggle",
+      features::IsSettingsRefresh2026Enabled()
+          ? IDS_SETTINGS_GLIC_PERMISSIONS_LOCATION_TOGGLE_V2
+          : IDS_SETTINGS_GLIC_PERMISSIONS_LOCATION_TOGGLE);
 
   html_source->AddString("glicActivityButtonUrl", chrome::kGlicActivityUrl);
 

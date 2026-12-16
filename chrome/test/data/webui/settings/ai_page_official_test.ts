@@ -85,6 +85,8 @@ suite('settings ai page official', function() {
     assertEquals(
         loadTimeData.getString('onDeviceAiEnabledLabel'),
         getOnDeviceAiSectionTitle());
+    assertEquals(
+        loadTimeData.getString('onDeviceAiEnabledLabel'), toggle.label);
 
     // Disable the setting.
     testBrowserProxy.setGetOnDeviceAiEnabledResponse({
@@ -197,5 +199,23 @@ suite('settings ai page official', function() {
     assertTrue(!!section);
     assertFalse(section.showSendFeedbackButton);
     assertNull(section.shadowRoot.querySelector('#feedback'));
+  });
+
+  test('onDeviceAi toggle label in SettingsRefresh2026', async () => {
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    resetRouterForTesting();
+    testBrowserProxy.reset();
+    createPage();
+    await microtasksFinished();
+
+    const toggle = getOnDeviceAiToggle();
+    assertEquals(
+        loadTimeData.getString('onDeviceAiEnabledLabel'),
+        getOnDeviceAiSectionTitle());
+    assertEquals(
+        loadTimeData.getString('onDeviceAiModelsToggleLabel'), toggle.label);
   });
 });

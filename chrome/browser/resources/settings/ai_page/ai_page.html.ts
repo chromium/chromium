@@ -11,7 +11,7 @@ import type {SettingsAiPageElement} from './ai_page.js';
 export function getHtml(this: SettingsAiPageElement) {
   return html`<!--_html_template_start_-->
 <!-- TODO(crbug.com/362225975): Remove V2 suffixes. -->
-<settings-section page-title="$i18n{aiPageTitle}"
+<settings-section page-title="${this.getFeaturesSectionTitle_()}"
     ?hidden="${!this.shouldShowFeaturesSection_()}">
   <cr-link-row id="passwordChangeRowV2" class="hr"
       ?hidden="${!this.showPasswordChangeControl_}"
@@ -113,7 +113,7 @@ export function getHtml(this: SettingsAiPageElement) {
   ` : html`
     <settings-toggle-button id="onDeviceAiToggle" class="hr"
         pref-key="synthetic.settings.on_device_ai_enabled"
-        label="$i18n{onDeviceAiEnabledLabel}"
+        label="${this.getOnDeviceAiToggleLabel_()}"
         sub-label-with-link="$i18n{onDeviceAiEnabledSubLabel}"
         @sub-label-link-clicked="${this.onOnDeviceAiSubLabelLinkClicked_}"
         @settings-boolean-control-change="${

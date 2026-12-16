@@ -72,13 +72,13 @@ suite('AiInfoCard', function() {
     const title = editorialHeader.querySelector<HTMLElement>('.title');
     assertTrue(!!title);
     assertEquals(
-        loadTimeData.getString('aiPageMainTitle'), title.innerText.trim());
+        loadTimeData.getString('aiPageEditorialTitle'), title.innerText.trim());
 
     const description =
         editorialHeader.querySelector<HTMLElement>('.description');
     assertTrue(!!description);
     assertEquals(
-        loadTimeData.getString('aiPageMainSublabel1'),
+        loadTimeData.getString('aiPageEditorialDescription'),
         description.innerText.trim());
     assertFalse(!!editorialHeader.querySelector('a'));
   });

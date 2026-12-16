@@ -498,6 +498,13 @@ suite('AiPage', function() {
     resetRouterForTesting();
     createPage();
 
+    const featuresSection =
+        page.shadowRoot.querySelector<SettingsSectionElement>(
+            'settings-section');
+    assertTrue(!!featuresSection);
+    assertEquals(
+        loadTimeData.getString('aiPageTitle'), featuresSection.pageTitle);
+
     const skillsRow = page.shadowRoot.querySelector<HTMLElement>('#skillsRow');
     const aiSuggestionsRow =
         page.shadowRoot.querySelector<HTMLElement>('#aiSuggestionsRow');
@@ -523,6 +530,14 @@ suite('AiPage', function() {
     document.documentElement.toggleAttribute('settings-refresh-2026', true);
     resetRouterForTesting();
     createPage();
+
+    const featuresSection =
+        page.shadowRoot.querySelector<SettingsSectionElement>(
+            'settings-section');
+    assertTrue(!!featuresSection);
+    assertEquals(
+        loadTimeData.getString('aiFeaturesSectionTitle'),
+        featuresSection.pageTitle);
 
     assertFalse(
         !!page.shadowRoot.querySelector('#googleSearchAiModeWorkspaceRow'));
@@ -594,7 +609,8 @@ suite('AiPage', function() {
                 'settings-section');
         assertTrue(!!featuresSection);
         assertEquals(
-            loadTimeData.getString('aiPageTitle'), featuresSection.pageTitle);
+            loadTimeData.getString('aiFeaturesSectionTitle'),
+            featuresSection.pageTitle);
         assertFalse(isVisible(featuresSection));
       });
 
@@ -623,7 +639,8 @@ suite('AiPage', function() {
                 'settings-section');
         assertTrue(!!featuresSection);
         assertEquals(
-            loadTimeData.getString('aiPageTitle'), featuresSection.pageTitle);
+            loadTimeData.getString('aiFeaturesSectionTitle'),
+            featuresSection.pageTitle);
         assertFalse(isVisible(featuresSection));
       });
 });
