@@ -50,11 +50,7 @@ const base::FeatureParam<bool> kQrCodeDetectionRequireKeywordMatch{
 // When enabled, Chrome will receive and cache eWallet creation options from
 // Chrome Sync.
 BASE_FEATURE(kEnableEwalletNewAccountLinking,
-#if BUILDFLAG(IS_ANDROID)
-             base::FEATURE_ENABLED_BY_DEFAULT);
-#else
              base::FEATURE_DISABLED_BY_DEFAULT);
-#endif
 
 // When enabled, Chrome will offer a native Pix account linking flow for
 // users on Chrome, removing the Wallet app dependency.
