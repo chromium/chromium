@@ -317,6 +317,10 @@ class AwBrowserContext : public content::BrowserContext,
   // has not already been used.
   bool CanConfigureIsolatedSites(JNIEnv* env) const;
 
+  // Mirrors content::BrowserContextImpl::HasShards().
+  // TODO(b/597054870): Remove once the //content fix lands.
+  bool has_shards() const { return has_shards_; }
+
   // Returns if an origin is allowed to use APIs that require
   // CrossOriginIsolated. Checks if the origin matches any rule set by
   // AwBrowserContext#SetCrossOriginIsolatedAllowList()
@@ -402,6 +406,10 @@ class AwBrowserContext : public content::BrowserContext,
 
   std::unique_ptr<origin_matcher::OriginMatcher>
       cross_origin_allow_list_matcher_;
+
+  // Mirrors content::BrowserContextImpl::HasShards().
+  // TODO(b/597054870): Remove once the //content fix lands.
+  bool has_shards_ = false;
 
   base::WeakPtrFactory<AwBrowserContext> weak_method_factory_{this};
 };

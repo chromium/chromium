@@ -1093,6 +1093,7 @@ std::vector<std::string> AwBrowserContext::ConfigureIsolatedSites(
   if (invalid_sites.empty()) {
     SetSitesForEmbedderShard(
         base::flat_set<net::SchemefulSite>(std::move(schemeful_sites)));
+    has_shards_ = true;
   }
   return invalid_sites;
 }
