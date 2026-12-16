@@ -490,12 +490,6 @@ BASE_FEATURE(kGlicExperimentalTriggeringKeepInstanceOnUnbind,
              // cpp_feature_parser requires a literal FeatureState constant.
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Default-enabled platforms: all (killswitch for returning NotReady from
-// GlicEnabling::GetExperimentalTriggeringSyncInfo() during transient startup
-// states; see b/595179508).
-BASE_FEATURE(kGlicLatchExperimentalTriggeringSyncInfo,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE(kGlicConversationSharing, base::FEATURE_DISABLED_BY_DEFAULT);
 #if BUILDFLAG(IS_ANDROID)
 const base::FeatureParam<std::string> kGlicConversationSharingCaptureUrls{

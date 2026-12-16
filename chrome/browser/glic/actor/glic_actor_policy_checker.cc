@@ -29,7 +29,6 @@
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
-#include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/subscription_eligibility/subscription_eligibility_service_factory.h"
@@ -39,18 +38,12 @@
 #include "components/actor/core/journal_details_builder.h"
 #include "components/actor/core/task_id.h"
 #include "components/enterprise/connectors/core/features.h"
-#include "components/policy/core/common/policy_service.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/primary_account_change_event.h"
 #include "components/signin/public/identity_manager/tribool.h"
+#include "components/variations/service/variations_service.h"
 #include "google_apis/gaia/gaia_auth_util.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/android/metrics/variations_session.h"
-#else
-#include "components/variations/pref_names.h"
-#endif
 
 // Traits for base::ToString(). They need to be in the corresponding namespace
 // of the enums.
@@ -256,46 +249,9 @@ GlicActorPolicyChecker::GlicActorPolicyChecker(Profile& profile)
       glic::prefs::kGlicUserStatus,
       base::BindRepeating(&GlicActorPolicyChecker::OnPrefOrAccountChanged,
                           weak_ptr_factory_.GetWeakPtr()));
-
-#if BUILDFLAG(IS_ANDROID)
-  variations_session_started_subscription_ =
-      chrome::android::RegisterVariationsSessionStartedCallback(
-          base::BindRepeating(&GlicActorPolicyChecker::OnPrefOrAccountChanged,
-                              weak_ptr_factory_.GetWeakPtr()));
-#else
-  if (PrefService* local_state =
-          g_browser_process ? g_browser_process->local_state() : nullptr) {
-    if (local_state->FindPreference(
-            variations::prefs::kVariationsRestrictParameter)) {
-      local_state_pref_registrar_.Init(local_state);
-      local_state_pref_registrar_.Add(
-          variations::prefs::kVariationsRestrictParameter,
-          base::BindRepeating(&GlicActorPolicyChecker::OnPrefOrAccountChanged,
-                              weak_ptr_factory_.GetWeakPtr()));
-    }
-  }
-#endif
-  if (policy::ProfilePolicyConnector* policy_connector =
-          profile_->GetProfilePolicyConnector()) {
-    if (policy::PolicyService* policy_service =
-            policy_connector->policy_service()) {
-      if (!policy_service->IsInitializationComplete(
-              policy::POLICY_DOMAIN_CHROME)) {
-        observed_policy_service_ = policy_service;
-        observed_policy_service_->AddObserver(policy::POLICY_DOMAIN_CHROME,
-                                              this);
-      }
-    }
-  }
 }
 
-GlicActorPolicyChecker::~GlicActorPolicyChecker() {
-  if (observed_policy_service_) {
-    observed_policy_service_->RemoveObserver(policy::POLICY_DOMAIN_CHROME,
-                                             this);
-    observed_policy_service_ = nullptr;
-  }
-}
+GlicActorPolicyChecker::~GlicActorPolicyChecker() = default;
 
 // static
 const base::flat_set<int32_t>& GlicActorPolicyChecker::GetActorEligibleTiers() {
@@ -365,18 +321,6 @@ void GlicActorPolicyChecker::OnSubscriptionBenefitsUpdated(
   OnPrefOrAccountChanged();
 }
 
-void GlicActorPolicyChecker::OnPolicyServiceInitialized(
-    policy::PolicyDomain domain) {
-  if (domain == policy::POLICY_DOMAIN_CHROME) {
-    if (observed_policy_service_) {
-      observed_policy_service_->RemoveObserver(policy::POLICY_DOMAIN_CHROME,
-                                               this);
-      observed_policy_service_ = nullptr;
-    }
-    OnPrefOrAccountChanged();
-  }
-}
-
 // static
 bool GlicActorPolicyChecker::IsEnterpriseAccountForActor(
     Profile& profile,
@@ -437,15 +381,12 @@ CannotActReason GlicActorPolicyChecker::GlicApiCannotActOnWebReason() const {
 }
 
 void GlicActorPolicyChecker::OnPrefOrAccountChanged() {
-  const CanActOutcome old_value = can_act_on_web_;
-  const CannotActReason old_reason = cannot_act_on_web_reason_;
+  auto old_value = can_act_on_web_;
   std::tie(can_act_on_web_, cannot_act_on_web_reason_) =
       ComputeActOnWebCapability(/*disable_for_enterprise=*/false);
   std::tie(glic_api_can_act_on_web_, glic_api_cannot_act_on_web_reason_) =
       ComputeActOnWebCapability(/*disable_for_enterprise=*/true);
-  if ((old_value != can_act_on_web_ ||
-       old_reason != cannot_act_on_web_reason_) &&
-      !changed_callback_list_.empty()) {
+  if (old_value != can_act_on_web_ && !changed_callback_list_.empty()) {
     changed_callback_list_.Notify(CanActOnWeb());
   }
 }

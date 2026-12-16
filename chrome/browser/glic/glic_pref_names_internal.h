@@ -30,13 +30,6 @@ inline constexpr char kGlicLastPromptTime[] = "glic.last_prompt_time";
 inline constexpr char kGlicLastProfileReadyState[] =
     "glic.profile_enablement.last_ready_state";
 
-// Integer pref storing the last known authoritative
-// `syncer::DeviceInfo::GlicExperimentalTriggeringState` for recording
-// `ExperimentalTriggering.StateTransition` UMA. Defaults to -1 (unset) so
-// initial seeding does not emit a spurious transition.
-inline constexpr char kGlicLastExperimentalTriggeringState[] =
-    "glic.experimental_triggering.last_state";
-
 // Android only. Boolean pref caching the last known result of the background
 // actuation capability check (background actuation enabled and Actor
 // notifications allowed). Seeds `GlicEnabling` at startup, so the first

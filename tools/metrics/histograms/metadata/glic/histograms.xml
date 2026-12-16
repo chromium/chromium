@@ -2367,25 +2367,6 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
 
-<histogram
-    name="Glic{GlicProvider}.ExperimentalTriggering.NotReadyReason.{Trigger}"
-    enum="GlicExperimentalTriggeringNotReadyReason" expires_after="2027-06-01">
-  <owner>ssid@google.com</owner>
-  <owner>qinmin@chromium.org</owner>
-  <summary>
-    Records the ExperimentalTriggeringNotReadyReason. {Trigger} Scope:
-    {GlicProvider}.
-  </summary>
-  <token key="GlicProvider" variants="GlicProvider"/>
-  <token key="Trigger">
-    <variant name="DowngradeTransition"
-        summary="Recorded when a signed-in profile transitions
-                 authoritatively from kReady or kNeedsOptIn to kUnavailable."/>
-    <variant name="SteadyState"
-        summary="Recorded periodically alongside steady-state Glic metrics."/>
-  </token>
-</histogram>
-
 <histogram name="Glic{GlicProvider}.ExperimentalTriggering.SequenceAnomaly"
     enum="GlicExperimentalTriggeringSequenceAnomaly" expires_after="2027-08-01">
   <owner>praneethsn@google.com</owner>
@@ -2426,21 +2407,6 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <summary>
     Records the GlicExperimentalTriggeringState of the user when an experimental
     actuation request is received. Scope: {GlicProvider}.
-  </summary>
-  <token key="GlicProvider" variants="GlicProvider"/>
-</histogram>
-
-<histogram name="Glic{GlicProvider}.ExperimentalTriggering.StateTransition"
-    enum="GlicExperimentalTriggeringStateTransition" expires_after="2027-06-01">
-  <owner>ssid@google.com</owner>
-  <owner>qinmin@chromium.org</owner>
-  <summary>
-    Records transitions between persisted non-transient
-    GlicExperimentalTriggeringState values (such as Ready to Unavailable
-    downgrades and Unavailable to Ready recoveries) for a signed-in account.
-    Sign-outs, account switches, and initial pref seeding are excluded so this
-    tracks within-account eligibility changes rather than sign-in/sign-out
-    churn. Scope: {GlicProvider}.
   </summary>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>

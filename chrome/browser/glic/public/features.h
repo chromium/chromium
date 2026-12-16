@@ -384,11 +384,6 @@ BASE_DECLARE_FEATURE_PARAM(GlicWayfindingEntryPoints,
 // active, unless the last bound/pinned tab itself was closed (b/581951225).
 BASE_DECLARE_FEATURE(kGlicExperimentalTriggeringKeepInstanceOnUnbind);
 
-// Killswitch for returning NotReady from
-// GlicEnabling::GetExperimentalTriggeringSyncInfo() during transient startup
-// states (b/595179508).
-BASE_DECLARE_FEATURE(kGlicLatchExperimentalTriggeringSyncInfo);
-
 BASE_DECLARE_FEATURE(kGlicConversationSharing);
 #if BUILDFLAG(IS_ANDROID)
 extern const base::FeatureParam<std::string>
