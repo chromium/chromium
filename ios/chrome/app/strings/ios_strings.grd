@@ -7167,6 +7167,9 @@ Handoff must also be enabled in the General section of Settings, and your device
       <message name="IDS_IOS_REMOVE_ACCOUNT_LABEL" desc="Button label for removing an account.">
         Remove
       </message>
+      <message name="IDS_IOS_REMOVE_GOOGLE_ACCOUNT_ACCESSIBILITY_LABEL" is_accessibility_with_no_ui="true" desc="Accessibility label for the button that removes a Google account from the device. Spoken by VoiceOver. [iOS only]">
+        Remove <ph name="USER_EMAIL">$1<ex>janedoe@gmail.com</ex></ph> from this device
+      </message>
       <message name="IDS_IOS_REMOVE_GOOGLE_ACCOUNT_TITLE" desc="Title for the button that removes a Google account from the device">
         Remove from this device
       </message>

@@ -10,6 +10,7 @@
 #import "base/containers/flat_map.h"
 #import "base/metrics/user_metrics.h"
 #import "base/notreached.h"
+#import "base/strings/sys_string_conversions.h"
 #import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/browser/authentication/ui_bundled/cells/table_view_account_item.h"
 #import "ios/chrome/browser/settings/manage_accounts/public/manage_accounts_table_view_controller_constants.h"
@@ -159,6 +160,9 @@ typedef NS_ENUM(NSInteger, EditAccountListItemType) {
   TableViewTextItem* item =
       [[TableViewTextItem alloc] initWithType:ItemTypeRemoveAccount];
   item.text = l10n_util::GetNSString(IDS_IOS_REMOVE_GOOGLE_ACCOUNT_TITLE);
+  item.accessibilityLabel = l10n_util::GetNSStringF(
+      IDS_IOS_REMOVE_GOOGLE_ACCOUNT_ACCESSIBILITY_LABEL,
+      base::SysNSStringToUTF16(identityViewData.userEmail));
   item.accessibilityIdentifier =
       [kSettingsAccountsRemoveAccountButtonAccessibilityIdentifier
           stringByAppendingString:identityViewData.accessibilityIdentifier];
