@@ -125,6 +125,10 @@ namespace image_fetcher {
 std::string HashUrlToKeyForImageCache(std::string_view input);
 }  // namespace image_fetcher
 
+namespace ios::provider {
+std::string Sha1AsHexForLensSapisidHash(std::string_view payload);
+}  // namespace ios::provider
+
 namespace kcer::internal {
 std::vector<uint8_t> Sha1ForPkcs11Id(base::span<const uint8_t> data);
 }  // namespace kcer::internal
@@ -294,6 +298,8 @@ class CRYPTO_EXPORT Sha1 {
   gpu::gles2::Sha1ForProgramCache(base::span<const uint8_t> data);
   friend std::string image_fetcher::HashUrlToKeyForImageCache(
       std::string_view input);
+  friend std::string ios::provider::Sha1AsHexForLensSapisidHash(
+      std::string_view payload);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size>
   lookalikes::Sha1ForHeuristicCohort(std::string_view hostname);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size>
