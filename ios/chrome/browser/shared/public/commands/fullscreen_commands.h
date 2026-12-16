@@ -34,7 +34,8 @@ enum class ForceFullscreenFeature {
                          animated:(BOOL)animated;
 
 // Disables fullscreen. Increments the disabled counter.
-- (void)disableFullscreenAnimated:(BOOL)animated;
+- (void)disableFullscreenWithTrigger:(FullscreenModeTransitionTrigger)trigger
+                            animated:(BOOL)animated;
 
 // Re-enables fullscreen. Decrements the disabled counter.
 - (void)reenableFullscreen;

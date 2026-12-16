@@ -5,13 +5,22 @@
 #import "ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h"
 
 #import "base/check.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 
 ScopedFullscreenDisabler::ScopedFullscreenDisabler(
     id<FullscreenCommands> handler,
     bool animated)
+    : ScopedFullscreenDisabler(handler,
+                               FullscreenModeTransitionTrigger::kForcedByCode,
+                               animated) {}
+
+ScopedFullscreenDisabler::ScopedFullscreenDisabler(
+    id<FullscreenCommands> handler,
+    FullscreenModeTransitionTrigger trigger,
+    bool animated)
     : handler_(handler) {
   DCHECK(handler_);
-  [handler_ disableFullscreenAnimated:animated];
+  [handler_ disableFullscreenWithTrigger:trigger animated:animated];
 }
 
 ScopedFullscreenDisabler::~ScopedFullscreenDisabler() {

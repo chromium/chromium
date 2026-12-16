@@ -10,6 +10,7 @@
 #import "base/i18n/rtl.h"
 #import "base/i18n/test/scoped_icu_locale.h"
 #import "base/ios/block_types.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
@@ -120,7 +121,10 @@ class SideSwipeUIControllerIPadTabSwipeTest : public SideSwipeUIControllerTest {
 
     fullscreen_handler_ = OCMProtocolMock(@protocol(FullscreenCommands));
     int* disable_count = &fullscreen_handler_disable_count_;
-    OCMStub([fullscreen_handler_ disableFullscreenAnimated:NO])
+    OCMStub([fullscreen_handler_
+                disableFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                                 kForcedByCode
+                                    animated:NO])
         .andDo(^(NSInvocation* invocation) {
           ++(*disable_count);
         });

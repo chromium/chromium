@@ -133,7 +133,9 @@ class FullscreenBrowserAgent : public BrowserUserData<FullscreenBrowserAgent> {
                       ProceduralBlock animate_alongside = nil);
 
   // Increments the disabled counter and exits fullscreen mode.
-  void IncrementDisabledCounter(PassKey, bool animated);
+  void IncrementDisabledCounter(PassKey,
+                                FullscreenModeTransitionTrigger trigger,
+                                bool animated);
 
   // Decrements the disabled counter.
   void DecrementDisabledCounter(PassKey);

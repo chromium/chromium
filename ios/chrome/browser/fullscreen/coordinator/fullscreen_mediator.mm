@@ -571,8 +571,9 @@ bool IsAnimatingViewportInsets(const FullscreenBrowserAgent* browser_agent) {
   _browserAgent->ExitFullscreen(PassKey(), trigger, animated);
 }
 
-- (void)disableFullscreenAnimated:(BOOL)animated {
-  _browserAgent->IncrementDisabledCounter(PassKey(), animated);
+- (void)disableFullscreenWithTrigger:(FullscreenModeTransitionTrigger)trigger
+                            animated:(BOOL)animated {
+  _browserAgent->IncrementDisabledCounter(PassKey(), trigger, animated);
 }
 
 - (void)reenableFullscreen {

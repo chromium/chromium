@@ -41,6 +41,7 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//ios/chrome/browser/fullscreen/model",
     "//ios/chrome/browser/fullscreen/public:metrics",
+    "//ios/chrome/browser/fullscreen/ui_bundled",
     "//ios/chrome/browser/omnibox/model/omnibox_focus",
     "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",
     "//ios/chrome/browser/shared/coordinator/scene/state",

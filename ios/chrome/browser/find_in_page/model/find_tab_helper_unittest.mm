@@ -48,7 +48,8 @@ using FindInPageUkmEntry = ukm::builders::IOS_FindInPageSearchMatches;
 - (void)exitFullscreenWithTrigger:(FullscreenModeTransitionTrigger)trigger
                          animated:(BOOL)animated {
 }
-- (void)disableFullscreenAnimated:(BOOL)animated {
+- (void)disableFullscreenWithTrigger:(FullscreenModeTransitionTrigger)trigger
+                            animated:(BOOL)animated {
 }
 - (void)reenableFullscreen {
 }

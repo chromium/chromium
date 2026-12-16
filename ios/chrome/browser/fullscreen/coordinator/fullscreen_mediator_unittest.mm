@@ -14,6 +14,7 @@
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer_bridge.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_constants.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
+#import "ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/browser_layout_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
@@ -1310,7 +1311,9 @@ TEST_F(FullscreenMediatorTest, DoesNotAccumulateScrollTotalWhileDisabled) {
   id<CRWWebViewScrollViewProxyObserver> observer =
       static_cast<id<CRWWebViewScrollViewProxyObserver>>(mediator_);
 
-  [mediator_ disableFullscreenAnimated:NO];
+  [mediator_ disableFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                              kDisabledByOverlay
+                                 animated:NO];
   ASSERT_FALSE(agent_->IsEnabled());
   ASSERT_EQ(agent_->State(), FullscreenState::kUIExpanded);
 
@@ -1527,4 +1530,43 @@ TEST_F(FullscreenMediatorTest, ObscuredInsetsFlooredToLowerPixel) {
                                               capture->applied_insets));
     EXPECT_DOUBLE_EQ(60.0, scroll_view.contentInset.bottom);
   }
+}
+
+// Tests that `ScopedFullscreenDisabler` forwards its transition trigger
+// through `FullscreenCommands` to `FullscreenBrowserAgent` (and that the
+// temporary no-trigger overload defaults to `kForcedByCode`) and re-enables
+// fullscreen on destruction.
+TEST_F(FullscreenMediatorTest, ScopedFullscreenDisablerForwardsTrigger) {
+  SetUpActiveWebStateWithScrollView();
+  [mediator_ enterFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                            kUserInitiatedFinishedByCode
+                               animated:NO];
+  ASSERT_EQ(FullscreenState::kUICollapsed, agent_->State());
+
+  base::HistogramTester histogram_tester;
+  {
+    ScopedFullscreenDisabler disabler(
+        mediator_, FullscreenModeTransitionTrigger::kDisabledByOverlay,
+        /*animated=*/false);
+    EXPECT_FALSE(agent_->IsEnabled());
+    EXPECT_EQ(FullscreenState::kUIExpanded, agent_->State());
+  }
+  EXPECT_TRUE(agent_->IsEnabled());
+  histogram_tester.ExpectUniqueSample(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kDisabledByOverlay, 1);
+
+  // Verify the temporary no-trigger overload defaults to `kForcedByCode`.
+  [mediator_ enterFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                            kUserInitiatedFinishedByCode
+                               animated:NO];
+  ASSERT_EQ(FullscreenState::kUICollapsed, agent_->State());
+  {
+    ScopedFullscreenDisabler disabler(mediator_, /*animated=*/false);
+    EXPECT_FALSE(agent_->IsEnabled());
+  }
+  EXPECT_TRUE(agent_->IsEnabled());
+  histogram_tester.ExpectBucketCount(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kForcedByCode, 1);
 }

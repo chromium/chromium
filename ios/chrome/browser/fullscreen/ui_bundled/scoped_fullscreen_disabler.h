@@ -7,12 +7,18 @@
 
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 
+enum class FullscreenModeTransitionTrigger;
+
 // A helper object that disables fullscreen through `FullscreenCommands` for
 // its entire lifetime.
 class ScopedFullscreenDisabler {
  public:
+  // TODO(crbug.com/586852568): Remove once all callers pass a trigger.
   explicit ScopedFullscreenDisabler(id<FullscreenCommands> handler,
                                     bool animated = true);
+  ScopedFullscreenDisabler(id<FullscreenCommands> handler,
+                           FullscreenModeTransitionTrigger trigger,
+                           bool animated = true);
 
   ScopedFullscreenDisabler(const ScopedFullscreenDisabler&) = delete;
   ScopedFullscreenDisabler& operator=(const ScopedFullscreenDisabler&) = delete;

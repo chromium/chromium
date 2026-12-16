@@ -653,14 +653,15 @@ FullscreenState FullscreenBrowserAgent::State() const {
   return FullscreenState::kInProgress;
 }
 
-void FullscreenBrowserAgent::IncrementDisabledCounter(PassKey pass_key,
-                                                      bool animated) {
+void FullscreenBrowserAgent::IncrementDisabledCounter(
+    PassKey pass_key,
+    FullscreenModeTransitionTrigger trigger,
+    bool animated) {
   disabled_count_++;
   if (State() != FullscreenState::kUIExpanded || (!animated && is_animating_)) {
     // Disablers take precedence over forced fullscreen, matching
     // `ForceFullscreen()` and `DecrementDisabledCounter()`.
-    ExitFullscreenInternal(FullscreenModeTransitionTrigger::kForcedByCode,
-                           animated);
+    ExitFullscreenInternal(trigger, animated);
   }
 }
 

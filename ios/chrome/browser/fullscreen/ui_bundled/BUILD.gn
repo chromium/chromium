@@ -10,6 +10,7 @@ source_set("ui_bundled") {
 
   deps = [
     "//base",
+    "//ios/chrome/browser/fullscreen/public:metrics",
     "//ios/chrome/browser/shared/public/commands",
   ]
 }

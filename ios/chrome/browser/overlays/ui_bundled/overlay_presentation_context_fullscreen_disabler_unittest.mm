@@ -47,7 +47,8 @@ DEFINE_STATELESS_OVERLAY_REQUEST_CONFIG(kConfig);
                          animated:(BOOL)animated {
 }
 
-- (void)disableFullscreenAnimated:(BOOL)animated {
+- (void)disableFullscreenWithTrigger:(FullscreenModeTransitionTrigger)trigger
+                            animated:(BOOL)animated {
   self.disabledCount++;
 }
 
