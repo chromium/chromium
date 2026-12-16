@@ -20,8 +20,8 @@ limitations under the License.
 #include <limits>
 
 #include "absl/base/macros.h"
-#include "tensorflow/lite/context.h"
-#include "tensorflow/lite/kernels/internal/tensor_ctypes.h"
+#include "tflite/context.h"
+#include "tflite/kernels/internal/tensor_ctypes.h"
 
 namespace seq_flow_lite {
 

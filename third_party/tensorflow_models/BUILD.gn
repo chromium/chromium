@@ -16,9 +16,6 @@ config("tensorflow-models-config") {
 }
 
 static_library("tflite_custom_ops") {
-  _configs = configs
-  configs = []
-  configs = [ "//third_party/tflite:tflite_shim_config" ] + _configs
   sources = [
     # Shim headers.
     "shims/icu4c/source/common/unicode/uchar.h",
@@ -47,7 +44,7 @@ static_library("tflite_custom_ops") {
     "//third_party/abseil-cpp:absl",
     "//third_party/flatbuffers",
     "//third_party/icu",
-    "//third_party/tflite",
+    "//third_party/litert:tflite",
   ]
 
   configs -= [ "//build/config/compiler:chromium_code" ]

@@ -3,7 +3,7 @@ include_rules = [
   "+flatbuffers",
   "+icu4c",
   "+libutf",
-  "+tensorflow",
+  "+tflite",
   "+third_party/icu",
   "+third_party/utf",
 

@@ -26,9 +26,9 @@ limitations under the License.
 #include <unordered_map>
 
 #include "flatbuffers/flexbuffers.h"  // flatbuffer
-#include "tensorflow/lite/string_util.h"
 #include "tf_ops/projection_normalizer_util.h"  // seq_flow_lite
 #include "tf_ops/projection_util.h"             // seq_flow_lite
+#include "tflite/string_util.h"
 #include "tflite_ops/quantization_util.h"       // seq_flow_lite
 
 namespace seq_flow_lite {

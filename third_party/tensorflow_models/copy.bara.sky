@@ -23,6 +23,7 @@ crowbar_workflow(
         patch.apply(patches = [
             "patches/0001-add-int8-quantization-support-to-seq_flow_lite-ops.patch",
             "patches/0002-Add-int8-quantization-support-to-the-denylist-op.patch",
+            "patches/0003-Use-LiteRT-tflite-include-paths.patch",
         ]),
     ],
 )

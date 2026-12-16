@@ -22,7 +22,7 @@ limitations under the License.
 #include "absl/strings/str_format.h"
 #include "absl/strings/string_view.h"
 #include "flatbuffers/flexbuffers.h"  // flatbuffer
-#include "tensorflow/lite/context.h"
+#include "tflite/context.h"
 
 namespace seq_flow_lite {
 namespace ops {

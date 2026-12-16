@@ -1,0 +1,117 @@
+From: Lynne Jiang <lyjiang@google.com>
+Subject: [PATCH] Use LiteRT tflite/ include paths
+
+Switch #include "tensorflow/lite/..." paths in seq_flow_lite custom ops
+to LiteRT's "tflite/..." paths now that use_litert_tflite = true.
+---
+diff --git a/src/research/seq_flow_lite/tflite_ops/denylist.cc b/src/research/seq_flow_lite/tflite_ops/denylist.cc
+index 97f58fdf7c9e4..7d32f904c3d78 100644
+--- a/src/research/seq_flow_lite/tflite_ops/denylist.cc
++++ b/src/research/seq_flow_lite/tflite_ops/denylist.cc
+@@ -17,7 +17,7 @@ limitations under the License.
+ #include <cstdint>
+ 
+ #include "absl/container/flat_hash_set.h"
+-#include "tensorflow/lite/context.h"
++#include "tflite/context.h"
+ #include "tflite_ops/quantization_util.h"  // seq_flow_lite
+ 
+ namespace seq_flow_lite {
+diff --git a/src/research/seq_flow_lite/tflite_ops/denylist.h b/src/research/seq_flow_lite/tflite_ops/denylist.h
+index 9b55b15c4129d..40aaab199f8c1 100644
+--- a/src/research/seq_flow_lite/tflite_ops/denylist.h
++++ b/src/research/seq_flow_lite/tflite_ops/denylist.h
+@@ -22,7 +22,7 @@ limitations under the License.
+ #include "absl/strings/str_format.h"
+ #include "absl/strings/string_view.h"
+ #include "flatbuffers/flexbuffers.h"  // flatbuffer
+-#include "tensorflow/lite/context.h"
++#include "tflite/context.h"
+ 
+ namespace seq_flow_lite {
+ namespace ops {
+diff --git a/src/research/seq_flow_lite/tflite_ops/denylist_skipgram.cc b/src/research/seq_flow_lite/tflite_ops/denylist_skipgram.cc
+index 910644923295c..41e5183500cf9 100644
+--- a/src/research/seq_flow_lite/tflite_ops/denylist_skipgram.cc
++++ b/src/research/seq_flow_lite/tflite_ops/denylist_skipgram.cc
+@@ -17,9 +17,9 @@ limitations under the License.
+ #include "absl/strings/str_format.h"
+ #include "absl/strings/string_view.h"
+ #include "flatbuffers/flexbuffers.h"  // flatbuffer
+-#include "tensorflow/lite/context.h"
+-#include "tensorflow/lite/string_util.h"
+ #include "tf_ops/skipgram_finder.h"  // seq_flow_lite
++#include "tflite/context.h"
++#include "tflite/string_util.h"
+ #include "tflite_ops/denylist.h"  // seq_flow_lite
+ 
+ namespace seq_flow_lite {
+diff --git a/src/research/seq_flow_lite/tflite_ops/denylist_skipgram.h b/src/research/seq_flow_lite/tflite_ops/denylist_skipgram.h
+index b8c75918305b8..9eb5ae507ebb0 100644
+--- a/src/research/seq_flow_lite/tflite_ops/denylist_skipgram.h
++++ b/src/research/seq_flow_lite/tflite_ops/denylist_skipgram.h
+@@ -15,7 +15,7 @@ limitations under the License.
+ #ifndef TENSORFLOW_MODELS_SEQ_FLOW_LITE_TFLITE_OPS_DENYLIST_SKIPGRAM_H_
+ #define TENSORFLOW_MODELS_SEQ_FLOW_LITE_TFLITE_OPS_DENYLIST_SKIPGRAM_H_
+ 
+-#include "tensorflow/lite/kernels/register.h"
++#include "tflite/kernels/register.h"
+ 
+ namespace seq_flow_lite {
+ namespace ops {
+diff --git a/src/research/seq_flow_lite/tflite_ops/quantization_util.h b/src/research/seq_flow_lite/tflite_ops/quantization_util.h
+index 9fbfd2cc13b87..4405dabd187fd 100644
+--- a/src/research/seq_flow_lite/tflite_ops/quantization_util.h
++++ b/src/research/seq_flow_lite/tflite_ops/quantization_util.h
+@@ -20,8 +20,8 @@ limitations under the License.
+ #include <limits>
+ 
+ #include "absl/base/macros.h"
+-#include "tensorflow/lite/context.h"
+-#include "tensorflow/lite/kernels/internal/tensor_ctypes.h"
++#include "tflite/context.h"
++#include "tflite/kernels/internal/tensor_ctypes.h"
+ 
+ namespace seq_flow_lite {
+ 
+diff --git a/src/research/seq_flow_lite/tflite_ops/sequence_string_projection.cc b/src/research/seq_flow_lite/tflite_ops/sequence_string_projection.cc
+index 22f4c609e86c9..4c0fd5e05cf67 100644
+--- a/src/research/seq_flow_lite/tflite_ops/sequence_string_projection.cc
++++ b/src/research/seq_flow_lite/tflite_ops/sequence_string_projection.cc
+@@ -26,9 +26,9 @@ limitations under the License.
+ #include <unordered_map>
+ 
+ #include "flatbuffers/flexbuffers.h"  // flatbuffer
+-#include "tensorflow/lite/string_util.h"
+ #include "tf_ops/projection_normalizer_util.h"  // seq_flow_lite
+ #include "tf_ops/projection_util.h"             // seq_flow_lite
++#include "tflite/string_util.h"
+ #include "tflite_ops/quantization_util.h"       // seq_flow_lite
+ 
+ namespace seq_flow_lite {
+diff --git a/src/research/seq_flow_lite/tflite_ops/sequence_string_projection.h b/src/research/seq_flow_lite/tflite_ops/sequence_string_projection.h
+index 8c99496cd6ab7..6debd865a3445 100644
+--- a/src/research/seq_flow_lite/tflite_ops/sequence_string_projection.h
++++ b/src/research/seq_flow_lite/tflite_ops/sequence_string_projection.h
+@@ -14,7 +14,7 @@ limitations under the License.
+ ==============================================================================*/
+ #ifndef TENSORFLOW_MODELS_SEQ_FLOW_LITE_TFLITE_OPS_SEQUENCE_STRING_PROJECTION_H_
+ #define TENSORFLOW_MODELS_SEQ_FLOW_LITE_TFLITE_OPS_SEQUENCE_STRING_PROJECTION_H_
+-#include "tensorflow/lite/kernels/register.h"
++#include "tflite/kernels/register.h"
+ 
+ namespace seq_flow_lite {
+ namespace ops {
+diff --git a/src/research/seq_flow_lite/tflite_ops/tflite_qrnn_pooling.h b/src/research/seq_flow_lite/tflite_ops/tflite_qrnn_pooling.h
+index 60722df1d09b6..7d9ee841dda3b 100644
+--- a/src/research/seq_flow_lite/tflite_ops/tflite_qrnn_pooling.h
++++ b/src/research/seq_flow_lite/tflite_ops/tflite_qrnn_pooling.h
+@@ -16,7 +16,7 @@ limitations under the License.
+ #define TENSORFLOW_MODELS_SEQ_FLOW_LITE_TFLITE_OPS_TFLITE_QRNN_POOLING_H_
+ 
+ #include "absl/base/macros.h"
+-#include "tensorflow/lite/kernels/register.h"
++#include "tflite/kernels/register.h"
+ 
+ namespace seq_flow_lite {
+ namespace ops {
