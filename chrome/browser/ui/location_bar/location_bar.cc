@@ -16,32 +16,13 @@ OmniboxPopupPresenterDelegate* LocationBar::GetPresenterDelegate() {
   return nullptr;
 }
 
-bool LocationBar::IsPermissionPromptChipVisible() const {
-  return false;
-}
-
-PermissionDashboardController* LocationBar::GetPermissionDashboardController() {
-  return nullptr;
-}
-
-bool LocationBar::CanAnnounceAlert() const {
+bool LocationBar::ShouldFallbackToWindowContentsAnchor() const {
   return true;
 }
 
 bool LocationBar::ShouldAnnounceAddressBarHint() const {
   return true;
 }
-
-ui::ElementContext LocationBar::GetElementContext() const {
-  return ui::ElementContext();
-}
-
-bool LocationBar::ShouldFallbackToWindowContentsAnchor() const {
-  return true;
-}
-
-void LocationBar::ConfigurePageInfoBubbleSpecification(
-    PageInfoBubbleSpecification& specification) {}
 
 void LocationBar::AddLocationBarObserver(Observer* observer) {
   observers_.AddObserver(observer);

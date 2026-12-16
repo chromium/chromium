@@ -14,7 +14,7 @@
 #include "base/observer_list.h"
 #include "base/scoped_observation_traits.h"
 #include "base/time/time.h"
-#include "ui/base/interaction/element_identifier.h"
+#include "chrome/browser/ui/location_bar/permission_bar.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/rect.h"
@@ -22,21 +22,14 @@
 #include "url/gurl.h"
 
 class BrowserWindowInterface;
-class ChipController;
 class CommandUpdater;
 class LocationBarModel;
 class LocationBarTesting;
 class OmniboxController;
-class PageInfoBubbleSpecification;
-class PermissionDashboardController;
 class OmniboxView;
 class OmniboxPopupPresenterDelegate;
 class OmniboxPopupView;
 class Profile;
-
-namespace bubble_anchor_util {
-struct AnchorConfiguration;
-}
 
 namespace content {
 class WebContents;
@@ -44,7 +37,6 @@ class WebContents;
 
 namespace ui {
 class MouseEvent;
-class TrackedElement;
 }  // namespace ui
 
 namespace views {
@@ -56,7 +48,7 @@ class Widget;
 // components like the browser command system can talk to the platform
 // specific implementations of the location bar control.  It also allows the
 // location bar to be mocked for testing.
-class LocationBar {
+class LocationBar : public PermissionBar {
  public:
   // Holds the details necessary to open the omnibox match via browser commands.
   struct NavigationParams {
@@ -106,9 +98,6 @@ class LocationBar {
   // Adjust whether the location bar is focusable based on toolbar visibility.
   virtual void UpdateFocusBehavior(bool toolbar_visible) = 0;
 
-  // Updates the state of the images showing the content settings status.
-  virtual void UpdateContentSettingsIcons() = 0;
-
   // Saves the state of the location bar to the specified WebContents, so that
   // it can be restored later. (Done when switching tabs).
   virtual void SaveStateToContents(content::WebContents* contents) = 0;
@@ -129,64 +118,13 @@ class LocationBar {
   // closed.
   virtual bool ShouldCloseOmniboxPopup(ui::MouseEvent* event) = 0;
 
-  // Returns the WebContents of the currently active tab.
-  virtual content::WebContents* GetWebContents() = 0;
-
   virtual LocationBarModel* GetLocationBarModel() = 0;
-
-  // If chip is visible in this LocationBar, return a bubble anchor config that
-  // can be used to anchor to the chip.
-  virtual std::optional<bubble_anchor_util::AnchorConfiguration>
-  GetChipAnchor() = 0;
-
-  // Controls the chip in the LocationBar.
-  virtual ChipController* GetChipController() = 0;
-
-  // Returns true if a permission prompt chip is currently visible in this
-  // location bar.
-  virtual bool IsPermissionPromptChipVisible() const;
-
-  // Controls the permission dashboard in the LocationBar.
-  virtual PermissionDashboardController* GetPermissionDashboardController();
-
-  // Announces an alert for accessibility screen readers.
-  virtual void AnnounceAlert(const std::u16string& announcement) = 0;
-
-  // Returns whether accessibility alerts sent through `AnnounceAlert()` have a
-  // live accessible surface that can deliver them. Returns false on stub or
-  // unmounted surfaces so callers do not mark one-shot announcements as sent
-  // when the alert would be dropped.
-  virtual bool CanAnnounceAlert() const;
-
-  // Returns whether screen reader announcements for permission indicators in
-  // this location bar should append the "Change this setting in the address
-  // bar." hint (`IDS_A11Y_OMNIBOX_CHIP_HINT`). Secondary surfaces such as a
-  // side panel toolbar override this to false because their settings are not in
-  // the main window's address bar.
-  virtual bool ShouldAnnounceAddressBarHint() const;
-
-  // Called when anything has changed that might affect the layout or contents
-  // of the views around the edit, including the text of the edit and the
-  // status of any keyword- or hint-related state.
-  virtual void OnChanged() = 0;
 
   // Called when the edit should update itself without restoring any tab state.
   virtual void UpdateWithoutTabRestore() = 0;
 
-  // Called to notify the location bar (and its omnibox popup presenter)
-  // whether a permission prompt is currently showing.
-  virtual void SetPermissionPromptShowing(bool showing) {}
-
   CommandUpdater* command_updater() { return command_updater_; }
   const CommandUpdater* command_updater() const { return command_updater_; }
-
-  // Warning: this may be null if the location bar is not visible.
-  // Gets an anchor for the entire location bar.
-  virtual ui::TrackedElement* GetAnchorOrNull() = 0;
-
-  // Returns the ElementContext used to look up tracked elements in this
-  // location bar.
-  virtual ui::ElementContext GetElementContext() const;
 
   // Returns whether permission chips owned by this location bar may fall back
   // to anchoring bubbles on the browser window's contents view when neither the
@@ -194,11 +132,6 @@ class LocationBar {
   // (such as side panels) return false so bubbles fail closed instead of
   // anchoring to the main browser window.
   virtual bool ShouldFallbackToWindowContentsAnchor() const;
-
-  // Allows custom location bar surfaces to customize Page Info bubble specs
-  // (such as UMA surface attribution) opened from permission chips.
-  virtual void ConfigurePageInfoBubbleSpecification(
-      PageInfoBubbleSpecification& specification);
 
   // Returns true if the location bar is currently in the middle of a popup
   // state transition.
@@ -212,19 +145,8 @@ class LocationBar {
   // Returns the profile this is for.
   virtual Profile* GetProfile() = 0;
 
-  // Returns true if the location bar finished initializing --- it's linked to
-  // the UI and has the subobjects all created.
-  virtual bool IsInitialized() const = 0;
-
   // Returns true if the location bar is visible.
   virtual bool IsVisible() const = 0;
-
-  // True if the location bar is drawn on screen; this is basically a recursive
-  // equivalent of IsVisible() that also checks the parent UI elements.
-  virtual bool IsDrawn() const = 0;
-
-  // True if the window this location bar is in is in a full-screen mode.
-  virtual bool IsFullscreen() const = 0;
 
   // Returns true if corresponding omnibox is editing text or empty.
   virtual bool IsEditingOrEmpty() const = 0;
@@ -235,9 +157,6 @@ class LocationBar {
   // Returns true if the focus is within location bar, including any of the
   // child widgets.
   virtual bool IsFocusWithin() const = 0;
-
-  // Tells whatever UI system is used that it should recompute sizes of things.
-  virtual void InvalidateLayout() = 0;
 
   // Returns the the location bar's bounds relative to the toolbar.
   virtual gfx::Rect Bounds() const = 0;
@@ -265,6 +184,9 @@ class LocationBar {
   // Returns a pointer to the testing interface.
   virtual LocationBarTesting* GetLocationBarForTesting() = 0;
 
+  // PermissionBar:
+  bool ShouldAnnounceAddressBarHint() const override;
+
   void AddLocationBarObserver(Observer* observer);
   void RemoveLocationBarObserver(Observer* observer);
 
@@ -276,7 +198,7 @@ class LocationBar {
   }
 
  protected:
-  virtual ~LocationBar();
+  ~LocationBar() override;
 
   void NotifyBoundsChanged();
   void NotifyFocusChanged();

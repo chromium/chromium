@@ -4,6 +4,13 @@
 
 assert(!is_android)
 
+source_set("permission_bar") {
+  public = [ "permission_bar.h" ]
+  sources = [ "permission_bar.cc" ]
+
+  public_deps = [ "//ui/base/interaction" ]
+}
+
 source_set("location_bar") {
   public = [
     "location_bar.h",
@@ -15,6 +22,7 @@ source_set("location_bar") {
   ]
 
   public_deps = [
+    ":permission_bar",
     "//base",
     "//content/public/browser",
     "//ui/base",
