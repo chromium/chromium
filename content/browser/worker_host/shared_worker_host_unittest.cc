@@ -64,6 +64,7 @@
 #include "third_party/blink/public/common/messaging/message_port_descriptor.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/blob/blob_url_store.mojom.h"
+#include "third_party/blink/public/mojom/locks/lock_manager.mojom.h"
 #include "third_party/blink/public/mojom/worker/shared_worker_exception_details.mojom.h"
 #include "url/origin.h"
 
@@ -954,6 +955,17 @@ TEST_F(SharedWorkerHostTest, ServiceWorkerHandleDroppedWhenCSPSandboxed) {
   ASSERT_TRUE(main_script_load_params->response_head);
   EXPECT_FALSE(main_script_load_params->response_head
                    ->cache_storage_side_data_writer.is_valid());
+
+  // Opaque-origin shared workers must drop `LockManager` receivers without
+  // serializing an opaque `StorageKey` in `QuotaDatabase`.
+  mojo::Remote<blink::mojom::BrowserInterfaceBroker> broker(
+      factory_impl.TakeBrowserInterfaceBroker());
+  ASSERT_TRUE(broker.is_bound());
+  mojo::Remote<blink::mojom::LockManager> lock_manager;
+  broker->GetInterface(lock_manager.BindNewPipeAndPassReceiver());
+  broker.FlushForTesting();
+  lock_manager.FlushForTesting();
+  EXPECT_FALSE(lock_manager.is_connected());
 }
 
 // Tests that a shared worker whose StorageKey origin is opaque (here, a data:

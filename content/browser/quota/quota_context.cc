@@ -43,6 +43,12 @@ void QuotaContext::BindQuotaManagerHost(
     const blink::StorageKey& storage_key,
     mojo::PendingReceiver<blink::mojom::QuotaManagerHost> receiver) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (storage_key.origin().opaque()) {
+    // Opaque origins aren't valid for `QuotaManager` access (and serializing an
+    // opaque `StorageKey` in `QuotaDatabase` hits a `DCHECK`), so drop the
+    // receiver.
+    return;
+  }
 
   io_thread_->PostTask(
       FROM_HERE, base::BindOnce(&QuotaContext::BindQuotaManagerHostOnIOThread,

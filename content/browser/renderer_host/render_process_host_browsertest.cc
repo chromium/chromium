@@ -103,6 +103,9 @@
 #include "third_party/blink/public/common/renderer_process_security_state.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/cache_storage/cache_storage.mojom.h"
+#include "third_party/blink/public/mojom/filesystem/file_system.mojom.h"
+#include "third_party/blink/public/mojom/locks/lock_manager.mojom.h"
+#include "third_party/blink/public/mojom/quota/quota_manager_host.mojom.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -3708,6 +3711,73 @@ IN_PROC_BROWSER_TEST_F(RenderProcessHostTestBase,
                         cache_storage.BindNewPipeAndPassReceiver());
   cache_storage.FlushForTesting();
   EXPECT_FALSE(cache_storage.is_connected());
+}
+
+IN_PROC_BROWSER_TEST_F(RenderProcessHostTestBase,
+                       StorageServicesRejectOpaqueStorageKey) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("/simple_page.html")));
+
+  RenderProcessHost* rph =
+      shell()->web_contents()->GetPrimaryMainFrame()->GetProcess();
+  ASSERT_TRUE(rph);
+
+  const blink::StorageKey opaque_key =
+      blink::StorageKey::CreateFirstParty(url::Origin());
+
+  mojo::Remote<blink::mojom::FileSystemManager> fs_manager;
+  rph->BindFileSystemManager(opaque_key,
+                             fs_manager.BindNewPipeAndPassReceiver());
+  base::test::TestFuture<const std::string&, const GURL&, base::File::Error>
+      fs_open_future;
+  fs_manager->Open(blink::mojom::FileSystemType::kTemporary,
+                   fs_open_future.GetCallback());
+  EXPECT_EQ(fs_open_future.Get<2>(), base::File::FILE_ERROR_SECURITY);
+  EXPECT_TRUE(fs_manager.is_connected());
+
+  mojo::Remote<blink::mojom::QuotaManagerHost> quota_manager_host;
+  rph->BindQuotaManagerHost(opaque_key,
+                            quota_manager_host.BindNewPipeAndPassReceiver());
+  quota_manager_host.FlushForTesting();
+  EXPECT_FALSE(quota_manager_host.is_connected());
+
+  mojo::Remote<blink::mojom::LockManager> lock_manager;
+  rph->CreateLockManager(opaque_key, lock_manager.BindNewPipeAndPassReceiver());
+  lock_manager.FlushForTesting();
+  EXPECT_FALSE(lock_manager.is_connected());
+
+  // Verify opaque-origin frames also drop `LockManager` and
+  // `QuotaManagerHost` receivers and fail `FileSystemManager::Open()` without
+  // serializing an opaque `StorageKey` in `QuotaDatabase`.
+  ASSERT_TRUE(NavigateToURL(shell(), GURL("data:text/html,opaque")));
+  auto* rfh = static_cast<RenderFrameHostImpl*>(
+      shell()->web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(rfh->GetStorageKey().origin().opaque());
+  blink::mojom::BrowserInterfaceBroker* broker =
+      rfh->browser_interface_broker_receiver_for_testing()
+          .internal_state()
+          ->impl();
+  ASSERT_TRUE(broker);
+
+  mojo::Remote<blink::mojom::LockManager> frame_lock_manager;
+  broker->GetInterface(frame_lock_manager.BindNewPipeAndPassReceiver());
+  frame_lock_manager.FlushForTesting();
+  EXPECT_FALSE(frame_lock_manager.is_connected());
+
+  mojo::Remote<blink::mojom::FileSystemManager> frame_fs_manager;
+  broker->GetInterface(frame_fs_manager.BindNewPipeAndPassReceiver());
+  base::test::TestFuture<const std::string&, const GURL&, base::File::Error>
+      frame_fs_open_future;
+  frame_fs_manager->Open(blink::mojom::FileSystemType::kTemporary,
+                         frame_fs_open_future.GetCallback());
+  EXPECT_EQ(frame_fs_open_future.Get<2>(), base::File::FILE_ERROR_SECURITY);
+  EXPECT_TRUE(frame_fs_manager.is_connected());
+
+  mojo::Remote<blink::mojom::QuotaManagerHost> frame_quota_manager_host;
+  broker->GetInterface(frame_quota_manager_host.BindNewPipeAndPassReceiver());
+  frame_quota_manager_host.FlushForTesting();
+  EXPECT_FALSE(frame_quota_manager_host.is_connected());
 }
 
 #if BUILDFLAG(IS_WIN)

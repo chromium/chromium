@@ -3550,6 +3550,12 @@ void StoragePartitionImpl::BindLockManager(
     const base::UnguessableToken& token,
     mojo::PendingReceiver<blink::mojom::LockManager> receiver) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
+  if (storage_key.origin().opaque()) {
+    // Opaque origins are not valid for Web Locks access (and serializing an
+    // opaque `StorageKey` in `QuotaDatabase` hits a `DCHECK`), so drop the
+    // receiver.
+    return;
+  }
 
   GetQuotaManagerProxy()->UpdateOrCreateBucket(
       storage::BucketInitParams::ForDefaultBucket(storage_key),

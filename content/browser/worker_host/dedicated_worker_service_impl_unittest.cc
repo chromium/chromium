@@ -64,6 +64,7 @@
 #include "third_party/blink/public/mojom/blob/blob_url_store.mojom.h"
 #include "third_party/blink/public/mojom/browser_interface_broker.mojom.h"
 #include "third_party/blink/public/mojom/loader/fetch_client_settings_object.mojom.h"
+#include "third_party/blink/public/mojom/locks/lock_manager.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/controller_service_worker.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_container.mojom.h"
 #include "third_party/blink/public/mojom/websockets/websocket_connector.mojom.h"
@@ -1214,6 +1215,15 @@ TEST_F(DedicatedWorkerServiceImplTest,
   ASSERT_TRUE(mock_dedicated_worker->updated_origin().has_value());
   EXPECT_EQ(host->GetWorkerStorageKey().origin(),
             *mock_dedicated_worker->updated_origin());
+
+  // Opaque-origin dedicated workers must drop `LockManager` receivers without
+  // serializing an opaque `StorageKey` in `QuotaDatabase`.
+  mojo::Remote<blink::mojom::LockManager> lock_manager;
+  mock_dedicated_worker->browser_interface_broker()->GetInterface(
+      lock_manager.BindNewPipeAndPassReceiver());
+  mock_dedicated_worker->browser_interface_broker().FlushForTesting();
+  lock_manager.FlushForTesting();
+  EXPECT_FALSE(lock_manager.is_connected());
 }
 
 // Tests that DedicatedWorkerHost::DidStartScriptLoad() drops both the

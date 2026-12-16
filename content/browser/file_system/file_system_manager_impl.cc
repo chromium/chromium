@@ -274,6 +274,15 @@ void FileSystemManagerImpl::BindReceiver(
 void FileSystemManagerImpl::Open(blink::mojom::FileSystemType file_system_type,
                                  OpenCallback callback) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M159);
+  if (receivers_.current_context().origin().opaque()) {
+    // Opaque origins aren't valid for sandboxed FileSystem access (and
+    // serializing an opaque `StorageKey` in `QuotaDatabase` hits a `DCHECK`),
+    // so fail `Open()` instead of dropping the pipe in `BindReceiver()`, which
+    // is still used for drag-and-drop / isolated file systems.
+    std::move(callback).Run(std::string(), GURL(),
+                            base::File::FILE_ERROR_SECURITY);
+    return;
+  }
 
   // Run the access check on the UI thread using a duplicated
   // ChildProcessSecurityPolicy::Handle, ensuring the ProcessState exists when
