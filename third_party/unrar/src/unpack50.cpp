@@ -703,9 +703,12 @@ bool Unpack::ReadTables(BitInput &Inp,UnpackBlockHeader &Header,UnpackBlockTable
           Table[I++]=0;
       }
   }
-  TablesRead5=true;
-  if (!Inp.ExternalBuffer && Inp.InAddr>ReadTop)
-    return false;
+  if (!Inp.ExternalBuffer)
+  {
+    if (Inp.InAddr>ReadTop)
+      return false;
+    TablesRead5=true;
+  }
   MakeDecodeTables(&Table[0],&Tables.LD,NC);
   uint DCodes=ExtraDist ? DCX : DCB;
   MakeDecodeTables(&Table[NC],&Tables.DD,DCodes);

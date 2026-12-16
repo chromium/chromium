@@ -1296,7 +1296,7 @@ index 1fb0615a6be10..684e6a82b6e62 100644
  
    uint FiltPos;
 diff --git a/src/unpack50.cpp b/src/unpack50.cpp
-index 137ce8fa98800..75ccb40fa62b5 100644
+index 137ce8fa98800..5fe758556ee10 100644
 --- a/src/unpack50.cpp
 +++ b/src/unpack50.cpp
 @@ -409,7 +409,7 @@ void Unpack::UnpWriteBuf()
@@ -1308,6 +1308,22 @@ index 137ce8fa98800..75ccb40fa62b5 100644
  
    // Choose the nearest among WriteBorder and WrPtr actual written border.
    // If border is equal to UnpPtr, it means that we have MaxWinSize data ahead.
+@@ -703,9 +703,12 @@ bool Unpack::ReadTables(BitInput &Inp,UnpackBlockHeader &Header,UnpackBlockTable
+           Table[I++]=0;
+       }
+   }
+-  TablesRead5=true;
+-  if (!Inp.ExternalBuffer && Inp.InAddr>ReadTop)
+-    return false;
++  if (!Inp.ExternalBuffer)
++  {
++    if (Inp.InAddr>ReadTop)
++      return false;
++    TablesRead5=true;
++  }
+   MakeDecodeTables(&Table[0],&Tables.LD,NC);
+   uint DCodes=ExtraDist ? DCX : DCB;
+   MakeDecodeTables(&Table[NC],&Tables.DD,DCodes);
 diff --git a/src/unpack50frag.cpp b/src/unpack50frag.cpp
 index 9208405e04eb6..1e559d158821b 100644
 --- a/src/unpack50frag.cpp
@@ -1352,3 +1368,83 @@ index 9208405e04eb6..1e559d158821b 100644
    LastAllocated=WinSize;
  }
  
+diff --git a/src/unpack50mt.cpp b/src/unpack50mt.cpp
+index 3d3fde59c4dca..1e7b7b6c36b83 100644
+--- a/src/unpack50mt.cpp
++++ b/src/unpack50mt.cpp
+@@ -65,6 +65,8 @@ void Unpack::Unpack5MT(bool Solid)
+     UnpackThreadData *CurData=UnpThreadData+I;
+     CurData->LargeBlock=false;
+     CurData->Incomplete=false;
++    CurData->DamagedData=false;
++    CurData->DecodedSize=0;
+   }
+ 
+   UnpThreadData[0].BlockHeader=BlockHeader;
+@@ -122,6 +124,7 @@ void Unpack::Unpack5MT(bool Solid)
+           CurData->DamagedData=false;
+           CurData->HeaderRead=false;
+           CurData->TableRead=false;
++          CurData->DecodedSize=0;
+         }
+ 
+         // We should not use 'last block in file' block flag here unless
+@@ -206,15 +209,16 @@ void Unpack::Unpack5MT(bool Solid)
+       for (uint Block=0;Block<BlockNumber;Block++)
+       {
+         UnpackThreadData *CurData=UnpThreadData+Block;
+-        if (!CurData->LargeBlock && !ProcessDecoded(*CurData) ||
+-            CurData->LargeBlock && !UnpackLargeBlock(*CurData) ||
+-            CurData->DamagedData)
++        if (CurData->DamagedData ||
++            !CurData->LargeBlock && !ProcessDecoded(*CurData) ||
++            CurData->LargeBlock && !UnpackLargeBlock(*CurData))
+         {
+           Done=true;
+           break;
+         }
+         if (CurData->Incomplete)
+         {
++          CurData->DecodedSize=0;
+           int BufPos=int(CurData->Inp.InBuf+CurData->Inp.InAddr-ReadBufMT);
+           if (DataSize<=BufPos) // Thread exceeded input buffer boundary.
+           {
+@@ -239,6 +243,7 @@ void Unpack::Unpack5MT(bool Solid)
+             UnpThreadData[0]=*CurData;
+             UnpThreadData[0].Decoded=Decoded;
+             UnpThreadData[0].DecodedAllocated=DecodedAllocated;
++            UnpThreadData[0].DecodedSize=0;
+             CurData->Incomplete=false;
+           }
+ 
+@@ -290,6 +295,8 @@ void Unpack::Unpack5MT(bool Solid)
+ // Decode Huffman block and save decoded data to memory.
+ void Unpack::UnpackDecode(UnpackThreadData &D)
+ {
++  D.DecodedSize=0;
++
+   if (!D.TableRead)
+   {
+     D.TableRead=true;
+@@ -306,7 +313,6 @@ void Unpack::UnpackDecode(UnpackThreadData &D)
+     return;
+   }
+ 
+-  D.DecodedSize=0;
+   int BlockBorder=D.BlockHeader.BlockStart+D.BlockHeader.BlockSize-1;
+ 
+   // Reserve enough space even for filter entry.
+@@ -462,7 +468,13 @@ void Unpack::UnpackDecode(UnpackThreadData &D)
+ // Process decoded Huffman block data.
+ bool Unpack::ProcessDecoded(UnpackThreadData &D)
+ {
++  if (D.DamagedData || D.DecodedSize>D.DecodedAllocated)
++  {
++    D.DecodedSize=0;
++    return false;
++  }
+   UnpackDecodedItem *Item=D.Decoded,*Border=D.Decoded+D.DecodedSize;
++  D.DecodedSize=0;
+   while (Item<Border)
+   {
+     UnpPtr=WrapUp(UnpPtr);
