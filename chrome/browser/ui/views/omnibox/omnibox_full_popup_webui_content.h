@@ -14,6 +14,7 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_content.h"
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/render_frame_host.h"
+#include "ui/base/interaction/element_identifier.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/controls/menu/menu_runner.h"
@@ -32,6 +33,10 @@ class OmniboxFullPopupWebUIContent
   METADATA_HEADER(OmniboxFullPopupWebUIContent, OmniboxPopupWebUIContent)
 
  public:
+  // Identifies the content in both popup hosts: in the popup widget and, with
+  // `OmniboxPopupLocationBarHost`, in the location bar.
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kContentElementId);
+
   OmniboxFullPopupWebUIContent() = delete;
   OmniboxFullPopupWebUIContent(OmniboxPopupContentDelegate* content_delegate,
                                OmniboxPopupContentSizer* sizer,

@@ -34,7 +34,11 @@
 #include "ui/touch_selection/touch_editing_controller.h"
 #include "ui/views/style/typography.h"
 #include "ui/views/style/typography_provider.h"
+#include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
+
+DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(OmniboxFullPopupWebUIContent,
+                                      kContentElementId);
 
 OmniboxFullPopupWebUIContent::OmniboxFullPopupWebUIContent(
     OmniboxPopupContentDelegate* content_delegate,
@@ -67,6 +71,7 @@ OmniboxFullPopupWebUIContent::OmniboxFullPopupWebUIContent(
                                std::move(contents)),
       OmniboxContextMenuMixin<ui::SimpleMenuModel::Delegate>(location_bar,
                                                              controller) {
+  SetProperty(views::kElementIdentifierKey, kContentElementId);
   SetContentURL(chrome::kChromeUIOmniboxPopupURL);
 }
 
