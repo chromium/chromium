@@ -382,6 +382,9 @@ if (!is_android) {
         "//chrome/browser/ash/policy/dlp",
         "//chrome/browser/ash/policy/dlp/test:test_support",
         "//chrome/browser/ui/ash/read_write_cards",
+        "//components/account_id",
+        "//components/account_id:test_support",
+        "//google_apis",
       ]
     }
 

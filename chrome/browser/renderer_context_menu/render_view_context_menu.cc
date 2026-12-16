@@ -2307,7 +2307,12 @@ void RenderViewContextMenu::AppendReadWriteCardItems() {
 #if BUILDFLAG(IS_CHROMEOS)
   if (!read_write_card_observer_) {
     read_write_card_observer_ =
-        std::make_unique<ReadWriteCardObserver>(this, GetProfile());
+        ReadWriteCardObserver::MaybeCreate(this, GetProfile());
+  }
+
+  // The browser context has no user behind it, so there are no cards.
+  if (!read_write_card_observer_) {
+    return;
   }
 
   observers_.AddObserver(read_write_card_observer_.get());

@@ -15,13 +15,20 @@
 #include "chrome/browser/renderer_context_menu/render_view_context_menu_test_util.h"
 #include "chrome/browser/ui/ash/read_write_cards/read_write_card_controller.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "components/account_id/account_id.h"
+#include "components/account_id/account_id_literal.h"
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/web_contents.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/context_menu/context_menu.mojom-shared.h"
 #include "ui/gfx/geometry/rect.h"
 
 namespace {
+
+constexpr auto kAccountId =
+    AccountId::Literal::FromUserEmailGaiaId("cards@gmail.com",
+                                            GaiaId::Literal("cards-gaia-id"));
 
 // Returns a test context menu.
 std::unique_ptr<TestRenderViewContextMenu> CreateContextMenu(
@@ -76,7 +83,11 @@ class TestReadWriteCardController : public chromeos::ReadWriteCardController {
 
 class ReadWriteCardObserverTest : public ChromeRenderViewHostTestHarness {
  public:
-  ReadWriteCardObserverTest() = default;
+  // The observer is only created for a browser context with a user behind
+  // it, so the harness signs one in and builds `profile()` for them.
+  ReadWriteCardObserverTest()
+      : ChromeRenderViewHostTestHarness(LogInParams{.account_id = kAccountId}) {
+  }
 
   ReadWriteCardObserverTest(const ReadWriteCardObserverTest&) = delete;
   ReadWriteCardObserverTest& operator=(const ReadWriteCardObserverTest&) =
@@ -89,7 +100,8 @@ class ReadWriteCardObserverTest : public ChromeRenderViewHostTestHarness {
 
     context_menu_ = CreateContextMenu(web_contents());
     observer_ =
-        std::make_unique<ReadWriteCardObserver>(context_menu_.get(), profile());
+        ReadWriteCardObserver::MaybeCreate(context_menu_.get(), profile());
+    ASSERT_TRUE(observer_);
 
     auto controllers = InitControllers();
 

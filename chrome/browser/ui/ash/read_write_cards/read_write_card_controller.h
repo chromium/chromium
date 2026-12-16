@@ -29,13 +29,8 @@ class ReadWriteCardController {
   // Called when the context menu is shown but the surrounding text still
   // pending.
   // `user` is the user the context menu's browser context belongs to. A menu
-  // over a context with no user behind it does not get this call at all.
-  // TODO(crbug.com/569954060): That makes the two halves disagree.
-  // ReadWriteCardsManager hands out controllers for any browser context,
-  // including the ones with no user, so a controller can be registered and
-  // then never told the menu is up. Deciding which contexts get a card
-  // belongs in one place, which needs the dependencies between the manager,
-  // the controllers and QuickAnswersState untangled first.
+  // over a context with no user behind it is not observed at all, so no
+  // controller is ever fetched for one.
   virtual void OnContextMenuShown(user_manager::User& user) = 0;
 
   // Called when the surrounding text is available.

@@ -7,10 +7,12 @@
 
 #include <stdint.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "components/renderer_context_menu/render_view_context_menu_observer.h"
 #include "ui/gfx/geometry/rect.h"
@@ -22,6 +24,10 @@ namespace chromeos {
 class ReadWriteCardController;
 }  // namespace chromeos
 
+namespace user_manager {
+class User;
+}  // namespace user_manager
+
 // A class that observes context menu actions and notify all the associated
 // `ReadWriteCardController` about the events.
 class ReadWriteCardObserver : public RenderViewContextMenuObserver {
@@ -29,7 +35,13 @@ class ReadWriteCardObserver : public RenderViewContextMenuObserver {
   ReadWriteCardObserver(const ReadWriteCardObserver&) = delete;
   ReadWriteCardObserver& operator=(const ReadWriteCardObserver&) = delete;
 
-  ReadWriteCardObserver(RenderViewContextMenuProxy* proxy, Profile* profile);
+  // Returns an observer for a menu over `profile`, or nullptr when there is
+  // no user behind that browser context - the sign-in and lock screens - and
+  // so nobody for a card to answer for.
+  static std::unique_ptr<ReadWriteCardObserver> MaybeCreate(
+      RenderViewContextMenuProxy* proxy,
+      Profile* profile);
+
   ~ReadWriteCardObserver() override;
 
   // RenderViewContextMenuObserver implementation.
@@ -42,6 +54,10 @@ class ReadWriteCardObserver : public RenderViewContextMenuObserver {
 
  private:
   friend class ReadWriteCardObserverTest;
+
+  ReadWriteCardObserver(RenderViewContextMenuProxy* proxy,
+                        Profile* profile,
+                        user_manager::User& user);
 
   void OnTextSurroundingSelectionAvailable(
       const std::u16string& selected_text,
@@ -58,6 +74,10 @@ class ReadWriteCardObserver : public RenderViewContextMenuObserver {
   raw_ptr<RenderViewContextMenuProxy, DanglingUntriaged> proxy_;
 
   const raw_ptr<Profile> profile_;
+
+  // The user the menu's browser context belongs to. A menu is only observed
+  // when there is one, so the cards always have somebody to answer for.
+  const raw_ref<user_manager::User> user_;
 
   gfx::Rect bounds_in_screen_;
 
