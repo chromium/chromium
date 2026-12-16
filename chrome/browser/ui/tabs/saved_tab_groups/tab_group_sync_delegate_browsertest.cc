@@ -22,10 +22,8 @@
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/most_recent_shared_tab_update_store.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_web_contents_listener.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_action_context_desktop.h"
@@ -699,25 +697,17 @@ IN_PROC_BROWSER_TEST_F(TabGroupSyncDelegateBrowserTest,
   EXPECT_EQ(saved_group->saved_tabs()[0].local_tab_id().value(), first_tab_id);
   EXPECT_EQ(saved_group->saved_tabs()[1].local_tab_id().value(), second_tab_id);
 
-  MostRecentSharedTabUpdateStore* shared_tab_update_store =
-      MostRecentSharedTabUpdateStore::From(browser());
-  ASSERT_TRUE(shared_tab_update_store);
-
   // Move the first tab to the right of the second tab.
   browser()->tab_strip_model()->MoveWebContentsAt(0, 1, true, group_id);
 
   EXPECT_EQ(saved_group->saved_tabs()[0].local_tab_id().value(), second_tab_id);
   EXPECT_EQ(saved_group->saved_tabs()[1].local_tab_id().value(), first_tab_id);
-  EXPECT_EQ(shared_tab_update_store->GetLastUpdatedTab(),
-            std::make_pair(group_id, std::optional<LocalTabID>(first_tab_id)));
 
   chrome::AddTabAt(browser(), GURL("https://google.com"), 2, false);
   browser()->tab_strip_model()->MoveGroupTo(group_id, 1);
 
   EXPECT_EQ(saved_group->saved_tabs()[0].local_tab_id().value(), second_tab_id);
   EXPECT_EQ(saved_group->saved_tabs()[1].local_tab_id().value(), first_tab_id);
-  EXPECT_EQ(shared_tab_update_store->GetLastUpdatedTab(),
-            std::make_pair(group_id, std::optional<LocalTabID>(first_tab_id)));
 }
 
 IN_PROC_BROWSER_TEST_F(TabGroupSyncDelegateBrowserTest, ReorderDiscardedTab) {

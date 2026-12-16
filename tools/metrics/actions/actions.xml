@@ -968,8 +968,6 @@ should be able to be added at any place in this file.
       summary="For tab group closing adding them to a new location."/>
   <variant name="_TabGroupsSaveV2Intro"
       summary="For the intro of tab groups that default to saved."/>
-  <variant name="_TabGroupsSharedTabChanged"
-      summary="For the first time changing a shared tab group."/>
   <variant name="_TabGroupsSurface" summary="For tab group surface."/>
   <variant name="_TabGroupsSurfaceOnHide"
       summary="For tab group surface after hiding a tab group while on the

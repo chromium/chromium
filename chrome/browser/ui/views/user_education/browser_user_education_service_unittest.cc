@@ -577,14 +577,6 @@ TEST(BrowserUserEducationServiceTest,
     dialog_anchor.Show();
     EXPECT_EQ(nullptr, spec->GetAnchorElement(test_context, {}, std::nullopt));
   }
-
-  if (const auto* spec = registry.GetParamsForFeature(
-          feature_engagement::kIPHTabGroupsSharedTabChangedFeature)) {
-    ui::test::TestElement dialog_anchor(kBrowserDialogAnchorElementId,
-                                        test_context);
-    dialog_anchor.Show();
-    EXPECT_EQ(nullptr, spec->GetAnchorElement(test_context, {}, std::nullopt));
-  }
 }
 
 namespace {

@@ -355,7 +355,6 @@ const base::Feature* const kAllFeatures[] = {
     &kIPHTabGroupsNonGroupFocusingFeature,
     &kIPHTabGroupsSaveV2CloseGroupFeature,
     &kIPHTabGroupsSaveV2IntroFeature,
-    &kIPHTabGroupsSharedTabChangedFeature,
     &kIPHTabGroupsUnfocusingFeature,
     &kIPHTabScrollButtonFeature,
     &kIPHVerticalTabsExpandOnHoverFeature,

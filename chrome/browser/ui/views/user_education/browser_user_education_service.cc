@@ -54,7 +54,6 @@
 #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_iph_controller.h"
 #include "chrome/browser/ui/singleton_tabs.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/most_recent_shared_tab_update_store.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/split_tab_menu_model.h"
 #include "chrome/browser/ui/tabs/split_view_iph_controller.h"
@@ -121,7 +120,6 @@
 #include "components/compose/buildflags.h"
 #include "components/compose/core/browser/compose_features.h"
 #include "components/contextual_tasks/public/features.h"
-#include "components/data_sharing/public/features.h"
 #include "components/desktop_to_mobile_promos/features.h"
 #include "components/desktop_to_mobile_promos/promos_types.h"
 #include "components/feature_engagement/public/event_constants.h"
@@ -1862,47 +1860,6 @@ void MaybeRegisterChromeFeaturePromos(
           .SetMetadata(127, "dpenning@chromium.org",
                        "triggered on startup when the saved tab groups are "
                        "defaulted to saved for the first time.")));
-
-  if (tab_groups::SavedTabGroupUtils::SupportsSharedTabGroups()) {
-    registry.RegisterFeature(std::move(
-        FeaturePromoSpecification::CreateForCustomAction(
-            feature_engagement::kIPHTabGroupsSharedTabChangedFeature,
-            kBrowserDialogAnchorElementId,
-            IDS_DATA_SHARING_USER_ED_FIRST_TAB_CHANGE, IDS_LEARN_MORE,
-            CreateNavigationAction(GURL(
-                data_sharing::features::kLearnMoreSharedTabGroupPageURL.Get())))
-            .SetBubbleArrow(HelpBubbleArrow::kTopLeft)
-            .SetAnchorElementFilter(base::BindRepeating(
-                [](const ui::ElementTracker::ElementList& elements)
-                    -> ui::TrackedElement* {
-                  if (elements.empty()) {
-                    return nullptr;
-                  }
-                  BrowserWindowInterface* const browser =
-                      GetBrowserFromElement(elements[0]);
-                  if (!browser) {
-                    return nullptr;
-                  }
-                  tab_groups::MostRecentSharedTabUpdateStore*
-                      most_recent_shared_tab_update_store =
-                          tab_groups::MostRecentSharedTabUpdateStore::From(
-                              browser);
-
-                  if (!most_recent_shared_tab_update_store ||
-                      !most_recent_shared_tab_update_store->HasUpdate()) {
-                    return nullptr;
-                  }
-
-                  BrowserView* const browser_view =
-                      BrowserView::GetBrowserViewForBrowser(browser);
-                  return browser_view ? most_recent_shared_tab_update_store
-                                            ->GetIPHAnchor(browser_view)
-                                      : nullptr;
-                }))
-            .SetMetadata(
-                134, "mickeyburks@google.org",
-                "triggered the first time a user updates a shared tab.")));
-  }
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   // kIPHSupervisedUserProfileSigninFeature:

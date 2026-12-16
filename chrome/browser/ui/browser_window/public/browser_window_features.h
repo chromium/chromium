@@ -241,7 +241,6 @@ class SplitTabHighlightController;
 
 namespace tab_groups {
 class DeletionDialogController;
-class MostRecentSharedTabUpdateStore;
 class SessionServiceTabGroupSyncObserver;
 }  // namespace tab_groups
 
@@ -427,8 +426,6 @@ class BrowserWindowFeatures {
 
   std::unique_ptr<memory_saver::MemorySaverBubbleController>
       memory_saver_bubble_controller_;
-  std::unique_ptr<tab_groups::MostRecentSharedTabUpdateStore>
-      most_recent_shared_tab_update_store_;
   std::unique_ptr<PickUpCujController> pick_up_cuj_controller_;
   std::unique_ptr<ProfileMenuCoordinator> profile_menu_coordinator_;
   std::unique_ptr<OrganizerPanelController> organizer_panel_controller_;

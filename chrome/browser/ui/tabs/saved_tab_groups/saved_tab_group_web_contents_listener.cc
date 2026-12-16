@@ -13,10 +13,7 @@
 #include "chrome/browser/resource_coordinator/tab_manager.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_tab_state.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_utils.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_features.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/most_recent_shared_tab_update_store.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "components/data_sharing/public/features.h"
 #include "components/saved_tab_groups/internal/saved_tab_group_model.h"
@@ -68,12 +65,6 @@ bool IsUserTriggeredMainFrameNavigation(
   }
 
   return true;
-}
-
-bool IsMainFrameRendererNavigation(
-    content::NavigationHandle* navigation_handle) {
-  return navigation_handle->IsInPrimaryMainFrame() &&
-         navigation_handle->IsRendererInitiated();
 }
 
 bool WasNavigationInitiatedFromSync(
@@ -262,19 +253,6 @@ void SavedTabGroupWebContentsListener::DidFinishNavigation(
 
   service_->NavigateTab(group->local_group_id().value(), local_tab_id(),
                         contents()->GetURL(), contents()->GetTitle());
-
-  if (is_user_triggered || IsMainFrameRendererNavigation(navigation_handle)) {
-    // We additionally want to record the last share update if it is due
-    // to a renderer navigation in the main frame.
-    // Note: this does not overlap with the conditions checked in
-    // IsUserTriggeredMainFrameNavigation.
-    if (MostRecentSharedTabUpdateStore* most_recent_shared_tab_update_store =
-            MostRecentSharedTabUpdateStore::From(
-                local_tab_->GetBrowserWindowInterface())) {
-      most_recent_shared_tab_update_store->SetLastUpdatedTab(
-          group->local_group_id().value(), local_tab_id());
-    }
-  }
 }
 
 void SavedTabGroupWebContentsListener::DidGetUserInteraction(

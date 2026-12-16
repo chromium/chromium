@@ -10,8 +10,7 @@
 #include "base/token.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_utils.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_features.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/most_recent_shared_tab_update_store.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_web_contents_listener.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
@@ -136,14 +135,6 @@ void LocalTabGroupListener::AddTabFromLocal(
 
   service_->AddTab(local_id_, local_tab_id, tab.title(), tab.url(),
                    relative_index_of_tab_in_group);
-
-  MostRecentSharedTabUpdateStore* most_recent_shared_tab_update_store =
-      MostRecentSharedTabUpdateStore::From(
-          local_tab->GetBrowserWindowInterface());
-  if (most_recent_shared_tab_update_store) {
-    most_recent_shared_tab_update_store->SetLastUpdatedTab(local_id_,
-                                                           local_tab_id);
-  }
 }
 
 void LocalTabGroupListener::MoveWebContentsFromLocal(
@@ -201,15 +192,6 @@ void LocalTabGroupListener::MoveWebContentsFromLocal(
   }
 
   service_->MoveTab(local_id_, local_tab_id, index_in_group);
-
-  MostRecentSharedTabUpdateStore* most_recent_shared_tab_update_store =
-      MostRecentSharedTabUpdateStore::From(
-          tab_strip_model->GetTabForWebContents(web_contents)
-              ->GetBrowserWindowInterface());
-  if (most_recent_shared_tab_update_store) {
-    most_recent_shared_tab_update_store->SetLastUpdatedTab(local_id_,
-                                                           local_tab_id);
-  }
 }
 
 LocalTabGroupListener::Liveness
@@ -242,11 +224,6 @@ LocalTabGroupListener::MaybeRemoveWebContentsFromLocal(
 
   CHECK(saved_group->local_group_id().has_value());
 
-  // Get controller before tab is removed.
-  MostRecentSharedTabUpdateStore* most_recent_shared_tab_update_store =
-      MostRecentSharedTabUpdateStore::From(
-          local_tab->GetBrowserWindowInterface());
-
   // This object is deleted by the time we have reached here. This means
   // saved_guid_ gives us a garbage value and cannot be used anymore to query.
   // Since we are removing 1 tab, we can check if the group would have been
@@ -255,11 +232,6 @@ LocalTabGroupListener::MaybeRemoveWebContentsFromLocal(
   // group is removed.
   const bool was_last_tab_in_group = saved_group->saved_tabs().size() == 1;
   service_->RemoveTab(local_id_, local_tab_id);
-
-  if (most_recent_shared_tab_update_store) {
-    most_recent_shared_tab_update_store->SetLastUpdatedTab(local_id_,
-                                                           std::nullopt);
-  }
 
   return was_last_tab_in_group ? Liveness::kGroupDeleted
                                : Liveness::kGroupExists;

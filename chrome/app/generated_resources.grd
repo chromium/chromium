@@ -12961,12 +12961,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
         </message>
       <!-- /Page Action -->
 
-      <!-- User Education -->
-        <message name="IDS_DATA_SHARING_USER_ED_FIRST_TAB_CHANGE" desc="A description of how shared tabs work in a shared group for user education.">
-          Changes made are seen by everyone in the group
-        </message>
-      <!-- /User Education -->
-
       <!-- Misc -->
         <message name ="IDS_DATA_SHARING_LEARN_ABOUT_SHARED_GROUPS" desc="The title for a link that can be clicked to go to the help page for shared groups.">
           Learn about shared tab groups
