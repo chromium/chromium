@@ -4,10 +4,14 @@
 
 #import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_view_controller.h"
 
+#import "base/apple/foundation_util.h"
+#import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
 #import "ios/chrome/browser/omnibox/model/suggestions/autocomplete_suggestion_group_impl.h"
+#import "ios/chrome/browser/omnibox/public/omnibox_ui_features.h"
 #import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_consumer.h"
 #import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_mutator.h"
+#import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_touch_down_gesture_recognizer.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -95,7 +99,7 @@ class OmniboxPopupViewControllerTest : public PlatformTest {
   }
 
   // Message loop for the main test thread.
-  base::test::TaskEnvironment environment_;
+  base::test::SingleThreadTaskEnvironment environment_;
 
   OCMockObject<OmniboxPopupMutator>* mutator_;
   OmniboxPopupViewController* popup_view_controller_;
@@ -346,6 +350,98 @@ TEST_F(OmniboxPopupViewControllerTest,
   for (UILayoutGuide* guide in popup_view_controller_.view.layoutGuides) {
     EXPECT_FALSE([guide isKindOfClass:[FrameLayoutGuide class]]);
   }
+}
+
+// Tests that no touch-down prerender recognizer is attached to the table view
+// when `kOmniboxPrerenderOnTouchDown` is disabled.
+TEST_F(OmniboxPopupViewControllerTest,
+       TouchDownPrerenderDisabledLeavesTableViewUntouched) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kOmniboxPrerenderOnTouchDown);
+
+  OmniboxPopupViewController* popup_view_controller =
+      [[OmniboxPopupViewController alloc]
+          initWithPresentationContext:OmniboxPresentationContext::kLocationBar];
+  popup_view_controller.mutator = mutator_;
+  [popup_view_controller view];
+
+  UITableView* table_view = chrome_test_util::FindViewByClass<UITableView>(
+      popup_view_controller.view);
+  ASSERT_NE(table_view, nil);
+  for (UIGestureRecognizer* recognizer in table_view.gestureRecognizers) {
+    EXPECT_EQ(base::apple::ObjCCast<OmniboxPopupTouchDownGestureRecognizer>(
+                  recognizer),
+              nil);
+  }
+  EXPECT_FALSE([popup_view_controller
+      respondsToSelector:@selector(tableView:didHighlightRowAtIndexPath:)]);
+  [popup_view_controller disconnect];
+}
+
+// Tests that enabling `kOmniboxPrerenderOnTouchDown` attaches the touch-down
+// recognizer, forwards trigger callbacks to the mutator for default rows,
+// ignores carousel rows, and removes the recognizer on disconnect.
+TEST_F(OmniboxPopupViewControllerTest,
+       TouchDownPrerenderEnabledAttachesRecognizerAndForwardsCallbacks) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kOmniboxPrerenderOnTouchDown);
+
+  OmniboxPopupViewController* popup_view_controller =
+      [[OmniboxPopupViewController alloc]
+          initWithPresentationContext:OmniboxPresentationContext::kLocationBar];
+  popup_view_controller.mutator = mutator_;
+  [popup_view_controller view];
+
+  UITableView* table_view = chrome_test_util::FindViewByClass<UITableView>(
+      popup_view_controller.view);
+  ASSERT_NE(table_view, nil);
+  OmniboxPopupTouchDownGestureRecognizer* touch_down_recognizer = nil;
+  for (UIGestureRecognizer* recognizer in table_view.gestureRecognizers) {
+    touch_down_recognizer =
+        base::apple::ObjCCast<OmniboxPopupTouchDownGestureRecognizer>(
+            recognizer);
+    if (touch_down_recognizer) {
+      break;
+    }
+  }
+  ASSERT_NE(touch_down_recognizer, nil);
+  ASSERT_EQ(static_cast<id>(touch_down_recognizer.prerenderDelegate),
+            static_cast<id>(popup_view_controller));
+
+  id<AutocompleteSuggestionGroup> carousel_group =
+      [AutocompleteSuggestionGroupImpl
+          groupWithTitle:@""
+             suggestions:GenerateMockSuggestions(2u)
+            displayStyle:SuggestionGroupDisplayStyleCarousel
+                    type:SuggestionGroupType::kUnspecifiedSuggestionGroup];
+  NSArray<id<AutocompleteSuggestionGroup>>* groups =
+      @[ carousel_group, first_suggestion_group_ ];
+
+  ExpectPreviewSuggestion(carousel_group.suggestions[0], YES);
+  [popup_view_controller updateMatches:groups preselectedMatchGroupIndex:0];
+  [mutator_ verify];
+
+  // Carousel section rows should not trigger prerendering (`mutator_` is a
+  // strict mock and would fail on an unexpected call).
+  [touch_down_recognizer.prerenderDelegate
+               touchDownGestureRecognizer:touch_down_recognizer
+      detectedPrerenderGestureAtIndexPath:[NSIndexPath indexPathForRow:0
+                                                             inSection:0]];
+
+  // Default section row forwards suggestion and absolute row (1 carousel row
+  // above + row 2 = absolute row 3).
+  [[mutator_ expect] prerenderSuggestion:first_suggestion_group_.suggestions[2]
+                                   inRow:3];
+  [touch_down_recognizer.prerenderDelegate
+               touchDownGestureRecognizer:touch_down_recognizer
+      detectedPrerenderGestureAtIndexPath:[NSIndexPath indexPathForRow:2
+                                                             inSection:1]];
+  [mutator_ verify];
+
+  // Disconnect detaches the recognizer.
+  [popup_view_controller disconnect];
+  EXPECT_FALSE(
+      [table_view.gestureRecognizers containsObject:touch_down_recognizer]);
 }
 
 }  // namespace

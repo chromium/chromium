@@ -35,6 +35,8 @@ source_set("popup") {
 
 source_set("popup_ui") {
   sources = [
+    "omnibox_popup_touch_down_gesture_recognizer.h",
+    "omnibox_popup_touch_down_gesture_recognizer.mm",
     "omnibox_popup_view_controller.h",
     "omnibox_popup_view_controller.mm",
   ]
@@ -98,6 +100,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "omnibox_popup_presenter_unittest.mm",
+    "omnibox_popup_touch_down_gesture_recognizer_unittest.mm",
     "omnibox_popup_view_controller_unittest.mm",
   ]
   deps = [
@@ -107,6 +110,7 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//ios/chrome/browser/omnibox/model/suggestions:omnibox_pedal_swift",
     "//ios/chrome/browser/omnibox/model/suggestions:ui_interface",
+    "//ios/chrome/browser/omnibox/public:features",
     "//ios/chrome/browser/shared/ui/util",
     "//ios/chrome/browser/shared/ui/util:util_swift",
     "//ios/chrome/common/ui/colors",

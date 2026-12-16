@@ -21,6 +21,7 @@
 #import "ios/chrome/browser/omnibox/ui/popup/carousel/carousel_item.h"
 #import "ios/chrome/browser/omnibox/ui/popup/carousel/omnibox_popup_carousel_cell.h"
 #import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_mutator.h"
+#import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_touch_down_gesture_recognizer.h"
 #import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_util.h"
 #import "ios/chrome/browser/omnibox/ui/popup/row/actions/omnibox_popup_actions_row_content_configuration.h"
 #import "ios/chrome/browser/omnibox/ui/popup/row/actions/omnibox_popup_actions_row_delegate.h"
@@ -63,12 +64,14 @@ const CGFloat kCloseButtonAlpha = 0.6f;
 const CGFloat kCloseButtonPadding = 16.0f;
 }  // namespace
 
-@interface OmniboxPopupViewController () <OmniboxPopupActionsRowDelegate,
-                                          OmniboxPopupCarouselCellDelegate,
-                                          OmniboxPopupRowDelegate,
-                                          SelfSizingTableViewDelegate,
-                                          UITableViewDataSource,
-                                          UITableViewDelegate>
+@interface OmniboxPopupViewController () <
+    OmniboxPopupActionsRowDelegate,
+    OmniboxPopupCarouselCellDelegate,
+    OmniboxPopupRowDelegate,
+    OmniboxPopupTouchDownGestureRecognizerDelegate,
+    SelfSizingTableViewDelegate,
+    UITableViewDataSource,
+    UITableViewDelegate>
 
 /// Index path of currently highlighted row. The rows can be highlighted by
 /// tapping and holding on them or by using arrow keys on a hardware keyboard.
@@ -140,6 +143,10 @@ const CGFloat kCloseButtonPadding = 16.0f;
   UIEdgeInsets _additionalVerticalContentInset;
   raw_ptr<favicon::LargeIconService> _largeIconService;
   raw_ptr<LargeIconCache> _largeIconCache;
+  // Passive gesture recognizer that triggers prerendering after a stationary
+  // touch-down on a row. Only created when `kOmniboxPrerenderOnTouchDown` is
+  // enabled.
+  OmniboxPopupTouchDownGestureRecognizer* _touchDownPrerenderRecognizer;
 }
 
 - (instancetype)initWithPresentationContext:
@@ -185,6 +192,11 @@ const CGFloat kCloseButtonPadding = 16.0f;
 }
 
 - (void)disconnect {
+  if (_touchDownPrerenderRecognizer) {
+    _touchDownPrerenderRecognizer.prerenderDelegate = nil;
+    [_tableView removeGestureRecognizer:_touchDownPrerenderRecognizer];
+    _touchDownPrerenderRecognizer = nil;
+  }
   self.largeIconService = nullptr;
   self.largeIconCache = nullptr;
   _carouselAttributeProvider = nil;
@@ -365,6 +377,7 @@ const CGFloat kCloseButtonPadding = 16.0f;
 - (void)updateMatches:(NSArray<id<AutocompleteSuggestionGroup>>*)result
     preselectedMatchGroupIndex:(NSInteger)groupIndex {
   DCHECK(groupIndex == 0 || groupIndex < (NSInteger)result.count);
+  [_touchDownPrerenderRecognizer cancelPendingPrerender];
   self.shouldHideCarousel = NO;
   self.forwardsScrollEvents = NO;
   // Reset highlight state.
@@ -698,22 +711,6 @@ const CGFloat kCloseButtonPadding = 16.0f;
 - (BOOL)tableView:(UITableView*)tableView
     shouldHighlightRowAtIndexPath:(NSIndexPath*)indexPath {
   return YES;
-}
-
-- (void)tableView:(UITableView*)tableView
-    didHighlightRowAtIndexPath:(NSIndexPath*)indexPath {
-  if (!IsOmniboxPrerenderOnTouchDownEnabled()) {
-    return;
-  }
-  NSUInteger row = indexPath.row;
-  NSUInteger section = indexPath.section;
-  if (section >= self.currentResult.count ||
-      row >= self.currentResult[section].suggestions.count) {
-    return;
-  }
-  NSInteger absoluteRow = [self absoluteRowIndexForIndexPath:indexPath];
-  [self.mutator prerenderSuggestion:[self suggestionAtIndexPath:indexPath]
-                              inRow:absoluteRow];
 }
 
 - (void)tableView:(UITableView*)tableView
@@ -1056,12 +1053,41 @@ const CGFloat kCloseButtonPadding = 16.0f;
   _tableView.backgroundColor = [UIColor clearColor];
 }
 
+#pragma mark - OmniboxPopupTouchDownGestureRecognizerDelegate
+
+- (void)touchDownGestureRecognizer:
+            (OmniboxPopupTouchDownGestureRecognizer*)recognizer
+    detectedPrerenderGestureAtIndexPath:(NSIndexPath*)indexPath {
+  if (!IsOmniboxPrerenderOnTouchDownEnabled()) {
+    return;
+  }
+  NSUInteger section = indexPath.section;
+  NSUInteger row = indexPath.row;
+  NSArray<id<AutocompleteSuggestionGroup>>* currentResult = self.currentResult;
+  if (section >= currentResult.count) {
+    return;
+  }
+  id<AutocompleteSuggestionGroup> group = currentResult[section];
+  if (group.displayStyle != SuggestionGroupDisplayStyleDefault ||
+      row >= group.suggestions.count) {
+    return;
+  }
+  NSInteger absoluteRow = [self absoluteRowIndexForIndexPath:indexPath];
+  [self.mutator prerenderSuggestion:group.suggestions[row] inRow:absoluteRow];
+}
+
 #pragma mark - UIScrollViewDelegate
+
+- (void)scrollViewWillBeginDragging:(UIScrollView*)scrollView {
+  [_touchDownPrerenderRecognizer cancelPendingPrerender];
+}
 
 - (void)scrollViewDidScroll:(UIScrollView*)scrollView {
   if (!scrollView.dragging) {
     return;
   }
+
+  [_touchDownPrerenderRecognizer cancelPendingPrerender];
 
   if (self.forwardsScrollEvents) {
     [self.mutator onScroll];
@@ -1165,6 +1191,13 @@ const CGFloat kCloseButtonPadding = 16.0f;
                                                  class])];
 
   _tableView.sectionHeaderTopPadding = 0;
+
+  if (IsOmniboxPrerenderOnTouchDownEnabled()) {
+    _touchDownPrerenderRecognizer =
+        [[OmniboxPopupTouchDownGestureRecognizer alloc] init];
+    _touchDownPrerenderRecognizer.prerenderDelegate = self;
+    [_tableView addGestureRecognizer:_touchDownPrerenderRecognizer];
+  }
 }
 
 - (void)setupCloseButton {
