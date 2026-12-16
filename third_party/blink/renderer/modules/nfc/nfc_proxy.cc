@@ -218,11 +218,11 @@ void NFCProxy::OnMojoConnectionError() {
   next_watch_id_ = 1;
 
   // Notify all writers about the connection error and clear the list.
-  for (auto& writer : writers_) {
+  WriterSet writers = std::move(writers_);
+  for (auto& writer : writers) {
     writer->WriteOnMojoConnectionError();
     writer->MakeReadOnlyOnMojoConnectionError();
   }
-  writers_.clear();
 }
 
 }  // namespace blink
