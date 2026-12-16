@@ -306,13 +306,48 @@ TEST_F(TaskUpdaterSceneAgentTest, TestUIReadyResetOnModalOverlay) {
             TaskExecutionStage::TaskExecutionUIReady);
 }
 
-// Test that TaskExecutionProfileLoaded is sent when a sign-in flow starts
-// after reaching TaskExecutionUIReady, and restored when sign-in ends.
-TEST_F(TaskUpdaterSceneAgentTest, TestUIReadyResetOnSigninStart) {
+// Tests that TaskExecutionUIReady is kept when a sign-in flow that isn't forced
+// by policy starts, so that UI-ready tasks interrupt it as in the legacy
+// startup flow.
+TEST_F(TaskUpdaterSceneAgentTest, TestUIReadyKeptOnSigninStart) {
   SetProfileStateInitStage(profile_state_, ProfileInitStage::kFinal);
   scene_state_.UIEnabled = YES;
   scene_state_.activationLevel = SceneActivationLevelForegroundActive;
 
+  EXPECT_EQ(fake_task_orchestrator_.stage,
+            TaskExecutionStage::TaskExecutionUIReady);
+
+  {
+    std::unique_ptr<SigninInProgress> signin_in_progress =
+        [scene_state_ createSigninInProgress];
+    EXPECT_EQ(fake_task_orchestrator_.stage,
+              TaskExecutionStage::TaskExecutionUIReady);
+  }
+
+  EXPECT_EQ(fake_task_orchestrator_.stage,
+            TaskExecutionStage::TaskExecutionUIReady);
+}
+
+// Tests that TaskExecutionProfileLoaded is sent when a sign-in flow forced by
+// policy starts after reaching TaskExecutionUIReady, and that
+// TaskExecutionUIReady is restored when sign-in ends.
+TEST_F(TaskUpdaterSceneAgentTest, TestUIReadyResetOnSigninStartForcedByPolicy) {
+  SetProfileStateInitStage(profile_state_, ProfileInitStage::kFinal);
+  scene_state_.UIEnabled = YES;
+
+  // Sign in an account first, so that the forced sign-in policy doesn't block
+  // the UI.
+  FakeSystemIdentity* identity = [FakeSystemIdentity fakeIdentity1];
+  FakeSystemIdentityManager* system_identity_manager =
+      FakeSystemIdentityManager::FromSystemIdentityManager(
+          GetApplicationContext()->GetSystemIdentityManager());
+  system_identity_manager->AddIdentity(identity);
+  auth_service()->SignIn(identity, signin_metrics::AccessPoint::kSettings);
+  GetApplicationContext()->GetLocalState()->SetInteger(
+      prefs::kBrowserSigninPolicy,
+      static_cast<int>(BrowserSigninMode::kForced));
+
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
   EXPECT_EQ(fake_task_orchestrator_.stage,
             TaskExecutionStage::TaskExecutionUIReady);
 

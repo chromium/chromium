@@ -89,10 +89,14 @@
 }
 
 // Downgrades the scene from `TaskExecutionUIReady` to
-// `TaskExecutionProfileLoaded` when a sign-in flow starts so UI-ready tasks
-// are deferred until sign-in completes.
+// `TaskExecutionProfileLoaded` when a sign-in flow forced by policy starts so
+// UI-ready tasks are deferred until sign-in completes. Other sign-in flows
+// don't defer the tasks, which interrupt them when opening a tab, as in the
+// legacy startup flow.
 - (void)signinDidStart:(SceneState*)sceneState {
-  if (_didUpdateToUIReady) {
+  // `sceneState.signinInProgress` is only updated after the observers are
+  // notified, so `-canUpdateToUIReady` can't be used here.
+  if (_didUpdateToUIReady && [self isSigninForcedByPolicy]) {
     [self resetExecutionStage];
   }
 }
@@ -188,13 +192,18 @@
   return YES;
 }
 
+// YES if sign-in is forced by policy.
+- (BOOL)isSigninForcedByPolicy {
+  AuthenticationService* authService =
+      AuthenticationServiceFactory::GetForProfile(
+          self.sceneState.profileState.profile);
+  return authService->GetServiceStatus() ==
+         AuthenticationService::ServiceStatus::SigninForcedByPolicy;
+}
+
 // YES if the UI should wait for an authentication flow forced by policy.
 - (BOOL)signinStatusInSyncWithPolicy {
-  ProfileIOS* profile = self.sceneState.profileState.profile;
-  AuthenticationService* authService =
-      AuthenticationServiceFactory::GetForProfile(profile);
-  if (authService->GetServiceStatus() !=
-      AuthenticationService::ServiceStatus::SigninForcedByPolicy) {
+  if (![self isSigninForcedByPolicy]) {
     return NO;
   }
   // Wait for sign-in to complete before handling UI tasks.
@@ -204,7 +213,8 @@
 
   // UI tasks can be handled if there is already a primary account signed in.
   signin::IdentityManager* identityManager =
-      IdentityManagerFactory::GetForProfile(profile);
+      IdentityManagerFactory::GetForProfile(
+          self.sceneState.profileState.profile);
   return !identityManager->HasPrimaryAccount(signin::ConsentLevel::kSignin);
 }
 
