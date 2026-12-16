@@ -215,18 +215,6 @@ class RemoteActorCredentialSharingImpl
       std::string gaia_id,
       RemoteActorCredentialSavingResult result);
 
-  // Asynchronously posts a failure response to the Mojo callback.
-  void RespondWithError(RequestAgentAuthenticationCallback callback);
-
-  // Asynchronously posts a save result to the Mojo callback.
-  void RespondWithSaveResult(SaveAgentPasswordCallback callback,
-                             chrome::mojom::SaveAgentPasswordResult result);
-
-  // Asynchronously posts a manual authentication result to the Mojo callback.
-  void RespondWithManualAuthenticationResult(
-      RequestAgentManualAuthenticationCallback callback,
-      chrome::mojom::RequestAgentManualAuthenticationResult result);
-
   mojo::AssociatedReceiver<chrome::mojom::RemoteActorCredentialSharing>
       receiver_;
 

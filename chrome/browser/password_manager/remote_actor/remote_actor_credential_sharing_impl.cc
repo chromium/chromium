@@ -15,6 +15,8 @@
 #include "base/check_deref.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/memory/raw_ref.h"
 #include "base/notreached.h"
 #include "base/task/sequenced_task_runner.h"
@@ -95,7 +97,11 @@ CreateDefaultManualEntryDialog(
       web_contents, target_origin, default_save_to_gpm, std::move(callback));
 }
 
-constexpr size_t kMaxArgumentLength = 256;
+template <typename... Args>
+void PostMojoResult(base::OnceCallback<void(Args...)> callback, Args... args) {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(std::move(callback), std::move(args)...));
+}
 
 // Maps `RemoteActorCredentialSavingController` outcomes into the coarse-grained
 // public Mojo enum so policy, incognito, conflict, and blocklist state are not
@@ -470,7 +476,7 @@ void RemoteActorCredentialSharingImpl::RequestAgentAuthentication(
     chrome::mojom::RequestAgentAuthenticationOptionsPtr options,
     RequestAgentAuthenticationCallback callback) {
   if (!ValidateRequestPreconditions(gaia_id, domain, task_id)) {
-    RespondWithError(std::move(callback));
+    PostMojoResult(std::move(callback), /*success=*/false);
     return;
   }
 
@@ -479,7 +485,7 @@ void RemoteActorCredentialSharingImpl::RequestAgentAuthentication(
   if (!actor_type.has_value()) {
     LogRemoteActorCredentialSharingResult(
         RemoteActorCredentialSharingResult::kOtherError, std::nullopt);
-    RespondWithError(std::move(callback));
+    PostMojoResult(std::move(callback), /*success=*/false);
     return;
   }
 
@@ -487,7 +493,7 @@ void RemoteActorCredentialSharingImpl::RequestAgentAuthentication(
     LogRemoteActorCredentialSharingResult(
         RemoteActorCredentialSharingResult::kRequestAlreadyInProgress,
         *actor_type);
-    RespondWithError(std::move(callback));
+    PostMojoResult(std::move(callback), /*success=*/false);
     return;
   }
 
@@ -497,7 +503,7 @@ void RemoteActorCredentialSharingImpl::RequestAgentAuthentication(
   if (!IsAllowedByPolicy(profile, *actor_type)) {
     LogRemoteActorCredentialSharingResult(
         RemoteActorCredentialSharingResult::kBlockedByPolicy, *actor_type);
-    RespondWithError(std::move(callback));
+    PostMojoResult(std::move(callback), /*success=*/false);
     return;
   }
 
@@ -505,14 +511,14 @@ void RemoteActorCredentialSharingImpl::RequestAgentAuthentication(
     LogRemoteActorCredentialSharingResult(
         RemoteActorCredentialSharingResult::kUserIdentityOrSyncStateInvalid,
         *actor_type);
-    RespondWithError(std::move(callback));
+    PostMojoResult(std::move(callback), /*success=*/false);
     return;
   }
 
   if (!GetPasswordManagerClient()) {
     LogRemoteActorCredentialSharingResult(
         RemoteActorCredentialSharingResult::kOtherError, *actor_type);
-    RespondWithError(std::move(callback));
+    PostMojoResult(std::move(callback), /*success=*/false);
     return;
   }
 
@@ -544,8 +550,8 @@ void RemoteActorCredentialSharingImpl::SaveAgentPassword(
     chrome::mojom::SaveAgentPasswordOptionsPtr options,
     SaveAgentPasswordCallback callback) {
   if (!ValidateSavePreconditions(options)) {
-    RespondWithSaveResult(std::move(callback),
-                          chrome::mojom::SaveAgentPasswordResult::kSaveFailed);
+    PostMojoResult(std::move(callback),
+                   chrome::mojom::SaveAgentPasswordResult::kSaveFailed);
     return;
   }
 
@@ -556,28 +562,28 @@ void RemoteActorCredentialSharingImpl::SaveAgentPassword(
   if (!ConsumeValidUserActivation(
           &features::
               RemoteActorCredentialSharingRequireUserActivationEnabled)) {
-    RespondWithSaveResult(std::move(callback),
-                          chrome::mojom::SaveAgentPasswordResult::kSaveFailed);
+    PostMojoResult(std::move(callback),
+                   chrome::mojom::SaveAgentPasswordResult::kSaveFailed);
     return;
   }
 
   Profile* profile =
       Profile::FromBrowserContext(render_frame_host().GetBrowserContext());
   if (profile->IsOffTheRecord()) {
-    RespondWithSaveResult(std::move(callback),
-                          chrome::mojom::SaveAgentPasswordResult::kSaveFailed);
+    PostMojoResult(std::move(callback),
+                   chrome::mojom::SaveAgentPasswordResult::kSaveFailed);
     return;
   }
 
   if (!IsAllowedByPolicy(profile, kActorType)) {
-    RespondWithSaveResult(std::move(callback),
-                          chrome::mojom::SaveAgentPasswordResult::kSaveFailed);
+    PostMojoResult(std::move(callback),
+                   chrome::mojom::SaveAgentPasswordResult::kSaveFailed);
     return;
   }
 
   if (save_controller_ || HasActiveManualAuth()) {
-    RespondWithSaveResult(std::move(callback),
-                          chrome::mojom::SaveAgentPasswordResult::kSaveFailed);
+    PostMojoResult(std::move(callback),
+                   chrome::mojom::SaveAgentPasswordResult::kSaveFailed);
     return;
   }
 
@@ -585,8 +591,8 @@ void RemoteActorCredentialSharingImpl::SaveAgentPassword(
       GetOriginFromDomainOrOrigin(options->domain);
   if (target_origin && IsUrlDisallowedByPasswordManagerBlocklist(
                            profile, target_origin->GetURL())) {
-    RespondWithSaveResult(std::move(callback),
-                          chrome::mojom::SaveAgentPasswordResult::kSaveFailed);
+    PostMojoResult(std::move(callback),
+                   chrome::mojom::SaveAgentPasswordResult::kSaveFailed);
     return;
   }
 
@@ -620,7 +626,7 @@ void RemoteActorCredentialSharingImpl::RequestAgentManualAuthentication(
       !ConsumeValidUserActivation(
           &features::
               RemoteActorManualAuthenticationRequireUserActivationEnabled)) {
-    RespondWithManualAuthenticationResult(std::move(callback), Result::kFailed);
+    PostMojoResult(std::move(callback), Result::kFailed);
     return;
   }
 
@@ -633,7 +639,7 @@ void RemoteActorCredentialSharingImpl::RequestAgentManualAuthentication(
   if (!web_contents ||
       web_contents->GetVisibility() != content::Visibility::VISIBLE ||
       has_active_flow || !target_origin) {
-    RespondWithManualAuthenticationResult(std::move(callback), Result::kFailed);
+    PostMojoResult(std::move(callback), Result::kFailed);
     return;
   }
 
@@ -642,7 +648,7 @@ void RemoteActorCredentialSharingImpl::RequestAgentManualAuthentication(
   if (std::optional<Result> error = CheckManualAuthAccessAndPolicy(
           profile, *actor_type, options->gaia_id, *target_origin);
       error.has_value()) {
-    RespondWithManualAuthenticationResult(std::move(callback), *error);
+    PostMojoResult(std::move(callback), *error);
     return;
   }
 
@@ -792,16 +798,8 @@ bool RemoteActorCredentialSharingImpl::ValidateRequestPreconditions(
     const std::string& gaia_id,
     const std::string& domain,
     const std::string& task_id) {
-  content::RenderFrameHost& target_frame = render_frame_host();
-
-  if (!target_frame.IsInPrimaryMainFrame()) {
-    // Only kill the renderer if the caller is genuinely a subframe or nested
-    // frame; a top-level main frame can race into BFCache or pending deletion
-    // while a legitimate Mojo call is in flight.
-    if (target_frame.GetParentOrOuterDocument()) {
-      receiver_.ReportBadMessage(
-          "RemoteActorCredentialSharing: Request from subframe");
-    }
+  if (!ValidateMainFrameAndProcessAccess(
+          "RemoteActorCredentialSharing: Request from subframe")) {
     return false;
   }
 
@@ -809,18 +807,9 @@ bool RemoteActorCredentialSharingImpl::ValidateRequestPreconditions(
     return false;
   }
 
-  auto* policy = content::ChildProcessSecurityPolicy::GetInstance();
-  if (!policy->CanAccessDataForOrigin(
-          target_frame.GetProcess()->GetID().GetUnsafeValue(),
-          target_frame.GetLastCommittedOrigin())) {
-    receiver_.ReportBadMessage(
-        "RemoteActorCredentialSharing: Process cannot access origin");
-    return false;
-  }
-
-  if (gaia_id.length() >= kMaxArgumentLength ||
-      domain.length() >= kMaxArgumentLength ||
-      task_id.length() >= kMaxArgumentLength) {
+  if (gaia_id.length() > kMaxRemoteActorIdentifierLength ||
+      domain.length() > kMaxRemoteActorIdentifierLength ||
+      task_id.length() > kMaxRemoteActorIdentifierLength) {
     receiver_.ReportBadMessage(
         "RemoteActorCredentialSharing: Argument length limit exceeded");
     return false;
@@ -1077,26 +1066,6 @@ void RemoteActorCredentialSharingImpl::OnManualAuthenticationSaveCompleted(
   // authentication outcomes and dialog UX events.
   std::move(callback).Run(
       ToMojoManualAuthenticationResult(result, profile, gaia_id));
-}
-
-void RemoteActorCredentialSharingImpl::RespondWithError(
-    RequestAgentAuthenticationCallback callback) {
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(std::move(callback), false));
-}
-
-void RemoteActorCredentialSharingImpl::RespondWithSaveResult(
-    SaveAgentPasswordCallback callback,
-    chrome::mojom::SaveAgentPasswordResult result) {
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(std::move(callback), result));
-}
-
-void RemoteActorCredentialSharingImpl::RespondWithManualAuthenticationResult(
-    RequestAgentManualAuthenticationCallback callback,
-    chrome::mojom::RequestAgentManualAuthenticationResult result) {
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(std::move(callback), result));
 }
 
 }  // namespace password_manager
