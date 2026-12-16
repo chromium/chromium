@@ -25,6 +25,7 @@ const char kThrowUnexpectedScriptError[] = "throwUnexpectedScriptError = true";
 const char kCallbackReturnBooleanError[] = "callbackReturnBooleanError = true";
 const char kCallbackReturnNumberError[] = "callbackReturnNumberError = true";
 const char kSetCallbackErrorCode[] = "callbackErrorCode = ";
+const char kRedirectToOtherOrigin[] = "redirectURL = 'https://example.com/'";
 
 // JavaScript code to check if any error happens.
 const char kError[] = "cr.googleTranslate.error";
@@ -37,6 +38,9 @@ const char kLibReady[] = "cr.googleTranslate.libReady";
 
 // JavaScript code to perform translation.
 const char kTranslate[] = "cr.googleTranslate.translate('auto', 'en')";
+
+// JavaScript code to check if the script loaded by kLoadJavascript ran.
+const char kScriptRan[] = "window.scriptRan === true";
 
 // JavaScript code to mimic element.js provided by a translate server.
 const char kElementJs[] =
@@ -66,6 +70,26 @@ const char kElementJs[] =
     "  };"
     "};"
     "cr.googleTranslate.onTranslateElementLoad();";
+
+// JavaScript code to load a script with onLoadJavascript(), using a fake
+// XMLHttpRequest that does not use the network. The fake request ends up at
+// `redirectURL` if it is set, and the loaded script sets `scriptRan`.
+const char kLoadJavascript[] =
+    "securityOrigin = 'https://translate.googleapis.com/';"
+    "XMLHttpRequest = class {"
+    "  DONE = 4;"
+    "  open(method, url) {"
+    "    this.responseURL = window['redirectURL'] || url;"
+    "  }"
+    "  send() {"
+    "    this.readyState = this.DONE;"
+    "    this.status = 200;"
+    "    this.responseText = 'scriptRan = true';"
+    "    this.onreadystatechange();"
+    "  }"
+    "};"
+    "cr.googleTranslate.onLoadJavascript("
+    "    'https://translate.googleapis.com/element_main.js');";
 
 std::string GenerateSetCallbackErrorCodeScript(int code) {
   return base::StringPrintf("%s%d", kSetCallbackErrorCode, code);
@@ -266,4 +290,25 @@ TEST_F(TranslateScriptBrowserTest, RevertBeforeElementLoadDoesNotThrow) {
       "catch (e) { return false; } })()"));
 }
 
-// TODO(toyoshim): Add test for onLoadJavaScript.
+// Test if onLoadJavascript() runs a script loaded from the security origin.
+TEST_F(TranslateScriptBrowserTest, LoadJavascriptSuccess) {
+  InjectElementLibrary();
+  ExecuteScript(kLoadJavascript);
+
+  EXPECT_TRUE(ExecuteScriptAndGetBoolResult(kScriptRan));
+  EXPECT_FALSE(GetError());
+}
+
+// Test if onLoadJavascript() does not run a script that was redirected to
+// another origin, and reports the right error code.
+TEST_F(TranslateScriptBrowserTest, LoadJavascriptRedirectFailure) {
+  ExecuteScript(kRedirectToOtherOrigin);
+
+  InjectElementLibrary();
+  ExecuteScript(kLoadJavascript);
+
+  EXPECT_FALSE(ExecuteScriptAndGetBoolResult(kScriptRan));
+  EXPECT_TRUE(GetError());
+  EXPECT_EQ(std::to_underlying(translate::TranslateErrors::BAD_ORIGIN),
+            GetErrorCode());
+}

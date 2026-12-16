@@ -429,6 +429,14 @@ cr.googleTranslate = (function() {
           errorCode = ERROR['SCRIPT_LOAD_ERROR'];
           return;
         }
+        // The request may have been redirected, e.g. by an extension, so check
+        // the final URL too.
+        if (!this.responseURL.startsWith(securityOrigin)) {
+          console.error(
+              'Translate: ' + this.responseURL + ' is not allowed to load.');
+          errorCode = ERROR['BAD_ORIGIN'];
+          return;
+        }
         // Execute translate script using an anonymous function on the window,
         // this prevents issues with the code being inside of the scope of the
         // XHR request.
