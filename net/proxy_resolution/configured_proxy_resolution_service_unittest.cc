@@ -88,6 +88,11 @@ constexpr std::string_view kDnsHost2 = "https://host2.test:443";
 constexpr std::string_view kProxy1 = "HTTPS bar:333";
 constexpr std::string_view kProxy2 = "HTTPS foo:333";
 
+constexpr char kDynamicRoutingPauseDurationHistogram[] =
+    "Net.ProxyResolution.DynamicRoutingPause.Duration";
+constexpr char kDynamicRoutingPauseRequestCountHistogram[] =
+    "Net.ProxyResolution.DynamicRoutingPause.PausedRequestCount";
+
 // This polling policy will decide to poll every 1 ms.
 class ImmediatePollPolicy
     : public ConfiguredProxyResolutionService::PacPollPolicy {
@@ -169,22 +174,27 @@ struct PendingProxyResolve {
   ProxyInfo info;
   TestCompletionCallback callback;
   std::unique_ptr<ProxyResolutionRequest> request;
+  NetLogWithSource net_log;
 };
 
+// Starts an asynchronous ResolveProxy call and expects it to pend.
 std::unique_ptr<PendingProxyResolve> StartAsyncResolve(
     ConfiguredProxyResolutionService* service,
     std::string_view url,
-    CompletionOnceCallback callback = {}) {
+    CompletionOnceCallback callback = {},
+    NetLogWithSource net_log = NetLogWithSource()) {
   auto pending = std::make_unique<PendingProxyResolve>();
+  pending->net_log = std::move(net_log);
   EXPECT_THAT(service->ResolveProxy(
                   GURL(url), std::string(), NetworkAnonymizationKey(),
                   handles::kInvalidNetworkHandle, &pending->info,
                   callback ? std::move(callback) : pending->callback.callback(),
-                  &pending->request, NetLogWithSource(), DEFAULT_PRIORITY),
+                  &pending->request, pending->net_log, DEFAULT_PRIORITY),
               IsError(ERR_IO_PENDING));
   return pending;
 }
 
+// Completes the single pending PAC initialization request with `result`.
 void CompletePendingPacInit(MockAsyncProxyResolverFactory* factory,
                             MockAsyncProxyResolver* resolver,
                             int result = OK) {
@@ -192,23 +202,73 @@ void CompletePendingPacInit(MockAsyncProxyResolverFactory* factory,
   factory->pending_requests()[0]->CompleteNowWithForwarder(result, resolver);
 }
 
+// Completes the single pending PAC job on `resolver`, resolving to `proxy` if
+// non-empty or DIRECT otherwise.
+void CompletePendingPacJob(MockAsyncProxyResolver* resolver,
+                           std::string_view proxy = {}) {
+  ASSERT_EQ(1u, resolver->pending_jobs().size());
+  if (proxy.empty()) {
+    resolver->pending_jobs()[0]->results()->UseDirect();
+  } else {
+    resolver->pending_jobs()[0]->results()->UseNamedProxy(std::string(proxy));
+  }
+  resolver->pending_jobs()[0]->CompleteNow(OK);
+}
+
 void ExpectDynamicRoutingPauseSample(const base::HistogramTester& tester,
                                      size_t expected_total_episodes,
                                      base::TimeDelta duration = {},
                                      size_t paused_requests = 0,
                                      size_t request_bucket_count = 1) {
-  tester.ExpectTotalCount("Net.ProxyResolution.DynamicRoutingPause.Duration",
+  tester.ExpectTotalCount(kDynamicRoutingPauseDurationHistogram,
                           expected_total_episodes);
-  tester.ExpectTotalCount(
-      "Net.ProxyResolution.DynamicRoutingPause.PausedRequestCount",
-      expected_total_episodes);
+  tester.ExpectTotalCount(kDynamicRoutingPauseRequestCountHistogram,
+                          expected_total_episodes);
   if (expected_total_episodes > 0) {
-    tester.ExpectTimeBucketCount(
-        "Net.ProxyResolution.DynamicRoutingPause.Duration", duration, 1);
-    tester.ExpectBucketCount(
-        "Net.ProxyResolution.DynamicRoutingPause.PausedRequestCount",
-        paused_requests, request_bucket_count);
+    tester.ExpectTimeBucketCount(kDynamicRoutingPauseDurationHistogram,
+                                 duration, 1);
+    tester.ExpectBucketCount(kDynamicRoutingPauseRequestCountHistogram,
+                             paused_requests, request_bucket_count);
   }
+}
+
+// Verifies that the dynamic routing pause histograms contain one single-request
+// pause sample for each distinct duration in `expected_durations`.
+void ExpectDynamicRoutingPauseDurations(
+    const base::HistogramTester& tester,
+    const std::vector<base::TimeDelta>& expected_durations) {
+  tester.ExpectTotalCount(kDynamicRoutingPauseDurationHistogram,
+                          expected_durations.size());
+  tester.ExpectTotalCount(kDynamicRoutingPauseRequestCountHistogram,
+                          expected_durations.size());
+  for (base::TimeDelta duration : expected_durations) {
+    tester.ExpectTimeBucketCount(kDynamicRoutingPauseDurationHistogram,
+                                 duration, 1);
+  }
+  if (!expected_durations.empty()) {
+    tester.ExpectBucketCount(kDynamicRoutingPauseRequestCountHistogram, 1,
+                             expected_durations.size());
+  }
+}
+
+using WaitEvent = std::pair<NetLogEventType, NetLogEventPhase>;
+
+// Extracts PAC-init and dynamic-routing wait BEGIN/END NetLog events recorded
+// for `source`, preserving order.
+std::vector<WaitEvent> GetWaitEventsForSource(
+    const RecordingNetLogObserver& observer,
+    const NetLogSource& source) {
+  std::vector<WaitEvent> events;
+  for (const auto& entry : observer.GetEntriesForSource(source)) {
+    if (entry.type ==
+            NetLogEventType::PROXY_RESOLUTION_SERVICE_WAITING_FOR_INIT_PAC ||
+        entry.type ==
+            NetLogEventType::
+                PROXY_RESOLUTION_SERVICE_WAITING_FOR_DYNAMIC_PROXY_CONFIGS) {
+      events.emplace_back(entry.type, entry.phase);
+    }
+  }
+  return events;
 }
 
 // This test fixture is used to partially disable the background polling done by
@@ -8921,5 +8981,564 @@ TEST_F(ConfiguredProxyResolutionServiceTest,
                                         &unmatched_info),
               IsError(ERR_MANDATORY_PROXY_CONFIGURATION_FAILED));
 }
+
+namespace {
+
+// Readiness states formed by the cross-product of PAC-init and PvD-update
+// readiness.
+enum class ReadinessState {
+  kReady,           // PAC ready, PvD ready (waiting for nothing).
+  kWaitingForPac,   // PAC initializing, PvD ready.
+  kWaitingForPvd,   // PAC ready, PvD updating.
+  kWaitingForBoth,  // PAC initializing, PvD updating.
+};
+
+// Event applied to drive a transition out of a starting ReadinessState.
+enum class TransitionAction {
+  kPvdOnlyUpdateComplete,
+  kPvdOnlyUpdateInProgress,
+  kPacInitCompletes,
+  kSwitchToPac2Ready,
+  kSwitchToPac2Updating,
+  kSwitchToDirectReady,
+  kSwitchToDirectUpdating,
+};
+
+// Expected state of the PAC initialization request right after a transition.
+enum class PacInitExpectation {
+  kNone,       // No PAC init request pending and none cancelled.
+  kCancelled,  // Existing in-flight PAC init cancelled and none pending.
+  kNew,        // Fresh PAC init started (none was pending before).
+  kPreserved,  // Existing in-flight PAC init request pointer unchanged.
+  kRestarted,  // Existing PAC init replaced with a new request pointer.
+};
+
+constexpr char kPacProxyHostPort[] = "pac_proxy:8080";
+constexpr char kPacProxyResult[] = "PROXY pac_proxy:8080";
+constexpr char kPvdProxyHostPort[] = "pvd_proxy:443";
+constexpr char kPvdProxyResult[] = "HTTPS pvd_proxy:443";
+constexpr base::TimeDelta kPreTransitionDelay = base::Milliseconds(50);
+constexpr base::TimeDelta kPostTransitionDelay = base::Milliseconds(30);
+
+constexpr WaitEvent kBeginPac{
+    NetLogEventType::PROXY_RESOLUTION_SERVICE_WAITING_FOR_INIT_PAC,
+    NetLogEventPhase::BEGIN};
+constexpr WaitEvent kEndPac{
+    NetLogEventType::PROXY_RESOLUTION_SERVICE_WAITING_FOR_INIT_PAC,
+    NetLogEventPhase::END};
+constexpr WaitEvent kBeginPvd{
+    NetLogEventType::PROXY_RESOLUTION_SERVICE_WAITING_FOR_DYNAMIC_PROXY_CONFIGS,
+    NetLogEventPhase::BEGIN};
+constexpr WaitEvent kEndPvd{
+    NetLogEventType::PROXY_RESOLUTION_SERVICE_WAITING_FOR_DYNAMIC_PROXY_CONFIGS,
+    NetLogEventPhase::END};
+
+struct ReadinessTransitionTestCase {
+  const char* name;
+  ReadinessState from;
+  ReadinessState to;
+  TransitionAction action;
+  PacInitExpectation pac_init;
+  size_t expected_pending_pac_jobs_after_transition = 0;
+  bool expected_resolved_on_transition = false;
+  std::vector<WaitEvent> expected_wait_events_after_transition;
+  std::vector<WaitEvent> expected_wait_events_after_drain;
+  std::vector<base::TimeDelta> expected_pause_durations_after_transition;
+  std::vector<base::TimeDelta> expected_pause_durations_after_drain;
+  std::string_view expected_final_pac_string;
+};
+
+class ConfiguredProxyResolutionServiceReadinessTransitionTest
+    : public ConfiguredProxyResolutionServiceTest,
+      public ::testing::WithParamInterface<ReadinessTransitionTestCase> {
+ protected:
+  static constexpr char kInitialPacUrl[] = "http://foopy/proxy.pac";
+  static constexpr char kUpdatedPacUrl[] = "http://foopy/proxy2.pac";
+  static constexpr char kTargetHost[] = "www.google.com";
+  static constexpr char kTargetUrl[] = "http://www.google.com/";
+
+  // Creates a service in the `from` readiness state, initializing the PAC
+  // resolver via a throwaway probe when `from` starts with PAC already ready.
+  PacServiceTestEnvironment SetUpInReadinessState(ReadinessState from) {
+    auto env = CreateServiceWithPacResolver(MakeInitialReadinessConfig(from));
+
+    if (from == ReadinessState::kReady ||
+        from == ReadinessState::kWaitingForPvd) {
+      std::unique_ptr<PendingProxyResolve> probe =
+          StartAsyncResolve(env.service.get(), "http://probe.test/");
+      CompletePendingPacInit(env.factory, env.resolver.get());
+      CompletePendingPacJob(env.resolver.get());
+      EXPECT_THAT(probe->callback.WaitForResult(), IsOk());
+      EXPECT_TRUE(env.service->IsReady());
+      EXPECT_TRUE(env.factory->pending_requests().empty());
+      EXPECT_TRUE(env.resolver->pending_jobs().empty());
+    }
+
+    if (from == ReadinessState::kWaitingForPvd) {
+      env.config_service->SetDynamicRoutingConfig(
+          /*is_update_in_progress=*/true);
+    }
+
+    return env;
+  }
+
+  // Applies `action` to transition `env` out of `from`.
+  void ApplyTransitionAction(const PacServiceTestEnvironment& env,
+                             ReadinessState from,
+                             TransitionAction action) {
+    switch (action) {
+      case TransitionAction::kPvdOnlyUpdateComplete:
+        // Install a matching rule when completing an active PvD update so the
+        // request resolves via PvD; otherwise install an unrelated rule so PAC
+        // resolution remains exercised.
+        env.config_service->SetDynamicRoutingConfig(
+            /*is_update_in_progress=*/false,
+            from == ReadinessState::kWaitingForPvd ||
+                    from == ReadinessState::kWaitingForBoth
+                ? std::vector<
+                      ProxyConfig::DynamicRoutingRule>{MatchingPvdRule()}
+                : std::vector<ProxyConfig::DynamicRoutingRule>{OtherPvdRule()});
+        break;
+      case TransitionAction::kPvdOnlyUpdateInProgress:
+        env.config_service->SetDynamicRoutingConfig(
+            /*is_update_in_progress=*/true, {OtherPvdRule()});
+        break;
+      case TransitionAction::kPacInitCompletes:
+        CompletePendingPacInit(env.factory, env.resolver.get());
+        break;
+      case TransitionAction::kSwitchToPac2Ready:
+        env.config_service->SetConfigWithDynamicRouting(
+            ProxyConfig::CreateFromCustomPacURL(GURL(kUpdatedPacUrl)),
+            /*is_update_in_progress=*/false);
+        break;
+      case TransitionAction::kSwitchToPac2Updating:
+        env.config_service->SetConfigWithDynamicRouting(
+            ProxyConfig::CreateFromCustomPacURL(GURL(kUpdatedPacUrl)),
+            /*is_update_in_progress=*/true);
+        break;
+      case TransitionAction::kSwitchToDirectReady:
+        env.config_service->SetConfigWithDynamicRouting(
+            ProxyConfig::CreateDirect(), /*is_update_in_progress=*/false,
+            {MatchingPvdRule()});
+        break;
+      case TransitionAction::kSwitchToDirectUpdating:
+        env.config_service->SetConfigWithDynamicRouting(
+            ProxyConfig::CreateDirect(), /*is_update_in_progress=*/true);
+        break;
+    }
+  }
+
+  // Verifies whether the pending PAC init request on `factory` matches
+  // `expectation` relative to `initial_pac_init`.
+  static void VerifyPacInitExpectation(
+      PacInitExpectation expectation,
+      const MockAsyncProxyResolverFactory& factory,
+      const MockAsyncProxyResolverFactory::Request* initial_pac_init) {
+    switch (expectation) {
+      case PacInitExpectation::kNone:
+        EXPECT_TRUE(factory.pending_requests().empty());
+        EXPECT_TRUE(factory.cancelled_requests().empty());
+        break;
+      case PacInitExpectation::kCancelled:
+        EXPECT_TRUE(factory.pending_requests().empty());
+        ASSERT_EQ(1u, factory.cancelled_requests().size());
+        EXPECT_EQ(initial_pac_init, factory.cancelled_requests()[0].get());
+        break;
+      case PacInitExpectation::kNew:
+        ASSERT_EQ(1u, factory.pending_requests().size());
+        EXPECT_EQ(nullptr, initial_pac_init);
+        EXPECT_TRUE(factory.cancelled_requests().empty());
+        break;
+      case PacInitExpectation::kPreserved:
+        ASSERT_EQ(1u, factory.pending_requests().size());
+        EXPECT_EQ(initial_pac_init, factory.pending_requests()[0].get());
+        EXPECT_TRUE(factory.cancelled_requests().empty());
+        break;
+      case PacInitExpectation::kRestarted:
+        ASSERT_EQ(1u, factory.pending_requests().size());
+        EXPECT_NE(initial_pac_init, factory.pending_requests()[0].get());
+        ASSERT_EQ(1u, factory.cancelled_requests().size());
+        EXPECT_EQ(initial_pac_init, factory.cancelled_requests()[0].get());
+        break;
+    }
+  }
+
+  // Completes any remaining PAC init, PAC job, or PvD update needed to finish
+  // `tracked` from post-transition state `to`.
+  void DrainRemainingWaits(const PacServiceTestEnvironment& env,
+                           ReadinessState to,
+                           const PendingProxyResolve& tracked) {
+    switch (to) {
+      case ReadinessState::kReady:
+        if (!tracked.callback.have_result()) {
+          CompletePendingPacJob(env.resolver.get(), kPacProxyHostPort);
+        }
+        break;
+      case ReadinessState::kWaitingForPac:
+        CompletePendingPacInit(env.factory, env.resolver.get());
+        if (!tracked.callback.have_result()) {
+          CompletePendingPacJob(env.resolver.get(), kPacProxyHostPort);
+        }
+        break;
+      case ReadinessState::kWaitingForPvd:
+        FastForwardBy(kPostTransitionDelay);
+        env.config_service->SetDynamicRoutingConfig(
+            /*is_update_in_progress=*/false, {MatchingPvdRule()});
+        break;
+      case ReadinessState::kWaitingForBoth:
+        CompletePendingPacInit(env.factory, env.resolver.get());
+        EXPECT_TRUE(env.resolver->pending_jobs().empty());
+        EXPECT_FALSE(tracked.callback.have_result());
+        FastForwardBy(kPostTransitionDelay);
+        env.config_service->SetDynamicRoutingConfig(
+            /*is_update_in_progress=*/false, {MatchingPvdRule()});
+        break;
+    }
+  }
+
+ private:
+  // Builds the initial PAC config for starting a test in `from`.
+  static ProxyConfig MakeInitialReadinessConfig(ReadinessState from) {
+    ProxyConfig config =
+        ProxyConfig::CreateFromCustomPacURL(GURL(kInitialPacUrl));
+    if (from == ReadinessState::kWaitingForBoth) {
+      ProxyConfig::DynamicRoutingConfig dynamic_config;
+      dynamic_config.is_update_in_progress = true;
+      config.set_dynamic_routing_config(std::move(dynamic_config));
+    }
+    return config;
+  }
+
+  static ProxyConfig::DynamicRoutingRule MatchingPvdRule() {
+    return CreateDynamicRoutingRule(kTargetHost, kPvdProxyHostPort,
+                                    ProxyServer::SCHEME_HTTPS);
+  }
+
+  static ProxyConfig::DynamicRoutingRule OtherPvdRule() {
+    return CreateDynamicRoutingRule("other.test", "other_proxy:443",
+                                    ProxyServer::SCHEME_HTTPS);
+  }
+};
+
+}  // namespace
+
+// Exhaustively verifies all 16 (4 x 4) readiness transitions between:
+//   - kReady          (waiting for nothing)
+//   - kWaitingForPac  (waiting for PAC init only)
+//   - kWaitingForPvd  (waiting for PvD dynamic routing update only)
+//   - kWaitingForBoth (waiting for both PAC init and PvD update)
+// including both PvD-only and PAC-URL-swap stationary updates where applicable.
+TEST_P(ConfiguredProxyResolutionServiceReadinessTransitionTest, Transition) {
+  const ReadinessTransitionTestCase& tc = GetParam();
+  PacServiceTestEnvironment env = SetUpInReadinessState(tc.from);
+
+  base::HistogramTester histogram_tester;
+  RecordingNetLogObserver net_log_observer;
+
+  // Start the tracked request in the `from` readiness state.
+  std::unique_ptr<PendingProxyResolve> tracked =
+      StartAsyncResolve(env.service.get(), kTargetUrl, /*callback=*/{},
+                        NetLogWithSource::Make(NetLogSourceType::NONE));
+
+  MockAsyncProxyResolverFactory::Request* initial_pac_init =
+      env.factory->pending_requests().empty()
+          ? nullptr
+          : env.factory->pending_requests()[0].get();
+  const bool from_pac_pending = tc.from == ReadinessState::kWaitingForPac ||
+                                tc.from == ReadinessState::kWaitingForBoth;
+  ASSERT_EQ(from_pac_pending, initial_pac_init != nullptr);
+  ASSERT_EQ(tc.from == ReadinessState::kReady ? 1u : 0u,
+            env.resolver->pending_jobs().size());
+
+  FastForwardBy(kPreTransitionDelay);
+  ApplyTransitionAction(env, tc.from, tc.action);
+
+  // Verify immediate post-transition invariants.
+  EXPECT_EQ(tc.to == ReadinessState::kReady, env.service->IsReady());
+  EXPECT_EQ(tc.expected_resolved_on_transition,
+            tracked->callback.have_result());
+  EXPECT_EQ(tc.expected_pending_pac_jobs_after_transition,
+            env.resolver->pending_jobs().size());
+  EXPECT_EQ(tc.from == ReadinessState::kReady ? 1u : 0u,
+            env.resolver->cancelled_jobs().size());
+  VerifyPacInitExpectation(tc.pac_init, *env.factory, initial_pac_init);
+  EXPECT_EQ(
+      tc.expected_wait_events_after_transition,
+      GetWaitEventsForSource(net_log_observer, tracked->net_log.source()));
+  ExpectDynamicRoutingPauseDurations(
+      histogram_tester, tc.expected_pause_durations_after_transition);
+
+  // Drain any remaining waits to completion and confirm balanced NetLog wait
+  // events, exact pause metrics, and final resolved proxy.
+  DrainRemainingWaits(env, tc.to, *tracked);
+
+  EXPECT_THAT(tracked->callback.WaitForResult(), IsOk());
+  EXPECT_EQ(tc.expected_final_pac_string, tracked->info.ToPacString());
+  EXPECT_TRUE(env.service->IsReady());
+  EXPECT_TRUE(env.factory->pending_requests().empty());
+  EXPECT_TRUE(env.resolver->pending_jobs().empty());
+  EXPECT_EQ(
+      tc.expected_wait_events_after_drain,
+      GetWaitEventsForSource(net_log_observer, tracked->net_log.source()));
+  ExpectDynamicRoutingPauseDurations(histogram_tester,
+                                     tc.expected_pause_durations_after_drain);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All16ReadinessTransitions,
+    ConfiguredProxyResolutionServiceReadinessTransitionTest,
+    ::testing::Values(
+        // --- From kReady (waiting for nothing) ---
+        // A non-matching PvD-only update restarts the active PAC job without
+        // pausing or restarting PAC init.
+        ReadinessTransitionTestCase{
+            .name = "ReadyToReady_PvdOnlyUpdate",
+            .from = ReadinessState::kReady,
+            .to = ReadinessState::kReady,
+            .action = TransitionAction::kPvdOnlyUpdateComplete,
+            .pac_init = PacInitExpectation::kNone,
+            .expected_pending_pac_jobs_after_transition = 1,
+            .expected_wait_events_after_transition = {},
+            .expected_wait_events_after_drain = {},
+            .expected_final_pac_string = kPacProxyResult,
+        },
+        ReadinessTransitionTestCase{
+            .name = "ReadyToPac_PacUrlChange",
+            .from = ReadinessState::kReady,
+            .to = ReadinessState::kWaitingForPac,
+            .action = TransitionAction::kSwitchToPac2Ready,
+            .pac_init = PacInitExpectation::kNew,
+            .expected_wait_events_after_transition = {kBeginPac},
+            .expected_wait_events_after_drain = {kBeginPac, kEndPac},
+            .expected_final_pac_string = kPacProxyResult,
+        },
+        ReadinessTransitionTestCase{
+            .name = "ReadyToPvd_PvdUpdateStarts",
+            .from = ReadinessState::kReady,
+            .to = ReadinessState::kWaitingForPvd,
+            .action = TransitionAction::kPvdOnlyUpdateInProgress,
+            .pac_init = PacInitExpectation::kNone,
+            .expected_wait_events_after_transition = {kBeginPvd},
+            .expected_wait_events_after_drain = {kBeginPvd, kEndPvd},
+            .expected_pause_durations_after_drain = {kPostTransitionDelay},
+            .expected_final_pac_string = kPvdProxyResult,
+        },
+        // PAC init takes precedence over the PvD wait (`kBeginPac` first); the
+        // PvD pause (`kBeginPvd` and its duration metric) only starts once PAC
+        // init finishes while PvD is still updating.
+        ReadinessTransitionTestCase{
+            .name = "ReadyToBoth_PacUrlAndPvdUpdate",
+            .from = ReadinessState::kReady,
+            .to = ReadinessState::kWaitingForBoth,
+            .action = TransitionAction::kSwitchToPac2Updating,
+            .pac_init = PacInitExpectation::kNew,
+            .expected_wait_events_after_transition = {kBeginPac},
+            .expected_wait_events_after_drain = {kBeginPac, kEndPac, kBeginPvd,
+                                                 kEndPvd},
+            .expected_pause_durations_after_drain = {kPostTransitionDelay},
+            .expected_final_pac_string = kPvdProxyResult,
+        },
+        // --- From kWaitingForPac ---
+        ReadinessTransitionTestCase{
+            .name = "PacToReady_PacInitCompletes",
+            .from = ReadinessState::kWaitingForPac,
+            .to = ReadinessState::kReady,
+            .action = TransitionAction::kPacInitCompletes,
+            .pac_init = PacInitExpectation::kNone,
+            .expected_pending_pac_jobs_after_transition = 1,
+            .expected_wait_events_after_transition = {kBeginPac, kEndPac},
+            .expected_wait_events_after_drain = {kBeginPac, kEndPac},
+            .expected_final_pac_string = kPacProxyResult,
+        },
+        // A stationary PvD-only update preserves the in-flight PAC init.
+        ReadinessTransitionTestCase{
+            .name = "PacToPac_PvdOnlyUpdate",
+            .from = ReadinessState::kWaitingForPac,
+            .to = ReadinessState::kWaitingForPac,
+            .action = TransitionAction::kPvdOnlyUpdateComplete,
+            .pac_init = PacInitExpectation::kPreserved,
+            .expected_wait_events_after_transition = {kBeginPac},
+            .expected_wait_events_after_drain = {kBeginPac, kEndPac},
+            .expected_final_pac_string = kPacProxyResult,
+        },
+        // Swapping the PAC URL cancels and restarts the in-flight PAC init
+        // while keeping the request in a single PAC wait NetLog span.
+        ReadinessTransitionTestCase{
+            .name = "PacToPac_PacUrlChange",
+            .from = ReadinessState::kWaitingForPac,
+            .to = ReadinessState::kWaitingForPac,
+            .action = TransitionAction::kSwitchToPac2Ready,
+            .pac_init = PacInitExpectation::kRestarted,
+            .expected_wait_events_after_transition = {kBeginPac},
+            .expected_wait_events_after_drain = {kBeginPac, kEndPac},
+            .expected_final_pac_string = kPacProxyResult,
+        },
+        // Switching to DIRECT cancels PAC init (`kEndPac`) and transitions
+        // directly into the PvD pause (`kBeginPvd`).
+        ReadinessTransitionTestCase{
+            .name = "PacToPvd_DirectWithPvdUpdate",
+            .from = ReadinessState::kWaitingForPac,
+            .to = ReadinessState::kWaitingForPvd,
+            .action = TransitionAction::kSwitchToDirectUpdating,
+            .pac_init = PacInitExpectation::kCancelled,
+            .expected_wait_events_after_transition = {kBeginPac, kEndPac,
+                                                      kBeginPvd},
+            .expected_wait_events_after_drain = {kBeginPac, kEndPac, kBeginPvd,
+                                                 kEndPvd},
+            .expected_pause_durations_after_drain = {kPostTransitionDelay},
+            .expected_final_pac_string = kPvdProxyResult,
+        },
+        // Starting a PvD update during PAC init preserves the PAC init; the
+        // PvD wait and pause metric only begin once PAC finishes.
+        ReadinessTransitionTestCase{
+            .name = "PacToBoth_PvdUpdateStarts",
+            .from = ReadinessState::kWaitingForPac,
+            .to = ReadinessState::kWaitingForBoth,
+            .action = TransitionAction::kPvdOnlyUpdateInProgress,
+            .pac_init = PacInitExpectation::kPreserved,
+            .expected_wait_events_after_transition = {kBeginPac},
+            .expected_wait_events_after_drain = {kBeginPac, kEndPac, kBeginPvd,
+                                                 kEndPvd},
+            .expected_pause_durations_after_drain = {kPostTransitionDelay},
+            .expected_final_pac_string = kPvdProxyResult,
+        },
+        // --- From kWaitingForPvd ---
+        // Completing the PvD update closes the pause episode and resolves the
+        // request synchronously via the matching PvD rule.
+        ReadinessTransitionTestCase{
+            .name = "PvdToReady_PvdUpdateCompletes",
+            .from = ReadinessState::kWaitingForPvd,
+            .to = ReadinessState::kReady,
+            .action = TransitionAction::kPvdOnlyUpdateComplete,
+            .pac_init = PacInitExpectation::kNone,
+            .expected_resolved_on_transition = true,
+            .expected_wait_events_after_transition = {kBeginPvd, kEndPvd},
+            .expected_wait_events_after_drain = {kBeginPvd, kEndPvd},
+            .expected_pause_durations_after_transition = {kPreTransitionDelay},
+            .expected_pause_durations_after_drain = {kPreTransitionDelay},
+            .expected_final_pac_string = kPvdProxyResult,
+        },
+        // Switching to a new PAC URL while PvD completes ends the PvD pause
+        // episode (`kPreTransitionDelay`) and transitions the NetLog wait from
+        // `kEndPvd` to `kBeginPac`.
+        ReadinessTransitionTestCase{
+            .name = "PvdToPac_PacUrlChangeAndPvdCompletes",
+            .from = ReadinessState::kWaitingForPvd,
+            .to = ReadinessState::kWaitingForPac,
+            .action = TransitionAction::kSwitchToPac2Ready,
+            .pac_init = PacInitExpectation::kNew,
+            .expected_wait_events_after_transition = {kBeginPvd, kEndPvd,
+                                                      kBeginPac},
+            .expected_wait_events_after_drain = {kBeginPvd, kEndPvd, kBeginPac,
+                                                 kEndPac},
+            .expected_pause_durations_after_transition = {kPreTransitionDelay},
+            .expected_pause_durations_after_drain = {kPreTransitionDelay},
+            .expected_final_pac_string = kPacProxyResult,
+        },
+        // A stationary PvD-in-progress update keeps the same pause episode open
+        // so its total duration accumulates across the transition.
+        ReadinessTransitionTestCase{
+            .name = "PvdToPvd_PvdOnlyUpdate",
+            .from = ReadinessState::kWaitingForPvd,
+            .to = ReadinessState::kWaitingForPvd,
+            .action = TransitionAction::kPvdOnlyUpdateInProgress,
+            .pac_init = PacInitExpectation::kNone,
+            .expected_wait_events_after_transition = {kBeginPvd},
+            .expected_wait_events_after_drain = {kBeginPvd, kEndPvd},
+            .expected_pause_durations_after_drain = {kPreTransitionDelay +
+                                                     kPostTransitionDelay},
+            .expected_final_pac_string = kPvdProxyResult,
+        },
+        // Starting a new PAC init during a PvD pause closes the first pause
+        // episode (`kPreTransitionDelay`), waits for PAC, then opens a second
+        // pause episode (`kPostTransitionDelay`) once PAC finishes before PvD,
+        // recording 2 pause samples and 3 balanced NetLog wait pairs.
+        ReadinessTransitionTestCase{
+            .name = "PvdToBoth_PacUrlChangeWhilePvdInProgress",
+            .from = ReadinessState::kWaitingForPvd,
+            .to = ReadinessState::kWaitingForBoth,
+            .action = TransitionAction::kSwitchToPac2Updating,
+            .pac_init = PacInitExpectation::kNew,
+            .expected_wait_events_after_transition = {kBeginPvd, kEndPvd,
+                                                      kBeginPac},
+            .expected_wait_events_after_drain = {kBeginPvd, kEndPvd, kBeginPac,
+                                                 kEndPac, kBeginPvd, kEndPvd},
+            .expected_pause_durations_after_transition = {kPreTransitionDelay},
+            .expected_pause_durations_after_drain = {kPreTransitionDelay,
+                                                     kPostTransitionDelay},
+            .expected_final_pac_string = kPvdProxyResult,
+        },
+        // --- From kWaitingForBoth ---
+        // Switching to DIRECT while PvD completes cancels PAC init and resolves
+        // synchronously via the matching PvD rule without entering a PvD pause.
+        ReadinessTransitionTestCase{
+            .name = "BothToReady_DirectAndPvdCompletes",
+            .from = ReadinessState::kWaitingForBoth,
+            .to = ReadinessState::kReady,
+            .action = TransitionAction::kSwitchToDirectReady,
+            .pac_init = PacInitExpectation::kCancelled,
+            .expected_resolved_on_transition = true,
+            .expected_wait_events_after_transition = {kBeginPac, kEndPac},
+            .expected_wait_events_after_drain = {kBeginPac, kEndPac},
+            .expected_final_pac_string = kPvdProxyResult,
+        },
+        // PvD finishing during PAC init preserves the in-flight PAC init with
+        // no pause metric; once PAC finishes, the newly installed PvD rule
+        // resolves the request directly without dispatching a PAC job.
+        ReadinessTransitionTestCase{
+            .name = "BothToPac_PvdUpdateCompletes",
+            .from = ReadinessState::kWaitingForBoth,
+            .to = ReadinessState::kWaitingForPac,
+            .action = TransitionAction::kPvdOnlyUpdateComplete,
+            .pac_init = PacInitExpectation::kPreserved,
+            .expected_wait_events_after_transition = {kBeginPac},
+            .expected_wait_events_after_drain = {kBeginPac, kEndPac},
+            .expected_final_pac_string = kPvdProxyResult,
+        },
+        // PAC init finishing while PvD is still updating hands off the NetLog
+        // wait span from `kEndPac` to `kBeginPvd` and starts the PvD pause.
+        ReadinessTransitionTestCase{
+            .name = "BothToPvd_PacInitCompletes",
+            .from = ReadinessState::kWaitingForBoth,
+            .to = ReadinessState::kWaitingForPvd,
+            .action = TransitionAction::kPacInitCompletes,
+            .pac_init = PacInitExpectation::kNone,
+            .expected_wait_events_after_transition = {kBeginPac, kEndPac,
+                                                      kBeginPvd},
+            .expected_wait_events_after_drain = {kBeginPac, kEndPac, kBeginPvd,
+                                                 kEndPvd},
+            .expected_pause_durations_after_drain = {kPostTransitionDelay},
+            .expected_final_pac_string = kPvdProxyResult,
+        },
+        // A stationary PvD-in-progress update preserves the in-flight PAC init.
+        ReadinessTransitionTestCase{
+            .name = "BothToBoth_PvdOnlyUpdate",
+            .from = ReadinessState::kWaitingForBoth,
+            .to = ReadinessState::kWaitingForBoth,
+            .action = TransitionAction::kPvdOnlyUpdateInProgress,
+            .pac_init = PacInitExpectation::kPreserved,
+            .expected_wait_events_after_transition = {kBeginPac},
+            .expected_wait_events_after_drain = {kBeginPac, kEndPac, kBeginPvd,
+                                                 kEndPvd},
+            .expected_pause_durations_after_drain = {kPostTransitionDelay},
+            .expected_final_pac_string = kPvdProxyResult,
+        },
+        // Swapping the PAC URL while PvD remains in progress restarts PAC init
+        // without splitting the PAC wait NetLog span.
+        ReadinessTransitionTestCase{
+            .name = "BothToBoth_PacUrlChange",
+            .from = ReadinessState::kWaitingForBoth,
+            .to = ReadinessState::kWaitingForBoth,
+            .action = TransitionAction::kSwitchToPac2Updating,
+            .pac_init = PacInitExpectation::kRestarted,
+            .expected_wait_events_after_transition = {kBeginPac},
+            .expected_wait_events_after_drain = {kBeginPac, kEndPac, kBeginPvd,
+                                                 kEndPvd},
+            .expected_pause_durations_after_drain = {kPostTransitionDelay},
+            .expected_final_pac_string = kPvdProxyResult,
+        }),
+    [](const ::testing::TestParamInfo<ReadinessTransitionTestCase>& info) {
+      return info.param.name;
+    });
 
 }  // namespace net
