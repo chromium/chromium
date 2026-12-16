@@ -164,8 +164,13 @@ void HlsDataSourceProviderImpl::ReadFromExistingStream(
 
     TRACE_EVENT_BEGIN("media", "HLS::CreateDataSource", GetTracingTrack(this),
                       "uri", new_uri);
+    const auto cors_mode =
+        (stream->is_manifest() &&
+         base::FeatureList::IsEnabled(kHlsRestrictCrossOriginManifests))
+            ? DataSource::CorsMode::kRequireCors
+            : DataSource::CorsMode::kDefault;
     data_source_factory_->Create(
-        std::move(new_uri), cache_mode, encoding_mode,
+        std::move(new_uri), cache_mode, encoding_mode, cors_mode,
         base::BindOnce(&HlsDataSourceProviderImpl::OnDataSourceCreated,
                        weak_factory_.GetWeakPtr(), range_mode,
                        std::move(stream), std::move(callback)));
@@ -287,6 +292,14 @@ void HlsDataSourceProviderImpl::DataSourceInitialized(
         base::FeatureList::IsEnabled(kHlsEnforceManifestMimeAndNosniff)) {
       HlsDemuxerStatus error = {HlsDemuxerStatus::Codes::kInvalidManifest,
                                 "Invalid MIME type for HLS manifest"};
+      std::move(callback).Run(base::unexpected(std::move(error)));
+      TRACE_EVENT_END("media", GetTracingTrack(this));
+      return;
+    }
+    if (base::FeatureList::IsEnabled(kHlsRestrictCrossOriginManifests) &&
+        stream->is_manifest() && stream->SecurityInfo().would_taint_origin) {
+      HlsDemuxerStatus error = {HlsDemuxerStatus::Codes::kNetworkReadStopped,
+                                "insecure manifest"};
       std::move(callback).Run(base::unexpected(std::move(error)));
       TRACE_EVENT_END("media", GetTracingTrack(this));
       return;

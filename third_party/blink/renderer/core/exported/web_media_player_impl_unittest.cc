@@ -550,6 +550,25 @@ class WebMediaPlayerImplTest
     wmpi_->was_suspended_for_frame_closed_or_frozen_ = is_suspended;
   }
 
+#if BUILDFLAG(ENABLE_HLS_DEMUXER)
+  scoped_refptr<UrlData> GetUrlDataForCorsMode(
+      WebMediaPlayer::CorsMode player_cors_mode,
+      const GURL& url,
+      media::DataSource::CorsMode request_cors_mode) {
+    wmpi_->cors_mode_ = player_cors_mode;
+    scoped_refptr<UrlData> result;
+    wmpi_->GetUrlData(
+        url, media::DataSource::CacheMode::kBypassCache,
+        media::DataSource::EncodingMode::kIdentity, request_cors_mode,
+        base::BindOnce(
+            [](scoped_refptr<UrlData>* out, scoped_refptr<UrlData> data) {
+              *out = std::move(data);
+            },
+            &result));
+    return result;
+  }
+#endif
+
   void SetFullscreen(bool is_fullscreen) {
     wmpi_->overlay_enabled_ = is_fullscreen;
     wmpi_->overlay_info_.is_fullscreen = is_fullscreen;
@@ -3584,6 +3603,38 @@ TEST_F(WebMediaPlayerImplTest, FullscreenPlayersAreNotCleanedUp) {
       WebFullscreenVideoStatus::kFullscreenAndPictureInPictureEnabled);
   EXPECT_FALSE(delegate_.ExpireForTesting());
 }
+
+#if BUILDFLAG(ENABLE_HLS_DEMUXER)
+TEST_F(WebMediaPlayerImplTest, GetUrlDataRequiresCorsOnlyWhenRequested) {
+  InitializeWebMediaPlayerImpl();
+  const GURL manifest_url("https://cross-origin.example/manifest.m3u8");
+  const GURL segment_url("https://cross-origin.example/segment.ts");
+
+  auto manifest_url_data =
+      GetUrlDataForCorsMode(WebMediaPlayer::kCorsModeUnspecified, manifest_url,
+                            media::DataSource::CorsMode::kRequireCors);
+  ASSERT_TRUE(manifest_url_data);
+  EXPECT_EQ(manifest_url_data->cors_mode(), UrlData::CORS_ANONYMOUS);
+
+  auto segment_url_data =
+      GetUrlDataForCorsMode(WebMediaPlayer::kCorsModeUnspecified, segment_url,
+                            media::DataSource::CorsMode::kDefault);
+  ASSERT_TRUE(segment_url_data);
+  EXPECT_EQ(segment_url_data->cors_mode(), UrlData::CORS_UNSPECIFIED);
+
+  auto credentialed_url_data = GetUrlDataForCorsMode(
+      WebMediaPlayer::kCorsModeUseCredentials, manifest_url,
+      media::DataSource::CorsMode::kRequireCors);
+  ASSERT_TRUE(credentialed_url_data);
+  EXPECT_EQ(credentialed_url_data->cors_mode(), UrlData::CORS_USE_CREDENTIALS);
+
+  auto anonymous_url_data =
+      GetUrlDataForCorsMode(WebMediaPlayer::kCorsModeAnonymous, segment_url,
+                            media::DataSource::CorsMode::kDefault);
+  ASSERT_TRUE(anonymous_url_data);
+  EXPECT_EQ(anonymous_url_data->cors_mode(), UrlData::CORS_ANONYMOUS);
+}
+#endif
 
 class WebMediaPlayerImplBackgroundBehaviorTest
     : public WebMediaPlayerImplTest,

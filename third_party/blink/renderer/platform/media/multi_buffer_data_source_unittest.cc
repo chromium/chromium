@@ -2218,6 +2218,7 @@ TEST_F(MultiBufferDataSourceTest, FactoryCreation) {
              scoped_refptr<const SecurityOrigin> security_origin,
              const GURL& url, media::DataSource::CacheMode cache_mode,
              media::DataSource::EncodingMode encoding_mode,
+             media::DataSource::CorsMode cors_mode,
              base::OnceCallback<void(scoped_refptr<UrlData>)> cb) {
             std::move(cb).Run(url_index->GetByUrl(
                 KURL(url), UrlData::CORS_UNSPECIFIED,
@@ -2238,6 +2239,7 @@ TEST_F(MultiBufferDataSourceTest, FactoryCreation) {
   factory.Create(
       GURL(kHttpUrl), media::DataSource::CacheMode::kHitCache,
       media::DataSource::EncodingMode::kIdentity,
+      media::DataSource::CorsMode::kDefault,
       base::BindOnce(
           [](std::unique_ptr<media::CrossOriginDataSource>* out_source,
              std::unique_ptr<media::CrossOriginDataSource> source) {
@@ -2272,6 +2274,7 @@ TEST_F(MultiBufferDataSourceTest, FactoryCreationDefault) {
              scoped_refptr<const SecurityOrigin> security_origin,
              const GURL& url, media::DataSource::CacheMode cache_mode,
              media::DataSource::EncodingMode encoding_mode,
+             media::DataSource::CorsMode cors_mode,
              base::OnceCallback<void(scoped_refptr<UrlData>)> cb) {
             std::move(cb).Run(url_index->GetByUrl(
                 KURL(url), UrlData::CORS_UNSPECIFIED,
@@ -2289,6 +2292,7 @@ TEST_F(MultiBufferDataSourceTest, FactoryCreationDefault) {
   factory.Create(
       GURL(kHttpUrl), media::DataSource::CacheMode::kHitCache,
       media::DataSource::EncodingMode::kIdentity,
+      media::DataSource::CorsMode::kDefault,
       base::BindOnce(
           [](std::unique_ptr<media::CrossOriginDataSource>* out_source,
              std::unique_ptr<media::CrossOriginDataSource> source) {
@@ -2778,6 +2782,7 @@ TEST_F(MultiBufferDataSourceTest,
              scoped_refptr<const SecurityOrigin> security_origin,
              const GURL& url, media::DataSource::CacheMode cache_mode,
              media::DataSource::EncodingMode encoding_mode,
+             media::DataSource::CorsMode cors_mode,
              base::OnceCallback<void(scoped_refptr<UrlData>)> cb) {
             std::move(cb).Run(url_index->GetByUrl(
                 KURL(url), UrlData::CORS_UNSPECIFIED,
@@ -2795,9 +2800,10 @@ TEST_F(MultiBufferDataSourceTest,
       /*tick_clock=*/nullptr, task_runner_);
 
   base::test::TestFuture<std::unique_ptr<media::CrossOriginDataSource>> future;
-  factory.Create(
-      GURL(kHttpDifferentOriginUrl), media::DataSource::CacheMode::kHitCache,
-      media::DataSource::EncodingMode::kIdentity, future.GetCallback());
+  factory.Create(GURL(kHttpDifferentOriginUrl),
+                 media::DataSource::CacheMode::kHitCache,
+                 media::DataSource::EncodingMode::kIdentity,
+                 media::DataSource::CorsMode::kDefault, future.GetCallback());
 
   std::unique_ptr<media::CrossOriginDataSource> created_source = future.Take();
   ASSERT_TRUE(created_source);

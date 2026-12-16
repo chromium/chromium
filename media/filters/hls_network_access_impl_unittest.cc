@@ -1120,4 +1120,97 @@ TEST_F(HlsNetworkAccessImplUnittest,
   network_access_->ReadManifest(manifest_uri, future.GetCallback());
   EXPECT_TRUE(future.Take().has_value());
 }
+
+TEST_F(HlsNetworkAccessImplUnittest, ReadManifestRejectsTaintedOrigin) {
+  const GURL manifest_uri("https://cross-origin.example/manifest.m3u8");
+  EXPECT_CALL(*factory_, Setup(_, manifest_uri, _, _))
+      .WillOnce([](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        ON_CALL(*mock, WouldTaintOrigin()).WillByDefault(Return(true));
+        EXPECT_CALL(*mock, Read(_, _, _)).Times(0);
+      });
+
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadManifest(manifest_uri, future.GetCallback());
+  auto result = future.Take();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(std::move(result).error().code(),
+            HlsDemuxerStatus::Codes::kNetworkReadStopped);
+  EXPECT_EQ(factory_->GetRequestedCorsMode(manifest_uri),
+            DataSource::CorsMode::kRequireCors);
+}
+
+TEST_F(HlsNetworkAccessImplUnittest,
+       ReadManifestAllowsTaintedOriginWhenKillswitchDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kHlsRestrictCrossOriginManifests);
+
+  const GURL manifest_uri("https://cross-origin.example/manifest.m3u8");
+  EXPECT_CALL(*factory_, Setup(_, manifest_uri, _, _))
+      .WillOnce([](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        ON_CALL(*mock, WouldTaintOrigin()).WillByDefault(Return(true));
+        EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(16));
+        EXPECT_CALL(*mock, Read(16, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(0));
+      });
+
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadManifest(manifest_uri, future.GetCallback());
+  EXPECT_TRUE(future.Take().has_value());
+  EXPECT_EQ(factory_->GetRequestedCorsMode(manifest_uri),
+            DataSource::CorsMode::kDefault);
+}
+
+TEST_F(HlsNetworkAccessImplUnittest, ReadMediaSegmentUsesDefaultCorsMode) {
+  auto segment = MakeSegment(std::nullopt, std::nullopt, InitMode::kPresent,
+                             "https://example.com/enc.key");
+
+  const GURL key_uri("https://example.com/enc.key");
+  const GURL init_uri("https://foo.com");
+  const GURL media_uri("https://example.com/content.mp4");
+
+  EXPECT_CALL(*factory_, Setup(_, key_uri, _, _))
+      .WillOnce([](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+            .WillOnce(
+                [](int64_t, base::span<uint8_t> data, DataSource::ReadCB cb) {
+                  std::ranges::fill(data.first<16>(), 'x');
+                  std::move(cb).Run(16);
+                });
+        EXPECT_CALL(*mock, Read(16, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(0));
+      });
+  EXPECT_CALL(*factory_, Setup(_, init_uri, _, _))
+      .WillOnce([](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(16));
+        EXPECT_CALL(*mock, Read(16, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(0));
+      });
+  EXPECT_CALL(*factory_, Setup(_, media_uri, _, _))
+      .WillOnce([](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(16));
+        EXPECT_CALL(*mock, Read(16, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(0));
+      });
+
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  ASSERT_TRUE(future.Take().has_value());
+  EXPECT_EQ(factory_->GetRequestedCorsMode(key_uri),
+            DataSource::CorsMode::kDefault);
+  EXPECT_EQ(factory_->GetRequestedCorsMode(init_uri),
+            DataSource::CorsMode::kDefault);
+  EXPECT_EQ(factory_->GetRequestedCorsMode(media_uri),
+            DataSource::CorsMode::kDefault);
+}
+
 }  // namespace media

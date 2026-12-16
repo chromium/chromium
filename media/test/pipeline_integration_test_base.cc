@@ -185,6 +185,7 @@ class TestDataSourceFactory : public CrossOriginDataSource::Factory {
   void Create(const GURL& uri,
               DataSource::CacheMode,
               DataSource::EncodingMode,
+              DataSource::CorsMode,
               base::OnceCallback<void(std::unique_ptr<CrossOriginDataSource>)>
                   callback) override {
     auto file_data_source =

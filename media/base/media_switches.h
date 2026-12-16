@@ -222,6 +222,7 @@ MEDIA_EXPORT BASE_DECLARE_FEATURE(kHeadlessCaptionEarlyStart);
 // Enable experimental headless captions.
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kHeadlessLiveCaption);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kHlsEnforceManifestMimeAndNosniff);
+MEDIA_EXPORT BASE_DECLARE_FEATURE(kHlsRestrictCrossOriginManifests);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kIamfWebAudioStreamLayout);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kInternalMediaSession);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kLiveCaption);

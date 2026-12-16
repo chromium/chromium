@@ -54,6 +54,11 @@ class MEDIA_EXPORT DataSource : public DataSourceInfo {
     kAllowGzip,
   };
 
+  enum class CorsMode {
+    kDefault,
+    kRequireCors,
+  };
+
   enum { kReadError = -1, kAborted = -2 };
 
   // Used to specify video preload states. They are "hints" to the browser about

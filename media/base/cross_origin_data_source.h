@@ -22,6 +22,7 @@ class MEDIA_EXPORT CrossOriginDataSource : public DataSource {
         const GURL& uri,
         CacheMode cache_mode,
         EncodingMode encoding_mode,
+        CorsMode cors_mode,
         base::OnceCallback<void(std::unique_ptr<CrossOriginDataSource>)>
             cb) = 0;
   };

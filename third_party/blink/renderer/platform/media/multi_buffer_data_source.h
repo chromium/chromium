@@ -55,6 +55,7 @@ class PLATFORM_EXPORT MultiBufferDataSource
         const GURL& url,
         media::DataSource::CacheMode cache_mode,
         media::DataSource::EncodingMode encoding_mode,
+        media::DataSource::CorsMode cors_mode,
         base::OnceCallback<void(scoped_refptr<UrlData>)>)>;
 
     ~Factory() override;
@@ -70,6 +71,7 @@ class PLATFORM_EXPORT MultiBufferDataSource
         const GURL& uri,
         media::DataSource::CacheMode cache_mode,
         media::DataSource::EncodingMode encoding_mode,
+        media::DataSource::CorsMode cors_mode,
         base::OnceCallback<void(std::unique_ptr<media::CrossOriginDataSource>)>
             cb) override;
 

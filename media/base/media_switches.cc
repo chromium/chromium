@@ -734,6 +734,11 @@ BASE_FEATURE(kHeadlessLiveCaption, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kHlsEnforceManifestMimeAndNosniff,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Killswitch for rejecting tainted cross-origin HLS manifests and defaulting
+// unspecified HLS fetches to CORS anonymous (crbug.com/590071819).
+BASE_FEATURE(kHlsRestrictCrossOriginManifests,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Killswitch for rendering IAMF to the stream's channel layout when the sink
 // prefers the stream layout (e.g. WebAudio MediaElementAudioSourceNode).
 // Owner: lowkey@chromium.org. Expiry: M164.

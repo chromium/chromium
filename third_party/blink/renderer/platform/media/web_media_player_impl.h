@@ -466,6 +466,7 @@ class PLATFORM_EXPORT WebMediaPlayerImpl
   void GetUrlData(const GURL& gurl,
                   media::DataSource::CacheMode cache_mode,
                   media::DataSource::EncodingMode encoding_mode,
+                  media::DataSource::CorsMode request_cors_mode,
                   base::OnceCallback<void(scoped_refptr<UrlData>)> cb);
   base::SequenceBound<media::HlsDataSourceProvider> GetHlsDataSourceProvider()
       override;

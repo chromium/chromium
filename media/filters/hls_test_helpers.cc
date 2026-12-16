@@ -121,10 +121,21 @@ void MockDataSourceFactory::Create(
     const GURL& uri,
     DataSource::CacheMode cache_mode,
     DataSource::EncodingMode encoding_mode,
+    DataSource::CorsMode cors_mode,
     base::OnceCallback<void(std::unique_ptr<CrossOriginDataSource>)> cb) {
+  requested_cors_modes_[uri] = cors_mode;
   auto mock = std::make_unique<testing::NiceMock<MockDataSource>>();
   Setup(mock.get(), uri, cache_mode, encoding_mode);
   std::move(cb).Run(std::move(mock));
+}
+
+std::optional<DataSource::CorsMode> MockDataSourceFactory::GetRequestedCorsMode(
+    const GURL& uri) const {
+  auto it = requested_cors_modes_.find(uri);
+  if (it == requested_cors_modes_.end()) {
+    return std::nullopt;
+  }
+  return it->second;
 }
 
 void MockDataSourceFactory::Expect(DataSourceBehavior behavior) {
