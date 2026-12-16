@@ -10,6 +10,7 @@
 #import "base/test/ios/wait_util.h"
 #import "components/strings/grit/components_strings.h"
 #import "components/version_info/version_info.h"
+#import "components/webui/chrome_urls/pref_names.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/webui/ui_bundled/web_ui_test_utils.h"
 #import "ios/chrome/common/channel_info.h"
@@ -35,6 +36,12 @@ using chrome_test_util::ForwardButton;
 @end
 
 @implementation WebUITestCase
+
+- (void)tearDownHelper {
+  [ChromeEarlGrey
+      resetDataForLocalStatePref:chrome_urls::kInternalOnlyUisEnabled];
+  [super tearDownHelper];
+}
 
 // Tests that the WebUI pages (chrome://version) have the correct User Agent.
 - (void)testUserAgent {
@@ -380,6 +387,60 @@ using chrome_test_util::ForwardButton;
   GREYAssertFalse(chromeUrlsResult.value(),
                   @"Should not be able to fetch chrome://chrome-urls/ from "
                   @"chrome://version");
+}
+
+// Tests that chrome://metrics-internals requires internal debug pages to be
+// enabled, is unlinked on chrome://chrome-urls, and is empty in incognito mode.
+- (void)testChromeMetricsInternalsRestrictions {
+  const GURL metricsInternalsURL =
+      WebUIPageUrlWithHost(kChromeUIMetricsInternalsHost);
+  const GURL chromeURLsURL = WebUIPageUrlWithHost(kChromeUIChromeURLsHost);
+
+  // Verify chrome://metrics-internals shows the disabled page when internal
+  // debug pages are disabled.
+  [ChromeEarlGrey setBoolValue:NO
+             forLocalStatePref:chrome_urls::kInternalOnlyUisEnabled];
+  [ChromeEarlGrey loadURL:metricsInternalsURL];
+  [ChromeEarlGrey waitForWebStateVisibleURL:metricsInternalsURL];
+  [ChromeEarlGrey
+      waitForWebStateContainingText:
+          l10n_util::GetStringUTF8(IDS_INTERNAL_DEBUG_PAGES_DISABLED_HEADING)];
+
+  // Enable internal debug pages and verify chrome://metrics-internals loads
+  // and is linked on chrome://chrome-urls in a regular tab.
+  [ChromeEarlGrey setBoolValue:YES
+             forLocalStatePref:chrome_urls::kInternalOnlyUisEnabled];
+  [ChromeEarlGrey loadURL:chromeURLsURL];
+  [ChromeEarlGrey waitForWebStateContainingText:"chrome://metrics-internals"];
+  NSString* hasMetricsInternalsLinkScript =
+      @"Boolean(document.body.querySelector('chrome-urls-app')"
+       ".shadowRoot.querySelector('a[href=\"chrome://metrics-internals\"]'))";
+  [ChromeEarlGrey waitForJavaScriptCondition:hasMetricsInternalsLinkScript];
+
+  [ChromeEarlGrey loadURL:metricsInternalsURL];
+  [ChromeEarlGrey waitForWebStateVisibleURL:metricsInternalsURL];
+  [ChromeEarlGrey waitForWebStateContainingText:"UMA Summary"];
+
+  // Verify chrome://metrics-internals is unlinked on chrome://chrome-urls and
+  // empty in an incognito tab even when internal debug pages are enabled.
+  [ChromeEarlGrey openNewIncognitoTab];
+  [ChromeEarlGrey loadURL:chromeURLsURL];
+  [ChromeEarlGrey waitForWebStateContainingText:"chrome://metrics-internals"];
+  base::Value hasIncognitoLink =
+      [ChromeEarlGrey evaluateJavaScript:hasMetricsInternalsLinkScript];
+  GREYAssertTrue(hasIncognitoLink.is_bool(), @"Expected boolean result.");
+  GREYAssertFalse(
+      hasIncognitoLink.GetBool(),
+      @"chrome://metrics-internals should not be linked in incognito");
+
+  [ChromeEarlGrey loadURL:metricsInternalsURL];
+  [ChromeEarlGrey waitForWebStateVisibleURL:metricsInternalsURL];
+  base::Value bodyText = [ChromeEarlGrey
+      evaluateJavaScript:@"document.body ? document.body.innerText : ''"];
+  GREYAssertTrue(bodyText.is_string(), @"Expected string result.");
+  GREYAssertEqualObjects(
+      @"", base::SysUTF8ToNSString(bodyText.GetString()),
+      @"chrome://metrics-internals should render empty in incognito");
 }
 
 @end

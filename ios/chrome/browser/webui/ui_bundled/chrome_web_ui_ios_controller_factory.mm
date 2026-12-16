@@ -166,7 +166,9 @@ WebUIIOSFactoryFunction GetWebUIIOSFactoryFunction(const GURL& url) {
     return &NewWebUIIOS<ManagementUI>;
   }
   if (url_host == kChromeUIMetricsInternalsHost) {
-    return &NewWebUIIOS<MetricsInternalsUI>;
+    return InternalDebugPagesEnabled()
+               ? &NewWebUIIOS<MetricsInternalsUI>
+               : &NewWebUIIOS<InternalDebugPagesDisabledUI>;
   }
   if (url_host == kChromeUINTPTilesInternalsHost) {
     return &NewWebUIIOS<NTPTilesInternalsUI>;

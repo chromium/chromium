@@ -26,6 +26,14 @@
 MetricsInternalsUI::MetricsInternalsUI(web::WebUIIOS* web_ui,
                                        const std::string& host)
     : web::WebUIIOSController(web_ui, host) {
+  ProfileIOS* profile = ProfileIOS::FromWebUIIOS(web_ui);
+  CHECK(profile);
+  // chrome://metrics-internals exposes browser-global metrics/variations state
+  // and controls that must not be reachable from off-the-record profiles.
+  if (profile->IsOffTheRecord()) {
+    return;
+  }
+
   // Set up the chrome://metrics-internals source.
   web::WebUIIOSDataSource* source =
       web::WebUIIOSDataSource::Create(kChromeUIMetricsInternalsHost);
@@ -37,8 +45,6 @@ MetricsInternalsUI::MetricsInternalsUI(web::WebUIIOS* web_ui,
   source->AddResourcePaths(kMetricsInternalsResources);
   source->SetDefaultResource(IDR_METRICS_INTERNALS_METRICS_INTERNALS_HTML);
 
-  ProfileIOS* profile = ProfileIOS::FromWebUIIOS(web_ui);
-  CHECK(profile);
   const bool show_names = ShouldShowMetricsInternalsTrialNames(*profile);
   const bool can_modify = CanModifyMetricsInternals(*profile);
   web_ui->AddMessageHandler(std::make_unique<MetricsInternalsHandler>());

@@ -219,6 +219,7 @@ source_set("eg2_tests") {
     "//components/policy/test_support",
     "//components/strings",
     "//components/version_info",
+    "//components/webui/chrome_urls",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/authentication/test:eg_test_support+eg2",
     "//ios/chrome/browser/download/ui:test_util",
@@ -251,6 +252,32 @@ source_set("eg_test_support+eg2") {
     "//ios/chrome/test/earl_grey:eg_test_support+eg2",
     "//ios/components/webui:url_constants",
     "//ios/testing/earl_grey:eg_test_support+eg2",
+    "//url",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [
+    "chrome_urls/chrome_urls_handler_unittest.mm",
+    "chrome_web_ui_ios_controller_factory_unittest.mm",
+  ]
+  deps = [
+    ":coordinator",
+    ":webui_internal",
+    "//base",
+    "//base/test:test_support",
+    "//components/prefs",
+    "//components/webui/chrome_urls",
+    "//components/webui/chrome_urls/mojom:mojo_bindings",
+    "//ios/chrome/browser/shared/model/application_context",
+    "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/chrome/browser/shared/model/url:constants",
+    "//ios/chrome/test:test_support",
+    "//ios/components/webui:url_constants",
+    "//ios/web/public/test",
+    "//mojo/public/cpp/bindings",
+    "//testing/gtest",
     "//url",
   ]
 }
