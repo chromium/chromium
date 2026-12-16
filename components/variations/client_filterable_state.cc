@@ -87,6 +87,12 @@ base::flat_set<std::string> ClientFilterableState::EnterpriseGroups() const {
   return enterprise_groups_.value();
 }
 
+void ClientFilterableState::EvaluateLazyCallbacks() {
+  IsEnterprise();
+  GoogleGroups();
+  EnterpriseGroups();
+}
+
 // static
 Study::Platform ClientFilterableState::GetCurrentPlatform() {
   const std::string forced_platform =

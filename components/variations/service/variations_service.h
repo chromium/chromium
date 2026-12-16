@@ -502,6 +502,10 @@ class VariationsService
   void PerformSimulationWithVersion(const VariationsSeed& seed,
                                     const base::Version& version);
 
+  // Offloads `PerformSimulationWithVersion()` onto a background thread pool.
+  void PerformSimulationOffThreadWithVersion(VariationsSeed seed,
+                                             const base::Version& version);
+
   struct RuntimeMutableChanges {
     RuntimeMutableChanges();
     RuntimeMutableChanges(RuntimeMutableChanges&&);
@@ -635,6 +639,11 @@ class VariationsService
 
   SEQUENCE_CHECKER(sequence_checker_);
 
+  // Used for off-thread seed simulation replies so starting a new simulation
+  // invalidates any stale in-flight reply without affecting seed fetches.
+  base::WeakPtrFactory<VariationsService> simulation_weak_ptr_factory_{this};
+
+  // Must remain the last member so weak pointers are invalidated first.
   base::WeakPtrFactory<VariationsService> weak_ptr_factory_{this};
 };
 

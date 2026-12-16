@@ -181,8 +181,8 @@ class COMPONENT_EXPORT(VARIATIONS) VariationsSeedStore {
   // dates remain isolated and unaffected by untrusted HTTP date omissions.
   // Virtual for testing.
   virtual void StoreSafeSeed(base::OnceCallback<void(bool)> done_callback,
-                             const std::string& seed_data,
-                             const std::string& base64_seed_signature,
+                             std::string seed_data,
+                             std::string base64_seed_signature,
                              int seed_milestone,
                              const ClientFilterableState& client_state,
                              base::Time seed_fetch_time);
@@ -495,7 +495,8 @@ class COMPONENT_EXPORT(VARIATIONS) VariationsSeedStore {
   // Updates the safe seed with validated data.
   void StoreValidatedSafeSeed(
       base::OnceCallback<void(StoreSeedResult)> done_callback,
-      ValidatedSeed seed,
+      std::string seed_data,
+      std::string base64_seed_signature,
       int seed_milestone,
       base::Time reference_date,
       std::string session_consistency_country,
@@ -504,6 +505,25 @@ class COMPONENT_EXPORT(VARIATIONS) VariationsSeedStore {
       base::Time seed_fetch_time,
       SeedReaderWriter::ReadSeedDataResult safe_seed_read_result,
       SeedReaderWriter::ReadSeedDataResult latest_seed_read_result);
+
+  struct SafeSeedValidationResult;
+
+  // Validates `seed_data` and `base64_seed_signature` for a safe seed.
+  [[nodiscard]] static SafeSeedValidationResult ValidateSafeSeedBytes(
+      std::string seed_data,
+      std::string base64_seed_signature,
+      bool signature_verification_enabled,
+      bool legacy_key_distrusted);
+
+  // Continues storing the safe seed on the UI thread after validation.
+  void OnSafeSeedValidated(base::OnceCallback<void(bool)> done_callback,
+                           int seed_milestone,
+                           base::Time reference_date,
+                           std::string session_consistency_country,
+                           std::string permanent_consistency_country,
+                           std::string locale,
+                           base::Time seed_fetch_time,
+                           SafeSeedValidationResult validation);
 
   // Processes seed data (decompression, parsing and signature verification).
   // This is meant to be called on a background thread in the case of periodic

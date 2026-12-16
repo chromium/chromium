@@ -5,6 +5,7 @@
 #include "components/variations/variations_seed_store.h"
 
 #include <memory>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>
@@ -21,6 +22,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/metrics/field_trial.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
@@ -51,6 +53,7 @@
 #include "components/variations/proto/study.pb.h"
 #include "components/variations/proto/variations_seed.pb.h"
 #include "components/variations/seed_reader_writer.h"
+#include "components/variations/variations_features.h"
 #include "components/variations/variations_safe_seed_store.h"
 #include "components/variations/variations_switches.h"
 #include "components/variations/variations_test_utils.h"
@@ -2948,6 +2951,18 @@ TEST_F(LoadSafeSeedDataSeedFilesGroupTest,
     seed_store->StoreSafeSeed(promotion.GetCallback(), data_a, "", 1,
                               *client_state, base::Time::Now());
     ASSERT_FALSE(promotion.IsReady());
+    // Wait for off-thread validation to post back so `safe`'s coalesced startup
+    // read holds both the download and promotion callbacks concurrently before
+    // `safe_tasks` executes.
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    base::RunLoop flush_ui_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, flush_ui_loop.QuitClosure());
+    flush_ui_loop.Run();
+    safe_tasks->RunPendingTasks();
+    ASSERT_TRUE(base::test::RunUntil([&] {
+      return promotion.IsReady() || safe_tasks->NumPendingTasks() > 0u;
+    }));
     safe_tasks->RunPendingTasks();
     ASSERT_TRUE(download.Get<0>());
     ASSERT_TRUE(promotion.Get());
@@ -3020,6 +3035,8 @@ TEST_F(LoadSafeSeedDataSeedFilesGroupTest,
     base::test::TestFuture<bool> promotion;
     seed_store->StoreSafeSeed(promotion.GetCallback(), data_a, "", 1,
                               *client_state, base::Time::Now());
+    ASSERT_TRUE(base::test::RunUntil(
+        [&] { return safe_tasks->NumPendingTasks() == 1u; }));
     safe_tasks->RunPendingTasks();
     ASSERT_TRUE(base::test::RunUntil(
         [&] { return latest_tasks->NumPendingTasks() == 1u; }));
@@ -5318,6 +5335,131 @@ TEST_F(VariationsSeedStoreHybridSignatureTest,
                                         1);
     expect_no_early_feature_access();
   }
+}
+
+class OffThreadSafeSeedStoreTest : public SeedStoreGroupTestBase {
+ public:
+  OffThreadSafeSeedStoreTest()
+      : SeedStoreGroupTestBase(kSafeSeedFieldsPrefs, kSeedFilesGroup) {}
+  ~OffThreadSafeSeedStoreTest() override = default;
+};
+
+TEST_F(OffThreadSafeSeedStoreTest, StoresValidSafeSeedOffThread) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kOffThreadVariationsSeedPostProcessing);
+
+  std::unique_ptr<ClientFilterableState> client_state =
+      CreateTestClientFilterableState();
+  const base::Time expected_reference_date =
+      base::GetBuildTime() + base::Days(1);
+  client_state->reference_date = expected_reference_date;
+  TestVariationsSeedStore seed_store(&prefs_, temp_dir_.GetPath(),
+                                     /*signature_verification_needed=*/true);
+  seed_store.SetSafeSeedReaderWriterForTesting(std::move(seed_reader_writer_));
+
+  std::string expected_seed;
+  ASSERT_TRUE(base::Base64Decode(TestSeedData().base64_uncompressed_data,
+                                 &expected_seed));
+  const std::string expected_signature = TestSeedData().base64_signature;
+
+  base::HistogramTester histogram_tester;
+  base::RunLoop run_loop;
+  bool store_seed_result = false;
+  seed_store.StoreSafeSeed(
+      base::BindLambdaForTesting([&store_seed_result, &run_loop](bool result) {
+        store_seed_result = result;
+        run_loop.Quit();
+      }),
+      expected_seed, expected_signature, /*seed_milestone=*/92, *client_state,
+      base::Time::Now() - base::Hours(1));
+  // Match SafeSeedManager::RecordSuccessfulFetch, which resets ActiveSeedState
+  // immediately after StoreSafeSeed() returns.
+  client_state.reset();
+  run_loop.Run();
+  timer_.Fire();
+  file_writer_thread_.FlushForTesting();
+  base::RunLoop flush_ui_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, flush_ui_loop.QuitClosure());
+  flush_ui_loop.Run();
+
+  ASSERT_TRUE(store_seed_result);
+  VariationsSeed loaded_seed;
+  std::unique_ptr<ClientFilterableState> loaded_client_state =
+      CreateTestClientFilterableState();
+  EXPECT_TRUE(
+      seed_store.LoadSafeSeedSync(&loaded_seed, loaded_client_state.get()));
+  EXPECT_EQ(expected_reference_date, loaded_client_state->reference_date);
+  histogram_tester.ExpectUniqueSample(
+      "Variations.SafeMode.StoreSafeSeed.Result", StoreSeedResult::kSuccess, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Variations.SafeMode.StoreSafeSeed.SignatureValidity",
+      VerifySignatureResult::kValidSignature, 1);
+}
+
+TEST_F(OffThreadSafeSeedStoreTest, RejectsInvalidSafeSeedOffThread) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kOffThreadVariationsSeedPostProcessing);
+
+  const std::string expected_signature = "existing_signature";
+  prefs_.SetString(prefs::kVariationsSafeSeedSignature, expected_signature);
+  std::unique_ptr<ClientFilterableState> client_state =
+      CreateTestClientFilterableState();
+
+  TestVariationsSeedStore seed_store(&prefs_, temp_dir_.GetPath(),
+                                     /*signature_verification_needed=*/true);
+  seed_store.SetSafeSeedReaderWriterForTesting(std::move(seed_reader_writer_));
+
+  base::HistogramTester histogram_tester;
+  base::RunLoop run_loop;
+  bool store_seed_result = true;
+  seed_store.StoreSafeSeed(
+      base::BindLambdaForTesting([&store_seed_result, &run_loop](bool result) {
+        store_seed_result = result;
+        run_loop.Quit();
+      }),
+      "corrupt_seed_bytes", TestSeedData().base64_signature,
+      /*seed_milestone=*/92, *client_state, base::Time::Now());
+  run_loop.Run();
+
+  EXPECT_FALSE(store_seed_result);
+  EXPECT_FALSE(timer_.IsRunning());
+  EXPECT_EQ(prefs_.GetString(prefs::kVariationsSafeSeedSignature),
+            expected_signature);
+  histogram_tester.ExpectUniqueSample(
+      "Variations.SafeMode.StoreSafeSeed.Result", StoreSeedResult::kFailedParse,
+      1);
+}
+
+TEST_F(OffThreadSafeSeedStoreTest,
+       DestroyingStoreCancelsPendingSafeSeedValidation) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kOffThreadVariationsSeedPostProcessing);
+
+  std::unique_ptr<ClientFilterableState> client_state =
+      CreateTestClientFilterableState();
+  auto seed_store = std::make_unique<TestVariationsSeedStore>(
+      &prefs_, temp_dir_.GetPath(), /*signature_verification_needed=*/true);
+  seed_store->SetSafeSeedReaderWriterForTesting(std::move(seed_reader_writer_));
+
+  std::string expected_seed;
+  ASSERT_TRUE(base::Base64Decode(TestSeedData().base64_uncompressed_data,
+                                 &expected_seed));
+
+  bool callback_called = false;
+  seed_store->StoreSafeSeed(
+      base::BindLambdaForTesting(
+          [&callback_called](bool) { callback_called = true; }),
+      expected_seed, TestSeedData().base64_signature, /*seed_milestone=*/92,
+      *client_state, base::Time::Now());
+  seed_store.reset();
+
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  base::RunLoop flush_ui_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, flush_ui_loop.QuitClosure());
+  flush_ui_loop.Run();
+  EXPECT_FALSE(callback_called);
 }
 
 }  // namespace variations

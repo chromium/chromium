@@ -8,6 +8,7 @@
 
 #include <array>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -19,7 +20,11 @@
 #include "base/command_line.h"
 #include "base/containers/span.h"
 #include "base/debug/dump_without_crashing.h"
+#include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -37,6 +42,7 @@
 #include "components/variations/pref_names.h"
 #include "components/variations/proto/variations_seed.pb.h"
 #include "components/variations/seed_reader_writer.h"
+#include "components/variations/variations_features.h"
 #include "components/variations/variations_safe_seed_store.h"
 #include "components/variations/variations_switches.h"
 #include "components/version_info/version_info.h"
@@ -946,16 +952,19 @@ bool VariationsSeedStore::LoadSafeSeedSync(
   return true;
 }
 
+struct VariationsSeedStore::SafeSeedValidationResult {
+  StoreSeedResult result;
+  std::string seed_data;
+  std::string base64_seed_signature;
+};
+
 void VariationsSeedStore::StoreSafeSeed(
     base::OnceCallback<void(bool)> done_callback,
-    const std::string& seed_data,
-    const std::string& base64_seed_signature,
+    std::string seed_data,
+    std::string base64_seed_signature,
     int seed_milestone,
     const ClientFilterableState& client_state,
     base::Time seed_fetch_time) {
-  ValidatedSeed seed;
-  // TODO(crbug.com/40839193): See if we can avoid calling this on the UI
-  // thread.
   const bool legacy_key_distrusted =
       local_state_->GetBoolean(prefs::kVariationsLegacySeedKeyDistrusted);
   if (signature_verification_enabled_on_receive_ && legacy_key_distrusted &&
@@ -968,11 +977,61 @@ void VariationsSeedStore::StoreSafeSeed(
     std::move(done_callback).Run(false);
     return;
   }
+
+  if (base::FeatureList::IsEnabled(kOffThreadVariationsSeedPostProcessing)) {
+    base::ThreadPool::PostTaskAndReplyWithResult(
+        FROM_HERE, {base::TaskPriority::USER_VISIBLE},
+        base::BindOnce(&VariationsSeedStore::ValidateSafeSeedBytes,
+                       std::move(seed_data), std::move(base64_seed_signature),
+                       signature_verification_enabled_on_receive_,
+                       legacy_key_distrusted),
+        base::BindOnce(&VariationsSeedStore::OnSafeSeedValidated,
+                       weak_ptr_factory_.GetWeakPtr(), std::move(done_callback),
+                       seed_milestone, client_state.reference_date,
+                       client_state.session_consistency_country,
+                       client_state.permanent_consistency_country,
+                       client_state.locale, seed_fetch_time));
+    return;
+  }
+
+  ValidatedSeed seed;
   StoreSeedResult validation_result = ValidateSeedBytes(
       seed_data, base64_seed_signature, SeedType::SAFE,
       signature_verification_enabled_on_receive_, legacy_key_distrusted, &seed);
-  if (validation_result != StoreSeedResult::kSuccess) {
-    RecordStoreSafeSeedResult(validation_result);
+  OnSafeSeedValidated(
+      std::move(done_callback), seed_milestone, client_state.reference_date,
+      client_state.session_consistency_country,
+      client_state.permanent_consistency_country, client_state.locale,
+      seed_fetch_time,
+      SafeSeedValidationResult{validation_result, std::move(seed.seed_data),
+                               std::move(seed.base64_seed_signature)});
+}
+
+// static
+VariationsSeedStore::SafeSeedValidationResult
+VariationsSeedStore::ValidateSafeSeedBytes(std::string seed_data,
+                                           std::string base64_seed_signature,
+                                           bool signature_verification_enabled,
+                                           bool legacy_key_distrusted) {
+  ValidatedSeed seed;
+  StoreSeedResult validation_result = ValidateSeedBytes(
+      seed_data, base64_seed_signature, SeedType::SAFE,
+      signature_verification_enabled, legacy_key_distrusted, &seed);
+  return {validation_result, std::move(seed.seed_data),
+          std::move(seed.base64_seed_signature)};
+}
+
+void VariationsSeedStore::OnSafeSeedValidated(
+    base::OnceCallback<void(bool)> done_callback,
+    int seed_milestone,
+    base::Time reference_date,
+    std::string session_consistency_country,
+    std::string permanent_consistency_country,
+    std::string locale,
+    base::Time seed_fetch_time,
+    SafeSeedValidationResult validation) {
+  if (validation.result != StoreSeedResult::kSuccess) {
+    RecordStoreSafeSeedResult(validation.result);
     std::move(done_callback).Run(false);
     return;
   }
@@ -985,9 +1044,10 @@ void VariationsSeedStore::StoreSafeSeed(
       &VariationsSeedStore::StoreValidatedSafeSeed,
       weak_ptr_factory_.GetWeakPtr(),
       /*done_callback=*/std::move(on_validated_safe_seed_stored_cb),
-      std::move(seed), seed_milestone, client_state.reference_date,
-      client_state.session_consistency_country,
-      client_state.permanent_consistency_country, client_state.locale,
+      std::move(validation.seed_data),
+      std::move(validation.base64_seed_signature), seed_milestone,
+      reference_date, std::move(session_consistency_country),
+      std::move(permanent_consistency_country), std::move(locale),
       seed_fetch_time);
 
   // Read both seeds and call VariationsSeedStore::StoreValidatedSafeSeed()
@@ -1639,7 +1699,8 @@ void VariationsSeedStore::StoreValidatedSeed(
 
 void VariationsSeedStore::StoreValidatedSafeSeed(
     base::OnceCallback<void(StoreSeedResult)> done_callback,
-    ValidatedSeed seed,
+    std::string seed_data,
+    std::string base64_seed_signature,
     int seed_milestone,
     base::Time reference_date,
     std::string session_consistency_country,
@@ -1662,8 +1723,8 @@ void VariationsSeedStore::StoreValidatedSafeSeed(
   // 4. The client is promoting seed B to safe seed.
   const SeedInfo latest_seed_info = seed_reader_writer_->GetSeedInfo();
   if (safe_seed_read_result.result == LoadSeedResult::kSuccess &&
-      (safe_seed_read_result.seed_data != seed.seed_data ||
-       safe_seed_read_result.signature != seed.base64_seed_signature) &&
+      (safe_seed_read_result.seed_data != seed_data ||
+       safe_seed_read_result.signature != base64_seed_signature) &&
       seed_reader_writer_->IsIdenticalToSafeSeedSentinel()) {
     StoreSeedResult store_result =
         seed_reader_writer_->StoreValidatedSeedInfo(ValidatedSeedInfo{
@@ -1682,8 +1743,8 @@ void VariationsSeedStore::StoreValidatedSafeSeed(
   {
     StoreSeedResult store_result =
         safe_seed_store_->SetCompressedSeed(ValidatedSeedInfo{
-            .seed_data = seed.seed_data,
-            .signature = seed.base64_seed_signature,
+            .seed_data = seed_data,
+            .signature = base64_seed_signature,
             .milestone = seed_milestone,
             .seed_date = reference_date,
             .client_fetch_time = seed_fetch_time,
@@ -1703,8 +1764,8 @@ void VariationsSeedStore::StoreValidatedSafeSeed(
   // As a space optimization, overwrite the stored latest seed data with an
   // alias to the safe seed, if both the contents and signature are identical.
   if (latest_seed_read_result.result == LoadSeedResult::kSuccess &&
-      latest_seed_read_result.seed_data == seed.seed_data &&
-      latest_seed_read_result.signature == seed.base64_seed_signature) {
+      latest_seed_read_result.seed_data == seed_data &&
+      latest_seed_read_result.signature == base64_seed_signature) {
     StoreSeedResult store_result =
         seed_reader_writer_->StoreValidatedSeedInfo(ValidatedSeedInfo{
             .seed_data = kIdenticalToSafeSeedSentinel,

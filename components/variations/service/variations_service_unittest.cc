@@ -19,13 +19,17 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/runtime_field_trial_overrides.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
@@ -58,6 +62,7 @@
 #include "components/variations/study_filtering.h"
 #include "components/variations/variations_associated_data.h"
 #include "components/variations/variations_crash_keys.h"
+#include "components/variations/variations_features.h"
 #include "components/variations/variations_layers.h"
 #include "components/variations/variations_seed_processor.h"
 #include "components/variations/variations_seed_simulator.h"
@@ -138,7 +143,12 @@ class TestVariationsServiceClient : public VariationsServiceClient {
   ~TestVariationsServiceClient() override = default;
 
   // VariationsServiceClient:
-  base::Version GetVersionForSimulation() override { return base::Version(); }
+  base::Version GetVersionForSimulation() override {
+    return version_for_simulation_;
+  }
+  void set_version_for_simulation(const base::Version& version) {
+    version_for_simulation_ = version;
+  }
   scoped_refptr<network::SharedURLLoaderFactory> GetURLLoaderFactory()
       override {
     return test_shared_loader_factory_;
@@ -158,7 +168,28 @@ class TestVariationsServiceClient : public VariationsServiceClient {
     *parameter = restrict_parameter_;
     return true;
   }
-  bool IsEnterprise() override { return false; }
+  bool IsEnterprise() override {
+    if (ui_task_runner_) {
+      EXPECT_TRUE(ui_task_runner_->RunsTasksInCurrentSequence());
+    }
+    ++is_enterprise_call_count_;
+    return false;
+  }
+  bool IsChromeEnterpriseCoreSupported() override {
+    if (ui_task_runner_) {
+      EXPECT_TRUE(ui_task_runner_->RunsTasksInCurrentSequence());
+    }
+    ++enterprise_groups_call_count_;
+    return false;
+  }
+  void set_ui_task_runner(
+      scoped_refptr<base::SequencedTaskRunner> ui_task_runner) {
+    ui_task_runner_ = std::move(ui_task_runner);
+  }
+  int is_enterprise_call_count() const { return is_enterprise_call_count_; }
+  int enterprise_groups_call_count() const {
+    return enterprise_groups_call_count_;
+  }
 
   void set_restrict_parameter(const std::string& value) {
     restrict_parameter_ = value;
@@ -223,6 +254,7 @@ class TestVariationsServiceClient : public VariationsServiceClient {
   int clear_native_seed_call_count() const {
     return clear_native_seed_call_count_;
   }
+
  private:
   // VariationsServiceClient:
   version_info::Channel GetChannel() override { return channel_; }
@@ -239,6 +271,10 @@ class TestVariationsServiceClient : public VariationsServiceClient {
   metrics::MetricsService::RotateUmaLogResult rotate_uma_log_result_ =
       metrics::MetricsService::RotateUmaLogResult::kSuccess;
   bool should_delay_runtime_mutability_ = false;
+  base::Version version_for_simulation_;
+  scoped_refptr<base::SequencedTaskRunner> ui_task_runner_;
+  int is_enterprise_call_count_ = 0;
+  int enterprise_groups_call_count_ = 0;
   raw_ptr<network_time::NetworkTimeTracker> network_time_tracker_ = nullptr;
 };
 
@@ -288,6 +324,7 @@ class TestVariationsService : public VariationsService {
   base::Time stored_date() const { return stored_date_; }
 
   bool CallMaybeRetryOverHTTP() { return CallMaybeRetryOverHTTPForTesting(); }
+  using VariationsService::OnSeedStoreResult;
   void SimulateAndApplyRuntimeMutableChanges(VariationsSeed seed) override {
     runtime_simulation_called_ = true;
     VariationsService::SimulateAndApplyRuntimeMutableChanges(std::move(seed));
@@ -5098,6 +5135,213 @@ TEST_F(VariationsServiceTest,
   service.DoActualFetch();
   EXPECT_THAT(intercepted_headers.GetHeader("X-Seed-Key-Ids"),
               ::testing::Optional(std::string("1,2,3")));
+}
+
+TEST_F(VariationsServiceTest,
+       SimulateSeedStudiesOffThread_NotifiesObserverOnKillSwitch) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({kOffThreadVariationsSeedPostProcessing},
+                                {kVariationsRuntimeMutability});
+
+  TestVariationsService service(
+      std::make_unique<web_resource::TestRequestAllowedNotifier>(
+          &prefs_, network_tracker_),
+      &prefs_, GetMetricsStateManager(), /*use_secure_url=*/true);
+  service.client()->set_version_for_simulation(version_info::GetVersion());
+  service.client()->set_ui_task_runner(
+      base::SequencedTaskRunner::GetCurrentDefault());
+
+  scoped_refptr<base::FieldTrial> active_trial =
+      base::FieldTrialList::CreateFieldTrial("KillSwitchStudy", "Enabled");
+  ASSERT_TRUE(active_trial);
+  active_trial->Activate();
+
+  VariationsSeed seed;
+  Study* study = seed.add_study();
+  study->set_name("KillSwitchStudy");
+  study->set_consistency(Study::PERMANENT);
+  study->set_default_experiment_name("Default");
+  study->mutable_filter()->add_platform(
+      ClientFilterableState::GetCurrentPlatform());
+  study->mutable_filter()->set_is_enterprise(false);
+  base::DictValue google_groups;
+  google_groups.Set("Profile 1", base::ListValue().Append("123"));
+  prefs_.SetDict(prefs::kVariationsGoogleGroups, std::move(google_groups));
+  study->mutable_filter()->add_google_group(123);
+  Study_Experiment* default_exp = study->add_experiment();
+  default_exp->set_name("Default");
+  default_exp->set_probability_weight(100);
+  Study_Experiment* killed_exp = study->add_experiment();
+  killed_exp->set_name("Enabled");
+  killed_exp->set_probability_weight(0);
+  killed_exp->set_type(Study_Experiment_Type_KILL_CRITICAL);
+
+  TestVariationsServiceObserver observer;
+  service.AddObserver(&observer);
+
+  service.OnSeedStoreResult(/*is_delta_compressed=*/false,
+                            /*store_success=*/true, std::move(seed));
+  EXPECT_EQ(1, service.client()->is_enterprise_call_count());
+  EXPECT_EQ(1, service.client()->enterprise_groups_call_count());
+  EXPECT_EQ(0, observer.crticial_changes_notified());
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&] { return observer.crticial_changes_notified() == 1; }));
+  service.RemoveObserver(&observer);
+}
+
+TEST_F(VariationsServiceTest,
+       SimulateSeedStudiesOffThread_WorksWithRuntimeMutabilityEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  auto feature_list = std::make_unique<base::FeatureList>();
+  feature_list->InitFromCommandLine(
+      "OffThreadVariationsSeedPostProcessing,VariationsRuntimeMutability",
+      /*disable_features=*/"");
+  feature_list->EnableRuntimeMutability(
+      kTestRuntimeFeatureA,
+      /*pre_mutation_callback=*/
+      base::FeatureList::OnRuntimeMutableFeatureStateChangedCallback(),
+      /*post_mutation_callback=*/
+      base::FeatureList::OnRuntimeMutableFeatureStateChangedCallback());
+  scoped_feature_list.InitWithFeatureList(std::move(feature_list));
+  ASSERT_TRUE(base::FeatureList::IsEnabled(kTestRuntimeFeatureA));
+
+  TestVariationsService service(
+      std::make_unique<web_resource::TestRequestAllowedNotifier>(
+          &prefs_, network_tracker_),
+      &prefs_, GetMetricsStateManager(), /*use_secure_url=*/true);
+  service.client()->set_version_for_simulation(version_info::GetVersion());
+
+  scoped_refptr<base::FieldTrial> active_trial =
+      base::FieldTrialList::CreateFieldTrial("KillSwitchStudy", "Enabled");
+  ASSERT_TRUE(active_trial);
+  active_trial->Activate();
+
+  VariationsSeed seed = CreateTestRuntimeMutableSeed(
+      "RuntimeStudy", "Group1", {}, {kTestRuntimeFeatureA.name});
+  Study* kill_study = seed.add_study();
+  kill_study->set_name("KillSwitchStudy");
+  kill_study->set_consistency(Study::PERMANENT);
+  kill_study->set_default_experiment_name("Default");
+  Study_Experiment* default_exp = kill_study->add_experiment();
+  default_exp->set_name("Default");
+  default_exp->set_probability_weight(100);
+  Study_Experiment* killed_exp = kill_study->add_experiment();
+  killed_exp->set_name("Enabled");
+  killed_exp->set_probability_weight(0);
+  killed_exp->set_type(Study_Experiment_Type_KILL_BEST_EFFORT);
+
+  TestVariationsServiceObserver observer;
+  service.AddObserver(&observer);
+
+  service.OnSeedStoreResult(/*is_delta_compressed=*/false,
+                            /*store_success=*/true, std::move(seed));
+  EXPECT_TRUE(service.runtime_simulation_called());
+  EXPECT_FALSE(base::FeatureList::IsEnabled(kTestRuntimeFeatureA));
+  EXPECT_EQ(0, observer.best_effort_changes_notified());
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&] { return observer.best_effort_changes_notified() == 1; }));
+  service.RemoveObserver(&observer);
+}
+
+TEST_F(VariationsServiceTest,
+       SimulateSeedStudiesOffThread_SupersedesOlderSimulation) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({kOffThreadVariationsSeedPostProcessing},
+                                {kVariationsRuntimeMutability});
+
+  TestVariationsService service(
+      std::make_unique<web_resource::TestRequestAllowedNotifier>(
+          &prefs_, network_tracker_),
+      &prefs_, GetMetricsStateManager(), /*use_secure_url=*/true);
+  service.client()->set_version_for_simulation(version_info::GetVersion());
+
+  scoped_refptr<base::FieldTrial> active_trial =
+      base::FieldTrialList::CreateFieldTrial("KillSwitchStudy", "Enabled");
+  ASSERT_TRUE(active_trial);
+  active_trial->Activate();
+
+  auto make_kill_seed = [](Study_Experiment_Type kill_type) {
+    VariationsSeed seed;
+    Study* study = seed.add_study();
+    study->set_name("KillSwitchStudy");
+    study->set_consistency(Study::PERMANENT);
+    study->set_default_experiment_name("Default");
+    Study_Experiment* default_exp = study->add_experiment();
+    default_exp->set_name("Default");
+    default_exp->set_probability_weight(100);
+    Study_Experiment* killed_exp = study->add_experiment();
+    killed_exp->set_name("Enabled");
+    killed_exp->set_probability_weight(0);
+    killed_exp->set_type(kill_type);
+    return seed;
+  };
+
+  TestVariationsServiceObserver observer;
+  service.AddObserver(&observer);
+
+  service.OnSeedStoreResult(
+      /*is_delta_compressed=*/false, /*store_success=*/true,
+      make_kill_seed(Study_Experiment_Type_KILL_BEST_EFFORT));
+  service.OnSeedStoreResult(
+      /*is_delta_compressed=*/false, /*store_success=*/true,
+      make_kill_seed(Study_Experiment_Type_KILL_CRITICAL));
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&] { return observer.crticial_changes_notified() == 1; }));
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_EQ(0, observer.best_effort_changes_notified());
+  service.RemoveObserver(&observer);
+}
+
+TEST_F(VariationsServiceTest,
+       SimulateSeedStudiesOffThread_DestroyingServiceCancelsSafely) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kOffThreadVariationsSeedPostProcessing);
+
+  auto service = std::make_unique<TestVariationsService>(
+      std::make_unique<web_resource::TestRequestAllowedNotifier>(
+          &prefs_, network_tracker_),
+      &prefs_, GetMetricsStateManager(), /*use_secure_url=*/true);
+  service->client()->set_version_for_simulation(version_info::GetVersion());
+
+  scoped_refptr<base::FieldTrial> active_trial =
+      base::FieldTrialList::CreateFieldTrial("KillSwitchStudy", "Enabled");
+  ASSERT_TRUE(active_trial);
+  active_trial->Activate();
+
+  VariationsSeed seed;
+  Study* study = seed.add_study();
+  study->set_name("KillSwitchStudy");
+  study->set_consistency(Study::PERMANENT);
+  study->set_default_experiment_name("Default");
+  Study_Experiment* default_exp = study->add_experiment();
+  default_exp->set_name("Default");
+  default_exp->set_probability_weight(100);
+  Study_Experiment* killed_exp = study->add_experiment();
+  killed_exp->set_name("Enabled");
+  killed_exp->set_probability_weight(0);
+  killed_exp->set_type(Study_Experiment_Type_KILL_CRITICAL);
+
+  TestVariationsServiceObserver observer;
+  service->AddObserver(&observer);
+
+  service->OnSeedStoreResult(/*is_delta_compressed=*/false,
+                             /*store_success=*/true, std::move(seed));
+  service->RemoveObserver(&observer);
+  service.reset();
+
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_EQ(0, observer.crticial_changes_notified());
 }
 
 }  // namespace variations

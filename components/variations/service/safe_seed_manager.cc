@@ -5,6 +5,7 @@
 #include "components/variations/service/safe_seed_manager.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "base/base_switches.h"
 #include "base/command_line.h"
@@ -125,15 +126,17 @@ void SafeSeedManager::RecordSuccessfulFetch(VariationsSeedStore* seed_store) {
   // not change while Chrome is running. Also, note that it's fine to do this
   // even if running in safe mode, as the saved seed in that case will just be
   // the existing safe seed.
-  const std::optional<ActiveSeedState>& active_seed_state =
-      GetActiveSeedState();
-  if (active_seed_state) {
-    seed_store->StoreSafeSeed(/*done_callback=*/base::DoNothing(),
-                              active_seed_state->seed_data,
-                              active_seed_state->base64_seed_signature,
-                              active_seed_state->seed_milestone,
-                              *active_seed_state->client_filterable_state,
-                              active_seed_state->seed_fetch_time);
+  if (active_seed_state_) {
+    // Move `seed_data` and `base64_seed_signature` right before resetting
+    // `active_seed_state_` so large uncompressed seeds are not copied on the
+    // UI thread.
+    seed_store->StoreSafeSeed(
+        /*done_callback=*/base::DoNothing(),
+        std::move(active_seed_state_->seed_data),
+        std::move(active_seed_state_->base64_seed_signature),
+        active_seed_state_->seed_milestone,
+        *active_seed_state_->client_filterable_state,
+        active_seed_state_->seed_fetch_time);
     // The active seed state is only needed for the first time this code path is
     // reached, so free up its memory once the data is no longer needed.
     active_seed_state_.reset();
@@ -173,10 +176,5 @@ SafeSeedManager::ActiveSeedState::ActiveSeedState(
       seed_fetch_time(seed_fetch_time) {}
 
 SafeSeedManager::ActiveSeedState::~ActiveSeedState() = default;
-
-const std::optional<SafeSeedManager::ActiveSeedState>&
-SafeSeedManager::GetActiveSeedState() const {
-  return active_seed_state_;
-}
 
 }  // namespace variations

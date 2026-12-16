@@ -120,6 +120,10 @@ struct COMPONENT_EXPORT(VARIATIONS) ClientFilterableState {
   // member of.
   base::flat_set<std::string> EnterpriseGroups() const;
 
+  // Evaluates all lazy callbacks so this instance can be safely read from a
+  // background sequence.
+  void EvaluateLazyCallbacks();
+
   static Study::Platform GetCurrentPlatform();
 
   // base::Version used in {min,max}_os_version filtering.
@@ -133,6 +137,10 @@ struct COMPONENT_EXPORT(VARIATIONS) ClientFilterableState {
   static std::string GetHardwareManufacturer();
 
  private:
+  // Any newly added lazy callback here must also be evaluated in
+  // `EvaluateLazyCallbacks()` so background-thread callers never invoke a
+  // UI-thread-bound callback.
+
   // Evaluating enterprise status negatively affects performance, so we only
   // evaluate it if needed (i.e. if a study is filtering by enterprise) and at
   // most once.

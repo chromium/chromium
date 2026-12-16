@@ -6,6 +6,7 @@
 #define COMPONENTS_VARIATIONS_SERVICE_SAFE_SEED_MANAGER_H_
 
 #include <optional>
+#include <string>
 
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
@@ -105,10 +106,10 @@ class SafeSeedManager {
     ~ActiveSeedState();
 
     // The serialized variations seed data.
-    const std::string seed_data;
+    std::string seed_data;
 
     // The base64-encoded signature for the seed data.
-    const std::string base64_seed_signature;
+    std::string base64_seed_signature;
 
     // The milestone with which the active seed was fetched.
     const int seed_milestone;
@@ -120,9 +121,6 @@ class SafeSeedManager {
     // client-side timestamp, never a server-provided timestamp.
     const base::Time seed_fetch_time;
   };
-
-  // Accessor for active_seed_state_.
-  const std::optional<ActiveSeedState>& GetActiveSeedState() const;
 
   // The pref service used to persist the variations seed. Weak reference; must
   // outlive |this| instance.

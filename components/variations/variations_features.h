@@ -25,6 +25,11 @@ BASE_DECLARE_FEATURE(kEnableExperimentOverlay);
 COMPONENT_EXPORT(VARIATIONS_FEATURES)
 BASE_DECLARE_FEATURE(kExperimentOverlayKillSwitch);
 
+// Moves safe-seed validation and next-session seed simulation off the UI thread
+// after storing a newly fetched variations seed.
+COMPONENT_EXPORT(VARIATIONS_FEATURES)
+BASE_DECLARE_FEATURE(kOffThreadVariationsSeedPostProcessing);
+
 namespace internal {
 
 // Add Variations Features here...

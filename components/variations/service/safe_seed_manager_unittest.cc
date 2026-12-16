@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "base/base_switches.h"
 #include "base/command_line.h"
@@ -63,13 +64,13 @@ class FakeSeedStore : public VariationsSeedStore {
   ~FakeSeedStore() override = default;
 
   void StoreSafeSeed(base::OnceCallback<void(bool)> done_callback,
-                     const std::string& seed_data,
-                     const std::string& base64_seed_signature,
+                     std::string seed_data,
+                     std::string base64_seed_signature,
                      int seed_milestone,
                      const ClientFilterableState& client_state,
                      base::Time seed_fetch_time) override {
-    seed_data_ = seed_data;
-    signature_ = base64_seed_signature;
+    seed_data_ = std::move(seed_data);
+    signature_ = std::move(base64_seed_signature);
     seed_milestone_ = seed_milestone;
     date_ = client_state.reference_date;
     locale_ = client_state.locale;
