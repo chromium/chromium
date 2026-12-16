@@ -495,6 +495,48 @@ button.chip {
   font-size: 12px;
 }
 
+/* Tab title truncates; the visibility pill always stays whole. The table
+ * sizes its columns to their content, so the title needs a width limit to
+ * truncate. */
+.tab-target {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tab-title {
+  flex: 0 1 auto;
+  max-width: 240px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-flag {
+  border-radius: 8px;
+  flex: none;
+  font-size: 11px;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.tab-flag.visible {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.tab-flag.hidden {
+  background: var(--err-bg);
+  color: var(--err);
+}
+
+.tab-flag.inactive {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
 @container page (max-width: 720px) {
   .arrow {
     display: none;

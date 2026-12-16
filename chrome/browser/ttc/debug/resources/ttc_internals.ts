@@ -13,7 +13,7 @@ import {exportWav, playRange} from './audio.js';
 import {BrowserProxy} from './browser_proxy.js';
 import {hasSession, markAllDirty, scheduleRender, sessionNowMs, setFrameCallback, state} from './state.js';
 import {AudioStream, Health, IssueCategory, IssueSeverity, ToolStatus} from './ttc_debug.mojom-webui.js';
-import type {AudioSegment, Issue, Snapshot, State, TimelineEvent, ToolCall, Turn} from './ttc_debug.mojom-webui.js';
+import type {AudioSegment, Issue, Snapshot, State, TabSnapshot, TimelineEvent, ToolCall, Turn} from './ttc_debug.mojom-webui.js';
 import {$, download, el, flash, formatClock, formatMs, kvTable, logError, num, toMs, TOOL_EFFECT_NAME, TOOL_STATUS_NAME, toolEffectText, TURN_STATUS_NAME} from './util.js';
 
 const HEALTH: Record<Health, string> = {
@@ -61,6 +61,9 @@ const TEXT_DROPPED = '(not recorded: the session\'s text limit was reached)';
 // plays, and how much it plays when the start of the speech is unknown.
 const TURN_AUDIO_PADDING_MS = 300;
 const FALLBACK_SPEECH_MS = 4000;
+// Title of the Target cell of a dispatched call that reported no tab.
+const NO_TARGET_TITLE = 'No target tab reported (browser-level tools, ' +
+    'get_screenshot and get_pointer don\'t act on a tab)';
 // How many of the most recent events the Events list shows.
 const MAX_LISTED_EVENTS = 400;
 // How close to the bottom (in pixels) a list counts as scrolled to the end.
@@ -366,6 +369,26 @@ function renderProblems() {
 // ---------------------------------------------------------------------------
 // Tool calls
 
+// The record has no id for a tab that it doesn't know.
+function tabName(tab: TabSnapshot): string {
+  return tab.tabId !== null ? `tab ${tab.tabId}` : 'unknown tab';
+}
+
+function describeTab(tab: TabSnapshot|null): HTMLElement|null {
+  if (!tab) {
+    return null;
+  }
+  const flag = !tab.visible ?
+      el('span', {className: 'tab-flag hidden'}, 'not visible') :
+      !tab.activeInWindow ?
+      el('span', {className: 'tab-flag inactive'}, 'not active') :
+      el('span', {className: 'tab-flag visible'}, 'visible');
+  const name = tab.title || tab.url || tabName(tab);
+  return el(
+      'span', {className: 'tab-target', title: `${name}\n${tab.url}`},
+      el('span', {className: 'tab-title'}, name), flag);
+}
+
 function toolIssues(call: ToolCall): Issue[] {
   return [...state.issues.values()].filter(
       issue => issue.toolCallId === call.id);
@@ -424,6 +447,13 @@ function renderToolCalls() {
         el('td', {}, el('b', {}, call.name || '?')),
         el('td', {className: 'args', title: callText(call, call.argumentsJson)},
            callText(call, call.argumentsJson)),
+        el('td', {
+          className: 'target',
+          title: !call.targetBefore && call.dispatchedTime !== null ?
+              NO_TARGET_TITLE :
+              '',
+        },
+           describeTab(call.targetBefore) ?? '—'),
         el('td', {
           className: `status-${TOOL_STATUS_NAME[call.status]}`,
           title: call.resultMessage,
