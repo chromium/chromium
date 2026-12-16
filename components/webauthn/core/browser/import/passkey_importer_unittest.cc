@@ -16,6 +16,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
+#include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "components/webauthn/core/browser/import/import_processing_result.h"
 #include "components/webauthn/core/browser/import/passkey_import_candidate.h"
 #include "components/webauthn/core/browser/passkey_model_utils.h"
@@ -40,6 +41,7 @@ using ::testing::UnorderedElementsAre;
 constexpr char kRpId[] = "example.com";
 constexpr char kUserId[] = "user_id";
 constexpr char kUserId2[] = "user_id2";
+constexpr int kTestTrustedVaultKeyVersion = 7;
 
 std::vector<uint8_t> ToByteVector(std::string_view str) {
   return base::ToVector(base::as_byte_span(str));
@@ -47,6 +49,11 @@ std::vector<uint8_t> ToByteVector(std::string_view str) {
 
 std::vector<uint8_t> TestTrustedVaultKey() {
   return std::vector<uint8_t>(32, 0);
+}
+
+trusted_vault::TrustedVaultKeyAndVersion TestTrustedVaultKeyAndVersion() {
+  return trusted_vault::TrustedVaultKeyAndVersion(TestTrustedVaultKey(),
+                                                  kTestTrustedVaultKeyVersion);
 }
 
 sync_pb::WebauthnCredentialSpecifics CreateSpecifics(
@@ -86,7 +93,8 @@ class PasskeyImporterTest : public testing::Test {
   ImportProcessingResult StartImport(
       std::vector<PasskeyImportCandidate> passkeys) {
     base::test::TestFuture<const ImportProcessingResult&> future;
-    passkey_importer_->StartImport(std::move(passkeys), TestTrustedVaultKey(),
+    passkey_importer_->StartImport(std::move(passkeys),
+                                   TestTrustedVaultKeyAndVersion(),
                                    future.GetCallback());
     return future.Get();
   }
@@ -592,6 +600,8 @@ TEST_F(PasskeyImporterTest, PreservesAllCandidateFieldsInStoredSpecifics) {
   EXPECT_EQ(stored.rp_id(), candidate.rp_id);
   EXPECT_EQ(stored.user_name(), candidate.user_name);
   EXPECT_EQ(stored.user_display_name(), candidate.user_display_name);
+  EXPECT_TRUE(stored.has_key_version());
+  EXPECT_EQ(stored.key_version(), kTestTrustedVaultKeyVersion);
 
   sync_pb::WebauthnCredentialSpecifics_Encrypted decrypted;
   EXPECT_TRUE(passkey_model_utils::DecryptWebauthnCredentialSpecificsData(

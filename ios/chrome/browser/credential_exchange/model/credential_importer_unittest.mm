@@ -24,6 +24,7 @@
 #import "components/password_manager/core/browser/password_manager_test_utils.h"
 #import "components/password_manager/core/browser/password_store/test_password_store.h"
 #import "components/password_manager/core/browser/ui/saved_passwords_presenter.h"
+#import "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #import "components/trusted_vault/trusted_vault_key_and_version.h"
 #import "components/webauthn/core/browser/import/imported_passkey_checker.h"
 #import "components/webauthn/core/browser/passkey_model_change.h"
@@ -647,6 +648,39 @@ TEST_F(CredentialImporterFidoExtensionsDisabledTest,
   EXPECT_FALSE(decrypted.has_hmac_secret());
   EXPECT_FALSE(decrypted.has_large_blob());
   EXPECT_FALSE(decrypted.has_large_blob_uncompressed_size());
+}
+
+// Tests that importing a passkey with multiple trusted vault keys encrypts it
+// with the newest key and records its `key_version`.
+TEST_F(CredentialImporterTest, ImportsPasskeyWithNewestTrustedVaultKeyVersion) {
+  CredentialExchangePasskey* passkey = CreateTestPasskey();
+  [importer_ onCredentialsTranslatedWithPasswords:@[]
+                                         passkeys:@[ passkey ]
+                              exporterDisplayName:@""
+                                            stats:[[ImportStats alloc] init]];
+
+  FakePasskeyModelObserver observer(passkey_model_.get());
+  const trusted_vault::TrustedVaultKeyAndVersion older_key(
+      std::vector<uint8_t>(32, 1), /*version=*/1);
+  const trusted_vault::TrustedVaultKeyAndVersion newest_key(
+      std::vector<uint8_t>(32, 2), /*version=*/5);
+
+  [importer_
+      startImportingCredentialsWithTrustedVaultKeys:{older_key, newest_key}];
+
+  ASSERT_TRUE(observer.WaitForPasskeysChanged());
+  std::vector<sync_pb::WebauthnCredentialSpecifics> passkeys =
+      passkey_model_->GetPasskeys(
+          webauthn::PasskeyModel::AnyRp(),
+          webauthn::PasskeyModel::ShadowedCredentials::kExclude);
+  ASSERT_THAT(passkeys, SizeIs(1));
+  EXPECT_TRUE(passkeys[0].has_key_version());
+  EXPECT_EQ(passkeys[0].key_version(), 5);
+  sync_pb::WebauthnCredentialSpecifics_Encrypted decrypted;
+  EXPECT_TRUE(
+      webauthn::passkey_model_utils::DecryptWebauthnCredentialSpecificsData(
+          newest_key.key, /*device_authorization_key=*/{}, passkeys[0],
+          &decrypted));
 }
 
 }  // namespace
