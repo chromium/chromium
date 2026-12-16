@@ -260,6 +260,17 @@ TEST_F(WebStateObserverBridgeTest, PermissionStateChanged) {
             [observer_ permissionStateChangedInfo]->permission);
 }
 
+// Tests `webStateDidChangeUnderPageBackgroundColor:` forwarding.
+TEST_F(WebStateObserverBridgeTest, UnderPageBackgroundColorChanged) {
+  ASSERT_FALSE(observer_.underPageBackgroundColorChangedInfo);
+
+  observer_bridge_.UnderPageBackgroundColorChanged(&fake_web_state_);
+  TestUnderPageBackgroundColorChangedInfo* info =
+      observer_.underPageBackgroundColorChangedInfo;
+  ASSERT_TRUE(info);
+  EXPECT_EQ(&fake_web_state_, info->web_state);
+}
+
 // Tests `renderProcessGoneForWebState:` forwarding.
 TEST_F(WebStateObserverBridgeTest, RenderProcessGone) {
   ASSERT_FALSE([observer_ renderProcessGoneInfo]);

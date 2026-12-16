@@ -149,6 +149,10 @@ class WebStateImpl final : public WebState {
   // changed.
   void OnStateChangedForPermission(Permission permission);
 
+  // Notifies web state observers that the web view's under-page background
+  // color has changed or may have changed.
+  void OnUnderPageBackgroundColorChanged();
+
   // Returns the NavigationManager for this WebState.
   NavigationManagerImpl& GetNavigationManagerImpl();
 

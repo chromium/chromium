@@ -53,6 +53,9 @@
   // Arguments passed to `webState:didChangeStateForPermission:`.
   std::unique_ptr<web::TestWebStatePermissionStateChangedInfo>
       _permissionStateChangedInfo;
+  // Arguments passed to `webStateDidChangeUnderPageBackgroundColor:`.
+  std::unique_ptr<web::TestUnderPageBackgroundColorChangedInfo>
+      _underPageBackgroundColorChangedInfo;
 }
 
 - (web::TestWasShownInfo*)wasShownInfo {
@@ -122,6 +125,11 @@
 
 - (web::TestWebStatePermissionStateChangedInfo*)permissionStateChangedInfo {
   return _permissionStateChangedInfo.get();
+}
+
+- (web::TestUnderPageBackgroundColorChangedInfo*)
+    underPageBackgroundColorChangedInfo {
+  return _underPageBackgroundColorChangedInfo.get();
 }
 
 #pragma mark CRWWebStateObserver methods -
@@ -239,6 +247,12 @@
       std::make_unique<web::TestWebStatePermissionStateChangedInfo>();
   _permissionStateChangedInfo->web_state = webState;
   _permissionStateChangedInfo->permission = permission;
+}
+
+- (void)webStateDidChangeUnderPageBackgroundColor:(web::WebState*)webState {
+  _underPageBackgroundColorChangedInfo =
+      std::make_unique<web::TestUnderPageBackgroundColorChangedInfo>();
+  _underPageBackgroundColorChangedInfo->web_state = webState;
 }
 
 - (void)renderProcessGoneForWebState:(web::WebState*)webState {

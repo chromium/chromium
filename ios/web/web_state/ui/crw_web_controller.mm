@@ -318,7 +318,11 @@ JavaScriptCompletionBlock WrapCompletionBlock(
 
 @end
 
-@implementation CRWWebController
+@implementation CRWWebController {
+  // Registration for `_webView`'s color-appearance trait changes.
+  id<UITraitChangeRegistration> _webViewColorAppearanceRegistration
+      API_AVAILABLE(ios(17.0));
+}
 
 // Synthesize as it is readonly.
 @synthesize touchTrackingRecognizer = _touchTrackingRecognizer;
@@ -484,6 +488,7 @@ JavaScriptCompletionBlock WrapCompletionBlock(
 
 - (void)setWebView:(CRWWebView*)webView {
   DCHECK_NE(_webView, webView);
+  const BOOL hadWebView = _webView != nil;
 
   // Unwind the old web view.
 
@@ -493,6 +498,12 @@ JavaScriptCompletionBlock WrapCompletionBlock(
   [_webView setUIDelegate:nil];
   for (NSString* keyPath in self.WKWebViewObservers) {
     [_webView removeObserver:self forKeyPath:keyPath];
+  }
+  if (@available(iOS 17.0, *)) {
+    if (_webViewColorAppearanceRegistration) {
+      [_webView unregisterForTraitChanges:_webViewColorAppearanceRegistration];
+      _webViewColorAppearanceRegistration = nil;
+    }
   }
   self.webViewNavigationObserver.webView = nil;
 
@@ -527,6 +538,19 @@ JavaScriptCompletionBlock WrapCompletionBlock(
     for (NSString* keyPath in self.WKWebViewObservers) {
       [_webView addObserver:self forKeyPath:keyPath options:0 context:nullptr];
     }
+    // `underPageBackgroundColor` is resolved against the web view's color
+    // appearance traits, but WebKit sends no KVO notification when only traits
+    // change, e.g. when an ancestor view or window's overridden dark style is
+    // lifted.
+    if (@available(iOS 17.0, *)) {
+      _webViewColorAppearanceRegistration = [_webView
+          registerForTraitChanges:UITraitCollection
+                                      .systemTraitsAffectingColorAppearance
+                       withTarget:self
+                           action:
+                               @selector(
+                                   webViewUnderPageBackgroundColorDidChange)];
+    }
 
     _webView.allowsBackForwardNavigationGestures =
         _allowsBackForwardNavigationGestures;
@@ -541,6 +565,16 @@ JavaScriptCompletionBlock WrapCompletionBlock(
   self.webViewNavigationObserver.webView = _webView;
 
   [self setDocumentURL:_defaultURL context:nullptr];
+
+  // Removing the web view (e.g. when web usage is disabled) resets the color
+  // to nil without KVO. Creation intentionally does not notify (even though a
+  // new WKWebView starts with WebKit's default background color rather than
+  // nil, and WebKit skips KVO if a loaded page matches that default), because
+  // creation can happen during session restoration before observers learn the
+  // WebState is realized.
+  if (hadWebView && !_webView) {
+    [self webViewUnderPageBackgroundColorDidChange];
+  }
 }
 
 - (UIScrollView*)webScrollView {
@@ -555,6 +589,8 @@ JavaScriptCompletionBlock WrapCompletionBlock(
         @"title" : @"webViewTitleDidChange",
         @"cameraCaptureState" : @"webViewCameraCaptureStateDidChange",
         @"microphoneCaptureState" : @"webViewMicrophoneCaptureStateDidChange",
+        @"underPageBackgroundColor" :
+            @"webViewUnderPageBackgroundColorDidChange",
       }];
 
   if (web::GetWebClient()->EnableFullscreenAPI()) {
@@ -1812,6 +1848,15 @@ CrFullscreenState CrFullscreenStateFromWKFullscreenState(
 // Called when WKWebView microphoneCaptureState property has changed.
 - (void)webViewMicrophoneCaptureStateDidChange {
   self.webStateImpl->OnStateChangedForPermission(web::PermissionMicrophone);
+}
+
+// Called when WKWebView underPageBackgroundColor property has changed, or may
+// have changed with the web view's color-appearance traits or removal.
+- (void)webViewUnderPageBackgroundColorDidChange {
+  if (_isBeingDestroyed) {
+    return;
+  }
+  self.webStateImpl->OnUnderPageBackgroundColorChanged();
 }
 
 - (void)fullscreenStateDidChange {

@@ -567,6 +567,13 @@ void FakeWebState::SetWebViewDownload(
   web_view_download_ = web_view_download;
 }
 
+void FakeWebState::SetUnderPageBackgroundColor(UIColor* color) {
+  under_page_background_color_ = color;
+  for (auto& observer : observers_) {
+    observer.UnderPageBackgroundColorChanged(this);
+  }
+}
+
 CRWWebViewProxyType FakeWebState::GetWebViewProxy() const {
   return web_view_proxy_;
 }
@@ -714,7 +721,7 @@ UIColor* FakeWebState::GetThemeColor() {
 }
 
 UIColor* FakeWebState::GetUnderPageBackgroundColor() {
-  return nil;
+  return under_page_background_color_;
 }
 
 FakeWebStateWithPolicyCache::FakeWebStateWithPolicyCache(

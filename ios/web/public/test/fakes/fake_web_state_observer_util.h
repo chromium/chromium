@@ -126,6 +126,13 @@ struct TestWebStatePermissionStateChangedInfo {
   web::Permission permission;
 };
 
+// Arguments passed to `UnderPageBackgroundColorChanged`.
+struct TestUnderPageBackgroundColorChangedInfo {
+  // Only compared by address. Fixtures (e.g. `ErrorPageTest`) can destroy the
+  // WebState before the observer, so this may dangle.
+  raw_ptr<WebState, DisableDanglingPtrDetection> web_state = nullptr;
+};
+
 }  // namespace web
 
 #endif  // IOS_WEB_PUBLIC_TEST_FAKES_FAKE_WEB_STATE_OBSERVER_UTIL_H_

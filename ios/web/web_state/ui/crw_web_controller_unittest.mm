@@ -6,6 +6,7 @@
 
 #import <WebKit/WebKit.h>
 
+#import <cmath>
 #import <memory>
 #import <optional>
 #import <string_view>
@@ -15,6 +16,8 @@
 #import "base/apple/bundle_locations.h"
 #import "base/apple/foundation_util.h"
 #import "base/apple/scoped_cftyperef.h"
+#import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
 #import "base/scoped_observation.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
@@ -182,6 +185,59 @@ enum PageScalabilityType {
   PAGE_SCALABILITY_ENABLED,
 };
 
+// Tolerance for comparing sRGB color components read back from WebKit.
+constexpr CGFloat kColorComponentTolerance = 0.01;
+
+// Returns whether `color` is an opaque sRGB color matching `expected_red`,
+// `expected_green`, and `expected_blue` within `kColorComponentTolerance`.
+bool IsOpaqueColor(UIColor* color,
+                   CGFloat expected_red,
+                   CGFloat expected_green,
+                   CGFloat expected_blue) {
+  CGFloat red = 0;
+  CGFloat green = 0;
+  CGFloat blue = 0;
+  CGFloat alpha = 0;
+  if (![color getRed:&red green:&green blue:&blue alpha:&alpha]) {
+    return false;
+  }
+  return std::abs(red - expected_red) < kColorComponentTolerance &&
+         std::abs(green - expected_green) < kColorComponentTolerance &&
+         std::abs(blue - expected_blue) < kColorComponentTolerance &&
+         std::abs(alpha - 1) < kColorComponentTolerance;
+}
+
+// Records `UnderPageBackgroundColorChanged()` notifications and the color
+// observed when each notification fires.
+class UnderPageBackgroundColorObserver : public WebStateObserver {
+ public:
+  UnderPageBackgroundColorObserver() = default;
+
+  UnderPageBackgroundColorObserver(const UnderPageBackgroundColorObserver&) =
+      delete;
+  UnderPageBackgroundColorObserver& operator=(
+      const UnderPageBackgroundColorObserver&) = delete;
+
+  int color_change_count() const { return color_change_count_; }
+  UIColor* notified_color() const { return notified_color_; }
+
+  void Reset() {
+    color_change_count_ = 0;
+    notified_color_ = nil;
+  }
+
+  // WebStateObserver overrides:
+  void UnderPageBackgroundColorChanged(WebState* web_state) override {
+    color_change_count_++;
+    notified_color_ = web_state->GetUnderPageBackgroundColor();
+  }
+  void WebStateDestroyed(WebState* web_state) override { NOTREACHED(); }
+
+ private:
+  int color_change_count_ = 0;
+  UIColor* notified_color_ = nil;
+};
+
 }  // namespace
 
 // Test fixture for testing CRWWebController. Stubs out web view.
@@ -310,6 +366,11 @@ class CRWWebControllerTest : public WebTestWithWebController {
                         options:0
                         context:nullptr]);
     OCMStub([result removeObserver:OCMOCK_ANY forKeyPath:OCMOCK_ANY]);
+    if (@available(iOS 17.0, *)) {
+      OCMStub([result registerForTraitChanges:OCMOCK_ANY
+                                   withTarget:OCMOCK_ANY
+                                       action:[OCMArg anySelector]]);
+    }
     OCMStub([result evaluateJavaScript:OCMOCK_ANY
                      completionHandler:OCMOCK_ANY]);
     OCMStub([result evaluateJavaScript:OCMOCK_ANY
@@ -3178,6 +3239,104 @@ TEST_F(CRWWebControllerObscuredInsetsTest, PreservedAcrossNavigation) {
 
   LoadHtml(@"<p>Page2</p>", GURL("https://chromium.test/2"));
   EXPECT_EQ(obscured_insets.top, scroll_view_proxy.contentInset.top);
+}
+
+// Tests page under-page background color changes.
+typedef WebTestWithWebState CRWWebControllerUnderPageBackgroundColorTest;
+
+// Tests that observers are notified when the page's background color changes.
+TEST_F(CRWWebControllerUnderPageBackgroundColorTest,
+       NotifiesObserversOnColorChange) {
+  UnderPageBackgroundColorObserver observer;
+  base::ScopedObservation<WebState, WebStateObserver> scoped_observer(
+      &observer);
+  scoped_observer.Observe(web_state());
+  // Blocks can't copy `observer`, so they capture a pointer.
+  UnderPageBackgroundColorObserver* observer_ptr = &observer;
+
+  LoadHtml(@"<html><body style='background-color:rgb(255, 0, 0)'></body>"
+           @"</html>");
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return observer_ptr->color_change_count() > 0 &&
+           IsOpaqueColor(observer_ptr->notified_color(), 1, 0, 0);
+  }));
+
+  const int count_after_load = observer.color_change_count();
+  ExecuteJavaScript(@"document.body.style.backgroundColor = 'rgb(0, 0, 255)';");
+  EXPECT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return observer_ptr->color_change_count() > count_after_load &&
+           IsOpaqueColor(observer_ptr->notified_color(), 0, 0, 1);
+  }));
+}
+
+// Tests that observers are notified, and see the current color, when the user
+// interface style may change the under-page background color, e.g. when an
+// ancestor view or window's overridden dark style is lifted.
+TEST_F(CRWWebControllerUnderPageBackgroundColorTest,
+       NotifiesObserversOnUserInterfaceStyleChange) {
+  if (!@available(iOS 17.0, *)) {
+    GTEST_SKIP() << "Trait change registration requires iOS 17+";
+  }
+
+  // The web view only inherits its ancestors' style while the web state's view
+  // is in a window. Otherwise, it's stashed elsewhere.
+  UIView* view = web_state()->GetView();
+  [GetAnyKeyWindow() addSubview:view];
+  base::ScopedClosureRunner remove_view(base::BindOnce(
+      [](UIView* view_to_remove) { [view_to_remove removeFromSuperview]; },
+      view));
+  view.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+  LoadHtml(@"<html><body style='background-color:white'></body></html>");
+  // The page's color arrives after the load.
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return IsOpaqueColor(web_state()->GetUnderPageBackgroundColor(), 1, 1, 1);
+  }));
+  UIColor* light_color = web_state()->GetUnderPageBackgroundColor();
+
+  UnderPageBackgroundColorObserver observer;
+  base::ScopedObservation<WebState, WebStateObserver> scoped_observer(
+      &observer);
+  scoped_observer.Observe(web_state());
+
+  view.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  if (@available(iOS 17.0, *)) {
+    [view updateTraitsIfNeeded];
+  }
+  // Whether WebKit resolves the page's color differently in the dark style
+  // depends on the iOS version, so only the notification is checked.
+  UIColor* dark_color = web_state()->GetUnderPageBackgroundColor();
+  EXPECT_GT(observer.color_change_count(), 0);
+  EXPECT_NSEQ(dark_color, observer.notified_color());
+
+  observer.Reset();
+  view.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+  if (@available(iOS 17.0, *)) {
+    [view updateTraitsIfNeeded];
+  }
+  EXPECT_GT(observer.color_change_count(), 0);
+  EXPECT_NSEQ(light_color, web_state()->GetUnderPageBackgroundColor());
+  EXPECT_NSEQ(light_color, observer.notified_color());
+}
+
+// Tests that tearing down the web view (e.g. disabling web usage) notifies
+// observers that the under-page background color became nil.
+TEST_F(CRWWebControllerUnderPageBackgroundColorTest,
+       NotifiesObserversOnWebViewTeardown) {
+  LoadHtml(@"<html><body style='background-color:rgb(255, 0, 0)'></body>"
+           @"</html>");
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return IsOpaqueColor(web_state()->GetUnderPageBackgroundColor(), 1, 0, 0);
+  }));
+
+  UnderPageBackgroundColorObserver observer;
+  base::ScopedObservation<WebState, WebStateObserver> scoped_observer(
+      &observer);
+  scoped_observer.Observe(web_state());
+
+  web_state()->SetWebUsageEnabled(false);
+  EXPECT_EQ(1, observer.color_change_count());
+  EXPECT_EQ(nil, observer.notified_color());
+  EXPECT_EQ(nil, web_state()->GetUnderPageBackgroundColor());
 }
 
 // Test fixture for JavaScript execution.

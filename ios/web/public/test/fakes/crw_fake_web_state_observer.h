@@ -56,6 +56,9 @@
 // Arguments passed to `webState:didChangeStateForPermission:`.
 @property(nonatomic, readonly)
     web::TestWebStatePermissionStateChangedInfo* permissionStateChangedInfo;
+// Arguments passed to `webStateDidChangeUnderPageBackgroundColor:`.
+@property(nonatomic, readonly) web::TestUnderPageBackgroundColorChangedInfo*
+    underPageBackgroundColorChangedInfo;
 
 @end
 

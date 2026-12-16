@@ -240,6 +240,7 @@ class WebStateImpl::RealizedWebState final : public NavigationManagerDelegate {
   void SetStateForPermission(PermissionState state, Permission permission);
   NSDictionary<NSNumber*, NSNumber*>* GetStatesForAllPermissions() const;
   void OnStateChangedForPermission(Permission permission);
+  void OnUnderPageBackgroundColorChanged();
   void RequestPermissionsWithDecisionHandler(
       NSArray<NSNumber*>* permissions,
       const url::Origin& origin,

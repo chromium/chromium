@@ -130,6 +130,16 @@ class WebStateObserver : public base::CheckedObserver {
   virtual void PermissionStateChanged(WebState* web_state,
                                       Permission permission) {}
 
+  // Called when the value returned by
+  // `WebState::GetUnderPageBackgroundColor()` changes or may have changed, e.g.
+  // when the page changes its background color, the web view is removed, or
+  // (on iOS 17+) the web view's color-appearance traits change. Not called when
+  // the web view is created (e.g. lazily or after re-enabling web usage), when
+  // the color moves from `nil` to WebKit's default background color and WebKit
+  // skips KVO if a loaded page matches that default. The color may be
+  // unchanged.
+  virtual void UnderPageBackgroundColorChanged(WebState* web_state) {}
+
   // Called when the web process is terminated (usually by crashing, though
   // possibly by other means).
   virtual void RenderProcessGone(WebState* web_state) {}

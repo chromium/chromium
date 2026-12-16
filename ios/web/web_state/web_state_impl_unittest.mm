@@ -253,6 +253,13 @@ TEST_F(WebStateImplTest, ObserverTest) {
   EXPECT_EQ(favicon_url.icon_sizes[0].height(),
             actual_favicon_url.icon_sizes[0].height());
 
+  // Test that UnderPageBackgroundColorChanged() is called.
+  ASSERT_FALSE(observer->under_page_background_color_changed_info());
+  web_state->OnUnderPageBackgroundColorChanged();
+  ASSERT_TRUE(observer->under_page_background_color_changed_info());
+  EXPECT_EQ(web_state.get(),
+            observer->under_page_background_color_changed_info()->web_state);
+
   // Test that RenderProcessGone() is called.
   StopObservingWebStatesForRenderProcessGone();
   ASSERT_FALSE(observer->render_process_gone_info());

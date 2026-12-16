@@ -163,6 +163,9 @@ class FakeWebState : public WebState {
       API_AVAILABLE(ios(16));
   void SetActivityItem(id activity_item) API_AVAILABLE(ios(16.4));
   void SetWebViewDownload(id<CRWWebViewDownload> web_view_download);
+  // Sets the color returned by `GetUnderPageBackgroundColor()` and notifies
+  // observers.
+  void SetUnderPageBackgroundColor(UIColor* color);
 
   // Getters for test data.
   // Uses `policy_deciders` to determine whether the navigation corresponding to
@@ -238,6 +241,7 @@ class FakeWebState : public WebState {
   UIView* view_ = nil;
   CRWWebViewProxyType web_view_proxy_;
   NSData* last_loaded_data_ = nil;
+  UIColor* under_page_background_color_ = nil;
   PermissionState camera_permission_state_ = PermissionStateNotAccessible;
   PermissionState microphone_permission_state_ = PermissionStateNotAccessible;
   id<CRWFindInteraction> find_interaction_ API_AVAILABLE(ios(16));
