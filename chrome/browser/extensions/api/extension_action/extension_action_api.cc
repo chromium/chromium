@@ -267,11 +267,10 @@ void ExtensionActionFunction::NotifyChange() {
 }
 
 void ExtensionActionFunction::SetVisible(bool visible) {
-  if (extension_action_->GetIsVisible(tab_id_) == visible) {
-    return;
+  // Ignore declarative state so isEnabled() can't reveal rule matches.
+  if (extension_action_->SetIsVisible(tab_id_, visible)) {
+    NotifyChange();
   }
-  extension_action_->SetIsVisible(tab_id_, visible);
-  NotifyChange();
 }
 
 ExtensionFunction::ResponseAction

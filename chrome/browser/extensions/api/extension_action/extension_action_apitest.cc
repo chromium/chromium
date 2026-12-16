@@ -1772,6 +1772,22 @@ IN_PROC_BROWSER_TEST_F(ExtensionActionAPITest, IsEnabledIgnoreDeclarative) {
       base::StringPrintf(kCheckIsEnabledStatusForTabId, tab_id),
       BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
   EXPECT_FALSE(script_result.GetBool());
+
+  // enable() followed by isEnabled() must report true, the same as on a tab
+  // with no declarative match, so the rule match can't be inferred.
+  constexpr char kEnableThenCheckIsEnabled[] =
+      R"(
+        chrome.action.enable(%d, () => {
+          chrome.action.isEnabled(%d, (enabled) => {
+            chrome.test.sendScriptResult(enabled);
+          });
+        });
+      )";
+  script_result = BackgroundScriptExecutor::ExecuteScript(
+      profile(), extension->id(),
+      base::StringPrintf(kEnableThenCheckIsEnabled, tab_id, tab_id),
+      BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+  EXPECT_TRUE(script_result.GetBool());
 }
 
 class ActionAPITest : public ExtensionActionAPITest {
