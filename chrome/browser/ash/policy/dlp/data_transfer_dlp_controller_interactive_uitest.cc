@@ -14,6 +14,7 @@
 #include "base/no_destructor.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/test/run_until.h"
 #include "base/types/optional_util.h"
 #include "base/values.h"
 #include "chrome/browser/ash/policy/dlp/dlp_policy_constants.h"
@@ -28,6 +29,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/enterprise/common/proto/synced/dlp_policy_event.pb.h"
@@ -37,8 +39,10 @@
 #include "components/policy/proto/cloud_policy.pb.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/reporting/client/mock_report_queue.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/hit_test_region_observer.h"
 #include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -545,6 +549,52 @@ class DataTransferDlpBlinkBrowserTest : public InProcessBrowserTest {
                            /*world_id=*/1);
   }
 
+  [[nodiscard]] testing::AssertionResult FocusAndClickWebContents(
+      content::WebContents* web_contents) {
+    if (!ui_test_utils::BringBrowserWindowToFront(browser())) {
+      return testing::AssertionFailure()
+             << "Failed to bring browser window to front.";
+    }
+    web_contents->Focus();
+    content::WaitForHitTestData(web_contents->GetPrimaryMainFrame());
+    content::SimulateEndOfPaintHoldingOnPrimaryMainFrame(web_contents);
+    if (testing::AssertionResult exec_result = content::ExecJs(
+            web_contents,
+            "var clickPromise = new Promise(resolve => {"
+            "  window.addEventListener('click', () => resolve(true), "
+            "{once: true});"
+            "});",
+            content::EXECUTE_SCRIPT_NO_USER_GESTURE);
+        !exec_result) {
+      return exec_result;
+    }
+    content::SimulateMouseClick(web_contents, 0,
+                                blink::WebPointerProperties::Button::kLeft);
+    if (content::EvalJsResult click_result =
+            content::EvalJs(web_contents, "clickPromise",
+                            content::EXECUTE_SCRIPT_NO_USER_GESTURE);
+        click_result != true) {
+      return testing::AssertionFailure()
+             << "Expected clickPromise to resolve to true, got: "
+             << click_result;
+    }
+    if (!base::test::RunUntil([web_contents]() {
+          return web_contents->GetFocusedFrame() != nullptr &&
+                 web_contents->GetPrimaryMainFrame()
+                     ->HasTransientUserActivation();
+        })) {
+      return testing::AssertionFailure()
+             << "Timed out waiting for focus and transient user activation "
+                "(GetFocusedFrame() != nullptr: "
+             << (web_contents->GetFocusedFrame() != nullptr)
+             << ", HasTransientUserActivation(): "
+             << web_contents->GetPrimaryMainFrame()
+                    ->HasTransientUserActivation()
+             << ").";
+    }
+    return testing::AssertionSuccess();
+  }
+
   // Expects `event` to be reported then quits `run_loop`.
   void ExpectEventTobeReported(DlpPolicyEvent expected_event,
                                base::RunLoop& run_loop) {
@@ -606,8 +656,7 @@ IN_PROC_BROWSER_TEST_F(DataTransferDlpBlinkBrowserTest, ProceedOnWarn) {
              "  };"
              "});"));
 
-  content::SimulateMouseClick(GetActiveWebContents(), 0,
-                              blink::WebPointerProperties::Button::kLeft);
+  ASSERT_TRUE(FocusAndClickWebContents(GetActiveWebContents()));
 
   // Send paste event and wait till the event is reported.
   {
@@ -682,8 +731,7 @@ IN_PROC_BROWSER_TEST_F(DataTransferDlpBlinkBrowserTest, CancelWarn) {
              "      resolve(clipboardDataText);});"
              "  };"
              "});"));
-  content::SimulateMouseClick(GetActiveWebContents(), 0,
-                              blink::WebPointerProperties::Button::kLeft);
+  ASSERT_TRUE(FocusAndClickWebContents(GetActiveWebContents()));
 
   // Send paste event and wait till the event is reported.
   {
@@ -751,8 +799,7 @@ IN_PROC_BROWSER_TEST_F(DataTransferDlpBlinkBrowserTest, ShouldProceedWarn) {
              "  };"
              "});"));
 
-  content::SimulateMouseClick(GetActiveWebContents(), 0,
-                              blink::WebPointerProperties::Button::kLeft);
+  ASSERT_TRUE(FocusAndClickWebContents(GetActiveWebContents()));
 
   // Send paste event and wait till the event is reported.
   {
@@ -814,8 +861,7 @@ IN_PROC_BROWSER_TEST_F(DataTransferDlpBlinkBrowserTest, Reporting) {
              "  };"
              "});"));
 
-  content::SimulateMouseClick(GetActiveWebContents(), 0,
-                              blink::WebPointerProperties::Button::kLeft);
+  ASSERT_TRUE(FocusAndClickWebContents(GetActiveWebContents()));
 
   // Send paste event and wait till the event is reported.
   {
