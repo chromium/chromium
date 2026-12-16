@@ -14,13 +14,16 @@
 #include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
+#include "base/time/time.h"
 #include "chrome/browser/glic/browser_ui/glic_modal.h"
 #include "chrome/browser/glic/browser_ui/tab_picker_modal/glic_tab_picker_modal.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -44,7 +47,11 @@
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "extensions/common/extension_features.h"
@@ -55,6 +62,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 
@@ -175,16 +183,15 @@ std::unique_ptr<net::test_server::HttpResponse> HandleTestPageRequest(
   return response;
 }
 
+enum class HoverCardImagesMode {
+  kEnabled,
+  kDisabled,
+};
+
 class GlicTabPickerDialogBrowserTest : public InProcessBrowserTest {
  public:
-  GlicTabPickerDialogBrowserTest() {
-    feature_list_.InitWithFeaturesAndParameters(
-        {{features::kTabHoverCardImages, {}},
-         {extensions_features::kApiGlicPrivateTabSharing,
-          {{"disable_context_sharing_list",
-            "blocked-denylist.test, /secret-denied/"}}}},
-        {});
-  }
+  GlicTabPickerDialogBrowserTest()
+      : GlicTabPickerDialogBrowserTest(HoverCardImagesMode::kEnabled) {}
   ~GlicTabPickerDialogBrowserTest() override = default;
 
   void SetUpOnMainThread() override {
@@ -196,6 +203,19 @@ class GlicTabPickerDialogBrowserTest : public InProcessBrowserTest {
   }
 
  protected:
+  explicit GlicTabPickerDialogBrowserTest(HoverCardImagesMode mode) {
+    std::vector<base::test::FeatureRefAndParams> enabled = {
+        {extensions_features::kApiGlicPrivateTabSharing,
+         {{"disable_context_sharing_list",
+           "blocked-denylist.test, /secret-denied/"}}}};
+    std::vector<base::test::FeatureRef> disabled;
+    if (mode == HoverCardImagesMode::kEnabled) {
+      enabled.push_back({features::kTabHoverCardImages, {}});
+    } else {
+      disabled.push_back(features::kTabHoverCardImages);
+    }
+    feature_list_.InitWithFeaturesAndParameters(enabled, disabled);
+  }
   GURL MakePageUrl(const std::string& host, const std::string& title) {
     std::string encoded_title = title;
     std::replace(encoded_title.begin(), encoded_title.end(), ' ', '+');
@@ -725,6 +745,215 @@ IN_PROC_BROWSER_TEST_F(GlicTabPickerDialogBrowserTest,
         return Boolean(img && img.src.startsWith('blob:'));
       )js"));
   EXPECT_TRUE(WaitForDecodedPreviewImage(wc));
+
+  modal->Close();
+  EXPECT_TRUE(closed_future.Wait());
+}
+
+class GlicTabPickerWithoutHoverCardImagesBrowserTest
+    : public GlicTabPickerDialogBrowserTest {
+ public:
+  GlicTabPickerWithoutHoverCardImagesBrowserTest()
+      : GlicTabPickerDialogBrowserTest(HoverCardImagesMode::kDisabled) {}
+  ~GlicTabPickerWithoutHoverCardImagesBrowserTest() override = default;
+
+ protected:
+  void ExpectHiddenTabRendersDecodedPreviewAndReleasesKeepalive(
+      tabs::TabInterface* host_tab,
+      content::WebContents* target_contents) {
+    FakeTabPickerStore store;
+    base::test::TestFuture<void> closed_future;
+    std::unique_ptr<GlicModal> modal = ShowGlicTabPickerModal(
+        *host_tab, store.CreateModel(), {host_tab->GetHandle()},
+        closed_future.GetCallback());
+    ASSERT_TRUE(modal);
+
+    content::WebContents* wc = WaitForPickerReady(modal.get(), 1);
+    ASSERT_TRUE(wc);
+
+    EXPECT_TRUE(WaitForAppCondition(wc,
+                                    R"js(
+          const img = root.getElementById('previewImage');
+          return Boolean(img && img.src.startsWith('blob:'));
+        )js"));
+    EXPECT_TRUE(WaitForDecodedPreviewImage(wc));
+
+    // The temporary hidden-capture keepalive must be released as soon as the
+    // frame is copied, without making the background page report as visible.
+    EXPECT_FALSE(target_contents->IsBeingCaptured());
+    EXPECT_EQ(target_contents->GetVisibility(), content::Visibility::HIDDEN);
+    EXPECT_EQ("hidden",
+              content::EvalJs(target_contents, "document.visibilityState"));
+
+    modal->Close();
+    EXPECT_TRUE(closed_future.Wait());
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(GlicTabPickerWithoutHoverCardImagesBrowserTest,
+                       SurfaceCopyWakesHiddenSameWindowBackgroundTab) {
+  tabs::TabInterface* host_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(host_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), MakePageUrl("gemini.google.com", "Gemini App")));
+
+  // Open a background tab in the same window without activating it (and with
+  // `kTabHoverCardImages` disabled, matching macOS defaults) so it has neither
+  // a `ThumbnailTabHelper` nor a pre-composited surface.
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), MakePageUrl("background.test", "Background Tab"),
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+
+  TabListInterface* tab_list = TabListInterface::From(browser());
+  ASSERT_TRUE(tab_list);
+  ASSERT_EQ(tab_list->GetTabCount(), 2);
+  tabs::TabInterface* background_tab = tab_list->GetTab(1);
+  ASSERT_TRUE(background_tab);
+  ASSERT_EQ(browser()->GetActiveTabInterface(), host_tab);
+  ASSERT_EQ(ThumbnailTabHelper::From(background_tab), nullptr);
+  content::WebContents* background_contents = background_tab->GetContents();
+  ASSERT_TRUE(background_contents);
+  EXPECT_EQ(background_contents->GetVisibility(), content::Visibility::HIDDEN);
+
+  ExpectHiddenTabRendersDecodedPreviewAndReleasesKeepalive(host_tab,
+                                                           background_contents);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicTabPickerWithoutHoverCardImagesBrowserTest,
+                       SurfaceCopyWakesFrameEvictedSameWindowBackgroundTab) {
+  tabs::TabInterface* host_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(host_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), MakePageUrl("gemini.google.com", "Gemini App")));
+
+  // Visit a second tab so it paints a compositor frame, then switch back to
+  // `host_tab` and evict all unlocked frames (simulating >5 open tabs on macOS
+  // where `ThumbnailTabHelper` is absent and `IsSurfaceAvailableForCopy()`
+  // remains true even after Viz evicts the surface).
+  tabs::TabInterface* evicted_tab =
+      AddTabWithTitle(browser(), "evicted.test", "Evicted Tab");
+  ASSERT_TRUE(evicted_tab);
+  ASSERT_EQ(ThumbnailTabHelper::From(evicted_tab), nullptr);
+  content::WebContents* evicted_contents = evicted_tab->GetContents();
+  ASSERT_TRUE(evicted_contents);
+  content::WaitForCopyableViewInWebContents(evicted_contents);
+
+  TabListInterface* tab_list = TabListInterface::From(browser());
+  ASSERT_TRUE(tab_list);
+  tab_list->ActivateTab(host_tab->GetHandle());
+  ASSERT_EQ(evicted_contents->GetVisibility(), content::Visibility::HIDDEN);
+
+  content::PurgeUnlockedCompositorFrames();
+  ASSERT_TRUE(evicted_contents->GetRenderWidgetHostView());
+  EXPECT_FALSE(
+      evicted_contents->GetRenderWidgetHostView()->HasSavedCompositorFrame());
+
+  ExpectHiddenTabRendersDecodedPreviewAndReleasesKeepalive(host_tab,
+                                                           evicted_contents);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicTabPickerWithoutHoverCardImagesBrowserTest,
+                       SurfaceCopyDoesNotWakeNeedsReloadTab) {
+  tabs::TabInterface* host_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(host_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), MakePageUrl("gemini.google.com", "Gemini App")));
+
+  // Open an unloaded (`NeedsReload()`) background tab first so the picker
+  // auto-previews it on open, plus a normal background tab second.
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), MakePageUrl("unloaded.test", "Unloaded Tab"),
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), MakePageUrl("ready.test", "Ready Tab"),
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+
+  TabListInterface* tab_list = TabListInterface::From(browser());
+  ASSERT_TRUE(tab_list);
+  ASSERT_EQ(tab_list->GetTabCount(), 3);
+  tabs::TabInterface* unloaded_tab = tab_list->GetTab(1);
+  tabs::TabInterface* ready_tab = tab_list->GetTab(2);
+  ASSERT_TRUE(unloaded_tab);
+  ASSERT_TRUE(ready_tab);
+  ASSERT_EQ(ThumbnailTabHelper::From(unloaded_tab), nullptr);
+  content::WebContents* unloaded_contents = unloaded_tab->GetContents();
+  ASSERT_TRUE(unloaded_contents);
+  unloaded_contents->GetController().SetNeedsReload();
+  ASSERT_TRUE(unloaded_contents->GetController().NeedsReload());
+
+  class NavigationStartObserver final : public content::WebContentsObserver {
+   public:
+    explicit NavigationStartObserver(content::WebContents* contents)
+        : content::WebContentsObserver(contents) {}
+    ~NavigationStartObserver() override = default;
+
+    void DidStartNavigation(
+        content::NavigationHandle* navigation_handle) override {
+      did_start_navigation_ = true;
+    }
+
+    bool did_start_navigation() const { return did_start_navigation_; }
+
+   private:
+    bool did_start_navigation_ = false;
+  };
+  NavigationStartObserver nav_observer(unloaded_contents);
+
+  FakeTabPickerStore store;
+  base::test::TestFuture<void> closed_future;
+  std::unique_ptr<GlicModal> modal = ShowGlicTabPickerModal(
+      *host_tab, store.CreateModel(), {host_tab->GetHandle()},
+      closed_future.GetCallback());
+  ASSERT_TRUE(modal);
+
+  content::WebContents* wc = WaitForPickerReady(modal.get(), 2);
+  ASSERT_TRUE(wc);
+
+  // `unloaded_tab` is the initial preview tab. Flush the `PageHandler` pipe so
+  // `SetPreviewTab(unloaded_tab)` has executed on the browser thread, then
+  // wait past the 150ms hidden-tab wake debounce before asserting it was never
+  // woken or reloaded.
+  ASSERT_EQ(true, EvalAppJs(wc, R"js(
+    const {BrowserProxyImpl} = await import('./browser_proxy.js');
+    const {label} =
+        await BrowserProxyImpl.getInstance().handler.getShareButtonLabel(1);
+    return label.length > 0;
+  )js"));
+  base::test::TestFuture<void> debounce_elapsed;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, debounce_elapsed.GetCallback(), base::Milliseconds(300));
+  ASSERT_TRUE(debounce_elapsed.Wait());
+
+  EXPECT_EQ(true,
+            EvalAppJs(wc,
+                      "return !root.getElementById('previewImage') && "
+                      "Boolean(root.getElementById('previewPlaceholder'));"));
+  EXPECT_FALSE(nav_observer.did_start_navigation());
+  EXPECT_FALSE(unloaded_contents->IsBeingCaptured());
+  EXPECT_TRUE(unloaded_contents->GetController().NeedsReload());
+
+  // Hovering `ready_tab` still renders its preview cleanly.
+  EXPECT_EQ(true, EvalAppJs(wc, content::JsReplace(
+                                    R"js(
+                                const row = root.querySelector(
+                                    `[data-tab-id="$1"]`);
+                                row.dispatchEvent(new Event('pointerenter'));
+                                await app.updateComplete;
+                                return true;
+                              )js",
+                                    ready_tab->GetHandle().raw_value())));
+  EXPECT_TRUE(WaitForAppCondition(wc,
+                                  R"js(
+        const img = root.getElementById('previewImage');
+        return Boolean(img && img.src.startsWith('blob:'));
+      )js"));
+  EXPECT_TRUE(WaitForDecodedPreviewImage(wc));
+  EXPECT_FALSE(nav_observer.did_start_navigation());
+  EXPECT_FALSE(unloaded_contents->IsBeingCaptured());
+  EXPECT_TRUE(unloaded_contents->GetController().NeedsReload());
 
   modal->Close();
   EXPECT_TRUE(closed_future.Wait());

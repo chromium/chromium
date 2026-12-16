@@ -37,7 +37,8 @@ class GlicTabPreviewProviderImpl final : public GlicTabPreviewProvider {
     has_delivered_preview_ = false;
 
     ThumbnailTabHelper* helper = ThumbnailTabHelper::From(tab);
-    if (helper && helper->thumbnail()) {
+    const bool has_thumbnail_helper = helper && helper->thumbnail();
+    if (has_thumbnail_helper) {
       scoped_refptr<ThumbnailImage> thumbnail = helper->thumbnail();
       thumbnail_subscription_ = thumbnail->Subscribe();
       thumbnail_subscription_->SetCompressedImageCallback(base::BindRepeating(
@@ -47,7 +48,14 @@ class GlicTabPreviewProviderImpl final : public GlicTabPreviewProvider {
     }
 
     if (!has_delivered_preview_) {
-      RequestSurfaceCopy(tab, request_id);
+      // When `ThumbnailTabHelper` is present, it already manages background
+      // tab capture via `ThumbnailScheduler`; only do an immediate surface copy
+      // if a surface is already available. Wake hidden tabs on demand only when
+      // `ThumbnailTabHelper` is absent (e.g. macOS default).
+      RequestSurfaceCopy(tab, request_id,
+                         has_thumbnail_helper
+                             ? SurfaceCopyMode::kImmediateOnly
+                             : SurfaceCopyMode::kWakeHiddenTabIfNeeded);
     }
   }
 
@@ -71,6 +79,7 @@ class GlicTabPreviewProviderImpl final : public GlicTabPreviewProvider {
       return;
     }
     has_delivered_preview_ = true;
+    CancelSurfaceCopy();
     callback_.Run(mojo_base::BigBuffer(base::span<const uint8_t>(data->data)));
   }
 

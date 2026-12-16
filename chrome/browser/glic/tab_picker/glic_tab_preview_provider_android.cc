@@ -28,7 +28,7 @@ class GlicTabPreviewProviderAndroid final : public GlicTabPreviewProvider {
     }
     const uint64_t request_id = ++request_id_;
     callback_ = std::move(callback);
-    RequestSurfaceCopy(tab, request_id);
+    RequestSurfaceCopy(tab, request_id, SurfaceCopyMode::kImmediateOnly);
   }
 
   void Cancel() override {
