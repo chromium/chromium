@@ -339,8 +339,10 @@ class AutocompleteResult {
     }
   }
 
-  void set_suggestions_shown_in_session(bool is_zero_suggest,
-                                        const AutocompleteMatch& match) {
+  void set_suggestions_shown_in_session(
+      bool is_zero_suggest,
+      const AutocompleteMatch& match,
+      bool is_mobile_contextual_ask_in_ai_mode = false) {
     bool is_search = OmniboxMetricsProvider::GetClientSummarizedResultType(
                          match.GetOmniboxEventResultType()) ==
                      ClientSummarizedResultType::kSearch;
@@ -369,7 +371,9 @@ class AutocompleteResult {
           session_.contextual_search_suggestions_shown_in_session |= true;
           break;
         case OmniboxActionId::CONTEXTUAL_SEARCH_OPEN_LENS:
-          session_.lens_action_shown_in_session |= true;
+          if (!is_mobile_contextual_ask_in_ai_mode) {
+            session_.lens_action_shown_in_session |= true;
+          }
           break;
         default:
           break;

@@ -4,6 +4,8 @@
 
 #include "autocomplete_controller_metrics.h"
 
+#include <algorithm>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -12,9 +14,13 @@
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
+#include "components/omnibox/browser/autocomplete_enums.h"
+#include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/autocomplete_provider.h"
 #include "components/omnibox/browser/autocomplete_result.h"
+#include "components/omnibox/common/omnibox_feature_configs.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
+#include "third_party/omnibox_proto/groups.pb.h"
 
 #if !BUILDFLAG(IS_IOS)
 #include "base/feature_list.h"
@@ -147,6 +153,9 @@ AutocompleteControllerMetrics::AutocompleteControllerMetrics(
 void AutocompleteControllerMetrics::OnStart() {
   OnStop();
   logged_finalization_metrics_ = false;
+  logged_mobile_contextual_latency_ = false;
+  logged_mobile_contextual_coverage_ = false;
+  stop_reason_.reset();
   start_time_ = base::TimeTicks::Now();
   last_change_time_ = start_time_;
   last_default_change_time_ = start_time_;
@@ -165,6 +174,14 @@ void AutocompleteControllerMetrics::OnNotifyChanged(
   // results won't be user visible. E.g., this occurs when opening a new tab
   // while the popup was open.
   if (new_result.empty()) {
+    if (controller_->done() &&
+        controller_->last_update_type() !=
+            AutocompleteController::UpdateType::kStop &&
+        controller_->last_update_type() !=
+            AutocompleteController::UpdateType::kMatchDeletion &&
+        IsEligibleForMobileContextualSuggestions()) {
+      LogMobileContextualCoverageAndCountMetrics(new_result);
+    }
     return;
   }
 
@@ -211,6 +228,17 @@ void AutocompleteControllerMetrics::OnNotifyChanged(
     DCHECK(any_match_changed_or_removed_or_added);
     last_default_change_time_ = last_change_time_;
   }
+  if (!logged_mobile_contextual_latency_ &&
+      IsEligibleForMobileContextualSuggestions() &&
+      std::ranges::any_of(new_result, [](const AutocompleteMatch& match) {
+        return match.IsContextualSearchSuggestion() &&
+               match.suggestion_group_id == omnibox::GROUP_CONTEXTUAL_SEARCH;
+      })) {
+    logged_mobile_contextual_latency_ = true;
+    base::UmaHistogramTimes(
+        "Omnibox.MobileContextualSuggestions.FocusToSuggestionsLatency",
+        base::TimeTicks::Now() - start_time_);
+  }
   // It's common to have multiple async updates per input. Only log the final
   // update.
   // TODO(crbug.com/364303536): `logged_finalization_metrics_` should be
@@ -239,11 +267,14 @@ void AutocompleteControllerMetrics::OnProviderUpdate(
   }
 }
 
-void AutocompleteControllerMetrics::OnStop() {
+void AutocompleteControllerMetrics::OnStop(
+    std::optional<AutocompleteStopReason> stop_reason) {
   // Only log metrics for async requests.
   if (controller_->input().omit_asynchronous_matches()) {
     return;
   }
+
+  stop_reason_ = stop_reason;
 
   // Done providers should already be logged by `OnProviderUpdate()`.
   for (const auto& provider : controller_->providers()) {
@@ -298,6 +329,13 @@ void AutocompleteControllerMetrics::LogSuggestionFinalizationMetrics(
 #if !BUILDFLAG(IS_IOS)
   LogInlineLocationSuggestionMetrics(result);
 #endif  // !BUILDFLAG(IS_IOS)
+
+  const bool is_mobile_contextual_finalized =
+      is_completed || stop_reason_ == AutocompleteStopReason::kInactivity;
+  if (is_mobile_contextual_finalized &&
+      IsEligibleForMobileContextualSuggestions()) {
+    LogMobileContextualCoverageAndCountMetrics(result);
+  }
 }
 
 void AutocompleteControllerMetrics::LogProviderTimeMetrics(
@@ -372,3 +410,30 @@ void AutocompleteControllerMetrics::LogInlineLocationSuggestionMetrics(
   geolocation_service->RecordInlineLocationSuggestionShown(shown, position);
 }
 #endif
+
+bool AutocompleteControllerMetrics::IsEligibleForMobileContextualSuggestions()
+    const {
+  return controller_->CanShowMobileContextualSuggestions() &&
+         omnibox_feature_configs::MobileContextualSuggestions::Get()
+                 .EffectiveContextualSuggestionsLimit() > 0;
+}
+
+void AutocompleteControllerMetrics::LogMobileContextualCoverageAndCountMetrics(
+    const AutocompleteResult& result) {
+  if (logged_mobile_contextual_coverage_) {
+    return;
+  }
+  logged_mobile_contextual_coverage_ = true;
+  int contextual_count = 0;
+  for (const auto& match : result) {
+    if (match.IsContextualSearchSuggestion() &&
+        match.suggestion_group_id == omnibox::GROUP_CONTEXTUAL_SEARCH) {
+      ++contextual_count;
+    }
+  }
+  base::UmaHistogramBoolean("Omnibox.MobileContextualSuggestions.Coverage",
+                            contextual_count > 0);
+  base::UmaHistogramExactLinear(
+      "Omnibox.MobileContextualSuggestions.ResultCount",
+      std::min(contextual_count, 10), 11);
+}

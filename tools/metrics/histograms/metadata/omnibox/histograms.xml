@@ -1528,6 +1528,25 @@ Keep consistent with active providers. Doesn't need to include every provider in
   </summary>
 </histogram>
 
+<histogram name="Omnibox.ContextualSearchSuggestion.Ctr.ByPosition.{Position}"
+    enum="Boolean" expires_after="2027-05-09">
+  <owner>ender@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Recorded upon omnibox navigation for each contextual search suggestion in
+    the contextual search group at 1-based group-local position {Position}
+    (positions 1 through 3). Records true if the user selected that suggestion
+    and false otherwise. Not recorded when the omnibox is closed without
+    navigation, for positions beyond 3, or for positions absent from the
+    finalized results.
+  </summary>
+  <token key="Position">
+    <variant name="1" summary="1st contextual search suggestion"/>
+    <variant name="2" summary="2nd contextual search suggestion"/>
+    <variant name="3" summary="3rd contextual search suggestion"/>
+  </token>
+</histogram>
+
 <histogram name="Omnibox.ContextualSearchSuggestion.Precision" enum="Boolean"
     expires_after="2027-05-09">
   <owner>khalidpeer@chromium.org</owner>
@@ -2696,6 +2715,48 @@ Keep consistent with active providers. Doesn't need to include every provider in
   </summary>
   <token key="OmniboxAutocompleteUpdateSlice"
       variants="OmniboxAutocompleteUpdateSlice"/>
+</histogram>
+
+<histogram name="Omnibox.MobileContextualSuggestions.Coverage" enum="Boolean"
+    expires_after="2027-06-01">
+  <owner>ender@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Recorded once when an eligible Android zero-suggest autocomplete pass
+    completes or reaches the inactivity stop timeout. Records true if at least
+    one contextual search suggestion in the contextual search group was present
+    in the finalized results, and false otherwise. Not recorded when the request
+    is ineligible or interrupted by user interaction before completion or
+    inactivity timeout.
+  </summary>
+</histogram>
+
+<histogram name="Omnibox.MobileContextualSuggestions.FocusToSuggestionsLatency"
+    units="ms" expires_after="2027-06-01">
+  <owner>ender@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Recorded once per eligible Android zero-suggest autocomplete pass on the
+    first update containing at least one contextual search suggestion in the
+    contextual search group. Measures the elapsed time from autocomplete start
+    (omnibox focus) until contextual suggestions first appear. Not recorded for
+    ineligible requests or zero-coverage passes where no contextual search
+    suggestions appear.
+  </summary>
+</histogram>
+
+<histogram name="Omnibox.MobileContextualSuggestions.ResultCount"
+    units="suggestions" expires_after="2027-06-01">
+  <owner>ender@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Recorded once when an eligible Android zero-suggest autocomplete pass
+    completes or reaches the inactivity stop timeout. Records the number of
+    contextual search suggestions in the contextual search group present in the
+    finalized results, clamped at 10. Not recorded when the request is
+    ineligible or interrupted by user interaction before completion or
+    inactivity timeout.
+  </summary>
 </histogram>
 
 <histogram name="Omnibox.MobileFusebox.AccordionExpandedInSession"

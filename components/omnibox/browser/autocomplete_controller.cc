@@ -815,7 +815,7 @@ void AutocompleteController::Stop(AutocompleteStopReason stop_reason) {
   // not completed, and therefore has not been logged yet, will log it now.
   // Likewise, if the providers have not completed, and therefore have not been
   // logged yet, will log them now.
-  metrics_.OnStop();
+  metrics_.OnStop(stop_reason);
 
   for (const auto& provider : providers_) {
     provider->Stop(stop_reason);
@@ -1657,13 +1657,7 @@ void AutocompleteController::UpdateResult(UpdateType update_type,
       AimEligibilityService::IsAimAllowedByPolicy(provider_client_->GetPrefs());
   const bool is_incognito = provider_client_->IsOffTheRecord();
   const bool can_show_mobile_contextual_suggestions =
-      input_.IsZeroSuggest() && !is_incognito && !is_lens_active &&
-      OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
-          input_.current_page_classification(), template_url_service_) &&
-      (autocomplete_provider_client()->IsLensEnabled() ||
-       autocomplete_provider_client()
-           ->CanFulfillContextualSuggestionsWithoutLens()) &&
-      autocomplete_provider_client()->ShouldSendContextualUrlSuggestParam();
+      CanShowMobileContextualSuggestions();
 
   if (update_type == UpdateType::kSyncPass ||
       update_type == UpdateType::kAsyncPass ||
@@ -2408,13 +2402,43 @@ void AutocompleteController::UpdateShownInSession(AutocompleteResult* result) {
     return;
   }
 
+  const bool is_mobile_contextual_ask_in_ai_mode =
+      ShouldSuppressOpenLensActionMetrics();
   for (auto& match : *result) {
-    result->set_suggestions_shown_in_session(input_.IsZeroSuggest(), match);
+    result->set_suggestions_shown_in_session(
+        input_.IsZeroSuggest(), match, is_mobile_contextual_ask_in_ai_mode);
   }
 
   for (auto& match : *result) {
     match.session = result->session();
   }
+}
+
+bool AutocompleteController::CanShowMobileContextualSuggestions() const {
+  if (!input_.IsZeroSuggest() || input_.omit_asynchronous_matches() ||
+      !provider_client_ || provider_client_->IsOffTheRecord() ||
+      !OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
+          input_.current_page_classification(), template_url_service_)) {
+    return false;
+  }
+  const bool is_lens_active =
+      !provider_client_->AreLensEntrypointsVisible() &&
+      !provider_client_->CanOpenCoBrowsePanelWithoutLens() &&
+      !provider_client_->CanFulfillContextualSuggestionsWithoutLens();
+  return !is_lens_active &&
+         (provider_client_->IsLensEnabled() ||
+          provider_client_->CanFulfillContextualSuggestionsWithoutLens()) &&
+         provider_client_->ShouldSendContextualUrlSuggestParam();
+}
+
+bool AutocompleteController::ShouldSuppressOpenLensActionMetrics() const {
+  return input_.IsZeroSuggest() && !input_.omit_asynchronous_matches() &&
+         OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
+             input_.current_page_classification(), template_url_service_) &&
+         provider_client_ && !provider_client_->IsOffTheRecord() &&
+         omnibox_feature_configs::MobileContextualSuggestions::Get()
+                 .AskShortcutLimit() > 0 &&
+         provider_client_->CanOpenCoBrowsePanelWithoutLens();
 }
 
 void AutocompleteController::UpdateTailSuggestPrefix(

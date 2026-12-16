@@ -12,6 +12,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "build/build_config.h"
@@ -30,6 +31,7 @@
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "third_party/metrics_proto/omnibox_input_type.pb.h"
 #include "third_party/metrics_proto/omnibox_scoring_signals.pb.h"
+#include "third_party/omnibox_proto/groups.pb.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 
 using metrics::OmniboxEventProto;
@@ -614,10 +616,26 @@ void OmniboxMetricsProvider::RecordContextualSearchPrecisionRecallUsage(
   base::UmaHistogramBoolean("Omnibox.ContextualSearchSuggestion.Usage",
                             contextual_search_selected);
 
-  bool lens_action_selected = autocomplete_match.takeover_action &&
+  int contextual_position = 0;
+  for (size_t i = 0; i < log.result->size(); ++i) {
+    const auto& match = log.result->match_at(i);
+    if (match.IsContextualSearchSuggestion() &&
+        match.suggestion_group_id == omnibox::GROUP_CONTEXTUAL_SEARCH) {
+      ++contextual_position;
+      if (contextual_position <= 3) {
+        base::UmaHistogramBoolean(
+            base::StrCat({"Omnibox.ContextualSearchSuggestion.Ctr.ByPosition.",
+                          base::NumberToString(contextual_position)}),
+            i == log.selection.line);
+      }
+    }
+  }
+
+  bool lens_action_shown = log.session->lens_action_shown_in_session;
+  bool lens_action_selected = lens_action_shown &&
+                              autocomplete_match.takeover_action &&
                               autocomplete_match.takeover_action->ActionId() ==
                                   OmniboxActionId::CONTEXTUAL_SEARCH_OPEN_LENS;
-  bool lens_action_shown = log.session->lens_action_shown_in_session;
 
   if (lens_action_shown) {
     base::UmaHistogramBoolean("Omnibox.LensAction.Precision",

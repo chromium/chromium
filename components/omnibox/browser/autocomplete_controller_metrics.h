@@ -5,10 +5,12 @@
 #ifndef COMPONENTS_OMNIBOX_BROWSER_AUTOCOMPLETE_CONTROLLER_METRICS_H_
 #define COMPONENTS_OMNIBOX_BROWSER_AUTOCOMPLETE_CONTROLLER_METRICS_H_
 
+#include <optional>
 #include <string>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "components/omnibox/browser/autocomplete_enums.h"
 #include "components/omnibox/browser/autocomplete_result.h"
 
 class AutocompleteController;
@@ -75,7 +77,7 @@ class AutocompleteControllerMetrics {
   // the `AutocompleteController::stop_timer_` expired. Should be called before
   // `AutocompleteController::done()`, `::expire_timer_done()`, or
   // `AutocompleteProvider::done()` have been updated.
-  void OnStop();
+  void OnStop(std::optional<AutocompleteStopReason> stop_reason = std::nullopt);
 
  private:
   friend class AutocompleteControllerMetricsTest;
@@ -104,6 +106,10 @@ class AutocompleteControllerMetrics {
       const AutocompleteResult& result) const;
 #endif
 
+  bool IsEligibleForMobileContextualSuggestions() const;
+  void LogMobileContextualCoverageAndCountMetrics(
+      const AutocompleteResult& result);
+
   const raw_ref<const AutocompleteController> controller_;
 
   // When `OnStart()` was last invoked. Used for measuring latency. Valid even
@@ -119,6 +125,14 @@ class AutocompleteControllerMetrics {
   // current request. Used for `DCHECK`s and iOS only. The autocomplete
   // controller state should be the source of truth instead.
   bool logged_finalization_metrics_ = true;
+  // Whether `Omnibox.MobileContextualSuggestions.FocusToSuggestionsLatency` has
+  // been logged for the current request.
+  bool logged_mobile_contextual_latency_ = false;
+  // Whether `Omnibox.MobileContextualSuggestions.{Coverage,ResultCount}` have
+  // been logged for the current request.
+  bool logged_mobile_contextual_coverage_ = false;
+  // The stop reason passed to `OnStop()` for the current request, if stopped.
+  std::optional<AutocompleteStopReason> stop_reason_;
 };
 
 #endif  // COMPONENTS_OMNIBOX_BROWSER_AUTOCOMPLETE_CONTROLLER_METRICS_H_

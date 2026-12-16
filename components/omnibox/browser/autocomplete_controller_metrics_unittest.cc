@@ -10,19 +10,38 @@
 #include <string>
 #include <vector>
 
+#include "base/functional/bind.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
+#include "components/omnibox/browser/actions/contextual_search_action.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
 #include "components/omnibox/browser/autocomplete_enums.h"
+#include "components/omnibox/browser/autocomplete_input.h"
+#include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/autocomplete_result.h"
 #include "components/omnibox/browser/fake_autocomplete_controller.h"
 #include "components/omnibox/browser/fake_autocomplete_provider.h"
+#include "components/omnibox/browser/fake_autocomplete_provider_client.h"
+#include "components/omnibox/browser/test_scheme_classifier.h"
+#include "components/omnibox/common/omnibox_feature_configs.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/metrics_proto/omnibox_event.pb.h"
+#include "third_party/metrics_proto/omnibox_focus_type.pb.h"
+#include "third_party/omnibox_proto/groups.pb.h"
+#include "third_party/omnibox_proto/types.pb.h"
+#include "url/gurl.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/android/device_info.h"
+#include "base/functional/callback_helpers.h"
+#endif
 
 using testing::ElementsAre;
 using testing::ElementsAreArray;
@@ -656,3 +675,254 @@ TEST_F(AutocompleteControllerMetricsTest, MatchStability) {
               testing::ElementsAre(base::Bucket(0, 1)));
   ResetHistogramTester();
 }
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(AutocompleteControllerMetricsTest,
+       MobileContextualSuggestions_LatencyAndCoverage) {
+  base::ScopedClosureRunner reset_is_desktop(base::BindOnce(
+      &base::android::device_info::reset_is_desktop_for_testing));
+  base::android::device_info::set_is_desktop_for_testing(false);
+
+  auto* client = static_cast<FakeAutocompleteProviderClient*>(
+      controller_.autocomplete_provider_client());
+  ON_CALL(*client, AreLensEntrypointsVisible())
+      .WillByDefault(testing::Return(true));
+  ON_CALL(*client, IsLensEnabled()).WillByDefault(testing::Return(true));
+  ON_CALL(*client, ShouldSendContextualUrlSuggestParam())
+      .WillByDefault(testing::Return(true));
+
+  omnibox_feature_configs::ScopedConfigForTesting<
+      omnibox_feature_configs::MobileContextualSuggestions>
+      scoped_config;
+  scoped_config.Get().enabled = true;
+  scoped_config.Get().contextual_suggestions_limit = 3;
+
+  auto make_zps_match = [&](int i) {
+    AutocompleteMatch match(nullptr, 1000 - i, false,
+                            omnibox::AutocompleteMatchType::kSearchSuggest);
+    const std::string name = base::NumberToString(i);
+    match.contents = base::UTF8ToUTF16("query" + name);
+    match.contents_class = {{0, ACMatchClassification::NONE}};
+    match.destination_url = GURL("https://www.google.com/search?q=" + name);
+    match.keyword =
+        controller_.template_url_service_->GetDefaultSearchProvider()
+            ->keyword();
+    match.suggestion_group_id = omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST;
+    return match;
+  };
+
+  auto make_contextual_match = [&](int i) {
+    AutocompleteMatch match = make_zps_match(i);
+    match.subtypes.insert(omnibox::SUBTYPE_CONTEXTUAL_SEARCH);
+    match.suggestion_group_id = omnibox::GROUP_CONTEXTUAL_SEARCH;
+    return match;
+  };
+
+  controller_.input_ = AutocompleteInput(u"", metrics::OmniboxEventProto::OTHER,
+                                         TestSchemeClassifier());
+  controller_.input_.set_focus_type(
+      metrics::OmniboxFocusType::INTERACTION_FOCUS);
+
+  // Start pass without contextual matches: latency not logged yet.
+  SimulateStart(/*done=*/false, {make_zps_match(0)});
+  histogram_tester_->ExpectTotalCount(
+      "Omnibox.MobileContextualSuggestions.FocusToSuggestionsLatency", 0);
+  histogram_tester_->ExpectTotalCount(
+      "Omnibox.MobileContextualSuggestions.Coverage", 0);
+
+  // First async update with contextual matches: advance past the 200ms async
+  // debounce timer so OnNotifyChanged fires and logs latency once.
+  SimulateAsyncUpdate(/*done=*/false,
+                      {make_zps_match(0), make_contextual_match(1)});
+  task_environment_.FastForwardBy(base::Milliseconds(200));
+  histogram_tester_->ExpectTotalCount(
+      "Omnibox.MobileContextualSuggestions.FocusToSuggestionsLatency", 1);
+  histogram_tester_->ExpectTotalCount(
+      "Omnibox.MobileContextualSuggestions.Coverage", 0);
+
+  // Final async update with 2 contextual matches: latency not logged again;
+  // coverage and result count logged once on completion.
+  SimulateAsyncUpdate(
+      /*done=*/true,
+      {make_zps_match(0), make_contextual_match(1), make_contextual_match(2)});
+  histogram_tester_->ExpectTotalCount(
+      "Omnibox.MobileContextualSuggestions.FocusToSuggestionsLatency", 1);
+  histogram_tester_->ExpectUniqueSample(
+      "Omnibox.MobileContextualSuggestions.Coverage", true, 1);
+  histogram_tester_->ExpectUniqueSample(
+      "Omnibox.MobileContextualSuggestions.ResultCount", 2, 1);
+}
+
+TEST_F(AutocompleteControllerMetricsTest,
+       MobileContextualSuggestions_ZeroCoverageWhenNoContextualMatches) {
+  base::ScopedClosureRunner reset_is_desktop(base::BindOnce(
+      &base::android::device_info::reset_is_desktop_for_testing));
+  base::android::device_info::set_is_desktop_for_testing(false);
+
+  auto* client = static_cast<FakeAutocompleteProviderClient*>(
+      controller_.autocomplete_provider_client());
+  ON_CALL(*client, AreLensEntrypointsVisible())
+      .WillByDefault(testing::Return(true));
+  ON_CALL(*client, IsLensEnabled()).WillByDefault(testing::Return(true));
+  ON_CALL(*client, ShouldSendContextualUrlSuggestParam())
+      .WillByDefault(testing::Return(true));
+
+  omnibox_feature_configs::ScopedConfigForTesting<
+      omnibox_feature_configs::MobileContextualSuggestions>
+      scoped_config;
+  scoped_config.Get().enabled = true;
+  scoped_config.Get().contextual_suggestions_limit = 3;
+
+  AutocompleteMatch zps_match(nullptr, 1000, false,
+                              omnibox::AutocompleteMatchType::kSearchSuggest);
+  zps_match.contents = u"query0";
+  zps_match.contents_class = {{0, ACMatchClassification::NONE}};
+  zps_match.destination_url = GURL("https://www.google.com/search?q=0");
+  zps_match.keyword =
+      controller_.template_url_service_->GetDefaultSearchProvider()->keyword();
+  zps_match.suggestion_group_id = omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST;
+
+  controller_.input_ = AutocompleteInput(u"", metrics::OmniboxEventProto::OTHER,
+                                         TestSchemeClassifier());
+  controller_.input_.set_focus_type(
+      metrics::OmniboxFocusType::INTERACTION_FOCUS);
+
+  SimulateStart(/*done=*/true, {zps_match});
+  histogram_tester_->ExpectTotalCount(
+      "Omnibox.MobileContextualSuggestions.FocusToSuggestionsLatency", 0);
+  histogram_tester_->ExpectUniqueSample(
+      "Omnibox.MobileContextualSuggestions.Coverage", false, 1);
+  histogram_tester_->ExpectUniqueSample(
+      "Omnibox.MobileContextualSuggestions.ResultCount", 0, 1);
+}
+
+TEST_F(AutocompleteControllerMetricsTest,
+       MobileContextualSuggestions_CoverageLoggedOnInactivityStop) {
+  base::ScopedClosureRunner reset_is_desktop(base::BindOnce(
+      &base::android::device_info::reset_is_desktop_for_testing));
+  base::android::device_info::set_is_desktop_for_testing(false);
+
+  auto* client = static_cast<FakeAutocompleteProviderClient*>(
+      controller_.autocomplete_provider_client());
+  ON_CALL(*client, AreLensEntrypointsVisible())
+      .WillByDefault(testing::Return(true));
+  ON_CALL(*client, IsLensEnabled()).WillByDefault(testing::Return(true));
+  ON_CALL(*client, ShouldSendContextualUrlSuggestParam())
+      .WillByDefault(testing::Return(true));
+
+  omnibox_feature_configs::ScopedConfigForTesting<
+      omnibox_feature_configs::MobileContextualSuggestions>
+      scoped_config;
+  scoped_config.Get().enabled = true;
+  scoped_config.Get().contextual_suggestions_limit = 3;
+
+  AutocompleteMatch zps_match(nullptr, 1000, false,
+                              omnibox::AutocompleteMatchType::kSearchSuggest);
+  zps_match.contents = u"query0";
+  zps_match.contents_class = {{0, ACMatchClassification::NONE}};
+  zps_match.destination_url = GURL("https://www.google.com/search?q=0");
+  zps_match.keyword =
+      controller_.template_url_service_->GetDefaultSearchProvider()->keyword();
+  zps_match.suggestion_group_id = omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST;
+
+  controller_.input_ = AutocompleteInput(u"", metrics::OmniboxEventProto::OTHER,
+                                         TestSchemeClassifier());
+  controller_.input_.set_focus_type(
+      metrics::OmniboxFocusType::INTERACTION_FOCUS);
+
+  // User interruption should not log Coverage/ResultCount.
+  SimulateStart(/*done=*/false, {zps_match});
+  controller_.Stop(AutocompleteStopReason::kInteraction);
+  histogram_tester_->ExpectTotalCount(
+      "Omnibox.MobileContextualSuggestions.Coverage", 0);
+  histogram_tester_->ExpectTotalCount(
+      "Omnibox.MobileContextualSuggestions.ResultCount", 0);
+
+  // Inactivity stop timer expiration should log Coverage/ResultCount.
+  SimulateStart(/*done=*/false, {zps_match});
+  controller_.Stop(AutocompleteStopReason::kInactivity);
+  histogram_tester_->ExpectUniqueSample(
+      "Omnibox.MobileContextualSuggestions.Coverage", false, 1);
+  histogram_tester_->ExpectUniqueSample(
+      "Omnibox.MobileContextualSuggestions.ResultCount", 0, 1);
+}
+
+TEST_F(AutocompleteControllerMetricsTest,
+       MobileContextualSuggestions_CoverageLoggedOnEmptyResult) {
+  base::ScopedClosureRunner reset_is_desktop(base::BindOnce(
+      &base::android::device_info::reset_is_desktop_for_testing));
+  base::android::device_info::set_is_desktop_for_testing(false);
+
+  auto* client = static_cast<FakeAutocompleteProviderClient*>(
+      controller_.autocomplete_provider_client());
+  ON_CALL(*client, AreLensEntrypointsVisible())
+      .WillByDefault(testing::Return(true));
+  ON_CALL(*client, IsLensEnabled()).WillByDefault(testing::Return(true));
+  ON_CALL(*client, ShouldSendContextualUrlSuggestParam())
+      .WillByDefault(testing::Return(true));
+
+  omnibox_feature_configs::ScopedConfigForTesting<
+      omnibox_feature_configs::MobileContextualSuggestions>
+      scoped_config;
+  scoped_config.Get().enabled = true;
+  scoped_config.Get().contextual_suggestions_limit = 3;
+
+  controller_.input_ = AutocompleteInput(u"", metrics::OmniboxEventProto::OTHER,
+                                         TestSchemeClassifier());
+  controller_.input_.set_focus_type(
+      metrics::OmniboxFocusType::INTERACTION_FOCUS);
+
+  // Completing with an empty result should still log Coverage=false and
+  // ResultCount=0.
+  SimulateStart(/*done=*/false, {});
+  SimulateAsyncUpdate(/*done=*/true, {});
+  histogram_tester_->ExpectUniqueSample(
+      "Omnibox.MobileContextualSuggestions.Coverage", false, 1);
+  histogram_tester_->ExpectUniqueSample(
+      "Omnibox.MobileContextualSuggestions.ResultCount", 0, 1);
+}
+
+TEST_F(AutocompleteControllerMetricsTest,
+       UpdateShownInSession_SuppressesLensActionInMobileContextualMode) {
+  base::ScopedClosureRunner reset_is_desktop(base::BindOnce(
+      &base::android::device_info::reset_is_desktop_for_testing));
+  base::android::device_info::set_is_desktop_for_testing(false);
+
+  auto* client = static_cast<FakeAutocompleteProviderClient*>(
+      controller_.autocomplete_provider_client());
+  ON_CALL(*client, CanOpenCoBrowsePanelWithoutLens())
+      .WillByDefault(testing::Return(true));
+
+  omnibox_feature_configs::ScopedConfigForTesting<
+      omnibox_feature_configs::MobileContextualSuggestions>
+      scoped_config;
+  scoped_config.Get().enabled = true;
+  scoped_config.Get().arm = omnibox_feature_configs::
+      MobileContextualSuggestions::Arm::kTitleAskBottom;
+
+  controller_.input_ = AutocompleteInput(u"", metrics::OmniboxEventProto::OTHER,
+                                         TestSchemeClassifier());
+  controller_.input_.set_focus_type(
+      metrics::OmniboxFocusType::INTERACTION_FOCUS);
+
+  AutocompleteMatch ask_match(nullptr, 1000, false,
+                              omnibox::AutocompleteMatchType::kSearchSuggest);
+  ask_match.contents = u"Ask";
+  ask_match.contents_class = {{0, ACMatchClassification::NONE}};
+  ask_match.takeover_action =
+      base::MakeRefCounted<ContextualSearchOpenLensAction>();
+
+  AutocompleteResult suppressed_result;
+  suppressed_result.AppendMatches({ask_match});
+  controller_.UpdateShownInSession(&suppressed_result);
+  EXPECT_FALSE(suppressed_result.session().lens_action_shown_in_session);
+
+  // When disabled (or in mvt_ablation), Lens action shown is recorded normally.
+  scoped_config.Get().arm =
+      omnibox_feature_configs::MobileContextualSuggestions::Arm::kMvtAblation;
+  AutocompleteResult unsuppressed_result;
+  unsuppressed_result.AppendMatches({ask_match});
+  controller_.UpdateShownInSession(&unsuppressed_result);
+  EXPECT_TRUE(unsuppressed_result.session().lens_action_shown_in_session);
+}
+#endif  // BUILDFLAG(IS_ANDROID)

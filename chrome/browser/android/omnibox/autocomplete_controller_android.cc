@@ -47,6 +47,8 @@
 #include "chrome/common/webui_url_constants.h"
 #include "components/browser_ui/util/android/url_constants.h"
 #include "components/contextual_search/input_state_model.h"
+#include "components/omnibox/browser/actions/omnibox_action.h"
+#include "components/omnibox/browser/actions/omnibox_action_concepts.h"
 #include "components/omnibox/browser/autocomplete_classifier.h"
 #include "components/omnibox/browser/autocomplete_controller_config.h"
 #include "components/omnibox/browser/autocomplete_controller_emitter.h"
@@ -383,10 +385,20 @@ void AutocompleteControllerAndroid::OnSuggestionSelected(
   const auto& result = autocomplete_controller_->result();
   {
     TRACE_EVENT("omnibox", "OnSuggestionSelected.RecordActionShown");
+    const bool skip_open_lens_action_ctr =
+        autocomplete_controller_->ShouldSuppressOpenLensActionMetrics();
     size_t index = 0;
     for (const auto& match : result) {
       for (const auto& action : match.actions) {
         action->RecordActionShown(index, action.get() == executed_action);
+      }
+      if (match.takeover_action) {
+        const bool executed = match.takeover_action.get() == executed_action;
+        if (!skip_open_lens_action_ctr ||
+            match.takeover_action->ActionId() !=
+                OmniboxActionId::CONTEXTUAL_SEARCH_OPEN_LENS) {
+          match.takeover_action->RecordActionShown(index, executed);
+        }
       }
       index++;
     }

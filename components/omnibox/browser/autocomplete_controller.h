@@ -325,6 +325,14 @@ class AutocompleteController : public AutocompleteProviderListener,
     return provider_client_.get();
   }
 
+  // Returns whether the current autocomplete request is eligible to display
+  // mobile contextual suggestions.
+  bool CanShowMobileContextualSuggestions() const;
+
+  // Returns whether Lens action shown/CTR metrics should be suppressed because
+  // the Ask shortcut is fulfilled in Fusebox AI Mode rather than Lens.
+  virtual bool ShouldSuppressOpenLensActionMetrics() const;
+
   // This is a deprecated method of injecting an externally sourced
   // match into the result set, currently still needed only by iOS.
   size_t InjectAdHocMatch(AutocompleteMatch match);

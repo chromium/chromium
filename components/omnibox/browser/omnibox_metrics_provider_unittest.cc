@@ -8,6 +8,7 @@
 #include <string>
 
 #include "base/memory/scoped_refptr.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -30,7 +31,10 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "third_party/metrics_proto/omnibox_scoring_signals.pb.h"
+#include "third_party/omnibox_proto/groups.pb.h"
+#include "third_party/omnibox_proto/types.pb.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "url/gurl.h"
 
 using ScoringSignals = ::metrics::OmniboxEventProto::Suggestion::ScoringSignals;
 using OmniboxScoringSignals = ::metrics::OmniboxScoringSignals;
@@ -568,6 +572,84 @@ TEST_F(OmniboxMetricsProviderTest, RecordContextualSearchMetrics) {
         ukm::builders::Omnibox_SuggestionUsed::kZeroPrefixLensActionShownName,
         true);
   }
+}
+
+TEST_F(OmniboxMetricsProviderTest, RecordContextualSearchCtrByPosition) {
+  auto make_contextual_match = [&](const std::string& query) {
+    AutocompleteMatch match =
+        BuildMatch(omnibox::AutocompleteMatchType::kSearchSuggest);
+    match.contents = base::UTF8ToUTF16(query);
+    match.destination_url = GURL("https://www.google.com/search?q=" + query);
+    match.subtypes.insert(omnibox::SUBTYPE_CONTEXTUAL_SEARCH);
+    match.suggestion_group_id = omnibox::GROUP_CONTEXTUAL_SEARCH;
+    match.takeover_action =
+        base::MakeRefCounted<ContextualSearchFulfillmentAction>(
+            match.destination_url,
+            omnibox::AutocompleteMatchType::kSearchSuggest,
+            /*is_zero_prefix_suggestion=*/true);
+    return match;
+  };
+
+  AutocompleteMatch regular_match =
+      BuildMatch(omnibox::AutocompleteMatchType::kSearchSuggest);
+  AutocompleteMatch ungrouped_contextual =
+      BuildMatch(omnibox::AutocompleteMatchType::kSearchSuggest);
+  ungrouped_contextual.subtypes.insert(omnibox::SUBTYPE_CONTEXTUAL_SEARCH);
+
+  AutocompleteResult result;
+  result.AppendMatches(
+      {regular_match, ungrouped_contextual, make_contextual_match("first"),
+       make_contextual_match("second"), make_contextual_match("third"),
+       make_contextual_match("fourth")});
+
+  SessionData session;
+  session.contextual_search_suggestions_shown_in_session = true;
+
+  // Selecting the 2nd contextual search suggestion (index 3 in result).
+  base::HistogramTester histogram_tester;
+  OmniboxLog log = BuildOmniboxLog(result, /*selected_index=*/3, session);
+  RecordContextualSearchPrecisionRecallUsage(log);
+
+  histogram_tester.ExpectUniqueSample(
+      "Omnibox.ContextualSearchSuggestion.Ctr.ByPosition.1", false, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Omnibox.ContextualSearchSuggestion.Ctr.ByPosition.2", true, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Omnibox.ContextualSearchSuggestion.Ctr.ByPosition.3", false, 1);
+  histogram_tester.ExpectTotalCount(
+      "Omnibox.ContextualSearchSuggestion.Ctr.ByPosition.4", 0);
+}
+
+TEST_F(OmniboxMetricsProviderTest,
+       SetSuggestionsShownInSession_SkipsLensActionInMobileContextualMode) {
+  AutocompleteMatch match =
+      BuildMatch(omnibox::AutocompleteMatchType::kSearchSuggest);
+  match.subtypes.insert(omnibox::SUBTYPE_CONTEXTUAL_SEARCH);
+  match.takeover_action =
+      base::MakeRefCounted<ContextualSearchOpenLensAction>();
+
+  AutocompleteResult mobile_result;
+  mobile_result.AppendMatches({match});
+  mobile_result.set_suggestions_shown_in_session(
+      /*is_zero_suggest=*/true, match,
+      /*is_mobile_contextual_ask_in_ai_mode=*/true);
+  EXPECT_FALSE(mobile_result.session().lens_action_shown_in_session);
+
+  // When lens_action_shown_in_session is false, selecting the match must not
+  // emit Omnibox.LensAction.Usage = true or Omnibox.LensAction.Precision.
+  base::HistogramTester histogram_tester;
+  OmniboxLog log = BuildOmniboxLog(mobile_result, /*selected_index=*/0,
+                                   mobile_result.session());
+  RecordContextualSearchPrecisionRecallUsage(log);
+  histogram_tester.ExpectTotalCount("Omnibox.LensAction.Precision", 0);
+  histogram_tester.ExpectUniqueSample("Omnibox.LensAction.Recall", false, 1);
+  histogram_tester.ExpectUniqueSample("Omnibox.LensAction.Usage", false, 1);
+
+  AutocompleteResult default_result;
+  default_result.set_suggestions_shown_in_session(
+      /*is_zero_suggest=*/true, match,
+      /*is_mobile_contextual_ask_in_ai_mode=*/false);
+  EXPECT_TRUE(default_result.session().lens_action_shown_in_session);
 }
 
 TEST_F(OmniboxMetricsProviderTest, RecordAgenticUpdateMetrics) {

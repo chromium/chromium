@@ -11,15 +11,19 @@
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/android/omnibox/composebox_query_controller_bridge.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/search_engines/template_url_service_factory_test_util.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/contextual_search/input_state_model.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/omnibox/browser/actions/omnibox_action.h"
+#include "components/omnibox/browser/actions/omnibox_action_concepts.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
 #include "components/omnibox/browser/autocomplete_controller_config.h"
 #include "components/omnibox/browser/autocomplete_input.h"
@@ -68,6 +72,26 @@ class MockAutocompleteController : public AutocompleteController {
 
   // AutocompleteController:
   MOCK_METHOD(void, Start, (const AutocompleteInput&), (override));
+  MOCK_METHOD(bool, ShouldSuppressOpenLensActionMetrics, (), (const, override));
+};
+
+class MockOmniboxAction : public OmniboxAction {
+ public:
+  explicit MockOmniboxAction(OmniboxActionId action_id =
+                                 OmniboxActionId::CONTEXTUAL_SEARCH_FULFILLMENT)
+      : OmniboxAction(LabelStrings(u"hint", u"desc", u"acc", u"acc_hint"),
+                      GURL()),
+        action_id_(action_id) {}
+
+  OmniboxActionId ActionId() const override { return action_id_; }
+
+  MOCK_METHOD(void, RecordActionShown, (size_t, bool), (const, override));
+
+ protected:
+  ~MockOmniboxAction() override = default;
+
+ private:
+  OmniboxActionId action_id_;
 };
 
 }  // namespace
@@ -119,6 +143,9 @@ class AutocompleteControllerAndroidTest
   // ChromeRenderViewHostTestHarness:
   void SetUp() override {
     ChromeRenderViewHostTestHarness::SetUp();
+
+    TemplateURLServiceFactoryTestUtil factory_util(profile());
+    factory_util.VerifyLoad();
 
     AimEligibilityServiceFactory::GetInstance()->SetTestingFactory(
         profile(), base::BindRepeating([](content::BrowserContext* context)
@@ -385,4 +412,85 @@ TEST_F(AutocompleteControllerAndroidTest,
                       true);
   controller()->OnOmniboxFocused(nullptr, u"", url, OEP::OTHER,
                                  omnibox::TOOL_MODE_UNSPECIFIED, u"title");
+}
+
+TEST_F(AutocompleteControllerAndroidTest,
+       OnSuggestionSelected_RecordsTakeoverActionShown) {
+  auto executed_takeover = base::MakeRefCounted<MockOmniboxAction>();
+  auto unexecuted_takeover = base::MakeRefCounted<MockOmniboxAction>();
+
+  AutocompleteMatch match0;
+  match0.destination_url = GURL("https://www.google.com/search?q=first");
+  match0.takeover_action = executed_takeover;
+
+  AutocompleteMatch match1;
+  match1.destination_url = GURL("https://www.google.com/search?q=second");
+  match1.takeover_action = unexecuted_takeover;
+
+  mock()->InjectAdHocMatch(match0);
+  mock()->InjectAdHocMatch(match1);
+
+  EXPECT_CALL(*executed_takeover, RecordActionShown(0u, true));
+  EXPECT_CALL(*unexecuted_takeover, RecordActionShown(1u, false));
+
+  controller()->OnSuggestionSelected(
+      web_contents(),
+      reinterpret_cast<uintptr_t>(&mock()->result().match_at(0)),
+      /*suggestion_line=*/0, /*j_window_open_disposition=*/0,
+      GURL("https://example.com/"), metrics::OmniboxEventProto::OTHER,
+      /*elapsed_time_since_first_modified=*/100, /*completed_length=*/0,
+      reinterpret_cast<int64_t>(executed_takeover.get()));
+}
+
+TEST_F(AutocompleteControllerAndroidTest,
+       OnSuggestionSelected_SkipsOpenLensActionWhenSuppressed) {
+  ON_CALL(*mock(), ShouldSuppressOpenLensActionMetrics())
+      .WillByDefault(testing::Return(true));
+
+  auto fulfillment_takeover = base::MakeRefCounted<MockOmniboxAction>(
+      OmniboxActionId::CONTEXTUAL_SEARCH_FULFILLMENT);
+  auto open_lens_takeover = base::MakeRefCounted<MockOmniboxAction>(
+      OmniboxActionId::CONTEXTUAL_SEARCH_OPEN_LENS);
+
+  AutocompleteMatch match0;
+  match0.destination_url = GURL("https://www.google.com/search?q=first");
+  match0.takeover_action = fulfillment_takeover;
+
+  AutocompleteMatch match1;
+  match1.destination_url = GURL("https://www.google.com/search?q=ask");
+  match1.takeover_action = open_lens_takeover;
+
+  mock()->InjectAdHocMatch(match0);
+  mock()->InjectAdHocMatch(match1);
+
+  // Selecting the fulfillment match records its takeover action and suppresses
+  // the unexecuted CONTEXTUAL_SEARCH_OPEN_LENS takeover action.
+  EXPECT_CALL(*fulfillment_takeover, RecordActionShown(0u, true));
+  EXPECT_CALL(*open_lens_takeover, RecordActionShown(testing::_, testing::_))
+      .Times(0);
+
+  controller()->OnSuggestionSelected(
+      web_contents(),
+      reinterpret_cast<uintptr_t>(&mock()->result().match_at(0)),
+      /*suggestion_line=*/0, /*j_window_open_disposition=*/0,
+      GURL("https://example.com/"), metrics::OmniboxEventProto::OTHER,
+      /*elapsed_time_since_first_modified=*/100, /*completed_length=*/0,
+      reinterpret_cast<int64_t>(fulfillment_takeover.get()));
+
+  testing::Mock::VerifyAndClearExpectations(fulfillment_takeover.get());
+  testing::Mock::VerifyAndClearExpectations(open_lens_takeover.get());
+
+  // Selecting CONTEXTUAL_SEARCH_OPEN_LENS while suppressed also skips
+  // RecordActionShown, while still recording the unexecuted fulfillment action.
+  EXPECT_CALL(*fulfillment_takeover, RecordActionShown(0u, false));
+  EXPECT_CALL(*open_lens_takeover, RecordActionShown(testing::_, testing::_))
+      .Times(0);
+
+  controller()->OnSuggestionSelected(
+      web_contents(),
+      reinterpret_cast<uintptr_t>(&mock()->result().match_at(1)),
+      /*suggestion_line=*/1, /*j_window_open_disposition=*/0,
+      GURL("https://example.com/"), metrics::OmniboxEventProto::OTHER,
+      /*elapsed_time_since_first_modified=*/100, /*completed_length=*/0,
+      reinterpret_cast<int64_t>(open_lens_takeover.get()));
 }
