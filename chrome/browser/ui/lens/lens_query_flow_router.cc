@@ -825,6 +825,13 @@ void LensQueryFlowRouter::OnContextUploadStatusChanged(
         }
       }
     }
+    if (text &&
+        context_upload_mode_ != ContextUploadMode::kSelectedRegionOnly) {
+      if (auto* contextualization_controller =
+              lens_search_contextualization_controller()) {
+        contextualization_controller->SetText(text.Clone());
+      }
+    }
     lens_overlay_controller()->HandleStartQueryResponse(
         std::move(objects), std::move(text), /*is_error=*/false);
   }
