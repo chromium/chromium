@@ -131,6 +131,7 @@ class LocalSyncTestBase : public InProcessBrowserTest {
     command_line->AppendSwitch(switches::kEnableLocalSyncBackend);
     command_line->AppendSwitchASCII(syncer::kSyncDeferredStartupTimeoutSeconds,
                                     "0");
+    command_line->AppendSwitch(syncer::kSyncShortNudgeDelayForTest);
   }
 };
 
