@@ -4,6 +4,7 @@
 
 module side_panel.customize_chrome.mojom;
 
+import "mojo/public/mojom/base/time.mojom";
 import "url/mojom/url.mojom";
 
 // Unique identifiers for actions that can be pinned to the toolbar.
@@ -70,6 +71,37 @@ struct Category {
   string display_name;
 };
 
+// Where agent entry-point buttons appear in the browser UI.
+enum AgentEntryPointPosition {
+  kLeftOfOmnibox,
+  kRightOfOmnibox,
+  kTabStrip,
+};
+
+// Action taken when left-clicking an agent entry-point button.
+enum AgentLeftClickAction {
+  kOpenFlyout,
+  kNewFullScreenChat,
+  kChatAboutCurrentTabLeft,
+  kChatAboutCurrentTabRight,
+};
+
+// Behavior when hovering over an agent entry-point button.
+enum AgentHoverBehavior {
+  kOff,
+  kOpenFlyoutNotPersistent,
+  kOpenFlyoutPermanent,
+};
+
+// Current agent entry-point customization settings for the profile.
+struct AgentSettings {
+  AgentEntryPointPosition entry_point_position;
+  AgentLeftClickAction left_click_action;
+  AgentHoverBehavior hover_behavior;
+  // Hover delay duration, clamped to [0ms, 1000ms].
+  mojo_base.mojom.TimeDelta hover_delay;
+};
+
 // Used by the WebUI page to bootstrap bidirectional communication.
 interface CustomizeToolbarHandlerFactory {
   // The WebUI calls this method when the page is first initialized.
@@ -94,6 +126,40 @@ interface CustomizeToolbarHandler {
 
   // Resets the set of pinned action items to default.
   ResetToDefault();
+
+  // Returns the current agent entry-point customization settings. Must only be
+  // called when Agents are enabled for the profile; reports a bad message
+  // otherwise.
+  GetAgentSettings() => (AgentSettings settings);
+
+  // Returns true if any agent entry-point customization settings differ from
+  // their defaults. Must only be called when Agents are enabled for the
+  // profile; reports a bad message otherwise.
+  GetIsAgentsCustomized() => (bool customized);
+
+  // Resets agent entry-point customization settings to their defaults. Must
+  // only be called when Agents are enabled for the profile; reports a bad
+  // message otherwise.
+  ResetAgentSettingsToDefault();
+
+  // Updates where agent entry-point buttons appear. Must only be called when
+  // Agents are enabled for the profile; reports a bad message otherwise.
+  SetAgentEntryPointPosition(AgentEntryPointPosition position);
+
+  // Updates what left-clicking an agent entry-point button does. Must only be
+  // called when Agents are enabled for the profile; reports a bad message
+  // otherwise.
+  SetAgentLeftClickAction(AgentLeftClickAction action);
+
+  // Updates what hovering over an agent entry-point button does. Must only be
+  // called when Agents are enabled for the profile; reports a bad message
+  // otherwise.
+  SetAgentHoverBehavior(AgentHoverBehavior behavior);
+
+  // Updates the hover delay duration (clamped to [0ms, 1000ms]). Must only be
+  // called when Agents are enabled for the profile; reports a bad message
+  // otherwise.
+  SetAgentHoverDelay(mojo_base.mojom.TimeDelta delay);
 };
 
 // WebUI-side handler for requests from the browser.
@@ -103,4 +169,7 @@ interface CustomizeToolbarClient {
 
   // Notifies the WebUI that an action has changed and the UI should repopulate.
   NotifyActionsUpdated();
+
+  // Notifies the WebUI that agent entry-point settings changed.
+  SetAgentSettings(AgentSettings settings);
 };

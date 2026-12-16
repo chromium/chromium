@@ -11,6 +11,7 @@
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/time/time.h"
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
 #include "chrome/browser/ui/webui/customize_toolbar/customize_toolbar.mojom.h"
 #include "components/prefs/pref_change_registrar.h"
@@ -46,6 +47,19 @@ class CustomizeToolbarHandler
                  bool pin) override;
   void GetIsCustomized(GetIsCustomizedCallback callback) override;
   void ResetToDefault() override;
+  void GetAgentSettings(GetAgentSettingsCallback callback) override;
+  void GetIsAgentsCustomized(GetIsAgentsCustomizedCallback callback) override;
+  void ResetAgentSettingsToDefault() override;
+  void SetAgentEntryPointPosition(
+      side_panel::customize_chrome::mojom::AgentEntryPointPosition position)
+      override;
+  void SetAgentLeftClickAction(
+      side_panel::customize_chrome::mojom::AgentLeftClickAction action)
+      override;
+  void SetAgentHoverBehavior(
+      side_panel::customize_chrome::mojom::AgentHoverBehavior behavior)
+      override;
+  void SetAgentHoverDelay(base::TimeDelta delay) override;
 
   // PinnedToolbarActionsModel::Observer:
   void OnActionsChanged() override;
@@ -53,6 +67,12 @@ class CustomizeToolbarHandler
  private:
   void OnActionPinnedChanged(actions::ActionId id, std::string_view pref);
   void OnActionItemChanged();
+  void OnAgentSettingsChanged();
+
+  bool IsAgentsEnabled() const;
+  bool IsAgentsCustomized() const;
+  side_panel::customize_chrome::mojom::AgentSettingsPtr BuildAgentSettings()
+      const;
 
   PrefService* prefs() const;
 
@@ -71,6 +91,9 @@ class CustomizeToolbarHandler
       action_observations_;
 
   PrefChangeRegistrar pref_change_registrar_;
+  // Non-null while `ResetAgentSettingsToDefault()` is clearing agent prefs so
+  // intermediate pref notifications are coalesced into a single client update.
+  raw_ptr<bool> agent_settings_changed_while_suppressed_ = nullptr;
 };
 
 #endif  // CHROME_BROWSER_UI_WEBUI_CUSTOMIZE_TOOLBAR_CUSTOMIZE_TOOLBAR_HANDLER_H_

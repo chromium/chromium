@@ -9,7 +9,10 @@ assert(!is_android || enable_webui_ntp)
 
 mojom("mojo_bindings") {
   sources = [ "customize_toolbar.mojom" ]
-  public_deps = [ "//url/mojom:url_mojom_gurl" ]
+  public_deps = [
+    "//mojo/public/mojom/base",
+    "//url/mojom:url_mojom_gurl",
+  ]
   webui_module_path = "/"
 }
 
@@ -24,6 +27,8 @@ if (!is_android) {
     ]
     deps = [
       "//chrome/app/vector_icons",
+      "//chrome/browser/agents",
+      "//chrome/browser/agents:prefs",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/ui:browser_actions",
       "//chrome/browser/ui:ui_features",
@@ -53,6 +58,7 @@ if (!is_android) {
     deps = [
       ":customize_toolbar",
       "//base/test:test_support",
+      "//chrome/browser/agents:prefs",
       "//chrome/browser/search_engines",
       "//chrome/browser/ui:test_support",
       "//chrome/browser/ui/actions",
@@ -62,6 +68,7 @@ if (!is_android) {
       "//chrome/test/base:browser_test_waiters",
       "//chrome/test/base:chrome_render_view_host_test_harness",
       "//content/test:test_support",
+      "//mojo/public/cpp/test_support:test_utils",
       "//testing/gmock",
       "//testing/gtest",
       "//ui/actions",

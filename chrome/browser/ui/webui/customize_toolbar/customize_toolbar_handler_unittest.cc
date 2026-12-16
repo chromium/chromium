@@ -8,6 +8,9 @@
 #include "base/test/bind.h"
 #include "base/test/gmock_move_support.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/actions/chrome_actions.h"
@@ -16,12 +19,15 @@
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model_factory.h"
 #include "chrome/browser/ui/webui/customize_toolbar/customize_toolbar.mojom.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/search_test_utils.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/actions/actions.h"
@@ -56,6 +62,9 @@ class MockPage
               (side_panel::customize_chrome::mojom::ActionId action_id,
                bool pinned));
   MOCK_METHOD(void, NotifyActionsUpdated, ());
+  MOCK_METHOD(void,
+              SetAgentSettings,
+              (side_panel::customize_chrome::mojom::AgentSettingsPtr settings));
 
   mojo::Receiver<side_panel::customize_chrome::mojom::CustomizeToolbarClient>
       receiver_{this};
@@ -400,4 +409,241 @@ TEST_F(CustomizeToolbarHandlerTest, ChangeBrowserWhileOpen) {
   EXPECT_CALL(callback, Run(_)).WillOnce(MoveArg(&actions));
   handler_2->ListActions(callback.Get());
   EXPECT_TRUE(actions.empty());
+}
+
+class CustomizeToolbarHandlerAgentsTest : public CustomizeToolbarHandlerTest {
+ public:
+  CustomizeToolbarHandlerAgentsTest() {
+    feature_list_.InitAndEnableFeature(features::kAgents);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_F(CustomizeToolbarHandlerAgentsTest,
+       GetSetAndResetAgentSettingsAndIsCustomized) {
+  using MojoPosition =
+      side_panel::customize_chrome::mojom::AgentEntryPointPosition;
+  using MojoClick = side_panel::customize_chrome::mojom::AgentLeftClickAction;
+  using MojoHover = side_panel::customize_chrome::mojom::AgentHoverBehavior;
+
+  ON_CALL(mock_pinned_toolbar_actions_model(), ResetToDefault())
+      .WillByDefault([this]() {
+        mock_pinned_toolbar_actions_model()
+            .PinnedToolbarActionsModel::ResetToDefault();
+      });
+
+  auto expect_toolbar_customized = [&](bool expected) {
+    base::MockCallback<CustomizeToolbarHandler::GetIsCustomizedCallback> cb;
+    EXPECT_CALL(cb, Run(expected)).Times(1);
+    handler().GetIsCustomized(cb.Get());
+  };
+
+  auto expect_agents_customized = [&](bool expected) {
+    base::MockCallback<CustomizeToolbarHandler::GetIsAgentsCustomizedCallback>
+        cb;
+    EXPECT_CALL(cb, Run(expected)).Times(1);
+    handler().GetIsAgentsCustomized(cb.Get());
+  };
+
+  // Defaults match design: right-of-omnibox, open flyout, hover off, 300ms.
+  {
+    side_panel::customize_chrome::mojom::AgentSettingsPtr settings;
+    base::MockCallback<CustomizeToolbarHandler::GetAgentSettingsCallback> cb;
+    EXPECT_CALL(cb, Run(_)).WillOnce(MoveArg(&settings));
+    handler().GetAgentSettings(cb.Get());
+    ASSERT_TRUE(settings);
+    EXPECT_EQ(MojoPosition::kRightOfOmnibox, settings->entry_point_position);
+    EXPECT_EQ(MojoClick::kOpenFlyout, settings->left_click_action);
+    EXPECT_EQ(MojoHover::kOff, settings->hover_behavior);
+    EXPECT_EQ(base::Milliseconds(300), settings->hover_delay);
+  }
+  expect_toolbar_customized(false);
+  expect_agents_customized(false);
+
+  // Each of the four agent settings individually marks Agents customized while
+  // leaving Toolbar's GetIsCustomized() unaffected.
+  side_panel::customize_chrome::mojom::AgentSettingsPtr last_notified;
+  int notification_count = 0;
+  EXPECT_CALL(mock_page_, SetAgentSettings(_))
+      .WillRepeatedly(
+          [&](side_panel::customize_chrome::mojom::AgentSettingsPtr s) {
+            last_notified = std::move(s);
+            ++notification_count;
+          });
+
+  handler().SetAgentEntryPointPosition(MojoPosition::kTabStrip);
+  expect_agents_customized(true);
+  expect_toolbar_customized(false);
+  // Resetting Toolbar leaves agent settings intact.
+  handler().ResetToDefault();
+  expect_agents_customized(true);
+  EXPECT_EQ(agents::prefs::EntryPointPosition::kTabStrip,
+            agents::prefs::GetEntryPointPosition(profile()->GetPrefs()));
+  // Resetting Agents clears agent settings without resetting Toolbar.
+  EXPECT_CALL(mock_pinned_toolbar_actions_model(), ResetToDefault()).Times(0);
+  handler().ResetAgentSettingsToDefault();
+  expect_agents_customized(false);
+
+  handler().SetAgentLeftClickAction(MojoClick::kChatAboutCurrentTabLeft);
+  expect_agents_customized(true);
+  EXPECT_EQ(agents::prefs::LeftClickAction::kChatAboutCurrentTabLeft,
+            agents::prefs::GetLeftClickAction(profile()->GetPrefs()));
+  handler().ResetAgentSettingsToDefault();
+  expect_agents_customized(false);
+
+  handler().SetAgentHoverBehavior(MojoHover::kOpenFlyoutPermanent);
+  expect_agents_customized(true);
+  handler().ResetAgentSettingsToDefault();
+  expect_agents_customized(false);
+
+  // Hover delay clamps negative, infinite, and >1000ms durations cleanly, with
+  // interleaved transitions so each call modifies the stored pref.
+  handler().SetAgentHoverDelay(base::Milliseconds(-50));  // 300ms -> 0ms
+  EXPECT_EQ(base::Milliseconds(0),
+            agents::prefs::GetHoverDelay(profile()->GetPrefs()));
+  expect_agents_customized(true);
+  handler().SetAgentHoverDelay(base::Milliseconds(1500));  // 0ms -> 1000ms
+  EXPECT_EQ(base::Milliseconds(1000),
+            agents::prefs::GetHoverDelay(profile()->GetPrefs()));
+  handler().SetAgentHoverDelay(base::TimeDelta::Min());  // 1000ms -> 0ms
+  EXPECT_EQ(base::Milliseconds(0),
+            agents::prefs::GetHoverDelay(profile()->GetPrefs()));
+  handler().SetAgentHoverDelay(base::TimeDelta::Max());  // 0ms -> 1000ms
+  EXPECT_EQ(base::Milliseconds(1000),
+            agents::prefs::GetHoverDelay(profile()->GetPrefs()));
+  handler().SetAgentHoverDelay(base::Milliseconds(500));  // 1000ms -> 500ms
+  EXPECT_EQ(base::Milliseconds(500),
+            agents::prefs::GetHoverDelay(profile()->GetPrefs()));
+
+  // Update all four settings together and verify coalesced
+  // ResetAgentSettingsToDefault().
+  handler().SetAgentEntryPointPosition(MojoPosition::kTabStrip);
+  handler().SetAgentLeftClickAction(MojoClick::kChatAboutCurrentTabRight);
+  handler().SetAgentHoverBehavior(MojoHover::kOpenFlyoutPermanent);
+  handler().SetAgentHoverDelay(base::Milliseconds(1500));  // 500ms -> 1000ms.
+  mock_page_.FlushForTesting();
+
+  EXPECT_EQ(agents::prefs::EntryPointPosition::kTabStrip,
+            agents::prefs::GetEntryPointPosition(profile()->GetPrefs()));
+  EXPECT_EQ(agents::prefs::LeftClickAction::kChatAboutCurrentTabRight,
+            agents::prefs::GetLeftClickAction(profile()->GetPrefs()));
+  EXPECT_EQ(agents::prefs::HoverBehavior::kOpenFlyoutPermanent,
+            agents::prefs::GetHoverBehavior(profile()->GetPrefs()));
+  EXPECT_EQ(base::Milliseconds(1000),
+            agents::prefs::GetHoverDelay(profile()->GetPrefs()));
+  ASSERT_TRUE(last_notified);
+  EXPECT_EQ(MojoPosition::kTabStrip, last_notified->entry_point_position);
+  EXPECT_EQ(MojoClick::kChatAboutCurrentTabRight,
+            last_notified->left_click_action);
+  EXPECT_EQ(MojoHover::kOpenFlyoutPermanent, last_notified->hover_behavior);
+  EXPECT_EQ(base::Milliseconds(1000), last_notified->hover_delay);
+
+  // ResetAgentSettingsToDefault() clears all four prefs and coalesces into a
+  // single IPC.
+  notification_count = 0;
+  handler().ResetAgentSettingsToDefault();
+  mock_page_.FlushForTesting();
+  EXPECT_EQ(1, notification_count);
+  EXPECT_EQ(agents::prefs::kDefaultEntryPointPosition,
+            agents::prefs::GetEntryPointPosition(profile()->GetPrefs()));
+  EXPECT_EQ(agents::prefs::kDefaultLeftClickAction,
+            agents::prefs::GetLeftClickAction(profile()->GetPrefs()));
+  EXPECT_EQ(agents::prefs::kDefaultHoverBehavior,
+            agents::prefs::GetHoverBehavior(profile()->GetPrefs()));
+  EXPECT_EQ(base::Milliseconds(agents::prefs::kDefaultHoverDelayMs),
+            agents::prefs::GetHoverDelay(profile()->GetPrefs()));
+  ASSERT_TRUE(last_notified);
+  EXPECT_EQ(MojoPosition::kRightOfOmnibox, last_notified->entry_point_position);
+  EXPECT_EQ(MojoClick::kOpenFlyout, last_notified->left_click_action);
+  EXPECT_EQ(MojoHover::kOff, last_notified->hover_behavior);
+  EXPECT_EQ(base::Milliseconds(agents::prefs::kDefaultHoverDelayMs),
+            last_notified->hover_delay);
+  expect_agents_customized(false);
+
+  // Calling ResetAgentSettingsToDefault() when already at defaults emits zero
+  // notifications.
+  notification_count = 0;
+  handler().ResetAgentSettingsToDefault();
+  mock_page_.FlushForTesting();
+  EXPECT_EQ(0, notification_count);
+}
+
+class CustomizeToolbarHandlerAgentsDisabledTest
+    : public CustomizeToolbarHandlerTest {
+ public:
+  CustomizeToolbarHandlerAgentsDisabledTest() {
+    feature_list_.InitAndDisableFeature(features::kAgents);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_F(CustomizeToolbarHandlerAgentsDisabledTest,
+       DisabledFeatureIgnoresPrefsAndRejectsMojoCalls) {
+  using MojoHandler =
+      side_panel::customize_chrome::mojom::CustomizeToolbarHandler;
+  using MojoPosition =
+      side_panel::customize_chrome::mojom::AgentEntryPointPosition;
+  using MojoClick = side_panel::customize_chrome::mojom::AgentLeftClickAction;
+  using MojoHover = side_panel::customize_chrome::mojom::AgentHoverBehavior;
+
+  ON_CALL(mock_pinned_toolbar_actions_model(), ResetToDefault())
+      .WillByDefault([this]() {
+        mock_pinned_toolbar_actions_model()
+            .PinnedToolbarActionsModel::ResetToDefault();
+      });
+
+  // Pre-existing non-default agent prefs must not notify the client, mark the
+  // toolbar customized, or be cleared by ResetToDefault().
+  EXPECT_CALL(mock_page_, SetAgentSettings(_)).Times(0);
+  profile()->GetPrefs()->SetInteger(
+      agents::prefs::kAgentsEntryPointPosition,
+      static_cast<int>(agents::prefs::EntryPointPosition::kTabStrip));
+  mock_page_.FlushForTesting();
+
+  {
+    base::MockCallback<CustomizeToolbarHandler::GetIsCustomizedCallback> cb;
+    EXPECT_CALL(cb, Run(false)).Times(1);
+    handler().GetIsCustomized(cb.Get());
+  }
+
+  handler().ResetToDefault();
+  mock_page_.FlushForTesting();
+  EXPECT_EQ(agents::prefs::EntryPointPosition::kTabStrip,
+            agents::prefs::GetEntryPointPosition(profile()->GetPrefs()));
+
+  // Any renderer Mojo call to agent methods when disabled triggers a bad
+  // message.
+  auto expect_bad_message = [&](base::OnceCallback<void(MojoHandler*)> call) {
+    MockPage page;
+    mojo::Remote<MojoHandler> remote;
+    CustomizeToolbarHandler bound_handler(remote.BindNewPipeAndPassReceiver(),
+                                          page.BindAndGetRemote(),
+                                          web_contents());
+    mojo::test::BadMessageObserver bad_message_observer;
+    std::move(call).Run(remote.get());
+    EXPECT_EQ("Agents are not enabled for this profile.",
+              bad_message_observer.WaitForBadMessage());
+  };
+
+  expect_bad_message(base::BindOnce(
+      [](MojoHandler* h) { h->GetAgentSettings(base::DoNothing()); }));
+  expect_bad_message(base::BindOnce(
+      [](MojoHandler* h) { h->GetIsAgentsCustomized(base::DoNothing()); }));
+  expect_bad_message(
+      base::BindOnce([](MojoHandler* h) { h->ResetAgentSettingsToDefault(); }));
+  expect_bad_message(base::BindOnce([](MojoHandler* h) {
+    h->SetAgentEntryPointPosition(MojoPosition::kLeftOfOmnibox);
+  }));
+  expect_bad_message(base::BindOnce([](MojoHandler* h) {
+    h->SetAgentLeftClickAction(MojoClick::kNewFullScreenChat);
+  }));
+  expect_bad_message(base::BindOnce([](MojoHandler* h) {
+    h->SetAgentHoverBehavior(MojoHover::kOpenFlyoutPermanent);
+  }));
+  expect_bad_message(base::BindOnce(
+      [](MojoHandler* h) { h->SetAgentHoverDelay(base::Milliseconds(500)); }));
 }

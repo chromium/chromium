@@ -64,6 +64,10 @@ class MockPage
                bool pinned),
               (override));
   MOCK_METHOD(void, NotifyActionsUpdated, (), (override));
+  MOCK_METHOD(void,
+              SetAgentSettings,
+              (side_panel::customize_chrome::mojom::AgentSettingsPtr settings),
+              (override));
 
   void FlushForTesting() { receiver_.FlushForTesting(); }
 
