@@ -93,6 +93,7 @@ export {ParentTrustedDocumentProxy} from './modules/microsoft_auth_frame_connect
 export {ModuleDescriptor} from './modules/module_descriptor.js';
 export type {InitializeModuleCallback, Module} from './modules/module_descriptor.js';
 export {ModuleHeaderElement as ModuleHeaderElementV2} from './modules/module_header.js';
+export type {WidgetResizeMenuState, WidgetResizeOption, WidgetResizeStateRequestEvent} from './modules/module_header.js';
 export {ModuleRegistry} from './modules/module_registry.js';
 export {ModuleWrapperElement} from './modules/module_wrapper.js';
 export type {ModuleInstance, WidgetSpanChangedEvent} from './modules/module_wrapper.js';

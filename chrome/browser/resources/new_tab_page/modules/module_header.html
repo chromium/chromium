@@ -9,20 +9,44 @@
 </div>
 
 <cr-action-menu id="actionMenu"
-    role-description="${this.i18n('moduleHeaderMoreActionsMenu')}">
+    role-description="${this.i18n('moduleHeaderMoreActionsMenu')}"
+    @keydown="${this.onActionMenuKeydown_}">
+  ${this.widgetPlatformEnabled_ && this.resizeState_ ? html`
+    <div id="sizeSection" role="none">
+      <div id="sizeLabel" aria-hidden="true">
+        ${this.i18n('moduleHeaderCardSizeLabel')}
+      </div>
+      <div id="sizeOptions" role="group" aria-labelledby="sizeLabel"
+          @keydown="${this.onSizeOptionsKeydown_}">
+        ${this.resizeState_.options.map(item => html`
+          <button type="button" class="dropdown-item size-option"
+              role="menuitemradio"
+              aria-checked="${item.selected}"
+              aria-label="${this.getSizeOptionAriaLabel_(item)}"
+              ?disabled="${item.disabled}"
+              data-col-span="${item.colSpan}"
+              data-row-span="${item.rowSpan}"
+              @click="${this.onSizeOptionClick_}">
+            ${this.getSizeOptionText_(item)}
+          </button>
+        `)}
+      </div>
+    </div>
+  ` : ''}
   ${this.menuItems.map(item => html`
-    <button id="${item.action}" class="dropdown-item"
+    <button id="${item.action}" type="button" class="dropdown-item"
         @click="${this.onButtonClick_}" data-action="${item.action}">
-      <cr-icon class="action-menu-icon cr-icon" icon="${item.icon}"></cr-icon>
+      <cr-icon class="action-menu-icon cr-icon" icon="${item.icon}"
+          aria-hidden="true"></cr-icon>
       ${item.text}
     </button>
   `)}
   ${!this.hideCustomize ? html`
     <hr id="actionMenuDivider" ?hidden="${!this.showDivider_()}">
-    <button id="customize-module" class="dropdown-item"
-          @click="${this.onButtonClick_}" data-action="customize-module">
+    <button id="customize-module" type="button" class="dropdown-item"
+        @click="${this.onButtonClick_}" data-action="customize-module">
       <cr-icon class="action-menu-icon cr-icon"
-          icon="${this.getTuneIcon_()}"></cr-icon>
+          icon="${this.getTuneIcon_()}" aria-hidden="true"></cr-icon>
       ${this.i18n('modulesCustomizeButtonText')}
     </button>
   ` : ''}

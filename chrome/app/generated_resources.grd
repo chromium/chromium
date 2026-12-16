@@ -8239,6 +8239,15 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_MODULE_HEADER_MORE_ACTIONS_MENU" desc="Text read to screen reader users when navigating to a module's more actions menu.">
         More actions
       </message>
+      <message name="IDS_NTP_MODULE_HEADER_CARD_SIZE_LABEL" desc="Section heading above the grid size buttons in a New Tab Page module's more actions menu, allowing the user to resize the card.">
+        Card size
+      </message>
+      <message name="IDS_NTP_MODULE_HEADER_CARD_SIZE_OPTION" desc="Compact label on a button in a New Tab Page module's more actions menu representing a widget grid size. COLUMNS is the width in grid columns (e.g. 2) and ROWS is the height in grid rows (e.g. 1).">
+        <ph name="COLUMNS">$1<ex>2</ex></ph>×<ph name="ROWS">$2<ex>1</ex></ph>
+      </message>
+      <message name="IDS_NTP_MODULE_HEADER_CARD_SIZE_OPTION_ARIA_LABEL" desc="Accessible label read by screen readers for a grid size button inside the Card size group of a New Tab Page module's more actions menu. Do not abbreviate. COLUMNS is the width in grid columns (e.g. 2) and ROWS is the height in grid rows (e.g. 1). Not visually rendered.">
+        <ph name="COLUMNS">$1<ex>2</ex></ph> by <ph name="ROWS">$2<ex>1</ex></ph>
+      </message>
       <message name="IDS_NTP_MODULES_CUSTOMIZE_BUTTON_TEXT" desc="Text shown on the customize button of an NTP module.">
         Customize cards
       </message>
