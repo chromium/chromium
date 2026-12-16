@@ -203,9 +203,8 @@ Known limits of the store:
     for the Network Record with the request ID and the URL of the Renderer
     Report in its per-process store. Frame, dedicated worker, shared worker,
     service worker, and worklet targets have a `NetworkHandler`. If a session
-    has no `NetworkHandler`, `DevToolsSession::ReportNetworkEvent` builds its
-    CDP events via `NetworkHandler::EmitRendererReportedNetworkEvent()` with
-    a null store.
+    has no `NetworkHandler`, `DevToolsSession::ReportNetworkEvent` ignores
+    the report.
 
 ### No wait for a Network Record
 

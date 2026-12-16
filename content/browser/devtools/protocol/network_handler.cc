@@ -3530,23 +3530,7 @@ void EmitLoadingFailed(
                          std::move(cors_error_status));
 }
 
-}  // namespace
-
-void NetworkHandler::RendererReportedNetworkEvent(
-    blink::mojom::DevToolsNetworkEventPtr event) {
-  if (!enabled_) {
-    return;
-  }
-  // The handler does not wait for the record of a response. A record that
-  // arrives after this call is not used.
-  EmitRendererReportedNetworkEvent(
-      *event, *frontend_,
-      DevToolsResponseRecordRegistry::GetInstance().GetStore(
-          response_record_gate_process_id_));
-}
-
-// static
-void NetworkHandler::EmitRendererReportedNetworkEvent(
+void EmitRendererReportedNetworkEvent(
     const blink::mojom::DevToolsNetworkEvent& event,
     Network::Frontend& frontend,
     DevToolsResponseStore* response_records) {
@@ -3614,6 +3598,21 @@ void NetworkHandler::EmitRendererReportedNetworkEvent(
       return;
     }
   }
+}
+
+}  // namespace
+
+void NetworkHandler::RendererReportedNetworkEvent(
+    blink::mojom::DevToolsNetworkEventPtr event) {
+  if (!enabled_) {
+    return;
+  }
+  // The handler does not wait for the record of a response. A record that
+  // arrives after this call is not used.
+  EmitRendererReportedNetworkEvent(
+      *event, *frontend_,
+      DevToolsResponseRecordRegistry::GetInstance().GetStore(
+          response_record_gate_process_id_));
 }
 
 void NetworkHandler::FetchKeepAliveRequestWillBeSent(

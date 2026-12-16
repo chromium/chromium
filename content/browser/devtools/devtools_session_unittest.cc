@@ -7,14 +7,33 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/json/json_reader.h"
+#include "base/memory/raw_ptr.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_view_util.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/values.h"
+#include "content/browser/devtools/devtools_agent_host_impl.h"
+#include "content/browser/devtools/protocol/network_handler.h"
+#include "content/public/browser/devtools_agent_host.h"
+#include "content/public/browser/devtools_agent_host_client.h"
+#include "content/public/test/mock_render_process_host.h"
+#include "content/test/test_render_view_host.h"
+#include "content/test/test_web_contents.h"
+#include "mojo/public/cpp/base/big_buffer.h"
+#include "services/network/public/cpp/features.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/devtools/devtools_agent.mojom.h"
+#include "third_party/blink/public/mojom/devtools/devtools_network_event.mojom.h"
 #include "third_party/inspector_protocol/crdtp/cbor.h"
 #include "third_party/inspector_protocol/crdtp/json.h"
 #include "third_party/inspector_protocol/crdtp/span.h"
+#include "url/gurl.h"
 
 namespace content {
 namespace {
@@ -689,7 +708,7 @@ TEST(DevToolsSessionValidateMessageTest, AllowedRendererNotifications_Valid) {
            "LayerTree.layerPainted",
            "Log.entryAdded",
            "Media.playerCreated",
-           "Network.requestWillBeSent",
+           "Network.webSocketCreated",
            "Overlay.inspectNodeRequested",
            "Page.loadEventFired",
            "Performance.metrics",
@@ -710,6 +729,307 @@ TEST(DevToolsSessionValidateMessageTest, AllowedRendererNotifications_Valid) {
           << method << " expect_cbor=" << expect_cbor;
     }
   }
+}
+
+// ---- Typed Network reports of a session without a NetworkHandler ----
+
+class RecordingDevToolsClient : public DevToolsAgentHostClient {
+ public:
+  const std::vector<std::string>& messages() const { return messages_; }
+
+  // DevToolsAgentHostClient:
+  void DispatchProtocolMessage(DevToolsAgentHost* agent_host,
+                               base::span<const uint8_t> message) override {
+    messages_.emplace_back(base::as_string_view(message));
+  }
+  void AgentHostClosed(DevToolsAgentHost* agent_host) override {}
+
+ private:
+  std::vector<std::string> messages_;
+};
+
+blink::mojom::DevToolsNetworkEventPtr MakeResponseReceivedReport() {
+  auto response = blink::mojom::DevToolsRendererResponse::New();
+  response->url = GURL("https://a.test/module.js");
+  response->status_code = 200;
+  response->status_text = "OK";
+  response->mime_type = "text/javascript";
+  response->original_request_id = "other";
+  auto report = blink::mojom::DevToolsRendererResponseReceived::New();
+  report->request_id = "1";
+  report->resource_type = blink::mojom::DevToolsRendererResourceType::kScript;
+  report->response = std::move(response);
+  return blink::mojom::DevToolsNetworkEvent::NewResponseReceived(
+      std::move(report));
+}
+
+// A session without a NetworkHandler ignores ReportNetworkEvent().
+TEST(DevToolsSessionReportNetworkEventTest,
+     SessionWithoutNetworkHandlerIgnoresReport) {
+  base::test::ScopedFeatureList feature_list(
+      network::features::kDevToolsNetworkEventsInBrowser);
+  RecordingDevToolsClient client;
+  DevToolsSession session(&client,
+                          DevToolsSession::Mode::kDoesNotSupportTabTarget);
+  blink::mojom::DevToolsSessionHost& host = session;
+
+  host.ReportNetworkEvent(MakeResponseReceivedReport());
+  EXPECT_TRUE(client.messages().empty());
+}
+
+// A renderer sends the reports only when the feature is on. Without the
+// feature, the session ignores a report.
+TEST(DevToolsSessionReportNetworkEventTest, IgnoresReportWithoutFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      network::features::kDevToolsNetworkEventsInBrowser);
+  RecordingDevToolsClient client;
+  DevToolsSession session(&client,
+                          DevToolsSession::Mode::kDoesNotSupportTabTarget);
+  blink::mojom::DevToolsSessionHost& host = session;
+
+  host.ReportNetworkEvent(MakeResponseReceivedReport());
+  EXPECT_TRUE(client.messages().empty());
+}
+
+// With kDevToolsNetworkEventsInBrowser enabled, ValidateMessage rejects
+// renderer-sent Network lifecycle notifications and allows other Network
+// notifications.
+TEST(DevToolsSessionValidateMessageTest,
+     RejectsNetworkLifecycleEventsWithFeature) {
+  base::test::ScopedFeatureList feature_list(
+      network::features::kDevToolsNetworkEventsInBrowser);
+  for (const char* method :
+       {"Network.requestWillBeSent", "Network.requestWillBeSentExtraInfo",
+        "Network.responseReceived", "Network.responseReceivedExtraInfo",
+        "Network.responseReceivedEarlyHints", "Network.dataReceived",
+        "Network.loadingFinished", "Network.loadingFailed",
+        "Network.resourceChangedPriority", "Network.requestServedFromCache"}) {
+    for (const bool expect_cbor : {false, true}) {
+      const std::string json =
+          base::StrCat({"{\"method\": \"", method, "\", \"params\": {}}"});
+      std::vector<uint8_t> message =
+          expect_cbor ? JsonToCbor(json) : ToVector(json);
+      EXPECT_FALSE(DevToolsSession::ValidateMessage("", std::nullopt, message,
+                                                    expect_cbor))
+          << method << " expect_cbor=" << expect_cbor;
+    }
+  }
+  for (const char* method :
+       {"Network.webSocketCreated", "Network.eventSourceMessageReceived",
+        "Page.loadEventFired", "Runtime.consoleAPICalled"}) {
+    for (const bool expect_cbor : {false, true}) {
+      const std::string json =
+          base::StrCat({"{\"method\": \"", method, "\", \"params\": {}}"});
+      std::vector<uint8_t> message =
+          expect_cbor ? JsonToCbor(json) : ToVector(json);
+      EXPECT_TRUE(DevToolsSession::ValidateMessage("", std::nullopt, message,
+                                                   expect_cbor))
+          << method << " expect_cbor=" << expect_cbor;
+    }
+  }
+}
+
+// Without kDevToolsNetworkEventsInBrowser, ValidateMessage accepts renderer
+// Network lifecycle notifications.
+TEST(DevToolsSessionValidateMessageTest,
+     AcceptsNetworkLifecycleEventsWithoutFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      network::features::kDevToolsNetworkEventsInBrowser);
+  for (const char* method :
+       {"Network.requestWillBeSent", "Network.responseReceived",
+        "Network.dataReceived", "Network.loadingFinished",
+        "Network.loadingFailed", "Network.resourceChangedPriority",
+        "Network.requestServedFromCache"}) {
+    for (const bool expect_cbor : {false, true}) {
+      const std::string json =
+          base::StrCat({"{\"method\": \"", method, "\", \"params\": {}}"});
+      std::vector<uint8_t> message =
+          expect_cbor ? JsonToCbor(json) : ToVector(json);
+      EXPECT_TRUE(DevToolsSession::ValidateMessage("", std::nullopt, message,
+                                                   expect_cbor))
+          << method << " expect_cbor=" << expect_cbor;
+    }
+  }
+}
+
+// ---- Raw protocol notifications from a renderer ----
+
+// A harness with a session of a frame target. The tests send protocol
+// notifications to the session as the renderer of the frame does.
+class DevToolsSessionRawNotificationTest
+    : public RenderViewHostImplTestHarness {
+ protected:
+  void SetUp() override {
+    RenderViewHostImplTestHarness::SetUp();
+    NavigateAndCommit(GURL("https://a.test/"));
+    agent_host_ = DevToolsAgentHost::GetOrCreateFor(web_contents());
+    ASSERT_TRUE(agent_host_->AttachClient(&client_));
+    session_ = static_cast<DevToolsAgentHostImpl*>(agent_host_.get())
+                   ->GetSessionByIdForTesting(std::string());
+    ASSERT_TRUE(session_);
+  }
+
+  void TearDown() override {
+    session_ = nullptr;
+    agent_host_->DetachClient(&client_);
+    agent_host_ = nullptr;
+    RenderViewHostImplTestHarness::TearDown();
+  }
+
+  // Sends `json` to the session as a protocol notification of the renderer.
+  void SendNotification(const std::string& json) {
+    auto message = blink::mojom::DevToolsMessage::New();
+    message->data = mojo_base::BigBuffer(base::as_byte_span(json));
+    static_cast<blink::mojom::DevToolsSessionHost*>(session_.get())
+        ->DispatchProtocolNotification(std::move(message), nullptr);
+  }
+
+  void ReportNetworkEvent(blink::mojom::DevToolsNetworkEventPtr event) {
+    static_cast<blink::mojom::DevToolsSessionHost*>(session_.get())
+        ->ReportNetworkEvent(std::move(event));
+  }
+
+  protocol::NetworkHandler* network_handler() {
+    std::vector<protocol::NetworkHandler*> handlers =
+        protocol::NetworkHandler::ForAgentHost(
+            static_cast<DevToolsAgentHostImpl*>(agent_host_.get()));
+    return handlers.empty() ? nullptr : handlers.front();
+  }
+
+  // Returns the number of times that the browser terminated the renderer
+  // for a bad message.
+  int BadMessageCount() { return process()->bad_msg_count(); }
+
+  const std::vector<std::string>& ClientMessages() {
+    return client_.messages();
+  }
+
+ private:
+  scoped_refptr<DevToolsAgentHost> agent_host_;
+  RecordingDevToolsClient client_;
+  raw_ptr<DevToolsSession> session_ = nullptr;
+};
+
+class DevToolsSessionRawNotificationFeatureOnTest
+    : public DevToolsSessionRawNotificationTest {
+ protected:
+  DevToolsSessionRawNotificationFeatureOnTest() {
+    feature_list_.InitAndEnableFeature(
+        network::features::kDevToolsNetworkEventsInBrowser);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+class DevToolsSessionRawNotificationFeatureOffTest
+    : public DevToolsSessionRawNotificationTest {
+ protected:
+  DevToolsSessionRawNotificationFeatureOffTest() {
+    feature_list_.InitAndDisableFeature(
+        network::features::kDevToolsNetworkEventsInBrowser);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// With the feature, the browser process terminates a renderer that sends a
+// Network lifecycle event as a protocol notification. The client does not
+// get the event.
+TEST_F(DevToolsSessionRawNotificationFeatureOnTest,
+       KillsRendererForNetworkLifecycleEvent) {
+  int expected_kills = 0;
+  for (const char* method :
+       {"Network.requestWillBeSent", "Network.requestWillBeSentExtraInfo",
+        "Network.responseReceived", "Network.responseReceivedExtraInfo",
+        "Network.responseReceivedEarlyHints", "Network.dataReceived",
+        "Network.loadingFinished", "Network.loadingFailed",
+        "Network.resourceChangedPriority", "Network.requestServedFromCache"}) {
+    SendNotification(base::StrCat({"{\"method\": \"", method,
+                                   "\", \"params\": {\"requestId\": \"1\"}}"}));
+    EXPECT_EQ(++expected_kills, BadMessageCount()) << method;
+  }
+  EXPECT_TRUE(ClientMessages().empty());
+}
+
+// With the feature, a notification must have a method.
+TEST_F(DevToolsSessionRawNotificationFeatureOnTest,
+       KillsRendererForNotificationWithoutMethod) {
+  SendNotification("{\"params\": {}}");
+  EXPECT_EQ(1, BadMessageCount());
+  EXPECT_TRUE(ClientMessages().empty());
+}
+
+TEST_F(DevToolsSessionRawNotificationFeatureOnTest,
+       KillsRendererForDuplicateMethod) {
+  SendNotification(
+      "{\"method\": \"Page.loadEventFired\", \"method\": "
+      "\"Network.responseReceived\"}");
+  EXPECT_EQ(1, BadMessageCount());
+  EXPECT_TRUE(ClientMessages().empty());
+}
+
+// The other notifications of a renderer go to the client, also the Network
+// events that are not lifecycle events.
+TEST_F(DevToolsSessionRawNotificationFeatureOnTest, ForwardsOtherEvents) {
+  SendNotification("{\"method\": \"Page.loadEventFired\", \"params\": {}}");
+  SendNotification(
+      "{\"method\": \"Network.webSocketCreated\", \"params\": {}}");
+  EXPECT_EQ(0, BadMessageCount());
+  ASSERT_EQ(2u, ClientMessages().size());
+  EXPECT_NE(std::string::npos, ClientMessages()[0].find("Page.loadEventFired"));
+  EXPECT_NE(std::string::npos,
+            ClientMessages()[1].find("Network.webSocketCreated"));
+}
+
+// Without the feature, the renderer sends the Network lifecycle events as
+// protocol notifications.
+TEST_F(DevToolsSessionRawNotificationFeatureOffTest,
+       ForwardsNetworkLifecycleEvent) {
+  SendNotification(
+      "{\"method\": \"Network.responseReceived\", \"params\": {}}");
+  EXPECT_EQ(0, BadMessageCount());
+  EXPECT_EQ(1u, ClientMessages().size());
+}
+
+// With the feature, ReportNetworkEvent forwards to the attached NetworkHandler
+// only when the Network domain is enabled.
+TEST_F(DevToolsSessionRawNotificationFeatureOnTest,
+       ForwardsReportNetworkEventToNetworkHandler) {
+  protocol::NetworkHandler* handler = network_handler();
+  ASSERT_TRUE(handler);
+
+  // Ignored while Network is disabled.
+  ReportNetworkEvent(MakeResponseReceivedReport());
+  EXPECT_TRUE(ClientMessages().empty());
+
+  // Forwarded once Network is enabled.
+  handler->Enable(std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+                  std::nullopt);
+  ReportNetworkEvent(MakeResponseReceivedReport());
+  ASSERT_EQ(1u, ClientMessages().size());
+  std::optional<base::DictValue> message =
+      base::JSONReader::ReadDict(ClientMessages()[0], base::JSON_PARSE_RFC);
+  ASSERT_TRUE(message);
+  EXPECT_EQ("Network.responseReceived", *message->FindString("method"));
+  EXPECT_EQ("1", *message->FindStringByDottedPath("params.requestId"));
+  EXPECT_EQ("https://a.test/module.js",
+            *message->FindStringByDottedPath("params.response.url"));
+}
+
+// Without the feature, ReportNetworkEvent is ignored even when NetworkHandler
+// is attached and enabled.
+TEST_F(DevToolsSessionRawNotificationFeatureOffTest,
+       IgnoresReportNetworkEventWhenFeatureDisabled) {
+  protocol::NetworkHandler* handler = network_handler();
+  ASSERT_TRUE(handler);
+  handler->Enable(std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+                  std::nullopt);
+  ReportNetworkEvent(MakeResponseReceivedReport());
+  EXPECT_TRUE(ClientMessages().empty());
 }
 
 }  // namespace

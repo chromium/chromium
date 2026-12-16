@@ -12,6 +12,7 @@
 
 #include "base/containers/fixed_flat_set.h"
 #include "base/containers/flat_set.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -20,12 +21,15 @@
 #include "content/browser/bad_message.h"
 #include "content/browser/devtools/devtools_manager.h"
 #include "content/browser/devtools/protocol/devtools_domain_handler.h"
+#include "content/browser/devtools/protocol/network.h"
+#include "content/browser/devtools/protocol/network_handler.h"
 #include "content/browser/devtools/protocol/protocol.h"
 #include "content/browser/devtools/render_frame_devtools_agent_host.h"
 #include "content/public/browser/devtools_external_agent_proxy_delegate.h"
 #include "content/public/browser/devtools_manager_delegate.h"
 #include "content/public/browser/network_service_instance.h"
 #include "content/public/browser/render_process_host.h"
+#include "services/network/public/cpp/features.h"
 #include "third_party/blink/public/mojom/devtools/devtools_network_event.mojom.h"
 #include "third_party/inspector_protocol/crdtp/cbor.h"
 #include "third_party/inspector_protocol/crdtp/dispatch.h"
@@ -253,8 +257,31 @@ constexpr auto kAllowedRendererNotifications =
         "WebMCP.toolsRemoved",
     });
 
+constexpr auto kBrowserOnlyNetworkEvents =
+    base::MakeFixedFlatSet<std::string_view>({
+        "Network.dataReceived",
+        "Network.loadingFailed",
+        "Network.loadingFinished",
+        "Network.requestServedFromCache",
+        "Network.requestWillBeSent",
+        "Network.resourceChangedPriority",
+        "Network.responseReceived",
+    });
+
 bool IsAllowedRendererNotification(crdtp::span<uint8_t> method) {
-  return kAllowedRendererNotifications.contains(base::as_string_view(method));
+  std::string_view method_view = base::as_string_view(method);
+  if (!kAllowedRendererNotifications.contains(method_view)) {
+    return false;
+  }
+  // When kDevToolsNetworkEventsInBrowser is enabled, the browser process builds
+  // the Network lifecycle events from typed reports. A renderer must not send
+  // them as protocol notifications.
+  if (base::FeatureList::IsEnabled(
+          network::features::kDevToolsNetworkEventsInBrowser) &&
+      kBrowserOnlyNetworkEvents.contains(method_view)) {
+    return false;
+  }
+  return true;
 }
 
 // Clients match against this error message verbatim (http://crbug.com/1001678).
@@ -835,8 +862,18 @@ void DevToolsSession::DispatchProtocolNotification(
 
 void DevToolsSession::ReportNetworkEvent(
     blink::mojom::DevToolsNetworkEventPtr event) {
-  // TODO(crbug.com/590592171): Build the CDP event from `event`. No renderer
-  // sends a report yet.
+  if (!base::FeatureList::IsEnabled(
+          network::features::kDevToolsNetworkEventsInBrowser)) {
+    // A renderer sends these reports only when the feature is on.
+    return;
+  }
+  auto it = handlers_.find(protocol::Network::Metainfo::domainName);
+  if (it == handlers_.end()) {
+    return;
+  }
+  static_cast<protocol::NetworkHandler*>(it->second.get())
+      ->RendererReportedNetworkEvent(std::move(event));
+  // |this| may be deleted at this point.
 }
 
 void DevToolsSession::DispatchOnClientHost(base::span<const uint8_t> message) {

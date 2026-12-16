@@ -285,15 +285,6 @@ class NetworkHandler : public DevToolsDomainHandler,
   CONTENT_EXPORT void RendererReportedNetworkEvent(
       blink::mojom::DevToolsNetworkEventPtr event);
 
-  // Builds the CDP event for `event` and sends it to `frontend`. It takes the
-  // connection and security data of a response from `response_records`, which
-  // can be null. A session without a NetworkHandler (a worklet target) calls
-  // this function directly.
-  CONTENT_EXPORT static void EmitRendererReportedNetworkEvent(
-      const blink::mojom::DevToolsNetworkEvent& event,
-      Network::Frontend& frontend,
-      DevToolsResponseStore* response_records);
-
   // Handles `record` as a record that the network service sent for the
   // response of `request_id` from `url` to the renderer process `process_id`.
   CONTENT_EXPORT static void OnResponseRecordForTesting(
