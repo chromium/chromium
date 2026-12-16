@@ -112,6 +112,7 @@
 #include "third_party/blink/public/common/loader/referrer_utils.h"
 #include "third_party/blink/public/common/page_state/page_state_serialization.h"
 #include "third_party/blink/public/common/renderer_preferences/renderer_preferences.h"
+#include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom-test-utils.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom.h"
 #include "third_party/blink/public/mojom/frame/user_activation_update_types.mojom.h"
@@ -13240,6 +13241,283 @@ IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
   FrameNavigationEntry* root3_fne =
       controller3.GetEntryAtIndex(2)->GetFrameEntry(root3);
   EXPECT_EQ(root3_fne, controller3.GetEntryAtIndex(1)->GetFrameEntry(root3));
+}
+
+// Verify that a subframe history navigation to the first entry of a restored
+// session can commit, even if that entry's main frame FrameNavigationEntry has
+// no committed origin. This can happen for sessions saved before M93, when main
+// frame FNEs were not shared across NavigationEntries (see
+// https://crbug.com/1211683). In that case, the destination entry's main frame
+// URL is checked against the current main frame origin.
+IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
+                       SubframeHistoryNavigationToRestoredFirstEntry) {
+  FrameTreeNode* root = contents()->GetPrimaryFrameTree().root();
+  NavigationControllerImpl& controller = contents()->GetController();
+
+  // 1. Visit a page with an iframe.
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/navigation_controller/page_with_iframe_simple.html"));
+  GURL frame_url1(embedded_test_server()->GetURL(
+      "a.com", "/navigation_controller/simple_page_1.html"));
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+  ASSERT_EQ(1U, root->child_count());
+  EXPECT_EQ(frame_url1, root->child_at(0)->current_url());
+  NavigationEntryImpl* entry1 = controller.GetLastCommittedEntry();
+
+  // Serialize the state of `entry1` now, before it starts sharing its main
+  // frame FNE in the next step. This simulates a pre-M93 saved session.
+  blink::PageState entry1_state = entry1->GetPageState();
+
+  // 2. Navigate the iframe cross-site, creating a second entry.
+  GURL frame_url2(embedded_test_server()->GetURL(
+      "b.com", "/navigation_controller/simple_page_2.html"));
+  {
+    FrameNavigateParamsCapturer capturer(root->child_at(0));
+    ASSERT_TRUE(NavigateFrameToURL(root->child_at(0), frame_url2));
+    capturer.Wait();
+  }
+  ASSERT_EQ(2, controller.GetEntryCount());
+  NavigationEntryImpl* entry2 = controller.GetLastCommittedEntry();
+
+  // 3. Do a replaceState in the main frame. This keeps the main frame's item
+  // sequence number but changes its URL, so that the two entries' main frame
+  // FNEs are not de-duplicated on restore (see https://crbug.com/1275257).
+  GURL main_url_fragment(main_url.spec() + "#foo");
+  {
+    FrameNavigateParamsCapturer capturer(root);
+    capturer.set_wait_for_load(false);
+    EXPECT_TRUE(ExecJs(root, JsReplace("history.replaceState({}, '', $1)",
+                                       main_url_fragment)));
+    capturer.Wait();
+  }
+  blink::PageState entry2_state = entry2->GetPageState();
+
+  // 4. Restore both entries in a new tab, with the second entry as current.
+  NavigationEntryRestoreContextImpl context;
+  std::unique_ptr<NavigationEntryImpl> restored_entry1 = entry1->Clone();
+  restored_entry1->SetPageState(entry1_state, &context);
+  std::unique_ptr<NavigationEntryImpl> restored_entry2 = entry2->Clone();
+  restored_entry2->SetPageState(entry2_state, &context);
+  EXPECT_NE(restored_entry1->root_node()->frame_entry,
+            restored_entry2->root_node()->frame_entry);
+  std::vector<std::unique_ptr<NavigationEntry>> restored_entries;
+  restored_entries.push_back(std::move(restored_entry1));
+  restored_entries.push_back(std::move(restored_entry2));
+  Shell* new_shell = Shell::CreateNewWindow(controller.GetBrowserContext(),
+                                            GURL(), nullptr, gfx::Size());
+  WebContentsImpl* new_contents =
+      static_cast<WebContentsImpl*>(new_shell->web_contents());
+  FrameTreeNode* new_root = new_contents->GetPrimaryFrameTree().root();
+  NavigationControllerImpl& new_controller = new_contents->GetController();
+  new_controller.Restore(restored_entries.size() - 1, RestoreType::kRestored,
+                         &restored_entries);
+  {
+    TestNavigationObserver restore_observer(new_contents);
+    new_controller.LoadIfNecessary();
+    restore_observer.Wait();
+  }
+  ASSERT_EQ(1, new_controller.GetLastCommittedEntryIndex());
+  ASSERT_EQ(1U, new_root->child_count());
+  EXPECT_EQ(main_url_fragment, new_root->current_url());
+  EXPECT_EQ(frame_url2, new_root->child_at(0)->current_url());
+
+  // The first entry has not committed in the new tab, so its main frame FNE
+  // has no committed origin.
+  EXPECT_FALSE(new_controller.GetEntryAtIndex(0)
+                   ->root_node()
+                   ->frame_entry->committed_origin()
+                   .has_value());
+
+  // 5. Go back to the first entry. Only the iframe should navigate, and it
+  // should commit without a renderer kill.
+  {
+    FrameNavigateParamsCapturer capturer(new_root->child_at(0));
+    new_controller.GoToIndex(0);
+    ASSERT_FALSE(new_root->navigation_request());
+    ASSERT_TRUE(new_root->child_at(0)->navigation_request());
+    capturer.Wait();
+    EXPECT_EQ(NAVIGATION_TYPE_AUTO_SUBFRAME, capturer.navigation_type());
+  }
+  EXPECT_EQ(0, new_controller.GetLastCommittedEntryIndex());
+  EXPECT_EQ(main_url, new_controller.GetLastCommittedEntry()->GetURL());
+  EXPECT_EQ(main_url_fragment, new_root->current_url());
+  EXPECT_EQ(frame_url1, new_root->child_at(0)->current_url());
+  EXPECT_TRUE(new_root->current_frame_host()->IsRenderFrameLive());
+  EXPECT_TRUE(new_root->child_at(0)->current_frame_host()->IsRenderFrameLive());
+}
+
+// Verify that a subframe history navigation back to the first entry succeeds
+// when the main frame is a file: document with
+// `allow_universal_access_from_file_urls` enabled and a cross-origin URL set
+// via `history.replaceState()`.
+// NOTE: Universal access from file scheme behaves differently on macOS, so the
+// test is disabled on macOS (see crbug.com/41469147).
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_SubframeHistoryNavigationToFirstEntryUniversalAccessFromFileUrl \
+  DISABLED_SubframeHistoryNavigationToFirstEntryUniversalAccessFromFileUrl
+#else
+#define MAYBE_SubframeHistoryNavigationToFirstEntryUniversalAccessFromFileUrl \
+  SubframeHistoryNavigationToFirstEntryUniversalAccessFromFileUrl
+#endif
+IN_PROC_BROWSER_TEST_P(
+    NavigationControllerBrowserTest,
+    MAYBE_SubframeHistoryNavigationToFirstEntryUniversalAccessFromFileUrl) {
+  auto prefs = shell()->web_contents()->GetOrCreateWebPreferences();
+  prefs.allow_universal_access_from_file_urls = true;
+  shell()->web_contents()->SetWebPreferences(prefs);
+
+  FrameTreeNode* root = contents()->GetPrimaryFrameTree().root();
+  NavigationControllerImpl& controller = contents()->GetController();
+
+  // 1. Visit a file: page with an iframe, then replaceState to a cross-origin
+  // URL (allowed by allow_universal_access_from_file_urls, but normally
+  // rejected by CanCommitOriginAndUrl).
+  GURL file_url =
+      GetTestUrl("navigation_controller", "page_with_iframe_simple.html");
+  ASSERT_TRUE(file_url.SchemeIsFile());
+  ASSERT_TRUE(NavigateToURL(shell(), file_url));
+  ASSERT_EQ(1U, root->child_count());
+  GURL frame_url1 = root->child_at(0)->current_url();
+  EXPECT_EQ(url::kFileScheme,
+            root->current_frame_host()->GetLastCommittedOrigin().scheme());
+
+  GURL replaced_url("https://example.com/1");
+  {
+    FrameNavigateParamsCapturer capturer(root);
+    capturer.set_wait_for_load(false);
+    ASSERT_TRUE(ExecJs(
+        root, JsReplace("history.replaceState({}, '', $1)", replaced_url)));
+    capturer.Wait();
+  }
+  ASSERT_EQ(replaced_url, controller.GetLastCommittedEntry()->GetURL());
+
+  // 2. Navigate the iframe cross-site, creating a second entry.
+  GURL frame_url2(embedded_test_server()->GetURL(
+      "b.com", "/navigation_controller/simple_page_2.html"));
+  {
+    FrameNavigateParamsCapturer capturer(root->child_at(0));
+    ASSERT_TRUE(NavigateFrameToURL(root->child_at(0), frame_url2));
+    capturer.Wait();
+  }
+  ASSERT_EQ(2, controller.GetEntryCount());
+  ASSERT_EQ(1, controller.GetLastCommittedEntryIndex());
+
+  // 3. Go back to the first entry. Only the iframe should navigate, and it
+  // should commit without a renderer kill.
+  {
+    FrameNavigateParamsCapturer capturer(root->child_at(0));
+    controller.GoToIndex(0);
+    ASSERT_FALSE(root->navigation_request());
+    ASSERT_TRUE(root->child_at(0)->navigation_request());
+    capturer.Wait();
+    EXPECT_EQ(NAVIGATION_TYPE_AUTO_SUBFRAME, capturer.navigation_type());
+  }
+  EXPECT_EQ(0, controller.GetLastCommittedEntryIndex());
+  EXPECT_EQ(replaced_url, controller.GetLastCommittedEntry()->GetURL());
+  EXPECT_EQ(frame_url1, root->child_at(0)->current_url());
+  EXPECT_TRUE(root->current_frame_host()->IsRenderFrameLive());
+  EXPECT_TRUE(root->child_at(0)->current_frame_host()->IsRenderFrameLive());
+}
+
+namespace {
+
+// ContentBrowserClient that blocks normal commits to data: URLs while allowing
+// regular HTTP(S) commits, so that LoadDataWithBaseURL commits and subframe
+// history navigations back to them must rely on the LoadDataWithBaseURL bypass.
+class BlockDataUrlCommitContentBrowserClient
+    : public ContentBrowserTestContentBrowserClient {
+ public:
+  BlockDataUrlCommitContentBrowserClient() = default;
+  BlockDataUrlCommitContentBrowserClient(
+      const BlockDataUrlCommitContentBrowserClient&) = delete;
+  BlockDataUrlCommitContentBrowserClient& operator=(
+      const BlockDataUrlCommitContentBrowserClient&) = delete;
+
+  bool CanCommitURL(RenderProcessHost* process_host,
+                    const GURL& site_url) override {
+    return !site_url.SchemeIs(url::kDataScheme);
+  }
+};
+
+}  // namespace
+
+class NavigationControllerNoSiteIsolationBrowserTest
+    : public NavigationControllerBrowserTestBase {
+ protected:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    NavigationControllerBrowserTestBase::SetUpCommandLine(command_line);
+    command_line->AppendSwitch(switches::kDisableSiteIsolation);
+    command_line->RemoveSwitch(switches::kSitePerProcess);
+  }
+};
+
+// Verify that a subframe history navigation back to the first entry succeeds
+// on a LoadDataWithBaseURL page in an unlocked process, even when data: URLs
+// would otherwise be blocked by CanCommitURL().
+IN_PROC_BROWSER_TEST_F(
+    NavigationControllerNoSiteIsolationBrowserTest,
+    SubframeHistoryNavigationToFirstEntryLoadDataWithBaseURL) {
+  BlockDataUrlCommitContentBrowserClient content_browser_client;
+
+  FrameTreeNode* root = contents()->GetPrimaryFrameTree().root();
+  NavigationControllerImpl& controller = contents()->GetController();
+
+  GURL frame_url1(embedded_test_server()->GetURL(
+      "a.com", "/navigation_controller/simple_page_1.html"));
+  GURL frame_url2(embedded_test_server()->GetURL(
+      "b.com", "/navigation_controller/simple_page_2.html"));
+  const GURL base_url(
+      embedded_test_server()->GetURL("a.com", "/navigation_controller/"));
+  const GURL history_url("http://historyurl/");
+  std::string data = "<html><body><iframe src=\"" + frame_url1.spec() +
+                     "\"></iframe></body></html>";
+
+  // 1. Load index 0 via LoadDataWithBaseURL with a non-opaque base URL so that
+  // the opaque-origin WebView exemption is not granted and the subframe history
+  // navigation below must rely specifically on the LoadDataWithBaseURL bypass.
+  {
+    TestNavigationObserver observer(shell()->web_contents(), 1);
+    shell()->LoadDataWithBaseURL(history_url, data, base_url);
+    observer.Wait();
+  }
+  ASSERT_EQ(1, controller.GetEntryCount());
+  ASSERT_EQ(1U, root->child_count());
+  EXPECT_EQ(frame_url1, root->child_at(0)->current_url());
+  EXPECT_TRUE(
+      root->current_frame_host()->was_loaded_from_load_data_with_base_url());
+  EXPECT_FALSE(root->current_frame_host()->GetLastCommittedOrigin().opaque());
+  EXPECT_FALSE(root->current_frame_host()
+                   ->GetProcess()
+                   ->GetProcessLock()
+                   .IsLockedToSite());
+
+  // 2. Navigate the iframe, creating a second entry. Use a renderer-initiated
+  // navigation because browser-initiated NavigateFrameToURL() clones the
+  // LoadDataWithBaseURL entry's base_url_for_data_url onto the pending
+  // NavigationEntry while passing an empty base_url_for_data_url to the
+  // subframe NavigationRequest, tripping ValidateRequestMatchesEntry().
+  {
+    FrameNavigateParamsCapturer capturer(root->child_at(0));
+    ASSERT_TRUE(NavigateToURLFromRenderer(root->child_at(0), frame_url2));
+    capturer.Wait();
+  }
+  ASSERT_EQ(2, controller.GetEntryCount());
+  ASSERT_EQ(1, controller.GetLastCommittedEntryIndex());
+
+  // 3. Go back to the first entry. Only the iframe should navigate, and it
+  // should commit without a renderer kill.
+  {
+    FrameNavigateParamsCapturer capturer(root->child_at(0));
+    controller.GoToIndex(0);
+    ASSERT_FALSE(root->navigation_request());
+    ASSERT_TRUE(root->child_at(0)->navigation_request());
+    capturer.Wait();
+    EXPECT_EQ(NAVIGATION_TYPE_AUTO_SUBFRAME, capturer.navigation_type());
+  }
+  EXPECT_EQ(0, controller.GetLastCommittedEntryIndex());
+  EXPECT_EQ(frame_url1, root->child_at(0)->current_url());
+  EXPECT_TRUE(root->current_frame_host()->IsRenderFrameLive());
+  EXPECT_TRUE(root->child_at(0)->current_frame_host()->IsRenderFrameLive());
 }
 
 // Test that restoring a corrupt PageState can still successfully load the
