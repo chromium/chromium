@@ -67,8 +67,12 @@ class CORE_EXPORT FileReaderLoader : public GarbageCollected<FileReaderLoader>,
                    scoped_refptr<base::SingleThreadTaskRunner>);
   ~FileReaderLoader() override;
 
+  // Any failures will be reported asynchronously.
   void Start(scoped_refptr<BlobDataHandle>);
+
+  // Failures and successes on `FileReaderClient` will execute synchronously.
   void StartSync(scoped_refptr<BlobDataHandle>);
+
   void Cancel();
 
   // Returns the total bytes received. Bytes ignored by m_rawData won't be
