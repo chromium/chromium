@@ -305,6 +305,7 @@ class GPMEnclaveController : public AuthenticatorRequestDialogModel::Observer,
   void OnLoadingTimeout();
 
   // AuthenticatorRequestDialogModel::Observer:
+  void OnStepTransition() override;
   void OnGPMCreationSelected() override;
   void OnGPMPasskeySelected(std::vector<uint8_t> credential_id) override;
   void OnGPMTrustThisComputer() override;

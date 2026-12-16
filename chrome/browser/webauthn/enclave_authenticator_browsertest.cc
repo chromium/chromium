@@ -2788,6 +2788,48 @@ IN_PROC_BROWSER_TEST_F(EnclaveAuthenticatorBrowserTest,
   model_observer()->WaitForStep();
 }
 
+// Tests that if another authenticator takes over the UI (e.g. kClientPinEntry)
+// while the enclave is still loading its account state, completing the account
+// state download does not overwrite the active UI step.
+IN_PROC_BROWSER_TEST_F(EnclaveAuthenticatorBrowserTest,
+                       StepTransitionWhileLoadingCancelsPendingGpmFlow) {
+  SetTrustedVaultSlowAndCacheCallback();
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::ExecuteScriptAsync(web_contents, kMakeCredentialUvDiscouraged);
+
+  // Enclave is the priority mechanism and is still loading, so the UI is not
+  // shown yet.
+  delegate_observer()->WaitForUI();
+  ASSERT_EQ(dialog_model()->step(),
+            AuthenticatorRequestDialogModel::Step::kNotStarted);
+
+  // Simulate another authenticator (e.g. a USB security key) transitioning the
+  // dialog to kClientPinEntry while the enclave account state is still loading.
+  dialog_model()->SetStep(
+      AuthenticatorRequestDialogModel::Step::kClientPinEntry);
+
+  // Resolve the trusted vault connection. The UI should remain on
+  // kClientPinEntry instead of being overwritten by GPM.
+  AuthenticationFactorsResult registration_state_result;
+  registration_state_result.state =
+      AuthenticationFactorsResult::State::kRecoverable;
+  registration_state_result.key_version = kSecretVersion;
+  std::move(cached_connection_cb()).Run(std::move(registration_state_result));
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_EQ(dialog_model()->step(),
+            AuthenticatorRequestDialogModel::Step::kClientPinEntry);
+
+  // Fast-forwarding past the loading timeout should also not overwrite the
+  // active step.
+  timer_task_runner_->FastForwardBy(GPMEnclaveController::kLoadingTimeout);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(dialog_model()->step(),
+            AuthenticatorRequestDialogModel::Step::kClientPinEntry);
+}
+
 IN_PROC_BROWSER_TEST_F(EnclaveAuthenticatorBrowserTest,
                        GpmEnclaveNeedsReauthOnGoogleCom) {
   // Set the account state to a recoverable signin error.

@@ -491,8 +491,13 @@ void MakeCredentialRequestHandler::DispatchRequest(
     FidoAuthenticator* authenticator) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(my_sequence_checker_);
 
-  if (state_ != State::kWaitingForTouch ||
-      !IsCandidateAuthenticatorPreTouch(
+  if (state_ != State::kWaitingForTouch) {
+    FIDO_LOG(DEBUG) << "Not dispatching request to "
+                    << authenticator->GetDisplayName()
+                    << " because no longer waiting for touch";
+    return;
+  }
+  if (!IsCandidateAuthenticatorPreTouch(
           authenticator, options_.authenticator_attachment,
           allow_platform_authenticator_for_cross_platform_request_)) {
     return;

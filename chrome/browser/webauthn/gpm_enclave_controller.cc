@@ -1027,9 +1027,20 @@ void GPMEnclaveController::OnGpmSelectedWhileLoading() {
 }
 
 void GPMEnclaveController::OnLoadingTimeout() {
+  if (!waiting_for_account_state_) {
+    return;
+  }
   device::enclave::RecordEvent(device::enclave::Event::kLoadingTimeout);
   waiting_for_account_state_.Reset();
   model_->SetStep(AuthenticatorRequestDialogModel::Step::kMechanismSelection);
+}
+
+void GPMEnclaveController::OnStepTransition() {
+  if (waiting_for_account_state_ && model_->step() != Step::kNotStarted &&
+      model_->step() != Step::kGPMConnecting) {
+    loading_timeout_.Stop();
+    waiting_for_account_state_.Reset();
+  }
 }
 
 void GPMEnclaveController::OnGPMCreationSelected() {
