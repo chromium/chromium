@@ -1,1 +1,1 @@
-mixins: "//chrome/browser/ui/views/tab_search/COMMON_METADATA"
+mixins: "//chrome/browser/resources/tab_search/COMMON_METADATA"
