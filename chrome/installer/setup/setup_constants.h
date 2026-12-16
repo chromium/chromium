@@ -33,6 +33,8 @@ extern const char kPEHForceInstall[];
 inline constexpr std::wstring_view kElevatedTracingServiceExe =
     L"elevated_tracing_service.exe";
 
+inline constexpr std::string_view kInvalidDMToken = "INVALID_DM_TOKEN";
+
 namespace switches {
 
 extern const char kCleanupForDowngradeOperation[];
