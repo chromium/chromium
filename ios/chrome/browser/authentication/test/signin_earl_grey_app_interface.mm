@@ -32,6 +32,7 @@
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/scene_sign_in_commands.h"
+#import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/show_signin_command.h"
 #import "ios/chrome/browser/signin/model/account_preview_data_service_factory.h"
 #import "ios/chrome/browser/signin/model/account_profile_mapper.h"
@@ -257,6 +258,16 @@
   [sceneSignInHandler showWebSigninPromoFromViewController:baseViewController
                                                        URL:gURL
                                             prefilledEmail:prefilledEmail];
+}
+
++ (void)triggerManageAccountsDialog {
+  UIViewController* baseViewController =
+      chrome_test_util::GetActiveViewController();
+  id<SettingsCommands> settingsHandler = HandlerForProtocol(
+      chrome_test_util::GetMainBrowser()->GetCommandDispatcher(),
+      SettingsCommands);
+  [settingsHandler showAccountsSettingsFromViewController:baseViewController
+                                     skipIfUINotAvailable:YES];
 }
 
 + (void)setSelectedType:(syncer::UserSelectableType)type enabled:(BOOL)enabled {

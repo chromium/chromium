@@ -130,6 +130,10 @@ class GURL;
 // `triggerSigninAndSyncReauthWithFakeIdentity:`.
 - (void)triggerReauthDialogWithFakeIdentity:(FakeSystemIdentity*)identity;
 
+// Triggers the manage accounts dialog directly from the current scene (as when
+// triggered from a web page).
+- (void)triggerManageAccountsDialog;
+
 // Induces a GREYAssert if `fakeIdentity` is not signed in to the active
 // profile.
 - (void)verifySignedInWithFakeIdentity:(FakeSystemIdentity*)fakeIdentity;

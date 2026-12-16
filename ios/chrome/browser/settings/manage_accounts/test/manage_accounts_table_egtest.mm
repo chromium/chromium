@@ -188,6 +188,44 @@ using chrome_test_util::SettingsSignInRowMatcher;
       performAction:grey_tap()];
 }
 
+// Tests that the Manage Accounts screen is dismissed and the user is signed out
+// when the primary account is removed from the Manage Accounts dialog opened
+// directly from the web.
+- (void)testDismissOnRemovePrimaryAccountFromWebManageAccounts {
+  FakeSystemIdentity* fakeIdentity1 = [FakeSystemIdentity fakeIdentity1];
+
+  // Sign in `fakeIdentity1`, then trigger the Manage Accounts dialog as from
+  // the web.
+  [SigninEarlGrey signinWithFakeIdentity:fakeIdentity1];
+  [SigninEarlGrey triggerManageAccountsDialog];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:
+          grey_accessibilityID(kSettingsEditAccountListTableViewId)];
+
+  // Tap on the remove `fakeIdentity1` button.
+  [[EarlGrey
+      selectElementWithMatcher:
+          grey_accessibilityID(
+              [kSettingsAccountsRemoveAccountButtonAccessibilityIdentifier
+                  stringByAppendingString:fakeIdentity1.userEmail])]
+      performAction:grey_tap()];
+
+  // Tap on the confirm remove button.
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:
+                      chrome_test_util::ActionSheetItemWithAccessibilityLabelId(
+                          IDS_IOS_REMOVE_ACCOUNT_LABEL)];
+  [[EarlGrey selectElementWithMatcher:
+                 chrome_test_util::ActionSheetItemWithAccessibilityLabelId(
+                     IDS_IOS_REMOVE_ACCOUNT_LABEL)] performAction:grey_tap()];
+
+  // Check that the Manage Accounts dialog is dismissed and the user is signed
+  // out.
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:
+          grey_accessibilityID(kSettingsEditAccountListTableViewId)];
+  [SigninEarlGrey verifySignedOut];
+}
+
 // Tests opening the remove identity confirmation dialog once, and cancel the
 // dialog. Then we open the remove identity confirmation dialog to remove the
 // identity. And finally the remove identity confirmation dialog is opened a

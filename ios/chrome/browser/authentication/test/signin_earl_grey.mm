@@ -168,6 +168,10 @@ using base::test::ios::WaitUntilConditionOrTimeout;
                                   prefilledEmail:prefilledEmail];
 }
 
+- (void)triggerManageAccountsDialog {
+  [SigninEarlGreyAppInterface triggerManageAccountsDialog];
+}
+
 - (void)verifySignedInWithFakeIdentity:(FakeSystemIdentity*)fakeIdentity {
   BOOL fakeIdentityIsNonNil = fakeIdentity != nil;
   EG_TEST_HELPER_ASSERT_TRUE(fakeIdentityIsNonNil, @"Need to give an identity");

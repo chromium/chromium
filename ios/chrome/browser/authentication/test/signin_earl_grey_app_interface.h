@@ -99,6 +99,10 @@ enum class UserSelectableType;
 + (void)triggerConsistencyPromoSigninDialogWithURL:(NSURL*)url
                                     prefilledEmail:(NSString*)prefilledEmail;
 
+// Triggers the manage accounts dialog directly from the current scene (as when
+// triggered from a web page).
++ (void)triggerManageAccountsDialog;
+
 // Sets whether the sync data `type` is `enabled`.
 + (void)setSelectedType:(syncer::UserSelectableType)type enabled:(BOOL)enabled;
 
