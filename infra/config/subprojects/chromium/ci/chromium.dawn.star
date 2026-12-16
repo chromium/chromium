@@ -382,9 +382,15 @@ ci.thin_tester(
             ),
             "webgpu_cts_tests": targets.mixin(
                 ci_only = True,
+                swarming = targets.swarming(
+                    shards = 72,
+                ),
             ),
             "webgpu_cts_with_validation_tests": targets.mixin(
                 ci_only = True,
+                swarming = targets.swarming(
+                    shards = 72,
+                ),
             ),
         },
     ),
@@ -883,9 +889,15 @@ ci.thin_tester(
             ),
             "webgpu_cts_tests": targets.mixin(
                 ci_only = True,
+                swarming = targets.swarming(
+                    shards = 72,
+                ),
             ),
             "webgpu_cts_with_validation_tests": targets.mixin(
                 ci_only = True,
+                swarming = targets.swarming(
+                    shards = 72,
+                ),
             ),
         },
     ),
