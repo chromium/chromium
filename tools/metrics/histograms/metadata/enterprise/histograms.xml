@@ -417,6 +417,12 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/policy/core/common/cloud/device_management_service.cc:EnterpriseDMServerRequest) -->
 
+<variants name="EnterpriseDMServerRetryRequest">
+  <variant name="CertBasedRegistration" summary="Cert Based Registration."/>
+  <variant name="TokenBasedDeviceRegistration"
+      summary="Token Based Device Registration."/>
+</variants>
+
 <variants name="EnterpriseReportingEventType">
   <variant name="All" summary="All events"/>
   <variant name="BrowserCrash" summary="Browser crash events"/>
@@ -3187,6 +3193,23 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
+    name="Enterprise.DMServerConfigRetryResult.{EnterpriseDMServerRetryRequest}"
+    enum="EnterpriseDMServerConfigRetryResult" expires_after="2027-12-11">
+  <owner>omse@google.com</owner>
+  <owner>rbock@google.com</owner>
+  <owner>managed-devices@google.com</owner>
+  <summary>
+    Final outcome of a DeviceManagementServer request that performed at least
+    one configuration-requested retry (such as HTTP 429 throttling). Recorded
+    once upon job completion (not recorded for requests with zero
+    configuration-requested retries or canceled mid-retry).
+    {EnterpriseDMServerRetryRequest}
+  </summary>
+  <token key="EnterpriseDMServerRetryRequest"
+      variants="EnterpriseDMServerRetryRequest"/>
+</histogram>
+
+<histogram
     name="Enterprise.DMServerRequestQueueWaitTime{EnterpriseDMServerRequest}"
     units="ms" expires_after="2027-11-26">
   <owner>pleblanc@google.com</owner>
@@ -3243,6 +3266,22 @@ chromium-metrics-reviews@google.com.
     {EnterpriseDMServerRequest}
   </summary>
   <token key="EnterpriseDMServerRequest" variants="EnterpriseDMServerRequest"/>
+</histogram>
+
+<histogram
+    name="Enterprise.DMServerRetryResponseCode.{EnterpriseDMServerRetryRequest}"
+    enum="HttpResponseCode" expires_after="2027-12-11">
+  <owner>omse@google.com</owner>
+  <owner>rbock@google.com</owner>
+  <owner>managed-devices@google.com</owner>
+  <summary>
+    HTTP response code that triggered a configuration-requested retry of a
+    DeviceManagementServer request (for example HTTP 429). Recorded once per
+    scheduled configuration-requested retry; not recorded for network/transport
+    error retries. {EnterpriseDMServerRetryRequest}
+  </summary>
+  <token key="EnterpriseDMServerRetryRequest"
+      variants="EnterpriseDMServerRetryRequest"/>
 </histogram>
 
 <histogram name="Enterprise.EncryptedCache.FactoryCreationSuccess"

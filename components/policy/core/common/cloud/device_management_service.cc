@@ -18,6 +18,7 @@
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/rand_util.h"
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
@@ -56,6 +57,21 @@ static_assert(2 * DeviceManagementService::kMaxRetries <
                   static_cast<int>(DMServerRequestSuccess::kRequestFailed),
               "Maximum retries must be less than 10 which is uma sample of "
               "request failed.");
+static_assert(DeviceManagementService::kMaxRetries == 3,
+              "Update DMServerConfigRetryResult when changing kMaxRetries.");
+
+DMServerConfigRetryResult GetConfigRetrySuccessBucket(int config_retries) {
+  switch (config_retries) {
+    case 1:
+      return DMServerConfigRetryResult::kSucceededAfter1Retry;
+    case 2:
+      return DMServerConfigRetryResult::kSucceededAfter2Retries;
+    case 3:
+      return DMServerConfigRetryResult::kSucceededAfter3Retries;
+    default:
+      NOTREACHED();
+  }
+}
 
 // Delay after first unsuccessful upload attempt. After each additional failure,
 // the delay increases exponentially. Can be changed for testing to prevent
@@ -838,6 +854,7 @@ class DeviceManagementService::JobImpl : public Job {
                           int net_error,
                           bool was_fetched_via_proxy);
   base::TimeDelta GetRetryDelay(RetryMethod method) const;
+  void RecordConfigRetryResultUma(bool succeeded) const;
   int total_retries() const {
     return connection_retries_count_ + config_retries_count_;
   }
@@ -1001,6 +1018,7 @@ DeviceManagementService::JobImpl::HandleResponseData(
       // Using histogram functions which allows runtime histogram name.
       base::UmaHistogramEnumeration(config_->GetUmaName(),
                                     DMServerRequestSuccess::kRequestFailed);
+      RecordConfigRetryResultUma(/*succeeded=*/false);
     }
     LOG_POLICY(WARNING, CBCM_ENROLLMENT)
         << "Request of type "
@@ -1025,6 +1043,7 @@ DeviceManagementService::JobImpl::HandleResponseData(
               {"Enterprise.DMServerResponseCode.",
                JobConfiguration::GetJobTypeAsString(config_->GetType())}),
           response_code);
+      RecordConfigRetryResultUma(/*succeeded=*/false);
     }
   } else {
     // Success with total_retries() retries.
@@ -1039,6 +1058,7 @@ DeviceManagementService::JobImpl::HandleResponseData(
       base::UmaHistogramExactLinear(
           config_->GetUmaName(), retries,
           static_cast<int>(DMServerRequestSuccess::kMaxValue) + 1);
+      RecordConfigRetryResultUma(/*succeeded=*/true);
     }
   }
 
@@ -1084,11 +1104,33 @@ DeviceManagementService::JobImpl::ShouldRetry(const std::string& response_body,
         config_->ShouldRetry(response_code, response_body);
     if (retry_method != NO_RETRY) {
       ++config_retries_count_;
+      if (config_->ShouldRecordUma() && net_error == net::OK &&
+          response_code != 0) {
+        base::UmaHistogramSparse(
+            base::StrCat(
+                {"Enterprise.DMServerRetryResponseCode.",
+                 JobConfiguration::GetJobTypeAsString(config_->GetType())}),
+            response_code);
+      }
       return retry_method;
     }
   }
 
   return NO_RETRY;
+}
+
+void DeviceManagementService::JobImpl::RecordConfigRetryResultUma(
+    bool succeeded) const {
+  if (config_retries_count_ == 0) {
+    return;
+  }
+  const DMServerConfigRetryResult result =
+      succeeded ? GetConfigRetrySuccessBucket(config_retries_count_)
+                : DMServerConfigRetryResult::kFailed;
+  base::UmaHistogramEnumeration(
+      base::StrCat({"Enterprise.DMServerConfigRetryResult.",
+                    JobConfiguration::GetJobTypeAsString(config_->GetType())}),
+      result);
 }
 
 base::TimeDelta DeviceManagementService::JobImpl::GetRetryDelay(

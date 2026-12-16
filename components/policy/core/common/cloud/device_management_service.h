@@ -43,12 +43,17 @@ class NetworkNameCache;
 
 // Used in the Enterprise.DMServerRequestSuccess histogram, shows how many
 // retries we had to do to execute the DeviceManagementRequestJob.
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(EnterpriseDMServerRequestSuccess)
 enum class DMServerRequestSuccess {
   // No retries happened, the request succeeded for the first try.
   kRequestNoRetry = 0,
 
-  // 1..kMaxRetries: number of retries. kMaxRetries is the maximum number of
-  // retries allowed, defined in the .cc file.
+  // 1..(2 * DeviceManagementService::kMaxRetries): total number of retries
+  // across connection errors and configuration-requested retries (each capped
+  // at DeviceManagementService::kMaxRetries).
 
   // The request failed (too many retries or non-retryable error).
   kRequestFailed = 10,
@@ -57,6 +62,24 @@ enum class DMServerRequestSuccess {
 
   kMaxValue = kRequestError,
 };
+// LINT.ThenChange(//tools/metrics/histograms/enums.xml:EnterpriseDMServerRequestSuccess)
+
+// Used in the Enterprise.DMServerConfigRetryResult histogram to record the
+// final outcome of a job that performed at least one configuration-requested
+// retry (e.g. HTTP 429).
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(EnterpriseDMServerConfigRetryResult)
+enum class DMServerConfigRetryResult {
+  kFailed = 0,
+  kSucceededAfter1Retry = 1,
+  kSucceededAfter2Retries = 2,
+  kSucceededAfter3Retries = 3,
+
+  kMaxValue = kSucceededAfter3Retries,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:EnterpriseDMServerConfigRetryResult)
 
 // The device management service is responsible for everything related to
 // communication with the device management server. It creates the backends
@@ -93,7 +116,9 @@ class POLICY_EXPORT DeviceManagementService {
   static constexpr int kIllegalAccountForPackagedEDULicense = 907;
 
   // Maximum number of retries per retry category (connection errors and
-  // configuration-requested retries).
+  // configuration-requested retries). If changed, update
+  // EnterpriseDMServerRequestSuccess in tools/metrics/histograms/enums.xml and
+  // DMServerConfigRetryResult / EnterpriseDMServerConfigRetryResult.
   static constexpr int kMaxRetries = 3;
 
   // Obtains the parameters used to contact the server.
@@ -286,6 +311,11 @@ class POLICY_EXPORT DeviceManagementService {
     // Note this method will not be called on a net_error, because the
     // assumption is that this configuration is deciding to retry based on a
     // server response, and there is no server response in that case.
+    // Jobs returning a non-NO_RETRY RetryMethod with ShouldRecordUma() == true
+    // record Enterprise.DMServerConfigRetryResult.<JobType> and
+    // Enterprise.DMServerRetryResponseCode.<JobType>; add the job type to
+    // EnterpriseDMServerRetryRequest in
+    // tools/metrics/histograms/metadata/enterprise/histograms.xml.
     virtual Job::RetryMethod ShouldRetry(int response_code,
                                          const std::string& response_body) = 0;
 

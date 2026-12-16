@@ -3586,18 +3586,25 @@ shown properly on the user-facing crash UI.
   <int value="16" label="UNAUTHENTICATED"/>
 </enum>
 
+<!-- LINT.IfChange(EnterpriseDMServerRequestSuccess) -->
+
 <enum name="EnterpriseDMServerRequestSuccess">
   <summary>
     Number of DeviceManagementServer request retries as defined in
-    components/policy/core/common/cloud/device_management_service.cc.
+    components/policy/core/common/cloud/device_management_service.h.
   </summary>
   <int value="0" label="No retries"/>
   <int value="1" label="1 retry"/>
   <int value="2" label="2 retries"/>
   <int value="3" label="3 retries"/>
+  <int value="4" label="4 retries"/>
+  <int value="5" label="5 retries"/>
+  <int value="6" label="6 retries"/>
   <int value="10" label="Request failed"/>
   <int value="11" label="Server returned error"/>
 </enum>
+
+<!-- LINT.ThenChange(//components/policy/core/common/cloud/device_management_service.h:EnterpriseDMServerRequestSuccess) -->
 
 <!-- LINT.IfChange(EnterpriseNetworkTokenFetchError) -->
 

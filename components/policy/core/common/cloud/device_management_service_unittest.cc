@@ -3076,4 +3076,150 @@ TEST_F(DeviceManagementServiceTestWithTimeManipulation,
   request_job.reset();
 }
 
+class DeviceManagementServiceConfigRetryHistogramTest
+    : public DeviceManagementServiceTest {
+ protected:
+  static constexpr auto kJobType =
+      DeviceManagementService::JobConfiguration::TYPE_CERT_BASED_REGISTRATION;
+  static constexpr char kResultHistogram[] =
+      "Enterprise.DMServerConfigRetryResult.CertBasedRegistration";
+  static constexpr char kRetryCodeHistogram[] =
+      "Enterprise.DMServerRetryResponseCode.CertBasedRegistration";
+
+  void SetUp() override {
+    DeviceManagementServiceTest::SetUp();
+    last_job_type_ =
+        DeviceManagementService::JobConfiguration::GetJobTypeAsString(kJobType);
+    auto params = DMServerJobConfiguration::CreateParams::WithoutClient(
+        kJobType, service_.get(), kClientID, shared_url_loader_factory_);
+    params.callback = result_future_.GetCallback();
+    params.retryable_http_status_codes = {
+        DeviceManagementService::kTooManyRequests};
+    job_ = service_->CreateJob(
+        std::make_unique<RegistrationJobConfiguration>(std::move(params)));
+  }
+
+  void TearDown() override {
+    job_.reset();
+    DeviceManagementServiceTest::TearDown();
+  }
+
+  void SendHttp429(int count = 1) {
+    for (int i = 0; i < count; ++i) {
+      SendResponse(net::OK, DeviceManagementService::kTooManyRequests,
+                   std::string());
+    }
+  }
+
+  void SendNetworkChanged(int count = 1) {
+    for (int i = 0; i < count; ++i) {
+      SendResponse(net::ERR_NETWORK_CHANGED, 0, std::string());
+    }
+  }
+
+  void SendRegisterSuccessResponse() {
+    em::DeviceManagementResponse response;
+    response.mutable_register_response()->set_device_management_token(kDMToken);
+    std::string body;
+    ASSERT_TRUE(response.SerializeToString(&body));
+    SendResponse(net::OK, DeviceManagementService::kSuccess, body);
+  }
+
+  base::test::TestFuture<DMServerJobResult> result_future_;
+  std::unique_ptr<DeviceManagementService::Job> job_;
+};
+
+TEST_F(DeviceManagementServiceConfigRetryHistogramTest, NetworkOnlyRetries) {
+  SendNetworkChanged(2);
+  SendRegisterSuccessResponse();
+
+  ASSERT_TRUE(result_future_.IsReady());
+  const DMServerJobResult result = result_future_.Take();
+  EXPECT_EQ(result.dm_status, DM_STATUS_SUCCESS);
+  histogram_tester_.ExpectTotalCount(kResultHistogram, 0);
+  histogram_tester_.ExpectTotalCount(kRetryCodeHistogram, 0);
+  expected_retry_count_ = 2;
+  VerifyMetrics(result.dm_status, result.net_error);
+}
+
+TEST_F(DeviceManagementServiceConfigRetryHistogramTest, SuccessAfter1Retry) {
+  SendHttp429(1);
+  SendRegisterSuccessResponse();
+
+  ASSERT_TRUE(result_future_.IsReady());
+  const DMServerJobResult result = result_future_.Take();
+  EXPECT_EQ(result.dm_status, DM_STATUS_SUCCESS);
+  histogram_tester_.ExpectUniqueSample(
+      kResultHistogram, DMServerConfigRetryResult::kSucceededAfter1Retry, 1);
+  histogram_tester_.ExpectUniqueSample(
+      kRetryCodeHistogram, DeviceManagementService::kTooManyRequests, 1);
+  expected_retry_count_ = 1;
+  VerifyMetrics(result.dm_status, result.net_error);
+}
+
+TEST_F(DeviceManagementServiceConfigRetryHistogramTest, SuccessAfter2Retries) {
+  SendHttp429(2);
+  SendRegisterSuccessResponse();
+
+  ASSERT_TRUE(result_future_.IsReady());
+  const DMServerJobResult result = result_future_.Take();
+  EXPECT_EQ(result.dm_status, DM_STATUS_SUCCESS);
+  histogram_tester_.ExpectUniqueSample(
+      kResultHistogram, DMServerConfigRetryResult::kSucceededAfter2Retries, 1);
+  histogram_tester_.ExpectUniqueSample(
+      kRetryCodeHistogram, DeviceManagementService::kTooManyRequests, 2);
+  expected_retry_count_ = 2;
+  VerifyMetrics(result.dm_status, result.net_error);
+}
+
+TEST_F(DeviceManagementServiceConfigRetryHistogramTest,
+       CombinedConnectionAndConfigRetries) {
+  SendNetworkChanged(DeviceManagementService::kMaxRetries);
+  SendHttp429(DeviceManagementService::kMaxRetries);
+  SendRegisterSuccessResponse();
+
+  ASSERT_TRUE(result_future_.IsReady());
+  const DMServerJobResult result = result_future_.Take();
+  EXPECT_EQ(result.dm_status, DM_STATUS_SUCCESS);
+  histogram_tester_.ExpectUniqueSample(
+      kResultHistogram, DMServerConfigRetryResult::kSucceededAfter3Retries, 1);
+  histogram_tester_.ExpectUniqueSample(
+      kRetryCodeHistogram, DeviceManagementService::kTooManyRequests,
+      DeviceManagementService::kMaxRetries);
+  expected_retry_count_ = 2 * DeviceManagementService::kMaxRetries;
+  VerifyMetrics(result.dm_status, result.net_error);
+}
+
+TEST_F(DeviceManagementServiceConfigRetryHistogramTest, FailureOnExhaustion) {
+  SendHttp429(DeviceManagementService::kMaxRetries + 1);
+
+  ASSERT_TRUE(result_future_.IsReady());
+  const DMServerJobResult result = result_future_.Take();
+  EXPECT_EQ(result.dm_status, DM_STATUS_SERVICE_TOO_MANY_REQUESTS);
+  histogram_tester_.ExpectUniqueSample(kResultHistogram,
+                                       DMServerConfigRetryResult::kFailed, 1);
+  histogram_tester_.ExpectUniqueSample(
+      kRetryCodeHistogram, DeviceManagementService::kTooManyRequests,
+      DeviceManagementService::kMaxRetries);
+  histogram_tester_.ExpectUniqueSample(
+      "Enterprise.DMServerResponseCode.CertBasedRegistration",
+      DeviceManagementService::kTooManyRequests, 1);
+  VerifyMetrics(result.dm_status, result.net_error);
+}
+
+TEST_F(DeviceManagementServiceConfigRetryHistogramTest,
+       FailureOnSubsequentNetworkError) {
+  SendHttp429(1);
+  SendResponse(net::ERR_CONNECTION_REFUSED, 0, std::string());
+
+  ASSERT_TRUE(result_future_.IsReady());
+  const DMServerJobResult result = result_future_.Take();
+  EXPECT_EQ(result.dm_status, DM_STATUS_REQUEST_FAILED);
+  histogram_tester_.ExpectUniqueSample(kResultHistogram,
+                                       DMServerConfigRetryResult::kFailed, 1);
+  histogram_tester_.ExpectUniqueSample(
+      kRetryCodeHistogram, DeviceManagementService::kTooManyRequests, 1);
+  VerifyMetrics(result.dm_status, result.net_error);
+}
+
 }  // namespace policy

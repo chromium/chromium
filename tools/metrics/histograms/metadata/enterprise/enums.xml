@@ -957,6 +957,22 @@ chromium-metrics-reviews@google.com.
   <int value="7" label="File download"/>
 </enum>
 
+<!-- LINT.IfChange(EnterpriseDMServerConfigRetryResult) -->
+
+<enum name="EnterpriseDMServerConfigRetryResult">
+  <summary>
+    Final outcome of a DeviceManagementServer request that performed at least
+    one configuration-requested retry (e.g. HTTP 429). Defined in
+    components/policy/core/common/cloud/device_management_service.h.
+  </summary>
+  <int value="0" label="Failed"/>
+  <int value="1" label="Succeeded after 1 retry"/>
+  <int value="2" label="Succeeded after 2 retries"/>
+  <int value="3" label="Succeeded after 3 retries"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/policy/core/common/cloud/device_management_service.h:EnterpriseDMServerConfigRetryResult) -->
+
 <!-- LINT.IfChange(EnterpriseDownloadProtectionEventResult) -->
 
 <enum name="EnterpriseDownloadProtectionEventResult">

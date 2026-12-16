@@ -100,6 +100,9 @@ class POLICY_EXPORT DMServerJobConfiguration : public JobConfigurationBase {
     scoped_refptr<network::SharedURLLoaderFactory> factory;
     DMServerJobConfiguration::Callback callback;
     // HTTP status codes eligible for automatic retry (e.g. HTTP 429).
+    // Callers enabling this for a new JobType must also add the job type to
+    // EnterpriseDMServerRetryRequest in
+    // tools/metrics/histograms/metadata/enterprise/histograms.xml.
     base::flat_set<int> retryable_http_status_codes;
   };
 
