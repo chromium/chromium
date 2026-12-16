@@ -130,6 +130,9 @@ constexpr NSInteger kLevelUpPasswordCheckupWalkthroughTotalPages = 3;
   // whole Password Manager UI is being dismissed.
   BOOL _authDidFailForChildCoordinator;
 
+  // Whether the automatic password check on startup has already been started.
+  BOOL _hasStartedPasswordCheck;
+
   // Displays the Trusted Vault reauthentication dialog.
   TrustedVaultReauthenticationCoordinator*
       _trustedVaultReauthenticationCoordinator;
@@ -215,10 +218,10 @@ constexpr NSInteger kLevelUpPasswordCheckupWalkthroughTotalPages = 3;
       initWithPasswordManagerSurface:password_manager::PasswordManagerSurface::
                                          kPasswordList];
 
+  // Must be called last: if pushing the reauthentication view controller fails,
+  // `LocalReauthenticationCoordinator` synchronously notifies its delegate,
+  // which may stop and release `self`.
   [self startReauthCoordinatorWithAuthOnStart:YES];
-
-  // Start a password check.
-  [self checkSavedPasswords];
 }
 
 - (void)stop {
@@ -262,6 +265,7 @@ constexpr NSInteger kLevelUpPasswordCheckupWalkthroughTotalPages = 3;
   self.levelUpWalkthroughIPHPresenter = nil;
 
   [self.mediator disconnect];
+  self.mediator = nil;
 }
 
 #pragma mark - PasswordsSettingsCommands
@@ -576,6 +580,11 @@ constexpr NSInteger kLevelUpPasswordCheckupWalkthroughTotalPages = 3;
       [self startCredentialImport];
       return;
     }
+  }
+
+  if (!_hasStartedPasswordCheck) {
+    _hasStartedPasswordCheck = YES;
+    [self checkSavedPasswords];
   }
 
   [self.mediator askFETToShowPasswordManagerWidgetPromo];

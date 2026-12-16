@@ -49,7 +49,10 @@
 // configured to require authentication when it is started. This is intended for
 // surfaces that require authentication before revealing their contents. Make
 // sure to start it right after pushing the blocked view controller in the
-// navigation controller.
+// navigation controller. Note that if pushing the reauthentication view
+// controller fails during `-start`, this coordinator synchronously calls
+// `dismissUIAfterFailedReauthenticationWithCoordinator:`, which may stop and
+// deallocate its parent; callers should invoke `-start` as their last step.
 //
 // In most cases, this coordinator will be started when its parent is started
 // and it will have more or less the same lifecycle. Stop it when
