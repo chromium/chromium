@@ -133,7 +133,6 @@
 #include "components/signin/public/base/signin_switches.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/base/features.h"
-#include "components/wallet/core/browser/walletable_permission_utils.h"
 #include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
@@ -579,21 +578,15 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
           autofill::features::kAutofillEnableAutofillSettingsEnterprisePolicy));
   html_source->AddBoolean(
       "isUserEligibleForWalletablePassDetection",
-      wallet::IsEligibleForWalletablePassDetection(
-          autofill_client.GetIdentityManager(),
-          wallet::GeoIpCountryCode(
-              autofill_client.GetVariationConfigCountryCode().value())));
+      settings_utils::IsUserEligibleForWalletablePassDetection(profile));
   html_source->AddBoolean("autofillAiReauthOnViewingSensitiveDataEnabled",
                           base::FeatureList::IsEnabled(
                               autofill::features::kAutofillAiReauthRequired));
-  html_source->AddBoolean("shouldShowPayOverTimeSettings",
-                          payments_data.ShouldShowBnplSettings());
   html_source->AddBoolean(
-      "shoppingIntegrationEnabled",
-      base::FeatureList::IsEnabled(
-          autofill::features::kAutofillAmbientAutofill) ||
-          base::FeatureList::IsEnabled(
-              autofill::features::kAutofillAiWalletShopping));
+      "shouldShowPayOverTimeSettings",
+      settings_utils::ShouldShowPayOverTimeSettings(profile));
+  html_source->AddBoolean("shoppingIntegrationEnabled",
+                          settings_utils::IsShoppingIntegrationEnabled());
   html_source->AddBoolean(
       "offersAndLoyaltyCardsSettingsEnabled",
       base::FeatureList::IsEnabled(

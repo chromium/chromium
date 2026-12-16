@@ -174,6 +174,16 @@ bool ShouldShowGeminiInstructionsLink(Profile* profile);
 // manager identity is empty/unavailable.
 std::u16string GetGeicDeviceManagerDomain();
 
+// Returns whether Settings shows the Shopping autofill subpage.
+bool IsShoppingIntegrationEnabled();
+
+// Returns whether `profile` is eligible for walletable pass detection settings.
+bool IsUserEligibleForWalletablePassDetection(Profile* profile);
+
+// Returns whether Settings shows Buy Now, Pay Later (Pay later) controls to
+// `profile`.
+bool ShouldShowPayOverTimeSettings(Profile* profile);
+
 // Invoke UI for network proxy settings.
 void ShowNetworkProxySettings(content::WebContents* web_contents);
 

@@ -14,6 +14,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
+#include "chrome/browser/autofill/personal_data_manager_factory.h"
 #include "chrome/browser/contextual_cueing/features.h"
 #include "chrome/browser/enterprise/browser_management/management_identity.h"
 #include "chrome/browser/glic/public/features.h"
@@ -29,6 +30,12 @@
 #include "chrome/grit/branded_strings.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/autofill/core/browser/data_manager/payments/test_payments_data_manager.h"
+#include "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
+#include "components/autofill/core/browser/test_utils/autofill_test_util.h"
+#include "components/autofill/core/common/autofill_features.h"
+#include "components/autofill/core/common/autofill_payments_features.h"
+#include "components/autofill/core/common/autofill_prefs.h"
 #include "components/metrics/metrics_state_manager.h"
 #include "components/metrics/startup_visibility.h"
 #include "components/metrics/test/test_enabled_state_provider.h"
@@ -49,6 +56,7 @@
 #include "components/universal_optout/features.h"
 #include "components/universal_optout/prefs.h"
 #include "components/variations/service/test_variations_service.h"
+#include "components/wallet/core/common/wallet_features.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_task_environment.h"
@@ -862,6 +870,106 @@ TEST(SettingsUtilsTest, GetGeicDeviceManagerDomain) {
         l10n_util::GetStringUTF16(IDS_SETTINGS_GEIC_DEFAULT_MANAGEMENT_DOMAIN),
         GetGeicDeviceManagerDomain());
   }
+}
+
+TEST(SettingsUtilsTest, IsShoppingIntegrationDisabled) {
+  base::test::ScopedFeatureList feature_list(
+      {}, {autofill::features::kAutofillAmbientAutofill,
+           autofill::features::kAutofillAiWalletShopping});
+  EXPECT_FALSE(IsShoppingIntegrationEnabled());
+}
+
+TEST(SettingsUtilsTest, IsShoppingIntegrationEnabledWithAmbientAutofill) {
+  base::test::ScopedFeatureList feature_list(
+      {autofill::features::kAutofillAmbientAutofill},
+      {autofill::features::kAutofillAiWalletShopping});
+  EXPECT_TRUE(IsShoppingIntegrationEnabled());
+}
+
+TEST(SettingsUtilsTest, IsShoppingIntegrationEnabledWithWalletShopping) {
+  base::test::ScopedFeatureList feature_list(
+      {autofill::features::kAutofillAiWalletShopping},
+      {autofill::features::kAutofillAmbientAutofill});
+  EXPECT_TRUE(IsShoppingIntegrationEnabled());
+}
+
+TEST(SettingsUtilsTest, IsUserEligibleForWalletablePassDetection) {
+  base::test::ScopedFeatureList feature_list(
+      wallet::features::kWalletablePassDetection);
+  content::BrowserTaskEnvironment task_environment;
+  std::unique_ptr<TestingProfile> profile =
+      IdentityTestEnvironmentProfileAdaptor::
+          CreateProfileForIdentityTestEnvironment();
+  IdentityTestEnvironmentProfileAdaptor identity_adaptor(profile.get());
+
+  // Signed out: ineligible even with the feature enabled.
+  EXPECT_FALSE(IsUserEligibleForWalletablePassDetection(profile.get()));
+
+  // Signed in with no VariationsService (empty country passes the allowlist).
+  identity_adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@gmail.com", signin::ConsentLevel::kSignin);
+  EXPECT_TRUE(IsUserEligibleForWalletablePassDetection(profile.get()));
+}
+
+TEST(SettingsUtilsTest,
+     IsUserEligibleForWalletablePassDetectionWithoutFeature) {
+  base::test::ScopedFeatureList feature_list(
+      {}, {wallet::features::kWalletablePassDetection});
+  content::BrowserTaskEnvironment task_environment;
+  std::unique_ptr<TestingProfile> profile =
+      IdentityTestEnvironmentProfileAdaptor::
+          CreateProfileForIdentityTestEnvironment();
+  IdentityTestEnvironmentProfileAdaptor identity_adaptor(profile.get());
+  identity_adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@gmail.com", signin::ConsentLevel::kSignin);
+
+  EXPECT_FALSE(IsUserEligibleForWalletablePassDetection(profile.get()));
+}
+
+TEST(SettingsUtilsTest, ShouldShowPayOverTimeSettingsFromSeenPref) {
+  base::test::ScopedFeatureList feature_list(
+      autofill::features::kAutofillEnableBuyNowPayLater);
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+  EXPECT_FALSE(ShouldShowPayOverTimeSettings(&profile));
+
+  profile.GetPrefs()->SetBoolean(autofill::prefs::kAutofillHasSeenBnpl, true);
+  EXPECT_TRUE(ShouldShowPayOverTimeSettings(&profile));
+}
+
+TEST(SettingsUtilsTest, ShouldShowPayOverTimeSettingsWithoutFeature) {
+  base::test::ScopedFeatureList feature_list(
+      {}, {autofill::features::kAutofillEnableBuyNowPayLater});
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+  profile.GetPrefs()->SetBoolean(autofill::prefs::kAutofillHasSeenBnpl, true);
+
+  EXPECT_FALSE(ShouldShowPayOverTimeSettings(&profile));
+}
+
+TEST(SettingsUtilsTest, ShouldShowPayOverTimeSettingsWithLinkedIssuer) {
+  base::test::ScopedFeatureList feature_list(
+      autofill::features::kAutofillEnableBuyNowPayLater);
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile::Builder builder;
+  builder.AddTestingFactory(
+      autofill::PersonalDataManagerFactory::GetInstance(),
+      base::BindRepeating([](content::BrowserContext* context)
+                              -> std::unique_ptr<KeyedService> {
+        auto pdm = std::make_unique<autofill::TestPersonalDataManager>();
+        pdm->SetPrefService(Profile::FromBrowserContext(context)->GetPrefs());
+        return pdm;
+      }));
+  std::unique_ptr<TestingProfile> profile = builder.Build();
+  auto* pdm = static_cast<autofill::TestPersonalDataManager*>(
+      autofill::PersonalDataManagerFactory::GetForBrowserContext(
+          profile.get()));
+  ASSERT_NE(nullptr, pdm);
+  EXPECT_FALSE(ShouldShowPayOverTimeSettings(profile.get()));
+
+  pdm->test_payments_data_manager().AddBnplIssuer(
+      autofill::test::GetTestLinkedBnplIssuer());
+  EXPECT_TRUE(ShouldShowPayOverTimeSettings(profile.get()));
 }
 
 }  // namespace settings_utils

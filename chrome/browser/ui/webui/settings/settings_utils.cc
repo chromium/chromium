@@ -5,12 +5,15 @@
 #include "chrome/browser/ui/webui/settings/settings_utils.h"
 
 #include <optional>
+#include <string>
 
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/autofill/autofill_client_util.h"
+#include "chrome/browser/autofill/personal_data_manager_factory.h"
 #include "chrome/browser/compose/compose_enabling.h"
 #include "chrome/browser/contextual_cueing/features.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_context_service.h"
@@ -37,6 +40,9 @@
 #include "chrome/browser/universal_optout/universal_optout_service_factory.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/branded_strings.h"
+#include "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
+#include "components/autofill/core/browser/data_manager/personal_data_manager.h"
+#include "components/autofill/core/common/autofill_features.h"
 #include "components/compose/buildflags.h"
 #include "components/compose/core/browser/compose_features.h"
 #include "components/contextual_tasks/public/features.h"
@@ -55,6 +61,8 @@
 #include "components/universal_optout/prefs.h"
 #include "components/universal_optout/universal_optout_service.h"
 #include "components/url_formatter/url_fixer.h"
+#include "components/wallet/core/browser/data_models/country_type.h"
+#include "components/wallet/core/browser/walletable_permission_utils.h"
 #include "content/public/browser/isolated_web_apps_policy.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
@@ -421,6 +429,29 @@ std::u16string GetGeicDeviceManagerDomain() {
     return base::UTF8ToUTF16(*device_manager);
   }
   return l10n_util::GetStringUTF16(IDS_SETTINGS_GEIC_DEFAULT_MANAGEMENT_DOMAIN);
+}
+
+bool IsShoppingIntegrationEnabled() {
+  return base::FeatureList::IsEnabled(
+             autofill::features::kAutofillAmbientAutofill) ||
+         base::FeatureList::IsEnabled(
+             autofill::features::kAutofillAiWalletShopping);
+}
+
+bool IsUserEligibleForWalletablePassDetection(Profile* profile) {
+  CHECK(profile);
+  return wallet::IsEligibleForWalletablePassDetection(
+      IdentityManagerFactory::GetForProfile(profile->GetOriginalProfile()),
+      wallet::GeoIpCountryCode(
+          autofill::GetCountryCodeFromVariations().value()));
+}
+
+bool ShouldShowPayOverTimeSettings(Profile* profile) {
+  CHECK(profile);
+  const autofill::PersonalDataManager* pdm =
+      autofill::PersonalDataManagerFactory::GetForBrowserContext(profile);
+  CHECK(pdm);
+  return pdm->payments_data_manager().ShouldShowBnplSettings();
 }
 
 bool FixupAndValidateStartupPage(const std::string& url_string,
