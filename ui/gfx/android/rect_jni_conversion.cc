@@ -12,33 +12,29 @@
 
 namespace jni_zero {
 
-template <>
-gfx::Rect FromJniType<gfx::Rect>(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_rect) {
-  const auto& rect = j_rect.As<JRect>();
-  return gfx::Rect(rect->Get_left(env), rect->Get_top(env), rect->width(env),
-                   rect->height(env));
+// static
+gfx::Rect FromJniTrait<gfx::Rect, JRect>::Convert(JNIEnv* env,
+                                                  JavaRef<JRect> j_rect) {
+  return gfx::Rect(j_rect->Get_left(env), j_rect->Get_top(env),
+                   j_rect->width(env), j_rect->height(env));
 }
 
-template <>
-base::android::ScopedJavaLocalRef<jobject> ToJniType<gfx::Rect>(
+// static
+ScopedJavaLocalRef<JRect> ToJniTrait<JRect, gfx::Rect>::Convert(
     JNIEnv* env,
     const gfx::Rect& rect) {
   return RectJni::New(env, rect.x(), rect.y(), rect.right(), rect.bottom());
 }
 
-template <>
-gfx::RectF FromJniType<gfx::RectF>(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_rect) {
-  const auto& rect = j_rect.As<JRectF>();
-  return gfx::RectF(rect->Get_left(env), rect->Get_top(env), rect->width(env),
-                    rect->height(env));
+// static
+gfx::RectF FromJniTrait<gfx::RectF, JRectF>::Convert(JNIEnv* env,
+                                                     JavaRef<JRectF> j_rect) {
+  return gfx::RectF(j_rect->Get_left(env), j_rect->Get_top(env),
+                    j_rect->width(env), j_rect->height(env));
 }
 
-template <>
-base::android::ScopedJavaLocalRef<jobject> ToJniType<gfx::RectF>(
+// static
+ScopedJavaLocalRef<JRectF> ToJniTrait<JRectF, gfx::RectF>::Convert(
     JNIEnv* env,
     const gfx::RectF& rect) {
   return RectFJni::New(env, rect.x(), rect.y(), rect.right(), rect.bottom());

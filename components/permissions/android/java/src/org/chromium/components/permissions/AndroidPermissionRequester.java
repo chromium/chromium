@@ -15,7 +15,6 @@ import android.view.View;
 import android.widget.TextView;
 
 import org.jni_zero.CalledByNative;
-import org.jni_zero.JniType;
 
 import org.chromium.base.ApkInfo;
 import org.chromium.base.metrics.RecordHistogram;
@@ -86,7 +85,7 @@ public class AndroidPermissionRequester {
      */
     @CalledByNative
     public static boolean hasRequiredAndroidPermissionsForContentSetting(
-            @JniType("ui::WindowAndroid*") AndroidPermissionDelegate permissionDelegate,
+            AndroidPermissionDelegate permissionDelegate,
             @ContentSettingsType.EnumType int contentSettingsType) {
         Set<String> missingPermissions =
                 filterPermissionsKeepMissing(

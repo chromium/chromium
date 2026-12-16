@@ -558,8 +558,7 @@ MediaCodecResult MediaCodecBridgeImpl::GetOutputSizeAndCropRect(
   size.SetSize(Java_MediaFormatWrapper_width(env, result),
                Java_MediaFormatWrapper_height(env, result));
 
-  crop_rect = jni_zero::FromJniType<gfx::Rect>(
-      env, Java_MediaFormatWrapper_cropRect(env, result));
+  crop_rect = Java_MediaFormatWrapper_cropRect(env, result);
   return OkStatus();
 }
 

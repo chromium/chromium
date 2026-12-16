@@ -77,7 +77,8 @@ bool HasRequiredAndroidPermissionsForContentSetting(
   }
   JNIEnv* env = base::android::AttachCurrentThread();
   return Java_AndroidPermissionRequester_hasRequiredAndroidPermissionsForContentSetting(
-      env, window_android, static_cast<int>(content_settings_type));
+      env, window_android->GetJavaObject(),
+      static_cast<int>(content_settings_type));
 }
 
 PermissionRepromptState ShouldRepromptUserForPermissions(

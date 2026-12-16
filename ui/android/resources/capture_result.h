@@ -13,6 +13,7 @@
 #include "base/memory/stack_allocated.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_android_export.h"
+#include "ui/android/ui_android_jni_headers/CaptureResult_shared_jni.h"
 
 namespace base {
 class ScopedClosureRunner;
@@ -54,11 +55,11 @@ class UI_ANDROID_EXPORT CaptureResult {
 namespace jni_zero {
 
 template <>
-inline ui::CaptureResult FromJniType(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj) {
-  return ui::CaptureResult(obj);
-}
+struct FromJniTrait<ui::CaptureResult, JCaptureResult> {
+  static ui::CaptureResult Convert(JavaRef<JCaptureResult> obj) {
+    return ui::CaptureResult(obj);
+  }
+};
 
 }  // namespace jni_zero
 

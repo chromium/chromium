@@ -9,33 +9,42 @@
 
 #include "base/android/scoped_java_ref.h"
 #include "base/component_export.h"
+#include "ui/android/ui_jar_jni/RectF_shared_jni.h"
+#include "ui/android/ui_jar_jni/Rect_shared_jni.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_f.h"
 
 namespace jni_zero {
 
+// Qualified to avoid colliding with org.chromium.gfx.mojom.Rect/RectF.
 template <>
-COMPONENT_EXPORT(GFX)
-gfx::Rect FromJniType<gfx::Rect>(JNIEnv* env,
-                                 const base::android::JavaRef<jobject>& j_rect);
+struct COMPONENT_EXPORT(GFX)
+    FromJniTrait<gfx::Rect, ::android::graphics::JRect> {
+  static gfx::Rect Convert(JNIEnv* env,
+                           JavaRef<::android::graphics::JRect> j_rect);
+};
 
 template <>
-COMPONENT_EXPORT(GFX)
-base::android::ScopedJavaLocalRef<jobject> ToJniType<gfx::Rect>(
-    JNIEnv* env,
-    const gfx::Rect& rect);
+struct COMPONENT_EXPORT(GFX) ToJniTrait<::android::graphics::JRect, gfx::Rect> {
+  static ScopedJavaLocalRef<::android::graphics::JRect> Convert(
+      JNIEnv* env,
+      const gfx::Rect& rect);
+};
 
 template <>
-COMPONENT_EXPORT(GFX)
-gfx::RectF
-    FromJniType<gfx::RectF>(JNIEnv* env,
-                            const base::android::JavaRef<jobject>& j_rect);
+struct COMPONENT_EXPORT(GFX)
+    FromJniTrait<gfx::RectF, ::android::graphics::JRectF> {
+  static gfx::RectF Convert(JNIEnv* env,
+                            JavaRef<::android::graphics::JRectF> j_rect);
+};
 
 template <>
-COMPONENT_EXPORT(GFX)
-base::android::ScopedJavaLocalRef<jobject> ToJniType<gfx::RectF>(
-    JNIEnv* env,
-    const gfx::RectF& rect);
+struct COMPONENT_EXPORT(GFX)
+    ToJniTrait<::android::graphics::JRectF, gfx::RectF> {
+  static ScopedJavaLocalRef<::android::graphics::JRectF> Convert(
+      JNIEnv* env,
+      const gfx::RectF& rect);
+};
 
 }  // namespace jni_zero
 

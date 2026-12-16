@@ -9,6 +9,7 @@
 
 #include "base/android/scoped_java_ref.h"
 #include "ui/events/events_export.h"
+#include "ui/events/keyevent_jni_headers/KeyEvent_shared_jni.h"
 
 namespace ui {
 
@@ -41,19 +42,20 @@ class EVENTS_EXPORT KeyEventAndroid {
 
 namespace jni_zero {
 
-// @JniType conversion function.
+// @JniType conversion traits.
 template <>
-inline ui::KeyEventAndroid FromJniType<ui::KeyEventAndroid>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_obj) {
-  return ui::KeyEventAndroid(j_obj);
-}
+struct FromJniTrait<ui::KeyEventAndroid, JKeyEvent> {
+  static ui::KeyEventAndroid Convert(JavaRef<JKeyEvent> j_obj) {
+    return ui::KeyEventAndroid(j_obj);
+  }
+};
+
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<ui::KeyEventAndroid>(
-    JNIEnv* env,
-    const ui::KeyEventAndroid& obj) {
-  return obj.GetJavaObject();
-}
+struct ToJniTrait<JKeyEvent, ui::KeyEventAndroid> {
+  static ScopedJavaLocalRef<JKeyEvent> Convert(const ui::KeyEventAndroid& obj) {
+    return obj.GetJavaObject();
+  }
+};
 
 }  // namespace jni_zero
 

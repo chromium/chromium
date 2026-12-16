@@ -235,7 +235,7 @@ component("gfx") {
       configs += [ "//build/config/compiler:optimize_max" ]
     }
 
-    deps += [
+    public_deps += [
       ":gfx_jni_headers",
       "//ui/android:ui_jar_jni",
     ]

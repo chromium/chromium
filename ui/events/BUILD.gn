@@ -120,9 +120,10 @@ if (is_android) {
       "events_export.h",
     ]
 
+    public_deps = [ ":keyevent_jni_headers" ]
+
     deps = [
       ":event_constants",
-      ":keyevent_jni_headers",
       ":motionevent_jni_headers",
       "//base",
       "//ui/events/types:headers",

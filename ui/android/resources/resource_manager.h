@@ -12,6 +12,7 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/resources/resource.h"
 #include "ui/android/ui_android_export.h"
+#include "ui/android/ui_android_jni_headers/ResourceManager_shared_jni.h"
 
 namespace ui {
 
@@ -94,18 +95,23 @@ class UI_ANDROID_EXPORT ResourceManager {
 }  // namespace ui
 
 namespace jni_zero {
-template <>
-inline ui::ResourceManager* FromJniType<ui::ResourceManager*>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_obj) {
-  return ui::ResourceManager::FromJavaObject(env, j_obj);
-}
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType(JNIEnv* env,
-                                             ui::ResourceManager* obj) {
-  return obj ? obj->GetJavaObject() : nullptr;
-}
+struct FromJniTrait<ui::ResourceManager*, JResourceManager> {
+  static ui::ResourceManager* Convert(JNIEnv* env,
+                                      JavaRef<JResourceManager> j_obj) {
+    return ui::ResourceManager::FromJavaObject(env, j_obj);
+  }
+};
+
+template <>
+struct ToJniTrait<JResourceManager, ui::ResourceManager*> {
+  static ScopedJavaLocalRef<JResourceManager> Convert(
+      ui::ResourceManager* obj) {
+    return obj ? obj->GetJavaObject() : nullptr;
+  }
+};
+
 }  // namespace jni_zero
 
 #endif  // UI_ANDROID_RESOURCES_RESOURCE_MANAGER_H_

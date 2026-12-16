@@ -359,7 +359,7 @@ class MediaCodecBridge {
         }
 
         @CalledByNative
-        private Rect cropRect() {
+        private @JniType("gfx::Rect") Rect cropRect() {
             if (mFormat.containsKey(MediaFormat.KEY_CROP_RIGHT)
                     && mFormat.containsKey(MediaFormat.KEY_CROP_LEFT)
                     && mFormat.containsKey(MediaFormat.KEY_CROP_BOTTOM)

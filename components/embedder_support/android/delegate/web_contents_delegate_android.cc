@@ -683,7 +683,8 @@ bool WebContentsDelegateAndroid::MaybeCopyContentAreaAsBitmap(
       std::move(callback));
   if (Java_WebContentsDelegateAndroid_maybeCopyContentAreaAsBitmap(
           env, obj,
-          base::android::ToJniCallback<jobject>(std::move(wrapped_callback)))) {
+          base::android::ToJniCallback<JCaptureResult>(
+              std::move(wrapped_callback)))) {
     base::UmaHistogramTimes("Android.MaybeCopyContentAreaAsBitmap.Time",
                             base::TimeTicks::Now() - start_time);
     return true;
@@ -717,7 +718,7 @@ bool WebContentsDelegateAndroid::MaybeCopyContentAreaAsHardwareBuffer(
       std::move(output_callback));
   if (Java_WebContentsDelegateAndroid_maybeCopyContentAreaAsHardwareBuffer(
           env, java_delegate,
-          base::android::ToJniCallback<jobject>(
+          base::android::ToJniCallback<JCaptureResult>(
               std::move(wrapped_output_callback)))) {
     return true;
   }
