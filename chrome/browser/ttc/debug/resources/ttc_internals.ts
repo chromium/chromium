@@ -14,7 +14,7 @@ import type {TimeDelta} from '//resources/mojo/mojo/public/mojom/base/time.mojom
 import {exportWav, playRange} from './audio.js';
 import {BrowserProxy} from './browser_proxy.js';
 import {hasSession, markAllDirty, scheduleRender, sessionNowMs, setFrameCallback, state} from './state.js';
-import {AudioStream, Health, IssueCategory, IssueSeverity, ToolStatus} from './ttc_debug.mojom-webui.js';
+import {AudioStream, Health, IssueCategory, IssueSeverity, ToolEffect, ToolStatus} from './ttc_debug.mojom-webui.js';
 import type {AudioSegment, Issue, Snapshot, State, TabSnapshot, TimelineEvent, ToolCall, Turn} from './ttc_debug.mojom-webui.js';
 import {$, download, el, flash, formatClock, formatMs, kvTable, logError, num, prettyJson, toMs, TOOL_EFFECT_NAME, TOOL_STATUS_NAME, toolEffectText, TURN_STATUS_NAME} from './util.js';
 
@@ -62,7 +62,7 @@ const TEXT_DROPPED = '(not recorded: the session\'s text limit was reached)';
 // Events that end a run of transcript text, so that separate utterances
 // and replies get their own lines.
 const TRANSCRIPT_BREAKS =
-    new Set(['speech_start', 'turn_complete', 'interrupted']);
+    new Set(['speech_start', 'turn_complete', 'interrupted', 'tool_start']);
 // Events that change the transcript.
 const TRANSCRIPT_KINDS =
     new Set(['transcript_in', 'transcript_out', ...TRANSCRIPT_BREAKS]);
@@ -155,6 +155,8 @@ function onUpdate(
   }
   if (changedToolCalls.length) {
     dirty.toolCalls = true;
+    // Tool call lines in the transcript show the call's status.
+    dirty.transcript = true;
   }
   for (const call of changedToolCalls) {
     // The Turns table counts tool calls per turn.
@@ -729,6 +731,14 @@ function transcriptLine(
       el('span', {className: 'who'}, who), text);
 }
 
+function toolCallSummary(call: ToolCall): string {
+  const parts = [resultText(call)];
+  if (call.effect !== ToolEffect.kNotChecked) {
+    parts.push(toolEffectText(call.effect));
+  }
+  return parts.join(' · ');
+}
+
 // Whether `container` is scrolled to the end, so that it should stay there
 // when content is added.
 function isAtBottom(container: HTMLElement): boolean {
@@ -744,6 +754,25 @@ function renderTranscript() {
   for (const event of state.events) {
     if (TRANSCRIPT_BREAKS.has(event.kind)) {
       last = null;
+    }
+    if (event.kind === 'tool_start') {
+      const call = state.toolCalls.get(event.value);
+      if (!call) {
+        continue;
+      }
+      const text = el(
+          'button', {
+            className: 'tool-line',
+            title: 'Show tool call details',
+            onclick: () => showToolCall(call.id),
+          },
+          el('b', {}, call.name), ' ',
+          el('span', {className: 'mono'}, call.argumentsJson), ' ',
+          el('span',
+             {className: `tool-status status-${TOOL_STATUS_NAME[call.status]}`},
+             toolCallSummary(call)));
+      lines.push(transcriptLine(event.tMs, 'Tool call', text, 'tool'));
+      continue;
     }
     if (event.kind !== 'transcript_in' && event.kind !== 'transcript_out') {
       continue;

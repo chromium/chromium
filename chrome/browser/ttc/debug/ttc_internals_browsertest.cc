@@ -303,6 +303,44 @@ void RecordSampleSession(TtcDebugSession& session) {
   session.OnServerFrame(DebugSink::TurnComplete());
 }
 
+// Text before and after a tool call gets separate transcript lines, with the
+// tool call in between, even when the same side speaks in the same turn. So
+// does text before and after the end of a turn.
+IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, TranscriptSeparatesTurns) {
+  TtcDebugToolsService* service = TtcDebugToolsService::Get(profile());
+  TtcDebugSession* session = service->BeginSession(/*journal=*/nullptr);
+  session->OnServerFrame(
+      DebugSink::Transcript{.is_input = true, .text = "Open google.com"});
+  session->OnServerFrame(
+      DebugSink::Transcript{.is_input = false, .text = "Opening it now."});
+  session->OnServerFrame(
+      DebugSink::ToolCall{.call_id = "call-1",
+                          .name = "navigate",
+                          .arguments_json = R"({"url":"https://google.com"})"});
+  session->OnServerFrame(
+      DebugSink::Transcript{.is_input = false, .text = "Done."});
+  session->OnServerFrame(DebugSink::TurnComplete());
+  session->OnServerFrame(
+      DebugSink::Transcript{.is_input = false, .text = "Anything else?"});
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GURL(kTtcInternalsURL)));
+  ASSERT_TRUE(WaitForJsCondition(
+      web_contents(),
+      "document.querySelectorAll('#transcript .line').length >= 5"));
+  EXPECT_EQ(content::EvalJs(web_contents(), R"((() => {
+    const lines = () => [...document.querySelectorAll('#transcript .line')];
+    return lines().map(line =>
+        line.querySelector('.who').textContent + ': ' +
+        line.lastElementChild.textContent.replace(/\s+/g, ' ').trim())
+        .join('|');
+  })())"),
+            "You: Open google.com|"
+            "TTC: Opening it now.|"
+            R"(Tool call: navigate {"url":"https://google.com"} pending|)"
+            "TTC: Done.|"
+            "TTC: Anything else?");
+  service->EndSession(session);
+}
+
 // Checkboxes are centered on their text, controls share one height, and card
 // headers center their contents. Checks computed styles rather than pixel
 // positions, which depend on fonts and DPI.

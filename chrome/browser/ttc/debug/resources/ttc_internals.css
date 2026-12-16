@@ -410,6 +410,55 @@ td button {
   color: #1967d2;
 }
 
+.transcript .line.tool .who {
+  color: #007b83;
+}
+
+.transcript .tool-line {
+  background: none;
+  border: none;
+  color: inherit;
+  display: block;
+  font: inherit;
+  line-height: inherit;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transcript .tool-line:hover {
+  background: none;
+  text-decoration: underline;
+}
+
+.transcript .tool-line .mono {
+  color: var(--idle);
+  font-size: 12px;
+}
+
+.transcript .tool-status {
+  font-size: 12px;
+}
+
+.tool-status.status-ok {
+  color: var(--ok);
+}
+
+.tool-status.status-error,
+.tool-status.status-rejected {
+  color: var(--err);
+}
+
+.tool-status.status-interrupted,
+.tool-status.status-running,
+.tool-status.status-pending {
+  color: var(--warn);
+}
+
 .events {
   font-size: 12px;
   max-height: 220px;
