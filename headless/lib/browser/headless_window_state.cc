@@ -4,8 +4,7 @@
 
 #include "headless/public/headless_window_state.h"
 
-#include "base/containers/flat_map.h"
-#include "base/no_destructor.h"
+#include "base/containers/fixed_flat_map.h"
 #include "headless/lib/browser/protocol/target_handler.h"
 
 namespace headless {
@@ -25,9 +24,8 @@ std::string GetProtocolWindowState(HeadlessWindowState window_state) {
 
 std::optional<HeadlessWindowState> GetWindowStateFromProtocol(
     std::string_view window_state) {
-  static const base::NoDestructor<
-      base::flat_map<std::string_view, HeadlessWindowState>>
-      kWindowStateMap({
+  static constexpr auto kWindowStateMap =
+      base::MakeFixedFlatMap<std::string_view, HeadlessWindowState>({
           {protocol::Target::WindowStateEnum::Normal,
            HeadlessWindowState::kNormal},
           {protocol::Target::WindowStateEnum::Minimized,
@@ -38,8 +36,8 @@ std::optional<HeadlessWindowState> GetWindowStateFromProtocol(
            HeadlessWindowState::kFullscreen},
       });
 
-  const auto it = kWindowStateMap->find(window_state);
-  if (it != kWindowStateMap->cend()) {
+  const auto it = kWindowStateMap.find(window_state);
+  if (it != kWindowStateMap.cend()) {
     return it->second;
   }
 
