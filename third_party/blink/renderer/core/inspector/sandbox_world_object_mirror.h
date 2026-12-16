@@ -12,6 +12,7 @@
 #include "third_party/blink/renderer/platform/bindings/scoped_persistent.h"
 #include "third_party/blink/renderer/platform/bindings/trace_wrapper_v8_reference.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/wtf/forward.h"
@@ -106,6 +107,13 @@ class CORE_EXPORT SandboxWorldObjectMirror final
   v8::MaybeLocal<v8::Value> MirrorValue(v8::Local<v8::Context> main_context,
                                         v8::Local<v8::Value> raw_value);
 
+  // Maps a sandbox-world lookup key back to its main-world value in O(1)
+  // without allocating or running JS. Returns an empty handle if the key
+  // cannot exist in a main-world Map or Set, including opaque proxies returned
+  // by CreateOpaqueProxy() (so opaque Map keys always read back as undefined).
+  v8::Local<v8::Value> UnwrapSandboxKey(v8::Isolate* isolate,
+                                        v8::Local<v8::Value> sandbox_key);
+
   // Non-executing single-sink property helpers used by Proxy traps as well.
   // If `out_had_exception` is non-null, it is set to true when execution
   // termination or a stack overflow RangeError was rethrown into `isolate`.
@@ -129,6 +137,13 @@ class CORE_EXPORT SandboxWorldObjectMirror final
       v8::Local<v8::Context> ctx,
       v8::Local<v8::Object> proxy_target) const;
 
+  // Creates and tracks an iterator state cell for a lazy collection iterator so
+  // Invalidate() clears its main-world snapshot on teardown.
+  v8::MaybeLocal<v8::Object> CreateIteratorStateCell(
+      v8::Isolate* isolate,
+      v8::Local<v8::Context> sandbox_context,
+      v8::Local<v8::Array> raw_items);
+
   // Releases all cached main-world object references on world teardown.
   void Invalidate(v8::Isolate* isolate);
 
@@ -138,6 +153,7 @@ class CORE_EXPORT SandboxWorldObjectMirror final
   using TargetKind = blink::sandbox_world_object_mirror_internal::TargetKind;
 
   struct ObjectBucket;
+  struct IteratorStateEntry;
 
   // Reads an allowed own data property from the main-world global `global`.
   // Returns true and writes the raw main-world value to `out_value` when
@@ -174,6 +190,7 @@ class CORE_EXPORT SandboxWorldObjectMirror final
 
   Member<SandboxWorldContext> context_;
   HeapHashMap<uint32_t, Member<ObjectBucket>> object_buckets_;
+  HeapVector<Member<IteratorStateEntry>> iterator_states_;
   uint32_t inserts_since_sweep_ = 0;
   ScopedPersistent<v8::ObjectTemplate> cell_template_;
   ScopedPersistent<v8::Private> cell_private_key_;

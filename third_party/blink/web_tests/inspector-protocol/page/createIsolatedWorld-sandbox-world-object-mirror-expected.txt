@@ -26,6 +26,11 @@ Transparent DOM expando traversal (no .mainWorldObject / .get()):
       isArray: Array.isArray(props.items),
       itemsJson: JSON.stringify(props.items),
       mapped0: props.items.map(x => x)[0],
+      mapSize: props.stateMap.size,
+      mapCoupon: props.stateMap.get('coupon'),
+      mapElMatchesRoot: props.stateMap.get('el') === root,
+      setSize: props.stateSet.size,
+      setHasRoot: props.stateSet.has(root),
       proxyKeys: Object.keys(props.proxy),
       proxyRead: String(props.proxy.hidden),
       winKeys: Object.keys(props.win),
@@ -33,7 +38,7 @@ Transparent DOM expando traversal (no .mainWorldObject / .get()):
       getterVal: String(fiber.sideEffectGetter),
       protoVal: String(fiber.inheritedProp),
     };
-  })() => {"untouchedKeys":[],"rootKeys":["__reactFiber$demo"],"fiberKeys":["child","stateNode","type"],"stateNodeMatchesRoot":true,"cyclePreserved":true,"fnType":"object","fnName":"CheckoutApp","fnDisplayName":"CheckoutApp","total":"$49.00","isArray":true,"itemsJson":"[\"Widget\",null,null]","mapped0":"Widget","proxyKeys":["hidden"],"proxyRead":"42","winKeys":[],"winDoc":"undefined","getterVal":"undefined","protoVal":"undefined"}
+  })() => {"untouchedKeys":[],"rootKeys":["__reactFiber$demo"],"fiberKeys":["child","stateNode","type"],"stateNodeMatchesRoot":true,"cyclePreserved":true,"fnType":"object","fnName":"CheckoutApp","fnDisplayName":"CheckoutApp","total":"$49.00","isArray":true,"itemsJson":"[\"Widget\",null,null]","mapped0":"Widget","mapSize":2,"mapCoupon":"SAVE20","mapElMatchesRoot":true,"setSize":2,"setHasRoot":true,"proxyKeys":["hidden"],"proxyRead":"42","winKeys":[],"winDoc":"undefined","getterVal":"undefined","protoVal":"undefined"}
 
 Interceptor-bearing form element fails closed on enumeration:
 ({keys: Object.keys(document.querySelector('#form')), directRead: document.querySelector('#form').__reactFiber$form.submitted}) => {"keys":[],"directRead":false}

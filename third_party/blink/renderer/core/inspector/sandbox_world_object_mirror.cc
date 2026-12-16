@@ -12,6 +12,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
 #include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_node.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_sandbox_world_node.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
@@ -29,6 +30,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
+#include "v8/include/v8-container.h"
 #include "v8/include/v8-exception.h"
 #include "v8/include/v8-function.h"
 #include "v8/include/v8-message.h"
@@ -40,9 +42,13 @@
 
 namespace blink {
 
+using blink::sandbox_world_object_mirror_internal::HandleBuiltinHasTrap;
+using blink::sandbox_world_object_mirror_internal::HandleBuiltinStringGetTrap;
+using blink::sandbox_world_object_mirror_internal::HandleBuiltinSymbolGetTrap;
 using blink::sandbox_world_object_mirror_internal::IsDestroyedOrMissingMirror;
 using blink::sandbox_world_object_mirror_internal::kCellInternalFieldCount;
 using blink::sandbox_world_object_mirror_internal::kCellKindIndex;
+using blink::sandbox_world_object_mirror_internal::kCellMethodsIndex;
 using blink::sandbox_world_object_mirror_internal::kCellTargetIndex;
 using blink::sandbox_world_object_mirror_internal::TargetKind;
 using blink::sandbox_world_object_mirror_internal::UnpackCell;
@@ -108,10 +114,12 @@ struct TrapContext {
 
  public:
   v8::Isolate* isolate = nullptr;
+  ScriptState* state = nullptr;
   SandboxWorldObjectMirror* mirror = nullptr;
   v8::Local<v8::Context> ctx;
   v8::Local<v8::Context> main_context;
   v8::Local<v8::Object> proxy_target;
+  v8::Local<v8::Value> cell_val;
   v8::Local<v8::Object> main_target;
   TargetKind kind = TargetKind::kOpaque;
 };
@@ -125,20 +133,19 @@ bool ResolveTrapContext(const v8::FunctionCallbackInfo<v8::Value>& info,
                         TrapContext& out,
                         bool& out_destroyed) {
   out_destroyed = false;
-  ScriptState* state = nullptr;
-  if (IsDestroyedOrMissingMirror(info, state, out.mirror)) {
+  if (IsDestroyedOrMissingMirror(info, out.state, out.mirror)) {
     out_destroyed = true;
     return false;
   }
   out.isolate = info.GetIsolate();
-  out.ctx = state->GetContext();
+  out.ctx = out.state->GetContext();
   if (info.Length() < min_args || !info[0]->IsObject()) {
     return false;
   }
   out.proxy_target = info[0].As<v8::Object>();
-  v8::Local<v8::Value> cell_val = out.mirror->GetCellFromProxyTarget(
-      out.isolate, out.ctx, out.proxy_target);
-  if (!UnpackCell(cell_val, out.main_target, out.kind) ||
+  out.cell_val = out.mirror->GetCellFromProxyTarget(out.isolate, out.ctx,
+                                                    out.proxy_target);
+  if (!UnpackCell(out.cell_val, out.main_target, out.kind) ||
       out.kind == TargetKind::kOpaque) {
     return false;
   }
@@ -306,6 +313,28 @@ bool IsAllowedMainWorldGlobalValue(v8::Isolate* isolate,
 
 // --- v8::Proxy trap callbacks backed by SandboxWorldObjectMirror ---
 
+// Returns the sandbox prototype object to fall back to for property lookups
+// (`get` and `has`) that miss own data properties. For allow-listed built-in
+// kinds (Map, Set), skip the built-in prototype and fall back only to
+// Object.prototype so unsupported or mutator prototype methods stay hidden.
+v8::Local<v8::Object> GetFallbackPrototypeObject(
+    v8::Local<v8::Object> proxy_target,
+    TargetKind kind) {
+  if (kind != TargetKind::kMap && kind != TargetKind::kSet) {
+    return proxy_target;
+  }
+  v8::Local<v8::Value> builtin_proto = proxy_target->GetPrototype();
+  if (builtin_proto.IsEmpty() || !builtin_proto->IsObject()) {
+    return v8::Local<v8::Object>();
+  }
+  v8::Local<v8::Value> object_proto =
+      builtin_proto.As<v8::Object>()->GetPrototype();
+  if (object_proto.IsEmpty() || !object_proto->IsObject()) {
+    return v8::Local<v8::Object>();
+  }
+  return object_proto.As<v8::Object>();
+}
+
 void ProxyGetTrap(const v8::FunctionCallbackInfo<v8::Value>& info) {
   TrapContext trap;
   bool destroyed = false;
@@ -325,6 +354,10 @@ void ProxyGetTrap(const v8::FunctionCallbackInfo<v8::Value>& info) {
       if (trap.proxy_target->Get(trap.ctx, prop).ToLocal(&fn)) {
         info.GetReturnValue().Set(fn);
       }
+      return;
+    }
+    if (HandleBuiltinSymbolGetTrap(trap.isolate, trap.ctx, sym, trap.cell_val,
+                                   trap.main_target, trap.kind, info)) {
       return;
     }
     info.GetReturnValue().SetUndefined();
@@ -354,6 +387,10 @@ void ProxyGetTrap(const v8::FunctionCallbackInfo<v8::Value>& info) {
             : V8AtomicString(trap.isolate, "").As<v8::Value>());
     return;
   }
+  if (HandleBuiltinStringGetTrap(trap.state, trap.cell_val, trap.main_target,
+                                 trap.kind, prop_name, info)) {
+    return;
+  }
 
   // Primary sink read: own data properties only (no getters, no prototypes).
   v8::Local<v8::Value> raw_value;
@@ -372,10 +409,15 @@ void ProxyGetTrap(const v8::FunctionCallbackInfo<v8::Value>& info) {
     return;
   }
 
-  // Fallback to the sandbox realm's own Object.prototype / Array.prototype
-  // methods (e.g. arr.map, arr.filter, obj.hasOwnProperty, obj.toString).
+  // Fallback to the sandbox realm's own prototype methods.
+  v8::Local<v8::Object> fallback_obj =
+      GetFallbackPrototypeObject(trap.proxy_target, trap.kind);
+  if (fallback_obj.IsEmpty()) {
+    info.GetReturnValue().SetUndefined();
+    return;
+  }
   v8::Local<v8::Value> proto_val;
-  if (trap.proxy_target->Get(trap.ctx, prop_str).ToLocal(&proto_val)) {
+  if (fallback_obj->Get(trap.ctx, prop_str).ToLocal(&proto_val)) {
     info.GetReturnValue().Set(proto_val);
     return;
   }
@@ -403,6 +445,9 @@ void ProxyHasTrap(const v8::FunctionCallbackInfo<v8::Value>& info) {
     info.GetReturnValue().Set(true);
     return;
   }
+  if (HandleBuiltinHasTrap(trap.kind, prop_name, info)) {
+    return;
+  }
   v8::Local<v8::Value> unused;
   bool had_exception = false;
   if (SandboxWorldObjectMirror::TryReadOwnDataProperty(
@@ -414,8 +459,14 @@ void ProxyHasTrap(const v8::FunctionCallbackInfo<v8::Value>& info) {
   if (had_exception) {
     return;
   }
+  v8::Local<v8::Object> fallback_obj =
+      GetFallbackPrototypeObject(trap.proxy_target, trap.kind);
+  if (fallback_obj.IsEmpty()) {
+    info.GetReturnValue().Set(false);
+    return;
+  }
   bool proto_has = false;
-  if (trap.proxy_target->Has(trap.ctx, prop_str).To(&proto_has)) {
+  if (fallback_obj->Has(trap.ctx, prop_str).To(&proto_has)) {
     info.GetReturnValue().Set(proto_has);
     return;
   }
@@ -728,6 +779,13 @@ struct SandboxWorldObjectMirror::ObjectBucket final
   HeapVector<Member<MirrorEntry>> entries;
 
   void Trace(Visitor* visitor) const { visitor->Trace(entries); }
+};
+
+struct SandboxWorldObjectMirror::IteratorStateEntry final
+    : public GarbageCollected<IteratorStateEntry> {
+  ScopedPersistent<v8::Object> state;
+
+  void Trace(Visitor* visitor) const {}
 };
 
 // static
@@ -1126,6 +1184,52 @@ void SandboxWorldObjectMirror::EnumerateNodeExpandoNames(
   EnumerateOwnDataPropertyNames(isolate, main_context, wrapper, out_names);
 }
 
+v8::Local<v8::Value> SandboxWorldObjectMirror::UnwrapSandboxKey(
+    v8::Isolate* isolate,
+    v8::Local<v8::Value> sandbox_key) {
+  if (sandbox_key.IsEmpty() || sandbox_key->IsPrimitive()) {
+    return sandbox_key;
+  }
+  if (!sandbox_key->IsObject()) {
+    return v8::Local<v8::Value>();
+  }
+  auto obj = sandbox_key.As<v8::Object>();
+  if (SandboxWorldNode* sandbox_node =
+          V8SandboxWorldNode::ToWrappable(isolate, obj)) {
+    v8::Local<v8::Context> unused_ctx;
+    v8::Local<v8::Object> main_wrapper = GetExistingNodeMainWorldWrapper(
+        isolate, sandbox_node->GetNode(), unused_ctx);
+    return main_wrapper.IsEmpty() ? v8::Local<v8::Value>()
+                                  : main_wrapper.As<v8::Value>();
+  }
+  if (obj->IsProxy()) {
+    if (!context_->IsAlive() || shared_handler_.IsEmpty()) {
+      return v8::Local<v8::Value>();
+    }
+    auto proxy = obj.As<v8::Proxy>();
+    if (proxy->IsRevoked() ||
+        !proxy->GetHandler()->StrictEquals(shared_handler_.Get(isolate))) {
+      return v8::Local<v8::Value>();
+    }
+    v8::Local<v8::Value> raw_proxy_target = proxy->GetTarget();
+    if (raw_proxy_target.IsEmpty() || !raw_proxy_target->IsObject()) {
+      return v8::Local<v8::Value>();
+    }
+    v8::Local<v8::Context> sandbox_ctx =
+        context_->GetScriptState()->GetContext();
+    v8::Local<v8::Value> cell_val = GetCellFromProxyTarget(
+        isolate, sandbox_ctx, raw_proxy_target.As<v8::Object>());
+    v8::Local<v8::Object> main_target;
+    TargetKind kind = TargetKind::kOpaque;
+    if (!UnpackCell(cell_val, main_target, kind) ||
+        kind == TargetKind::kOpaque) {
+      return v8::Local<v8::Value>();
+    }
+    return main_target;
+  }
+  return v8::Local<v8::Value>();
+}
+
 v8::MaybeLocal<v8::Value> SandboxWorldObjectMirror::MirrorValue(
     v8::Local<v8::Context> main_context,
     v8::Local<v8::Value> raw_value) {
@@ -1212,11 +1316,18 @@ v8::MaybeLocal<v8::Proxy> SandboxWorldObjectMirror::CreateProxyForTarget(
                                  : v8::Undefined(isolate).As<v8::Value>());
   out_cell->SetInternalField(
       kCellKindIndex, v8::Integer::New(isolate, static_cast<int32_t>(kind)));
+  out_cell->SetInternalField(kCellMethodsIndex, v8::Undefined(isolate));
 
   v8::Local<v8::Object> proxy_target;
   switch (kind) {
     case TargetKind::kArray:
       proxy_target = v8::Array::New(isolate, 0);
+      break;
+    case TargetKind::kMap:
+      proxy_target = v8::Map::New(isolate);
+      break;
+    case TargetKind::kSet:
+      proxy_target = v8::Set::New(isolate);
       break;
     case TargetKind::kObject:
     case TargetKind::kFunction:
@@ -1270,6 +1381,10 @@ v8::MaybeLocal<v8::Proxy> SandboxWorldObjectMirror::WrapObjectAsProxy(
   TargetKind kind = TargetKind::kObject;
   if (target->IsArray()) {
     kind = TargetKind::kArray;
+  } else if (target->IsMap()) {
+    kind = TargetKind::kMap;
+  } else if (target->IsSet()) {
+    kind = TargetKind::kSet;
   } else if (target->IsFunction()) {
     kind = TargetKind::kFunction;
   }
@@ -1341,6 +1456,38 @@ void SandboxWorldObjectMirror::SweepDeadEntries() {
     });
     return bucket->entries.empty();
   });
+  EraseIf(iterator_states_, [](const Member<IteratorStateEntry>& entry) {
+    return entry->state.IsEmpty();
+  });
+}
+
+v8::MaybeLocal<v8::Object> SandboxWorldObjectMirror::CreateIteratorStateCell(
+    v8::Isolate* isolate,
+    v8::Local<v8::Context> sandbox_context,
+    v8::Local<v8::Array> raw_items) {
+  // Store `[raw_items, 0]` in internal fields and track the cell with a phantom
+  // weak handle so Invalidate() clears the raw main-world snapshot without
+  // entering V8 script execution.
+  v8::Local<v8::Object> state_cell;
+  if (!GetOrCreateCellTemplate(isolate)
+           ->NewInstance(sandbox_context)
+           .ToLocal(&state_cell)) {
+    return v8::MaybeLocal<v8::Object>();
+  }
+  state_cell->SetInternalField(kCellTargetIndex, raw_items);
+  state_cell->SetInternalField(kCellKindIndex,
+                               v8::Integer::NewFromUnsigned(isolate, 0));
+  state_cell->SetInternalField(kCellMethodsIndex, v8::Undefined(isolate));
+
+  auto* entry = MakeGarbageCollected<IteratorStateEntry>();
+  entry->state.Set(isolate, state_cell);
+  entry->state.SetPhantom();
+  iterator_states_.push_back(entry);
+  if (++inserts_since_sweep_ >= kSweepInterval) {
+    inserts_since_sweep_ = 0;
+    SweepDeadEntries();
+  }
+  return state_cell;
 }
 
 void SandboxWorldObjectMirror::Invalidate(v8::Isolate* isolate) {
@@ -1349,11 +1496,21 @@ void SandboxWorldObjectMirror::Invalidate(v8::Isolate* isolate) {
       if (!entry->cell.IsEmpty()) {
         v8::Local<v8::Object> cell = entry->cell.NewLocal(isolate);
         cell->SetInternalField(kCellTargetIndex, v8::Undefined(isolate));
+        cell->SetInternalField(kCellMethodsIndex, v8::Undefined(isolate));
       }
       entry->ClearHandles();
     }
   }
   object_buckets_.clear();
+  for (const Member<IteratorStateEntry>& entry : iterator_states_) {
+    if (entry->state.IsEmpty()) {
+      continue;
+    }
+    v8::Local<v8::Object> state_cell = entry->state.NewLocal(isolate);
+    state_cell->SetInternalField(kCellTargetIndex, v8::Undefined(isolate));
+    entry->state.Clear();
+  }
+  iterator_states_.clear();
   inserts_since_sweep_ = 0;
   cell_template_.Clear();
   cell_private_key_.Clear();
@@ -1363,6 +1520,7 @@ void SandboxWorldObjectMirror::Invalidate(v8::Isolate* isolate) {
 void SandboxWorldObjectMirror::Trace(Visitor* visitor) const {
   visitor->Trace(context_);
   visitor->Trace(object_buckets_);
+  visitor->Trace(iterator_states_);
   visitor->Trace(shared_handler_);
 }
 

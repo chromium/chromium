@@ -77,6 +77,9 @@ class SandboxWorldNode final : public ScriptWrappable {
   // CheckWorldIsAlive().
   void Detach();
 
+  // Returns the underlying DOM node, or nullptr after Detach().
+  Node* GetNode() { return node_; }
+
   void Trace(Visitor*) const override;
 
  private:

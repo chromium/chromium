@@ -771,4 +771,210 @@ TEST_F(SandboxWorldObjectMirrorTest, UnwrapsMainWorldProxiesWithoutTraps) {
   EXPECT_EQ("0", Run(main_context, "String(window.traps.length)"));
 }
 
+TEST_F(SandboxWorldObjectMirrorTest, MapAndSetReadOnly) {
+  SetBodyInnerHTML("<div id='root'>hello</div>");
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    window.traps = [];
+    const root = document.getElementById('root');
+    const objKey = {id: 'k1'};
+    window.objKey = objKey;
+    window.stateMap = new Map([
+      ['coupon', 'SAVE20'],
+      [objKey, {nested: 7}],
+      [root, 'root-val'],
+      [NaN, 'nan-val'],
+      [-0, 'zero-val'],
+      [undefined, 'undef-val'],
+      [window, 'opaque-val'],
+    ]);
+    window.stateSet = new Set(['ready', objKey, root, NaN, -0, undefined]);
+    window.proxiedMap = new Proxy(new Map([['reactive', 123]]), {
+      get() { window.traps.push('proxyMapGet'); return undefined; },
+    });
+    class SubMap extends Map {
+      get(key) {
+        window.traps.push('subMapGet:' + String(key));
+        return 'trapped';
+      }
+    }
+    window.subMap = new SubMap([['a', 'real-a']]);
+    'setup';
+  )JS"));
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  EXPECT_EQ("true", Run(context, "String(stateMap instanceof Map)"));
+  EXPECT_EQ("[object Map]",
+            Run(context, "Object.prototype.toString.call(stateMap)"));
+  EXPECT_EQ("7", Run(context, "String(stateMap.size)"));
+  EXPECT_EQ("true", Run(context, "String('size' in stateMap)"));
+  EXPECT_EQ("true", Run(context, "String('get' in stateMap)"));
+  EXPECT_EQ("true", Run(context, "String(stateMap.get === stateMap.get)"));
+  EXPECT_EQ(
+      "true",
+      Run(context, "String(stateMap[Symbol.iterator] === stateMap.entries)"));
+  EXPECT_EQ(
+      "true",
+      Run(context, "String(stateSet[Symbol.iterator] === stateSet.values)"));
+  EXPECT_EQ("true", Run(context, "String(stateSet.keys === stateSet.values)"));
+  EXPECT_EQ(
+      "get:entries:values:next",
+      Run(context,
+          "[stateMap.get.name, stateMap.entries.name, stateSet.values.name, "
+          "stateMap.keys().next.name].join(':')"));
+  EXPECT_EQ(
+      "true:2:ready",
+      Run(context,
+          "[Object.getPrototypeOf(stateMap.keys()) === Iterator.prototype, "
+          "stateMap.keys().take(2).toArray().length, "
+          "stateSet.values().filter(val => typeof val === 'string').toArray()"
+          ".join(',')].join(':')"));
+  EXPECT_EQ("SAVE20", Run(context, "String(stateMap.get('coupon'))"));
+  EXPECT_EQ("true", Run(context, "String(stateMap.has('coupon'))"));
+  EXPECT_EQ("false", Run(context, "String(stateMap.has('missing'))"));
+  EXPECT_EQ("7", Run(context, "String(stateMap.get(objKey).nested)"));
+  EXPECT_EQ(
+      "root-val",
+      Run(context, "String(stateMap.get(document.querySelector('#root')))"));
+  EXPECT_EQ("false", Run(context, "String(stateMap.has({}))"));
+
+  // NaN, -0 / +0, undefined keys, and no-arg get().
+  EXPECT_EQ("nan-val", Run(context, "String(stateMap.get(NaN))"));
+  EXPECT_EQ("true", Run(context, "String(stateMap.has(NaN))"));
+  EXPECT_EQ("zero-val", Run(context, "String(stateMap.get(0))"));
+  EXPECT_EQ("zero-val", Run(context, "String(stateMap.get(-0))"));
+  EXPECT_EQ("undef-val", Run(context, "String(stateMap.get(undefined))"));
+  EXPECT_EQ("undef-val", Run(context, "String(stateMap.get())"));
+
+  // Opaque keys (like `window`) cannot be unwrapped back to their original key.
+  EXPECT_EQ("undefined", Run(context, R"JS(
+    (() => {
+      const keys = [...stateMap.keys()];
+      return String(stateMap.get(keys[6]));
+    })()
+  )JS"));
+
+  // Detached method retains its cell binding.
+  EXPECT_EQ("SAVE20", Run(context,
+                          "(() => { const getter = stateMap.get; return "
+                          "String(getter('coupon')); })()"));
+
+  // Allow-list hides mutators and unsupported Map/Set prototype methods in both
+  // `get` and `has`.
+  EXPECT_EQ("undefined:false:undefined:false:undefined:false:undefined:false",
+            Run(context, R"JS(
+    [
+      typeof stateMap.set,
+      'set' in stateMap,
+      typeof stateMap.delete,
+      'delete' in stateMap,
+      typeof stateMap.clear,
+      'clear' in stateMap,
+      typeof stateMap.getOrInsert,
+      'getOrInsert' in stateMap,
+    ].join(':')
+  )JS"));
+  EXPECT_EQ("undefined:false:undefined:false:undefined:false:undefined:false",
+            Run(context, R"JS(
+    [
+      typeof stateSet.add,
+      'add' in stateSet,
+      typeof stateSet.delete,
+      'delete' in stateSet,
+      typeof stateSet.clear,
+      'clear' in stateSet,
+      typeof stateSet.union,
+      'union' in stateSet,
+    ].join(':')
+  )JS"));
+
+  // Iterators and forEach work lazily and preserve identity.
+  EXPECT_EQ("true", Run(context, R"JS(
+    (() => {
+      const root = document.querySelector('#root');
+      const seenMap = [];
+      stateMap.forEach((val, key) => seenMap.push(typeof key + ':' + typeof val));
+      const seenSet = [];
+      stateSet.forEach(val => seenSet.push(typeof val));
+      const firstKey = stateMap.keys().next();
+      const entries = [...stateMap];
+      const setVals = [...stateSet];
+      const setEntries = [...stateSet.entries()];
+      return String(
+        firstKey.done === false &&
+        firstKey.value === 'coupon' &&
+        entries.length === 7 &&
+        entries[1][0] === objKey &&
+        entries[2][0] === root &&
+        seenMap.length === 7 &&
+        stateSet instanceof Set &&
+        Object.prototype.toString.call(stateSet) === '[object Set]' &&
+        stateSet.size === 6 &&
+        ('size' in stateSet) &&
+        stateSet.has === stateSet.has &&
+        stateSet.has('ready') === true &&
+        stateSet.has(objKey) === true &&
+        stateSet.has(root) === true &&
+        stateSet.has(NaN) === true &&
+        stateSet.has(0) === true &&
+        stateSet.has(undefined) === true &&
+        stateSet.has({}) === false &&
+        setVals.length === 6 &&
+        setEntries.length === 6 &&
+        setEntries[2][0] === root &&
+        setEntries[2][1] === root &&
+        seenSet.length === 6
+      );
+    })()
+  )JS"));
+
+  // Main-world Proxy(Map) and Map subclass do not trigger traps or overrides.
+  EXPECT_EQ("123", Run(context, "String(proxiedMap.get('reactive'))"));
+  EXPECT_EQ("real-a", Run(context, "String(subMap.get('a'))"));
+  EXPECT_EQ("0", Run(main_context, "String(window.traps.length)"));
+  EXPECT_EQ("7:6", Run(main_context, "stateMap.size + ':' + stateSet.size"));
+
+  // Exhausted iterators release their snapshot and stay done on repeat next().
+  EXPECT_EQ("true", Run(context, R"JS(
+    (() => {
+      const iter = stateMap.keys();
+      while (!iter.next().done) {}
+      const again = iter.next();
+      return String(again.done === true && again.value === undefined);
+    })()
+  )JS"));
+
+  // Retained `get` and iterator throw after the sandbox world is destroyed.
+  EXPECT_EQ("saved", Run(context, R"JS(
+    globalThis.savedGet = stateMap.get;
+    globalThis.savedIter = stateMap.keys();
+    'saved';
+  )JS"));
+  NavigateTo(KURL("https://other.example/"));
+  ASSERT_FALSE(sandbox_context->IsAlive());
+  EXPECT_EQ("true", Run(context, R"JS(
+    (() => {
+      const throwsDestroyed = fn => {
+        try { fn(); return false; } catch (err) {
+          return err instanceof TypeError &&
+              err.message.includes('The sandbox world is destroyed.');
+        }
+      };
+      return String(
+        throwsDestroyed(() => savedGet('coupon')) &&
+        throwsDestroyed(() => savedIter.next())
+      );
+    })()
+  )JS"));
+}
+
 }  // namespace blink

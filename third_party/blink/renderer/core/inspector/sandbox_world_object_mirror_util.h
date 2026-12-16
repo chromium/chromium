@@ -15,18 +15,31 @@ namespace blink {
 
 class SandboxWorldObjectMirror;
 class ScriptState;
+class StringView;
 
 namespace sandbox_world_object_mirror_internal {
 
 inline constexpr int kCellTargetIndex = 0;
 inline constexpr int kCellKindIndex = 1;
-inline constexpr int kCellInternalFieldCount = 2;
+inline constexpr int kCellMethodsIndex = 2;
+inline constexpr int kCellInternalFieldCount = 3;
 
+// Classification of the mirrored main-world object stored in a proxy cell.
+// Drives sandbox proxy target allocation, prototype fallback filtering, and
+// read-only built-in trap dispatch.
 enum class TargetKind : int32_t {
+  // Plain JS object (or unspecialized object) exposing own data properties.
   kObject = 0,
+  // Main-world Array exposing `length`, indices, and sandbox Array.prototype.
   kArray = 1,
+  // Non-callable main-world JS function exposing `name` and own data fields.
   kFunction = 2,
+  // Blocked, cross-realm, revoked, or unsupported object; surfaces empty.
   kOpaque = 3,
+  // Main-world Map backed by read-only allow-listed Map methods and iterators.
+  kMap = 4,
+  // Main-world Set backed by read-only allow-listed Set methods and iterators.
+  kSet = 5,
 };
 
 bool IsDestroyedOrMissingMirror(const v8::FunctionCallbackInfo<v8::Value>& info,
@@ -39,6 +52,30 @@ bool UnpackCellObject(v8::Local<v8::Data> data,
 bool UnpackCell(v8::Local<v8::Data> data,
                 v8::Local<v8::Object>& out_target,
                 TargetKind& out_kind);
+
+// Trap dispatch helpers for read-only built-in and collection mirrored proxies.
+// Each returns true when it set `info.GetReturnValue()` and handled the trap.
+
+bool HandleBuiltinSymbolGetTrap(
+    v8::Isolate* isolate,
+    v8::Local<v8::Context> ctx,
+    v8::Local<v8::Symbol> sym,
+    v8::Local<v8::Value> cell_val,
+    v8::Local<v8::Object> main_target,
+    TargetKind kind,
+    const v8::FunctionCallbackInfo<v8::Value>& info);
+
+bool HandleBuiltinStringGetTrap(
+    ScriptState* state,
+    v8::Local<v8::Value> cell_val,
+    v8::Local<v8::Object> main_target,
+    TargetKind kind,
+    const StringView& prop_name,
+    const v8::FunctionCallbackInfo<v8::Value>& info);
+
+bool HandleBuiltinHasTrap(TargetKind kind,
+                          const StringView& prop_name,
+                          const v8::FunctionCallbackInfo<v8::Value>& info);
 
 }  // namespace sandbox_world_object_mirror_internal
 }  // namespace blink

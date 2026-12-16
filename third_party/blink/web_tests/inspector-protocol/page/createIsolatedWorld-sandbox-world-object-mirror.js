@@ -61,6 +61,8 @@
     });
 
     const root = document.getElementById('root');
+    const stateMap = new Map([['coupon', 'SAVE20'], ['el', root]]);
+    const stateSet = new Set(['ready', root]);
     const proxy = new Proxy({hidden: 42}, {
       get() {
         window.traps.push('proxy-get');
@@ -76,6 +78,8 @@
         total: '$49.00',
         items,
         proxy,
+        stateMap,
+        stateSet,
         win: window,
       },
     };
@@ -155,6 +159,11 @@
       isArray: Array.isArray(props.items),
       itemsJson: JSON.stringify(props.items),
       mapped0: props.items.map(x => x)[0],
+      mapSize: props.stateMap.size,
+      mapCoupon: props.stateMap.get('coupon'),
+      mapElMatchesRoot: props.stateMap.get('el') === root,
+      setSize: props.stateSet.size,
+      setHasRoot: props.stateSet.has(root),
       proxyKeys: Object.keys(props.proxy),
       proxyRead: String(props.proxy.hidden),
       winKeys: Object.keys(props.win),
