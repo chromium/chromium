@@ -658,6 +658,9 @@ base::DictValue BuildLoadTimeData(Profile* profile,
        IDS_NTP_WIDGET_RECENTLY_CLOSED_ZERO_STATE_BODY_DESCRIPTION},
       {"widgetsRecentlyClosedOpenHistory",
        IDS_NTP_WIDGET_RECENTLY_CLOSED_OPEN_HISTORY},
+      {"widgetsRecentlyClosedReopen", IDS_NTP_WIDGET_RECENTLY_CLOSED_REOPEN},
+      {"widgetsRecentlyClosedReopened",
+       IDS_NTP_WIDGET_RECENTLY_CLOSED_REOPENED},
 
       // Widget platform sign-in prompts.
       {"widgetSignInButton", IDS_NTP_WIDGET_SIGN_IN_BUTTON},

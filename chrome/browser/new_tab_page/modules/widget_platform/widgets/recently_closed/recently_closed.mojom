@@ -14,6 +14,8 @@ enum EntryType {
 
 // A recently closed tab or normal window entry closed within the last hour.
 struct RecentlyClosedEntry {
+  // Serialized `SessionID` identifying this tab or window in TabRestoreService.
+  int32 session_id;
   // Whether this entry represents a single tab or a normal browser window.
   EntryType type;
   // Display title (tab title or URL fallback for tabs; formatted window title
@@ -41,6 +43,10 @@ interface PageHandler {
   // recently to least recently closed. Initiates loading previous-session tabs
   // if `TabRestoreService` is not yet loaded.
   UpdateRecentlyClosedEntries();
+
+  // Restores the tab or window with `session_id`. Returns whether a matching
+  // entry was restored.
+  RestoreEntry(int32 session_id) => (bool restored);
 };
 
 // WebUI-side handler for updates from the browser to the NTP Recently Closed

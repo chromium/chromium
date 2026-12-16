@@ -32,23 +32,40 @@ ${this.entries.length === 0 ? html`
 ` : html`
   <div id="entries">
     ${this.entries.map(item => html`
-      <div class="entry" title="${item.title}">
+      <button class="entry" type="button" title="${item.title}"
+          data-session-id="${item.sessionId}"
+          ?reopened="${this.isReopened_(item)}"
+          ?disabled="${this.isReopened_(item)}" @click="${this.onEntryClick_}">
         <div class="entry-mark" aria-hidden="true">
           <cr-icon class="entry-mark-background" icon="modules:cookie">
           </cr-icon>
-          ${this.isTabEntry_(item) ? html`
-            <div class="entry-favicon-wrapper">
-              <div class="entry-favicon"
-                  .style="${this.getFaviconStyle_(item)}">
-              </div>
-            </div>
+          ${this.isReopened_(item) ? html`
+            <cr-icon class="entry-icon" icon="cr:check"></cr-icon>
           ` : html`
-            <cr-icon class="entry-icon" icon="modules:select-window"></cr-icon>
+            ${this.isTabEntry_(item) ? html`
+              <div class="entry-favicon-wrapper">
+                <div class="entry-favicon"
+                    .style="${this.getFaviconStyle_(item)}">
+                </div>
+              </div>
+            ` : html`
+              <cr-icon class="entry-icon" icon="modules:select-window">
+              </cr-icon>
+            `}
           `}
         </div>
         <span class="entry-title">${item.title}</span>
-        <span class="entry-time">${item.timeSinceClosedText}</span>
-      </div>
+        ${this.isReopened_(item) ? html`
+          <span class="entry-time">
+            ${this.i18n('widgetsRecentlyClosedReopened')}
+          </span>
+        ` : html`
+          <span class="entry-time">${item.timeSinceClosedText}</span>
+          <span class="entry-reopen" aria-hidden="true">
+            ${this.i18n('widgetsRecentlyClosedReopen')}
+          </span>
+        `}
+      </button>
     `)}
   </div>
 `}

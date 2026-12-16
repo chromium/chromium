@@ -149,6 +149,7 @@ source_set("impl") {
     "//components/variations/service",
     "//content/public/browser",
     "//ui/base",
+    "//ui/base/mojom",
     "//ui/webui/resources/js/browser_command:mojo_bindings",
     "//url",
   ]
@@ -181,7 +182,6 @@ source_set("impl") {
       "//components/reading_list/core",
       "//components/sessions",
       "//components/tab_groups",
-      "//ui/base/mojom",
     ]
   }
 }

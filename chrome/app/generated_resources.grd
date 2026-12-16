@@ -8630,6 +8630,12 @@ Keep your key file in a safe place. You will need it to create new versions of y
           =1 {1 min}
           other {# min}}
       </message>
+      <message name="IDS_NTP_WIDGET_RECENTLY_CLOSED_REOPEN" desc="Action label shown on hover for a row in the Recently Closed widget on the New Tab Page to reopen that tab or window.">
+        Reopen
+      </message>
+      <message name="IDS_NTP_WIDGET_RECENTLY_CLOSED_REOPENED" desc="Confirmation label shown briefly on a row in the Recently Closed widget on the New Tab Page right after the user clicks to reopen it.">
+        Reopened
+      </message>
       <message name="IDS_NTP_MODULES_CHROME_SHORTCUTS_TITLE" desc="Title for the Chrome shortcuts module on the New Tab Page.">
         Chrome shortcuts
       </message>

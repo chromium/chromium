@@ -62,6 +62,7 @@
 #include "chrome/browser/new_tab_page/modules/file_suggestion/microsoft_files_page_handler.h"
 #include "chrome/browser/new_tab_page/modules/v2/calendar/outlook_calendar_page_handler.h"
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups_page_handler.h"
+#include "chrome/browser/ui/browser_live_tab_context.h"  // nogncheck
 #include "chrome/browser/ui/webui/launchpad/launchpad_page_handler.h"
 #include "chrome/browser/ui/webui/new_tab_page/ntp_promo/ntp_promo_handler.h"
 #include "components/user_education/webui/help_bubble_handler.h"  // nogncheck
@@ -482,7 +483,19 @@ void NewTabPageMojoHandlers::CreatePageHandler(
     mojo::PendingRemote<ntp::recently_closed::mojom::Page> pending_page,
     mojo::PendingReceiver<ntp::recently_closed::mojom::PageHandler>
         pending_page_handler) {
+  auto live_tab_context_getter = base::BindRepeating(
+      [](content::WebContents* web_contents) -> sessions::LiveTabContext* {
+#if !BUILDFLAG(IS_ANDROID)
+        auto* browser = webui::GetBrowserWindowInterface(web_contents);
+        return browser ? BrowserLiveTabContext::From(browser) : nullptr;
+#else
+        // Restoring entries is not yet supported on Android.
+        return nullptr;
+#endif
+      },
+      base::Unretained(web_contents_));
   recently_closed_handler_ = std::make_unique<RecentlyClosedPageHandler>(
       std::move(pending_page_handler), std::move(pending_page),
-      TabRestoreServiceFactory::GetForProfile(profile_));
+      TabRestoreServiceFactory::GetForProfile(profile_),
+      std::move(live_tab_context_getter));
 }

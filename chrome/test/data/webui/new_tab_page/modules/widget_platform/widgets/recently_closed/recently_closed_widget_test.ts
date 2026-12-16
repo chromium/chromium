@@ -3,22 +3,27 @@
 // found in the LICENSE file.
 
 import type {DisableModuleEvent, ModuleWrapperElement, RecentlyClosedWidgetElement} from 'chrome://new-tab-page/lazy_load.js';
-import {recentlyClosedDescriptor} from 'chrome://new-tab-page/lazy_load.js';
+import {recentlyClosedDescriptor, REOPENED_DISPLAY_DURATION_MS} from 'chrome://new-tab-page/lazy_load.js';
 import type {CrIconElement, RecentlyClosedEntry, RecentlyClosedPageRemote} from 'chrome://new-tab-page/new_tab_page.js';
-import {RecentlyClosedEntryType, RecentlyClosedPageHandlerRemote, recentlyClosedProxyFactory} from 'chrome://new-tab-page/new_tab_page.js';
+import {RecentlyClosedEntryType, RecentlyClosedPageHandlerRemote, recentlyClosedProxyFactory, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
+import {installMock} from '../../../../test_support.js';
+
 suite('NewTabPageModulesRecentlyClosedWidgetTest', () => {
   let metrics: MetricsTracker;
-
   let callbackRemote: RecentlyClosedPageRemote;
   let handler: TestMock<RecentlyClosedPageHandlerRemote>&
       RecentlyClosedPageHandlerRemote;
+  let windowProxy: TestMock<WindowProxy>;
+  let scheduledTimeouts: Map<number, {callback: () => void, duration: number}>;
+  let nextTimerId: number;
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
@@ -28,6 +33,24 @@ suite('NewTabPageModulesRecentlyClosedWidgetTest', () => {
         recentlyClosedProxyFactory.createForTest(handler);
     callbackRemote = remote;
     recentlyClosedProxyFactory.setInstance(instance);
+
+    // Mock WindowProxy timers so tests can assert timer durations and trigger
+    // reopened-row removal callbacks synchronously instead of waiting.
+    scheduledTimeouts = new Map();
+    nextTimerId = 1;
+    windowProxy = installMock(WindowProxy);
+    windowProxy.setResultFor('now', 0);
+    windowProxy.setResultMapperFor(
+        'setTimeout', (callback: () => void, duration: number) => {
+          const id = nextTimerId++;
+          scheduledTimeouts.set(id, {callback, duration});
+          return id;
+        });
+    windowProxy.setResultMapperFor('clearTimeout', (id: number|null) => {
+      if (id !== null) {
+        scheduledTimeouts.delete(id);
+      }
+    });
   });
 
   async function pushEntries(entries: RecentlyClosedEntry[]) {
@@ -44,6 +67,7 @@ suite('NewTabPageModulesRecentlyClosedWidgetTest', () => {
     document.body.append(widget);
     await handler.whenCalled('updateRecentlyClosedEntries');
     await pushEntries(entries);
+    scheduledTimeouts.clear();
     return widget;
   }
 
@@ -83,12 +107,14 @@ suite('NewTabPageModulesRecentlyClosedWidgetTest', () => {
   test('renders tab and window entries', async () => {
     const entries: RecentlyClosedEntry[] = [
       {
+        sessionId: 101,
         type: RecentlyClosedEntryType.kTab,
         title: 'Cabins with hot tubs in Selfoss – Airbnb',
         url: 'https://www.airbnb.com/rooms/1',
         timeSinceClosedText: '2 min',
       },
       {
+        sessionId: 102,
         type: RecentlyClosedEntryType.kWindow,
         title: 'Window · 4 tabs',
         url: null,
@@ -98,7 +124,8 @@ suite('NewTabPageModulesRecentlyClosedWidgetTest', () => {
     const widget = await createWidget(entries);
 
     assertFalse(!!widget.shadowRoot.querySelector('#zeroState'));
-    const rows = widget.shadowRoot.querySelectorAll<HTMLElement>('.entry');
+    const rows =
+        widget.shadowRoot.querySelectorAll<HTMLButtonElement>('.entry');
     assertEquals(2, rows.length);
 
     assertEquals(
@@ -106,6 +133,9 @@ suite('NewTabPageModulesRecentlyClosedWidgetTest', () => {
         rows[0]!.querySelector('.entry-title')!.textContent.trim());
     assertEquals(
         '2 min', rows[0]!.querySelector('.entry-time')!.textContent.trim());
+    assertEquals(
+        loadTimeData.getString('widgetsRecentlyClosedReopen'),
+        rows[0]!.querySelector('.entry-reopen')!.textContent.trim());
     const favicon = rows[0]!.querySelector<HTMLElement>('.entry-favicon');
     assertTrue(!!favicon);
     assertTrue(favicon.style.backgroundImage.includes('airbnb.com'));
@@ -166,12 +196,127 @@ suite('NewTabPageModulesRecentlyClosedWidgetTest', () => {
         event.detail.message);
   });
 
+  test(
+      'clicking entry restores it, shows reopened state, then removes row',
+      async () => {
+        handler.setPromiseResolveFor('restoreEntry', {restored: true});
+        const entries: RecentlyClosedEntry[] = [
+          {
+            sessionId: 42,
+            type: RecentlyClosedEntryType.kTab,
+            title: 'Cabins with hot tubs in Selfoss – Airbnb',
+            url: 'https://www.airbnb.com/rooms/1',
+            timeSinceClosedText: '2 min',
+          },
+          {
+            sessionId: 43,
+            type: RecentlyClosedEntryType.kWindow,
+            title: 'Window · 4 tabs',
+            url: null,
+            timeSinceClosedText: '9 min',
+          },
+        ];
+        const widget = await createWidget(entries);
+
+        const usageEvent = eventToPromise('usage', widget);
+        const firstRow =
+            widget.shadowRoot.querySelector<HTMLButtonElement>('.entry');
+        assertTrue(!!firstRow);
+        firstRow.click();
+
+        await usageEvent;
+        const restoredSessionId = await handler.whenCalled('restoreEntry');
+        assertEquals(42, restoredSessionId);
+        await microtasksFinished();
+
+        // Row shows reopened state with check icon and "Reopened" label.
+        assertTrue(firstRow.hasAttribute('reopened'));
+        assertTrue(firstRow.disabled);
+        const checkIcon = firstRow.querySelector<CrIconElement>('.entry-icon');
+        assertTrue(!!checkIcon);
+        assertEquals('cr:check', checkIcon.icon);
+        assertEquals(
+            loadTimeData.getString('widgetsRecentlyClosedReopened'),
+            firstRow.querySelector('.entry-time')!.textContent.trim());
+        assertFalse(!!firstRow.querySelector('.entry-reopen'));
+
+        // Removal timer is scheduled for 10 seconds.
+        assertEquals(1, scheduledTimeouts.size);
+        const timeout = scheduledTimeouts.values().next().value!;
+        assertEquals(REOPENED_DISPLAY_DURATION_MS, timeout.duration);
+
+        // Firing the timer removes the reopened row.
+        timeout.callback();
+        await microtasksFinished();
+
+        const remainingRows =
+            widget.shadowRoot.querySelectorAll<HTMLButtonElement>('.entry');
+        assertEquals(1, remainingRows.length);
+        assertEquals(
+            'Window · 4 tabs',
+            remainingRows[0]!.querySelector(
+                                 '.entry-title')!.textContent.trim());
+      });
+
+  test('removing last reopened entry transitions to zero state', async () => {
+    handler.setPromiseResolveFor('restoreEntry', {restored: true});
+    const widget = await createWidget([
+      {
+        sessionId: 77,
+        type: RecentlyClosedEntryType.kTab,
+        title: 'Only Tab',
+        url: 'https://example.com/',
+        timeSinceClosedText: '1 min',
+      },
+    ]);
+
+    const row = widget.shadowRoot.querySelector<HTMLButtonElement>('.entry');
+    assertTrue(!!row);
+    row.click();
+    await handler.whenCalled('restoreEntry');
+    await microtasksFinished();
+
+    const timeout = scheduledTimeouts.values().next().value!;
+    timeout.callback();
+    await microtasksFinished();
+
+    assertFalse(!!widget.shadowRoot.querySelector('#entries'));
+    assertTrue(isVisible(widget.shadowRoot.querySelector('#zeroState')));
+  });
+
+  test(
+      'removes stale entry immediately when restore returns false',
+      async () => {
+        handler.setPromiseResolveFor('restoreEntry', {restored: false});
+        const widget = await createWidget([
+          {
+            sessionId: 88,
+            type: RecentlyClosedEntryType.kTab,
+            title: 'Stale Tab',
+            url: 'https://example.com/',
+            timeSinceClosedText: '5 min',
+          },
+        ]);
+
+        const row =
+            widget.shadowRoot.querySelector<HTMLButtonElement>('.entry');
+        assertTrue(!!row);
+        row.click();
+        await handler.whenCalled('restoreEntry');
+        await microtasksFinished();
+
+        assertEquals(0, scheduledTimeouts.size);
+        assertFalse(!!widget.shadowRoot.querySelector('#entries'));
+        assertTrue(isVisible(widget.shadowRoot.querySelector('#zeroState')));
+      });
+
   test('updates entries when new entries are pushed', async () => {
     const widget = await createWidget([]);
     assertTrue(
         isVisible(widget.shadowRoot.querySelector<HTMLElement>('#zeroState')));
 
     await pushEntries([{
+      sessionId: 1,
       type: RecentlyClosedEntryType.kTab,
       title: 'Example Tab',
       url: 'https://example.com/',
@@ -185,4 +330,161 @@ suite('NewTabPageModulesRecentlyClosedWidgetTest', () => {
         'Example Tab',
         rows[0]!.querySelector('.entry-title')!.textContent.trim());
   });
+
+  test(
+      'defers updates while restoring and until reopened timer ends',
+      async () => {
+        const restoreResolver = new PromiseResolver<{restored: boolean}>();
+        handler.setResultFor('restoreEntry', restoreResolver.promise);
+        const tabA: RecentlyClosedEntry = {
+          sessionId: 10,
+          type: RecentlyClosedEntryType.kTab,
+          title: 'Tab A',
+          url: 'https://a.example.com/',
+          timeSinceClosedText: '1 min',
+        };
+        const tabB: RecentlyClosedEntry = {
+          sessionId: 11,
+          type: RecentlyClosedEntryType.kTab,
+          title: 'Tab B',
+          url: 'https://b.example.com/',
+          timeSinceClosedText: '3 min',
+        };
+        const tabC: RecentlyClosedEntry = {
+          sessionId: 12,
+          type: RecentlyClosedEntryType.kTab,
+          title: 'Tab C',
+          url: 'https://c.example.com/',
+          timeSinceClosedText: 'Just now',
+        };
+        const widget = await createWidget([tabA, tabB]);
+
+        // Restore the top entry.
+        const firstRow =
+            widget.shadowRoot.querySelector<HTMLButtonElement>('.entry');
+        assertTrue(!!firstRow);
+        firstRow.click();
+        await handler.whenCalled('restoreEntry');
+
+        // Browser pushes updated entries before restoreEntry replies; Tab A
+        // stays visible and update is buffered while in flight.
+        await pushEntries([tabB]);
+        assertEquals(2, widget.shadowRoot.querySelectorAll('.entry').length);
+
+        // Resolving restoreEntry transitions Tab A to Reopened.
+        restoreResolver.resolve({restored: true});
+        await microtasksFinished();
+        assertTrue(firstRow.hasAttribute('reopened'));
+
+        // Newer pushes stay buffered until the reopened timer finishes.
+        // Tab A and B are still visible until all active reopen timers expire.
+        await pushEntries([tabC, tabB]);
+        const rows =
+            widget.shadowRoot.querySelectorAll<HTMLButtonElement>('.entry');
+        assertEquals(2, rows.length);
+        assertEquals(
+            'Tab A',
+            rows[0]!.querySelector('.entry-title')!.textContent.trim());
+        assertTrue(rows[0]!.hasAttribute('reopened'));
+        assertEquals(
+            'Tab B',
+            rows[1]!.querySelector('.entry-title')!.textContent.trim());
+
+        // Firing the timer applies the latest buffered entries.
+        const timeout = scheduledTimeouts.values().next().value!;
+        timeout.callback();
+        await microtasksFinished();
+
+        const finalRows =
+            widget.shadowRoot.querySelectorAll<HTMLButtonElement>('.entry');
+        assertEquals(2, finalRows.length);
+        assertEquals(
+            'Tab C',
+            finalRows[0]!.querySelector('.entry-title')!.textContent.trim());
+        assertEquals(
+            'Tab B',
+            finalRows[1]!.querySelector('.entry-title')!.textContent.trim());
+      });
+
+  test(
+      'removes reopened rows individually and updates entries after last timer',
+      async () => {
+        handler.setPromiseResolveFor('restoreEntry', {restored: true});
+        const tabA: RecentlyClosedEntry = {
+          sessionId: 20,
+          type: RecentlyClosedEntryType.kTab,
+          title: 'Tab A',
+          url: 'https://a.example.com/',
+          timeSinceClosedText: '1 min',
+        };
+        const tabB: RecentlyClosedEntry = {
+          sessionId: 21,
+          type: RecentlyClosedEntryType.kTab,
+          title: 'Tab B',
+          url: 'https://b.example.com/',
+          timeSinceClosedText: '2 min',
+        };
+        const tabC: RecentlyClosedEntry = {
+          sessionId: 22,
+          type: RecentlyClosedEntryType.kTab,
+          title: 'Tab C',
+          url: 'https://c.example.com/',
+          timeSinceClosedText: 'Just now',
+        };
+        const widget = await createWidget([tabA, tabB]);
+
+        const rows =
+            widget.shadowRoot.querySelectorAll<HTMLButtonElement>('.entry');
+        // Click Tab B (bottom) first, then Tab A (top).
+        rows[1]!.click();
+        await handler.whenCalled('restoreEntry');
+        await microtasksFinished();
+        await pushEntries([tabA]);
+
+        handler.resetResolver('restoreEntry');
+        handler.setPromiseResolveFor('restoreEntry', {restored: true});
+        widget.shadowRoot.querySelectorAll<HTMLButtonElement>(
+                             '.entry')[0]!.click();
+        await handler.whenCalled('restoreEntry');
+        await microtasksFinished();
+        await pushEntries([tabC]);
+
+        // Both rows stay visible as Reopened while Tab C remains deferred.
+        const activeRows =
+            widget.shadowRoot.querySelectorAll<HTMLButtonElement>('.entry');
+        assertEquals(2, activeRows.length);
+        assertEquals(
+            'Tab A',
+            activeRows[0]!.querySelector('.entry-title')!.textContent.trim());
+        assertTrue(activeRows[0]!.hasAttribute('reopened'));
+        assertEquals(
+            'Tab B',
+            activeRows[1]!.querySelector('.entry-title')!.textContent.trim());
+        assertTrue(activeRows[1]!.hasAttribute('reopened'));
+
+        const [firstTimer, secondTimer] =
+            Array.from(scheduledTimeouts.values());
+        assertTrue(!!firstTimer && !!secondTimer);
+
+        // First timer removes Tab B immediately while Tab C stays buffered.
+        firstTimer.callback();
+        await microtasksFinished();
+        const updatedRows =
+            widget.shadowRoot.querySelectorAll<HTMLButtonElement>('.entry');
+        assertEquals(1, updatedRows.length);
+        assertEquals(
+            'Tab A',
+            updatedRows[0]!.querySelector('.entry-title')!.textContent.trim());
+        assertTrue(updatedRows[0]!.hasAttribute('reopened'));
+
+        // Last timer flushes the buffered Tab C entry.
+        secondTimer.callback();
+        await microtasksFinished();
+        const finalRows =
+            widget.shadowRoot.querySelectorAll<HTMLButtonElement>('.entry');
+        assertEquals(1, finalRows.length);
+        assertEquals(
+            'Tab C',
+            finalRows[0]!.querySelector('.entry-title')!.textContent.trim());
+      });
 });
