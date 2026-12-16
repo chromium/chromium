@@ -13,6 +13,7 @@
 #include "base/containers/circular_deque.h"
 #include "base/time/time.h"
 #include "ui/gfx/geometry/point_f.h"
+#include "ui/gfx/geometry/rect_f.h"
 
 namespace ttc {
 
@@ -46,6 +47,15 @@ class PointerTracker {
     base::TimeDelta idle_limit = base::Seconds(15);
     // The most locations ResolveLocations() returns.
     size_t max_results = 1;
+    // Time window around a spoken deictic word when ResolveAt() resolves a
+    // target.
+    base::TimeDelta word_window_before = base::Milliseconds(500);
+    base::TimeDelta word_window_after = base::Milliseconds(150);
+    // Area-gesture detection thresholds within the spoken-word window.
+    float area_gesture_min_radius_dip = 25.0f;
+    float area_gesture_max_radius_dip = 300.0f;
+    float area_gesture_min_tortuosity = 1.8f;
+    float incoming_min_speed_dip_per_sec = 800.0f;
   };
 
   // A recorded pointer position.
@@ -69,6 +79,18 @@ class PointerTracker {
     bool is_press = false;
     // False only for the fallback, the most recent sample.
     bool is_dwell = false;
+  };
+
+  // A pointer target resolved around a spoken deictic word by ResolveAt().
+  struct ResolvedTarget {
+    // Root-widget DIPs: the press point if pressed in the window, otherwise
+    // the spatial centroid or interpolated position at `word_time`.
+    gfx::PointF point;
+    // Non-empty in root-widget DIPs when the user rapidly motioned (circled,
+    // waved, or scrubbed) around an area (`is_area == true`).
+    gfx::RectF area_bounds;
+    bool is_press = false;
+    bool is_area = false;
   };
 
   // Uses the default `Config`.
@@ -117,21 +139,32 @@ class PointerTracker {
   std::vector<Location> ResolveLocations(base::TimeTicks turn_start,
                                          base::TimeTicks now);
 
-  // Returns the pointer's position at `time` in root-widget DIPs, or nullopt
-  // if there is no sample at or before `time` or the pointer had not moved for
-  // longer than `idle_limit`. Interpolates between surrounding samples while
-  // the pointer is moving, and returns the earlier sample's position across
-  // gaps at least `min_dwell_duration` long (when the pointer was resting
-  // there). Does not prune samples.
+  // Returns the pointer's interpolated position at `time` in root-widget DIPs,
+  // or nullopt if there is no sample at or before `time` or the pointer had not
+  // moved for longer than `idle_limit`. Unlike ResolveAt(), this does not
+  // enforce `Config::history` and does not inspect a surrounding window for
+  // presses or area gestures. Does not prune samples.
   std::optional<gfx::PointF> PositionAt(base::TimeTicks time) const;
+
+  // Resolves where the user was pointing or gesturing within the spoken-word
+  // window around `word_time`, preferring presses, then area gestures
+  // (circles/waves/scrubs), then localized dwell centroids, and finally
+  // falling back to interpolation at `word_time`. Ignores samples older than
+  // `Config::history` as of `now` without mutating state. Returns nullopt if
+  // all recorded samples are ignored, none exist at or before
+  // `word_time + Config::word_window_after`, or the pointer has been parked
+  // longer than `Config::idle_limit` as of `word_time`.
+  std::optional<ResolvedTarget> ResolveAt(base::TimeTicks word_time,
+                                          base::TimeTicks now) const;
 
   // Forgets all samples.
   void Clear();
 
   // Makes ResolveLocations() answer with a press at `point` and PositionAt()
-  // answer with `point`, whatever is recorded and whenever the turn started,
-  // until this is called with nullopt. For evals, which simulate where the user
-  // points: the machine's own pointer would otherwise compete with theirs.
+  // and ResolveAt() answer with `point`, whatever is recorded and whenever the
+  // turn started, until this is called with nullopt. For evals, which simulate
+  // where the user points: the machine's own pointer would otherwise compete
+  // with theirs.
   void SetLocationOverride(std::optional<gfx::PointF> point);
 
   size_t sample_count_for_testing() const { return samples_.size(); }
