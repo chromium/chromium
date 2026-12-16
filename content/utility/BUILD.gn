@@ -67,6 +67,7 @@ source_set("utility") {
     "//services/shape_detection:lib",
     "//services/shape_detection/public/mojom",
     "//services/tracing:lib",
+    "//services/tracing:trace_json_exporter",
     "//services/tracing/public/mojom",
     "//services/video_capture:lib",
     "//services/video_capture/public/mojom",

@@ -107,6 +107,8 @@ target("component", "cpp") {
       "perfetto/traced_value_proto_writer.h",
       "trace_json_event_parser.cc",
       "trace_json_event_parser.h",
+      "trace_json_export_reader.cc",
+      "trace_json_export_reader.h",
       "trace_startup.cc",
       "trace_startup.h",
       "traced_process_impl.cc",

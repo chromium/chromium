@@ -1295,6 +1295,7 @@ Called by update_debug_scenarios.py.-->
   <int value="331504207" label="data_decoder.mojom.DataDecoderService"/>
   <int value="357224138" label="user_id"/>
   <int value="369422744" label="media.mojom.MediaFoundationServiceBroker"/>
+  <int value="461600011" label="tracing.mojom.TraceJsonExporter"/>
   <int value="498331100" label="preferences"/>
   <int value="573935755" label="removable_storage_writer"/>
   <int value="622813541" label="chrome.mojom.ProfileImport"/>

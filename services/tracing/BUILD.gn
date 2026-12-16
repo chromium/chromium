@@ -45,6 +45,31 @@ if (use_blink) {
       deps = [ "//components/tracing:tracing_etw" ]
     }
   }
+
+  source_set("trace_json_exporter") {
+    visibility = [
+      ":tests",
+      "//content/utility/*",
+    ]
+
+    sources = [
+      "trace_json_exporter_service.cc",
+      "trace_json_exporter_service.h",
+    ]
+
+    public_deps = [
+      "//base",
+      "//mojo/public/cpp/bindings",
+      "//services/tracing/public/mojom",
+    ]
+
+    deps = [
+      "//third_party/perfetto:libperfetto",
+      "//third_party/perfetto/include/perfetto/ext/trace_processor:export_json",
+      "//third_party/perfetto/include/perfetto/trace_processor:basic_types",
+      "//third_party/perfetto/include/perfetto/trace_processor:storage",
+    ]
+  }
 }
 
 source_set("privacy_check") {
@@ -111,7 +136,9 @@ source_set("tests") {
       "public/cpp/perfetto/track_name_recorder_unittest.cc",
       "public/cpp/stack_sampling/tracing_sampler_profiler_unittest.cc",
       "public/cpp/trace_json_event_parser_unittest.cc",
+      "public/cpp/trace_json_export_reader_unittest.cc",
       "public/cpp/trace_startup_shared_memory_unittest.cc",
+      "trace_json_exporter_service_unittest.cc",
     ]
   }
 
@@ -142,6 +169,7 @@ source_set("tests") {
     deps += [
       ":lib",
       ":test_utils",
+      ":trace_json_exporter",
       "//third_party/perfetto/include/perfetto/ext/trace_processor:export_json",
       "//third_party/perfetto/include/perfetto/trace_processor:basic_types",
       "//third_party/perfetto/include/perfetto/trace_processor:storage",

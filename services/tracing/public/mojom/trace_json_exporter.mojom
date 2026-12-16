@@ -1,0 +1,34 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module tracing.mojom;
+
+import "sandbox/policy/mojom/context.mojom";
+import "sandbox/policy/mojom/sandbox.mojom";
+
+// Dedicated, strictly sandboxed service for converting Perfetto protobuf trace
+// data into the legacy JSON format using Perfetto's TraceProcessor.
+//
+// Each instance is launched on demand by the browser process only when a legacy
+// JSON trace is requested and terminates once the conversion completes, keeping
+// TraceProcessor out of both the browser process (on Android) and the
+// semi-trusted TracingService process (on desktop).
+[ServiceSandbox=sandbox.mojom.Sandbox.kService,
+ RequireContext=sandbox.mojom.Context.kBrowser]
+interface TraceJsonExporter {
+  // Reads serialized Perfetto protobuf trace bytes from `proto_stream`,
+  // converts them to legacy JSON (filtering by `agent_label_filter` if
+  // non-empty, e.g. "traceEvents"), and writes the resulting JSON to
+  // `json_stream`.
+  //
+  // Only one ExportJson() call may be in flight per TraceJsonExporter
+  // instance; concurrent calls are rejected as a bad message.
+  //
+  // The callback is invoked once `json_stream` has been closed with `success`
+  // indicating whether TraceProcessor parsing, finalization, and JSON export
+  // all succeeded and flushed cleanly to `json_stream`.
+  ExportJson(string agent_label_filter,
+             handle<data_pipe_consumer> proto_stream,
+             handle<data_pipe_producer> json_stream) => (bool success);
+};

@@ -44,11 +44,13 @@
 #include "content/browser/tracing/tracing_ui.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/content_browser_client.h"
+#include "content/public/browser/service_process_host.h"
 #include "content/public/browser/tracing_controller.h"
 #include "content/public/browser/tracing_delegate.h"
 #include "content/public/browser/tracing_service.h"
 #include "content/public/common/content_client.h"
 #include "gpu/config/gpu_info.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/system/data_pipe.h"
 #include "net/base/network_change_notifier.h"
 #include "net/log/net_log_util.h"
@@ -56,8 +58,10 @@
 #include "services/tracing/public/cpp/perfetto/perfetto_config.h"
 #include "services/tracing/public/cpp/perfetto/perfetto_session.h"
 #include "services/tracing/public/cpp/perfetto/perfetto_traced_process.h"
+#include "services/tracing/public/cpp/trace_json_export_reader.h"
 #include "services/tracing/public/cpp/tracing_features.h"
 #include "services/tracing/public/mojom/constants.mojom.h"
+#include "services/tracing/public/mojom/trace_json_exporter.mojom.h"
 #include "third_party/icu/source/i18n/unicode/timezone.h"
 #include "third_party/perfetto/include/perfetto/protozero/message.h"
 #include "third_party/perfetto/include/perfetto/tracing/core/trace_config.h"
@@ -101,6 +105,14 @@ inline constexpr char kRevisionMetadataKey[] = "revision";
 
 TracingControllerImpl* g_tracing_controller = nullptr;
 
+void BindOopTraceJsonExporter(
+    mojo::PendingReceiver<tracing::mojom::TraceJsonExporter> receiver) {
+  ServiceProcessHost::Launch(std::move(receiver),
+                             ServiceProcessHost::Options()
+                                 .WithDisplayName("Trace JSON Exporter")
+                                 .Pass());
+}
+
 // Returns whether |config| asks for the legacy JSON conversion, or nullopt if
 // its data sources disagree. The setting applies to the whole session.
 std::optional<bool> ConvertsToLegacyJson(const perfetto::TraceConfig& config) {
@@ -138,9 +150,13 @@ TracingControllerImpl::TracingControllerImpl(const TracingDelegate& delegate) {
 
   tracing::PerfettoTracedProcess::Get().SetConsumerConnectionFactory(
       &GetTracingService, base::SingleThreadTaskRunner::GetCurrentDefault());
+  tracing::TraceJsonExportReader::SetExporterBinder(
+      base::BindRepeating(&BindOopTraceJsonExporter));
 }
 
-TracingControllerImpl::~TracingControllerImpl() = default;
+TracingControllerImpl::~TracingControllerImpl() {
+  tracing::TraceJsonExportReader::SetExporterBinder(base::NullCallback());
+}
 
 void TracingControllerImpl::InitializeDataSources(
     const TracingDelegate& delegate) {

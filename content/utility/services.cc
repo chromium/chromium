@@ -39,7 +39,9 @@
 #include "services/network/network_service.h"
 #include "services/on_device_model/on_device_model_service.h"
 #include "services/on_device_model/public/mojom/on_device_model_service.mojom.h"
+#include "services/tracing/public/mojom/trace_json_exporter.mojom.h"
 #include "services/tracing/public/mojom/tracing_service.mojom.h"
+#include "services/tracing/trace_json_exporter_service.h"
 #include "services/tracing/tracing_service.h"
 #include "services/video_capture/public/mojom/video_capture_service.mojom.h"
 #include "services/video_capture/video_capture_service_impl.h"
@@ -330,6 +332,12 @@ auto RunTracing(
   return std::make_unique<tracing::TracingService>(std::move(receiver));
 }
 
+auto RunTraceJsonExporter(
+    mojo::PendingReceiver<tracing::mojom::TraceJsonExporter> receiver) {
+  return std::make_unique<tracing::TraceJsonExporterService>(
+      std::move(receiver));
+}
+
 auto RunVideoCapture(
     mojo::PendingReceiver<video_capture::mojom::VideoCaptureService> receiver) {
 #if BUILDFLAG(IS_CHROMEOS)
@@ -439,6 +447,7 @@ void RegisterMainThreadServices(mojo::ServiceFactory& services) {
   }
   services.Add(RunStorageService);
   services.Add(RunTracing);
+  services.Add(RunTraceJsonExporter);
   services.Add(RunVideoCapture);
 
 #if BUILDFLAG(ENABLE_OOP_VIDEO_DECODER)

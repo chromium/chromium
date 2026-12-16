@@ -27,6 +27,7 @@ mojom_component("mojom") {
     sources += [
       "constants.mojom",
       "perfetto_service.mojom",
+      "trace_json_exporter.mojom",
     ]
 
     cpp_typemaps = [
