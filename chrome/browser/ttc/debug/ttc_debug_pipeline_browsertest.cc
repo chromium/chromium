@@ -102,7 +102,7 @@ class TtcDebugPipelineBrowserTest : public AppBrowserTestBase {
   [[nodiscard]] static bool WaitForToolFinished(TtcDebugSession& session) {
     return base::test::RunUntil([&] {
       return session.tool_calls().size() == 1u &&
-             session.tool_calls()[0].finished_ms.has_value();
+             session.tool_calls()[0].finished_time.has_value();
     });
   }
 
@@ -157,7 +157,7 @@ IN_PROC_BROWSER_TEST_F(TtcDebugPipelineBrowserTest, TracesToolCallToItsEffect) {
 
   ASSERT_TRUE(base::test::RunUntil([&] {
     return session->tool_calls().size() == 1u &&
-           session->tool_calls()[0].response_sent_ms.has_value() &&
+           session->tool_calls()[0].response_sent_time.has_value() &&
            session->tool_calls()[0].effect !=
                TtcDebugSession::ToolEffect::kChecking;
   }));
@@ -201,7 +201,7 @@ IN_PROC_BROWSER_TEST_F(TtcDebugPipelineBrowserTest,
   RespondToolCall("call-1", "navigate", "{not json");
   ASSERT_TRUE(base::test::RunUntil([&] {
     return session->tool_calls().size() == 1u &&
-           session->tool_calls()[0].response_sent_ms.has_value();
+           session->tool_calls()[0].response_sent_time.has_value();
   }));
   const TtcDebugSession::ToolCall& tool_call = session->tool_calls()[0];
   EXPECT_EQ(tool_call.call_id, "call-1");
@@ -261,7 +261,7 @@ IN_PROC_BROWSER_TEST_P(TtcDebugPipelineBrowserLevelToolTest,
   EXPECT_EQ(tool_call.status, TtcDebugSession::ToolStatus::kOk)
       << tool_call.result_code << ": " << tool_call.result_message;
   EXPECT_EQ(tool_call.result_code, "kOk");
-  EXPECT_TRUE(tool_call.dispatched_ms.has_value());
+  EXPECT_TRUE(tool_call.dispatched_time.has_value());
   EXPECT_FALSE(tool_call.target_before.has_value());
   EXPECT_EQ(tool_call.effect, TtcDebugSession::ToolEffect::kNotChecked);
   EXPECT_FALSE(FindOpenIssue(*session, "tool_background_target:1"));

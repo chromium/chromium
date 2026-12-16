@@ -12,6 +12,38 @@ mojom("mojo_bindings") {
   sources = [ "ttc_debug.mojom" ]
   public_deps = [ "//mojo/public/mojom/base" ]
   webui_module_path = "/"
+
+  # Maps the tool call structs to the debug record's own types
+  # (TtcDebugSession), so that tool calls are sent as the record holds them.
+  cpp_typemaps = [
+    {
+      types = [
+        {
+          mojom = "ttc_debug.mojom.TabSnapshot"
+          cpp = "::ttc::TtcDebugSession::TabSnapshot"
+        },
+        {
+          mojom = "ttc_debug.mojom.ToolCall"
+          cpp = "::ttc::TtcDebugSession::ToolCall"
+        },
+      ]
+      traits_headers = [ "ttc_debug_mojom_traits.h" ]
+      traits_public_deps = [ ":mojom_traits" ]
+    },
+  ]
+}
+
+source_set("mojom_traits") {
+  sources = [
+    "ttc_debug_mojom_traits.cc",
+    "ttc_debug_mojom_traits.h",
+  ]
+  public_deps = [
+    ":debug",
+    ":mojo_bindings_shared_cpp_sources",
+    "//mojo/public/cpp/bindings",
+  ]
+  deps = [ "//mojo/public/cpp/base:shared_typemap_traits" ]
 }
 
 # Browser-side support for the TTC debug tools: the per-session debug record
@@ -34,6 +66,7 @@ source_set("debug") {
     "ttc_tool_effect_verifier.h",
   ]
   public_deps = [
+    ":mojo_bindings_shared",
     "//base",
     "//components/actor/core:journal",
     "//components/actor/core:task_id",

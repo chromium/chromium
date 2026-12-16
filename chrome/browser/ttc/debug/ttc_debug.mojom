@@ -7,6 +7,7 @@
 module ttc_debug.mojom;
 
 import "mojo/public/mojom/base/big_buffer.mojom";
+import "mojo/public/mojom/base/time.mojom";
 
 // Health of a pipeline stage. An enum because it is a small fixed set that the
 // page maps to styles; the JSON export uses its lower-case names.
@@ -125,6 +126,79 @@ struct Turn {
   bool text_dropped;
 };
 
+// The tab a tool acted on, at a point in time.
+struct TabSnapshot {
+  // Not set if unknown.
+  int32? tab_id;
+  // Each cut to 4 KB. Empty if the text budget was spent (see
+  // ToolCall.text_dropped).
+  string url;
+  string title;
+  bool visible;
+  // Whether it is the active tab of its window.
+  bool active_in_window;
+};
+
+// How far a tool call got.
+enum ToolStatus {
+  kPending,
+  kRunning,
+  kOk,
+  kError,
+  // Never ran: the browser rejected it.
+  kRejected,
+  // The session ended before the tool call finished.
+  kInterrupted,
+};
+
+// Whether the expected browser-side result of a tool call was observed.
+enum ToolEffect {
+  kNotChecked,
+  kChecking,
+  kVerified,
+  kNoEffect,
+};
+
+// One tool call, traced from the server's request to the model's follow-up.
+// Times count from the start of the session.
+struct ToolCall {
+  // Local id, stable for the session.
+  int32 id;
+  // The server's id for the call.
+  string call_id;
+  string name;
+  // As received, cut to 4 KB. Empty if the text budget was spent (see
+  // text_dropped).
+  string arguments_json;
+  // `Turn.index` of the turn the call arrived in. 0 if that turn was not
+  // recorded because the session reached its turn limit; never negative.
+  int32 turn_index;
+  mojo_base.mojom.TimeDelta received_time;
+  mojo_base.mojom.TimeDelta? dispatched_time;
+  mojo_base.mojom.TimeDelta? finished_time;
+  mojo_base.mojom.TimeDelta? response_sent_time;
+  ToolStatus status;
+  ToolEffect effect;
+  string effect_detail;
+  TabSnapshot? target_before;
+  TabSnapshot? target_after;
+  // Actor result code, e.g. "kOk" or "kTabWentAway". For a rejected call, the
+  // error code in the response.
+  string result_code;
+  string result_message;
+  // As sent back to the server, cut to 4 KB. Empty if the text budget was
+  // spent (see text_dropped).
+  string response_json;
+  // The result was never sent because the session was gone.
+  bool response_dropped;
+  // Actor journal entries recorded while the call ran.
+  array<string> actor_steps;
+  bool model_followed_up;
+  // Whether some of this call's text was left out because the session's
+  // tool call text budget was spent.
+  bool text_dropped;
+};
+
 // How severe an Issue is, from least to most severe.
 enum IssueSeverity {
   kInfo,
@@ -177,6 +251,7 @@ struct State {
   Snapshot snapshot;
   array<TimelineEvent> events;
   array<Turn> turns;
+  array<ToolCall> tool_calls;
   array<Issue> issues;
 };
 
@@ -208,12 +283,12 @@ interface Page {
   // Events are append-only; `first_event_index` is the index of
   // `new_events[0]` in the session's event list, so that the page can skip
   // events it already has (e.g. from OnState()) and detect gaps.
-  // `changed_turns` and `changed_issues` are the turns and issues that are new
-  // or changed since the last update; each one replaces the page's copy with
-  // the same index or id.
+  // `changed_turns`, `changed_tool_calls` and `changed_issues` are the turns,
+  // tool calls and issues that are new or changed since the last update; each
+  // one replaces the page's copy with the same index or id.
   OnUpdate(Snapshot snapshot, uint64 first_event_index,
            array<TimelineEvent> new_events, array<Turn> changed_turns,
-           array<Issue> changed_issues);
+           array<ToolCall> changed_tool_calls, array<Issue> changed_issues);
 };
 
 // Implemented by the browser, one per chrome://ttc-internals page. Serves the

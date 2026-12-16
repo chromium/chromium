@@ -12,7 +12,7 @@ import {exportWav} from './audio.js';
 import {BrowserProxy} from './browser_proxy.js';
 import {hasSession, markAllDirty, scheduleRender, sessionNowMs, setFrameCallback, state} from './state.js';
 import {AudioStream, Health, IssueCategory, IssueSeverity} from './ttc_debug.mojom-webui.js';
-import type {Issue, Snapshot, State, TimelineEvent, Turn} from './ttc_debug.mojom-webui.js';
+import type {Issue, Snapshot, State, TimelineEvent, ToolCall, Turn} from './ttc_debug.mojom-webui.js';
 import {$, download, el, flash, formatClock, kvTable, logError, num} from './util.js';
 
 const HEALTH: Record<Health, string> = {
@@ -74,10 +74,11 @@ function requestState() {
   BrowserProxy.getInstance().handler.requestState();
 }
 
-function onState({snapshot, events, turns, issues}: State) {
+function onState({snapshot, events, turns, toolCalls, issues}: State) {
   state.awaitingState = false;
   state.events = events;
   state.turns = new Map(turns.map(turn => [turn.index, turn]));
+  state.toolCalls = new Map(toolCalls.map(call => [call.id, call]));
   state.issues = new Map(issues.map(issue => [issue.id, issue]));
   setSnapshot(snapshot);
   markAllDirty();
@@ -99,7 +100,8 @@ function setSnapshot(snapshot: Snapshot) {
 
 function onUpdate(
     snapshot: Snapshot, firstEventIndex: bigint, newEvents: TimelineEvent[],
-    changedTurns: Turn[], changedIssues: Issue[]) {
+    changedTurns: Turn[], changedToolCalls: ToolCall[],
+    changedIssues: Issue[]) {
   // The pending OnState() already includes this update.
   if (state.awaitingState) {
     return;
@@ -123,6 +125,9 @@ function onUpdate(
   }
   for (const turn of changedTurns) {
     state.turns.set(turn.index, turn);
+  }
+  for (const call of changedToolCalls) {
+    state.toolCalls.set(call.id, call);
   }
   if (changedIssues.length) {
     dirty.problems = true;

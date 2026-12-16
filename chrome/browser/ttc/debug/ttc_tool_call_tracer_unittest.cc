@@ -262,7 +262,7 @@ TEST_F(TtcToolCallTracerTest, ToolWithoutTargetIsNotChecked) {
   base::DictValue arguments;
   arguments.Set("query", "a");
   tracer_->OnToolDispatched("call-1", "open_known_page", arguments);
-  EXPECT_TRUE(tool_call().dispatched_ms.has_value());
+  EXPECT_TRUE(tool_call().dispatched_time.has_value());
   EXPECT_FALSE(tool_call().target_before.has_value());
   EXPECT_EQ(tool_call().effect, ToolEffect::kNotChecked);
 

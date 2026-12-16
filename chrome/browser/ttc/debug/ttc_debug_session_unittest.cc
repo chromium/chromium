@@ -647,6 +647,26 @@ TEST_F(TtcDebugSessionTest, ToolErrorExplainsMissingEffect) {
             TtcDebugSession::ToolEffect::kNotChecked);
 }
 
+// A tool call's times count from the start of the session. The export has them
+// in milliseconds.
+TEST_F(TtcDebugSessionTest, ToolCallTimesCountFromTheSessionStart) {
+  task_environment_.FastForwardBy(base::Seconds(2));
+  session_->OnServerFrame(DebugSink::ToolCall{
+      .call_id = "c1", .name = "navigate", .arguments_json = "{}"});
+  task_environment_.FastForwardBy(base::Milliseconds(300));
+  session_->OnToolDispatched("c1", "navigate", "{}");
+
+  const TtcDebugSession::ToolCall& tool_call = session_->tool_calls()[0];
+  EXPECT_EQ(tool_call.received_time, base::Seconds(2));
+  EXPECT_EQ(tool_call.dispatched_time, base::Milliseconds(2300));
+  const base::DictValue value = session_->ToValue();
+  const base::ListValue* exported = value.FindList("tool_calls");
+  ASSERT_TRUE(exported);
+  const base::DictValue& call = exported->front().GetDict();
+  EXPECT_THAT(call.FindDouble("received_ms"), testing::Optional(2000.0));
+  EXPECT_THAT(call.FindDouble("dispatched_ms"), testing::Optional(2300.0));
+}
+
 // A call the browser never ran (e.g. rejected as busy) is recorded as rejected
 // with the error from its response, rather than left pending.
 TEST_F(TtcDebugSessionTest, ResponseToCallThatNeverRanIsARejection) {
@@ -662,7 +682,7 @@ TEST_F(TtcDebugSessionTest, ResponseToCallThatNeverRanIsARejection) {
   const TtcDebugSession::ToolCall& tool_call = session_->tool_calls()[0];
   EXPECT_EQ(tool_call.status, ToolStatus::kRejected);
   EXPECT_EQ(tool_call.result_code, "kExecutorBusy");
-  EXPECT_TRUE(tool_call.finished_ms.has_value());
+  EXPECT_TRUE(tool_call.finished_time.has_value());
   const TtcDebugSession::Issue* issue = OpenIssue("tool_rejected:1");
   ASSERT_TRUE(issue);
   EXPECT_THAT(issue->detail, HasSubstr("kExecutorBusy"));

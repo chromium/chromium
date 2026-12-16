@@ -33,7 +33,9 @@ std::string Ms(double ms) {
 }
 
 std::string DescribeTab(const TtcDebugSession::TabSnapshot& tab) {
-  return base::StringPrintf("tab %d \"%s\" %s (%s, %s)", tab.tab_id,
+  const std::string id =
+      tab.tab_id ? base::NumberToString(*tab.tab_id) : "(unknown)";
+  return base::StringPrintf("tab %s \"%s\" %s (%s, %s)", id.c_str(),
                             tab.title.c_str(), tab.url.c_str(),
                             tab.visible ? "visible" : "not visible",
                             tab.active_in_window ? "active in its window"
@@ -334,7 +336,7 @@ TtcDebugSession::ToolCall* TtcDebugSession::FindOrCreateToolCall(
   tool_call.id = static_cast<int>(tool_calls_.size()) + 1;
   tool_call.call_id = Truncate(call_id, kMaxNameLength);
   tool_call.name = Truncate(name, kMaxNameLength);
-  tool_call.received_ms = now;
+  tool_call.received_time = Elapsed();
   if (Turn* turn = EnsureOpenTurn(last_speech_end_ms_.value_or(now))) {
     tool_call.turn_index = turn->index;
   }
@@ -451,7 +453,7 @@ void TtcDebugSession::OnToolDispatched(std::string_view call_id,
     SetToolCallText(*tool_call, tool_call->arguments_json, arguments_json);
   }
   tool_call->status = ToolStatus::kRunning;
-  tool_call->dispatched_ms = NowMs();
+  tool_call->dispatched_time = Elapsed();
   tool_call->effect = ToolEffect::kNotChecked;
   MarkToolCallChanged(*tool_call);
 }
@@ -494,15 +496,16 @@ TtcDebugSession::ToolCall* TtcDebugSession::FinishToolCall(
     return nullptr;
   }
   tool_call->status = status;
-  tool_call->finished_ms = NowMs();
+  tool_call->finished_time = Elapsed();
   tool_call->result_code = Truncate(result_code, kMaxNameLength);
   SetToolCallText(*tool_call, tool_call->result_message, message);
   if (target_after) {
     SetToolCallTab(*tool_call, tool_call->target_after, *target_after);
   }
   const double latency =
-      *tool_call->finished_ms -
-      tool_call->dispatched_ms.value_or(tool_call->received_ms);
+      (*tool_call->finished_time -
+       tool_call->dispatched_time.value_or(tool_call->received_time))
+          .InMillisecondsF();
   AddEvent(EventKind::kToolEnd, static_cast<float>(tool_call->id),
            base::StrCat(
                {tool_call->name, " ",
@@ -590,7 +593,7 @@ void TtcDebugSession::OnToolResponseSent(std::string_view call_id,
   if (!tool_call) {
     return;
   }
-  tool_call->response_sent_ms = NowMs();
+  tool_call->response_sent_time = Elapsed();
   SetToolCallText(*tool_call, tool_call->response_json, response_json);
   tool_call->response_dropped = !sent;
   MarkToolCallChanged(*tool_call);
@@ -641,14 +644,16 @@ void TtcDebugSession::OnActorJournalEntry(std::string_view event,
   AddEvent(EventKind::kActor, has_error ? 1.0f : 0.0f, label);
   ToolCall* running = RunningToolCall();
   if (running && running->actor_steps.size() < kMaxActorStepsPerTool) {
-    const double now = NowMs();
+    const base::TimeDelta now = Elapsed();
     // Left empty if the tool call text budget is spent.
     std::string step;
     const bool text_was_dropped = running->text_dropped;
     SetToolCallText(
         *running, step,
-        base::StrCat(
-            {"+", Ms(now - running->dispatched_ms.value_or(now)), " ", label}),
+        base::StrCat({"+",
+                      Ms((now - running->dispatched_time.value_or(now))
+                             .InMillisecondsF()),
+                      " ", label}),
         kMaxActorStepLength);
     const bool step_kept = !step.empty();
     if (step_kept) {
@@ -734,19 +739,24 @@ void TtcDebugSession::RunDetectors() {
   const auto age = [now](std::optional<double> t) {
     return t ? now - *t : 0.0;
   };
+  // The same for the times of tool calls.
+  const auto time_age = [now](std::optional<base::TimeDelta> t) {
+    return t ? now - t->InMillisecondsF() : 0.0;
+  };
 
   // Tools that never finish. Resolved by OnToolSucceeded() or OnToolFailed().
   for (const ToolCall& tool_call : tool_calls_) {
-    if (tool_call.status == ToolStatus::kRunning && tool_call.dispatched_ms &&
-        age(tool_call.dispatched_ms) >= kToolTimeout.InMillisecondsF()) {
+    if (tool_call.status == ToolStatus::kRunning && tool_call.dispatched_time &&
+        time_age(tool_call.dispatched_time) >= kToolTimeout.InMillisecondsF()) {
       SetCondition(ToolIssueKey("tool_timeout", tool_call.id), true, [&] {
         return IssueSpec{
             .severity = IssueSeverity::kWarning,
             .category = IssueCategory::kTool,
             .title = base::StrCat({tool_call.name, " is taking too long"}),
-            .detail = base::StringPrintf("Dispatched %.1f s ago with no "
-                                         "result from the actor yet.",
-                                         age(tool_call.dispatched_ms) / 1000),
+            .detail =
+                base::StringPrintf("Dispatched %.1f s ago with no "
+                                   "result from the actor yet.",
+                                   time_age(tool_call.dispatched_time) / 1000),
             .evidence = ToolEvidence(tool_call),
             .tool_call_id = tool_call.id};
       });
@@ -756,7 +766,7 @@ void TtcDebugSession::RunDetectors() {
   // The model doesn't react to a tool result. Resolved by OnServerActivity().
   if (awaiting_follow_up_) {
     const ToolCall& tool_call = tool_calls_[*awaiting_follow_up_ - 1];
-    if (age(tool_call.response_sent_ms) >=
+    if (time_age(tool_call.response_sent_time) >=
         kModelFollowUpTimeout.InMillisecondsF()) {
       SetCondition(
           ToolIssueKey("model_silent_after_tool", tool_call.id), true, [&] {
@@ -859,7 +869,9 @@ void TtcDebugSession::AppendProblemsToValue(base::DictValue& dict) const {
   auto tab_value = [](const std::optional<TabSnapshot>& tab) {
     base::DictValue value;
     if (tab) {
-      value.Set("tab_id", tab->tab_id);
+      if (tab->tab_id) {
+        value.Set("tab_id", *tab->tab_id);
+      }
       value.Set("url", tab->url);
       value.Set("title", tab->title);
       value.Set("visible", tab->visible);
@@ -880,7 +892,7 @@ void TtcDebugSession::AppendProblemsToValue(base::DictValue& dict) const {
     value.Set("name", tool_call.name);
     value.Set("arguments", tool_call.arguments_json);
     value.Set("turn", tool_call.turn_index);
-    value.Set("received_ms", tool_call.received_ms);
+    value.Set("received_ms", tool_call.received_time.InMillisecondsF());
     value.Set("status", ToolStatusName(tool_call.status));
     value.Set("effect", ToolEffectName(tool_call.effect));
     value.Set("effect_detail", tool_call.effect_detail);
@@ -893,14 +905,15 @@ void TtcDebugSession::AppendProblemsToValue(base::DictValue& dict) const {
     value.Set("model_followed_up", tool_call.model_followed_up);
     value.Set("actor_steps", std::move(steps));
     value.Set("text_dropped", tool_call.text_dropped);
-    if (tool_call.dispatched_ms) {
-      value.Set("dispatched_ms", *tool_call.dispatched_ms);
+    if (tool_call.dispatched_time) {
+      value.Set("dispatched_ms", tool_call.dispatched_time->InMillisecondsF());
     }
-    if (tool_call.finished_ms) {
-      value.Set("finished_ms", *tool_call.finished_ms);
+    if (tool_call.finished_time) {
+      value.Set("finished_ms", tool_call.finished_time->InMillisecondsF());
     }
-    if (tool_call.response_sent_ms) {
-      value.Set("response_sent_ms", *tool_call.response_sent_ms);
+    if (tool_call.response_sent_time) {
+      value.Set("response_sent_ms",
+                tool_call.response_sent_time->InMillisecondsF());
     }
     tool_calls.Append(std::move(value));
   }

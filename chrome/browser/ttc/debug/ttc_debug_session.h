@@ -25,6 +25,7 @@
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "base/values.h"
+#include "chrome/browser/ttc/debug/ttc_debug.mojom-shared.h"
 #include "chrome/browser/ttc/debug/ttc_session_audio_recorder.h"
 #include "components/ttc/app/public/debug_sink.h"
 
@@ -177,7 +178,8 @@ class TtcDebugSession final : public DebugSink {
 
   // State of a tab a tool acted on.
   struct TabSnapshot {
-    int tab_id = -1;
+    // Not set if the contents are not in a tab.
+    std::optional<int> tab_id;
     std::string url;
     std::string title;
     bool visible = false;
@@ -185,16 +187,8 @@ class TtcDebugSession final : public DebugSink {
     bool active_in_window = false;
   };
 
-  enum class ToolStatus {
-    kPending,
-    kRunning,
-    kOk,
-    kError,
-    kRejected,
-    // The session ended before the tool call finished.
-    kInterrupted,
-  };
-  enum class ToolEffect { kNotChecked, kChecking, kVerified, kNoEffect };
+  using ToolStatus = ttc_debug::mojom::ToolStatus;
+  using ToolEffect = ttc_debug::mojom::ToolEffect;
 
   // One tool call, traced from the server's request to the model's follow-up.
   struct ToolCall {
@@ -208,10 +202,11 @@ class TtcDebugSession final : public DebugSink {
     std::string name;
     std::string arguments_json;
     int turn_index = 0;
-    double received_ms = 0;
-    std::optional<double> dispatched_ms;
-    std::optional<double> finished_ms;
-    std::optional<double> response_sent_ms;
+    // When each step happened: the time since the session started.
+    base::TimeDelta received_time;
+    std::optional<base::TimeDelta> dispatched_time;
+    std::optional<base::TimeDelta> finished_time;
+    std::optional<base::TimeDelta> response_sent_time;
     ToolStatus status = ToolStatus::kPending;
     ToolEffect effect = ToolEffect::kNotChecked;
     std::string effect_detail;

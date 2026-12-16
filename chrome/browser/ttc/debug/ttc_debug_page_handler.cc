@@ -226,6 +226,7 @@ void TtcDebugPageHandler::RequestState() {
     state->snapshot = ToMojo(session->GetSnapshot());
     state->events = ToMojoArray(session->events());
     state->turns = ToMojoArray(session->turns());
+    state->tool_calls = session->tool_calls();
     state->issues = ToMojoArray(session->issues());
   } else {
     state->snapshot = EmptySnapshot();
@@ -288,7 +289,7 @@ void TtcDebugPageHandler::ExportSession(ExportSessionCallback callback) {
 void TtcDebugPageHandler::OnDebugUpdate(const TtcDebugSession::Update& update) {
   page_->OnUpdate(ToMojo(update.snapshot), update.first_event_index,
                   ToMojoArray(update.new_events),
-                  ToMojoArray(update.changed_turns),
+                  ToMojoArray(update.changed_turns), update.changed_tool_calls,
                   ToMojoArray(update.changed_issues));
 }
 

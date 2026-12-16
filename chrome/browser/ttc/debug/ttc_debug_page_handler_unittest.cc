@@ -44,6 +44,7 @@ class FakePage : public ttc_debug::mojom::Page {
     uint64_t first_event_index = 0;
     size_t new_events = 0;
     std::vector<ttc_debug::mojom::TurnPtr> changed_turns;
+    std::vector<TtcDebugSession::ToolCall> changed_tool_calls;
     std::vector<ttc_debug::mojom::IssuePtr> changed_issues;
   };
 
@@ -64,9 +65,11 @@ class FakePage : public ttc_debug::mojom::Page {
       uint64_t first_event_index,
       std::vector<ttc_debug::mojom::TimelineEventPtr> new_events,
       std::vector<ttc_debug::mojom::TurnPtr> changed_turns,
+      const std::vector<TtcDebugSession::ToolCall>& changed_tool_calls,
       std::vector<ttc_debug::mojom::IssuePtr> changed_issues) override {
     updates.push_back({first_event_index, new_events.size(),
-                       std::move(changed_turns), std::move(changed_issues)});
+                       std::move(changed_turns), changed_tool_calls,
+                       std::move(changed_issues)});
   }
 
   int session_changes = 0;
@@ -127,6 +130,7 @@ TEST_F(TtcDebugPageHandlerTest, RequestStateWithoutSession) {
   EXPECT_FALSE(state->snapshot->has_session);
   EXPECT_TRUE(state->events.empty());
   EXPECT_TRUE(state->turns.empty());
+  EXPECT_TRUE(state->tool_calls.empty());
   EXPECT_TRUE(state->issues.empty());
 }
 
@@ -136,6 +140,8 @@ TEST_F(TtcDebugPageHandlerTest, RequestStateSendsFullState) {
   session->OnError("boom");
   session->OnServerFrame(
       DebugSink::Transcript{.is_input = true, .text = "hello"});
+  session->OnServerFrame(DebugSink::ToolCall{
+      .call_id = "call-1", .name = "navigate", .arguments_json = "{}"});
   CreateHandler();
 
   ttc_debug::mojom::StatePtr state = RequestState();
@@ -156,6 +162,10 @@ TEST_F(TtcDebugPageHandlerTest, RequestStateSendsFullState) {
   // The transcript started a turn.
   ASSERT_EQ(state->turns.size(), 1u);
   EXPECT_EQ(state->turns[0]->input_transcript, "hello");
+  // The tool call arrived in that turn.
+  ASSERT_EQ(state->tool_calls.size(), 1u);
+  EXPECT_EQ(state->tool_calls[0].name, "navigate");
+  EXPECT_EQ(state->tool_calls[0].turn_index, state->turns[0]->index);
   EXPECT_EQ(state->issues.size(), session->issues().size());
   EXPECT_FALSE(state->issues.empty());
 }
@@ -223,6 +233,27 @@ TEST_F(TtcDebugPageHandlerTest, UpdatesCarryChangedTurns) {
   ASSERT_EQ(with_turn->changed_turns.size(), 1u);
   EXPECT_EQ(with_turn->changed_turns[0]->index, session->turns()[0].index);
   EXPECT_EQ(with_turn->changed_turns[0]->input_transcript, "hello");
+}
+
+// The handler passes the session's changed tool calls through, so that the
+// page learns of calls that arrive or progress after it fetched the state.
+TEST_F(TtcDebugPageHandlerTest, UpdatesCarryChangedToolCalls) {
+  TtcDebugSession* session = service_.BeginSession(/*journal=*/nullptr);
+  CreateHandler();
+
+  session->OnServerFrame(DebugSink::ToolCall{
+      .call_id = "call-1", .name = "navigate", .arguments_json = "{}"});
+  FlushUpdates();
+
+  ASSERT_EQ(session->tool_calls().size(), 1u);
+  auto with_call = std::ranges::find_if(
+      page_.updates, [](const FakePage::UpdateRecord& update) {
+        return !update.changed_tool_calls.empty();
+      });
+  ASSERT_NE(with_call, page_.updates.end());
+  ASSERT_EQ(with_call->changed_tool_calls.size(), 1u);
+  EXPECT_EQ(with_call->changed_tool_calls[0].id, session->tool_calls()[0].id);
+  EXPECT_EQ(with_call->changed_tool_calls[0].name, "navigate");
 }
 
 TEST_F(TtcDebugPageHandlerTest, NoSessionAnswersEmpty) {
@@ -386,6 +417,73 @@ TEST_F(TtcDebugPageHandlerTest, GetAudioRejectsInvalidTimes) {
 
 // Every field reaches the page, with the record's names for its states.
 TEST_F(TtcDebugPageHandlerTest, ConvertsEveryField) {
+  using mojo::test::SerializeAndDeserialize;
+
+  TtcDebugSession::TabSnapshot tab;
+  tab.tab_id = 7;
+  tab.url = "https://example.com/";
+  tab.title = "Example";
+  tab.visible = true;
+  tab.active_in_window = true;
+
+  TtcDebugSession::ToolCall tool_call;
+  tool_call.id = 3;
+  tool_call.call_id = "call-3";
+  tool_call.name = "navigate";
+  tool_call.arguments_json = "{}";
+  tool_call.turn_index = 2;
+  tool_call.received_time = base::Milliseconds(10);
+  tool_call.dispatched_time = base::Milliseconds(11);
+  tool_call.finished_time = base::Milliseconds(12);
+  tool_call.response_sent_time = base::Milliseconds(13);
+  tool_call.status = TtcDebugSession::ToolStatus::kRejected;
+  tool_call.effect = TtcDebugSession::ToolEffect::kNoEffect;
+  tool_call.effect_detail = "no navigation";
+  tool_call.target_before = tab;
+  tool_call.result_code = "kExecutorBusy";
+  tool_call.result_message = "busy";
+  tool_call.response_json = "{\"error\":1}";
+  tool_call.response_dropped = true;
+  tool_call.actor_steps = {"step 1", "step 2"};
+  tool_call.model_followed_up = true;
+  tool_call.text_dropped = true;
+  TtcDebugSession::ToolCall call;
+  ASSERT_TRUE(
+      SerializeAndDeserialize<ttc_debug::mojom::ToolCall>(tool_call, call));
+  EXPECT_EQ(call.id, 3);
+  EXPECT_EQ(call.call_id, "call-3");
+  EXPECT_EQ(call.name, "navigate");
+  EXPECT_EQ(call.arguments_json, "{}");
+  EXPECT_EQ(call.turn_index, 2);
+  EXPECT_EQ(call.received_time, base::Milliseconds(10));
+  EXPECT_EQ(call.dispatched_time, base::Milliseconds(11));
+  EXPECT_EQ(call.finished_time, base::Milliseconds(12));
+  EXPECT_EQ(call.response_sent_time, base::Milliseconds(13));
+  EXPECT_EQ(call.status, TtcDebugSession::ToolStatus::kRejected);
+  EXPECT_EQ(call.effect, TtcDebugSession::ToolEffect::kNoEffect);
+  EXPECT_EQ(call.effect_detail, "no navigation");
+  ASSERT_TRUE(call.target_before);
+  EXPECT_EQ(call.target_before->tab_id, 7);
+  EXPECT_EQ(call.target_before->url, "https://example.com/");
+  EXPECT_EQ(call.target_before->title, "Example");
+  EXPECT_TRUE(call.target_before->visible);
+  EXPECT_TRUE(call.target_before->active_in_window);
+  EXPECT_FALSE(call.target_after);
+  EXPECT_EQ(call.result_code, "kExecutorBusy");
+  EXPECT_EQ(call.result_message, "busy");
+  EXPECT_EQ(call.response_json, "{\"error\":1}");
+  EXPECT_TRUE(call.response_dropped);
+  EXPECT_EQ(call.actor_steps, tool_call.actor_steps);
+  EXPECT_TRUE(call.model_followed_up);
+  EXPECT_TRUE(call.text_dropped);
+
+  // A tab without an id keeps having none.
+  TtcDebugSession::TabSnapshot tab_without_id;
+  TtcDebugSession::TabSnapshot received_tab = tab;
+  ASSERT_TRUE(SerializeAndDeserialize<ttc_debug::mojom::TabSnapshot>(
+      tab_without_id, received_tab));
+  EXPECT_FALSE(received_tab.tab_id);
+
   TtcDebugSession::Issue issue;
   issue.id = 4;
   issue.key = "page_context_blocked";
