@@ -85,6 +85,8 @@ export class SettingsOnDeviceAiPageElement extends
   protected accessor showTurnOffDialog_: boolean = false;
   protected accessor toastLabel_: string = '';
 
+  protected readonly settingsRefresh2026Enabled_: boolean =
+      loadTimeData.getString('settingsRefresh2026') !== '';
   private capabilitiesRequestId_: number = 0;
   private onDeviceAiBrowserProxy_: OnDeviceAiBrowserProxy =
       OnDeviceAiBrowserProxyImpl.getInstance();

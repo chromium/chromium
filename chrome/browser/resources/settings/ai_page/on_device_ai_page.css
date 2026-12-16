@@ -19,21 +19,54 @@
   }
 }
 
-/* No top padding, since <h2> has its own (see settings_shared_lit.css). */
-.models-section {
-  border-top: var(--cr-separator-line);
-  padding: 0 var(--cr-section-padding) var(--cr-section-vertical-padding);
-}
-
 .models-description {
   font-size: 12px;
   line-height: 16px;
   margin-bottom: 16px;
-  margin-top: 8px;
 }
 
 #noModels,
 #noSearchResults {
   padding: 24px 0;
   text-align: center;
+}
+
+:host-context(html:not([settings-refresh-2026])) {
+  /* No top padding, since <h2> has its own (see settings_shared_lit.css). */
+  .models-section {
+    border-top: var(--cr-separator-line);
+    padding: 0 var(--cr-section-padding) var(--cr-section-vertical-padding);
+  }
+
+  .models-description {
+    margin-top: 8px;
+  }
+}
+
+:host-context([settings-refresh-2026]) {
+  #toggleActions .separator {
+    display: none;
+  }
+
+  #modelsHeader {
+    padding-bottom: 8px;
+  }
+
+  .models-description {
+    margin-bottom: 12px;
+    padding: 0 var(--cr-section-padding);
+  }
+
+  #modelsList {
+    display: flex;
+    flex-direction: column;
+    row-gap: 1px;
+  }
+
+  #noModels,
+  #noSearchResults {
+    background-color: var(--color-settings-section-background);
+    border-radius: 4px;
+    padding: var(--cr-section-vertical-padding) var(--cr-section-padding);
+  }
 }

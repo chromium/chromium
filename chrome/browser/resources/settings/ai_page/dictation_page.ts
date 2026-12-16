@@ -60,6 +60,8 @@ export class SettingsDictationPageElement extends
   protected accessor isOnDeviceSupported_: boolean = false;
   protected accessor registeredShortcut_: string = '';
 
+  protected readonly settingsRefresh2026Enabled_: boolean =
+      loadTimeData.getString('settingsRefresh2026') !== '';
   protected readonly showOnDeviceSetting_: boolean =
       loadTimeData.getBoolean('showDictationOnDeviceSetting');
   // <if expr="_google_chrome">

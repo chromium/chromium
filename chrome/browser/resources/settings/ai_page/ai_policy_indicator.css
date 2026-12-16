@@ -8,12 +8,14 @@
  * #include=settings-shared-lit
  * #css_wrapper_metadata_end */
 
-.cr-row {
-  --cr-section-min-height: 0;
-  padding-top: 2px;
-  padding-bottom: 16px;
-}
-
 cr-policy-pref-indicator {
   margin-inline-end: var(--cr-icon-button-margin-start);
+}
+
+:host-context(html:not([settings-refresh-2026])) {
+  .cr-row {
+    --cr-section-min-height: 0;
+    padding-bottom: 16px;
+    padding-top: 2px;
+  }
 }

@@ -12,10 +12,21 @@
   align-items: center;
 }
 
-.shortcut-input {
-  margin-top: 2px;
+:host-context(html:not([settings-refresh-2026])) {
+  .shortcut-input {
+    margin-top: 2px;
+  }
+
+  .section {
+    padding: 0 var(--cr-section-padding);
+  }
 }
 
-.section {
-  padding: 0 var(--cr-section-padding);
+:host-context([settings-refresh-2026]) {
+  .shortcut-label {
+    color: var(--cr-primary-text-color);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+  }
 }

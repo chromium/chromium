@@ -2,20 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// clang-format off
-import 'chrome://settings/lazy_load.js';
-
 import type {SettingsInlineCueMenuPageElement} from 'chrome://settings/lazy_load.js';
 import {ContentSetting, ContentSettingsTypes, SiteSettingsBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
 import type {SettingsToggleButtonElement} from 'chrome://settings/settings.js';
-import {loadTimeData, PrefService, PrefsBrowserProxy} from 'chrome://settings/settings.js';
+import {loadTimeData, PrefsBrowserProxy, PrefService} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
 import {TestSiteSettingsBrowserProxy} from './test_site_settings_browser_proxy.js';
 import {createContentSettingTypeToValuePair, createRawSiteException, createSiteSettingsPrefs} from './test_util.js';
-// clang-format on
 
 const EXPLAIN_PREF_KEY = 'glic.quick_answers_fre_accepted';
 
@@ -25,10 +21,12 @@ suite('InlineCueMenuPage', function() {
 
   setup(async function() {
     loadTimeData.overrideValues({
+      enableGlicSelectionOverlayPromptBox: false,
       enableQuickAnswersSelectionSuggestions: true,
       glicAssetsV2Enabled: false,
-      enableGlicSelectionOverlayPromptBox: false,
+      settingsRefresh2026: '',
     });
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
     const prefsBrowserProxy = new TestPrefsBrowserProxy([{
       key: EXPLAIN_PREF_KEY,
       type: chrome.settingsPrivate.PrefType.BOOLEAN,
@@ -45,6 +43,8 @@ suite('InlineCueMenuPage', function() {
 
   teardown(function() {
     page.remove();
+    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
   });
 
   async function initPage(prefs = createSiteSettingsPrefs([], [])) {
@@ -215,5 +215,39 @@ suite('InlineCueMenuPage', function() {
     assertTrue(isVisible(page.$.previewChipIcon));
     // </if>
     assertEquals('settings20:text-analysis', page.$.previewChipIcon.icon);
+  });
+
+  test('SettingsRefresh2026Layout', async function() {
+    await initPage();
+    let subpage = page.shadowRoot.querySelector('settings-subpage');
+    assertTrue(!!subpage);
+    assertFalse(subpage.classList.contains('multi-card'));
+
+    page.remove();
+    browserProxy.reset();
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    await initPage();
+
+    subpage = page.shadowRoot.querySelector('settings-subpage');
+    assertTrue(!!subpage);
+    assertTrue(subpage.classList.contains('multi-card'));
+    assertTrue(isVisible(page.shadowRoot.querySelector('.preview-container')));
+    assertTrue(isVisible(page.$.mainToggle));
+    assertTrue(isVisible(getExplainToggle()));
+
+    const addSiteButton =
+        page.shadowRoot.querySelector<HTMLElement>('#addSite');
+    assertTrue(!!addSiteButton);
+    assertTrue(isVisible(addSiteButton));
+    addSiteButton.click();
+    await microtasksFinished();
+
+    const addSiteDialog = page.shadowRoot.querySelector('add-site-dialog');
+    assertTrue(!!addSiteDialog);
+    assertTrue(addSiteDialog.$.dialog.open);
+    assertTrue(isVisible(addSiteDialog.$.dialog.getNative()));
   });
 });

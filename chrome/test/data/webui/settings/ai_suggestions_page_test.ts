@@ -2,15 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://settings/lazy_load.js';
-import 'chrome://settings/settings.js';
-
 import type {SettingsAiSuggestionsPageElement} from 'chrome://settings/lazy_load.js';
 import {AiEnterpriseFeaturePrefName, AiPageActions, FeatureOptInState, SettingsAiPageFeaturePrefName as PrefName} from 'chrome://settings/lazy_load.js';
 import {AiPageSuggestionsInteractions, ChromeSuggestionsSettingsValue, loadTimeData, MetricsBrowserProxyImpl, ModelExecutionEnterprisePolicyValue, OpenWindowProxyImpl, PrefsBrowserProxy, PrefService} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestMetricsBrowserProxy} from './test_metrics_browser_proxy.js';
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
@@ -37,6 +34,9 @@ suite('SuggestionsPage', function() {
   let prefService: PrefService;
 
   setup(async function() {
+    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
+
     const prefsBrowserProxy = new TestPrefsBrowserProxy(getInitialPrefs());
     PrefsBrowserProxy.setInstance(prefsBrowserProxy);
     PrefService.resetInstanceForTesting();
@@ -50,6 +50,8 @@ suite('SuggestionsPage', function() {
   });
 
   teardown(function() {
+    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
     metricsBrowserProxy.reset();
     openWindowProxy.reset();
   });
@@ -159,5 +161,28 @@ suite('SuggestionsPage', function() {
     await assertFeatureInteractionMetrics(
         AiPageSuggestionsInteractions.SYNC_SETTINGS_LINK_CLICKED,
         AiPageActions.AI_SUGGESTIONS_SYNC_SETTINGS_CLICKED);
+  });
+
+  test('settingsRefresh2026Layout', async () => {
+    await createPage();
+
+    const legacySubpage = subpage.shadowRoot.querySelector('settings-subpage');
+    assertTrue(!!legacySubpage);
+    assertFalse(legacySubpage.classList.contains('multi-card'));
+
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    await createPage();
+
+    const refreshSubpage = subpage.shadowRoot.querySelector('settings-subpage');
+    assertTrue(!!refreshSubpage);
+    assertTrue(refreshSubpage.classList.contains('multi-card'));
+
+    assertTrue(
+        isVisible(subpage.shadowRoot.querySelector('#showSuggestionsToggle')));
+    assertTrue(isVisible(
+        subpage.shadowRoot.querySelector('.settings-columned-section')));
   });
 });

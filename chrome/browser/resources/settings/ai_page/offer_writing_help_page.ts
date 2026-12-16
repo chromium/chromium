@@ -55,10 +55,12 @@ export class SettingsOfferWritingHelpPageElement extends
   }
 
   protected accessor siteList_: string[] = [];
-  protected readonly enableComposeProactiveNudge_: boolean =
-      loadTimeData.getBoolean('enableComposeProactiveNudge');
   private accessor enterprisePref_: chrome.settingsPrivate.PrefObject|undefined;
 
+  protected readonly enableComposeProactiveNudge_: boolean =
+      loadTimeData.getBoolean('enableComposeProactiveNudge');
+  protected readonly settingsRefresh2026Enabled_: boolean =
+      loadTimeData.getString('settingsRefresh2026') !== '';
   private metricsBrowserProxy_: MetricsBrowserProxy =
       MetricsBrowserProxyImpl.getInstance();
 

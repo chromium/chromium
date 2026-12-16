@@ -91,3 +91,21 @@
     margin-top: 2px;
   }
 }
+
+:host-context([settings-refresh-2026]) {
+  background-color: var(--color-settings-section-background);
+  border-radius: 4px;
+  padding: 0 var(--cr-section-padding);
+
+  #modelRow .separator {
+    display: none;
+  }
+
+  #modelRow .separator + cr-icon-button {
+    margin-inline-start: 8px;
+  }
+
+  #statusIcon {
+    margin-inline-start: 14px;
+  }
+}

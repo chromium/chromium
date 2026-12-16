@@ -2,9 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://settings/lazy_load.js';
-import 'chrome://settings/settings.js';
-
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import type {OnDeviceAiCapability, SettingsOnDeviceAiPageElement, SettingsOnDeviceAiPageEntryElement} from 'chrome://settings/lazy_load.js';
@@ -70,9 +67,11 @@ suite('OnDeviceAiPage', function() {
     OpenWindowProxyImpl.setInstance(openWindowProxy);
 
     loadTimeData.overrideValues({
+      settingsRefresh2026: '',
       showAiPage: true,
       showOnDeviceAiAdvancedSettings: true,
     });
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
     resetRouterForTesting();
 
     testBrowserProxy = new TestOnDeviceAiBrowserProxy();
@@ -81,6 +80,8 @@ suite('OnDeviceAiPage', function() {
   });
 
   teardown(function() {
+    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
     openWindowProxy.reset();
   });
 
@@ -712,5 +713,39 @@ suite('OnDeviceAiPage', function() {
 
     page.$.feedback.click();
     await testBrowserProxy.whenCalled('openFeedbackDialog');
+  });
+
+  test('settingsRefresh2026Layout', async function() {
+    let subpage = page.shadowRoot.querySelector('settings-subpage');
+    assertTrue(!!subpage);
+    assertFalse(subpage.classList.contains('multi-card'));
+
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    testBrowserProxy.reset();
+    await createPage();
+
+    subpage = page.shadowRoot.querySelector('settings-subpage');
+    assertTrue(!!subpage);
+    assertTrue(subpage.classList.contains('multi-card'));
+    assertTrue(isVisible(page.$.feedback));
+    assertTrue(isVisible(page.$.onDeviceAiToggle));
+    assertTrue(isVisible(page.shadowRoot.querySelector('#modelsHeader')));
+    assertTrue(isVisible(page.shadowRoot.querySelector('#noModels')));
+
+    testBrowserProxy.reset();
+    testBrowserProxy.setGetOnDeviceAiCapabilitiesResponse(
+        [createGemmaCapability()]);
+    await createPage();
+
+    subpage = page.shadowRoot.querySelector('settings-subpage');
+    assertTrue(!!subpage);
+    assertTrue(subpage.classList.contains('multi-card'));
+    assertTrue(isVisible(page.$.feedback));
+    assertTrue(isVisible(page.$.onDeviceAiToggle));
+    assertTrue(isVisible(page.shadowRoot.querySelector('#modelsHeader')));
+    assertTrue(isVisible(page.shadowRoot.querySelector('#modelsList')));
   });
 });

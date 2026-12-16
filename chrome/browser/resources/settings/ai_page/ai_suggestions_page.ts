@@ -12,6 +12,7 @@ import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {SettingsToggleButtonElement} from '../controls/settings_toggle_button.js';
+import {loadTimeData} from '../i18n_setup.js';
 import type {MetricsBrowserProxy} from '../metrics_browser_proxy.js';
 import {AiPageSuggestionsInteractions, MetricsBrowserProxyImpl} from '../metrics_browser_proxy.js';
 import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
@@ -46,6 +47,8 @@ export class SettingsAiSuggestionsPageElement extends
 
   private accessor enterprisePref_: chrome.settingsPrivate.PrefObject|undefined;
 
+  protected readonly settingsRefresh2026Enabled_: boolean =
+      loadTimeData.getString('settingsRefresh2026') !== '';
   private metricsBrowserProxy_: MetricsBrowserProxy =
       MetricsBrowserProxyImpl.getInstance();
 

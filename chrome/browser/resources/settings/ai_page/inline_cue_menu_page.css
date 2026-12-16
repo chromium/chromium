@@ -9,8 +9,6 @@
  * #css_wrapper_metadata_end */
 
 .preview-container {
-  background-color: var(--cr-card-background-color);
-  border-radius: 12px;
   margin-bottom: 0;
   padding: 12px 16px 4px 16px;
   position: relative;
@@ -151,12 +149,10 @@
 
 #mainToggle {
   font-weight: 500;
-  padding-top: 8px;
 }
 
 .exceptions-header-row {
   border-top: none;
-  margin-top: 16px;
 }
 
 .exceptions-header {
@@ -175,4 +171,29 @@
 
 site-favicon {
   margin-inline-end: 16px;
+}
+
+:host-context(html:not([settings-refresh-2026])) {
+  .preview-container {
+    background-color: var(--cr-card-background-color);
+    border-radius: 12px;
+  }
+
+  #mainToggle {
+    padding-top: 8px;
+  }
+
+  .exceptions-header-row {
+    margin-top: 16px;
+  }
+}
+
+:host-context([settings-refresh-2026]) {
+  .preview-container {
+    padding-bottom: 12px;
+  }
+
+  .preview-pill {
+    background: var(--color-settings-section-background);
+  }
 }

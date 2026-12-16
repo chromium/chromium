@@ -4,16 +4,23 @@
 
 /* #css_wrapper_metadata_start
  * #type=style-lit
- * #import=chrome://resources/cr_elements/cr_shared_style_lit.css.js
  * #import=../settings_columned_section_lit.css.js
  * #import=../settings_shared_lit.css.js
- * #include=cr-shared-style-lit settings-shared-lit settings-columned-section-lit
+ * #include=settings-shared-lit settings-columned-section-lit
  * #css_wrapper_metadata_end */
 
-.separator {
-  margin: 0 4px;
+:host-context(html:not([settings-refresh-2026])) {
+  .separator {
+    margin: 0 4px;
+  }
+
+  .separator + settings-toggle-button {
+    margin-inline-end: 12px;
+  }
 }
 
-.separator + settings-toggle-button {
-  margin-inline-end: 12px;
+:host-context([settings-refresh-2026]) {
+  .separator {
+    display: none;
+  }
 }

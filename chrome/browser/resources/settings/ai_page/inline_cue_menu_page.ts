@@ -21,10 +21,10 @@ import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_
 import type {CrIconElement} from 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {assert} from 'chrome://resources/js/assert.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {SettingsToggleButtonElement} from '../controls/settings_toggle_button.js';
+import {loadTimeData} from '../i18n_setup.js';
 import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
 import {ContentSetting, ContentSettingsTypes} from '../site_settings/constants.js';
 import type {RawSiteException, SiteSettingsBrowserProxy} from '../site_settings/site_settings_browser_proxy.js';
@@ -73,10 +73,12 @@ export class SettingsInlineCueMenuPageElement extends
 
   protected accessor sites_: RawSiteException[] = [];
   protected accessor showAddSiteDialog_: boolean = false;
-  protected readonly enableQuickAnswersSelectionSuggestions_: boolean =
-      loadTimeData.getBoolean('enableQuickAnswersSelectionSuggestions');
   protected accessor explainFreAccepted_: boolean = false;
 
+  protected readonly enableQuickAnswersSelectionSuggestions_: boolean =
+      loadTimeData.getBoolean('enableQuickAnswersSelectionSuggestions');
+  protected readonly settingsRefresh2026Enabled_: boolean =
+      loadTimeData.getString('settingsRefresh2026') !== '';
   // <if expr="_google_chrome">
   protected readonly previewChipIcon_: string =
       loadTimeData.getBoolean('enableGlicSelectionOverlayPromptBox') ?

@@ -40,11 +40,19 @@ suite('ComposePage', function() {
   let prefService: PrefService;
 
   setup(async function() {
+    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
+
     const prefsBrowserProxy = new TestPrefsBrowserProxy(getInitialPrefs());
     PrefsBrowserProxy.setInstance(prefsBrowserProxy);
     PrefService.resetInstanceForTesting();
     prefService = PrefService.getInstance();
     await prefService.whenInitialized();
+  });
+
+  teardown(function() {
+    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
   });
 
   function createPage() {
@@ -210,5 +218,46 @@ suite('ComposePage', function() {
         page.shadowRoot.querySelector('settings-ai-policy-indicator');
     assertTrue(!!indicator);
     assertEquals(AiEnterpriseFeaturePrefName.COMPOSE, indicator.prefKey);
+  });
+
+  test('SettingsRefresh2026Layout', async () => {
+    loadTimeData.overrideValues({enableComposeProactiveNudge: true});
+    await createPage();
+
+    const legacySubpage = page.shadowRoot.querySelector('settings-subpage');
+    assertTrue(!!legacySubpage);
+    assertFalse(legacySubpage.classList.contains('multi-card'));
+
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    await createPage();
+
+    const refreshSubpage = page.shadowRoot.querySelector('settings-subpage');
+    assertTrue(!!refreshSubpage);
+    assertTrue(refreshSubpage.classList.contains('multi-card'));
+
+    assertTrue(isVisible(page.shadowRoot.querySelector('#helpMeWriteLabel')));
+    assertTrue(
+        isVisible(page.shadowRoot.querySelector('.settings-columned-section')));
+    assertTrue(
+        isVisible(page.shadowRoot.querySelector('settings-toggle-button')));
+
+    const noDisabledSitesLabel =
+        page.shadowRoot.querySelector('#noDisabledSitesLabel');
+    assertTrue(!!noDisabledSitesLabel);
+    assertTrue(isVisible(noDisabledSitesLabel));
+
+    const disabledSitesList =
+        page.shadowRoot.querySelector('#disabledSitesList');
+    assertTrue(!!disabledSitesList);
+    assertFalse(isVisible(disabledSitesList));
+
+    await prefService.setPrefDictEntry(
+        COMPOSE_PROACTIVE_NUDGE_DISABLED_SITES_PREF, 'foo', 1);
+    await microtasksFinished();
+    assertFalse(isVisible(noDisabledSitesLabel));
+    assertTrue(isVisible(disabledSitesList));
   });
 });

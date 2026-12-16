@@ -2,9 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://settings/lazy_load.js';
-import 'chrome://settings/settings.js';
-
 import type {SettingsDictationPageElement} from 'chrome://settings/lazy_load.js';
 import {DictationBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
 import type {SettingsToggleButtonElement} from 'chrome://settings/settings.js';
@@ -57,6 +54,7 @@ suite('DictationPage', function() {
 
   setup(async function() {
     loadTimeData.overrideValues({
+      settingsRefresh2026: '',
       showAiPage: true,
       showDictationControl: true,
       showDictationOnDeviceSetting: false,
@@ -64,6 +62,7 @@ suite('DictationPage', function() {
       showOnDeviceAiAdvancedSettings: true,
       // </if>
     });
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
     resetRouterForTesting();
 
     browserProxy = new TestDictationBrowserProxy();
@@ -76,6 +75,11 @@ suite('DictationPage', function() {
     await prefService.whenInitialized();
 
     await createPage();
+  });
+
+  teardown(function() {
+    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
   });
 
   test('ShortcutUpdateSuccess', async () => {
@@ -236,4 +240,23 @@ suite('DictationPage', function() {
     assertTrue(toggle.subLabel.length > 0);
   });
   // </if>
+
+  test('SettingsRefresh2026Layout', async () => {
+    const legacySubpage = page.shadowRoot.querySelector('settings-subpage');
+    assertTrue(!!legacySubpage);
+    assertFalse(legacySubpage.classList.contains('multi-card'));
+
+    loadTimeData.overrideValues({
+      settingsRefresh2026: 'settings-refresh-2026',
+      showDictationOnDeviceSetting: true,
+    });
+    document.documentElement.toggleAttribute('settings-refresh-2026', true);
+    await createPage(/*expectOnDeviceQuery=*/ true);
+
+    const refreshSubpage = page.shadowRoot.querySelector('settings-subpage');
+    assertTrue(!!refreshSubpage);
+    assertTrue(refreshSubpage.classList.contains('multi-card'));
+    assertTrue(isVisible(page.$.shortcutInput));
+    assertTrue(isVisible(getOnDeviceToggle()));
+  });
 });
