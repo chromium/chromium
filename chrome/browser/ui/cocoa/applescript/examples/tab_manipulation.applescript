@@ -37,6 +37,12 @@ tell application "Chromium"
   set pinned of tab 1 of window 1 to true
   set pinned of tab 1 of window 1 to false
 
+  -- Check if a tab is sharing audio (microphone), video (camera), or a screen,
+  -- window, or tab.
+  get sharing audio of tab 1 of window 1
+  get sharing video of tab 1 of window 1
+  get sharing screen of tab 1 of window 1
+
   -- Common edit/manipulation commands.
   tell tab 1 of window 1
     undo

@@ -8,17 +8,21 @@
 #include <Carbon/Carbon.h>
 #import <Foundation/Foundation.h>
 
+#include <memory>
 #include <string>
 #include <utility>
 
 #import "base/apple/foundation_util.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/mac/mac_util.h"
 #include "base/run_loop.h"
 #include "base/strings/sys_string_conversions.h"
 #import "chrome/browser/chrome_browser_application_mac.h"
 #include "chrome/browser/devtools/devtools_window_testing.h"
+#include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -36,6 +40,7 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/prefs/pref_service.h"
 #include "components/tab_groups/tab_group_id.h"
+#include "content/public/browser/media_stream_request.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/reload_type.h"
 #include "content/public/browser/web_contents.h"
@@ -45,11 +50,14 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/navigation_handle_observer.h"
 #include "content/public/test/test_navigation_observer.h"
+#include "media/mojo/mojom/display_media_information.mojom.h"
 #include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
+#include "third_party/blink/public/common/mediastream/media_stream_request.h"
+#include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 
@@ -445,6 +453,31 @@ void ExpectGetBooleanPropertyEvent(TabAppleScript* tab,
   EXPECT_EQ(expected, static_cast<bool>(get_result.booleanValue));
 }
 
+// Registers and starts a media stream with `MediaStreamCaptureIndicator` for
+// `web_contents`, returning the `MediaStreamUI` handle that stops the stream
+// when destroyed.
+std::unique_ptr<content::MediaStreamUI> StartMediaStream(
+    content::WebContents* web_contents,
+    const blink::mojom::StreamDevices& devices) {
+  std::unique_ptr<content::MediaStreamUI> ui =
+      MediaCaptureDevicesDispatcher::GetInstance()
+          ->GetMediaStreamCaptureIndicator()
+          ->RegisterMediaStream(web_contents, devices);
+  ui->OnStarted(base::DoNothing(), content::MediaStreamUI::SourceCallback(),
+                /*label=*/std::string(), /*screen_capture_ids=*/{},
+                content::MediaStreamUI::StateChangeCallback());
+  return ui;
+}
+
+blink::MediaStreamDevice CreateDisplayMediaDevice(
+    blink::mojom::MediaStreamType type,
+    media::mojom::DisplayCaptureSurfaceType surface) {
+  blink::MediaStreamDevice device(type, "fake_id", "fake_device");
+  device.display_media_info = media::mojom::DisplayMediaInformation::New(
+      surface, /*logical_surface=*/true, media::mojom::CursorCaptureType::NEVER,
+      /*capture_handle=*/nullptr, /*initial_zoom_level=*/100);
+  return device;
+}
 IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Loading) {
   ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
   net::test_server::ControllableHttpResponse response(embedded_test_server(),
@@ -1061,6 +1094,254 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, PinnedIgnoredWhenDisallowed) {
   EXPECT_FALSE(tab.pinned);
   EXPECT_FALSE(ExecuteCreateTabCommand(end_of_window, @{@"pinned" : @YES}));
   EXPECT_EQ(1, browser()->GetTabStripModel()->count());
+}
+
+IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, SharingAudioAndVideo) {
+  ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
+
+  NSScriptClassDescription* tab_class_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          classDescriptionWithAppleEventCode:'CrTb'];
+  ASSERT_TRUE(tab_class_desc);
+  ExpectReadOnlyBooleanPropertyMetadata(tab_class_desc, @"sharingAudio",
+                                        'CrSA');
+  ExpectReadOnlyBooleanPropertyMetadata(tab_class_desc, @"sharingVideo",
+                                        'CrSV');
+
+  // An unattached tab has no WebContents and returns NO.
+  TabAppleScript* unattached_tab = [[TabAppleScript alloc] init];
+  EXPECT_FALSE(unattached_tab.sharingAudio);
+  EXPECT_FALSE(unattached_tab.sharingVideo);
+
+  // Add a second tab so `whose` queries distinguish sharing vs. idle tabs.
+  content::WebContents* second_contents = chrome::AddSelectedTabWithURL(
+      browser(), GURL("about:blank"), ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(second_contents));
+
+  NSArray<WindowAppleScript*>* windows = [NSApp appleScriptWindows];
+  ASSERT_EQ(1u, windows.count);
+  WindowAppleScript* window = windows[0];
+  ASSERT_EQ(2u, window.tabs.count);
+  TabAppleScript* first_tab = window.tabs[0];
+  TabAppleScript* second_tab = window.tabs[1];
+
+  // Neither tab is sharing audio or video initially.
+  EXPECT_FALSE(first_tab.sharingAudio);
+  EXPECT_FALSE(first_tab.sharingVideo);
+  EXPECT_FALSE(second_tab.sharingAudio);
+  EXPECT_FALSE(second_tab.sharingVideo);
+  ExpectGetBooleanPropertyEvent(second_tab, @"sharingAudio", false);
+  ExpectGetBooleanPropertyEvent(second_tab, @"sharingVideo", false);
+  EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                                   @"sharingAudio", @YES));
+  EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                                   @"sharingVideo", @YES));
+
+  // Read-only: attempting to set either property fails with
+  // `errAENotModifiable`.
+  EXPECT_EQ(errAENotModifiable,
+            ExecuteSetBooleanPropertyEvent(second_tab, @"sharingAudio", true));
+  EXPECT_EQ(errAENotModifiable,
+            ExecuteSetBooleanPropertyEvent(second_tab, @"sharingVideo", true));
+
+  // Start microphone capture on the second tab.
+  blink::mojom::StreamDevices audio_devices;
+  audio_devices.audio_device = blink::MediaStreamDevice(
+      blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE, "fake_mic",
+      "Fake Mic");
+  std::unique_ptr<content::MediaStreamUI> audio_ui =
+      StartMediaStream(second_contents, audio_devices);
+
+  EXPECT_FALSE(first_tab.sharingAudio);
+  EXPECT_TRUE(second_tab.sharingAudio);
+  EXPECT_FALSE(second_tab.sharingVideo);
+  EXPECT_FALSE(second_tab.sharingScreen);
+  ExpectGetBooleanPropertyEvent(second_tab, @"sharingAudio", true);
+  EXPECT_NSEQ(@[ second_tab ],
+              EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                              @"sharingAudio", @YES));
+  EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                                   @"sharingVideo", @YES));
+  EXPECT_EQ(errAENotModifiable,
+            ExecuteSetBooleanPropertyEvent(second_tab, @"sharingAudio", false));
+  EXPECT_TRUE(second_tab.sharingAudio);
+
+  // Start camera capture simultaneously on the second tab.
+  blink::mojom::StreamDevices video_devices;
+  video_devices.video_device = blink::MediaStreamDevice(
+      blink::mojom::MediaStreamType::DEVICE_VIDEO_CAPTURE, "fake_cam",
+      "Fake Camera");
+  std::unique_ptr<content::MediaStreamUI> video_ui =
+      StartMediaStream(second_contents, video_devices);
+
+  EXPECT_FALSE(first_tab.sharingVideo);
+  EXPECT_TRUE(second_tab.sharingAudio);
+  EXPECT_TRUE(second_tab.sharingVideo);
+  EXPECT_FALSE(second_tab.sharingScreen);
+  ExpectGetBooleanPropertyEvent(second_tab, @"sharingVideo", true);
+  EXPECT_NSEQ(@[ second_tab ],
+              EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                              @"sharingVideo", @YES));
+  EXPECT_EQ(errAENotModifiable,
+            ExecuteSetBooleanPropertyEvent(second_tab, @"sharingVideo", false));
+  EXPECT_TRUE(second_tab.sharingVideo);
+
+  // Stopping microphone capture leaves camera capture active.
+  audio_ui.reset();
+  EXPECT_FALSE(second_tab.sharingAudio);
+  EXPECT_TRUE(second_tab.sharingVideo);
+  EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                                   @"sharingAudio", @YES));
+  EXPECT_NSEQ(@[ second_tab ],
+              EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                              @"sharingVideo", @YES));
+
+  // Stopping camera capture clears `sharing video`.
+  video_ui.reset();
+  EXPECT_FALSE(second_tab.sharingVideo);
+  EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                                   @"sharingVideo", @YES));
+
+  // Closing the tab invalidates its WebContents weak pointer.
+  [second_tab handlesCloseScriptCommand:nil];
+  EXPECT_FALSE(second_tab.sharingAudio);
+  EXPECT_FALSE(second_tab.sharingVideo);
+}
+
+IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, SharingScreen) {
+  ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
+
+  NSScriptClassDescription* tab_class_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          classDescriptionWithAppleEventCode:'CrTb'];
+  ASSERT_TRUE(tab_class_desc);
+  ExpectReadOnlyBooleanPropertyMetadata(tab_class_desc, @"sharingScreen",
+                                        'CrSS');
+
+  // An unattached tab has no WebContents and returns NO.
+  TabAppleScript* unattached_tab = [[TabAppleScript alloc] init];
+  EXPECT_FALSE(unattached_tab.sharingScreen);
+
+  content::WebContents* first_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::WebContents* second_contents = chrome::AddSelectedTabWithURL(
+      browser(), GURL("about:blank"), ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(second_contents));
+
+  NSArray<WindowAppleScript*>* windows = [NSApp appleScriptWindows];
+  ASSERT_EQ(1u, windows.count);
+  WindowAppleScript* window = windows[0];
+  ASSERT_EQ(2u, window.tabs.count);
+  TabAppleScript* first_tab = window.tabs[0];
+  TabAppleScript* second_tab = window.tabs[1];
+
+  // Neither tab is sharing a screen initially.
+  EXPECT_FALSE(first_tab.sharingScreen);
+  EXPECT_FALSE(second_tab.sharingScreen);
+  ExpectGetBooleanPropertyEvent(second_tab, @"sharingScreen", false);
+  EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                                   @"sharingScreen", @YES));
+  EXPECT_EQ(errAENotModifiable,
+            ExecuteSetBooleanPropertyEvent(second_tab, @"sharingScreen", true));
+
+  // Display capture (including system/display audio) sets `sharing screen`
+  // without setting `sharing audio` (microphone) or `sharing video` (camera).
+  blink::mojom::StreamDevices display_devices;
+  display_devices.video_device = CreateDisplayMediaDevice(
+      blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE,
+      media::mojom::DisplayCaptureSurfaceType::MONITOR);
+  display_devices.audio_device = CreateDisplayMediaDevice(
+      blink::mojom::MediaStreamType::DISPLAY_AUDIO_CAPTURE,
+      media::mojom::DisplayCaptureSurfaceType::MONITOR);
+  std::unique_ptr<content::MediaStreamUI> display_ui =
+      StartMediaStream(second_contents, display_devices);
+
+  EXPECT_FALSE(first_tab.sharingScreen);
+  EXPECT_TRUE(second_tab.sharingScreen);
+  EXPECT_FALSE(second_tab.sharingAudio);
+  EXPECT_FALSE(second_tab.sharingVideo);
+  ExpectGetBooleanPropertyEvent(second_tab, @"sharingScreen", true);
+  EXPECT_NSEQ(@[ second_tab ],
+              EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                              @"sharingScreen", @YES));
+  EXPECT_EQ(errAENotModifiable, ExecuteSetBooleanPropertyEvent(
+                                    second_tab, @"sharingScreen", false));
+  EXPECT_TRUE(second_tab.sharingScreen);
+
+  // Overlapping window capture keeps `sharing screen` true after display
+  // capture stops, until window capture also stops.
+  blink::mojom::StreamDevices window_devices;
+  window_devices.video_device = CreateDisplayMediaDevice(
+      blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE,
+      media::mojom::DisplayCaptureSurfaceType::WINDOW);
+  std::unique_ptr<content::MediaStreamUI> window_ui =
+      StartMediaStream(second_contents, window_devices);
+
+  display_ui.reset();
+  EXPECT_TRUE(second_tab.sharingScreen);
+  window_ui.reset();
+  EXPECT_FALSE(second_tab.sharingScreen);
+  EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                                   @"sharingScreen", @YES));
+
+  // Capturing a browser tab sets `sharing screen` on the capturing tab, while
+  // passive mirroring (`IsBeingMirrored`) of the captured tab does not set
+  // `sharing screen` on that tab.
+  blink::mojom::StreamDevices tab_capture_devices;
+  tab_capture_devices.video_device = CreateDisplayMediaDevice(
+      blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE,
+      media::mojom::DisplayCaptureSurfaceType::BROWSER);
+  std::unique_ptr<content::MediaStreamUI> tab_capture_ui =
+      StartMediaStream(second_contents, tab_capture_devices);
+
+  blink::mojom::StreamDevices mirror_devices;
+  mirror_devices.video_device = blink::MediaStreamDevice(
+      blink::mojom::MediaStreamType::GUM_TAB_VIDEO_CAPTURE, "fake_tab",
+      "Fake Tab");
+  std::unique_ptr<content::MediaStreamUI> mirror_ui =
+      StartMediaStream(first_contents, mirror_devices);
+
+  EXPECT_FALSE(first_tab.sharingScreen);
+  EXPECT_TRUE(second_tab.sharingScreen);
+  ExpectGetBooleanPropertyEvent(second_tab, @"sharingScreen", true);
+  EXPECT_NSEQ(@[ second_tab ],
+              EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                              @"sharingScreen", @YES));
+
+  // Compound `whose sharing audio is true or sharing video is true or
+  // sharing screen is true` matches only the actively sharing tab.
+  auto make_property_true_test = [&](NSString* key) {
+    NSPropertySpecifier* prop_spec = [[NSPropertySpecifier alloc]
+        initWithContainerClassDescription:tab_class_desc
+                       containerSpecifier:nil
+                                      key:key];
+    prop_spec.containerIsObjectBeingTested = YES;
+    return [[NSSpecifierTest alloc] initWithObjectSpecifier:prop_spec
+                                         comparisonOperator:NSEqualToComparison
+                                                 testObject:@YES];
+  };
+  NSLogicalTest* any_sharing_test =
+      [[NSLogicalTest alloc] initOrTestWithTests:@[
+        make_property_true_test(@"sharingAudio"),
+        make_property_true_test(@"sharingVideo"),
+        make_property_true_test(@"sharingScreen"),
+      ]];
+  NSScriptObjectSpecifier* window_spec = window.objectSpecifier;
+  NSWhoseSpecifier* whose_spec = [[NSWhoseSpecifier alloc]
+      initWithContainerClassDescription:window_spec.keyClassDescription
+                     containerSpecifier:window_spec
+                                    key:AppleScript::kTabsProperty
+                                   test:any_sharing_test];
+  EXPECT_NSEQ(@[ second_tab ], whose_spec.objectsByEvaluatingSpecifier);
+
+  tab_capture_ui.reset();
+  mirror_ui.reset();
+  EXPECT_FALSE(second_tab.sharingScreen);
+  EXPECT_NSEQ(@[], whose_spec.objectsByEvaluatingSpecifier);
+
+  // Closing the tab invalidates its WebContents weak pointer.
+  [second_tab handlesCloseScriptCommand:nil];
+  EXPECT_FALSE(second_tab.sharingScreen);
 }
 
 }  // namespace

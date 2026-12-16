@@ -12,11 +12,14 @@
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/devtools/features.h"
+#include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/printing/print_view_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
@@ -340,6 +343,46 @@ std::optional<TabStripLocation> FindTabStripLocation(
   }
 
   location->tab_strip->SetTabPinned(location->index, shouldPin);
+}
+
+- (BOOL)sharingAudio {
+  if (!_webContents) {
+    return NO;
+  }
+
+  scoped_refptr<MediaStreamCaptureIndicator> indicator =
+      MediaCaptureDevicesDispatcher::GetInstance()
+          ->GetMediaStreamCaptureIndicator();
+  return indicator->IsCapturingAudio(_webContents.get());
+}
+
+- (BOOL)sharingVideo {
+  if (!_webContents) {
+    return NO;
+  }
+
+  scoped_refptr<MediaStreamCaptureIndicator> indicator =
+      MediaCaptureDevicesDispatcher::GetInstance()
+          ->GetMediaStreamCaptureIndicator();
+  return indicator->IsCapturingVideo(_webContents.get());
+}
+
+- (BOOL)sharingScreen {
+  if (!_webContents) {
+    return NO;
+  }
+
+  scoped_refptr<MediaStreamCaptureIndicator> indicator =
+      MediaCaptureDevicesDispatcher::GetInstance()
+          ->GetMediaStreamCaptureIndicator();
+  content::WebContents* webContents = _webContents.get();
+  // Intentionally check `IsCapturingTab` rather than `IsBeingMirrored`: this
+  // property identifies the tab actively sharing a screen, window, or tab
+  // (e.g., a video call presenting a tab), not a tab passively being mirrored
+  // or cast.
+  return indicator->IsCapturingDisplay(webContents) ||
+         indicator->IsCapturingWindow(webContents) ||
+         indicator->IsCapturingTab(webContents);
 }
 
 - (void)handlesUndoScriptCommand:(NSScriptCommand*)command {

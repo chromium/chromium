@@ -245,6 +245,15 @@
       <property name="pinned" code="CrPn" description="Whether the tab is pinned." type="boolean">
         <cocoa key="pinned"/>
       </property>
+      <property name="sharing audio" code="CrSA" description="Whether the tab is currently sharing microphone audio." type="boolean" access="r">
+        <cocoa key="sharingAudio"/>
+      </property>
+      <property name="sharing video" code="CrSV" description="Whether the tab is currently sharing camera video." type="boolean" access="r">
+        <cocoa key="sharingVideo"/>
+      </property>
+      <property name="sharing screen" code="CrSS" description="Whether the tab is currently sharing a screen, window, or tab." type="boolean" access="r">
+        <cocoa key="sharingScreen"/>
+      </property>
       <responds-to command="undo">
         <cocoa method="handlesUndoScriptCommand:"/>
       </responds-to>

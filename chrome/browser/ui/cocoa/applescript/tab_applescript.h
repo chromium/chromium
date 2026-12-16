@@ -50,6 +50,15 @@ class WebContents;
 // Is the tab pinned?
 @property BOOL pinned;
 
+// Is the tab currently sharing microphone audio?
+@property(readonly) BOOL sharingAudio;
+
+// Is the tab currently sharing camera video?
+@property(readonly) BOOL sharingVideo;
+
+// Is the tab currently sharing a screen, window, or tab?
+@property(readonly) BOOL sharingScreen;
+
 // Standard user commands.
 - (void)handlesUndoScriptCommand:(NSScriptCommand*)command;
 - (void)handlesRedoScriptCommand:(NSScriptCommand*)command;
