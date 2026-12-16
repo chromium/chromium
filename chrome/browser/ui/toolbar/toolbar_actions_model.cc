@@ -50,6 +50,8 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
+#include "chrome/common/chrome_features.h"
+#include "chrome/common/extensions/api/agent/agent_info.h"
 #endif
 
 namespace {
@@ -144,20 +146,28 @@ void ToolbarActionsModel::OnExtensionInstalled(
 
   const bool is_installed_by_default = extension->was_installed_by_default();
 
+  bool is_agent_extension = false;
+#if !BUILDFLAG(IS_ANDROID)
+  is_agent_extension = profile_->IsRegularProfile() &&
+                       base::FeatureList::IsEnabled(features::kAgents) &&
+                       extensions::AgentInfo::IsAgent(*extension);
+#endif
+
   bool is_feature_enabled =
       base::FeatureList::IsEnabled(features::kExtensionsPinnedByDefault);
   bool is_toggle_on =
       profile_->GetPrefs()->GetBoolean(prefs::kExtensionsPinnedByDefault);
   // Pin the extension if policy enforces default pinning, OR if no policy is
   // set and default pinning is enabled by feature flag and user preference
-  // (excluding enterprise extensions, extensions installed from sync, and
-  // default-installed extensions).
+  // (excluding enterprise extensions, extensions installed from sync,
+  // default-installed extensions, and agent extensions).
   const bool is_pinned_by_policy =
       pin_mode == extensions::ManagedToolbarPinMode::kDefaultPinned;
   const bool is_pinned_by_feature =
       pin_mode == extensions::ManagedToolbarPinMode::kNotSet &&
       !is_enterprise_extension && !is_installed_from_sync &&
-      !is_installed_by_default && is_feature_enabled && is_toggle_on;
+      !is_installed_by_default && !is_agent_extension && is_feature_enabled &&
+      is_toggle_on;
 
   // We can only pin extensions that have a toolbar action.
   if (should_add_extension) {
@@ -183,6 +193,8 @@ void ToolbarActionsModel::OnExtensionInstalled(
       pin_reason = ExtensionPinReason::kNotPinnedInstalledFromSync;
     } else if (is_installed_by_default) {
       pin_reason = ExtensionPinReason::kNotPinnedInstalledByDefault;
+    } else if (is_agent_extension) {
+      pin_reason = ExtensionPinReason::kNotPinnedAgentExtension;
     } else if (!is_feature_enabled) {
       pin_reason = ExtensionPinReason::kNotPinnedFeatureDisabled;
     } else if (!is_toggle_on) {

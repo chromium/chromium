@@ -35,6 +35,8 @@
 #include "chrome/browser/ui/toolbar/test_toolbar_action_view_model.h"
 #include "chrome/browser/ui/toolbar/toolbar_actions_model_factory.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/common/chrome_features.h"
+#include "chrome/common/extensions/api/agent/agent_info.h"
 #include "chrome/common/pref_names.h"
 #include "components/crx_file/id_util.h"
 #include "components/policy/core/common/policy_map.h"
@@ -59,6 +61,7 @@
 #include "extensions/common/api/extension_action/action_info.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/manifest.h"
 #include "extensions/test/test_extension_dir.h"
@@ -801,6 +804,78 @@ TEST_F(
   EXPECT_EQ(std::make_optional(false),
             extensions::ExtensionPrefs::Get(profile())->WasPinnedByDefault(
                 default_installed_extension->id()));
+}
+
+// Test that agent extensions with an action in their manifest are NOT pinned on
+// installation when default-pinning is enabled.
+TEST_F(ToolbarActionsModelUnitTest,
+       AgentExtensionsAreUnpinnedWhenPinnedByDefaultEnabled) {
+  base::HistogramTester histogram_tester;
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kExtensionsPinnedByDefault, features::kAgents,
+       extensions_features::kApiAgent},
+      {});
+  Init();
+
+  extensions::TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+    "name": "Agent test",
+    "manifest_version": 3,
+    "version": "1.0",
+    "action": {},
+    "agent": {}
+  })");
+  const extensions::Extension* agent_extension =
+      PackAndInstallCRX(test_dir.UnpackedPath(), INSTALL_NEW);
+  ASSERT_TRUE(agent_extension);
+  ASSERT_TRUE(extensions::AgentInfo::IsAgent(*agent_extension));
+
+  EXPECT_EQ(1u, num_actions());
+  EXPECT_TRUE(ModelHasActionForId(agent_extension->id()));
+  EXPECT_THAT(toolbar_model()->pinned_action_ids(), ::testing::IsEmpty());
+
+  histogram_tester.ExpectUniqueSample(
+      "Extensions.Install.PinReason",
+      ToolbarActionsModel::ExtensionPinReason::kNotPinnedAgentExtension, 1);
+  EXPECT_EQ(std::make_optional(false),
+            extensions::ExtensionPrefs::Get(profile())->WasPinnedByDefault(
+                agent_extension->id()));
+}
+
+// Test that agent extensions with an action in their manifest are still pinned
+// on installation when features::kAgents is disabled.
+TEST_F(ToolbarActionsModelUnitTest,
+       AgentExtensionsArePinnedWhenAgentsFeatureDisabled) {
+  base::HistogramTester histogram_tester;
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kExtensionsPinnedByDefault, extensions_features::kApiAgent},
+      {features::kAgents});
+  Init();
+
+  extensions::TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+    "name": "Agent test",
+    "manifest_version": 3,
+    "version": "1.0",
+    "action": {},
+    "agent": {}
+  })");
+  const extensions::Extension* agent_extension =
+      PackAndInstallCRX(test_dir.UnpackedPath(), INSTALL_NEW);
+  ASSERT_TRUE(agent_extension);
+  ASSERT_TRUE(extensions::AgentInfo::IsAgent(*agent_extension));
+
+  EXPECT_EQ(1u, num_actions());
+  EXPECT_THAT(toolbar_model()->pinned_action_ids(),
+              ::testing::ElementsAre(agent_extension->id()));
+  histogram_tester.ExpectUniqueSample(
+      "Extensions.Install.PinReason",
+      ToolbarActionsModel::ExtensionPinReason::kPinnedByDefault, 1);
+  EXPECT_EQ(std::make_optional(true),
+            extensions::ExtensionPrefs::Get(profile())->WasPinnedByDefault(
+                agent_extension->id()));
 }
 
 // Test that Extensions.Startup.DefaultPinnedExtensionState histogram is

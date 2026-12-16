@@ -69,7 +69,8 @@ class ToolbarActionsModel
     kNotPinnedEnterpriseExtension = 5,
     kNotPinnedInstalledFromSync = 6,
     kNotPinnedInstalledByDefault = 7,
-    kMaxValue = kNotPinnedInstalledByDefault,
+    kNotPinnedAgentExtension = 8,
+    kMaxValue = kNotPinnedAgentExtension,
   };
 
   // A class which is informed of changes to the model; represents the view of

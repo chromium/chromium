@@ -3422,6 +3422,10 @@ Called by update_extension_permission.py.-->
     The extension was not pinned by default because it was pre-installed by
     default.
   </int>
+  <int value="8" label="Not pinned (Agent extension)">
+    The extension was not pinned by default because it is an agent extension,
+    which has its own toolbar entry point.
+  </int>
 </enum>
 
 <enum name="ExtensionPolicyReinstallReason">
