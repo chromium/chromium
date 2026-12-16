@@ -60,8 +60,11 @@
 #include "ui/gfx/image/image_skia_operations.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/contextual_tasks/active_task_context_provider.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
+#include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
+#include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #endif
 
 namespace contextual_tasks {
@@ -703,13 +706,146 @@ TEST_F(ContextualTasksUtilsTest,
 }
 
 #if !BUILDFLAG(IS_ANDROID)
-TEST_F(ContextualTasksUtilsTest, RemoveTabUnderline_ClosedTabDoesNotCrash) {
+class MockActiveTaskContextProvider : public ActiveTaskContextProvider {
+ public:
+  MOCK_METHOD(void, AddObserver, (Observer*), (override));
+  MOCK_METHOD(void, RemoveObserver, (Observer*), (override));
+  MOCK_METHOD(void, RefreshContext, (), (override));
+  MOCK_METHOD(void,
+              SetContextualTasksPanelController,
+              (ContextualTasksPanelController*),
+              (override));
+  MOCK_METHOD(void,
+              AddLocalTabUnderline,
+              (tabs::TabHandle, content::WebContents*),
+              (override));
+  MOCK_METHOD(void,
+              RemoveLocalTabUnderline,
+              (tabs::TabHandle, content::WebContents*),
+              (override));
+  MOCK_METHOD(void, ClearAllLocalTabUnderlines, (), (override));
+};
+
+TEST_F(ContextualTasksUtilsTest,
+       RemoveTabUnderline_EnforcesExpectedProfileAndAllowsSameOrClosedTab) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(omnibox::kContextManagementInComposebox);
-  // Passing an unmapped/closed tab ID and browser window interface should
-  // safely resolve without crashing.
-  RemoveTabUnderline(999999, browser_window_.get());
-  RemoveTabUnderline(999999, nullptr);
+
+  ui::UnownedUserDataHost own_host;
+  ON_CALL(*browser_window_, GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(own_host));
+  testing::NiceMock<MockActiveTaskContextProvider> own_provider;
+  ui::ScopedUnownedUserData<ActiveTaskContextProvider> own_reg(own_host,
+                                                               own_provider);
+
+  TestingProfile other_profile;
+  ui::UnownedUserDataHost other_host;
+  testing::NiceMock<MockBrowserWindowInterface> other_window;
+  ON_CALL(other_window, GetProfile())
+      .WillByDefault(testing::Return(&other_profile));
+  ON_CALL(other_window, GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(other_host));
+  testing::NiceMock<MockActiveTaskContextProvider> other_provider;
+  ui::ScopedUnownedUserData<ActiveTaskContextProvider> other_reg(
+      other_host, other_provider);
+
+  tabs::MockTabInterface same_tab;
+  ON_CALL(same_tab, GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
+  ON_CALL(same_tab, GetBrowserWindowInterface())
+      .WillByDefault(testing::Return(browser_window_.get()));
+
+  tabs::MockTabInterface cross_tab;
+  ON_CALL(cross_tab, GetProfile())
+      .WillByDefault(testing::Return(&other_profile));
+  ON_CALL(cross_tab, GetBrowserWindowInterface())
+      .WillByDefault(testing::Return(&other_window));
+
+  Profile* otr_profile = profile_->GetPrimaryOTRProfile(true);
+  tabs::MockTabInterface otr_tab;
+  ON_CALL(otr_tab, GetProfile()).WillByDefault(testing::Return(otr_profile));
+  ON_CALL(otr_tab, GetBrowserWindowInterface())
+      .WillByDefault(testing::Return(&other_window));
+
+  int32_t closed_id = 0;
+  {
+    tabs::MockTabInterface transient_tab;
+    closed_id = transient_tab.GetHandle().raw_value();
+  }
+
+  // Null expected_profile, cross-profile tab, and OTR tab never remove any
+  // underline on either window (even when browser_window_interface is null).
+  EXPECT_CALL(own_provider, RemoveLocalTabUnderline(testing::_, testing::_))
+      .Times(0);
+  EXPECT_CALL(other_provider, RemoveLocalTabUnderline(testing::_, testing::_))
+      .Times(0);
+  RemoveTabUnderline(same_tab.GetHandle().raw_value(), nullptr,
+                     browser_window_.get());
+  RemoveTabUnderline(closed_id, nullptr, browser_window_.get());
+  RemoveTabUnderline(cross_tab.GetHandle().raw_value(), profile_.get(),
+                     browser_window_.get());
+  RemoveTabUnderline(cross_tab.GetHandle().raw_value(), profile_.get(),
+                     nullptr);
+  RemoveTabUnderline(otr_tab.GetHandle().raw_value(), profile_.get(), nullptr);
+  // Reverse direction: OTR expected_profile must reject a regular-profile tab.
+  RemoveTabUnderline(same_tab.GetHandle().raw_value(), otr_profile,
+                     browser_window_.get());
+  RemoveTabUnderline(same_tab.GetHandle().raw_value(), otr_profile, nullptr);
+  // Foreign browser window whose profile does not match expected_profile must
+  // never have underlines removed, even for a closed handle or same-profile
+  // tab.
+  RemoveTabUnderline(closed_id, profile_.get(), &other_window);
+  RemoveTabUnderline(same_tab.GetHandle().raw_value(), profile_.get(),
+                     &other_window);
+  testing::Mock::VerifyAndClearExpectations(&own_provider);
+  testing::Mock::VerifyAndClearExpectations(&other_provider);
+
+  // Same-profile live tab (both explicit and tab-derived window) and closed
+  // handle on explicit own window remove underlines cleanly.
+  EXPECT_CALL(other_provider, RemoveLocalTabUnderline(testing::_, testing::_))
+      .Times(0);
+  EXPECT_CALL(own_provider,
+              RemoveLocalTabUnderline(same_tab.GetHandle(), testing::_))
+      .Times(2);
+  EXPECT_CALL(own_provider,
+              RemoveLocalTabUnderline(tabs::TabHandle(closed_id), testing::_))
+      .Times(1);
+  RemoveTabUnderline(same_tab.GetHandle().raw_value(), profile_.get(),
+                     browser_window_.get());
+  RemoveTabUnderline(same_tab.GetHandle().raw_value(), profile_.get(), nullptr);
+  RemoveTabUnderline(closed_id, profile_.get(), browser_window_.get());
+  RemoveTabUnderline(closed_id, profile_.get(), nullptr);
+  testing::Mock::VerifyAndClearExpectations(&own_provider);
+
+  // Feature-flag gating: both underline features disabled -> no-op; side-panel
+  // rearchitecture alone enabled -> removes underline on matching profile only.
+  {
+    base::test::ScopedFeatureList disabled_features;
+    disabled_features.InitWithFeatures(
+        {}, {omnibox::kContextManagementInComposebox,
+             kContextualTasksSidePanelRearchitecture});
+    EXPECT_CALL(own_provider, RemoveLocalTabUnderline(testing::_, testing::_))
+        .Times(0);
+    RemoveTabUnderline(same_tab.GetHandle().raw_value(), profile_.get(),
+                       browser_window_.get());
+    testing::Mock::VerifyAndClearExpectations(&own_provider);
+  }
+  {
+    base::test::ScopedFeatureList side_panel_rearch;
+    side_panel_rearch.InitWithFeatures(
+        {kContextualTasksSidePanelRearchitecture},
+        {omnibox::kContextManagementInComposebox});
+    EXPECT_CALL(other_provider, RemoveLocalTabUnderline(testing::_, testing::_))
+        .Times(0);
+    EXPECT_CALL(own_provider,
+                RemoveLocalTabUnderline(same_tab.GetHandle(), testing::_))
+        .Times(1);
+    RemoveTabUnderline(cross_tab.GetHandle().raw_value(), profile_.get(),
+                       browser_window_.get());
+    RemoveTabUnderline(same_tab.GetHandle().raw_value(), profile_.get(),
+                       browser_window_.get());
+    testing::Mock::VerifyAndClearExpectations(&own_provider);
+  }
 }
 #endif
 

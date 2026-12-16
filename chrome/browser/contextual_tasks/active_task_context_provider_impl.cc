@@ -352,12 +352,14 @@ void ActiveTaskContextProviderImpl::AddLocalTabUnderline(
   if (!source_web_contents) {
     return;
   }
-  if (tabs::TabInterface* tab = tab_handle.Get()) {
-    ObserveTab(tab);
-    if (auto it = tab_navigation_observers_.find(tab);
-        it != tab_navigation_observers_.end()) {
-      it->second->UpdateLastCommittedUrl();
-    }
+  tabs::TabInterface* const tab = tab_handle.Get();
+  if (!tab || tab->GetBrowserWindowInterface() != browser_window_) {
+    return;
+  }
+  ObserveTab(tab);
+  if (auto it = tab_navigation_observers_.find(tab);
+      it != tab_navigation_observers_.end()) {
+    it->second->UpdateLastCommittedUrl();
   }
   if (IsPanelWebContents(source_web_contents)) {
     if (!panel_web_contents_observers_.contains(source_web_contents)) {
