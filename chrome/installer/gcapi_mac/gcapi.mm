@@ -157,7 +157,7 @@ BOOL FindChromeTicket(TicketKind kind,
 
     @try {
       NSTask* task = [[NSTask alloc] init];
-      task.launchPath = path;
+      task.executableURL = [NSURL fileURLWithPath:path];
 
       NSArray* arguments = @[
         kind == kUserTicket ? @"--user-store" : @"--system-store",
@@ -167,7 +167,7 @@ BOOL FindChromeTicket(TicketKind kind,
       ];
       if (geteuid() == 0 && kind == kUserTicket) {
         NSString* run_as = @(user->pw_name);
-        task.launchPath = @"/usr/bin/sudo";
+        task.executableURL = [NSURL fileURLWithPath:@"/usr/bin/sudo"];
         arguments =
             [@[ @"-u", run_as, path ] arrayByAddingObjectsFromArray:arguments];
       }
@@ -178,14 +178,17 @@ BOOL FindChromeTicket(TicketKind kind,
 
       NSFileHandle* file = pipe.fileHandleForReading;
 
-      [task launch];
+      if ([task launchAndReturnError:nil]) {
+        NSError* error;
+        NSData* data = [file readDataToEndOfFileAndReturnError:&error];
+        [task waitUntilExit];
 
-      NSData* data = [file readDataToEndOfFile];
-      [task waitUntilExit];
-
-      ksadmin_ran_successfully = task.terminationStatus == 0;
-      string = [[NSString alloc] initWithData:data
-                                     encoding:NSUTF8StringEncoding];
+        ksadmin_ran_successfully = (task.terminationStatus == 0) && !error;
+        if (ksadmin_ran_successfully && data) {
+          string = [[NSString alloc] initWithData:data
+                                         encoding:NSUTF8StringEncoding];
+        }
+      }
     } @catch (id exception) {
       // Most likely, ks_path didn't exist.
     }
@@ -401,8 +404,9 @@ int InstallGoogleChrome(const char* source_path,
     NSString* app_path = @(source_path);
     NSString* info_plist_path =
         [app_path stringByAppendingPathComponent:@"Contents/Info.plist"];
-    NSDictionary* info_plist =
-        [NSDictionary dictionaryWithContentsOfFile:info_plist_path];
+    NSDictionary* info_plist = [NSDictionary
+        dictionaryWithContentsOfURL:[NSURL fileURLWithPath:info_plist_path]
+                              error:nil];
 
     // Use install.sh from the Chrome app bundle to copy Chrome to its
     // destination.
@@ -423,7 +427,7 @@ int InstallGoogleChrome(const char* source_path,
         // dropped groups).
         // Since geteuid() is 0, su won't prompt for a password.
         NSString* run_as = @(user->pw_name);
-        task.launchPath = @"/usr/bin/su";
+        task.executableURL = [NSURL fileURLWithPath:@"/usr/bin/su"];
 
         NSString* single_quote_escape = @"'\"'\"'";
         NSString* install_script_quoted = [install_script
@@ -441,11 +445,13 @@ int InstallGoogleChrome(const char* source_path,
                              app_path_quoted, install_path_quoted];
         task.arguments = @[ run_as, @"-c", install_script_execution ];
       } else {
-        task.launchPath = install_script;
+        task.executableURL = [NSURL fileURLWithPath:install_script];
         task.arguments = @[ app_path, kChromeInstallPath ];
       }
 
-      [task launch];
+      if (![task launchAndReturnError:nil]) {
+        return 0;
+      }
       [task waitUntilExit];
       if (task.terminationStatus != 0) {
         return 0;
