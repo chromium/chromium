@@ -2144,26 +2144,6 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
               : kDownloadToolbarButtonChromeRefreshOldIcon)
           .Build());
 
-  if (tab_groups::SavedTabGroupUtils::SupportsSharedTabGroups()) {
-    root_action_item_->AddChild(
-        ChromeMenuAction(
-            base::BindRepeating(
-                [](BrowserWindowInterface* bwi, actions::ActionItem* item,
-                   actions::ActionInvocationContext context) {
-                  chrome::OpenFeedbackDialog(
-                      bwi, feedback::kFeedbackSourceDesktopTabGroups,
-                      /*description_template=*/std::string(),
-                      /*category_tag=*/"tab_group_share");
-                },
-                bwi),
-            kActionSendSharedTabGroupFeedback,
-            IDS_DATA_SHARING_SHARED_GROUPS_FEEDBACK,
-            IDS_DATA_SHARING_SHARED_GROUPS_FEEDBACK,
-            features::IsRoundedIconsEnabled() ? vector_icons::kFeedbackIcon
-                                              : vector_icons::kFeedbackOldIcon)
-            .Build());
-  }
-
   root_action_item_->AddChild(
       actions::ActionItem::Builder(
           base::BindRepeating(

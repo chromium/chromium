@@ -25,7 +25,7 @@ enum FeedbackSource {
   kFeedbackSourceSadTabPage = 6,
   // kFeedbackSourceSupervisedUserInterstitial = 7, Obsolete
   kFeedbackSourceAssistant = 8,
-  kFeedbackSourceDesktopTabGroups = 9,
+  // kFeedbackSourceDesktopTabGroups = 9, Obsolete
   kFeedbackSourceMediaApp = 10,
   kFeedbackSourceHelpApp = 11,
   // kFeedbackSourceKaleidoscope = 12, Obsolete

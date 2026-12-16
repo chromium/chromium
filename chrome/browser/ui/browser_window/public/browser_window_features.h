@@ -243,7 +243,6 @@ namespace tab_groups {
 class DeletionDialogController;
 class MostRecentSharedTabUpdateStore;
 class SessionServiceTabGroupSyncObserver;
-class SharedTabGroupFeedbackController;
 }  // namespace tab_groups
 
 namespace tabs {
@@ -512,8 +511,6 @@ class BrowserWindowFeatures {
   std::unique_ptr<OmniboxLatencyTracker> omnibox_latency_tracker_;
   std::unique_ptr<omnibox::OmniboxPopupCloser> omnibox_popup_closer_;
   std::unique_ptr<ScrimViewController> scrim_view_controller_;
-  std::unique_ptr<tab_groups::SharedTabGroupFeedbackController>
-      shared_tab_group_feedback_controller_;
   std::unique_ptr<SidePanelUI> side_panel_ui_;
   std::unique_ptr<skills::SkillsUiWindowController>
       skills_ui_window_controller_;

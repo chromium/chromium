@@ -30,7 +30,6 @@
 #include "chrome/browser/ui/webui/webui_toolbar/webui_toolbar_ui.h"
 #include "chrome/common/chrome_features.h"
 #include "components/contextual_tasks/public/features.h"
-#include "components/data_sharing/public/features.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test_utils.h"
 #include "ui/actions/actions.h"
@@ -55,8 +54,6 @@ WebUIPinnedToolbarActionsTestBase::WebUIPinnedToolbarActionsTestBase()
            // Facilitate testing kActionsSidePanelShowContextualTasks
            contextual_tasks::kContextualTasks,
            contextual_tasks::kContextualTasksForceEntryPointEligibility,
-           // Facilitate testing kActionSendSharedTabGroupFeedback
-           data_sharing::features::kDataSharingFeature,
 // Facilitate testing kActionSidePanelShowGlic
 #if BUILDFLAG(IS_CHROMEOS)
            chromeos::features::kFeatureManagementGlic,
@@ -128,9 +125,6 @@ WebUIPinnedToolbarActionsTestBase::WebUIPinnedToolbarActionsTestBase()
           {kActionSidePanelShowMerchantTrust,
            toolbar_ui_api::mojom::PinnedToolbarAction::
                kSidePanelShowMerchantTrust},
-          {kActionSendSharedTabGroupFeedback,
-           toolbar_ui_api::mojom::PinnedToolbarAction::
-               kSendSharedTabGroupFeedback},
           {kActionSidePanelShowGlic,
            toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowGlic},
       } {

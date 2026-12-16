@@ -100,7 +100,6 @@
 #include "chrome/browser/ui/tabs/saved_tab_groups/most_recent_shared_tab_update_store.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/session_service_tab_group_sync_observer.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/shared_tab_group_feedback_controller.h"
 #include "chrome/browser/ui/tabs/split_tab_highlight_controller.h"
 #include "chrome/browser/ui/tabs/split_view_cuj_controller.h"
 #include "chrome/browser/ui/tabs/split_view_iph_controller.h"
@@ -1119,13 +1118,6 @@ void BrowserWindowFeatures::InitPostWindowConstruction(
     if (browser->GetTabStripModel()->SupportsTabGroups() &&
         tab_groups::SavedTabGroupUtils::SupportsSharedTabGroups() &&
         tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile)) {
-      if (browser_view) {
-        shared_tab_group_feedback_controller_ =
-            GetUserDataFactory()
-                .CreateInstance<tab_groups::SharedTabGroupFeedbackController>(
-                    *browser, browser_view->browser());
-        shared_tab_group_feedback_controller_->Init();
-      }
       recent_activity_bubble_coordinator_ =
           GetUserDataFactory().CreateInstance<RecentActivityBubbleCoordinator>(
               *browser, browser);
@@ -1223,9 +1215,6 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
   split_tab_highlight_controller_.reset();
   sharing_window_controller_.reset();
   recent_activity_bubble_coordinator_.reset();
-  if (shared_tab_group_feedback_controller_) {
-    shared_tab_group_feedback_controller_->TearDown();
-  }
   omnibox_latency_tracker_.reset();
   memory_saver_opt_in_iph_controller_.reset();
   ios_promo_controller_.reset();

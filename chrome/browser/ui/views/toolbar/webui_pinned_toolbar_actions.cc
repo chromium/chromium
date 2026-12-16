@@ -807,10 +807,6 @@ void WebUIPinnedToolbarActions::HandleContextMenu(
       action_id = kActionSidePanelShowMerchantTrust;
       break;
     case toolbar_ui_api::mojom::ContextMenuType::
-        kPinnedActionSendSharedTabGroupFeedback:
-      action_id = kActionSendSharedTabGroupFeedback;
-      break;
-    case toolbar_ui_api::mojom::ContextMenuType::
         kPinnedActionShowAiOverlayDialog:
       action_id = kActionShowAiOverlayDialog;
       break;

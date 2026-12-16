@@ -826,7 +826,6 @@ WebUIToolbarUI::GetKnownElementIdentifiers() {
             kToolbarBackButtonElementId,
             kToolbarForwardButtonElementId,
             kToolbarOverflowButtonElementId,
-            kSharedTabGroupFeedbackElementId,
             kToolbarAppMenuButtonElementId,
             kPinnedToolbarActionShowSidePanelLensOverlayResultsElementId,
             kPinnedToolbarActionShowSidePanelBookmarksElementId,

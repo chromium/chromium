@@ -3871,7 +3871,7 @@ shown properly on the user-facing crash UI.
   <int value="6" label="SadTab Page"/>
   <int value="7" label="DEPRECATED: Supervised User Interstitial"/>
   <int value="8" label="Assistant"/>
-  <int value="9" label="Desktop Tab Groups"/>
+  <int value="9" label="DEPRECATED: Desktop Tab Groups"/>
   <int value="10" label="Media App"/>
   <int value="11" label="Help App"/>
   <int value="12" label="DEPRECATED: Kaleidoscope"/>

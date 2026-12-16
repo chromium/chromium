@@ -917,8 +917,6 @@ void WebUIToolbarWebView::HandleContextMenu(
     case toolbar_ui_api::mojom::ContextMenuType::
         kPinnedActionSidePanelShowMerchantTrust:
     case toolbar_ui_api::mojom::ContextMenuType::
-        kPinnedActionSendSharedTabGroupFeedback:
-    case toolbar_ui_api::mojom::ContextMenuType::
         kPinnedActionShowAiOverlayDialog:
     case toolbar_ui_api::mojom::ContextMenuType::kPinnedActionTtcToolbar:
     case toolbar_ui_api::mojom::ContextMenuType::

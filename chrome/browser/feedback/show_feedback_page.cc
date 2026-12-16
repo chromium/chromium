@@ -172,7 +172,6 @@ bool IsFromUserInteraction(feedback::FeedbackSource source) {
     case feedback::kFeedbackSourceBrowserCommand:
     case feedback::kFeedbackSourceConnectivityDiagnostics:
     case feedback::kFeedbackSourceContextualTasks:
-    case feedback::kFeedbackSourceDesktopTabGroups:
     case feedback::kFeedbackSourceCookieControls:
     case feedback::kFeedbackSourceNetworkHealthPage:
     case feedback::kFeedbackSourceMdSettingsAboutPage:

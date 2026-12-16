@@ -48,8 +48,6 @@ should be able to be added at any place in this file.
   <variant name=".kActionPrint" summary="Print action"/>
   <variant name=".kActionQrCodeGenerator" summary="QR code generator action"/>
   <variant name=".kActionRouteMedia" summary="Media router action"/>
-  <variant name=".kActionSendSharedTabGroupFeedback"
-      summary="Send shared tab group feedback action"/>
   <variant name=".kActionSendTabToSelf" summary="Send tab to self action"/>
   <variant name=".kActionShowAddressesBubbleOrPage"
       summary="Show addresses action"/>
@@ -972,8 +970,6 @@ should be able to be added at any place in this file.
       summary="For the intro of tab groups that default to saved."/>
   <variant name="_TabGroupsSharedTabChanged"
       summary="For the first time changing a shared tab group."/>
-  <variant name="_TabGroupsSharedTabFeedback"
-      summary="For the first time a shared tab becomes the active tab."/>
   <variant name="_TabGroupsSurface" summary="For tab group surface."/>
   <variant name="_TabGroupsSurfaceOnHide"
       summary="For tab group surface after hiding a tab group while on the
@@ -32711,8 +32707,6 @@ should be able to be added at any place in this file.
     <variant name=".PinnedTaskManagerButton"
         summary="Pinned task manager button"/>
     <variant name=".PinnedTtcButton" summary="Pinned TTC button"/>
-    <variant name=".SharedTabGroupFeedbackButton"
-        summary="Feedback button for the shared tab groups feature"/>
     <variant name=".ShowPerformanceSidePanelButton"
         summary="Show performance side panel button"/>
     <variant name=".SidePanelButton" summary="Side Panel button"/>

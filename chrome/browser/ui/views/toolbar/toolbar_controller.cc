@@ -265,7 +265,6 @@ std::string ToolbarController::GetActionNameFromElementIdentifier(
           {kActionGlicSmartSelectionToolbar, "PinnedGlicSmartSelectionButton"},
           {kActionSidePanelShowLensOverlayResults,
            "PinnedShowLensOverlayResultsSidePanelButton"},
-          {kActionSendSharedTabGroupFeedback, "SharedTabGroupFeedbackButton"},
           {kActionTabSearch, "PinnedTabSearchButton"},
           {kActionSidePanelShowGlic, "PinnedGlicButton"},
           {kActionSidePanelShowTabsFromOtherDevices,
