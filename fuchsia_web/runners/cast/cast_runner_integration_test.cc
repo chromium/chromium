@@ -1204,7 +1204,15 @@ TEST_F(CastRunnerIntegrationTest,
 
 // Verifies that starting a component fails if CORS exempt headers cannot be
 // fetched.
-TEST_F(CastRunnerIntegrationTest, MissingCorsExemptHeaderProvider) {
+// TODO(crbug.com/597638276): Flaky on Fuchsia arm64 when cast_runner exits
+// twice.
+#if defined(ARCH_CPU_ARM64)
+#define MAYBE_MissingCorsExemptHeaderProvider \
+  DISABLED_MissingCorsExemptHeaderProvider
+#else
+#define MAYBE_MissingCorsExemptHeaderProvider MissingCorsExemptHeaderProvider
+#endif
+TEST_F(CastRunnerIntegrationTest, MAYBE_MissingCorsExemptHeaderProvider) {
   // CastRunner is expected to exit when CorsExemptHeaderProvider is missing.
   ExpectAbnormalTermination("cast_runner");
 
