@@ -5,18 +5,61 @@
 #include "components/search_engines/search_engine_choice/choice_completion_metadata_store.h"
 
 #include <optional>
+#include <string>
+#include <string_view>
 
+#include "base/json/values_util.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/test/gmock_expected_support.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
+#include "base/values.h"
 #include "base/version.h"
 #include "base/version_info/version_info.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/regional_capabilities/program_settings.h"
+#include "components/search_engines/search_engine_choice/search_engine_choice_switches.h"
 #include "components/search_engines/search_engines_pref_names.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace search_engines {
+
+namespace {
+
+// Duplicated from choice_completion_metadata_store.cc to verify the persisted
+// pref name without exposing it outside the store.
+constexpr char kDefaultSearchProviderChoiceScreenCompletionMetadata[] =
+    "default_search_provider.choice_screen_completion_metadata";
+
+base::Time TruncateToSeconds(base::Time time) {
+  return base::Time::FromDeltaSinceWindowsEpoch(
+      base::Seconds(time.ToDeltaSinceWindowsEpoch().InSeconds()));
+}
+
+ChoiceCompletionMetadata MakeMetadata(regional_capabilities::Program program,
+                                      std::string_view version,
+                                      base::TimeDelta age) {
+  return {
+      .timestamp = TruncateToSeconds(base::Time::Now() - age),
+      .version = base::Version(version),
+      .serialized_program = regional_capabilities::SerializeProgram(program),
+  };
+}
+
+testing::Matcher<const ChoiceCompletionMetadata&> MatchesMetadata(
+    const ChoiceCompletionMetadata& expected) {
+  return testing::AllOf(
+      testing::Field(&ChoiceCompletionMetadata::serialized_program,
+                     expected.serialized_program),
+      testing::Field(&ChoiceCompletionMetadata::version, expected.version),
+      testing::Field(&ChoiceCompletionMetadata::timestamp,
+                     TruncateToSeconds(expected.timestamp)));
+}
+
+}  // namespace
 
 class ChoiceCompletionMetadataStoreTest : public ::testing::Test {
  public:
@@ -29,6 +72,18 @@ class ChoiceCompletionMetadataStoreTest : public ::testing::Test {
 
   PrefService* pref_service() { return &pref_service_; }
   ChoiceCompletionMetadataStore& store() { return store_; }
+
+  void SetLegacyCompletionPrefs(const ChoiceCompletionMetadata& metadata) {
+    pref_service()->SetInt64(
+        prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp,
+        metadata.timestamp.ToDeltaSinceWindowsEpoch().InSeconds());
+    pref_service()->SetString(
+        prefs::kDefaultSearchProviderChoiceScreenCompletionVersion,
+        metadata.version.GetString());
+    pref_service()->SetInteger(
+        prefs::kDefaultSearchProviderChoiceScreenCompletionProgram,
+        metadata.serialized_program);
+  }
 
  private:
   TestingPrefServiceSimple pref_service_;
@@ -231,6 +286,10 @@ TEST_F(ChoiceCompletionMetadataStoreTest, GetAllMetadata) {
 }
 
 TEST_F(ChoiceCompletionMetadataStoreTest, SetAllMetadata) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      switches::kRememberChoiceCompletionsInOtherRegions);
+
   // Assign the newest timestamp to the middle program in set order
   // (`kDefault` < `kTaiyaki` < `kWaffle`) so neither first-wins nor last-wins
   // selection passes.
@@ -302,6 +361,10 @@ TEST_F(ChoiceCompletionMetadataStoreTest, GetCompletionTimestamp) {
 }
 
 TEST_F(ChoiceCompletionMetadataStoreTest, GetLatestMetadata) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      switches::kRememberChoiceCompletionsInOtherRegions);
+
   ChoiceCompletionMetadataOrError absent = store().GetLatestMetadata();
   ASSERT_FALSE(absent.has_value());
   EXPECT_EQ(absent.error(), ChoiceCompletionMetadata::ParseError::kAbsent);
@@ -329,6 +392,330 @@ TEST_F(ChoiceCompletionMetadataStoreTest, GetLatestMetadata) {
   ASSERT_FALSE(invalid.has_value());
   EXPECT_EQ(invalid.error(),
             ChoiceCompletionMetadata::ParseError::kInvalidProgram);
+}
+
+TEST_F(ChoiceCompletionMetadataStoreTest,
+       RememberChoiceCompletions_LegacyFallbackAndLazyMigration) {
+  const ChoiceCompletionMetadata waffle = MakeMetadata(
+      regional_capabilities::Program::kWaffle, "1.0.0.0", base::Days(1));
+  const ChoiceCompletionMetadata scone = MakeMetadata(
+      regional_capabilities::Program::kScone, "2.0.0.0", base::Days(2));
+
+  // Pre-existing legacy completion stored only in flat prefs.
+  SetLegacyCompletionPrefs(waffle);
+
+  base::test::ScopedFeatureList scoped_feature_list{
+      switches::kRememberChoiceCompletionsInOtherRegions};
+
+  EXPECT_THAT(store().GetMetadataForProgram(waffle.serialized_program),
+              base::test::ValueIs(MatchesMetadata(waffle)));
+  EXPECT_THAT(
+      store().GetMetadataForProgram(scone.serialized_program),
+      base::test::ErrorIs(ChoiceCompletionMetadata::ParseError::kAbsent));
+
+  // Recording Scone lazily copies Waffle into the dictionary and dual-writes
+  // Scone to legacy flat prefs.
+  store().SetMetadata(scone);
+  EXPECT_THAT(store().GetMetadataForProgram(waffle.serialized_program),
+              base::test::ValueIs(MatchesMetadata(waffle)));
+  EXPECT_THAT(store().GetMetadataForProgram(scone.serialized_program),
+              base::test::ValueIs(MatchesMetadata(scone)));
+  EXPECT_THAT(store().GetAllMetadata(),
+              base::test::ValueIs(testing::UnorderedElementsAre(
+                  MatchesMetadata(waffle), MatchesMetadata(scone))));
+  EXPECT_THAT(store().GetLatestMetadata(),
+              base::test::ValueIs(MatchesMetadata(waffle)));
+  EXPECT_EQ(store().GetCompletionTimestamp(), waffle.timestamp);
+  EXPECT_EQ(pref_service()->GetInteger(
+                prefs::kDefaultSearchProviderChoiceScreenCompletionProgram),
+            scone.serialized_program);
+
+  // Updating an existing program entry in the dictionary preserves other
+  // programs' entries.
+  const ChoiceCompletionMetadata updated_waffle = MakeMetadata(
+      regional_capabilities::Program::kWaffle, "3.0.0.0", base::Hours(1));
+  store().SetMetadata(updated_waffle);
+  EXPECT_THAT(store().GetAllMetadata(),
+              base::test::ValueIs(testing::UnorderedElementsAre(
+                  MatchesMetadata(updated_waffle), MatchesMetadata(scone))));
+}
+
+TEST_F(ChoiceCompletionMetadataStoreTest,
+       RememberChoiceCompletions_LazyMigrationEdgeCases) {
+  base::test::ScopedFeatureList scoped_feature_list{
+      switches::kRememberChoiceCompletionsInOtherRegions};
+
+  const ChoiceCompletionMetadata old_waffle = MakeMetadata(
+      regional_capabilities::Program::kWaffle, "1.0.0.0", base::Days(3));
+  const ChoiceCompletionMetadata new_waffle = MakeMetadata(
+      regional_capabilities::Program::kWaffle, "2.0.0.0", base::Hours(1));
+
+  // Same-program legacy entry is replaced by the new write.
+  SetLegacyCompletionPrefs(old_waffle);
+  store().SetMetadata(new_waffle);
+  EXPECT_THAT(store().GetAllMetadata(),
+              base::test::ValueIs(
+                  testing::UnorderedElementsAre(MatchesMetadata(new_waffle))));
+
+  // Malformed legacy prefs with an empty dictionary are skipped on migration
+  // and overwritten with the new completion.
+  store().ClearAllMetadata();
+  pref_service()->SetInt64(
+      prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp,
+      old_waffle.timestamp.ToDeltaSinceWindowsEpoch().InSeconds());
+  ASSERT_THAT(store().GetAllMetadata(),
+              base::test::ErrorIs(
+                  ChoiceCompletionMetadata::ParseError::kMissingVersion));
+  const ChoiceCompletionMetadata scone = MakeMetadata(
+      regional_capabilities::Program::kScone, "3.0.0.0", base::Days(1));
+  store().SetMetadata(scone);
+  EXPECT_THAT(store().GetAllMetadata(),
+              base::test::ValueIs(
+                  testing::UnorderedElementsAre(MatchesMetadata(scone))));
+}
+
+TEST_F(ChoiceCompletionMetadataStoreTest,
+       RememberChoiceCompletions_DictIsAuthoritativeOverLegacy) {
+  base::test::ScopedFeatureList scoped_feature_list{
+      switches::kRememberChoiceCompletionsInOtherRegions};
+
+  const ChoiceCompletionMetadata waffle = MakeMetadata(
+      regional_capabilities::Program::kWaffle, "1.0.0.0", base::Days(2));
+  const ChoiceCompletionMetadata scone = MakeMetadata(
+      regional_capabilities::Program::kScone, "2.0.0.0", base::Days(1));
+  const ChoiceCompletionMetadata taiyaki = MakeMetadata(
+      regional_capabilities::Program::kTaiyaki, "3.0.0.0", base::Hours(2));
+
+  store().SetMetadata(waffle);
+  // Diverge legacy prefs from the dictionary; reads and subsequent writes must
+  // ignore legacy prefs once the dictionary is populated.
+  SetLegacyCompletionPrefs(scone);
+  EXPECT_THAT(
+      store().GetMetadataForProgram(scone.serialized_program),
+      base::test::ErrorIs(ChoiceCompletionMetadata::ParseError::kAbsent));
+  EXPECT_THAT(store().GetAllMetadata(),
+              base::test::ValueIs(
+                  testing::UnorderedElementsAre(MatchesMetadata(waffle))));
+
+  store().SetMetadata(taiyaki);
+  EXPECT_THAT(store().GetAllMetadata(),
+              base::test::ValueIs(testing::UnorderedElementsAre(
+                  MatchesMetadata(waffle), MatchesMetadata(taiyaki))));
+}
+
+TEST_F(ChoiceCompletionMetadataStoreTest,
+       RememberChoiceCompletions_BulkSetAllMetadataAndReplacement) {
+  base::test::ScopedFeatureList scoped_feature_list{
+      switches::kRememberChoiceCompletionsInOtherRegions};
+
+  // Assign the newest timestamp to the middle program in set order
+  // (`kTaiyaki` < `kWaffle` < `kScone`) so neither first-wins nor last-wins
+  // selection passes for the legacy dual-write.
+  const ChoiceCompletionMetadata taiyaki = MakeMetadata(
+      regional_capabilities::Program::kTaiyaki, "1.0.0.0", base::Days(3));
+  const ChoiceCompletionMetadata waffle = MakeMetadata(
+      regional_capabilities::Program::kWaffle, "2.0.0.0", base::Hours(1));
+  const ChoiceCompletionMetadata scone = MakeMetadata(
+      regional_capabilities::Program::kScone, "3.0.0.0", base::Days(1));
+
+  store().SetAllMetadata({taiyaki, waffle, scone});
+  EXPECT_THAT(store().GetAllMetadata(),
+              base::test::ValueIs(testing::UnorderedElementsAre(
+                  MatchesMetadata(taiyaki), MatchesMetadata(waffle),
+                  MatchesMetadata(scone))));
+  EXPECT_EQ(pref_service()->GetInteger(
+                prefs::kDefaultSearchProviderChoiceScreenCompletionProgram),
+            waffle.serialized_program);
+  EXPECT_EQ(pref_service()->GetString(
+                prefs::kDefaultSearchProviderChoiceScreenCompletionVersion),
+            waffle.version.GetString());
+
+  // Replacing with a different set removes previously stored programs.
+  const ChoiceCompletionMetadata taiyaki_updated = MakeMetadata(
+      regional_capabilities::Program::kTaiyaki, "4.0.0.0", base::Hours(2));
+  store().SetAllMetadata({taiyaki_updated});
+  EXPECT_THAT(store().GetAllMetadata(),
+              base::test::ValueIs(testing::UnorderedElementsAre(
+                  MatchesMetadata(taiyaki_updated))));
+  EXPECT_THAT(
+      store().GetMetadataForProgram(waffle.serialized_program),
+      base::test::ErrorIs(ChoiceCompletionMetadata::ParseError::kAbsent));
+
+  // Passing an empty set clears both dictionary and legacy completion prefs.
+  store().SetAllMetadata({});
+  EXPECT_FALSE(pref_service()->HasPrefPath(
+      kDefaultSearchProviderChoiceScreenCompletionMetadata));
+  EXPECT_FALSE(pref_service()->HasPrefPath(
+      prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp));
+  EXPECT_FALSE(pref_service()->HasPrefPath(
+      prefs::kDefaultSearchProviderChoiceScreenCompletionVersion));
+  EXPECT_FALSE(pref_service()->HasPrefPath(
+      prefs::kDefaultSearchProviderChoiceScreenCompletionProgram));
+  EXPECT_THAT(
+      store().GetAllMetadata(),
+      base::test::ErrorIs(ChoiceCompletionMetadata::ParseError::kAbsent));
+}
+
+TEST_F(ChoiceCompletionMetadataStoreTest,
+       RememberChoiceCompletions_RollbackToLegacy) {
+  const ChoiceCompletionMetadata waffle = MakeMetadata(
+      regional_capabilities::Program::kWaffle, "1.0.0.0", base::Days(1));
+  const ChoiceCompletionMetadata scone = MakeMetadata(
+      regional_capabilities::Program::kScone, "2.0.0.0", base::Days(2));
+
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      switches::kRememberChoiceCompletionsInOtherRegions);
+  store().SetMetadata(waffle);
+  store().SetMetadata(scone);
+
+  // Rolling back keeps the most recently written completion in legacy prefs.
+  scoped_feature_list.Reset();
+  scoped_feature_list.InitAndDisableFeature(
+      switches::kRememberChoiceCompletionsInOtherRegions);
+  EXPECT_THAT(store().GetMetadataForProgram(scone.serialized_program),
+              base::test::ValueIs(MatchesMetadata(scone)));
+  EXPECT_THAT(
+      store().GetMetadataForProgram(waffle.serialized_program),
+      base::test::ErrorIs(ChoiceCompletionMetadata::ParseError::kAbsent));
+}
+
+TEST_F(ChoiceCompletionMetadataStoreTest,
+       RememberChoiceCompletions_FlagDisabledWritesClearDict) {
+  const ChoiceCompletionMetadata waffle = MakeMetadata(
+      regional_capabilities::Program::kWaffle, "1.0.0.0", base::Days(1));
+  const ChoiceCompletionMetadata scone = MakeMetadata(
+      regional_capabilities::Program::kScone, "2.0.0.0", base::Days(2));
+  const ChoiceCompletionMetadata taiyaki = MakeMetadata(
+      regional_capabilities::Program::kTaiyaki, "3.0.0.0", base::Hours(2));
+
+  base::test::ScopedFeatureList scoped_feature_list;
+
+  // Non-empty `SetAllMetadata()` while disabled clears the dictionary pref and
+  // persists only the newest record to legacy prefs.
+  scoped_feature_list.InitAndEnableFeature(
+      switches::kRememberChoiceCompletionsInOtherRegions);
+  store().SetMetadata(waffle);
+  ASSERT_TRUE(pref_service()->HasPrefPath(
+      kDefaultSearchProviderChoiceScreenCompletionMetadata));
+  scoped_feature_list.Reset();
+  scoped_feature_list.InitAndDisableFeature(
+      switches::kRememberChoiceCompletionsInOtherRegions);
+  store().SetAllMetadata({scone, taiyaki});
+  EXPECT_FALSE(pref_service()->HasPrefPath(
+      kDefaultSearchProviderChoiceScreenCompletionMetadata));
+  scoped_feature_list.Reset();
+  scoped_feature_list.InitAndEnableFeature(
+      switches::kRememberChoiceCompletionsInOtherRegions);
+  EXPECT_THAT(store().GetAllMetadata(),
+              base::test::ValueIs(
+                  testing::UnorderedElementsAre(MatchesMetadata(taiyaki))));
+
+  // `SetMetadata()` while disabled clears a populated dictionary pref so
+  // re-enabling reads only the newly persisted legacy record.
+  store().SetMetadata(waffle);
+  ASSERT_TRUE(pref_service()->HasPrefPath(
+      kDefaultSearchProviderChoiceScreenCompletionMetadata));
+  scoped_feature_list.Reset();
+  scoped_feature_list.InitAndDisableFeature(
+      switches::kRememberChoiceCompletionsInOtherRegions);
+  store().SetMetadata(scone);
+  EXPECT_FALSE(pref_service()->HasPrefPath(
+      kDefaultSearchProviderChoiceScreenCompletionMetadata));
+  scoped_feature_list.Reset();
+  scoped_feature_list.InitAndEnableFeature(
+      switches::kRememberChoiceCompletionsInOtherRegions);
+  EXPECT_THAT(store().GetAllMetadata(),
+              base::test::ValueIs(
+                  testing::UnorderedElementsAre(MatchesMetadata(scone))));
+
+  // Clearing with an empty set while disabled clears both dictionary and legacy
+  // prefs.
+  store().SetMetadata(waffle);
+  ASSERT_TRUE(pref_service()->HasPrefPath(
+      kDefaultSearchProviderChoiceScreenCompletionMetadata));
+  scoped_feature_list.Reset();
+  scoped_feature_list.InitAndDisableFeature(
+      switches::kRememberChoiceCompletionsInOtherRegions);
+  store().SetAllMetadata({});
+  EXPECT_FALSE(pref_service()->HasPrefPath(
+      kDefaultSearchProviderChoiceScreenCompletionMetadata));
+  EXPECT_FALSE(pref_service()->HasPrefPath(
+      prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp));
+  EXPECT_FALSE(pref_service()->HasPrefPath(
+      prefs::kDefaultSearchProviderChoiceScreenCompletionVersion));
+  EXPECT_FALSE(pref_service()->HasPrefPath(
+      prefs::kDefaultSearchProviderChoiceScreenCompletionProgram));
+}
+
+TEST_F(ChoiceCompletionMetadataStoreTest,
+       RememberChoiceCompletions_DictParseErrors) {
+  base::test::ScopedFeatureList scoped_feature_list{
+      switches::kRememberChoiceCompletionsInOtherRegions};
+  const std::string valid_version = version_info::GetVersion().GetString();
+  const base::Value valid_timestamp = base::Int64ToValue(
+      base::Time::Now().ToDeltaSinceWindowsEpoch().InSeconds());
+  const int waffle_program = regional_capabilities::SerializeProgram(
+      regional_capabilities::Program::kWaffle);
+  const std::string waffle_key = base::NumberToString(waffle_program);
+  const std::string scone_key =
+      base::NumberToString(regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kScone));
+
+  struct ErrorCase {
+    std::string label;
+    base::DictValue dict;
+    ChoiceCompletionMetadata::ParseError expected_error;
+  };
+  auto make_valid_entry = [&]() {
+    return base::DictValue()
+        .Set("version", valid_version)
+        .Set("timestamp", valid_timestamp.Clone());
+  };
+
+  ErrorCase cases[] = {
+      {"unknown_program_id", base::DictValue().Set("999", make_valid_entry()),
+       ChoiceCompletionMetadata::ParseError::kInvalidProgram},
+      {"non_numeric_key",
+       base::DictValue().Set("not_a_number", make_valid_entry()),
+       ChoiceCompletionMetadata::ParseError::kInvalidProgram},
+      {"leading_plus_key",
+       base::DictValue().Set("+" + waffle_key, make_valid_entry()),
+       ChoiceCompletionMetadata::ParseError::kInvalidProgram},
+      {"leading_zero_key",
+       base::DictValue().Set("0" + waffle_key, make_valid_entry()),
+       ChoiceCompletionMetadata::ParseError::kInvalidProgram},
+      {"non_dict_entry", base::DictValue().Set(waffle_key, base::Value(42)),
+       ChoiceCompletionMetadata::ParseError::kInvalidProgram},
+      {"missing_version", base::DictValue().Set(waffle_key, base::DictValue()),
+       ChoiceCompletionMetadata::ParseError::kMissingVersion},
+      {"missing_timestamp",
+       base::DictValue().Set(waffle_key,
+                             base::DictValue().Set("version", valid_version)),
+       ChoiceCompletionMetadata::ParseError::kMissingTimestamp},
+      {"non_int64_timestamp",
+       base::DictValue().Set(waffle_key,
+                             base::DictValue()
+                                 .Set("version", valid_version)
+                                 .Set("timestamp", "not_a_timestamp")),
+       ChoiceCompletionMetadata::ParseError::kMissingTimestamp},
+      {"valid_entry_with_malformed_sibling",
+       base::DictValue()
+           .Set(waffle_key, make_valid_entry())
+           .Set(scone_key, base::Value(42)),
+       ChoiceCompletionMetadata::ParseError::kInvalidProgram},
+  };
+
+  for (const ErrorCase& test_case : cases) {
+    SCOPED_TRACE(test_case.label);
+    pref_service()->SetDict(
+        kDefaultSearchProviderChoiceScreenCompletionMetadata,
+        test_case.dict.Clone());
+    EXPECT_THAT(store().GetAllMetadata(),
+                base::test::ErrorIs(test_case.expected_error));
+    EXPECT_THAT(store().GetMetadataForProgram(waffle_program),
+                base::test::ErrorIs(test_case.expected_error));
+  }
 }
 
 }  // namespace search_engines

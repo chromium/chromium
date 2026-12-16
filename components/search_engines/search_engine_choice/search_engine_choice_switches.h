@@ -28,6 +28,11 @@ COMPONENT_EXPORT(SEARCH_ENGINE_CHOICE_SWITCHES)
 BASE_DECLARE_FEATURE(kSearchSettingsWithMoreEngines);
 #endif
 
+// Remembers search engine choice screen completions per regional program so
+// returning to a previously completed region does not re-prompt.
+COMPONENT_EXPORT(SEARCH_ENGINE_CHOICE_SWITCHES)
+BASE_DECLARE_FEATURE(kRememberChoiceCompletionsInOtherRegions);
+
 }  // namespace switches
 
 #endif  // COMPONENTS_SEARCH_ENGINES_SEARCH_ENGINE_CHOICE_SEARCH_ENGINE_CHOICE_SWITCHES_H_

@@ -10,21 +10,41 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
+#include "base/check.h"
 #include "base/check_deref.h"
+#include "base/feature_list.h"
+#include "base/json/values_util.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
+#include "base/values.h"
 #include "base/version.h"
 #include "base/version_info/version_info.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
+#include "components/prefs/scoped_user_pref_update.h"
 #include "components/regional_capabilities/program_settings.h"
 #include "components/regional_capabilities/regional_capabilities_service.h"
+#include "components/search_engines/search_engine_choice/search_engine_choice_switches.h"
 #include "components/search_engines/search_engines_pref_names.h"
 
 namespace search_engines {
 
 namespace {
+
+// Per-program choice screen completion metadata stored as a dictionary mapping
+// stringified `regional_capabilities::Program` values to dictionaries with
+// `"timestamp"` (Windows-epoch seconds, as a string-encoded int64; see
+// `base::Int64ToValue()`) and `"version"` (Chrome version string) entries.
+constexpr char kDefaultSearchProviderChoiceScreenCompletionMetadata[] =
+    "default_search_provider.choice_screen_completion_metadata";
+
+// Serialization keys for `kDefaultSearchProviderChoiceScreenCompletionMetadata`
+// entries.
+constexpr char kCompletionTimestampKey[] = "timestamp";
+constexpr char kCompletionVersionKey[] = "version";
 
 // Returns a serialised program from the given `preference`, or `std::nullopt`
 // if the preference is not a valid program.
@@ -112,6 +132,52 @@ ChoiceCompletionMetadataOrError GetLegacyMetadataFromPrefs(
       SerializedProgramFromPreference(CHECK_DEREF(prefs.FindPreference(
           prefs::kDefaultSearchProviderChoiceScreenCompletionProgram))));
 }
+
+base::DictValue ToMetadataDict(const ChoiceCompletionMetadata& metadata) {
+  return base::DictValue()
+      .Set(kCompletionTimestampKey,
+           base::Int64ToValue(
+               metadata.timestamp.ToDeltaSinceWindowsEpoch().InSeconds()))
+      .Set(kCompletionVersionKey, metadata.version.GetString());
+}
+
+ChoiceCompletionMetadataOrError ParseChoiceCompletionEntry(
+    std::string_view program_key,
+    const base::Value& entry_value) {
+  int serialized_program = 0;
+  // Reject non-canonical keys (e.g. "+3", "03") that `base::StringToInt()`
+  // accepts so keys match `base::NumberToString()` writes and cannot duplicate
+  // a program.
+  if (!base::StringToInt(program_key, &serialized_program) ||
+      base::NumberToString(serialized_program) != program_key ||
+      !regional_capabilities::IsValidSerializedProgram(serialized_program)) {
+    return base::unexpected(
+        ChoiceCompletionMetadata::ParseError::kInvalidProgram);
+  }
+
+  const base::DictValue* entry_dict = entry_value.GetIfDict();
+  if (!entry_dict) {
+    // Non-dict entries map to `SearchEngineChoiceWipeReason::kInvalidMetadata`
+    // via `kInvalidProgram`.
+    return base::unexpected(
+        ChoiceCompletionMetadata::ParseError::kInvalidProgram);
+  }
+
+  return ValidateChoiceCompletionFields(
+      entry_dict->FindStr(kCompletionVersionKey),
+      base::ValueToInt64(entry_dict->Find(kCompletionTimestampKey)),
+      serialized_program);
+}
+
+void SetLegacyMetadataInPrefs(PrefService& prefs,
+                              const ChoiceCompletionMetadata& metadata) {
+  prefs.SetInt64(prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp,
+                 metadata.timestamp.ToDeltaSinceWindowsEpoch().InSeconds());
+  prefs.SetString(prefs::kDefaultSearchProviderChoiceScreenCompletionVersion,
+                  metadata.version.GetString());
+  prefs.SetInteger(prefs::kDefaultSearchProviderChoiceScreenCompletionProgram,
+                   metadata.serialized_program);
+}
 }  // namespace
 
 ChoiceCompletionMetadata CreateChoiceCompletionMetadataWithProgram(
@@ -146,6 +212,8 @@ void ChoiceCompletionMetadataStore::RegisterProfilePrefs(
       std::string());
   registry->RegisterIntegerPref(
       prefs::kDefaultSearchProviderChoiceScreenCompletionProgram, 0);
+  registry->RegisterDictionaryPref(
+      kDefaultSearchProviderChoiceScreenCompletionMetadata);
 }
 
 ChoiceCompletionMetadataOrError
@@ -173,6 +241,25 @@ ChoiceCompletionMetadataStore::GetMetadataForActiveProgram(
 
 ChoiceCompletionMetadataSetOrError
 ChoiceCompletionMetadataStore::GetAllMetadata() const {
+  if (base::FeatureList::IsEnabled(
+          switches::kRememberChoiceCompletionsInOtherRegions)) {
+    const base::DictValue& metadata_dict =
+        prefs_->GetDict(kDefaultSearchProviderChoiceScreenCompletionMetadata);
+    if (!metadata_dict.empty()) {
+      std::vector<ChoiceCompletionMetadata> records;
+      records.reserve(metadata_dict.size());
+      for (const auto [program_key, entry_value] : metadata_dict) {
+        ChoiceCompletionMetadataOrError entry =
+            ParseChoiceCompletionEntry(program_key, entry_value);
+        if (!entry.has_value()) {
+          return base::unexpected(entry.error());
+        }
+        records.push_back(*std::move(entry));
+      }
+      return ChoiceCompletionMetadataSet(std::move(records));
+    }
+  }
+
   ChoiceCompletionMetadataOrError legacy = GetLegacyMetadataFromPrefs(*prefs_);
   if (!legacy.has_value()) {
     return base::unexpected(legacy.error());
@@ -194,12 +281,34 @@ ChoiceCompletionMetadataStore::GetLatestMetadata() const {
 
 void ChoiceCompletionMetadataStore::SetMetadata(
     const ChoiceCompletionMetadata& metadata) {
-  prefs_->SetInt64(prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp,
-                   metadata.timestamp.ToDeltaSinceWindowsEpoch().InSeconds());
-  prefs_->SetString(prefs::kDefaultSearchProviderChoiceScreenCompletionVersion,
-                    metadata.version.GetString());
-  prefs_->SetInteger(prefs::kDefaultSearchProviderChoiceScreenCompletionProgram,
-                     metadata.serialized_program);
+  CHECK(regional_capabilities::IsValidSerializedProgram(
+      metadata.serialized_program));
+
+  if (base::FeatureList::IsEnabled(
+          switches::kRememberChoiceCompletionsInOtherRegions)) {
+    ScopedDictPrefUpdate update(
+        *prefs_, kDefaultSearchProviderChoiceScreenCompletionMetadata);
+    if (update->empty()) {
+      // Lazily migrate a pre-flag completion into the dictionary before
+      // overwriting the legacy flat prefs below (e.g. a user who completed
+      // Waffle before the flag enabled and now completes Scone).
+      if (ChoiceCompletionMetadataOrError legacy =
+              GetLegacyMetadataFromPrefs(*prefs_);
+          legacy.has_value()) {
+        update->Set(base::NumberToString(legacy->serialized_program),
+                    ToMetadataDict(*legacy));
+      }
+    }
+    update->Set(base::NumberToString(metadata.serialized_program),
+                ToMetadataDict(metadata));
+  } else {
+    prefs_->ClearPref(kDefaultSearchProviderChoiceScreenCompletionMetadata);
+  }
+
+  // Always keep legacy flat prefs updated with the latest completion so
+  // rolling back the feature does not re-prompt users in that completion's
+  // program.
+  SetLegacyMetadataInPrefs(*prefs_, metadata);
 }
 
 void ChoiceCompletionMetadataStore::SetAllMetadata(
@@ -209,8 +318,30 @@ void ChoiceCompletionMetadataStore::SetAllMetadata(
     return;
   }
 
-  SetMetadata(*std::ranges::max_element(metadata_records, /*comp=*/{},
-                                        &ChoiceCompletionMetadata::timestamp));
+  for (const ChoiceCompletionMetadata& metadata : metadata_records) {
+    CHECK(regional_capabilities::IsValidSerializedProgram(
+        metadata.serialized_program));
+  }
+
+  if (base::FeatureList::IsEnabled(
+          switches::kRememberChoiceCompletionsInOtherRegions)) {
+    base::DictValue metadata_dict;
+    for (const ChoiceCompletionMetadata& metadata : metadata_records) {
+      metadata_dict.Set(base::NumberToString(metadata.serialized_program),
+                        ToMetadataDict(metadata));
+    }
+    prefs_->SetDict(kDefaultSearchProviderChoiceScreenCompletionMetadata,
+                    std::move(metadata_dict));
+  } else {
+    prefs_->ClearPref(kDefaultSearchProviderChoiceScreenCompletionMetadata);
+  }
+
+  // Always keep legacy flat prefs updated with the latest completion so
+  // rolling back the feature does not re-prompt users in that completion's
+  // program.
+  SetLegacyMetadataInPrefs(
+      *prefs_, *std::ranges::max_element(metadata_records, /*comp=*/{},
+                                         &ChoiceCompletionMetadata::timestamp));
 }
 
 void ChoiceCompletionMetadataStore::ClearAllMetadata() {
@@ -218,6 +349,7 @@ void ChoiceCompletionMetadataStore::ClearAllMetadata() {
       prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp);
   prefs_->ClearPref(prefs::kDefaultSearchProviderChoiceScreenCompletionVersion);
   prefs_->ClearPref(prefs::kDefaultSearchProviderChoiceScreenCompletionProgram);
+  prefs_->ClearPref(kDefaultSearchProviderChoiceScreenCompletionMetadata);
 }
 
 std::optional<base::Time>

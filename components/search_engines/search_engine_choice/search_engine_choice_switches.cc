@@ -20,4 +20,7 @@ BASE_FEATURE(kChoiceScreenEligibilityCheckManagementStatus,
 BASE_FEATURE(kSearchSettingsWithMoreEngines, base::FEATURE_ENABLED_BY_DEFAULT);
 #endif
 
+BASE_FEATURE(kRememberChoiceCompletionsInOtherRegions,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace switches

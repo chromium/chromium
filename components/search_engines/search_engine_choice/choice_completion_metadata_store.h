@@ -84,9 +84,6 @@ ChoiceCompletionMetadata CreateChoiceCompletionMetadataForCurrentState(
 // Manages reading and writing search engine choice completion metadata stored
 // in profile prefs.
 //
-// Only one completion record is persisted for now.
-// TODO(crbug.com/593409565): Persist one record per choice program.
-//
 // This class is a stateless wrapper around a non-owning `PrefService`
 // reference and is safe to instantiate ad hoc alongside the instance owned by
 // `SearchEngineChoiceService`. It must not cache pref values: other instances
@@ -122,7 +119,9 @@ class ChoiceCompletionMetadataStore {
 
   // Returns all valid persisted completion records (guaranteed non-empty),
   // `ParseError::kAbsent` if none exist, or the first `ParseError` if any
-  // record is malformed.
+  // record is malformed. When `kRememberChoiceCompletionsInOtherRegions` is
+  // enabled and the dictionary pref is non-empty, reads only from the
+  // dictionary pref; otherwise reads legacy flat prefs.
   ChoiceCompletionMetadataSetOrError GetAllMetadata() const;
 
   // Returns the valid persisted completion record with the latest `timestamp`,
@@ -130,12 +129,22 @@ class ChoiceCompletionMetadataStore {
   // record is malformed.
   ChoiceCompletionMetadataOrError GetLatestMetadata() const;
 
-  // Persists `metadata`, overwriting any existing completion record.
+  // Persists `metadata` to prefs. When
+  // `kRememberChoiceCompletionsInOtherRegions` is enabled, creates or updates
+  // that program's entry in the dictionary pref (lazily migrating any valid
+  // legacy flat-pref record when the dictionary is empty) while keeping legacy
+  // flat prefs updated with `metadata`; otherwise clears the dictionary pref
+  // and writes only legacy flat prefs. `metadata.serialized_program` must be a
+  // valid program.
   void SetMetadata(const ChoiceCompletionMetadata& metadata);
 
   // Replaces all persisted completion records with `metadata_records`, or
-  // clears them if `metadata_records` is empty. Only the record with the latest
-  // `timestamp` is kept for now.
+  // clears them if `metadata_records` is empty. When
+  // `kRememberChoiceCompletionsInOtherRegions` is enabled, replaces the
+  // dictionary pref with `metadata_records` and writes the latest record to
+  // legacy flat prefs; otherwise clears the dictionary pref and persists only
+  // the latest record to legacy flat prefs. Every record's `serialized_program`
+  // must be a valid program.
   void SetAllMetadata(const ChoiceCompletionMetadataSet& metadata_records);
 
   // Clears all persisted completion records.
