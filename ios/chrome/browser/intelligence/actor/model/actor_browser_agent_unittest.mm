@@ -283,8 +283,7 @@ class ActorBrowserAgentTaskTest : public ActorBrowserAgentTest {
     const actor::ActorTaskId task_id =
         actor_service_->CreateTask(actor::ActorTaskOptions(
             "Test Task",
-            actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest,
-                                  /*id=*/std::nullopt),
+            actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest),
             policy_checker_.GetWeakPtr()));
     actor_service_->AddControlledWebState(task_id, web_state);
     EXPECT_TRUE(base::test::RunUntil([&]() {

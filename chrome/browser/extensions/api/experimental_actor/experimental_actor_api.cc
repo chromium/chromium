@@ -167,8 +167,7 @@ ExperimentalActorCreateTaskFunction::~ExperimentalActorCreateTaskFunction() =
 ExtensionFunction::ResponseAction ExperimentalActorCreateTaskFunction::Run() {
   auto* actor_service = actor::ActorKeyedService::Get(browser_context());
   actor::TaskId task_id = actor_service->CreateTask(
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kExperimentalActor,
-                            /*id=*/std::nullopt),
+      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kExperimentalActor),
       actor::GetNullEnterprisePolicyChecker());
 
   return RespondNow(ArgumentList(

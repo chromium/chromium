@@ -330,18 +330,22 @@ TEST_F(ActorKeyedServiceTest, PausedTaskTabs) {
 
 TEST_F(ActorKeyedServiceTest, SetsTaskSourceInfo) {
   auto* actor_service = ActorKeyedService::Get(profile());
-  const TaskSourceInfo::SourceDefinedId kId1 = "task1id";
-  const TaskSourceInfo::SourceDefinedId kId2 = "task2id";
+  const TaskSourceInfo::Conversation kConversation1{
+      TaskSourceInfo::Conversation::Provider::kGemini, "conv1"};
+  const TaskSourceInfo::Conversation kConversation2{
+      TaskSourceInfo::Conversation::Provider::kGemini, "conv2"};
 
   TaskId task1 = actor_service->CreateTaskWithOptions(
-      TaskSourceInfo(TaskSourceInfo::Client::kTest, kId1),
+      TaskSourceInfo(TaskSourceInfo::Client::kTest, kConversation1),
       NoEnterprisePolicyChecker(), ui_state_manager());
   TaskId task2 = actor_service->CreateTaskWithOptions(
-      TaskSourceInfo(TaskSourceInfo::Client::kTest, kId2),
+      TaskSourceInfo(TaskSourceInfo::Client::kTest, kConversation2),
       NoEnterprisePolicyChecker(), ui_state_manager());
 
-  EXPECT_EQ(actor_service->GetTask(task1)->source_info().id, kId1);
-  EXPECT_EQ(actor_service->GetTask(task2)->source_info().id, kId2);
+  EXPECT_EQ(actor_service->GetTask(task1)->source_info().conversation,
+            kConversation1);
+  EXPECT_EQ(actor_service->GetTask(task2)->source_info().conversation,
+            kConversation2);
 }
 
 // Tests that GetActiveTasks() can be called from a TaskStateChangedCallback

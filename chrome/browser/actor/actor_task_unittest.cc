@@ -70,7 +70,7 @@ using ActuationTurnMetadata = Step::ActuationTurnMetadata;
 constexpr char kFlowSessionId[] = "actor-task-session";
 
 TaskSourceInfo BrowserActuatorSource() {
-  return TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator, std::nullopt);
+  return TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator);
 }
 
 // Records `OnTaskTakenOver()` calls.
@@ -449,17 +449,6 @@ TEST_F(ActorTaskTest, BasicGetters) {
   EXPECT_EQ(task_->get_task_duration(), ActorTask::TaskDuration::kDefault);
   EXPECT_TRUE(task_->GetEndTime().is_null());
   EXPECT_NE(task_->GetWeakPtr(), nullptr);
-}
-
-TEST_F(ActorTaskTest, SetSourceIdBackfillsSourceInfo) {
-  EXPECT_FALSE(task_->source_info().id.has_value());
-
-  task_->SetSourceId("initial-id");
-  EXPECT_EQ(task_->source_info().id, "initial-id");
-
-  // Idempotent backfill with the same ID succeeds.
-  task_->SetSourceId("initial-id");
-  EXPECT_EQ(task_->source_info().id, "initial-id");
 }
 
 TEST_F(ActorTaskTest, SetConversationPopulatesConversationWhenUnset) {
@@ -2406,8 +2395,8 @@ TEST_F(ActorTaskFlowLoggingTest, NonBrowserActuatorTaskHasNoFlowLogger) {
   for (TaskSourceInfo::Client client :
        {TaskSourceInfo::Client::kGlic, TaskSourceInfo::Client::kTtc,
         TaskSourceInfo::Client::kTest}) {
-    ActorTask& task = CreateTaskWithFlowLogging(TaskSourceInfo(client, "id"),
-                                                recorder.GetSink());
+    ActorTask& task =
+        CreateTaskWithFlowLogging(TaskSourceInfo(client), recorder.GetSink());
     EXPECT_EQ(task.flow_logger(), nullptr);
     ActorKeyedService::Get(profile_.get())
         ->StopTask(task.id(), ActorTask::StoppedReason::kTaskComplete);

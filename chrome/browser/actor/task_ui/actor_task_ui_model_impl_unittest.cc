@@ -137,7 +137,7 @@ class ActorTaskUiModelImplTest : public testing::Test {
       TaskSourceInfo::Client client = TaskSourceInfo::Client::kBrowserActuator,
       std::optional<ActorTaskOptions> options = std::nullopt) {
     return *service().GetTask(service().CreateTaskForTesting(
-        TaskSourceInfo(client, /*id=*/std::nullopt), std::move(options)));
+        TaskSourceInfo(client), std::move(options)));
   }
 
   // Creates a task that has started acting, so that it can be interrupted.

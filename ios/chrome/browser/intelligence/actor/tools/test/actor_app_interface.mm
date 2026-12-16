@@ -149,8 +149,7 @@ autofill::AutofillDriverIOS* GetMainFrameAutofillDriver() {
 
   actor::ActorTaskId task_id = service->CreateTask(actor::ActorTaskOptions(
       "EG Test Task",
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest,
-                            /*id=*/std::nullopt),
+      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest),
       GetPolicyChecker()));
   GetCreatedTaskIds().push_back(task_id);
   service->SetTaskInterventionDelegate(task_id, GetTestInterventionDelegate());
@@ -202,8 +201,7 @@ autofill::AutofillDriverIOS* GetMainFrameAutofillDriver() {
 
   actor::ActorTaskId task_id = service->CreateTask(actor::ActorTaskOptions(
       "EG Test Tasks",
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest,
-                            /*id=*/std::nullopt),
+      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest),
       GetPolicyChecker()));
   GetCreatedTaskIds().push_back(task_id);
   service->SetTaskInterventionDelegate(task_id, GetTestInterventionDelegate());

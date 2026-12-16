@@ -49,8 +49,7 @@ struct ToolResultWithLatencyInfo;
 // void MyClient::RunActions(optimization_guide::proto::Actions actions,
 //                           int32_t tab_id) {
 //   actor::TaskSourceInfo source_info(
-//       actor::TaskSourceInfo::Client::kContextualTasks,
-//       "my-session-id");
+//       actor::TaskSourceInfo::Client::kContextualTasks);
 //
 //   actions_runner_ = std::make_unique<actor::ActorActionsRunner>(
 //       *profile_, std::move(source_info), std::move(actions),

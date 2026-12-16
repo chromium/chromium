@@ -265,7 +265,7 @@ TaskSourceInfo BuildTaskSourceInfo(const proto::StartTaskRequest& request) {
           conversation_context.gemini().conversation_id();
       if (!conversation_id.empty()) {
         return TaskSourceInfo(
-            TaskSourceInfo::Client::kBrowserActuator, /*id=*/std::nullopt,
+            TaskSourceInfo::Client::kBrowserActuator,
             TaskSourceInfo::Conversation{
                 TaskSourceInfo::Conversation::Provider::kGemini,
                 conversation_id});
@@ -275,8 +275,7 @@ TaskSourceInfo BuildTaskSourceInfo(const proto::StartTaskRequest& request) {
     case proto::ConversationContext::SOURCE_NOT_SET:
       break;
   }
-  return TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator,
-                        /*id=*/std::nullopt);
+  return TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator);
 }
 
 }  // namespace

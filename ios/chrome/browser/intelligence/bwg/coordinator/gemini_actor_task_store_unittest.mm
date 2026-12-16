@@ -153,8 +153,7 @@ constexpr char kTakeoverMessage[] = "Enter payment details";
 
 // Returns the provenance attributed to tasks created by these tests.
 actor::TaskSourceInfo TestSource() {
-  return actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest,
-                               /*id=*/std::nullopt);
+  return actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest);
 }
 
 // Creates an ActorFormSuggestion with password credentials for testing.

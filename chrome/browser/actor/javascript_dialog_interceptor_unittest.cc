@@ -410,9 +410,9 @@ TEST_F(JavaScriptDialogInterceptorTest,
                 headless_contents),
             nullptr);
 
-  const TaskId task_id = actor_service->CreateTask(
-      TaskSourceInfo(TaskSourceInfo::Client::kTest, "test_session"),
-      GetNullEnterprisePolicyChecker());
+  const TaskId task_id =
+      actor_service->CreateTask(TaskSourceInfo(TaskSourceInfo::Client::kTest),
+                                GetNullEnterprisePolicyChecker());
   ActorTask* task = actor_service->GetTask(task_id);
   ASSERT_TRUE(task);
 
@@ -493,9 +493,9 @@ TEST_F(JavaScriptDialogInterceptorTest,
     content::WebContents* headless_contents = handle.Get()->GetWebContents();
     ASSERT_TRUE(headless_contents);
 
-    const TaskId task_id = actor_service->CreateTask(
-        TaskSourceInfo(TaskSourceInfo::Client::kTest, "test_session"),
-        GetNullEnterprisePolicyChecker());
+    const TaskId task_id =
+        actor_service->CreateTask(TaskSourceInfo(TaskSourceInfo::Client::kTest),
+                                  GetNullEnterprisePolicyChecker());
     ActorTask* task = actor_service->GetTask(task_id);
     ASSERT_TRUE(task);
 
@@ -540,9 +540,9 @@ TEST_F(JavaScriptDialogInterceptorTest,
     content::NavigationSimulator::NavigateAndCommitFromBrowser(
         headless_contents, GURL("https://example.com/initial"));
 
-    const TaskId task_id = actor_service->CreateTask(
-        TaskSourceInfo(TaskSourceInfo::Client::kTest, "test_session"),
-        GetNullEnterprisePolicyChecker());
+    const TaskId task_id =
+        actor_service->CreateTask(TaskSourceInfo(TaskSourceInfo::Client::kTest),
+                                  GetNullEnterprisePolicyChecker());
     ActorTask* task = actor_service->GetTask(task_id);
     ASSERT_TRUE(task);
 
@@ -614,12 +614,12 @@ TEST_F(JavaScriptDialogInterceptorTest,
     content::WebContents* contents = handle.Get()->GetWebContents();
     ASSERT_TRUE(contents);
 
-    const TaskId task_a_id = actor_service->CreateTask(
-        TaskSourceInfo(TaskSourceInfo::Client::kTest, "task_a"),
-        GetNullEnterprisePolicyChecker());
-    const TaskId task_b_id = actor_service->CreateTask(
-        TaskSourceInfo(TaskSourceInfo::Client::kTest, "task_b"),
-        GetNullEnterprisePolicyChecker());
+    const TaskId task_a_id =
+        actor_service->CreateTask(TaskSourceInfo(TaskSourceInfo::Client::kTest),
+                                  GetNullEnterprisePolicyChecker());
+    const TaskId task_b_id =
+        actor_service->CreateTask(TaskSourceInfo(TaskSourceInfo::Client::kTest),
+                                  GetNullEnterprisePolicyChecker());
     ActorTask* task_a = actor_service->GetTask(task_a_id);
     ActorTask* task_b = actor_service->GetTask(task_b_id);
     ASSERT_TRUE(task_a);
@@ -663,9 +663,9 @@ TEST_F(JavaScriptDialogInterceptorTest,
     content::NavigationSimulator::NavigateAndCommitFromBrowser(
         contents2, GURL("https://example.com/surface2"));
 
-    const TaskId task_id = actor_service->CreateTask(
-        TaskSourceInfo(TaskSourceInfo::Client::kTest, "same_task"),
-        GetNullEnterprisePolicyChecker());
+    const TaskId task_id =
+        actor_service->CreateTask(TaskSourceInfo(TaskSourceInfo::Client::kTest),
+                                  GetNullEnterprisePolicyChecker());
     ActorTask* task = actor_service->GetTask(task_id);
     ASSERT_TRUE(task);
 
@@ -708,12 +708,12 @@ TEST_F(JavaScriptDialogInterceptorTest,
     content::NavigationSimulator::NavigateAndCommitFromBrowser(
         contents, GURL("https://example.com/initial"));
 
-    const TaskId task_a_id = actor_service->CreateTask(
-        TaskSourceInfo(TaskSourceInfo::Client::kTest, "active_task"),
-        GetNullEnterprisePolicyChecker());
-    const TaskId task_b_id = actor_service->CreateTask(
-        TaskSourceInfo(TaskSourceInfo::Client::kTest, "other_task"),
-        GetNullEnterprisePolicyChecker());
+    const TaskId task_a_id =
+        actor_service->CreateTask(TaskSourceInfo(TaskSourceInfo::Client::kTest),
+                                  GetNullEnterprisePolicyChecker());
+    const TaskId task_b_id =
+        actor_service->CreateTask(TaskSourceInfo(TaskSourceInfo::Client::kTest),
+                                  GetNullEnterprisePolicyChecker());
     ActorTask* task_a = actor_service->GetTask(task_a_id);
     ActorTask* task_b = actor_service->GetTask(task_b_id);
     ASSERT_TRUE(task_a);
@@ -1072,9 +1072,9 @@ TEST_F(JavaScriptDialogInterceptorTest,
   content::WebContents* headless_contents = handle.Get()->GetWebContents();
   ASSERT_TRUE(headless_contents);
 
-  const TaskId task_id = actor_service->CreateTask(
-      TaskSourceInfo(TaskSourceInfo::Client::kTest, "trial_test"),
-      GetNullEnterprisePolicyChecker());
+  const TaskId task_id =
+      actor_service->CreateTask(TaskSourceInfo(TaskSourceInfo::Client::kTest),
+                                GetNullEnterprisePolicyChecker());
   ActorTask* task = actor_service->GetTask(task_id);
   ASSERT_TRUE(task);
 

@@ -626,8 +626,7 @@ TEST_F(ActorTabHelperTest, SetControlStateIgnoresActorControlForTtcTaskSource) {
       &observer);
   observation.Observe(tab_helper_);
 
-  const actor::TaskSourceInfo ttc_source(actor::TaskSourceInfo::Client::kTtc,
-                                         /*id=*/std::nullopt);
+  const actor::TaskSourceInfo ttc_source(actor::TaskSourceInfo::Client::kTtc);
   tab_helper_->SetControlState(ActorControlState::kActorControlled, ttc_source);
   EXPECT_EQ(ActorControlState::kInactive, tab_helper_->GetControlState());
   EXPECT_FALSE(web_state_->keep_render_process_alive());

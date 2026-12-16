@@ -361,7 +361,7 @@ IN_PROC_BROWSER_TEST_F(ActorOpenKnownPageToolBrowserTest,
   task_id_ =
       ActorKeyedService::Get(GetProfile())
           ->CreateTask(
-              TaskSourceInfo(TaskSourceInfo::Client::kTtc, "ttc"),
+              TaskSourceInfo(TaskSourceInfo::Client::kTtc),
               NoEnterprisePolicyChecker(),
               ActorKeyedService::AllowedSchemes::kRequireHttpsOrHttpOrNtp);
 

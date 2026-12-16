@@ -993,9 +993,8 @@ TEST_F(ChromeAutofillClientActorCriticalActionLoggingTest,
 }
 
 TEST_F(ChromeAutofillClientActorCriticalActionLoggingTest,
-       OnActorTaskStateChange_IgnoresLegacySourceId) {
-  StartTaskOnTab(actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                                       "legacy-conversation-id"));
+       OnActorTaskStateChange_LeavesConversationIdEmptyWhenUnset) {
+  StartTaskOnTab(actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic));
 
   ASSERT_TRUE(active_actor_task());
   EXPECT_TRUE(active_actor_task()->conversation_id.empty());

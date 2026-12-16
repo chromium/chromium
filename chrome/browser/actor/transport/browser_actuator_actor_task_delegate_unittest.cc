@@ -89,8 +89,7 @@ class BrowserActuatorActorTaskDelegateTest : public testing::Test {
     ActorTaskOptions options;
     options.delegate = delegate_->GetWeakPtr();
     return actor_service_->CreateTaskWithOptionsForTesting(
-        TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator,
-                       /*id=*/std::nullopt),
+        TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator),
         &enterprise_policy_checker_, std::move(options));
   }
 

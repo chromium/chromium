@@ -934,7 +934,7 @@ class MockCriticalActionService
 };
 
 TEST_F(TtcSessionControllerImplTest,
-       SetSessionIdUpdatesTaskAndPreservesAcrossReplacement) {
+       SetSessionIdAssociatesCriticalActionsAcrossReplacement) {
   auto* mock_critical_action_service = static_cast<MockCriticalActionService*>(
       critical_actions::CriticalActionFactory::GetInstance()
           ->SetTestingFactoryAndUse(
@@ -959,7 +959,6 @@ TEST_F(TtcSessionControllerImplTest,
   ASSERT_NE(first_task, nullptr);
   EXPECT_EQ(first_task->source_info().type,
             actor::TaskSourceInfo::Client::kTtc);
-  EXPECT_EQ(first_task->source_info().id, std::nullopt);
   EXPECT_FALSE(first_task->ui_options().show_browser_ui);
 
   // Empty session ID is ignored.
@@ -967,10 +966,9 @@ TEST_F(TtcSessionControllerImplTest,
               SetCriticalActionsConversationId(testing::_, testing::_))
       .Times(0);
   controller.SetSessionId("");
-  EXPECT_EQ(first_task->source_info().id, std::nullopt);
 
-  // Setting a non-empty session ID updates the active ActorTask's source ID
-  // and associates the task ID in CriticalActionService.
+  // Setting a non-empty session ID associates the task ID in
+  // CriticalActionService.
   EXPECT_CALL(
       *mock_critical_action_service,
       SetCriticalActionsConversationId(
@@ -978,10 +976,9 @@ TEST_F(TtcSessionControllerImplTest,
           std::string_view("server-session-456")))
       .Times(1);
   controller.SetSessionId("server-session-456");
-  EXPECT_EQ(first_task->source_info().id, "server-session-456");
 
   // If the task is stopped externally and replaced, the replacement task
-  // inherits the session ID and registers with CriticalActionService.
+  // registers the session ID with CriticalActionService.
   actor_service->StopTask(first_task_id,
                           actor::ActorTask::StoppedReason::kStoppedByUser);
   EXPECT_CALL(*mock_critical_action_service,
@@ -995,7 +992,6 @@ TEST_F(TtcSessionControllerImplTest,
   ASSERT_NE(second_task, nullptr);
   EXPECT_EQ(second_task->source_info().type,
             actor::TaskSourceInfo::Client::kTtc);
-  EXPECT_EQ(second_task->source_info().id, "server-session-456");
   EXPECT_FALSE(second_task->ui_options().show_browser_ui);
 }
 

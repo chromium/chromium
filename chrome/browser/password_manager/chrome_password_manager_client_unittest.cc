@@ -3796,8 +3796,7 @@ class ChromePasswordManagerClientActorTaskTest
         actor::ActorKeyedService::Get(profile());
     actor::TaskId task_id = actor_service->CreateTaskForTesting(
         actor::ui::NewMockUiEventDispatcher(),
-        actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                              /*id=*/std::nullopt),
+        actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic),
         &policy_checker_);
     actor_service->GetTask(task_id)->AddActorSurface(
         actor::ActorSurfaceHandle::From(mock_tab_.GetHandle()),

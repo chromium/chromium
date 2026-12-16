@@ -266,7 +266,6 @@ TEST_F(ActorKeyedServiceAdapterTest, StartTaskCreatesBrowserActuatorTask) {
   ActorTask* task = actor_service_->GetTask(task_id);
   ASSERT_TRUE(task);
   EXPECT_EQ(task->source_info().type, TaskSourceInfo::Client::kBrowserActuator);
-  EXPECT_FALSE(task->source_info().id.has_value());
   EXPECT_EQ(task->source_info().conversation, std::nullopt);
   EXPECT_EQ(&task->policy_checker(), &enterprise_policy_checker_);
   EXPECT_FALSE(task->can_interrupt_for_focus());
@@ -296,7 +295,6 @@ TEST_F(ActorKeyedServiceAdapterTest, StartTaskSetsGeminiConversation) {
   ActorTask* task = actor_service_->GetTask(std::get<0>(future.Get()));
   ASSERT_TRUE(task);
   EXPECT_EQ(task->source_info().type, TaskSourceInfo::Client::kBrowserActuator);
-  EXPECT_FALSE(task->source_info().id.has_value());
   EXPECT_EQ(
       task->source_info().conversation,
       (TaskSourceInfo::Conversation{
@@ -313,7 +311,6 @@ TEST_F(ActorKeyedServiceAdapterTest,
 
   ActorTask* task = actor_service_->GetTask(std::get<0>(future.Get()));
   ASSERT_TRUE(task);
-  EXPECT_FALSE(task->source_info().id.has_value());
   EXPECT_EQ(task->source_info().conversation, std::nullopt);
 }
 

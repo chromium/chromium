@@ -264,7 +264,7 @@ constexpr base::TimeDelta kPastPageLoadTimeout = base::Seconds(10);
 
 // Returns the provenance attributed to tasks created by these tests.
 TaskSourceInfo TestSource() {
-  return TaskSourceInfo(TaskSourceInfo::Client::kTest, /*id=*/std::nullopt);
+  return TaskSourceInfo(TaskSourceInfo::Client::kTest);
 }
 
 // Receives the task state when an interrupt response runs, and the response.
@@ -3986,8 +3986,7 @@ TEST_F(ActorTaskTest,
 // controlled `ActorTabHelper` in `ActorControlState::kInactive` during `Act()`.
 TEST_F(ActorTaskTest, TtcTaskSourceKeepsTabHelperInactive) {
   auto task = std::make_unique<ActorTask>(
-      ActorTaskId(42), "TTC Task",
-      TaskSourceInfo(TaskSourceInfo::Client::kTtc, /*id=*/std::nullopt),
+      ActorTaskId(42), "TTC Task", TaskSourceInfo(TaskSourceInfo::Client::kTtc),
       /*allow_incognito_web_states=*/false, journal_.get(), tool_factory_.get(),
       profile_context_resolver_.get(),
       BrowserListFactory::GetForProfile(profile_.get()),
@@ -5111,14 +5110,13 @@ TEST_F(ActorTaskTest, PauseClearsObservedPageContentOnControlledWebStates) {
 // Tests that stopping a `kTtc` task clears cached `AnnotatedPageContent` even
 // though `ActorTabHelper` keeps `ActorControlState::kInactive` for `kTtc`.
 TEST_F(ActorTaskTest, StopClearsObservedPageContentForTtcTask) {
-  ActorTask ttc_task(
-      ActorTaskId(2), "TTC Task",
-      TaskSourceInfo(TaskSourceInfo::Client::kTtc, /*id=*/std::nullopt),
-      /*allow_incognito_web_states=*/false, journal_.get(), tool_factory_.get(),
-      profile_context_resolver_.get(),
-      BrowserListFactory::GetForProfile(profile_.get()),
-      policy_checker_.GetWeakPtr(), base::DoNothing(),
-      /*preapproved_sensitive_sites=*/{});
+  ActorTask ttc_task(ActorTaskId(2), "TTC Task",
+                     TaskSourceInfo(TaskSourceInfo::Client::kTtc),
+                     /*allow_incognito_web_states=*/false, journal_.get(),
+                     tool_factory_.get(), profile_context_resolver_.get(),
+                     BrowserListFactory::GetForProfile(profile_.get()),
+                     policy_checker_.GetWeakPtr(), base::DoNothing(),
+                     /*preapproved_sensitive_sites=*/{});
 
   web::FakeWebState web_state;
   ActorTabHelper::CreateForWebState(&web_state);

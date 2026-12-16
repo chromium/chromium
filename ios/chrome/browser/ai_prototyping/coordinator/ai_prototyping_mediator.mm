@@ -615,8 +615,7 @@ std::string GetJournalLogsAsJson(actor::AggregatedJournal* journal) {
 
   actor::ActorTaskId task_id = actorService->CreateTask(actor::ActorTaskOptions(
       "AI Prototyping Test Task",
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kUnknown,
-                            /*id=*/std::nullopt),
+      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kUnknown),
       _policyChecker.GetWeakPtr()));
   actorService->AddControlledWebState(task_id,
                                       _webStateList->GetActiveWebState());

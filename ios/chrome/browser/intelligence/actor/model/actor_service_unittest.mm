@@ -198,7 +198,7 @@ using InterruptFuture =
 
 // Returns the provenance attributed to tasks created by these tests.
 TaskSourceInfo TestSource() {
-  return TaskSourceInfo(TaskSourceInfo::Client::kTest, /*id=*/std::nullopt);
+  return TaskSourceInfo(TaskSourceInfo::Client::kTest);
 }
 
 // Collects labelled async replies until `expected_count` have arrived.

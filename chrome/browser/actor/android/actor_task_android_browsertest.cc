@@ -67,7 +67,7 @@ class ActorTaskAndroidBrowserTest : public PlatformBrowserTest {
 IN_PROC_BROWSER_TEST_F(ActorTaskAndroidBrowserTest,
                        GetGlicPinnedTabs_NoGlicInstance_ReturnsEmpty) {
   TaskId task_id = actor_keyed_service()->CreateTask(
-      TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator, "session-1"),
+      TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator),
       NoEnterprisePolicyChecker());
   ActorTask* task = actor_keyed_service()->GetTask(task_id);
   ASSERT_TRUE(task);

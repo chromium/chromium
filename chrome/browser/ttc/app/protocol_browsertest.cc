@@ -379,10 +379,8 @@ IN_PROC_BROWSER_TEST_F(TtcProtocolBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(TtcProtocolBrowserTest,
-                       SessionStatusPropagatesServerSessionIdToActorTask) {
+                       SessionStartCreatesTtcActorTask) {
   StartSessionAndConnectBackend();
-  RespondSessionStatus(proto::SessionStatusResponse::STATE_CONNECTED,
-                       "server_session_42");
 
   actor::ActorKeyedService* actor_service =
       actor::ActorKeyedService::Get(profile());
@@ -391,7 +389,6 @@ IN_PROC_BROWSER_TEST_F(TtcProtocolBrowserTest,
       actor_service->GetTask(session_controller()->GetActorTaskId());
   ASSERT_NE(task, nullptr);
   EXPECT_EQ(task->source_info().type, actor::TaskSourceInfo::Client::kTtc);
-  EXPECT_EQ(task->source_info().id, "server_session_42");
 }
 
 IN_PROC_BROWSER_TEST_F(TtcProtocolBrowserTest,

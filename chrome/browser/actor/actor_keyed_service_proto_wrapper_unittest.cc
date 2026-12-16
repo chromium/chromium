@@ -48,7 +48,7 @@ class ActorKeyedServiceProtoWrapperTest : public testing::Test {
  protected:
   TaskId CreateTask() {
     return actor_service_->CreateTask(
-        TaskSourceInfo(TaskSourceInfo::Client::kTest, "test_session"),
+        TaskSourceInfo(TaskSourceInfo::Client::kTest),
         GetNullEnterprisePolicyChecker());
   }
 

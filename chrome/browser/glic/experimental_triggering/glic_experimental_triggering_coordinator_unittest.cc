@@ -4453,7 +4453,7 @@ TEST_F(GlicExperimentalTriggeringCoordinatorWithTabTest,
 }
 
 TEST_F(GlicExperimentalTriggeringCoordinatorWithTabTest,
-       ExecuteActions_CreatesTaskWithoutSourceId) {
+       ExecuteActions_CreatesTaskWithoutConversation) {
   auto* user_data = optimization_guide::DocumentIdentifierUserData::
       GetOrCreateForCurrentDocument(web_contents_->GetPrimaryMainFrame());
   ExperimentalTriggeringRequest request = CreateExecuteScriptToolRequest(
@@ -4467,7 +4467,8 @@ TEST_F(GlicExperimentalTriggeringCoordinatorWithTabTest,
   ASSERT_TRUE(actor_service);
   const auto& active_tasks = actor_service->GetActiveTasks();
   ASSERT_EQ(active_tasks.size(), 1u);
-  EXPECT_FALSE(active_tasks.begin()->second->source_info().id.has_value());
+  EXPECT_FALSE(
+      active_tasks.begin()->second->source_info().conversation.has_value());
 }
 
 TEST_F(GlicExperimentalTriggeringCoordinatorWithTabTest,

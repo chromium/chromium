@@ -740,7 +740,7 @@ TEST_P(ActorCriticalActionLoggerSourceTest, SkipsNonGlicTasks) {
   constexpr int64_t kNavigationId = 2001;
 
   TaskId task_id = actor_service().CreateTaskWithSourceInfoForTesting(
-      TaskSourceInfo(GetParam(), "some-id"));
+      TaskSourceInfo(GetParam()));
   ActorTask* task = actor_service().GetTask(task_id);
 
   PageTarget otp_input;
@@ -868,7 +868,7 @@ TEST_F(ActorCriticalActionLoggerTest, ShouldLogForTaskReturnsTrueForGlicTask) {
 TEST_F(ActorCriticalActionLoggerTest,
        ShouldLogForTaskReturnsFalseForUnsupportedSource) {
   TaskId task_id = actor_service().CreateTaskWithSourceInfoForTesting(
-      TaskSourceInfo(TaskSourceInfo::Client::kExperimentalActor, std::nullopt));
+      TaskSourceInfo(TaskSourceInfo::Client::kExperimentalActor));
   ActorTask* task = actor_service().GetTask(task_id);
   ASSERT_TRUE(task);
 
@@ -947,9 +947,9 @@ TEST_F(ActorCriticalActionLoggerTest,
 }
 
 TEST_F(ActorCriticalActionLoggerTest,
-       IgnoresLegacySourceIdWhenConversationIsUnset) {
+       LogsEmptyConversationIdWhenConversationIsUnset) {
   TaskId task_id = actor_service().CreateTaskWithSourceInfoForTesting(
-      TaskSourceInfo(TaskSourceInfo::Client::kGlic, "legacy-conversation-id"));
+      TaskSourceInfo(TaskSourceInfo::Client::kGlic));
   ActorTask* task = actor_service().GetTask(task_id);
   ASSERT_TRUE(task);
 

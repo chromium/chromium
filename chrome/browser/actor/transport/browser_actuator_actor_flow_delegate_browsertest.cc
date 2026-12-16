@@ -131,7 +131,7 @@ class BrowserActuatorActorFlowDelegateBrowserTest
     }
     return actor_keyed_service()->CreateTask(
         TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator,
-                       /*id=*/std::nullopt, std::move(conversation)),
+                       std::move(conversation)),
         NoEnterprisePolicyChecker());
   }
 

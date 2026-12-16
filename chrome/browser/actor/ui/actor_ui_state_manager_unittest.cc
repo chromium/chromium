@@ -485,13 +485,15 @@ TEST_F(ActorUiStateManagerUiEventUiTabScopedTest,
                    .has_value());
 
   // Active task returns its source info.
+  const TaskSourceInfo::Conversation active_conversation{
+      TaskSourceInfo::Conversation::Provider::kGemini, "conv_active"};
   TaskId task_id = CreateTaskWithUiEvents(
-      TaskSourceInfo(TaskSourceInfo::Client::kGlic, "conv_active"));
+      TaskSourceInfo(TaskSourceInfo::Client::kGlic, active_conversation));
   std::optional<TaskSourceInfo> active_info =
       actor_ui_state_manager()->GetActorTaskSourceInfo(task_id);
   ASSERT_TRUE(active_info.has_value());
   EXPECT_EQ(active_info->type, TaskSourceInfo::Client::kGlic);
-  EXPECT_EQ(active_info->id, "conv_active");
+  EXPECT_EQ(active_info->conversation, active_conversation);
 
   // Stopped (finished) task preserves source info until expiry.
   actor_keyed_service()->StopTask(task_id,
@@ -500,7 +502,7 @@ TEST_F(ActorUiStateManagerUiEventUiTabScopedTest,
       actor_ui_state_manager()->GetActorTaskSourceInfo(task_id);
   ASSERT_TRUE(stopped_info.has_value());
   EXPECT_EQ(stopped_info->type, TaskSourceInfo::Client::kGlic);
-  EXPECT_EQ(stopped_info->id, "conv_active");
+  EXPECT_EQ(stopped_info->conversation, active_conversation);
 
   task_environment().FastForwardBy(base::Seconds(
       features::kGlicActorUiCompletedTaskExpiryDelaySeconds.Get()));
@@ -508,8 +510,10 @@ TEST_F(ActorUiStateManagerUiEventUiTabScopedTest,
       actor_ui_state_manager()->GetActorTaskSourceInfo(task_id).has_value());
 
   // Cancelled task is not retained after stop and returns std::nullopt.
-  TaskId cancelled_task_id = CreateTaskWithUiEvents(
-      TaskSourceInfo(TaskSourceInfo::Client::kGlic, "conv_cancelled"));
+  TaskId cancelled_task_id = CreateTaskWithUiEvents(TaskSourceInfo(
+      TaskSourceInfo::Client::kGlic,
+      TaskSourceInfo::Conversation{
+          TaskSourceInfo::Conversation::Provider::kGemini, "conv_cancelled"}));
   ASSERT_TRUE(actor_ui_state_manager()
                   ->GetActorTaskSourceInfo(cancelled_task_id)
                   .has_value());

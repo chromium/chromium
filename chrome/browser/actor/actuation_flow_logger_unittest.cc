@@ -48,7 +48,7 @@ using testing::AllOf;
 using testing::ElementsAre;
 
 TaskSourceInfo BrowserActuatorSource() {
-  return TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator, std::nullopt);
+  return TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator);
 }
 
 base::Time TimestampToTime(const google::protobuf::Timestamp& timestamp) {
@@ -138,10 +138,10 @@ TEST_F(ActuationFlowLoggerTest, MaybeCreateRejectsNonBrowserActuatorClients) {
            TaskSourceInfo::Client::kContextualTasks,
            TaskSourceInfo::Client::kTtc,
        }) {
-    EXPECT_EQ(ActuationFlowLogger::MaybeCreate(
-                  TaskSourceInfo(client, std::nullopt), "session-1", TaskId(1),
-                  recorder_.GetSink()),
-              nullptr);
+    EXPECT_EQ(
+        ActuationFlowLogger::MaybeCreate(TaskSourceInfo(client), "session-1",
+                                         TaskId(1), recorder_.GetSink()),
+        nullptr);
   }
 }
 

@@ -476,8 +476,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorActionExecutionFunctionalBrowserTest,
   base::HistogramTester histogram_tester;
   const TaskId victim_task_id = actor_keyed_service()->CreateTask(
       ::actor::TaskSourceInfo(
-          ::actor::TaskSourceInfo::Client::kExperimentalActor,
-          /*id=*/std::nullopt),
+          ::actor::TaskSourceInfo::Client::kExperimentalActor),
       ::actor::NoEnterprisePolicyChecker());
   ASSERT_FALSE(victim_task_id.is_null());
   ActorTask* victim_task = actor_keyed_service()->GetTask(victim_task_id);

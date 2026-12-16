@@ -83,7 +83,7 @@ constexpr char kTaskTitle[] = "Task Title";
 
 // Returns the source of a task started by `client`.
 actor::TaskSourceInfo SourceFor(actor::TaskSourceInfo::Client client) {
-  return actor::TaskSourceInfo(client, /*id=*/std::nullopt);
+  return actor::TaskSourceInfo(client);
 }
 
 // Tests the manager without an `ActorService`, by sending it the task

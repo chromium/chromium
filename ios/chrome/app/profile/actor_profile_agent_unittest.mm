@@ -123,9 +123,7 @@ class ActorProfileAgentTest : public PlatformTest {
     base::test::TestFuture<actor::ActorTaskId, bool> future;
     actor::ActorTaskId task_id = service()->CreateTask(
         actor::ActorTaskOptions(
-            title,
-            actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest,
-                                  /*id=*/std::nullopt),
+            title, actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest),
             policy_checker_.GetWeakPtr()),
         future.GetCallback());
     auto [created_id, success] = future.Take();

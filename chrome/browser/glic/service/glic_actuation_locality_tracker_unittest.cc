@@ -87,13 +87,6 @@ TEST(GlicActuationLocalityTrackerUnitTest,
 }
 
 TEST(GlicActuationLocalityTrackerUnitTest,
-     GetGeminiConversationIdIgnoresLegacySourceId) {
-  EXPECT_EQ(GetGeminiConversationId(actor::TaskSourceInfo(
-                actor::TaskSourceInfo::Client::kGlic, "c_Conv123")),
-            std::nullopt);
-}
-
-TEST(GlicActuationLocalityTrackerUnitTest,
      GetGeminiConversationIdReturnsNulloptForOtherClientWithoutConversation) {
   EXPECT_EQ(GetGeminiConversationId(actor::TaskSourceInfo(
                 actor::TaskSourceInfo::Client::kExperimentalActor)),
@@ -256,14 +249,13 @@ TEST_F(FindActiveGeminiActuationTabTest,
 
   // Transport tasks without a Gemini conversation must not match.
   actor::TaskId no_conv_task_id = actor_service().CreateTaskForTesting(
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kBrowserActuator,
-                            std::nullopt, std::nullopt));
+      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kBrowserActuator));
   AddTabToTask(*tab_a, *actor_service().GetTask(no_conv_task_id));
   EXPECT_EQ(FindActiveGeminiActuationTab(profile(), "c_conv-abaas"), nullptr);
 
   actor::TaskId abaas_task_id =
       actor_service().CreateTaskForTesting(actor::TaskSourceInfo(
-          actor::TaskSourceInfo::Client::kBrowserActuator, std::nullopt,
+          actor::TaskSourceInfo::Client::kBrowserActuator,
           actor::TaskSourceInfo::Conversation{
               actor::TaskSourceInfo::Conversation::Provider::kGemini,
               "c_conv-abaas"}));
@@ -1104,7 +1096,7 @@ TEST_F(GlicActuationLocalityTrackerTest,
 
   actor::TaskId task_id =
       actor_service_->CreateTaskForTesting(actor::TaskSourceInfo(
-          actor::TaskSourceInfo::Client::kBrowserActuator, std::nullopt,
+          actor::TaskSourceInfo::Client::kBrowserActuator,
           actor::TaskSourceInfo::Conversation{
               actor::TaskSourceInfo::Conversation::Provider::kGemini,
               "c_conv-abaas"}));

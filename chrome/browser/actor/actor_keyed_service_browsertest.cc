@@ -816,7 +816,7 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
                        AndroidTaskExposesGeminiConversationId) {
   ActorTask* gemini_task =
       actor_keyed_service()->GetTask(actor_keyed_service()->CreateTask(
-          TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator, std::nullopt,
+          TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator,
                          TaskSourceInfo::Conversation{
                              TaskSourceInfo::Conversation::Provider::kGemini,
                              "conversation"}),
@@ -830,7 +830,7 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
           NoEnterprisePolicyChecker()));
   ActorTask* other_task =
       actor_keyed_service()->GetTask(actor_keyed_service()->CreateTask(
-          TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator, "session"),
+          TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator),
           NoEnterprisePolicyChecker()));
 
   EXPECT_EQ(ActorTaskAndroid::GetForTask(gemini_task)->GetGlicConversationId(),

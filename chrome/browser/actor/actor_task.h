@@ -13,7 +13,6 @@
 
 #include "base/callback_list.h"
 #include "base/cancelable_callback.h"
-#include "base/check.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -116,17 +115,6 @@ class ActorTask : public base::SupportsUserData {
   const std::optional<std::string>& transport_session_id() const {
     return transport_session_id_;
   }
-
-  // Used for late registration/backfilling of the source-defined ID (e.g. Glic
-  // conversation ID or TTC session ID) when it is not yet known at task
-  // creation time.
-  void SetSourceId(std::string id) {
-    CHECK(!id.empty(), base::NotFatalUntil::M161);
-    CHECK(!source_info_.id.has_value() || source_info_.id == id,
-          base::NotFatalUntil::M161);
-    source_info_.id = std::move(id);
-  }
-
   // Sets the conversation associated with the task when it becomes available
   // after task creation. `conversation.id` must be non-empty, and overwriting
   // an existing conversation with a different value trips a CHECK.

@@ -244,8 +244,8 @@ TEST_F(PasswordManagerCriticalActionLoggerTest,
 
 TEST_F(PasswordManagerCriticalActionLoggerTest,
        DoesNotLogCriticalActionForUnsupportedTaskSource) {
-  StartActorTask(actor::TaskSourceInfo(
-      actor::TaskSourceInfo::Client::kExperimentalActor, std::nullopt));
+  StartActorTask(
+      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kExperimentalActor));
 
   EXPECT_CALL(*mock_service(), AddCriticalActionWithNavigationId).Times(0);
 
@@ -276,9 +276,8 @@ TEST_F(PasswordManagerCriticalActionLoggerTest,
 }
 
 TEST_F(PasswordManagerCriticalActionLoggerTest,
-       IgnoresLegacySourceIdWhenConversationIsUnset) {
-  StartActorTask(actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                                       "legacy-conversation-id"));
+       LogsEmptyConversationIdWhenConversationIsUnset) {
+  StartActorTask(actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic));
 
   critical_actions::CriticalActionEntry recorded_entry;
   EXPECT_CALL(*mock_service(), AddCriticalActionWithNavigationId)

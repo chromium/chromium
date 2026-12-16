@@ -455,9 +455,7 @@ void TtcActuationHandler::EnsureTaskCreated(
     return;
   }
   actor::ActorTaskOptions options(
-      kTtcTaskTitle,
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTtc,
-                            /*id=*/std::nullopt),
+      kTtcTaskTitle, actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTtc),
       policy_checker_.GetWeakPtr());
   task_id_ =
       actor_service_->CreateTask(std::move(options), std::move(callback));

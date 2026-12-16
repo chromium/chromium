@@ -157,8 +157,7 @@ base::WeakPtr<actor::EnterprisePolicyChecker> GetPolicyChecker() {
   actor::ActorTaskId taskID = actorService->CreateTask(
       actor::ActorTaskOptions(
           "Test Task",
-          actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest,
-                                /*id=*/std::nullopt),
+          actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest),
           GetPolicyChecker()),
       base::BindOnce([](NSMutableArray<NSNumber*>* results, actor::ActorTaskId,
                         bool success) { [results addObject:@(success)]; },

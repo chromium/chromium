@@ -4448,7 +4448,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
   // profile-wide state manager, does show UI.
 
   const actor::TaskId control_task_id = actor_service->CreateTaskWithOptions(
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest, "control"),
+      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest),
       actor::GetNullEnterprisePolicyChecker(),
       actor::ui::ActorUiStateManager::Get(profile()));
 

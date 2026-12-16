@@ -1250,19 +1250,6 @@ TEST_F(EventInitiatorUtilsGlicActorTest,
   EXPECT_TRUE(agent_info->conversation_id().empty());
 }
 
-TEST_F(EventInitiatorUtilsGlicActorTest,
-       TaskWithLegacySourceIdOnlyLeavesConversationIdUnset) {
-  actor::TaskId task_id =
-      actor_service()->CreateTaskForTesting(actor::TaskSourceInfo(
-          actor::TaskSourceInfo::Client::kGlic, "legacy-conversation-id"));
-  AddTabToTask(task_id);
-
-  std::optional<BrowserAgentInfo> agent_info =
-      GetActiveGlicActorInitiatorInfo(web_contents_);
-  ASSERT_TRUE(agent_info.has_value());
-  EXPECT_TRUE(agent_info->conversation_id().empty());
-}
-
 TEST_F(EventInitiatorUtilsGlicActorTest, OffTheRecordProfileReturnsNullopt) {
   content::WebContents* otr_web_contents =
       web_contents_factory_.CreateWebContents(

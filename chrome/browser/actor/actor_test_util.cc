@@ -1087,7 +1087,7 @@ const EnterprisePolicyChecker* NoEnterprisePolicyChecker() {
 
 const TaskSourceInfo& TestTaskSourceInfo() {
   static base::NoDestructor<TaskSourceInfo> task_source_info(
-      TaskSourceInfo::Client::kTest, /*id=*/std::nullopt);
+      TaskSourceInfo::Client::kTest);
   return *task_source_info.get();
 }
 

@@ -110,8 +110,7 @@ class ActorTaskUiModelBrowserTest : public InProcessBrowserTest {
   // `stop_task_on_detach=false` and returns its actor task ID and UI model ID.
   std::pair<TaskId, TaskUiId> StartRunningTaskOnTab(tabs::TabInterface& tab) {
     const TaskId task_id = GetActorService().CreateTask(
-        TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator,
-                       /*id=*/std::nullopt),
+        TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator),
         NoEnterprisePolicyChecker());
     ActorTask* task = GetActorService().GetTask(task_id);
     CHECK(task);

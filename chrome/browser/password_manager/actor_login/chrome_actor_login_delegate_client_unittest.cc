@@ -161,8 +161,7 @@ class ChromeActorLoginDelegateClientTest
 
   actor::TaskId StartActingTaskOnMockTab(
       const actor::TaskSourceInfo& source_info =
-          actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                                std::nullopt)) {
+          actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic)) {
     actor::TaskId task_id = actor_service_->CreateTaskForTesting(source_info);
     actor::ActorTask* task = actor_service_->GetTask(task_id);
     CHECK(task);
@@ -359,8 +358,8 @@ TEST_F(ChromeActorLoginDelegateClientTest,
 
 TEST_F(ChromeActorLoginDelegateClientTest,
        Desktop_TabNotActivated_UnrelatedGlicInstanceOnTab_NotInFocus) {
-  actor::TaskId task_id = StartActingTaskOnMockTab(actor::TaskSourceInfo(
-      actor::TaskSourceInfo::Client::kBrowserActuator, std::nullopt));
+  actor::TaskId task_id = StartActingTaskOnMockTab(
+      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kBrowserActuator));
   EXPECT_CALL(mock_browser_window_, IsActive()).WillOnce(Return(true));
   EXPECT_CALL(mock_tab_, IsActivated()).WillOnce(Return(false));
 
@@ -435,7 +434,7 @@ TEST_F(ChromeActorLoginDelegateClientTest,
 TEST_F(ChromeActorLoginDelegateClientTest,
        Desktop_TabNotActivated_GeminiConversationShowingInGlic_InFocus) {
   actor::TaskId task_id = StartActingTaskOnMockTab(actor::TaskSourceInfo(
-      actor::TaskSourceInfo::Client::kBrowserActuator, std::nullopt,
+      actor::TaskSourceInfo::Client::kBrowserActuator,
       actor::TaskSourceInfo::Conversation{
           actor::TaskSourceInfo::Conversation::Provider::kGemini, "conv-123"}));
   EXPECT_CALL(mock_browser_window_, IsActive()).WillOnce(Return(true));

@@ -318,8 +318,7 @@ TEST_F(TtcActuationHandlerTest,
   actor::ActorTaskId other_task_id =
       actor_service->CreateTask(actor::ActorTaskOptions(
           "Other Task",
-          actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                                /*id=*/std::nullopt),
+          actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic),
           policy_checker_.GetWeakPtr()));
   ASSERT_FALSE(other_task_id.is_null());
   actor::FlushCurrentSequence();
