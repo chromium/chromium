@@ -4,10 +4,9 @@
 
 package org.chromium.chrome.browser.image_descriptions;
 
-import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 
+import static org.hamcrest.CoreMatchers.allOf;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.never;
@@ -17,9 +16,10 @@ import static org.mockito.Mockito.verify;
 import android.os.Bundle;
 import android.view.View;
 
-import androidx.test.espresso.ViewInteraction;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.filters.SmallTest;
 
+import org.hamcrest.CoreMatchers;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -30,8 +30,13 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.ViewElement;
+import org.chromium.base.test.transit.ViewFinder;
+import org.chromium.base.test.transit.ViewPresence;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.Criteria;
+import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.preferences.Pref;
@@ -41,6 +46,8 @@ import org.chromium.chrome.browser.settings.SettingsTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.widget.RadioButtonWithDescription;
+import org.chromium.components.browser_ui.widget.RecyclerViewTestUtils;
+import org.chromium.components.browser_ui.widget.containment.ContainmentItemDecoration;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.test.NativeLibraryTestUtils;
@@ -86,6 +93,7 @@ public class ImageDescriptionsSettingsTest {
         mSettingsActivityTestRule.startSettingsActivity(new Bundle());
         ImageDescriptionsSettings imageDescriptionsSettings =
                 mSettingsActivityTestRule.getFragment();
+        waitForStableSettingsList(imageDescriptionsSettings);
 
         mDescriptionsSwitch =
                 imageDescriptionsSettings.findPreference(
@@ -93,6 +101,31 @@ public class ImageDescriptionsSettingsTest {
         mDataPolicyPreference =
                 imageDescriptionsSettings.findPreference(
                         ImageDescriptionsSettings.IMAGE_DESCRIPTIONS_DATA_POLICY);
+    }
+
+    private void waitForStableSettingsList(ImageDescriptionsSettings fragment) {
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    RecyclerView listView = fragment.getListView();
+                    Criteria.checkThat(listView, CoreMatchers.notNullValue());
+                    Criteria.checkThat(listView.isShown(), CoreMatchers.is(true));
+                    Criteria.checkThat(listView.isLaidOut(), CoreMatchers.is(true));
+                    Criteria.checkThat(
+                            hasContainmentItemDecoration(listView), CoreMatchers.is(true));
+                    Criteria.checkThat(listView.getChildCount() > 0, CoreMatchers.is(true));
+                });
+        RecyclerView listView = ThreadUtils.runOnUiThreadBlocking(fragment::getListView);
+        RecyclerViewTestUtils.waitForStableRecyclerView(listView);
+        RecyclerViewTestUtils.waitForFrameCommitted(listView);
+    }
+
+    private static boolean hasContainmentItemDecoration(RecyclerView listView) {
+        for (int i = 0; i < listView.getItemDecorationCount(); i++) {
+            if (listView.getItemDecorationAt(i) instanceof ContainmentItemDecoration) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Helper method for fetching PrefService
@@ -135,15 +168,25 @@ public class ImageDescriptionsSettingsTest {
     // Helper methods for driving UI
 
     private void switchToggle() {
-        onView(withId(R.id.switchWidget)).perform(click());
+        ViewFinder.waitForView(
+                        withId(R.id.switchWidget), RecyclerViewTestUtils.activeInRecyclerView())
+                .click();
     }
 
-    private ViewInteraction onlyOnWifiRadioButton() {
-        return onView(withId(R.id.image_descriptions_settings_only_on_wifi_radio_button));
+    private ViewPresence<View> onlyOnWifiRadioButton() {
+        return ViewFinder.waitForView(
+                allOf(
+                        withId(R.id.image_descriptions_settings_only_on_wifi_radio_button),
+                        RecyclerViewTestUtils.activeInRecyclerView()),
+                ViewElement.allowDisabledOption());
     }
 
-    private ViewInteraction useMobileDataRadioButton() {
-        return onView(withId(R.id.image_descriptions_settings_mobile_data_radio_button));
+    private ViewPresence<View> useMobileDataRadioButton() {
+        return ViewFinder.waitForView(
+                allOf(
+                        withId(R.id.image_descriptions_settings_mobile_data_radio_button),
+                        RecyclerViewTestUtils.activeInRecyclerView()),
+                ViewElement.allowDisabledOption());
     }
 
     @Test
@@ -318,7 +361,7 @@ public class ImageDescriptionsSettingsTest {
                 .check((view, e) -> assertVisibleEnabledAndChecked(view, USE_MOBILE_DATA));
 
         // User selects the onlyOnWifi radio button
-        onlyOnWifiRadioButton().perform(click());
+        onlyOnWifiRadioButton().click();
 
         // Radio buttons should remain visible, enabled, but checked status switched
         onlyOnWifiRadioButton()
@@ -352,7 +395,7 @@ public class ImageDescriptionsSettingsTest {
                 .check((view, e) -> assertVisibleEnabledAndUnchecked(view, USE_MOBILE_DATA));
 
         // User selects the onlyOnWifi radio button
-        useMobileDataRadioButton().perform(click());
+        useMobileDataRadioButton().click();
 
         // Radio buttons should remain visible, enabled, but checked status switched
         onlyOnWifiRadioButton()
