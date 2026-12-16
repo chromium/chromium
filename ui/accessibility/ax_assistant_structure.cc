@@ -513,6 +513,12 @@ const char* AXRoleToAndroidClassName(ax::mojom::Role role, bool has_parent) {
                      IsAccessibilityMapToNewDocumentStructureClassNamesEnabled()
                  ? kAXTermClassname
                  : kAXViewClassname;
+    // <details> maps to the same className as role="group".
+    case ax::mojom::Role::kDetails:
+      return features::
+                     IsAccessibilityMapToNewDocumentStructureClassNamesEnabled()
+                 ? kAXViewGroupClassname
+                 : kAXViewClassname;
     default:
       return kAXViewClassname;
   }

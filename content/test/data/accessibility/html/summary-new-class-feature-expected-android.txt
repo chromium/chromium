@@ -1,0 +1,5 @@
+android.webkit.WebView focusable focused
+++android.view.ViewGroup
+++++android.view.View role_description='disclosure triangle' clickable collapsed focusable interesting name='details tag' item_index=0 row_index=0 expanded_state=1
+++android.view.ViewGroup
+++++android.view.View role_description='disclosure triangle' clickable collapsed focusable interesting name='name' hint='details #2' item_index=1 row_index=1 expanded_state=1

@@ -1031,8 +1031,18 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES)
     public void test_radiosInRadiogroupsWithInterveningNonGenerics() {
         performAriaTest("radios-in-radiogroups-with-intervening-non-generics.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES)
+    public void test_radiosInRadiogroupsWithInterveningNonGenerics_newClass() {
+        performAriaTest(
+                "radios-in-radiogroups-with-intervening-non-generics.html",
+                "radios-in-radiogroups-with-intervening-non-generics-new-class-feature");
     }
 
     @Test
@@ -2106,8 +2116,16 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES)
     public void test_actionVerbs() {
         performHtmlTest("action-verbs.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES)
+    public void test_actionVerbs_newClass() {
+        performHtmlTest("action-verbs.html", "action-verbs-new-class-feature");
     }
 
     @Test
@@ -2481,14 +2499,30 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES)
     public void test_details() {
         performHtmlTest("details.html");
     }
 
     @Test
     @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES)
+    public void test_details_newClass() {
+        performHtmlTest("details.html", "details-new-class-feature");
+    }
+
+    @Test
+    @SmallTest
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES)
     public void test_details_name() {
         performHtmlTest("details-name.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES)
+    public void test_details_name_newClass() {
+        performHtmlTest("details-name.html", "details-name-new-class-feature");
     }
 
     @Test
@@ -3581,8 +3615,16 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES)
     public void test_summary() {
         performHtmlTest("summary.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES)
+    public void test_summary_newClass() {
+        performHtmlTest("summary.html", "summary-new-class-feature");
     }
 
     @Test

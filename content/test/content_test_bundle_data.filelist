@@ -2874,6 +2874,8 @@ data/accessibility/aria/radios-in-radiogroups-with-intervening-non-generics-expe
 data/accessibility/aria/radios-in-radiogroups-with-intervening-non-generics-expected-mac.txt
 data/accessibility/aria/radios-in-radiogroups-with-intervening-non-generics-expected-uia-win.txt
 data/accessibility/aria/radios-in-radiogroups-with-intervening-non-generics-expected-win.txt
+data/accessibility/aria/radios-in-radiogroups-with-intervening-non-generics-new-class-feature-expected-android-external.txt
+data/accessibility/aria/radios-in-radiogroups-with-intervening-non-generics-new-class-feature-expected-android.txt
 data/accessibility/aria/radios-in-radiogroups-with-intervening-non-generics.html
 data/accessibility/aria/role-change-delay-expected-blink.txt
 data/accessibility/aria/role-change-delay.html
@@ -4313,6 +4315,8 @@ data/accessibility/html/action-verbs-expected-fuchsia.txt
 data/accessibility/html/action-verbs-expected-mac.txt
 data/accessibility/html/action-verbs-expected-uia-win.txt
 data/accessibility/html/action-verbs-expected-win.txt
+data/accessibility/html/action-verbs-new-class-feature-expected-android-external.txt
+data/accessibility/html/action-verbs-new-class-feature-expected-android.txt
 data/accessibility/html/action-verbs.html
 data/accessibility/html/actionable-elements-in-tree-for-on-screen-mode-expected-blink.txt
 data/accessibility/html/actionable-elements-in-tree-for-on-screen-mode.html
@@ -4898,7 +4902,11 @@ data/accessibility/html/details-name-expected-fuchsia.txt
 data/accessibility/html/details-name-expected-mac.txt
 data/accessibility/html/details-name-expected-uia-win.txt
 data/accessibility/html/details-name-expected-win.txt
+data/accessibility/html/details-name-new-class-feature-expected-android-external.txt
+data/accessibility/html/details-name-new-class-feature-expected-android.txt
 data/accessibility/html/details-name.html
+data/accessibility/html/details-new-class-feature-expected-android-external.txt
+data/accessibility/html/details-new-class-feature-expected-android.txt
 data/accessibility/html/details.html
 data/accessibility/html/dfn-and-abbr-expected-android-external.txt
 data/accessibility/html/dfn-and-abbr-expected-android.txt
@@ -6742,6 +6750,8 @@ data/accessibility/html/summary-expected-fuchsia.txt
 data/accessibility/html/summary-expected-mac.txt
 data/accessibility/html/summary-expected-uia-win.txt
 data/accessibility/html/summary-expected-win.txt
+data/accessibility/html/summary-new-class-feature-expected-android-external.txt
+data/accessibility/html/summary-new-class-feature-expected-android.txt
 data/accessibility/html/summary.html
 data/accessibility/html/sup-expected-android-assist-data.txt
 data/accessibility/html/sup-expected-android-external.txt
