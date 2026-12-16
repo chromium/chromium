@@ -30,9 +30,13 @@ vpython3 bisect_variations.py --input-file="variations_cmd.txt"
 Run with --help to get a complete list of options this script runs with.
 """
 
+from __future__ import annotations
+
+from collections.abc import KeysView, Sequence
 import logging
 import optparse
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -77,7 +81,7 @@ _CHROME_PATH_LINUX = {
 _MAX_ARGS_LENGTH_WIN = 32000
 
 
-def _GetSupportedBrowserTypes():
+def _GetSupportedBrowserTypes() -> KeysView[str]:
   """Returns the supported browser types on this platform."""
   if sys.platform.startswith('win'):
     return _CHROME_PATH_WIN.keys()
@@ -88,7 +92,7 @@ def _GetSupportedBrowserTypes():
   raise NotImplementedError('Unsupported platform')
 
 
-def _LocateBrowser_Win(browser_type):
+def _LocateBrowser_Win(browser_type: str) -> str:
   """Locates browser executable path based on input browser type.
 
   Args:
@@ -99,16 +103,16 @@ def _LocateBrowser_Win(browser_type):
   """
   if browser_type in ['stable', 'beta', 'dev']:
     return os.path.join(
-      os.getenv('ProgramFiles'), _CHROME_PATH_WIN[browser_type]
+      os.environ['ProgramFiles'], _CHROME_PATH_WIN[browser_type]
     )
   else:
     assert browser_type in ['canary', 'chromium']
     return os.path.join(
-      os.getenv('LOCALAPPDATA'), _CHROME_PATH_WIN[browser_type]
+      os.environ['LOCALAPPDATA'], _CHROME_PATH_WIN[browser_type]
     )
 
 
-def _LocateBrowser_Mac(browser_type):
+def _LocateBrowser_Mac(browser_type: str) -> str:
   """Locates browser executable path based on input browser type.
 
   Args:
@@ -120,7 +124,7 @@ def _LocateBrowser_Mac(browser_type):
   return _CHROME_PATH_MAC[browser_type]
 
 
-def _LocateBrowser_Linux(browser_type):
+def _LocateBrowser_Linux(browser_type: str) -> str:
   """Locates browser executable path based on input browser type.
 
   Args:
@@ -132,7 +136,7 @@ def _LocateBrowser_Linux(browser_type):
   return _CHROME_PATH_LINUX[browser_type]
 
 
-def _LocateBrowser(browser_type):
+def _LocateBrowser(browser_type: str) -> str:
   """Locates browser executable path based on input browser type.
 
   Args:
@@ -157,7 +161,7 @@ def _LocateBrowser(browser_type):
     raise NotImplementedError('Unsupported platform')
 
 
-def _LoadVariations(filename):
+def _LoadVariations(filename: str) -> list[str]:
   """Reads variations commandline switches from a file.
 
   Args:
@@ -166,18 +170,16 @@ def _LoadVariations(filename):
   Returns:
       A list of commandline switches.
   """
-  with open(filename, 'r') as f:
-    data = f.read().replace('\n', ' ')
-  switches = split_variations_cmd.ParseCommandLineSwitchesString(data)
-  return [
-    '--%s=%s' % (switch_name, switch_value)
-    for switch_name, switch_value in switches.items()
-  ]
+  variations = split_variations_cmd.ParseVariationsCmdFromFile(filename)
+  return split_variations_cmd.VariationsCmdToStrings(variations, quote=False)
 
 
 def _BuildBrowserArgs(
-  user_data_dir, extra_browser_args, variations_args, is_apk
-):
+  user_data_dir: str,
+  extra_browser_args: Sequence[str],
+  variations_args: Sequence[str],
+  is_apk: bool,
+) -> list[str]:
   """Builds commandline switches browser runs with.
 
   Args:
@@ -202,14 +204,24 @@ def _BuildBrowserArgs(
   browser_args.extend(variations_args)
 
   if is_apk:
-    return ["--args={}".format(" ".join(browser_args))]
+    # Android's CommandLine.tokenizeQuotedArguments() drops empty '' tokens and
+    # treats a backslash before a quote as an escape even inside single quotes,
+    # so reject args that shlex.join() cannot round-trip cleanly.
+    for arg in browser_args:
+      if not arg or not arg.isprintable() or arg.endswith('\\') or "\\'" in arg:
+        raise ValueError('Unsupported Android browser arg: %r' % arg)
+    return ['--args=' + shlex.join(browser_args)]
 
   return browser_args
 
 
 def _RunVariations(
-  browser_path, url, extra_browser_args, variations_args, is_apk
-):
+  browser_path: str,
+  url: str | None,
+  extra_browser_args: Sequence[str],
+  variations_args: Sequence[str],
+  is_apk: bool,
+) -> tuple[int, bytes | str, bytes | str]:
   """Launches browser with given variations.
 
   Args:
@@ -256,7 +268,9 @@ def _RunVariations(
   return (subproc.returncode, stdout, stderr)
 
 
-def _AskCanReproduce(exit_status, stdout, stderr):
+def _AskCanReproduce(
+  exit_status: int, stdout: bytes | str, stderr: bytes | str
+) -> str:
   """Asks whether running Chrome with given variations reproduces the issue.
 
   Args:
@@ -286,13 +300,13 @@ def _AskCanReproduce(exit_status, stdout, stderr):
 
 
 def Bisect(
-  browser_type,
-  url,
-  browser_path,
-  extra_browser_args,
-  variations_file,
-  output_dir,
-):
+  browser_type: str,
+  url: str | None,
+  browser_path: str | None,
+  extra_browser_args: Sequence[str],
+  variations_file: str,
+  output_dir: str,
+) -> None:
   """Bisect variations interactively.
 
   Args:
@@ -310,6 +324,8 @@ def Bisect(
   if sys.platform.startswith('win'):
     runs = _EnsureCommandLineLength(variations_file, output_dir)
   else:
+    # Validate the input variations file before launching the browser.
+    _LoadVariations(variations_file)
     runs = [variations_file]
 
   # All Android wrapper scripts end with _apk
@@ -359,20 +375,20 @@ def Bisect(
       runs = split_variations_cmd.SplitVariationsCmdFromFile(run, output_dir)
       if len(runs) == 1:
         # Can divide no further.
-        print('Bisecting succeeded:', ' '.join(variations_args))
+        print('Bisecting succeeded:', shlex.join(variations_args))
         return
     elif answer == 'n':
       if len(runs) == 1:
         raise ValueError(
           'Bisecting failed: should reproduce but did not: %s'
-          % ' '.join(variations_args)
+          % shlex.join(variations_args)
         )
       runs = runs[1:]
     else:
       assert answer == 'r'
 
 
-def _EnsureCommandLineLength(filename, output_dir):
+def _EnsureCommandLineLength(filename: str, output_dir: str) -> list[str]:
   """Splits command-line to ensure it isn't too long for Windows.
 
   Args:
@@ -384,9 +400,9 @@ def _EnsureCommandLineLength(filename, output_dir):
   """
   files_to_process = [filename]
 
-  result = []
+  result: list[str] = []
   while len(files_to_process) > 0:
-    new_files = []
+    new_files: list[str] = []
     for f in files_to_process:
       variations_args = ' '.join(_LoadVariations(f))
       if len(variations_args) <= _MAX_ARGS_LENGTH_WIN:
@@ -402,7 +418,7 @@ def _EnsureCommandLineLength(filename, output_dir):
   return result
 
 
-def main():
+def main() -> int:
   parser = optparse.OptionParser()
   parser.add_option(
     "--browser",
@@ -454,7 +470,7 @@ def main():
   browser_type = options.browser
   if browser_type is None:
     browser_type = 'stable'
-  extra_browser_args = []
+  extra_browser_args: list[str] = []
   if options.extra_browser_args is not None:
     extra_browser_args = options.extra_browser_args.split()
   Bisect(

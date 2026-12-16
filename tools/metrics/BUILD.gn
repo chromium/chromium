@@ -179,6 +179,8 @@ group("metrics_python_tests") {
 
     "//tools/python/google/path_utils.py",
 
+    "//tools/variations/bisect_variations.py",
+    "//tools/variations/bisect_variations_unittest.py",
     "//tools/variations/fieldtrial_to_struct_unittest.py",
     "//tools/variations/fieldtrial_to_struct.py",
     "//tools/variations/fieldtrial_util_unittest.py",
