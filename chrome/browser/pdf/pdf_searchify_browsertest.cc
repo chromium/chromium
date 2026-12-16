@@ -16,10 +16,12 @@
 #include "components/pdf/browser/pdf_document_helper.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/scoped_accessibility_mode_override.h"
 #include "services/screen_ai/public/cpp/utilities.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/accessibility_switches.h"
 #include "ui/accessibility/ax_features.mojom-features.h"
+#include "ui/accessibility/ax_mode.h"
 
 namespace {
 
@@ -167,6 +169,31 @@ IN_PROC_BROWSER_TEST_P(PDFSearchifyTest, HelloWorld) {
   histograms.ExpectUniqueSample(
       "Accessibility.ScreenAI.Searchify.ScreenReaderModeEnabled",
       IsScreenReaderEnabled(), IsSearchifyActive());
+}
+
+// TODO(crbug.com/597254400): Update this test once Searchify handles text drawn
+// as filled vector paths, or it is decided that it should not.
+IN_PROC_BROWSER_TEST_P(PDFSearchifyTest, HelloWorldInVectorPaths) {
+  base::HistogramTester histograms;
+  // Enable accessibility so waiting for "Page 1" ensures any scheduled
+  // Searchify work has finished before checking results.
+  // `PrepareAndSetAccessibilityPageInfo()` delays sending page info while a
+  // page is scheduled for Searchify.
+  content::ScopedAccessibilityModeOverride mode_override(
+      ui::kAXModeDefaultForTests);
+  ASSERT_TRUE(LoadPdf(embedded_test_server()->GetURL(
+      "/pdf/accessibility/hello-world-in-vector-paths.pdf")));
+  content::WaitForAccessibilityTreeToContainNodeWithName(GetActiveWebContents(),
+                                                         "Page 1");
+
+  EXPECT_EQ(GetPageText(/*page_index=*/0, /*repeat_until_has_text=*/false),
+            u"");
+
+  metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
+  histograms.ExpectUniqueSample("PDF.PageHasText", false, 1);
+  histograms.ExpectTotalCount("PDF.SearchifyAddedText", 0);
+  histograms.ExpectTotalCount(
+      "Accessibility.ScreenAI.Searchify.ScreenReaderModeEnabled", 0);
 }
 
 IN_PROC_BROWSER_TEST_P(PDFSearchifyTest, MultiPage) {
