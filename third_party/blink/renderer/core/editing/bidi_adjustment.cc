@@ -568,6 +568,11 @@ class RangeSelectionAdjuster {
       if (ShouldAdjustBaseAtBidiBoundary(base, extent)) {
         const PositionInFlatTree adjusted_base =
             CreateVisiblePosition(base.GetPosition()).DeepEquivalent();
+        if (adjusted_base.IsNull() &&
+            RuntimeEnabledFeatures::
+                PositionForPointSkipPseudoElementEnabled()) {
+          return unchanged_selection;
+        }
         return SelectionInFlatTree::Builder()
             .SetBaseAndExtent(adjusted_base, visible_extent.GetPosition())
             .Build();
@@ -578,6 +583,10 @@ class RangeSelectionAdjuster {
     if (ShouldAdjustExtentAtBidiBoundary(base, extent)) {
       const PositionInFlatTree adjusted_extent =
           CreateVisiblePosition(extent.GetPosition()).DeepEquivalent();
+      if (adjusted_extent.IsNull() &&
+          RuntimeEnabledFeatures::PositionForPointSkipPseudoElementEnabled()) {
+        return unchanged_selection;
+      }
       return SelectionInFlatTree::Builder()
           .SetBaseAndExtent(visible_base.GetPosition(), adjusted_extent)
           .Build();
