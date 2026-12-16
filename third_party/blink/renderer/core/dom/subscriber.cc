@@ -19,6 +19,7 @@
 #include "third_party/blink/renderer/core/dom/observable.h"
 #include "third_party/blink/renderer/core/dom/observable_internal_observer.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 
 namespace blink {
@@ -232,6 +233,11 @@ void Subscriber::CloseSubscription(ScriptState* script_state,
   //     `Subscriber#active` false, and makes it impossible for `this` to emit
   //     any more values to downstream `Observer`-provided callbacks.
   active_ = false;
+
+  if (ScriptForbiddenScope::IsScriptForbidden()) [[unlikely]] {
+    teardown_callbacks_.clear();
+    return;
+  }
 
   // 2. Abort `subscription_controller_`. This actually does two things:
   //    (a) Immediately aborts any "upstream" subscriptions, i.e., any

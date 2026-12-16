@@ -465,7 +465,7 @@ void NavigateEvent::MaybeCommitImmediately(ScriptState* script_state) {
 void NavigateEvent::CommitNow() {
   CHECK_EQ(intercept_state_, InterceptState::kIntercepted);
   CHECK(!dispatch_params_->destination_item || !dispatch_params_->state_object);
-  if (signal_->aborted()) {
+  if (signal_->aborted() || !DomWindow()) {
     return;
   }
 

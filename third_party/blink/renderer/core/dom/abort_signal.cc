@@ -24,6 +24,7 @@
 #include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_linked_hash_set.h"
@@ -292,6 +293,7 @@ void AbortSignal::SetAbortReason(ScriptState* script_state,
 
 void AbortSignal::RunAbortSteps() {
   CHECK(!is_running_abort_steps_);
+  DCHECK(!ScriptForbiddenScope::IsScriptForbidden());
   base::AutoReset<bool> scope(&is_running_abort_steps_, true);
   SCOPED_CRASH_KEY_NUMBER("AbortSignal", "size_before",
                           static_cast<int>(abort_algorithms_.size()));

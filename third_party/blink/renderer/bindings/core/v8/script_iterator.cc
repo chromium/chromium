@@ -13,6 +13,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_script_runner.h"
 #include "third_party/blink/renderer/platform/bindings/exception_context.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
 
 namespace blink {
@@ -34,6 +35,11 @@ bool GetMethod(v8::Isolate* isolate,
                v8::Local<v8::Function>* method,
                ExceptionState& exception_state) {
   TryRethrowScope rethrow_scope(isolate, exception_state);
+  if (ScriptForbiddenScope::IsScriptForbidden() &&
+      !isolate->IsExecutionTerminating()) [[unlikely]] {
+    ScriptForbiddenScope::ThrowScriptForbiddenException(isolate);
+    return false;
+  }
   // 1. Let func be ? GetV(V, P).
   v8::Local<v8::Value> value;
   if (!object->Get(context, key).ToLocal(&value)) {
@@ -485,6 +491,11 @@ ScriptPromise<IDLUndefined> ScriptIterator::CloseAsync(
     v8::Local<v8::Value> reason) {
   CHECK(kind_ == Kind::kAsync || kind_ == Kind::kAsyncFromSync);
   DCHECK(!IsNull());
+
+  if (isolate_->IsExecutionTerminating() ||
+      ScriptForbiddenScope::IsScriptForbidden()) [[unlikely]] {
+    return ScriptPromise<IDLUndefined>();
+  }
 
   // To close an async iterator<T> |iterator|, with reason |reason|:
   // https://webidl.spec.whatwg.org/#async-iterator-close

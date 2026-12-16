@@ -1334,7 +1334,7 @@ void LocalFrameMojoHandler::DispatchNavigateEventForCrossDocumentTraversal(
       WebHistoryItem(PageState::CreateFromEncodedData(page_state));
   auto result =
       frame_->DomWindow()->navigation()->DispatchNavigateEvent(params);
-  CHECK_EQ(result, NavigationApi::DispatchResult::kContinue);
+  CHECK_NE(result, NavigationApi::DispatchResult::kIntercept);
 }
 
 void LocalFrameMojoHandler::TraverseCancelled(
