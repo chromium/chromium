@@ -4,9 +4,16 @@
 
 package org.chromium.chrome.browser.payments;
 
+import androidx.annotation.MainThread;
+
+import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 
 /** Place to define and control payment preferences. */
 @NullMarked
@@ -33,61 +40,75 @@ public class PaymentPreferencesUtil {
     /**
      * Gets use count of the payment app.
      *
+     * @param profile The profile whose preferences are used.
      * @param id The app identifier.
      * @return The use count.
      */
-    public static int getPaymentAppUseCount(String id) {
-        return ChromeSharedPreferences.getInstance()
-                .readInt(ChromePreferenceKeys.PAYMENTS_PAYMENT_INSTRUMENT_USE_COUNT.createKey(id));
+    @MainThread
+    public static int getPaymentAppUseCount(Profile profile, String id) {
+        ThreadUtils.assertOnUiThread();
+        return getPrefs(profile).getDictionaryInteger(Pref.PAYMENTS_APP_USE_COUNTS, id);
     }
 
     /**
      * Increase use count of the payment app by one.
      *
+     * @param profile The profile whose preferences are used.
      * @param id The app identifier.
      */
-    public static void increasePaymentAppUseCount(String id) {
-        ChromeSharedPreferences.getInstance()
-                .incrementInt(
-                        ChromePreferenceKeys.PAYMENTS_PAYMENT_INSTRUMENT_USE_COUNT.createKey(id));
+    @MainThread
+    public static void increasePaymentAppUseCount(Profile profile, String id) {
+        ThreadUtils.assertOnUiThread();
+        PrefService prefs = getPrefs(profile);
+        prefs.setDictionaryInteger(
+                Pref.PAYMENTS_APP_USE_COUNTS,
+                id,
+                prefs.getDictionaryInteger(Pref.PAYMENTS_APP_USE_COUNTS, id) + 1);
     }
 
     /**
      * A convenient method to set use count of the payment app to a specific value for test.
      *
-     * @param id    The app identifier.
+     * @param profile The profile whose preferences are used.
+     * @param id The app identifier.
      * @param count The count value.
      */
-    public static void setPaymentAppUseCountForTest(String id, int count) {
-        ChromeSharedPreferences.getInstance()
-                .writeInt(
-                        ChromePreferenceKeys.PAYMENTS_PAYMENT_INSTRUMENT_USE_COUNT.createKey(id),
-                        count);
+    @MainThread
+    public static void setPaymentAppUseCountForTest(Profile profile, String id, int count) {
+        ThreadUtils.assertOnUiThread();
+        getPrefs(profile).setDictionaryInteger(Pref.PAYMENTS_APP_USE_COUNTS, id, count);
     }
 
     /**
      * Gets last use date of the payment app.
      *
+     * @param profile The profile whose preferences are used.
      * @param id The app identifier.
      * @return The time difference between the last use date and 'midnight, January 1, 1970 UTC' in
-     *         milliseconds.
+     *     milliseconds.
      */
-    public static long getPaymentAppLastUseDate(String id) {
-        return ChromeSharedPreferences.getInstance()
-                .readLong(ChromePreferenceKeys.PAYMENTS_PAYMENT_INSTRUMENT_USE_DATE.createKey(id));
+    @MainThread
+    public static long getPaymentAppLastUseDate(Profile profile, String id) {
+        ThreadUtils.assertOnUiThread();
+        return getPrefs(profile).getDictionaryLong(Pref.PAYMENTS_APP_USE_DATES, id);
     }
 
     /**
      * Sets last use date of the payment app.
      *
-     * @param id   The app identifier.
+     * @param profile The profile whose preferences are used.
+     * @param id The app identifier.
      * @param date The time difference between the last use date and 'midnight, January 1, 1970 UTC'
-     *             in milliseconds.
+     *     in milliseconds.
      */
-    public static void setPaymentAppLastUseDate(String id, long date) {
-        ChromeSharedPreferences.getInstance()
-                .writeLong(
-                        ChromePreferenceKeys.PAYMENTS_PAYMENT_INSTRUMENT_USE_DATE.createKey(id),
-                        date);
+    @MainThread
+    public static void setPaymentAppLastUseDate(Profile profile, String id, long date) {
+        ThreadUtils.assertOnUiThread();
+        getPrefs(profile).setDictionaryLong(Pref.PAYMENTS_APP_USE_DATES, id, date);
+    }
+
+    /** Off-the-record profiles use the prefs of their original profile. */
+    private static PrefService getPrefs(Profile profile) {
+        return UserPrefs.get(profile.getOriginalProfile());
     }
 }

@@ -18,6 +18,7 @@
 #include "chrome/browser/android/preferences/shared_preferences_migrator_android.h"
 #include "chrome/browser/preferences/android/chrome_shared_preferences.h"
 #include "chrome/common/chrome_constants.h"
+#include "components/payments/core/payment_prefs.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -31,6 +32,9 @@ class BrowserPrefsAndroidTest : public testing::Test {
  protected:
   void SetUp() override {
     RegisterUserProfilePrefs(prefs_.registry());
+    // Registered with the other profile prefs in
+    // chrome/browser/prefs/browser_prefs.cc.
+    payments::RegisterProfilePrefs(prefs_.registry());
     ASSERT_TRUE(user_data_dir_.CreateUniqueTempDir());
     initial_profile_path_ =
         user_data_dir_.GetPath().AppendASCII(chrome::kInitialProfile);

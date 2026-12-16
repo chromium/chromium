@@ -23,9 +23,12 @@ import org.chromium.chrome.browser.autofill.PersonalDataManager;
 import org.chromium.chrome.browser.autofill.PersonalDataManagerFactory;
 import org.chromium.chrome.browser.payments.PaymentPreferencesUtil;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.components.payments.JourneyLogger;
 import org.chromium.components.payments.PaymentApp;
 import org.chromium.components.payments.PaymentRequestParams;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.payments.mojom.PaymentComplete;
 
@@ -43,23 +46,25 @@ public class PaymentUiServiceTest {
     @Mock private PaymentRequestParams mParams;
     @Mock private WebContents mWebContents;
     @Mock private JourneyLogger mJourneyLogger;
-    @Mock private Profile mProfile;
     @Mock private PersonalDataManager mPersonalDataManager;
     @Mock private PaymentApp mPaymentApp;
     @Mock private Runnable mOnUiCompleted;
 
+    private final TestProfile mProfile = TestProfile.createRegular("Default");
     private PaymentUiService mPaymentUiService;
 
     @Before
     public void setUp() {
         Profile.setProfileFromWebContentsForTesting(mProfile);
+        UserPrefs.setPrefServiceForTesting(mProfile, PrefService.createForTesting());
         PersonalDataManagerFactory.setInstanceForTesting(mPersonalDataManager);
         when(mWebContents.getTitle()).thenReturn("Merchant");
         when(mPaymentApp.getIdentifier()).thenReturn(PAYMENT_APP_ID);
         when(mPaymentApp.canPreselect()).thenReturn(true);
 
-        PaymentPreferencesUtil.setPaymentAppUseCountForTest(PAYMENT_APP_ID, 2);
-        PaymentPreferencesUtil.setPaymentAppLastUseDate(PAYMENT_APP_ID, INITIAL_LAST_USE_DATE);
+        PaymentPreferencesUtil.setPaymentAppUseCountForTest(mProfile, PAYMENT_APP_ID, 2);
+        PaymentPreferencesUtil.setPaymentAppLastUseDate(
+                mProfile, PAYMENT_APP_ID, INITIAL_LAST_USE_DATE);
 
         mPaymentUiService =
                 new PaymentUiService(
@@ -83,8 +88,10 @@ public class PaymentUiServiceTest {
 
         mPaymentUiService.onPaymentRequestComplete(PaymentComplete.SUCCESS, mOnUiCompleted);
 
-        assertEquals(3, PaymentPreferencesUtil.getPaymentAppUseCount(PAYMENT_APP_ID));
-        assertTrue(PaymentPreferencesUtil.getPaymentAppLastUseDate(PAYMENT_APP_ID) >= timeBefore);
+        assertEquals(3, PaymentPreferencesUtil.getPaymentAppUseCount(mProfile, PAYMENT_APP_ID));
+        assertTrue(
+                PaymentPreferencesUtil.getPaymentAppLastUseDate(mProfile, PAYMENT_APP_ID)
+                        >= timeBefore);
         verify(mOnUiCompleted).run();
     }
 
@@ -94,8 +101,10 @@ public class PaymentUiServiceTest {
 
         mPaymentUiService.onPaymentRequestComplete(PaymentComplete.UNKNOWN, mOnUiCompleted);
 
-        assertEquals(3, PaymentPreferencesUtil.getPaymentAppUseCount(PAYMENT_APP_ID));
-        assertTrue(PaymentPreferencesUtil.getPaymentAppLastUseDate(PAYMENT_APP_ID) >= timeBefore);
+        assertEquals(3, PaymentPreferencesUtil.getPaymentAppUseCount(mProfile, PAYMENT_APP_ID));
+        assertTrue(
+                PaymentPreferencesUtil.getPaymentAppLastUseDate(mProfile, PAYMENT_APP_ID)
+                        >= timeBefore);
         verify(mOnUiCompleted).run();
     }
 
@@ -103,10 +112,10 @@ public class PaymentUiServiceTest {
     public void testOnPaymentRequestComplete_FailDoesNotUpdatePaymentAppUsageStats() {
         mPaymentUiService.onPaymentRequestComplete(PaymentComplete.FAIL, mOnUiCompleted);
 
-        assertEquals(2, PaymentPreferencesUtil.getPaymentAppUseCount(PAYMENT_APP_ID));
+        assertEquals(2, PaymentPreferencesUtil.getPaymentAppUseCount(mProfile, PAYMENT_APP_ID));
         assertEquals(
                 INITIAL_LAST_USE_DATE,
-                PaymentPreferencesUtil.getPaymentAppLastUseDate(PAYMENT_APP_ID));
+                PaymentPreferencesUtil.getPaymentAppLastUseDate(mProfile, PAYMENT_APP_ID));
         verify(mOnUiCompleted).run();
     }
 }

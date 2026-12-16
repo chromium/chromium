@@ -347,7 +347,7 @@ public class PaymentUiService
         mPaymentUisShowStateReconciler = new PaymentUisShowStateReconciler();
         mCurrencyFormatterMap = new HashMap<>();
         mIsOffTheRecord = isOffTheRecord;
-        mPaymentAppComparator = new PaymentAppComparator(/* params= */ mParams);
+        mPaymentAppComparator = new PaymentAppComparator(mProfile, /* params= */ mParams);
         mTabModelObserver =
                 new TabModelObserver() {
                     @Override
@@ -465,14 +465,14 @@ public class PaymentUiService
      * @param onUiCompleted The function called when the opened UI has handled the completion.
      */
     public void onPaymentRequestComplete(int result, Runnable onUiCompleted) {
-        if (result != PaymentComplete.FAIL) {
+        if (result != PaymentComplete.FAIL && !mProfile.shutdownStarted()) {
             // Update records of the used payment app for sorting payment apps next time.
             PaymentApp paymentApp = getSelectedPaymentApp();
             assert paymentApp != null;
             String selectedPaymentMethod = paymentApp.getIdentifier();
-            PaymentPreferencesUtil.increasePaymentAppUseCount(selectedPaymentMethod);
+            PaymentPreferencesUtil.increasePaymentAppUseCount(mProfile, selectedPaymentMethod);
             PaymentPreferencesUtil.setPaymentAppLastUseDate(
-                    selectedPaymentMethod, System.currentTimeMillis());
+                    mProfile, selectedPaymentMethod, System.currentTimeMillis());
         }
 
         // TODO(crbug.com/40173498): The caller should execute the function at onUiCompleted

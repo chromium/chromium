@@ -13,6 +13,10 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(
       kCanMakePaymentEnabled, true,
       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+#if BUILDFLAG(IS_ANDROID)
+  registry->RegisterDictionaryPref(kPaymentsAppUseCounts);
+  registry->RegisterDictionaryPref(kPaymentsAppUseDates);
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 }  // namespace payments

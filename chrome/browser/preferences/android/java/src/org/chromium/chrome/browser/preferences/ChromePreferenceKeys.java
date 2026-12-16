@@ -510,14 +510,6 @@ public final class ChromePreferenceKeys {
     /** The accounts Password Protection should protect. */
     public static final String PASSWORD_PROTECTION_ACCOUNTS = "Chrome.PasswordProtection.Accounts";
 
-    /** Prefix of the preferences to persist use count of the payment instruments. */
-    public static final KeyPrefix PAYMENTS_PAYMENT_INSTRUMENT_USE_COUNT =
-            new KeyPrefix("payment_instrument_use_count_*");
-
-    /** Prefix of the preferences to persist last use date of the payment instruments. */
-    public static final KeyPrefix PAYMENTS_PAYMENT_INSTRUMENT_USE_DATE =
-            new KeyPrefix("payment_instrument_use_date_*");
-
     /** Preference to indicate whether payment request has been completed successfully once. */
     public static final String PAYMENTS_PAYMENT_COMPLETE_ONCE = "payment_complete_once";
 
@@ -1207,8 +1199,10 @@ public final class ChromePreferenceKeys {
     @CheckDiscard("Validation is performed in tests and in debug builds.")
     static List<KeyPrefix> getLegacyPrefixesInUse() {
         return Arrays.asList(
-                PAYMENTS_PAYMENT_INSTRUMENT_USE_COUNT,
-                PAYMENTS_PAYMENT_INSTRUMENT_USE_DATE);
+                // Migrated 12/2026 to payments::kPaymentsAppUseCounts.
+                new KeyPrefix("payment_instrument_use_count_*"),
+                // Migrated 12/2026 to payments::kPaymentsAppUseDates.
+                new KeyPrefix("payment_instrument_use_date_*"));
     }
 
     private ChromePreferenceKeys() {}

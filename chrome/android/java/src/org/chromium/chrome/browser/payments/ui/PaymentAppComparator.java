@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.payments.ui;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.payments.PaymentPreferencesUtil;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.autofill.Completable;
 import org.chromium.components.payments.PaymentApp;
 import org.chromium.components.payments.PaymentRequestParams;
@@ -13,33 +14,33 @@ import org.chromium.payments.mojom.PaymentOptions;
 
 import java.util.Comparator;
 
-/**
- * A comparator that is used to rank the payment apps to be listed on the PaymentRequest
- * UI.
- */
+/** A comparator that is used to rank the payment apps to be listed on the PaymentRequest UI. */
 @NullMarked
 /* package */ class PaymentAppComparator implements Comparator<PaymentApp> {
     private final PaymentRequestParams mParams;
+    private final Profile mProfile;
 
     /**
      * Create an instance of PaymentAppComparator.
+     *
+     * @param profile The profile whose payment app usage history is used for ranking.
      * @param params The parameters of PaymentRequest specified by the merchant.
      */
-    /* package */ PaymentAppComparator(PaymentRequestParams params) {
+    /* package */ PaymentAppComparator(Profile profile, PaymentRequestParams params) {
         mParams = params;
+        mProfile = profile;
     }
 
     /**
-     * Compares two payment apps by ranking score.
-     * Return negative value if a has strictly lower ranking score than b.
-     * Return zero if a and b have the same ranking score.
-     * Return positive value if a has strictly higher ranking score than b.
+     * Compares two payment apps by ranking score. Return negative value if a has strictly lower
+     * ranking score than b. Return zero if a and b have the same ranking score. Return positive
+     * value if a has strictly higher ranking score than b.
      */
-    private static int compareAppsByRankingScore(PaymentApp a, PaymentApp b) {
-        int aCount = PaymentPreferencesUtil.getPaymentAppUseCount(a.getIdentifier());
-        int bCount = PaymentPreferencesUtil.getPaymentAppUseCount(b.getIdentifier());
-        long aDate = PaymentPreferencesUtil.getPaymentAppLastUseDate(a.getIdentifier());
-        long bDate = PaymentPreferencesUtil.getPaymentAppLastUseDate(b.getIdentifier());
+    private int compareAppsByRankingScore(PaymentApp a, PaymentApp b) {
+        int aCount = PaymentPreferencesUtil.getPaymentAppUseCount(mProfile, a.getIdentifier());
+        int bCount = PaymentPreferencesUtil.getPaymentAppUseCount(mProfile, b.getIdentifier());
+        long aDate = PaymentPreferencesUtil.getPaymentAppLastUseDate(mProfile, a.getIdentifier());
+        long bDate = PaymentPreferencesUtil.getPaymentAppLastUseDate(mProfile, b.getIdentifier());
 
         return Double.compare(getRankingScore(aCount, aDate), getRankingScore(bCount, bDate));
     }

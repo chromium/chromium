@@ -21,6 +21,7 @@
 #include "components/commerce/core/pref_names.h"
 #include "components/content_settings/core/common/pref_names.h"
 #include "components/feed/core/common/pref_names.h"
+#include "components/payments/core/payment_prefs.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/safety_check/safety_check_pref_names.h"
@@ -270,9 +271,16 @@ base::span<const MigratedPref> GetMigratedPrefs() {
 }
 
 base::span<const MigratedPrefixPref> GetMigratedPrefixPrefs() {
+  using enum shared_preferences::SharedPreferenceType;
   // Keep sorted by SharedPreferences prefix. Mark each entry with the date it
   // was added, and remove it after about a year.
-  return {};
+  static constexpr MigratedPrefixPref kMigratedPrefixPrefs[] = {
+      // Added 12/2026.
+      {"payment_instrument_use_count_", payments::kPaymentsAppUseCounts, kInt},
+      // Added 12/2026.
+      {"payment_instrument_use_date_", payments::kPaymentsAppUseDates, kLong},
+  };
+  return kMigratedPrefixPrefs;
 }
 
 void MigrateSharedPreferencesToProfilePrefs(
