@@ -151,6 +151,7 @@ source_set("model") {
   public_deps = [
     ":password_check_manager",
     ":store_factory",
+    "//ios/web/public",
   ]
 }
 
@@ -359,6 +360,7 @@ source_set("unit_tests") {
     "//services/network:test_support",
     "//testing/gtest",
     "//third_party/ocmock",
+    "//ui/base",
     "//url",
   ]
 }

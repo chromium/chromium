@@ -23,7 +23,8 @@ class PasswordManagerClient;
 }  // namespace password_manager
 
 // Class binding a PasswordController to a WebState. This class also opens a
-// native Passwords UI on a specific link.
+// native Passwords UI on new main-frame link navigations to the Password
+// Manager URL from allowed Google origins when the WebState is visible.
 class PasswordTabHelper : public web::WebStateObserver,
                           public web::WebStatePolicyDecider,
                           public web::WebStateUserData<PasswordTabHelper> {
