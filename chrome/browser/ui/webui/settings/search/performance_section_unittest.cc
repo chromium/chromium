@@ -4,24 +4,19 @@
 
 #include "chrome/browser/ui/webui/settings/search/performance_section.h"
 
-#include <memory>
 #include <optional>
-#include <vector>
 
-#include "base/memory/raw_ptr.h"
-#include "base/notreached.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/performance_manager/test_support/test_user_performance_tuning_manager_environment.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
-#include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
+#include "chrome/browser/ui/webui/settings/search/settings_section_test_base.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
-#include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features_generated.h"
@@ -32,7 +27,6 @@
 #include "base/test/scoped_command_line.h"
 #include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
 #include "chrome/browser/performance_manager/public/user_tuning/battery_saver_mode_manager.h"
-#include "components/user_manager/user_manager.h"
 #else
 #include "base/power_monitor/battery_level_provider.h"
 #include "base/test/power_monitor_test_utils.h"
@@ -51,12 +45,13 @@ using ::testing::IsEmpty;
 using ::testing::Not;
 using ::testing::UnorderedElementsAre;
 
-class PerformanceSectionTest : public testing::Test {
+class PerformanceSectionTest
+    : public SettingsSectionTestBase<PerformanceSection> {
  protected:
   void SetUp() override { SetUpPerformanceManagerEnvironment(); }
 
   void TearDown() override {
-    section_.reset();
+    ResetSection();
     TearDownPerformanceManagerEnvironment();
   }
 
@@ -73,31 +68,6 @@ class PerformanceSectionTest : public testing::Test {
       performance_manager_env_.reset();
     }
   }
-
-  void RegisterItems() {
-    section_.reset();
-    registry_.emplace();
-    section_ = std::make_unique<PerformanceSection>(&*registry_, &profile_);
-  }
-
-  std::vector<SettingId> GetIds() const {
-    std::vector<SettingId> ids;
-    for (const raw_ptr<SettingsSearchItem>& item : registry_->GetItems()) {
-      ids.push_back(item->id());
-    }
-    return ids;
-  }
-
-  const SettingsSearchItem& GetItem(SettingId id) const {
-    for (const raw_ptr<SettingsSearchItem>& item : registry_->GetItems()) {
-      if (item->id() == id) {
-        return *item;
-      }
-    }
-    NOTREACHED();
-  }
-
-  TestingProfile& profile() { return profile_; }
 
   performance_manager::user_tuning::TestUserPerformanceTuningManagerEnvironment&
   performance_manager_env() {
@@ -122,21 +92,10 @@ class PerformanceSectionTest : public testing::Test {
   }
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-  ash::FakeChromeUserManager* user_manager() {
-    return static_cast<ash::FakeChromeUserManager*>(
-        user_manager::UserManager::Get());
-  }
-#endif
-
  private:
-  content::BrowserTaskEnvironment task_environment_;
   std::optional<performance_manager::user_tuning::
                     TestUserPerformanceTuningManagerEnvironment>
       performance_manager_env_;
-  TestingProfile profile_;
-  std::optional<SettingsSearchRegistry> registry_{std::in_place};
-  std::unique_ptr<PerformanceSection> section_;
 };
 
 TEST_F(PerformanceSectionTest, RegistersPerformanceItems) {

@@ -4,17 +4,13 @@
 
 #include "chrome/browser/ui/webui/settings/search/site_settings_section.h"
 
-#include <algorithm>
 #include <map>
-#include <memory>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/command_line.h"
 #include "base/memory/raw_ptr.h"
-#include "base/notreached.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
@@ -25,6 +21,7 @@
 #include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
+#include "chrome/browser/ui/webui/settings/search/settings_section_test_base.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
@@ -37,7 +34,6 @@
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
-#include "content/public/test/browser_task_environment.h"
 #include "device/vr/buildflags/buildflags.h"
 #include "media/base/media_switches.h"
 #include "services/device/public/cpp/device_features.h"
@@ -51,7 +47,6 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
-#include "components/user_manager/user_manager.h"
 #endif
 
 #if BUILDFLAG(ENABLE_OPENXR)
@@ -206,46 +201,17 @@ std::vector<GateCase> GateCases() {
   };
 }
 
-class SiteSettingsSectionTest : public testing::Test {
+class SiteSettingsSectionTest
+    : public SettingsSectionTestBase<SiteSettingsSection> {
  protected:
-  void RegisterItems() {
-    section_.reset();
-    registry_.emplace();
-    section_ = std::make_unique<SiteSettingsSection>(&*registry_, &profile_);
-  }
-
   // Returns the route of every registered item, by id.
   std::map<SettingId, std::string> GetRoutes() const {
     std::map<SettingId, std::string> routes;
-    for (const raw_ptr<SettingsSearchItem>& item : registry_->GetItems()) {
+    for (const raw_ptr<SettingsSearchItem>& item : registry().GetItems()) {
       routes.emplace(item->id(), item->route_path());
     }
     return routes;
   }
-
-  const SettingsSearchItem& GetItem(SettingId id) const {
-    for (const raw_ptr<SettingsSearchItem>& item : registry_->GetItems()) {
-      if (item->id() == id) {
-        return *item;
-      }
-    }
-    NOTREACHED();
-  }
-
-  TestingProfile& profile() { return profile_; }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  ash::FakeChromeUserManager* user_manager() {
-    return static_cast<ash::FakeChromeUserManager*>(
-        user_manager::UserManager::Get());
-  }
-#endif
-
- private:
-  content::BrowserTaskEnvironment task_environment_;
-  TestingProfile profile_;
-  std::optional<SettingsSearchRegistry> registry_{std::in_place};
-  std::unique_ptr<SiteSettingsSection> section_;
 };
 
 TEST_F(SiteSettingsSectionTest, RegistersItemsWithTheirRoutes) {
@@ -501,20 +467,15 @@ TEST_F(SiteSettingsSectionTest, LocationRequestsIgnoresSiteExceptions) {
 TEST_F(SiteSettingsSectionTest, LocationRequestsFollowsOriginalProfileDefault) {
   Profile* otr_profile =
       profile().GetPrimaryOTRProfile(/*create_if_needed=*/true);
-  SettingsSearchRegistry registry;
-  SiteSettingsSection section(&registry, otr_profile);
-  const auto has_location_requests_item = [&registry] {
-    return std::ranges::any_of(
-        registry.GetItems(), [](const SettingsSearchItem* item) {
-          return item->id() == SettingId::kSiteSettingsLocationRequests;
-        });
-  };
-  ASSERT_TRUE(has_location_requests_item());
+  RegisterItems(otr_profile);
+  ASSERT_THAT(GetRoutes(),
+              Contains(Key(SettingId::kSiteSettingsLocationRequests)));
 
   HostContentSettingsMapFactory::GetForProfile(&profile())
       ->SetDefaultContentSetting(ContentSettingsType::GEOLOCATION,
                                  CONTENT_SETTING_BLOCK);
-  EXPECT_FALSE(has_location_requests_item());
+  EXPECT_THAT(GetRoutes(),
+              Not(Contains(Key(SettingId::kSiteSettingsLocationRequests))));
 }
 
 // Each item has its category in its breadcrumbs, which tells the two apart.

@@ -4,30 +4,24 @@
 
 #include "chrome/browser/ui/webui/settings/search/security_section.h"
 
-#include <memory>
-#include <optional>
 #include <string_view>
 #include <vector>
 
-#include "base/memory/raw_ptr.h"
-#include "base/notreached.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
-#include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
+#include "chrome/browser/ui/webui/settings/search/settings_section_test_base.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
-#include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
-#include "components/user_manager/user_manager.h"
 #else
 #include "base/values.h"
 #include "chrome/browser/net/secure_dns_config.h"
@@ -57,7 +51,7 @@ using ::testing::IsEmpty;
 using ::testing::Not;
 using ::testing::UnorderedElementsAreArray;
 
-class SecuritySectionTest : public testing::Test {
+class SecuritySectionTest : public SettingsSectionTestBase<SecuritySection> {
  protected:
   SecuritySectionTest() {
 #if !BUILDFLAG(IS_CHROMEOS)
@@ -77,42 +71,15 @@ class SecuritySectionTest : public testing::Test {
 
   ~SecuritySectionTest() override {
 #if !BUILDFLAG(IS_CHROMEOS)
+    // Destroy `section_` before clearing and tearing down
+    // `stub_resolver_config_reader_`.
+    ResetSection();
     SystemNetworkContextManager::set_stub_resolver_config_reader_for_testing(
         nullptr);
 #endif
   }
 
-  void RegisterItems() {
-    section_.reset();
-    registry_.emplace();
-    section_ = std::make_unique<SecuritySection>(&*registry_, &profile_);
-  }
-
-  std::vector<SettingId> GetIds() const {
-    std::vector<SettingId> ids;
-    for (const raw_ptr<SettingsSearchItem>& item : registry_->GetItems()) {
-      ids.push_back(item->id());
-    }
-    return ids;
-  }
-
-  const SettingsSearchItem& GetItem(SettingId id) const {
-    for (const raw_ptr<SettingsSearchItem>& item : registry_->GetItems()) {
-      if (item->id() == id) {
-        return *item;
-      }
-    }
-    NOTREACHED();
-  }
-
-  TestingProfile& profile() { return profile_; }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  ash::FakeChromeUserManager* user_manager() {
-    return static_cast<ash::FakeChromeUserManager*>(
-        user_manager::UserManager::Get());
-  }
-#else
+#if !BUILDFLAG(IS_CHROMEOS)
   TestingPrefServiceSimple* local_state() {
     return TestingBrowserProcess::GetGlobal()->GetTestingLocalState();
   }
@@ -127,7 +94,6 @@ class SecuritySectionTest : public testing::Test {
 #endif
 
  private:
-  content::BrowserTaskEnvironment task_environment_;
 #if !BUILDFLAG(IS_CHROMEOS)
   StubResolverConfigReader stub_resolver_config_reader_{
       TestingBrowserProcess::GetGlobal()->local_state()};
@@ -138,9 +104,6 @@ class SecuritySectionTest : public testing::Test {
   device::WinWebAuthnApi::ScopedOverride webauthn_api_override_{
       &fake_webauthn_api_};
 #endif
-  TestingProfile profile_;
-  std::optional<SettingsSearchRegistry> registry_{std::in_place};
-  std::unique_ptr<SecuritySection> section_;
 };
 
 TEST_F(SecuritySectionTest, RegistersSecurityItems) {

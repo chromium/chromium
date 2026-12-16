@@ -4,32 +4,26 @@
 
 #include "chrome/browser/ui/webui/settings/search/appearance_section.h"
 
-#include <memory>
-#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
 
-#include "base/memory/raw_ptr.h"
-#include "base/notreached.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
-#include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
+#include "chrome/browser/ui/webui/settings/search/settings_section_test_base.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/search/ntp_features.h"
-#include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
-#include "components/user_manager/user_manager.h"
 #endif
 
 #if BUILDFLAG(IS_LINUX)
@@ -52,59 +46,18 @@ using ::testing::IsEmpty;
 using ::testing::Not;
 using ::testing::UnorderedElementsAreArray;
 
-class AppearanceSectionTest : public testing::Test {
+class AppearanceSectionTest
+    : public SettingsSectionTestBase<AppearanceSection> {
  protected:
-  AppearanceSectionTest() {
 #if BUILDFLAG(IS_LINUX)
-    SetTheme(ui::SystemTheme::kDefault);
-#endif
-  }
+  AppearanceSectionTest() { SetTheme(ui::SystemTheme::kDefault); }
 
-  void RegisterItems() {
-    section_.reset();
-    registry_.emplace();
-    section_ = std::make_unique<AppearanceSection>(&*registry_, &profile_);
-  }
-
-  std::vector<SettingId> GetIds() const {
-    std::vector<SettingId> ids;
-    for (const raw_ptr<SettingsSearchItem>& item : registry_->GetItems()) {
-      ids.push_back(item->id());
-    }
-    return ids;
-  }
-
-  const SettingsSearchItem& GetItem(SettingId id) const {
-    for (const raw_ptr<SettingsSearchItem>& item : registry_->GetItems()) {
-      if (item->id() == id) {
-        return *item;
-      }
-    }
-    NOTREACHED();
-  }
-
-  TestingProfile& profile() { return profile_; }
-
-#if BUILDFLAG(IS_LINUX)
   void SetTheme(ui::SystemTheme system_theme, std::string_view theme_id = "") {
-    PrefService* prefs = profile_.GetPrefs();
+    PrefService* prefs = profile().GetPrefs();
     prefs->SetInteger(prefs::kSystemTheme, std::to_underlying(system_theme));
     prefs->SetString(prefs::kCurrentThemeID, theme_id);
   }
 #endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-  ash::FakeChromeUserManager* user_manager() {
-    return static_cast<ash::FakeChromeUserManager*>(
-        user_manager::UserManager::Get());
-  }
-#endif
-
- private:
-  content::BrowserTaskEnvironment task_environment_;
-  TestingProfile profile_;
-  std::optional<SettingsSearchRegistry> registry_{std::in_place};
-  std::unique_ptr<AppearanceSection> section_;
 };
 
 TEST_F(AppearanceSectionTest, RegistersAppearanceItems) {

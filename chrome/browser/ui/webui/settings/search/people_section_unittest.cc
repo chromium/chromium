@@ -5,13 +5,10 @@
 #include "chrome/browser/ui/webui/settings/search/people_section.h"
 
 #include <memory>
-#include <optional>
 #include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
-#include "base/memory/raw_ptr.h"
-#include "base/notreached.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
@@ -21,8 +18,8 @@
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
-#include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
+#include "chrome/browser/ui/webui/settings/search/settings_section_test_base.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
@@ -38,7 +35,6 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/base/features.h"
 #include "components/sync/test/test_sync_service.h"
-#include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -60,7 +56,6 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
-#include "components/user_manager/user_manager.h"
 #endif
 
 namespace settings_search {
@@ -75,39 +70,18 @@ using ::testing::IsEmpty;
 using ::testing::Not;
 using ::testing::UnorderedElementsAreArray;
 
-class SettingsSearchPeopleSectionTest : public testing::Test {
- public:
-  void ResetSection() { section_.reset(); }
-
+class SettingsSearchPeopleSectionTest
+    : public SettingsSectionTestBase<PeopleSection> {
  protected:
-  void RegisterItems() { RegisterItems(&profile_); }
-
-  void RegisterItems(Profile* profile) {
-    section_.reset();
-    registry_.emplace();
-    section_ = std::make_unique<PeopleSection>(&*registry_, profile);
-  }
-
-  std::vector<SettingId> GetIds() const {
-    std::vector<SettingId> ids;
-    for (const raw_ptr<SettingsSearchItem>& item : registry_->GetItems()) {
-      ids.push_back(item->id());
-    }
-    return ids;
-  }
-
-  const SettingsSearchItem& GetItem(SettingId id) const {
-    for (const raw_ptr<SettingsSearchItem>& item : registry_->GetItems()) {
-      if (item->id() == id) {
-        return *item;
-      }
-    }
-    NOTREACHED();
+  ~SettingsSearchPeopleSectionTest() override {
+    // Destroy `section_` before `custom_profile_` so `section_` detaches
+    // observers before `custom_profile_` is destroyed.
+    ResetSection();
   }
 
   TestingProfile& CreateProfileWithIdentityAndSync(
       syncer::TestSyncService** out_sync_service = nullptr) {
-    section_.reset();
+    ResetSection();
     TestingProfile::Builder builder;
     builder.AddTestingFactories(IdentityTestEnvironmentProfileAdaptor::
                                     GetIdentityTestEnvironmentFactories());
@@ -125,23 +99,8 @@ class SettingsSearchPeopleSectionTest : public testing::Test {
     return *custom_profile_;
   }
 
-  TestingProfile& profile() { return profile_; }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  ash::FakeChromeUserManager* user_manager() {
-    return static_cast<ash::FakeChromeUserManager*>(
-        user_manager::UserManager::Get());
-  }
-#endif
-
  private:
-  content::BrowserTaskEnvironment task_environment_;
-  TestingProfile profile_;
-  // Declared before `section_` so `section_` detaches observers before
-  // `custom_profile_` is destroyed.
   std::unique_ptr<TestingProfile> custom_profile_;
-  std::optional<SettingsSearchRegistry> registry_{std::in_place};
-  std::unique_ptr<PeopleSection> section_;
 };
 
 TEST_F(SettingsSearchPeopleSectionTest, RegistersStaticPeopleItems) {

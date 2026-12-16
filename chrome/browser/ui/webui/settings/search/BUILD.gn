@@ -108,6 +108,7 @@ source_set("unit_tests") {
     "security_section_unittest.cc",
     "settings_search_handler_unittest.cc",
     "settings_search_registry_unittest.cc",
+    "settings_section_test_base.h",
     "settings_section_unittest.cc",
     "settings_sections_unittest.cc",
     "site_settings_section_unittest.cc",
