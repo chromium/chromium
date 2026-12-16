@@ -2498,6 +2498,24 @@ LayoutResult::EStatus BlockLayoutAlgorithm::FinishInflow(
       child_bfc_block_offset = PositionSelfCollapsingChildWithParentBfc(
           child, child_space, *child_data, *layout_result);
 
+      if (GetConstraintSpace().HasKnownFragmentainerBlockSize() &&
+          !self_collapsing_child_had_clearance) {
+        // A self-collapsing child is positioned after the margins collapsed
+        // through it, e.g. any pending block-end margin of preceding siblings,
+        // and its own block-start margin. Margins adjoining a fragmentainer
+        // break are truncated, and the child itself takes no space, so don't
+        // let collapsed-through margins push it past the fragmentainer end.
+        // Otherwise we'd insert an incorrect break before it, and its zero-size
+        // fragment would be placed outside the fragmentainer.
+        LayoutUnit fragmentainer_block_end =
+            FragmentainerCapacityForChildren() -
+            FragmentainerOffsetAtBfc(container_builder_);
+        child_bfc_block_offset =
+            std::min(*child_bfc_block_offset,
+                     std::max(child_data->bfc_offset_estimate.block_offset,
+                              fragmentainer_block_end));
+      }
+
       if (*child_bfc_block_offset != child_space.ExpectedBfcBlockOffset()) {
         // We need to relayout this child if it had any (adjoining) objects
         // which were positioned in the incorrect place. Also need relayout if
