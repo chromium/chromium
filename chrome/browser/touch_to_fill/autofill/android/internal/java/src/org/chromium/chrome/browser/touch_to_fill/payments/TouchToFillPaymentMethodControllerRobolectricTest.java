@@ -3530,6 +3530,64 @@ public class TouchToFillPaymentMethodControllerRobolectricTest {
         mTouchToFillPaymentMethodModel.get(DISMISS_HANDLER).onResult(StateChangeReason.SWIPE);
 
         assertEquals(1, getUserActionCount(TABBED_HOME_SCREEN_DISMISSED));
+        verify(mDelegateMock).onDismissed(/* dismissedByUser= */ true, /* shouldReshow= */ false);
+    }
+
+    @Test
+    @EnableFeatures({AutofillFeatures.AUTOFILL_ENABLE_PAY_NOW_PAY_LATER_TABS})
+    public void testDismissTabbedHomeScreenOnPayLaterTabWithIssuersReshows() {
+        mCoordinator.showPaymentMethods(
+                List.of(VISA_SUGGESTION, BNPL_SUGGESTION), new TouchToFillDisplayOptions());
+        mTouchToFillPaymentMethodModel.get(TAB_SELECTION_HANDLER).onResult(PAY_LATER);
+        mCoordinator.showBnplIssuers(List.of(BNPL_ISSUER_CONTEXT_AFFIRM_LINKED));
+
+        mTouchToFillPaymentMethodModel.get(DISMISS_HANDLER).onResult(StateChangeReason.SWIPE);
+
+        verify(mDelegateMock).onDismissed(/* dismissedByUser= */ true, /* shouldReshow= */ true);
+    }
+
+    @Test
+    @EnableFeatures({AutofillFeatures.AUTOFILL_ENABLE_PAY_NOW_PAY_LATER_TABS})
+    public void testDismissTabbedHomeScreenOnPayLaterTabWhileLoadingReshows() {
+        mCoordinator.showPaymentMethods(
+                List.of(VISA_SUGGESTION, BNPL_SUGGESTION), new TouchToFillDisplayOptions());
+        mTouchToFillPaymentMethodModel.get(TAB_SELECTION_HANDLER).onResult(PAY_LATER);
+        mCoordinator.showProgressScreen();
+
+        mTouchToFillPaymentMethodModel.get(DISMISS_HANDLER).onResult(StateChangeReason.SWIPE);
+
+        verify(mDelegateMock).onDismissed(/* dismissedByUser= */ true, /* shouldReshow= */ true);
+    }
+
+    @Test
+    @EnableFeatures({AutofillFeatures.AUTOFILL_ENABLE_PAY_NOW_PAY_LATER_TABS})
+    public void testDismissTabbedHomeScreenOnPayLaterTabNotByUserDoesNotReshow() {
+        mCoordinator.showPaymentMethods(
+                List.of(VISA_SUGGESTION, BNPL_SUGGESTION), new TouchToFillDisplayOptions());
+        mTouchToFillPaymentMethodModel.get(TAB_SELECTION_HANDLER).onResult(PAY_LATER);
+        mCoordinator.showBnplIssuers(List.of(BNPL_ISSUER_CONTEXT_AFFIRM_LINKED));
+
+        mTouchToFillPaymentMethodModel.get(DISMISS_HANDLER).onResult(StateChangeReason.NONE);
+
+        verify(mDelegateMock).onDismissed(/* dismissedByUser= */ false, /* shouldReshow= */ false);
+    }
+
+    @Test
+    @EnableFeatures({AutofillFeatures.AUTOFILL_ENABLE_PAY_NOW_PAY_LATER_TABS})
+    public void testDismissTabbedHomeScreenOnPayNowTabWithBnplIssuersPopulatedDoesNotReshow() {
+        mCoordinator.showPaymentMethods(
+                List.of(VISA_SUGGESTION, BNPL_SUGGESTION), new TouchToFillDisplayOptions());
+        mTouchToFillPaymentMethodModel.get(TAB_SELECTION_HANDLER).onResult(PAY_LATER);
+        mCoordinator.showProgressScreen();
+        mTouchToFillPaymentMethodModel.get(TAB_SELECTION_HANDLER).onResult(PAY_NOW);
+        mCoordinator.onPurchaseAmountExtracted(
+                List.of(BNPL_ISSUER_CONTEXT_AFFIRM_LINKED),
+                /* extractedAmount= */ 50_000_000L,
+                /* isAmountSupportedByAnyIssuer= */ true);
+
+        mTouchToFillPaymentMethodModel.get(DISMISS_HANDLER).onResult(StateChangeReason.SWIPE);
+
+        verify(mDelegateMock).onDismissed(/* dismissedByUser= */ true, /* shouldReshow= */ false);
     }
 
     @Test

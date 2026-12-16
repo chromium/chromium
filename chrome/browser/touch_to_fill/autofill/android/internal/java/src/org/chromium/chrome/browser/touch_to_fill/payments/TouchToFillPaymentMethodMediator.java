@@ -1849,12 +1849,15 @@ class TouchToFillPaymentMethodMediator implements AutofillImageFetcher.Observer 
     private boolean shouldReshow(boolean dismissedByUser) {
         // Ensure the bottom sheet can be reshown if the user dismissed a BNPL flow.
         int currentScreen = mModel.get(CURRENT_SCREEN);
+        boolean isPayLaterTab =
+                currentScreen == TABBED_HOME_SCREEN && mModel.get(SELECTED_TAB_INDEX) == PAY_LATER;
         return dismissedByUser
-                && mBnplIssuerContexts != null
+                && (mBnplIssuerContexts != null || mShowBnplLoadingInTab)
                 && (currentScreen == BNPL_ISSUER_SELECTION_SCREEN
                         || currentScreen == BNPL_ISSUER_TOS_SCREEN
                         || currentScreen == PROGRESS_SCREEN
-                        || currentScreen == ERROR_SCREEN);
+                        || currentScreen == ERROR_SCREEN
+                        || isPayLaterTab);
     }
 
     private static void recordTouchToFillCreditCardOutcomeHistogram(
