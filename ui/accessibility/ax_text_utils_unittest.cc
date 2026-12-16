@@ -5,8 +5,11 @@
 #include "ui/accessibility/ax_text_utils.h"
 
 #include <stddef.h>
+
 #include <utility>
 
+#include "base/i18n/language_tag.h"
+#include "base/i18n/test/scoped_icu_locale.h"
 #include "base/strings/utf_string_conversions.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -270,6 +273,53 @@ TEST(AXTextUtils, GetWordOffsetsEmptyTest) {
   std::vector<int> word_ends = GetWordEndOffsets(text);
   EXPECT_EQ(0UL, word_starts.size());
   EXPECT_EQ(0UL, word_ends.size());
+}
+
+TEST(AXTextUtils, BlinkWordBoundaryParity) {
+  const std::u16string_view text =
+      u"\"This, \u2600 \u099C is ... a---+++test. <p>word</p>\"";
+  std::vector<int32_t> starts;
+  std::vector<int32_t> ends;
+  ComputeBlinkCompatibleWordBoundaries(text, starts, ends);
+  // Same golden as AXInlineTextBoxTest.GetWordBoundaries.
+  EXPECT_THAT(starts, testing::ElementsAre(0, 1, 5, 7, 9, 11, 14, 18, 19, 25,
+                                           29, 31, 32, 33, 34, 38, 40, 41));
+  EXPECT_THAT(ends, testing::ElementsAre(1, 5, 6, 8, 10, 13, 17, 19, 25, 29, 30,
+                                         32, 33, 34, 38, 40, 41, 43));
+  std::vector<int32_t> icu_starts;
+  std::vector<int32_t> icu_ends;
+  ComputeIcuWordBoundaries(text, icu_starts, icu_ends);
+  EXPECT_NE(starts, icu_starts);
+  EXPECT_NE(ends, icu_ends);
+}
+
+TEST(AXTextUtils, BlinkWordBoundariesUseUtf16AndDictionaryBreaks) {
+  const struct {
+    std::u16string_view text;
+    std::vector<int32_t> starts;
+    std::vector<int32_t> ends;
+  } cases[] = {
+      {u"\t \n\v\f\r", {}, {}},
+      {u"\u00a0", {}, {}},
+      {u"\u3000", {0}, {1}},
+      {u"can't cafe\u0301", {0, 6}, {5, 11}},
+      {u"a\U0001f469\u200d\U0001f4bb b", {0, 1, 7}, {1, 6, 8}},
+      {u"\u0e20\u0e32\u0e29\u0e32\u0e44\u0e17\u0e22", {0, 4}, {4, 7}},
+      {u"\u4e2d\u56fd", {0}, {2}},
+      {u"foo_bar", {0}, {7}},
+  };
+  for (const auto& locale : {base::i18n::GetKnownLanguageTag("en-US"),
+                             base::i18n::GetKnownLanguageTag("th-TH")}) {
+    base::i18n::ScopedDefaultIcuLocale restore(locale);
+    for (const auto& test : cases) {
+      SCOPED_TRACE(base::UTF16ToUTF8(test.text));
+      std::vector<int32_t> starts;
+      std::vector<int32_t> ends;
+      ComputeBlinkCompatibleWordBoundaries(test.text, starts, ends);
+      EXPECT_EQ(test.starts, starts);
+      EXPECT_EQ(test.ends, ends);
+    }
+  }
 }
 
 TEST(AXTextUtils, GetWordStartOffsetsBasicTest) {

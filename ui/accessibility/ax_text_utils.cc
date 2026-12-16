@@ -15,11 +15,28 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "third_party/icu/source/common/unicode/uchar.h"
+#include "third_party/icu/source/common/unicode/utf16.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 
 namespace ui {
 
 namespace {
+
+// Like Blink Editing, classify UTF-16 code units rather than code points.
+// LINT.IfChange(EditingWordBreakPredicates)
+bool IsEditingWordBreak(char16_t c) {
+  const bool whitespace =
+      c == u'\u00a0' || c == u' ' || c == u'\n' || c == u'\t';
+  return (u_isprint(c) && !whitespace) || U16_IS_SURROGATE(c) || c == u'\n' ||
+         c == u'\r' || c == u'_';
+}
+
+bool IsEditingWordBoundary(char16_t c) {
+  return u_ispunct(c) || (U_GET_GC_MASK(c) & U_GC_S_MASK) ||
+         U16_IS_SURROGATE(c);
+}
+// LINT.ThenChange(//third_party/blink/renderer/core/editing/position_units_word.cc:EditingWordBreakPredicates)
 
 base::i18n::BreakIterator::BreakType ICUBreakTypeForBoundaryType(
     ax::mojom::TextBoundary boundary) {
@@ -212,6 +229,69 @@ std::vector<int> GetWordEndOffsets(const std::u16string& text) {
     word_ends.push_back(base::checked_cast<int>(iter.pos()) /* end index */);
   }
   return word_ends;
+}
+
+// LINT.IfChange(AXWordBoundaries)
+void ComputeBlinkCompatibleWordBoundaries(std::u16string_view text,
+                                          std::vector<int32_t>& starts,
+                                          std::vector<int32_t>& ends) {
+  // Blink omits both lists for empty and ASCII-whitespace-only inline text.
+  if (text.find_first_not_of(u" \t\n\v\f\r") == std::u16string_view::npos) {
+    return;
+  }
+  const int32_t length = base::checked_cast<int32_t>(text.size());
+  base::i18n::BreakIterator iter(text, base::i18n::BreakIterator::BREAK_WORD);
+  if (!iter.Init()) {
+    return;
+  }
+
+  std::optional<int32_t> start;
+  auto finish = [&](int32_t end) {
+    if (start) {
+      starts.push_back(*start);
+      ends.push_back(end);
+      start.reset();
+    }
+  };
+  while (iter.Advance()) {
+    const size_t i = iter.prev();
+    const char16_t c = text[i];
+    if (IsEditingWordBoundary(c)) {
+      // Editing groups consecutive punctuation, symbols and surrogate pairs.
+      if (i && !u_isalnum(text[i - 1]) && IsEditingWordBreak(text[i - 1])) {
+        continue;
+      }
+    } else if (!IsEditingWordBreak(c)) {
+      if (i && (IsEditingWordBreak(text[i - 1]) ||
+                IsEditingWordBoundary(text[i - 1]))) {
+        finish(base::checked_cast<int32_t>(i));
+      }
+      continue;
+    }
+    const int32_t offset = base::checked_cast<int32_t>(i);
+    finish(offset);
+    start = offset;
+  }
+  finish(length);
+}
+// LINT.ThenChange(//third_party/blink/renderer/modules/accessibility/ax_object.cc:AXWordBoundaries)
+
+void ComputeIcuWordBoundaries(std::u16string_view text,
+                              std::vector<int32_t>& starts,
+                              std::vector<int32_t>& ends) {
+  if (text.empty()) {
+    return;
+  }
+  base::i18n::BreakIterator iter(text, base::i18n::BreakIterator::BREAK_WORD);
+  if (!iter.Init()) {
+    return;
+  }
+  while (iter.Advance()) {
+    if (iter.IsWord()) {
+      starts.push_back(base::checked_cast<int32_t>(iter.prev()));
+      ends.push_back(base::checked_cast<int32_t>(iter.pos()));
+    }
+  }
 }
 
 std::vector<int> GetSentenceStartOffsets(const std::u16string& text) {

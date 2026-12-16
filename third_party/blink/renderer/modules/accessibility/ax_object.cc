@@ -5913,6 +5913,7 @@ void AXObject::TextCharacterOffsets(Vector<int>&) const {}
 void AXObject::GetWordBoundaries(Vector<int>& word_starts,
                                  Vector<int>& word_ends) const {}
 
+// LINT.IfChange(AXWordBoundaries)
 // static
 void AXObject::GetWordBoundariesForText(Vector<int>& word_starts,
                                         Vector<int>& word_ends,
@@ -5999,6 +6000,7 @@ void AXObject::GetWordBoundariesForText(Vector<int>& word_starts,
     word_start = std::nullopt;
   }
 }
+// LINT.ThenChange(//ui/accessibility/ax_text_utils.cc:AXWordBoundaries)
 
 int AXObject::TextOffsetInFormattingContext(int offset) const {
   DCHECK_GE(offset, 0);

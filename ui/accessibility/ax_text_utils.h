@@ -6,6 +6,7 @@
 #define UI_ACCESSIBILITY_AX_TEXT_UTILS_H_
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <string>
 #include <string_view>
@@ -43,6 +44,18 @@ AX_EXPORT std::u16string ActionVerbToUnlocalizedString(
 AX_EXPORT std::vector<int> GetWordStartOffsets(const std::u16string& text);
 // Returns indices of all word ends in |text|.
 AX_EXPORT std::vector<int> GetWordEndOffsets(const std::u16string& text);
+
+// Appends the UTF-16 word offsets exposed for Blink inline text. Unlike ICU
+// word ranges, these include runs of punctuation and symbols.
+AX_EXPORT void ComputeBlinkCompatibleWordBoundaries(
+    std::u16string_view text,
+    std::vector<int32_t>& starts,
+    std::vector<int32_t>& ends);
+
+// Appends the ICU word ranges used for generic computed AX attributes.
+AX_EXPORT void ComputeIcuWordBoundaries(std::u16string_view text,
+                                        std::vector<int32_t>& starts,
+                                        std::vector<int32_t>& ends);
 
 // Returns indices of all sentence starts in |text|.
 AX_EXPORT std::vector<int> GetSentenceStartOffsets(const std::u16string& text);

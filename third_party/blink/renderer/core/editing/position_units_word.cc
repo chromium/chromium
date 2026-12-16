@@ -428,6 +428,7 @@ Position MiddleOfWordPosition(const Position& word_start,
       ToPositionInFlatTree(word_start), ToPositionInFlatTree(word_end)));
 }
 
+// LINT.IfChange(EditingWordBreakPredicates)
 bool IsWordBreak(UChar ch) {
   return (unicode::IsPrintableChar(ch) && !IsWhitespace(ch)) ||
          U16_IS_SURROGATE(ch) || IsLineBreak(ch) || ch == uchar::kLowLine;
@@ -436,5 +437,6 @@ bool IsWordBreak(UChar ch) {
 bool IsWordBoundary(UChar ch) {
   return unicode::IsPunct(ch) || unicode::IsSymbol(ch) || U16_IS_SURROGATE(ch);
 }
+// LINT.ThenChange(//ui/accessibility/ax_text_utils.cc:EditingWordBreakPredicates)
 
 }  // namespace blink

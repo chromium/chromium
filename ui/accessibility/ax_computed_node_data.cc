@@ -22,6 +22,7 @@
 #include "ui/accessibility/ax_node_position.h"
 #include "ui/accessibility/ax_position.h"
 #include "ui/accessibility/ax_range.h"
+#include "ui/accessibility/ax_text_utils.h"
 #include "ui/accessibility/ax_tree_manager.h"
 #include "ui/accessibility/ax_tree_manager_map.h"
 
@@ -437,29 +438,8 @@ void AXComputedNodeData::ComputeWordOffsetsIfNeeded() const {
 
   word_starts_ = std::vector<int32_t>();
   word_ends_ = std::vector<int32_t>();
-  const std::u16string& text_content = GetOrComputeTextContentUTF16();
-  if (text_content.empty())
-    return;
-
-  // Unlike in ICU, a word boundary is valid in Blink only if it is before, or
-  // immediately preceded by, an alphanumeric character, a series of punctuation
-  // marks, an underscore or a line break. We therefore need to filter the
-  // boundaries returned by ICU and return a subset of them. For example we
-  // should exclude a word boundary that is between two space characters, "Hello
-  // | there".
-  // TODO(nektar): Fix the fact that the `base::i18n::BreakIterator` class does
-  // not take into account underscores as word separators.
-  base::i18n::BreakIterator iter(text_content,
-                                 base::i18n::BreakIterator::BREAK_WORD);
-  if (!iter.Init())
-    return;
-
-  while (iter.Advance()) {
-    if (iter.IsWord()) {
-      word_starts_->push_back(base::checked_cast<int>(iter.prev()));
-      word_ends_->push_back(base::checked_cast<int>(iter.pos()));
-    }
-  }
+  ComputeIcuWordBoundaries(GetOrComputeTextContentUTF16(), *word_starts_,
+                           *word_ends_);
 }
 
 std::string AXComputedNodeData::ComputeTextContentUTF8() const {
