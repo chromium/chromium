@@ -77,7 +77,7 @@ public final class SettingsIconFactory {
                             new RowIcon(R.drawable.settings_search_24dp, IconColor.PURPLE)),
                     Map.entry(
                             MainSettings.PREF_PRIVACY,
-                            new RowIcon(R.drawable.settings_security_24dp, IconColor.PURPLE)),
+                            new RowIcon(R.drawable.settings_security_24dp, IconColor.CYAN)),
                     Map.entry(
                             MainSettings.PREF_NOTIFICATIONS,
                             new RowIcon(R.drawable.settings_notifications_24dp, IconColor.PINK)),
@@ -87,6 +87,12 @@ public final class SettingsIconFactory {
                     Map.entry(
                             MainSettings.PREF_TABS,
                             new RowIcon(R.drawable.settings_tab_group_24dp, IconColor.ORANGE)),
+                    Map.entry(
+                            MainSettings.PREF_GLIC,
+                            new RowIcon(R.drawable.ic_button_magic_24dp, IconColor.BLUE)),
+                    Map.entry(
+                            MainSettings.PREF_DEFAULT_BROWSER,
+                            new RowIcon(R.drawable.travel_explore_24dp, IconColor.PURPLE)),
                     Map.entry(
                             MainSettings.PREF_AUTOFILL_AND_PASSWORDS,
                             new RowIcon(R.drawable.settings_password_manager_24dp, IconColor.CYAN)),
@@ -103,14 +109,16 @@ public final class SettingsIconFactory {
                             MainSettings.PREF_ABOUT_CHROME,
                             new RowIcon(
                                     R.drawable.settings_chrome_product_24dp, IconColor.NEUTRAL)),
-                    // TODO(crbug.com/581503964): Replace these placeholder glyphs and colors once
-                    // the design covers these rows.
+                    // Under SettingsIaReorganization, only some arms keep safety check and site
+                    // settings on the top level.
                     Map.entry(
                             MainSettings.PREF_SAFETY_HUB,
-                            new RowIcon(R.drawable.ic_security_grey, IconColor.NEUTRAL)),
+                            new RowIcon(R.drawable.ic_verified_user_24dp, IconColor.CYAN)),
                     Map.entry(
                             MainSettings.PREF_CONTENT_SETTINGS,
-                            new RowIcon(R.drawable.ic_globe_24dp, IconColor.NEUTRAL)),
+                            new RowIcon(R.drawable.ic_tune_24dp, IconColor.CYAN)),
+                    // TODO(crbug.com/581503964): Replace these placeholder glyphs and colors once
+                    // the design covers these rows.
                     Map.entry(
                             MainSettings.PREF_ADDRESS_BAR,
                             new RowIcon(R.drawable.ic_toolbar_24dp, IconColor.NEUTRAL)),
@@ -118,14 +126,8 @@ public final class SettingsIconFactory {
                             MainSettings.PREF_HOMEPAGE,
                             new RowIcon(R.drawable.ic_home_24dp, IconColor.NEUTRAL)),
                     Map.entry(
-                            MainSettings.PREF_DEFAULT_BROWSER,
-                            new RowIcon(R.drawable.ic_open_in_browser, IconColor.NEUTRAL)),
-                    Map.entry(
                             MainSettings.PREF_ON_STARTUP,
                             new RowIcon(R.drawable.ic_open_in_new_20dp, IconColor.NEUTRAL)),
-                    Map.entry(
-                            MainSettings.PREF_GLIC,
-                            new RowIcon(R.drawable.ic_spark_outlined_24dp, IconColor.NEUTRAL)),
                     Map.entry(
                             MainSettings.PREF_TTC,
                             new RowIcon(R.drawable.ic_mic_white_24dp, IconColor.NEUTRAL)),

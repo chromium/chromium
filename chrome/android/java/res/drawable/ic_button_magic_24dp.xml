@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+<!-- Google Symbols "button_magic", 24dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960"
+    android:tint="@macro/default_icon_color">
+  <group android:translateY="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M640,-80 L520,-200l120,-120 120,120L640,-80ZM320,-200 L80,-440l240,-240 240,240 -240,240Zm420,-360q-6,0 -8,-6 -16,-61 -60.5,-105.5T566,-732q-6,-2 -6,-8 0,-7 6,-8 61,-16 105.5,-60.5T732,-914q2,-6 8,-6 7,0 8,6 17,61 61,105.5T914,-748q6,1 6,8 0,6 -6,8 -61,16 -105.5,60.5T748,-566q-1,6 -8,6Z"/>
+  </group>
+</vector>

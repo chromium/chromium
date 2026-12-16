@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+<!-- Google Symbols "verified_user", 24dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960"
+    android:tint="@macro/default_icon_color">
+  <group android:translateY="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="m438,-338 l226,-226 -57,-57 -169,169 -84,-84 -57,57 141,141Zm42,258q-139,-35 -229.5,-159.5T160,-516v-244l320,-120 320,120v244q0,152 -90.5,276.5T480,-80Zm0,-84q104,-33 172,-132t68,-220v-189l-240,-90 -240,90v189q0,121 68,220t172,132Zm0,-316Z"/>
+  </group>
+</vector>

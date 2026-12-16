@@ -128,9 +128,34 @@ public class SettingsIconFactoryTest {
                         mContext, MainSettings.PREF_SIGN_IN, IconColor.PINK));
     }
 
+    /** Row colors per the UX spec, which are the same in every SettingsIaReorganization arm. */
+    @Test
+    public void testCreateForKey_rowColors() {
+        assertRowCircleColor(MainSettings.PREF_PRIVACY, R.color.settings_icon_cyan_container);
+        assertRowCircleColor(MainSettings.PREF_SAFETY_HUB, R.color.settings_icon_cyan_container);
+        assertRowCircleColor(
+                MainSettings.PREF_CONTENT_SETTINGS, R.color.settings_icon_cyan_container);
+        assertRowCircleColor(
+                MainSettings.PREF_AUTOFILL_AND_PASSWORDS, R.color.settings_icon_cyan_container);
+        assertRowCircleColor(MainSettings.PREF_APPEARANCE, R.color.settings_icon_orange_container);
+        assertRowCircleColor(MainSettings.PREF_GLIC, R.color.settings_icon_blue_container);
+        assertRowCircleColor(MainSettings.PREF_TABS, R.color.settings_icon_orange_container);
+        assertRowCircleColor(
+                MainSettings.PREF_DEFAULT_BROWSER, R.color.settings_icon_purple_container);
+        assertRowCircleColor(
+                MainSettings.PREF_SEARCH_ENGINE, R.color.settings_icon_purple_container);
+        assertRowCircleColor(MainSettings.PREF_NOTIFICATIONS, R.color.settings_icon_pink_container);
+    }
+
     /** The fixed hues are harmonized with the theme's primary color. */
     private int harmonized(@ColorRes int colorRes) {
         return MaterialColors.harmonizeWithPrimary(mContext, mContext.getColor(colorRes));
+    }
+
+    private void assertRowCircleColor(String key, @ColorRes int containerColorRes) {
+        LayerDrawable icon = (LayerDrawable) SettingsIconFactory.createForKey(mContext, key);
+        GradientDrawable circle = (GradientDrawable) icon.getDrawable(0);
+        assertEquals(key, harmonized(containerColorRes), circle.getColor().getDefaultColor());
     }
 
     private void assertCircleColor(@IconColor int iconColor, int expected) {
