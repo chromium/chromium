@@ -69,7 +69,7 @@
 
 :host([is-session-end]):host-context([history-page-refresh-enabled])
     #main-container {
-  margin-bottom: 8px;
+  margin-bottom: 24px;
 }
 
 :host([is-card-end]):host-context([history-page-refresh-enabled])

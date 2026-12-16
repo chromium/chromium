@@ -82,6 +82,12 @@
   width: 100%;
 }
 
+<if expr="not is_android">
+:host([history-page-refresh-enabled]) #historyControls {
+  margin-block-end: 16px;
+}
+</if>
+
 #groupViewButton {
   margin-inline-start: auto;
 }
@@ -92,12 +98,26 @@
   scrollbar-gutter: stable;
 }
 
+<if expr="not is_android">
+:host([history-page-refresh-enabled])
+    #historyControls + #tabsScrollContainer {
+  --first-card-padding-top: 8px;
+  --first-cluster-padding-top: var(--first-card-padding-top);
+}
+</if>
+
 .cr-scrollable-top-shadow {
   /* The cr-scrollable containers are only within the content area, but
     * the shadow should stretch across both the sidebar and the content
     * area, below the entirety of the toolbar. */
   position-anchor: --main-container;
 }
+
+<if expr="not is_android">
+:host([history-page-refresh-enabled]) .cr-scrollable-top-shadow {
+  display: none;
+}
+</if>
 
 cr-drawer {
 <if expr="is_android">
