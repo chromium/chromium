@@ -23,6 +23,7 @@
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/actor/ui/actor_ui_metrics.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/command_updater.h"
@@ -470,20 +471,19 @@ void ToolbarView::Init() {
     location_bar_ = toolbar_webview_->GetLocationBar();
   }
 
-  auto maybe_add_agent_buttons = [&]() {
-    // Agent entry points sit immediately left of the Glic button. The service
-    // is null for profiles that don't support agents.
-    // TODO(erikchen): Support the WebUI location bar.
-    if (location_bar_view_) {
-      if (agents::AgentService* agent_service =
-              agents::AgentServiceFactory::GetForProfile(
-                  browser_->GetProfile())) {
-        agent_buttons_container_ =
-            AddChildView(std::make_unique<agents::AgentToolbarButtonsContainer>(
-                browser_, *agent_service));
-      }
+  // Agent entry points sit adjacent to the Views location bar (left or right
+  // depending on `agents::prefs::kAgentsEntryPointPosition`). The service is
+  // null for profiles that don't support agents.
+  // TODO(erikchen): Support the WebUI location bar.
+  if (location_bar_view_) {
+    if (agents::AgentService* agent_service =
+            agents::AgentServiceFactory::GetForProfile(
+                browser_->GetProfile())) {
+      agent_buttons_container_ =
+          AddChildView(std::make_unique<agents::AgentToolbarButtonsContainer>(
+              browser_, *agent_service));
     }
-  };
+  }
 
   if (features::IsWebUIGlicButtonEnabled() && toolbar_webview_ &&
       glic::GlicEnabling::IsProfileEligible(browser_view_->GetProfile()) &&
@@ -497,9 +497,6 @@ void ToolbarView::Init() {
           features::GlicToolbarButtonLocation::kLeftOfProfileChip ||
       features::kGlicToolbarButtonLocationParam.Get() ==
           features::GlicToolbarButtonLocation::kLeftOfProfileChipWithBackground;
-  if (!is_glic_left_of_profile) {
-    maybe_add_agent_buttons();
-  }
   if (glic::GlicEnabling::IsProfileEligible(browser_view_->GetProfile()) &&
       !is_glic_left_of_profile) {
     if (features::IsWebUIGlicButtonEnabled() && toolbar_webview_) {
@@ -594,9 +591,6 @@ void ToolbarView::Init() {
     }
   }
 
-  if (is_glic_left_of_profile) {
-    maybe_add_agent_buttons();
-  }
   if (is_glic_left_of_profile &&
       glic::GlicEnabling::IsProfileEligible(browser_view_->GetProfile())) {
     if (features::IsWebUIGlicButtonEnabled() && toolbar_webview_) {
@@ -698,6 +692,12 @@ void ToolbarView::Init() {
   }
   if (glic::GlicEnabling::IsProfileEligible(browser_view_->GetProfile())) {
     UpdateGlicButtonVisibility();
+  }
+  if (agents::AgentServiceFactory::GetForProfile(browser_->GetProfile())) {
+    agent_entry_point_position_.Init(
+        agents::prefs::kAgentsEntryPointPosition, prefs,
+        base::BindRepeating(&ToolbarView::UpdateAgentButtonsVisibility,
+                            base::Unretained(this)));
   }
   UpdateAgentButtonsVisibility();
 
@@ -1253,12 +1253,15 @@ void ToolbarView::UpdateGlicButtonVisibility() {
 }
 
 void ToolbarView::UpdateAgentButtonsVisibility() {
-  const bool show_in_tabstrip = IsGlicShownInTabStrip();
+  const bool show_in_tabstrip = ShouldShowAgentsInTabStrip();
   auto* tabstrip_container =
       browser_view_->GetTabStripAgentToolbarButtonsContainer();
   if (!agent_buttons_container_) {
-    if (tabstrip_container && !show_in_tabstrip) {
-      tabstrip_container->SetActiveSidePanelExtensionId(std::nullopt);
+    if (tabstrip_container) {
+      tabstrip_container->SetCanShow(show_in_tabstrip);
+      if (!show_in_tabstrip) {
+        tabstrip_container->SetActiveSidePanelExtensionId(std::nullopt);
+      }
     }
     return;
   }
@@ -1273,17 +1276,44 @@ void ToolbarView::UpdateAgentButtonsVisibility() {
       to_container->SetActiveSidePanelExtensionId(active_id);
       from_container->SetActiveSidePanelExtensionId(std::nullopt);
     }
+    tabstrip_container->SetCanShow(show_in_tabstrip);
   }
   agent_buttons_container_->SetCanShow(!show_in_tabstrip);
+
+  if (!show_in_tabstrip && location_bar_view_) {
+    const bool left_of_omnibox =
+        agents::prefs::GetEntryPointPosition(
+            browser_->GetProfile()->GetPrefs()) ==
+        agents::prefs::EntryPointPosition::kLeftOfOmnibox;
+    agent_buttons_container_->SetFlyoutArrow(
+        left_of_omnibox ? views::BubbleBorder::TOP_LEFT
+                        : views::BubbleBorder::TOP_RIGHT);
+    const std::optional<size_t> location_index = GetIndexOf(location_bar_view_);
+    const std::optional<size_t> current_index =
+        GetIndexOf(agent_buttons_container_);
+    if (location_index.has_value() && current_index.has_value()) {
+      const size_t target_index =
+          left_of_omnibox
+              ? (*current_index < *location_index ? *location_index - 1
+                                                  : *location_index)
+              : (*current_index < *location_index ? *location_index
+                                                  : *location_index + 1);
+      if (*current_index != target_index) {
+        agent_buttons_container_->CloseFlyout();
+        ReorderChildView(agent_buttons_container_, target_index);
+      }
+    }
+  }
 }
 
-bool ToolbarView::IsGlicShownInTabStrip() const {
+bool ToolbarView::ShouldShowAgentsInTabStrip() const {
   if (should_display_vertical_tabs_) {
     return false;
   }
-  auto* tabstrip_container =
-      browser_view_->GetTabStripAgentToolbarButtonsContainer();
-  return tabstrip_container && tabstrip_container->can_show();
+  return browser_view_->GetTabStripAgentToolbarButtonsContainer() != nullptr &&
+         agents::prefs::GetEntryPointPosition(
+             browser_->GetProfile()->GetPrefs()) ==
+             agents::prefs::EntryPointPosition::kTabStrip;
 }
 
 void ToolbarView::SetGlicSecondaryButtonShowState(bool show) {
@@ -2013,7 +2043,7 @@ PinnedToolbarActions* ToolbarView::GetPinnedToolbarActions() {
 
 agents::AgentToolbarButtonsContainer*
 ToolbarView::GetAgentToolbarButtonsContainer() {
-  if (IsGlicShownInTabStrip()) {
+  if (ShouldShowAgentsInTabStrip()) {
     return browser_view_->GetTabStripAgentToolbarButtonsContainer();
   }
   return agent_buttons_container_;

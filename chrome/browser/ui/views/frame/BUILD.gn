@@ -503,6 +503,7 @@ source_set("horizontal_tab_strip_region_view") {
     ":browser_view_header",
     ":safe_invoke",
     "//chrome/app:generated_resources",
+    "//chrome/browser/agents",
     "//chrome/browser/glic",
     "//chrome/browser/ui:browser_actions",
     "//chrome/browser/ui:browser_commands",

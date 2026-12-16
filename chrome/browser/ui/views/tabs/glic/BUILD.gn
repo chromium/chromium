@@ -89,6 +89,7 @@ source_set("browser_tests") {
     "//chrome/app:generated_resources",
     "//chrome/app/vector_icons",
     "//chrome/browser/agents",
+    "//chrome/browser/agents:prefs",
     "//chrome/browser/context_hub/record_replay",
     "//chrome/browser/glic",
     "//chrome/browser/glic/browser_ui",

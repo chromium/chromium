@@ -294,10 +294,6 @@ class BrowserView : public BrowserWindow,
   agents::AgentToolbarButtonsContainer*
   GetTabStripAgentToolbarButtonsContainer();
 
-  // Synchronizes toolbar agent buttons visibility with the horizontal tab
-  // strip's Glic/agent button state.
-  void UpdateAgentButtonsVisibility();
-
   // Accessor for the Toolbar.
   const ToolbarView* toolbar() const { return toolbar_; }
   ToolbarView* toolbar() { return toolbar_; }

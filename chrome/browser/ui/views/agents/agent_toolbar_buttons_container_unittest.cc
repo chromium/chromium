@@ -333,7 +333,8 @@ TEST_F(AgentToolbarButtonsContainerTest, HoverRespectsHoverBehaviorPref) {
                                        ui::EventTimeForNow(), 0, 0));
   EXPECT_FALSE(button->IsShowFlyoutTimerRunningForTesting());
 
-  // Permanent hover behavior also starts the flyout timer.
+  // Permanent hover behavior also starts the flyout timer, and CloseFlyout()
+  // cancels it even when the container remains drawn.
   profile_->GetPrefs()->SetInteger(
       prefs::kAgentsHoverBehavior,
       static_cast<int>(prefs::HoverBehavior::kOpenFlyoutPermanent));
@@ -341,9 +342,7 @@ TEST_F(AgentToolbarButtonsContainerTest, HoverRespectsHoverBehaviorPref) {
                                         gfx::Point(), gfx::Point(),
                                         ui::EventTimeForNow(), 0, 0));
   EXPECT_TRUE(button->IsShowFlyoutTimerRunningForTesting());
-  button->OnMouseExited(ui::MouseEvent(ui::EventType::kMouseExited,
-                                       gfx::Point(), gfx::Point(),
-                                       ui::EventTimeForNow(), 0, 0));
+  container->CloseFlyout();
   EXPECT_FALSE(button->IsShowFlyoutTimerRunningForTesting());
 }
 

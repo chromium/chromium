@@ -88,7 +88,8 @@ class AgentToolbarButtonsContainer : public views::View,
   // Marks all unseen completed conversations for `extension_id` as seen.
   void MarkConversationsSeen(const extensions::ExtensionId& extension_id);
 
-  // Closes the flyout if it is showing.
+  // Cancels any pending hover flyout timers across all buttons and closes the
+  // flyout if it is showing.
   void CloseFlyout();
 
   // Returns whether this container currently hosts a button for `extension_id`.

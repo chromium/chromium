@@ -1140,12 +1140,6 @@ BrowserView::GetTabStripAgentToolbarButtonsContainer() {
              : nullptr;
 }
 
-void BrowserView::UpdateAgentButtonsVisibility() {
-  if (toolbar_) {
-    toolbar_->UpdateAgentButtonsVisibility();
-  }
-}
-
 views::LabelButton* BrowserView::GetGlicButton() {
   auto* controller = tabs::VerticalTabStripStateController::From(browser_);
   if ((vertical_tab_strip_region_view_ && controller &&

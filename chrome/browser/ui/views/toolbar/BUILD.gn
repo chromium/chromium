@@ -410,6 +410,7 @@ source_set("impl") {
   deps += [ "//chrome/browser/ui/views/extensions:extensions_toolbar_desktop" ]
   deps += [
     "//chrome/browser/agents",
+    "//chrome/browser/agents:prefs",
     "//chrome/browser/ui/views/agents",
   ]
 }
@@ -619,6 +620,7 @@ if (!is_android) {
       deps += [
         "//chrome/browser:chained_back_navigation_tracker",
         "//chrome/browser/agents",
+        "//chrome/browser/agents:prefs",
         "//chrome/browser/profiles:profile_util",
         "//chrome/browser/ui:toolbar_controller_util",
         "//chrome/browser/ui/ai_overlay_dialog",

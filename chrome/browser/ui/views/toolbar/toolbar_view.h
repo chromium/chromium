@@ -300,10 +300,6 @@ class ToolbarView : public views::AccessiblePaneView,
   // Updates glic button parenting after hiding glic secondary button.
   void FinalizeHideGlicSecondaryButton();
 
-  // Keeps the toolbar and horizontal tab strip agent button containers mutually
-  // exclusive and transfers active side-panel state when their location flips.
-  void UpdateAgentButtonsVisibility();
-
  protected:
   // This controls Toolbar, LocationBar and CustomTabBar visibility.
   // If we don't set all three, tab navigation from the app menu breaks
@@ -400,7 +396,11 @@ class ToolbarView : public views::AccessiblePaneView,
   // icon.
   void ShowActivityListBubbleAt(views::BubbleAnchor anchor);
   void UpdateGlicButtonVisibility();
-  bool IsGlicShownInTabStrip() const;
+  // Keeps the toolbar and horizontal tab strip agent button containers mutually
+  // exclusive, transfers active side-panel state when their location flips, and
+  // updates omnibox-relative positioning and flyout arrow alignment.
+  void UpdateAgentButtonsVisibility();
+  bool ShouldShowAgentsInTabStrip() const;
   void SetGlicSecondaryButtonShowState(bool show);
   void UpdateGlicActorButtonContainerBorders();
 
@@ -495,6 +495,8 @@ class ToolbarView : public views::AccessiblePaneView,
   BooleanPrefMember show_home_button_;
 
   BooleanPrefMember show_chrome_labs_button_;
+
+  IntegerPrefMember agent_entry_point_position_;
 
   // The display mode used when laying out the toolbar.
   const DisplayMode display_mode_;

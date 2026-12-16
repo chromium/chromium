@@ -2114,8 +2114,11 @@ TEST_F(TabStripActionContainerAgentsTest,
   ASSERT_TRUE(agent_container);
   ASSERT_TRUE(glic_button);
 
-  // Glic is shown by default in this fixture, so agent buttons are visible
-  // immediately left of the Glic button.
+  // Agent container visibility is controlled independently of Glic via
+  // SetCanShow() (driven by ToolbarView from the entry-point position pref).
+  EXPECT_FALSE(agent_container->GetVisible());
+  agent_container->SetCanShow(true);
+  widget->LayoutRootViewIfNecessary();
   EXPECT_TRUE(glic_button->GetVisible());
   EXPECT_TRUE(agent_container->GetVisible());
   ASSERT_EQ(2u, agent_container->children().size());
@@ -2153,10 +2156,26 @@ TEST_F(TabStripActionContainerAgentsTest,
   EXPECT_LT(*container->GetIndexOf(agent_container),
             *container->GetIndexOf(glic_button));
 
-  // Hiding Glic hides the tab strip agent buttons, and showing Glic restores
-  // them.
+  // While Glic is visible to the right, its left border provides the gap, so
+  // the agent container has no trailing margin.
+  const int expected_outer_inset =
+      std::min(kTabStripBorderInsets.top(), kTabStripBorderInsets.bottom());
+  ASSERT_TRUE(agent_container->GetProperty(views::kMarginsKey));
+  EXPECT_EQ(agent_container->GetProperty(views::kMarginsKey)->right(), 0);
+
+  // Hiding Glic leaves tab strip agent buttons visible (and separator visible)
+  // and adds trailing margin matching GlicButton's right border inset.
   container->SetGlicShowState(false);
-  EXPECT_FALSE(agent_container->GetVisible());
-  container->SetGlicShowState(true);
   EXPECT_TRUE(agent_container->GetVisible());
+  EXPECT_EQ(agent_container->GetProperty(views::kMarginsKey)->right(),
+            expected_outer_inset);
+#if !BUILDFLAG(IS_MAC)
+  ASSERT_TRUE(container->GetSeparatorForTesting());
+  EXPECT_TRUE(container->GetSeparatorForTesting()->GetVisible());
+#endif  // !BUILDFLAG(IS_MAC)
+  agent_container->SetCanShow(false);
+  EXPECT_FALSE(agent_container->GetVisible());
+#if !BUILDFLAG(IS_MAC)
+  EXPECT_FALSE(container->GetSeparatorForTesting()->GetVisible());
+#endif  // !BUILDFLAG(IS_MAC)
 }

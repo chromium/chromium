@@ -15,6 +15,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/glic/public/features.h"
@@ -28,6 +29,7 @@
 #include "chrome/browser/ui/views/agents/agent_flyout_bubble_controller.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
+#include "chrome/browser/ui/views/bubble/webui_bubble_manager.h"
 #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_close_tab_button.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
@@ -992,6 +994,99 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
   EXPECT_EQ(u"Agent A", button->GetTooltipText());
 }
 
+IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
+                       SwitchesEntryPointPositionViaPref) {
+  BrowserWindowInterface* browser = SetTwoAgents();
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser);
+  ToolbarView* toolbar = GetToolbar(browser);
+  agents::AgentToolbarButtonsContainer* toolbar_container =
+      GetAgentButtons(browser);
+  agents::AgentToolbarButtonsContainer* tabstrip_container =
+      browser_view->GetTabStripAgentToolbarButtonsContainer();
+  ASSERT_TRUE(toolbar_container);
+  ASSERT_TRUE(tabstrip_container);
+  ASSERT_TRUE(toolbar->location_bar_view());
+
+  PrefService* prefs = browser->GetProfile()->GetPrefs();
+
+  // Default: immediately right of the omnibox, TOP_RIGHT flyout arrow.
+  EXPECT_TRUE(toolbar_container->GetVisible());
+  EXPECT_FALSE(tabstrip_container->GetVisible());
+  EXPECT_EQ(*toolbar->GetIndexOf(toolbar->location_bar_view()) + 1,
+            *toolbar->GetIndexOf(toolbar_container));
+  EXPECT_EQ(views::BubbleBorder::TOP_RIGHT,
+            toolbar_container->flyout_for_testing().arrow());
+
+  // Left of omnibox: immediately before location_bar_view_, TOP_LEFT arrow.
+  prefs->SetInteger(
+      agents::prefs::kAgentsEntryPointPosition,
+      static_cast<int>(agents::prefs::EntryPointPosition::kLeftOfOmnibox));
+  views::test::RunScheduledLayout(browser_view);
+  EXPECT_TRUE(toolbar_container->GetVisible());
+  EXPECT_FALSE(tabstrip_container->GetVisible());
+  EXPECT_EQ(*toolbar->GetIndexOf(toolbar_container) + 1,
+            *toolbar->GetIndexOf(toolbar->location_bar_view()));
+  EXPECT_LE(toolbar_container->bounds().right(),
+            toolbar->location_bar_view()->x());
+  EXPECT_EQ(views::BubbleBorder::TOP_LEFT,
+            toolbar_container->flyout_for_testing().arrow());
+
+  // Tab strip: hides toolbar container and shows tab strip container.
+  prefs->SetInteger(
+      agents::prefs::kAgentsEntryPointPosition,
+      static_cast<int>(agents::prefs::EntryPointPosition::kTabStrip));
+  views::test::RunScheduledLayout(browser_view);
+  EXPECT_FALSE(toolbar_container->GetVisible());
+  EXPECT_TRUE(tabstrip_container->GetVisible());
+
+  // Back to right of omnibox.
+  prefs->SetInteger(
+      agents::prefs::kAgentsEntryPointPosition,
+      static_cast<int>(agents::prefs::EntryPointPosition::kRightOfOmnibox));
+  views::test::RunScheduledLayout(browser_view);
+  EXPECT_TRUE(toolbar_container->GetVisible());
+  EXPECT_FALSE(tabstrip_container->GetVisible());
+  EXPECT_EQ(*toolbar->GetIndexOf(toolbar->location_bar_view()) + 1,
+            *toolbar->GetIndexOf(toolbar_container));
+  EXPECT_EQ(views::BubbleBorder::TOP_RIGHT,
+            toolbar_container->flyout_for_testing().arrow());
+}
+
+IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
+                       ToggleFlyoutOpensClosesAndPromotesHoverFlyout) {
+  SetTwoAgents();
+  agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
+  ASSERT_TRUE(container);
+  auto* button =
+      views::AsViewClass<agents::AgentToolbarButton>(container->children()[0]);
+  ASSERT_TRUE(button);
+
+  // Opening via hover shows a non-persistent hover flyout.
+  container->ShowFlyout(button, /*persistent=*/false);
+  EXPECT_TRUE(container->flyout_for_testing().IsShowing());
+  EXPECT_TRUE(container->flyout_for_testing().is_showing_for_hover());
+
+  // Clicking (ToggleFlyout) while hover flyout is open promotes it to
+  // persistent instead of closing it.
+  container->ToggleFlyout(button);
+  EXPECT_TRUE(container->flyout_for_testing().IsShowing());
+  EXPECT_FALSE(container->flyout_for_testing().is_showing_for_hover());
+
+  // Clicking again closes the persistent flyout.
+  container->ToggleFlyout(button);
+  EXPECT_FALSE(container->flyout_for_testing().IsShowing());
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !container->flyout_for_testing()
+                .bubble_manager_for_testing()
+                ->GetBubbleWidget();
+  }));
+
+  // Clicking once more opens a persistent flyout directly.
+  container->ToggleFlyout(button);
+  EXPECT_TRUE(container->flyout_for_testing().IsShowing());
+  EXPECT_FALSE(container->flyout_for_testing().is_showing_for_hover());
+}
+
 class ToolbarViewAgentsDisabledTest : public InProcessBrowserTest {
  public:
   ToolbarViewAgentsDisabledTest() {
@@ -1062,7 +1157,7 @@ class ToolbarViewAgentsGlicLocationTest
 };
 
 IN_PROC_BROWSER_TEST_P(ToolbarViewAgentsGlicLocationTest,
-                       ShowsAgentButtonsImmediatelyLeftOfGlicButton) {
+                       ShowsAgentButtonsImmediatelyRightOfOmnibox) {
   agents::AgentService* service =
       agents::AgentServiceFactory::GetForProfile(browser()->GetProfile());
   ASSERT_TRUE(service);
@@ -1086,37 +1181,17 @@ IN_PROC_BROWSER_TEST_P(ToolbarViewAgentsGlicLocationTest,
   ASSERT_TRUE(container->GetVisible());
   ASSERT_TRUE(glic_button->GetVisible());
 
+  const std::optional<size_t> location_index =
+      toolbar->GetIndexOf(toolbar->location_bar_view());
   const std::optional<size_t> agent_index = toolbar->GetIndexOf(container);
   const std::optional<size_t> glic_index = toolbar->GetIndexOf(glic_button);
+  ASSERT_TRUE(location_index.has_value());
   ASSERT_TRUE(agent_index.has_value());
   ASSERT_TRUE(glic_index.has_value());
+  EXPECT_EQ(*location_index + 1, *agent_index);
+  EXPECT_LE(toolbar->location_bar_view()->bounds().right(), container->x());
   EXPECT_LT(*agent_index, *glic_index);
   EXPECT_LE(container->bounds().right(), glic_button->x());
-
-  // No other visible toolbar views sit between the agent container and the
-  // Glic button.
-  for (size_t i = *agent_index + 1; i < *glic_index; ++i) {
-    EXPECT_FALSE(toolbar->children()[i]->GetVisible());
-  }
-
-  if (!IsLeftOfProfile()) {
-    const std::optional<size_t> location_index =
-        toolbar->GetIndexOf(toolbar->location_bar_view());
-    ASSERT_TRUE(location_index.has_value());
-    EXPECT_EQ(*location_index + 1, *agent_index);
-    EXPECT_LE(toolbar->location_bar_view()->bounds().right(), container->x());
-  }
-
-  // Toggling the split Glic secondary button preserves the agent container's
-  // position immediately left of the Glic button.
-  toolbar->ShowGlicSecondaryButton();
-  toolbar->HideGlicSecondaryButton();
-  toolbar->FinalizeHideGlicSecondaryButton();
-  EXPECT_EQ(glic_button->parent(), toolbar);
-  const std::optional<size_t> restored_glic_index =
-      toolbar->GetIndexOf(glic_button);
-  ASSERT_TRUE(restored_glic_index.has_value());
-  EXPECT_LT(*toolbar->GetIndexOf(container), *restored_glic_index);
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

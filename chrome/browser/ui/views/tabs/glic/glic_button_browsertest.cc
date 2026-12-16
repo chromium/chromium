@@ -9,6 +9,7 @@
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/context_hub/record_replay/skill_recording_service.h"
@@ -776,6 +777,11 @@ IN_PROC_BROWSER_TEST_F(TabStripGlicButtonAgentsTest,
   b.icon = agents::Agent::GetPlaceholderIcon();
   service->SetAgentsForTesting({std::move(a), std::move(b)});
 
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  prefs->SetInteger(
+      agents::prefs::kAgentsEntryPointPosition,
+      static_cast<int>(agents::prefs::EntryPointPosition::kTabStrip));
+
   views::test::RunScheduledLayout(browser_view);
 
   ToolbarView* toolbar = browser_view->toolbar();
@@ -839,37 +845,18 @@ IN_PROC_BROWSER_TEST_F(TabStripGlicButtonAgentsTest,
       ->SetActiveSidePanelExtensionId(kAgentIdA);
   EXPECT_TRUE(tabstrip_agent_a->is_side_panel_active());
 
-  // Unpinning Gemini hides the tab strip agent buttons and moves them back to
-  // the toolbar, preserving active side panel state.
-  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  // Unpinning Gemini does NOT move agent buttons out of the tab strip.
   prefs->SetBoolean(glic::prefs::kGlicPinnedToTabstrip, false);
   views::test::RunScheduledLayout(browser_view);
   EXPECT_FALSE(glic_btn->GetVisible());
-  EXPECT_FALSE(tabstrip_container->GetVisible());
-  EXPECT_TRUE(toolbar_container->can_show());
-  EnsureToolbarFitsPreferredWidth(toolbar);
-  EXPECT_TRUE(toolbar_container->GetVisible());
-  EXPECT_EQ(button_provider->GetAgentToolbarButtonsContainer(),
-            toolbar_container);
-  auto* toolbar_agent_a = views::AsViewClass<agents::AgentToolbarButton>(
-      toolbar_container->children()[0]);
-  ASSERT_TRUE(toolbar_agent_a);
-  EXPECT_TRUE(toolbar_agent_a->is_side_panel_active());
-  EXPECT_FALSE(tabstrip_agent_a->is_side_panel_active());
-
-  // Re-pinning Gemini moves agent buttons and active state back to tab strip.
-  prefs->SetBoolean(glic::prefs::kGlicPinnedToTabstrip, true);
-  views::test::RunScheduledLayout(browser_view);
-  EXPECT_TRUE(glic_btn->GetVisible());
   EXPECT_TRUE(tabstrip_container->GetVisible());
-  EXPECT_FALSE(toolbar_container->GetVisible());
+  EXPECT_FALSE(toolbar_container->can_show());
   EXPECT_EQ(button_provider->GetAgentToolbarButtonsContainer(),
             tabstrip_container);
   EXPECT_TRUE(tabstrip_agent_a->is_side_panel_active());
-  EXPECT_FALSE(toolbar_agent_a->is_side_panel_active());
 
-  // Switching to vertical tabs moves Gemini and agent buttons to the toolbar
-  // (preserving active state), and switching back returns them to the tabstrip.
+  // Switching to vertical tabs falls back to the toolbar (preserving active
+  // state), and switching back returns them to the tab strip.
   auto* vertical_tabs_controller =
       tabs::VerticalTabStripStateController::From(browser());
   ASSERT_TRUE(vertical_tabs_controller);
@@ -881,7 +868,11 @@ IN_PROC_BROWSER_TEST_F(TabStripGlicButtonAgentsTest,
   EXPECT_FALSE(toolbar_container->bounds().IsEmpty());
   EXPECT_EQ(button_provider->GetAgentToolbarButtonsContainer(),
             toolbar_container);
+  auto* toolbar_agent_a = views::AsViewClass<agents::AgentToolbarButton>(
+      toolbar_container->children()[0]);
+  ASSERT_TRUE(toolbar_agent_a);
   EXPECT_TRUE(toolbar_agent_a->is_side_panel_active());
+  EXPECT_FALSE(tabstrip_agent_a->is_side_panel_active());
 
   vertical_tabs_controller->SetVerticalTabsEnabled(false);
   views::test::RunScheduledLayout(browser_view);
@@ -891,11 +882,11 @@ IN_PROC_BROWSER_TEST_F(TabStripGlicButtonAgentsTest,
   EXPECT_EQ(button_provider->GetAgentToolbarButtonsContainer(),
             tabstrip_container);
   EXPECT_TRUE(tabstrip_agent_a->is_side_panel_active());
+  EXPECT_FALSE(toolbar_agent_a->is_side_panel_active());
 }
 
-IN_PROC_BROWSER_TEST_F(
-    TabStripGlicButtonAgentsTest,
-    AgentButtonsStayExclusiveWhenTabStripGlicTogglesDirectly) {
+IN_PROC_BROWSER_TEST_F(TabStripGlicButtonAgentsTest,
+                       AgentButtonsStayExclusiveWhenPositionPrefToggles) {
   BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
   ToolbarView* toolbar = browser_view->toolbar();
 
@@ -907,10 +898,6 @@ IN_PROC_BROWSER_TEST_F(
   a.title = u"Agent A";
   a.icon = agents::Agent::GetPlaceholderIcon();
   service->SetAgentsForTesting({std::move(a)});
-
-  // Unpin Gemini so agent buttons start in the toolbar.
-  browser()->GetProfile()->GetPrefs()->SetBoolean(
-      glic::prefs::kGlicPinnedToTabstrip, false);
   views::test::RunScheduledLayout(browser_view);
 
   ToolbarButtonProvider* button_provider =
@@ -922,6 +909,7 @@ IN_PROC_BROWSER_TEST_F(
       toolbar->agent_buttons_container_for_testing();
   ASSERT_TRUE(tabstrip_container);
   ASSERT_TRUE(toolbar_container);
+  // Default position is right-of-omnibox in the toolbar.
   ASSERT_FALSE(tabstrip_container->GetVisible());
   ASSERT_TRUE(toolbar_container->can_show());
   EnsureToolbarFitsPreferredWidth(toolbar);
@@ -937,13 +925,12 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(toolbar_agent_a);
   ASSERT_TRUE(toolbar_agent_a->is_side_panel_active());
 
-  // Showing the tab strip Glic button directly via TabStripActionContainer
-  // (e.g., when a secondary button attaches while unpinned) must hide the
-  // toolbar container so agent buttons are never duplicated.
-  auto* action_container =
-      views::AsViewClass<TabStripActionContainer>(tabstrip_container->parent());
-  ASSERT_TRUE(action_container);
-  action_container->SetGlicShowState(true);
+  // Switching the pref to TabStrip hides the toolbar container and transfers
+  // active side panel state.
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  prefs->SetInteger(
+      agents::prefs::kAgentsEntryPointPosition,
+      static_cast<int>(agents::prefs::EntryPointPosition::kTabStrip));
   views::test::RunScheduledLayout(browser_view);
   EXPECT_TRUE(tabstrip_container->GetVisible());
   EXPECT_FALSE(toolbar_container->can_show());
@@ -953,7 +940,11 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(tabstrip_agent_a->is_side_panel_active());
   EXPECT_FALSE(toolbar_agent_a->is_side_panel_active());
 
-  action_container->SetGlicShowState(false);
+  // Switching back to LeftOfOmnibox moves buttons and active state back to the
+  // toolbar.
+  prefs->SetInteger(
+      agents::prefs::kAgentsEntryPointPosition,
+      static_cast<int>(agents::prefs::EntryPointPosition::kLeftOfOmnibox));
   views::test::RunScheduledLayout(browser_view);
   EXPECT_FALSE(tabstrip_container->GetVisible());
   EXPECT_TRUE(toolbar_container->can_show());

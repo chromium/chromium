@@ -11,6 +11,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
+#include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"
@@ -205,10 +206,14 @@ HorizontalTabStripRegionViewOld::HorizontalTabStripRegionViewOld(
       (browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL)) {
     // The Glic button visibility is dynamic and depends on profile state
     // (e.g., sign-in status, enterprise policies, recoverable errors).
-    // We instantiate the action container if the profile is eligible (even if
-    // the button is not currently shown, e.g. when signed out) so that it can
-    // dynamically update its visibility when the profile state changes.
-    if (glic::GlicEnabling::IsProfileEligible(browser_view->GetProfile())) {
+    // We instantiate the action container if the profile is Glic-eligible (even
+    // if the Glic button is not currently shown, e.g. when signed out) so that
+    // it can dynamically update its visibility when profile state changes, or
+    // when `AgentServiceFactory::GetForProfile()` is non-null so agent buttons
+    // can live in the tab strip independently of Glic eligibility.
+    if (glic::GlicEnabling::IsProfileEligible(browser_view->GetProfile()) ||
+        agents::AgentServiceFactory::GetForProfile(
+            browser_view->GetProfile())) {
       tab_strip_action_container =
           std::make_unique<TabStripActionContainer>(browser);
       tab_strip_action_container->SetProperty(views::kCrossAxisAlignmentKey,
@@ -777,7 +782,9 @@ HorizontalTabStripRegionViewNew::HorizontalTabStripRegionViewNew(
     // when it reports a preferred size of 0. See b/567198990.
     combo_button_->SetProperty(views::kViewIgnoredByLayoutKey, true);
 
-    if (glic::GlicEnabling::IsProfileEligible(browser_view->GetProfile())) {
+    if (glic::GlicEnabling::IsProfileEligible(browser_view->GetProfile()) ||
+        agents::AgentServiceFactory::GetForProfile(
+            browser_view->GetProfile())) {
       tab_strip_action_container =
           std::make_unique<TabStripActionContainer>(browser);
       tab_strip_action_container->SetProperty(views::kCrossAxisAlignmentKey,

@@ -40,7 +40,6 @@
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
-#include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/frame_separator.h"
 #include "chrome/browser/ui/views/tabs/glic/glic_and_actor_buttons_container.h"
 #include "chrome/browser/ui/views/tabs/glic/tab_strip_glic_actor_task_icon.h"
@@ -86,21 +85,22 @@ TabStripActionContainer::TabStripActionContainer(
                                                     gfx::Insets()),
       this);
 
+  if (agents::AgentService* agent_service =
+          agents::AgentServiceFactory::GetForProfile(
+              browser_window_interface_->GetProfile())) {
+    agent_buttons_container_ =
+        AddChildView(std::make_unique<agents::AgentToolbarButtonsContainer>(
+            browser_window_interface_, *agent_service,
+            agents::AgentToolbarButtonsContainer::Style::kTabStrip));
+    agent_buttons_container_->SetCanShow(false);
+    agent_buttons_container_->SetProperty(views::kCrossAxisAlignmentKey,
+                                          views::LayoutAlignment::kCenter);
+  }
+
   if (glic::GlicEnabling::IsProfileEligible(
           browser_window_interface_->GetProfile()) &&
       !base::FeatureList::IsEnabled(
           features::kGlicHorizontalTabToolbarButton)) {
-    if (agents::AgentService* agent_service =
-            agents::AgentServiceFactory::GetForProfile(
-                browser_window_interface_->GetProfile())) {
-      agent_buttons_container_ =
-          AddChildView(std::make_unique<agents::AgentToolbarButtonsContainer>(
-              browser_window_interface_, *agent_service,
-              agents::AgentToolbarButtonsContainer::Style::kTabStrip));
-      agent_buttons_container_->SetCanShow(false);
-      agent_buttons_container_->SetProperty(views::kCrossAxisAlignmentKey,
-                                            views::LayoutAlignment::kCenter);
-    }
     if ((base::FeatureList::IsEnabled(features::kGlicActorUi) &&
          features::kGlicActorUiTaskIcon.Get()) ||
         base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
@@ -115,7 +115,8 @@ TabStripActionContainer::TabStripActionContainer(
   }
 
   if (glic::GlicEnabling::IsProfileEligible(
-          browser_window_interface_->GetProfile())) {
+          browser_window_interface_->GetProfile()) ||
+      agent_buttons_container_) {
 #if !BUILDFLAG(IS_MAC)
     auto* const separator = AddChildView(std::make_unique<FrameSeparator>());
     separator->SetBorderRadius(TabStyle::Get()->GetSeparatorCornerRadius());
@@ -170,6 +171,13 @@ void TabStripActionContainer::AddedToWidget() {
     } else if (base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
       glic_split_button_controller_->UpdateSplitButtonState();
     }
+  }
+}
+
+void TabStripActionContainer::ChildVisibilityChanged(views::View* child) {
+  views::View::ChildVisibilityChanged(child);
+  if (child == agent_buttons_container_) {
+    UpdateSeparatorVisibility();
   }
 }
 
@@ -377,12 +385,7 @@ void TabStripActionContainer::UpdateButtonBorders(
   if (glic_button_) {
     UpdateGlicActorButtonContainerBorders();
   }
-  if (agent_buttons_container_) {
-    const int min_vertical_inset =
-        std::min(border_insets.top(), border_insets.bottom());
-    agent_buttons_container_->UpdateButtonBorders(
-        gfx::Insets::VH(min_vertical_inset, 0));
-  }
+  UpdateAgentButtonsContainerBorders();
 }
 
 void TabStripActionContainer::ShowTabStripNudge(TabStripNudgeButton* button) {
@@ -600,6 +603,27 @@ void TabStripActionContainer::UpdateGlicActorButtonContainerBorders() {
   glic_button_->RefreshBackground();
 }
 
+void TabStripActionContainer::UpdateAgentButtonsContainerBorders() {
+  if (!agent_buttons_container_) {
+    return;
+  }
+  const int min_vertical_inset =
+      std::min(border_insets_.top(), border_insets_.bottom());
+  agent_buttons_container_->UpdateButtonBorders(
+      gfx::Insets::VH(min_vertical_inset, 0));
+
+  // Match `glic_button_`'s outer horizontal inset (`min_vertical_inset`). When
+  // `glic_button_` is visible immediately to the right, its left border
+  // supplies the gap between containers and its right border supplies trailing
+  // padding; otherwise add trailing margin here against the tab strip edge or
+  // separator.
+  const bool has_visible_glic = glic_button_ && glic_button_->GetVisible();
+  agent_buttons_container_->SetProperty(
+      views::kMarginsKey,
+      gfx::Insets::TLBR(0, min_vertical_inset, 0,
+                        has_visible_glic ? 0 : min_vertical_inset));
+}
+
 void TabStripActionContainer::ExecuteShowTabStripNudge(
     TabStripNudgeButton* button) {
   if (button == glic_secondary_button_) {
@@ -783,13 +807,6 @@ void TabStripActionContainer::UpdateGlicButtonVisibility() {
       !base::FeatureList::IsEnabled(features::kGlicHorizontalTabToolbarButton);
 
   glic_button_->SetVisible(is_glic_visible);
-  if (agent_buttons_container_) {
-    agent_buttons_container_->SetCanShow(is_glic_visible);
-    if (auto* browser_view =
-            BrowserView::GetBrowserViewForBrowser(browser_window_interface_)) {
-      browser_view->UpdateAgentButtonsVisibility();
-    }
-  }
 
   if (glic_actor_button_container_) {
     // glic_actor_button_container_ should only be visible when glic_button_ is
@@ -797,6 +814,7 @@ void TabStripActionContainer::UpdateGlicButtonVisibility() {
     glic_actor_button_container_->SetVisible(is_glic_visible &&
                                              IsShowingGlicSecondaryButton());
   }
+  UpdateAgentButtonsContainerBorders();
 }
 
 void TabStripActionContainer::UpdateSeparatorVisibility() {
@@ -804,7 +822,9 @@ void TabStripActionContainer::UpdateSeparatorVisibility() {
     return;
   }
 
-  const bool has_visible_button = glic_button_ && glic_button_->GetVisible();
+  const bool has_visible_button =
+      (glic_button_ && glic_button_->GetVisible()) ||
+      (agent_buttons_container_ && agent_buttons_container_->GetVisible());
   separator_->SetVisible(has_visible_button);
 }
 

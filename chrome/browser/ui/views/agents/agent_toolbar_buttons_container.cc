@@ -129,6 +129,9 @@ void AgentToolbarButtonsContainer::MarkConversationsSeen(
 }
 
 void AgentToolbarButtonsContainer::CloseFlyout() {
+  for (AgentButtonBase* button : buttons_) {
+    button->CancelPendingFlyout();
+  }
   flyout_.Close();
 }
 
@@ -174,9 +177,6 @@ void AgentToolbarButtonsContainer::UpdateVisibility() {
 void AgentToolbarButtonsContainer::MaybeCloseFlyoutWhenHidden() {
   if (IsDrawn() && !bounds().IsEmpty()) {
     return;
-  }
-  for (AgentButtonBase* button : buttons_) {
-    button->CancelPendingFlyout();
   }
   CloseFlyout();
 }

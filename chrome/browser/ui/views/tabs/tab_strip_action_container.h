@@ -67,6 +67,7 @@ class TabStripActionContainer : public views::View,
 
   // views::View:
   void AddedToWidget() override;
+  void ChildVisibilityChanged(views::View* child) override;
 
   // views::MouseWatcherListener:
   void MouseMovedOutOfHost() override;
@@ -128,6 +129,10 @@ class TabStripActionContainer : public views::View,
   // Update the Glic and GlicActor button borders when showing or hiding the
   // task icon container.
   void UpdateGlicActorButtonContainerBorders();
+
+  // Updates borders and outer margins of the agent buttons container to match
+  // `glic_button_` spacing whether or not `glic_button_` is visible.
+  void UpdateAgentButtonsContainerBorders();
 
   // View where, if the mouse is currently over its bounds, the expansion state
   // will not change. Changes will be staged until after the mouse exits the
