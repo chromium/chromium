@@ -2187,12 +2187,12 @@
       "erahmaoui@google.com",
       "bling-search@google.com"
     ],
-    "expiry_milestone": 160
+    "expiry_milestone": 165
   },
   {
     "name": "composebox-drive-context-menu-option-disclaimer",
     "owners": [ "julietlevesque@google.com", "chrome-desktop-ntp@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 165
   },
   {
     "name": "composebox-drive-context-menu-option-signin-promo",
@@ -5226,7 +5226,7 @@
   {
     "name": "force-drive-disclaimer-accepted",
     "owners": [ "julietlevesque@google.com", "search-input-suggest-eng@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 165
   },
   {
     "name": "force-enable-web-signin-loading-dialog",
