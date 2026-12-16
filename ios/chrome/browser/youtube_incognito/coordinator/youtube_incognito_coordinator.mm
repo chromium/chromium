@@ -7,7 +7,7 @@
 #import "base/strings/sys_string_conversions.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/app/application_delegate/tab_opening.h"
-#import "ios/chrome/browser/ntp/ui_bundled/incognito/incognito_view_util.h"
+#import "ios/chrome/browser/ntp/ui/incognito/incognito_view_util.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_url_loader_delegate.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"

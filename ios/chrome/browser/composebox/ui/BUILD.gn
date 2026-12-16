@@ -43,7 +43,7 @@ source_set("ui") {
     "//ios/chrome/browser/composebox/shared/ui",
     "//ios/chrome/browser/drag_and_drop/model",
     "//ios/chrome/browser/keyboard/ui_bundled",
-    "//ios/chrome/browser/ntp/ui_bundled/incognito",
+    "//ios/chrome/browser/ntp/ui/incognito",
     "//ios/chrome/browser/omnibox/public:constants",
     "//ios/chrome/browser/omnibox/ui:omnibox_internal",
     "//ios/chrome/browser/omnibox/ui/popup",

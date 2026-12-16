@@ -10,7 +10,7 @@
 #import "base/check.h"
 #import "base/ios/ios_util.h"
 #import "ios/chrome/browser/incognito_interstitial/ui_bundled/incognito_interstitial_constants.h"
-#import "ios/chrome/browser/ntp/ui_bundled/incognito/incognito_view.h"
+#import "ios/chrome/browser/ntp/ui/incognito/incognito_view.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/elements/extended_touch_target_button.h"
 #import "ios/chrome/browser/shared/ui/util/attributed_string_util.h"
