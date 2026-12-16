@@ -9,6 +9,7 @@
 #include "base/check.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/grit/branded_strings.h"
@@ -22,10 +23,13 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
+#include "ui/base/resource/resource_bundle.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_operations.h"
+#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/layout/box_layout.h"
@@ -74,8 +78,12 @@ std::unique_ptr<views::View> BuildAccountInfoView(
 
   AccountInfo account = GetSharingAccountInfo(web_contents);
   CHECK(!account.IsEmpty());
-  gfx::ImageSkia square_avatar =
-      account.GetAvatarImage().value_or(gfx::Image()).AsImageSkia();
+  gfx::Image avatar_image = account.GetAvatarImage().value_or(gfx::Image());
+  if (avatar_image.IsEmpty()) {
+    avatar_image = ui::ResourceBundle::GetSharedInstance().GetImageNamed(
+        profiles::GetPlaceholderAvatarIconResourceID());
+  }
+  gfx::ImageSkia square_avatar = avatar_image.AsImageSkia();
   // The color used in `circle_mask` is irrelevant as long as it is opaque; only
   // the alpha channel matters.
   gfx::ImageSkia circle_mask =
@@ -85,6 +93,7 @@ std::unique_ptr<views::View> BuildAccountInfoView(
       gfx::ImageSkiaOperations::CreateMaskedImage(square_avatar, circle_mask);
   auto* avatar_view =
       container->AddChildView(std::make_unique<views::ImageView>());
+  avatar_view->GetViewAccessibility().SetIsInvisible(true);
   avatar_view->SetImage(ui::ImageModel::FromImageSkia(
       gfx::ImageSkiaOperations::CreateResizedImage(
           round_avatar, skia::ImageOperations::RESIZE_BEST,
