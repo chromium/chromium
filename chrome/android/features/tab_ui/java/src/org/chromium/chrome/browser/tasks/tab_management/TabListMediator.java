@@ -214,10 +214,10 @@ public class TabListMediator implements TabListNotificationHandler {
     /** An interface to get the onClickListener when clicking on a tab list item. */
     public interface TabListItemOnClickListenerProvider {
         /**
-         * Returns the {@link TabActionListener} to handle a tab group card click. If the given
-         * {@link Tab} is not able to create a group, return null.
+         * Returns the {@link TabActionListener} to handle a tab group card click, or null if not
+         * supported.
          */
-        @Nullable TabActionListener onTabGroupClicked(Tab tab);
+        @Nullable TabActionListener onTabGroupClicked(TabGroupId tabGroupId);
 
         /**
          * Returns the {@link TabActionListener} to handle a tab group card click. If the given
@@ -1879,13 +1879,15 @@ public class TabListMediator implements TabListNotificationHandler {
     }
 
     private @Nullable TabActionListener getTabClickListener(
-            Tab tab, PropertyModel model, @TabActionState int tabActionState) {
+            PropertyModel model, @TabActionState int tabActionState) {
         if (tabActionState == TabActionState.SELECTABLE) {
             return mSelectableTabOnClickListener;
         } else {
             if (TabProperties.isTabGroupHeader(model)
                     && mTabListItemOnClickListenerProvider != null) {
-                return mTabListItemOnClickListenerProvider.onTabGroupClicked(tab);
+                return mTabListItemOnClickListenerProvider.onTabGroupClicked(
+                        TabGroupId.fromRawToken(
+                                assumeNonNull(model.get(TabProperties.TAB_GROUP_HEADER_ID))));
             } else {
                 return mTabSelectedListener;
             }
@@ -1930,8 +1932,7 @@ public class TabListMediator implements TabListNotificationHandler {
         model.set(
                 TabProperties.TAB_ACTION_BUTTON_DATA,
                 getTabActionButtonData(tab, model, tabActionState));
-        model.set(
-                TabProperties.TAB_CLICK_LISTENER, getTabClickListener(tab, model, tabActionState));
+        model.set(TabProperties.TAB_CLICK_LISTENER, getTabClickListener(model, tabActionState));
         model.set(TabProperties.TAB_LONG_CLICK_LISTENER, getTabLongClickListener(tabActionState));
         model.set(
                 TabProperties.TAB_CONTEXT_CLICK_LISTENER,

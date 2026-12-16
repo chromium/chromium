@@ -35,6 +35,7 @@ import org.chromium.chrome.browser.tasks.tab_management.TabProperties.TabActionS
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeController;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeControllerFactory;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.edge_to_edge.EdgeToEdgePadAdjuster;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -230,7 +231,7 @@ public class CustomTabAppTabsCoordinator implements Destroyable {
         }
 
         @Override
-        public @Nullable TabActionListener onTabGroupClicked(Tab tab) {
+        public @Nullable TabActionListener onTabGroupClicked(TabGroupId tabGroupId) {
             return null;
         }
 

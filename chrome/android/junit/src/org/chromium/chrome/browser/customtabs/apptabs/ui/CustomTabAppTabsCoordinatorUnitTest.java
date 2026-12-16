@@ -46,6 +46,7 @@ import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator
 import org.chromium.chrome.browser.tasks.tab_management.TabListMediator.TabListItemOnClickListenerProvider;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeController;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -221,7 +222,7 @@ public class CustomTabAppTabsCoordinatorUnitTest {
 
         TabListItemOnClickListenerProvider clickHandler = captureClickHandler(coordinator);
         PropertyModel model = new PropertyModel();
-        assertNull(clickHandler.onTabGroupClicked(mTab1));
+        assertNull(clickHandler.onTabGroupClicked(TabGroupId.generateNew()));
         assertNull(clickHandler.onTabGroupClicked("sync_id"));
         assertNull(clickHandler.isTabGroupSelected(mTab1, model));
         assertNull(clickHandler.getTabGroupActionButtonData(mTab1, model, () -> null));

@@ -109,6 +109,7 @@ import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
 import org.chromium.components.tab_group_sync.TriggerSource;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.LocalizationUtils;
 import org.chromium.ui.edge_to_edge.EdgeToEdgePadAdjuster;
 import org.chromium.ui.interpolators.Interpolators;
@@ -272,7 +273,7 @@ public class ArchivedTabsDialogCoordinator implements SnackbarManager.SnackbarMa
             new TabListItemOnClickListenerProvider() {
                 @Nullable
                 @Override
-                public TabActionListener onTabGroupClicked(Tab tab) {
+                public TabActionListener onTabGroupClicked(TabGroupId tabGroupId) {
                     return null;
                 }
 

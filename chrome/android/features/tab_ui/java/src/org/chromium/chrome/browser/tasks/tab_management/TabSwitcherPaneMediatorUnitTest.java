@@ -165,9 +165,6 @@ public class TabSwitcherPaneMediatorUnitTest {
         when(mTabModel.getRepresentativeTabList()).thenReturn(mTabList);
         when(mTabModel.getTabsInGroup(TabGroupId.fromRawToken(GROUP_ID)))
                 .thenReturn(List.of(mGroupedTab1, mGroupedTab2));
-        when(mTabModel.isTabInTabGroup(mUngroupedTab)).thenReturn(false);
-        when(mTabModel.isTabInTabGroup(mGroupedTab1)).thenReturn(true);
-        when(mTabModel.isTabInTabGroup(mGroupedTab2)).thenReturn(true);
         when(mTabIndexLookup.getIndexFromTabId(UNGROUPED_TAB_ID)).thenReturn(0);
         when(mTabIndexLookup.getIndexFromTabId(GROUPED_TAB_1_ID)).thenReturn(1);
         when(mTabIndexLookup.getIndexFromTabId(GROUPED_TAB_2_ID)).thenReturn(1);
@@ -387,29 +384,20 @@ public class TabSwitcherPaneMediatorUnitTest {
 
     @Test
     public void testOnTabGroupClicked() {
-        TabActionListener listener = mMediator.onTabGroupClicked(mGroupedTab1);
+        TabActionListener listener = mMediator.onTabGroupClicked(TabGroupId.fromRawToken(GROUP_ID));
         assertNotNull(listener);
-        listener.run(mCustomView, mGroupedTab1.getId(), /* triggeringMotion= */ null);
+        listener.run(mCustomView, Tab.INVALID_TAB_ID, /* triggeringMotion= */ null);
 
         verify(mTabGridDialogController).resetWithListOfTabs(List.of(mGroupedTab1, mGroupedTab2));
     }
 
     @Test
-    public void testOnTabGroupClicked_SingleTab() {
-        assertNull(mMediator.onTabGroupClicked(mUngroupedTab));
-    }
-
-    @Test
-    public void testOnTabGroupClicked_SingleTabGroup() {
-        TabGroupId singleTabGroupId = TabGroupId.generateNew();
-        mUngroupedTab.setTabGroupId(singleTabGroupId);
-        when(mTabModel.isTabInTabGroup(mUngroupedTab)).thenReturn(true);
-        when(mTabModel.getTabsInGroup(singleTabGroupId)).thenReturn(List.of(mUngroupedTab));
-
-        TabActionListener listener = mMediator.onTabGroupClicked(mUngroupedTab);
+    public void testOnTabGroupClicked_EmptyGroup() {
+        TabActionListener listener = mMediator.onTabGroupClicked(TabGroupId.generateNew());
         assertNotNull(listener);
-        listener.run(mCustomView, mUngroupedTab.getId(), /* triggeringMotion= */ null);
-        verify(mTabGridDialogController).resetWithListOfTabs(List.of(mUngroupedTab));
+        listener.run(mCustomView, Tab.INVALID_TAB_ID, /* triggeringMotion= */ null);
+
+        verify(mTabGridDialogController).resetWithListOfTabs(null);
     }
 
     @Test

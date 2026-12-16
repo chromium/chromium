@@ -296,9 +296,7 @@ public class VerticalTabListCoordinator {
 
     private class VerticalTabListClickHandler implements TabListItemOnClickListenerProvider {
         @Override
-        public @Nullable TabActionListener onTabGroupClicked(Tab tab) {
-            TabGroupId tabGroupId = tab.getTabGroupId();
-            if (tabGroupId == null) return null;
+        public @Nullable TabActionListener onTabGroupClicked(TabGroupId tabGroupId) {
             return new TabActionListener() {
                 @Override
                 public void run(View view, int tabId, @Nullable MotionEventInfo triggeringMotion) {

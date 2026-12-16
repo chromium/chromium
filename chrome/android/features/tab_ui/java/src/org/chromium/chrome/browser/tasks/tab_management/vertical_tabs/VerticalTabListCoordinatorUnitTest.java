@@ -1316,7 +1316,7 @@ public class VerticalTabListCoordinatorUnitTest {
         PropertyModel groupModel = adapter.getModelList().get(0).model;
         assertEquals(TAB_GROUP_ID, groupModel.get(TabProperties.TAB_GROUP_HEADER_ID));
         assertNull(groupModel.get(TabProperties.TAB_ACTION_BUTTON_DATA));
-        assertNull(groupModel.get(TabProperties.TAB_CLICK_LISTENER));
+        assertNotNull(groupModel.get(TabProperties.TAB_CLICK_LISTENER));
     }
 
     @Test

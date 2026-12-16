@@ -645,7 +645,7 @@ public class TabListMediatorUnitTest {
                 .thenReturn(mTabFaviconFetcher);
         when(mTabModel.getRelatedTabList(TAB1_ID)).thenReturn(tabs1);
         when(mTabModel.getRelatedTabList(TAB2_ID)).thenReturn(tabs2);
-        when(mTabListItemOnClickListenerProvider.onTabGroupClicked(any(Tab.class)))
+        when(mTabListItemOnClickListenerProvider.onTabGroupClicked(any(TabGroupId.class)))
                 .thenReturn(mOpenGroupActionListener);
         when(mTabListItemOnClickListenerProvider.onTabGroupClicked(anyString()))
                 .thenReturn(mOpenGroupActionListener);
@@ -1312,6 +1312,8 @@ public class TabListMediatorUnitTest {
                         mModelList.get(0).model.get(TabProperties.TAB_ID),
                         /* triggeringMotion= */ null);
 
+        verify(mTabListItemOnClickListenerProvider)
+                .onTabGroupClicked(TabGroupId.fromRawToken(TAB_GROUP_ID));
         verify(mOpenGroupActionListener).run(mItemView1, TAB1_ID, /* triggeringMotion= */ null);
     }
 
@@ -1319,7 +1321,7 @@ public class TabListMediatorUnitTest {
     public void sendsOpenGroupSignalCorrectly_TabGroup() {
         List<Tab> tabs = List.of(mTab1, mTab2);
         createTabGroup(tabs, TAB_GROUP_ID);
-        mMediator.resetWithListOfTabs(List.of(mTab1, mTab2), null, false);
+        mMediator.resetWithListOfTabs(List.of(mTab1), null, false);
         mModelList
                 .get(0)
                 .model
@@ -1329,6 +1331,8 @@ public class TabListMediatorUnitTest {
                         mModelList.get(0).model.get(TabProperties.TAB_ID),
                         /* triggeringMotion= */ null);
 
+        verify(mTabListItemOnClickListenerProvider)
+                .onTabGroupClicked(TabGroupId.fromRawToken(TAB_GROUP_ID));
         verify(mOpenGroupActionListener).run(mItemView1, TAB1_ID, /* triggeringMotion= */ null);
     }
 

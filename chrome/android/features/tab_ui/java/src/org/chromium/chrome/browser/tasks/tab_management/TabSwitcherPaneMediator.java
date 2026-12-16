@@ -61,23 +61,6 @@ public class TabSwitcherPaneMediator
             ObservableSuppliers.createNonNull(false);
     private final SettableNonNullObservableSupplier<Boolean> mIsDialogVisibleSupplier =
             ObservableSuppliers.createNonNull(false);
-    private final TabActionListener mTabGridDialogOpener =
-            new TabActionListener() {
-                @Override
-                public void run(View view, int tabId, @Nullable MotionEventInfo triggeringMotion) {
-                    Tab tab = assumeNonNull(mTabModelSupplier.get()).getTabById(tabId);
-                    openTabGroupDialog(
-                            tab != null ? TabGroupId.toOptionalToken(tab.getTabGroupId()) : null,
-                            /* shouldScroll= */ false);
-                    RecordUserAction.record("TabGridDialog.ExpandedFromSwitcher");
-                }
-
-                @Override
-                public void run(
-                        View view, String syncId, @Nullable MotionEventInfo triggeringMotion) {
-                    // Intentional no-op.
-                }
-            };
     private final Callback<TabModel> mOnTabModelChanged =
             new ValueChangedCallback<>(this::onTabModelChanged);
     private final Callback<Boolean> mOnDialogShowingOrAnimatingCallback =
@@ -330,9 +313,19 @@ public class TabSwitcherPaneMediator
     }
 
     @Override
-    public @Nullable TabActionListener onTabGroupClicked(Tab tab) {
-        if (!ableToOpenDialog(tab)) return null;
-        return mTabGridDialogOpener;
+    public @Nullable TabActionListener onTabGroupClicked(TabGroupId tabGroupId) {
+        return new TabActionListener() {
+            @Override
+            public void run(View view, int tabId, @Nullable MotionEventInfo triggeringMotion) {
+                openTabGroupDialog(tabGroupId.getToken(), /* shouldScroll= */ false);
+                RecordUserAction.record("TabGridDialog.ExpandedFromSwitcher");
+            }
+
+            @Override
+            public void run(View view, String syncId, @Nullable MotionEventInfo triggeringMotion) {
+                // Intentional no-op.
+            }
+        };
     }
 
     @Override
@@ -453,26 +446,20 @@ public class TabSwitcherPaneMediator
                 TabListContainerProperties.IS_TABLET_OR_LANDSCAPE, isTabletOrLandscape);
     }
 
-    private boolean ableToOpenDialog(Tab tab) {
-        TabModel tabModel = mTabModelSupplier.get();
-        assumeNonNull(tabModel);
-        return tabModel.isIncognito() == tab.isIncognito() && tabModel.isTabInTabGroup(tab);
-    }
-
     /**
      * Opens the tab group dialog for the given tab group ID.
      *
      * @param tabGroupId The tab group ID of the group to show.
      * @param shouldScroll Whether to scroll to the group's card before opening the dialog.
      */
-    public void openTabGroupDialog(@Nullable Token tabGroupId, boolean shouldScroll) {
+    public void openTabGroupDialog(Token tabGroupId, boolean shouldScroll) {
         List<Tab> tabsInGroup =
                 assumeNonNull(mTabModelSupplier.get())
-                        .getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId));
+                        .getTabsInGroup(TabGroupId.fromRawToken(tabGroupId));
         if (tabsInGroup.isEmpty()) {
             tabsInGroup = null;
         } else if (shouldScroll) {
-            scrollToTabGroup(assumeNonNull(tabGroupId));
+            scrollToTabGroup(tabGroupId);
         }
         assumeNonNull(mTabGridDialogControllerSupplier.get()).resetWithListOfTabs(tabsInGroup);
     }
