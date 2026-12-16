@@ -96,7 +96,8 @@ typedef enum {
 @interface XCRunTask : NSObject
 - (instancetype)initWithArguments:(NSArray*)arguments;
 - (void)run:(bool)verbose;
-- (void)launch:(bool)verbose;
+- (BOOL)launch:(bool)verbose;
+- (void)waitUntilExit;
 - (void)setStandardOutput:(id)output;
 - (void)setStandardError:(id)error;
 - (int)terminationStatus;
@@ -104,6 +105,7 @@ typedef enum {
 
 @implementation XCRunTask {
   NSTask* __strong _task;
+  BOOL _launched;
 }
 
 - (instancetype)initWithArguments:(NSArray*)arguments {
@@ -111,7 +113,7 @@ typedef enum {
   if (self) {
     _task = [[NSTask alloc] init];
     [_task setStartsNewProcessGroup:NO];
-    _task.launchPath = @"/usr/bin/xcrun";
+    _task.executableURL = [NSURL fileURLWithPath:@"/usr/bin/xcrun"];
     _task.arguments = arguments;
   }
   return self;
@@ -126,26 +128,31 @@ typedef enum {
 }
 
 - (int)terminationStatus {
-  return _task.terminationStatus;
+  return _launched ? _task.terminationStatus : EXIT_FAILURE;
 }
 
 - (void)run:(bool)verbose {
-  if (verbose) {
-    NSLog(@"Running xcrun %@", [_task.arguments componentsJoinedByString:@" "]);
+  if ([self launch:verbose]) {
+    [_task waitUntilExit];
   }
-  [_task launch];
-  [_task waitUntilExit];
 }
 
-- (void)launch:(bool)verbose {
+- (BOOL)launch:(bool)verbose {
   if (verbose) {
     NSLog(@"Running xcrun %@", [_task.arguments componentsJoinedByString:@" "]);
   }
-  [_task launch];
+  NSError* error = nil;
+  _launched = [_task launchAndReturnError:&error];
+  if (!_launched) {
+    LogError(@"Failed to launch xcrun: %@", error);
+  }
+  return _launched;
 }
 
 - (void)waitUntilExit {
-  [_task waitUntilExit];
+  if (_launched) {
+    [_task waitUntilExit];
+  }
 }
 
 @end
@@ -209,11 +216,18 @@ NSDictionary* GetSimulatorList(bool verbose) {
   // on some swarming slaves this led to a hang on simctl's pipe.  Since the
   // output of simctl is so instant, reading it before exit seems to work, and
   // seems to avoid the hang.
-  [task launch:verbose];
-  NSData* data = [out.fileHandleForReading readDataToEndOfFile];
-  [task waitUntilExit];
-
+  if (![task launch:verbose]) {
+    return nil;
+  }
   NSError* error = nil;
+  NSData* data =
+      [out.fileHandleForReading readDataToEndOfFileAndReturnError:&error];
+  [task waitUntilExit];
+  if (!data) {
+    LogError(@"Failed to read simctl output: %@", error);
+    return nil;
+  }
+
   return [NSJSONSerialization JSONObjectWithData:data
                                          options:kNilOptions
                                            error:&error];
@@ -355,8 +369,9 @@ NSString* GetBundleIdentifierFromPath(NSString* app_path) {
     return nil;
   }
 
-  NSDictionary* info_dictionary =
-      [NSDictionary dictionaryWithContentsOfFile:info_plist_path];
+  NSDictionary* info_dictionary = [NSDictionary
+      dictionaryWithContentsOfURL:[NSURL fileURLWithPath:info_plist_path]
+                            error:nil];
   NSString* bundle_identifier = info_dictionary[@"CFBundleIdentifier"];
   return bundle_identifier;
 }
