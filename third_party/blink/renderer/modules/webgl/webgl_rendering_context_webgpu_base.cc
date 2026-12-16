@@ -1834,13 +1834,155 @@ ScriptObject WebGLRenderingContextWebGPUBase::getExtension(ScriptState*,
   return {};
 }
 
-ScriptValue WebGLRenderingContextWebGPUBase::getFramebufferAttachmentParameter(
-    ScriptState*,
+ScriptValue
+WebGLRenderingContextWebGPUBase::GetDefaultFramebufferAttachmentParameter(
+    ScriptState* script_state,
     GLenum target,
     GLenum attachment,
     GLenum pname) {
-  NOTIMPLEMENTED();
-  return {};
+  auto error = [&](GLenum err, const char* msg) {
+    InsertGLError(err, "getFramebufferAttachmentParameter", msg);
+    return ScriptValue::CreateNull(script_state->GetIsolate());
+  };
+
+  if (!IsValidFramebufferTarget(target, IsWebGL2())) {
+    return error(GL_INVALID_ENUM, "invalid target");
+  }
+
+  if (!IsWebGL2()) {
+    switch (attachment) {
+      case GL_COLOR_ATTACHMENT0:
+      case GL_DEPTH_ATTACHMENT:
+      case GL_STENCIL_ATTACHMENT:
+      case GL_DEPTH_STENCIL_ATTACHMENT:
+        return error(GL_INVALID_OPERATION, "no framebuffer bound");
+
+      default:
+        return error(GL_INVALID_ENUM, "invalid attachment");
+    }
+  }
+
+  switch (attachment) {
+    case GL_BACK:
+    case GL_DEPTH:
+    case GL_STENCIL:
+      break;
+
+    default:
+      return error(GL_INVALID_ENUM, "invalid attachment");
+  }
+
+  const auto& attrs = CreationAttributes();
+  const bool missing_image = (attachment == GL_DEPTH && !attrs.depth) ||
+                             (attachment == GL_STENCIL && !attrs.stencil);
+
+  switch (pname) {
+    case GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE:
+      return WebGLAny(script_state,
+                      missing_image ? GL_NONE : GL_FRAMEBUFFER_DEFAULT);
+
+    case GL_FRAMEBUFFER_ATTACHMENT_RED_SIZE:
+    case GL_FRAMEBUFFER_ATTACHMENT_GREEN_SIZE:
+    case GL_FRAMEBUFFER_ATTACHMENT_BLUE_SIZE:
+    case GL_FRAMEBUFFER_ATTACHMENT_ALPHA_SIZE:
+    case GL_FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE:
+    case GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE:
+    case GL_FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE:
+    case GL_FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING:
+      if (missing_image) {
+        return error(GL_INVALID_OPERATION, "invalid parameter name");
+      }
+      break;
+
+    default:
+      return error(GL_INVALID_ENUM, "invalid parameter name");
+  }
+
+  switch (pname) {
+    case GL_FRAMEBUFFER_ATTACHMENT_RED_SIZE:
+    case GL_FRAMEBUFFER_ATTACHMENT_GREEN_SIZE:
+    case GL_FRAMEBUFFER_ATTACHMENT_BLUE_SIZE:
+      return WebGLAny(script_state, attachment == GL_BACK ? 8 : 0);
+
+    case GL_FRAMEBUFFER_ATTACHMENT_ALPHA_SIZE:
+      return WebGLAny(script_state,
+                      (attachment == GL_BACK && attrs.alpha) ? 8 : 0);
+
+    case GL_FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE:
+      return WebGLAny(script_state, attachment == GL_DEPTH ? 24 : 0);
+
+    case GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE:
+      return WebGLAny(script_state, attachment == GL_STENCIL ? 8 : 0);
+
+    case GL_FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE:
+      return WebGLAny(script_state, GL_UNSIGNED_NORMALIZED);
+
+    case GL_FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING:
+      return WebGLAny(script_state, GL_LINEAR);
+
+    default:
+      NOTREACHED();
+  }
+}
+
+ScriptValue WebGLRenderingContextWebGPUBase::getFramebufferAttachmentParameter(
+    ScriptState* script_state,
+    GLenum target,
+    GLenum attachment,
+    GLenum pname) {
+  if (IsLost()) {
+    return ScriptValue::CreateNull(script_state->GetIsolate());
+  }
+
+  WebGLFramebuffer* framebuffer = GetBoundFramebuffer(target);
+  if (!framebuffer) {
+    // Blink binds a non-zero default_framebuffer_ instead of FBO 0, so handle
+    // default framebuffer queries here.
+    return GetDefaultFramebufferAttachmentParameter(script_state, target,
+                                                    attachment, pname);
+  }
+
+  GLint value = 0;
+  RETURN_IF_GL_ERROR(
+      GLFN(driver_, glGetFramebufferAttachmentParameterivRobustANGLE)(
+          target, attachment, pname, 1, nullptr, &value),
+      ScriptValue::CreateNull(script_state->GetIsolate()));
+
+  switch (pname) {
+    case GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME:
+      if (IsWebGL2() && attachment == GL_DEPTH_STENCIL_ATTACHMENT) {
+        attachment = GL_DEPTH_ATTACHMENT;
+      }
+      return WebGLAny(script_state,
+                      framebuffer->GetAttachmentObject(attachment));
+
+    case GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE:
+    case GL_FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE:
+    case GL_FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING:
+      return WebGLAny(script_state, static_cast<GLenum>(value));
+
+    case GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL:
+    case GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE:
+    case GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_LAYER:
+    case GL_FRAMEBUFFER_ATTACHMENT_RED_SIZE:
+    case GL_FRAMEBUFFER_ATTACHMENT_GREEN_SIZE:
+    case GL_FRAMEBUFFER_ATTACHMENT_BLUE_SIZE:
+    case GL_FRAMEBUFFER_ATTACHMENT_ALPHA_SIZE:
+    case GL_FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE:
+    case GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE:
+      return WebGLAny(script_state, value);
+
+    case GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_BASE_VIEW_INDEX_OVR:
+    case GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_NUM_VIEWS_OVR:
+      // TODO(crbug.com/413078308): Return `value` when OVR_multiview2 is
+      // enabled once getExtension() is wired.
+      NOTIMPLEMENTED();
+      [[fallthrough]];
+    default:
+      InsertGLError(GL_INVALID_ENUM, "getFramebufferAttachmentParameter",
+                    "invalid parameter name");
+      return ScriptValue::CreateNull(script_state->GetIsolate());
+  }
 }
 
 ScriptValue WebGLRenderingContextWebGPUBase::getParameter(
@@ -2635,11 +2777,75 @@ WebGLUniformLocation* WebGLRenderingContextWebGPUBase::getUniformLocation(
   return MakeGarbageCollected<WebGLUniformLocation>(program, location);
 }
 
-ScriptValue WebGLRenderingContextWebGPUBase::getVertexAttrib(ScriptState*,
-                                                             GLuint index,
-                                                             GLenum pname) {
-  NOTIMPLEMENTED();
-  return {};
+ScriptValue WebGLRenderingContextWebGPUBase::getVertexAttrib(
+    ScriptState* script_state,
+    GLuint index,
+    GLenum pname) {
+  if (IsLost()) {
+    return ScriptValue::CreateNull(script_state->GetIsolate());
+  }
+
+  if (pname == GL_CURRENT_VERTEX_ATTRIB) {
+    if (index >= vertex_attrib_type_.size()) {
+      InsertGLError(GL_INVALID_VALUE, "getVertexAttrib", "index out of range");
+      return ScriptValue::CreateNull(script_state->GetIsolate());
+    }
+    switch (vertex_attrib_type_[index]) {
+      case VertexAttribValueType::kFloat32: {
+        std::array<GLfloat, 4> value = {};
+        RETURN_IF_GL_ERROR(GLFN(driver_, glGetVertexAttribfvRobustANGLE)(
+                               index, pname, 4, nullptr, value.data()),
+                           ScriptValue::CreateNull(script_state->GetIsolate()));
+        return WebGLAny(script_state, DOMFloat32Array::Create(value));
+      }
+
+      case VertexAttribValueType::kInt32: {
+        std::array<GLint, 4> value = {};
+        RETURN_IF_GL_ERROR(GLFN(driver_, glGetVertexAttribIivRobustANGLE)(
+                               index, pname, 4, nullptr, value.data()),
+                           ScriptValue::CreateNull(script_state->GetIsolate()));
+        return WebGLAny(script_state, DOMInt32Array::Create(value));
+      }
+
+      case VertexAttribValueType::kUint32: {
+        std::array<GLuint, 4> value = {};
+        RETURN_IF_GL_ERROR(GLFN(driver_, glGetVertexAttribIuivRobustANGLE)(
+                               index, pname, 4, nullptr, value.data()),
+                           ScriptValue::CreateNull(script_state->GetIsolate()));
+        return WebGLAny(script_state, DOMUint32Array::Create(value));
+      }
+    }
+  }
+
+  GLint value = 0;
+  RETURN_IF_GL_ERROR(GLFN(driver_, glGetVertexAttribivRobustANGLE)(
+                         index, pname, 1, nullptr, &value),
+                     ScriptValue::CreateNull(script_state->GetIsolate()));
+
+  switch (pname) {
+    case GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING:
+      return WebGLAny(
+          script_state,
+          bound_vertex_array_object_->GetArrayBufferForAttrib(index));
+
+    case GL_VERTEX_ATTRIB_ARRAY_ENABLED:
+    case GL_VERTEX_ATTRIB_ARRAY_NORMALIZED:
+    case GL_VERTEX_ATTRIB_ARRAY_INTEGER:
+      return WebGLAny(script_state, static_cast<bool>(value));
+
+    case GL_VERTEX_ATTRIB_ARRAY_SIZE:
+    case GL_VERTEX_ATTRIB_ARRAY_STRIDE:
+    case GL_VERTEX_ATTRIB_ARRAY_DIVISOR:
+      return WebGLAny(script_state, value);
+
+    case GL_VERTEX_ATTRIB_ARRAY_TYPE:
+      return WebGLAny(script_state, static_cast<GLenum>(value));
+
+    default:
+      InsertGLError(GL_INVALID_ENUM, "getVertexAttrib",
+                    "invalid parameter name");
+      return ScriptValue::CreateNull(script_state->GetIsolate());
+  }
 }
 
 int64_t WebGLRenderingContextWebGPUBase::getVertexAttribOffset(GLuint index,
@@ -3623,8 +3829,7 @@ void WebGLRenderingContextWebGPUBase::validateProgram(WebGLProgram* program) {
 
 void WebGLRenderingContextWebGPUBase::vertexAttrib1f(GLuint index, GLfloat x) {
   GLFN(driver_, glVertexAttrib1f)(index, x);
-  // TODO(crbug.com/413078308): Track the type of the array so the correct
-  // typed array is returned for getVertexAttrib(index, CURRENT_VERTEX_ATTRIB).
+  SetVertexAttribType(index, VertexAttribValueType::kFloat32);
 }
 
 void WebGLRenderingContextWebGPUBase::vertexAttrib1fv(
@@ -3637,16 +3842,14 @@ void WebGLRenderingContextWebGPUBase::vertexAttrib1fv(
     return;
   }
   GLFN(driver_, glVertexAttrib1fv)(index, values.data());
-  // TODO(crbug.com/413078308): Track the type of the array so the correct
-  // typed array is returned for getVertexAttrib(index, CURRENT_VERTEX_ATTRIB).
+  SetVertexAttribType(index, VertexAttribValueType::kFloat32);
 }
 
 void WebGLRenderingContextWebGPUBase::vertexAttrib2f(GLuint index,
                                                      GLfloat x,
                                                      GLfloat y) {
   GLFN(driver_, glVertexAttrib2f)(index, x, y);
-  // TODO(crbug.com/413078308): Track the type of the array so the correct
-  // typed array is returned for getVertexAttrib(index, CURRENT_VERTEX_ATTRIB).
+  SetVertexAttribType(index, VertexAttribValueType::kFloat32);
 }
 
 void WebGLRenderingContextWebGPUBase::vertexAttrib2fv(
@@ -3659,8 +3862,7 @@ void WebGLRenderingContextWebGPUBase::vertexAttrib2fv(
     return;
   }
   GLFN(driver_, glVertexAttrib2fv)(index, values.data());
-  // TODO(crbug.com/413078308): Track the type of the array so the correct
-  // typed array is returned for getVertexAttrib(index, CURRENT_VERTEX_ATTRIB).
+  SetVertexAttribType(index, VertexAttribValueType::kFloat32);
 }
 
 void WebGLRenderingContextWebGPUBase::vertexAttrib3f(GLuint index,
@@ -3668,8 +3870,7 @@ void WebGLRenderingContextWebGPUBase::vertexAttrib3f(GLuint index,
                                                      GLfloat y,
                                                      GLfloat z) {
   GLFN(driver_, glVertexAttrib3f)(index, x, y, z);
-  // TODO(crbug.com/413078308): Track the type of the array so the correct
-  // typed array is returned for getVertexAttrib(index, CURRENT_VERTEX_ATTRIB).
+  SetVertexAttribType(index, VertexAttribValueType::kFloat32);
 }
 
 void WebGLRenderingContextWebGPUBase::vertexAttrib3fv(
@@ -3682,8 +3883,7 @@ void WebGLRenderingContextWebGPUBase::vertexAttrib3fv(
     return;
   }
   GLFN(driver_, glVertexAttrib3fv)(index, values.data());
-  // TODO(crbug.com/413078308): Track the type of the array so the correct
-  // typed array is returned for getVertexAttrib(index, CURRENT_VERTEX_ATTRIB).
+  SetVertexAttribType(index, VertexAttribValueType::kFloat32);
 }
 
 void WebGLRenderingContextWebGPUBase::vertexAttrib4f(GLuint index,
@@ -3692,8 +3892,7 @@ void WebGLRenderingContextWebGPUBase::vertexAttrib4f(GLuint index,
                                                      GLfloat z,
                                                      GLfloat w) {
   GLFN(driver_, glVertexAttrib4f)(index, x, y, z, w);
-  // TODO(crbug.com/413078308): Track the type of the array so the correct
-  // typed array is returned for getVertexAttrib(index, CURRENT_VERTEX_ATTRIB).
+  SetVertexAttribType(index, VertexAttribValueType::kFloat32);
 }
 
 void WebGLRenderingContextWebGPUBase::vertexAttrib4fv(
@@ -3706,8 +3905,7 @@ void WebGLRenderingContextWebGPUBase::vertexAttrib4fv(
     return;
   }
   GLFN(driver_, glVertexAttrib4fv)(index, values.data());
-  // TODO(crbug.com/413078308): Track the type of the array so the correct
-  // typed array is returned for getVertexAttrib(index, CURRENT_VERTEX_ATTRIB).
+  SetVertexAttribType(index, VertexAttribValueType::kFloat32);
 }
 
 void WebGLRenderingContextWebGPUBase::vertexAttribPointer(GLuint index,
@@ -4957,8 +5155,7 @@ void WebGLRenderingContextWebGPUBase::vertexAttribI4i(GLuint index,
                                                       GLint z,
                                                       GLint w) {
   GLFN(driver_, glVertexAttribI4i)(index, x, y, z, w);
-  // TODO(crbug.com/413078308): Track the type of the array so the correct
-  // typed array is returned for getVertexAttrib(index, CURRENT_VERTEX_ATTRIB).
+  SetVertexAttribType(index, VertexAttribValueType::kInt32);
 }
 
 void WebGLRenderingContextWebGPUBase::vertexAttribI4iv(
@@ -4971,8 +5168,7 @@ void WebGLRenderingContextWebGPUBase::vertexAttribI4iv(
     return;
   }
   GLFN(driver_, glVertexAttribI4iv)(index, v.data());
-  // TODO(crbug.com/413078308): Track the type of the array so the correct
-  // typed array is returned for getVertexAttrib(index, CURRENT_VERTEX_ATTRIB).
+  SetVertexAttribType(index, VertexAttribValueType::kInt32);
 }
 
 void WebGLRenderingContextWebGPUBase::vertexAttribI4ui(GLuint index,
@@ -4981,8 +5177,7 @@ void WebGLRenderingContextWebGPUBase::vertexAttribI4ui(GLuint index,
                                                        GLuint z,
                                                        GLuint w) {
   GLFN(driver_, glVertexAttribI4ui)(index, x, y, z, w);
-  // TODO(crbug.com/413078308): Track the type of the array so the correct
-  // typed array is returned for getVertexAttrib(index, CURRENT_VERTEX_ATTRIB).
+  SetVertexAttribType(index, VertexAttribValueType::kUint32);
 }
 
 void WebGLRenderingContextWebGPUBase::vertexAttribI4uiv(
@@ -4995,8 +5190,7 @@ void WebGLRenderingContextWebGPUBase::vertexAttribI4uiv(
     return;
   }
   GLFN(driver_, glVertexAttribI4uiv)(index, v.data());
-  // TODO(crbug.com/413078308): Track the type of the array so the correct
-  // typed array is returned for getVertexAttrib(index, CURRENT_VERTEX_ATTRIB).
+  SetVertexAttribType(index, VertexAttribValueType::kUint32);
 }
 
 void WebGLRenderingContextWebGPUBase::vertexAttribIPointer(GLuint index,
@@ -5927,6 +6121,8 @@ bool WebGLRenderingContextWebGPUBase::InitializeContext(String* error_msg) {
   WebGLContextObjectSupport::OnContextRestored(gles2_for_objects_.get());
 
   GLFN(driver_, glGetIntegerv)(GL_MAX_VERTEX_ATTRIBS, &max_vertex_attribs_);
+  vertex_attrib_type_.Fill(VertexAttribValueType::kFloat32,
+                           max_vertex_attribs_);
   default_vertex_array_object_ = MakeGarbageCollected<WebGLVertexArrayObject>(
       this, WebGLVertexArrayObjectBase::kVaoTypeDefault, max_vertex_attribs_);
   bound_vertex_array_object_ = default_vertex_array_object_;
@@ -5999,6 +6195,7 @@ void WebGLRenderingContextWebGPUBase::Destroy() {
 
   bound_vertex_array_object_ = nullptr;
   default_vertex_array_object_ = nullptr;
+  vertex_attrib_type_.clear();
   max_vertex_attribs_ = 0;
 
   unpack_colorspace_conversion_ = GC3D_BROWSER_DEFAULT_WEBGL;
@@ -6545,4 +6742,13 @@ WebGLRenderingContextWebGPUBase::GLenumToTextureTarget(GLenum target) {
       return TextureTarget::kUnkown;
   }
 }
+
+void WebGLRenderingContextWebGPUBase::SetVertexAttribType(
+    GLuint index,
+    VertexAttribValueType type) {
+  if (index < vertex_attrib_type_.size()) {
+    vertex_attrib_type_[index] = type;
+  }
+}
+
 }  // namespace blink

@@ -1461,6 +1461,18 @@ class MODULES_EXPORT WebGLRenderingContextWebGPUBase
                            GLsizei height,
                            std::optional<GLsizei> samples = std::nullopt);
 
+  enum class VertexAttribValueType : uint8_t {
+    kFloat32,
+    kInt32,
+    kUint32,
+  };
+  void SetVertexAttribType(GLuint index, VertexAttribValueType type);
+  ScriptValue GetDefaultFramebufferAttachmentParameter(
+      ScriptState* script_state,
+      GLenum target,
+      GLenum attachment,
+      GLenum pname);
+
   String GetGLString(GLenum name) const;
   // Helpers for getParameter.
   ScriptValue GetBooleanParameter(ScriptState*, GLenum pname);
@@ -1541,6 +1553,7 @@ class MODULES_EXPORT WebGLRenderingContextWebGPUBase
   GLenum unpack_colorspace_conversion_ = GC3D_BROWSER_DEFAULT_WEBGL;
 
   GLint max_vertex_attribs_ = 0;
+  Vector<VertexAttribValueType> vertex_attrib_type_;
   Member<WebGLVertexArrayObject> default_vertex_array_object_;
   Member<WebGLVertexArrayObject> bound_vertex_array_object_;
 };
