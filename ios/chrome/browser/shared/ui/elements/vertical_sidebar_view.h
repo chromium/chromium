@@ -7,11 +7,25 @@
 
 #import <UIKit/UIKit.h>
 
+// How a `VerticalSidebarView` handles touches outside its pills.
+enum class VerticalSidebarTouchMode {
+  // Only the pills take touches: the others go to the views under the column
+  // (e.g. the tab grid's scroll view).
+  kPillsOnly,
+  // The whole column takes touches, for an owner that covers content that
+  // mustn't get touches through it (e.g. web content under the column), except
+  // along its outer edge, so that edge swipes starting at the screen edge reach
+  // that content. Hit testing can't tell an edge swipe from other touches, so
+  // the others in the strip reach that content too (e.g. vertical drags scroll
+  // a web page, which is laid out beside the column).
+  kAllButOuterEdge,
+};
+
 // A full-height column of glass pills, drawn in the system vertical bar column
 // (iPhone Duo folded). Each group of views is drawn as one pill; the views are
 // laid out as fixed-size cells, top to bottom. A 1pt separator runs along
-// the inner edge, facing the content. Unless `takesAllTouches`, only the pills
-// receive touches. Sized by its frame only.
+// the inner edge, facing the content. Its `touchMode` decides which touches
+// outside the pills it takes. Sized by its frame only.
 @interface VerticalSidebarView : UIView
 
 // The column's outer edge, i.e. the screen edge it's on: `UIRectEdgeLeft` or
@@ -20,15 +34,16 @@
 // and the separator runs along the opposite one.
 @property(nonatomic, assign) UIRectEdge outerEdge;
 
-// Whether the whole column takes touches, for an owner that covers content that
-// mustn't get touches through it (e.g. web content under the column). Defaults
-// to NO: touches outside the pills go to the views under the column (e.g. the
-// tab grid's scroll view).
-@property(nonatomic, assign) BOOL takesAllTouches;
+// How the column handles touches outside its pills.
+@property(nonatomic, assign, readonly) VerticalSidebarTouchMode touchMode;
 
-- (instancetype)initWithFrame:(CGRect)frame NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFrame:(CGRect)frame
+                    touchMode:(VerticalSidebarTouchMode)touchMode
+    NS_DESIGNATED_INITIALIZER;
 
+- (instancetype)initWithFrame:(CGRect)frame NS_UNAVAILABLE;
 - (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Sets the pill groups. `topGroups` stack down from the top of the column's
 // area free of system obstructions (e.g. below the vertical status bar);

@@ -75,13 +75,14 @@
 #pragma mark - UIViewController
 
 - (void)loadView {
-  VerticalSidebarView* view =
-      [[VerticalSidebarView alloc] initWithFrame:CGRectZero];
+  // The browser content spans the column under the sidebar, and mustn't get
+  // touches through it, except edge swipes from the screen edge (back and
+  // forward navigation).
+  VerticalSidebarView* view = [[VerticalSidebarView alloc]
+      initWithFrame:CGRectZero
+          touchMode:VerticalSidebarTouchMode::kAllButOuterEdge];
   view.accessibilityIdentifier = kVerticalSidebarIdentifier;
   view.backgroundColor = [UIColor colorNamed:kBackgroundColor];
-  // The browser content spans the column under the sidebar, and mustn't get
-  // touches through it.
-  view.takesAllTouches = YES;
   self.view = view;
 
   _backButton = [_buttonFactory makeBackButton];

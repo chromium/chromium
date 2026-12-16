@@ -24,6 +24,9 @@ constexpr CGRect kPortraitBarRegion = {{12, 174}, {48, 470}};
 // X coordinate of the pills' centers, in the middle of `kPortraitBarRegion`.
 constexpr CGFloat kPillsCenterX =
     kPortraitBarRegion.origin.x + kPortraitBarRegion.size.width / 2;
+// Width of the strip along the outer edge that passes touches through in
+// `VerticalSidebarTouchMode::kAllButOuterEdge`.
+constexpr CGFloat kOuterEdgeStripWidth = 20;
 
 // Size of the placeholder buttons, larger than a sidebar item.
 constexpr CGFloat kButtonSize = 44;
@@ -104,9 +107,15 @@ void SetBarRegion(VerticalSidebarView* sidebar, CGRect frame) {
 class VerticalSidebarViewTest : public PlatformTest {
  protected:
   VerticalSidebarViewTest() {
-    sidebar_ = [[VerticalSidebarView alloc]
-        initWithFrame:CGRectMake(0, 0, kColumnWidth, kColumnHeight)];
-    SetBarRegion(sidebar_, kPortraitBarRegion);
+    sidebar_ = CreateSidebar(VerticalSidebarTouchMode::kPillsOnly);
+  }
+
+  VerticalSidebarView* CreateSidebar(VerticalSidebarTouchMode touch_mode) {
+    VerticalSidebarView* sidebar = [[VerticalSidebarView alloc]
+        initWithFrame:CGRectMake(0, 0, kColumnWidth, kColumnHeight)
+            touchMode:touch_mode];
+    SetBarRegion(sidebar, kPortraitBarRegion);
+    return sidebar;
   }
 
   VerticalSidebarView* sidebar_;
@@ -256,12 +265,13 @@ TEST_F(VerticalSidebarViewTest, PassesThroughTouchesOutsidePills) {
                        withEvent:nil]);
 }
 
-// Tests that with `takesAllTouches`, the column takes the touches outside the
-// pills, while the pills keep theirs.
-TEST_F(VerticalSidebarViewTest, TakesAllTouches) {
+// Tests that with `VerticalSidebarTouchMode::kAllButOuterEdge`, the column
+// takes the touches outside the pills, except along its outer edge, while the
+// pills keep theirs.
+TEST_F(VerticalSidebarViewTest, TakesAllTouchesButOuterEdge) {
+  sidebar_ = CreateSidebar(VerticalSidebarTouchMode::kAllButOuterEdge);
   NSArray<UIView*>* top = Buttons(1);
   [sidebar_ setTopGroups:@[ top ] bottomGroups:@[]];
-  sidebar_.takesAllTouches = YES;
   [sidebar_ layoutIfNeeded];
 
   EXPECT_EQ(top[0], [sidebar_ hitTest:CenterInSidebar(top[0], sidebar_)
@@ -272,6 +282,37 @@ TEST_F(VerticalSidebarViewTest, TakesAllTouches) {
                     withEvent:nil]);
   EXPECT_EQ(sidebar_,
             [sidebar_ hitTest:CGPointMake(kPillsCenterX, kColumnHeight / 2)
+                    withEvent:nil]);
+  // Along the outer (right) edge.
+  EXPECT_FALSE([sidebar_
+        hitTest:CGPointMake(kColumnWidth - 1, kColumnHeight / 2)
+      withEvent:nil]);
+  EXPECT_FALSE([sidebar_
+        hitTest:CGPointMake(kColumnWidth - kOuterEdgeStripWidth + 1,
+                            kColumnHeight / 2)
+      withEvent:nil]);
+  EXPECT_EQ(
+      sidebar_,
+      [sidebar_ hitTest:CGPointMake(kColumnWidth - kOuterEdgeStripWidth - 1,
+                                    kColumnHeight / 2)
+              withEvent:nil]);
+}
+
+// Tests that with `VerticalSidebarTouchMode::kAllButOuterEdge`, the strip that
+// passes touches through follows the outer edge to the left.
+TEST_F(VerticalSidebarViewTest, PassesThroughTouchesAlongLeftOuterEdge) {
+  sidebar_ = CreateSidebar(VerticalSidebarTouchMode::kAllButOuterEdge);
+  sidebar_.outerEdge = UIRectEdgeLeft;
+  [sidebar_ layoutIfNeeded];
+
+  EXPECT_FALSE([sidebar_ hitTest:CGPointMake(1, kColumnHeight / 2)
+                       withEvent:nil]);
+  EXPECT_EQ(sidebar_, [sidebar_ hitTest:CGPointMake(kOuterEdgeStripWidth + 1,
+                                                    kColumnHeight / 2)
+                              withEvent:nil]);
+  // Next to the separator, now on the inner (right) edge.
+  EXPECT_EQ(sidebar_,
+            [sidebar_ hitTest:CGPointMake(kColumnWidth - 2, kColumnHeight / 2)
                     withEvent:nil]);
 }
 
@@ -481,8 +522,9 @@ TEST_F(VerticalSidebarViewTest, KeepsBottomPillsInColumnWithEmptyBarRegion) {
 // (outside a window, or with SDKs before iOS 27.1) lays out without crashing,
 // and the views keep their size.
 TEST_F(VerticalSidebarViewTest, LaysOutUnsizedColumn) {
-  VerticalSidebarView* sidebar =
-      [[VerticalSidebarView alloc] initWithFrame:CGRectZero];
+  VerticalSidebarView* sidebar = [[VerticalSidebarView alloc]
+      initWithFrame:CGRectZero
+          touchMode:VerticalSidebarTouchMode::kPillsOnly];
   NSArray<UIView*>* top = Buttons(2);
   [sidebar setTopGroups:@[ top ] bottomGroups:@[ Buttons(2), Buttons(1) ]];
   [sidebar layoutIfNeeded];

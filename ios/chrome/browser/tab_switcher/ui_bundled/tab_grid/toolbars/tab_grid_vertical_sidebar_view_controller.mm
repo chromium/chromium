@@ -205,8 +205,9 @@ bool PageHasOverflowMenu(TabGridPage page) {
 #pragma mark - UIViewController
 
 - (void)loadView {
-  VerticalSidebarView* view =
-      [[VerticalSidebarView alloc] initWithFrame:CGRectZero];
+  VerticalSidebarView* view = [[VerticalSidebarView alloc]
+      initWithFrame:CGRectZero
+          touchMode:VerticalSidebarTouchMode::kPillsOnly];
   view.accessibilityIdentifier = kTabGridVerticalSidebarIdentifier;
   view.backgroundColor = [UIColor colorNamed:kGridBackgroundColor];
   // The tab grid is always dark.

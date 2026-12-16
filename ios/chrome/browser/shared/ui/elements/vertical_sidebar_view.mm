@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
 
 #import "base/check.h"
+#import "base/notreached.h"
 #import "ios/chrome/browser/shared/ui/elements/elements_constants.h"
 #import "ios/chrome/browser/shared/ui/elements/passthrough_stack_view.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_cell.h"
@@ -42,6 +43,10 @@ constexpr CGFloat kSeparatorAlpha = 0.08;
 // and pills that don't fit spill out of the region rather than overlap.
 const UILayoutPriority kInsideColumnPriority = UILayoutPriorityRequired - 1;
 const UILayoutPriority kBarRegionPriority = UILayoutPriorityDefaultHigh;
+// Width of the strip along the outer edge that passes touches through in
+// `VerticalSidebarTouchMode::kAllButOuterEdge`, wide enough for WebKit's back
+// and forward edge swipes to start from the screen edge.
+constexpr CGFloat kOuterEdgeTouchPassthroughWidth = 20;
 
 // Returns a vertical stack of `views`, `spacing` apart. Touches between the
 // views pass through it.
@@ -117,9 +122,11 @@ void SetPillGroups(UIStackView* stack, NSArray<NSArray<UIView*>*>* groups) {
   NSArray<NSLayoutConstraint*>* _barRegionConstraints;
 }
 
-- (instancetype)initWithFrame:(CGRect)frame {
+- (instancetype)initWithFrame:(CGRect)frame
+                    touchMode:(VerticalSidebarTouchMode)touchMode {
   if ((self = [super initWithFrame:frame])) {
     _outerEdge = UIRectEdgeRight;
+    _touchMode = touchMode;
 
     _separator = [[UIView alloc] init];
     _separator.translatesAutoresizingMaskIntoConstraints = NO;
@@ -215,15 +222,31 @@ void SetPillGroups(UIStackView* stack, NSArray<NSArray<UIView*>*>* groups) {
 
 - (UIView*)hitTest:(CGPoint)point withEvent:(UIEvent*)event {
   UIView* hit = [super hitTest:point withEvent:event];
-  if (self.takesAllTouches) {
+  // The pills (and the views inside them) take their touches.
+  if (hit != self && hit != _separator) {
     return hit;
   }
-  // Only the pills (and the views inside them) take touches, so that the views
-  // under the column (e.g. the tab grid's scroll view) get the others.
-  return hit == self || hit == _separator ? nil : hit;
+  switch (self.touchMode) {
+    case VerticalSidebarTouchMode::kPillsOnly:
+      return nil;
+    case VerticalSidebarTouchMode::kAllButOuterEdge:
+      // The pills are clear of the strip, so it never takes their touches.
+      return [self isPointInOuterEdgeStrip:point] ? nil : hit;
+  }
+  NOTREACHED();
 }
 
 #pragma mark - Private
+
+// Returns whether `point` is in the strip along the column's outer edge that
+// passes touches through in `VerticalSidebarTouchMode::kAllButOuterEdge`.
+- (BOOL)isPointInOuterEdgeStrip:(CGPoint)point {
+  return self.outerEdge == UIRectEdgeRight
+             ? point.x >=
+                   CGRectGetMaxX(self.bounds) - kOuterEdgeTouchPassthroughWidth
+             : point.x <=
+                   CGRectGetMinX(self.bounds) + kOuterEdgeTouchPassthroughWidth;
+}
 
 // Positions the separator and the pills relative to `outerEdge`.
 - (void)updateOuterEdgeConstraints {

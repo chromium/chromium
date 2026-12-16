@@ -756,7 +756,9 @@ UIImage* CloseButtonImage(UIColor* backgroundColor, BOOL highlighted) {
   if (active) {
     if (!_verticalSidebar) {
       _verticalBarCloseButton = [self makeVerticalBarCloseButton];
-      _verticalSidebar = [[VerticalSidebarView alloc] initWithFrame:CGRectZero];
+      _verticalSidebar = [[VerticalSidebarView alloc]
+          initWithFrame:CGRectZero
+              touchMode:VerticalSidebarTouchMode::kPillsOnly];
       [_verticalSidebar setTopGroups:@[ @[ _verticalBarCloseButton ] ]
                         bottomGroups:@[]];
       [self.view addSubview:_verticalSidebar];

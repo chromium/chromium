@@ -101,14 +101,16 @@ class VerticalSidebarViewControllerTest : public PlatformTest {
 };
 
 // Tests that the sidebar shows its five buttons, visible whatever the size
-// class, and takes all touches, as it covers the browser content.
+// class, and takes all touches but those along its outer edge, as it covers the
+// browser content.
 TEST_F(VerticalSidebarViewControllerTest, ShowsButtons) {
   ShowInCompactHeightWindow();
   EXPECT_NSEQ(kVerticalSidebarIdentifier,
               view_controller_.view.accessibilityIdentifier);
-  EXPECT_TRUE(
+  EXPECT_EQ(
+      VerticalSidebarTouchMode::kAllButOuterEdge,
       base::apple::ObjCCastStrict<VerticalSidebarView>(view_controller_.view)
-          .takesAllTouches);
+          .touchMode);
   for (NSString* identifier in @[
          kToolbarBackButtonIdentifier, kToolbarForwardButtonIdentifier,
          kToolbarOpenNewTabButtonIdentifier, kToolbarTabGridButtonIdentifier,
