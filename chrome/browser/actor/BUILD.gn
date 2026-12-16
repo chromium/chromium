@@ -953,10 +953,14 @@ source_set("browser_tests") {
       "//chrome/test:test_support_ui_android",
     ]
   } else {
-    deps += [ "//chrome/browser/ui:browser_commands" ]
+    deps += [
+      "//chrome/browser/ui:browser_commands",
+      "//components/actor/transport/proto:yield_screenshot_payload_proto",
+    ]
     sources += [
       "actor_keyed_service_browsertest_desktop.cc",
       "actor_surface_tab_helper_browsertest.cc",
+      "transport/yield_screenshot_browsertest.cc",
     ]
   }
 
