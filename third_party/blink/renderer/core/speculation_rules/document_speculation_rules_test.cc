@@ -308,6 +308,101 @@ TEST_F(DocumentSpeculationRulesTest,
 
   EXPECT_TRUE(mock_host().last_enacted_candidates().empty());
 }
+
+TEST_F(DocumentSpeculationRulesTest,
+       PointerDownHeuristicIgnoresRemovedRuleSet) {
+  Document& document = GetDocument();
+  DocumentSpeculationRules& document_speculation_rules =
+      DocumentSpeculationRules::From(document);
+
+  const KURL url("https://example.com/prefetched.html");
+  auto* source1 = SpeculationRuleSet::Source::FromInlineScript(
+      R"json({"prefetch": [{
+        "urls": ["/prefetched.html"],
+        "eagerness": "conservative",
+        "tag": "removed"
+      }]})json",
+      document, static_cast<DOMNodeId>(1));
+  auto* rule_set1 =
+      SpeculationRuleSet::Parse(source1, document.GetExecutionContext());
+  document_speculation_rules.AddRuleSet(rule_set1);
+
+  auto* source2 = SpeculationRuleSet::Source::FromInlineScript(
+      R"json({"prefetch": [{
+        "urls": ["/prefetched.html"],
+        "eagerness": "conservative",
+        "tag": "kept"
+      }]})json",
+      document, static_cast<DOMNodeId>(2));
+  auto* rule_set2 =
+      SpeculationRuleSet::Parse(source2, document.GetExecutionContext());
+  document_speculation_rules.AddRuleSet(rule_set2);
+  ProcessAllRuleSets(document_speculation_rules);
+
+  // Remove the first rule set before pointerdown. `sent_candidates()` retains
+  // historical candidates for `performance.getSpeculations()`, but enactment
+  // must only consider currently active candidates.
+  document_speculation_rules.RemoveRuleSet(rule_set1);
+  ProcessAllRuleSets(document_speculation_rules);
+  ASSERT_EQ(document_speculation_rules.sent_candidates().size(), 2u);
+
+  EXPECT_TRUE(document_speculation_rules.OnPointerDownHeuristic(url));
+  document_speculation_rules.FlushMojoMessageForTesting();
+
+  const auto& enacted = mock_host().last_enacted_candidates();
+  ASSERT_EQ(enacted.size(), 1u);
+  EXPECT_THAT(enacted[0]->tags, testing::ElementsAre(String("kept")));
+
+  // Removing the remaining rule set leaves nothing active to enact.
+  document_speculation_rules.RemoveRuleSet(rule_set2);
+  ProcessAllRuleSets(document_speculation_rules);
+  EXPECT_FALSE(document_speculation_rules.OnPointerDownHeuristic(url));
+}
+
+TEST_F(DocumentSpeculationRulesTest,
+       PointerDownHeuristicEnactsRemainingNoVarySearchRuleSetAfterRemoval) {
+  Document& document = GetDocument();
+  DocumentSpeculationRules& document_speculation_rules =
+      DocumentSpeculationRules::From(document);
+
+  auto* source1 = SpeculationRuleSet::Source::FromInlineScript(
+      R"json({"prefetch": [{
+        "urls": ["/p?a=1"],
+        "eagerness": "conservative",
+        "expects_no_vary_search": "params=(\"a\")"
+      }]})json",
+      document, static_cast<DOMNodeId>(1));
+  auto* rule_set1 =
+      SpeculationRuleSet::Parse(source1, document.GetExecutionContext());
+  document_speculation_rules.AddRuleSet(rule_set1);
+  ProcessAllRuleSets(document_speculation_rules);
+
+  auto* source2 = SpeculationRuleSet::Source::FromInlineScript(
+      R"json({"prefetch": [{
+        "urls": ["/p?a=2"],
+        "eagerness": "conservative",
+        "expects_no_vary_search": "params=(\"a\")"
+      }]})json",
+      document, static_cast<DOMNodeId>(2));
+  auto* rule_set2 =
+      SpeculationRuleSet::Parse(source2, document.GetExecutionContext());
+  document_speculation_rules.AddRuleSet(rule_set2);
+  ProcessAllRuleSets(document_speculation_rules);
+
+  // `sent_candidates()` deduplicates `/p?a=2` against `/p?a=1` under NVS.
+  // Removing `rule_set1` must still leave `/p?a=2` enactable.
+  ASSERT_EQ(document_speculation_rules.sent_candidates().size(), 1u);
+  document_speculation_rules.RemoveRuleSet(rule_set1);
+  ProcessAllRuleSets(document_speculation_rules);
+
+  EXPECT_TRUE(document_speculation_rules.OnPointerDownHeuristic(
+      KURL("https://example.com/p?a=3")));
+  document_speculation_rules.FlushMojoMessageForTesting();
+
+  const auto& enacted = mock_host().last_enacted_candidates();
+  ASSERT_EQ(enacted.size(), 1u);
+  EXPECT_EQ(enacted[0]->url, KURL("https://example.com/p?a=2"));
+}
 }  // namespace
 
 }  // namespace blink

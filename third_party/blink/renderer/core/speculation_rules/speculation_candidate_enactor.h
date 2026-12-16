@@ -51,7 +51,8 @@ class SpeculationCandidateEnactor {
   }
 
   // Records newly sent candidates (and immediate activations) for the
-  // SpeculationMeasurement API and renderer-driven heuristic enactment.
+  // SpeculationMeasurement API, and refreshes the active candidate set used by
+  // renderer-driven heuristic enactment.
   void RecordSentCandidates(
       const HeapVector<Member<SpeculationCandidate>>& candidates);
 
@@ -80,7 +81,7 @@ class SpeculationCandidateEnactor {
 
  private:
   // Shared implementation for the renderer-driven heuristics above: asks `host`
-  // to enact every sent candidate whose URL matches `url` (exact or
+  // to enact every active candidate whose URL matches `url` (exact or
   // No-Vary-Search) and whose eagerness is in `eagernesses`, attributing the
   // enactment to `heuristic`. `host` may be null (returns `false`) and is not
   // retained beyond the call. `eagernesses` must not contain
@@ -107,12 +108,15 @@ class SpeculationCandidateEnactor {
   // activated_candidates(). Deduplicated the same way as `sent_candidates_`.
   HeapVector<Member<SpeculationCandidate>> activated_candidates_;
 
-  // Indexes `sent_candidates_` by each candidate's URL with the query and
-  // fragment removed. An exact or No-Vary-Search match requires an identical
-  // scheme/host/port/path, so EnactMatchingCandidates only has to look at the
-  // bucket for the interaction URL instead of scanning every candidate. The
-  // stored indices stay valid because `sent_candidates_` is append-only.
-  HashMap<String, Vector<wtf_size_t>> sent_candidates_by_match_key_;
+  // Stores the active speculation candidates from the most recent
+  // RecordSentCandidates() call, and indexes them by each candidate's URL with
+  // the query and fragment removed. An exact or No-Vary-Search match requires
+  // an identical scheme/host/port/path, so EnactMatchingCandidates only has to
+  // look at the bucket for the interaction URL instead of scanning every
+  // candidate. Rebuilt on each candidate update so removed rule sets or links
+  // are no longer considered for enactment.
+  HeapVector<Member<SpeculationCandidate>> current_candidates_;
+  HashMap<String, Vector<wtf_size_t>> current_candidates_by_match_key_;
 };
 
 }  // namespace blink

@@ -92,11 +92,7 @@ void SpeculationCandidateEnactor::RecordSentCandidates(
           return existing->IsSimilarFromAuthorPerspective(*candidate);
         });
     if (!already_tracked) {
-      const wtf_size_t index = sent_candidates_.size();
       sent_candidates_.push_back(candidate);
-      sent_candidates_by_match_key_
-          .insert(CandidateUrlMatchKey(candidate->url()), Vector<wtf_size_t>())
-          .stored_value->value.push_back(index);
     }
     // Immediate-eagerness candidates are activated by the browser as soon as
     // they are sent, so the renderer records them as activated immediately.
@@ -106,6 +102,17 @@ void SpeculationCandidateEnactor::RecordSentCandidates(
         mojom::blink::SpeculationEagerness::kImmediate) {
       MarkCandidateActivated(candidate);
     }
+  }
+
+  // Rebuild the active candidate list and index for EnactMatchingCandidates so
+  // removed rule sets or links are no longer considered for enactment.
+  current_candidates_ = candidates;
+  current_candidates_by_match_key_.clear();
+  for (wtf_size_t i = 0; i < current_candidates_.size(); ++i) {
+    current_candidates_by_match_key_
+        .insert(CandidateUrlMatchKey(current_candidates_[i]->url()),
+                Vector<wtf_size_t>())
+        .stored_value->value.push_back(i);
   }
 }
 
@@ -184,21 +191,21 @@ bool SpeculationCandidateEnactor::EnactMatchingCandidates(
   // would let the browser dedupe the later attempts and drop their tags.
   struct Enactment {
     mojom::blink::SpeculationAction action;
-    wtf_size_t representative;  // Index into `sent_candidates_`.
+    wtf_size_t representative;  // Index into `current_candidates_`.
     Vector<String> tags;        // Union of matching candidates' tags.
   };
   // Only candidates that share the interaction URL's scheme/host/port/path can
-  // match, so consult that bucket rather than scanning every sent candidate.
+  // match, so consult that bucket rather than scanning every active candidate.
   auto candidates_bucket =
-      sent_candidates_by_match_key_.find(CandidateUrlMatchKey(url));
-  if (candidates_bucket == sent_candidates_by_match_key_.end()) {
+      current_candidates_by_match_key_.find(CandidateUrlMatchKey(url));
+  if (candidates_bucket == current_candidates_by_match_key_.end()) {
     return false;
   }
 
   Vector<Enactment> enactments;
 
   for (wtf_size_t i : candidates_bucket->value) {
-    const SpeculationCandidate& candidate = *sent_candidates_[i];
+    const SpeculationCandidate& candidate = *current_candidates_[i];
     if (!eagernesses.Contains(candidate.eagerness()) ||
         !CandidateMatchesInteractionUrl(url, candidate)) {
       continue;
@@ -219,7 +226,7 @@ bool SpeculationCandidateEnactor::EnactMatchingCandidates(
 
   for (Enactment& enactment : enactments) {
     SpeculationCandidate* candidate =
-        sent_candidates_[enactment.representative];
+        current_candidates_[enactment.representative];
     mojom::blink::SpeculationCandidatePtr mojom_candidate =
         candidate->ToMojom();
     mojom_candidate->tags = std::move(enactment.tags);
@@ -243,6 +250,7 @@ void SpeculationCandidateEnactor::MarkCandidateActivated(
 void SpeculationCandidateEnactor::Trace(Visitor* visitor) const {
   visitor->Trace(sent_candidates_);
   visitor->Trace(activated_candidates_);
+  visitor->Trace(current_candidates_);
 }
 
 }  // namespace blink
