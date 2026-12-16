@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/content_settings/content_setting_image_model.h"
 
 #include <optional>
+#include <utility>
 
 #include "base/command_line.h"
 #include "base/functional/bind.h"
@@ -502,6 +503,48 @@ TEST_F(ContentSettingImageModelTest,
       content_setting_image_model.get(), /* is_visible = */ true,
       /* tooltip_empty = */ false, IDS_ALLOWED_GEOLOCATION_MESSAGE,
       /* explanatory_string_id = */ 0);
+}
+
+// Verifies that when geolocation is first allowed at both site and OS levels
+// and the OS-level permission is subsequently blocked, the stale allowed
+// accessibility string is cleared so the announcement falls back to the
+// OS-blocked explanatory string.
+TEST_F(
+    ContentSettingImageModelTest,
+    GeolocationSystemPermissionBlockedAfterAllowedResetsAccessibilityString) {
+  std::optional<system_permission_settings::ScopedSettingsForTesting>
+      system_permission_override(std::in_place,
+                                 ContentSettingsType::GEOLOCATION,
+                                 /*blocked=*/false);
+
+  PageSpecificContentSettings* content_settings =
+      NavigateAndGetSettings(GURL("https://www.example.com"));
+  HostContentSettingsMap* settings_map =
+      HostContentSettingsMapFactory::GetForProfile(profile());
+
+  auto content_setting_image_model =
+      ContentSettingImageModel::CreateForContentType(
+          ContentSettingImageModel::ImageType::kGeolocation);
+
+  settings_map->SetDefaultContentSetting(ContentSettingsType::GEOLOCATION,
+                                         CONTENT_SETTING_ALLOW);
+  content_settings->OnContentAllowed(ContentSettingsType::GEOLOCATION);
+  UpdateModelAndVerifyStates(
+      content_setting_image_model.get(), /* is_visible = */ true,
+      /* tooltip_empty = */ false, IDS_ALLOWED_GEOLOCATION_MESSAGE,
+      /* explanatory_string_id = */ 0);
+  EXPECT_EQ(content_setting_image_model->AccessibilityAnnouncementStringId(),
+            IDS_ALLOWED_GEOLOCATION_MESSAGE);
+
+  system_permission_override.emplace(ContentSettingsType::GEOLOCATION,
+                                     /*blocked=*/true);
+
+  UpdateModelAndVerifyStates(
+      content_setting_image_model.get(), /* is_visible = */ true,
+      /* tooltip_empty = */ false, IDS_BLOCKED_GEOLOCATION_MESSAGE,
+      IDS_GEOLOCATION_TURNED_OFF);
+  EXPECT_EQ(content_setting_image_model->AccessibilityAnnouncementStringId(),
+            IDS_GEOLOCATION_TURNED_OFF);
 }
 
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)

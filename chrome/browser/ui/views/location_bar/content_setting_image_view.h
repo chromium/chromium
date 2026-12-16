@@ -128,6 +128,9 @@ class ContentSettingImageView : public IconLabelBubbleView,
   // Updates the image and tooltip to match the current model state.
   void UpdateImage();
 
+  // Updates the accessible name to match the current model state.
+  void UpdateAccessibleName();
+
   void UpdateElementIdentifier();
 
   // Shows the in-product help promo associated with this icon, if any.

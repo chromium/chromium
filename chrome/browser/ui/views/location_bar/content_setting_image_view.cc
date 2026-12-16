@@ -120,16 +120,7 @@ ContentSettingImageView::ContentSettingImageView(
   // will lack an accessible name and the paint checks will fail. Shouldn't
   // this view always have an accessible name? If not, should it be pruned
   // from the accessibility tree when it lacks one?
-  const std::u16string& accessible_name =
-      content_setting_image_model_->AccessibilityAnnouncementStringId()
-          ? l10n_util::GetStringUTF16(content_setting_image_model_
-                                          ->AccessibilityAnnouncementStringId())
-          : std::u16string();
-
-  GetViewAccessibility().SetName(
-      accessible_name, accessible_name.empty()
-                           ? ax::mojom::NameFrom::kAttributeExplicitlyEmpty
-                           : ax::mojom::NameFrom::kAttribute);
+  UpdateAccessibleName();
 
   // Base class constructor calls UpdateBorder() non-polymorphically. Call it
   // here so the overridden border insets take effect immediately.
@@ -170,8 +161,6 @@ void ContentSettingImageView::Update() {
   if (content_setting_image_model_->ShouldNotifyAccessibility(web_contents)) {
     auto name = l10n_util::GetStringUTF16(
         content_setting_image_model_->AccessibilityAnnouncementStringId());
-    GetViewAccessibility().SetName(name);
-
     GetViewAccessibility().AnnounceAlert(l10n_util::GetStringFUTF16(
         IDS_A11Y_INDICATORS_ANNOUNCEMENT, name,
         l10n_util::GetStringUTF16(IDS_A11Y_OMNIBOX_CHIP_HINT)));
@@ -229,6 +218,8 @@ void ContentSettingImageView::Update() {
     UpdateElementIdentifier();
   }
 
+  UpdateAccessibleName();
+
   // Show the promo immediately if no label animation is going to run (or if
   // the animation was skipped or finished synchronously). When a label
   // animation runs, `AnimationEnded()` triggers the promo once the animation
@@ -237,6 +228,19 @@ void ContentSettingImageView::Update() {
       (should_run_animation && !is_animating_label())) {
     MaybeShowPromo(web_contents);
   }
+}
+
+void ContentSettingImageView::UpdateAccessibleName() {
+  const std::u16string accessible_name =
+      content_setting_image_model_->AccessibilityAnnouncementStringId()
+          ? l10n_util::GetStringUTF16(content_setting_image_model_
+                                          ->AccessibilityAnnouncementStringId())
+          : content_setting_image_model_->get_tooltip();
+
+  GetViewAccessibility().SetName(
+      accessible_name, accessible_name.empty()
+                           ? ax::mojom::NameFrom::kAttributeExplicitlyEmpty
+                           : ax::mojom::NameFrom::kAttribute);
 }
 
 void ContentSettingImageView::UpdateElementIdentifier() {

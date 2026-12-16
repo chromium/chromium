@@ -30,6 +30,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/pointer/touch_ui_controller.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_variant.h"
@@ -39,6 +40,7 @@
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
+#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
@@ -52,6 +54,10 @@ class TestDelegate : public IconLabelBubbleView::Delegate,
  public:
   explicit TestDelegate(content::WebContents* web_contents)
       : web_contents_(web_contents) {}
+
+  void set_web_contents(content::WebContents* web_contents) {
+    web_contents_ = web_contents;
+  }
 
   // IconLabelBubbleView::Delegate:
   SkColor GetIconLabelBubbleSurroundingForegroundColor() const override {
@@ -94,6 +100,10 @@ class FakeContentSettingImageModel : public ContentSettingSimpleImageModel {
 
   void set_visible(bool visible) { visible_ = visible; }
   void set_label_string_id(int string_id) { label_string_id_ = string_id; }
+  void set_accessibility_id(int string_id) { accessibility_id_ = string_id; }
+  void set_tooltip_text(const std::u16string& tooltip) {
+    tooltip_text_ = tooltip;
+  }
   void set_promo_key(std::optional<std::string> promo_key) {
     promo_key_ = std::move(promo_key);
   }
@@ -101,10 +111,14 @@ class FakeContentSettingImageModel : public ContentSettingSimpleImageModel {
  protected:
   bool UpdateAndGetVisibility(content::WebContents* web_contents) override {
     set_explanatory_string_id(0);
+    set_accessibility_string_id(0);
+    set_tooltip(std::u16string());
     if (!visible_) {
       return false;
     }
     set_explanatory_string_id(label_string_id_);
+    set_accessibility_string_id(accessibility_id_);
+    set_tooltip(tooltip_text_);
     if (promo_key_) {
       set_promo_params(user_education::FeaturePromoParams(
           feature_engagement::kIPHPwaQuietNotificationFeature, *promo_key_));
@@ -121,6 +135,8 @@ class FakeContentSettingImageModel : public ContentSettingSimpleImageModel {
  private:
   bool visible_ = false;
   int label_string_id_ = 0;
+  int accessibility_id_ = IDS_NOTIFICATIONS_OFF_EXPLANATORY_TEXT;
+  std::u16string tooltip_text_;
   std::optional<std::string> promo_key_;
 };
 
@@ -372,6 +388,74 @@ TEST_F(ContentSettingImageViewTest, CustomBorderNotOverwritten) {
     view->UpdateBorder();
     EXPECT_EQ(view->GetInsets(), kCustomInsets);
   }
+}
+
+TEST_F(ContentSettingImageViewTest,
+       AccessibleNameUpdatesWhenExplanatoryLabelClears) {
+  auto [view, model] = AddContentSettingImageView();
+  model->set_visible(true);
+  model->set_accessibility_id(0);
+  model->set_label_string_id(IDS_BLOCKED_DOWNLOADS_EXPLANATION);
+  model->set_tooltip_text(
+      l10n_util::GetStringUTF16(IDS_BLOCKED_DOWNLOAD_TITLE));
+
+  view->Update();
+  EXPECT_EQ(view->GetViewAccessibility().GetCachedName(),
+            l10n_util::GetStringUTF16(IDS_BLOCKED_DOWNLOADS_EXPLANATION));
+
+  model->set_label_string_id(0);
+  model->set_tooltip_text(
+      l10n_util::GetStringUTF16(IDS_ALLOWED_DOWNLOAD_TITLE));
+  view->Update();
+  EXPECT_EQ(view->GetViewAccessibility().GetCachedName(),
+            l10n_util::GetStringUTF16(IDS_ALLOWED_DOWNLOAD_TITLE));
+}
+
+TEST_F(ContentSettingImageViewTest,
+       AccessibleNameUpdatesAfterNotificationAndTabSwitch) {
+  auto second_web_contents =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+  auto [view, model] = AddContentSettingImageView();
+  model->set_visible(true);
+
+  model->set_accessibility_id(IDS_NOTIFICATIONS_OFF_EXPLANATORY_TEXT);
+  model->set_label_string_id(IDS_NOTIFICATIONS_OFF_EXPLANATORY_TEXT);
+  model->set_tooltip_text(
+      l10n_util::GetStringUTF16(IDS_BLOCKED_GEOLOCATION_MESSAGE));
+  view->Update();
+  EXPECT_EQ(view->GetViewAccessibility().GetCachedName(),
+            l10n_util::GetStringUTF16(IDS_NOTIFICATIONS_OFF_EXPLANATORY_TEXT));
+
+  // Same tab transitions to a different announcement ID after already being
+  // notified.
+  model->set_accessibility_id(IDS_ALLOWED_GEOLOCATION_MESSAGE);
+  model->set_label_string_id(0);
+  model->set_tooltip_text(
+      l10n_util::GetStringUTF16(IDS_ALLOWED_GEOLOCATION_MESSAGE));
+  view->Update();
+  EXPECT_EQ(view->GetViewAccessibility().GetCachedName(),
+            l10n_util::GetStringUTF16(IDS_ALLOWED_GEOLOCATION_MESSAGE));
+
+  // Tab B shows a different state.
+  delegate_->set_web_contents(second_web_contents.get());
+  model->set_accessibility_id(IDS_NOTIFICATIONS_OFF_EXPLANATORY_TEXT);
+  model->set_label_string_id(IDS_NOTIFICATIONS_OFF_EXPLANATORY_TEXT);
+  model->set_tooltip_text(
+      l10n_util::GetStringUTF16(IDS_BLOCKED_GEOLOCATION_MESSAGE));
+  view->Update();
+  EXPECT_EQ(view->GetViewAccessibility().GetCachedName(),
+            l10n_util::GetStringUTF16(IDS_NOTIFICATIONS_OFF_EXPLANATORY_TEXT));
+
+  // Switching back to Tab A (already notified) restores Tab A's accessible
+  // name instead of keeping Tab B's stale name.
+  delegate_->set_web_contents(web_contents_.get());
+  model->set_accessibility_id(IDS_ALLOWED_GEOLOCATION_MESSAGE);
+  model->set_label_string_id(0);
+  model->set_tooltip_text(
+      l10n_util::GetStringUTF16(IDS_ALLOWED_GEOLOCATION_MESSAGE));
+  view->Update();
+  EXPECT_EQ(view->GetViewAccessibility().GetCachedName(),
+            l10n_util::GetStringUTF16(IDS_ALLOWED_GEOLOCATION_MESSAGE));
 }
 
 }  // namespace

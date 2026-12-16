@@ -925,8 +925,9 @@ bool ContentSettingGeolocationImageModel::UpdateAndGetVisibility(
     return false;
   }
 
-  // Reset the explanatory string in all cases.
+  // Reset the explanatory and accessibility strings in all cases.
   set_explanatory_string_id(0);
+  set_accessibility_string_id(0);
 
   if (is_allowed) {
     if (!system_permission_settings::IsAllowed(
