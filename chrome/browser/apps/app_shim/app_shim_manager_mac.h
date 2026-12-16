@@ -276,13 +276,12 @@ class AppShimManager
   void OnShimProcessDisconnected(AppShimHost* host) override;
   void OnShimFocus(AppShimHost* host) override;
   void OnShimReopen(AppShimHost* host) override;
-  void OnShimOpenedFiles(AppShimHost* host,
-                         const std::vector<base::FilePath>& files) override;
+  void OnShimOpenedFilesAndUrls(AppShimHost* host,
+                                const std::vector<base::FilePath>& files,
+                                const std::vector<GURL>& urls) override;
   void OnShimSelectedProfile(AppShimHost* host,
                              const base::FilePath& profile_path) override;
   void OnShimOpenedAppSettings(AppShimHost* host) override;
-  void OnShimOpenedUrls(AppShimHost* host,
-                        const std::vector<GURL>& urls) override;
   void OnShimOpenAppWithOverrideUrl(AppShimHost* host,
                                     const GURL& override_url) override;
   void OnShimWillTerminate(AppShimHost* host) override;

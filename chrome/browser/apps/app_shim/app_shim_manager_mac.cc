@@ -85,7 +85,6 @@
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
-#include "net/base/filename_util.h"
 #include "ui/base/base_window.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
@@ -1618,15 +1617,17 @@ void AppShimManager::OnShimReopen(AppShimHost* host) {
       params, base::DoNothing());
 }
 
-void AppShimManager::OnShimOpenedFiles(
+void AppShimManager::OnShimOpenedFilesAndUrls(
     AppShimHost* host,
-    const std::vector<base::FilePath>& files) {
+    const std::vector<base::FilePath>& files,
+    const std::vector<GURL>& urls) {
   auto found_app = apps_.find(host->GetAppId());
   CHECK(found_app != apps_.end());
   AppState* app_state = found_app->second.get();
   LoadAndLaunchAppParams params;
   params.app_id = host->GetAppId();
   params.files = files;
+  params.urls = urls;
   LoadAndLaunchApp(
       app_state->IsMultiProfile() ? base::FilePath() : host->GetProfilePath(),
       params, base::DoNothing());
@@ -1665,22 +1666,6 @@ void AppShimManager::OnShimOpenedAppSettings(AppShimHost* host) {
             }
           },
           std::move(app_id)));
-}
-
-void AppShimManager::OnShimOpenedUrls(AppShimHost* host,
-                                      const std::vector<GURL>& urls) {
-  auto found_app = apps_.find(host->GetAppId());
-  CHECK(found_app != apps_.end());
-  AppState* app_state = found_app->second.get();
-  LoadAndLaunchAppParams params;
-  params.app_id = host->GetAppId();
-  params.urls = urls;
-  LoadAndLaunchApp(
-      app_state->IsMultiProfile() ? base::FilePath() : host->GetProfilePath(),
-      params, base::DoNothing());
-  if (app_shim_observer_) {
-    app_shim_observer_->OnShimOpenedURLs(host->GetAppShimPid());
-  }
 }
 
 void AppShimManager::OnShimOpenAppWithOverrideUrl(AppShimHost* host,
@@ -2133,21 +2118,11 @@ std::map<base::FilePath, int> AppShimManager::GetProfilesWithMatchingHandlers(
   }
   std::map<base::FilePath, int> result;
 
-  // Files can be passed both as files or as file:// URLs, so gather all
-  // the files from both.
-  std::vector<base::FilePath> files = params.files;
   GURL protocol_handler_url;
   for (const GURL& url : params.urls) {
-    // Ignore invalid URLs.
-    if (!url.is_valid() || !url.has_scheme()) {
-      continue;
-    }
-
-    if (url.SchemeIsFile()) {
-      base::FilePath file_path;
-      if (net::FileURLToFilePath(url, &file_path)) {
-        files.push_back(file_path);
-      }
+    // Ignore invalid URLs and file:// URLs (the shim passes local files in
+    // `params.files`).
+    if (!url.is_valid() || !url.has_scheme() || url.SchemeIsFile()) {
       continue;
     }
 
@@ -2160,7 +2135,7 @@ std::map<base::FilePath, int> AppShimManager::GetProfilesWithMatchingHandlers(
       AppShimRegistry::Get()->GetHandlersForApp(params.app_id);
   for (const auto& [profile, handler_info] : handlers) {
     int count = std::ranges::count_if(
-        files, [&handler_info](const base::FilePath& file_path) {
+        params.files, [&handler_info](const base::FilePath& file_path) {
           std::string file_extension =
               base::FilePath(file_path.Extension()).AsUTF8Unsafe();
           return file_extension.length() > 1 &&

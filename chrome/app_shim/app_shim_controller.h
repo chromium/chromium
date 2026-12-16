@@ -117,10 +117,11 @@ class AppShimController
   // notification.
   void OnAppFinishedLaunching(bool launched_by_notification_action);
 
-  // Called by AppShimDelegate in response a file being opened. If this occurs
-  // before OnDidFinishLaunching, then the argument is the files that triggered
-  // the launch of the app.
-  void OpenFiles(const std::vector<base::FilePath>& files);
+  // Called by AppShimDelegate in response to files and/or URLs being opened.
+  // If this occurs before OnAppFinishedLaunching, they are accumulated to be
+  // sent with OnShimConnected.
+  void OpenFilesAndUrls(const std::vector<base::FilePath>& files,
+                        const std::vector<GURL>& urls);
 
   // Called when a profile is selected from the profiles NSMenu.
   void ProfileMenuItemSelected(uint32_t index);
@@ -132,11 +133,6 @@ class AppShimController
   // are shown.
   void CommandDispatch(int command_id);
 
-  // Called by AppShimDelegate in response to an URL being opened. If this
-  // occurs before OnDidFinishLaunching, then the argument is the files that
-  // triggered the launch of the app.
-  void OpenUrls(const std::vector<GURL>& urls);
-
   NSMenu* GetApplicationDockMenu();
 
   // Called when the app is about to terminate.
@@ -146,6 +142,17 @@ class AppShimController
   // MacNotificationServiceUN, or nullptr if no notification service has been
   // created yet, or if it is of the wrong type.
   mac_notifications::MacNotificationServiceUN* notification_service_un();
+
+  const std::vector<base::FilePath>& launch_files_for_testing() const {
+    return launch_files_;
+  }
+  const std::vector<GURL>& launch_urls_for_testing() const {
+    return launch_urls_;
+  }
+  // Marks the controller as connected and returns the pending host receiver for
+  // testing.
+  mojo::PendingReceiver<chrome::mojom::AppShimHost>
+  TakeHostReceiverAndMarkConnectedForTesting();
 
  private:
   friend class TestShimClient;
@@ -253,12 +260,8 @@ class AppShimController
 
   const Params params_;
 
-  // Populated by OpenFiles if it was called before OnAppFinishedLaunching
-  // was called.
+  // Populated by OpenFilesAndUrls if called before OnAppFinishedLaunching.
   std::vector<base::FilePath> launch_files_;
-
-  // Populated by OpenUrls if it was called before OnAppFinishedLaunching
-  // was called.
   std::vector<GURL> launch_urls_;
 
   // Populated by OnAppfinishedLaunching to indicate if this app was launched

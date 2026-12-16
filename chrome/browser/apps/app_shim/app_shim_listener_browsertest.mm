@@ -211,10 +211,10 @@ class AppShimListenerBrowserTest : public InProcessBrowserTest,
   // chrome::mojom::AppShimHost.
   void FocusApp() override {}
   void ReopenApp() override {}
-  void FilesOpened(const std::vector<base::FilePath>& files) override {}
+  void FilesAndUrlsOpened(const std::vector<base::FilePath>& files,
+                          const std::vector<GURL>& urls) override {}
   void ProfileSelectedFromMenu(const base::FilePath& profile_path) override {}
   void OpenAppSettings() override {}
-  void UrlsOpened(const std::vector<GURL>& urls) override {}
   void OpenAppWithOverrideUrl(const GURL& override_url) override {}
   void EnableAccessibilitySupport(
       chrome::mojom::AppShimScreenReaderSupportMode mode) override {}

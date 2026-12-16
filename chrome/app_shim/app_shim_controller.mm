@@ -221,6 +221,12 @@ void AppShimController::SetDisableNotificationServiceForTesting(bool disable) {
   g_disable_notification_service_for_testing = disable;
 }
 
+mojo::PendingReceiver<chrome::mojom::AppShimHost>
+AppShimController::TakeHostReceiverAndMarkConnectedForTesting() {
+  init_state_ = InitState::kHasReceivedOnShimConnectedResponse;
+  return std::move(host_receiver_);
+}
+
 AppShimController::Params::Params() = default;
 AppShimController::Params::Params(const Params& other) = default;
 AppShimController::Params::~Params() = default;
@@ -1044,11 +1050,14 @@ void AppShimController::SetUserAttention(
   }
 }
 
-void AppShimController::OpenFiles(const std::vector<base::FilePath>& files) {
+void AppShimController::OpenFilesAndUrls(
+    const std::vector<base::FilePath>& files,
+    const std::vector<GURL>& urls) {
   if (init_state_ == InitState::kWaitingForAppToFinishLaunch) {
-    launch_files_ = files;
+    launch_files_.append_range(files);
+    launch_urls_.append_range(urls);
   } else {
-    host_->FilesOpened(files);
+    host_->FilesAndUrlsOpened(files, urls);
   }
 }
 
@@ -1058,14 +1067,6 @@ void AppShimController::ProfileMenuItemSelected(uint32_t index) {
       host_->ProfileSelectedFromMenu(mojo_item->profile_path);
       return;
     }
-  }
-}
-
-void AppShimController::OpenUrls(const std::vector<GURL>& urls) {
-  if (init_state_ == InitState::kWaitingForAppToFinishLaunch) {
-    launch_urls_ = urls;
-  } else {
-    host_->UrlsOpened(urls);
   }
 }
 

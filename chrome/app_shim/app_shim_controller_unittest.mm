@@ -11,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/apple/bundle_locations.h"
 #include "base/apple/foundation_util.h"
@@ -18,6 +19,7 @@
 #include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
@@ -25,6 +27,7 @@
 #include "base/functional/function_ref.h"
 #include "base/logging.h"
 #include "base/metrics/field_trial_params.h"
+#include "base/notreached.h"
 #include "base/path_service.h"
 #include "base/process/process.h"
 #include "base/run_loop.h"
@@ -45,12 +48,15 @@
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/mac/app_mode_common.h"
+#include "chrome/common/mac/app_shim.mojom-test-utils.h"
 #include "components/remote_cocoa/app_shim/features.h"
 #include "components/variations/variations_crash_keys.h"
 #include "components/variations/variations_switches.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/multiprocess_func_list.h"
 #import "ui/base/test/scoped_fake_nswindow_focus.h"
+#include "url/gurl.h"
 
 namespace {
 
@@ -705,4 +711,103 @@ TEST_F(AppShimControllerTest,
                 "Failed to open process with PID: %d", live_child.Pid())),
             std::string::npos)
       << fatal_message;
+}
+
+namespace {
+
+class RecordingAppShimHost
+    : public chrome::mojom::AppShimHostInterceptorForTesting {
+ public:
+  // chrome::mojom::AppShimHostInterceptorForTesting:
+  chrome::mojom::AppShimHost* GetForwardingInterface() override {
+    NOTREACHED();
+  }
+
+  // chrome::mojom::AppShimHost:
+  void FilesAndUrlsOpened(const std::vector<base::FilePath>& files,
+                          const std::vector<GURL>& urls) override {
+    ++open_calls_;
+    last_files_ = files;
+    last_urls_ = urls;
+  }
+
+  int open_calls() const { return open_calls_; }
+  const std::vector<base::FilePath>& last_files() const { return last_files_; }
+  const std::vector<GURL>& last_urls() const { return last_urls_; }
+
+ private:
+  int open_calls_ = 0;
+  std::vector<base::FilePath> last_files_;
+  std::vector<GURL> last_urls_;
+};
+
+}  // namespace
+
+TEST_F(AppShimControllerTest, OpenURLsPartitionsFilesAndUrls) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  AppShimController::SetDisableNotificationServiceForTesting(true);
+  base::ScopedClosureRunner restore_notifications(base::BindOnce([] {
+    AppShimController::SetDisableNotificationServiceForTesting(false);
+  }));
+
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath file_a = temp_dir.GetPath().Append("a.txt");
+  const base::FilePath file_b = temp_dir.GetPath().Append("b.txt");
+  ASSERT_TRUE(base::WriteFile(file_a, "a"));
+  ASSERT_TRUE(base::WriteFile(file_b, "b"));
+
+  AppShimController::Params params;
+  AppShimController controller(params);
+  id<NSApplicationDelegate> delegate = NSApp.delegate;
+  ASSERT_NE(delegate, nil);
+
+  // Cold launch: local `file://` URLs are routed to `launch_files_`, remote
+  // `file://` URLs are dropped, custom-scheme URLs go to `launch_urls_`, and
+  // subsequent calls append rather than overwrite.
+  [delegate application:NSApp
+               openURLs:@[
+                 base::apple::FilePathToNSURL(file_a),
+                 [NSURL URLWithString:@"file://remotehost/foo.txt"],
+                 [NSURL URLWithString:@"web+test://first"],
+               ]];
+  [delegate application:NSApp
+               openURLs:@[
+                 base::apple::FilePathToNSURL(file_b),
+                 [NSURL URLWithString:@"web+test://second"],
+               ]];
+  EXPECT_EQ(controller.launch_files_for_testing(),
+            std::vector<base::FilePath>({file_a, file_b}));
+  EXPECT_EQ(
+      controller.launch_urls_for_testing(),
+      std::vector<GURL>({GURL("web+test://first"), GURL("web+test://second")}));
+
+  // Warm launch: a mixed call sends one atomic `FilesAndUrlsOpened` IPC.
+  RecordingAppShimHost mock_host;
+  mojo::Receiver<chrome::mojom::AppShimHost> host_receiver(
+      &mock_host, controller.TakeHostReceiverAndMarkConnectedForTesting());
+
+  [delegate application:NSApp
+               openURLs:@[
+                 base::apple::FilePathToNSURL(file_a),
+                 [NSURL URLWithString:@"web+test://warm"],
+               ]];
+  host_receiver.FlushForTesting();
+
+  EXPECT_EQ(mock_host.open_calls(), 1);
+  EXPECT_EQ(mock_host.last_files(), std::vector<base::FilePath>({file_a}));
+  EXPECT_EQ(mock_host.last_urls(),
+            std::vector<GURL>({GURL("web+test://warm")}));
+
+  // A warm-launch call with only dropped URLs (remote, bare, or invalid) should
+  // not send an IPC.
+  [delegate application:NSApp
+               openURLs:@[
+                 [NSURL URLWithString:@"file://remotehost/foo.txt"],
+                 [NSURL URLWithString:@"file://"],
+                 [NSURL URLWithString:@"file:///"],
+                 [NSURL URLWithString:@"relative/path"],
+               ]];
+  host_receiver.FlushForTesting();
+  EXPECT_EQ(mock_host.open_calls(), 1);
 }

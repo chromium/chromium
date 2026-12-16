@@ -258,9 +258,9 @@ TEST_F(WebAppShimManagerDelegateTest, LaunchApp_ProtocolMailTo) {
 TEST_F(WebAppShimManagerDelegateTest, LaunchApp_ProtocolFile) {
   GURL protocol_handler_launch_url("file:///test_app_path/test_app_file.txt");
 
+  // file:// URLs passed via `urls` are ignored; files must arrive in `files`.
   apps::AppLaunchParams expected_results =
-      CreateLaunchParams({base::FilePath("/test_app_path/test_app_file.txt")},
-                         std::nullopt, GURL("https://testpwa.com/files-txt"));
+      CreateLaunchParams(std::vector<base::FilePath>(), std::nullopt, GURL());
 
   std::unique_ptr<MockDelegate> delegate = std::make_unique<MockDelegate>();
   WebAppShimManagerDelegate shim_manager(std::move(delegate));
@@ -424,7 +424,7 @@ TEST_F(WebAppShimManagerDelegateTest,
 
   shim_manager.LaunchApp(
       profile(), AppId(), {test_path},
-      {protocol_handler_launch_url, protocol_handler_file_url}, GURL(),
+      {protocol_handler_file_url, protocol_handler_launch_url}, GURL(),
       chrome::mojom::AppShimLoginItemRestoreState::kNone, base::DoNothing());
 }
 

@@ -396,12 +396,11 @@ class TestHost : public AppShimHost {
     return test_weak_factory_.GetWeakPtr();
   }
 
-  using AppShimHost::FilesOpened;
+  using AppShimHost::FilesAndUrlsOpened;
   using AppShimHost::NotificationPermissionStatusChanged;
   using AppShimHost::OpenAppWithOverrideUrl;
   using AppShimHost::ProfileSelectedFromMenu;
   using AppShimHost::ReopenApp;
-  using AppShimHost::UrlsOpened;
 
   std::unique_ptr<TestAppShim> test_app_shim_;
 
@@ -1007,7 +1006,7 @@ TEST_F(AppShimManagerTest, AppLifetime) {
       *delegate_,
       LaunchApp(&profile_a_, kTestAppIdA, some_file, std::vector<GURL>(),
                 GURL(), chrome::mojom::AppShimLoginItemRestoreState::kNone, _));
-  host_aa_->FilesOpened(some_file);
+  host_aa_->FilesAndUrlsOpened(some_file, {});
 
   // Open urls should trigger a launch with those urls
   std::vector<GURL> some_url(1, GURL("web+test://foo"));
@@ -1015,7 +1014,7 @@ TEST_F(AppShimManagerTest, AppLifetime) {
               LaunchApp(&profile_a_, kTestAppIdA, std::vector<base::FilePath>(),
                         some_url, GURL(),
                         chrome::mojom::AppShimLoginItemRestoreState::kNone, _));
-  host_aa_->UrlsOpened(some_url);
+  host_aa_->FilesAndUrlsOpened({}, some_url);
 
   // Open app with override url should trigger a launch with that url
   GURL some_override_url("https://some-override-url.com");
@@ -1084,14 +1083,14 @@ TEST_F(AppShimManagerTest, AppLifetimeOld) {
   std::vector<base::FilePath> some_file(1, base::FilePath("some_file"));
   EXPECT_CALL(*delegate_, LaunchApp(&profile_a_, kTestAppIdA, some_file,
                                     std::vector<GURL>(), GURL(), _, _));
-  host_aa_->FilesOpened(some_file);
+  host_aa_->FilesAndUrlsOpened(some_file, {});
 
   // Open urls should trigger a launch with those urls
   std::vector<GURL> some_url(1, GURL("web+test://foo"));
   EXPECT_CALL(*delegate_,
               LaunchApp(&profile_a_, kTestAppIdA, std::vector<base::FilePath>(),
                         some_url, GURL(), _, _));
-  host_aa_->UrlsOpened(some_url);
+  host_aa_->FilesAndUrlsOpened({}, some_url);
 
   // Open app with override url should trigger a launch with that url
   GURL some_override_url("https://some-override-url.com");
@@ -1934,8 +1933,8 @@ TEST_F(AppShimManagerTest, FindProfileFromFilePaths) {
   EXPECT_EQ(host_ba_.get(), manager_->FindHost(&profile_b_, kTestAppIdA));
 }
 
-TEST_F(AppShimManagerTest, FindProfileFromFileURL) {
-  // Set this app to be install for profile A, B and C.
+TEST_F(AppShimManagerTest, FindProfileIgnoresFileURL) {
+  // Set this app to be installed for profile A, B and C.
   AppShimRegistry::Get()->OnAppInstalledForProfile(kTestAppIdA,
                                                    profile_path_a_);
   AppShimRegistry::Get()->OnAppInstalledForProfile(kTestAppIdA,
@@ -1943,34 +1942,38 @@ TEST_F(AppShimManagerTest, FindProfileFromFileURL) {
   AppShimRegistry::Get()->OnAppInstalledForProfile(kTestAppIdA,
                                                    profile_path_c_);
 
-  // Configure different file handlers in each of the three profiles.
+  // Configure file handlers on profile A and a protocol handler on profile B,
+  // with profile C as the last-active fallback.
   AppShimRegistry::Get()->SaveFileHandlersForAppAndProfile(
       kTestAppIdA, profile_path_a_, {".md"}, {});
-  AppShimRegistry::Get()->SaveFileHandlersForAppAndProfile(
-      kTestAppIdA, profile_path_b_, {".txt", ".csv"}, {});
-  AppShimRegistry::Get()->SaveFileHandlersForAppAndProfile(
-      kTestAppIdA, profile_path_c_, {".txt"}, {});
+  AppShimRegistry::Get()->SaveProtocolHandlersForAppAndProfile(
+      kTestAppIdA, profile_path_b_, {"web+jngl"});
+  AppShimRegistry::Get()->SaveLastActiveProfilesForApp(kTestAppIdA,
+                                                       {profile_path_c_});
 
-  // Launch the shim passing in a file URL.
+  // file:// URLs passed in `urls` should be ignored: they must neither match
+  // profile A's file handler nor overwrite the earlier protocol URL for
+  // profile B.
   EXPECT_CALL(*delegate_,
               LaunchApp(&profile_a_, kTestAppIdA, _, _, _,
                         chrome::mojom::AppShimLoginItemRestoreState::kNone, _))
-      .Times(1);
+      .Times(0);
   EXPECT_CALL(*delegate_,
               LaunchApp(&profile_b_, kTestAppIdA, _, _, _,
                         chrome::mojom::AppShimLoginItemRestoreState::kNone, _))
-      .Times(0);
+      .Times(1);
   EXPECT_CALL(*delegate_,
               LaunchApp(&profile_c_, kTestAppIdA, _, _, _,
                         chrome::mojom::AppShimLoginItemRestoreState::kNone, _))
       .Times(0);
-  DoShimLaunch(bootstrap_xa_, std::move(host_aa_unique_),
+  DoShimLaunch(bootstrap_xa_, std::move(host_ba_unique_),
                chrome::mojom::AppShimLaunchType::kNormal, {},
-               {GURL("file:///data/README.md")},
+               {GURL("web+jngl://foo/bar"), GURL("file:///data/README.md"),
+                GURL("file:///data/OTHER.md")},
                chrome::mojom::AppShimLoginItemRestoreState::kNone);
   EXPECT_EQ(chrome::mojom::AppShimLaunchResult::kSuccess,
             *bootstrap_xa_result_);
-  EXPECT_EQ(host_aa_.get(), manager_->FindHost(&profile_a_, kTestAppIdA));
+  EXPECT_EQ(host_ba_.get(), manager_->FindHost(&profile_b_, kTestAppIdA));
 }
 
 TEST_F(AppShimManagerTest, FindProfileFromURL) {

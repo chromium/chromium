@@ -65,11 +65,13 @@ class AppShimHost : public chrome::mojom::AppShimHost,
     // Invoked by the shim host when the shim process should reopen if needed.
     virtual void OnShimReopen(AppShimHost* host) = 0;
 
-    // Invoked by the shim host when the shim opens a file, e.g, by dragging
-    // a file onto the dock icon.
-    virtual void OnShimOpenedFiles(
+    // Invoked by the shim host when the shim opens files and/or urls (e.g., via
+    // Finder, dragging onto the dock icon, or clicking a protocol handler
+    // link).
+    virtual void OnShimOpenedFilesAndUrls(
         AppShimHost* host,
-        const std::vector<base::FilePath>& files) = 0;
+        const std::vector<base::FilePath>& files,
+        const std::vector<GURL>& urls) = 0;
 
     // Invoked when a profile is selected from the menu bar.
     virtual void OnShimSelectedProfile(AppShimHost* host,
@@ -77,11 +79,6 @@ class AppShimHost : public chrome::mojom::AppShimHost,
 
     //
     virtual void OnShimOpenedAppSettings(AppShimHost* host) = 0;
-
-    // Invoked by the shim host when the shim opens a url, e.g, clicking a link
-    // in mail.
-    virtual void OnShimOpenedUrls(AppShimHost* host,
-                                  const std::vector<GURL>& urls) = 0;
 
     // Invoked by the shim host when the app should be opened with an override
     // url (e.g. user clicks on an item in the application dock menu).
@@ -208,10 +205,10 @@ class AppShimHost : public chrome::mojom::AppShimHost,
   // chrome::mojom::AppShimHost.
   void FocusApp() override;
   void ReopenApp() override;
-  void FilesOpened(const std::vector<base::FilePath>& files) override;
+  void FilesAndUrlsOpened(const std::vector<base::FilePath>& files,
+                          const std::vector<GURL>& urls) override;
   void ProfileSelectedFromMenu(const base::FilePath& profile_path) override;
   void OpenAppSettings() override;
-  void UrlsOpened(const std::vector<GURL>& urls) override;
   void OpenAppWithOverrideUrl(const GURL& override_url) override;
   void EnableAccessibilitySupport(
       chrome::mojom::AppShimScreenReaderSupportMode mode) override;

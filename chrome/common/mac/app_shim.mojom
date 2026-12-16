@@ -168,9 +168,13 @@ interface AppShimHost {
   // icon is clicked).
   ReopenApp();
 
-  // Sent when files are opened by the app (e.g, by opening in Finder, or by
-  // dragging on to the app in the dock).
-  FilesOpened(array<mojo_base.mojom.FilePath> files);
+  // Sent when files and/or urls are opened by the app (e.g., via Finder,
+  // dragging onto the app in the dock, or clicking a protocol handler link).
+  // `urls` excludes `file://` URLs; local files are passed in `files`, and any
+  // `file://` URLs in `urls` are ignored by the browser.
+  FilesAndUrlsOpened(
+      array<mojo_base.mojom.FilePath> files,
+      array<url.mojom.Url> urls);
 
   // Called when a profile is selected from the profiles menu.
   ProfileSelectedFromMenu(mojo_base.mojom.FilePath profile_path);
@@ -178,9 +182,6 @@ interface AppShimHost {
   // Called when settings is opened from the app menu while no browser windows
   // are open.
   OpenAppSettings();
-
-  // Sent when urls are opened by the app (e.g. clicking a link in mail)
-  UrlsOpened(array<url.mojom.Url> urls);
 
   // Sent when the app should be opened with an override url (e.g.
   // user clicks on an item in the application dock menu).
@@ -221,7 +222,9 @@ struct AppShimInfo {
   // Indicates if the app launched during OS login.
   AppShimLoginItemRestoreState login_item_restore_state;
 
-  // The urls that are to be opened by this app.
+  // The non-file urls that are to be opened by this app. Local `file://` URLs
+  // are passed in `files`, and any `file://` URLs here are ignored by the
+  // browser.
   array<url.mojom.Url> urls;
 
   // Interface that will be used by the app shim to inform the browser process

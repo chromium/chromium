@@ -286,8 +286,9 @@ void AppShimHost::ReopenApp() {
   client_->OnShimReopen(this);
 }
 
-void AppShimHost::FilesOpened(const std::vector<base::FilePath>& files) {
-  client_->OnShimOpenedFiles(this, files);
+void AppShimHost::FilesAndUrlsOpened(const std::vector<base::FilePath>& files,
+                                     const std::vector<GURL>& urls) {
+  client_->OnShimOpenedFilesAndUrls(this, files, urls);
 }
 
 void AppShimHost::ProfileSelectedFromMenu(const base::FilePath& profile_path) {
@@ -296,10 +297,6 @@ void AppShimHost::ProfileSelectedFromMenu(const base::FilePath& profile_path) {
 
 void AppShimHost::OpenAppSettings() {
   client_->OnShimOpenedAppSettings(this);
-}
-
-void AppShimHost::UrlsOpened(const std::vector<GURL>& urls) {
-  client_->OnShimOpenedUrls(this, urls);
 }
 
 void AppShimHost::OpenAppWithOverrideUrl(const GURL& override_url) {

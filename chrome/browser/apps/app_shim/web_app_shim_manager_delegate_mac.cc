@@ -33,7 +33,6 @@
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/services/app_service/public/cpp/app_launch_params.h"
 #include "components/services/app_service/public/cpp/app_launch_util.h"
-#include "net/base/filename_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 
 namespace web_app {
@@ -279,7 +278,6 @@ void WebAppShimManagerDelegate::LaunchApp(
       ui::mojom::WindowOpenDisposition::kNewForegroundTab, launch_source);
   // Don't assign `files` to `params.launch_files` until we're sure this is a
   // permitted file launch.
-  std::vector<base::FilePath> launch_files = files;
   params.override_url = override_url;
 
   WebAppProvider* const provider = WebAppProvider::GetForWebApps(profile);
@@ -291,16 +289,10 @@ void WebAppShimManagerDelegate::LaunchApp(
       continue;
     }
 
-    // Convert any file: URLs to a filename that can be passed to the OS.
-    // If the conversion succeeds, add to the launch_files vector otherwise,
-    // drop the url.
+    // The app shim converts local file:// URLs into `files`, so ignore any
+    // file:// URLs passed via `urls`.
     if (url.SchemeIsFile()) {
-      base::FilePath file_path;
-      if (net::FileURLToFilePath(url, &file_path)) {
-        launch_files.push_back(file_path);
-      } else {
-        DLOG(ERROR) << "Failed to convert file scheme url to file path.";
-      }
+      DLOG(ERROR) << "Ignoring file scheme URL in urls.";
       continue;
     }
 
@@ -325,7 +317,7 @@ void WebAppShimManagerDelegate::LaunchApp(
   if (!params.protocol_handler_launch_url) {
     file_launches = provider->os_integration_manager()
                         .file_handler_manager()
-                        .GetMatchingFileHandlerUrls(app_id, launch_files);
+                        .GetMatchingFileHandlerUrls(app_id, files);
   }
   if (GetBrowserAppLauncherForTesting()) {
     LaunchAppWithParams(profile, std::move(params), file_launches,
@@ -365,7 +357,7 @@ void WebAppShimManagerDelegate::LaunchApp(
     if (web_app->file_handler_approval_state() ==
         ApiApprovalState::kRequiresPrompt) {
       ShowWebAppFileLaunchDialog(
-          launch_files, profile, app_id,
+          files, profile, app_id,
           base::BindOnce(&UserChoiceDialogCompleted, std::move(params),
                          file_launches, profile,
                          run_launch_finished.Release()));
