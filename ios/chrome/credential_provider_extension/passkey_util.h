@@ -12,6 +12,10 @@
 #import <string>
 #import <vector>
 
+namespace device {
+enum class CoseAlgorithmIdentifier : int;
+}  // namespace device
+
 namespace sync_pb {
 class WebauthnCredentialSpecifics_Encrypted;
 }  // namespace sync_pb
@@ -51,6 +55,7 @@ PasskeyCreationOutput PerformPasskeyCreation(
     NSData* user_handle,
     NSString* gaia,
     std::vector<trusted_vault::TrustedVaultKeyAndVersion> trusted_vault_keys,
+    device::CoseAlgorithmIdentifier algorithm,
     NSArray<NSData*>* prf_inputs,
     bool did_complete_uv);
 

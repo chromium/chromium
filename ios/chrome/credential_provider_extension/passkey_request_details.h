@@ -31,6 +31,7 @@ struct TrustedVaultKeyAndVersion;
 - (instancetype)init NS_UNAVAILABLE;
 
 // Performs passkey creation and returns the new credential.
+// Requires `self.algorithmIsSupported` to be `YES`.
 - (ASPasskeyRegistrationCredential*)
            createPasskeyForGaia:(NSString*)gaia
                trustedVaultKeys:

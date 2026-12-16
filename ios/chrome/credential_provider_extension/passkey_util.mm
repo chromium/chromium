@@ -191,6 +191,7 @@ PasskeyCreationOutput PerformPasskeyCreation(
     NSData* user_handle,
     NSString* gaia,
     std::vector<trusted_vault::TrustedVaultKeyAndVersion> trusted_vault_keys,
+    device::CoseAlgorithmIdentifier algorithm,
     NSArray<NSData*>* prf_inputs,
     bool did_complete_uv) {
   if (trusted_vault_keys.empty()) {
@@ -216,7 +217,7 @@ PasskeyCreationOutput PerformPasskeyCreation(
                                              user_name_str),
           trusted_vault_keys.back(),
           /*device_authorization_key=*/std::nullopt, extension_input_data,
-          &extension_output_data, device::CoseAlgorithmIdentifier::kEs256);
+          &extension_output_data, algorithm);
 
   if (!webauthn::passkey_model_utils::IsPasskeyValid(passkey)) {
     return {};

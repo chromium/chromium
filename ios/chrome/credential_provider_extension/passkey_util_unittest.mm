@@ -7,17 +7,23 @@
 #import <CommonCrypto/CommonCrypto.h>
 
 #import <optional>
+#import <utility>
 #import <vector>
 
 #import "base/apple/foundation_util.h"
 #import "base/strings/string_number_conversions.h"
 #import "components/cbor/reader.h"
+#import "components/cbor/values.h"
 #import "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #import "components/trusted_vault/trusted_vault_key_and_version.h"
 #import "components/webauthn/core/browser/passkey_model_utils.h"
+#import "crypto/keypair.h"
+#import "crypto/sign.h"
 #import "device/fido/attestation_object.h"
+#import "device/fido/attested_credential_data.h"
 #import "device/fido/authenticator_data.h"
 #import "device/fido/public/fido_constants.h"
+#import "device/fido/public_key.h"
 #import "ios/chrome/common/credential_provider/archivable_credential+passkey.h"
 #import "ios/chrome/credential_provider_extension/passkey_util_swift.h"
 #import "testing/gtest_mac.h"
@@ -69,8 +75,9 @@ NSArray<NSData*>* PRFInputs() {
   return [NSArray arrayWithObjects:input1, input2, nil];
 }
 
-ArchivableCredential* TestPasskeyCredential(
-    std::optional<int32_t> key_version = 0) {
+std::pair<ArchivableCredential*, std::vector<uint8_t>>
+TestPasskeyCredentialWithAlgorithm(std::optional<int32_t> key_version,
+                                   device::CoseAlgorithmIdentifier algorithm) {
   std::vector<uint8_t> user_id;
   Append(user_id, StringToData("userId"));
   std::string rp_id_str("rpId");
@@ -87,15 +94,23 @@ ArchivableCredential* TestPasskeyCredential(
                   TrustedVaultKeys()[0].key, key_version.value_or(0)),
               /*device_authorization_key=*/std::nullopt,
               /*extension_input_data=*/{},
-              /*extension_output_data=*/nullptr,
-              device::CoseAlgorithmIdentifier::kEs256);
+              /*extension_output_data=*/nullptr, algorithm);
   if (!key_version.has_value()) {
     generated_passkey.first.clear_key_version();
   }
 
-  return [[ArchivableCredential alloc] initWithFavicon:nil
-                                                  gaia:nil
-                                               passkey:generated_passkey.first];
+  return {
+      [[ArchivableCredential alloc] initWithFavicon:nil
+                                               gaia:nil
+                                            passkey:generated_passkey.first],
+      std::move(generated_passkey.second)};
+}
+
+ArchivableCredential* TestPasskeyCredential(
+    std::optional<int32_t> key_version = 0) {
+  return TestPasskeyCredentialWithAlgorithm(
+             key_version, device::CoseAlgorithmIdentifier::kEs256)
+      .first;
 }
 
 }  // namespace
@@ -192,20 +207,70 @@ TEST_F(PasskeyUtilTest, AssertionSucceedsOnCredentialId) {
   EXPECT_NSNE(passkeyAssertionOutput.credential, nil);
 }
 
-// Tests that creating a passkey works properly.
+// Tests that creating a passkey works properly for ES256 and ES384.
 TEST_F(PasskeyUtilTest, CreationSucceeds) {
-  NSData* clientDataHash = ClientDataHash();
+  NSData* client_data_hash = ClientDataHash();
   id<Credential> credential = TestPasskeyCredential();
+  NSString* rp_id = credential.rpId;
+  NSString* username = credential.username;
+  NSData* user_id = credential.userId;
 
-  PasskeyCreationOutput passkeyCreationOutput = PerformPasskeyCreation(
-      clientDataHash, credential.rpId, credential.username, credential.userId,
-      /*gaia=*/nil, TrustedVaultKeys(), /*prf_inputs=*/nil,
-      /*did_complete_uv=*/true);
+  for (device::CoseAlgorithmIdentifier algorithm :
+       {device::CoseAlgorithmIdentifier::kEs256,
+        device::CoseAlgorithmIdentifier::kEs384}) {
+    PasskeyCreationOutput passkey_creation_output = PerformPasskeyCreation(
+        client_data_hash, rp_id, username, user_id, /*gaia=*/nil,
+        TrustedVaultKeys(), algorithm, /*prf_inputs=*/nil,
+        /*did_complete_uv=*/true);
 
-  EXPECT_NSEQ(clientDataHash, passkeyCreationOutput.credential.clientDataHash);
-  EXPECT_EQ(passkeyCreationOutput.credential.credentialID.length, 16u);
-  EXPECT_NSEQ(credential.rpId, passkeyCreationOutput.credential.relyingParty);
-  EXPECT_NSNE(passkeyCreationOutput.credential.attestationObject, nil);
+    ASPasskeyRegistrationCredential* created_credential =
+        passkey_creation_output.credential;
+    EXPECT_NSEQ(created_credential.clientDataHash, client_data_hash);
+    EXPECT_EQ(created_credential.credentialID.length, 16u);
+    EXPECT_NSEQ(created_credential.relyingParty, rp_id);
+
+    NSData* attestation_object_data = created_credential.attestationObject;
+    ASSERT_NSNE(attestation_object_data, nil);
+
+    std::optional<cbor::Value> attestation_cbor =
+        cbor::Reader::Read(base::apple::NSDataToSpan(attestation_object_data));
+    ASSERT_TRUE(attestation_cbor.has_value());
+    std::optional<device::AttestationObject> attestation_object =
+        device::AttestationObject::Parse(*attestation_cbor);
+    ASSERT_TRUE(attestation_object.has_value());
+    const std::optional<device::AttestedCredentialData>& attested_data =
+        attestation_object->authenticator_data().attested_data();
+    ASSERT_TRUE(attested_data.has_value());
+    ASSERT_TRUE(attested_data->public_key());
+    EXPECT_EQ(attested_data->public_key()->algorithm,
+              static_cast<int32_t>(algorithm));
+  }
+}
+
+// Tests that asserting a P-384 passkey produces a valid ECDSA-SHA384 signature.
+TEST_F(PasskeyUtilTest, AssertionSucceedsForP384) {
+  NSData* client_data_hash = ClientDataHash();
+  auto [credential, public_key_spki_der] = TestPasskeyCredentialWithAlgorithm(
+      /*key_version=*/0, device::CoseAlgorithmIdentifier::kEs384);
+
+  PasskeyAssertionOutput passkey_assertion_output = PerformPasskeyAssertion(
+      credential, client_data_hash, /*allowed_credentials=*/@[],
+      TrustedVaultKeys(), /*prf_inputs=*/nil, /*did_complete_uv=*/true);
+  ASPasskeyAssertionCredential* assertion_credential =
+      passkey_assertion_output.credential;
+  ASSERT_NSNE(assertion_credential, nil);
+
+  std::optional<crypto::keypair::PublicKey> public_key =
+      crypto::keypair::PublicKey::FromSubjectPublicKeyInfo(public_key_spki_der);
+  ASSERT_TRUE(public_key.has_value());
+  EXPECT_TRUE(public_key->IsEcP384());
+
+  std::vector<uint8_t> signed_data;
+  Append(signed_data, assertion_credential.authenticatorData);
+  Append(signed_data, client_data_hash);
+  EXPECT_TRUE(crypto::sign::Verify(
+      crypto::sign::SignatureKind::ECDSA_SHA384, *public_key, signed_data,
+      base::apple::NSDataToSpan(assertion_credential.signature)));
 }
 
 // Tests that values passed as the `did_complete_uv` param for
@@ -217,7 +282,8 @@ TEST_F(PasskeyUtilTest, PerformPasskeyCreationPropagatesUVBit) {
     PasskeyCreationOutput passkeyCreationOutput = PerformPasskeyCreation(
         ClientDataHash(), credential.rpId, credential.username,
         credential.userId,
-        /*gaia=*/nil, TrustedVaultKeys(), /*prf_inputs=*/nil,
+        /*gaia=*/nil, TrustedVaultKeys(),
+        device::CoseAlgorithmIdentifier::kEs256, /*prf_inputs=*/nil,
         /*did_complete_uv=*/did_complete_uv);
 
     NSData* attestationObjectData =
@@ -227,7 +293,7 @@ TEST_F(PasskeyUtilTest, PerformPasskeyCreationPropagatesUVBit) {
     ASSERT_TRUE(attestation_cbor.has_value());
 
     std::optional<device::AttestationObject> attestation_object =
-        device::AttestationObject::Parse(std::move(*attestation_cbor));
+        device::AttestationObject::Parse(*attestation_cbor);
     ASSERT_TRUE(attestation_object.has_value());
 
     const device::AuthenticatorData& auth_data =
@@ -262,7 +328,8 @@ TEST_F(PasskeyUtilTest, CreationSucceedsWithPRF) {
 
   PasskeyCreationOutput passkeyCreationOutput = PerformPasskeyCreation(
       clientDataHash, credential.rpId, credential.username, credential.userId,
-      /*gaia=*/nil, TrustedVaultKeys(), PRFInputs(),
+      /*gaia=*/nil, TrustedVaultKeys(), device::CoseAlgorithmIdentifier::kEs256,
+      PRFInputs(),
       /*did_complete_uv=*/true);
 
   EXPECT_NSEQ(clientDataHash, passkeyCreationOutput.credential.clientDataHash);
@@ -342,7 +409,8 @@ TEST_F(PasskeyUtilTest, LargeBlobRegistrationIsSupportedWorks) {
 
   PasskeyCreationOutput passkeyCreationOutput = PerformPasskeyCreation(
       clientDataHash, seed.rpId, seed.username, seed.userId,
-      /*gaia=*/nil, TrustedVaultKeys(), /*prf_inputs=*/nil,
+      /*gaia=*/nil, TrustedVaultKeys(), device::CoseAlgorithmIdentifier::kEs256,
+      /*prf_inputs=*/nil,
       /*did_complete_uv=*/true);
   ASSERT_NSNE(passkeyCreationOutput.credential, nil);
   // By default there should be no Large Blob support marked.
