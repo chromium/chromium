@@ -77,7 +77,7 @@ public class SendTabToSelfBottomSheetRenderTest {
     public final RenderTestRule mRenderTestRule =
             RenderTestRule.Builder.withPublicCorpus()
                     .setBugComponent(RenderTestRule.Component.UI_BROWSER_SHARING)
-                    .setRevision(5)
+                    .setRevision(6)
                     .build();
 
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();

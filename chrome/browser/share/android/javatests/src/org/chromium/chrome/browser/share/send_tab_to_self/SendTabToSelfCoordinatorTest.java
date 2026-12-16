@@ -21,6 +21,8 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static org.hamcrest.CoreMatchers.allOf;
 import static org.hamcrest.CoreMatchers.not;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -38,6 +40,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.view.View;
+import android.view.ViewGroup.MarginLayoutParams;
 import android.view.accessibility.AccessibilityEvent;
 import android.widget.TextView;
 
@@ -847,6 +850,46 @@ public class SendTabToSelfCoordinatorTest {
                                     activity.getSnackbarManager(),
                                     ShareEntryPoint.SHARE_SHEET);
                     coordinator.show();
+                });
+    }
+
+    /**
+     * Tests that the enhanced target device picker shows the bottom sheet's built-in handlebar,
+     * offsets the content container by its height, and keeps {@code sheet_title} at the top of the
+     * content container with its top padding intact.
+     */
+    @Test
+    @LargeTest
+    @EnableFeatures({SigninFeatures.ENABLE_ACTIVITYLESS_SIGNIN_ALL_ENTRY_POINT})
+    public void testEnhancedDevicePicker_displaysBuiltInHandlebar() {
+        signInAndShowDevicePicker();
+
+        ChromeTabbedActivity activity = mCtaTestRule.getActivity();
+        BottomSheetController controller =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> BottomSheetControllerProvider.from(activity.getWindowAndroid()));
+        BottomSheetTestSupport.waitForOpen(controller);
+        waitForDisplayedView(withId(R.id.handlebar));
+        waitForDisplayedView(withId(R.id.sheet_title));
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    View handlebar = activity.findViewById(R.id.handlebar);
+                    assertNotNull(handlebar);
+                    assertEquals(View.VISIBLE, handlebar.getVisibility());
+                    int handlebarHeight = handlebar.getMeasuredHeight();
+                    assertTrue(handlebarHeight > 0);
+
+                    View contentContainer = activity.findViewById(R.id.bottom_sheet_content);
+                    assertNotNull(contentContainer);
+                    MarginLayoutParams containerParams =
+                            (MarginLayoutParams) contentContainer.getLayoutParams();
+                    assertEquals(handlebarHeight, containerParams.topMargin);
+
+                    View sheetTitle = contentContainer.findViewById(R.id.sheet_title);
+                    assertNotNull(sheetTitle);
+                    assertEquals(0, sheetTitle.getTop());
+                    assertTrue(sheetTitle.getPaddingTop() > 0);
                 });
     }
 

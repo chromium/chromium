@@ -18,7 +18,6 @@ found in the LICENSE file.
 
     <!-- Send Tab To Self Enhanced Bottom Sheet -->
     <dimen name="stts_enhanced_list_item_icon_size">24dp</dimen>
-    <dimen name="stts_drag_handlebar_margin">6dp</dimen>
     <dimen name="stts_sheet_padding">22dp</dimen>
     <dimen name="stts_sheet_margin">16dp</dimen>
     <dimen name="stts_enhanced_list_item_height">74dp</dimen>

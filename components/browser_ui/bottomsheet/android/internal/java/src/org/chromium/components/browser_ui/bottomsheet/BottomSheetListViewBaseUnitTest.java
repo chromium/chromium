@@ -2018,4 +2018,84 @@ public class BottomSheetListViewBaseUnitTest {
                 /* listTopMargin= */ 0,
                 /* listBottomMargin= */ 0);
     }
+
+    // Verifies that getHeaderAndHandlebarHeightPx sums the custom handlebar and header heights with
+    // vertical margins when showHandlebar() is false, treating null views as 0.
+    @Test
+    public void testGetHeaderAndHandlebarHeightPx_CustomHandlebar() {
+        Activity activity = Robolectric.setupActivity(Activity.class);
+        RealMeasuringBottomSheetListView listView =
+                new RealMeasuringBottomSheetListView(
+                        mMockBottomSheetController, createMeasurableContentView(activity));
+        final int handlebarHeight = 10;
+        final int handlebarTopMargin = 4;
+        final int handlebarBottomMargin = 6;
+        final int expectedHandlebarHeight =
+                handlebarHeight + handlebarTopMargin + handlebarBottomMargin;
+        final int headerHeight = 32;
+        final int headerTopMargin = 8;
+        final int headerBottomMargin = 12;
+        final int expectedHeaderHeight = headerHeight + headerTopMargin + headerBottomMargin;
+
+        listView.setShowHandlebarForTesting(false);
+        listView.setHandlebarForTesting(
+                createMeasurableChildView(
+                        activity, handlebarHeight, handlebarTopMargin, handlebarBottomMargin));
+        listView.setHeaderViewForTesting(null);
+        assertEquals(expectedHandlebarHeight, listView.getHeaderAndHandlebarHeightPx());
+
+        listView.setHeaderViewForTesting(
+                createMeasurableChildView(
+                        activity, headerHeight, headerTopMargin, headerBottomMargin));
+        assertEquals(
+                expectedHandlebarHeight + expectedHeaderHeight,
+                listView.getHeaderAndHandlebarHeightPx());
+
+        listView.setHandlebarForTesting(null);
+        assertEquals(expectedHeaderHeight, listView.getHeaderAndHandlebarHeightPx());
+    }
+
+    // Verifies that getHeaderAndHandlebarHeightPx combines the built-in handlebar height with the
+    // optional header height across standard and large form factor modes when showHandlebar() is
+    // true.
+    @Test
+    public void testGetHeaderAndHandlebarHeightPx_BuiltInHandlebar() {
+        Activity activity = Robolectric.setupActivity(Activity.class);
+        activity.setTheme(R.style.Theme_BrowserUI_DayNight);
+        RealMeasuringBottomSheetListView listView =
+                new RealMeasuringBottomSheetListView(
+                        mMockBottomSheetController, createMeasurableContentView(activity));
+        final int headerHeight = 32;
+        final int headerTopMargin = 8;
+        final int headerBottomMargin = 12;
+        final int expectedHeaderHeight = headerHeight + headerTopMargin + headerBottomMargin;
+
+        listView.setShowHandlebarForTesting(true);
+        listView.setHandlebarForTesting(null);
+
+        @Px
+        int standardHandlebarHeight =
+                measureBuiltInHandlebarHeight(activity, /* isLargeFormFactor= */ false);
+        when(mMockBottomSheetController.isLargeFormFactorUiEnabled(listView)).thenReturn(false);
+        listView.setHeaderViewForTesting(null);
+        assertEquals(standardHandlebarHeight, listView.getHeaderAndHandlebarHeightPx());
+
+        listView.setHeaderViewForTesting(
+                createMeasurableChildView(
+                        activity, headerHeight, headerTopMargin, headerBottomMargin));
+        assertEquals(
+                standardHandlebarHeight + expectedHeaderHeight,
+                listView.getHeaderAndHandlebarHeightPx());
+
+        @Px
+        int desktopHandlebarHeight =
+                measureBuiltInHandlebarHeight(activity, /* isLargeFormFactor= */ true);
+        when(mMockBottomSheetController.isLargeFormFactorUiEnabled(listView)).thenReturn(true);
+        assertEquals(
+                desktopHandlebarHeight + expectedHeaderHeight,
+                listView.getHeaderAndHandlebarHeightPx());
+
+        listView.setHeaderViewForTesting(null);
+        assertEquals(desktopHandlebarHeight, listView.getHeaderAndHandlebarHeightPx());
+    }
 }

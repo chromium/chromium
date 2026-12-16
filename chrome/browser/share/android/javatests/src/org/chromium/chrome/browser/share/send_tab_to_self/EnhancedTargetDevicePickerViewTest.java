@@ -13,8 +13,10 @@ import static org.mockito.Mockito.when;
 import android.app.Activity;
 import android.content.res.Configuration;
 import android.content.res.Resources;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.RelativeLayout;
 
 import androidx.annotation.DimenRes;
 import androidx.recyclerview.widget.RecyclerView;
@@ -36,6 +38,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetListViewBase;
 import org.chromium.components.sync_device_info.FormFactor;
 import org.chromium.components.sync_device_info.OsType;
 import org.chromium.components.sync_device_info.RemoteDeviceInfo;
@@ -400,5 +403,180 @@ public class EnhancedTargetDevicePickerViewTest {
                 R.dimen.stts_sheet_margin,
                 R.dimen.stts_manage_devices_top_margin,
                 R.dimen.stts_sheet_margin);
+    }
+
+    private int getExpectedBuiltInHandlebarHeightPx(boolean isLargeFormFactorUiEnabled) {
+        int layoutId =
+                isLargeFormFactorUiEnabled ? R.layout.bottom_sheet_desktop : R.layout.bottom_sheet;
+        View sheetView = LayoutInflater.from(mActivity).inflate(layoutId, /* root= */ null);
+        View handlebar = sheetView.findViewById(R.id.handlebar);
+        handlebar.measure(
+                View.MeasureSpec.makeMeasureSpec(MAX_SHEET_WIDTH_PX, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(MAX_SHEET_HEIGHT_PX, View.MeasureSpec.AT_MOST));
+        int handlebarHeightPx = handlebar.getMeasuredHeight();
+        assertTrue(handlebarHeightPx > 0);
+        return handlebarHeightPx;
+    }
+
+    private static int getMeasuredHeightWithVerticalMargins(View view) {
+        ViewGroup.LayoutParams params = view.getLayoutParams();
+        int margins = 0;
+        if (params instanceof ViewGroup.MarginLayoutParams marginParams) {
+            margins = marginParams.topMargin + marginParams.bottomMargin;
+        }
+        return view.getMeasuredHeight() + margins;
+    }
+
+    private static int getMeasuredChildrenHeightPx(RecyclerView listView, int count) {
+        int totalHeightPx = 0;
+        for (int i = 0; i < count; i++) {
+            totalHeightPx += getMeasuredHeightWithVerticalMargins(listView.getChildAt(i));
+        }
+        return totalHeightPx;
+    }
+
+    private static int getExpectedNonListHeightPx(
+            EnhancedTargetDevicePickerView view,
+            int expectedHandlebarHeightPx,
+            boolean includeManageDevices) {
+        View headerView = view.getContentView().findViewById(R.id.sheet_title);
+        return expectedHandlebarHeightPx
+                + getMeasuredHeightWithVerticalMargins(headerView)
+                + view.mBottomActionsBlock.getPaddingTop()
+                + getMeasuredHeightWithVerticalMargins(view.mSendButton)
+                + view.mBottomActionsBlock.getPaddingBottom()
+                + (includeManageDevices
+                        ? getMeasuredHeightWithVerticalMargins(view.mManageDevicesBlock)
+                        : 0);
+    }
+
+    private void setAvailableHeightPx(boolean isLargeFormFactorUiEnabled, int availableHeightPx) {
+        if (isLargeFormFactorUiEnabled) {
+            when(mBottomSheetController.getMaxSheetHeight()).thenReturn(availableHeightPx);
+        } else {
+            when(mBottomSheetController.getContainerHeight()).thenReturn(availableHeightPx);
+        }
+    }
+
+    private void assertNonOverflowingBuiltInHandlebarHeight(
+            boolean isLargeFormFactorUiEnabled, int expectedHandlebarHeightPx) {
+        final int deviceCount = 2;
+        EnhancedTargetDevicePickerView view =
+                createViewWithDevices(deviceCount, isLargeFormFactorUiEnabled);
+        view.onSheetStateChanged(SheetState.HALF, StateChangeReason.NONE);
+        RecyclerView listView = view.getSheetItemListView();
+        assertFalse(listView.isVerticalFadingEdgeEnabled());
+        assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, listView.getLayoutParams().height);
+        assertEquals(deviceCount, listView.getChildCount());
+        int expectedListHeightPx = getMeasuredChildrenHeightPx(listView, deviceCount);
+        int expectedNonListHalfPx =
+                getExpectedNonListHeightPx(
+                        view, expectedHandlebarHeightPx, isLargeFormFactorUiEnabled);
+        assertEquals(expectedNonListHalfPx + expectedListHeightPx, view.getDesiredSheetHeightPx());
+    }
+
+    private void assertBuiltInHandlebarHeightAndClamping(boolean isLargeFormFactorUiEnabled) {
+        final int deviceCount = 5;
+        EnhancedTargetDevicePickerView view =
+                createViewWithDevices(deviceCount, isLargeFormFactorUiEnabled);
+        int expectedHandlebarHeightPx =
+                getExpectedBuiltInHandlebarHeightPx(isLargeFormFactorUiEnabled);
+
+        // Verify half-state initial list height and desired sheet height directly so neither
+        // omits nor double-counts the built-in handlebar height.
+        view.onSheetStateChanged(SheetState.HALF, StateChangeReason.NONE);
+        int desiredSheetHeightPx = view.getDesiredSheetHeightPx();
+        RecyclerView listView = view.getSheetItemListView();
+        int halfClampedListHeightPx = listView.getLayoutParams().height;
+        assertEquals(deviceCount, listView.getChildCount());
+        int expectedInitialListHeightPx =
+                getMeasuredChildrenHeightPx(
+                        listView, BottomSheetListViewBase.MAX_FULLY_VISIBLE_LIST_ITEM_COUNT);
+        View peekingChild =
+                listView.getChildAt(BottomSheetListViewBase.MAX_FULLY_VISIBLE_LIST_ITEM_COUNT);
+        int peekingTopMarginPx =
+                peekingChild.getLayoutParams() instanceof ViewGroup.MarginLayoutParams marginParams
+                        ? marginParams.topMargin
+                        : 0;
+        expectedInitialListHeightPx += peekingChild.getMeasuredHeight() / 2 + peekingTopMarginPx;
+        assertEquals(expectedInitialListHeightPx, halfClampedListHeightPx);
+        int expectedNonListHalfPx =
+                getExpectedNonListHeightPx(
+                        view, expectedHandlebarHeightPx, isLargeFormFactorUiEnabled);
+        assertEquals(expectedNonListHalfPx + expectedInitialListHeightPx, desiredSheetHeightPx);
+
+        int maxSheetHeightPx = view.getMaximumSheetHeightPx();
+        int expectedNonListFullPx =
+                getExpectedNonListHeightPx(
+                        view, expectedHandlebarHeightPx, /* includeManageDevices= */ true);
+        int expectedFullListHeightPx = getMeasuredChildrenHeightPx(listView, deviceCount);
+        assertEquals(expectedNonListFullPx + expectedFullListHeightPx, maxSheetHeightPx);
+
+        // Verify constrained half-state list clamping reserves room for the built-in handlebar
+        // height.
+        int tightHalfAvailableHeightPx = desiredSheetHeightPx - 50;
+        assertTrue(tightHalfAvailableHeightPx > expectedNonListHalfPx);
+        setAvailableHeightPx(isLargeFormFactorUiEnabled, tightHalfAvailableHeightPx);
+        view.onSheetStateChanged(SheetState.HALF, StateChangeReason.NONE);
+        assertTrue(listView.isVerticalFadingEdgeEnabled());
+        int tightHalfClampedListHeightPx = listView.getLayoutParams().height;
+        assertEquals(
+                expectedNonListHalfPx, tightHalfAvailableHeightPx - tightHalfClampedListHeightPx);
+
+        // Verify full-state list clamping reserves room for the built-in handlebar height so
+        // bottom actions are not clipped on constrained containers.
+        int tightFullAvailableHeightPx = maxSheetHeightPx - 100;
+        assertTrue(tightFullAvailableHeightPx > 0);
+        setAvailableHeightPx(isLargeFormFactorUiEnabled, tightFullAvailableHeightPx);
+        view.onSheetStateChanged(SheetState.FULL, StateChangeReason.NONE);
+
+        assertTrue(listView.isVerticalFadingEdgeEnabled());
+        int fullClampedListHeightPx = listView.getLayoutParams().height;
+        assertTrue(fullClampedListHeightPx > 0);
+        assertEquals(expectedNonListFullPx, tightFullAvailableHeightPx - fullClampedListHeightPx);
+
+        assertNonOverflowingBuiltInHandlebarHeight(
+                isLargeFormFactorUiEnabled, expectedHandlebarHeightPx);
+    }
+
+    /**
+     * Tests that the sheet opts into the framework's built-in handlebar and does not inflate a
+     * custom drag handlebar inside its content layout.
+     */
+    @Test
+    public void testUsesBuiltInHandlebar() {
+        EnhancedTargetDevicePickerView view =
+                createViewWithDevices(
+                        /* deviceCount= */ 3, /* isLargeFormFactorUiEnabled= */ false);
+
+        assertTrue(view.showHandlebar());
+
+        ViewGroup contentView = (ViewGroup) view.getContentView();
+        View sheetTitle = contentView.findViewById(R.id.sheet_title);
+        assertEquals(sheetTitle, contentView.getChildAt(0));
+        RelativeLayout.LayoutParams titleParams =
+                (RelativeLayout.LayoutParams) sheetTitle.getLayoutParams();
+        assertEquals(RelativeLayout.TRUE, titleParams.getRule(RelativeLayout.ALIGN_PARENT_TOP));
+        assertEquals(0, titleParams.getRule(RelativeLayout.BELOW));
+    }
+
+    /**
+     * Tests that desired (overflowing and non-overflowing) and maximum sheet heights, plus
+     * constrained half- and full-state list clamping, account for the standard built-in handlebar
+     * height on phones.
+     */
+    @Test
+    public void testBuiltInHandlebarHeightAndClamping_phone() {
+        assertBuiltInHandlebarHeightAndClamping(/* isLargeFormFactorUiEnabled= */ false);
+    }
+
+    /**
+     * Tests that desired (overflowing and non-overflowing) and maximum sheet heights, plus
+     * constrained half- and full-state list clamping, account for the desktop built-in handlebar
+     * height on large form factor devices.
+     */
+    @Test
+    public void testBuiltInHandlebarHeightAndClamping_desktop() {
+        assertBuiltInHandlebarHeightAndClamping(/* isLargeFormFactorUiEnabled= */ true);
     }
 }

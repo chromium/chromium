@@ -124,8 +124,8 @@ class EnhancedTargetDevicePickerView extends BottomSheetListViewBase {
     }
 
     @Override
-    protected View getHandlebar() {
-        return getContentView().findViewById(R.id.drag_handlebar);
+    public boolean showHandlebar() {
+        return true;
     }
 
     @Override
@@ -199,10 +199,6 @@ class EnhancedTargetDevicePickerView extends BottomSheetListViewBase {
         int maxSheetWidthPx = getBottomSheetController().getMaxSheetWidth();
         if (maxSheetWidthPx > 0) return maxSheetWidthPx;
         return getContentView().getResources().getDisplayMetrics().widthPixels;
-    }
-
-    private @Px int getHeaderAndHandlebarHeightPx() {
-        return getHeightWithMarginsPx(getHandlebar()) + getHeightWithMarginsPx(getHeaderView());
     }
 
     private @Px int getInitialListHeight() {

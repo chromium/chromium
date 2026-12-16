@@ -445,13 +445,23 @@ public abstract class BottomSheetListViewBase implements BottomSheetContent {
 
     private @Px int calculateSheetHeightPx(boolean showOnlyInitialItems) {
         assert mContentView.getMeasuredHeight() > 0 : "ContentView hasn't been measured.";
-        return getHandlebarHeightPx()
+        return getHeaderAndHandlebarHeightPx()
                 + mContentView.getPaddingTop()
-                + getHeightWithMarginsPx(getHeaderView())
                 + getMarginsPx(
                         assumeNonNull(mSheetItemListView),
                         /* excludeBottomMargin= */ showOnlyInitialItems)
                 + getSheetItemListHeightWithMarginsPx(showOnlyInitialItems);
+    }
+
+    /**
+     * Returns the combined height in pixels of the drag handlebar and header view, using the
+     * framework's built-in handlebar dimensions when {@link #showHandlebar()} is {@code true} or
+     * the custom {@link #getHandlebar()} view with margins otherwise.
+     *
+     * @return the combined handlebar and header height in pixels.
+     */
+    protected @Px int getHeaderAndHandlebarHeightPx() {
+        return getHandlebarHeightPx() + getHeightWithMarginsPx(getHeaderView());
     }
 
     // TODO(crbug.com/582307863): Query the built-in handlebar height from BottomSheetController
