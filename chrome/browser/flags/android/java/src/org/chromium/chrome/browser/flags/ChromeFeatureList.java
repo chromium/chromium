@@ -1437,11 +1437,9 @@ public abstract class ChromeFeatureList {
     public static final CachedFlag sSessionRestoreAfterCrash =
             newCachedFlag(SESSION_RESTORE_AFTER_CRASH, true);
     // Do not use this flag directly. Use SettingsInTab.shouldOpenSettingsInTab(), which takes into
-    // account both the feature flag and device form factor. defaultValueInTests is true to match
-    // the value in fieldtrial_testing_config.json.
+    // account both the feature flag and device form factor.
     public static final CachedFlag sSettingsInTab =
-            newCachedFlag(
-                    SETTINGS_IN_TAB, /* defaultValue= */ false, /* defaultValueInTests= */ true);
+            newCachedFlag(SETTINGS_IN_TAB, /* defaultValue= */ true);
     public static final CachedFlag sSettingsInTabDesktop =
             newCachedFlag(SETTINGS_IN_TAB_DESKTOP, /* defaultValue= */ true);
     public static final CachedFlag sSettingsInTabUrlNav =
