@@ -384,7 +384,13 @@ void XRWebGLCubemapSwapChain::OnFrameEnd() {
 std::unique_ptr<SharedImageHolder>
 XRWebGLCubemapSwapChain::TransferToSharedImageHolder() {
   SyncContextGeneration();
-  return {};
+  return wrapped_swapchain_->TransferToSharedImageHolder();
+}
+
+std::unique_ptr<SharedImageHolder>
+XRWebGLCubemapSwapChain::DoneWithSharedBuffer() {
+  SyncContextGeneration();
+  return wrapped_swapchain_->DoneWithSharedBuffer();
 }
 
 void XRWebGLCubemapSwapChain::Trace(Visitor* visitor) const {
