@@ -8398,6 +8398,13 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_MODULES_CALENDAR_ZERO_STATE_NEXT_DAY_TEXT" desc="Secondary text shown in the Calendar module on the New Tab Page when there are no meetings today and the next meeting is on a day after tomorrow.">
         Your next meeting is <ph name="DAY">$1<ex>Wednesday</ex></ph> at <ph name="START_TIME">$2<ex>9:00</ex></ph>
       </message>
+      <!-- TODO(b/591906204): Remove translateable="false" before launch. -->
+      <message name="IDS_NTP_MODULES_CALENDAR_ALSO_AT" translateable="false" desc="Metadata label shown on a calendar meeting row that starts at the same time as the next highlighted meeting.">
+        Also at <ph name="START_TIME">$1<ex>10:30</ex></ph>
+      </message>
+      <message name="IDS_NTP_MODULES_CALENDAR_MORE_AT_TIME" translateable="false" desc="Summary label shown on a collapsed calendar meeting row indicating how many additional meetings start at the same time.">
+        +<ph name="COUNT">$1<ex>2</ex></ph> more at <ph name="START_TIME">$2<ex>1:30</ex></ph>
+      </message>
       <message name="IDS_NTP_MODULES_KALEIDOSCOPE_TITLE" desc="Title shown in the header of the Kaleidoscope module.">
         Top picks for you
       </message>

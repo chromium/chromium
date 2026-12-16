@@ -35,6 +35,7 @@ export class CalendarTimelineElement extends CrLitElement {
 
   static override get properties() {
     return {
+      doubleBookedIndices: {type: Array},
       events: {type: Array},
       expandedEventIndex: {type: Number},
       blocks_: {type: Array},
@@ -43,6 +44,7 @@ export class CalendarTimelineElement extends CrLitElement {
     };
   }
 
+  accessor doubleBookedIndices: number[] = [];
   accessor events: CalendarEvent[] = [];
   accessor expandedEventIndex: number = -1;
   protected accessor blocks_: TimelineBlock[] = [];
@@ -51,7 +53,8 @@ export class CalendarTimelineElement extends CrLitElement {
 
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
-    if (!this.hasUpdated || changedProperties.has('events') ||
+    if (!this.hasUpdated || changedProperties.has('doubleBookedIndices') ||
+        changedProperties.has('events') ||
         changedProperties.has('expandedEventIndex')) {
       this.updateTimeline_();
     }
@@ -60,7 +63,7 @@ export class CalendarTimelineElement extends CrLitElement {
   private updateTimeline_() {
     const {labels, nowPercent, blocks} = computeTimelineLayout(
         this.events, this.expandedEventIndex,
-        WindowProxy.getInstance().currentTimeMs());
+        WindowProxy.getInstance().currentTimeMs(), this.doubleBookedIndices);
     this.labels_ = labels;
     this.nowPercent_ = nowPercent;
     this.blocks_ = blocks;
@@ -68,7 +71,9 @@ export class CalendarTimelineElement extends CrLitElement {
 
   protected getBlockStyle_(block: TimelineBlock): string {
     return `--event-left: ${block.leftPercent}%; ` +
-        `--event-width: ${block.widthPercent}%;`;
+        `--event-width: ${block.widthPercent}%; ` +
+        `--lane-index: ${block.laneIndex}; ` +
+        `--lane-count: ${block.laneCount};`;
   }
 
   protected getLabelPosition_(index: number): number {

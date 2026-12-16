@@ -19,6 +19,8 @@ export interface TimelineWindow {
 export interface TimelineBlock {
   leftPercent: number;
   widthPercent: number;
+  laneIndex: number;
+  laneCount: number;
   title: string;
   isExpanded: boolean;
   isPast: boolean;
@@ -140,22 +142,25 @@ function computeNowPercent(nowMs: number, window: TimelineWindow): number|null {
   return toWindowPercent(nowMs - window.windowStartMs, windowDurationMs);
 }
 
+interface ClippedTimelineEvent {
+  index: number;
+  startMs: number;
+  endMs: number;
+  title: string;
+  isExpanded: boolean;
+  isPast: boolean;
+  laneIndex: number;
+  laneCount: number;
+}
+
 /**
- * Clips a single calendar event to `window` and builds its timeline block,
- * or returns null if the event does not overlap the window.
- *
- * Example: a 10:30-11:30 expanded event titled 'Sync' in a 9 AM-5 PM window ->
- *   {
- *     leftPercent: 18.75,
- *     widthPercent: 12.5,
- *     title: 'Sync',
- *     isExpanded: true,
- *     isPast: false,
- *   }
+ * Clips a single calendar event to `window`, or returns null if the event does
+ * not overlap the window.
  */
-function buildTimelineBlock(
+function clipTimelineEvent(
     event: CalendarEvent, index: number, expandedEventIndex: number,
-    nowMs: number, window: TimelineWindow): TimelineBlock|null {
+    doubleBookedIndices: number[], nowMs: number,
+    window: TimelineWindow): ClippedTimelineEvent|null {
   const rawEndMs = toJsTimestamp(event.endTime);
   const startMs =
       Math.max(window.windowStartMs, toJsTimestamp(event.startTime));
@@ -164,16 +169,80 @@ function buildTimelineBlock(
     return null;
   }
 
-  const windowDurationMs = window.windowEndMs - window.windowStartMs;
-  const isExpanded = index === expandedEventIndex;
+  const isExpanded =
+      index === expandedEventIndex || doubleBookedIndices.includes(index);
   return {
-    leftPercent:
-        toWindowPercent(startMs - window.windowStartMs, windowDurationMs),
-    widthPercent: toWindowPercent(endMs - startMs, windowDurationMs),
+    index,
+    startMs,
+    endMs,
     title: event.title,
     isExpanded,
     isPast: !isExpanded && rawEndMs <= nowMs,
+    laneIndex: 0,
+    laneCount: 1,
   };
+}
+
+/**
+ * Packs a single connected cluster of overlapping clipped events into the
+ * minimum number of horizontal lanes and stamps `laneIndex` / `laneCount` on
+ * each entry.
+ */
+function assignClusterLanes(cluster: ClippedTimelineEvent[]) {
+  const laneEndMs: number[] = [];
+  for (const entry of cluster) {
+    let assignedLane = laneEndMs.findIndex(endMs => endMs <= entry.startMs);
+    if (assignedLane === -1) {
+      assignedLane = laneEndMs.length;
+      laneEndMs.push(entry.endMs);
+    } else {
+      laneEndMs[assignedLane] = entry.endMs;
+    }
+    entry.laneIndex = assignedLane;
+  }
+  const laneCount = laneEndMs.length;
+  for (const entry of cluster) {
+    entry.laneCount = laneCount;
+  }
+}
+
+/**
+ * Groups overlapping clipped events into connected clusters so non-overlapping
+ * blocks stay full-height while overlapping blocks split into stacked lanes.
+ */
+function assignLanes(
+    entries: ClippedTimelineEvent[], expandedEventIndex: number) {
+  if (entries.length === 0) {
+    return;
+  }
+
+  const sorted = [...entries].sort((a, b) => {
+    if (a.startMs !== b.startMs) {
+      return a.startMs - b.startMs;
+    }
+    if (a.index === expandedEventIndex) {
+      return -1;
+    }
+    if (b.index === expandedEventIndex) {
+      return 1;
+    }
+    return a.index - b.index;
+  });
+
+  let cluster: ClippedTimelineEvent[] = [sorted[0]!];
+  let clusterEndMs = sorted[0]!.endMs;
+  for (let i = 1; i < sorted.length; i++) {
+    const entry = sorted[i]!;
+    if (entry.startMs < clusterEndMs) {
+      cluster.push(entry);
+      clusterEndMs = Math.max(clusterEndMs, entry.endMs);
+    } else {
+      assignClusterLanes(cluster);
+      cluster = [entry];
+      clusterEndMs = entry.endMs;
+    }
+  }
+  assignClusterLanes(cluster);
 }
 
 /**
@@ -187,6 +256,8 @@ function buildTimelineBlock(
  *     blocks: [{
  *       leftPercent: 18.75,
  *       widthPercent: 12.5,
+ *       laneIndex: 0,
+ *       laneCount: 1,
  *       title: 'Sync',
  *       isExpanded: true,
  *       isPast: false,
@@ -194,17 +265,32 @@ function buildTimelineBlock(
  *   }
  */
 export function computeTimelineLayout(
-    events: CalendarEvent[], expandedEventIndex: number,
-    nowMs: number): TimelineLayout {
+    events: CalendarEvent[], expandedEventIndex: number, nowMs: number,
+    doubleBookedIndices: number[] = []): TimelineLayout {
   const window = getTimelineWindow(nowMs);
-  const blocks: TimelineBlock[] = [];
+  const clippedEvents: ClippedTimelineEvent[] = [];
   for (let i = 0; i < events.length; i++) {
-    const block =
-        buildTimelineBlock(events[i]!, i, expandedEventIndex, nowMs, window);
-    if (block) {
-      blocks.push(block);
+    const clipped = clipTimelineEvent(
+        events[i]!, i, expandedEventIndex, doubleBookedIndices, nowMs, window);
+    if (clipped) {
+      clippedEvents.push(clipped);
     }
   }
+
+  assignLanes(clippedEvents, expandedEventIndex);
+
+  const windowDurationMs = window.windowEndMs - window.windowStartMs;
+  const blocks: TimelineBlock[] = clippedEvents.map(entry => ({
+    leftPercent:
+        toWindowPercent(entry.startMs - window.windowStartMs, windowDurationMs),
+    widthPercent:
+        toWindowPercent(entry.endMs - entry.startMs, windowDurationMs),
+    laneIndex: entry.laneIndex,
+    laneCount: entry.laneCount,
+    title: entry.title,
+    isExpanded: entry.isExpanded,
+    isPast: entry.isPast,
+  }));
 
   return {
     labels: window.labels,

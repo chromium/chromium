@@ -291,6 +291,78 @@ suite('NewTabPageModulesCalendarTest', () => {
       assertTrue(isVisible(element.$.seeMore));
       assertEquals('Open Calendar', element.$.seeMore.innerText.trim());
     });
+
+    test(
+        'shows double-booked hero partner and collapses upcoming overlaps',
+        async () => {
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+            modulesCalendarAlsoAt: 'Also at $1',
+            modulesCalendarMoreAtTime: '+$1 more at $2',
+          });
+          windowProxy.setResultFor(
+              'currentTimeMs', (new Date('2024-07-01T10:15:00')).valueOf());
+
+          element = document.createElement('ntp-calendar');
+          document.body.append(element);
+          element.events = [
+            createEvent(0, {
+              startTime: toTime(new Date('2024-07-01T10:30:00')),
+              endTime: toTime(new Date('2024-07-01T11:00:00')),
+            }),
+            createEvent(1, {
+              startTime: toTime(new Date('2024-07-01T10:30:00')),
+              endTime: toTime(new Date('2024-07-01T11:00:00')),
+            }),
+            createEvent(2, {
+              startTime: toTime(new Date('2024-07-01T13:30:00')),
+              endTime: toTime(new Date('2024-07-01T14:00:00')),
+            }),
+            createEvent(3, {
+              startTime: toTime(new Date('2024-07-01T13:30:00')),
+              endTime: toTime(new Date('2024-07-01T14:00:00')),
+            }),
+            createEvent(4, {
+              startTime: toTime(new Date('2024-07-01T13:30:00')),
+              endTime: toTime(new Date('2024-07-01T14:00:00')),
+            }),
+            createEvent(5, {
+              startTime: toTime(new Date('2024-07-01T15:00:00')),
+              endTime: toTime(new Date('2024-07-01T15:30:00')),
+            }),
+          ];
+          await microtasksFinished();
+
+          const timeline =
+              element.shadowRoot.querySelector<CalendarTimelineElement>(
+                  'ntp-calendar-timeline');
+          assertTrue(!!timeline);
+          assertEquals(6, timeline.events.length);
+          assertEquals(0, timeline.expandedEventIndex);
+          assertEquals(1, timeline.doubleBookedIndices.length);
+          assertEquals(1, timeline.doubleBookedIndices[0]);
+
+          const eventElements =
+              element.shadowRoot.querySelectorAll('ntp-calendar-event');
+          assertEquals(4, eventElements.length);
+
+          assertTrue(eventElements[0]!.expanded);
+          assertFalse(eventElements[0]!.doubleBooked);
+          assertEquals(0, eventElements[0]!.additionalEventsCount);
+
+          assertFalse(eventElements[1]!.expanded);
+          assertTrue(eventElements[1]!.doubleBooked);
+          assertEquals(0, eventElements[1]!.additionalEventsCount);
+
+          assertFalse(eventElements[2]!.expanded);
+          assertFalse(eventElements[2]!.doubleBooked);
+          assertEquals(2, eventElements[2]!.additionalEventsCount);
+
+          assertFalse(eventElements[3]!.expanded);
+          assertFalse(eventElements[3]!.doubleBooked);
+          assertEquals(0, eventElements[3]!.additionalEventsCount);
+        });
   });
 
   suite('zero state', () => {

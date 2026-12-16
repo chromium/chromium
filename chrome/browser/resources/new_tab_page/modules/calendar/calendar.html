@@ -1,5 +1,6 @@
 ${this.widgetPlatformEnabled_ ? html`
   <ntp-calendar-timeline id="timeline"
+      .doubleBookedIndices="${this.doubleBookedIndices_}"
       .events="${this.events}"
       .expandedEventIndex="${this.expandedEventIndex_}">
   </ntp-calendar-timeline>
@@ -20,6 +21,7 @@ ${this.zeroState_ ? html`
     ${this.getVisibleEvents_().map(item => html`
       <ntp-calendar-event
           class="row"
+          .additionalEventsCount="${item.additionalEventsCount}"
           ?double-booked="${this.isDoubleBooked_(item.index)}"
           ?expanded="${this.isExpanded_(item.index)}"
           .event="${item.event}"
