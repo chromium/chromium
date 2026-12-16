@@ -1,5 +1,4 @@
 include_rules = [
   # keep-sorted start
-  "+ios/chrome/browser/broadcaster/ui_bundled",
   # keep-sorted end
 ]

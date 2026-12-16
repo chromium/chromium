@@ -905,23 +905,11 @@ inline constexpr char kFullscreenEasedTransitionsName[] =
 inline constexpr char kFullscreenEasedTransitionsDescription[] =
     "Enables eased, animated threshold transitions into and out of fullscreen.";
 
-inline constexpr char kFullscreenScrollThresholdName[] =
-    "Fullscreen Scroll Threshold";
-inline constexpr char kFullscreenScrollThresholdDescription[] =
-    "When enabled, scrolling must exceed a small threshold before the web view "
-    "begins to enter or exit fullscreen.";
-
 inline constexpr char kFullscreenSmoothScrollingName[] =
     "Fullscreen Smooth Scrolling";
 inline constexpr char kFullscreenSmoothScrollingDescription[] =
     "When enabled, the web view's insets are updated for scoll events. If "
     "disabled, the the web view's frame are updated.";
-
-inline constexpr char kFullscreenTransitionSpeedName[] =
-    "Fullscreen Transition Speed Tweaks";
-inline constexpr char kFullscreenTransitionSpeedDescription[] =
-    "When enabled, the speed of the fullscreen' transition is "
-    "increased-decreased.";
 
 inline constexpr char kGeminiActorFREName[] = "Gemini Actor FRE";
 inline constexpr char kGeminiActorFREDescription[] =
@@ -1741,10 +1729,6 @@ inline constexpr char kRecoverTabsOfLastClosedWindowName[] =
 inline constexpr char kRecoverTabsOfLastClosedWindowDescription[] =
     "Allow the application to attempt to recover the tabs of the last closed "
     "window on startup when possible.";
-
-inline constexpr char kRefactorToolbarsSizeName[] = "Refactor toolbars size";
-inline constexpr char kRefactorToolbarsSizeDescription[] =
-    "When enabled, the toolbars size does not use broadcaster but observers.";
 
 inline constexpr char kRemoteActorCredentialSharingAlreadyConsentedName[] =
     "Enable pre-consented remote actor credential sharing";

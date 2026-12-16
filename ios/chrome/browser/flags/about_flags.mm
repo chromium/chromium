@@ -689,33 +689,6 @@ constexpr flags_ui::FeatureEntry::FeatureVariation
         {"Long period", kAutofillThrottleFilteredDocFormScanLongPeriodParam,
          nullptr}};
 
-constexpr FeatureEntry::FeatureParam kSlowFullscreenTransitionSpeed[] = {
-    {kFullscreenTransitionSpeedParam, "0"}};
-constexpr FeatureEntry::FeatureParam kDefaultFullscreenTransitionSpeed[] = {
-    {kFullscreenTransitionSpeedParam, "1"}};
-constexpr FeatureEntry::FeatureParam kFastFullscreenTransitionSpeed[] = {
-    {kFullscreenTransitionSpeedParam, "2"}};
-
-constexpr FeatureEntry::FeatureVariation kFullscreenTransitionVariations[] = {
-    {"Slow speed", kSlowFullscreenTransitionSpeed, nullptr},
-    {"Default speed", kDefaultFullscreenTransitionSpeed, nullptr},
-    {"Fast speed", kFastFullscreenTransitionSpeed, nullptr}};
-
-constexpr FeatureEntry::FeatureParam kFullscreenScrollThreshold1[] = {
-    {web::features::kFullscreenScrollThresholdAmount, "1"}};
-constexpr FeatureEntry::FeatureParam kFullscreenScrollThreshold5[] = {
-    {web::features::kFullscreenScrollThresholdAmount, "5"}};
-constexpr FeatureEntry::FeatureParam kFullscreenScrollThreshold10[] = {
-    {web::features::kFullscreenScrollThresholdAmount, "10"}};
-constexpr FeatureEntry::FeatureParam kFullscreenScrollThreshold20[] = {
-    {web::features::kFullscreenScrollThresholdAmount, "20"}};
-constexpr FeatureEntry::FeatureVariation
-    kFullscreenScrollThresholdVariations[] = {
-        {"1px", kFullscreenScrollThreshold1, nullptr},
-        {"5px", kFullscreenScrollThreshold5, nullptr},
-        {"10px", kFullscreenScrollThreshold10, nullptr},
-        {"20px", kFullscreenScrollThreshold20, nullptr}};
-
 constexpr FeatureEntry::FeatureParam kAnimatedDBPInFREWithActionButtons[] = {
     {first_run::kAnimatedDefaultBrowserPromoInFREExperimentType, "0"}};
 constexpr FeatureEntry::FeatureParam kAnimatedDBPInFREWithShowMeHow[] = {
@@ -1711,12 +1684,6 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flag_descriptions::kFullscreenSmoothScrollingName,
      flag_descriptions::kFullscreenSmoothScrollingDescription, flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(web::features::kSmoothScrollingDefault)},
-    {"fullscreen-scroll-threshold",
-     flag_descriptions::kFullscreenScrollThresholdName,
-     flag_descriptions::kFullscreenScrollThresholdDescription, flags_ui::kOsIos,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(web::features::kFullscreenScrollThreshold,
-                                    kFullscreenScrollThresholdVariations,
-                                    "FullscreenScrollThreshold")},
     {"webframe-alternative-javascript-evaluation",
      flag_descriptions::kWebFrameAlternativeJavaScriptEvaluationName,
      flag_descriptions::kWebFrameAlternativeJavaScriptEvaluationDescription,
@@ -2052,15 +2019,6 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      FEATURE_WITH_PARAMS_VALUE_TYPE(first_run::kFREAblation,
                                     kFREAblationVariations,
                                     "FREAblation")},
-    {"fullscreen-transition-speed",
-     flag_descriptions::kFullscreenTransitionSpeedName,
-     flag_descriptions::kFullscreenTransitionSpeedDescription, flags_ui::kOsIos,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(kFullscreenTransitionSpeed,
-                                    kFullscreenTransitionVariations,
-                                    "IOSFullscreenTransitionSpeed")},
-    {"refactor-toolbars-size", flag_descriptions::kRefactorToolbarsSizeName,
-     flag_descriptions::kRefactorToolbarsSizeDescription, flags_ui::kOsIos,
-     FEATURE_VALUE_TYPE(kRefactorToolbarsSize)},
     {"ios-best-features-screen",
      flag_descriptions::kBestFeaturesScreenInFirstRunName,
      flag_descriptions::kBestFeaturesScreenInFirstRunDescription,

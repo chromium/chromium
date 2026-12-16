@@ -12309,42 +12309,6 @@
             ]
         }
     ],
-    "IOSFullscreenScrollThreshold": [
-        {
-            "platforms": [
-                "ios"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled10",
-                    "params": {
-                        "fullscreen_scroll_threshold_amount": "10"
-                    },
-                    "enable_features": [
-                        "FullscreenScrollThreshold"
-                    ]
-                }
-            ]
-        }
-    ],
-    "IOSFullscreenTransitionSpeed": [
-        {
-            "platforms": [
-                "ios"
-            ],
-            "experiments": [
-                {
-                    "name": "EnabledSlowSpeed",
-                    "params": {
-                        "FullscreenTransitionSpeed": "0"
-                    },
-                    "enable_features": [
-                        "FullscreenTransitionSpeed"
-                    ]
-                }
-            ]
-        }
-    ],
     "IOSGRPC": [
         {
             "platforms": [

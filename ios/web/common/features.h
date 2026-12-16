@@ -63,10 +63,6 @@ BASE_DECLARE_FEATURE(kSmoothScrollingUseDelegate);
 // experiment.
 bool ShouldUseBroadcasterForSmoothScrolling();
 
-// Feature flag to enable a scroll threshold before entering or exiting
-// fullscreen.
-BASE_DECLARE_FEATURE(kFullscreenScrollThreshold);
-
 // Feature flag that force the use of the synthesized native WKWebView
 // session instead of the (maybe inexistent) saved native session. The
 // purpose of this flag it to allow to testing this code path.
@@ -94,14 +90,6 @@ BASE_DECLARE_FEATURE(kLogCrWebJavaScriptErrors);
 
 // When enabled, JavaScript errors will crash the application.
 BASE_DECLARE_FEATURE(kAssertOnJavaScriptErrors);
-
-// A flag parameter to set the number of pixels to use as the threshold.
-inline constexpr char kFullscreenScrollThresholdAmount[] =
-    "fullscreen_scroll_threshold_amount";
-
-// Returns true if SmoothScrollingDefault is disabled and
-// FullscreenScrollThreshold is enabled.
-bool IsFullscreenScrollThresholdEnabled();
 
 // When true, an option to enable Web Inspector should be present in Settings.
 bool IsWebInspectorSupportEnabled();

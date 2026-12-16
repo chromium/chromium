@@ -19,7 +19,6 @@
 #import "ios/chrome/browser/shared/public/commands/reader_mode_options_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/fullscreen/toolbars_size_browser_agent.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -62,9 +61,6 @@ class BrowserContentCoordinatorTest : public PlatformTest {
         startDispatchingToTarget:mocked_reader_mode_handler_
                      forProtocol:@protocol(ReaderModeCommands)];
 
-    // FullscreenController depends on ToolbarsSizeBrowserAgent, so the agent
-    // must be created first. Please maintain this order.
-    ToolbarsSizeBrowserAgent::CreateForBrowser(browser_.get());
   }
 
   BrowserContentCoordinator* CreateAndStartCoordinator() {

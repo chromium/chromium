@@ -375,28 +375,6 @@ bool IsIOSExpandedTipsEnabled();
 
 // Returns whether `kIOSReactivationNotifications` is enabled.
 
-extern const char kFullscreenTransitionSlower[];
-extern const char kFullscreenTransitionDefaultSpeed[];
-extern const char kFullscreenTransitionFaster[];
-extern const char kFullscreenTransitionSpeedParam[];
-
-enum class FullscreenTransitionSpeed {
-  kSlower = 0,
-  kFaster = 1,
-};
-
-FullscreenTransitionSpeed FullscreenTransitionSpeedParam();
-
-bool IsFullscreenTransitionSpeedSet();
-
-// Feature flag to changes the speed of the transition to fullscreen.
-BASE_DECLARE_FEATURE(kFullscreenTransitionSpeed);
-
-// Feature flag for switching the toolbar UI to an observer-based architecture.
-BASE_DECLARE_FEATURE(kRefactorToolbarsSize);
-
-bool IsRefactorToolbarsSize();
-
 // Feature that disables all IPH messages.
 BASE_DECLARE_FEATURE(kIPHAblation);
 

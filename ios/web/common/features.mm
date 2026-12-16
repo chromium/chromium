@@ -56,8 +56,6 @@ bool ShouldUseBroadcasterForSmoothScrolling() {
          !base::FeatureList::IsEnabled(kSmoothScrollingUseDelegate);
 }
 
-BASE_FEATURE(kFullscreenScrollThreshold, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // This feature will always be disabled and will only be enabled by tests.
 BASE_FEATURE(kForceSynthesizedRestoreSession,
              base::FEATURE_DISABLED_BY_DEFAULT);
@@ -78,11 +76,6 @@ BASE_FEATURE(kRestoreWKWebViewEditMenuHandler,
 BASE_FEATURE(kLogCrWebJavaScriptErrors, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kAssertOnJavaScriptErrors, base::FEATURE_DISABLED_BY_DEFAULT);
-
-bool IsFullscreenScrollThresholdEnabled() {
-  return !base::FeatureList::IsEnabled(kSmoothScrollingDefault) &&
-         base::FeatureList::IsEnabled(kFullscreenScrollThreshold);
-}
 
 bool IsWebInspectorSupportEnabled() {
   if (@available(iOS 16.4, *)) {

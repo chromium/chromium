@@ -63,7 +63,6 @@
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/toolbar/coordinator/buttons/toolbar_buttons_mediator.h"
 #import "ios/chrome/browser/toolbar/coordinator/toolbar_mediator.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/fullscreen/toolbars_size_browser_agent.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/legacy_toolbar_mediator.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_type.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_utils.h"
@@ -269,8 +268,6 @@ class MainToolbarCoordinatorTest : public PlatformTest {
     OmniboxFocusBrowserAgent::CreateForBrowser(browser);
     AutocompleteBrowserAgent::CreateForBrowser(browser);
     WebNavigationBrowserAgent::CreateForBrowser(browser);
-    // FullscreenController depends on ToolbarsSizeBrowserAgent, so the agent
-    ToolbarsSizeBrowserAgent::CreateForBrowser(browser);
     FullscreenBrowserAgent::CreateForBrowser(browser);
   }
 

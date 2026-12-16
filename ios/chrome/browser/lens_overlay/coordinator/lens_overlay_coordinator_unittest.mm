@@ -65,7 +65,6 @@
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/browser/tab_insertion/model/tab_insertion_browser_agent.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/fullscreen/toolbars_size_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_state_delegate_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
@@ -164,9 +163,6 @@ class LensOverlayCoordinatorTest : public PlatformTest {
     TabInsertionBrowserAgent::CreateForBrowser(browser);
     WebStateDelegateBrowserAgent::CreateForBrowser(browser);
     OmniboxFocusBrowserAgent::CreateForBrowser(browser);
-    // FullscreenController depends on ToolbarsSizeBrowserAgent, so the agent
-    // must be created first. Please maintain this order.
-    ToolbarsSizeBrowserAgent::CreateForBrowser(browser);
     FullscreenBrowserAgent::CreateForBrowser(browser);
 
     // LensOverlayCoordinator

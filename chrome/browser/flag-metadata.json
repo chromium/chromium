@@ -5352,22 +5352,12 @@
     "expiry_milestone": 163
   },
   {
-    "name": "fullscreen-scroll-threshold",
-    "owners": [ "scottyoder@google.com", "alionadangla@chromium.org", "bling-flags@google.com" ],
-    "expiry_milestone": 145
-  },
-  {
     "name": "fullscreen-signin-mediator-state-machine",
     "owners": [
       "crowleso@google.com",
       "chrome-signin-mobile-team@google.com"
     ],
     "expiry_milestone": 165
-  },
-  {
-    "name": "fullscreen-transition-speed",
-    "owners": [ "prasanaa@google.com", "alionadangla@chromium.org", "bling-flags@google.com" ],
-    "expiry_milestone": 155
   },
   {
     "name": "fullscreen-viewport-adjustment-experiment",
@@ -8452,11 +8442,6 @@
     "name" : "refactor-min-width-context-override",
     "owners": [ "skavuluru@google.com", "clank-large-form-factors@google.com" ],
     "expiry_milestone" : 145
-  },
-  {
-    "name": "refactor-toolbars-size",
-    "owners": [ "prasanaa@google.com", "alionadangla@chromium.org" ],
-    "expiry_milestone": 150
   },
   {
     "name": "refresh-feed-on-start",

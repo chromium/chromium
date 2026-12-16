@@ -401,35 +401,6 @@ bool IsIOSExpandedTipsEnabled() {
   return base::FeatureList::IsEnabled(kIOSExpandedTips);
 }
 
-const char kFullscreenTransitionSlower[] = "SlowFullscreenTransitionSpeed";
-const char kFullscreenTransitionDefaultSpeed[] =
-    "MediumFullscreenTransitionSpeed";
-const char kFullscreenTransitionFaster[] = "FastFullscreenTransitionSpeed";
-const char kFullscreenTransitionSpeedParam[] = "FullscreenTransitionSpeed";
-
-BASE_FEATURE_PARAM(int,
-                   kFullscreenTransitionSpeedFeatureParam,
-                   &kFullscreenTransitionSpeed,
-                   kFullscreenTransitionSpeedParam,
-                   1);
-
-bool IsFullscreenTransitionSpeedSet() {
-  return base::FeatureList::IsEnabled(kFullscreenTransitionSpeed);
-}
-
-FullscreenTransitionSpeed FullscreenTransitionSpeedParam() {
-  return static_cast<FullscreenTransitionSpeed>(
-      kFullscreenTransitionSpeedFeatureParam.Get());
-}
-
-BASE_FEATURE(kFullscreenTransitionSpeed, base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kRefactorToolbarsSize, base::FEATURE_DISABLED_BY_DEFAULT);
-
-bool IsRefactorToolbarsSize() {
-  return base::FeatureList::IsEnabled(kRefactorToolbarsSize);
-}
-
 BASE_FEATURE(kIPHAblation, base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool IsIPHAblationEnabled() {
