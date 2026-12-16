@@ -2114,7 +2114,7 @@ xsltAddTemplate(xsltStylesheetPtr style, xsltTemplatePtr cur,
 	    pat->mode = xmlDictLookup(style->dict, mode, -1);
 	if (modeURI != NULL)
 	    pat->modeURI = xmlDictLookup(style->dict, modeURI, -1);
-	if (priority != XSLT_PAT_NO_PRIORITY)
+	if ((priority != XSLT_PAT_NO_PRIORITY) && !xmlXPathIsNaN(priority))
 	    pat->priority = priority;
 
 	/*

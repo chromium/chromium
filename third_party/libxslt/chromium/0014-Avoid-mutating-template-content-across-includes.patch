@@ -1,0 +1,129 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Emmanuele Bassi <ebassi@igalia.com>
+Date: Sat, 17 Oct 2026 00:00:00 +0000
+Subject: [PATCH] Avoid mutating template content across includes
+
+Skip re-processing template content when `style->nopreproc` is set on an
+already-preprocessed included stylesheet, resolve `style->defaultAlias`
+on the output element in `xsltShallowCopyElem` instead of overwriting
+`cur->ns` on the stylesheet node during compilation, and ignore `NaN`
+values when parsing template priorities.
+
+Bug: 573566109
+---
+ libxslt/pattern.c   |  2 +-
+ libxslt/transform.c | 20 +++++++++++++++++---
+ libxslt/xslt.c      | 12 +++++-------
+ 3 files changed, 23 insertions(+), 11 deletions(-)
+
+diff --git a/libxslt/pattern.c b/libxslt/pattern.c
+index 581f17919fe3a..c5c3db68e3f73 100644
+--- a/libxslt/pattern.c
++++ b/libxslt/pattern.c
+@@ -2093,7 +2093,7 @@ xsltAddTemplate(xsltStylesheetPtr style, xsltTemplatePtr cur,
+ 	    pat->mode = xmlDictLookup(style->dict, mode, -1);
+ 	if (modeURI != NULL)
+ 	    pat->modeURI = xmlDictLookup(style->dict, modeURI, -1);
+-	if (priority != XSLT_PAT_NO_PRIORITY)
++	if ((priority != XSLT_PAT_NO_PRIORITY) && !xmlXPathIsNaN(priority))
+ 	    pat->priority = priority;
+ 
+ 	/*
+diff --git a/libxslt/transform.c b/libxslt/transform.c
+index 7e00995d87145..76bf76656dc2e 100644
+--- a/libxslt/transform.c
++++ b/libxslt/transform.c
+@@ -1351,6 +1351,8 @@ xsltShallowCopyElem(xsltTransformContextPtr ctxt, xmlNodePtr node,
+         }
+ 
+ 	if (node->type == XML_ELEMENT_NODE) {
++	    xmlNsPtr ns = node->ns;
++
+ 	    /*
+ 	     * Add namespaces as they are needed
+ 	     */
+@@ -1365,6 +1367,18 @@ xsltShallowCopyElem(xsltTransformContextPtr ctxt, xmlNodePtr node,
+ 		    xsltCopyNamespaceListInternal(copy, node->nsDef);
+ 	    }
+ 
++	    if ((ns == NULL) && isLRE && (ctxt != NULL)) {
++		xsltStylesheetPtr style = ctxt->style;
++		while (style != NULL) {
++		    if (style->defaultAlias != NULL) {
++			ns = xmlSearchNsByHref(node->doc, node,
++			    style->defaultAlias);
++			break;
++		    }
++		    style = xsltNextImport(style);
++		}
++	    }
++
+ 	    /*
+ 	    * URGENT TODO: The problem with this is that it does not
+ 	    *  copy over all namespace nodes in scope.
+@@ -1372,17 +1386,17 @@ xsltShallowCopyElem(xsltTransformContextPtr ctxt, xmlNodePtr node,
+ 	    *  use the xmlGetNsList(), for every single node; this is
+ 	    *  also done in xsltCopyTree(), but only for the top node.
+ 	    */
+-	    if (node->ns != NULL) {
++	    if (ns != NULL) {
+ 		if (isLRE) {
+ 		    /*
+ 		    * REVISIT TODO: Since the non-refactored code still does
+ 		    *  ns-aliasing, we need to call xsltGetNamespace() here.
+ 		    *  Remove this when ready.
+ 		    */
+-		    copy->ns = xsltGetNamespace(ctxt, node, node->ns, copy);
++		    copy->ns = xsltGetNamespace(ctxt, node, ns, copy);
+ 		} else {
+ 		    copy->ns = xsltGetSpecialNamespace(ctxt,
+-			node, node->ns->href, node->ns->prefix, copy);
++			node, ns->href, ns->prefix, copy);
+ 
+ 		}
+ 	    } else if ((insert->type == XML_ELEMENT_NODE) &&
+diff --git a/libxslt/xslt.c b/libxslt/xslt.c
+index 594696199b658..ceca5b0f06555 100644
+--- a/libxslt/xslt.c
++++ b/libxslt/xslt.c
+@@ -4904,7 +4904,7 @@ void
+ xsltParseTemplateContent(xsltStylesheetPtr style, xmlNodePtr templ) {
+     xmlNodePtr cur, delete;
+ 
+-    if ((style == NULL) || (templ == NULL) ||
++    if ((style == NULL) || (style->nopreproc) || (templ == NULL) ||
+         (templ->type == XML_NAMESPACE_DECL)) return;
+ 
+     /*
+@@ -5034,10 +5034,6 @@ xsltParseTemplateContent(xsltStylesheetPtr style, xmlNodePtr templ) {
+ 	     * This is an element which will be output as part of the
+ 	     * template exectution, precompile AVT if found.
+ 	     */
+-	    if ((cur->ns == NULL) && (style->defaultAlias != NULL)) {
+-		cur->ns = xmlSearchNsByHref(cur->doc, cur,
+-			style->defaultAlias);
+-	    }
+ 	    if (cur->properties != NULL) {
+ 	        xmlAttrPtr attr = cur->properties;
+ 
+@@ -5300,7 +5296,8 @@ xsltParseXSLTTemplate(xsltCompilerCtxtPtr cctxt, xmlNodePtr templNode) {
+     prop = xmlGetNsProp(templNode, (const xmlChar *)"priority", NULL);
+     if (prop != NULL) {
+ 	priority = xmlXPathStringEvalNumber(prop);
+-	templ->priority = (float) priority;
++	if (!xmlXPathIsNaN(priority))
++	    templ->priority = (float) priority;
+ 	xmlFree(prop);
+ 	prop = NULL;
+     }
+@@ -5462,7 +5459,8 @@ xsltParseStylesheetTemplate(xsltStylesheetPtr style, xmlNodePtr template) {
+     prop = xmlGetNsProp(template, (const xmlChar *)"priority", NULL);
+     if (prop != NULL) {
+ 	priority = xmlXPathStringEvalNumber(prop);
+-	ret->priority = (float) priority;
++	if (!xmlXPathIsNaN(priority))
++	    ret->priority = (float) priority;
+ 	xmlFree(prop);
+     }
+ 
+-- 
