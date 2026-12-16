@@ -21623,6 +21623,27 @@
             ]
         }
     ],
+    "V8DictPropertyConstFolding": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "android_webview",
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261216",
+                    "enable_features": [
+                        "V8Flag_dict_property_const_folding"
+                    ]
+                }
+            ]
+        }
+    ],
     "V8FastNullProtoLiterals": [
         {
             "platforms": [
