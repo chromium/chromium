@@ -9,6 +9,7 @@
 #include <optional>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/new_tab_page/modules/chrome_shortcuts/chrome_shortcuts.mojom.h"
@@ -42,17 +43,25 @@ class ChromeShortcutsPageHandler
 
   // ntp::chrome_shortcuts::mojom::PageHandler:
   void GetShortcuts(GetShortcutsCallback callback) override;
+  void SetEnabledShortcuts(
+      const std::vector<ntp::chrome_shortcuts::mojom::ChromeShortcutType>&
+          types,
+      SetEnabledShortcutsCallback callback) override;
+  void ResetShortcuts(ResetShortcutsCallback callback) override;
   void OpenShortcut(
       ntp::chrome_shortcuts::mojom::ChromeShortcutType type) override;
 
  private:
-  std::vector<ntp::chrome_shortcuts::mojom::ChromeShortcutType>
+  std::vector<ntp::chrome_shortcuts::mojom::ChromeShortcutPtr> BuildShortcuts()
+      const;
+  base::flat_set<ntp::chrome_shortcuts::mojom::ChromeShortcutType>
   GetEnabledShortcutTypes() const;
   std::optional<uint32_t> GetItemCountForShortcut(
       ntp::chrome_shortcuts::mojom::ChromeShortcutType type) const;
   std::optional<uint32_t> GetBookmarkCount() const;
   std::optional<uint32_t> GetReadingListUnreadCount() const;
   std::optional<uint32_t> GetRecentTabsCount() const;
+  std::optional<uint32_t> GetDownloadsCount() const;
 
   const raw_ptr<content::WebContents> web_contents_;
   const raw_ptr<Profile> profile_;

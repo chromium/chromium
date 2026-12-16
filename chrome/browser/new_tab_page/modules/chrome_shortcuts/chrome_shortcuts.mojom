@@ -10,25 +10,41 @@ enum ChromeShortcutType {
   kReadingList,
   kRecentTabs,
   kHistory,
+  kDownloads,
+  kPasswords,
 };
 
-// Represents a single Chrome shortcut tile displayed in the widget.
+// Represents a single Chrome shortcut destination managed by the widget.
 struct ChromeShortcut {
   ChromeShortcutType type;
 
-  // Localized display label for the shortcut tile.
+  // Localized display label for the shortcut.
   string title;
 
   // Number of items currently in this destination (for example, saved
-  // bookmarks, unread reading list entries, or recently closed tabs), if
-  // applicable and available.
+  // bookmarks, unread reading list entries, recently closed tabs, or
+  // downloads), if applicable and available.
   uint32? item_count;
+
+  // Whether this shortcut is currently enabled for display in the widget.
+  bool enabled;
 };
 
 // Browser-side handler for requests from the Chrome Shortcuts NTP widget.
 interface PageHandler {
-  // Returns the ordered list of enabled shortcuts to display in the widget.
+  // Returns all supported shortcuts in display order, including whether each
+  // shortcut is currently enabled.
   GetShortcuts() => (array<ChromeShortcut> shortcuts);
+
+  // Persists `types` as the set of enabled shortcuts and returns the updated
+  // list of all shortcuts. Requests containing no valid shortcut types are
+  // ignored so at least one shortcut always remains enabled.
+  SetEnabledShortcuts(array<ChromeShortcutType> types)
+      => (array<ChromeShortcut> shortcuts);
+
+  // Restores the default set of enabled shortcuts and returns the updated list
+  // of all shortcuts.
+  ResetShortcuts() => (array<ChromeShortcut> shortcuts);
 
   // Opens the Chrome destination corresponding to `type`.
   OpenShortcut(ChromeShortcutType type);

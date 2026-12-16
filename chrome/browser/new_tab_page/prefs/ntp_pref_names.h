@@ -104,6 +104,11 @@ inline constexpr char kNtpFocusModeEnabled[] = "ntp.focus_mode_enabled";
 inline constexpr char kNtpWidgetPlatformBrowseWidgetsDismissed[] =
     "ntp.widget_platform_browse_widgets_dismissed";
 
+// Ordered list of enabled shortcut keys (e.g. "bookmarks", "downloads")
+// displayed in the Chrome Shortcuts NTP widget. Empty means default shortcuts.
+inline constexpr char kNtpChromeShortcutsEnabledTypes[] =
+    "ntp.chrome_shortcuts_enabled_types";
+
 #if BUILDFLAG(IS_ANDROID)
 // Boolean that is true once the NTP content suggestions surface has been shown,
 // so the first-time user action is only recorded once. Migrated from the

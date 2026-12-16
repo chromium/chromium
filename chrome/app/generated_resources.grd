@@ -8633,6 +8633,18 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_MODULES_CHROME_SHORTCUTS_HISTORY" desc="Label for the History tile in the Chrome shortcuts module on the New Tab Page.">
         History
       </message>
+      <message name="IDS_NTP_MODULES_CHROME_SHORTCUTS_DOWNLOADS" desc="Label for the Downloads tile in the Chrome shortcuts module on the New Tab Page.">
+        Downloads
+      </message>
+      <message name="IDS_NTP_MODULES_CHROME_SHORTCUTS_PASSWORDS" desc="Label for the Passwords tile in the Chrome shortcuts module on the New Tab Page.">
+        Passwords
+      </message>
+      <message name="IDS_NTP_MODULES_CHROME_SHORTCUTS_EDIT" desc="Label for the button and dialog title that let the user choose which shortcuts appear in the Chrome shortcuts module on the New Tab Page.">
+        Edit shortcuts
+      </message>
+      <message name="IDS_NTP_MODULES_CHROME_SHORTCUTS_RESET" desc="Label for the button in the Chrome shortcuts edit dialog that restores the default shortcuts.">
+        Reset
+      </message>
 
       <!-- NTP Widget Platform Sign-in Prompts -->
       <message name="IDS_NTP_WIDGET_SIGN_IN_BUTTON" desc="Label for the action button on signed-out New Tab Page widget cards that opens Chrome sign-in.">

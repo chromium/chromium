@@ -4,17 +4,23 @@
 
 #include "chrome/browser/new_tab_page/modules/chrome_shortcuts/chrome_shortcuts_page_handler.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "base/containers/flat_set.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/values.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
+#include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/reading_list/reading_list_model_factory.h"
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
@@ -28,17 +34,73 @@
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/browser/bookmark_node_iterator.h"
+#include "components/download/public/common/download_item.h"
+#include "components/prefs/pref_service.h"
 #include "components/reading_list/core/reading_list_model.h"
 #include "components/sessions/core/tab_restore_service.h"
 #include "components/sessions/core/tab_restore_types.h"
+#include "content/public/browser/download_manager.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "url/gurl.h"
 
 namespace {
 
 using ntp::chrome_shortcuts::mojom::ChromeShortcut;
 using ntp::chrome_shortcuts::mojom::ChromeShortcutPtr;
 using ntp::chrome_shortcuts::mojom::ChromeShortcutType;
+
+constexpr std::array<ChromeShortcutType, 6> kAllShortcutTypes = {
+    ChromeShortcutType::kBookmarks,  ChromeShortcutType::kReadingList,
+    ChromeShortcutType::kRecentTabs, ChromeShortcutType::kHistory,
+    ChromeShortcutType::kDownloads,  ChromeShortcutType::kPasswords,
+};
+
+constexpr std::array<ChromeShortcutType, 4> kDefaultShortcutTypes = {
+    ChromeShortcutType::kBookmarks,
+    ChromeShortcutType::kReadingList,
+    ChromeShortcutType::kRecentTabs,
+    ChromeShortcutType::kHistory,
+};
+
+std::string_view ShortcutTypeToPrefKey(ChromeShortcutType type) {
+  switch (type) {
+    case ChromeShortcutType::kBookmarks:
+      return "bookmarks";
+    case ChromeShortcutType::kReadingList:
+      return "reading_list";
+    case ChromeShortcutType::kRecentTabs:
+      return "recent_tabs";
+    case ChromeShortcutType::kHistory:
+      return "history";
+    case ChromeShortcutType::kDownloads:
+      return "downloads";
+    case ChromeShortcutType::kPasswords:
+      return "passwords";
+  }
+}
+
+std::optional<ChromeShortcutType> PrefKeyToShortcutType(std::string_view key) {
+  if (key == "bookmarks") {
+    return ChromeShortcutType::kBookmarks;
+  }
+  if (key == "reading_list") {
+    return ChromeShortcutType::kReadingList;
+  }
+  if (key == "recent_tabs") {
+    return ChromeShortcutType::kRecentTabs;
+  }
+  if (key == "history") {
+    return ChromeShortcutType::kHistory;
+  }
+  if (key == "downloads") {
+    return ChromeShortcutType::kDownloads;
+  }
+  if (key == "passwords") {
+    return ChromeShortcutType::kPasswords;
+  }
+  return std::nullopt;
+}
 
 std::string GetShortcutTitle(ChromeShortcutType type) {
   switch (type) {
@@ -53,6 +115,12 @@ std::string GetShortcutTitle(ChromeShortcutType type) {
           IDS_NTP_MODULES_CHROME_SHORTCUTS_RECENT_TABS);
     case ChromeShortcutType::kHistory:
       return l10n_util::GetStringUTF8(IDS_NTP_MODULES_CHROME_SHORTCUTS_HISTORY);
+    case ChromeShortcutType::kDownloads:
+      return l10n_util::GetStringUTF8(
+          IDS_NTP_MODULES_CHROME_SHORTCUTS_DOWNLOADS);
+    case ChromeShortcutType::kPasswords:
+      return l10n_util::GetStringUTF8(
+          IDS_NTP_MODULES_CHROME_SHORTCUTS_PASSWORDS);
   }
 }
 
@@ -68,6 +136,12 @@ void DefaultOpenChromePage(BrowserWindowInterface* browser_window_interface,
       break;
     case ChromeShortcutType::kHistory:
       chrome::ShowHistory(browser_window_interface);
+      break;
+    case ChromeShortcutType::kDownloads:
+      chrome::ShowDownloads(browser_window_interface);
+      break;
+    case ChromeShortcutType::kPasswords:
+      chrome::ShowPasswordManager(browser_window_interface);
       break;
     case ChromeShortcutType::kReadingList:
       NOTREACHED();
@@ -92,15 +166,37 @@ ChromeShortcutsPageHandler::ChromeShortcutsPageHandler(
 ChromeShortcutsPageHandler::~ChromeShortcutsPageHandler() = default;
 
 void ChromeShortcutsPageHandler::GetShortcuts(GetShortcutsCallback callback) {
-  const std::vector<ChromeShortcutType> enabled_types =
-      GetEnabledShortcutTypes();
-  std::vector<ChromeShortcutPtr> shortcuts;
-  shortcuts.reserve(enabled_types.size());
-  for (ChromeShortcutType type : enabled_types) {
-    shortcuts.push_back(ChromeShortcut::New(type, GetShortcutTitle(type),
-                                            GetItemCountForShortcut(type)));
+  std::move(callback).Run(BuildShortcuts());
+}
+
+void ChromeShortcutsPageHandler::SetEnabledShortcuts(
+    const std::vector<ChromeShortcutType>& types,
+    SetEnabledShortcutsCallback callback) {
+  const base::flat_set<ChromeShortcutType> requested(types.begin(),
+                                                     types.end());
+  if (!requested.empty()) {
+    base::ListValue pref_list;
+    for (ChromeShortcutType type : kAllShortcutTypes) {
+      if (requested.contains(type)) {
+        pref_list.Append(ShortcutTypeToPrefKey(type));
+      }
+    }
+    if (!pref_list.empty()) {
+      if (PrefService* prefs = profile_->GetPrefs()) {
+        prefs->SetList(ntp_prefs::kNtpChromeShortcutsEnabledTypes,
+                       std::move(pref_list));
+      }
+    }
   }
-  std::move(callback).Run(std::move(shortcuts));
+  std::move(callback).Run(BuildShortcuts());
+}
+
+void ChromeShortcutsPageHandler::ResetShortcuts(
+    ResetShortcutsCallback callback) {
+  if (PrefService* prefs = profile_->GetPrefs()) {
+    prefs->ClearPref(ntp_prefs::kNtpChromeShortcutsEnabledTypes);
+  }
+  std::move(callback).Run(BuildShortcuts());
 }
 
 void ChromeShortcutsPageHandler::OpenShortcut(ChromeShortcutType type) {
@@ -114,6 +210,8 @@ void ChromeShortcutsPageHandler::OpenShortcut(ChromeShortcutType type) {
     case ChromeShortcutType::kBookmarks:
     case ChromeShortcutType::kRecentTabs:
     case ChromeShortcutType::kHistory:
+    case ChromeShortcutType::kDownloads:
+    case ChromeShortcutType::kPasswords:
       open_chrome_page_callback_.Run(browser_window_interface, type);
       break;
     case ChromeShortcutType::kReadingList:
@@ -125,16 +223,42 @@ void ChromeShortcutsPageHandler::OpenShortcut(ChromeShortcutType type) {
   }
 }
 
-std::vector<ChromeShortcutType>
+std::vector<ChromeShortcutPtr> ChromeShortcutsPageHandler::BuildShortcuts()
+    const {
+  const base::flat_set<ChromeShortcutType> enabled_types =
+      GetEnabledShortcutTypes();
+  std::vector<ChromeShortcutPtr> shortcuts;
+  shortcuts.reserve(kAllShortcutTypes.size());
+  for (ChromeShortcutType type : kAllShortcutTypes) {
+    const bool enabled = enabled_types.contains(type);
+    shortcuts.push_back(ChromeShortcut::New(
+        type, GetShortcutTitle(type),
+        enabled ? GetItemCountForShortcut(type) : std::nullopt, enabled));
+  }
+  return shortcuts;
+}
+
+base::flat_set<ChromeShortcutType>
 ChromeShortcutsPageHandler::GetEnabledShortcutTypes() const {
-  // Default ordered set of shortcuts. Will be backed by a user pref once
-  // shortcut customization is supported.
-  return {
-      ChromeShortcutType::kBookmarks,
-      ChromeShortcutType::kReadingList,
-      ChromeShortcutType::kRecentTabs,
-      ChromeShortcutType::kHistory,
-  };
+  if (PrefService* prefs = profile_->GetPrefs()) {
+    const base::ListValue& stored =
+        prefs->GetList(ntp_prefs::kNtpChromeShortcutsEnabledTypes);
+    base::flat_set<ChromeShortcutType> enabled_types;
+    for (const base::Value& value : stored) {
+      if (!value.is_string()) {
+        continue;
+      }
+      if (std::optional<ChromeShortcutType> type =
+              PrefKeyToShortcutType(value.GetString())) {
+        enabled_types.insert(*type);
+      }
+    }
+    if (!enabled_types.empty()) {
+      return enabled_types;
+    }
+  }
+  return base::flat_set<ChromeShortcutType>(kDefaultShortcutTypes.begin(),
+                                            kDefaultShortcutTypes.end());
 }
 
 std::optional<uint32_t> ChromeShortcutsPageHandler::GetItemCountForShortcut(
@@ -146,7 +270,10 @@ std::optional<uint32_t> ChromeShortcutsPageHandler::GetItemCountForShortcut(
       return GetReadingListUnreadCount();
     case ChromeShortcutType::kRecentTabs:
       return GetRecentTabsCount();
+    case ChromeShortcutType::kDownloads:
+      return GetDownloadsCount();
     case ChromeShortcutType::kHistory:
+    case ChromeShortcutType::kPasswords:
       return std::nullopt;
   }
 }
@@ -206,6 +333,31 @@ std::optional<uint32_t> ChromeShortcutsPageHandler::GetRecentTabsCount() const {
                      .tabs.size();
         break;
     }
+  }
+  return base::saturated_cast<uint32_t>(count);
+}
+
+std::optional<uint32_t> ChromeShortcutsPageHandler::GetDownloadsCount() const {
+  content::DownloadManager* download_manager = profile_->GetDownloadManager();
+  // Intentionally avoid triggering DownloadCoreService::InitializeHistory()
+  // from the NTP. With kDeferredDownloadHistoryLoading enabled, the count stays
+  // omitted until another downloads surface (such as chrome://downloads or the
+  // download bubble) initializes download history.
+  if (!download_manager || !download_manager->IsManagerInitialized()) {
+    return std::nullopt;
+  }
+
+  content::DownloadManager::DownloadVector downloads;
+  download_manager->GetAllDownloads(&downloads);
+
+  size_t count = 0;
+  for (const download::DownloadItem* item : downloads) {
+    if (!item || item->IsTemporary() || item->IsTransient() ||
+        item->GetFileNameToReportUser().empty() ||
+        item->GetTargetFilePath().empty() || item->GetURL().is_empty()) {
+      continue;
+    }
+    ++count;
   }
   return base::saturated_cast<uint32_t>(count);
 }

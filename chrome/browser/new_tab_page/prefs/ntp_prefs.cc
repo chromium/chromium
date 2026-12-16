@@ -25,6 +25,7 @@ void RegisterProfilePrefs(PrefRegistrySimple* registry) {
   registry->RegisterBooleanPref(kNtpFocusModeEnabled, false);
   registry->RegisterBooleanPref(kNtpWidgetPlatformBrowseWidgetsDismissed,
                                 false);
+  registry->RegisterListPref(kNtpChromeShortcutsEnabledTypes);
 }
 
 void ResetProfilePrefs(PrefService* prefs) {
@@ -37,6 +38,7 @@ void ResetProfilePrefs(PrefService* prefs) {
   prefs->SetInteger(kNtpWidgetOnboardingImpressionCount, 0);
   prefs->SetBoolean(kNtpFocusModeEnabled, false);
   prefs->SetBoolean(kNtpWidgetPlatformBrowseWidgetsDismissed, false);
+  prefs->SetList(kNtpChromeShortcutsEnabledTypes, base::ListValue());
   prefs->SetDict(prefs::kContextMenuAnimationState, base::DictValue());
 }
 

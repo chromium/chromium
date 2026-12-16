@@ -6,8 +6,9 @@ import type {ChromeShortcutsWidgetElement, DisableModuleEvent} from 'chrome://ne
 import {chromeShortcutsDescriptor, ChromeShortcutsProxyImpl, ModuleRegistry} from 'chrome://new-tab-page/lazy_load.js';
 import type {ChromeShortcut} from 'chrome://new-tab-page/new_tab_page.js';
 import {ChromeShortcutsPageHandlerRemote, ChromeShortcutType} from 'chrome://new-tab-page/new_tab_page.js';
+import type {CrCheckboxElement} from 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {TestMock} from 'chrome://webui-test/test_mock.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -16,16 +17,65 @@ import {installMock} from '../../test_support.js';
 suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
   let handler: TestMock<ChromeShortcutsPageHandlerRemote>;
 
-  const DEFAULT_SHORTCUTS: ChromeShortcut[] = [
-    {type: ChromeShortcutType.kBookmarks, title: 'Bookmarks', itemCount: 312},
-    {
-      type: ChromeShortcutType.kReadingList,
-      title: 'Reading list',
-      itemCount: 3,
-    },
-    {type: ChromeShortcutType.kRecentTabs, title: 'Recent tabs', itemCount: 5},
-    {type: ChromeShortcutType.kHistory, title: 'History', itemCount: null},
+  const DEFAULT_ENABLED_TYPES: ChromeShortcutType[] = [
+    ChromeShortcutType.kBookmarks,
+    ChromeShortcutType.kReadingList,
+    ChromeShortcutType.kRecentTabs,
+    ChromeShortcutType.kHistory,
   ];
+
+  const ALL_SHORTCUT_TYPES: ChromeShortcutType[] = [
+    ChromeShortcutType.kBookmarks,
+    ChromeShortcutType.kReadingList,
+    ChromeShortcutType.kRecentTabs,
+    ChromeShortcutType.kHistory,
+    ChromeShortcutType.kDownloads,
+    ChromeShortcutType.kPasswords,
+  ];
+
+  function createAllShortcuts(
+      enabledTypes: ChromeShortcutType[] =
+          DEFAULT_ENABLED_TYPES): ChromeShortcut[] {
+    const enabledSet = new Set(enabledTypes);
+    return [
+      {
+        type: ChromeShortcutType.kBookmarks,
+        title: 'Bookmarks',
+        itemCount: enabledSet.has(ChromeShortcutType.kBookmarks) ? 312 : null,
+        enabled: enabledSet.has(ChromeShortcutType.kBookmarks),
+      },
+      {
+        type: ChromeShortcutType.kReadingList,
+        title: 'Reading list',
+        itemCount: enabledSet.has(ChromeShortcutType.kReadingList) ? 3 : null,
+        enabled: enabledSet.has(ChromeShortcutType.kReadingList),
+      },
+      {
+        type: ChromeShortcutType.kRecentTabs,
+        title: 'Recent tabs',
+        itemCount: enabledSet.has(ChromeShortcutType.kRecentTabs) ? 5 : null,
+        enabled: enabledSet.has(ChromeShortcutType.kRecentTabs),
+      },
+      {
+        type: ChromeShortcutType.kHistory,
+        title: 'History',
+        itemCount: null,
+        enabled: enabledSet.has(ChromeShortcutType.kHistory),
+      },
+      {
+        type: ChromeShortcutType.kDownloads,
+        title: 'Downloads',
+        itemCount: enabledSet.has(ChromeShortcutType.kDownloads) ? 2 : null,
+        enabled: enabledSet.has(ChromeShortcutType.kDownloads),
+      },
+      {
+        type: ChromeShortcutType.kPasswords,
+        title: 'Passwords',
+        itemCount: null,
+        enabled: enabledSet.has(ChromeShortcutType.kPasswords),
+      },
+    ];
+  }
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
@@ -36,11 +86,11 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
   });
 
   async function createChromeShortcutsWidget(
-      shortcuts: ChromeShortcut[] = DEFAULT_SHORTCUTS):
-      Promise<ChromeShortcutsWidgetElement|null> {
+      shortcuts: ChromeShortcut[] =
+          createAllShortcuts()): Promise<ChromeShortcutsWidgetElement|null> {
     handler.setPromiseResolveFor('getShortcuts', {shortcuts});
     const module = await chromeShortcutsDescriptor.initialize(0) as
-        ChromeShortcutsWidgetElement |
+            ChromeShortcutsWidgetElement |
         null;
     if (module) {
       module.style.width = '280px';
@@ -51,7 +101,7 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
     return module;
   }
 
-  test('renders header and Chrome shortcut tiles from browser', async () => {
+  test('renders header, enabled shortcut tiles, and edit button', async () => {
     const module = await createChromeShortcutsWidget();
     assertTrue(!!module);
 
@@ -60,6 +110,10 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
         loadTimeData.getString('modulesChromeShortcutsTitle'),
         module.$.moduleHeader.headerText);
     assertTrue(isVisible(module.$.shortcutsGrid));
+    assertTrue(isVisible(module.$.editShortcutsButton));
+    assertEquals(
+        loadTimeData.getString('modulesChromeShortcutsEdit'),
+        module.$.editShortcutsButton.textContent.trim());
 
     const tiles =
         module.shadowRoot.querySelectorAll<HTMLButtonElement>('.shortcut-tile');
@@ -97,18 +151,54 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
     }
   });
 
-  test('returns null when getShortcuts returns empty list', async () => {
-    const module = await createChromeShortcutsWidget([]);
-    assertFalse(!!module);
+  test('renders Downloads and Passwords when all 6 enabled', async () => {
+    const module = await createChromeShortcutsWidget(
+        createAllShortcuts(ALL_SHORTCUT_TYPES));
+    assertTrue(!!module);
+
+    const tiles =
+        module.shadowRoot.querySelectorAll<HTMLButtonElement>('.shortcut-tile');
+    assertEquals(6, tiles.length);
+
+    const downloadsTile = tiles[4]!;
+    assertEquals(
+        'Downloads',
+        downloadsTile.querySelector('.tile-label')!.textContent.trim());
+    assertEquals(
+        'cr:download',
+        downloadsTile.querySelector('.tile-icon')!.getAttribute('icon'));
+    assertEquals('2', downloadsTile.querySelector('.tile-count')!.textContent);
+    assertEquals('Downloads, 2', downloadsTile.getAttribute('aria-label'));
+
+    const passwordsTile = tiles[5]!;
+    assertEquals(
+        'Passwords',
+        passwordsTile.querySelector('.tile-label')!.textContent.trim());
+    assertEquals(
+        'cr20:password-manager',
+        passwordsTile.querySelector('.tile-icon')!.getAttribute('icon'));
+    assertEquals(null, passwordsTile.querySelector('.tile-count'));
+    assertEquals('Passwords', passwordsTile.getAttribute('aria-label'));
+  });
+
+  test('returns null when getShortcuts has no enabled shortcuts', async () => {
+    assertFalse(!!(await createChromeShortcutsWidget([])));
+    assertFalse(!!(await createChromeShortcutsWidget(createAllShortcuts([]))));
   });
 
   test('renders zero item count and omits null item counts', async () => {
     const module = await createChromeShortcutsWidget([
-      {type: ChromeShortcutType.kBookmarks, title: 'Bookmarks', itemCount: 0},
+      {
+        type: ChromeShortcutType.kBookmarks,
+        title: 'Bookmarks',
+        itemCount: 0,
+        enabled: true,
+      },
       {
         type: ChromeShortcutType.kReadingList,
         title: 'Reading list',
         itemCount: null,
+        enabled: true,
       },
     ]);
     assertTrue(!!module);
@@ -123,27 +213,21 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
   test(
       'clicking each shortcut tile fires usage and opens shortcut',
       async () => {
-        const module = await createChromeShortcutsWidget();
+        const module = await createChromeShortcutsWidget(
+            createAllShortcuts(ALL_SHORTCUT_TYPES));
         assertTrue(!!module);
 
         const tiles = module.shadowRoot.querySelectorAll<HTMLButtonElement>(
             '.shortcut-tile');
-        assertEquals(4, tiles.length);
+        assertEquals(6, tiles.length);
 
-        const expectedTypes = [
-          ChromeShortcutType.kBookmarks,
-          ChromeShortcutType.kReadingList,
-          ChromeShortcutType.kRecentTabs,
-          ChromeShortcutType.kHistory,
-        ];
-
-        for (let i = 0; i < expectedTypes.length; i++) {
+        for (let i = 0; i < ALL_SHORTCUT_TYPES.length; i++) {
           handler.resetResolver('openShortcut');
           const usageFired = eventToPromise('usage', module);
           tiles[i]!.click();
           await usageFired;
           assertEquals(
-              expectedTypes[i], await handler.whenCalled('openShortcut'));
+              ALL_SHORTCUT_TYPES[i], await handler.whenCalled('openShortcut'));
         }
       });
 
@@ -166,12 +250,207 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
   });
 
   test('registers descriptor in module registry', async () => {
-    handler.setPromiseResolveFor('getShortcuts', {shortcuts: DEFAULT_SHORTCUTS});
+    handler.setPromiseResolveFor(
+        'getShortcuts', {shortcuts: createAllShortcuts()});
     const module = await ModuleRegistry.getInstance().initializeModuleById(
         'chrome_shortcuts', 0);
     assertTrue(!!module);
     assertEquals(chromeShortcutsDescriptor, module.descriptor);
     assertEquals(1, module.elements.length);
+  });
+
+  test(
+      'edit shortcuts dialog lists all 6 shortcuts and closes cleanly',
+      async () => {
+        const module = await createChromeShortcutsWidget();
+        assertTrue(!!module);
+
+        assertFalse(module.$.editDialog.open);
+        assertEquals(
+            'false',
+            module.$.editShortcutsButton.getAttribute('aria-expanded'));
+
+        module.$.editShortcutsButton.click();
+        await microtasksFinished();
+
+        assertTrue(module.$.editDialog.open);
+        assertEquals(
+            'true', module.$.editShortcutsButton.getAttribute('aria-expanded'));
+        assertEquals(
+            loadTimeData.getString('modulesChromeShortcutsEdit'),
+            module.shadowRoot.querySelector(
+                                 '#editDialogTitle')!.textContent.trim());
+        // No subtitle paragraph (omitted since only 6 shortcuts exist total).
+        assertEquals(null, module.$.editDialog.querySelector('p'));
+
+        const rows =
+            module.shadowRoot.querySelectorAll<HTMLElement>('.edit-row');
+        assertEquals(6, rows.length);
+        const checkboxes =
+            module.shadowRoot.querySelectorAll<CrCheckboxElement>(
+                '.edit-checkbox');
+        assertEquals(6, checkboxes.length);
+        assertDeepEquals(
+            [true, true, true, true, false, false],
+            Array.from(checkboxes, cb => cb.checked));
+
+        // Pointerdown inside dialog does not bubble out to card drag handler.
+        let parentSawPointerdown = false;
+        module.addEventListener('pointerdown', () => {
+          parentSawPointerdown = true;
+        });
+        module.$.editDialog.dispatchEvent(
+            new PointerEvent('pointerdown', {bubbles: true, composed: true}));
+        assertFalse(parentSawPointerdown);
+
+        // Close via Done button.
+        let whenClosed = eventToPromise('close', module.$.editDialog);
+        module.$.doneButton.click();
+        await whenClosed;
+        await microtasksFinished();
+        assertFalse(module.$.editDialog.open);
+        assertEquals(
+            'false',
+            module.$.editShortcutsButton.getAttribute('aria-expanded'));
+
+        // Re-open and close via backdrop click.
+        module.$.editShortcutsButton.click();
+        await microtasksFinished();
+        assertTrue(module.$.editDialog.open);
+        whenClosed = eventToPromise('close', module.$.editDialog);
+        module.$.editDialog.click();
+        await whenClosed;
+        await microtasksFinished();
+        assertFalse(module.$.editDialog.open);
+      });
+
+  test('anchors edit dialog to widget start edge in LTR and RTL', async () => {
+    const previousDir = document.documentElement.dir;
+    try {
+      const module = await createChromeShortcutsWidget();
+      assertTrue(!!module);
+      module.style.position = 'fixed';
+      module.style.left = '80px';
+      module.style.top = '300px';
+      module.style.width = '500px';
+      module.style.height = '250px';
+      await microtasksFinished();
+
+      // LTR: dialog aligns with widget's left (start) edge.
+      document.documentElement.dir = 'ltr';
+      module.$.editShortcutsButton.click();
+      await microtasksFinished();
+      let hostRect = module.getBoundingClientRect();
+      let dialogRect = module.$.editDialog.getBoundingClientRect();
+      assertEquals(Math.round(hostRect.left), Math.round(dialogRect.left));
+      module.$.editDialog.close();
+      await microtasksFinished();
+
+      // RTL: dialog aligns with widget's right (start) edge, not viewport edge.
+      document.documentElement.dir = 'rtl';
+      module.$.editShortcutsButton.click();
+      await microtasksFinished();
+      hostRect = module.getBoundingClientRect();
+      dialogRect = module.$.editDialog.getBoundingClientRect();
+      assertEquals(Math.round(hostRect.right), Math.round(dialogRect.right));
+      assertEquals(
+          Math.round(hostRect.right - dialogRect.width),
+          Math.round(dialogRect.left));
+      module.$.editDialog.close();
+      await microtasksFinished();
+    } finally {
+      document.documentElement.dir = previousDir;
+    }
+  });
+
+  test(
+      'toggling shortcuts updates tiles live and prevents unchecking the last',
+      async () => {
+        const module = await createChromeShortcutsWidget();
+        assertTrue(!!module);
+
+        module.$.editShortcutsButton.click();
+        await microtasksFinished();
+
+        // Enable Downloads via checkbox click.
+        const fiveEnabled =
+            [...DEFAULT_ENABLED_TYPES, ChromeShortcutType.kDownloads];
+        handler.setPromiseResolveFor(
+            'setEnabledShortcuts',
+            {shortcuts: createAllShortcuts(fiveEnabled)});
+        const checkboxes =
+            module.shadowRoot.querySelectorAll<CrCheckboxElement>(
+                '.edit-checkbox');
+        checkboxes[4]!.click();
+        assertDeepEquals(
+            fiveEnabled, await handler.whenCalled('setEnabledShortcuts'));
+        await microtasksFinished();
+        assertEquals(
+            5, module.shadowRoot.querySelectorAll('.shortcut-tile').length);
+
+        // Enable Passwords via clicking its row.
+        handler.resetResolver('setEnabledShortcuts');
+        handler.setPromiseResolveFor(
+            'setEnabledShortcuts',
+            {shortcuts: createAllShortcuts(ALL_SHORTCUT_TYPES)});
+        const rows =
+            module.shadowRoot.querySelectorAll<HTMLElement>('.edit-row');
+        rows[5]!.click();
+        assertDeepEquals(
+            ALL_SHORTCUT_TYPES,
+            await handler.whenCalled('setEnabledShortcuts'));
+        await microtasksFinished();
+        assertEquals(
+            6, module.shadowRoot.querySelectorAll('.shortcut-tile').length);
+
+        // With only 1 shortcut enabled, that row and checkbox are disabled.
+        module.shortcuts = createAllShortcuts([ChromeShortcutType.kBookmarks]);
+        await microtasksFinished();
+
+        const updatedRows =
+            module.shadowRoot.querySelectorAll<HTMLElement>('.edit-row');
+        const updatedCheckboxes =
+            module.shadowRoot.querySelectorAll<CrCheckboxElement>(
+                '.edit-checkbox');
+        assertTrue(updatedRows[0]!.hasAttribute('disabled'));
+        assertTrue(updatedCheckboxes[0]!.disabled);
+        assertTrue(updatedCheckboxes[0]!.checked);
+        for (let i = 1; i < updatedCheckboxes.length; i++) {
+          assertFalse(updatedRows[i]!.hasAttribute('disabled'));
+          assertFalse(updatedCheckboxes[i]!.disabled);
+        }
+
+        // Attempting to click the last remaining enabled row is a no-op.
+        handler.resetResolver('setEnabledShortcuts');
+        updatedRows[0]!.click();
+        await microtasksFinished();
+        assertEquals(0, handler.getCallCount('setEnabledShortcuts'));
+      });
+
+  test('clicking Reset restores default shortcuts', async () => {
+    const module = await createChromeShortcutsWidget(createAllShortcuts(
+        [ChromeShortcutType.kDownloads, ChromeShortcutType.kPasswords]));
+    assertTrue(!!module);
+    assertEquals(
+        2, module.shadowRoot.querySelectorAll('.shortcut-tile').length);
+
+    module.$.editShortcutsButton.click();
+    await microtasksFinished();
+
+    handler.setPromiseResolveFor(
+        'resetShortcuts', {shortcuts: createAllShortcuts()});
+    module.$.resetButton.click();
+    await handler.whenCalled('resetShortcuts');
+    await microtasksFinished();
+
+    assertTrue(module.$.editDialog.open);
+    assertEquals(
+        4, module.shadowRoot.querySelectorAll('.shortcut-tile').length);
+    const checkboxes =
+        module.shadowRoot.querySelectorAll<CrCheckboxElement>('.edit-checkbox');
+    assertDeepEquals(
+        [true, true, true, true, false, false],
+        Array.from(checkboxes, cb => cb.checked));
   });
 
   test('fits without clipping and adapts grid across resizes', async () => {
@@ -182,7 +461,7 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
     document.body.append(host);
 
     handler.setPromiseResolveFor(
-        'getShortcuts', {shortcuts: DEFAULT_SHORTCUTS});
+        'getShortcuts', {shortcuts: createAllShortcuts()});
     const module = await chromeShortcutsDescriptor.initialize(0) as
         ChromeShortcutsWidgetElement;
     assertTrue(!!module);
@@ -192,8 +471,8 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
     assertEquals('size', getComputedStyle(module).containerType);
     assertEquals('0px', getComputedStyle(module.$.moduleHeader).marginTop);
 
-    const tiles = Array.from(
-        module.shadowRoot.querySelectorAll<HTMLButtonElement>(
+    const tiles =
+        Array.from(module.shadowRoot.querySelectorAll<HTMLButtonElement>(
             '.shortcut-tile'));
     assertEquals(4, tiles.length);
 
@@ -206,11 +485,15 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
     const assertNoClipping = () => {
       const moduleRect = module.getBoundingClientRect();
       const gridRect = module.$.shortcutsGrid.getBoundingClientRect();
+      const footerButtonRect =
+          module.$.editShortcutsButton.getBoundingClientRect();
       assertTrue(module.scrollHeight <= module.clientHeight + 1);
       assertTrue(gridRect.bottom <= moduleRect.bottom + 1);
+      assertTrue(footerButtonRect.bottom <= moduleRect.bottom + 1);
       for (const tile of tiles) {
         const tileRect = tile.getBoundingClientRect();
         assertTrue(tileRect.height > 0);
+        assertTrue(tile.scrollHeight <= tile.clientHeight + 1);
         assertTrue(tileRect.right <= moduleRect.right + 1);
         assertTrue(tileRect.bottom <= moduleRect.bottom + 1);
       }
@@ -271,4 +554,87 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
               module.$.shortcutsGrid.getBoundingClientRect().bottom) <= 2);
     }
   });
+
+  test(
+      'fits 1 and 6 shortcuts without clipping across card sizes', async () => {
+        const host = document.createElement('div');
+        host.style.boxSizing = 'border-box';
+        host.style.display = 'flex';
+        host.style.padding = '16px 16px 10px 16px';
+        document.body.append(host);
+
+        handler.setPromiseResolveFor(
+            'getShortcuts',
+            {shortcuts: createAllShortcuts(ALL_SHORTCUT_TYPES)});
+        const module = await chromeShortcutsDescriptor.initialize(0) as
+            ChromeShortcutsWidgetElement;
+        assertTrue(!!module);
+        host.append(module);
+        await microtasksFinished();
+
+        const setHostSize = async (width: number, height: number) => {
+          host.style.width = `${width}px`;
+          host.style.height = `${height}px`;
+          await microtasksFinished();
+        };
+
+        const assertAllTilesFit = () => {
+          const moduleRect = module.getBoundingClientRect();
+          const footerButtonRect =
+              module.$.editShortcutsButton.getBoundingClientRect();
+          assertTrue(module.scrollHeight <= module.clientHeight + 1);
+          assertTrue(footerButtonRect.bottom <= moduleRect.bottom + 1);
+          const tiles =
+              Array.from(module.shadowRoot.querySelectorAll<HTMLButtonElement>(
+                  '.shortcut-tile'));
+          for (const tile of tiles) {
+            const tileRect = tile.getBoundingClientRect();
+            assertTrue(tileRect.height > 0);
+            assertTrue(tile.scrollHeight <= tile.clientHeight + 1);
+            assertTrue(tileRect.right <= moduleRect.right + 1);
+            assertTrue(tileRect.bottom <= moduleRect.bottom + 1);
+          }
+          return tiles.map(t => t.getBoundingClientRect());
+        };
+
+        // 6 shortcuts in 1x1 (312x276): 2 columns x 3 rows with no clipping.
+        await setHostSize(312, 276);
+        let rects = assertAllTilesFit();
+        assertEquals(6, rects.length);
+        assertEquals(Math.round(rects[0]!.top), Math.round(rects[1]!.top));
+        assertEquals(Math.round(rects[2]!.top), Math.round(rects[3]!.top));
+        assertEquals(Math.round(rects[4]!.top), Math.round(rects[5]!.top));
+
+        // 6 shortcuts in 2x1 (632x276): 3 columns x 2 rows.
+        await setHostSize(632, 276);
+        rects = assertAllTilesFit();
+        assertEquals(Math.round(rects[0]!.top), Math.round(rects[1]!.top));
+        assertEquals(Math.round(rects[0]!.top), Math.round(rects[2]!.top));
+        assertEquals(Math.round(rects[3]!.top), Math.round(rects[4]!.top));
+        assertEquals(Math.round(rects[3]!.top), Math.round(rects[5]!.top));
+        assertTrue(rects[3]!.top > rects[0]!.bottom);
+
+        // 6 shortcuts in 3x1 (952x276): 1 single horizontal row.
+        await setHostSize(952, 276);
+        rects = assertAllTilesFit();
+        for (let i = 1; i < rects.length; i++) {
+          assertEquals(Math.round(rects[0]!.top), Math.round(rects[i]!.top));
+        }
+
+        // 6 shortcuts in 1x2 (312x560) and 2x2 (632x560): no clipping.
+        await setHostSize(312, 560);
+        assertAllTilesFit();
+        await setHostSize(632, 560);
+        assertAllTilesFit();
+
+        // 1 shortcut in 1x1 (312x276): spans full grid width.
+        module.shortcuts = createAllShortcuts([ChromeShortcutType.kBookmarks]);
+        await setHostSize(312, 276);
+        rects = assertAllTilesFit();
+        assertEquals(1, rects.length);
+        assertTrue(
+            Math.abs(
+                rects[0]!.width -
+                module.$.shortcutsGrid.getBoundingClientRect().width) <= 2);
+      });
 });
