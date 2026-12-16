@@ -1664,7 +1664,9 @@ void AuthenticatorCommonImpl::ContinueMakeCredentialAfterIsUvpaaOverrideCheck(
     return;
   }
   is_uvpaa_override_ = is_uvpaa_override;
-  StartMakeCredentialRequest(/*allow_skipping_pin_touch=*/true);
+  StartMakeCredentialRequest(
+      /*allow_skipping_pin_touch=*/base::FeatureList::IsEnabled(
+          device::kWebAuthnAllowSkippingPinTouch));
 }
 
 void AuthenticatorCommonImpl::GetCredential(
@@ -2357,7 +2359,9 @@ void AuthenticatorCommonImpl::ContinueGetAssertionAfterIsUvpaaOverrideCheck(
     return;
   }
   is_uvpaa_override_ = is_uvpaa_override;
-  StartGetAssertionRequest(/*allow_skipping_pin_touch=*/true);
+  StartGetAssertionRequest(
+      /*allow_skipping_pin_touch=*/base::FeatureList::IsEnabled(
+          device::kWebAuthnAllowSkippingPinTouch));
 }
 
 void AuthenticatorCommonImpl::GetClientCapabilities(

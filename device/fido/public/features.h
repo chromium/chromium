@@ -208,6 +208,11 @@ BASE_DECLARE_FEATURE(kWebAuthnGpmPasskeysP384Assert);
 // supported by the authenticator.
 COMPONENT_EXPORT(FIDO_PUBLIC)
 BASE_DECLARE_FEATURE(kWebAuthnCredentialCleanUpAllowed);
+
+// Allows skipping the initial security key touch before prompting for a client
+// PIN when only a single authenticator is active.
+COMPONENT_EXPORT(FIDO_PUBLIC)
+BASE_DECLARE_FEATURE(kWebAuthnAllowSkippingPinTouch);
 }  // namespace device
 
 #endif  // DEVICE_FIDO_PUBLIC_FEATURES_H_

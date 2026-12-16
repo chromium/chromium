@@ -419,19 +419,27 @@ TEST_F(PINAuthenticatorImplTest, MakeCredentialWrongPINFirst) {
 }
 
 TEST_F(PINAuthenticatorImplTest, MakeCredentialSkipPINTouch) {
-  virtual_device_factory_->mutable_state()->pin = kTestPIN;
-  int taps = 0;
-  virtual_device_factory_->mutable_state()->simulate_press_callback =
-      base::BindLambdaForTesting([&](device::VirtualFidoDevice* device) {
-        ++taps;
-        return true;
-      });
-  virtual_device_factory_->mutable_state()->pin_retries =
-      device::kMaxPinRetries;
-  test_client_.expected = {
-      {PINReason::kChallenge, kTestPIN16, device::kMaxPinRetries}};
-  EXPECT_EQ(AuthenticatorMakeCredential().status, AuthenticatorStatus::SUCCESS);
-  EXPECT_EQ(taps, 1);
+  for (const bool allow_skipping_pin_touch : {false, true}) {
+    SCOPED_TRACE(allow_skipping_pin_touch);
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeatureState(
+        device::kWebAuthnAllowSkippingPinTouch, allow_skipping_pin_touch);
+
+    virtual_device_factory_->mutable_state()->pin = kTestPIN;
+    int taps = 0;
+    virtual_device_factory_->mutable_state()->simulate_press_callback =
+        base::BindLambdaForTesting([&](device::VirtualFidoDevice* device) {
+          ++taps;
+          return true;
+        });
+    virtual_device_factory_->mutable_state()->pin_retries =
+        device::kMaxPinRetries;
+    test_client_.expected = {
+        {PINReason::kChallenge, kTestPIN16, device::kMaxPinRetries}};
+    EXPECT_EQ(AuthenticatorMakeCredential().status,
+              AuthenticatorStatus::SUCCESS);
+    EXPECT_EQ(taps, allow_skipping_pin_touch ? 1 : 2);
+  }
 }
 
 TEST_F(PINAuthenticatorImplTest, MakeCredentialDontSkipPINTouch) {
@@ -1157,20 +1165,27 @@ TEST_F(PINAuthenticatorImplTest, GetAssertionHardLock) {
 
 TEST_F(PINAuthenticatorImplTest, GetAssertionSkipPINTouch) {
   virtual_device_factory_->mutable_state()->pin = kTestPIN;
-  int taps = 0;
-  virtual_device_factory_->mutable_state()->simulate_press_callback =
-      base::BindLambdaForTesting([&](device::VirtualFidoDevice* device) {
-        ++taps;
-        return true;
-      });
-  PublicKeyCredentialRequestOptionsPtr options = get_credential_options();
   ASSERT_TRUE(virtual_device_factory_->mutable_state()->InjectRegistration(
-      options->allow_credentials[0].id, kTestRelyingPartyId));
-  test_client_.expected = {
-      {PINReason::kChallenge, kTestPIN16, device::kMaxPinRetries}};
-  EXPECT_EQ(AuthenticatorGetAssertion(std::move(options)).status,
-            AuthenticatorStatus::SUCCESS);
-  EXPECT_EQ(taps, 1);
+      get_credential_options()->allow_credentials[0].id, kTestRelyingPartyId));
+
+  for (const bool allow_skipping_pin_touch : {false, true}) {
+    SCOPED_TRACE(allow_skipping_pin_touch);
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeatureState(
+        device::kWebAuthnAllowSkippingPinTouch, allow_skipping_pin_touch);
+
+    int taps = 0;
+    virtual_device_factory_->mutable_state()->simulate_press_callback =
+        base::BindLambdaForTesting([&](device::VirtualFidoDevice* device) {
+          ++taps;
+          return true;
+        });
+    test_client_.expected = {
+        {PINReason::kChallenge, kTestPIN16, device::kMaxPinRetries}};
+    EXPECT_EQ(AuthenticatorGetAssertion(get_credential_options()).status,
+              AuthenticatorStatus::SUCCESS);
+    EXPECT_EQ(taps, allow_skipping_pin_touch ? 1 : 2);
+  }
 }
 
 TEST_F(PINAuthenticatorImplTest, GetAssertionDontSkipPINTouch) {
@@ -1687,10 +1702,15 @@ TEST_F(InternalUVAuthenticatorImplTest,
   virtual_device_factory_->mutable_state()->fingerprints_enrolled = false;
   virtual_device_factory_->SetCtap2Config(config);
 
-  // Stall the biometric enrollment so we can disconnect the authenticator.
+  // Allow the initial touch to select the authenticator before PIN entry, then
+  // stall the biometric enrollment so we can disconnect the authenticator.
+  int touches = 0;
   base::test::TestFuture<void> touch_fingerprint_future;
   virtual_device_factory_->mutable_state()->simulate_press_callback =
       base::BindLambdaForTesting([&](device::VirtualFidoDevice* device) {
+        if (++touches == 1) {
+          return true;
+        }
         touch_fingerprint_future.SetValue();
         return false;
       });
