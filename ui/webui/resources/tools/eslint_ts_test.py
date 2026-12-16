@@ -750,6 +750,11 @@ class EslintTsTest(unittest.TestCase):
     _EXPECTED_STRING = "@webui-eslint/lit-element-template-structure"
     self.assertTrue(_EXPECTED_STRING in str(context.exception))
 
+    _ALIASED_HTML_IMPORT_ERROR = (
+      "Aliased html import '%(localName)s' found in the HTML template file. "
+      "Import html without an alias (e.g. 'import {html} from ...')"
+    )
+
     _FOR_STATEMENT_ERROR = "For loop found in getHtml() method. Use Array#map() to render the same HTML for an array of items, and delegate more complex logic to the class definition file"
 
     _IF_STATEMENT_ERROR = "If statement found in getHtml() method. Use ternary statements for conditional rendering, and delegate more complex logic to the class definition file"
@@ -778,6 +783,8 @@ class EslintTsTest(unittest.TestCase):
 
     # The following strings *should* appear in the error output.
     errors = [
+      _ALIASED_HTML_IMPORT_ERROR % {'localName': '_i18nHtml'},
+      _ALIASED_HTML_IMPORT_ERROR % {'localName': '_litHtml'},
       _FOR_STATEMENT_ERROR,
       _IF_STATEMENT_ERROR,
       _SWITCH_STATEMENT_ERROR,
@@ -805,6 +812,8 @@ class EslintTsTest(unittest.TestCase):
 
     # The following strings *should not* appear in the error output.
     non_errors = [
+      # Unaliased html import is allowed.
+      _ALIASED_HTML_IMPORT_ERROR % {'localName': 'html'},
       # getHtml() declaration is allowed.
       _FUNCTION_DEFINITION_ERROR % {'functionName': 'getHtml'},
       _INCORRECT_EVENT_LISTENER_NAME_ERROR

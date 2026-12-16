@@ -65,22 +65,20 @@ export const noUnsafeI18nHtml = ESLintUtils.RuleCreator.withoutDocs<
       });
     }
 
-    // Track the local identifier bound to Lit's `html` tag (supports aliased
-    // imports like `import {html as litHtml} ...` and skips non-Lit files such
-    // as Polymer `html_to_wrapper` templates).
-    let htmlTagName = '';
+    // Track whether the file imports Lit's or i18n_html's `html` tag (skips
+    // non-Lit files such as Polymer `html_to_wrapper` templates; aliased `html`
+    // imports are disallowed by `lit-element-template-structure`).
+    let hasHtmlImport = false;
 
     return {
-      // TODO(crbug.com/591881379): Update this regex as part of rolling out
-      // ui/webui/resources/cr_elements/i18n_html.ts.
-      [`ImportDeclaration[source.value=/${
-          LIT_IMPORT_REGEX}/][importKind=value] > ImportSpecifier[importKind!="type"][imported.name="html"]`](
-          node: TSESTree.ImportSpecifier) {
-        htmlTagName = node.local.name;
+      [`ImportDeclaration[source.value=/${LIT_IMPORT_REGEX}/]` +
+          '[importKind=value] > ImportSpecifier[importKind!="type"]' +
+          '[imported.name="html"]']() {
+        hasHtmlImport = true;
       },
       TaggedTemplateExpression(node: TSESTree.TaggedTemplateExpression) {
-        if (htmlTagName === '' || !isIdentifier(node.tag) ||
-            node.tag.name !== htmlTagName ||
+        if (!hasHtmlImport || !isIdentifier(node.tag) ||
+            node.tag.name !== 'html' ||
             !node.quasi.quasis.some(q => q.value.raw.includes('$i18n{'))) {
           return;
         }

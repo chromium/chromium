@@ -4,7 +4,8 @@
 
 // Test file for @webui-eslint/logic-in-template-file
 
-import {html, nothing} from '//resources/lit/v3_0/lit.rollup.js';
+import {html as _i18nHtml} from '//resources/cr_elements/i18n_html.js';
+import {html, html as _litHtml, nothing} from '//resources/lit/v3_0/lit.rollup.js';
 
 import type {MyDummyElement} from './with_webui_plugin_lit_element_template_structure_violations.js';
 
