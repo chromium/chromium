@@ -8268,32 +8268,17 @@ class CheckUnwantedDependenciesTest(unittest.TestCase):
             self.assertEqual(1, len(results))
             self.assertEqual('error', results[0].type)
 
-    def testLinuxUploadSkipsDuplicateCppAndProtoErrors(self):
-        """On Linux uploads, C++/Proto DISALLOW errors are delegated to
-        CheckFullCheckdepsOnUpload, while TEMP_ALLOW warnings and Java errors
-        are still reported here.
+    def testFullCheckdepsUploadSkipsDuplicateCppAndProtoErrors(self):
+        """When full checkdeps runs on upload (Linux by default, or
+        Windows/macOS opted in via PRESUBMIT_SKIP_FULL_CHECKDEPS=0), C++/Proto
+        DISALLOW errors are delegated to CheckFullCheckdepsOnUpload, while
+        TEMP_ALLOW warnings and Java errors are still reported here.
         """
-        mock_input_api = MockInputApi()
-        mock_input_api.platform = 'linux'
-        mock_input_api.is_committing = False
-        mock_input_api.cpu_count = 8
-        mock_input_api.files = [
-            MockFile(
-                'base/foo.cc',
-                [
-                    '#include "chrome/browser/foo.h"',
-                    '#include "temp/bar.h"',
-                ],
-            ),
-            MockFile(
-                'base/foo.proto',
-                [
-                    'import "chrome/browser/foo.proto";',
-                    'import "temp/bar.proto";',
-                ],
-            ),
-            MockFile('base/Foo.java', ['import bad.Bad;']),
-        ]
+        cases = (
+            ('linux', {}),
+            ('win32', {'PRESUBMIT_SKIP_FULL_CHECKDEPS': '0'}),
+            ('darwin', {'PRESUBMIT_SKIP_FULL_CHECKDEPS': '0'}),
+        )
         cpp_violations = [
             ('base/foo.cc', Rule.DISALLOW, 'Illegal include: chrome/browser'),
             ('base/foo.cc', Rule.TEMP_ALLOW, 'Temp allow: temp/bar.h'),
@@ -8305,41 +8290,85 @@ class CheckUnwantedDependenciesTest(unittest.TestCase):
         java_violations = [
             ('base/Foo.java', Rule.DISALLOW, 'Illegal import: bad.Bad'),
         ]
-        with mock.patch.object(
-            checkdeps.DepsChecker,
-            'CheckAddedCppIncludes',
-            return_value=cpp_violations,
-        ):
+        for platform, environ in cases:
+            mock_input_api = MockInputApi()
+            mock_input_api.platform = platform
+            mock_input_api.is_committing = False
+            mock_input_api.cpu_count = 8
+            mock_input_api.environ = dict(environ)
+            mock_input_api.files = [
+                MockFile(
+                    'base/foo.cc',
+                    [
+                        '#include "chrome/browser/foo.h"',
+                        '#include "temp/bar.h"',
+                    ],
+                ),
+                MockFile(
+                    'base/foo.proto',
+                    [
+                        'import "chrome/browser/foo.proto";',
+                        'import "temp/bar.proto";',
+                    ],
+                ),
+                MockFile('base/Foo.java', ['import bad.Bad;']),
+            ]
             with mock.patch.object(
                 checkdeps.DepsChecker,
-                'CheckAddedProtoImports',
-                return_value=proto_violations,
+                'CheckAddedCppIncludes',
+                return_value=cpp_violations,
             ):
                 with mock.patch.object(
                     checkdeps.DepsChecker,
-                    'CheckAddedJavaImports',
-                    return_value=java_violations,
+                    'CheckAddedProtoImports',
+                    return_value=proto_violations,
                 ):
-                    results = PRESUBMIT.CheckUnwantedDependencies(
-                        mock_input_api, MockOutputApi()
-                    )
+                    with mock.patch.object(
+                        checkdeps.DepsChecker,
+                        'CheckAddedJavaImports',
+                        return_value=java_violations,
+                    ):
+                        results = PRESUBMIT.CheckUnwantedDependencies(
+                            mock_input_api, MockOutputApi()
+                        )
 
-        errors = [r for r in results if r.type == 'error']
-        warnings = [r for r in results if r.type == 'promptOrNotify']
-        self.assertEqual(1, len(errors))
-        self.assertEqual(1, len(errors[0].items))
-        self.assertIn(os.path.join('base', 'Foo.java'), errors[0].items[0])
-        self.assertEqual(1, len(warnings))
-        self.assertEqual(2, len(warnings[0].items))
+            errors = [r for r in results if r.type == 'error']
+            warnings = [r for r in results if r.type == 'promptOrNotify']
+            self.assertEqual(1, len(errors), (platform, environ))
+            self.assertEqual(1, len(errors[0].items), (platform, environ))
+            self.assertIn(
+                os.path.join('base', 'Foo.java'),
+                errors[0].items[0],
+                (platform, environ),
+            )
+            self.assertEqual(1, len(warnings), (platform, environ))
+            self.assertEqual(2, len(warnings[0].items), (platform, environ))
 
     def testFallbackUploadCasesKeepCppErrors(self):
-        """Non-Linux uploads, sub-repository uploads, Cog/non-git checkouts,
-        single-CPU hosts, and opted-out Linux uploads do not run full
-        checkdeps.py, so CheckUnwantedDependencies still reports C++ errors.
+        """Non-Linux uploads (unless opted in with 0), sub-repository uploads,
+        Cog/non-git checkouts, single-CPU hosts, and opted-out Linux uploads do
+        not run full checkdeps.py, so CheckUnwantedDependencies still reports
+        C++ errors.
         """
         cases = (
             ('win32', False, {}, 8, False, True),
+            (
+                'win32',
+                False,
+                {'PRESUBMIT_SKIP_FULL_CHECKDEPS': 'false'},
+                8,
+                False,
+                True,
+            ),
             ('darwin', False, {}, 8, False, True),
+            (
+                'darwin',
+                False,
+                {'PRESUBMIT_SKIP_FULL_CHECKDEPS': 'false'},
+                8,
+                False,
+                True,
+            ),
             ('linux', True, {}, 8, False, True),
             (
                 'linux',
@@ -8472,6 +8501,22 @@ class CheckFullCheckdepsOnUploadTest(unittest.TestCase):
                     environ={'PRESUBMIT_SKIP_FULL_CHECKDEPS': 'false'},
                 ),
             ),
+            (
+                'Windows upload opted in with 0',
+                self._MakeInputApi(
+                    [MockFile('ash/DEPS', [])],
+                    platform='win32',
+                    environ={'PRESUBMIT_SKIP_FULL_CHECKDEPS': '0'},
+                ),
+            ),
+            (
+                'macOS upload opted in with 0',
+                self._MakeInputApi(
+                    [MockFile('ash/DEPS', [])],
+                    platform='darwin',
+                    environ={'PRESUBMIT_SKIP_FULL_CHECKDEPS': '0'},
+                ),
+            ),
         ]
         for label, mock_input_api in should_run:
             with mock.patch.object(
@@ -8526,9 +8571,60 @@ class CheckFullCheckdepsOnUploadTest(unittest.TestCase):
                 ),
             ),
             (
+                'Windows upload with empty env',
+                self._MakeInputApi(
+                    [MockFile('ash/DEPS', [])],
+                    platform='win32',
+                    environ={'PRESUBMIT_SKIP_FULL_CHECKDEPS': ''},
+                ),
+            ),
+            (
+                'Windows upload with false',
+                self._MakeInputApi(
+                    [MockFile('ash/DEPS', [])],
+                    platform='win32',
+                    environ={'PRESUBMIT_SKIP_FULL_CHECKDEPS': 'false'},
+                ),
+            ),
+            (
+                'Windows commit even with 0',
+                self._MakeInputApi(
+                    [MockFile('ash/DEPS', [])],
+                    platform='win32',
+                    is_committing=True,
+                    environ={'PRESUBMIT_SKIP_FULL_CHECKDEPS': '0'},
+                ),
+            ),
+            (
+                'Windows single-CPU even with 0',
+                self._MakeInputApi(
+                    [MockFile('ash/DEPS', [])],
+                    platform='win32',
+                    cpu_count=1,
+                    environ={'PRESUBMIT_SKIP_FULL_CHECKDEPS': '0'},
+                ),
+            ),
+            (
                 'macOS upload',
                 self._MakeInputApi(
                     [MockFile('ash/DEPS', [])], platform='darwin'
+                ),
+            ),
+            (
+                'macOS upload with false',
+                self._MakeInputApi(
+                    [MockFile('ash/DEPS', [])],
+                    platform='darwin',
+                    environ={'PRESUBMIT_SKIP_FULL_CHECKDEPS': 'false'},
+                ),
+            ),
+            (
+                'macOS commit even with 0',
+                self._MakeInputApi(
+                    [MockFile('ash/DEPS', [])],
+                    platform='darwin',
+                    is_committing=True,
+                    environ={'PRESUBMIT_SKIP_FULL_CHECKDEPS': '0'},
                 ),
             ),
             (
@@ -8602,11 +8698,13 @@ class CheckFullCheckdepsOnUploadTest(unittest.TestCase):
                         os.path.join(dst_checkdeps, name),
                     )
 
-            def RunOnFiles(files):
+            def RunOnFiles(files, platform='linux', environ=None):
                 mock_input_api = MockInputApi()
-                mock_input_api.platform = 'linux'
+                mock_input_api.platform = platform
                 mock_input_api.is_committing = False
                 mock_input_api.cpu_count = 8
+                if environ:
+                    mock_input_api.environ = dict(environ)
                 mock_input_api.PresubmitLocalPath = lambda: temp_dir
                 mock_input_api.change.RepositoryRoot = lambda: temp_dir
                 mock_input_api.files = files
@@ -8633,6 +8731,18 @@ class CheckFullCheckdepsOnUploadTest(unittest.TestCase):
                 'runs by default on Linux uploads', results[0].message
             )
             self.assertIn('PRESUBMIT_SKIP_FULL_CHECKDEPS=1', results[0].message)
+            self.assertIn('allowed/x.h', results[0].long_text)
+
+            # Opted-in non-Linux uploads explain how to disable via unsetting.
+            results = RunOnFiles(
+                [MockAffectedFile('DEPS', [], local_root=temp_dir)],
+                platform='win32',
+                environ={'PRESUBMIT_SKIP_FULL_CHECKDEPS': '0'},
+            )
+            self.assertEqual(1, len(results))
+            self.assertEqual('error', results[0].type)
+            self.assertIn('PRESUBMIT_SKIP_FULL_CHECKDEPS=0', results[0].message)
+            self.assertIn('unset it', results[0].message)
             self.assertIn('allowed/x.h', results[0].long_text)
 
             # Adding sub/DEPS to allow it passes; deleting sub/DEPS fails.

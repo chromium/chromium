@@ -3325,17 +3325,19 @@ _SKIP_FULL_CHECKDEPS_ENV = 'PRESUBMIT_SKIP_FULL_CHECKDEPS'
 
 def _ShouldRunFullCheckdepsOnUpload(input_api):
     """Returns True if full-repository checkdeps.py runs for this presubmit."""
-    if not input_api.platform.startswith('linux') or input_api.is_committing:
+    if input_api.is_committing:
         return False
     # On single-CPU hosts, checkdeps.py runs single-threaded (~25s); keep
     # using incremental CheckUnwantedDependencies instead.
     if input_api.cpu_count <= 1:
         return False
-    if input_api.environ.get(_SKIP_FULL_CHECKDEPS_ENV, '').lower() not in (
-        '',
-        '0',
-        'false',
-    ):
+    skip_env = input_api.environ.get(_SKIP_FULL_CHECKDEPS_ENV, '').lower()
+    if input_api.platform.startswith('linux'):
+        if skip_env not in ('', '0', 'false'):
+            return False
+    elif skip_env != '0':
+        # Off by default on non-Linux (Windows/macOS); opt in only when
+        # explicitly set to '0'.
         return False
     root = input_api.os_path.normpath(input_api.PresubmitLocalPath())
     # Sub-repositories (e.g. clank) are separate git checkouts that
@@ -3362,12 +3364,13 @@ def _ShouldRunFullCheckdepsOnUpload(input_api):
 
 
 def CheckFullCheckdepsOnUpload(input_api, output_api):
-    """Runs full-repository checkdeps.py on Linux uploads.
+    """Runs full-repository checkdeps.py on uploads.
 
-    Catches violations introduced by DEPS edits or deletions, uncommented
-    includes, and moved files that CheckUnwantedDependencies' added-lines check
-    misses. Placed near the top of the file so it runs concurrently with alint
-    and the in-process checks.
+    Enabled by default on Linux and opt-in on Windows/macOS via
+    PRESUBMIT_SKIP_FULL_CHECKDEPS=0. Catches violations introduced by DEPS edits
+    or deletions, uncommented includes, and moved files that
+    CheckUnwantedDependencies' added-lines check misses. Placed near the top of
+    the file so it runs concurrently with alint and the in-process checks.
     """
     if not _ShouldRunFullCheckdepsOnUpload(input_api):
         return []
@@ -3381,11 +3384,21 @@ def CheckFullCheckdepsOnUpload(input_api, output_api):
     def parse_output(returncode, output):
         if returncode == 0:
             return None
-        return [
-            output_api.PresubmitError(
+        if input_api.platform.startswith('linux'):
+            message = (
                 'checkdeps.py failed. Full checkdeps now runs by default on '
                 'Linux uploads; to opt out and fall back to incremental '
-                f'checking, set {_SKIP_FULL_CHECKDEPS_ENV}=1:',
+                f'checking, set {_SKIP_FULL_CHECKDEPS_ENV}=1:'
+            )
+        else:
+            message = (
+                'checkdeps.py failed (enabled via '
+                f'{_SKIP_FULL_CHECKDEPS_ENV}=0; unset it to fall back to '
+                'incremental checking):'
+            )
+        return [
+            output_api.PresubmitError(
+                message,
                 long_text=output.strip(),
             )
         ]
@@ -4552,8 +4565,9 @@ def CheckUnwantedDependencies(input_api, output_api):
     change. Breaking - rules is an error, breaking ! rules is a
     warning.
 
-    On Linux uploads, CheckFullCheckdepsOnUpload runs full-repository
-    checkdeps.py for C++ and Proto, so C++/Proto DISALLOW errors are skipped
+    When CheckFullCheckdepsOnUpload runs full-repository checkdeps.py for C++
+    and Proto (Linux uploads by default, or non-Linux uploads with
+    PRESUBMIT_SKIP_FULL_CHECKDEPS=0), C++/Proto DISALLOW errors are skipped
     here to avoid duplicates; ! (TEMP_ALLOW) warnings and Java imports (which
     full checkdeps.py does not check) are still checked here.
     """
