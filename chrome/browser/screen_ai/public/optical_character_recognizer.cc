@@ -12,6 +12,8 @@
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/not_fatal_until.h"
+#include "base/sequence_checker.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "components/accessibility/ocr/ocr_service_handler.h"
@@ -126,6 +128,7 @@ void OpticalCharacterRecognizer::OnOcrDisconnected() {
 }
 
 void OpticalCharacterRecognizer::MaybeConnectToOcrService() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // Without a handler there is no service to connect to. Such a recognizer is
   // never ready, and every request checks that first.
   if (!handler_) {
@@ -298,6 +301,17 @@ void OpticalCharacterRecognizer::DisconnectAnnotator() {
 
 void OpticalCharacterRecognizer::SetDisconnectedCallback(
     OcrDisconnectedCallback callback) {
+  // This should be executed in UI thread only. Re-post this request to UI
+  // thread if it's called from the other threads.
+  if (!::content::BrowserThread::CurrentlyOn(content::BrowserThread::UI)) {
+    content::GetUIThreadTaskRunner()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&OpticalCharacterRecognizer::SetDisconnectedCallback,
+                       base::WrapRefCounted(this), std::move(callback)));
+    return;
+  }
+
+  CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
   ocr_disconnected_callback_ = std::move(callback);
 }
 

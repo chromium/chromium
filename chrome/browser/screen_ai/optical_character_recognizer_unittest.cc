@@ -321,4 +321,40 @@ TEST_F(OpticalCharacterRecognizerTest,
   EXPECT_FALSE(is_busy.Get());
 }
 
+// A client on another sequence sets the callback that tells it when the
+// service disconnects. The recognizer sets it on the UI thread, which is the
+// thread that runs it. Here the handler has no library, so the service
+// disconnects as soon as the recognizer connects to it.
+TEST_F(OpticalCharacterRecognizerTest,
+       DisconnectedCallbackSetFromOtherSequence) {
+  TestingProfile profile;
+  OcrServiceHandler* handler = GetHandlerWithoutLibrary(&profile);
+  ASSERT_TRUE(handler);
+  scoped_refptr<OpticalCharacterRecognizer> ocr =
+      OpticalCharacterRecognizer::Create(handler, mojom::OcrClientType::kTest);
+
+  base::test::TestFuture<int> disconnected;
+  base::ThreadPool::PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          &OpticalCharacterRecognizer::SetDisconnectedCallback, ocr,
+          base::BindRepeating(disconnected.GetRepeatingCallback(), 1)));
+  // Wait until the client has called. Its request is then in the queue of
+  // the UI thread, which is this thread, so it has not run yet.
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+
+  // Set another callback directly on the UI thread. The request of the client
+  // runs after it and replaces it. Had the client set its callback on its own
+  // sequence, this one would stay.
+  ocr->SetDisconnectedCallback(
+      base::BindRepeating(disconnected.GetRepeatingCallback(), 2));
+  base::test::TestFuture<void> client_request_done;
+  content::GetUIThreadTaskRunner()->PostTask(FROM_HERE,
+                                             client_request_done.GetCallback());
+  ASSERT_TRUE(client_request_done.Wait());
+
+  ocr->MaybeConnectToOcrService();
+  EXPECT_EQ(disconnected.Get(), 1);
+}
+
 }  // namespace screen_ai

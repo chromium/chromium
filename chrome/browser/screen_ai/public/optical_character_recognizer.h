@@ -67,7 +67,9 @@ class OpticalCharacterRecognizer
   // needed. Can be called on any sequence.
   bool is_ready() const { return ready_.load().value_or(false); }
 
+  // Must be called on the UI thread.
   bool is_connected() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     return screen_ai_annotator_ && screen_ai_annotator_->is_bound() &&
            screen_ai_annotator_->is_connected();
   }
@@ -75,7 +77,8 @@ class OpticalCharacterRecognizer
   bool StatusAvailableForTesting() const { return ready_.load().has_value(); }
 
   // Connects to the OCR service if not already connected. Does nothing if the
-  // OCR has no handler, or if its handler has shut down.
+  // OCR has no handler, or if its handler has shut down. Must be called on the
+  // UI thread.
   void MaybeConnectToOcrService();
 
   // Performs OCR on the given image and returns the results as a
@@ -107,9 +110,10 @@ class OpticalCharacterRecognizer
   // timeout or service shutdown/crash for testing.
   void DisconnectAnnotator();
 
-  // Sets the callback for the disconnection of `screen_ai_annotator_`. It will
-  // be triggered from the UI thread, and it's the responsibility of the client
-  // to execute it on the right thread.
+  // Sets the callback for the disconnection of `screen_ai_annotator_`. Can be
+  // called on any sequence. The callback will be triggered from the UI thread,
+  // and it's the responsibility of the client to execute it on the right
+  // thread.
   void SetDisconnectedCallback(OcrDisconnectedCallback callback);
 
   // Returns the maximum dimension for which images are processed without
