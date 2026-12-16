@@ -1,9 +1,9 @@
 upstream {
-  commit: "955936be8b391e00835257059607d7c5b72ce744"
+  version: "0.4.0"
   artifacts {
     git {
       repository: "https://github.com/google/emoji-segmenter"
-      commit: "955936be8b391e00835257059607d7c5b72ce744"
+      commit: "72bdc08c02be6cccdfc8cb1055fea4822a6494c1"
     }
   }
 }
@@ -12,4 +12,11 @@ stages {
     patch { copybara {} }
   }
   publish { git {} }
+}
+latest {
+  semver {}
+  git {
+    repository: "https://github.com/google/emoji-segmenter"
+    tags {}
+  }
 }
