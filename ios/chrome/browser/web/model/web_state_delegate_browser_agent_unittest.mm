@@ -756,17 +756,13 @@ TEST_F(WebStateDelegateBrowserAgentTest,
       IOSPermissionRequestResolution::kPromptShown, 1);
 }
 
-// Tests that when kDomainLevelSitePermissions and kDenyPermissionsInBackground
-// are disabled, configured content settings are bypassed and the dialog is
-// presented.
+// Tests that when `kDomainLevelSitePermissions` is disabled (with
+// `kDenyPermissionsInBackground` left enabled by default), configured content
+// settings are bypassed and the dialog is presented.
 TEST_F(WebStateDelegateBrowserAgentTest,
        HandlePermissionsDecisionRequestFeatureDisabledFallsBackToDialog) {
   base::test::ScopedFeatureList feature_list;
-  base::test::ScopedFeatureList killswitch_list;
-  feature_list.InitFromCommandLine(
-      /*enable_features=*/"",
-      /*disable_features=*/"DenyPermissionsInBackground,"
-                           "kDomainLevelSitePermissions");
+  feature_list.InitAndDisableFeature(kDomainLevelSitePermissions);
   base::HistogramTester histogram_tester;
 
   web::FakeWebState* web_state = InsertFakeWebState(GURL(kURL1));
@@ -790,6 +786,69 @@ TEST_F(WebStateDelegateBrowserAgentTest,
   histogram_tester.ExpectUniqueSample(
       kPermissionRequestResolutionCameraHistogram,
       IOSPermissionRequestResolution::kPromptShown, 1);
+}
+
+// Tests that when both `kDomainLevelSitePermissions` and
+// `kDenyPermissionsInBackground` are disabled, a hidden tab with a saved
+// setting bypasses background denial and saved settings and presents the
+// dialog.
+TEST_F(WebStateDelegateBrowserAgentTest,
+       HandlePermissionsDecisionRequestBothFlagsDisabledFallsBackToDialog) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitFromCommandLine(
+      /*enable_features=*/"",
+      /*disable_features=*/
+      "DenyPermissionsInBackground,DomainLevelSitePermissions");
+  base::HistogramTester histogram_tester;
+
+  web::FakeWebState* web_state = InsertFakeWebState(GURL(kURL1));
+  web_state->WasHidden();
+
+  scoped_refptr<HostContentSettingsMap> settings_map =
+      ios::HostContentSettingsMapFactory::GetForProfile(profile_.get());
+  settings_map->SetContentSettingDefaultScope(
+      GURL(kURL1), GURL(kURL1), ContentSettingsType::MEDIASTREAM_CAMERA,
+      CONTENT_SETTING_ALLOW);
+
+  delegate()->HandlePermissionsDecisionRequest(
+      web_state, @[ @(web::PermissionCamera) ],
+      url::Origin::Create(web_state->GetLastCommittedURL()),
+      ^(web::PermissionDecision decision){
+      });
+
+  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
+      web_state, OverlayModality::kWebContentArea);
+  EXPECT_EQ(1U, queue->size());
+  histogram_tester.ExpectUniqueSample(
+      kPermissionRequestResolutionCameraHistogram,
+      IOSPermissionRequestResolution::kPromptShown, 1);
+}
+
+// Tests that `HandlePermissionsDecisionRequest` still denies permission when
+// the WebState is not visible and `kDomainLevelSitePermissions` is disabled
+// (with `kDenyPermissionsInBackground` left enabled by default).
+TEST_F(WebStateDelegateBrowserAgentTest,
+       HandlePermissionsDecisionRequestDeniedInBackgroundWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kDomainLevelSitePermissions);
+  base::HistogramTester histogram_tester;
+
+  web::FakeWebState* web_state = InsertFakeWebState(GURL(kURL1));
+  web_state->WasHidden();
+
+  base::test::TestFuture<web::PermissionDecision> decision_future;
+  delegate()->HandlePermissionsDecisionRequest(
+      web_state, @[ @(web::PermissionCamera) ],
+      url::Origin::Create(web_state->GetLastCommittedURL()),
+      base::CallbackToBlock(decision_future.GetCallback()));
+  EXPECT_EQ(web::PermissionDecisionDeny, decision_future.Get());
+  histogram_tester.ExpectUniqueSample(
+      kPermissionRequestResolutionCameraHistogram,
+      IOSPermissionRequestResolution::kDeniedInBackground, 1);
+
+  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
+      web_state, OverlayModality::kWebContentArea);
+  EXPECT_EQ(0U, queue->size());
 }
 
 // Tests that HandlePermissionsDecisionRequest immediately denies permission

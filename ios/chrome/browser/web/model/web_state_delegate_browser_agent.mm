@@ -485,15 +485,16 @@ void WebStateDelegateBrowserAgent::HandlePermissionsDecisionRequest(
     return;
   }
 
-  if (base::FeatureList::IsEnabled(kDenyPermissionsInBackground) ||
-      IsDomainLevelSitePermissionsEnabled()) {
-    if (!source->IsVisible()) {
-      RecordPermissionRequestResolution(
-          permissions, IOSPermissionRequestResolution::kDeniedInBackground);
-      PostPermissionDecision(handler, web::PermissionDecisionDeny);
-      return;
-    }
+  if (!source->IsVisible() &&
+      (base::FeatureList::IsEnabled(kDenyPermissionsInBackground) ||
+       IsDomainLevelSitePermissionsEnabled())) {
+    RecordPermissionRequestResolution(
+        permissions, IOSPermissionRequestResolution::kDeniedInBackground);
+    PostPermissionDecision(handler, web::PermissionDecisionDeny);
+    return;
+  }
 
+  if (IsDomainLevelSitePermissionsEnabled()) {
     scoped_refptr<HostContentSettingsMap> settings_map =
         ios::HostContentSettingsMapFactory::GetForProfile(profile);
     GURL url = source->GetLastCommittedURL();
