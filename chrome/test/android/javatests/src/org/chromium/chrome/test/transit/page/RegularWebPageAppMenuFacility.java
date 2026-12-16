@@ -11,6 +11,7 @@ import org.chromium.chrome.test.transit.quick_delete.QuickDeleteDialogFacility;
 /** The app menu shown when pressing ("...") in a regular Tab showing a web page. */
 public class RegularWebPageAppMenuFacility extends PageAppMenuFacility<WebPageStation> {
     public Item mQuickDelete;
+    private Item mDesktopSite;
 
     @Override
     protected void declareItems(ItemsBuilder items) {
@@ -57,9 +58,19 @@ public class RegularWebPageAppMenuFacility extends PageAppMenuFacility<WebPageSt
 
         declarePossibleStubMenuItem(items, ADD_TO_HOME_SCREEN_UNIVERSAL_INSTALL_ID);
 
-        declarePossibleStubMenuItem(items, DESKTOP_SITE_ID);
+        mDesktopSite = declarePossibleMenuItem(items, DESKTOP_SITE_ID);
 
         mSettings = declareMenuItem(items, SETTINGS_ID);
+    }
+
+    /** Select "Desktop site" from the app menu to toggle it, and wait for the page to reload. */
+    public void toggleDesktopSite() {
+        mDesktopSite
+                .scrollToAndSelectTo()
+                .waitForAnd(
+                        new PageLoadStoppedCondition(
+                                mHostStation.getTab(), /* expectedUrl= */ null))
+                .complete();
     }
 
     /** Select "Clear browsing data" from the app menu. */
