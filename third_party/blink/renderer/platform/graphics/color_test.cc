@@ -116,8 +116,8 @@ TEST(BlinkColor, ColorMixSameColorSpace) {
        /*percentage =*/0.5f, /*alpha_multiplier=*/1.0f,
        CreateSRGBColor(0.5f, 0.5f, 0.0f, 1.0f)},
       {Color::ColorSpace::kSRGB, std::nullopt,
-       Color::FromColorSpace(Color::ColorSpace::kRec2020, 0.7919771358198009f,
-                             0.23097568481079767f, 0.07376147493817597f, 1.0f),
+       Color::FromColorSpace(Color::ColorSpace::kRec2020, 0.8234971f,
+                             0.3284112f, 0.1802821f, 1.0f),
        Color::FromColorSpace(Color::ColorSpace::kLab, 87.81853633115202f,
                              -79.27108223854806f, 80.99459785152247f, 1.0f),
        /*percentage =*/0.5f, /*alpha_multiplier=*/1.0f,
@@ -967,13 +967,13 @@ TEST(BlinkColor, ConvertToColorSpace) {
 
       {Color::FromColorSpace(Color::ColorSpace::kSRGB, 0.25f, 0.5f, 0.75f),
        Color::ColorSpace::kRec2020,
-       Color::FromColorSpace(Color::ColorSpace::kRec2020, 0.331976f, 0.440887f,
-                             0.696358f)},
+       Color::FromColorSpace(Color::ColorSpace::kRec2020, 0.420493f, 0.518024f,
+                             0.741381f)},
 
       {Color::FromColorSpace(Color::ColorSpace::kRec2020, 0.25f, 0.5f, 0.75f),
        Color::ColorSpace::kSRGB,
-       Color::FromColorSpace(Color::ColorSpace::kSRGB, -0.280102f, 0.565536f,
-                             0.79958f)},
+       Color::FromColorSpace(Color::ColorSpace::kSRGB, -0.328686f, 0.491201f,
+                             0.76185f)},
   };
 
   for (auto& test : conversion_tests) {

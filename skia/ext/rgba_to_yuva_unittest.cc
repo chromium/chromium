@@ -272,10 +272,10 @@ TEST(RGBAToYUVATest, Basic) {
   // kRec709_SkYUVColorSpace YUV to RGB matrix, will match sRGB red.
   const SkColor4f kTestColorRec709YUV = {0.245331f, 0.401317f, 0.941177f, 1.f};
 
-  // This value, when used with BT2020 primaries, 2.2 gamma transfer, and
+  // This value, when used with BT2020 primaries, 2.4 gamma transfer, and
   // kBT2020_10bit_Limited_SkYUVColorSpace YUV to RGB matrix, will
   // match sRGB red.
-  const SkColor4f kTestColorRec2020YUV = {0.37856f, 0.36303f, 0.75170f, 1.f};
+  const SkColor4f kTestColorRec2020YUV = {0.44763f, 0.37507f, 0.72252f, 1.f};
 
   constexpr int kWidth = 20;
   constexpr int kHeight = 20;
