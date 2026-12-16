@@ -360,7 +360,6 @@ class UnsafeBuffersDiagnosticConsumer
     inside_handle_diagnostic_ = false;
   }
 
- private:
   // Depending on where the diagnostic is coming from, we may ignore it or
   // cause it to generate a warning.
   Disposition FileHasSafeBuffersWarnings(const clang::SourceManager& sm,
@@ -428,6 +427,7 @@ class UnsafeBuffersDiagnosticConsumer
     return should_check;
   }
 
+ private:
   bool IsIgnoredLibcFunction(const clang::Diagnostic& diag) const {
     // The unsafe libc calls warning is a wee bit overzealous about
     // functions which might result in a OOB read only.
@@ -465,10 +465,23 @@ class UnsafeBuffersASTConsumer : public clang::ASTConsumer {
     clang::DiagnosticsEngine& engine = instance_->getDiagnostics();
     old_client_ = engine.getClient();
     old_owned_client_ = engine.takeClient();
-    engine.setClient(
-        new UnsafeBuffersDiagnosticConsumer(&engine, old_client_, instance_,
-                                            std::move(path_file_config)),
-        /*owned=*/true);
+    auto* consumer = new UnsafeBuffersDiagnosticConsumer(
+        &engine, old_client_, instance_, std::move(path_file_config));
+    engine.setClient(consumer, /*owned=*/true);
+
+    // If the main source file is excluded, disable -Wunsafe-buffer-usage for
+    // the entire TU so Clang Sema skips the analysis rather than emitting and
+    // discarding warnings. Skip synthetic buffers (e.g. module builds) that
+    // have no backing FileEntry.
+    const clang::SourceManager& sm = instance_->getSourceManager();
+    clang::FileID main_fid = sm.getMainFileID();
+    if (main_fid.isValid() && sm.getFileEntryRefForID(main_fid) &&
+        consumer->FileHasSafeBuffersWarnings(
+            sm, sm.getLocForStartOfFile(main_fid)) == kSkip) {
+      engine.setSeverityForGroup(clang::diag::Flavor::WarningOrError,
+                                 "unsafe-buffer-usage",
+                                 clang::diag::Severity::Ignored);
+    }
   }
 
   ~UnsafeBuffersASTConsumer() {
@@ -543,11 +556,12 @@ class AllowUnsafeBuffersPragmaHandler : public clang::PragmaHandler {
                     clang::Token& token) override {
     // TODO(danakj): It would be an optimization to find a way to avoid creating
     // a std::string here.
-    std::string filename =
-        GetFilename(preprocessor.getSourceManager(), introducer.Loc,
-                    FilenameLocationType::kExpansionLoc);
-    // The pragma opts the file out of checks.
-    g_checked_files_cache.insert({filename, kSkip});
+    std::string filename = GetFilename(
+        preprocessor.getSourceManager(), introducer.Loc,
+        FilenameLocationType::kExpansionLoc, FilenamesFollowPresumed::kNo);
+    // The pragma opts the file out of checks (overwriting any entry cached for
+    // the main file during startup).
+    g_checked_files_cache.insert_or_assign(filename, kSkip);
   }
 };
 
@@ -562,11 +576,12 @@ class AllowUnsafeLibcPragmaHandler : public clang::PragmaHandler {
                     clang::Token& token) override {
     // TODO(danakj): It would be an optimization to find a way to avoid creating
     // a std::string here.
-    std::string filename =
-        GetFilename(preprocessor.getSourceManager(), introducer.Loc,
-                    FilenameLocationType::kExpansionLoc);
-    // The pragma opts the file into checks.
-    g_checked_files_cache.insert({filename, kSkipLibc});
+    std::string filename = GetFilename(
+        preprocessor.getSourceManager(), introducer.Loc,
+        FilenameLocationType::kExpansionLoc, FilenamesFollowPresumed::kNo);
+    // The pragma opts the file into checks (overwriting any entry cached for
+    // the main file during startup).
+    g_checked_files_cache.insert_or_assign(filename, kSkipLibc);
   }
 };
 
