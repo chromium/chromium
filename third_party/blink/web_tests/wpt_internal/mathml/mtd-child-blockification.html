@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>
+  &lt;mtd&gt; child blockification does not leak to other table-cell elements
+</title>
+<link rel="help" href="https://w3c.github.io/mathml-core/">
+<link rel="help" href="https://crbug.com/591885424">
+<!--
+  This test is in wpt_internal because blockification of <mtd>-children
+  isn't specified.
+-->
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .cell {
+    display: table-cell;
+    /* Nullify inherited UA styles for <mtd> to make cache hits possible
+       on children. */
+    font-size: 16px;
+    text-align: left;
+  }
+  .a { color: rgb(1, 1, 1); }
+  .b { color: rgb(2, 2, 2); }
+</style>
+
+<div id="container"></div>
+
+<script>
+  function insertSpan(cell, className) {
+    const span = document.createElement('span');
+    span.className = className;
+    cell.appendChild(span);
+    return span;
+  }
+
+  // Creates a structure like this (simplified):
+  //
+  //  <mtd><span></span></mtd>
+  //  <div><span></span></div>
+  //
+  // Only the first <span> should be blockified. Specifically, the second <span>
+  // should not become blockified due to an incorrect cache hit from the first
+  // <span>.
+  test(t => {
+    t.add_cleanup(() => container.replaceChildren());
+
+    // [<mtd> => <span>] structure created with JS, since the parser cannot.
+    const mtd = document.createElementNS(
+        'http://www.w3.org/1998/Math/MathML', 'mtd');
+    mtd.className = 'cell';
+    const mtdSpan = insertSpan(mtd, 'a');
+
+    const div = document.createElement('div');
+    div.className = 'cell';
+    const divSpan = insertSpan(div, 'a');
+
+    container.append(mtd, div);
+
+    assert_equals(
+        getComputedStyle(mtdSpan).display, 'block',
+        '<span> inside <mtd> should be blockified');
+    assert_equals(
+        getComputedStyle(divSpan).display, 'inline',
+        '<span> inside <div style="display: table-cell"> should remain inline');
+  }, '<mtd> styled before <div style="display: table-cell">');
+
+  // Creates a structure like this (simplified):
+  //
+  //  <div><span></span></div>
+  //  <mtd><span></span></mtd>
+  //
+  // The first <span> should be 'inline', the second should be blockified.
+  // In particular, the second <span> should not stay 'inline' due to
+  // an incorrect cache hit from the first <span>.
+  test(t => {
+    t.add_cleanup(() => container.replaceChildren());
+
+    const div = document.createElement('div');
+    div.className = 'cell';
+    const divSpan = insertSpan(div, 'b');
+
+    const mtd = document.createElementNS(
+        'http://www.w3.org/1998/Math/MathML', 'mtd');
+    mtd.className = 'cell';
+    const mtdSpan = insertSpan(mtd, 'b');
+
+    container.append(div, mtd);
+
+    assert_equals(
+        getComputedStyle(divSpan).display, 'inline',
+        '<span> inside <div style="display: table-cell"> should remain inline');
+    assert_equals(
+        getComputedStyle(mtdSpan).display, 'block',
+        '<span> inside <mtd> should be blockified');
+  }, '<div style="display: table-cell"> styled before <mtd>');
+</script>
