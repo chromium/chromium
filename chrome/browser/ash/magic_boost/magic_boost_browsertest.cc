@@ -86,12 +86,7 @@ void WaitUntilViewClosed(views::Widget* widget) {
 
 }  // namespace
 
-class MagicBoostBrowserTest
-    : public InProcessBrowserTest,
-      public testing::WithParamInterface<std::tuple<
-          /*editor_mode=*/chromeos::editor_menu::EditorMode,
-          /*orca_consent_status=*/chromeos::editor_menu::EditorConsentStatus,
-          /*is_hmr_consent_unset=*/chromeos::HMRConsentStatus>> {
+class MagicBoostBrowserTestBase : public InProcessBrowserTest {
  public:
   void SetUp() override {
     feature_list_.InitWithFeatures(
@@ -106,6 +101,17 @@ class MagicBoostBrowserTest
     command_line->AppendSwitch(chromeos::switches::kMahiRestrictionsOverride);
 
     InProcessBrowserTest::SetUpCommandLine(command_line);
+  }
+
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+
+    event_generator_ = std::make_unique<ui::test::EventGenerator>(
+        Shell::GetPrimaryRootWindow());
+
+    // Configure `https_server_` so that the test page is accessible.
+    https_server_.AddDefaultHandlers(GetChromeTestDataDir());
+    ASSERT_TRUE(https_server_.Start());
   }
 
  protected:
@@ -207,14 +213,45 @@ class MagicBoostBrowserTest
         magic_boost::ViewId::DisclaimerViewDeclineButton);
   }
 
+  static bool ShouldShowDisclaimerViewForMagicBoostRevamp(
+      chromeos::HMRConsentStatus status) {
+    return status == chromeos::HMRConsentStatus::kUnset ||
+           status == chromeos::HMRConsentStatus::kPendingDisclaimer;
+  }
+
+  static bool ShouldShowHmrMenuCard(chromeos::HMRConsentStatus status) {
+    return status != chromeos::HMRConsentStatus::kDeclined;
+  }
+
+  // Showing "chrome-untrusted://mako/" help me write bubble.
+  bool IsShowingMakoBubble() const {
+    return ash::input_method::EditorMediatorFactory::GetForProfile(
+               browser()->GetProfile())
+        ->mako_bubble_coordinator_for_testing()
+        .IsShowingUI();
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+  std::unique_ptr<ui::test::EventGenerator> event_generator_;
+  net::EmbeddedTestServer https_server_;
+};
+
+class MagicBoostBrowserTest
+    : public MagicBoostBrowserTestBase,
+      public testing::WithParamInterface<std::tuple<
+          /*editor_mode=*/chromeos::editor_menu::EditorMode,
+          /*orca_consent_status=*/chromeos::editor_menu::EditorConsentStatus,
+          /*hmr_consent_status=*/chromeos::HMRConsentStatus>> {
+ protected:
   bool ShouldShowDisclaimerViewForMagicBoostRevamp() const {
-    return GetInitHmrConsentStatus() == chromeos::HMRConsentStatus::kUnset ||
-           GetInitHmrConsentStatus() ==
-               chromeos::HMRConsentStatus::kPendingDisclaimer;
+    return MagicBoostBrowserTestBase::
+        ShouldShowDisclaimerViewForMagicBoostRevamp(GetInitHmrConsentStatus());
   }
 
   bool ShouldShowHmrMenuCard() const {
-    return GetInitHmrConsentStatus() != chromeos::HMRConsentStatus::kDeclined;
+    return MagicBoostBrowserTestBase::ShouldShowHmrMenuCard(
+        GetInitHmrConsentStatus());
   }
 
   bool ShouldShowEditorMenuWithMagicBoostRevamp() const {
@@ -238,14 +275,6 @@ class MagicBoostBrowserTest
     return std::get<2>(GetParam());
   }
 
-  // Showing "chrome-untrusted://mako/" help me write bubble.
-  bool IsShowingMakoBubble() const {
-    return ash::input_method::EditorMediatorFactory::GetForProfile(
-               browser()->GetProfile())
-        ->mako_bubble_coordinator_for_testing()
-        .IsShowingUI();
-  }
-
   bool ShouldIncludeOrca() const {
     // See `GetConsentStatusFromInteger` method in `editor_consent_enums.cc`,
     // `kInvalid` is treated as `kUnset`.
@@ -258,14 +287,7 @@ class MagicBoostBrowserTest
 
  private:
   void SetUpOnMainThread() override {
-    InProcessBrowserTest::SetUpOnMainThread();
-
-    event_generator_ = std::make_unique<ui::test::EventGenerator>(
-        Shell::GetPrimaryRootWindow());
-
-    // Configure `https_server_` so that the test page is accessible.
-    https_server_.AddDefaultHandlers(GetChromeTestDataDir());
-    ASSERT_TRUE(https_server_.Start());
+    MagicBoostBrowserTestBase::SetUpOnMainThread();
 
     // Sets the editor mode.
     input_method::EditorMediatorFactory::GetForProfile(browser()->GetProfile())
@@ -281,33 +303,42 @@ class MagicBoostBrowserTest
         prefs::kHMRConsentStatus,
         std::to_underlying(GetInitHmrConsentStatus()));
   }
-
-  base::test::ScopedFeatureList feature_list_;
-  std::unique_ptr<ui::test::EventGenerator> event_generator_;
-  net::EmbeddedTestServer https_server_;
 };
 
 INSTANTIATE_TEST_SUITE_P(
     All,
     MagicBoostBrowserTest,
-    testing::Combine(
-        /*editor_mode=*/testing::Values(
-            chromeos::editor_menu::EditorMode::kHardBlocked,
-            chromeos::editor_menu::EditorMode::kSoftBlocked,
-            chromeos::editor_menu::EditorMode::kConsentNeeded,
-            chromeos::editor_menu::EditorMode::kRewrite,
-            chromeos::editor_menu::EditorMode::kWrite),
-        /*orca_consent_status=*/
-        testing::Values(chromeos::editor_menu::EditorConsentStatus::kInvalid,
-                        chromeos::editor_menu::EditorConsentStatus::kPending,
+    testing::Values(
+        std::make_tuple(chromeos::editor_menu::EditorMode::kConsentNeeded,
+                        chromeos::editor_menu::EditorConsentStatus::kUnset,
+                        chromeos::HMRConsentStatus::kUnset),
+        std::make_tuple(chromeos::editor_menu::EditorMode::kRewrite,
+                        chromeos::editor_menu::EditorConsentStatus::kInvalid,
+                        chromeos::HMRConsentStatus::kPendingDisclaimer),
+        std::make_tuple(chromeos::editor_menu::EditorMode::kWrite,
                         chromeos::editor_menu::EditorConsentStatus::kApproved,
+                        chromeos::HMRConsentStatus::kUnset),
+        std::make_tuple(chromeos::editor_menu::EditorMode::kConsentNeeded,
                         chromeos::editor_menu::EditorConsentStatus::kDeclined,
-                        chromeos::editor_menu::EditorConsentStatus::kUnset),
-        /*hmr_consent_status=*/
-        testing::Values(chromeos::HMRConsentStatus::kUnset,
-                        chromeos::HMRConsentStatus::kApproved,
-                        chromeos::HMRConsentStatus::kDeclined,
-                        chromeos::HMRConsentStatus::kPendingDisclaimer)));
+                        chromeos::HMRConsentStatus::kPendingDisclaimer),
+        std::make_tuple(chromeos::editor_menu::EditorMode::kRewrite,
+                        chromeos::editor_menu::EditorConsentStatus::kPending,
+                        chromeos::HMRConsentStatus::kUnset),
+        std::make_tuple(chromeos::editor_menu::EditorMode::kHardBlocked,
+                        chromeos::editor_menu::EditorConsentStatus::kUnset,
+                        chromeos::HMRConsentStatus::kUnset),
+        std::make_tuple(chromeos::editor_menu::EditorMode::kSoftBlocked,
+                        chromeos::editor_menu::EditorConsentStatus::kUnset,
+                        chromeos::HMRConsentStatus::kPendingDisclaimer),
+        std::make_tuple(chromeos::editor_menu::EditorMode::kSoftBlocked,
+                        chromeos::editor_menu::EditorConsentStatus::kDeclined,
+                        chromeos::HMRConsentStatus::kUnset),
+        std::make_tuple(chromeos::editor_menu::EditorMode::kWrite,
+                        chromeos::editor_menu::EditorConsentStatus::kUnset,
+                        chromeos::HMRConsentStatus::kApproved),
+        std::make_tuple(chromeos::editor_menu::EditorMode::kHardBlocked,
+                        chromeos::editor_menu::EditorConsentStatus::kApproved,
+                        chromeos::HMRConsentStatus::kDeclined)));
 
 IN_PROC_BROWSER_TEST_P(MagicBoostBrowserTest, AcceptOptInFromReadOnlyContent) {
   EXPECT_FALSE(FindWidgetWithName(MagicBoostDisclaimerView::GetWidgetName()));
@@ -472,7 +503,7 @@ IN_PROC_BROWSER_TEST_P(MagicBoostBrowserTest,
   EXPECT_FALSE(FindWidgetWithName(MagicBoostDisclaimerView::GetWidgetName()));
 }
 
-IN_PROC_BROWSER_TEST_P(MagicBoostBrowserTest, FindNothingOnBlankWebPage) {
+IN_PROC_BROWSER_TEST_F(MagicBoostBrowserTestBase, FindNothingOnBlankWebPage) {
   EXPECT_FALSE(FindWidgetWithName(MagicBoostDisclaimerView::GetWidgetName()));
   EXPECT_FALSE(FindWidgetWithName(
       chromeos::MagicBoostOptInCard::GetWidgetNameForTest()));
@@ -544,7 +575,43 @@ IN_PROC_BROWSER_TEST_P(MagicBoostBrowserTest,
   // / typing freeform text and potentially see the magic boost notice.
 }
 
-IN_PROC_BROWSER_TEST_P(MagicBoostBrowserTest, ShowDisclaimerViewOnMultiScreen) {
+class MagicBoostMultiScreenBrowserTest
+    : public MagicBoostBrowserTestBase,
+      public testing::WithParamInterface<chromeos::HMRConsentStatus> {
+ protected:
+  chromeos::HMRConsentStatus GetInitHmrConsentStatus() const {
+    return GetParam();
+  }
+
+  bool ShouldShowDisclaimerViewForMagicBoostRevamp() const {
+    return MagicBoostBrowserTestBase::
+        ShouldShowDisclaimerViewForMagicBoostRevamp(GetInitHmrConsentStatus());
+  }
+
+  bool ShouldShowHmrMenuCard() const {
+    return MagicBoostBrowserTestBase::ShouldShowHmrMenuCard(
+        GetInitHmrConsentStatus());
+  }
+
+ private:
+  void SetUpOnMainThread() override {
+    MagicBoostBrowserTestBase::SetUpOnMainThread();
+    browser()->GetProfile()->GetPrefs()->SetInteger(
+        prefs::kHMRConsentStatus,
+        std::to_underlying(GetInitHmrConsentStatus()));
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    MagicBoostMultiScreenBrowserTest,
+    testing::Values(chromeos::HMRConsentStatus::kUnset,
+                    chromeos::HMRConsentStatus::kApproved,
+                    chromeos::HMRConsentStatus::kDeclined,
+                    chromeos::HMRConsentStatus::kPendingDisclaimer));
+
+IN_PROC_BROWSER_TEST_P(MagicBoostMultiScreenBrowserTest,
+                       ShowDisclaimerViewOnMultiScreen) {
   // Cache the init hmr status, which will be used to reset the status for
   // testing showing the disclaimer view on different screens. Without resetting
   // the status, it will not show the disclaimer view again and show the mahi
