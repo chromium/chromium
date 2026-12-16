@@ -761,11 +761,31 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   // No-op: `GeminiActuationHandler` only reacts to task stops.
 }
 
-// Forgets tasks stopped elsewhere, so that follow-up requests are rejected.
+// Forgets tasks stopped elsewhere so follow-up requests are rejected, and stops
+// the active Gemini response when an owned task ends externally in `kCancelled`
+// or `kFailed` without an in-flight `kTaskWentAway` having already stopped it.
 - (void)actorServiceDidStopTaskWithID:(actor::ActorTaskId)taskID
                            sourceInfo:(const actor::TaskSourceInfo&)sourceInfo
                            finalState:(actor::ActorTaskState)finalState {
-  [self forgetTask:taskID];
+  NSString* conversationID = [self forgetTask:taskID];
+  if (!conversationID) {
+    return;
+  }
+  switch (finalState) {
+    case actor::ActorTaskState::kCancelled:
+    case actor::ActorTaskState::kFailed:
+      ios::provider::StopGeminiResponse(conversationID);
+      break;
+    case actor::ActorTaskState::kFinished:
+      break;
+    case actor::ActorTaskState::kInit:
+    case actor::ActorTaskState::kActing:
+    case actor::ActorTaskState::kReflecting:
+    case actor::ActorTaskState::kPausedByActor:
+    case actor::ActorTaskState::kPausedByUser:
+    case actor::ActorTaskState::kWaitingOnUser:
+      NOTREACHED();
+  }
 }
 
 #pragma mark - Private
@@ -882,11 +902,20 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
                                               : actor::ActorTaskId();
 }
 
-// Removes all local tracking state for `taskID`.
-- (void)forgetTask:(actor::ActorTaskId)taskID {
+// Removes all local tracking state for `taskID` and returns its Gemini
+// conversation ID if `taskID` was tracked and the ID is non-empty, or nil
+// otherwise.
+- (NSString*)forgetTask:(actor::ActorTaskId)taskID {
   _taskToWebStateIDMap.erase(taskID);
-  std::erase_if(_conversationToTaskIDMap,
-                [taskID](const auto& entry) { return entry.second == taskID; });
+  NSString* conversationID = nil;
+  std::erase_if(_conversationToTaskIDMap, [&](const auto& entry) {
+    if (entry.second != taskID) {
+      return false;
+    }
+    conversationID = base::SysUTF8ToNSString(entry.first);
+    return true;
+  });
+  return conversationID.length > 0 ? conversationID : nil;
 }
 
 // Executes actions on the task's controlled WebState.
@@ -1010,8 +1039,9 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
                                std::move(interruptCallback));
 }
 
-// Returns a callback that forgets `taskID` if the response says it went away
-// and then answers `completionBlock`, even if `self` was deallocated.
+// Returns a callback that forgets `taskID` (and stops the active Gemini
+// response for externally stopped owned tasks) if the response says it went
+// away, then answers `completionBlock`, even if `self` was deallocated.
 // Assumes `completionBlock` is non-nil.
 - (base::OnceCallback<void(GeminiActuationResponse*)>)
     responseCallbackForTaskID:(actor::ActorTaskId)taskID
@@ -1028,12 +1058,18 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
       .Then(base::BindOnce(completionBlock));
 }
 
-// Forgets `taskID` if `response` says it went away, so that follow-up requests
-// are rejected.
+// Forgets `taskID` if `response` says it went away so follow-up requests are
+// rejected, and invokes `StopGeminiResponse()` before invoking
+// `completionBlock` for externally stopped owned tasks. Consuming tracking here
+// also prevents a duplicate call when
+// `actorServiceDidStopTaskWithID:sourceInfo:finalState:` runs.
 - (void)forgetTaskIfWentAway:(actor::ActorTaskId)taskID
                 withResponse:(GeminiActuationResponse*)response {
-  if (response.resultCode == actor::mojom::ActionResultCode::kTaskWentAway) {
-    [self forgetTask:taskID];
+  if (response.resultCode != actor::mojom::ActionResultCode::kTaskWentAway) {
+    return;
+  }
+  if (NSString* conversationID = [self forgetTask:taskID]) {
+    ios::provider::StopGeminiResponse(conversationID);
   }
 }
 

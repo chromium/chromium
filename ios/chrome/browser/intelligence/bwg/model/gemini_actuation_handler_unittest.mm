@@ -7,6 +7,7 @@
 #import <optional>
 
 #import "base/functional/callback_helpers.h"
+#import "base/ios/block_types.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
@@ -19,6 +20,7 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_lifecycle_observer.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/actor/test/fake_actor_task_intervention_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/test/fake_enterprise_policy_checker.h"
@@ -98,6 +100,7 @@ void SetNavigationConfirmationCallback(
                      NSString* conversation_id,
                      const url::Origin& destination_origin,
                      GeminiNavigationConfirmationCallback completion));
+void SetStopGeminiResponseCallback(void (^callback)(NSString* conversation_id));
 }  // namespace ios::provider
 
 namespace {
@@ -417,6 +420,43 @@ class GeminiActuationHandlerTest : public PlatformTest {
               actions_result.action_result());
     ASSERT_EQ(1, actions_result.tabs_size());
     EXPECT_EQ(kFakeWebStateID, actions_result.tabs(0).id());
+  }
+
+  // Records every `conversation_id` passed to `StopGeminiResponse()`, and
+  // appends `"stop_response"` to `events` when provided.
+  NSMutableArray<NSString*>* RecordStopGeminiResponseCalls(
+      NSMutableArray<NSString*>* events = nil) {
+    NSMutableArray<NSString*>* stopped_conversations = [NSMutableArray array];
+    ios::provider::SetStopGeminiResponseCallback(^(NSString* conversation_id) {
+      [events addObject:@"stop_response"];
+      [stopped_conversations addObject:[conversation_id copy] ?: @""];
+    });
+    return stopped_conversations;
+  }
+
+  // Runs `trigger` while observing `actor_service_`, waits until `task_id`
+  // stops, and flushes pending tasks on the current sequence.
+  void ExpectTaskStopsAfter(actor::ActorTaskId task_id,
+                            ProceduralBlock trigger) {
+    TestActorTaskLifecycleObserver* observer =
+        [[TestActorTaskLifecycleObserver alloc] init];
+    base::test::TestFuture<actor::ActorTaskId> stop_future;
+    observer.onStop = base::CallbackToBlock(stop_future.GetCallback());
+    base::ScopedClosureRunner remove_observer =
+        AddTaskLifecycleObserver(observer);
+    trigger();
+    EXPECT_EQ(task_id, stop_future.Get());
+    actor::FlushCurrentSequence();
+  }
+
+  // Stops `task_id` with `reason`, waits for the stop notification, and flushes
+  // pending tasks on the current sequence.
+  void StopTaskAndWait(actor::ActorTaskId task_id,
+                       actor::ActorTaskStoppedReason reason) {
+    actor::ActorService* service = actor_service_.get();
+    ExpectTaskStopsAfter(task_id, ^{
+      service->StopTask(task_id, reason);
+    });
   }
 
   base::test::ScopedFeatureList scoped_feature_list_{kActorTools};
@@ -3153,6 +3193,327 @@ TEST_F(GeminiActuationHandlerTest,
   EXPECT_NE(std::nullopt, actor_service_->GetActiveTaskState());
   EXPECT_OCMOCK_VERIFY(mock_gemini_handler);
   [handler disconnect];
+}
+
+// Tests that externally stopping an idle owned task (cancelled or failed) stops
+// the active Gemini response once with its conversation ID.
+TEST_F(GeminiActuationHandlerTest, StopGeminiResponse_ExternalStopWhileIdle) {
+  for (actor::ActorTaskStoppedReason reason :
+       {actor::ActorTaskStoppedReason::kStoppedByUser,
+        actor::ActorTaskStoppedReason::kTabDetached,
+        actor::ActorTaskStoppedReason::kBrowserFailure}) {
+    SCOPED_TRACE(static_cast<int>(reason));
+    GeminiActuationHandler* handler = CreateHandler();
+    actor::ActorTaskId task_id = CreateTask(handler);
+    NSMutableArray<NSString*>* stopped_conversations =
+        RecordStopGeminiResponseCalls();
+
+    StopTaskAndWait(task_id, reason);
+
+    EXPECT_NSEQ(@[ kTestConversationID ], stopped_conversations);
+    [handler disconnect];
+  }
+}
+
+// Tests that externally stopping a task while an action is queued calls
+// `StopGeminiResponse()` before the actuation completion receives
+// `kTaskWentAway`, still invokes the completion, and does not fire twice when
+// the lifecycle stop notification arrives.
+TEST_F(GeminiActuationHandlerTest,
+       StopGeminiResponse_ExternalUserStopWhileActionInFlight) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+  NSMutableArray<NSString*>* events = [NSMutableArray array];
+  NSMutableArray<NSString*>* stopped_conversations =
+      RecordStopGeminiResponseCalls(events);
+
+  optimization_guide::proto::Action action;
+  action.mutable_create_tab();
+  GeminiActuationRequest* request = [[GeminiActuationRequest alloc]
+      initWithActionProtos:@[ SerializeProtoToNSData(action) ]
+                taskUpdate:@"Action"
+               yieldAction:nil
+            conversationID:kTestConversationID];
+
+  base::test::TestFuture<GeminiActuationResponse*> response_future;
+  ActuationCompletionBlock set_response = GetCompletionBlock(response_future);
+  [handler dispatchActuationRequest:request
+                    completionBlock:^(GeminiActuationResponse* response) {
+                      [events addObject:@"completion"];
+                      set_response(response);
+                    }];
+
+  StopTaskAndWait(task_id, actor::ActorTaskStoppedReason::kStoppedByUser);
+
+  GeminiActuationResponse* response = response_future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway, response.resultCode);
+  NSArray<NSString*>* expected_events = @[ @"stop_response", @"completion" ];
+  EXPECT_NSEQ(expected_events, events);
+  EXPECT_NSEQ(@[ kTestConversationID ], stopped_conversations);
+  [handler disconnect];
+}
+
+// Tests that externally stopping a task while a confirmation yield is active
+// calls `StopGeminiResponse()` once before the completion receives
+// `kTaskWentAway`.
+TEST_F(GeminiActuationHandlerTest,
+       StopGeminiResponse_ExternalUserStopWhileConfirmationInFlight) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+  NSMutableArray<NSString*>* events = [NSMutableArray array];
+  NSMutableArray<NSString*>* stopped_conversations =
+      RecordStopGeminiResponseCalls(events);
+
+  FakeActorTaskInterventionDelegate* delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  actor_service_->SetTaskInterventionDelegate(task_id, delegate);
+
+  base::test::TestFuture<GeminiActuationResponse*> response_future;
+  ActuationCompletionBlock set_response = GetCompletionBlock(response_future);
+  [handler
+      dispatchActuationRequest:CreateConfirmationRequest(kConfirmationMessage)
+               completionBlock:^(GeminiActuationResponse* response) {
+                 [events addObject:@"completion"];
+                 set_response(response);
+               }];
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return delegate.hasPendingUserIntervention; }));
+
+  StopTaskAndWait(task_id, actor::ActorTaskStoppedReason::kStoppedByUser);
+
+  GeminiActuationResponse* response = response_future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway, response.resultCode);
+  NSArray<NSString*>* expected_events = @[ @"stop_response", @"completion" ];
+  EXPECT_NSEQ(expected_events, events);
+  EXPECT_NSEQ(@[ kTestConversationID ], stopped_conversations);
+  [handler disconnect];
+}
+
+// Tests that pausing an owned task does not call `StopGeminiResponse()`, and
+// that externally stopping it while paused with a held action calls
+// `StopGeminiResponse()` once before the completion receives `kTaskWentAway`.
+TEST_F(GeminiActuationHandlerTest,
+       StopGeminiResponse_PauseThenStopWhileActionHeld) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+  NSMutableArray<NSString*>* events = [NSMutableArray array];
+  NSMutableArray<NSString*>* stopped_conversations =
+      RecordStopGeminiResponseCalls(events);
+
+  actor_service_->PauseTask(task_id);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return actor_service_->GetActiveTaskState() ==
+           actor::ActorTaskState::kPausedByUser;
+  }));
+  actor::FlushCurrentSequence();
+  EXPECT_EQ(0u, stopped_conversations.count);
+
+  // An unset action fails with `kToolUnknown` if executed, confirming the
+  // request stays held as the active operation while paused.
+  optimization_guide::proto::Action action;
+  GeminiActuationRequest* request = [[GeminiActuationRequest alloc]
+      initWithActionProtos:@[ SerializeProtoToNSData(action) ]
+                taskUpdate:@"Action"
+               yieldAction:nil
+            conversationID:kTestConversationID];
+  base::test::TestFuture<GeminiActuationResponse*> response_future;
+  ActuationCompletionBlock set_response = GetCompletionBlock(response_future);
+  [handler dispatchActuationRequest:request
+                    completionBlock:^(GeminiActuationResponse* response) {
+                      [events addObject:@"completion"];
+                      set_response(response);
+                    }];
+  actor::FlushCurrentSequence();
+  ASSERT_FALSE(response_future.IsReady());
+  EXPECT_EQ(0u, stopped_conversations.count);
+
+  StopTaskAndWait(task_id, actor::ActorTaskStoppedReason::kStoppedByUser);
+
+  GeminiActuationResponse* response = response_future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway, response.resultCode);
+  NSArray<NSString*>* expected_events = @[ @"stop_response", @"completion" ];
+  EXPECT_NSEQ(expected_events, events);
+  EXPECT_NSEQ(@[ kTestConversationID ], stopped_conversations);
+  [handler disconnect];
+}
+
+// Tests that stopping a task via a `kTaskComplete` or `kIrrelevantUserInput`
+// yield does not call `StopGeminiResponse()`.
+TEST_F(GeminiActuationHandlerTest,
+       StopGeminiResponse_StopYieldDoesNotStopResponse) {
+  for (GeminiYieldReason reason : {GeminiYieldReason::kTaskComplete,
+                                   GeminiYieldReason::kIrrelevantUserInput}) {
+    GeminiActuationHandler* handler = CreateHandler();
+    actor::ActorTaskId task_id = CreateTask(handler);
+    NSMutableArray<NSString*>* stopped_conversations =
+        RecordStopGeminiResponseCalls();
+
+    base::test::TestFuture<GeminiActuationResponse*> future;
+    ActuationCompletionBlock set_response = GetCompletionBlock(future);
+    GeminiActuationRequest* request =
+        CreateYieldRequest(reason, /*message=*/nil);
+    ExpectTaskStopsAfter(task_id, ^{
+      [handler dispatchActuationRequest:request completionBlock:set_response];
+    });
+
+    ASSERT_NE(nil, future.Get());
+    EXPECT_EQ(actor::mojom::ActionResultCode::kOk, future.Get().resultCode);
+    EXPECT_EQ(0u, stopped_conversations.count);
+  }
+}
+
+// Tests that replacing an existing task for the same conversation does not call
+// `StopGeminiResponse()`.
+TEST_F(GeminiActuationHandlerTest,
+       StopGeminiResponse_ReplacingTaskDoesNotStopResponse) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId first_task_id = CreateTask(handler);
+  NSMutableArray<NSString*>* stopped_conversations =
+      RecordStopGeminiResponseCalls();
+
+  __block bool replaced = false;
+  GeminiCreateTaskRequest* replacement_request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kTestConversationID];
+  ExpectTaskStopsAfter(first_task_id, ^{
+    replaced = DispatchCreateTaskRequest(handler, replacement_request);
+  });
+
+  EXPECT_TRUE(replaced);
+  EXPECT_EQ(0u, stopped_conversations.count);
+}
+
+// Tests that starting a new chat stops the previous task without calling
+// `StopGeminiResponse()`.
+TEST_F(GeminiActuationHandlerTest,
+       StopGeminiResponse_NewChatDoesNotStopResponse) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+  NSMutableArray<NSString*>* stopped_conversations =
+      RecordStopGeminiResponseCalls();
+
+  ExpectTaskStopsAfter(task_id, ^{
+    [handler didStartNewChat];
+  });
+
+  EXPECT_EQ(0u, stopped_conversations.count);
+}
+
+// Tests that disconnecting the handler while an action is queued still delivers
+// `kTaskWentAway` to the completion block without calling
+// `StopGeminiResponse()`.
+TEST_F(GeminiActuationHandlerTest,
+       StopGeminiResponse_DisconnectWithInFlightActionDoesNotStopResponse) {
+  GeminiActuationHandler* handler = CreateHandler();
+  CreateTask(handler);
+  NSMutableArray<NSString*>* stopped_conversations =
+      RecordStopGeminiResponseCalls();
+
+  optimization_guide::proto::Action action;
+  action.mutable_create_tab();
+  GeminiActuationRequest* request = [[GeminiActuationRequest alloc]
+      initWithActionProtos:@[ SerializeProtoToNSData(action) ]
+                taskUpdate:@"Action"
+               yieldAction:nil
+            conversationID:kTestConversationID];
+
+  base::test::TestFuture<GeminiActuationResponse*> response_future;
+  [handler dispatchActuationRequest:request
+                    completionBlock:GetCompletionBlock(response_future)];
+
+  [handler disconnect];
+
+  GeminiActuationResponse* response = response_future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway, response.resultCode);
+  actor::FlushCurrentSequence();
+  EXPECT_EQ(0u, stopped_conversations.count);
+}
+
+// Tests that stopping non-Glic tasks or `kGlic` tasks not created by a handler
+// does not call `StopGeminiResponse()`, and that only the owning handler fires
+// when multiple handlers observe the same `ActorService`.
+TEST_F(GeminiActuationHandlerTest,
+       StopGeminiResponse_UnownedAndNonGlicTasksDoNotStopResponse) {
+  GeminiActuationHandler* handler = CreateHandler();
+  // Kept alive until the end of the test to simulate a second window observing
+  // the same `ActorService`.
+  GeminiActuationHandler* other_handler = CreateHandler();
+  NSMutableArray<NSString*>* stopped_conversations =
+      RecordStopGeminiResponseCalls();
+
+  // Stop a non-Glic task and an unowned `kGlic` task created directly on
+  // `ActorService`.
+  const actor::TaskSourceInfo unowned_sources[] = {
+      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest),
+      actor::TaskSourceInfo(
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "unowned_conversation_id"}),
+  };
+  for (const actor::TaskSourceInfo& source_info : unowned_sources) {
+    base::test::TestFuture<actor::ActorTaskId, bool> create_future;
+    actor::ActorTaskId task_id = actor_service_->CreateTask(
+        actor::ActorTaskOptions("Unowned task", source_info,
+                                policy_checker_.GetWeakPtr()),
+        create_future.GetCallback());
+    ASSERT_TRUE(create_future.Get<1>());
+    StopTaskAndWait(task_id, actor::ActorTaskStoppedReason::kStoppedByUser);
+  }
+  EXPECT_EQ(0u, stopped_conversations.count);
+
+  // Stop a task owned by `handler` while `other_handler` is also observing.
+  StopTaskAndWait(CreateTask(handler),
+                  actor::ActorTaskStoppedReason::kStoppedByUser);
+  EXPECT_NSEQ(@[ kTestConversationID ], stopped_conversations);
+  [handler disconnect];
+  [other_handler disconnect];
+}
+
+// Tests that externally completing an owned task (`kFinished`) does not call
+// `StopGeminiResponse()`.
+TEST_F(GeminiActuationHandlerTest,
+       StopGeminiResponse_ExternalTaskCompleteDoesNotStopResponse) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+  NSMutableArray<NSString*>* stopped_conversations =
+      RecordStopGeminiResponseCalls();
+
+  StopTaskAndWait(task_id, actor::ActorTaskStoppedReason::kTaskComplete);
+
+  EXPECT_EQ(0u, stopped_conversations.count);
+  [handler disconnect];
+}
+
+// Tests that a failed task creation clears tracking and does not call
+// `StopGeminiResponse()`.
+TEST_F(GeminiActuationHandlerTest,
+       StopGeminiResponse_FailedTaskCreationDoesNotStopResponse) {
+  actor::FakeEnterprisePolicyChecker policy_checker(/*can_act_on_web=*/true);
+  GeminiActuationHandler* handler =
+      CreateHandlerWithPolicyChecker(&policy_checker);
+  NSMutableArray<NSString*>* stopped_conversations =
+      RecordStopGeminiResponseCalls();
+
+  SendChatMessage(handler);
+  GeminiCreateTaskRequest* create_request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kTestConversationID];
+  base::test::TestFuture<GeminiCreateTaskResponse*> create_future;
+  [handler
+      dispatchCreateTaskRequest:create_request
+                completionBlock:GetCreateTaskCompletionBlock(create_future)];
+  policy_checker.SetCanActOnWeb(false);
+
+  GeminiCreateTaskResponse* response = create_future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_FALSE(response.success);
+  actor::FlushCurrentSequence();
+  EXPECT_EQ(0u, stopped_conversations.count);
 }
 
 // Fixture for testing `GeminiActuationHandler` with `kGeminiActorFRE` enabled.
