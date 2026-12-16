@@ -60,8 +60,8 @@ class OpticalCharacterRecognizer
   // Must be called on the UI thread.
   bool is_connected() {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    return screen_ai_annotator_ && screen_ai_annotator_->is_bound() &&
-           screen_ai_annotator_->is_connected();
+    return screen_ai_annotator_.is_bound() &&
+           screen_ai_annotator_.is_connected();
   }
 
   bool StatusAvailableForTesting() const { return ready_.load().has_value(); }
@@ -154,7 +154,7 @@ class OpticalCharacterRecognizer
   // Called when the `screen_ai_annotator_` is disconnected.
   OcrDisconnectedCallback ocr_disconnected_callback_;
 
-  std::unique_ptr<mojo::Remote<mojom::ScreenAIAnnotator>> screen_ai_annotator_;
+  mojo::Remote<mojom::ScreenAIAnnotator> screen_ai_annotator_;
 
   // Keeps `OnHandlerShutdown()` registered in `handler_`.
   base::CallbackListSubscription handler_shutdown_subscription_;

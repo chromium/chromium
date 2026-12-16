@@ -137,13 +137,9 @@ void OpticalCharacterRecognizer::MaybeConnectToOcrService() {
     return;
   }
 
-  if (!screen_ai_annotator_) {
-    screen_ai_annotator_ =
-        std::make_unique<mojo::Remote<mojom::ScreenAIAnnotator>>();
-  }
-  handler_->BindService(screen_ai_annotator_->BindNewPipeAndPassReceiver());
-  (*screen_ai_annotator_)->SetClientType(client_type_);
-  screen_ai_annotator_->set_disconnect_handler(
+  handler_->BindService(screen_ai_annotator_.BindNewPipeAndPassReceiver());
+  screen_ai_annotator_->SetClientType(client_type_);
+  screen_ai_annotator_.set_disconnect_handler(
       base::BindOnce(&OpticalCharacterRecognizer::OnOcrDisconnected,
                      weak_ptr_factory_.GetWeakPtr()));
 }
@@ -154,7 +150,7 @@ void OpticalCharacterRecognizer::OnHandlerShutdown() {
   // of them can hold the last reference to this object. So take the remote
   // out first, and reset it only at the end, when nothing here uses this
   // object any more.
-  std::unique_ptr<mojo::Remote<mojom::ScreenAIAnnotator>> annotator =
+  mojo::Remote<mojom::ScreenAIAnnotator> annotator =
       std::move(screen_ai_annotator_);
   handler_ = nullptr;
   ready_ = false;
@@ -177,8 +173,8 @@ void OpticalCharacterRecognizer::PerformOCR(
 
   if (::content::BrowserThread::CurrentlyOn(content::BrowserThread::UI)) {
     MaybeConnectToOcrService();
-    (*screen_ai_annotator_)
-        ->PerformOcrAndReturnAnnotation(image, std::move(callback));
+    screen_ai_annotator_->PerformOcrAndReturnAnnotation(image,
+                                                        std::move(callback));
     return;
   }
 
@@ -197,8 +193,8 @@ void OpticalCharacterRecognizer::PerformOCR(
               return;
             }
             ocr->MaybeConnectToOcrService();
-            (*ocr->screen_ai_annotator_)
-                ->PerformOcrAndReturnAnnotation(image, std::move(callback));
+            ocr->screen_ai_annotator_->PerformOcrAndReturnAnnotation(
+                image, std::move(callback));
           },
           base::WrapRefCounted(this), image,
           base::BindOnce(
@@ -220,8 +216,8 @@ void OpticalCharacterRecognizer::PerformOCR(
   }
 
   MaybeConnectToOcrService();
-  (*screen_ai_annotator_)
-      ->PerformOcrAndReturnAXTreeUpdate(image, std::move(callback));
+  screen_ai_annotator_->PerformOcrAndReturnAXTreeUpdate(image,
+                                                        std::move(callback));
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
@@ -241,7 +237,7 @@ void OpticalCharacterRecognizer::SetOCRLightMode(bool enabled) {
   }
 
   MaybeConnectToOcrService();
-  (*screen_ai_annotator_)->SetOCRLightMode(enabled);
+  screen_ai_annotator_->SetOCRLightMode(enabled);
 }
 
 void OpticalCharacterRecognizer::IsOCRBusy(
@@ -263,7 +259,7 @@ void OpticalCharacterRecognizer::IsOCRBusy(
   }
 
   MaybeConnectToOcrService();
-  (*screen_ai_annotator_)->IsOCRBusy(std::move(callback));
+  screen_ai_annotator_->IsOCRBusy(std::move(callback));
 }
 
 void OpticalCharacterRecognizer::DisconnectAnnotator() {
@@ -278,9 +274,7 @@ void OpticalCharacterRecognizer::DisconnectAnnotator() {
   }
 
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-  if (screen_ai_annotator_) {
-    screen_ai_annotator_->reset();
-  }
+  screen_ai_annotator_.reset();
 }
 
 void OpticalCharacterRecognizer::SetDisconnectedCallback(
@@ -308,7 +302,7 @@ void OpticalCharacterRecognizer::GetMaxImageDimension(
   }
 
   MaybeConnectToOcrService();
-  (*screen_ai_annotator_)->GetMaxImageDimension(std::move(callback));
+  screen_ai_annotator_->GetMaxImageDimension(std::move(callback));
 }
 
 }  // namespace screen_ai
