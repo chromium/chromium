@@ -1170,9 +1170,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
     Records lifecycle events that occur during the post-creation first run
     experience dialog launched after accepting the Desktop Smart Account
     Switching promo (new-profile arm). Recorded when the dialog starts and as
-    each displayed step progresses. Note: when History Sync opt-in is skipped,
-    Profile Customization completion events (done/skip) are not yet emitted
-    until crbug.com/40241939 wires the completion callback.
+    each displayed step progresses.
   </summary>
 </histogram>
 

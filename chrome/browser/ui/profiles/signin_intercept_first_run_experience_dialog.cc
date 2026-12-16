@@ -369,18 +369,18 @@ void SigninInterceptFirstRunExperienceDialog::DoProfileCustomization() {
 
   RecordDialogEvent(DialogEvent::kShowProfileCustomization);
   if (!dialog_delegate_) {
-    // Modal dialog doesn't exist yet, create a new one.
-    // TODO(crbug.com/40241939): Add a callback for handling customization
-    // result in
-    // `SigninViewControllerDelegate::CreateProfileCustomizationDelegate()` and
-    // pass it to `ProfileCustomizationUI::Initialize()`.
+    // Modal dialog doesn't exist yet, create a new one. The delegate closes
+    // itself and handles `show_profile_switch_iph` after running the callback.
     SetDialogDelegate(
         SigninViewControllerDelegate::CreateProfileCustomizationDelegate(
             browser_, ProfileCustomizationStyle::kSignedInProfileCreation,
             // TODO(crbug.com/351333491) Clarify if we want the IPH when a new
             // profile is created following a context-signin.
             /*show_supervised_user_iph=*/false,
-            /*show_profile_switch_iph=*/options_.show_profile_switch_iph));
+            /*show_profile_switch_iph=*/options_.show_profile_switch_iph,
+            base::BindOnce(&SigninInterceptFirstRunExperienceDialog::
+                               RecordProfileCustomizationResult,
+                           weak_ptr_factory_.GetWeakPtr())));
     return;
   }
 
@@ -412,6 +412,19 @@ void SigninInterceptFirstRunExperienceDialog::RecordDialogEvent(
                    << static_cast<int>(access_point_);
   }
   base::UmaHistogramEnumeration(histogram_name, event);
+}
+
+void SigninInterceptFirstRunExperienceDialog::RecordProfileCustomizationResult(
+    ProfileCustomizationHandler::CustomizationResult customization_result)
+    const {
+  switch (customization_result) {
+    case ProfileCustomizationHandler::CustomizationResult::kDone:
+      RecordDialogEvent(DialogEvent::kProfileCustomizationClickDone);
+      break;
+    case ProfileCustomizationHandler::CustomizationResult::kSkip:
+      RecordDialogEvent(DialogEvent::kProfileCustomizationClickSkip);
+      break;
+  }
 }
 
 void SigninInterceptFirstRunExperienceDialog::SetDialogDelegate(
@@ -487,13 +500,6 @@ void SigninInterceptFirstRunExperienceDialog::OnSyncedThemeReady(
 void SigninInterceptFirstRunExperienceDialog::
     ProfileCustomizationCloseOnCompletion(
         ProfileCustomizationHandler::CustomizationResult customization_result) {
-  switch (customization_result) {
-    case ProfileCustomizationHandler::CustomizationResult::kDone:
-      RecordDialogEvent(DialogEvent::kProfileCustomizationClickDone);
-      break;
-    case ProfileCustomizationHandler::CustomizationResult::kSkip:
-      RecordDialogEvent(DialogEvent::kProfileCustomizationClickSkip);
-      break;
-  }
+  RecordProfileCustomizationResult(customization_result);
   DoNextStep(Step::kProfileCustomization, Step::kCloseModal);
 }

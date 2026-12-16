@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_SIGNIN_SIGNIN_VIEW_CONTROLLER_DELEGATE_H_
 
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
 #include "build/build_config.h"
@@ -14,6 +15,10 @@
 #include "chrome/browser/ui/webui/signin/signin_url_utils.h"
 #include "chrome/browser/ui/webui/signin/signin_utils.h"
 #include "components/signin/public/base/signin_buildflags.h"
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/ui/webui/signin/profile_customization_handler.h"
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 class BrowserWindowInterface;
 class SigninUIError;
@@ -71,11 +76,19 @@ class SigninViewControllerDelegate {
   // Supervised User Profile IPH at the end of the profile customization.
   // If `show_profile_switch_iph` is true, attempts to show the Profile Switch
   // IPH at the end of the profile customization.
+  // If `completion_callback` is non-null, it is invoked with the customization
+  // result (e.g. to record metrics) just before the dialog closes itself and
+  // attempts to show any requested IPHs.
+  // TODO(crbug.com/40241939): Consider forwarding a required
+  // `completion_callback` directly to `ProfileCustomizationUI::Initialize()`
+  // and moving modal closing and IPH handling to the callers.
   static SigninViewControllerDelegate* CreateProfileCustomizationDelegate(
       BrowserWindowInterface* browser,
       ProfileCustomizationStyle style,
       bool show_supervised_user_iph = false,
-      bool show_profile_switch_iph = false);
+      bool show_profile_switch_iph = false,
+      base::OnceCallback<void(ProfileCustomizationHandler::CustomizationResult)>
+          completion_callback = base::NullCallback());
 
   // Returns a platform-specific SigninViewControllerDelegate instance that
   // displays the signout confirmation dialog. The returned object should delete

@@ -88,7 +88,14 @@ void CloseModalSigninInBrowser(
     base::WeakPtr<BrowserWindowInterface> browser,
     bool show_profile_switch_iph,
     bool show_supervised_user_iph,
+    base::OnceCallback<void(ProfileCustomizationHandler::CustomizationResult)>
+        completion_callback,
     ProfileCustomizationHandler::CustomizationResult result) {
+  // Notify the caller before closing, since `CloseModalSignin()` can
+  // synchronously destroy the caller and run close observers.
+  if (completion_callback) {
+    std::move(completion_callback).Run(result);
+  }
   if (!browser) {
     return;
   }
@@ -184,7 +191,9 @@ SigninViewControllerDelegateViews::CreateProfileCustomizationWebView(
     BrowserWindowInterface* browser,
     ProfileCustomizationStyle style,
     bool show_supervised_user_iph,
-    bool show_profile_switch_iph) {
+    bool show_profile_switch_iph,
+    base::OnceCallback<void(ProfileCustomizationHandler::CustomizationResult)>
+        completion_callback) {
   GURL url = AppendProfileCustomizationQueryParams(
       GURL(chrome::kChromeUIProfileCustomizationURL), style);
   std::unique_ptr<views::WebView> web_view = CreateDialogWebView(
@@ -198,7 +207,8 @@ SigninViewControllerDelegateViews::CreateProfileCustomizationWebView(
   DCHECK(web_ui);
   web_ui->Initialize(
       base::BindOnce(&CloseModalSigninInBrowser, browser->GetWeakPtr(),
-                     show_profile_switch_iph, show_supervised_user_iph));
+                     show_profile_switch_iph, show_supervised_user_iph,
+                     std::move(completion_callback)));
   return web_view;
 }
 
@@ -593,7 +603,9 @@ SigninViewControllerDelegate::CreateProfileCustomizationDelegate(
     BrowserWindowInterface* browser,
     ProfileCustomizationStyle style,
     bool show_supervised_user_iph,
-    bool show_profile_switch_iph) {
+    bool show_profile_switch_iph,
+    base::OnceCallback<void(ProfileCustomizationHandler::CustomizationResult)>
+        completion_callback) {
   const bool delete_profile_on_cancel = [style] {
     switch (style) {
       case ProfileCustomizationStyle::kSignedOutProfileCreation:
@@ -606,7 +618,8 @@ SigninViewControllerDelegate::CreateProfileCustomizationDelegate(
   }();
   return new SigninViewControllerDelegateViews(
       SigninViewControllerDelegateViews::CreateProfileCustomizationWebView(
-          browser, style, show_supervised_user_iph, show_profile_switch_iph),
+          browser, style, show_supervised_user_iph, show_profile_switch_iph,
+          std::move(completion_callback)),
       browser, ui::mojom::ModalType::kWindow, false, false,
       /*animate_on_resize=*/true, delete_profile_on_cancel);
 }
