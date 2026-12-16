@@ -2903,7 +2903,12 @@ targets.bundle(
 targets.bundle(
     name = "fuchsia_standard_passthrough_tests",
     targets = [
-        "gpu_passthrough_telemetry_tests",
+        "context_lost_passthrough_tests",
+        "expected_color_pixel_passthrough_test",
+        "gpu_process_launch_tests",
+        "hardware_accelerated_feature_tests",
+        "pixel_skia_gold_passthrough_test",
+        "screenshot_sync_passthrough_tests",
         "fuchsia_gtests",
         targets.bundle(
             targets = "fuchsia_isolated_scripts",
@@ -4572,12 +4577,13 @@ targets.bundle(
 targets.bundle(
     name = "gpu_linux_debug_telemetry_tests",
     targets = [
-        "gpu_passthrough_telemetry_tests",
-
-        # Migrated individual tests below.
-        # TODO(crbug.com/541312843): Remove this comment once all tests are
-        # directly included.
+        "context_lost_passthrough_tests",
+        "expected_color_pixel_passthrough_test",
+        "gpu_process_launch_tests",
+        "hardware_accelerated_feature_tests",
         "info_collection_tests",
+        "pixel_skia_gold_passthrough_test",
+        "screenshot_sync_passthrough_tests",
         "trace_test",
         "webgl_conformance_tests",
     ],

@@ -50,12 +50,13 @@ targets.legacy_compound_suite(
 targets.legacy_compound_suite(
     name = "legacy_gpu_all_linux_release_telemetry_tests",
     basic_suites = [
-        "gpu_passthrough_telemetry_tests",
-
-        # Migrated individual tests below.
-        # TODO(crbug.com/541312843): Remove this comment once all tests are
-        # directly included.
+        "legacy_context_lost_passthrough_tests",
+        "legacy_expected_color_pixel_passthrough_test",
+        "legacy_gpu_process_launch_tests",
+        "legacy_hardware_accelerated_feature_tests",
         "legacy_info_collection_tests",
+        "legacy_pixel_skia_gold_passthrough_test",
+        "legacy_screenshot_sync_passthrough_tests",
         "legacy_trace_test",
         "legacy_vulkan_pixel_skia_gold_test",
         "legacy_webcodecs_tests",
@@ -90,16 +91,17 @@ targets.legacy_compound_suite(
 targets.legacy_compound_suite(
     name = "gpu_v8_win_release_telemetry_tests",
     basic_suites = [
-        "gpu_passthrough_telemetry_tests",
-
-        # Migrated individual tests below.
-        # TODO(crbug.com/541312843): Remove this comment once all tests are
-        # directly included.
         "legacy_context_lost_passthrough_graphite_tests",
+        "legacy_context_lost_passthrough_tests",
         "legacy_expected_color_pixel_passthrough_graphite_test",
+        "legacy_expected_color_pixel_passthrough_test",
+        "legacy_gpu_process_launch_tests",
+        "legacy_hardware_accelerated_feature_tests",
         "legacy_info_collection_tests",
         "legacy_pixel_skia_gold_passthrough_graphite_test",
+        "legacy_pixel_skia_gold_passthrough_test",
         "legacy_screenshot_sync_passthrough_graphite_tests",
+        "legacy_screenshot_sync_passthrough_tests",
         "legacy_trace_test",
         "legacy_webcodecs_tests",
         "legacy_webgl_conformance_d3d11_passthrough_tests",
