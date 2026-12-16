@@ -5,12 +5,15 @@
 #ifndef CONTENT_BROWSER_METRICS_HISTOGRAMS_MONITOR_H_
 #define CONTENT_BROWSER_METRICS_HISTOGRAMS_MONITOR_H_
 
-#include <map>
-#include <string_view>
+#include <stdint.h>
+
+#include <memory>
+#include <string>
 
 #include "base/metrics/histogram_samples.h"
 #include "base/metrics/statistics_recorder.h"
 #include "content/common/content_export.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 namespace content {
 
@@ -45,7 +48,9 @@ class CONTENT_EXPORT HistogramsMonitor {
   base::ListValue GetDiffInternal(
       const base::StatisticsRecorder::Histograms& histograms);
 
-  std::map<std::string, std::unique_ptr<base::HistogramSamples>, std::less<>>
+  // Snapshot of all histograms recorded when monitoring started, keyed by
+  // base::HistogramBase::name_hash().
+  absl::flat_hash_map<uint64_t, std::unique_ptr<base::HistogramSamples>>
       histograms_snapshot_;
 };
 

@@ -5,6 +5,8 @@
 #ifndef IOS_CHROME_TEST_APP_HISTOGRAM_TEST_UTIL_H_
 #define IOS_CHROME_TEST_APP_HISTOGRAM_TEST_UTIL_H_
 
+#include <stdint.h>
+
 #include <map>
 #include <memory>
 #include <string>
@@ -12,6 +14,7 @@
 
 #include "base/metrics/histogram.h"
 #include "base/metrics/histogram_base.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 // TODO(crbug.com/41271490): factorize with base::HistogramTester and add
 // unittests.
@@ -88,6 +91,7 @@ class HistogramTester {
   // `expected_count`. The bucket's current value is determined from `samples`
   // and is modified based on the snapshot stored for histogram `name`.
   BOOL CheckBucketCount(const std::string& name,
+                        uint64_t name_hash,
                         base::HistogramBase::Sample32 sample,
                         base::Histogram::Count32 expected_count,
                         const base::HistogramSamples& samples,
@@ -97,14 +101,15 @@ class HistogramTester {
   // is `expected_count`. This is checked against `samples` minus the snapshot
   // that was taken for `name`.
   BOOL CheckTotalCount(const std::string& name,
+                       uint64_t name_hash,
                        base::Histogram::Count32 expected_count,
                        const base::HistogramSamples& samples,
                        FailureBlock failure_block) const;
 
   // Used to determine the histogram changes made during this instance's
-  // lifecycle. This instance takes ownership of the samples, which are deleted
-  // when the instance is destroyed.
-  std::map<std::string, std::unique_ptr<base::HistogramSamples>, std::less<>>
+  // lifecycle, keyed by HistogramBase::name_hash(). This instance takes
+  // ownership of the samples, which are deleted when the instance is destroyed.
+  absl::flat_hash_map<uint64_t, std::unique_ptr<base::HistogramSamples>>
       histograms_snapshot_;
 };
 

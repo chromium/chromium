@@ -25,10 +25,13 @@ namespace base {
 HistogramTester::HistogramTester() {
   // Record any histogram data that exists when the object is created so it can
   // be subtracted later.
-  for (const auto* const histogram : StatisticsRecorder::GetHistograms(
-           /*include_persistent=*/true, HistogramBase::kNoFlags)) {
-    InsertOrAssign(histograms_snapshot_, histogram->histogram_name(),
-                   histogram->SnapshotSamples());
+  const StatisticsRecorder::Histograms histograms =
+      StatisticsRecorder::GetHistograms(/*include_persistent=*/true,
+                                        HistogramBase::kNoFlags);
+  histograms_snapshot_.reserve(histograms.size());
+  for (const HistogramBase* histogram : histograms) {
+    histograms_snapshot_.insert_or_assign(histogram->name_hash(),
+                                          histogram->SnapshotSamples());
   }
 }
 
@@ -133,7 +136,7 @@ int64_t HistogramTester::GetTotalSum(std::string_view name) const {
   }
 
   int64_t original_sum = 0;
-  auto original_samples_it = histograms_snapshot_.find(name);
+  auto original_samples_it = histograms_snapshot_.find(histogram->name_hash());
   if (original_samples_it != histograms_snapshot_.end()) {
     original_sum = original_samples_it->second->sum();
   }
@@ -157,7 +160,7 @@ int64_t HistogramTester::GetTotalSumForPrefix(std::string_view prefix) const {
 
     int64_t original_sum = 0;
     auto original_samples_it =
-        histograms_snapshot_.find(histogram->histogram_name());
+        histograms_snapshot_.find(histogram->name_hash());
     if (original_samples_it != histograms_snapshot_.end()) {
       original_sum = original_samples_it->second->sum();
     }
@@ -226,7 +229,7 @@ void HistogramTester::GetBucketCountForSamples(
   if (total_count) {
     *total_count = samples->TotalCount();
   }
-  auto histogram_data = histograms_snapshot_.find(histogram.histogram_name());
+  auto histogram_data = histograms_snapshot_.find(histogram.name_hash());
   if (histogram_data != histograms_snapshot_.end()) {
     *count -= histogram_data->second->GetCount(sample);
     if (total_count) {
@@ -292,7 +295,7 @@ HistogramTester::GetHistogramSamplesSinceCreation(
   }
   std::unique_ptr<HistogramSamples> named_samples =
       histogram->SnapshotSamples();
-  auto original_samples_it = histograms_snapshot_.find(histogram_name);
+  auto original_samples_it = histograms_snapshot_.find(histogram->name_hash());
   if (original_samples_it != histograms_snapshot_.end()) {
     named_samples->Subtract(*original_samples_it->second.get());
   }
@@ -307,10 +310,9 @@ std::string HistogramTester::GetAllHistogramsRecorded() const {
     std::unique_ptr<HistogramSamples> named_samples =
         histogram->SnapshotSamples();
 
-    for (const auto& histogram_data : histograms_snapshot_) {
-      if (histogram_data.first == histogram->histogram_name()) {
-        named_samples->Subtract(*histogram_data.second);
-      }
+    if (auto it = histograms_snapshot_.find(histogram->name_hash());
+        it != histograms_snapshot_.end()) {
+      named_samples->Subtract(*it->second);
     }
 
     if (named_samples->TotalCount()) {
@@ -334,7 +336,7 @@ int HistogramTester::GetTotalCountForSamples(
     const base::HistogramBase& histogram) const {
   std::unique_ptr<HistogramSamples> samples = histogram.SnapshotSamples();
   int actual_count = samples->TotalCount();
-  auto histogram_data = histograms_snapshot_.find(histogram.histogram_name());
+  auto histogram_data = histograms_snapshot_.find(histogram.name_hash());
   if (histogram_data != histograms_snapshot_.end()) {
     actual_count -= histogram_data->second->TotalCount();
   }

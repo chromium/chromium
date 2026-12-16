@@ -5,6 +5,8 @@
 #ifndef BASE_TEST_METRICS_HISTOGRAM_TESTER_H_
 #define BASE_TEST_METRICS_HISTOGRAM_TESTER_H_
 
+#include <stdint.h>
+
 #include <functional>
 #include <map>
 #include <memory>
@@ -227,10 +229,10 @@ class HistogramTester {
   // as an ASCII art histogram for debugging purposes.
   std::string SnapshotToString(const HistogramBase& histogram) const;
 
-  // Snapshot of all histograms recorded before the HistogramTester was created.
-  // Used to determine the histogram changes made during this instance's
-  // lifecycle.
-  std::map<std::string, std::unique_ptr<HistogramSamples>, std::less<>>
+  // Snapshot of all histograms recorded before the HistogramTester was created,
+  // keyed by HistogramBase::name_hash(). Used to determine the histogram
+  // changes made during this instance's lifecycle.
+  absl::flat_hash_map<uint64_t, std::unique_ptr<HistogramSamples>>
       histograms_snapshot_;
 };
 

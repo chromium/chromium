@@ -6,7 +6,6 @@
 
 #import <Foundation/Foundation.h>
 
-#import "base/containers/map_util.h"
 #import "base/memory/ptr_util.h"
 #import "base/metrics/histogram_macros.h"
 #import "base/metrics/histogram_samples.h"
@@ -32,9 +31,11 @@ namespace chrome_test_util {
 HistogramTester::HistogramTester() {
   // Record any histogram data that exists when the object is created so it can
   // be subtracted later.
-  for (const auto* const h : base::StatisticsRecorder::GetHistograms()) {
-    base::InsertOrAssign(histograms_snapshot_, h->histogram_name(),
-                         h->SnapshotSamples());
+  const base::StatisticsRecorder::Histograms histograms =
+      base::StatisticsRecorder::GetHistograms();
+  histograms_snapshot_.reserve(histograms.size());
+  for (const base::HistogramBase* h : histograms) {
+    histograms_snapshot_.insert_or_assign(h->name_hash(), h->SnapshotSamples());
   }
 }
 
@@ -53,11 +54,12 @@ BOOL HistogramTester::ExpectUniqueSample(
   }
 
   std::unique_ptr<base::HistogramSamples> samples(histogram->SnapshotSamples());
-  if (!CheckBucketCount(name, sample, expected_count, *samples,
-                        failure_block)) {
+  if (!CheckBucketCount(name, histogram->name_hash(), sample, expected_count,
+                        *samples, failure_block)) {
     return NO;
   }
-  if (!CheckTotalCount(name, expected_count, *samples, failure_block)) {
+  if (!CheckTotalCount(name, histogram->name_hash(), expected_count, *samples,
+                       failure_block)) {
     return NO;
   }
   return YES;
@@ -77,8 +79,8 @@ BOOL HistogramTester::ExpectBucketCount(
   }
 
   std::unique_ptr<base::HistogramSamples> samples(histogram->SnapshotSamples());
-  return CheckBucketCount(name, sample, expected_count, *samples,
-                          failure_block);
+  return CheckBucketCount(name, histogram->name_hash(), sample, expected_count,
+                          *samples, failure_block);
 }
 
 BOOL HistogramTester::ExpectTotalCount(const std::string& name,
@@ -92,7 +94,8 @@ BOOL HistogramTester::ExpectTotalCount(const std::string& name,
     return !not_found_fails;
   }
   std::unique_ptr<base::HistogramSamples> samples(histogram->SnapshotSamples());
-  return CheckTotalCount(name, count, *samples, failure_block);
+  return CheckTotalCount(name, histogram->name_hash(), count, *samples,
+                         failure_block);
 }
 
 std::vector<Bucket> HistogramTester::GetAllSamples(
@@ -128,7 +131,7 @@ HistogramTester::GetHistogramSamplesSinceCreation(
   }
   std::unique_ptr<base::HistogramSamples> named_samples(
       histogram->SnapshotSamples());
-  auto original_samples_it = histograms_snapshot_.find(histogram_name);
+  auto original_samples_it = histograms_snapshot_.find(histogram->name_hash());
   if (original_samples_it != histograms_snapshot_.end()) {
     named_samples->Subtract(*original_samples_it->second);
   }
@@ -137,12 +140,13 @@ HistogramTester::GetHistogramSamplesSinceCreation(
 
 BOOL HistogramTester::CheckBucketCount(
     const std::string& name,
+    uint64_t name_hash,
     base::HistogramBase::Sample32 sample,
     base::HistogramBase::Count32 expected_count,
     const base::HistogramSamples& samples,
     FailureBlock failure_block) const {
   int actual_count = samples.GetCount(sample);
-  auto histogram_data = histograms_snapshot_.find(name);
+  auto histogram_data = histograms_snapshot_.find(name_hash);
   if (histogram_data != histograms_snapshot_.end()) {
     actual_count -= histogram_data->second->GetCount(sample);
   }
@@ -160,12 +164,14 @@ BOOL HistogramTester::CheckBucketCount(
   return NO;
 }
 
-BOOL HistogramTester::CheckTotalCount(const std::string& name,
-                                      base::HistogramBase::Count32 expected_count,
-                                      const base::HistogramSamples& samples,
-                                      FailureBlock failure_block) const {
+BOOL HistogramTester::CheckTotalCount(
+    const std::string& name,
+    uint64_t name_hash,
+    base::HistogramBase::Count32 expected_count,
+    const base::HistogramSamples& samples,
+    FailureBlock failure_block) const {
   int actual_count = samples.TotalCount();
-  auto histogram_data = histograms_snapshot_.find(name);
+  auto histogram_data = histograms_snapshot_.find(name_hash);
   if (histogram_data != histograms_snapshot_.end()) {
     actual_count -= histogram_data->second->TotalCount();
   }

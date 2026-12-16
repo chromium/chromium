@@ -4,7 +4,6 @@
 
 #include "content/browser/metrics/histograms_monitor.h"
 
-#include "base/containers/map_util.h"
 #include "base/metrics/histogram_samples.h"
 #include "base/metrics/statistics_recorder.h"
 
@@ -27,9 +26,11 @@ HistogramsMonitor::~HistogramsMonitor() = default;
 void HistogramsMonitor::StartMonitoring() {
   histograms_snapshot_.clear();
   // Save a snapshot of all current histograms that will be used as a baseline.
-  for (const auto* histogram : GetAllHistograms()) {
-    base::InsertOrAssign(histograms_snapshot_, histogram->histogram_name(),
-                         histogram->SnapshotSamples());
+  const base::StatisticsRecorder::Histograms histograms = GetAllHistograms();
+  histograms_snapshot_.reserve(histograms.size());
+  for (const base::HistogramBase* histogram : histograms) {
+    histograms_snapshot_.insert_or_assign(histogram->name_hash(),
+                                          histogram->SnapshotSamples());
   }
 }
 
@@ -47,9 +48,9 @@ base::ListValue HistogramsMonitor::GetDiffInternal(
   for (const base::HistogramBase* const histogram : histograms) {
     std::unique_ptr<base::HistogramSamples> snapshot =
         histogram->SnapshotSamples();
-    auto it = histograms_snapshot_.find(histogram->histogram_name());
+    auto it = histograms_snapshot_.find(histogram->name_hash());
     if (it != histograms_snapshot_.end()) {
-      snapshot->Subtract(*it->second.get());
+      snapshot->Subtract(*it->second);
     }
     if (snapshot->TotalCount() > 0) {
       base::DictValue histogram_dict = snapshot->ToGraphDict(
