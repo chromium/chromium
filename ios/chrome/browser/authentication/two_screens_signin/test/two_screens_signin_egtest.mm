@@ -4,7 +4,7 @@
 
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
-#import "components/signin/public/base/signin_switches.h"
+#import "base/time/time.h"
 #import "google_apis/gaia/core_account_id.h"
 #import "ios/chrome/browser/authentication/test/signin_earl_grey.h"
 #import "ios/chrome/browser/authentication/test/signin_earl_grey_ui_test_util.h"
@@ -12,6 +12,7 @@
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h"
 #import "ios/chrome/browser/flags/chrome_switches.h"
 #import "ios/chrome/browser/metrics/model/metrics_app_interface.h"
+#import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/signin/model/test_constants.h"
@@ -65,6 +66,16 @@ void OpenNTPAndBackgroundAndForegroundApp() {
   [ChromeEarlGreyUI waitForAppToIdle];
 }
 
+// Configures local state and `NSUserDefaults` so the fullscreen sign-in promo
+// satisfies production eligibility gating without `kForceStartupSigninPromo`.
+void EnableFullscreenSigninPromoEligibility() {
+  [ChromeEarlGrey setTimeValue:base::Time::Now() - base::Days(61)
+             forLocalStatePref:
+                 prefs::kSigninStartupPromoLastShownTimeWithRandomOffset];
+  [ChromeEarlGrey setUserDefaultsObject:@"1.0.0.0"
+                                 forKey:kDisplayedSSORecallForMajorVersionKey];
+}
+
 }  // namespace
 
 // Tests the fullscreen sign-in promo restrictions.
@@ -80,14 +91,17 @@ void OpenNTPAndBackgroundAndForegroundApp() {
   [ChromeEarlGrey
       removeUserDefaultsObjectForKey:kDisplayedSSORecallPromoCountKey];
   [ChromeEarlGrey
-      removeUserDefaultsObjectForKey:kDisplayedSSORecallForMajorVersionKey];
-  [ChromeEarlGrey
       removeUserDefaultsObjectForKey:kLastShownAccountGaiaIdVersionKey];
   [ChromeEarlGrey
       removeUserDefaultsObjectForKey:kSigninPromoViewDisplayCountKey];
+  EnableFullscreenSigninPromoEligibility();
 }
 
 - (void)tearDownHelper {
+  [ChromeEarlGrey resetDataForLocalStatePref:
+                      prefs::kSigninStartupPromoLastShownTimeWithRandomOffset];
+  [ChromeEarlGrey
+      removeUserDefaultsObjectForKey:kDisplayedSSORecallForMajorVersionKey];
   chrome_test_util::GREYAssertErrorNil(
       [MetricsAppInterface releaseHistogramTester]);
   [super tearDownHelper];
@@ -98,7 +112,6 @@ void OpenNTPAndBackgroundAndForegroundApp() {
   // app, this policy data will appear under the
   // "com.apple.configuration.managed" key.
   AppLaunchConfiguration config;
-  config.features_enabled.push_back(switches::kForceStartupSigninPromo);
   config.features_disabled.push_back(kAuthenticationFlowReauthFirstKillswitch);
   config.additional_args.push_back(std::string("--") +
                                    switches::kEnableFullscreenSigninPromo);
