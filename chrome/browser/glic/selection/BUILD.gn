@@ -152,6 +152,7 @@ if (!is_android) {
     deps = [
       ":selection",
       "//chrome/app:generated_resources",
+      "//chrome/browser:browser_process",
       "//chrome/browser:global_features",
       "//chrome/browser/actor:test_support",
       "//chrome/browser/background/glic",
