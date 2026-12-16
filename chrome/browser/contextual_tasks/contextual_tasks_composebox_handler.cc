@@ -1226,7 +1226,7 @@ void ContextualTasksComposeboxHandler::AddTabContext(
     return;
   }
 
-  tabs::TabInterface* const tab = GetTabForProfile(tab_id);
+  tabs::TabInterface* const tab = GetShareableTabForProfile(tab_id);
   if (!tab || !tab->GetContents()) {
     std::move(callback).Run(base::unexpected(
         contextual_search::ContextUploadErrorType::kBrowserProcessingError));
