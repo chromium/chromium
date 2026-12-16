@@ -49,6 +49,8 @@ class SyncService;
 
 namespace signin {
 
+enum class AccountSwitchingPromoShouldShowResult;
+
 // Outcome of attempting to present the Desktop Smart Account Switching prompt
 // bubble.
 //
@@ -151,8 +153,8 @@ class AccountSwitchingManager : public KeyedService,
   // `local_state`, `account_preview_data_service`, `sync_service`, and
   // `browser_collection` may be null (e.g. when Sync is disabled via
   // `--disable-sync` or in tests) and must outlive `this` until `Shutdown()` if
-  // non-null. When the feature is disabled or `browser_collection` is null, the
-  // constructor is a no-op. Otherwise, it observes `identity_manager`,
+  // non-null. Requires `IsFeatureEnabled()`. When `browser_collection` is null,
+  // the constructor is a no-op. Otherwise, it observes `identity_manager`,
   // validates any switch-back window, and evaluates cold-startup eligibility
   // once refresh tokens finish loading (or immediately if already loaded),
   // waiting up to `kStartupSwitchingCandidateTimeout` if
@@ -230,6 +232,12 @@ class AccountSwitchingManager : public KeyedService,
     int switch_back_count = 0;
   };
 
+  enum class AccountEligibility {
+    kEligible,
+    kAuthError,
+    kIneligible,
+  };
+
   // IdentityManager::Observer:
   void OnPrimaryAccountChanged(const PrimaryAccountChangeEvent& event) override;
   void OnRefreshTokensLoaded() override;
@@ -237,21 +245,25 @@ class AccountSwitchingManager : public KeyedService,
       const CoreAccountId& account_id) override;
   void OnExtendedAccountInfoRemoved(const AccountInfo& info) override;
 
-  // Promo eligibility checks.
+  // Promo eligibility checks. Require loaded refresh tokens (checked once in
+  // `MaybeEvaluateStartupEligibility()`).
   std::optional<AccountPair> GetEligiblePromoPair(
       bool check_promo_eligibility = true) const;
-  std::optional<CoreAccountInfo> GetEligiblePrimaryAccount() const;
-  std::optional<AccountPreviewDataService::AccountPreviewPreference>
-  GetEligibleAccountForSwitching() const;
-  bool IsAccountEligible(const AccountInfo& account_info) const;
+  AccountSwitchingPromoShouldShowResult EvaluatePromoPair(
+      bool check_promo_eligibility) const;
+  AccountSwitchingPromoShouldShowResult EvaluatePrimaryAccount() const;
+  AccountSwitchingPromoShouldShowResult EvaluateAccountForSwitching(
+      const GaiaId& candidate_gaia_id) const;
+  AccountEligibility EvaluateAccountEligibility(
+      const AccountInfo& account_info) const;
   // Evaluates target-independent promo prerequisites (profile/switching
-  // eligibility, loaded refresh tokens, eligible primary account and its
-  // sign-in grace period, and global promo caps/cooldowns). Called early on
-  // startup to short-circuit before waiting on `AccountPreviewDataService` for
-  // a switching candidate, avoiding unnecessary waiting and checks for
-  // ineligible profiles.
-  bool PassesPreliminaryPromoChecks() const;
-  bool CanShowPromoForPair(const AccountPair& pair) const;
+  // eligibility, eligible primary account and its sign-in grace period, and
+  // global promo caps/cooldowns). Called early on startup to short-circuit
+  // before waiting on `AccountPreviewDataService` for a switching candidate,
+  // avoiding unnecessary waiting and checks for ineligible profiles.
+  AccountSwitchingPromoShouldShowResult EvaluatePreliminaryPromoChecks() const;
+  AccountSwitchingPromoShouldShowResult EvaluatePromoForPair(
+      const AccountPair& pair) const;
 
   // Promo result handling and throttling state updates.
   void OnPromoResult(base::WeakPtr<BrowserWindowInterface> promo_browser,
@@ -260,7 +272,8 @@ class AccountSwitchingManager : public KeyedService,
   void RecordPromoExplicitlyDismissed(const AccountPair& pair);
 
   // Account switching checks and execution.
-  bool IsProfileEligibleForSwitching() const;
+  AccountSwitchingPromoShouldShowResult EvaluateProfileEligibilityForSwitching()
+      const;
   std::optional<SwitchBackWindow> FindSwitchBackWindow() const;
   bool IsSwitchBackWindowActive() const;
   void ActivateSwitchBackWindow(const AccountPair& pair, base::Time start_time);

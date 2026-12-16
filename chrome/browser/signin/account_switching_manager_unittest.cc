@@ -58,6 +58,7 @@
 #include "chrome/test/user_education/mock_browser_user_education_interface.h"
 #include "components/content_settings/core/browser/cookie_settings.h"
 #include "components/content_settings/core/common/content_settings.h"
+#include "components/policy/core/common/features.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
@@ -453,6 +454,17 @@ class AccountSwitchingManagerTest : public testing::Test {
     FlushPostedTasks();
   }
 
+  void ExpectStartupShouldShowResult(
+      AccountSwitchingPromoShouldShowResult expected) {
+    SCOPED_TRACE(static_cast<int>(expected));
+    base::HistogramTester histogram_tester;
+    auto standalone_manager = CreateStandaloneManager(profile_);
+    FlushPostedTasks();
+    histogram_tester.ExpectUniqueSample(
+        "Signin.AccountSwitchingPromo.ShouldShowResult", expected, 1);
+    standalone_manager->Shutdown();
+  }
+
   void ExpectIneligibleWhenSigninCookiesOrUsernamePatternDisallowed() {
     EXPECT_TRUE(manager_->CanShowPromoForTesting());
 
@@ -460,6 +472,8 @@ class AccountSwitchingManagerTest : public testing::Test {
     CookieSettingsFactory::GetForProfile(profile_)->SetDefaultCookieSetting(
         CONTENT_SETTING_BLOCK);
     EXPECT_FALSE(manager_->CanShowPromoForTesting());
+    ExpectStartupShouldShowResult(
+        AccountSwitchingPromoShouldShowResult::kSigninCookiesDisallowed);
     CookieSettingsFactory::GetForProfile(profile_)->SetDefaultCookieSetting(
         CONTENT_SETTING_ALLOW);
     EXPECT_TRUE(manager_->CanShowPromoForTesting());
@@ -622,6 +636,10 @@ TEST_F(AccountSwitchingManagerTest, GlobalIgnoreCooldownAndCap) {
 
     // Immediately blocked globally across all candidates.
     EXPECT_FALSE(manager_->CanShowPromoForTesting());
+    if (i == 0) {
+      ExpectStartupShouldShowResult(
+          AccountSwitchingPromoShouldShowResult::kGlobalIgnoreCooldown);
+    }
     SetCandidate(third_account_.GetGaiaId());
     EXPECT_FALSE(manager_->CanShowPromoForTesting());
 
@@ -637,9 +655,11 @@ TEST_F(AccountSwitchingManagerTest, GlobalIgnoreCooldownAndCap) {
     EXPECT_TRUE(manager_->CanShowPromoForTesting());
   }
 
-  // 5th ignore hits the permanent global cap.
+  // 5th ignore hits the permanent global cap (takes precedence over cooldown).
   ShowAndResolvePromo(AccountSwitchingPromoResult::kDismissed);
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  ExpectStartupShouldShowResult(
+      AccountSwitchingPromoShouldShowResult::kGlobalIgnoreCapReached);
   SetCandidate(third_account_.GetGaiaId());
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
 
@@ -673,6 +693,8 @@ TEST_F(AccountSwitchingManagerTest, GlobalExplicitDismissalCooldown) {
 
   // Blocked globally for 28 days across all candidates.
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  ExpectStartupShouldShowResult(
+      AccountSwitchingPromoShouldShowResult::kGlobalExplicitDismissalCooldown);
   SetCandidate(third_account_.GetGaiaId());
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
 
@@ -710,6 +732,8 @@ TEST_F(AccountSwitchingManagerTest, PairExplicitDismissalCapOfTwo) {
 
   // `{A, B}` stays permanently blocked in both directions even after 365 days.
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  ExpectStartupShouldShowResult(
+      AccountSwitchingPromoShouldShowResult::kPairExplicitDismissalCapReached);
   SwitchPrimaryAccountInProfile(primary_account_);
   SetCandidate(secondary_account_.GetGaiaId());
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
@@ -742,6 +766,8 @@ TEST_F(AccountSwitchingManagerTest, SymmetricPairSuppression) {
           secondary_account_.GetGaiaId(), primary_account_.GetGaiaId());
 
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  ExpectStartupShouldShowResult(
+      AccountSwitchingPromoShouldShowResult::kPairSuppressedBySwitch);
   SwitchPrimaryAccountInProfile(secondary_account_);
   SetCandidate(primary_account_.GetGaiaId());
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
@@ -1130,14 +1156,6 @@ TEST_F(AccountSwitchingManagerTest,
 }
 
 TEST_F(AccountSwitchingManagerTest, DisabledFeatureFlagsBlockPromo) {
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndDisableFeature(
-        switches::kEnableAccountPreviewSwitchingAccount);
-    EXPECT_FALSE(manager_->CanShowPromoForTesting());
-    EXPECT_FALSE(TriggerPromo());
-  }
-
   // `kEnableAccountPreviewSwitchingAccount` has no effect if
   // `kEnableAccountPreviewData` is disabled, even with `SkipCooldown`.
   {
@@ -1147,8 +1165,7 @@ TEST_F(AccountSwitchingManagerTest, DisabledFeatureFlagsBlockPromo) {
           {{switches::kEnableAccountPreviewSwitchingAccountSkipCooldown.name,
             "true"}}}},
         {switches::kEnableAccountPreviewData});
-    EXPECT_FALSE(manager_->CanShowPromoForTesting());
-    EXPECT_FALSE(TriggerPromo());
+    EXPECT_FALSE(AccountSwitchingManager::IsFeatureEnabled());
 
     auto disabled_profile = std::make_unique<TestingProfile>();
     EXPECT_EQ(
@@ -1160,6 +1177,7 @@ TEST_F(AccountSwitchingManagerTest, DisabledFeatureFlagsBlockPromo) {
     base::test::ScopedFeatureList feature_list;
     feature_list.InitAndDisableFeature(
         switches::kEnableAccountPreviewSwitchingAccount);
+    EXPECT_FALSE(AccountSwitchingManager::IsFeatureEnabled());
     auto disabled_profile = std::make_unique<TestingProfile>();
     EXPECT_EQ(
         AccountSwitchingManagerFactory::GetForProfile(disabled_profile.get()),
@@ -1387,6 +1405,7 @@ TEST_F(AccountSwitchingManagerTest, SwitchBackWindowPersistsAcrossRestart) {
   manager_->Shutdown();
   identity_test_env()->ResetToAccountsNotYetLoadedFromDiskState();
 
+  base::HistogramTester histogram_tester;
   auto restarted_manager = CreateStandaloneManager(profile_);
   // Pref must not be cleared prematurely before refresh tokens finish loading,
   // while `GetSwitchBackTargetAccount()` waits until tokens are loaded.
@@ -1398,6 +1417,9 @@ TEST_F(AccountSwitchingManagerTest, SwitchBackWindowPersistsAcrossRestart) {
   EXPECT_EQ(restarted_manager->GetSwitchBackTargetAccount(), std::nullopt);
 
   identity_test_env()->ReloadAccountsFromDisk();
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.ShouldShowResult",
+      AccountSwitchingPromoShouldShowResult::kSwitchBackWindowActive, 1);
   EXPECT_TRUE(restarted_manager->IsSwitchBackWindowActiveForTesting());
   std::optional<AccountInfo> target =
       restarted_manager->GetSwitchBackTargetAccount();
@@ -2121,6 +2143,8 @@ TEST_F(AccountSwitchingManagerTest,
 
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
   EXPECT_FALSE(TriggerPromo());
+  ExpectStartupShouldShowResult(
+      AccountSwitchingPromoShouldShowResult::kCandidateSignedInOnOtherProfile);
 
   // Unrelated accounts not signed in on another profile remain eligible.
   SetCandidate(third_account_.GetGaiaId());
@@ -2166,14 +2190,27 @@ TEST_F(AccountSwitchingManagerTest, FiltersMissingEmptyAndSelfCandidates) {
   ClearCandidate();
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
   EXPECT_FALSE(TriggerPromo());
+  ExpectStartupShouldShowResult(
+      AccountSwitchingPromoShouldShowResult::kNoSwitchingCandidate);
 
   // Empty Gaia ID candidate is rejected.
   SetCandidate(GaiaId());
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
 
-  // Candidate matching the primary account is rejected.
+  // Candidate matching the primary account is rejected, including when that
+  // account is also signed in on another profile.
   SetCandidate(primary_account_.GetGaiaId());
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  ExpectStartupShouldShowResult(
+      AccountSwitchingPromoShouldShowResult::kNoSwitchingCandidate);
+  ProfileAttributesEntry* other_entry = GetProfileEntry(other_profile_);
+  ASSERT_NE(other_entry, nullptr);
+  other_entry->SetAuthInfo(primary_account_.GetGaiaId(), u"primary@gmail.com",
+                           /*is_consented_primary_account=*/false);
+  ExpectStartupShouldShowResult(
+      AccountSwitchingPromoShouldShowResult::kNoSwitchingCandidate);
+  other_entry->SetAuthInfo(GaiaId(), std::u16string(),
+                           /*is_consented_primary_account=*/false);
 
   // Incomplete candidate without an email is rejected rather than crashing
   // `ShowPromo()`.
@@ -2204,7 +2241,23 @@ TEST_F(AccountSwitchingManagerTest, FiltersMissingEmptyAndSelfCandidates) {
 }
 
 TEST_F(AccountSwitchingManagerTest, FiltersManagedAndChildTargetAccounts) {
+  using ShouldShowResult = AccountSwitchingPromoShouldShowResult;
   ASSERT_TRUE(manager_->CanShowPromoForTesting());
+
+  // Definitive ineligibility (child, managed, Flex Org) takes precedence over a
+  // persistent auth error, while the unverified enterprise-domain heuristic
+  // stays after `kAuthError`.
+  const auto expect_with_auth_error = [&](const AccountInfo& account,
+                                          ShouldShowResult expected) {
+    identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
+        account.GetAccountId(),
+        GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+            GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+                CREDENTIALS_REJECTED_BY_SERVER));
+    ExpectStartupShouldShowResult(expected);
+    identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
+        account.GetAccountId(), GoogleServiceAuthError::AuthErrorNone());
+  };
 
   // Child target account is filtered out.
   identity_test_env()->UpdateAccountInfoForAccount(
@@ -2212,6 +2265,8 @@ TEST_F(AccountSwitchingManagerTest, FiltersManagedAndChildTargetAccounts) {
           .SetIsChildAccount(Tribool::kTrue)
           .Build());
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  expect_with_auth_error(secondary_account_,
+                         ShouldShowResult::kCandidateAccountIneligible);
   identity_test_env()->UpdateAccountInfoForAccount(
       AccountInfo::Builder(secondary_account_)
           .SetIsChildAccount(Tribool::kFalse)
@@ -2225,6 +2280,8 @@ TEST_F(AccountSwitchingManagerTest, FiltersManagedAndChildTargetAccounts) {
           .SetHostedDomain("example.com")
           .Build());
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  expect_with_auth_error(secondary_account_,
+                         ShouldShowResult::kCandidateAccountIneligible);
   SetCandidate(third_account_.GetGaiaId());
   EXPECT_TRUE(manager_->CanShowPromoForTesting());
 
@@ -2234,6 +2291,9 @@ TEST_F(AccountSwitchingManagerTest, FiltersManagedAndChildTargetAccounts) {
   ASSERT_EQ(custom_account.IsManaged(), Tribool::kUnknown);
   SetCandidate(custom_account.GetGaiaId());
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  ExpectStartupShouldShowResult(ShouldShowResult::kCandidateAccountIneligible);
+  expect_with_auth_error(custom_account,
+                         ShouldShowResult::kCandidateAccountAuthError);
 
   // Flex Org account (`IsManaged() == Tribool::kFalse` but
   // `IsMemberOfFlexOrg() == true`) also filters out the candidate.
@@ -2244,6 +2304,8 @@ TEST_F(AccountSwitchingManagerTest, FiltersManagedAndChildTargetAccounts) {
       .set_is_subject_to_enterprise_features(true);
   identity_test_env()->UpdateAccountInfoForAccount(custom_account);
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  expect_with_auth_error(custom_account,
+                         ShouldShowResult::kCandidateAccountIneligible);
 
   // Confirmed consumer non-well-known account is eligible.
   AccountCapabilitiesTestMutator(&custom_account)
@@ -2286,16 +2348,20 @@ TEST_F(AccountSwitchingManagerTest, FiltersManagedAndChildTargetAccounts) {
           .SetHostedDomain("example.com")
           .Build());
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  expect_with_auth_error(primary_account_,
+                         ShouldShowResult::kPrimaryAccountIneligible);
 
   AccountInfo custom_primary =
       identity_test_env()->MakeAccountAvailable("primary_custom@company.com");
   ASSERT_EQ(custom_primary.IsManaged(), Tribool::kUnknown);
   SwitchPrimaryAccountInProfile(custom_primary);
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  ExpectStartupShouldShowResult(ShouldShowResult::kPrimaryAccountIneligible);
+  expect_with_auth_error(custom_primary,
+                         ShouldShowResult::kPrimaryAccountAuthError);
 }
 
-TEST_F(AccountSwitchingManagerTest,
-       FiltersRemovedUnloadedAndErrorRefreshTokens) {
+TEST_F(AccountSwitchingManagerTest, FiltersRemovedAndErrorRefreshTokens) {
   ASSERT_TRUE(manager_->CanShowPromoForTesting());
 
   // Persistent refresh token error on the candidate filters it out.
@@ -2305,6 +2371,8 @@ TEST_F(AccountSwitchingManagerTest,
           GoogleServiceAuthError::InvalidGaiaCredentialsReason::
               CREDENTIALS_REJECTED_BY_SERVER));
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  ExpectStartupShouldShowResult(
+      AccountSwitchingPromoShouldShowResult::kCandidateAccountAuthError);
 
   // Clearing the error restores eligibility.
   identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
@@ -2312,7 +2380,8 @@ TEST_F(AccountSwitchingManagerTest,
       GoogleServiceAuthError::AuthErrorNone());
   ASSERT_TRUE(manager_->CanShowPromoForTesting());
 
-  // Persistent refresh token error on the primary account also filters it out.
+  // Persistent refresh token error on the primary account also filters it out,
+  // and takes precedence over the matching `SyncService` auth error.
   identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
       primary_account_.GetAccountId(),
       GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
@@ -2320,6 +2389,10 @@ TEST_F(AccountSwitchingManagerTest,
               CREDENTIALS_REJECTED_BY_SERVER));
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
   EXPECT_FALSE(TriggerPromo());
+  sync_service_->SetPersistentAuthError();
+  ExpectStartupShouldShowResult(
+      AccountSwitchingPromoShouldShowResult::kPrimaryAccountAuthError);
+  sync_service_->ClearAuthError();
 
   // Clearing the primary account error restores eligibility.
   identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
@@ -2347,19 +2420,18 @@ TEST_F(AccountSwitchingManagerTest,
   // Clearing the primary account filters out the candidate.
   identity_test_env()->ClearPrimaryAccount();
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  ExpectStartupShouldShowResult(
+      AccountSwitchingPromoShouldShowResult::kNoPrimaryAccount);
 
-  // Re-signing in starts a fresh 28-day grace period; once elapsed, resetting
-  // refresh tokens to unloaded filters out the candidate.
+  // Re-signing in starts a fresh 28-day grace period; once elapsed, eligibility
+  // is restored.
   primary_account_ = identity_test_env()->MakePrimaryAccountAvailable(
       "primary@gmail.com", ConsentLevel::kSignin);
   secondary_account_ =
       identity_test_env()->MakeAccountAvailable("secondary@gmail.com");
   task_environment_.AdvanceClock(
       AccountSwitchingManager::kPrimaryAccountSigninGracePeriod);
-  ASSERT_TRUE(manager_->CanShowPromoForTesting());
-
-  identity_test_env()->ResetToAccountsNotYetLoadedFromDiskState();
-  EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  EXPECT_TRUE(manager_->CanShowPromoForTesting());
 }
 
 TEST_F(AccountSwitchingManagerTest, SigninDisallowedBlocksPromo) {
@@ -2368,6 +2440,8 @@ TEST_F(AccountSwitchingManagerTest, SigninDisallowedBlocksPromo) {
   profile_->GetPrefs()->SetBoolean(prefs::kSigninAllowed, false);
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
   EXPECT_FALSE(TriggerPromo());
+  ExpectStartupShouldShowResult(
+      AccountSwitchingPromoShouldShowResult::kSigninDisallowed);
 
   // `SkipCooldown` must not bypass `prefs::kSigninAllowed`.
   base::test::ScopedFeatureList skip_cooldown_features;
@@ -2399,8 +2473,12 @@ TEST_F(AccountSwitchingManagerTest,
 
   // Cooldown persists across manager re-creation.
   {
+    base::HistogramTester histogram_tester;
     auto recreated_manager = CreateStandaloneManager();
     EXPECT_FALSE(recreated_manager->CanShowPromoForTesting());
+    histogram_tester.ExpectUniqueSample(
+        "Signin.AccountSwitchingPromo.ShouldShowResult",
+        AccountSwitchingPromoShouldShowResult::kPostSwitchCooldown, 1);
   }
 
   task_environment_.AdvanceClock(base::Seconds(1));
@@ -2576,6 +2654,8 @@ TEST_F(AccountSwitchingManagerTest,
     signin_util::ScopedForceSigninSetterForTesting force_signin(true);
     EXPECT_FALSE(manager_->CanShowPromoForTesting());
     EXPECT_FALSE(TriggerPromo());
+    ExpectStartupShouldShowResult(
+        AccountSwitchingPromoShouldShowResult::kForceSigninEnabled);
   }
   {
     ASSERT_TRUE(TriggerPromo());
@@ -2614,6 +2694,8 @@ TEST_F(AccountSwitchingManagerTest,
         SigninClient::SignoutDecision::CLEAR_PRIMARY_ACCOUNT_DISALLOWED);
     EXPECT_FALSE(manager_->CanShowPromoForTesting());
     EXPECT_FALSE(TriggerPromo());
+    ExpectStartupShouldShowResult(
+        AccountSwitchingPromoShouldShowResult::kSignoutDisallowed);
     signin_client->set_is_clear_primary_account_allowed_for_testing(
         SigninClient::SignoutDecision::ALLOW);
 
@@ -2638,6 +2720,20 @@ TEST_F(AccountSwitchingManagerTest,
         "Signin.AccountSwitchingPromo.SwitchSucceeded", false, 1);
   }
   EXPECT_TRUE(manager_->CanShowPromoForTesting());
+
+  // 3. Profile separation required blocks Arm 1 promo eligibility. Disable
+  // retroactive removal so `AccountsPolicyManager` keeps `secondary_account_`.
+  {
+    base::test::ScopedFeatureList disable_retroactive;
+    disable_retroactive.InitAndDisableFeature(
+        policy::features::kProfileSeparationDomainExceptionListRetroactive);
+    profile_->GetPrefs()->SetList(prefs::kProfileSeparationDomainExceptionList,
+                                  base::ListValue());
+    ExpectStartupShouldShowResult(
+        AccountSwitchingPromoShouldShowResult::kProfileSeparationRequired);
+    profile_->GetPrefs()->ClearPref(
+        prefs::kProfileSeparationDomainExceptionList);
+  }
 }
 
 TEST_F(AccountSwitchingManagerTest, Arm1AcceptedPromoMarksAccountSwitchingTag) {
@@ -2885,6 +2981,7 @@ TEST_F(AccountSwitchingManagerTest,
        StartupWaitsForRefreshTokensLoadedBeforeStartingDelay) {
   identity_test_env()->ResetToAccountsNotYetLoadedFromDiskState();
   ScopedTestBrowser test_browser(profile_);
+  base::HistogramTester histogram_tester;
   std::unique_ptr<AccountSwitchingManager> standalone_manager =
       CreateStandaloneManager();
 
@@ -2893,6 +2990,8 @@ TEST_F(AccountSwitchingManagerTest,
   EnsureStartupEvaluationFlushed();
   EXPECT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
   EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  histogram_tester.ExpectTotalCount(
+      "Signin.AccountSwitchingPromo.ShouldShowResult", 0);
 
   // Once refresh tokens load for an eligible profile, the full startup delay
   // timer starts and presents the promo when it elapses.
@@ -2903,11 +3002,20 @@ TEST_F(AccountSwitchingManagerTest,
   FlushPostedTasks();
   EXPECT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
   EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.ShouldShowResult",
+      AccountSwitchingPromoShouldShowResult::kEligible, 1);
 
   task_environment_.FastForwardBy(base::Milliseconds(1));
   FlushPostedTasks();
   EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
   EXPECT_TRUE(standalone_manager->IsPromoActiveForTesting());
+  // Neither the delayed re-check nor a subsequent token reload records again.
+  identity_test_env()->ReloadAccountsFromDisk();
+  FlushPostedTasks();
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.ShouldShowResult",
+      AccountSwitchingPromoShouldShowResult::kEligible, 1);
   standalone_manager->Shutdown();
 }
 
@@ -3155,6 +3263,7 @@ TEST_F(AccountSwitchingManagerTest,
   ClearCandidate();
   preview_service_->set_defer_switching_account_requests(true);
   ScopedTestBrowser test_browser(profile_);
+  base::HistogramTester histogram_tester;
   std::unique_ptr<AccountSwitchingManager> standalone_manager =
       CreateStandaloneManager();
   ASSERT_TRUE(preview_service_->HasPendingSwitchingAccountRequests());
@@ -3178,6 +3287,9 @@ TEST_F(AccountSwitchingManagerTest,
   SetCandidate(secondary_account_.GetGaiaId());
   EnsureStartupEvaluationFlushed();
   EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.ShouldShowResult",
+      AccountSwitchingPromoShouldShowResult::kNoSwitchingCandidate, 1);
   standalone_manager->Shutdown();
 }
 
@@ -3195,6 +3307,18 @@ TEST_F(AccountSwitchingManagerTest,
   EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
   EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
   standalone_manager->Shutdown();
+
+  // Losing preliminary eligibility mid-wait records that blocking reason rather
+  // than `kNoSwitchingCandidate` when the refresh returns `std::nullopt`.
+  base::HistogramTester histogram_tester;
+  auto second_manager = CreateStandaloneManager();
+  ASSERT_TRUE(preview_service_->HasPendingSwitchingAccountRequests());
+  identity_test_env()->ClearPrimaryAccount();
+  preview_service_->RunPendingSwitchingAccountRequests(std::nullopt);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.ShouldShowResult",
+      AccountSwitchingPromoShouldShowResult::kNoPrimaryAccount, 1);
+  second_manager->Shutdown();
 }
 
 TEST_F(AccountSwitchingManagerTest,
@@ -3203,12 +3327,17 @@ TEST_F(AccountSwitchingManagerTest,
   SwitchPrimaryAccountInProfile(fourth_account_,
                                 /*stamp_past_grace_period=*/false);
   ScopedTestBrowser test_browser(profile_);
+  base::HistogramTester histogram_tester;
   std::unique_ptr<AccountSwitchingManager> standalone_manager =
       CreateStandaloneManager();
 
   EXPECT_FALSE(preview_service_->HasPendingSwitchingAccountRequests());
   EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
   EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.ShouldShowResult",
+      AccountSwitchingPromoShouldShowResult::kPrimaryAccountSigninGracePeriod,
+      1);
   standalone_manager->Shutdown();
 }
 
@@ -3217,6 +3346,7 @@ TEST_F(AccountSwitchingManagerTest,
   ClearCandidate();
   preview_service_->set_defer_switching_account_requests(true);
   ScopedTestBrowser test_browser(profile_);
+  base::HistogramTester histogram_tester;
   std::unique_ptr<AccountSwitchingManager> standalone_manager =
       CreateStandaloneManager();
   ASSERT_TRUE(preview_service_->HasPendingSwitchingAccountRequests());
@@ -3230,6 +3360,8 @@ TEST_F(AccountSwitchingManagerTest,
       MakePreference(secondary_account_.GetGaiaId()));
   EnsureStartupEvaluationFlushed();
   EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  histogram_tester.ExpectTotalCount(
+      "Signin.AccountSwitchingPromo.ShouldShowResult", 0);
 }
 
 TEST_F(AccountSwitchingManagerTest,
@@ -3601,6 +3733,8 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
   TestingBrowserProcess::GetGlobal()->local_state()->SetBoolean(
       prefs::kBrowserAddPersonEnabled, false);
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  ExpectStartupShouldShowResult(
+      AccountSwitchingPromoShouldShowResult::kProfileCreationDisallowed);
 }
 
 TEST_F(AccountSwitchingManagerNewProfileArmTest,
@@ -4220,12 +4354,16 @@ TEST_F(AccountSwitchingManagerTest,
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
   EXPECT_FALSE(TriggerPromo());
 
-  // Cold startup short-circuits in `PassesPreliminaryPromoChecks()` without
+  // Cold startup short-circuits in `EvaluatePreliminaryPromoChecks()` without
   // waiting on `AccountPreviewDataService`.
   preview_service_->set_defer_switching_account_requests(true);
+  base::HistogramTester histogram_tester;
   auto startup_manager = CreateStandaloneManager(profile_);
   EXPECT_TRUE(startup_manager->HasCompletedStartupEvaluationForTesting());
   EXPECT_FALSE(preview_service_->HasPendingSwitchingAccountRequests());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.ShouldShowResult",
+      AccountSwitchingPromoShouldShowResult::kPrimaryAccountHasSyncConsent, 1);
   startup_manager->Shutdown();
 
   // `SkipCooldown` never bypasses the `ConsentLevel::kSync` exclusion.
@@ -4287,6 +4425,8 @@ TEST_F(AccountSwitchingManagerTest,
             syncer::SyncService::UserActionableError::kNone);
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
   EXPECT_FALSE(TriggerPromo());
+  ExpectStartupShouldShowResult(
+      AccountSwitchingPromoShouldShowResult::kPrimaryAccountSyncError);
 
   // Recovers once the Sync actionable error clears.
   sync_service_->SetTrustedVaultKeyRequired(false);

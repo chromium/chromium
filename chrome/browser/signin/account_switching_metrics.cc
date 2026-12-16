@@ -157,6 +157,12 @@ std::string_view GetPromoActionName(AccountSwitchingPromoResult result) {
 
 }  // namespace
 
+void RecordAccountSwitchingPromoShouldShowResult(
+    AccountSwitchingPromoShouldShowResult result) {
+  base::UmaHistogramEnumeration("Signin.AccountSwitchingPromo.ShouldShowResult",
+                                result);
+}
+
 void RecordAccountSwitchingPromoResult(AccountSwitchingPromoResult result) {
   base::UmaHistogramEnumeration("Signin.AccountSwitchingPromo.Result", result);
 }

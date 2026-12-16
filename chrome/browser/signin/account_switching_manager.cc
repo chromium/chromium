@@ -63,6 +63,8 @@ namespace signin {
 
 namespace {
 
+using ShouldShowResult = AccountSwitchingPromoShouldShowResult;
+
 AccountSwitchingManager::ShowBubbleCallback*
     g_show_bubble_callback_for_testing = nullptr;
 AccountSwitchingManager::ShowConfirmationBubbleCallback*
@@ -202,6 +204,46 @@ BrowserWindowInterface* FindEligibleConfirmationBrowserWindow(
   return eligible_browser;
 }
 
+ShouldShowResult ToShouldShowResult(
+    signin_util::SwitchPrimaryAccountWithinProfileResult result) {
+  using SwitchResult = signin_util::SwitchPrimaryAccountWithinProfileResult;
+  switch (result) {
+    case SwitchResult::kSuccess:
+      return ShouldShowResult::kEligible;
+    case SwitchResult::kSigninNotAllowed:
+      return ShouldShowResult::kSigninDisallowed;
+    case SwitchResult::kSigninCookiesDisallowed:
+      return ShouldShowResult::kSigninCookiesDisallowed;
+    case SwitchResult::kSignoutDisallowed:
+      return ShouldShowResult::kSignoutDisallowed;
+    case SwitchResult::kForceSigninEnabled:
+      return ShouldShowResult::kForceSigninEnabled;
+    case SwitchResult::kPrimaryAccountHasSyncConsent:
+      return ShouldShowResult::kPrimaryAccountHasSyncConsent;
+    case SwitchResult::kNoPrimaryAccount:
+      return ShouldShowResult::kNoPrimaryAccount;
+    case SwitchResult::kEmptyTargetAccountId:
+    case SwitchResult::kAlreadyPrimaryAccount:
+      return ShouldShowResult::kNoSwitchingCandidate;
+    case SwitchResult::kTargetAccountRefreshTokenInError:
+      return ShouldShowResult::kCandidateAccountAuthError;
+    case SwitchResult::kTargetAccountMissingRefreshToken:
+    case SwitchResult::kTargetAccountInfoIncomplete:
+    case SwitchResult::kUsernameNotAllowedByPattern:
+    case SwitchResult::kTargetAccountManaged:
+    case SwitchResult::kTargetAccountManagementStatusUnknown:
+      return ShouldShowResult::kCandidateAccountIneligible;
+    case SwitchResult::kProfileSeparationRequired:
+      return ShouldShowResult::kProfileSeparationRequired;
+    case SwitchResult::kAccountSignedInOnOtherProfile:
+      return ShouldShowResult::kCandidateSignedInOnOtherProfile;
+    case SwitchResult::kRefreshTokensNotLoaded:
+    case SwitchResult::kSignoutFailed:
+    case SwitchResult::kSigninFailed:
+      NOTREACHED();
+  }
+}
+
 }  // namespace
 
 // static
@@ -272,7 +314,8 @@ AccountSwitchingManager::AccountSwitchingManager(
       profile_metrics_service_(CHECK_DEREF(profile_metrics_service)),
       browser_collection_(browser_collection),
       profile_(profile) {
-  if (!IsFeatureEnabled() || !browser_collection_) {
+  CHECK(IsFeatureEnabled());
+  if (!browser_collection_) {
     return;
   }
   identity_manager_observation_.Observe(&identity_manager_.get());
@@ -318,8 +361,7 @@ void AccountSwitchingManager::Shutdown() {
 
 std::optional<AccountInfo>
 AccountSwitchingManager::GetSwitchBackTargetAccount() {
-  if (!IsFeatureEnabled() ||
-      switches::IsAccountPreviewSwitchingAccountNewProfileArm() ||
+  if (switches::IsAccountPreviewSwitchingAccountNewProfileArm() ||
       active_switch_.has_value() || is_switching_back_ ||
       !identity_manager_->AreRefreshTokensLoaded()) {
     return std::nullopt;
@@ -532,134 +574,200 @@ bool AccountSwitchingManager::HasCompletedStartupEvaluationForTesting() const {
 std::optional<AccountSwitchingManager::AccountPair>
 AccountSwitchingManager::GetEligiblePromoPair(
     bool check_promo_eligibility) const {
+  if (EvaluatePromoPair(check_promo_eligibility) !=
+      ShouldShowResult::kEligible) {
+    return std::nullopt;
+  }
+  CHECK(account_preview_data_service_);
+  const CoreAccountInfo primary_account =
+      identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin);
+  const std::optional<AccountPreviewDataService::AccountPreviewPreference>
+      candidate =
+          account_preview_data_service_->GetPreferredAccountForSwitching();
+  CHECK(!primary_account.gaia.empty());
+  CHECK(candidate.has_value());
+  return AccountPair{primary_account.gaia, candidate->gaia_id};
+}
+
+AccountSwitchingPromoShouldShowResult
+AccountSwitchingManager::EvaluatePromoPair(bool check_promo_eligibility) const {
+  CHECK(identity_manager_->AreRefreshTokensLoaded());
   if (check_promo_eligibility) {
-    if (!PassesPreliminaryPromoChecks()) {
-      return std::nullopt;
+    if (const ShouldShowResult result = EvaluatePreliminaryPromoChecks();
+        result != ShouldShowResult::kEligible) {
+      return result;
     }
-  } else if (!IsProfileEligibleForSwitching() ||
-             !identity_manager_->AreRefreshTokensLoaded()) {
-    return std::nullopt;
+  } else {
+    if (const ShouldShowResult result =
+            EvaluateProfileEligibilityForSwitching();
+        result != ShouldShowResult::kEligible) {
+      return result;
+    }
+    if (const ShouldShowResult result = EvaluatePrimaryAccount();
+        result != ShouldShowResult::kEligible) {
+      return result;
+    }
   }
 
-  std::optional<CoreAccountInfo> primary_account = GetEligiblePrimaryAccount();
-  if (!primary_account.has_value()) {
-    return std::nullopt;
+  if (!account_preview_data_service_) {
+    return ShouldShowResult::kNoSwitchingCandidate;
+  }
+  const std::optional<AccountPreviewDataService::AccountPreviewPreference>
+      candidate =
+          account_preview_data_service_->GetPreferredAccountForSwitching();
+  if (!candidate.has_value()) {
+    return ShouldShowResult::kNoSwitchingCandidate;
+  }
+  const CoreAccountInfo primary_account =
+      identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin);
+  if (candidate->gaia_id == primary_account.gaia) {
+    return ShouldShowResult::kNoSwitchingCandidate;
   }
 
-  std::optional<AccountPreviewDataService::AccountPreviewPreference> candidate =
-      GetEligibleAccountForSwitching();
-  if (!candidate.has_value() || candidate->gaia_id == primary_account->gaia) {
-    return std::nullopt;
+  if (const ShouldShowResult result =
+          EvaluateAccountForSwitching(candidate->gaia_id);
+      result != ShouldShowResult::kEligible) {
+    return result;
   }
 
   if (switches::kAccountPreviewSwitchingAccountDesktopArm.Get() ==
       switches::AccountPreviewSwitchingAccountDesktopArm::kInProfileSwitch) {
     const AccountInfo target_account =
         identity_manager_->FindExtendedAccountInfoByGaiaId(candidate->gaia_id);
-    if (signin_util::CanSwitchPrimaryAccountWithinProfile(
+    const signin_util::SwitchPrimaryAccountWithinProfileResult switch_result =
+        signin_util::CanSwitchPrimaryAccountWithinProfile(
             &prefs_.get(), local_state_, &signin_client_.get(),
-            &identity_manager_.get(), target_account.GetAccountId()) !=
+            &identity_manager_.get(), target_account.GetAccountId());
+    if (switch_result !=
         signin_util::SwitchPrimaryAccountWithinProfileResult::kSuccess) {
-      return std::nullopt;
+      return ToShouldShowResult(switch_result);
     }
   }
 
-  AccountPair pair{primary_account->gaia, candidate->gaia_id};
-  if (check_promo_eligibility && !CanShowPromoForPair(pair)) {
-    return std::nullopt;
+  if (check_promo_eligibility) {
+    return EvaluatePromoForPair({primary_account.gaia, candidate->gaia_id});
   }
-
-  return pair;
+  return ShouldShowResult::kEligible;
 }
 
-std::optional<CoreAccountInfo>
-AccountSwitchingManager::GetEligiblePrimaryAccount() const {
-  if (identity_manager_->HasPrimaryAccount(ConsentLevel::kSync)) {
-    return std::nullopt;
-  }
-  if (sync_service_ && sync_service_->GetUserActionableError() !=
-                           syncer::SyncService::UserActionableError::kNone) {
-    return std::nullopt;
-  }
-
+AccountSwitchingPromoShouldShowResult
+AccountSwitchingManager::EvaluatePrimaryAccount() const {
   const CoreAccountInfo primary_account =
       identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin);
-  if (primary_account.IsEmpty() || primary_account.gaia.empty() ||
-      !IsAccountEligible(
-          identity_manager_->FindExtendedAccountInfo(primary_account))) {
-    return std::nullopt;
+  if (primary_account.IsEmpty() || primary_account.gaia.empty()) {
+    return ShouldShowResult::kNoPrimaryAccount;
+  }
+  if (identity_manager_->HasPrimaryAccount(ConsentLevel::kSync)) {
+    return ShouldShowResult::kPrimaryAccountHasSyncConsent;
   }
 
-  return primary_account;
+  switch (EvaluateAccountEligibility(
+      identity_manager_->FindExtendedAccountInfo(primary_account))) {
+    case AccountEligibility::kEligible:
+      break;
+    case AccountEligibility::kAuthError:
+      return ShouldShowResult::kPrimaryAccountAuthError;
+    case AccountEligibility::kIneligible:
+      return ShouldShowResult::kPrimaryAccountIneligible;
+  }
+
+  // Check `SyncService` after `EvaluateAccountEligibility()` so persistent
+  // refresh-token auth errors (which `SyncService` also surfaces as
+  // `kSignInNeedsUpdate`) and ineligible accounts are not masked as
+  // `kPrimaryAccountSyncError`.
+  if (sync_service_ && sync_service_->GetUserActionableError() !=
+                           syncer::SyncService::UserActionableError::kNone) {
+    return ShouldShowResult::kPrimaryAccountSyncError;
+  }
+
+  return ShouldShowResult::kEligible;
 }
 
-std::optional<AccountPreviewDataService::AccountPreviewPreference>
-AccountSwitchingManager::GetEligibleAccountForSwitching() const {
-  if (!account_preview_data_service_) {
-    return std::nullopt;
+AccountSwitchingPromoShouldShowResult
+AccountSwitchingManager::EvaluateAccountForSwitching(
+    const GaiaId& candidate_gaia_id) const {
+  if (candidate_gaia_id.empty()) {
+    return ShouldShowResult::kNoSwitchingCandidate;
   }
 
-  std::optional<AccountPreviewDataService::AccountPreviewPreference> candidate =
-      account_preview_data_service_->GetPreferredAccountForSwitching();
-  if (!candidate.has_value() || candidate->gaia_id.empty()) {
-    return std::nullopt;
+  switch (EvaluateAccountEligibility(
+      identity_manager_->FindExtendedAccountInfoByGaiaId(candidate_gaia_id))) {
+    case AccountEligibility::kEligible:
+      break;
+    case AccountEligibility::kAuthError:
+      return ShouldShowResult::kCandidateAccountAuthError;
+    case AccountEligibility::kIneligible:
+      return ShouldShowResult::kCandidateAccountIneligible;
   }
 
-  if (!IsAccountEligible(identity_manager_->FindExtendedAccountInfoByGaiaId(
-          candidate->gaia_id))) {
-    return std::nullopt;
+  if (signin_client_->IsAccountSignedInOnOtherProfile(candidate_gaia_id)) {
+    return ShouldShowResult::kCandidateSignedInOnOtherProfile;
   }
 
-  if (signin_client_->IsAccountSignedInOnOtherProfile(candidate->gaia_id)) {
-    return std::nullopt;
-  }
-
-  return candidate;
+  return ShouldShowResult::kEligible;
 }
 
-bool AccountSwitchingManager::IsAccountEligible(
+AccountSwitchingManager::AccountEligibility
+AccountSwitchingManager::EvaluateAccountEligibility(
     const AccountInfo& account_info) const {
-  return !account_info.IsEmpty() && !account_info.GetEmail().empty() &&
-         signin::IsUsernameAllowedByPatternFromPrefs(local_state_,
-                                                     account_info.GetEmail()) &&
-         identity_manager_->HasAccountWithRefreshToken(
-             account_info.GetAccountId()) &&
-         !identity_manager_->HasAccountWithRefreshTokenInPersistentErrorState(
-             account_info.GetAccountId()) &&
-         account_info.IsManaged() != Tribool::kTrue &&
-         !account_info.IsMemberOfFlexOrg() &&
-         !(account_info.IsManaged() == Tribool::kUnknown &&
-           AccountManagedStatusFinder::MayBeEnterpriseUserBasedOnEmail(
-               account_info.GetEmail())) &&
-         account_info.IsChildAccount() != Tribool::kTrue;
+  if (account_info.IsEmpty() || account_info.GetEmail().empty() ||
+      !signin::IsUsernameAllowedByPatternFromPrefs(local_state_,
+                                                   account_info.GetEmail()) ||
+      !identity_manager_->HasAccountWithRefreshToken(
+          account_info.GetAccountId()) ||
+      account_info.IsManaged() == Tribool::kTrue ||
+      account_info.IsMemberOfFlexOrg() ||
+      account_info.IsChildAccount() == Tribool::kTrue) {
+    return AccountEligibility::kIneligible;
+  }
+  if (identity_manager_->HasAccountWithRefreshTokenInPersistentErrorState(
+          account_info.GetAccountId())) {
+    return AccountEligibility::kAuthError;
+  }
+  // Keep the unverified-domain heuristic after the persistent auth error check
+  // so accounts whose management status is still unknown during an auth error
+  // are reported as `kAuthError` rather than definitively ineligible.
+  if (account_info.IsManaged() == Tribool::kUnknown &&
+      AccountManagedStatusFinder::MayBeEnterpriseUserBasedOnEmail(
+          account_info.GetEmail())) {
+    return AccountEligibility::kIneligible;
+  }
+  return AccountEligibility::kEligible;
 }
 
-bool AccountSwitchingManager::PassesPreliminaryPromoChecks() const {
+AccountSwitchingPromoShouldShowResult
+AccountSwitchingManager::EvaluatePreliminaryPromoChecks() const {
+  CHECK(identity_manager_->AreRefreshTokensLoaded());
   if (active_promo_.has_value() ||
-      preview_data_fetch_timeout_timer_.IsRunning() ||
-      !IsProfileEligibleForSwitching() ||
-      !identity_manager_->AreRefreshTokensLoaded()) {
-    return false;
+      preview_data_fetch_timeout_timer_.IsRunning()) {
+    return ShouldShowResult::kPromoOrSwitchInProgress;
   }
 
-  std::optional<CoreAccountInfo> primary_account = GetEligiblePrimaryAccount();
-  if (!primary_account.has_value()) {
-    return false;
+  if (const ShouldShowResult result = EvaluateProfileEligibilityForSwitching();
+      result != ShouldShowResult::kEligible) {
+    return result;
+  }
+
+  if (const ShouldShowResult result = EvaluatePrimaryAccount();
+      result != ShouldShowResult::kEligible) {
+    return result;
   }
 
   if (switches::kEnableAccountPreviewSwitchingAccountSkipCooldown.Get()) {
-    return true;
+    return ShouldShowResult::kEligible;
   }
 
   const base::Time now = base::Time::Now();
   const SigninPrefs signin_prefs(*prefs_);
 
   // 28-day primary-account sign-in/switch grace period.
+  const GaiaId primary_gaia =
+      identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin).gaia;
   std::optional<base::Time> last_signin_time =
-      signin_prefs.GetChromeLastSigninTime(primary_account->gaia);
+      signin_prefs.GetChromeLastSigninTime(primary_gaia);
   if (!last_signin_time.has_value() || last_signin_time->is_null() ||
       now - *last_signin_time < kPrimaryAccountSigninGracePeriod) {
-    return false;
+    return ShouldShowResult::kPrimaryAccountSigninGracePeriod;
   }
 
   const base::DictValue& state_dict =
@@ -668,47 +776,47 @@ bool AccountSwitchingManager::PassesPreliminaryPromoChecks() const {
   // Global ignore cap (5) and 7-day ignore cooldown.
   if (state_dict.FindInt(kGlobalIgnoreCountKey).value_or(0) >=
       kMaxGlobalIgnores) {
-    return false;
+    return ShouldShowResult::kGlobalIgnoreCapReached;
   }
   if (IsCooldownActive(state_dict, kLastIgnoredTimeKey, now,
                        kGlobalIgnoreCooldown)) {
-    return false;
+    return ShouldShowResult::kGlobalIgnoreCooldown;
   }
 
   // Global 28-day cooldown after an explicit dismissal ("Not now").
   if (IsCooldownActive(state_dict, kLastExplicitDismissalTimeKey, now,
                        kGlobalExplicitDismissalCooldown)) {
-    return false;
+    return ShouldShowResult::kGlobalExplicitDismissalCooldown;
   }
 
   // Global 7-day cooldown after completing a switch.
   if (IsCooldownActive(state_dict, kLastSwitchTimeKey, now,
                        kPostSwitchCooldown)) {
-    return false;
+    return ShouldShowResult::kPostSwitchCooldown;
   }
 
-  return true;
+  return ShouldShowResult::kEligible;
 }
 
-bool AccountSwitchingManager::CanShowPromoForPair(
-    const AccountPair& pair) const {
+AccountSwitchingPromoShouldShowResult
+AccountSwitchingManager::EvaluatePromoForPair(const AccountPair& pair) const {
   if (switches::kEnableAccountPreviewSwitchingAccountSkipCooldown.Get()) {
-    return true;
+    return ShouldShowResult::kEligible;
   }
 
   // Bi-directional per-pair suppression rules in `SigninPrefs`.
   const SigninPrefs signin_prefs(*prefs_);
   if (signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
           pair.primary_gaia_id, pair.target_gaia_id)) {
-    return false;
+    return ShouldShowResult::kPairSuppressedBySwitch;
   }
   if (signin_prefs.GetAccountSwitchingPromoExplicitDismissalCount(
           pair.primary_gaia_id, pair.target_gaia_id) >=
       kMaxPairExplicitDismissals) {
-    return false;
+    return ShouldShowResult::kPairExplicitDismissalCapReached;
   }
 
-  return true;
+  return ShouldShowResult::kEligible;
 }
 
 void AccountSwitchingManager::RecordPromoIgnored() {
@@ -729,29 +837,37 @@ void AccountSwitchingManager::RecordPromoExplicitlyDismissed(
       pair.primary_gaia_id, pair.target_gaia_id);
 }
 
-bool AccountSwitchingManager::IsProfileEligibleForSwitching() const {
-  if (!IsFeatureEnabled()) {
-    return false;
+AccountSwitchingPromoShouldShowResult
+AccountSwitchingManager::EvaluateProfileEligibilityForSwitching() const {
+  if (!prefs_->GetBoolean(prefs::kSigninAllowed)) {
+    return ShouldShowResult::kSigninDisallowed;
   }
-  if (!prefs_->GetBoolean(prefs::kSigninAllowed) ||
-      !signin_client_->AreSigninCookiesAllowed()) {
-    return false;
+  if (!signin_client_->AreSigninCookiesAllowed()) {
+    return ShouldShowResult::kSigninCookiesDisallowed;
   }
   switch (switches::kAccountPreviewSwitchingAccountDesktopArm.Get()) {
     case switches::AccountPreviewSwitchingAccountDesktopArm::kInProfileSwitch:
-      if (!signin_client_->IsClearPrimaryAccountAllowed() ||
-          signin_util::IsForceSigninEnabled()) {
-        return false;
+      if (!signin_client_->IsClearPrimaryAccountAllowed()) {
+        return ShouldShowResult::kSignoutDisallowed;
+      }
+      if (signin_util::IsForceSigninEnabled()) {
+        return ShouldShowResult::kForceSigninEnabled;
       }
       break;
     case switches::AccountPreviewSwitchingAccountDesktopArm::kNewProfile:
       if (!local_state_ ||
           !local_state_->GetBoolean(prefs::kBrowserAddPersonEnabled)) {
-        return false;
+        return ShouldShowResult::kProfileCreationDisallowed;
       }
       break;
   }
-  return !active_switch_.has_value() && !IsSwitchBackWindowActive();
+  if (active_switch_.has_value()) {
+    return ShouldShowResult::kPromoOrSwitchInProgress;
+  }
+  if (IsSwitchBackWindowActive()) {
+    return ShouldShowResult::kSwitchBackWindowActive;
+  }
+  return ShouldShowResult::kEligible;
 }
 
 std::optional<AccountSwitchingManager::SwitchBackWindow>
@@ -1029,7 +1145,12 @@ void AccountSwitchingManager::MaybeEvaluateStartupEligibility() {
     return;
   }
   has_evaluated_startup_ = true;
-  if (!account_preview_data_service_ || !PassesPreliminaryPromoChecks()) {
+  if (!account_preview_data_service_) {
+    return;
+  }
+  const ShouldShowResult preliminary_result = EvaluatePreliminaryPromoChecks();
+  if (preliminary_result != ShouldShowResult::kEligible) {
+    RecordAccountSwitchingPromoShouldShowResult(preliminary_result);
     return;
   }
 
@@ -1054,11 +1175,22 @@ void AccountSwitchingManager::OnStartupSwitchingCandidateReady(
   is_waiting_for_startup_candidate_ = false;
 
   if (!candidate.has_value()) {
+    // Re-check preliminary prerequisites (matching `EvaluatePromoPair()` below)
+    // so eligibility lost while waiting on `AccountPreviewDataService` is not
+    // attributed to `kNoSwitchingCandidate`.
+    const ShouldShowResult preliminary_result =
+        EvaluatePreliminaryPromoChecks();
+    RecordAccountSwitchingPromoShouldShowResult(
+        preliminary_result == ShouldShowResult::kEligible
+            ? ShouldShowResult::kNoSwitchingCandidate
+            : preliminary_result);
     return;
   }
 
-  std::optional<AccountPair> eligible_pair = GetEligiblePromoPair();
-  if (!eligible_pair.has_value()) {
+  const ShouldShowResult result =
+      EvaluatePromoPair(/*check_promo_eligibility=*/true);
+  RecordAccountSwitchingPromoShouldShowResult(result);
+  if (result != ShouldShowResult::kEligible) {
     return;
   }
 
@@ -1078,8 +1210,12 @@ void AccountSwitchingManager::OnStartupSwitchingCandidateReady(
   // `FetchPreviewDataForPromo()` can read it without extra latency once the
   // delay elapses.
   CHECK(account_preview_data_service_);
+  const std::optional<AccountPreviewDataService::AccountPreviewPreference>
+      target_preference =
+          account_preview_data_service_->GetPreferredAccountForSwitching();
+  CHECK(target_preference.has_value());
   account_preview_data_service_->GetPreviewDataForAccount(
-      eligible_pair->target_gaia_id, base::DoNothing());
+      target_preference->gaia_id, base::DoNothing());
 
   // Wait for the remaining startup avatar greeting delay to finish before
   // checking for an eligible browser window and competing UI.
@@ -1119,9 +1255,12 @@ void AccountSwitchingManager::FetchPreviewDataForPromo(
   CHECK(!pending_promo_bubble_data_);
 
   std::optional<AccountPreviewDataService::AccountPreviewPreference>
-      target_preference = GetEligibleAccountForSwitching();
+      target_preference =
+          account_preview_data_service_->GetPreferredAccountForSwitching();
   CHECK(target_preference.has_value());
   CHECK_EQ(target_preference->gaia_id, promo_pair.target_gaia_id);
+  CHECK_EQ(EvaluateAccountForSwitching(target_preference->gaia_id),
+           ShouldShowResult::kEligible);
 
   const AccountInfo primary_account =
       identity_manager_->FindExtendedAccountInfoByGaiaId(

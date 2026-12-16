@@ -1187,6 +1187,20 @@ to monitor/debug fetching OAuth2 Token issues. -->
   </summary>
 </histogram>
 
+<histogram name="Signin.AccountSwitchingPromo.ShouldShowResult"
+    enum="AccountSwitchingPromoShouldShowResult" expires_after="2027-12-01">
+  <owner>rsult@google.com</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Records whether the Desktop Smart Account Switching promo is eligible on
+    cold startup, or the first blocking reason (Windows, macOS, and Linux).
+    Recorded at most once per regular profile startup after refresh tokens load
+    when the feature is enabled. Omitted if the profile shuts down while waiting
+    for the startup candidate check, and not re-recorded after the startup
+    delay. Shared across the in-profile switch and new-profile experiment arms.
+  </summary>
+</histogram>
+
 <histogram name="Signin.AccountSwitchingPromo.ShownCount" units="count"
     expires_after="2027-12-01">
   <owner>rsult@google.com</owner>
