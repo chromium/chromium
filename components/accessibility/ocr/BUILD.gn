@@ -47,7 +47,10 @@ source_set("test_support") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "ocr_service_handler_factory_unittest.cc" ]
+  sources = [
+    "ocr_service_handler_factory_unittest.cc",
+    "optical_character_recognizer_unittest.cc",
+  ]
 
   deps = [
     ":ocr",
@@ -57,6 +60,8 @@ source_set("unit_tests") {
     "//components/keyed_service/content",
     "//content/public/browser",
     "//content/test:test_support",
+    "//services/screen_ai/public/mojom",
+    "//skia",
     "//testing/gtest",
     "//ui/accessibility:ax_features_mojo",
   ]

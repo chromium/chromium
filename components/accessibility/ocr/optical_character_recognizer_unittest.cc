@@ -14,22 +14,21 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/no_destructor.h"
+#include "base/supports_user_data.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
-#include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/screen_ai/screen_ai_library_provider_impl.h"
-#include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_profile.h"
-#include "chrome/test/base/testing_profile.h"
 #include "components/accessibility/ocr/ocr_service_handler.h"
 #include "components/accessibility/ocr/ocr_service_handler_factory.h"
 #include "components/accessibility/screen_ai/screen_ai_library_provider.h"
+#include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/test_browser_context.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -39,9 +38,13 @@ namespace screen_ai {
 
 namespace {
 
+// The key of the library provider that a test gives to the browser context.
+constexpr const void* kLibraryProviderKey = &kLibraryProviderKey;
+
 // A library provider without a library. It never answers the requests for the
-// library.
-class FakeLibraryProvider : public ScreenAILibraryProvider {
+// library. The browser context that gets it owns it.
+class FakeLibraryProvider : public ScreenAILibraryProvider,
+                            public base::SupportsUserData::Data {
  public:
   // ScreenAILibraryProvider:
   base::FilePath GetBinaryPath() const override { return base::FilePath(); }
@@ -52,11 +55,12 @@ class FakeLibraryProvider : public ScreenAILibraryProvider {
   }
 };
 
-// A getter that gives every browser context the same fake library provider.
+// The getter that the tests register. Returns the library provider that the
+// test gave to `context`, or null if it gave none.
 ScreenAILibraryProvider* GetFakeLibraryProvider(
     content::BrowserContext* context) {
-  static base::NoDestructor<FakeLibraryProvider> provider;
-  return provider.get();
+  return static_cast<FakeLibraryProvider*>(
+      context->GetUserData(kLibraryProviderKey));
 }
 
 // A recognizer that is ready from the start, without a service. The tests
@@ -107,38 +111,63 @@ void PerformOcrOnCurrentSequence(
 // it is ready when the service is. These tests check what it does when it has
 // no handler, and when its handler shuts down.
 class OpticalCharacterRecognizerTest : public testing::Test {
+ public:
+  OpticalCharacterRecognizerTest() {
+    OcrServiceHandlerFactory::EnsureFactoryBuilt();
+
+    // A `content::TestBrowserContext` does not tell the keyed service
+    // factories when it is created and destroyed, so the test does it.
+    BrowserContextDependencyManager::GetInstance()->MarkBrowserContextLive(
+        browser_context_.get());
+  }
+
+  ~OpticalCharacterRecognizerTest() override {
+    if (browser_context_) {
+      DestroyBrowserContext();
+    }
+  }
+
  protected:
-  // Returns the OCR service handler of `profile`. This handler never gets the
+  // Gives the browser context a library provider, and returns the OCR service
+  // handler that the browser context then gets. This handler never gets the
   // library, so a recognizer that asks it for the service keeps waiting. The
   // handler must not exist yet.
-  OcrServiceHandler* GetHandlerWithoutLibrary(Profile* profile) {
-    // The factory asks for the library provider when it creates the handler.
-    ScopedLibraryProviderGetterForTesting fake_library_provider_getter{
-        &GetFakeLibraryProvider};
-    return OcrServiceHandlerFactory::GetForBrowserContext(profile);
+  OcrServiceHandler* GetHandlerWithoutLibrary() {
+    browser_context_->SetUserData(kLibraryProviderKey,
+                                  std::make_unique<FakeLibraryProvider>());
+    return OcrServiceHandlerFactory::GetForBrowserContext(
+        browser_context_.get());
+  }
+
+  // Destroys the browser context as the browser destroys a profile: its keyed
+  // services shut down and are destroyed first. So the OCR service handler
+  // shuts down, and then its library provider goes away with the browser
+  // context.
+  void DestroyBrowserContext() {
+    BrowserContextDependencyManager::GetInstance()
+        ->DestroyBrowserContextServices(browser_context_.get());
+    browser_context_.reset();
   }
 
   // The OCR service is enabled by default. The tests make sure of it, because
   // a handler only asks for the library when its service is enabled.
   base::test::ScopedFeatureList feature_list_{
       ax::mojom::features::kScreenAIOCREnabled};
-  content::BrowserTaskEnvironment task_environment_;
-  // The browser sets the getter of the library provider at startup. In unit
-  // tests this normally happens when a `TestingProfile` is created, but one
-  // of these tests has none. So the tests set the getter of the browser
-  // themselves, and only while they run.
+  // In the browser, the code that provides the library sets its getter at
+  // startup. Here the test provides the library.
   ScopedLibraryProviderGetterForTesting library_provider_getter_{
-      &ScreenAILibraryProviderImpl::GetForBrowserContext};
+      &GetFakeLibraryProvider};
+  content::BrowserTaskEnvironment task_environment_;
+  std::unique_ptr<content::TestBrowserContext> browser_context_ =
+      std::make_unique<content::TestBrowserContext>();
 };
 
-// Some profiles have no handler. A recognizer that gets no handler tells that
+// A browser context without a library provider has no handler, like the
+// System profile in the browser. A recognizer that gets no handler tells that
 // it is not ready.
 TEST_F(OpticalCharacterRecognizerTest, NotReadyWithoutHandler) {
-  webui::ScopedTopChromeWebUIProfileForTesting top_chrome_webui_profile;
-  Profile* profile = webui::GetTopChromeWebUIProfile();
-  ASSERT_TRUE(profile);
   OcrServiceHandler* handler =
-      OcrServiceHandlerFactory::GetForBrowserContext(profile);
+      OcrServiceHandlerFactory::GetForBrowserContext(browser_context_.get());
   ASSERT_FALSE(handler);
 
   base::test::TestFuture<bool> status;
@@ -150,19 +179,17 @@ TEST_F(OpticalCharacterRecognizerTest, NotReadyWithoutHandler) {
   EXPECT_FALSE(ocr->is_ready());
 }
 
-// The recognizer starts to initialize in a posted task. Here the profile is
-// destroyed before that task runs, which shuts the handler down.
+// The recognizer starts to initialize in a posted task. Here the browser
+// context is destroyed before that task runs, which shuts the handler down.
 TEST_F(OpticalCharacterRecognizerTest, NotReadyWhenHandlerShutsDownFirst) {
-  auto profile = std::make_unique<TestingProfile>();
-  OcrServiceHandler* handler =
-      OcrServiceHandlerFactory::GetForBrowserContext(profile.get());
+  OcrServiceHandler* handler = GetHandlerWithoutLibrary();
   ASSERT_TRUE(handler);
 
   base::test::TestFuture<bool> status;
   scoped_refptr<OpticalCharacterRecognizer> ocr =
       OpticalCharacterRecognizer::CreateWithStatusCallback(
           handler, mojom::OcrClientType::kTest, status.GetCallback());
-  profile.reset();
+  DestroyBrowserContext();
 
   EXPECT_FALSE(status.Get());
   EXPECT_FALSE(ocr->is_ready());
@@ -171,8 +198,7 @@ TEST_F(OpticalCharacterRecognizerTest, NotReadyWhenHandlerShutsDownFirst) {
 // A handler shuts down some time before it is destroyed. A recognizer that
 // gets such a handler does not ask it for the service.
 TEST_F(OpticalCharacterRecognizerTest, NotReadyWithHandlerThatHasShutDown) {
-  auto profile = std::make_unique<TestingProfile>();
-  OcrServiceHandler* handler = GetHandlerWithoutLibrary(profile.get());
+  OcrServiceHandler* handler = GetHandlerWithoutLibrary();
   ASSERT_TRUE(handler);
   handler->Shutdown();
 
@@ -189,8 +215,7 @@ TEST_F(OpticalCharacterRecognizerTest, NotReadyWithHandlerThatHasShutDown) {
 // handler tells the recognizer, which is not ready from then on.
 TEST_F(OpticalCharacterRecognizerTest,
        NotReadyWhenHandlerShutsDownWhileWaiting) {
-  auto profile = std::make_unique<TestingProfile>();
-  OcrServiceHandler* handler = GetHandlerWithoutLibrary(profile.get());
+  OcrServiceHandler* handler = GetHandlerWithoutLibrary();
   ASSERT_TRUE(handler);
 
   scoped_refptr<OpticalCharacterRecognizer> ocr =
@@ -203,7 +228,7 @@ TEST_F(OpticalCharacterRecognizerTest,
   ASSERT_TRUE(initialize_started.Wait());
   EXPECT_FALSE(ocr->StatusAvailableForTesting());
 
-  profile.reset();
+  DestroyBrowserContext();
   EXPECT_TRUE(ocr->StatusAvailableForTesting());
   EXPECT_FALSE(ocr->is_ready());
 }
@@ -214,8 +239,7 @@ TEST_F(OpticalCharacterRecognizerTest,
 // which drops the request, and with it the recognizer. The recognizer must
 // not touch itself once it is destroyed.
 TEST_F(OpticalCharacterRecognizerTest, HandlerShutdownDropsLastReference) {
-  auto profile = std::make_unique<TestingProfile>();
-  OcrServiceHandler* handler = GetHandlerWithoutLibrary(profile.get());
+  OcrServiceHandler* handler = GetHandlerWithoutLibrary();
   ASSERT_TRUE(handler);
   base::test::TestFuture<void> destroyed;
   scoped_refptr<OpticalCharacterRecognizer> ocr =
@@ -247,7 +271,7 @@ TEST_F(OpticalCharacterRecognizerTest, HandlerShutdownDropsLastReference) {
   ASSERT_FALSE(destroyed.IsReady());
   ASSERT_TRUE(ocr_ptr->is_connected());
 
-  profile.reset();
+  DestroyBrowserContext();
   EXPECT_TRUE(destroyed.IsReady());
 }
 
@@ -270,8 +294,7 @@ TEST_F(OpticalCharacterRecognizerTest, DoesNotConnectWithoutHandler) {
 // the handler shuts down before the UI thread gets to the requests, so the
 // recognizer answers without the service.
 TEST_F(OpticalCharacterRecognizerTest, PerformOcrAnswersOnEachCallingSequence) {
-  auto profile = std::make_unique<TestingProfile>();
-  OcrServiceHandler* handler = GetHandlerWithoutLibrary(profile.get());
+  OcrServiceHandler* handler = GetHandlerWithoutLibrary();
   ASSERT_TRUE(handler);
   scoped_refptr<OpticalCharacterRecognizer> ocr =
       base::MakeRefCounted<ReadyOpticalCharacterRecognizer>(handler);
@@ -288,7 +311,7 @@ TEST_F(OpticalCharacterRecognizerTest, PerformOcrAnswersOnEachCallingSequence) {
       FROM_HERE, base::BindOnce(&PerformOcrOnCurrentSequence, ocr,
                                 second_result.GetSequenceBoundCallback()));
   base::ThreadPoolInstance::Get()->FlushForTesting();
-  profile.reset();
+  DestroyBrowserContext();
 
   auto [first_on_client_sequence, first_annotation] = first_result.Take();
   EXPECT_TRUE(first_on_client_sequence);
@@ -335,8 +358,7 @@ TEST_F(OpticalCharacterRecognizerTest,
 // disconnects as soon as the recognizer connects to it.
 TEST_F(OpticalCharacterRecognizerTest,
        DisconnectedCallbackSetFromOtherSequence) {
-  TestingProfile profile;
-  OcrServiceHandler* handler = GetHandlerWithoutLibrary(&profile);
+  OcrServiceHandler* handler = GetHandlerWithoutLibrary();
   ASSERT_TRUE(handler);
   scoped_refptr<OpticalCharacterRecognizer> ocr =
       OpticalCharacterRecognizer::Create(handler, mojom::OcrClientType::kTest);
