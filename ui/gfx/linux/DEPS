@@ -1,0 +1,5 @@
+specific_include_rules = {
+  "fontconfig_util_unittest\\.cc": [
+    "+third_party/zlib/zlib.h",
+  ],
+}
