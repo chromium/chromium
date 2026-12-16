@@ -293,6 +293,7 @@
 #include "chrome/browser/enterprise/idle/action.h"
 #include "chrome/browser/enterprise/signin/enterprise_signin_prefs.h"
 #include "chrome/browser/external_protocol/auto_launch_protocols_policy_handler.h"
+#include "chrome/browser/policy/alternative_browser_policy_handler.h"
 #include "components/device_signals/core/browser/pref_names.h"  // nogncheck due to crbug.com/40147906
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
@@ -1967,12 +1968,6 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
   { key::kBrowserSwitcherUseIeSitelist,
     browser_switcher::prefs::kUseIeSitelist,
     base::Value::Type::BOOLEAN },
-  { key::kBrowserSwitcherChromePath,
-    browser_switcher::prefs::kChromePath,
-    base::Value::Type::STRING },
-  { key::kBrowserSwitcherChromeParameters,
-    browser_switcher::prefs::kChromeParameters,
-    base::Value::Type::LIST },
 #if BUILDFLAG(ENABLE_PRINTING)
   { key::kPrintPostScriptMode,
     prefs::kPrintPostScriptMode,
@@ -2155,12 +2150,6 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
 #endif // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-  { key::kAlternativeBrowserPath,
-    browser_switcher::prefs::kAlternativeBrowserPath,
-    base::Value::Type::STRING },
-  { key::kAlternativeBrowserParameters,
-    browser_switcher::prefs::kAlternativeBrowserParameters,
-    base::Value::Type::LIST },
   { key::kBrowserSwitcherParsingMode,
     browser_switcher::prefs::kParsingMode,
     base::Value::Type::INTEGER },
@@ -3131,6 +3120,21 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
   handlers->AddHandler(std::make_unique<ThemeColorPolicyHandler>());
 #endif
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+  handlers->AddHandler(std::make_unique<AlternativeBrowserPathPolicyHandler>(
+      key::kAlternativeBrowserPath,
+      browser_switcher::prefs::kAlternativeBrowserPath));
+  handlers->AddHandler(
+      std::make_unique<AlternativeBrowserParametersPolicyHandler>(
+          key::kAlternativeBrowserParameters,
+          browser_switcher::prefs::kAlternativeBrowserParameters));
+#if BUILDFLAG(IS_WIN)
+  handlers->AddHandler(std::make_unique<AlternativeBrowserPathPolicyHandler>(
+      key::kBrowserSwitcherChromePath, browser_switcher::prefs::kChromePath));
+  handlers->AddHandler(
+      std::make_unique<AlternativeBrowserParametersPolicyHandler>(
+          key::kBrowserSwitcherChromeParameters,
+          browser_switcher::prefs::kChromeParameters));
+#endif  // BUILDFLAG(IS_WIN)
   handlers->AddHandler(std::make_unique<GuestModePolicyHandler>());
   handlers->AddHandler(std::make_unique<LocalSyncPolicyHandler>());
   handlers->AddHandler(

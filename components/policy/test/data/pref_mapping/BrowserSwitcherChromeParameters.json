@@ -11,6 +11,46 @@
           "--force-dark-mode"
         ]
       ]
-    }
+    },
+    "policy_pref_mapping_tests": [
+      {
+        "policies": {
+          "BrowserSwitcherChromeParameters": [
+            "--custom-flag"
+          ]
+        },
+        "policies_settings": {
+          "BrowserSwitcherChromeParameters": {
+            "scope": "user",
+            "source": "cloud"
+          }
+        },
+        "prefs": {
+          "browser_switcher.chrome_parameters": {
+            "default_value": []
+          }
+        }
+      },
+      {
+        "policies": {
+          "BrowserSwitcherChromeParameters": [
+            "--custom-flag"
+          ]
+        },
+        "policies_settings": {
+          "BrowserSwitcherChromeParameters": {
+            "scope": "machine",
+            "source": "cloud"
+          }
+        },
+        "prefs": {
+          "browser_switcher.chrome_parameters": {
+            "value": [
+              "--custom-flag"
+            ]
+          }
+        }
+      }
+    ]
   }
 ]

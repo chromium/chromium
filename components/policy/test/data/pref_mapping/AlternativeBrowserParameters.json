@@ -15,6 +15,46 @@
           "-new-window"
         ]
       ]
-    }
+    },
+    "policy_pref_mapping_tests": [
+      {
+        "policies": {
+          "AlternativeBrowserParameters": [
+            "--custom-flag"
+          ]
+        },
+        "policies_settings": {
+          "AlternativeBrowserParameters": {
+            "scope": "user",
+            "source": "cloud"
+          }
+        },
+        "prefs": {
+          "browser_switcher.alternative_browser_parameters": {
+            "default_value": []
+          }
+        }
+      },
+      {
+        "policies": {
+          "AlternativeBrowserParameters": [
+            "--custom-flag"
+          ]
+        },
+        "policies_settings": {
+          "AlternativeBrowserParameters": {
+            "scope": "machine",
+            "source": "cloud"
+          }
+        },
+        "prefs": {
+          "browser_switcher.alternative_browser_parameters": {
+            "value": [
+              "--custom-flag"
+            ]
+          }
+        }
+      }
+    ]
   }
 ]

@@ -1010,6 +1010,11 @@ source_set("unit_tests") {
     ]
   }
 
+  if (is_linux || is_win || is_mac) {
+    sources += [ "alternative_browser_policy_handler_unittest.cc" ]
+    deps += [ "//chrome/browser/browser_switcher" ]
+  }
+
   if (is_android) {
     sources += [
       "browser_dm_token_storage_android_unittest.cc",
@@ -1263,6 +1268,7 @@ source_set("policy") {
 
   if (is_linux || is_win || is_mac) {
     public += [
+      "alternative_browser_policy_handler.h",
       "cloud/profile_token_policy_web_signin_service.h",
       "cloud/profile_token_policy_web_signin_service_factory.h",
       "local_sync_policy_handler.h",
@@ -1659,6 +1665,7 @@ source_set("impl") {
 
   if (is_linux || is_win || is_mac) {
     sources += [
+      "alternative_browser_policy_handler.cc",
       "cloud/profile_token_policy_web_signin_service.cc",
       "cloud/profile_token_policy_web_signin_service_factory.cc",
       "local_sync_policy_handler.cc",

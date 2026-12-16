@@ -10,8 +10,42 @@
       "pref_name": "browser_switcher.alternative_browser_path",
       "default_value": "",
       "values_to_test": [
-        "foobarbaz"
+        "${firefox}"
       ]
-    }
+    },
+    "policy_pref_mapping_tests": [
+      {
+        "policies": {
+          "AlternativeBrowserPath": "foobarbaz"
+        },
+        "policies_settings": {
+          "AlternativeBrowserPath": {
+            "scope": "user",
+            "source": "cloud"
+          }
+        },
+        "prefs": {
+          "browser_switcher.alternative_browser_path": {
+            "default_value": ""
+          }
+        }
+      },
+      {
+        "policies": {
+          "AlternativeBrowserPath": "foobarbaz"
+        },
+        "policies_settings": {
+          "AlternativeBrowserPath": {
+            "scope": "machine",
+            "source": "cloud"
+          }
+        },
+        "prefs": {
+          "browser_switcher.alternative_browser_path": {
+            "value": "foobarbaz"
+          }
+        }
+      }
+    ]
   }
 ]

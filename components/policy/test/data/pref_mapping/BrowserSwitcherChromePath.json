@@ -7,8 +7,42 @@
       "pref_name": "browser_switcher.chrome_path",
       "default_value": "",
       "values_to_test": [
-        "chrome.exe"
+        "${chrome}"
       ]
-    }
+    },
+    "policy_pref_mapping_tests": [
+      {
+        "policies": {
+          "BrowserSwitcherChromePath": "chrome.exe"
+        },
+        "policies_settings": {
+          "BrowserSwitcherChromePath": {
+            "scope": "user",
+            "source": "cloud"
+          }
+        },
+        "prefs": {
+          "browser_switcher.chrome_path": {
+            "default_value": ""
+          }
+        }
+      },
+      {
+        "policies": {
+          "BrowserSwitcherChromePath": "chrome.exe"
+        },
+        "policies_settings": {
+          "BrowserSwitcherChromePath": {
+            "scope": "machine",
+            "source": "cloud"
+          }
+        },
+        "prefs": {
+          "browser_switcher.chrome_path": {
+            "value": "chrome.exe"
+          }
+        }
+      }
+    ]
   }
 ]
