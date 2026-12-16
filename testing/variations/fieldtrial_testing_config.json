@@ -22029,12 +22029,16 @@
             ],
             "experiments": [
                 {
-                    "name": "Enabled_20261105",
+                    "name": "Enabled_TriggerOnly_20261216",
                     "params": {
+                        "x_iph_variant": "control",
                         "x_min_tabs_for_promo": "10"
                     },
                     "enable_features": [
                         "IPH_VerticalTabstripTutorialFeature"
+                    ],
+                    "disable_features": [
+                        "IPH_VerticalTabsPostUndoFeature"
                     ]
                 }
             ]
