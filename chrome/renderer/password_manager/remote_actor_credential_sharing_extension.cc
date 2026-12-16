@@ -118,7 +118,6 @@ v8::Local<v8::Object> CreateManualAuthenticationResultObject(
     v8::Isolate* isolate,
     v8::Local<v8::Context> context,
     chrome::mojom::RequestAgentManualAuthenticationResult result) {
-  CHECK(password_manager::features::RemoteActorManualAuthenticationEnabled());
   using Result = chrome::mojom::RequestAgentManualAuthenticationResult;
   std::string_view status = "FAILED";
   std::optional<std::string_view> reason;
@@ -192,8 +191,6 @@ ParseManualAuthenticationOptions(v8::Isolate* isolate,
                                  v8::Local<v8::Context> context,
                                  gin::Arguments* args,
                                  v8::Local<v8::Promise::Resolver> resolver) {
-  CHECK(password_manager::features::RemoteActorManualAuthenticationEnabled());
-
   if (args->Length() != 1) {
     RejectWithTypeError(isolate, context, resolver,
                         "Invalid number of arguments.");
@@ -324,9 +321,11 @@ void RemoteActorCredentialSharingExtension::Install(
           ->GetFunction(context)
           .ToLocalChecked());
 
-  if (password_manager::GetRemoteActorTypeForOrigin(
-          url::Origin(render_frame()->GetWebFrame()->GetSecurityOrigin())) ==
-          password_manager::RemoteActorType::kGemini &&
+  const std::optional<password_manager::RemoteActorType> actor_type =
+      password_manager::GetRemoteActorTypeForOrigin(
+          url::Origin(render_frame()->GetWebFrame()->GetSecurityOrigin()));
+
+  if (actor_type == password_manager::RemoteActorType::kGemini &&
       password_manager::features::
           RemoteActorCredentialSharingSaveNewCredentialEnabled()) {
     std::ignore = chrome->Set(
@@ -340,7 +339,9 @@ void RemoteActorCredentialSharingExtension::Install(
             .ToLocalChecked());
   }
 
-  if (password_manager::features::RemoteActorManualAuthenticationEnabled()) {
+  if (actor_type.has_value() &&
+      password_manager::IsRemoteActorManualAuthenticationEnabledForActor(
+          *actor_type)) {
     std::ignore = chrome->Set(
         context, gin::StringToV8(isolate, "requestAgentManualAuthentication"),
         gin::CreateFunctionTemplate(
@@ -640,7 +641,6 @@ void RemoteActorCredentialSharingExtension::SaveAgentPassword(
 
 void RemoteActorCredentialSharingExtension::RequestAgentManualAuthentication(
     gin::Arguments* args) {
-  CHECK(password_manager::features::RemoteActorManualAuthenticationEnabled());
   v8::Isolate* isolate = args->isolate();
   v8::HandleScope handle_scope(isolate);
   v8::Local<v8::Context> context = isolate->GetCurrentContext();
@@ -671,6 +671,13 @@ void RemoteActorCredentialSharingExtension::RequestAgentManualAuthentication(
                         "Invalid execution context.");
     return;
   }
+
+  const std::optional<password_manager::RemoteActorType> actor_type =
+      password_manager::GetRemoteActorTypeForOrigin(
+          url::Origin(web_frame->GetSecurityOrigin()));
+  CHECK(actor_type.has_value() &&
+        password_manager::IsRemoteActorManualAuthenticationEnabledForActor(
+            *actor_type));
 
   if (!ConsumeValidUserActivation(
           web_frame,
@@ -799,7 +806,6 @@ void RemoteActorCredentialSharingExtension::
     OnRequestAgentManualAuthenticationCompleted(
         std::unique_ptr<v8::Global<v8::Promise::Resolver>> resolver,
         chrome::mojom::RequestAgentManualAuthenticationResult result) {
-  CHECK(password_manager::features::RemoteActorManualAuthenticationEnabled());
   ResolvePromiseInMainWorld(
       std::move(resolver),
       [result](v8::Isolate* isolate, v8::Local<v8::Context> context) {

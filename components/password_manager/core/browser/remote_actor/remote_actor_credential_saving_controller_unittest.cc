@@ -1235,6 +1235,41 @@ TEST_F(RemoteActorCredentialSavingControllerTest,
     EXPECT_EQ(stored["https://example.com/"][0].password_value,
               PasswordString(u"secret_pw"));
   }
+
+  // Search manual auth is gated separately by
+  // `kRemoteActorManualAuthenticationSearch`.
+  {
+    EXPECT_CALL(sharing_service_, SharePassword).Times(0);
+    auto controller = CreateController();
+    controller->SetActorParameters(RemoteActorType::kSearch, "client_id", 41);
+    base::test::TestFuture<RemoteActorCredentialSavingResult> future;
+    controller->Start(MakeManualAuthParams(/*save_to_gpm=*/false,
+                                           /*save_to_passbox=*/true),
+                      future.GetCallback());
+    EXPECT_EQ(future.Get(), RemoteActorCredentialSavingResult::kOtherError);
+  }
+
+  {
+    base::test::ScopedFeatureList search_only;
+    search_only.InitWithFeatures(
+        /*enabled_features=*/{features::kRemoteActorManualAuthenticationSearch},
+        /*disabled_features=*/{features::kRemoteActorManualAuthentication});
+    EXPECT_CALL(sharing_service_, SharePassword).Times(0);
+    EXPECT_EQ(RunSave(MakeManualAuthParams(/*save_to_gpm=*/false,
+                                           /*save_to_passbox=*/true)),
+              RemoteActorCredentialSavingResult::kOtherError);
+    testing::Mock::VerifyAndClearExpectations(&sharing_service_);
+
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    auto controller = CreateController();
+    controller->SetActorParameters(RemoteActorType::kSearch, "client_id", 41);
+    base::test::TestFuture<RemoteActorCredentialSavingResult> future;
+    controller->Start(MakeManualAuthParams(/*save_to_gpm=*/false,
+                                           /*save_to_passbox=*/true),
+                      future.GetCallback());
+    EXPECT_EQ(future.Get(), RemoteActorCredentialSavingResult::kSuccess);
+  }
 }
 
 TEST_F(RemoteActorCredentialSavingControllerTest,

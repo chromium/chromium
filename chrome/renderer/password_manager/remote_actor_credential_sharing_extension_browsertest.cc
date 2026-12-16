@@ -205,6 +205,8 @@ class RemoteActorCredentialSharingExtensionTest : public ChromeRenderViewTest {
              kRemoteActorCredentialSharingSaveNewCredential,
          enable_save_new_credential},
         {password_manager::features::kRemoteActorManualAuthentication, false},
+        {password_manager::features::kRemoteActorManualAuthenticationSearch,
+         false},
     });
   }
   // ChromeRenderViewTest:
@@ -1420,6 +1422,7 @@ class RemoteActorCredentialSharingExtensionManualAuthenticationTest
     manual_auth_features_.InitWithFeatures(
         /*enabled_features=*/
         {password_manager::features::kRemoteActorManualAuthentication,
+         password_manager::features::kRemoteActorManualAuthenticationSearch,
          password_manager::features::kRemoteActorCredentialSharingSearch},
         disabled_features);
   }
@@ -1697,5 +1700,133 @@ TEST_F(RemoteActorCredentialSharingExtensionManualAuthenticationTest,
   flush_loop.Run();
   v8::HandleScope handle_scope(isolate);
   EXPECT_EQ(old_promise.Get(isolate)->State(), v8::Promise::kPending);
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionTest,
+       ManualAuthenticationGeminiOnlyDoesNotExposeOnSearch) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      /*enabled_features=*/
+      {password_manager::features::kRemoteActorManualAuthentication,
+       password_manager::features::kRemoteActorCredentialSharingSearch},
+      /*disabled_features=*/{
+          password_manager::features::kRemoteActorManualAuthenticationSearch});
+
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  EXPECT_EQ(IsManualAuthApiExposedInMainWorld(), true);
+
+  LoadHTMLWithUrlOverride("<html><body></body></html>",
+                          "https://search.google.com/search");
+  EXPECT_EQ(IsApiExposedInMainWorld(), true);
+  EXPECT_EQ(IsManualAuthApiExposedInMainWorld(), false);
+
+  LoadHTMLWithUrlOverride("<html><body></body></html>", "https://example.com/");
+  EXPECT_EQ(IsManualAuthApiExposedInMainWorld(), false);
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionTest,
+       ManualAuthenticationSearchOnlyDoesNotExposeOnGemini) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      /*enabled_features=*/
+      {password_manager::features::kRemoteActorManualAuthenticationSearch,
+       password_manager::features::kRemoteActorCredentialSharingSearch},
+      /*disabled_features=*/{
+          password_manager::features::kRemoteActorManualAuthentication});
+
+  LoadHTMLWithUrlOverride("<html><body></body></html>",
+                          "https://search.google.com/search");
+  EXPECT_EQ(IsManualAuthApiExposedInMainWorld(), true);
+
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  EXPECT_EQ(IsApiExposedInMainWorld(), true);
+  EXPECT_EQ(IsManualAuthApiExposedInMainWorld(), false);
+
+  LoadHTMLWithUrlOverride("<html><body></body></html>", "https://example.com/");
+  EXPECT_EQ(IsManualAuthApiExposedInMainWorld(), false);
+}
+
+class RemoteActorCredentialSharingExtensionManualAuthTrialTest
+    : public RemoteActorCredentialSharingExtensionTest {
+ protected:
+  static constexpr char kGeminiTrialName[] = "ManualAuthGeminiRendererTrial";
+  static constexpr char kSearchTrialName[] = "ManualAuthSearchRendererTrial";
+
+  RemoteActorCredentialSharingExtensionManualAuthTrialTest() {
+    scoped_refptr<base::FieldTrial> gemini_trial =
+        base::FieldTrialList::CreateFieldTrial(kGeminiTrialName, "Enabled");
+    scoped_refptr<base::FieldTrial> search_trial =
+        base::FieldTrialList::CreateFieldTrial(kSearchTrialName, "Enabled");
+    CHECK(gemini_trial);
+    CHECK(search_trial);
+
+    auto feature_list = std::make_unique<base::FeatureList>();
+    feature_list->InitFromCommandLine(
+        base::StrCat(
+            {password_manager::features::kRemoteActorCredentialSharing.name,
+             ",",
+             password_manager::features::kRemoteActorCredentialSharingSearch
+                 .name}),
+        /*disable_features=*/"");
+    feature_list->RegisterFieldTrialOverride(
+        password_manager::features::kRemoteActorManualAuthentication.name,
+        base::FeatureList::OVERRIDE_ENABLE_FEATURE, gemini_trial.get());
+    feature_list->RegisterFieldTrialOverride(
+        password_manager::features::kRemoteActorManualAuthenticationSearch.name,
+        base::FeatureList::OVERRIDE_ENABLE_FEATURE, search_trial.get());
+    trial_feature_list_.InitWithFeatureList(std::move(feature_list));
+  }
+
+ private:
+  base::test::ScopedFeatureList trial_feature_list_;
+};
+
+TEST_F(RemoteActorCredentialSharingExtensionManualAuthTrialTest,
+       DoesNotActivateManualAuthTrialsOnUnrelatedOrigins) {
+  ASSERT_FALSE(base::FieldTrialList::IsTrialActive(kGeminiTrialName));
+  ASSERT_FALSE(base::FieldTrialList::IsTrialActive(kSearchTrialName));
+
+  LoadHTMLWithUrlOverride("<html><body></body></html>", "https://example.com/");
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(kGeminiTrialName));
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(kSearchTrialName));
+
+  LoadHTMLWithUrlOverride("<html><body></body></html>",
+                          "https://search.google.com/search");
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive(kSearchTrialName));
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(kGeminiTrialName));
+
+  // Invoking the API on Search must not activate the Gemini trial either.
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  fake_service_.set_next_manual_auth_result(
+      chrome::mojom::RequestAgentManualAuthenticationResult::kSuccess);
+  EXPECT_EQ(CallManualAuthenticationJs(
+                "{gaiaId: 'gaia_1', domain: 'example.com', taskId: 'task_1'}"),
+            "OK:SUCCESS:NONE");
+  EXPECT_EQ(fake_service_.manual_auth_count(), 1);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(kGeminiTrialName));
+
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive(kGeminiTrialName));
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionManualAuthTrialTest,
+       GeminiCallDoesNotActivateSearchTrial) {
+  ASSERT_FALSE(base::FieldTrialList::IsTrialActive(kGeminiTrialName));
+  ASSERT_FALSE(base::FieldTrialList::IsTrialActive(kSearchTrialName));
+
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive(kGeminiTrialName));
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(kSearchTrialName));
+
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  fake_service_.set_next_manual_auth_result(
+      chrome::mojom::RequestAgentManualAuthenticationResult::kSuccess);
+  EXPECT_EQ(CallManualAuthenticationJs(
+                "{gaiaId: 'gaia_1', domain: 'example.com', taskId: 'task_1'}"),
+            "OK:SUCCESS:NONE");
+  EXPECT_EQ(fake_service_.manual_auth_count(), 1);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(kSearchTrialName));
 }
 }  // namespace

@@ -8,6 +8,7 @@
 #include <string>
 
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_features.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -280,6 +281,53 @@ TEST_F(RemoteActorCredentialSharingPolicyTest,
     EXPECT_EQ(GetRemoteActorTypeForOrigin(example_origin), std::nullopt);
   }
 }
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+TEST_F(RemoteActorCredentialSharingPolicyTest,
+       ManualAuthenticationFlagsGateActorsIndependently) {
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        /*enabled_features=*/{},
+        /*disabled_features=*/{
+            features::kRemoteActorManualAuthentication,
+            features::kRemoteActorManualAuthenticationSearch});
+    EXPECT_FALSE(features::RemoteActorManualAuthenticationGeminiEnabled());
+    EXPECT_FALSE(features::RemoteActorManualAuthenticationSearchEnabled());
+    EXPECT_FALSE(IsRemoteActorManualAuthenticationEnabledForActor(
+        RemoteActorType::kGemini));
+    EXPECT_FALSE(IsRemoteActorManualAuthenticationEnabledForActor(
+        RemoteActorType::kSearch));
+  }
+
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        /*enabled_features=*/{features::kRemoteActorManualAuthentication},
+        /*disabled_features=*/{
+            features::kRemoteActorManualAuthenticationSearch});
+    EXPECT_TRUE(features::RemoteActorManualAuthenticationGeminiEnabled());
+    EXPECT_FALSE(features::RemoteActorManualAuthenticationSearchEnabled());
+    EXPECT_TRUE(IsRemoteActorManualAuthenticationEnabledForActor(
+        RemoteActorType::kGemini));
+    EXPECT_FALSE(IsRemoteActorManualAuthenticationEnabledForActor(
+        RemoteActorType::kSearch));
+  }
+
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        /*enabled_features=*/{features::kRemoteActorManualAuthenticationSearch},
+        /*disabled_features=*/{features::kRemoteActorManualAuthentication});
+    EXPECT_FALSE(features::RemoteActorManualAuthenticationGeminiEnabled());
+    EXPECT_TRUE(features::RemoteActorManualAuthenticationSearchEnabled());
+    EXPECT_FALSE(IsRemoteActorManualAuthenticationEnabledForActor(
+        RemoteActorType::kGemini));
+    EXPECT_TRUE(IsRemoteActorManualAuthenticationEnabledForActor(
+        RemoteActorType::kSearch));
+  }
+}
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
 TEST(RemoteActorCredentialSharingPolicySaveArgsTest,
      ValidatesBoundsTargetsAndNulCharacters) {

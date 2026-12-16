@@ -900,7 +900,7 @@ RemoteActorCredentialSharingImpl::ValidateManualAuthenticationPreconditions(
     return std::nullopt;
   }
 
-  if (!features::RemoteActorManualAuthenticationEnabled()) {
+  if (!IsRemoteActorManualAuthenticationEnabledForActor(*actor_type)) {
     receiver_.ReportBadMessage(
         "RemoteActorCredentialSharing: Manual authentication feature disabled");
     return std::nullopt;

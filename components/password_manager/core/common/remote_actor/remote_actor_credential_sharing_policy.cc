@@ -251,6 +251,17 @@ bool IsRemoteActorCredentialSharingAllowedForOrigin(const url::Origin& origin) {
   return GetRemoteActorTypeForOrigin(origin).has_value();
 }
 
+bool IsRemoteActorManualAuthenticationEnabledForActor(
+    RemoteActorType actor_type) {
+  switch (actor_type) {
+    case RemoteActorType::kGemini:
+      return features::RemoteActorManualAuthenticationGeminiEnabled();
+    case RemoteActorType::kSearch:
+      return features::RemoteActorManualAuthenticationSearchEnabled();
+  }
+  NOTREACHED();
+}
+
 bool AreSaveAgentPasswordArgumentsValid(
     std::string_view gaia_id,
     std::string_view domain,

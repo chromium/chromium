@@ -57,10 +57,14 @@ BASE_FEATURE(kRemoteActorCredentialSharingRequireUserActivation,
 BASE_FEATURE(kRemoteActorCredentialSharingSkipReauthAlreadyConsented,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Gates the browser-process manual authentication flow for remote actors on
-// Desktop. Disabled by default; when disabled, the JS API is not exposed and
-// incoming Mojo requests are rejected.
+// Gates the Desktop manual authentication flow for Gemini
+// (`RemoteActorType::kGemini`). Disabled by default.
 BASE_FEATURE(kRemoteActorManualAuthentication,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Gates the Desktop manual authentication flow for Search Agent
+// (`RemoteActorType::kSearch`). Disabled by default.
+BASE_FEATURE(kRemoteActorManualAuthenticationSearch,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 // When enabled, requires and consumes transient/popup user activation for
@@ -164,9 +168,17 @@ bool RemoteActorCredentialSharingSkipReauthAlreadyConsentedEnabled() {
 #endif
 }
 
-bool RemoteActorManualAuthenticationEnabled() {
+bool RemoteActorManualAuthenticationGeminiEnabled() {
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   return base::FeatureList::IsEnabled(kRemoteActorManualAuthentication);
+#else
+  return false;
+#endif
+}
+
+bool RemoteActorManualAuthenticationSearchEnabled() {
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+  return base::FeatureList::IsEnabled(kRemoteActorManualAuthenticationSearch);
 #else
   return false;
 #endif

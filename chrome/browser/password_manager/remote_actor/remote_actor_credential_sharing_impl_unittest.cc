@@ -2624,9 +2624,9 @@ TEST_F(
     ManualAuthentication_AllowedSearchOrigin_ReturnsFailedWithoutBadMessage) {
   base::test::ScopedFeatureList enable_features;
   enable_features.InitWithFeatures(
-      /*enabled_features=*/{features::kRemoteActorManualAuthentication,
+      /*enabled_features=*/{features::kRemoteActorManualAuthenticationSearch,
                             features::kRemoteActorCredentialSharingSearch},
-      /*disabled_features=*/{});
+      /*disabled_features=*/{features::kRemoteActorManualAuthentication});
   MockBadMessageHelper bad_message_helper;
   EXPECT_CALL(bad_message_helper, OnBadMessage).Times(0);
 
@@ -2640,6 +2640,58 @@ TEST_F(
       result.GetCallback());
   EXPECT_EQ(result.Get(),
             chrome::mojom::RequestAgentManualAuthenticationResult::kFailed);
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       ManualAuthentication_GatesGeminiAndSearchFlagsIndependently) {
+  // Gemini flag alone rejects Search origin with a bad message.
+  {
+    base::test::ScopedFeatureList gemini_only;
+    gemini_only.InitWithFeatures(
+        /*enabled_features=*/{features::kRemoteActorManualAuthentication,
+                              features::kRemoteActorCredentialSharingSearch},
+        /*disabled_features=*/{
+            features::kRemoteActorManualAuthenticationSearch});
+    MockBadMessageHelper bad_message_helper;
+    base::test::TestFuture<std::string> bad_message_future;
+    EXPECT_CALL(bad_message_helper, OnBadMessage)
+        .WillOnce([&bad_message_future](const std::string& error) {
+          bad_message_future.SetValue(error);
+        });
+
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+        SetUpAndBindFlow(GURL(kSearchOrigin), /*sign_in=*/false);
+    remote->RequestAgentManualAuthentication(
+        chrome::mojom::RequestAgentManualAuthenticationOptions::New(
+            "gaia", "example.com", "task_1", /*default_save_to_gpm=*/false),
+        base::DoNothing());
+    EXPECT_THAT(bad_message_future.Get(),
+                testing::HasSubstr("Manual authentication feature disabled"));
+  }
+
+  // Search flag alone rejects Gemini origin with a bad message.
+  {
+    base::test::ScopedFeatureList search_only;
+    search_only.InitWithFeatures(
+        /*enabled_features=*/{features::kRemoteActorManualAuthenticationSearch,
+                              features::kRemoteActorCredentialSharingSearch},
+        /*disabled_features=*/{features::kRemoteActorManualAuthentication});
+    MockBadMessageHelper bad_message_helper;
+    base::test::TestFuture<std::string> bad_message_future;
+    EXPECT_CALL(bad_message_helper, OnBadMessage)
+        .WillOnce([&bad_message_future](const std::string& error) {
+          bad_message_future.SetValue(error);
+        });
+
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+        SetUpAndBindFlow(GURL(kGeminiOrigin), /*sign_in=*/false);
+    remote->RequestAgentManualAuthentication(
+        chrome::mojom::RequestAgentManualAuthenticationOptions::New(
+            "gaia", "example.com", "task_1", /*default_save_to_gpm=*/false),
+        base::DoNothing());
+    EXPECT_THAT(bad_message_future.Get(),
+                testing::HasSubstr("Manual authentication feature disabled"));
+  }
 }
 
 TEST_F(
@@ -3287,6 +3339,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   base::test::ScopedFeatureList enable_features;
   enable_features.InitWithFeatures(
       /*enabled_features=*/{features::kRemoteActorManualAuthentication,
+                            features::kRemoteActorManualAuthenticationSearch,
                             features::kRemoteActorCredentialSharingSearch},
       /*disabled_features=*/{});
   using Result = chrome::mojom::RequestAgentManualAuthenticationResult;

@@ -26,6 +26,7 @@
 #include "components/password_manager/core/browser/remote_actor/remote_actor_utils.h"
 #include "components/password_manager/core/browser/sync/password_proto_utils.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
+#include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/sync/protocol/password_specifics.pb.h"
@@ -98,7 +99,8 @@ void RemoteActorCredentialSavingController::Start(
   const bool is_manual_auth = IsManualAuthentication();
   const bool feature_enabled =
       is_manual_auth
-          ? features::RemoteActorManualAuthenticationEnabled()
+          ? IsRemoteActorManualAuthenticationEnabledForActor(
+                actor_type_.value_or(RemoteActorType::kGemini))
           : features::RemoteActorCredentialSharingSaveNewCredentialEnabled();
   if (!feature_enabled) {
     RespondAsync(RemoteActorCredentialSavingResult::kOtherError);

@@ -46,6 +46,10 @@ std::optional<RemoteActorType> GetRemoteActorTypeForOrigin(
 // Returns true if remote actor credential sharing is allowed for `origin`.
 bool IsRemoteActorCredentialSharingAllowedForOrigin(const url::Origin& origin);
 
+// Returns true if manual authentication is enabled for `actor_type`.
+bool IsRemoteActorManualAuthenticationEnabledForActor(
+    RemoteActorType actor_type);
+
 // Inclusive length limits for remote actor credential sharing identifiers
 // (`gaia_id`, `domain`, `task_id`) and credential fields.
 inline constexpr size_t kMaxRemoteActorIdentifierLength = 255;
