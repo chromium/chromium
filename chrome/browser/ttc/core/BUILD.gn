@@ -6,7 +6,6 @@ import("//build/buildflag_header.gni")
 import("//build/config/ozone.gni")
 import("//chrome/browser/ttc/core/buildflags.gni")
 import("//chrome/services/speech/buildflags/buildflags.gni")
-import("//extensions/buildflags/buildflags.gni")
 import("//mojo/public/tools/bindings/mojom.gni")
 
 buildflag_header("buildflags") {
@@ -205,7 +204,6 @@ source_set("impl") {
   public_deps = [
     ":core",
     "//chrome/browser/actor",
-    "//extensions/buildflags",
   ]
   deps = [
     ":open_url_policy",
@@ -261,12 +259,6 @@ source_set("impl") {
   ]
   if (enable_ttc_debug_tools) {
     deps += [ "//chrome/browser/ttc/debug" ]
-  }
-  if (enable_extensions_core) {
-    deps += [ "//extensions/common" ]
-  }
-  if (enable_extensions) {
-    deps += [ "//chrome/browser/agent_provider" ]
   }
   if (enable_speech_service) {
     sources += [
@@ -703,15 +695,6 @@ source_set("browser_tests") {
   }
   if (use_ozone) {
     deps += [ "//ui/ozone" ]
-  }
-  if (enable_extensions_core) {
-    deps += [ "//extensions/common" ]
-  }
-  if (enable_extensions) {
-    deps += [
-      "//chrome/browser/extensions:test_support",
-      "//extensions:test_support",
-    ]
   }
 }
 
