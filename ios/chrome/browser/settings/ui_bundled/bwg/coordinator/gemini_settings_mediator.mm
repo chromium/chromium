@@ -11,6 +11,7 @@
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/model/gemini_dynamic_settings_item.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/model/gemini_settings_metadata.h"
+#import "ios/chrome/browser/settings/ui_bundled/bwg/ui/gemini_auto_browse_consumer.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/ui/gemini_settings_consumer.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/ui/gemini_suggestions_consumer.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_backed_boolean.h"
@@ -163,6 +164,15 @@ const NSInteger kDynamicSettingsItemTypeOffset = 10000;
   [_suggestionsConsumer setSuggestionsEnabled:_suggestionsPref.value];
 }
 
+- (void)setAutoBrowseConsumer:(id<GeminiAutoBrowseConsumer>)autoBrowseConsumer {
+  if (_autoBrowseConsumer == autoBrowseConsumer) {
+    return;
+  }
+
+  _autoBrowseConsumer = autoBrowseConsumer;
+  [_autoBrowseConsumer setAutoBrowseEnabled:_autoBrowsePref.value];
+}
+
 - (void)loadDynamicSettings {
   NSArray<GeminiSettingsMetadata*>* eligibleSettingsMetadata =
       ios::provider::GetEligibleSettings(_authService);
@@ -208,6 +218,10 @@ const NSInteger kDynamicSettingsItemTypeOffset = 10000;
   _prefService->SetBoolean(prefs::kIOSGeminiSuggestionsSetting, value);
 }
 
+- (void)setAutoBrowsePref:(BOOL)value {
+  _prefService->SetBoolean(prefs::kIOSGeminiAutoBrowseSetting, value);
+}
+
 - (void)setClosedCaptioningPref:(BOOL)value {
   _prefService->SetBoolean(prefs::kIOSGeminiLiveClosedCaptioningSetting, value);
 }
@@ -241,6 +255,7 @@ const NSInteger kDynamicSettingsItemTypeOffset = 10000;
     [self.suggestionsConsumer setSuggestionsEnabled:_suggestionsPref.value];
   } else if (observableBoolean == _autoBrowsePref) {
     [self.consumer setAutoBrowseEnabled:_autoBrowsePref.value];
+    [self.autoBrowseConsumer setAutoBrowseEnabled:_autoBrowsePref.value];
   } else if (observableBoolean == _closedCaptioningPref) {
     [self.consumer setClosedCaptioningEnabled:_closedCaptioningPref.value];
   } else if (observableBoolean == _microphonePref) {

@@ -29,6 +29,9 @@ class GURL;
 // Sets the Gemini Suggestions pref value.
 - (void)setGeminiSuggestionsPref:(BOOL)value;
 
+// Sets the Auto Browse pref value.
+- (void)setAutoBrowsePref:(BOOL)value;
+
 // Sets the Closed Captioning pref value.
 - (void)setClosedCaptioningPref:(BOOL)value;
 
