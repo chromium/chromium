@@ -24,6 +24,7 @@
 #import "components/actor/core/task_source_info.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
+#import "components/prefs/pref_change_registrar.h"
 #import "components/prefs/pref_service.h"
 #import "components/sessions/core/session_id.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
@@ -36,6 +37,7 @@
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_chat_message_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
+#import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_utils.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
@@ -521,8 +523,11 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   // The WebStateList to obtain the active WebState.
   raw_ptr<WebStateList> _webStateList;
 
-  // The PrefService used to check Gemini Actor consent.
+  // The PrefService used to check Gemini Actor consent and Auto Browse setting.
   raw_ptr<PrefService> _prefService;
+
+  // Observes changes to the Auto Browse setting preference.
+  PrefChangeRegistrar _prefChangeRegistrar;
 
   // The Browser ID. We use std::optional here because SessionID is not
   // default-constructible and cannot be declared as an Objective-C instance
@@ -566,11 +571,18 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     if (_actorService) {
       _actorService->AddTaskLifecycleObserver(self);
     }
+    _prefChangeRegistrar.Init(_prefService);
+    __weak __typeof(self) weakSelf = self;
+    _prefChangeRegistrar.Add(prefs::kIOSGeminiAutoBrowseSetting,
+                             base::BindRepeating(^{
+                               [weakSelf onAutoBrowseSettingChanged];
+                             }));
   }
   return self;
 }
 
 - (void)disconnect {
+  _prefChangeRegistrar.RemoveAll();
   if (_actorService) {
     _actorService->RemoveTaskLifecycleObserver(self);
     [self stopAllTasksWithReason:actor::ActorTaskStoppedReason::kShutdown];
@@ -631,7 +643,9 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   completionBlock = MakeAsyncCompletion(completionBlock);
   const bool canDispatchCreateTask =
       request && request.conversationID.length > 0 && _webStateList &&
-      _actorService && _policyChecker && _policyChecker->CanActOnWeb();
+      _actorService && _policyChecker && _policyChecker->CanActOnWeb() &&
+      _prefService &&
+      _prefService->GetBoolean(prefs::kIOSGeminiAutoBrowseSetting);
   if (!canDispatchCreateTask) {
     AnswerCreateTask(completionBlock, NO);
     return;
@@ -756,6 +770,14 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 
 #pragma mark - Private
 
+// Stops active actuation tasks when the user turns off Auto Browse in settings.
+- (void)onAutoBrowseSettingChanged {
+  if (_prefService &&
+      !_prefService->GetBoolean(prefs::kIOSGeminiAutoBrowseSetting)) {
+    [self stopAllTasksWithReason:actor::ActorTaskStoppedReason::kStoppedByUser];
+  }
+}
+
 // Creates a task for `request`, replacing any existing task for the same
 // conversation, without presenting the FRE consent screen.
 - (void)handleCreateTaskRequest:(GeminiCreateTaskRequest*)request
@@ -784,8 +806,9 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   CHECK(_policyChecker);
   NSString* conversationID = [request.conversationID copy];
   CHECK(conversationID.length > 0);
-  if (!_lastPromptedWebStateID.valid()) {
-    // No chat message was intercepted, so there is no tab to act on.
+  if (!_prefService ||
+      !_prefService->GetBoolean(prefs::kIOSGeminiAutoBrowseSetting) ||
+      !_lastPromptedWebStateID.valid()) {
     AnswerCreateTask(completionBlock, NO);
     return;
   }

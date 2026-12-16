@@ -2245,3 +2245,16 @@ TEST_F(GeminiBrowserAgentActuationTest,
   ASSERT_TRUE(ios::provider::GetLastStartupConfiguration());
   EXPECT_FALSE(IsActuationModeEnabled());
 }
+
+// Tests that Gemini is configured again when the Auto Browse user setting pref
+// changes.
+TEST_F(GeminiBrowserAgentActuationTest,
+       UpdatesActuationModeWhenAutoBrowseSettingChanges) {
+  ASSERT_TRUE(IsActuationModeEnabled());
+
+  profile_->GetPrefs()->SetBoolean(prefs::kIOSGeminiAutoBrowseSetting, false);
+  EXPECT_FALSE(IsActuationModeEnabled());
+
+  profile_->GetPrefs()->SetBoolean(prefs::kIOSGeminiAutoBrowseSetting, true);
+  EXPECT_TRUE(IsActuationModeEnabled());
+}

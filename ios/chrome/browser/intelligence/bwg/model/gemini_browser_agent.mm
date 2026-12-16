@@ -144,6 +144,10 @@ bool IsActuationModeEnabled(ProfileIOS* profile) {
     return false;
   }
 
+  if (!profile->GetPrefs()->GetBoolean(prefs::kIOSGeminiAutoBrowseSetting)) {
+    return false;
+  }
+
   GeminiService* gemini_service = GeminiServiceFactory::GetForProfile(profile);
   actor::EnterprisePolicyChecker* policy_checker =
       gemini_service ? gemini_service->GetActuationPolicyChecker() : nullptr;
@@ -322,6 +326,10 @@ GeminiBrowserAgent::GeminiBrowserAgent(
               base::BindRepeating(&GeminiBrowserAgent::ConfigureGemini,
                                   base::Unretained(this))));
     }
+    pref_change_registrar_.Add(
+        prefs::kIOSGeminiAutoBrowseSetting,
+        base::BindRepeating(&GeminiBrowserAgent::ConfigureGemini,
+                            base::Unretained(this)));
   }
 
   // Sets up observation of fullscreen state.

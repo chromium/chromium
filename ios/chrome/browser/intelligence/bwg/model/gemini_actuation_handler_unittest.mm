@@ -3387,4 +3387,28 @@ TEST_F(GeminiActuationHandlerActorFRETest,
   EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
 }
 
+// Tests that `dispatchCreateTaskRequest:completionBlock:` rejects task creation
+// without presenting the FRE when `kIOSGeminiAutoBrowseSetting` is false.
+TEST_F(GeminiActuationHandlerActorFRETest,
+       AutoBrowseSettingDisabledRejectsCreateTask) {
+  profile_->GetPrefs()->SetBoolean(prefs::kIOSGeminiAutoBrowseSetting, false);
+  OCMReject([mock_gemini_handler_
+      startGeminiActorFirstRunWithCompletion:[OCMArg any]]);
+
+  EXPECT_FALSE(DispatchCreateTaskRequest(handler_, CreateDefaultTaskRequest()));
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
+}
+
+// Tests that disabling `kIOSGeminiAutoBrowseSetting` stops an active task.
+TEST_F(GeminiActuationHandlerActorFRETest,
+       DisablingAutoBrowseSettingStopsActiveTask) {
+  profile_->GetPrefs()->SetBoolean(prefs::kIOSGeminiActorConsent, true);
+  ASSERT_TRUE(DispatchCreateTaskRequest(handler_, CreateDefaultTaskRequest()));
+  ASSERT_NE(std::nullopt, actor_service_->GetActiveTaskState());
+
+  profile_->GetPrefs()->SetBoolean(prefs::kIOSGeminiAutoBrowseSetting, false);
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+}
+
 }  // namespace
