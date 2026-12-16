@@ -132,13 +132,14 @@ void AddMaterialNewTabPageColorMixer(ui::ColorProvider* provider,
       kColorNewTabPageThreadsRailHoverBackground};
   mixer[kColorNewTabPageThreadsRailDivider] = {ui::kColorSysNeutralOutline};
   mixer[kColorNewTabPageThreadsRailScrim] = {ui::kColorSysStateScrim};
-  // In light mode, swap SurfaceVariant (base) and Surface2 (highlight) so the
-  // shimmer sweeps a lighter band across a darker bar, matching dark mode and
-  // Search's default loader direction.
-  mixer[kColorNewTabPageThreadsRailLoaderBase] = {
-      dark_mode ? ui::kColorSysSurface2 : ui::kColorSysSurfaceVariant};
-  mixer[kColorNewTabPageThreadsRailLoaderHighlight] = {
-      dark_mode ? ui::kColorSysSurfaceVariant : ui::kColorSysSurface2};
+  // The loader stacks these colors in several layers. Blend the translucent
+  // state colors with the rail background so that the layers do not compound.
+  mixer[kColorNewTabPageThreadsRailLoaderBase] =
+      ui::GetResultingPaintColor(ui::kColorSysStateHoverBrightBlendProtection,
+                                 kColorNewTabPageThreadsRailBackground);
+  mixer[kColorNewTabPageThreadsRailLoaderHighlight] =
+      ui::GetResultingPaintColor(ui::kColorSysStateRippleNeutralOnProminent,
+                                 kColorNewTabPageThreadsRailBackground);
   mixer[kColorNewTabPageThreadsRailScrollbarThumb] = {
       ui::kColorOverlayScrollbarFill};
   mixer[kColorNewTabPageThreadsRailUpdateDot] = {ui::kColorSysPrimary};

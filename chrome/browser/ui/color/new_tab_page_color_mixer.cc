@@ -149,11 +149,12 @@ ui::ColorTransform SelectBasedOnWhiteNtpBackground(
 // CWS/extension) so surfaces, text, tooltips, accents, dividers, scrollbars,
 // and state layers stay contrast-matched to the rail background rather than OS
 // dark mode. The remaining rail tokens (`BrandPrimaryFont`,
-// `BrandSecondaryFont`, `ContainerBackground`, `MenuOpenBackground`,
-// `SelectedBackground`, `Scrim`, and `UpdateDot`) are defined in
-// `AddWebThemeNewTabPageColors` via intra-rail ColorId aliases/transforms that
-// resolve lazily from the tokens overridden here or theme-independent `ui::`
-// tokens (`kColorSysStateScrim`).
+// `BrandSecondaryFont`, `ContainerBackground`, `LoaderBase`,
+// `LoaderHighlight`, `MenuOpenBackground`, `SelectedBackground`, `Scrim`,
+// and `UpdateDot`) are defined in `AddWebThemeNewTabPageColors` via
+// intra-rail ColorId aliases/transforms that resolve lazily from the tokens
+// overridden here or theme-independent `ui::` tokens
+// (`kColorSysStateScrim`).
 void AddCustomThemeThreadsRailColors(
     ui::ColorMixer& mixer,
     ui::ColorTransform element_background_color,
@@ -197,12 +198,6 @@ void AddCustomThemeThreadsRailColors(
   mixer[kColorNewTabPageThreadsRailDivider] =
       ui::SelectBasedOnDarkInput(kColorNewTabPageThreadsRailBackground,
                                  gfx::kGoogleGrey700, gfx::kGoogleGrey300);
-  mixer[kColorNewTabPageThreadsRailLoaderBase] =
-      ui::SelectBasedOnDarkInput(kColorNewTabPageThreadsRailBackground,
-                                 gfx::kGoogleGrey700, gfx::kGoogleGrey200);
-  mixer[kColorNewTabPageThreadsRailLoaderHighlight] =
-      ui::SelectBasedOnDarkInput(kColorNewTabPageThreadsRailBackground,
-                                 gfx::kGoogleGrey600, gfx::kGoogleGrey050);
   mixer[kColorNewTabPageThreadsRailScrollbarThumb] = ui::SetAlpha(
       kColorNewTabPageThreadsRailPrimaryFont, 0.6f * SK_AlphaOPAQUE);
 }
@@ -868,10 +863,19 @@ void AddWebThemeNewTabPageColors(ui::ColorMixer& mixer, bool dark_mode) {
   mixer[kColorNewTabPageThreadsRailDivider] = {dark_mode ? gfx::kGoogleGrey700
                                                          : gfx::kGoogleGrey300};
   mixer[kColorNewTabPageThreadsRailScrim] = {ui::kColorSysStateScrim};
-  mixer[kColorNewTabPageThreadsRailLoaderBase] = {
-      dark_mode ? gfx::kGoogleGrey700 : gfx::kGoogleGrey200};
-  mixer[kColorNewTabPageThreadsRailLoaderHighlight] = {
-      dark_mode ? gfx::kGoogleGrey600 : gfx::kGoogleGrey050};
+  // Mirror the GM3 loader tints pre-composited over the rail background so
+  // stacked loader layers stay opaque and adapt to custom theme hues.
+  mixer[kColorNewTabPageThreadsRailLoaderBase] =
+      ui::GetResultingPaintColor(kColorNewTabPageThreadsRailHoverBackground,
+                                 kColorNewTabPageThreadsRailBackground);
+  mixer[kColorNewTabPageThreadsRailLoaderHighlight] =
+      ui::SelectBasedOnDarkInput(
+          kColorNewTabPageThreadsRailBackground,
+          ui::AlphaBlend(gfx::kGoogleGrey900,
+                         kColorNewTabPageThreadsRailBackground,
+                         0.12f * SK_AlphaOPAQUE),
+          ui::AlphaBlend(SK_ColorWHITE, kColorNewTabPageThreadsRailBackground,
+                         0.16f * SK_AlphaOPAQUE));
   mixer[kColorNewTabPageThreadsRailScrollbarThumb] = {
       ui::kColorOverlayScrollbarFill};
   mixer[kColorNewTabPageThreadsRailUpdateDot] = {
