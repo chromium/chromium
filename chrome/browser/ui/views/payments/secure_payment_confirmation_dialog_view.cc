@@ -45,21 +45,6 @@ namespace payments {
 
 namespace {
 
-class BorderedRowView : public views::View {
-  METADATA_HEADER(BorderedRowView, views::View)
-
- public:
-  void OnThemeChanged() override {
-    View::OnThemeChanged();
-    SetBorder(views::CreateSolidSidedBorder(
-        gfx::Insets::TLBR(0, 0, 1, 0),
-        GetColorProvider()->GetColor(ui::kColorSeparator)));
-  }
-};
-
-BEGIN_METADATA(BorderedRowView)
-END_METADATA
-
 std::unique_ptr<views::View> CreateSpacer(
     views::DistanceMetric vertical_distance) {
   return views::Builder<views::View>()
