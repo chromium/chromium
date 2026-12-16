@@ -57,6 +57,7 @@
 #include "components/password_manager/core/browser/password_change/mock_password_change_service.h"
 #include "components/password_manager/core/browser/password_change/password_change_service_interface.h"
 #include "components/password_manager/core/browser/password_form.h"
+#include "components/password_manager/core/browser/password_form_digest.h"
 #include "components/password_manager/core/browser/password_form_manager.h"
 #include "components/password_manager/core/browser/password_form_manager_for_ui.h"
 #include "components/password_manager/core/browser/password_generation_frame_helper.h"
@@ -65,6 +66,7 @@
 #include "components/password_manager/core/browser/password_manager_driver.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/password_manager/core/browser/password_manager_test_utils.h"
+#include "components/password_manager/core/browser/password_manager_util.h"
 #include "components/password_manager/core/browser/password_store/actionable_error.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
@@ -91,6 +93,7 @@
 #include "services/network/test/test_network_context.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -8052,6 +8055,168 @@ TEST_P(PasswordManagerTest, DateLastFilledIsUpdated) {
 }
 
 INSTANTIATE_TEST_SUITE_P(, PasswordManagerTest, ::testing::Bool());
+
+class PasswordManagerBlocklistedOriginTest : public PasswordManagerTest {
+ protected:
+  void SetUp() override {
+    PasswordManagerTest::SetUp();
+    ON_CALL(client_, IsSavingAndFillingEnabled).WillByDefault(Return(true));
+  }
+
+  PasswordForm AddSavedFormForRealm(std::string_view signon_realm) {
+    PasswordForm saved_match = MakeSavedForm();
+    saved_match.signon_realm = std::string(signon_realm);
+    saved_match.url = GURL(signon_realm);
+    store_->AddLogin(password_manager::FromPasswordForm(saved_match));
+    return saved_match;
+  }
+
+  PasswordForm AddBlocklistedEntry(const PasswordForm& form) {
+    PasswordForm blocklisted_form =
+        password_manager_util::MakeNormalizedBlocklistedForm(
+            PasswordFormDigest(form));
+    store_->AddLogin(password_manager::FromPasswordForm(blocklisted_form));
+    return blocklisted_form;
+  }
+
+  // Loads `form`, populates it with `saved_match`'s credentials, submits it,
+  // and returns the manager passed to `PromptUserToSaveOrUpdatePassword()`.
+  std::unique_ptr<PasswordFormManagerForUI>
+  SubmitMatchingCredentialsAndCaptureSavePrompt(
+      PasswordForm form,
+      const PasswordForm& saved_match) {
+    test_api(form.form_data).field(0).set_value(saved_match.username_value);
+    test_api(form.form_data)
+        .field(1)
+        .set_value(saved_match.password_value.value());
+
+    std::unique_ptr<PasswordFormManagerForUI> form_manager_to_save;
+    EXPECT_CALL(client_,
+                PromptUserToSaveOrUpdatePassword(_, /*update_password=*/false))
+        .WillOnce(MoveArgAndReturn<0>(&form_manager_to_save, true));
+
+    manager()->OnPasswordFormsParsed(&driver_, {form.form_data});
+    manager()->OnPasswordFormsRendered(&driver_, {form.form_data});
+    EXPECT_TRUE(base::test::RunUntil(
+        [&]() { return manager()->HaveFormManagersReceivedData(&driver_); }));
+
+    OnPasswordFormSubmitted(form.form_data);
+    manager()->OnPasswordFormsRendered(&driver_, {});
+    testing::Mock::VerifyAndClearExpectations(&client_);
+    return form_manager_to_save;
+  }
+
+  testing::Matcher<const TestPasswordStore::PasswordMap&>
+  HasOnlySavedAndBlocklistedForms(const PasswordForm& saved_match,
+                                  const PasswordForm& blocklisted_form) const {
+    return UnorderedElementsAre(
+        Pair(saved_match.signon_realm, ElementsAre(FormMatches(saved_match))),
+        Pair(blocklisted_form.signon_realm,
+             ElementsAre(testing::AllOf(
+                 FormMatches(blocklisted_form),
+                 testing::Field(&PasswordForm::blocked_by_user, true)))));
+  }
+};
+
+// Grouped credentials are filtered out on iOS (see `PasswordFormManager`).
+#if !BUILDFLAG(IS_IOS)
+TEST_P(PasswordManagerBlocklistedOriginTest, DoesNotSilentlySaveGroupedMatch) {
+  PasswordForm saved_match =
+      AddSavedFormForRealm("https://affiliated.example.com/");
+  PasswordForm password_form = MakeSimpleForm();
+  PasswordForm blocklisted_form = AddBlocklistedEntry(password_form);
+  SetAffiliatedAndGroupedRealms(
+      PasswordFormDigest(password_form),
+      /*affiliated_realms=*/{password_form.signon_realm},
+      /*grouped_realms=*/{saved_match.signon_realm, password_form.signon_realm},
+      /*repeatedly=*/true);
+
+  std::unique_ptr<PasswordFormManagerForUI> form_manager_to_save =
+      SubmitMatchingCredentialsAndCaptureSavePrompt(password_form, saved_match);
+
+  ASSERT_TRUE(form_manager_to_save);
+  EXPECT_TRUE(form_manager_to_save->IsBlocklisted());
+  EXPECT_EQ(form_manager_to_save->GetPendingCredentials().match_type,
+            affiliations::MatchType::kGrouped);
+  EXPECT_THAT(GetAllLoginsSync(store_.get()),
+              HasOnlySavedAndBlocklistedForms(saved_match, blocklisted_form));
+}
+#endif  // !BUILDFLAG(IS_IOS)
+
+TEST_P(PasswordManagerBlocklistedOriginTest,
+       DoesNotSilentlySaveAffiliatedWebMatch) {
+  PasswordForm saved_match =
+      AddSavedFormForRealm("https://affiliated.example.com/");
+  PasswordForm password_form = MakeSimpleForm();
+  PasswordForm blocklisted_form = AddBlocklistedEntry(password_form);
+  SetAffiliatedAndGroupedRealms(
+      PasswordFormDigest(password_form),
+      /*affiliated_realms=*/
+      {saved_match.signon_realm, password_form.signon_realm},
+      /*grouped_realms=*/{},
+      /*repeatedly=*/true);
+
+  std::unique_ptr<PasswordFormManagerForUI> form_manager_to_save =
+      SubmitMatchingCredentialsAndCaptureSavePrompt(password_form, saved_match);
+
+  ASSERT_TRUE(form_manager_to_save);
+  EXPECT_TRUE(form_manager_to_save->IsBlocklisted());
+  EXPECT_EQ(form_manager_to_save->GetPendingCredentials().match_type,
+            affiliations::MatchType::kAffiliated);
+  EXPECT_THAT(GetAllLoginsSync(store_.get()),
+              HasOnlySavedAndBlocklistedForms(saved_match, blocklisted_form));
+}
+
+TEST_P(PasswordManagerBlocklistedOriginTest,
+       DoesNotSilentlySaveAffiliatedAndroidMatch) {
+  PasswordForm android_match = MakeAndroidCredential();
+  store_->AddLogin(password_manager::FromPasswordForm(android_match));
+  PasswordForm password_form = MakeSimpleForm();
+  PasswordForm blocklisted_form = AddBlocklistedEntry(password_form);
+  SetAffiliatedAndGroupedRealms(
+      PasswordFormDigest(password_form),
+      /*affiliated_realms=*/{android_match.signon_realm},
+      /*grouped_realms=*/{},
+      /*repeatedly=*/true);
+
+  std::unique_ptr<PasswordFormManagerForUI> form_manager_to_save =
+      SubmitMatchingCredentialsAndCaptureSavePrompt(password_form,
+                                                    android_match);
+
+  ASSERT_TRUE(form_manager_to_save);
+  EXPECT_TRUE(form_manager_to_save->IsBlocklisted());
+  EXPECT_EQ(form_manager_to_save->GetPendingCredentials().match_type,
+            affiliations::MatchType::kAffiliated);
+  EXPECT_THAT(GetAllLoginsSync(store_.get()),
+              HasOnlySavedAndBlocklistedForms(android_match, blocklisted_form));
+}
+
+TEST_P(PasswordManagerBlocklistedOriginTest, DoesNotSilentlySavePSLMatch) {
+  // Move off the fixture's `google.com` realm because
+  // `IsPublicSuffixDomainMatch()` restricts PSL matching between `google.com`
+  // hosts.
+  PasswordForm saved_match = AddSavedFormForRealm("https://login.example.com/");
+  PasswordForm password_form = MakeSimpleForm();
+  password_form.signon_realm = "https://other.example.com/";
+  password_form.url = GURL("https://other.example.com/login");
+  password_form.form_data.set_url(password_form.url);
+  SetDriverOrigin(url::Origin::Create(password_form.url));
+  PasswordForm blocklisted_form = AddBlocklistedEntry(password_form);
+
+  std::unique_ptr<PasswordFormManagerForUI> form_manager_to_save =
+      SubmitMatchingCredentialsAndCaptureSavePrompt(password_form, saved_match);
+
+  ASSERT_TRUE(form_manager_to_save);
+  EXPECT_TRUE(form_manager_to_save->IsBlocklisted());
+  EXPECT_EQ(form_manager_to_save->GetPendingCredentials().match_type,
+            affiliations::MatchType::kPSL);
+  EXPECT_THAT(GetAllLoginsSync(store_.get()),
+              HasOnlySavedAndBlocklistedForms(saved_match, blocklisted_form));
+}
+
+INSTANTIATE_TEST_SUITE_P(,
+                         PasswordManagerBlocklistedOriginTest,
+                         ::testing::Bool());
 
 enum class PredictionSource {
   ID_ATTRIBUTE = 0,

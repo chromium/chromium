@@ -256,7 +256,12 @@ bool ShouldPromptUserToSavePassword(const PasswordFormManager& manager) {
       case password_manager_util::GetLoginMatchType::kAffiliated:
         // User successfully signed-in with affiliated web credentials. These
         // credentials should be automatically saved in order to be autofilled
-        // on next login.
+        // on next login. The exception is a blocklisted origin: a silent save
+        // would remove the blocklist entry, so the decision is left to the
+        // user.
+        if (manager.IsBlocklisted()) {
+          return true;
+        }
         if (!affiliations::IsValidAndroidFacetURI(
                 manager.GetPendingCredentials().signon_realm)) {
           return false;
@@ -266,8 +271,10 @@ bool ShouldPromptUserToSavePassword(const PasswordFormManager& manager) {
       case password_manager_util::GetLoginMatchType::kGrouped:
         // User successfully signed-in with PSL match or grouped match
         // credentials. These credentials should be automatically saved in order
-        // to be autofilled on next login.
-        return false;
+        // to be autofilled on next login. The exception is a blocklisted
+        // origin: a silent save would store a copy and remove the blocklist
+        // entry, so the decision is left to the user.
+        return manager.IsBlocklisted();
     }
   }
 
