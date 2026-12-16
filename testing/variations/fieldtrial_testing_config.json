@@ -10293,6 +10293,7 @@
                 {
                     "name": "Enabled",
                     "enable_features": [
+                        "ActorExecuteJsIsolatedWorldCsp",
                         "ActorExecuteJsTool",
                         "ActorInterceptJavaScriptDialogs"
                     ]
