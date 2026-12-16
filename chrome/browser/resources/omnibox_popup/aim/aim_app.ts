@@ -6,14 +6,18 @@ import './omnibox_composebox.js';
 import '/strings.m.js';
 
 import {ColorChangeUpdater} from '//resources/cr_components/color_change_listener/colors_css_updater.js';
+import type {PageHandlerRemote as ComposeboxPageHandlerRemote} from '//resources/cr_components/composebox/composebox.mojom-webui.js';
+import {ComposeboxProxyImpl} from '//resources/cr_components/composebox/composebox_proxy.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
-import type {SearchContext} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
+import {PageCallbackRouter as SearchboxPageCallbackRouter} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
+import type {PageHandlerRemote as SearchboxPageHandlerRemote, PagePendingReceiver as SearchboxPagePendingReceiver, SearchContext} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
+import {usesWindowSessions, WindowSessionApp} from 'chrome://omnibox-popup.top-chrome/shared/window_session.js';
 
 import {getHtml} from './aim_app.html.js';
 import type {OmniboxComposeboxElement} from './omnibox_composebox.js';
-import {browserProxyFactory} from './omnibox_popup_aim.mojom-webui.js';
-import type {BrowserProxy} from './omnibox_popup_aim.mojom-webui.js';
+import {browserProxyFactory, PageCallbackRouter, PageHandlerFactory, WindowSessionClientReceiver} from './omnibox_popup_aim.mojom-webui.js';
+import type {BrowserProxy, PageHandlerRemote, PagePendingReceiver, WindowSessionClientInterface} from './omnibox_popup_aim.mojom-webui.js';
 
 export interface OmniboxAimAppElement {
   $: {
@@ -194,4 +198,39 @@ declare global {
   }
 }
 
+// Sets the browser proxies of the AI Mode popup page, `omnibox_popup_aim.mojom`
+// and `composebox.mojom`, to the endpoints that the browser pushes.
+class AimWindowSessionClient implements WindowSessionClientInterface {
+  constructor(private readonly app_: WindowSessionApp) {}
+
+  bindWindowSession(
+      aimHandler: PageHandlerRemote, aimPage: PagePendingReceiver,
+      composeboxHandler: ComposeboxPageHandlerRemote,
+      searchboxHandler: SearchboxPageHandlerRemote,
+      searchboxPage: SearchboxPagePendingReceiver) {
+    this.app_.startSession(wrapRemote => {
+      const callbackRouter = new PageCallbackRouter();
+      callbackRouter.$.bindHandle(aimPage.handle);
+      browserProxyFactory.setInstance(
+          {handler: wrapRemote(aimHandler), callbackRouter});
+      const searchboxCallbackRouter = new SearchboxPageCallbackRouter();
+      searchboxCallbackRouter.$.bindHandle(searchboxPage.handle);
+      ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
+          wrapRemote(composeboxHandler), wrapRemote(searchboxHandler),
+          searchboxCallbackRouter));
+      return [callbackRouter, searchboxCallbackRouter];
+    });
+  }
+}
+
+if (usesWindowSessions()) {
+  // `startSession()` inserts the first element once handlers arrive.
+  document.querySelector(OmniboxAimAppElement.is)?.remove();
+  // The receiver needs no reference: the watcher of its pipe keeps it alive
+  // while the pipe is open.
+  const receiver = new WindowSessionClientReceiver(new AimWindowSessionClient(
+      new WindowSessionApp(OmniboxAimAppElement.is)));
+  PageHandlerFactory.getRemote().connectWindowSessionClient(
+      receiver.$.bindNewPipeAndPassRemote());
+}
 customElements.define(OmniboxAimAppElement.is, OmniboxAimAppElement);

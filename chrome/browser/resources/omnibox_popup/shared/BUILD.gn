@@ -16,6 +16,8 @@ build_webui("build") {
     "omnibox_popup_contextual_entrypoint.ts",
     "omnibox_popup_contextual_entrypoint_button.html.ts",
     "omnibox_popup_contextual_entrypoint_button.ts",
+    "omnibox_popup_window_session_client.ts",
+    "window_session.ts",
   ]
   css_files = [
     "omnibox_popup_contextual_entrypoint.css",

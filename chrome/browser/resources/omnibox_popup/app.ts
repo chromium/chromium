@@ -24,6 +24,7 @@ import type {AutocompleteResult, OmniboxPopupSelection, SelectionDirection, Sele
 import type {WindowOpenDisposition} from '//resources/mojo/ui/base/mojom/window_open_disposition.mojom-webui.js';
 import type {OmniboxPopupContextualEntrypointElement} from 'chrome://omnibox-popup.top-chrome/shared/omnibox_popup_contextual_entrypoint.js';
 import type {OmniboxPopupContextualEntrypointButtonElement} from 'chrome://omnibox-popup.top-chrome/shared/omnibox_popup_contextual_entrypoint_button.js';
+import {connectOmniboxPopupWindowSessions} from 'chrome://omnibox-popup.top-chrome/shared/omnibox_popup_window_session_client.js';
 
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
@@ -307,4 +308,6 @@ declare global {
   }
 }
 
+// Does nothing without window sessions.
+connectOmniboxPopupWindowSessions(OmniboxPopupAppElement.is);
 customElements.define(OmniboxPopupAppElement.is, OmniboxPopupAppElement);

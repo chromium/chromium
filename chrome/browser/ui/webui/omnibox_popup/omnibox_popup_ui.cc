@@ -203,6 +203,11 @@ OmniboxPopupUI::OmniboxPopupUI(content::WebUI* web_ui)
                      omnibox::ShouldDrawFullPopupShadowInWebUI());
   source->AddBoolean("useUnbounded",
                      omnibox::ShouldHostUnboundedOmniboxInLocationBar());
+  // Popup pages that move between windows get their handlers through a
+  // `WindowSessionClient`.
+  source->AddBoolean("omniboxPopupShareAcrossWindows",
+                     base::FeatureList::IsEnabled(
+                         omnibox::kOmniboxWebUIPopupShareAcrossWindows));
   source->AddBoolean("searchboxMultiline",
                      omnibox::internal::IsWebUIOmniboxFullPopupEnabled() &&
                          omnibox::kWebUIOmniboxFullPopupMultiline.Get());

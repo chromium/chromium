@@ -11,6 +11,7 @@ import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import {connectOmniboxPopupWindowSessions} from 'chrome://omnibox-popup.top-chrome/shared/omnibox_popup_window_session_client.js';
 
 import {getHtml} from './full_app.html.js';
 import type {OmniboxPopupSearchboxElement} from './omnibox_popup_searchbox.js';
@@ -110,4 +111,6 @@ declare global {
   }
 }
 
+// Does nothing without window sessions.
+connectOmniboxPopupWindowSessions(OmniboxFullAppElement.is);
 customElements.define(OmniboxFullAppElement.is, OmniboxFullAppElement);

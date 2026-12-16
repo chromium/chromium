@@ -13,6 +13,7 @@
 #include "chrome/test/base/test_switches.h"
 #include "chrome/test/base/web_ui_mocha_browser_test.h"
 #include "components/omnibox/common/omnibox_features.h"
+#include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/scoped_page_focus_override.h"
 
@@ -20,9 +21,12 @@ class OmniboxPopupTest : public WebUIMochaBrowserTest {
  protected:
   OmniboxPopupTest() {
     set_test_loader_host(chrome::kChromeUIOmniboxPopupHost);
+    // The tests give the page's elements test proxies, so the page must not
+    // get its handlers through a `WindowSessionClient`.
     scoped_feature_list_.InitWithFeatures(
         /*enabled_features=*/{omnibox::internal::kWebUIOmniboxPopup},
-        /*disabled_features=*/{omnibox::internal::kWebUIOmniboxFullPopup});
+        /*disabled_features=*/{omnibox::internal::kWebUIOmniboxFullPopup,
+                               omnibox::kOmniboxWebUIPopupShareAcrossWindows});
   }
 
  private:
@@ -33,10 +37,29 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupTest, App) {
   RunTest("omnibox_popup/app_test.js", "mocha.run();");
 }
 
+class OmniboxPopupWindowSessionTest : public OmniboxPopupTest {
+ protected:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    OmniboxPopupTest::SetUpCommandLine(command_line);
+    // Enables `MojoInterfaceInterceptor` for `window_session_test.ts`.
+    command_line->AppendSwitchASCII(switches::kEnableBlinkFeatures,
+                                    "MojoJSTest");
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(OmniboxPopupWindowSessionTest, WindowSession) {
+  RunTest("omnibox_popup/window_session_test.js", "mocha.run();");
+}
+
 class OmniboxPopupFullTest : public WebUIMochaBrowserTest {
  protected:
   OmniboxPopupFullTest() {
     set_test_loader_host(chrome::kChromeUIOmniboxPopupHost);
+    // As in `OmniboxPopupTest`, the page must not get its handlers through a
+    // `WindowSessionClient`.
+    scoped_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{omnibox::internal::kWebUIOmniboxFullPopup},
+        /*disabled_features=*/{omnibox::kOmniboxWebUIPopupShareAcrossWindows});
   }
 
   // Emulates page focus so the page doesn't see its window's activation flip
@@ -54,8 +77,7 @@ class OmniboxPopupFullTest : public WebUIMochaBrowserTest {
 
  private:
   std::unique_ptr<content::ScopedPageFocusOverride> focus_override_;
-  base::test::ScopedFeatureList scoped_feature_list_{
-      /*enable_feature=*/omnibox::internal::kWebUIOmniboxFullPopup};
+  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(OmniboxPopupFullTest, App) {
@@ -81,11 +103,15 @@ class OmniboxPopupAimTest : public WebUIMochaBrowserTest {
  protected:
   OmniboxPopupAimTest() {
     set_test_loader_host(chrome::kChromeUIOmniboxPopupHost);
+    // As in `OmniboxPopupTest`, the page must not get its handlers through a
+    // `WindowSessionClient`.
+    scoped_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{omnibox::internal::kWebUIOmniboxAimPopup},
+        /*disabled_features=*/{omnibox::kOmniboxWebUIPopupShareAcrossWindows});
   }
 
  private:
-  base::test::ScopedFeatureList scoped_feature_list_{
-      omnibox::internal::kWebUIOmniboxAimPopup};
+  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(OmniboxPopupAimTest, App) {
