@@ -7575,7 +7575,7 @@
     },
     {
       name: "SvgSizingWithPreserveAspectRatioNone",
-      status: "experimental",
+      status: "stable",
     },
     {
       name: "SvgSupportMediaFragments",
