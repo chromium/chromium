@@ -27,6 +27,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -50,7 +51,7 @@ public class HistoryNavigationCoordinatorUnitTest {
     private HistoryNavigationCoordinator mHistoryNavigationCoordinator;
     private ViewGroup mParentView;
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Rule
     public OverrideContextWrapperTestRule mAutomotiveContextWrapperTestRule =
@@ -162,7 +163,6 @@ public class HistoryNavigationCoordinatorUnitTest {
         when(mTab.isDestroyed()).thenReturn(false);
         navigationHandler.setTab(mTab);
         when(mTab.canGoForward()).thenReturn(false);
-        when(mBackActionDelegate.getBackActionType(mTab)).thenReturn(ActionType.NONE);
 
         boolean triggered =
                 navigationHandler.triggerUi(

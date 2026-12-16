@@ -20,6 +20,7 @@ import org.mockito.Mockito;
 import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowProcess;
 
@@ -39,7 +40,7 @@ public class PolicyLoadListenerUnitTest {
     private static final String LOADING_NOT_FINISHED =
             "Whether policy might exist should be not decided yet.";
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Spy
     public OneshotSupplierImpl<PolicyService> mTestPolicyServiceSupplier =
@@ -55,9 +56,6 @@ public class PolicyLoadListenerUnitTest {
 
     @Before
     public void setUp() {
-        doCallback((PolicyService.Observer observer) -> mPolicyServiceObserver = observer)
-                .when(mPolicyService)
-                .addObserver(any());
         doCallback((Callback<Boolean> callback) -> mAppRestrictionsCallback = callback)
                 .when(mTestAppRestrictionInfo)
                 .onAvailable(any());
@@ -82,6 +80,9 @@ public class PolicyLoadListenerUnitTest {
 
     @Test
     public void testAppRestrictionFoundAndPolicyLoaded() {
+        doCallback((PolicyService.Observer observer) -> mPolicyServiceObserver = observer)
+                .when(mPolicyService)
+                .addObserver(any());
         Assert.assertNull(LOADING_NOT_FINISHED, mPolicyLoadListener.onAvailable(mListener));
 
         mAppRestrictionsCallback.onResult(true);
@@ -102,6 +103,9 @@ public class PolicyLoadListenerUnitTest {
 
     @Test
     public void testPolicyInitializedWithoutAppRestriction() {
+        doCallback((PolicyService.Observer observer) -> mPolicyServiceObserver = observer)
+                .when(mPolicyService)
+                .addObserver(any());
         Assert.assertNull(LOADING_NOT_FINISHED, mPolicyLoadListener.onAvailable(mListener));
 
         mTestPolicyServiceSupplier.set(mPolicyService);

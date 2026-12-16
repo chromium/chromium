@@ -14,6 +14,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.payments.PaymentPreferencesUtil;
@@ -30,7 +31,7 @@ import java.util.concurrent.TimeUnit;
 /** Unit tests for {@link PaymentAppComparator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class PaymentAppComparatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     // Unstubbed, so getPaymentOptions() returns null and PaymentAppComparator skips the shipping
     // and contact rules.

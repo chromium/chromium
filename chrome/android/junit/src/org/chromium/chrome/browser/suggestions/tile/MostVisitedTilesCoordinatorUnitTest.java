@@ -28,6 +28,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.FeatureOverrides;
@@ -46,7 +47,7 @@ import org.chromium.components.browser_ui.widget.displaystyle.VerticalDisplaySty
 @RunWith(BaseRobolectricTestRunner.class)
 @EnableFeatures({ChromeFeatureList.NTP_AURORA + ":padding_style/0"})
 public class MostVisitedTilesCoordinatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private static final String PADDING_STYLE_PARAM = "padding_style";
     private static final int START_PADDING = 10;
