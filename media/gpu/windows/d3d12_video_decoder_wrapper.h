@@ -24,11 +24,13 @@ class D3D12VideoDecoderWrapper : public D3DVideoDecoderWrapper {
   static std::unique_ptr<D3D12VideoDecoderWrapper> Create(
       MediaLog* media_log,
       ComD3D12VideoDevice video_device,
+      DXGI_FORMAT decode_format,
       VideoDecoderConfig config,
       uint8_t bit_depth,
       VideoChromaSampling chroma_sampling,
       int max_decode_requests,
-      const gpu::GpuDriverBugWorkarounds& gpu_workarounds);
+      const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
+      ComD3D12CommandQueue command_queue = nullptr);
 
  protected:
   explicit D3D12VideoDecoderWrapper(MediaLog* media_log);

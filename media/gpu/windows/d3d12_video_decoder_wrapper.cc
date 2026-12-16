@@ -56,6 +56,7 @@ class D3D12VideoDecoderWrapperImpl : public D3D12VideoDecoderWrapper {
                                ComD3D12VideoDevice video_device,
                                ComD3D12VideoDecoder video_decoder,
                                ComD3D12VideoDecoderHeap video_decoder_heap,
+                               DXGI_FORMAT decode_format,
                                scoped_refptr<D3D12Fence> fence,
                                int max_decode_requests,
                                bool use_persistent_bitstream_map)
@@ -65,6 +66,7 @@ class D3D12VideoDecoderWrapperImpl : public D3D12VideoDecoderWrapper {
         command_queue_(std::move(command_queue)),
         video_decoder_(std::move(video_decoder)),
         video_decoder_heap_(std::move(video_decoder_heap)),
+        decode_format_(decode_format),
         reference_frame_list_(std::move(video_decoder_heap)),
         fence_(std::move(fence)),
         command_allocator_provider_(device_, fence_),
@@ -95,7 +97,9 @@ class D3D12VideoDecoderWrapperImpl : public D3D12VideoDecoderWrapper {
       if (!result.has_value()) {
         return std::move(result).error();
       }
-      reference_frame_list_.emplace(i, std::move(result).value(),
+      ID3D12Resource* resource = std::move(result).value();
+      CHECK_EQ(resource->GetDesc().Format, decode_format_);
+      reference_frame_list_.emplace(i, resource,
                                     picture_buffers[i]->array_slice());
     }
     return D3DStatusCode::kOk;
@@ -116,8 +120,10 @@ class D3D12VideoDecoderWrapperImpl : public D3D12VideoDecoderWrapper {
     if (!d3d12_resource.has_value()) {
       return false;
     }
+    ID3D12Resource* resource = std::move(d3d12_resource).value();
+    CHECK_EQ(resource->GetDesc().Format, decode_format_);
     output_stream_arguments_ = {
-        .pOutputTexture2D = std::move(d3d12_resource).value(),
+        .pOutputTexture2D = resource,
         .OutputSubresource = output_picture->array_slice(),
     };
 
@@ -259,6 +265,7 @@ class D3D12VideoDecoderWrapperImpl : public D3D12VideoDecoderWrapper {
 
   ComD3D12VideoDecoder video_decoder_;
   ComD3D12VideoDecoderHeap video_decoder_heap_;
+  const DXGI_FORMAT decode_format_;
   D3D12_VIDEO_DECODE_INPUT_STREAM_ARGUMENTS input_stream_arguments_{};
   D3D12_VIDEO_DECODE_OUTPUT_STREAM_ARGUMENTS output_stream_arguments_{};
   D3D12ReferenceFrameList reference_frame_list_;
@@ -421,11 +428,15 @@ std::unique_ptr<ScopedD3DBuffer> D3D12VideoDecoderWrapperImpl::GetBuffer(
 std::unique_ptr<D3D12VideoDecoderWrapper> D3D12VideoDecoderWrapper::Create(
     MediaLog* media_log,
     ComD3D12VideoDevice video_device,
+    DXGI_FORMAT decode_format,
     VideoDecoderConfig config,
     uint8_t bit_depth,
     VideoChromaSampling chroma_sampling,
     int max_decode_requests,
-    const gpu::GpuDriverBugWorkarounds& gpu_workarounds) {
+    const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
+    ComD3D12CommandQueue command_queue) {
+  CHECK_NE(decode_format, DXGI_FORMAT_UNKNOWN);
+
   ComD3D12Device device;
   HRESULT hr = video_device.As(&device);
   CHECK_EQ(hr, S_OK);
@@ -439,7 +450,6 @@ std::unique_ptr<D3D12VideoDecoderWrapper> D3D12VideoDecoderWrapper::Create(
     return nullptr;
   }
   const GUID guid = configurator->DecoderGuid();
-  const DXGI_FORMAT decode_format = configurator->TextureFormat();
 
   D3D12_FEATURE_DATA_VIDEO_DECODE_SUPPORT feature{
       .Configuration = {guid},
@@ -477,13 +487,14 @@ std::unique_ptr<D3D12VideoDecoderWrapper> D3D12VideoDecoderWrapper::Create(
                                             IID_PPV_ARGS(&video_decoder_heap));
   STATIC_RETURN_IF_FAILED(hr, "D3D12VideoDevice CreateVideoDecoderHeap failed");
 
-  // TODO(crbug.com/40233230): Share the command queue across video decoders.
-  ComD3D12CommandQueue command_queue;
-  D3D12_COMMAND_QUEUE_DESC command_queue_desc{
-      D3D12_COMMAND_LIST_TYPE_VIDEO_DECODE};
-  hr = device->CreateCommandQueue(&command_queue_desc,
-                                  IID_PPV_ARGS(&command_queue));
-  STATIC_RETURN_IF_FAILED(hr, "D3D12Device CreateCommandQueue failed");
+  if (!command_queue) {
+    // TODO(crbug.com/40233230): Share the command queue across video decoders.
+    D3D12_COMMAND_QUEUE_DESC command_queue_desc{
+        D3D12_COMMAND_LIST_TYPE_VIDEO_DECODE};
+    hr = device->CreateCommandQueue(&command_queue_desc,
+                                    IID_PPV_ARGS(&command_queue));
+    STATIC_RETURN_IF_FAILED(hr, "D3D12Device CreateCommandQueue failed");
+  }
 
   scoped_refptr<D3D12Fence> fence =
       D3D12Fence::Create(device.Get(), D3D12_FENCE_FLAG_SHARED);
@@ -494,8 +505,8 @@ std::unique_ptr<D3D12VideoDecoderWrapper> D3D12VideoDecoderWrapper::Create(
   return std::make_unique<D3D12VideoDecoderWrapperImpl>(
       media_log, std::move(device), std::move(command_queue),
       std::move(video_device), std::move(video_decoder),
-      std::move(video_decoder_heap), std::move(fence), max_decode_requests,
-      gpu_workarounds.d3d12_persistent_upload_buffer_map);
+      std::move(video_decoder_heap), decode_format, std::move(fence),
+      max_decode_requests, gpu_workarounds.d3d12_persistent_upload_buffer_map);
 }
 
 D3D12VideoDecoderWrapper::D3D12VideoDecoderWrapper(MediaLog* media_log)

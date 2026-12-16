@@ -250,8 +250,9 @@ D3D11VideoDecoderBackend::CreateVideoDecoderWrapper(
     }
 
     std::unique_ptr<D3DVideoDecoderWrapper> video_decoder_wrapper =
-        D3D12VideoDecoderWrapper::Create(media_log, d3d12_video_device, config,
-                                         bit_depth, chroma_sampling,
+        D3D12VideoDecoderWrapper::Create(media_log, d3d12_video_device,
+                                         decoder_configurator->TextureFormat(),
+                                         config, bit_depth, chroma_sampling,
                                          max_decode_requests, gpu_workarounds);
     return video_decoder_wrapper;
   }
