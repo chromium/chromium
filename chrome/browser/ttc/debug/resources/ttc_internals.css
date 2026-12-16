@@ -467,6 +467,13 @@ button.chip {
   font-size: 12px;
 }
 
+.problem button {
+  font-size: 12px;
+  margin: 6px 6px 0 0;
+  min-height: 26px;
+  padding: 0 8px;
+}
+
 .kv {
   font-size: 12px;
   margin-top: 4px;

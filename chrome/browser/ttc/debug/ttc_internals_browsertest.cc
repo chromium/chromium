@@ -238,6 +238,21 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, RendersLiveSession) {
   })())"),
             "48000,24000,1000");
 
+  // A problem links to its tool call, which expands to show the details.
+  EXPECT_EQ(content::EvalJs(web_contents(), R"((() => {
+    const problem = document.querySelector(
+        '#problems .problem[data-key="tool_no_effect:1"]');
+    const link = [...problem.querySelectorAll('button')].find(
+        b => b.textContent.includes('tool call #1'));
+    if (!link) {
+      return 'no tool call link';
+    }
+    link.click();
+    const details = document.querySelector('#tool-calls tr.expanded');
+    return details ? details.textContent.includes('not visible') : 'no details';
+  })())"),
+            true);
+
   // Ending the session keeps it on the page.
   service->EndSession(session);
   ASSERT_TRUE(WaitForJsCondition(

@@ -313,6 +313,20 @@ function renderPipeline() {
 // ---------------------------------------------------------------------------
 // Problems
 
+function showToolCall(id: number) {
+  state.expandedToolCalls.add(id);
+  renderToolCalls();
+  // The table is up to date: a frame that is already requested would rebuild
+  // it and cut the flash short.
+  state.dirty.toolCalls = false;
+  const row =
+      document.querySelector<HTMLElement>(`#tool-calls tr[data-id="${id}"]`);
+  if (row) {
+    row.scrollIntoView({behavior: 'smooth', block: 'center'});
+    flash(row);
+  }
+}
+
 function renderProblems() {
   const showResolved = $<HTMLInputElement>('show-resolved').checked;
   const all = [...state.issues.values()];
@@ -342,6 +356,7 @@ function renderProblems() {
     const when = issue.count > 1 ?
         `${formatClock(issue.firstMs)}–${formatClock(issue.lastMs)}` :
         formatClock(issue.firstMs);
+    const toolCallId = issue.toolCallId;
     return el(
         'div', {
           className: `problem sev-${SEVERITY_NAME[issue.severity]}` +
@@ -368,7 +383,11 @@ function renderProblems() {
                null),
         el('div', {className: 'detail'},
            issue.detail || (issue.textDropped ? TEXT_DROPPED : '')),
-        issue.evidence.length ? evidence : null);
+        issue.evidence.length ? evidence : null,
+        toolCallId !== null ?
+            el('button', {onclick: () => showToolCall(toolCallId)},
+               `Show tool call #${toolCallId}`) :
+            null);
   }));
 }
 
