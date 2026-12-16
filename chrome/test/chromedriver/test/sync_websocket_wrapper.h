@@ -33,6 +33,11 @@ class SyncWebSocketWrapper : public SyncWebSocket {
 
   void SetNotificationCallback(base::RepeatingClosure callback) override;
 
+  void RegisterCdpSessionHandler(std::string cdp_session_id,
+                                 MessageCallback callback) override;
+
+  void UnregisterCdpSessionHandler(const std::string& cdp_session_id) override;
+
  protected:
   std::unique_ptr<SyncWebSocket> wrapped_socket_;
 };

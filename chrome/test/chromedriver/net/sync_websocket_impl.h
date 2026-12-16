@@ -16,6 +16,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/sequenced_task_runner_helpers.h"
 #include "base/task/single_thread_task_runner.h"
+#include "chrome/test/chromedriver/net/cdp_session_demux.h"
 #include "chrome/test/chromedriver/net/sync_websocket.h"
 #include "chrome/test/chromedriver/net/websocket.h"
 
@@ -48,6 +49,10 @@ class SyncWebSocketImpl : public SyncWebSocket {
   // Sporadic calls of the callback are permitted.
   void SetNotificationCallback(base::RepeatingClosure callback) override;
 
+  void RegisterCdpSessionHandler(std::string cdp_session_id,
+                                 MessageCallback callback) override;
+  void UnregisterCdpSessionHandler(const std::string& cdp_session_id) override;
+
   void SendNotification();
 
  private:
@@ -65,8 +70,13 @@ class SyncWebSocketImpl : public SyncWebSocket {
         const Timeout& timeout);
     bool HasNextMessage();
 
+    void RegisterCdpSessionHandler(std::string cdp_session_id,
+                                   SyncWebSocket::MessageCallback callback);
+    void UnregisterCdpSessionHandler(const std::string& cdp_session_id);
+    void ClearCdpSessionHandlers();
+
     // Overriden from WebSocketListener:
-    void OnMessageReceived(const std::string& message) override;
+    void OnMessageReceived(std::string message) override;
     void OnClose() override;
 
     void SetNotificationCallback(base::RepeatingClosure callback);
@@ -89,10 +99,6 @@ class SyncWebSocketImpl : public SyncWebSocket {
                   base::WaitableEvent* event);
     void CloseOnIO(base::WaitableEvent* event);
 
-    // Determines the intended recipients of the message received
-    void DetermineRecipient(const std::string& message,
-                            bool* send_to_chromedriver);
-
     // OnDestruct is meant to ensure deletion on the IO thread.
     void OnDestruct() const;
 
@@ -105,6 +111,9 @@ class SyncWebSocketImpl : public SyncWebSocket {
 
     // Protected by |lock_|.
     bool is_connected_;
+
+    // Routes the messages of the registered CDP sessions to their handlers.
+    CdpSessionDemux demux_;
 
     // Protected by |lock_|.
     std::list<std::string> received_queue_;

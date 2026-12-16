@@ -7,17 +7,17 @@
 #include <list>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "base/containers/span.h"
-#include "base/json/json_reader.h"
+#include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/message_loop/message_pump_type.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/synchronization/atomic_flag.h"
 #include "base/threading/thread.h"
-#include "base/values.h"
-#include "chrome/test/chromedriver/net/command_id.h"
+#include "chrome/test/chromedriver/net/cdp_session_demux.h"
 #include "chrome/test/chromedriver/net/pipe_reader_posix.h"
 #include "chrome/test/chromedriver/net/pipe_writer_posix.h"
 #include "chrome/test/chromedriver/net/sync_websocket.h"
@@ -28,22 +28,6 @@
 namespace {
 
 const int kMinReadBufferCapacity = 4096;
-
-void DetermineRecipient(const std::string& message,
-                        bool* send_to_chromedriver) {
-  std::optional<base::Value> message_value =
-      base::JSONReader::Read(message, base::JSON_REPLACE_INVALID_CHARACTERS);
-  base::DictValue* message_dict =
-      message_value ? message_value->GetIfDict() : nullptr;
-  if (!message_dict) {
-    *send_to_chromedriver = true;
-    return;
-  }
-  base::Value* id = message_dict->Find("id");
-  *send_to_chromedriver =
-      id == nullptr ||
-      (id->is_int() && CommandId::IsChromeDriverCommandId(id->GetInt()));
-}
 
 }  // namespace
 
@@ -64,6 +48,17 @@ class PipeReader {
   bool IsConnected() const {
     base::AutoLock lock(lock_);
     return is_connected_;
+  }
+
+  void RegisterCdpSessionHandler(std::string cdp_session_id,
+                                 SyncWebSocket::MessageCallback callback) {
+    DCHECK_CALLED_ON_VALID_THREAD(session_thread_checker_);
+    demux_.RegisterHandler(std::move(cdp_session_id), std::move(callback));
+  }
+
+  void UnregisterCdpSessionHandler(const std::string& cdp_session_id) {
+    DCHECK_CALLED_ON_VALID_THREAD(session_thread_checker_);
+    demux_.UnregisterHandler(cdp_session_id);
   }
 
   void SetNotificationCallback(base::RepeatingClosure callback) {
@@ -174,16 +169,19 @@ class PipeReader {
   void OnMessageReceivedOnIOThread(std::string message) {
     DCHECK_CALLED_ON_VALID_THREAD(io_thread_checker_);
 
+    // Parse the message before taking `lock_`, so that the session thread
+    // does not wait for the JSON parser.
+    if (demux_.Route(message) != CdpSessionDemux::Recipient::kChromeDriver) {
+      // Either a CDP session handler has the message now, or the message is a
+      // response to a command of a remote client. Do not add the message to
+      // `received_queue_` and do not wake the session thread.
+      return;
+    }
+
     base::AutoLock lock(lock_);
 
-    bool notification_is_needed = false;
-    bool send_to_chromedriver;
-
-    DetermineRecipient(message, &send_to_chromedriver);
-    if (send_to_chromedriver) {
-      notification_is_needed = received_queue_.empty();
-      received_queue_.push_back(std::move(message));
-    }
+    bool notification_is_needed = received_queue_.empty();
+    received_queue_.push_back(std::move(message));
     on_update_event_.Signal();
 
     // The notification can be emitted sporadically but we explicitly allow
@@ -215,6 +213,8 @@ class PipeReader {
   mutable base::Lock lock_;
   // Protected by |lock_|.
   bool is_connected_ = false;
+  // Routes the messages of the registered CDP sessions to their handlers.
+  CdpSessionDemux demux_;
   base::AtomicFlag shutting_down_;
   THREAD_CHECKER(session_thread_checker_);
   THREAD_CHECKER(io_thread_checker_);
@@ -462,6 +462,23 @@ bool PipeConnectionPosix::HasNextMessage() {
 void PipeConnectionPosix::SetNotificationCallback(
     base::RepeatingClosure callback) {
   notify_ = std::move(callback);
+}
+
+void PipeConnectionPosix::RegisterCdpSessionHandler(std::string cdp_session_id,
+                                                    MessageCallback callback) {
+  if (!pipe_reader_) {
+    return;
+  }
+  pipe_reader_->RegisterCdpSessionHandler(std::move(cdp_session_id),
+                                          std::move(callback));
+}
+
+void PipeConnectionPosix::UnregisterCdpSessionHandler(
+    const std::string& cdp_session_id) {
+  if (!pipe_reader_) {
+    return;
+  }
+  pipe_reader_->UnregisterCdpSessionHandler(cdp_session_id);
 }
 
 void PipeConnectionPosix::Shutdown() {

@@ -352,7 +352,9 @@ void WebSocket::OnReadDuringOpen(base::span<uint8_t> data_span) {
 
     if (frame_chunks[i]->final_chunk) {
       VLOG(4) << "WebSocket::OnReadDuringOpen " << next_message_;
-      listener_->OnMessageReceived(next_message_);
+      // Give the message to the listener without a copy. clear() sets the
+      // moved-from string to a known state for the next message.
+      listener_->OnMessageReceived(std::move(next_message_));
       next_message_.clear();
       current_frame_offset_ = 0;
     }

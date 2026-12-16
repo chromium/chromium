@@ -6,7 +6,10 @@
 
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
@@ -14,7 +17,11 @@
 #include "base/files/platform_file.h"
 #include "base/functional/bind.h"
 #include "base/json/json_reader.h"
+#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/synchronization/condition_variable.h"
+#include "base/synchronization/lock.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/task_environment.h"
 #include "base/threading/thread.h"
@@ -515,4 +522,79 @@ TEST_F(PipeConnectionTest, CloseRemoteWriteCausesShutdown) {
   EXPECT_FALSE(connection->Send("1"));
   EXPECT_EQ(SyncWebSocket::StatusCode::kDisconnected,
             connection->ReceiveNextMessage(&message, long_timeout()));
+}
+
+namespace {
+
+// Collects the messages that the reader thread gives to a CDP session handler.
+// The callback owns a reference to the collector. Thus, the collector stays
+// valid while the reader thread can run the callback.
+class MessageCollector : public base::RefCountedThreadSafe<MessageCollector> {
+ public:
+  SyncWebSocket::MessageCallback GetCallback() {
+    return base::BindRepeating(&MessageCollector::OnMessage, this);
+  }
+
+  // Waits until `count` messages are available, then returns all messages.
+  std::vector<std::string> WaitForMessages(size_t count) {
+    Timeout timeout(base::Minutes(1));
+    base::AutoLock lock(lock_);
+    while (messages_.size() < count && !timeout.IsExpired()) {
+      on_message_.TimedWait(timeout.GetRemainingTime());
+    }
+    return messages_;
+  }
+
+ private:
+  friend class base::RefCountedThreadSafe<MessageCollector>;
+
+  ~MessageCollector() = default;
+
+  void OnMessage(std::string message) {
+    base::AutoLock lock(lock_);
+    messages_.push_back(std::move(message));
+    on_message_.Signal();
+  }
+
+  base::Lock lock_;
+  base::ConditionVariable on_message_{&lock_};
+  std::vector<std::string> messages_;
+};
+
+}  // namespace
+
+TEST_F(PipeConnectionTest, RoutesCdpSessionToHandler) {
+  std::unique_ptr<PipeConnection> connection;
+  base::ScopedPlatformFile read_pipe;
+  base::ScopedPlatformFile write_pipe;
+  ASSERT_TRUE(CreatePipeConnection(&connection, &read_pipe, &write_pipe));
+  ASSERT_TRUE(Start(connection.get()));
+  auto collector = base::MakeRefCounted<MessageCollector>();
+  connection->RegisterCdpSessionHandler("CLIENT", collector->GetCallback());
+
+  const std::string client_message =
+      R"({"method":"Runtime.bindingCalled","sessionId":"CLIENT"})";
+  const std::string page_message =
+      R"({"method":"Page.loadEventFired","sessionId":"PAGE"})";
+  SendResponse(write_pipe.get(), client_message);
+  SendResponse(write_pipe.get(), page_message);
+
+  // The session thread receives only the message of the other CDP session.
+  std::string message;
+  ASSERT_EQ(SyncWebSocket::StatusCode::kOk,
+            connection->ReceiveNextMessage(&message, long_timeout()));
+  EXPECT_EQ(page_message, message);
+  EXPECT_FALSE(connection->HasNextMessage());
+
+  std::vector<std::string> client_messages = collector->WaitForMessages(1);
+  ASSERT_EQ(1u, client_messages.size());
+  EXPECT_EQ(client_message, client_messages[0]);
+
+  // After the removal of the handler the session thread receives the
+  // messages of that CDP session again.
+  connection->UnregisterCdpSessionHandler("CLIENT");
+  SendResponse(write_pipe.get(), client_message);
+  ASSERT_EQ(SyncWebSocket::StatusCode::kOk,
+            connection->ReceiveNextMessage(&message, long_timeout()));
+  EXPECT_EQ(client_message, message);
 }

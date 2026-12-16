@@ -41,7 +41,7 @@ class Listener : public WebSocketListener {
 
   ~Listener() override { EXPECT_TRUE(messages_.empty()); }
 
-  void OnMessageReceived(const std::string& message) override {
+  void OnMessageReceived(std::string message) override {
     ASSERT_TRUE(messages_.size());
     EXPECT_EQ(messages_[0], message);
     messages_.erase(messages_.begin());
@@ -62,7 +62,7 @@ class CloseListener : public WebSocketListener {
 
   ~CloseListener() override { EXPECT_FALSE(run_loop_); }
 
-  void OnMessageReceived(const std::string& message) override {}
+  void OnMessageReceived(std::string message) override {}
 
   void OnClose() override {
     EXPECT_TRUE(run_loop_);
@@ -80,7 +80,7 @@ class MessageReceivedListener : public WebSocketListener {
   MessageReceivedListener() = default;
   ~MessageReceivedListener() override = default;
 
-  void OnMessageReceived(const std::string& message) override {
+  void OnMessageReceived(std::string message) override {
     messages_.push_back(message);
   }
 

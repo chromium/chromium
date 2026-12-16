@@ -5,16 +5,16 @@
 #include "chrome/test/chromedriver/net/sync_websocket_impl.h"
 
 #include <memory>
+#include <utility>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/location.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
-#include "chrome/test/chromedriver/net/command_id.h"
+#include "chrome/test/chromedriver/net/cdp_session_demux.h"
 #include "chrome/test/chromedriver/net/timeout.h"
 #include "net/base/net_errors.h"
 #include "net/url_request/url_request_context_getter.h"
@@ -27,7 +27,13 @@ SyncWebSocketImpl::SyncWebSocketImpl(
       &SyncWebSocketImpl::SendNotification, weak_factory_.GetWeakPtr()));
 }
 
-SyncWebSocketImpl::~SyncWebSocketImpl() = default;
+SyncWebSocketImpl::~SyncWebSocketImpl() {
+  // The IO thread deletes `core_` later, and the WebSocket can receive
+  // messages until then. Remove the CDP session handlers now. Thus the IO
+  // thread finds no handler for a new message, and the bound state of the
+  // callbacks is destroyed on this thread.
+  core_->ClearCdpSessionHandlers();
+}
 
 bool SyncWebSocketImpl::IsConnected() {
   return core_->IsConnected();
@@ -53,6 +59,17 @@ bool SyncWebSocketImpl::HasNextMessage() {
 void SyncWebSocketImpl::SetNotificationCallback(
     base::RepeatingClosure callback) {
   notify_ = std::move(callback);
+}
+
+void SyncWebSocketImpl::RegisterCdpSessionHandler(std::string cdp_session_id,
+                                                  MessageCallback callback) {
+  core_->RegisterCdpSessionHandler(std::move(cdp_session_id),
+                                   std::move(callback));
+}
+
+void SyncWebSocketImpl::UnregisterCdpSessionHandler(
+    const std::string& cdp_session_id) {
+  core_->UnregisterCdpSessionHandler(cdp_session_id);
 }
 
 void SyncWebSocketImpl::SendNotification() {
@@ -138,42 +155,43 @@ bool SyncWebSocketImpl::Core::HasNextMessage() {
   return !received_queue_.empty();
 }
 
+void SyncWebSocketImpl::Core::RegisterCdpSessionHandler(
+    std::string cdp_session_id,
+    SyncWebSocket::MessageCallback callback) {
+  demux_.RegisterHandler(std::move(cdp_session_id), std::move(callback));
+}
+
+void SyncWebSocketImpl::Core::UnregisterCdpSessionHandler(
+    const std::string& cdp_session_id) {
+  demux_.UnregisterHandler(cdp_session_id);
+}
+
+void SyncWebSocketImpl::Core::ClearCdpSessionHandlers() {
+  demux_.ClearHandlers();
+}
+
 // TODO(johnchen) : Send messages with negative command ids to client.
 // https://crrev.com/c/1745493 is a pending CL that does this
-void SyncWebSocketImpl::Core::OnMessageReceived(const std::string& message) {
+void SyncWebSocketImpl::Core::OnMessageReceived(std::string message) {
+  // Parse the message before taking `lock_`, so that the owning thread does
+  // not wait for the JSON parser.
+  if (demux_.Route(message) != CdpSessionDemux::Recipient::kChromeDriver) {
+    // Either a CDP session handler has the message now, or the message is a
+    // response to a command of a remote client. Do not add the message to
+    // `received_queue_` and do not wake the owning thread.
+    return;
+  }
+
   base::AutoLock lock(lock_);
 
-  bool notification_is_needed = false;
-  bool send_to_chromedriver;
-
-  DetermineRecipient(message, &send_to_chromedriver);
-  if (send_to_chromedriver) {
-    notification_is_needed = received_queue_.empty();
-
-    received_queue_.push_back(message);
-  }
+  bool notification_is_needed = received_queue_.empty();
+  received_queue_.push_back(std::move(message));
   on_update_event_.Signal();
 
   // The notification can be emitted sporadically but we explicitly allow this.
   if (notification_is_needed && notify_) {
     owning_sequence_->PostTask(FROM_HERE, notify_);
   }
-}
-
-void SyncWebSocketImpl::Core::DetermineRecipient(const std::string& message,
-                                                 bool* send_to_chromedriver) {
-  std::optional<base::Value> message_value =
-      base::JSONReader::Read(message, base::JSON_REPLACE_INVALID_CHARACTERS);
-  base::DictValue* message_dict =
-      message_value ? message_value->GetIfDict() : nullptr;
-  if (!message_dict) {
-    *send_to_chromedriver = true;
-    return;
-  }
-  base::Value* id = message_dict->Find("id");
-  *send_to_chromedriver =
-      id == nullptr ||
-      (id->is_int() && CommandId::IsChromeDriverCommandId(id->GetInt()));
 }
 
 void SyncWebSocketImpl::Core::OnClose() {

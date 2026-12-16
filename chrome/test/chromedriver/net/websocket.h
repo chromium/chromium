@@ -95,8 +95,8 @@ class WebSocketListener {
  public:
   virtual ~WebSocketListener() = default;
 
-  // Called when a WebSocket message is received.
-  virtual void OnMessageReceived(const std::string& message) = 0;
+  // Called when a WebSocket message is received. The listener owns `message`.
+  virtual void OnMessageReceived(std::string message) = 0;
 
   // Called when the WebSocket connection closes. Will be called at most once.
   // Will not be called if the connection was never established or if the close

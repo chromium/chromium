@@ -42,3 +42,14 @@ void SyncWebSocketWrapper::SetNotificationCallback(
     base::RepeatingClosure callback) {
   wrapped_socket_->SetNotificationCallback(std::move(callback));
 }
+
+void SyncWebSocketWrapper::RegisterCdpSessionHandler(std::string cdp_session_id,
+                                                     MessageCallback callback) {
+  wrapped_socket_->RegisterCdpSessionHandler(std::move(cdp_session_id),
+                                             std::move(callback));
+}
+
+void SyncWebSocketWrapper::UnregisterCdpSessionHandler(
+    const std::string& cdp_session_id) {
+  wrapped_socket_->UnregisterCdpSessionHandler(cdp_session_id);
+}
