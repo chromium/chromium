@@ -4,10 +4,12 @@
 
 package org.chromium.ui.interaction;
 
+import android.app.Activity;
 import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewParent;
 
+import org.chromium.base.ContextUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.ui.R;
@@ -65,8 +67,26 @@ public class TrackedElementViews extends TrackedElement
     }
 
     @Override
+    protected @Nullable Activity getActivity() {
+        // Try to get the `Activity` from the view's context. If that doesn't work, walk up the
+        // view chain.
+        Activity activity = ContextUtils.activityFromContext(mView.getContext());
+        ViewParent parent = mView.getParent();
+        while (activity == null && parent != null) {
+            if (parent instanceof View parentView) {
+                activity = ContextUtils.activityFromContext(parentView.getContext());
+                if (activity != null) {
+                    break;
+                }
+            }
+            parent = parent.getParent();
+        }
+        return activity;
+    }
+
+    @Override
     protected boolean canRegister() {
-        return mView.isAttachedToWindow();
+        return mView.isAttachedToWindow() && getActivity() != null;
     }
 
     /** Gets the associated Android Views `View`. */
@@ -116,6 +136,9 @@ public class TrackedElementViews extends TrackedElement
     public void onViewAttachedToWindow(View view) {
         assert view == mView;
         if (getNativeIdentifier() != null) {
+            // It is assumed that when a view is attached to a window it has a valid Activity.
+            // If that's not a valid assumption, this will catch it.
+            assert canRegister();
             register();
         }
     }

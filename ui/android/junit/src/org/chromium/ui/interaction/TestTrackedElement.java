@@ -4,6 +4,7 @@
 
 package org.chromium.ui.interaction;
 
+import android.app.Activity;
 import android.graphics.Rect;
 
 import org.chromium.build.annotations.NullMarked;
@@ -15,10 +16,16 @@ public class TestTrackedElement extends TrackedElement {
     private boolean mAttachedToWindow;
     private boolean mFrameworkVisible;
     private Rect mBounds;
+    private final Activity mActivity;
 
     @Override
     protected boolean computeFrameworkVisibility() {
         return mFrameworkVisible;
+    }
+
+    @Override
+    protected Activity getActivity() {
+        return mActivity;
     }
 
     /**
@@ -28,15 +35,17 @@ public class TestTrackedElement extends TrackedElement {
     public TestTrackedElement(
             String initialNativeIdentifier,
             @Nullable String secondaryId,
+            Activity activity,
             boolean initiallyAttached,
             boolean initiallyVisible) {
         super(initialNativeIdentifier, secondaryId);
         mAttachedToWindow = initiallyAttached;
         mFrameworkVisible = initiallyVisible;
+        mActivity = activity;
+        mBounds = new Rect();
         if (mAttachedToWindow) {
             register();
         }
-        mBounds = new Rect();
     }
 
     public void setFrameworkVisible(boolean frameworkVisible, boolean sendUpdate) {

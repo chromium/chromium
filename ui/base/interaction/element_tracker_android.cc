@@ -170,11 +170,6 @@ void ElementTrackerAndroid::InstallProxy(
   proxy_->set_delegate(this);
 }
 
-ui::ElementContext ElementTrackerAndroid::GetDefaultContextForTesting() const {
-  CHECK(proxy_);
-  return proxy_->GetDefaultContextForTesting();  // IN-TEST
-}
-
 bool ElementTrackerAndroid::ClickElementForTesting(TrackedElementAndroid* el) {
   CHECK(proxy_);
   CHECK(el);

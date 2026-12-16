@@ -9,9 +9,7 @@
 #include <utility>
 
 #include "chrome/test/base/android/android_browser_test.h"
-#include "ui/base/interaction/element_tracker_android.h"
 #include "ui/base/interaction/interactive_test.h"
-#include "ui/gfx/native_ui_types.h"
 
 // Provides the test API for interactive tests on Android.
 //
@@ -22,6 +20,11 @@ class InteractiveAndroidTestApi : virtual public ui::test::InteractiveTestApi {
   InteractiveAndroidTestApi();
   ~InteractiveAndroidTestApi() override;
 };
+
+namespace internal {
+// Waits until the browser view is shown and returns its context.
+ui::ElementContext GetDefaultAndroidContext();
+}  // namespace internal
 
 // Provides a mixin for combining `InteractiveAndroidTestApi` with an arbitrary
 // test fixture derived from `AndroidBrowserTest`. Automatically sets up the
@@ -40,9 +43,10 @@ class InteractiveAndroidTestMixin : public T, public InteractiveAndroidTestApi {
   void SetUpOnMainThread() override {
     T::SetUpOnMainThread();
     private_test_impl().DoTestSetUp();
-    private_test_impl().SetDefaultContext(
-        ui::ElementTrackerAndroid::GetInstance()->GetDefaultContextForTesting(),
-        gfx::NativeWindow());
+    // Set the default context. Android currently doesn't support retrieving the
+    // default native window (or doesn't care).
+    private_test_impl().SetDefaultContext(internal::GetDefaultAndroidContext(),
+                                          /*default_context_window=*/nullptr);
   }
 
   void TearDownOnMainThread() override {

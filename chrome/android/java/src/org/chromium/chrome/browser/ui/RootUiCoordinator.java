@@ -272,6 +272,7 @@ import org.chromium.ui.display.DisplayAndroid;
 import org.chromium.ui.display.DisplayUtil;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeManager;
 import org.chromium.ui.edge_to_edge.EdgeToEdgePadAdjuster;
+import org.chromium.ui.interaction.TrackedElementViews;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogManagerObserver;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -299,6 +300,12 @@ public class RootUiCoordinator
                 AppMenuBlocker,
                 ContextualSearchTabPromotionDelegate,
                 WindowFocusChangedObserver {
+    /**
+     * Element identifier always assigned to the lowest-level meaningful element in a browser or app
+     * window. This element should almost always exist.
+     */
+    public static final String BROWSER_VIEW_ELEMENT_ID = "kBrowserViewElementId";
+
     private static final String TAG = "RootUiCoordinator";
     protected final NonNullObservableSupplier<TabObscuringHandler> mTabObscuringHandlerSupplier;
 
@@ -417,6 +424,7 @@ public class RootUiCoordinator
     protected OneshotSupplierImpl<Boolean> mPromoShownOneshotSupplier = new OneshotSupplierImpl<>();
     private VoiceRecognitionHandler.@Nullable Observer mMicStateObserver;
     private @Nullable MediaCaptureOverlayController mCaptureController;
+    private @Nullable ViewGroup mCoordinatorView;
     private @Nullable ScrollCaptureManager mScrollCaptureManager;
     private @Nullable HandoffController mHandoffController;
     protected final ActivityLifecycleDispatcher mActivityLifecycleDispatcher;
@@ -1261,6 +1269,13 @@ public class RootUiCoordinator
             mHandoffController = null;
         }
 
+        // Clear the default identifier from the root (or in this case, near-root) element.
+        if (mCoordinatorView != null) {
+            TrackedElementViews.setTrackedElementIdentifier(
+                    mCoordinatorView, /* nativeIdentifier= */ null);
+            mCoordinatorView = null;
+        }
+
         mActivity = null;
     }
 
@@ -1335,6 +1350,13 @@ public class RootUiCoordinator
         mCaptureController =
                 new MediaCaptureOverlayController(
                         mWindowAndroid, mActivity.findViewById(R.id.capture_overlay));
+
+        // Assign the default identifier to the root (or in this case, near-root) element.
+        mCoordinatorView = mActivity.findViewById(R.id.coordinator);
+        if (mCoordinatorView != null) {
+            TrackedElementViews.setTrackedElementIdentifier(
+                    mCoordinatorView, BROWSER_VIEW_ELEMENT_ID);
+        }
 
         // Ensure the bottom sheet's container has been laid out at least once before hiding it.
         // TODO(crbug.com/40759801): This should be owned by the BottomSheetControllerImpl, but

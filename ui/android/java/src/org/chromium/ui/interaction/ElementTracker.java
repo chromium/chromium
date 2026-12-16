@@ -4,6 +4,7 @@
 
 package org.chromium.ui.interaction;
 
+import android.app.Activity;
 import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewTreeObserver;
@@ -20,6 +21,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * Class which maintains a lookup of known {@link TrackedElement}s.
@@ -31,12 +33,13 @@ import java.util.Set;
 public class ElementTracker
         // Used to check visibility of tracked views after a layout.
         implements OnGlobalLayoutListener {
-
     // Guaranteed to be non-null after any call to `getInstance()`, but can be cleared for tests.
     private static @Nullable ElementTracker sInstance;
+    private static @WindowTreeId long sWindowTreeIdCounter;
 
-    private final Map<TrackedElement, @Nullable ViewTreeObserver> mRegisteredElements;
+    private final Set<TrackedElement> mRegisteredElements;
     private final Map<ViewTreeObserver, Set<TrackedElement>> mViewTreeObservers;
+    private final Map<Activity, Long> mWindowTreeIds;
     private final ObserverList<ElementTrackerListener> mListeners;
     private final Map<String, Integer> mForceVisibility;
 
@@ -72,11 +75,40 @@ public class ElementTracker
     }
 
     private ElementTracker() {
-        mRegisteredElements = new HashMap<>();
+        mRegisteredElements = new HashSet<>();
+        // Unlike the window tree ID lookup, this cannot currently be implemented with weak
+        // references because we actively add and remove listeners to the ViewTreeObserver.
         mViewTreeObservers = new HashMap<>();
+        // This is a weak hash map so that entries go away when their activities do.
+        mWindowTreeIds = new WeakHashMap<>();
         mListeners = new ObserverList<>();
         mForceVisibility = new HashMap<>();
         mRegisteringUnregistering = new HashSet<>();
+    }
+
+    /**
+     * Looks up `el` in the values in `map`, which is assumed to have a small number of entries. If
+     * `el` is found, it is removed from the value set; if the value set is empty, the entry is
+     * removed from `map` and the corresponding key is returned. If the element is not found or the
+     * value set isn't empty, returns null instead.
+     *
+     * <p>This is used to clean up `mViewTreeObservers` and `mActivities` on element removal.
+     */
+    private static <T> @Nullable T maybeRemoveEntry(
+            Map<T, Set<TrackedElement>> map, TrackedElement el) {
+        T deadKey = null;
+        for (var entry : map.entrySet()) {
+            if (entry.getValue().remove(el)) {
+                if (entry.getValue().isEmpty()) {
+                    deadKey = entry.getKey();
+                }
+                break;
+            }
+        }
+        if (deadKey != null) {
+            map.remove(deadKey);
+        }
+        return deadKey;
     }
 
     /**
@@ -107,7 +139,7 @@ public class ElementTracker
      * believes its visibility may have changed.
      */
     void maybeUpdateVisibility(TrackedElement element) {
-        assert mRegisteredElements.containsKey(element);
+        assert mRegisteredElements.contains(element);
         maybeUpdateVisibility(element, /* isInTree= */ true);
     }
 
@@ -132,8 +164,8 @@ public class ElementTracker
         // TODO(https://crbug.com/595615059): this would be a great opportunity to batch up the
         // updates and send them all at once, which would also avoid the bad interaction mentioned
         // above.
-        for (TrackedElement el : new ArrayList<>(mRegisteredElements.keySet())) {
-            if (mRegisteredElements.containsKey(el)) {
+        for (TrackedElement el : new ArrayList<>(mRegisteredElements)) {
+            if (mRegisteredElements.contains(el)) {
                 maybeUpdateVisibility(el, /* isInTree= */ true);
             }
         }
@@ -160,7 +192,7 @@ public class ElementTracker
      */
     public @Nullable TrackedElement getElement(
             String nativeIdentifier, String secondaryIdentifier, boolean requireVisible) {
-        for (TrackedElement el : mRegisteredElements.keySet()) {
+        for (TrackedElement el : mRegisteredElements) {
             if (nativeIdentifier.equals(el.getNativeIdentifier())
                     && secondaryIdentifier.equals(el.getSecondaryIdentifier())) {
                 return !requireVisible || el.isVisible() ? el : null;
@@ -177,7 +209,7 @@ public class ElementTracker
      */
     public List<TrackedElement> getElements(String nativeIdentifier, boolean requireVisible) {
         List<TrackedElement> list = new ArrayList<>();
-        for (TrackedElement el : mRegisteredElements.keySet()) {
+        for (TrackedElement el : mRegisteredElements) {
             if (nativeIdentifier.equals(el.getNativeIdentifier())) {
                 if (!requireVisible || el.isVisible()) {
                     list.add(el);
@@ -216,8 +248,8 @@ public class ElementTracker
         //
         // TODO(https://crbug.com/595615059): this would be a great opportunity to batch up the
         // updates and send them all at once, which would also avoid re-entrancy issues.
-        for (TrackedElement el : new ArrayList<>(mRegisteredElements.keySet())) {
-            if (mRegisteredElements.containsKey(el)) {
+        for (TrackedElement el : new ArrayList<>(mRegisteredElements)) {
+            if (mRegisteredElements.contains(el)) {
                 listener.onTrackedElementRegistered(el);
             }
         }
@@ -246,18 +278,33 @@ public class ElementTracker
      * <p>The element will remain registered until {@link #unregisterElement} is called. Make sure
      * to unregister elements when appropriate to avoid memory leaks.
      */
-    void registerElement(TrackedElement element) {
-        if (mRegisteredElements.containsKey(element)) {
+    void registerElement(TrackedElement element, Activity activity) {
+        if (mRegisteredElements.contains(element)) {
             throw new IllegalStateException(
                     String.format(
                             "Element with id %s was added twice.", element.getNativeIdentifier()));
         }
+
         try (var scope = new ScopedRegisterUnregister(element)) {
+            // On the C++ side, `ElementContext` is an opaque handle to the window tree that
+            // contains an element. Create a unique window tree ID that will serve as the underlying
+            // value of the corresponding `ElementContext` in C++. Currently there is one such value
+            // per `Activity`.
+            @WindowTreeId Long windowTreeId = mWindowTreeIds.get(activity);
+            if (windowTreeId == null) {
+                // No id yet for this activity, so increment the counter to create a new value and
+                // store it.
+                windowTreeId = ++sWindowTreeIdCounter;
+                mWindowTreeIds.put(activity, windowTreeId);
+            }
+            element.setWindowTreeId(windowTreeId);
+
+            // Grab the observer data for the view tree, if this is a `View`.
             ViewTreeObserver observer = null;
             if (element instanceof TrackedElementViews viewsElement) {
                 final View view = viewsElement.getView();
                 observer = view.getViewTreeObserver();
-                Set<TrackedElement> existing = mViewTreeObservers.get(observer);
+                var existing = mViewTreeObservers.get(observer);
                 if (existing == null) {
                     existing = new HashSet<>();
                     existing.add(element);
@@ -269,7 +316,9 @@ public class ElementTracker
                     existing.add(element);
                 }
             }
-            mRegisteredElements.put(element, observer);
+
+            // Record the element registry and send events.
+            mRegisteredElements.add(element);
             for (ElementTrackerListener listener : mListeners) {
                 listener.onTrackedElementRegistered(element);
             }
@@ -285,7 +334,7 @@ public class ElementTracker
      * <p>All elements must be unregistered to avoid memory leaks.
      */
     boolean unregisterElement(TrackedElement element) {
-        if (!mRegisteredElements.containsKey(element)) {
+        if (!mRegisteredElements.contains(element)) {
             return false;
         }
         try (var scope = new ScopedRegisterUnregister(element)) {
@@ -293,18 +342,22 @@ public class ElementTracker
             for (ElementTrackerListener listener : mListeners) {
                 listener.onTrackedElementUnregistering(element);
             }
-            final ViewTreeObserver observer = mRegisteredElements.remove(element);
-            if (observer != null) {
-                final Set<TrackedElement> elements = mViewTreeObservers.get(observer);
-                assert elements != null;
-                elements.remove(element);
-                if (elements.isEmpty()) {
-                    if (observer.isAlive()) {
-                        observer.removeOnGlobalLayoutListener(this);
-                    }
-                    mViewTreeObservers.remove(observer);
-                }
+
+            // Window tree lookup cleanup isn't necessary because the entries in the map will get
+            // removed
+            // when the corresponding `Activity` is garbage-collected. Not actively removing them
+            // also means that if (for whatever reason) all of the elements are removed from an
+            // `Activity` but then some are re-added, the previous window ID is preserved.
+            element.setWindowTreeId(WindowTreeId.INVALID_ID);
+
+            // Remove the view tree observer. Again, the view may not be associated with the tree
+            // anymore, and the number of entries is small, so this should be safe.
+            final ViewTreeObserver observer = maybeRemoveEntry(mViewTreeObservers, element);
+            if (observer != null && observer.isAlive()) {
+                observer.removeOnGlobalLayoutListener(this);
             }
+
+            mRegisteredElements.remove(element);
         }
         return true;
     }
@@ -314,7 +367,7 @@ public class ElementTracker
      * visible.
      */
     void notifyActivated(TrackedElement element) {
-        if (!element.isVisible() || !mRegisteredElements.containsKey(element)) {
+        if (!element.isVisible() || !mRegisteredElements.contains(element)) {
             // Interaction on non-visible element; this can happen in some tests.
             return;
         }
@@ -327,12 +380,21 @@ public class ElementTracker
      * Notifies a custom event `event` on `element`. The element should be registered and visible.
      */
     void notifyCustomEvent(TrackedElement element, String event) {
-        if (!element.isVisible() || !mRegisteredElements.containsKey(element)) {
+        if (!element.isVisible() || !mRegisteredElements.contains(element)) {
             return;
         }
         for (ElementTrackerListener listener : mListeners) {
             listener.onTrackedElementCustomEvent(element, event);
         }
+    }
+
+    /**
+     * Returns the window tree ID associated with `activity` or {@link WindowTreeId#INVALID_ID} if
+     * none.
+     */
+    public @WindowTreeId long getWindowTreeIdForTesting(Activity activity) {
+        final Long id = mWindowTreeIds.get(activity);
+        return id != null ? id : WindowTreeId.INVALID_ID;
     }
 
     /**
@@ -363,9 +425,9 @@ public class ElementTracker
                 mForceVisibility.put(nativeIdentifier, count - 1);
             }
         }
-        for (TrackedElement el : new ArrayList<>(mRegisteredElements.keySet())) {
+        for (TrackedElement el : new ArrayList<>(mRegisteredElements)) {
             if (nativeIdentifier.equals(el.getNativeIdentifier())
-                    && mRegisteredElements.containsKey(el)) {
+                    && mRegisteredElements.contains(el)) {
                 maybeUpdateVisibility(el);
             }
         }

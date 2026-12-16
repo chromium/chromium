@@ -33,6 +33,7 @@ public class ElementTrackerProxy implements ElementTrackerListener {
         void onTrackedElementRegistered(
                 @JniType("std::string") String nativeId,
                 @JniType("std::string") String secondaryId,
+                @JniType("intptr_t") long context,
                 boolean initiallyVisible);
 
         void onTrackedElementUnregistered(
@@ -109,6 +110,7 @@ public class ElementTrackerProxy implements ElementTrackerListener {
                 .onTrackedElementRegistered(
                         element.getNativeIdentifier(),
                         element.getSecondaryIdentifier(),
+                        element.getWindowTreeId(),
                         element.isVisible());
     }
 

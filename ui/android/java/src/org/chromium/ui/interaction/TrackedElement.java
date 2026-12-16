@@ -4,6 +4,7 @@
 
 package org.chromium.ui.interaction;
 
+import android.app.Activity;
 import android.graphics.Rect;
 
 import org.chromium.build.annotations.NullMarked;
@@ -19,16 +20,37 @@ public abstract class TrackedElement {
     private @Nullable String mNativeIdentifier;
     private final String mSecondaryIdentifier;
 
+    /**
+     * This is the window tree ID associated with this element, or {@link WindowTreeId#INVALID_ID}
+     * if none.
+     *
+     * <p>Elements associated with the same browser or app window ideally have the same
+     * `ui::ElementContext` in C++; elements associated with different windows ideally have
+     * different values. This value is mapped to `ui:ElementContext` on the C++ side.
+     */
+    private @WindowTreeId long mWindowTreeId;
+
     // Provides a large number of unique secondary identifiers. Because this is static, the counter
     // is shared by all possible elements.
     private static long sDefaultSecondaryIdentifierCounter;
+
+    /**
+     * Returns the `Activity` associated with this element. This is used to choose a window tree ID.
+     */
+    protected abstract @Nullable Activity getActivity();
 
     /**
      * Register with the tracker. Should be called when the element is in a display hierarchy and
      * has an element identifier.
      */
     protected void register() {
-        ElementTracker.getInstance().registerElement(this);
+        // Because the context of an element may not be the root activity (due to wrapped and
+        // themed contexts), try to unwrap any context we get.
+        final Activity activity = getActivity();
+        if (activity == null) {
+            throw new IllegalStateException("Cannot register an element without an activity.");
+        }
+        ElementTracker.getInstance().registerElement(this, activity);
     }
 
     /**
@@ -44,7 +66,7 @@ public abstract class TrackedElement {
      * hierarchy.
      */
     protected boolean canRegister() {
-        return true;
+        return getActivity() != null;
     }
 
     /**
@@ -134,6 +156,14 @@ public abstract class TrackedElement {
     }
 
     /**
+     * Sets the window tree ID. IDs are assigned by the tracker itself during registration and
+     * cleared (to {@link WindowTreeId#INVALID_ID}) during un-registration.
+     */
+    final void setWindowTreeId(@WindowTreeId long windowTreeId) {
+        mWindowTreeId = windowTreeId;
+    }
+
+    /**
      * Returns the native identifier; this is the string name of the C++ `ElementIdentifier`
      * associated with this element.
      *
@@ -148,6 +178,11 @@ public abstract class TrackedElement {
      */
     public String getSecondaryIdentifier() {
         return mSecondaryIdentifier;
+    }
+
+    /** Returns the window tree ID; {@link WindowTreeId#INVALID_ID} means none. */
+    public @WindowTreeId long getWindowTreeId() {
+        return mWindowTreeId;
     }
 
     /**

@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/android/interaction/element_tracker_android_jni_proxy.h"
 
 #include <array>
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -35,9 +36,9 @@ void RegisterKnownIdentifiersAndEvents() {
   // processed to create both Java-side and C++-side tokens for this list, so
   // these don't need to be declared in two places.
   static constexpr auto kKnownElementIds = std::to_array<ui::ElementIdentifier>(
-      {kLocationBarElementId, kToolbarAppMenuButtonElementId,
-       kToolbarBackButtonElementId, kToolbarForwardButtonElementId,
-       kToolbarHomeButtonElementId});
+      {kBrowserViewElementId, kLocationBarElementId,
+       kToolbarAppMenuButtonElementId, kToolbarBackButtonElementId,
+       kToolbarForwardButtonElementId, kToolbarHomeButtonElementId});
   static constexpr auto kKnownEvents =
       std::to_array<ui::CustomElementEventType>({kBrowserThemeChangedEventId});
   for (const auto id : kKnownElementIds) {
@@ -79,11 +80,6 @@ ElementTrackerAndroidJniProxy::ElementTrackerAndroidJniProxy() {
 
 ElementTrackerAndroidJniProxy::~ElementTrackerAndroidJniProxy() = default;
 
-ui::ElementContext ElementTrackerAndroidJniProxy::GetContext() const {
-  return ui::ElementContext(this,
-                            base::PassKey<ElementTrackerAndroidJniProxy>());
-}
-
 gfx::Rect ElementTrackerAndroidJniProxy::GetScreenBounds(
     ui::ElementIdentifier native_identifier,
     std::string_view secondary_identifier) const {
@@ -107,12 +103,6 @@ ElementTrackerAndroidJniProxy::ForceElementVisibilityForTesting(
       id));
 }
 
-ui::ElementContext ElementTrackerAndroidJniProxy::GetDefaultContextForTesting()
-    const {
-  return ui::ElementContext(this,
-                            base::PassKey<ElementTrackerAndroidJniProxy>());
-}
-
 bool ElementTrackerAndroidJniProxy::ClickElementForTesting(
     ui::ElementIdentifier native_identifier,
     std::string_view secondary_identifier) {
@@ -123,6 +113,20 @@ bool ElementTrackerAndroidJniProxy::ClickElementForTesting(
 
 namespace ui {
 
+namespace internal {
+
+class ElementTrackerJniContextFactory {
+ public:
+  ElementTrackerJniContextFactory() = delete;
+
+  static ElementContext MakeContext(const void* context) {
+    return ElementContext(context,
+                          base::PassKey<ElementTrackerJniContextFactory>());
+  }
+};
+
+}  // namespace internal
+
 static void JNI_ElementTrackerProxy_Init() {
   GetInstance();
 }
@@ -130,11 +134,14 @@ static void JNI_ElementTrackerProxy_Init() {
 static void JNI_ElementTrackerProxy_OnTrackedElementRegistered(
     const std::string& native_identifier,
     const std::string& secondary_identifier,
+    intptr_t context,
     bool initially_visible) {
   auto& proxy = GetInstance();
-  proxy.delegate()->OnElementRegistered(DecodeId(native_identifier),
-                                        secondary_identifier,
-                                        proxy.GetContext(), initially_visible);
+  proxy.delegate()->OnElementRegistered(
+      DecodeId(native_identifier), secondary_identifier,
+      internal::ElementTrackerJniContextFactory::MakeContext(
+          reinterpret_cast<const void*>(context)),
+      initially_visible);
 }
 
 static void JNI_ElementTrackerProxy_OnTrackedElementUnregistered(

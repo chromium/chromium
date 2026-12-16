@@ -45,7 +45,6 @@ class ElementTrackerAndroidTestProxy
   gfx::Rect GetScreenBounds(
       ui::ElementIdentifier native_identifier,
       std::string_view secondary_identifier) const override;
-  ui::ElementContext GetDefaultContextForTesting() const override;
   [[nodiscard]] base::ScopedClosureRunner ForceElementVisibilityForTesting(
       ui::ElementIdentifier id) override;
   bool ClickElementForTesting(ui::ElementIdentifier native_identifier,
@@ -60,14 +59,9 @@ class ElementTrackerAndroidTestProxy
         screen_bounds;
   }
 
-  void set_default_context(ui::ElementContext default_context) {
-    default_context_ = default_context;
-  }
-
  private:
   using Key = std::pair<ui::ElementIdentifier, std::string>;
   std::map<Key, gfx::Rect> screen_bounds_;
-  ui::ElementContext default_context_;
 };
 
 }  // namespace ui::test

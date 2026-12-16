@@ -73,9 +73,6 @@ class COMPONENT_EXPORT(UI_BASE_INTERACTION) ElementTrackerAndroidProxy {
       ui::ElementIdentifier native_identifier,
       std::string_view secondary_identifier) const = 0;
 
-  // Returns the default context for testing.
-  virtual ui::ElementContext GetDefaultContextForTesting() const = 0;
-
   // See `ElementTrackerAndroid::ForceElementVisibilityForTesting()`.
   [[nodiscard]] virtual base::ScopedClosureRunner
   ForceElementVisibilityForTesting(ui::ElementIdentifier id) = 0;
@@ -165,9 +162,6 @@ class COMPONENT_EXPORT(UI_BASE_INTERACTION) ElementTrackerAndroid
   // No proxy should be already set.
   void InstallProxy(base::PassKey<ElementTrackerAndroidJniProxy>,
                     internal::ElementTrackerAndroidProxy* proxy);
-
-  // Returns the default context for testing purposes.
-  ui::ElementContext GetDefaultContextForTesting() const;
 
   // Simulates a click on the element.
   bool ClickElementForTesting(TrackedElementAndroid* el);

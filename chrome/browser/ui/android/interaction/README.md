@@ -153,12 +153,14 @@ The current lifecycle works as follows:
 
 ## Implementation Details and Limitations
 
-### Element Contexts
+### Window Tree IDs and `ui::ElementContext`
 
-For now, all Android UI elements in a Chrome process belong to the same
-`ElementContext`. In most (but not all) cases, there is only one Android
-chromium window, so this makes sense. To support multi-window applications, we
-will need to be able to differentiate between Windows.
+Currently, a "window tree ID" is assigned to each element corresponding to its
+`Activity`. This corresponds to a unique `ui::ElementContext` value in C++.
+
+Activities roughly correspond with window trees, but the correspondence is not
+1:1 so there will certainly be quirks (just as there are with e.g. tab modal
+popups in C++).
 
 ### Native Views
 

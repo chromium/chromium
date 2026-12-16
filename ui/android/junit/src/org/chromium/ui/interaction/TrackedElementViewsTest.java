@@ -4,7 +4,9 @@
 
 package org.chromium.ui.interaction;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.inOrder;
@@ -37,6 +39,7 @@ public class TrackedElementViewsTest {
 
     private @Mock ElementTrackerListener mListener;
     private static final String NATIVE_ID = "nativeId";
+    private static final String NATIVE_ID2 = "nativeId2";
 
     private Activity mActivity;
     private FrameLayout mContent;
@@ -77,6 +80,10 @@ public class TrackedElementViewsTest {
         final TrackedElement el = TrackedElementViews.getFromView(view);
         assertNotNull(el);
         verify(mListener).onTrackedElementVisibilityChanged(el, true);
+        assertNotEquals(0, el.getWindowTreeId());
+        assertEquals(
+                ElementTracker.getInstance().getWindowTreeIdForTesting(mActivity),
+                el.getWindowTreeId());
         mContent.removeAllViews();
         verify(mListener).onTrackedElementVisibilityChanged(el, false);
     }
@@ -91,6 +98,10 @@ public class TrackedElementViewsTest {
         verify(mListener, never()).onTrackedElementVisibilityChanged(el, true);
         mContent.addView(view);
         verify(mListener).onTrackedElementVisibilityChanged(el, true);
+        assertNotEquals(0, el.getWindowTreeId());
+        assertEquals(
+                ElementTracker.getInstance().getWindowTreeIdForTesting(mActivity),
+                el.getWindowTreeId());
         mContent.removeAllViews();
         verify(mListener).onTrackedElementVisibilityChanged(el, false);
     }
@@ -103,6 +114,10 @@ public class TrackedElementViewsTest {
         TrackedElementViews.setTrackedElementIdentifier(view, NATIVE_ID);
         final TrackedElement el = TrackedElementViews.getFromView(view);
         assertNotNull(el);
+        assertNotEquals(0, el.getWindowTreeId());
+        assertEquals(
+                ElementTracker.getInstance().getWindowTreeIdForTesting(mActivity),
+                el.getWindowTreeId());
         verify(mListener, never()).onTrackedElementVisibilityChanged(el, true);
         view.setVisibility(View.VISIBLE);
         runLayouts();
@@ -144,6 +159,46 @@ public class TrackedElementViewsTest {
         mContent.removeView(parent);
         inOrder.verify(mListener).onTrackedElementVisibilityChanged(el, false);
         inOrder.verify(mListener).onTrackedElementUnregistering(el);
+    }
+
+    @Test
+    public void setElementIdentifier_AddAndRemoveView() {
+        View view = new View(mActivity);
+        view.setVisibility(View.VISIBLE);
+        mContent.addView(view);
+        TrackedElementViews.setTrackedElementIdentifier(view, NATIVE_ID);
+        final TrackedElement el = TrackedElementViews.getFromView(view);
+        assertNotNull(el);
+        mContent.removeView(view);
+        assertEquals(
+                null,
+                ElementTracker.getInstance()
+                        .getElement(NATIVE_ID, el.getSecondaryIdentifier(), false));
+        mContent.addView(view);
+        assertEquals(
+                el,
+                ElementTracker.getInstance()
+                        .getElement(NATIVE_ID, el.getSecondaryIdentifier(), true));
+    }
+
+    @Test
+    public void setElementIdentifier_TwoViews() {
+        View view1 = new View(mActivity);
+        View view2 = new View(mActivity);
+        view1.setVisibility(View.VISIBLE);
+        view2.setVisibility(View.VISIBLE);
+        mContent.addView(view1);
+        mContent.addView(view2);
+        TrackedElementViews.setTrackedElementIdentifier(view1, NATIVE_ID);
+        TrackedElementViews.setTrackedElementIdentifier(view2, NATIVE_ID2);
+        final TrackedElement el1 = TrackedElementViews.getFromView(view1);
+        final TrackedElement el2 = TrackedElementViews.getFromView(view2);
+        assertNotNull(el1);
+        assertNotNull(el2);
+        assertNotEquals(el1.getNativeIdentifier(), el2.getNativeIdentifier());
+        assertNotEquals(el1.getSecondaryIdentifier(), el2.getSecondaryIdentifier());
+        assertNotEquals(WindowTreeId.INVALID_ID, el1.getWindowTreeId());
+        assertEquals(el1.getWindowTreeId(), el2.getWindowTreeId());
     }
 
     @Test

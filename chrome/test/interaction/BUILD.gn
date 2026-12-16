@@ -17,6 +17,7 @@ if (is_android) {
       "//chrome/test/base:android_browser_test",
       "//ui/base/interaction:test_support",
     ]
+    deps = [ "//chrome/browser/ui:browser_element_identifiers" ]
   }
 }
 

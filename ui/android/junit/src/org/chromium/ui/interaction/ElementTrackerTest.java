@@ -14,15 +14,19 @@ import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import android.app.Activity;
 import android.graphics.Rect;
 
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 
@@ -36,6 +40,17 @@ public class ElementTrackerTest {
     private static final String NATIVE_ID_2 = "nativeId2";
     private static final String SECONDARY_ID = "secondaryId";
     private static final String CUSTOM_EVENT = "customEvent";
+
+    private Activity mActivity;
+    private Activity mActivity2;
+
+    @Before
+    public void setUp() {
+        mActivity =
+                Robolectric.buildActivity(Activity.class).create().start().resume().visible().get();
+        mActivity2 =
+                Robolectric.buildActivity(Activity.class).create().start().resume().visible().get();
+    }
 
     @After
     public void tearDown() {
@@ -56,6 +71,7 @@ public class ElementTrackerTest {
                 new TestTrackedElement(
                         NATIVE_ID,
                         SECONDARY_ID,
+                        mActivity,
                         /* initiallyAttached= */ false,
                         /* initiallyVisible= */ false);
         assertNotEquals(
@@ -118,9 +134,13 @@ public class ElementTrackerTest {
                 new TestTrackedElement(
                         NATIVE_ID,
                         SECONDARY_ID,
+                        mActivity,
                         /* initiallyAttached= */ true,
                         /* initiallyVisible= */ true);
         verify(mListener).onTrackedElementRegistered(el);
+        assertEquals(
+                ElementTracker.getInstance().getWindowTreeIdForTesting(mActivity),
+                el.getWindowTreeId());
         verify(mListener).onTrackedElementVisibilityChanged(el, true);
         el.sendActivatedEvent();
         verify(mListener).onTrackedElementActivated(el);
@@ -141,9 +161,13 @@ public class ElementTrackerTest {
                 new TestTrackedElement(
                         NATIVE_ID,
                         SECONDARY_ID,
+                        mActivity,
                         /* initiallyAttached= */ true,
                         /* initiallyVisible= */ false);
         verify(mListener).onTrackedElementRegistered(el);
+        assertEquals(
+                ElementTracker.getInstance().getWindowTreeIdForTesting(mActivity),
+                el.getWindowTreeId());
         el.setFrameworkVisible(true, /* sendUpdate= */ false);
         verify(mListener, never()).onTrackedElementVisibilityChanged(el, true);
         ElementTracker.getInstance().onGlobalLayout();
@@ -159,23 +183,60 @@ public class ElementTrackerTest {
     }
 
     @Test
+    public void elementCanBeReAdded() {
+        ElementTracker.getInstance().addElementTrackerListener(mListener);
+
+        TestTrackedElement el =
+                new TestTrackedElement(
+                        NATIVE_ID,
+                        SECONDARY_ID,
+                        mActivity,
+                        /* initiallyAttached= */ true,
+                        /* initiallyVisible= */ false);
+        var inOrder = Mockito.inOrder(mListener);
+        inOrder.verify(mListener).onTrackedElementRegistered(el);
+        el.setFrameworkVisible(true, /* sendUpdate= */ false);
+        ElementTracker.getInstance().onGlobalLayout();
+        inOrder.verify(mListener).onTrackedElementVisibilityChanged(el, true);
+        el.setAttachedToWindow(false);
+        inOrder.verify(mListener).onTrackedElementVisibilityChanged(el, false);
+        inOrder.verify(mListener).onTrackedElementUnregistering(el);
+        el.setAttachedToWindow(true);
+        inOrder.verify(mListener).onTrackedElementRegistered(el);
+        inOrder.verify(mListener).onTrackedElementVisibilityChanged(el, true);
+
+        ElementTracker.getInstance().removeElementTrackerListener(mListener);
+    }
+
+    @Test
     public void multipleElements() {
         ElementTracker.getInstance().addElementTrackerListener(mListener);
         TestTrackedElement el1 =
                 new TestTrackedElement(
                         NATIVE_ID,
                         SECONDARY_ID,
+                        mActivity,
                         /* initiallyAttached= */ true,
                         /* initiallyVisible= */ true);
         verify(mListener).onTrackedElementRegistered(el1);
+        assertNotEquals(WindowTreeId.INVALID_ID, el1.getWindowTreeId());
+        assertEquals(
+                ElementTracker.getInstance().getWindowTreeIdForTesting(mActivity),
+                el1.getWindowTreeId());
         verify(mListener).onTrackedElementVisibilityChanged(el1, true);
         TestTrackedElement el2 =
                 new TestTrackedElement(
                         NATIVE_ID,
                         null,
+                        mActivity,
                         /* initiallyAttached= */ true,
                         /* initiallyVisible= */ true);
         verify(mListener).onTrackedElementRegistered(el2);
+        assertNotEquals(WindowTreeId.INVALID_ID, el2.getWindowTreeId());
+        assertEquals(el1.getWindowTreeId(), el2.getWindowTreeId());
+        assertEquals(
+                ElementTracker.getInstance().getWindowTreeIdForTesting(mActivity),
+                el2.getWindowTreeId());
         verify(mListener).onTrackedElementVisibilityChanged(el2, true);
 
         assertThat(
@@ -195,17 +256,57 @@ public class ElementTrackerTest {
     }
 
     @Test
+    public void multipleContexts() {
+        ElementTracker.getInstance().addElementTrackerListener(mListener);
+        TestTrackedElement el1 =
+                new TestTrackedElement(
+                        NATIVE_ID,
+                        SECONDARY_ID,
+                        mActivity,
+                        /* initiallyAttached= */ true,
+                        /* initiallyVisible= */ true);
+        verify(mListener).onTrackedElementRegistered(el1);
+        assertNotEquals(WindowTreeId.INVALID_ID, el1.getWindowTreeId());
+        assertEquals(
+                ElementTracker.getInstance().getWindowTreeIdForTesting(mActivity),
+                el1.getWindowTreeId());
+        verify(mListener).onTrackedElementVisibilityChanged(el1, true);
+        TestTrackedElement el2 =
+                new TestTrackedElement(
+                        NATIVE_ID,
+                        null,
+                        mActivity2,
+                        /* initiallyAttached= */ true,
+                        /* initiallyVisible= */ true);
+        verify(mListener).onTrackedElementRegistered(el2);
+        assertNotEquals(WindowTreeId.INVALID_ID, el2.getWindowTreeId());
+        assertNotEquals(el1.getWindowTreeId(), el2.getWindowTreeId());
+        assertEquals(
+                ElementTracker.getInstance().getWindowTreeIdForTesting(mActivity2),
+                el2.getWindowTreeId());
+        verify(mListener).onTrackedElementVisibilityChanged(el2, true);
+
+        assertThat(
+                ElementTracker.getInstance().getElements(NATIVE_ID, /* requireVisible= */ false),
+                containsInAnyOrder(el1, el2));
+
+        ElementTracker.getInstance().removeElementTrackerListener(mListener);
+    }
+
+    @Test
     public void replayOnConnect() {
         TestTrackedElement el1 =
                 new TestTrackedElement(
                         NATIVE_ID,
                         SECONDARY_ID,
+                        mActivity,
                         /* initiallyAttached= */ true,
                         /* initiallyVisible= */ true);
         TestTrackedElement el2 =
                 new TestTrackedElement(
                         NATIVE_ID_2,
                         null,
+                        mActivity,
                         /* initiallyAttached= */ true,
                         /* initiallyVisible= */ false);
         ElementTracker.getInstance().addElementTrackerListener(mListener);
@@ -220,6 +321,7 @@ public class ElementTrackerTest {
                 new TestTrackedElement(
                         NATIVE_ID,
                         SECONDARY_ID,
+                        mActivity,
                         /* initiallyAttached= */ true,
                         /* initiallyVisible= */ true);
         var rect = new Rect(3, 5, 7, 11);
@@ -238,6 +340,7 @@ public class ElementTrackerTest {
                 new TestTrackedElement(
                         NATIVE_ID,
                         SECONDARY_ID,
+                        mActivity,
                         /* initiallyAttached= */ true,
                         /* initiallyVisible= */ false);
         verify(mListener).onTrackedElementRegistered(el1);

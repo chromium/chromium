@@ -68,11 +68,6 @@ gfx::Rect ElementTrackerAndroidTestProxy::GetScreenBounds(
   return found ? *found : gfx::Rect();
 }
 
-ui::ElementContext ElementTrackerAndroidTestProxy::GetDefaultContextForTesting()
-    const {
-  return default_context_;
-}
-
 base::ScopedClosureRunner
 ElementTrackerAndroidTestProxy::ForceElementVisibilityForTesting(
     ui::ElementIdentifier id) {
