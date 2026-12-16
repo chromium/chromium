@@ -1856,6 +1856,7 @@ void ListBoxSelectType::UpdateListBoxSelection(bool deselect_other_options,
   if (scroll)
     ScrollToSelection();
   select_->NotifyFormStateChanged();
+  select_->UpdateSelectedcontentsAfterSelectionChange();
 }
 
 void ListBoxSelectType::SaveListboxActiveSelection() {

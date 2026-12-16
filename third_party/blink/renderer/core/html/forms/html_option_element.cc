@@ -136,7 +136,16 @@ void HTMLOptionElement::Trace(Visitor* visitor) const {
   visitor->Trace(nearest_ancestor_optgroup_);
   visitor->Trace(nearest_ancestor_datalist_);
   visitor->Trace(label_container_);
+  visitor->Trace(selectedcontent_source_);
   HTMLElement::Trace(visitor);
+}
+
+HTMLOptionElement* HTMLOptionElement::CloneForSelectedcontent() {
+  CHECK(RuntimeEnabledFeatures::SelectedcontentMultipleEnabled());
+  auto* clone = To<HTMLOptionElement>(cloneNode(/*deep=*/false));
+  clone->selectedcontent_source_ = this;
+  clone->SetSelectedState(Selected());
+  return clone;
 }
 
 FocusableState HTMLOptionElement::SupportsFocus(
@@ -640,9 +649,9 @@ Node::InsertionNotificationRequest HTMLOptionElement::InsertedInto(
                 nearest_ancestor_select_ != old_ancestor_select) &&
                nearest_ancestor_select_
                    ->HasDescendantSelectedcontentElements()) {
-      GetDocument().GetAgent().event_loop()->EnqueueMicrotask(
-          BindOnce(&HTMLSelectElement::UpdateAllSelectedcontents,
-                   WrapWeakPersistent(nearest_ancestor_select_.Get())));
+      GetDocument().GetAgent().event_loop()->EnqueueMicrotask(BindOnce(
+          &HTMLSelectElement::UpdateSelectedcontentsAfterSelectionChange,
+          WrapWeakPersistent(nearest_ancestor_select_.Get())));
     }
   }
   return return_value;
@@ -650,16 +659,22 @@ Node::InsertionNotificationRequest HTMLOptionElement::InsertedInto(
 
 void HTMLOptionElement::DidNotifySubtreeInsertionsToDocument() {
   if (RuntimeEnabledFeatures::SelectedcontentSpec3Enabled()) {
-    if (nearest_ancestor_select_) {
-      nearest_ancestor_select_->UpdateAllSelectedcontentsIfPending();
+    // The options of a multi-select are not cloned here, so that inserting
+    // several options one after another doesn't clone all of them each time.
+    // They are cloned by the queued microtask or by the post-insertion steps of
+    // selectedcontent elements instead.
+    if (nearest_ancestor_select_ &&
+        !(nearest_ancestor_select_->IsMultiple() &&
+          RuntimeEnabledFeatures::SelectedcontentMultipleEnabled())) {
+      nearest_ancestor_select_->PerformPendingSelectedcontentUpdate();
     }
     return;
   }
   if (Selected() && nearest_ancestor_select_) {
     if (nearest_ancestor_select_->IsMultiple()) {
-      nearest_ancestor_select_->UpdateAllSelectedcontentsMultiple();
+      nearest_ancestor_select_->UpdateSelectednessOfClonedOptions();
     } else {
-      nearest_ancestor_select_->UpdateAllSelectedcontentsSingle(this);
+      nearest_ancestor_select_->CloneSelectedOptionIntoSelectedcontents(this);
     }
   }
 }
@@ -947,7 +962,7 @@ void HTMLOptionElement::FinishParsingChildren() {
   if (Selected()) {
     if (auto* select = OwnerSelectElement()) {
       if (!select->IsMultiple()) {
-        select->UpdateAllSelectedcontentsSingle(this);
+        select->CloneSelectedOptionIntoSelectedcontents(this);
       }
     }
   }

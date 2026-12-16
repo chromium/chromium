@@ -384,28 +384,59 @@ class CORE_EXPORT HTMLSelectElement final
   void RunActivationBehavior(Event&, EventDispatchHandlingState*) override;
   void ChildrenChanged(const ChildrenChange&) override;
 
-  // UpdateAllSelectedcontentsSingle and UpdateAllSelectedcontentsMultiple both
-  // clone the selected option(s) into all descendant selectedcontent elements.
-  // the Single method is for single-selects, and the Multiple method is for
-  // multi-selects. These methods are separate because the single-select case
-  // can use the cached currently-selected option element as an optimization.
-  void UpdateAllSelectedcontentsSingle(HTMLOptionElement*);
-  void UpdateAllSelectedcontentsMultiple();
-  // UpdateAllSelectedcontents calls either UpdateAllSelectedcontentsSingle or
-  // UpdateAllSelectedcontentsMultiple based on whether this element IsMultiple
-  // or not. Using the other two UpdateAllSelectedcontents methods is preferred
-  // since they are more optimized.
-  void UpdateAllSelectedcontents();
-  // UpdateSelectedcontent clones the contents of all selected option
-  // elements into the provided selectedcontent element. This is called when the
-  // provided selectedcontent is added to the subtree of this select element.
-  void UpdateIndividualSelectedcontent(HTMLSelectedContentElement&);
-  // Queues a microtask which will run UpdateAllSelectedcontentsIfPending(),
-  // unless an update is already pending.
+  // There are three ways that the descendant selectedcontent elements get
+  // updated:
+  //
+  // - CloneSelectedOptionIntoSelectedcontents is for single-selects. It
+  //   replaces the contents of every selectedcontent with a clone of the
+  //   contents of the given option, which must be the selected option. The
+  //   caller passes the option in because finding it can be slow.
+  // - CloneAllOptionsIntoSelectedcontents is for multi-selects. It replaces
+  //   the contents of every selectedcontent with a clone of every option. This
+  //   is only called when the list of options may have changed or when this
+  //   element starts being a multi-select: from
+  //   PerformPendingSelectedcontentUpdate(), FinishParsingChildren(), and
+  //   ParseMultipleAttribute(). It does nothing while this element is being
+  //   parsed, because FinishParsingChildren() clones the options instead.
+  // - UpdateSelectednessOfClonedOptions is for multi-selects. It copies the
+  //   selectedness of each option onto its existing clones without replacing
+  //   them, and is called when the selectedness of options changes.
+  //
+  // UpdateSelectedcontentsAfterSelectionChange is for callers which changed
+  // the selectedness of options and don't know whether this is a multi-select
+  // or which option is selected. It calls
+  // CloneSelectedOptionIntoSelectedcontents for a single-select and
+  // UpdateSelectednessOfClonedOptions for a multi-select. It never calls
+  // CloneAllOptionsIntoSelectedcontents.
+  void CloneSelectedOptionIntoSelectedcontents(HTMLOptionElement*);
+  void CloneAllOptionsIntoSelectedcontents();
+  void UpdateSelectednessOfClonedOptions();
+  void UpdateSelectedcontentsAfterSelectionChange();
+  // Updates the given selectedcontent element, which just started being
+  // associated with this select, instead of updating all of them. This is
+  // called when the selectedcontentelement attribute starts referring to the
+  // given selectedcontent, and, when SelectedcontentSpec3 is disabled, when the
+  // given selectedcontent is inserted into or moved within this select.
+  //
+  // For a single-select, this clones the selected option into the given
+  // selectedcontent. For a multi-select, this clones every option into it,
+  // unless it is a descendant of this select, in which case this calls
+  // QueueSelectedcontentUpdate() to update all of the descendant
+  // selectedcontent elements instead.
+  void UpdateNewlyAssociatedSelectedcontent(HTMLSelectedContentElement&);
+  // Queues a microtask which will run PerformPendingSelectedcontentUpdate(),
+  // unless an update is already pending. For a multi-select, whose
+  // selectedcontent elements hold a clone of every option, this does nothing
+  // while this element is being parsed, because FinishParsingChildren() clones
+  // the options instead.
   void QueueSelectedcontentUpdate();
-  // Runs UpdateAllSelectedcontents() if an update was queued by
-  // QueueSelectedcontentUpdate() and hasn't run yet.
-  void UpdateAllSelectedcontentsIfPending();
+  // Runs the update which was queued by QueueSelectedcontentUpdate(), if it is
+  // still pending. This calls CloneSelectedOptionIntoSelectedcontents for a
+  // single-select and CloneAllOptionsIntoSelectedcontents for a multi-select.
+  // This is the queued microtask, and is also called to run the update right
+  // away from the post-insertion steps of selectedcontent elements and, for a
+  // single-select only, from the post-insertion steps of option elements.
+  void PerformPendingSelectedcontentUpdate();
 
   // Returns the localized "X selected" text used for MenuList multiple select
   // elements.

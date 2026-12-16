@@ -1413,7 +1413,7 @@ select:-internal-list-box:focus-visible option:-internal-multi-select-focus {
     outline-offset: -1px;
 }
 
-select option:enabled:hover {
+select option:where(:not(selectedcontent > option)):enabled:hover {
     background-color: -internal-auto-base(initial, color-mix(currentColor 10%, transparent));
 }
 
@@ -1429,6 +1429,10 @@ optgroup::-internal-optgroup-label {
 
 option {
     font-weight: -internal-auto-base(normal, inherit);
+    display: block;
+}
+
+option:where(:not(selectedcontent > option)) {
     display: -internal-auto-base(block, flex);
     padding-inline: -internal-auto-base(2px, 0.5em);
     padding-block-start: 0;
@@ -1475,7 +1479,7 @@ select:disabled {
 
 select:disabled,
 optgroup:disabled,
-option:disabled,
+option:where(:not(selectedcontent > option)):disabled,
 select[disabled]>option {
     color: -internal-auto-base(
         light-dark(GrayText, #aaa),
@@ -2411,7 +2415,7 @@ select:not(:-internal-list-box)::picker(select) {
     self-block-start span-self-inline-start;
 }
 
-select:not(:-internal-list-box) option {
+select:not(:-internal-list-box) option:where(:not(selectedcontent > option)) {
   /* min-size rules ensure that we meet accessibility guidelines for minimum target size.
    * https://github.com/openui/open-ui/issues/1026
    * https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html */
@@ -2426,36 +2430,36 @@ select:not(:-internal-list-box) option {
   align-items: center;
   gap: 0.5em;
 }
-select:not(:-internal-list-box):not([multiple]) option {
+select:not(:-internal-list-box):not([multiple]) option:where(:not(selectedcontent > option)) {
   padding-inline: -internal-auto-base(2px, 0.5em);
   padding-block-end: -internal-auto-base(1px, 0);
   display: -internal-auto-base(block, flex);
 }
 /* In the multiple case, we want to use the same styles as base appearance
  * because the picker is rendered as a popover. */
-select:not(:-internal-list-box)[multiple] option {
+select:not(:-internal-list-box)[multiple] option:where(:not(selectedcontent > option)) {
   padding-inline: 0.5em;
   padding-block-end: 0;
   display: flex;
 }
 
-select:not(:-internal-list-box) option:enabled:hover {
+select:not(:-internal-list-box) option:where(:not(selectedcontent > option)):enabled:hover {
   background-color: color-mix(currentColor 10%, transparent);
 }
-select:not(:-internal-list-box) option:enabled:active {
+select:not(:-internal-list-box) option:where(:not(selectedcontent > option)):enabled:active {
   background-color: color-mix(currentColor 20%, transparent);
 }
-select:not(:-internal-list-box) option:disabled {
+select:not(:-internal-list-box) option:where(:not(selectedcontent > option)):disabled {
   color: -internal-auto-base(inherit, color-mix(currentColor 50%, transparent));
 }
-select:not(:-internal-list-box)[multiple] option:disabled {
+select:not(:-internal-list-box)[multiple] option:where(:not(selectedcontent > option)):disabled {
 /* This rule applies appearance:base styles to the appearance:auto
  * <select multiple size=1>. Without it, disabled options would not appear disabled. */
   color: color-mix(currentColor 50%, transparent);
 }
 /* :-internal-list-box is needed here in order to get precedence over this
  * selector: select:-internal-list-box option:enabled:hover */
-select:-internal-list-box option:enabled:active {
+select:-internal-list-box option:where(:not(selectedcontent > option)):enabled:active {
   background-color: color-mix(currentColor 20%, transparent);
 }
 
@@ -2484,6 +2488,10 @@ select[multiple] option:checked:disabled::checkmark {
 select option:not(:checked)::checkmark {
   /* appearance:auto renders an unchecked box instead of empty space. */
   visibility: -internal-auto-base(visible, hidden);
+}
+
+select selectedcontent > option:not(:checked) {
+  display: none;
 }
 
 select:-internal-autofill-selected,

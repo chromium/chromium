@@ -6,6 +6,7 @@
 
 #include "base/functional/bind.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/element_traversal.h"
 #include "third_party/blink/renderer/core/dom/events/event_dispatch_forbidden_scope.h"
 #include "third_party/blink/renderer/core/dom/shadow_including_tree_order_traversal.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
@@ -119,24 +120,44 @@ void HTMLSelectedContentElement::CloneMultipleOptionsFromSelectElement(
     return;
   }
 
-  VectorOf<Node> nodes;
+  CHECK(!GetDocument().StatePreservingAtomicMoveInProgress());
+  DCHECK(!ScriptForbiddenScope::IsScriptForbidden());
+#if DCHECK_IS_ON()
+  DCHECK(!EventDispatchForbiddenScope::IsEventDispatchForbidden());
+#endif
 
-  for (Element* option : *select.selectedOptions()) {
-    HTMLDivElement* container =
-        MakeGarbageCollected<HTMLDivElement>(GetDocument());
+  // Each clone is shown or hidden by the UA stylesheet based on whether it
+  // matches :checked. The children of each option are cloned separately from
+  // the option itself so that script, frame, iframe, embed, and object
+  // elements are omitted, like they are for single-select.
+  VectorOf<Node> nodes;
+  for (HTMLOptionElement& option : select.GetOptionList()) {
+    HTMLOptionElement* clone = option.CloneForSelectedcontent();
     VectorOf<Node> option_nodes;
-    CloneOptionChildrenForSelectedContent(To<HTMLOptionElement>(*option),
-                                          option_nodes);
+    CloneOptionChildrenForSelectedContent(option, option_nodes);
     for (Node* option_node : option_nodes) {
-      container->appendChild(option_node);
+      clone->appendChild(option_node);
     }
-    nodes.push_back(container);
+    nodes.push_back(clone);
   }
 
   // `ASSERT_NO_EXCEPTION` is safe here because `ReplaceChildren()` only
   // throws exceptions when encountering DOM hierarchy errors, which
   // shouldn't happen here.
   ReplaceChildren(nodes, ASSERT_NO_EXCEPTION);
+}
+
+void HTMLSelectedContentElement::UpdateClonedOptionSelectedStates() {
+  CHECK(RuntimeEnabledFeatures::SelectedcontentMultipleEnabled());
+  if (disabled_) {
+    return;
+  }
+  for (HTMLOptionElement& clone :
+       Traversal<HTMLOptionElement>::ChildrenOf(*this)) {
+    if (HTMLOptionElement* source = clone.SelectedcontentSource()) {
+      clone.SetSelectedState(source->Selected());
+    }
+  }
 }
 
 void HTMLSelectedContentElement::UpdateDisabledFlagAndNearestAncestorSelect() {
@@ -238,9 +259,10 @@ void HTMLSelectedContentElement::DidNotifySubtreeInsertionsToDocument() {
     // Perform the pending update queued in InsertedInto() (or by another
     // mutation) synchronously. When <option> and <selectedcontent> elements are
     // inserted together, whichever post-insertion steps run first perform the
-    // update, and the others do nothing.
+    // update, and the others do nothing. For a multi-select, only the
+    // post-insertion steps of selectedcontent elements perform it.
     if (nearest_ancestor_select_) {
-      nearest_ancestor_select_->UpdateAllSelectedcontentsIfPending();
+      nearest_ancestor_select_->PerformPendingSelectedcontentUpdate();
     }
     return;
   }
@@ -284,7 +306,7 @@ void HTMLSelectedContentElement::MovedFrom(ContainerNode& old_parent) {
 
 void HTMLSelectedContentElement::UpdateFromAncestorSelect() {
   if (!disabled_ && nearest_ancestor_select_) {
-    nearest_ancestor_select_->UpdateIndividualSelectedcontent(*this);
+    nearest_ancestor_select_->UpdateNewlyAssociatedSelectedcontent(*this);
   }
 }
 

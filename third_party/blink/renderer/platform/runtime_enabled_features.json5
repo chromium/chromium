@@ -6752,12 +6752,13 @@
     },
     {
       // Makes the <selectedcontent> element work in <select multiple> by
-      // cloning the contents for each option which is selected into the
-      // <selectedcontent> element.
+      // cloning every option of the select into the <selectedcontent>
+      // element, where the clones of options which aren't selected are hidden
+      // by the UA stylesheet.
       // https://issues.chromium.org/issues/483769482
       name: "SelectedcontentMultiple",
       status: "experimental",
-      depends_on: ["CustomizableSelectMultiplePopup"],
+      depends_on: ["CustomizableSelectMultiplePopup", "SelectedcontentSpec3"],
     },
     {
       // When cloning an option into a <selectedcontent> element, removes

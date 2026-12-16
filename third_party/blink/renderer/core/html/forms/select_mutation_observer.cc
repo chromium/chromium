@@ -228,6 +228,12 @@ ElementAccessibilityIssueReason SelectMutationObserver::CheckForIssue(
   if (IsA<HTMLOptionElement>(*parent) ||
       IsA<HTMLSelectedContentElement>(*parent) ||
       (IsAllowedPhrasingContent(*parent) && !IsA<HTMLSpanElement>(*parent))) {
+    if (RuntimeEnabledFeatures::SelectedcontentMultipleEnabled() &&
+        IsA<HTMLSelectedContentElement>(*parent) &&
+        IsA<HTMLOptionElement>(descendant)) {
+      // The selectedcontent elements of a multi-select hold clones of options.
+      return ElementAccessibilityIssueReason::kValidChild;
+    }
     return CheckDescedantOfOption(descendant);
   }
   if (IsA<HTMLDivElement>(*parent) || IsA<HTMLSpanElement>(*parent) ||

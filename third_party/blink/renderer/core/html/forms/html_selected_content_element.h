@@ -28,10 +28,17 @@ class CORE_EXPORT HTMLSelectedContentElement : public HTMLElement {
   // element into this selectedcontent element, which is used for select
   // elements without the multiple attribute.
   void CloneContentsFromOptionElement(HTMLOptionElement*);
-  // CloneMultipleOptionsFromSelectElement clones the contents of each selected
-  // option element into this selectedcontent element, which is used for select
-  // elements with the multiple attribute.
+  // CloneMultipleOptionsFromSelectElement clones every option element of the
+  // select element into this selectedcontent element, which is used for select
+  // elements with the multiple attribute. Each clone has the same selectedness
+  // as the option it was cloned from, and the UA stylesheet hides the clones
+  // which aren't selected. This always replaces the existing clones.
   void CloneMultipleOptionsFromSelectElement(HTMLSelectElement&);
+  // UpdateClonedOptionSelectedStates copies the selectedness of each option
+  // onto its clone in this element without replacing the clones. This is used
+  // when the selectedness of the options of a select element with the multiple
+  // attribute changes.
+  void UpdateClonedOptionSelectedStates();
 
   Node::InsertionNotificationRequest InsertedInto(ContainerNode&) override;
   void DidNotifySubtreeInsertionsToDocument() override;
