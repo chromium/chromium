@@ -23,6 +23,7 @@ BASE_DECLARE_FEATURE(kPdfBrotliDecode);
 BASE_DECLARE_FEATURE(kPdfEnableFontations);
 BASE_DECLARE_FEATURE(kPdfExactPageToPixelTransform);
 BASE_DECLARE_FEATURE(kPdfGetSaveDataInBlocks);
+BASE_DECLARE_FEATURE(kPdfIcuWordBreak);
 BASE_DECLARE_FEATURE(kPdfIncrementalLoading);
 BASE_DECLARE_FEATURE(kPdfOopif);
 BASE_DECLARE_FEATURE(kPdfPartialLoading);

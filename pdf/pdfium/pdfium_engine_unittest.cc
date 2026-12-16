@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check_op.h"
@@ -22,6 +23,7 @@
 #include "base/i18n/string_search.h"
 #include "base/i18n/tag_converters.h"
 #include "base/memory/weak_ptr.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
@@ -88,7 +90,6 @@
 #include "base/base_paths.h"
 #include "base/containers/span.h"
 #include "base/numerics/byte_conversions.h"
-#include "base/numerics/safe_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "pdf/pdf_ink_brush.h"
 #include "pdf/pdf_ink_constants.h"
@@ -213,6 +214,36 @@ class MockTestClient : public TestClient {
 #endif  // BUILDFLAG(ENABLE_PDF_INK2)
 };
 
+// Returns the middle of the character at `offset` in the first `text` on the
+// first page.
+gfx::PointF PointOnText(PDFiumEngine& engine,
+                        std::u16string_view text,
+                        size_t offset) {
+  std::u16string page_text;
+  for (uint32_t i = 0; i < engine.GetCharCount(0); ++i) {
+    page_text.push_back(
+        static_cast<char16_t>(engine.GetCharUnicode(PageCharacterIndex{0, i})));
+  }
+  const size_t index = page_text.find(text);
+  if (index == std::u16string::npos) {
+    ADD_FAILURE() << "No such text on the page: " << text;
+    return gfx::PointF();
+  }
+  const std::vector<gfx::Rect> rects = engine.GetScreenRectsForCaret(
+      {0, base::checked_cast<uint32_t>(index + offset)});
+  EXPECT_THAT(rects, SizeIs(1));
+  return rects.empty() ? gfx::PointF() : gfx::PointF(rects[0].CenterPoint());
+}
+
+// Returns the word at that character, or an empty string if it has none.
+std::u16string WordAtText(PDFiumEngine& engine,
+                          std::u16string_view text,
+                          size_t offset) {
+  const std::optional<PDFiumEngine::TextInfo> word =
+      engine.GetWordAtPoint(PointOnText(engine, text, offset));
+  return word ? word->text : std::u16string();
+}
+
 void SimulateMultiClick(PDFiumEngine& engine,
                         const gfx::PointF& position,
                         int click_count) {
@@ -229,6 +260,15 @@ void SimulateMultiClick(PDFiumEngine& engine,
                                             .SetClickCount(click)
                                             .Build()));
   }
+}
+
+// Returns what a double click on the character at `offset` in the first `text`
+// on the first page selects.
+std::u16string DoubleClickOnText(PDFiumEngine& engine,
+                                 std::u16string_view text,
+                                 size_t offset) {
+  SimulateMultiClick(engine, PointOnText(engine, text, offset), 2);
+  return base::UTF8ToUTF16(engine.GetSelectedText());
 }
 
 std::u16string UTF16BEBlobToString(base::span<const unsigned char> blob) {
@@ -2008,12 +2048,103 @@ TEST_P(PDFiumEngineSelectionTest, SelectTextWithDoubleClickAtEndOfPage) {
   PDFiumEngine* engine = CreateEngine(FILE_PATH_LITERAL("hello_world2.pdf"));
   ASSERT_TRUE(engine);
 
+  // On the "!" that the page's text ends with. Punctuation is a segment of its
+  // own.
+  constexpr gfx::PointF kPosition(195, 130);
+  EXPECT_TRUE(engine->HandleInputEvent(MouseEventBuilder()
+                                           .CreateLeftClickAtPosition(kPosition)
+                                           .SetClickCount(2)
+                                           .Build()));
+  EXPECT_EQ("!", engine->GetSelectedText());
+}
+
+TEST_P(PDFiumEngineSelectionTest,
+       SelectTextWithDoubleClickAtEndOfPageWithoutIcu) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(features::kPdfIcuWordBreak);
+
+  PDFiumEngine* engine = CreateEngine(FILE_PATH_LITERAL("hello_world2.pdf"));
+  ASSERT_TRUE(engine);
+
+  // The same position as in SelectTextWithDoubleClickAtEndOfPage. The old rule
+  // selects nothing on a word boundary that is the last character of a page.
   constexpr gfx::PointF kPosition(195, 130);
   EXPECT_TRUE(engine->HandleInputEvent(MouseEventBuilder()
                                            .CreateLeftClickAtPosition(kPosition)
                                            .SetClickCount(2)
                                            .Build()));
   EXPECT_THAT(engine->GetSelectedText(), IsEmpty());
+}
+
+// Words are what ICU's word break iterator finds, for a double click and for
+// the word at a point.
+TEST_P(PDFiumEngineSelectionTest, SelectTextWithDoubleClickWordBoundaries) {
+  // The text is these three lines, with a no-break space in "tin can":
+  //   Don't pay 3.14 for it
+  //   “jam”—kite… naïve
+  //   tin can cafés
+  PDFiumEngine* engine = CreateEngine(FILE_PATH_LITERAL("word_boundaries.pdf"));
+  ASSERT_TRUE(engine);
+
+  // An apostrophe and a period are part of a word when they are inside it.
+  EXPECT_EQ(u"Don't", DoubleClickOnText(*engine, u"Don't", 0));
+  EXPECT_EQ(u"Don't", DoubleClickOnText(*engine, u"Don't", 4));
+  EXPECT_EQ(u"Don't", WordAtText(*engine, u"Don't", 3));
+  EXPECT_EQ(u"Don't", WordAtText(*engine, u"Don't", 4));
+  EXPECT_EQ(u"3.14", DoubleClickOnText(*engine, u"3.14", 2));
+  EXPECT_EQ(u"3.14", WordAtText(*engine, u"3.14", 2));
+
+  // Punctuation that is not ASCII is not part of a word.
+  EXPECT_EQ(u"jam", DoubleClickOnText(*engine, u"jam", 1));
+  EXPECT_EQ(u"jam", WordAtText(*engine, u"jam", 1));
+  EXPECT_EQ(u"kite", DoubleClickOnText(*engine, u"kite", 0));
+  EXPECT_EQ(u"kite", WordAtText(*engine, u"kite", 3));
+  EXPECT_EQ(u"“", DoubleClickOnText(*engine, u"“jam", 0));
+  EXPECT_EQ(u"", WordAtText(*engine, u"“jam", 0));
+  EXPECT_EQ(u"—", DoubleClickOnText(*engine, u"—kite", 0));
+  EXPECT_EQ(u"", WordAtText(*engine, u"—kite", 0));
+
+  // Neither is a no-break space.
+  EXPECT_EQ(u"tin", DoubleClickOnText(*engine, u"tin", 1));
+  EXPECT_EQ(u"tin", WordAtText(*engine, u"tin", 1));
+  EXPECT_EQ(u"can", DoubleClickOnText(*engine, u"can caf", 1));
+  EXPECT_EQ(u"can", WordAtText(*engine, u"can caf", 1));
+
+  // Letters that are not ASCII are.
+  EXPECT_EQ(u"naïve", DoubleClickOnText(*engine, u"naïve", 2));
+  EXPECT_EQ(u"cafés", WordAtText(*engine, u"cafés", 3));
+}
+
+// Without the feature, a word ends at an ASCII character that is not a letter,
+// a digit or an underscore, as it did before ICU found the words.
+TEST_P(PDFiumEngineSelectionTest,
+       SelectTextWithDoubleClickWordBoundariesWithoutIcu) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(features::kPdfIcuWordBreak);
+
+  // The same file as in SelectTextWithDoubleClickWordBoundaries.
+  PDFiumEngine* engine = CreateEngine(FILE_PATH_LITERAL("word_boundaries.pdf"));
+  ASSERT_TRUE(engine);
+
+  // An apostrophe and a period end a word.
+  EXPECT_EQ(u"Don", DoubleClickOnText(*engine, u"Don't", 0));
+  EXPECT_EQ(u"t", DoubleClickOnText(*engine, u"Don't", 4));
+  EXPECT_EQ(u"t", WordAtText(*engine, u"Don't", 4));
+  EXPECT_EQ(u"", WordAtText(*engine, u"Don't", 3));
+  EXPECT_EQ(u"14", DoubleClickOnText(*engine, u"3.14", 2));
+  EXPECT_EQ(u"14", WordAtText(*engine, u"3.14", 2));
+
+  // Punctuation that is not ASCII and no-break spaces do not.
+  constexpr char16_t kQuotedWords[] = u"“jam”—kite…";
+  EXPECT_EQ(kQuotedWords, DoubleClickOnText(*engine, u"jam", 1));
+  EXPECT_EQ(kQuotedWords, WordAtText(*engine, u"kite", 3));
+  EXPECT_EQ(kQuotedWords, WordAtText(*engine, u"“jam", 0));
+  EXPECT_EQ(u"tin\u00A0can", DoubleClickOnText(*engine, u"tin", 1));
+  EXPECT_EQ(u"tin\u00A0can", WordAtText(*engine, u"can caf", 1));
+
+  // Neither do letters that are not ASCII.
+  EXPECT_EQ(u"naïve", DoubleClickOnText(*engine, u"naïve", 2));
+  EXPECT_EQ(u"cafés", WordAtText(*engine, u"cafés", 3));
 }
 
 TEST_P(PDFiumEngineSelectionTest, SelectTextWithNonPrintableCharacter) {

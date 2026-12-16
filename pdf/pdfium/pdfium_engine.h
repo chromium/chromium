@@ -890,6 +890,13 @@ class PDFiumEngine : public DocumentLoader::Client,
     base::WeakPtrFactory<ProgressivePaint> weak_factory_{this};
   };
 
+  // A word on a page, or what is between two words, such as spaces and
+  // punctuation.
+  struct WordSegment {
+    PDFiumRange range;
+    bool is_word = false;
+  };
+
   friend class FormFillerTest;
   friend class PDFiumDrawSelectionTestBase;
   friend class PDFiumEnginePageMutationTest;
@@ -1087,11 +1094,21 @@ class PDFiumEngine : public DocumentLoader::Client,
 
   void OnSingleClick(int page_index, int char_index);
   void OnMultipleClick(int click_count, int page_index, int char_index);
-  // Returns what OnMultipleClick() selects: the word around the character for
-  // a double click, and its line for more clicks.
-  PDFiumRange GetMultipleClickRange(int click_count,
-                                    int page_index,
-                                    int char_index);
+
+  // Returns the part of a line of text that ICU's word break iterator has a
+  // character in.
+  // Without `features::kPdfIcuWordBreak`, returns the characters around it up
+  // to the next word boundaries by IsWordBoundary(), which are not a word if
+  // the character is such a boundary.
+  WordSegment GetWordSegment(int page_index, int char_index);
+
+  // Returns the characters around a character up to the next IsWordBoundary()
+  // character on each side if `is_double_click`, else up to the next line
+  // feed.
+  PDFiumRange GetRangeBetweenBoundaries(bool is_double_click,
+                                        int page_index,
+                                        int char_index);
+
   // Internal version of `OnTextOrLinkAreaClick()` that takes a PointData
   // instead of a point.
   void OnTextOrLinkAreaClickInternal(const PointData& point_data,

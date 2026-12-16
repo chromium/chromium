@@ -1,0 +1,87 @@
+%PDF-1.7
+% ò¤ô
+1 0 obj <<
+  /Type /Catalog
+  /Pages 2 0 R
+>>
+endobj
+2 0 obj <<
+  /Type /Pages
+  /Count 1
+  /Kids [3 0 R]
+>>
+endobj
+3 0 obj <<
+  /Type /Page
+  /Parent 2 0 R
+  /Contents 4 0 R
+  /MediaBox [0 0 612 792]
+  /Resources <<
+    /Font <<
+      /F1 5 0 R
+    >>
+  >>
+>>
+endobj
+4 0 obj <<
+  /Length 133
+>>
+stream
+BT
+/F1 24 Tf
+50 700 Td
+(Don't pay 3.14 for it) Tj
+0 -40 Td
+(\223jam\224\227kite\205 na\357ve) Tj
+0 -40 Td
+(tin\240can caf\351s) Tj
+ET
+endstream
+endobj
+% WinAnsiEncoding has 0xA0 as one more space, which PDFium reports as U+0020.
+% The /ToUnicode map makes it a no-break space.
+5 0 obj <<
+  /Type /Font
+  /Subtype /Type1
+  /BaseFont /Helvetica
+  /Encoding /WinAnsiEncoding
+  /ToUnicode 6 0 R
+>>
+endobj
+6 0 obj <<
+  /Length 252
+>>
+stream
+/CIDInit /ProcSet findresource begin
+12 dict begin
+begincmap
+/CMapName /NoBreakSpace def
+/CMapType 2 def
+1 begincodespacerange
+<00> <FF>
+endcodespacerange
+1 beginbfchar
+<A0> <00A0>
+endbfchar
+endcmap
+CMapName currentdict /CMap defineresource pop
+end
+end
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000015 00000 n 
+0000000068 00000 n 
+0000000131 00000 n 
+0000000283 00000 n 
+0000000595 00000 n 
+0000000719 00000 n 
+trailer <<
+  /Root 1 0 R
+  /Size 7
+>>
+startxref
+1024
+%%EOF

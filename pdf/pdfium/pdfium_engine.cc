@@ -638,11 +638,14 @@ void FormatStringForOS(std::u16string* text) {
 #endif
 }
 
+// Returns whether `ch` ends a line of text.
+bool IsLineBreak(uint32_t ch) {
+  return ch == '\r' || ch == '\n';
+}
+
 // Returns true if `ch` is a character to break on.
-// For double clicks, look for word breaks.
+// For double clicks without `features::kPdfIcuWordBreak`, look for word breaks.
 // For triple clicks, look for line breaks.
-// The actual algorithm used in Blink is much more complicated, so do a simple
-// approximation.
 bool FindMultipleClickBoundary(bool is_double_click, uint32_t ch) {
   return is_double_click ? IsWordBoundary(ch) : ch == '\n';
 }
@@ -2166,12 +2169,50 @@ void PDFiumEngine::OnSingleClick(int page_index, int char_index) {
   selection_.push_back(PDFiumRange(pages_[page_index].get(), char_index, 0));
 }
 
-PDFiumRange PDFiumEngine::GetMultipleClickRange(int click_count,
-                                                int page_index,
-                                                int char_index) {
-  CHECK_GE(click_count, 2);
-  const bool is_double_click = click_count == 2;
+PDFiumEngine::WordSegment PDFiumEngine::GetWordSegment(int page_index,
+                                                       int char_index) {
+  PDFiumPage* page = pages_[page_index].get();
+  if (!base::FeatureList::IsEnabled(features::kPdfIcuWordBreak)) {
+    return {.range = GetRangeBetweenBoundaries(/*is_double_click=*/true,
+                                               page_index, char_index),
+            .is_word = !IsWordBoundary(page->GetCharUnicode(char_index))};
+  }
 
+  const int char_count = page->GetCharCount();
+  CHECK_GE(char_index, 0);
+  CHECK_LT(char_index, char_count);
+
+  // A line break is not part of a word, and no word goes across one.
+  if (IsLineBreak(page->GetCharUnicode(char_index))) {
+    return {.range = PDFiumRange(page, char_index, 1), .is_word = false};
+  }
+
+  // Let ICU find the word in the character's line.
+  int line_start = char_index;
+  while (line_start > 0 && !IsLineBreak(page->GetCharUnicode(line_start - 1))) {
+    --line_start;
+  }
+  int line_end = char_index + 1;
+  while (line_end < char_count &&
+         !IsLineBreak(page->GetCharUnicode(line_end))) {
+    ++line_end;
+  }
+  std::vector<uint32_t> line;
+  line.reserve(line_end - line_start);
+  for (int i = line_start; i < line_end; ++i) {
+    line.push_back(page->GetCharUnicode(i));
+  }
+
+  const TextSegment segment = GetWordSegmentAt(line, char_index - line_start);
+  return {.range = PDFiumRange(
+              page, line_start + base::checked_cast<int>(segment.range.start()),
+              base::checked_cast<int>(segment.range.length())),
+          .is_word = segment.is_word};
+}
+
+PDFiumRange PDFiumEngine::GetRangeBetweenBoundaries(bool is_double_click,
+                                                    int page_index,
+                                                    int char_index) {
   const int char_count = pages_[page_index]->GetCharCount();
   CHECK_GT(char_count, 0);
 
@@ -2203,8 +2244,13 @@ PDFiumRange PDFiumEngine::GetMultipleClickRange(int click_count,
 void PDFiumEngine::OnMultipleClick(int click_count,
                                    int page_index,
                                    int char_index) {
+  CHECK_GE(click_count, 2);
+
+  // A double click selects the word segment, and more clicks select the line.
   selection_.push_back(
-      GetMultipleClickRange(click_count, page_index, char_index));
+      click_count == 2 ? GetWordSegment(page_index, char_index).range
+                       : GetRangeBetweenBoundaries(/*is_double_click=*/false,
+                                                   page_index, char_index));
 
   if (handling_long_press_) {
     client_->NotifyTouchSelectionOccurred();
@@ -3309,11 +3355,11 @@ std::optional<PDFiumEngine::TextInfo> PDFiumEngine::GetWordAtPoint(
   // Use the word that a double click on the character selects, so that the two
   // agree. Characters between words, such as spaces and punctuation, have no
   // word.
-  if (IsWordBoundary(page->GetCharUnicode(char_index))) {
+  const WordSegment segment = GetWordSegment(point_data.page_index, char_index);
+  if (!segment.is_word) {
     return std::nullopt;
   }
-  const PDFiumRange range = GetMultipleClickRange(
-      /*click_count=*/2, point_data.page_index, char_index);
+  const PDFiumRange& range = segment.range;
   CHECK_GT(range.char_count(), 0);
   std::u16string text = range.GetText();
   if (text.empty()) {
