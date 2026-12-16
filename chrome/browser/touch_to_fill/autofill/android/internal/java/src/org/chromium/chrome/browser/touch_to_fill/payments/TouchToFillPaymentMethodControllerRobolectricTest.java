@@ -645,6 +645,18 @@ public class TouchToFillPaymentMethodControllerRobolectricTest {
     }
 
     @Test
+    public void testUsesBuiltInHandlebar() {
+        TouchToFillPaymentMethodView view = mCoordinator.getViewForTesting();
+        assertTrue(view.showHandlebar());
+
+        View contentView = view.getContentView();
+        assertEquals(R.id.touch_to_fill_payment_method_view_flipper, contentView.getId());
+        assertEquals(
+                mActivity.getResources().getDimensionPixelSize(R.dimen.ttf_drag_handlebar_margin),
+                contentView.getPaddingTop());
+    }
+
+    @Test
     public void testCreatesValidDefaultCreditCardModel() {
         assertNotNull(mTouchToFillPaymentMethodModel.get(SHEET_ITEMS));
         assertNotNull(mTouchToFillPaymentMethodModel.get(DISMISS_HANDLER));

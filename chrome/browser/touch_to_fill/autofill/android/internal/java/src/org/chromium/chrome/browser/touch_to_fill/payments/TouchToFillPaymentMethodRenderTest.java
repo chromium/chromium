@@ -100,8 +100,8 @@ public class TouchToFillPaymentMethodRenderTest {
     @Rule
     public final ChromeRenderTestRule mRenderTestRule =
             ChromeRenderTestRule.Builder.withPublicCorpus()
-                    .setRevision(20)
-                    .setDescription("Convert fre_product_logo PNGs to VectorDrawable")
+                    .setRevision(21)
+                    .setDescription("Use built-in bottom sheet handlebar")
                     .setBugComponent(Component.UI_BROWSER_AUTOFILL)
                     .build();
 

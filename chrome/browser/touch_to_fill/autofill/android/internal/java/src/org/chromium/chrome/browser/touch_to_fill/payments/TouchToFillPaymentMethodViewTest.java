@@ -119,6 +119,7 @@ import android.text.style.StyleSpan;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewGroup.MarginLayoutParams;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -520,6 +521,45 @@ public class TouchToFillPaymentMethodViewTest {
     public void testInitializesHomeScreen() {
         assertNotNull(mTouchToFillPaymentMethodView.getSheetItemListView());
         assertNotNull(mTouchToFillPaymentMethodView.getSheetItemListView().getAdapter());
+    }
+
+    @Test
+    @MediumTest
+    public void testUsesBuiltInHandlebar() {
+        assertTrue(mTouchToFillPaymentMethodView.showHandlebar());
+
+        View contentView = mTouchToFillPaymentMethodView.getContentView();
+        assertEquals(R.id.touch_to_fill_payment_method_view_flipper, contentView.getId());
+        assertEquals(
+                getDimensionPixelSize(R.dimen.ttf_drag_handlebar_margin),
+                contentView.getPaddingTop());
+
+        runOnUiThreadBlocking(
+                () -> {
+                    mTouchToFillPaymentMethodModel
+                            .get(SHEET_ITEMS)
+                            .add(new ListItem(HEADER, createHeaderModel()));
+                    mTouchToFillPaymentMethodModel
+                            .get(SHEET_ITEMS)
+                            .add(
+                                    new ListItem(
+                                            CREDIT_CARD,
+                                            createCardSuggestionModel(
+                                                    VISA_SUGGESTION, mItemCollectionInfo)));
+                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
+                });
+        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+
+        View handlebar = mActivityTestRule.getActivity().findViewById(R.id.handlebar);
+        assertNotNull(handlebar);
+        assertEquals(View.VISIBLE, handlebar.getVisibility());
+        int handlebarHeight = handlebar.getMeasuredHeight();
+        assertTrue(handlebarHeight > 0);
+        View contentContainer =
+                mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet_content);
+        MarginLayoutParams containerParams =
+                (MarginLayoutParams) contentContainer.getLayoutParams();
+        assertEquals(handlebarHeight, containerParams.topMargin);
     }
 
     @Test

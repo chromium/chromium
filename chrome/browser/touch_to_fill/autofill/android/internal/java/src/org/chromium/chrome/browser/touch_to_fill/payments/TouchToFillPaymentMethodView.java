@@ -16,7 +16,6 @@ import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.accessibility.AccessibilityEvent;
-import android.widget.RelativeLayout;
 import android.widget.ViewFlipper;
 
 import androidx.annotation.ColorInt;
@@ -121,9 +120,8 @@ class TouchToFillPaymentMethodView extends BottomSheetListViewBase {
     TouchToFillPaymentMethodView(Context context, BottomSheetController bottomSheetController) {
         super(
                 bottomSheetController,
-                (RelativeLayout)
-                        LayoutInflater.from(context)
-                                .inflate(R.layout.touch_to_fill_payment_method_sheet, null),
+                LayoutInflater.from(context)
+                        .inflate(R.layout.touch_to_fill_payment_method_sheet, null),
                 true);
         bottomSheetController.addObserver(mBottomSheetFullStateObserver);
     }
@@ -227,8 +225,8 @@ class TouchToFillPaymentMethodView extends BottomSheetListViewBase {
     }
 
     @Override
-    protected View getHandlebar() {
-        return getContentView().findViewById(R.id.drag_handlebar);
+    public boolean showHandlebar() {
+        return true;
     }
 
     @Override

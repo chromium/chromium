@@ -1929,7 +1929,11 @@ public class BottomSheetListViewBaseUnitTest {
         return handlebarHeight;
     }
 
-    private void assertBuiltInHandlebarHeightAndListMargins(boolean isLargeFormFactor) {
+    private void assertBuiltInHandlebarHeight(
+            boolean isLargeFormFactor,
+            @Px int contentPaddingTop,
+            @Px int listTopMargin,
+            @Px int listBottomMargin) {
         Activity activity = Robolectric.setupActivity(Activity.class);
         activity.setTheme(R.style.Theme_BrowserUI_DayNight);
         @Px int handlebarHeight = measureBuiltInHandlebarHeight(activity, isLargeFormFactor);
@@ -1938,10 +1942,9 @@ public class BottomSheetListViewBaseUnitTest {
         final int itemHeight = 100;
         final int footerHeight = 80;
         final int conclusiveMargin = 22;
-        final int listTopMargin = 12;
-        final int listBottomMargin = 18;
 
         View contentView = createMeasurableContentView(activity);
+        contentView.setPadding(0, contentPaddingTop, 0, 0);
         RealMeasuringBottomSheetListView listView =
                 new RealMeasuringBottomSheetListView(mMockBottomSheetController, contentView);
         listView.setHandlebarForTesting(null);
@@ -1968,20 +1971,51 @@ public class BottomSheetListViewBaseUnitTest {
 
         assertNull(listView.getHandlebar());
         assertEquals(
-                handlebarHeight + listTopMargin + itemHeight + conclusiveMargin,
+                handlebarHeight + contentPaddingTop + listTopMargin + itemHeight + conclusiveMargin,
                 listView.getDesiredSheetHeightPx());
         assertEquals(
-                handlebarHeight + listTopMargin + listBottomMargin + itemHeight + footerHeight,
+                handlebarHeight
+                        + contentPaddingTop
+                        + listTopMargin
+                        + listBottomMargin
+                        + itemHeight
+                        + footerHeight,
                 listView.getMaximumSheetHeightPx());
     }
 
     @Test
     public void testBuiltInHandlebarHeightAndListMargins_StandardMode() {
-        assertBuiltInHandlebarHeightAndListMargins(/* isLargeFormFactor= */ false);
+        assertBuiltInHandlebarHeight(
+                /* isLargeFormFactor= */ false,
+                /* contentPaddingTop= */ 0,
+                /* listTopMargin= */ 12,
+                /* listBottomMargin= */ 18);
     }
 
     @Test
     public void testBuiltInHandlebarHeightAndListMargins_LargeFormFactor() {
-        assertBuiltInHandlebarHeightAndListMargins(/* isLargeFormFactor= */ true);
+        assertBuiltInHandlebarHeight(
+                /* isLargeFormFactor= */ true,
+                /* contentPaddingTop= */ 0,
+                /* listTopMargin= */ 12,
+                /* listBottomMargin= */ 18);
+    }
+
+    @Test
+    public void testBuiltInHandlebarHeightAndContentPadding_StandardMode() {
+        assertBuiltInHandlebarHeight(
+                /* isLargeFormFactor= */ false,
+                /* contentPaddingTop= */ 14,
+                /* listTopMargin= */ 0,
+                /* listBottomMargin= */ 0);
+    }
+
+    @Test
+    public void testBuiltInHandlebarHeightAndContentPadding_LargeFormFactor() {
+        assertBuiltInHandlebarHeight(
+                /* isLargeFormFactor= */ true,
+                /* contentPaddingTop= */ 14,
+                /* listTopMargin= */ 0,
+                /* listBottomMargin= */ 0);
     }
 }

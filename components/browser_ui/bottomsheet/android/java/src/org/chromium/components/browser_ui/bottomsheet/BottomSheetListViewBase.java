@@ -446,6 +446,7 @@ public abstract class BottomSheetListViewBase implements BottomSheetContent {
     private @Px int calculateSheetHeightPx(boolean showOnlyInitialItems) {
         assert mContentView.getMeasuredHeight() > 0 : "ContentView hasn't been measured.";
         return getHandlebarHeightPx()
+                + mContentView.getPaddingTop()
                 + getHeightWithMarginsPx(getHeaderView())
                 + getMarginsPx(
                         assumeNonNull(mSheetItemListView),
