@@ -101,6 +101,7 @@ class TouchToFillPasswordManagerMediator {
                             "Sender profile image URLs stored with the received credentials. "
                             "Passwords and usernames are not sent by this image request."
                         destination: GOOGLE_OWNED_SERVICE
+                        static_content: true
                         user_data { type: SENSITIVE_URL }
                         internal { contacts { owners: "chrome/browser/touch_to_fill/password_manager/android/OWNERS" } }
                         last_reviewed: "2026-11-17"
