@@ -22,6 +22,7 @@
 #include "chrome/browser/actor/actuation_flow_logger.h"
 #include "chrome/browser/actor/actuation_flow_test_util.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
+#include "chrome/browser/actor/transport/yield_screenshot_capturer.h"
 #include "chrome/browser/browser_actuator/browser_actuator_log_service_factory.h"
 #include "chrome/browser/stream_transport/transport_service_factory.h"
 #include "chrome/browser/sync/tab_context_sync_service_factory.h"
@@ -612,7 +613,8 @@ class ChromeActuationTransportHandlerFactoryKillswitchDisabledTest
     features.InitWithFeatures(
         /*enabled_features=*/{browser_actuator::kBrowserActuator,
                               syncer::kSyncEncryptedTabContext},
-        /*disabled_features=*/{kActorTransportCredentialSelectionYield});
+        /*disabled_features=*/{kActorTransportCredentialSelectionYield,
+                               kActorYieldScreenshotUpload});
     return features;
   }
 };
@@ -674,6 +676,84 @@ TEST_F(ChromeActuationTransportHandlerFactoryTabContextEnabledTest,
       factory_->OnNewSession(&session);
   ASSERT_TRUE(handler);
   EXPECT_EQ(factory_calls, 1);
+}
+
+class ChromeActuationTransportHandlerFactoryYieldScreenshotOnlyEnabledTest
+    : public ChromeActuationTransportHandlerFactoryTest {
+ public:
+  ChromeActuationTransportHandlerFactoryYieldScreenshotOnlyEnabledTest()
+      : ChromeActuationTransportHandlerFactoryTest(MakeFeatures()) {}
+
+ private:
+  static base::test::ScopedFeatureList MakeFeatures() {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        /*enabled_features=*/{browser_actuator::kBrowserActuator,
+                              kActorYieldScreenshotUpload,
+                              syncer::kSyncEncryptedTabContext},
+        /*disabled_features=*/{kActorTransportCredentialSelectionYield});
+    return features;
+  }
+};
+
+TEST_F(ChromeActuationTransportHandlerFactoryYieldScreenshotOnlyEnabledTest,
+       OnNewSessionLooksUpTabContextServiceWhenOnlyYieldScreenshotEnabled) {
+  int factory_calls = 0;
+  TabContextSyncServiceFactory::GetInstance()->SetTestingFactory(
+      profile_,
+      base::BindRepeating(
+          [](int* calls,
+             content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+            ++(*calls);
+            return std::make_unique<
+                sync_tab_context::FakeTabContextSyncService>();
+          },
+          &factory_calls));
+
+  FakeTransportSession session("session_yield_screenshot_only_enabled");
+  std::unique_ptr<stream_transport::TransportHandler> handler =
+      factory_->OnNewSession(&session);
+  ASSERT_TRUE(handler);
+  EXPECT_EQ(factory_calls, 1);
+}
+
+class ChromeActuationTransportHandlerFactoryYieldScreenshotSyncDisabledTest
+    : public ChromeActuationTransportHandlerFactoryTest {
+ public:
+  ChromeActuationTransportHandlerFactoryYieldScreenshotSyncDisabledTest()
+      : ChromeActuationTransportHandlerFactoryTest(MakeFeatures()) {}
+
+ private:
+  static base::test::ScopedFeatureList MakeFeatures() {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        /*enabled_features=*/{browser_actuator::kBrowserActuator,
+                              kActorYieldScreenshotUpload},
+        /*disabled_features=*/{kActorTransportCredentialSelectionYield,
+                               syncer::kSyncEncryptedTabContext});
+    return features;
+  }
+};
+
+TEST_F(ChromeActuationTransportHandlerFactoryYieldScreenshotSyncDisabledTest,
+       OnNewSessionSkipsTabContextLookupWhenSyncDisabled) {
+  int factory_calls = 0;
+  TabContextSyncServiceFactory::GetInstance()->SetTestingFactory(
+      profile_,
+      base::BindRepeating(
+          [](int* calls,
+             content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+            ++(*calls);
+            return std::make_unique<
+                sync_tab_context::FakeTabContextSyncService>();
+          },
+          &factory_calls));
+
+  FakeTransportSession session("session_yield_screenshot_sync_disabled");
+  std::unique_ptr<stream_transport::TransportHandler> handler =
+      factory_->OnNewSession(&session);
+  ASSERT_TRUE(handler);
+  EXPECT_EQ(factory_calls, 0);
 }
 
 }  // namespace

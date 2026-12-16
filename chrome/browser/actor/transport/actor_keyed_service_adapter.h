@@ -11,6 +11,8 @@
 #include <string>
 
 #include "base/callback_list.h"
+#include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
@@ -20,6 +22,7 @@
 #include "chrome/browser/actor/transport/browser_actuator_actor_flow_delegate.h"
 #include "chrome/browser/actor/transport/browser_actuator_actor_task_delegate.h"
 #include "chrome/browser/actor/transport/tab_context_item_uploader.h"
+#include "chrome/browser/actor/transport/yield_screenshot_capturer.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/transport/actuation_delegate.h"
 
@@ -44,7 +47,8 @@ class ActorKeyedServiceAdapter : public ActuationDelegate {
   // may be null to disable flow logging, and may be invoked during task
   // teardown and profile shutdown. Passing nullptr for
   // `tab_context_item_uploader` causes credential selection requests to fail
-  // the task as unsupported instead of yielding.
+  // the task as unsupported instead of yielding and yield screenshot captures
+  // to report `STATUS_DISABLED`.
   ActorKeyedServiceAdapter(
       ActorKeyedService* actor_service,
       const EnterprisePolicyChecker* enterprise_policy_checker,
@@ -77,6 +81,15 @@ class ActorKeyedServiceAdapter : public ActuationDelegate {
 
  private:
   friend class ActorKeyedServiceAdapterTest;
+
+  // Test constructor injecting a custom screenshot fetch callback.
+  ActorKeyedServiceAdapter(
+      ActorKeyedService* actor_service,
+      const EnterprisePolicyChecker* enterprise_policy_checker,
+      std::string transport_session_id,
+      ActuationFlowLogger::FlowSink flow_log_sink,
+      std::unique_ptr<TabContextItemUploader> tab_context_item_uploader,
+      YieldScreenshotCapturer::FetchScreenshotCallback fetch_screenshot);
 
   static optimization_guide::proto::Actions BuildActionsProto(
       TaskId task_id,
@@ -113,6 +126,11 @@ class ActorKeyedServiceAdapter : public ActuationDelegate {
                           ActuationFlowLogger::Actions actions,
                           ActuationYieldCoordinator::StartedAct started_act,
                           optimization_guide::proto::ActionsResult result);
+  void CancelPendingPauseYieldScreenshot(TaskId task_id);
+  void OnPauseYieldScreenshotFinished(TaskId task_id,
+                                      proto::PauseTaskResponse response,
+                                      PauseTaskCallback callback,
+                                      proto::YieldScreenshot screenshot);
   void OnTaskStateChanged(ActorTask& task);
   void OnYieldBegan(TaskId task_id);
   void OnYieldResolved(TaskId task_id);
@@ -139,9 +157,23 @@ class ActorKeyedServiceAdapter : public ActuationDelegate {
   // tokens, so destroying `yield_coordinator_` first ensures dropped tokens
   // do not invoke `ActCallback`s during adapter destruction.
   ActuationYieldCoordinator yield_coordinator_;
-  // Declared after `yield_coordinator_` so `yield_coordinator_` outlives
-  // `task_delegate_` and its in-flight uploads tear down before yield state.
+  // Declared after `yield_coordinator_` and before `yield_screenshot_capturer_`
+  // and `task_delegate_` so the uploader outlives both consumers.
+  std::unique_ptr<TabContextItemUploader> tab_context_item_uploader_;
+  // Declared after `tab_context_item_uploader_` and before `task_delegate_`
+  // so pending screenshot captures tear down before the uploader they
+  // reference, and `task_delegate_` tears down before the capturer.
+  YieldScreenshotCapturer yield_screenshot_capturer_;
+  // Declared after `yield_coordinator_`, `tab_context_item_uploader_`, and
+  // `yield_screenshot_capturer_` so `task_delegate_` and its in-flight uploads
+  // tear down before those shared dependencies.
   BrowserActuatorActorTaskDelegate task_delegate_;
+  // Tasks whose `StartTaskRequest` opted into `capture_yield_screenshots`.
+  base::flat_set<TaskId> yield_screenshot_enabled_tasks_;
+  // In-flight `PauseTask` yield screenshot requests keyed by `TaskId`, used to
+  // cancel stale pause captures if the task completes or resumes.
+  base::flat_map<TaskId, YieldScreenshotCapturer::RequestId>
+      pending_pause_yield_screenshots_;
   base::CallbackListSubscription task_state_changed_subscription_;
   base::WeakPtrFactory<ActorKeyedServiceAdapter> weak_ptr_factory_{this};
 };

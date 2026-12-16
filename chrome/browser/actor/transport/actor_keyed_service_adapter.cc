@@ -13,8 +13,10 @@
 
 #include "base/check.h"
 #include "base/check_deref.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
@@ -27,6 +29,7 @@
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/transport/actuation_yield_coordinator.h"
 #include "chrome/browser/actor/transport/tab_context_item_uploader.h"
+#include "chrome/browser/actor/transport/yield_screenshot_capturer.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/actor_webui.mojom.h"
@@ -36,6 +39,8 @@
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
+#include "content/public/browser/web_contents.h"
+#include "ui/gfx/geometry/size.h"
 
 namespace actor {
 namespace {
@@ -53,6 +58,24 @@ ActorTask::StoppedReason ToStoppedReason(
     case proto::StopTaskRequest::TASK_COMPLETED:
     default:
       return ActorTask::StoppedReason::kTaskComplete;
+  }
+}
+
+bool CanKeepPauseYieldScreenshot(const ActorTask& task) {
+  return task.GetState() == ActorTask::State::kPausedByActor ||
+         task.GetState() == ActorTask::State::kWaitingOnUser;
+}
+
+bool ShouldCaptureYieldScreenshotForPauseReason(
+    proto::PauseTaskRequest::Reason reason) {
+  switch (reason) {
+    case proto::PauseTaskRequest::YIELD_TO_USER:
+    case proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION:
+      return true;
+    case proto::PauseTaskRequest::REASON_UNSPECIFIED:
+    case proto::PauseTaskRequest::USER_REQUESTED:
+    default:
+      return false;
   }
 }
 
@@ -286,6 +309,21 @@ ActorKeyedServiceAdapter::ActorKeyedServiceAdapter(
     std::string transport_session_id,
     ActuationFlowLogger::FlowSink flow_log_sink,
     std::unique_ptr<TabContextItemUploader> tab_context_item_uploader)
+    : ActorKeyedServiceAdapter(
+          actor_service,
+          enterprise_policy_checker,
+          std::move(transport_session_id),
+          std::move(flow_log_sink),
+          std::move(tab_context_item_uploader),
+          YieldScreenshotCapturer::FetchScreenshotCallback()) {}
+
+ActorKeyedServiceAdapter::ActorKeyedServiceAdapter(
+    ActorKeyedService* actor_service,
+    const EnterprisePolicyChecker* enterprise_policy_checker,
+    std::string transport_session_id,
+    ActuationFlowLogger::FlowSink flow_log_sink,
+    std::unique_ptr<TabContextItemUploader> tab_context_item_uploader,
+    YieldScreenshotCapturer::FetchScreenshotCallback fetch_screenshot)
     : actor_service_(&CHECK_DEREF(actor_service)),
       enterprise_policy_checker_(enterprise_policy_checker),
       transport_session_id_(std::move(transport_session_id)),
@@ -301,9 +339,12 @@ ActorKeyedServiceAdapter::ActorKeyedServiceAdapter(
                               base::Unretained(this)),
           base::BindRepeating(&ActorKeyedServiceAdapter::OnYieldCancelled,
                               base::Unretained(this))),
+      tab_context_item_uploader_(std::move(tab_context_item_uploader)),
+      yield_screenshot_capturer_(tab_context_item_uploader_.get(),
+                                 std::move(fetch_screenshot)),
       task_delegate_(actor_service_,
                      &yield_coordinator_,
-                     std::move(tab_context_item_uploader)) {
+                     tab_context_item_uploader_.get()) {
   CHECK(enterprise_policy_checker_);
   CHECK(!transport_session_id_.empty());
   task_state_changed_subscription_ =
@@ -411,6 +452,9 @@ void ActorKeyedServiceAdapter::StartTask(const proto::StartTaskRequest& request,
                                           : proto::TargetSurface::HEADLESS);
   }
 
+  if (request.capture_yield_screenshots()) {
+    yield_screenshot_enabled_tasks_.insert(task_id);
+  }
   response.set_status(proto::StartTaskResponse::STATUS_OK);
   std::move(callback).Run(task_id, std::move(response));
 }
@@ -423,6 +467,7 @@ void ActorKeyedServiceAdapter::StopTask(TaskId task_id,
     return;
   }
 
+  yield_screenshot_enabled_tasks_.erase(task_id);
   actor_service_->StopTask(task_id, ToStoppedReason(request.reason()));
   std::move(callback).Run(true);
 }
@@ -432,25 +477,55 @@ void ActorKeyedServiceAdapter::PauseTask(TaskId task_id,
                                          PauseTaskCallback callback) {
   proto::PauseTaskResponse response;
   ActorTask* task = actor_service_->GetTask(task_id);
-  if (!task || task->IsCompleted() || task->IsUnderUserControl()) {
+  // Reject duplicate confirmation waits (or interrupting an already-waiting
+  // task), while still allowing other pause reasons such as `USER_REQUESTED`
+  // to pause a waiting task.
+  if (!task || task->IsCompleted() || task->IsUnderUserControl() ||
+      (request.reason() ==
+           proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION &&
+       task->GetState() == ActorTask::State::kWaitingOnUser)) {
     response.set_status(proto::PauseTaskResponse::STATUS_FAILED);
     std::move(callback).Run(std::move(response));
     return;
   }
 
+  const bool should_capture_screenshot =
+      ShouldCaptureYieldScreenshotForPauseReason(request.reason()) &&
+      yield_screenshot_enabled_tasks_.contains(task_id);
+  const bool can_capture_screenshot =
+      should_capture_screenshot &&
+      base::FeatureList::IsEnabled(kActorYieldScreenshotUpload) &&
+      tab_context_item_uploader_ && tab_context_item_uploader_->CanUpload();
+  ActorSurfaceHandle surface_handle;
+  base::WeakPtr<content::WebContents> weak_web_contents;
+  base::ScopedClosureRunner capture_count_lock;
+  if (can_capture_screenshot) {
+    surface_handle = task->GetLastActuatedActorSurface();
+    if (task->HasActorSurface(surface_handle)) {
+      const ActorSurface* actor_surface =
+          actor_service_->GetSurfaceRegistry().Get(surface_handle);
+      content::WebContents* web_contents =
+          actor_surface ? actor_surface->GetWebContents() : nullptr;
+      if (web_contents && !web_contents->IsCrashed() &&
+          !web_contents->IsBeingDestroyed()) {
+        weak_web_contents = web_contents->GetWeakPtr();
+        // Acquire a capturer count lock before `task->Pause()` /
+        // `task->Interrupt()` drops actor tab-keeping so backgrounded tabs stay
+        // copyable through capture.
+        capture_count_lock = web_contents->IncrementCapturerCount(
+            gfx::Size(), /*stay_hidden=*/false, /*stay_awake=*/false,
+            /*is_activity=*/false);
+      }
+    }
+  }
+
+  base::WeakPtr<ActorKeyedServiceAdapter> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   switch (request.reason()) {
     case proto::PauseTaskRequest::USER_REQUESTED:
       task->Pause(/*from_actor=*/false);
       break;
     case proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION:
-      // Reject duplicate confirmation waits (or interrupting an already-waiting
-      // task), while still allowing other pause reasons such as
-      // `USER_REQUESTED` to pause a waiting task.
-      if (task->GetState() == ActorTask::State::kWaitingOnUser) {
-        response.set_status(proto::PauseTaskResponse::STATUS_FAILED);
-        std::move(callback).Run(std::move(response));
-        return;
-      }
       // The server sends `AWAITING_USER_CONFIRMATION` between actions while
       // waiting for a caller-collected confirmation; `Interrupt()` pauses
       // rather than cancels any in-flight action.
@@ -464,7 +539,37 @@ void ActorKeyedServiceAdapter::PauseTask(TaskId task_id,
       break;
   }
   response.set_status(proto::PauseTaskResponse::STATUS_OK);
-  std::move(callback).Run(std::move(response));
+  if (weak_this) {
+    CancelPendingPauseYieldScreenshot(task_id);
+  }
+  if (!should_capture_screenshot) {
+    std::move(callback).Run(std::move(response));
+    return;
+  }
+  if (!weak_this) {
+    return;
+  }
+
+  // Re-validate the task state, surface ownership, and target `WebContents`
+  // after `Pause()` / `Interrupt()`, since synchronous observers may have
+  // destroyed or detached the surface or stopped/resumed the task before
+  // `pending_pause_yield_screenshots_` is populated.
+  ActorTask* paused_task = actor_service_->GetTask(task_id);
+  content::WebContents* capture_contents =
+      (paused_task && CanKeepPauseYieldScreenshot(*paused_task) &&
+       paused_task->HasActorSurface(surface_handle))
+          ? weak_web_contents.get()
+          : nullptr;
+  const YieldScreenshotCapturer::RequestId request_id =
+      yield_screenshot_capturer_.CaptureAndUpload(
+          capture_contents,
+          base::BindOnce(
+              &ActorKeyedServiceAdapter::OnPauseYieldScreenshotFinished,
+              weak_this, task_id, std::move(response), std::move(callback)),
+          std::move(capture_count_lock));
+  if (weak_this && request_id != YieldScreenshotCapturer::kInvalidRequestId) {
+    pending_pause_yield_screenshots_[task_id] = request_id;
+  }
 }
 
 void ActorKeyedServiceAdapter::ResumeTask(
@@ -489,13 +594,18 @@ void ActorKeyedServiceAdapter::ResumeTask(
     return;
   }
 
+  base::WeakPtr<ActorKeyedServiceAdapter> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   // Clear before resuming: state-change observers run synchronously inside
-  // `Uninterrupt()`/`Resume()` and may stop or destroy `task`.
+  // `Uninterrupt()`/`Resume()` and may stop or destroy `task` or `this`.
   task->GetExecutionEngine().set_user_take_over_result(std::nullopt);
   if (is_waiting_for_confirmation) {
     task->Uninterrupt(std::nullopt);
   } else {
     task->Resume();
+  }
+  if (!weak_this) {
+    return;
   }
 
   std::optional<proto::ObservationConfig> observation_config;
@@ -773,11 +883,49 @@ void ActorKeyedServiceAdapter::OnActionsPerformed(
     }
   }
 }
+
+void ActorKeyedServiceAdapter::CancelPendingPauseYieldScreenshot(
+    TaskId task_id) {
+  auto it = pending_pause_yield_screenshots_.find(task_id);
+  if (it == pending_pause_yield_screenshots_.end()) {
+    return;
+  }
+  const YieldScreenshotCapturer::RequestId request_id = it->second;
+  pending_pause_yield_screenshots_.erase(it);
+  yield_screenshot_capturer_.Cancel(request_id);
+}
+
+void ActorKeyedServiceAdapter::OnPauseYieldScreenshotFinished(
+    TaskId task_id,
+    proto::PauseTaskResponse response,
+    PauseTaskCallback callback,
+    proto::YieldScreenshot screenshot) {
+  pending_pause_yield_screenshots_.erase(task_id);
+  *response.mutable_yield_screenshot() = std::move(screenshot);
+  std::move(callback).Run(std::move(response));
+}
+
 void ActorKeyedServiceAdapter::OnTaskStateChanged(ActorTask& task) {
-  if (task.IsCompleted() ||
-      task.GetState() == ActorTask::State::kPausedByActor ||
-      task.GetState() == ActorTask::State::kPausedByUser) {
-    yield_coordinator_.InvalidatePendingYield(task.id());
+  const TaskId task_id = task.id();
+  const bool is_completed = task.IsCompleted();
+  const bool can_keep_pause_screenshot = CanKeepPauseYieldScreenshot(task);
+  const bool should_invalidate_pending_yield =
+      is_completed || task.GetState() == ActorTask::State::kPausedByActor ||
+      task.GetState() == ActorTask::State::kPausedByUser;
+
+  if (is_completed) {
+    yield_screenshot_enabled_tasks_.erase(task_id);
+  }
+  base::WeakPtr<ActorKeyedServiceAdapter> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  if (!can_keep_pause_screenshot) {
+    CancelPendingPauseYieldScreenshot(task_id);
+    if (!weak_this) {
+      return;
+    }
+  }
+  if (should_invalidate_pending_yield) {
+    yield_coordinator_.InvalidatePendingYield(task_id);
   }
 }
 

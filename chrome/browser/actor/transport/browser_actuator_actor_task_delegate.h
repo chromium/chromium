@@ -7,7 +7,6 @@
 
 #include <stdint.h>
 
-#include <memory>
 #include <string>
 #include <vector>
 
@@ -45,13 +44,13 @@ struct CredentialSelectionChoice;
 class BrowserActuatorActorTaskDelegate final : public ActorTaskDelegate {
  public:
   // `actor_service` and `yield_coordinator` must be non-null and outlive this
-  // delegate. Passing nullptr for `tab_context_item_uploader` causes
-  // credential selection requests to fail the task as unsupported instead of
-  // yielding.
-  BrowserActuatorActorTaskDelegate(ActorKeyedService* actor_service,
-                                   ActuationYieldCoordinator* yield_coordinator,
-                                   std::unique_ptr<TabContextItemUploader>
-                                       tab_context_item_uploader = nullptr);
+  // delegate. If non-null, `tab_context_item_uploader` must outlive this
+  // delegate; passing nullptr causes credential selection requests to fail the
+  // task as unsupported instead of yielding.
+  BrowserActuatorActorTaskDelegate(
+      ActorKeyedService* actor_service,
+      ActuationYieldCoordinator* yield_coordinator,
+      TabContextItemUploader* tab_context_item_uploader = nullptr);
   BrowserActuatorActorTaskDelegate(const BrowserActuatorActorTaskDelegate&) =
       delete;
   BrowserActuatorActorTaskDelegate& operator=(
@@ -122,7 +121,7 @@ class BrowserActuatorActorTaskDelegate final : public ActorTaskDelegate {
 
   const raw_ptr<ActorKeyedService> actor_service_;
   const raw_ptr<ActuationYieldCoordinator> yield_coordinator_;
-  std::unique_ptr<TabContextItemUploader> tab_context_item_uploader_;
+  const raw_ptr<TabContextItemUploader> tab_context_item_uploader_;
   base::WeakPtrFactory<BrowserActuatorActorTaskDelegate> weak_ptr_factory_{
       this};
 };

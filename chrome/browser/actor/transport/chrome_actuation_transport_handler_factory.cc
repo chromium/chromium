@@ -16,6 +16,7 @@
 #include "chrome/browser/actor/actuation_flow_logger.h"
 #include "chrome/browser/actor/transport/actor_keyed_service_adapter.h"
 #include "chrome/browser/actor/transport/tab_context_item_uploader.h"
+#include "chrome/browser/actor/transport/yield_screenshot_capturer.h"
 #include "chrome/browser/browser_actuator/browser_actuator_log_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sync/tab_context_sync_service_factory.h"
@@ -111,11 +112,11 @@ ChromeActuationTransportHandlerFactory::OnNewSession(
   CHECK(session);
   Profile* profile = actor_keyed_service_->GetProfile();
   std::unique_ptr<TabContextItemUploader> tab_context_item_uploader;
-  if (base::FeatureList::IsEnabled(kActorTransportCredentialSelectionYield) &&
+  if ((base::FeatureList::IsEnabled(kActorTransportCredentialSelectionYield) ||
+       base::FeatureList::IsEnabled(kActorYieldScreenshotUpload)) &&
       TabContextItemUploader::IsFeatureEnabled()) {
     tab_context_item_uploader = std::make_unique<TabContextItemUploader>(
-        TabContextSyncServiceFactory::GetForProfile(
-            actor_keyed_service_->GetProfile()));
+        TabContextSyncServiceFactory::GetForProfile(profile));
   }
   // Looks up the log service only when a session arrives, so that the log
   // service is not created for profiles that never open a session.

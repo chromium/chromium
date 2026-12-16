@@ -47,10 +47,10 @@ namespace actor {
 BrowserActuatorActorTaskDelegate::BrowserActuatorActorTaskDelegate(
     ActorKeyedService* actor_service,
     ActuationYieldCoordinator* yield_coordinator,
-    std::unique_ptr<TabContextItemUploader> tab_context_item_uploader)
+    TabContextItemUploader* tab_context_item_uploader)
     : actor_service_(&CHECK_DEREF(actor_service)),
       yield_coordinator_(&CHECK_DEREF(yield_coordinator)),
-      tab_context_item_uploader_(std::move(tab_context_item_uploader)) {}
+      tab_context_item_uploader_(tab_context_item_uploader) {}
 
 BrowserActuatorActorTaskDelegate::~BrowserActuatorActorTaskDelegate() = default;
 

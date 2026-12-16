@@ -374,13 +374,14 @@ class BrowserActuatorActorTaskDelegateCredentialSelectionTest
             std::move(feature_list)) {
     EXPECT_CALL(mock_sync_service_, GetTrackedGaiaId())
         .WillRepeatedly([this]() { return tracked_gaia_id_; });
+    uploader_ = std::make_unique<TabContextItemUploader>(&mock_sync_service_);
     delegate_ = std::make_unique<BrowserActuatorActorTaskDelegate>(
-        actor_service_, &yield_coordinator_,
-        std::make_unique<TabContextItemUploader>(&mock_sync_service_));
+        actor_service_, &yield_coordinator_, uploader_.get());
   }
 
   void TearDown() override {
     delegate_.reset();
+    uploader_.reset();
     BrowserActuatorActorTaskDelegateTest::TearDown();
   }
 
@@ -430,6 +431,7 @@ class BrowserActuatorActorTaskDelegateCredentialSelectionTest
   GaiaId tracked_gaia_id_{"test-gaia-id"};
   testing::StrictMock<sync_tab_context::MockTabContextSyncService>
       mock_sync_service_;
+  std::unique_ptr<TabContextItemUploader> uploader_;
 };
 
 class BrowserActuatorActorTaskDelegateCredentialSelectionKillswitchOffTest

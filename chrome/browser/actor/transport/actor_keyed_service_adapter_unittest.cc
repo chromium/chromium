@@ -14,12 +14,14 @@
 #include <utility>
 #include <vector>
 
+#include "base/auto_reset.h"
 #include "base/callback_list.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
+#include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
@@ -30,6 +32,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "base/uuid.h"
 #include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 #include "chrome/browser/actor/actor_flow_delegate.h"
@@ -52,6 +55,7 @@
 #include "chrome/browser/actor/tools/wait_tool_request.h"
 #include "chrome/browser/actor/transport/actuation_yield_coordinator.h"
 #include "chrome/browser/actor/transport/tab_context_item_uploader.h"
+#include "chrome/browser/actor/transport/yield_screenshot_capturer.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
 #include "chrome/common/actor_webui.mojom.h"
@@ -71,6 +75,8 @@
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
 #include "components/origin_gating/core/origin_gating_checker.h"
 #include "components/origin_gating/core/task_policy_config_slot.h"
+#include "components/page_content_annotations/content/page_context_fetcher.h"
+#include "components/page_content_annotations/content/page_context_fetcher_options.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #include "components/sync/base/features.h"
 #include "components/sync_tab_context/container_id.h"
@@ -91,6 +97,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
+#include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -156,6 +163,20 @@ class ActorKeyedServiceAdapterTest : public testing::Test {
   static base::WeakPtr<ActorTaskDelegate> GetTaskDelegate(
       ActorKeyedServiceAdapter& adapter) {
     return adapter.task_delegate_.GetWeakPtr();
+  }
+
+  std::unique_ptr<ActorKeyedServiceAdapter> CreateAdapterForYieldScreenshot(
+      std::unique_ptr<TabContextItemUploader> uploader,
+      YieldScreenshotCapturer::FetchScreenshotCallback fetch_screenshot) {
+    return base::WrapUnique(new ActorKeyedServiceAdapter(
+        actor_service_, &enterprise_policy_checker_, kTransportSessionId,
+        flow_recorder_.GetSink(), std::move(uploader),
+        std::move(fetch_screenshot)));
+  }
+
+  static bool HasYieldScreenshotOptIn(const ActorKeyedServiceAdapter& adapter,
+                                      TaskId task_id) {
+    return adapter.yield_screenshot_enabled_tasks_.contains(task_id);
   }
 
   TaskId StartTask() {
@@ -3438,6 +3459,623 @@ TEST_F(ActorKeyedServiceAdapterTest,
   EXPECT_TRUE(delegate->CanObserveActorSurface(task_id, owned_surface));
   EXPECT_FALSE(delegate->CanObserveActorSurface(task_id, other_surface));
   EXPECT_FALSE(delegate->CanObserveActorSurface(TaskId(99999), owned_surface));
+}
+
+base::test::ScopedFeatureList MakeYieldScreenshotFeatureList() {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      /*enabled_features=*/{kActorYieldScreenshotUpload, kActorTabContextUpload,
+                            syncer::kSyncEncryptedTabContext},
+      /*disabled_features=*/{});
+  return features;
+}
+
+page_content_annotations::FetchPageContextResultCallbackArg
+MakeScreenshotFetchResult(std::vector<uint8_t> bytes,
+                          std::string mime_type = "image/webp",
+                          gfx::Size dimensions = gfx::Size(1280, 720)) {
+  auto result =
+      std::make_unique<page_content_annotations::FetchPageContextResult>();
+  page_content_annotations::ScreenshotResult screenshot(dimensions);
+  screenshot.screenshot_data = std::move(bytes);
+  screenshot.mime_type = std::move(mime_type);
+  result->screenshot_result = std::move(screenshot);
+  return base::ok(std::move(result));
+}
+
+class ActorKeyedServiceAdapterYieldScreenshotTest
+    : public ActorKeyedServiceAdapterTest {
+ public:
+  ActorKeyedServiceAdapterYieldScreenshotTest()
+      : ActorKeyedServiceAdapterTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME,
+            MakeYieldScreenshotFeatureList()) {
+    ON_CALL(tab_context_service_, GetTrackedGaiaId).WillByDefault([this]() {
+      return tracked_gaia_id_;
+    });
+    ON_CALL(tab_context_service_, CreateContainerPossiblyUnencryptedEphemeral)
+        .WillByDefault(testing::Return(container_id_));
+    ON_CALL(tab_context_service_, UploadPageContext)
+        .WillByDefault(
+            [this](const sync_tab_context::ContainerId& container_id,
+                   const std::string& entry_id, std::string payload,
+                   base::OnceCallback<void(sync_tab_context::UploadOutcome)>
+                       callback) {
+              upload_callback_ = std::move(callback);
+              uploaded_container_id_ = container_id;
+              uploaded_entry_id_ = entry_id;
+            });
+    yield_adapter_ = CreateAdapterForYieldScreenshot(
+        std::make_unique<TabContextItemUploader>(&tab_context_service_),
+        base::BindLambdaForTesting(
+            [this](content::WebContents&,
+                   const page_content_annotations::FetchPageContextOptions&,
+                   page_content_annotations::FetchPageContextResultCallback
+                       callback) {
+              pending_fetch_callback_ = std::move(callback);
+            }));
+  }
+
+  TaskId StartTaskWithHeadlessSurface(
+      bool capture_yield_screenshots = true,
+      ActorKeyedServiceAdapter* adapter = nullptr) {
+    if (!adapter) {
+      adapter = yield_adapter_.get();
+    }
+    proto::StartTaskRequest request;
+    request.set_capture_yield_screenshots(capture_yield_screenshots);
+    proto::TargetSurface* target = request.add_target_surfaces();
+    target->set_execution_mode(proto::TargetSurface::HEADLESS);
+    base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+    adapter->StartTask(request, start_future.GetCallback());
+    return std::get<0>(start_future.Get());
+  }
+
+ protected:
+  base::AutoReset<std::optional<bool>> allow_headless_{
+      SetSupportsHeadlessSurfaceCreationForTesting(true)};
+  GaiaId tracked_gaia_id_{"test-gaia-id"};
+  testing::NiceMock<sync_tab_context::MockTabContextSyncService>
+      tab_context_service_;
+  const sync_tab_context::ContainerId container_id_{
+      base::Uuid::GenerateRandomV4()};
+  page_content_annotations::FetchPageContextResultCallback
+      pending_fetch_callback_;
+  std::optional<sync_tab_context::ContainerId> uploaded_container_id_;
+  std::string uploaded_entry_id_;
+  base::OnceCallback<void(sync_tab_context::UploadOutcome)> upload_callback_;
+  std::unique_ptr<ActorKeyedServiceAdapter> yield_adapter_;
+};
+
+TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
+       PauseTaskCapturesAndUploadsYieldScreenshotAfterAck) {
+  TaskId task_id = StartTaskWithHeadlessSurface();
+  content::WebContents* surface_contents = nullptr;
+  bool captured_during_pause = false;
+  base::CallbackListSubscription sub =
+      actor_service_->AddTaskStateChangedCallback(
+          base::BindLambdaForTesting([&](ActorTask& task) {
+            if (task.id() == task_id &&
+                task.GetState() == ActorTask::State::kPausedByActor) {
+              const ActorSurface* surface =
+                  actor_service_->GetSurfaceRegistry().Get(
+                      task.GetLastActuatedActorSurface());
+              ASSERT_TRUE(surface && surface->GetWebContents());
+              surface_contents = surface->GetWebContents();
+              captured_during_pause = surface_contents->IsBeingCaptured();
+            }
+          }));
+
+  proto::PauseTaskRequest request;
+  request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
+  base::test::TestFuture<proto::PauseTaskResponse> future;
+  yield_adapter_->PauseTask(task_id, request, future.GetCallback());
+
+  // The task is paused before waiting on screenshot capture or upload, while
+  // holding the pre-pause capturer lock so backgrounded surfaces stay copyable.
+  EXPECT_EQ(actor_service_->GetTask(task_id)->GetState(),
+            ActorTask::State::kPausedByActor);
+  EXPECT_TRUE(captured_during_pause);
+  ASSERT_TRUE(surface_contents);
+  EXPECT_TRUE(surface_contents->IsBeingCaptured());
+  ASSERT_TRUE(pending_fetch_callback_);
+  std::move(pending_fetch_callback_)
+      .Run(MakeScreenshotFetchResult({'R', 'I', 'F', 'F', 'w', 'e', 'b', 'p'},
+                                     "image/webp", gfx::Size(1280, 720)));
+  EXPECT_FALSE(surface_contents->IsBeingCaptured());
+  ASSERT_TRUE(upload_callback_);
+  EXPECT_FALSE(future.IsReady());
+  std::move(upload_callback_).Run(sync_tab_context::UploadOutcome::kSucceeded);
+
+  const proto::PauseTaskResponse& response = future.Get();
+  EXPECT_EQ(response.status(), proto::PauseTaskResponse::STATUS_OK);
+  ASSERT_TRUE(response.has_yield_screenshot());
+  const proto::YieldScreenshot& screenshot = response.yield_screenshot();
+  EXPECT_EQ(screenshot.status(), proto::YieldScreenshot::STATUS_OK);
+  EXPECT_EQ(screenshot.format(), proto::YieldScreenshot::IMAGE_FORMAT_WEBP);
+  EXPECT_EQ(screenshot.width_px(), 1280);
+  EXPECT_EQ(screenshot.height_px(), 720);
+  EXPECT_EQ(screenshot.tab_context_item().container_id(),
+            container_id_.value().AsLowercaseString());
+  EXPECT_EQ(screenshot.tab_context_item().item_id(), uploaded_entry_id_);
+  EXPECT_EQ(screenshot.tab_context_item().obfuscated_gaia_id(),
+            tracked_gaia_id_.ToString());
+  EXPECT_FALSE(surface_contents->IsBeingCaptured());
+}
+
+TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
+       PauseTaskSkipsNonOptedInAndUserRequestedAndCapturesConfirmation) {
+  // Non-opted-in task skips capture completely.
+  {
+    TaskId task_id =
+        StartTaskWithHeadlessSurface(/*capture_yield_screenshots=*/false);
+    EXPECT_FALSE(HasYieldScreenshotOptIn(*yield_adapter_, task_id));
+    proto::PauseTaskRequest request;
+    request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
+    base::test::TestFuture<proto::PauseTaskResponse> future;
+    yield_adapter_->PauseTask(task_id, request, future.GetCallback());
+    EXPECT_EQ(future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+    EXPECT_FALSE(future.Get().has_yield_screenshot());
+    EXPECT_FALSE(pending_fetch_callback_);
+  }
+
+  // `USER_REQUESTED` pause skips capture even when opted in.
+  {
+    TaskId task_id = StartTaskWithHeadlessSurface();
+    proto::PauseTaskRequest request;
+    request.set_reason(proto::PauseTaskRequest::USER_REQUESTED);
+    base::test::TestFuture<proto::PauseTaskResponse> future;
+    yield_adapter_->PauseTask(task_id, request, future.GetCallback());
+    EXPECT_EQ(future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+    EXPECT_FALSE(future.Get().has_yield_screenshot());
+    EXPECT_FALSE(pending_fetch_callback_);
+  }
+
+  // `AWAITING_USER_CONFIRMATION` captures a yield screenshot.
+  {
+    TaskId task_id = StartTaskWithHeadlessSurface();
+    proto::PauseTaskRequest request;
+    request.set_reason(proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION);
+    base::test::TestFuture<proto::PauseTaskResponse> future;
+    yield_adapter_->PauseTask(task_id, request, future.GetCallback());
+    ASSERT_TRUE(pending_fetch_callback_);
+    std::move(pending_fetch_callback_).Run(MakeScreenshotFetchResult({'a'}));
+    ASSERT_TRUE(upload_callback_);
+    std::move(upload_callback_)
+        .Run(sync_tab_context::UploadOutcome::kSucceeded);
+    EXPECT_EQ(future.Get().yield_screenshot().status(),
+              proto::YieldScreenshot::STATUS_OK);
+  }
+}
+
+TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
+       PauseTaskReportsDisabledWhenUploaderNotInjectedOrCannotUpload) {
+  // Missing uploader reports `STATUS_DISABLED` without acquiring a capturer
+  // count lock during `Pause()`.
+  {
+    TaskId task_id = StartTaskWithHeadlessSurface(
+        /*capture_yield_screenshots=*/true, &adapter_);
+    bool captured_during_pause = false;
+    base::CallbackListSubscription sub =
+        actor_service_->AddTaskStateChangedCallback(
+            base::BindLambdaForTesting([&](ActorTask& task) {
+              if (task.id() == task_id &&
+                  task.GetState() == ActorTask::State::kPausedByActor) {
+                const ActorSurface* surface =
+                    actor_service_->GetSurfaceRegistry().Get(
+                        task.GetLastActuatedActorSurface());
+                ASSERT_TRUE(surface && surface->GetWebContents());
+                captured_during_pause =
+                    surface->GetWebContents()->IsBeingCaptured();
+              }
+            }));
+    proto::PauseTaskRequest request;
+    request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
+    base::test::TestFuture<proto::PauseTaskResponse> future;
+    adapter_.PauseTask(task_id, request, future.GetCallback());
+    EXPECT_FALSE(captured_during_pause);
+    EXPECT_EQ(future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+    ASSERT_TRUE(future.Get().has_yield_screenshot());
+    EXPECT_EQ(future.Get().yield_screenshot().status(),
+              proto::YieldScreenshot::STATUS_DISABLED);
+  }
+
+  // Signed-out / untracked Sync account also reports `STATUS_DISABLED` without
+  // acquiring a capturer count lock.
+  {
+    tracked_gaia_id_ = GaiaId();
+    TaskId task_id = StartTaskWithHeadlessSurface();
+    bool captured_during_pause = false;
+    base::CallbackListSubscription sub =
+        actor_service_->AddTaskStateChangedCallback(
+            base::BindLambdaForTesting([&](ActorTask& task) {
+              if (task.id() == task_id &&
+                  task.GetState() == ActorTask::State::kPausedByActor) {
+                const ActorSurface* surface =
+                    actor_service_->GetSurfaceRegistry().Get(
+                        task.GetLastActuatedActorSurface());
+                ASSERT_TRUE(surface && surface->GetWebContents());
+                captured_during_pause =
+                    surface->GetWebContents()->IsBeingCaptured();
+              }
+            }));
+    proto::PauseTaskRequest request;
+    request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
+    base::test::TestFuture<proto::PauseTaskResponse> future;
+    yield_adapter_->PauseTask(task_id, request, future.GetCallback());
+    EXPECT_FALSE(captured_during_pause);
+    EXPECT_EQ(future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+    ASSERT_TRUE(future.Get().has_yield_screenshot());
+    EXPECT_EQ(future.Get().yield_screenshot().status(),
+              proto::YieldScreenshot::STATUS_DISABLED);
+    EXPECT_FALSE(pending_fetch_callback_);
+  }
+}
+
+TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
+       PauseTaskReportsNotEligibleWithoutSurface) {
+  proto::StartTaskRequest start_request;
+  start_request.set_capture_yield_screenshots(true);
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+  yield_adapter_->StartTask(start_request, start_future.GetCallback());
+  TaskId task_id = std::get<0>(start_future.Get());
+
+  proto::PauseTaskRequest request;
+  request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
+  base::test::TestFuture<proto::PauseTaskResponse> future;
+  yield_adapter_->PauseTask(task_id, request, future.GetCallback());
+
+  EXPECT_EQ(future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+  ASSERT_TRUE(future.Get().has_yield_screenshot());
+  EXPECT_EQ(future.Get().yield_screenshot().status(),
+            proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
+  EXPECT_FALSE(pending_fetch_callback_);
+}
+
+TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
+       ClearsOptInWhenTaskStopsExternally) {
+  TaskId task_id = StartTaskWithHeadlessSurface();
+  ASSERT_TRUE(HasYieldScreenshotOptIn(*yield_adapter_, task_id));
+
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kTabDetached);
+  EXPECT_FALSE(HasYieldScreenshotOptIn(*yield_adapter_, task_id));
+}
+
+TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
+       FinishesPendingCaptureAsNotEligibleWhenTaskCompletesInFlight) {
+  TaskId task_id = StartTaskWithHeadlessSurface();
+  proto::PauseTaskRequest request;
+  request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
+  base::test::TestFuture<proto::PauseTaskResponse> future;
+  yield_adapter_->PauseTask(task_id, request, future.GetCallback());
+  ASSERT_TRUE(pending_fetch_callback_);
+
+  EXPECT_CALL(tab_context_service_, CreateContainerPossiblyUnencryptedEphemeral)
+      .Times(0);
+  EXPECT_CALL(tab_context_service_, UploadPageContext).Times(0);
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kTabDetached);
+
+  EXPECT_EQ(future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+  EXPECT_EQ(future.Get().yield_screenshot().status(),
+            proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
+  EXPECT_FALSE(future.Get().yield_screenshot().has_tab_context_item());
+
+  // Late fetch completion after task completion is ignored.
+  std::move(pending_fetch_callback_).Run(MakeScreenshotFetchResult({'a'}));
+}
+
+TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
+       FinishesPendingCaptureAsNotEligibleWhenTaskResumesInFlight) {
+  TaskId task_id = StartTaskWithHeadlessSurface();
+  proto::PauseTaskRequest pause_request;
+  pause_request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
+  base::test::TestFuture<proto::PauseTaskResponse> pause_future;
+  yield_adapter_->PauseTask(task_id, pause_request, pause_future.GetCallback());
+  ASSERT_TRUE(pending_fetch_callback_);
+
+  EXPECT_CALL(tab_context_service_, CreateContainerPossiblyUnencryptedEphemeral)
+      .Times(0);
+  EXPECT_CALL(tab_context_service_, UploadPageContext).Times(0);
+  proto::ResumeTaskRequest resume_request;
+  resume_request.mutable_observation_config()->set_level(
+      proto::ObservationConfig::OBSERVATION_LEVEL_STATUS_ONLY);
+  base::test::TestFuture<proto::ResumeTaskResponse> resume_future;
+  yield_adapter_->ResumeTask(task_id, resume_request,
+                             resume_future.GetCallback());
+  EXPECT_EQ(resume_future.Get().status(), proto::ResumeTaskResponse::STATUS_OK);
+
+  EXPECT_EQ(pause_future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+  EXPECT_EQ(pause_future.Get().yield_screenshot().status(),
+            proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
+  EXPECT_FALSE(pause_future.Get().yield_screenshot().has_tab_context_item());
+  EXPECT_TRUE(HasYieldScreenshotOptIn(*yield_adapter_, task_id));
+
+  // Late fetch completion after resuming the task is ignored.
+  std::move(pending_fetch_callback_).Run(MakeScreenshotFetchResult({'a'}));
+}
+
+TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
+       DoesNotRunCallbackAfterAdapterDestruction) {
+  TaskId task_id = StartTaskWithHeadlessSurface();
+  bool called = false;
+  proto::PauseTaskRequest request;
+  request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
+  yield_adapter_->PauseTask(
+      task_id, request,
+      base::BindLambdaForTesting(
+          [&](proto::PauseTaskResponse) { called = true; }));
+
+  yield_adapter_.reset();
+  std::move(pending_fetch_callback_).Run(MakeScreenshotFetchResult({'a'}));
+  task_environment_.FastForwardBy(kYieldScreenshotTimeout.Get());
+  EXPECT_FALSE(called);
+}
+
+TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
+       OnTaskStateChangedCancellationDestroyingAdapterIsSafe) {
+  TaskId task_id = StartTaskWithHeadlessSurface();
+  proto::PauseTaskRequest request;
+  request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
+  proto::YieldScreenshot::Status observed_status =
+      proto::YieldScreenshot::STATUS_UNSPECIFIED;
+  yield_adapter_->PauseTask(
+      task_id, request,
+      base::BindLambdaForTesting([&](proto::PauseTaskResponse response) {
+        observed_status = response.yield_screenshot().status();
+        yield_adapter_.reset();
+      }));
+  ASSERT_TRUE(pending_fetch_callback_);
+
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kTabDetached);
+  EXPECT_EQ(observed_status, proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
+  EXPECT_EQ(yield_adapter_, nullptr);
+}
+
+TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
+       PauseTaskSupersedesInFlightConfirmationCapture) {
+  TaskId task_id = StartTaskWithHeadlessSurface();
+
+  proto::PauseTaskRequest confirmation_request;
+  confirmation_request.set_reason(
+      proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION);
+  base::test::TestFuture<proto::PauseTaskResponse> first_future;
+  yield_adapter_->PauseTask(task_id, confirmation_request,
+                            first_future.GetCallback());
+  ASSERT_TRUE(pending_fetch_callback_);
+  auto first_fetch_callback = std::move(pending_fetch_callback_);
+
+  // A subsequent `YIELD_TO_USER` pause cancels the in-flight confirmation
+  // capture as `STATUS_NOT_ELIGIBLE` and starts a fresh capture.
+  EXPECT_CALL(tab_context_service_, UploadPageContext).Times(1);
+  proto::PauseTaskRequest yield_request;
+  yield_request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
+  base::test::TestFuture<proto::PauseTaskResponse> second_future;
+  yield_adapter_->PauseTask(task_id, yield_request,
+                            second_future.GetCallback());
+
+  ASSERT_TRUE(first_future.IsReady());
+  EXPECT_EQ(first_future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+  EXPECT_EQ(first_future.Get().yield_screenshot().status(),
+            proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
+  EXPECT_FALSE(first_future.Get().yield_screenshot().has_tab_context_item());
+
+  // Late completion of the superseded capture is ignored.
+  std::move(first_fetch_callback).Run(MakeScreenshotFetchResult({'a'}));
+  EXPECT_FALSE(upload_callback_);
+
+  ASSERT_TRUE(pending_fetch_callback_);
+  std::move(pending_fetch_callback_).Run(MakeScreenshotFetchResult({'b'}));
+  ASSERT_TRUE(upload_callback_);
+  std::move(upload_callback_).Run(sync_tab_context::UploadOutcome::kSucceeded);
+
+  EXPECT_EQ(second_future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+  EXPECT_EQ(second_future.Get().yield_screenshot().status(),
+            proto::YieldScreenshot::STATUS_OK);
+  EXPECT_TRUE(second_future.Get().yield_screenshot().has_tab_context_item());
+}
+
+TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
+       PauseTaskCancelsConfirmationCaptureOnUserTakeoverAndUnspecifiedPause) {
+  // Direct user takeover (`kPausedByUser` without going through `PauseTask`)
+  // cancels an in-flight confirmation capture via `OnTaskStateChanged` rather
+  // than screenshotting user control.
+  {
+    TaskId task_id = StartTaskWithHeadlessSurface();
+    proto::PauseTaskRequest confirmation_request;
+    confirmation_request.set_reason(
+        proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION);
+    base::test::TestFuture<proto::PauseTaskResponse> first_future;
+    yield_adapter_->PauseTask(task_id, confirmation_request,
+                              first_future.GetCallback());
+    ASSERT_TRUE(pending_fetch_callback_);
+    EXPECT_FALSE(first_future.IsReady());
+
+    ActorTask* task = actor_service_->GetTask(task_id);
+    ASSERT_TRUE(task);
+    task->Pause(/*from_actor=*/false);
+
+    ASSERT_TRUE(first_future.IsReady());
+    EXPECT_EQ(first_future.Get().yield_screenshot().status(),
+              proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
+    pending_fetch_callback_.Reset();
+  }
+
+  // `USER_REQUESTED` pause transitions to `kPausedByUser`, cancelling an
+  // in-flight confirmation capture rather than screenshotting user control.
+  {
+    TaskId task_id = StartTaskWithHeadlessSurface();
+    proto::PauseTaskRequest confirmation_request;
+    confirmation_request.set_reason(
+        proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION);
+    base::test::TestFuture<proto::PauseTaskResponse> first_future;
+    yield_adapter_->PauseTask(task_id, confirmation_request,
+                              first_future.GetCallback());
+    ASSERT_TRUE(pending_fetch_callback_);
+    EXPECT_FALSE(first_future.IsReady());
+
+    proto::PauseTaskRequest user_pause_request;
+    user_pause_request.set_reason(proto::PauseTaskRequest::USER_REQUESTED);
+    base::test::TestFuture<proto::PauseTaskResponse> second_future;
+    yield_adapter_->PauseTask(task_id, user_pause_request,
+                              second_future.GetCallback());
+
+    ASSERT_TRUE(first_future.IsReady());
+    EXPECT_EQ(first_future.Get().yield_screenshot().status(),
+              proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
+    EXPECT_EQ(second_future.Get().status(),
+              proto::PauseTaskResponse::STATUS_OK);
+    EXPECT_FALSE(second_future.Get().has_yield_screenshot());
+    pending_fetch_callback_.Reset();
+  }
+
+  // `REASON_UNSPECIFIED` pause supersedes an in-flight confirmation capture
+  // even though it transitions into `kPausedByActor`.
+  {
+    TaskId task_id = StartTaskWithHeadlessSurface();
+    proto::PauseTaskRequest confirmation_request;
+    confirmation_request.set_reason(
+        proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION);
+    base::test::TestFuture<proto::PauseTaskResponse> first_future;
+    yield_adapter_->PauseTask(task_id, confirmation_request,
+                              first_future.GetCallback());
+    ASSERT_TRUE(pending_fetch_callback_);
+    EXPECT_FALSE(first_future.IsReady());
+
+    proto::PauseTaskRequest unspecified_request;
+    base::test::TestFuture<proto::PauseTaskResponse> second_future;
+    yield_adapter_->PauseTask(task_id, unspecified_request,
+                              second_future.GetCallback());
+
+    ASSERT_TRUE(first_future.IsReady());
+    EXPECT_EQ(first_future.Get().yield_screenshot().status(),
+              proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
+    EXPECT_EQ(second_future.Get().status(),
+              proto::PauseTaskResponse::STATUS_OK);
+    EXPECT_FALSE(second_future.Get().has_yield_screenshot());
+    pending_fetch_callback_.Reset();
+  }
+}
+
+TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
+       PauseTaskReportsNotEligibleWhenSurfaceWasRemovedFromTask) {
+  ScopedHeadlessActorSurface headless =
+      actor_service_->CreateHeadlessActorSurface();
+  const ActorSurfaceHandle surface_handle = headless.actor_surface_handle();
+  proto::StartTaskRequest start_request;
+  start_request.set_capture_yield_screenshots(true);
+  proto::TargetSurface* target = start_request.add_target_surfaces();
+  target->set_tab_id(surface_handle.raw_value());
+  target->set_execution_mode(proto::TargetSurface::HEADLESS);
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+  yield_adapter_->StartTask(start_request, start_future.GetCallback());
+  const TaskId task_id = std::get<0>(start_future.Get());
+  ASSERT_TRUE(task_id);
+
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  ASSERT_TRUE(task->HasActorSurface(surface_handle));
+  task->RemoveActorSurface(surface_handle);
+  ASSERT_FALSE(task->HasActorSurface(surface_handle));
+  // Ensure the surface itself is still live in the registry so this test
+  // exercises the `HasActorSurface()` ownership gate rather than a null
+  // registry lookup.
+  const ActorSurface* surface =
+      actor_service_->GetSurfaceRegistry().Get(surface_handle);
+  ASSERT_TRUE(surface);
+  ASSERT_TRUE(surface->GetWebContents());
+
+  proto::PauseTaskRequest request;
+  request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
+  base::test::TestFuture<proto::PauseTaskResponse> future;
+  yield_adapter_->PauseTask(task_id, request, future.GetCallback());
+
+  EXPECT_EQ(future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+  EXPECT_EQ(future.Get().yield_screenshot().status(),
+            proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
+  EXPECT_FALSE(pending_fetch_callback_);
+}
+
+TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
+       ResumeTaskCancellingCaptureDestroyingAdapterIsSafe) {
+  TaskId task_id = StartTaskWithHeadlessSurface();
+  proto::PauseTaskRequest pause_request;
+  pause_request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
+  proto::YieldScreenshot::Status observed_status =
+      proto::YieldScreenshot::STATUS_UNSPECIFIED;
+  yield_adapter_->PauseTask(
+      task_id, pause_request,
+      base::BindLambdaForTesting([&](proto::PauseTaskResponse response) {
+        observed_status = response.yield_screenshot().status();
+        yield_adapter_.reset();
+      }));
+  ASSERT_TRUE(pending_fetch_callback_);
+
+  bool resume_called = false;
+  proto::ResumeTaskRequest resume_request;
+  resume_request.mutable_observation_config()->set_level(
+      proto::ObservationConfig::OBSERVATION_LEVEL_STATUS_ONLY);
+  yield_adapter_->ResumeTask(
+      task_id, resume_request,
+      base::BindLambdaForTesting(
+          [&](proto::ResumeTaskResponse) { resume_called = true; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  EXPECT_EQ(observed_status, proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
+  EXPECT_EQ(yield_adapter_, nullptr);
+  EXPECT_FALSE(resume_called);
+}
+
+TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
+       PauseTaskReportsNotEligibleWhenObserverStopsOrResumesTaskDuringPause) {
+  // Stopping the task synchronously during `Pause()` destroys the headless
+  // surface `WebContents`; capture must not start or dereference it.
+  {
+    TaskId task_id = StartTaskWithHeadlessSurface();
+    base::CallbackListSubscription sub =
+        actor_service_->AddTaskStateChangedCallback(
+            base::BindLambdaForTesting([this, task_id](ActorTask& task) {
+              if (task.id() == task_id &&
+                  task.GetState() == ActorTask::State::kPausedByActor) {
+                actor_service_->StopTask(
+                    task_id, ActorTask::StoppedReason::kTabDetached);
+              }
+            }));
+
+    proto::PauseTaskRequest request;
+    request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
+    base::test::TestFuture<proto::PauseTaskResponse> future;
+    yield_adapter_->PauseTask(task_id, request, future.GetCallback());
+    EXPECT_EQ(future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+    EXPECT_EQ(future.Get().yield_screenshot().status(),
+              proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
+    EXPECT_FALSE(pending_fetch_callback_);
+  }
+
+  // Resuming the task synchronously during `Pause()` must not leave an
+  // untracked capture running after `OnTaskStateChanged()` has already fired.
+  {
+    TaskId task_id = StartTaskWithHeadlessSurface();
+    bool resumed = false;
+    base::CallbackListSubscription sub =
+        actor_service_->AddTaskStateChangedCallback(
+            base::BindLambdaForTesting([task_id, &resumed](ActorTask& task) {
+              if (!resumed && task.id() == task_id &&
+                  task.GetState() == ActorTask::State::kPausedByActor) {
+                resumed = true;
+                task.Resume();
+              }
+            }));
+
+    proto::PauseTaskRequest request;
+    request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
+    base::test::TestFuture<proto::PauseTaskResponse> future;
+    yield_adapter_->PauseTask(task_id, request, future.GetCallback());
+    EXPECT_TRUE(resumed);
+    EXPECT_EQ(future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+    EXPECT_EQ(future.Get().yield_screenshot().status(),
+              proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
+    EXPECT_FALSE(pending_fetch_callback_);
+  }
 }
 
 }  // namespace
