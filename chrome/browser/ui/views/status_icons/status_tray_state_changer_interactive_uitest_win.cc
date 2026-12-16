@@ -56,10 +56,10 @@ class StatusTrayStateChangerWinTest : public testing::Test {
   std::unique_ptr<NOTIFYITEM> SetupAndGetCurrentNotifyItem() {
     EXPECT_TRUE(CallCreateTrayNotify());
 
-    EXPECT_TRUE(IsInterfaceKnown());
+    EXPECT_TRUE(HasTrayNotify());
 
     std::unique_ptr<NOTIFYITEM> notify_item = GetNotifyItem();
-    EXPECT_TRUE(notify_item.get() != NULL);
+    EXPECT_NE(notify_item, nullptr);
     CHECK_EQ(notify_item->hwnd, icon_window(), base::NotFatalUntil::M162);
     CHECK_EQ(notify_item->id, icon_id(), base::NotFatalUntil::M162);
 
@@ -68,10 +68,7 @@ class StatusTrayStateChangerWinTest : public testing::Test {
 
   bool CallCreateTrayNotify() { return tray_watcher_->CreateTrayNotify(); }
 
-  bool IsInterfaceKnown() {
-    return StatusTrayStateChangerWin::INTERFACE_VERSION_UNKNOWN !=
-           tray_watcher_->interface_version_;
-  }
+  bool HasTrayNotify() const { return tray_watcher_->tray_notify_ != nullptr; }
 
   void SendNotifyItemUpdate(std::unique_ptr<NOTIFYITEM> notify_item) {
     tray_watcher_->SendNotifyItemUpdate(std::move(notify_item));

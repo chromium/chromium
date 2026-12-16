@@ -81,36 +81,37 @@ class StatusTrayStateChangerWin
 
  private:
   friend class StatusTrayStateChangerWinTest;
+  friend class StatusTrayStateChangerWinUnitTest;
 
-  enum InterfaceVersion {
-    INTERFACE_VERSION_LEGACY = 0,
-    INTERFACE_VERSION_WIN8,
-    INTERFACE_VERSION_UNKNOWN
+  // Undocumented Windows Explorer interface for manipulating the state of the
+  // Windows notification area and registering for change notifications.
+  class __declspec(uuid("D133CE13-3537-48BA-93A7-AFCD5D2053B4")) ITrayNotifyWin8
+      : public IUnknown {
+   public:
+    virtual HRESULT STDMETHODCALLTYPE
+    RegisterCallback(INotificationCB* callback, ULONG* callback_id) = 0;
+    virtual HRESULT STDMETHODCALLTYPE UnregisterCallback(ULONG callback_id) = 0;
+    virtual HRESULT STDMETHODCALLTYPE
+    SetPreference(const NOTIFYITEM* notify_item) = 0;
+    virtual HRESULT STDMETHODCALLTYPE EnableAutoTray(BOOL enabled) = 0;
+    virtual HRESULT STDMETHODCALLTYPE DoAction(BOOL) = 0;
   };
 
-  // Creates an instance of TrayNotify, and ensures that it supports either
-  // ITrayNotify or ITrayNotifyWin8.  Returns true on success.
-  bool CreateTrayNotify();
+  // Creates an instance of TrayNotify supporting ITrayNotifyWin8. Returns true
+  // on success. Virtual for testing.
+  virtual bool CreateTrayNotify();
 
   // Returns the NOTIFYITEM that corresponds to this executable and the
-  // HWND/ID pair that were used to create the StatusTrayStateChangerWin.
-  // Internally it calls the appropriate RegisterCallback{Win8,Legacy}.
+  // HWND/ID pair that were used to create the StatusTrayStateChangerWin, or
+  // nullptr if unavailable.
+  // Precondition: CreateTrayNotify() must have succeeded (`tray_notify_` must
+  // be non-null).
   std::unique_ptr<NOTIFYITEM> RegisterCallback();
-
-  // Calls RegisterCallback with the appropriate interface required by
-  // different versions of Windows.  This will result in |notify_item_| being
-  // updated when a matching item is passed into
-  // StatusTrayStateChangerWin::Notify.
-  bool RegisterCallbackWin8();
-  bool RegisterCallbackLegacy();
 
   // Sends an update to Explorer with the passed NOTIFYITEM.
   void SendNotifyItemUpdate(std::unique_ptr<NOTIFYITEM> notify_item);
 
-  // Storing IUnknown since we will need to use different interfaces
-  // for different versions of Windows.
-  Microsoft::WRL::ComPtr<IUnknown> tray_notify_;
-  InterfaceVersion interface_version_;
+  Microsoft::WRL::ComPtr<ITrayNotifyWin8> tray_notify_;
 
   // The ID assigned to the notification area icon that we want to manipulate.
   const UINT icon_id_;
@@ -128,6 +129,10 @@ class StatusTrayStateChangerWin
   //   StatusTrayStateChangerWin->Notify(NOTIFYITEM);
   // so we can't just return the notifyitem we're looking for.
   std::unique_ptr<NOTIFYITEM> notify_item_;
+  // True only while RegisterCallback() is actively registering with Explorer,
+  // so late Notify() callbacks (e.g. if UnregisterCallback() failed) are
+  // ignored rather than mutating `notify_item_`.
+  bool is_registering_ = false;
 
   THREAD_CHECKER(thread_checker_);
 };

@@ -102,12 +102,16 @@ if (is_win || use_dbus) {
       ":status_icons",
       "//chrome/browser/status_icons",
       "//chrome/test:test_support",
+      "//testing/gtest",
       "//ui/gfx",
       "//ui/views:test_support",
     ]
 
     if (is_win) {
-      sources += [ "status_tray_win_unittest.cc" ]
+      sources += [
+        "status_tray_state_changer_win_unittest.cc",
+        "status_tray_win_unittest.cc",
+      ]
       deps += [
         "//ui/display",
         "//ui/gfx/geometry",
