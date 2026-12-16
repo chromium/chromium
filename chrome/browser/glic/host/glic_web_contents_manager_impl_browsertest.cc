@@ -258,6 +258,13 @@ class TestHostObserver : public Host::Observer {
 class GlicWebContentsManagerImplBrowserTest : public GlicBrowserTest {
  public:
   GlicWebContentsManagerImplBrowserTest() {
+    // Disable background warming backfill so tests asserting exact guest load
+    // counts or hanging reloads do not race with a refilled warmed container.
+    warming_feature_list_.InitWithFeaturesAndParameters(
+        /*enabled_features=*/
+        {{features::kGlicWebContentsWarming,
+          {{features::kGlicWebContentsWarmingDelay.name, "7d"}}}},
+        /*disabled_features=*/{});
     // Must be configured before `GlicBrowserTest::SetUpCommandLine()` binds the
     // HTTPS test server.
     embedded_https_test_server().SetCertHostnames(
@@ -338,6 +345,9 @@ class GlicWebContentsManagerImplBrowserTest : public GlicBrowserTest {
     host_resolver()->AddRule("login.corp.google.com", "127.0.0.1");
     host_resolver()->AddRule("b.com", "127.0.0.1");
   }
+
+ private:
+  base::test::ScopedFeatureList warming_feature_list_;
 };
 
 // Test fixture specifically for tests that interact with the overlay WebUI

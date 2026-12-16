@@ -99,7 +99,8 @@ class GlicWarmingChecksBrowserTest : public GlicWarmingChecksTestBase {
                                  min_required_ram_mb}}},
                               {features::kGlicAnchorEntryPointForOnboardedUsers,
                                {}}},
-        /*disabled_features=*/{});
+        /*disabled_features=*/{
+            features::kGlicColdWarmingUsePerformanceManager});
   }
 
  private:

@@ -21,6 +21,7 @@
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/common/chrome_features.h"
 #include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
@@ -88,7 +89,18 @@ class GlicApiBundleResourceBrowserTestBase : public GlicBrowserTest {
   GlicApiBundleResourceBrowserTestBase(
       std::vector<base::test::FeatureRef> enabled_features,
       std::vector<base::test::FeatureRef> disabled_features) {
-    feature_list_.InitWithFeatures(enabled_features, disabled_features);
+    std::vector<base::test::FeatureRefAndParams> enabled_with_params;
+    enabled_with_params.reserve(enabled_features.size() + 1);
+    for (const auto& feature : enabled_features) {
+      enabled_with_params.emplace_back(*feature, base::FieldTrialParams{});
+    }
+    // Disable background warming backfill so request-counting and V8 code cache
+    // tests observe only explicitly opened guest loads.
+    enabled_with_params.push_back(
+        {features::kGlicWebContentsWarming,
+         {{features::kGlicWebContentsWarmingDelay.name, "7d"}}});
+    feature_list_.InitWithFeaturesAndParameters(enabled_with_params,
+                                                disabled_features);
     GetGlicHttpsTestServer()->SetCertHostnames(
         {"login.corp.google.com", "127.0.0.1"});
   }

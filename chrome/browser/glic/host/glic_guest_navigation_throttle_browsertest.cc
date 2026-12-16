@@ -183,7 +183,13 @@ class GlicGeicRequestHandlerBrowserTestBase : public GlicBrowserTest {
       std::vector<std::string> mapped_hostnames)
       : mapped_hostnames_(std::move(mapped_hostnames)) {
     scoped_feature_list_.InitWithFeaturesAndParameters(
-        {{features::kGeic, {{features::kGeicGuestURL.name, guest_url}}}}, {});
+        /*enabled_features=*/
+        {{features::kGeic, {{features::kGeicGuestURL.name, guest_url}}},
+         // Disable background warming backfill so request-counting tests
+         // observe only the active guest navigation.
+         {features::kGlicWebContentsWarming,
+          {{features::kGlicWebContentsWarmingDelay.name, "7d"}}}},
+        /*disabled_features=*/{});
     std::vector<std::string> cert_hostnames = mapped_hostnames_;
     cert_hostnames.emplace_back("127.0.0.1");
     embedded_https_test_server().SetCertHostnames(cert_hostnames);

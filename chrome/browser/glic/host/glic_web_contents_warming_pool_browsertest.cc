@@ -65,7 +65,11 @@ class GlicWarmingPoolBrowserTest
         {features::kGlicWebContentsWarming,
          {{"glic-web-contents-warming-delay", "100ms"}}},
     };
-    scoped_feature_list_.InitWithFeaturesAndParameters(enabled_features, {});
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        enabled_features,
+        /*disabled_features=*/{
+            features::kGlicBackfillWarmingUsePerformanceManager,
+            features::kGlicColdWarmingUsePerformanceManager});
   }
 
   GlicWebContentsWarmingPool& pool() {
@@ -116,6 +120,46 @@ IN_PROC_BROWSER_TEST_F(GlicWarmingPoolBrowserTest, MAYBE_BackfillWarming) {
   // Verify that it waited approximately the configured 100ms.
   EXPECT_GE(elapsed,
             base::Milliseconds(90));  // Allow slight scheduling leeway.
+}
+
+class GlicWarmingPoolPerformanceManagerBrowserTest
+    : public GlicBrowserTestMixin<PlatformBrowserTest> {
+ public:
+  GlicWarmingPoolPerformanceManagerBrowserTest() {
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        /*enabled_features=*/
+        {{features::kGlicWebContentsWarming,
+          {{features::kGlicWebContentsWarmingDelay.name, "1h"}}},
+         {features::kGlicBackfillWarmingUsePerformanceManager, {}}},
+        /*disabled_features=*/{features::kGlicWarming});
+  }
+
+  GlicWebContentsWarmingPool& pool() {
+    return coordinator().GetWebContentsWarmingPoolForTesting();
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicWarmingPoolPerformanceManagerBrowserTest,
+                       BackfillWarmingTriggersWhenIdle) {
+  ASSERT_TRUE(pool().MaybeStartWarming(GlicWarmingTrigger::kStartup));
+  ASSERT_TRUE(
+      RunUntil([this]() { return pool().HasWarmedContainerForTesting(); },
+               "Wait for initial cold warming"));
+
+  // Taking the container drains the pool and schedules backfill via Performance
+  // Manager, which triggers when the browser becomes idle rather than waiting
+  // for the 1h fallback delay.
+  std::unique_ptr<GlicWebContentsManager> container = pool().TakeContainer();
+  EXPECT_TRUE(container);
+  EXPECT_FALSE(pool().HasWarmedContainerForTesting());
+
+  EXPECT_TRUE(
+      RunUntil([this]() { return pool().HasWarmedContainerForTesting(); },
+               "Wait for Performance Manager backfill warming"));
+  EXPECT_FALSE(pool().GetBackfillSchedulerForTesting().IsScheduled());
 }
 
 // Test fixture for verifying that a warmed container can properly load the
