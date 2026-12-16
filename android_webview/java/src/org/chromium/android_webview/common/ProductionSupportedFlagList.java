@@ -663,10 +663,6 @@ public final class ProductionSupportedFlagList {
                 "When enabled, cookies are loaded early on preconnect requests."),
         Flag.baseFeature("EnableCustomInputStreamBufferSize"),
         Flag.baseFeature(
-                NetFeatures.ENABLE_ERROR_CODE_PROPAGATION_FOR_PRECONNECT,
-                "Enables propagating error codes from preconnect ConnectJob attempts to "
-                        + "HttpStreamFactory::Job."),
-        Flag.baseFeature(
                 "EnableHangWatcher", "Controls whether hooks for hang detection are active"),
         Flag.baseFeature(
                 NetFeatures.ENABLE_INTERMEDIATE_DNS_RESULTS,
