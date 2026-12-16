@@ -145,6 +145,7 @@ class FakeScriptedActorTaskUiModel : public ActorTaskUiModel {
   void Pause(TaskUiId id) override;
   void TakeOver(TaskUiId id) override;
   void Resume(TaskUiId id) override;
+  void FocusTab(TaskUiId id) override;
 
  private:
   // Per-task playback state for an active `TaskScript`.

@@ -64,6 +64,7 @@ class ActorTaskUiModelImpl : public ActorTaskUiModel {
   void Pause(TaskUiId id) override;
   void TakeOver(TaskUiId id) override;
   void Resume(TaskUiId id) override;
+  void FocusTab(TaskUiId id) override;
 
  private:
   // Called by `ActorKeyedService` on every state change of every task,
@@ -95,6 +96,9 @@ class ActorTaskUiModelImpl : public ActorTaskUiModel {
   void RunTakeOver(TaskId actor_task_id,
                    const ActorTask& task,
                    ActorSurfaceHandle actor_surface_handle);
+  // Selects `id`'s acting tab and raises its window without changing task
+  // state.
+  void RunFocusTab(TaskUiId id);
 
   // Per-task metrics state tracked alongside `tasks_`.
   struct TaskMetricsState {

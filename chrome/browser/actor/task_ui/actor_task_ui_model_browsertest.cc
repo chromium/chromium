@@ -233,6 +233,39 @@ IN_PROC_BROWSER_TEST_F(ActorTaskUiModelBrowserTest,
   EXPECT_EQ(task_view->worklog[0].text, "Updated while panel closed");
 }
 
+IN_PROC_BROWSER_TEST_F(ActorTaskUiModelBrowserTest,
+                       FocusTabFocusesBackgroundActingTabWithoutTakingOver) {
+  tabs::TabInterface& acting_tab = OpenSecondTab();
+  const auto [task_id, ui_id] = StartRunningTaskOnTab(acting_tab);
+
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  ASSERT_EQ(tab_strip->GetActiveTab(), &acting_tab);
+
+  // Switch away so the acting tab is in the background.
+  tab_strip->ActivateTabAt(0);
+  ASSERT_NE(tab_strip->GetActiveTab(), &acting_tab);
+
+  GetUiModel().FocusTab(ui_id);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return tab_strip->GetActiveTab() == &acting_tab; }));
+
+  ActorTask* task = GetActorService().GetTask(task_id);
+  ASSERT_NE(task, nullptr);
+  EXPECT_EQ(task->GetState(), ActorTask::State::kActing);
+  EXPECT_FALSE(task->IsTakenOver());
+
+  // Focusing the tab still works after the task completes.
+  GetActorService().StopTask(task_id, ActorTask::StoppedReason::kTaskComplete);
+  ASSERT_EQ(GetUiModel().GetTask(ui_id)->lifecycle, Lifecycle::kSucceeded);
+
+  tab_strip->ActivateTabAt(0);
+  ASSERT_NE(tab_strip->GetActiveTab(), &acting_tab);
+
+  GetUiModel().FocusTab(ui_id);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return tab_strip->GetActiveTab() == &acting_tab; }));
+}
+
 }  // namespace
 
 }  // namespace actor

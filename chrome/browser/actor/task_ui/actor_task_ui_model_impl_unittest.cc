@@ -1212,5 +1212,69 @@ TEST_F(ActorTaskUiModelImplTest, RecordsControlsAndTaskOutcomes) {
   histograms.ExpectBucketCount("Actor.TaskUi.TaskWasStopped", false, 5);
 }
 
+TEST_F(ActorTaskUiModelImplTest, FocusTabActivatesTabAndRaisesWindow) {
+  ActorTask& task = CreateRunningTask();
+  tabs::MockTabInterface& tab = AddTab(task);
+  MockTabWindow mock_window(tab);
+  const TaskUiId id = TaskViewOf(task.id()).id;
+
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(mock_window.tab_list, ActivateTab(tab.GetHandle()));
+    EXPECT_CALL(mock_window.base_window, Activate());
+  }
+  model().FocusTab(id);
+  RunPostedTasks();
+  EXPECT_EQ(task.GetState(), State::kReflecting);
+  EXPECT_FALSE(task.IsTakenOver());
+
+  // Still focuses the last-acted tab after the task finishes.
+  service().StopTask(task.id(), ActorTask::StoppedReason::kTaskComplete);
+  ASSERT_EQ(model().GetTask(id)->lifecycle, Lifecycle::kSucceeded);
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(mock_window.tab_list, ActivateTab(tab.GetHandle()));
+    EXPECT_CALL(mock_window.base_window, Activate());
+  }
+  model().FocusTab(id);
+  RunPostedTasks();
+}
+
+TEST_F(ActorTaskUiModelImplTest, FocusTabNoOpForHeadlessAndUnknownTask) {
+  auto allow_headless = SetSupportsHeadlessSurfaceCreationForTesting(true);
+  ActorTaskOptions options;
+  options.execution_mode = proto::TargetSurface::HEADLESS;
+  ActorTask& task =
+      CreateTask(TaskSourceInfo::Client::kBrowserActuator, std::move(options));
+  task.SetState(State::kReflecting);
+  const TaskUiId id = TaskViewOf(task.id()).id;
+  ASSERT_EQ(TaskViewOf(task.id()).actor_surface_handle.GetTabHandle().Get(),
+            nullptr);
+
+  model().FocusTab(id);
+  model().FocusTab(TaskUiId(99999));
+  RunPostedTasks();
+  EXPECT_EQ(task.GetState(), State::kReflecting);
+  EXPECT_FALSE(task.IsTakenOver());
+}
+
+TEST_F(ActorTaskUiModelImplTest,
+       FocusTabRefreshesViewWhenTabClosesBeforeRunning) {
+  ActorTask& task = CreateRunningTask();
+  tabs::MockTabInterface& tab = AddTab(task);
+  MockTabWindow mock_window(tab);
+  const TaskUiId id = TaskViewOf(task.id()).id;
+
+  EXPECT_CALL(mock_window.tab_list, ActivateTab).Times(0);
+  EXPECT_CALL(mock_window.base_window, Activate()).Times(0);
+
+  const size_t update_count = observer_.updated.size();
+  model().FocusTab(id);
+  tabs_.clear();
+  RunPostedTasks();
+  EXPECT_EQ(observer_.updated.size(), update_count + 1);
+  EXPECT_FALSE(model().GetTask(id)->allowed_controls.Has(Control::kTakeOver));
+}
+
 }  // namespace
 }  // namespace actor

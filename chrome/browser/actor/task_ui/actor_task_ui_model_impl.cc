@@ -16,6 +16,7 @@
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
+#include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
@@ -267,6 +268,18 @@ void ActorTaskUiModelImpl::Resume(TaskUiId id) {
   PostControl(id, Control::kResume);
 }
 
+void ActorTaskUiModelImpl::FocusTab(TaskUiId id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!tasks_.contains(id)) {
+    return;
+  }
+  // Posted so that a surface can call `FocusTab()` from an observer method
+  // without tab/window activation re-entering model notifications.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&ActorTaskUiModelImpl::RunFocusTab,
+                                weak_ptr_factory_.GetWeakPtr(), id));
+}
+
 void ActorTaskUiModelImpl::OnTaskStateChanged(ActorTask& task) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!SupportsTaskType(task)) {
@@ -491,6 +504,30 @@ void ActorTaskUiModelImpl::RunTakeOver(
     return;
   }
   refreshed_task->TakeOver(actor_surface_handle.GetTabHandle());
+}
+
+void ActorTaskUiModelImpl::RunFocusTab(TaskUiId id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tasks_.find(id);
+  if (it == tasks_.end()) {
+    return;
+  }
+  ActorSurfaceHandle actor_surface_handle = it->second.actor_surface_handle;
+  if (it->second.actor_task_id.has_value()) {
+    if (ActorTask* task = service_->GetTask(*it->second.actor_task_id)) {
+      auto [task_view, changed] = CreateOrUpdateTaskView(*task);
+      actor_surface_handle = task_view->actor_surface_handle;
+      if (changed) {
+        base::WeakPtr<ActorTaskUiModelImpl> weak_this =
+            weak_ptr_factory_.GetWeakPtr();
+        NotifyTaskUpdated(*task_view);
+        if (!weak_this) {
+          return;
+        }
+      }
+    }
+  }
+  ActivateTab(actor_surface_handle);
 }
 
 }  // namespace actor

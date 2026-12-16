@@ -202,6 +202,13 @@ class ActorTaskUiModel {
   // Hands control back to the task after `kPaused`, `kNeedsUser`, or
   // `kUserInControl`.
   virtual void Resume(TaskUiId id) = 0;
+
+  // Selects the task's acting tab and brings its window to the front, without
+  // pausing or taking over the task. Works for finished tasks while their tab
+  // is still open. Does nothing when the task is unknown, has no live tab
+  // (such as a headless task, which requires `TakeOver()`), or its tab is not
+  // in a window's tab list.
+  virtual void FocusTab(TaskUiId id) = 0;
 };
 
 }  // namespace actor

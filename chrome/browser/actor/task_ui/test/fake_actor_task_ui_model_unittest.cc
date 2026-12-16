@@ -357,5 +357,23 @@ TEST_F(FakeActorTaskUiModelTest, DestroyModelInsideObserverCallbackIsSafe) {
   EXPECT_TRUE(second_observer.updated.empty());
 }
 
+TEST_F(FakeActorTaskUiModelTest,
+       FocusTabRecordsCallCountWithoutChangingLifecycle) {
+  FakeActorTaskUiModel model;
+  TaskView task;
+  task.lifecycle = Lifecycle::kRunning;
+  task.allowed_controls =
+      FakeActorTaskUiModel::DefaultControlsForLifecycle(Lifecycle::kRunning);
+  const TaskUiId id = model.AddTask(std::move(task));
+
+  EXPECT_EQ(model.focus_tab_call_count(id), 0);
+  model.FocusTab(id);
+  model.FocusTab(id);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  EXPECT_EQ(model.focus_tab_call_count(id), 2);
+  EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kRunning);
+}
+
 }  // namespace
 }  // namespace actor

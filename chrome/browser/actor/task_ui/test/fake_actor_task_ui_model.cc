@@ -129,6 +129,11 @@ void FakeActorTaskUiModel::Resume(TaskUiId id) {
   ScheduleControl(id, Control::kResume);
 }
 
+void FakeActorTaskUiModel::FocusTab(TaskUiId id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  ++control_counts_[id].focus_tab;
+}
+
 ActorTaskUiModel::TaskUiId FakeActorTaskUiModel::AddTask(TaskView task) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (task.id.is_null()) {
@@ -235,6 +240,12 @@ int FakeActorTaskUiModel::resume_call_count(TaskUiId id) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto it = control_counts_.find(id);
   return it == control_counts_.end() ? 0 : it->second.resume;
+}
+
+int FakeActorTaskUiModel::focus_tab_call_count(TaskUiId id) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = control_counts_.find(id);
+  return it == control_counts_.end() ? 0 : it->second.focus_tab;
 }
 
 void FakeActorTaskUiModel::ScheduleControl(TaskUiId id, Control control) {

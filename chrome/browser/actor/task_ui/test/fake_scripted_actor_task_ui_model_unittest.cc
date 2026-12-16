@@ -481,5 +481,18 @@ TEST_F(FakeScriptedActorTaskUiModelTest, AllNamedScenariosRunToTerminalStates) {
   }
 }
 
+TEST_F(FakeScriptedActorTaskUiModelTest, FocusTabDoesNotSuspendScriptPlayback) {
+  FakeScriptedActorTaskUiModel model;
+  ASSERT_TRUE(model.StartNamedScenario("success"));
+  ASSERT_EQ(model.GetTasks().size(), 1u);
+  const TaskUiId id = model.GetTasks()[0].id;
+
+  model.FocusTab(id);
+  task_environment_.FastForwardBy(base::Seconds(10));
+
+  ASSERT_TRUE(model.GetTask(id).has_value());
+  EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kSucceeded);
+}
+
 }  // namespace
 }  // namespace actor

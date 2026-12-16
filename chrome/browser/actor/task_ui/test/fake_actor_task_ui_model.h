@@ -58,6 +58,7 @@ class FakeActorTaskUiModel : public ActorTaskUiModel {
   void Pause(TaskUiId id) override;
   void TakeOver(TaskUiId id) override;
   void Resume(TaskUiId id) override;
+  void FocusTab(TaskUiId id) override;
 
   // Manual test mutators. Each one updates state, clears `user_request` unless
   // `lifecycle == Lifecycle::kNeedsUser`, and notifies observers synchronously.
@@ -94,15 +95,17 @@ class FakeActorTaskUiModel : public ActorTaskUiModel {
   int pause_call_count(TaskUiId id) const;
   int take_over_call_count(TaskUiId id) const;
   int resume_call_count(TaskUiId id) const;
+  int focus_tab_call_count(TaskUiId id) const;
 
  private:
-  // Per-task invocation counts for the four control methods, kept for test
-  // inspection even after a task is removed.
+  // Per-task invocation counts for control and navigation methods, kept for
+  // test inspection even after a task is removed.
   struct ControlCounts {
     int stop = 0;
     int pause = 0;
     int take_over = 0;
     int resume = 0;
+    int focus_tab = 0;
   };
 
   void ScheduleControl(TaskUiId id, Control control);

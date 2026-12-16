@@ -453,6 +453,11 @@ void FakeScriptedActorTaskUiModel::Resume(TaskUiId id) {
   ScheduleControl(id, Control::kResume);
 }
 
+void FakeScriptedActorTaskUiModel::FocusTab(TaskUiId id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  fake_.FocusTab(id);
+}
+
 void FakeScriptedActorTaskUiModel::BeginScenario(Scenario scenario) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   base::WeakPtr<FakeScriptedActorTaskUiModel> weak_self =
