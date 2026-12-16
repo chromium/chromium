@@ -6,6 +6,7 @@
 #define CHROMECAST_MEDIA_CMA_PIPELINE_MEDIA_PIPELINE_IMPL_H_
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/memory/weak_ptr.h"
@@ -99,6 +100,7 @@ class MediaPipelineImpl {
   // Cached here because CMA pipeline backend does not support rate == 0,
   // which is emulated by pausing the backend.
   float playback_rate_;
+  std::optional<float> pending_volume_;
 
   // Since av pipeline still need to access device components in their
   // destructor, it's important to delete them first.

@@ -24,8 +24,9 @@ void VideoDecoderDesktop::Stop() {
 }
 
 void VideoDecoderDesktop::SetPlaybackRate(float rate) {
-  CHECK(sink_, base::NotFatalUntil::M163);
-  sink_->SetPlaybackRate(rate);
+  if (sink_) {
+    sink_->SetPlaybackRate(rate);
+  }
 }
 
 base::TimeDelta VideoDecoderDesktop::GetCurrentPts() {

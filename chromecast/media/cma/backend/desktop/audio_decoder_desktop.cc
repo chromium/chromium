@@ -24,8 +24,9 @@ void AudioDecoderDesktop::Stop() {
 }
 
 void AudioDecoderDesktop::SetPlaybackRate(float rate) {
-  CHECK(sink_, base::NotFatalUntil::M163);
-  sink_->SetPlaybackRate(rate);
+  if (sink_) {
+    sink_->SetPlaybackRate(rate);
+  }
 }
 
 base::TimeDelta AudioDecoderDesktop::GetCurrentPts() {

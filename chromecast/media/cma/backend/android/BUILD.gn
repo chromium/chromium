@@ -80,6 +80,7 @@ test("cast_android_cma_backend_unittests") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "audio_decoder_android_unittest.cc",
     "audio_sink_android_audiotrack_impl_unittest.cc",
     "volume_cache_test.cc",
   ]
@@ -89,9 +90,11 @@ source_set("unit_tests") {
     "//base",
     "//base/test:run_all_unittests",
     "//base/test:test_support",
+    "//chromecast/base",
     "//chromecast/media/api",
     "//chromecast/media/cma/base",
     "//chromecast/public",
+    "//chromecast/public/media",
     "//media",
     "//testing/gtest",
   ]

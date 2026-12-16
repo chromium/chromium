@@ -162,7 +162,10 @@ void AudioDecoderAndroid::Stop() {
 bool AudioDecoderAndroid::Pause() {
   LOG(INFO) << __func__ << ":";
   TRACE_FUNCTION_ENTRY0();
-  CHECK(sink_, base::NotFatalUntil::M163);
+  if (!sink_) {
+    LOG(ERROR) << __func__ << ": sink_ is null";
+    return false;
+  }
   sink_->SetPaused(true);
   return true;
 }
@@ -170,7 +173,10 @@ bool AudioDecoderAndroid::Pause() {
 bool AudioDecoderAndroid::Resume() {
   LOG(INFO) << __func__ << ":";
   TRACE_FUNCTION_ENTRY0();
-  CHECK(sink_, base::NotFatalUntil::M163);
+  if (!sink_) {
+    LOG(ERROR) << __func__ << ": sink_ is null";
+    return false;
+  }
   sink_->SetPaused(false);
   return true;
 }
@@ -359,8 +365,9 @@ bool AudioDecoderAndroid::SetVolume(float multiplier) {
   TRACE_FUNCTION_ENTRY1(multiplier);
   CHECK(task_runner_->BelongsToCurrentThread(), base::NotFatalUntil::M163);
   volume_multiplier_ = multiplier;
-  if (sink_)
+  if (sink_) {
     sink_->SetStreamVolumeMultiplier(volume_multiplier_);
+  }
   return true;
 }
 
@@ -713,8 +720,9 @@ void AudioDecoderAndroid::PushMorePcm() {
 void AudioDecoderAndroid::OnSinkError(SinkError error) {
   TRACE_FUNCTION_ENTRY0();
   CHECK(task_runner_->BelongsToCurrentThread(), base::NotFatalUntil::M163);
-  if (error != SinkError::kInputIgnored)
+  if (error != SinkError::kInputIgnored) {
     LOG(ERROR) << "Sink error occurred.";
+  }
   sink_error_ = true;
   delegate_->OnDecoderError();
 }

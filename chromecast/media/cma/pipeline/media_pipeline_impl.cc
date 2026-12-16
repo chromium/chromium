@@ -174,8 +174,13 @@ void MediaPipelineImpl::SetCdm(CastCdmContext* cdm_context) {
   }
   audio_pipeline_ =
       std::make_unique<AudioPipelineImpl>(audio_decoder_, std::move(client));
-  if (cdm_context_)
+  if (cdm_context_) {
     audio_pipeline_->SetCdm(cdm_context_);
+  }
+  if (pending_volume_.has_value()) {
+    audio_pipeline_->SetVolume(*pending_volume_);
+    pending_volume_.reset();
+  }
   ::media::PipelineStatus status =
       audio_pipeline_->Initialize(config, std::move(frame_provider));
 
@@ -258,9 +263,14 @@ void MediaPipelineImpl::StartPlayingFrom(base::TimeDelta time) {
 
   // Setup the audio and video pipeline for the new timeline.
   if (audio_pipeline_) {
+    if (pending_volume_.has_value()) {
+      audio_pipeline_->SetVolume(*pending_volume_);
+      pending_volume_.reset();
+    }
     scoped_refptr<BufferingState> buffering_state;
-    if (buffering_controller_)
+    if (buffering_controller_) {
       buffering_state = buffering_controller_->AddStream("audio");
+    }
     if (!audio_pipeline_->StartPlayingFrom(time, buffering_state)) {
       OnError(::media::PIPELINE_ERROR_ABORT);
       return;
@@ -268,8 +278,9 @@ void MediaPipelineImpl::StartPlayingFrom(base::TimeDelta time) {
   }
   if (video_pipeline_) {
     scoped_refptr<BufferingState> buffering_state;
-    if (buffering_controller_)
+    if (buffering_controller_) {
       buffering_state = buffering_controller_->AddStream("video");
+    }
     if (!video_pipeline_->StartPlayingFrom(time, buffering_state)) {
       OnError(::media::PIPELINE_ERROR_ABORT);
       return;
@@ -314,12 +325,16 @@ void MediaPipelineImpl::SetPlaybackRate(double rate) {
   CHECK(thread_checker_.CalledOnValidThread(), base::NotFatalUntil::M163);
 
   playback_rate_ = rate;
+  if (pending_flush_task_) {
+    return;
+  }
   if ((backend_state_ != BACKEND_STATE_PLAYING) &&
       (backend_state_ != BACKEND_STATE_PAUSED)) {
     return;
   }
-  if (buffering_controller_ && buffering_controller_->IsBuffering())
+  if (buffering_controller_ && buffering_controller_->IsBuffering()) {
     return;
+  }
 
   if (rate != 0.0f) {
     media_pipeline_backend_->SetPlaybackRate(rate);
@@ -343,8 +358,12 @@ void MediaPipelineImpl::SetPlaybackRate(double rate) {
 void MediaPipelineImpl::SetVolume(float volume) {
   LOG(INFO) << __FUNCTION__ << " vol=" << volume;
   CHECK(thread_checker_.CalledOnValidThread(), base::NotFatalUntil::M163);
-  if (audio_pipeline_)
-    audio_pipeline_->SetVolume(volume);
+  if (pending_flush_task_ || !audio_pipeline_) {
+    pending_volume_ = volume;
+    return;
+  }
+  pending_volume_.reset();
+  audio_pipeline_->SetVolume(volume);
 }
 
 base::TimeDelta MediaPipelineImpl::GetMediaTime() const {
