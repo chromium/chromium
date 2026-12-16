@@ -18,4 +18,7 @@ specific_include_rules = {
     "+chrome/browser/performance_manager/policies/cannot_discard_reason.h",
     "+chrome/browser/performance_manager/policies/discard_eligibility_policy.h",
   ],
+  "xslt_policy_browsertest\\.cc$": [
+    "+third_party/blink/public/strings/grit/blink_strings.h",
+  ],
 }

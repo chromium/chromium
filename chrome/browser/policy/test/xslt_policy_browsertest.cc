@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string>
 #include <tuple>
 
 #include "base/strings/strcat.h"
@@ -13,6 +14,8 @@
 #include "content/public/test/test_utils.h"
 #include "content/public/test/url_loader_interceptor.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/strings/grit/blink_strings.h"
+#include "ui/base/l10n/l10n_util.h"
 
 namespace policy {
 
@@ -208,8 +211,12 @@ IN_PROC_BROWSER_TEST_P(XSLTPolicyBrowserTest, PolicyIsFollowed) {
         (policy_val != Policy::kTrue) && !origin_trial_present;
     content::DOMMessageQueue banner_queue(
         chrome_test_utils::GetActiveWebContents(this));
+    const std::u16string expected_banner_text = l10n_util::GetStringFUTF16(
+        IDS_XSLT_DEPRECATION_BANNER_TEXT,
+        l10n_util::GetStringUTF16(IDS_XSLT_DEPRECATION_BANNER_REMOVAL_LINK),
+        l10n_util::GetStringUTF16(IDS_XSLT_DEPRECATION_BANNER_EXTENSION_LINK));
     content::ExecuteScriptAsync(chrome_test_utils::GetActiveWebContents(this),
-                                R"(
+                                content::JsReplace(R"(
           const iframe = document.createElement('iframe');
           iframe.onload = () => {
             // Give time for the XSLT commit navigation to settle.
@@ -218,13 +225,14 @@ IN_PROC_BROWSER_TEST_P(XSLTPolicyBrowserTest, PolicyIsFollowed) {
               const banner =
                   doc ? doc.querySelector('xslt-warning-banner') : null;
               const hasBanner = banner && banner.shadowRoot &&
-                  banner.shadowRoot.textContent.includes('This site uses XSLT');
+                  banner.shadowRoot.textContent.includes($1);
               window.domAutomationController.send(Boolean(hasBanner));
             }));
           };
           iframe.src = 'xslt.xml';
           document.body.appendChild(iframe);
-        )");
+        )",
+                                                   expected_banner_text));
     std::string banner_message;
     EXPECT_TRUE(banner_queue.WaitForMessage(&banner_message));
     EXPECT_EQ(banner_message == "true", expected_banner);
