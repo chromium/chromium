@@ -24,6 +24,7 @@ source_set("android_browsertests_filters") {
     "//testing/buildbot/filters/android.desktop.emulator_15.android_browsertests.filter",
     "//testing/buildbot/filters/android.desktop.emulator_17.android_browsertests.filter",
     "//testing/buildbot/filters/android.emulator_10.android_browsertests.filter",
+    "//testing/buildbot/filters/android.emulator_14_automotive_landscape.android_browsertests.filter",
     "//testing/buildbot/filters/android.phone.android_browsertests.filter",
   ]
 }
@@ -150,6 +151,7 @@ source_set("components_unittests_filters") {
   testonly = true
 
   data = [
+    "//testing/buildbot/filters/android.emulator_14_automotive_landscape.components_unittests.filter",
     "//testing/buildbot/filters/android.mte.components_unittests.filter",
     "//testing/buildbot/filters/fuchsia.debug.components_unittests.filter",
     "//testing/buildbot/filters/openscreen.components_unittests.filter",
@@ -217,6 +219,7 @@ source_set("content_browsertests_filters") {
     "//testing/buildbot/filters/android.emulator_12l.content_browsertests.filter",
     "//testing/buildbot/filters/android.emulator_13.content_browsertests.filter",
     "//testing/buildbot/filters/android.emulator_14.content_browsertests.filter",
+    "//testing/buildbot/filters/android.emulator_14_automotive_landscape.content_browsertests.filter",
     "//testing/buildbot/filters/android.emulator_15.content_browsertests.filter",
     "//testing/buildbot/filters/android.emulator_15_tablet.content_browsertests.filter",
     "//testing/buildbot/filters/android.emulator_16.content_browsertests.filter",
@@ -465,6 +468,7 @@ source_set("unit_tests_filters") {
     "//testing/buildbot/filters/android.asan.unit_tests.filter",
     "//testing/buildbot/filters/android.desktop.emulator_15.unit_tests.filter",
     "//testing/buildbot/filters/android.emulator_14_15_16.unit_tests.filter",
+    "//testing/buildbot/filters/android.emulator_14_automotive_landscape.unit_tests.filter",
     "//testing/buildbot/filters/ozone-linux.unit_tests_wayland.filter",
     "//testing/buildbot/filters/android.device_14_tablet.unit_tests.filter",
   ]
