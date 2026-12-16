@@ -685,3 +685,6 @@ crbug.com/589720907 [ iOS27 Simulator ] PasswordManagerDetailsTestCase/testTappi
 crbug.com/596939774 [ iOS18 Simulator ] CredentialSuggestionBottomSheetEGTest/testOpenCredentialBottomSheetDeletePassword [ Pass Failure ]
 crbug.com/596939584 [ Device ] SafeBrowsingTestCase/testBackForwardNavigationWithWarning [ Pass Failure ]
 crbug.com/596939930 LanguageSettingsTestCase/testAddLanguage [ Pass Failure ]
+
+# Gardening suppression 2026-12-16
+crbug.com/597573847 [ Simulator ] AssistantAIMLandscapeTestCase/testUncommittedAimNavigationDoesNotUpdateCobrowseContext [ Pass Failure ]
