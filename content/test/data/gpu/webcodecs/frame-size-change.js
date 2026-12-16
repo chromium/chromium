@@ -76,7 +76,7 @@ async function main(arg) {
     const encoder_config = {
       ...param,
       codec: arg.codec,
-      acceleration: 'prefer-hardware',
+      hardwareAcceleration: 'prefer-hardware',
     };
 
     let supported = false;

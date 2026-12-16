@@ -128,12 +128,6 @@ crbug.com/558993697 [ android android-pixel-11-pro-xl ] WebCodecs_EncodingRateCo
 # point. This is for things like tests that fail in a way that negatively and
 # significantly impacts other tests, e.g. killing the test device.
 
-# D3d12 Video Encoder doesn't work on Win10
-crbug.com/40275246 [ win10 ] WebCodecs_D3D12_* [ Skip ]
-
-# AMD has drivers bugs that we haven't been able to get fixed yet
-crbug.com/40275246 [ win11 amd ] WebCodecs_D3D12_* [ Skip ]
-
 # Suspected of causing flakes in other tests.
 crbug.com/1311091 WebCodecs_WebRTCPeerConnection_* [ Skip ]
 
