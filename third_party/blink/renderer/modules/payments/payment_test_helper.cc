@@ -11,8 +11,13 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_payment_details_modifier.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_payment_method_data.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/modules/payments/payment_request_update_event.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+#include "v8/include/v8-script.h"
 
 namespace blink {
 namespace {
@@ -261,6 +266,44 @@ BuildSecurePaymentConfirmationMethodDataForTest(const V8TestingScope& scope) {
       scope.GetIsolate(), spc_request->ToV8(scope.GetScriptState())));
 
   return method_data;
+}
+
+UpdateWithListener::UpdateWithListener(ScriptState* script_state)
+    : script_state_(script_state) {}
+
+void UpdateWithListener::Invoke(ExecutionContext*, Event* event) {
+  ScriptState::Scope scope(script_state_);
+  resolver_ = MakeGarbageCollected<ScriptPromiseResolver<PaymentDetailsUpdate>>(
+      script_state_);
+  static_cast<PaymentRequestUpdateEvent*>(event)->updateWith(
+      script_state_, resolver_->Promise(), ASSERT_NO_EXCEPTION);
+}
+
+void UpdateWithListener::Trace(Visitor* visitor) const {
+  visitor->Trace(script_state_);
+  visitor->Trace(resolver_);
+  NativeEventListener::Trace(visitor);
+}
+
+v8::Local<v8::Value> EvalInScriptState(ScriptState* script_state,
+                                       const StringView& source) {
+  ScriptState::EscapableScope scope(script_state);
+  v8::Isolate* isolate = script_state->GetIsolate();
+  v8::Local<v8::Context> context = script_state->GetContext();
+  v8::Local<v8::Script> script =
+      v8::Script::Compile(context, V8String(isolate, source)).ToLocalChecked();
+  return scope.Escape(script->Run(context).ToLocalChecked());
+}
+
+PaymentDetailsUpdate* BuildModifierDataUpdate(v8::Isolate* isolate,
+                                              const String& supported_method,
+                                              v8::Local<v8::Object> data) {
+  PaymentDetailsModifier* modifier = PaymentDetailsModifier::Create();
+  modifier->setSupportedMethod(supported_method);
+  modifier->setData(ScriptObject(isolate, data));
+  PaymentDetailsUpdate* update = PaymentDetailsUpdate::Create();
+  update->setModifiers({modifier});
+  return update;
 }
 
 }  // namespace blink

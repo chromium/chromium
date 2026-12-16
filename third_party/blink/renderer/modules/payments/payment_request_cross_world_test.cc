@@ -18,17 +18,14 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_microtasks_scope.h"
-#include "third_party/blink/renderer/bindings/modules/v8/v8_payment_details_modifier.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_payment_details_update.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_payment_response.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_payment_validation_errors.h"
-#include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/modules/payments/payment_request.h"
-#include "third_party/blink/renderer/modules/payments/payment_request_update_event.h"
 #include "third_party/blink/renderer/modules/payments/payment_response.h"
 #include "third_party/blink/renderer/modules/payments/payment_test_helper.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
@@ -37,12 +34,10 @@
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
-#include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
-#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "v8/include/v8.h"
 
@@ -60,16 +55,6 @@ ScriptState* CreateIsolatedWorldScriptState(LocalFrame& frame) {
   // ScriptState.
   frame.GetWindowProxy(*isolated_world);
   return ToScriptState(&frame, *isolated_world);
-}
-
-v8::Local<v8::Value> EvalInScriptState(ScriptState* script_state,
-                                       const StringView& source) {
-  ScriptState::EscapableScope scope(script_state);
-  v8::Isolate* isolate = script_state->GetIsolate();
-  v8::Local<v8::Context> context = script_state->GetContext();
-  v8::Local<v8::Script> script =
-      v8::Script::Compile(context, V8String(isolate, source)).ToLocalChecked();
-  return scope.Escape(script->Run(context).ToLocalChecked());
 }
 
 // Returns success iff `value` is a TypeError created in `script_state`'s world
@@ -138,52 +123,10 @@ testing::AssertionResult IsTypeErrorFromWorld(v8::Local<v8::Value> value,
          << "value is a TypeError from the given world";
 }
 
-// Event listener that responds to PaymentRequestUpdateEvent by calling
-// updateWith() in `script_state_`, and exposes the underlying promise resolver
-// so that tests can settle the update promise on demand.
-class UpdateWithListener final : public NativeEventListener {
- public:
-  explicit UpdateWithListener(ScriptState* script_state)
-      : script_state_(script_state) {}
-
-  ScriptPromiseResolver<PaymentDetailsUpdate>* Resolver() { return resolver_; }
-
-  // NativeEventListener:
-  void Invoke(ExecutionContext*, Event* event) override {
-    ScriptState::Scope scope(script_state_);
-    resolver_ =
-        MakeGarbageCollected<ScriptPromiseResolver<PaymentDetailsUpdate>>(
-            script_state_);
-    static_cast<PaymentRequestUpdateEvent*>(event)->updateWith(
-        script_state_, resolver_->Promise(), ASSERT_NO_EXCEPTION);
-  }
-
-  void Trace(Visitor* visitor) const override {
-    visitor->Trace(script_state_);
-    visitor->Trace(resolver_);
-    NativeEventListener::Trace(visitor);
-  }
-
- private:
-  Member<ScriptState> script_state_;
-  Member<ScriptPromiseResolver<PaymentDetailsUpdate>> resolver_;
-};
-
 PaymentDetailsUpdate* BuildNegativeTotalUpdate() {
   return BuildPaymentDetailsUpdateForTest(kPaymentTestDetailTotal,
                                           kPaymentTestDataValue,
                                           kPaymentTestOverwriteValue, "-1.00");
-}
-
-PaymentDetailsUpdate* BuildModifierDataUpdate(v8::Isolate* isolate,
-                                              const String& supported_method,
-                                              v8::Local<v8::Object> data) {
-  PaymentDetailsModifier* modifier = PaymentDetailsModifier::Create();
-  modifier->setSupportedMethod(supported_method);
-  modifier->setData(ScriptObject(isolate, data));
-  PaymentDetailsUpdate* update = PaymentDetailsUpdate::Create();
-  update->setModifiers({modifier});
-  return update;
 }
 
 void SimulateShippingAddressChange(PaymentRequest* request) {

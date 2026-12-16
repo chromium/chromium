@@ -8,6 +8,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/mojom/payments/payment_request.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_function.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_payment_details_init.h"
@@ -15,15 +16,23 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_payment_item.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_payment_shipping_option.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_secure_payment_confirmation_request.h"
+#include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
+#include "v8/include/v8-forward.h"
+#include "v8/include/v8-local-handle.h"
 
 namespace blink {
 
+class Event;
+class ExecutionContext;
 class PaymentMethodData;
+class ScriptState;
 class V8TestingScope;
 
 enum PaymentTestDetailToChange {
@@ -111,6 +120,36 @@ SecurePaymentConfirmationRequest* CreateSecurePaymentConfirmationRequest(
 
 HeapVector<Member<PaymentMethodData>>
 BuildSecurePaymentConfirmationMethodDataForTest(const V8TestingScope& scope);
+
+// Event listener that responds to PaymentRequestUpdateEvent by calling
+// updateWith() in `script_state_`, and exposes the underlying promise resolver
+// so that tests can settle the update promise on demand.
+class UpdateWithListener final : public NativeEventListener {
+ public:
+  explicit UpdateWithListener(ScriptState* script_state);
+
+  ScriptPromiseResolver<PaymentDetailsUpdate>* Resolver() { return resolver_; }
+
+  // NativeEventListener:
+  void Invoke(ExecutionContext*, Event* event) override;
+
+  void Trace(Visitor* visitor) const override;
+
+ private:
+  Member<ScriptState> script_state_;
+  Member<ScriptPromiseResolver<PaymentDetailsUpdate>> resolver_;
+};
+
+// Compiles and executes `source` in `script_state`'s realm and returns the
+// resulting V8 value. Crashes if compilation or execution throws.
+v8::Local<v8::Value> EvalInScriptState(ScriptState* script_state,
+                                       const StringView& source);
+
+// Creates a PaymentDetailsUpdate containing a single PaymentDetailsModifier
+// with `supported_method` and live V8 object `data`.
+PaymentDetailsUpdate* BuildModifierDataUpdate(v8::Isolate* isolate,
+                                              const String& supported_method,
+                                              v8::Local<v8::Object> data);
 
 }  // namespace blink
 
