@@ -2582,18 +2582,27 @@ void ContextualSearchboxHandler::UploadTabContext(
 void ContextualSearchboxHandler::ProcessContextAndOpenUrl(
     GURL url,
     const ui::mojom::WindowOpenDisposition disposition) {
-  if (!url.is_valid()) {
+  if (!url.is_valid() || !profile_) {
     return;
   }
 
   auto* contextual_session_handle = GetContextualSessionHandle();
+  if (!contextual_session_handle) {
+    return;
+  }
 
   auto* contextual_session_service =
       ContextualSearchServiceFactory::GetForProfile(profile_);
+  if (!contextual_session_service) {
+    return;
+  }
   std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
       new_contextual_session_handle = contextual_session_service->GetSession(
           contextual_session_handle->session_id(),
           contextual_session_handle->invocation_source());
+  if (!new_contextual_session_handle) {
+    return;
+  }
   new_contextual_session_handle->set_smart_tab_sharing_active(
       IsSmartTabSharingActive());
   new_contextual_session_handle->set_smart_tab_sharing_toggled_since_last_turn(
