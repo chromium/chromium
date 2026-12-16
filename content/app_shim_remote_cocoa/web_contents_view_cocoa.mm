@@ -9,7 +9,6 @@
 #include <utility>
 
 #include "base/check.h"
-#include "base/command_line.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback.h"
@@ -29,7 +28,6 @@
 #include "ui/base/clipboard/custom_data_helper.h"
 #include "ui/base/cocoa/drag_coordinator.h"
 #include "ui/base/dragdrop/drag_drop_types.h"
-#include "ui/base/ui_base_switches.h"
 #include "ui/events/event_utils.h"
 #include "ui/events/platform_event.h"
 #include "ui/gfx/geometry/clamp_float_geometry.h"
@@ -580,15 +578,6 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
 
   if (!_host)
     return;
-
-  // When occlusion is disabled for tests and visibility is `kOccluded`, report
-  // `kVisible` immediately: `WebContentsImpl::UpdateWebContentsVisibility()`
-  // would do the same remap, but only after the 1s delay introduced below.
-  if (visibility == Visibility::kOccluded &&
-      base::CommandLine::ForCurrentProcess()->HasSwitch(
-          switches::kDisableBackgroundingOccludedWindowsForTesting)) {
-    visibility = Visibility::kVisible;
-  }
 
   // When a web contents is marked something other than occluded, we want
   // to act on that right away. For the occluded state, the urgency is
