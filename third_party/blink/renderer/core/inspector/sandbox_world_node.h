@@ -16,6 +16,7 @@
 
 namespace blink {
 
+class AtomicString;
 class ExceptionState;
 class Node;
 class SandboxWorldContext;
@@ -63,17 +64,18 @@ class SandboxWorldNode final : public ScriptWrappable {
   bool matches(const String& selectors, ExceptionState&) const;
   ScriptValue getBoundingClientRect(ScriptState*, ExceptionState&) const;
 
+  // Web IDL named property getter/query/enumerator backed by
+  // SandboxWorldObjectMirror.
+  ScriptValue AnonymousNamedGetter(ScriptState*,
+                                   const AtomicString& name,
+                                   ExceptionState&) const;
+  bool NamedPropertyQuery(const AtomicString& name, ExceptionState&) const;
+  void NamedPropertyEnumerator(Vector<String>& names, ExceptionState&) const;
+
   // Drops the reference to the node. SandboxWorldContext calls this function
   // when the world is destroyed. Each member throws after that point, see
   // CheckWorldIsAlive().
   void Detach();
-
-  // ScriptWrappable:
-  // Makes the wrapper non-extensible. A write to a property that does not
-  // exist, for example `node.innerHTML = ...`, then fails. Without this
-  // step, the write creates a property on the wrapper, and a script reads the
-  // value back as if the DOM changed.
-  v8::Local<v8::Value> Wrap(ScriptState*) override;
 
   void Trace(Visitor*) const override;
 

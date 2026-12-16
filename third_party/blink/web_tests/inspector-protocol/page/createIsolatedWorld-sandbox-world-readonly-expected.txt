@@ -21,12 +21,12 @@ The node has no innerHTML getter and no innerHTML setter:
     }
     return 'no descriptor in the prototype chain';
   })() => "no descriptor in the prototype chain"
-Object.isExtensible(document.querySelector('#target')) => false
+Object.isExtensible(document.querySelector('#target')) => true
 The write fails:
-Strict mode script result: exception: TypeError: Cannot add property innerHTML, object is not extensible
+Strict mode script result: exception: TypeError: Failed to set a named property 'innerHTML' on 'SandboxWorldNode': Named property setter is not supported.
 Sloppy mode script result: undefined
-Object.defineProperty(document.querySelector('#target'), 'innerHTML', {value: 'fails'}) => exception: TypeError: Cannot define property innerHTML, object is not extensible
+Object.defineProperty(document.querySelector('#target'), 'innerHTML', {value: 'fails'}) => exception: TypeError: Failed to set a named property 'innerHTML' on 'SandboxWorldNode': Named property setter is not supported.
 Reflect.set(document.querySelector('#target'), 'innerHTML', 'fails') => false
-'use strict'; document.querySelector('#target').textContent = 'fails' => exception: TypeError: Cannot set property textContent of #<Object> which has only a getter
+'use strict'; document.querySelector('#target').textContent = 'fails' => exception: TypeError: Failed to set a named property 'textContent' on 'SandboxWorldNode': Named property setter is not supported.
 Main world innerHTML: original
 

@@ -6,8 +6,10 @@
 // Blink creates wrappers of this interface only in a sandbox world. See
 // SandboxWorldContext. No world has an interface object for this interface.
 // Each member throws a TypeError after the world is destroyed.
-// Each wrapper is non-extensible. A write to a property that does not exist
-// fails: it throws a TypeError in strict mode and does nothing in sloppy mode.
+// Each wrapper rejects all named, symbol, and indexed writes, definitions, and
+// deletions through its read-only interceptor: writes throw a TypeError in
+// strict mode and do nothing in sloppy mode. Prototype changes via
+// Object.setPrototypeOf remain sandbox-local and never affect the main world.
 [
     Exposed=Window,
     LegacyNoInterfaceObject
@@ -41,4 +43,10 @@
     [RaisesException] SandboxWorldNode? closest(DOMString selectors);
     [RaisesException] boolean matches(DOMString selectors);
     [RaisesException, CallWith=ScriptState] any getBoundingClientRect();
+
+    // Read-only fallback into SandboxWorldObjectMirror for main-world own data
+    // properties attached to this node (e.g. React fiber expandos). Prototype
+    // members take precedence via GetRealNamedPropertyAttributesInPrototypeChain
+    // (kNonMasking is omitted so setter/definer/deleter intercept all writes).
+    [RaisesException, CallWith=ScriptState] getter any (DOMString name);
 };

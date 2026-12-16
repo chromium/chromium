@@ -527,4 +527,109 @@ TEST_F(SandboxWorldObjectMirrorTest, GlobalShadowOnWriteAndWebIdlFiltering) {
                 "    typeof window.scratch + ':' + window.traps.length"));
 }
 
+TEST_F(SandboxWorldObjectMirrorTest, TransparentDomExpandosAndFormFailClosed) {
+  SetBodyInnerHTML(
+      "<div id='root'>hello</div>"
+      "<div id='untouched'>plain</div>"
+      "<form id='form'><input name='x'></form>");
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    window.traps = [];
+    const root = document.getElementById('root');
+    function MyWidget() {}
+    MyWidget.displayName = 'WidgetDisplay';
+    const childFiber = {memoizedProps: {total: '$49.00'}};
+    const fiber = {
+      type: MyWidget,
+      stateNode: root,
+      child: childFiber,
+    };
+    childFiber.return = fiber;
+    Object.defineProperty(root, 'trapExpando', {
+      get() { window.traps.push('nodeGetter'); return 'bad'; },
+      enumerable: true,
+      configurable: true,
+    });
+    root.__reactFiber$1 = fiber;
+    root.querySelector = 'shadow-qs';
+    root.toString = 'shadow-to-string';
+    const form = document.getElementById('form');
+    form.__reactFiber$form = {ok: true};
+    'setup';
+  )JS"));
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  EXPECT_EQ("true", Run(context, R"JS(
+    (() => {
+      'use strict';
+      const root = document.querySelector('#root');
+      globalThis.savedRoot = root;
+      const untouched = document.querySelector('#untouched');
+      const form = document.querySelector('#form');
+      const fiber = root.__reactFiber$1;
+      let writeErr = 'none';
+      try { root.__reactFiber$1 = null; } catch (e) { writeErr = e.name; }
+      let protoWriteErr = 'none';
+      try { root.querySelector = null; } catch (e) { protoWriteErr = e.name; }
+      let delErr = 'none';
+      try { delete root.__reactFiber$1; } catch (e) { delErr = e.name; }
+      const sym = Symbol('x');
+      let symWriteErr = 'none';
+      try { root[sym] = 1; } catch (e) { symWriteErr = e.name; }
+      let symDefErr = 'none';
+      try {
+        Object.defineProperty(root, sym, {value: 1});
+      } catch (e) {
+        symDefErr = e.name;
+      }
+      let symDelErr = 'none';
+      try { delete root[sym]; } catch (e) { symDelErr = e.name; }
+      return String(
+        Object.keys(untouched).length === 0 &&
+        Object.keys(root).join(',') === '__reactFiber$1' &&
+        Object.getOwnPropertyNames(root).join(',') === '__reactFiber$1' &&
+        Reflect.ownKeys(root).join(',') === '__reactFiber$1' &&
+        typeof root.querySelector === 'function' &&
+        typeof root.toString === 'function' &&
+        Object.getOwnPropertyDescriptor(root, 'querySelector') === undefined &&
+        fiber.stateNode === root &&
+        fiber.child.return === fiber &&
+        fiber.child.memoizedProps.total === '$49.00' &&
+        typeof fiber.type === 'object' &&
+        fiber.type.displayName === 'WidgetDisplay' &&
+        typeof root.trapExpando === 'undefined' &&
+        Object.keys(form).length === 0 &&
+        form.__reactFiber$form.ok === true &&
+        writeErr === 'TypeError' &&
+        protoWriteErr === 'TypeError' &&
+        delErr === 'TypeError' &&
+        symWriteErr === 'TypeError' &&
+        symDefErr === 'TypeError' &&
+        symDelErr === 'TypeError'
+      );
+    })();
+  )JS"));
+
+  EXPECT_EQ("0", Run(main_context, "String(window.traps.length)"));
+
+  // Named property queries on a detached SandboxWorldNode throw the
+  // destroyed-world TypeError instead of returning kNo with a pending
+  // exception.
+  NavigateTo(KURL("https://other.example/"));
+  ASSERT_FALSE(sandbox_context->IsAlive());
+  EXPECT_EQ(
+      "TypeError: Failed to read a named property 'foo' from "
+      "'SandboxWorldNode': The sandbox world is destroyed.",
+      Run(context, "try { 'foo' in savedRoot; 'ok' } catch (e) { e }"));
+}
+
 }  // namespace blink

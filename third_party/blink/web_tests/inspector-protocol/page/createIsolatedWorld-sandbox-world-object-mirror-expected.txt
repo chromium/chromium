@@ -8,32 +8,38 @@ Normal global semantics (window === self === globalThis), shadow-on-write, and W
 Expanded SandboxWorldNode reads (DOM, layout, shadow DOM, and form state):
 ({id: document.querySelector('#root').id, className: document.querySelector('#root').className, tagName: document.querySelector('#root').tagName, children: document.querySelector('#wrap').children.length, closest: document.querySelector('#root').closest('.outer').id, matches: document.querySelector('#root').matches('div.app'), rectW: document.querySelector('#root').getBoundingClientRect().width, rectH: document.querySelector('#root').getBoundingClientRect().height, shadow: document.querySelector('#host').shadowRoot.textContent, name: document.querySelector('#name').value, pw: document.querySelector('#pw').value, checked: document.querySelector('#cb').checked}) => {"id":"root","className":"app main","tagName":"DIV","children":1,"closest":"wrap","matches":true,"rectW":100,"rectH":25,"shadow":"Pro Plan","name":"Ada Lovelace","pw":null,"checked":true}
 
-Transparent global object mirroring (read-only proxies, cycles, arrays, non-callable functions):
+Transparent DOM expando traversal (no .mainWorldObject / .get()):
 (function() {
     const root = document.querySelector('#root');
-    const state = window.appState;
-    const props = state.child.memoizedProps;
+    const fiber = root.__reactFiber$demo;
+    const props = fiber.child.memoizedProps;
     return {
-      stateKeys: Object.keys(state).sort(),
-      stateNodeMatchesRoot: state.stateNode === root,
-      cyclePreserved: state.child.return === state,
-      fnType: typeof state.type,
-      fnName: state.type.name,
-      fnDisplayName: state.type.displayName,
+      untouchedKeys: Object.keys(document.querySelector('#untouched')),
+      rootKeys: Object.keys(root),
+      fiberKeys: Object.keys(fiber).sort(),
+      stateNodeMatchesRoot: fiber.stateNode === root,
+      cyclePreserved: fiber.child.return === fiber,
+      fnType: typeof fiber.type,
+      fnName: fiber.type.name,
+      fnDisplayName: fiber.type.displayName,
       total: props.total,
       isArray: Array.isArray(props.items),
       itemsJson: JSON.stringify(props.items),
       mapped0: props.items.map(x => x)[0],
       winKeys: Object.keys(props.win),
       winDoc: String(props.win.document),
-      getterVal: String(state.sideEffectGetter),
-      protoVal: String(state.inheritedProp),
+      getterVal: String(fiber.sideEffectGetter),
+      protoVal: String(fiber.inheritedProp),
     };
-  })() => {"stateKeys":["child","stateNode","type"],"stateNodeMatchesRoot":true,"cyclePreserved":true,"fnType":"object","fnName":"CheckoutApp","fnDisplayName":"CheckoutApp","total":"$49.00","isArray":true,"itemsJson":"[\"Widget\",null,null]","mapped0":"Widget","winKeys":[],"winDoc":"undefined","getterVal":"undefined","protoVal":"undefined"}
+  })() => {"untouchedKeys":[],"rootKeys":["__reactFiber$demo"],"fiberKeys":["child","stateNode","type"],"stateNodeMatchesRoot":true,"cyclePreserved":true,"fnType":"object","fnName":"CheckoutApp","fnDisplayName":"CheckoutApp","total":"$49.00","isArray":true,"itemsJson":"[\"Widget\",null,null]","mapped0":"Widget","winKeys":[],"winDoc":"undefined","getterVal":"undefined","protoVal":"undefined"}
+
+Interceptor-bearing form element fails closed on enumeration:
+({keys: Object.keys(document.querySelector('#form')), directRead: document.querySelector('#form').__reactFiber$form.submitted}) => {"keys":[],"directRead":false}
 
 Top-level writes shadow locally; nested writes, deletes, and calls throw in strict mode:
 (function() {
     'use strict';
+    const root = document.querySelector('#root');
     const tryWrite = fn => { try { fn(); return 'ok'; } catch (e) { return e.name; } };
     const localBinding = 123;
     globalThis.localScratch = 456;
@@ -41,12 +47,13 @@ Top-level writes shadow locally; nested writes, deletes, and calls throw in stri
     return {
       shadowedFoo: [window.foo, globalThis.foo, foo],
       deleteMirrored: tryWrite(() => { delete window.__NEXT_DATA__; }),
-      writeProxy: tryWrite(() => { window.appState.hacked = 1; }),
-      writeArray: tryWrite(() => { window.appState.child.memoizedProps.items.push('x'); }),
-      callFn: tryWrite(() => { window.appState.type(); }),
+      writeNodeExpando: tryWrite(() => { root.__reactFiber$demo = null; }),
+      writeProxy: tryWrite(() => { root.__reactFiber$demo.hacked = 1; }),
+      writeArray: tryWrite(() => { root.__reactFiber$demo.child.memoizedProps.items.push('x'); }),
+      callFn: tryWrite(() => { root.__reactFiber$demo.type(); }),
       localBinding,
       localScratch,
     };
-  })() => {"shadowedFoo":[99,99,99],"deleteMirrored":"TypeError","writeProxy":"TypeError","writeArray":"TypeError","callFn":"TypeError","localBinding":123,"localScratch":456}
+  })() => {"shadowedFoo":[99,99,99],"deleteMirrored":"TypeError","writeNodeExpando":"TypeError","writeProxy":"TypeError","writeArray":"TypeError","callFn":"TypeError","localBinding":123,"localScratch":456}
 Main world state: {"traps":[],"foo":42,"result":"HOSTILE","i":0,"hasScratch":false}
 

@@ -293,7 +293,7 @@
   await logMainWorldState();
 
   testRunner.log(
-      '\nMain world prototype changes are not visible; plain data globals are mirrored:');
+      '\nMain world prototype changes are not visible; plain data globals and node expandos are mirrored:');
   await log(`document.querySelector('body').mainExpando`);
   await log(`({}).mainWorldPollution`);
   await log(`typeof traps`);

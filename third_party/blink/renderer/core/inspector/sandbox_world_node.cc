@@ -16,6 +16,7 @@
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
+#include "third_party/blink/renderer/core/inspector/sandbox_world_object_mirror.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
@@ -385,15 +386,37 @@ ScriptValue SandboxWorldNode::getBoundingClientRect(
   return ScriptValue(isolate, obj);
 }
 
-v8::Local<v8::Value> SandboxWorldNode::Wrap(ScriptState* script_state) {
-  v8::Local<v8::Value> wrapper = ScriptWrappable::Wrap(script_state);
-  // The wrapper has no own properties, so a frozen wrapper is the same as a
-  // non-extensible wrapper. The V8 API has no call for the weaker level.
-  CHECK(wrapper.As<v8::Object>()
-            ->SetIntegrityLevel(script_state->GetContext(),
-                                v8::IntegrityLevel::kFrozen)
-            .FromMaybe(false));
-  return wrapper;
+ScriptValue SandboxWorldNode::AnonymousNamedGetter(
+    ScriptState* script_state,
+    const AtomicString& name,
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return ScriptValue();
+  }
+  TryRethrowScope rethrow_scope(script_state->GetIsolate(), exception_state);
+  return context_->ObjectMirror()->GetNodeExpandoProperty(node_, name);
+}
+
+bool SandboxWorldNode::NamedPropertyQuery(
+    const AtomicString& name,
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return false;
+  }
+  TryRethrowScope rethrow_scope(context_->GetScriptState()->GetIsolate(),
+                                exception_state);
+  return context_->ObjectMirror()->HasNodeExpandoProperty(node_, name);
+}
+
+void SandboxWorldNode::NamedPropertyEnumerator(
+    Vector<String>& names,
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return;
+  }
+  TryRethrowScope rethrow_scope(context_->GetScriptState()->GetIsolate(),
+                                exception_state);
+  context_->ObjectMirror()->EnumerateNodeExpandoNames(node_, names);
 }
 
 void SandboxWorldNode::Trace(Visitor* visitor) const {

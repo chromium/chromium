@@ -1016,7 +1016,9 @@ def bind_return_value(code_node, cg_context, overriding_args=None):
                     cg_context.class_like.identifier == "TextDecoder"
                     and cg_context.property_.identifier == "decode"
                 ):
-                    nodes.append(T("v8::MaybeLocal<v8::String> ${return_value};"))
+                    nodes.append(
+                        T("v8::MaybeLocal<v8::String> ${return_value};")
+                    )
                 else:
                     nodes.append(F("{} ${return_value};", return_type))
             nodes.append(CxxBreakableBlockNode(branches))
@@ -4167,6 +4169,22 @@ def make_named_property_getter_callback(cg_context, function_name):
 """)
         )
 
+    if cg_context.class_like.identifier == "SandboxWorldNode":
+        # SandboxWorldNode omits kOnlyInterceptStrings and kNonMasking so
+        # setter/definer/deleter intercept all writes (including Symbols), while
+        # reads let Symbols and prototype-chain members fall through via kNo.
+        body.append(
+            CxxUnlikelyIfNode(
+                cond=(
+                    "!${v8_property_name}->IsString() || "
+                    "${v8_receiver}->GetRealNamedPropertyAttributesInPrototypeChain("
+                    "${current_context}, ${v8_property_name}).IsJust()"
+                ),
+                attribute=None,
+                body=TextNode("return v8::Intercepted::kNo;"),
+            )
+        )
+
     body.append(
         TextNode("""
 // Fast path for when the receiver doesn't have any named properties, possibly
@@ -4253,6 +4271,16 @@ def make_named_property_setter_callback(cg_context, function_name):
 // https://webidl.spec.whatwg.org/#named-properties-object-defineownproperty\
 """)
             )
+            body.extend(throw_error_nodes)
+            return func_decl, func_def
+
+        if cg_context.class_like.identifier == "SandboxWorldNode":
+            body.append(
+                TextNode(
+                    "// SandboxWorldNode wrappers reject all property writes."
+                )
+            )
+            body.append(TextNode("bindings::V8SetReturnValue(${info}, false);"))
             body.extend(throw_error_nodes)
             return func_decl, func_def
 
@@ -4382,6 +4410,15 @@ def make_named_property_deleter_callback(cg_context, function_name):
 // 3.7.4.3. [[Delete]]
 // https://webidl.spec.whatwg.org/#named-properties-object-delete\
 """)
+        )
+        body.extend(throw_error_nodes)
+        return func_decl, func_def
+
+    if cg_context.class_like.identifier == "SandboxWorldNode":
+        body.append(
+            TextNode(
+                "// SandboxWorldNode wrappers reject all property deletions."
+            )
         )
         body.extend(throw_error_nodes)
         return func_decl, func_def
@@ -4518,6 +4555,16 @@ def make_named_property_definer_callback(cg_context, function_name):
         body.extend(throw_error_nodes)
         return func_decl, func_def
 
+    if cg_context.interface.identifier == "SandboxWorldNode":
+        body.append(
+            TextNode(
+                "// SandboxWorldNode wrappers reject all property definitions."
+            )
+        )
+        body.append(TextNode("bindings::V8SetReturnValue(${info}, false);"))
+        body.extend(throw_error_nodes)
+        return func_decl, func_def
+
     if cg_context.interface.identifier in (
         "CSSStyleDeclaration",
         "HTMLEmbedElement",
@@ -4639,6 +4686,17 @@ def make_named_property_descriptor_callback(cg_context, function_name):
 """)
         )
 
+    if cg_context.class_like.identifier == "SandboxWorldNode":
+        # SandboxWorldNode omits kOnlyInterceptStrings so write interceptors
+        # catch Symbols; descriptor queries let Symbols fall through via kNo.
+        body.append(
+            CxxUnlikelyIfNode(
+                cond="!${v8_property_name}->IsString()",
+                attribute=None,
+                body=TextNode("return v8::Intercepted::kNo;"),
+            )
+        )
+
     if "LegacyOverrideBuiltIns" not in cg_context.interface.extended_attributes:
         body.extend(
             [
@@ -4746,11 +4804,32 @@ def make_named_property_query_callback(cg_context, function_name):
     else:
         property_attribute = " | ".join(flags)
 
+    if cg_context.class_like.identifier == "SandboxWorldNode":
+        # SandboxWorldNode omits kOnlyInterceptStrings and kNonMasking; let
+        # Symbols and prototype-chain members fall through via kNo so prototype
+        # members take precedence over main-world expandos.
+        body.append(
+            CxxUnlikelyIfNode(
+                cond=(
+                    "!${v8_property_name}->IsString() || "
+                    "${v8_receiver}->GetRealNamedPropertyAttributesInPrototypeChain("
+                    "${current_context}, ${v8_property_name}).IsJust()"
+                ),
+                attribute=None,
+                body=TextNode("return v8::Intercepted::kNo;"),
+            )
+        )
+
     body.extend(
         [
             TextNode(
                 "bool does_exist = ${blink_receiver}->NamedPropertyQuery("
                 "${blink_property_name}, ${exception_state});"
+            ),
+            CxxUnlikelyIfNode(
+                cond="${exception_state}.HadException()",
+                attribute=None,
+                body=TextNode("return v8::Intercepted::kYes;"),
             ),
             CxxLikelyIfNode(
                 cond="!does_exist",
@@ -4812,14 +4891,30 @@ def make_named_property_enumerator_callback(cg_context, function_name):
                 attribute="[[unlikely]]",
                 body=TextNode("return;"),
             ),
+        ]
+    )
+    if cg_context.class_like.identifier == "SandboxWorldNode":
+        # Omit expando names shadowed by SandboxWorldNode.prototype or
+        # Object.prototype so ownKeys/getOwnPropertyNames match descriptor and
+        # query precedence enforced without kNonMasking.
+        body.append(
             TextNode("""\
+EraseIf(blink_property_names, [&](const String& name) {
+  return ${v8_receiver}
+      ->GetRealNamedPropertyAttributesInPrototypeChain(
+          ${current_context}, V8String(${isolate}, name))
+      .IsJust();
+});
+""")
+        )
+    body.append(
+        TextNode("""\
 bindings::V8SetReturnValue(
     ${info},
     ToV8Traits<IDLSequence<IDLString>>::ToV8(${script_state},
                                              blink_property_names)
          .As<v8::Array>());
-"""),
-        ]
+""")
     )
 
     return func_decl, func_def
@@ -7691,8 +7786,20 @@ def make_indexed_and_named_property_callbacks_and_install_node(cg_context):
                 props.named_deleter and props.named_deleter.owner,
             )
         )
-        flags = ["v8::PropertyHandlerFlags::kOnlyInterceptStrings"]
-        if "LegacyOverrideBuiltIns" not in interface.extended_attributes:
+        # SandboxWorldNode omits kOnlyInterceptStrings so setter/definer/deleter
+        # intercept and reject Symbol writes while reads/queries/descriptors
+        # fall through via kNo, and omits kNonMasking so write interceptors
+        # catch all writes while prototype-chain precedence is enforced manually
+        # in the getter, query, and enumerator callbacks.
+        flags = (
+            []
+            if interface.identifier == "SandboxWorldNode"
+            else ["v8::PropertyHandlerFlags::kOnlyInterceptStrings"]
+        )
+        if (
+            "LegacyOverrideBuiltIns" not in interface.extended_attributes
+            and interface.identifier != "SandboxWorldNode"
+        ):
             flags.append("v8::PropertyHandlerFlags::kNonMasking")
         if (
             props.named_getter.extended_attributes.value_of("Affects")

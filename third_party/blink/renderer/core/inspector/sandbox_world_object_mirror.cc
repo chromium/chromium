@@ -9,6 +9,7 @@
 
 #include "base/check.h"
 #include "base/functional/function_ref.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_value.h"
 #include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_node.h"
 #include "third_party/blink/renderer/core/dom/document.h"
@@ -17,12 +18,15 @@
 #include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_node.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_object_mirror_util.h"
+#include "third_party/blink/renderer/platform/bindings/dom_data_store.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/bindings/v8_dom_wrapper.h"
 #include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "v8/include/v8-exception.h"
@@ -986,6 +990,93 @@ bool SandboxWorldObjectMirror::EnumerateGlobalPropertyNames(
                                          unused, had_exception);
       },
       out_names);
+}
+
+v8::Local<v8::Object> SandboxWorldObjectMirror::GetExistingNodeMainWorldWrapper(
+    v8::Isolate* isolate,
+    const Node* node,
+    v8::Local<v8::Context>& out_main_context) const {
+  if (!node) {
+    return v8::Local<v8::Object>();
+  }
+  out_main_context = context_->GetMainWorldContextIfInitialized();
+  if (out_main_context.IsEmpty()) {
+    return v8::Local<v8::Object>();
+  }
+  v8::Local<v8::Object> wrapper;
+  // Non-allocating lookup: untouched nodes have no main-world wrapper and
+  // cannot carry main-world JS expando properties.
+  if (!DOMWrapperWorld::MainWorld(isolate)
+           .DomDataStore()
+           .Get<false>(isolate, node)
+           .ToLocal(&wrapper)) {
+    return v8::Local<v8::Object>();
+  }
+  v8::Local<v8::Context> creation_context;
+  if (!wrapper->GetCreationContext(isolate).ToLocal(&creation_context) ||
+      creation_context != out_main_context) {
+    return v8::Local<v8::Object>();
+  }
+  return wrapper;
+}
+
+bool SandboxWorldObjectMirror::HasNodeExpandoProperty(
+    const Node* node,
+    const StringView& name) const {
+  if (!context_->IsAlive()) {
+    return false;
+  }
+  v8::Isolate* isolate = context_->GetScriptState()->GetIsolate();
+  v8::Local<v8::Context> main_context;
+  v8::Local<v8::Object> wrapper =
+      GetExistingNodeMainWorldWrapper(isolate, node, main_context);
+  if (wrapper.IsEmpty()) {
+    return false;
+  }
+  v8::Local<v8::Value> unused;
+  return TryReadOwnDataProperty(isolate, main_context, wrapper,
+                                V8String(isolate, name), unused);
+}
+
+ScriptValue SandboxWorldObjectMirror::GetNodeExpandoProperty(
+    const Node* node,
+    const StringView& name) {
+  if (!context_->IsAlive()) {
+    return ScriptValue();
+  }
+  v8::Isolate* isolate = context_->GetScriptState()->GetIsolate();
+  v8::Local<v8::Context> main_context;
+  v8::Local<v8::Object> wrapper =
+      GetExistingNodeMainWorldWrapper(isolate, node, main_context);
+  if (wrapper.IsEmpty()) {
+    return ScriptValue();
+  }
+  v8::Local<v8::Value> raw_value;
+  if (!TryReadOwnDataProperty(isolate, main_context, wrapper,
+                              V8String(isolate, name), raw_value)) {
+    return ScriptValue();
+  }
+  v8::Local<v8::Value> mirrored;
+  if (!MirrorValue(main_context, raw_value).ToLocal(&mirrored)) {
+    return ScriptValue();
+  }
+  return ScriptValue(isolate, mirrored);
+}
+
+void SandboxWorldObjectMirror::EnumerateNodeExpandoNames(
+    const Node* node,
+    Vector<String>& out_names) const {
+  if (!context_->IsAlive()) {
+    return;
+  }
+  v8::Isolate* isolate = context_->GetScriptState()->GetIsolate();
+  v8::Local<v8::Context> main_context;
+  v8::Local<v8::Object> wrapper =
+      GetExistingNodeMainWorldWrapper(isolate, node, main_context);
+  if (wrapper.IsEmpty()) {
+    return;
+  }
+  EnumerateOwnDataPropertyNames(isolate, main_context, wrapper, out_names);
 }
 
 v8::MaybeLocal<v8::Value> SandboxWorldObjectMirror::MirrorValue(

@@ -11,10 +11,12 @@
     document.body.innerHTML =
         `<style>#root { width: 100px; height: 25px; }</style>` +
         `<section id="wrap" class="outer"><div id="root" class="app main">app</div></section>` +
+        `<div id="untouched">plain</div>` +
         `<div id="host"></div>` +
         `<input id="name" value="initial">` +
         `<input id="pw" type="password" value="s3cr3t">` +
-        `<input id="cb" type="checkbox" checked>`;
+        `<input id="cb" type="checkbox" checked>` +
+        `<form id="form"><input name="field"></form>`;
 
     document.getElementById('name').value = 'Ada Lovelace';
     const host = document.getElementById('host');
@@ -80,7 +82,10 @@
       enumerable: true,
       configurable: true,
     });
-    window.appState = appState;
+    root.__reactFiber$demo = appState;
+
+    const form = document.getElementById('form');
+    form.__reactFiber$form = {submitted: false};
   });
 
   const frameId = (await dp.Page.getResourceTree()).result.frameTree.frame.id;
@@ -121,33 +126,41 @@
       `({id: document.querySelector('#root').id, className: document.querySelector('#root').className, tagName: document.querySelector('#root').tagName, children: document.querySelector('#wrap').children.length, closest: document.querySelector('#root').closest('.outer').id, matches: document.querySelector('#root').matches('div.app'), rectW: document.querySelector('#root').getBoundingClientRect().width, rectH: document.querySelector('#root').getBoundingClientRect().height, shadow: document.querySelector('#host').shadowRoot.textContent, name: document.querySelector('#name').value, pw: document.querySelector('#pw').value, checked: document.querySelector('#cb').checked})`);
 
   testRunner.log(
-      '\nTransparent global object mirroring (read-only proxies, cycles, arrays, non-callable functions):');
+      '\nTransparent DOM expando traversal (no .mainWorldObject / .get()):');
   await log(`(function() {
     const root = document.querySelector('#root');
-    const state = window.appState;
-    const props = state.child.memoizedProps;
+    const fiber = root.__reactFiber$demo;
+    const props = fiber.child.memoizedProps;
     return {
-      stateKeys: Object.keys(state).sort(),
-      stateNodeMatchesRoot: state.stateNode === root,
-      cyclePreserved: state.child.return === state,
-      fnType: typeof state.type,
-      fnName: state.type.name,
-      fnDisplayName: state.type.displayName,
+      untouchedKeys: Object.keys(document.querySelector('#untouched')),
+      rootKeys: Object.keys(root),
+      fiberKeys: Object.keys(fiber).sort(),
+      stateNodeMatchesRoot: fiber.stateNode === root,
+      cyclePreserved: fiber.child.return === fiber,
+      fnType: typeof fiber.type,
+      fnName: fiber.type.name,
+      fnDisplayName: fiber.type.displayName,
       total: props.total,
       isArray: Array.isArray(props.items),
       itemsJson: JSON.stringify(props.items),
       mapped0: props.items.map(x => x)[0],
       winKeys: Object.keys(props.win),
       winDoc: String(props.win.document),
-      getterVal: String(state.sideEffectGetter),
-      protoVal: String(state.inheritedProp),
+      getterVal: String(fiber.sideEffectGetter),
+      protoVal: String(fiber.inheritedProp),
     };
   })()`);
+
+  testRunner.log(
+      '\nInterceptor-bearing form element fails closed on enumeration:');
+  await log(
+      `({keys: Object.keys(document.querySelector('#form')), directRead: document.querySelector('#form').__reactFiber$form.submitted})`);
 
   testRunner.log(
       '\nTop-level writes shadow locally; nested writes, deletes, and calls throw in strict mode:');
   await log(`(function() {
     'use strict';
+    const root = document.querySelector('#root');
     const tryWrite = fn => { try { fn(); return 'ok'; } catch (e) { return e.name; } };
     const localBinding = 123;
     globalThis.localScratch = 456;
@@ -155,9 +168,10 @@
     return {
       shadowedFoo: [window.foo, globalThis.foo, foo],
       deleteMirrored: tryWrite(() => { delete window.__NEXT_DATA__; }),
-      writeProxy: tryWrite(() => { window.appState.hacked = 1; }),
-      writeArray: tryWrite(() => { window.appState.child.memoizedProps.items.push('x'); }),
-      callFn: tryWrite(() => { window.appState.type(); }),
+      writeNodeExpando: tryWrite(() => { root.__reactFiber$demo = null; }),
+      writeProxy: tryWrite(() => { root.__reactFiber$demo.hacked = 1; }),
+      writeArray: tryWrite(() => { root.__reactFiber$demo.child.memoizedProps.items.push('x'); }),
+      callFn: tryWrite(() => { root.__reactFiber$demo.type(); }),
       localBinding,
       localScratch,
     };

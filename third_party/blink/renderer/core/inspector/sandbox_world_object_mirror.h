@@ -19,7 +19,9 @@
 
 namespace blink {
 
+class Node;
 class SandboxWorldContext;
+class ScriptValue;
 
 // Single centralized C++ sink that mediates cross-world reads between a
 // sandbox world and the main world. Unresolved global lookups (`foo`,
@@ -77,6 +79,24 @@ class CORE_EXPORT SandboxWorldObjectMirror final
   bool EnumerateGlobalPropertyNames(v8::Isolate* isolate,
                                     Vector<String>& out_names) const;
 
+  // DOM-node expando sink operations (called by SandboxWorldNode named getter).
+  // `node` may be null (treated as having no expandos); none of these retain
+  // `node`.
+  //
+  // Returns true if `node`'s existing main-world wrapper has an own data
+  // property named `name`.
+  bool HasNodeExpandoProperty(const Node* node, const StringView& name) const;
+
+  // Returns the mirrored value of an own data property named `name` on `node`'s
+  // existing main-world wrapper, or an empty ScriptValue if absent or if the
+  // world is destroyed.
+  ScriptValue GetNodeExpandoProperty(const Node* node, const StringView& name);
+
+  // Appends the names of own data properties on `node`'s existing main-world
+  // wrapper to `out_names` without clearing it.
+  void EnumerateNodeExpandoNames(const Node* node,
+                                 Vector<String>& out_names) const;
+
   // Mirrors any raw main-world v8::Value into the sandbox world.
   v8::MaybeLocal<v8::Value> MirrorValue(v8::Local<v8::Context> main_context,
                                         v8::Local<v8::Value> raw_value);
@@ -130,6 +150,14 @@ class CORE_EXPORT SandboxWorldObjectMirror final
   v8::Local<v8::ObjectTemplate> GetOrCreateCellTemplate(v8::Isolate* isolate);
   v8::Local<v8::Private> GetOrCreateCellPrivateKey(v8::Isolate* isolate);
   v8::MaybeLocal<v8::Object> GetOrCreateSharedHandler();
+
+  // Looks up an existing main-world wrapper for `node` without allocating one.
+  // `node` may be null (returns an empty handle). Writes the owning main-world
+  // context to `out_main_context` when initialized.
+  v8::Local<v8::Object> GetExistingNodeMainWorldWrapper(
+      v8::Isolate* isolate,
+      const Node* node,
+      v8::Local<v8::Context>& out_main_context) const;
   v8::MaybeLocal<v8::Proxy> WrapObjectAsProxy(
       v8::Local<v8::Context> main_context,
       v8::Local<v8::Object> target);

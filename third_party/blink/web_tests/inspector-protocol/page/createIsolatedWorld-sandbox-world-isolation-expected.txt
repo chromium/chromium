@@ -121,8 +121,8 @@ Main world state: {
     objectPrototypeIsPolluted : false
 }
 
-Main world prototype changes are not visible; plain data globals are mirrored:
-document.querySelector('body').mainExpando => undefined
+Main world prototype changes are not visible; plain data globals and node expandos are mirrored:
+document.querySelector('body').mainExpando => "main expando"
 ({}).mainWorldPollution => undefined
 typeof traps => "object"
 
