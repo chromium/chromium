@@ -65,6 +65,7 @@ source_set("side_panel") {
     ]
     if (enable_extensions_core) {
       deps += [
+        "//chrome/browser/agents:prefs",
         "//chrome/common/extensions",
         "//extensions/browser",
       ]

@@ -43,9 +43,16 @@ TEST_F(AgentPrefsTest, EnumGettersValidateRangeAndFallbackToDefaults) {
                     static_cast<int>(EntryPointPosition::kMaxValue) + 1);
   EXPECT_EQ(kDefaultEntryPointPosition, GetEntryPointPosition(&prefs_));
 
-  prefs_.SetInteger(kAgentsLeftClickAction,
-                    static_cast<int>(LeftClickAction::kChatAboutCurrentTab));
-  EXPECT_EQ(LeftClickAction::kChatAboutCurrentTab, GetLeftClickAction(&prefs_));
+  prefs_.SetInteger(
+      kAgentsLeftClickAction,
+      static_cast<int>(LeftClickAction::kChatAboutCurrentTabLeft));
+  EXPECT_EQ(LeftClickAction::kChatAboutCurrentTabLeft,
+            GetLeftClickAction(&prefs_));
+  prefs_.SetInteger(
+      kAgentsLeftClickAction,
+      static_cast<int>(LeftClickAction::kChatAboutCurrentTabRight));
+  EXPECT_EQ(LeftClickAction::kChatAboutCurrentTabRight,
+            GetLeftClickAction(&prefs_));
   prefs_.SetInteger(kAgentsLeftClickAction, -5);
   EXPECT_EQ(kDefaultLeftClickAction, GetLeftClickAction(&prefs_));
   prefs_.SetInteger(kAgentsLeftClickAction,

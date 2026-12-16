@@ -40,6 +40,7 @@
 #include "components/lens/lens_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
+#include "extensions/buildflags/buildflags.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkRRect.h"
 #include "ui/base/class_property.h"
@@ -70,6 +71,10 @@
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_observer.h"
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/browser/agents/agent_prefs.h"
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 namespace {
 
@@ -305,6 +310,12 @@ SidePanel::SidePanel(BrowserView* browser_view) : browser_view_(browser_view) {
       prefs::kSidePanelAlignmentOverrides,
       base::BindRepeating(&SidePanel::UpdateHorizontalAlignment,
                           base::Unretained(this), std::nullopt));
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  pref_change_registrar_.Add(
+      agents::prefs::kAgentsLeftClickAction,
+      base::BindRepeating(&SidePanel::UpdateHorizontalAlignment,
+                          base::Unretained(this), std::nullopt));
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
   animation_subscription_ =
       BrowserAnimationController::From(browser_view_->browser())

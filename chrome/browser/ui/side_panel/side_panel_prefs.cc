@@ -33,6 +33,7 @@
 #include "extensions/buildflags/buildflags.h"  // nogncheck
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/browser/agents/agent_prefs.h"              // nogncheck
 #include "chrome/common/extensions/api/agent/agent_info.h"  // nogncheck
 #include "extensions/browser/extension_registry.h"          // nogncheck
 #include "extensions/common/extension.h"                    // nogncheck
@@ -173,9 +174,17 @@ bool IsSidePanelRightAligned(
             ? registry->enabled_extensions().GetByID(*entry_key->extension_id())
             : nullptr;
     if (extension && extensions::AgentInfo::IsAgent(*extension)) {
-      // Agent extension side panels open on the leading edge (left in LTR,
-      // right in RTL).
-      return base::i18n::IsRTL();
+      switch (agents::prefs::GetLeftClickAction(&pref_service)) {
+        case agents::prefs::LeftClickAction::kChatAboutCurrentTabLeft:
+          return false;
+        case agents::prefs::LeftClickAction::kChatAboutCurrentTabRight:
+          return true;
+        case agents::prefs::LeftClickAction::kOpenFlyout:
+        case agents::prefs::LeftClickAction::kNewFullScreenChat:
+          // Default agent extension side panels to the leading edge (left in
+          // LTR, right in RTL).
+          return base::i18n::IsRTL();
+      }
     }
   }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)

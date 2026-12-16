@@ -27,8 +27,9 @@ enum class EntryPointPosition {
 enum class LeftClickAction {
   kOpenFlyout = 0,
   kNewFullScreenChat = 1,
-  kChatAboutCurrentTab = 2,
-  kMaxValue = kChatAboutCurrentTab,
+  kChatAboutCurrentTabLeft = 2,
+  kChatAboutCurrentTabRight = 3,
+  kMaxValue = kChatAboutCurrentTabRight,
 };
 
 // Persisted as an integer in `kAgentsHoverBehavior`. Do not renumber.

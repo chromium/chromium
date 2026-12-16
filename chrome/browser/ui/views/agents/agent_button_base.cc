@@ -510,7 +510,8 @@ void AgentButtonBase::HandleButtonPressed(const ui::Event& event) {
           extension_id_,
           {.type = AgentService::FlyoutAction::Type::kNewConversation});
       return;
-    case prefs::LeftClickAction::kChatAboutCurrentTab: {
+    case prefs::LeftClickAction::kChatAboutCurrentTabLeft:
+    case prefs::LeftClickAction::kChatAboutCurrentTabRight: {
       container_->CloseFlyout();
       container_->MarkConversationsSeen(extension_id_);
       std::optional<int> tab_id;

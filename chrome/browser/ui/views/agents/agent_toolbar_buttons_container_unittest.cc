@@ -261,9 +261,6 @@ TEST_F(AgentToolbarButtonsContainerTest, ClickDispatchesNewFullScreenChat) {
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, ClickDispatchesChatAboutCurrentTab) {
-  profile_->GetPrefs()->SetInteger(
-      prefs::kAgentsLeftClickAction,
-      static_cast<int>(prefs::LeftClickAction::kChatAboutCurrentTab));
   content::RenderViewHostTestEnabler rvh_test_enabler;
   std::unique_ptr<content::WebContents> web_contents =
       content::WebContentsTester::CreateTestWebContents(profile_.get(),
@@ -282,19 +279,26 @@ TEST_F(AgentToolbarButtonsContainerTest, ClickDispatchesChatAboutCurrentTab) {
 
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
 
-  TestActionObserver observer;
-  base::ScopedObservation<AgentService, AgentService::Observer> obs(&observer);
-  obs.Observe(service_.get());
+  for (prefs::LeftClickAction action :
+       {prefs::LeftClickAction::kChatAboutCurrentTabLeft,
+        prefs::LeftClickAction::kChatAboutCurrentTabRight}) {
+    profile_->GetPrefs()->SetInteger(prefs::kAgentsLeftClickAction,
+                                     static_cast<int>(action));
+    TestActionObserver observer;
+    base::ScopedObservation<AgentService, AgentService::Observer> obs(
+        &observer);
+    obs.Observe(service_.get());
 
-  views::test::ButtonTestApi(GetButton(container, 0))
-      .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
-                                  gfx::Point(), ui::EventTimeForNow(), 0, 0));
-  EXPECT_FALSE(container->flyout_for_testing().IsShowing());
-  EXPECT_EQ(kExtensionIdA, observer.last_extension_id());
-  ASSERT_TRUE(observer.last_action().has_value());
-  EXPECT_EQ(AgentService::FlyoutAction::Type::kChatAboutTab,
-            observer.last_action()->type);
-  EXPECT_EQ(expected_tab_id.id(), observer.last_action()->tab_id);
+    views::test::ButtonTestApi(GetButton(container, 0))
+        .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
+                                    gfx::Point(), ui::EventTimeForNow(), 0, 0));
+    EXPECT_FALSE(container->flyout_for_testing().IsShowing());
+    EXPECT_EQ(kExtensionIdA, observer.last_extension_id());
+    ASSERT_TRUE(observer.last_action().has_value());
+    EXPECT_EQ(AgentService::FlyoutAction::Type::kChatAboutTab,
+              observer.last_action()->type);
+    EXPECT_EQ(expected_tab_id.id(), observer.last_action()->tab_id);
+  }
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, SetFlyoutArrowUpdatesControllerArrow) {
@@ -408,7 +412,7 @@ TEST_F(AgentToolbarButtonsContainerTest, ActiveSidePanelSurvivesButtonRebuild) {
 TEST_F(AgentToolbarButtonsContainerTest, ClickClosesSidePanelWhenActive) {
   profile_->GetPrefs()->SetInteger(
       prefs::kAgentsLeftClickAction,
-      static_cast<int>(prefs::LeftClickAction::kChatAboutCurrentTab));
+      static_cast<int>(prefs::LeftClickAction::kChatAboutCurrentTabLeft));
   MockSidePanelUI side_panel_ui(browser_.GetUnownedUserDataHost());
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
 
@@ -823,7 +827,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
   // HIDDEN.
   profile_->GetPrefs()->SetInteger(
       prefs::kAgentsLeftClickAction,
-      static_cast<int>(prefs::LeftClickAction::kChatAboutCurrentTab));
+      static_cast<int>(prefs::LeftClickAction::kChatAboutCurrentTabLeft));
   container->SetActiveSidePanelExtensionId(std::nullopt);
   views::test::ButtonTestApi(button_a).NotifyClick(
       ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),

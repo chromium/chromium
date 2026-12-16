@@ -19,6 +19,7 @@
 #include "base/threading/thread_restrictions.h"
 #include "base/values.h"
 #include "chrome/app/vector_icons/vector_icons.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/extensions/api/side_panel/side_panel_api.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
 #include "chrome/browser/extensions/extension_context_menu_model.h"
@@ -3870,6 +3871,68 @@ IN_PROC_BROWSER_TEST_F(AgentExtensionSidePanelBrowserTest,
   EXPECT_EQ(RunGetLayoutSide(*agent_ext, incognito_browser->GetProfile()),
             "right");
   EXPECT_EQ(RunGetLayoutSide(*agent_ext, profile()), "left");
+}
+
+IN_PROC_BROWSER_TEST_F(AgentExtensionSidePanelBrowserTest,
+                       LeftClickActionPrefControlsAgentSidePanelAlignment) {
+  auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  SidePanel* side_panel = browser_view->side_panel();
+  side_panel->DisableAnimationsForTesting();
+
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  prefs->SetBoolean(prefs::kSidePanelHorizontalAlignment, false);
+
+  TestExtensionDir normal_dir;
+  const Extension* normal_ext =
+      LoadSidePanelExtension(normal_dir, "Normal Ext", /*is_agent=*/false);
+  ASSERT_TRUE(normal_ext);
+
+  TestExtensionDir agent_dir;
+  const Extension* agent_ext =
+      LoadSidePanelExtension(agent_dir, "Agent Ext", /*is_agent=*/true);
+  ASSERT_TRUE(agent_ext);
+
+  ShowEntryAndWait(GetKey(agent_ext->id()));
+  browser_view->GetWidget()->LayoutRootViewIfNecessary();
+  EXPECT_EQ(side_panel->horizontal_alignment(),
+            SidePanel::HorizontalAlignment::kLeft);
+  EXPECT_EQ(RunGetLayoutSide(*agent_ext), "left");
+
+  // Switching the left-click action to right side panel moves the open agent
+  // side panel live to the right edge and updates chrome.sidePanel.getLayout().
+  prefs->SetInteger(
+      agents::prefs::kAgentsLeftClickAction,
+      static_cast<int>(
+          agents::prefs::LeftClickAction::kChatAboutCurrentTabRight));
+  browser_view->GetWidget()->LayoutRootViewIfNecessary();
+  EXPECT_EQ(side_panel->horizontal_alignment(),
+            SidePanel::HorizontalAlignment::kRight);
+  EXPECT_GE(side_panel->bounds().x(),
+            browser_view->contents_container()->bounds().right());
+  EXPECT_EQ(RunGetLayoutSide(*agent_ext), "right");
+
+  // Switching back to left side panel moves it back to the left edge.
+  prefs->SetInteger(
+      agents::prefs::kAgentsLeftClickAction,
+      static_cast<int>(
+          agents::prefs::LeftClickAction::kChatAboutCurrentTabLeft));
+  browser_view->GetWidget()->LayoutRootViewIfNecessary();
+  EXPECT_EQ(side_panel->horizontal_alignment(),
+            SidePanel::HorizontalAlignment::kLeft);
+  EXPECT_LE(side_panel->bounds().right(),
+            browser_view->contents_container()->bounds().x());
+  EXPECT_EQ(RunGetLayoutSide(*agent_ext), "left");
+
+  // Non-agent extensions stay controlled by the global side panel pref even
+  // when the agent left-click action targets the right side panel.
+  prefs->SetInteger(
+      agents::prefs::kAgentsLeftClickAction,
+      static_cast<int>(
+          agents::prefs::LeftClickAction::kChatAboutCurrentTabRight));
+  ShowEntryAndWait(GetKey(normal_ext->id()));
+  browser_view->GetWidget()->LayoutRootViewIfNecessary();
+  EXPECT_EQ(side_panel->horizontal_alignment(),
+            SidePanel::HorizontalAlignment::kLeft);
 }
 
 class AgentExtensionSidePanelViewsToolbarBrowserTest
