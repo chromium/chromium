@@ -9,7 +9,6 @@
 
 #import "base/ios/block_types.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_consumer.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_header_view_delegate.h"
 #import "ios/chrome/browser/shared/ui/util/ui_view_controller_with_display_tracing.h"
 
 @class ContentSuggestionsViewController;
@@ -33,7 +32,6 @@ typedef NS_ENUM(NSInteger, FeedLayoutUpdateType);
 @interface NewTabPageViewController
     : UIViewControllerWithDisplayTracing <NewTabPageConsumer,
                                           NewTabPageScrollConsumer,
-                                          NewTabPageHeaderViewDelegate,
                                           UIScrollViewDelegate>
 
 // View controller wrapping the feed.

@@ -11,7 +11,6 @@
 #import "ios/chrome/browser/location_bar/ui_bundled/fakebox_buttons_snapshot_provider.h"
 #import "ios/chrome/browser/ntp/search_engine_logo/ui/search_engine_logo_consumer.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_header_consumer.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_header_view_delegate.h"
 
 @class FakeLocationBarView;
 @class NTPIdentityDiscButton;
@@ -59,9 +58,6 @@ enum class SearchEngineLogoState;
 // The scroll progress of the fakebox animation (0.0 to 1.0).
 @property(nonatomic, assign, readonly) CGFloat scrollProgress;
 
-// Delegate for header view actions.
-@property(nonatomic, weak) id<NewTabPageHeaderViewDelegate> delegate;
-
 // The mutator for the NTP.
 @property(nonatomic, weak) id<NewTabPageMutator> mutator;
 
@@ -105,10 +101,6 @@ enum class SearchEngineLogoState;
 
 // Returns the view containing the fake omnibox.
 - (UIView*)fakeOmniboxView;
-
-// Returns the Y value to use for the scroll view's contentOffset when scrolling
-// the omnibox to the top of the screen.
-- (CGFloat)pinnedOffsetY;
 
 // Sets the overflow menu blue dot visibility.
 - (void)setOverflowMenuBlueDot:(BOOL)hasBlueDot;

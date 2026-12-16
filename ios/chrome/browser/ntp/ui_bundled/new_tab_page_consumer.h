@@ -80,10 +80,6 @@
 // Returns the y content offset of the NTP collection view.
 - (CGFloat)scrollPosition;
 
-// Returns the Y value to use for the scroll view's contentOffset when scrolling
-// the omnibox to the top of the screen.
-- (CGFloat)pinnedOffsetY;
-
 // Sets the bottom inset for the feed to avoid overlap with bottom toolbars.
 - (void)setFeedBottomInset:(CGFloat)bottomInset;
 

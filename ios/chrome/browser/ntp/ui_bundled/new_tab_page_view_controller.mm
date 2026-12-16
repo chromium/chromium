@@ -759,10 +759,6 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   return self.collectionView.contentOffset.y;
 }
 
-- (CGFloat)pinnedOffsetY {
-  return [self.headerView pinnedOffsetY] - [self heightAboveFeed];
-}
-
 - (void)setBackgroundImage:(UIImage*)backgroundImage
         framingCoordinates:
             (HomeCustomizationFramingCoordinates*)framingCoordinates {

@@ -2262,15 +2262,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
   return self.fakeOmniboxContainer;
 }
 
-- (CGFloat)pinnedOffsetY {
-  CGFloat offsetY =
-      self.headerHeight - content_suggestions::FakeToolbarHeight();
-  if ([self.delegate shouldPinFakeOmnibox]) {
-    offsetY -= self.headerHeight;
-  }
-  return AlignValueToLowerPixel(offsetY);
-}
-
 - (void)didAppear {
   [self maybeShowSwitchAccountsIPH];
 

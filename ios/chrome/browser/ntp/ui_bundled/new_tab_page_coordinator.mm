@@ -948,8 +948,6 @@
   headerView.NTPShortcutsHandler = self;
 
   headerView.commandHandler = self;
-  headerView.delegate =
-      (id<NewTabPageHeaderViewDelegate>)[self activeViewController];
   headerView.layoutGuideCenter = LayoutGuideCenterForBrowser(self.browser);
   headerView.scribbleForwardingTarget =
       [self.toolbarDelegate fakeboxScribbleForwardingTarget];
