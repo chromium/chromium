@@ -285,9 +285,6 @@ crbug.com/333842054 http/tests/inspector-protocol/page/page-events-associated-is
 crbug.com/548945723 [ Mac ] virtual/mock-camera/http/tests/inspector-protocol/browser/add-mock-camera-open.js [ Crash ]
 crbug.com/548945723 [ Mac ] virtual/mock-camera/http/tests/inspector-protocol/browser/add-mock-camera-repeated-add.js [ Crash ]
 
-# Counters failures to be fixed with new implementation
-crbug.com/990657 external/wpt/css/css-counter-styles/hebrew/counter-hebrew-nested.html [ Failure ]
-
 crbug.com/369423339 http/tests/inspector-protocol/emulation/device-posture-change-event.js [ Pass Timeout ]
 crbug.com/369423339 http/tests/inspector-protocol/emulation/device-posture-event-listener.js [ Pass Timeout ]
 crbug.com/369423339 http/tests/inspector-protocol/emulation/device-posture-media-queries.js [ Pass Timeout ]
