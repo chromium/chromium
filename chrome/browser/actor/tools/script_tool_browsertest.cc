@@ -393,6 +393,35 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, Histograms) {
       mojom::ActionResultCode::kScriptToolInvalidName, 1);
 }
 
+// Input that doesn't parse to a JSON object never runs the tool, so the page
+// doesn't get a `toolactivated` event for it.
+IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, UnparseableInput) {
+  const GURL url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/script_tool.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+  ASSERT_TRUE(content::ExecJs(web_contents(), R"(
+    window.activations = [];
+    document.modelContext.addEventListener(
+        'toolactivated', e => window.activations.push(e.toolName));
+  )"));
+
+  // Truncated JSON, and JSON that isn't an object.
+  for (const char* input_arguments : {R"({"text": "trunc)", "5"}) {
+    SCOPED_TRACE(input_arguments);
+    RunScriptToolExpectingError(
+        MakeScriptToolRequest(*main_frame(), "echo", input_arguments),
+        mojom::ActionResultCode::kScriptToolInvalidInputArguments);
+  }
+  EXPECT_EQ(content::EvalJs(web_contents(), "window.activations.join()"), "");
+
+  // Valid input runs the tool, and activates it.
+  auto [action_result, response] = RunScriptTool(
+      MakeScriptToolRequest(*main_frame(), "echo", R"({"text": "hi"})"));
+  EXPECT_EQ(response->result, "hi");
+  EXPECT_EQ(content::EvalJs(web_contents(), "window.activations.join()"),
+            "echo");
+}
+
 IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, HasTransientUserActivation) {
   const GURL url = embedded_https_test_server().GetURL(
       "example.com", "/actor/script_tool.html");

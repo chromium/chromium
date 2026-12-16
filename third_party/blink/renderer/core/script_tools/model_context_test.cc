@@ -12,6 +12,7 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/test_future.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
@@ -638,6 +639,61 @@ TEST_F(ModelContextTest, ExecuteDeclarativeFormTool_PauseExecution) {
       ->GetBrowserInterfaceBroker()
       .SetBinderForTesting(mojom::blink::ScriptToolHost::Name_,
                            base::NullCallback());
+}
+
+// Input that doesn't parse to a JSON object never runs an imperative tool, so
+// it doesn't fire `toolactivated` either. Only agents can send such input: page
+// callers of `executeTool()` serialize an object.
+TEST_F(ModelContextTest, ExecuteTool_UnparseableInput) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(<!DOCTYPE html>
+    <script>
+    window.inputs = [];
+    window.activations = [];
+    document.modelContext.addEventListener(
+        "toolactivated", e => window.activations.push(e.toolName));
+    document.modelContext.registerTool({
+      name: "tool",
+      description: "Records its input",
+      execute: input => {
+        window.inputs.push(input);
+        return "executed";
+      },
+    });
+    </script>
+  )HTML");
+  test::RunPendingTasks();
+
+  auto* model_context = ModelContextSupplement::modelContext(GetDocument());
+  // Runs the tool with `input`, and returns its result.
+  auto execute_tool = [&](const String& input) {
+    base::test::TestFuture<base::expected<String, ScriptToolError>> result;
+    const bool success = model_context->ExecuteTool(
+        ToolInvocationToken(), ToolIdFor(model_context, "tool"), input,
+        result.GetCallback());
+    EXPECT_EQ(success, result.Get().has_value());
+    return result.Take();
+  };
+
+  // Truncated JSON, and JSON that isn't an object.
+  for (const char* input : {R"({"text": "trunc)", "5", "null"}) {
+    SCOPED_TRACE(input);
+    auto result = execute_tool(input);
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(), ScriptToolErrorCode::kInvalidInputArguments);
+  }
+
+  v8::HandleScope handle_scope(Window().GetIsolate());
+  EXPECT_EQ(EvalJsInteger("window.inputs.length"), 0);
+  EXPECT_EQ(EvalJsString("window.activations.join()"), "");
+
+  // Valid input runs the tool, and activates it.
+  auto result = execute_tool("{}");
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result.value(), "executed");
+  EXPECT_EQ(EvalJsInteger("window.inputs.length"), 1);
+  EXPECT_EQ(EvalJsString("window.activations.join()"), "tool");
 }
 
 TEST_F(ModelContextTest, CancelTool) {

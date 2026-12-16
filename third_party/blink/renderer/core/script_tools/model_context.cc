@@ -825,12 +825,13 @@ bool ModelContext::ExecuteTool(ToolInvocationToken invocation_id,
   probe::WebMCPToolExecuted(document_, name, tool_id, input_arguments,
                             invocation_id);
 
-  bool success = true;
   if (V8ToolExecuteCallback* v8_tool_function =
           it->value->GetV8ToolExecuteCallback()) {
-    success = ExecuteV8Tool(v8_tool_function, invocation_id, tool_id, name,
-                            input_arguments, abort_controller,
-                            /*is_resumed=*/false, std::move(tool_executed_cb));
+    if (!ExecuteV8Tool(v8_tool_function, invocation_id, tool_id, name,
+                       input_arguments, abort_controller,
+                       /*is_resumed=*/false, std::move(tool_executed_cb))) {
+      return false;
+    }
   } else {
     ExecuteDeclarativeTool(it->value->DeclarativeTool(), invocation_id, tool_id,
                            input_arguments, abort_controller,
@@ -845,7 +846,7 @@ bool ModelContext::ExecuteTool(ToolInvocationToken invocation_id,
   // This is a synchronous, non-cancelable event.
   DispatchToolActivatedEvent(name);
 
-  return success;
+  return true;
 }
 
 bool ModelContext::CancelTool(ToolInvocationToken invocation_id) {

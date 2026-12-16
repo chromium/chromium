@@ -301,6 +301,8 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
                               const String& input_arguments,
                               AbortController* abort_controller,
                               ScriptToolExecutedCallback tool_executed_cb);
+  // Returns false, without invoking `tool_function`, if `input_arguments` is
+  // not a JSON object.
   bool ExecuteV8Tool(V8ToolExecuteCallback* tool_function,
                      ToolInvocationToken invocation_id,
                      std::optional<ScriptToolToken> tool_id,
