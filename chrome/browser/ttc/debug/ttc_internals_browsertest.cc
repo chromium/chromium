@@ -130,10 +130,10 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, ShowsEmptyStateWithoutSession) {
         ['export-json', 'export-input-wav', 'export-output-wav'].every(
             id => document.getElementById(id).disabled);
     return [document.title, shown('empty-state'), shown('problems-badge'),
-            shown('events-empty'), shown('copy-session-id'),
-            exportDisabled].join(',');
+            shown('turns-empty'), shown('turns'), shown('events-empty'),
+            shown('copy-session-id'), exportDisabled].join(',');
   })())"),
-            "TTC internals,true,false,true,false,true");
+            "TTC internals,true,false,true,false,true,false,true");
   // Without a session the hidden elements include buttons.
   EXPECT_EQ(RenderedHiddenElements(web_contents()), "");
   EXPECT_TRUE(console.messages().empty()) << console.GetMessageAt(0u);
@@ -200,6 +200,7 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, RendersLiveSession) {
       document.querySelectorAll('.stage').length === 6 &&
       [...document.querySelectorAll('.stage.ok .name')].some(
           name => name.textContent === 'Send') &&
+      document.querySelector('#turns tbody tr') !== null &&
       document.getElementById('session-id').textContent.includes('srv-dev') &&
       document.querySelector(
           '#problems .problem.sev-error[data-key="tool_no_effect:1"]') !==
@@ -221,6 +222,10 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, RendersLiveSession) {
       web_contents(),
       "document.getElementById('transport-chip').textContent === "
       "'Session ended'"));
+  EXPECT_EQ(content::EvalJs(web_contents(),
+                            "document.querySelector('#turns tbody tr') !== "
+                            "null"),
+            true);
 
   EXPECT_TRUE(console.messages().empty()) << console.GetMessageAt(0u);
 }

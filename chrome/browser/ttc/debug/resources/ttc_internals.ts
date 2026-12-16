@@ -4,8 +4,8 @@
 
 /**
  * @fileoverview chrome://ttc-internals: a live view of the current (or last)
- * TTC session. Shows the connection status, pipeline health, counters, problems
- * detected in real time and the session's events.
+ * TTC session. Shows pipeline health, turns, problems detected in real time and
+ * the session's events.
  */
 
 import {exportWav} from './audio.js';
@@ -13,7 +13,7 @@ import {BrowserProxy} from './browser_proxy.js';
 import {hasSession, markAllDirty, scheduleRender, sessionNowMs, setFrameCallback, state} from './state.js';
 import {AudioStream, Health, IssueCategory, IssueSeverity} from './ttc_debug.mojom-webui.js';
 import type {Issue, Snapshot, State, TimelineEvent, ToolCall, Turn} from './ttc_debug.mojom-webui.js';
-import {$, download, el, flash, formatClock, kvTable, logError, num} from './util.js';
+import {$, download, el, flash, formatClock, formatMs, kvTable, logError, num, TURN_STATUS_NAME} from './util.js';
 
 const HEALTH: Record<Health, string> = {
   [Health.kIdle]: 'idle',
@@ -123,10 +123,17 @@ function onUpdate(
       dirty.events = true;
     }
   }
+  if (changedTurns.length) {
+    dirty.turns = true;
+  }
   for (const turn of changedTurns) {
     state.turns.set(turn.index, turn);
   }
   for (const call of changedToolCalls) {
+    // The Turns table counts tool calls per turn.
+    if (!state.toolCalls.has(call.id)) {
+      dirty.turns = true;
+    }
     state.toolCalls.set(call.id, call);
   }
   if (changedIssues.length) {
@@ -138,6 +145,10 @@ function onUpdate(
     if (issue.severity === IssueSeverity.kError && issue.resolvedMs === null &&
         (!previous || previous.count !== issue.count)) {
       newError = true;
+    }
+    // The Turns table counts problems per turn.
+    if (!previous && issue.turnIndex !== null) {
+      dirty.turns = true;
     }
     state.issues.set(issue.id, issue);
   }
@@ -341,7 +352,57 @@ function renderProblems() {
 }
 
 // ---------------------------------------------------------------------------
-// Events
+// Turns, events
+
+function countText(count: number|undefined): string {
+  return count ? String(count) : '—';
+}
+
+function renderTurns() {
+  const body = $<HTMLTableElement>('turns').tBodies[0]!;
+  const toolCallsByTurn = new Map<number, number>();
+  for (const call of state.toolCalls.values()) {
+    toolCallsByTurn.set(
+        call.turnIndex, (toolCallsByTurn.get(call.turnIndex) || 0) + 1);
+  }
+  const issuesByTurn = new Map<number, {count: number, errors: number}>();
+  for (const issue of state.issues.values()) {
+    if (issue.turnIndex === null) {
+      continue;
+    }
+    const entry = issuesByTurn.get(issue.turnIndex) || {count: 0, errors: 0};
+    entry.count++;
+    entry.errors += issue.severity === IssueSeverity.kError ? 1 : 0;
+    issuesByTurn.set(issue.turnIndex, entry);
+  }
+
+  const turns = [...state.turns.values()].sort((a, b) => b.index - a.index);
+  $('turns-empty').hidden = turns.length > 0;
+  $('turns').hidden = turns.length === 0;
+  body.replaceChildren(...turns.map(turn => {
+    const rel = (t: number|null) =>
+        t !== null ? `+${formatMs(t - turn.speechEndMs)}` : '—';
+    const turnIssues = issuesByTurn.get(turn.index);
+    return el(
+        'tr', {}, el('td', {}, String(turn.index)),
+        el('td', {className: `status-${TURN_STATUS_NAME[turn.status]}`},
+           TURN_STATUS_NAME[turn.status].replaceAll('_', ' ')),
+        el('td', {}, formatClock(turn.speechEndMs)),
+        el('td', {title: turn.inputTranscript}, rel(turn.firstTranscriptMs),
+           turn.textDropped ? el('span', {
+             className: 'hint',
+             title: 'Some transcript text was not recorded: the ' +
+                 'session\'s text limit was reached',
+           },
+                                 ' (text cut)') :
+                              null),
+        el('td', {}, rel(turn.firstAudioMs)),
+        el('td', {}, rel(turn.firstPlaybackMs)),
+        el('td', {}, countText(toolCallsByTurn.get(turn.index))),
+        el('td', {className: turnIssues?.errors ? 'status-error' : ''},
+           countText(turnIssues?.count)));
+  }));
+}
 
 // Whether `container` is scrolled to the end, so that it should stay there
 // when content is added.
@@ -383,6 +444,10 @@ function renderDirtyLists() {
   if (dirty.problems) {
     dirty.problems = false;
     renderProblems();
+  }
+  if (dirty.turns) {
+    dirty.turns = false;
+    renderTurns();
   }
   if (dirty.events) {
     dirty.events = false;

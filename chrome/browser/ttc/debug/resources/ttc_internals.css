@@ -282,8 +282,28 @@ button:hover {
   padding: 8px 0 4px;
 }
 
+/* Wide tables scroll inside their card instead of spilling out of it. The
+ * tables adapt their columns to the width of this container. */
+.table-scroll {
+  container: table-scroll / inline-size;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 .card-header h2 {
   margin: 0;
+}
+
+.columns {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.columns .card {
+  margin-top: 0;
+  min-width: 0;
 }
 
 #session-id {
@@ -301,6 +321,34 @@ td {
   padding: 6px 8px;
   text-align: left;
   vertical-align: top;
+}
+
+th {
+  border-bottom-color: var(--border);
+  color: var(--idle);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+td.status-ok {
+  color: var(--ok);
+}
+
+td.status-no_response,
+td.status-no_audio {
+  color: var(--err);
+}
+
+td.status-interrupted,
+td.status-open {
+  color: var(--warn);
+}
+
+td.status-error,
+td.status-rejected,
+td.effect-no_effect {
+  color: var(--err);
+  font-weight: 500;
 }
 
 .events {

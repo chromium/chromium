@@ -6,6 +6,17 @@
 
 import {getRequiredElement} from '//resources/js/util.js';
 
+import {TurnStatus} from './ttc_debug.mojom-webui.js';
+
+// The record's names for turn states, used as labels and in class names.
+export const TURN_STATUS_NAME: Record<TurnStatus, string> = {
+  [TurnStatus.kOpen]: 'open',
+  [TurnStatus.kOk]: 'ok',
+  [TurnStatus.kNoAudio]: 'no_audio',
+  [TurnStatus.kInterrupted]: 'interrupted',
+  [TurnStatus.kNoResponse]: 'no_response',
+};
+
 type Child = Node|string|null|undefined;
 
 interface ElementProps {
@@ -44,6 +55,13 @@ export const $ = getRequiredElement;
 
 export function num(value: bigint|number): number {
   return typeof value === 'bigint' ? Number(value) : value;
+}
+
+export function formatMs(ms: number|null|undefined): string {
+  if (ms === null || ms === undefined) {
+    return '—';
+  }
+  return ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`;
 }
 
 export function formatClock(ms: number): string {

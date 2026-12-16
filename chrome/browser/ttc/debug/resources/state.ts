@@ -9,6 +9,7 @@ import type {Issue, Snapshot, TimelineEvent, ToolCall, Turn} from './ttc_debug.m
 // Lists that need to be rebuilt on the next animation frame.
 interface DirtyLists {
   problems: boolean;
+  turns: boolean;
   events: boolean;
 }
 
@@ -40,6 +41,7 @@ export const state: PageState = {
   openEvidence: new Set(),
   dirty: {
     problems: true,
+    turns: true,
     events: true,
   },
 };
@@ -47,6 +49,7 @@ export const state: PageState = {
 export function markAllDirty() {
   state.dirty = {
     problems: true,
+    turns: true,
     events: true,
   };
 }
