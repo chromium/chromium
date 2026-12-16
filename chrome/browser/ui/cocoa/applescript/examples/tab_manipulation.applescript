@@ -21,6 +21,10 @@ tell application "Chromium"
   -- Get the tab's URL.
   get URL of tab 1 of window 1
 
+  -- Get the tab's index and containing window.
+  get index of tab 1 of window 1
+  get window of tab 1 of window 1
+
   -- Check if a tab is loading.
   get loading of tab 1 of window 1
 

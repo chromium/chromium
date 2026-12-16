@@ -13,6 +13,8 @@ namespace content {
 class WebContents;
 }
 
+@class WindowAppleScript;
+
 // Represents a tab scriptable item in AppleScript.
 @interface TabAppleScript : ElementAppleScript
 
@@ -58,6 +60,13 @@ class WebContents;
 
 // Is the tab currently sharing a screen, window, or tab?
 @property(readonly) BOOL sharingScreen;
+
+// The 1-based index of the tab within its window, or nil if the tab is not in a
+// window.
+@property(readonly) NSNumber* index;
+
+// The window containing the tab, or nil if the tab is not in a window.
+@property(readonly) WindowAppleScript* window;
 
 // Standard user commands.
 - (void)handlesUndoScriptCommand:(NSScriptCommand*)command;

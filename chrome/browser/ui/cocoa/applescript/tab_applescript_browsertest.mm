@@ -34,6 +34,7 @@
 #import "chrome/browser/ui/cocoa/applescript/error_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_muted_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/pref_names.h"
@@ -451,6 +452,38 @@ void ExpectGetBooleanPropertyEvent(TabAppleScript* tab,
   ASSERT_TRUE(get_result);
   EXPECT_EQ(DescType{typeBoolean}, get_result.descriptorType);
   EXPECT_EQ(expected, static_cast<bool>(get_result.booleanValue));
+}
+
+// Verifies that an AppleScript `get` event for `key` on `tab` succeeds and
+// returns a `typeSInt32` descriptor equal to `expected`.
+void ExpectGetIntegerPropertyEvent(TabAppleScript* tab,
+                                   NSString* key,
+                                   int32_t expected) {
+  int error_number = -1;
+  NSAppleEventDescriptor* get_result =
+      ExecuteGetPropertyEvent(tab, key, &error_number);
+  EXPECT_EQ(0, error_number);
+  ASSERT_TRUE(get_result);
+  EXPECT_EQ(DescType{typeSInt32}, get_result.descriptorType);
+  EXPECT_EQ(expected, get_result.int32Value);
+}
+
+// Verifies that an AppleScript `get` event for `window` on `tab` succeeds and
+// returns an object specifier resolving to `expected_window`.
+void ExpectGetWindowPropertyEvent(TabAppleScript* tab,
+                                  WindowAppleScript* expected_window) {
+  int error_number = -1;
+  NSAppleEventDescriptor* get_result =
+      ExecuteGetPropertyEvent(tab, @"window", &error_number);
+  EXPECT_EQ(0, error_number);
+  ASSERT_TRUE(get_result);
+  EXPECT_EQ(DescType{typeObjectSpecifier}, get_result.descriptorType);
+  NSScriptObjectSpecifier* resolved_spec =
+      [NSScriptObjectSpecifier objectSpecifierWithDescriptor:get_result];
+  ASSERT_TRUE(resolved_spec);
+  WindowAppleScript* resolved_window = base::apple::ObjCCast<WindowAppleScript>(
+      resolved_spec.objectsByEvaluatingSpecifier);
+  EXPECT_NSEQ(expected_window, resolved_window);
 }
 
 // Registers and starts a media stream with `MediaStreamCaptureIndicator` for
@@ -1342,6 +1375,340 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, SharingScreen) {
   // Closing the tab invalidates its WebContents weak pointer.
   [second_tab handlesCloseScriptCommand:nil];
   EXPECT_FALSE(second_tab.sharingScreen);
+}
+
+IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Index) {
+  ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
+
+  // Verify the SDEF metadata for `index`.
+  NSScriptClassDescription* tab_class_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          classDescriptionWithAppleEventCode:'CrTb'];
+  ASSERT_TRUE(tab_class_desc);
+  EXPECT_EQ(FourCharCode{pIndex},
+            [tab_class_desc appleEventCodeForKey:@"index"]);
+  EXPECT_NSEQ(@"integer", [tab_class_desc typeForKey:@"index"]);
+  EXPECT_TRUE([tab_class_desc hasReadablePropertyForKey:@"index"]);
+  EXPECT_FALSE([tab_class_desc hasWritablePropertyForKey:@"index"]);
+
+  // An unattached tab has no WebContents and returns nil.
+  TabAppleScript* unattached_tab = [[TabAppleScript alloc] init];
+  EXPECT_FALSE(unattached_tab.index);
+
+  // Add two more tabs so there are three tabs in the window.
+  content::WebContents* first_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  content::WebContents* second_contents = chrome::AddSelectedTabWithURL(
+      browser(), GURL("about:blank"), ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(second_contents));
+  content::WebContents* third_contents = chrome::AddSelectedTabWithURL(
+      browser(), GURL("about:blank"), ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(third_contents));
+
+  // A tab constructed directly from WebContents (without `setContainer:`)
+  // still resolves its 1-based index.
+  TabAppleScript* direct_tab =
+      [[TabAppleScript alloc] initWithWebContents:first_contents];
+  EXPECT_NSEQ(@1, direct_tab.index);
+
+  NSArray<WindowAppleScript*>* windows = [NSApp appleScriptWindows];
+  ASSERT_EQ(1u, windows.count);
+  WindowAppleScript* window = windows[0];
+  ASSERT_EQ(3u, window.tabs.count);
+  TabAppleScript* first_tab = window.tabs[0];
+  TabAppleScript* second_tab = window.tabs[1];
+  TabAppleScript* third_tab = window.tabs[2];
+
+  // Verify 1-based indices via ObjC property and raw AppleScript `get` events.
+  EXPECT_NSEQ(@1, first_tab.index);
+  EXPECT_NSEQ(@2, second_tab.index);
+  EXPECT_NSEQ(@3, third_tab.index);
+  ExpectGetIntegerPropertyEvent(first_tab, @"index", 1);
+  ExpectGetIntegerPropertyEvent(second_tab, @"index", 2);
+  ExpectGetIntegerPropertyEvent(third_tab, @"index", 3);
+  EXPECT_NSEQ(window.activeTabIndex, third_tab.index);
+
+  // Read-only: attempting to set `index` fails with `errAENotModifiable`.
+  EXPECT_EQ(
+      errAENotModifiable,
+      ExecuteSetPropertyEvent(second_tab, @"index",
+                              [NSAppleEventDescriptor descriptorWithInt32:1]));
+  EXPECT_NSEQ(@2, second_tab.index);
+
+  // `whose` queries on `index` (equality and ordering comparisons).
+  EXPECT_NSEQ(@[ second_tab ], EvaluateTabsWhosePropertyEquals(
+                                   window, tab_class_desc, @"index", @2));
+  {
+    NSPropertySpecifier* index_spec = [[NSPropertySpecifier alloc]
+        initWithContainerClassDescription:tab_class_desc
+                       containerSpecifier:nil
+                                      key:@"index"];
+    index_spec.containerIsObjectBeingTested = YES;
+    NSSpecifierTest* gt_one =
+        [[NSSpecifierTest alloc] initWithObjectSpecifier:index_spec
+                                      comparisonOperator:NSGreaterThanComparison
+                                              testObject:@1];
+    NSScriptObjectSpecifier* window_spec = window.objectSpecifier;
+    NSWhoseSpecifier* whose_spec = [[NSWhoseSpecifier alloc]
+        initWithContainerClassDescription:window_spec.keyClassDescription
+                       containerSpecifier:window_spec
+                                      key:AppleScript::kTabsProperty
+                                     test:gt_one];
+    NSArray<TabAppleScript*>* matching_tabs = @[ second_tab, third_tab ];
+    EXPECT_NSEQ(matching_tabs, whose_spec.objectsByEvaluatingSpecifier);
+  }
+
+  // Reordering tabs dynamically updates each tab's `index`.
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  tab_strip->MoveWebContentsAt(2, 0, /*select_after_move=*/false);
+  EXPECT_NSEQ(@1, third_tab.index);
+  EXPECT_NSEQ(@2, first_tab.index);
+  EXPECT_NSEQ(@3, second_tab.index);
+  ExpectGetIntegerPropertyEvent(third_tab, @"index", 1);
+  ExpectGetIntegerPropertyEvent(first_tab, @"index", 2);
+  ExpectGetIntegerPropertyEvent(second_tab, @"index", 3);
+
+  // Pinning a tab moves it to the front of the tab strip and updates indices.
+  second_tab.pinned = YES;
+  EXPECT_NSEQ(@1, second_tab.index);
+  EXPECT_NSEQ(@2, third_tab.index);
+  EXPECT_NSEQ(@3, first_tab.index);
+
+  // Closing an earlier tab invalidates its index and shifts subsequent tabs.
+  [second_tab handlesCloseScriptCommand:nil];
+  EXPECT_FALSE(second_tab.index);
+  EXPECT_NSEQ(@1, third_tab.index);
+  EXPECT_NSEQ(@2, first_tab.index);
+}
+
+IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Window) {
+  ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  // Verify the SDEF metadata for `window`.
+  NSScriptClassDescription* tab_class_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          classDescriptionWithAppleEventCode:'CrTb'];
+  ASSERT_TRUE(tab_class_desc);
+  EXPECT_EQ(FourCharCode{cWindow},
+            [tab_class_desc appleEventCodeForKey:@"window"]);
+  EXPECT_NSEQ(@"window", [tab_class_desc typeForKey:@"window"]);
+  EXPECT_TRUE([tab_class_desc hasReadablePropertyForKey:@"window"]);
+  EXPECT_FALSE([tab_class_desc hasWritablePropertyForKey:@"window"]);
+
+  NSScriptClassDescription* window_class_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          classDescriptionWithAppleEventCode:cWindow];
+  ASSERT_TRUE(window_class_desc);
+
+  // An unattached tab has no WebContents and returns nil.
+  TabAppleScript* unattached_tab = [[TabAppleScript alloc] init];
+  EXPECT_FALSE(unattached_tab.window);
+
+  // Set up two normal windows.
+  const GURL url1 = embedded_test_server()->GetURL("/title1.html");
+  const GURL url2 = embedded_test_server()->GetURL("/title2.html");
+  content::WebContents* win1_first_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(win1_first_contents, url1));
+  content::WebContents* win1_second_contents = chrome::AddSelectedTabWithURL(
+      browser(), GURL("about:blank"), ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(win1_second_contents));
+
+  BrowserWindowInterface* second_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(second_browser);
+  content::WebContents* win2_second_contents = chrome::AddSelectedTabWithURL(
+      second_browser, url2, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(win2_second_contents));
+
+  WindowAppleScript* window1 =
+      [[WindowAppleScript alloc] initWithBrowser:browser()];
+  WindowAppleScript* window2 =
+      [[WindowAppleScript alloc] initWithBrowser:second_browser];
+
+  // A tab constructed directly from WebContents (without `setContainer:`)
+  // resolves its containing window.
+  TabAppleScript* direct_tab =
+      [[TabAppleScript alloc] initWithWebContents:win1_first_contents];
+  EXPECT_NSEQ(window1, direct_tab.window);
+
+  ASSERT_EQ(2u, window1.tabs.count);
+  ASSERT_EQ(2u, window2.tabs.count);
+  TabAppleScript* win1_tab1 = window1.tabs[0];
+  TabAppleScript* win1_tab2 = window1.tabs[1];
+  TabAppleScript* win2_tab2 = window2.tabs[1];
+
+  EXPECT_NSEQ(window1, win1_tab1.window);
+  EXPECT_NSEQ(window1, win1_tab2.window);
+  EXPECT_NSEQ(window2, win2_tab2.window);
+  ExpectGetWindowPropertyEvent(win1_tab1, window1);
+  ExpectGetWindowPropertyEvent(win2_tab2, window2);
+
+  // Read-only: attempting to set `window` fails with `errAENotModifiable`.
+  EXPECT_EQ(errAENotModifiable,
+            ExecuteSetPropertyEvent(win1_tab1, @"window",
+                                    window2.objectSpecifier.descriptor));
+  EXPECT_NSEQ(window1, win1_tab1.window);
+
+  // Chained AppleScript property access: `get id of (window of tab)` and
+  // `set active tab of (window of tab) to tab`.
+  {
+    NSScriptObjectSpecifier* tab_spec = win1_tab1.objectSpecifier;
+    NSPropertySpecifier* tab_window_spec = [[NSPropertySpecifier alloc]
+        initWithContainerClassDescription:tab_spec.keyClassDescription
+                       containerSpecifier:tab_spec
+                                      key:@"window"];
+
+    // `get id of (window of win1_tab1)`.
+    NSPropertySpecifier* window_id_spec = [[NSPropertySpecifier alloc]
+        initWithContainerClassDescription:window_class_desc
+                       containerSpecifier:tab_window_spec
+                                      key:@"uniqueID"];
+    NSAppleEventDescriptor* get_event =
+        [NSAppleEventDescriptor appleEventWithEventClass:kAECoreSuite
+                                                 eventID:kAEGetData
+                                        targetDescriptor:nil
+                                                returnID:kAutoGenerateReturnID
+                                           transactionID:kAnyTransactionID];
+    [get_event setParamDescriptor:window_id_spec.descriptor
+                       forKeyword:keyDirectObject];
+    NSAppleEventDescriptor* get_reply = DispatchAppleEvent(get_event);
+    ASSERT_TRUE(get_reply);
+    EXPECT_FALSE([get_reply paramDescriptorForKeyword:keyErrorNumber]);
+    NSAppleEventDescriptor* id_result =
+        [get_reply paramDescriptorForKeyword:keyDirectObject];
+    ASSERT_TRUE(id_result);
+    EXPECT_NSEQ(window1.uniqueID, id_result.stringValue);
+
+    // `set active tab of (window of win1_tab1) to win1_tab1`.
+    ASSERT_EQ(win1_second_contents,
+              browser()->GetTabStripModel()->GetActiveWebContents());
+    NSPropertySpecifier* active_tab_spec = [[NSPropertySpecifier alloc]
+        initWithContainerClassDescription:window_class_desc
+                       containerSpecifier:tab_window_spec
+                                      key:@"activeTab"];
+    NSAppleEventDescriptor* set_event =
+        [NSAppleEventDescriptor appleEventWithEventClass:kAECoreSuite
+                                                 eventID:kAESetData
+                                        targetDescriptor:nil
+                                                returnID:kAutoGenerateReturnID
+                                           transactionID:kAnyTransactionID];
+    [set_event setParamDescriptor:active_tab_spec.descriptor
+                       forKeyword:keyDirectObject];
+    [set_event setParamDescriptor:tab_spec.descriptor forKeyword:keyAEData];
+    NSAppleEventDescriptor* set_reply = DispatchAppleEvent(set_event);
+    ASSERT_TRUE(set_reply);
+    EXPECT_FALSE([set_reply paramDescriptorForKeyword:keyErrorNumber]);
+    EXPECT_EQ(win1_first_contents,
+              browser()->GetTabStripModel()->GetActiveWebContents());
+  }
+
+  // `whose` queries on `window` and cross-window `whose` query resolving back
+  // to each tab's `window` and `index`.
+  EXPECT_NSEQ(window1.tabs, EvaluateTabsWhosePropertyEquals(
+                                window1, tab_class_desc, @"window", window1));
+  EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window1, tab_class_desc,
+                                                   @"window", window2));
+  {
+    NSScriptClassDescription* app_class_desc =
+        [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+            classDescriptionWithAppleEventCode:cApplication];
+    ASSERT_TRUE(app_class_desc);
+    NSPropertySpecifier* all_windows_spec = [[NSPropertySpecifier alloc]
+        initWithContainerClassDescription:app_class_desc
+                       containerSpecifier:nil
+                                      key:AppleScript::kWindowsProperty];
+    NSPropertySpecifier* url_spec = [[NSPropertySpecifier alloc]
+        initWithContainerClassDescription:tab_class_desc
+                       containerSpecifier:nil
+                                      key:@"URL"];
+    url_spec.containerIsObjectBeingTested = YES;
+    NSSpecifierTest* url_matches = [[NSSpecifierTest alloc]
+        initWithObjectSpecifier:url_spec
+             comparisonOperator:NSEqualToComparison
+                     testObject:base::SysUTF8ToNSString(url2.spec())];
+    NSWhoseSpecifier* cross_window_whose = [[NSWhoseSpecifier alloc]
+        initWithContainerClassDescription:window_class_desc
+                       containerSpecifier:all_windows_spec
+                                      key:AppleScript::kTabsProperty
+                                     test:url_matches];
+    NSArray* per_window_results = base::apple::ObjCCast<NSArray>(
+        cross_window_whose.objectsByEvaluatingSpecifier);
+    ASSERT_TRUE(per_window_results);
+
+    NSMutableArray<TabAppleScript*>* flattened = [NSMutableArray array];
+    for (id item in per_window_results) {
+      if (NSArray* sub_array = base::apple::ObjCCast<NSArray>(item)) {
+        [flattened addObjectsFromArray:sub_array];
+      } else if (TabAppleScript* tab =
+                     base::apple::ObjCCast<TabAppleScript>(item)) {
+        [flattened addObject:tab];
+      }
+    }
+    ASSERT_EQ(1u, flattened.count);
+    EXPECT_NSEQ(win2_tab2, flattened[0]);
+    EXPECT_NSEQ(window2, flattened[0].window);
+    EXPECT_NSEQ(@2, flattened[0].index);
+  }
+
+  // Incognito, guest, and popup windows also resolve cleanly through `window`.
+  {
+    BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+    ASSERT_TRUE(incognito_browser);
+    WindowAppleScript* incognito_window =
+        [[WindowAppleScript alloc] initWithBrowser:incognito_browser];
+    ASSERT_EQ(1u, incognito_window.tabs.count);
+    TabAppleScript* incognito_tab = incognito_window.tabs[0];
+    EXPECT_NSEQ(incognito_window, incognito_tab.window);
+    ExpectGetWindowPropertyEvent(incognito_tab, incognito_window);
+    CloseBrowserSynchronously(incognito_browser);
+  }
+  {
+    BrowserWindowInterface* guest_browser = CreateGuestBrowser();
+    ASSERT_TRUE(guest_browser);
+    WindowAppleScript* guest_window =
+        [[WindowAppleScript alloc] initWithBrowser:guest_browser];
+    ASSERT_EQ(1u, guest_window.tabs.count);
+    TabAppleScript* guest_tab = guest_window.tabs[0];
+    EXPECT_NSEQ(guest_window, guest_tab.window);
+    EXPECT_EQ(NSApp, guest_tab.window.container);
+    ExpectGetWindowPropertyEvent(guest_tab, guest_window);
+    CloseBrowserSynchronously(guest_browser);
+  }
+  {
+    BrowserWindowInterface* popup_browser =
+        CreateBrowserForPopup(browser()->GetProfile());
+    ASSERT_TRUE(popup_browser);
+    WindowAppleScript* popup_window =
+        [[WindowAppleScript alloc] initWithBrowser:popup_browser];
+    ASSERT_EQ(1u, popup_window.tabs.count);
+    TabAppleScript* popup_tab = popup_window.tabs[0];
+    EXPECT_NSEQ(popup_window, popup_tab.window);
+    EXPECT_NSEQ(@1, popup_tab.index);
+    ExpectGetWindowPropertyEvent(popup_tab, popup_window);
+    CloseBrowserSynchronously(popup_browser);
+  }
+
+  // Moving a tab between windows dynamically updates `window` and `index` even
+  // on a previously obtained `TabAppleScript` whose `container` was the old
+  // window.
+  std::unique_ptr<tabs::TabModel> detached_tab =
+      browser()->GetTabStripModel()->DetachTabAtForInsertion(1);
+  EXPECT_FALSE(win1_tab2.window);
+  EXPECT_FALSE(win1_tab2.index);
+  second_browser->GetTabStripModel()->InsertDetachedTabAt(
+      0, std::move(detached_tab), AddTabTypes::ADD_NONE);
+  EXPECT_NSEQ(window2, win1_tab2.window);
+  EXPECT_NSEQ(@1, win1_tab2.index);
+  EXPECT_NSEQ(@3, win2_tab2.index);
+
+  // Closing the tab invalidates its WebContents weak pointer.
+  [win1_tab2 handlesCloseScriptCommand:nil];
+  EXPECT_FALSE(win1_tab2.window);
+  EXPECT_FALSE(win1_tab2.index);
+
+  CloseBrowserSynchronously(second_browser);
 }
 
 }  // namespace

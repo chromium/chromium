@@ -26,6 +26,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
+#import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_muted_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -64,7 +65,7 @@ struct TabStripLocation {
 
 std::optional<TabStripLocation> FindTabStripLocation(
     content::WebContents* web_contents) {
-  if (!web_contents) {
+  if (!web_contents || web_contents->IsBeingDestroyed()) {
     return std::nullopt;
   }
   tabs::TabInterface* tab =
@@ -383,6 +384,27 @@ std::optional<TabStripLocation> FindTabStripLocation(
   return indicator->IsCapturingDisplay(webContents) ||
          indicator->IsCapturingWindow(webContents) ||
          indicator->IsCapturingTab(webContents);
+}
+
+- (NSNumber*)index {
+  std::optional<TabStripLocation> location =
+      FindTabStripLocation(_webContents.get());
+  if (!location) {
+    return nil;
+  }
+
+  // Note: AppleScript is 1-based, that is lists begin with index 1.
+  return @(location->index + 1);
+}
+
+- (WindowAppleScript*)window {
+  std::optional<TabStripLocation> location =
+      FindTabStripLocation(_webContents.get());
+  if (!location) {
+    return nil;
+  }
+
+  return [[WindowAppleScript alloc] initWithBrowser:&location->browser.get()];
 }
 
 - (void)handlesUndoScriptCommand:(NSScriptCommand*)command {

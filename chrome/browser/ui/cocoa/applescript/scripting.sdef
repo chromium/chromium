@@ -254,6 +254,12 @@
       <property name="sharing screen" code="CrSS" description="Whether the tab is currently sharing a screen, window, or tab." type="boolean" access="r">
         <cocoa key="sharingScreen"/>
       </property>
+      <property name="index" code="pidx" description="The index of the tab within its window." type="integer" access="r">
+        <cocoa key="index"/>
+      </property>
+      <property name="window" code="cwin" description="The window containing the tab." type="window" access="r">
+        <cocoa key="window"/>
+      </property>
       <responds-to command="undo">
         <cocoa method="handlesUndoScriptCommand:"/>
       </responds-to>
