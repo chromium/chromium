@@ -74,7 +74,7 @@ AffineTransform LineRelativeRect::ComputeRelativeToPhysicalTransform(
                                LineLeft() + LineOver() + InlineSize());
 }
 
-LineRelativeRect LineRelativeRect::EnclosingLineRelativeRect() {
+LineRelativeRect LineRelativeRect::EnclosingLineRelativeRect() const {
   int left = FloorToInt(offset.line_left);
   int top = FloorToInt(offset.line_over);
   int max_right = (offset.line_left + size.inline_size).Ceil();
