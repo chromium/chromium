@@ -601,7 +601,9 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
       }
     }
 
-    initial_web_ui_manager_ = std::make_unique<InitialWebUIManager>(browser);
+    if (!webui_browser::IsWebUIBrowserEnabled()) {
+      initial_web_ui_manager_ = std::make_unique<InitialWebUIManager>(browser);
+    }
 
     if (search::IsInstantExtendedAPIEnabled()) {
       browser_instant_controller_ =

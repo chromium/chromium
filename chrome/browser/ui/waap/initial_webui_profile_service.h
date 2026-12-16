@@ -74,7 +74,8 @@ class InitialWebUIProfileService : public KeyedService,
   // Returns whether a prewarmed toolbar is kept for each next window: the WebUI
   // toolbar, `kWebUIReloadButton` with its `WebUIReloadButtonPrewarmWebUI` and
   // `WebUIReloadButtonProfilePrewarming` params, and
-  // `kTopChromeWebUIPrerendering` are all enabled.
+  // `kTopChromeWebUIPrerendering` are all enabled, and WebUI browser is
+  // disabled.
   static bool IsPrerenderingEnabled();
 
   // Returns whether new windows of any profile share one unbound toolbar spare

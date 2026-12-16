@@ -27,6 +27,7 @@
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_profile.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_user_profile.h"
 #include "chrome/browser/ui/webui/top_chrome/webui_contents_prerenderer.h"
+#include "chrome/browser/ui/webui_browser/webui_browser.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
@@ -115,7 +116,8 @@ InitialWebUIProfileService::~InitialWebUIProfileService() = default;
 
 // static
 bool InitialWebUIProfileService::IsPrerenderingEnabled() {
-  return features::IsWebUIToolbarEnabled() &&
+  return !webui_browser::IsWebUIBrowserEnabled() &&
+         features::IsWebUIToolbarEnabled() &&
          base::FeatureList::IsEnabled(features::kWebUIReloadButton) &&
          features::kWebUIReloadButtonPrewarmWebUI.Get() &&
          features::kWebUIReloadButtonProfilePrewarming.Get() &&

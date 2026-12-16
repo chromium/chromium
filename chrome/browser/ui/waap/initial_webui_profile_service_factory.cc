@@ -9,6 +9,7 @@
 #include "chrome/browser/ui/browser_manager_service_factory.h"
 #include "chrome/browser/ui/waap/initial_webui_profile_service.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_profile.h"
+#include "chrome/browser/ui/webui_browser/webui_browser.h"
 
 // static
 InitialWebUIProfileService* InitialWebUIProfileServiceFactory::GetForProfile(
@@ -43,6 +44,13 @@ InitialWebUIProfileServiceFactory::~InitialWebUIProfileServiceFactory() =
 std::unique_ptr<KeyedService>
 InitialWebUIProfileServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
+  // When WebUI browser is enabled, the toolbar is part of the browser WebUI
+  // rather than its own frame, so profile-level toolbar prewarming is not
+  // needed.
+  if (webui_browser::IsWebUIBrowserEnabled()) {
+    return nullptr;
+  }
+
   // The service prewarms the toolbar WebContents in each regular profile when
   // the profile is initialized. If ShouldUseTopChromeWebUIProfile(), the
   // toolbar WebContents is created in TopChromeWebUIProfile instead, so the

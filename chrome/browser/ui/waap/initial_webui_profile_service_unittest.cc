@@ -482,6 +482,58 @@ TEST(InitialWebUIProfileServiceTest,
   }
 }
 
+TEST(InitialWebUIProfileServiceTest, WebUIBrowserDisablesPrerendering) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{features::kWebium, {}},
+       {features::kInitialWebUI, {}},
+       {features::kTopChromeWebUISharedRenderer, {}},
+       {features::kTopChromeWebUIPrerendering,
+        {{"TopChromeWebUIPrerenderingUnbound", "true"},
+         {"TopChromeWebUIPrerenderingAtStartup", "true"}}},
+       {features::kWebUIReloadButton,
+        {{"WebUIReloadButtonPrewarmWebUI", "true"},
+         {"WebUIReloadButtonPrewarmWebUIPreNavigate", "true"},
+         {"WebUIReloadButtonProfilePrewarming", "true"}}}},
+      {});
+  EXPECT_FALSE(InitialWebUIProfileService::IsPrerenderingEnabled());
+  EXPECT_FALSE(InitialWebUIProfileService::IsUnboundPrerenderingEnabled());
+}
+
+class InitialWebUIProfileServiceWebUIBrowserTest
+    : public ChromeRenderViewHostTestHarness {
+ public:
+  InitialWebUIProfileServiceWebUIBrowserTest() {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{features::kWebium, {}},
+         {features::kInitialWebUI, {}},
+         {features::kTopChromeWebUIPrerendering,
+          {{"TopChromeWebUIPrerenderingAtStartup", "true"}}},
+         {features::kWebUIReloadButton,
+          {{"WebUIReloadButtonPrewarmWebUI", "true"},
+           {"WebUIReloadButtonPrewarmWebUIPreNavigate", "false"},
+           {"WebUIReloadButtonProfilePrewarming", "true"}}}},
+        {features::kTopChromeWebUISharedRenderer});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_F(InitialWebUIProfileServiceWebUIBrowserTest,
+       FactoryReturnsNullAndSkipsStartupSpare) {
+  ASSERT_FALSE(webui::ShouldUseTopChromeWebUIProfile());
+  EXPECT_FALSE(InitialWebUIProfileService::IsPrerenderingEnabled());
+  EXPECT_EQ(nullptr,
+            InitialWebUIProfileServiceFactory::GetForProfile(profile()));
+  EXPECT_EQ(nullptr,
+            InitialWebUIProfileService::GetForWindowProfile(*profile()));
+
+  InitialWebUIProfileService::MaybeBuildStartupSpare(*profile());
+  EXPECT_EQ(nullptr,
+            InitialWebUIProfileServiceFactory::GetForProfile(profile()));
+}
+
 class InitialWebUIProfileServiceNoRefillTest
     : public ChromeRenderViewHostTestHarness {
  public:
