@@ -211,29 +211,24 @@ void ConfiguredProxyResolutionRequest::ResumeOrCompleteSynchronously() {
   }
 }
 
-void ConfiguredProxyResolutionRequest::CancelActiveJob() {
-  net_log_.AddEvent(NetLogEventType::CANCELLED);
+void ConfiguredProxyResolutionRequest::OnAsyncResolutionComplete(
+    int result_code) {
+  CHECK(!was_completed());
 
-  if (state_ == State::kResolvingOverrideRulesDns) {
-    net_log_.EndEvent(NetLogEventType::PROXY_RESOLUTION_OVERRIDE_RULES);
-  }
+  // Remove `this` from the service before notifying it of completion to
+  // prevent re-entrant dispatch if the service re-initializes synchronously.
+  service_->RemovePendingRequest(this);
 
-  ResetActiveJobState();
-  CHECK(!is_started());
-}
-
-void ConfiguredProxyResolutionRequest::CancelResolveJob() {
-  if (state_ != State::kResolvingProxy) {
-    CHECK(!resolve_job_, base::NotFatalUntil::M164);
-    resolve_job_.reset();
+  base::WeakPtr<ConfiguredProxyResolutionRequest> weak_this =
+      weak_factory_.GetWeakPtr();
+  result_code = FinalizeRequestResult(result_code);
+  if (!weak_this) {
     return;
   }
 
-  CHECK(resolve_job_, base::NotFatalUntil::M164);
-  net_log_.AddEvent(NetLogEventType::CANCELLED);
-  resolve_job_.reset();
-  override_rules_evaluated_ = true;
-  state_ = State::kNotStarted;
+  CompletionOnceCallback callback = std::move(user_callback_);
+  user_callback_.Reset();
+  std::move(callback).Run(result_code);
 }
 
 int ConfiguredProxyResolutionRequest::FinalizeRequestResult(int result_code) {
@@ -285,99 +280,6 @@ int ConfiguredProxyResolutionRequest::FinalizeRequestResult(int result_code) {
   return rv;
 }
 
-void ConfiguredProxyResolutionRequest::BeginWaitEvent(
-    NetLogEventType event_type) {
-  if (event_type ==
-          NetLogEventType::
-              PROXY_RESOLUTION_SERVICE_WAITING_FOR_DYNAMIC_PROXY_CONFIGS &&
-      service_) {
-    service_->OnRequestPausedForDynamicRouting(this);
-  }
-  if (current_wait_event_ == event_type) {
-    return;
-  }
-  EndWaitEvent();
-  current_wait_event_ = event_type;
-  net_log_.BeginEvent(event_type);
-}
-
-void ConfiguredProxyResolutionRequest::EndWaitEvent() {
-  if (!current_wait_event_) {
-    return;
-  }
-  net_log_.EndEvent(*current_wait_event_);
-  current_wait_event_.reset();
-}
-
-LoadState ConfiguredProxyResolutionRequest::GetLoadState() const {
-  LoadState load_state = LOAD_STATE_IDLE;
-  if (service_ && service_->GetLoadStateIfAvailable(&load_state)) {
-    return load_state;
-  }
-
-  if (state_ == State::kResolvingProxy) {
-    CHECK(resolve_job_, base::NotFatalUntil::M164);
-    if (resolve_job_) {
-      return resolve_job_->GetLoadState();
-    }
-  }
-  return LOAD_STATE_RESOLVING_PROXY_FOR_URL;
-}
-
-void ConfiguredProxyResolutionRequest::OnAsyncResolutionComplete(
-    int result_code) {
-  CHECK(!was_completed());
-
-  // Remove `this` from the service before notifying it of completion to
-  // prevent re-entrant dispatch if the service re-initializes synchronously.
-  service_->RemovePendingRequest(this);
-
-  base::WeakPtr<ConfiguredProxyResolutionRequest> weak_this =
-      weak_factory_.GetWeakPtr();
-  result_code = FinalizeRequestResult(result_code);
-  if (!weak_this) {
-    return;
-  }
-
-  CompletionOnceCallback callback = std::move(user_callback_);
-  user_callback_.Reset();
-  std::move(callback).Run(result_code);
-}
-
-int ConfiguredProxyResolutionRequest::ContinueProxyResolution() {
-  if (state_ == State::kResolvingOverrideRulesDns) {
-    int rv = EvaluateApplicableOverrideRules();
-    if (rv == ERR_IO_PENDING || !results_->is_empty()) {
-      return rv;
-    }
-  }
-
-  if (!service_->IsReady()) {
-    // A dynamic routing config update started while override rule DNS probes
-    // were in flight. Transition to `kWaitingForDynamicRouting` so the service
-    // resumes this request once ready.
-    CHECK(service_->IsPacReady());
-    PauseForDynamicRouting();
-    return ERR_IO_PENDING;
-  }
-
-  if (service_->TryResolveDynamicRoutingRules(url_, net_log_, results_)) {
-    return OK;
-  }
-
-  int rv = service_->ResolveBaseProxy(
-      url_, network_anonymization_key_, results_,
-      base::BindOnce(
-          &ConfiguredProxyResolutionRequest::OnAsyncResolutionComplete,
-          base::Unretained(this)),
-      &resolve_job_, net_log_);
-  if (rv == ERR_IO_PENDING) {
-    CHECK(resolve_job_, base::NotFatalUntil::M164);
-    state_ = State::kResolvingProxy;
-  }
-  return rv;
-}
-
 void ConfiguredProxyResolutionRequest::OnDnsHostResolved(
     const url::SchemeHostPort& host,
     const ResolveHostResult& result) {
@@ -412,6 +314,104 @@ void ConfiguredProxyResolutionRequest::OnDnsHostResolved(
   }
 
   OnAsyncResolutionComplete(rv);
+}
+
+LoadState ConfiguredProxyResolutionRequest::GetLoadState() const {
+  LoadState load_state = LOAD_STATE_IDLE;
+  if (service_ && service_->GetLoadStateIfAvailable(&load_state)) {
+    return load_state;
+  }
+
+  if (state_ == State::kResolvingProxy) {
+    CHECK(resolve_job_, base::NotFatalUntil::M164);
+    if (resolve_job_) {
+      return resolve_job_->GetLoadState();
+    }
+  }
+  return LOAD_STATE_RESOLVING_PROXY_FOR_URL;
+}
+
+void ConfiguredProxyResolutionRequest::CancelActiveJob() {
+  net_log_.AddEvent(NetLogEventType::CANCELLED);
+
+  if (state_ == State::kResolvingOverrideRulesDns) {
+    net_log_.EndEvent(NetLogEventType::PROXY_RESOLUTION_OVERRIDE_RULES);
+  }
+
+  ResetActiveJobState();
+  CHECK(!is_started());
+}
+
+void ConfiguredProxyResolutionRequest::CancelResolveJob() {
+  if (state_ != State::kResolvingProxy) {
+    CHECK(!resolve_job_, base::NotFatalUntil::M164);
+    resolve_job_.reset();
+    return;
+  }
+
+  CHECK(resolve_job_, base::NotFatalUntil::M164);
+  net_log_.AddEvent(NetLogEventType::CANCELLED);
+  resolve_job_.reset();
+  override_rules_evaluated_ = true;
+  state_ = State::kNotStarted;
+}
+
+void ConfiguredProxyResolutionRequest::BeginWaitEvent(
+    NetLogEventType event_type) {
+  if (event_type ==
+          NetLogEventType::
+              PROXY_RESOLUTION_SERVICE_WAITING_FOR_DYNAMIC_PROXY_CONFIGS &&
+      service_) {
+    service_->OnRequestPausedForDynamicRouting(this);
+  }
+  if (current_wait_event_ == event_type) {
+    return;
+  }
+  EndWaitEvent();
+  current_wait_event_ = event_type;
+  net_log_.BeginEvent(event_type);
+}
+
+void ConfiguredProxyResolutionRequest::EndWaitEvent() {
+  if (!current_wait_event_) {
+    return;
+  }
+  net_log_.EndEvent(*current_wait_event_);
+  current_wait_event_.reset();
+}
+
+int ConfiguredProxyResolutionRequest::ContinueProxyResolution() {
+  if (state_ == State::kResolvingOverrideRulesDns) {
+    int rv = EvaluateApplicableOverrideRules();
+    if (rv == ERR_IO_PENDING || !results_->is_empty()) {
+      return rv;
+    }
+  }
+
+  if (!service_->IsReady()) {
+    // A dynamic routing config update started while override rule DNS probes
+    // were in flight. Transition to `kWaitingForDynamicRouting` so the service
+    // resumes this request once ready.
+    CHECK(service_->IsPacReady());
+    PauseForDynamicRouting();
+    return ERR_IO_PENDING;
+  }
+
+  if (service_->TryResolveDynamicRoutingRules(url_, net_log_, results_)) {
+    return OK;
+  }
+
+  int rv = service_->ResolveBaseProxy(
+      url_, network_anonymization_key_, results_,
+      base::BindOnce(
+          &ConfiguredProxyResolutionRequest::OnAsyncResolutionComplete,
+          base::Unretained(this)),
+      &resolve_job_, net_log_);
+  if (rv == ERR_IO_PENDING) {
+    CHECK(resolve_job_, base::NotFatalUntil::M164);
+    state_ = State::kResolvingProxy;
+  }
+  return rv;
 }
 
 int ConfiguredProxyResolutionRequest::EvaluateApplicableOverrideRules() {

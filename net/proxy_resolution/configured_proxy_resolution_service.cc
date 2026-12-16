@@ -276,8 +276,9 @@ base::DictValue NetLogProxyConfigChangedParams(
   base::DictValue dict;
   // The "old_config" is optional -- the first notification will not have
   // any "previous" configuration.
-  if (old_config->has_value())
+  if (old_config->has_value()) {
     dict.Set("old_config", (*old_config)->value().ToValue());
+  }
   dict.Set("new_config", new_config->value().ToValue());
   return dict;
 }
@@ -286,8 +287,9 @@ base::DictValue NetLogBadProxyListParams(const ProxyRetryInfoMap* retry_info) {
   base::DictValue dict;
   base::ListValue list;
 
-  for (const auto& retry_info_pair : *retry_info)
+  for (const auto& retry_info_pair : *retry_info) {
     list.Append(retry_info_pair.first.ToDebugString());
+  }
   dict.Set("bad_proxy_list", std::move(list));
   return dict;
 }
@@ -373,6 +375,209 @@ ConfiguredProxyResolutionService::ConfiguredProxyResolutionService(
   NetworkChangeNotifier::AddIPAddressObserver(this);
   NetworkChangeNotifier::AddDNSObserver(this);
   config_service_->AddObserver(this);
+}
+
+ConfiguredProxyResolutionService::~ConfiguredProxyResolutionService() {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  in_destruction_ = true;
+  MaybeEndDynamicRoutingPause();
+  NetworkChangeNotifier::RemoveIPAddressObserver(this);
+  NetworkChangeNotifier::RemoveDNSObserver(this);
+  config_service_->RemoveObserver(this);
+
+  // Cancel any inprogress requests.
+  // This cancels the internal requests, but leaves the responsibility of
+  // canceling the high-level Request (by deleting it) to the client.
+  // Since |pending_requests_| might be modified in one of the requests'
+  // callbacks (if it deletes another request), iterating through the set in a
+  // for-loop will not work.
+  while (!pending_requests_.empty()) {
+    ConfiguredProxyResolutionRequest* req = *pending_requests_.begin();
+    req->OnAsyncResolutionComplete(ERR_ABORTED);
+  }
+}
+
+int ConfiguredProxyResolutionService::ResolveProxy(
+    const GURL& raw_url,
+    const std::string& method,
+    const NetworkAnonymizationKey& network_anonymization_key,
+    handles::NetworkHandle target_network,
+    ProxyInfo* result,
+    CompletionOnceCallback callback,
+    std::unique_ptr<ProxyResolutionRequest>* out_request,
+    const NetLogWithSource& net_log,
+    RequestPriority priority) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  DCHECK(!callback.is_null());
+  DCHECK(out_request);
+
+  net_log.BeginEvent(NetLogEventType::PROXY_RESOLUTION_SERVICE);
+
+  // Notify our polling-based dependencies that a resolve is taking place.
+  // This way they can schedule their polls in response to network activity.
+  config_service_->OnLazyPoll();
+  if (script_poller_.get()) {
+    script_poller_->OnLazyPoll();
+  }
+
+  if (pac_resolver_state_ == PacResolverState::kNone) {
+    ApplyProxyConfigIfAvailable();
+  }
+
+  // Sanitize the URL before passing it on to the proxy resolver (i.e. PAC
+  // script). The goal is to remove sensitive data (like embedded user names
+  // and password), and local data (i.e. reference fragment) which does not need
+  // to be disclosed to the resolver.
+  GURL url = SanitizeUrlForProxyResolution(raw_url);
+
+  if (fetched_config_ && !host_resolver_for_override_rules_) {
+    // A host resolver should always be configured in services which may receive
+    // configurations with override rules.
+    CHECK(fetched_config_->value().proxy_override_rules().empty());
+  }
+
+  // Check if the request can be completed right away. (This is the case when
+  // using a direct connection for example).
+  int rv = TryResolveSynchronously(url, net_log, result);
+  if (rv != ERR_IO_PENDING) {
+    rv = ProcessResolutionResult(url, network_anonymization_key, method, result,
+                                 rv, net_log);
+    return rv;
+  }
+
+  auto req = std::make_unique<ConfiguredProxyResolutionRequest>(
+      this, url, method, network_anonymization_key, target_network, result,
+      std::move(callback), net_log, priority);
+
+  if (IsReady()) {
+    // Start the resolve request.
+    rv = req->Start();
+    if (rv != ERR_IO_PENDING) {
+      return req->FinalizeRequestResult(rv);
+    }
+  } else if (IsPacReady()) {
+    req->PauseForDynamicRouting();
+  } else {
+    req->PauseForPacInit();
+  }
+
+  DCHECK_EQ(ERR_IO_PENDING, rv);
+  DCHECK(!ContainsPendingRequest(req.get()));
+  pending_requests_.insert(req.get());
+
+  // Completion will be notified through |callback|, unless the caller cancels
+  // the request using |out_request|.
+  *out_request = std::move(req);
+  return rv;  // ERR_IO_PENDING
+}
+
+void ConfiguredProxyResolutionService::ReportSuccess(const ProxyInfo& result) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+
+  const ProxyRetryInfoMap& new_retry_info = result.proxy_retry_info();
+  ProxyResolutionService::ProcessProxyRetryInfo(
+      new_retry_info, proxy_retry_info_, proxy_delegate_);
+  if (!new_retry_info.empty() && net_log_) {
+    net_log_->AddGlobalEntry(NetLogEventType::BAD_PROXY_LIST_REPORTED, [&] {
+      return NetLogBadProxyListParams(&new_retry_info);
+    });
+  }
+}
+
+void ConfiguredProxyResolutionService::SetPacFileFetchers(
+    std::unique_ptr<PacFileFetcher> pac_file_fetcher,
+    std::unique_ptr<DhcpPacFileFetcher> dhcp_pac_file_fetcher) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  PacResolverState previous_state =
+      ResetProxyConfig(false, ShouldResetPacRetryStateForNextReset());
+  pac_file_fetcher_ = std::move(pac_file_fetcher);
+  dhcp_pac_file_fetcher_ = std::move(dhcp_pac_file_fetcher);
+  if (previous_state != PacResolverState::kNone) {
+    ApplyProxyConfigIfAvailable();
+  }
+}
+
+PacFileFetcher* ConfiguredProxyResolutionService::GetPacFileFetcher() const {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  return pac_file_fetcher_.get();
+}
+
+void ConfiguredProxyResolutionService::SetProxyDelegate(
+    ProxyDelegate* delegate) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  DCHECK(!proxy_delegate_ || !delegate);
+  proxy_delegate_ = delegate;
+}
+
+void ConfiguredProxyResolutionService::OnShutdown() {
+  // Order here does not matter for correctness. |init_proxy_resolver_| is first
+  // because shutting it down also cancels its requests using the fetcher.
+  if (init_proxy_resolver_) {
+    init_proxy_resolver_->OnShutdown();
+  }
+  if (pac_file_fetcher_) {
+    pac_file_fetcher_->OnShutdown();
+  }
+  if (dhcp_pac_file_fetcher_) {
+    dhcp_pac_file_fetcher_->OnShutdown();
+  }
+  if (system_proxy_resolver_) {
+    system_proxy_resolver_->OnShutdown();
+  }
+}
+
+const ProxyRetryInfoMap& ConfiguredProxyResolutionService::proxy_retry_info()
+    const {
+  return proxy_retry_info_;
+}
+
+void ConfiguredProxyResolutionService::ClearBadProxiesCache() {
+  proxy_retry_info_.clear();
+}
+
+void ConfiguredProxyResolutionService::ForceReloadProxyConfig() {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  preserve_pac_retry_state_for_next_reset_ = true;
+  ResetProxyConfig(false, /*reset_pac_retry_state=*/false);
+  ApplyProxyConfigIfAvailable();
+}
+
+bool ConfiguredProxyResolutionService::IsReady() const {
+  return IsPacReady() && IsDynamicRoutesReady();
+}
+
+base::DictValue ConfiguredProxyResolutionService::GetProxyNetLogValues() {
+  base::DictValue net_info_dict;
+  if (system_proxy_resolver_) {
+    net_info_dict.Set("baseline_proxy_resolver",
+                      config_ && ShouldUseSystemProxyResolver(config_->value())
+                          ? "system"
+                          : "configured");
+  }
+
+  // Log Proxy Settings.
+  {
+    base::DictValue dict;
+    if (fetched_config_) {
+      dict.Set("original", fetched_config_->value().ToValue());
+    }
+    if (config_) {
+      dict.Set("effective", config_->value().ToValue());
+    }
+
+    net_info_dict.Set(kNetInfoProxySettings, std::move(dict));
+  }
+
+  // Log Bad Proxies.
+  net_info_dict.Set(kNetInfoBadProxies, BuildBadProxiesList(proxy_retry_info_));
+
+  return net_info_dict;
+}
+
+bool ConfiguredProxyResolutionService::CastToConfiguredProxyResolutionService(
+    ConfiguredProxyResolutionService** configured_proxy_resolution_service) {
+  *configured_proxy_resolution_service = this;
+  return true;
 }
 
 // static
@@ -501,77 +706,189 @@ ConfiguredProxyResolutionService::CreateFixedFromProxyChainsForTest(
       /*quick_check_enabled=*/true);
 }
 
-int ConfiguredProxyResolutionService::ResolveProxy(
-    const GURL& raw_url,
-    const std::string& method,
-    const NetworkAnonymizationKey& network_anonymization_key,
-    handles::NetworkHandle target_network,
-    ProxyInfo* result,
-    CompletionOnceCallback callback,
-    std::unique_ptr<ProxyResolutionRequest>* out_request,
-    const NetLogWithSource& net_log,
-    RequestPriority priority) {
+// static
+const ConfiguredProxyResolutionService::PacPollPolicy*
+ConfiguredProxyResolutionService::SetPacScriptPollPolicyForTesting(
+    const PacPollPolicy* policy) {
+  return PacFileDeciderPoller::SetPolicyForTesting(policy);  // IN-TEST
+}
+
+// static
+std::unique_ptr<ConfiguredProxyResolutionService::PacPollPolicy>
+ConfiguredProxyResolutionService::CreateDefaultPacPollPolicy() {
+  return std::make_unique<DefaultPacPollPolicy>();
+}
+
+bool ConfiguredProxyResolutionService::IsPacReady() const {
+  return pac_resolver_state_ == PacResolverState::kReady;
+}
+
+bool ConfiguredProxyResolutionService::IsDynamicRoutesReady() const {
+  return !fetched_config_ || !fetched_config_->value()
+                                  .dynamic_routing_config()
+                                  .is_update_in_progress;
+}
+
+void ConfiguredProxyResolutionService::MaybeBeginDynamicRoutingPause() {
+  CHECK(IsPacReady());
+  CHECK(!IsDynamicRoutesReady());
+  if (dynamic_routing_pause_start_time_.has_value()) {
+    return;
+  }
+  ++dynamic_routing_pause_episode_id_;
+  dynamic_routing_pause_start_time_ = TimeTicks::Now();
+  paused_requests_in_episode_ = 0;
+}
+
+void ConfiguredProxyResolutionService::MaybeEndDynamicRoutingPause() {
+  if (!dynamic_routing_pause_start_time_.has_value()) {
+    return;
+  }
+  const base::TimeDelta duration =
+      TimeTicks::Now() - *dynamic_routing_pause_start_time_;
+  dynamic_routing_pause_start_time_.reset();
+  const size_t paused_requests = std::exchange(paused_requests_in_episode_, 0);
+  base::UmaHistogramMediumTimes(
+      "Net.ProxyResolution.DynamicRoutingPause.Duration", duration);
+  base::UmaHistogramCounts1000(
+      "Net.ProxyResolution.DynamicRoutingPause.PausedRequestCount",
+      paused_requests);
+}
+
+void ConfiguredProxyResolutionService::OnRequestPausedForDynamicRouting(
+    ConfiguredProxyResolutionRequest* req) {
+  CHECK(dynamic_routing_pause_start_time_.has_value());
+  if (req->last_counted_dynamic_pause_episode_id() ==
+      dynamic_routing_pause_episode_id_) {
+    return;
+  }
+  req->set_last_counted_dynamic_pause_episode_id(
+      dynamic_routing_pause_episode_id_);
+  ++paused_requests_in_episode_;
+}
+
+bool ConfiguredProxyResolutionService::GetLoadStateIfAvailable(
+    LoadState* load_state) const {
+  if (pac_resolver_state_ == PacResolverState::kWaitingForInitProxyResolver) {
+    *load_state = init_proxy_resolver_->GetLoadState();
+    return true;
+  }
+
+  return false;
+}
+
+ProxyResolver* ConfiguredProxyResolutionService::GetProxyResolver() const {
+  if (ShouldUseSystemProxyResolver(config_->value())) {
+    return system_proxy_resolver_.get();
+  }
+  return resolver_.get();
+}
+
+HostResolver*
+ConfiguredProxyResolutionService::GetHostResolverForOverrideRules() const {
+  return host_resolver_for_override_rules_.get();
+}
+
+ConfiguredProxyResolutionService::PacResolverState
+ConfiguredProxyResolutionService::ResetProxyConfig(bool reset_fetched_config,
+                                                   bool reset_pac_retry_state) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  DCHECK(!callback.is_null());
-  DCHECK(out_request);
+  PacResolverState previous_state = pac_resolver_state_;
 
-  net_log.BeginEvent(NetLogEventType::PROXY_RESOLUTION_SERVICE);
+  permanent_error_ = OK;
+  proxy_retry_info_.clear();
+  script_poller_.reset();
+  init_proxy_resolver_.reset();
+  SuspendAllPendingRequests();
+  resolver_.reset();
+  config_ = std::nullopt;
+  if (reset_pac_retry_state) {
+    // Reset throttler on config reset (e.g., effective PAC URL/content changed
+    // or network environment changed). This avoids carrying backoff across
+    // different PAC scripts or configurations.
+    pac_retry_throttler_.ResetRetryState();
+  }
+  if (reset_fetched_config) {
+    fetched_config_ = std::nullopt;
+  }
+  pac_resolver_state_ = PacResolverState::kNone;
 
-  // Notify our polling-based dependencies that a resolve is taking place.
-  // This way they can schedule their polls in response to network activity.
+  return previous_state;
+}
+
+void ConfiguredProxyResolutionService::ApplyProxyConfigIfAvailable() {
+  DCHECK_EQ(PacResolverState::kNone, pac_resolver_state_);
+
   config_service_->OnLazyPoll();
-  if (script_poller_.get())
-    script_poller_->OnLazyPoll();
 
-  if (pac_resolver_state_ == PacResolverState::kNone) {
-    ApplyProxyConfigIfAvailable();
+  // If we have already fetched the configuration, start applying it.
+  if (fetched_config_) {
+    InitializeUsingLastFetchedConfig();
+    return;
   }
 
-  // Sanitize the URL before passing it on to the proxy resolver (i.e. PAC
-  // script). The goal is to remove sensitive data (like embedded user names
-  // and password), and local data (i.e. reference fragment) which does not need
-  // to be disclosed to the resolver.
-  GURL url = SanitizeUrlForProxyResolution(raw_url);
+  // Otherwise we need to first fetch the configuration.
+  MaybeEndDynamicRoutingPause();
+  pac_resolver_state_ = PacResolverState::kWaitingForProxyConfig;
 
-  if (fetched_config_ && !host_resolver_for_override_rules_) {
-    // A host resolver should always be configured in services which may receive
-    // configurations with override rules.
-    CHECK(fetched_config_->value().proxy_override_rules().empty());
+  // Retrieve the current proxy configuration from the ProxyConfigService.
+  // If a configuration is not available yet, we will get called back later
+  // by our ProxyConfigService::Observer once it changes.
+  ProxyConfigWithAnnotation config;
+  ProxyConfigService::ConfigAvailability availability =
+      config_service_->GetLatestProxyConfig(&config);
+  if (availability != ProxyConfigService::CONFIG_PENDING) {
+    OnProxyConfigChanged(config, availability);
+  }
+}
+
+void ConfiguredProxyResolutionService::OnInitProxyResolverComplete(int result) {
+  DCHECK_EQ(PacResolverState::kWaitingForInitProxyResolver,
+            pac_resolver_state_);
+  DCHECK(init_proxy_resolver_.get());
+  DCHECK(fetched_config_);
+  DCHECK(fetched_config_->value().HasAutomaticSettings());
+  ProxyConfig resolved_base_config;
+  if (result == OK) {
+    resolved_base_config = init_proxy_resolver_->GetEffectiveConfig().value();
   }
 
-  // Check if the request can be completed right away. (This is the case when
-  // using a direct connection for example).
-  int rv = TryResolveSynchronously(url, net_log, result);
-  if (rv != ERR_IO_PENDING) {
-    rv = ProcessResolutionResult(url, network_anonymization_key, method, result,
-                                 rv, net_log);
-    return rv;
-  }
+  // At this point we have decided which proxy settings to use (i.e. which PAC
+  // script if any). We start up a background poller to periodically revisit
+  // this decision. If the contents of the PAC script change, or if the
+  // result of proxy auto-discovery changes, this poller will notice it and
+  // will trigger a re-initialization using the newly discovered PAC.
+  script_poller_ = std::make_unique<PacFileDeciderPoller>(
+      base::BindRepeating(
+          &ConfiguredProxyResolutionService::InitializeUsingDecidedConfig,
+          base::Unretained(this)),
+      fetched_config_.value(), resolver_factory_->expects_pac_bytes(),
+      pac_file_fetcher_.get(), dhcp_pac_file_fetcher_.get(), result,
+      init_proxy_resolver_->GetScriptData(), net_log_);
+  script_poller_->set_quick_check_enabled(quick_check_enabled_);
 
-  auto req = std::make_unique<ConfiguredProxyResolutionRequest>(
-      this, url, method, network_anonymization_key, target_network, result,
-      std::move(callback), net_log, priority);
+  init_proxy_resolver_.reset();
 
-  if (IsReady()) {
-    // Start the resolve request.
-    rv = req->Start();
-    if (rv != ERR_IO_PENDING) {
-      return req->FinalizeRequestResult(rv);
-    }
-  } else if (IsPacReady()) {
-    req->PauseForDynamicRouting();
+  if (result == OK) {
+    UpdateEffectiveConfig(std::move(resolved_base_config));
+  } else if (fetched_config_->value().pac_mandatory()) {
+    VLOG(1) << "Failed configuring with mandatory PAC script, blocking all "
+               "traffic.";
+    UpdateEffectiveConfig(fetched_config_->value());
+    result = ERR_MANDATORY_PROXY_CONFIGURATION_FAILED;
   } else {
-    req->PauseForPacInit();
+    VLOG(1) << "Failed configuring with PAC script, falling-back to manual "
+               "proxy servers.";
+    ProxyConfig fallback_config = fetched_config_->value();
+    fallback_config.ClearAutomaticSettings();
+    UpdateEffectiveConfig(std::move(fallback_config));
+    result = OK;
   }
+  permanent_error_ = result;
 
-  DCHECK_EQ(ERR_IO_PENDING, rv);
-  DCHECK(!ContainsPendingRequest(req.get()));
-  pending_requests_.insert(req.get());
-
-  // Completion will be notified through |callback|, unless the caller cancels
-  // the request using |out_request|.
-  *out_request = std::move(req);
-  return rv;  // ERR_IO_PENDING
+  // Resume any requests which we had to defer until the PAC script was
+  // downloaded.
+  SetPacReadyAndResumePendingRequests();
 }
 
 int ConfiguredProxyResolutionService::TryResolveSynchronously(
@@ -723,26 +1040,6 @@ int ConfiguredProxyResolutionService::ResolveBaseProxy(
                                             resolve_job, net_log);
 }
 
-ConfiguredProxyResolutionService::~ConfiguredProxyResolutionService() {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  in_destruction_ = true;
-  MaybeEndDynamicRoutingPause();
-  NetworkChangeNotifier::RemoveIPAddressObserver(this);
-  NetworkChangeNotifier::RemoveDNSObserver(this);
-  config_service_->RemoveObserver(this);
-
-  // Cancel any inprogress requests.
-  // This cancels the internal requests, but leaves the responsibility of
-  // canceling the high-level Request (by deleting it) to the client.
-  // Since |pending_requests_| might be modified in one of the requests'
-  // callbacks (if it deletes another request), iterating through the set in a
-  // for-loop will not work.
-  while (!pending_requests_.empty()) {
-    ConfiguredProxyResolutionRequest* req = *pending_requests_.begin();
-    req->OnAsyncResolutionComplete(ERR_ABORTED);
-  }
-}
-
 void ConfiguredProxyResolutionService::SuspendAllPendingRequests() {
   if (!IsPacReady()) {
     return;
@@ -797,93 +1094,6 @@ void ConfiguredProxyResolutionService::ResumeReadyPendingRequests() {
   }
 }
 
-void ConfiguredProxyResolutionService::ApplyProxyConfigIfAvailable() {
-  DCHECK_EQ(PacResolverState::kNone, pac_resolver_state_);
-
-  config_service_->OnLazyPoll();
-
-  // If we have already fetched the configuration, start applying it.
-  if (fetched_config_) {
-    InitializeUsingLastFetchedConfig();
-    return;
-  }
-
-  // Otherwise we need to first fetch the configuration.
-  MaybeEndDynamicRoutingPause();
-  pac_resolver_state_ = PacResolverState::kWaitingForProxyConfig;
-
-  // Retrieve the current proxy configuration from the ProxyConfigService.
-  // If a configuration is not available yet, we will get called back later
-  // by our ProxyConfigService::Observer once it changes.
-  ProxyConfigWithAnnotation config;
-  ProxyConfigService::ConfigAvailability availability =
-      config_service_->GetLatestProxyConfig(&config);
-  if (availability != ProxyConfigService::CONFIG_PENDING)
-    OnProxyConfigChanged(config, availability);
-}
-
-void ConfiguredProxyResolutionService::OnInitProxyResolverComplete(int result) {
-  DCHECK_EQ(PacResolverState::kWaitingForInitProxyResolver,
-            pac_resolver_state_);
-  DCHECK(init_proxy_resolver_.get());
-  DCHECK(fetched_config_);
-  DCHECK(fetched_config_->value().HasAutomaticSettings());
-  ProxyConfig resolved_base_config;
-  if (result == OK) {
-    resolved_base_config = init_proxy_resolver_->GetEffectiveConfig().value();
-  }
-
-  // At this point we have decided which proxy settings to use (i.e. which PAC
-  // script if any). We start up a background poller to periodically revisit
-  // this decision. If the contents of the PAC script change, or if the
-  // result of proxy auto-discovery changes, this poller will notice it and
-  // will trigger a re-initialization using the newly discovered PAC.
-  script_poller_ = std::make_unique<PacFileDeciderPoller>(
-      base::BindRepeating(
-          &ConfiguredProxyResolutionService::InitializeUsingDecidedConfig,
-          base::Unretained(this)),
-      fetched_config_.value(), resolver_factory_->expects_pac_bytes(),
-      pac_file_fetcher_.get(), dhcp_pac_file_fetcher_.get(), result,
-      init_proxy_resolver_->GetScriptData(), net_log_);
-  script_poller_->set_quick_check_enabled(quick_check_enabled_);
-
-  init_proxy_resolver_.reset();
-
-  if (result == OK) {
-    UpdateEffectiveConfig(std::move(resolved_base_config));
-  } else if (fetched_config_->value().pac_mandatory()) {
-    VLOG(1) << "Failed configuring with mandatory PAC script, blocking all "
-               "traffic.";
-    UpdateEffectiveConfig(fetched_config_->value());
-    result = ERR_MANDATORY_PROXY_CONFIGURATION_FAILED;
-  } else {
-    VLOG(1) << "Failed configuring with PAC script, falling-back to manual "
-               "proxy servers.";
-    ProxyConfig fallback_config = fetched_config_->value();
-    fallback_config.ClearAutomaticSettings();
-    UpdateEffectiveConfig(std::move(fallback_config));
-    result = OK;
-  }
-  permanent_error_ = result;
-
-  // Resume any requests which we had to defer until the PAC script was
-  // downloaded.
-  SetPacReadyAndResumePendingRequests();
-}
-
-void ConfiguredProxyResolutionService::ReportSuccess(const ProxyInfo& result) {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-
-  const ProxyRetryInfoMap& new_retry_info = result.proxy_retry_info();
-  ProxyResolutionService::ProcessProxyRetryInfo(
-      new_retry_info, proxy_retry_info_, proxy_delegate_);
-  if (!new_retry_info.empty() && net_log_) {
-    net_log_->AddGlobalEntry(NetLogEventType::BAD_PROXY_LIST_REPORTED, [&] {
-      return NetLogBadProxyListParams(&new_retry_info);
-    });
-  }
-}
-
 bool ConfiguredProxyResolutionService::ContainsPendingRequest(
     ConfiguredProxyResolutionRequest* req) {
   return pending_requests_.count(req) == 1;
@@ -910,9 +1120,10 @@ int ConfiguredProxyResolutionService::ProcessResolutionResult(
   if (result_code == OK) {
     // Allow the proxy delegate to interpose on the resolution decision,
     // possibly modifying the ProxyInfo.
-    if (proxy_delegate_)
+    if (proxy_delegate_) {
       proxy_delegate_->OnResolveProxy(url, network_anonymization_key, method,
                                       proxy_retry_info_, result);
+    }
 
     net_log.AddEvent(
         NetLogEventType::PROXY_RESOLUTION_SERVICE_RESOLVED_PROXY_LIST, [&] {
@@ -998,346 +1209,6 @@ int ConfiguredProxyResolutionService::ProcessResolutionResult(
   return result_code;
 }
 
-void ConfiguredProxyResolutionService::SetPacFileFetchers(
-    std::unique_ptr<PacFileFetcher> pac_file_fetcher,
-    std::unique_ptr<DhcpPacFileFetcher> dhcp_pac_file_fetcher) {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  PacResolverState previous_state =
-      ResetProxyConfig(false, ShouldResetPacRetryStateForNextReset());
-  pac_file_fetcher_ = std::move(pac_file_fetcher);
-  dhcp_pac_file_fetcher_ = std::move(dhcp_pac_file_fetcher);
-  if (previous_state != PacResolverState::kNone) {
-    ApplyProxyConfigIfAvailable();
-  }
-}
-
-void ConfiguredProxyResolutionService::SetProxyDelegate(
-    ProxyDelegate* delegate) {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  DCHECK(!proxy_delegate_ || !delegate);
-  proxy_delegate_ = delegate;
-}
-
-void ConfiguredProxyResolutionService::OnShutdown() {
-  // Order here does not matter for correctness. |init_proxy_resolver_| is first
-  // because shutting it down also cancels its requests using the fetcher.
-  if (init_proxy_resolver_)
-    init_proxy_resolver_->OnShutdown();
-  if (pac_file_fetcher_)
-    pac_file_fetcher_->OnShutdown();
-  if (dhcp_pac_file_fetcher_)
-    dhcp_pac_file_fetcher_->OnShutdown();
-  if (system_proxy_resolver_) {
-    system_proxy_resolver_->OnShutdown();
-  }
-}
-
-const ProxyRetryInfoMap& ConfiguredProxyResolutionService::proxy_retry_info()
-    const {
-  return proxy_retry_info_;
-}
-
-void ConfiguredProxyResolutionService::ClearBadProxiesCache() {
-  proxy_retry_info_.clear();
-}
-
-PacFileFetcher* ConfiguredProxyResolutionService::GetPacFileFetcher() const {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  return pac_file_fetcher_.get();
-}
-
-
-bool ConfiguredProxyResolutionService::GetLoadStateIfAvailable(
-    LoadState* load_state) const {
-  if (pac_resolver_state_ == PacResolverState::kWaitingForInitProxyResolver) {
-    *load_state = init_proxy_resolver_->GetLoadState();
-    return true;
-  }
-
-  return false;
-}
-
-ProxyResolver* ConfiguredProxyResolutionService::GetProxyResolver() const {
-  if (ShouldUseSystemProxyResolver(config_->value())) {
-    return system_proxy_resolver_.get();
-  }
-  return resolver_.get();
-}
-
-HostResolver*
-ConfiguredProxyResolutionService::GetHostResolverForOverrideRules() const {
-  return host_resolver_for_override_rules_.get();
-}
-
-ConfiguredProxyResolutionService::PacResolverState
-ConfiguredProxyResolutionService::ResetProxyConfig(bool reset_fetched_config,
-                                                   bool reset_pac_retry_state) {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  PacResolverState previous_state = pac_resolver_state_;
-
-  permanent_error_ = OK;
-  proxy_retry_info_.clear();
-  script_poller_.reset();
-  init_proxy_resolver_.reset();
-  SuspendAllPendingRequests();
-  resolver_.reset();
-  config_ = std::nullopt;
-  if (reset_pac_retry_state) {
-    // Reset throttler on config reset (e.g., effective PAC URL/content changed
-    // or network environment changed). This avoids carrying backoff across
-    // different PAC scripts or configurations.
-    pac_retry_throttler_.ResetRetryState();
-  }
-  if (reset_fetched_config)
-    fetched_config_ = std::nullopt;
-  pac_resolver_state_ = PacResolverState::kNone;
-
-  return previous_state;
-}
-
-bool ConfiguredProxyResolutionService::ShouldResetPacRetryStateForNextReset() {
-  if (!preserve_pac_retry_state_for_next_reset_) {
-    return true;
-  }
-  preserve_pac_retry_state_for_next_reset_ = false;
-  return false;
-}
-
-void ConfiguredProxyResolutionService::HandlePacScriptLoadError() {
-  // Delegate scheduling to the throttler (clears per-load flag on timer fire
-  // and triggers ForceReloadProxyConfig via WeakPtr).
-  pac_retry_throttler_.OnRuntimeFailure(
-      base::BindOnce(&ConfiguredProxyResolutionService::ForceReloadProxyConfig,
-                     weak_ptr_factory_.GetWeakPtr()));
-}
-
-void ConfiguredProxyResolutionService::ResetPacRetryThrottler() {
-  pac_retry_throttler_.ResetRetryState();
-}
-
-void ConfiguredProxyResolutionService::ForceReloadProxyConfig() {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  preserve_pac_retry_state_for_next_reset_ = true;
-  ResetProxyConfig(false, /*reset_pac_retry_state=*/false);
-  ApplyProxyConfigIfAvailable();
-}
-
-bool ConfiguredProxyResolutionService::IsReady() const {
-  return IsPacReady() && IsDynamicRoutesReady();
-}
-
-bool ConfiguredProxyResolutionService::IsPacReady() const {
-  return pac_resolver_state_ == PacResolverState::kReady;
-}
-
-bool ConfiguredProxyResolutionService::IsDynamicRoutesReady() const {
-  return !fetched_config_ || !fetched_config_->value()
-                                  .dynamic_routing_config()
-                                  .is_update_in_progress;
-}
-
-void ConfiguredProxyResolutionService::MaybeBeginDynamicRoutingPause() {
-  CHECK(IsPacReady());
-  CHECK(!IsDynamicRoutesReady());
-  if (dynamic_routing_pause_start_time_.has_value()) {
-    return;
-  }
-  ++dynamic_routing_pause_episode_id_;
-  dynamic_routing_pause_start_time_ = TimeTicks::Now();
-  paused_requests_in_episode_ = 0;
-}
-
-void ConfiguredProxyResolutionService::MaybeEndDynamicRoutingPause() {
-  if (!dynamic_routing_pause_start_time_.has_value()) {
-    return;
-  }
-  const base::TimeDelta duration =
-      TimeTicks::Now() - *dynamic_routing_pause_start_time_;
-  dynamic_routing_pause_start_time_.reset();
-  const size_t paused_requests = std::exchange(paused_requests_in_episode_, 0);
-  base::UmaHistogramMediumTimes(
-      "Net.ProxyResolution.DynamicRoutingPause.Duration", duration);
-  base::UmaHistogramCounts1000(
-      "Net.ProxyResolution.DynamicRoutingPause.PausedRequestCount",
-      paused_requests);
-}
-
-void ConfiguredProxyResolutionService::OnRequestPausedForDynamicRouting(
-    ConfiguredProxyResolutionRequest* req) {
-  CHECK(dynamic_routing_pause_start_time_.has_value());
-  if (req->last_counted_dynamic_pause_episode_id() ==
-      dynamic_routing_pause_episode_id_) {
-    return;
-  }
-  req->set_last_counted_dynamic_pause_episode_id(
-      dynamic_routing_pause_episode_id_);
-  ++paused_requests_in_episode_;
-}
-
-base::DictValue ConfiguredProxyResolutionService::GetProxyNetLogValues() {
-  base::DictValue net_info_dict;
-  if (system_proxy_resolver_) {
-    net_info_dict.Set("baseline_proxy_resolver",
-                      config_ && ShouldUseSystemProxyResolver(config_->value())
-                          ? "system"
-                          : "configured");
-  }
-
-  // Log Proxy Settings.
-  {
-    base::DictValue dict;
-    if (fetched_config_)
-      dict.Set("original", fetched_config_->value().ToValue());
-    if (config_)
-      dict.Set("effective", config_->value().ToValue());
-
-    net_info_dict.Set(kNetInfoProxySettings, std::move(dict));
-  }
-
-  // Log Bad Proxies.
-  net_info_dict.Set(kNetInfoBadProxies, BuildBadProxiesList(proxy_retry_info_));
-
-  return net_info_dict;
-}
-
-bool ConfiguredProxyResolutionService::CastToConfiguredProxyResolutionService(
-    ConfiguredProxyResolutionService** configured_proxy_resolution_service) {
-  *configured_proxy_resolution_service = this;
-  return true;
-}
-
-// static
-const ConfiguredProxyResolutionService::PacPollPolicy*
-ConfiguredProxyResolutionService::SetPacScriptPollPolicyForTesting(
-    const PacPollPolicy* policy) {
-  return PacFileDeciderPoller::SetPolicyForTesting(policy);  // IN-TEST
-}
-
-// static
-std::unique_ptr<ConfiguredProxyResolutionService::PacPollPolicy>
-ConfiguredProxyResolutionService::CreateDefaultPacPollPolicy() {
-  return std::make_unique<DefaultPacPollPolicy>();
-}
-
-void ConfiguredProxyResolutionService::OnProxyConfigChanged(
-    const ProxyConfigWithAnnotation& config,
-    ProxyConfigService::ConfigAvailability availability) {
-  // Retrieve the current proxy configuration from the ProxyConfigService.
-  // If a configuration is not available yet, we will get called back later
-  // by our ProxyConfigService::Observer once it changes.
-  ProxyConfigWithAnnotation effective_config;
-  switch (availability) {
-    case ProxyConfigService::CONFIG_PENDING:
-      // ProxyConfigService implementors should never pass CONFIG_PENDING.
-      NOTREACHED() << "Proxy config change with CONFIG_PENDING availability!";
-    case ProxyConfigService::CONFIG_VALID:
-      effective_config = config;
-      break;
-    case ProxyConfigService::CONFIG_UNSET:
-      effective_config = ProxyConfigWithAnnotation::CreateDirect();
-      break;
-  }
-
-  // Emit the proxy settings change to the NetLog stream.
-  if (net_log_) {
-    net_log_->AddGlobalEntry(NetLogEventType::PROXY_CONFIG_CHANGED, [&] {
-      return NetLogProxyConfigChangedParams(&fetched_config_,
-                                            &effective_config);
-    });
-  }
-
-  // Check if this update is PvD-only, we need to evaluate this against
-  // `fetched_config_` before overwriting it with `effective_config` because
-  // `config_` may have had its automatic settings stripped following a failed
-  // initial PAC resolution.
-  const bool is_dynamic_routing_only_update =
-      fetched_config_.has_value() &&
-      effective_config.value().EqualsIgnoringDynamicRouting(
-          fetched_config_->value());
-
-  // Set the new configuration as the most recently fetched one.
-  fetched_config_ = effective_config;
-
-  if (!is_dynamic_routing_only_update) {
-    InitializeUsingLastFetchedConfig();
-    return;
-  }
-
-  // For PvD-only updates, update in-place without resetting PAC deciders or
-  // restarting service-level PAC script fetching (`init_proxy_resolver_`). If
-  // PAC initialization is still in flight, `OnInitProxyResolverComplete()` will
-  // apply `fetched_config_->dynamic_routing_config()` once PAC is ready.
-  if (!IsPacReady()) {
-    return;
-  }
-
-  CHECK(config_);
-  UpdateEffectiveConfig(config_->value());
-
-  const bool is_dynamic_routing_ready = IsReady();
-  if (!is_dynamic_routing_ready) {
-    MaybeBeginDynamicRoutingPause();
-  }
-
-  // Cancel any in-flight per-request PAC or system proxy resolutions so they
-  // re-evaluate the updated higher-priority dynamic routing rules once ready,
-  // while leaving any in-flight `ProxyOverrideRules` (POR) DNS probes running.
-  for (ConfiguredProxyResolutionRequest* req : pending_requests_) {
-    req->OnDynamicRoutingUpdated(is_dynamic_routing_ready);
-  }
-
-  if (!is_dynamic_routing_ready) {
-    return;
-  }
-
-  ResumeReadyPendingRequests();
-}
-
-bool ConfiguredProxyResolutionService::ApplyPacBypassRules(const GURL& url,
-                                                           ProxyInfo* results) {
-  DCHECK(config_);
-
-  if (ProxyHostMatchingRules::MatchesImplicitRules(url)) {
-    results->UseDirectWithBypassedProxy();
-    return true;
-  }
-
-  return false;
-}
-
-bool ConfiguredProxyResolutionService::ShouldUseSystemProxyResolver(
-    const ProxyConfig& config) const {
-  return system_proxy_resolver_ && config.from_system();
-}
-
-bool ConfiguredProxyResolutionService::ApplySystemImplicitBypassRules(
-    const GURL& url,
-    ProxyInfo* results) const {
-  CHECK(config_);
-  if (!ProxyHostMatchingRules::MatchesImplicitRules(url)) {
-    return false;
-  }
-
-  const ProxyConfig& config = config_->value();
-  // Always enforce implicit bypass for PAC/WPAD (even if manual bypass_rules
-  // contains "<-loopback>"). For static manual proxies, honor explicit
-  // "<-loopback>" exclusions.
-  if (!config.HasAutomaticSettings() && !config.proxy_rules().empty() &&
-      !config.proxy_rules().bypass_rules.Matches(
-          url, config.proxy_rules().reverse_bypass)) {
-    return false;
-  }
-
-  if (config.HasAutomaticSettings() || !config.proxy_rules().empty()) {
-    results->UseDirectWithBypassedProxy();
-  } else {
-    results->UseDirect();
-  }
-  results->set_traffic_annotation(
-      MutableNetworkTrafficAnnotationTag(config_->traffic_annotation()));
-  return true;
-}
-
 void ConfiguredProxyResolutionService::UpdateEffectiveConfig(
     ProxyConfig base_config) {
   CHECK(fetched_config_);
@@ -1381,6 +1252,11 @@ void ConfiguredProxyResolutionService::InitializeUsingLastFetchedConfig() {
   } else {
     MaybeEndDynamicRoutingPause();
   }
+}
+
+bool ConfiguredProxyResolutionService::ShouldUseSystemProxyResolver(
+    const ProxyConfig& config) const {
+  return system_proxy_resolver_ && config.from_system();
 }
 
 void ConfiguredProxyResolutionService::InitializeUsingDecidedConfig(
@@ -1506,8 +1382,143 @@ void ConfiguredProxyResolutionService::OnDNSChanged() {
   // immediately. Either URL requests on the connection are generally working
   // fine without the proxy, or requests are already broken, leaving little harm
   // in letting a couple more requests fail until Chrome picks up the new proxy.
-  if (script_poller_.get())
+  if (script_poller_.get()) {
     script_poller_->OnLazyPoll();
+  }
+}
+
+void ConfiguredProxyResolutionService::OnProxyConfigChanged(
+    const ProxyConfigWithAnnotation& config,
+    ProxyConfigService::ConfigAvailability availability) {
+  // Retrieve the current proxy configuration from the ProxyConfigService.
+  // If a configuration is not available yet, we will get called back later
+  // by our ProxyConfigService::Observer once it changes.
+  ProxyConfigWithAnnotation effective_config;
+  switch (availability) {
+    case ProxyConfigService::CONFIG_PENDING:
+      // ProxyConfigService implementors should never pass CONFIG_PENDING.
+      NOTREACHED() << "Proxy config change with CONFIG_PENDING availability!";
+    case ProxyConfigService::CONFIG_VALID:
+      effective_config = config;
+      break;
+    case ProxyConfigService::CONFIG_UNSET:
+      effective_config = ProxyConfigWithAnnotation::CreateDirect();
+      break;
+  }
+
+  // Emit the proxy settings change to the NetLog stream.
+  if (net_log_) {
+    net_log_->AddGlobalEntry(NetLogEventType::PROXY_CONFIG_CHANGED, [&] {
+      return NetLogProxyConfigChangedParams(&fetched_config_,
+                                            &effective_config);
+    });
+  }
+
+  // Check if this update is PvD-only, we need to evaluate this against
+  // `fetched_config_` before overwriting it with `effective_config` because
+  // `config_` may have had its automatic settings stripped following a failed
+  // initial PAC resolution.
+  const bool is_dynamic_routing_only_update =
+      fetched_config_.has_value() &&
+      effective_config.value().EqualsIgnoringDynamicRouting(
+          fetched_config_->value());
+
+  // Set the new configuration as the most recently fetched one.
+  fetched_config_ = effective_config;
+
+  if (!is_dynamic_routing_only_update) {
+    InitializeUsingLastFetchedConfig();
+    return;
+  }
+
+  // For PvD-only updates, update in-place without resetting PAC deciders or
+  // restarting service-level PAC script fetching (`init_proxy_resolver_`). If
+  // PAC initialization is still in flight, `OnInitProxyResolverComplete()` will
+  // apply `fetched_config_->dynamic_routing_config()` once PAC is ready.
+  if (!IsPacReady()) {
+    return;
+  }
+
+  CHECK(config_);
+  UpdateEffectiveConfig(config_->value());
+
+  const bool is_dynamic_routing_ready = IsReady();
+  if (!is_dynamic_routing_ready) {
+    MaybeBeginDynamicRoutingPause();
+  }
+
+  // Cancel any in-flight per-request PAC or system proxy resolutions so they
+  // re-evaluate the updated higher-priority dynamic routing rules once ready,
+  // while leaving any in-flight `ProxyOverrideRules` (POR) DNS probes running.
+  for (ConfiguredProxyResolutionRequest* req : pending_requests_) {
+    req->OnDynamicRoutingUpdated(is_dynamic_routing_ready);
+  }
+
+  if (!is_dynamic_routing_ready) {
+    return;
+  }
+
+  ResumeReadyPendingRequests();
+}
+
+bool ConfiguredProxyResolutionService::ApplyPacBypassRules(const GURL& url,
+                                                           ProxyInfo* results) {
+  DCHECK(config_);
+
+  if (ProxyHostMatchingRules::MatchesImplicitRules(url)) {
+    results->UseDirectWithBypassedProxy();
+    return true;
+  }
+
+  return false;
+}
+
+bool ConfiguredProxyResolutionService::ApplySystemImplicitBypassRules(
+    const GURL& url,
+    ProxyInfo* results) const {
+  CHECK(config_);
+  if (!ProxyHostMatchingRules::MatchesImplicitRules(url)) {
+    return false;
+  }
+
+  const ProxyConfig& config = config_->value();
+  // Always enforce implicit bypass for PAC/WPAD (even if manual bypass_rules
+  // contains "<-loopback>"). For static manual proxies, honor explicit
+  // "<-loopback>" exclusions.
+  if (!config.HasAutomaticSettings() && !config.proxy_rules().empty() &&
+      !config.proxy_rules().bypass_rules.Matches(
+          url, config.proxy_rules().reverse_bypass)) {
+    return false;
+  }
+
+  if (config.HasAutomaticSettings() || !config.proxy_rules().empty()) {
+    results->UseDirectWithBypassedProxy();
+  } else {
+    results->UseDirect();
+  }
+  results->set_traffic_annotation(
+      MutableNetworkTrafficAnnotationTag(config_->traffic_annotation()));
+  return true;
+}
+
+void ConfiguredProxyResolutionService::HandlePacScriptLoadError() {
+  // Delegate scheduling to the throttler (clears per-load flag on timer fire
+  // and triggers ForceReloadProxyConfig via WeakPtr).
+  pac_retry_throttler_.OnRuntimeFailure(
+      base::BindOnce(&ConfiguredProxyResolutionService::ForceReloadProxyConfig,
+                     weak_ptr_factory_.GetWeakPtr()));
+}
+
+void ConfiguredProxyResolutionService::ResetPacRetryThrottler() {
+  pac_retry_throttler_.ResetRetryState();
+}
+
+bool ConfiguredProxyResolutionService::ShouldResetPacRetryStateForNextReset() {
+  if (!preserve_pac_retry_state_for_next_reset_) {
+    return true;
+  }
+  preserve_pac_retry_state_for_next_reset_ = false;
+  return false;
 }
 
 }  // namespace net
