@@ -143,7 +143,9 @@ std::string PinBackend::ComputeSecret(const std::string& pin,
   CHECK(key_type == Key::KEY_TYPE_PASSWORD_PLAIN ||
             key_type == Key::KEY_TYPE_SALTED_PBKDF2_AES256_1234,
         base::NotFatalUntil::M161);
-  CHECK(!pin.empty(), base::NotFatalUntil::M161);
+  // TODO(crbug.com/581008581): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!pin.empty());
   CHECK(!salt.empty(), base::NotFatalUntil::M161);
   if (key_type != Key::KEY_TYPE_PASSWORD_PLAIN)
     return pin;
