@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 
 import("//build/apple/tweak_info_plist.gni")
+import("//build/buildflag_header.gni")
 import("//build/config/ios/ios_sdk.gni")
 import("//build/config/ios/rules.gni")
 import("//build/config/locales.gni")
@@ -79,5 +80,12 @@ group("ios_web_view_package") {
     ":ios_web_view_dsym_archive",
     ":ios_web_view_generate_license",
     ":ios_web_view_package_copy",
+  ]
+}
+
+buildflag_header("buildflags") {
+  header = "buildflags.h"
+  flags = [
+    "IOS_WEB_VIEW_INCLUDE_SYNC_INTERNALS=$ios_web_view_include_sync_internals",
   ]
 }

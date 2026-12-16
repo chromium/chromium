@@ -5,4 +5,7 @@
 declare_args() {
   # Controls the output name of the built framework.
   ios_web_view_output_name = "ChromeWebView"
+
+  # Whether to include the `chrome://sync-internals` debug WebUI page.
+  ios_web_view_include_sync_internals = !is_official_build
 }

@@ -2,6 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//ios/web_view/features.gni")
+
 # These are defined as vars so they can be shared with different targets below.
 ios_web_view_public_headers = [
   "//ios/web_view/public/cwv_omnibox_input.h",
@@ -304,12 +306,16 @@ ios_web_view_sources = [
   "//ios/web_view/internal/web_view_web_state_policy_decider.mm",
   "//ios/web_view/internal/webdata_services/web_view_web_data_service_wrapper_factory.h",
   "//ios/web_view/internal/webdata_services/web_view_web_data_service_wrapper_factory.mm",
-  "//ios/web_view/internal/webui/web_view_sync_internals_ui.h",
-  "//ios/web_view/internal/webui/web_view_sync_internals_ui.mm",
   "//ios/web_view/internal/webui/web_view_web_ui_ios_controller_factory.h",
   "//ios/web_view/internal/webui/web_view_web_ui_ios_controller_factory.mm",
-  "//ios/web_view/internal/webui/web_view_web_ui_provider.mm",
 ]
+if (ios_web_view_include_sync_internals) {
+  ios_web_view_sources += [
+    "//ios/web_view/internal/webui/web_view_sync_internals_ui.h",
+    "//ios/web_view/internal/webui/web_view_sync_internals_ui.mm",
+    "//ios/web_view/internal/webui/web_view_web_ui_provider.mm",
+  ]
+}
 
 ios_web_view_deps = [
   "//base",
@@ -409,9 +415,7 @@ ios_web_view_deps = [
   "//ios/components/security_interstitials/lookalikes",
   "//ios/components/security_interstitials/safe_browsing",
   "//ios/components/security_interstitials/safe_browsing:util",
-  "//ios/components/webui:provider",
   "//ios/components/webui:url_constants",
-  "//ios/components/webui/sync_internals",
   "//ios/net",
   "//ios/third_party/webkit",
   "//ios/web/common",
@@ -429,6 +433,7 @@ ios_web_view_deps = [
   "//ios/web/public/web_view_only",
   "//ios/web/public/webui",
   "//ios/web/web_state/ui:wk_web_view_configuration_provider_header",
+  "//ios/web_view:buildflags",
   "//ios/web_view/internal/js_messaging:cwv_messaging_js",
   "//ios/web_view/resources",
   "//net",
@@ -439,3 +444,9 @@ ios_web_view_deps = [
   "//ui/display",
   "//url",
 ]
+if (ios_web_view_include_sync_internals) {
+  ios_web_view_deps += [
+    "//ios/components/webui:provider",
+    "//ios/components/webui/sync_internals",
+  ]
+}

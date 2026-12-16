@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//ios/web_view/features.gni")
 import("//ios/web_view/resources/repack.gni")
 import("//tools/grit/repack.gni")
 
@@ -42,16 +43,21 @@ repack("repack_resources") {
   visibility = [ ":resources" ]
   deps = [
     "//components/resources:components_resources",
-    "//components/sync/service/resources",
     "//ios/web:resources",
     "//ui/webui/resources",
   ]
+  if (ios_web_view_include_sync_internals) {
+    deps += [ "//components/sync/service/resources" ]
+  }
   sources = [
     "$root_gen_dir/components/components_resources.pak",
-    "$root_gen_dir/components/sync_service_sync_internals_resources.pak",
     "$root_gen_dir/ios/web/ios_web_resources.pak",
     "$root_gen_dir/ui/webui/resources/webui_resources.pak",
   ]
+  if (ios_web_view_include_sync_internals) {
+    sources +=
+        [ "$root_gen_dir/components/sync_service_sync_internals_resources.pak" ]
+  }
   output = "$target_gen_dir/web_view_resources.pak"
   copy_data_to_bundle = true
 }
