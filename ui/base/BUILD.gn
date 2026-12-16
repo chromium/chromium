@@ -272,8 +272,6 @@ component("base") {
       "win/session_change_observer.h",
       "win/shell.cc",
       "win/shell.h",
-      "win/touch_input.cc",
-      "win/touch_input.h",
       "win/win_cursor.cc",
       "win/win_cursor.h",
       "win/win_cursor_factory.cc",

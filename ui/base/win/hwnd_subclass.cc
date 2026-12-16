@@ -10,7 +10,6 @@
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/singleton.h"
-#include "ui/base/win/touch_input.h"
 #include "ui/gfx/win/hwnd_util.h"
 
 namespace {
@@ -127,10 +126,10 @@ LRESULT HWNDSubclass::OnWndProc(HWND hwnd,
   // scaled, but the app is not DPI aware, then then WM_TOUCH might be
   // intended for a different window.
   if (message == WM_TOUCH) {
-    TOUCHINPUT point;
+    TOUCHINPUT point = {};
 
-    if (ui::GetTouchInputInfoWrapper(reinterpret_cast<HTOUCHINPUT>(l_param), 1,
-                                     &point, sizeof(TOUCHINPUT))) {
+    if (::GetTouchInputInfo(reinterpret_cast<HTOUCHINPUT>(l_param), 1, &point,
+                            sizeof(point))) {
       POINT touch_location = {TOUCH_COORD_TO_PIXEL(point.x),
                               TOUCH_COORD_TO_PIXEL(point.y)};
       HWND actual_target = WindowFromPoint(touch_location);
