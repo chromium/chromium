@@ -14,6 +14,7 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
+#include "third_party/blink/renderer/core/dom/range.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_recalc_in_progress_scope.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
@@ -343,9 +344,14 @@ bool DisplayLockDocumentState::ActivatableDisplayLocksForced(
 }
 
 bool DisplayLockDocumentState::ShouldDeferFlatTreeTraversal() const {
+  // During DOM removal, ShadowRoot::RemovedFrom() can remove a dirty shadow
+  // root from the document's slot assignment recalc set before descendants are
+  // removed, so IsSlotAssignmentDirty() may already be false while walking the
+  // flat tree would still trigger a forbidden slot assignment recalc.
   return SlotAssignmentRecalcInProgressScope::IsActive() ||
          (SlotAssignmentRecalcForbiddenScope::IsForbidden() &&
-          document_->IsSlotAssignmentDirty());
+          (document_->IsSlotAssignmentDirty() ||
+           document_->GetStyleEngine().InDOMRemoval()));
 }
 
 bool DisplayLockDocumentState::IsInStyleOrLayout() const {
@@ -439,7 +445,11 @@ void DisplayLockDocumentState::UpdateTopLayerElementAncestorLocks() {
   if (display_lock_contexts_.empty()) {
     return;
   }
-  if (ShouldDeferTopLayerUpdate()) {
+  // When no top-layer elements remain, this only clears flags without walking
+  // the flat tree, so we only need to defer flat-tree traversal when elements
+  // remain.
+  if (IsInStyleOrLayout() || (!document_->TopLayerElements().empty() &&
+                              ShouldDeferFlatTreeTraversal())) {
     ScheduleTopLayerChecks();
     return;
   }
@@ -697,6 +707,12 @@ void DisplayLockDocumentState::ForceLockIfNeeded(Element* element) {
 
 void DisplayLockDocumentState::ForcedNodeInfo::ForceLockIfNeeded(
     Element* new_locked_element) {
+  // Disconnected nodes cannot be inside a newly locked connected element, and
+  // walking their flat-tree ancestors during style recalc can trigger slot
+  // assignment recalc on a disconnected dirty shadow root while forbidden.
+  if (!node_->isConnected()) {
+    return;
+  }
   auto ancestor_view = self_forced_
                            ? FlatTreeTraversal::InclusiveAncestorsOf(*node_)
                            : FlatTreeTraversal::AncestorsOf(*node_);
@@ -711,6 +727,12 @@ void DisplayLockDocumentState::ForcedNodeInfo::ForceLockIfNeeded(
 
 void DisplayLockDocumentState::ForcedRangeInfo::ForceLockIfNeeded(
     Element* new_locked_element) {
+  // Same as ForcedNodeInfo::ForceLockIfNeeded(): skip disconnected ranges so
+  // InclusiveAncestorsOfRange() does not walk flat-tree ancestors of a
+  // disconnected dirty shadow root while slot assignment recalc is forbidden.
+  if (!range_->FirstNode() || !range_->FirstNode()->isConnected()) {
+    return;
+  }
   for (Element* element :
        DisplayLockUtilities::InclusiveAncestorsOfRange(*range_)) {
     if (element == new_locked_element) {

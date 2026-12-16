@@ -7131,13 +7131,19 @@ void Element::UpdateAncestorWithDirAuto(UpdateAncestorTraversal traversal) {
     // Directionality mostly operates on the node tree rather than the
     // flat tree.  However, a <slot>'s dir=auto is affected by its
     // assigned nodes.
-    if (HTMLSlotElement* slot = element_to_adjust->AssignedSlot()) {
-      if (slot->HasDirectionAuto() &&
-          slot->CalculateAndAdjustAutoDirectionality()) {
-        SetNeedsStyleRecalc(kLocalStyleChange,
-                            StyleChangeReasonForTracing::Create(
-                                style_change_reason::kPseudoClass));
-        slot->PseudoStateChanged(CSSSelector::kPseudoDir);
+    // Defer when slot assignment is dirty so DOM insertion does not trigger
+    // recalc; SlotAssignment::ApplySideEffects() updates slot dir=auto later.
+    if (ShadowRoot* shadow_root = element_to_adjust->ShadowRootOfParent();
+        shadow_root && !shadow_root->NeedsSlotAssignmentRecalc()) {
+      if (HTMLSlotElement* slot =
+              element_to_adjust->AssignedSlotWithoutRecalc()) {
+        if (slot->HasDirectionAuto() &&
+            slot->CalculateAndAdjustAutoDirectionality()) {
+          SetNeedsStyleRecalc(kLocalStyleChange,
+                              StyleChangeReasonForTracing::Create(
+                                  style_change_reason::kPseudoClass));
+          slot->PseudoStateChanged(CSSSelector::kPseudoDir);
+        }
       }
     }
     // And the values of many text form controls influence dir=auto on

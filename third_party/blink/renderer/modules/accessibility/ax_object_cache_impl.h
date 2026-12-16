@@ -1100,6 +1100,9 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // null if otherwise. This is only ever computed on platforms that have the
   // AriaModalPrunesAXTree setting enabled, such as Mac.
   WeakMember<Element> active_aria_modal_dialog_;
+  // Set when active_aria_modal_dialog_ is cleared while slot assignment recalc
+  // is forbidden so CommitAXUpdates() re-evaluates it once the tree is clean.
+  bool needs_active_aria_modal_dialog_update_ = false;
 
   // If non-null, this is the node that the current aria-activedescendant caused
   // to have the selected state.

@@ -56,6 +56,7 @@
 #include "third_party/blink/renderer/core/dom/node_traversal.h"
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_engine.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/editing/markers/document_marker_controller.h"
 #include "third_party/blink/renderer/core/events/event_util.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
@@ -2092,7 +2093,15 @@ void AXObjectCacheImpl::RemoveNodeWithAXID(Node* node,
 
   if (node == active_aria_modal_dialog_ &&
       lifecycle_.StateAllowsAXObjectsToBeDirtied()) {
-    UpdateActiveAriaModalDialog(FocusedNode());
+    if (SlotAssignmentRecalcForbiddenScope::IsForbidden()) {
+      // AncestorAriaModalDialog() may walk the flat tree; defer until layout
+      // and slot assignments are clean in CommitAXUpdates().
+      active_aria_modal_dialog_ = nullptr;
+      needs_active_aria_modal_dialog_update_ = true;
+      MarkDocumentDirty();
+    } else {
+      UpdateActiveAriaModalDialog(FocusedNode());
+    }
   }
 
   CHECK(lifecycle_.StateAllowsRemovingAXObjects()) << *this;
@@ -3880,7 +3889,7 @@ bool AXObjectCacheImpl::CommitAXUpdates(Document& document, bool force) {
       relation_cache_->ProcessUpdatesWithCleanLayout();
 
       EnsureFocusedObject();
-      if (active_aria_modal_dialog_) {
+      if (active_aria_modal_dialog_ || needs_active_aria_modal_dialog_update_) {
         UpdateActiveAriaModalDialog(FocusedNode());
       }
       if (mark_all_dirty_) {
@@ -6566,6 +6575,7 @@ void AXObjectCacheImpl::HandleFocusedUIElementChanged(
 // Check if the focused node is inside an active aria-modal dialog. If so, we
 // should mark the cache as dirty to recompute the ignored status of each node.
 void AXObjectCacheImpl::UpdateActiveAriaModalDialog(Node* focused_node) {
+  needs_active_aria_modal_dialog_update_ = false;
   Settings* settings = GetSettings();
   if (!settings || !settings->GetAriaModalPrunesAXTree()) {
     return;

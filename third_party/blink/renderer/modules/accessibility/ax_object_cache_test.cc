@@ -2500,6 +2500,61 @@ TEST_F(AccessibilityTest,
   EXPECT_EQ(cache->GetActiveAriaModalDialog(), dialog);
 }
 
+// Regression test for crbug.com/591294372.
+TEST_F(AccessibilityTest,
+       AriaModalRemovedWhileFocusedInDirtyShadowHostDoesNotCrash) {
+  GetDocument().GetSettings()->SetAriaModalPrunesAXTree(true);
+
+  SetBodyInnerHTML(R"HTML(
+    <div id="outer_dialog" role="dialog" aria-modal="true">
+      <div id="host">
+        <div id="dialog" role="dialog" aria-modal="true">
+          <button id="modal_button">Modal Button</button>
+        </div>
+        <button id="outer_button">Outer Button</button>
+      </div>
+    </div>
+  )HTML");
+
+  Element* host = GetElementById("host");
+  ShadowRoot& sr = host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  sr.SetInnerHTMLWithoutTrustedTypes("<slot></slot>");
+  UpdateAllLifecyclePhasesForTest();
+
+  AXObjectCacheImpl* cache =
+      To<AXObjectCacheImpl>(GetDocument().ExistingAXObjectCache());
+  ASSERT_NE(cache, nullptr);
+  cache->UpdateAXForAllDocuments();
+
+  Element* outer_dialog = GetElementById("outer_dialog");
+  Element* dialog = GetElementById("dialog");
+  Element* modal_button = GetElementById("modal_button");
+  Element* outer_button = GetElementById("outer_button");
+
+  // Move focus to outer_button without updating the AX tree, dirty #host's
+  // shadow root, and remove #dialog while SlotAssignmentRecalcForbiddenScope
+  // is active during DetachLayoutTree / RemovedFrom.
+  cache->Remove(outer_button);
+  GetDocument().SetFocusedElement(
+      outer_button, FocusParams(SelectionBehaviorOnFocus::kNone,
+                                mojom::blink::FocusType::kNone, nullptr));
+  // Keep #dialog as active_aria_modal_dialog_ as if focus stayed on an
+  // ancestor or deferred focus update hadn't cleared it yet.
+  cache->HandleFocusedUIElementChanged(nullptr, modal_button);
+  ASSERT_EQ(cache->GetActiveAriaModalDialog(), dialog);
+
+  host->AppendChild(GetDocument().CreateRawElement(html_names::kSpanTag));
+  ASSERT_TRUE(GetDocument().IsSlotAssignmentDirty());
+  ASSERT_EQ(cache->Get(outer_button), nullptr);
+
+  dialog->remove();
+  EXPECT_EQ(cache->GetActiveAriaModalDialog(), nullptr);
+
+  UpdateAllLifecyclePhasesForTest();
+  cache->UpdateAXForAllDocuments();
+  EXPECT_EQ(cache->GetActiveAriaModalDialog(), outer_dialog);
+}
+
 TEST_F(AccessibilityTest, AriaModalMoveBeforeAncestorDoesNotCrash) {
   GetDocument().GetSettings()->SetAriaModalPrunesAXTree(true);
 
