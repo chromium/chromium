@@ -187,8 +187,7 @@ media::VideoCaptureParams MirrorSettings::GetVideoCaptureParams() const {
   } else {
     params.resolution_change_policy = ResolutionChangePolicy::ANY_WITHIN_LIMIT;
   }
-  params.is_high_dpi_enabled =
-      base::FeatureList::IsEnabled(features::kCastEnableStreamingWithHiDPI);
+  params.is_high_dpi_enabled = false;
   // Cast mirroring is a trusted browser-initiated flow over an encrypted
   // channel, so mark the capture as secure.
   params.is_secure = true;

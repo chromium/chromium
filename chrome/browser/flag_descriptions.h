@@ -3059,13 +3059,6 @@ inline constexpr char kCastStreamingWinHardwareH264Description[] =
     "Offers the H264 video codec when negotiating Cast Streaming, and uses "
     "hardware-accelerated H264 encoding if selected for the session";
 
-inline constexpr char kCastEnableStreamingWithHiDPIName[] =
-    "HiDPI tab capture support for Cast Streaming";
-inline constexpr char kCastEnableStreamingWithHiDPIDescription[] =
-    "Enables HiDPI tab capture during Cast Streaming mirroring sessions. May "
-    "reduce performance on some platforms and also improve quality of video "
-    "frames.";
-
 inline constexpr char kChromeWebStoreNavigationThrottleName[] =
     "Chrome Web Store navigation throttle";
 inline constexpr char kChromeWebStoreNavigationThrottleDescription[] =

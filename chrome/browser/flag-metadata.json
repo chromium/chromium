@@ -3777,11 +3777,6 @@
     "expiry_milestone": 160
   },
   {
-    "name": "enable-cast-streaming-with-hidpi",
-    "owners": [ "jophba@chromium.org", "openscreen-eng@chromium.org" ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "enable-chrome-refresh-token-binding",
     "owners": ["alexilin@chromium.org", "chrome-signin-team@google.com"],
     "expiry_milestone": 170

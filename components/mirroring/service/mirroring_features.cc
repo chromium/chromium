@@ -7,12 +7,6 @@
 #include <array>
 
 namespace mirroring::features {
-// This flag enables HiDPI capture during Cast Streaming mirroring sessions.
-//
-// This feature is enabled by the Chrome command line flag
-// --enable-cast-streaming-with-hidpi.
-BASE_FEATURE(kCastEnableStreamingWithHiDPI, base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Enables 60FPS support for Cast Mirroring sessions.
 BASE_FEATURE(kCastStreaming60fps, base::FEATURE_DISABLED_BY_DEFAULT);
 

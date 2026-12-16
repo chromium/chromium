@@ -5956,11 +5956,6 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_WITH_PARAMS_VALUE_TYPE(media::kCastStreamingMaxVideoBitrate,
                                     kCastStreamingMaxVideoBitrateVariations,
                                     "CastStreamingMaxVideoBitrate")},
-
-    {"enable-cast-streaming-with-hidpi",
-     flag_descriptions::kCastEnableStreamingWithHiDPIName,
-     flag_descriptions::kCastEnableStreamingWithHiDPIDescription, kOsDesktop,
-     FEATURE_VALUE_TYPE(mirroring::features::kCastEnableStreamingWithHiDPI)},
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_MAC)

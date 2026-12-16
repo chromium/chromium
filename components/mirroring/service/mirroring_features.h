@@ -11,10 +11,6 @@
 #include "build/build_config.h"
 
 namespace mirroring::features {
-// TODO(crbug.com/40255351): Should be removed once working properly.
-COMPONENT_EXPORT(MIRRORING_SERVICE)
-BASE_DECLARE_FEATURE(kCastEnableStreamingWithHiDPI);
-
 COMPONENT_EXPORT(MIRRORING_SERVICE)
 BASE_DECLARE_FEATURE(kCastStreaming60fps);
 
