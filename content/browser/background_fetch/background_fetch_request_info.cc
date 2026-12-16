@@ -105,11 +105,13 @@ void BackgroundFetchRequestInfo::SetResult(
   result_ = std::move(result);
   // The BackgroundFetchResponse was extracted when the download started.
   // This is sent over again when the download was complete in case the
-  // browser was restarted.
-  if (response_headers_.empty())
+  // browser was restarted or the download was retried with a new response.
+  if (result_->response &&
+      (response_headers_.empty() || result_->response->headers)) {
     PopulateWithResponse(std::move(result_->response));
-  else
+  } else {
     result_->response.reset();
+  }
 
   // Get the response size.
   if (result_->blob_handle)
@@ -142,6 +144,7 @@ void BackgroundFetchRequestInfo::PopulateWithResponse(
   response_code_ = response->headers->response_code();
   response_text_ = response->headers->GetStatusText();
 
+  response_headers_.clear();
   size_t iter = 0;
   std::string name, value;
   while (response->headers->EnumerateHeaderLines(&iter, &name, &value))

@@ -5,12 +5,22 @@
 #include "content/browser/background_fetch/background_fetch_cross_origin_filter.h"
 
 #include <map>
+#include <memory>
+#include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
+#include "base/files/file_path.h"
+#include "base/time/time.h"
 #include "content/browser/background_fetch/background_fetch_request_info.h"
+#include "content/public/browser/background_fetch_response.h"
 #include "content/public/test/browser_task_environment.h"
+#include "net/http/http_response_headers.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace content {
 
@@ -173,6 +183,58 @@ TEST_F(BackgroundFetchCrossOriginFilterTest, CrossOriginCredentials) {
     BackgroundFetchCrossOriginFilter filter(source_, *request);
     EXPECT_FALSE(filter.CanPopulateBody());
   }
+}
+
+TEST_F(BackgroundFetchCrossOriginFilterTest,
+       SetResultRefreshesResponseHeadersOnRetry) {
+  scoped_refptr<BackgroundFetchRequestInfo> request_info =
+      base::MakeRefCounted<BackgroundFetchRequestInfo>(
+          /*request_index=*/0, blink::mojom::FetchAPIRequest::New(),
+          /*request_body_size=*/0);
+
+  auto initial_headers = base::MakeRefCounted<net::HttpResponseHeaders>(
+      "HTTP/1.1 405 Method Not Allowed");
+  initial_headers->SetHeader("Access-Control-Allow-Origin", "*");
+  request_info->PopulateWithResponse(std::make_unique<BackgroundFetchResponse>(
+      std::vector<GURL>{GURL(kSecondOriginFile)}, initial_headers));
+  EXPECT_TRUE(BackgroundFetchCrossOriginFilter(source_, *request_info)
+                  .CanPopulateBody());
+
+  const GURL kRetryOriginFile("https://other.example.org/cat.jpg");
+  auto retry_headers =
+      base::MakeRefCounted<net::HttpResponseHeaders>("HTTP/1.1 200 OK");
+  auto retry_response = std::make_unique<BackgroundFetchResponse>(
+      std::vector<GURL>{kRetryOriginFile}, retry_headers);
+  auto result = std::make_unique<BackgroundFetchResult>(
+      std::move(retry_response), base::Time::Now(), base::FilePath(),
+      /*blob_handle=*/std::nullopt, /*file_size=*/10);
+  request_info->SetResult(std::move(result));
+
+  EXPECT_EQ(200, request_info->GetResponseCode());
+  EXPECT_EQ(std::vector<GURL>{kRetryOriginFile}, request_info->GetURLChain());
+  EXPECT_FALSE(request_info->GetResponseHeaders().contains(
+      kAccessControlAllowOriginHeader));
+  EXPECT_FALSE(BackgroundFetchCrossOriginFilter(source_, *request_info)
+                   .CanPopulateBody());
+
+  // Calling SetResult() with null headers preserves existing response metadata.
+  scoped_refptr<BackgroundFetchRequestInfo> preserved_request =
+      base::MakeRefCounted<BackgroundFetchRequestInfo>(
+          /*request_index=*/1, blink::mojom::FetchAPIRequest::New(),
+          /*request_body_size=*/0);
+  preserved_request->PopulateWithResponse(
+      std::make_unique<BackgroundFetchResponse>(
+          std::vector<GURL>{GURL(kSecondOriginFile)}, initial_headers));
+  auto null_header_response = std::make_unique<BackgroundFetchResponse>(
+      std::vector<GURL>{}, /*headers=*/nullptr);
+  preserved_request->SetResult(std::make_unique<BackgroundFetchResult>(
+      std::move(null_header_response), base::Time::Now(), base::FilePath(),
+      /*blob_handle=*/std::nullopt, /*file_size=*/0));
+  EXPECT_EQ(405, preserved_request->GetResponseCode());
+  EXPECT_TRUE(preserved_request->GetResponseHeaders().contains(
+      kAccessControlAllowOriginHeader));
+  EXPECT_EQ(std::vector<GURL>{GURL(kSecondOriginFile)},
+            preserved_request->GetURLChain());
 }
 
 }  // namespace content
