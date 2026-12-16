@@ -1,3 +1,4 @@
 agrieve@chromium.org
+danft@chromium.org
 
 per-file *_android.*=file://chrome/browser/android/OWNERS
