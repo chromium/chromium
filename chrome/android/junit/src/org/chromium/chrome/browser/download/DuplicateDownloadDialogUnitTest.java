@@ -23,6 +23,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.RuntimeEnvironment;
 
@@ -48,7 +49,8 @@ public class DuplicateDownloadDialogUnitTest {
     private static final String TEST_FILE_PATH = "/storage/emulated/0/Download/test.pdf";
     private static final long TEST_TOTAL_BYTES = 1024L;
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private ModalDialogManager mModalDialogManager;
     @Mock private Callback<Boolean> mCallback;
@@ -72,7 +74,6 @@ public class DuplicateDownloadDialogUnitTest {
         when(mTab.isInitialized()).thenReturn(true);
         when(mTab.getUserDataHost()).thenReturn(mTabUserDataHost);
         when(mTab.getWindowAndroidChecked()).thenReturn(mWindowAndroid);
-        when(mTab.getTabViewManager()).thenReturn(mTabViewManager);
         NewDownloadTab.from(mTab, mInterstitialCoordinator, mInterstitialActivity);
     }
 
@@ -102,6 +103,7 @@ public class DuplicateDownloadDialogUnitTest {
     @Test
     @Feature({"Download"})
     public void testDismiss_NegativeButton_ClosesNewDownloadTab() {
+        when(mTab.getTabViewManager()).thenReturn(mTabViewManager);
         PropertyModel model = showDialog(mWindowAndroid);
         ModalDialogProperties.Controller controller = model.get(ModalDialogProperties.CONTROLLER);
 
@@ -116,6 +118,7 @@ public class DuplicateDownloadDialogUnitTest {
     @Test
     @Feature({"Download"})
     public void testDismiss_TouchOutside_ClosesNewDownloadTab() {
+        when(mTab.getTabViewManager()).thenReturn(mTabViewManager);
         PropertyModel model = showDialog(mWindowAndroid);
         ModalDialogProperties.Controller controller = model.get(ModalDialogProperties.CONTROLLER);
 
