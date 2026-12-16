@@ -316,6 +316,10 @@ export type BrowserCommand = {
        documentIdentifier: string,
        forSignin: boolean,
        otpType: number,
+}|{
+  command: 'make-script-tool-action',
+  taskId: number,
+  tabId?: string, toolName: string, inputArguments: string,
 };
 
 export class BrowserControl {
@@ -360,6 +364,21 @@ export class BrowserControl {
     const base64 =
         await this.testStepper.doCommand(
             {command: 'make-navigate-action', taskId, url, tabId}) as string;
+    return Uint8Array.fromBase64(base64).buffer as ArrayBuffer;
+  }
+
+  // Makes an action that runs the WebMCP tool `toolName`, registered by the
+  // page in the tab, with `inputArguments` (a JSON string).
+  async makeScriptToolAction(
+      taskId: number, toolName: string, inputArguments: string,
+      tabId?: string): Promise<ArrayBuffer> {
+    const base64 = await this.testStepper.doCommand({
+      command: 'make-script-tool-action',
+      taskId,
+      tabId,
+      toolName,
+      inputArguments,
+    }) as string;
     return Uint8Array.fromBase64(base64).buffer as ArrayBuffer;
   }
 

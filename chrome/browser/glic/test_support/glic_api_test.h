@@ -122,13 +122,21 @@ struct MakeAttemptOtpFillingActionCommand {
   int otp_type;
 };
 
+struct MakeScriptToolActionCommand {
+  tabs::TabHandle tab_handle;
+  int task_id;
+  std::string tool_name;
+  std::string input_arguments;
+};
+
 using Command = std::variant<CloseTabCommand,
                              ExecJsCommand,
                              NavigateTabCommand,
                              ParseActionsResultCommand,
                              MakeWaitActionCommand,
                              MakeNavigateActionCommand,
-                             MakeAttemptOtpFillingActionCommand>;
+                             MakeAttemptOtpFillingActionCommand,
+                             MakeScriptToolActionCommand>;
 
 base::expected<Command, std::string> DeserializeCommand(
     const base::DictValue& dict);
@@ -515,6 +523,9 @@ class GlicApiBrowserTestMixin : public T {
             },
             [this](const internal::MakeAttemptOtpFillingActionCommand& cmd) {
               return CommandMakeAttemptOtpFillingAction(cmd);
+            },
+            [this](const internal::MakeScriptToolActionCommand& cmd) {
+              return CommandMakeScriptToolAction(cmd);
             }},
         command);
   }
@@ -616,6 +627,23 @@ class GlicApiBrowserTestMixin : public T {
         static_cast<
             optimization_guide::proto::AttemptOtpFillingAction::OtpType>(
             command.otp_type));
+    std::string serialized;
+    CHECK(actions.SerializeToString(&serialized));
+    return base::ok(base::Value(base::Base64Encode(serialized)));
+  }
+
+  base::expected<base::Value, std::string> CommandMakeScriptToolAction(
+      const internal::MakeScriptToolActionCommand& command) {
+    tabs::TabHandle handle = command.tab_handle;
+    if (handle == tabs::TabHandle::Null()) {
+      if (!T::GetTabListInterface()->GetActiveTab()) {
+        return base::unexpected("MakeScriptToolAction(): No active tab found");
+      }
+      handle = T::GetTabListInterface()->GetActiveTab()->GetHandle();
+    }
+    optimization_guide::proto::Actions actions = ::actor::MakeScriptTool(
+        *handle.Get()->GetContents()->GetPrimaryMainFrame(), command.tool_name,
+        command.input_arguments, ::actor::TaskId(command.task_id));
     std::string serialized;
     CHECK(actions.SerializeToString(&serialized));
     return base::ok(base::Value(base::Base64Encode(serialized)));

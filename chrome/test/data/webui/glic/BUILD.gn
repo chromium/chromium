@@ -35,6 +35,7 @@ ts_library("build_extra_ts") {
     "browser_tests/glic_api_skills_browsertest.ts",
     "browser_tests/glic_api_zss_browsertest.ts",
     "browser_tests/glic_permission_enforcement_browsertest.ts",
+    "browser_tests/glic_actor_chat_linkout_from_history_browsertest.ts",
     "browser_tests/glic_actor_conversation_anchor_browsertest.ts",
     "browser_tests/glic_actor_task_lifecycle_browsertest.ts",
     "browser_tests/glic_actor_attempt_otp_filling_browsertest.ts",

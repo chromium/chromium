@@ -4,6 +4,9 @@
 
 #include "chrome/browser/glic/test_support/glic_api_test.h"
 
+#include <optional>
+#include <string_view>
+
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/types/expected_macros.h"
@@ -122,6 +125,25 @@ base::expected<Command, std::string> DeserializeCommand(
     return MakeAttemptOtpFillingActionCommand{tab_handle,  *task_id,
                                               *node_id,    *document_identifier,
                                               *for_signin, *otp_type};
+  }
+  if (*command_field == "make-script-tool-action") {
+    ASSIGN_OR_RETURN(tabs::TabHandle tab_handle, ParseOptionalTabId(dict));
+    std::optional<int> task_id = dict.FindInt("taskId");
+    if (!task_id) {
+      return base::unexpected("Missing taskId");
+    }
+    std::optional<std::string_view> tool_name = dict.FindStr("toolName");
+    if (!tool_name) {
+      return base::unexpected("Missing toolName");
+    }
+    std::optional<std::string_view> input_arguments =
+        dict.FindStr("inputArguments");
+    if (!input_arguments) {
+      return base::unexpected("Missing inputArguments");
+    }
+    return MakeScriptToolActionCommand{tab_handle, *task_id,
+                                       std::string(*tool_name),
+                                       std::string(*input_arguments)};
   }
   return base::unexpected(base::StrCat({"Unknown command: ", *command_field}));
 }
