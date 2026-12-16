@@ -85,6 +85,8 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileManagerJni;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.profiles.ProfileResolver;
+import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -101,6 +103,7 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorBase;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorObserver;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
+import org.chromium.chrome.browser.tasks.tab_management.TabSearchOverlayCoordinator.TabSearchEntryPoint;
 import org.chromium.chrome.browser.toolbar.ToolbarManager;
 import org.chromium.chrome.browser.ui.IncognitoRestoreAppLaunchDrawBlocker;
 import org.chromium.chrome.browser.ui.RootUiCoordinator;
@@ -954,6 +957,52 @@ public class ChromeTabbedActivityUnitTest {
         when(tabModel.getCount()).thenReturn(0);
         assertTrue(activity.onMenuOrKeyboardAction(R.id.select_last_tab, /* fromMenu= */ false));
         verify(tabModel, never()).setIndex(anyInt(), anyInt());
+    }
+
+    @Test
+    public void testOnMenuOrKeyboardAction_tabSearch_prefersOverlayOverHubSearch() {
+        TestChromeTabbedActivity activity =
+                Robolectric.buildActivity(TestChromeTabbedActivity.class).get();
+        TabbedRootUiCoordinator rootUiCoordinator = mock(TabbedRootUiCoordinator.class);
+        when(rootUiCoordinator.showTabSearchOverlay(TabSearchEntryPoint.KEYBOARD_SHORTCUT))
+                .thenReturn(true);
+        activity.setRootUiCoordinatorForTesting(rootUiCoordinator);
+        UserActionTester userActionTester = new UserActionTester();
+        try {
+            assertTrue(activity.onMenuOrKeyboardAction(R.id.tab_search, /* fromMenu= */ false));
+            verify(rootUiCoordinator).showTabSearchOverlay(TabSearchEntryPoint.KEYBOARD_SHORTCUT);
+            // Hub search was not used.
+            assertEquals(0, userActionTester.getActionCount("MobileMenuTabSearch"));
+        } finally {
+            userActionTester.tearDown();
+        }
+    }
+
+    @Test
+    public void testOnMenuOrKeyboardAction_tabSearch_fallsBackToHubSearchWithoutOverlay() {
+        TestChromeTabbedActivity activity =
+                Robolectric.buildActivity(TestChromeTabbedActivity.class).get();
+        TabModelSelectorBase tabModelSelector = mock(TabModelSelectorBase.class);
+        TabModel tabModel = mock(TabModel.class);
+        Profile profile = mock(Profile.class);
+        when(tabModelSelector.getCurrentModel()).thenReturn(tabModel);
+        when(tabModel.getProfile()).thenReturn(profile);
+        activity.setTabModelSelectorForTesting(tabModelSelector);
+        // The hub search intent carries a token for the profile.
+        ProfileResolver.Natives profileResolverNatives = mock(ProfileResolver.Natives.class);
+        when(profileResolverNatives.tokenizeProfileToBytes(profile)).thenReturn(new byte[] {1});
+        ProfileResolverJni.setInstanceForTesting(profileResolverNatives);
+        // An unstubbed coordinator reports that there is no overlay in this window.
+        TabbedRootUiCoordinator rootUiCoordinator = mock(TabbedRootUiCoordinator.class);
+        activity.setRootUiCoordinatorForTesting(rootUiCoordinator);
+        UserActionTester userActionTester = new UserActionTester();
+        try {
+            assertTrue(activity.onMenuOrKeyboardAction(R.id.tab_search, /* fromMenu= */ false));
+            verify(rootUiCoordinator).showTabSearchOverlay(TabSearchEntryPoint.KEYBOARD_SHORTCUT);
+            assertEquals(1, userActionTester.getActionCount("MobileMenuTabSearch"));
+        } finally {
+            userActionTester.tearDown();
+        }
     }
 
     @Test

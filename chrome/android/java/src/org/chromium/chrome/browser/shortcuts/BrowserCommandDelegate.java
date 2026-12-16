@@ -390,9 +390,7 @@ public class BrowserCommandDelegate {
             case ChromeCommandIds.TASK_MANAGER_SHORTCUT:
                 return R.id.task_manager;
             case ChromeCommandIds.TAB_SEARCH:
-                return ChromeFeatureList.sTabSearchForDesktop.isEnabled()
-                        ? R.id.tab_search_side_ui
-                        : R.id.tab_search;
+                return R.id.tab_search;
             default:
                 return Resources.ID_NULL;
         }

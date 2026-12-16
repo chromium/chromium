@@ -32,12 +32,16 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.annotation.Config;
 
 import org.chromium.base.Callback;
 import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.data_sharing.DataSharingTabManager;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabClosingSource;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
@@ -408,6 +412,33 @@ public class TabUiUtilsUnitTest {
                 TAB_GROUP_ID_2,
                 CollaborationServiceShareOrManageEntryPoint.DIALOG_TOOLBAR_BUTTON);
         verifyNoInteractions(mDataSharingTabManager);
+    }
+
+    @Test
+    @Config(qualifiers = "sw600dp")
+    @EnableFeatures(ChromeFeatureList.TAB_SEARCH_FOR_DESKTOP)
+    public void testIsTabSearchForDesktopEligible_Tablet() {
+        assertTrue(
+                TabUiUtils.isTabSearchForDesktopEligible(
+                        ApplicationProvider.getApplicationContext()));
+    }
+
+    @Test
+    @Config(qualifiers = "sw320dp")
+    @EnableFeatures(ChromeFeatureList.TAB_SEARCH_FOR_DESKTOP)
+    public void testIsTabSearchForDesktopEligible_Phone() {
+        assertFalse(
+                TabUiUtils.isTabSearchForDesktopEligible(
+                        ApplicationProvider.getApplicationContext()));
+    }
+
+    @Test
+    @Config(qualifiers = "sw600dp")
+    @DisableFeatures(ChromeFeatureList.TAB_SEARCH_FOR_DESKTOP)
+    public void testIsTabSearchForDesktopEligible_FeatureDisabled() {
+        assertFalse(
+                TabUiUtils.isTabSearchForDesktopEligible(
+                        ApplicationProvider.getApplicationContext()));
     }
 
     @Test

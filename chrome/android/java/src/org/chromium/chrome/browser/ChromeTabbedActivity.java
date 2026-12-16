@@ -4046,9 +4046,22 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             @Override
             public void openHubSearch() {
                 if (TabSwitcherUtils.isGridTabSwitcherDisabled()) return;
-                onMenuOrKeyboardAction(R.id.tab_search, /* fromMenu= */ false);
+                showHubSearch();
             }
         };
+    }
+
+    /** Opens tab search in the hub. */
+    private void showHubSearch() {
+        mHubSearchClient.requestOmniboxForResult(
+                mHubSearchClient
+                        .newIntentBuilder()
+                        .setPageUrl(new GURL(UrlConstantResolver.getOriginalNtpUrl()))
+                        .setIncognito(mTabModelSelector.isIncognitoSelected())
+                        .setProfile(mTabModelSelector.getCurrentModel().getProfile())
+                        .setResolutionType(ResolutionType.OPEN_IN_CHROME)
+                        .build());
+        RecordUserAction.record("MobileMenuTabSearch");
     }
 
     private BottomSheetSigninAndHistorySyncCoordinator createBottomSheetSigninCoordinator(
@@ -5084,21 +5097,16 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                             getCurrentTabModel().isIncognito());
             RecordUserAction.record("MobileMenuHomepage");
         } else if (id == R.id.tab_search) {
-            // Trigger tab search (known as hub search on mobile).
-            mHubSearchClient.requestOmniboxForResult(
-                    mHubSearchClient
-                            .newIntentBuilder()
-                            .setPageUrl(new GURL(UrlConstantResolver.getOriginalNtpUrl()))
-                            .setIncognito(mTabModelSelector.isIncognitoSelected())
-                            .setProfile(mTabModelSelector.getCurrentModel().getProfile())
-                            .setResolutionType(ResolutionType.OPEN_IN_CHROME)
-                            .build());
-            RecordUserAction.record("MobileMenuTabSearch");
-        } else if (id == R.id.tab_search_side_ui) {
-            // Trigger the start anchored tab search side UI for Desktop.
-            if (mRootUiCoordinator != null) {
-                ((TabbedRootUiCoordinator) mRootUiCoordinator)
-                        .showTabSearchOverlay(TabSearchEntryPoint.KEYBOARD_SHORTCUT);
+            // Prefer the tab search overlay. It is only created on tablet-sized displays with
+            // TabSearchForDesktop enabled, see TabbedRootUiCoordinator#initializeSideUi().
+            boolean overlayShown =
+                    mRootUiCoordinator != null
+                            && ((TabbedRootUiCoordinator) mRootUiCoordinator)
+                                    .showTabSearchOverlay(TabSearchEntryPoint.KEYBOARD_SHORTCUT);
+            if (!overlayShown) {
+                // No overlay in this window (e.g. phone-sized display or feature disabled), so
+                // fall back to tab search in the hub.
+                showHubSearch();
             }
         } else if (id == R.id.toggle_tab_layout_menu_id) {
             if (fromMenu) {

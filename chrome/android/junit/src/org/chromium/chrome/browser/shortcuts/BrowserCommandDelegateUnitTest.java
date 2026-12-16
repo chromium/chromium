@@ -332,6 +332,13 @@ public class BrowserCommandDelegateUnitTest {
     }
 
     @Test
+    public void testTabSearch() {
+        stubControllerAcceptsActions();
+        assertTrue(mTabbedDelegate.executeCommand(ChromeCommandIds.TAB_SEARCH));
+        verify(mController).onMenuOrKeyboardAction(eq(R.id.tab_search), eq(false));
+    }
+
+    @Test
     public void testDuplicateTab() {
         stubControllerAcceptsActions();
         assertTrue(mTabbedDelegate.executeCommand(ChromeCommandIds.DUPLICATE_TAB));

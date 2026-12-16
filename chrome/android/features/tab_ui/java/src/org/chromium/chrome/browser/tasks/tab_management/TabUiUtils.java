@@ -42,6 +42,7 @@ import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
+import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogUtils;
 
@@ -440,6 +441,18 @@ public class TabUiUtils {
     public static boolean isDataSharingFunctionalityEnabled() {
         return ChromeFeatureList.isEnabled(ChromeFeatureList.DATA_SHARING)
                 || ChromeFeatureList.isEnabled(ChromeFeatureList.DATA_SHARING_JOIN_ONLY);
+    }
+
+    /**
+     * Returns whether the Tab Search overlay can be used in the window that {@code context} belongs
+     * to. This requires a tablet-sized display and the TabSearchForDesktop feature.
+     *
+     * <p>The display is checked first so that the feature, and with it the Finch study, is never
+     * queried on phone-sized displays such as flip phones or the outer screen of a folded device.
+     */
+    public static boolean isTabSearchForDesktopEligible(Context context) {
+        return DeviceFormFactor.isNonMultiDisplayContextOnTablet(context)
+                && ChromeFeatureList.sTabSearchForDesktop.isEnabled();
     }
 
     /**
