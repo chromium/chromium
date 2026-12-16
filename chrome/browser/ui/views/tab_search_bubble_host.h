@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_TAB_SEARCH_BUBBLE_HOST_H_
 #define CHROME_BROWSER_UI_VIEWS_TAB_SEARCH_BUBBLE_HOST_H_
 
+#include <optional>
+
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
 #include "base/time/time.h"
@@ -13,7 +15,9 @@
 #include "chrome/browser/ui/views/tabs/tab_slot_controller.h"
 #include "chrome/browser/ui/webui/tab_search/tab_search.mojom.h"
 #include "chrome/browser/ui/webui/tab_search/tab_search_ui.h"
+#include "ui/base/interaction/element_identifier.h"
 #include "ui/base/metadata/metadata_header_macros.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/views/controls/button/menu_button_controller.h"
 #include "ui/views/widget/widget_observer.h"
 #include "ui/views/widget/widget_utils.h"
@@ -33,6 +37,13 @@ class TabSearchBubbleHost : public views::WidgetObserver,
  public:
   TabSearchBubbleHost(views::Button* button,
                       BrowserWindowInterface* browser_window_interface);
+  // Constructs a host anchored via a `ui::TrackedElement` resolved through
+  // `BrowserElements::From(browser_window_interface)` (or an explicit screen
+  // rect passed to `ShowTabSearchBubble()`), without requiring a
+  // `views::Button` or `BrowserView`. `browser_window_interface` must be
+  // non-null and must outlive this `TabSearchBubbleHost` instance.
+  TabSearchBubbleHost(BrowserWindowInterface* browser_window_interface,
+                      ui::ElementIdentifier anchor_element_id);
   TabSearchBubbleHost(const TabSearchBubbleHost&) = delete;
   TabSearchBubbleHost& operator=(const TabSearchBubbleHost&) = delete;
   ~TabSearchBubbleHost() override;
@@ -49,8 +60,10 @@ class TabSearchBubbleHost : public views::WidgetObserver,
 
   // When this is called the bubble may already be showing or be loading in.
   // This returns true if the method call results in the creation of a new Tab
-  // Search bubble.
-  bool ShowTabSearchBubble(bool triggered_by_keyboard_shortcut = false);
+  // Search bubble. If `anchor_rect` is provided, it is used directly as the
+  // bubble's screen-coordinate anchor rect.
+  bool ShowTabSearchBubble(bool triggered_by_keyboard_shortcut = false,
+                           std::optional<gfx::Rect> anchor_rect = std::nullopt);
   void CloseTabSearchBubble();
 
   WebUIBubbleManager* webui_bubble_manager_for_testing() {
@@ -63,12 +76,27 @@ class TabSearchBubbleHost : public views::WidgetObserver,
   }
 
  private:
+  TabSearchBubbleHost(views::Button* button,
+                      BrowserWindowInterface* browser_window_interface,
+                      ui::ElementIdentifier anchor_element_id);
+
   void ButtonPressed(const ui::Event& event);
+  // Resolves the bubble anchor using `anchor_rect`, then `button_`, then
+  // `anchor_element_id_`. Rejects zero `gfx::Rect(0, 0, 0, 0)` values (while
+  // allowing non-zero point rects) and returns `std::nullopt` if no valid
+  // anchor is available.
+  std::optional<WebUIBubbleManager::Anchor> ResolveAnchor(
+      std::optional<gfx::Rect> anchor_rect);
 
   TabSearchUI* GetTabSearchUI();
 
-  // The anchor button for the tab search bubble.
+  // The anchor button for the tab search bubble. May be null when anchored via
+  // `anchor_element_id_`.
   const raw_ptr<views::Button> button_;
+
+  // Optional element identifier used to resolve a `ui::TrackedElement` anchor
+  // when `button_` is null.
+  const ui::ElementIdentifier anchor_element_id_;
 
   const raw_ptr<Profile> profile_;
 

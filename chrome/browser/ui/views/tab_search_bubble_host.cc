@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ui/views/tab_search_bubble_host.h"
 
+#include <optional>
+
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/i18n/rtl.h"
 #include "base/metrics/histogram_functions.h"
@@ -15,6 +18,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
@@ -33,8 +37,11 @@
 #include "components/prefs/pref_service.h"
 #include "components/saved_tab_groups/public/features.h"
 #include "content/public/browser/navigation_controller.h"
+#include "ui/base/interaction/element_identifier.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/compositor/compositor.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/views/widget/widget.h"
 
@@ -63,7 +70,36 @@ TabSearchOpenAction GetActionForEvent(const ui::Event& event) {
 TabSearchBubbleHost::TabSearchBubbleHost(
     views::Button* button,
     BrowserWindowInterface* browser_window_interface)
+    : TabSearchBubbleHost(button,
+                          browser_window_interface,
+                          ui::ElementIdentifier()) {
+  CHECK(button_);
+  // LINT.IfChange(menu_button_controller)
+  auto menu_button_controller = std::make_unique<views::MenuButtonController>(
+      button_,
+      base::BindRepeating(&TabSearchBubbleHost::ButtonPressed,
+                          base::Unretained(this)),
+      std::make_unique<views::Button::DefaultButtonControllerDelegate>(
+          button_));
+  // LINT.ThenChange(:pressed_lock_)
+  button_->SetButtonController(std::move(menu_button_controller));
+}
+
+TabSearchBubbleHost::TabSearchBubbleHost(
+    BrowserWindowInterface* browser_window_interface,
+    ui::ElementIdentifier anchor_element_id)
+    : TabSearchBubbleHost(/*button=*/nullptr,
+                          browser_window_interface,
+                          anchor_element_id) {
+  CHECK(anchor_element_id_);
+}
+
+TabSearchBubbleHost::TabSearchBubbleHost(
+    views::Button* button,
+    BrowserWindowInterface* browser_window_interface,
+    ui::ElementIdentifier anchor_element_id)
     : button_(button),
+      anchor_element_id_(anchor_element_id),
       profile_(browser_window_interface->GetProfile()),
       browser_window_interface_(browser_window_interface),
       webui_bubble_manager_(WebUIBubbleManager::Create<TabSearchUI>(
@@ -74,14 +110,6 @@ TabSearchBubbleHost::TabSearchBubbleHost(
         base::UmaHistogramMediumTimes("Tabs.TabSearch.WindowDisplayedDuration3",
                                       time_elapsed);
       })) {
-  // LINT.IfChange(menu_button_controller)
-  auto menu_button_controller = std::make_unique<views::MenuButtonController>(
-      button,
-      base::BindRepeating(&TabSearchBubbleHost::ButtonPressed,
-                          base::Unretained(this)),
-      std::make_unique<views::Button::DefaultButtonControllerDelegate>(button));
-  // LINT.ThenChange(:pressed_lock_)
-  button->SetButtonController(std::move(menu_button_controller));
   webui_bubble_manager_observer_.Observe(webui_bubble_manager_.get());
 }
 
@@ -179,13 +207,20 @@ void TabSearchBubbleHost::RemoveObserver(
 }
 
 bool TabSearchBubbleHost::ShowTabSearchBubble(
-    bool triggered_by_keyboard_shortcut) {
+    bool triggered_by_keyboard_shortcut,
+    std::optional<gfx::Rect> anchor_rect) {
   TRACE_EVENT0("ui", "TabSearchBubbleHost::ShowTabSearchBubble");
   base::trace_event::EmitNamedTrigger("show-tab-search-bubble");
 
   if (webui_bubble_manager_->GetBubbleWidget() ||
       BrowserWindowFullscreenController::IsLockedFullscreen(
           browser_window_interface_)) {
+    return false;
+  }
+
+  const std::optional<WebUIBubbleManager::Anchor> anchor =
+      ResolveAnchor(anchor_rect);
+  if (!anchor.has_value()) {
     return false;
   }
 
@@ -205,7 +240,7 @@ bool TabSearchBubbleHost::ShowTabSearchBubble(
   const tabs::TabSearchPosition position =
       tabs::GetTabSearchPosition(browser_window_interface_);
   webui_bubble_manager_->ShowBubble(
-      button_,
+      *anchor,
       (position == tabs::TabSearchPosition::kLeadingHorizontalTabstrip ||
        position == tabs::TabSearchPosition::kVerticalTabstrip)
           ? views::BubbleBorder::TOP_LEFT
@@ -223,12 +258,14 @@ bool TabSearchBubbleHost::ShowTabSearchBubble(
                                   TabSearchOpenAction::kKeyboardShortcut);
   }
 
-  // Hold the pressed lock while the |bubble_| is active.
-  // LINT.IfChange(pressed_lock_)
-  pressed_lock_ =
-      static_cast<views::MenuButtonController*>(button_->button_controller())
-          ->TakeLock();
-  // LINT.ThenChange(:menu_button_controller)
+  if (button_) {
+    // Hold the pressed lock while the |bubble_| is active.
+    // LINT.IfChange(pressed_lock_)
+    pressed_lock_ =
+        static_cast<views::MenuButtonController*>(button_->button_controller())
+            ->TakeLock();
+    // LINT.ThenChange(:menu_button_controller)
+  }
   return true;
 }
 
@@ -245,6 +282,31 @@ void TabSearchBubbleHost::ButtonPressed(const ui::Event& event) {
     return;
   }
   CloseTabSearchBubble();
+}
+
+std::optional<WebUIBubbleManager::Anchor> TabSearchBubbleHost::ResolveAnchor(
+    std::optional<gfx::Rect> anchor_rect) {
+  if (anchor_rect.has_value()) {
+    return *anchor_rect != gfx::Rect()
+               ? std::optional<WebUIBubbleManager::Anchor>(*anchor_rect)
+               : std::nullopt;
+  }
+  if (button_) {
+    return WebUIBubbleManager::Anchor(button_);
+  }
+  if (anchor_element_id_) {
+    if (auto* browser_elements =
+            BrowserElements::From(browser_window_interface_)) {
+      if (ui::TrackedElement* element =
+              browser_elements->GetElement(anchor_element_id_)) {
+        if (const gfx::Rect bounds = element->GetScreenBounds();
+            bounds != gfx::Rect()) {
+          return bounds;
+        }
+      }
+    }
+  }
+  return std::nullopt;
 }
 
 TabSearchUI* TabSearchBubbleHost::GetTabSearchUI() {
