@@ -168,6 +168,10 @@ void RootFrameViewport::DidUpdateVisualViewport() {
   LayoutViewport().DidUpdateVisualViewport();
 }
 
+void RootFrameViewport::UpdateScrollbarProportions() {
+  LayoutViewport().UpdateScrollbarProportions();
+}
+
 LayoutBox* RootFrameViewport::GetLayoutBox() const {
   return LayoutViewport().GetLayoutBox();
 }

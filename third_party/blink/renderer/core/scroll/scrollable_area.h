@@ -626,6 +626,9 @@ class CORE_EXPORT ScrollableArea : public GarbageCollectedMixin {
   // Callback whenever the visual viewport changes scroll position or scale.
   virtual void DidUpdateVisualViewport() {}
 
+  // Update scrollbar proportions and cached maximum scroll offset.
+  virtual void UpdateScrollbarProportions() {}
+
   void RegisterTextOverflowPostLayoutSnapshot(
       TextOverflowPostLayoutSnapshot* snapshot) {
     text_overflow_snapshot_ = snapshot;

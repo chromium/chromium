@@ -54,6 +54,7 @@ class CORE_EXPORT RootFrameViewport final
 
   // ScrollableArea Implementation
   void DidUpdateVisualViewport() override;
+  void UpdateScrollbarProportions() override;
   PhysicalOffset LocalToScrollOriginOffset() const final;
   bool IsRootFrameViewport() const override { return true; }
   PhysicalRect ScrollIntoView(

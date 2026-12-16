@@ -77,6 +77,7 @@
 #include "third_party/blink/renderer/platform/graphics/paint/transform_paint_property_node.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/traced_value.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/theme/web_theme_engine_helper.h"
 #include "third_party/blink/renderer/platform/web_test_support.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -1048,6 +1049,11 @@ void VisualViewport::SetBrowserControlsAdjustment(float adjustment) {
     return;
 
   browser_controls_adjustment_ = adjustment;
+  if (RuntimeEnabledFeatures::CacheScrollbarMaximumEnabled()) {
+    if (auto* root_frame_viewport = GetRootFrameViewport()) {
+      root_frame_viewport->UpdateScrollbarProportions();
+    }
+  }
   EnqueueResizeEvent();
 }
 

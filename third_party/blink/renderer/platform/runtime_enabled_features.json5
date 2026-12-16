@@ -1132,6 +1132,12 @@
       status: "experimental",
     },
     {
+      // Kill switch for caching the maximum scroll offset on Scrollbar.
+      // https://crbug.com/593694731
+      name: "CacheScrollbarMaximum",
+      status: "stable",
+    },
+    {
       name: "CacheStorageCodeCacheHint",
       origin_trial_feature_name: "CacheStorageCodeCacheHint",
       status: "experimental",
