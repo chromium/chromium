@@ -67,11 +67,15 @@ class Unpacker : public base::RefCountedThreadSafe<Unpacker> {
   Unpacker(const Unpacker&) = delete;
   Unpacker& operator=(const Unpacker&) = delete;
 
-  // Begins the actual unpacking of the files. Calls `callback` with the result.
+  // Verifies and unpacks the CRX at `path`, then posts `callback` to the
+  // calling sequence with the result. If `pk_hash` is non-empty, requires a
+  // matching public key proof. If `required_file_hash` is non-empty, it must
+  // be a 32-byte SHA-256 digest that matches the CRX file.
   static void Unpack(const std::string& app_id,
                      const std::string& prod_id,
                      const std::vector<uint8_t>& pk_hash,
                      const base::FilePath& path,
+                     const std::vector<uint8_t>& required_file_hash,
                      std::unique_ptr<Unzipper> unzipper,
                      crx_file::VerifierFormat crx_format,
                      bool is_foreground,
@@ -97,6 +101,7 @@ class Unpacker : public base::RefCountedThreadSafe<Unpacker> {
   // `BeginUnzipping` if successful. Triggers `EndUnpacking` if an early error
   // is encountered.
   void Verify(const std::vector<uint8_t>& pk_hash,
+              const std::vector<uint8_t>& required_file_hash,
               crx_file::VerifierFormat crx_format);
 
   // The next step of unpacking is to unzip. Triggers `EndUnzipping` if

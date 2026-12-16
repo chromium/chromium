@@ -299,6 +299,12 @@ void TestConfigurator::SetCrxDownloaderFactory(
   crx_downloader_factory_ = crx_downloader_factory;
 }
 
+void TestConfigurator::SetUnzipperFactory(
+    scoped_refptr<UnzipperFactory> unzip_factory) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  unzip_factory_ = std::move(unzip_factory);
+}
+
 void TestConfigurator::SetIsMachineExternallyManaged(
     std::optional<bool> is_machine_externally_managed) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);

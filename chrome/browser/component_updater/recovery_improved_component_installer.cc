@@ -95,7 +95,8 @@ void RecoveryComponentActionHandler::Unpack() {
                       ->Create();
   update_client::Unpacker::Unpack(
       kRecoveryImprovedComponentId, "RecoveryComponentActionHandler", key_hash_,
-      crx_path_, std::move(unzipper), verifier_format_,
+      crx_path_, /*required_file_hash=*/{}, std::move(unzipper),
+      verifier_format_,
       /*is_foreground=*/true,
       base::BindOnce(&RecoveryComponentActionHandler::UnpackComplete, this));
 }

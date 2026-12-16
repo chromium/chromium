@@ -283,7 +283,7 @@ void ComponentInstallerTest::RunThreads() {
 void ComponentInstallerTest::Unpack(const base::FilePath& crx_path) {
   update_client::Unpacker::Unpack(
       "jebgalgnebhfojomionfpkfelancnnkf", "ComponentInstallerTest",
-      base::ToVector(kSha256Hash), crx_path,
+      base::ToVector(kSha256Hash), crx_path, /*required_file_hash=*/{},
       config_->GetUnzipperFactory()->Create(), crx_file::VerifierFormat::CRX3,
       /*is_foreground=*/true,
       base::BindOnce(&ComponentInstallerTest::UnpackComplete,

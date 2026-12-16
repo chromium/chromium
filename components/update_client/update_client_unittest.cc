@@ -5160,6 +5160,7 @@ TEST_F(UpdateClientTest, ActionRun_NoUpdate) {
     Unpacker::Unpack(
         "gjpmebpgbhcamgdgjcmnjfhggjpgcimm", "UpdateClientTest",
         base::ToVector(gjpm_hash), GetTestFilePath("runaction_test_win.crx3"),
+        /*required_file_hash=*/{},
         base::MakeRefCounted<UnzipChromiumFactory>(
             base::BindRepeating(&unzip::LaunchInProcessUnzipper))
             ->Create(),

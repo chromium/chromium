@@ -4,12 +4,18 @@
 
 #include "components/update_client/test_utils.h"
 
+#include <string>
 #include <string_view>
 
 #include "base/base_paths.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/path_service.h"
+#include "base/test/test_future.h"
+#include "base/types/expected.h"
+#include "components/update_client/crx_cache.h"
+#include "components/update_client/update_client_errors.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace update_client {
@@ -31,6 +37,14 @@ base::FilePath DuplicateTestFile(const base::FilePath& temp_path,
   EXPECT_TRUE(base::PathExists(GetTestFilePath(file)));
   EXPECT_TRUE(base::CopyFile(GetTestFilePath(file), dest_path));
   return dest_path;
+}
+
+base::expected<base::FilePath, UnpackerError> GetFromCache(
+    scoped_refptr<CrxCache> cache,
+    const std::string& hash) {
+  base::test::TestFuture<base::expected<base::FilePath, UnpackerError>> future;
+  cache->GetByHash(hash, future.GetCallback());
+  return future.Take();
 }
 
 }  // namespace update_client

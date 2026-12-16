@@ -163,6 +163,11 @@ GURL GetDownloadURL(std::string_view codebase,
       base::StrCat({codebase, "/", update_file.BaseName().AsUTF8Unsafe()}));
 }
 
+// Builds a V4 update response for `app_id`. When `file_hash` is `std::nullopt`,
+// computes both `download.out` and `crx3.in` hashes from disk; a non-nullopt
+// `file_hash` overrides both. When `use_xz` is true without `file_hash`,
+// `crx3.in` hashes `update_file` without its `.xz` extension (which must exist
+// next to it).
 std::string GetUpdateResponseForAppV4(const std::string& app_id,
                                       const std::string& install_data_index,
                                       const std::string& codebase,
@@ -173,7 +178,11 @@ std::string GetUpdateResponseForAppV4(const std::string& app_id,
                                       std::optional<std::string> file_hash,
                                       std::optional<std::string> status,
                                       bool use_xz) {
-  const std::string hash = file_hash ? *file_hash : GetHashHex(update_file);
+  const std::string download_hash =
+      file_hash ? *file_hash : GetHashHex(update_file);
+  const std::string crx_hash =
+      (file_hash || !use_xz) ? download_hash
+                             : GetHashHex(update_file.RemoveFinalExtension());
   return absl::StrFormat(
       R"(    {)"
       R"(      "appid":"%s",)"
@@ -206,10 +215,10 @@ std::string GetUpdateResponseForAppV4(const std::string& app_id,
                 install_data_index.c_str(), install_data_index.c_str())
                 .c_str(),
       version.GetString().c_str(),
-      GetDownloadURL(codebase, update_file).spec().c_str(), hash.c_str(),
-      base::GetFileSize(update_file).value_or(10),
+      GetDownloadURL(codebase, update_file).spec().c_str(),
+      download_hash.c_str(), base::GetFileSize(update_file).value_or(10),
       use_xz ? R"({"type":"xz"},)" : "", arguments.c_str(), run_action.c_str(),
-      hash.c_str());
+      crx_hash.c_str());
 }
 
 // Formats the package fingerprint as `<app_id>.1.<hash>` so it remains unique
@@ -291,7 +300,7 @@ std::string GetUpdateResponse(const std::string& app_id,
                               const base::FilePath& update_file,
                               const std::string& run_action,
                               const std::string& arguments,
-                              const std::string& file_hash,
+                              std::optional<std::string> file_hash,
                               bool use_xz,
                               ProtocolVersion protocol_version) {
   const bool is_v4 = protocol_version == ProtocolVersion::kV4;
@@ -300,7 +309,7 @@ std::string GetUpdateResponse(const std::string& app_id,
       is_v4 ? GetUpdateResponseForAppV4 : GetUpdateResponseForAppV3;
   return ResponseFunc({ResponseFuncApp(
       app_id, install_data_index, codebase, version, update_file, run_action,
-      arguments, file_hash, std::nullopt, use_xz)});
+      arguments, std::move(file_hash), std::nullopt, use_xz)});
 }
 
 void RunUpdaterWithSwitches(const base::Version& version,
@@ -365,8 +374,8 @@ void ExpectUpdateCheckSequence(UpdaterScope scope,
        request::GetUpdaterEnableUpdatesMatcher()},
       base::BindRepeating(&GetUpdateResponse, app_id, "",
                           test_server.download_url().spec(), to_version,
-                          crx_path, kDoNothingCRXRun, "", GetHashHex(crx_path),
-                          false));
+                          crx_path, kDoNothingCRXRun, "",
+                          /*file_hash=*/std::nullopt, /*use_xz=*/false));
 
   // Second request: event ping with an error because the update check response
   // is ignored by the client:
@@ -418,8 +427,8 @@ void ExpectUpdateSequence(UpdaterScope scope,
        request::GetUpdaterEnableUpdatesMatcher()},
       base::BindRepeating(&GetUpdateResponse, app_id, install_data_index,
                           test_server.download_url().spec(), to_version,
-                          crx_path, run_action, arguments, GetHashHex(crx_path),
-                          use_xz));
+                          crx_path, run_action, arguments,
+                          /*file_hash=*/std::nullopt, use_xz));
   // Second request: update download.
   if (!skip_download) {
     if (do_fault_injection) {
@@ -1532,7 +1541,7 @@ void ExpectSelfUpdateSequence(UpdaterScope scope, ScopedServer& test_server) {
           test_server.download_url().spec(), base::Version(kUpdaterVersion),
           crx_path, kSelfUpdateCRXRun,
           base::StrCat({"--update", IsSystemInstall(scope) ? " --system" : ""}),
-          GetHashHex(crx_path), false));
+          /*file_hash=*/std::nullopt, /*use_xz=*/false));
 
   // Second request: update download.
   std::string crx_bytes;
@@ -1625,7 +1634,8 @@ void ExpectUpdateSequenceBadHash(UpdaterScope scope,
           &GetUpdateResponse, app_id, install_data_index,
           test_server.download_url().spec(), to_version, crx_path,
           kDoNothingCRXRun, "",
-          "badbadbadbadbadbadbadbadbadbadbadbadbadbadbadbadbadbadbadbadbad1",
+          std::optional<std::string>("badbadbadbadbadbadbadbadbadbadbadbadbadba"
+                                     "dbadbadbadbadbadbadbad1"),
           false));
   // Second request: update download.
   std::string crx_bytes;

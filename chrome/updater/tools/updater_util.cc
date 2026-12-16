@@ -702,6 +702,7 @@ void UpdaterUtilApp::UnpackCRX() {
               /*prod_id=*/"UpdaterUtil", std::vector<uint8_t>(),
               base::CommandLine::ForCurrentProcess()->GetSwitchValuePath(
                   kUnpackSwitch),
+              /*required_file_hash=*/std::vector<uint8_t>(),
               base::MakeRefCounted<update_client::InProcessUnzipperFactory>(
                   kSymlinkOption)
                   ->Create(),

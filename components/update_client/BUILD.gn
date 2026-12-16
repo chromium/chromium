@@ -249,6 +249,7 @@ source_set("test_support") {
     ":patch_impl",
     ":unzip_impl",
     "//base",
+    "//base/test:test_support",
     "//build:branding_buildflags",
     "//components/prefs",
     "//components/services/patch:in_process",

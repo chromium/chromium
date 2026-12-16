@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include <iterator>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -15,15 +16,20 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "components/crx_file/crx_verifier.h"
 #include "components/services/unzip/in_process_unzipper.h"
 #include "components/update_client/test_configurator.h"
 #include "components/update_client/test_utils.h"
 #include "components/update_client/unzip/unzip_impl.h"
 #include "components/update_client/unzipper.h"
+#include "components/update_client/update_client_errors.h"
+#include "crypto/hash.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace update_client {
@@ -47,6 +53,7 @@ TEST_P(UnpackerTest, UnpackFullCrx) {
       "jebgalgnebhfojomionfpkfelancnnkf", "UnpackerTest",
       base::ToVector(jebg_hash),
       GetTestFilePath("jebgalgnebhfojomionfpkfelancnnkf.crx"),
+      /*required_file_hash=*/{},
       base::MakeRefCounted<update_client::UnzipChromiumFactory>(
           base::BindRepeating(&unzip::LaunchInProcessUnzipper))
           ->Create(),
@@ -80,7 +87,8 @@ TEST_P(UnpackerTest, UnpackFileNotFound) {
   base::RunLoop loop;
   Unpacker::Unpack(
       "jebgalgnebhfojomionfpkfelancnnkf", "UnpackerTest",
-      base::ToVector(jebg_hash), GetTestFilePath("file_not_found.crx"), nullptr,
+      base::ToVector(jebg_hash), GetTestFilePath("file_not_found.crx"),
+      /*required_file_hash=*/{}, /*unzipper=*/nullptr,
       crx_file::VerifierFormat::CRX3, IsForeground(),
       base::BindLambdaForTesting([&](const Unpacker::Result& result) {
         DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker);
@@ -102,7 +110,8 @@ TEST_P(UnpackerTest, UnpackFileHashMismatch) {
   Unpacker::Unpack(
       "jebgalgnebhfojomionfpkfelancnnkf", "UnpackerTest",
       base::ToVector(abag_hash),
-      GetTestFilePath("jebgalgnebhfojomionfpkfelancnnkf.crx"), nullptr,
+      GetTestFilePath("jebgalgnebhfojomionfpkfelancnnkf.crx"),
+      /*required_file_hash=*/{}, /*unzipper=*/nullptr,
       crx_file::VerifierFormat::CRX3, IsForeground(),
       base::BindLambdaForTesting([&](const Unpacker::Result& result) {
         DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker);
@@ -117,6 +126,63 @@ TEST_P(UnpackerTest, UnpackFileHashMismatch) {
   loop.Run();
 }
 
+TEST_P(UnpackerTest, UnpackMatchingRequiredFileHash) {
+  std::vector<uint8_t> required_file_hash;
+  ASSERT_TRUE(base::HexStringToBytes(kJebgCrxFileHashHex, &required_file_hash));
+
+  base::test::TestFuture<Unpacker::Result> future;
+  Unpacker::Unpack("jebgalgnebhfojomionfpkfelancnnkf", "UnpackerTest",
+                   base::ToVector(jebg_hash),
+                   GetTestFilePath("jebgalgnebhfojomionfpkfelancnnkf.crx"),
+                   required_file_hash,
+                   base::MakeRefCounted<update_client::UnzipChromiumFactory>(
+                       base::BindRepeating(&unzip::LaunchInProcessUnzipper))
+                       ->Create(),
+                   crx_file::VerifierFormat::CRX3, IsForeground(),
+                   future.GetCallback<const Unpacker::Result&>());
+  const Unpacker::Result result = future.Take();
+  EXPECT_EQ(result.error, UnpackerError::kNone);
+  EXPECT_EQ(result.extended_error, 0);
+  EXPECT_TRUE(base::DirectoryExists(result.unpack_path));
+  EXPECT_EQ(result.public_key, jebg_public_key);
+  EXPECT_TRUE(base::DeletePathRecursively(result.unpack_path));
+}
+
+TEST_P(UnpackerTest, UnpackRequiredFileHashMismatch) {
+  base::test::TestFuture<Unpacker::Result> future;
+  Unpacker::Unpack("jebgalgnebhfojomionfpkfelancnnkf", "UnpackerTest",
+                   base::ToVector(jebg_hash),
+                   GetTestFilePath("jebgalgnebhfojomionfpkfelancnnkf.crx"),
+                   std::vector<uint8_t>(crypto::hash::kSha256Size, 0xAB),
+                   /*unzipper=*/nullptr, crx_file::VerifierFormat::CRX3,
+                   IsForeground(),
+                   future.GetCallback<const Unpacker::Result&>());
+  const Unpacker::Result result = future.Take();
+  EXPECT_EQ(result.error, UnpackerError::kInvalidFile);
+  EXPECT_EQ(result.extended_error,
+            static_cast<int>(crx_file::VerifierResult::ERROR_FILE_HASH_FAILED));
+  EXPECT_TRUE(result.unpack_path.empty());
+  EXPECT_TRUE(result.public_key.empty());
+}
+
+TEST_P(UnpackerTest, UnpackInvalidRequiredFileHashLength) {
+  base::test::TestFuture<Unpacker::Result> future;
+  Unpacker::Unpack("jebgalgnebhfojomionfpkfelancnnkf", "UnpackerTest",
+                   base::ToVector(jebg_hash),
+                   GetTestFilePath("jebgalgnebhfojomionfpkfelancnnkf.crx"),
+                   std::vector<uint8_t>(crypto::hash::kSha256Size - 1, 0xAB),
+                   /*unzipper=*/nullptr, crx_file::VerifierFormat::CRX3,
+                   IsForeground(),
+                   future.GetCallback<const Unpacker::Result&>());
+  const Unpacker::Result result = future.Take();
+  EXPECT_EQ(result.error, UnpackerError::kInvalidFile);
+  EXPECT_EQ(
+      result.extended_error,
+      static_cast<int>(crx_file::VerifierResult::ERROR_EXPECTED_HASH_INVALID));
+  EXPECT_TRUE(result.unpack_path.empty());
+  EXPECT_TRUE(result.public_key.empty());
+}
+
 TEST_P(UnpackerTest, UnpackWithVerifiedContents) {
   SEQUENCE_CHECKER(sequence_checker);
   base::RunLoop loop;
@@ -124,6 +190,7 @@ TEST_P(UnpackerTest, UnpackWithVerifiedContents) {
       "gndmhdcefbhlchkhipcnnbkcmicncehk", "UnpackerTest",
       std::vector<uint8_t>(),
       GetTestFilePath("gndmhdcefbhlchkhipcnnbkcmicncehk_22_314.crx3"),
+      /*required_file_hash=*/{},
       base::MakeRefCounted<update_client::UnzipChromiumFactory>(
           base::BindRepeating(&unzip::LaunchInProcessUnzipper))
           ->Create(),

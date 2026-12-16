@@ -5,13 +5,20 @@
 #ifndef COMPONENTS_UPDATE_CLIENT_TEST_UTILS_H_
 #define COMPONENTS_UPDATE_CLIENT_TEST_UTILS_H_
 
+#include <string>
 #include <string_view>
+
+#include "base/memory/scoped_refptr.h"
+#include "base/types/expected.h"
 
 namespace base {
 class FilePath;
 }
 
 namespace update_client {
+
+class CrxCache;
+enum class UnpackerError;
 
 // Returns the absolute path to a test file used by update client unit tests.
 // These test files exist in the source tree and are available to tests in
@@ -24,6 +31,12 @@ namespace update_client {
 // should be handled by the caller.
 [[nodiscard]] base::FilePath DuplicateTestFile(const base::FilePath& temp_path,
                                                std::string_view file);
+
+// Synchronously looks up `hash` in `cache` and returns the cached path or the
+// cache lookup error.
+[[nodiscard]] base::expected<base::FilePath, UnpackerError> GetFromCache(
+    scoped_refptr<CrxCache> cache,
+    const std::string& hash);
 
 }  // namespace update_client
 

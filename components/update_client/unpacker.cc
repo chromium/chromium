@@ -69,16 +69,18 @@ void Unpacker::Unpack(const std::string& app_id,
                       const std::string& prod_id,
                       const std::vector<uint8_t>& pk_hash,
                       const base::FilePath& path,
+                      const std::vector<uint8_t>& required_file_hash,
                       std::unique_ptr<Unzipper> unzipper,
                       crx_file::VerifierFormat crx_format,
                       bool is_foreground,
                       base::OnceCallback<void(const Result& result)> callback) {
   base::WrapRefCounted(new Unpacker(app_id, prod_id, path, std::move(unzipper),
                                     is_foreground, std::move(callback)))
-      ->Verify(pk_hash, crx_format);
+      ->Verify(pk_hash, required_file_hash, crx_format);
 }
 
 void Unpacker::Verify(const std::vector<uint8_t>& pk_hash,
+                      const std::vector<uint8_t>& required_file_hash,
                       crx_file::VerifierFormat crx_format) {
   TRACE_EVENT("update_client", "Unpacker::Verify",
               perfetto::Flow::FromPointer(this));
@@ -93,7 +95,7 @@ void Unpacker::Verify(const std::vector<uint8_t>& pk_hash,
     required_keys.push_back(pk_hash);
   }
   const crx_file::VerifierResult result = crx_file::Verify(
-      path_, crx_format, required_keys, std::vector<uint8_t>(), &public_key_,
+      path_, crx_format, required_keys, required_file_hash, &public_key_,
       /*crx_id=*/nullptr, &compressed_verified_contents_);
   if (result != crx_file::VerifierResult::OK_FULL) {
     EndUnpacking(UnpackerError::kInvalidFile, static_cast<int>(result));
