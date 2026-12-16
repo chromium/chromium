@@ -61,6 +61,7 @@
 #include "ui/compositor/layer_delegate.h"
 #include "ui/compositor/layer_nine_patch.h"
 #include "ui/compositor/layer_not_drawn.h"
+#include "ui/compositor/layer_observer.h"
 #include "ui/compositor/layer_solid_color.h"
 #include "ui/compositor/layer_surface.h"
 #include "ui/compositor/layer_test_api.h"
@@ -3118,32 +3119,6 @@ TEST_P(LayerWithRealCompositorTest, SwitchCCLayerMasksToBounds) {
   EXPECT_TRUE(l1_test_api.cc_layer()->masks_to_bounds());
 }
 
-// Tests that no crash happens when switching cc layer with an animation
-// observer that deletes the layer itself.
-TEST_P(LayerWithRealCompositorTest, SwitchCCLayerDeleteLayer) {
-  auto root(CreateLayer<LayerTextured>());
-  auto l1(CreateLayer<LayerTextured>());
-  GetCompositor()->SetRootLayer(root.get());
-  root->Add(l1.get());
-
-  TestCallbackAnimationObserver animation_observer;
-  animation_observer.SetCallback(
-      base::BindLambdaForTesting([&]() { l1.reset(); }));
-
-  auto long_duration_animation =
-      std::make_unique<gfx::ScopedAnimationDurationScaleMode>(
-          gfx::ScopedAnimationDurationScaleMode::SLOW_DURATION);
-  {
-    ui::ScopedLayerAnimationSettings animation(l1->GetAnimator());
-    animation.AddObserver(&animation_observer);
-    animation.SetTransitionDuration(base::Milliseconds(1000));
-    l1->SetOpacity(0.f);
-  }
-
-  // Fails but no crash.
-  EXPECT_FALSE(ui::LayerTestApi(l1.get()).SwitchToTexturedLayer());
-}
-
 // Triggerring a OnDeviceScaleFactorChanged while a layer is undergoing
 // transform animation, may cause a crash. This is because an animation observer
 // may mutate the tree, e.g. deleting a layer, changing ancestor z-order etc,
@@ -3246,60 +3221,6 @@ TEST_P(LayerWithRealCompositorTest, TreeMutationDuringScaleFactorChange) {
 
   // This call should not crash.
   root->OnDeviceScaleFactorChanged(1.5f);
-}
-
-// Tests that no crash when parent/child layer is released by an animation
-// observer of the child layer bounds animation.
-TEST_P(LayerWithRealCompositorTest, ParentOrChildGoneDuringRemove) {
-  auto root = CreateLayer<LayerSolidColor>();
-  GetCompositor()->SetRootLayer(root.get());
-  root->SetBounds(gfx::Rect(0, 0, 100, 100));
-
-  // Actions to taken on animation ends.
-  enum class Action {
-    kReleaseParent,
-    kReleaseChild,
-  };
-
-  for (auto action : {Action::kReleaseParent, Action::kReleaseChild}) {
-    SCOPED_TRACE(::testing::Message() << "action=" << static_cast<int>(action));
-
-    auto parent = CreateLayer<LayerSolidColor>();
-    parent->SetBounds(gfx::Rect(0, 0, 100, 100));
-
-    auto child = CreateLayer<LayerSolidColor>();
-    child->SetBounds(gfx::Rect(0, 0, 100, 100));
-    parent->Add(child.get());
-
-    root->Add(parent.get());
-
-    // An animation observer that takes action on animation ends.
-    TestCallbackAnimationObserver animation_observer;
-    animation_observer.SetCallback(base::BindLambdaForTesting([&]() {
-      switch (action) {
-        case Action::kReleaseParent:
-          parent.reset();
-          break;
-        case Action::kReleaseChild:
-          child.reset();
-          break;
-      }
-    }));
-
-    // Schedule a bounds animation on |child|.
-    auto long_duration_animation =
-        std::make_unique<gfx::ScopedAnimationDurationScaleMode>(
-            gfx::ScopedAnimationDurationScaleMode::SLOW_DURATION);
-    {
-      ui::ScopedLayerAnimationSettings animation(child->GetAnimator());
-      animation.AddObserver(&animation_observer);
-      animation.SetTransitionDuration(base::Milliseconds(1000));
-      child->SetBounds(gfx::Rect(10, 20, 100, 100));
-    }
-
-    // No crash should happen when removing |child| with a  bounds animation.
-    parent->Remove(child.get());
-  }
 }
 
 // Tests that the animators in the layer tree is added to the
@@ -3807,6 +3728,70 @@ TEST_P(LayerWithRealCompositorTest, NoContentNoDraw) {
   EXPECT_FALSE(GetLayerTreeHost()->CommitRequested());
 }
 
+namespace {
+
+class ReentrantDestroyObserver : public LayerObserver {
+ public:
+  ReentrantDestroyObserver() = default;
+  ReentrantDestroyObserver(const ReentrantDestroyObserver&) = delete;
+  ReentrantDestroyObserver& operator=(const ReentrantDestroyObserver&) = delete;
+
+  // LayerObserver:
+  void LayerDestroyed(Layer* layer) override {
+    if (!deleted_) {
+      deleted_ = true;
+      delete layer;
+    }
+  }
+
+ private:
+  bool deleted_ = false;
+};
+
+class CallbackOnScaleFactorDelegate : public LayerDelegate {
+ public:
+  explicit CallbackOnScaleFactorDelegate(base::OnceClosure callback)
+      : callback_(std::move(callback)) {}
+  CallbackOnScaleFactorDelegate(const CallbackOnScaleFactorDelegate&) = delete;
+  CallbackOnScaleFactorDelegate& operator=(
+      const CallbackOnScaleFactorDelegate&) = delete;
+
+  // LayerDelegate:
+  void OnPaintLayer(const PaintContext& context) override {}
+  void OnDeviceScaleFactorChanged(float old_device_scale_factor,
+                                  float new_device_scale_factor) override {
+    if (callback_) {
+      std::move(callback_).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure callback_;
+};
+
+void StartBoundsAnimation(Layer* layer, LayerAnimationObserver* observer) {
+  LayerAnimator* animator = layer->GetAnimator();
+  animator->set_disable_timer_for_test(true);
+  auto sequence = std::make_unique<LayerAnimationSequence>(
+      LayerAnimationElement::CreateBoundsElement({10, 20, 100, 100},
+                                                 base::Seconds(1)));
+  sequence->AddObserver(observer);
+  animator->StartAnimation(sequence.release());
+  ASSERT_TRUE(animator->is_animating());
+}
+
+void StartOpacityAnimation(Layer* layer, LayerAnimationObserver* observer) {
+  LayerAnimator* animator = layer->GetAnimator();
+  animator->set_disable_timer_for_test(true);
+  auto sequence = std::make_unique<LayerAnimationSequence>(
+      LayerAnimationElement::CreateOpacityElement(0.0f, base::Seconds(1)));
+  sequence->AddObserver(observer);
+  animator->StartAnimation(sequence.release());
+  ASSERT_TRUE(animator->is_animating());
+}
+
+}  // namespace
+
 TEST(LayerDeathTest, ScopedDeleteBlockerNullLayer) {
   using Behavior = Layer::ScopedDeleteBlocker::Behavior;
 
@@ -3936,6 +3921,123 @@ TEST(LayerDeathTest, SetShowReflectedLayerSubtreeDeleteReflectedLayer) {
   EXPECT_CHECK_DEATH_WITH(mirror->SetShowReflectedLayerSubtree(reflected.get()),
                           "delete_block_count_");
   animator->RemoveObserver(&observer);
+}
+
+TEST(LayerDeathTest, DeleteParentOrChildDuringRemove) {
+  gfx::ScopedAnimationDurationScaleMode duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  enum class Action {
+    kDeleteParent,
+    kDeleteChild,
+  };
+
+  for (auto action : {Action::kDeleteParent, Action::kDeleteChild}) {
+    SCOPED_TRACE(::testing::Message() << "action=" << static_cast<int>(action));
+
+    auto parent = std::make_unique<LayerSolidColor>();
+    parent->SetBounds({100, 100});
+    auto child = std::make_unique<LayerSolidColor>();
+    child->SetBounds({100, 100});
+    parent->Add(child.get());
+
+    TestCallbackAnimationObserver observer;
+    observer.SetCallback(base::BindLambdaForTesting([&]() {
+      switch (action) {
+        case Action::kDeleteParent:
+          parent.reset();
+          break;
+        case Action::kDeleteChild:
+          child.reset();
+          break;
+      }
+    }));
+    StartBoundsAnimation(child.get(), &observer);
+
+    EXPECT_DCHECK_DEATH_WITH(parent->Remove(child.get()),
+                             "dump_on_delete_count_");
+    child->GetAnimator()->RemoveObserver(&observer);
+  }
+}
+
+TEST(LayerDeathTest, DeleteDuringAdd) {
+  gfx::ScopedAnimationDurationScaleMode duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  enum class Action {
+    kDeleteNewParent,
+    kDeleteOldParent,
+    kDeleteChild,
+  };
+
+  for (auto action : {Action::kDeleteNewParent, Action::kDeleteOldParent,
+                      Action::kDeleteChild}) {
+    SCOPED_TRACE(::testing::Message() << "action=" << static_cast<int>(action));
+
+    auto old_parent = std::make_unique<LayerSolidColor>();
+    auto new_parent = std::make_unique<LayerSolidColor>();
+    auto child = std::make_unique<LayerSolidColor>();
+    old_parent->Add(child.get());
+
+    TestCallbackAnimationObserver observer;
+    observer.SetCallback(base::BindLambdaForTesting([&]() {
+      switch (action) {
+        case Action::kDeleteNewParent:
+          new_parent.reset();
+          break;
+        case Action::kDeleteOldParent:
+          old_parent.reset();
+          break;
+        case Action::kDeleteChild:
+          child.reset();
+          break;
+      }
+    }));
+    StartBoundsAnimation(child.get(), &observer);
+
+    if (action == Action::kDeleteOldParent) {
+      EXPECT_DCHECK_DEATH_WITH(new_parent->Add(child.get()),
+                               "dump_on_delete_count_");
+    } else {
+      EXPECT_CHECK_DEATH_WITH(new_parent->Add(child.get()),
+                              "delete_block_count_");
+    }
+    child->GetAnimator()->RemoveObserver(&observer);
+  }
+}
+
+TEST(LayerDeathTest, SwitchCCLayerDeleteLayer) {
+  gfx::ScopedAnimationDurationScaleMode duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  auto layer = std::make_unique<LayerTextured>();
+  TestCallbackAnimationObserver observer;
+  observer.SetCallback(base::BindLambdaForTesting([&]() { layer.reset(); }));
+  StartOpacityAnimation(layer.get(), &observer);
+
+  EXPECT_DCHECK_DEATH_WITH(LayerTestApi(layer.get()).SwitchToTexturedLayer(),
+                           "dump_on_delete_count_");
+  layer->GetAnimator()->RemoveObserver(&observer);
+}
+
+TEST(LayerDeathTest, DeleteSelfDuringOnDeviceScaleFactorChanged) {
+  auto layer = std::make_unique<LayerTextured>();
+  CallbackOnScaleFactorDelegate delegate(
+      base::BindLambdaForTesting([&]() { layer.reset(); }));
+  layer->set_delegate(&delegate);
+
+  EXPECT_DCHECK_DEATH_WITH(layer->OnDeviceScaleFactorChanged(2.0f),
+                           "dump_on_delete_count_");
+  layer->set_delegate(nullptr);
+}
+
+TEST(LayerDeathTest, ReentrantDestroy) {
+  auto layer = std::make_unique<LayerTextured>();
+  ReentrantDestroyObserver observer;
+  layer->AddObserver(&observer);
+
+  EXPECT_CHECK_DEATH_WITH(layer.reset(), "delete_block_count_");
+  layer->RemoveObserver(&observer);
 }
 
 }  // namespace ui

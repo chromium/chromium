@@ -247,6 +247,8 @@ void Layer::Destroy() {
   // TODO(crbug.com/522418908): Upgrade callers using kDumpWithoutCrashing to
   // kCheck once crash reports confirm no legitimate deletion occurs.
   DUMP_WILL_BE_CHECK_EQ(dump_on_delete_count_, 0u);
+  // Ban re-entrant deletion from LayerDestroyed or animation observers.
+  ScopedDeleteBlocker self_blocker(this);
 
   observer_list_.Notify(&LayerObserver::LayerDestroyed, this);
 
@@ -383,8 +385,14 @@ void Layer::RemoveObserver(LayerObserver* observer) {
 
 void Layer::Add(Layer* child) {
   CHECK(!child->compositor_, base::NotFatalUntil::M163);
-  if (child->parent_)
+  // Ban deleting `this` or `child` from Remove()'s animation observers or
+  // `child->OnDeviceScaleFactorChanged()`.
+  ScopedDeleteBlocker this_blocker(this);
+  ScopedDeleteBlocker child_blocker(child);
+  if (child->parent_) {
     child->parent_->Remove(child);
+    CHECK(!child->parent_);
+  }
   child->parent_ = this;
   children_.push_back(child);
   cc_layer_->AddChild(child->cc_layer_.get());
@@ -395,6 +403,12 @@ void Layer::Add(Layer* child) {
 }
 
 void Layer::Remove(Layer* child) {
+  // Detect deletion of `this` or `child` from BOUNDS animation observers.
+  // TODO(crbug.com/522418908): Upgrade to kCheck and remove WeakPtr checks.
+  ScopedDeleteBlocker this_blocker(
+      this, ScopedDeleteBlocker::Behavior::kDumpWithoutCrashing);
+  ScopedDeleteBlocker child_blocker(
+      child, ScopedDeleteBlocker::Behavior::kDumpWithoutCrashing);
   base::WeakPtr<Layer> weak_this = weak_ptr_factory_.GetWeakPtr();
   base::WeakPtr<Layer> weak_child = child->weak_ptr_factory_.GetWeakPtr();
 
@@ -951,6 +965,10 @@ bool Layer::FinishAnimationsBeforeSwitchToLayer() {
   // could cause animation observers to be notified and those observers could
   // destroy `this` Layer.
   if (animator_) {
+    // Detect deletion of `this` from TRANSFORM/OPACITY animation observers.
+    // TODO(crbug.com/522418908): Upgrade to kCheck and remove WeakPtr checks.
+    ScopedDeleteBlocker this_blocker(
+        this, ScopedDeleteBlocker::Behavior::kDumpWithoutCrashing);
     base::WeakPtr<Layer> weak_this = weak_ptr_factory_.GetWeakPtr();
 
     animator_->StopAnimatingProperty(LayerAnimationElement::TRANSFORM);
@@ -965,6 +983,9 @@ bool Layer::FinishAnimationsBeforeSwitchToLayer() {
 }
 
 void Layer::SwitchToLayer(scoped_refptr<cc::Layer> new_layer) {
+  // Ban deleting `this` mid-switch (e.g., from Reset()'s release callback).
+  ScopedDeleteBlocker this_blocker(this);
+
   if (animator_) {
     // Call `FinishAnimationsBeforeSwitchToLayer` before switching the layer.
     CHECK(!animator_->IsAnimatingProperty(LayerAnimationElement::TRANSFORM) &&
@@ -1156,6 +1177,11 @@ void Layer::OnDeviceScaleFactorChanged(float device_scale_factor) {
   if (device_scale_factor_ == device_scale_factor)
     return;
 
+  // Detect deletion of `this` from root TRANSFORM animation observers,
+  // `delegate_`, or child OnDeviceScaleFactorChanged() callbacks.
+  // TODO(crbug.com/522418908): Upgrade to kCheck and remove `weak_this` checks.
+  ScopedDeleteBlocker this_blocker(
+      this, ScopedDeleteBlocker::Behavior::kDumpWithoutCrashing);
   base::WeakPtr<Layer> weak_this = weak_ptr_factory_.GetWeakPtr();
 
   // Some animation observers may mutate the tree (e.g. destroy the layer,
@@ -1190,10 +1216,14 @@ void Layer::OnDeviceScaleFactorChanged(float device_scale_factor) {
   if (delegate_) {
     delegate_->OnDeviceScaleFactorChanged(old_device_scale_factor,
                                           device_scale_factor);
+    if (!weak_this) {
+      return;
+    }
   }
 
   // We may add or remove children during child->OnDeviceScaleFactorChanged().
-  std::vector<base::WeakPtr<Layer>> weak_children(children_.size());
+  std::vector<base::WeakPtr<Layer>> weak_children;
+  weak_children.reserve(children_.size());
   for (ui::Layer* child : children_) {
     weak_children.push_back(child->weak_ptr_factory_.GetWeakPtr());
   }
