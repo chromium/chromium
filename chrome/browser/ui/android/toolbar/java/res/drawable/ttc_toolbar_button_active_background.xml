@@ -5,18 +5,16 @@ Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
 
-<!-- Background of the TTC toolbar button during a TTC session. -->
-<ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="?attr/colorControlHighlight">
-    <item>
-        <inset
-            android:insetLeft="6dp"
-            android:insetRight="6dp"
-            android:insetTop="4dp"
-            android:insetBottom="4dp">
-            <shape android:shape="oval">
-                <solid android:color="?attr/colorPrimaryContainer" />
-            </shape>
-        </inset>
+<!-- Background of the TTC toolbar button during a TTC session, keeping the default hover/press
+     states and focus ring over the centered active circle. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="@dimen/large_icon_background_size"
+        android:height="@dimen/large_icon_background_size"
+        android:gravity="center">
+        <shape android:shape="oval">
+            <solid android:color="?attr/colorPrimaryContainer" />
+        </shape>
     </item>
-</ripple>
+    <item android:drawable="@drawable/default_icon_background" />
+</layer-list>
