@@ -359,8 +359,8 @@ class ExtensionFunction : public base::RefCountedThreadSafe<
     return include_incognito_information_;
   }
 
-  // Note: consider using ScopedUserGestureForTests instead of calling
-  // set_user_gesture directly.
+  // Note: Avoid calling set_user_gesture() directly from tests. Use
+  // ScopedUserGestureForTests instead.
   void set_user_gesture(bool user_gesture) { user_gesture_ = user_gesture; }
   bool user_gesture() const;
 

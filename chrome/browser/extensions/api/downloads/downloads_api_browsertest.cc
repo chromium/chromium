@@ -87,6 +87,7 @@
 #include "extensions/browser/api_test_utils.h"
 #include "extensions/browser/browsertest_util.h"
 #include "extensions/browser/event_router.h"
+#include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_function_dispatcher.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/manifest_handlers/incognito_info.h"
@@ -1117,11 +1118,11 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest, DownloadExtensionTest_Open) {
   LoadExtension("downloads_split");
   scoped_refptr<DownloadsOpenFunction> open_function =
       base::MakeRefCounted<DownloadsOpenFunction>();
-  open_function->set_user_gesture(true);
-  EXPECT_STREQ(errors::kInvalidId,
-               RunFunctionAndReturnError(
-                   open_function,
-                   "[-42]").c_str());
+  {
+    ExtensionFunction::ScopedUserGestureForTests scoped_user_gesture;
+    EXPECT_STREQ(errors::kInvalidId,
+                 RunFunctionAndReturnError(open_function, "[-42]").c_str());
+  }
 
   DownloadItem* download_item = CreateFirstSlowTestDownload();
   ASSERT_TRUE(download_item);
@@ -1136,11 +1137,13 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest, DownloadExtensionTest_Open) {
                           "  \"url\": \"%s\"}]",
                           download_item->GetURL().spec().c_str())));
   open_function = base::MakeRefCounted<DownloadsOpenFunction>();
-  open_function->set_user_gesture(true);
-  EXPECT_STREQ(errors::kNotComplete,
-               RunFunctionAndReturnError(
-                   open_function,
-                   DownloadItemIdAsArgList(download_item)).c_str());
+  {
+    ExtensionFunction::ScopedUserGestureForTests scoped_user_gesture;
+    EXPECT_STREQ(errors::kNotComplete,
+                 RunFunctionAndReturnError(
+                     open_function, DownloadItemIdAsArgList(download_item))
+                     .c_str());
+  }
 
   FinishFirstSlowDownloads();
   EXPECT_FALSE(download_item->GetOpened());
@@ -1154,7 +1157,7 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest, DownloadExtensionTest_Open) {
   EXPECT_FALSE(download_item->GetOpened());
 
   open_function = base::MakeRefCounted<DownloadsOpenFunction>();
-  open_function->set_user_gesture(true);
+  ExtensionFunction::ScopedUserGestureForTests scoped_user_gesture;
   base::ListValue args_list;
   args_list.Append(static_cast<int>(download_item->GetId()));
   open_function->SetArgs(std::move(args_list));
@@ -1324,7 +1327,7 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
 
   scoped_refptr<DownloadsOpenFunction> open_function =
       base::MakeRefCounted<DownloadsOpenFunction>();
-  open_function->set_user_gesture(true);
+  ExtensionFunction::ScopedUserGestureForTests scoped_user_gesture;
   EXPECT_STREQ(errors::kFileAlreadyDeleted,
                RunFunctionAndReturnError(open_function,
                                          DownloadItemIdAsArgList(download_item))

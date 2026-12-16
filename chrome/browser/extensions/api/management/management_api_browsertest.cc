@@ -32,6 +32,7 @@
 #include "extensions/browser/blocklist_state.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/extension_dialog_auto_confirm.h"
+#include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_host.h"
 #include "extensions/browser/extension_host_test_helper.h"
 #include "extensions/browser/extension_prefs.h"
@@ -290,16 +291,15 @@ IN_PROC_BROWSER_TEST_F(ExtensionManagementApiBrowserTest,
 
   const extensions::ExtensionId app_id = app->id();
 
+  ExtensionFunction::ScopedUserGestureForTests scoped_user_gesture;
   scoped_refptr<ManagementCreateAppShortcutFunction> create_shortcut_function(
       new ManagementCreateAppShortcutFunction());
-  create_shortcut_function->set_user_gesture(true);
   ManagementCreateAppShortcutFunction::SetAutoConfirmForTest(true);
   test_utils::RunFunctionAndReturnSingleResult(
       create_shortcut_function.get(),
       base::StringPrintf("[\"%s\"]", app_id.c_str()), profile());
 
   create_shortcut_function = new ManagementCreateAppShortcutFunction();
-  create_shortcut_function->set_user_gesture(true);
   ManagementCreateAppShortcutFunction::SetAutoConfirmForTest(false);
   EXPECT_TRUE(base::MatchPattern(
       test_utils::RunFunctionAndReturnError(
@@ -377,8 +377,10 @@ class ExtensionManagementApiEscalationTest :
     scoped_refptr<ManagementSetEnabledFunction> function(
         new ManagementSetEnabledFunction);
     function->set_extension(extension);
+    std::optional<ExtensionFunction::ScopedUserGestureForTests>
+        scoped_user_gesture;
     if (user_gesture) {
-      function->set_user_gesture(true);
+      scoped_user_gesture.emplace();
     }
     function->SetRenderFrameHost(GetActiveWebContents()->GetPrimaryMainFrame());
     bool response = test_utils::RunFunction(

@@ -26,6 +26,7 @@
 #include "content/public/test/web_contents_tester.h"
 #include "extensions/browser/api_test_utils.h"
 #include "extensions/browser/extension_api_frame_id_map.h"
+#include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_system.h"
@@ -93,7 +94,7 @@ bool RunRequestFunction(
     const char* args,
     std::unique_ptr<const PermissionSet>* prompted_permissions_out) {
   auto function = base::MakeRefCounted<PermissionsRequestFunction>();
-  function->set_user_gesture(true);
+  ExtensionFunction::ScopedUserGestureForTests scoped_user_gesture;
   function->set_extension(&extension);
   std::optional<base::Value> result =
       api_test_utils::RunFunctionAndReturnSingleResult(
@@ -593,7 +594,7 @@ IN_PROC_BROWSER_TEST_F(PermissionsAPIUnitTest,
   // permission that wasn't specified in the manifest. The call should fail.
   // Note: Not using RunRequestFunction(), since that expects function success.
   auto function = base::MakeRefCounted<PermissionsRequestFunction>();
-  function->set_user_gesture(true);
+  ExtensionFunction::ScopedUserGestureForTests scoped_user_gesture;
   function->set_extension(extension.get());
   EXPECT_EQ(kNotInManifestError,
             api_test_utils::RunFunctionAndReturnError(
@@ -678,7 +679,7 @@ IN_PROC_BROWSER_TEST_F(PermissionsAPIUnitTest, RequestingChromeURLs) {
     // Trying to request "chrome://settings/*" should fail, since it's not in
     // the optional permissions.
     auto function = base::MakeRefCounted<PermissionsRequestFunction>();
-    function->set_user_gesture(true);
+    ExtensionFunction::ScopedUserGestureForTests scoped_user_gesture;
     function->set_extension(extension.get());
     std::string error = api_test_utils::RunFunctionAndReturnError(
         function.get(), R"([{"origins": ["chrome://settings/*"]}])", profile(),
@@ -725,7 +726,7 @@ IN_PROC_BROWSER_TEST_F(PermissionsAPIUnitTest, RequestingFilePermissions) {
 
   {
     auto function = base::MakeRefCounted<PermissionsRequestFunction>();
-    function->set_user_gesture(true);
+    ExtensionFunction::ScopedUserGestureForTests scoped_user_gesture;
     function->set_extension(extension.get());
     std::string error = api_test_utils::RunFunctionAndReturnError(
         function.get(), R"([{"origins": ["file:///*"]}])", profile(),

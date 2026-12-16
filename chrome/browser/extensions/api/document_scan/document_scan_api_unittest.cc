@@ -7,15 +7,15 @@
 #include <memory>
 #include <optional>
 
+#include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
+#include "chrome/browser/ash/profiles/profile_helper.h"
 #include "chrome/browser/ash/scanning/fake_lorgnette_scanner_manager.h"
 #include "chrome/browser/ash/scanning/lorgnette_scanner_manager_factory.h"
 #include "chrome/browser/extensions/extension_api_unittest.h"
-#include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
-#include "components/user_manager/scoped_user_manager.h"
-#include "chrome/browser/ash/profiles/profile_helper.h"
-
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/user_manager/scoped_user_manager.h"
 #include "extensions/browser/api_test_utils.h"
+#include "extensions/browser/extension_function.h"
 
 namespace extensions {
 
@@ -35,7 +35,6 @@ class DocumentScanScanFunctionTest : public ExtensionApiUnittest {
                                         OnWillCreateBrowserContextKeyedServices,
                                     base::Unretained(this))));
     ExtensionApiUnittest::SetUp();
-    function_->set_user_gesture(true);
 
     auto fake_user_manager = std::make_unique<ash::FakeChromeUserManager>();
     const AccountId account_id = AccountId::FromUserEmail("test@test");
@@ -72,7 +71,6 @@ class DocumentScanScanFunctionTest : public ExtensionApiUnittest {
 };
 
 TEST_F(DocumentScanScanFunctionTest, UserGestureRequiredError) {
-  function_->set_user_gesture(false);
   EXPECT_EQ("User gesture required to perform scan",
             RunFunctionAndReturnError("[{}]"));
 }
@@ -84,6 +82,7 @@ TEST_F(DocumentScanScanFunctionTest, InactiveProfileError) {
   fake_user_manager->LoginUser(user2);
   fake_user_manager->SwitchActiveUser(user2);
 
+  ExtensionFunction::ScopedUserGestureForTests scoped_user_gesture;
   EXPECT_EQ("Document scanning is unavailable from an inactive user profile.",
             RunFunctionAndReturnError("[{}]"));
 }

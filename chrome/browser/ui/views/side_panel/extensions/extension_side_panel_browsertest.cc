@@ -75,6 +75,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_utils.h"
 #include "extensions/browser/api_test_utils.h"
+#include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_host_test_helper.h"
 #include "extensions/browser/extension_util.h"
 #include "extensions/browser/test_event_router_observer.h"
@@ -2003,7 +2004,7 @@ class ExtensionOpenSidePanelBrowserTest : public ExtensionSidePanelBrowserTest {
     std::string args_str =
         base::WriteJson(base::ListValue().Append(std::move(options)))
             .value_or("");
-    function->set_user_gesture(true);
+    ExtensionFunction::ScopedUserGestureForTests scoped_user_gesture;
     EXPECT_TRUE(api_test_utils::RunFunction(function.get(), args_str, profile))
         << function->GetError();
   }
