@@ -48,7 +48,10 @@ source_set("lifetime") {
   }
 
   if (is_win || is_mac || is_linux) {
-    public += [ "scheduled_restart_manager.h" ]
+    public += [
+      "restart_classifier.h",
+      "scheduled_restart_manager.h",
+    ]
     public_deps += [
       "//chrome/browser/upgrade_detector",
       "//ui/base/idle",
@@ -206,7 +209,10 @@ source_set("impl") {
   }
 
   if (is_win || is_mac || is_linux) {
-    sources += [ "scheduled_restart_manager.cc" ]
+    sources += [
+      "restart_classifier.cc",
+      "scheduled_restart_manager.cc",
+    ]
     deps += [
       "//chrome/browser/enterprise",
       "//chrome/browser/headless",
@@ -291,7 +297,10 @@ if (!is_android) {
     }
 
     if (is_win || is_mac || is_linux) {
-      sources += [ "scheduled_restart_manager_unittest.cc" ]
+      sources += [
+        "restart_classifier_unittest.cc",
+        "scheduled_restart_manager_unittest.cc",
+      ]
       deps += [
         ":test_support",
         "//build/config/linux/dbus:buildflags",
