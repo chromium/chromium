@@ -213,7 +213,7 @@ class GlicPrivateGetContextUploadConfigFunction
  private:
   void OnAccessTokenFetched(std::string document_id,
                             CoreAccountId account_id,
-                            std::string upload_grpc_url,
+                            std::optional<std::string> upload_grpc_url,
                             std::string upload_scotty_url,
                             GoogleServiceAuthError error,
                             signin::AccessTokenInfo token_info);

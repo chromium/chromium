@@ -115,8 +115,9 @@ dictionary RegisterConversationInfo {
 // Endpoint URLs and OAuth2 bearer token returned by `getContextUploadConfig`
 // for uploading encrypted browser context from the extension service worker.
 dictionary ContextUploadConfig {
-  // ProcessFile gRPC-Web endpoint URL for uploading tab context metadata.
-  required DOMString uploadGrpcUrl;
+  // ProcessFile endpoint URL for registering uploaded Scotty blobs. Omitted
+  // when `skip_process_file` is enabled and uploads go to Scotty only.
+  DOMString uploadGrpcUrl;
   // Scotty blob upload endpoint URL for uploading page context payloads.
   required DOMString uploadScottyUrl;
   // Short-lived OAuth2 access token for authenticating context uploads.

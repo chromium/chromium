@@ -11,6 +11,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
@@ -264,12 +265,13 @@ std::string GetRequestHeader(const net::test_server::HttpRequest& request,
 // the release callback passed to `on_received`. Safe on abort and server
 // teardown because `delegate` is held as a `WeakPtr` and invoked on the
 // server's IO sequence.
-class PausedProcessFileResponse : public net::test_server::HttpResponse {
+class PausedHttpResponse : public net::test_server::HttpResponse {
  public:
-  PausedProcessFileResponse(
-      std::string response_body,
-      base::OnceCallback<void(base::OnceClosure)> on_received)
-      : response_body_(std::move(response_body)),
+  PausedHttpResponse(std::string content_type,
+                     std::string response_body,
+                     base::OnceCallback<void(base::OnceClosure)> on_received)
+      : content_type_(std::move(content_type)),
+        response_body_(std::move(response_body)),
         on_received_(std::move(on_received)) {}
 
   void SendResponse(
@@ -278,16 +280,16 @@ class PausedProcessFileResponse : public net::test_server::HttpResponse {
         base::SequencedTaskRunner::GetCurrentDefault();
     auto finish_on_io = base::BindOnce(
         [](base::WeakPtr<net::test_server::HttpResponseDelegate> delegate,
-           std::string body) {
+           std::string content_type, std::string body) {
           if (!delegate) {
             return;
           }
-          base::StringPairs headers = {
-              {"Content-Type", "application/x-protobuf"}};
+          base::StringPairs headers = {{"Content-Type", content_type}};
           delegate->SendHeadersContentAndFinish(net::HTTP_OK, "OK", headers,
                                                 body);
         },
-        std::move(delegate), std::move(response_body_));
+        std::move(delegate), std::move(content_type_),
+        std::move(response_body_));
     std::move(on_received_)
         .Run(base::BindOnce(
             [](scoped_refptr<base::SequencedTaskRunner> runner,
@@ -298,6 +300,7 @@ class PausedProcessFileResponse : public net::test_server::HttpResponse {
   }
 
  private:
+  std::string content_type_;
   std::string response_body_;
   base::OnceCallback<void(base::OnceClosure)> on_received_;
 };
@@ -369,20 +372,6 @@ bool ParseEsfProcessFileRequest(const net::test_server::HttpRequest& request,
         }
       } else if (af.field_number == 11) {
         out->used_inline_raw_contents = true;
-        std::vector<RawProtoField> raw_fields;
-        if (!ParseProtoFields(af.bytes_value, &raw_fields)) {
-          return false;
-        }
-        for (const auto& rf : raw_fields) {
-          if (rf.field_number == 1) {
-            out->inline_encrypted_bytes = rf.bytes_value;
-          } else if (rf.field_number == 2) {
-            out->inline_mime_type.assign(rf.bytes_value.begin(),
-                                         rf.bytes_value.end());
-          } else if (rf.field_number == 3) {
-            out->inline_file_source = rf.varint_value;
-          }
-        }
       }
     }
   }
@@ -613,25 +602,29 @@ FakeGlicContextUploadServer::HandleRequest(
     }
 
     ParsedUploadRequest parsed;
-    if (!ParseEsfProcessFileRequest(request, &parsed)) {
+    if (!ParseEsfProcessFileRequest(request, &parsed) ||
+        parsed.used_inline_raw_contents || parsed.scotty_blob_id.empty()) {
       response->set_code(net::HTTP_BAD_REQUEST);
       response->set_content_type("text/plain");
-      response->set_content("Malformed WebProcessFileRequest");
+      response->set_content(
+          "Malformed or inline WebProcessFileRequest (Scotty blob_id "
+          "required)");
       return response;
     }
     process_file_requests_.push_back(parsed);
     const int idx = static_cast<int>(process_file_requests_.size());
     const std::string ref_id = base::StringPrintf("ref_token_%d", idx);
     const std::string cache_key = base::StringPrintf("cache_key_%d", idx);
-    const std::string blob_id = parsed.scotty_blob_id.empty()
-                                    ? base::StringPrintf("inline_blob_%d", idx)
+    const std::string blob_id = omit_process_file_response_blob_id_
+                                    ? std::string()
                                     : parsed.scotty_blob_id;
 
     const std::vector<uint8_t> response_body =
         BuildEsfProcessFileSuccessStream(ref_id, cache_key, blob_id);
     if (hold_next_process_file_) {
       hold_next_process_file_ = false;
-      return std::make_unique<PausedProcessFileResponse>(
+      return std::make_unique<PausedHttpResponse>(
+          "application/x-protobuf",
           std::string(base::as_string_view(response_body)),
           base::BindOnce(
               [](FakeGlicContextUploadServer* self, base::OnceClosure release) {
@@ -651,6 +644,8 @@ FakeGlicContextUploadServer::HandleRequest(
       req_url.path() == configured_scotty_url.path()) {
     auto response = std::make_unique<net::test_server::BasicHttpResponse>();
     if (!GetRequestHeader(request, "Cookie").empty() ||
+        !base::StartsWith(GetRequestHeader(request, "Authorization"),
+                          "Bearer ") ||
         GetRequestHeader(request, "X-Goog-Upload-Protocol") != "raw" ||
         !GetRequestHeader(request, "X-Goog-Upload-Command").empty() ||
         GetRequestHeader(request, "Push-ID") != "feeds/mcudyrk2a4khkz" ||
@@ -660,11 +655,38 @@ FakeGlicContextUploadServer::HandleRequest(
       response->set_content("Invalid Scotty raw protocol headers");
       return response;
     }
-    std::vector<uint8_t> body(request.content.begin(), request.content.end());
     base::AutoLock lock(lock_);
+    scotty_attempts_++;
+    switch (std::exchange(next_scotty_failure_, NextScottyFailure::kNone)) {
+      case NextScottyFailure::kNone:
+        break;
+      case NextScottyFailure::kHttp401:
+        scotty_unauthorized_attempts_++;
+        response->set_code(net::HTTP_UNAUTHORIZED);
+        response->set_content_type("text/plain");
+        response->set_content("Expired Scotty token");
+        return response;
+      case NextScottyFailure::kHttp500:
+        response->set_code(net::HTTP_INTERNAL_SERVER_ERROR);
+        response->set_content_type("text/plain");
+        response->set_content("Scotty server error");
+        return response;
+    }
+    std::vector<uint8_t> body(request.content.begin(), request.content.end());
     const std::string blob_id = base::StringPrintf(
         "/contrib_service/ttl_1d/scotty_blob_%zu", scotty_blobs_.size() + 1);
     scotty_blobs_[blob_id] = std::move(body);
+    if (hold_next_scotty_) {
+      hold_next_scotty_ = false;
+      return std::make_unique<PausedHttpResponse>(
+          "text/plain", blob_id,
+          base::BindOnce(
+              [](FakeGlicContextUploadServer* self, base::OnceClosure release) {
+                base::AutoLock lock(self->lock_);
+                self->paused_scotty_release_ = std::move(release);
+              },
+              base::Unretained(this)));
+    }
     response->set_code(net::HTTP_OK);
     response->set_content_type("text/plain");
     response->set_content(blob_id);
@@ -678,6 +700,17 @@ void FakeGlicContextUploadServer::SetNextProcessFileFailure(
     NextProcessFileFailure failure) {
   base::AutoLock lock(lock_);
   next_process_file_failure_ = failure;
+}
+
+void FakeGlicContextUploadServer::SetNextScottyFailure(
+    NextScottyFailure failure) {
+  base::AutoLock lock(lock_);
+  next_scotty_failure_ = failure;
+}
+
+void FakeGlicContextUploadServer::SetOmitProcessFileResponseBlobId(bool omit) {
+  base::AutoLock lock(lock_);
+  omit_process_file_response_blob_id_ = omit;
 }
 
 void FakeGlicContextUploadServer::SetHoldNextProcessFile(bool hold) {
@@ -703,6 +736,29 @@ void FakeGlicContextUploadServer::ReleasePausedProcessFileRequest() {
   }
 }
 
+void FakeGlicContextUploadServer::SetHoldNextScotty(bool hold) {
+  base::AutoLock lock(lock_);
+  hold_next_scotty_ = hold;
+  paused_scotty_release_.Reset();
+}
+
+bool FakeGlicContextUploadServer::HasPausedScottyRequest() {
+  base::AutoLock lock(lock_);
+  return !paused_scotty_release_.is_null();
+}
+
+void FakeGlicContextUploadServer::ReleasePausedScottyRequest() {
+  base::OnceClosure release;
+  {
+    base::AutoLock lock(lock_);
+    hold_next_scotty_ = false;
+    release = std::move(paused_scotty_release_);
+  }
+  if (release) {
+    std::move(release).Run();
+  }
+}
+
 int FakeGlicContextUploadServer::GetProcessFileAttempts() {
   base::AutoLock lock(lock_);
   return process_file_attempts_;
@@ -711,6 +767,16 @@ int FakeGlicContextUploadServer::GetProcessFileAttempts() {
 int FakeGlicContextUploadServer::GetUnauthorizedAttempts() {
   base::AutoLock lock(lock_);
   return unauthorized_attempts_;
+}
+
+int FakeGlicContextUploadServer::GetScottyAttempts() {
+  base::AutoLock lock(lock_);
+  return scotty_attempts_;
+}
+
+int FakeGlicContextUploadServer::GetScottyUnauthorizedAttempts() {
+  base::AutoLock lock(lock_);
+  return scotty_unauthorized_attempts_;
 }
 
 std::vector<ParsedUploadRequest>

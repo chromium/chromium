@@ -71,7 +71,7 @@ declare namespace chrome {
     }
 
     export interface ContextUploadConfig {
-      uploadGrpcUrl: string;
+      uploadGrpcUrl?: string;
       uploadScottyUrl: string;
       authToken: string;
     }

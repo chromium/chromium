@@ -2,9 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-const INLINE_UPLOAD_MAX_BYTES = 1_048_576;          // 1 MiB
-const MAX_PROCESS_FILE_RESPONSE_BYTES = 1_048_576;  // 1 MiB
-const CACHE_TTL_MS = 5 * 60 * 1000;                 // 5 minutes
+const MAX_UPLOAD_RESPONSE_BYTES = 1_048_576;  // 1 MiB
+const CACHE_TTL_MS = 5 * 60 * 1000;           // 5 minutes
 const DEFAULT_UPLOAD_FETCH_TIMEOUT_MS = 10_000;
 const DEFAULT_CREATE_CONTEXT_DEADLINE_MS = 15_000;
 const SESSION_KEY_PREFIX = 'glic_tab_ctx:';
@@ -36,10 +35,10 @@ export interface SharedTabAttachmentContent {
     serializedKeyset: string,
   };
   blob: {
-    blobId?: string,
-          fileType: 'FILE_TYPE_ANNOTATED_PAGE_CONTENT',
-          mimeType: typeof APC_MIME_TYPE,
-          fileSource: 'FILE_SOURCE_BROWSER_CONTEXT',
+    blobId: string,
+    fileType: 'FILE_TYPE_ANNOTATED_PAGE_CONTENT',
+    mimeType: typeof APC_MIME_TYPE,
+    fileSource: 'FILE_SOURCE_BROWSER_CONTEXT',
     cacheKey?: string,
   };
 }
@@ -67,7 +66,7 @@ interface CachedTabUploadEntry {
   sha256Hex: string;
   referenceId?: string;
   cacheKey?: string;
-  blobId?: string;
+  blobId: string;
   serializedKeyset: string;
   uploadedAtMs: number;
 }
@@ -365,9 +364,8 @@ async function encryptApcWithTinkAesGcm(apcBytes: Uint8Array): Promise<{
 }
 
 function buildWebProcessFileRequest(params: {
-  encryptedBytes: Uint8Array,
   serializedKeysetBytes: Uint8Array,
-  scottyBlobId?: string,
+  scottyBlobId: string,
 }): Uint8Array {
   // EncryptionMetadata: is_encrypted = 1 (true), serialized_keyset = 2.
   const encryptionMetadata = concatBytes([
@@ -375,30 +373,19 @@ function buildWebProcessFileRequest(params: {
     encodeBytesField(2, params.serializedKeysetBytes),
   ]);
 
-  const attachmentFields: Uint8Array[] = [];
-  if (params.scottyBlobId) {
-    // Blob: blob_id = 1, file_type = 2 (18), file_source = 3 (7), mime_type
-    // = 4.
-    const blobProto = concatBytes([
-      encodeStringField(1, params.scottyBlobId),
-      encodeVarintField(2, FILE_TYPE_ANNOTATED_PAGE_CONTENT),
-      encodeVarintField(3, FILE_SOURCE_BROWSER_CONTEXT),
-      encodeStringField(4, APC_MIME_TYPE),
-    ]);
-    attachmentFields.push(encodeBytesField(1, blobProto));
-  }
-  attachmentFields.push(encodeStringField(2, APC_ATTACHMENT_NAME));
-  attachmentFields.push(encodeBytesField(10, encryptionMetadata));
+  // Blob: blob_id = 1, file_type = 2 (18), file_source = 3 (7), mime_type = 4.
+  const blobProto = concatBytes([
+    encodeStringField(1, params.scottyBlobId),
+    encodeVarintField(2, FILE_TYPE_ANNOTATED_PAGE_CONTENT),
+    encodeVarintField(3, FILE_SOURCE_BROWSER_CONTEXT),
+    encodeStringField(4, APC_MIME_TYPE),
+  ]);
 
-  if (!params.scottyBlobId) {
-    // FileRawContents: file_bytes = 1, mime_type = 2, file_source = 3 (7).
-    const fileRawContents = concatBytes([
-      encodeBytesField(1, params.encryptedBytes),
-      encodeStringField(2, APC_MIME_TYPE),
-      encodeVarintField(3, FILE_SOURCE_BROWSER_CONTEXT),
-    ]);
-    attachmentFields.push(encodeBytesField(11, fileRawContents));
-  }
+  const attachmentFields: Uint8Array[] = [
+    encodeBytesField(1, blobProto),
+    encodeStringField(2, APC_ATTACHMENT_NAME),
+    encodeBytesField(10, encryptionMetadata),
+  ];
 
   // WebProcessFileRequest: attachment = 1.
   return encodeBytesField(1, concatBytes(attachmentFields));
@@ -511,7 +498,7 @@ async function readResponseBytesWithLimit(
   if (!response.body) {
     const buf = new Uint8Array(await response.arrayBuffer());
     if (buf.byteLength > maxBytes) {
-      throw new Error('ProcessFile response exceeded size limit');
+      throw new Error('Upload response exceeded size limit');
     }
     return buf;
   }
@@ -528,7 +515,7 @@ async function readResponseBytesWithLimit(
         totalBytes += value.byteLength;
         if (totalBytes > maxBytes) {
           await reader.cancel().catch(() => {});
-          throw new Error('ProcessFile response exceeded size limit');
+          throw new Error('Upload response exceeded size limit');
         }
         chunks.push(value);
       }
@@ -632,7 +619,6 @@ function tryExtractErrorRpcStatusCode(body: Uint8Array): number|undefined {
 function parseWebProcessFileStreamBody(body: Uint8Array): {
   referenceId?: string,
   cacheKey?: string,
-  blobId?: string,
 } {
   const messages: Uint8Array[] = [];
   let streamStatusCode: number|undefined;
@@ -664,30 +650,14 @@ function parseWebProcessFileStreamBody(body: Uint8Array): {
 
   let referenceId: string|undefined;
   let cacheKey: string|undefined;
-  let blobId: string|undefined;
   let sawSuccessStatus = false;
 
   for (const messageBytes of messages) {
     for (const field of decodeProtoFields(messageBytes)) {
       if (field.fieldNumber === 1 && field.bytesValue) {
-        // FileAttachment: file_id = 1 (FileID: blob_id = 11 -> BlobID:
-        // blob_id = 1), status = 5 (util.StatusProto), reference_id = 6.
+        // FileAttachment: status = 5 (util.StatusProto), reference_id = 6.
         for (const attField of decodeProtoFields(field.bytesValue)) {
-          if (attField.fieldNumber === 1 && attField.bytesValue) {
-            for (const fileIdField of decodeProtoFields(attField.bytesValue)) {
-              if (fileIdField.fieldNumber === 11 && fileIdField.bytesValue) {
-                for (const blobIdField of decodeProtoFields(
-                         fileIdField.bytesValue)) {
-                  if (blobIdField.fieldNumber === 1 && blobIdField.bytesValue) {
-                    const decoded = utf8Decoder.decode(blobIdField.bytesValue);
-                    if (decoded) {
-                      blobId = decoded;
-                    }
-                  }
-                }
-              }
-            }
-          } else if (attField.fieldNumber === 5 && attField.bytesValue) {
+          if (attField.fieldNumber === 5 && attField.bytesValue) {
             // util.StatusProto: code = 1, canonical_code = 6.
             let statusCode = 0;
             let canonicalCode = 0;
@@ -739,10 +709,10 @@ function parseWebProcessFileStreamBody(body: Uint8Array): {
     }
   }
 
-  if (!sawSuccessStatus || (!referenceId && !cacheKey && !blobId)) {
+  if (!sawSuccessStatus || (!referenceId && !cacheKey)) {
     throw new Error('Incomplete ProcessFile StreamBody response');
   }
-  return {referenceId, cacheKey, blobId};
+  return {referenceId, cacheKey};
 }
 
 function assertHttpsUploadUrl(rawUrl: string): void {
@@ -828,13 +798,16 @@ async function uploadToScottyOnce(
     body: encryptedBytes as BodyInit,
   });
   if (response.status === 401) {
+    await response.body?.cancel().catch(() => {});
     throw new AuthRequiredError('Scotty HTTP 401');
   }
   if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
     throw new Error(`Scotty upload failed with HTTP ${response.status}`);
   }
-  const bodyText = await response.text();
-  return parseScottyBlobId(response, bodyText);
+  const responseBytes =
+      await readResponseBytesWithLimit(response, MAX_UPLOAD_RESPONSE_BYTES);
+  return parseScottyBlobId(response, utf8Decoder.decode(responseBytes));
 }
 
 async function sendProcessFileOnce(
@@ -842,7 +815,6 @@ async function sendProcessFileOnce(
     outerSignal?: AbortSignal): Promise<{
   referenceId?: string,
   cacheKey?: string,
-  blobId?: string,
 }> {
   assertHttpsUploadUrl(rpcUrl);
   const response = await fetch(rpcUrl, {
@@ -868,8 +840,8 @@ async function sendProcessFileOnce(
       await response.body?.cancel().catch(() => {});
       throw new Error(`ProcessFile failed with HTTP ${response.status}`);
     }
-    const responseBytes = await readResponseBytesWithLimit(
-        response, MAX_PROCESS_FILE_RESPONSE_BYTES);
+    const responseBytes =
+        await readResponseBytesWithLimit(response, MAX_UPLOAD_RESPONSE_BYTES);
     const errorCode = tryExtractErrorRpcStatusCode(responseBytes);
     if (errorCode === RPC_STATUS_UNAUTHENTICATED) {
       throw new AuthRequiredError(
@@ -888,8 +860,8 @@ async function sendProcessFileOnce(
     await response.body?.cancel().catch(() => {});
     throw new Error('Unexpected ProcessFile Content-Type');
   }
-  const responseBytes = await readResponseBytesWithLimit(
-      response, MAX_PROCESS_FILE_RESPONSE_BYTES);
+  const responseBytes =
+      await readResponseBytesWithLimit(response, MAX_UPLOAD_RESPONSE_BYTES);
   return parseWebProcessFileStreamBody(responseBytes);
 }
 
@@ -897,8 +869,7 @@ async function executeUploadWithAuthRetry(
     documentId: string, encryptedBytes: Uint8Array,
     serializedKeysetBytes: Uint8Array, outerSignal?: AbortSignal): Promise<{
   referenceId?: string,
-  cacheKey?: string,
-  blobId?: string,
+  cacheKey?: string, blobId: string,
 }> {
   let scottyBlobId: string|undefined;
   let failedToken: string|undefined;
@@ -914,14 +885,17 @@ async function executeUploadWithAuthRetry(
           new DOMException('Upload aborted', 'AbortError');
     }
     try {
-      if (!scottyBlobId &&
-          encryptedBytes.byteLength > INLINE_UPLOAD_MAX_BYTES) {
+      if (!scottyBlobId) {
         scottyBlobId = await uploadToScottyOnce(
             config.uploadScottyUrl, config.authToken, encryptedBytes,
             outerSignal);
       }
+      // The browser omits `uploadGrpcUrl` when `skip_process_file` is enabled,
+      // so return the Scotty `blobId` directly without calling `ProcessFile`.
+      if (config.uploadGrpcUrl === undefined) {
+        return {blobId: scottyBlobId};
+      }
       const requestProto = buildWebProcessFileRequest({
-        encryptedBytes,
         serializedKeysetBytes,
         scottyBlobId,
       });
@@ -930,7 +904,7 @@ async function executeUploadWithAuthRetry(
       return {
         referenceId: result.referenceId,
         cacheKey: result.cacheKey,
-        blobId: result.blobId ?? scottyBlobId,
+        blobId: scottyBlobId,
       };
     } catch (err) {
       if (attempt === 0 && err instanceof AuthRequiredError &&
@@ -941,7 +915,7 @@ async function executeUploadWithAuthRetry(
       throw err;
     }
   }
-  throw new Error('Exhausted ProcessFile auth retries');
+  throw new Error('Exhausted upload auth retries');
 }
 
 function getSessionCacheKey(documentId: string, tabId: string): string {
@@ -1010,6 +984,8 @@ async function readValidCachedUpload(
     return null;
   }
   if (candidate['sha256Hex'] !== sha256Hex ||
+      typeof candidate['blobId'] !== 'string' ||
+      candidate['blobId'].length === 0 ||
       typeof candidate['serializedKeyset'] !== 'string' ||
       typeof candidate['uploadedAtMs'] !== 'number') {
     return null;
@@ -1026,9 +1002,7 @@ async function readValidCachedUpload(
     ...(typeof candidate['cacheKey'] === 'string' ?
             {cacheKey: candidate['cacheKey']} :
             {}),
-    ...(typeof candidate['blobId'] === 'string' ?
-            {blobId: candidate['blobId']} :
-            {}),
+    blobId: candidate['blobId'],
     serializedKeyset: candidate['serializedKeyset'],
     uploadedAtMs: candidate['uploadedAtMs'],
   };
@@ -1105,7 +1079,7 @@ async function uploadOrReuseSingleTab(
         sha256Hex,
         ...(uploaded.referenceId ? {referenceId: uploaded.referenceId} : {}),
         ...(uploaded.cacheKey ? {cacheKey: uploaded.cacheKey} : {}),
-        ...(uploaded.blobId ? {blobId: uploaded.blobId} : {}),
+        blobId: uploaded.blobId,
         serializedKeyset: serializedKeysetBase64,
         uploadedAtMs: Date.now(),
       };
@@ -1162,7 +1136,7 @@ function toAttachmentContent(entry: CachedTabUploadEntry):
       serializedKeyset: entry.serializedKeyset,
     },
     blob: {
-      ...(entry.blobId ? {blobId: entry.blobId} : {}),
+      blobId: entry.blobId,
       fileType: 'FILE_TYPE_ANNOTATED_PAGE_CONTENT',
       mimeType: APC_MIME_TYPE,
       fileSource: 'FILE_SOURCE_BROWSER_CONTEXT',

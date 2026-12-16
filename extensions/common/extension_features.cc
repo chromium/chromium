@@ -46,6 +46,11 @@ const base::FeatureParam<std::string> kGlicTabSharingUploadScottyUrlParam(
     /*name=*/"upload_scotty_url",
     /*default_value=*/"https://push.clients6.google.com/upload/");
 
+const base::FeatureParam<bool> kGlicTabSharingSkipProcessFileParam(
+    &kApiGlicPrivateTabSharing,
+    /*name=*/"skip_process_file",
+    /*default_value=*/false);
+
 const base::FeatureParam<std::string>
     kGlicTabSharingDisableContextSharingListParam(
         &kApiGlicPrivateTabSharing,

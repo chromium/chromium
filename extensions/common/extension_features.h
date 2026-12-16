@@ -86,6 +86,9 @@ extern const base::FeatureParam<std::string> kGlicTabSharingUploadGrpcUrlParam;
 // Scotty blob upload endpoint URL for uploading page context payloads.
 extern const base::FeatureParam<std::string>
     kGlicTabSharingUploadScottyUrlParam;
+// Whether to skip the ProcessFile RPC after uploading encrypted tab payloads to
+// Scotty, returning only the Scotty blob ID.
+extern const base::FeatureParam<bool> kGlicTabSharingSkipProcessFileParam;
 // Comma- or newline-separated URL substrings (with optional leading `*.`)
 // blocked from tab sharing and context extraction.
 extern const base::FeatureParam<std::string>

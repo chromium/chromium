@@ -49,9 +49,6 @@ struct ParsedUploadRequest {
   bool is_encrypted = false;
   std::vector<uint8_t> serialized_keyset;
   bool used_inline_raw_contents = false;
-  std::vector<uint8_t> inline_encrypted_bytes;
-  std::string inline_mime_type;
-  uint64_t inline_file_source = 0;
   std::string scotty_blob_id;
   uint64_t blob_file_type = 0;
   uint64_t blob_file_source = 0;
@@ -92,6 +89,13 @@ class FakeGlicContextUploadServer {
     kHttp200VarintOverflowTag,
   };
 
+  // One-shot failure modes injected into the next Scotty upload request.
+  enum class NextScottyFailure {
+    kNone,
+    kHttp401,
+    kHttp500,
+  };
+
   FakeGlicContextUploadServer();
   FakeGlicContextUploadServer(const FakeGlicContextUploadServer&) = delete;
   FakeGlicContextUploadServer& operator=(const FakeGlicContextUploadServer&) =
@@ -104,12 +108,19 @@ class FakeGlicContextUploadServer {
       const net::test_server::HttpRequest& request);
 
   void SetNextProcessFileFailure(NextProcessFileFailure failure);
+  void SetNextScottyFailure(NextScottyFailure failure);
+  void SetOmitProcessFileResponseBlobId(bool omit);
   void SetHoldNextProcessFile(bool hold);
   bool HasPausedProcessFileRequest();
   void ReleasePausedProcessFileRequest();
+  void SetHoldNextScotty(bool hold);
+  bool HasPausedScottyRequest();
+  void ReleasePausedScottyRequest();
 
   int GetProcessFileAttempts();
   int GetUnauthorizedAttempts();
+  int GetScottyAttempts();
+  int GetScottyUnauthorizedAttempts();
   std::vector<ParsedUploadRequest> GetRecordedProcessFileRequests();
   std::map<std::string, std::vector<uint8_t>> GetScottyBlobs();
 
@@ -117,10 +128,17 @@ class FakeGlicContextUploadServer {
   base::Lock lock_;
   NextProcessFileFailure next_process_file_failure_ GUARDED_BY(lock_) =
       NextProcessFileFailure::kNone;
+  NextScottyFailure next_scotty_failure_ GUARDED_BY(lock_) =
+      NextScottyFailure::kNone;
+  bool omit_process_file_response_blob_id_ GUARDED_BY(lock_) = false;
   bool hold_next_process_file_ GUARDED_BY(lock_) = false;
   base::OnceClosure paused_process_file_release_ GUARDED_BY(lock_);
+  bool hold_next_scotty_ GUARDED_BY(lock_) = false;
+  base::OnceClosure paused_scotty_release_ GUARDED_BY(lock_);
   int process_file_attempts_ GUARDED_BY(lock_) = 0;
   int unauthorized_attempts_ GUARDED_BY(lock_) = 0;
+  int scotty_attempts_ GUARDED_BY(lock_) = 0;
+  int scotty_unauthorized_attempts_ GUARDED_BY(lock_) = 0;
   std::vector<ParsedUploadRequest> process_file_requests_ GUARDED_BY(lock_);
   std::map<std::string, std::vector<uint8_t>> scotty_blobs_ GUARDED_BY(lock_);
 };

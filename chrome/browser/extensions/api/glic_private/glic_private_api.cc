@@ -1233,13 +1233,20 @@ GlicPrivateGetContextUploadConfigFunction::Run() {
     return RespondNow(Error(validated_rfh.error()));
   }
 
-  std::string upload_grpc_url =
-      extensions_features::kGlicTabSharingUploadGrpcUrlParam.Get();
+  std::optional<std::string> upload_grpc_url;
+  if (!extensions_features::kGlicTabSharingSkipProcessFileParam.Get()) {
+    upload_grpc_url =
+        extensions_features::kGlicTabSharingUploadGrpcUrlParam.Get();
+    if (!IsValidContextUploadUrl(GURL(*upload_grpc_url))) {
+      return RespondNow(Error(api::glic_private::ToString(
+          api::glic_private::ErrorCode::kHttpError)));
+    }
+  }
   std::string upload_scotty_url =
       extensions_features::kGlicTabSharingUploadScottyUrlParam.Get();
-  if (!IsValidContextUploadUrl(GURL(upload_grpc_url)) ||
-      !IsValidContextUploadUrl(GURL(upload_scotty_url))) {
-    return RespondNow(Error("http-error"));
+  if (!IsValidContextUploadUrl(GURL(upload_scotty_url))) {
+    return RespondNow(Error(
+        api::glic_private::ToString(api::glic_private::ErrorCode::kHttpError)));
   }
 
   signin::IdentityManager* identity_manager =
@@ -1293,14 +1300,15 @@ void GlicPrivateGetContextUploadConfigFunction::OnIdentityManagerShutdown(
   access_token_fetcher_.reset();
   if (!did_respond() && browser_context() &&
       !browser_context()->ShutdownStarted()) {
-    Respond(Error("http-error"));
+    Respond(Error(
+        api::glic_private::ToString(api::glic_private::ErrorCode::kHttpError)));
   }
 }
 
 void GlicPrivateGetContextUploadConfigFunction::OnAccessTokenFetched(
     std::string document_id,
     CoreAccountId account_id,
-    std::string upload_grpc_url,
+    std::optional<std::string> upload_grpc_url,
     std::string upload_scotty_url,
     GoogleServiceAuthError error,
     signin::AccessTokenInfo token_info) {
@@ -1329,7 +1337,8 @@ void GlicPrivateGetContextUploadConfigFunction::OnAccessTokenFetched(
 
   if (error.state() != GoogleServiceAuthError::NONE ||
       token_info.token.empty()) {
-    Respond(Error("http-error"));
+    Respond(Error(
+        api::glic_private::ToString(api::glic_private::ErrorCode::kHttpError)));
     return;
   }
 

@@ -268,13 +268,16 @@ emulator failures tracked in crbug.com/544212552.
 ### Service Worker Uploader (`glic_context_uploader.ts`)
 
 - Fetches serialized `AnnotatedPageContent` via `getContextFromTab`, encrypts
-  it client-side with Tink AES-GCM (`AesGcmKey`), and uploads encrypted bytes
-  either inline in `ProcessFile` (`<= 1 MiB`) or via a Scotty raw upload
-  (`X-Goog-Upload-Protocol: raw`) followed by `ProcessFile` (`> 1 MiB`). The
-  serialized Tink keyset is sent alongside the payload in `ProcessFile` (and
-  cached in `chrome.storage.session`), so this encryption protects the blob in
-  transit and in Scotty storage rather than hiding plaintext from the Gemini
-  backend.
+  it client-side with Tink AES-GCM (`AesGcmKey`), and always uploads the
+  encrypted bytes via a Scotty raw upload (`X-Goog-Upload-Protocol: raw`). By
+  default (`skip_process_file=false`), it then calls `ProcessFile` with the
+  Scotty `blobId` and returns both `blobId` and `referenceId`. When
+  `skip_process_file=true` on `kApiGlicPrivateTabSharing`,
+  `getContextUploadConfig()` omits `uploadGrpcUrl` and the uploader returns
+  `blobId` directly without calling `ProcessFile`. The serialized Tink keyset is
+  sent in the attachment metadata (and cached in `chrome.storage.session`), so
+  this encryption protects the blob in transit and in Scotty storage rather than
+  hiding plaintext from the Gemini backend.
 - Obtains OAuth2 credentials and browser-validated upload endpoints
   (`IsValidContextUploadUrl()`) via `chrome.glicPrivate.getContextUploadConfig()`,
   with a single token-refresh retry on HTTP 401 or OnePlatform ESF

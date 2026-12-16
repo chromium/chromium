@@ -234,8 +234,36 @@ class GlicPrivateGetContextUploadConfigUnitTest : public ExtensionApiUnittest {
     ExtensionApiUnittest::TearDown();
   }
 
+  std::string SetupGeminiDocumentWithIdentity(bool auto_issue_tokens) {
+    {
+      IdentityTestEnvironmentProfileAdaptor identity_adaptor(profile());
+      identity_adaptor.identity_test_env()->SetTestURLLoaderFactory(
+          &test_url_loader_factory_);
+      identity_adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+          "test@example.com", signin::ConsentLevel::kSignin);
+      identity_adaptor.identity_test_env()->SetCookieAccounts(
+          {{.email = "test@example.com",
+            .gaia_id = signin::GetTestGaiaIdForEmail("test@example.com")}});
+      if (auto_issue_tokens) {
+        identity_adaptor.identity_test_env()->SetAutomaticIssueOfAccessTokens(
+            true);
+      }
+    }
+
+    web_contents_ = content::WebContentsTester::CreateTestWebContents(
+        profile(), /*instance=*/nullptr);
+    tabs::TabLookupFromWebContents::CreateForWebContents(web_contents_.get(),
+                                                         &mock_tab_);
+    content::WebContentsTester::For(web_contents_.get())
+        ->NavigateAndCommit(GURL("https://gemini.google.com/app"));
+    return ExtensionApiFrameIdMap::GetDocumentId(
+               web_contents_->GetPrimaryMainFrame())
+        .ToString();
+  }
+
   network::TestURLLoaderFactory test_url_loader_factory_;
   base::CallbackListSubscription create_services_subscription_;
+  tabs::MockTabInterface mock_tab_;
   std::unique_ptr<content::WebContents> web_contents_;
   base::test::ScopedFeatureList feature_list_{
       {extensions_features::kApiGlicPrivate,
@@ -254,27 +282,8 @@ TEST_F(GlicPrivateGetContextUploadConfigUnitTest,
   glic::GlicEnabling::ScopedBypassEnablementChecksForTesting
       bypass_enablement_checks;
 
-  {
-    IdentityTestEnvironmentProfileAdaptor identity_adaptor(profile());
-    identity_adaptor.identity_test_env()->SetTestURLLoaderFactory(
-        &test_url_loader_factory_);
-    identity_adaptor.identity_test_env()->MakePrimaryAccountAvailable(
-        "test@example.com", signin::ConsentLevel::kSignin);
-    identity_adaptor.identity_test_env()->SetCookieAccounts(
-        {{.email = "test@example.com",
-          .gaia_id = signin::GetTestGaiaIdForEmail("test@example.com")}});
-  }
-
-  web_contents_ = content::WebContentsTester::CreateTestWebContents(
-      profile(), /*instance=*/nullptr);
-  tabs::MockTabInterface mock_tab;
-  tabs::TabLookupFromWebContents::CreateForWebContents(web_contents_.get(),
-                                                       &mock_tab);
-  content::WebContentsTester::For(web_contents_.get())
-      ->NavigateAndCommit(GURL("https://gemini.google.com/app"));
-  const std::string document_id = ExtensionApiFrameIdMap::GetDocumentId(
-                                      web_contents_->GetPrimaryMainFrame())
-                                      .ToString();
+  const std::string document_id =
+      SetupGeminiDocumentWithIdentity(/*auto_issue_tokens=*/false);
 
   auto dispatcher = std::make_unique<ExtensionFunctionDispatcher>(profile());
   std::optional<ExtensionFunction::ResponseType> response_type;
@@ -312,6 +321,102 @@ TEST_F(GlicPrivateGetContextUploadConfigUnitTest,
   ASSERT_TRUE(response_type.has_value());
   EXPECT_EQ(*response_type, ExtensionFunction::ResponseType::kFailed);
   EXPECT_EQ(response_error, "http-error");
+}
+
+TEST_F(GlicPrivateGetContextUploadConfigUnitTest, ReturnsBothUrlsByDefault) {
+  glic::GlicEnabling::ScopedBypassEnablementChecksForTesting
+      bypass_enablement_checks;
+  const std::string document_id =
+      SetupGeminiDocumentWithIdentity(/*auto_issue_tokens=*/true);
+
+  std::optional<base::DictValue> config = RunFunctionAndReturnDictionary(
+      base::MakeRefCounted<GlicPrivateGetContextUploadConfigFunction>(),
+      base::StringPrintf(R"(["%s"])", document_id.c_str()));
+  ASSERT_TRUE(config.has_value());
+  EXPECT_EQ(config->FindStr("uploadGrpcUrl"),
+            extensions_features::kGlicTabSharingUploadGrpcUrlParam.Get());
+  EXPECT_EQ(config->FindStr("uploadScottyUrl"),
+            extensions_features::kGlicTabSharingUploadScottyUrlParam.Get());
+  std::optional<std::string_view> auth_token = config->FindStr("authToken");
+  ASSERT_TRUE(auth_token.has_value());
+  EXPECT_FALSE(auth_token->empty());
+}
+
+TEST_F(GlicPrivateGetContextUploadConfigUnitTest,
+       RejectsEmptyOrInvalidGrpcUrlWhenSkipProcessFileIsFalse) {
+  glic::GlicEnabling::ScopedBypassEnablementChecksForTesting
+      bypass_enablement_checks;
+  const std::string document_id =
+      SetupGeminiDocumentWithIdentity(/*auto_issue_tokens=*/true);
+
+  for (const char* invalid_url : {"", "https://evil.example.com/rpc"}) {
+    SCOPED_TRACE(invalid_url);
+    base::test::ScopedFeatureList override_features;
+    override_features.InitWithFeaturesAndParameters(
+        {{extensions_features::kApiGlicPrivateTabSharing,
+          {{"upload_grpc_url", invalid_url}}}},
+        {});
+    EXPECT_EQ(
+        RunFunctionAndReturnError(
+            base::MakeRefCounted<GlicPrivateGetContextUploadConfigFunction>(),
+            base::StringPrintf(R"(["%s"])", document_id.c_str())),
+        "http-error");
+  }
+}
+
+TEST_F(GlicPrivateGetContextUploadConfigUnitTest,
+       SkipProcessFileOmitsGrpcUrlRegardlessOfGrpcUrlParam) {
+  glic::GlicEnabling::ScopedBypassEnablementChecksForTesting
+      bypass_enablement_checks;
+  const std::string document_id =
+      SetupGeminiDocumentWithIdentity(/*auto_issue_tokens=*/true);
+
+  const std::optional<std::string> grpc_urls[] = {
+      std::nullopt,
+      "",
+      "https://evil.example.com/rpc",
+  };
+  for (const std::optional<std::string>& grpc_url : grpc_urls) {
+    SCOPED_TRACE(grpc_url.value_or("<default>"));
+    base::FieldTrialParams params = {{"skip_process_file", "true"}};
+    if (grpc_url.has_value()) {
+      params["upload_grpc_url"] = *grpc_url;
+    }
+    base::test::ScopedFeatureList override_features;
+    override_features.InitWithFeaturesAndParameters(
+        {{extensions_features::kApiGlicPrivateTabSharing, std::move(params)}},
+        {});
+    std::optional<base::DictValue> config = RunFunctionAndReturnDictionary(
+        base::MakeRefCounted<GlicPrivateGetContextUploadConfigFunction>(),
+        base::StringPrintf(R"(["%s"])", document_id.c_str()));
+    ASSERT_TRUE(config.has_value());
+    EXPECT_FALSE(config->contains("uploadGrpcUrl"));
+    EXPECT_EQ(config->FindStr("uploadScottyUrl"),
+              extensions_features::kGlicTabSharingUploadScottyUrlParam.Get());
+    std::optional<std::string_view> auth_token = config->FindStr("authToken");
+    ASSERT_TRUE(auth_token.has_value());
+    EXPECT_FALSE(auth_token->empty());
+  }
+}
+
+TEST_F(GlicPrivateGetContextUploadConfigUnitTest,
+       SkipProcessFileStillRejectsInvalidScottyUrl) {
+  glic::GlicEnabling::ScopedBypassEnablementChecksForTesting
+      bypass_enablement_checks;
+  const std::string document_id =
+      SetupGeminiDocumentWithIdentity(/*auto_issue_tokens=*/true);
+
+  base::test::ScopedFeatureList override_features;
+  override_features.InitWithFeaturesAndParameters(
+      {{extensions_features::kApiGlicPrivateTabSharing,
+        {{"skip_process_file", "true"},
+         {"upload_scotty_url", "https://evil.example.com/upload"}}}},
+      {});
+  EXPECT_EQ(
+      RunFunctionAndReturnError(
+          base::MakeRefCounted<GlicPrivateGetContextUploadConfigFunction>(),
+          base::StringPrintf(R"(["%s"])", document_id.c_str())),
+      "http-error");
 }
 
 // Gemini Enterprise forces tabPickerMode = "modal" even when
