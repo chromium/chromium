@@ -134,6 +134,9 @@
 #define FcFontSetSort chromium_FcFontSetSort
 #define FcFontSort chromium_FcFontSort
 #define FcFontSetSortDestroy chromium_FcFontSetSortDestroy
+#define FcSortedFontSetCreate chromium_FcSortedFontSetCreate
+#define FcSortedFontSetDestroy chromium_FcSortedFontSetDestroy
+#define FcSortedFontSetMatch chromium_FcSortedFontSetMatch
 #define FcIndexerQueryAll chromium_FcIndexerQueryAll
 #define FcIndexerQuery chromium_FcIndexerQuery
 #define FcMatrixCopy chromium_FcMatrixCopy

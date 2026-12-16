@@ -432,6 +432,15 @@ extern __typeof (FcFontSort) chromium_FcFontSort __attribute((alias("IA__FcFontS
 # undef FcFontSetSortDestroy
 extern __typeof (FcFontSetSortDestroy) FcFontSetSortDestroy __attribute((alias("IA__FcFontSetSortDestroy"))) FC_ATTRIBUTE_VISIBILITY_EXPORT;
 extern __typeof (FcFontSetSortDestroy) chromium_FcFontSetSortDestroy __attribute((alias("IA__FcFontSetSortDestroy"))) FC_CHROMIUM_ATTRIBUTE_VISIBILITY_EXPORT;
+# undef FcSortedFontSetCreate
+extern __typeof (FcSortedFontSetCreate) FcSortedFontSetCreate __attribute((alias("IA__FcSortedFontSetCreate"))) FC_ATTRIBUTE_VISIBILITY_EXPORT;
+extern __typeof (FcSortedFontSetCreate) chromium_FcSortedFontSetCreate __attribute((alias("IA__FcSortedFontSetCreate"))) FC_CHROMIUM_ATTRIBUTE_VISIBILITY_EXPORT;
+# undef FcSortedFontSetDestroy
+extern __typeof (FcSortedFontSetDestroy) FcSortedFontSetDestroy __attribute((alias("IA__FcSortedFontSetDestroy"))) FC_ATTRIBUTE_VISIBILITY_EXPORT;
+extern __typeof (FcSortedFontSetDestroy) chromium_FcSortedFontSetDestroy __attribute((alias("IA__FcSortedFontSetDestroy"))) FC_CHROMIUM_ATTRIBUTE_VISIBILITY_EXPORT;
+# undef FcSortedFontSetMatch
+extern __typeof (FcSortedFontSetMatch) FcSortedFontSetMatch __attribute((alias("IA__FcSortedFontSetMatch"))) FC_ATTRIBUTE_VISIBILITY_EXPORT;
+extern __typeof (FcSortedFontSetMatch) chromium_FcSortedFontSetMatch __attribute((alias("IA__FcSortedFontSetMatch"))) FC_CHROMIUM_ATTRIBUTE_VISIBILITY_EXPORT;
 #endif /* __fcmatch__ */
 #ifdef __fcindex__
 # undef FcIndexerQueryAll

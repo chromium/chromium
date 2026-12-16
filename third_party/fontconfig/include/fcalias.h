@@ -264,6 +264,12 @@ extern __typeof (FcFontSort) IA__FcFontSort FC_ATTRIBUTE_VISIBILITY_HIDDEN;
 #define FcFontSort IA__FcFontSort
 extern __typeof (FcFontSetSortDestroy) IA__FcFontSetSortDestroy FC_ATTRIBUTE_VISIBILITY_HIDDEN;
 #define FcFontSetSortDestroy IA__FcFontSetSortDestroy
+extern __typeof (FcSortedFontSetCreate) IA__FcSortedFontSetCreate FC_ATTRIBUTE_VISIBILITY_HIDDEN;
+#define FcSortedFontSetCreate IA__FcSortedFontSetCreate
+extern __typeof (FcSortedFontSetDestroy) IA__FcSortedFontSetDestroy FC_ATTRIBUTE_VISIBILITY_HIDDEN;
+#define FcSortedFontSetDestroy IA__FcSortedFontSetDestroy
+extern __typeof (FcSortedFontSetMatch) IA__FcSortedFontSetMatch FC_ATTRIBUTE_VISIBILITY_HIDDEN;
+#define FcSortedFontSetMatch IA__FcSortedFontSetMatch
 extern __typeof (FcIndexerQueryAll) IA__FcIndexerQueryAll FC_ATTRIBUTE_VISIBILITY_HIDDEN;
 #define FcIndexerQueryAll IA__FcIndexerQueryAll
 extern __typeof (FcIndexerQuery) IA__FcIndexerQuery FC_ATTRIBUTE_VISIBILITY_HIDDEN;
