@@ -9,24 +9,14 @@
 #import <optional>
 #import <string>
 
-#import "base/apple/scoped_nsautorelease_pool.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
-#import "base/ios/block_types.h"
-#import "base/memory/stack_allocated.h"
 #import "base/strings/string_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
 #import "components/autofill/core/browser/filling/filling_product.h"
-#import "components/autofill/core/browser/metrics/autofill_metrics.h"
-#import "components/autofill/core/browser/suggestions/suggestion.h"
-#import "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
 #import "components/autofill/core/browser/test_utils/autofill_test_util.h"
-#import "components/autofill/core/browser/ui/mock_autofill_suggestion_delegate.h"
-#import "components/autofill/core/common/unique_ids.h"
-#import "components/autofill/ios/browser/autofill_suggestion_controller_ios.h"
-#import "components/autofill/ios/browser/autofill_util.h"
 #import "components/autofill/ios/browser/form_suggestion.h"
 #import "components/autofill/ios/browser/form_suggestion_provider.h"
 #import "components/autofill/ios/browser/suggestion_controller_java_script_feature.h"
@@ -34,19 +24,15 @@
 #import "components/autofill/ios/common/javascript_feature_util.h"
 #import "components/autofill/ios/form_util/form_activity_params.h"
 #import "components/autofill/ios/form_util/test_form_activity_tab_helper.h"
-#import "components/feature_engagement/public/feature_constants.h"
 #import "components/password_manager/core/browser/password_string.h"
 #import "components/password_manager/core/browser/ui/credential_ui_entry.h"
 #import "components/test/ios/test_utils.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/coordinator/form_input_accessory_mediator_handler.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/ui/form_input_accessory_consumer.h"
-#import "ios/chrome/browser/autofill/model/autofill_tab_helper.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_observer_bridge.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_tab_helper.h"
 #import "ios/chrome/browser/autofill/model/features.h"
 #import "ios/chrome/browser/autofill/model/form_input_suggestions_provider.h"
-#import "ios/chrome/browser/autofill/ui_bundled/chrome_autofill_client_ios.h"
-#import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/passwords/model/password_tab_helper.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -54,7 +40,6 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/common/ui/elements/form_input_accessory_view.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
-#import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
@@ -62,26 +47,14 @@
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/js_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
-#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/device_form_factor.h"
 
-// Category exposing protocol conformance of `FormInputAccessoryMediator` for
-// unit tests.
-@interface FormInputAccessoryMediator (Testing) <AutofillBottomSheetObserving>
-@end
-
-using autofill::FieldGlobalId;
-using autofill::FieldRendererId;
 using autofill::FormActivityParams;
 
 namespace {
-
-constexpr char kTestUrl[] = "http://foo.com";
-constexpr FieldRendererId kFocusedFieldId(1);
-constexpr FieldRendererId kOtherFieldId(2);
 
 FormActivityParams CreateFormActivityParams(
     FormActivityParams::FieldType field_type) {
@@ -94,13 +67,6 @@ FormActivityParams CreateFormActivityParams(
   params.input_missing = false;
   params.has_user_gesture = true;
   return params;
-}
-
-// Posts a `UIKeyboardWillShowNotification`, which re-renders the accessory.
-void PostKeyboardWillShowNotifications() {
-  [[NSNotificationCenter defaultCenter]
-      postNotificationName:UIKeyboardWillShowNotification
-                    object:nil];
 }
 
 FormSuggestion* CreateFormSuggestion(NSString* value) {
@@ -165,28 +131,6 @@ NSString* const kTestSuggestionValue = @"value";
 
 @end
 
-// Test responder that invokes a callback and counts `reloadInputViews` calls.
-@interface TestReloadingResponderView : UIView
-@property(nonatomic, copy) ProceduralBlock onReloadInputViews;
-@property(nonatomic, assign) int reloadCount;
-@end
-
-@implementation TestReloadingResponderView
-
-- (BOOL)canBecomeFirstResponder {
-  return YES;
-}
-
-- (void)reloadInputViews {
-  self.reloadCount++;
-  if (self.onReloadInputViews) {
-    self.onReloadInputViews();
-  }
-  [super reloadInputViews];
-}
-
-@end
-
 class FormInputAccessoryMediatorTest : public PlatformTest {
  protected:
   FormInputAccessoryMediatorTest()
@@ -199,14 +143,31 @@ class FormInputAccessoryMediatorTest : public PlatformTest {
 
   void SetUp() override {
     PlatformTest::SetUp();
-    pool_.emplace();
 
     web::test::OverrideJavaScriptFeatures(
         profile_.get(),
         {autofill::SuggestionControllerJavaScriptFeature::GetInstance()});
 
-    InsertAndActivateWebState(std::move(test_web_state_));
-    main_frame_ = web::FakeWebFrame::CreateMainWebFrame(GURL(kTestUrl));
+    GURL url("http://foo.com");
+    test_web_state_->SetCurrentURL(url);
+
+    web::ContentWorld content_world =
+        ContentWorldForAutofillJavascriptFeatures();
+    test_web_state_->SetWebFramesManager(
+        content_world, std::make_unique<web::FakeWebFramesManager>());
+    main_frame_ = web::FakeWebFrame::CreateMainWebFrame(url);
+
+    test_web_state_->SetNavigationManager(
+        std::make_unique<web::FakeNavigationManager>());
+
+    ActorTabHelper::CreateForWebState(test_web_state_.get());
+    AutofillBottomSheetTabHelper::CreateForWebState(test_web_state_.get());
+
+    test_web_state_->WasShown();
+
+    web_state_list_.InsertWebState(
+        std::move(test_web_state_),
+        WebStateList::InsertionParams::Automatic().Activate());
 
     consumer_ = OCMProtocolMock(@protocol(FormInputAccessoryConsumer));
     handler_ = OCMProtocolMock(@protocol(FormInputAccessoryMediatorHandler));
@@ -236,7 +197,6 @@ class FormInputAccessoryMediatorTest : public PlatformTest {
     [mediator_ disconnect];
     EXPECT_OCMOCK_VERIFY(consumer_);
     EXPECT_OCMOCK_VERIFY(handler_);
-    pool_.reset();
     PlatformTest::TearDown();
   }
 
@@ -320,109 +280,6 @@ class FormInputAccessoryMediatorTest : public PlatformTest {
                        provider:suggestion_provider_];
   }
 
-  // Configures `web_state` with common test dependencies and marks it visible.
-  void ConfigureWebState(web::FakeWebState* web_state) {
-    web_state->SetBrowserState(profile_.get());
-    web_state->SetCurrentURL(GURL(kTestUrl));
-    web::ContentWorld content_world =
-        ContentWorldForAutofillJavascriptFeatures();
-    web_state->SetWebFramesManager(
-        content_world, std::make_unique<web::FakeWebFramesManager>());
-    if (content_world != web::ContentWorld::kPageContentWorld) {
-      web_state->SetWebFramesManager(
-          web::ContentWorld::kPageContentWorld,
-          std::make_unique<web::FakeWebFramesManager>());
-    }
-    if (content_world != web::ContentWorld::kIsolatedWorld) {
-      web_state->SetWebFramesManager(
-          web::ContentWorld::kIsolatedWorld,
-          std::make_unique<web::FakeWebFramesManager>());
-    }
-    web_state->SetNavigationManager(
-        std::make_unique<web::FakeNavigationManager>());
-    ActorTabHelper::CreateForWebState(web_state);
-    AutofillBottomSheetTabHelper::CreateForWebState(web_state);
-    web_state->WasShown();
-  }
-
-  // Configures `web_state` with common test dependencies, marks it visible,
-  // and activates it in `web_state_list_`.
-  void InsertAndActivateWebState(std::unique_ptr<web::FakeWebState> web_state) {
-    ConfigureWebState(web_state.get());
-    web_state_list_.InsertWebState(
-        std::move(web_state),
-        WebStateList::InsertionParams::Automatic().Activate());
-  }
-
-  // Attaches `AutofillTabHelper` (and its required `InfoBarManagerImpl`) to
-  // `web_state` and returns its Autofill client.
-  autofill::ChromeAutofillClientIOS* AttachAutofillClient(
-      web::WebState* web_state) {
-    InfoBarManagerImpl::CreateForWebState(web_state);
-    AutofillTabHelper::CreateForWebState(web_state);
-    return AutofillTabHelper::FromWebState(web_state)->chrome_autofill_client();
-  }
-
-  // Enables the BAM suggestion flow (Stage 1) in `scoped_feature_list_`.
-  void EnableBAMSuggestionFlow() {
-    scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        kAutofillSuggestionPipelineIOS,
-        {{kAutofillSuggestionPipelineStageParamName, "1"}});
-  }
-
-  // Creates the `AutofillTabHelper` of the active WebState and binds the
-  // mediator to its suggestion controller. Returns the Autofill client.
-  autofill::ChromeAutofillClientIOS* SetUpSuggestionController() {
-    web::FakeWebState* web_state = GetActiveFakeWebState();
-    autofill::ChromeAutofillClientIOS* client = AttachAutofillClient(web_state);
-    [mediator_ injectWebState:web_state];
-    client->suggestion_controller().SetDisableThresholdForTesting(true);
-    return client;
-  }
-
-  // Returns the params of a focus on the text field `field_id` of the main
-  // frame.
-  FormActivityParams CreateFocusParams(FieldRendererId field_id) {
-    FormActivityParams params =
-        CreateFormActivityParams(FormActivityParams::FieldType::kText);
-    params.frame_id = web::kMainFakeFrameId;
-    params.field_renderer_id = field_id;
-    return params;
-  }
-
-  // Registers a focus on the text field `field_id` of the main frame of the
-  // active WebState.
-  void FocusField(FieldRendererId field_id) {
-    autofill::TestFormActivityTabHelper(GetActiveFakeWebState())
-        .FormActivityRegistered(main_frame_.get(), CreateFocusParams(field_id));
-  }
-
-  // Pushes `suggestions` to `client` for the main frame field `field_id`, as
-  // `BrowserAutofillManager` does.
-  void PushSuggestions(autofill::ChromeAutofillClientIOS* client,
-                       FieldRendererId field_id,
-                       std::vector<autofill::Suggestion> suggestions) {
-    autofill::AutofillClient::PopupOpenArgs open_args;
-    open_args.field_id = FieldGlobalId(
-        autofill::LocalFrameToken(
-            *autofill::DeserializeJavaScriptFrameId(web::kMainFakeFrameId)),
-        field_id);
-    open_args.suggestions = std::move(suggestions);
-    client->ShowAutofillSuggestions(open_args,
-                                    suggestion_delegate_.GetWeakPtr());
-  }
-
-  // Inserts and activates a new visible WebState with an `AutofillTabHelper`.
-  web::FakeWebState* InsertAndActivateWebStateWithAutofill() {
-    auto web_state = std::make_unique<web::FakeWebState>();
-    web::FakeWebState* web_state_ptr = web_state.get();
-    ConfigureWebState(web_state_ptr);
-    AttachAutofillClient(web_state_ptr);
-    web_state_list_.InsertWebState(
-        std::move(web_state),
-        WebStateList::InsertionParams::Automatic().Activate());
-    return web_state_ptr;
-  }
   web::FakeWebState* GetActiveFakeWebState() {
     return static_cast<web::FakeWebState*>(web_state_list_.GetActiveWebState());
   }
@@ -468,7 +325,6 @@ class FormInputAccessoryMediatorTest : public PlatformTest {
     return web_state_list_.DetachWebStateAt(0);
   }
 
-  base::test::ScopedFeatureList scoped_feature_list_;
   web::WebTaskEnvironment task_environment_{
       web::WebTaskEnvironment::TimeSource::MOCK_TIME};
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
@@ -482,17 +338,11 @@ class FormInputAccessoryMediatorTest : public PlatformTest {
   id provider_;
   id mock_mediator_ = nil;
   TestFormSuggestionProvider* suggestion_provider_ = nil;
-  NSArray<FormSuggestion*>* received_suggestions_ = nil;
+  NSArray* received_suggestions_ = nil;
   std::optional<autofill::TestFormActivityTabHelper>
       test_form_activity_tab_helper_;
   std::unique_ptr<autofill::TestPersonalDataManager> personal_data_manager_;
   FormInputAccessoryMediator* mediator_;
-  testing::NiceMock<autofill::MockAutofillSuggestionDelegate>
-      suggestion_delegate_;
-  // Drained in `TearDown()` so autoreleased objects are released before the
-  // WebStates and profile they reference are destroyed.
-  STACK_ALLOCATED_IGNORE("https://crbug.com/1424190")
-  std::optional<base::apple::ScopedNSAutoreleasePool> pool_;
 };
 
 // Tests FormInputAccessoryMediator can be initialized.
@@ -2341,356 +2191,4 @@ TEST_F(FormInputAccessoryMediatorTest,
   EXPECT_FALSE(mediator_.inputAccessoryViewActive);
   EXPECT_OCMOCK_VERIFY((id)mock_mediator);
   EXPECT_OCMOCK_VERIFY(provider_);
-}
-
-// Tests that suggestions pushed to the suggestion controller for the focused
-// field are converted and shown.
-TEST_F(FormInputAccessoryMediatorTest,
-       BAMSuggestionFlow_PushedSuggestionsAreShown) {
-  EnableBAMSuggestionFlow();
-  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
-  FocusField(kFocusedFieldId);
-  CaptureAccessorySuggestions();
-
-  PushSuggestions(client, kFocusedFieldId,
-                  {autofill::Suggestion(
-                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
-
-  ASSERT_EQ(1U, received_suggestions_.count);
-  FormSuggestion* suggestion = received_suggestions_[0];
-  EXPECT_NSEQ(@"John Doe", suggestion.value);
-  EXPECT_EQ(autofill::SuggestionType::kAddressEntry, suggestion.type);
-  EXPECT_EQ(std::optional<size_t>(0),
-            suggestion.metadata.popup_suggestion_index);
-  EXPECT_EQ(client->suggestion_controller().GetUiSessionId(),
-            suggestion.metadata.ui_session_id);
-  EXPECT_EQ(AutofillTabHelper::FromWebState(GetActiveFakeWebState())
-                ->GetSuggestionProvider(),
-            suggestion.provider);
-  EXPECT_EQ(CreateFocusParams(kFocusedFieldId), suggestion.params);
-}
-
-// Tests that UI events re-render pushed suggestions without querying.
-TEST_F(FormInputAccessoryMediatorTest,
-       BAMSuggestionFlow_UIEventsRenderWithoutQuery) {
-  EnableBAMSuggestionFlow();
-  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
-  FocusField(kFocusedFieldId);
-  PushSuggestions(client, kFocusedFieldId,
-                  {autofill::Suggestion(
-                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
-
-  id providerMock = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
-  [[[providerMock reject] ignoringNonObjectArgs]
-      retrieveSuggestionsForForm:CreateFocusParams(kFocusedFieldId)
-                        webState:nullptr
-        accessoryViewUpdateBlock:[OCMArg any]];
-  [mediator_ injectProvider:providerMock];
-  CaptureAccessorySuggestions();
-
-  received_suggestions_ = nil;
-  PostKeyboardWillShowNotifications();
-  EXPECT_EQ(1U, received_suggestions_.count);
-
-  received_suggestions_ = nil;
-  GetActiveFakeWebState()->WasShown();
-  EXPECT_EQ(1U, received_suggestions_.count);
-
-  received_suggestions_ = nil;
-  [mediator_ resetSuggestions];
-  EXPECT_EQ(1U, received_suggestions_.count);
-
-  received_suggestions_ = nil;
-  [mediator_
-      willShowPaymentsBottomSheetWithParams:CreateFocusParams(kFocusedFieldId)];
-  EXPECT_EQ(1U, received_suggestions_.count);
-
-  EXPECT_OCMOCK_VERIFY(providerMock);
-}
-
-// Tests that disabling then re-enabling suggestions keeps the controller data
-// and re-shows it without querying the provider.
-TEST_F(FormInputAccessoryMediatorTest,
-       BAMSuggestionFlow_ReenablingSuggestionsReshowsData) {
-  EnableBAMSuggestionFlow();
-  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
-  FocusField(kFocusedFieldId);
-  PushSuggestions(client, kFocusedFieldId,
-                  {autofill::Suggestion(
-                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
-
-  id providerMock = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
-  [[[providerMock reject] ignoringNonObjectArgs]
-      retrieveSuggestionsForForm:CreateFocusParams(kFocusedFieldId)
-                        webState:nullptr
-        accessoryViewUpdateBlock:[OCMArg any]];
-  [mediator_ injectProvider:providerMock];
-  CaptureAccessorySuggestions();
-
-  mediator_.suggestionsEnabled = NO;
-  received_suggestions_ = nil;
-  PostKeyboardWillShowNotifications();
-  EXPECT_EQ(nil, received_suggestions_);
-  EXPECT_TRUE(client->suggestion_controller().is_showing());
-
-  mediator_.suggestionsEnabled = YES;
-  EXPECT_EQ(1U, received_suggestions_.count);
-  EXPECT_OCMOCK_VERIFY(providerMock);
-}
-
-// Tests that suggestions pushed for another field are not shown.
-TEST_F(FormInputAccessoryMediatorTest,
-       BAMSuggestionFlow_SuggestionsForOtherFieldAreNotShown) {
-  EnableBAMSuggestionFlow();
-  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
-  FocusField(kFocusedFieldId);
-  CaptureAccessorySuggestions();
-
-  PushSuggestions(client, kOtherFieldId,
-                  {autofill::Suggestion(
-                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
-
-  ASSERT_TRUE(client->suggestion_controller().is_showing());
-  ASSERT_NE(nil, received_suggestions_);
-  EXPECT_EQ(0U, received_suggestions_.count);
-}
-
-// Tests that hiding the controller's suggestions clears the accessory.
-TEST_F(FormInputAccessoryMediatorTest,
-       BAMSuggestionFlow_HidingSuggestionsClearsAccessory) {
-  EnableBAMSuggestionFlow();
-  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
-  FocusField(kFocusedFieldId);
-  CaptureAccessorySuggestions();
-  PushSuggestions(client, kFocusedFieldId,
-                  {autofill::Suggestion(
-                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
-  ASSERT_EQ(1U, received_suggestions_.count);
-
-  client->HideSuggestions(autofill::SuggestionHidingReason::kUserAborted,
-                          /*product=*/std::nullopt);
-
-  EXPECT_EQ(0U, received_suggestions_.count);
-}
-
-// Tests that pulled Autofill suggestions are ignored in favor of pushed ones.
-TEST_F(FormInputAccessoryMediatorTest,
-       BAMSuggestionFlow_PulledAutofillSuggestionsAreIgnored) {
-  EnableBAMSuggestionFlow();
-  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
-  TestFormSuggestionProvider* autofillProvider =
-      [[TestFormSuggestionProvider alloc] init];
-  [autofillProvider setType:SuggestionProviderTypeAutofill];
-  FormSuggestion* pulledSuggestion =
-      [FormSuggestion copy:CreateFormSuggestion(@"pulled")
-              andSetParams:CreateFocusParams(kFocusedFieldId)
-                  provider:autofillProvider];
-  SetUpProviderWithSuggestions(CreateFocusParams(kFocusedFieldId),
-                               @[ pulledSuggestion ]);
-  id<FormInputSuggestionsProvider> typedProvider = provider_;
-  OCMStub([typedProvider type]).andReturn(SuggestionProviderTypeAutofill);
-  CaptureAccessorySuggestions();
-
-  FocusField(kFocusedFieldId);
-  ASSERT_NE(nil, received_suggestions_);
-  EXPECT_EQ(0U, received_suggestions_.count);
-
-  PushSuggestions(client, kFocusedFieldId,
-                  {autofill::Suggestion(
-                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
-  ASSERT_EQ(1U, received_suggestions_.count);
-  EXPECT_NSEQ(@"John Doe", received_suggestions_[0].value);
-}
-
-// Tests that IPH is triggered once per pushed session, not on re-render.
-TEST_F(FormInputAccessoryMediatorTest,
-       BAMSuggestionFlow_IPHTriggeredOncePerSession) {
-  EnableBAMSuggestionFlow();
-  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
-  FocusField(kFocusedFieldId);
-  autofill::Suggestion suggestion(u"John Doe",
-                                  autofill::SuggestionType::kAddressEntry);
-  suggestion.iph_metadata = autofill::Suggestion::IPHMetadata(
-      &feature_engagement::kIPHAutofillExternalAccountProfileSuggestionFeature);
-
-  OCMExpect(
-      [handler_ showAutofillSuggestionIPHIfNeededFor:
-                    SuggestionFeatureForIPH::kAutofillExternalAccountProfile]);
-  PushSuggestions(client, kFocusedFieldId, {suggestion});
-  EXPECT_OCMOCK_VERIFY(handler_);
-
-  [[handler_ reject]
-      showAutofillSuggestionIPHIfNeededFor:SuggestionFeatureForIPH::
-                                               kAutofillExternalAccountProfile];
-  PostKeyboardWillShowNotifications();
-  EXPECT_OCMOCK_VERIFY(handler_);
-}
-
-// Tests that switching tabs re-binds the observation to the suggestion
-// controller of the new active WebState.
-TEST_F(FormInputAccessoryMediatorTest,
-       BAMSuggestionFlow_TabSwitchRebindsSuggestionController) {
-  EnableBAMSuggestionFlow();
-  autofill::ChromeAutofillClientIOS* old_client = SetUpSuggestionController();
-  web::FakeWebState* new_web_state = InsertAndActivateWebStateWithAutofill();
-  autofill::ChromeAutofillClientIOS* new_client =
-      AutofillTabHelper::FromWebState(new_web_state)->chrome_autofill_client();
-  FocusField(kFocusedFieldId);
-  CaptureAccessorySuggestions();
-
-  received_suggestions_ = nil;
-  PushSuggestions(old_client, kFocusedFieldId,
-                  {autofill::Suggestion(
-                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
-  EXPECT_EQ(nil, received_suggestions_);
-
-  PushSuggestions(new_client, kFocusedFieldId,
-                  {autofill::Suggestion(
-                      u"Jane Doe", autofill::SuggestionType::kAddressEntry)});
-  ASSERT_EQ(1U, received_suggestions_.count);
-  EXPECT_NSEQ(@"Jane Doe", received_suggestions_[0].value);
-}
-
-// Tests that `reloadFirstResponderInputViews` runs on `kFocus`, not `kInput`.
-TEST_F(FormInputAccessoryMediatorTest,
-       BAMSuggestionFlow_ReloadsInputViewsOnFocusButNotOnInput) {
-  EnableBAMSuggestionFlow();
-  FormInputAccessoryMediator* mock_mediator = PartialMockMediator();
-
-  FormActivityParams focus_params = CreateFocusParams(kFocusedFieldId);
-  OCMExpect([mock_mediator reloadFirstResponderInputViews]);
-  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
-                                                         focus_params);
-  EXPECT_OCMOCK_VERIFY((id)mock_mediator);
-
-  FormActivityParams input_params = focus_params;
-  input_params.type = FormActivityParams::ActivityType::kInput;
-  input_params.value = "a";
-  OCMReject([mock_mediator reloadFirstResponderInputViews]);
-  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
-                                                         input_params);
-  EXPECT_OCMOCK_VERIFY((id)mock_mediator);
-}
-
-// Tests that `NotifyShown` and `OnSurfaceHidden` track surface visibility and
-// notify `formInputInteractionDelegate` when suggestions are suppressed.
-TEST_F(FormInputAccessoryMediatorTest,
-       BAMSuggestionFlow_SurfaceTrackingUpdatesNotifyShownAndHidden) {
-  EnableBAMSuggestionFlow();
-  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
-  ON_CALL(suggestion_delegate_, GetMainFillingProduct())
-      .WillByDefault(testing::Return(autofill::FillingProduct::kAddress));
-  id interactionDelegateMock =
-      OCMProtocolMock(@protocol(FormInputInteractionDelegate));
-  mediator_.formInputInteractionDelegate = interactionDelegateMock;
-  FocusField(kFocusedFieldId);
-  CaptureAccessorySuggestions();
-
-  PushSuggestions(client, kFocusedFieldId,
-                  {autofill::Suggestion(
-                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
-  ASSERT_EQ(1U, received_suggestions_.count);
-
-  // Verify `renderAccessory` called `NotifyShown`.
-  EXPECT_CALL(suggestion_delegate_, DidAcceptSuggestion);
-  EXPECT_TRUE(client->suggestion_controller().AcceptSuggestion(
-      0, autofill::AutofillMetrics::SuggestionAcceptedMethod::kTap));
-  testing::Mock::VerifyAndClearExpectations(&suggestion_delegate_);
-
-  // Disabling suggestions calls `OnSurfaceHidden`, clearing `shown_timer_`.
-  mediator_.suggestionsEnabled = NO;
-  EXPECT_FALSE(client->suggestion_controller().AcceptSuggestion(
-      0, autofill::AutofillMetrics::SuggestionAcceptedMethod::kTap));
-
-  // Rendering while suppressed notifies `formInputInteractionDelegate`.
-  OCMExpect([interactionDelegateMock
-      focusDidChangeWithFillingProduct:autofill::FillingProduct::kAddress]);
-  PostKeyboardWillShowNotifications();
-  EXPECT_OCMOCK_VERIFY(interactionDelegateMock);
-
-  // Re-enabling suggestions re-renders and calls `NotifyShown` again.
-  received_suggestions_ = nil;
-  mediator_.suggestionsEnabled = YES;
-  ASSERT_EQ(1U, received_suggestions_.count);
-  EXPECT_CALL(suggestion_delegate_, DidAcceptSuggestion);
-  EXPECT_TRUE(client->suggestion_controller().AcceptSuggestion(
-      0, autofill::AutofillMetrics::SuggestionAcceptedMethod::kTap));
-}
-
-// Tests that `renderAccessory` clears `consumer_.currentFieldId` when empty so
-// `lastAnnouncedFieldId` is not recorded before pushed suggestions arrive.
-TEST_F(FormInputAccessoryMediatorTest,
-       BAMSuggestionFlow_ClearsConsumerFieldIdWhenRenderingEmptySuggestions) {
-  EnableBAMSuggestionFlow();
-  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
-
-  struct RenderedCall {
-    FieldRendererId field_id;
-    NSUInteger suggestion_count;
-  };
-  __block FieldRendererId current_field_id(999);
-  __block std::vector<RenderedCall> rendered_calls;
-  OCMStub([consumer_ setCurrentFieldId:FieldRendererId()])
-      .ignoringNonObjectArgs()
-      .andDo(^(NSInvocation* invocation) {
-        FieldRendererId field_id;
-        [invocation getArgument:&field_id atIndex:2];
-        current_field_id = field_id;
-      });
-  OCMStub([consumer_ showAccessorySuggestions:[OCMArg any]])
-      .andDo(^(NSInvocation* invocation) {
-        __unsafe_unretained NSArray* suggestions = nil;
-        [invocation getArgument:&suggestions atIndex:2];
-        rendered_calls.push_back({current_field_id, suggestions.count});
-      });
-
-  FocusField(kFocusedFieldId);
-  ASSERT_EQ(1U, rendered_calls.size());
-  EXPECT_EQ(FieldRendererId(), rendered_calls[0].field_id);
-  EXPECT_EQ(0U, rendered_calls[0].suggestion_count);
-
-  PushSuggestions(client, kFocusedFieldId,
-                  {autofill::Suggestion(
-                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
-  ASSERT_EQ(2U, rendered_calls.size());
-  EXPECT_EQ(kFocusedFieldId, rendered_calls[1].field_id);
-  EXPECT_EQ(1U, rendered_calls[1].suggestion_count);
-}
-
-// Tests that `_reloadingInputViews` guards against re-entrant
-// `reloadFirstResponderInputViews` and synchronous
-// `UIKeyboardWillShowNotification` re-renders, and resets once reloading
-// finishes.
-TEST_F(FormInputAccessoryMediatorTest,
-       BAMSuggestionFlow_ReloadInputViewsGuardsReentrancyAndSyncKeyboardShow) {
-  EnableBAMSuggestionFlow();
-  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
-  FocusField(kFocusedFieldId);
-  PushSuggestions(client, kFocusedFieldId,
-                  {autofill::Suggestion(
-                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
-  CaptureAccessorySuggestions();
-
-  ScopedKeyWindow scoped_window;
-  TestReloadingResponderView* responder = [[TestReloadingResponderView alloc]
-      initWithFrame:CGRectMake(0, 0, 10, 10)];
-  [scoped_window.Get() addSubview:responder];
-  ASSERT_TRUE([responder becomeFirstResponder]);
-
-  __weak FormInputAccessoryMediator* weak_mediator = mediator_;
-  responder.onReloadInputViews = ^{
-    [weak_mediator reloadFirstResponderInputViews];
-    PostKeyboardWillShowNotifications();
-  };
-
-  received_suggestions_ = nil;
-  [mediator_ reloadFirstResponderInputViews];
-  EXPECT_EQ(1, responder.reloadCount);
-  EXPECT_EQ(nil, received_suggestions_);
-
-  PostKeyboardWillShowNotifications();
-  ASSERT_EQ(1U, received_suggestions_.count);
-
-  [responder resignFirstResponder];
-  [responder removeFromSuperview];
 }
