@@ -106,6 +106,7 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterIntegerPref(prefs::kImageDescriptionsJustOnceCount, 0);
   registry->RegisterBooleanPref(prefs::kIncognitoReauthPromoCardEnabled, true);
   registry->RegisterIntegerPref(prefs::kIncognitoReauthPromoShowCount, 0);
+  registry->RegisterStringPref(prefs::kLastSystemLocale, std::string());
   registry->RegisterBooleanPref(ntp_prefs::kNtpCustomizationThemeSnackbarShown,
                                 false);
   registry->RegisterInt64Pref(
@@ -279,6 +280,8 @@ base::span<const MigratedPref> GetMigratedPrefs() {
        bookmarks::prefs::kBookmarksLastUsedUrl, kString},
       // Added 12/2026.
       {"history_home_show_info", prefs::kHistoryHomeShowInfo, kBoolean},
+      // Added 12/2026.
+      {"locale", prefs::kLastSystemLocale, kString},
       // Added 12/2026.
       {"org.chromium.chrome.browser.settings.privacy."
        "PREF_OTHER_FORMS_OF_HISTORY_DIALOG_SHOWN",

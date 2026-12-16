@@ -64,13 +64,11 @@ public final class ChromePreferenceKeys {
 
     /**
      * Whether the default search engine had a logo when #onStop was called. This is used with
-     * |Chrome.AppLaunch.LastKnownActiveTabState| to predict if we are going to show NTP with a
-     * logo on startup.
+     * |Chrome.AppLaunch.LastKnownActiveTabState| to predict if we are going to show NTP with a logo
+     * on startup.
      */
     public static final String APP_LAUNCH_SEARCH_ENGINE_HAD_LOGO =
             "Chrome.AppLaunch.SearchEngineHadLogo";
-
-    public static final String APP_LOCALE = "locale";
 
     /** Whether the Tabs sharing schema has been set. */
     public static final String AUXILIARY_SEARCH_IS_SCHEMA_SET =
@@ -1087,7 +1085,8 @@ public final class ChromePreferenceKeys {
     @CheckDiscard("Validation is performed in tests and in debug builds.")
     static List<String> getLegacyKeysInUse() {
         return Arrays.asList(
-                APP_LOCALE,
+                // Migrated 12/2026 to prefs::kLastSystemLocale.
+                "locale",
                 BACKUP_FAILURE_COUNT,
                 BACKUP_FIRST_BACKUP_DONE,
                 BACKUP_RESTORE_STATUS,

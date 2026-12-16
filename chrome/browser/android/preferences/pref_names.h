@@ -103,6 +103,12 @@ inline constexpr char kIncognitoReauthPromoCardEnabled[] =
 inline constexpr char kIncognitoReauthPromoShowCount[] =
     "incognito.reauth_promo_show_count";
 
+// String containing the comma separated list of Android system locales that
+// was last used to reset this profile's Accept-Languages. Used to detect system
+// locale changes. Empty if never set. Migrated from the Android
+// SharedPreferences key "locale".
+inline constexpr char kLastSystemLocale[] = "intl.last_system_locale";
+
 // Int64 time in milliseconds since the Unix epoch when the reader mode
 // contextual page action was first shown in the current tracking window, or -1
 // if unset. Migrated from the Android SharedPreferences key

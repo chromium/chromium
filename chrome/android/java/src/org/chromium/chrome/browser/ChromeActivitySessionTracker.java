@@ -34,8 +34,7 @@ import org.chromium.chrome.browser.notifications.NotificationPlatformBridge;
 import org.chromium.chrome.browser.notifications.chime.ChimeDelegate;
 import org.chromium.chrome.browser.partnercustomizations.PartnerBrowserCustomizations;
 import org.chromium.chrome.browser.password_manager.PasswordManagerLifecycleHelper;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.privacy.settings.PasswordEchoSettingHandlerFactory;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
@@ -48,6 +47,7 @@ import org.chromium.components.browser_ui.accessibility.FontSizePrefs;
 import org.chromium.components.browser_ui.share.ShareImageFileUtils;
 import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 
 /** Tracks the foreground session state for the Chrome activities. */
@@ -256,13 +256,12 @@ public class ChromeActivitySessionTracker {
      */
     private void updateAcceptLanguages(Profile profile) {
         String currentLocale = LocaleUtils.getDefaultLocaleListString();
-        String previousLocale =
-                ChromeSharedPreferences.getInstance()
-                        .readString(ChromePreferenceKeys.APP_LOCALE, null);
+        PrefService prefs = UserPrefs.get(profile);
+        String previousLocale = prefs.getString(Pref.LAST_SYSTEM_LOCALE);
+        if (TextUtils.isEmpty(previousLocale)) previousLocale = null;
         ChromeLocalizationUtils.recordLocaleUpdateStatus(previousLocale, currentLocale);
         if (!TextUtils.equals(previousLocale, currentLocale)) {
-            ChromeSharedPreferences.getInstance()
-                    .writeString(ChromePreferenceKeys.APP_LOCALE, currentLocale);
+            prefs.setString(Pref.LAST_SYSTEM_LOCALE, currentLocale);
             TranslateBridge.resetAcceptLanguages(profile, currentLocale);
             if (previousLocale != null) {
                 // Clear cache so that accept-languages change can be applied immediately.
