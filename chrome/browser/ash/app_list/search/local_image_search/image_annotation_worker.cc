@@ -631,6 +631,22 @@ void ImageAnnotationWorker::OnDecodeImageFile(
 void ImageAnnotationWorker::OnPerformOcr(
     ImageInfo image_info,
     screen_ai::mojom::VisualAnnotationPtr visual_annotation) {
+  // A recognizer stops being ready when its OCR service handler shuts down
+  // with the profile, and it does not get ready again. The answer may be
+  // empty, so do not store it. As after the last allowed OCR disconnection,
+  // send no more images to OCR or ICA, but go on with the queue, which also
+  // removes deleted images from the database. A shutdown is not an OCR
+  // failure, so log no status.
+  if (!optical_character_recognizer_->is_ready()) {
+    ocr_in_use_ = false;
+    ocr_batch_count_ = 0;
+    num_ocr_disconnection_ = kMaxDisconnection;
+    main_task_runner_->PostTask(
+        FROM_HERE, base::BindOnce(&ImageAnnotationWorker::ProcessItems,
+                                  weak_ptr_factory_.GetWeakPtr()));
+    return;
+  }
+
   LogIndexingUma(IndexingStatus::kOcrSucceed);
   LogIcaUma(IcaStatus::kOcrSucceed);
   ocr_in_use_ = false;

@@ -14,6 +14,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
@@ -71,6 +72,8 @@ class MockOpticalCharacterRecognizer
                                    screen_ai::mojom::OcrClientType::kTest) {
     ready_ = true;
   }
+
+  void set_ready(bool ready) { ready_ = ready; }
 
   MOCK_METHOD(void,
               PerformOCR,
@@ -648,6 +651,58 @@ TEST_F(ImageAnnotationWorkerTest,
 
   // check the process resumes after the pause
   task_environment_.RunUntilQuit();
+}
+
+// The recognizer stops being ready when the profile shuts down, and then it
+// answers with an empty result. The worker does not store that answer, so the
+// image is processed again in the next session. It does not send the second
+// image to the recognizer, but it still goes through its queue, and it logs no
+// status.
+TEST_F(ImageAnnotationWorkerTest,
+       DoesNotStoreAnswerOfRecognizerThatIsNotReady) {
+  storage_->Initialize();
+  annotation_worker_->Initialize(storage_.get());
+  task_environment_.FastForwardBy(base::Seconds(1));
+  // Count only what the worker logs from here on. Its first scan has already
+  // run at this point, and logged `Status::kOk` and a queue processing time.
+  base::HistogramTester histogram_tester;
+
+  scoped_refptr<MockOpticalCharacterRecognizer> mock_ocr =
+      MockOpticalCharacterRecognizer::Create();
+  annotation_worker_->set_optical_character_recognizer_for_testing(mock_ocr);
+
+  EXPECT_CALL(*mock_ocr, SetOCRLightMode(true)).Times(1);
+  EXPECT_CALL(*mock_ocr, PerformOCR)
+      .WillOnce(
+          [&mock_ocr, this](
+              const SkBitmap& bitmap,
+              base::OnceCallback<void(screen_ai::mojom::VisualAnnotationPtr)>
+                  callback) {
+            mock_ocr->set_ready(false);
+            std::move(callback).Run(screen_ai::mojom::VisualAnnotation::New());
+            quit_closure_.Run();
+          });
+
+  // Create fake images, and we don't care about the contents.
+  for (int i = 0; i < 2; i++) {
+    auto jpg_path = test_directory_.AppendASCII(
+        base::StrCat({"bar", base::NumberToString(i), ".jpg"}));
+    base::WriteFile(jpg_path, kJpeg_image);
+  }
+  annotation_worker_->TriggerOnFileChangeForTests(test_directory_,
+                                                  /*error=*/false);
+  task_environment_.RunUntilQuit();
+  // Give the worker the time to go on with the second image, if it would.
+  task_environment_.FastForwardBy(base::Seconds(1));
+
+  EXPECT_TRUE(storage_->GetAllFiles().empty());
+  // The worker went through its queue to the end.
+  histogram_tester.ExpectTotalCount(
+      "Apps.AppList.AnnotationStorage.ImageAnnotationWorker."
+      "QueueProcessingTime",
+      1);
+  histogram_tester.ExpectTotalCount(
+      "Apps.AppList.AnnotationStorage.ImageAnnotationWorker.Status", 0);
 }
 
 }  // namespace app_list
