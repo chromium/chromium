@@ -8,6 +8,7 @@
 #import <PassKit/PassKit.h>
 
 #import <memory>
+#import <optional>
 
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
@@ -19,6 +20,8 @@
 #import "components/search_engines/template_url_data.h"
 #import "components/search_engines/template_url_service.h"
 #import "components/search_engines/template_url_service_test_util.h"
+#import "components/variations/scoped_variations_ids_provider.h"
+#import "components/variations/variations_ids_provider.h"
 #import "ios/chrome/browser/crash_report/model/crash_reporter_url_observer.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper_delegate.h"
@@ -50,6 +53,7 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "ui/base/page_transition_types.h"
 #import "url/origin.h"
 
 namespace {
@@ -189,8 +193,29 @@ class URLLoadingBrowserAgentTest : public BlockCleanupTest {
     return raw_web_state;
   }
 
+  // Sets Google as the user's Default Search Engine.
+  void SetGoogleAsDefaultSearchEngine() {
+    TemplateURLService* template_url_service =
+        ios::TemplateURLServiceFactory::GetForProfile(profile_.get());
+    template_url_service->Load();
+    TemplateURLServiceLoadWaiter waiter;
+    waiter.WaitForLoadComplete(*template_url_service);
+
+    TemplateURLData google_data;
+    google_data.SetURL("https://www.google.com/search?q={searchTerms}");
+    google_data.safe_for_autoreplace = true;
+    google_data.prepopulate_id = 1;
+    TemplateURL* google_url =
+        template_url_service->Add(std::make_unique<TemplateURL>(google_data));
+    template_url_service->SetUserSelectedDefaultSearchProvider(google_url);
+  }
+
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
+  // `LoadURLForQuery()` attaches the variations header to Google URLs, which
+  // requires a `VariationsIdsProvider`.
+  variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
+      variations::VariationsIdsProvider::Mode::kUseSignedInState};
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> browser_;
   raw_ptr<ProfileIOS> otr_profile_;
@@ -821,19 +846,7 @@ TEST_F(URLLoadingBrowserAgentTest, TestLoadURLForVoiceSearchQuery) {
       std::move(web_state),
       WebStateList::InsertionParams::AtIndex(0).Activate());
 
-  TemplateURLService* template_url_service =
-      ios::TemplateURLServiceFactory::GetForProfile(profile_.get());
-  template_url_service->Load();
-  TemplateURLServiceLoadWaiter waiter;
-  waiter.WaitForLoadComplete(*template_url_service);
-
-  TemplateURLData google_data;
-  google_data.SetURL("https://www.google.com/search?q={searchTerms}");
-  google_data.safe_for_autoreplace = true;
-  google_data.prepopulate_id = 1;
-  TemplateURL* google_url =
-      template_url_service->Add(std::make_unique<TemplateURL>(google_data));
-  template_url_service->SetUserSelectedDefaultSearchProvider(google_url);
+  SetGoogleAsDefaultSearchEngine();
 
   // 1. Voice Search query on Google DSE has `inm=vs` and no `vse=1`.
   loader_->LoadURLForQuery(@"weather today", /*is_voice_search=*/true);
@@ -905,6 +918,75 @@ TEST_F(URLLoadingBrowserAgentTest, TestLoadURLForVoiceSearchQuery) {
   ASSERT_TRUE(navigation_manager->GetLastLoadURLWithParams().has_value());
   EXPECT_EQ(GURL("chrome://version/"),
             navigation_manager->GetLastLoadURLWithParams()->url);
+}
+
+// Tests that `LoadURLForQuery()` attaches the variations header to Google
+// search results pages, and not to non-Google URLs or in Incognito.
+TEST_F(URLLoadingBrowserAgentTest, TestLoadURLForQueryAddsVariationsHeader) {
+  ASSERT_EQ(variations::VariationsIdsProvider::ForceIdsResult::SUCCESS,
+            variations::VariationsIdsProvider::GetInstance()
+                ->ForceVariationIdsForTesting(
+                    /*variation_ids=*/{"100"},
+                    /*command_line_variation_ids=*/""));
+  std::unique_ptr<web::FakeWebState> web_state = CreateFakeWebState();
+  web::FakeNavigationManager* navigation_manager =
+      static_cast<web::FakeNavigationManager*>(
+          web_state->GetNavigationManager());
+  browser_->GetWebStateList()->InsertWebState(
+      std::move(web_state),
+      WebStateList::InsertionParams::AtIndex(0).Activate());
+  SetGoogleAsDefaultSearchEngine();
+
+  // Voice and regular queries searched on Google get the header, with the
+  // same transition as before.
+  loader_->LoadURLForQuery(@"weather today", /*is_voice_search=*/true);
+  std::optional<web::NavigationManager::WebLoadParams> voice_params =
+      navigation_manager->GetLastLoadURLWithParams();
+  ASSERT_TRUE(voice_params.has_value());
+  EXPECT_EQ("www.google.com", voice_params->url.host());
+  ASSERT_EQ(1U, voice_params->extra_headers.count);
+  EXPECT_GT([voice_params->extra_headers[@"X-Client-Data"] length], 0U);
+  EXPECT_TRUE(ui::PageTransitionCoreTypeIs(voice_params->transition_type,
+                                           ui::PAGE_TRANSITION_LINK));
+  EXPECT_TRUE(voice_params->transition_type &
+              ui::PAGE_TRANSITION_FROM_ADDRESS_BAR);
+  EXPECT_FALSE(voice_params->is_renderer_initiated);
+
+  loader_->LoadURLForQuery(@"weather today");
+  std::optional<web::NavigationManager::WebLoadParams> regular_params =
+      navigation_manager->GetLastLoadURLWithParams();
+  ASSERT_TRUE(regular_params.has_value());
+  EXPECT_EQ("www.google.com", regular_params->url.host());
+  EXPECT_NE(voice_params->url, regular_params->url);
+  ASSERT_EQ(1U, regular_params->extra_headers.count);
+  EXPECT_GT([regular_params->extra_headers[@"X-Client-Data"] length], 0U);
+
+  // A direct navigation to a non-Google URL doesn't get the header.
+  loader_->LoadURLForQuery(@"https://example.com/page",
+                           /*is_voice_search=*/true);
+  std::optional<web::NavigationManager::WebLoadParams> non_google_params =
+      navigation_manager->GetLastLoadURLWithParams();
+  ASSERT_TRUE(non_google_params.has_value());
+  EXPECT_EQ(GURL("https://example.com/page"), non_google_params->url);
+  EXPECT_EQ(0U, non_google_params->extra_headers.count);
+
+  // Incognito searches on Google don't get the header.
+  auto otr_web_state = std::make_unique<web::FakeWebState>();
+  otr_web_state->SetBrowserState(otr_profile_);
+  otr_web_state->SetNavigationManager(
+      std::make_unique<web::FakeNavigationManager>());
+  web::FakeNavigationManager* otr_navigation_manager =
+      static_cast<web::FakeNavigationManager*>(
+          otr_web_state->GetNavigationManager());
+  otr_browser_->GetWebStateList()->InsertWebState(
+      std::move(otr_web_state),
+      WebStateList::InsertionParams::AtIndex(0).Activate());
+  otr_loader_->LoadURLForQuery(@"weather today", /*is_voice_search=*/true);
+  std::optional<web::NavigationManager::WebLoadParams> otr_params =
+      otr_navigation_manager->GetLastLoadURLWithParams();
+  ASSERT_TRUE(otr_params.has_value());
+  EXPECT_EQ("www.google.com", otr_params->url.host());
+  EXPECT_EQ(0U, otr_params->extra_headers.count);
 }
 
 // Tests that non-`chrome:` URLs with the browser crash host (including
