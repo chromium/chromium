@@ -363,6 +363,14 @@ enum class GlicWayfindingTipVariant {
 };
 BASE_DECLARE_FEATURE_PARAM(GlicWayfindingTipVariant,
                            kGlicAskGeminiWayfindingTipVariant);
+// Which entry points are eligible for Ask Gemini Wayfinding.
+enum class GlicWayfindingEntryPoints {
+  kRightClick,
+  kPromotionPage,
+  kRightClickAndPromotionPage,
+};
+BASE_DECLARE_FEATURE_PARAM(GlicWayfindingEntryPoints,
+                           kGlicAskGeminiWayfindingEntryPoints);
 
 // Keeps a GlicInstance alive across side-panel embedder unbinds and blank
 // instance cleanup while an experimental triggering actuation session is

@@ -460,6 +460,13 @@ constexpr base::FeatureParam<GlicWayfindingTipVariant>::Option
     kGlicWayfindingTipVariantOptions[] = {
         {GlicWayfindingTipVariant::kClickOrShortcut, "click_or_shortcut"},
         {GlicWayfindingTipVariant::kOneClickAway, "one_click_away"}};
+constexpr base::FeatureParam<GlicWayfindingEntryPoints>::Option
+    kGlicWayfindingEntryPointsOptions[] = {
+        {GlicWayfindingEntryPoints::kRightClick, "right_click"},
+        {GlicWayfindingEntryPoints::kPromotionPage, "promotion_page"},
+        {GlicWayfindingEntryPoints::kRightClickAndPromotionPage,
+         "right_click_and_promotion_page"},
+};
 }  // namespace
 BASE_FEATURE_ENUM_PARAM(GlicWayfindingTipVariant,
                         kGlicAskGeminiWayfindingTipVariant,
@@ -467,6 +474,12 @@ BASE_FEATURE_ENUM_PARAM(GlicWayfindingTipVariant,
                         "tip_variant",
                         GlicWayfindingTipVariant::kClickOrShortcut,
                         &kGlicWayfindingTipVariantOptions);
+BASE_FEATURE_ENUM_PARAM(GlicWayfindingEntryPoints,
+                        kGlicAskGeminiWayfindingEntryPoints,
+                        &kGlicAskGeminiWayfinding,
+                        "entry_points",
+                        GlicWayfindingEntryPoints::kRightClick,
+                        &kGlicWayfindingEntryPointsOptions);
 
 BASE_FEATURE(kGlicExperimentalTriggeringKeepInstanceOnUnbind,
              // Enabled on all platforms including BUILDFLAG(IS_ANDROID);

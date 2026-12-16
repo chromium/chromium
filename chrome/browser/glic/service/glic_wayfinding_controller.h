@@ -73,7 +73,8 @@ class GlicWayfindingController {
                        bool promotions_disabled, bool button_shown,
                        bool button_can_cue, bool promo_showing);
 
-  // Whether the profile's first open came from right-click, and it hasn't
+  // Whether the profile's first open came from an eligible entry point
+  // configured by `kGlicAskGeminiWayfindingEntryPoints`, and it hasn't
   // opened Glic from the button or hotkey since.
   bool IsEligible() const;
 
