@@ -13,6 +13,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/auto_reset.h"
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/files/file_util.h"
@@ -35,6 +36,8 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/threading/thread.h"
+#include "base/time/time.h"
+#include "base/timer/wall_clock_timer.h"
 #include "base/uuid.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -81,6 +84,10 @@ const char kPageUrlPrefix[] = "/devtools/page/";
 const char kBrowserUrlPrefix[] = "/devtools/browser";
 constexpr char kAuthTokenHeader[] = "X-DevTools-Auth-Token";
 constexpr char kAuthTokenHeaderLower[] = "x-devtools-auth-token";
+
+// Auth tokens stay valid for this time after the last WebSocket connection
+// closes.
+constinit base::TimeDelta g_auth_token_ttl = base::Minutes(30);
 
 const char kTargetIdField[] = "id";
 const char kTargetParentIdField[] = "parentId";
@@ -850,14 +857,35 @@ void DevToolsHttpHandler::ConnectBrowserTarget(
       std::make_unique<DevToolsAgentHostClientImpl>(
           thread_->task_runner(), server_wrapper_.get(), connection_id,
           browser_agent, request.peer);
+  UpdateAuthTokenExpiryTimer();
   AcceptWebSocket(connection_id, request, std::move(response_headers));
+}
+
+// static
+base::AutoReset<base::TimeDelta> DevToolsHttpHandler::SetAuthTokenTtlForTesting(
+    base::TimeDelta ttl) {
+  return base::AutoReset<base::TimeDelta>(&g_auth_token_ttl, ttl);
+}
+
+void DevToolsHttpHandler::UpdateAuthTokenExpiryTimer() {
+  if (approved_tokens_.empty() || !connection_to_client_.empty()) {
+    auth_token_expiry_timer_.Stop();
+    return;
+  }
+  auth_token_expiry_timer_.Start(FROM_HERE,
+                                 base::Time::Now() + g_auth_token_ttl, this,
+                                 &DevToolsHttpHandler::ExpireAuthTokens);
+}
+
+void DevToolsHttpHandler::ExpireAuthTokens() {
+  approved_tokens_.clear();
 }
 
 void DevToolsHttpHandler::HandleDebuggingApproval(
     int connection_id,
     const net::HttpServerRequestInfo& request,
     DevToolsManagerDelegate::AcceptConnectionResult result) {
-  if (!thread_) {
+  if (!pending_approval_connections_.erase(connection_id) || !thread_) {
     return;
   }
   if (result == DevToolsManagerDelegate::AcceptConnectionResult::kAllow) {
@@ -911,6 +939,7 @@ void DevToolsHttpHandler::OnWebSocketRequest(
         ConnectBrowserTarget(connection_id, request);
         return;
       }
+      pending_approval_connections_.insert(connection_id);
       delegate_->AcceptDebugging(
           base::BindOnce(&DevToolsHttpHandler::HandleDebuggingApproval,
                          weak_factory_.GetWeakPtr(), connection_id, request));
@@ -965,7 +994,11 @@ void DevToolsHttpHandler::OnWebSocketMessage(int connection_id,
 }
 
 void DevToolsHttpHandler::OnClose(int connection_id) {
+  pending_approval_connections_.erase(connection_id);
   auto removed_count = connection_to_client_.erase(connection_id);
+  if (removed_count > 0) {
+    UpdateAuthTokenExpiryTimer();
+  }
   if (delegate_ && removed_count > 0 &&
       mode_ ==
           DevToolsAgentHost::RemoteDebuggingServerMode::kWithApprovalOnly) {

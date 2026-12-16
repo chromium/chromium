@@ -11,11 +11,16 @@
 #include <set>
 #include <string>
 
+#include "base/auto_reset.h"
 #include "base/files/file_path.h"
+#include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/string_split.h"
+#include "base/time/time.h"
+#include "base/timer/wall_clock_timer.h"
 #include "base/values.h"
+#include "content/common/content_export.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/devtools_manager_delegate.h"
 #include "net/base/ip_endpoint.h"
@@ -43,7 +48,7 @@ class ServerWrapper;
 // This class is used for managing DevTools remote debugging server.
 // Clients can connect to the specified ip:port and start debugging
 // this browser.
-class DevToolsHttpHandler {
+class CONTENT_EXPORT DevToolsHttpHandler {
  public:
   // Takes ownership over |socket_factory|.
   // |delegate| is only accessed on UI thread.
@@ -66,7 +71,15 @@ class DevToolsHttpHandler {
 
   net::IPEndPoint GetServerIpAddress() const;
 
+  // Overrides the time that auth tokens stay valid after the last WebSocket
+  // connection closes. The returned object restores the previous value.
+  static base::AutoReset<base::TimeDelta> SetAuthTokenTtlForTesting(
+      base::TimeDelta ttl);
+
  private:
+  FRIEND_TEST_ALL_PREFIXES(
+      DevToolsHttpHandlerTest,
+      ClientDisconnectDuringApprovalDoesNotBlockTokenExpiry);
   friend class ServerWrapper;
   friend void ServerStartedOnUI(base::WeakPtr<DevToolsHttpHandler> handler,
                                 std::unique_ptr<base::Thread> thread,
@@ -113,6 +126,10 @@ class DevToolsHttpHandler {
       int connection_id,
       const net::HttpServerRequestInfo& request,
       DevToolsManagerDelegate::AcceptConnectionResult result);
+  // Starts the expiry timer if auth tokens exist and no WebSocket connection
+  // is open. Otherwise stops the timer.
+  void UpdateAuthTokenExpiryTimer();
+  void ExpireAuthTokens();
 
   void DecompressAndSendJsonProtocol(int connection_id);
 
@@ -129,6 +146,12 @@ class DevToolsHttpHandler {
   DevToolsAgentHost::RemoteDebuggingServerMode mode_;
   std::set<std::string> remote_allow_origins_;
   std::set<std::string> approved_tokens_;
+  // Connection IDs awaiting a debugging approval decision.
+  std::set<int> pending_approval_connections_;
+  // Runs while auth tokens exist and no WebSocket connection is open. Removes
+  // all auth tokens when it fires. Uses WallClockTimer so OS suspend counts
+  // toward the inactivity timeout.
+  base::WallClockTimer auth_token_expiry_timer_;
   // The thread used by the devtools handler to run server socket.
   std::unique_ptr<base::Thread> thread_;
   std::string browser_guid_;

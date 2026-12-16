@@ -17,6 +17,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/json/json_reader.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
@@ -26,7 +27,9 @@
 #include "base/strings/string_split.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/run_until.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "content/browser/devtools/devtools_agent_host_impl.h"
@@ -52,6 +55,7 @@
 #include "net/base/test_completion_callback.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_util.h"
+#include "net/server/http_server_request_info.h"
 #include "net/socket/server_socket.h"
 #include "net/socket/tcp_client_socket.h"
 #include "net/socket/tcp_server_socket.h"
@@ -740,15 +744,20 @@ class DevToolsHttpHandlerWithApprovalTest
         DevToolsAgentHost::RemoteDebuggingServerMode::kWithApprovalOnly);
   }
 
+  // Performs a WebSocket handshake and returns the response headers. Closes
+  // the connection on return, unless `socket_out` is set. In that case, the
+  // caller owns the open connection.
   scoped_refptr<net::HttpResponseHeaders> PerformWebSocketHandshake(
       int port,
       std::string_view path,
-      const base::StringPairs& extra_headers = {}) {
+      const base::StringPairs& extra_headers = {},
+      std::unique_ptr<net::TCPClientSocket>* socket_out = nullptr) {
     net::AddressList addresses(
         net::IPEndPoint(net::IPAddress::IPv4Localhost(), port));
-    net::TCPClientSocket socket(addresses, nullptr, nullptr, nullptr,
-                                net::NetLogSource(),
-                                net::handles::kInvalidNetworkHandle);
+    auto owned_socket = std::make_unique<net::TCPClientSocket>(
+        addresses, nullptr, nullptr, nullptr, net::NetLogSource(),
+        net::handles::kInvalidNetworkHandle);
+    net::TCPClientSocket& socket = *owned_socket;
     net::TestCompletionCallback connect_callback;
     int rv =
         connect_callback.GetResult(socket.Connect(connect_callback.callback()));
@@ -800,9 +809,31 @@ class DevToolsHttpHandlerWithApprovalTest
 
     size_t end_of_headers =
         net::HttpUtil::LocateEndOfHeaders(base::as_byte_span(response));
+    if (socket_out) {
+      *socket_out = std::move(owned_socket);
+    }
     return base::MakeRefCounted<net::HttpResponseHeaders>(
         net::HttpUtil::AssembleRawHeaders(
             std::string_view(response.data(), end_of_headers)));
+  }
+
+  // Waits until the handler reports `count` open WebSocket connections. At
+  // that time, the handler already posted the task of an elapsed expiry timer
+  // to the UI thread. That task runs before the handler gets a later request.
+  void WaitForActiveWebSocketConnections(size_t count) {
+    base::RunLoop run_loop;
+    base::RepeatingClosure quit = run_loop.QuitClosure();
+    EXPECT_CALL(*MockDevToolsManagerDelegate::last_instance,
+                SetActiveWebSocketConnections(count))
+        .WillRepeatedly([quit](size_t) { quit.Run(); });
+    run_loop.Run();
+  }
+
+  static void AllowDebugging(
+      base::OnceCallback<void(DevToolsManagerDelegate::AcceptConnectionResult)>
+          callback) {
+    std::move(callback).Run(
+        DevToolsManagerDelegate::AcceptConnectionResult::kAllow);
   }
 };
 
@@ -1020,6 +1051,115 @@ TEST_F(DevToolsHttpHandlerWithApprovalTest,
   EXPECT_FALSE(headers2->HasHeader("X-DevTools-Auth-Token"));
 
   StopServer();
+}
+
+TEST_F(DevToolsHttpHandlerWithApprovalTest,
+       AuthTokenExpiresAfterLastConnectionCloses) {
+  auto ttl = DevToolsHttpHandler::SetAuthTokenTtlForTesting(base::TimeDelta());
+  int port = StartServer();
+  // The expired token causes a second approval dialog.
+  EXPECT_CALL(*MockDevToolsManagerDelegate::last_instance, AcceptDebugging)
+      .Times(2)
+      .WillRepeatedly(&AllowDebugging);
+
+  scoped_refptr<net::HttpResponseHeaders> headers1 =
+      PerformWebSocketHandshake(port, "/devtools/browser");
+  ASSERT_NE(headers1, nullptr);
+  EXPECT_EQ(101, headers1->response_code());
+  std::optional<std::string> token1 =
+      headers1->GetNormalizedHeader("X-DevTools-Auth-Token");
+  ASSERT_TRUE(token1.has_value());
+
+  // The handshake helper closed the only connection.
+  WaitForActiveWebSocketConnections(0);
+
+  scoped_refptr<net::HttpResponseHeaders> headers2 = PerformWebSocketHandshake(
+      port, "/devtools/browser", {{"X-DevTools-Auth-Token", *token1}});
+  ASSERT_NE(headers2, nullptr);
+  EXPECT_EQ(101, headers2->response_code());
+  std::optional<std::string> token2 =
+      headers2->GetNormalizedHeader("X-DevTools-Auth-Token");
+  ASSERT_TRUE(token2.has_value());
+  EXPECT_NE(*token1, *token2);
+
+  StopServer();
+}
+
+TEST_F(DevToolsHttpHandlerWithApprovalTest,
+       AuthTokenStaysValidWhileConnectionIsOpen) {
+  auto ttl = DevToolsHttpHandler::SetAuthTokenTtlForTesting(base::TimeDelta());
+  int port = StartServer();
+  EXPECT_CALL(*MockDevToolsManagerDelegate::last_instance, AcceptDebugging)
+      .WillOnce(&AllowDebugging);
+
+  std::unique_ptr<net::TCPClientSocket> open_socket;
+  scoped_refptr<net::HttpResponseHeaders> headers1 =
+      PerformWebSocketHandshake(port, "/devtools/browser", {}, &open_socket);
+  ASSERT_NE(headers1, nullptr);
+  EXPECT_EQ(101, headers1->response_code());
+  std::optional<std::string> token =
+      headers1->GetNormalizedHeader("X-DevTools-Auth-Token");
+  ASSERT_TRUE(token.has_value());
+
+  // Open and close a second connection. The first connection stays open, so
+  // the expiry timer does not start.
+  scoped_refptr<net::HttpResponseHeaders> headers2 = PerformWebSocketHandshake(
+      port, "/devtools/browser", {{"X-DevTools-Auth-Token", *token}});
+  ASSERT_NE(headers2, nullptr);
+  EXPECT_EQ(101, headers2->response_code());
+  WaitForActiveWebSocketConnections(1);
+
+  scoped_refptr<net::HttpResponseHeaders> headers3 = PerformWebSocketHandshake(
+      port, "/devtools/browser", {{"X-DevTools-Auth-Token", *token}});
+  ASSERT_NE(headers3, nullptr);
+  EXPECT_EQ(101, headers3->response_code());
+
+  open_socket.reset();
+  StopServer();
+}
+
+TEST_F(DevToolsHttpHandlerTest,
+       ClientDisconnectDuringApprovalDoesNotBlockTokenExpiry) {
+  base::RunLoop start_loop;
+  base::RunLoop stop_loop;
+  testing::NiceMock<MockDevToolsManagerDelegate> delegate;
+  std::optional<DevToolsHttpHandler> handler;
+  handler.emplace(
+      &delegate,
+      std::make_unique<DummyServerSocketFactory>(start_loop.QuitClosure(),
+                                                 stop_loop.QuitClosure()),
+      base::FilePath(), base::FilePath(),
+      DevToolsAgentHost::RemoteDebuggingServerMode::kWithApprovalOnly);
+  start_loop.Run();
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return handler->thread_ != nullptr; }));
+
+  DevToolsManagerDelegate::AcceptCallback pending_callback;
+  EXPECT_CALL(delegate, AcceptDebugging)
+      .WillOnce([&](DevToolsManagerDelegate::AcceptCallback callback) {
+        pending_callback = std::move(callback);
+      });
+
+  constexpr int kConnectionId = 1;
+  net::HttpServerRequestInfo request;
+  request.path = "/devtools/browser";
+  handler->OnWebSocketRequest(kConnectionId, request);
+  ASSERT_TRUE(pending_callback);
+  EXPECT_TRUE(handler->pending_approval_connections_.contains(kConnectionId));
+
+  // Client disconnects before the user responds to the approval dialog.
+  handler->OnClose(kConnectionId);
+  EXPECT_FALSE(handler->pending_approval_connections_.contains(kConnectionId));
+
+  // Late approval for the closed connection must be ignored so it neither
+  // leaks a connection_to_client_ entry nor issues a token.
+  std::move(pending_callback)
+      .Run(DevToolsManagerDelegate::AcceptConnectionResult::kAllow);
+  EXPECT_TRUE(handler->connection_to_client_.empty());
+  EXPECT_TRUE(handler->approved_tokens_.empty());
+
+  handler.reset();
+  stop_loop.Run();
 }
 
 TEST_F(DevToolsHttpHandlerWithServerTest, JsonActivateCloseRespectsAllowlist) {
