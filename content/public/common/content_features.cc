@@ -206,8 +206,15 @@ BASE_FEATURE(kCaseInsensitiveMhtmlMustDownload,
 // This includes managing global state but not per-process ProcessState (which
 // is handled by the ChildProcessSecurityPolicyRustProcessState feature). See
 // https://crbug.com/482216433.
+// TODO(crbug.com/482216433): Enable by default on Android once it finishes
+// field trials there.
 BASE_FEATURE(kChildProcessSecurityPolicyRust,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+#if BUILDFLAG(IS_ANDROID)
+             base::FEATURE_DISABLED_BY_DEFAULT
+#else
+             base::FEATURE_ENABLED_BY_DEFAULT
+#endif
+);
 
 // Controls whether the Rust implementation of ChildProcessSecurityPolicy
 // manages per-process ProcessState. Only takes effect if
