@@ -131,7 +131,7 @@ class OmniboxTextControllerTest : public PlatformTest {
          initWithOmniboxClient:omnibox_client_.get()
         autocompleteController:autocomplete_controller_.get()
               omniboxTextModel:omnibox_text_model_.get()
-           presentationContext:OmniboxPresentationContext::kLocationBar];
+           presentationContext:OmniboxPresentationContext::kComposebox];
 
     pasteboard_service_.emplace(
         /*is_off_the_record=*/false,
@@ -141,7 +141,7 @@ class OmniboxTextControllerTest : public PlatformTest {
     omnibox_text_controller_ = [[TestOmniboxTextController alloc]
         initWithOmniboxClient:omnibox_client_.get()
              omniboxTextModel:omnibox_text_model_.get()
-          presentationContext:OmniboxPresentationContext::kLocationBar
+          presentationContext:OmniboxPresentationContext::kComposebox
             pasteboardService:&*pasteboard_service_];
 
     omnibox_text_controller_.omniboxAutocompleteController =
@@ -167,7 +167,7 @@ class OmniboxTextControllerTest : public PlatformTest {
     TearDownTextField();
     text_field_ = [[OmniboxTextFieldIOS alloc]
               initWithFrame:CGRectMake(0, 0, 300, 44)
-        presentationContext:OmniboxPresentationContext::kLocationBar];
+        presentationContext:OmniboxPresentationContext::kLensOverlay];
     [GetAnyKeyWindow().rootViewController.view addSubview:text_field_];
     [text_field_ becomeFirstResponder];
     omnibox_text_controller_.textInput = text_field_;

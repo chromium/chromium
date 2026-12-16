@@ -7,8 +7,6 @@
 
 // Enum representing the context in which the omnibox is presented.
 enum class OmniboxPresentationContext {
-  // The omnibox is presented in the location bar.
-  kLocationBar,
   // The omnibox is presented in the Lens overlay.
   kLensOverlay,
   // The omnibox is presented in the composebox.

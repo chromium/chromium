@@ -16,8 +16,7 @@
 /// Notifies the delegate the new suggestions are available.
 - (void)omniboxAutocompleteControllerDidUpdateSuggestions:
             (OmniboxAutocompleteController*)autocompleteController
-                                           hasSuggestions:(BOOL)hasSuggestions
-                                               isFocusing:(BOOL)isFocusing;
+                                           hasSuggestions:(BOOL)hasSuggestions;
 
 /// Notifies the delegate of text alignment change.
 - (void)omniboxAutocompleteController:

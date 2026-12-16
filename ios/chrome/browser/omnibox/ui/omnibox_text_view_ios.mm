@@ -373,8 +373,7 @@ const CGFloat kVerticalOffset = 1;
   // point, the baseWritingDirectionForPosition doesn't yet return the correct
   // direction if the text field is empty. Instead, treat this as a special case
   // and calculate the direction from the keyboard locale if there is no text.
-  if (self.text.length == 0 ||
-      _presentationContext == OmniboxPresentationContext::kLensOverlay) {
+  if (self.text.length == 0) {
     NSLocaleLanguageDirection direction = [NSLocale
         characterDirectionForLanguage:self.textInputMode.primaryLanguage];
     return direction == NSLocaleLanguageDirectionRightToLeft
@@ -836,17 +835,14 @@ const CGFloat kVerticalOffset = 1;
   NSMutableArray<UIKeyCommand*>* commands = [NSMutableArray
       arrayWithObjects:commandUp, commandDown, commandLeft, commandRight, nil];
 
-  if (_presentationContext == OmniboxPresentationContext::kComposebox ||
-      _presentationContext == OmniboxPresentationContext::kCobrowse) {
-    UIKeyCommand* commandShiftReturn = [UIKeyCommand
-        keyCommandWithInput:@"\r"
-              modifierFlags:UIKeyModifierShift
-                     action:@selector(forwardKeyCommandShiftReturn:)];
+  UIKeyCommand* commandShiftReturn = [UIKeyCommand
+      keyCommandWithInput:@"\r"
+            modifierFlags:UIKeyModifierShift
+                   action:@selector(forwardKeyCommandShiftReturn:)];
 
-    commandShiftReturn.wantsPriorityOverSystemBehavior = YES;
+  commandShiftReturn.wantsPriorityOverSystemBehavior = YES;
 
-    [commands addObject:commandShiftReturn];
-  }
+  [commands addObject:commandShiftReturn];
 
   return commands;
 }

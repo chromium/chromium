@@ -137,13 +137,12 @@ const NSUInteger kMaxSuggestTileTypePosition = 15;
 
 - (void)omniboxAutocompleteControllerDidUpdateSuggestions:
             (OmniboxAutocompleteController*)autocompleteController
-                                           hasSuggestions:(BOOL)hasSuggestions
-                                               isFocusing:(BOOL)isFocusing {
+                                           hasSuggestions:(BOOL)hasSuggestions {
   [self.consumer newResultsAvailable];
   [_consumer setUseBottomOmniboxInPopup:self.presenter.useBottomOmniboxInPopup];
 
   self.open = hasSuggestions;
-  [self.presenter updatePopupOnFocus:isFocusing];
+  [self.presenter updatePopup];
 }
 
 - (void)omniboxAutocompleteController:

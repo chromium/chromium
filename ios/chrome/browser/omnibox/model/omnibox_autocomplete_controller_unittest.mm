@@ -188,7 +188,7 @@ class OmniboxAutocompleteControllerTest : public PlatformTest {
          initWithOmniboxClient:omnibox_client_.get()
         autocompleteController:autocomplete_controller_.get()
               omniboxTextModel:omnibox_text_model_.get()
-           presentationContext:OmniboxPresentationContext::kLocationBar];
+           presentationContext:OmniboxPresentationContext::kComposebox];
     controller_.delegate = controller_delegate_;
 
     omnibox_metrics_recorder_ = [[OmniboxMetricsRecorder alloc]
@@ -676,8 +676,7 @@ TEST_F(OmniboxAutocompleteControllerTest,
   [controller_ disconnect];
   OCMReject([controller_delegate_
                 omniboxAutocompleteControllerDidUpdateSuggestions:[OCMArg any]
-                                                   hasSuggestions:NO
-                                                       isFocusing:NO])
+                                                   hasSuggestions:NO])
       .ignoringNonObjectArgs();
 
   autocomplete_controller_->Start(AutocompleteInput());

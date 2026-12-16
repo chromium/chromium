@@ -196,21 +196,6 @@ TEST_F(OmniboxTextViewIOSTest, KeyCommandsForComposebox) {
   EXPECT_TRUE(hasShiftReturn);
 }
 
-// Tests that key commands for LocationBar do not include return keys.
-TEST_F(OmniboxTextViewIOSTest, KeyCommandsForLocationBar) {
-  text_view_ = [[OmniboxTextViewIOS alloc]
-            initWithFrame:CGRectMake(0, 0, 100, 100)
-                textColor:[UIColor colorWithWhite:0 alpha:1]
-                tintColor:[UIColor colorWithRed:0 green:0 blue:1 alpha:1]
-      presentationContext:OmniboxPresentationContext::kLocationBar];
-
-  NSArray<UIKeyCommand*>* commands = text_view_.keyCommands;
-
-  for (UIKeyCommand* command in commands) {
-    EXPECT_NSNE(command.input, @"\r");
-  }
-}
-
 // Tests canPerformAction for Shift+Return is always enabled.
 TEST_F(OmniboxTextViewIOSTest, CanPerformActionShiftReturn) {
   EXPECT_TRUE([text_view_

@@ -133,14 +133,10 @@ using base::UserMetricsAction;
 - (void)updatePopupSuggestions {
   [self clearPrerenderOnTouchDown];
   if (_autocompleteController) {
-    BOOL isFocusing = _autocompleteController->input().focus_type() ==
-                      metrics::OmniboxFocusType::INTERACTION_FOCUS;
-
     self.hasSuggestions = !_autocompleteController->result().empty();
     [self.delegate
         omniboxAutocompleteControllerDidUpdateSuggestions:self
-                                           hasSuggestions:self.hasSuggestions
-                                               isFocusing:isFocusing];
+                                           hasSuggestions:self.hasSuggestions];
     [self.debuggerDelegate omniboxAutocompleteController:self
                        didUpdateWithSuggestionsAvailable:self.hasSuggestions];
   }

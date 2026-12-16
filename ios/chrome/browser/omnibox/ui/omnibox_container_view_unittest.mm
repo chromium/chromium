@@ -303,22 +303,22 @@ TEST_F(OmniboxContainerViewTest, DisablesScrollingWhenShrinkingBackToMaxLines) {
 }
 
 // Tests that `numberOfLines` returns 1 in single-line `UITextField`
-// presentation contexts such as `kLocationBar`.
+// presentation contexts such as `kLensOverlay`.
 TEST_F(OmniboxContainerViewTest,
-       ReturnsSingleLineForLocationBarPresentationContext) {
-  OmniboxContainerView* location_bar_container = [[OmniboxContainerView alloc]
+       ReturnsSingleLineForLensOverlayPresentationContext) {
+  OmniboxContainerView* lens_overlay_container = [[OmniboxContainerView alloc]
             initWithFrame:CGRectMake(0, 0, 262.0, 44.0)
                 textColor:UIColor.blackColor
             textInputTint:UIColor.blackColor
                  iconTint:UIColor.blackColor
-      presentationContext:OmniboxPresentationContext::kLocationBar];
+      presentationContext:OmniboxPresentationContext::kLensOverlay];
   NSString* multiline_text = @"Line 1\nLine 2\nLine 3";
 
-  [location_bar_container.textInput
+  [lens_overlay_container.textInput
              setText:[[NSAttributedString alloc] initWithString:multiline_text]
       userTextLength:multiline_text.length];
 
-  EXPECT_EQ(location_bar_container.numberOfLines, 1u);
+  EXPECT_EQ(lens_overlay_container.numberOfLines, 1u);
 }
 
 // Tests that `numberOfLines` defaults to 1 when non-empty text is set before

@@ -73,7 +73,7 @@ class OmniboxPopupViewControllerTest : public PlatformTest {
     PlatformTest::SetUp();
     mutator_ = [OCMockObject mockForProtocol:@protocol(OmniboxPopupMutator)];
     popup_view_controller_ = [[OmniboxPopupViewController alloc]
-        initWithPresentationContext:OmniboxPresentationContext::kLocationBar];
+        initWithPresentationContext:OmniboxPresentationContext::kComposebox];
     popup_view_controller_.mutator = mutator_;
     // Force view initialisation since this view controller is never added into
     // the hierarchy in this unit test.
@@ -361,7 +361,7 @@ TEST_F(OmniboxPopupViewControllerTest,
 
   OmniboxPopupViewController* popup_view_controller =
       [[OmniboxPopupViewController alloc]
-          initWithPresentationContext:OmniboxPresentationContext::kLocationBar];
+          initWithPresentationContext:OmniboxPresentationContext::kComposebox];
   popup_view_controller.mutator = mutator_;
   [popup_view_controller view];
 
@@ -388,7 +388,7 @@ TEST_F(OmniboxPopupViewControllerTest,
 
   OmniboxPopupViewController* popup_view_controller =
       [[OmniboxPopupViewController alloc]
-          initWithPresentationContext:OmniboxPresentationContext::kLocationBar];
+          initWithPresentationContext:OmniboxPresentationContext::kComposebox];
   popup_view_controller.mutator = mutator_;
   [popup_view_controller view];
 

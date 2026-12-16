@@ -39,7 +39,7 @@ class OmniboxTextFieldIOSTest : public PlatformTest {
     CGRect rect = CGRectMake(0, 0, 100, 20);
     textfield_ = [[OmniboxTextFieldIOS alloc]
               initWithFrame:rect
-        presentationContext:OmniboxPresentationContext::kLocationBar];
+        presentationContext:OmniboxPresentationContext::kLensOverlay];
     root_view_controller_ = GetAnyKeyWindow().rootViewController;
     [root_view_controller_.view addSubview:textfield_];
   }

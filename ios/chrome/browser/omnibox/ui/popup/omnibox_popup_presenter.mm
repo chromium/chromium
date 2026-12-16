@@ -4,29 +4,17 @@
 
 #import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_presenter.h"
 
-#import "base/time/time.h"
-#import "ios/chrome/browser/omnibox/public/omnibox_ui_features.h"
 #import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_util.h"
 #import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_view_controller.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_constants.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
 
 namespace {
 const CGFloat kVerticalOffset = 6;
-const CGFloat kPopupBottomPaddingTablet = 80;
-
-/// Duration of the fade in animation.
-constexpr NSTimeInterval kFadeInAnimationDuration =
-    base::Milliseconds(300).InSecondsF();
-/// Vertical offset of the suggestions when fading in.
-const CGFloat kFadeAnimationVerticalOffset = 12;
-
 }  // namespace
 
 @interface OmniboxPopupPresenter ()
@@ -43,9 +31,6 @@ const CGFloat kFadeAnimationVerticalOffset = 12;
 @property(nonatomic, weak) OmniboxPopupViewController* viewController;
 /// The container view for the popup.
 @property(nonatomic, strong) UIView* popupContainerView;
-/// Top constraint between the popup and it's container. This is used to animate
-/// suggestions when focusing the omnibox.
-@property(nonatomic, strong) NSLayoutConstraint* popupTopConstraint;
 /// Top constraint between the popup container and the view containing it.
 @property(nonatomic, strong) NSLayoutConstraint* popupContainerTopConstraint;
 
@@ -56,20 +41,12 @@ const CGFloat kFadeAnimationVerticalOffset = 12;
 @end
 
 @implementation OmniboxPopupPresenter {
-  /// Type of the toolbar that contains the omnibox when it's not focused. The
-  /// animation of focusing/defocusing the omnibox changes depending on this
-  /// position.
-  ToolbarType _unfocusedOmniboxToolbarType;
-  /// Whether the presentation is on top on NTP.
-  BOOL _isNTP;
   /// The preffered omnibox position of the user.
   /// Due to various constraints of the system this will no guarantee the actual
   /// position.
   ToolbarType _preferredOmniboxPosition;
   // The context in which the omnibox is presented.
   OmniboxPresentationContext _presentationContext;
-  /// The amount of padding to add to the bottom of the popup.
-  CGFloat _bottomOmniboxOffset;
 }
 
 - (instancetype)
@@ -116,21 +93,13 @@ const CGFloat kFadeAnimationVerticalOffset = 12;
 
     if (ShouldApplyOmniboxPopoutLayout(_popupContainerView.traitCollection)) {
       self.viewController.view.layer.masksToBounds = YES;
-
-      AddSameConstraints(viewController.view, _popupContainerView);
-    } else {
-      AddSameConstraintsToSides(
-          viewController.view, _popupContainerView,
-          LayoutSides::kBottom | LayoutSides::kHorizontal);
-      _popupTopConstraint = [viewController.view.topAnchor
-          constraintEqualToAnchor:_popupContainerView.topAnchor];
-      _popupTopConstraint.active = YES;
     }
+    AddSameConstraints(viewController.view, _popupContainerView);
   }
   return self;
 }
 
-- (void)updatePopupOnFocus:(BOOL)isFocusingOmnibox {
+- (void)updatePopup {
   BOOL popupHasContent = self.viewController.hasContent;
   BOOL popupIsOnscreen = self.popupContainerView.superview != nil;
   if (!popupHasContent && popupIsOnscreen) {
@@ -156,12 +125,7 @@ const CGFloat kFadeAnimationVerticalOffset = 12;
         addSubview:self.popupContainerView];
     [self.viewController didMoveToParentViewController:parentVC];
 
-    BOOL isBottomOmnibox =
-        IsBottomOmniboxAvailable() &&
-        _unfocusedOmniboxToolbarType == ToolbarType::kSecondary;
-    BOOL enableFocusAnimation = isFocusingOmnibox && isBottomOmnibox;
-
-    [self initialLayoutAnimated:enableFocusAnimation];
+    [self initialLayout];
 
     [self updatePopupConstraints];
 
@@ -185,7 +149,7 @@ const CGFloat kFadeAnimationVerticalOffset = 12;
       addSubview:self.popupContainerView];
 
   // Re-add necessary constraints.
-  [self initialLayoutAnimated:NO];
+  [self initialLayout];
   [self updatePopupConstraints];
 }
 
@@ -219,29 +183,24 @@ const CGFloat kFadeAnimationVerticalOffset = 12;
 }
 
 - (void)setIsNTP:(BOOL)isNTP {
-  _isNTP = isNTP;
+  // NO-OP.
 }
 
 - (void)steadyStateOmniboxMovedToToolbar:(ToolbarType)toolbarType {
-  _unfocusedOmniboxToolbarType = toolbarType;
+  // NO-OP.
 }
 
 - (void)setBottomOmniboxOffsetForPopup:(CGFloat)bottomOmniboxOffset {
-  _bottomOmniboxOffset = bottomOmniboxOffset;
-  self.bottomConstraintPhone.constant = -bottomOmniboxOffset;
+  // NO-OP.
 }
 
 #pragma mark - Private
 
 /// Layouts the popup when it is just added to the view hierarchy.
-- (void)initialLayoutAnimated:(BOOL)isAnimated {
+- (void)initialLayout {
   [self updateOmniboxLayoutGuide];
   [self updatePopupLayer];
   [self updateConstraints];
-
-  if (isAnimated) {
-    [self animatePopupOnOmniboxFocus];
-  }
 }
 
 - (void)updateOmniboxLayoutGuide {
@@ -292,8 +251,6 @@ const CGFloat kFadeAnimationVerticalOffset = 12;
   UIView* popup = self.popupContainerView;
 
   // Creates the constraints if the view is newly added to the view hierarchy.
-  // On tablet form factor the popup is padded on the bottom to allow the user
-  // to defocus the omnibox.
   self.heightConstraintTablet = [popup.heightAnchor
       constraintLessThanOrEqualToAnchor:popup.superview.heightAnchor
                              multiplier:1];
@@ -307,34 +264,19 @@ const CGFloat kFadeAnimationVerticalOffset = 12;
         [popup.superview.safeAreaLayoutGuide.bottomAnchor
             constraintEqualToAnchor:popup.bottomAnchor];
     self.bottomConstraintPhone.active = NO;
-    CGFloat offset = self.useBottomOmniboxInPopup ? _bottomOmniboxOffset : 0;
-    self.bottomConstraintPhone =
-        [popup.bottomAnchor constraintEqualToAnchor:popup.superview.bottomAnchor
-                                           constant:-offset];
+    self.bottomConstraintPhone = [popup.bottomAnchor
+        constraintEqualToAnchor:popup.superview.bottomAnchor];
   } else {
     BOOL showPopoutLayout =
         ShouldApplyOmniboxPopoutLayout(self.popupContainerView.traitCollection);
 
     // Bottom constraints.
     if (showPopoutLayout) {
-      BOOL paddingAmount =
-          _presentationContext == OmniboxPresentationContext::kLensOverlay
-              ? 0
-              : kPopupBottomPaddingTablet +
-                    kSecondaryToolbarWithoutOmniboxHeight;
-      NSLayoutAnchor* superviewAnchor =
-          _presentationContext == OmniboxPresentationContext::kLensOverlay
-              ? popup.superview.bottomAnchor
-              : popup.superview.safeAreaLayoutGuide.bottomAnchor;
-
-      self.bottomConstraintPhone = [superviewAnchor
-          constraintGreaterThanOrEqualToAnchor:popup.bottomAnchor
-                                      constant:paddingAmount];
+      self.bottomConstraintPhone = [popup.superview.bottomAnchor
+          constraintGreaterThanOrEqualToAnchor:popup.bottomAnchor];
     } else {
-      CGFloat offset = self.useBottomOmniboxInPopup ? _bottomOmniboxOffset : 0;
       self.bottomConstraintPhone = [popup.bottomAnchor
-          constraintEqualToAnchor:popup.superview.bottomAnchor
-                         constant:-offset];
+          constraintEqualToAnchor:popup.superview.bottomAnchor];
     }
   }
 
@@ -389,26 +331,6 @@ const CGFloat kFadeAnimationVerticalOffset = 12;
   }
 
   [NSLayoutConstraint activateConstraints:constraintsToActivate];
-}
-
-/// Animates the popup for omnibox focus.
-- (void)animatePopupOnOmniboxFocus {
-  __weak __typeof__(self) weakSelf = self;
-  self.viewController.view.alpha = 0.0;
-  self.popupTopConstraint.constant = kFadeAnimationVerticalOffset;
-  [self.popupContainerView.superview layoutIfNeeded];
-
-  auto constraintForVisiblePopup = ^{
-    weakSelf.viewController.view.alpha = 1.0;
-    weakSelf.popupTopConstraint.constant = 0.0;
-    [weakSelf.popupContainerView.superview layoutIfNeeded];
-  };
-
-  [UIView animateWithDuration:kFadeInAnimationDuration
-                   animations:constraintForVisiblePopup
-                   completion:^(BOOL _) {
-                     constraintForVisiblePopup();
-                   }];
 }
 
 - (BOOL)useBottomOmniboxInPopup {

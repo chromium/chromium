@@ -26,7 +26,7 @@ class OmniboxMediatorTest : public PlatformTest {
     mediator_ = [[OmniboxMediator alloc]
           initWithIncognito:NO
                     tracker:nullptr
-        presentationContext:OmniboxPresentationContext::kLocationBar];
+        presentationContext:OmniboxPresentationContext::kComposebox];
 
     mock_text_controller_ = OCMClassMock([OmniboxTextController class]);
     mock_text_input_ = OCMProtocolMock(@protocol(OmniboxTextInput));

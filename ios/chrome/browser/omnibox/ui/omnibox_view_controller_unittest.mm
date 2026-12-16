@@ -194,7 +194,7 @@ class OmniboxViewControllerTest : public PlatformTest {
     PlatformTest::SetUp();
     ClipboardRecentContent::SetInstance(
         std::make_unique<FakeClipboardRecentContent>());
-    SetUpViewController(OmniboxPresentationContext::kLocationBar);
+    SetUpViewController(OmniboxPresentationContext::kLensOverlay);
   }
 
   void TearDown() override {
@@ -245,13 +245,12 @@ class OmniboxViewControllerTest : public PlatformTest {
   FakeOmniboxMutator* fake_mutator_;
 };
 
-// Tests that beginning editing on an empty `OmniboxTextFieldIOS` updates the
-// text alignment for the active keyboard language (RTL and LTR) while keeping
-// natural alignment for non-empty text.
+// Tests that beginning editing on an `OmniboxTextFieldIOS` updates the text
+// alignment for the active keyboard language (RTL and LTR).
 TEST_F(OmniboxViewControllerTest,
        TextInputDidBeginEditingUpdatesTextFieldDirection) {
   OmniboxViewController* view_controller = [[OmniboxViewController alloc]
-      initWithPresentationContext:OmniboxPresentationContext::kLocationBar];
+      initWithPresentationContext:OmniboxPresentationContext::kLensOverlay];
   [view_controller loadViewIfNeeded];
 
   id vc_mock = OCMPartialMock(view_controller);
@@ -281,7 +280,8 @@ TEST_F(OmniboxViewControllerTest,
             UISemanticContentAttributeForceLeftToRight);
   EXPECT_EQ(text_field.textAlignment, NSTextAlignmentLeft);
 
-  // Non-empty text should preserve natural alignment even with an RTL keyboard.
+  // Non-empty text in Lens Overlay also aligns with the active keyboard
+  // language.
   [text_field_mock stopMocking];
   text_field.text = @"https://example.com";
   text_field.textAlignment = NSTextAlignmentLeft;
@@ -289,7 +289,7 @@ TEST_F(OmniboxViewControllerTest,
   text_field_mock = OCMPartialMock(text_field);
   OCMStub([text_field_mock textInputMode]).andReturn(input_mode);
   [view_controller textInputDidBeginEditing:view_controller.textInput];
-  EXPECT_EQ(text_field.textAlignment, NSTextAlignmentNatural);
+  EXPECT_EQ(text_field.textAlignment, NSTextAlignmentRight);
 
   [text_field_mock stopMocking];
   [vc_mock stopMocking];

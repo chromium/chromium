@@ -610,15 +610,10 @@ const char kOmniboxFocusResultedInNavigation[] =
 
   if ([textInput isPreEditing]) {
     [textInput setClearingPreEditText:YES];
-    if (_presentationContext == OmniboxPresentationContext::kComposebox ||
-        _presentationContext == OmniboxPresentationContext::kCobrowse) {
-      // Clear pre-edit text manually instead of relying on clearsOnInsertion.
-      // clearsOnInsertion calls selectAll: which can can crash when called on
-      // begin editing (crbug.com/479185287).
-      [self removePreEditText];
-    } else {
-      [textInput exitPreEditState];
-    }
+    // Clear pre-edit text manually instead of relying on clearsOnInsertion.
+    // clearsOnInsertion calls selectAll: which can crash when called on begin
+    // editing (crbug.com/479185287).
+    [self removePreEditText];
 
     // Reset `range` to be of zero-length at location zero, as the input will be
     // now cleared.
