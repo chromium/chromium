@@ -508,6 +508,49 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/actor/actor_task.h:State, histograms.xml:ActorTaskState) -->
 
+<!-- LINT.IfChange(ActorTaskUiClient) -->
+
+<enum name="ActorTaskUiClient">
+  <int value="0" label="Unknown"/>
+  <int value="1" label="Gemini"/>
+  <int value="2" label="PasswordChange"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/actor/task_ui/actor_task_client_ui_config.h:ActorTaskUiClient) -->
+
+<!-- LINT.IfChange(ActorTaskUiControl) -->
+
+<enum name="ActorTaskUiControl">
+  <int value="0" label="Stop"/>
+  <int value="1" label="Pause"/>
+  <int value="2" label="TakeOver"/>
+  <int value="3" label="Resume"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/actor/task_ui/actor_task_ui_metrics.h:ActorTaskUiControl) -->
+
+<!-- LINT.IfChange(ActorTaskUiOutcome) -->
+
+<enum name="ActorTaskUiOutcome">
+  <int value="0" label="Succeeded"/>
+  <int value="1" label="Failed"/>
+  <int value="2" label="Cancelled"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/actor/task_ui/actor_task_ui_metrics.h:ActorTaskUiOutcome) -->
+
+<!-- LINT.IfChange(ActorTaskUiUserRequestKind) -->
+
+<enum name="ActorTaskUiUserRequestKind">
+  <int value="0" label="Confirmation"/>
+  <int value="1" label="Reply"/>
+  <int value="2" label="ActOnPage"/>
+  <int value="3" label="SignIn"/>
+  <int value="4" label="Other"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/actor/task_ui/actor_task_ui_metrics.h:ActorTaskUiUserRequestKind) -->
+
 <!-- LINT.IfChange(ActorUiTabControllerError) -->
 
 <enum name="ActorUiTabControllerError">

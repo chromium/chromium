@@ -40,6 +40,8 @@ source_set("impl") {
     "//chrome/browser/actor:impl",
   ]
   sources = [
+    "actor_task_ui_metrics.cc",
+    "actor_task_ui_metrics.h",
     "actor_task_ui_model_impl.cc",
     "actor_task_ui_model_impl.h",
   ]

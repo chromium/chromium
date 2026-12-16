@@ -17,6 +17,7 @@
 #include "base/observer_list.h"
 #include "base/sequence_checker.h"
 #include "base/thread_annotations.h"
+#include "base/time/time.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "components/actor/core/task_id.h"
 
@@ -95,6 +96,15 @@ class ActorTaskUiModelImpl : public ActorTaskUiModel {
                    const ActorTask& task,
                    ActorSurfaceHandle actor_surface_handle);
 
+  // Per-task metrics state tracked alongside `tasks_`.
+  struct TaskMetricsState {
+    base::TimeTicks created_time;
+    bool recorded_first_status = false;
+    bool recorded_outcome = false;
+    bool had_take_over = false;
+    bool was_stopped = false;
+  };
+
   SEQUENCE_CHECKER(sequence_checker_);
 
   const raw_ref<ActorKeyedService> service_;
@@ -103,6 +113,9 @@ class ActorTaskUiModelImpl : public ActorTaskUiModel {
       GUARDED_BY_CONTEXT(sequence_checker_);
   // The view of every listed task, running or finished, by its `TaskUiId`.
   std::map<TaskUiId, TaskView> tasks_ GUARDED_BY_CONTEXT(sequence_checker_);
+  // Per-task metrics bookkeeping, keyed by `TaskUiId`.
+  std::map<TaskUiId, TaskMetricsState> task_metrics_state_
+      GUARDED_BY_CONTEXT(sequence_checker_);
   // The `TaskUiId` of every listed actor task.
   std::map<TaskId, TaskUiId> task_id_to_task_ui_id_
       GUARDED_BY_CONTEXT(sequence_checker_);

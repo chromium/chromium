@@ -1509,6 +1509,95 @@ chromium-metrics-reviews@google.com.
   <token key="ToolRequest" variants="ToolRequest"/>
 </histogram>
 
+<histogram name="Actor.TaskUi.Control" enum="ActorTaskUiControl"
+    expires_after="2027-12-11">
+  <owner>lyungwen@google.com</owner>
+  <owner>romanarora@chromium.org</owner>
+  <summary>
+    Recorded whenever a user control (Stop, Pause, TakeOver, or Resume) is
+    executed through ActorTaskUiModelImpl after verifying the control is
+    allowed.
+  </summary>
+</histogram>
+
+<histogram name="Actor.TaskUi.TaskHadTakeOver" enum="Boolean"
+    expires_after="2027-12-11">
+  <owner>lyungwen@google.com</owner>
+  <owner>romanarora@chromium.org</owner>
+  <summary>
+    Recorded once per browser-actuation task tracked by ActorTaskUiModelImpl
+    when the task reaches a terminal lifecycle state. True if the task entered
+    Lifecycle::kUserInControl at least once (either through
+    ActorTaskUiModelImpl::TakeOver() or directly via ActorTask::TakeOver()).
+  </summary>
+</histogram>
+
+<histogram name="Actor.TaskUi.TaskOutcome" enum="ActorTaskUiOutcome"
+    expires_after="2027-12-11">
+  <owner>lyungwen@google.com</owner>
+  <owner>romanarora@chromium.org</owner>
+  <summary>
+    Recorded once per browser-actuation task tracked by ActorTaskUiModelImpl
+    when the task reaches a terminal lifecycle state (Succeeded, Failed, or
+    Cancelled).
+  </summary>
+</histogram>
+
+<histogram name="Actor.TaskUi.TaskStarted" enum="ActorTaskUiClient"
+    expires_after="2027-12-11">
+  <owner>lyungwen@google.com</owner>
+  <owner>romanarora@chromium.org</owner>
+  <summary>
+    Recorded once when ActorTaskUiModelImpl first starts tracking a new
+    browser-actuation task, bucketed by the client that initiated the task.
+  </summary>
+</histogram>
+
+<histogram name="Actor.TaskUi.TaskWasStopped" enum="Boolean"
+    expires_after="2027-12-11">
+  <owner>lyungwen@google.com</owner>
+  <owner>romanarora@chromium.org</owner>
+  <summary>
+    Recorded once per browser-actuation task tracked by ActorTaskUiModelImpl
+    when the task reaches a terminal lifecycle state. True if the user invoked
+    Stop through ActorTaskUiModelImpl.
+  </summary>
+</histogram>
+
+<histogram name="Actor.TaskUi.TimeToFirstStatus" units="ms"
+    expires_after="2027-12-11">
+  <owner>lyungwen@google.com</owner>
+  <owner>romanarora@chromium.org</owner>
+  <summary>
+    Recorded once per task in ActorTaskUiModelImpl when the first non-empty
+    worklog status update arrives. Measures the elapsed monotonic time from when
+    the task was first tracked by the model.
+  </summary>
+</histogram>
+
+<histogram name="Actor.TaskUi.UserRequest.Answered"
+    enum="ActorTaskUiUserRequestKind" expires_after="2027-12-11">
+  <owner>lyungwen@google.com</owner>
+  <owner>romanarora@chromium.org</owner>
+  <summary>
+    Recorded when a task in ActorTaskUiModelImpl leaves the kNeedsUser lifecycle
+    state for kRunning, kUserInControl, or kSucceeded (excluding kPaused,
+    kFailed, and kCancelled), bucketed by the kind of user request that was
+    pending.
+  </summary>
+</histogram>
+
+<histogram name="Actor.TaskUi.UserRequest.Shown"
+    enum="ActorTaskUiUserRequestKind" expires_after="2027-12-11">
+  <owner>lyungwen@google.com</owner>
+  <owner>romanarora@chromium.org</owner>
+  <summary>
+    Recorded when a task in ActorTaskUiModelImpl enters the kNeedsUser lifecycle
+    state or transitions to a different user request kind, bucketed by the kind
+    of user request shown.
+  </summary>
+</histogram>
+
 <histogram name="Actor.Tools.ExecutionDuration.{ActorMode}.{ActorTaskState}"
     units="ms" expires_after="2027-10-09">
   <owner>bbetini@google.com</owner>

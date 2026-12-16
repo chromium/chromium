@@ -20,6 +20,7 @@
 #include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -33,6 +34,8 @@
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/actor_util.h"
 #include "chrome/browser/actor/execution_engine.h"
+#include "chrome/browser/actor/task_ui/actor_task_client_ui_config.h"
+#include "chrome/browser/actor/task_ui/actor_task_ui_metrics.h"
 #include "chrome/browser/actor/tools/fake_tool_request.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
 #include "chrome/browser/actor/tools/tool_request.h"
@@ -976,6 +979,237 @@ TEST_F(ActorTaskUiModelImplTest, ResumeInterruptedActingTaskReturnsToActing) {
 
   std::move(on_invoke_future.Take()).Run(MakeOkResult());
   ASSERT_TRUE(act_future.Wait());
+}
+
+TEST_F(ActorTaskUiModelImplTest, MapsClientIdToMetricEnum) {
+  const TaskSourceInfo unknown_source(TaskSourceInfo::Client::kBrowserActuator);
+  EXPECT_EQ(GetActorTaskUiClientMetricId(kGeminiClientId, unknown_source),
+            ActorTaskClientUiConfig::MetricId::kGemini);
+  EXPECT_EQ(
+      GetActorTaskUiClientMetricId(kPasswordChangeClientId, unknown_source),
+      ActorTaskClientUiConfig::MetricId::kPasswordChange);
+  EXPECT_EQ(GetActorTaskUiClientMetricId("", unknown_source),
+            ActorTaskClientUiConfig::MetricId::kUnknown);
+  EXPECT_EQ(GetActorTaskUiClientMetricId("Gemini", unknown_source),
+            ActorTaskClientUiConfig::MetricId::kUnknown);
+  EXPECT_EQ(GetActorTaskUiClientMetricId("other_client", unknown_source),
+            ActorTaskClientUiConfig::MetricId::kUnknown);
+
+  // Explicit client_id takes precedence over source_info fallback.
+  const TaskSourceInfo gemini_source(
+      TaskSourceInfo::Client::kBrowserActuator,
+      TaskSourceInfo::Conversation{
+          .provider = TaskSourceInfo::Conversation::Provider::kGemini,
+          .id = "conv-1"});
+  EXPECT_EQ(
+      GetActorTaskUiClientMetricId(kPasswordChangeClientId, gemini_source),
+      ActorTaskClientUiConfig::MetricId::kPasswordChange);
+  EXPECT_EQ(GetActorTaskUiClientMetricId("other_client", gemini_source),
+            ActorTaskClientUiConfig::MetricId::kUnknown);
+  EXPECT_EQ(GetActorTaskUiClientMetricId("", gemini_source),
+            ActorTaskClientUiConfig::MetricId::kGemini);
+}
+
+TEST_F(ActorTaskUiModelImplTest, RecordsTaskStartedByClient) {
+  base::HistogramTester histograms;
+
+  CreateTask(TaskSourceInfo::Client::kGlic);
+  CreateTask(TaskSourceInfo::Client::kBrowserActuator);
+  service().CreateTaskForTesting(TaskSourceInfo(
+      TaskSourceInfo::Client::kBrowserActuator,
+      TaskSourceInfo::Conversation{
+          .provider = TaskSourceInfo::Conversation::Provider::kGemini,
+          .id = "conv-1"}));
+
+  histograms.ExpectBucketCount("Actor.TaskUi.TaskStarted",
+                               ActorTaskClientUiConfig::MetricId::kUnknown, 1);
+  histograms.ExpectBucketCount("Actor.TaskUi.TaskStarted",
+                               ActorTaskClientUiConfig::MetricId::kGemini, 1);
+  histograms.ExpectTotalCount("Actor.TaskUi.TaskStarted", 2);
+}
+
+TEST_F(ActorTaskUiModelImplTest, RecordsTimeToFirstStatusOnce) {
+  base::HistogramTester histograms;
+  ActorTask& task = CreateRunningTask();
+
+  task_environment_.FastForwardBy(base::Milliseconds(250));
+  // Empty progress is ignored and does not count as status.
+  task.SetStepProgress("");
+  histograms.ExpectTotalCount("Actor.TaskUi.TimeToFirstStatus", 0);
+  EXPECT_TRUE(TaskViewOf(task.id()).worklog.empty());
+
+  task_environment_.FastForwardBy(base::Milliseconds(500));
+  task.SetStepProgress("Searching for flights");
+  histograms.ExpectUniqueTimeSample("Actor.TaskUi.TimeToFirstStatus",
+                                    base::Milliseconds(750), 1);
+
+  task_environment_.FastForwardBy(base::Seconds(2));
+  task.SetStepProgress("Comparing prices");
+  histograms.ExpectTotalCount("Actor.TaskUi.TimeToFirstStatus", 1);
+}
+
+TEST_F(ActorTaskUiModelImplTest, RecordsUserRequestShownAndAnswered) {
+  base::HistogramTester histograms;
+  ActorTask& task = CreateRunningTask();
+  AddTab(task);
+  const TaskUiId id = TaskViewOf(task.id()).id;
+
+  task.Interrupt(/*retain_user_control=*/false,
+                 ActorTask::InterruptReason::kWaitingUserConfirmation);
+  histograms.ExpectUniqueSample("Actor.TaskUi.UserRequest.Shown",
+                                ActorTaskUiUserRequestKind::kConfirmation, 1);
+  histograms.ExpectTotalCount("Actor.TaskUi.UserRequest.Answered", 0);
+
+  // Surface updates while still waiting must not double-count Shown.
+  AddTab(task);
+  histograms.ExpectTotalCount("Actor.TaskUi.UserRequest.Shown", 1);
+
+  task.Uninterrupt(State::kReflecting);
+  histograms.ExpectUniqueSample("Actor.TaskUi.UserRequest.Answered",
+                                ActorTaskUiUserRequestKind::kConfirmation, 1);
+
+  // Pausing while waiting on the user does not count as answered.
+  task.Interrupt(/*retain_user_control=*/false,
+                 ActorTask::InterruptReason::kWaitingUserInput);
+  histograms.ExpectBucketCount("Actor.TaskUi.UserRequest.Shown",
+                               ActorTaskUiUserRequestKind::kReply, 1);
+  task.Pause(/*from_actor=*/false);
+  histograms.ExpectBucketCount("Actor.TaskUi.UserRequest.Answered",
+                               ActorTaskUiUserRequestKind::kReply, 0);
+  task.Resume();
+
+  // Kind-to-kind transition while in kNeedsUser records Shown for the new kind
+  // without counting the superseded request as answered.
+  task.Interrupt(/*retain_user_control=*/false,
+                 ActorTask::InterruptReason::kWaitingUserConfirmation);
+  histograms.ExpectBucketCount("Actor.TaskUi.UserRequest.Shown",
+                               ActorTaskUiUserRequestKind::kConfirmation, 2);
+  task.Pause(/*from_actor=*/true);
+  histograms.ExpectBucketCount("Actor.TaskUi.UserRequest.Shown",
+                               ActorTaskUiUserRequestKind::kActOnPage, 1);
+  histograms.ExpectBucketCount("Actor.TaskUi.UserRequest.Answered",
+                               ActorTaskUiUserRequestKind::kConfirmation, 1);
+
+  // Taking over from kNeedsUser counts as answered.
+  model().TakeOver(id);
+  RunPostedTasks();
+  histograms.ExpectBucketCount("Actor.TaskUi.UserRequest.Answered",
+                               ActorTaskUiUserRequestKind::kActOnPage, 1);
+  model().Resume(id);
+  RunPostedTasks();
+
+  // Stopping while waiting on the user does not count as answered.
+  task.Interrupt(/*retain_user_control=*/true,
+                 ActorTask::InterruptReason::kWaitingUserTakeOver);
+  histograms.ExpectBucketCount("Actor.TaskUi.UserRequest.Shown",
+                               ActorTaskUiUserRequestKind::kActOnPage, 2);
+  model().Stop(id);
+  RunPostedTasks();
+  histograms.ExpectBucketCount("Actor.TaskUi.UserRequest.Answered",
+                               ActorTaskUiUserRequestKind::kActOnPage, 1);
+  histograms.ExpectTotalCount("Actor.TaskUi.UserRequest.Answered", 2);
+
+  // Completing directly from kNeedsUser counts as answered; failing does not.
+  ActorTask& succeeded_task = CreateRunningTask();
+  succeeded_task.Interrupt(/*retain_user_control=*/false,
+                           ActorTask::InterruptReason::kWaitingUserInput);
+  service().StopTask(succeeded_task.id(),
+                     ActorTask::StoppedReason::kTaskComplete);
+  histograms.ExpectBucketCount("Actor.TaskUi.UserRequest.Answered",
+                               ActorTaskUiUserRequestKind::kReply, 1);
+
+  ActorTask& failed_task = CreateRunningTask();
+  failed_task.Interrupt(/*retain_user_control=*/false,
+                        ActorTask::InterruptReason::kWaitingUserInput);
+  service().StopTask(failed_task.id(), ActorTask::StoppedReason::kModelError);
+  histograms.ExpectBucketCount("Actor.TaskUi.UserRequest.Answered",
+                               ActorTaskUiUserRequestKind::kReply, 1);
+}
+
+TEST_F(ActorTaskUiModelImplTest, RecordsControlsAndTaskOutcomes) {
+  base::HistogramTester histograms;
+  ActorTask& task1 = CreateRunningTask();
+  AddTab(task1);
+  const TaskUiId id1 = TaskViewOf(task1.id()).id;
+
+  // Disallowed control is not recorded.
+  model().Resume(id1);
+  RunPostedTasks();
+  histograms.ExpectTotalCount("Actor.TaskUi.Control", 0);
+
+  // A control that becomes disallowed before RunControl() executes is not
+  // recorded and does not set had_take_over.
+  ActorTask& stale_task = CreateRunningTask();
+  AddTab(stale_task);
+  const TaskUiId stale_id = TaskViewOf(stale_task.id()).id;
+  model().TakeOver(stale_id);
+  service().StopTask(stale_task.id(), ActorTask::StoppedReason::kTaskComplete);
+  RunPostedTasks();
+  histograms.ExpectTotalCount("Actor.TaskUi.Control", 0);
+  histograms.ExpectBucketCount("Actor.TaskUi.TaskHadTakeOver", true, 0);
+  histograms.ExpectBucketCount("Actor.TaskUi.TaskHadTakeOver", false, 1);
+
+  model().Pause(id1);
+  RunPostedTasks();
+  model().Resume(id1);
+  RunPostedTasks();
+  model().TakeOver(id1);
+  RunPostedTasks();
+  // Repeat TakeOver on the same task records two Control events but only one
+  // TaskHadTakeOver=true sample at completion.
+  model().Resume(id1);
+  RunPostedTasks();
+  model().TakeOver(id1);
+  RunPostedTasks();
+  model().Stop(id1);
+  RunPostedTasks();
+
+  histograms.ExpectBucketCount("Actor.TaskUi.Control",
+                               ActorTaskUiControl::kPause, 1);
+  histograms.ExpectBucketCount("Actor.TaskUi.Control",
+                               ActorTaskUiControl::kResume, 2);
+  histograms.ExpectBucketCount("Actor.TaskUi.Control",
+                               ActorTaskUiControl::kTakeOver, 2);
+  histograms.ExpectBucketCount("Actor.TaskUi.Control",
+                               ActorTaskUiControl::kStop, 1);
+  histograms.ExpectTotalCount("Actor.TaskUi.Control", 6);
+  histograms.ExpectBucketCount("Actor.TaskUi.TaskOutcome",
+                               ActorTaskUiOutcome::kCancelled, 1);
+
+  ActorTask& task2 = CreateRunningTask();
+  service().StopTask(task2.id(), ActorTask::StoppedReason::kTaskComplete);
+  histograms.ExpectBucketCount("Actor.TaskUi.TaskOutcome",
+                               ActorTaskUiOutcome::kSucceeded, 2);
+
+  ActorTask& task3 = CreateRunningTask();
+  service().StopTask(task3.id(), ActorTask::StoppedReason::kModelError);
+  histograms.ExpectBucketCount("Actor.TaskUi.TaskOutcome",
+                               ActorTaskUiOutcome::kFailed, 1);
+
+  // A task cancelled outside ActorTaskUiModel increments kCancelled but not
+  // TaskWasStopped=true.
+  ActorTask& task4 = CreateRunningTask();
+  service().StopTask(task4.id(), ActorTask::StoppedReason::kTabDetached);
+  histograms.ExpectBucketCount("Actor.TaskUi.TaskOutcome",
+                               ActorTaskUiOutcome::kCancelled, 2);
+
+  // A task taken over directly on ActorTask (e.g., via the in-tab handoff
+  // button) counts toward TaskHadTakeOver=true without recording a model
+  // Control::kTakeOver event.
+  ActorTask& task5 = CreateRunningTask();
+  tabs::MockTabInterface& task5_tab = AddTab(task5);
+  task5.TakeOver(task5_tab.GetHandle());
+  service().StopTask(task5.id(), ActorTask::StoppedReason::kTaskComplete);
+  histograms.ExpectBucketCount("Actor.TaskUi.TaskOutcome",
+                               ActorTaskUiOutcome::kSucceeded, 3);
+  histograms.ExpectBucketCount("Actor.TaskUi.Control",
+                               ActorTaskUiControl::kTakeOver, 2);
+  histograms.ExpectTotalCount("Actor.TaskUi.TaskOutcome", 6);
+
+  histograms.ExpectBucketCount("Actor.TaskUi.TaskHadTakeOver", true, 2);
+  histograms.ExpectBucketCount("Actor.TaskUi.TaskHadTakeOver", false, 4);
+  histograms.ExpectBucketCount("Actor.TaskUi.TaskWasStopped", true, 1);
+  histograms.ExpectBucketCount("Actor.TaskUi.TaskWasStopped", false, 5);
 }
 
 }  // namespace

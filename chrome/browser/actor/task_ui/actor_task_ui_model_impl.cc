@@ -20,6 +20,7 @@
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/task_ui/actor_task_ui_metrics.h"
 #include "chrome/browser/tab_list/constants.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -180,6 +181,24 @@ void ActivateTab(ActorSurfaceHandle actor_surface_handle) {
   }
 }
 
+std::optional<ActorTaskUiOutcome> ToTerminalOutcome(Lifecycle lifecycle) {
+  switch (lifecycle) {
+    case Lifecycle::kSucceeded:
+      return ActorTaskUiOutcome::kSucceeded;
+    case Lifecycle::kFailed:
+      return ActorTaskUiOutcome::kFailed;
+    case Lifecycle::kCancelled:
+      return ActorTaskUiOutcome::kCancelled;
+    case Lifecycle::kStarting:
+    case Lifecycle::kRunning:
+    case Lifecycle::kPaused:
+    case Lifecycle::kNeedsUser:
+    case Lifecycle::kUserInControl:
+      return std::nullopt;
+  }
+  NOTREACHED();
+}
+
 }  // namespace
 
 ActorTaskUiModelImpl::ActorTaskUiModelImpl(ActorKeyedService& service)
@@ -268,6 +287,12 @@ void ActorTaskUiModelImpl::OnTaskStepProgressChanged(
   if (!task_view || task.IsCompleted() || step_progress.empty()) {
     return;
   }
+  TaskMetricsState& metrics_state = task_metrics_state_.at(task_view->id);
+  if (!metrics_state.recorded_first_status) {
+    metrics_state.recorded_first_status = true;
+    RecordActorTaskUiTimeToFirstStatus(base::TimeTicks::Now() -
+                                       metrics_state.created_time);
+  }
   task_view->worklog.emplace_back(base::Time::Now(), step_progress);
   NotifyTaskUpdated(*task_view);
 }
@@ -309,7 +334,15 @@ ActorTaskUiModelImpl::CreateOrUpdateTaskView(const ActorTask& task) {
     task_view->actor_task_id = task.id();
     task_view->title = task.title();
     task_view->start_time = base::Time::Now();
+    task_metrics_state_.emplace(
+        id, TaskMetricsState{.created_time = base::TimeTicks::Now()});
+    RecordActorTaskUiTaskStarted(
+        GetActorTaskUiClientMetricId(task_view->caller_id, task.source_info()));
   }
+  const std::optional<UserRequest::Kind> previous_request_kind =
+      (!is_new_task && task_view->user_request)
+          ? std::make_optional(task_view->user_request->kind)
+          : std::nullopt;
   const Lifecycle lifecycle = GetLifecycle(task);
   std::optional<UserRequest> user_request;
   if (lifecycle == Lifecycle::kNeedsUser) {
@@ -329,6 +362,31 @@ ActorTaskUiModelImpl::CreateOrUpdateTaskView(const ActorTask& task) {
   task_view->user_request = std::move(user_request);
   task_view->actor_surface_handle = actor_surface_handle;
   task_view->allowed_controls = allowed_controls;
+
+  if (previous_request_kind && !task_view->user_request &&
+      (lifecycle == Lifecycle::kRunning ||
+       lifecycle == Lifecycle::kUserInControl ||
+       lifecycle == Lifecycle::kSucceeded)) {
+    RecordActorTaskUiUserRequestAnswered(*previous_request_kind);
+  }
+  if (task_view->user_request &&
+      (!previous_request_kind ||
+       task_view->user_request->kind != *previous_request_kind)) {
+    RecordActorTaskUiUserRequestShown(task_view->user_request->kind);
+  }
+  TaskMetricsState& metrics_state = task_metrics_state_.at(task_view->id);
+  if (lifecycle == Lifecycle::kUserInControl) {
+    metrics_state.had_take_over = true;
+  }
+  if (!metrics_state.recorded_outcome) {
+    if (std::optional<ActorTaskUiOutcome> outcome =
+            ToTerminalOutcome(lifecycle)) {
+      metrics_state.recorded_outcome = true;
+      RecordActorTaskUiTaskOutcome(*outcome);
+      RecordActorTaskUiTaskHadTakeOver(metrics_state.had_take_over);
+      RecordActorTaskUiTaskWasStopped(metrics_state.was_stopped);
+    }
+  }
   return {task_view, changed};
 }
 
@@ -371,8 +429,10 @@ void ActorTaskUiModelImpl::RunControl(TaskUiId id, Control control) {
     }
     return;
   }
+  RecordActorTaskUiControl(control);
   switch (control) {
     case Control::kStop:
+      task_metrics_state_.at(id).was_stopped = true;
       service_->StopTask(actor_task_id,
                          ActorTask::StoppedReason::kStoppedByUser);
       return;

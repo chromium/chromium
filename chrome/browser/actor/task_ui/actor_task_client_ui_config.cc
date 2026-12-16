@@ -5,6 +5,7 @@
 #include "chrome/browser/actor/task_ui/actor_task_client_ui_config.h"
 
 #include <algorithm>
+#include <iterator>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -34,6 +35,7 @@ constexpr ActorTaskClientUiConfig kDefaultClientUiConfig = {
     .icon = ActorTaskClientUiConfig::Icon::kChrome,
     .brand_theme = ActorTaskClientUiConfig::BrandTheme::kNeutral,
     .allowed_controls = {Control::kStop},
+    .metric_id = ActorTaskClientUiConfig::MetricId::kUnknown,
 };
 
 consteval std::pair<std::string_view, ActorTaskClientUiConfig> MakeEntry(
@@ -51,6 +53,7 @@ constexpr auto kClientUiConfigs =
             .parent_task_link_tooltip_id =
                 IDS_ACTOR_TASK_CLIENT_GEMINI_OPEN_PARENT_TOOLTIP,
             .allowed_controls = Controls::All(),
+            .metric_id = ActorTaskClientUiConfig::MetricId::kGemini,
         }),
         MakeEntry({
             .id = kPasswordChangeClientId,
@@ -58,6 +61,7 @@ constexpr auto kClientUiConfigs =
             .icon = ActorTaskClientUiConfig::Icon::kPasswordManager,
             .brand_theme = ActorTaskClientUiConfig::BrandTheme::kNeutral,
             .allowed_controls = {Control::kStop},
+            .metric_id = ActorTaskClientUiConfig::MetricId::kPasswordChange,
         }),
     });
 
@@ -68,12 +72,29 @@ consteval bool HasValidFields(const ActorTaskClientUiConfig& config) {
          config.allowed_controls.Has(Control::kStop);
 }
 
+consteval bool HasUniqueMetricIds() {
+  for (auto it = kClientUiConfigs.begin(); it != kClientUiConfigs.end(); ++it) {
+    if (std::ranges::any_of(std::next(it), kClientUiConfigs.end(),
+                            [id = it->second.metric_id](const auto& other) {
+                              return other.second.metric_id == id;
+                            })) {
+      return false;
+    }
+  }
+  return true;
+}
+
 static_assert(kDefaultClientUiConfig.id.empty() &&
+              kDefaultClientUiConfig.metric_id ==
+                  ActorTaskClientUiConfig::MetricId::kUnknown &&
               HasValidFields(kDefaultClientUiConfig));
 static_assert(std::ranges::all_of(kClientUiConfigs, [](const auto& entry) {
   const auto& [client_id, config] = entry;
-  return !client_id.empty() && client_id == config.id && HasValidFields(config);
+  return !client_id.empty() && client_id == config.id &&
+         config.metric_id != ActorTaskClientUiConfig::MetricId::kUnknown &&
+         HasValidFields(config);
 }));
+static_assert(HasUniqueMetricIds());
 
 }  // namespace
 

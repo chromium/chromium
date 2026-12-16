@@ -45,6 +45,18 @@ struct ActorTaskClientUiConfig {
     kGemini,
   };
 
+  // Identifies this client in UMA histograms.
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  // LINT.IfChange(ActorTaskUiClient)
+  enum class MetricId {
+    kUnknown = 0,
+    kGemini = 1,
+    kPasswordChange = 2,
+    kMaxValue = kPasswordChange,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/actor/enums.xml:ActorTaskUiClient)
+
   // Returns the configured entry for `client_id`, or the neutral Chrome default
   // entry when `client_id` is empty or unrecognized.
   static const ActorTaskClientUiConfig& ForClient(std::string_view client_id);
@@ -67,6 +79,9 @@ struct ActorTaskClientUiConfig {
   // `TaskView::allowed_controls` directly without re-filtering.
   ActorTaskUiModel::Controls allowed_controls = {
       ActorTaskUiModel::Control::kStop};
+  // Stable UMA enum bucket for this client (`kUnknown` for the neutral
+  // default entry).
+  MetricId metric_id = MetricId::kUnknown;
 };
 
 }  // namespace actor
