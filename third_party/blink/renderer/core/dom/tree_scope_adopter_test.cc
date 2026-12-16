@@ -103,4 +103,25 @@ TEST(TreeScopeAdopterTest, MoveNestedShadowRoots) {
   EXPECT_EQ(middle_shadow.ownerDocument(), target_doc);
 }
 
+TEST(TreeScopeAdopterTest, MoveUserAgentShadowRootSetsMayContainShadowRoots) {
+  test::TaskEnvironment task_environment;
+  ScopedNullExecutionContext execution_context;
+  auto* source_doc =
+      Document::CreateForTest(execution_context.GetExecutionContext());
+  auto* target_doc =
+      Document::CreateForTest(execution_context.GetExecutionContext());
+
+  Element* host = source_doc->CreateRawElement(html_names::kDivTag);
+  ShadowRoot& ua_shadow = host->EnsureUserAgentShadowRoot();
+  EXPECT_TRUE(source_doc->MayContainShadowRoots());
+  EXPECT_FALSE(target_doc->MayContainShadowRoots());
+
+  TreeScopeAdopter adopter(*host, *target_doc);
+  ASSERT_TRUE(adopter.NeedsScopeChange());
+  adopter.Execute();
+
+  EXPECT_EQ(ua_shadow.ownerDocument(), target_doc);
+  EXPECT_TRUE(target_doc->MayContainShadowRoots());
+}
+
 }  // namespace blink
