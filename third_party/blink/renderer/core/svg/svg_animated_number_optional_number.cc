@@ -33,7 +33,7 @@ SVGAnimatedNumberOptionalNumber::SVGAnimatedNumberOptionalNumber(
               MakeGarbageCollected<SVGNumber>(initial_value),
               MakeGarbageCollected<SVGNumber>(initial_value)),
           CSSPropertyID::kInvalid,
-          static_cast<unsigned>(initial_value)),
+          static_cast<uint32_t>(initial_value)),
       first_number_(
           MakeGarbageCollected<SVGAnimatedNumber>(context_element,
                                                   attribute_name,

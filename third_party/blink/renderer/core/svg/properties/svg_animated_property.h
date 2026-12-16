@@ -104,10 +104,10 @@ class SVGAnimatedPropertyBase : public GarbageCollectedMixin {
                           SVGElement*,
                           const QualifiedName& attribute_name,
                           CSSPropertyID = CSSPropertyID::kInvalid,
-                          unsigned initial_value = 0);
+                          uint32_t initial_value = 0);
 
   static constexpr int kInitialValueStorageBits = 3;
-  unsigned InitialValueStorage() const { return initial_value_storage_; }
+  uint32_t InitialValueStorage() const { return initial_value_storage_; }
 
   template <typename Property, typename Validator, typename... Args>
   SVGParsingError UpdateBaseValueFromAttribute(Property& base_value,
@@ -116,7 +116,7 @@ class SVGAnimatedPropertyBase : public GarbageCollectedMixin {
                                                Args&&... args);
 
  private:
-  enum ContentAttributeState : unsigned {
+  enum ContentAttributeState : uint32_t {
     // The content attribute is not set (hasAttribute(...) === false).
     kNotSet,
 
@@ -143,13 +143,13 @@ class SVGAnimatedPropertyBase : public GarbageCollectedMixin {
   static_assert(kNumberOfAnimatedPropertyTypes <= (1u << 5),
                 "enough bits for AnimatedPropertyType (type_)");
 
-  const unsigned type_ : 5;
-  const unsigned css_property_id_ : kCSSPropertyIDBitLength;
-  const unsigned initial_value_storage_ : kInitialValueStorageBits;
+  const uint32_t type_ : 5;
+  const uint32_t css_property_id_ : kCSSPropertyIDBitLength;
+  const uint32_t initial_value_storage_ : kInitialValueStorageBits;
 
   // Tracks the state of the associated content attribute. See
   // ContentAttributeState above for details.
-  unsigned content_attribute_state_ : 3;
+  uint32_t content_attribute_state_ : 3;
 
   Member<SVGElement> context_element_;
   const raw_ref<const QualifiedName, UnprotectedInRelease | DanglingUntriaged>
@@ -226,7 +226,7 @@ class SVGAnimatedPropertyCommon : public SVGAnimatedPropertyBase {
       const QualifiedName& attribute_name,
       Property* initial_value,
       CSSPropertyID css_property_id = CSSPropertyID::kInvalid,
-      unsigned initial_value_bits = 0)
+      uint32_t initial_value_bits = 0)
       : SVGAnimatedPropertyBase(Property::ClassType(),
                                 context_element,
                                 attribute_name,
@@ -274,7 +274,7 @@ class SVGAnimatedProperty : public SVGAnimatedPropertyCommon<Property> {
                       const QualifiedName& attribute_name,
                       Property* initial_value,
                       CSSPropertyID css_property_id = CSSPropertyID::kInvalid,
-                      unsigned initial_value_bits = 0)
+                      uint32_t initial_value_bits = 0)
       : SVGAnimatedPropertyCommon<Property>(context_element,
                                             attribute_name,
                                             initial_value,
@@ -294,7 +294,7 @@ class SVGAnimatedProperty<Property, TearOffType, void>
                       const QualifiedName& attribute_name,
                       Property* initial_value,
                       CSSPropertyID css_property_id = CSSPropertyID::kInvalid,
-                      unsigned initial_value_bits = 0)
+                      uint32_t initial_value_bits = 0)
       : SVGAnimatedPropertyCommon<Property>(context_element,
                                             attribute_name,
                                             initial_value,

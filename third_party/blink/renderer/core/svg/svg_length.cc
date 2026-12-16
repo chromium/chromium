@@ -121,7 +121,7 @@ SVGLength::SVGLength(Initial initial, SVGLengthMode mode)
     : SVGLength(CreateInitialCSSValue(initial), mode) {}
 
 SVGLength::SVGLength(const CSSValue& value, SVGLengthMode mode)
-    : value_(value), unit_mode_(static_cast<unsigned>(mode)) {
+    : value_(value), unit_mode_(static_cast<uint32_t>(mode)) {
   DCHECK_EQ(UnitMode(), mode);
   DCHECK(AllowedCSSValueForSVGLength(value));
 }
@@ -358,7 +358,7 @@ float SVGLength::CalculateDistance(const SVGPropertyBase* to_value,
   return NoopWillBeInvScaleScalar(distance, length_context.GetZoom());
 }
 
-void SVGLength::SetInitial(unsigned initial_value) {
+void SVGLength::SetInitial(uint32_t initial_value) {
   value_ = CreateInitialCSSValue(static_cast<Initial>(initial_value));
 }
 

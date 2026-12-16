@@ -46,7 +46,7 @@ class SVGAnimatedEnumeration : public SVGAnimatedEnumerationBase {
             context_element,
             attribute_name,
             MakeGarbageCollected<SVGEnumeration>(initial_value),
-            static_cast<unsigned>(initial_value)) {}
+            static_cast<uint32_t>(initial_value)) {}
 
   SVGAnimatedEnumeration(SVGElement* context_element,
                          const QualifiedName& attribute_name,
@@ -55,7 +55,7 @@ class SVGAnimatedEnumeration : public SVGAnimatedEnumerationBase {
             context_element,
             attribute_name,
             initial_value,
-            static_cast<unsigned>(initial_value->EnumValue<Enum>())) {}
+            static_cast<uint32_t>(initial_value->EnumValue<Enum>())) {}
 
   Enum CurrentEnumValue() const {
     return CurrentValue()->template EnumValue<Enum>();

@@ -40,12 +40,12 @@ SVGAnimatedPropertyBase::SVGAnimatedPropertyBase(
     SVGElement* context_element,
     const QualifiedName& attribute_name,
     CSSPropertyID css_property_id,
-    unsigned initial_value)
+    uint32_t initial_value)
     : type_(type),
       // Cast to avoid warnings about unsafe bitfield truncations of the CSS
       // property enum. CSS properties that don't fit in this bitfield are never
       // used here. See static_assert in header.
-      css_property_id_(static_cast<unsigned>(css_property_id)),
+      css_property_id_(static_cast<uint32_t>(css_property_id)),
       initial_value_storage_(initial_value),
       content_attribute_state_(kNotSet),
       context_element_(context_element),

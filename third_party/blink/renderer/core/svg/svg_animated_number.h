@@ -62,7 +62,7 @@ class SVGAnimatedNumber : public ScriptWrappable,
             attribute_name,
             initial_value,
             css_property_id,
-            static_cast<unsigned>(initial_value->Value())),
+            static_cast<uint32_t>(initial_value->Value())),
         parent_number_optional_number_(nullptr) {}
 
   void SynchronizeAttribute() override;

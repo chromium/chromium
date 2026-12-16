@@ -70,7 +70,7 @@ class SVGNumber : public SVGListablePropertyBase {
   static AnimatedPropertyType ClassType() { return kAnimatedNumber; }
   AnimatedPropertyType GetType() const override { return ClassType(); }
 
-  void SetInitial(unsigned value) { SetValue(value); }
+  void SetInitial(uint32_t value) { SetValue(value); }
   static constexpr int kInitialValueBits = 2;
 
  protected:

@@ -52,7 +52,7 @@ class SVGIntegerOptionalInteger final : public SVGPropertyBase {
 
   String ValueAsString() const override;
   SVGParsingError SetValueAsString(const String&);
-  void SetInitial(unsigned);
+  void SetInitial(uint32_t);
   static constexpr int kInitialValueBits = SVGInteger::kInitialValueBits;
 
   bool Add(const SVGPropertyBase*, const SVGElement*) override;

@@ -53,7 +53,7 @@ class SVGAnimatedLength : public ScriptWrappable,
             attribute_name,
             MakeGarbageCollected<SVGLength>(initial_value, mode),
             css_property_id,
-            static_cast<unsigned>(initial_value)) {}
+            static_cast<uint32_t>(initial_value)) {}
 
   SVGParsingError AttributeChanged(const String&) override;
   const CSSValue* CssValue() const final;

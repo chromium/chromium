@@ -55,7 +55,7 @@ class SVGAnimatedEnumerationBase : public ScriptWrappable,
   SVGAnimatedEnumerationBase(SVGElement* context_element,
                              const QualifiedName& attribute_name,
                              SVGEnumeration* initial_value,
-                             unsigned initial_enum_value)
+                             uint32_t initial_enum_value)
       : SVGAnimatedProperty<SVGEnumeration>(context_element,
                                             attribute_name,
                                             initial_value,

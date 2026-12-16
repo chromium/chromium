@@ -68,7 +68,7 @@ class SVGInteger final : public SVGPropertyBase {
   static AnimatedPropertyType ClassType() { return kAnimatedInteger; }
   AnimatedPropertyType GetType() const override { return ClassType(); }
 
-  void SetInitial(unsigned value) { SetValue(static_cast<int>(value)); }
+  void SetInitial(uint32_t value) { SetValue(static_cast<int>(value)); }
   static constexpr int kInitialValueBits = 2;
 
  protected:

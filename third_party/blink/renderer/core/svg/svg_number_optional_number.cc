@@ -74,7 +74,7 @@ SVGParsingError SVGNumberOptionalNumber::SetValueAsString(const String& value) {
   return parse_status;
 }
 
-void SVGNumberOptionalNumber::SetInitial(unsigned value) {
+void SVGNumberOptionalNumber::SetInitial(uint32_t value) {
   // Propagate the value to the split representation.
   first_number_->SetInitial(value);
   second_number_->SetInitial(value);
