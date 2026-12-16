@@ -36,6 +36,13 @@ sed -i '/#define HAVE_SYMLINK 1/{N;d}' ../include/meson-config.h
 # probed on the host, since fcxml.c's libxml2 shim does not map them.
 sed -i '/#define HAVE_XML_GETCURRENTLINENUMBER64 1/{N;d}' ../include/meson-config.h
 echo '#define ENABLE_LIBXML2 1' >>../include/config.h
+# Meson probes posix_memalign() under strict -std=c11 without _GNU_SOURCE, so
+# the probe fails on glibc even though Linux provides posix_memalign(). Keep it
+# enabled so FcStrCopy() returns aligned pointers (see
+# https://crbug.com/559925518).
+if ! grep -q '^#define HAVE_POSIX_MEMALIGN ' ../include/meson-config.h; then
+  echo '#define HAVE_POSIX_MEMALIGN 1' >>../include/config.h
+fi
 
 # In component builds, libthird_party_fontconfig.so must not export the
 # standard Fc* names: GTK loads the system cairo, pango and libfontconfig into
@@ -69,7 +76,10 @@ sed -i '/^#define _FONTCONFIG_H_$/a\
 
 # Update the README.chromium version, revision, and CPE prefix.
 cd "$SCRIPT_DIR"
-VERSION="$(sed -n "s/^ *version: *'\([0-9.]\+\)'.*/\1/p" src/meson.build)"
+# Use the release version from fontconfig.h.in rather than meson.build, which
+# upstream bumps on main ahead of a release.
+VERSION="$(sed -n 's/^#define FC_\(MAJOR\|MINOR\|REVISION\) *\([0-9]\+\).*/\2/p' \
+  src/fontconfig/fontconfig.h.in | paste -sd.)"
 CPE="cpe:\/a:fontconfig_project:fontconfig:$VERSION"
 sed -i "s/^Version: .*/Version: $VERSION/" README.chromium
 sed -i "s/^Revision: .*/Revision: $REVISION/" README.chromium

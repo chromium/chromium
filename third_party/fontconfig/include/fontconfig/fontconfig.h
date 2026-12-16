@@ -888,6 +888,21 @@ FcFontSort (FcConfig   *config,
 FcPublic void
 FcFontSetSortDestroy (FcFontSet *fs);
 
+typedef struct _FcSortedFontSet FcSortedFontSet;
+
+FcPublic FcSortedFontSet *
+FcSortedFontSetCreate (FcConfig   *config,
+                       FcFontSet **sets,
+                       int         nsets,
+                       FcPattern  *p);
+
+FcPublic void
+FcSortedFontSetDestroy (FcSortedFontSet *sset);
+
+FcPublic FcPattern *
+FcSortedFontSetMatch (FcSortedFontSet *sset,
+                      int              pos);
+
 /* fcindex.c */
 FcPublic unsigned int
 FcIndexerQueryAll (const FcChar8 *file,
