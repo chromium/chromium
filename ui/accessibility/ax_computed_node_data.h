@@ -14,6 +14,7 @@
 #include "base/memory/raw_ptr.h"
 #include "ui/accessibility/ax_enums.mojom-forward.h"
 #include "ui/accessibility/ax_export.h"
+#include "ui/accessibility/ax_hypertext.h"
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/accessibility/ax_node_id_forward.h"
 
@@ -100,6 +101,12 @@ class AX_EXPORT AXComputedNodeData final {
   int GetOrComputeTextContentLengthUTF8() const;
   int GetOrComputeTextContentLengthUTF16() const;
 
+  // Recomputes the hypertext for the associated node and returns a reference to
+  // it. Must only be called when the associated node is neither a leaf nor a
+  // child of a leaf. The returned reference is invalidated on the next
+  // ComputeHypertext() call or when AXNode::ClearComputedNodeData() runs.
+  const AXHypertext& ComputeHypertext() const;
+
  private:
   // Computes and caches the `unignored_index_in_parent_`, `unignored_parent_`,
   // `unignored_child_count_` and `unignored_child_ids_` for the associated
@@ -177,6 +184,7 @@ class AX_EXPORT AXComputedNodeData final {
   // avoid needing to cache the UTF16 representation of the text.
   // TODO(kevers): Remove once alignment is guaranteed.
   mutable std::optional<int32_t> utf16_length_;
+  mutable std::optional<AXHypertext> hypertext_;
 };
 
 }  // namespace ui

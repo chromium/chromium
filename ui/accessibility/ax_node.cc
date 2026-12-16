@@ -5,10 +5,11 @@
 #include "ui/accessibility/ax_node.h"
 
 #include <algorithm>
-#include <string_view>
+#include <map>
 #include <utility>
 
 #include "base/memory/raw_ptr.h"
+#include "base/no_destructor.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -1216,9 +1217,8 @@ std::u16string AXNode::GetNameUTF16() const {
 
 const std::u16string& AXNode::GetHypertext() const {
   CHECK(!tree_->GetTreeUpdateInProgressState(), base::NotFatalUntil::M163);
-  // TODO(nektar): Introduce proper caching of hypertext via
-  // `AXHypertext::needs_update`.
-  hypertext_ = AXHypertext();
+  // TODO(nektar): Introduce proper caching of hypertext; caching is
+  // intentionally left for a follow-up.
 
   // Hypertext is not exposed for descendants of leaf nodes. For such nodes,
   // their text content is equivalent to their hypertext. Otherwise, we would
@@ -1236,48 +1236,24 @@ const std::u16string& AXNode::GetHypertext() const {
   // ++++kGenericContainer "Hell<o>" ignored IsChildOfLeaf=true
   // ++++++kStaticText "Hell<o>" IsChildOfLeaf=true
   // ++++++++kInlineTextBox "Hell<o>" IsChildOfLeaf=true
-
   if (IsLeaf() || IsChildOfLeaf()) {
-    hypertext_.hypertext = GetTextContentUTF16();
-  } else {
-    // Construct the hypertext for this node, which contains the concatenation
-    // of the text content of this node's textual children, and an "object
-    // replacement character" for all the other children.
-    //
-    // Note that the word "hypertext" comes from the IAccessible2 Standard and
-    // has nothing to do with HTML.
-    static constexpr std::u16string_view kEmbeddedObjectCharacterStr(
-        AXNode::kEmbeddedObjectCharacterUTF16);
-    auto first = UnignoredChildrenCrossingTreeBoundaryBegin();
-    for (auto iter = first, end = UnignoredChildrenCrossingTreeBoundaryEnd();
-         iter != end; ++iter) {
-      // Similar to Firefox, we don't expose text nodes in IAccessible2 and ATK
-      // hypertext with the embedded object character. We copy all of their text
-      // instead.
-      if (iter->IsText()) {
-        hypertext_.hypertext += iter->GetTextContentUTF16();
-      } else {
-        int character_offset = static_cast<int>(hypertext_.hypertext.size());
-        const auto [_, inserted] =
-            hypertext_.hypertext_offset_to_hyperlink_child_index.emplace(
-                character_offset, static_cast<int>(std::distance(first, iter)));
-        DCHECK(inserted) << "An embedded object at " << character_offset
-                         << " has already been encountered.";
-        hypertext_.hypertext.append(kEmbeddedObjectCharacterStr);
-      }
-    }
+    return GetTextContentUTF16();
   }
-
-  hypertext_.needs_update = false;
-  return hypertext_.hypertext;
+  return GetComputedNodeData().ComputeHypertext().hypertext;
 }
 
 const std::map<int, int>& AXNode::GetHypertextOffsetToHyperlinkChildIndex()
     const {
-  // TODO(nektar): Introduce proper caching of hypertext via
-  // `AXHypertext::needs_update`.
-  GetHypertext();  // Update `hypertext_` if not up-to-date.
-  return hypertext_.hypertext_offset_to_hyperlink_child_index;
+  CHECK(!tree_->GetTreeUpdateInProgressState(), base::NotFatalUntil::M163);
+  // TODO(nektar): Introduce proper caching of hypertext; caching is
+  // intentionally left for a follow-up.
+  if (IsLeaf() || IsChildOfLeaf()) {
+    static const base::NoDestructor<std::map<int, int>> kEmptyMap;
+    return *kEmptyMap;
+  }
+  return GetComputedNodeData()
+      .ComputeHypertext()
+      .hypertext_offset_to_hyperlink_child_index;
 }
 
 const std::string& AXNode::GetTextContentUTF8() const {

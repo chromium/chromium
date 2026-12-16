@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <map>
 #include <memory>
 #include <string>
 #include <utility>
@@ -1676,6 +1677,80 @@ TEST(AXNodeDeathTest, UnignoredSiblingsCheckForTreeUpdate) {
                      base::NotFatalUntil::M163);
   EXPECT_CHECK_DEATH(last_child->GetPreviousUnignoredSibling(),
                      base::NotFatalUntil::M163);
+}
+
+TEST(AXNodeTest, GetHypertextLazyStorageAndClearComputedNodeData) {
+  // ++kRootWebArea(1)
+  // ++++kParagraph(2)
+  // ++++++kStaticText(3) "Hello "
+  // ++++++kLink(4)
+  AXNodeData root;
+  root.id = 1;
+  root.role = ax::mojom::Role::kRootWebArea;
+  root.child_ids = {2};
+
+  AXNodeData paragraph;
+  paragraph.id = 2;
+  paragraph.role = ax::mojom::Role::kParagraph;
+  paragraph.child_ids = {3, 4};
+
+  AXNodeData static_text;
+  static_text.id = 3;
+  static_text.role = ax::mojom::Role::kStaticText;
+  static_text.SetName(u"Hello ");
+
+  AXNodeData link;
+  link.id = 4;
+  link.role = ax::mojom::Role::kLink;
+
+  AXTreeUpdate initial_state;
+  initial_state.root_id = root.id;
+  initial_state.nodes = {root, paragraph, static_text, link};
+  AXTree tree;
+  ASSERT_TRUE(tree.Unserialize(initial_state)) << tree.error();
+
+  AXNode* paragraph_node = tree.GetFromId(2);
+  AXNode* static_text_node = tree.GetFromId(3);
+  ASSERT_NE(nullptr, paragraph_node);
+  ASSERT_NE(nullptr, static_text_node);
+
+  const std::u16string expected_initial =
+      std::u16string(u"Hello ") + AXNode::kEmbeddedObjectCharacterUTF16;
+  EXPECT_EQ(expected_initial, paragraph_node->GetHypertext());
+  const std::map<int, int>& initial_offsets =
+      paragraph_node->GetHypertextOffsetToHyperlinkChildIndex();
+  ASSERT_EQ(1u, initial_offsets.size());
+  EXPECT_EQ(1, initial_offsets.at(6));
+
+  // Leaf nodes expose their text content directly with empty hyperlink offsets.
+  EXPECT_EQ(u"Hello ", static_text_node->GetHypertext());
+  EXPECT_TRUE(
+      static_text_node->GetHypertextOffsetToHyperlinkChildIndex().empty());
+
+  // Clearing computed node data resets lazy hypertext storage cleanly without
+  // changing behavior on subsequent calls.
+  paragraph_node->ClearComputedNodeData();
+  EXPECT_EQ(expected_initial, paragraph_node->GetHypertext());
+  const std::map<int, int>& offsets_after_clear =
+      paragraph_node->GetHypertextOffsetToHyperlinkChildIndex();
+  ASSERT_EQ(1u, offsets_after_clear.size());
+  EXPECT_EQ(1, offsets_after_clear.at(6));
+
+  // Mutating the descendant without clearing `paragraph_node`'s computed node
+  // data is reflected immediately since GetHypertext() recomputes on every
+  // call.
+  AXNodeData updated_text = static_text;
+  updated_text.SetName("Hi ");
+  static_text_node->SetData(updated_text);
+  static_text_node->ClearComputedNodeData();
+
+  const std::u16string expected_after_update =
+      std::u16string(u"Hi ") + AXNode::kEmbeddedObjectCharacterUTF16;
+  EXPECT_EQ(expected_after_update, paragraph_node->GetHypertext());
+  const std::map<int, int>& offsets_after_update =
+      paragraph_node->GetHypertextOffsetToHyperlinkChildIndex();
+  ASSERT_EQ(1u, offsets_after_update.size());
+  EXPECT_EQ(1, offsets_after_update.at(3));
 }
 
 }  // namespace ui

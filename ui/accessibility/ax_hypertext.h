@@ -6,12 +6,9 @@
 #define UI_ACCESSIBILITY_AX_HYPERTEXT_H_
 
 #include <map>
-#include <ostream>
 #include <string>
-#include <vector>
 
 #include "ui/accessibility/ax_export.h"
-#include "ui/accessibility/ax_node_data.h"
 
 namespace ui {
 
@@ -30,12 +27,6 @@ struct AX_EXPORT AXHypertext {
   ~AXHypertext();
   AXHypertext(const AXHypertext& other);
   AXHypertext& operator=(const AXHypertext& other);
-
-  // A flag that should be set if the hypertext information in this struct is
-  // out-of-date and needs to be updated. This flag should always be set upon
-  // construction because constructing this struct doesn't compute the
-  // hypertext.
-  bool needs_update = true;
 
   // Maps an embedded character offset in |hypertext| to an index in the list of
   // unignored children. A hyperlink is defined as any non-textual child.

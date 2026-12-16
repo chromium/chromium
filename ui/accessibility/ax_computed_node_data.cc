@@ -4,6 +4,11 @@
 
 #include "ui/accessibility/ax_computed_node_data.h"
 
+#include <iterator>
+#include <map>
+#include <string_view>
+
+#include "base/check.h"
 #include "base/check_op.h"
 #include "base/i18n/break_iterator.h"
 #include "base/logging.h"
@@ -12,6 +17,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_enums.mojom.h"
+#include "ui/accessibility/ax_hypertext.h"
 #include "ui/accessibility/ax_node.h"
 #include "ui/accessibility/ax_node_position.h"
 #include "ui/accessibility/ax_position.h"
@@ -230,6 +236,43 @@ int AXComputedNodeData::GetOrComputeTextContentLengthUTF16() const {
     utf16_length_ = ComputeTextContentUTF16().length();
   }
   return utf16_length_.value();
+}
+
+const AXHypertext& AXComputedNodeData::ComputeHypertext() const {
+  CHECK(!owner_->IsLeaf() && !owner_->IsChildOfLeaf());
+  // TODO(nektar): Introduce proper caching of hypertext. Caching is
+  // intentionally left for a follow-up; recompute on every call for now.
+  AXHypertext& hypertext = hypertext_.emplace();
+
+  // Construct the hypertext for this node, which contains the concatenation
+  // of the text content of this node's textual children, and an "object
+  // replacement character" for all the other children.
+  //
+  // Note that the word "hypertext" comes from the IAccessible2 Standard and
+  // has nothing to do with HTML.
+  static constexpr std::u16string_view kEmbeddedObjectCharacterStr(
+      AXNode::kEmbeddedObjectCharacterUTF16);
+  auto first = owner_->UnignoredChildrenCrossingTreeBoundaryBegin();
+  for (auto iter = first,
+            end = owner_->UnignoredChildrenCrossingTreeBoundaryEnd();
+       iter != end; ++iter) {
+    // Similar to Firefox, we don't expose text nodes in IAccessible2 and ATK
+    // hypertext with the embedded object character. We copy all of their text
+    // instead.
+    if (iter->IsText()) {
+      hypertext.hypertext += iter->GetTextContentUTF16();
+    } else {
+      int character_offset = static_cast<int>(hypertext.hypertext.size());
+      const auto [_, inserted] =
+          hypertext.hypertext_offset_to_hyperlink_child_index.emplace(
+              character_offset, static_cast<int>(std::distance(first, iter)));
+      CHECK(inserted) << "An embedded object at " << character_offset
+                      << " has already been encountered.";
+      hypertext.hypertext.append(kEmbeddedObjectCharacterStr);
+    }
+  }
+
+  return hypertext;
 }
 
 bool AXComputedNodeData::CanInferNameAttribute() const {
