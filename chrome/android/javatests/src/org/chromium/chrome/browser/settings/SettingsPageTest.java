@@ -62,6 +62,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.espresso.Espresso;
 import androidx.test.espresso.intent.Intents;
 import androidx.test.espresso.matcher.BoundedMatcher;
+import androidx.test.filters.LargeTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.runner.lifecycle.Stage;
 
@@ -82,7 +83,10 @@ import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.MinAndroidSdkLevel;
+import org.chromium.base.test.util.RequiresRestart;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.base.test.util.TestAnimations.EnableAnimations;
 import org.chromium.chrome.R;
@@ -96,6 +100,8 @@ import org.chromium.chrome.browser.native_page.NativePageAssassin;
 import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
 import org.chromium.chrome.browser.night_mode.GlobalNightModeStateProviderHolder;
 import org.chromium.chrome.browser.privacy.settings.PrivacySettings;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.safety_hub.SafetyHubFragment;
 import org.chromium.chrome.browser.settings.search.SearchResultsPreferenceFragment;
 import org.chromium.chrome.browser.tab.Tab;
@@ -104,6 +110,8 @@ import org.chromium.chrome.test.ChromeTabbedActivityTestRule;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ChromeTriggers;
+import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.settings.SettingsFacility;
 import org.chromium.chrome.test.util.ActivityTestUtils;
 import org.chromium.components.browser_ui.settings.EmbeddableSettingsPage;
 import org.chromium.components.browser_ui.site_settings.SiteSettings;
@@ -2116,6 +2124,45 @@ public class SettingsPageTest {
                     var hostFragment = SettingsHostFragment.get(mActivityTestRule.getActivity());
                     return hostFragment != null ? hostFragment.getMainFragment() : null;
                 });
+    }
+
+    @Test
+    @LargeTest
+    @MinAndroidSdkLevel(
+            value = Build.VERSION_CODES.S_V2,
+            reason = "Auto split-screen keeps both windows resumed across recreation")
+    @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    @RequiresRestart("Creates a secondary profile and recreates its window")
+    @DisabledTest(message = "crbug.com/590138463: Loses profile binding on Activity recreation.")
+    public void testSettingsInTabPreservesProfileAcrossRecreation() {
+        mFinishActivity = true;
+        SettingsInTab.setShouldOpenSettingsInTabForTesting(true);
+        WebPageStation firstWindow = mActivityTestRule.startOnBlankPage();
+        Profile firstProfile = firstWindow.getOriginalProfile();
+
+        // Navigate off the NTP so its scoped URL bar doesn't block entering Settings-in-Tab on
+        // tablet/desktop.
+        WebPageStation secondWindow =
+                firstWindow.openNewWindowInNewProfileFast("Secondary").loadAboutBlank();
+        Profile secondProfile = secondWindow.getOriginalProfile();
+        SettingsFacility<MainSettings> settings =
+                ChromeTriggers.invokeCustomMenuActionTo(R.id.preferences_id, secondWindow)
+                        .reach(SettingsFacility.showing(MainSettings.class));
+        assertEquals(secondProfile, settings.getFragment().getProfile());
+
+        // Wait for Window 2's activation to settle before switching back to Window 1.
+        CriteriaHelper.pollUiThread(
+                () -> secondProfile.equals(ProfileManager.getLastUsedRegularProfile()));
+        firstWindow.bringWindowToFront(/* possiblyAlreadyFulfilled= */ true);
+        CriteriaHelper.pollUiThread(
+                () -> firstProfile.equals(ProfileManager.getLastUsedRegularProfile()));
+
+        SettingsFacility<MainSettings> recreated =
+                settings.getHostStation()
+                        .recreateActivityTo()
+                        .reach(SettingsFacility.showing(MainSettings.class).inRecreatedActivity());
+        assertEquals(secondProfile, recreated.getFragment().getProfile());
     }
 
     /**
