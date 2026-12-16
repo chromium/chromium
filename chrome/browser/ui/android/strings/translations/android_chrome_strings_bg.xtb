@@ -422,7 +422,6 @@
 <translation id="2577981599306533385"><ph name="MEMBER_FULL_NAME" /> (<ph name="EMAIL" />) незабавно ще загуби достъп до групата раздели „<ph name="GROUP_NAME" />“ и вече няма да може да взаимодейства с вас в услугите на Google.</translation>
 <translation id="2581165646603367611">Така ще се изчистят „бисквитките“, кешът и другата информация от сайтове, която не е важна за Chrome.</translation>
 <translation id="2587052924345400782">Налице е по-нова версия</translation>
-<translation id="2593272815202181319">Непропорционален</translation>
 <translation id="2604138917550693049">Търсене на изображението с Google Обектив</translation>
 <translation id="2604446170045642109">От настройките можете да изключите тъмната тема за сайтовете.</translation>
 <translation id="2605017215201958293">Слушане на тази страница с AI</translation>
@@ -747,7 +746,6 @@
 <translation id="3908347685661140825"><ph name="TAB_TITLE" /> – избран раздел, чийто звук е спрян</translation>
 <translation id="3911609878849982353">Сортиране от Я до А</translation>
 <translation id="3924911262913579434">Режимът „<ph name="SAFE_BROWSING_MODE" />“ е включен</translation>
-<translation id="3927692899758076493">Безсерифен</translation>
 <translation id="3931947361983910192">последните 4 седмици</translation>
 <translation id="393697183122708255">Не е налице активирано гласово търсене</translation>
 <translation id="3941718885865495207">Долен лист за включване в Chrome Finds</translation>
@@ -782,7 +780,6 @@
 <translation id="4052419222954753986">{NUMBER_OF_TABS,plural, =1{<ph name="TABS_COUNT_ONE" /> стандартен раздел с нова активност в споделените групи раздели}other{<ph name="TABS_COUNT_MANY" /> стандартни раздела с нова активност в споделените групи раздели}}</translation>
 <translation id="405365679581583349">Актуализиране на услугите за Google Play</translation>
 <translation id="405399507749852140">Получаване на сигнали при понижение на цената в който и да е сайт</translation>
-<translation id="4056223980640387499">Сепия</translation>
 <translation id="4062305924942672200">Правна информация</translation>
 <translation id="4072805772816336153">Опитайте отново по-късно</translation>
 <translation id="4084682180776658562">Отметка</translation>

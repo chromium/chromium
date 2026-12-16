@@ -421,7 +421,6 @@ Chrome के अनुभव को बेहतर बनाने के ल�
 <translation id="2577981599306533385"><ph name="MEMBER_FULL_NAME" /> (<ph name="EMAIL" />) के लिए “<ph name="GROUP_NAME" />” टैब ग्रुप का ऐक्सेस तुरंत हटा दिया जाएगा. साथ ही, उनके साथ Google की सेवाओं पर इंटरैक्ट नहीं किया जा सकेगा.</translation>
 <translation id="2581165646603367611">यह साइट की कुकी, कैश और अन्य डेटा निकाल देगा जो Chrome के विचार में महत्वपूर्ण नहीं है.</translation>
 <translation id="2587052924345400782">नया वर्शन उपलब्ध है</translation>
-<translation id="2593272815202181319">मोनोस्पेस</translation>
 <translation id="2604138917550693049">Google Lens से इमेज खोजें</translation>
 <translation id="2604446170045642109">सेटिंग में जाकर, साइटों के लिए गहरे रंग वाली थीम बंद की जा सकती है.</translation>
 <translation id="2605017215201958293">एआई की मदद से, इस पेज का कॉन्टेंट सुनें</translation>
@@ -746,7 +745,6 @@ Chrome के अनुभव को बेहतर बनाने के ल�
 <translation id="3908347685661140825"><ph name="TAB_TITLE" />, चुना गया ऐसा टैब जिसे म्यूट किया गया है</translation>
 <translation id="3911609878849982353">Z से A के क्रम में लगाया जा रहा है</translation>
 <translation id="3924911262913579434"><ph name="SAFE_BROWSING_MODE" /> चालू है</translation>
-<translation id="3927692899758076493">Sans Serif</translation>
 <translation id="3931947361983910192">पिछले 4 सप्ताह</translation>
 <translation id="393697183122708255">कोई चालू बोलकर खोजने की सुविधा उपलब्‍ध नहीं है</translation>
 <translation id="3941718885865495207">Chrome Finds को चालू करने के लिए बॉटम शीट</translation>
@@ -781,7 +779,6 @@ Chrome के अनुभव को बेहतर बनाने के ल�
 <translation id="4052419222954753986">{NUMBER_OF_TABS,plural, =1{शेयर किए गए टैब ग्रुप में नई गतिविधि के साथ <ph name="TABS_COUNT_ONE" /> स्टैंडर्ड टैब}one{शेयर किए गए टैब ग्रुप में नई गतिविधि के साथ <ph name="TABS_COUNT_MANY" /> स्टैंडर्ड टैब}other{शेयर किए गए टैब ग्रुप में नई गतिविधि के साथ <ph name="TABS_COUNT_MANY" /> स्टैंडर्ड टैब}}</translation>
 <translation id="405365679581583349">Google Play services को अपडेट करें</translation>
 <translation id="405399507749852140">किसी भी साइट पर कीमत में कमी होने पर सूचना पाएं</translation>
-<translation id="4056223980640387499">Sepia</translation>
 <translation id="4062305924942672200">कानूनी जानकारी</translation>
 <translation id="4072805772816336153">कुछ समय बाद कोशिश करें</translation>
 <translation id="4084682180776658562">बुकमार्क</translation>

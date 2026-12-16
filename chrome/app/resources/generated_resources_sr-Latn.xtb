@@ -95,6 +95,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1086486568852410168">Pretražite pomoću Google objektiva</translation>
 <translation id="1090126737595388931">Nije pokrenuta nijedna pozadinska aplikacija</translation>
 <translation id="109038914521989341">Unesite razlog za kopiranje ovih podataka:</translation>
+<translation id="1092336815781089546">Isključite da biste prebacili stranicu na Fokus</translation>
 <translation id="1094158807129647987">Upitajte o: <ph name="SELECTION" /></translation>
 <translation id="1095879482467973146">Google menadžer lozinki na vebu</translation>
 <translation id="1097016918605049747">Prevođenje ove stranice nije uspelo</translation>
@@ -1915,6 +1916,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3088052000289932193">Sajt koristi MIDI</translation>
 <translation id="3088325635286126843">&amp;Preimenuj...</translation>
 <translation id="3089137131053189723">Pretraga je obrisana</translation>
+<translation id="3089311951553368322">Promocija je odbačena</translation>
 <translation id="3093714882666365141">Ne dozvoljavaj sajtovima da instaliraju obrađivače plaćanja</translation>
 <translation id="3094521107841754472">Cena je promenjena iz <ph name="PREVIOUS_PRICE" /> u <ph name="CURRENT_PRICE" />.</translation>
 <translation id="3099754485438181407">Isprobajte novi stil u podešavanjima. Uvek možete da se vratite na klasičan izgled.</translation>
@@ -2608,6 +2610,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3786224729726357296">Izbriši podatke o sajtu i dozvole za <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Statični red</translation>
 <translation id="3787434344076711519">Čeka se prevod</translation>
+<translation id="378881628763859478">Sledeći sastanak je sutra u <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">SharePoint i OneDrive fajlovi</translation>
 <translation id="3789493399245366422">preko celog ekrana, ceo ekran, uvećaj, stapajući režim, sakrij traku s alatkama, prezentacija, F11</translation>
 <translation id="3789841737615482174">Instaliraj</translation>
@@ -2889,6 +2892,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Podešavanja su sačuvana. Sinhronizacija je počela.</translation>
+<translation id="4090539374356483788">Nema sastanaka danas</translation>
 <translation id="4091346685368677743">Deli sa sistemskim zvukom. Zvuk na ovom uređaju će biti isključen da bi se sprečilo stvaranje eha.</translation>
 <translation id="4092709865241032354">Da biste pomogli Google menadžeru lozinki da čuva informacije o prijavljivanju, dodajte korisničko ime za ovaj sajt</translation>
 <translation id="4093955363990068916">Lokalna datoteka:</translation>
@@ -2928,6 +2932,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="4135370802895537423">Otvori link u desnom prikazu</translation>
 <translation id="4137923333452716643">Istaknite tekst za koji želite da se otvara u režimu čitanja</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> – HID uređaj je povezan</translation>
+<translation id="4142827529465076053">Zadržano: <ph name="PRESET_NAME" /></translation>
 <translation id="4146026355784316281">Uvek otvaraj pomoću sistemskog prikazivača</translation>
 <translation id="4148957013307229264">Instaliranje...</translation>
 <translation id="4150201353443180367">Ekran</translation>
@@ -4022,6 +4027,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="5357010010552553606">Nije im dozvoljeno da automatski uđu u režim celog ekrana</translation>
 <translation id="5359910752122114278">1 rezultat</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> kartica</translation>
+<translation id="5361178654165527562">Sastanci za narednih 7 dana prikazuju se ovde</translation>
 <translation id="5362741141255528695">Izaberite datoteku privatnog ključa.</translation>
 <translation id="536278396489099088">Status i izveštaji sistema ChromeOS</translation>
 <translation id="5362916924854054326">Ne prikazuj SharePoint i OneDrive fajlove</translation>
@@ -4503,6 +4509,7 @@ Vodite računa da ne otkrijete nikakve osetljive informacije.</translation>
   Javni eksponent (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bit(ov)a):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Dozvoli čuvanje podataka</translation>
+<translation id="5915683862610989323">Zakaži za kasnije</translation>
 <translation id="5916664084637901428">Uključeno</translation>
 <translation id="59174027418879706">Omogućeno</translation>
 <translation id="5922493635960054020">Blokiraj pristup optimizatoru JavaScript-a na sajtovima koje prvi put posećujem. Zahteva Bezbedno pregledanje</translation>
@@ -5632,6 +5639,7 @@ Imate još # ugroženih lozinki. Google menadžer lozinki preporučuje da odmah 
 <translation id="71200494435060621">Pridružite se kao <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Pametne crte</translation>
 <translation id="7123030151043029868">Dozvoljeno im je da automatski preuzimaju više fajlova</translation>
+<translation id="7123552243137865079">Sastanci za danas i sutra prikazuju se ovde</translation>
 <translation id="7124712201233930202">Smernice organizacije nisu ispoštovane</translation>
 <translation id="7125576351373654452">Prijavite se da biste preuzeli dodatke i drugo na svim uređajima</translation>
 <translation id="7127980134843952133">Istorija preuzimanja</translation>
@@ -6015,6 +6023,7 @@ Imate još # ugroženih lozinki. Google menadžer lozinki preporučuje da odmah 
 <translation id="7517292544534877198">Koristite Google podrazumevano šifrovanje za lozinke na Google nalogu</translation>
 <translation id="7517959947270534934">Član porodice trenutno ne može da prima lozinke. Zatražite mu da ažurira Chrome i sinhronizuje lozinke.</translation>
 <translation id="7518079994230200553">Ova opcija trenutno nije dostupna.</translation>
+<translation id="7518369641379048523">Prešli ste na vertikalne kartice</translation>
 <translation id="752021853309481824">Da bi vam sačuvane informacije i drugi sadržaj bili dostupni na svim uređajima, prijavite se kao <ph name="EMAIL" /></translation>
 <translation id="752098910262610337">Prikaži prečice</translation>
 <translation id="7521805955117875767">Traka sa obeleživačima je skrivena jer je niste skoro koristili</translation>
@@ -6460,6 +6469,7 @@ Datoteka ključa: <ph name="KEY_FILE" />
 <translation id="803639495237134713">Prilagodi tastersku prečicu</translation>
 <translation id="8036504271468642248">Prethodna rečenica</translation>
 <translation id="8037117027592400564">Čitanje svog teksta izgovorenog pomoću sintetizovanog govora</translation>
+<translation id="8037262207035689217">Prešli ste na <ph name="PRESET_NAME" /></translation>
 <translation id="8037357227543935929">Pitaj (podrazumevano)</translation>
 <translation id="803771048473350947">Datoteka</translation>
 <translation id="8037801708772278989">Provereno malopre</translation>
@@ -6576,6 +6586,7 @@ Datoteka ključa: <ph name="KEY_FILE" />
 <translation id="8160775796528709999">Omogućite titl uživo u podešavanjima da biste preuzimali titl za audio i video</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> – <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Nastavi pregledanje</translation>
+<translation id="8162119658466024976">Sledeći sastanak je: <ph name="DAY" /> u <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Premesti karticu u nov prozor}one{Premesti kartice u nov prozor}few{Premesti kartice u nov prozor}other{Premesti kartice u nov prozor}}</translation>
 <translation id="8163152278172770963">Ne dozvoljavajte sajtovima da automatski ulaze u sliku u slici</translation>
 <translation id="8163708146810922598">najstarije</translation>

@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">סגירת הכרטיס.</translation>
 <translation id="4861953997778766866">כולם יכולים לבצע שינויים בקבוצות הכרטיסיות ששיתפת</translation>
 <translation id="4871719318659334896">סגירת הקבוצה</translation>
+<translation id="4873349390401707819">צריך להוסיף כרטיסיות לחיפוש</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{שחזור ופתיחה של קבוצת הכרטיסיות <ph name="TITLE_OF_GROUP" /> שמכילה כרטיסייה אחת (<ph name="TABS_COUNT_ONE" />), בצבע <ph name="COLOR_NAME" />.}one{שחזור ופתיחה של קבוצת הכרטיסיות <ph name="TITLE_OF_GROUP" /> שמכילה <ph name="TABS_COUNT_MANY" /> כרטיסיות, בצבע <ph name="COLOR_NAME" />.}two{שחזור ופתיחה של קבוצת הכרטיסיות <ph name="TITLE_OF_GROUP" /> שמכילה <ph name="TABS_COUNT_MANY" /> כרטיסיות, בצבע <ph name="COLOR_NAME" />.}other{שחזור ופתיחה של קבוצת הכרטיסיות <ph name="TITLE_OF_GROUP" /> שמכילה <ph name="TABS_COUNT_MANY" /> כרטיסיות, בצבע <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">פתיחה</translation>
 <translation id="4894777338623123366">שיתוף מסך הכרטיסייה</translation>

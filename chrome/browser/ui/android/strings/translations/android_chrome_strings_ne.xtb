@@ -422,7 +422,6 @@ Chrome मा तपाईंलाई अझ राम्रो ब्राउ
 <translation id="2577981599306533385"><ph name="MEMBER_FULL_NAME" /> (<ph name="EMAIL" />) तत्कालै <ph name="GROUP_NAME" /> ट्याब समूहको एक्सेस गुमाउनु हुने छ र अब Google का विभिन्न सेवाहरूमार्फत तपाईंसँग अन्तर्क्रिया गर्न सक्नु हुने छैन।</translation>
 <translation id="2581165646603367611">यसले कुकी, क्यास र साइटहरूको Chrome लाई महत्वपूर्ण नलाग्ने अन्य डेटा हटाउने छ।</translation>
 <translation id="2587052924345400782">नयाँ संस्करण उपलब्ध छ</translation>
-<translation id="2593272815202181319">मोनोस्पेस</translation>
 <translation id="2604138917550693049">Google लेन्समार्फत फोटो खोज्नुहोस्</translation>
 <translation id="2604446170045642109">तपाईं सेटिङमा गई साइटहरूका हकमा अँध्यारो थिम अफ गर्न सक्नुहुन्छ।</translation>
 <translation id="2605017215201958293">AI प्रयोग गरी यो पेजमा भएको कन्टेन्ट सुन्नुहोस्</translation>
@@ -747,7 +746,6 @@ Chrome मा तपाईंलाई अझ राम्रो ब्राउ
 <translation id="3908347685661140825"><ph name="TAB_TITLE" />, चयन गरिएको म्युट गरिएको ट्याब</translation>
 <translation id="3911609878849982353">Z देखि A को क्रममा क्रमबद्ध गर्नुहोस्</translation>
 <translation id="3924911262913579434">'<ph name="SAFE_BROWSING_MODE" />' अन छ</translation>
-<translation id="3927692899758076493">स्यान्स सेरिफ</translation>
 <translation id="3931947361983910192">पछिल्लो ४ हप्ता</translation>
 <translation id="393697183122708255">कुनैपनि सक्षम गरिएको आवाज खोजी उपलब्ध छैन</translation>
 <translation id="3941718885865495207">Chrome Finds अन गर्ने विकल्पको पुछारको पाना</translation>
@@ -782,7 +780,6 @@ Chrome मा तपाईंलाई अझ राम्रो ब्राउ
 <translation id="4052419222954753986">{NUMBER_OF_TABS,plural, =1{सेयर गरिएका ट्याब समूहमा नयाँ गतिविधि भएको <ph name="TABS_COUNT_ONE" /> सामान्य ट्याब}other{सेयर गरिएका ट्याब समूहमा नयाँ गतिविधि भएको <ph name="TABS_COUNT_MANY" /> वटा सामान्य ट्याब}}</translation>
 <translation id="405365679581583349">Google Play services अपडेट गर्नुहोस्</translation>
 <translation id="405399507749852140">कुनै साइटमा मूल्य घटेका खण्डमा अलर्ट प्राप्त गर्नुहोस्</translation>
-<translation id="4056223980640387499">सेपिया</translation>
 <translation id="4062305924942672200">कानूनी जानकारी</translation>
 <translation id="4072805772816336153">पछि फेरि प्रयास गर्नुहोस्</translation>
 <translation id="4084682180776658562">बुकमार्क</translation>

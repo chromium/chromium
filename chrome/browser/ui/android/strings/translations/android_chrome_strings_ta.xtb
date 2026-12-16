@@ -422,7 +422,6 @@
 <translation id="2577981599306533385">“<ph name="GROUP_NAME" />” பக்கக் குழுவிற்கான இணைப்பை <ph name="MEMBER_FULL_NAME" /> (<ph name="EMAIL" />) உடனே இழப்பார். அத்துடன், Google சேவைகளில் உங்களை இனி அவர் தொடர்புகொள்ள முடியாது.</translation>
 <translation id="2581165646603367611">முக்கியமில்லை என்று Chrome கருதும் குக்கீகள், தற்காலிகச் சேமிப்பு, தளங்களின் பிற தரவு ஆகியவற்றை இது அழிக்கும்.</translation>
 <translation id="2587052924345400782">புதிய பதிப்பு உள்ளது</translation>
-<translation id="2593272815202181319">மோனோஸ்பேஸ்</translation>
 <translation id="2604138917550693049">Google Lens மூலம் படத்தைத் தேடு</translation>
 <translation id="2604446170045642109">தளங்களுக்கான டார்க் தீமினை அமைப்புகளுக்குச் சென்று முடக்கலாம்.</translation>
 <translation id="2605017215201958293">இந்தப் பக்கத்தை AI படித்துக் காட்டும்</translation>
@@ -747,7 +746,6 @@
 <translation id="3908347685661140825"><ph name="TAB_TITLE" />, தேர்ந்தெடுக்கப்பட்ட ஒலியடக்கப்பட்டுள்ள பக்கம்</translation>
 <translation id="3911609878849982353">Z முதல் A வரை வரிசைப்படுத்துகிறது</translation>
 <translation id="3924911262913579434"><ph name="SAFE_BROWSING_MODE" /> இயக்கத்தில் உள்ளது</translation>
-<translation id="3927692899758076493">Sans Serif</translation>
 <translation id="3931947361983910192">கடந்த 4 வாரங்கள்</translation>
 <translation id="393697183122708255">குரல் தேடல் இயக்கப்படவில்லை</translation>
 <translation id="3941718885865495207">Chrome பரிந்துரைக்கான ஒப்புதல் கீழ்ப்புறச் சீட்டு</translation>
@@ -782,7 +780,6 @@
 <translation id="4052419222954753986">{NUMBER_OF_TABS,plural, =1{பகிர்ந்த பக்கக் குழுக்களில் புதிய செயல்பாட்டுடன் உள்ள <ph name="TABS_COUNT_ONE" /> வழக்கமான பக்கம்}other{பகிர்ந்த பக்கக் குழுக்களில் புதிய செயல்பாட்டுடன் உள்ள <ph name="TABS_COUNT_MANY" /> வழக்கமான பக்கங்கள்}}</translation>
 <translation id="405365679581583349">Google Play சேவைகளைப் புதுப்பியுங்கள்</translation>
 <translation id="405399507749852140">எந்தத் தளத்திலாவது விலை குறைந்தால் அதுகுறித்து அறிவிப்பைப் பெறுவீர்கள்</translation>
-<translation id="4056223980640387499">செபியா</translation>
 <translation id="4062305924942672200">சட்டப்பூர்வத் தகவல்</translation>
 <translation id="4072805772816336153">பிறகு முயலவும்</translation>
 <translation id="4084682180776658562">புக்மார்க்</translation>

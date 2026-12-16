@@ -422,7 +422,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="2577981599306533385"><ph name="MEMBER_FULL_NAME" />（<ph name="EMAIL" />）さんは直ちに「<ph name="GROUP_NAME" />」タブグループにアクセスできなくなり、Google サービスであなたとやり取りできなくなります。</translation>
 <translation id="2581165646603367611">Chrome で重要度が低いと判断されるサイトの Cookie やキャッシュなどのデータを削除します。</translation>
 <translation id="2587052924345400782">新しいバージョンをご利用いただけます</translation>
-<translation id="2593272815202181319">等幅</translation>
 <translation id="2604138917550693049">Google レンズで画像を検索</translation>
 <translation id="2604446170045642109">このサイトのダークモードを設定でオフにできます。</translation>
 <translation id="2605017215201958293">AI でこのページを読み上げます</translation>
@@ -747,7 +746,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="3908347685661140825"><ph name="TAB_TITLE" />、選択されたミュート中のタブ</translation>
 <translation id="3911609878849982353">降順で並べ替え</translation>
 <translation id="3924911262913579434"><ph name="SAFE_BROWSING_MODE" />: オン</translation>
-<translation id="3927692899758076493">Sans Serif</translation>
 <translation id="3931947361983910192">過去 4 週間</translation>
 <translation id="393697183122708255">有効な音声検索がありません</translation>
 <translation id="3941718885865495207">Chrome Finds のオプトイン メッセージのボトムシート</translation>
@@ -782,7 +780,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="4052419222954753986">{NUMBER_OF_TABS,plural, =1{新しいアクティビティがある共有タブグループの <ph name="TABS_COUNT_ONE" /> 個の標準のタブ}other{新しいアクティビティがある共有タブグループの <ph name="TABS_COUNT_MANY" /> 個の標準のタブ}}</translation>
 <translation id="405365679581583349">Google Play 開発者サービスの更新</translation>
 <translation id="405399507749852140">値下げしたサイトがある場合に通知します</translation>
-<translation id="4056223980640387499">セピア</translation>
 <translation id="4062305924942672200">法的情報</translation>
 <translation id="4072805772816336153">しばらくしてからもう一度お試しください</translation>
 <translation id="4084682180776658562">ブックマーク</translation>

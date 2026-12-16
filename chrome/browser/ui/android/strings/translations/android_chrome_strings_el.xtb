@@ -422,7 +422,6 @@
 <translation id="2577981599306533385">Ο χρήστης <ph name="MEMBER_FULL_NAME" /> (<ph name="EMAIL" />) θα χάσει αμέσως την πρόσβαση στην ομάδα καρτελών <ph name="GROUP_NAME" /> και δεν θα έχει πλέον τη δυνατότητα να αλληλεπιδράσει μαζί σας στις υπηρεσίες Google.</translation>
 <translation id="2581165646603367611">Αυτό θα διαγράψει τα cookie, την κρυφή μνήμη και άλλα δεδομένα ιστοτόπων που το Chrome θεωρεί ότι δεν είναι σημαντικά.</translation>
 <translation id="2587052924345400782">Διατίθεται νεότερη έκδοση</translation>
-<translation id="2593272815202181319">Monospace</translation>
 <translation id="2604138917550693049">Αναζήτηση εικόνας με το Google Lens</translation>
 <translation id="2604446170045642109">Μπορείτε να απενεργοποιήσετε το σκούρο θέμα για ιστοτόπους στις ρυθμίσεις σας.</translation>
 <translation id="2605017215201958293">Ακρόαση αυτής της σελίδας με AI</translation>
@@ -747,7 +746,6 @@
 <translation id="3908347685661140825"><ph name="TAB_TITLE" />, Επιλεγμένη καρτέλα σε σίγαση</translation>
 <translation id="3911609878849982353">Ταξινόμηση από το Ω έως το A</translation>
 <translation id="3924911262913579434">Η λειτουργία <ph name="SAFE_BROWSING_MODE" /> είναι ενεργή.</translation>
-<translation id="3927692899758076493">Sans Serif</translation>
 <translation id="3931947361983910192">τελευταίες 4 εβδομάδες</translation>
 <translation id="393697183122708255">Δεν έχει ενεργοποιηθεί φωνητ. αναζήτηση</translation>
 <translation id="3941718885865495207">Φύλλο κάτω μέρους για δήλωση συμμετοχής στα Ευρήματα Chrome</translation>
@@ -782,7 +780,6 @@
 <translation id="4052419222954753986">{NUMBER_OF_TABS,plural, =1{<ph name="TABS_COUNT_ONE" /> τυπική καρτέλα με νέα δραστηριότητα σε ομάδες κοινόχρηστων καρτελών}other{<ph name="TABS_COUNT_MANY" /> τυπικές καρτέλες με νέα δραστηριότητα σε ομάδες κοινόχρηστων καρτελών}}</translation>
 <translation id="405365679581583349">Ενημέρωση των υπηρεσιών Google Play</translation>
 <translation id="405399507749852140">Λάβετε ειδοποιήσεις σε περίπτωση πτώσης τιμής σε οποιονδήποτε ιστότοπο</translation>
-<translation id="4056223980640387499">Σέπια</translation>
 <translation id="4062305924942672200">Νομικές πληροφορίες</translation>
 <translation id="4072805772816336153">Δοκιμάστε ξανά αργότερα</translation>
 <translation id="4084682180776658562">Σελιδοδείκτης</translation>

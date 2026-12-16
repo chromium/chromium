@@ -2608,6 +2608,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="3786224729726357296">Eliminar permisos e datos do sitio <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Liña estática</translation>
 <translation id="3787434344076711519">Esperando pola tradución</translation>
+<translation id="378881628763859478">A túa próxima reunión é mañá á seguinte hora: <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">Ficheiros de SharePoint e OneDrive</translation>
 <translation id="3789493399245366422">pantalla completa, maximizar, envolvente, ocultar barra de ferramentas, presentación, F11</translation>
 <translation id="3789841737615482174">Instalar</translation>
@@ -2889,6 +2890,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Gardouse a configuración e iniciouse a sincronización.</translation>
+<translation id="4090539374356483788">Hoxe non hai ningunha reunión</translation>
 <translation id="4091346685368677743">Compartir co audio do sistema. Este dispositivo silenciarase para evitar que se acople o son.</translation>
 <translation id="4092709865241032354">Para axudar ao xestor de contrasinais de Google a gardar a túa información de inicio de sesión, engade o teu nome de usuario para este sitio</translation>
 <translation id="4093955363990068916">Ficheiro local:</translation>
@@ -4023,6 +4025,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="5357010010552553606">Permiso denegado para acceder ao modo de pantalla completa automaticamente</translation>
 <translation id="5359910752122114278">1 resultado</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> pestana</translation>
+<translation id="5361178654165527562">As reunións dos próximos 7 días mostraranse aquí</translation>
 <translation id="5362741141255528695">Seleccionar ficheiro de clave privada.</translation>
 <translation id="536278396489099088">Estado do sistema e informes de ChromeOS</translation>
 <translation id="5362916924854054326">Non mostrar ficheiros de SharePoint e OneDrive</translation>
@@ -5624,6 +5627,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="71200494435060621">Uniraste como <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Trazos intelixentes</translation>
 <translation id="7123030151043029868">Permiso concedido para descargar automaticamente varios ficheiros</translation>
+<translation id="7123552243137865079">As reunións de hoxe e mañá mostraranse aquí</translation>
 <translation id="7124712201233930202">Non se cumpren as políticas da túa organización</translation>
 <translation id="7125576351373654452">Inicia sesión para acceder ás extensións e máis cousas de todos os teus dispositivos</translation>
 <translation id="7127980134843952133">Historial de descargas</translation>
@@ -6568,6 +6572,7 @@ Mantén o ficheiro de clave nun lugar seguro, xa que o precisarás para crear no
 <translation id="8160775796528709999">Obtén subtítulos para o contido de audio e de vídeo activando a función Subtítulos instantáneos en Configuración</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> (<ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" />)</translation>
 <translation id="8161095570253161196">Retomar navegación</translation>
+<translation id="8162119658466024976">A túa próxima reunión é o <ph name="DAY" />, á seguinte hora: <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Mover pestana a unha ventá nova}other{Mover pestanas a unha ventá nova}}</translation>
 <translation id="8163152278172770963">Os sitios non poden acceder ao modo de pantalla superposta automaticamente</translation>
 <translation id="8163708146810922598">maior antigüidade</translation>

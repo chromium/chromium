@@ -421,7 +421,6 @@
 <translation id="2577981599306533385"><ph name="MEMBER_FULL_NAME" /> (<ph name="EMAIL" />) သည် “<ph name="GROUP_NAME" />” တဘ်အုပ်စုသုံးခွင့်ကို ချက်ချင်းဆုံးရှုံးမည်ဖြစ်ပြီး Google ဝန်ဆောင်မှုများတွင် သင်နှင့်ပြန်လှန်တုံ့ပြန်နိုင်တော့မည် မဟုတ်ပါ။</translation>
 <translation id="2581165646603367611">၎င်းသည် Chrome က အရေးကြီးသည်ဟု မယူဆသည့် ကွတ်ကီးများ၊ ယာယီမှတ်ဉာဏ်များနှင့် ဆိုက်များ၏ အခြားဒေတာများကို ရှင်းလင်းလိုက်ပါမည်။</translation>
 <translation id="2587052924345400782">ပိုသစ်သော ဗားရှင်း ရှိပါသည်</translation>
-<translation id="2593272815202181319">Monospace</translation>
 <translation id="2604138917550693049">Google Lens ဖြင့် ပုံရှာဖွေခြင်း</translation>
 <translation id="2604446170045642109">ဆက်တင်တွင် ဝဘ်ဆိုက်များအတွက် အမှောင်နောက်ခံကို ပိတ်နိုင်သည်။</translation>
 <translation id="2605017215201958293">AI သုံး၍ ဤစာမျက်နှာကို နားထောင်ပါ</translation>
@@ -746,7 +745,6 @@
 <translation id="3908347685661140825"><ph name="TAB_TITLE" />၊ ရွေးထားသည့် အသံပိတ်ထားသောတဘ်</translation>
 <translation id="3911609878849982353">Z မှ A သို့ စီနေသည်</translation>
 <translation id="3924911262913579434"><ph name="SAFE_BROWSING_MODE" /> ကို ဖွင့်ထားသည်</translation>
-<translation id="3927692899758076493">Sans Serif</translation>
 <translation id="3931947361983910192">နောက်ဆုံး ၄ ပတ်</translation>
 <translation id="393697183122708255">အသံဖြင့် ရှာဖွေနိုင်ခြင်းအား ဖွင့်မထားပါ</translation>
 <translation id="3941718885865495207">‘Chrome တွေ့ရှိမှုများ’ ရယူခြင်း အောက်ခြေအပိုဆောင်း စာမျက်နှာ</translation>
@@ -781,7 +779,6 @@
 <translation id="4052419222954753986">{NUMBER_OF_TABS,plural, =1{မျှဝေထားသော တဘ်အုပ်စုများရှိ လုပ်ဆောင်ချက်အသစ်ပါသည့် ပုံမှန်တဘ် <ph name="TABS_COUNT_ONE" /> ခု}other{မျှဝေထားသော တဘ်အုပ်စုများရှိ လုပ်ဆောင်ချက်အသစ်ပါသည့် ပုံမှန်တဘ် <ph name="TABS_COUNT_MANY" /> ခု}}</translation>
 <translation id="405365679581583349">Google Play ဝန်ဆောင်မှုများကို အပ်ဒိတ်လုပ်ပါ</translation>
 <translation id="405399507749852140">ဝဘ်ဆိုက်တစ်ခုခုတွင် ဈေးကျသွားပါက သတိပေးချက်များ ရယူနိုင်သည်</translation>
-<translation id="4056223980640387499">Sepia</translation>
 <translation id="4062305924942672200">တရားဝင် သိသင့်စရာများ</translation>
 <translation id="4072805772816336153">နောက်မှ ထပ်စမ်းကြည့်ပါ</translation>
 <translation id="4084682180776658562">စာညှပ်</translation>

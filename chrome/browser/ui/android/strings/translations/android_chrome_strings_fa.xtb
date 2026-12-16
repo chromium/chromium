@@ -422,7 +422,6 @@
 <translation id="2577981599306533385">‏دسترسی <ph name="MEMBER_FULL_NAME" />‏ (<ph name="EMAIL" />) به گروه زبانه «<ph name="GROUP_NAME" />» فوراً برداشته می‌شود و او دیگر نمی‌تواند در سرویس‌های Google با شما تعامل داشته باشد.</translation>
 <translation id="2581165646603367611">‏این کار کوکی‌ها، حافظه پنهان و داده‌های دیگر سایت‌ها را که از نظر Chrome مهم نیست پاک می‌کند.</translation>
 <translation id="2587052924345400782">نسخه جدیدتری در دسترس است</translation>
-<translation id="2593272815202181319">قلم‌های با عرض ثابت</translation>
 <translation id="2604138917550693049">‏جستجوی تصویر با «لنز Google»</translation>
 <translation id="2604446170045642109">در تنظیمات، می‌توانید زمینه تاریک را برای سایت‌ها خاموش کنید.</translation>
 <translation id="2605017215201958293">با هوش مصنوعی به این صفحه گوش دهید</translation>
@@ -747,7 +746,6 @@
 <translation id="3908347685661140825">‫<ph name="TAB_TITLE" />، زبانه بی‌صدای انتخابی</translation>
 <translation id="3911609878849982353">ترتیب براساس ی تا الف</translation>
 <translation id="3924911262913579434"><ph name="SAFE_BROWSING_MODE" /> روشن است</translation>
-<translation id="3927692899758076493">Sans Serif</translation>
 <translation id="3931947361983910192">۴ هفته گذشته</translation>
 <translation id="393697183122708255">هیچ جستجوی گفتاری فعالی در دسترس نیست</translation>
 <translation id="3941718885865495207">‏برگ زیرین موافقت کردن با یافته‌های Chrome</translation>
@@ -782,7 +780,6 @@
 <translation id="4052419222954753986">{NUMBER_OF_TABS,plural, =1{‫<ph name="TABS_COUNT_ONE" /> زبانه استاندارد با فعالیت جدید در گروه‌های زبانه هم‌رسانی‌شده}one{‫<ph name="TABS_COUNT_MANY" /> زبانه استاندارد با فعالیت جدید در گروه‌های زبانه هم‌رسانی‌شده}other{‫<ph name="TABS_COUNT_MANY" /> زبانه استاندارد با فعالیت جدید در گروه‌های زبانه هم‌رسانی‌شده}}</translation>
 <translation id="405365679581583349">‏به‌روزرسانی «خدمات Google Play»</translation>
 <translation id="405399507749852140">اگر قیمت در هر سایتی کاهش پیدا کرد، هشدار دریافت می‌کنید</translation>
-<translation id="4056223980640387499">سپیا</translation>
 <translation id="4062305924942672200">اطلاعات حقوقی</translation>
 <translation id="4072805772816336153">بعداً دوباره امتحان کنید</translation>
 <translation id="4084682180776658562">نشانک</translation>

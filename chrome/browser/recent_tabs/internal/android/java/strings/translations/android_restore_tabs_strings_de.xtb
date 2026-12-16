@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">Ausgewählt</translation>
 <translation id="1356944128023012143">Liste synchronisierter Geräte und ausgewählter Tabs von diesen Geräten. Tabs werden beim Schließen des neuen Wiederherstellungsworkflows wiederhergestellt.</translation>
 <translation id="1816430105422765050">Unter diesem Menüpunkt zu anderen synchronisierten Geräten wechseln.</translation>
+<translation id="2279895109976596821">Tabgruppe „<ph name="GROUP_TITLE" />“ auswählen</translation>
 <translation id="2575169127313449202">Du kannst Tabs von dem unten aufgeführten Gerät abrufen</translation>
 <translation id="3575801299326994724">Prüfe die ausgewählten Tabs, die auf dem aktuell ausgewählten Gerät wiederhergestellt werden sollen.</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> Tab, zuletzt aktualisiert: <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> Tabs, zuletzt aktualisiert: <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">Nicht ausgewählt</translation>
 <translation id="8003146088970081079">Wähle das Gerät aus, von dem du Tabs abrufen möchtest</translation>
 <translation id="8019269305087157499">Öffnen von</translation>
+<translation id="8534376667493353823">Bereits geöffnet</translation>
 </translationbundle>

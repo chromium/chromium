@@ -422,7 +422,6 @@ Seule une personne connaissant votre phrase de passe peut lire vos données chif
 <translation id="2577981599306533385"><ph name="MEMBER_FULL_NAME" /> (<ph name="EMAIL" />) perdra immédiatement l'accès au groupe d'onglets « <ph name="GROUP_NAME" /> » et ne pourra plus interagir avec vous dans les services Google.</translation>
 <translation id="2581165646603367611">Cette action entraînera la suppression de tous les témoins, caches et autres données provenant de sites que Chrome estime ne pas être importants.</translation>
 <translation id="2587052924345400782">Version plus récente dispo</translation>
-<translation id="2593272815202181319">Espace simple</translation>
 <translation id="2604138917550693049">Rechercher l'image avec Lentille Google</translation>
 <translation id="2604446170045642109">Vous pouvez désactiver le thème sombre des sites dans vos paramètres.</translation>
 <translation id="2605017215201958293">Écoutez cette page avec l'IA</translation>
@@ -747,7 +746,6 @@ Seule une personne connaissant votre phrase de passe peut lire vos données chif
 <translation id="3908347685661140825"><ph name="TAB_TITLE" />, onglet sélectionné avec son désactivé</translation>
 <translation id="3911609878849982353">Tri par ordre alphabétique inverse</translation>
 <translation id="3924911262913579434">La <ph name="SAFE_BROWSING_MODE" /> est activée</translation>
-<translation id="3927692899758076493">Sans empattement</translation>
 <translation id="3931947361983910192">des 4 dernières semaines</translation>
 <translation id="393697183122708255">Aucune recherche vocale activée</translation>
 <translation id="3941718885865495207">Zone de contenu dans le bas de l'écran concernant l'activation des résultats de Chrome</translation>
@@ -782,7 +780,6 @@ Seule une personne connaissant votre phrase de passe peut lire vos données chif
 <translation id="4052419222954753986">{NUMBER_OF_TABS,plural, =1{<ph name="TABS_COUNT_ONE" /> onglet standard avec nouvelle activité dans les groupes d'onglets partagés}one{<ph name="TABS_COUNT_MANY" /> onglet standard avec nouvelle activité dans les groupes d'onglets partagés}other{<ph name="TABS_COUNT_MANY" /> onglets standards avec nouvelle activité dans les groupes d'onglets partagés}}</translation>
 <translation id="405365679581583349">Mettez à jour les services Google Play</translation>
 <translation id="405399507749852140">Obtenez des alertes si le prix est réduit sur un site</translation>
-<translation id="4056223980640387499">Sépia</translation>
 <translation id="4062305924942672200">Mentions juridiques</translation>
 <translation id="4072805772816336153">Réessayez plus tard</translation>
 <translation id="4084682180776658562">Favoris</translation>

@@ -422,7 +422,6 @@
 <translation id="2577981599306533385">Карыстальнік <ph name="MEMBER_FULL_NAME" /> (<ph name="EMAIL" />) адразу страціць доступ да групы ўкладак "<ph name="GROUP_NAME" />" і больш не зможа ўзаемадзейнічаць з вамі ў сэрвісах Google.</translation>
 <translation id="2581165646603367611">Пры гэтым ачысціцца кэш, будуць выдалены файлы cookie і іншыя даныя сайтаў, якія Chrome не лічыць важнымі.</translation>
 <translation id="2587052924345400782">Даступная навейшая версія</translation>
-<translation id="2593272815202181319">Монашырынны</translation>
 <translation id="2604138917550693049">Шукаць праз Google Аб'ектыў</translation>
 <translation id="2604446170045642109">Цёмную тэму для сайтаў можна адключыць у наладах.</translation>
 <translation id="2605017215201958293">Агучце змесціва на гэтай старонцы з дапамогай AI</translation>
@@ -747,7 +746,6 @@
 <translation id="3908347685661140825"><ph name="TAB_TITLE" />, выбраная ўкладка з выключаным гукам</translation>
 <translation id="3911609878849982353">Адсартавана па алфавіце (ад Я да А)</translation>
 <translation id="3924911262913579434"><ph name="SAFE_BROWSING_MODE" />: уключана</translation>
-<translation id="3927692899758076493">Без засечак</translation>
 <translation id="3931947361983910192">апошнія 4 тыдні</translation>
 <translation id="393697183122708255">Уключаны галасавы пошук недаступны</translation>
 <translation id="3941718885865495207">Ніжні аркуш з прапановай уключыць Chrome Finds</translation>
@@ -782,7 +780,6 @@
 <translation id="4052419222954753986">{NUMBER_OF_TABS,plural, =1{<ph name="TABS_COUNT_ONE" /> стандартная ўкладка з новым дзеяннем у абагуленых групах укладак}one{<ph name="TABS_COUNT_MANY" /> стандартная ўкладка з новым дзеяннем у абагуленых групах укладак}few{<ph name="TABS_COUNT_MANY" /> стандартныя ўкладкі з новым дзеяннем у абагуленых групах укладак}many{<ph name="TABS_COUNT_MANY" /> стандартных укладак з новым дзеяннем у абагуленых групах укладак}other{<ph name="TABS_COUNT_MANY" /> стандартнай укладкі з новым дзеяннем у абагуленых групах укладак}}</translation>
 <translation id="405365679581583349">Абнавіце сэрвісы Google Play</translation>
 <translation id="405399507749852140">Пры зніжэнні цаны на любым з сайтаў вы будзеце атрымліваць абвесткі</translation>
-<translation id="4056223980640387499">Сепія</translation>
 <translation id="4062305924942672200">Юрыдычная інфармацыя</translation>
 <translation id="4072805772816336153">Паўтарыце спробу пазней</translation>
 <translation id="4084682180776658562">Дадаць у закладкі</translation>

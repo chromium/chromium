@@ -859,6 +859,7 @@ Du kannst erst neue Lesezeichen in deinem Konto speichern, wenn du einige gelös
 <translation id="93760716455950538">Chrome OS Flex neu starten</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Tab nicht mehr mit der Google Suche teilen}other{# Tabs nicht mehr mit der Google Suche teilen}}</translation>
 <translation id="945522503751344254">Feedback geben</translation>
+<translation id="977913350136942227">Google Lens schließen</translation>
 <translation id="983803489796659991">Die Installation ist fehlgeschlagen, weil der Update-Server keine Hash-Daten für die Anwendung hat.</translation>
 <translation id="989816563149873169">Mit <ph name="SHORTCUT" /> kann zwischen Chrome-Profilen gewechselt werden</translation>
 </translationbundle>

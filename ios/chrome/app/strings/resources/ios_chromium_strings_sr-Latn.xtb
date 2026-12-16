@@ -93,6 +93,7 @@ Ne možete da sačuvate nove obeleživače na nalogu dok neke ne izbrišete. Ako
 <translation id="2640367368802736659">Savet za Chromium: Pretražujte ono što vidite pomoću Google objektiva</translation>
 <translation id="2650312721222849884">Da biste videli kartice na bilo kojem uređaju na kom koristite Chromium, uključite sinhronizaciju</translation>
 <translation id="2684230048001240293">Podesite Chromium kao podrazumevanu aplikaciju za sinhronizovanje kartica, lozinki i informacija o plaćanju na svim uređajima</translation>
+<translation id="2718579559592158649">Obavljajte zadatke pomoću Chromium automatskog pregledanja</translation>
 <translation id="2730884209570016437">Chromium ne može da koristi kameru zato što je već koristi druga aplikacija</translation>
 <translation id="2798503587425057129">Otvara Chromium listu za čitanje.</translation>
 <translation id="28276745681323897">Možete da <ph name="BEGIN_LINK" />upravljate time koji Chromium podaci se čuvaju<ph name="END_LINK" /> na Google nalogu.
@@ -366,6 +367,7 @@ Samo neko ko ima pristupnu frazu može da čita šifrovane podatke. Pristupna fr
 <translation id="8663480472502753423">Redovno ažuriraju Chromium</translation>
 <translation id="8671588626059602995">Uverite se da se svi linkovi uvek otvaraju u Chromium-u.</translation>
 <translation id="8685813584220679697">Prijavite se na ovaj sajt i u Chromium.</translation>
+<translation id="86879825373524322">Gemini u Chromium-u koristi automatsko pregledanje da bi radio na karticama i pomagao vam da obavljate stvari, poput zakazivanja termina, pravljenja korpi za kupovinu i drugog. Prikazuje svoje korake i pokušava da potvrdi pre nego što preduzme osetljive radnje. U svakom trenutku možete da zaustavite ili preuzmete kontrolu.</translation>
 <translation id="8697693743327341604">Ako izaberete ili zanemarite predlog, Chromium će se prilagoditi tako da vam ubuduće prikazuje relevantnije predloge.</translation>
 <translation id="869832267508702259">Podesite Chromium kao podrazumevani pregledač da biste dobijali Gemini uvide gde god da pregledate</translation>
 <translation id="8698780336333802489">Uvezi u Chromium</translation>

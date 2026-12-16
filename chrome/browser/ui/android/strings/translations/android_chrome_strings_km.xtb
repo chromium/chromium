@@ -298,6 +298,7 @@
 <translation id="2158475082070321257">ចម្លងតំណទៅកាន់អត្ថបទ​ដែលបានរំលេច</translation>
 <translation id="2163089732491971196">ដើម្បីប្រើ និងរក្សាទុកទិន្នន័យ Chrome នៅក្នុងគណនី Google របស់អ្នក សូមបញ្ចូលឃ្លាសម្ងាត់របស់អ្នក</translation>
 <translation id="2164015935042801524">ចុចម៉ៅស៍ខាងស្ដាំត្រង់នេះ ដើម្បីបង្ហាញផ្ទាំងបញ្ឈរ</translation>
+<translation id="216428714472334158">សួរ Gemini អ្វីក៏បាន ឥឡូវនេះពីរបារឧបករណ៍</translation>
 <translation id="2166228530126694506">កំណែ <ph name="VERSION_NUMBER" /></translation>
 <translation id="2172688499998841696">ការពណ៌នាអំពីរូបភាព​ត្រូវបានបិទ</translation>
 <translation id="2172905120685242547">បិទវិនដូឬ?</translation>
@@ -422,7 +423,6 @@
 <translation id="2577981599306533385"><ph name="MEMBER_FULL_NAME" /> (<ph name="EMAIL" />) នឹង​បាត់បង់​សិទ្ធិចូលប្រើ​ក្រុមផ្ទាំង “<ph name="GROUP_NAME" />” ភ្លាមៗ ហើយនឹង​លែងអាច​ធ្វើអន្តរកម្ម​ជាមួយអ្នក​នៅលើ​សេវាកម្ម Google បានទៀត​ហើយ។</translation>
 <translation id="2581165646603367611">វានឹងជម្រះខុកឃី ឃ្លាំងសម្ងាត់ និងទិន្នន័យផ្សេងទៀតនៃគេហទំព័រដែល Chrome គិតថាមិនសំខាន់។</translation>
 <translation id="2587052924345400782">មានផ្តល់ជូនកំណែថ្មី</translation>
-<translation id="2593272815202181319">Monospace</translation>
 <translation id="2604138917550693049">ស្វែងរករូបភាពដោយប្រើ Google Lens</translation>
 <translation id="2604446170045642109">អ្នកអាចបិទ​រចនាប័ទ្ម​ងងឹតសម្រាប់គេហទំព័រនៅក្នុងការកំណត់របស់អ្នក។</translation>
 <translation id="2605017215201958293">ស្ដាប់​ទំព័រនេះ​ដោយប្រើ AI</translation>
@@ -747,7 +747,6 @@
 <translation id="3908347685661140825"><ph name="TAB_TITLE" />, ផ្ទាំង​ដែល​បានបិទ​សំឡេង និងបាន​ជ្រើសរើស</translation>
 <translation id="3911609878849982353">តម្រៀបពីលំដាប់ Z ទៅ A</translation>
 <translation id="3924911262913579434"><ph name="SAFE_BROWSING_MODE" /> ត្រូវបាន​បើក</translation>
-<translation id="3927692899758076493">Sans Serif</translation>
 <translation id="3931947361983910192">4 សប្តាហ៍ចុងក្រោយ</translation>
 <translation id="393697183122708255">គ្មានការគាំទ្រការស្វែងរកដោយសម្លេងទេ</translation>
 <translation id="3941718885865495207">សន្លឹក​ខាងក្រោម​នៃការជ្រើសរើស​ប្រើមុខងារ "Chrome រកឃើញ"</translation>
@@ -782,7 +781,6 @@
 <translation id="4052419222954753986">{NUMBER_OF_TABS,plural, =1{<ph name="TABS_COUNT_ONE" /> ផ្ទាំង​ស្តង់ដារ​ដែលមាន​សកម្មភាពថ្មី​នៅក្នុង​ក្រុមផ្ទាំងរួម}other{<ph name="TABS_COUNT_MANY" /> ផ្ទាំង​ស្តង់ដារ​ដែលមាន​សកម្មភាពថ្មី​នៅក្នុង​ក្រុមផ្ទាំងរួម}}</translation>
 <translation id="405365679581583349">ធ្វើ​បច្ចុប្បន្នភាព​សេវាកម្ម Google Play</translation>
 <translation id="405399507749852140">ទទួលបានការជូនដំណឹង ប្រសិនបើមានការធ្លាក់ថ្លៃនៅលើគេហទំព័រណាមួយ</translation>
-<translation id="4056223980640387499">Sepia</translation>
 <translation id="4062305924942672200">ព័ត៌មានផ្លូវច្បាប់</translation>
 <translation id="4072805772816336153">ព្យាយាមម្តង​ទៀតនៅពេល​ក្រោយ</translation>
 <translation id="4084682180776658562">ចំណាំ</translation>

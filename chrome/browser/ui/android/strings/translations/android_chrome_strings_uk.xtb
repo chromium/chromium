@@ -422,7 +422,6 @@
 <translation id="2577981599306533385"><ph name="MEMBER_FULL_NAME" /> (<ph name="EMAIL" />) відразу втратить доступ до групи вкладок "<ph name="GROUP_NAME" />" і більше не зможе взаємодіяти з вами в сервісах Google.</translation>
 <translation id="2581165646603367611">Буде видалено файли cookie, кеш та інші дані сайтів, які Chrome визначив як неважливі.</translation>
 <translation id="2587052924345400782">Доступна новіша версія</translation>
-<translation id="2593272815202181319">Однакової ширини</translation>
 <translation id="2604138917550693049">Пошук зображень через Google Об’єктив</translation>
 <translation id="2604446170045642109">Ви можете вимкнути темну тему для сайтів у налаштуваннях.</translation>
 <translation id="2605017215201958293">Прослухайте цю сторінку за допомогою ШІ</translation>
@@ -747,7 +746,6 @@
 <translation id="3908347685661140825"><ph name="TAB_TITLE" /> (вибрана вкладка, на якій вимкнено звук)</translation>
 <translation id="3911609878849982353">Сортування від Я до А</translation>
 <translation id="3924911262913579434"><ph name="SAFE_BROWSING_MODE" /> увімкнено</translation>
-<translation id="3927692899758076493">Sans Serif</translation>
 <translation id="3931947361983910192">останні 4 тижні</translation>
 <translation id="393697183122708255">Голосовий пошук вимкнено</translation>
 <translation id="3941718885865495207">Нижній екран "Увімкнути Знахідки в Chrome"</translation>
@@ -782,7 +780,6 @@
 <translation id="4052419222954753986">{NUMBER_OF_TABS,plural, =1{<ph name="TABS_COUNT_ONE" /> стандартна вкладка з новими діями в спільних групах}one{<ph name="TABS_COUNT_MANY" /> стандартна вкладка з новими діями в спільних групах}few{<ph name="TABS_COUNT_MANY" /> стандартні вкладки з новими діями в спільних групах}many{<ph name="TABS_COUNT_MANY" /> стандартних вкладок із новими діями в спільних групах}other{<ph name="TABS_COUNT_MANY" /> стандартної вкладки з новими діями в спільних групах}}</translation>
 <translation id="405365679581583349">Оновіть сервіси Google Play</translation>
 <translation id="405399507749852140">Отримувати сповіщення, коли на якомусь сайті знизиться ціна</translation>
-<translation id="4056223980640387499">Сепія</translation>
 <translation id="4062305924942672200">Правова інформація</translation>
 <translation id="4072805772816336153">Повторіть спробу пізніше</translation>
 <translation id="4084682180776658562">Закладка</translation>

@@ -860,6 +860,7 @@
 <translation id="93760716455950538">‏הפעלה מחדש של ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{‏ביטול השיתוף של הכרטיסייה עם חיפוש Google}one{‏ביטול השיתוף של # הכרטיסיות עם חיפוש Google}two{‏ביטול השיתוף של # הכרטיסיות עם חיפוש Google}other{‏ביטול השיתוף של # הכרטיסיות עם חיפוש Google}}</translation>
 <translation id="945522503751344254"> שליחת משוב</translation>
+<translation id="977913350136942227">‏סגירת Google Lens</translation>
 <translation id="983803489796659991">‏ההתקנה נכשלה כי שרת העדכון לא מכיל נתוני גיבוב (hash) של האפליקציה.</translation>
 <translation id="989816563149873169">‏ניתן לעבור בין פרופילים של Chrome באמצעות <ph name="SHORTCUT" /></translation>
 </translationbundle>

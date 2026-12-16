@@ -422,7 +422,6 @@ Chrome'дун ишин жакшыртуу үчүн маалыматтарды к
 <translation id="2577981599306533385"><ph name="MEMBER_FULL_NAME" /> (<ph name="EMAIL" />) дароо “<ph name="GROUP_NAME" />” өтмөктөр тобуна кире албай жана мындан ары Google кызматтарында сиз менен баарлаша албай калат.</translation>
 <translation id="2581165646603367611">Ушуну менен Chrome үчүн анча маанилүү болбогон кукилер, кэш жана сайттын башка нерселери тазаланат.</translation>
 <translation id="2587052924345400782">Жаңыраак версиясы бар</translation>
-<translation id="2593272815202181319">Monospace</translation>
 <translation id="2604138917550693049">Google Lens аркылуу издөө</translation>
 <translation id="2604446170045642109">Cайттар үчүн караңгы теманы параметрлериңизден өчүрө аласыз.</translation>
 <translation id="2605017215201958293">Бул баракты ЖИ менен угуңуз</translation>
@@ -747,7 +746,6 @@ Chrome'дун ишин жакшыртуу үчүн маалыматтарды к
 <translation id="3908347685661140825"><ph name="TAB_TITLE" />, тандалган үнү басылган өтмөк</translation>
 <translation id="3911609878849982353">Я—А тартибинде иреттелүүдө</translation>
 <translation id="3924911262913579434"><ph name="SAFE_BROWSING_MODE" /> күйүк</translation>
-<translation id="3927692899758076493">Sans Serif</translation>
 <translation id="3931947361983910192">акыркы 4 аптадагы</translation>
 <translation id="393697183122708255">Иштетилген айтып издөө мүмкүнчлгү жок</translation>
 <translation id="3941718885865495207">Chrome Finds'ка кошулуунун ылдыйкы экраны</translation>
@@ -782,7 +780,6 @@ Chrome'дун ишин жакшыртуу үчүн маалыматтарды к
 <translation id="4052419222954753986">{NUMBER_OF_TABS,plural, =1{Бөлүшүлгөн өтмөк топторундагы жаңы аракет менен <ph name="TABS_COUNT_ONE" /> стандарттуу өтмөк}other{Бөлүшүлгөн өтмөк топторундагы жаңы аракет менен <ph name="TABS_COUNT_MANY" /> стандарттуу өтмөк}}</translation>
 <translation id="405365679581583349">Google Play кызматтарын жаңыртуу</translation>
 <translation id="405399507749852140">Кандайдыр бир сайтта баасы төмөндөсө, эскертүүлөрдү алыңыз</translation>
-<translation id="4056223980640387499">Sepia</translation>
 <translation id="4062305924942672200">Юридикалык маалымат</translation>
 <translation id="4072805772816336153">Бир аздан кийин кайталап көрүңүз</translation>
 <translation id="4084682180776658562">Кыстарма</translation>
