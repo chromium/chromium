@@ -93,7 +93,8 @@ class WebRtcMediaStreamTrackAdapterTest : public ::testing::Test {
       webrtc::MediaStreamTrackInterface* webrtc_track) {
     track_adapter_ =
         blink::WebRtcMediaStreamTrackAdapter::CreateRemoteTrackAdapter(
-            dependency_factory_.Get(), main_thread_, webrtc_track);
+            dependency_factory_.Get(), main_thread_,
+            dependency_factory_->GetWebRtcSignalingTaskRunner(), webrtc_track);
   }
 
   void HoldOntoAdapterReference(

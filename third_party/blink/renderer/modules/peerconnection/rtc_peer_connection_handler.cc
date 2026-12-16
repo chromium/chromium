@@ -1796,6 +1796,10 @@ void RTCPeerConnectionHandler::Close() {
 
   // This object may no longer forward call backs to blink.
   is_closed_ = true;
+  for (const std::unique_ptr<RTCRtpTransceiverImpl>& transceiver :
+       rtp_transceivers_) {
+    transceiver->content_sender()->OnPeerConnectionClosed();
+  }
 }
 
 webrtc::PeerConnectionInterface*

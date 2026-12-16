@@ -8,10 +8,14 @@
 #include <stdint.h>
 
 #include "base/feature_list.h"
+#include "base/location.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "third_party/blink/renderer/core/dom/dom_high_res_time_stamp.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/modules/modules_export.h"
+#include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
 namespace blink {
@@ -85,6 +89,27 @@ MODULES_EXPORT uint8_t FromLinearAudioLevel(double linear_audio_level);
 // is only the error name (TypeError vs NotFoundError) for rids that could
 // never have been negotiated.
 MODULES_EXPORT bool IsValidRid(const String& rid);
+
+// Posts a main-thread cleanup task to the frame's `main_task_runner` (keeping
+// ordering with other frame tasks), falling back to the main thread's default
+// task runner if the frame (e.g., an iframe) was removed and its task queue
+// shut down. Takes a factory because a failed post consumes the closure.
+// Returns true if the task was posted.
+template <typename MakeTask>
+bool PostCrossThreadTaskToMainThreadWithFallback(
+    base::SingleThreadTaskRunner& main_task_runner,
+    const base::Location& from_here,
+    const MakeTask& make_task) {
+  if (PostCrossThreadTask(main_task_runner, from_here, make_task())) {
+    return true;
+  }
+  if (scoped_refptr<base::SingleThreadTaskRunner> main_thread_default =
+          base::SingleThreadTaskRunner::TryGetMainThreadDefault();
+      main_thread_default && main_thread_default.get() != &main_task_runner) {
+    return PostCrossThreadTask(*main_thread_default, from_here, make_task());
+  }
+  return false;
+}
 
 }  // namespace blink
 

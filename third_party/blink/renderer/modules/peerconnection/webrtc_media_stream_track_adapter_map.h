@@ -123,7 +123,8 @@ class MODULES_EXPORT WebRtcMediaStreamTrackAdapterMap
   // all references are destroyed the adapter is disposed and removed from the
   // map.
   std::unique_ptr<AdapterRef> GetOrCreateRemoteTrackAdapter(
-      scoped_refptr<webrtc::MediaStreamTrackInterface> webrtc_track);
+      scoped_refptr<webrtc::MediaStreamTrackInterface> webrtc_track,
+      scoped_refptr<base::SingleThreadTaskRunner> signaling_task_runner);
   size_t GetRemoteTrackCount() const;
 
  private:
@@ -150,7 +151,10 @@ class MODULES_EXPORT WebRtcMediaStreamTrackAdapterMap
       uint64_t,  // MediaStreamComponent::UniqueId()
       scoped_refptr<blink::WebRtcMediaStreamTrackAdapter>>;
 
-  // Invoke on the main thread.
+  // Normally invoked on the main thread, but may run off-thread if a
+  // cross-thread AdapterRef held the last reference after `main_thread_` shut
+  // down. Remaining adapters are disposed (and posted to the main thread if
+  // needed).
   virtual ~WebRtcMediaStreamTrackAdapterMap();
 
   // The adapter map is indirectly owned by `RTCPeerConnection`, which is

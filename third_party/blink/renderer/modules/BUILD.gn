@@ -261,6 +261,8 @@ source_set("modules_testing") {
     "peerconnection/testing/mock_peer_connection_interface.h",
     "peerconnection/testing/mock_rtp_receiver.h",
     "peerconnection/testing/mock_rtp_sender.h",
+    "peerconnection/testing/shutdownable_single_thread_task_runner.cc",
+    "peerconnection/testing/shutdownable_single_thread_task_runner.h",
     "permissions/testing/internals_permission.cc",
     "permissions/testing/internals_permission.h",
     "sensor/testing/internals_sensor.cc",

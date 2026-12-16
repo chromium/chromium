@@ -148,6 +148,15 @@ class TwoKeysAdapterMap {
   size_t SecondarySize() const { return entries_by_secondary_.size(); }
   bool empty() const { return entries_by_primary_.empty(); }
 
+  // Invokes `callback` for each value stored in the map. `callback` must not
+  // mutate the map.
+  template <typename Callback>
+  void ForEachValue(const Callback& callback) const {
+    for (const auto& entry : entries_by_primary_) {
+      callback(std::as_const(entry.value->value));
+    }
+  }
+
  private:
   struct Entry {
     explicit Entry(Value value) : value(std::move(value)) {}

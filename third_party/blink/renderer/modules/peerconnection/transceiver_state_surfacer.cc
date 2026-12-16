@@ -119,7 +119,7 @@ void TransceiverStateSurfacer::Initialize(
       DCHECK(webrtc_receiver->track());
       auto receiver_track_ref =
           track_adapter_map->GetOrCreateRemoteTrackAdapter(
-              webrtc_receiver->track().get());
+              webrtc_receiver->track().get(), signaling_task_runner_);
       DCHECK(receiver_track_ref);
       std::vector<std::string> receiver_stream_ids;
       for (auto& stream : webrtc_receiver->streams()) {

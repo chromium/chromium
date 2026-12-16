@@ -48,10 +48,11 @@ class MODULES_EXPORT WebRtcMediaStreamTrackAdapter
   // Invoke on the webrtc signaling thread. Initialization finishes on the main
   // thread in a post, meaning returned adapters are ensured to be initialized
   // in posts to the main thread, see |is_initialized|. The adapter will keep
-  // references to the |main_thread| and |webrtc_track|.
+  // references to `main_thread`, `signaling_task_runner`, and `webrtc_track`.
   static scoped_refptr<WebRtcMediaStreamTrackAdapter> CreateRemoteTrackAdapter(
       blink::PeerConnectionDependencyFactory* factory,
       const scoped_refptr<base::SingleThreadTaskRunner>& main_thread,
+      scoped_refptr<base::SingleThreadTaskRunner> signaling_task_runner,
       const scoped_refptr<webrtc::MediaStreamTrackInterface>& webrtc_track);
 
   WebRtcMediaStreamTrackAdapter(const WebRtcMediaStreamTrackAdapter&) = delete;
@@ -95,7 +96,9 @@ class MODULES_EXPORT WebRtcMediaStreamTrackAdapter
 
   WebRtcMediaStreamTrackAdapter(
       blink::PeerConnectionDependencyFactory* factory,
-      const scoped_refptr<base::SingleThreadTaskRunner>& main_thread);
+      const scoped_refptr<base::SingleThreadTaskRunner>& main_thread,
+      scoped_refptr<base::SingleThreadTaskRunner> webrtc_signaling_task_runner =
+          nullptr);
   virtual ~WebRtcMediaStreamTrackAdapter();
 
  private:

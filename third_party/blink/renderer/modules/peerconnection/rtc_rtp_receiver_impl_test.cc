@@ -75,18 +75,20 @@ class RTCRtpReceiverImplTest : public ::testing::Test {
       scoped_refptr<webrtc::MediaStreamTrackInterface> webrtc_track) {
     std::unique_ptr<blink::WebRtcMediaStreamTrackAdapterMap::AdapterRef>
         track_ref;
+    scoped_refptr<base::SingleThreadTaskRunner> signaling_task_runner =
+        dependency_factory_->GetWebRtcSignalingTaskRunner();
     base::RunLoop run_loop;
-    dependency_factory_->GetWebRtcSignalingTaskRunner()->PostTask(
+    signaling_task_runner->PostTask(
         FROM_HERE,
         base::BindOnce(&RTCRtpReceiverImplTest::CreateReceiverOnSignalingThread,
                        base::Unretained(this), std::move(webrtc_track),
-                       base::Unretained(&track_ref),
+                       signaling_task_runner, base::Unretained(&track_ref),
                        base::Unretained(&run_loop)));
     run_loop.Run();
     DCHECK(mock_webrtc_receiver_);
     DCHECK(track_ref);
     blink::RtpReceiverState state(
-        main_thread_, dependency_factory_->GetWebRtcSignalingTaskRunner(),
+        main_thread_, std::move(signaling_task_runner),
         mock_webrtc_receiver_.get(), std::move(track_ref), {});
     state.Initialize();
     return std::make_unique<RTCRtpReceiverImpl>(peer_connection_,
@@ -104,11 +106,13 @@ class RTCRtpReceiverImplTest : public ::testing::Test {
  protected:
   void CreateReceiverOnSignalingThread(
       scoped_refptr<webrtc::MediaStreamTrackInterface> webrtc_track,
+      scoped_refptr<base::SingleThreadTaskRunner> signaling_task_runner,
       std::unique_ptr<blink::WebRtcMediaStreamTrackAdapterMap::AdapterRef>*
           track_ref,
       base::RunLoop* run_loop) {
     mock_webrtc_receiver_ = new webrtc::RefCountedObject<MockRtpReceiver>();
-    *track_ref = track_map_->GetOrCreateRemoteTrackAdapter(webrtc_track);
+    *track_ref = track_map_->GetOrCreateRemoteTrackAdapter(
+        std::move(webrtc_track), std::move(signaling_task_runner));
     run_loop->Quit();
   }
 

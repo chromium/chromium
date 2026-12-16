@@ -196,6 +196,11 @@ class MODULES_EXPORT RTCRtpSenderImpl : public blink::RTCRtpSenderPlatform {
   // Removes this sender's track from its PeerConnection. Only used in Plan B.
   bool RemoveFromPeerConnection(webrtc::PeerConnectionInterface* pc);
 
+  // Called on the main thread when the owning RTCPeerConnection is closed so
+  // deferred ReplaceTrack() tasks do not post work to the signaling thread
+  // after Close().
+  void OnPeerConnectionClosed();
+
  private:
   class RTCRtpSenderInternal;
   struct RTCRtpSenderInternalTraits;

@@ -24,6 +24,7 @@
 #include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
 #include "third_party/blink/public/web/web_heap.h"
 #include "third_party/blink/renderer/modules/peerconnection/mock_peer_connection_dependency_factory.h"
+#include "third_party/blink/renderer/modules/peerconnection/testing/shutdownable_single_thread_task_runner.h"
 #include "third_party/blink/renderer/platform/heap/cross_thread_persistent.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
@@ -40,6 +41,7 @@
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/webrtc/api/media_stream_interface.h"
+#include "third_party/webrtc/api/scoped_refptr.h"
 
 namespace blink {
 
@@ -104,7 +106,8 @@ class WebRtcMediaStreamTrackAdapterMapTest : public ::testing::Test {
       std::unique_ptr<blink::WebRtcMediaStreamTrackAdapterMap::AdapterRef>*
           adapter) {
     DCHECK(signaling_thread()->BelongsToCurrentThread());
-    *adapter = map_->GetOrCreateRemoteTrackAdapter(webrtc_track);
+    *adapter =
+        map_->GetOrCreateRemoteTrackAdapter(webrtc_track, signaling_thread());
   }
 
   // Runs message loops on the webrtc signaling thread and the main thread until
@@ -130,6 +133,81 @@ class WebRtcMediaStreamTrackAdapterMapTest : public ::testing::Test {
     DCHECK(signaling_thread()->BelongsToCurrentThread());
     base::RunLoop().RunUntilIdle();
     waitable_event->Signal();
+  }
+
+  struct ShutdownableAdapterMap {
+    scoped_refptr<ShutdownableSingleThreadTaskRunner> runner;
+    scoped_refptr<WebRtcMediaStreamTrackAdapterMap> map;
+  };
+
+  ShutdownableAdapterMap CreateShutdownableAdapterMap() {
+    auto runner =
+        base::MakeRefCounted<ShutdownableSingleThreadTaskRunner>(main_thread_);
+    auto map = base::MakeRefCounted<WebRtcMediaStreamTrackAdapterMap>(
+        dependency_factory_, runner);
+    return {std::move(runner), std::move(map)};
+  }
+
+  struct LocalAudioAdapterSetup {
+    Persistent<MediaStreamComponent> track;
+    std::unique_ptr<WebRtcMediaStreamTrackAdapterMap::AdapterRef> adapter_ref;
+    webrtc::scoped_refptr<webrtc::MediaStreamTrackInterface> webrtc_track;
+  };
+
+  LocalAudioAdapterSetup CreateLocalAudioAdapterSetup(
+      WebRtcMediaStreamTrackAdapterMap& map) {
+    Persistent<MediaStreamComponent> track = CreateLocalTrack("local_audio");
+    std::unique_ptr<WebRtcMediaStreamTrackAdapterMap::AdapterRef> adapter_ref =
+        map.GetOrCreateLocalTrackAdapter(track);
+    CHECK(adapter_ref);
+    webrtc::scoped_refptr<webrtc::MediaStreamTrackInterface> webrtc_track =
+        adapter_ref->webrtc_track();
+    EXPECT_TRUE(webrtc_track->enabled());
+    return {std::move(track), std::move(adapter_ref), std::move(webrtc_track)};
+  }
+
+  void VerifyLocalAudioSinkRemoved(
+      MediaStreamComponent* track,
+      webrtc::MediaStreamTrackInterface* webrtc_track) {
+    track->SetEnabled(false);
+    RunMessageLoopsUntilIdle();
+    // Expect that `SetEnabled(false)` did not propagate because the audio sink
+    // was removed.
+    EXPECT_TRUE(webrtc_track->enabled());
+    track->SetEnabled(true);
+    MediaStreamAudioTrack::From(track)->Stop();
+  }
+
+  void PostCreateAndDropRemoteAudioAdapter(
+      scoped_refptr<WebRtcMediaStreamTrackAdapterMap> map,
+      webrtc::MediaStreamTrackInterface* webrtc_track) {
+    PostCrossThreadTask(
+        *signaling_thread(), FROM_HERE,
+        CrossThreadBindOnce(
+            [](scoped_refptr<WebRtcMediaStreamTrackAdapterMap> map,
+               scoped_refptr<base::SingleThreadTaskRunner> signaling_runner,
+               webrtc::MediaStreamTrackInterface* track) {
+              std::unique_ptr<WebRtcMediaStreamTrackAdapterMap::AdapterRef>
+                  ref = map->GetOrCreateRemoteTrackAdapter(
+                      track, std::move(signaling_runner));
+              // Both InitializeOnMainThread() and DisposeAdapterRef() posts are
+              // refused when `ref` goes out of scope here.
+            },
+            std::move(map), signaling_thread(),
+            CrossThreadUnretained(webrtc_track)));
+  }
+
+  void VerifyRemoteAudioObserverUnregistered(
+      MockWebRtcAudioTrack* webrtc_track) {
+    // Allow disposal on the main thread and observer unregistration on the
+    // signaling thread to complete before firing SetEnded().
+    RunMessageLoopsUntilIdle();
+    RunMessageLoopsUntilIdle();
+    PostCrossThreadTask(
+        *signaling_thread(), FROM_HERE,
+        CrossThreadBindOnce(&MockWebRtcAudioTrack::SetEnded,
+                            CrossThreadUnretained(webrtc_track)));
+    RunMessageLoopsUntilIdle();
   }
 
  protected:
@@ -295,6 +373,100 @@ TEST_F(WebRtcMediaStreamTrackAdapterMapTest,
   RunMessageLoopsUntilIdle();
   EXPECT_EQ(0u, map_->GetLocalTrackCount());
   EXPECT_EQ(nullptr, map_->GetLocalTrackAdapter(track));
+}
+
+// Regression test for crbug.com/597437959.
+TEST_F(
+    WebRtcMediaStreamTrackAdapterMapTest,
+    DestroyLocalAudioAdapterRefOnSignalingThreadAfterMainTaskRunnerShutdown) {
+  ShutdownableAdapterMap shutdownable = CreateShutdownableAdapterMap();
+  LocalAudioAdapterSetup setup =
+      CreateLocalAudioAdapterSetup(*shutdownable.map);
+
+  shutdownable.runner->Shutdown();
+  PostCrossThreadTask(
+      *signaling_thread(), FROM_HERE,
+      CrossThreadBindOnce(
+          [](std::unique_ptr<WebRtcMediaStreamTrackAdapterMap::AdapterRef>
+                 ref) {
+            // Destroyed on the signaling thread after the main task runner was
+            // shut down; DisposeAdapterRef() post is refused.
+          },
+          std::move(setup.adapter_ref)));
+  RunMessageLoopsUntilIdle(/*run_loop_on_main_thread=*/false);
+
+  // Destroying the map on the main thread must still dispose the adapter and
+  // unregister its WebRtcAudioSink from `setup.track` before freeing the sink.
+  shutdownable.map.reset();
+  VerifyLocalAudioSinkRemoved(setup.track, setup.webrtc_track.get());
+}
+
+// Regression test for crbug.com/597437959.
+TEST_F(
+    WebRtcMediaStreamTrackAdapterMapTest,
+    DestroyLocalAudioAdapterRefAndMapOnSignalingThreadAfterMainTaskRunnerShutdown) {
+  ShutdownableAdapterMap shutdownable = CreateShutdownableAdapterMap();
+  LocalAudioAdapterSetup setup =
+      CreateLocalAudioAdapterSetup(*shutdownable.map);
+
+  shutdownable.runner->Shutdown();
+  base::WaitableEvent map_released_on_main_thread(
+      base::WaitableEvent::ResetPolicy::MANUAL,
+      base::WaitableEvent::InitialState::NOT_SIGNALED);
+  PostCrossThreadTask(
+      *signaling_thread(), FROM_HERE,
+      CrossThreadBindOnce(
+          [](base::WaitableEvent* map_released,
+             std::unique_ptr<WebRtcMediaStreamTrackAdapterMap::AdapterRef>
+                 ref) {
+            map_released->Wait();
+            // Destroyed on the signaling thread after the main task runner was
+            // shut down and the main thread dropped its map reference, so
+            // `~WebRtcMediaStreamTrackAdapterMap()` runs on the signaling
+            // thread.
+          },
+          CrossThreadUnretained(&map_released_on_main_thread),
+          std::move(setup.adapter_ref)));
+  shutdownable.map.reset();
+  map_released_on_main_thread.Signal();
+
+  // Destroying the map on the signaling thread must still dispose the adapter
+  // on the main thread and unregister its WebRtcAudioSink from `setup.track`
+  // before freeing the sink.
+  RunMessageLoopsUntilIdle();
+  VerifyLocalAudioSinkRemoved(setup.track, setup.webrtc_track.get());
+}
+
+// Regression test for crbug.com/597437959.
+TEST_F(
+    WebRtcMediaStreamTrackAdapterMapTest,
+    DestroyRemoteAudioAdapterRefOnSignalingThreadAfterMainTaskRunnerShutdown) {
+  ShutdownableAdapterMap shutdownable = CreateShutdownableAdapterMap();
+  scoped_refptr<MockWebRtcAudioTrack> webrtc_track =
+      MockWebRtcAudioTrack::Create("remote_audio");
+
+  shutdownable.runner->Shutdown();
+  PostCreateAndDropRemoteAudioAdapter(shutdownable.map, webrtc_track.get());
+  RunMessageLoopsUntilIdle(/*run_loop_on_main_thread=*/false);
+
+  shutdownable.map.reset();
+  VerifyRemoteAudioObserverUnregistered(webrtc_track.get());
+}
+
+// Regression test for crbug.com/597437959.
+TEST_F(
+    WebRtcMediaStreamTrackAdapterMapTest,
+    DestroyRemoteAudioAdapterRefAndMapOnSignalingThreadAfterMainTaskRunnerShutdown) {
+  ShutdownableAdapterMap shutdownable = CreateShutdownableAdapterMap();
+  scoped_refptr<MockWebRtcAudioTrack> webrtc_track =
+      MockWebRtcAudioTrack::Create("remote_audio");
+
+  shutdownable.runner->Shutdown();
+  // Move the last `map` reference into the task so
+  // `~WebRtcMediaStreamTrackAdapterMap()` runs on the signaling thread.
+  PostCreateAndDropRemoteAudioAdapter(std::move(shutdownable.map),
+                                      webrtc_track.get());
+  VerifyRemoteAudioObserverUnregistered(webrtc_track.get());
 }
 
 namespace {
@@ -534,7 +706,8 @@ class WebRtcMediaStreamTrackAdapterMapStressTest
         track_refs;
     for (size_t i = 0u; i < 5u; ++i) {
       track_refs.push_back(map_->GetOrCreateRemoteTrackAdapter(
-          blink::MockWebRtcAudioTrack::Create("remote_track_id")));
+          blink::MockWebRtcAudioTrack::Create("remote_track_id"),
+          signaling_thread()));
     }
     PostCrossThreadTask(
         *main_thread_, FROM_HERE,

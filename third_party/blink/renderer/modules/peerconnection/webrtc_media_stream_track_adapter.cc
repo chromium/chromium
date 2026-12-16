@@ -8,6 +8,7 @@
 #include <string>
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
@@ -19,6 +20,7 @@
 #include "third_party/blink/renderer/modules/mediastream/remote_media_stream_track_adapter.h"
 #include "third_party/blink/renderer/modules/peerconnection/media_stream_video_webrtc_sink.h"
 #include "third_party/blink/renderer/modules/peerconnection/peer_connection_dependency_factory.h"
+#include "third_party/blink/renderer/modules/peerconnection/peer_connection_util.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_audio_track.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_source.h"
 #include "third_party/blink/renderer/platform/peerconnection/webrtc_audio_sink.h"
@@ -63,12 +65,16 @@ scoped_refptr<WebRtcMediaStreamTrackAdapter>
 WebRtcMediaStreamTrackAdapter::CreateRemoteTrackAdapter(
     blink::PeerConnectionDependencyFactory* factory,
     const scoped_refptr<base::SingleThreadTaskRunner>& main_thread,
+    scoped_refptr<base::SingleThreadTaskRunner> signaling_task_runner,
     const scoped_refptr<webrtc::MediaStreamTrackInterface>& webrtc_track) {
   DCHECK(factory);
   DCHECK(!main_thread->BelongsToCurrentThread());
+  CHECK(signaling_task_runner);
+  CHECK(signaling_task_runner->BelongsToCurrentThread());
   DCHECK(webrtc_track);
   scoped_refptr<WebRtcMediaStreamTrackAdapter> remote_track_adapter(
-      base::AdoptRef(new WebRtcMediaStreamTrackAdapter(factory, main_thread)));
+      base::AdoptRef(new WebRtcMediaStreamTrackAdapter(
+          factory, main_thread, std::move(signaling_task_runner))));
   if (webrtc_track->kind() == webrtc::MediaStreamTrackInterface::kAudioKind) {
     remote_track_adapter->InitializeRemoteAudioTrack(
         base::WrapRefCounted(
@@ -87,9 +93,10 @@ WebRtcMediaStreamTrackAdapter::CreateRemoteTrackAdapter(
 
 WebRtcMediaStreamTrackAdapter::WebRtcMediaStreamTrackAdapter(
     blink::PeerConnectionDependencyFactory* factory,
-    const scoped_refptr<base::SingleThreadTaskRunner>& main_thread)
+    const scoped_refptr<base::SingleThreadTaskRunner>& main_thread,
+    scoped_refptr<base::SingleThreadTaskRunner> webrtc_signaling_task_runner)
     : factory_(factory),
-      webrtc_signaling_task_runner_(nullptr),
+      webrtc_signaling_task_runner_(std::move(webrtc_signaling_task_runner)),
       main_thread_(main_thread),
       remote_track_can_complete_initialization_(
           base::WaitableEvent::ResetPolicy::MANUAL,
@@ -102,7 +109,7 @@ WebRtcMediaStreamTrackAdapter::WebRtcMediaStreamTrackAdapter(
 
 WebRtcMediaStreamTrackAdapter::~WebRtcMediaStreamTrackAdapter() {
   DCHECK(!remote_track_can_complete_initialization_.IsSignaled());
-  DCHECK(is_disposed_);
+  CHECK(is_disposed_);
   // Ensured by destructor traits.
   DCHECK(main_thread_->BelongsToCurrentThread());
 }
@@ -111,10 +118,12 @@ WebRtcMediaStreamTrackAdapter::~WebRtcMediaStreamTrackAdapter() {
 void WebRtcMediaStreamTrackAdapterTraits::Destruct(
     const WebRtcMediaStreamTrackAdapter* adapter) {
   if (!adapter->main_thread_->BelongsToCurrentThread()) {
-    PostCrossThreadTask(
-        *adapter->main_thread_, FROM_HERE,
-        CrossThreadBindOnce(&WebRtcMediaStreamTrackAdapterTraits::Destruct,
-                            CrossThreadUnretained(adapter)));
+    PostCrossThreadTaskToMainThreadWithFallback(
+        *adapter->main_thread_, FROM_HERE, [adapter] {
+          return CrossThreadBindOnce(
+              &WebRtcMediaStreamTrackAdapterTraits::Destruct,
+              CrossThreadUnretained(adapter));
+        });
     return;
   }
   delete adapter;
@@ -122,10 +131,12 @@ void WebRtcMediaStreamTrackAdapterTraits::Destruct(
 
 void WebRtcMediaStreamTrackAdapter::Dispose() {
   if (!main_thread_->BelongsToCurrentThread()) {
-    PostCrossThreadTask(
-        *main_thread_, FROM_HERE,
-        CrossThreadBindOnce(&WebRtcMediaStreamTrackAdapter::DisposeOnMainThread,
-                            WrapRefCounted(this)));
+    scoped_refptr<WebRtcMediaStreamTrackAdapter> self(this);
+    PostCrossThreadTaskToMainThreadWithFallback(
+        *main_thread_, FROM_HERE, [self] {
+          return CrossThreadBindOnce(
+              &WebRtcMediaStreamTrackAdapter::DisposeOnMainThread, self);
+        });
     return;
   }
   DisposeOnMainThread();
@@ -133,22 +144,18 @@ void WebRtcMediaStreamTrackAdapter::Dispose() {
 
 void WebRtcMediaStreamTrackAdapter::DisposeOnMainThread() {
   DCHECK(main_thread_->BelongsToCurrentThread());
-  DCHECK(is_initialized_);
   if (is_disposed_)
     return;
   remote_track_can_complete_initialization_.Reset();
   is_disposed_ = true;
-  if (component_->GetSourceType() == MediaStreamSource::kTypeAudio) {
-    if (local_track_audio_sink_)
-      DisposeLocalAudioTrack();
-    else
-      DisposeRemoteAudioTrack();
-  } else {
-    DCHECK_EQ(component_->GetSourceType(), MediaStreamSource::kTypeVideo);
-    if (local_track_video_sink_)
-      DisposeLocalVideoTrack();
-    else
-      DisposeRemoteVideoTrack();
+  if (local_track_audio_sink_) {
+    DisposeLocalAudioTrack();
+  } else if (local_track_video_sink_) {
+    DisposeLocalVideoTrack();
+  } else if (remote_audio_track_adapter_) {
+    DisposeRemoteAudioTrack();
+  } else if (remote_video_track_adapter_) {
+    DisposeRemoteVideoTrack();
   }
 }
 
@@ -295,9 +302,10 @@ void WebRtcMediaStreamTrackAdapter::InitializeRemoteVideoTrack(
 void WebRtcMediaStreamTrackAdapter::
     FinalizeRemoteTrackInitializationOnMainThread() {
   DCHECK(main_thread_->BelongsToCurrentThread());
-  DCHECK(remote_audio_track_adapter_ || remote_video_track_adapter_);
-  if (is_initialized_)
+  if (is_initialized_ || is_disposed_) {
     return;
+  }
+  CHECK(remote_audio_track_adapter_ || remote_video_track_adapter_);
 
   if (remote_audio_track_adapter_) {
     remote_audio_track_adapter_->Initialize();
@@ -306,12 +314,6 @@ void WebRtcMediaStreamTrackAdapter::
     remote_video_track_adapter_->Initialize();
     component_ = remote_video_track_adapter_->track();
   }
-
-  // Initialize `webrtc_signaling_task_runner_` here instead of the ctor since
-  // `GetWebRtcSignalingTaskRunner()` must be called on the main thread.
-  auto factory = factory_.Lock();
-  DCHECK(factory);
-  webrtc_signaling_task_runner_ = factory->GetWebRtcSignalingTaskRunner();
 
   is_initialized_ = true;
 }
@@ -331,9 +333,9 @@ void WebRtcMediaStreamTrackAdapter::DisposeLocalAudioTrack() {
   DCHECK(main_thread_->BelongsToCurrentThread());
   DCHECK(local_track_audio_sink_);
   DCHECK_EQ(component_->GetSourceType(), MediaStreamSource::kTypeAudio);
-  auto* audio_track = MediaStreamAudioTrack::From(component_);
-  DCHECK(audio_track);
-  audio_track->RemoveSink(local_track_audio_sink_.get());
+  if (auto* audio_track = MediaStreamAudioTrack::From(component_)) {
+    audio_track->RemoveSink(local_track_audio_sink_.get());
+  }
   local_track_audio_sink_.reset();
   webrtc_track_ = nullptr;
   component_ = nullptr;
@@ -351,11 +353,11 @@ void WebRtcMediaStreamTrackAdapter::DisposeLocalVideoTrack() {
 void WebRtcMediaStreamTrackAdapter::DisposeRemoteAudioTrack() {
   DCHECK(main_thread_->BelongsToCurrentThread());
   DCHECK(remote_audio_track_adapter_);
-  DCHECK_EQ(component_->GetSourceType(), MediaStreamSource::kTypeAudio);
+  CHECK(!component_ ||
+        component_->GetSourceType() == MediaStreamSource::kTypeAudio);
 
-  DCHECK(webrtc_signaling_task_runner_);
   PostCrossThreadTask(
-      *webrtc_signaling_task_runner_, FROM_HERE,
+      CHECK_DEREF(webrtc_signaling_task_runner_.get()), FROM_HERE,
       CrossThreadBindOnce(
           &WebRtcMediaStreamTrackAdapter::
               UnregisterRemoteAudioTrackAdapterOnSignalingThread,
@@ -365,7 +367,8 @@ void WebRtcMediaStreamTrackAdapter::DisposeRemoteAudioTrack() {
 void WebRtcMediaStreamTrackAdapter::DisposeRemoteVideoTrack() {
   DCHECK(main_thread_->BelongsToCurrentThread());
   DCHECK(remote_video_track_adapter_);
-  DCHECK_EQ(component_->GetSourceType(), MediaStreamSource::kTypeVideo);
+  CHECK(!component_ ||
+        component_->GetSourceType() == MediaStreamSource::kTypeVideo);
   FinalizeRemoteTrackDisposingOnMainThread();
 }
 
@@ -374,11 +377,12 @@ void WebRtcMediaStreamTrackAdapter::
   DCHECK(!main_thread_->BelongsToCurrentThread());
   DCHECK(remote_audio_track_adapter_);
   remote_audio_track_adapter_->Unregister();
-  PostCrossThreadTask(
-      *main_thread_, FROM_HERE,
-      CrossThreadBindOnce(&WebRtcMediaStreamTrackAdapter::
-                              FinalizeRemoteTrackDisposingOnMainThread,
-                          WrapRefCounted(this)));
+  scoped_refptr<WebRtcMediaStreamTrackAdapter> self(this);
+  PostCrossThreadTaskToMainThreadWithFallback(*main_thread_, FROM_HERE, [self] {
+    return CrossThreadBindOnce(&WebRtcMediaStreamTrackAdapter::
+                                   FinalizeRemoteTrackDisposingOnMainThread,
+                               self);
+  });
 }
 
 void WebRtcMediaStreamTrackAdapter::FinalizeRemoteTrackDisposingOnMainThread() {

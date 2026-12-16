@@ -32,6 +32,7 @@
 #include "third_party/blink/renderer/modules/peerconnection/rtc_rtp_transceiver_impl.h"
 #include "third_party/blink/renderer/modules/peerconnection/test_webrtc_stats_report_obtainer.h"
 #include "third_party/blink/renderer/modules/peerconnection/testing/mock_rtp_sender.h"
+#include "third_party/blink/renderer/modules/peerconnection/testing/shutdownable_single_thread_task_runner.h"
 #include "third_party/blink/renderer/modules/peerconnection/webrtc_media_stream_track_adapter_map.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
@@ -718,6 +719,69 @@ TEST_F(RTCRtpSenderImplTest, GenerateKeyFrameReportsEncoderError) {
           CrossThreadUnretained(&received_error), run_loop.QuitClosure()));
   run_loop.Run();
   EXPECT_EQ(received_error, webrtc::RTCErrorType::INVALID_PARAMETER);
+}
+
+// Regression test for crbug.com/597437959.
+TEST_F(RTCRtpSenderImplTest,
+       ReplaceTrackAfterPeerConnectionClosedDoesNotPostToSignalingThread) {
+  sender_ = CreateSender(/*component=*/nullptr);
+  Persistent<MediaStreamComponent> component = CreateTrack("audio_track");
+
+  EXPECT_CALL(*mock_webrtc_sender_, SetTrack(_)).Times(0);
+  base::OnceCallback<bool()> replace_and_run = ReplaceTrack(component);
+  sender_->OnPeerConnectionClosed();
+
+  EXPECT_FALSE(std::move(replace_and_run).Run());
+  EXPECT_EQ(0u, track_map_->GetLocalTrackCount());
+  EXPECT_FALSE(sender_->Track());
+  component->SetEnabled(false);
+}
+
+// Regression test for crbug.com/597437959.
+TEST_F(RTCRtpSenderImplTest,
+       ReplaceTrackWithShutdownMainTaskRunnerDisposesAudioSinkOnMainThread) {
+  auto shutdownable_runner =
+      base::MakeRefCounted<ShutdownableSingleThreadTaskRunner>(main_thread_);
+  auto map = base::MakeRefCounted<WebRtcMediaStreamTrackAdapterMap>(
+      dependency_factory_, shutdownable_runner);
+  RtpSenderState sender_state(
+      shutdownable_runner, dependency_factory_->GetWebRtcSignalingTaskRunner(),
+      mock_webrtc_sender_, /*track_ref=*/nullptr, std::vector<std::string>());
+  sender_state.Initialize();
+  auto sender = std::make_unique<RTCRtpSenderImpl>(peer_connection_, map,
+                                                   std::move(sender_state));
+  Persistent<MediaStreamComponent> component = CreateTrack("audio_track");
+
+  ScopedSignalingThreadBlocker signaling_blocker = BlockSignalingThread();
+  sender->ReplaceTrack(component, CrossThreadBindOnce([](bool) {}));
+  FlushMainThread();
+
+  webrtc::scoped_refptr<webrtc::MediaStreamTrackInterface> webrtc_track;
+  {
+    std::unique_ptr<WebRtcMediaStreamTrackAdapterMap::AdapterRef> temp_ref =
+        map->GetLocalTrackAdapter(component);
+    ASSERT_TRUE(temp_ref);
+    webrtc_track = temp_ref->webrtc_track();
+  }
+  EXPECT_TRUE(webrtc_track->enabled());
+
+  shutdownable_runner->Shutdown();
+  // Simulate SetTrack() failing on a closed native sender while the reply task
+  // post back to `shutdownable_runner` is also refused.
+  EXPECT_CALL(*mock_webrtc_sender_, SetTrack(_)).WillOnce(Return(false));
+  signaling_blocker.Unblock();
+  SyncWithSignalingThread();
+
+  sender.reset();
+  EXPECT_EQ(0u, map->GetLocalTrackCount());
+  map.reset();
+
+  component->SetEnabled(false);
+  SyncWithSignalingThread();
+  // Expect that `SetEnabled(false)` did not propagate because the audio sink
+  // was removed when `sender` released the pending AdapterRef.
+  EXPECT_TRUE(webrtc_track->enabled());
+  component->SetEnabled(true);
 }
 
 }  // namespace blink
