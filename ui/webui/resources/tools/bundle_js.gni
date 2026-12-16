@@ -91,9 +91,6 @@ template("bundle_js") {
     #      contexts, otherwise generated bundle includes chrome:// URLs which is
     #      incorrect.
 
-    polymer_path =
-        rebase_path("//third_party/polymer/v3_0/components-chromium/",
-                    root_build_dir)
     resources_path =
         rebase_path("$root_gen_dir/ui/webui/resources/tsc/", root_build_dir)
     is_chrome_untrusted =
@@ -103,17 +100,20 @@ template("bundle_js") {
       ash_resources_path =
           rebase_path("$root_gen_dir/ash/webui/common/resources/preprocessed/",
                       root_build_dir)
+      polymer_path =
+          rebase_path("//third_party/polymer/v3_0/components-chromium/",
+                      root_build_dir)
       if (!is_chrome_untrusted) {
-        external_paths +=
-            [ "chrome://resources/ash/common/|$ash_resources_path" ]
+        external_paths += [
+          "chrome://resources/ash/common/|$ash_resources_path",
+          "chrome://resources/polymer/v3_0/|$polymer_path",
+        ]
       }
-      external_paths += [ "//resources/ash/common/|$ash_resources_path" ]
+      external_paths += [
+        "//resources/ash/common/|$ash_resources_path",
+        "//resources/polymer/v3_0/|$polymer_path",
+      ]
     }
-
-    if (!is_chrome_untrusted) {
-      external_paths += [ "chrome://resources/polymer/v3_0/|$polymer_path" ]
-    }
-    external_paths += [ "//resources/polymer/v3_0/|$polymer_path" ]
 
     lit_path = rebase_path("${root_gen_dir}/third_party/lit/v3_0/minified/",
                            root_build_dir)

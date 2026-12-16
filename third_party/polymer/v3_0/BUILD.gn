@@ -2,66 +2,62 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//chrome/common/features.gni")
 import("//tools/typescript/ts_library.gni")
-import("//ui/webui/resources/tools/generate_code_cache.gni")
 import("//ui/webui/resources/tools/generate_grd.gni")
 import("//ui/webui/resources/tools/minify_js.gni")
 import("//ui/webui/webui_features.gni")
 
-assert(!is_android && !is_ios)
+assert(is_chromeos)
 
-if (is_chromeos) {
-  js_files = [
-    "iron-a11y-announcer/iron-a11y-announcer.js",
-    "iron-a11y-keys/iron-a11y-keys.js",
-    "iron-a11y-keys-behavior/iron-a11y-keys-behavior.js",
-    "iron-behaviors/iron-control-state.js",
-    "iron-collapse/iron-collapse.js",
-    "iron-dropdown/iron-dropdown.js",
-    "iron-dropdown/iron-dropdown-scroll-manager.js",
-    "iron-flex-layout/iron-flex-layout-classes.js",
-    "iron-fit-behavior/iron-fit-behavior.js",
-    "iron-icon/iron-icon.js",
-    "iron-iconset-svg/iron-iconset-svg.js",
-    "iron-list/iron-list.js",
-    "iron-location/iron-location.js",
-    "iron-location/iron-query-params.js",
-    "iron-media-query/iron-media-query.js",
-    "iron-meta/iron-meta.js",
-    "iron-overlay-behavior/iron-focusables-helper.js",
-    "iron-overlay-behavior/iron-overlay-backdrop.js",
-    "iron-overlay-behavior/iron-overlay-behavior.js",
-    "iron-overlay-behavior/iron-overlay-manager.js",
-    "iron-overlay-behavior/iron-scroll-manager.js",
-    "iron-pages/iron-pages.js",
-    "iron-range-behavior/iron-range-behavior.js",
-    "iron-resizable-behavior/iron-resizable-behavior.js",
-    "iron-scroll-target-behavior/iron-scroll-target-behavior.js",
-    "iron-scroll-threshold/iron-scroll-threshold.js",
-    "iron-selector/iron-multi-selectable.js",
-    "iron-selector/iron-selectable.js",
-    "iron-selector/iron-selection.js",
-    "iron-selector/iron-selector.js",
-    "iron-test-helpers/mock-interactions.js",
-    "neon-animation/animations/fade-in-animation.js",
-    "neon-animation/animations/fade-out-animation.js",
-    "neon-animation/neon-animatable-behavior.js",
-    "neon-animation/neon-animatable.js",
-    "neon-animation/neon-animated-pages.js",
-    "neon-animation/neon-animation-behavior.js",
-    "neon-animation/neon-animation-runner-behavior.js",
-    "paper-behaviors/paper-ripple-mixin.js",
-    "paper-progress/paper-progress.js",
-    "paper-ripple/paper-ripple.js",
-    "paper-spinner/paper-spinner-behavior.js",
-    "paper-spinner/paper-spinner-lite.js",
-    "paper-spinner/paper-spinner-styles.js",
-    "paper-tooltip/paper-tooltip.js",
-  ]
-}
+js_files = [
+  "iron-a11y-announcer/iron-a11y-announcer.js",
+  "iron-a11y-keys/iron-a11y-keys.js",
+  "iron-a11y-keys-behavior/iron-a11y-keys-behavior.js",
+  "iron-behaviors/iron-control-state.js",
+  "iron-collapse/iron-collapse.js",
+  "iron-dropdown/iron-dropdown.js",
+  "iron-dropdown/iron-dropdown-scroll-manager.js",
+  "iron-flex-layout/iron-flex-layout-classes.js",
+  "iron-fit-behavior/iron-fit-behavior.js",
+  "iron-icon/iron-icon.js",
+  "iron-iconset-svg/iron-iconset-svg.js",
+  "iron-list/iron-list.js",
+  "iron-location/iron-location.js",
+  "iron-location/iron-query-params.js",
+  "iron-media-query/iron-media-query.js",
+  "iron-meta/iron-meta.js",
+  "iron-overlay-behavior/iron-focusables-helper.js",
+  "iron-overlay-behavior/iron-overlay-backdrop.js",
+  "iron-overlay-behavior/iron-overlay-behavior.js",
+  "iron-overlay-behavior/iron-overlay-manager.js",
+  "iron-overlay-behavior/iron-scroll-manager.js",
+  "iron-pages/iron-pages.js",
+  "iron-range-behavior/iron-range-behavior.js",
+  "iron-resizable-behavior/iron-resizable-behavior.js",
+  "iron-scroll-target-behavior/iron-scroll-target-behavior.js",
+  "iron-scroll-threshold/iron-scroll-threshold.js",
+  "iron-selector/iron-multi-selectable.js",
+  "iron-selector/iron-selectable.js",
+  "iron-selector/iron-selection.js",
+  "iron-selector/iron-selector.js",
+  "iron-test-helpers/mock-interactions.js",
+  "neon-animation/animations/fade-in-animation.js",
+  "neon-animation/animations/fade-out-animation.js",
+  "neon-animation/neon-animatable-behavior.js",
+  "neon-animation/neon-animatable.js",
+  "neon-animation/neon-animated-pages.js",
+  "neon-animation/neon-animation-behavior.js",
+  "neon-animation/neon-animation-runner-behavior.js",
+  "paper-behaviors/paper-ripple-mixin.js",
+  "paper-progress/paper-progress.js",
+  "paper-ripple/paper-ripple.js",
+  "paper-spinner/paper-spinner-behavior.js",
+  "paper-spinner/paper-spinner-lite.js",
+  "paper-spinner/paper-spinner-styles.js",
+  "paper-tooltip/paper-tooltip.js",
+]
 
-if (optimize_webui && is_chromeos) {
+if (optimize_webui) {
   minify_js("build_min_js") {
     in_files = js_files
     in_folder = "./components-chromium/"
@@ -70,65 +66,34 @@ if (optimize_webui && is_chromeos) {
 }
 
 generate_grd("build_grdp") {
+  visibility = [ "//ash/webui/common/resources:build_grd" ]
   grd_prefix = "polymer_3_0"
   out_grd = "$target_gen_dir/${grd_prefix}_resources.grdp"
   input_files = [ "polymer/polymer_bundled.min.js" ]
   input_files_base_dir = rebase_path("./components-chromium/", "//")
 
-  if (is_chromeos) {
-    if (optimize_webui) {
-      deps = [ ":build_min_js" ]
-      manifest_files = filter_include(get_target_outputs(":build_min_js"),
-                                      [ "*_manifest.json" ])
-    } else {
-      input_files += js_files
-    }
+  if (optimize_webui) {
+    deps = [ ":build_min_js" ]
+    manifest_files = filter_include(get_target_outputs(":build_min_js"),
+                                    [ "*_manifest.json" ])
+  } else {
+    input_files += js_files
   }
   resource_path_prefix = "polymer/v3_0"
 }
 
-if (enable_webui_generate_code_cache) {
-  generate_code_cache("build_code_cache") {
-    visibility = [ "//ui/webui/resources:code_cache_resources_pak" ]
-    in_folder = "//third_party/polymer/v3_0/components-chromium/polymer"
-    in_files = [ "polymer_bundled.min.js" ]
-    out_folder = "$target_gen_dir/code_cache"
-    out_manifest = "$target_gen_dir/build_code_cache_manifest.json"
-  }
-
-  generate_grd("build_code_cache_grdp") {
-    grd_prefix = "polymer_v3_0_code_cache"
-    out_grd = "$target_gen_dir/code_cache_resources.grdp"
-    resource_path_prefix = "polymer/v3_0/polymer"
-    manifest_files = [ "$target_gen_dir/build_code_cache_manifest.json" ]
-    deps = [ ":build_code_cache_manifest" ]
-  }
-}
-
 ts_library("library") {
-  # Lit has officially being declared as the preferred framework (over
-  # Polymer) for new Desktop WebUI code, see [1] and [2]
-  #
-  # [1] https://chromium.googlesource.com/chromium/src/+/HEAD/styleguide/web/web.md#Lit
-  # [2] https://chromium.googlesource.com/chromium/src/+/HEAD/styleguide/web/web.md#Polymer
-  # [2] https://chromium.googlesource.com/chromium/src/+/HEAD/docs/webui/webui_using_lit.md
-
-  # Use Lit instead of Polymer (see //third_party/lit/v3_0:build_ts). Consult
-  # with //ui/webui/PLATFORM_OWNERS or g/chrome-webui if you think there is a
-  # strong reason to use Polymer.
-  visibility = []
-
-  if (is_chromeos) {
-    visibility += [
-      "//ash/webui/*",
-      "//chrome/browser/resources/ash/*",
-      "//chrome/browser/resources/chromeos/*",
-      "//chrome/test/data/webui/chromeos/*",
-      "//chrome/test/data/webui/cr_components/chromeos:build_ts",
-      "//chromeos/ash/components/*",
-      "//ui/file_manager/*",
-    ]
-  }
+  # Polymer is supported for ChromeOS WebUI code only. For cross-platform WebUI
+  # code, use Lit instead of Polymer.
+  visibility = [
+    "//ash/webui/*",
+    "//chrome/browser/resources/ash/*",
+    "//chrome/browser/resources/chromeos/*",
+    "//chrome/test/data/webui/chromeos/*",
+    "//chrome/test/data/webui/cr_components/chromeos:build_ts",
+    "//chromeos/ash/components/*",
+    "//ui/file_manager/*",
+  ]
 
   tsconfig_base = "tsconfig_base.json"
   composite = true
@@ -182,55 +147,50 @@ ts_library("library") {
     "components-chromium/polymer/polymer.d.ts",
     "components-chromium/polymer/polymer-element.d.ts",
     "components-chromium/polymer/polymer-legacy.d.ts",
+    "components-chromium/iron-a11y-announcer/iron-a11y-announcer.d.ts",
+    "components-chromium/iron-a11y-keys/iron-a11y-keys.d.ts",
+    "components-chromium/iron-a11y-keys-behavior/iron-a11y-keys-behavior.d.ts",
+    "components-chromium/iron-behaviors/iron-control-state.d.ts",
+    "components-chromium/iron-collapse/iron-collapse.d.ts",
+    "components-chromium/iron-dropdown/iron-dropdown.d.ts",
+    "components-chromium/iron-dropdown/iron-dropdown-scroll-manager.d.ts",
+    "components-chromium/iron-fit-behavior/iron-fit-behavior.d.ts",
+    "components-chromium/iron-flex-layout/iron-flex-layout-classes.d.ts",
+    "components-chromium/iron-icon/iron-icon.d.ts",
+    "components-chromium/iron-iconset-svg/iron-iconset-svg.d.ts",
+    "components-chromium/iron-list/iron-list.d.ts",
+    "components-chromium/iron-location/iron-location.d.ts",
+    "components-chromium/iron-location/iron-query-params.d.ts",
+    "components-chromium/iron-media-query/iron-media-query.d.ts",
+    "components-chromium/iron-meta/iron-meta.d.ts",
+    "components-chromium/iron-overlay-behavior/iron-focusables-helper.d.ts",
+    "components-chromium/iron-overlay-behavior/iron-overlay-backdrop.d.ts",
+    "components-chromium/iron-overlay-behavior/iron-overlay-behavior.d.ts",
+    "components-chromium/iron-overlay-behavior/iron-overlay-manager.d.ts",
+    "components-chromium/iron-overlay-behavior/iron-scroll-manager.d.ts",
+    "components-chromium/iron-pages/iron-pages.d.ts",
+    "components-chromium/iron-range-behavior/iron-range-behavior.d.ts",
+    "components-chromium/iron-resizable-behavior/iron-resizable-behavior.d.ts",
+    "components-chromium/iron-scroll-target-behavior/iron-scroll-target-behavior.d.ts",
+    "components-chromium/iron-scroll-threshold/iron-scroll-threshold.d.ts",
+    "components-chromium/iron-selector/iron-multi-selectable.d.ts",
+    "components-chromium/iron-selector/iron-selectable.d.ts",
+    "components-chromium/iron-selector/iron-selection.d.ts",
+    "components-chromium/iron-selector/iron-selector.d.ts",
+    "components-chromium/iron-test-helpers/mock-interactions.d.ts",
+    "components-chromium/neon-animation/animations/fade-in-animation.d.ts",
+    "components-chromium/neon-animation/animations/fade-out-animation.d.ts",
+    "components-chromium/neon-animation/neon-animatable-behavior.d.ts",
+    "components-chromium/neon-animation/neon-animatable.d.ts",
+    "components-chromium/neon-animation/neon-animated-pages.d.ts",
+    "components-chromium/neon-animation/neon-animation-behavior.d.ts",
+    "components-chromium/neon-animation/neon-animation-runner-behavior.d.ts",
+    "components-chromium/paper-behaviors/paper-ripple-mixin.d.ts",
+    "components-chromium/paper-progress/paper-progress.d.ts",
+    "components-chromium/paper-ripple/paper-ripple.d.ts",
+    "components-chromium/paper-spinner/paper-spinner-behavior.d.ts",
+    "components-chromium/paper-spinner/paper-spinner-lite.d.ts",
+    "components-chromium/paper-spinner/paper-spinner-styles.d.ts",
+    "components-chromium/paper-tooltip/paper-tooltip.d.ts",
   ]
-
-  if (is_chromeos) {
-    definitions += [
-      "components-chromium/iron-a11y-announcer/iron-a11y-announcer.d.ts",
-      "components-chromium/iron-a11y-keys/iron-a11y-keys.d.ts",
-      "components-chromium/iron-a11y-keys-behavior/iron-a11y-keys-behavior.d.ts",
-      "components-chromium/iron-behaviors/iron-control-state.d.ts",
-      "components-chromium/iron-collapse/iron-collapse.d.ts",
-      "components-chromium/iron-dropdown/iron-dropdown.d.ts",
-      "components-chromium/iron-dropdown/iron-dropdown-scroll-manager.d.ts",
-      "components-chromium/iron-fit-behavior/iron-fit-behavior.d.ts",
-      "components-chromium/iron-flex-layout/iron-flex-layout-classes.d.ts",
-      "components-chromium/iron-icon/iron-icon.d.ts",
-      "components-chromium/iron-iconset-svg/iron-iconset-svg.d.ts",
-      "components-chromium/iron-list/iron-list.d.ts",
-      "components-chromium/iron-location/iron-location.d.ts",
-      "components-chromium/iron-location/iron-query-params.d.ts",
-      "components-chromium/iron-media-query/iron-media-query.d.ts",
-      "components-chromium/iron-meta/iron-meta.d.ts",
-      "components-chromium/iron-overlay-behavior/iron-focusables-helper.d.ts",
-      "components-chromium/iron-overlay-behavior/iron-overlay-backdrop.d.ts",
-      "components-chromium/iron-overlay-behavior/iron-overlay-behavior.d.ts",
-      "components-chromium/iron-overlay-behavior/iron-overlay-manager.d.ts",
-      "components-chromium/iron-overlay-behavior/iron-scroll-manager.d.ts",
-      "components-chromium/iron-pages/iron-pages.d.ts",
-      "components-chromium/iron-range-behavior/iron-range-behavior.d.ts",
-      "components-chromium/iron-resizable-behavior/iron-resizable-behavior.d.ts",
-      "components-chromium/iron-scroll-target-behavior/iron-scroll-target-behavior.d.ts",
-      "components-chromium/iron-scroll-threshold/iron-scroll-threshold.d.ts",
-      "components-chromium/iron-selector/iron-multi-selectable.d.ts",
-      "components-chromium/iron-selector/iron-selectable.d.ts",
-      "components-chromium/iron-selector/iron-selection.d.ts",
-      "components-chromium/iron-selector/iron-selector.d.ts",
-      "components-chromium/iron-test-helpers/mock-interactions.d.ts",
-      "components-chromium/neon-animation/animations/fade-in-animation.d.ts",
-      "components-chromium/neon-animation/animations/fade-out-animation.d.ts",
-      "components-chromium/neon-animation/neon-animatable-behavior.d.ts",
-      "components-chromium/neon-animation/neon-animatable.d.ts",
-      "components-chromium/neon-animation/neon-animated-pages.d.ts",
-      "components-chromium/neon-animation/neon-animation-behavior.d.ts",
-      "components-chromium/neon-animation/neon-animation-runner-behavior.d.ts",
-      "components-chromium/paper-behaviors/paper-ripple-mixin.d.ts",
-      "components-chromium/paper-progress/paper-progress.d.ts",
-      "components-chromium/paper-ripple/paper-ripple.d.ts",
-      "components-chromium/paper-spinner/paper-spinner-behavior.d.ts",
-      "components-chromium/paper-spinner/paper-spinner-lite.d.ts",
-      "components-chromium/paper-spinner/paper-spinner-styles.d.ts",
-      "components-chromium/paper-tooltip/paper-tooltip.d.ts",
-    ]
-  }
 }

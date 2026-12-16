@@ -3,18 +3,23 @@
 # found in the LICENSE file.
 
 # URLs to be passed as `excludes` to most (but not all) bundle_js() invocations.
+_excluded_files = [
+  "resources/mojo/mojo/public/js/bindings.js",
+  "resources/mojo/mojo/public/mojom/base/time.mojom-lite.js",
+  "resources/lit/v3_0/lit.rollup.js",
+  "resources/js/cr.js",  # This file relies on globals.
+  "resources/js/load_time_data.js",
+]
+if (is_chromeos) {
+  _excluded_files += [
+    "resources/ash/common/load_time_data.m.js",
+    "resources/mwc/lit/index.js",
+    "resources/polymer/v3_0/polymer/polymer_bundled.min.js",
+  ]
+}
+
 BUNDLE_JS_EXCLUDES = []
-foreach(excluded_file,
-        [
-          "resources/mojo/mojo/public/js/bindings.js",
-          "resources/mojo/mojo/public/mojom/base/time.mojom-lite.js",
-          "resources/lit/v3_0/lit.rollup.js",
-          "resources/polymer/v3_0/polymer/polymer_bundled.min.js",
-          "resources/js/cr.js",  # This file relies on globals.
-          "resources/js/load_time_data.js",
-          "resources/ash/common/load_time_data.m.js",
-          "resources/mwc/lit/index.js",
-        ]) {
+foreach(excluded_file, _excluded_files) {
   # Exclude both the chrome://resources form and the scheme-relative form.
   BUNDLE_JS_EXCLUDES += [
     "chrome://${excluded_file}",

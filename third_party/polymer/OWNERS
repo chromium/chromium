@@ -1,2 +1,5 @@
-dpapad@chromium.org
-rbpotter@chromium.org
+file://ash/webui/PLATFORM_OWNERS
+
+# For trivial horizontal changes, usually related to the WebUI toolchain. For
+# any other changes, direct to CrOS OWNERS above.
+file://ui/webui/PLATFORM_OWNERS

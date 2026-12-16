@@ -95,6 +95,76 @@ class PathMappingsTest(unittest.TestCase):
     gen_dir = self._build_path_map()
     self._assert_output(gen_dir, 'repo_paths_mappings_expected.json')
 
+  def testChromeOsAsh(self):
+    self._additional_flags = ['--platform', 'chromeos_ash']
+    self._out_folder = tempfile.mkdtemp(dir=_CWD)
+    gen_dir = self._build_path_map()
+    output_file = os.path.join(gen_dir, 'path_mappings_test_mappings.json')
+    with open(output_file, 'r', encoding='utf-8') as f:
+      actual = json.load(f)
+
+    self.assertEqual(
+      [
+        './../../../../../tests/third_party/polymer/v3_0/components-chromium/'
+        'polymer/polymer.d.ts'
+      ],
+      actual['chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js'],
+    )
+    self.assertEqual(
+      [
+        './../../../../../tests/third_party/polymer/v3_0/components-chromium/'
+        'polymer/polymer.d.ts'
+      ],
+      actual['//resources/polymer/v3_0/polymer/polymer_bundled.min.js'],
+    )
+    self.assertEqual(
+      ['./../../../../../tests/third_party/polymer/v3_0/components-chromium/*'],
+      actual['chrome://resources/polymer/v3_0/*'],
+    )
+    self.assertEqual(
+      ['./../../../../../tests/third_party/polymer/v3_0/components-chromium/*'],
+      actual['//resources/polymer/v3_0/*'],
+    )
+
+  def testChromeOsAshUntrusted(self):
+    self._additional_flags = [
+      '--platform',
+      'chromeos_ash',
+      '--webui_context_type',
+      'untrusted',
+    ]
+    self._out_folder = tempfile.mkdtemp(dir=_CWD)
+    gen_dir = self._build_path_map()
+    output_file = os.path.join(gen_dir, 'path_mappings_test_mappings.json')
+    with open(output_file, 'r', encoding='utf-8') as f:
+      actual = json.load(f)
+
+    self.assertEqual(
+      [
+        './../../../../../tests/third_party/polymer/v3_0/components-chromium/'
+        'polymer/polymer.d.ts'
+      ],
+      actual[
+        'chrome-untrusted://resources/polymer/v3_0/polymer/'
+        'polymer_bundled.min.js'
+      ],
+    )
+    self.assertEqual(
+      [
+        './../../../../../tests/third_party/polymer/v3_0/components-chromium/'
+        'polymer/polymer.d.ts'
+      ],
+      actual['//resources/polymer/v3_0/polymer/polymer_bundled.min.js'],
+    )
+    self.assertEqual(
+      ['./../../../../../tests/third_party/polymer/v3_0/components-chromium/*'],
+      actual['chrome-untrusted://resources/polymer/v3_0/*'],
+    )
+    self.assertEqual(
+      ['./../../../../../tests/third_party/polymer/v3_0/components-chromium/*'],
+      actual['//resources/polymer/v3_0/*'],
+    )
+
   def testMojoManifests(self):
     self._out_folder = tempfile.mkdtemp(dir=_CWD)
     out_rel = os.path.relpath(self._out_folder, _CWD).replace('\\', '/')

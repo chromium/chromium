@@ -11,6 +11,7 @@ import("//tools/polymer/html_to_wrapper.gni")
 import("//tools/typescript/ts_definitions.gni")
 import("//tools/typescript/webui_ts_library.gni")
 import("//ui/webui/resources/tools/generate_grd.gni")
+import("//ui/webui/webui_features.gni")
 
 assert(is_chromeos)
 
@@ -379,6 +380,7 @@ generate_grd("build_grd") {
     "//third_party/cros-components:cros_components_grdp",
     "//third_party/material_web_components:build_lit_grdp",
     "//third_party/material_web_components:build_mwc_grdp",
+    "//third_party/polymer/v3_0:build_grdp",
   ]
 
   manifest_files =
@@ -397,6 +399,7 @@ generate_grd("build_grd") {
     "$target_gen_dir/personalization/resources.grdp",
     "$target_gen_dir/sea_pen/resources.grdp",
     "$root_gen_dir/third_party/cros-components/resources.grdp",
+    "$root_gen_dir/third_party/polymer/v3_0/polymer_3_0_resources.grdp",
   ]
 }
 
@@ -412,6 +415,11 @@ grit("resources") {
     "ash_webui_common_resources.pak",
   ]
   output_dir = "$root_gen_dir/ash/webui"
+
+  grit_flags = [
+    "-E",
+    "add_filepath_to_resource_map=${load_webui_from_disk}",
+  ]
 
   # TODO(crbug.com/584115494): Remove once grit() adds this dependency.
   public_deps = [ "//ui/base:webui_resource_path" ]

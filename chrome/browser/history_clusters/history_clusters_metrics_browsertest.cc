@@ -70,18 +70,12 @@ class HistoryClustersMetricsBrowserTest : public InProcessBrowserTest {
   // Toggle to the specified `tab`, either the basic history (0) or clusters UI
   // (1).
   void ToggleToUi(UiTab tab) {
-    std::string tab_string = tab == UiTab::kClustersUi ? "1" : "0";
-    std::string execute_string = "";
-    execute_string += R"(
-        import('chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js')
-          .then((polymerModule)=> {
-            polymerModule.flush();
-            const historyApp = document.querySelector('#history-app');
-            const tab = )" +
-                      tab_string + R"(;
-            historyApp.shadowRoot.querySelector('cr-tabs').selected = tab;
-            return true;
-          });)";
+    const std::string tab_string = tab == UiTab::kClustersUi ? "1" : "0";
+    const std::string execute_string = R"(
+        const historyApp = document.querySelector('#history-app');
+        const tab = )" + tab_string + R"(;
+        historyApp.shadowRoot.querySelector('cr-tabs').selected = tab;
+        true;)";
     EXPECT_EQ(true, content::EvalJs(
                         browser()->tab_strip_model()->GetActiveWebContents(),
                         execute_string));
@@ -92,16 +86,11 @@ class HistoryClustersMetricsBrowserTest : public InProcessBrowserTest {
   // which is useful since the browser tests won't populate journeys, and we
   // have no other way to trigger `kLinkClick`.
   void FollowBrowserManagedLink() {
-    std::string execute_string = "";
-    execute_string += R"(
-        import('chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js')
-          .then((polymerModule)=> {
-            polymerModule.flush();
-            let link = document.createElement('a');
-            link.href = 'https://google.com';
-            link.click();
-            return true;
-          });)";
+    const std::string execute_string = R"(
+        let link = document.createElement('a');
+        link.href = 'https://google.com';
+        link.click();
+        true;)";
     EXPECT_EQ(true, content::EvalJs(
                         browser()->tab_strip_model()->GetActiveWebContents(),
                         execute_string));
