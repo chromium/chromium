@@ -2943,9 +2943,10 @@ bool IsAboveOtherTable(
   return false;
 }
 
-// Returns whether the block starting at `block_start_text_run_index`, which
-// ends just before `table`, reads like the table's caption: it starts with a
-// word and a number, like "Table 1:", and it is right above the table with no
+// Returns whether `block_before_table` (starting at
+// `block_start_text_run_index` and ending just before `table`) becomes the
+// table's caption, or the first check that rejects it. A caption starts with a
+// word and a number, like "Table 1:", and sits right above the table with no
 // text in between. A block that is also right above another of `tables`, or
 // right under one that has no caption, is skipped, since it may belong to that
 // table. Any word works as the label, since a list of words like "Table" would
@@ -2954,16 +2955,21 @@ bool IsAboveOtherTable(
 // can be split into runs, like a bold "Table" followed by " 1:".
 // TODO(crbug.com/574033561): Monitor how often headings that aren't captions
 // are picked up, and narrow the label check if needed.
-bool IsTableCaption(
+TableCaptionOutcome GetTableCaptionOutcome(
     const PageLayoutData& layout,
     const HeuristicTable& table,
     base::span<const HeuristicTable> tables,
     const base::flat_set<const HeuristicTable*>& captioned_tables,
+    base::optional_ref<const ui::AXNodeData> block_before_table,
     size_t block_start_text_run_index) {
   const size_t anchor = table.anchor_text_run_index;
-  if (anchor == 0 ||
+  if (!block_before_table.has_value() || anchor == 0 ||
       !layout.above_table_text_run_indices->contains(anchor - 1)) {
-    return false;
+    return TableCaptionOutcome::kNoBlockAbove;
+  }
+  if (!std::ranges::contains(kTableCaptionCandidateRoles,
+                             block_before_table->role)) {
+    return TableCaptionOutcome::kNotCandidateRole;
   }
   const uint32_t block_chars_start =
       layout.text_run_start_indices[block_start_text_run_index];
@@ -2971,7 +2977,7 @@ bool IsTableCaption(
                                    layout.text_runs[anchor - 1].len;
   if (!StartsWithLabelAndNumber(layout.chars.subspan(
           block_chars_start, block_chars_end - block_chars_start))) {
-    return false;
+    return TableCaptionOutcome::kNoLabelAndNumber;
   }
   // The block's bottom is its lowest run rather than its last one, since the
   // last run may be a footnote marker raised above the line.
@@ -2981,16 +2987,29 @@ bool IsTableCaption(
                                 anchor - block_start_text_run_index)) {
     block_bounds.Union(run.bounds);
   }
+  if (!OverlapsHorizontally(block_bounds, table.bounds)) {
+    return TableCaptionOutcome::kNoHorizontalOverlap;
+  }
   // Text between the block and the table, such as a subheading that comes later
   // in text order, means the block isn't the caption.
-  return OverlapsHorizontally(block_bounds, table.bounds) &&
-         !HasTextInGap(layout.text_runs,
-                       gfx::RectF(table.bounds.x(), block_bounds.bottom(),
-                                  table.bounds.width(),
-                                  table.bounds.y() - block_bounds.bottom())) &&
-         !IsBelowUncaptionedTable(block_bounds, tables, captioned_tables,
-                                  layout.text_runs) &&
-         !IsAboveOtherTable(block_bounds, table, tables, layout.text_runs);
+  if (HasTextInGap(layout.text_runs,
+                   gfx::RectF(table.bounds.x(), block_bounds.bottom(),
+                              table.bounds.width(),
+                              table.bounds.y() - block_bounds.bottom()))) {
+    return TableCaptionOutcome::kHasTextInGap;
+  }
+  if (IsBelowUncaptionedTable(block_bounds, tables, captioned_tables,
+                              layout.text_runs)) {
+    return TableCaptionOutcome::kBelowUncaptionedTable;
+  }
+  if (IsAboveOtherTable(block_bounds, table, tables, layout.text_runs)) {
+    return TableCaptionOutcome::kAboveOtherTable;
+  }
+  if (block_before_table->role == ax::mojom::Role::kHeading) {
+    return TableCaptionOutcome::kFromHeading;
+  }
+  CHECK_EQ(block_before_table->role, ax::mojom::Role::kParagraph);
+  return TableCaptionOutcome::kFromParagraph;
 }
 
 // Turns `block_node` into the caption of `table_node`. `table_node` must have
@@ -3479,11 +3498,13 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
         ui::AXNodeData* table_node = table_nodes[next_table_index++];
         std::vector<ui::AXNodeID>& page_child_ids =
             builder_->page_node()->child_ids;
-        if (block_before_table &&
-            std::ranges::contains(kTableCaptionCandidateRoles,
-                                  block_before_table->role) &&
-            IsTableCaption(page_layout_, table, page_tables_.tables,
-                           captioned_tables, block_start_text_run_index)) {
+        const TableCaptionOutcome caption_outcome = GetTableCaptionOutcome(
+            page_layout_, table, page_tables_.tables, captioned_tables,
+            block_before_table, block_start_text_run_index);
+        base::UmaHistogramEnumeration(
+            "Accessibility.PdfHeuristics.TableCaptionOutcome", caption_outcome);
+        if (caption_outcome == TableCaptionOutcome::kFromParagraph ||
+            caption_outcome == TableCaptionOutcome::kFromHeading) {
           // Paragraphs and headings are added to both lists when created.
           CHECK_EQ(block_nodes.back(), block_before_table);
           CHECK_EQ(page_child_ids.back(), block_before_table->id);

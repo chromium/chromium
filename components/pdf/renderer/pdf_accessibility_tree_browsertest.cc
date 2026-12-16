@@ -11501,6 +11501,7 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableParagraphTableParagraph) {
 
 // A labeled paragraph just above a table becomes the table's caption.
 TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCaption) {
+  base::HistogramTester histogram_tester;
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {::features::kPdfAccessibilityHeuristicEnhancements},
@@ -11523,6 +11524,9 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCaption) {
 
   CheckGridTableWithCaption(page->GetChildAtIndex(0u), "Table 1: Results",
                             {{"A1", "B1"}, {"A2", "B2"}});
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.TableCaptionOutcome",
+      TableCaptionOutcome::kFromParagraph, 1);
 }
 
 // A caption ending in a footnote marker raised above its line is still a
@@ -11815,6 +11819,9 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCaptionFromHeading) {
 
   CheckGridTableWithCaption(page->GetChildAtIndex(0u), "Table 2: Results",
                             {{"A1", "B1"}, {"A2", "B2"}});
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.TableCaptionOutcome",
+      TableCaptionOutcome::kFromHeading, 1);
   histogram_tester.ExpectTotalCount(
       "Accessibility.PdfHeuristics.HeadingClassifier", 0);
   histogram_tester.ExpectTotalCount(
@@ -11916,6 +11923,7 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCaptionWithHangingIndent) {
 // Captions of 2 tables side by side that end up in one block aren't given to
 // either table, since the block would hold both captions.
 TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableSideBySideCaptions) {
+  base::HistogramTester histogram_tester;
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {::features::kPdfAccessibilityHeuristicEnhancements},
@@ -11949,10 +11957,19 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableSideBySideCaptions) {
   CheckParagraph(page->GetChildAtIndex(0u), "Table 1: Left Table 2: Right");
   CheckGridTable(page->GetChildAtIndex(1u), {{"A1", "B1"}, {"A2", "B2"}});
   CheckGridTable(page->GetChildAtIndex(2u), {{"C1", "D1"}, {"C2", "D2"}});
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCaptionOutcome",
+      TableCaptionOutcome::kAboveOtherTable, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCaptionOutcome",
+      TableCaptionOutcome::kNoBlockAbove, 1);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableCaptionOutcome", 2);
 }
 
 // Text referring to a table, rather than labeling it, isn't a caption.
 TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableNoCaptionForSentence) {
+  base::HistogramTester histogram_tester;
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {::features::kPdfAccessibilityHeuristicEnhancements},
@@ -11975,6 +11992,39 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableNoCaptionForSentence) {
 
   CheckParagraph(page->GetChildAtIndex(0u), "Table 1 shows the results");
   CheckGridTable(page->GetChildAtIndex(1u), {{"A1", "B1"}, {"A2", "B2"}});
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.TableCaptionOutcome",
+      TableCaptionOutcome::kNoLabelAndNumber, 1);
+}
+
+// A list item just above a table isn't a candidate caption role.
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableNoCaptionForListItem) {
+  base::HistogramTester histogram_tester;
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"\xE2\x80\xA2 Table 1: Results", "A1", "B1", "A2", "B2"},
+      {
+          gfx::RectF(50.0f, 30.0f, 170.0f, 12.0f),  // "• Table 1: Results"
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),   // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),  // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),   // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),  // "B2"
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  CheckUnorderedList(page->GetChildAtIndex(0u), {"Table 1: Results"});
+  CheckGridTable(page->GetChildAtIndex(1u), {{"A1", "B1"}, {"A2", "B2"}});
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.TableCaptionOutcome",
+      TableCaptionOutcome::kNotCandidateRole, 1);
 }
 
 // A numbered paragraph, like "B.1.2 Results", isn't a caption.
@@ -12007,6 +12057,7 @@ TEST_F(PdfAccessibilityTreeTest,
 // A label beside a table, rather than above it, isn't a caption, even if it
 // comes just before the table's runs.
 TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableNoCaptionBesideTable) {
+  base::HistogramTester histogram_tester;
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {::features::kPdfAccessibilityHeuristicEnhancements},
@@ -12029,11 +12080,15 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableNoCaptionBesideTable) {
 
   CheckParagraph(page->GetChildAtIndex(0u), "Table 1");
   CheckGridTable(page->GetChildAtIndex(1u), {{"A1", "B1"}, {"A2", "B2"}});
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.TableCaptionOutcome",
+      TableCaptionOutcome::kNoBlockAbove, 1);
 }
 
 // A label with other text between it and the table isn't a caption, even if
 // that text comes after the table in text order.
 TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableNoCaptionWithTextBetween) {
+  base::HistogramTester histogram_tester;
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {::features::kPdfAccessibilityHeuristicEnhancements},
@@ -12058,6 +12113,9 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableNoCaptionWithTextBetween) {
   CheckParagraph(page->GetChildAtIndex(0u), "Table 1: Results");
   CheckParagraph(page->GetChildAtIndex(1u), "Region");
   CheckGridTable(page->GetChildAtIndex(2u), {{"A1", "B1"}, {"A2", "B2"}});
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.TableCaptionOutcome",
+      TableCaptionOutcome::kHasTextInGap, 1);
 }
 
 // Between stacked tables, a label is the caption of the table below it only if
@@ -12104,6 +12162,7 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableStackedTableCaptions) {
 // below the tables.
 TEST_F(PdfAccessibilityTreeTest,
        HeuristicGridTableStackedTablesWithCaptionsBelow) {
+  base::HistogramTester histogram_tester;
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {::features::kPdfAccessibilityHeuristicEnhancements},
@@ -12138,12 +12197,21 @@ TEST_F(PdfAccessibilityTreeTest,
   CheckParagraph(page->GetChildAtIndex(1u), "Table 1: First");
   CheckGridTable(page->GetChildAtIndex(2u), {{"C1", "D1"}, {"C2", "D2"}});
   CheckParagraph(page->GetChildAtIndex(3u), "Table 2: Second");
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCaptionOutcome",
+      TableCaptionOutcome::kNoBlockAbove, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCaptionOutcome",
+      TableCaptionOutcome::kBelowUncaptionedTable, 1);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableCaptionOutcome", 2);
 }
 
 // A label below and to the left of a table, outside the table's columns, isn't
 // the caption of the next table below it.
 TEST_F(PdfAccessibilityTreeTest,
        HeuristicGridTableStackedTablesWithCaptionsBelowLeft) {
+  base::HistogramTester histogram_tester;
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {::features::kPdfAccessibilityHeuristicEnhancements},
@@ -12177,6 +12245,14 @@ TEST_F(PdfAccessibilityTreeTest,
   CheckParagraph(page->GetChildAtIndex(1u), "Table 1");
   CheckGridTable(page->GetChildAtIndex(2u), {{"C1", "D1"}, {"C2", "D2"}});
   CheckParagraph(page->GetChildAtIndex(3u), "Table 2");
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCaptionOutcome",
+      TableCaptionOutcome::kNoBlockAbove, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCaptionOutcome",
+      TableCaptionOutcome::kNoHorizontalOverlap, 1);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableCaptionOutcome", 2);
 }
 
 // Between stacked tables, a label that starts outside the columns of the table
@@ -12323,6 +12399,8 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableNoTablesOnPage) {
       "Accessibility.PdfHeuristics.TablePopulatedCellPercentage", 0);
   histogram_tester.ExpectTotalCount(
       "Accessibility.PdfHeuristics.TableMaxCellLength", 0);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableCaptionOutcome", 0);
 }
 
 // Pages with no text, such as scanned pages without OCR, don't record a table
@@ -12697,6 +12775,8 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableFeatureDisabled) {
       "Accessibility.PdfHeuristics.TableDetectionLimitExceeded", 0);
   histogram_tester.ExpectTotalCount(
       "Accessibility.PdfHeuristics.TableDetectionTime", 0);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableCaptionOutcome", 0);
 }
 
 TEST_F(PdfAccessibilityTreeTest, HeuristicTableDetectionLimitExceededAndTime) {

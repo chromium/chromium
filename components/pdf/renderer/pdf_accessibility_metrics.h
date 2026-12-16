@@ -126,6 +126,43 @@ enum class TableCandidateOutcome {
 };
 // LINT.ThenChange(//tools/metrics/histograms/enums.xml:PdfAccessibilityTableCandidateOutcome)
 
+// LINT.IfChange(PdfAccessibilityTableCaptionOutcome)
+// Whether a heuristically detected table in an untagged PDF got a caption from
+// the block above it, or the first check that rejected it.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+enum class TableCaptionOutcome {
+  // Block above the table was a paragraph and became its caption.
+  kFromParagraph = 0,
+  // Block above the table was a heading and became its caption.
+  kFromHeading = 1,
+
+  // Rejection reasons.
+
+  // No open block directly preceded the table's first text run, or the run
+  // before the table wasn't above it (e.g. first run on the page, preceded by
+  // another table or a figure, or preceded by text beside the table).
+  kNoBlockAbove = 2,
+  // Preceding block wasn't a paragraph or heading (e.g. a list item, header,
+  // or footer).
+  kNotCandidateRole = 3,
+  // Preceding block didn't start with a label and number (e.g. "Table 1:").
+  kNoLabelAndNumber = 4,
+  // Preceding block didn't overlap the table horizontally.
+  kNoHorizontalOverlap = 5,
+  // Text lay in the vertical gap between the preceding block and the table.
+  kHasTextInGap = 6,
+  // Preceding block sat directly below an uncaptioned table, so it may belong
+  // to that table instead.
+  kBelowUncaptionedTable = 7,
+  // Preceding block also sat directly above another table, e.g. side-by-side
+  // captions merged into one block.
+  kAboveOtherTable = 8,
+
+  kMaxValue = kAboveOtherTable,
+};
+// LINT.ThenChange(//tools/metrics/histograms/enums.xml:PdfAccessibilityTableCaptionOutcome)
+
 // LINT.IfChange(PdfAccessibilityTableDetectionLimitExceeded)
 // A size limit exceeded on a page of an untagged PDF, which drops possible
 // table borders or grids.

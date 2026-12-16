@@ -2658,6 +2658,19 @@ recorded in the same way, even if they fit the naming pattern. -->
   </summary>
 </histogram>
 
+<histogram name="Accessibility.PdfHeuristics.TableCaptionOutcome"
+    enum="PdfAccessibilityTableCaptionOutcome" expires_after="2027-08-01">
+  <owner>kristislee@google.com</owner>
+  <owner>komo-eng@google.com</owner>
+  <owner>chrome-a11y-core@google.com</owner>
+  <summary>
+    Records whether a heuristically detected table in an untagged PDF got a
+    caption from the block above it (and whether that block was a paragraph or
+    heading), or else the first check that rejected it. Recorded once per table
+    when the page's accessibility tree is built.
+  </summary>
+</histogram>
+
 <histogram name="Accessibility.PdfHeuristics.TableCountPerPage" units="tables"
     expires_after="2027-08-01">
   <owner>kristislee@google.com</owner>
