@@ -87,6 +87,7 @@ source_set("libinput") {
   ]
 
   sources = [
+    "src/src/evdev-click-lock.c",
     "src/src/evdev-fallback.c",
     "src/src/evdev-middle-button.c",
     "src/src/evdev-mt-touchpad-buttons.c",

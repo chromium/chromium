@@ -2670,7 +2670,7 @@ deps = {
   },
 
   'src/third_party/libinput/src': {
-      'url': Var('chromium_git') + '/external/gitlab.freedesktop.org/libinput/libinput.git' + '@' + '5cf833b572f5a33663888da321dce0ba1abd82a2',
+      'url': Var('chromium_git') + '/external/gitlab.freedesktop.org/libinput/libinput.git' + '@' + '751f0c43cdaffa6576601dfedc1e4fb389139745',
       'condition': 'checkout_linux and checkout_mutter',
   },
 
