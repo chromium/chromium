@@ -547,16 +547,8 @@ IN_PROC_BROWSER_TEST_F(
                            "(Write) -> d.test/title1.html")));
 }
 
-// TODO(crbug.com/40276415): Flaky on Mac.
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_AttributeSameSiteIframesCookieServerAccessTo1P \
-  DISABLED_AttributeSameSiteIframesCookieServerAccessTo1P
-#else
-#define MAYBE_AttributeSameSiteIframesCookieServerAccessTo1P \
-  AttributeSameSiteIframesCookieServerAccessTo1P
-#endif
 IN_PROC_BROWSER_TEST_F(BtmBounceDetectorBrowserTest,
-                       MAYBE_AttributeSameSiteIframesCookieServerAccessTo1P) {
+                       AttributeSameSiteIframesCookieServerAccessTo1P) {
   net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
   https_server.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
   https_server.AddDefaultHandlers(kContentTestDataDir);
@@ -573,8 +565,11 @@ IN_PROC_BROWSER_TEST_F(BtmBounceDetectorBrowserTest,
 
   const GURL iframe_url =
       https_server.GetURL("a.test", "/set-cookie?foo=bar;SameSite=None;Secure");
+  URLCookieAccessObserver cookie_observer(GetActiveWebContents(), iframe_url,
+                                          CookieOperation::kChange);
   ASSERT_TRUE(
       NavigateIframeToURL(GetActiveWebContents(), "test_iframe", iframe_url));
+  cookie_observer.Wait();
 
   const GURL primary_main_frame_final_url =
       embedded_test_server()->GetURL("d.test", "/title1.html");
@@ -848,7 +843,6 @@ IN_PROC_BROWSER_TEST_F(BtmBounceDetectorBrowserTest,
           ("[1/1] a.test/page_with_blank_iframe.html -> "
            "a.test/page_with_blank_iframe.html (Read) -> d.test/title1.html")));
 }
-
 
 // TODO(crbug.com/40917101): Flaky on Mac.
 #if BUILDFLAG(IS_MAC)
