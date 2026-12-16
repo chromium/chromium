@@ -55,7 +55,7 @@ class CORE_EXPORT SVGImageElement final
   SVGAnimatedLength* y() const { return y_.Get(); }
   SVGAnimatedLength* width() const { return width_.Get(); }
   SVGAnimatedLength* height() const { return height_.Get(); }
-  SVGAnimatedPreserveAspectRatio* preserveAspectRatio() {
+  SVGAnimatedPreserveAspectRatio* preserveAspectRatio() const {
     return preserve_aspect_ratio_.Get();
   }
 

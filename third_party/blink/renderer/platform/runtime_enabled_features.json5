@@ -7507,6 +7507,12 @@
       status: "stable",
     },
     {
+      // Allow painting broken images and images with a zero natural width or
+      // height when preserveAspectRatio is none. Kill switch.
+      name: "SvgImageIgnoresZeroIntrinsicSize",
+      status: "stable",
+    },
+    {
       name: "SvgImageNonUniformScalingFix",
       status: "stable",
     },

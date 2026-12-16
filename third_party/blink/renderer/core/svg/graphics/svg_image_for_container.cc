@@ -25,6 +25,9 @@
 #include "third_party/blink/renderer/core/layout/natural_sizing_info.h"
 #include "third_party/blink/renderer/core/style/link_parameter_list.h"
 #include "third_party/blink/renderer/core/svg/graphics/svg_image.h"
+#include "third_party/blink/renderer/core/svg/svg_animated_preserve_aspect_ratio.h"
+#include "third_party/blink/renderer/core/svg/svg_image_element.h"
+#include "third_party/blink/renderer/core/svg/svg_view_spec.h"
 #include "third_party/blink/renderer/platform/graphics/graphics_context.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
@@ -88,7 +91,21 @@ const SVGImageViewInfo* SVGImageForContainer::CreateViewInfo(
   if (auto* element = DynamicTo<Element>(node)) {
     url = element->GetDocument().CompleteURL(element->ImageSourceURL());
   }
-  return CreateViewInfo(image, url, link_parameter_list);
+  const SVGImageViewInfo* view_info =
+      CreateViewInfo(image, url, link_parameter_list);
+  // The preserveAspectRatio of an <image> element replaces the one of the
+  // referenced SVG root.
+  // https://svgwg.org/svg2-draft/embedded.html#ImageElement
+  if (auto* image_element = DynamicTo<SVGImageElement>(node);
+      image_element && image.RootElement()) {
+    view_info = MakeGarbageCollected<SVGImageViewInfo>(
+        SVGViewSpec::CreateFromAspectRatio(
+            image_element->preserveAspectRatio()->CurrentValue(),
+            view_info ? view_info->ViewSpec() : nullptr),
+        view_info ? view_info->Target() : nullptr,
+        view_info ? view_info->GetLinkParameters() : nullptr);
+  }
+  return view_info;
 }
 
 std::optional<NaturalSizingInfo> SVGImageForContainer::GetNaturalDimensions(

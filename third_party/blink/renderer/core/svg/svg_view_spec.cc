@@ -62,11 +62,17 @@ const SVGViewSpec* SVGViewSpec::CreateForViewElement(
 }
 
 const SVGViewSpec* SVGViewSpec::CreateFromAspectRatio(
-    const SVGPreserveAspectRatio* preserve_aspect_ratio) {
+    const SVGPreserveAspectRatio* preserve_aspect_ratio,
+    const SVGViewSpec* base) {
   if (!preserve_aspect_ratio) {
-    return nullptr;
+    return base;
   }
   SVGViewSpec* view_spec = MakeGarbageCollected<SVGViewSpec>();
+  if (base) {
+    view_spec->view_box_ = base->view_box_;
+    view_spec->transform_ = base->transform_;
+    view_spec->zoom_and_pan_ = base->zoom_and_pan_;
+  }
   view_spec->preserve_aspect_ratio_ = preserve_aspect_ratio;
   return view_spec;
 }

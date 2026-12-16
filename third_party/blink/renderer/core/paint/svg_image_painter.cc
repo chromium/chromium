@@ -20,6 +20,8 @@
 #include "third_party/blink/renderer/platform/graphics/graphics_context.h"
 #include "third_party/blink/renderer/platform/graphics/paint/drawing_recorder.h"
 #include "third_party/blink/renderer/platform/graphics/scoped_image_rendering_settings.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "ui/gfx/geometry/size_f.h"
 
 namespace blink {
 
@@ -92,15 +94,26 @@ void SVGImagePainter::Paint(const PaintInfo& paint_info) {
 }
 
 void SVGImagePainter::PaintForeground(const PaintInfo& paint_info) {
-  gfx::SizeF image_viewport_size = ComputeImageViewportSize();
-  if (image_viewport_size.IsEmpty())
-    return;
-
   const LayoutImageResource& image_resource =
       *layout_svg_image_.ImageResource();
-  scoped_refptr<Image> image = image_resource.GetImage(image_viewport_size);
-  gfx::RectF dest_rect = layout_svg_image_.ObjectBoundingBox();
+  const float zoom = layout_svg_image_.Style().EffectiveZoom();
+  const gfx::SizeF container_size =
+      gfx::ScaleSize(layout_svg_image_.ObjectBoundingBox().size(), zoom);
   auto* image_element = To<SVGImageElement>(layout_svg_image_.GetElement());
+  // Preserve the legacy behavior of skipping broken images and images with a
+  // zero natural width or height when preserveAspectRatio is none.
+  if (!RuntimeEnabledFeatures::SvgImageIgnoresZeroIntrinsicSizeEnabled() &&
+      image_element->preserveAspectRatio()->CurrentValue()->Align() ==
+          SVGPreserveAspectRatio::kSvgPreserveaspectratioNone &&
+      (image_resource.ErrorOccurred() ||
+       ConcreteObjectSize(image_resource.GetNaturalDimensions(zoom),
+                          container_size)
+           .IsEmpty())) {
+    return;
+  }
+
+  scoped_refptr<Image> image = image_resource.GetImage(container_size);
+  gfx::RectF dest_rect = layout_svg_image_.ObjectBoundingBox();
   RespectImageOrientationEnum respect_orientation =
       image_resource.ImageOrientation();
 
@@ -136,37 +149,6 @@ void SVGImagePainter::PaintForeground(const PaintInfo& paint_info) {
                                image_resource.CachedImage(), paint_info.context,
                                gfx::ToEnclosingRect(dest_rect)),
       dest_rect, &src_rect, SkBlendMode::kSrcOver, respect_orientation);
-}
-
-gfx::SizeF SVGImagePainter::ComputeImageViewportSize() const {
-  DCHECK(layout_svg_image_.ImageResource()->HasImage());
-
-  const float zoom = layout_svg_image_.Style().EffectiveZoom();
-  const gfx::SizeF default_object_size =
-      gfx::ScaleSize(layout_svg_image_.ObjectBoundingBox().size(), zoom);
-
-  if (To<SVGImageElement>(layout_svg_image_.GetElement())
-          ->preserveAspectRatio()
-          ->CurrentValue()
-          ->Align() != SVGPreserveAspectRatio::kSvgPreserveaspectratioNone) {
-    return default_object_size;
-  }
-
-  // Images with preserveAspectRatio=none should force non-uniform scaling. This
-  // can be achieved by setting the image's container size to its viewport size
-  // (i.e. concrete object size returned by the default sizing algorithm.)  See
-  // https://www.w3.org/TR/SVG/single-page.html#coords-PreserveAspectRatioAttribute
-  // and https://drafts.csswg.org/css-images-3/#default-sizing.
-
-  const LayoutImageResource& image_resource =
-      *layout_svg_image_.ImageResource();
-  // Avoid returning the size of the broken image.
-  if (image_resource.ErrorOccurred()) {
-    return gfx::SizeF();
-  }
-  const NaturalSizingInfo sizing_info =
-      image_resource.GetNaturalDimensions(zoom);
-  return ConcreteObjectSize(sizing_info, default_object_size);
 }
 
 }  // namespace blink
