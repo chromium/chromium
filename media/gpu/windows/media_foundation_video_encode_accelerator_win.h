@@ -25,6 +25,7 @@
 #include "base/threading/thread.h"
 #include "base/win/shlwapi.h"
 #include "base/win/windows_types.h"
+#include "gpu/command_buffer/service/sequence_id.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
 #include "gpu/config/gpu_driver_bug_workarounds.h"
 #include "gpu/config/gpu_preferences.h"
@@ -43,6 +44,10 @@
 #include "media/gpu/windows/mf_video_processor_accelerator.h"
 #include "media/video/video_encode_accelerator.h"
 #include "ui/gfx/color_space.h"
+
+namespace gpu {
+class Scheduler;
+}  // namespace gpu
 
 namespace media {
 
@@ -68,7 +73,8 @@ class MEDIA_GPU_EXPORT MediaFoundationVideoEncodeAccelerator
   explicit MediaFoundationVideoEncodeAccelerator(
       const gpu::GpuPreferences& gpu_preferences,
       const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
-      CHROME_LUID luid);
+      CHROME_LUID luid,
+      gpu::Scheduler* gpu_scheduler = nullptr);
 
   MediaFoundationVideoEncodeAccelerator(
       const MediaFoundationVideoEncodeAccelerator&) = delete;
@@ -334,6 +340,8 @@ class MEDIA_GPU_EXPORT MediaFoundationVideoEncodeAccelerator
 
   // Helper for accessing shared textures
   scoped_refptr<CommandBufferHelper> command_buffer_helper_;
+  const raw_ptr<gpu::Scheduler> gpu_scheduler_;
+  gpu::SequenceId wait_sequence_id_;
 
   // Bitstream buffers ready to be used to return encoded output as a FIFO.
   base::circular_deque<std::unique_ptr<BitstreamBufferRef>>

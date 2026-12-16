@@ -40,6 +40,8 @@
 #include "base/win/scoped_variant.h"
 #include "base/win/win_util.h"
 #include "build/build_config.h"
+#include "gpu/command_buffer/common/scheduling_priority.h"
+#include "gpu/command_buffer/service/scheduler.h"
 #include "gpu/command_buffer/service/shared_context_state.h"
 #include "gpu/ipc/common/dxgi_helpers.h"
 #include "gpu/ipc/service/shared_image_stub.h"
@@ -396,8 +398,10 @@ struct MediaFoundationVideoEncodeAccelerator::BitstreamBufferRef {
 MediaFoundationVideoEncodeAccelerator::MediaFoundationVideoEncodeAccelerator(
     const gpu::GpuPreferences& gpu_preferences,
     const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
-    CHROME_LUID luid)
+    CHROME_LUID luid,
+    gpu::Scheduler* gpu_scheduler)
     : task_runner_(base::SingleThreadTaskRunner::GetCurrentDefault()),
+      gpu_scheduler_(gpu_scheduler),
       luid_(luid),
       gpu_preferences_(gpu_preferences),
       workarounds_(gpu_workarounds) {
@@ -416,6 +420,10 @@ MediaFoundationVideoEncodeAccelerator::
         intel_vp9_unsolicited_keyframe_count_);
   }
   pending_input_queue_.clear();
+  if (!wait_sequence_id_.is_null()) {
+    gpu_scheduler_->DestroySequence(wait_sequence_id_);
+    wait_sequence_id_ = gpu::SequenceId();
+  }
 }
 
 void MediaFoundationVideoEncodeAccelerator::InitializeForTesting(
@@ -996,16 +1004,21 @@ void MediaFoundationVideoEncodeAccelerator::QueueInput(
       return;
     }
 
-    gpu_task_runner_->PostTask(
-        FROM_HERE,
-        base::BindOnce(
-            &GenerateResourceFromSharedImageVideoFrame, std::move(frame),
-            std::move(d3d_device), command_buffer_helper_,
-            base::BindPostTask(
-                task_runner_,
-                base::BindOnce(&MediaFoundationVideoEncodeAccelerator::
-                                   OnSharedImageResourceAvailable,
-                               weak_ptr_))));
+    CHECK(gpu_scheduler_);
+    CHECK(gpu_task_runner_);
+    if (wait_sequence_id_.is_null()) {
+      wait_sequence_id_ = gpu_scheduler_->CreateSequence(
+          gpu::SchedulingPriority::kNormal, gpu_task_runner_);
+    }
+
+    GenerateResourceFromSharedImageVideoFrame(
+        std::move(frame), std::move(d3d_device), command_buffer_helper_,
+        gpu_scheduler_, wait_sequence_id_,
+        base::BindPostTask(
+            task_runner_,
+            base::BindOnce(&MediaFoundationVideoEncodeAccelerator::
+                               OnSharedImageResourceAvailable,
+                           weak_ptr_)));
     return;
   }
 

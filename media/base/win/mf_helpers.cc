@@ -28,6 +28,8 @@
 #include "base/trace_event/trace_event.h"
 #include "base/win/scoped_co_mem.h"
 #include "base/win/windows_version.h"
+#include "gpu/command_buffer/common/sync_token.h"
+#include "gpu/command_buffer/service/scheduler.h"
 #include "gpu/command_buffer/service/shared_context_state.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_manager.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
@@ -1339,16 +1341,21 @@ void GenerateResourceFromSharedImageVideoFrame(
     scoped_refptr<VideoFrame> frame,
     Microsoft::WRL::ComPtr<ID3D11Device> encoder_device,
     scoped_refptr<CommandBufferHelper> command_buffer_helper,
+    gpu::Scheduler* gpu_scheduler,
+    gpu::SequenceId wait_sequence_id,
     ResourceAvailableCB sample_available_cb) {
+  CHECK(gpu_scheduler);
+  CHECK(!wait_sequence_id.is_null());
   std::vector<gpu::SyncToken> acquire_sync_tokens =
       frame->shared_image()->GetSyncTokensForVideoFrame(
           frame->acquire_sync_token());
-  command_buffer_helper->WaitForSyncTokens(
-      std::move(acquire_sync_tokens),
+  gpu_scheduler->ScheduleTask(gpu::Scheduler::Task(
+      wait_sequence_id,
       base::BindOnce(&GenerateResourceOnSyncTokenReleased, std::move(frame),
                      std::move(encoder_device),
                      std::move(command_buffer_helper),
-                     std::move(sample_available_cb)));
+                     std::move(sample_available_cb)),
+      std::move(acquire_sync_tokens)));
 }
 
 }  // namespace media

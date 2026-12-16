@@ -118,13 +118,13 @@ std::unique_ptr<VideoEncodeAccelerator> CreateMediaFoundationVEA(
     const gpu::GpuPreferences& gpu_preferences,
     const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
     const gpu::GPUInfo::GPUDevice& gpu_device,
-    gpu::Scheduler*) {
+    gpu::Scheduler* gpu_scheduler) {
   if (!base::FeatureList::IsEnabled(kMediaFoundationVideoEncodeAccelerator)) {
     return nullptr;
   }
   return base::WrapUnique<VideoEncodeAccelerator>(
       new MediaFoundationVideoEncodeAccelerator(
-          gpu_preferences, gpu_workarounds, gpu_device.luid));
+          gpu_preferences, gpu_workarounds, gpu_device.luid, gpu_scheduler));
 }
 
 Microsoft::WRL::ComPtr<IDXGIAdapter> GetDxgiAdapterByLuid(CHROME_LUID luid) {

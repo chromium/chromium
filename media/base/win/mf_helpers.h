@@ -15,6 +15,7 @@
 #include "base/logging.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "gpu/command_buffer/service/sequence_id.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
 #include "media/base/audio_decoder_config.h"
 #include "media/base/channel_layout.h"
@@ -34,6 +35,7 @@ class IMFMediaType;
 
 namespace gpu {
 class MemoryTypeTracker;
+class Scheduler;
 class SharedContextState;
 }  // namespace gpu
 
@@ -301,21 +303,27 @@ using ResourceAvailableCB = base::OnceCallback<void(
     HRESULT hr)>;
 
 // Generates a resource (IMFSample or shared texture handle) from a shared
-// image backed video frame.
+// image backed video frame. Schedules the GPU work on `gpu_scheduler` using
+// `wait_sequence_id` once the frame's acquire SyncTokens are released.
 //
 // Parameters:
 //   frame: The original video frame.
-//   use_same_device: Whether the texture producer and consumer are on the same
-//                    D3D device. When true, generates an IMFSample directly;
-//                    when false, creates a shared handle to enable texture
-//                    sharing across devices.
+//   encoder_device: The D3D11 device used by the encoder. When it matches the
+//                   SharedImage's D3D11 device, generates an IMFSample
+//                   directly; otherwise creates a shared handle for
+//                   cross-device sharing.
 //   command_buffer_helper: Helper for accessing shared images.
+//   gpu_scheduler: Scheduler used to wait on the frame's SyncTokens.
+//   wait_sequence_id: Sequence on `gpu_scheduler` (bound to the GPU main
+//                     thread) on which to schedule resource generation.
 //   sample_available_cb: Callback invoked when the resource is ready. See
 //                        ResourceAvailableCB for detailed reference.
 MEDIA_EXPORT void GenerateResourceFromSharedImageVideoFrame(
     scoped_refptr<VideoFrame> frame,
     Microsoft::WRL::ComPtr<ID3D11Device> encoder_device,
     scoped_refptr<CommandBufferHelper> command_buffer_helper,
+    gpu::Scheduler* gpu_scheduler,
+    gpu::SequenceId wait_sequence_id,
     ResourceAvailableCB sample_available_cb);
 
 }  // namespace media
