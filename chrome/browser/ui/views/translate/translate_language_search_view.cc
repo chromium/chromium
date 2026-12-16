@@ -6,7 +6,10 @@
 
 #include <algorithm>
 
+#include "base/functional/bind.h"
 #include "base/i18n/string_search.h"
+#include "base/location.h"
+#include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/ui/translate/translate_bubble_model.h"
 #include "chrome/browser/ui/views/controls/hover_button.h"
 #include "components/strings/grit/components_strings.h"
@@ -138,6 +141,21 @@ bool TranslateLanguageSearchView::OnKeyPressed(const ui::KeyEvent& event) {
 void TranslateLanguageSearchView::ContentsChanged(
     views::Textfield* sender,
     const std::u16string& new_contents) {
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  if (last_query_ == new_contents) {
+    return;
+  }
+  // Defer rebuilding the language list if a focus change is in progress (e.g.,
+  // Textfield::OnBlur() committing an IME composition whose text changed), so
+  // child buttons on the focus-change call stack are not synchronously
+  // destroyed.
+  if (GetFocusManager() && GetFocusManager()->IsSettingFocusedView()) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&TranslateLanguageSearchView::UpdateLanguageList,
+                       weak_ptr_factory_.GetWeakPtr(), new_contents));
+    return;
+  }
   UpdateLanguageList(new_contents);
 }
 
@@ -183,6 +201,12 @@ void TranslateLanguageSearchView::CreateLanguageHoverButton(
 
 void TranslateLanguageSearchView::UpdateLanguageList(
     const std::u16string& query) {
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  if (last_query_ == query) {
+    return;
+  }
+  last_query_ = query;
+
   list_view_->RemoveAllChildViews();
   // Render recent target languages at the top if the search box is empty.
   if (!recent_target_codes_.empty() && query.empty()) {
@@ -229,6 +253,8 @@ void TranslateLanguageSearchView::OnLanguageButtonPressed(int language_index) {
 }
 
 void TranslateLanguageSearchView::ClearLanguageList() {
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  last_query_.reset();
   list_view_->RemoveAllChildViews();
   list_view_->InvalidateLayout();
 }
