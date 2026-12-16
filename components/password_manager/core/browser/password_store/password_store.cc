@@ -10,14 +10,18 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/barrier_callback.h"
 #include "base/debug/dump_without_crashing.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/observer_list.h"
 #include "base/task/bind_post_task.h"
@@ -28,6 +32,7 @@
 #include "build/build_config.h"
 #include "components/affiliations/core/browser/affiliation_service.h"
 #include "components/autofill/core/common/form_data.h"
+#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
@@ -80,6 +85,18 @@ void ReportUsedAfterContextDestroyed(
   base::UmaHistogramBoolean(
       "PasswordManager.PasswordStore.UsedAfterContextDestroyed", true);
   base::debug::DumpWithoutCrashing(location);
+}
+
+// Holds shut-down `PasswordStore` shells when
+// `kDestroyPasswordStoreOnProfileShutdown` is disabled so outliving `raw_ptr`
+// holders hit `ReportUsedAfterContextDestroyed()` instead of UAFing, and
+// remaining observers don't trigger `~ObserverList()` CHECK crashes.
+// Must only be called on the UI thread (all `OnContextDestroyed()` callers run
+// on the UI thread).
+// TODO(crbug.com/595110688): Remove once PasswordStore is a KeyedService.
+void RetainStoreAfterContextDestroyed(scoped_refptr<PasswordStore> store) {
+  static base::NoDestructor<std::vector<scoped_refptr<PasswordStore>>> stores;
+  stores->push_back(std::move(store));
 }
 
 }  // namespace
@@ -275,7 +292,9 @@ void PasswordStore::RemoveLoginsCreatedBetween(
     ReportUsedAfterContextDestroyed();
   }
   if (!backend_) {
-    std::move(completion).Run(false);
+    if (completion) {
+      std::move(completion).Run(false);
+    }
     return;  // Once the shutdown started, ignore new requests.
   }
 
@@ -516,7 +535,9 @@ base::CallbackListSubscription PasswordStore::AddSyncEnabledOrDisabledCallback(
   if (is_context_destroyed_) {
     ReportUsedAfterContextDestroyed();
   }
-  DCHECK(sync_enabled_or_disabled_cbs_);
+  if (!sync_enabled_or_disabled_cbs_) {
+    return {};
+  }
   return sync_enabled_or_disabled_cbs_->Add(
       std::move(sync_enabled_or_disabled_cb));
 }
@@ -527,14 +548,25 @@ PasswordStoreBackend* PasswordStore::GetBackendForTesting() {
 
 void PasswordStore::OnContextDestroyed() {
   DCHECK(!main_task_runner_ || main_task_runner_->RunsTasksInCurrentSequence());
-  is_context_destroyed_ = true;
+  if (std::exchange(is_context_destroyed_, true)) {
+    return;
+  }
   base::UmaHistogramBoolean(
       "PasswordManager.PasswordStore.HasObserversOnContextDestroyed",
       !observers_.empty());
+  if (!backend_ && ShouldRetainAfterContextDestroyed() &&
+      !base::FeatureList::IsEnabled(
+          features::kDestroyPasswordStoreOnProfileShutdown)) {
+    RetainStoreAfterContextDestroyed(base::WrapRefCounted(this));
+  }
 }
 
 PasswordStore::~PasswordStore() {
   DCHECK(!backend_) << "Shutdown() needs to be called before destruction!";
+}
+
+bool PasswordStore::ShouldRetainAfterContextDestroyed() const {
+  return true;
 }
 
 void PasswordStore::OnInitCompleted(bool success) {
@@ -683,7 +715,11 @@ void PasswordStore::ForwardLoginsResultOrError(
     base::expected<std::vector<StoredCredential>, PasswordStoreBackendError>
         result) {
   DCHECK(main_task_runner_->RunsTasksInCurrentSequence());
-  if (!result) {
+  // Don't notify observers after shutdown, since they already received
+  // `OnPasswordStoreShutdown()`. Still deliver in-flight read replies to the
+  // consumer while `kDestroyPasswordStoreOnProfileShutdown` is disabled (when
+  // enabled, `BindOnceToThis()` cancels this callback via WeakPtr).
+  if (!result && backend_) {
     const PasswordStoreBackendError& backend_error = result.error();
     NotifyObserversIfErrorStateChanged(
         BackendErrorToActionableError(backend_error.type));
