@@ -410,4 +410,91 @@ describe('ContextConfigStorage', () => {
       );
     });
   });
+
+  describe('updateConfigWithRollback', () => {
+    it('restores global keys without clobbering unrelated concurrent updates', async () => {
+      await storage.updateConfig({
+        fileDialogBehavior: {type: 'accept', paths: ['/tmp/a.txt']},
+      });
+
+      const {rollback} = await storage.updateConfigWithRollback({
+        fileDialogBehavior: {type: 'dismiss'},
+      });
+      await storage.updateConfig({timezone: 'GMT+00:00'});
+
+      const restoredContexts = rollback();
+
+      assert.deepEqual(restoredContexts, [browsingContext]);
+      assert.deepEqual(storage.getGlobalConfig().fileDialogBehavior, {
+        type: 'accept',
+        paths: ['/tmp/a.txt'],
+      });
+      assert.strictEqual(storage.getGlobalConfig().timezone, 'GMT+00:00');
+    });
+
+    it('restores unset user context override to global fallback even with duplicate IDs', async () => {
+      await storage.updateConfig({
+        fileDialogBehavior: {type: 'accept', paths: ['/tmp/a.txt']},
+      });
+
+      const {rollback} = await storage.updateConfigWithRollback(
+        {fileDialogBehavior: {type: 'dismiss'}},
+        undefined,
+        [USER_CONTEXT, USER_CONTEXT],
+      );
+      assert.deepEqual(
+        storage.getActiveConfig(BROWSER_CONTEXT, USER_CONTEXT)
+          .fileDialogBehavior,
+        {type: 'dismiss'},
+      );
+
+      const newMatchingContext = {
+        id: 'new_matching_context',
+        userContext: USER_CONTEXT,
+        isTopLevelContext: () => true,
+      } as unknown as BrowsingContextImpl;
+      const otherUserContextTab = {
+        id: 'other_user_context_tab',
+        userContext: 'other user context',
+        isTopLevelContext: () => true,
+      } as unknown as BrowsingContextImpl;
+      browsingContextStorage.addContext(newMatchingContext);
+      browsingContextStorage.addContext(otherUserContextTab);
+
+      const restoredContexts = rollback();
+
+      assert.deepEqual(restoredContexts, [browsingContext, newMatchingContext]);
+      assert.deepEqual(
+        storage.getActiveConfig(BROWSER_CONTEXT, USER_CONTEXT)
+          .fileDialogBehavior,
+        {type: 'accept', paths: ['/tmp/a.txt']},
+      );
+      await storage.updateConfig({fileDialogBehavior: null});
+      assert.isUndefined(
+        storage.getActiveConfig(BROWSER_CONTEXT, USER_CONTEXT)
+          .fileDialogBehavior,
+      );
+    });
+
+    it('restores browsing context overrides', async () => {
+      await storage.updateConfig({timezone: 'GMT+01:00'}, [BROWSER_CONTEXT]);
+
+      const {rollback} = await storage.updateConfigWithRollback(
+        {timezone: 'GMT+02:00'},
+        [BROWSER_CONTEXT],
+      );
+      assert.strictEqual(
+        storage.getActiveConfig(BROWSER_CONTEXT, USER_CONTEXT).timezone,
+        'GMT+02:00',
+      );
+
+      const restoredContexts = rollback();
+
+      assert.deepEqual(restoredContexts, [browsingContext]);
+      assert.strictEqual(
+        storage.getActiveConfig(BROWSER_CONTEXT, USER_CONTEXT).timezone,
+        'GMT+01:00',
+      );
+    });
+  });
 });

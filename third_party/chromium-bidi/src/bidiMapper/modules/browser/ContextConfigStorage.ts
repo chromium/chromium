@@ -63,38 +63,27 @@ export class ContextConfigStorage {
   }
 
   /**
-   * Updates the configuration for a specific browsing context. Properties with
-   * `undefined` values in the provided `config` are ignored.
-   */
-  #updateBrowsingContextConfig(
-    browsingContextId: string,
-    config: ContextConfig,
-  ): void {
-    this.#browsingContextConfigs.set(
-      browsingContextId,
-      ContextConfig.merge(
-        this.#browsingContextConfigs.get(browsingContextId),
-        config,
-      ),
-    );
-  }
-
-  /**
-   * Updates the configuration for a specific user context. Properties with
-   * `undefined` values in the provided `config` are ignored.
-   */
-  #updateUserContextConfig(userContext: string, config: ContextConfig): void {
-    this.#userContextConfigs.set(
-      userContext,
-      ContextConfig.merge(this.#userContextConfigs.get(userContext), config),
-    );
-  }
-
-  /**
    * Returns the current global configuration.
    */
   getGlobalConfig(): ContextConfig {
     return this.#global;
+  }
+
+  /**
+   * Captures a patch that restores only the specified keys from `existing`.
+   */
+  #captureRollbackPatch(
+    existing: ContextConfig | undefined,
+    keys: (keyof ContextConfig)[],
+  ): ContextConfig {
+    const patch = new ContextConfig();
+    for (const key of keys) {
+      // `ContextConfig.merge` deletes keys set to `null`, restoring an
+      // originally unset property without clobbering unrelated fields.
+      (patch as Record<keyof ContextConfig, unknown>)[key] =
+        existing?.[key] ?? null;
+    }
+    return patch;
   }
 
   /**
@@ -183,6 +172,32 @@ export class ContextConfigStorage {
     allowGlobal = true,
     validateConfig?: () => void,
   ): Promise<BrowsingContextImpl[]> {
+    const {relatedBrowsingContexts} = await this.updateConfigWithRollback(
+      config,
+      browsingContextIds,
+      userContextIds,
+      allowGlobal,
+      validateConfig,
+    );
+    return relatedBrowsingContexts;
+  }
+
+  /**
+   * Same as `updateConfig`, but also returns a synchronous `rollback` callback
+   * that restores the previous values of the updated keys at the target scope
+   * (without re-validating contexts or clobbering unrelated properties) and
+   * returns the current matching top-level browsing contexts.
+   */
+  async updateConfigWithRollback(
+    config: ContextConfig,
+    browsingContextIds?: BrowsingContext.BrowsingContext[],
+    userContextIds?: Browser.UserContext[],
+    allowGlobal = true,
+    validateConfig?: () => void,
+  ): Promise<{
+    relatedBrowsingContexts: BrowsingContextImpl[];
+    rollback: () => BrowsingContextImpl[];
+  }> {
     const relatedBrowsingContexts =
       await this.#getRelatedTopLevelBrowsingContexts(
         browsingContextIds,
@@ -192,19 +207,50 @@ export class ContextConfigStorage {
 
     validateConfig?.();
 
-    for (const browsingContextId of browsingContextIds ?? []) {
-      this.#updateBrowsingContextConfig(browsingContextId, config);
-    }
-
-    for (const userContextId of userContextIds ?? []) {
-      this.#updateUserContextConfig(userContextId, config);
-    }
+    const keys = (Object.keys(config) as (keyof ContextConfig)[]).filter(
+      (key) => config[key] !== undefined,
+    );
 
     if (browsingContextIds === undefined && userContextIds === undefined) {
+      const patch = this.#captureRollbackPatch(this.#global, keys);
       this.#updateGlobalConfig(config);
+      return {
+        relatedBrowsingContexts,
+        rollback: () => {
+          this.#updateGlobalConfig(patch);
+          return this.#browsingContextStorage.getTopLevelContexts();
+        },
+      };
     }
 
-    return relatedBrowsingContexts;
+    const isBrowsingContextScope = userContextIds === undefined;
+    const targetMap = isBrowsingContextScope
+      ? this.#browsingContextConfigs
+      : this.#userContextConfigs;
+    const targetIds = new Set(
+      isBrowsingContextScope ? browsingContextIds : userContextIds,
+    );
+    const patches = new Map<string, ContextConfig>();
+    for (const id of targetIds) {
+      const existing = targetMap.get(id);
+      patches.set(id, this.#captureRollbackPatch(existing, keys));
+      targetMap.set(id, ContextConfig.merge(existing, config));
+    }
+    return {
+      relatedBrowsingContexts,
+      rollback: () => {
+        for (const [id, patch] of patches) {
+          targetMap.set(id, ContextConfig.merge(targetMap.get(id), patch));
+        }
+        return this.#browsingContextStorage
+          .getTopLevelContexts()
+          .filter((context) =>
+            targetIds.has(
+              isBrowsingContextScope ? context.id : context.userContext,
+            ),
+          );
+      },
+    };
   }
 
   /**

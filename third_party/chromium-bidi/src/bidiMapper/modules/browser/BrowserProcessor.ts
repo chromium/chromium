@@ -27,6 +27,7 @@ import {
   UnknownErrorException,
   UnsupportedOperationException,
 } from '../../../protocol/protocol.js';
+import {Mutex} from '../../../utils/Mutex.js';
 import type {CdpClient} from '../../BidiMapper.js';
 import type {BrowsingContextStorage} from '../context/BrowsingContextStorage.js';
 
@@ -38,6 +39,7 @@ export class BrowserProcessor {
   readonly #browsingContextStorage: BrowsingContextStorage;
   readonly #configStorage: ContextConfigStorage;
   readonly #userContextStorage: UserContextStorage;
+  readonly #fileDialogBehaviorMutex = new Mutex();
 
   constructor(
     browserCdpClient: CdpClient,
@@ -364,6 +366,39 @@ export class BrowserProcessor {
     );
 
     return {};
+  }
+
+  async setFileDialogBehavior(
+    params: Browser.SetFileDialogBehaviorParameters,
+  ): Promise<EmptyResult> {
+    return await this.#fileDialogBehaviorMutex.run(async () => {
+      const {relatedBrowsingContexts, rollback} =
+        await this.#configStorage.updateConfigWithRollback(
+          {
+            fileDialogBehavior: params.fileDialogBehavior,
+          },
+          undefined,
+          params.userContexts,
+        );
+
+      try {
+        await Promise.all(
+          relatedBrowsingContexts.map(
+            async (context) => await context.updateFileDialogInterception(),
+          ),
+        );
+      } catch (err) {
+        const contextsToResync = rollback();
+        await Promise.allSettled(
+          contextsToResync.map(
+            async (context) => await context.updateFileDialogInterception(),
+          ),
+        );
+        throw err;
+      }
+
+      return {};
+    });
   }
 }
 

@@ -37,6 +37,7 @@ import {CdpErrorConstants} from '../../../utils/cdpErrorConstants.js';
 import {Deferred} from '../../../utils/Deferred.js';
 import type {LoggerFn} from '../../../utils/log.js';
 import {LogType} from '../../../utils/log.js';
+import {Mutex} from '../../../utils/Mutex.js';
 import type {Result} from '../../../utils/result.js';
 import type {ContextConfig} from '../browser/ContextConfig.js';
 import type {ContextConfigStorage} from '../browser/ContextConfigStorage.js';
@@ -57,6 +58,24 @@ interface FetchStages {
   response: boolean;
   auth: boolean;
 }
+
+type FileDialogInterceptionMode =
+  'disabled' | 'legacy-cancel' | 'browser-cancel' | 'browser-handle';
+
+const FILE_DIALOG_INTERCEPTION_PARAMS: Record<
+  FileDialogInterceptionMode,
+  Protocol.Page.SetInterceptFileChooserDialogRequest
+> = {
+  disabled: {enabled: false},
+  'legacy-cancel': {
+    enabled: true,
+    // The intercepted dialog should be canceled.
+    cancel: true,
+  },
+  'browser-cancel': {enabled: true, mode: 'cancel'},
+  'browser-handle': {enabled: true, mode: 'handle'},
+};
+
 export class CdpTarget {
   readonly #id: Protocol.Target.TargetID;
   readonly #targetType: Protocol.Target.TargetInfo['type'];
@@ -94,6 +113,8 @@ export class CdpTarget {
   // enabled for the lifetime of the target.
   #webMcpEnabled: Promise<void> | undefined;
   #isWebMcpReplaying = false;
+  #fileDialogInterceptionMode: FileDialogInterceptionMode = 'disabled';
+  readonly #fileDialogInterceptionMutex = new Mutex();
   #fetchDomainStages: FetchStages = {
     request: false,
     response: false,
@@ -292,15 +313,7 @@ export class CdpTarget {
           enableFileChooserOpenedEvent: true,
         }),
       );
-      if (!this.#ignoreFileDialog()) {
-        rendererStagePromises.push(
-          this.#cdpClient.sendCommand('Page.setInterceptFileChooserDialog', {
-            enabled: true,
-            // The intercepted dialog should be canceled.
-            cancel: true,
-          }),
-        );
-      }
+      rendererStagePromises.push(this.updateFileDialogInterception());
       // There can be some existing frames in the target, if reconnecting to an
       // existing browser instance, e.g. via Puppeteer. Need to restore the browsing
       // contexts for the frames to correctly handle further events, like
@@ -1081,18 +1094,98 @@ export class CdpTarget {
     );
   }
 
-  #ignoreFileDialog(): boolean {
+  #getDesiredFileDialogInterceptionMode(): FileDialogInterceptionMode {
     const config = this.contextConfigStorage.getActiveConfig(
       this.topLevelId,
       this.userContext,
     );
-
-    return (
+    if (config.fileDialogBehavior?.type === 'accept') {
+      return 'browser-handle';
+    }
+    if (config.fileDialogBehavior?.type === 'dismiss') {
+      return 'browser-cancel';
+    }
+    const ignoreFileDialog =
       (config.userPromptHandler?.file ??
         config.userPromptHandler?.default ??
         Session.UserPromptHandlerType.Ignore) ===
-      Session.UserPromptHandlerType.Ignore
+      Session.UserPromptHandlerType.Ignore;
+    return ignoreFileDialog ? 'disabled' : 'legacy-cancel';
+  }
+
+  async updateFileDialogInterception(): Promise<void> {
+    if (!CdpTarget.isFrameTarget(this.#targetType)) {
+      // Page domain is only supported on frame targets.
+      return;
+    }
+    await this.#fileDialogInterceptionMutex.run(async () => {
+      const desiredMode = this.#getDesiredFileDialogInterceptionMode();
+      if (this.#fileDialogInterceptionMode === desiredMode) {
+        return;
+      }
+
+      try {
+        await this.#cdpClient.sendCommand(
+          'Page.setInterceptFileChooserDialog',
+          FILE_DIALOG_INTERCEPTION_PARAMS[desiredMode],
+        );
+        this.#fileDialogInterceptionMode = desiredMode;
+      } catch (err) {
+        this.#logger?.(LogType.debugError)?.(err);
+        const code = (err as {code?: number})?.code;
+        const message = (err as {message?: unknown})?.message;
+        if (
+          code === CdpErrorConstants.METHOD_NOT_FOUND ||
+          (code === CdpErrorConstants.GENERIC_ERROR &&
+            message === 'Not allowed')
+        ) {
+          throw new UnsupportedOperationException(
+            'Setting file dialog behavior is not supported',
+          );
+        }
+        if (!this.#isExpectedError(err)) {
+          throw err;
+        }
+      }
+    });
+  }
+
+  async handleFileChooser(requestId: string): Promise<void> {
+    const config = this.contextConfigStorage.getActiveConfig(
+      this.topLevelId,
+      this.userContext,
     );
+    const behavior = config.fileDialogBehavior;
+    if (behavior?.type !== 'accept') {
+      // Leave dialogs intercepted directly by `goog:cdp` clients alone; when
+      // leaving `handle` mode via BiDi, Chromium cancels any pending choosers.
+      return;
+    }
+
+    try {
+      await this.#cdpClient.sendCommand('Page.handleFileChooser', {
+        requestId,
+        action: 'accept',
+        paths: behavior.paths,
+      });
+    } catch (err) {
+      this.#logger?.(LogType.debugError)?.(err);
+      const code = (err as {code?: number})?.code;
+      if (code !== CdpErrorConstants.INVALID_PARAMS) {
+        return;
+      }
+      // The browser rejected the paths as invalid (e.g. relative paths or
+      // `..` components). Cancel the pending dialog instead per
+      // `WebDriver BiDi file dialog opened`.
+      try {
+        await this.#cdpClient.sendCommand('Page.handleFileChooser', {
+          requestId,
+          action: 'cancel',
+        });
+      } catch (cancelErr) {
+        this.#logger?.(LogType.debugError)?.(cancelErr);
+      }
+    }
   }
 
   async setGeolocationOverride(

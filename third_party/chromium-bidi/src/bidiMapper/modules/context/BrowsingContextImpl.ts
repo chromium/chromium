@@ -576,32 +576,35 @@ export class BrowsingContextImpl {
           'LoaderId should be defined when file upload is shown',
           params,
         );
-        return;
+      } else {
+        const element =
+          params.backendNodeId === undefined
+            ? undefined
+            : {
+                sharedId: getSharedId(
+                  this.id,
+                  this.#loaderId,
+                  params.backendNodeId,
+                ),
+              };
+        this.#eventManager.registerEvent(
+          {
+            type: 'event',
+            method: ChromiumBidi.Input.EventNames.FileDialogOpened,
+            params: {
+              context: this.id,
+              multiple: params.mode === 'selectMultiple',
+              element,
+              userContext: this.userContext,
+            },
+          },
+          this.id,
+        );
       }
 
-      const element =
-        params.backendNodeId === undefined
-          ? undefined
-          : {
-              sharedId: getSharedId(
-                this.id,
-                this.#loaderId,
-                params.backendNodeId,
-              ),
-            };
-      this.#eventManager.registerEvent(
-        {
-          type: 'event',
-          method: ChromiumBidi.Input.EventNames.FileDialogOpened,
-          params: {
-            context: this.id,
-            multiple: params.mode === 'selectMultiple',
-            element,
-            userContext: this.userContext,
-          },
-        },
-        this.id,
-      );
+      if (params.requestId !== undefined) {
+        void this.#cdpTarget.handleFileChooser(params.requestId);
+      }
     });
 
     cdpTargetClientSubscriber.on('Page.frameNavigated', (params) => {
@@ -2416,6 +2419,14 @@ export class BrowsingContextImpl {
     await Promise.all(
       this.#getAllRelatedCdpTargets().map(
         async (cdpTarget) => await cdpTarget.setTimezoneOverride(timezone),
+      ),
+    );
+  }
+
+  async updateFileDialogInterception(): Promise<void> {
+    await Promise.all(
+      this.#getAllRelatedCdpTargets().map(
+        async (cdpTarget) => await cdpTarget.updateFileDialogInterception(),
       ),
     );
   }

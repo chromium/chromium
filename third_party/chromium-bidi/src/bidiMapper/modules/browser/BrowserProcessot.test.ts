@@ -15,17 +15,24 @@
  *  limitations under the License.
  */
 
-import {describe, it} from 'node:test';
+import {beforeEach, describe, it} from 'node:test';
 import {assert} from 'chai';
+import sinon from 'sinon';
 
 import {
   InvalidArgumentException,
-  UnknownErrorException,
+  NoSuchUserContextException,
   type Session,
+  UnknownErrorException,
   UnsupportedOperationException,
 } from '../../../protocol/protocol.js';
+import type {CdpClient} from '../../BidiMapper.js';
+import type {BrowsingContextImpl} from '../context/BrowsingContextImpl.js';
+import {BrowsingContextStorage} from '../context/BrowsingContextStorage.js';
 
-import {getProxyStr} from './BrowserProcessor.js';
+import {BrowserProcessor, getProxyStr} from './BrowserProcessor.js';
+import {ContextConfigStorage} from './ContextConfigStorage.js';
+import type {UserContextStorage} from './UserContextStorage.js';
 
 describe('BrowserProcessor:getProxyStr', () => {
   it('should return undefined for "direct" proxyType', () => {
@@ -188,5 +195,286 @@ describe('BrowserProcessor:getProxyStr', () => {
       proxyType: 'unknown_type' as any,
     };
     assert.throws(() => getProxyStr(proxyConfig), UnknownErrorException);
+  });
+});
+
+const TOP_LEVEL_CONTEXT_ID_1 = 'context-1';
+const TOP_LEVEL_CONTEXT_ID_2 = 'context-2';
+const USER_CONTEXT_ID = 'user-context-1';
+const FILE_PATH_1 = '/tmp/file1.txt';
+const FILE_PATH_2 = '/tmp/file2.txt';
+const UNKNOWN_USER_CONTEXT_ID = 'unknown-user-context';
+
+async function rejectedWith(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (error) {
+    return error;
+  }
+  assert.fail('Expected the command to reject');
+}
+
+describe('BrowserProcessor:setFileDialogBehavior', () => {
+  let browsingContextStorage: sinon.SinonStubbedInstance<BrowsingContextStorage>;
+  let configStorage: ContextConfigStorage;
+  let verifyUserContextIdList: sinon.SinonStub;
+  let updateDefaultContext: sinon.SinonStub;
+  let updateUserContext: sinon.SinonStub;
+  let processor: BrowserProcessor;
+
+  beforeEach(() => {
+    browsingContextStorage = sinon.createStubInstance(BrowsingContextStorage);
+    updateDefaultContext = sinon.stub().resolves();
+    updateUserContext = sinon.stub().resolves();
+    browsingContextStorage.getTopLevelContexts.returns([
+      {
+        id: TOP_LEVEL_CONTEXT_ID_1,
+        userContext: 'default',
+        updateFileDialogInterception: updateDefaultContext,
+      } as unknown as BrowsingContextImpl,
+      {
+        id: TOP_LEVEL_CONTEXT_ID_2,
+        userContext: USER_CONTEXT_ID,
+        updateFileDialogInterception: updateUserContext,
+      } as unknown as BrowsingContextImpl,
+    ]);
+    verifyUserContextIdList = sinon.stub().callsFake((ids: string[]) => {
+      for (const id of ids) {
+        if (id !== 'default' && id !== USER_CONTEXT_ID) {
+          return Promise.reject(
+            new NoSuchUserContextException(`No such user context ${id}`),
+          );
+        }
+      }
+      return Promise.resolve(new Set(ids));
+    });
+    const userContextStorage = {
+      verifyUserContextIdList,
+    } as unknown as UserContextStorage;
+    configStorage = new ContextConfigStorage(
+      browsingContextStorage,
+      userContextStorage,
+    );
+    processor = new BrowserProcessor(
+      {} as unknown as CdpClient,
+      browsingContextStorage,
+      configStorage,
+      userContextStorage,
+    );
+  });
+
+  it('configures accept, dismiss, and null reset globally across all top-level contexts', async () => {
+    const result = await processor.setFileDialogBehavior({
+      fileDialogBehavior: {
+        type: 'accept',
+        paths: [FILE_PATH_1, FILE_PATH_2],
+      },
+    });
+
+    assert.deepEqual(result, {});
+    assert.deepEqual(configStorage.getGlobalConfig().fileDialogBehavior, {
+      type: 'accept',
+      paths: [FILE_PATH_1, FILE_PATH_2],
+    });
+    sinon.assert.calledOnce(updateDefaultContext);
+    sinon.assert.calledOnce(updateUserContext);
+
+    await processor.setFileDialogBehavior({
+      fileDialogBehavior: {type: 'dismiss'},
+    });
+    assert.deepEqual(configStorage.getGlobalConfig().fileDialogBehavior, {
+      type: 'dismiss',
+    });
+    sinon.assert.calledTwice(updateDefaultContext);
+    sinon.assert.calledTwice(updateUserContext);
+
+    await processor.setFileDialogBehavior({
+      fileDialogBehavior: null,
+    });
+    assert.isUndefined(configStorage.getGlobalConfig().fileDialogBehavior);
+    sinon.assert.calledThrice(updateDefaultContext);
+    sinon.assert.calledThrice(updateUserContext);
+  });
+
+  it('configures and resets behavior per user context', async () => {
+    await processor.setFileDialogBehavior({
+      fileDialogBehavior: {type: 'accept', paths: [FILE_PATH_1]},
+    });
+    updateDefaultContext.resetHistory();
+    updateUserContext.resetHistory();
+
+    await processor.setFileDialogBehavior({
+      fileDialogBehavior: {type: 'accept', paths: [FILE_PATH_2]},
+      userContexts: [USER_CONTEXT_ID],
+    });
+
+    assert.deepEqual(
+      configStorage.getActiveConfig(TOP_LEVEL_CONTEXT_ID_1, 'default')
+        .fileDialogBehavior,
+      {type: 'accept', paths: [FILE_PATH_1]},
+    );
+    assert.deepEqual(
+      configStorage.getActiveConfig(TOP_LEVEL_CONTEXT_ID_2, USER_CONTEXT_ID)
+        .fileDialogBehavior,
+      {type: 'accept', paths: [FILE_PATH_2]},
+    );
+    sinon.assert.notCalled(updateDefaultContext);
+    sinon.assert.calledOnce(updateUserContext);
+
+    await processor.setFileDialogBehavior({
+      fileDialogBehavior: null,
+      userContexts: [USER_CONTEXT_ID],
+    });
+
+    // Resetting the user context falls back to the global config.
+    assert.deepEqual(
+      configStorage.getActiveConfig(TOP_LEVEL_CONTEXT_ID_2, USER_CONTEXT_ID)
+        .fileDialogBehavior,
+      {type: 'accept', paths: [FILE_PATH_1]},
+    );
+    sinon.assert.notCalled(updateDefaultContext);
+    sinon.assert.calledTwice(updateUserContext);
+  });
+
+  it('rejects unknown user contexts without updating config', async () => {
+    const error = await rejectedWith(
+      processor.setFileDialogBehavior({
+        fileDialogBehavior: {type: 'dismiss'},
+        userContexts: [UNKNOWN_USER_CONTEXT_ID],
+      }),
+    );
+
+    assert.instanceOf(error, NoSuchUserContextException);
+    assert.isUndefined(configStorage.getGlobalConfig().fileDialogBehavior);
+    sinon.assert.notCalled(updateDefaultContext);
+    sinon.assert.notCalled(updateUserContext);
+  });
+
+  it('rolls back global config when updating interception fails', async () => {
+    await processor.setFileDialogBehavior({
+      fileDialogBehavior: {type: 'accept', paths: [FILE_PATH_1]},
+    });
+    updateDefaultContext.resetHistory();
+    updateUserContext.resetHistory();
+
+    const unsupportedError = new UnsupportedOperationException(
+      'Setting file dialog behavior is not supported',
+    );
+    updateUserContext.onFirstCall().rejects(unsupportedError);
+
+    const error = await rejectedWith(
+      processor.setFileDialogBehavior({
+        fileDialogBehavior: {type: 'dismiss'},
+      }),
+    );
+
+    assert.strictEqual(error, unsupportedError);
+    assert.deepEqual(configStorage.getGlobalConfig().fileDialogBehavior, {
+      type: 'accept',
+      paths: [FILE_PATH_1],
+    });
+    sinon.assert.calledTwice(updateDefaultContext);
+    sinon.assert.calledTwice(updateUserContext);
+  });
+
+  it('rolls back user context override without shadowing global config on failure', async () => {
+    await processor.setFileDialogBehavior({
+      fileDialogBehavior: {type: 'accept', paths: [FILE_PATH_1]},
+    });
+    updateUserContext.resetHistory();
+
+    const cdpError = new Error('CDP failed');
+    updateUserContext.onFirstCall().rejects(cdpError);
+
+    const error = await rejectedWith(
+      processor.setFileDialogBehavior({
+        fileDialogBehavior: {type: 'dismiss'},
+        userContexts: [USER_CONTEXT_ID],
+      }),
+    );
+
+    assert.strictEqual(error, cdpError);
+    assert.deepEqual(
+      configStorage.getActiveConfig(TOP_LEVEL_CONTEXT_ID_2, USER_CONTEXT_ID)
+        .fileDialogBehavior,
+      {type: 'accept', paths: [FILE_PATH_1]},
+    );
+    // Clearing global config also clears the user context's active behavior,
+    // proving the rolled-back override did not shadow global config.
+    await configStorage.updateConfig({fileDialogBehavior: null});
+    assert.isUndefined(
+      configStorage.getActiveConfig(TOP_LEVEL_CONTEXT_ID_2, USER_CONTEXT_ID)
+        .fileDialogBehavior,
+    );
+    sinon.assert.calledTwice(updateUserContext);
+  });
+
+  it('serializes pipelined calls so a failing rollback does not overwrite a newer call', async () => {
+    let enteredFirst!: () => void;
+    const firstEntered = new Promise<void>((resolve) => {
+      enteredFirst = resolve;
+    });
+    let rejectFirst!: (err: Error) => void;
+    updateUserContext.onFirstCall().callsFake(async () => {
+      enteredFirst();
+      await new Promise<void>((_resolve, reject) => {
+        rejectFirst = reject;
+      });
+    });
+
+    const firstCall = processor.setFileDialogBehavior({
+      fileDialogBehavior: {type: 'dismiss'},
+    });
+    const secondCall = processor.setFileDialogBehavior({
+      fileDialogBehavior: {type: 'accept', paths: [FILE_PATH_2]},
+    });
+
+    await firstEntered;
+    const firstError = new Error('CDP failed');
+    rejectFirst(firstError);
+
+    assert.strictEqual(await rejectedWith(firstCall), firstError);
+    assert.deepEqual(await secondCall, {});
+    assert.deepEqual(configStorage.getGlobalConfig().fileDialogBehavior, {
+      type: 'accept',
+      paths: [FILE_PATH_2],
+    });
+  });
+
+  it('re-syncs top-level contexts opened mid-command when rolling back', async () => {
+    const updateMidCommandTab = sinon.stub().resolves();
+    const midCommandTab = {
+      id: 'context-3',
+      userContext: 'default',
+      updateFileDialogInterception: updateMidCommandTab,
+    } as unknown as BrowsingContextImpl;
+
+    let enteredUpdate!: () => void;
+    const updateEntered = new Promise<void>((resolve) => {
+      enteredUpdate = resolve;
+    });
+    let rejectUpdate!: (err: Error) => void;
+    updateUserContext.onFirstCall().callsFake(async () => {
+      enteredUpdate();
+      await new Promise<void>((_resolve, reject) => {
+        rejectUpdate = reject;
+      });
+    });
+
+    const pendingCall = processor.setFileDialogBehavior({
+      fileDialogBehavior: {type: 'accept', paths: [FILE_PATH_1]},
+    });
+
+    await updateEntered;
+    browsingContextStorage.getTopLevelContexts.returns([
+      ...browsingContextStorage.getTopLevelContexts(),
+      midCommandTab,
+    ]);
+    const cdpError = new Error('CDP failed');
+    rejectUpdate(cdpError);
+
+    assert.strictEqual(await rejectedWith(pendingCall), cdpError);
+    assert.isUndefined(configStorage.getGlobalConfig().fileDialogBehavior);
+    sinon.assert.calledOnce(updateMidCommandTab);
   });
 });
