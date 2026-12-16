@@ -726,6 +726,7 @@ TEST_F(PasswordReuseManagerImplTest,
 
 #if BUILDFLAG(IS_ANDROID)
 TEST_F(PasswordReuseManagerImplTest, GaiaPasswordSavedFromSharedPref) {
+  base::HistogramTester histogram_tester;
   Initialize(/*should_mock_password_reuse_detector=*/true);
   ON_CALL(*shared_pref_delegate_android(), GetCredentials(_))
       .WillByDefault(Return(
@@ -750,6 +751,9 @@ TEST_F(PasswordReuseManagerImplTest, GaiaPasswordSavedFromSharedPref) {
   EXPECT_EQ(23423423432u, password_hash_data.hash);
   EXPECT_EQ(12u, password_hash_data.length);
   EXPECT_EQ(1u, prefs().GetList(prefs::kPasswordHashDataList).size());
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.SyncPasswordHashChange",
+      metrics_util::GaiaPasswordHashChange::SAVED_ON_CHROME_SIGNIN, 1);
 }
 
 TEST_F(PasswordReuseManagerImplTest,
@@ -857,7 +861,7 @@ TEST_F(PasswordReuseManagerImplTest,
   EXPECT_EQ(12u, password_hash_data->length);
   histogram_tester.ExpectUniqueSample(
       "PasswordManager.SyncPasswordHashChange",
-      metrics_util::GaiaPasswordHashChange::SAVED_ON_CHROME_SIGNIN, 1);
+      metrics_util::GaiaPasswordHashChange::SAVED_FROM_SHARED_PREFS_ON_INIT, 1);
   histogram_tester.ExpectTotalCount(
       "PasswordProtection.SharedPrefCredentialsAccessOutcome", 0);
 }
@@ -893,7 +897,7 @@ TEST_F(PasswordReuseManagerImplTest,
   EXPECT_EQ(23423423432u, password_hash_data->hash);
   histogram_tester.ExpectUniqueSample(
       "PasswordManager.SyncPasswordHashChange",
-      metrics_util::GaiaPasswordHashChange::SAVED_ON_CHROME_SIGNIN, 1);
+      metrics_util::GaiaPasswordHashChange::SAVED_FROM_SHARED_PREFS_ON_INIT, 1);
   histogram_tester.ExpectTotalCount(
       "PasswordProtection.SharedPrefCredentialsAccessOutcome", 0);
 }
@@ -937,6 +941,7 @@ TEST_F(PasswordReuseManagerImplTest,
 
 TEST_F(PasswordReuseManagerImplTest,
        GaiaPasswordSavedFromSharedPrefWhenAlreadySignedInAsyncOsCrypt) {
+  base::HistogramTester histogram_tester;
   auto async_os_crypt = os_crypt_async::GetTestOSCryptAsyncForTesting(
       /*is_sync_for_unittests=*/false);
   PasswordReuseManagerImpl async_reuse_manager(async_os_crypt.get());
@@ -970,6 +975,11 @@ TEST_F(PasswordReuseManagerImplTest,
   EXPECT_EQ("salt", password_hash_data->salt);
   EXPECT_EQ(23423423432u, password_hash_data->hash);
   EXPECT_EQ(12u, password_hash_data->length);
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.SyncPasswordHashChange",
+      metrics_util::GaiaPasswordHashChange::SAVED_FROM_SHARED_PREFS_ON_INIT, 1);
+  histogram_tester.ExpectTotalCount(
+      "PasswordProtection.SharedPrefCredentialsAccessOutcome", 0);
 
   async_reuse_manager.Shutdown();
   FastForwardUntilNoTasksRemain();
@@ -991,6 +1001,8 @@ TEST_F(PasswordReuseManagerImplTest,
   Initialize(/*should_mock_password_reuse_detector=*/true, std::move(delegate));
 
   EXPECT_EQ(0u, prefs().GetList(prefs::kPasswordHashDataList).size());
+  histogram_tester.ExpectTotalCount("PasswordManager.SyncPasswordHashChange",
+                                    0);
   histogram_tester.ExpectTotalCount(
       "PasswordProtection.SharedPrefCredentialsAccessOutcome", 0);
 }

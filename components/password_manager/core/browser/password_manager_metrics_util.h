@@ -308,6 +308,7 @@ enum class DeleteCorruptedPasswordsResult {
   kMaxValue = kEncryptionUnavailable,
 };
 
+// LINT.IfChange(GaiaPasswordHashChange)
 enum class GaiaPasswordHashChange {
   // These values are persisted to logs. Entries should not be renumbered and
   // numeric values should never be reused.
@@ -326,9 +327,13 @@ enum class GaiaPasswordHashChange {
   NOT_SYNC_PASSWORD_CHANGE = 4,
   // Password hash change event for non-GAIA enterprise accounts.
   NON_GAIA_ENTERPRISE_PASSWORD_CHANGE = 5,
-  SAVED_SYNC_PASSWORD_CHANGE_COUNT = 6,
-  kMaxValue = SAVED_SYNC_PASSWORD_CHANGE_COUNT,
+  // Password hash saved from Android SharedPreferences during
+  // PasswordReuseManager initialization (e.g., missed first-run sign-in or
+  // out-of-band device re-authentication).
+  SAVED_FROM_SHARED_PREFS_ON_INIT = 6,
+  kMaxValue = SAVED_FROM_SHARED_PREFS_ON_INIT,
 };
+// LINT.ThenChange(//tools/metrics/histograms/metadata/password/enums.xml:GaiaPasswordHashChange)
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.

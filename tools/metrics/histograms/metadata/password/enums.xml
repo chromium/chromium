@@ -509,6 +509,8 @@ chromium-metrics-reviews@google.com.
   <int value="5" label="No cached last request form"/>
 </enum>
 
+<!-- LINT.IfChange(GaiaPasswordHashChange) -->
+
 <enum name="GaiaPasswordHashChange">
   <int value="0" label="Saved on Chrome sign-in (syncing)"/>
   <int value="1" label="Saved in the content area"/>
@@ -520,7 +522,10 @@ chromium-metrics-reviews@google.com.
   <int value="5"
       label="Password hash change event where the account is a non-GAIA
              enterprise account"/>
+  <int value="6" label="Saved from Android SharedPreferences on init"/>
 </enum>
+
+<!-- LINT.ThenChange(//components/password_manager/core/browser/password_manager_metrics_util.h:GaiaPasswordHashChange) -->
 
 <enum name="GeneratedPasswordAlteredLengthIncreased">
   <int value="0" label="Length decreased"/>

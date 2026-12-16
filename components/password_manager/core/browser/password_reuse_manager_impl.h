@@ -141,7 +141,9 @@ class PasswordReuseManagerImpl : public PasswordReuseManager,
 #if BUILDFLAG(IS_ANDROID)
   // Checks Android SharedPreferences for pending Gaia credentials matching the
   // current primary account and saves the password hash if present. When
-  // `is_init` is true, access outcome histograms are not recorded.
+  // `is_init` is true, access outcome histograms are not recorded and saves are
+  // logged as `SAVED_FROM_SHARED_PREFS_ON_INIT` instead of
+  // `SAVED_ON_CHROME_SIGNIN`.
   void SaveGaiaPasswordHashFromSharedPrefs(bool is_init);
 #endif
 

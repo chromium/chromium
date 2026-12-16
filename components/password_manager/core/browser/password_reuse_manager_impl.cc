@@ -689,7 +689,10 @@ void PasswordReuseManagerImpl::SaveGaiaPasswordHashFromSharedPrefs(
           SchedulePasswordHashUpdate(
               /*sign_in_state_for_metrics=*/std::nullopt);
           metrics_util::LogGaiaPasswordHashChange(
-              metrics_util::GaiaPasswordHashChange::SAVED_ON_CHROME_SIGNIN,
+              is_init ? metrics_util::GaiaPasswordHashChange::
+                            SAVED_FROM_SHARED_PREFS_ON_INIT
+                      : metrics_util::GaiaPasswordHashChange::
+                            SAVED_ON_CHROME_SIGNIN,
               /*is_sync_password=*/true);
         }
       }
