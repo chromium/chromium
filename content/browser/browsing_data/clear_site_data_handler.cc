@@ -12,6 +12,7 @@
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
+#include "content/browser/browsing_data/clear_site_data_utils_internal.h"
 #include "content/browser/buckets/bucket_utils.h"
 #include "content/browser/renderer_host/navigation_request.h"
 #include "content/public/browser/browser_context.h"
@@ -167,13 +168,15 @@ void ClearSiteDataHandler::HandleHeader(
     int load_flags,
     const std::optional<net::CookiePartitionKey> cookie_partition_key,
     const std::optional<blink::StorageKey> storage_key,
+    bool storage_partition_unknown,
     bool partitioned_state_allowed_only,
     base::OnceClosure callback) {
   ClearSiteDataHandler handler(
       browser_context, std::move(navigation_or_document),
       storage_partition_config, url, header_value, load_flags,
-      cookie_partition_key, storage_key, partitioned_state_allowed_only,
-      std::move(callback), std::make_unique<ConsoleMessagesDelegate>());
+      cookie_partition_key, storage_key, storage_partition_unknown,
+      partitioned_state_allowed_only, std::move(callback),
+      std::make_unique<ConsoleMessagesDelegate>());
   handler.HandleHeaderAndOutputConsoleMessages();
 }
 
@@ -198,6 +201,7 @@ ClearSiteDataHandler::ClearSiteDataHandler(
     int load_flags,
     const std::optional<net::CookiePartitionKey> cookie_partition_key,
     const std::optional<blink::StorageKey> storage_key,
+    bool storage_partition_unknown,
     bool partitioned_state_allowed_only,
     base::OnceClosure callback,
     std::unique_ptr<ConsoleMessagesDelegate> delegate)
@@ -209,10 +213,12 @@ ClearSiteDataHandler::ClearSiteDataHandler(
       load_flags_(load_flags),
       cookie_partition_key_(cookie_partition_key),
       storage_key_(storage_key),
+      storage_partition_unknown_(storage_partition_unknown),
       partitioned_state_allowed_only_(partitioned_state_allowed_only),
       callback_(std::move(callback)),
       delegate_(std::move(delegate)) {
   CHECK(delegate_, base::NotFatalUntil::M159);
+  CHECK(!storage_partition_unknown_ || !storage_key_);
 }
 
 ClearSiteDataHandler::~ClearSiteDataHandler() = default;
@@ -266,6 +272,28 @@ bool ClearSiteDataHandler::Run() {
                                          &storage_buckets_to_remove,
                                          delegate_.get(), url_)) {
     return false;
+  }
+
+  // If it's unknown whether this is a first- or third-party context, don't
+  // clear data that is partitioned or only cleared in first-party contexts.
+  // Cookies and the HTTP cache are still cleared.
+  if (storage_partition_unknown_) {
+    constexpr ClearSiteDataTypeSet kPartitionedTypes = {
+        ClearSiteDataType::kStorage, ClearSiteDataType::kClientHints,
+        ClearSiteDataType::kPrefetchCache, ClearSiteDataType::kPrerenderCache};
+    if (clear_site_data_types.HasAny(kPartitionedTypes) ||
+        !storage_buckets_to_remove.empty()) {
+      delegate_->AddMessage(
+          url_,
+          "Storage, client hints, prefetch and prerender caches were not "
+          "cleared because the request's partition could not be determined.",
+          blink::mojom::ConsoleMessageLevel::kWarning);
+    }
+    clear_site_data_types.RemoveAll(kPartitionedTypes);
+    storage_buckets_to_remove.clear();
+    if (clear_site_data_types.empty()) {
+      return false;
+    }
   }
 
   // We can't clear the client hints cache outside of first-party contexts, but
@@ -433,11 +461,12 @@ void ClearSiteDataHandler::ExecuteClearingTask(
     const ClearSiteDataTypeSet clear_site_data_types,
     const std::set<std::string>& storage_buckets_to_remove,
     base::OnceClosure callback) {
-  ClearSiteData(browser_context_, storage_partition_config_, origin,
-                clear_site_data_types, storage_buckets_to_remove,
-                /*avoid_closing_connections=*/true, cookie_partition_key_,
-                storage_key_, partitioned_state_allowed_only_,
-                std::move(callback));
+  ClearSiteDataInternal(browser_context_, storage_partition_config_, origin,
+                        clear_site_data_types, storage_buckets_to_remove,
+                        /*avoid_closing_connections=*/true,
+                        cookie_partition_key_, storage_key_,
+                        storage_partition_unknown_,
+                        partitioned_state_allowed_only_, std::move(callback));
 }
 
 // static

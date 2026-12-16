@@ -2887,7 +2887,8 @@ void StoragePartitionImpl::OnClearSiteData(
   ClearSiteDataHandler::HandleHeader(
       browser_context()->GetWeakPtr(), context.navigation_or_document(),
       GetConfig(), url, header_value, load_flags, cookie_partition_key,
-      storage_key, partitioned_state_allowed_only, std::move(callback));
+      storage_key, /*storage_partition_unknown=*/false,
+      partitioned_state_allowed_only, std::move(callback));
 }
 
 #if BUILDFLAG(IS_ANDROID)

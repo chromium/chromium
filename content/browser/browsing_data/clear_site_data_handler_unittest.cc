@@ -62,6 +62,7 @@ class TestHandler : public ClearSiteDataHandler {
               int load_flags,
               const std::optional<net::CookiePartitionKey> cookie_partition_key,
               const std::optional<blink::StorageKey> storage_key,
+              bool storage_partition_unknown,
               bool partitioned_state_allowed_only,
               base::OnceClosure callback,
               std::unique_ptr<ConsoleMessagesDelegate> delegate)
@@ -73,6 +74,7 @@ class TestHandler : public ClearSiteDataHandler {
                              load_flags,
                              cookie_partition_key,
                              storage_key,
+                             storage_partition_unknown,
                              partitioned_state_allowed_only,
                              std::move(callback),
                              std::move(delegate)) {}
@@ -320,8 +322,9 @@ TEST_P(ClearSiteDataHandlerTest, ParseHeaderAndExecuteClearingTask) {
     TestHandler handler(
         nullptr, nullptr, kTestStoragePartitionConfig, url, test_case.header,
         net::LOAD_NORMAL, /*cookie_partition_key=*/std::nullopt,
-        /*storage_key=*/std::nullopt, /*partitioned_state_allowed_only=*/false,
-        base::DoNothing(), std::make_unique<ConsoleMessagesDelegate>());
+        /*storage_key=*/std::nullopt, /*storage_partition_unknown=*/false,
+        /*partitioned_state_allowed_only=*/false, base::DoNothing(),
+        std::make_unique<ConsoleMessagesDelegate>());
 
     EXPECT_CALL(handler, ClearSiteData(
                              _, url::Origin::Create(url), clear_site_data_types,
@@ -385,6 +388,7 @@ TEST_F(ClearSiteDataHandlerTest, ClearCookieSuccess) {
       nullptr, nullptr, kTestStoragePartitionConfig,
       GURL("https://example.com"), kClearCookiesHeader, net::LOAD_NORMAL,
       /*cookie_partition_key=*/std::nullopt, /*storage_key=*/std::nullopt,
+      /*storage_partition_unknown=*/false,
       /*partitioned_state_allowed_only=*/false, base::DoNothing(),
       std::make_unique<VectorConsoleMessagesDelegate>(&message_buffer));
 
@@ -408,8 +412,8 @@ TEST_F(ClearSiteDataHandlerTest, LoadDoNotSaveCookies) {
       nullptr, nullptr, kTestStoragePartitionConfig,
       GURL("https://example.com"), kClearCookiesHeader,
       net::LOAD_DO_NOT_SAVE_COOKIES, /*cookie_partition_key=*/std::nullopt,
-      /*storage_key=*/std::nullopt, /*partitioned_state_allowed_only=*/false,
-      base::DoNothing(),
+      /*storage_key=*/std::nullopt, /*storage_partition_unknown=*/false,
+      /*partitioned_state_allowed_only=*/false, base::DoNothing(),
       std::make_unique<VectorConsoleMessagesDelegate>(&message_buffer));
 
   EXPECT_CALL(handler, ClearSiteData(_, _, _, _, _, _, _, _)).Times(0);
@@ -454,6 +458,7 @@ TEST_F(ClearSiteDataHandlerTest, InvalidOrigin) {
         nullptr, nullptr, kTestStoragePartitionConfig, GURL(test_case.origin),
         kClearCookiesHeader, net::LOAD_NORMAL,
         /*cookie_partition_key=*/std::nullopt, /*storage_key=*/std::nullopt,
+        /*storage_partition_unknown=*/false,
         /*partitioned_state_allowed_only=*/false, base::DoNothing(),
         std::make_unique<VectorConsoleMessagesDelegate>(&message_buffer));
 
@@ -486,6 +491,7 @@ TEST_F(ClearSiteDataHandlerTest, ClientHintsThirdParty) {
       /*cookie_partition_key=*/std::nullopt,
       blink::StorageKey::CreateWithNonce(url::Origin::Create(url),
                                          base::UnguessableToken::Create()),
+      /*storage_partition_unknown=*/false,
       /*partitioned_state_allowed_only=*/false, base::DoNothing(),
       std::make_unique<VectorConsoleMessagesDelegate>(&message_buffer));
 
@@ -517,6 +523,7 @@ TEST_F(ClearSiteDataHandlerTest, ClientHintsFirstParty) {
       kClearClientHintsHeader, net::LOAD_NORMAL,
       /*cookie_partition_key=*/std::nullopt,
       blink::StorageKey::CreateFirstParty(url::Origin::Create(url)),
+      /*storage_partition_unknown=*/false,
       /*partitioned_state_allowed_only=*/false, base::DoNothing(),
       std::make_unique<VectorConsoleMessagesDelegate>(&message_buffer));
 
@@ -530,6 +537,60 @@ TEST_F(ClearSiteDataHandlerTest, ClientHintsFirstParty) {
             message_buffer.front().level);
   EXPECT_EQ("Cleared data types: \"clientHints\".",
             message_buffer.front().text);
+  testing::Mock::VerifyAndClearExpectations(&handler);
+}
+
+// If the partition is unknown, partitioned and first-party-only data isn't
+// cleared, but cookies and the HTTP cache still are.
+TEST_F(ClearSiteDataHandlerTest, StoragePartitionUnknown) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(
+      blink::features::kClearSiteDataPrefetchPrerenderCache);
+
+  std::vector<Message> message_buffer;
+  const GURL url("https://secure-origin.com");
+  TestHandler handler(
+      nullptr, nullptr, kTestStoragePartitionConfig, url,
+      "\"cookies\", \"storage\", \"cache\", \"clientHints\", "
+      "\"prefetchCache\", \"prerenderCache\"",
+      net::LOAD_NORMAL, /*cookie_partition_key=*/std::nullopt,
+      /*storage_key=*/std::nullopt, /*storage_partition_unknown=*/true,
+      /*partitioned_state_allowed_only=*/false, base::DoNothing(),
+      std::make_unique<VectorConsoleMessagesDelegate>(&message_buffer));
+
+  EXPECT_CALL(handler,
+              ClearSiteData(_, _,
+                            ClearSiteDataTypeSet({ClearSiteDataType::kCookies,
+                                                  ClearSiteDataType::kCache}),
+                            /*storage_buckets_to_remove=*/testing::IsEmpty(), _,
+                            _, /*storage_key=*/testing::Eq(std::nullopt), _));
+
+  EXPECT_TRUE(handler.DoHandleHeader());
+  ASSERT_FALSE(message_buffer.empty());
+  EXPECT_EQ(blink::mojom::ConsoleMessageLevel::kWarning,
+            message_buffer.back().level);
+  EXPECT_EQ(
+      "Storage, client hints, prefetch and prerender caches were not cleared "
+      "because the request's partition could not be determined.",
+      message_buffer.back().text);
+  testing::Mock::VerifyAndClearExpectations(&handler);
+}
+
+// If the partition is unknown and only partitioned data is requested, nothing
+// is cleared.
+TEST_F(ClearSiteDataHandlerTest, StoragePartitionUnknownStorageOnly) {
+  std::vector<Message> message_buffer;
+  const GURL url("https://secure-origin.com");
+  TestHandler handler(
+      nullptr, nullptr, kTestStoragePartitionConfig, url, "\"storage\"",
+      net::LOAD_NORMAL, /*cookie_partition_key=*/std::nullopt,
+      /*storage_key=*/std::nullopt, /*storage_partition_unknown=*/true,
+      /*partitioned_state_allowed_only=*/false, base::DoNothing(),
+      std::make_unique<VectorConsoleMessagesDelegate>(&message_buffer));
+
+  EXPECT_CALL(handler, ClearSiteData(_, _, _, _, _, _, _, _)).Times(0);
+
+  EXPECT_FALSE(handler.DoHandleHeader());
   testing::Mock::VerifyAndClearExpectations(&handler);
 }
 
@@ -610,6 +671,7 @@ TEST_F(ClearSiteDataHandlerTest, FormattedConsoleOutput) {
         nullptr, nullptr, kTestStoragePartitionConfig, GURL(test.url),
         test.header, net::LOAD_NORMAL, /*cookie_partition_key=*/std::nullopt,
         /*storage_key=*/std::nullopt,
+        /*storage_partition_unknown=*/false,
         /*partitioned_state_allowed_only=*/false, base::DoNothing(),
         std::make_unique<StringConsoleMessagesDelegate>(&output_buffer));
     handler.DoHandleHeader();
@@ -637,6 +699,7 @@ TEST_F(ClearSiteDataHandlerTest, CookiePartitionKey) {
     TestHandler handler(
         nullptr, nullptr, kTestStoragePartitionConfig, kTestURL, "\"cookies\"",
         net::LOAD_NORMAL, cookie_partition_key, /*storage_key=*/std::nullopt,
+        /*storage_partition_unknown=*/false,
         /*partitioned_state_allowed_only=*/false, base::DoNothing(),
         std::make_unique<StringConsoleMessagesDelegate>(&output_buffer));
     EXPECT_CALL(handler,
@@ -656,6 +719,7 @@ TEST_F(ClearSiteDataHandlerTest, StorageKey) {
     TestHandler handler(
         nullptr, nullptr, kTestStoragePartitionConfig, kTestURL, "\"storage\"",
         net::LOAD_NORMAL, /*cookie_partition_key=*/std::nullopt, storage_key,
+        /*storage_partition_unknown=*/false,
         /*partitioned_state_allowed_only=*/false, base::DoNothing(),
         std::make_unique<StringConsoleMessagesDelegate>(&output_buffer));
     EXPECT_CALL(handler, ClearSiteData(_, _, _, _, _, _, storage_key, _));
@@ -674,7 +738,8 @@ TEST_F(ClearSiteDataHandlerTest, ThirdPartyCookieBlockingEnabled) {
     TestHandler handler(
         nullptr, nullptr, kTestStoragePartitionConfig, kTestURL, "\"storage\"",
         net::LOAD_NORMAL, /*cookie_partition_key=*/std::nullopt,
-        /*storage_key=*/std::nullopt, partitioned_state_allowed_only,
+        /*storage_key=*/std::nullopt,
+        /*storage_partition_unknown=*/false, partitioned_state_allowed_only,
         base::DoNothing(),
         std::make_unique<StringConsoleMessagesDelegate>(&output_buffer));
     EXPECT_CALL(handler, ClearSiteData(_, _, _, _, _, _, _,
@@ -704,8 +769,8 @@ TEST_F(ClearSiteDataHandlerTest, CorrectStoragePartition) {
     TestHandler handler(
         nullptr, nullptr, storage_partition_config, kTestURL, "\"storage\"",
         net::LOAD_NORMAL, /*cookie_partition_key=*/std::nullopt,
-        /*storage_key=*/std::nullopt, /*partitioned_state_allowed_only=*/false,
-        base::DoNothing(),
+        /*storage_key=*/std::nullopt, /*storage_partition_unknown=*/false,
+        /*partitioned_state_allowed_only=*/false, base::DoNothing(),
         std::make_unique<StringConsoleMessagesDelegate>(&output_buffer));
     EXPECT_CALL(handler,
                 ClearSiteData(storage_partition_config, _, _, _, _, _, _, _));
@@ -723,6 +788,7 @@ TEST_F(ClearSiteDataHandlerTest, ClearPrefetchCacheSuccess) {
       nullptr, nullptr, kTestStoragePartitionConfig,
       GURL("https://example.com"), kClearPrefetchCacheHeader, net::LOAD_NORMAL,
       /*cookie_partition_key=*/std::nullopt, /*storage_key=*/std::nullopt,
+      /*storage_partition_unknown=*/false,
       /*partitioned_state_allowed_only=*/false, base::DoNothing(),
       std::make_unique<VectorConsoleMessagesDelegate>(&message_buffer));
 
@@ -747,6 +813,7 @@ TEST_F(ClearSiteDataHandlerTest, ClearPrerenderCacheSuccess) {
       nullptr, nullptr, kTestStoragePartitionConfig,
       GURL("https://example.com"), kClearPrerenderCacheHeader, net::LOAD_NORMAL,
       /*cookie_partition_key=*/std::nullopt, /*storage_key=*/std::nullopt,
+      /*storage_partition_unknown=*/false,
       /*partitioned_state_allowed_only=*/false, base::DoNothing(),
       std::make_unique<VectorConsoleMessagesDelegate>(&message_buffer));
 
@@ -772,6 +839,7 @@ TEST_F(ClearSiteDataHandlerTest, ClearPrefetchAndPrerenderCacheSuccess) {
       GURL("https://example.com"), kClearPrefetchAndPrerenderCacheHeader,
       net::LOAD_NORMAL,
       /*cookie_partition_key=*/std::nullopt, /*storage_key=*/std::nullopt,
+      /*storage_partition_unknown=*/false,
       /*partitioned_state_allowed_only=*/false, base::DoNothing(),
       std::make_unique<VectorConsoleMessagesDelegate>(&message_buffer));
 
@@ -848,6 +916,7 @@ TEST_F(ClearSiteDataHandlerTest, ClearSiteDataDuringBrowserContextShutdown) {
         kClearCookiesHeader, net::LOAD_NORMAL,
         /*cookie_partition_key=*/std::nullopt,
         /*storage_key=*/std::nullopt,
+        /*storage_partition_unknown=*/false,
         /*partitioned_state_allowed_only=*/false, handler_future.GetCallback());
     EXPECT_TRUE(handler_future.Wait());
   }

@@ -10,6 +10,7 @@
 #include "base/scoped_observation.h"
 #include "content/browser/browser_context_impl.h"
 #include "content/browser/browsing_data/browsing_data_remover_impl.h"
+#include "content/browser/browsing_data/clear_site_data_utils_internal.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/browsing_data_filter_builder.h"
@@ -40,6 +41,7 @@ class SiteDataClearer : public BrowsingDataRemover::Observer {
       bool avoid_closing_connections,
       std::optional<net::CookiePartitionKey> cookie_partition_key,
       std::optional<blink::StorageKey> storage_key,
+      bool storage_partition_unknown,
       bool partitioned_state_allowed_only,
       base::OnceClosure callback)
       : storage_partition_config_(std::move(storage_partition_config)),
@@ -49,6 +51,7 @@ class SiteDataClearer : public BrowsingDataRemover::Observer {
         avoid_closing_connections_(avoid_closing_connections),
         cookie_partition_key_(std::move(cookie_partition_key)),
         storage_key_(std::move(storage_key)),
+        storage_partition_unknown_(storage_partition_unknown),
         partitioned_state_allowed_only_(partitioned_state_allowed_only),
         callback_(std::move(callback)),
         pending_task_count_(0),
@@ -149,6 +152,10 @@ class SiteDataClearer : public BrowsingDataRemover::Observer {
     }
 
     if (clear_site_data_types_.Has(ClearSiteDataType::kCache)) {
+      // TODO(crbug.com/595489633): `DATA_TYPE_CACHE` also evicts prefetches
+      // and prerenders matching the filter's StorageKey. With
+      // `storage_partition_unknown_` there is no StorageKey, so they are
+      // evicted for `origin_` in all partitions.
       remove_mask |= BrowsingDataRemover::DATA_TYPE_CACHE;
       remove_mask |= BrowsingDataRemover::DATA_TYPE_LOGICAL_CLEAR;
       if (avoid_closing_connections_) {
@@ -189,6 +196,7 @@ class SiteDataClearer : public BrowsingDataRemover::Observer {
     if (clear_site_data_types_.HasAny({ClearSiteDataType::kCookies,
                                        ClearSiteDataType::kCache,
                                        ClearSiteDataType::kClientHints}) &&
+        !storage_partition_unknown_ &&
         (!storage_key_ || storage_key_->IsFirstPartyContext())) {
       pending_task_count_++;
 
@@ -223,6 +231,7 @@ class SiteDataClearer : public BrowsingDataRemover::Observer {
   const bool avoid_closing_connections_;
   const std::optional<net::CookiePartitionKey> cookie_partition_key_;
   const std::optional<blink::StorageKey> storage_key_;
+  const bool storage_partition_unknown_;
   const bool partitioned_state_allowed_only_;
   base::OnceClosure callback_;
   int pending_task_count_ = 0;
@@ -245,12 +254,33 @@ void ClearSiteData(
     std::optional<blink::StorageKey> storage_key,
     bool partitioned_state_allowed_only,
     base::OnceClosure callback) {
+  ClearSiteDataInternal(
+      std::move(browser_context), std::move(storage_partition_config), origin,
+      clear_site_data_types, storage_buckets_to_remove,
+      avoid_closing_connections, std::move(cookie_partition_key),
+      std::move(storage_key), /*storage_partition_unknown=*/false,
+      partitioned_state_allowed_only, std::move(callback));
+}
+
+void ClearSiteDataInternal(
+    base::WeakPtr<BrowserContext> browser_context,
+    std::optional<StoragePartitionConfig> storage_partition_config,
+    const url::Origin& origin,
+    const ClearSiteDataTypeSet clear_site_data_types,
+    const std::set<std::string>& storage_buckets_to_remove,
+    bool avoid_closing_connections,
+    std::optional<net::CookiePartitionKey> cookie_partition_key,
+    std::optional<blink::StorageKey> storage_key,
+    bool storage_partition_unknown,
+    bool partitioned_state_allowed_only,
+    base::OnceClosure callback) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
 
   // It's not possible to clear all storage and also only specific buckets.
   CHECK(!clear_site_data_types.Has(ClearSiteDataType::kStorage) ||
             storage_buckets_to_remove.empty(),
         base::NotFatalUntil::M159);
+  CHECK(!storage_partition_unknown || !storage_key);
   if (!browser_context || browser_context->ShutdownStarted()) {
     std::move(callback).Run();
     return;
@@ -258,8 +288,8 @@ void ClearSiteData(
   (new SiteDataClearer(browser_context.get(), storage_partition_config, origin,
                        clear_site_data_types, storage_buckets_to_remove,
                        avoid_closing_connections, cookie_partition_key,
-                       storage_key, partitioned_state_allowed_only,
-                       std::move(callback)))
+                       storage_key, storage_partition_unknown,
+                       partitioned_state_allowed_only, std::move(callback)))
       ->RunAndDestroySelfWhenDone();
 }
 

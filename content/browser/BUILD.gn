@@ -667,6 +667,7 @@ source_set("browser") {
     "browsing_data/clear_site_data_handler.cc",
     "browsing_data/clear_site_data_handler.h",
     "browsing_data/clear_site_data_utils.cc",
+    "browsing_data/clear_site_data_utils_internal.h",
     "browsing_data/conditional_cache_deletion_helper.cc",
     "browsing_data/conditional_cache_deletion_helper.h",
     "browsing_data/storage_partition_code_cache_data_remover.cc",
