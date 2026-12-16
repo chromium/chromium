@@ -25,6 +25,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.FileProviderUtils;
@@ -55,7 +56,7 @@ public class DownloadControllerUnitTest {
     private static final String TAB_URL = "https://initiator.example/landing";
     private static final String PDF_URL = "https://victim.example/document.pdf";
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Tab mTab;
     @Mock private WebContents mWebContents;
@@ -64,7 +65,6 @@ public class DownloadControllerUnitTest {
     @Before
     public void setUp() {
         DownloadControllerJni.setInstanceForTesting(mDownloadControllerJniMock);
-        when(mTab.getWebContents()).thenReturn(mWebContents);
     }
 
     @After
@@ -160,6 +160,7 @@ public class DownloadControllerUnitTest {
     @Test
     @Feature({"Download"})
     public void testDownloadLocalFile_UncoveredFileUri_PreservesFileUri() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
         FileProviderUtils.setFileProviderUtil(
                 file -> {
                     throw new IllegalArgumentException("Uncovered path: " + file);
@@ -174,6 +175,7 @@ public class DownloadControllerUnitTest {
     @Test
     @Feature({"Download"})
     public void testDownloadLocalFile_CoveredFileUri_RewritesToContentUri() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
         String providerUri = "content://com.android.chrome.FileProvider/downloads/sample.pdf";
         FileProviderUtils.setFileProviderUtil(file -> Uri.parse(providerUri));
 
@@ -187,6 +189,7 @@ public class DownloadControllerUnitTest {
     @Test
     @Feature({"Download"})
     public void testDownloadLocalFile_ContentUri_PassedThroughUnchanged() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
         String contentUri = "content://media/external/downloads/42";
 
         DownloadController.downloadLocalFile(contentUri, /* suggestedFileName= */ null, mTab);
@@ -197,6 +200,7 @@ public class DownloadControllerUnitTest {
     @Test
     @Feature({"Download"})
     public void testDownloadLocalFile_CoveredFileUriWithNullSuggestedFileName_ForwardsBasename() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
         String opaqueProviderUri = "content://com.android.chrome.FileProvider/BlockedFile_1";
         FileProviderUtils.setFileProviderUtil(file -> Uri.parse(opaqueProviderUri));
 

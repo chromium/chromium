@@ -20,6 +20,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -31,7 +32,7 @@ import org.chromium.components.offline_items_collection.LegacyHelpers;
 public class DownloadBroadcastManagerImplUnitTest {
     private static final String TEST_ID = "test-download-id";
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private DownloadBrowserStartupHelper mStartupHelper;
     @Mock private DownloadStartupUtils.Natives mDownloadStartupUtilsJni;
