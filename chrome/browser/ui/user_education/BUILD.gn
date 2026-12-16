@@ -57,13 +57,19 @@ source_set("impl") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "recent_session_policy_unittest.cc" ]
+  sources = [
+    "recent_session_observer_impl_unittest.cc",
+    "recent_session_policy_unittest.cc",
+  ]
   deps = [
     ":user_education",
     "//base/test:test_support",
     "//chrome/browser/user_education",
+    "//chrome/test:test_support",
+    "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base/interaction:test_support",
   ]
 }
 

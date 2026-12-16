@@ -18,9 +18,6 @@
 // Observes recent sessions updates, consults a policy, and:
 //  - records metrics
 //  - informs user education strategy
-//
-// Note that tests are in c/b/ui/views/user_education due to the need to have a
-// live profile to create an observer.
 class RecentSessionObserverImpl : public RecentSessionObserver {
  public:
   RecentSessionObserverImpl(Profile& profile,
@@ -31,7 +28,7 @@ class RecentSessionObserverImpl : public RecentSessionObserver {
   void Init(RecentSessionTracker& tracker) override;
 
  private:
-  friend class RecentSessionObserverImplBrowserTest;
+  friend class RecentSessionObserverImplTest;
 
   void OnRecentSessionsUpdated(const RecentSessionData& recent_sessions);
 
