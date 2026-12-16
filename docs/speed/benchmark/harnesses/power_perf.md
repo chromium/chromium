@@ -35,7 +35,8 @@ The primary power benchmarks are:
 - **`media.desktop`**: A desktop-only benchmark in which each page tests a particular media-related scenario (e.g. playing a 1080p, H264 video with sound)
 - **`media.mobile`**: A mobile-only benchmark that parallels `media.desktop`
 
-[This spreadsheet](https://docs.google.com/spreadsheets/d/1xaAo0_SU3iDfGdqDJZX_jRV0QtkufwHUKH3kQKF3YQs/edit#gid=0) lists the owner for each benchmark.
+The [benchmark owner list](../../../../tools/perf/benchmark.csv) lists the owner
+for each benchmark.
 
 ## Adding new power test cases
 To add a new test case to a power benchmark, contact the owner of the benchmark above that sounds like the best fit.

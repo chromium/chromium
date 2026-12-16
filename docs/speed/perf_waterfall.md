@@ -46,7 +46,7 @@ For some jobs, this work is executed by the tester instead.
     [Speed>Benchmarks>Waterfall](https://bugs.chromium.org/p/chromium/issues/list?can=2&q=component%3ASpeed%3EBenchmarks%3EWaterfall+&colspec=ID+Pri+M+Stars+ReleaseBlock+Component+Status+Owner+Summary+OS+Modified&x=m&y=releaseblock&cells=ids).
   * For domain knowledge for a specific benchmark, consider reaching out to
     benchmark owners listed in
-    [benchmark.csv](https://docs.google.com/spreadsheets/d/1xaAo0_SU3iDfGdqDJZX_jRV0QtkufwHUKH3kQKF3YQs/edit#gid=0)
+    [benchmark.csv](../../tools/perf/benchmark.csv)
 
 ## Links
 

@@ -14,8 +14,8 @@ Often, a performance regression only affects a certain type of hardware or a
 certain operating system, which may be different than what you tested locally
 before landing your CL.
 
-Each test has an owner, named in
-[this spreadsheet](https://docs.google.com/spreadsheets/d/1xaAo0_SU3iDfGdqDJZX_jRV0QtkufwHUKH3kQKF3YQs/edit#gid=0),
+Each test has an owner, named in the
+[benchmark owner list](../../tools/perf/benchmark.csv),
 who you can cc on a performance bug if you have questions.
 
 (Googlers only) For broad overview of various performance tools available for Chrome and where lab perf fits in, see [go/chrome-performance-how](http://go/chrome-performance-how).
@@ -55,7 +55,7 @@ the benchmark (`loading.desktop`) and story (`Pantip`) that ran, the bot it ran
 on (`chromium-rel-mac11-pro`), and the metric that was measured
 (`cpuTimeToFirstMeaningfulPaint`). If you're not familiar with the benchmark or
 metric, you can cc the
-[benchmark owner](https://docs.google.com/spreadsheets/d/1xaAo0_SU3iDfGdqDJZX_jRV0QtkufwHUKH3kQKF3YQs/edit#gid=0)
+[benchmark owner](../../tools/perf/benchmark.csv)
 to ask for help.
 
 The graph in the middle of the page shows a summary of the commits that were
@@ -228,7 +228,7 @@ Here are some common justification scenarios:
       * Knowledge via an experiment
       * Marketing - something good for users
     * **Is there a more performant way to solve the problem?**
-      The [benchmark owner](https://docs.google.com/spreadsheets/d/1xaAo0_SU3iDfGdqDJZX_jRV0QtkufwHUKH3kQKF3YQs/edit#gid=0)
+      The [benchmark owner](../../tools/perf/benchmark.csv)
       can generally give you an idea how much work it would take to make a
       similarly-sized performance gain. For example, it might take 1.5
       engineering years to save 3MiB of RAM on Android; could you solve the
@@ -240,7 +240,8 @@ Here are some common justification scenarios:
     believe your change is performance neutral. Please include data from traces
     or other performance tools to clarify your claim.
 
-**In all cases,** make sure to cc the [benchmark owner](https://docs.google.com/spreadsheets/d/1xaAo0_SU3iDfGdqDJZX_jRV0QtkufwHUKH3kQKF3YQs/edit#gid=0)
+**In all cases,** make sure to cc the
+[benchmark owner](../../tools/perf/benchmark.csv)
 when writing a justification and WontFix-ing a bug. If you cannot come to an
 agreement with the benchmark owner, you can escalate to benhenry@chromium.org,
 the owner of speed releasing.
