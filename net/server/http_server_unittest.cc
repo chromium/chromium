@@ -34,6 +34,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/gtest_util.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "net/base/address_list.h"
@@ -512,6 +513,66 @@ TEST_F(WebSocketTest, RequestWebSocket) {
       "Sec-WebSocket-Key: key\r\n"
       "\r\n");
   WaitForRequest();
+}
+
+TEST_F(WebSocketTest, AcceptWebSocketWithResponseHeaders) {
+  TestHttpClient client;
+  CreateConnection(&client);
+  client.Send(
+      "GET /test HTTP/1.1\r\n"
+      "Upgrade: WebSocket\r\n"
+      "Connection: SomethingElse, Upgrade\r\n"
+      "Sec-WebSocket-Version: 8\r\n"
+      "Sec-WebSocket-Key: key\r\n"
+      "\r\n");
+  ReceivedRequest request = WaitForRequest();
+  server_->AcceptWebSocket(
+      request.connection_id, request.info, TRAFFIC_ANNOTATION_FOR_TESTS,
+      {{"X-Custom-Header", "custom-value"}, {"X-Other-Header", "other-value"}});
+  std::string response;
+  ASSERT_TRUE(client.ReadResponse(&response));
+  EXPECT_THAT(response, testing::StartsWith(
+                            "HTTP/1.1 101 WebSocket Protocol Handshake\r\n"));
+  EXPECT_THAT(response, testing::HasSubstr("Sec-WebSocket-Accept:"));
+  EXPECT_THAT(response, testing::EndsWith("\r\n"
+                                          "X-Custom-Header: custom-value\r\n"
+                                          "X-Other-Header: other-value\r\n"
+                                          "\r\n"));
+}
+
+TEST_F(WebSocketTest, AcceptWebSocketWithInvalidResponseHeaderName) {
+  TestHttpClient client;
+  CreateConnection(&client);
+  client.Send(
+      "GET /test HTTP/1.1\r\n"
+      "Upgrade: WebSocket\r\n"
+      "Connection: SomethingElse, Upgrade\r\n"
+      "Sec-WebSocket-Version: 8\r\n"
+      "Sec-WebSocket-Key: key\r\n"
+      "\r\n");
+  ReceivedRequest request = WaitForRequest();
+  const base::StringPairs headers = {{"Invalid Name", "value"}};
+  EXPECT_CHECK_DEATH(
+      server_->AcceptWebSocket(request.connection_id, request.info,
+                               TRAFFIC_ANNOTATION_FOR_TESTS, headers));
+}
+
+TEST_F(WebSocketTest, AcceptWebSocketWithInvalidResponseHeaderValue) {
+  TestHttpClient client;
+  CreateConnection(&client);
+  client.Send(
+      "GET /test HTTP/1.1\r\n"
+      "Upgrade: WebSocket\r\n"
+      "Connection: SomethingElse, Upgrade\r\n"
+      "Sec-WebSocket-Version: 8\r\n"
+      "Sec-WebSocket-Key: key\r\n"
+      "\r\n");
+  ReceivedRequest request = WaitForRequest();
+  const base::StringPairs headers = {
+      {"X-Custom-Header", "value\r\nX-Injected: 1"}};
+  EXPECT_CHECK_DEATH(
+      server_->AcceptWebSocket(request.connection_id, request.info,
+                               TRAFFIC_ANNOTATION_FOR_TESTS, headers));
 }
 
 TEST_F(WebSocketTest, RequestWebSocketTrailingJunk) {

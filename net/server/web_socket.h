@@ -10,6 +10,7 @@
 #include <string_view>
 
 #include "base/memory/raw_ptr.h"
+#include "base/strings/string_split.h"
 #include "net/server/web_socket_parse_result.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "net/websockets/websocket_frame.h"
@@ -26,7 +27,8 @@ class WebSocket final {
   WebSocket(HttpServer* server, HttpConnection* connection);
 
   void Accept(const HttpServerRequestInfo& request,
-              const NetworkTrafficAnnotationTag traffic_annotation);
+              const NetworkTrafficAnnotationTag traffic_annotation,
+              const base::StringPairs& response_headers = {});
   WebSocketParseResult Read(std::string* message);
   void Send(std::string_view message,
             WebSocketFrameHeader::OpCodeEnum op_code,

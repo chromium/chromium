@@ -9,10 +9,13 @@
 
 #include "base/base64.h"
 #include "base/check.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_split.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/sys_byteorder.h"
+#include "net/http/http_util.h"
 #include "net/server/http_connection.h"
 #include "net/server/http_server.h"
 #include "net/server/http_server_request_info.h"
@@ -38,17 +41,30 @@ std::string ExtensionsHeaderString(
   return result + "\r\n";
 }
 
+std::string ResponseHeadersString(const base::StringPairs& response_headers) {
+  std::string result;
+  for (const auto& [name, value] : response_headers) {
+    CHECK(HttpUtil::IsValidHeaderName(name));
+    CHECK(HttpUtil::IsValidHeaderValue(value));
+    base::StrAppend(&result, {name, ": ", value, "\r\n"});
+  }
+  return result;
+}
+
 std::string ValidResponseString(
     const std::string& accept_hash,
-    const std::vector<WebSocketExtension>& extensions) {
+    const std::vector<WebSocketExtension>& extensions,
+    const base::StringPairs& response_headers) {
   return base::StringPrintf(
       "HTTP/1.1 101 WebSocket Protocol Handshake\r\n"
       "Upgrade: WebSocket\r\n"
       "Connection: Upgrade\r\n"
       "Sec-WebSocket-Accept: %s\r\n"
       "%s"
+      "%s"
       "\r\n",
-      accept_hash.c_str(), ExtensionsHeaderString(extensions).c_str());
+      accept_hash.c_str(), ExtensionsHeaderString(extensions).c_str(),
+      ResponseHeadersString(response_headers).c_str());
 }
 
 }  // namespace
@@ -59,7 +75,8 @@ WebSocket::WebSocket(HttpServer* server, HttpConnection* connection)
 WebSocket::~WebSocket() = default;
 
 void WebSocket::Accept(const HttpServerRequestInfo& request,
-                       const NetworkTrafficAnnotationTag traffic_annotation) {
+                       const NetworkTrafficAnnotationTag traffic_annotation,
+                       const base::StringPairs& response_headers) {
   std::string version = request.GetHeaderValue("sec-websocket-version");
   if (version != "8" && version != "13") {
     SendErrorResponse("Invalid request format. The version is not valid.",
@@ -93,9 +110,10 @@ void WebSocket::Accept(const HttpServerRequestInfo& request,
       response_extensions.push_back(params.AsExtension());
     }
   }
-  server_->SendRaw(connection_->id(),
-                   ValidResponseString(encoded_hash, response_extensions),
-                   traffic_annotation);
+  server_->SendRaw(
+      connection_->id(),
+      ValidResponseString(encoded_hash, response_extensions, response_headers),
+      traffic_annotation);
   traffic_annotation_ = std::make_unique<NetworkTrafficAnnotationTag>(
       NetworkTrafficAnnotationTag(traffic_annotation));
 }

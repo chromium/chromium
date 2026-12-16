@@ -13,6 +13,7 @@
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
 #include "base/sys_byteorder.h"
@@ -69,15 +70,16 @@ HttpServer::HttpServer(std::unique_ptr<ServerSocket> server_socket,
 
 HttpServer::~HttpServer() = default;
 
-void HttpServer::AcceptWebSocket(
-    int connection_id,
-    const HttpServerRequestInfo& request,
-    NetworkTrafficAnnotationTag traffic_annotation) {
+void HttpServer::AcceptWebSocket(int connection_id,
+                                 const HttpServerRequestInfo& request,
+                                 NetworkTrafficAnnotationTag traffic_annotation,
+                                 const base::StringPairs& response_headers) {
   HttpConnection* connection = FindConnection(connection_id);
   if (connection == nullptr)
     return;
   DCHECK(connection->web_socket());
-  connection->web_socket()->Accept(request, traffic_annotation);
+  connection->web_socket()->Accept(request, traffic_annotation,
+                                   response_headers);
 }
 
 void HttpServer::SendOverWebSocket(
