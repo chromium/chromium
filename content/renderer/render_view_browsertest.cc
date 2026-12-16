@@ -1554,8 +1554,16 @@ TEST_F(RenderViewImplTextInputStateChanged,
 // Ensure `EditContext::DeleteSurroundingText` clamps `before`/`after` such that
 // the synced selection stays within the text bounds even if a deletion range
 // is provided that would otherwise exceed the bounds of the text.
+// TODO(crbug.com/579091969): Timing out on Linux ASan LSan Tests (1).
+#if BUILDFLAG(IS_LINUX) && defined(ADDRESS_SANITIZER)
+#define MAYBE_DeleteSurroundingTextUnderflowDoesNotCorruptSyncedSelection \
+  DISABLED_DeleteSurroundingTextUnderflowDoesNotCorruptSyncedSelection
+#else
+#define MAYBE_DeleteSurroundingTextUnderflowDoesNotCorruptSyncedSelection \
+  DeleteSurroundingTextUnderflowDoesNotCorruptSyncedSelection
+#endif
 TEST_F(RenderViewImplTextInputStateChanged,
-       DeleteSurroundingTextUnderflowDoesNotCorruptSyncedSelection) {
+       MAYBE_DeleteSurroundingTextUnderflowDoesNotCorruptSyncedSelection) {
   LoadHTML(
       "<html>"
       "<head>"
@@ -2452,8 +2460,16 @@ TEST_F(RenderViewImplTest, OnDeleteSurroundingText) {
 // This test verifies that when a JavaScript event listener modifies the
 // selection during DeleteSurroundingText (e.g., via setSelectionRange),
 // the new selection is preserved rather than being overridden.
+// TODO(crbug.com/596184246): Timing out on Linux ASan LSan Tests (1).
+#if BUILDFLAG(IS_LINUX) && defined(ADDRESS_SANITIZER)
+#define MAYBE_DeleteSurroundingTextRespectsEventListenerSelection \
+  DISABLED_DeleteSurroundingTextRespectsEventListenerSelection
+#else
+#define MAYBE_DeleteSurroundingTextRespectsEventListenerSelection \
+  DeleteSurroundingTextRespectsEventListenerSelection
+#endif
 TEST_F(RenderViewImplTest,
-       DeleteSurroundingTextRespectsEventListenerSelection) {
+       MAYBE_DeleteSurroundingTextRespectsEventListenerSelection) {
   LoadHTML(
       "<html>"
       "<head>"
