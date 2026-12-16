@@ -3674,7 +3674,7 @@ class WebuiOmniboxHandlerTabScopingTest : public WebuiOmniboxHandlerTest {
     if (!state) {
       return std::nullopt;
     }
-    return state->model_state.user_text;
+    return state->model_state->user_text;
   }
 
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -3837,8 +3837,8 @@ TEST_F(WebuiOmniboxHandlerTabScopingTest,
   auto* background_state = static_cast<OmniboxState*>(
       background_web_contents->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
   ASSERT_TRUE(background_state);
-  EXPECT_EQ(background_state->model_state.user_text, u"new background query");
-  EXPECT_TRUE(background_state->model_state.user_input_in_progress);
+  EXPECT_EQ(background_state->model_state->user_text, u"new background query");
+  EXPECT_TRUE(background_state->model_state->user_input_in_progress);
   EXPECT_EQ(background_state->selection, gfx::Range(4, 4));
 
   // Foreground view text should remain untouched.

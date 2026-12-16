@@ -10,6 +10,7 @@
 
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
@@ -537,7 +538,8 @@ TEST_F(OmniboxPopupHandlerTest, OnInputClearedKeepsZeroSuggestInput) {
 
   EXPECT_TRUE(model->user_input_in_progress());
   EXPECT_EQ(std::u16string(), model->user_text());
-  EXPECT_TRUE(model->GetStateForTabSwitch().autocomplete_input.IsZeroSuggest());
+  EXPECT_TRUE(
+      model->GetStateForTabSwitch()->autocomplete_input.IsZeroSuggest());
   EXPECT_TRUE(
       omnibox_controller->autocomplete_controller()->input().IsZeroSuggest());
 
@@ -710,9 +712,10 @@ TEST_F(OmniboxPopupHandlerTest, OnAcceptAdditionalTextUpdatesEditModel) {
   EXPECT_EQ(test_omnibox_view->GetSelectionBounds(), gfx::Range(11, 11));
   EXPECT_EQ(handler_->latest_selection(), gfx::Range(11, 11));
 
-  const OmniboxEditModel::State state = model->GetStateForTabSwitch();
-  EXPECT_EQ(state.user_text, u"abc.com/123");
-  EXPECT_TRUE(state.user_input_in_progress);
+  const scoped_refptr<const OmniboxEditModel::State> state =
+      model->GetStateForTabSwitch();
+  EXPECT_EQ(state->user_text, u"abc.com/123");
+  EXPECT_TRUE(state->user_input_in_progress);
 
   model->set_view(nullptr);
   handler_.reset();
