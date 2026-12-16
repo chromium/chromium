@@ -26,9 +26,11 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_WEBAUDIO_SCRIPT_PROCESSOR_NODE_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_WEBAUDIO_SCRIPT_PROCESSOR_NODE_H_
 
+#include "base/gtest_prod_util.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/types/pass_key.h"
 #include "third_party/blink/renderer/bindings/core/v8/active_script_wrappable.h"
+#include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/modules/webaudio/audio_node.h"
 #include "third_party/blink/renderer/modules/webaudio/script_processor_handler.h"
 #include "third_party/blink/renderer/platform/audio/audio_bus.h"
@@ -48,7 +50,7 @@ class BaseAudioContext;
 // "onaudioprocess" attribute is an event listener which will get called
 // periodically with an AudioProcessingEvent which has AudioBuffers for each
 // input and output.
-class ScriptProcessorNode final
+class MODULES_EXPORT ScriptProcessorNode final
     : public AudioNode,
       public ActiveScriptWrappable<ScriptProcessorNode> {
   DEFINE_WRAPPERTYPEINFO();
@@ -102,6 +104,9 @@ class ScriptProcessorNode final
   HeapVector<Member<AudioBuffer>> output_buffers_;
   Member<AudioBuffer> external_input_buffer_;
   Member<AudioBuffer> external_output_buffer_;
+
+  FRIEND_TEST_ALL_PREFIXES(ScriptProcessorNodeTest,
+                           DispatchEventWithNullExternalBuffers);
 };
 
 }  // namespace blink

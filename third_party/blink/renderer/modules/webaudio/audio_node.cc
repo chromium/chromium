@@ -47,6 +47,17 @@
 
 namespace blink {
 
+namespace {
+
+bool IsScriptProcessorWithoutOutputChannels(const AudioHandler& handler) {
+  return handler.GetNodeType() ==
+             AudioHandler::NodeType::kNodeTypeScriptProcessor &&
+         static_cast<const ScriptProcessorHandler&>(handler)
+                 .NumberOfOutputChannels() == 0;
+}
+
+}  // namespace
+
 AudioNode::AudioNode(BaseAudioContext& context)
     : InspectorHelperMixin(context.GraphTracer(), context.Uuid()),
       context_(context),
@@ -188,13 +199,10 @@ AudioNode* AudioNode::connect(AudioNode* destination,
     return nullptr;
   }
 
-  // ScriptProcessorNodes with 0 output channels can't be connected to any
-  // destination.  If there are no output channels, what would the destination
-  // receive?  Just disallow this.
-  if (Handler().GetNodeType() ==
-          AudioHandler::NodeType::kNodeTypeScriptProcessor &&
-      static_cast<ScriptProcessorHandler&>(Handler())
-          .NumberOfOutputChannels() == 0) {
+  // A ScriptProcessorNode with 0 output channels still has 1 output port, but
+  // allocates no output buffers and produces no signal, so disallow outgoing
+  // connections.
+  if (IsScriptProcessorWithoutOutputChannels(Handler())) {
     exception_state.ThrowDOMException(DOMExceptionCode::kInvalidAccessError,
                                       "cannot connect a ScriptProcessorNode "
                                       "with 0 output channels to any "
@@ -252,6 +260,17 @@ void AudioNode::connect(AudioParam* param,
         DOMExceptionCode::kInvalidAccessError,
         "cannot connect to an AudioParam "
         "belonging to a different audio context.");
+    return;
+  }
+
+  // A ScriptProcessorNode with 0 output channels still has 1 output port, but
+  // allocates no output buffers and produces no signal, so disallow outgoing
+  // connections.
+  if (IsScriptProcessorWithoutOutputChannels(Handler())) {
+    exception_state.ThrowDOMException(DOMExceptionCode::kInvalidAccessError,
+                                      "cannot connect a ScriptProcessorNode "
+                                      "with 0 output channels to any "
+                                      "AudioParam.");
     return;
   }
 

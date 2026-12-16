@@ -292,9 +292,10 @@ void ScriptProcessorNode::DispatchEvent(double playback_time,
       // Also the author code might have transferred `external_input_buffer_` to
       // other threads or replaced it with a different AudioBuffer object. Then
       // re-create a new buffer instance.
-      if (IsAudioBufferDetached(external_input_buffer_) ||
+      if (!external_input_buffer_ ||
+          IsAudioBufferDetached(external_input_buffer_) ||
           !BufferTopologyMatches(backing_input_buffer,
-                                external_input_buffer_)) {
+                                 external_input_buffer_)) {
         TRACE_EVENT0(
             TRACE_DISABLED_BY_DEFAULT("webaudio.audionode"),
             "ScriptProcessorNode::DispatchEvent (create input AudioBuffer)");
@@ -304,15 +305,32 @@ void ScriptProcessorNode::DispatchEvent(double playback_time,
             backing_input_buffer->sampleRate());
       }
 
-      for (unsigned channel = 0;
-          channel < backing_input_buffer->numberOfChannels(); ++channel) {
-        external_input_buffer_->getChannelData(channel)->AsSpan().copy_from(
-            backing_input_buffer->getChannelData(channel)->AsSpan());
+      if (external_input_buffer_) {
+        for (unsigned channel = 0;
+             channel < backing_input_buffer->numberOfChannels(); ++channel) {
+          external_input_buffer_->getChannelData(channel)->AsSpan().copy_from(
+              backing_input_buffer->getChannelData(channel)->AsSpan());
+        }
       }
     }
   }
 
-  external_output_buffer_->Zero();
+  if (AudioBuffer* backing_output_buffer =
+          output_buffers_.at(double_buffer_index).Get()) {
+    if (!external_output_buffer_ ||
+        IsAudioBufferDetached(external_output_buffer_) ||
+        !BufferTopologyMatches(backing_output_buffer,
+                               external_output_buffer_)) {
+      TRACE_EVENT0(
+          TRACE_DISABLED_BY_DEFAULT("webaudio.audionode"),
+          "ScriptProcessorNode::DispatchEvent (create output AudioBuffer)");
+      external_output_buffer_ = AudioBuffer::Create(
+          backing_output_buffer->numberOfChannels(),
+          backing_output_buffer->length(), backing_output_buffer->sampleRate());
+    } else {
+      external_output_buffer_->Zero();
+    }
+  }
 
   AudioNode::DispatchEvent(*AudioProcessingEvent::Create(
       external_input_buffer_, external_output_buffer_, playback_time));
@@ -328,22 +346,17 @@ void ScriptProcessorNode::DispatchEvent(double playback_time,
         output_buffers_.at(double_buffer_index).Get();
 
     if (backing_output_buffer) {
-      if (IsAudioBufferDetached(external_output_buffer_) ||
-          !BufferTopologyMatches(backing_output_buffer,
-                                 external_output_buffer_)) {
-        TRACE_EVENT0(
-            TRACE_DISABLED_BY_DEFAULT("webaudio.audionode"),
-            "ScriptProcessorNode::DispatchEvent (create output AudioBuffer)");
-        external_output_buffer_ = AudioBuffer::Create(
-            backing_output_buffer->numberOfChannels(),
-            backing_output_buffer->length(),
-            backing_output_buffer->sampleRate());
-      }
-
-      for (unsigned channel = 0;
-          channel < backing_output_buffer->numberOfChannels(); ++channel) {
-        backing_output_buffer->getChannelData(channel)->AsSpan().copy_from(
-            external_output_buffer_->getChannelData(channel)->AsSpan());
+      if (external_output_buffer_ &&
+          !IsAudioBufferDetached(external_output_buffer_) &&
+          BufferTopologyMatches(backing_output_buffer,
+                                external_output_buffer_)) {
+        for (unsigned channel = 0;
+             channel < backing_output_buffer->numberOfChannels(); ++channel) {
+          backing_output_buffer->getChannelData(channel)->AsSpan().copy_from(
+              external_output_buffer_->getChannelData(channel)->AsSpan());
+        }
+      } else {
+        backing_output_buffer->Zero();
       }
     }
   }
