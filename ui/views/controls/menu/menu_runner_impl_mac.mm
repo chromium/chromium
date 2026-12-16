@@ -5,7 +5,7 @@
 #include "ui/views/controls/menu/menu_runner_impl_mac.h"
 
 #include "components/remote_cocoa/browser/window.h"
-#include "ui/views/controls/menu/menu_runner_impl_adapter.h"
+#include "ui/views/controls/menu/menu_runner_impl.h"
 #include "ui/views/controls/menu/menu_runner_impl_cocoa.h"
 #include "ui/views/controls/menu/menu_runner_impl_remote_cocoa.h"
 #include "ui/views/widget/widget.h"
@@ -22,8 +22,8 @@ MenuRunnerImplInterface* MenuRunnerImplInterface::Create(
     return new MenuRunnerImplMac(menu_model,
                                  std::move(on_menu_closed_callback));
   }
-  return new MenuRunnerImplAdapter(menu_model,
-                                   std::move(on_menu_closed_callback));
+  return MenuRunnerImpl::CreateForMenuModel(menu_model,
+                                            std::move(on_menu_closed_callback));
 }
 
 MenuRunnerImplMac::MenuRunnerImplMac(

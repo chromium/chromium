@@ -18,7 +18,7 @@
 #include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/controls/menu/menu_delegate.h"
 #include "ui/views/controls/menu/menu_item_view.h"
-#include "ui/views/controls/menu/menu_runner_impl_adapter.h"
+#include "ui/views/controls/menu/menu_model_adapter.h"
 #include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(IS_WIN)
@@ -69,8 +69,8 @@ MenuRunnerImplInterface* MenuRunnerImplInterface::Create(
     ui::MenuModel* menu_model,
     int32_t run_types,
     base::RepeatingClosure on_menu_closed_callback) {
-  return new MenuRunnerImplAdapter(menu_model,
-                                   std::move(on_menu_closed_callback));
+  return MenuRunnerImpl::CreateForMenuModel(menu_model,
+                                            std::move(on_menu_closed_callback));
 }
 #endif
 
@@ -95,6 +95,16 @@ class MenuRunnerImpl::ScopedDeletionGuard {
  private:
   raw_ptr<MenuRunnerImpl> runner_;
 };
+
+// static
+MenuRunnerImpl* MenuRunnerImpl::CreateForMenuModel(
+    ui::MenuModel* menu_model,
+    base::RepeatingClosure on_menu_closed_callback) {
+  auto adapter = std::make_unique<MenuModelAdapter>(
+      menu_model, std::move(on_menu_closed_callback));
+  std::unique_ptr<MenuItemView> menu = adapter->CreateMenu();
+  return new MenuRunnerImpl(std::move(menu), std::move(adapter));
+}
 
 MenuRunnerImpl::MenuRunnerImpl(std::unique_ptr<MenuItemView> menu)
     : MenuRunnerImpl(std::move(menu), /*owned_delegate=*/nullptr) {}
@@ -265,12 +275,6 @@ void MenuRunnerImpl::Cancel() {
 
 base::TimeTicks MenuRunnerImpl::GetClosingEventTime() const {
   return closing_event_time_;
-}
-
-void MenuRunnerImpl::TakeOwnershipOfDelegate(
-    std::unique_ptr<MenuDelegate> delegate) {
-  CHECK(!owned_delegate_);
-  owned_delegate_ = std::move(delegate);
 }
 
 void MenuRunnerImpl::OnMenuClosed(NotifyType type,

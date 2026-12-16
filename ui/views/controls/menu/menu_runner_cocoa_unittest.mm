@@ -20,7 +20,7 @@
 #include "ui/menus/cocoa/menu_controller.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/controls/menu/menu_cocoa_watcher_mac.h"
-#include "ui/views/controls/menu/menu_runner_impl_adapter.h"
+#include "ui/views/controls/menu/menu_runner_impl.h"
 #import "ui/views/controls/menu/menu_runner_impl_cocoa.h"
 #include "ui/views/test/views_test_base.h"
 
@@ -124,7 +124,8 @@ class MenuRunnerCocoaTest : public ViewsTestBase,
     if (GetParam() == MenuType::NATIVE) {
       runner_ = new internal::MenuRunnerImplCocoa(menu_.get(), on_close);
     } else {
-      runner_ = new internal::MenuRunnerImplAdapter(menu_.get(), on_close);
+      runner_ =
+          internal::MenuRunnerImpl::CreateForMenuModel(menu_.get(), on_close);
     }
     EXPECT_FALSE(runner_->IsRunning());
   }

@@ -11,6 +11,7 @@
 #include <set>
 #include <string>
 
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
@@ -22,6 +23,10 @@
 namespace gfx {
 class RoundedCornersF;
 }  // namespace gfx
+
+namespace ui {
+class MenuModel;
+}  // namespace ui
 
 namespace views {
 
@@ -35,6 +40,13 @@ namespace internal {
 class VIEWS_EXPORT MenuRunnerImpl : public MenuRunnerImplInterface,
                                     public MenuControllerDelegate {
  public:
+  // Creates a MenuRunnerImpl backed by a MenuModelAdapter for `menu_model`.
+  // `menu_model` must be non-null and remain alive until `Release()` is called
+  // on the returned MenuRunnerImpl.
+  static MenuRunnerImpl* CreateForMenuModel(
+      ui::MenuModel* menu_model,
+      base::RepeatingClosure on_menu_closed_callback);
+
   explicit MenuRunnerImpl(std::unique_ptr<MenuItemView> menu);
   MenuRunnerImpl(std::unique_ptr<MenuItemView> menu,
                  std::unique_ptr<MenuDelegate> owned_delegate);
@@ -57,13 +69,6 @@ class VIEWS_EXPORT MenuRunnerImpl : public MenuRunnerImplInterface,
       std::optional<std::string> show_menu_host_duration_histogram) override;
   void Cancel() override;
   base::TimeTicks GetClosingEventTime() const override;
-
-  // Transfers ownership of `delegate` to `this`, so that it is destroyed
-  // together with `this`. Used by MenuRunnerImplAdapter to keep the
-  // MenuModelAdapter that built `menu_` alive for as long as `menu_`, since
-  // Release() may defer the destruction of `this` (and thus of `menu_`) while
-  // the delegate is still in use further up the call stack.
-  void TakeOwnershipOfDelegate(std::unique_ptr<MenuDelegate> delegate);
 
   // MenuControllerDelegate:
   void OnMenuClosed(NotifyType type,
