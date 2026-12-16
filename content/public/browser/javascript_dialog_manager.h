@@ -50,6 +50,7 @@ class CONTENT_EXPORT JavaScriptDialogManager {
 
   // Cancels all active and pending dialogs for the given WebContents. If
   // |reset_state| is true, resets any saved state tied to |web_contents|.
+  // Implementations must not synchronously destroy `web_contents`.
   virtual void CancelDialogs(WebContents* web_contents,
                              bool reset_state) = 0;
 
