@@ -92,8 +92,6 @@ export class ReadingListAppElement extends ReadingListAppElementBase {
   private accessor readHeader_: string = loadTimeData.getString('readHeader');
   private accessor unreadExpanded_: boolean = true;
   private accessor readExpanded_: boolean = false;
-  private readonly isWebUIBrowser_: boolean =
-      loadTimeData.getBoolean('isWebUIBrowser');
   private apiProxy_: BrowserProxy = browserProxyFactory.getInstance();
   private listenerIds_: number[] = [];
   private visibilityChangedListener_: () => void;
@@ -114,10 +112,6 @@ export class ReadingListAppElement extends ReadingListAppElementBase {
 
   override connectedCallback() {
     super.connectedCallback();
-
-    if (this.isWebUIBrowser_) {
-      this.classList.add('in-webui-browser');
-    }
 
     document.addEventListener(
         'visibilitychange', this.visibilityChangedListener_);
@@ -291,13 +285,7 @@ export class ReadingListAppElement extends ReadingListAppElementBase {
    * Fetches the latest reading list entries from the browser.
    */
   private async updateReadLaterEntries_() {
-    const getEntriesStartTimestamp = Date.now();
-
     const {entries} = await this.apiProxy_.handler.getReadLaterEntries();
-
-    chrome.metricsPrivate.recordTime(
-        'ReadingList.WebUI.ReadingListDataReceived',
-        Math.round(Date.now() - getEntriesStartTimestamp));
 
     // Push ShowUI() callback to the event queue to allow deferred rendering
     // to take place.

@@ -42,7 +42,6 @@ class ReadLaterSidePanelWebView : public SidePanelWebUIViewT<ReadingListUI> {
 
   base::CallbackListSubscription active_tab_subscription_;
   base::CallbackListSubscription tab_ui_subscription_;
-  base::WeakPtrFactory<ReadLaterSidePanelWebView> weak_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_READING_LIST_READ_LATER_SIDE_PANEL_WEB_VIEW_H_

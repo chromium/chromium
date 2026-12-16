@@ -11773,15 +11773,6 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
-<action name="DesktopReadingList.AddItem.FromBookmarkIcon">
-  <owner>corising@chromium.org</owner>
-  <owner>top-chrome-desktop-ui@google.com</owner>
-  <description>
-    The user added to the reading list from the Bookmark icon entry point
-    (Desktop only).
-  </description>
-</action>
-
 <action name="DesktopReadingList.AddItem.FromTabContextMenu">
   <owner>corising@chromium.org</owner>
   <owner>top-chrome-desktop-ui@google.com</owner>
@@ -11822,14 +11813,6 @@ should be able to be added at any place in this file.
   <description>
     The user opened an item from the unread section of the reading list (Desktop
     only).
-  </description>
-</action>
-
-<action name="DesktopReadingList.OpenReadingList">
-  <owner>corising@chromium.org</owner>
-  <owner>top-chrome-desktop-ui@google.com</owner>
-  <description>
-    The user clicked the Desktop reading list button to open the reading list.
   </description>
 </action>
 

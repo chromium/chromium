@@ -57,8 +57,6 @@ class ReadingListPageHandler : public reading_list::mojom::PageHandler,
   void ShowContextMenuForURL(const GURL& url, int32_t x, int32_t y) override;
   void UpdateCurrentPageActionButtonState() override;
   void ShowUI() override;
-  void CloseUI() override;
-  void GetWindowData(GetWindowDataCallback callback) override;
 
   // ReadingListModelObserver:
   void ReadingListModelLoaded(const ReadingListModel* model) override {}

@@ -7,31 +7,21 @@
 #include <string>
 #include <utility>
 
-#include "chrome/browser/browser_process.h"
-#include "chrome/browser/feature_engagement/tracker_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/reading_list/reading_list_model_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/favicon_source.h"
 #include "chrome/browser/ui/webui/side_panel/reading_list/reading_list_page_handler.h"
 #include "chrome/browser/ui/webui/theme_source.h"
-#include "chrome/browser/ui/webui_browser/webui_browser.h"
-#include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/side_panel_reading_list_resources.h"
 #include "chrome/grit/side_panel_reading_list_resources_map.h"
 #include "chrome/grit/side_panel_shared_resources.h"
 #include "chrome/grit/side_panel_shared_resources_map.h"
 #include "components/favicon_base/favicon_url_parser.h"
-#include "components/prefs/pref_service.h"
-#include "components/reading_list/core/reading_list_model.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
-#include "ui/accessibility/accessibility_features.h"
-#include "ui/base/ui_base_features.h"
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/views/style/platform_style.h"
 #include "ui/webui/tracked_element/tracked_element_handler_document_singleton.h"
@@ -51,7 +41,6 @@ ReadingListUI::ReadingListUI(content::WebUI* web_ui)
       {"emptyStateAddFromDialogSubheader",
        IDS_READ_LATER_MENU_EMPTY_STATE_ADD_FROM_DIALOG_SUBHEADER},
       {"emptyStateHeader", IDS_READ_LATER_MENU_EMPTY_STATE_HEADER},
-      {"emptyStateSubheader", IDS_READ_LATER_MENU_EMPTY_STATE_SUBHEADER},
       {"expandButtonAriaLabel", IDS_READ_LATER_EXPAND_BUTTON_ARIA_LABEL},
       {"markCurrentTabAsRead", IDS_READ_LATER_MARK_CURRENT_TAB_READ},
       {"readHeader", IDS_READ_LATER_MENU_READ_HEADER},
@@ -60,20 +49,12 @@ ReadingListUI::ReadingListUI(content::WebUI* web_ui)
       {"tooltipMarkAsRead", IDS_READ_LATER_MENU_TOOLTIP_MARK_AS_READ},
       {"tooltipMarkAsUnread", IDS_READ_LATER_MENU_TOOLTIP_MARK_AS_UNREAD},
       {"unreadHeader", IDS_READ_LATER_MENU_UNREAD_HEADER},
-      {"cancelA11yLabel", IDS_CANCEL},
   };
   for (const auto& str : kLocalizedStrings) {
     webui::AddLocalizedString(source, str.name, str.id);
   }
 
-  source->AddBoolean("isWebUIBrowser", webui_browser::IsWebUIBrowserEnabled());
   source->AddBoolean("useRipples", views::PlatformStyle::kUseRipples);
-
-  ReadingListModel* const reading_list_model =
-      ReadingListModelFactory::GetForBrowserContext(profile);
-  source->AddBoolean(
-      "hasUnseenReadingListEntries",
-      reading_list_model->loaded() ? reading_list_model->unseen_size() : false);
 
   content::URLDataSource::Add(
       profile, std::make_unique<FaviconSource>(

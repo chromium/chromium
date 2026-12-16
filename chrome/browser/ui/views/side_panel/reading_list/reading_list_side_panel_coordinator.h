@@ -25,9 +25,6 @@ class ReadingListSidePanelCoordinator {
       const ReadingListSidePanelCoordinator&) = delete;
   ~ReadingListSidePanelCoordinator();
 
-  static ReadingListSidePanelCoordinator* From(
-      BrowserWindowInterface* interface);
-
  private:
   const raw_ref<Profile> profile_;
 

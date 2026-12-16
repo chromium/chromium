@@ -21,11 +21,6 @@
   min-height: 0;
 }
 
-cr-icon-button {
-  --cr-icon-button-icon-size: var(--mwb-icon-size);
-  --cr-icon-button-size: calc(var(--mwb-icon-size) * 1.5);
-}
-
 /* Transition required to ensure focus highlight after button press.
  * See crbug.com/40862069.
  */

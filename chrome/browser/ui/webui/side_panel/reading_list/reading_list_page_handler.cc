@@ -24,13 +24,10 @@
 #include "chrome/browser/ui/bookmarks/bookmark_stats.h"
 #include "chrome/browser/ui/bookmarks/bookmark_utils.h"
 #include "chrome/browser/ui/browser_commands.h"
-#include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/profiles/profile_view_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/side_panel/reading_list/reading_list_ui.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/webui_url_constants.h"
@@ -287,34 +284,6 @@ void ReadingListPageHandler::ShowUI() {
   if (embedder) {
     embedder->ShowUI();
   }
-}
-
-void ReadingListPageHandler::CloseUI() {
-  auto embedder = reading_list_ui_->embedder();
-  if (embedder) {
-    embedder->CloseUI();
-  }
-}
-
-void ReadingListPageHandler::GetWindowData(GetWindowDataCallback callback) {
-  std::vector<reading_list::mojom::WindowPtr> windows;
-  BrowserWindowInterface* const active_browser =
-      GetLastActiveBrowserWindowInterfaceWithAnyProfile();
-  const Profile* const profile = Profile::FromWebUI(web_ui_);
-  ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
-      [active_browser, profile, &windows](BrowserWindowInterface* browser) {
-        if (browser->GetProfile() != profile ||
-            browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
-          return true;
-        }
-        auto window = reading_list::mojom::Window::New();
-        window->active = (browser == active_browser);
-        window->height =
-            BrowserWindow::FromBrowser(browser)->GetContentsSize().height();
-        windows.push_back(std::move(window));
-        return true;
-      });
-  std::move(callback).Run(std::move(windows));
 }
 
 void ReadingListPageHandler::WebContentsDestroyed() {

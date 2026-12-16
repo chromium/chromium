@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {PageHandlerInterface, ReadLaterEntriesByStatus, Window} from 'chrome://read-later.top-chrome/reading_list.mojom-webui.js';
+import type {PageHandlerInterface, ReadLaterEntriesByStatus} from 'chrome://read-later.top-chrome/reading_list.mojom-webui.js';
 import type {ClickModifiers} from 'chrome://resources/mojo/ui/base/mojom/window_open_disposition.mojom-webui.js';
 import type {Url} from 'chrome://resources/mojo/url/mojom/url.mojom-webui.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
@@ -10,7 +10,6 @@ import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 export class TestReadingListApiProxy extends TestBrowserProxy implements
     PageHandlerInterface {
   private entries_: ReadLaterEntriesByStatus;
-  private windows_: Window[];
 
   constructor() {
     super([
@@ -23,18 +22,12 @@ export class TestReadingListApiProxy extends TestBrowserProxy implements
       'showContextMenuForURL',
       'updateCurrentPageActionButtonState',
       'showUI',
-      'closeUI',
-      'getWindowData',
     ]);
 
     this.entries_ = {
       unreadEntries: [],
       readEntries: [],
     };
-
-    this.windows_ = [
-      {active: true, height: 1000},
-    ];
   }
 
   getReadLaterEntries() {
@@ -75,16 +68,6 @@ export class TestReadingListApiProxy extends TestBrowserProxy implements
   // eslint-disable-next-line @typescript-eslint/naming-convention
   showUI() {
     this.methodCalled('showUI');
-  }
-
-  // eslint-disable-next-line @typescript-eslint/naming-convention
-  closeUI() {
-    this.methodCalled('closeUI');
-  }
-
-  getWindowData() {
-    this.methodCalled('getWindowData');
-    return Promise.resolve({windows: this.windows_});
   }
 
   setEntries(entries: ReadLaterEntriesByStatus) {

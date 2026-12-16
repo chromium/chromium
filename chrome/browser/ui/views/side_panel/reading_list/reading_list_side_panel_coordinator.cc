@@ -26,12 +26,6 @@ std::unique_ptr<views::View> CreateReadingListWebView(
 
 DEFINE_USER_DATA(ReadingListSidePanelCoordinator);
 
-// static
-ReadingListSidePanelCoordinator* ReadingListSidePanelCoordinator::From(
-    BrowserWindowInterface* interface) {
-  return Get(interface->GetUnownedUserDataHost());
-}
-
 ReadingListSidePanelCoordinator::ReadingListSidePanelCoordinator(
     BrowserWindowInterface* interface,
     Profile* profile)

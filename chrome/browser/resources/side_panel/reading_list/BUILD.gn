@@ -48,7 +48,6 @@ build_webui("build") {
         rebase_path(
             "$root_gen_dir/chrome/browser/resources/side_panel/shared/tsc/*",
             target_gen_dir) ]
-  ts_definitions = [ "//tools/typescript/definitions/metrics_private.d.ts" ]
 
   webui_context_type = "trusted"
   generate_code_cache = enable_webui_generate_code_cache
