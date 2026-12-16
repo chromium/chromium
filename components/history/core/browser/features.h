@@ -133,6 +133,12 @@ COMPONENT_EXPORT(HISTORY_FEATURES)
 extern const base::FeatureParam<bool>
     kBrowsingHistoryRetryWebHistoryEmptyFirstPage;
 
+// If enabled, `TopSitesBackend` runs initial database setup and the initial
+// MostVisited read at `USER_BLOCKING` priority, then lowers its task runner to
+// `USER_VISIBLE` priority for subsequent background updates.
+COMPONENT_EXPORT(HISTORY_FEATURES)
+BASE_DECLARE_FEATURE(kTopSitesUserBlockingInit);
+
 }  // namespace history
 
 #endif  // COMPONENTS_HISTORY_CORE_BROWSER_FEATURES_H_

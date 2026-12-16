@@ -15,8 +15,8 @@
 namespace base {
 class CancelableTaskTracker;
 class FilePath;
-class SequencedTaskRunner;
-}
+class UpdateableSequencedTaskRunner;
+}  // namespace base
 
 namespace history {
 
@@ -40,7 +40,9 @@ class TopSitesBackend : public base::RefCountedThreadSafe<TopSitesBackend> {
   // Schedules the db to be shutdown.
   void Shutdown();
 
-  // Fetches MostVisitedURLList.
+  // Fetches MostVisitedURLList. When `kTopSitesUserBlockingInit` is enabled,
+  // lowers `db_task_runner_` from initial `USER_BLOCKING` priority back to
+  // `USER_VISIBLE` after the read completes.
   void GetMostVisitedSites(GetMostVisitedSitesCallback callback,
                            base::CancelableTaskTracker* tracker);
 
@@ -73,7 +75,7 @@ class TopSitesBackend : public base::RefCountedThreadSafe<TopSitesBackend> {
   base::FilePath db_path_;
 
   std::unique_ptr<TopSitesDatabase> db_;
-  scoped_refptr<base::SequencedTaskRunner> db_task_runner_;
+  scoped_refptr<base::UpdateableSequencedTaskRunner> db_task_runner_;
 };
 
 }  // namespace history

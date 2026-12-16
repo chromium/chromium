@@ -180,4 +180,6 @@ const base::FeatureParam<base::TimeDelta>
 const base::FeatureParam<bool> kBrowsingHistoryRetryWebHistoryEmptyFirstPage{
     &kBrowsingHistoryRetryWebHistory, "retry_empty_first_page", true};
 
+BASE_FEATURE(kTopSitesUserBlockingInit, base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace history
