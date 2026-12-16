@@ -5,6 +5,8 @@
 #ifndef IOS_CHROME_BROWSER_TRACING_TEST_UTILS_H_
 #define IOS_CHROME_BROWSER_TRACING_TEST_UTILS_H_
 
+#include <memory>
+
 #include "base/command_line.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/sequenced_task_runner.h"
@@ -16,6 +18,11 @@
 // destruction.
 class IOSTracingControllerForTesting : public IOSTracingController {
  public:
+  // Creates a test controller using IOSTracingController's default dedicated
+  // PerfettoTrace thread instead of substituting a ThreadPool task runner.
+  static std::unique_ptr<IOSTracingControllerForTesting>
+  CreateWithDedicatedTraceThread();
+
   explicit IOSTracingControllerForTesting(
       scoped_refptr<base::SequencedTaskRunner> task_runner = nullptr);
   explicit IOSTracingControllerForTesting(
@@ -24,6 +31,17 @@ class IOSTracingControllerForTesting : public IOSTracingController {
   ~IOSTracingControllerForTesting() override;
 
  private:
+  struct ResolvedTaskRunnerTag {};
+  struct DedicatedTraceThreadTag {};
+  explicit IOSTracingControllerForTesting(DedicatedTraceThreadTag);
+  IOSTracingControllerForTesting(
+      scoped_refptr<base::SequencedTaskRunner> task_runner,
+      ResolvedTaskRunnerTag);
+  IOSTracingControllerForTesting(
+      const base::CommandLine& command_line,
+      scoped_refptr<base::SequencedTaskRunner> task_runner,
+      ResolvedTaskRunnerTag);
+
   void Init(scoped_refptr<base::SequencedTaskRunner> task_runner);
 
   tracing::TraceStartupConfig startup_config_;

@@ -145,6 +145,12 @@ void TestingApplicationContext::SetSafeBrowsingService(
   fake_safe_browsing_service_ = safe_browsing_service;
 }
 
+void TestingApplicationContext::SetIncognitoSessionTracker(
+    IncognitoSessionTracker* tracker) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  incognito_session_tracker_ = tracker;
+}
+
 void TestingApplicationContext::OnAppEnterForeground() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 }
@@ -368,7 +374,7 @@ AccountProfileMapper* TestingApplicationContext::GetAccountProfileMapper() {
 IncognitoSessionTracker*
 TestingApplicationContext::GetIncognitoSessionTracker() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return nullptr;
+  return incognito_session_tracker_;
 }
 
 PushNotificationService*

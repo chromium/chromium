@@ -4,11 +4,17 @@
 
 #import "ios/chrome/browser/tracing/ios_tracing_controller.h"
 
+#import <UIKit/UIKit.h>
+
+#import <optional>
+
 #import "base/apple/foundation_util.h"
+#import "base/base64.h"
 #import "base/byte_size.h"
 #import "base/files/file_util.h"
 #import "base/files/scoped_temp_dir.h"
 #import "base/functional/callback_helpers.h"
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/metrics_hashes.h"
 #import "base/process/current_process.h"
 #import "base/run_loop.h"
@@ -17,34 +23,56 @@
 #import "base/task/thread_pool.h"
 #import "base/task/thread_pool/thread_pool_instance.h"
 #import "base/test/bind.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_command_line.h"
-#import "base/test/task_environment.h"
+#import "base/test/scoped_feature_list.h"
 #import "base/test/tracing/test_trace_processor.h"
 #import "base/trace_event/named_trigger.h"
 #import "base/trace_event/trace_config.h"
 #import "base/trace_event/trace_event.h"
 #import "base/trace_event/trace_log.h"
 #import "base/tracing/perfetto_platform.h"
+#import "components/metrics/metrics_pref_names.h"
+#import "components/metrics/metrics_switches.h"
+#import "components/prefs/pref_service.h"
+#import "components/tracing/common/tracing_scenarios_config.h"
 #import "components/tracing/common/tracing_switches.h"
+#import "ios/chrome/browser/metrics/model/ios_chrome_metrics_service_accessor.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
+#import "ios/chrome/browser/shared/model/browser/browser_list.h"
+#import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
+#import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
+#import "ios/chrome/browser/shared/model/profile/incognito_session_tracker.h"
+#import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
+#import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/tracing/test_utils.h"
+#import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
+#import "ios/chrome/test/testing_application_context.h"
+#import "ios/testing/scoped_block_swizzler.h"
+#import "ios/web/public/test/fakes/fake_web_state.h"
+#import "ios/web/public/test/web_task_environment.h"
 #import "services/tracing/public/cpp/background_tracing/trace_report_database.h"
 #import "services/tracing/public/cpp/background_tracing/tracing_scenario.h"
 #import "services/tracing/public/cpp/perfetto/perfetto_config.h"
 #import "services/tracing/public/cpp/perfetto/perfetto_data_source_names.h"
 #import "services/tracing/public/cpp/stack_sampling/tracing_sampler_profiler.h"
 #import "services/tracing/public/cpp/startup_tracing_controller.h"
-#import "services/tracing/public/cpp/trace_startup_config.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "third_party/perfetto/protos/perfetto/config/chrome/scenario_config.gen.h"
 #import "third_party/perfetto/protos/perfetto/config/data_source_config.gen.h"
+#import "third_party/perfetto/protos/perfetto/config/track_event/track_event_config.gen.h"
 #import "third_party/perfetto/protos/perfetto/trace/trace.pbzero.h"
 #import "third_party/perfetto/protos/perfetto/trace/trace_packet.pbzero.h"
 #import "third_party/perfetto/protos/perfetto/trace/track_event/chrome_process_descriptor.pbzero.h"
 #import "third_party/perfetto/protos/perfetto/trace/track_event/track_descriptor.pbzero.h"
 
 namespace {
+
+constexpr char kFinalizationDisallowedReasonHistogram[] =
+    "Tracing.Background.FinalizationDisallowedReason";
 
 size_t GetDatabaseReportCount(IOSTracingController& instance) {
   size_t result_count = 0;
@@ -60,24 +88,89 @@ size_t GetDatabaseReportCount(IOSTracingController& instance) {
   return result_count;
 }
 
+class TestBackgroundTracingObserver
+    : public tracing::BackgroundTracingManager::EnabledStateTestObserver {
+ public:
+  void OnTraceStarted() override { start_run_loop_.Quit(); }
+  void OnTraceReceived(const std::string& proto_content) override {
+    received_trace_ = proto_content;
+    receive_run_loop_.Quit();
+  }
+
+  void WaitForTraceStarted() { start_run_loop_.Run(); }
+  void WaitForTraceReceived() { receive_run_loop_.Run(); }
+  const std::string& received_trace() const { return received_trace_; }
+
+ private:
+  base::RunLoop start_run_loop_;
+  base::RunLoop receive_run_loop_;
+  std::string received_trace_;
+};
+
+class ScopedIncognitoTestEnvironment {
+ public:
+  ScopedIncognitoTestEnvironment() : tracker_(&profile_manager_) {
+    profile_ =
+        profile_manager_.AddProfileWithBuilder(TestProfileIOS::Builder());
+    TestingApplicationContext::GetGlobal()->SetIncognitoSessionTracker(
+        &tracker_);
+    otr_browser_.emplace(profile_->GetOffTheRecordProfile());
+    browser_list_ = BrowserListFactory::GetForProfile(profile_);
+    browser_list_->AddBrowser(&*otr_browser_);
+  }
+
+  ~ScopedIncognitoTestEnvironment() {
+    browser_list_->RemoveBrowser(&*otr_browser_);
+    otr_browser_.reset();
+    TestingApplicationContext::GetGlobal()->SetIncognitoSessionTracker(nullptr);
+  }
+
+  void OpenIncognitoTab() {
+    otr_browser_->GetWebStateList()->InsertWebState(
+        std::make_unique<web::FakeWebState>(web::WebStateID::NewUnique()));
+  }
+
+  void CloseIncognitoTab() {
+    otr_browser_->GetWebStateList()->CloseWebStateAt(
+        0, WebStateList::ClosingReason::kDefault);
+  }
+
+  bool HasIncognitoTabs() const { return tracker_.HasIncognitoSessionTabs(); }
+
+ private:
+  TestProfileManagerIOS profile_manager_;
+  raw_ptr<TestProfileIOS> profile_ = nullptr;
+  IncognitoSessionTracker tracker_;
+  std::optional<TestBrowser> otr_browser_;
+  raw_ptr<BrowserList> browser_list_ = nullptr;
+};
+
 }  // namespace
 
 class IOSTracingControllerTest : public PlatformTest {
  protected:
   void SetUp() override {
     PlatformTest::SetUp();
+    IOSChromeMetricsServiceAccessor::
+        SetForceIsMetricsReportingEnabledPrefLookupForTesting(true);
+    scoped_local_state_.emplace();
+    GetApplicationContext()->GetLocalState()->SetBoolean(
+        metrics::prefs::kMetricsReportingEnabled, true);
     tracing_controller_ = std::make_unique<IOSTracingControllerForTesting>();
   }
 
   void TearDown() override {
     tracing_controller_.reset();
+    scoped_local_state_.reset();
+    IOSChromeMetricsServiceAccessor::
+        SetForceIsMetricsReportingEnabledPrefLookupForTesting(false);
     PlatformTest::TearDown();
   }
 
   bool IsRecordingAllowed(IOSTracingController& instance,
-                          base::TimeTicks scenario_start_time) {
-    return instance.IsRecordingAllowed(/*is_local_scenario=*/false,
-                                       scenario_start_time);
+                          base::TimeTicks scenario_start_time,
+                          bool is_local_scenario = false) {
+    return instance.IsRecordingAllowed(is_local_scenario, scenario_start_time);
   }
 
   tracing::TracingSamplerProfiler* GetTracingSamplerProfiler(
@@ -85,7 +178,47 @@ class IOSTracingControllerTest : public PlatformTest {
     return instance.tracing_sampler_profiler_.get();
   }
 
-  base::test::TaskEnvironment task_environment_;
+  web::WebTaskEnvironment task_environment_;
+  std::optional<IOSChromeScopedTestingLocalState> scoped_local_state_;
+  std::unique_ptr<IOSTracingControllerForTesting> tracing_controller_;
+};
+
+// Fixture for field-tracing tests that initializes `ScopedFeatureList` before
+// `WebTaskEnvironment` starts worker threads and destroys it after they join.
+class IOSTracingControllerFieldTracingTest : public PlatformTest {
+ protected:
+  void SetUpFieldTracing(
+      const perfetto::protos::gen::ChromeFieldTracingConfig& config,
+      bool force_uploads = true) {
+    base::FieldTrialParams params = {
+        {"config", base::Base64Encode(config.SerializeAsString())},
+    };
+    if (force_uploads) {
+      params["force_uploads"] = "true";
+    }
+    feature_list_.InitAndEnableFeatureWithParameters(tracing::kFieldTracing,
+                                                     params);
+    task_environment_.emplace();
+    IOSChromeMetricsServiceAccessor::
+        SetForceIsMetricsReportingEnabledPrefLookupForTesting(true);
+    scoped_local_state_.emplace();
+    GetApplicationContext()->GetLocalState()->SetBoolean(
+        metrics::prefs::kMetricsReportingEnabled, true);
+    tracing_controller_ = std::make_unique<IOSTracingControllerForTesting>();
+  }
+
+  void TearDown() override {
+    tracing_controller_.reset();
+    scoped_local_state_.reset();
+    IOSChromeMetricsServiceAccessor::
+        SetForceIsMetricsReportingEnabledPrefLookupForTesting(false);
+    task_environment_.reset();
+    PlatformTest::TearDown();
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  std::optional<web::WebTaskEnvironment> task_environment_;
+  std::optional<IOSChromeScopedTestingLocalState> scoped_local_state_;
   std::unique_ptr<IOSTracingControllerForTesting> tracing_controller_;
 };
 
@@ -398,8 +531,13 @@ TEST_F(IOSTracingControllerTest, IsRecordingAllowedOTRProtection) {
 
   // 2. If an incognito session was launched AFTER the tracing session started
   // (session <= incognito), recording is blocked.
+  base::HistogramTester histogram_tester;
   instance.SetLatestIncognitoLaunchedForTesting(now + base::Seconds(5));
   EXPECT_FALSE(IsRecordingAllowed(instance, now));
+  histogram_tester.ExpectUniqueSample(
+      kFinalizationDisallowedReasonHistogram,
+      IOSTracingController::FinalizationDisallowedReason::kIncognitoLaunched,
+      1);
 
   // 3. If an incognito session was launched BEFORE the tracing session started
   // (session > incognito), recording is allowed again.
@@ -480,27 +618,8 @@ TEST_F(IOSTracingControllerTest, StopStartupTracingWithEmptyFileSwitch) {
 
 // Tests that field scenarios emit background scenario metadata into traces.
 TEST_F(IOSTracingControllerTest, FieldScenarioEmitsMetadata) {
-  class TestObserver
-      : public tracing::BackgroundTracingManager::EnabledStateTestObserver {
-   public:
-    void OnTraceStarted() override { start_run_loop_.Quit(); }
-    void OnTraceReceived(const std::string& proto_content) override {
-      received_trace_ = proto_content;
-      receive_run_loop_.Quit();
-    }
-
-    void WaitForTraceStarted() { start_run_loop_.Run(); }
-    void WaitForTraceReceived() { receive_run_loop_.Run(); }
-    const std::string& received_trace() const { return received_trace_; }
-
-   private:
-    base::RunLoop start_run_loop_;
-    base::RunLoop receive_run_loop_;
-    std::string received_trace_;
-  };
-
   auto& instance = IOSTracingController::GetInstance();
-  TestObserver observer;
+  TestBackgroundTracingObserver observer;
   instance.AddEnabledStateObserverForTesting(&observer);
   base::ScopedClosureRunner remove_observer(base::BindOnce(
       &tracing::BackgroundTracingManager::RemoveEnabledStateObserverForTesting,
@@ -644,4 +763,302 @@ TEST_F(IOSTracingControllerTest, DeveloperTraceRecordsCpuSamples) {
   int sample_count = 0;
   ASSERT_TRUE(base::StringToInt(sample_result.result()[1][0], &sample_count));
   EXPECT_GE(sample_count, 1);
+}
+
+// Tests that IsRecordingAllowed enforces kMetricsReportingEnabled (and fails
+// closed when local state is unavailable) for field scenarios while still
+// permitting local scenarios.
+TEST_F(IOSTracingControllerTest, IsRecordingAllowedRespectsMetricsReporting) {
+  PrefService* local_state = GetApplicationContext()->GetLocalState();
+  auto& instance = IOSTracingController::GetInstance();
+  base::TimeTicks now = base::TimeTicks::Now();
+
+  base::HistogramTester histogram_tester;
+  local_state->SetBoolean(metrics::prefs::kMetricsReportingEnabled, false);
+  EXPECT_FALSE(IsRecordingAllowed(instance, now, /*is_local_scenario=*/false));
+  EXPECT_TRUE(IsRecordingAllowed(instance, now, /*is_local_scenario=*/true));
+  histogram_tester.ExpectUniqueSample(
+      kFinalizationDisallowedReasonHistogram,
+      IOSTracingController::FinalizationDisallowedReason::
+          kMetricsReportingDisabled,
+      1);
+
+  // Verify --force-enable-metrics-reporting overrides the disabled pref.
+  {
+    base::test::ScopedCommandLine command_line;
+    command_line.GetProcessCommandLine()->AppendSwitch(
+        metrics::switches::kForceEnableMetricsReporting);
+    EXPECT_TRUE(IsRecordingAllowed(instance, now, /*is_local_scenario=*/false));
+  }
+
+  local_state->SetBoolean(metrics::prefs::kMetricsReportingEnabled, true);
+  EXPECT_TRUE(IsRecordingAllowed(instance, now, /*is_local_scenario=*/false));
+
+  // Verify consent fails closed when local state is unavailable.
+  scoped_local_state_.reset();
+  EXPECT_FALSE(IsRecordingAllowed(instance, now, /*is_local_scenario=*/false));
+  EXPECT_TRUE(IsRecordingAllowed(instance, now, /*is_local_scenario=*/true));
+  histogram_tester.ExpectUniqueSample(
+      kFinalizationDisallowedReasonHistogram,
+      IOSTracingController::FinalizationDisallowedReason::
+          kMetricsReportingDisabled,
+      2);
+}
+
+// Tests that startup field tracing starts synchronously on
+// InitializeFieldTracingAndEmitStartupTrigger() so immediate slices and the
+// startup trigger packet are captured without racing with the Perfetto thread.
+TEST_F(IOSTracingControllerFieldTracingTest,
+       FieldTracingStartupTriggerCapturesEvents) {
+  perfetto::protos::gen::ChromeFieldTracingConfig config;
+  auto* scenario = config.add_scenarios();
+  scenario->set_scenario_name("Startup");
+  scenario->add_start_rules()->set_manual_trigger_name(
+      base::trace_event::kStartupTracingTriggerName);
+  scenario->add_upload_rules()->set_manual_trigger_name("upload_startup_test");
+
+  auto* trace_config = scenario->mutable_trace_config();
+  trace_config->add_buffers()->set_size_kb(1024);
+  auto* ds = trace_config->add_data_sources()->mutable_config();
+  ds->set_name("track_event");
+  perfetto::protos::gen::TrackEventConfig track_event_config;
+  track_event_config.add_disabled_categories("*");
+  track_event_config.add_enabled_categories("startup");
+  ds->set_track_event_config_raw(track_event_config.SerializeAsString());
+  trace_config->add_data_sources()->mutable_config()->set_name(
+      "org.chromium.triggers");
+
+  SetUpFieldTracing(config);
+
+  auto& instance = IOSTracingController::GetInstance();
+  TestBackgroundTracingObserver observer;
+  instance.AddEnabledStateObserverForTesting(&observer);
+  base::ScopedClosureRunner remove_observer(base::BindOnce(
+      &tracing::BackgroundTracingManager::RemoveEnabledStateObserverForTesting,
+      base::Unretained(&instance), base::Unretained(&observer)));
+
+  instance.InitializeFieldTracingAndEmitStartupTrigger();
+  // Emit immediately after InitializeFieldTracingAndEmitStartupTrigger()
+  // without waiting for the async OnTraceStarted callback, verifying
+  // StartBlocking() activated track_event and org.chromium.triggers
+  // synchronously.
+  {
+    TRACE_EVENT("startup", "StartupFieldTraceTestEvent");
+  }
+  observer.WaitForTraceStarted();
+
+  ASSERT_TRUE(base::trace_event::EmitNamedTrigger("upload_startup_test"));
+  observer.WaitForTraceReceived();
+
+  ASSERT_FALSE(observer.received_trace().empty());
+  base::test::TestTraceProcessorImpl ttp;
+  ASSERT_TRUE(
+      ttp.ParseTrace(std::vector<char>(observer.received_trace().begin(),
+                                       observer.received_trace().end()))
+          .ok());
+  auto result = ttp.ExecuteQuery(
+      "SELECT count(*) FROM slice WHERE name = 'StartupFieldTraceTestEvent'");
+  ASSERT_TRUE(result.ok()) << result.error();
+  ASSERT_EQ(result.result().size(), 2u);
+  int count = 0;
+  ASSERT_TRUE(base::StringToInt(result.result()[1][0], &count));
+  EXPECT_EQ(count, 1);
+
+  auto trigger_result = ttp.ExecuteQuery(
+      "SELECT count(*) FROM args WHERE key = 'chrome_trigger.name' "
+      "AND string_value = 'org.chromium.background_tracing.startup'");
+  ASSERT_TRUE(trigger_result.ok()) << trigger_result.error();
+  ASSERT_EQ(trigger_result.result().size(), 2u);
+  int trigger_count = 0;
+  ASSERT_TRUE(base::StringToInt(trigger_result.result()[1][0], &trigger_count));
+  EXPECT_EQ(trigger_count, 1);
+}
+
+// Tests that background cold starts still configure field scenarios for later
+// foreground triggers, but skip emitting the startup trigger.
+TEST_F(IOSTracingControllerFieldTracingTest,
+       FieldTracingSkipsStartupTriggerInBackground) {
+  perfetto::protos::gen::ChromeFieldTracingConfig config;
+  auto* startup_scenario = config.add_scenarios();
+  startup_scenario->set_scenario_name("Startup");
+  startup_scenario->add_start_rules()->set_manual_trigger_name(
+      base::trace_event::kStartupTracingTriggerName);
+  startup_scenario->add_stop_rules()->set_manual_trigger_name("stop_startup");
+  startup_scenario->mutable_trace_config()->add_buffers()->set_size_kb(1024);
+
+  auto* foreground_scenario = config.add_scenarios();
+  foreground_scenario->set_scenario_name("LaterForeground");
+  foreground_scenario->add_start_rules()->set_manual_trigger_name(
+      "later_foreground_trigger");
+  foreground_scenario->add_stop_rules()->set_manual_trigger_name(
+      "stop_foreground");
+  foreground_scenario->mutable_trace_config()->add_buffers()->set_size_kb(1024);
+
+  SetUpFieldTracing(config, /*force_uploads=*/false);
+
+  ScopedBlockSwizzler app_state_swizzler([UIApplication class],
+                                         @selector(applicationState), ^{
+                                           return UIApplicationStateBackground;
+                                         });
+
+  auto& instance = IOSTracingController::GetInstance();
+  instance.InitializeFieldTracingAndEmitStartupTrigger();
+  EXPECT_FALSE(instance.HasActiveScenario());
+
+  // Other field scenarios should still be registered and activatable later.
+  ASSERT_TRUE(base::trace_event::EmitNamedTrigger("later_foreground_trigger"));
+  EXPECT_TRUE(instance.HasActiveScenario());
+}
+
+// Tests that StartObservingIncognitoSession() blocks prior sessions if
+// incognito tabs are already open, and that repeated calls are no-ops.
+TEST_F(IOSTracingControllerTest,
+       StartObservingIncognitoSessionWithActiveIncognitoTabs) {
+  ScopedIncognitoTestEnvironment incognito_env;
+  incognito_env.OpenIncognitoTab();
+  ASSERT_TRUE(incognito_env.HasIncognitoTabs());
+
+  const base::TimeTicks before_observation =
+      base::TimeTicks::Now() - base::Seconds(1);
+  auto& instance = IOSTracingController::GetInstance();
+  instance.StartObservingIncognitoSession();
+
+  incognito_env.CloseIncognitoTab();
+  ASSERT_FALSE(incognito_env.HasIncognitoTabs());
+
+  // Recording started before observation must be blocked because
+  // StartObservingIncognitoSession() recorded the pre-existing incognito tab.
+  base::HistogramTester histogram_tester;
+  EXPECT_FALSE(IsRecordingAllowed(instance, before_observation));
+  histogram_tester.ExpectUniqueSample(
+      kFinalizationDisallowedReasonHistogram,
+      IOSTracingController::FinalizationDisallowedReason::kIncognitoLaunched,
+      1);
+
+  // Verify a second StartObservingIncognitoSession() call is a no-op: reopen an
+  // incognito tab, backdate the launch time, call again, and close the tab. If
+  // the second call were not a no-op, it would re-record Now() and block
+  // `before_observation`.
+  incognito_env.OpenIncognitoTab();
+  ASSERT_TRUE(incognito_env.HasIncognitoTabs());
+  const base::TimeTicks backdated_launch =
+      base::TimeTicks::Now() - base::Seconds(10);
+  instance.SetLatestIncognitoLaunchedForTesting(backdated_launch);
+  instance.StartObservingIncognitoSession();
+  incognito_env.CloseIncognitoTab();
+  ASSERT_FALSE(incognito_env.HasIncognitoTabs());
+  EXPECT_TRUE(IsRecordingAllowed(instance, before_observation));
+}
+
+// Tests that recording is disallowed while incognito tabs remain open, and
+// allowed again for new sessions once all incognito tabs are closed.
+TEST_F(IOSTracingControllerTest, RecordingDisallowedWhileIncognitoTabsOpen) {
+  ScopedIncognitoTestEnvironment incognito_env;
+  auto& instance = IOSTracingController::GetInstance();
+  instance.StartObservingIncognitoSession();
+
+  const base::TimeTicks before_incognito =
+      base::TimeTicks::Now() - base::Seconds(1);
+  EXPECT_TRUE(IsRecordingAllowed(instance, before_incognito));
+
+  incognito_env.OpenIncognitoTab();
+  ASSERT_TRUE(incognito_env.HasIncognitoTabs());
+
+  const base::TimeTicks after_incognito_launch =
+      base::TimeTicks::Now() + base::Seconds(10);
+  base::HistogramTester histogram_tester;
+  EXPECT_FALSE(IsRecordingAllowed(instance, after_incognito_launch));
+  histogram_tester.ExpectUniqueSample(
+      kFinalizationDisallowedReasonHistogram,
+      IOSTracingController::FinalizationDisallowedReason::kIncognitoLaunched,
+      1);
+
+  incognito_env.CloseIncognitoTab();
+  ASSERT_FALSE(incognito_env.HasIncognitoTabs());
+  EXPECT_FALSE(IsRecordingAllowed(instance, before_incognito));
+  EXPECT_TRUE(IsRecordingAllowed(instance, after_incognito_launch));
+}
+
+// Tests that Shutdown() disables an active field scenario cleanly.
+TEST_F(IOSTracingControllerFieldTracingTest,
+       ShutdownWithActiveScenarioDisablesScenario) {
+  perfetto::protos::gen::ChromeFieldTracingConfig config;
+  auto* scenario = config.add_scenarios();
+  scenario->set_scenario_name("Startup");
+  scenario->add_start_rules()->set_manual_trigger_name(
+      base::trace_event::kStartupTracingTriggerName);
+  scenario->add_stop_rules()->set_manual_trigger_name("stop_never_fired");
+  scenario->mutable_trace_config()->add_buffers()->set_size_kb(1024);
+  scenario->mutable_trace_config()
+      ->add_data_sources()
+      ->mutable_config()
+      ->set_name("track_event");
+
+  SetUpFieldTracing(config, /*force_uploads=*/false);
+
+  auto& instance = IOSTracingController::GetInstance();
+  instance.InitializeFieldTracingAndEmitStartupTrigger();
+  ASSERT_TRUE(instance.HasActiveScenario());
+
+  instance.Shutdown();
+  EXPECT_TRUE(
+      base::test::RunUntil([&]() { return !instance.HasActiveScenario(); }));
+}
+
+// Tests that tearing down the test controller while a field scenario is active
+// completes cleanly without crashing.
+TEST_F(IOSTracingControllerFieldTracingTest,
+       TeardownWithActiveScenarioDoesNotCrash) {
+  perfetto::protos::gen::ChromeFieldTracingConfig config;
+  auto* scenario = config.add_scenarios();
+  scenario->set_scenario_name("Startup");
+  scenario->add_start_rules()->set_manual_trigger_name(
+      base::trace_event::kStartupTracingTriggerName);
+  scenario->add_stop_rules()->set_manual_trigger_name("stop_never_fired");
+
+  auto* trace_config = scenario->mutable_trace_config();
+  trace_config->add_buffers()->set_size_kb(1024);
+  trace_config->add_data_sources()->mutable_config()->set_name("track_event");
+
+  SetUpFieldTracing(config, /*force_uploads=*/false);
+
+  auto& instance = IOSTracingController::GetInstance();
+  instance.InitializeFieldTracingAndEmitStartupTrigger();
+  ASSERT_TRUE(instance.HasActiveScenario());
+
+  tracing_controller_.reset();
+}
+
+// Tests that IOSTracingController's default dedicated PerfettoTrace thread
+// captures trace events cleanly.
+TEST_F(IOSTracingControllerTest, DefaultPerfettoTraceThreadCapturesEvents) {
+  tracing_controller_.reset();
+  tracing_controller_ =
+      IOSTracingControllerForTesting::CreateWithDedicatedTraceThread();
+
+  perfetto::TraceConfig config =
+      IOSTracingController::GetInstance().CreateDeveloperTraceConfig("base");
+  auto tracing_session =
+      perfetto::Tracing::NewTrace(perfetto::kInProcessBackend);
+  tracing_session->Setup(config);
+  tracing_session->StartBlocking();
+  {
+    TRACE_EVENT("base", "DedicatedPerfettoThreadTestEvent");
+  }
+  ASSERT_TRUE(tracing_session->FlushBlocking());
+  tracing_session->StopBlocking();
+
+  std::vector<char> trace_data = tracing_session->ReadTraceBlocking();
+  ASSERT_FALSE(trace_data.empty());
+
+  base::test::TestTraceProcessorImpl ttp;
+  ASSERT_TRUE(ttp.ParseTrace(trace_data).ok());
+  auto result =
+      ttp.ExecuteQuery("SELECT count(*) FROM slice "
+                       "WHERE name = 'DedicatedPerfettoThreadTestEvent'");
+  ASSERT_TRUE(result.ok()) << result.error();
+  ASSERT_EQ(result.result().size(), 2u);
+  int count = 0;
+  ASSERT_TRUE(base::StringToInt(result.result()[1][0], &count));
+  EXPECT_EQ(count, 1);
 }

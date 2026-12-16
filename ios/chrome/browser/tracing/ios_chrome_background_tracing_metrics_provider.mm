@@ -10,7 +10,6 @@
 #import "components/metrics/field_trials_provider.h"
 #import "components/metrics/metrics_log.h"
 #import "components/metrics/version_utils.h"
-#import "components/tracing/common/background_tracing_utils.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/common/channel_info.h"
 #import "third_party/metrics_proto/system_profile.pb.h"
@@ -26,7 +25,6 @@ IOSChromeBackgroundTracingMetricsProvider::
     ~IOSChromeBackgroundTracingMetricsProvider() = default;
 
 void IOSChromeBackgroundTracingMetricsProvider::Init() {
-  SetupFieldTracingFromFieldTrial();
   if (synthetic_trial_registry_) {
     system_profile_providers_.emplace_back(
         std::make_unique<variations::FieldTrialsProvider>(

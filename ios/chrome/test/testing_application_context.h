@@ -89,6 +89,9 @@ class TestingApplicationContext : public ApplicationContext {
   // Sets the SafeBrowsingService.
   void SetSafeBrowsingService(SafeBrowsingService* safe_browsing_service);
 
+  // Sets the IncognitoSessionTracker.
+  void SetIncognitoSessionTracker(IncognitoSessionTracker* tracker);
+
   // ApplicationContext implementation.
   void OnAppEnterForeground() override;
   void OnAppEnterBackground() override;
@@ -172,6 +175,7 @@ class TestingApplicationContext : public ApplicationContext {
   std::unique_ptr<AdditionalFeaturesController> additional_features_controller_;
   std::unique_ptr<DeviceIntegrityService> device_integrity_service_;
   raw_ptr<IOSChromeIOThread> ios_chrome_io_thread_;
+  raw_ptr<IncognitoSessionTracker> incognito_session_tracker_ = nullptr;
   std::unique_ptr<auto_deletion::AutoDeletionService> auto_deletion_service_;
   std::unique_ptr<optimization_guide::OptimizationGuideGlobalState>
       optimization_guide_global_state_;

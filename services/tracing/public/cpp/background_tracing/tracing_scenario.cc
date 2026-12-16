@@ -19,6 +19,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/token.h"
 #include "base/trace_event/trace_event.h"
+#include "base/tracing/perfetto_platform.h"
 #include "base/tracing/trace_time.h"
 #include "build/blink_buildflags.h"
 #include "build/build_config.h"
@@ -363,22 +364,24 @@ void TracingScenario::GenerateMetadataProto(
   }
 }
 
+perfetto::BackendType TracingScenario::GetBackendType() const {
+#if BUILDFLAG(USE_BLINK)
+  if (PerfettoTracedProcess::HasInstance()) {
+    return (use_system_backend_ && tracing::SystemBackgroundTracingEnabled())
+               ? perfetto::BackendType::kSystemBackend
+               : perfetto::BackendType::kCustomBackend;
+  }
+#endif
+  return perfetto::BackendType::kInProcessBackend;
+}
+
 std::unique_ptr<perfetto::TracingSession>
 TracingScenario::CreateTracingSession() {
   // If the scenario is configured to use the system backend, the platform
   // should support it (see OnSetupTrigger()). Otherwise this is a configuration
   // error.
   DCHECK(!use_system_backend_ || tracing::SystemBackgroundTracingEnabled());
-  auto backend_type = perfetto::BackendType::kInProcessBackend;
-#if BUILDFLAG(USE_BLINK)
-  if (PerfettoTracedProcess::HasInstance()) {
-    backend_type =
-        (use_system_backend_ && tracing::SystemBackgroundTracingEnabled())
-            ? perfetto::BackendType::kSystemBackend
-            : perfetto::BackendType::kCustomBackend;
-  }
-#endif
-  return perfetto::Tracing::NewTrace(backend_type);
+  return perfetto::Tracing::NewTrace(GetBackendType());
 }
 
 void TracingScenario::SetupTracingSession() {
@@ -541,7 +544,10 @@ bool TracingScenario::OnStartTrigger(
 
   SetState(State::kStarting);
 
-  if (request_startup_tracing_) {
+  const perfetto::BackendType backend_type = GetBackendType();
+
+  if (request_startup_tracing_ &&
+      backend_type == perfetto::BackendType::kCustomBackend) {
     perfetto::Tracing::SetupStartupTracingOpts opts;
     opts.timeout_ms = kStartupTracingTimeoutMs;
     opts.backend = perfetto::kCustomBackend;
@@ -553,7 +559,32 @@ bool TracingScenario::OnStartTrigger(
     task_runner->PostTask(
         FROM_HERE, base::BindOnce(&TracingScenario::OnTracingStop, weak_ptr));
   });
-  tracing_session_->Start();
+
+  bool start_blocking = false;
+  // Avoid StartBlocking() when a server-supplied config requests deferred or
+  // trigger-started tracing, or when already on Perfetto's sequence, as any of
+  // those would deadlock waiting for StartBlocking() to complete.
+  if (request_startup_tracing_ &&
+      backend_type == perfetto::BackendType::kInProcessBackend &&
+      triggered_rule && triggered_rule->is_startup() &&
+      !trace_config_.deferred_start() &&
+      (!trace_config_.has_trigger_config() ||
+       trace_config_.trigger_config().trigger_mode() !=
+           perfetto::protos::gen::TraceConfig::TriggerConfig::START_TRACING)) {
+    scoped_refptr<base::SequencedTaskRunner> perfetto_task_runner =
+        base::tracing::PerfettoPlatform::Get().task_runner();
+    start_blocking = perfetto_task_runner &&
+                     !perfetto_task_runner->RunsTasksInCurrentSequence();
+  }
+  if (start_blocking) {
+    // Perfetto's in-process backend does not support
+    // SetupStartupTracingBlocking(). For early startup triggers, start
+    // synchronously so the start trigger packet and immediate startup slices
+    // are not dropped while Setup()/Start() finish.
+    tracing_session_->StartBlocking();
+  } else {
+    tracing_session_->Start();
+  }
   if (triggered_rule) {
     TriggersDataSource::EmitTrigger(triggered_rule);
   }

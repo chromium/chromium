@@ -7,6 +7,7 @@
 #import <UIKit/UIKit.h>
 
 #import "base/command_line.h"
+#import "base/feature_list.h"
 #import "base/files/file_path.h"
 #import "base/functional/callback_helpers.h"
 #import "base/logging.h"
@@ -14,12 +15,14 @@
 #import "base/no_destructor.h"
 #import "base/path_service.h"
 #import "base/task/sequenced_task_runner.h"
-#import "base/task/thread_pool.h"
-#import "base/task/thread_pool/thread_pool_instance.h"
+#import "base/threading/thread.h"
+#import "base/trace_event/named_trigger.h"
 #import "base/trace_event/trace_config.h"
 #import "base/trace_event/trace_event.h"
 #import "base/tracing/perfetto_platform.h"
 #import "components/tracing/common/background_tracing_metrics_provider.h"
+#import "components/tracing/common/background_tracing_utils.h"
+#import "ios/chrome/browser/metrics/model/ios_chrome_metrics_service_accessor.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/paths/paths.h"
 #import "ios/chrome/browser/shared/model/profile/incognito_session_tracker.h"
@@ -35,7 +38,12 @@
 #import "third_party/perfetto/include/perfetto/tracing/tracing.h"
 
 namespace {
+
+constexpr char kFinalizationDisallowedReasonHistogram[] =
+    "Tracing.Background.FinalizationDisallowedReason";
+
 IOSTracingController* g_instance = nullptr;
+
 }  // namespace
 
 // static
@@ -62,10 +70,19 @@ IOSTracingController::IOSTracingController(
   CHECK_EQ(g_instance, nullptr);
   g_instance = this;
 
-  base::tracing::PerfettoPlatform::MaybeCreateInstance(
-      task_runner
-          ? std::move(task_runner)
-          : base::ThreadPool::CreateSequencedTaskRunner({base::MayBlock()}));
+  if (!task_runner) {
+    // Use a dedicated thread so Perfetto can run during PreCreateThreads()
+    // before the ThreadPool is started (including synchronous startup session
+    // starts), matching PerfettoTracedProcess on Desktop and Android.
+    // MessagePumpType::DEFAULT suffices because iOS only uses the in-process
+    // backend and never watches file descriptors.
+    trace_thread_ = std::make_unique<base::Thread>("PerfettoTrace");
+    CHECK(trace_thread_->StartWithOptions(
+        base::Thread::Options(base::MessagePumpType::DEFAULT, 0)));
+    task_runner = trace_thread_->task_runner();
+  }
+
+  base::tracing::PerfettoPlatform::MaybeCreateInstance(std::move(task_runner));
 
   // Pass nullptr for `io_task_runner` because iOS uses in-process tracing only
   // (no multi-process Mojo coordination required).
@@ -81,6 +98,8 @@ IOSTracingController::~IOSTracingController() {
 
 void IOSTracingController::Shutdown() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  incognito_tracker_subscription_ = {};
+  DisableScenarios();
   tracing_sampler_profiler_.reset();
 }
 
@@ -108,14 +127,40 @@ void IOSTracingController::Initialize() {
   // Start the shared startup tracing controller. It will check if
   // TraceStartupConfig is enabled via command line internally.
   startup_tracing_controller_->StartIfNeeded();
+}
 
+void IOSTracingController::InitializeFieldTracingAndEmitStartupTrigger() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(base::FeatureList::GetInstance());
+  tracing::SetupFieldTracingFromFieldTrial();
+  // Skip emitting the startup trigger on background cold starts (e.g.,
+  // Background App Refresh or silent push) so background execution does not
+  // block in StartBlocking(), upload UI-less wakes under the startup scenario,
+  // or leave a foreground-only scenario wedged active.
+  if (UIApplication.sharedApplication.applicationState ==
+      UIApplicationStateBackground) {
+    return;
+  }
+  base::trace_event::EmitNamedTrigger(
+      base::trace_event::kStartupTracingTriggerName);
+}
+
+void IOSTracingController::StartObservingIncognitoSession() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (incognito_tracker_subscription_) {
+    return;
+  }
   if (GetApplicationContext() &&
       GetApplicationContext()->GetIncognitoSessionTracker()) {
+    IncognitoSessionTracker* tracker =
+        GetApplicationContext()->GetIncognitoSessionTracker();
+    if (tracker->HasIncognitoSessionTabs()) {
+      OnIncognitoSessionStateChanged(/*has_incognito_tabs=*/true);
+    }
     incognito_tracker_subscription_ =
-        GetApplicationContext()->GetIncognitoSessionTracker()->RegisterCallback(
-            base::BindRepeating(
-                &IOSTracingController::OnIncognitoSessionStateChanged,
-                weak_ptr_factory_.GetWeakPtr()));
+        tracker->RegisterCallback(base::BindRepeating(
+            &IOSTracingController::OnIncognitoSessionStateChanged,
+            weak_ptr_factory_.GetWeakPtr()));
   }
 }
 
@@ -188,7 +233,11 @@ bool IOSTracingController::IsRecordingAllowed(
     bool is_local_scenario,
     base::TimeTicks scenario_start_time) {
   bool incognito_active = false;
-  if (GetApplicationContext() &&
+  // Wait until StartObservingIncognitoSession() runs in PreMainMessageLoopRun()
+  // before querying IncognitoSessionTracker; calling it earlier would lazily
+  // construct ProfileManagerIOSImpl, and no profiles or incognito tabs exist
+  // before that point.
+  if (incognito_tracker_subscription_ && GetApplicationContext() &&
       GetApplicationContext()->GetIncognitoSessionTracker()) {
     incognito_active = GetApplicationContext()
                            ->GetIncognitoSessionTracker()
@@ -196,7 +245,20 @@ bool IOSTracingController::IsRecordingAllowed(
   }
 
   if (incognito_active || scenario_start_time <= latest_incognito_launched_) {
+    base::UmaHistogramEnumeration(
+        kFinalizationDisallowedReasonHistogram,
+        FinalizationDisallowedReason::kIncognitoLaunched);
     return false;
+  }
+
+  if (!is_local_scenario) {
+    if (!GetApplicationContext() || !GetApplicationContext()->GetLocalState() ||
+        !IOSChromeMetricsServiceAccessor::IsMetricsAndCrashReportingEnabled()) {
+      base::UmaHistogramEnumeration(
+          kFinalizationDisallowedReasonHistogram,
+          FinalizationDisallowedReason::kMetricsReportingDisabled);
+      return false;
+    }
   }
 
   return true;

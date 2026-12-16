@@ -408,4 +408,47 @@ TEST_F(BackgroundTracingRuleTest, RepeatingIntervalRuleTriggersRandomized) {
   rule->Uninstall();
 }
 
+TEST_F(BackgroundTracingRuleTest, StartupRuleFlag) {
+  perfetto::protos::gen::TriggerRule startup_config;
+  CreateRuleConfig(R"pb(
+                     name: "startup_rule" manual_trigger_name: "startup"
+                   )pb",
+                   startup_config);
+  auto startup_rule = BackgroundTracingRule::Create(startup_config);
+  ASSERT_NE(startup_rule, nullptr);
+  EXPECT_TRUE(startup_rule->is_startup());
+
+  perfetto::protos::gen::TriggerRule delayed_config;
+  CreateRuleConfig(R"pb(
+                     name: "delayed_startup_rule"
+                     manual_trigger_name: "startup"
+                     delay_ms: 1000
+                   )pb",
+                   delayed_config);
+  auto delayed_rule = BackgroundTracingRule::Create(delayed_config);
+  ASSERT_NE(delayed_rule, nullptr);
+  EXPECT_FALSE(delayed_rule->is_startup());
+
+  perfetto::protos::gen::TriggerRule activation_delayed_config;
+  CreateRuleConfig(R"pb(
+                     name: "activation_delayed_startup_rule"
+                     manual_trigger_name: "startup"
+                     activation_delay_ms: 1000
+                   )pb",
+                   activation_delayed_config);
+  auto activation_delayed_rule =
+      BackgroundTracingRule::Create(activation_delayed_config);
+  ASSERT_NE(activation_delayed_rule, nullptr);
+  EXPECT_FALSE(activation_delayed_rule->is_startup());
+
+  perfetto::protos::gen::TriggerRule other_config;
+  CreateRuleConfig(R"pb(
+                     name: "other_rule" manual_trigger_name: "other"
+                   )pb",
+                   other_config);
+  auto other_rule = BackgroundTracingRule::Create(other_config);
+  ASSERT_NE(other_rule, nullptr);
+  EXPECT_FALSE(other_rule->is_startup());
+}
+
 }  // namespace tracing

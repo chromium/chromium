@@ -28,7 +28,6 @@
 #import "base/task/task_traits.h"
 #import "base/task/thread_pool.h"
 #import "base/time/default_tick_clock.h"
-#import "base/trace_event/named_trigger.h"
 #import "build/blink_buildflags.h"
 #import "components/content_settings/core/common/content_settings_pattern.h"
 #import "components/crash/core/common/crash_key.h"
@@ -213,13 +212,6 @@ void IOSChromeMainParts::PreCreateThreads() {
   base::CurrentProcess::GetInstance().SetProcessType(
       base::CurrentProcessType::PROCESS_BROWSER);
 
-#if !BUILDFLAG(USE_BLINK)
-  // Initialize Perfetto tracing before threads are spawned so the
-  // TrackNameRecorder can capture and name the new background threads.
-  // For Blink, the content layer handles Perfetto initialization.
-  IOSTracingController::CreateInstance();
-#endif
-
   // Create and start the stack sampling profiler if CANARY or DEV. The warning
   // below doesn't apply.
   const version_info::Channel channel = ::GetChannel();
@@ -265,6 +257,12 @@ void IOSChromeMainParts::PreCreateThreads() {
 
 #if !BUILDFLAG(USE_BLINK)
   ApplyFeatureList();
+  // Initialize Perfetto and field tracing right after FeatureList setup and
+  // before WebMainLoop::CreateThreads() spawns ThreadPool/IO threads (matching
+  // Desktop/Android). For Blink, the content layer handles this.
+  IOSTracingController::CreateInstance();
+  IOSTracingController::GetInstance()
+      .InitializeFieldTracingAndEmitStartupTrigger();
 #endif
 
   // Set metrics upload for stack/heap profiles.
@@ -317,6 +315,10 @@ void IOSChromeMainParts::PreMainMessageLoopRun() {
       .PreProfileInit(
           /*in_memory_database=*/false);
 
+#if !BUILDFLAG(USE_BLINK)
+  IOSTracingController::GetInstance().StartObservingIncognitoSession();
+#endif
+
   // This must occur at PreMainMessageLoopRun because `SetupMetrics()` uses the
   // blocking pool, which is disabled until the CreateThreads phase of startup.
   // TODO(crbug.com/41356264): Investigate whether metrics recording can be
@@ -325,11 +327,6 @@ void IOSChromeMainParts::PreMainMessageLoopRun() {
 
   // Now that the file thread has been started, start recording.
   StartMetricsRecording();
-
-  // This must happen after `SetupFieldTracingFromFieldTrial()`, which is
-  // triggered by `SetupMetrics()` above.
-  base::trace_event::EmitNamedTrigger(
-      base::trace_event::kStartupTracingTriggerName);
 
   // Ensure that the KeyedService factories are registered.
   EnsureProfileKeyedServiceFactoriesBuilt();

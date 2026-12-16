@@ -233,6 +233,7 @@ class COMPONENT_EXPORT(BACKGROUND_TRACING_CPP) TracingScenario
       std::unique_ptr<perfetto::TracingSession, TracingSessionDeleter>;
   class TraceReader;
 
+  perfetto::BackendType GetBackendType() const;
   void SetupTracingSession();
   void OnTracingError(perfetto::TracingError error);
   void OnTracingStop();

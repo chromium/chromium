@@ -24,7 +24,8 @@
 
 namespace base {
 class SequencedTaskRunner;
-}
+class Thread;
+}  // namespace base
 
 namespace tracing {
 class StartupTracingController;
@@ -37,6 +38,20 @@ class TracingSamplerProfiler;
 // shared tracing::StartupTracingController to handle --trace-startup flags.
 class IOSTracingController : public tracing::BackgroundTracingManager {
  public:
+  // Logged to UMA histogram Tracing.Background.FinalizationDisallowedReason.
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  // LINT.IfChange(FinalizationDisallowedReason)
+  enum class FinalizationDisallowedReason {
+    kIncognitoLaunched = 0,
+    // kProfileNotLoaded = 1, Obsolete
+    // kCrashMetricsNotLoaded = 2, Obsolete
+    // kLastSessionCrashed = 3, Obsolete
+    kMetricsReportingDisabled = 4,
+    kMaxValue = kMetricsReportingDisabled,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/enums.xml:TracingFinalizationDisallowedReason)
+
   static IOSTracingController& GetInstance();
   static bool HasInstance();
 
@@ -45,10 +60,23 @@ class IOSTracingController : public tracing::BackgroundTracingManager {
   IOSTracingController(const IOSTracingController&) = delete;
   IOSTracingController& operator=(const IOSTracingController&) = delete;
 
-  // Tears down resources that must be destroyed before ThreadPool shutdown
+  // Disables active tracing scenarios, stops observing incognito sessions, and
+  // tears down resources that must be destroyed before ThreadPool shutdown
   // (such as the main-thread stack sampling profiler). Leaves the singleton
   // instance valid for the remainder of process teardown.
   void Shutdown();
+
+  // Initializes Finch-configured field tracing scenarios and emits the startup
+  // named trigger unless the app was launched in the background
+  // (`UIApplicationStateBackground`). Must be called after `FeatureList`
+  // initialization.
+  void InitializeFieldTracingAndEmitStartupTrigger();
+
+  // Subscribes to `IncognitoSessionTracker` for off-the-record state changes.
+  // Requires `ProfileManager` to be safe to initialize. If incognito tabs are
+  // already open when called, recording is immediately blocked for sessions
+  // started earlier. Subsequent calls after subscribing are no-ops.
+  void StartObservingIncognitoSession();
 
   // Creates a standard Perfetto TraceConfig tailored for local developer
   // debugging (e.g., Flamegraphs, System Metrics, standard Track Events)
@@ -92,6 +120,7 @@ class IOSTracingController : public tracing::BackgroundTracingManager {
  private:
   void OnIncognitoSessionStateChanged(bool has_incognito_tabs);
 
+  std::unique_ptr<base::Thread> trace_thread_;
   std::unique_ptr<tracing::StartupTracingController>
       startup_tracing_controller_;
   // Main-thread stack sampling profiler; created in Initialize() and reset in

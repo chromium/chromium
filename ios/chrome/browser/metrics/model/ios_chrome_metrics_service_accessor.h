@@ -17,6 +17,7 @@ class ApplicationBreadcrumbsLogger;
 class BackendPromoService;
 class DiscoverFeedExperimentsTracker;
 class IOSChromeSyncClient;
+class IOSTracingController;
 class OptimizationGuideService;
 class CrashesDOMHandler;
 
@@ -61,6 +62,7 @@ class IOSChromeMetricsServiceAccessor : public metrics::MetricsServiceAccessor {
   friend class tab_groups::TabGroupSyncServiceFactory;
   friend class IOSChromeMainParts;
   friend class IOSChromeSyncClient;
+  friend class IOSTracingController;
   friend class OptimizationGuideService;
   friend class segmentation_platform::IOSFieldTrialRegisterImpl;
   friend class subscription_eligibility::

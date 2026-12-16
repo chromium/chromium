@@ -19,6 +19,7 @@
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "base/trace_event/histogram_scope.h"
+#include "base/trace_event/named_trigger.h"
 #include "base/trace_event/trace_event.h"
 #include "base/trace_event/trace_id_helper.h"
 #include "base/unguessable_token.h"
@@ -122,6 +123,12 @@ void BackgroundTracingRule::Setup(
   }
   if (config.has_activation_delay_ms()) {
     activation_delay_ = base::Milliseconds(config.activation_delay_ms());
+  }
+  if (config.has_manual_trigger_name() &&
+      config.manual_trigger_name() ==
+          base::trace_event::kStartupTracingTriggerName &&
+      !config.has_delay_ms() && !config.has_activation_delay_ms()) {
+    is_startup_ = true;
   }
   if (config.has_name()) {
     rule_name_ = config.name();

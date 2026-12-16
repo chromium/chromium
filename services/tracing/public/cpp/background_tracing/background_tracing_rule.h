@@ -54,6 +54,10 @@ class COMPONENT_EXPORT(BACKGROUND_TRACING_CPP) BackgroundTracingRule
   uint64_t flow_id() const { return flow_id_; }
 
   bool is_crash() const { return is_crash_; }
+  // Returns true if this is an immediate `kStartupTracingTriggerName` manual
+  // trigger rule (without `delay_ms` or `activation_delay_ms`, which would
+  // fire later on the live UI thread rather than during early startup).
+  bool is_startup() const { return is_startup_; }
 
   bool OnNamedTrigger(std::optional<int32_t> value, uint64_t flow_id) override;
   bool OnRuleTriggered(std::optional<int32_t> value, uint64_t flow_id);
@@ -80,6 +84,7 @@ class COMPONENT_EXPORT(BACKGROUND_TRACING_CPP) BackgroundTracingRule
   std::optional<int32_t> triggered_value_;
   uint64_t flow_id_;
   bool is_crash_ = false;
+  bool is_startup_ = false;
 };
 
 }  // namespace tracing
