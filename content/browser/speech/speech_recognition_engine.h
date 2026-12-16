@@ -64,6 +64,10 @@ class CONTENT_EXPORT SpeechRecognitionEngine {
   virtual void AudioChunksEnded() = 0;
   virtual int GetDesiredAudioChunkDurationMs() const = 0;
 
+  // Returns whether the recognizer should enforce no-speech and silence
+  // timeouts during continuous recognition.
+  virtual bool UsesContinuousSilenceTimeouts() const;
+
   virtual void SetAudioParameters(media::AudioParameters audio_parameters);
 
   // set_delegate detached from constructor for lazy dependency injection.
