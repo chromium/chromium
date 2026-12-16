@@ -679,3 +679,14 @@ TEST(GoogleUtilTest, GetGoogleLocaleFromLanguageTag) {
       base::i18n::GetKnownLanguageTag("en-US"),
       google_util::GetGoogleLocale(base::i18n::GetKnownLanguageTag("en-US")));
 }
+
+TEST(GoogleUtilTest, AppendGoogleLocaleParamFromLanguageTag) {
+  EXPECT_EQ(GURL("http://www.google.com/?hl=no"),
+            google_util::AppendGoogleLocaleParam(
+                GURL("http://www.google.com"),
+                base::i18n::GetKnownLanguageTag("nb")));
+  EXPECT_EQ(GURL("http://www.google.com/?foo=bar&hl=en-US"),
+            google_util::AppendGoogleLocaleParam(
+                GURL("http://www.google.com/?foo=bar"),
+                base::i18n::GetKnownLanguageTag("en-US")));
+}

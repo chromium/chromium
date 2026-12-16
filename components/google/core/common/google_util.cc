@@ -259,6 +259,13 @@ GURL AppendGoogleLocaleParam(const GURL& url,
                                    GetGoogleLocale(application_locale));
 }
 
+GURL AppendGoogleLocaleParam(
+    const GURL& url,
+    const base::i18n::LanguageTag& application_locale) {
+  return net::AppendQueryParameter(
+      url, "hl", GetGoogleLocale(application_locale).tag_string());
+}
+
 std::string GetGoogleCountryCode(const GURL& google_homepage_url) {
   std::string_view google_hostname = google_homepage_url.host();
   // TODO(igorcov): This needs a fix for case when the host has a trailing dot,

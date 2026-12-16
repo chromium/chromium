@@ -449,10 +449,7 @@ constexpr const char* kDeleteAllSavedDataButtonClicked =
 - (void)showOnDeviceEncryptionSetUp {
   GURL URL = google_util::AppendGoogleLocaleParam(
       GURL(kOnDeviceEncryptionOptInURL),
-      std::string(GetApplicationContext()
-                      ->GetApplicationLocaleStorage()
-                      ->GetTag()
-                      .tag_string()));
+      GetApplicationContext()->GetApplicationLocaleStorage()->GetTag());
   OpenNewTabCommand* command = [OpenNewTabCommand commandWithURLFromChrome:URL];
   [_dispatcher closePresentedViewsAndOpenURL:command];
 }

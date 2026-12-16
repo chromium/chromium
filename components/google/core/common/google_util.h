@@ -72,6 +72,10 @@ base::i18n::LanguageTag GetGoogleLocale(
     const GURL& url,
     const std::string& application_locale);
 
+// Same as above, but takes a `base::i18n::LanguageTag`.
+GURL AppendGoogleLocaleParam(const GURL& url,
+                             const base::i18n::LanguageTag& application_locale);
+
 // Returns the Google country code string for the given Google homepage URL.
 // Returns an empty string if |google_homepage_url| contains no country code.
 std::string GetGoogleCountryCode(const GURL& google_homepage_url);

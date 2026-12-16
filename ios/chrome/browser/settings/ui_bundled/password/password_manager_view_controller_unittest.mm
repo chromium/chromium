@@ -1587,10 +1587,9 @@ TEST_F(PasswordManagerViewControllerTest, ManageAccountHeaderIsBeingUpdated) {
   CrURL* expectedHeaderUrl = [[CrURL alloc]
       initWithGURL:google_util::AppendGoogleLocaleParam(
                        GURL(password_manager::kPasswordManagerHelpCenteriOSURL),
-                       std::string(GetApplicationContext()
-                                       ->GetApplicationLocaleStorage()
-                                       ->GetTag()
-                                       .tag_string()))];
+                       GetApplicationContext()
+                           ->GetApplicationLocaleStorage()
+                           ->GetTag())];
   EXPECT_NSEQ(header.urls[0].nsurl, expectedHeaderUrl.nsurl);
 }
 

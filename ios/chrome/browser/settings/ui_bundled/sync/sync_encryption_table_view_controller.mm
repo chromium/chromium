@@ -148,13 +148,12 @@ typedef NS_ENUM(NSInteger, ItemType) {
       [[TableViewLinkHeaderFooterItem alloc] initWithType:ItemTypeFooter];
   footerItem.text =
       l10n_util::GetNSString(IDS_IOS_SYNC_ENCRYPTION_PASSPHRASE_HINT_UNO);
-  footerItem.urls = @[ [[CrURL alloc]
-      initWithGURL:google_util::AppendGoogleLocaleParam(
-                       GURL(kSyncGoogleDashboardURL),
-                       std::string(GetApplicationContext()
-                                       ->GetApplicationLocaleStorage()
-                                       ->GetTag()
-                                       .tag_string()))] ];
+  footerItem.urls =
+      @[ [[CrURL alloc] initWithGURL:google_util::AppendGoogleLocaleParam(
+                                         GURL(kSyncGoogleDashboardURL),
+                                         GetApplicationContext()
+                                             ->GetApplicationLocaleStorage()
+                                             ->GetTag())] ];
   return footerItem;
 }
 

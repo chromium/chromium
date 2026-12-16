@@ -264,13 +264,12 @@ const CGFloat kSpinnerButtonPadding = 18;
   TableViewLinkHeaderFooterItem* footerItem =
       [[TableViewLinkHeaderFooterItem alloc] initWithType:ItemTypeFooter];
   footerItem.text = self.footerMessage;
-  footerItem.urls = @[ [[CrURL alloc]
-      initWithGURL:google_util::AppendGoogleLocaleParam(
-                       GURL(kSyncGoogleDashboardURL),
-                       std::string(GetApplicationContext()
-                                       ->GetApplicationLocaleStorage()
-                                       ->GetTag()
-                                       .tag_string()))] ];
+  footerItem.urls =
+      @[ [[CrURL alloc] initWithGURL:google_util::AppendGoogleLocaleParam(
+                                         GURL(kSyncGoogleDashboardURL),
+                                         GetApplicationContext()
+                                             ->GetApplicationLocaleStorage()
+                                             ->GetTag())] ];
   return footerItem;
 }
 

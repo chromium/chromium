@@ -16,11 +16,8 @@ const char kLearnMoreIncognitoUrl[] =
     "https://support.google.com/chrome/?p=incognito";
 
 GURL GetUrlWithLang(const GURL& url) {
-  std::string locale(GetApplicationContext()
-                         ->GetApplicationLocaleStorage()
-                         ->GetTag()
-                         .tag_string());
-  return google_util::AppendGoogleLocaleParam(url, locale);
+  return google_util::AppendGoogleLocaleParam(
+      url, GetApplicationContext()->GetApplicationLocaleStorage()->GetTag());
 }
 
 }  // namespace

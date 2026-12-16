@@ -791,10 +791,8 @@ GURL ChromePasswordProtectionService::GetDefaultChangePasswordURL() const {
        url::UriComponentEncoder(account_email).view(),
        "&continue=", url::UriComponentEncoder(account_url).view()}));
   return google_util::AppendGoogleLocaleParam(
-      change_password_url, std::string(GetApplicationContext()
-                                           ->GetApplicationLocaleStorage()
-                                           ->GetTag()
-                                           .tag_string()));
+      change_password_url,
+      GetApplicationContext()->GetApplicationLocaleStorage()->GetTag());
 }
 
 void ChromePasswordProtectionService::StartRequest(

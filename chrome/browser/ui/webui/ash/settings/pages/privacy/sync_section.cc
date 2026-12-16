@@ -134,7 +134,7 @@ void SyncSection::AddLoadTimeData(content::WebUIDataSource* html_source) {
   std::string sync_dashboard_url =
       google_util::AppendGoogleLocaleParam(
           GURL(ash::chrome_external_urls::kSyncGoogleDashboardURL),
-          std::string(application_locale_storage_->GetTag().tag_string()))
+          application_locale_storage_->GetTag())
           .spec();
 
   html_source->AddString(
